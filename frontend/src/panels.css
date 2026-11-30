@@ -215,6 +215,18 @@
  font-size:11px;color:#8ba7d8;user-select:text;cursor:text;
 }
 
+/* 技能选择器：勾选已有的技能，而不是填一串可能不存在的名字 */
+.field.readonly{color:#8290a5;cursor:default}
+
+.skill-picker{
+ display:flex;flex-direction:column;gap:4px;
+ padding:8px 10px;border:1px solid #243147;border-radius:7px;background:#0d1522;
+ max-height:190px;overflow:auto;
+}
+.skill-picker .check{cursor:pointer}
+.skill-picker .check:hover{color:#e8effa}
+.skill-picker em{font-style:normal;margin-left:4px}
+
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
 .upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed #2c3f5c;border-radius:10px}
 .upload-box input[type=file]{color:#a9bcd6;font-size:11px;max-width:100%}

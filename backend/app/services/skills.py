@@ -39,6 +39,26 @@ def assert_skills_exist(db: Session, names: list[str] | None) -> None:
         )
 
 
+def find_referencing_agents(db: Session, name: str) -> list[Agent]:
+    """找出引用了该技能名称的 Agent。
+
+    Agent 用**名称**引用技能（`skill_names` 存 JSON 数组），没有外键，
+    所以「谁在用这个技能」只能在应用层判断。
+
+    这里刻意走**实体查询**而不是 `select(Agent.id, ...)`：
+    租户过滤是挂在 ORM 实体上的 `with_loader_criteria`，只取列的写法
+    不一定会带上它——那就会变成跨租户泄漏。宁可多取几列，也不冒这个险。
+
+    代价是线性扫描本租户的 Agent。技能删除是低频的运维动作，
+    这个代价可以接受；真要优化，应该给 `skill_names` 建关联表，
+    而不是在这里写一条跨数据库不兼容的 JSON 查询。
+    """
+    if not name:
+        return []
+    agents = db.scalars(select(Agent).order_by(Agent.name)).all()
+    return [agent for agent in agents if name in (agent.skill_names or [])]
+
+
 def compose_system_prompt(db: Session, agent: Agent) -> tuple[str, list[str]]:
     """把 Agent 的基础 prompt 与技能指令拼成最终 system prompt。
 

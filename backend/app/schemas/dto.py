@@ -686,6 +686,25 @@ class SkillRead(BaseModel):
     updated_at: UtcDatetime
 
 
+class AgentRef(BaseModel):
+    """只带 id 与名字的 Agent 引用（用于「谁在用这个技能」这类清单）。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+
+
+class SkillReferencesRead(BaseModel):
+    """技能的引用者清单。
+
+    技能名在 Agent 上是**字符串引用**而不是外键，所以「删不掉」这件事
+    必须能被界面提前看见，而不是等用户点了删除才吃一个 409。
+    """
+
+    skill: str
+    agents: list[AgentRef] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------------------
 # 租户与成员
 # ---------------------------------------------------------------------------

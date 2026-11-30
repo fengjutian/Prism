@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup,downloadUsageXlsx} from "./api";
-import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,AuditVerify,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,AuditVerify,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -1400,7 +1400,9 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
  onError:(err:unknown)=>void;
 }){
  const [selectedId,setSelectedId]=useState(agents[0]?.id ?? "");
- const [draft,setDraft]=useState<{name:string;description:string;system_prompt:string;model:string;skills:string}|null>(null);
+ const [draft,setDraft]=useState<{name:string;description:string;system_prompt:string;model:string;skills:string[]}|null>(null);
+ const [skills,setSkills]=useState<Skill[]>([]);
+ const [skillsLoaded,setSkillsLoaded]=useState(false);
  const [versions,setVersions]=useState<AgentVersion[]>([]);
  const [label,setLabel]=useState("");
  const [busy,setBusy]=useState(false);
@@ -1409,6 +1411,19 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
  const selected=agents.find(item=>item.id===selectedId) ?? null;
  // 改 Agent 要 write:agents（与后端一致）；viewer 只看。
  const canWrite=me?.permissions.includes("write:agents") ?? false;
+ // Agent 还挂着、但技能清单里没有的名字：技能被删了，或者超出了本次拉取上限。
+ // 清单没加载完之前不算——否则加载中的空清单会把每个技能都标成「已失效」。
+ const knownSkills=new Set(skills.map(item=>item.name));
+ const missingSkills=skillsLoaded?(draft?.skills??[]).filter(name=>!knownSkills.has(name)):[];
+
+ // 技能清单：选择器只能从「已存在的技能」里挑。
+ // 以前这里是逗号分隔的自由文本，用户只能靠猜名字填，
+ // 填错就是保存时一个 422。
+ useEffect(()=>{
+  api.skills()
+   .then(page=>{ setSkills(page.items); setSkillsLoaded(true); })
+   .catch(onError);
+ },[onError]);
 
  // 换 Agent 时把表单重置成它的当前配置。
  // 依赖只放 selectedId：改了表单内容不该被自己重置掉。
@@ -1419,7 +1434,7 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
    description:selected.description ?? "",
    system_prompt:selected.system_prompt,
    model:selected.model,
-   skills:(selected.skill_names ?? []).join(", "),
+   skills:[...(selected.skill_names ?? [])],
   });
  },[selected?.id]);
 
@@ -1445,7 +1460,7 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
     description:draft.description.trim()?draft.description:null,
     system_prompt:draft.system_prompt,
     model:draft.model.trim(),
-    skill_names:draft.skills.split(",").map(item=>item.trim()).filter(Boolean),
+    skill_names:draft.skills,
    });
    onUpdated(updated);
    await loadVersions(selected.id);
@@ -1477,7 +1492,7 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
     description:result.agent.description ?? "",
     system_prompt:result.agent.system_prompt,
     model:result.agent.model,
-    skills:(result.agent.skill_names ?? []).join(", "),
+    skills:[...(result.agent.skill_names ?? [])],
    });
    await loadVersions(selected.id);
   }catch(err){ onError(err); }
@@ -1536,9 +1551,31 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
       <textarea id="agent-prompt" className="field mono" rows={8} spellCheck={false} value={draft.system_prompt}
        onChange={e=>setDraft({...draft,system_prompt:e.target.value})}/>
       <label className="muted" htmlFor="agent-skills">技能</label>
-      <input id="agent-skills" className="field" value={draft.skills}
-       onChange={e=>setDraft({...draft,skills:e.target.value})}/>
-      <small className="muted">按名称引用，多个用逗号分隔。名称必须已存在，否则保存会被拒绝。</small>
+      <div id="agent-skills" className="skill-picker">
+       {skills.map(item=>{
+        const on=draft.skills.includes(item.name);
+        return <label key={item.id} className="check">
+         <input type="checkbox" checked={on}
+          onChange={e=>setDraft({...draft,skills:e.target.checked
+           ?[...draft.skills,item.name]
+           :draft.skills.filter(name=>name!==item.name)})}/>
+         <span>{item.name}{!item.enabled&&<em className="muted">（停用）</em>}</span>
+        </label>;
+       })}
+       {missingSkills.map(name=><label key={name} className="check">
+        <input type="checkbox" checked
+         onChange={e=>setDraft({...draft,skills:e.target.checked
+          ?[...draft.skills,name]
+          :draft.skills.filter(item=>item!==name)})}/>
+        <span className="no">{name}（已失效）</span>
+       </label>)}
+       {skillsLoaded&&!skills.length&&!missingSkills.length&&
+        <small className="muted">还没有技能。先到「技能」视图建一个。</small>}
+      </div>
+      <small className="muted">
+       技能按名称引用，只能从已有技能里勾选。标红的表示 Agent 里还挂着这个名字，
+       但技能已经不存在了——保存前请先取消它的勾选。
+      </small>
       <button className="primary" type="submit" disabled={busy||!draft.name.trim()||!draft.model.trim()}>
        {busy?"处理中…":"保存"}
       </button>
@@ -1556,6 +1593,213 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
      <small className="muted">
       自动版本留最近 50 条，手动版本留 100 条；回滚不会新增版本。
      </small>
+    </>}
+   </div>
+  </section>
+ </div>;
+}
+
+const SKILL_NAME_HINT="小写字母开头，可用小写字母、数字、. - _，2–64 个字符";
+
+type SkillDraft={name:string;description:string;instructions:string};
+
+/**
+ * 技能管理：建、改、启停、删，外加「谁在用它」。
+ *
+ * **技能名建完就不能改**：Agent 按名字引用技能，改名等于让所有引用断链，
+ * 而断链在运行时是「静默跳过」——Agent 照样跑，只是不再带这段指令。
+ * 宁可让名字不可改，也不要制造一个用户察觉不到的降级。
+ *
+ * **有引用时不给删**：删除按钮禁用并列出引用者。真正要删，先去 Agent 里摘引用。
+ */
+export function SkillsPanel({me,onError}:{
+ me:Me|null;
+ onError:(err:unknown)=>void;
+}){
+ const [items,setItems]=useState<Skill[]>([]);
+ const [selectedId,setSelectedId]=useState("");
+ const [references,setReferences]=useState<{id:string;name:string}[]>([]);
+ const [creating,setCreating]=useState(false);
+ const [draft,setDraft]=useState<SkillDraft|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(true);
+
+ // 改技能需要 write:skills（与后端一致）；viewer 只看。
+ const canWrite=me?.permissions.includes("write:skills") ?? false;
+ const selected=items.find(item=>item.id===selectedId) ?? null;
+
+ const load=useCallback(async()=>{
+  try{
+   const page=await api.skills();
+   setItems(page.items);
+   setSelectedId(current=>current||page.items[0]?.id||"");
+  }catch(err){ onError(err); }
+  finally{ setLoading(false); }
+ },[onError]);
+
+ useEffect(()=>{ void load(); },[load]);
+
+ // 选中谁就看谁的引用。列表变化时也要跟着刷新——刚删掉一个技能，
+ // 引用数会变。
+ useEffect(()=>{
+  if(!selectedId){ setReferences([]); return; }
+  let cancelled=false;
+  api.skillReferences(selectedId)
+   .then(result=>{ if(!cancelled) setReferences(result.agents); })
+   .catch(err=>{ if(!cancelled) onError(err); });
+  return ()=>{ cancelled=true; };
+ },[selectedId,items,onError]);
+
+ // 切到某个技能就把编辑框填上它的内容。
+ // 依赖只放 selected?.id：自己改表单内容不该被重置掉。
+ useEffect(()=>{
+  if(!selected) return;
+  setDraft({name:selected.name,description:selected.description,instructions:selected.instructions});
+  setCreating(false);
+ },[selected?.id]);
+
+ function patchDraft(patch:Partial<SkillDraft>){
+  setDraft(current=>current?{...current,...patch}:current);
+ }
+
+ function startCreate(){
+  setSelectedId("");
+  setReferences([]);
+  setCreating(true);
+  setDraft({name:"",description:"",instructions:""});
+ }
+
+ async function save(event:React.FormEvent){
+  event.preventDefault();
+  if(!draft) return;
+  setBusy(true);
+  try{
+   if(creating){
+    const created=await api.createSkill({
+     name:draft.name.trim(),
+     description:draft.description.trim(),
+     instructions:draft.instructions,
+    });
+    await load();
+    setSelectedId(created.id);
+    setCreating(false);
+   }else if(selected){
+    await api.updateSkill(selected.id,{
+     description:draft.description.trim(),
+     instructions:draft.instructions,
+    });
+    await load();
+   }
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); }
+ }
+
+ async function toggle(){
+  if(!selected) return;
+  setBusy(true);
+  try{
+   await api.updateSkill(selected.id,{enabled:!selected.enabled});
+   await load();
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); }
+ }
+
+ async function remove(){
+  if(!selected) return;
+  if(!confirm(`删除技能「${selected.name}」？此操作不可撤销。`)) return;
+  setBusy(true);
+  try{
+   await api.deleteSkill(selected.id);
+   setSelectedId("");
+   setReferences([]);
+   await load();
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); }
+ }
+
+ return <div className="layout panel-layout">
+  <section className="sessions">
+   <h3>技能</h3>
+   {canWrite&&<button className="ghost" onClick={startCreate}>＋ 新建技能</button>}
+   <ul className="feed">
+    {items.map(item=><li key={item.id}>
+     <button className={`base-pick ${item.id===selectedId?"active":""}`}
+      onClick={()=>{ setSelectedId(item.id); setCreating(false); }}>
+      <b>{item.name}</b>
+      <small>{item.enabled?"启用":"停用"}</small>
+     </button>
+    </li>)}
+   </ul>
+   {!items.length&&!loading&&<p className="muted">还没有技能。Agent 的「技能」只能选这里已有的技能。</p>}
+  </section>
+
+  <section className="chat">
+   <div className="chat-head">
+    <div>
+     <b>{creating?"新建技能":selected?.name??"未选择"}</b>
+     <small>{selected?`创建于 ${time(selected.created_at)}`:"技能是一段被命名的行为约定，会并进 system prompt"}</small>
+    </div>
+    <span>● {creating?"":selected?(selected.enabled?"启用":"停用"):"—"}</span>
+   </div>
+
+   <div className="panel-body">
+    {!canWrite
+     ? <p className="muted">当前角色只读，改技能需要 admin。</p>
+     : draft
+      ? <form className="stack" onSubmit={save}>
+       {creating
+        ? <>
+         <label className="muted" htmlFor="skill-name">名称</label>
+         <input id="skill-name" className="field mono" value={draft.name}
+          onChange={e=>patchDraft({name:e.target.value})} placeholder="例如 polite"/>
+         <small className="muted">{SKILL_NAME_HINT}。建完不能改——改名会让引用它的 Agent 断链。</small>
+        </>
+        : <>
+         <label className="muted">名称</label>
+         <div className="field mono readonly">{selected?.name}</div>
+         <small className="muted">名称创建后不可改：改名会让引用它的 Agent 断链，而断链在运行时是静默的。</small>
+        </>}
+       <label className="muted" htmlFor="skill-desc">描述</label>
+       <input id="skill-desc" className="field" value={draft.description}
+        onChange={e=>patchDraft({description:e.target.value})}/>
+       <label className="muted" htmlFor="skill-instructions">指令</label>
+       <textarea id="skill-instructions" className="field mono" rows={8} spellCheck={false}
+        value={draft.instructions}
+        onChange={e=>patchDraft({instructions:e.target.value})}/>
+       <small className="muted">
+        这段文字会作为「## Skill: 名称」并进 system prompt，因此占用上下文预算；
+        超出预算的部分会被截断。停用的技能运行时会被跳过（不是报错）。
+       </small>
+       <button className="primary" type="submit"
+        disabled={busy||!draft.instructions.trim()||(creating&&!draft.name.trim())}>
+        {busy?"处理中…":creating?"创建":"保存"}
+       </button>
+      </form>
+      : <p className="muted">先在左边选一个技能，或新建一个。</p>}
+
+    {selected&&<>
+     <h3>引用</h3>
+     {references.length
+      ? <>
+        <p className="muted">被 {references.length} 个 Agent 引用：</p>
+        <ul className="feed">{references.map(item=><li key={item.id}>{item.name}</li>)}</ul>
+        <small className="muted">
+         引用还在时不能删除——服务端会拒绝，并把这些 Agent 列出来。
+         要删，先去「Agent」视图把引用摘掉。
+        </small>
+       </>
+      : <p className="muted">还没有 Agent 引用它。</p>}
+
+     {canWrite&&<>
+      <h3>操作</h3>
+      <div className="actions">
+       <button className="ghost" disabled={busy} onClick={toggle}>{selected.enabled?"停用":"启用"}</button>
+       <button className="ghost" disabled={busy||references.length>0} onClick={remove}>删除</button>
+      </div>
+      {references.length>0&&<small className="muted no">
+       删除按钮不可用：还有 {references.length} 个 Agent 在用这个技能。
+      </small>}
+     </>}
     </>}
    </div>
   </section>

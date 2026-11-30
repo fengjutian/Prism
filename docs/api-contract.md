@@ -636,6 +636,13 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /skills`：列表（分页，按名称排序）。
 - `GET /skills/{id}`：详情。
 - `PATCH /skills/{id}`：更新 `description` / `instructions` / `enabled`。
+- `DELETE /skills/{id}`：删除技能，204。
+  **被 Agent 引用时返回 409**，不删除——`details.skill` 是技能名，
+  `details.referenced_by` 列出引用它的 Agent（`id` + `name`）。
+  要删得先把引用从这些 Agent 里摘掉。跨租户访问同样是 404。
+  需要 `write:skills`。
+- `GET /skills/{id}/references`：引用者清单，`{ skill, agents: [{ id, name }] }`。
+  只读权限即可——用户要在**删除之前**看见「还有谁在用」。
 - Agent 的 `skill_names` 引用已存在的技能名；引用了不存在的技能返回 422
   且 `details.missing` 列出缺失项。
 

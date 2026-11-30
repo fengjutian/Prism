@@ -103,7 +103,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names） |
+| 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names + 管理界面 + 删除语义，见 [skills-ui.md](skills-ui.md)） |
 | 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | ❌ |
 | SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ❌ |
 | 演示文稿等成品技能 | `infra/skills/presentation.py` | ❌ |

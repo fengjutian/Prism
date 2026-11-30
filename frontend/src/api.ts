@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,AuditVerify,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,AuditVerify,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Skill,SkillReferences,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -110,6 +110,22 @@ export const api={
  updateTool:(id:string,patch:{enabled?:boolean;description?:string})=>
   request<Tool>(`/tools/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
  agentTools:(agentId:string)=>request<Page<AgentTool>>(`/agents/${agentId}/tools`),
+
+ /**
+  * 技能列表。默认拉满一页（服务端上限 200），因为 Agent 的技能选择器
+  * 需要一次看到全部候选，不能只给前 50 条让人猜还有没有。
+  */
+ skills:(limit=200)=>request<Page<Skill>>(`/skills?limit=${limit}`),
+ createSkill:(data:{name:string;description?:string;instructions:string;enabled?:boolean})=>
+  request<Skill>("/skills",{method:"POST",body:JSON.stringify(data)}),
+ updateSkill:(id:string,patch:{description?:string;instructions?:string;enabled?:boolean})=>
+  request<Skill>(`/skills/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(patch)}),
+ /** 删除技能。被人引用的技能服务端会拒（409），details 列出引用的 Agent。 */
+ deleteSkill:(id:string)=>
+  request<void>(`/skills/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ /** 谁在引用这个技能——删除之前先看这个，才知道该先去哪儿摘引用。 */
+ skillReferences:(id:string)=>
+  request<SkillReferences>(`/skills/${encodeURIComponent(id)}/references`),
 
  plugins:()=>request<Plugin[]>("/tools/plugins"),
  registerPlugin:(name:string)=>

@@ -22,6 +22,22 @@ export interface AgentVersionDetail extends AgentVersion {
 export interface AgentRestoreResult {
  agent:Agent; restored_version:number; changed_fields:string[];
 }
+
+/**
+ * 技能：被 Agent 按**名称**引用的一段指令包。
+ *
+ * 名称创建后不可改——改名会让所有引用它的 Agent 断链，而断链在运行时是
+ * "静默跳过"，用户很难察觉。名字只允许用小写字母、数字、`.`、`-`、`_`。
+ */
+export interface Skill {
+ id:string; name:string; description:string; instructions:string;
+ enabled:boolean; created_at:string; updated_at:string;
+}
+
+/** 谁在引用这个技能。删除之前必须能看见，否则用户只能在点完删除才吃 409。 */
+export interface SkillReferences {
+ skill:string; agents:{id:string; name:string}[];
+}
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 

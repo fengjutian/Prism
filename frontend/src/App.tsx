@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
-import {ApprovalPanel,AgentsPanel,ArtifactPanel,AuditPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
+import {ApprovalPanel,AgentsPanel,ArtifactPanel,AuditPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,SkillsPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
 import type {Agent,Conversation,Me,Message,MessageAttachment,SearchHit} from "./types";
 import {splitMessageLines} from "./types";
 
-type View = "chat" | "agents" | "tools" | "runs" | "audit" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
+type View = "chat" | "agents" | "skills" | "tools" | "runs" | "audit" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
@@ -307,6 +307,7 @@ export default function App(){
   ? (activeAgent?.name ?? "欢迎使用 Agent Platform")
   : view==="search" ? "搜索"
   : view==="agents" ? "Agent 管理"
+  : view==="skills" ? "技能"
   : view==="tools" ? "工具与策略"
   : view==="runs" ? "运行与审计"
   : view==="audit" ? "审计"
@@ -325,6 +326,7 @@ export default function App(){
    <nav className="nav">
     <button className={view==="chat"?"active":""} onClick={()=>setView("chat")}>对话</button>
     <button className={view==="agents"?"active":""} onClick={()=>setView("agents")}>Agent</button>
+    <button className={view==="skills"?"active":""} onClick={()=>setView("skills")}>技能</button>
     <button className={view==="search"?"active":""} onClick={()=>setView("search")}>搜索</button>
     <button className={view==="tools"?"active":""} onClick={()=>setView("tools")}>工具</button>
     <button className={view==="runs"?"active":""} onClick={()=>setView("runs")}>运行</button>
@@ -360,6 +362,7 @@ export default function App(){
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onGotoAudit={()=>setView("audit")} onError={handleError}/>}
    {view==="agents"&&<AgentsPanel agents={agents} me={me} onUpdated={applyAgentUpdate} onError={handleError}/>}
+   {view==="skills"&&<SkillsPanel me={me} onError={handleError}/>}
    {view==="audit"&&<AuditPanel onError={handleError}/>}
    {view==="search"&&<SearchPanel onNavigate={navigateToHit} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}

@@ -1,10 +1,11 @@
 """用 headless Chromium 真实走一遍前端。
 
 覆盖：API Key 准入 → 建 Agent（window.prompt）→ 建会话 → 流式发消息 →
-四个视图 → 窄屏与手机宽度布局，并保存截图。
+十一个视图 → 技能建/绑/删 → 窄屏与手机宽度布局，并保存截图。
 """
 
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -247,6 +248,96 @@ def main() -> int:
         assert all(item.startswith("tool.") for item in actions), actions[:5]
         print("[ok] 审计前缀筛选:", len(actions), "条都是 tool.*")
         page.screenshot(path=str(shots / "17-audit-filtered.png"))
+
+        # ---- 8g. 技能管理：建 → 绑到 Agent → 引用挡住删除 → 解绑 → 删 ----
+        # 名字带时间戳：e2e 库是累积的，固定名字第二次跑就会撞 409。
+        stamp = int(time.time())
+        skill_name = f"e2e_skill_{stamp}"
+        agent_name = f"e2e_skill_agent_{stamp}"
+
+        # 用界面的 ＋ 建 Agent：页面的 Agent 列表是登录时取的那一份，
+        # 事后用 API 建的 Agent 不在里面，下面的 select 会找不到。
+        page.once("dialog", lambda dialog: dialog.accept(agent_name))
+        page.click(".label button")
+        page.wait_for_timeout(1500)
+        agent_id = next(
+            item["id"]
+            for item in api.get("/agents?limit=200").json()["items"]
+            if item["name"] == agent_name
+        )
+
+        page.click(".nav button:has-text('技能')")
+        page.wait_for_timeout(600)
+        page.click(".sessions button:has-text('新建技能')")
+        page.wait_for_selector("#skill-name", timeout=10000)
+        page.fill("#skill-name", skill_name)
+        page.fill("#skill-desc", "E2E 用的技能")
+        page.fill("#skill-instructions", "回答时先打个招呼。")
+        page.click(".panel-body button:has-text('创建')")
+        # 必须等**这个**技能出现在列表里：e2e 库是累积的，
+        # 只等 ".base-pick" 会命中上一轮遗留的旧条目，读到过期的列表。
+        page.wait_for_selector(f".sessions .base-pick:has-text('{skill_name}')", timeout=10000)
+        skill_names = page.locator(".sessions .base-pick b").all_inner_texts()
+        print("[ok] 技能列表:", skill_names)
+        assert skill_name in skill_names, skill_names
+        page.screenshot(path=str(shots / "18-skills.png"))
+
+        # 到 Agent 视图，勾上这个技能并保存
+        page.click(".nav button:has-text('Agent')")
+        page.wait_for_timeout(800)
+        page.select_option(".sessions select", agent_id)
+        page.wait_for_timeout(600)
+        picker = page.locator("#agent-skills")
+        assert picker.count() == 1, "Agent 侧应有技能选择器"
+        picker.locator(f"label:has-text('{skill_name}') input").check()
+        page.screenshot(path=str(shots / "18b-agent-skill-picker.png"))
+        page.click("button:has-text('保存')")
+        page.wait_for_timeout(1200)
+
+        # 回到技能面板：应看见引用者，且删除按钮被禁用
+        page.click(".nav button:has-text('技能')")
+        page.wait_for_timeout(800)
+        page.click(f".sessions .base-pick:has-text('{skill_name}')")
+        page.wait_for_timeout(800)
+        refs = page.locator(".panel-body .feed li").all_inner_texts()
+        print("[ok] 引用者:", refs)
+        assert any(agent_name in item for item in refs), refs
+        assert page.locator(".panel-body button:has-text('删除')").is_disabled(), (
+            "还有引用时删除按钮应禁用"
+        )
+        page.screenshot(path=str(shots / "19-skill-referenced.png"))
+
+        # 解绑后再删：先在 Agent 里取消勾选并保存
+        page.click(".nav button:has-text('Agent')")
+        page.wait_for_timeout(800)
+        page.select_option(".sessions select", agent_id)
+        page.wait_for_timeout(600)
+        page.locator(f"#agent-skills label:has-text('{skill_name}') input").uncheck()
+        page.click("button:has-text('保存')")
+        page.wait_for_timeout(1200)
+
+        page.click(".nav button:has-text('技能')")
+        page.wait_for_timeout(800)
+        page.click(f".sessions .base-pick:has-text('{skill_name}')")
+        page.wait_for_timeout(800)
+        assert not page.locator(".panel-body button:has-text('删除')").is_disabled(), (
+            "没有引用后删除按钮应可用"
+        )
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.click(".panel-body button:has-text('删除')")
+        # 等它从列表里消失（列表是异步刷新的，不能立刻读）
+        page.wait_for_function(
+            """(name) => {
+                const items = [...document.querySelectorAll('.sessions .base-pick b')];
+                return !items.some(el => (el.textContent || '').includes(name));
+            }""",
+            arg=skill_name,
+            timeout=10000,
+        )
+        skill_names = page.locator(".sessions .base-pick b").all_inner_texts()
+        print("[ok] 删除后的技能列表:", skill_names)
+        assert skill_name not in skill_names, skill_names
+        page.screenshot(path=str(shots / "20-skill-deleted.png"))
 
         # ---- 9. 窄屏 / 手机宽度 ----
         page.click(".nav button:has-text('对话')")
