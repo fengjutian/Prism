@@ -45,7 +45,7 @@
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/subagents.py`、`tool_gateway.py` |
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/panels.tsx` |
 | 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖范围、前端界面 | `services/usage.py`、`api/usage_routes.py` |
-| 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
+| 备份与恢复 | 导出/导入租户数据（merge、重算排期）+ 前端界面 | `services/backup.py`、`api/backup_routes.py`、`frontend/src/panels.tsx` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
 | 本地模型 | Ollama NDJSON 流与工具调用 | `services/ollama_provider.py` |
@@ -63,7 +63,6 @@
 | 批次 | 功能 | 依赖 | 状态 |
 |---|---|---|---|
 | B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
-| B5 | 备份与恢复的前端界面（后端 `backup_routes` 已就绪） | 无 | 未开始 |
 | B5 | 用量报表补 xlsx 导出（token 口径已落地） | 无 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
 | V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | 未开始 |

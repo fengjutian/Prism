@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from "react";
-import {api,downloadArtifact} from "./api";
+import {api,downloadArtifact,downloadBackup} from "./api";
 import type {Agent,AgentTool,Approval,Artifact,AuditLog,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
@@ -317,10 +317,13 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
   const [role,setRole]=useState<Role>("viewer");
   const [newTenantId,setNewTenantId]=useState("");
   const [newTenantName,setNewTenantName]=useState("");
+  const [backupResult,setBackupResult]=useState<{created:Record<string,number>;skipped:Record<string,number>}|null>(null);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
 
   const canManage = me?.permissions.includes("write:members") ?? false;
+  // 备份接口要的是 write:agents（与后端 backup_routes 的要求一致）
+  const canBackup = me?.permissions.includes("write:agents") ?? false;
 
   const reload = useCallback(async () => {
     try {
@@ -378,6 +381,41 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
     finally { setBusy(false); }
   }
 
+  async function exportBackup() {
+    setBusy(true);
+    try { await downloadBackup(); }
+    catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function importBackup(event:React.ChangeEvent<HTMLInputElement>) {
+    const file=event.target.files?.[0];
+    // 先清空，重复选同一个文件也能再次触发 change
+    event.target.value="";
+    if(!file) return;
+    setBusy(true);
+    try {
+      const payload=JSON.parse(await file.text()) as unknown;
+      const result=await api.importBackup(payload);
+      setBackupResult(result);
+      await reload();
+    } catch(err) {
+      onError(err instanceof SyntaxError ? new Error("备份文件不是合法 JSON") : err);
+    }
+    finally { setBusy(false); }
+  }
+
+  function backupCounts(result:{created:Record<string,number>;skipped:Record<string,number>}){
+    const parts:string[]=[];
+    for(const [kind,count] of Object.entries(result.created)){
+      if(count) parts.push(`新建 ${count} 个${kind}`);
+    }
+    for(const [kind,count] of Object.entries(result.skipped)){
+      if(count) parts.push(`跳过 ${count} 个${kind}`);
+    }
+    return parts.length ? parts.join(" · ") : "没有可导入的内容";
+  }
+
   return <div className="layout panel-layout">
     <section className="sessions">
       <h3>当前租户</h3>
@@ -404,6 +442,25 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
             <button className="primary" type="submit" disabled={busy || !newTenantId.trim()}>开通租户</button>
           </form>
         : <p className="muted">当前角色无权开通租户（需要 admin）。</p>}
+
+      <h3>备份与恢复</h3>
+      {canBackup
+        ? <>
+            <div className="inline-form">
+              <button className="ghost" disabled={busy} onClick={exportBackup}>导出本租户备份</button>
+              <label className="ghost file-label">
+                导入备份文件
+                <input type="file" accept="application/json,.json" disabled={busy}
+                  onChange={importBackup} />
+              </label>
+            </div>
+            <small className="muted">
+              导出的是本租户的配置与数据（不含密钥、运行记录、审计）。
+              导入是 merge 语义：新建实体、同名技能与工具跳过，不覆盖现有数据。
+            </small>
+            {backupResult && <small className="muted">上次导入：{backupCounts(backupResult)}</small>}
+          </>
+        : <p className="muted">当前角色无权备份（需要 write:agents）。</p>}
     </section>
 
     <section className="chat">

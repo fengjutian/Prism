@@ -54,22 +54,37 @@ curl -X POST -H "Authorization: Bearer $API_KEY" \
 两个端点都要求 `write:agents`（导出等于把整个租户的数据拿走，不适合只读角色）。
 导入大小上限 `BACKUP_MAX_BYTES`（默认 20 MB，超限 413）。
 
-## 5. 安全边界
+## 5. 前端
+
+「组织」视图底部的「备份与恢复」区块：
+
+- **导出本租户备份**——按钮，走 blob 下载（`Content-Disposition` 里的文件名由服务端给，
+  前端给兜底名 `backup.json`）；
+- **导入备份文件**——文件选择器，读到文本后 `JSON.parse` 再提交；
+  解析失败给出「备份文件不是合法 JSON」而不是把原始异常抛给用户；
+- 导入完成后显示结果摘要（新建了多少个 Agent、跳过了多少个技能…），
+  并刷新租户与成员列表，让新导入的实体立刻可见；
+- 选完文件后立刻清空 `input.value`，重复选同一个文件也能再次触发。
+
+权限不足的角色看到的是说明文字而不是按钮（服务端仍会再校验一次）。
+
+## 6. 安全边界
 
 - 导出/导入都受**租户隔离**约束：只能导出自己的租户，导入也只落在自己的租户；
 - 审计记录 `backup.export` / `backup.import`（含计数，不含内容）；
 - 导入的内容会被当数据插入，但**不会执行**——工具定义里的 `config` 只是 JSON，
   要真正能执行仍需 `executor`/`mcp` 的既有前提（环境变量声明的服务器、Docker 可用）。
 
-## 6. 实现位置
+## 7. 实现位置
 
 | 关注点 | 位置 |
 |---|---|
 | 导出/导入逻辑 | `backend/app/services/backup.py` |
 | 接口 | `backend/app/api/backup_routes.py` |
+| 前端 | `frontend/src/panels.tsx` `OrganizationPanel`、`frontend/src/api.ts` `downloadBackup` |
 | 上限配置 | `BACKUP_MAX_BYTES` |
 
-## 7. 测试
+## 8. 测试
 
 - 导出包含全部 section、计数正确、**不含任何密钥或明文**、有附件头、记审计；
 - 往返恢复：导出 → 清掉技能 → 导入 → Agent 数翻倍、新 Agent 有自己的会话与消息、

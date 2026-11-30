@@ -151,6 +151,13 @@
 
 .check{display:flex;align-items:center;gap:6px;font-size:11px;color:#a9bcd6}
 
+/* 文件选择：真正的 input[type=file] 藏在 label 里，只留按钮的样子 */
+.file-label{
+ display:inline-flex;align-items:center;cursor:pointer;
+}
+.file-label input[type=file]{display:none}
+.file-label:has(input:disabled){opacity:.45;cursor:not-allowed}
+
 /* 知识库：左侧列表项可点选，右侧留一个操作按钮 */
 .base-pick{
  flex:1;min-width:0;text-align:left;background:transparent;

@@ -96,6 +96,12 @@ export const api={
   request<Membership>(`/memberships/${id}`,{method:"PATCH",body:JSON.stringify({role})}),
  removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}),
 
+ /** 导入备份：merge 语义，服务端返回新建与跳过的条数。 */
+ importBackup:(payload:unknown)=>
+  request<{created:Record<string,number>;skipped:Record<string,number>}>("/backup/import",{
+   method:"POST", body:JSON.stringify(payload),
+  }),
+
  memories:(q?:string)=>request<Page<Memory>>(`/memories${q?`?q=${encodeURIComponent(q)}`:""}`),
  createMemory:(data:{content:string;tags?:string[];agent_id?:string})=>
   request<Memory>("/memories",{method:"POST",body:JSON.stringify(data)}),
@@ -171,6 +177,25 @@ export async function downloadArtifact(id:string, filename:string):Promise<void>
  link.click();
  link.remove();
  // 立刻 revoke 会让部分浏览器来不及开始下载，延后一点再回收
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/** 导出本租户备份：服务端返回附件，这里取 blob 落盘。 */
+export async function downloadBackup():Promise<void>{
+ const key=keyStore.get();
+ const res=await fetch(`${BASE}/backup/export`,{
+  headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
+ });
+ if(!res.ok) throw new ApiError(await describeError(res), res.status);
+ const blob=await res.blob();
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ // 文件名交给服务端在 Content-Disposition 里给，这里给个兜底名
+ link.download="backup.json";
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
