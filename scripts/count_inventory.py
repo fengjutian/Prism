@@ -62,6 +62,19 @@ def declared_totals() -> dict[str, int] | None:
 
 
 def main(argv: list[str]) -> int:
+    # 本脚本要打印 ✅/🟡/❌ 与中文段名。Windows 控制台默认 GBK，直接 print
+    # 会抛 UnicodeEncodeError——退出码 1 与「数字不一致」撞在一起，调用方
+    # 分不清是哪个原因。按 scripts/dev.py 的同一套办法把流统一成 UTF-8，
+    # 且对不可编码字符降级，绝不让统计脚本因为编码崩掉。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            else:
+                stream.reconfigure(errors="replace")
+        except Exception:
+            pass
+
     per_section, total = collect()
     for name, counts in per_section.items():
         if name.startswith(SKIP_SECTIONS):
