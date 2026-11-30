@@ -229,10 +229,25 @@ Authorization: Bearer oak_xxxxxxxx
   `{ conversation, messages }`。切点必须属于该会话（否则 404），上限 5000 条消息（422）。
   整段分叉继承摘要，部分分叉清零摘要。
 - `GET /conversations/{conversation_id}/messages`：消息历史（分页），按时间正序。
+- `GET /conversations/{conversation_id}`：取单个会话（搜索结果跳转会话时用）。
 - `POST /conversations/{conversation_id}/messages`：发送消息，body
   `{ "content": "...", "mode": "ask", "attachment_ids": ["..."] }`。
   `mode` 是**本轮**覆盖，不改写会话上的模式。
   `attachment_ids` 最多 8 个；附件正文会拼在 `content` 前面一起进上下文。
+
+### 全局搜索
+
+- `GET /search?q=<关键词>&scope=all&limit=20`：跨会话、消息、Agent、工具、知识库检索。
+  - `scope`：`all` / `messages` / `conversations` / `agents` / `tools` / `knowledge`；
+  - 关键词至少 2 个字符（1 个字符会扫全表却找不到什么），最多 200；
+  - `limit` 取值 1..100；
+  - 返回 `{ query, hits, total, truncated, limit }`，`hits` 里每项是
+    `{ kind, id, title, snippet, conversation_id, agent_id, knowledge_base_id, created_at, score }`；
+  - `truncated=true` 表示**还有更多结果没显示**，不是"这就是全部"；
+  - 只搜本租户的数据（ORM 层强制）。
+
+**关键词是子串匹配，不是语义检索**：搜「报错」找不到「exception」。
+详见 [global-search.md](features/global-search.md)。
 
 ### 聊天附件
 

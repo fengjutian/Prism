@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup} from "./api";
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -1287,4 +1287,80 @@ export function ArtifactPanel({onError}:{onError:(err:unknown)=>void}) {
       </div>
     </section>
   </div>;
+}
+
+const SEARCH_KIND_LABEL:Record<string,string> = {
+ message:"消息", conversation:"会话", agent:"Agent", tool:"工具",
+ knowledge_document:"文档", knowledge_base:"知识库",
+};
+
+const SEARCH_SCOPES = [
+ ["all","全部"],["messages","消息"],["conversations","会话"],
+ ["agents","Agent"],["tools","工具"],["knowledge","知识库"],
+] as const;
+
+/** 把命中处标出来。只标第一处——够用，也不怕正文里有多个同样的词。 */
+function highlight(text:string, query:string){
+ if(!query || !text) return text;
+ const index=text.toLowerCase().indexOf(query.toLowerCase());
+ if(index<0) return text;
+ return <>
+  {text.slice(0,index)}
+  <mark>{text.slice(index,index+query.length)}</mark>
+  {text.slice(index+query.length)}
+ </>;
+}
+
+export function SearchPanel({onNavigate,onError}:{onNavigate:(hit:SearchHit)=>void;onError:(err:unknown)=>void}){
+ const [query,setQuery]=useState("");
+ const [scope,setScope]=useState("all");
+ const [result,setResult]=useState<SearchResponse|null>(null);
+ const [busy,setBusy]=useState(false);
+
+ async function run(event?:React.FormEvent){
+  event?.preventDefault();
+  const q=query.trim();
+  if(!q) return;
+  setBusy(true);
+  try{ setResult(await api.search(q,scope)); }
+  catch(err){onError(err);}
+  finally{setBusy(false);}
+ }
+
+ return <div className="layout panel-layout">
+  <section className="sessions">
+   <h3>检索</h3>
+   <form className="stack" onSubmit={run}>
+    <input className="field" value={query} onChange={e=>setQuery(e.target.value)}
+     placeholder="会话、消息、工具、文档里找…" />
+    <select className="field" value={scope} onChange={e=>setScope(e.target.value)}>
+     {SEARCH_SCOPES.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+    </select>
+    <button className="primary" type="submit" disabled={busy || !query.trim()}>搜索</button>
+   </form>
+   <p className="muted">
+    关键词子串匹配，不是语义检索：搜「报错」找不到「exception」。
+    只搜本租户的数据。
+   </p>
+  </section>
+
+  <section className="chat">
+   <div className="chat-head">
+    <div>
+     <b>搜索结果</b>
+     <small>{result ? `${result.total} 条${result.truncated ? "（还有更多）" : ""}` : "输入关键词开始"}</small>
+    </div>
+   </div>
+   <div className="panel-body">
+    {result?.hits.map(hit=><button key={`${hit.kind}:${hit.id}`} className="hit" onClick={()=>onNavigate(hit)}>
+     <span className="hit-kind">{SEARCH_KIND_LABEL[hit.kind] ?? hit.kind}</span>
+     <b>{hit.title}</b>
+     {hit.snippet && <p>{highlight(hit.snippet, result.query)}</p>}
+     <small className="muted">{hit.created_at ? time(hit.created_at) : ""}</small>
+    </button>)}
+    {result && !result.hits.length && <p className="muted">没有命中。</p>}
+    {!result && <p className="muted">还没有搜索过。</p>}
+   </div>
+  </section>
+ </div>;
 }

@@ -158,6 +158,33 @@ class MessageAttachmentRead(BaseModel):
     created_at: UtcDatetime
 
 
+class SearchHitRead(BaseModel):
+    """一条搜索命中。`kind` 决定前端跳到哪个视图。"""
+
+    kind: str
+    id: str
+    title: str
+    snippet: str
+    conversation_id: str | None = None
+    agent_id: str | None = None
+    knowledge_base_id: str | None = None
+    created_at: UtcDatetime | None = None
+    score: int = 0
+
+
+class SearchResponse(BaseModel):
+    """搜索结果。
+
+    `truncated=True` 表示"还有更多结果没显示"——不是"这就是全部"。
+    """
+
+    query: str
+    hits: list[SearchHitRead]
+    total: int
+    truncated: bool
+    limit: int
+
+
 class MessageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

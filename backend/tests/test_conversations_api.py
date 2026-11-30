@@ -72,3 +72,25 @@ def test_sending_message_advances_conversation_updated_at(client, conversation):
     after = client.get(f"/api/v1/agents/{conversation['agent_id']}/conversations").json()["items"][0]
     assert after["updated_at"] > before
     assert after["updated_at"] <= now_utc().isoformat()
+
+
+def test_get_single_conversation(client, conversation):
+    """搜索结果要能直接跳进会话——得能只取一个会话。"""
+    response = client.get(f"/api/v1/conversations/{conversation['id']}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == conversation["id"]
+    assert body["agent_id"] == conversation["agent_id"]
+
+
+def test_get_conversation_for_missing_id_returns_404(client):
+    response = client.get("/api/v1/conversations/nope")
+    assert response.status_code == 404
+
+
+def test_get_conversation_is_tenant_isolated(client, conversation, tenant_key):
+    key_b = tenant_key("tenant-b")
+    response = client.get(
+        f"/api/v1/conversations/{conversation['id']}", headers={"Authorization": f"Bearer {key_b}"}
+    )
+    assert response.status_code == 404

@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
-import {ApprovalPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
-import type {Agent,Conversation,Me,Message,MessageAttachment} from "./types";
+import {ApprovalPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
+import type {Agent,Conversation,Me,Message,MessageAttachment,SearchHit} from "./types";
 import {splitMessageLines} from "./types";
 
-type View = "chat" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts";
+type View = "chat" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
@@ -83,6 +83,37 @@ export default function App(){
    setMessages(messages.items);
    setSentFiles(files.items);
   }catch(err){handleError(err);}
+ }
+
+ /** 从搜索结果跳进会话：先取会话本身，再把侧栏切到它所属的 Agent。 */
+ async function openConversationById(conversationId:string){
+  try{
+   const target=await api.conversation(conversationId);
+   if(!agents.some(item=>item.id===target.agent_id)){
+    const page=await api.agents();
+    setAgents(page.items);
+    const found=page.items.find(item=>item.id===target.agent_id);
+    if(found) setAgent(found);
+   }
+   await openConversation(target);
+   setView("chat");
+  }catch(err){handleError(err);}
+ }
+
+ /** 搜索命中往哪儿跳，取决于命中的是哪一类。 */
+ function navigateToHit(hit:SearchHit){
+  if(hit.kind==="message"||hit.kind==="conversation"){
+   const target=hit.conversation_id ?? hit.id;
+   void openConversationById(target);
+   return;
+  }
+  if(hit.kind==="agent"){
+   const found=agents.find(item=>item.id===hit.id);
+   if(found){setAgent(found);setView("chat");}
+   return;
+  }
+  if(hit.kind==="tool"){setView("tools");return;}
+  setView("knowledge");
  }
 
  /** 切换会话模式：写回服务端，保证刷新后仍是同一模式。 */
@@ -263,6 +294,7 @@ export default function App(){
  const activeAgent=agent;
  const title=view==="chat"
   ? (activeAgent?.name ?? "欢迎使用 Agent Platform")
+  : view==="search" ? "搜索"
   : view==="tools" ? "工具与策略"
   : view==="runs" ? "运行与审计"
   : view==="org" ? "组织与成员"
@@ -279,6 +311,7 @@ export default function App(){
 
    <nav className="nav">
     <button className={view==="chat"?"active":""} onClick={()=>setView("chat")}>对话</button>
+    <button className={view==="search"?"active":""} onClick={()=>setView("search")}>搜索</button>
     <button className={view==="tools"?"active":""} onClick={()=>setView("tools")}>工具</button>
     <button className={view==="runs"?"active":""} onClick={()=>setView("runs")}>运行</button>
     <button className={view==="org"?"active":""} onClick={()=>setView("org")}>组织</button>
@@ -311,6 +344,7 @@ export default function App(){
    </header>
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
+   {view==="search"&&<SearchPanel onNavigate={navigateToHit} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
    {view==="org"&&<OrganizationPanel me={me} onError={handleError}/>}
           {view==="cron"&&<CronPanel agents={agents} onError={handleError}/>}

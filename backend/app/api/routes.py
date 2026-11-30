@@ -202,6 +202,23 @@ def fork_conversation_route(
     return ConversationForkResult(conversation=fork, messages=count)
 
 
+@router.get(
+    "/conversations/{conversation_id}",
+    response_model=ConversationRead,
+    responses=_NOT_FOUND,
+)
+def get_conversation(
+    conversation_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """取单个会话。
+
+    搜索结果要能直接跳进某个会话——只有 id 不够，得能拿到它属于哪个 Agent。
+    """
+    return get_or_404(db, Conversation, conversation_id, "Conversation")
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationRead,

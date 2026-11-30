@@ -10,3 +10,11 @@
 .chip .link{padding:0 2px;font-size:11px;line-height:1}
 /* 输入区右侧：附件按钮 + 发送按钮 */
 .composer-actions{display:flex;align-items:center;gap:8px}
+
+/* ---- 全局搜索 ---- */
+.hit{display:block;width:100%;text-align:left;border:1px solid #26344b;background:rgba(17,27,43,.6);color:#dce5f3;border-radius:9px;padding:11px 13px;margin-bottom:9px;cursor:pointer}
+.hit:hover{border-color:#3b4d70;background:#1b2b45}
+.hit b{display:block;font-size:12px;margin-top:4px}
+.hit p{white-space:pre-wrap;font-size:11px;line-height:1.6;color:#a9b7cc;margin:5px 0 0}
+.hit mark{background:#3d4a7a;color:#e8eeff;border-radius:3px;padding:0 2px}
+.hit-kind{display:inline-block;font-size:9px;letter-spacing:1px;color:#8fb0ff;border:1px solid #33456a;border-radius:4px;padding:1px 5px}

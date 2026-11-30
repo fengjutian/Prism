@@ -11,6 +11,21 @@ export interface MessageAttachment {
  filename:string; bytes:number; chars:number; created_at:string;
 }
 
+/** 一条搜索命中。`kind` 决定前端跳到哪个视图。 */
+export interface SearchHit {
+ kind:string; id:string; title:string; snippet:string;
+ conversation_id:string|null; agent_id:string|null; knowledge_base_id:string|null;
+ created_at:string|null; score:number;
+}
+
+/**
+ * 搜索结果。
+ * `truncated=true` 表示"还有更多结果没显示"，不是"这就是全部"。
+ */
+export interface SearchResponse {
+ query:string; hits:SearchHit[]; total:number; truncated:boolean; limit:number;
+}
+
 /**
  * 附件分段标记。
  *

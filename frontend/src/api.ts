@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -54,6 +54,7 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 export const api={
  agents:()=>request<Page<Agent>>("/agents"), createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
+ conversation:(id:string)=>request<Conversation>(`/conversations/${id}`),
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
  attachments:(id:string)=>request<Page<MessageAttachment>>(`/conversations/${id}/attachments`),
@@ -82,6 +83,12 @@ export const api={
  sendMessage:(id:string,content:string)=>request<SendMessageResponse>(`/conversations/${id}/messages`,{method:"POST",body:JSON.stringify({content})}),
 
  me:()=>request<Me>("/me"),
+
+ /** 全局搜索：跨会话、消息、Agent、工具、知识库。 */
+ search:(q:string,scope="all",limit=20)=>{
+  const query=new URLSearchParams({q,scope,limit:String(limit)});
+  return request<SearchResponse>(`/search?${query.toString()}`);
+ },
 
  tools:()=>request<Page<Tool>>("/tools"),
  createTool:(data:{name:string;description?:string;input_schema?:Record<string,unknown>;execution_type?:"builtin"|"mcp"|"executor";config?:Record<string,unknown>})=>

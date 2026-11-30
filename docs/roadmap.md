@@ -9,6 +9,8 @@
   [features/office-parsing.md](features/office-parsing.md)）
 - ✅ 聊天附件（上传解析成文本 → 注入上下文 → 落在会话历史里，见
   [features/chat-attachments.md](features/chat-attachments.md)）
+- ✅ 全局搜索（跨会话/消息/Agent/工具/知识库，子串匹配非语义，见
+  [features/global-search.md](features/global-search.md)）
 - ✅ SSE、测试与统一错误契约
 
 ## V0.2 Harness
