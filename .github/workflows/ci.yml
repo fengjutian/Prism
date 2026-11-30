@@ -23,6 +23,9 @@ jobs:
       - name: Build Rust executor
         working-directory: .
         run: cargo build --locked --manifest-path rust-executor/Cargo.toml
+      - name: Test Rust executor
+        working-directory: .
+        run: cargo test --locked --manifest-path rust-executor/Cargo.toml
       - name: Lint
         run: ruff check .
       - name: Test
@@ -51,6 +54,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --locked --manifest-path rust-executor/Cargo.toml
+      # 隔离参数（--network none / --cap-drop ALL / 只读根等）由单元测试锁住，
+      # 不跑测试等于没有这道防线。
+      - run: cargo test --locked --manifest-path rust-executor/Cargo.toml
 
   compose:
     runs-on: ubuntu-latest

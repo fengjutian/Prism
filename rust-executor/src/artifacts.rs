@@ -138,4 +138,73 @@ mod tests {
 
         std::fs::remove_dir_all(&root).ok();
     }
+    /// 安全回归：容器可以在 `output/` 里创建指向敏感文件的软链。
+    /// 收集是**在宿主机上**执行的，一旦跟随软链就会把宿主机文件读出来。
+    ///
+    /// Windows 上创建软链需要特权，这里在创建失败时直接跳过（CI 的 Linux 会真正执行）。
+    #[test]
+    fn skips_symlinks_instead_of_following_them() {
+        let root = temp_root();
+        let outside = std::env::temp_dir().join(format!(
+            "agent-executor-secret-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::write(&outside, b"TOP-SECRET").unwrap();
+
+        std::fs::write(root.join("real.txt"), b"ok").unwrap();
+        let link = root.join("leak.txt");
+        if make_symlink(&outside, &link).is_err() {
+            std::fs::remove_dir_all(&root).ok();
+            let _ = std::fs::remove_file(&outside);
+            return;
+        }
+
+        let artifacts = collect(&root, 10, 0);
+        let paths: Vec<_> = artifacts.iter().map(|a| a.path.as_str()).collect();
+        assert_eq!(paths, vec!["real.txt"], "软链必须被跳过，不能出现在清单里");
+
+        // 清单里没有它，宿主机侧的读取循环也就不会去碰它
+        assert!(artifacts.iter().all(|a| !a.path.contains("leak")));
+
+        std::fs::remove_dir_all(&root).ok();
+        let _ = std::fs::remove_file(&outside);
+    }
+
+    #[cfg(unix)]
+    fn make_symlink(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+
+    #[cfg(windows)]
+    fn make_symlink(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
+        std::os::windows::fs::symlink_file(target, link)
+    }
+
+    /// 目录里嵌套的软链也不能被跟随
+    #[test]
+    fn skips_symlinks_in_nested_directories() {
+        let root = temp_root();
+        std::fs::create_dir_all(root.join("nested")).unwrap();
+        std::fs::write(root.join("nested/ok.txt"), b"ok").unwrap();
+
+        let outside = std::env::temp_dir().join(format!(
+            "agent-executor-secret2-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::write(&outside, b"SECRET").unwrap();
+        if make_symlink(&outside, &root.join("nested/leak.txt")).is_err() {
+            std::fs::remove_dir_all(&root).ok();
+            let _ = std::fs::remove_file(&outside);
+            return;
+        }
+
+        let paths: Vec<_> = collect(&root, 10, 0)
+            .iter()
+            .map(|a| a.path.clone())
+            .collect();
+        assert_eq!(paths, vec!["nested/ok.txt"]);
+
+        std::fs::remove_dir_all(&root).ok();
+        let _ = std::fs::remove_file(&outside);
+    }
 }
