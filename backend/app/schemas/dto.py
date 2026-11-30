@@ -102,6 +102,22 @@ class ConversationUpdate(BaseModel):
         return self
 
 
+class ChannelInboundMessage(BaseModel):
+    agent_id: str
+    text: str = Field(min_length=1, max_length=30000)
+    # 外部平台里的用户标识（例如钉钉的 staffId）；同一个人会落在同一个会话
+    external_user_id: str = Field(min_length=1, max_length=120)
+    channel: str = Field(default="webhook", min_length=1, max_length=40)
+    # 指定会话可跳过绑定（用于外部系统自己管理会话）
+    conversation_id: str | None = None
+
+
+class ChannelInboundResult(BaseModel):
+    conversation_id: str
+    run_id: str
+    reply: str
+
+
 class ConversationForkRequest(BaseModel):
     # 不传表示整段分叉；传入则复制到这条消息为止（含）
     up_to_message_id: str | None = None

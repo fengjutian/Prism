@@ -350,4 +350,9 @@ class OpenAICompatibleProvider(ModelProvider):
 def get_model_provider() -> ModelProvider:
     if settings.model_provider == "openai_compatible":
         return OpenAICompatibleProvider()
+    if settings.model_provider == "ollama":
+        # 延迟导入：ollama_provider 依赖本模块的消息类型，顶层导入会成环
+        from app.services.ollama_provider import OllamaProvider
+
+        return OllamaProvider()
     return MockProvider()

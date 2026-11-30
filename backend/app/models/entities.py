@@ -108,6 +108,36 @@ class KnowledgeChunk(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
+class ChannelLink(TenantScoped):
+    """外部用户与会话的绑定：同一个人在同一个渠道里始终落在同一个会话。
+
+    唯一约束保证并发下不会给同一个人建出两个会话。
+    """
+
+    __tablename__ = "channel_links"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "agent_id",
+            "channel",
+            "external_user_id",
+            name="uq_channel_links_target",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    channel: Mapped[str] = mapped_column(String(40), nullable=False, default="webhook")
+    external_user_id: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
 class Memory(TenantScoped):
     """长期记忆：跨会话保留的事实、偏好与约定。
 

@@ -1,0 +1,132 @@
+"""Ollama 本地模型适配。
+
+为什么值得单独做一个 provider：Ollama 是**本地 HTTP 服务**，不需要云凭据，
+是"完全自托管"场景里最现实的一条模型路径。它的接口和 OpenAI 兼容层不一样：
+
+- 端点 `POST /api/chat`，返回 **NDJSON**（每行一个 JSON），不是 SSE；
+- 工具调用的 `arguments` 是**对象**，不是 JSON 字符串；
+- 没有 `finish_reason`，用 `done` 字段标记结束。
+
+这几个差异决定了不能直接复用 OpenAI 兼容实现，必须单独写。
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.services.model_gateway import (
+    ModelProvider,
+    ModelReply,
+    StreamDone,
+    TextDelta,
+    ToolCall,
+)
+
+
+class OllamaProvider(ModelProvider):
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        # transport 可注入，测试里用 MockTransport 打桩，不真的连本地服务
+        self._transport = transport
+
+    async def stream(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> AsyncIterator[TextDelta | StreamDone]:
+        base_url = settings.ollama_base_url.rstrip("/")
+        if not base_url:
+            raise AppError(
+                ErrorCode.MODEL_NOT_CONFIGURED,
+                "Ollama 未配置：请设置 OLLAMA_BASE_URL",
+                status_code=424,
+            )
+
+        payload: dict[str, Any] = {
+            "model": model or settings.ollama_model,
+            "messages": messages,
+            "stream": True,
+            "options": {"temperature": 0.2},
+        }
+        if tools:
+            payload["tools"] = tools
+
+        text_parts: list[str] = []
+        calls: list[ToolCall] = []
+
+        timeout = httpx.Timeout(settings.model_timeout_seconds, connect=10.0)
+        async with httpx.AsyncClient(
+            transport=self._transport, timeout=timeout
+        ) as client:
+            try:
+                async with client.stream(
+                    "POST", f"{base_url}/api/chat", json=payload
+                ) as response:
+                    if response.status_code >= 400:
+                        body = (await response.aread()).decode("utf-8", "replace")[:500]
+                        raise AppError(
+                            ErrorCode.MODEL_PROVIDER_ERROR,
+                            f"Ollama 返回 {response.status_code}：{body}",
+                            status_code=502,
+                        )
+
+                    async for line in response.aiter_lines():
+                        if not line.strip():
+                            continue
+                        try:
+                            chunk = json.loads(line)
+                        except json.JSONDecodeError:
+                            # 流里混入非 JSON 行（例如服务端日志）时跳过，不整条失败
+                            continue
+
+                        message = chunk.get("message") or {}
+                        content = message.get("content") or ""
+                        if content:
+                            text_parts.append(content)
+                            yield TextDelta(text=content)
+
+                        for item in message.get("tool_calls") or []:
+                            function = item.get("function") or {}
+                            name = str(function.get("name") or "")
+                            if not name:
+                                continue
+                            arguments = function.get("arguments")
+                            if isinstance(arguments, str):
+                                try:
+                                    arguments = json.loads(arguments)
+                                except json.JSONDecodeError:
+                                    arguments = {}
+                            if not isinstance(arguments, dict):
+                                arguments = {}
+                            calls.append(
+                                ToolCall(
+                                    id=str(item.get("id") or f"call_{len(calls)}"),
+                                    name=name,
+                                    arguments=arguments,
+                                )
+                            )
+
+                        if chunk.get("done"):
+                            break
+            except httpx.HTTPError as exc:
+                raise AppError(
+                    ErrorCode.MODEL_PROVIDER_ERROR,
+                    f"无法连接 Ollama（{base_url}）：{exc.__class__.__name__}",
+                    status_code=502,
+                ) from exc
+
+        text = "".join(text_parts)
+        if not text and not calls:
+            raise AppError(
+                ErrorCode.MODEL_PROVIDER_ERROR,
+                "模型返回了空回复",
+                status_code=502,
+            )
+        yield StreamDone(reply=ModelReply(text=text, tool_calls=tuple(calls)))

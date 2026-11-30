@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.approval_routes import router as approval_router
 from app.api.auth_routes import router as auth_router
 from app.api.backup_routes import router as backup_router
+from app.api.channel_routes import router as channel_router
 from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
 from app.api.knowledge_routes import router as knowledge_router
@@ -132,6 +133,7 @@ else:
     app.include_router(knowledge_upload_unavailable)
 app.include_router(usage_router)
 app.include_router(backup_router)
+app.include_router(channel_router)
 
 
 @app.get("/health")
