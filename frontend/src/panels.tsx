@@ -713,6 +713,18 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
     finally { setBusy(false); }
   }
 
+  async function uploadFile(event:React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if(!file || !selectedId) return;
+    setBusy(true);
+    try {
+      await api.uploadKnowledgeDocument(selectedId, file);
+      await reloadDocuments(selectedId);
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); event.target.value = ""; }
+  }
+
   async function addDocument(event:React.FormEvent) {
     event.preventDefault();
     if(!selectedId || !documentName.trim() || !documentContent.trim()) return;
@@ -794,6 +806,18 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
                   </button>
                 </form>
               : <p className="muted">当前角色只读，导入文档需要 developer。</p>}
+            {canWrite
+              ? <div className="upload-box">
+                  <label className="check">
+                    <span>或上传文件</span>
+                    <input type="file" accept=".txt,.md,.csv,.log,.html,.htm,.pdf"
+                      onChange={uploadFile} disabled={busy || !selectedId} />
+                  </label>
+                  <small className="muted">
+                    支持 .txt / .md / .csv / .log / .html / .pdf，单文件上限 5 MB；PDF 会抽取文本
+                  </small>
+                </div>
+              : null}
 
             <h3>文档</h3>
             <table className="table">

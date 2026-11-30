@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     knowledge_max_scan_chunks: int = 5000
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
     knowledge_ranking: str = "lexical"
+    # 单个上传文件的大小上限（字节），默认 5 MB
+    knowledge_max_upload_bytes: int = 5 * 1024 * 1024
     # 大 payload 旁路：工具结果超过这个长度就不进模型上下文，只给引用
     tool_result_offload_enabled: bool = True
     tool_result_offload_chars: int = 4000

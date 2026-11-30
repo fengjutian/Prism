@@ -110,6 +110,19 @@ export const api={
   request<KnowledgeBase>("/knowledge-bases",{method:"POST",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
  knowledgeDocuments:(baseId:string)=>request<Page<KnowledgeDocument>>(`/knowledge-bases/${baseId}/documents`),
+ uploadKnowledgeDocument:async (baseId:string,file:File)=>{
+  const key = keyStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${BASE}/knowledge-bases/${baseId}/documents/upload`,{
+   method:"POST",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<KnowledgeDocument>;
+ },
+
  addKnowledgeDocument:(baseId:string,data:{name:string;content:string})=>
   request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`,{method:"POST",body:JSON.stringify(data)}),
  deleteKnowledgeDocument:(baseId:string,id:string)=>

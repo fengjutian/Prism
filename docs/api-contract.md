@@ -48,6 +48,10 @@ Authorization: Bearer oak_xxxxxxxx
 - `DELETE /knowledge-bases/{id}`：删库，连带文档与块，204。
 - `POST /knowledge-bases/{id}/documents`：导入纯文本文档，body `{ name, content }`；
   同步切块并向量化，返回 `chunk_count`。
+- `POST /knowledge-bases/{id}/documents/upload`：`multipart/form-data` 上传文件
+  （`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf`），服务端解析成文本后走同一套切块流程。
+  不支持的扩展名 **415**；超过 `KNOWLEDGE_MAX_UPLOAD_BYTES`（默认 5 MB）**413**；
+  PDF 没有文本层（扫描件）**422**。
 - `GET /knowledge-bases/{id}/documents`：文档列表。
 - `DELETE /knowledge-bases/{id}/documents/{doc_id}`：删文档并清块，204。
 - `POST /knowledge-bases/{id}/search`：检索，body `{ query, limit? }`，

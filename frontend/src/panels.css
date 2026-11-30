@@ -192,3 +192,7 @@
  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
  font-size:11px;color:#8ba7d8;user-select:text;cursor:text;
 }
+
+/* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
+.upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed #2c3f5c;border-radius:10px}
+.upload-box input[type=file]{color:#a9bcd6;font-size:11px;max-width:100%}

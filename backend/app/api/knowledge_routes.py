@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import KnowledgeBase, KnowledgeDocument
@@ -25,6 +26,7 @@ from app.schemas.dto import (
 )
 from app.services.audit import AuditService
 from app.services.knowledge import add_document, delete_document, search_chunks
+from app.services.parsing import extract_text
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -131,6 +133,52 @@ def upload_document(
         decision="allow",
         reason="导入文档并切块",
         detail={"knowledge_base_id": base.id, "chunk_count": document.chunk_count},
+    )
+    db.commit()
+    db.refresh(document)
+    return document
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/documents/upload",
+    response_model=KnowledgeDocumentRead,
+    status_code=status.HTTP_201_CREATED,
+    responses={**_ERRORS, 413: {"model": ErrorEnvelope, "description": "文件过大"},
+               415: {"model": ErrorEnvelope, "description": "不支持的文件类型"}},
+)
+async def upload_document_file(
+    base_id: str,
+    file: UploadFile = File(...),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """上传文件导入：按扩展名解析成纯文本，再走与文本导入相同的切块流程。"""
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+
+    data = await file.read()
+    if len(data) > settings.knowledge_max_upload_bytes:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"文件超过上限（{settings.knowledge_max_upload_bytes // 1024 // 1024} MB）",
+            status_code=413,
+        )
+
+    filename = file.filename or "upload.txt"
+    text = extract_text(filename, data)
+
+    document = add_document(db, knowledge_base=base, name=filename, content=text)
+    AuditService(db).record(
+        action="knowledge.document.upload",
+        actor=principal_actor(principal),
+        resource=f"knowledge_document:{document.id}",
+        decision="allow",
+        reason="上传文件并解析",
+        detail={
+            "knowledge_base_id": base.id,
+            "filename": filename,
+            "bytes": len(data),
+            "chunk_count": document.chunk_count,
+        },
     )
     db.commit()
     db.refresh(document)

@@ -18,3 +18,7 @@ PyJWT[crypto]==2.13.0
 opentelemetry-api==1.42.1
 opentelemetry-sdk==1.42.1
 opentelemetry-exporter-otlp-proto-http==1.42.1
+
+# 知识库文件上传的解析：multipart 表单 + PDF 抽取
+python-multipart==0.0.29
+pypdf==6.5.0

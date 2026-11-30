@@ -66,6 +66,7 @@ Agent 只知道自己上下文里的东西。要它回答"我们公司的报销�
 | GET | `/knowledge-bases` | 列表（含 `chunk_count` / `embedding_model`） |
 | DELETE | `/knowledge-bases/{id}` | 删库（连带文档与块） |
 | POST | `/knowledge-bases/{id}/documents` | 导入纯文本文档（自动切块+向量化） |
+| POST | `/knowledge-bases/{id}/documents/upload` | 上传文件导入（multipart，按扩展名解析） |
 | GET | `/knowledge-bases/{id}/documents` | 文档列表 |
 | DELETE | `/knowledge-bases/{id}/documents/{doc_id}` | 删文档（连带块） |
 | POST | `/knowledge-bases/{id}/search` | 检索，返回 top-k 片段与分数 |
@@ -80,7 +81,9 @@ Agent 只知道自己上下文里的东西。要它回答"我们公司的报销�
 
 ## 7. 边界与已知限制
 
-- **只支持纯文本导入**：PDF/OCR/表格解析没有做（Octop 有 `parse.py`/`ocr.py`）；
+- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf`）；
+  PDF 用 pypdf 抽文本，扫描件抽不出内容会明确报错（需要 OCR，尚未实现）；
+  其它格式（docx/xlsx 等）直接 415 拒绝，不做猜测；
 - 检索是**全量扫描**，单库超过 `KNOWLEDGE_MAX_SCAN_CHUNKS`（默认 5000）时结果会被截断；
 - 没有引用编号（citations）与来源门控（gate）；
 - 没有后台索引任务队列（导入是同步的，大文档会让请求变慢）；

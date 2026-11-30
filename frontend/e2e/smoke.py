@@ -167,6 +167,14 @@ def main() -> int:
         page.wait_for_selector(".panel-body table.table tbody tr", timeout=10000)
         print("[ok] 知识库文档数:", page.locator(".panel-body table.table tbody tr").count())
 
+        # 上传文件导入（解析 .txt）
+        upload_file = shots / "upload.txt"
+        upload_file.write_text("灾备机房在深圳，所有线上变更必须走灰度发布。", encoding="utf-8")
+        page.set_input_files(".upload-box input[type=file]", str(upload_file))
+        page.wait_for_timeout(1500)
+        print("[ok] 上传后文档数:", page.locator(".panel-body table.table tbody tr").count())
+        assert page.locator(".panel-body table.table tbody tr").count() >= 2
+
         page.fill(".panel-body .inline-form input", "预算超支了怎么办")
         page.click(".panel-body button:has-text('搜索')")
         page.wait_for_selector(".panel-body .feed li", timeout=10000)
