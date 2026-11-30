@@ -61,6 +61,17 @@ Authorization: Bearer oak_xxxxxxxx
 且要求查询与块至少共享一个词面特征——本地哈希向量在短文本上的随机相似度足以
 把无关内容排进结果，门控是必需的。模型侧通过内置工具 `knowledge_search` 使用。
 
+### 备份与恢复
+
+- `GET /backup/export`：导出租户数据，返回 JSON 附件（含 `agents` / `skills` /
+  `tools` / `policy_rules` / `conversations` / `messages` / `memories` /
+  `knowledge_bases` / `knowledge_documents` / `cron_jobs`）。
+  **不含 API Key、运行记录与审计**（审计是哈希链，迁移会破坏自洽性）。
+- `POST /backup/import`：导入备份，JSON 请求体，**merge 语义**——新建实体、分配新 id、
+  重映射关联；同名技能/工具跳过并计入 `skipped`；定时任务排期按导入时间重算。
+  超过 `BACKUP_MAX_BYTES`（默认 20 MB）返回 413，格式或版本不符返回 422。
+
+两个端点都要求 `write:agents`。
 ### 用量报表
 
 - `GET /usage/overview?days=30`：窗口内的总量指标——运行数、成功/失败、工具调用、

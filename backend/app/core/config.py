@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     memory_min_score: float = 0.12
     # 单个会话最多提炼多少条记忆
     memory_distill_limit: int = 5
+    # 备份导入的大小上限（字节），默认 20 MB
+    backup_max_bytes: int = 20 * 1024 * 1024
     # 知识库：切块大小、重叠、默认召回条数与单次扫描上限
     knowledge_chunk_size: int = 800
     knowledge_chunk_overlap: int = 100
