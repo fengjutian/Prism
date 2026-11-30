@@ -3,19 +3,22 @@
 > 参考对象：`D:\GitHub\HomeMind\src\octop`（Octop / TencentCloud-Octop 的本地副本）
 > 用途：作为「功能对齐」的基线清单——先看清对方有什么，再决定做什么。
 > 状态标记：✅ 已有且经过测试 ｜ 🟡 部分具备 ｜ ❌ 没有
+> 数字可用 `python scripts/count_inventory.py` 复核（`--strict` 在 §15 与实际不符时返回 1，可进 CI）。
 
 ## 0. 规模对照（先说清量级）
 
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 55 |
-| 后端代码行 | ~125,000 | ~6,200 |
-| API 路由模块 | 55 | 6（routes / tool_routes / auth_routes / run_routes / skill_routes / tenant_routes） |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 6 个 ts/tsx 文件、834 行 |
-| 内置插件 | 26 个（air-quality、bilibili-anime、weather、tetris…） | 2 个内建工具（echo / current_time） |
-| 测试文件 | 未见统计 | 41 个文件、518 条用例 |
+| 后端 Python 文件 | 657 | 78 |
+| 后端代码行 | ~125,000 | ~10,400 |
+| API 路由模块 | 55 | 13（routes / tool / auth / run / skill / tenant / cron / approval / memory / knowledge / knowledge_upload / usage / backup） |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 6 个 ts/tsx 文件、1,642 行（10 个视图） |
+| 内建能力 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 5 个（echo / current_time / artifact.read / spawn_subagent / knowledge_search） |
+| 测试 | 未见统计 | 45 个文件、602 条用例（后端）+ 26 条 Rust 单测 + 浏览器 e2e |
 
-**结论先行**：1:1 对齐 ≈ 20 倍代码量。下面按域拆开，逐项标注我们的位置。
+**结论先行**：代码量仍差约 12 倍，但**第一层（不依赖外部基础设施）的差距已基本填平**；
+剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
+
 
 ---
 
@@ -26,10 +29,10 @@
 | 多轮会话、消息持久化 | `infra/history`（17 文件）、`api/routers/agents` | ✅ |
 | 会话模式 Ask / Plan / Craft | `infra/agents/conversation_mode.py` | ✅（见 [conversation-modes.md](conversation-modes.md)） |
 | 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | 🟡 只有 `runs` / `run_events` |
-| 线程分叉 fork | `infra/agents/threads/fork.py` | ❌ |
-| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 只有字符预算裁剪 |
-| 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ❌ 只按整条消息丢弃 |
-| 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | 🟡 已有设计稿 `features/tool-result-offload.md` |
+| 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](conversation-fork.md)） |
+| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 有字符预算与摘要压缩，无分项占用视图 |
+| 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)） |
+| 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | ✅（见 [tool-result-offload.md](tool-result-offload.md)） |
 
 ## 2. Agent 运行时
 
@@ -38,7 +41,7 @@
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
 | 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（76 文件：catalog / publish / market_creation / avatar…） | ❌ |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ❌ |
-| 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ❌ |
+| 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ❌ |
 | 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | 🟡 只有 `max_tool_iterations` |
 | 工具目录与默认开关 | `infra/agents/settings/tool_catalog.py` | 🟡 有 registry，无 catalog 概念 |
@@ -71,27 +74,27 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 知识库 CRUD | `infra/knowledge/service.py`、`api/routers/knowledge_bases` | ❌ |
-| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | ❌ |
-| 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ❌ |
-| 引用与来源标注 | `citations.py`、`hint.py` | ❌ |
-| 权限门（哪些 Agent 可读） | `gate.py` | ❌ |
-| 索引任务队列 | `jobs.py` | ❌ |
-| 知识库工具（给模型用） | `tools.py` | ❌ |
+| 知识库 CRUD | `infra/knowledge/service.py`、`api/routers/knowledge_bases` | ✅ |
+| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
+| 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ✅ |
+| 引用与来源标注 | `citations.py`、`hint.py` | ✅ 引用标号 `[n]` + 来源名 + 模型侧提示（见 [knowledge-base.md](knowledge-base.md)） |
+| 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
+| 索引任务队列 | `jobs.py` | ❌ 导入是同步的，没有后台任务队列 |
+| 知识库工具（给模型用） | `tools.py` | ✅（`knowledge_search`，见 [knowledge-base.md](knowledge-base.md)） |
 
 ## 6. 记忆
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 长期记忆后端 | `infra/agents/memory/backend.py` | ❌ |
-| 记忆精简 / 压缩 | `memory/slim.py`、`slim_control.py` | ❌ |
+| 长期记忆后端 | `infra/agents/memory/backend.py` | ✅（见 [long-term-memory.md](long-term-memory.md)） |
+| 记忆精简 / 压缩 | `memory/slim.py`、`slim_control.py` | ✅ 摘要式精简（见 [context-summary.md](context-summary.md)） |
 | 记忆可移植（导入导出） | `api/routers/memory_portable.py` | ❌ |
 
 ## 7. 模型与推理
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 多提供商适配 | `infra/agents/providers`（14 文件） | 🟡 只有 `OpenAIChatModel` + Mock |
+| 多提供商适配 | `infra/agents/providers`（14 文件） | 🟡 只有 `OpenAICompatibleProvider` + Mock |
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ❌ |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ❌ |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
@@ -129,8 +132,8 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
-| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 只有日配额计数 |
-| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ❌ |
+| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表已实现（运行次数与字符数口径），无 token 口径、无 xlsx 导出 |
+| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 后端已实现（见 [backup.md](backup.md)），无前端界面 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
 | 存储后端抽象 | `api/routers/storage_backends` | ❌ |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
@@ -141,7 +144,7 @@
 |---|---|---|
 | 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
-| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | ❌ |
+| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 知识库可上传 txt/md/csv/log/html/pdf；聊天附件未实现 |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | 🟡 隔离执行器已实现，但只挂只读 workspace + 只读输入，不提供交互式终端 |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
@@ -174,51 +177,70 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 15 | 对话、会话模式、Agent CRUD、工具治理、MCP、运行记录、SSE、认证、多租户、限流、评测、OTel、审计链、定时任务 |
-| 🟡 部分 | 13 | 技能、模型、上下文、工作区、用户、运维等 |
-| ❌ 没有 | 58+ | 知识库、记忆、插件生态、团队、多渠道、多模态、端、i18n… |
+| ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
+| 🟡 部分 | 16 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/备份无前端）、附件（仅知识库）等 |
+| ❌ 没有 | 40 | 插件生态与 UI 协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、本地模型、端、i18n、CLI… |
 
-## 16. 「功能一样」要分三层看
+> 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
-**第一层：能对齐，且不依赖外部基础设施**（纯代码 + 已有能力）
+## 16. 「功能一样」要分四层看
 
-- 会话模式 Ask / Plan / Craft —— ✅ 已完成（`68287ff`）
-- HITL 人工审批（工具调用挂起 → 人工批准 → 继续）—— ✅ 已完成
-- 定时任务 cron（进程内调度）—— ✅ 已完成（见 [cron.md](cron.md)）
-- 长期记忆（基于现有 DB 的摘要 + 检索）
-- 上下文压缩/摘要（替代「整条丢弃」）
-- 子代理（同进程内派生子运行）
-- 插件化工具协议（不经市场的本地插件目录）
-- 用量报表（基于 run / tool_invocations 聚合）
+**第一层：不依赖外部基础设施——已全部完成**
 
-**第二层：能对齐，但需要新基础设施或外部服务**
+| 能力 | 状态 |
+|---|---|
+| 会话模式 Ask / Plan / Craft | ✅ `68287ff` |
+| HITL 人工审批（挂起 → 批准/拒绝 → 续跑） | ✅ `e5bf6e3` |
+| 定时任务 cron（进程内调度） | ✅ `b99d2b2` |
+| 上下文压缩（摘要替代整条丢弃） | ✅ `072c456` |
+| 长期记忆（词法召回 + 按需注入） | ✅ `0156a28` |
+| 子代理（同进程派生子运行） | ✅ `3d4cd95` |
+| 知识库 RAG（本地哈希向量，不依赖外部服务） | ✅ `1c6ad7c` |
+| 引用标号 + 读取门 | ✅ `1331776` |
+| 用量报表 | ✅ `6da4f8a` |
+| 备份与恢复 | ✅ `ebe05ea` |
+| 会话分叉 | ✅ `8aa6553` |
+| 执行器镜像策略（摘要固定 + 白名单） | ✅ `b7f5c4c` |
 
-- 知识库 RAG（需要 embedding 服务或本地向量库）
+**第二层：需要新基础设施或外部服务（尚未做）**
+
 - 多渠道网关（钉钉/微信/Slack，需要公网回调 + 凭据）
 - 语音 STT/TTS（模型文件或云 API）
 - 本地模型 ONNX / Ollama（需要模型下载与运行时）
-- 对象存储 / 备份恢复 / 自更新（需要外部存储与发布通道）
+- 对象存储 / 自更新（需要外部存储与发布通道）
 - 远程桌面 / Android / 浏览器（需要目标设备与网络）
 - 连接器市场 / OAuth 集成（需要各家开发者凭据）
 - 实例互联 bridge（需要双实例与隧道）
+- ACP（IDE 协议，需要 IDE 客户端）
 
-**第三层：不建议照搬**
+**第三层：纯本地可做，但属于大工程（尚未做）**
+
+- 插件系统 + 插件 UI 渲染协议（Octop 的 `octop_ui`）
+- 技能包 / SkillHub 市场
+- 团队协作（host/member、任务分发）
+- 专家目录 / 人设 MBTI
+- 全局搜索、i18n、CLI、管理后台
+- docx/xlsx 解析、OCR、聊天附件
+
+**第四层：不建议照搬**
 
 - 55 个路由的扁平化设计（我们的多租户 + RBAC 是更严格的组织方式）
 - 26 个娱乐型内置插件（天气/番剧/tetris）——那是产品内容，不是平台能力
 - 专家市场（76 文件）——本质是内容运营体系，不是架构
 
-## 17. 建议的第一批（不依赖外部服务，可独立验收）
+## 17. 批次状态
 
-| 批次 | 功能 | 依赖 | 预估 |
-|---|---|---|---|
-| B1 | 会话模式 Ask / Plan / Craft | 无 | 小 · **已完成**（`68287ff`） |
-| B1 | HITL 人工审批（挂起/批准/拒绝 + 前端入口） | 无 | 中 · **已完成** |
-| B1 | 定时任务 cron（模型 + 调度 + API + 前端） | 无 | 中 · **已完成** |
-| B2 | 上下文压缩（摘要替代丢弃） | 模型调用 | 中 |
-| B2 | 长期记忆（摘要 + 检索） | 无 | 中 |
-| B2 | 子代理（派生运行） | 无 | 中 |
-| B3 | 知识库 RAG | embedding 服务 | 大 |
-| B3 | 用量报表 | 无 | 小 |
+| 批次 | 功能 | 状态 |
+|---|---|---|
+| B1 | 会话模式 / HITL / cron | ✅ 全部完成 |
+| B2 | 上下文压缩 / 长期记忆 / 子代理 | ✅ 全部完成 |
+| B3 | 知识库 RAG / 用量报表 | ✅ 全部完成（RAG 用本地哈希向量，未接 embedding 服务） |
+| 运维 | 备份恢复 / 执行器镜像策略 / 安全评审 | ✅ 完成 |
+| 产品 | 会话分叉 / 知识库引用与读取门 / 文件上传解析 | ✅ 完成 |
 
-请确认从哪一批开始；B1 的三项都不依赖 Docker / 外部服务，可以像之前那样完整测试后再交付。
+**下一步候选**（按依赖成本排序）：
+
+1. 插件体系最小版：本地插件目录 + 工具注册，不做市场与 UI 渲染协议（纯本地）
+2. 团队协作：多 Agent 分工与任务分发（纯本地，中等规模）
+3. docx/xlsx 解析、OCR、聊天附件（纯本地，小）
+4. 多渠道网关、语音、本地模型（需要外部服务）

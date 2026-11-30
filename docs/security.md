@@ -88,7 +88,9 @@ gVisor / Firecracker 级别的强隔离。执行器进程被攻破时，攻击�
   也可以用 deny 规则显式禁掉（默认放行只发生在"没有任何规则命中"时）。
 
 ### 尚未实现
-按工具调用配额、输入文件与网络白名单、审计外部锚定。
+按工具调用配额、执行器网络白名单、审计外部锚定。
+（输入文件只读挂载已落地，见 [features/executor-input-mounts.md](features/executor-input-mounts.md)；
+当前容器网络硬编码 `--network none`，还没有白名单入口。）
 
 ### 限流与配额（已实现）
 - 每密钥每分钟请求数（`RATE_LIMIT_PER_MINUTE`）与每 24 小时运行数（`DAILY_RUN_QUOTA`）。
@@ -148,7 +150,8 @@ gVisor / Firecracker 级别的强隔离。执行器进程被攻破时，攻击�
   代价是重连拿不到断流前已显示的中间文本。
 
 ### 仍未实现
-跨租户管理员视图、计费、人工审批。
+跨租户管理员视图、计费。
+（人工审批已落地，见 [features/hitl.md](features/hitl.md)。）
 
 ### OIDC / JWT（V0.2 已实现）
 - 与 API Key 并存；凭据含两个点按 JWT 校验，否则按 API Key 查库。

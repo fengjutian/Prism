@@ -19,7 +19,7 @@
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](artifact-center.md) | `a05a5bf` |
 | 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | `ebe05ea` |
-| 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | 本次提交 |
+| 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -54,9 +54,21 @@
 
 ## 待办（按不依赖外部服务优先）
 
-| 批次 | 功能 | 依赖 |
-|---|---|---|
-| B4 | 平台超管与计费 | 模型价格表 |
+| 批次 | 功能 | 依赖 | 状态 |
+|---|---|---|---|
+| B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
+| B5 | 备份与恢复的前端界面（后端 `backup_routes` 已就绪） | 无 | 未开始 |
+| B5 | 用量报表补 token 口径与 xlsx 导出 | 无 | 未开始 |
+| B5 | 插件化工具协议（本地插件目录，不经市场） | 无 | 未开始 |
+| B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
+| V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | 未开始 |
+| V0.3 | 执行中流式日志 | 无 | 未开始 |
+| V0.3 | Sandbox backend trait（gVisor / Firecracker 可切换） | 沙箱运行时 | 未开始 |
+| V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
+| V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
+| V1.0 | Agent 发布与版本（`AgentVersion` 模型）、`Checkpoint`、`Secret` | 无 | 未开始 |
+| V1.0 | 多 Agent 协作（团队、任务分发） | 无 | 未开始 |
+| V1.0 | SDK / CLI、Webhook、私有化部署 | 无 | 未开始 |
 
 完整差距清单见 [octop-feature-inventory.md](octop-feature-inventory.md)。
 
