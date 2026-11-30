@@ -224,6 +224,20 @@ Authorization: Bearer oak_xxxxxxxx
   未传的字段保持不变；`name`/`system_prompt`/`model` **不可显式传 null**（返回 422），
   `description` 可传 null 以清空。
 - `DELETE /agents/{agent_id}`：删除 Agent，级联删除其会话与消息，返回 204。
+- `GET /agents/{agent_id}/versions`：Agent 的配置版本历史，按版本号降序。
+  **列表不含快照全文**（只含元信息、`changed` 与 `is_current`）。
+  `is_current` 标出「Agent 现在就是这一版」——回滚不新增版本，所以回滚之后
+  最后一版不再等于当前状态。
+- `GET /agents/{agent_id}/versions/{version_id}`：版本详情，含 `snapshot`
+  （name / description / system_prompt / model / skill_names）。
+- `POST /agents/{agent_id}/versions`：手动存一版，body `{ "label": "上线前" }`（label 可选）。
+- `POST /agents/{agent_id}/versions/{version_id}/restore`：回滚，返回
+  `{ agent, restored_version, changed_fields }`。
+
+Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚**只改快照里有的字段**——
+工具授权（策略规则）不在快照里，回滚一概不动。快照引用的技能已被删除时回滚返回
+**422**（不回滚成残缺状态：运行时对缺失技能是"跳过而不报错"，那会看起来成功、
+实际少一组指令）。回滚不新增版本，但写审计（`agent.version.restored`）。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。

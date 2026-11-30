@@ -77,6 +77,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
+| Agent 配置版本与回滚 | `api/routers/agents`（版本 / 发布） | ✅ 配置快照 + 回滚（见 [agent-versions.md](agent-versions.md)） |
 | 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（76 文件：catalog / publish / market_creation / avatar…） | ❌ |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ❌ |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
@@ -215,7 +216,7 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 26 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、备份恢复、全局搜索 |
+| ✅ 已有 | 27 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、**Agent 配置版本与回滚**、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、备份恢复、全局搜索、用量 xlsx 导出 |
 | 🟡 部分 | 18 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/环境变量）、附件（聊天附件只存文本，无原件预览/下载）、插件（协议已落地，市场/UI 协议未做）等 |
 | ❌ 没有 | 35 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
 

@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup,downloadUsageXlsx} from "./api";
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -1372,6 +1372,188 @@ export function SearchPanel({onNavigate,onError}:{onNavigate:(hit:SearchHit)=>vo
     </button>)}
     {result && !result.hits.length && <p className="muted">没有命中。</p>}
     {!result && <p className="muted">还没有搜索过。</p>}
+   </div>
+  </section>
+ </div>;
+}
+
+const AGENT_FIELD_LABEL:Record<string,string> = {
+ name:"名称",
+ description:"描述",
+ system_prompt:"提示词",
+ model:"模型",
+ skill_names:"技能",
+};
+
+/**
+ * Agent 管理：改配置 + 看版本历史 + 回滚。
+ *
+ * 回滚会覆盖当前配置，所以按钮前先确认——这一步不能省。
+ */
+export function AgentsPanel({agents,me,onUpdated,onError}:{
+ agents:Agent[];
+ me:Me|null;
+ onUpdated:(updated:Agent)=>void;
+ onError:(err:unknown)=>void;
+}){
+ const [selectedId,setSelectedId]=useState(agents[0]?.id ?? "");
+ const [draft,setDraft]=useState<{name:string;description:string;system_prompt:string;model:string;skills:string}|null>(null);
+ const [versions,setVersions]=useState<AgentVersion[]>([]);
+ const [label,setLabel]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(true);
+
+ const selected=agents.find(item=>item.id===selectedId) ?? null;
+ // 改 Agent 要 write:agents（与后端一致）；viewer 只看。
+ const canWrite=me?.permissions.includes("write:agents") ?? false;
+
+ // 换 Agent 时把表单重置成它的当前配置。
+ // 依赖只放 selectedId：改了表单内容不该被自己重置掉。
+ useEffect(()=>{
+  if(!selected) return;
+  setDraft({
+   name:selected.name,
+   description:selected.description ?? "",
+   system_prompt:selected.system_prompt,
+   model:selected.model,
+   skills:(selected.skill_names ?? []).join(", "),
+  });
+ },[selected?.id]);
+
+ const loadVersions=useCallback(async(id:string)=>{
+  try{ setVersions(await api.agentVersions(id)); }
+  catch(err){ onError(err); }
+ },[onError]);
+
+ useEffect(()=>{
+  if(!selectedId) return;
+  setLoading(true);
+  void loadVersions(selectedId).finally(()=>setLoading(false));
+ },[selectedId,loadVersions]);
+
+ async function save(event:React.FormEvent){
+  event.preventDefault();
+  if(!selected||!draft) return;
+  setBusy(true);
+  try{
+   const updated=await api.updateAgent(selected.id,{
+    name:draft.name.trim(),
+    // 描述留空就是清空：后端允许显式传 null。
+    description:draft.description.trim()?draft.description:null,
+    system_prompt:draft.system_prompt,
+    model:draft.model.trim(),
+    skill_names:draft.skills.split(",").map(item=>item.trim()).filter(Boolean),
+   });
+   onUpdated(updated);
+   await loadVersions(selected.id);
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); }
+ }
+
+ async function snapshot(){
+  if(!selected) return;
+  setBusy(true);
+  try{
+   await api.createAgentVersion(selected.id,label.trim()||undefined);
+   setLabel("");
+   await loadVersions(selected.id);
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); }
+ }
+
+ async function restore(version:AgentVersion){
+  if(!selected) return;
+  // 回滚会覆盖当前配置：必须先确认。
+  if(!confirm(`回滚到 v${version.version}？当前配置会被这一版覆盖。`)) return;
+  setBusy(true);
+  try{
+   const result=await api.restoreAgentVersion(selected.id,version.id);
+   onUpdated(result.agent);
+   setDraft({
+    name:result.agent.name,
+    description:result.agent.description ?? "",
+    system_prompt:result.agent.system_prompt,
+    model:result.agent.model,
+    skills:(result.agent.skill_names ?? []).join(", "),
+   });
+   await loadVersions(selected.id);
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); }
+ }
+
+ return <div className="layout panel-layout">
+  <section className="sessions">
+   <h3>Agent</h3>
+   <select className="field" value={selectedId} onChange={e=>setSelectedId(e.target.value)}>
+    {agents.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+   </select>
+   {!agents.length&&<p className="muted">还没有 Agent。左侧栏的 ＋ 可以新建。</p>}
+   <p className="muted">
+    每次保存都会自动存一版，改坏了可以从下面回滚。
+    回滚**只改 Agent 自己的字段**——工具授权不在里面，工具授权归策略规则管。
+   </p>
+   <h3>版本历史</h3>
+   <ul className="feed">
+    {versions.map(item=><li key={item.id}>
+     <div className="row">
+      <b>v{item.version}</b>
+      <span className="muted small">{item.source==="manual"?"手动":"自动"}</span>
+      {item.is_current&&<span className="ok small">当前</span>}
+     </div>
+     <small className="muted">
+      {item.changed.length?item.changed.map(field=>AGENT_FIELD_LABEL[field]??field).join("、"):"初始状态"}
+      {item.label?` · ${item.label}`:""}
+     </small>
+     <small className="muted"> · {time(item.created_at)}</small>
+     {canWrite&&!item.is_current&&<button className="ghost" disabled={busy} onClick={()=>restore(item)}>恢复</button>}
+    </li>)}
+   </ul>
+   {!versions.length&&<p className="muted">{loading?"加载中…":"还没有版本记录。"}</p>}
+  </section>
+
+  <section className="chat">
+   <div className="chat-head">
+    <div><b>{selected?.name??"未选择"}</b><small>{selected?.model??""}</small></div>
+    <span>● {loading?"…":"ok"}</span>
+   </div>
+   <div className="panel-body">
+    {draft&&selected
+     ? canWrite
+      ? <form className="stack" onSubmit={save}>
+      <label className="muted" htmlFor="agent-name">名称</label>
+      <input id="agent-name" className="field" value={draft.name}
+       onChange={e=>setDraft({...draft,name:e.target.value})}/>
+      <label className="muted" htmlFor="agent-desc">描述</label>
+      <input id="agent-desc" className="field" value={draft.description}
+       onChange={e=>setDraft({...draft,description:e.target.value})}/>
+      <label className="muted" htmlFor="agent-model">模型</label>
+      <input id="agent-model" className="field" value={draft.model}
+       onChange={e=>setDraft({...draft,model:e.target.value})}/>
+      <label className="muted" htmlFor="agent-prompt">系统提示词</label>
+      <textarea id="agent-prompt" className="field mono" rows={8} spellCheck={false} value={draft.system_prompt}
+       onChange={e=>setDraft({...draft,system_prompt:e.target.value})}/>
+      <label className="muted" htmlFor="agent-skills">技能</label>
+      <input id="agent-skills" className="field" value={draft.skills}
+       onChange={e=>setDraft({...draft,skills:e.target.value})}/>
+      <small className="muted">按名称引用，多个用逗号分隔。名称必须已存在，否则保存会被拒绝。</small>
+      <button className="primary" type="submit" disabled={busy||!draft.name.trim()||!draft.model.trim()}>
+       {busy?"处理中…":"保存"}
+      </button>
+     </form>
+     : <p className="muted">当前角色只读，改 Agent 需要 developer。</p>
+     : <p className="muted">先选一个 Agent。</p>}
+
+    {canWrite&&<>
+     <h3>手动存档</h3>
+     <div className="inline-form">
+      <input className="field" value={label} onChange={e=>setLabel(e.target.value)}
+       placeholder="标签，例如 上线前"/>
+      <button className="ghost" disabled={busy} onClick={snapshot}>存一版</button>
+     </div>
+     <small className="muted">
+      自动版本留最近 50 条，手动版本留 100 条；回滚不会新增版本。
+     </small>
+    </>}
    </div>
   </section>
  </div>;

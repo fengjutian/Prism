@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
-import {ApprovalPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
+import {ApprovalPanel,AgentsPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
 import type {Agent,Conversation,Me,Message,MessageAttachment,SearchHit} from "./types";
 import {splitMessageLines} from "./types";
 
-type View = "chat" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
+type View = "chat" | "agents" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
@@ -157,6 +157,12 @@ export default function App(){
   }catch(err){handleError(err);}
  }
 
+ /** Agent 被改了（编辑或回滚）：侧栏列表与当前选中的都要跟着更新。 */
+ function applyAgentUpdate(updated:Agent){
+  setAgents(old=>old.map(item=>item.id===updated.id?updated:item));
+  setAgent(current=>current&&current.id===updated.id?updated:current);
+ }
+
  async function addConversation(){
   if(!agent) return;
   try{
@@ -300,6 +306,7 @@ export default function App(){
  const title=view==="chat"
   ? (activeAgent?.name ?? "欢迎使用 Agent Platform")
   : view==="search" ? "搜索"
+  : view==="agents" ? "Agent 管理"
   : view==="tools" ? "工具与策略"
   : view==="runs" ? "运行与审计"
   : view==="org" ? "组织与成员"
@@ -316,6 +323,7 @@ export default function App(){
 
    <nav className="nav">
     <button className={view==="chat"?"active":""} onClick={()=>setView("chat")}>对话</button>
+    <button className={view==="agents"?"active":""} onClick={()=>setView("agents")}>Agent</button>
     <button className={view==="search"?"active":""} onClick={()=>setView("search")}>搜索</button>
     <button className={view==="tools"?"active":""} onClick={()=>setView("tools")}>工具</button>
     <button className={view==="runs"?"active":""} onClick={()=>setView("runs")}>运行</button>
@@ -349,6 +357,7 @@ export default function App(){
    </header>
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
+   {view==="agents"&&<AgentsPanel agents={agents} me={me} onUpdated={applyAgentUpdate} onError={handleError}/>}
    {view==="search"&&<SearchPanel onNavigate={navigateToHit} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
    {view==="org"&&<OrganizationPanel me={me} onError={handleError}/>}

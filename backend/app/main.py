@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.agent_version_routes import router as agent_version_router
 from app.api.approval_routes import router as approval_router
 from app.api.attachment_upload import router as attachment_upload_router
 from app.api.attachment_upload import unavailable_router as attachment_upload_unavailable
@@ -137,6 +138,7 @@ else:
     app.include_router(knowledge_upload_unavailable)
     app.include_router(attachment_upload_unavailable)
 app.include_router(usage_router)
+app.include_router(agent_version_router)
 app.include_router(backup_router)
 app.include_router(channel_router)
 app.include_router(search_router)

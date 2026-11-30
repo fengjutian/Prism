@@ -82,6 +82,49 @@ class AgentRead(BaseModel):
     updated_at: UtcDatetime
 
 
+class AgentVersionCreate(BaseModel):
+    """手动存一版。label 是给人看的里程碑标记（"上线前""实验版"）。"""
+
+    label: str | None = Field(default=None, max_length=120)
+
+
+class AgentVersionSummary(BaseModel):
+    """版本列表项。
+
+    **刻意不含快照全文**：50 个版本 × 两万字的 prompt 是个不小的响应，
+    而列表里用不上正文——要看正文去取详情。
+
+    `is_current` 标出「Agent 现在就是这一版」。回滚不新增版本（回滚是回到
+    一个已有的点），所以回滚之后最后一版**不再**是当前状态——没有这个标记，
+    用户只能靠猜。
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    agent_id: str
+    version: int
+    label: str | None
+    source: str
+    changed: list[str]
+    created_by: str | None
+    created_at: UtcDatetime
+    is_current: bool = False
+
+
+class AgentVersionRead(AgentVersionSummary):
+    """版本详情：带快照全文。"""
+
+    snapshot: dict[str, Any]
+
+
+class AgentRestoreResult(BaseModel):
+    """回滚结果。必须报告改了哪些字段，否则用户只能自己对比前后两个 Agent。"""
+
+    agent: AgentRead
+    restored_version: int
+    changed_fields: list[str]
+
+
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）

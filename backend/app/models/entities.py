@@ -42,6 +42,40 @@ class Agent(TenantScoped):
     conversations: Mapped[list["Conversation"]] = relationship(
         back_populates="agent", cascade="all, delete-orphan"
     )
+    versions: Mapped[list["AgentVersion"]] = relationship(
+        back_populates="agent", cascade="all, delete-orphan"
+    )
+
+
+class AgentVersion(TenantScoped):
+    """Agent 的一次配置快照。
+
+    **快照只装「回滚会改的字段」**：name / description / system_prompt /
+    model / skill_names。工具授权不在里面——回滚不该去动别人后来新建的
+    策略规则（见 docs/features/agent-versions.md §2.1）。
+
+    `version` 在单个 Agent 内单调递增。`source` 区分自动存档（每次保存后）
+    与手动存档（用户主动存的里程碑）。`changed` 记这一版相对上一版改了哪些
+    字段，让版本列表读起来像变更日志。
+    """
+
+    __tablename__ = "agent_versions"
+    __table_args__ = (
+        UniqueConstraint("agent_id", "version", name="uq_agent_versions_agent_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), default="auto", server_default="auto")
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    changed: Mapped[list] = mapped_column(JSON, default=list)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    agent: Mapped["Agent"] = relationship(back_populates="versions")
 
 class Conversation(TenantScoped):
     __tablename__ = "conversations"

@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -53,6 +53,20 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 
 export const api={
  agents:()=>request<Page<Agent>>("/agents"), createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ /** 改 Agent 配置。服务端会在保存之后自动存一版。 */
+ updateAgent:(id:string,patch:Partial<Pick<Agent,"name"|"description"|"system_prompt"|"model"|"skill_names">>)=>
+  request<Agent>(`/agents/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
+ /** 版本列表（不含快照全文）。 */
+ agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${id}/versions`),
+ /** 版本详情（含快照全文）。 */
+ agentVersion:(id:string,versionId:string)=>
+  request<AgentVersionDetail>(`/agents/${id}/versions/${encodeURIComponent(versionId)}`),
+ /** 手动存一版，可带标签。 */
+ createAgentVersion:(id:string,label?:string)=>
+  request<AgentVersion>(`/agents/${id}/versions`,{method:"POST",body:JSON.stringify(label?{label}:{})}),
+ /** 回滚到某一版。服务端只改快照里有的字段。 */
+ restoreAgentVersion:(id:string,versionId:string)=>
+  request<AgentRestoreResult>(`/agents/${id}/versions/${encodeURIComponent(versionId)}/restore`,{method:"POST"}),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
  conversation:(id:string)=>request<Conversation>(`/conversations/${id}`),
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),

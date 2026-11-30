@@ -39,6 +39,7 @@ from app.schemas.dto import (
     Page,
     SendMessageResponse,
 )
+from app.services import agent_versions
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired
 from app.services.attachments import (
@@ -77,7 +78,7 @@ MAX_PAGE_SIZE = 200
 @router.post("/agents", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
 def create_agent(
     payload: AgentCreate,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     assert_skills_exist(db, payload.skill_names)
@@ -85,6 +86,14 @@ def create_agent(
     data["model"] = data["model"] or settings.model_name
     item = Agent(**data)
     db.add(item)
+    db.flush()
+    # 建完就存 v1：版本列表要是一条完整的状态序列，第一版就是初始状态。
+    agent_versions.create_version(
+        db,
+        item,
+        source=agent_versions.SOURCE_AUTO,
+        actor=principal_actor(principal),
+    )
     db.commit()
     db.refresh(item)
     return item
@@ -118,14 +127,26 @@ def get_agent(
 def update_agent(
     agent_id: str,
     payload: AgentUpdate,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
+    before = agent_versions.snapshot_of(item)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
+    db.flush()
+    # 保存**之后**存一版：这样最后一版就是当前状态，回滚目标就是"第 N 版"。
+    # 真的没改就不存——否则一次误触的重复保存会在历史里留下一条噪声版本。
+    after = agent_versions.snapshot_of(item)
+    if agent_versions.changed_fields(before, after):
+        agent_versions.create_version(
+            db,
+            item,
+            source=agent_versions.SOURCE_AUTO,
+            actor=principal_actor(principal),
+        )
     db.commit()
     db.refresh(item)
     return item

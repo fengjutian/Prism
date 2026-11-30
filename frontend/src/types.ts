@@ -1,4 +1,27 @@
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; created_at:string; updated_at:string }
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; skill_names:string[]; created_at:string; updated_at:string }
+
+/**
+ * Agent 的一个配置版本。
+ *
+ * 列表接口**不含** `snapshot`——用不上正文还占带宽；要看正文去取详情。
+ * `changed` 是这一版相对上一版改了哪些字段，让版本列表读起来像变更日志。
+ */
+export interface AgentVersion {
+ id:string; agent_id:string; version:number; label:string|null;
+ source:"auto"|"manual"; changed:string[]; created_by:string|null; created_at:string;
+ /** Agent 现在就是这一版。回滚不新增版本，所以回滚后最后一版不再等于当前状态。 */
+ is_current:boolean;
+}
+
+/** 版本详情：带快照全文。 */
+export interface AgentVersionDetail extends AgentVersion {
+ snapshot:{ name:string; description:string|null; system_prompt:string; model:string; skill_names:string[] };
+}
+
+/** 回滚结果：必须报告改了哪些字段，否则用户只能自己对比前后两个 Agent。 */
+export interface AgentRestoreResult {
+ agent:Agent; restored_version:number; changed_fields:string[];
+}
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 
