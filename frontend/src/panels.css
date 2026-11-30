@@ -215,6 +215,38 @@
  font-size:11px;color:#8ba7d8;user-select:text;cursor:text;
 }
 
+/* 斜杠命令：输入框上方的命令菜单 + 命令结果卡片 */
+.slash-menu{
+ display:flex;flex-direction:column;gap:1px;
+ align-items:stretch;justify-content:flex-start;
+ border:1px solid #2a3a55;border-radius:9px;background:#0d1522;
+ margin-bottom:8px;max-height:220px;overflow:auto;
+}
+/* `.composer div` 那条规则（display:flex + align-items:center）会命中菜单容器，
+   把菜单项居中成一团。这里用更具体的选择器把对齐拉回来。 */
+.composer .slash-menu{align-items:stretch;justify-content:flex-start}
+.slash-item{
+ display:flex;align-items:baseline;gap:10px;
+ background:transparent;border:0;color:#c7d3e4;
+ padding:6px 10px;text-align:left;cursor:pointer;font-size:11px;
+}
+.slash-item:hover,.slash-item.active{background:#1b2b45;color:#e8effa}
+.slash-item b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#8ba7d8;flex:none}
+.slash-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slash-item em{font-style:normal;font-size:10px;color:#8290a5;flex:none}
+
+.command-notes{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.command-note{
+ border:1px solid #2a3a55;border-radius:9px;background:rgba(16,26,44,.75);padding:9px 12px;
+}
+.note-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.note-head b{font-size:12px;color:#e8effa}
+.note-head small{flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px}
+.command-note pre{
+ margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+ font-size:11px;line-height:1.6;color:#a9bcd6;white-space:pre-wrap;word-break:break-word;
+}
+
 /* 技能选择器：勾选已有的技能，而不是填一串可能不存在的名字 */
 .field.readonly{color:#8290a5;cursor:default}
 

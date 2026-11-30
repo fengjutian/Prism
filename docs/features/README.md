@@ -23,6 +23,7 @@
 | 用量报表 xlsx 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `f575634` |
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
+| 斜杠命令 | 🟡 部分实现 | [slash-commands.md](slash-commands.md) | 本次提交 |
 | 审计视图 | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
@@ -45,6 +46,7 @@
 | 对话 | 会话/消息、会话模式三档 | `api/routes.py`、`services/conversation_modes.py` |
 | Agent | CRUD、技能绑定、**配置版本与回滚** | `api/routes.py`、`api/agent_version_routes.py`、`services/agent_versions.py`、`services/skills.py` |
 | 技能 | 管理界面（建/改/启停/删）、删除语义（**有引用即拒**）、引用者清单、Agent 侧**多选绑定** | `api/skill_routes.py`、`services/skills.py`、`frontend/src/panels.tsx` |
+| 斜杠命令 | 命令目录（服务端单一真相源）、**执行位置可辨**（本地/服务端）、只读命令不调模型、前端菜单与结果卡片 | `services/slash.py`、`api/slash_routes.py`、`frontend/src/App.tsx` |
 | 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tool_gateway.py`、`tool_executor.py` |
 | 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tool_offload.py`、`agent_runtime.py` |
 | 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、**网络白名单**、**执行过程流式日志**、产物中心界面 | `services/tool_executor.py`、`services/artifacts.py`、`services/executor_client.py`、`rust-executor/src/docker.rs`、`frontend/src/panels.tsx` |

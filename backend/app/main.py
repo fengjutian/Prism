@@ -25,6 +25,7 @@ from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.search_routes import router as search_router
 from app.api.skill_routes import router as skill_router
+from app.api.slash_routes import router as slash_router
 from app.api.tenant_routes import router as tenant_router
 from app.api.tool_routes import router as tool_router
 from app.api.usage_routes import router as usage_router
@@ -142,6 +143,7 @@ app.include_router(agent_version_router)
 app.include_router(backup_router)
 app.include_router(channel_router)
 app.include_router(search_router)
+app.include_router(slash_router)
 
 
 @app.get("/health")

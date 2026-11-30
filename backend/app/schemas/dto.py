@@ -706,6 +706,53 @@ class SkillReferencesRead(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# 斜杠命令
+# ---------------------------------------------------------------------------
+
+
+class SlashCommandRead(BaseModel):
+    """一条斜杠命令的元信息。
+
+    `action` 告诉调用方这条命令**在哪儿执行**：`client` 的在浏览器里就地
+    执行（不发请求），`server` 的要回服务端取数据。
+    """
+
+    name: str
+    command: str
+    aliases: list[str] = Field(default_factory=list)
+    usage: str
+    description: str
+    category: str
+    action: str
+    handler: str
+
+
+class SlashCommandListRead(BaseModel):
+    commands: list[SlashCommandRead] = Field(default_factory=list)
+
+
+class SlashExecuteRequest(BaseModel):
+    """执行一条服务端斜杠命令。"""
+
+    command: str = Field(min_length=1, max_length=64)
+    args: str = Field(default="", max_length=500)
+    conversation_id: str | None = Field(default=None, max_length=36)
+
+
+class SlashExecuteResult(BaseModel):
+    """命令的执行结果。
+
+    `content` 是给人看的正文，`data` 是给程序用的结构化结果——
+    两个都要：正文让人不用解析，结构化结果让界面能进一步处理。
+    """
+
+    command: str
+    title: str
+    content: str
+    data: dict[str, Any] | None = None
+
+
+# ---------------------------------------------------------------------------
 # 租户与成员
 # ---------------------------------------------------------------------------
 

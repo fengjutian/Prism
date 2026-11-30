@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,AuditVerify,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Skill,SkillReferences,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,AuditVerify,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Skill,SkillReferences,SlashCommand,SlashCommandList,SlashExecuteResult,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -126,6 +126,15 @@ export const api={
  /** 谁在引用这个技能——删除之前先看这个，才知道该先去哪儿摘引用。 */
  skillReferences:(id:string)=>
   request<SkillReferences>(`/skills/${encodeURIComponent(id)}/references`),
+
+ /** 斜杠命令目录。服务端是唯一真相源，前端菜单与 /help 都读它。 */
+ slashCommands:()=>request<SlashCommandList>("/slash/commands"),
+ /** 执行一条服务端斜杠命令（只读，不调模型）。 */
+ slashExecute:(command:string,conversationId?:string,args="")=>
+  request<SlashExecuteResult>("/slash/execute",{
+   method:"POST",
+   body:JSON.stringify({command,args,conversation_id:conversationId??null}),
+  }),
 
  plugins:()=>request<Plugin[]>("/tools/plugins"),
  registerPlugin:(name:string)=>

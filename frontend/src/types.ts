@@ -38,6 +38,26 @@ export interface Skill {
 export interface SkillReferences {
  skill:string; agents:{id:string; name:string}[];
 }
+
+/**
+ * 一条斜杠命令。
+ *
+ * `action` 决定它**在哪儿执行**：`client` 的在浏览器里就地执行（不发请求），
+ * `server` 的要回服务端取数据。分清这两者，用户才知道一条命令会不会联网。
+ */
+export interface SlashCommand {
+ name:string; command:string; aliases:string[];
+ usage:string; description:string; category:string;
+ action:"client"|"server"; handler:string;
+}
+
+/** 命令目录。 */
+export interface SlashCommandList { commands:SlashCommand[] }
+
+/** 服务端命令的执行结果：`content` 给人看，`data` 给程序用。 */
+export interface SlashExecuteResult {
+ command:string; title:string; content:string; data:Record<string,unknown>|null;
+}
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 

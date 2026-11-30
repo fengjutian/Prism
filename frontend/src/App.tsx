@@ -1,10 +1,13 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
-import {ApprovalPanel,AgentsPanel,ArtifactPanel,AuditPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,SkillsPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
-import type {Agent,Conversation,Me,Message,MessageAttachment,SearchHit} from "./types";
+import {ApprovalPanel,AgentsPanel,ArtifactPanel,AuditPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,SkillsPanel,SlashMenu,slashHelpText,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
+import type {Agent,Conversation,Me,Message,MessageAttachment,SearchHit,SlashCommand} from "./types";
 import {splitMessageLines} from "./types";
 
 type View = "chat" | "agents" | "skills" | "tools" | "runs" | "audit" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
+
+/** 一条命令执行后的结果卡片。它不是会话消息——命令结果不该混进对话记录。 */
+type CommandNote={id:string;title:string;content:string;command:string};
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
@@ -31,6 +34,10 @@ export default function App(){
  const [sentFiles,setSentFiles]=useState<MessageAttachment[]>([]);
  const [uploading,setUploading]=useState(false);
  const fileInput=useRef<HTMLInputElement|null>(null);
+ // 斜杠命令：目录来自服务端（唯一真相源），结果是卡片不是会话消息
+ const [slashCommands,setSlashCommands]=useState<SlashCommand[]>([]);
+ const [slashActive,setSlashActive]=useState(0);
+ const [notes,setNotes]=useState<CommandNote[]>([]);
 
  /** 401 意味着密钥不可用：清掉本地密钥并回到准入界面。 */
  const handleError=useCallback((err:unknown)=>{
@@ -68,6 +75,7 @@ export default function App(){
   if(!apiKey) return;
   refresh();
   api.me().then(setMe).catch(handleError);
+  api.slashCommands().then(list=>setSlashCommands(list.commands)).catch(handleError);
  },[apiKey,refresh,handleError]);
 
  useEffect(()=>{
@@ -80,6 +88,8 @@ export default function App(){
  async function openConversation(target:Conversation){
   setConversation(target);
   setPendingFiles([]);
+  // 命令结果属于上一个会话，换会话就清掉
+  setNotes([]);
   try{
    const [messages,files]=await Promise.all([api.messages(target.id),api.attachments(target.id)]);
    setMessages(messages.items);
@@ -195,9 +205,92 @@ export default function App(){
   finally{setUploading(false); if(fileInput.current) fileInput.current.value="";}
  }
 
+ // ---- 斜杠命令 ----
+
+ /** 输入框里的文本匹配到哪些命令（菜单用）。 */
+ const slashMatches=useMemo(()=>{
+  const trimmed=input.trimStart();
+  if(!trimmed.startsWith("/")) return [];
+  const rest=trimmed.slice(1);
+  // 已经出现空格＝在填参数了，菜单收起
+  if(/\s/.test(rest)) return [];
+  const head=rest.toLowerCase();
+  if(!head) return slashCommands;
+  return slashCommands.filter(item=>
+   item.name.startsWith(head)||item.aliases.some(alias=>alias.startsWith(head)));
+ },[input,slashCommands]);
+
+ /** 这条文本是不是一条已知命令（发送时判断用）。 */
+ function matchCommand(text:string):SlashCommand|null{
+  const trimmed=text.trim();
+  if(!trimmed.startsWith("/")) return null;
+  const head=trimmed.slice(1).split(/\s/)[0].toLowerCase();
+  if(!head) return null;
+  return slashCommands.find(item=>item.name===head||item.aliases.includes(head))??null;
+ }
+
+ function pushNote(title:string,content:string,command:string){
+  setNotes(old=>[...old,{id:`note-${Date.now()}-${old.length}`,title,content,command}]);
+ }
+
+ /** 从菜单里选中一条命令：填进输入框，由用户按下回车执行。 */
+ function applySlash(spec:SlashCommand){
+  setInput(spec.command+" ");
+  setSlashActive(0);
+ }
+
+ /** 客户端命令：在浏览器里就地执行，不回服务端。 */
+ async function runClientCommand(spec:SlashCommand,args:string){
+  switch(spec.handler){
+   case "help":
+    pushNote("可用命令",slashHelpText(slashCommands),spec.command);
+    break;
+   case "new_chat":
+    await addConversation();
+    break;
+   case "switch_mode":{
+    const mode=args.trim().toLowerCase();
+    // 逐个比较而不是 includes：这样 TS 能把 mode 收窄成字面量类型
+    if(mode!=="ask"&&mode!=="plan"&&mode!=="craft"){
+     pushNote("用法",`${spec.usage}\n可选：ask / plan / craft`,spec.command);
+     break;
+    }
+    await changeMode(mode);
+    pushNote("模式已切换",`当前模式：${mode}`,spec.command);
+    break;
+   }
+   case "goto_agents": setView("agents"); setNotice("已打开 Agent 管理"); break;
+   case "goto_skills": setView("skills"); setNotice("已打开技能管理"); break;
+   case "goto_audit": setView("audit"); setNotice("已打开审计视图"); break;
+   case "goto_usage": setView("usage"); setNotice("已打开用量报表"); break;
+  }
+ }
+
+ /** 执行一条命令。服务端命令回服务端取数据，客户端命令就地做。 */
+ async function runSlash(spec:SlashCommand,text:string){
+  const args=text.trim().split(/\s+/).slice(1).join(" ");
+  if(spec.action==="client"){
+   await runClientCommand(spec,args);
+   return;
+  }
+  setBusy(true);
+  try{
+   const result=await api.slashExecute(spec.name,conversation?.id,args);
+   pushNote(result.title,result.content,result.command);
+  }catch(err){handleError(err);}
+  finally{setBusy(false);}
+ }
+
  async function send(){
   if(!conversation||!input.trim()||busy) return;
   const text=input.trim();
+  // 斜杠命令不走对话：要么本地执行，要么回服务端取数据，都不发给模型
+  const spec=matchCommand(text);
+  if(spec){
+   setInput("");
+   await runSlash(spec,text);
+   return;
+  }
   const conversationId=conversation.id;
   const attachmentIds=pendingFiles.map(item=>item.id);
   setInput("");
@@ -400,6 +493,17 @@ export default function App(){
            ))}
           </div>
          </div>
+         {notes.length>0&&<div className="command-notes">
+          {notes.map(note=><div key={note.id} className="command-note">
+           <div className="note-head">
+            <b>{note.title}</b>
+            <small className="muted">{note.command}</small>
+            <button className="link" aria-label="关闭"
+             onClick={()=>setNotes(old=>old.filter(item=>item.id!==note.id))}>×</button>
+           </div>
+           <pre>{note.content}</pre>
+          </div>)}
+         </div>}
          <div className="messages">
           {messages.map(item=>{
            const files=filesByMessage.get(item.id) ?? [];
@@ -438,9 +542,27 @@ export default function App(){
              onClick={()=>removePendingFile(file)}>×</button>
            </span>)}
           </div>}
-          <textarea value={input} onChange={e=>setInput(e.target.value)}
-           onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}
-           placeholder="描述你希望 Agent 完成的任务…"/>
+          <SlashMenu commands={slashMatches} activeIndex={slashActive}
+           onPick={applySlash}/>
+          <textarea value={input} onChange={e=>{setInput(e.target.value);setSlashActive(0);}}
+           onKeyDown={e=>{
+            // 菜单开着时，方向键上下选、回车/制表确认、Esc 收起——
+            // 这几键不能顺手把消息发出去。
+            if(slashMatches.length){
+             if(e.key==="ArrowDown"){e.preventDefault();setSlashActive(i=>Math.min(i+1,slashMatches.length-1));return;}
+             if(e.key==="ArrowUp"){e.preventDefault();setSlashActive(i=>Math.max(i-1,0));return;}
+             // Esc 取消命令：去掉开头的斜杠，剩下的话还能当普通消息发出去。
+             // 不清空整条——用户可能已经打了不少字。
+             if(e.key==="Escape"){e.preventDefault();setInput(input.replace(/^\s*\//,""));return;}
+             if(e.key==="Enter"&&!e.shiftKey){
+              e.preventDefault();
+              applySlash(slashMatches[slashActive]??slashMatches[0]);
+              return;
+             }
+            }
+            if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
+           }}
+           placeholder="描述你希望 Agent 完成的任务…（输入 / 可以用命令）"/>
           <div>
            <small>Enter 发送 · Shift + Enter 换行</small>
            <span className="composer-actions">

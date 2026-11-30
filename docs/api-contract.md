@@ -629,6 +629,35 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - 注册 MCP 工具时，`config.server` 必须已在 `MCP_SERVERS` 中声明，否则 422；
   执行阶段若服务器已不存在，返回 `failed` + `tool_execution_failed`。
 
+### 斜杠命令
+
+命令目录在服务端，是前端菜单、`/help` 输出与将来通道接入的**唯一真相源**。
+
+- `GET /slash/commands`：返回命令目录。每条含 `name` / `command` / `aliases` /
+  `usage` / `description` / `category` / `action` / `handler`。
+  `action` 区分**在哪儿执行**：`client` 的在浏览器里就地做（不发请求），
+  `server` 的要回服务端取数据。
+- `POST /slash/execute`：执行一条**服务端**命令，body
+  `{ command, args?, conversation_id? }`，返回 `{ command, title, content, data }`。
+  - `content` 是给人看的正文，`data` 是结构化结果；
+  - 未知命令 404；客户端命令 422；缺 `conversation_id` 422；
+    会话不存在（或属于别的租户）404；
+  - 服务端命令**只读且不调模型**，因此不产生 token 消耗。需要 `read` 权限；
+  - 执行写审计（`slash.execute`）。
+
+  ```json
+  {
+    "command": "/status",
+    "title": "会话状态",
+    "content": "会话：...\n模式：craft\n最近一次运行：succeeded（...，token 未上报）",
+    "data": { "conversation_id": "...", "run": { "status": "succeeded", "prompt_tokens": null } }
+  }
+  ```
+
+**不认识 `/` 开头的输入就当普通消息**——命令不能吃掉用户输入。
+
+详见 [docs/features/slash-commands.md](features/slash-commands.md)。
+
 ### 技能
 
 - `POST /skills`：创建技能，body `{ name, description, instructions, enabled }`；

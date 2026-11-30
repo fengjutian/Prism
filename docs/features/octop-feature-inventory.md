@@ -147,7 +147,7 @@
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | 🟡 通用 webhook 通道已实现（见 [webhook-channel.md](webhook-channel.md)）；各平台签名与事件适配未做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
-| 斜杠命令 | `gateway/slash`、`api/routers/slash` | ❌ |
+| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 命令目录 + 仪表盘执行已做（见 [slash-commands.md](slash-commands.md)）；通道接入与 `/compact` 未做 |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
 
 ## 9. 连接器与实例互联
@@ -218,8 +218,8 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 28 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、**Agent 配置版本与回滚**、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**审计视图**、备份恢复、全局搜索、用量 xlsx 导出 |
-| 🟡 部分 | 18 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/环境变量）、附件（聊天附件只存文本，无原件预览/下载）、插件（协议已落地，市场/UI 协议未做）等 |
-| ❌ 没有 | 35 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
+| 🟡 部分 | 19 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、**斜杠命令（目录 + 仪表盘执行，通道接入未做）**、认证（仅 OIDC）、运维（用量/环境变量）、附件（聊天附件只存文本，无原件预览/下载）、插件（协议已落地，市场/UI 协议未做）等 |
+| ❌ 没有 | 34 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

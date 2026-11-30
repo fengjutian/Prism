@@ -339,6 +339,50 @@ def main() -> int:
         assert skill_name not in skill_names, skill_names
         page.screenshot(path=str(shots / "20-skill-deleted.png"))
 
+        # ---- 8h. 斜杠命令：菜单 / /help / /status / /mode ----
+        page.click(".nav button:has-text('对话')")
+        page.wait_for_timeout(600)
+        # 上一段建了新 Agent，切换 Agent 会清掉当前会话——没有会话就没有输入框
+        if page.locator(".composer textarea").count() == 0:
+            page.click("button:has-text('新建会话')")
+            page.wait_for_selector(".composer textarea", timeout=10000)
+
+        # 输入 "/" 弹出命令菜单
+        page.fill(".composer textarea", "/")
+        page.wait_for_selector(".slash-menu", timeout=5000)
+        menu_count = page.locator(".slash-item").count()
+        print("[ok] 斜杠菜单项数:", menu_count)
+        assert menu_count >= 5, menu_count
+        page.screenshot(path=str(shots / "21-slash-menu.png"))
+
+        # 从菜单里选 /help，再回车执行
+        page.click(".slash-item:has-text('/help')")
+        assert page.input_value(".composer textarea").startswith("/help")
+        page.press(".composer textarea", "Enter")
+        page.wait_for_selector(".command-note", timeout=5000)
+        help_text = page.inner_text(".command-note pre")
+        print("[ok] /help 输出行数:", len(help_text.splitlines()))
+        assert "/status" in help_text, help_text[:120]
+        page.screenshot(path=str(shots / "22-slash-help.png"))
+
+        # /status：服务端命令，返回会话概况
+        page.fill(".composer textarea", "/status ")
+        page.press(".composer textarea", "Enter")
+        page.wait_for_timeout(1500)
+        assert page.locator(".command-note").count() >= 2, "应有两条命令结果"
+        status_text = page.locator(".command-note pre").last.inner_text()
+        print("[ok] /status 输出:", status_text.replace("\n", " ")[:60])
+        assert "会话" in status_text, status_text[:120]
+        page.screenshot(path=str(shots / "23-slash-status.png"))
+
+        # /mode plan：切会话模式
+        page.fill(".composer textarea", "/mode plan")
+        page.press(".composer textarea", "Enter")
+        page.wait_for_timeout(1500)
+        active = page.inner_text(".mode-switch button.active")
+        print("[ok] /mode 切到的模式:", active)
+        assert active.lower() == "plan", active
+
         # ---- 9. 窄屏 / 手机宽度 ----
         page.click(".nav button:has-text('对话')")
         page.set_viewport_size({"width": 900, "height": 820})

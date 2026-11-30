@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup,downloadUsageXlsx} from "./api";
-import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,AuditVerify,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,AuditVerify,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Skill,SlashCommand,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -1804,6 +1804,40 @@ export function SkillsPanel({me,onError}:{
    </div>
   </section>
  </div>;
+}
+
+const SLASH_CATEGORY_LABEL:Record<string,string>={core:"常用",session:"会话",system:"系统"};
+
+/**
+ * 斜杠命令菜单：输入框上方列出匹配的命令。
+ *
+ * 菜单项用 `onMouseDown` + `preventDefault` 拿点击——用 `onClick` 的话
+ * textarea 会先失焦，菜单在点击生效前就消失了。
+ */
+export function SlashMenu({commands,activeIndex,onPick}:{
+ commands:SlashCommand[];
+ activeIndex:number;
+ onPick:(command:SlashCommand)=>void;
+}){
+ if(!commands.length) return null;
+ return <div className="slash-menu">
+  {commands.map((item,index)=>
+   <button key={item.name} className={`slash-item ${index===activeIndex?"active":""}`}
+    onMouseDown={event=>{ event.preventDefault(); onPick(item); }}>
+    <b>{item.command}</b>
+    <span>{item.description}</span>
+    <em>{SLASH_CATEGORY_LABEL[item.category]??item.category}</em>
+   </button>)}
+ </div>;
+}
+
+/** 把命令目录排成一份能直接看的清单。 */
+export function slashHelpText(commands:SlashCommand[]):string{
+ if(!commands.length) return "（命令目录为空）";
+ const width=Math.max(...commands.map(item=>item.usage.length));
+ return commands
+  .map(item=>`${item.usage.padEnd(width)}  ${item.description}${item.action==="server"?"（服务端）":""}`)
+  .join("\n");
 }
 
 const AUDIT_PAGE_SIZE=50;
