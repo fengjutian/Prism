@@ -244,6 +244,10 @@ class Run(TenantScoped):
     tool_calls: Mapped[int] = mapped_column(Integer, default=0)
     prompt_chars: Mapped[int] = mapped_column(Integer, default=0)
     answer_chars: Mapped[int] = mapped_column(Integer, default=0)
+    # 模型上报的 token 数。None 表示「模型没有上报」——和「上报为 0」不是一回事，
+    # 报表里要能区分开，否则会把缺数据当成真的没消耗。
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 等待人工审批时的检查点：模型消息列表 + 轮次。

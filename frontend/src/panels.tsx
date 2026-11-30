@@ -970,8 +970,9 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
         </select>
       </div>
       <p className="muted">
-        口径是运行次数与字符数，不是 token——模型网关目前不解析 usage，
-        所以这个报表回答不了「花了多少钱」。
+        口径是运行次数、字符数与 token。token 只统计模型**上报过**的运行，
+        所以旁边标着覆盖范围——覆盖不满 100% 时，token 合计是下界，不是全部。
+        金额还没做：那需要一张模型价格表。
       </p>
       <button className="ghost" onClick={reload} disabled={busy}>刷新</button>
     </section>
@@ -989,11 +990,16 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
               <div className="stat"><b>{overview.succeeded}</b><small>成功</small></div>
               <div className="stat"><b className={overview.failed?"no":""}>{overview.failed}</b><small>失败</small></div>
               <div className="stat"><b>{overview.tool_calls}</b><small>工具调用</small></div>
+              <div className="stat"><b>{overview.prompt_tokens}</b><small>输入 token</small></div>
+              <div className="stat"><b>{overview.completion_tokens}</b><small>输出 token</small></div>
               <div className="stat"><b>{(overview.avg_duration_ms/1000).toFixed(1)}s</b><small>平均耗时</small></div>
               <div className="stat"><b>{overview.agents}</b><small>活跃 Agent</small></div>
             </div>
             <small className="muted">
               输出 {overview.answer_chars} 字符 · 输入 {overview.prompt_chars} 字符 ·
+              token 由 {overview.runs_with_usage}/{overview.runs} 次运行上报
+              {overview.runs_with_usage && overview.runs_with_usage < overview.runs
+                ? "（未上报的部分不计入，合计是下界）" : ""} ·
               覆盖 {overview.models} 个模型 / {overview.tools} 个工具 ·
               日配额 {overview.daily_run_quota || "不限"} 次
             </small>
@@ -1010,7 +1016,7 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
 
             <h3>{dimensionLabel}</h3>
             <table className="table">
-              <thead><tr><th>名称</th><th>运行</th><th>工具调用</th><th>错误</th><th>平均耗时</th></tr></thead>
+              <thead><tr><th>名称</th><th>运行</th><th>工具调用</th><th>token</th><th>错误</th><th>平均耗时</th></tr></thead>
               <tbody>
                 {breakdown.map(item=><tr key={item.key}>
                   <td>
@@ -1019,6 +1025,13 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
                   </td>
                   <td>{item.runs}</td>
                   <td>{item.tool_calls}</td>
+                  <td>
+                    {item.runs_with_usage
+                      ? item.prompt_tokens + item.completion_tokens
+                      : <span className="muted">—</span>}
+                    {item.runs_with_usage && item.runs_with_usage < item.runs
+                      && <small className="muted"> ({item.runs_with_usage}/{item.runs})</small>}
+                  </td>
                   <td className={item.errors?"no":"muted"}>{item.errors}</td>
                   <td className="muted small">{(item.avg_duration_ms/1000).toFixed(1)}s</td>
                 </tr>)}

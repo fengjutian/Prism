@@ -554,6 +554,9 @@ class RunRead(BaseModel):
     tool_calls: int
     prompt_chars: int
     answer_chars: int
+    # token 口径：模型上报才写数，没上报是 null（不是 0）
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
     error_code: str | None
     error_message: str | None
     started_at: UtcDatetime
@@ -651,6 +654,12 @@ class UsageOverviewRead(BaseModel):
     answer_chars: int
     errors: int
     avg_duration_ms: int
+    # token 口径：模型上报才计入
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # 上报了 token 的运行数与占比——token 合计的覆盖范围
+    runs_with_usage: int = 0
+    usage_coverage: float = 0.0
     # 活跃维度数，方便一眼看出「用了几套东西」
     agents: int
     models: int

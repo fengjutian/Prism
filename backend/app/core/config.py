@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     model_api_key: str = ""
     # 创建 Agent 时未显式指定 model 的默认模型（原先该配置从未被使用）。
     model_name: str = "gpt-4o-mini"
+    # OpenAI 兼容的流式接口默认不返回 usage，要显式要 stream_options。
+    # 个别兼容服务不认这个字段（会 400），那时会自动退回不带它再试一次；
+    # 也可以直接关掉这个开关，彻底不发送该字段。
+    model_stream_include_usage: bool = True
     # 单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。
     context_max_chars: int = 24000
     # 模型调用超时（秒）。

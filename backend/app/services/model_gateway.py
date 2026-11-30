@@ -35,6 +35,11 @@ class ToolCall:
 class ModelReply:
     text: str = ""
     tool_calls: tuple[ToolCall, ...] = field(default_factory=tuple)
+    # 模型上报的 token 数。
+    # None 表示「模型没有上报」——和「上报为 0」是两回事，不能混：
+    # 报表里前者是缺数据，后者是真的没消耗。用字符数冒充 token 数更不行。
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,34 @@ class StreamDone:
 
 
 StreamEvent = TextDelta | StreamDone
+
+
+class _UsageFieldRejected(Exception):
+    """服务端不认 `stream_options` 而返回 400：去掉它重试一次即可。
+
+    只在**还没产出任何事件**时抛出——那时重试不会造成重复内容。
+    """
+
+
+def _usage_fields(usage: dict[str, Any] | None) -> dict[str, int | None]:
+    """把 provider 上报的 usage 规整成 ModelReply 的两个字段。
+
+    没有上报就返回 None（缺数据），**不**拿字符数去猜 token 数——
+    猜出来的数字混进汇总里，会让人以为那是真实计量。
+    """
+    if not usage:
+        return {"prompt_tokens": None, "completion_tokens": None}
+
+    def _pick(key: str) -> int | None:
+        value = usage.get(key)
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return None
+        return int(value)
+
+    return {
+        "prompt_tokens": _pick("prompt_tokens"),
+        "completion_tokens": _pick("completion_tokens"),
+    }
 
 
 def _tool_calls_from_raw(raw_calls: list[dict[str, Any]]) -> tuple[ToolCall, ...]:
@@ -207,6 +240,34 @@ class OpenAICompatibleProvider(ModelProvider):
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
 
+        # OpenAI 兼容的流式接口默认**不**返回 usage，必须显式要：
+        #   "stream_options": {"include_usage": true}
+        # 但不是所有兼容服务都认这个字段，认不了的会直接 400。
+        # 所以先带上试；万一因此被拒，去掉它再试一次（少一次往返，比报错强）。
+        include_usage = settings.model_stream_include_usage
+        attempts = 2 if include_usage else 1
+        for attempt in range(attempts):
+            request_payload = dict(payload)
+            if include_usage:
+                request_payload["stream_options"] = {"include_usage": True}
+            try:
+                async for event in self._stream_once(model=model, payload=request_payload):
+                    yield event
+                return
+            except _UsageFieldRejected:
+                # 只在第一次（带了 stream_options）才退回；此时还没产出任何事件。
+                if attempt == 0 and include_usage:
+                    include_usage = False
+                    logger.warning(
+                        "model provider returned 400 with stream_options; retrying without it",
+                        extra={"fields": {"model": model}},
+                    )
+                    continue
+                raise
+
+    async def _stream_once(
+        self, *, model: str, payload: dict[str, Any]
+    ) -> AsyncIterator[StreamEvent]:
         try:
             async with (
                 httpx.AsyncClient(
@@ -222,6 +283,8 @@ class OpenAICompatibleProvider(ModelProvider):
             ):
                 if response.status_code >= 400:
                     await response.aread()
+                    if response.status_code == 400 and "stream_options" in payload:
+                        raise _UsageFieldRejected()
                     logger.warning(
                         "model provider bad status",
                         extra={"fields": {"model": model, "provider_status": response.status_code}},
@@ -263,6 +326,7 @@ class OpenAICompatibleProvider(ModelProvider):
     async def _consume_sse(self, response: httpx.Response) -> AsyncIterator[StreamEvent]:
         text_parts: list[str] = []
         calls: dict[int, dict[str, str]] = {}
+        usage: dict[str, Any] | None = None
 
         async for line in response.aiter_lines():
             if not line or not line.startswith("data:"):
@@ -277,6 +341,12 @@ class OpenAICompatibleProvider(ModelProvider):
             except json.JSONDecodeError:
                 logger.warning("model provider sent malformed SSE chunk")
                 continue
+
+            # usage 在**最后一个** chunk 里，而那个 chunk 的 choices 是空数组。
+            # 必须在下面 `if not choices: continue` 之前读——放在后面就正好被丢掉。
+            raw_usage = chunk.get("usage")
+            if isinstance(raw_usage, dict) and raw_usage:
+                usage = raw_usage
 
             choices = chunk.get("choices") or []
             if not choices:
@@ -321,7 +391,9 @@ class OpenAICompatibleProvider(ModelProvider):
                 "模型返回了空回复",
                 status_code=502,
             )
-        yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls))
+        yield StreamDone(
+            reply=ModelReply(text=text, tool_calls=tool_calls, **_usage_fields(usage))
+        )
 
     @staticmethod
     def _parse_whole_body(body: bytes) -> ModelReply:
@@ -344,7 +416,12 @@ class OpenAICompatibleProvider(ModelProvider):
                 "模型返回了空回复",
                 status_code=502,
             )
-        return ModelReply(text=text, tool_calls=tool_calls)
+        raw_usage = payload.get("usage")
+        return ModelReply(
+            text=text,
+            tool_calls=tool_calls,
+            **_usage_fields(raw_usage if isinstance(raw_usage, dict) else None),
+        )
 
 
 def get_model_provider() -> ModelProvider:

@@ -45,12 +45,17 @@ class RunRecorder:
         tool_calls: int,
         answer_chars: int,
         prompt_chars: int,
+        prompt_tokens: int | None = None,
+        completion_tokens: int | None = None,
     ) -> None:
         self.run.status = STATUS_SUCCEEDED
         self.run.iterations = iterations
         self.run.tool_calls = tool_calls
         self.run.answer_chars = answer_chars
         self.run.prompt_chars = prompt_chars
+        # None 表示模型没上报 token；写 0 会被当成"真的没消耗"
+        self.run.prompt_tokens = prompt_tokens
+        self.run.completion_tokens = completion_tokens
         self.run.finished_at = now_utc()
         self.event(
             "run.completed",
@@ -58,6 +63,8 @@ class RunRecorder:
             tool_calls=tool_calls,
             answer_chars=answer_chars,
             prompt_chars=prompt_chars,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
         )
 
 

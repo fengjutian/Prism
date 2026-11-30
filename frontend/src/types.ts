@@ -116,6 +116,10 @@ export interface UsageOverview {
  tool_calls:number; prompt_chars:number; answer_chars:number; errors:number;
  avg_duration_ms:number; agents:number; models:number; tools:number;
  daily_run_quota:number;
+ // token 口径：模型上报才计入
+ prompt_tokens:number; completion_tokens:number;
+ // 上报了 token 的运行数与占比——token 合计的覆盖范围
+ runs_with_usage:number; usage_coverage:number;
 }
 
 /** 用量报表：时间桶上的一格。 */
@@ -123,6 +127,8 @@ export interface UsageBucket {
  key:string; runs:number; succeeded:number; failed:number; running:number;
  tool_calls:number; prompt_chars:number; answer_chars:number; errors:number;
  avg_duration_ms:number;
+ prompt_tokens:number; completion_tokens:number;
+ runs_with_usage:number; usage_coverage:number;
 }
 
 /** 用量报表：维度分解上的一项（label 是给人看的名字）。 */

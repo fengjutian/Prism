@@ -60,6 +60,9 @@ class OllamaProvider(ModelProvider):
 
         text_parts: list[str] = []
         calls: list[ToolCall] = []
+        # Ollama 把 token 计数放在最后一个 chunk 里（常与 done 同帧）。
+        prompt_eval_count: int | None = None
+        eval_count: int | None = None
 
         timeout = httpx.Timeout(settings.model_timeout_seconds, connect=10.0)
         async with httpx.AsyncClient(
@@ -113,6 +116,17 @@ class OllamaProvider(ModelProvider):
                                 )
                             )
 
+                        # token 计数：prompt_eval_count / eval_count。
+                        # 没有就保持 None（缺数据），不用字符数去猜。
+                        raw_prompt_count = chunk.get("prompt_eval_count")
+                        if isinstance(raw_prompt_count, int) and not isinstance(
+                            raw_prompt_count, bool
+                        ):
+                            prompt_eval_count = raw_prompt_count
+                        raw_eval_count = chunk.get("eval_count")
+                        if isinstance(raw_eval_count, int) and not isinstance(raw_eval_count, bool):
+                            eval_count = raw_eval_count
+
                         if chunk.get("done"):
                             break
             except httpx.HTTPError as exc:
@@ -129,4 +143,11 @@ class OllamaProvider(ModelProvider):
                 "模型返回了空回复",
                 status_code=502,
             )
-        yield StreamDone(reply=ModelReply(text=text, tool_calls=tuple(calls)))
+        yield StreamDone(
+            reply=ModelReply(
+                text=text,
+                tool_calls=tuple(calls),
+                prompt_tokens=prompt_eval_count,
+                completion_tokens=eval_count,
+            )
+        )

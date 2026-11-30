@@ -45,12 +45,25 @@ class UsageBucket:
     errors: int = 0
     duration_total_ms: int = 0
     duration_count: int = 0
+    # 模型上报的 token 合计；只有上报过的运行才计入
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # 上报了 token 的运行数——它是 token 合计的**覆盖范围**。
+    # 没有这个对照项，用户会把"部分运行没上报"看成"消耗就这么少"。
+    runs_with_usage: int = 0
 
     @property
     def avg_duration_ms(self) -> int:
         if not self.duration_count:
             return 0
         return self.duration_total_ms // self.duration_count
+
+    @property
+    def usage_coverage(self) -> float:
+        """上报了 token 的运行占比（0~1）。runs 为 0 时返回 0。"""
+        if not self.runs:
+            return 0.0
+        return self.runs_with_usage / self.runs
 
 
 @dataclass
@@ -135,6 +148,8 @@ def _collect_runs(db: Session, since: datetime):
             Run.tool_calls,
             Run.prompt_chars,
             Run.answer_chars,
+            Run.prompt_tokens,
+            Run.completion_tokens,
         ).where(Run.started_at >= since)
     ).all()
 
@@ -165,6 +180,11 @@ def _apply_run(bucket: UsageBucket, row) -> None:
     bucket.tool_calls += row[5] or 0
     bucket.prompt_chars += row[6] or 0
     bucket.answer_chars += row[7] or 0
+    # token：没上报（NULL）的运行不计入合计，但要计入"覆盖范围"的分子之外。
+    if row[8] is not None or row[9] is not None:
+        bucket.runs_with_usage += 1
+        bucket.prompt_tokens += row[8] or 0
+        bucket.completion_tokens += row[9] or 0
     duration = _duration_ms(row[0], row[1])
     if duration is not None:
         bucket.duration_total_ms += duration

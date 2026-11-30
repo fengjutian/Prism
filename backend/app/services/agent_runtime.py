@@ -92,6 +92,23 @@ class _RunState:
     start_iteration: int = 1
 
 
+@dataclass(frozen=True)
+class _LoopUsage:
+    """一次运行里所有模型调用的 token 合计。
+
+    工具循环里模型可能被调用多次，每次都是一次真实计量，要**累加**——
+    只取最后一次会把中间的消耗抹掉。
+
+    `reported_calls` 是上报了 usage 的调用次数，`calls` 是总调用次数。
+    两者不等说明这次汇总是下界（部分迭代没上报）。
+    """
+
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    reported_calls: int = 0
+    calls: int = 0
+
+
 class AgentRuntime:
     """Agent Loop 的唯一编排点：拼上下文 → 调模型 → 治理工具 → 落库。
 
@@ -142,7 +159,7 @@ class AgentRuntime:
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
         try:
-            answer, iterations, tool_call_count = await self._run_loop(db, state)
+            answer, iterations, tool_call_count, usage = await self._run_loop(db, state)
         except ApprovalRequired as exc:
             self._pause_for_approval(db, state, exc)
             raise
@@ -160,6 +177,7 @@ class AgentRuntime:
             answer=answer,
             iterations=iterations,
             tool_calls=tool_call_count,
+            usage=usage,
         )
 
     # ------------------------------------------------------------------
@@ -217,6 +235,12 @@ class AgentRuntime:
             answer = ""
             iterations = 0
             tool_call_count = 0
+            # token 累加器：流式路径有自己的一套循环（要边产事件边问模型），
+            # 所以这里和 _run_loop 各记各的——但口径必须一致：多次调用要累加。
+            prompt_total = 0
+            completion_total = 0
+            reported_calls = 0
+            total_calls = 0
 
             for iteration in range(1, max(1, settings.max_tool_iterations) + 1):
                 iterations = iteration
@@ -247,6 +271,17 @@ class AgentRuntime:
                         elif isinstance(event, StreamDone):
                             reply = event.reply
                     model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
+                    if reply.prompt_tokens is not None:
+                        model_span.set_attribute("reply.prompt_tokens", reply.prompt_tokens)
+                    if reply.completion_tokens is not None:
+                        model_span.set_attribute(
+                            "reply.completion_tokens", reply.completion_tokens
+                        )
+                total_calls += 1
+                if reply.prompt_tokens is not None or reply.completion_tokens is not None:
+                    reported_calls += 1
+                    prompt_total += int(reply.prompt_tokens or 0)
+                    completion_total += int(reply.completion_tokens or 0)
 
                 state.recorder.event(
                     "model.response",
@@ -289,6 +324,12 @@ class AgentRuntime:
                 answer=answer,
                 iterations=iterations,
                 tool_calls=tool_call_count,
+                usage=_LoopUsage(
+                    prompt_tokens=prompt_total if reported_calls else None,
+                    completion_tokens=completion_total if reported_calls else None,
+                    reported_calls=reported_calls,
+                    calls=total_calls,
+                ),
             )
             yield {
                 "type": "completed",
@@ -470,12 +511,17 @@ class AgentRuntime:
             messages=messages,
         )
 
-    async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int]:
+    async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int, _LoopUsage]:
         """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
         provider = self._provider or get_model_provider()
         answer = ""
         iterations = state.start_iteration
         tool_call_count = 0
+        # token 累加器：一次运行里模型可能被调用多次，每次都要计量。
+        prompt_total = 0
+        completion_total = 0
+        reported_calls = 0
+        total_calls = 0
 
         for offset in range(max(1, settings.max_tool_iterations)):
             iteration = state.start_iteration + offset
@@ -494,6 +540,15 @@ class AgentRuntime:
                 )
                 model_span.set_attribute("reply.text_chars", len(reply.text))
                 model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
+                if reply.prompt_tokens is not None:
+                    model_span.set_attribute("reply.prompt_tokens", reply.prompt_tokens)
+                if reply.completion_tokens is not None:
+                    model_span.set_attribute("reply.completion_tokens", reply.completion_tokens)
+            total_calls += 1
+            if reply.prompt_tokens is not None or reply.completion_tokens is not None:
+                reported_calls += 1
+                prompt_total += int(reply.prompt_tokens or 0)
+                completion_total += int(reply.completion_tokens or 0)
             state.recorder.event(
                 "model.response",
                 iteration=iteration,
@@ -519,7 +574,13 @@ class AgentRuntime:
             )
             answer = max_iterations_message(max(1, settings.max_tool_iterations))
 
-        return answer, iterations, tool_call_count
+        return answer, iterations, tool_call_count, _LoopUsage(
+            # 一次都没上报就留 None（缺数据），不要写成 0——0 会被当成"真的没消耗"
+            prompt_tokens=prompt_total if reported_calls else None,
+            completion_tokens=completion_total if reported_calls else None,
+            reported_calls=reported_calls,
+            calls=total_calls,
+        )
 
     def _pause_for_approval(self, db: Session, state: _RunState, exc: ApprovalRequired) -> None:
         """保存现场：检查点进数据库，进程重启后审批依然有效。"""
@@ -648,13 +709,13 @@ class AgentRuntime:
         db.flush()
 
         try:
-            answer, iterations, tool_calls = await self._run_loop(db, state)
+            answer, iterations, tool_calls, usage = await self._run_loop(db, state)
         except ApprovalRequired as exc:
             self._pause_for_approval(db, state, exc)
             raise
 
         return self._finish(
-            db, state, answer=answer, iterations=iterations, tool_calls=tool_calls
+            db, state, answer=answer, iterations=iterations, tool_calls=tool_calls, usage=usage
         )
 
     async def _ensure_summary(
@@ -721,6 +782,7 @@ class AgentRuntime:
         answer: str,
         iterations: int,
         tool_calls: int,
+        usage: _LoopUsage,
     ) -> tuple[Message, Message]:
         # 消息顺序依赖 created_at：Mock provider 几乎无耗时，两条消息可能落在同一微秒，
         # 导致用户消息与回复的顺序不稳定。这里强制让回复的时间戳严格晚于用户消息。
@@ -746,6 +808,8 @@ class AgentRuntime:
             tool_calls=tool_calls,
             answer_chars=len(answer),
             prompt_chars=state.context.used_chars,
+            prompt_tokens=usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
         )
         db.commit()
         db.refresh(state.user_message)
