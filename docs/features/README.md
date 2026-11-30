@@ -12,6 +12,7 @@
 | 人工审批 HITL | ✅ 已实现 | [hitl.md](hitl.md) | `e5bf6e3` |
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](context-summary.md) | `072c456` |
 | 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `94791c7` |
+| 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | 本次提交 |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](long-term-memory.md) | `0156a28` |
 | 子代理 | ✅ 已实现 | [subagents.md](subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
@@ -43,6 +44,7 @@
 | 人工审批 | 工具挂起、批准/拒绝、检查点续跑 | `services/approvals.py`、`tool_gateway.py`、`api/approval_routes.py` |
 | 上下文压缩 | 历史摘要替代整条丢弃、增量摘要 | `services/summarizer.py`、`agent_runtime.py`、`context.py` |
 | 上下文占用分解 | 分项占用视图、工具结果与工具定义单独计量、超预算标记、前端卡片 | `services/context.py`、`services/agent_runtime.py`、`frontend/src/panels.tsx` |
+| 上下文超预算裁剪 | 请求前裁回预算内、工具调用与结果成对处理、裁剪事件、前端提示 | `services/context.py` `trim_to_budget`、`services/agent_runtime.py` `_trim_context` |
 | 长期记忆 | 词法召回、按需注入、会话提炼 | `services/memory.py`、`api/memory_routes.py` |
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/subagents.py`、`tool_gateway.py` |
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/panels.tsx` |

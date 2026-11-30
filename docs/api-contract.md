@@ -625,11 +625,34 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 `used_chars` 与 `context_max_chars` **同口径**，可直接比较；
 `tool_spec_chars`（工具定义）与 `tool_result_chars`（工具循环里累积的工具结果）
-**不受该预算约束**，所以 `request_chars` 才是这次请求真正带走的字符数。
+**不受该预算约束**（工具定义不能裁，工具结果由下面的裁剪机制单独处理），
+所以 `request_chars` 才是这次请求真正带走的字符数。
 `system_parts_known=false` 表示从检查点续跑、system 的分项构成不可还原
 （此时五个分项为 0，但 `system_chars` 照实给出）。
 
-详见 [features/context-breakdown.md](features/context-breakdown.md)。
+`context.trimmed` 事件有两类，用 `stage` 区分：
+
+- `stage="history_load"`：初始装载时按预算丢弃了历史；
+- `stage="tool_loop"`：工具循环里超预算，请求前裁剪过。payload 形如
+
+```json
+{
+  "stage": "tool_loop",
+  "dropped_tool_groups": 1,
+  "truncated_tool_results": 0,
+  "dropped_history_messages": 0,
+  "saved_chars": 1043,
+  "used_chars": 1101,
+  "max_chars": 24000,
+  "still_over_budget": false
+}
+```
+
+`still_over_budget=true` 表示裁到底仍然超预算（如实上报，不假装压进去了）。
+裁剪保证 assistant 的工具调用消息与它的 tool 结果**成对**处理，不会拆散成非法序列。
+
+详见 [features/context-breakdown.md](features/context-breakdown.md)、
+[features/context-trim.md](features/context-trim.md)。
 
 ### 限流与配额
 

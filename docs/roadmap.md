@@ -13,6 +13,8 @@
 - ✅ Context Compaction（按字符预算丢弃最旧历史）
 - ✅ 上下文占用分解（分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记，见
   [features/context-breakdown.md](features/context-breakdown.md)）
+- ✅ 上下文超预算裁剪（工具循环请求前裁回预算内，工具调用与结果成对处理，见
+  [features/context-trim.md](features/context-trim.md)）
 - ✅ Run / RunEvent 持久化 + 事件流查询
 - ✅ 限流与每日运行配额
 - ✅ SSE 流式输出

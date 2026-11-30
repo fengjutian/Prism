@@ -35,6 +35,7 @@ from app.services.context import (
     build_breakdown,
     build_messages,
     measure_tool_specs,
+    trim_to_budget,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.memory import retrieve_block
@@ -249,8 +250,8 @@ class AgentRuntime:
 
             for iteration in range(1, max(1, settings.max_tool_iterations) + 1):
                 iterations = iteration
-                # 每一次请求前量一次占用：工具循环会让它逐轮变大
-                breakdown = self._context_breakdown(state)
+                # 请求前先把上下文裁回预算内，再量占用——裁完才是真正发出去的
+                breakdown = self._trim_context(state)
                 state.recorder.event(
                     "model.request",
                     iteration=iteration,
@@ -526,6 +527,7 @@ class AgentRuntime:
             )
             recorder.event(
                 "context.trimmed",
+                stage="history_load",
                 history_messages=len(history),
                 dropped_messages=context.dropped_messages,
                 truncated_newest=context.truncated_newest,
@@ -563,6 +565,44 @@ class AgentRuntime:
             truncated_newest=state.context.truncated_newest,
         )
 
+    def _trim_context(self, state: _RunState) -> ContextBreakdown:
+        """请求前把上下文裁回预算内，返回裁完后的占用分解。
+
+        预算只管初始装载，工具循环里累积的工具结果从不受它约束——
+        这里补上那道闸：超了就裁，裁完再发。
+
+        裁剪是不可逆的，所以只在真的超预算时才动刀（`trim_to_budget` 内部
+        会先判断）。裁剪的合法性由 `trim_to_budget` 保证：
+        assistant 的工具调用消息与它的 tool 结果成对处理，不会拆散。
+        """
+        if settings.context_tool_loop_trim_enabled:
+            outcome = trim_to_budget(state.messages, budget_chars=settings.context_max_chars)
+            if outcome.changed:
+                # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
+                # 续跑时拿到的就是裁剪后的合法序列。
+                state.messages[:] = outcome.messages
+                state.recorder.event(
+                    "context.trimmed",
+                    stage="tool_loop",
+                    dropped_tool_groups=outcome.dropped_tool_groups,
+                    truncated_tool_results=outcome.truncated_tool_results,
+                    dropped_history_messages=outcome.dropped_history_messages,
+                    saved_chars=outcome.saved_chars,
+                    used_chars=outcome.used_chars,
+                    max_chars=settings.context_max_chars,
+                    still_over_budget=outcome.still_over_budget,
+                )
+                if outcome.still_over_budget:
+                    log_event(
+                        logger,
+                        "context still over budget after trimming",
+                        level=logging.WARNING,
+                        run_id=state.run_id,
+                        used_chars=outcome.used_chars,
+                        max_chars=settings.context_max_chars,
+                    )
+        return self._context_breakdown(state)
+
     async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int, _LoopUsage]:
         """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
         provider = self._provider or get_model_provider()
@@ -578,8 +618,8 @@ class AgentRuntime:
         for offset in range(max(1, settings.max_tool_iterations)):
             iteration = state.start_iteration + offset
             iterations = iteration
-            # 每一次请求前量一次占用：工具循环会让它逐轮变大
-            breakdown = self._context_breakdown(state)
+            # 请求前先把上下文裁回预算内，再量占用——裁完才是真正发出去的
+            breakdown = self._trim_context(state)
             state.recorder.event(
                 "model.request",
                 iteration=iteration,

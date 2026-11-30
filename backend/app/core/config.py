@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     model_stream_include_usage: bool = True
     # 单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。
     context_max_chars: int = 24000
+    # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。
+    # 打开这个开关后，每次请求前会把消息裁回预算内——assistant 的工具调用消息与
+    # 它的 tool 结果成对处理，不会拆散成非法序列。关掉则保持旧行为（可能超预算）。
+    context_tool_loop_trim_enabled: bool = True
     # 模型调用超时（秒）。
     model_timeout_seconds: float = 90.0
     # 一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。

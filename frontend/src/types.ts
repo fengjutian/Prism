@@ -75,6 +75,18 @@ export interface ContextBreakdown {
  system_parts_known:boolean; over_budget:boolean; request_chars:number;
 }
 
+/** 一次上下文裁剪（工具循环超预算时触发）。 */
+export interface ContextTrim {
+ stage:string;
+ dropped_tool_groups?:number;
+ truncated_tool_results?:number;
+ dropped_history_messages?:number;
+ saved_chars?:number;
+ used_chars?:number;
+ max_chars?:number;
+ still_over_budget?:boolean;
+}
+
 export interface Tenant {
  id:string; name:string; status:"active"|"disabled"|string; created_at:string;
 }

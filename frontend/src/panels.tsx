@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup} from "./api";
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -48,7 +48,19 @@ function latestBreakdown(events:RunEvent[]):ContextBreakdown|null {
   return found;
 }
 
-function ContextBreakdownCard({context}:{context:ContextBreakdown}) {
+/** 最后一次工具循环裁剪（stage=tool_loop）。 */
+function latestTrim(events:RunEvent[]):ContextTrim|null {
+  let found:ContextTrim|null = null;
+  for(const event of events) {
+    if(event.type!=="context.trimmed") continue;
+    const payload = event.payload as {stage?:string};
+    if(payload.stage!=="tool_loop") continue;
+    found = event.payload as unknown as ContextTrim;
+  }
+  return found;
+}
+
+function ContextBreakdownCard({context,trim}:{context:ContextBreakdown;trim:ContextTrim|null}) {
   const parts = context.system_parts_known
     ? ([
       ["Agent 提示", context.agent_prompt_chars],
@@ -85,8 +97,15 @@ function ContextBreakdownCard({context}:{context:ContextBreakdown}) {
       {context.truncated_newest && " · 最新一条已被截断"}
       {!context.system_parts_known && " · 系统提示构成不可还原（从检查点续跑）"}
     </p>
+    {trim && <p className="muted small">
+      本次运行裁剪过：丢掉 {num(trim.dropped_tool_groups ?? 0)} 组旧工具结果、
+      {num(trim.dropped_history_messages ?? 0)} 条历史，压掉 {num(trim.truncated_tool_results ?? 0)} 条工具结果内容，
+      省下 {num(trim.saved_chars ?? 0)} 字符
+      {trim.still_over_budget && <span className="no"> · 裁完仍超预算</span>}
+    </p>}
     <p className="muted small">
-      字符口径：预算只约束初始历史装载，工具结果与工具定义不受它约束。
+      字符口径：预算约束单次请求的消息总量（历史 + 工具结果），超了就裁；
+      工具定义不计入预算，也不能被裁掉。
     </p>
   </div>;
 }
@@ -315,6 +334,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   const [events,setEvents]=useState<RunEvent[]>([]);
   const [loading,setLoading]=useState(true);
   const breakdown=latestBreakdown(events);
+  const trim=latestTrim(events);
 
   const reload = useCallback(async () => {
     try { setRuns((await api.runs(agentId || undefined,30)).items); }
@@ -355,7 +375,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       <div className="panel-body">
         {selected && <>
           {selected.error_code && <p className="muted">错误：<span className="no">{selected.error_code}</span> {selected.error_message}</p>}
-          {breakdown && <ContextBreakdownCard context={breakdown}/>}
+          {breakdown && <ContextBreakdownCard context={breakdown} trim={trim}/>}
           <h3>事件流</h3>
           <ol className="feed">
             {events.map(event => <li key={event.id}>

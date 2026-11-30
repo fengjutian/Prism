@@ -69,7 +69,7 @@
 | 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | 🟡 只有 `runs` / `run_events` |
 | 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](conversation-fork.md)） |
 | 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | ✅ 字符口径（见 [context-breakdown.md](context-breakdown.md)） |
-| 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)） |
+| 历史摘要 / 压缩 / 超预算裁剪 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)、[context-trim.md](context-trim.md)） |
 | 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | ✅（见 [tool-result-offload.md](tool-result-offload.md)） |
 
 ## 2. Agent 运行时
@@ -232,6 +232,7 @@
 | 定时任务 cron（进程内调度） | ✅ `b99d2b2` |
 | 上下文压缩（摘要替代整条丢弃） | ✅ `072c456` |
 | 上下文占用分解（分项占用 + 超预算标记） | ✅ `94791c7` |
+| 上下文超预算裁剪（成对丢弃、超预算如实上报） | ✅ 本次提交 |
 | 长期记忆（词法召回 + 按需注入） | ✅ `0156a28` |
 | 子代理（同进程派生子运行） | ✅ `3d4cd95` |
 | 知识库 RAG（本地哈希向量，不依赖外部服务） | ✅ `1c6ad7c` |
