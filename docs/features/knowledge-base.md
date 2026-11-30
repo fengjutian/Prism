@@ -99,9 +99,13 @@ Agent 能通过工具检索。它**只约束模型侧**——租户成员在界�
 
 ## 7. 边界与已知限制
 
-- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf`）；
+- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` /
+  `.pdf` / `.docx` / `.xlsx`）；
   PDF 用 pypdf 抽文本，扫描件抽不出内容会明确报错（需要 OCR，尚未实现）；
-  其它格式（docx/xlsx 等）直接 415 拒绝，不做猜测；
+  docx/xlsx 用标准库解 zip + XML（不需要 python-docx / openpyxl，见
+  [office-parsing.md](office-parsing.md)）；
+  旧版二进制格式（`.doc` / `.xls`）直接 415 拒绝，但会提示"另存为 .docx/.xlsx"；
+  其它格式不做猜测；
 - 检索是**全量扫描**，单库超过 `KNOWLEDGE_MAX_SCAN_CHUNKS`（默认 5000）时结果会被截断；
 - 没有引用编号（citations）与来源门控（gate）；
 - 没有后台索引任务队列（导入是同步的，大文档会让请求变慢）；

@@ -53,7 +53,7 @@ def test_extract_unsupported_type():
     from app.core.errors import AppError
 
     with pytest.raises(AppError) as excinfo:
-        extract_text("a.docx", b"whatever")
+        extract_text("a.exe", b"whatever")
     assert excinfo.value.status_code == 415
 
 
@@ -148,8 +148,17 @@ def test_upload_html(client):
 
 def test_upload_unsupported_type(client):
     base = _create_base(client)
-    response = _upload(client, base["id"], "报告.docx", b"binary")
+    response = _upload(client, base["id"], "报告.exe", b"binary")
     assert response.status_code == 415
+
+
+def test_upload_legacy_office_format_is_rejected_with_a_hint(client):
+    """旧版 .doc 不是 zip，解不了——但要给一句能照做的提示。"""
+
+    base = _create_base(client)
+    response = _upload(client, base["id"], "旧文档.doc", b"binary")
+    assert response.status_code == 415
+    assert ".docx" in response.json()["error"]["message"]
 
 
 def test_upload_too_large(client, monkeypatch):

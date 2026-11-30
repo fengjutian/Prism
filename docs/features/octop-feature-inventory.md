@@ -113,7 +113,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 知识库 CRUD | `infra/knowledge/service.py`、`api/routers/knowledge_bases` | ✅ |
-| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
+| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf/**docx/xlsx** 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
 | 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ✅ |
 | 引用与来源标注 | `citations.py`、`hint.py` | ✅ 引用标号 `[n]` + 来源名 + 模型侧提示（见 [knowledge-base.md](knowledge-base.md)） |
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
