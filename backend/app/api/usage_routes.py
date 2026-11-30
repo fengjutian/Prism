@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, require_permission
@@ -19,8 +19,9 @@ from app.schemas.dto import (
     UsageBucketRead,
     UsageOverviewRead,
 )
-from app.services import usage
+from app.services import usage, usage_export
 from app.services.usage import BUCKETS, DIMENSIONS, MAX_DAYS
+from app.services.xlsx_writer import write_xlsx
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -125,3 +126,38 @@ def breakdown(
         )
         for item in items
     ]
+
+
+XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get(
+    "/usage/export.xlsx",
+    response_class=Response,
+    responses=_ERRORS,
+    summary="把用量报表导出成 xlsx",
+)
+def export_xlsx(
+    days: int = Query(30, ge=1, le=MAX_DAYS),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """导出当前窗口的用量报表。
+
+    口径与 `/usage/overview`、`/usage/timeline`、`/usage/breakdown` 完全一致：
+    同样的窗口、同样的聚合。导出的每个维度各占一张工作表——不同维度的列含义
+    不同（工具维度没有 prompt/answer 字符数），合成一张会让部分列没有意义。
+
+    token 相关的列名带「仅已上报」，并与「上报覆盖率」一起出现：只给 token 合计
+    会让人以为窗口内总共只用了这些 token，而没上报的运行根本没算进去。
+    """
+    generated_at = usage.now_utc()
+    sheets = usage_export.build_sheets(db, days=days, generated_at=generated_at)
+    body = write_xlsx(sheets)
+    # 文件名只用 ASCII：Content-Disposition 里的非 ASCII 在部分客户端上会乱码
+    filename = f"usage-{days}d-{generated_at.strftime('%Y%m%d')}.xlsx"
+    return Response(
+        content=body,
+        media_type=XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

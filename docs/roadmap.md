@@ -11,6 +11,8 @@
   [features/chat-attachments.md](features/chat-attachments.md)）
 - ✅ 全局搜索（跨会话/消息/Agent/工具/知识库，子串匹配非语义，见
   [features/global-search.md](features/global-search.md)）
+- ✅ 用量报表 xlsx 导出（零依赖 xlsx 写入器 + 五张表，口径与屏幕一致，见
+  [features/usage-xlsx-export.md](features/usage-xlsx-export.md)）
 - ✅ SSE、测试与统一错误契约
 
 ## V0.2 Harness
@@ -51,7 +53,7 @@
   但 CI 仍只在 SQLite 上跑，缺真 PostgreSQL 回归）
 - Temporal
 - 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改；
-  用量报表已落地并含 token 口径，但还没有金额换算——缺模型价格表）
+  用量报表与 xlsx 导出已落地并含 token 口径，但还没有金额换算——缺模型价格表）
 - OpenTelemetry（已落地：链路、3 个指标、日志 trace 关联；默认关闭）
 
 ## V1.0 Platform

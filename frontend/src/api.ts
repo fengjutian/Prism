@@ -223,6 +223,27 @@ export async function downloadBackup():Promise<void>{
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
+/**
+ * 导出用量报表成 xlsx。
+ * 服务端返回附件，文件名在 Content-Disposition 里；这里给个兜底名。
+ */
+export async function downloadUsageXlsx(days:number):Promise<void>{
+ const key=keyStore.get();
+ const res=await fetch(`${BASE}/usage/export.xlsx?days=${days}`,{
+  headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
+ });
+ if(!res.ok) throw new ApiError(await describeError(res), res.status);
+ const blob=await res.blob();
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download=`usage-${days}d.xlsx`;
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 /** 流式回调：服务端按 SSE 事件推送。 */
 export interface StreamHandlers {
  onStarted?(runId:string):void;

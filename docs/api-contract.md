@@ -92,6 +92,11 @@ Authorization: Bearer oak_xxxxxxxx
   `day` / `week` / `month`；**没有数据的时间桶也会出现**（补零），便于直接画折线。
 - `GET /usage/breakdown?days=30&dimension=agent`：按维度分解，
   `dimension` 为 `agent` / `model` / `tool`，按用量降序返回。
+- `GET /usage/export.xlsx?days=30`：把当前窗口的用量报表导出成 xlsx 附件。
+  返回 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，
+  `Content-Disposition` 带 `attachment`；文件名只用 ASCII（非 ASCII 在部分客户端上会乱码）。
+  五张工作表：概览 / 时间序列 / Agent 分解 / 模型分解 / 工具分解。
+  **口径与上面三个接口完全一致**（同一套聚合），导出的数必须与界面上的数对得上。
 
 口径：统计的是**运行次数、字符数与 token 数**。token 只统计模型**上报过**的运行，
 所以三个接口都带 `runs_with_usage`（上报了多少次运行）与 `usage_coverage`（占比）——

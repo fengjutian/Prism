@@ -20,6 +20,7 @@
 | 聊天附件 | ✅ 已实现 | [chat-attachments.md](chat-attachments.md) | `9e8fbe4` |
 | 全局搜索 | ✅ 已实现 | [global-search.md](global-search.md) | `f5365ae` |
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
+| 用量报表 xlsx 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | 本次提交 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `17f425b` |
@@ -57,6 +58,7 @@
 | 聊天附件 | 上传解析成文本、发消息时注入上下文、附件落在会话历史里、只存文本不存原件 | `services/attachments.py`、`api/attachment_upload.py`、`services/agent_runtime.py` |
 | 全局搜索 | 跨会话/消息/Agent/工具/知识库检索、命中片段、相关度排序、通配符转义、结果上限如实上报 | `services/search.py`、`api/search_routes.py`、`frontend/src/panels.tsx` |
 | 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖范围、前端界面 | `services/usage.py`、`api/usage_routes.py` |
+| 用量 xlsx 导出 | 零依赖 xlsx 写入器、五张表、导出口径与屏幕一致、token 列带覆盖范围 | `services/xlsx_writer.py`、`services/usage_export.py`、`api/usage_routes.py` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期）+ 前端界面 | `services/backup.py`、`api/backup_routes.py`、`frontend/src/panels.tsx` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
@@ -75,7 +77,7 @@
 | 批次 | 功能 | 依赖 | 状态 |
 |---|---|---|---|
 | B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
-| B5 | 用量报表补 xlsx 导出（token 口径已落地） | 无 | 未开始 |
+| B5 | 用量报表补 xlsx 导出（token 口径已落地） | 无 | ✅ 已实现 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
 | V0.3 | Sandbox backend trait（gVisor / Firecracker 可切换） | 沙箱运行时 | 未开始 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |

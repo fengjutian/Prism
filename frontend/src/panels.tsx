@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from "react";
-import {api,downloadArtifact,downloadBackup} from "./api";
+import {api,downloadArtifact,downloadBackup,downloadUsageXlsx} from "./api";
 import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
@@ -1084,6 +1084,13 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
 
   useEffect(()=>{ reload(); },[reload]);
 
+  const exportXlsx=useCallback(async()=>{
+    setBusy(true);
+    try{ await downloadUsageXlsx(days); }
+    catch(err){ onError(err); }
+    finally{ setBusy(false); }
+  },[days,onError]);
+
   // 时间序列按时间正序，最新的在下面；默认滚到底，否则有数据的那天看不到
   useEffect(()=>{
     const node=chartRef.current;
@@ -1121,6 +1128,11 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
         金额还没做：那需要一张模型价格表。
       </p>
       <button className="ghost" onClick={reload} disabled={busy}>刷新</button>
+      <button className="ghost" onClick={exportXlsx} disabled={busy}>导出 xlsx</button>
+      <p className="muted small">
+        导出的口径与上面完全一致，分五张表：概览 / 时间序列 / Agent / 模型 / 工具。
+        token 列名带「仅已上报」，并附覆盖率——只看合计会以为窗口内总共只用了这些 token。
+      </p>
     </section>
 
     <section className="chat">
