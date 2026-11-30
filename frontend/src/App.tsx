@@ -24,6 +24,8 @@ export default function App(){
  const [pendingText,setPendingText]=useState("");
  const [streamText,setStreamText]=useState("");
  const [streamTools,setStreamTools]=useState<string[]>([]);
+ // 执行器日志：容器还在跑的时候一行行到
+ const [streamLogs,setStreamLogs]=useState<{tool:string;stream:string;text:string}[]>([]);
  // 附件：已上传但还没随消息发出的（待发），以及已挂到某条消息上的（已发）
  const [pendingFiles,setPendingFiles]=useState<MessageAttachment[]>([]);
  const [sentFiles,setSentFiles]=useState<MessageAttachment[]>([]);
@@ -198,6 +200,7 @@ export default function App(){
   setPendingText(text);
   setStreamText("");
   setStreamTools([]);
+  setStreamLogs([]);
 
   let runId="";
   let settled=false;
@@ -215,6 +218,7 @@ export default function App(){
     onDelta:chunk=>setStreamText(old=>old+chunk),
     onToolCall:tool=>setStreamTools(old=>[...old,tool]),
     onToolResult:(tool,status)=>setStreamTools(old=>[...old,`${tool}:${status}`]),
+    onToolLog:(tool,stream,text)=>setStreamLogs(old=>[...old,{tool,stream,text}]),
     onCompleted:applyCompleted,
     onApprovalRequired:(_approvalId,tool)=>{
      setNotice(`工具 ${tool} 需要人工审批，已转到「审批」视图`);
@@ -250,6 +254,7 @@ export default function App(){
    setPendingText("");
    setStreamText("");
    setStreamTools([]);
+   setStreamLogs([]);
   }
  }
 
@@ -398,6 +403,11 @@ export default function App(){
           })}
           {busy&&<>
            <div className="message user"><label>YOU</label><p>{pendingText}</p></div>
+           {streamLogs.length>0&&<div className="tool-logs">
+            {streamLogs.map((item,index)=><div key={index} className={`log-line ${item.stream}`}>
+             <b>{item.tool}</b><span>{item.text}</span>
+            </div>)}
+           </div>}
            <div className="message assistant">
             <label>AGENT</label>
             <p>{streamText||"…"}</p>

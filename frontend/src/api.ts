@@ -229,6 +229,8 @@ export interface StreamHandlers {
  onDelta?(text:string):void;
  onToolCall?(tool:string):void;
  onToolResult?(tool:string,status:string):void;
+ /** 执行器日志行：容器还在跑的时候就到了。 */
+ onToolLog?(tool:string,stream:string,text:string):void;
  onCompleted?(payload:{run_id:string;user_message:Message;assistant_message:Message}):void;
  onEnd?(status:string,reason?:string):void;
  onApprovalRequired?(approvalId:string,tool:string):void;
@@ -251,6 +253,7 @@ function handleSseChunk(chunk:string,handlers:StreamHandlers){
  else if(event==="delta") handlers.onDelta?.(String(payload.text ?? ""));
  else if(event==="tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
  else if(event==="tool.result") handlers.onToolResult?.(String(payload.tool ?? ""),String(payload.status ?? ""));
+ else if(event==="tool.log") handlers.onToolLog?.(String(payload.tool ?? ""),String(payload.stream ?? "stderr"),String(payload.text ?? ""));
  else if(event==="completed") handlers.onCompleted?.(payload as never);
  else if(event==="stream.end") handlers.onEnd?.(String(payload.status ?? ""),payload.reason ? String(payload.reason) : undefined);
  else if(event==="run.waiting_approval") handlers.onApprovalRequired?.(String(payload.approval_id ?? ""),String(payload.tool ?? ""));

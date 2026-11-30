@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -74,6 +75,7 @@ class ToolGateway:
         conversation_id: str | None = None,
         approved: bool = False,
         invocation_id: str | None = None,
+        on_log: Callable[[str, str], None] | None = None,
     ) -> ToolCallOutcome:
         """受控调用的入口：套一层 span 与指标，主体逻辑在 _invoke。"""
         with span(
@@ -87,6 +89,7 @@ class ToolGateway:
                 conversation_id=conversation_id,
                 approved=approved,
                 invocation_id=invocation_id,
+                on_log=on_log,
             )
             current.set_attribute("tool.status", outcome.status)
             current.set_attribute("tool.allowed", outcome.allowed)
@@ -103,6 +106,7 @@ class ToolGateway:
         conversation_id: str | None = None,
         approved: bool = False,
         invocation_id: str | None = None,
+        on_log: Callable[[str, str], None] | None = None,
     ) -> ToolCallOutcome:
         audit = AuditService(self._db)
         # 审批通过的重放会带上原 invocation id：复用那条记录，避免一次逻辑调用留两行
@@ -252,6 +256,7 @@ class ToolGateway:
                     invocation_id=invocation.id,
                     run_id=run_id,
                     artifact_store=ArtifactStore(self._db),
+                    on_log=on_log,
                 )
         except AppError as exc:
             invocation.status = STATUS_FAILED

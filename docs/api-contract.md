@@ -570,6 +570,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 | `run.started` | `{ run_id }` |
 | `delta` | `{ text }` 增量文本 |
 | `tool.call` | `{ tool, arguments }` |
+| `tool.log` | `{ tool, stream, text }`——执行器日志行，容器还在跑就到了 |
 | `tool.result` | `{ tool, status, error_code, result }` |
 | `completed` | `{ run_id, user_message, assistant_message }` |
 | `error` | `{ code, message }` |
@@ -643,7 +644,11 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /runs/{run_id}/events`：事件流（按 `seq` 升序）。
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
-`tool.result`、`run.completed`、`run.failed`。
+`tool.log`、`tool.result`、`run.completed`、`run.failed`。
+
+`tool.log` 的 payload 是 `{ iteration, tool, stream, text }`：执行器日志行，
+`stream` 为 `stdout` / `stderr`。每次工具调用最多记前 50 行（实时流不限）。
+详见 [executor-stream-logs.md](features/executor-stream-logs.md)。
 
 `run.started` 与每次 `model.request` 的 payload 里带一个 `context` 字段，
 是**上下文占用分解**（字符口径）：

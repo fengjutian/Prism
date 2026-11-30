@@ -14,9 +14,11 @@
 //! - 只挂载本次调用的 workspace 到 `/workspace`，不挂 docker socket、不挂宿主机目录。
 
 use std::fs::File;
-use std::io::Read;
-use std::path::Path;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::process::Command;
@@ -24,7 +26,7 @@ use tokio::time::timeout;
 
 use crate::artifacts;
 use crate::protocol::{
-    Artifact, ExecError, ExecutionResult, Job, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED,
+    Artifact, ExecError, ExecutionResult, Job, LogLine, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED,
     STATUS_SUCCEEDED, STATUS_TIMEOUT,
 };
 
@@ -169,7 +171,20 @@ pub async fn run(job: &Job, name: &str) -> ExecutionResult {
     let stdout_path = log_dir.join("stdout.log");
     let stderr_path = log_dir.join("stderr.log");
 
+    // 日志转发：容器还在跑的时候就把它的输出逐行转发出去。
+    let stop = Arc::new(AtomicBool::new(false));
+    let relay = tokio::spawn(relay_task(
+        stdout_path.clone(),
+        stderr_path.clone(),
+        Arc::clone(&stop),
+    ));
+
     let outcome = execute(job, name, &stdout_path, &stderr_path).await;
+
+    // 收尾：让转发任务把剩下的内容吐完再退出。最多等 2 秒——
+    // 没人读 stderr 时写管道会阻塞，这时不能把整个执行器卡死。
+    stop.store(true, Ordering::Relaxed);
+    let _ = timeout(Duration::from_secs(2), relay).await;
 
     let (stdout, stdout_truncated) = read_capped(&stdout_path, job.max_output_bytes);
     let (stderr, stderr_truncated) = read_capped(&stderr_path, job.max_output_bytes);
@@ -218,13 +233,194 @@ pub async fn run(job: &Job, name: &str) -> ExecutionResult {
     result
 }
 
+/// 转发轮询间隔：够快让人看到过程，又不至于把磁盘读烂。
+const RELAY_POLL_INTERVAL: Duration = Duration::from_millis(200);
+/// 最多转发多少字节。容器可以打印任意多东西，转发不能变成一个无上限的出口。
+const RELAY_MAX_BYTES: u64 = 256 * 1024;
+
+/// 从 chunk 里切出完整行；末尾不完整的一段留在 `pending` 里等下一批。
+///
+/// 为什么要留半行：容器输出是按字节写进文件的，一次轮询很可能切在行中间。
+/// 少了这一步，每 200ms 就会多出一堆"半截行"。
+pub fn split_complete_lines(pending: &mut String, chunk: &str) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut rest = chunk;
+    while let Some(index) = rest.find('\n') {
+        let mut full = std::mem::take(pending);
+        full.push_str(&rest[..index]);
+        let trimmed = full.trim_end_matches('\r');
+        lines.push(trimmed.to_string());
+        rest = &rest[index + 1..];
+    }
+    pending.push_str(rest);
+    lines
+}
+
+/// 日志转发器：跟踪两个日志文件读到哪儿了，把新增内容切行转发出去。
+pub struct LogRelay {
+    stdout_seen: u64,
+    stderr_seen: u64,
+    stdout_pending: String,
+    stderr_pending: String,
+    emitted: u64,
+}
+
+impl LogRelay {
+    pub fn new() -> Self {
+        Self {
+            stdout_seen: 0,
+            stderr_seen: 0,
+            stdout_pending: String::new(),
+            stderr_pending: String::new(),
+            emitted: 0,
+        }
+    }
+
+    /// 读两个文件的新增内容，返回要转发的 (stream, text)。
+    ///
+    /// 文件还不存在（容器刚起、日志文件刚创建）不算错——下一次轮询再来。
+    pub fn poll(&mut self, stdout_path: &Path, stderr_path: &Path) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        // 拆开借用：整个 self 一起借走会跟 &mut self.stdout_seen 打架
+        let Self {
+            stdout_seen,
+            stderr_seen,
+            stdout_pending,
+            stderr_pending,
+            emitted,
+        } = self;
+        take_new(
+            stdout_seen,
+            stdout_pending,
+            stdout_path,
+            "stdout",
+            emitted,
+            &mut out,
+        );
+        take_new(
+            stderr_seen,
+            stderr_pending,
+            stderr_path,
+            "stderr",
+            emitted,
+            &mut out,
+        );
+        out
+    }
+
+    /// 把还留在缓冲区里的半行也吐出去（容器结束时用）。
+    pub fn flush_pending(&mut self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        if !self.stdout_pending.is_empty() {
+            let text = std::mem::take(&mut self.stdout_pending);
+            self.emitted += text.len() as u64;
+            out.push(("stdout".to_string(), text));
+        }
+        if !self.stderr_pending.is_empty() {
+            let text = std::mem::take(&mut self.stderr_pending);
+            self.emitted += text.len() as u64;
+            out.push(("stderr".to_string(), text));
+        }
+        out
+    }
+
+    /// 已转发的字节数（用于判断是否触到上限）。
+    #[allow(dead_code)]
+    pub fn emitted_bytes(&self) -> u64 {
+        self.emitted
+    }
+}
+
+/// 读一个日志文件的新增内容，切行后放进 out。
+fn take_new(
+    seen: &mut u64,
+    pending: &mut String,
+    path: &Path,
+    stream: &str,
+    emitted: &mut u64,
+    out: &mut Vec<(String, String)>,
+) {
+    if *emitted >= RELAY_MAX_BYTES {
+        return;
+    }
+    let metadata = match std::fs::metadata(path) {
+        Ok(item) => item,
+        Err(_) => return,
+    };
+    let length = metadata.len();
+    if length <= *seen {
+        return;
+    }
+    let mut file = match File::open(path) {
+        Ok(item) => item,
+        Err(_) => return,
+    };
+    use std::io::Seek;
+    if file.seek(std::io::SeekFrom::Start(*seen)).is_err() {
+        return;
+    }
+    let mut chunk = Vec::new();
+    if file.read_to_end(&mut chunk).is_err() {
+        return;
+    }
+    *seen = length;
+    let text = String::from_utf8_lossy(&chunk);
+    for line in split_complete_lines(pending, &text) {
+        *emitted += line.len() as u64;
+        out.push((stream.to_string(), line));
+        if *emitted >= RELAY_MAX_BYTES {
+            break;
+        }
+    }
+}
+
+/// 转发任务：轮询日志文件，把新增行写成 NDJSON 发到执行器自己的 stderr。
+///
+/// **为什么走 stderr**：stdout 是协议通道——最后只写一个 JSON 结果。
+/// 往 stdout 里掺别的东西会破坏协议，老客户端（只读 stdout）就废了。
+/// stderr 之前是空着的，用它转发对老客户端零影响。
+async fn relay_task(stdout_path: PathBuf, stderr_path: PathBuf, stop: Arc<AtomicBool>) {
+    let mut relay = LogRelay::new();
+    let mut out = std::io::stderr();
+    while !stop.load(Ordering::Relaxed) {
+        relay_logs(&mut relay, &stdout_path, &stderr_path, &mut out);
+        tokio::time::sleep(RELAY_POLL_INTERVAL).await;
+    }
+    // 收尾：把还没切出完整行的半行也发出去
+    for (stream, text) in relay.flush_pending() {
+        write_log_line(&mut out, &stream, &text);
+    }
+    let _ = out.flush();
+}
+
+fn relay_logs(
+    relay: &mut LogRelay,
+    stdout_path: &Path,
+    stderr_path: &Path,
+    out: &mut std::io::Stderr,
+) {
+    for (stream, text) in relay.poll(stdout_path, stderr_path) {
+        write_log_line(out, &stream, &text);
+    }
+    let _ = out.flush();
+}
+
+fn write_log_line(out: &mut std::io::Stderr, stream: &str, text: &str) {
+    let line = LogLine {
+        stream: stream.to_string(),
+        text: text.to_string(),
+    };
+    if let Ok(json) = serde_json::to_string(&line) {
+        let _ = writeln!(out, "{json}");
+    }
+}
+
 async fn execute(
     job: &Job,
     name: &str,
     stdout_path: &Path,
     stderr_path: &Path,
-) -> Outcome {
-    let stdout = match File::create(stdout_path) {
+) -> Outcome {    let stdout = match File::create(stdout_path) {
         Ok(file) => file,
         Err(err) => {
             return Outcome::Rejected("executor_error", format!("无法创建 stdout 日志: {err}"))
@@ -491,5 +687,103 @@ mod tests {
         assert_eq!(text, "0123");
         assert!(truncated);
         std::fs::remove_file(&path).ok();
+    }
+
+    // ---- 日志转发 ----
+
+    #[test]
+    fn split_lines_keeps_partial_tail_for_next_round() {
+        // 轮询很可能切在行中间：半行必须留着，不能当完整行发出去
+        let mut pending = String::new();
+        let lines = split_complete_lines(&mut pending, "第一行\n第二");
+        assert_eq!(lines, vec!["第一行".to_string()]);
+        assert_eq!(pending, "第二");
+
+        let lines = split_complete_lines(&mut pending, "行\n第三行\n");
+        assert_eq!(lines, vec!["第二行".to_string(), "第三行".to_string()]);
+        assert_eq!(pending, "");
+    }
+
+    #[test]
+    fn split_lines_strips_carriage_return() {
+        let mut pending = String::new();
+        let lines = split_complete_lines(&mut pending, "带\r\n");
+        assert_eq!(lines, vec!["带".to_string()]);
+    }
+
+    #[test]
+    fn split_lines_handles_empty_input() {
+        let mut pending = String::new();
+        assert!(split_complete_lines(&mut pending, "").is_empty());
+        assert_eq!(pending, "");
+    }
+
+    #[test]
+    fn relay_forwards_new_lines_only_once() {
+        let dir = std::env::temp_dir().join(format!(
+            "agent-executor-relay-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let stdout_path = dir.join("stdout.log");
+        let stderr_path = dir.join("stderr.log");
+
+        let mut relay = LogRelay::new();
+        // 文件还不存在：不能报错，也不能转发任何东西
+        assert!(relay.poll(&stdout_path, &stderr_path).is_empty());
+
+        std::fs::write(&stdout_path, "hello\nworld\n".as_bytes()).unwrap();
+        std::fs::write(&stderr_path, "boom\n".as_bytes()).unwrap();
+        let lines = relay.poll(&stdout_path, &stderr_path);
+        assert_eq!(
+            lines,
+            vec![
+                ("stdout".to_string(), "hello".to_string()),
+                ("stdout".to_string(), "world".to_string()),
+                ("stderr".to_string(), "boom".to_string()),
+            ]
+        );
+
+        // 再轮询一次：同样的内容不能重复转发
+        assert!(relay.poll(&stdout_path, &stderr_path).is_empty());
+
+        // 追加新内容：只转发新增的部分
+        std::fs::write(&stdout_path, "hello\nworld\nthird\n".as_bytes()).unwrap();
+        let lines = relay.poll(&stdout_path, &stderr_path);
+        assert_eq!(lines, vec![("stdout".to_string(), "third".to_string())]);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn relay_flushes_partial_tail() {
+        let dir = std::env::temp_dir().join(format!(
+            "agent-executor-relay-tail-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let stdout_path = dir.join("stdout.log");
+        let stderr_path = dir.join("stderr.log");
+        std::fs::write(&stdout_path, "没有换行符的结尾".as_bytes()).unwrap();
+
+        let mut relay = LogRelay::new();
+        assert!(relay.poll(&stdout_path, &stderr_path).is_empty());
+        let tail = relay.flush_pending();
+        assert_eq!(tail, vec![("stdout".to_string(), "没有换行符的结尾".to_string())]);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn log_line_serializes_as_ndjson() {
+        let line = LogLine {
+            stream: "stdout".to_string(),
+            text: "带\"引号\"的行".to_string(),
+        };
+        let json = serde_json::to_string(&line).unwrap();
+        assert!(!json.contains('\n'));
+        let parsed: LogLine = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.stream, "stdout");
+        assert_eq!(parsed.text, "带\"引号\"的行");
     }
 }

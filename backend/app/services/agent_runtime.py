@@ -1,7 +1,8 @@
+import asyncio
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -69,6 +70,11 @@ from app.services.tool_offload import (
 from app.services.tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
+
+# 单次工具调用最多往运行事件里记多少行执行日志。
+# 实时流不限（那是给人看的），但落库的行数要有上限——一个话痨工具打印几千行，
+# 不该把运行事件表灌满。
+MAX_TOOL_LOG_EVENTS = 50
 
 
 def max_iterations_message(limit: int) -> str:
@@ -334,7 +340,54 @@ class AgentRuntime:
                 for call in reply.tool_calls:
                     tool_call_count += 1
                     yield {"type": "tool.call", "tool": call.name, "arguments": call.arguments}
-                    outcome, offloaded = await self._run_tool(db, state, call, iteration)
+                    # 工具调用是个 await 里的黑盒：等它跑完，中间发生了什么外面看不到。
+                    # 所以让日志行进队列，生成器在「工具结束」和「有新日志」之间
+                    # 来回等，谁先来先处理谁——这样执行过程能实时出现在 SSE 里。
+                    log_queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
+                    tool_task = asyncio.create_task(
+                        self._run_tool(
+                            db,
+                            state,
+                            call,
+                            iteration,
+                            # 日志回调是 (stream, text) 两个参数，队列只收一个：
+                            # 这里包一层，别让签名不匹配把日志泵打死。
+                            # queue 用默认参数绑死：外层是循环，别让闭包抓到
+                            # 下一轮的队列。
+                            on_log=lambda stream, text, queue=log_queue: queue.put_nowait(
+                                (stream, text)
+                            ),
+                        )
+                    )
+                    log_task = asyncio.create_task(log_queue.get())
+                    try:
+                        while True:
+                            done, _ = await asyncio.wait(
+                                {tool_task, log_task}, return_when=asyncio.FIRST_COMPLETED
+                            )
+                            if log_task in done:
+                                stream, text = log_task.result()
+                                yield {
+                                    "type": "tool.log",
+                                    "tool": call.name,
+                                    "stream": stream,
+                                    "text": text,
+                                }
+                                log_task = asyncio.create_task(log_queue.get())
+                                continue
+                            outcome, offloaded = tool_task.result()
+                            break
+                        # 工具结束了，队列里可能还压着几行日志，补吐出来
+                        while not log_queue.empty():
+                            stream, text = log_queue.get_nowait()
+                            yield {
+                                "type": "tool.log",
+                                "tool": call.name,
+                                "stream": stream,
+                                "text": text,
+                            }
+                    finally:
+                        log_task.cancel()
                     yield {
                         "type": "tool.result",
                         "tool": call.name,
@@ -991,14 +1044,37 @@ class AgentRuntime:
         state: _RunState,
         call: ToolCall,
         iteration: int,
+        on_log: Callable[[str, str], None] | None = None,
     ) -> tuple[ToolCallOutcome, str | None]:
         """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。"""
+        recorded = 0
+
+        def handle_log(stream: str, text: str) -> None:
+            """记录一行执行日志，并转给上层（实时流）。
+
+            落库的日志行数有上限：一个话痨工具打印几千行，不该把运行事件表
+            灌满。实时流那边不限——那是给人看的，看多少都行。
+            """
+            nonlocal recorded
+            if recorded < MAX_TOOL_LOG_EVENTS:
+                recorded += 1
+                state.recorder.event(
+                    "tool.log",
+                    iteration=iteration,
+                    tool=call.name,
+                    stream=stream,
+                    text=text,
+                )
+            if on_log is not None:
+                on_log(stream, text)
+
         outcome = await ToolGateway(db).invoke(
             run_id=state.run_id,
             tool_name=call.name,
             arguments=call.arguments,
             agent_id=state.agent.id,
             conversation_id=state.run.conversation_id,
+            on_log=handle_log,
         )
         state.recorder.event(
             "tool.result",

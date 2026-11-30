@@ -8,6 +8,10 @@ stdout 读 ExecutionResult。真正的隔离在 Rust 进程里由 Docker 提供�
 - 把工具参数翻译成容器内的 argv（shell / python 两种 runtime）；
 - 在外层再加一道超时，防止执行器自身卡死；
 - 把执行器故障映射成稳定的错误码，不把原始堆栈丢给调用方。
+
+**流式日志**：执行器把容器的输出逐行写成 NDJSON 发在自己的 stderr 上，
+这里边跑边读，通过 `on_log` 回调实时抛给上层（前端就能看到"执行到第几步"）。
+stdout 仍然是协议通道（最后只有一个 JSON 结果），老客户端完全不受影响。
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ import os
 import shlex
 import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -103,6 +108,26 @@ def _default_user() -> str:
     return "0:0"
 
 
+def parse_log_line(line: str) -> tuple[str, str]:
+    """把执行器 stderr 的一行解析成 (stream, text)。
+
+    执行器写的是 NDJSON：`{"stream": "stdout", "text": "..."}`。
+    认不出来的行按原始 stderr 处理——执行器崩了或者老版本没这功能时，
+    至少还能把它的抱怨显示出来，而不是整段丢掉。
+    """
+    if line.startswith("{"):
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            stream = payload.get("stream")
+            text = payload.get("text")
+            if isinstance(stream, str) and isinstance(text, str):
+                return stream, text
+    return "stderr", line
+
+
 def command_argv(runtime: str, command: str) -> list[str]:
     """把 runtime + 命令翻译成容器内 argv。
 
@@ -131,6 +156,7 @@ class ExecutorClient:
         timeout_seconds: float,
         inputs: list[dict[str, str]] | None = None,
         network: str | None = None,
+        on_log: Callable[[str, str], None] | None = None,
     ) -> ExecutorRun:
         if not settings.executor_enabled:
             raise AppError(
@@ -168,13 +194,19 @@ class ExecutorClient:
             if network and network != "none":
                 payload["network"] = network
 
-            body = await self._invoke(payload, timeout_seconds)
+            body = await self._invoke(payload, timeout_seconds, on_log=on_log)
             return self._to_run(body, workspace)
         except BaseException:
             shutil.rmtree(workspace, ignore_errors=True)
             raise
 
-    async def _invoke(self, payload: dict[str, Any], timeout_seconds: float) -> dict[str, Any]:
+    async def _invoke(
+        self,
+        payload: dict[str, Any],
+        timeout_seconds: float,
+        *,
+        on_log: Callable[[str, str], None] | None = None,
+    ) -> dict[str, Any]:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         if len(raw) > MAX_REQUEST_BYTES:
             raise AppError(
@@ -208,10 +240,37 @@ class ExecutorClient:
                     ErrorCode.EXECUTOR_ERROR, "无法启动隔离执行器", status_code=502
                 ) from exc
 
+            # stderr 要**边跑边读**：执行器把容器输出实时写在那儿，等它结束再读
+            # 就全变成"一次性结果"了，实时性没了。
+            log_lines: list[str] = []
+            pump: asyncio.Task[None] | None = None
             try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(raw), timeout=outer_timeout
-                )
+                try:
+                    process.stdin.write(raw)
+                    await process.stdin.drain()
+                except (BrokenPipeError, ConnectionResetError):
+                    # 执行器可能读都没读就退出了（直接拒绝的请求就是这样）：
+                    # 写不进去是正常的，退出码与 stderr 会说明原因。
+                    pass
+                finally:
+                    with contextlib.suppress(Exception):
+                        process.stdin.close()
+
+                pump = asyncio.create_task(self._pump_logs(process.stderr, log_lines, on_log))
+                stdout = await asyncio.wait_for(process.stdout.read(), timeout=outer_timeout)
+                # 结果已经拿到了，但进程还没退：收掉它，别留孤儿执行器。
+                # （正常情况下写完结果就退出，这一步几乎立刻返回。）
+                try:
+                    await asyncio.wait_for(process.wait(), timeout=5)
+                except TimeoutError:
+                    with contextlib.suppress(ProcessLookupError):
+                        process.kill()
+                    with contextlib.suppress(Exception):
+                        await asyncio.wait_for(process.wait(), timeout=5)
+                    logger.warning(
+                        "executor did not exit after producing a result",
+                        extra={"fields": {"tool": payload.get("tool")}},
+                    )
             except TimeoutError as exc:
                 with contextlib.suppress(ProcessLookupError):
                     process.kill()
@@ -229,14 +288,20 @@ class ExecutorClient:
                 with contextlib.suppress(Exception):
                     await asyncio.wait_for(process.wait(), timeout=5)
                 raise
+            finally:
+                if pump is not None:
+                    # 收尾最多等 2 秒：进程被杀后 stderr 会关闭，通常立刻就结束了。
+                    with contextlib.suppress(Exception):
+                        await asyncio.wait_for(pump, timeout=2)
 
-        if process.returncode not in (0, 1):
+        stderr_text = "\n".join(log_lines)
+        if process.returncode is not None and process.returncode not in (0, 1):
             logger.warning(
                 "executor exited unexpectedly",
                 extra={
                     "fields": {
                         "returncode": process.returncode,
-                        "stderr": stderr.decode("utf-8", "replace")[:500],
+                        "stderr": stderr_text[:500],
                     }
                 },
             )
@@ -246,7 +311,7 @@ class ExecutorClient:
         except (UnicodeDecodeError, json.JSONDecodeError):
             logger.warning(
                 "executor returned non-JSON output",
-                extra={"fields": {"stderr": stderr.decode("utf-8", "replace")[:500]}},
+                extra={"fields": {"stderr": stderr_text[:500]}},
             )
             raise AppError(
                 ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了无法解析的结果", status_code=502
@@ -257,6 +322,34 @@ class ExecutorClient:
                 ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了不兼容的协议版本", status_code=502
             )
         return body
+
+    async def _pump_logs(
+        self,
+        stream: asyncio.StreamReader | None,
+        collected: list[str],
+        on_log: Callable[[str, str], None] | None,
+    ) -> None:
+        """把执行器 stderr 里的日志行读出来。
+
+        老执行器不写日志时这里就是空转——读不到东西，循环自然结束。
+        """
+        if stream is None:
+            return
+        while True:
+            try:
+                raw = await stream.readline()
+            except (ValueError, asyncio.LimitOverrunError):
+                # 单行超长：丢弃这一行的剩余部分，别把整个泵卡死
+                continue
+            if not raw:
+                break
+            text = raw.decode("utf-8", "replace").rstrip("\r\n")
+            if not text:
+                continue
+            collected.append(text)
+            if on_log is not None:
+                stream_name, content = parse_log_line(text)
+                on_log(stream_name, content)
 
     def _to_run(self, body: dict[str, Any], workspace: Path) -> ExecutorRun:
         status = str(body.get("status") or "")

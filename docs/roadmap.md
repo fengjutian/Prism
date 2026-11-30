@@ -37,7 +37,8 @@
   [features/executor-input-mounts.md](features/executor-input-mounts.md)）
 - ✅ 网络白名单（平台级白名单 + 工具挑一个 + `host` 永禁，见
   [features/executor-network.md](features/executor-network.md)）
-- ⏳ 执行中流式日志
+- ✅ 执行中流式日志（容器输出边跑边进事件流，见
+  [features/executor-stream-logs.md](features/executor-stream-logs.md)）
 - ⏳ Sandbox backend trait（可切换 gVisor / Firecracker）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
   [features/tool-result-offload.md](features/tool-result-offload.md)）

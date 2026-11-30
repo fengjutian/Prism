@@ -23,6 +23,7 @@
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `17f425b` |
+| 执行器流式日志 | ✅ 已实现 | [executor-stream-logs.md](executor-stream-logs.md) | 本次提交 |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](artifact-center.md) | `a05a5bf` |
 | 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | `ebe05ea` |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
@@ -41,7 +42,7 @@
 | Agent | CRUD、技能绑定 | `api/routes.py`、`services/skills.py` |
 | 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tool_gateway.py`、`tool_executor.py` |
 | 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tool_offload.py`、`agent_runtime.py` |
-| 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、**网络白名单**、产物中心界面 | `services/tool_executor.py`、`services/artifacts.py`、`rust-executor/src/docker.rs`、`frontend/src/panels.tsx` |
+| 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、**网络白名单**、**执行过程流式日志**、产物中心界面 | `services/tool_executor.py`、`services/artifacts.py`、`services/executor_client.py`、`rust-executor/src/docker.rs`、`frontend/src/panels.tsx` |
 | MCP | stdio 客户端、连接池、串行化、空闲回收 | `services/mcp_client.py`、`mcp_pool.py` |
 | 运行 | 运行记录、事件流、SSE、断线续传 | `api/run_routes.py`、`services/run_stream.py` |
 | 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/cron_routes.py` |
@@ -76,8 +77,6 @@
 | B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
 | B5 | 用量报表补 xlsx 导出（token 口径已落地） | 无 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
-| V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | 未开始 |
-| V0.3 | 执行中流式日志 | 无 | 未开始 |
 | V0.3 | Sandbox backend trait（gVisor / Firecracker 可切换） | 沙箱运行时 | 未开始 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |

@@ -414,6 +414,19 @@ pub struct Artifact {
     pub size: u64,
 }
 
+/// 流式日志行。
+///
+/// 写成一行一条 NDJSON，发到**执行器自己的 stderr**：stdout 是协议通道
+/// （最后只写一个 JSON 结果），日志不能往那儿掺。
+///
+/// 老客户端只读 stdout，完全不受影响；新客户端额外读 stderr 就能拿到过程输出。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LogLine {
+    /// stdout | stderr
+    pub stream: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ExecError {
     pub code: String,

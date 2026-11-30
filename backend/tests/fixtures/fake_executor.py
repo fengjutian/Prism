@@ -20,6 +20,22 @@ def emit(payload: dict, code: int = 0) -> None:
     raise SystemExit(code)
 
 
+def write_log(payload: dict) -> None:
+    """写一行日志。
+
+    **必须按 UTF-8 字节写**：Windows 上 `sys.stderr` 用的是控制台编码（GBK），
+    而真正的 Rust 执行器写的是 UTF-8 字节、客户端也按 UTF-8 解码。
+    这里按控制台编码写，客户端解出来就是乱码——测的就不是真实协议了。
+    """
+    sys.stderr.buffer.write(json.dumps(payload, ensure_ascii=False).encode("utf-8") + b"\n")
+    sys.stderr.buffer.flush()
+
+
+def write_raw_log(text: str) -> None:
+    sys.stderr.buffer.write(text.encode("utf-8") + b"\n")
+    sys.stderr.buffer.flush()
+
+
 def result(
     status: str = "succeeded",
     exit_code: int = 0,
@@ -124,8 +140,19 @@ def main() -> None:
                 )
             )
         )
-    elif mode == "traversal":
-        # 同时在 output 之外写一个文件：即使它被写出来，也不应该被收集。
+    elif mode == "stream_logs":
+        # 模拟容器边跑边打印：日志行以 NDJSON 写在自己的 stderr 上，
+        # 格式与 Rust 侧的 LogLine 一致（{"stream": ..., "text": ...}）。
+        for index in range(3):
+            write_log({"stream": "stdout", "text": f"第 {index} 步"})
+            time.sleep(0.02)
+        write_log({"stream": "stderr", "text": "一条警告"})
+        emit(result(stdout="done\n"))
+    elif mode == "raw_stderr":
+        # 不是 NDJSON 的一行：老执行器/崩溃时就是这样，要能原样显示出来
+        write_raw_log("这不是 NDJSON，只是一句抱怨")
+        emit(result(stdout="ok\n"))
+    elif mode == "traversal":        # 同时在 output 之外写一个文件：即使它被写出来，也不应该被收集。
         (workspace / "evil.txt").write_bytes(b"evil")
         emit(result(artifacts=[{"path": "../evil.txt", "size": 4}]))
     elif mode == "size_mismatch":
