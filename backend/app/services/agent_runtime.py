@@ -27,6 +27,7 @@ from app.models.entities import (
 )
 from app.schemas.dto import MessageRead
 from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
+from app.services.attachments import link_attachments
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
@@ -135,6 +136,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
+        attachment_ids: list[str] | None = None,
     ) -> tuple[Message, Message]:
         """非流式入口：在外面套一层 span 与指标，主体逻辑在 _respond。"""
         started = time.perf_counter()
@@ -142,7 +144,14 @@ class AgentRuntime:
         with span("agent.run") as current:
             current.set_attribute("tenant.id", current_tenant())
             try:
-                result = await self._respond(db, conversation, user_content, current, mode=mode)
+                result = await self._respond(
+                    db,
+                    conversation,
+                    user_content,
+                    current,
+                    mode=mode,
+                    attachment_ids=attachment_ids,
+                )
                 outcome = "succeeded"
                 return result
             finally:
@@ -159,8 +168,11 @@ class AgentRuntime:
         current,
         *,
         mode: str | None = None,
+        attachment_ids: list[str] | None = None,
     ) -> tuple[Message, Message]:
-        state = await self._start(db, conversation, user_content, mode=mode)
+        state = await self._start(
+            db, conversation, user_content, mode=mode, attachment_ids=attachment_ids
+        )
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
@@ -197,6 +209,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
+        attachment_ids: list[str] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """流式入口：套一层 span 与指标，主体逻辑在 _respond_stream。"""
         started = time.perf_counter()
@@ -205,7 +218,12 @@ class AgentRuntime:
             current.set_attribute("tenant.id", current_tenant())
             try:
                 async for event in self._respond_stream(
-                    db, conversation, user_content, current, mode=mode
+                    db,
+                    conversation,
+                    user_content,
+                    current,
+                    mode=mode,
+                    attachment_ids=attachment_ids,
                 ):
                     if event.get("type") == "completed":
                         outcome = "succeeded"
@@ -224,13 +242,16 @@ class AgentRuntime:
         current,
         *,
         mode: str | None = None,
+        attachment_ids: list[str] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """逐事件产出，最后落库。
 
         事件：run.started / delta / tool.call / tool.result / completed / error。
         与非流式共用 _start/_finish，保证两条路径的行为不会分叉。
         """
-        state = await self._start(db, conversation, user_content, mode=mode)
+        state = await self._start(
+            db, conversation, user_content, mode=mode, attachment_ids=attachment_ids
+        )
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
@@ -384,6 +405,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
+        attachment_ids: list[str] | None = None,
     ) -> _RunState:
         agent = db.get(Agent, conversation.agent_id)
         if agent is None:
@@ -451,6 +473,26 @@ class AgentRuntime:
         )
         db.add(user_message)
         db.flush()
+
+        # 附件挂到这条消息上。放在这里而不是路由层，是因为路由层拿不到
+        # 「运行时刚建出来的这条 user 消息」的 id——流式路径下运行跑在另一个
+        # 会话里，事后反查容易和并发运行串台。两条路径（流式/非流式）共用
+        # _start，所以这里挂一次，两边都生效。
+        if attachment_ids:
+            linked = link_attachments(
+                db,
+                message_id=user_message.id,
+                conversation_id=conversation.id,
+                attachment_ids=attachment_ids,
+            )
+            if linked:
+                log_event(
+                    logger,
+                    "attachments linked",
+                    conversation_id=conversation.id,
+                    message_id=user_message.id,
+                    count=linked,
+                )
 
         history_rows = db.scalars(
             select(Message)

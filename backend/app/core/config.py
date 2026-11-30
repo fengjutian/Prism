@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     # 长期记忆：每次运行按相关度注入若干条
     memory_enabled: bool = True
     memory_inject_limit: int = 5
+    # ---- 聊天附件 ----
+    # 单个附件的上传大小上限
+    attachment_max_upload_bytes: int = 10 * 1024 * 1024
+    # 一条消息里附件正文注入的总字符上限。附件可以很大，但上下文预算不该被它吃光。
+    attachment_max_chars: int = 12000
     memory_min_score: float = 0.12
     # 单个会话最多提炼多少条记忆
     memory_distill_limit: int = 5

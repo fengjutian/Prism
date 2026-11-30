@@ -143,6 +143,19 @@ class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=30000)
     # 本轮的临时模式覆盖，不改变会话上的粘性设置
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
+    # 本条消息要带的附件（先上传、后引用）。附件的解析文本会拼到正文前面。
+    attachment_ids: list[str] = Field(default_factory=list, max_length=8)
+
+
+class MessageAttachmentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    conversation_id: str
+    message_id: str | None
+    filename: str
+    bytes: int
+    chars: int
+    created_at: UtcDatetime
 
 
 class MessageRead(BaseModel):

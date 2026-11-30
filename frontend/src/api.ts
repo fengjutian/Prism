@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -56,6 +56,20 @@ export const api={
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
+ attachments:(id:string)=>request<Page<MessageAttachment>>(`/conversations/${id}/attachments`),
+ /** 上传聊天附件：multipart，服务端解析成纯文本后登记，返回附件 id 供发消息时引用。 */
+ uploadAttachment:async (conversationId:string,file:File)=>{
+  const key = keyStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${BASE}/conversations/${conversationId}/attachments`,{
+   method:"POST",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<MessageAttachment>;
+ },
  forkConversation:(id:string, upToMessageId?:string)=>
   request<{conversation:Conversation;messages:number}>(`/conversations/${id}/fork`,{
    method:"POST", body:JSON.stringify(upToMessageId ? {up_to_message_id:upToMessageId} : {}),
@@ -256,12 +270,12 @@ async function consumeSse(body:ReadableStream<Uint8Array>,handlers:StreamHandler
  * 注意：这里不能用 EventSource（它只支持 GET 且不能带 Authorization 头），
  * 因此用 fetch + ReadableStream 自己解析。
  */
-export async function sendMessageStream(conversationId:string,content:string,handlers:StreamHandlers):Promise<void>{
+export async function sendMessageStream(conversationId:string,content:string,handlers:StreamHandlers,attachmentIds?:string[]):Promise<void>{
  const key = keyStore.get();
  const res = await fetch(`${BASE}/conversations/${conversationId}/messages/stream`,{
   method:"POST",
   headers:{"Content-Type":"application/json",...(key ? {Authorization:`Bearer ${key}`} : {})},
-  body:JSON.stringify({content}),
+  body:JSON.stringify({content,...(attachmentIds?.length ? {attachment_ids:attachmentIds} : {})}),
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(!res.body) throw new ApiError("当前环境不支持流式响应",0);

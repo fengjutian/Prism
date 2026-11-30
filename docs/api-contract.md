@@ -229,8 +229,24 @@ Authorization: Bearer oak_xxxxxxxx
   `{ conversation, messages }`。切点必须属于该会话（否则 404），上限 5000 条消息（422）。
   整段分叉继承摘要，部分分叉清零摘要。
 - `GET /conversations/{conversation_id}/messages`：消息历史（分页），按时间正序。
-- `POST /conversations/{conversation_id}/messages`：发送消息，body `{ "content": "...", "mode": "ask" }`。
+- `POST /conversations/{conversation_id}/messages`：发送消息，body
+  `{ "content": "...", "mode": "ask", "attachment_ids": ["..."] }`。
   `mode` 是**本轮**覆盖，不改写会话上的模式。
+  `attachment_ids` 最多 8 个；附件正文会拼在 `content` 前面一起进上下文。
+
+### 聊天附件
+
+- `POST /conversations/{conversation_id}/attachments`：`multipart/form-data` 上传
+  单个文件（字段名 `file`）。服务端按扩展名解析成纯文本，**只存文本不存原件**。
+  返回 `201` `{ id, conversation_id, message_id, filename, bytes, chars, created_at }`。
+  - 文件类型不支持 → 415（`.doc` / `.xls` / `.ppt` 会提示另存为新格式）；
+  - 超过 `ATTACHMENT_MAX_UPLOAD_BYTES` → 413；
+  - 服务端未装 `python-multipart` → 501。
+- `GET /conversations/{conversation_id}/attachments`：会话的附件列表（分页）。
+  `message_id` 为空表示还没被任何消息引用。
+
+附件 id 不存在、或不属于该会话/该租户，一律 404——不静默丢弃。
+详见 [chat-attachments.md](features/chat-attachments.md)。
 
 ### 会话模式
 

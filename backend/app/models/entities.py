@@ -225,6 +225,31 @@ class Message(TenantScoped):
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 
 
+class MessageAttachment(TenantScoped):
+    """聊天附件：上传时解析成纯文本，发消息时挂到那条消息上。
+
+    只存**解析后的文本**，不存原始文件——原始文件由用户自己留着，
+    平台没有二次提供下载的必要（那会变成一个文件托管服务）。
+
+    `message_id` 可空：附件先上传、消息后发，中间这段时间它是"待发送"状态。
+    """
+
+    __tablename__ = "message_attachments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    message_id: Mapped[str | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
 class Run(TenantScoped):
     """一次 Agent 运行的主体记录。
 

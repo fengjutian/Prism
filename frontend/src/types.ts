@@ -2,6 +2,41 @@ export interface Agent { id:string; name:string; description:string|null; system
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 
+/**
+ * 聊天附件：只存解析后的文本，不存原始文件。
+ * `message_id` 为空表示还没被任何消息引用。
+ */
+export interface MessageAttachment {
+ id:string; conversation_id:string; message_id:string|null;
+ filename:string; bytes:number; chars:number; created_at:string;
+}
+
+/**
+ * 附件分段标记。
+ *
+ * 后端把附件正文拼在用户提问前面，格式固定为：
+ *   [附件: 文件名]\n<附件正文>\n\n<用户正文>
+ *
+ * **这里只做样式化，不做结构切分。** 附件正文本身可能含有换行、也可能含有
+ * 看起来像标记的行；真去解析块边界就会踩「用户正文从哪开始」这个说不清的问题。
+ * 前端只把标记行单独渲染成一行标题，判错最多是样式难看，不会把内容拆坏。
+ */
+export const ATTACHMENT_BLOCK_RE = /^\[附件: ([^\]\n]+)\]$/;
+
+/** 消息正文渲染用的分段：一行附件标记，或一行普通文本。 */
+export type MessageLine = {kind:"attachment"; filename:string} | {kind:"text"; text:string};
+
+/** 把消息正文逐行拆开，标记行单独成段。 */
+export function splitMessageLines(content:string):MessageLine[]{
+ const lines:MessageLine[] = [];
+ for(const line of content.split("\n")){
+  const matched = ATTACHMENT_BLOCK_RE.exec(line);
+  if(matched) lines.push({kind:"attachment", filename:matched[1]});
+  else lines.push({kind:"text", text:line});
+ }
+ return lines;
+}
+
 /** 列表接口的统一分页信封。 */
 export interface Page<T> { items:T[]; total:number; limit:number; offset:number }
 

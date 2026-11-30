@@ -1,7 +1,8 @@
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
 import {ApprovalPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
-import type {Agent,Conversation,Me,Message} from "./types";
+import type {Agent,Conversation,Me,Message,MessageAttachment} from "./types";
+import {splitMessageLines} from "./types";
 
 type View = "chat" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts";
 
@@ -23,6 +24,11 @@ export default function App(){
  const [pendingText,setPendingText]=useState("");
  const [streamText,setStreamText]=useState("");
  const [streamTools,setStreamTools]=useState<string[]>([]);
+ // 附件：已上传但还没随消息发出的（待发），以及已挂到某条消息上的（已发）
+ const [pendingFiles,setPendingFiles]=useState<MessageAttachment[]>([]);
+ const [sentFiles,setSentFiles]=useState<MessageAttachment[]>([]);
+ const [uploading,setUploading]=useState(false);
+ const fileInput=useRef<HTMLInputElement|null>(null);
 
  /** 401 意味着密钥不可用：清掉本地密钥并回到准入界面。 */
  const handleError=useCallback((err:unknown)=>{
@@ -44,6 +50,18 @@ export default function App(){
   }catch(err){handleError(err);}
  },[handleError]);
 
+ // 按 message_id 归拢已发附件：消息气泡上要显示「这条消息带了哪些文件」
+ const filesByMessage=useMemo(()=>{
+  const map=new Map<string,MessageAttachment[]>();
+  for(const item of sentFiles){
+   if(!item.message_id) continue;
+   const list=map.get(item.message_id) ?? [];
+   list.push(item);
+   map.set(item.message_id,list);
+  }
+  return map;
+ },[sentFiles]);
+
  useEffect(()=>{
   if(!apiKey) return;
   refresh();
@@ -59,7 +77,12 @@ export default function App(){
 
  async function openConversation(target:Conversation){
   setConversation(target);
-  try{setMessages((await api.messages(target.id)).items);}catch(err){handleError(err);}
+  setPendingFiles([]);
+  try{
+   const [messages,files]=await Promise.all([api.messages(target.id),api.attachments(target.id)]);
+   setMessages(messages.items);
+   setSentFiles(files.items);
+  }catch(err){handleError(err);}
  }
 
  /** 切换会话模式：写回服务端，保证刷新后仍是同一模式。 */
@@ -110,10 +133,25 @@ export default function App(){
   }catch(err){handleError(err);}
  }
 
+ /** 选文件后立刻上传：服务端解析成纯文本并登记，发消息时只带 id。 */
+ async function uploadFiles(files:FileList|null){
+  if(!files?.length||!conversation) return;
+  setUploading(true);
+  setError("");
+  try{
+   for(const file of Array.from(files)){
+    const uploaded=await api.uploadAttachment(conversation.id,file);
+    setPendingFiles(old=>[...old,uploaded]);
+   }
+  }catch(err){handleError(err);}
+  finally{setUploading(false); if(fileInput.current) fileInput.current.value="";}
+ }
+
  async function send(){
   if(!conversation||!input.trim()||busy) return;
   const text=input.trim();
   const conversationId=conversation.id;
+  const attachmentIds=pendingFiles.map(item=>item.id);
   setInput("");
   setBusy(true);
   setError("");
@@ -126,6 +164,9 @@ export default function App(){
   const applyCompleted=(payload:{user_message:Message;assistant_message:Message})=>{
    settled=true;
    setMessages(old=>[...old,payload.user_message,payload.assistant_message]);
+   // 附件已经随这条消息发出去了：清掉待发列表，并刷新已发附件（要拿到 message_id）
+   setPendingFiles([]);
+   api.attachments(conversationId).then(page=>setSentFiles(page.items)).catch(handleError);
   };
 
   try{
@@ -144,7 +185,7 @@ export default function App(){
      setError(`${code}: ${message}`);
      setInput(text);
     },
-   });
+   },attachmentIds);
   }catch(err){
    // 网络中断：服务端会把这次运行跑完，用回放接口把最终结果取回来。
    if(runId&&!settled&&!(err instanceof ApiError)){
@@ -297,10 +338,21 @@ export default function App(){
           </div>
          </div>
          <div className="messages">
-          {messages.map(item=><div key={item.id} className={`message ${item.role}`}>
-           <label>{item.role==="user"?"YOU":"AGENT"}</label>
-           <p>{item.content}</p>
-          </div>)}
+          {messages.map(item=>{
+           const files=filesByMessage.get(item.id) ?? [];
+           return <div key={item.id} className={`message ${item.role}`}>
+            <label>{item.role==="user"?"YOU":"AGENT"}</label>
+            {files.length>0&&<div className="attach-chips">
+             {files.map(file=><span key={file.id} className="chip"
+              title={`${file.filename} · ${file.chars} 字符`}>📎 {file.filename}</span>)}
+            </div>}
+            <p>{splitMessageLines(item.content).map((line,index)=>
+             line.kind==="attachment"
+              ? <span key={index} className="attach-head">📎 {line.filename}</span>
+              : <span key={index}>{line.text}{"\n"}</span>
+            )}</p>
+           </div>;
+          })}
           {busy&&<>
            <div className="message user"><label>YOU</label><p>{pendingText}</p></div>
            <div className="message assistant">
@@ -311,12 +363,26 @@ export default function App(){
           </>}
          </div>
          <div className="composer">
+          {pendingFiles.length>0&&<div className="attach-chips pending">
+           {pendingFiles.map(file=><span key={file.id} className="chip"
+            title={`${file.filename} · ${file.chars} 字符`}>📎 {file.filename}
+            <button className="link" aria-label={`移除 ${file.filename}`}
+             onClick={()=>setPendingFiles(old=>old.filter(item=>item.id!==file.id))}>×</button>
+           </span>)}
+          </div>}
           <textarea value={input} onChange={e=>setInput(e.target.value)}
            onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}
            placeholder="描述你希望 Agent 完成的任务…"/>
           <div>
            <small>Enter 发送 · Shift + Enter 换行</small>
-           <button className="primary" disabled={busy||!input.trim()} onClick={send}>{busy?"处理中…":"发送 ↑"}</button>
+           <span className="composer-actions">
+            <input ref={fileInput} type="file" multiple hidden
+             onChange={e=>uploadFiles(e.target.files)}
+             accept=".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx"/>
+            <button className="ghost" disabled={busy||uploading||!conversation}
+             onClick={()=>fileInput.current?.click()}>{uploading?"上传中…":"📎 附件"}</button>
+            <button className="primary" disabled={busy||!input.trim()} onClick={send}>{busy?"处理中…":"发送 ↑"}</button>
+           </span>
           </div>
          </div>
         </>

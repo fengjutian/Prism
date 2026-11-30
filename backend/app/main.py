@@ -8,6 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.approval_routes import router as approval_router
+from app.api.attachment_upload import router as attachment_upload_router
+from app.api.attachment_upload import unavailable_router as attachment_upload_unavailable
 from app.api.auth_routes import router as auth_router
 from app.api.backup_routes import router as backup_router
 from app.api.channel_routes import router as channel_router
@@ -125,12 +127,14 @@ app.include_router(knowledge_router)
 # 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来
 if importlib.util.find_spec("multipart") is not None:
     app.include_router(knowledge_upload_router)
+    app.include_router(attachment_upload_router)
 else:
     logger.warning(
         "python-multipart 未安装：文件上传端点降级为 501（pip install -r requirements.txt 修复）",
         extra={"fields": {"feature": "knowledge_upload"}},
     )
     app.include_router(knowledge_upload_unavailable)
+    app.include_router(attachment_upload_unavailable)
 app.include_router(usage_router)
 app.include_router(backup_router)
 app.include_router(channel_router)

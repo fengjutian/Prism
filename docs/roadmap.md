@@ -5,6 +5,10 @@
 - ✅ Model Provider 抽象
 - ✅ Mock / OpenAI-compatible Provider
 - ✅ React 管理和聊天界面
+- ✅ 文档解析（txt/md/csv/html/pdf/**docx/xlsx**，仅标准库零新依赖，见
+  [features/office-parsing.md](features/office-parsing.md)）
+- ✅ 聊天附件（上传解析成文本 → 注入上下文 → 落在会话历史里，见
+  [features/chat-attachments.md](features/chat-attachments.md)）
 - ✅ SSE、测试与统一错误契约
 
 ## V0.2 Harness

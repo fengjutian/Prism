@@ -17,6 +17,7 @@
 | 子代理 | ✅ 已实现 | [subagents.md](subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | Office 文档解析（docx / xlsx） | ✅ 已实现 | [office-parsing.md](office-parsing.md) | `9d33618` |
+| 聊天附件 | ✅ 已实现 | [chat-attachments.md](chat-attachments.md) | 本次提交 |
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
@@ -51,6 +52,7 @@
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/subagents.py`、`tool_gateway.py` |
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/panels.tsx` |
 | 文档解析 | txt/md/csv/html/pdf + **docx/xlsx（仅标准库，零新依赖）**、zip 炸弹防护 | `services/parsing.py` |
+| 聊天附件 | 上传解析成文本、发消息时注入上下文、附件落在会话历史里、只存文本不存原件 | `services/attachments.py`、`api/attachment_upload.py`、`services/agent_runtime.py` |
 | 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖范围、前端界面 | `services/usage.py`、`api/usage_routes.py` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期）+ 前端界面 | `services/backup.py`、`api/backup_routes.py`、`frontend/src/panels.tsx` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
