@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import importlib.util
 import logging
 from contextlib import asynccontextmanager
 
@@ -11,6 +12,8 @@ from app.api.auth_routes import router as auth_router
 from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
 from app.api.knowledge_routes import router as knowledge_router
+from app.api.knowledge_upload import router as knowledge_upload_router
+from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.routes import router
@@ -117,6 +120,15 @@ app.include_router(cron_router)
 app.include_router(approval_router)
 app.include_router(memory_router)
 app.include_router(knowledge_router)
+# 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来
+if importlib.util.find_spec("multipart") is not None:
+    app.include_router(knowledge_upload_router)
+else:
+    logger.warning(
+        "python-multipart 未安装：文件上传端点降级为 501（pip install -r requirements.txt 修复）",
+        extra={"fields": {"feature": "knowledge_upload"}},
+    )
+    app.include_router(knowledge_upload_unavailable)
 app.include_router(usage_router)
 
 

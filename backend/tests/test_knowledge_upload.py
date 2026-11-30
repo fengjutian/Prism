@@ -191,3 +191,35 @@ def test_upload_is_tenant_scoped(client, tenant_key):
         headers={"Authorization": f"Bearer {other}"},
     )
     assert response.status_code == 404
+
+# ---------------------------------------------------------------------------
+# 依赖缺失时的降级（不能让整个应用起不来）
+# ---------------------------------------------------------------------------
+
+
+def test_unavailable_router_returns_501():
+    """没装 python-multipart 时，上传端点退化为 501，而不是导入期崩溃。"""
+    import asyncio
+
+    import pytest
+
+    from app.api.knowledge_upload import upload_document_file_unavailable
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(upload_document_file_unavailable("kb", None))
+
+    assert excinfo.value.status_code == 501
+    assert "python-multipart" in excinfo.value.message
+
+
+def test_app_registers_exactly_one_upload_route():
+    """两个路由（真实/降级）只能注册一个，否则同路径会撞车。"""
+    from app.main import app
+
+    uploads = [
+        route
+        for route in app.routes
+        if getattr(route, "path", "").endswith("/documents/upload")
+    ]
+    assert len(uploads) == 1
