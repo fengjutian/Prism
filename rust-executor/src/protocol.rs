@@ -282,7 +282,31 @@ fn check_image(image: &str) -> Result<(), ProtocolError> {
             "image 含有不支持的字符（仅允许字母、数字和 . _ - / : @）",
         ));
     }
+    // 带摘要时必须是 @sha256:<64 位小写十六进制>：格式不对的摘要不该被送到 docker
+    if let Some((name, digest)) = image.split_once('@') {
+        if name.is_empty() {
+            return Err(ProtocolError::new("镜像名不能为空"));
+        }
+        if !is_sha256_digest(digest) {
+            return Err(ProtocolError::new(
+                "镜像摘要格式错误，应为 @sha256:<64 位小写十六进制>",
+            ));
+        }
+    }
     Ok(())
+}
+
+/// 只接受 `sha256:` + 64 位小写十六进制，与后端 `executor_policy` 保持一致。
+fn is_sha256_digest(value: &str) -> bool {
+    match value.strip_prefix("sha256:") {
+        Some(hex) => {
+            hex.len() == 64
+                && hex
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+        }
+        None => false,
+    }
 }
 
 fn check_argv(argv: &[String]) -> Result<(), ProtocolError> {
@@ -386,6 +410,22 @@ impl ExecutionResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_digest_pinned_image() {
+        let digest = format!("sha256:{}", "a".repeat(64));
+        assert!(check_image(&format!("python@{digest}")).is_ok());
+        // 带 tag 又带摘要也合法（docker 以摘要为准）
+        assert!(check_image(&format!("python:3.12-slim@{digest}")).is_ok());
+    }
+
+    #[test]
+    fn rejects_malformed_or_uppercase_digest() {
+        assert!(check_image("python@sha256:abc").is_err());
+        let upper = format!("sha256:{}", "A".repeat(64));
+        assert!(check_image(&format!("python@{upper}")).is_err());
+        assert!(check_image("@sha256:0000").is_err());
+    }
 
     fn workspace() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

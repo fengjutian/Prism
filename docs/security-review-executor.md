@@ -81,7 +81,7 @@
 | **Windows 默认容器用户是 `0:0`** | 代码显式写明理由（Docker Desktop 的 uid 映射不可靠） | 用 `EXECUTOR_USER` 覆盖成非 root；依赖 `--read-only`/`cap-drop ALL` 兜底 |
 | **POSIX 下容器用户 = 后端进程 uid** | 若后端以 root 运行，容器内也是 root | **后端不要以 root 运行**；或用 `EXECUTOR_USER=65534:65534` 并配合放开的 workspace 权限 |
 | 没有自定义 seccomp / AppArmor 配置 | 依赖 Docker 默认 profile（已去掉高危 syscall） | 高安全要求场景挂自定义 seccomp |
-| 镜像未做**摘要固定**与白名单 | `executor_image` / 工具 config 可指定任意镜像 | 生产环境固定到 `@sha256:...`，避免 tag 被重推到恶意镜像 |
+| 镜像**摘要固定**与白名单 | ✅ 已支持：`EXECUTOR_REQUIRE_IMAGE_DIGEST=true` 强制 `@sha256:`，`EXECUTOR_IMAGE_ALLOWLIST` 限定清单；格式校验双侧（Python + Rust） | 生产环境建议两者都开 |
 | 未设 `--ulimit nofile` | 极端情况下文件句柄耗尽影响宿主机 | 可加 `--ulimit nofile=1024:1024` |
 | `AGENT_EXECUTOR_DOCKER_BIN` 可执行任意二进制 | 允许包装脚本/podman | 这是**宿主机级信任**配置，不要暴露给低权限使用者 |
 | 产物大小与清单一致性校验存在 TOCTOU 窗口 | 收集时容器已退出（`--rm`），宿主侧无可控写入者 | 现状可接受；若将来支持"边跑边收"必须重审 |

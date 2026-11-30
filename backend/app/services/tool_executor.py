@@ -31,6 +31,7 @@ from app.services.artifacts import (
     resolve_input_mounts,
 )
 from app.services.executor_client import ExecutorClient, ExecutorRun
+from app.services.executor_policy import validate_image
 from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
 
@@ -195,7 +196,7 @@ async def _execute_executor(
             status_code=422,
         )
 
-    image = str(config.get("image") or settings.executor_image)
+    image = validate_image(str(config.get("image") or settings.executor_image))
     timeout = min(
         float(tool.timeout_seconds or settings.executor_timeout_seconds),
         settings.executor_timeout_seconds,

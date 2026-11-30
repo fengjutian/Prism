@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     # 执行器可执行文件；允许带参数（按 POSIX 引号规则拆分），便于指向 cargo 产物。
     executor_command: str = "agent-executor"
     executor_image: str = "python:3.12-slim"
+    # 要求镜像固定到 @sha256: 摘要；EXECUTOR_IMAGE_ALLOWLIST 非空时只允许清单内镜像
+    executor_require_image_digest: bool = False
+    executor_image_allowlist: str = ""
     # 容器用户 uid:gid；留空表示用后端进程自身的 uid:gid（Windows 上为 0:0）。
     executor_user: str = ""
     # 单次执行的硬上限；工具自身的 timeout_seconds 只能更小。
