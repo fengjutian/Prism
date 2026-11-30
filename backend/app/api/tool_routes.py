@@ -55,6 +55,7 @@ from app.schemas.dto import (
 from app.services.artifacts import MAX_INPUTS, safe_input_target, stored_path
 from app.services.audit import AuditService
 from app.services.audit_chain import verify_chain
+from app.services.executor_policy import validate_network
 from app.services.mcp_client import McpError, McpStdioClient
 from app.services.plugins import discover_plugins, find_plugin
 from app.services.policy import PolicyEngine
@@ -171,6 +172,12 @@ def _assert_executor_config(payload: ToolCreate) -> None:
             "config.image 不是合法的镜像引用（只允许字母、数字和 . _ - / : @，且不能以 - 开头）",
             status_code=422,
         )
+
+    # 网络：可以在注册时就挑一个白名单里的网络。校验放在这里，是为了让
+    # 配置错误当场暴露，而不是等到某次调用才失败。
+    # 白名单收紧后，执行时还会再校验一次（老工具必须立刻失效）。
+    if "network" in config:
+        validate_network(config.get("network"))
 
     argument_name = config.get("command_argument", "command")
     if not isinstance(argument_name, str) or not _COMMAND_ARGUMENT_PATTERN.match(argument_name):

@@ -5,7 +5,7 @@
 //!
 //! 关键参数（缺一不可）：
 //!
-//! - `--network none`：默认禁网；
+//! - `--network none`：默认禁网（网络白名单为空时的行为）；
 //! - `--read-only` + `--tmpfs /tmp`：根文件系统只读，只留一个可写的临时区；
 //! - `--cap-drop ALL` + `--security-opt no-new-privileges`：去掉特权；
 //! - `--pids-limit` / `--memory` / `--cpus`：资源上限；
@@ -106,7 +106,7 @@ pub fn build_args(job: &Job, name: &str) -> Vec<String> {
         "--name".into(),
         name.to_string(),
         "--network".into(),
-        "none".into(),
+        job.network.clone(),
         "--read-only".into(),
         "--tmpfs".into(),
         "/tmp:rw,nosuid,nodev,size=64m,mode=1777".into(),
@@ -373,6 +373,7 @@ mod tests {
             max_artifact_bytes: 5 * 1024 * 1024,
             max_artifacts: 20,
             user: "65534:65534".to_string(),
+            network: "none".to_string(),
             inputs: Vec::new(),
         }
     }
@@ -435,6 +436,17 @@ mod tests {
         assert!(joined.contains("C:/tmp/agent-workspace:/workspace:rw"));
         // 只挂这一个输入，不该出现宿主机目录
         assert!(!joined.contains("docker.sock"));
+    }
+
+    #[test]
+    fn build_args_uses_the_configured_network() {
+        let mut job = job();
+        job.network = "corp-net".to_string();
+        let args = build_args(&job, "agent-exec-test");
+        let joined = args.join(" ");
+
+        assert!(joined.contains("--network corp-net"), "network missing: {joined}");
+        assert!(!joined.contains("--network none"), "network none leaked: {joined}");
     }
 
     #[test]

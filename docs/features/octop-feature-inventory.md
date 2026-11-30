@@ -94,7 +94,7 @@
 | Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio、连接池） |
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ❌ 只支持环境变量声明 |
-| 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)） |
+| 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)、[executor-network.md](executor-network.md)） |
 | HITL 人工审批 | `infra/gateway/hitl`（store / coordinator / format）、`agents/security/hitl_session` | ✅（见 [hitl.md](hitl.md)） |
 | 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ❌ |
 
@@ -241,6 +241,7 @@
 | 备份与恢复 | ✅ `ebe05ea` |
 | 会话分叉 | ✅ `8aa6553` |
 | 执行器镜像策略（摘要固定 + 白名单） | ✅ `b7f5c4c` |
+| 执行器网络白名单（平台白名单 + host 永禁） | ✅ 本次提交 |
 
 **第二层：需要新基础设施或外部服务（尚未做）**
 

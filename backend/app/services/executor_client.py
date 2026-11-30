@@ -130,6 +130,7 @@ class ExecutorClient:
         image: str,
         timeout_seconds: float,
         inputs: list[dict[str, str]] | None = None,
+        network: str | None = None,
     ) -> ExecutorRun:
         if not settings.executor_enabled:
             raise AppError(
@@ -161,6 +162,11 @@ class ExecutorClient:
             }
             # 显式指定容器用户：与 workspace 的属主保持一致，避免放宽目录权限。
             payload["user"] = settings.executor_user or _default_user()
+            # 网络默认禁网。**只在真的要用某个网络时才带上这个字段**——
+            # Rust 侧 ExecutionRequest 是 deny_unknown_fields，老二进制见到
+            # 多出来的字段会拒绝整个请求。缺省不传，老执行器照常工作。
+            if network and network != "none":
+                payload["network"] = network
 
             body = await self._invoke(payload, timeout_seconds)
             return self._to_run(body, workspace)

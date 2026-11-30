@@ -127,6 +127,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const [executionType,setExecutionType]=useState<"builtin"|"executor">("builtin");
   const [runtime,setRuntime]=useState<"shell"|"python">("shell");
   const [image,setImage]=useState("");
+  const [network,setNetwork]=useState("");
   const [needsApproval,setNeedsApproval]=useState(false);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
@@ -178,10 +179,10 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         requires_approval: needsApproval,
       };
       if(executionType==="executor") {
-        payload.config = {runtime, ...(image.trim() ? {image:image.trim()} : {})};
+        payload.config = {runtime, ...(image.trim() ? {image:image.trim()} : {}), ...(network.trim() ? {network:network.trim()} : {})};
       }
       await api.createTool(payload);
-      setName(""); setDescription("");
+      setName(""); setDescription(""); setNetwork("");
       await reload(); await reloadAgentTools(agentId);
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -234,6 +235,12 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                 <option value="python">python</option>
               </select>
               <input className="field" value={image} onChange={e => setImage(e.target.value)} placeholder="镜像（可选，默认 python:3.12-slim）" />
+              <input className="field" value={network} onChange={e => setNetwork(e.target.value)}
+                placeholder="网络（可选，默认禁网；须在 EXECUTOR_NETWORK_ALLOWLIST 内）" />
+              <small className="muted">
+                留空即完全禁网。填了网络名必须已在服务端白名单里，否则注册会被拒。
+                host 网络永远不可用。
+              </small>
             </>}
             <textarea className="field mono" rows={9} spellCheck={false} value={schema} onChange={e => setSchema(e.target.value)} />
             <small className="muted">

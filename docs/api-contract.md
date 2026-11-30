@@ -372,13 +372,13 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 ### 隔离执行器（executor）
 
-注册时 `execution_type=executor`，`config` 只允许声明运行时与镜像：
+注册时 `execution_type=executor`，`config` 只允许声明运行时、镜像与网络：
 
 ```json
 {
   "name": "run_python",
   "execution_type": "executor",
-  "config": {"runtime": "python", "image": "python:3.12-slim"},
+  "config": {"runtime": "python", "image": "python:3.12-slim", "network": "corp-net"},
   "input_schema": {
     "type": "object",
     "properties": {"command": {"type": "string"}},
@@ -396,6 +396,19 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   且列为必填；
 - `config.image` 只允许字母、数字与 `. _ - / : @`，且不能以 `-` 开头；
 - `config.inputs` 见下方「输入文件挂载」。
+
+`config.network` 可选，声明容器要挂载的 Docker 网络名：
+
+- 缺省 → `none`（完全禁网，与既有行为一致）；
+- 只允许字母、数字与 `. _ -`，且不能以 `-` 开头、长度 ≤ 64；
+- 必须在平台白名单 `EXECUTOR_NETWORK_ALLOWLIST` 内，否则 **403**
+  `policy_denied`（白名单为空 = 只允许 `none`）；
+- `host` **永远拒绝**（403），白名单写了也不行——它把容器接进宿主机网络栈。
+
+白名单在**注册时**与**执行时**各校验一次：运维收紧白名单后，
+已经注册的老工具立刻失效。
+
+详见 [features/executor-network.md](features/executor-network.md)。
 
 调用：`{"arguments": {"command": "print(1+1)"}}`。成功响应节选：
 

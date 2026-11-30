@@ -33,7 +33,7 @@ from app.services.artifacts import (
     resolve_input_mounts,
 )
 from app.services.executor_client import ExecutorClient, ExecutorRun
-from app.services.executor_policy import validate_image
+from app.services.executor_policy import validate_image, validate_network
 from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
 from app.services.plugins import find_plugin, run_plugin
@@ -234,6 +234,10 @@ async def _execute_executor(
         )
 
     image = validate_image(str(config.get("image") or settings.executor_image))
+    # 网络：工具可以声明要用哪个 Docker 网络，但必须在平台白名单里。
+    # 校验在**执行时**也做一遍——白名单可能被运维收紧，已经注册的老工具
+    # 必须立刻失效，不能继续用网。
+    network = validate_network(config.get("network"))
     timeout = min(
         float(tool.timeout_seconds or settings.executor_timeout_seconds),
         settings.executor_timeout_seconds,
@@ -246,7 +250,11 @@ async def _execute_executor(
 
     with span(
         "executor.run",
-        **{"executor.runtime": runtime, "executor.image": image},
+        **{
+            "executor.runtime": runtime,
+            "executor.image": image,
+            "executor.network": network,
+        },
     ) as current:
         run = await ExecutorClient().run(
             tool_name=tool.name,
@@ -255,6 +263,7 @@ async def _execute_executor(
             image=image,
             timeout_seconds=timeout,
             inputs=inputs,
+            network=network,
         )
         current.set_attribute("executor.status", run.status)
         if run.exit_code is not None:

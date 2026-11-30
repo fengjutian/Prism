@@ -29,7 +29,9 @@
 - ✅ 产物收集、SHA-256 校验、索引与下载接口、租户级产物列表与前端「产物」视图
 - ✅ 输入文件挂载（只读挂载本租户产物，见
   [features/executor-input-mounts.md](features/executor-input-mounts.md)）
-- ⏳ 网络白名单（当前硬编码 `--network none`，无白名单入口）、执行中流式日志
+- ✅ 网络白名单（平台级白名单 + 工具挑一个 + `host` 永禁，见
+  [features/executor-network.md](features/executor-network.md)）
+- ⏳ 执行中流式日志
 - ⏳ Sandbox backend trait（可切换 gVisor / Firecracker）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
   [features/tool-result-offload.md](features/tool-result-offload.md)）

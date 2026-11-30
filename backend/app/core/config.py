@@ -129,6 +129,11 @@ class Settings(BaseSettings):
     # 要求镜像固定到 @sha256: 摘要；EXECUTOR_IMAGE_ALLOWLIST 非空时只允许清单内镜像
     executor_require_image_digest: bool = False
     executor_image_allowlist: str = ""
+    # 执行器允许挂载的 Docker 网络白名单（逗号分隔的网络名）。
+    # 空 = 只允许 "none"（完全禁网），与既有行为一致。
+    # 注意：白名单管的是「挂哪个网络」，不是「网络里能访问哪些域名」——
+    # 后者由运维在网关上做出口过滤，平台管不了。
+    executor_network_allowlist: str = ""
     # 容器用户 uid:gid；留空表示用后端进程自身的 uid:gid（Windows 上为 0:0）。
     executor_user: str = ""
     # 单次执行的硬上限；工具自身的 timeout_seconds 只能更小。

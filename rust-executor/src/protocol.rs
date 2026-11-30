@@ -38,6 +38,8 @@ const MAX_INPUTS: usize = 16;
 const MAX_INPUT_TARGET: usize = 200;
 /// 产物目录名（执行器从 `<workspace>/output` 收集产物）。
 const OUTPUT_DIR_NAME: &str = "output";
+/// 容器网络名的长度上限。
+const MAX_NETWORK_NAME: usize = 64;
 
 pub const DEFAULT_TIMEOUT_SECONDS: f64 = 30.0;
 pub const DEFAULT_MEMORY_MB: u32 = 512;
@@ -94,6 +96,13 @@ pub struct ExecutionRequest {
     /// 容器内运行的用户（`uid:gid`）。缺省按平台选择，见 `default_user`。
     #[serde(default)]
     pub user: Option<String>,
+    /// 容器要挂载的 Docker 网络名。缺省 `none`（完全禁网）。
+    ///
+    /// 白名单由 Python 侧把关（`EXECUTOR_NETWORK_ALLOWLIST`）；这一层只做
+    /// 格式校验，并**永远拒绝 `host`**——它把容器接进宿主机网络栈，
+    /// 等于绕过全部隔离。
+    #[serde(default)]
+    pub network: Option<String>,
     /// 只读挂载的输入文件。来源路径由 Python 侧校验（只能是本租户登记过的产物），
     /// 这里再校验一次目标路径与来源文件，避免把任意宿主机路径挂进容器。
     #[serde(default)]
@@ -125,6 +134,7 @@ pub struct Job {
     pub max_artifact_bytes: u64,
     pub max_artifacts: usize,
     pub user: String,
+    pub network: String,
     pub inputs: Vec<InputMount>,
 }
 
@@ -164,6 +174,7 @@ impl ExecutionRequest {
         };
 
         let inputs = check_inputs(&self.inputs)?;
+        let network = check_network(self.network.as_deref())?;
 
         Ok(Job {
             tool: self.tool,
@@ -195,6 +206,7 @@ impl ExecutionRequest {
                 .min(MAX_ARTIFACT_BYTES),
             max_artifacts: self.max_artifacts.unwrap_or(DEFAULT_ARTIFACTS).min(MAX_ARTIFACTS),
             user,
+            network,
             inputs,
         })
     }
@@ -307,6 +319,44 @@ fn is_sha256_digest(value: &str) -> bool {
         }
         None => false,
     }
+}
+
+/// 校验容器网络名。缺省 `none`（完全禁网）。
+///
+/// `host` 永远拒绝：它把容器接进宿主机网络栈，能访问宿主机的所有端口，
+/// 等于绕过全部隔离。白名单在 Python 侧把关，这里只管格式与这条硬边界。
+fn check_network(network: Option<&str>) -> Result<String, ProtocolError> {
+    let value = network.unwrap_or("none").trim();
+    if value.is_empty() {
+        return Ok("none".to_string());
+    }
+    if value.len() > MAX_NETWORK_NAME {
+        return Err(ProtocolError::new("network 名称过长"));
+    }
+    if value == "host" {
+        return Err(ProtocolError::new(
+            "host 网络不可用：它把容器接进宿主机网络栈，等于绕过隔离",
+        ));
+    }
+    // 不能以 '-' 开头：否则 docker 会把它当作命令行选项。
+    if !value
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric())
+    {
+        return Err(ProtocolError::new(
+            "network 必须以字母或数字开头（防止被当作 docker 选项）",
+        ));
+    }
+    if !value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    {
+        return Err(ProtocolError::new(
+            "network 含有不支持的字符（仅允许字母、数字和 . _ -）",
+        ));
+    }
+    Ok(value.to_string())
 }
 
 fn check_argv(argv: &[String]) -> Result<(), ProtocolError> {
@@ -427,6 +477,40 @@ mod tests {
         assert!(check_image("@sha256:0000").is_err());
     }
 
+    #[test]
+    fn network_defaults_to_none() {
+        assert_eq!(check_network(None).unwrap(), "none");
+        assert_eq!(check_network(Some("")).unwrap(), "none");
+        assert_eq!(check_network(Some("  ")).unwrap(), "none");
+    }
+
+    #[test]
+    fn accepts_a_normal_network_name() {
+        assert_eq!(check_network(Some("corp-net")).unwrap(), "corp-net");
+        assert_eq!(check_network(Some("bridge")).unwrap(), "bridge");
+        assert_eq!(check_network(Some("net_1.local")).unwrap(), "net_1.local");
+    }
+
+    #[test]
+    fn rejects_the_host_network() {
+        // host 把容器接进宿主机网络栈，等于绕过全部隔离——白名单也不能开
+        let err = check_network(Some("host")).unwrap_err();
+        assert!(err.0.contains("host"), "unexpected error: {}", err.0);
+    }
+
+    #[test]
+    fn rejects_malformed_network_names() {
+        // 以 '-' 开头会被 docker 当成选项
+        assert!(check_network(Some("--network")).is_err());
+        assert!(check_network(Some("-rf")).is_err());
+        // 非法字符
+        assert!(check_network(Some("net/1")).is_err());
+        assert!(check_network(Some("net 1")).is_err());
+        assert!(check_network(Some("net:1")).is_err());
+        // 过长
+        assert!(check_network(Some(&"a".repeat(65))).is_err());
+    }
+
     fn workspace() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "agent-executor-protocol-{}",
@@ -451,6 +535,7 @@ mod tests {
             max_artifact_bytes: Some(1024),
             max_artifacts: Some(5),
             user: None,
+            network: None,
             inputs: Vec::new(),
         }
     }

@@ -110,6 +110,20 @@ def main() -> None:
                 stdout=json.dumps(request.get("inputs") or [], ensure_ascii=False),
             )
         )
+    elif mode == "echo_network":
+        # 把收到的网络字段回显：验证 Python → 协议这一段没丢东西，
+        # 也验证「不请求网络时字段整个不出现」（老执行器兼容）。
+        emit(
+            result(
+                stdout=json.dumps(
+                    {
+                        "network": request.get("network"),
+                        "has_network": "network" in request,
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        )
     elif mode == "traversal":
         # 同时在 output 之外写一个文件：即使它被写出来，也不应该被收集。
         (workspace / "evil.txt").write_bytes(b"evil")
