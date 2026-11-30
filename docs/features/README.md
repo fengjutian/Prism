@@ -16,7 +16,7 @@
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](long-term-memory.md) | `0156a28` |
 | 子代理 | ✅ 已实现 | [subagents.md](subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
-| Office 文档解析（docx / xlsx） | ✅ 已实现 | [office-parsing.md](office-parsing.md) | 本次提交 |
+| Office 文档解析（docx / xlsx） | ✅ 已实现 | [office-parsing.md](office-parsing.md) | `9d33618` |
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
