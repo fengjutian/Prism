@@ -99,6 +99,21 @@
 
 .feed code{color:#8ba7d8}
 
+/* 上下文占用分解卡片 */
+.breakdown{
+ margin:10px 0 4px;
+ padding:12px 14px;
+ border:1px solid #243147;
+ border-radius:10px;
+ background:rgba(12,20,33,.45);
+}
+
+.breakdown h3{margin:0 0 6px}
+
+.breakdown .small{font-size:10px;line-height:1.7;margin:6px 0 0}
+
+.breakdown .table{margin-top:8px}
+
 .payload{
  margin:4px 0 0;
  font-size:10px;

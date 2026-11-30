@@ -11,6 +11,8 @@
 - ✅ Tool Registry、JSON Schema 校验、Policy Engine（deny-by-default）
 - ✅ Tool Call Loop（轮次上限 4）、审计事件与工具调用记录
 - ✅ Context Compaction（按字符预算丢弃最旧历史）
+- ✅ 上下文占用分解（分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记，见
+  [features/context-breakdown.md](features/context-breakdown.md)）
 - ✅ Run / RunEvent 持久化 + 事件流查询
 - ✅ 限流与每日运行配额
 - ✅ SSE 流式输出

@@ -68,7 +68,7 @@
 | 会话模式 Ask / Plan / Craft | `infra/agents/conversation_mode.py` | ✅（见 [conversation-modes.md](conversation-modes.md)） |
 | 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | 🟡 只有 `runs` / `run_events` |
 | 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](conversation-fork.md)） |
-| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 有字符预算与摘要压缩，无分项占用视图 |
+| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | ✅ 字符口径（见 [context-breakdown.md](context-breakdown.md)） |
 | 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)） |
 | 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | ✅（见 [tool-result-offload.md](tool-result-offload.md)） |
 
@@ -215,8 +215,8 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 24 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、备份恢复 |
-| 🟡 部分 | 19 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/环境变量）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）等 |
+| ✅ 已有 | 25 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、备份恢复 |
+| 🟡 部分 | 18 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/环境变量）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）等 |
 | ❌ 没有 | 36 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
@@ -231,6 +231,7 @@
 | HITL 人工审批（挂起 → 批准/拒绝 → 续跑） | ✅ `e5bf6e3` |
 | 定时任务 cron（进程内调度） | ✅ `b99d2b2` |
 | 上下文压缩（摘要替代整条丢弃） | ✅ `072c456` |
+| 上下文占用分解（分项占用 + 超预算标记） | ✅ 本次提交 |
 | 长期记忆（词法召回 + 按需注入） | ✅ `0156a28` |
 | 子代理（同进程派生子运行） | ✅ `3d4cd95` |
 | 知识库 RAG（本地哈希向量，不依赖外部服务） | ✅ `1c6ad7c` |

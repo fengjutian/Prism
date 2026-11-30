@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup} from "./api";
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,ContextBreakdown,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -29,6 +29,66 @@ function shortId(id:string):string {
 
 function time(iso:string):string {
   return new Date(iso).toLocaleString();
+}
+
+function num(n:number):string {
+  return n.toLocaleString("zh-CN");
+}
+
+/** 从运行事件里取最后一次的上下文占用分解。
+
+ * 事件按 seq 递增，`model.request` 每轮一次，所以最后一条带 context 的
+ * 事件就是「最后一次请求发给模型前」的占用情况。 */
+function latestBreakdown(events:RunEvent[]):ContextBreakdown|null {
+  let found:ContextBreakdown|null = null;
+  for(const event of events) {
+    const ctx = event.payload.context;
+    if(ctx && typeof ctx==="object") found = ctx as ContextBreakdown;
+  }
+  return found;
+}
+
+function ContextBreakdownCard({context}:{context:ContextBreakdown}) {
+  const parts = context.system_parts_known
+    ? ([
+      ["Agent 提示", context.agent_prompt_chars],
+      ["技能", context.skills_chars],
+      ["模式提示", context.mode_hint_chars],
+      ["长期记忆", context.memory_chars],
+      ["历史摘要", context.summary_chars],
+    ] as [string,number][])
+    : [];
+  const over = context.used_chars-context.budget_chars;
+  return <div className="breakdown">
+    <h3>上下文占用分解</h3>
+    <p className="muted small">
+      预算 {num(context.budget_chars)} 字符 · 消息实际 {num(context.used_chars)} · 请求合计 {num(context.request_chars)}
+      {context.over_budget
+        ? <span className="no"> · 超出预算 {num(over)}</span>
+        : <span className="ok"> · 在预算内</span>}
+    </p>
+    <table className="table">
+      <thead><tr><th>项</th><th>字符数</th></tr></thead>
+      <tbody>
+        <tr><td>系统提示</td><td>{num(context.system_chars)}</td></tr>
+        {parts.map(([label,value]) => <tr key={label}><td className="muted">· {label}</td><td className="muted">{num(value)}</td></tr>)}
+        <tr><td>对话历史</td><td>{num(context.history_chars)}</td></tr>
+        <tr><td>工具结果</td><td>{num(context.tool_result_chars)}</td></tr>
+        <tr><td>结构开销</td><td>{num(context.overhead_chars)}</td></tr>
+        <tr><td><b>消息合计</b></td><td><b>{num(context.used_chars)}</b></td></tr>
+        <tr><td>工具定义（预算外）</td><td>{num(context.tool_spec_chars)}</td></tr>
+      </tbody>
+    </table>
+    <p className="muted small">
+      消息 {num(context.kept_messages)} 条
+      {context.dropped_messages>0 && ` · 已丢弃 ${num(context.dropped_messages)} 条历史`}
+      {context.truncated_newest && " · 最新一条已被截断"}
+      {!context.system_parts_known && " · 系统提示构成不可还原（从检查点续跑）"}
+    </p>
+    <p className="muted small">
+      字符口径：预算只约束初始历史装载，工具结果与工具定义不受它约束。
+    </p>
+  </div>;
 }
 
 function Decision({decision}:{decision:string|null}) {
@@ -254,6 +314,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   const [selected,setSelected]=useState<Run|null>(null);
   const [events,setEvents]=useState<RunEvent[]>([]);
   const [loading,setLoading]=useState(true);
+  const breakdown=latestBreakdown(events);
 
   const reload = useCallback(async () => {
     try { setRuns((await api.runs(agentId || undefined,30)).items); }
@@ -294,6 +355,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       <div className="panel-body">
         {selected && <>
           {selected.error_code && <p className="muted">错误：<span className="no">{selected.error_code}</span> {selected.error_message}</p>}
+          {breakdown && <ContextBreakdownCard context={breakdown}/>}
           <h3>事件流</h3>
           <ol className="feed">
             {events.map(event => <li key={event.id}>

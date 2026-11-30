@@ -2,7 +2,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -30,8 +30,11 @@ from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
+    ContextBreakdown,
     ContextResult,
+    build_breakdown,
     build_messages,
+    measure_tool_specs,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.memory import retrieve_block
@@ -90,6 +93,8 @@ class _RunState:
     messages: list[dict[str, Any]]
     # 从检查点续跑时的起始轮次（新运行为 1）
     start_iteration: int = 1
+    # system 部分的构成（各来源的字符数），用于上下文占用分解
+    context_parts: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -244,12 +249,15 @@ class AgentRuntime:
 
             for iteration in range(1, max(1, settings.max_tool_iterations) + 1):
                 iterations = iteration
+                # 每一次请求前量一次占用：工具循环会让它逐轮变大
+                breakdown = self._context_breakdown(state)
                 state.recorder.event(
                     "model.request",
                     iteration=iteration,
                     message_count=len(state.messages),
                     tools=state.tool_names,
                     streaming=True,
+                    context=breakdown.to_dict(),
                 )
 
                 streamed: list[str] = []
@@ -260,6 +268,12 @@ class AgentRuntime:
                     model=state.agent.model,
                     streaming=True,
                 ) as model_span:
+                    model_span.set_attribute("context.used_chars", breakdown.used_chars)
+                    model_span.set_attribute("context.over_budget", breakdown.over_budget)
+                    model_span.set_attribute(
+                        "context.tool_result_chars", breakdown.tool_result_chars
+                    )
+                    model_span.set_attribute("context.tool_spec_chars", breakdown.tool_spec_chars)
                     async for event in provider.stream(
                         model=state.agent.model,
                         messages=state.messages,
@@ -391,12 +405,19 @@ class AgentRuntime:
         # 单次请求可临时覆盖；否则用会话上的粘性设置；再否则回落默认值。
         resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
+        base_prompt = agent.system_prompt or ""
         system_prompt, applied_skills = compose_system_prompt(db, agent)
+        # 技能块拼在 base 之后。差值里含 "\n\n" 与块间 "\n" 的分隔符，
+        # 扣掉它们，剩下的才是技能自己占的份。
+        separator_chars = 2 + max(0, len(applied_skills) - 1) if applied_skills else 0
+        skills_chars = max(0, len(system_prompt) - len(base_prompt) - separator_chars)
         hint = mode_hint(resolved_mode)
+        hint_chars = len(hint) if hint else 0
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
 
         # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
+        memory_chars = 0
         if settings.memory_enabled:
             memory_block = retrieve_block(
                 db,
@@ -405,6 +426,7 @@ class AgentRuntime:
                 limit=settings.memory_inject_limit,
             )
             if memory_block:
+                memory_chars = len(memory_block)
                 system_prompt = f"{system_prompt}\n\n{memory_block}".strip()
                 log_event(
                     logger,
@@ -413,14 +435,12 @@ class AgentRuntime:
                     memory_chars=len(memory_block),
                 )
 
-        recorder.event(
-            "run.started",
-            agent_id=agent.id,
-            conversation_id=conversation.id,
-            model=agent.model,
-            skills=applied_skills,
-            mode=resolved_mode,
-        )
+        context_parts = {
+            "agent": len(base_prompt),
+            "skills": skills_chars,
+            "mode": hint_chars,
+            "memory": memory_chars,
+        }
         user_created_at = now_utc()
         user_message = Message(
             conversation_id=conversation.id,
@@ -443,8 +463,54 @@ class AgentRuntime:
         ]
 
         summary = await self._ensure_summary(db, conversation, agent, history, system_prompt)
+        context_parts["summary"] = len(summary) if summary else 0
         context = build_messages(
             system_prompt, history, settings.context_max_chars, summary=summary
+        )
+
+        # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
+        # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
+        all_specs = self._available_tool_specs(db, agent_id=agent.id)
+        tool_specs = filter_tool_specs(
+            all_specs,
+            mode=resolved_mode,
+            read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
+        )
+        tool_names = [spec["function"]["name"] for spec in tool_specs]
+        # 之前有旁路结果时，把 artifact.read 一起暴露给模型，
+        # 这样它能在新一轮对话里把细节读回来。
+        if self._conversation_has_offloaded(db, conversation_id=conversation.id):
+            tool_specs = [*tool_specs, artifact_read_spec()]
+            tool_names = [*tool_names, ARTIFACT_READ_TOOL_NAME]
+        messages: list[dict[str, Any]] = [
+            {"role": m.role, "content": m.content} for m in context.messages
+        ]
+
+        state = _RunState(
+            agent=agent,
+            run=run,
+            recorder=recorder,
+            user_message=user_message,
+            user_created_at=user_created_at,
+            run_id=run_id,
+            fallback=fallback,
+            context=context,
+            tool_specs=tool_specs,
+            tool_names=tool_names,
+            messages=messages,
+            context_parts=context_parts,
+        )
+
+        # run.started 放在上下文建好之后记录，这样它能带上占用分解；
+        # 相对顺序不变（它仍然排在 context.trimmed 与 model.request 之前）。
+        recorder.event(
+            "run.started",
+            agent_id=agent.id,
+            conversation_id=conversation.id,
+            model=agent.model,
+            skills=applied_skills,
+            mode=resolved_mode,
+            context=self._context_breakdown(state).to_dict(),
         )
         if context.dropped_messages or context.truncated_newest:
             log_event(
@@ -467,24 +533,6 @@ class AgentRuntime:
                 max_chars=settings.context_max_chars,
             )
 
-        # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
-        # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
-        all_specs = self._available_tool_specs(db, agent_id=agent.id)
-        tool_specs = filter_tool_specs(
-            all_specs,
-            mode=resolved_mode,
-            read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
-        )
-        tool_names = [spec["function"]["name"] for spec in tool_specs]
-        # 之前有旁路结果时，把 artifact.read 一起暴露给模型，
-        # 这样它能在新一轮对话里把细节读回来。
-        if self._conversation_has_offloaded(db, conversation_id=conversation.id):
-            tool_specs = [*tool_specs, artifact_read_spec()]
-            tool_names = [*tool_names, ARTIFACT_READ_TOOL_NAME]
-        messages: list[dict[str, Any]] = [
-            {"role": m.role, "content": m.content} for m in context.messages
-        ]
-
         log_event(
             logger,
             "agent run started",
@@ -497,18 +545,22 @@ class AgentRuntime:
             hidden_tools=len(all_specs) - len(tool_specs),
         )
 
-        return _RunState(
-            agent=agent,
-            run=run,
-            recorder=recorder,
-            user_message=user_message,
-            user_created_at=user_created_at,
-            run_id=run_id,
-            fallback=fallback,
-            context=context,
-            tool_specs=tool_specs,
-            tool_names=tool_names,
-            messages=messages,
+        return state
+
+    def _context_breakdown(self, state: _RunState) -> ContextBreakdown:
+        """算当前这一次请求的上下文占用分解。
+
+        量的是**即将发给模型的消息**（`state.messages`），不是历史装载结果：
+        工具循环会往里追加 assistant 工具调用消息和工具结果消息，
+        这些东西从来不受 `CONTEXT_MAX_CHARS` 约束——不量出来就看不见。
+        """
+        return build_breakdown(
+            budget_chars=settings.context_max_chars,
+            messages=state.messages,
+            parts=state.context_parts,
+            tool_spec_chars=measure_tool_specs(state.tool_specs),
+            dropped_messages=state.context.dropped_messages,
+            truncated_newest=state.context.truncated_newest,
         )
 
     async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int, _LoopUsage]:
@@ -526,13 +578,20 @@ class AgentRuntime:
         for offset in range(max(1, settings.max_tool_iterations)):
             iteration = state.start_iteration + offset
             iterations = iteration
+            # 每一次请求前量一次占用：工具循环会让它逐轮变大
+            breakdown = self._context_breakdown(state)
             state.recorder.event(
                 "model.request",
                 iteration=iteration,
                 message_count=len(state.messages),
                 tools=state.tool_names,
+                context=breakdown.to_dict(),
             )
             with span("model.request", iteration=iteration, model=state.agent.model) as model_span:
+                model_span.set_attribute("context.used_chars", breakdown.used_chars)
+                model_span.set_attribute("context.over_budget", breakdown.over_budget)
+                model_span.set_attribute("context.tool_result_chars", breakdown.tool_result_chars)
+                model_span.set_attribute("context.tool_spec_chars", breakdown.tool_spec_chars)
                 reply = await provider.generate(
                     model=state.agent.model,
                     messages=state.messages,
@@ -655,6 +714,9 @@ class AgentRuntime:
             tool_specs=tool_specs,
             tool_names=[spec["function"]["name"] for spec in tool_specs],
             messages=messages,
+            # 续跑不重拼 system 提示，所以拿不到它的分项构成：
+            # 分解里 system_parts_known 会是 False（system 总量照实量）。
+            context_parts={},
             start_iteration=(run.checkpoint_iteration or 0) + 1,
         )
 

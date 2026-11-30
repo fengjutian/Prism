@@ -65,6 +65,16 @@ export interface RunEvent {
  payload:Record<string,unknown>; created_at:string;
 }
 
+/** 一次模型请求前的上下文占用分解（字符口径，与后端 ContextBreakdown 一致）。 */
+export interface ContextBreakdown {
+ budget_chars:number; used_chars:number; system_chars:number;
+ agent_prompt_chars:number; skills_chars:number; mode_hint_chars:number;
+ memory_chars:number; summary_chars:number; history_chars:number;
+ tool_result_chars:number; overhead_chars:number; tool_spec_chars:number;
+ kept_messages:number; dropped_messages:number; truncated_newest:boolean;
+ system_parts_known:boolean; over_budget:boolean; request_chars:number;
+}
+
 export interface Tenant {
  id:string; name:string; status:"active"|"disabled"|string; created_at:string;
 }

@@ -597,6 +597,40 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
 `tool.result`、`run.completed`、`run.failed`。
 
+`run.started` 与每次 `model.request` 的 payload 里带一个 `context` 字段，
+是**上下文占用分解**（字符口径）：
+
+```json
+{
+  "budget_chars": 24000,
+  "used_chars": 25312,
+  "system_chars": 1200,
+  "agent_prompt_chars": 800,
+  "skills_chars": 200,
+  "mode_hint_chars": 120,
+  "memory_chars": 0,
+  "summary_chars": 0,
+  "history_chars": 5000,
+  "tool_result_chars": 19000,
+  "overhead_chars": 112,
+  "tool_spec_chars": 788,
+  "kept_messages": 15,
+  "dropped_messages": 0,
+  "truncated_newest": false,
+  "system_parts_known": true,
+  "over_budget": true,
+  "request_chars": 26100
+}
+```
+
+`used_chars` 与 `context_max_chars` **同口径**，可直接比较；
+`tool_spec_chars`（工具定义）与 `tool_result_chars`（工具循环里累积的工具结果）
+**不受该预算约束**，所以 `request_chars` 才是这次请求真正带走的字符数。
+`system_parts_known=false` 表示从检查点续跑、system 的分项构成不可还原
+（此时五个分项为 0，但 `system_chars` 照实给出）。
+
+详见 [features/context-breakdown.md](features/context-breakdown.md)。
+
 ### 限流与配额
 
 | 限制 | 配置 | 计数维度 | 超限 |
