@@ -202,17 +202,32 @@ class ToolGateway:
         try:
             if tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
-                from app.services.knowledge import search_chunks
+                from app.models.entities import KnowledgeBase
+                from app.services.knowledge import agent_allowed, search_chunks
 
                 base_id = str(arguments.get("knowledge_base_id") or "")
                 query = str(arguments.get("query") or "")
-                hits = search_chunks(
-                    self._db, knowledge_base_id=base_id, query=query
-                )
-                result = {
-                    "count": len(hits),
-                    "hits": [hit.to_dict() for hit in hits],
-                }
+
+                base = self._db.get(KnowledgeBase, base_id) if base_id else None
+                if base is None:
+                    result = {"count": 0, "hits": [], "hint": "知识库不存在或不属于当前租户"}
+                elif not agent_allowed(base, agent_id):
+                    # 读取门：不返回任何内容，按策略拒绝处理（会被审计与计数）
+                    raise AppError(
+                        ErrorCode.POLICY_DENIED,
+                        "当前 Agent 无权读取该知识库",
+                        status_code=403,
+                        details={"knowledge_base_id": base_id},
+                    )
+                else:
+                    hits = search_chunks(
+                        self._db, knowledge_base_id=base_id, query=query
+                    )
+                    result = {
+                        "count": len(hits),
+                        "hits": [hit.to_dict() for hit in hits],
+                        "hint": "回答时用 hits 里的 citation 标注来源，例如「先冻结非必要支出 [1]」。",
+                    }
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
                 result = await run_subagent(

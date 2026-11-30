@@ -70,6 +70,9 @@ class KnowledgeBase(TenantScoped):
     description: Mapped[str] = mapped_column(Text, default="")
     # 记录了建库时用的向量实现：换实现必须重建索引，否则维度对不上
     embedding_model: Mapped[str] = mapped_column(String(60), default="local-hash-v1")
+    # 读取门：为空表示所有 Agent 可读；非空则只有列出的 Agent 能通过工具检索。
+    # 注意它限制的是**模型侧**访问，租户成员在界面上仍能看到全部知识库。
+    allowed_agent_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 

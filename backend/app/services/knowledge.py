@@ -42,9 +42,12 @@ class RetrievalHit:
     seq: int
     text: str
     score: float
+    # 本次检索内的引用编号（如 "[1]"）。只在同一次结果里有意义，用于让模型标注来源。
+    citation: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "citation": self.citation,
             "document": self.document_name,
             "seq": self.seq,
             "score": round(self.score, 4),
@@ -151,7 +154,20 @@ def search_chunks(
         )
     scored.sort(key=lambda hit: hit.score, reverse=True)
     # 分数为 0 说明一个字面特征都没命中，返回它们只是噪音
-    return [hit for hit in scored[:top_k] if hit.score > 0]
+    kept = [hit for hit in scored[:top_k] if hit.score > 0]
+    # 编号在排序之后才分配：citation 表达的是"这次结果里的第 n 条"
+    return [
+        RetrievalHit(
+            chunk_id=hit.chunk_id,
+            document_id=hit.document_id,
+            document_name=hit.document_name,
+            seq=hit.seq,
+            text=hit.text,
+            score=hit.score,
+            citation=f"[{index + 1}]",
+        )
+        for index, hit in enumerate(kept)
+    ]
 
 
 def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:
@@ -200,3 +216,15 @@ def base_stats(db: Session, knowledge_base_id: str) -> tuple[int, int]:
 
 def embedding_label() -> str:
     return embedding_name()
+
+
+def agent_allowed(base: KnowledgeBase, agent_id: str | None) -> bool:
+    """读取门：allowlist 为空表示不限制；否则只有列出的 Agent 能检索。
+
+    只约束**模型侧**（工具调用）。租户成员在界面上检索全部知识库是合理的——
+    他们本来就能看到全部数据。
+    """
+    allowed = [str(item) for item in (base.allowed_agent_ids or [])]
+    if not allowed:
+        return True
+    return bool(agent_id) and agent_id in allowed

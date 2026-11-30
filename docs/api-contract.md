@@ -54,8 +54,11 @@ Authorization: Bearer oak_xxxxxxxx
   PDF 没有文本层（扫描件）**422**。
 - `GET /knowledge-bases/{id}/documents`：文档列表。
 - `DELETE /knowledge-bases/{id}/documents/{doc_id}`：删文档并清块，204。
+- `PATCH /knowledge-bases/{id}`：改名称/描述，或调整读取门 `allowed_agent_ids`
+  （空数组表示所有 Agent 可读）。
 - `POST /knowledge-bases/{id}/search`：检索，body `{ query, limit? }`，
-  返回 `{ hits: [{ document, seq, score, text }], count }`。
+  返回 `{ hits: [{ citation, document, seq, score, text }], count }`。
+  `citation` 形如 `[1]`，是**本次结果内**的编号（按相关度排序后分配）。
 
 检索默认按**词面覆盖率**排序（`KNOWLEDGE_RANKING=vector` 可切余弦），
 且要求查询与块至少共享一个词面特征——本地哈希向量在短文本上的随机相似度足以

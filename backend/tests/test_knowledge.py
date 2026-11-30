@@ -306,3 +306,139 @@ def test_knowledge_tool_without_base_returns_zero_hits(client, agent, monkeypatc
         f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "查一下"}
     )
     assert response.status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# 引用标注
+# ---------------------------------------------------------------------------
+
+
+def test_search_returns_citations(client):
+    base = _create_base(client)
+    _add_doc(client, base["id"])
+
+    hits = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算超支"}
+    ).json()["hits"]
+
+    assert hits
+    assert hits[0]["citation"] == "[1]"
+    # 编号连续且从 1 开始
+    assert [hit["citation"] for hit in hits] == [f"[{i + 1}]" for i in range(len(hits))]
+
+
+def test_search_citations_follow_ranking(client):
+    base = _create_base(client)
+    _add_doc(client, base["id"], content="预算管理。" * 20)
+    _add_doc(client, base["id"], name="另一个", content="服务器部署在杭州机房。" * 20)
+
+    hits = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算超支"}
+    ).json()["hits"]
+
+    assert hits[0]["citation"] == "[1]"
+    assert "预算" in hits[0]["text"]
+
+
+# ---------------------------------------------------------------------------
+# 读取门
+# ---------------------------------------------------------------------------
+
+
+def test_gate_allows_listed_agent(client, agent, monkeypatch):
+    base = client.post(
+        "/api/v1/knowledge-bases",
+        json={"name": "受限库", "allowed_agent_ids": [agent["id"]]},
+    ).json()
+    assert base["allowed_agent_ids"] == [agent["id"]]
+    assert _tool_can_search(client, agent, base["id"], monkeypatch) is True
+
+
+def test_gate_blocks_other_agent(client, agent, monkeypatch):
+    other = client.post("/api/v1/agents", json={"name": "别的 Agent"}).json()
+    base = client.post(
+        "/api/v1/knowledge-bases",
+        json={"name": "受限库", "allowed_agent_ids": [other["id"]]},
+    ).json()
+
+    assert _tool_can_search(client, agent, base["id"], monkeypatch) is False
+
+
+def test_empty_gate_allows_everyone(client, agent, monkeypatch):
+    base = _create_base(client)
+    assert base["allowed_agent_ids"] == []
+    assert _tool_can_search(client, agent, base["id"], monkeypatch) is True
+
+
+def test_patch_gate(client, agent):
+    base = _create_base(client)
+    patched = client.patch(
+        f"/api/v1/knowledge-bases/{base['id']}", json={"allowed_agent_ids": [agent["id"]]}
+    ).json()
+    assert patched["allowed_agent_ids"] == [agent["id"]]
+
+    cleared = client.patch(
+        f"/api/v1/knowledge-bases/{base['id']}", json={"allowed_agent_ids": []}
+    ).json()
+    assert cleared["allowed_agent_ids"] == []
+
+
+def _tool_can_search(client, agent, base_id: str, monkeypatch) -> bool:
+    """跑一次工具调用，返回模型是否拿到了知识库内容。"""
+    from app.services import agent_runtime as agent_runtime_module
+    from app.services.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+
+    client.post(
+        "/api/v1/tools",
+        json={
+            "name": "knowledge_search",
+            "description": "检索知识库",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "knowledge_base_id": {"type": "string"},
+                    "query": {"type": "string"},
+                },
+                "required": ["knowledge_base_id", "query"],
+                "additionalProperties": False,
+            },
+        },
+    )
+    client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "knowledge_search", "effect": "allow"},
+    )
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+
+    class Scripted(ModelProvider):
+        def __init__(self):
+            self.replies = [
+                ModelReply(
+                    text="",
+                    tool_calls=(
+                        ToolCall(
+                            id="call_1",
+                            name="knowledge_search",
+                            arguments={"knowledge_base_id": base_id, "query": "预算"},
+                        ),
+                    ),
+                ),
+                ModelReply(text="好了"),
+            ]
+            self.calls = []
+
+        async def generate(self, *, model, messages, tools=None):
+            self.calls.append(list(messages))
+            return self.replies.pop(0)
+
+        async def stream(self, *, model, messages, tools=None):
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+    provider = Scripted()
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+    client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "查一下"}
+    )
+
+    tool_message = provider.calls[-1][-1]["content"]
+    return "hits" in tool_message and "citation" in tool_message

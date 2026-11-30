@@ -16,6 +16,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
     KnowledgeBaseCreate,
     KnowledgeBaseRead,
+    KnowledgeBaseUpdate,
     KnowledgeDocumentCreate,
     KnowledgeDocumentRead,
     KnowledgeSearchHit,
@@ -50,7 +51,11 @@ def create_knowledge_base(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    base = KnowledgeBase(name=payload.name, description=payload.description)
+    base = KnowledgeBase(
+        name=payload.name,
+        description=payload.description,
+        allowed_agent_ids=payload.allowed_agent_ids,
+    )
     db.add(base)
     db.flush()
     AuditService(db).record(
@@ -81,6 +86,34 @@ def list_knowledge_bases(
         .offset(offset)
     ).all()
     return Page[KnowledgeBaseRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.patch("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
+def update_knowledge_base(
+    base_id: str,
+    payload: KnowledgeBaseUpdate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """改名称/描述，或调整读取门（哪些 Agent 能通过工具检索）。"""
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    if payload.name is not None:
+        base.name = payload.name
+    if payload.description is not None:
+        base.description = payload.description
+    if payload.allowed_agent_ids is not None:
+        base.allowed_agent_ids = payload.allowed_agent_ids
+    AuditService(db).record(
+        action="knowledge.update",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base.id}",
+        decision="allow",
+        reason="更新知识库",
+        detail={"allowed_agents": len(base.allowed_agent_ids or [])},
+    )
+    db.commit()
+    db.refresh(base)
+    return base
 
 
 @router.delete(

@@ -272,6 +272,14 @@ class ToolInvocationRead(BaseModel):
 class KnowledgeBaseCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=1000)
+    # 读取门：为空表示所有 Agent 可读；非空则只有这些 Agent 能通过工具检索
+    allowed_agent_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+class KnowledgeBaseUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    allowed_agent_ids: list[str] | None = Field(default=None, max_length=50)
 
 
 class KnowledgeBaseRead(BaseModel):
@@ -281,6 +289,7 @@ class KnowledgeBaseRead(BaseModel):
     description: str
     embedding_model: str
     chunk_count: int
+    allowed_agent_ids: list[str] = Field(default_factory=list)
     created_at: UtcDatetime
 
 
@@ -305,6 +314,8 @@ class KnowledgeSearchRequest(BaseModel):
 
 
 class KnowledgeSearchHit(BaseModel):
+    # 本次结果内的引用编号（如 "[1]"），回答里用它标注来源
+    citation: str = ""
     document: str
     seq: int
     score: float
