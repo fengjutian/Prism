@@ -228,6 +228,26 @@ def main() -> int:
         assert restored == original_prompt, "回滚后的提示词应与最初一致"
         page.screenshot(path=str(shots / "15-agent-rollback.png"))
 
+        # ---- 8f. 审计视图：链校验 + 筛选 ----
+        page.click(".nav button:has-text('审计')")
+        page.wait_for_timeout(900)
+        assert "链完整" in page.inner_text(".sessions"), "链校验结果应显示出来"
+        rows = page.locator(".panel-body table.table tbody tr").count()
+        assert rows >= 1, "审计表应有记录"
+        print("[ok] 审计视图:", page.inner_text(".sessions").split("\n")[1])
+        page.screenshot(path=str(shots / "16-audit.png"))
+
+        # 按动作前缀筛：筛完只剩 tool.* 的动作。
+        # 不断言"表里有某条具体记录"——e2e 库是累积的，具体记录可能在第二页。
+        page.fill("#audit-action", "tool.")
+        page.click("button:has-text('查询')")
+        page.wait_for_timeout(800)
+        actions = page.locator(".panel-body table.table tbody tr td:nth-child(2)").all_inner_texts()
+        assert actions, "筛选后应有记录"
+        assert all(item.startswith("tool.") for item in actions), actions[:5]
+        print("[ok] 审计前缀筛选:", len(actions), "条都是 tool.*")
+        page.screenshot(path=str(shots / "17-audit-filtered.png"))
+
         # ---- 9. 窄屏 / 手机宽度 ----
         page.click(".nav button:has-text('对话')")
         page.set_viewport_size({"width": 900, "height": 820})

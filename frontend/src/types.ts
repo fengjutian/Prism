@@ -124,6 +124,17 @@ export interface AuditLog {
  detail:Record<string,unknown>|null; created_at:string;
 }
 
+/**
+ * 审计哈希链的校验结果。
+ *
+ * `valid=false` 表示**记录被改过或删过**——这是合规上最要紧的一条信息，
+ * 必须摆在界面上，而不是只藏在 API 里。
+ */
+export interface AuditVerify {
+ valid:boolean; checked:number; legacy:number;
+ broken_at:number|null; reason:string|null;
+}
+
 export interface Run {
  id:string; agent_id:string|null; conversation_id:string|null; key_id:string|null;
  status:"running"|"succeeded"|"failed"|string;

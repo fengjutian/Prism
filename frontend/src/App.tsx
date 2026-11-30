@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
-import {ApprovalPanel,AgentsPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
+import {ApprovalPanel,AgentsPanel,ArtifactPanel,AuditPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,SearchPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
 import type {Agent,Conversation,Me,Message,MessageAttachment,SearchHit} from "./types";
 import {splitMessageLines} from "./types";
 
-type View = "chat" | "agents" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
+type View = "chat" | "agents" | "tools" | "runs" | "audit" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts" | "search";
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
@@ -309,6 +309,7 @@ export default function App(){
   : view==="agents" ? "Agent 管理"
   : view==="tools" ? "工具与策略"
   : view==="runs" ? "运行与审计"
+  : view==="audit" ? "审计"
   : view==="org" ? "组织与成员"
   : view==="cron" ? "定时任务"
   : view==="approvals" ? "人工审批"
@@ -327,6 +328,7 @@ export default function App(){
     <button className={view==="search"?"active":""} onClick={()=>setView("search")}>搜索</button>
     <button className={view==="tools"?"active":""} onClick={()=>setView("tools")}>工具</button>
     <button className={view==="runs"?"active":""} onClick={()=>setView("runs")}>运行</button>
+    <button className={view==="audit"?"active":""} onClick={()=>setView("audit")}>审计</button>
     <button className={view==="org"?"active":""} onClick={()=>setView("org")}>组织</button>
           <button className={view==="cron"?"active":""} onClick={()=>setView("cron")}>定时</button>
           <button className={view==="approvals"?"active":""} onClick={()=>setView("approvals")}>审批</button>
@@ -356,8 +358,9 @@ export default function App(){
     {view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>新建会话</button>}
    </header>
 
-   {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
+   {view==="tools"&&<ToolsPanel agents={agents} me={me} onGotoAudit={()=>setView("audit")} onError={handleError}/>}
    {view==="agents"&&<AgentsPanel agents={agents} me={me} onUpdated={applyAgentUpdate} onError={handleError}/>}
+   {view==="audit"&&<AuditPanel onError={handleError}/>}
    {view==="search"&&<SearchPanel onNavigate={navigateToHit} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
    {view==="org"&&<OrganizationPanel me={me} onError={handleError}/>}

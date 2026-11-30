@@ -13,6 +13,8 @@
   [features/global-search.md](features/global-search.md)）
 - ✅ 用量报表 xlsx 导出（零依赖 xlsx 写入器 + 五张表，口径与屏幕一致，见
   [features/usage-xlsx-export.md](features/usage-xlsx-export.md)）
+- ✅ 审计视图（哈希链校验 + 前缀筛选 + 分页；Agent 增删改也写审计，见
+  [features/audit-view.md](features/audit-view.md)）
 - ✅ SSE、测试与统一错误契约
 
 ## V0.2 Harness

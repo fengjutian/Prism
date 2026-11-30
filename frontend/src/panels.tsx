@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact,downloadBackup,downloadUsageXlsx} from "./api";
-import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentVersion,Approval,Artifact,AuditLog,AuditVerify,ContextBreakdown,ContextTrim,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,SearchHit,SearchResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -115,7 +115,7 @@ function Decision({decision}:{decision:string|null}) {
   return <span className={decision==="deny"?"no":"ok"}>{decision}</span>;
 }
 
-export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onError:(err:unknown)=>void}) {
+export function ToolsPanel({agents,me,onGotoAudit,onError}:{agents:Agent[];me:Me|null;onGotoAudit:()=>void;onError:(err:unknown)=>void}) {
   const [tools,setTools]=useState<Tool[]>([]);
   const [plugins,setPlugins]=useState<Plugin[]>([]);
   const [audits,setAudits]=useState<AuditLog[]>([]);
@@ -323,12 +323,15 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         {!agentTools.length && <p className="muted">该 Agent 名下还没有可展示的工具。</p>}
         <h3>最近审计</h3>
         <ul className="feed">
-          {audits.map(entry => <li key={entry.id}>
+          {audits.slice(0,5).map(entry => <li key={entry.id}>
             <code>{entry.action}</code> <Decision decision={entry.decision} /> {entry.resource}
             <small className="muted"> · {entry.actor} · {time(entry.created_at)}</small>
           </li>)}
         </ul>
         {!audits.length && <p className="muted">{loading ? "加载中…" : "暂无审计记录。"}</p>}
+        {/* 完整审计在专门的视图里看（可筛选、可分页、还有链校验）。
+            这里只留最近几条当上下文，不再重复一份完整列表。 */}
+        <button className="ghost" onClick={onGotoAudit}>查看完整审计 →</button>
       </div>
     </section>
   </div>;
@@ -1554,6 +1557,151 @@ export function AgentsPanel({agents,me,onUpdated,onError}:{
       自动版本留最近 50 条，手动版本留 100 条；回滚不会新增版本。
      </small>
     </>}
+   </div>
+  </section>
+ </div>;
+}
+
+const AUDIT_PAGE_SIZE=50;
+
+/**
+ * 审计视图：链校验 + 筛选 + 分页。
+ *
+ * **链校验摆在最显眼的地方**：审计日志是只追加的哈希链，
+ * 「记录有没有被改过或删过」是合规上最要紧的一条信息，
+ * 不能只藏在 API 里等人自己去找。
+ */
+export function AuditPanel({onError}:{onError:(err:unknown)=>void}){
+ const [actions,setActions]=useState<string[]>([]);
+ const [action,setAction]=useState("");
+ const [resource,setResource]=useState("");
+ const [actor,setActor]=useState("");
+ const [runId,setRunId]=useState("");
+ const [page,setPage]=useState(0);
+ const [items,setItems]=useState<AuditLog[]>([]);
+ const [total,setTotal]=useState(0);
+ const [report,setReport]=useState<AuditVerify|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(true);
+
+ const load=useCallback(async(offset:number,filter:{action:string;resource:string;actor:string;runId:string})=>{
+  setBusy(true);
+  try{
+   const result=await api.auditQuery({
+    action:filter.action.trim()||undefined,
+    resource:filter.resource.trim()||undefined,
+    actor:filter.actor.trim()||undefined,
+    run_id:filter.runId.trim()||undefined,
+    limit:AUDIT_PAGE_SIZE,
+    offset,
+   });
+   setItems(result.items);
+   setTotal(result.total);
+   setPage(offset);
+  }catch(err){ onError(err); }
+  finally{ setBusy(false); setLoading(false); }
+ },[onError]);
+
+ const verify=useCallback(async()=>{
+  try{ setReport(await api.auditVerify()); }
+  catch(err){ onError(err); }
+ },[onError]);
+
+ useEffect(()=>{
+  api.auditActions().then(setActions).catch(()=>setActions([]));
+  verify();
+  load(0,{action:"",resource:"",actor:"",runId:""});
+ },[load,verify]);
+
+ function search(event:React.FormEvent){
+  event.preventDefault();
+  load(0,{action,resource,actor,runId});
+ }
+
+ function clear(){
+  setAction(""); setResource(""); setActor(""); setRunId("");
+  load(0,{action:"",resource:"",actor:"",runId:""});
+ }
+
+ const pages=Math.max(1,Math.ceil(total/AUDIT_PAGE_SIZE));
+ const atLast=page+AUDIT_PAGE_SIZE>=total;
+
+ return <div className="layout panel-layout">
+  <section className="sessions">
+   <h3>哈希链校验</h3>
+   {report
+    ? <div className={report.valid?"":"no"}>
+     <b>{report.valid?"链完整":"链已断裂"}</b>
+     <small className="muted">
+      已校验 {report.checked} 条
+      {report.legacy?` · 历史未链接 ${report.legacy} 条`:""}
+     </small>
+     {report.broken_at!==null&&<small className="muted"> · 断在第 {report.broken_at} 条</small>}
+     {report.reason&&<p className="muted">{report.reason}</p>}
+    </div>
+    : <p className="muted">{loading?"校验中…":"没有校验结果。"}</p>}
+   <button className="ghost" onClick={verify} disabled={busy}>重新校验</button>
+   <p className="muted">
+    审计日志只追加、不可改写；链校验能发现**局部**的改动与删除。
+    它不是防重写：拿到完整数据库写权限的人可以重算整条链。
+   </p>
+
+   <h3>筛选</h3>
+   <form className="stack" onSubmit={search}>
+    <label className="muted" htmlFor="audit-action">动作</label>
+    <input id="audit-action" className="field" list="audit-action-list" value={action}
+     onChange={e=>setAction(e.target.value)} placeholder="前缀，例如 tool." />
+    <datalist id="audit-action-list">
+     {actions.map(item=><option key={item} value={item}/>)}
+    </datalist>
+    <label className="muted" htmlFor="audit-resource">资源</label>
+    <input id="audit-resource" className="field" value={resource}
+     onChange={e=>setResource(e.target.value)} placeholder="前缀，例如 tool:echo" />
+    <label className="muted" htmlFor="audit-actor">操作者</label>
+    <input id="audit-actor" className="field" value={actor}
+     onChange={e=>setActor(e.target.value)} placeholder="前缀，例如 key:" />
+    <label className="muted" htmlFor="audit-run">运行 ID</label>
+    <input id="audit-run" className="field" value={runId}
+     onChange={e=>setRunId(e.target.value)} placeholder="精确匹配" />
+    <button className="primary" type="submit" disabled={busy}>查询</button>
+    <button className="ghost" type="button" onClick={clear} disabled={busy}>清空</button>
+   </form>
+   <small className="muted">
+    动作 / 资源 / 操作者都是**前缀匹配**；通配符已被转义，搜 % 不会列出全部。
+   </small>
+  </section>
+
+  <section className="chat">
+   <div className="chat-head">
+    <div><b>审计日志</b><small>{total} 条记录</small></div>
+    <span>● {loading?"…":"ok"}</span>
+   </div>
+   <div className="panel-body">
+    <table className="table">
+     <thead><tr>
+      <th>时间</th><th>动作</th><th>决策</th><th>资源</th><th>操作者</th><th>运行</th><th>详情</th>
+     </tr></thead>
+     <tbody>
+      {items.map(item=><tr key={item.id}>
+       <td className="muted small">{time(item.created_at)}</td>
+       <td><code>{item.action}</code></td>
+       <td><Decision decision={item.decision}/></td>
+       <td>{item.resource}</td>
+       <td className="muted small">{item.actor}</td>
+       <td className="muted small">{item.run_id?item.run_id.slice(0,8):"—"}</td>
+       <td className="muted small">{item.detail?JSON.stringify(item.detail):"—"}</td>
+      </tr>)}
+     </tbody>
+    </table>
+    {!items.length&&<p className="muted">{loading?"加载中…":"没有符合条件的审计记录。"}</p>}
+
+    <div className="inline-form">
+     <button className="ghost" disabled={busy||page===0}
+      onClick={()=>load(Math.max(0,page-AUDIT_PAGE_SIZE),{action,resource,actor,runId})}>上一页</button>
+     <small className="muted">第 {Math.floor(page/AUDIT_PAGE_SIZE)+1} / {pages} 页</small>
+     <button className="ghost" disabled={busy||atLast}
+      onClick={()=>load(page+AUDIT_PAGE_SIZE,{action,resource,actor,runId})}>下一页</button>
+    </div>
    </div>
   </section>
  </div>;

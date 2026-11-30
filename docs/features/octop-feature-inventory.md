@@ -171,6 +171,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
+| 审计与合规 | `api/routers/admin`（审计）、`infra/audit` | ✅ 哈希链 + 审计视图（链校验 + 前缀筛选 + 分页，见 [audit-view.md](audit-view.md)） |
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表与 xlsx 导出已实现（运行次数、字符数与 token 口径），无金额换算 |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ✅（见 [backup.md](backup.md)） |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
@@ -216,7 +217,7 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 27 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、**Agent 配置版本与回滚**、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、备份恢复、全局搜索、用量 xlsx 导出 |
+| ✅ 已有 | 28 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、**Agent 配置版本与回滚**、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**审计视图**、备份恢复、全局搜索、用量 xlsx 导出 |
 | 🟡 部分 | 18 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/环境变量）、附件（聊天附件只存文本，无原件预览/下载）、插件（协议已落地，市场/UI 协议未做）等 |
 | ❌ 没有 | 35 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
 

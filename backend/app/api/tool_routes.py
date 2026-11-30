@@ -53,7 +53,7 @@ from app.schemas.dto import (
     ToolUpdate,
 )
 from app.services.artifacts import MAX_INPUTS, safe_input_target, stored_path
-from app.services.audit import AuditService
+from app.services.audit import AuditService, prefix_condition
 from app.services.audit_chain import verify_chain
 from app.services.executor_policy import validate_network
 from app.services.mcp_client import McpError, McpStdioClient
@@ -748,20 +748,46 @@ def verify_audit_logs(
     )
 
 
+@router.get("/audit-logs/actions", response_model=list[str])
+def list_audit_actions(
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """本租户已出现过的审计动作清单。
+
+    给界面做下拉用。**由实际数据生成**，而不是硬编码一份常量表——
+    硬编码会跟实现漂移（新增动作时忘了改常量，界面上就选不到）。
+    """
+    rows = db.scalars(select(AuditLog.action).distinct()).all()
+    return sorted(rows)
+
+
 @router.get("/audit-logs", response_model=Page[AuditLogRead])
 def list_audit_logs(
     run_id: str | None = Query(default=None),
-    action: str | None = Query(default=None),
+    action: str | None = Query(default=None, description="动作前缀，例如 tool. 匹配所有 tool.* 动作"),
+    resource: str | None = Query(default=None, description="资源前缀，例如 tool:echo"),
+    actor: str | None = Query(default=None, description="操作者前缀，例如 key:"),
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
+    """列出审计事件。
+
+    `action` / `resource` / `actor` 都是**前缀匹配**（`run_id` 是精确匹配）：
+    动作名有几十种，按前缀才能一次看全一族。通配符 `%` / `_` 会被转义，
+    搜 `%` 不会变成"匹配所有"。
+    """
     conditions = []
     if run_id:
         conditions.append(AuditLog.run_id == run_id)
     if action:
-        conditions.append(AuditLog.action == action)
+        conditions.append(prefix_condition(AuditLog.action, action))
+    if resource:
+        conditions.append(prefix_condition(AuditLog.resource, resource))
+    if actor:
+        conditions.append(prefix_condition(AuditLog.actor, actor))
 
     total = count_rows(db, AuditLog, *conditions)
     statement = select(AuditLog)

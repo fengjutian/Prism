@@ -56,3 +56,15 @@ class AuditService:
 
 def agent_actor(agent_id: str | None) -> str:
     return f"agent:{agent_id}" if agent_id else "system"
+
+
+def prefix_condition(column, value: str):
+    """按前缀匹配一列，并把 LIKE 的通配符转义掉。
+
+    **必须转义**：审计过滤是用户输入，`%` 不转义就会变成"匹配所有"——
+    搜 `%` 列出全部审计记录，读起来像"精确匹配到了什么"，实际是通配符生效了。
+
+    `escape="\\"` 让反斜杠成为转义符，这样 `%` / `_` / `\\` 都能原样匹配。
+    """
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return column.like(f"{escaped}%", escape="\\")

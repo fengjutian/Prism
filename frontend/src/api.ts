@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,AuditVerify,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -120,6 +120,22 @@ export const api={
   request<PolicyRule>("/policy-rules",{method:"POST",body:JSON.stringify(data)}),
 
  auditLogs:(limit=20)=>request<Page<AuditLog>>(`/audit-logs?limit=${limit}`),
+ /**
+  * 审计事件筛选。
+  * action / resource / actor 都是**前缀匹配**（run_id 是精确匹配），
+  * 通配符会被服务端转义——搜 `%` 不会变成"匹配所有"。
+  */
+ auditQuery:(params:{action?:string;resource?:string;actor?:string;run_id?:string;limit?:number;offset?:number}={})=>{
+  const query=new URLSearchParams();
+  for(const [key,value] of Object.entries(params)){
+   if(value!==undefined&&value!=="") query.set(key,String(value));
+  }
+  return request<Page<AuditLog>>(`/audit-logs?${query.toString()}`);
+ },
+ /** 本租户已出现过的审计动作清单（服务端按实际数据生成，不硬编码）。 */
+ auditActions:()=>request<string[]>("/audit-logs/actions"),
+ /** 校验审计哈希链：记录有没有被改过或删过。 */
+ auditVerify:()=>request<AuditVerify>("/audit-logs/verify"),
 
  runs:(agentId?:string,limit=20)=>
   request<Page<Run>>(`/runs?limit=${limit}${agentId?`&agent_id=${encodeURIComponent(agentId)}`:""}`),

@@ -22,6 +22,7 @@
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
 | 用量报表 xlsx 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `f575634` |
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
+| 审计视图 | ✅ 已实现 | [audit-view.md](audit-view.md) | 本次提交 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `17f425b` |
@@ -68,7 +69,7 @@
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/tenants.py` |
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |
-| 审计 | 只追加 + 哈希链 | `services/audit_chain.py` |
+| 审计 | 只追加 + 哈希链、**审计视图（链校验 + 前缀筛选 + 分页）**、Agent 增删改也写审计 | `services/audit.py`、`services/audit_chain.py`、`frontend/src/panels.tsx` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
 | 前端 | 十视图、模式切换、窄屏适配 | `frontend/src/` |
