@@ -202,6 +202,32 @@ def main() -> int:
         print("[ok] 产物视图:", body_text.replace("\n", " ")[:40])
         page.screenshot(path=str(shots / "13-artifacts.png"))
 
+        # ---- 8e. Agent 管理：改配置 → 自动存版 → 回滚 ----
+        page.click(".nav button:has-text('Agent')")
+        page.wait_for_timeout(600)
+        assert page.locator("#agent-name").count() == 1, "应渲染 Agent 编辑表单"
+        original_prompt = page.input_value("#agent-prompt")
+
+        page.fill("#agent-prompt", "E2E 改过的提示词")
+        page.click("button:has-text('保存')")
+        page.wait_for_timeout(1000)
+        version_count = page.locator(".sessions .feed li").count()
+        print("[ok] Agent 版本数:", version_count)
+        assert version_count >= 2, "保存后应自动多出一版"
+        latest = page.inner_text(".sessions .feed li >> nth=0")
+        assert "当前" in latest, f"最新一版应标为「当前」：{latest}"
+        page.screenshot(path=str(shots / "14-agent-versions.png"))
+
+        # 回滚到最早的那一版（列表按版本号降序，最后一条就是 v1）
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator(".sessions .feed li").last.locator("button:has-text('恢复')").click()
+        page.wait_for_timeout(1000)
+        restored = page.input_value("#agent-prompt")
+        print("[ok] 回滚后的提示词:", restored[:30].replace("\n", " "))
+        assert "E2E 改过的提示词" not in restored, "回滚应把提示词改回旧值"
+        assert restored == original_prompt, "回滚后的提示词应与最初一致"
+        page.screenshot(path=str(shots / "15-agent-rollback.png"))
+
         # ---- 9. 窄屏 / 手机宽度 ----
         page.click(".nav button:has-text('对话')")
         page.set_viewport_size({"width": 900, "height": 820})

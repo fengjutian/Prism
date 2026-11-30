@@ -47,5 +47,6 @@ python e2e/smoke.py /tmp/e2e-shots
 - `window.prompt` 新建 Agent（对话框由 Playwright 接管）
 - 新建会话、发送消息、等待流式结束并拿到回答
 - 工具 / 运行 / 组织三个视图可切换且标题正确
+- **Agent 管理**：改配置 → 自动存版（版本列表多一条、最新一版标「当前」）→ 回滚到最早那版
 - 900px 与 420px 下侧栏变成整宽顶栏；整页无横向溢出
 - 非法 JSON schema 触发错误提示
