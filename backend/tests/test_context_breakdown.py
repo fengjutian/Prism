@@ -305,3 +305,81 @@ def test_resumed_run_reports_system_composition_as_unknown(
     assert resumed["agent_prompt_chars"] == 0
     assert resumed["system_chars"] > 0, "总量仍然照实量出来"
     assert resumed["tool_result_chars"] > 0
+
+
+# ---------------------------------------------------------------------------
+# 前后端字段契约
+# ---------------------------------------------------------------------------
+
+# frontend/src/types.ts 里 ContextBreakdown 接口声明的字段。
+# 后端多一个少一个字段，前端就会静默地显示 undefined——所以钉住。
+FRONTEND_BREAKDOWN_FIELDS = {
+    "budget_chars",
+    "used_chars",
+    "system_chars",
+    "agent_prompt_chars",
+    "skills_chars",
+    "mode_hint_chars",
+    "memory_chars",
+    "summary_chars",
+    "history_chars",
+    "tool_result_chars",
+    "overhead_chars",
+    "tool_spec_chars",
+    "kept_messages",
+    "dropped_messages",
+    "truncated_newest",
+    "system_parts_known",
+    "over_budget",
+    "request_chars",
+}
+
+# frontend/src/types.ts 里 ContextTrim 接口声明的字段。
+FRONTEND_TRIM_FIELDS = {
+    "stage",
+    "dropped_tool_groups",
+    "truncated_tool_results",
+    "dropped_history_messages",
+    "saved_chars",
+    "used_chars",
+    "max_chars",
+    "still_over_budget",
+}
+
+
+def test_breakdown_payload_matches_the_frontend_contract(
+    client, conversation, allow_echo, monkeypatch
+):
+    provider = ScriptedProvider([ModelReply(text="好的")])
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    context = _contexts(client, body["run_id"], "run.started")[0]
+    assert set(context) == FRONTEND_BREAKDOWN_FIELDS
+
+
+def test_trim_payload_matches_the_frontend_contract(
+    client, conversation, allow_echo, monkeypatch
+):
+    monkeypatch.setattr(settings, "context_max_chars", 1500)
+    provider = ScriptedProvider(
+        [
+            _echo_call("h" * 500, "call_1"),
+            _echo_call("h" * 500, "call_2"),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    trimmed = [
+        event["payload"]
+        for event in _events(client, body["run_id"])
+        if event["type"] == "context.trimmed"
+        and event["payload"].get("stage") == "tool_loop"
+    ]
+    assert trimmed, "要裁出一次才能验契约"
+    # stage 之外就是 ContextTrim 声明的那些字段
+    assert set(trimmed[-1]) == FRONTEND_TRIM_FIELDS
