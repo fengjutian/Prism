@@ -1,0 +1,21 @@
+{
+  "name": "word_count",
+  "description": "统计一段文本的字符数、行数与词数",
+  "version": "1.0.0",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "description": "要统计的文本"
+      }
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "requires_approval": false,
+  "command": ["python", "main.py"]
+}

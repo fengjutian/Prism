@@ -41,6 +41,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
     McpSyncResult,
     Page,
+    PluginRead,
     PolicyRuleCreate,
     PolicyRuleRead,
     ToolArtifactRead,
@@ -55,6 +56,7 @@ from app.services.artifacts import MAX_INPUTS, safe_input_target, stored_path
 from app.services.audit import AuditService
 from app.services.audit_chain import verify_chain
 from app.services.mcp_client import McpError, McpStdioClient
+from app.services.plugins import discover_plugins, find_plugin
 from app.services.policy import PolicyEngine
 from app.services.tool_gateway import ToolGateway
 from app.services.tool_registry import ToolRegistry, assert_valid_schema
@@ -99,6 +101,30 @@ def _assert_mcp_config(payload: ToolCreate) -> None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             f"MCP 服务器 {server_name} 未在 MCP_SERVERS 中声明（只能由运维通过环境变量配置）",
+            status_code=422,
+        )
+
+
+def _assert_plugin_config(payload: ToolCreate) -> None:
+    """插件工具只能引用插件目录里已有的插件名，不能自带命令行。
+
+    和 MCP 同一条线：插件的位置与命令行是运维配置，接口这一侧只认名字。
+    """
+    if payload.execution_type != "plugin":
+        return
+
+    config = payload.config or {}
+    plugin_name = config.get("plugin")
+    if not plugin_name or not isinstance(plugin_name, str):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "execution_type=plugin 时必须提供 config.plugin",
+            status_code=422,
+        )
+    if find_plugin(plugin_name) is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件 {plugin_name} 不在插件目录里（插件只能由运维放置）",
             status_code=422,
         )
 
@@ -265,6 +291,7 @@ def create_tool(
     assert_valid_schema(payload.input_schema)
     _assert_mcp_config(payload)
     _assert_executor_config(payload)
+    _assert_plugin_config(payload)
 
     tool = ToolDefinition(**payload.model_dump())
     db.add(tool)
@@ -297,6 +324,89 @@ def list_tools(
         select(ToolDefinition).order_by(ToolDefinition.name).limit(limit).offset(offset)
     ).all()
     return Page[ToolRead](items=items, total=total, limit=limit, offset=offset)
+
+
+# ---------------------------------------------------------------------------
+# 本地插件
+#
+# 这两个路由必须排在 `/tools/{tool_id}` 前面：FastAPI 按注册顺序匹配，
+# 否则 GET /tools/plugins 会被当成 tool_id="plugins" 去查工具。
+# ---------------------------------------------------------------------------
+
+
+@router.get("/tools/plugins", response_model=list[PluginRead])
+def list_plugins(
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """列出插件目录里已发现的插件，并标注本租户是否已经装上。
+
+    插件本身由运维放在插件目录里；这里只做"发现 + 展示"，不做安装。
+    """
+    installed = {row.name for row in db.scalars(select(ToolDefinition)).all()}
+    return [
+        PluginRead(**spec.to_dict(), installed=spec.name in installed)
+        for spec in discover_plugins()
+    ]
+
+
+@router.post(
+    "/tools/plugins/{name}/register",
+    response_model=ToolRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_TOOL_ERRORS,
+)
+def register_plugin(
+    name: str,
+    principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    """把插件注册进**当前租户**的工具表。
+
+    注册只是让它出现在工具表里——和别的工具一样，默认被策略拒绝，
+    还要显式加 allow 规则才能调用。
+    """
+    spec = find_plugin(name)
+    if spec is None:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            f"插件 {name} 不在插件目录里（插件只能由运维放置）",
+            status_code=404,
+        )
+
+    registry = ToolRegistry(db)
+    if registry.get_by_name(spec.name) is not None:
+        raise AppError(ErrorCode.CONFLICT, f"工具 {spec.name} 已存在", status_code=409)
+
+    tool = ToolDefinition(
+        name=spec.name,
+        description=spec.description,
+        input_schema=spec.input_schema,
+        permissions=spec.permissions,
+        timeout_seconds=spec.timeout_seconds,
+        execution_type="plugin",
+        # 只存插件名：插件的位置与命令行由运维放在插件目录里。
+        config={"plugin": spec.name},
+        enabled=True,
+        read_only=spec.read_only,
+        requires_approval=spec.requires_approval,
+    )
+    db.add(tool)
+    AuditService(db).record(
+        action="tool.register",
+        actor=principal_actor(principal),
+        resource=f"tool:{spec.name}",
+        decision="allow",
+        reason="注册本地插件工具",
+        detail={
+            "execution_type": "plugin",
+            "plugin": spec.name,
+            "permissions": spec.permissions,
+        },
+    )
+    db.commit()
+    db.refresh(tool)
+    return tool
 
 
 @router.get("/tools/{tool_id}", response_model=ToolRead, responses=_TOOL_ERRORS)
@@ -487,6 +597,7 @@ async def invoke_agent_tool(
         result=outcome.result,
         error_code=outcome.error_code,
         error_message=outcome.error_message,
+        approval_id=outcome.approval_id,
         artifacts=[ToolArtifactRead.model_validate(item) for item in stored_artifacts],
     )
 

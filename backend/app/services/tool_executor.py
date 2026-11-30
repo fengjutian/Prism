@@ -6,11 +6,13 @@
 1. `builtin` —— 名字命中内建白名单（echo、current_time）；
 2. `mcp` —— 转发给 `settings.mcp_servers` 里**由运维在环境变量中声明**的服务器，
    数据库里只保存服务器名，不能携带命令行；
-3. `executor` —— 交给 Rust Executor，在 Docker 容器里执行（V0.3）。
+3. `executor` —— 交给 Rust Executor，在 Docker 容器里执行（V0.3）；
+4. `plugin` —— 本地插件目录里的插件，**由运维放置**，数据库里只保存插件名。
 
 MCP 是「借壳执行」的高风险点：拥有 write:tools 的管理员只能引用已声明的服务器，
 无法通过注册工具来跑任意二进制。executor 同理：镜像与运行时由工具定义约束，
-命令只能来自模型参数，并且完整经过 schema 校验、策略与审计。
+命令只能来自模型参数，并且完整经过 schema 校验、策略与审计。plugin 遵循同一条线：
+插件目录不在 API 的可写范围内，``config`` 里只有插件名。
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from app.services.executor_client import ExecutorClient, ExecutorRun
 from app.services.executor_policy import validate_image
 from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
+from app.services.plugins import find_plugin, run_plugin
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +79,8 @@ async def execute_tool(
             run_id=run_id,
             artifact_store=artifact_store,
         )
+    if tool.execution_type == "plugin":
+        return await _execute_plugin(tool, arguments)
 
     raise AppError(
         ErrorCode.EXECUTOR_NOT_AVAILABLE,
@@ -110,6 +115,38 @@ async def _execute_builtin(tool: ToolDefinition, arguments: dict[str, Any]) -> d
     except Exception as exc:  # 防御性兜底：实现内部的异常不向外泄露细节
         logger.exception("tool execution crashed", extra={"fields": {"tool": tool.name}})
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "工具执行失败", status_code=500) from exc
+
+
+async def _execute_plugin(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[str, Any]:
+    """执行本地插件目录里的插件。
+
+    插件的**位置与命令行属于运维配置**：数据库里只有 `config.plugin`（插件名），
+    执行时按名字去插件目录里找。和 MCP 的 `config.server` 必须存在于
+    `settings.mcp_servers` 是同一条规则——注册工具不等于获得执行能力。
+    """
+    config = tool.config or {}
+    plugin_name = str(config.get("plugin") or "").strip()
+    if not plugin_name:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            f"工具 {tool.name} 是插件类型，但缺少 config.plugin",
+            status_code=500,
+        )
+
+    spec = find_plugin(plugin_name)
+    if spec is None:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            f"插件 {plugin_name} 不在插件目录里（插件只能由运维放置）",
+            status_code=500,
+        )
+
+    timeout = min(float(tool.timeout_seconds or spec.timeout_seconds), spec.timeout_seconds)
+
+    with span("plugin.run", **{"plugin.name": plugin_name}) as current:
+        result = await run_plugin(spec, arguments, timeout=timeout)
+        current.set_attribute("plugin.name", plugin_name)
+    return result
 
 
 async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[str, Any]:

@@ -22,6 +22,7 @@
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | 本次提交 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | 本次提交 |
+| 插件化工具协议 | ✅ 已实现 | [plugin-protocol.md](plugin-protocol.md) | 本次提交 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -48,6 +49,7 @@
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
 | 本地模型 | Ollama NDJSON 流与工具调用 | `services/ollama_provider.py` |
+| 插件协议 | 插件目录发现、子进程执行、租户级注册、治理链复用 | `services/plugins.py`、`api/tool_routes.py`、`frontend/src/panels.tsx` |
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/tenants.py` |
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |
@@ -63,7 +65,6 @@
 | B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
 | B5 | 备份与恢复的前端界面（后端 `backup_routes` 已就绪） | 无 | 未开始 |
 | B5 | 用量报表补 token 口径与 xlsx 导出 | 无 | 未开始 |
-| B5 | 插件化工具协议（本地插件目录，不经市场） | 无 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
 | V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | 未开始 |
 | V0.3 | 执行中流式日志 | 无 | 未开始 |

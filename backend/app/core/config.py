@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连
     mcp_idle_seconds: float = 60.0
+    # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
+    # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
+    # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/plugin-protocol.md。
+    plugin_dir: str = ""
+    # 单个插件允许返回的最大字节数
+    plugin_max_output_bytes: int = 65536
     # 历史装不下时用摘要替代"整条丢弃"；只在超过预算的 trigger_ratio 时触发
     context_summary_enabled: bool = True
     context_summary_trigger_ratio: float = 0.8

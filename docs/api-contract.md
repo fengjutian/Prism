@@ -299,7 +299,8 @@ Authorization: Bearer oak_xxxxxxxx
   "reason": "命中策略规则 ...（allow，priority=100）",
   "result": { "text": "hello" },
   "error_code": null,
-  "error_message": null
+  "error_message": null,
+  "approval_id": null
 }
 ```
 
@@ -310,6 +311,10 @@ Authorization: Bearer oak_xxxxxxxx
 | `succeeded` | 通过治理并执行成功 |
 | `denied` | 在治理阶段被拦下（未注册 / 停用 / 参数不合契约 / 策略拒绝），**没有执行** |
 | `failed` | 通过治理但执行失败（超时、实现缺失等） |
+| `pending_approval` | 工具声明了 `requires_approval`，已挂起等待人工确认；`approval_id` 给出待审批记录 |
+
+`pending_approval` 时 `approval_id` 是待审批记录的 id，可用
+`GET /approvals?status=pending` 查到同一条。
 
 调用顺序固定为：**注册表 → JSON Schema → 策略 → 审计 → 执行**，任一步不过都不会进入下一步。
 HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错误，因此返回 200 并在响应体中表达。
@@ -554,6 +559,26 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 运行时技能内容并入 system prompt，受 `SKILL_MAX_CHARS` 限制；停用或缺失的技能会被跳过，
 实际生效列表见 `run.started` 事件的 `skills` 字段。
+
+### 本地插件
+
+插件是**服务端插件目录**里的子目录（每个子目录一份 `plugin.json` 清单），
+由运维放置。平台没有"上传插件"的接口。
+
+- `GET /tools/plugins`：列出已发现的插件。
+  响应 `[{ name, description, version, input_schema, permissions, timeout_seconds,
+  read_only, requires_approval, installed }]`，`installed` 表示本租户是否已注册。
+  需要 `read:tools`。
+- `POST /tools/plugins/{name}/register`：把插件注册进**当前租户**的工具表，
+  返回 `Tool`。插件不在目录里 → 404；同名工具已存在 → 409。需要 `write:tools`（admin）。
+- 注册后的工具 `execution_type=plugin`，`config={"plugin": "<名字>"}`——
+  **只存插件名**，插件的位置与命令行不在数据库里。
+- 也可以用 `POST /tools` 直接建 `execution_type=plugin` 的工具，
+  但 `config.plugin` 必须指向已发现的插件，否则 422。
+- 插件工具与其它工具走**同一条治理链**：Schema 校验 → 策略（默认拒绝）→ 审计 → 执行。
+  插件不存在时返回 `failed` + `tool_execution_failed`。
+
+详见 [features/plugin-protocol.md](features/plugin-protocol.md)。
 
 ## 运行记录与限额
 

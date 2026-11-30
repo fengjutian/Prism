@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,downloadArtifact} from "./api";
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -38,6 +38,7 @@ function Decision({decision}:{decision:string|null}) {
 
 export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onError:(err:unknown)=>void}) {
   const [tools,setTools]=useState<Tool[]>([]);
+  const [plugins,setPlugins]=useState<Plugin[]>([]);
   const [audits,setAudits]=useState<AuditLog[]>([]);
   const [agentId,setAgentId]=useState(agents[0]?.id ?? "");
   const [agentTools,setAgentTools]=useState<AgentTool[]>([]);
@@ -56,9 +57,15 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   const reload = useCallback(async () => {
     try {
-      const [toolPage,auditPage] = await Promise.all([api.tools(),api.auditLogs(20)]);
+      const [toolPage,auditPage,pluginList] = await Promise.all([
+        api.tools(),
+        api.auditLogs(20),
+        // 插件端点不可用时降级为空列表，不让整个工具面板挂掉。
+        api.plugins().catch(() => [] as Plugin[]),
+      ]);
       setTools(toolPage.items);
       setAudits(auditPage.items);
+      setPlugins(pluginList);
     } catch(err) { onError(err); }
     finally { setLoading(false); }
   },[onError]);
@@ -105,6 +112,15 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
     setBusy(true);
     try {
       await api.updateTool(tool.id,{enabled:!tool.enabled});
+      await reload(); await reloadAgentTools(agentId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function installPlugin(plugin:Plugin) {
+    setBusy(true);
+    try {
+      await api.registerPlugin(plugin.name);
       await reload(); await reloadAgentTools(agentId);
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -166,6 +182,29 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         </button>
       </div>)}
       {!tools.length && <p className="muted">{loading ? "加载中…" : "还没有注册任何工具。"}</p>}
+
+      <h3>插件目录</h3>
+      <small className="muted">
+        插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。
+      </small>
+      {plugins.map(plugin => <div key={plugin.name} className="row">
+        <div>
+          <b>{plugin.name}</b>
+          <small className="muted">
+            {plugin.description || "（无描述）"}
+            {plugin.permissions.length ? ` · ${plugin.permissions.join("、")}` : ""}
+            {plugin.requires_approval ? " · 需人工审批" : ""}
+            {plugin.read_only ? " · 只读" : ""}
+          </small>
+        </div>
+        <button className="ghost" disabled={!canWriteTools || busy || plugin.installed}
+          onClick={() => installPlugin(plugin)}>
+          {plugin.installed ? "已装上" : "装上"}
+        </button>
+      </div>)}
+      {!plugins.length && <p className="muted">
+        {loading ? "加载中…" : "插件目录里没有可用插件。"}
+      </p>}
     </section>
 
     <section className="chat">

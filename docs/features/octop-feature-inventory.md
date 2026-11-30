@@ -90,7 +90,7 @@
 |---|---|---|
 | 工具注册 + JSON Schema 校验 | `infra/agents/plugins`、`api/routers/agent_tools` | ✅ |
 | 服务端策略（deny-by-default）+ 审计 | `infra/agents/security/policy_store.py`、`tool_guard_rules.py` | ✅ |
-| 插件系统 + 插件市场 + 插件 UI 渲染协议 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | ❌ |
+| 插件系统 + 插件市场 + 插件 UI 渲染协议 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | 🟡 插件协议已落地（本地目录发现 + 子进程执行，见 [plugin-protocol.md](plugin-protocol.md)）；市场与 UI 渲染协议未做 |
 | Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio、连接池） |
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ❌ 只支持环境变量声明 |
@@ -216,8 +216,8 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 19 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/备份无前端）、附件（仅知识库）等 |
-| ❌ 没有 | 37 | 插件生态与 UI 协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、本地模型、端、i18n、CLI… |
+| 🟡 部分 | 20 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/备份无前端）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）等 |
+| ❌ 没有 | 36 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
@@ -253,7 +253,8 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 插件系统 + 插件 UI 渲染协议（Octop 的 `octop_ui`）
+- 插件市场与 UI 渲染协议（Octop 的 `octop_ui`）——插件协议本身已落地
+  （见 [plugin-protocol.md](plugin-protocol.md)），剩下的是市场与前端渲染宿主
 - 技能包 / SkillHub 市场
 - 团队协作（host/member、任务分发）
 - 专家目录 / 人设 MBTI

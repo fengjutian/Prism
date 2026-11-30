@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,PolicyRule,Run,RunEvent,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -72,6 +72,10 @@ export const api={
  updateTool:(id:string,patch:{enabled?:boolean;description?:string})=>
   request<Tool>(`/tools/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
  agentTools:(agentId:string)=>request<Page<AgentTool>>(`/agents/${agentId}/tools`),
+
+ plugins:()=>request<Plugin[]>("/tools/plugins"),
+ registerPlugin:(name:string)=>
+  request<Tool>(`/tools/plugins/${encodeURIComponent(name)}/register`,{method:"POST"}),
 
  policyRules:(agentId:string)=>request<Page<PolicyRule>>(`/policy-rules?agent_id=${encodeURIComponent(agentId)}`),
  createPolicyRule:(data:{agent_id:string|null;tool_name:string;effect:"allow"|"deny";priority?:number})=>

@@ -179,10 +179,12 @@ class ToolCreate(BaseModel):
     input_schema: dict[str, Any] = Field(default_factory=_empty_object_schema)
     permissions: list[str] = Field(default_factory=list, max_length=20)
     timeout_seconds: float = Field(default=10.0, gt=0, le=60)
-    execution_type: Literal["builtin", "mcp", "executor"] = "builtin"
+    execution_type: Literal["builtin", "mcp", "executor", "plugin"] = "builtin"
     # execution_type=mcp 时形如 {"server": "echo", "tool": "echo"}；
     # execution_type=executor 时形如 {"runtime": "shell", "image": "python:3.12-slim"}，
-    # 命令必须来自调用参数（config 里不允许携带命令）。
+    # 命令必须来自调用参数（config 里不允许携带命令）；
+    # execution_type=plugin 时形如 {"plugin": "word_count"}——只有插件名，
+    # 插件的位置与命令行由运维放在插件目录里，接口不碰。
     config: dict[str, Any] | None = None
     enabled: bool = True
     # 声明该工具没有副作用；ask / plan 模式下只有只读工具对模型可见
@@ -223,6 +225,20 @@ class McpSyncResult(BaseModel):
     server: str
     registered: list[ToolRead] = Field(default_factory=list)
     skipped: list[str] = Field(default_factory=list)
+
+
+class PluginRead(BaseModel):
+    """一个已发现的插件。`installed` 表示本租户是否已经把它注册成工具。"""
+
+    name: str
+    description: str
+    version: str
+    input_schema: dict[str, Any]
+    permissions: list[str]
+    timeout_seconds: float
+    read_only: bool
+    requires_approval: bool
+    installed: bool = False
 
 
 class PolicyRuleCreate(BaseModel):
@@ -270,12 +286,14 @@ class ToolInvokeResponse(BaseModel):
     run_id: str
     invocation_id: str
     tool_name: str
-    status: str  # succeeded | denied | failed
+    status: str  # succeeded | denied | failed | pending_approval
     allowed: bool
     reason: str
     result: dict[str, Any] | None = None
     error_code: str | None = None
     error_message: str | None = None
+    # status=pending_approval 时给出待审批记录的 id，其余情况为 null
+    approval_id: str | None = None
     # 只有 executor 工具会产生；按路径排序
     artifacts: list[ToolArtifactRead] = Field(default_factory=list)
 

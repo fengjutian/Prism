@@ -37,6 +37,9 @@ class ErrorCode:
     EXECUTOR_ERROR = "executor_error"
     ARTIFACT_NOT_FOUND = "artifact_not_found"
 
+    # ---- 插件化工具协议 ----
+    PLUGIN_ERROR = "plugin_error"
+
 
 class AppError(Exception):
     """可安全返回给客户端业务错误。"""

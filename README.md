@@ -213,12 +213,64 @@ curl -X POST localhost:8000/api/v1/policy-rules -H "Authorization: Bearer $API_K
 
 - 策略裁决：priority 大者优先 → agent 专属优先于全局 → 同层 deny 优先于 allow。
 - **注册 ≠ 有执行能力**：内建白名单（`echo`、`current_time`）可直接执行；
-  `executor` 需要 Docker 与执行器（默认关闭），`mcp` 需要运维声明服务器。
+  `executor` 需要 Docker 与执行器（默认关闭），`mcp` 需要运维声明服务器，
+  `plugin` 需要运维把插件放进插件目录。
 - 每次调用都落 `ToolInvocation` 与 `AuditLog`（审计只记参数键名，不记参数值）。
 - 模型只能提出调用请求：Agent Loop 里只会把**已放行**的工具告诉模型，
   被拒绝的结果会连同原因回灌给模型，最多 `MAX_TOOL_ITERATIONS`（默认 4）轮。
 
 接口与状态码见 [docs/api-contract.md](docs/api-contract.md)。
+
+## 插件（本地插件目录）
+
+工具的实现不必写死在代码里。插件是**服务端插件目录**下的一个子目录，
+每个子目录放一份 `plugin.json` 清单和它的实现：
+
+```text
+backend/plugins/
+  word_count/
+    plugin.json
+    main.py
+```
+
+清单声明工具名、描述、JSON Schema 与权限；平台**自动发现**目录里的插件，
+管理员在「工具」面板点「装上」把它注册进当前租户。
+
+```bash
+# 列出已发现的插件（installed 表示本租户是否已注册）
+curl -H "Authorization: Bearer $API_KEY" localhost:8000/api/v1/tools/plugins
+
+# 注册进当前租户
+curl -X POST -H "Authorization: Bearer $API_KEY" \
+  localhost:8000/api/v1/tools/plugins/word_count/register
+```
+
+调用协议很简单：stdin 收一行 JSON，stdout 回一行 JSON。
+
+```json
+// 写入插件 stdin
+{"arguments": {"text": "你好"}}
+```
+
+```json
+// 插件 stdout
+{"ok": true, "result": {"chars": 2, "lines": 1, "words": 1}}
+```
+
+要点：
+
+- **插件目录只能由运维放东西，平台没有"上传插件"的接口。** 这和 MCP 是同一条线：
+  一条 `command` 就是一次任意进程启动，能通过 API 写入命令行就等于把任意代码执行
+  交出去。数据库里只存插件名（`config={"plugin": "word_count"}`）。
+- **插件不享受任何治理豁免**：注册后仍是普通工具，照旧走
+  `Schema → 策略（默认拒绝）→ 审计 → 执行`。
+- 插件以**子进程**运行，隔离级别是进程隔离（不是容器隔离）；崩溃不影响主进程，
+  但仍以宿主用户身份运行。需要更强隔离用 `executor`。
+- 插件进程**拿不到主进程的环境变量**，因此碰不到数据库连接串与模型密钥。
+- 插件发现是**每次现扫目录**，改了插件文件下一次调用就生效；
+  但已注册的工具不会自动更新，改了清单要重新注册。
+
+完整说明见 [docs/features/plugin-protocol.md](docs/features/plugin-protocol.md)。
 
 ## 运行记录与事件流
 

@@ -189,6 +189,10 @@ class ToolGateway:
                     "argument_keys": sorted(arguments),
                 },
             )
+            # 这里必须自己提交：另外三条出口（拒绝 / 失败 / 成功）都提交了，
+            # 只有挂起这条不提交的话，走「直接调用工具」接口时审批记录会随
+            # 会话关闭一起回滚——调用方拿到 pending_approval 却再也找不到它。
+            self._db.commit()
             return ToolCallOutcome(
                 invocation_id=invocation.id,
                 tool_name=tool_name,

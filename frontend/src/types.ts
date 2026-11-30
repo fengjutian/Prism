@@ -28,6 +28,16 @@ export interface AgentTool {
  enabled:boolean; allowed:boolean; reason:string;
 }
 
+/** 插件目录里已发现的一个插件。 */
+export interface Plugin {
+ name:string; description:string; version:string;
+ input_schema:Record<string,unknown>;
+ permissions:string[]; timeout_seconds:number;
+ read_only:boolean; requires_approval:boolean;
+ /** 本租户是否已经把它注册成工具。 */
+ installed:boolean;
+}
+
 export interface PolicyRule {
  id:string; agent_id:string|null; tool_name:string;
  effect:"allow"|"deny"|string; priority:number; enabled:boolean;
