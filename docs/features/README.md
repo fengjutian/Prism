@@ -11,7 +11,7 @@
 | 定时任务 cron | ✅ 已实现 | [cron.md](cron.md) | `b99d2b2` |
 | 人工审批 HITL | ✅ 已实现 | [hitl.md](hitl.md) | `e5bf6e3` |
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](context-summary.md) | `072c456` |
-| 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | 本次提交 |
+| 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `94791c7` |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](long-term-memory.md) | `0156a28` |
 | 子代理 | ✅ 已实现 | [subagents.md](subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
