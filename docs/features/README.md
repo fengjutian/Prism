@@ -18,7 +18,8 @@
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](artifact-center.md) | `a05a5bf` |
-| 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | 本次提交 |
+| 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | `ebe05ea` |
+| 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | 本次提交 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -42,6 +43,7 @@
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/panels.tsx` |
 | 用量报表 | 总量、时间序列、维度分解、前端界面 | `services/usage.py`、`api/usage_routes.py` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
+| 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/tenants.py` |
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |

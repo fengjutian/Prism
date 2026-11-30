@@ -102,6 +102,17 @@ class ConversationUpdate(BaseModel):
         return self
 
 
+class ConversationForkRequest(BaseModel):
+    # 不传表示整段分叉；传入则复制到这条消息为止（含）
+    up_to_message_id: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class ConversationForkResult(BaseModel):
+    conversation: "ConversationRead"
+    messages: int
+
+
 class ConversationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

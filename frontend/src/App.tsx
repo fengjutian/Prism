@@ -63,6 +63,18 @@ export default function App(){
  }
 
  /** 切换会话模式：写回服务端，保证刷新后仍是同一模式。 */
+ /** 从当前会话整段分叉出一个新分支，用于试另一条走法。 */
+ async function forkCurrent(){
+  if(!conversation) return;
+  try{
+   const result = await api.forkConversation(conversation.id);
+   const page = await api.conversations(conversation.agent_id);
+   setConversations(page.items);
+   await openConversation(result.conversation);
+   setNotice(`已分叉出「${result.conversation.title}」，复制了 ${result.messages} 条消息`);
+  }catch(err){handleError(err);}
+ }
+
  async function changeMode(mode:"ask"|"plan"|"craft"){
   if(!conversation||conversation.mode===mode) return;
   try{
@@ -276,6 +288,7 @@ export default function App(){
       : <>
          <div className="chat-head">
           <div><b>{conversation.title}</b><small>{activeAgent?.name} · {activeAgent?.model}</small></div>
+          <button className="ghost" onClick={forkCurrent} title="复制整个会话到新分支">分叉</button>
           <div className="mode-switch" title="Ask 只读问答 · Plan 先出计划 · Craft 直接执行">
            {(["ask","plan","craft"] as const).map(item=>(
             <button key={item} className={conversation.mode===item?"active":""}

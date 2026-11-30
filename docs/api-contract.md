@@ -209,6 +209,10 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
 - `PATCH /conversations/{conversation_id}`：改标题或模式，body `{ "title"?, "mode"? }`；
   显式传 `null` 返回 422。
+- `POST /conversations/{id}/fork`：分叉会话，body `{ up_to_message_id?, title? }`。
+  不传切点即整段复制；传入则复制到该消息为止（含）。返回
+  `{ conversation, messages }`。切点必须属于该会话（否则 404），上限 5000 条消息（422）。
+  整段分叉继承摘要，部分分叉清零摘要。
 - `GET /conversations/{conversation_id}/messages`：消息历史（分页），按时间正序。
 - `POST /conversations/{conversation_id}/messages`：发送消息，body `{ "content": "...", "mode": "ask" }`。
   `mode` 是**本轮**覆盖，不改写会话上的模式。

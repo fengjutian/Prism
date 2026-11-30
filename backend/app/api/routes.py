@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_principal, require_permission
+from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.api.sse import sse_event
 from app.core.config import settings
@@ -22,6 +22,8 @@ from app.schemas.dto import (
     AgentUpdate,
     ApprovalPending,
     ConversationCreate,
+    ConversationForkRequest,
+    ConversationForkResult,
     ConversationRead,
     ConversationUpdate,
     ErrorEnvelope,
@@ -32,6 +34,8 @@ from app.schemas.dto import (
 )
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired
+from app.services.audit import AuditService
+from app.services.conversation_fork import fork_conversation
 from app.services.conversation_modes import normalize_mode
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
@@ -151,6 +155,39 @@ def create_conversation(
     db.commit()
     db.refresh(item)
     return item
+
+
+@router.post(
+    "/conversations/{conversation_id}/fork",
+    response_model=ConversationForkResult,
+    status_code=status.HTTP_201_CREATED,
+    responses=_NOT_FOUND,
+)
+def fork_conversation_route(
+    conversation_id: str,
+    payload: ConversationForkRequest,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """把会话复制成分支：可从某条消息处切开，试另一条走法而不破坏原会话。"""
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    fork, count = fork_conversation(
+        db,
+        conversation,
+        up_to_message_id=payload.up_to_message_id,
+        title=payload.title,
+    )
+    AuditService(db).record(
+        action="conversation.fork",
+        actor=principal_actor(principal),
+        resource=f"conversation:{fork.id}",
+        decision="allow",
+        reason="分叉会话",
+        detail={"source": conversation.id, "messages": count},
+    )
+    db.commit()
+    db.refresh(fork)
+    return ConversationForkResult(conversation=fork, messages=count)
 
 
 @router.patch(
