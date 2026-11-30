@@ -22,7 +22,7 @@
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
 | 用量报表 xlsx 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `f575634` |
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
-| 审计视图 | ✅ 已实现 | [audit-view.md](audit-view.md) | 本次提交 |
+| 审计视图 | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `17f425b` |
