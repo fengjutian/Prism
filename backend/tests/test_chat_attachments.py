@@ -281,6 +281,76 @@ def test_attachment_text_is_not_truncated_when_it_fits(client, conversation, mon
     assert "短文本" in content
 
 
+def test_attachment_cannot_be_reused_in_another_message(client, conversation):
+    """一个附件只属于一条消息。
+
+    复用的话，「附件卡片」挂在旧消息上、附件正文却出现在新消息里——
+    两边对不上。要再用一次，重新上传。
+    """
+    attachment = _upload_text(client, conversation["id"], "once.txt", "只该用一次")
+    first = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "一", "attachment_ids": [attachment["id"]]},
+    )
+    assert first.status_code == 200
+
+    second = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "二", "attachment_ids": [attachment["id"]]},
+    )
+    assert second.status_code == 422
+    assert "已被其它消息使用" in second.json()["error"]["message"]
+
+
+def test_unused_attachment_can_be_deleted(client, conversation):
+    attachment = _upload_text(client, conversation["id"], "wrong.txt", "传错了")
+
+    response = client.delete(
+        f"/api/v1/conversations/{conversation['id']}/attachments/{attachment['id']}"
+    )
+    assert response.status_code == 204, response.text
+    page = client.get(f"/api/v1/conversations/{conversation['id']}/attachments").json()
+    assert page["total"] == 0
+
+
+def test_referenced_attachment_cannot_be_deleted(client, conversation):
+    """已被引用的删不得：那条消息的正文里已经有附件内容了。"""
+    attachment = _upload_text(client, conversation["id"], "used.txt", "用过了")
+    client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "hi", "attachment_ids": [attachment["id"]]},
+    )
+
+    response = client.delete(
+        f"/api/v1/conversations/{conversation['id']}/attachments/{attachment['id']}"
+    )
+    assert response.status_code == 409
+    page = client.get(f"/api/v1/conversations/{conversation['id']}/attachments").json()
+    assert page["total"] == 1
+
+
+def test_delete_unknown_attachment_returns_404(client, conversation):
+    response = client.delete(
+        f"/api/v1/conversations/{conversation['id']}/attachments/no-such-id"
+    )
+    assert response.status_code == 404
+
+
+def test_delete_attachment_of_another_conversation_returns_404(client, conversation, agent):
+    other = client.post(
+        f"/api/v1/agents/{agent['id']}/conversations", json={"title": "另一个会话"}
+    ).json()
+    attachment = _upload_text(client, other["id"], "x.txt", "别的会话的")
+
+    response = client.delete(
+        f"/api/v1/conversations/{conversation['id']}/attachments/{attachment['id']}"
+    )
+    assert response.status_code == 404
+    # 别的会话里那个还在
+    still = client.get(f"/api/v1/conversations/{other['id']}/attachments").json()
+    assert still["total"] == 1
+
+
 # ---------------------------------------------------------------------------
 # 纯函数层
 # ---------------------------------------------------------------------------

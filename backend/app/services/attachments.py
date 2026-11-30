@@ -81,6 +81,10 @@ def load_attachments(
     """按 id 取附件；必须属于这个会话（租户隔离由 ORM 层兜底）。
 
     找不到就报错，不静默丢弃——静默丢弃会让"文件没生效"变成一句没人查的谜。
+
+    已经被别的消息用过的附件也不给复用：一个附件只属于一条消息。
+    复用的话，"附件卡片"会挂在旧消息上，而附件正文又出现在新消息里——
+    两边对不上。要再用一次，重新上传（会得到新的附件 id）。
     """
     if not attachment_ids:
         return []
@@ -104,6 +108,14 @@ def load_attachments(
             ErrorCode.NOT_FOUND,
             f"附件不存在或不属于该会话：{', '.join(missing)}",
             status_code=404,
+        )
+    used = [row.filename for row in rows if row.message_id is not None]
+    if used:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"附件已被其它消息使用，不能重复引用：{', '.join(used)}；"
+            "请重新上传后再发",
+            status_code=422,
         )
     # 按调用方给的顺序返回
     order = {value: index for index, value in enumerate(wanted)}

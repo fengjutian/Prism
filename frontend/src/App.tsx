@@ -133,6 +133,15 @@ export default function App(){
   }catch(err){handleError(err);}
  }
 
+ /** 撤掉一个待发附件：服务端那份记录也要删掉，否则会留下没人引用的孤儿行。 */
+ async function removePendingFile(file:MessageAttachment){
+  if(!conversation) return;
+  try{
+   await api.deleteAttachment(conversation.id,file.id);
+   setPendingFiles(old=>old.filter(item=>item.id!==file.id));
+  }catch(err){handleError(err);}
+ }
+
  /** 选文件后立刻上传：服务端解析成纯文本并登记，发消息时只带 id。 */
  async function uploadFiles(files:FileList|null){
   if(!files?.length||!conversation) return;
@@ -367,7 +376,7 @@ export default function App(){
            {pendingFiles.map(file=><span key={file.id} className="chip"
             title={`${file.filename} · ${file.chars} 字符`}>📎 {file.filename}
             <button className="link" aria-label={`移除 ${file.filename}`}
-             onClick={()=>setPendingFiles(old=>old.filter(item=>item.id!==file.id))}>×</button>
+             onClick={()=>removePendingFile(file)}>×</button>
            </span>)}
           </div>}
           <textarea value={input} onChange={e=>setInput(e.target.value)}

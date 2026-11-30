@@ -313,6 +313,45 @@ def list_conversation_attachments(
     )
 
 
+@router.delete(
+    "/conversations/{conversation_id}/attachments/{attachment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **_NOT_FOUND,
+        409: {"model": ErrorEnvelope, "description": "附件已被消息引用"},
+    },
+)
+def delete_conversation_attachment(
+    conversation_id: str,
+    attachment_id: str,
+    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """删掉一个还没被任何消息引用的附件（传错了文件时能撤）。
+
+    已经被引用的不给删：那条消息的正文里已经包含附件内容，删掉记录只会
+    让「消息里有附件、附件列表里没有」对不上。要清掉就删那条消息。
+    """
+    get_or_404(db, Conversation, conversation_id, "Conversation")
+    attachment = db.scalar(
+        select(MessageAttachment).where(
+            MessageAttachment.conversation_id == conversation_id,
+            MessageAttachment.id == attachment_id,
+        )
+    )
+    if attachment is None:
+        raise AppError(ErrorCode.NOT_FOUND, "附件不存在", status_code=404)
+    if attachment.message_id is not None:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            "附件已被消息引用，不能删除",
+            status_code=409,
+        )
+    db.delete(attachment)
+    db.commit()
+    return None
+
+
 def _compose_user_content(
     db: Session, conversation_id: str, payload: MessageCreate
 ) -> str:

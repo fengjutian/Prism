@@ -57,6 +57,9 @@ export const api={
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
  attachments:(id:string)=>request<Page<MessageAttachment>>(`/conversations/${id}/attachments`),
+ /** 删掉一个还没被消息引用的附件（已被引用的服务端返回 409）。 */
+ deleteAttachment:(conversationId:string,attachmentId:string)=>
+  request<void>(`/conversations/${conversationId}/attachments/${encodeURIComponent(attachmentId)}`,{method:"DELETE"}),
  /** 上传聊天附件：multipart，服务端解析成纯文本后登记，返回附件 id 供发消息时引用。 */
  uploadAttachment:async (conversationId:string,file:File)=>{
   const key = keyStore.get();

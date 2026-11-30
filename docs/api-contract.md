@@ -244,8 +244,12 @@ Authorization: Bearer oak_xxxxxxxx
   - 服务端未装 `python-multipart` → 501。
 - `GET /conversations/{conversation_id}/attachments`：会话的附件列表（分页）。
   `message_id` 为空表示还没被任何消息引用。
+- `DELETE /conversations/{conversation_id}/attachments/{attachment_id}`：删掉一个
+  还没被任何消息引用的附件，返回 204。已被引用 → 409（那条消息的正文里已经
+  包含附件内容，删记录只会让两边对不上）；不存在 → 404。
 
 附件 id 不存在、或不属于该会话/该租户，一律 404——不静默丢弃。
+同一个附件被第二条消息引用 → 422（一个附件只属于一条消息，要再用请重新上传）。
 详见 [chat-attachments.md](features/chat-attachments.md)。
 
 ### 会话模式
