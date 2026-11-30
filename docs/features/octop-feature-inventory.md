@@ -136,15 +136,15 @@
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ❌ |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ❌ |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
-| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | ❌ |
-| Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | ❌ |
+| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用已实现（见 [local-model-ollama.md](local-model-ollama.md)）；ONNX 推理与模型下载管理未做 |
+| Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | 🟡 只做调用（NDJSON + 工具调用），模型下载/目录管理未做 |
 
 ## 8. 网关与多渠道
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE |
-| IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | ❌ |
+| IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | 🟡 通用 webhook 通道已实现（见 [webhook-channel.md](webhook-channel.md)）；各平台签名与事件适配未做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
 | 斜杠命令 | `gateway/slash`、`api/routers/slash` | ❌ |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
@@ -216,8 +216,8 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 16 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/备份无前端）、附件（仅知识库）等 |
-| ❌ 没有 | 40 | 插件生态与 UI 协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、本地模型、端、i18n、CLI… |
+| 🟡 部分 | 19 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（用量/备份无前端）、附件（仅知识库）等 |
+| ❌ 没有 | 37 | 插件生态与 UI 协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、本地模型、端、i18n、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

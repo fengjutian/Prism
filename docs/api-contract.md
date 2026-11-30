@@ -64,6 +64,14 @@ Authorization: Bearer oak_xxxxxxxx
 且要求查询与块至少共享一个词面特征——本地哈希向量在短文本上的随机相似度足以
 把无关内容排进结果，门控是必需的。模型侧通过内置工具 `knowledge_search` 使用。
 
+### 渠道（webhook）
+
+- `POST /channels/webhook/messages`：外部系统把消息发进来并同步拿回回复，body
+  `{ agent_id, text, external_user_id, channel?, conversation_id? }`，返回
+  `{ conversation_id, run_id, reply }`。
+  同一个 `external_user_id` 在同一个渠道里始终复用同一个会话（`channel_links` 唯一约束）；
+  传入 `conversation_id` 可跳过绑定。需要 `write:agents`，计入每日运行配额。
+  平台签名、主动推送、机器人创建器未实现。
 ### 备份与恢复
 
 - `GET /backup/export`：导出租户数据，返回 JSON 附件（含 `agents` / `skills` /
