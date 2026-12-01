@@ -512,6 +512,22 @@ def _host_header(host: str, port: int) -> str:
     return f"{host}:{port}"
 
 
+def _hop_by_hop_names(headers: Sequence[tuple[str, str]]) -> set[str]:
+    """收集要剔除的 hop-by-hop 头名。
+
+    除了固定的 hop-by-hop 集合，还包含 ``Connection`` 头里显式点名的头
+    （RFC 9110 §7.6.1）。
+    """
+    names = set(HOP_BY_HOP_HEADERS)
+    for name, value in headers:
+        if name.lower() == "connection":
+            for token in value.split(","):
+                token = token.strip().lower()
+                if token and token not in ("close", "keep-alive"):
+                    names.add(token)
+    return names
+
+
 def _build_upstream_head(
     method: str,
     version: str,
@@ -524,10 +540,11 @@ def _build_upstream_head(
 
     ``Proxy-Authorization`` 一定被剔除，避免把代理凭据泄给目标服务器。
     """
+    drop = _hop_by_hop_names(headers)
     lines = [f"{method} {path} {version}"]
     has_host = False
     for name, value in headers:
-        if name.lower() in HOP_BY_HOP_HEADERS:
+        if name.lower() in drop:
             continue
         if name.lower() == "host":
             has_host = True
