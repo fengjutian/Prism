@@ -171,21 +171,15 @@ def _parse_rule(entry: str) -> AllowRule | None:
 
 
 def _parse_cidr_rule(entry: str) -> AllowRule | None:
-    """解析 CIDR 规则，兼容 ``10.0.0.0/8`` 与 ``10.0.0.0/8:8080`` 两种写法。"""
+    """解析 CIDR 规则。
+
+    冻结契约里「端口」只跟在主机名规则后面，因此这里不解析 ``10.0.0.0/8:8080``：
+    CIDR 规则的端口一律由 ``EXECUTOR_EGRESS_ALLOWED_PORTS`` 决定。
+    """
     try:
         network = ipaddress.ip_network(entry, strict=False)
     except ValueError:
-        head, sep, tail = entry.rpartition(":")
-        if not sep or not tail.isdigit() or not head:
-            return None
-        port = int(tail)
-        if not 1 <= port <= 65535:
-            return None
-        try:
-            network = ipaddress.ip_network(head, strict=False)
-        except ValueError:
-            return None
-        return AllowRule(kind="cidr", network=network, port=port)
+        return None
     return AllowRule(kind="cidr", network=network)
 
 
@@ -306,11 +300,34 @@ def _rule_port_ok(rule: AllowRule, port: int, allowed_ports: Iterable[int]) -> b
     return port in allowed_ports
 
 
+def _coerce_rules(rules: Sequence[AllowRule] | Sequence[str] | str) -> list[AllowRule]:
+    """把规则参数统一成 ``AllowRule`` 列表。
+
+    允许直接传原始白名单字符串（单条或逗号分隔），方便调用方少写一步解析。
+    """
+    if isinstance(rules, str):
+        return parse_allowlist(rules)
+    result: list[AllowRule] = []
+    for item in rules:
+        if isinstance(item, AllowRule):
+            result.append(item)
+        else:
+            result.extend(parse_allowlist(str(item)))
+    return result
+
+
+def _coerce_ports(allowed_ports: Iterable[int] | str) -> frozenset[int]:
+    """把端口参数统一成 ``frozenset[int]``。"""
+    if isinstance(allowed_ports, str):
+        return parse_allowed_ports(allowed_ports)
+    return frozenset(int(port) for port in allowed_ports)
+
+
 def evaluate_target(
     host: str,
     port: int,
-    rules: Sequence[AllowRule],
-    allowed_ports: Iterable[int],
+    rules: Sequence[AllowRule] | Sequence[str] | str,
+    allowed_ports: Iterable[int] | str,
     resolved_ips: Sequence[str] | None = None,
 ) -> Decision:
     """判定一个目标是否放行，并返回**已授权**的目标 IP 列表。
@@ -319,37 +336,50 @@ def evaluate_target(
 
     1. 规范化主机名；
     2. 解析出的 IP 里若有落在私有 / 环回 / 链路本地 / 组播 / 保留段的，
-       只有被某条 CIDR 规则显式覆盖时才可用；一个可用 IP 都没有则拒绝；
+       必须被某条**端口也匹配**的 CIDR 规则显式覆盖才可用；出现无法显式放行的
+       内部 IP 时整体拒绝（fail closed），避免 DNS 把流量引到内网；
     3. 主机名规则（精确 / 后缀）与 CIDR 规则逐条匹配，端口也要匹配；
-    4. 命中即放行，返回可用于连接的 IP 列表。
+    4. 命中即放行，返回可用于连接的 IP 列表（代理只连这些 IP，不做二次解析）。
     """
     normalized = _normalize_host(host)
     if not normalized:
         return Decision(False, "invalid-host")
 
+    parsed_rules = _coerce_rules(rules)
+    ports = _coerce_ports(allowed_ports)
+
     if resolved_ips is None:
         ips = [normalized] if _is_ip_literal(normalized) else []
     else:
         ips = list(resolved_ips)
+    if resolved_ips is not None and not ips:
+        # 调用方明确给了「解析结果为空」→ 解析失败，拒绝
+        return Decision(False, "no-resolved-ip")
 
-    cidr_rules = [rule for rule in rules if rule.kind == "cidr" and rule.network is not None]
+    cidr_rules = [rule for rule in parsed_rules if rule.kind == "cidr" and rule.network is not None]
     permitted: list[str] = []
+    public_ips: list[str] = []
     for ip in ips:
         if not is_internal_ip(ip):
             permitted.append(ip)
-        elif any(_ip_in_network(ip, rule.network) for rule in cidr_rules):
-            # 私有地址被显式 CIDR 规则放行
+            public_ips.append(ip)
+            continue
+        # 内部 IP 只有被「端口也匹配」的 CIDR 规则显式覆盖时才可用
+        if any(
+            _ip_in_network(ip, rule.network) and _rule_port_ok(rule, port, ports)
+            for rule in cidr_rules
+        ):
             permitted.append(ip)
     if ips and not permitted:
         return Decision(False, "internal-address")
 
     authorized = False
     targets: list[str] = []
-    for rule in rules:
+    for rule in parsed_rules:
         if rule.kind == "cidr":
             if rule.network is None:
                 continue
-            if not _rule_port_ok(rule, port, allowed_ports):
+            if not _rule_port_ok(rule, port, ports):
                 continue
             matched = [ip for ip in permitted if _ip_in_network(ip, rule.network)]
             if not matched:
@@ -359,10 +389,11 @@ def evaluate_target(
             continue
         if not _rule_host_matches(rule, normalized):
             continue
-        if not _rule_port_ok(rule, port, allowed_ports):
+        if not _rule_port_ok(rule, port, ports):
             continue
         authorized = True
-        targets.extend(permitted)
+        # 主机名规则只授权解析到的公网 IP：DNS 把域名指到内网时不能借主机名规则放行
+        targets.extend(public_ips)
 
     if not authorized:
         return Decision(False, "not-allowed")
@@ -376,11 +407,15 @@ def evaluate_target(
 def is_allowed(
     host: str,
     port: int,
-    rules: Sequence[AllowRule],
-    allowed_ports: Iterable[int],
+    rules: Sequence[AllowRule] | Sequence[str] | str,
+    allowed_ports: Iterable[int] | str,
     resolved_ips: Sequence[str] | None = None,
 ) -> bool:
-    """判定目标是否放行（``evaluate_target`` 的布尔封装，便于单测）。"""
+    """判定目标是否放行（``evaluate_target`` 的布尔封装，便于单测）。
+
+    ``rules`` 可以是 :class:`AllowRule` 列表，也可以直接是白名单字符串；
+    ``allowed_ports`` 可以是端口集合，也可以是 ``"80,443"`` 这样的字符串。
+    """
     return evaluate_target(host, port, rules, allowed_ports, resolved_ips).allowed
 
 

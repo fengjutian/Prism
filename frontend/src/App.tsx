@@ -21,6 +21,8 @@ const OrgPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default
 const MemoryPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.MemoryPage})));
 const KnowledgePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.KnowledgePage})));
 const ArtifactsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ArtifactsPage})));
+const AgentsPage=lazy(()=>import("./pages/AgentsPage").then((module)=>({default:module.AgentsPage})));
+const ApiKeysPage=lazy(()=>import("./pages/ApiKeysPage").then((module)=>({default:module.ApiKeysPage})));
 
 /** 需要登录的壳：先取身份，再取 Agent 列表，失败按 401 送回登录页。 */
 function ProtectedLayout() {
@@ -77,6 +79,8 @@ function AppRoutes() {
           <Route path="skills" element={<SkillsPage/>}/>
           <Route path="memory" element={<MemoryPage/>}/>
           <Route path="artifacts" element={<ArtifactsPage/>}/>
+          <Route path="agents" element={<AgentsPage/>}/>
+          <Route path="keys" element={<ApiKeysPage/>}/>
           <Route path="tools" element={<ToolsPage/>}/>
           <Route path="runs" element={<RunsPage/>}/>
           <Route path="cron" element={<CronPage/>}/>

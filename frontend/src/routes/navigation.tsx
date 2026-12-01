@@ -1,7 +1,7 @@
 import {
   AuditOutlined, BarChartOutlined, BulbOutlined, ClockCircleOutlined, CommentOutlined,
-  DatabaseOutlined, InboxOutlined, PlayCircleOutlined, SearchOutlined, TeamOutlined,
-  ThunderboltOutlined, ToolOutlined,
+  DatabaseOutlined, InboxOutlined, KeyOutlined, PlayCircleOutlined, RobotOutlined,
+  SearchOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined,
 } from "@ant-design/icons";
 import type {ReactNode} from "react";
 
@@ -28,12 +28,14 @@ export const navigation: NavGroup[] = [
     {id: "artifacts", label: "产物", title: "产物", icon: <InboxOutlined/>},
   ]},
   {label: "管理", items: [
+    {id: "agents", label: "Agent 管理", title: "Agent 管理", icon: <RobotOutlined/>},
     {id: "tools", label: "工具", title: "工具与策略", icon: <ToolOutlined/>},
     {id: "runs", label: "运行", title: "运行与审计", icon: <PlayCircleOutlined/>},
     {id: "cron", label: "定时", title: "定时任务", icon: <ClockCircleOutlined/>},
     {id: "approvals", label: "审批", title: "人工审批", icon: <AuditOutlined/>},
     {id: "usage", label: "用量", title: "用量", icon: <BarChartOutlined/>},
     {id: "org", label: "组织", title: "组织与成员", icon: <TeamOutlined/>},
+    {id: "keys", label: "API 密钥", title: "API 密钥", icon: <KeyOutlined/>},
   ]},
 ];
 

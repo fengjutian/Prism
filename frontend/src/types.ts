@@ -1,5 +1,7 @@
 export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; created_at:string; updated_at:string }
 export interface Skill { id:string; name:string; description:string; enabled:boolean }
+/** 密钥列表项：明文只在创建响应里出现一次。 */
+export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null }
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 

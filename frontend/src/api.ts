@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,ApiKeyRow,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -75,6 +75,15 @@ export const api={
  }),
  agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
  createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string})=>
+  request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
+ apiKeys:(offset=0,limit=100)=>request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
+ createApiKey:(data:{name:string;role:string})=>request<ApiKeyRow&{api_key:string}>("/api-keys",{
+  method:"POST",body:JSON.stringify(data),
+ }),
+ setApiKeyEnabled:(id:string,enabled:boolean)=>request<ApiKeyRow>(`/api-keys/${encodeURIComponent(id)}`,{
+  method:"PATCH",body:JSON.stringify({enabled}),
+ }),
  skills:(offset:number,limit:number)=>request<Page<Skill>>(`/skills?offset=${offset}&limit=${limit}`),
  setSkillEnabled:(id:string,enabled:boolean)=>request<Skill>(`/skills/${encodeURIComponent(id)}`,{
   method:"PATCH",body:JSON.stringify({enabled}),
