@@ -112,13 +112,13 @@ Agent 能通过工具检索。它**只约束模型侧**——租户成员在界�
 
 | 关注点 | 位置 |
 |---|---|
-| 切块 | `backend/app/services/chunking.py` |
-| 向量与余弦 | `backend/app/services/embeddings.py` |
-| 建库/导入/检索 | `backend/app/services/knowledge.py` |
+| 切块 | `backend/app/services/knowledge_base/chunking.py` |
+| 向量与余弦 | `backend/app/services/knowledge_base/embeddings.py` |
+| 建库/导入/检索 | `backend/app/services/knowledge_base/knowledge.py` |
 | 接口 | `backend/app/api/knowledge_routes.py` |
-| 工具接入 | `backend/app/services/tool_gateway.py`（`knowledge_search` 分支） |
+| 工具接入 | `backend/app/services/tooling/tool_gateway.py`（`knowledge_search` 分支） |
 | 模型 | `KnowledgeBase` / `KnowledgeDocument` / `KnowledgeChunk` |
-| 前端 | `frontend/src/panels.tsx` `KnowledgePanel`、`frontend/src/App.tsx` 的「知识库」视图 |
+| 前端 | `frontend/src/features/knowledge/KnowledgePanel.tsx` `KnowledgePanel`、`frontend/src/App.tsx` 的「知识库」视图 |
 
 ## 9. 测试
 

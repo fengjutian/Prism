@@ -36,7 +36,7 @@ from app.services.cron_scheduler import scheduler_loop
 from app.services.mcp_pool import get_mcp_pool
 from app.services.run_stream import get_run_hub
 from app.services.tenants import bootstrap_default_tenant
-from app.services.tool_offload import ensure_artifact_read_tool
+from app.services.tooling.tool_offload import ensure_artifact_read_tool
 
 logger = logging.getLogger(__name__)
 

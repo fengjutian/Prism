@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.services.model_capabilities import ModelCapabilities
+from app.core.model_capabilities import ModelCapabilities
 
 
 class McpServerConfig(BaseModel):

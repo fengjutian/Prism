@@ -27,16 +27,16 @@ from app.models.entities import ToolApproval, ToolInvocation, now_utc
 from app.services.approvals import APPROVAL_PENDING
 from app.services.artifacts import ArtifactStore
 from app.services.audit import AuditService, agent_actor
-from app.services.knowledge import KNOWLEDGE_TOOL_NAME
+from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.policy import PolicyEngine
 from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
-from app.services.tool_executor import execute_tool
-from app.services.tool_offload import (
+from app.services.tooling.tool_executor import execute_tool
+from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     ensure_artifact_read_tool,
     read_slice,
 )
-from app.services.tool_registry import ToolRegistry
+from app.services.tooling.tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +207,7 @@ class ToolGateway:
             if tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
                 from app.models.entities import KnowledgeBase
-                from app.services.knowledge import agent_allowed, search_chunks
+                from app.services.knowledge_base.knowledge import agent_allowed, search_chunks
 
                 base_id = str(arguments.get("knowledge_base_id") or "")
                 query = str(arguments.get("query") or "")

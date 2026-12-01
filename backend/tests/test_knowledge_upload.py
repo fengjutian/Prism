@@ -8,7 +8,7 @@ from docx import Document
 from openpyxl import Workbook
 
 from app.core.config import settings
-from app.services.parsing import extract_text
+from app.services.knowledge_base.parsing import extract_text
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
 
@@ -82,7 +82,7 @@ def test_extract_pdf_uses_pypdf(monkeypatch):
         def __init__(self, _data):
             self.pages = [FakePage("第一页内容"), FakePage("第二页内容")]
 
-    import app.services.parsing as parsing
+    import app.services.knowledge_base.parsing as parsing
 
     monkeypatch.setattr("pypdf.PdfReader", FakeReader)
     text = parsing.extract_text("doc.pdf", b"%PDF-1.4 fake")
@@ -99,7 +99,7 @@ def test_extract_pdf_without_text_raises(monkeypatch):
         def __init__(self, _data):
             self.pages = [FakePage()]
 
-    import app.services.parsing as parsing
+    import app.services.knowledge_base.parsing as parsing
     from app.core.errors import AppError
 
     monkeypatch.setattr("pypdf.PdfReader", FakeReader)

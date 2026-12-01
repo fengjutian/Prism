@@ -1,7 +1,7 @@
 """模型网关。
 
 Provider 只负责「输入消息 → 输出回复」，其中回复可能包含工具调用请求。
-注意：模型**只能提出**工具调用请求，是否执行由 app.services.tool_gateway 决定。
+注意：模型**只能提出**工具调用请求，是否执行由 app.services.tooling.tool_gateway 决定。
 
 流式设计：`stream()` 是唯一实现入口，`generate()` 只是把它收集成完整回复。
 这样非流式与流式共享同一套解析逻辑，不会出现两套行为不一致。
@@ -18,7 +18,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_connection import openai_connection
+from app.services.model_providers.model_connection import openai_connection
 
 logger = logging.getLogger(__name__)
 
@@ -360,7 +360,7 @@ def get_model_provider() -> ModelProvider:
         return OpenAICompatibleProvider()
     if settings.model_provider == "ollama":
         # 延迟导入：ollama_provider 依赖本模块的消息类型，顶层导入会成环
-        from app.services.ollama_provider import OllamaProvider
+        from app.services.model_providers.ollama_provider import OllamaProvider
 
         return OllamaProvider()
     return MockProvider()

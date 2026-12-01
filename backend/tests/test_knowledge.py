@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.services.chunking import chunk_text
-from app.services.embeddings import LocalHashEmbedding, cosine
+from app.services.knowledge_base.chunking import chunk_text
+from app.services.knowledge_base.embeddings import LocalHashEmbedding, cosine
 
 DOC = """
 预算管理的第一条原则是先冻结非必要支出。任何超过五万元的采购都需要财务复核。
@@ -208,7 +208,7 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
     ).json()
 
     from app.services import agent_runtime as agent_runtime_module
-    from app.services.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+    from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     class Scripted(ModelProvider):
         def __init__(self):
@@ -277,7 +277,7 @@ def test_knowledge_tool_without_base_returns_zero_hits(client, agent, monkeypatc
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
 
     from app.services import agent_runtime as agent_runtime_module
-    from app.services.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+    from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     class Scripted(ModelProvider):
         def __init__(self):
@@ -386,7 +386,7 @@ def test_patch_gate(client, agent):
 def _tool_can_search(client, agent, base_id: str, monkeypatch) -> bool:
     """跑一次工具调用，返回模型是否拿到了知识库内容。"""
     from app.services import agent_runtime as agent_runtime_module
-    from app.services.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+    from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     client.post(
         "/api/v1/tools",

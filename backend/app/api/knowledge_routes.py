@@ -25,7 +25,7 @@ from app.schemas.dto import (
     Page,
 )
 from app.services.audit import AuditService
-from app.services.knowledge import add_document, delete_document, search_chunks
+from app.services.knowledge_base.knowledge import add_document, delete_document, search_chunks
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

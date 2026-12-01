@@ -58,8 +58,8 @@ from app.services.audit_chain import verify_chain
 from app.services.mcp_client import McpError, McpStdioClient
 from app.services.plugins import discover_plugins, find_plugin
 from app.services.policy import PolicyEngine
-from app.services.tool_gateway import ToolGateway
-from app.services.tool_registry import ToolRegistry, assert_valid_schema
+from app.services.tooling.tool_gateway import ToolGateway
+from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
 
 logger = logging.getLogger(__name__)
 

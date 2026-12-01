@@ -3,7 +3,7 @@ import pytest
 
 from app.api import model_routes
 from app.core.config import settings
-from app.services.model_discovery import discover_models
+from app.services.model_providers.model_discovery import discover_models
 
 PATH = "/api/v1/models/discovery"
 

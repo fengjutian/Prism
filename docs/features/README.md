@@ -33,9 +33,9 @@
 |---|---|---|
 | 对话 | 会话/消息、会话模式三档 | `api/routes.py`、`services/conversation_modes.py` |
 | Agent | CRUD、技能绑定 | `api/routes.py`、`services/skills.py` |
-| 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tool_gateway.py`、`tool_executor.py` |
-| 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tool_offload.py`、`agent_runtime.py` |
-| 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tool_executor.py`、`services/artifacts.py`、`rust-executor/src/docker.rs`、`frontend/src/panels.tsx` |
+| 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tooling/tool_gateway.py`、`tool_executor.py` |
+| 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tooling/tool_offload.py`、`agent_runtime.py` |
+| 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/tool_executor.py`、`services/artifacts.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifacts/ArtifactPanel.tsx` |
 | MCP | stdio 客户端、连接池、串行化、空闲回收 | `services/mcp_client.py`、`mcp_pool.py` |
 | 运行 | 运行记录、事件流、SSE、断线续传 | `api/run_routes.py`、`services/run_stream.py` |
 | 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/cron_routes.py` |
@@ -43,13 +43,13 @@
 | 上下文压缩 | 历史摘要替代整条丢弃、增量摘要 | `services/summarizer.py`、`agent_runtime.py`、`context.py` |
 | 长期记忆 | 词法召回、按需注入、会话提炼 | `services/memory.py`、`api/memory_routes.py` |
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/subagents.py`、`tool_gateway.py` |
-| 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/panels.tsx` |
-| 用量报表 | 总量、时间序列、维度分解、前端界面 | `services/usage.py`、`api/usage_routes.py` |
+| 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge_base/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/features/knowledge/KnowledgePanel.tsx` |
+| 用量报表 | 总量、时间序列、维度分解、前端界面 | `services/usage_reporting/usage.py`、`api/usage_routes.py` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
-| 本地模型 | Ollama NDJSON 流与工具调用 | `services/ollama_provider.py` |
-| 插件协议 | 插件目录发现、子进程执行、租户级注册、治理链复用 | `services/plugins.py`、`api/tool_routes.py`、`frontend/src/panels.tsx` |
+| 本地模型 | Ollama NDJSON 流与工具调用 | `services/model_providers/ollama_provider.py` |
+| 插件协议 | 插件目录发现、子进程执行、租户级注册、治理链复用 | `services/plugins.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/tenants.py` |
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |

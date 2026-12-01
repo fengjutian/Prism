@@ -12,7 +12,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import PolicyRule
-from app.services.tool_offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"
 DENY = "deny"

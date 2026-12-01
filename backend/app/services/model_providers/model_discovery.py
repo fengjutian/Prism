@@ -5,7 +5,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_connection import openai_connection
+from app.services.model_providers.model_connection import openai_connection
 
 
 class _ModelEntry(BaseModel):

@@ -12,7 +12,7 @@ from app.db.session import SessionLocal
 from app.models.entities import Conversation
 from app.services.agent_runtime import AgentRuntime
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
-from app.services.model_gateway import ModelReply, StreamDone
+from app.services.model_providers.model_gateway import ModelReply, StreamDone
 
 
 class CapturingProvider:

@@ -20,7 +20,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_gateway import (
+from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
     StreamDone,

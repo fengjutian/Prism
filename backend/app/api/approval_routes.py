@@ -35,7 +35,7 @@ from app.services.approvals import (
 )
 from app.services.audit import AuditService
 from app.services.runs import STATUS_WAITING_APPROVAL
-from app.services.tool_gateway import ToolGateway
+from app.services.tooling.tool_gateway import ToolGateway
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

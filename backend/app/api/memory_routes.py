@@ -18,7 +18,7 @@ from app.models.entities import Agent, Conversation, Memory, Message
 from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
 from app.services.audit import AuditService
 from app.services.memory import distill_conversation
-from app.services.model_gateway import get_model_provider
+from app.services.model_providers.model_gateway import get_model_provider
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

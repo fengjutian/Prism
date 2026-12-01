@@ -55,7 +55,7 @@
 
 | 关注点 | 位置 |
 |---|---|
-| 审批门（网关层） | `backend/app/services/tool_gateway.py` |
+| 审批门（网关层） | `backend/app/services/tooling/tool_gateway.py` |
 | 暂停/续跑/检查点 | `backend/app/services/agent_runtime.py` |
 | 状态常量与异常 | `backend/app/services/approvals.py` |
 | 接口 | `backend/app/api/approval_routes.py` |

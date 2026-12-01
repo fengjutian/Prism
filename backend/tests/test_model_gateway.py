@@ -8,8 +8,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_capabilities import ModelCapabilities
-from app.services.model_gateway import MockProvider, OpenAICompatibleProvider
+from app.core.model_capabilities import ModelCapabilities
+from app.services.model_providers.model_gateway import MockProvider, OpenAICompatibleProvider
 
 
 def run(coro):

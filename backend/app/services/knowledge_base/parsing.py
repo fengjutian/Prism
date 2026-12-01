@@ -22,7 +22,7 @@ import logging
 import re
 
 from app.core.errors import AppError, ErrorCode
-from app.services.office_parsing import extract_office
+from app.services.knowledge_base.office_parsing import extract_office
 
 logger = logging.getLogger(__name__)
 

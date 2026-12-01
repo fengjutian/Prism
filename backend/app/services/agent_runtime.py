@@ -36,7 +36,7 @@ from app.services.context import (
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.memory import retrieve_block
-from app.services.model_gateway import (
+from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
     StreamDone,
@@ -53,8 +53,8 @@ from app.services.runs import (
 )
 from app.services.skills import compose_system_prompt
 from app.services.summarizer import summarize_history
-from app.services.tool_gateway import ToolCallOutcome, ToolGateway
-from app.services.tool_offload import (
+from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
+from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     artifact_read_spec,
     build_envelope,
@@ -62,7 +62,7 @@ from app.services.tool_offload import (
     serialize_result,
     should_offload,
 )
-from app.services.tool_registry import ToolRegistry
+from app.services.tooling.tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 

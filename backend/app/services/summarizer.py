@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 
 from app.services.context import ChatMessage
-from app.services.model_gateway import ModelProvider
+from app.services.model_providers.model_gateway import ModelProvider
 
 logger = logging.getLogger(__name__)
 

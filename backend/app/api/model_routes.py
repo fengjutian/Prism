@@ -3,7 +3,7 @@ from pydantic import BaseModel
 
 from app.api.deps import require_permission
 from app.core.security import WRITE_KEYS, Principal
-from app.services.model_discovery import discover_models
+from app.services.model_providers.model_discovery import discover_models
 
 router = APIRouter(prefix="/api/v1/models", tags=["models"])
 

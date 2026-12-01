@@ -29,10 +29,10 @@ prompt/completion tokens，再把字符数换成 token 数——接口形状不�
 时间分桶在 SQLite 与 PostgreSQL 上用的函数不同（`date` / `date_trunc`），
 时区处理也不同。放进 Python 聚合，两端行为一致，也才做得成
 「没有数据的那天也要出现在折线图上」这种展示逻辑（`_bucket_keys`，
-`backend/app/services/usage.py:87`）。
+`backend/app/services/usage_reporting/usage.py:87`）。
 
 代价是窗口内的运行要取出来在内存里算，因此窗口上限 `MAX_DAYS = 366`
-（`backend/app/services/usage.py:30`），且只取需要的几列，不加载整行实体。
+（`backend/app/services/usage_reporting/usage.py:30`），且只取需要的几列，不加载整行实体。
 
 ## 4. 三个维度
 
@@ -72,10 +72,10 @@ prompt/completion tokens，再把字符数换成 token 数——接口形状不�
 
 | 关注点 | 位置 |
 |---|---|
-| 聚合逻辑 | `backend/app/services/usage.py` |
+| 聚合逻辑 | `backend/app/services/usage_reporting/usage.py` |
 | 接口 | `backend/app/api/usage_routes.py` |
 | DTO | `backend/app/schemas/dto.py`（`UsageOverviewRead` 等） |
-| 前端 | `frontend/src/panels.tsx` `UsagePanel`、`frontend/src/App.tsx` 的「用量」视图 |
+| 前端 | `frontend/src/features/usage/UsagePanel.tsx` `UsagePanel`、`frontend/src/App.tsx` 的「用量」视图 |
 
 ## 8. 测试
 

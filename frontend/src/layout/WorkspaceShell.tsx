@@ -1,5 +1,5 @@
 import type {ReactNode} from "react";
-import type {Agent,Me} from "./types";
+import type {Agent,Me} from "../types";
 import "./workspace.css";
 
 const navigation = [

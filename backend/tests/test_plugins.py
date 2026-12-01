@@ -15,7 +15,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services import plugins, tool_executor
+from app.services import plugins
+from app.services.tooling import tool_executor
 
 # 一个最小可用的插件实现：回显 text。
 ECHO_PLUGIN = """

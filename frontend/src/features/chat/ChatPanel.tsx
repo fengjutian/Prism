@@ -1,4 +1,4 @@
-import type {Agent,Conversation,Message} from "./types";
+import type {Agent,Conversation,Message} from "../../types";
 
 interface ChatPanelProps {
   activeAgent: Agent | null;

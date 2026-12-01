@@ -21,8 +21,8 @@ from app.models.entities import (
     KnowledgeChunk,
     KnowledgeDocument,
 )
-from app.services.chunking import chunk_text
-from app.services.embeddings import (
+from app.services.knowledge_base.chunking import chunk_text
+from app.services.knowledge_base.embeddings import (
     cosine,
     embedding_name,
     get_embedding_provider,

@@ -4,7 +4,7 @@ import json
 
 from app.core.config import settings
 from app.services import agent_runtime as agent_runtime_module
-from app.services.model_gateway import ModelProvider, ModelReply, StreamDone, TextDelta, ToolCall
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, TextDelta, ToolCall
 
 
 def parse_sse(lines) -> list[dict]:

@@ -1,10 +1,18 @@
 import {useCallback,useEffect,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
-import {ChatPanel} from "./ChatPanel";
-import {ApprovalPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
+import {ChatPanel} from "./features/chat/ChatPanel";
+import {ToolsPanel} from "./features/tools/ToolsPanel";
+import {RunsPanel} from "./features/runs/RunsPanel";
+import {OrganizationPanel} from "./features/organization/OrganizationPanel";
+import {CronPanel} from "./features/cron/CronPanel";
+import {ApprovalPanel} from "./features/approvals/ApprovalPanel";
+import {MemoryPanel} from "./features/memory/MemoryPanel";
+import {KnowledgePanel} from "./features/knowledge/KnowledgePanel";
+import {UsagePanel} from "./features/usage/UsagePanel";
+import {ArtifactPanel} from "./features/artifacts/ArtifactPanel";
 import type {Agent,Conversation,Me,Message} from "./types";
 
-import {WorkspaceShell,type View} from "./WorkspaceShell";
+import {WorkspaceShell,type View} from "./layout/WorkspaceShell";
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());

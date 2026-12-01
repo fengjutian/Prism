@@ -56,7 +56,7 @@ GET /tool-invocations/{invocation_id}/artifacts
 
 ### 3.2 前端：第 10 个视图「产物」
 
-`frontend/src/panels.tsx` 的 `ArtifactPanel`：
+`frontend/src/features/artifacts/ArtifactPanel.tsx` 的 `ArtifactPanel`：
 
 - 左侧筛选：工具名、运行 ID（留空表示全部）；
 - 右侧表格：路径 / 工具 / 大小 / 生成时间 / 产物 ID / 操作；
