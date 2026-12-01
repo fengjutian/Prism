@@ -32,6 +32,11 @@ jobs:
       - name: Doc inventory consistency
         working-directory: .
         run: python scripts/count_inventory.py --strict
+      # 文档声称的端点/事件/代码位置必须真的存在——
+      # 一次合并把「已实现」的功能吞掉了，而文档照旧写着已实现。
+      - name: Docs match implementation
+        working-directory: .
+        run: python scripts/check_docs_contract.py
       - name: Test
         run: pytest
       - name: Evaluation suites

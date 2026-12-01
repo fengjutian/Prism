@@ -183,7 +183,7 @@ Agent 编辑框里的自由文本换成**复选框列表**：
 | 引用扫描 | `backend/app/services/skills.py`（`find_referencing_agents`） |
 | 接口 | `backend/app/api/skill_routes.py` |
 | DTO | `backend/app/schemas/dto.py`（`AgentRef` / `SkillReferencesRead`） |
-| 前端面板 | `frontend/src/panels.tsx`（`SkillsPanel`、`AgentsPanel` 的技能选择器） |
+| 前端面板 | `frontend/src/features/skills/SkillsPanel.tsx`（`AgentsPanel` 的技能选择器在 `frontend/src/features/skills/SkillBindings.tsx`） |
 | 前端 API | `frontend/src/api.ts`（`skills` / `createSkill` / `updateSkill` / `deleteSkill` / `skillReferences`） |
 | 前端类型 | `frontend/src/types.ts`（`Skill` / `SkillReferences`） |
 | 视图注册 | `frontend/src/App.tsx` |

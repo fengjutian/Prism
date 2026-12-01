@@ -250,9 +250,9 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 - `GET /conversations/{conversation_id}/messages`：消息历史（分页），按时间正序。
 - `GET /conversations/{conversation_id}`：取单个会话（搜索结果跳转会话时用）。
 - `POST /conversations/{conversation_id}/messages`：发送消息，body
-  `{ "content": "...", "mode": "ask", "attachment_ids": ["..."] }`。
+  `{ "content": "...", "mode": "ask", "attachments": [{ "filename": "...", "data_base64": "..." }] }`。
   `mode` 是**本轮**覆盖，不改写会话上的模式。
-  `attachment_ids` 最多 8 个；附件正文会拼在 `content` 前面一起进上下文。
+  附件最多 8 个；附件正文会拼进消息正文一起进上下文（见「聊天附件」）。
 
 ### 工作区搜索
 
@@ -270,20 +270,24 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 
 ### 聊天附件
 
-- `POST /conversations/{conversation_id}/attachments`：`multipart/form-data` 上传
-  单个文件（字段名 `file`）。服务端按扩展名解析成纯文本，**只存文本不存原件**。
-  返回 `201` `{ id, conversation_id, message_id, filename, bytes, chars, created_at }`。
-  - 文件类型不支持 → 415（`.doc` / `.xls` / `.ppt` 会提示另存为新格式）；
-  - 超过 `ATTACHMENT_MAX_UPLOAD_BYTES` → 413；
-  - 服务端未装 `python-multipart` → 501。
-- `GET /conversations/{conversation_id}/attachments`：会话的附件列表（分页）。
-  `message_id` 为空表示还没被任何消息引用。
-- `DELETE /conversations/{conversation_id}/attachments/{attachment_id}`：删掉一个
-  还没被任何消息引用的附件，返回 204。已被引用 → 409（那条消息的正文里已经
-  包含附件内容，删记录只会让两边对不上）；不存在 → 404。
+附件**随消息一起发**，没有独立的上传端点：文件 base64 放在
+`POST /conversations/{conversation_id}/messages` 的 `attachments` 数组里，
+服务端按扩展名解析成纯文本，**只存文本不存原件**。
 
-附件 id 不存在、或不属于该会话/该租户，一律 404——不静默丢弃。
-同一个附件被第二条消息引用 → 422（一个附件只属于一条消息，要再用请重新上传）。
+- 每项 `{ filename, data_base64 }`；文件名只取最后一段（目录部分丢弃）；
+- 文本类附件（txt/md/csv/log/html/pdf/docx/xlsx）解析成纯文本后，
+  以 `[Attachment: 文件名]…[/Attachment]` 包起来拼在正文**前面**；
+- 图片类附件（png/jpg/jpeg/webp）不走文本解析，按视觉输入传给模型
+  （模型不支持视觉 → 422），正文里留 `[Image: 文件名]` 占位；
+- 约束：
+  - 单个文件超过 1 MiB → 413；
+  - base64 非法 → 422；
+  - 图片扩展名与实际内容不符 → 415；
+  - 附件文本合计超过 12,000 字符 → 422；
+  - 消息与附件合计超过 30,000 字符 → 422；
+  - 文件类型不支持 → 415（`.doc` / `.xls` / `.ppt` 会提示另存为新格式）。
+
+附件解析失败会让**整条消息失败**（422），不会静默丢掉附件内容。
 详见 [chat-attachments.md](features/chat-attachments.md)。
 
 ### 会话模式
