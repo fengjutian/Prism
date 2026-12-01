@@ -66,14 +66,15 @@ def test_stream_run_is_persisted(client, conversation):
     assert run["iterations"] == 1
     assert run["answer_chars"] > 0
 
-    types = [e["type"] for e in client.get(f"/api/v1/runs/{run_id}/events").json()["items"]]
+    recorded = client.get(f"/api/v1/runs/{run_id}/events").json()["items"]
+    types = [e["type"] for e in recorded]
     assert types[0] == "run.started"
     # run.completed 是运行生命周期记录（计数），completed 是带最终消息的交付事件，
     # 后者最后落库，供断线重连时重建结果。
     assert "run.completed" in types
     assert types[-1] == "completed"
     assert "model.request" in types
-    request = next(e for e in events if e["type"] == "model.request")
+    request = next(e for e in recorded if e["type"] == "model.request")
     assert request["payload"]["context_breakdown"]["conversation"] > 0
 
 

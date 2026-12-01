@@ -18,6 +18,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.model_connection import openai_connection
 
 logger = logging.getLogger(__name__)
 
@@ -190,12 +191,7 @@ class OpenAICompatibleProvider(ModelProvider):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[StreamEvent]:
-        if not settings.model_api_key:
-            raise AppError(
-                ErrorCode.MODEL_NOT_CONFIGURED,
-                "模型未配置：请设置 MODEL_API_KEY，或将 MODEL_PROVIDER 切回 mock",
-                status_code=424,
-            )
+        connection = openai_connection()
 
         payload: dict[str, Any] = {
             "model": model,
@@ -222,13 +218,13 @@ class OpenAICompatibleProvider(ModelProvider):
         try:
             async with (
                 httpx.AsyncClient(
-                    timeout=settings.model_timeout_seconds,
+                    timeout=connection.timeout,
                     transport=self._transport,
                 ) as client,
                 client.stream(
                     "POST",
-                    f"{settings.model_base_url.rstrip('/')}/chat/completions",
-                    headers={"Authorization": f"Bearer {settings.model_api_key}"},
+                    connection.url("chat/completions"),
+                    headers=connection.headers,
                     json=payload,
                 ) as response,
             ):
