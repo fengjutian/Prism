@@ -1,0 +1,28 @@
+.skills-layout {
+  padding: 24px;
+  margin-inline: auto;
+  max-width: 1000px;
+  width: 100%;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.skill-cell { display: flex; flex-direction: column; gap: 2px; }
+.skill-agent-select { margin-bottom: 14px; max-width: 360px; }
+.skill-bindings { margin-top: 6px; }
+.skill-bindings-fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.skill-bindings-fieldset legend { padding-inline: 6px; color: var(--muted); font-size: 12px; }
+.skill-option { display: flex; align-items: center; padding-block: 3px; }
+.skill-option-name { overflow-wrap: anywhere; }
+.skill-bindings-actions {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-block: 12px;
+}
+@media (max-width: 1024px) {
+  .skills-layout { padding: 14px; }
+}

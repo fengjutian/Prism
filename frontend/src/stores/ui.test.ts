@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", () => ({
+  ApiError: class ApiError extends Error {
+    readonly status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  },
+}));
+
+import { ApiError } from "../api";
+import { useUi } from "./ui";
+
+describe("ui store", () => {
+  beforeEach(() => {
+    useUi.setState({ error: "", notice: "", onUnauthorized: null });
+  });
+
+  it("stores and clears error/notice text", () => {
+    useUi.getState().setError("boom");
+    useUi.getState().setNotice("saved");
+    expect(useUi.getState().error).toBe("boom");
+    expect(useUi.getState().notice).toBe("saved");
+
+    useUi.getState().clearError();
+    useUi.getState().clearNotice();
+    expect(useUi.getState().error).toBe("");
+    expect(useUi.getState().notice).toBe("");
+  });
+
+  it("routes 401 to the registered unauthorized handler instead of the banner", () => {
+    const onUnauthorized = vi.fn();
+    useUi.getState().setUnauthorizedHandler(onUnauthorized);
+
+    useUi.getState().handle(new ApiError("nope", 401));
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    expect(useUi.getState().error).toBe("");
+  });
+
+  it("shows non-401 errors in the banner", () => {
+    const onUnauthorized = vi.fn();
+    useUi.getState().setUnauthorizedHandler(onUnauthorized);
+
+    useUi.getState().handle(new ApiError("bad request", 422));
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(useUi.getState().error).toBe("bad request");
+  });
+
+  it("stringifies non-Error throwables", () => {
+    useUi.getState().handle("plain failure");
+    expect(useUi.getState().error).toBe("plain failure");
+  });
+});

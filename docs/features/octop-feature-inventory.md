@@ -68,8 +68,8 @@
 | 会话模式 Ask / Plan / Craft | `infra/agents/conversation_mode.py` | ✅（见 [conversation-modes.md](conversation-modes.md)） |
 | 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | 🟡 只有 `runs` / `run_events` |
 | 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](conversation-fork.md)） |
-| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | ✅ 字符口径（见 [context-breakdown.md](context-breakdown.md)） |
-| 历史摘要 / 压缩 / 超预算裁剪 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)、[context-trim.md](context-trim.md)） |
+| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 已有[按字符的请求分项与运行页视图](context-breakdown.md)；系统注入合并计数，未接入 token 占用 |
+| 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)） |
 | 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | ✅（见 [tool-result-offload.md](tool-result-offload.md)） |
 
 ## 2. Agent 运行时
@@ -77,7 +77,6 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| Agent 配置版本与回滚 | `api/routers/agents`（版本 / 发布） | ✅ 配置快照 + 回滚（见 [agent-versions.md](agent-versions.md)） |
 | 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（76 文件：catalog / publish / market_creation / avatar…） | ❌ |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ❌ |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
@@ -95,7 +94,7 @@
 | Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio、连接池） |
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ❌ 只支持环境变量声明 |
-| 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)、[executor-network.md](executor-network.md)、[executor-stream-logs.md](executor-stream-logs.md)） |
+| 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)） |
 | HITL 人工审批 | `infra/gateway/hitl`（store / coordinator / format）、`agents/security/hitl_session` | ✅（见 [hitl.md](hitl.md)） |
 | 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ❌ |
 
@@ -103,8 +102,8 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names + 管理界面 + 删除语义，见 [skills-ui.md](skills-ui.md)） |
-| 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | ❌ |
+| 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names） |
+| 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | 🟡 [可导入单个本地 SKILL.md](local-skill-import.md)；未接整包资源、远程安装或卸载 |
 | SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ❌ |
 | 演示文稿等成品技能 | `infra/skills/presentation.py` | ❌ |
 | 技能管理技能（skill-manager） | `infra/agents/builtin_skills/skill-manager` | ❌ |
@@ -114,7 +113,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 知识库 CRUD | `infra/knowledge/service.py`、`api/routers/knowledge_bases` | ✅ |
-| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf/**docx/xlsx** 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
+| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf/docx/xlsx 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
 | 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ✅ |
 | 引用与来源标注 | `citations.py`、`hint.py` | ✅ 引用标号 `[n]` + 来源名 + 模型侧提示（见 [knowledge-base.md](knowledge-base.md)） |
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
@@ -127,15 +126,15 @@
 |---|---|---|
 | 长期记忆后端 | `infra/agents/memory/backend.py` | ✅（见 [long-term-memory.md](long-term-memory.md)） |
 | 记忆精简 / 压缩 | `memory/slim.py`、`slim_control.py` | ✅ 摘要式精简（见 [context-summary.md](context-summary.md)） |
-| 记忆可移植（导入导出） | `api/routers/memory_portable.py` | ❌ |
+| 记忆可移植（导入导出） | `api/routers/memory_portable.py` | ✅ [单 Agent 专属记忆 JSON 导入导出](memory-portability.md) |
 
 ## 7. 模型与推理
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 多提供商适配 | `infra/agents/providers`（14 文件） | 🟡 只有 `OpenAICompatibleProvider` + Mock |
-| 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ❌ |
-| 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ❌ |
+| 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | 🟡 已支持 [OpenAI-compatible 目录探测](model-discovery.md)；未接入其他提供商或预设 |
+| 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | 🟡 已支持 [模型能力配置与三个推理适配器](model-reasoning.md)；无能力探测和界面调整 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
 | 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用已实现（见 [local-model-ollama.md](local-model-ollama.md)）；ONNX 推理与模型下载管理未做 |
 | Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | 🟡 只做调用（NDJSON + 工具调用），模型下载/目录管理未做 |
@@ -147,7 +146,7 @@
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | 🟡 通用 webhook 通道已实现（见 [webhook-channel.md](webhook-channel.md)）；各平台签名与事件适配未做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
-| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 命令目录 + 仪表盘执行已做（见 [slash-commands.md](slash-commands.md)）；通道接入与 `/compact` 未做 |
+| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；未接服务端与多渠道分发 |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
 
 ## 9. 连接器与实例互联
@@ -171,9 +170,8 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
-| 审计与合规 | `api/routers/admin`（审计）、`infra/audit` | ✅ 哈希链 + 审计视图（链校验 + 前缀筛选 + 分页，见 [audit-view.md](audit-view.md)） |
-| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表与 xlsx 导出已实现（运行次数、字符数与 token 口径），无金额换算 |
-| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ✅（见 [backup.md](backup.md)） |
+| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表与 [XLSX 趋势导出](usage-xlsx-export.md) 已实现（运行次数与字符数口径），无 token 口径 |
+| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 已支持 [组织页手动导出与合并恢复](backup.md)；未接自动备份与远端镜像 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
 | 存储后端抽象 | `api/routers/storage_backends` | ❌ |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
@@ -184,12 +182,12 @@
 |---|---|---|
 | 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
-| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 知识库上传 + **聊天附件**（只存解析后的文本，不存原件；不支持原件预览/下载与图片音视频） |
+| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](chat-attachments.md)，未接原文件管理 |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | 🟡 隔离执行器已实现，但只挂只读 workspace + 只读输入，不提供交互式终端 |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
 | 浏览器环境 | `infra/browser` | ❌ |
-| 搜索 | `api/routers/search` | ✅ 跨会话/消息/Agent/工具/知识库（子串匹配，非语义检索） |
+| 搜索 | `api/routers/search` | 🟡 [工作区搜索](workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据；未接产物内容检索和全文索引 |
 | ACP（IDE 协议） | `api/routers/acp`、`agents/settings/acp.py` | ❌ |
 
 ## 13. 自动化与主动能力
@@ -204,7 +202,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | ❌ |
+| 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | 🟡 前端支持简体中文、英文及本地语言偏好，后端消息保持原语言 |
 | CLI（repl + 命令集） | `src/octop/cli`（commands / repl / support） | ❌ |
 | OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
 | 管理员后台 | `api/routers/admin` | ❌ |
@@ -217,9 +215,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 28 | 对话、会话模式、会话分叉、上下文摘要、上下文占用分解、payload 旁路、Agent CRUD、**Agent 配置版本与回滚**、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**审计视图**、备份恢复、全局搜索、用量 xlsx 导出 |
-| 🟡 部分 | 19 | 技能（无包管理）、模型（单提供商）、网关（仅 HTTP+SSE）、**斜杠命令（目录 + 仪表盘执行，通道接入未做）**、认证（仅 OIDC）、运维（用量/环境变量）、附件（聊天附件只存文本，无原件预览/下载）、插件（协议已落地，市场/UI 协议未做）等 |
-| ❌ 没有 | 34 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
+| ✅ 已有 | 24 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
+| 🟡 部分 | 26 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令、工作区搜索等 |
+| ❌ 没有 | 29 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
@@ -233,8 +231,6 @@
 | HITL 人工审批（挂起 → 批准/拒绝 → 续跑） | ✅ `e5bf6e3` |
 | 定时任务 cron（进程内调度） | ✅ `b99d2b2` |
 | 上下文压缩（摘要替代整条丢弃） | ✅ `072c456` |
-| 上下文占用分解（分项占用 + 超预算标记） | ✅ `94791c7` |
-| 上下文超预算裁剪（成对丢弃、超预算如实上报） | ✅ `e2a1668` |
 | 长期记忆（词法召回 + 按需注入） | ✅ `0156a28` |
 | 子代理（同进程派生子运行） | ✅ `3d4cd95` |
 | 知识库 RAG（本地哈希向量，不依赖外部服务） | ✅ `1c6ad7c` |
@@ -243,10 +239,6 @@
 | 备份与恢复 | ✅ `ebe05ea` |
 | 会话分叉 | ✅ `8aa6553` |
 | 执行器镜像策略（摘要固定 + 白名单） | ✅ `b7f5c4c` |
-| 执行器网络白名单（平台白名单 + host 永禁） | ✅ `17f425b` |
-| 执行器流式日志（容器输出边跑边进事件流） | ✅ `7e7301f` |
-| 聊天附件（上传解析成文本 + 注入上下文 + 落在历史里） | ✅ `9e8fbe4` |
-| 全局搜索（跨会话/消息/Agent/工具/知识库） | ✅ `f5365ae` |
 
 **第二层：需要新基础设施或外部服务（尚未做）**
 
@@ -266,9 +258,8 @@
 - 技能包 / SkillHub 市场
 - 团队协作（host/member、任务分发）
 - 专家目录 / 人设 MBTI
-- 全局搜索、i18n、CLI、管理后台
-- docx/xlsx 解析、OCR、聊天附件已做（见第一层）；剩下的只是 OCR 与
-  附件原件的预览/下载
+- 全局搜索扩展、服务端 i18n、CLI、管理后台
+- OCR、聊天附件
 
 **第四层：不建议照搬**
 
@@ -286,11 +277,11 @@
 | B2 | 上下文压缩 / 长期记忆 / 子代理 | ✅ 全部完成 |
 | B3 | 知识库 RAG / 用量报表 | ✅ 全部完成（RAG 用本地哈希向量，未接 embedding 服务） |
 | 运维 | 备份恢复 / 执行器镜像策略 / 安全评审 | ✅ 完成 |
-| 产品 | 会话分叉 / 知识库引用与读取门 / 文件上传解析 / 聊天附件 | ✅ 完成 |
+| 产品 | 会话分叉 / 知识库引用与读取门 / 文件上传解析 | ✅ 完成 |
 
 **下一步候选**（按依赖成本排序）：
 
 1. 插件体系最小版：本地插件目录 + 工具注册，不做市场与 UI 渲染协议（纯本地）
 2. 团队协作：多 Agent 分工与任务分发（纯本地，中等规模）
-3. OCR（扫描版 PDF）、附件原件预览/下载（纯本地，小）
+3. OCR、聊天附件（纯本地，小）
 4. 多渠道网关、语音、本地模型（需要外部服务）

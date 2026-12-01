@@ -1,0 +1,28 @@
+/* API Key 准入界面所需的最小补充样式，叠加在 style.css 之上。 */
+
+.welcome form{display:flex;flex-direction:column;gap:8px;max-width:340px;margin:0 auto}
+
+.welcome code{font-size:14px;color:var(--muted)}
+
+.key-input{
+ padding:10px 12px;
+ border-radius:8px;
+ border:1px solid var(--line);
+ background:var(--surface);
+ color:var(--ink);
+ font-size:14px;
+ text-align:left;
+}
+
+.key-input:focus{outline:none;border-color:var(--accent)}
+
+.link{
+ background:none;
+ border:0;
+ color:var(--muted);
+ font-size:14px;
+ cursor:pointer;
+ padding:0;
+}
+
+.link:hover{color:var(--accent);text-decoration:underline}

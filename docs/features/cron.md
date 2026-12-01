@@ -45,7 +45,7 @@
 | 模型 | `backend/app/models/entities.py` `CronJob` |
 | 接口 | `backend/app/api/cron_routes.py` |
 | 调度循环的启停 | `backend/app/main.py` lifespan（受 `CRON_ENABLED` 控制） |
-| 前端 | `frontend/src/panels.tsx` `CronPanel`、`App.tsx` 的「定时」视图 |
+| 前端 | `frontend/src/features/cron/CronPanel.tsx` `CronPanel`、`App.tsx` 的「定时」视图 |
 
 ## 6. 测试
 

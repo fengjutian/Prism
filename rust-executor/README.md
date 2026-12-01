@@ -1,7 +1,7 @@
-# Rust Executor — V0.3 Docker 后端
+# Rust Executor — V0.3 沙箱执行器
 
-把一条 `ExecutionRequest` 放进 Docker 容器执行，返回结构化的 `ExecutionResult`。
-它**不是** Sandbox 本身：隔离由 Docker（未来是 gVisor / Firecracker）提供，Rust 只负责
+把一条 `ExecutionRequest` 放进沙箱执行，返回结构化的 `ExecutionResult`。
+它**不是** Sandbox 本身：隔离由沙箱后端提供（Docker / gVisor），Rust 只负责
 拼参数、看超时、收输出、扫产物。
 
 ## 用法
@@ -12,9 +12,9 @@ cargo build --release
 # 健康检查：不执行任何东西，只探测 Docker 与默认值
 ./target/release/agent-executor --check
 
-# 执行：stdin 一个 JSON，stdout 一个 JSON
+# 执行：stdin 一个 JSON，stdout 一串 NDJSON
 echo '{
-  "schema_version": "1",
+  "schema_version": "2",
   "tool": "run_python",
   "image": "python:3.12-slim",
   "argv": ["python", "-I", "-B", "-c", "print(1+1)"],
@@ -22,7 +22,9 @@ echo '{
   "timeout_seconds": 10,
   "memory_mb": 256,
   "cpus": 1,
-  "pids_limit": 64
+  "pids_limit": 64,
+  "network": {"mode": "none"},
+  "sandbox": {"backend": "docker"}
 }' | ./target/release/agent-executor
 ```
 
@@ -30,13 +32,17 @@ echo '{
 命令写到 `/workspace/output/` 下的普通文件会出现在结果的 `artifacts` 里
 （只报告 `path` 与 `size`，SHA-256 由 Python 侧重算）。
 
-## 协议（schema_version = "1"）
+## 协议（schema_version = "2"）
+
+> v1 → v2 是**破坏性变更**：输出从「单个 JSON」变成「NDJSON 流」，
+> 请求多了 `network` / `sandbox` 两个字段。Python 侧必须同步升级。
+> 见 `docs/features/executor-streaming-logs.md`。
 
 请求：
 
 ```json
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "tool": "run_python",
   "image": "python:3.12-slim",
   "argv": ["python", "-I", "-B", "-c", "..."],
@@ -48,18 +54,58 @@ echo '{
   "max_output_bytes": 65536,
   "max_artifact_bytes": 5242880,
   "max_artifacts": 20,
-  "user": "65534:65534"
+  "user": "65534:65534",
+  "inputs": [],
+  "network": {"mode": "none", "allowlist": [], "proxy": null},
+  "sandbox": {"backend": "docker"}
 }
 ```
 
 除 `schema_version` / `image` / `argv` / `workspace_dir` 外都可省略，省略时用默认值；
 越界的值会被夹到允许区间。未知字段会被拒绝（严格模式）。
 
-响应：
+### 网络策略（`network`）
+
+| mode | 行为 | 必填字段 |
+|---|---|---|
+| `none`（默认） | `--network none`，完全断网 | — |
+| `allowlist` | `--network bridge` + 注入 `HTTP_PROXY`/`HTTPS_PROXY` | `allowlist`（非空）与 `proxy`（`http://host:port`） |
+
+`allowlist` 模式下**两个字段都必须给**：只给白名单不给代理 = 「允许出网但没有把关」，
+这种配置要显式失败，不能默默放行。
+
+白名单条目只支持**精确主机名**与 `.后缀` 两种形式。通配符 `*`、CIDR、带端口的条目
+一律拒绝——CIDR 与端口由出口代理按解析后的地址处理，混进协议层会让两层规则语义不一致。
+
+Docker 本身没有域名级放行能力，所以「白名单」实际由**出口代理**执行：
+执行器只负责把容器的 HTTP(S) 流量指向代理，并且**不把白名单明文注入容器**
+（容器里能看到的东西就等于模型能看到的东西）。见
+`docs/features/executor-network-allowlist.md`。
+
+### 沙箱后端（`sandbox`）
+
+`backend` 取值 `docker`（默认）或 `gvisor`。**未知后端直接拒绝**，不会悄悄退回 Docker——
+那会让运维以为自己在用更强的隔离。
+
+### 输出（NDJSON）
+
+stdout 是一串 NDJSON，**每行一个 JSON**：
+
+```json
+{"schema_version":"2","kind":"log","stream":"stdout","text":"hello"}
+{"schema_version":"2","kind":"log","stream":"stderr","text":"warning: ..."}
+{"schema_version":"2","status":"succeeded","exit_code":0,"stdout":"2\n","stderr":"", ...}
+```
+
+- 带 `kind: "log"` 的是**执行期间**流出的日志帧，先到；
+- **最后一行**是 `ExecutionResult`，没有 `kind` 字段；
+- 日志帧按行切分，不含换行；容器没输出的那一半写进结果里的 `stdout`/`stderr`。
+
+### 响应（最后一行的 `ExecutionResult`）
 
 ```json
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "status": "succeeded",
   "exit_code": 0,
   "stdout": "2\n",
@@ -81,7 +127,7 @@ echo '{
 退出码：`0` 表示产出了合法结果（包括工具本身失败/超时）；`1` 表示请求无法解析或校验失败。
 
 `error.code` 取值：`invalid_request`、`unsupported_schema_version`、
-`executor_unavailable`、`executor_error`。
+`executor_unavailable`、`executor_error`、`sandbox_unavailable`。
 
 ## 隔离参数
 
@@ -94,6 +140,12 @@ docker run --rm --init --name agent-exec-<uuid>
   -v <workspace>:/workspace:rw -w /workspace
   <image> <argv...>
 ```
+
+`network.mode = allowlist` 时改成 `--network bridge`，并追加
+`-e HTTP_PROXY=... -e HTTPS_PROXY=... -e http_proxy=... -e https_proxy=...`。
+
+`gvisor` 后端额外在 **image 之前**插入 `--runtime=runsc`（runsc 是替代 runc 的
+容器运行时，其余隔离参数不变）。
 
 - 只挂载本次 workspace，不挂宿主目录、不挂 docker socket；
 - 超时会先 `docker kill <name>` 再 `docker rm -f`，避免容器残留；
@@ -115,17 +167,18 @@ docker run --rm --init --name agent-exec-<uuid>
 ## 开发与测试
 
 ```bash
-cargo test    # 协议、Docker 参数、产物扫描的单元测试，不需要 Docker
+cargo test    # 协议、沙箱后端、Docker 参数、产物扫描的单元测试，不需要 Docker
 cargo build   # Python 侧的端到端测试会使用 target/debug/agent-executor
 ```
 
 Python 侧用 `backend/tests/fixtures/fake_docker.py` 模拟 docker CLI，所以 CI 不需要
 容器运行时也能验证「超时 → 杀容器 → 返回 timeout」这条链路（见
-`backend/tests/test_executor.py`）。
+`backend/tests/test_executor.py`）。协议 v2 的假执行器在
+`backend/tests/fixtures/fake_executor.py`（带 `streaming` 模式，可回放日志帧）。
 
 ## 后续
 
-- Sandbox backend trait（Docker / gVisor / Firecracker 可切换）；
-- 输入文件挂载、网络白名单、镜像预热与快照；
-- 执行中流式 stdout/stderr（SSE 回传）；
+- Firecracker 后端（当前只实现了 Docker 与 gVisor）；
+- 出口代理的容器化部署与端口策略细化；
+- 镜像预热与快照；
 - 容器级配额与并发调度（当前并发限制在 Python 侧）。

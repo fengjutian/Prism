@@ -1,115 +1,25 @@
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; skill_names:string[]; created_at:string; updated_at:string }
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; created_at:string; updated_at:string }
 
 /**
- * Agent 的一个配置版本。
- *
- * 列表接口**不含** `snapshot`——用不上正文还占带宽；要看正文去取详情。
- * `changed` 是这一版相对上一版改了哪些字段，让版本列表读起来像变更日志。
+ * Agent 的一次配置快照。
+ * 列表项不含 snapshot 全文；changed 记的是相对上一版改动的字段名。
  */
 export interface AgentVersion {
  id:string; agent_id:string; version:number; label:string|null;
- source:"auto"|"manual"; changed:string[]; created_by:string|null; created_at:string;
- /** Agent 现在就是这一版。回滚不新增版本，所以回滚后最后一版不再等于当前状态。 */
- is_current:boolean;
+ source:"auto"|"manual"|string; changed:string[]; created_by:string|null;
+ created_at:string; is_current:boolean;
 }
 
-/** 版本详情：带快照全文。 */
-export interface AgentVersionDetail extends AgentVersion {
- snapshot:{ name:string; description:string|null; system_prompt:string; model:string; skill_names:string[] };
-}
+/** 手动存一版时可以看到快照全文。 */
+export interface AgentVersionDetail extends AgentVersion { snapshot:Record<string,unknown> }
 
-/** 回滚结果：必须报告改了哪些字段，否则用户只能自己对比前后两个 Agent。 */
-export interface AgentRestoreResult {
- agent:Agent; restored_version:number; changed_fields:string[];
-}
-
-/**
- * 技能：被 Agent 按**名称**引用的一段指令包。
- *
- * 名称创建后不可改——改名会让所有引用它的 Agent 断链，而断链在运行时是
- * "静默跳过"，用户很难察觉。名字只允许用小写字母、数字、`.`、`-`、`_`。
- */
-export interface Skill {
- id:string; name:string; description:string; instructions:string;
- enabled:boolean; created_at:string; updated_at:string;
-}
-
-/** 谁在引用这个技能。删除之前必须能看见，否则用户只能在点完删除才吃 409。 */
-export interface SkillReferences {
- skill:string; agents:{id:string; name:string}[];
-}
-
-/**
- * 一条斜杠命令。
- *
- * `action` 决定它**在哪儿执行**：`client` 的在浏览器里就地执行（不发请求），
- * `server` 的要回服务端取数据。分清这两者，用户才知道一条命令会不会联网。
- */
-export interface SlashCommand {
- name:string; command:string; aliases:string[];
- usage:string; description:string; category:string;
- action:"client"|"server"; handler:string;
-}
-
-/** 命令目录。 */
-export interface SlashCommandList { commands:SlashCommand[] }
-
-/** 服务端命令的执行结果：`content` 给人看，`data` 给程序用。 */
-export interface SlashExecuteResult {
- command:string; title:string; content:string; data:Record<string,unknown>|null;
-}
+/** 回滚结果：报告实际改了哪些字段，否则用户只能自己对比前后两个 Agent。 */
+export interface AgentRestoreResult { agent:Agent; restored_version:number; changed_fields:string[] }
+export interface Skill { id:string; name:string; description:string; enabled:boolean }
+/** 密钥列表项：明文只在创建响应里出现一次。 */
+export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null }
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
-
-/**
- * 聊天附件：只存解析后的文本，不存原始文件。
- * `message_id` 为空表示还没被任何消息引用。
- */
-export interface MessageAttachment {
- id:string; conversation_id:string; message_id:string|null;
- filename:string; bytes:number; chars:number; created_at:string;
-}
-
-/** 一条搜索命中。`kind` 决定前端跳到哪个视图。 */
-export interface SearchHit {
- kind:string; id:string; title:string; snippet:string;
- conversation_id:string|null; agent_id:string|null; knowledge_base_id:string|null;
- created_at:string|null; score:number;
-}
-
-/**
- * 搜索结果。
- * `truncated=true` 表示"还有更多结果没显示"，不是"这就是全部"。
- */
-export interface SearchResponse {
- query:string; hits:SearchHit[]; total:number; truncated:boolean; limit:number;
-}
-
-/**
- * 附件分段标记。
- *
- * 后端把附件正文拼在用户提问前面，格式固定为：
- *   [附件: 文件名]\n<附件正文>\n\n<用户正文>
- *
- * **这里只做样式化，不做结构切分。** 附件正文本身可能含有换行、也可能含有
- * 看起来像标记的行；真去解析块边界就会踩「用户正文从哪开始」这个说不清的问题。
- * 前端只把标记行单独渲染成一行标题，判错最多是样式难看，不会把内容拆坏。
- */
-export const ATTACHMENT_BLOCK_RE = /^\[附件: ([^\]\n]+)\]$/;
-
-/** 消息正文渲染用的分段：一行附件标记，或一行普通文本。 */
-export type MessageLine = {kind:"attachment"; filename:string} | {kind:"text"; text:string};
-
-/** 把消息正文逐行拆开，标记行单独成段。 */
-export function splitMessageLines(content:string):MessageLine[]{
- const lines:MessageLine[] = [];
- for(const line of content.split("\n")){
-  const matched = ATTACHMENT_BLOCK_RE.exec(line);
-  if(matched) lines.push({kind:"attachment", filename:matched[1]});
-  else lines.push({kind:"text", text:line});
- }
- return lines;
-}
 
 /** 列表接口的统一分页信封。 */
 export interface Page<T> { items:T[]; total:number; limit:number; offset:number }
@@ -160,13 +70,8 @@ export interface AuditLog {
  detail:Record<string,unknown>|null; created_at:string;
 }
 
-/**
- * 审计哈希链的校验结果。
- *
- * `valid=false` 表示**记录被改过或删过**——这是合规上最要紧的一条信息，
- * 必须摆在界面上，而不是只藏在 API 里。
- */
-export interface AuditVerify {
+/** 审计哈希链校验结论：broken_at 指出首个断裂点的 seq。 */
+export interface AuditVerifyResult {
  valid:boolean; checked:number; legacy:number;
  broken_at:number|null; reason:string|null;
 }
@@ -183,28 +88,6 @@ export interface Run {
 export interface RunEvent {
  id:string; run_id:string; seq:number; type:string;
  payload:Record<string,unknown>; created_at:string;
-}
-
-/** 一次模型请求前的上下文占用分解（字符口径，与后端 ContextBreakdown 一致）。 */
-export interface ContextBreakdown {
- budget_chars:number; used_chars:number; system_chars:number;
- agent_prompt_chars:number; skills_chars:number; mode_hint_chars:number;
- memory_chars:number; summary_chars:number; history_chars:number;
- tool_result_chars:number; overhead_chars:number; tool_spec_chars:number;
- kept_messages:number; dropped_messages:number; truncated_newest:boolean;
- system_parts_known:boolean; over_budget:boolean; request_chars:number;
-}
-
-/** 一次上下文裁剪（工具循环超预算时触发）。 */
-export interface ContextTrim {
- stage:string;
- dropped_tool_groups?:number;
- truncated_tool_results?:number;
- dropped_history_messages?:number;
- saved_chars?:number;
- used_chars?:number;
- max_chars?:number;
- still_over_budget?:boolean;
 }
 
 export interface Tenant {
@@ -258,10 +141,6 @@ export interface UsageOverview {
  tool_calls:number; prompt_chars:number; answer_chars:number; errors:number;
  avg_duration_ms:number; agents:number; models:number; tools:number;
  daily_run_quota:number;
- // token 口径：模型上报才计入
- prompt_tokens:number; completion_tokens:number;
- // 上报了 token 的运行数与占比——token 合计的覆盖范围
- runs_with_usage:number; usage_coverage:number;
 }
 
 /** 用量报表：时间桶上的一格。 */
@@ -269,8 +148,6 @@ export interface UsageBucket {
  key:string; runs:number; succeeded:number; failed:number; running:number;
  tool_calls:number; prompt_chars:number; answer_chars:number; errors:number;
  avg_duration_ms:number;
- prompt_tokens:number; completion_tokens:number;
- runs_with_usage:number; usage_coverage:number;
 }
 
 /** 用量报表：维度分解上的一项（label 是给人看的名字）。 */

@@ -9,8 +9,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.agent_version_routes import router as agent_version_router
 from app.api.approval_routes import router as approval_router
-from app.api.attachment_upload import router as attachment_upload_router
-from app.api.attachment_upload import unavailable_router as attachment_upload_unavailable
 from app.api.auth_routes import router as auth_router
 from app.api.backup_routes import router as backup_router
 from app.api.channel_routes import router as channel_router
@@ -21,6 +19,7 @@ from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
+from app.api.model_routes import router as model_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.search_routes import router as search_router
@@ -40,7 +39,7 @@ from app.services.cron_scheduler import scheduler_loop
 from app.services.mcp_pool import get_mcp_pool
 from app.services.run_stream import get_run_hub
 from app.services.tenants import bootstrap_default_tenant
-from app.services.tool_offload import ensure_artifact_read_tool
+from app.services.tooling.tool_offload import ensure_artifact_read_tool
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +121,8 @@ app.include_router(tool_router)
 app.include_router(auth_router)
 app.include_router(run_router)
 app.include_router(skill_router)
+app.include_router(agent_version_router)
+app.include_router(slash_router)
 app.include_router(tenant_router)
 app.include_router(cron_router)
 app.include_router(approval_router)
@@ -130,20 +131,17 @@ app.include_router(knowledge_router)
 # 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来
 if importlib.util.find_spec("multipart") is not None:
     app.include_router(knowledge_upload_router)
-    app.include_router(attachment_upload_router)
 else:
     logger.warning(
         "python-multipart 未安装：文件上传端点降级为 501（pip install -r requirements.txt 修复）",
         extra={"fields": {"feature": "knowledge_upload"}},
     )
     app.include_router(knowledge_upload_unavailable)
-    app.include_router(attachment_upload_unavailable)
 app.include_router(usage_router)
-app.include_router(agent_version_router)
+app.include_router(search_router)
+app.include_router(model_router)
 app.include_router(backup_router)
 app.include_router(channel_router)
-app.include_router(search_router)
-app.include_router(slash_router)
 
 
 @app.get("/health")

@@ -5,7 +5,7 @@
 //!
 //! 关键参数（缺一不可）：
 //!
-//! - `--network none`：默认禁网（网络白名单为空时的行为）；
+//! - `--network none`：默认禁网；
 //! - `--read-only` + `--tmpfs /tmp`：根文件系统只读，只留一个可写的临时区；
 //! - `--cap-drop ALL` + `--security-opt no-new-privileges`：去掉特权；
 //! - `--pids-limit` / `--memory` / `--cpus`：资源上限；
@@ -14,11 +14,10 @@
 //! - 只挂载本次调用的 workspace 到 `/workspace`，不挂 docker socket、不挂宿主机目录。
 
 use std::fs::File;
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::io::Read;
+use std::path::Path;
 use std::process::{ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tokio::process::Command;
@@ -26,13 +25,40 @@ use tokio::time::timeout;
 
 use crate::artifacts;
 use crate::protocol::{
-    Artifact, ExecError, ExecutionResult, Job, LogLine, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED,
+    Artifact, ExecError, ExecutionResult, Job, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED,
     STATUS_SUCCEEDED, STATUS_TIMEOUT,
 };
 
 const DOCKER_BIN_ENV: &str = "AGENT_EXECUTOR_DOCKER_BIN";
 /// 超时后等 `docker kill` 收尾的上限。
 const KILL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// 执行期间的日志出口。
+///
+/// 抽成 trait 是为了让「流式输出」这件事可以被测试：
+/// 单测里用一个收集器接住所有行，断言收到了什么。
+///
+/// 实现必须能跨线程移动（`Send`）：读取 stdout/stderr 的任务是多线程运行时上的。
+pub trait LogSink: Send {
+    /// 收到一段输出。`stream` 是 `stdout` 或 `stderr`。
+    fn push(&mut self, stream: &str, text: &str);
+}
+
+/// 让装箱后的 sink 也能直接用（否则 `Box<dyn LogSink>` 不满足 trait bound）。
+impl LogSink for Box<dyn LogSink> {
+    fn push(&mut self, stream: &str, text: &str) {
+        (**self).push(stream, text)
+    }
+}
+
+/// 日志出口的共享句柄。stdout 与 stderr 两个读取任务要同时往同一个出口写，
+/// 所以用互斥量串行化写入。
+pub type LogSinkRef = Arc<Mutex<dyn LogSink>>;
+
+/// 包一层互斥量，让 sink 可以被多个读取任务共享。
+pub fn shared_sink(sink: Box<dyn LogSink>) -> LogSinkRef {
+    Arc::new(Mutex::new(sink))
+}
 
 /// 本次执行的临时容器名。`--rm` 会在正常退出时清理，超时路径用它兜底。
 pub fn container_name() -> String {
@@ -99,7 +125,23 @@ pub fn mount_path(path: &Path) -> String {
 /// 拼出 `docker run ...` 的参数（不含 docker 自身）。
 ///
 /// 单独暴露出来是为了能在没有 Docker 的环境里用单元测试锁住隔离参数。
+#[cfg(test)]
 pub fn build_args(job: &Job, name: &str) -> Vec<String> {
+    let mut args = build_isolation_args(job, name);
+    args.extend([
+        "-w".to_string(),
+        "/workspace".to_string(),
+        job.image.clone(),
+    ]);
+    args.extend(job.argv.iter().cloned());
+    args
+}
+
+/// 隔离与运行参数（不含 image 与命令）。
+///
+/// 拆成两段是因为沙箱后端要在 image 之前插入自己的参数
+/// （例如 gVisor 的 `--runtime=runsc`），见 `sandbox.rs`。
+pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
     let memory = format!("{}m", job.memory_mb);
     let mut args: Vec<String> = vec![
         "run".into(),
@@ -107,8 +149,19 @@ pub fn build_args(job: &Job, name: &str) -> Vec<String> {
         "--init".into(),
         "--name".into(),
         name.to_string(),
-        "--network".into(),
-        job.network.clone(),
+    ];
+    // 网络：禁网是默认；allowlist 模式把容器指向受控的出口代理。
+    match job.network.mode.as_str() {
+        "allowlist" => {
+            args.push("--network".into());
+            args.push("bridge".into());
+        }
+        _ => {
+            args.push("--network".into());
+            args.push("none".into());
+        }
+    }
+    args.extend([
         "--read-only".into(),
         "--tmpfs".into(),
         "/tmp:rw,nosuid,nodev,size=64m,mode=1777".into(),
@@ -132,11 +185,25 @@ pub fn build_args(job: &Job, name: &str) -> Vec<String> {
         "PYTHONDONTWRITEBYTECODE=1".into(),
         "--label".into(),
         "agent-executor=1".into(),
-        "-v".into(),
-        format!("{}:/workspace:rw", mount_path(&job.workspace)),
-    ];
+    ]);
+    // allowlist 模式：让容器内的 HTTP(S) 客户端走出口代理。
+    // 不设 NO_PROXY——容器里没有需要绕过的内网地址。
+    if job.network.mode == "allowlist" {
+        if let Some(proxy) = &job.network.proxy {
+            for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+                args.push("-e".into());
+                args.push(format!("{key}={proxy}"));
+            }
+            // 容器内 DNS 走 Docker 内置解析器即可，不需要额外指定。
+        }
+    }
     // 输入文件以**只读**方式挂到 /workspace 下。放在 workspace 挂载之后，
     // 更具体的路径才会覆盖同名路径（Docker 按出现顺序处理挂载）。
+    args.push("-v".into());
+    args.push(format!(
+        "{}:/workspace:rw",
+        mount_path(&job.workspace)
+    ));
     for item in &job.inputs {
         args.push("-v".into());
         args.push(format!(
@@ -145,12 +212,6 @@ pub fn build_args(job: &Job, name: &str) -> Vec<String> {
             item.target
         ));
     }
-    args.extend([
-        "-w".to_string(),
-        "/workspace".to_string(),
-        job.image.clone(),
-    ]);
-    args.extend(job.argv.iter().cloned());
     args
 }
 
@@ -161,8 +222,29 @@ enum Outcome {
     Rejected(&'static str, String),
 }
 
-/// 执行一次任务并组装完整结果。
-pub async fn run(job: &Job, name: &str) -> ExecutionResult {
+/// 执行一次任务并组装完整结果（用请求里指定的后端）。
+///
+/// `sink` 用于把执行期间的输出**边跑边**送出去（流式日志）。
+/// `None` 表示调用方只要最终结果。
+#[cfg(test)]
+pub async fn run(job: &Job, name: &str, sink: Option<LogSinkRef>) -> ExecutionResult {
+    let backend = crate::sandbox::backend_for(&job.sandbox);
+    match backend {
+        Some(backend) => run_with_backend(job, name, backend.as_ref(), sink).await,
+        None => ExecutionResult::rejected(
+            "invalid_request",
+            format!("未知的沙箱后端：{}", job.sandbox.backend),
+        ),
+    }
+}
+
+/// 用指定后端执行一次任务。
+pub async fn run_with_backend(
+    job: &Job,
+    name: &str,
+    backend: &dyn crate::sandbox::SandboxBackend,
+    sink: Option<LogSinkRef>,
+) -> ExecutionResult {
     let started = Instant::now();
     let log_dir = std::env::temp_dir().join(format!("agent-executor-logs-{name}"));
     if let Err(err) = std::fs::create_dir_all(&log_dir) {
@@ -171,20 +253,7 @@ pub async fn run(job: &Job, name: &str) -> ExecutionResult {
     let stdout_path = log_dir.join("stdout.log");
     let stderr_path = log_dir.join("stderr.log");
 
-    // 日志转发：容器还在跑的时候就把它的输出逐行转发出去。
-    let stop = Arc::new(AtomicBool::new(false));
-    let relay = tokio::spawn(relay_task(
-        stdout_path.clone(),
-        stderr_path.clone(),
-        Arc::clone(&stop),
-    ));
-
-    let outcome = execute(job, name, &stdout_path, &stderr_path).await;
-
-    // 收尾：让转发任务把剩下的内容吐完再退出。最多等 2 秒——
-    // 没人读 stderr 时写管道会阻塞，这时不能把整个执行器卡死。
-    stop.store(true, Ordering::Relaxed);
-    let _ = timeout(Duration::from_secs(2), relay).await;
+    let outcome = execute(job, name, &stdout_path, &stderr_path, backend, sink).await;
 
     let (stdout, stdout_truncated) = read_capped(&stdout_path, job.max_output_bytes);
     let (stderr, stderr_truncated) = read_capped(&stderr_path, job.max_output_bytes);
@@ -233,214 +302,25 @@ pub async fn run(job: &Job, name: &str) -> ExecutionResult {
     result
 }
 
-/// 转发轮询间隔：够快让人看到过程，又不至于把磁盘读烂。
-const RELAY_POLL_INTERVAL: Duration = Duration::from_millis(200);
-/// 最多转发多少字节。容器可以打印任意多东西，转发不能变成一个无上限的出口。
-const RELAY_MAX_BYTES: u64 = 256 * 1024;
-
-/// 从 chunk 里切出完整行；末尾不完整的一段留在 `pending` 里等下一批。
-///
-/// 为什么要留半行：容器输出是按字节写进文件的，一次轮询很可能切在行中间。
-/// 少了这一步，每 200ms 就会多出一堆"半截行"。
-pub fn split_complete_lines(pending: &mut String, chunk: &str) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    let mut rest = chunk;
-    while let Some(index) = rest.find('\n') {
-        let mut full = std::mem::take(pending);
-        full.push_str(&rest[..index]);
-        let trimmed = full.trim_end_matches('\r');
-        lines.push(trimmed.to_string());
-        rest = &rest[index + 1..];
-    }
-    pending.push_str(rest);
-    lines
-}
-
-/// 日志转发器：跟踪两个日志文件读到哪儿了，把新增内容切行转发出去。
-pub struct LogRelay {
-    stdout_seen: u64,
-    stderr_seen: u64,
-    stdout_pending: String,
-    stderr_pending: String,
-    emitted: u64,
-}
-
-impl LogRelay {
-    pub fn new() -> Self {
-        Self {
-            stdout_seen: 0,
-            stderr_seen: 0,
-            stdout_pending: String::new(),
-            stderr_pending: String::new(),
-            emitted: 0,
-        }
-    }
-
-    /// 读两个文件的新增内容，返回要转发的 (stream, text)。
-    ///
-    /// 文件还不存在（容器刚起、日志文件刚创建）不算错——下一次轮询再来。
-    pub fn poll(&mut self, stdout_path: &Path, stderr_path: &Path) -> Vec<(String, String)> {
-        let mut out: Vec<(String, String)> = Vec::new();
-        // 拆开借用：整个 self 一起借走会跟 &mut self.stdout_seen 打架
-        let Self {
-            stdout_seen,
-            stderr_seen,
-            stdout_pending,
-            stderr_pending,
-            emitted,
-        } = self;
-        take_new(
-            stdout_seen,
-            stdout_pending,
-            stdout_path,
-            "stdout",
-            emitted,
-            &mut out,
-        );
-        take_new(
-            stderr_seen,
-            stderr_pending,
-            stderr_path,
-            "stderr",
-            emitted,
-            &mut out,
-        );
-        out
-    }
-
-    /// 把还留在缓冲区里的半行也吐出去（容器结束时用）。
-    pub fn flush_pending(&mut self) -> Vec<(String, String)> {
-        let mut out: Vec<(String, String)> = Vec::new();
-        if !self.stdout_pending.is_empty() {
-            let text = std::mem::take(&mut self.stdout_pending);
-            self.emitted += text.len() as u64;
-            out.push(("stdout".to_string(), text));
-        }
-        if !self.stderr_pending.is_empty() {
-            let text = std::mem::take(&mut self.stderr_pending);
-            self.emitted += text.len() as u64;
-            out.push(("stderr".to_string(), text));
-        }
-        out
-    }
-
-    /// 已转发的字节数（用于判断是否触到上限）。
-    #[allow(dead_code)]
-    pub fn emitted_bytes(&self) -> u64 {
-        self.emitted
-    }
-}
-
-/// 读一个日志文件的新增内容，切行后放进 out。
-fn take_new(
-    seen: &mut u64,
-    pending: &mut String,
-    path: &Path,
-    stream: &str,
-    emitted: &mut u64,
-    out: &mut Vec<(String, String)>,
-) {
-    if *emitted >= RELAY_MAX_BYTES {
-        return;
-    }
-    let metadata = match std::fs::metadata(path) {
-        Ok(item) => item,
-        Err(_) => return,
-    };
-    let length = metadata.len();
-    if length <= *seen {
-        return;
-    }
-    let mut file = match File::open(path) {
-        Ok(item) => item,
-        Err(_) => return,
-    };
-    use std::io::Seek;
-    if file.seek(std::io::SeekFrom::Start(*seen)).is_err() {
-        return;
-    }
-    let mut chunk = Vec::new();
-    if file.read_to_end(&mut chunk).is_err() {
-        return;
-    }
-    *seen = length;
-    let text = String::from_utf8_lossy(&chunk);
-    for line in split_complete_lines(pending, &text) {
-        *emitted += line.len() as u64;
-        out.push((stream.to_string(), line));
-        if *emitted >= RELAY_MAX_BYTES {
-            break;
-        }
-    }
-}
-
-/// 转发任务：轮询日志文件，把新增行写成 NDJSON 发到执行器自己的 stderr。
-///
-/// **为什么走 stderr**：stdout 是协议通道——最后只写一个 JSON 结果。
-/// 往 stdout 里掺别的东西会破坏协议，老客户端（只读 stdout）就废了。
-/// stderr 之前是空着的，用它转发对老客户端零影响。
-async fn relay_task(stdout_path: PathBuf, stderr_path: PathBuf, stop: Arc<AtomicBool>) {
-    let mut relay = LogRelay::new();
-    let mut out = std::io::stderr();
-    while !stop.load(Ordering::Relaxed) {
-        relay_logs(&mut relay, &stdout_path, &stderr_path, &mut out);
-        tokio::time::sleep(RELAY_POLL_INTERVAL).await;
-    }
-    // 收尾：把还没切出完整行的半行也发出去
-    for (stream, text) in relay.flush_pending() {
-        write_log_line(&mut out, &stream, &text);
-    }
-    let _ = out.flush();
-}
-
-fn relay_logs(
-    relay: &mut LogRelay,
-    stdout_path: &Path,
-    stderr_path: &Path,
-    out: &mut std::io::Stderr,
-) {
-    for (stream, text) in relay.poll(stdout_path, stderr_path) {
-        write_log_line(out, &stream, &text);
-    }
-    let _ = out.flush();
-}
-
-fn write_log_line(out: &mut std::io::Stderr, stream: &str, text: &str) {
-    let line = LogLine {
-        stream: stream.to_string(),
-        text: text.to_string(),
-    };
-    if let Ok(json) = serde_json::to_string(&line) {
-        let _ = writeln!(out, "{json}");
-    }
-}
-
 async fn execute(
     job: &Job,
     name: &str,
     stdout_path: &Path,
     stderr_path: &Path,
-) -> Outcome {    let stdout = match File::create(stdout_path) {
-        Ok(file) => file,
-        Err(err) => {
-            return Outcome::Rejected("executor_error", format!("无法创建 stdout 日志: {err}"))
-        }
-    };
-    let stderr = match File::create(stderr_path) {
-        Ok(file) => file,
-        Err(err) => {
-            return Outcome::Rejected("executor_error", format!("无法创建 stderr 日志: {err}"))
-        }
-    };
-
+    backend: &dyn crate::sandbox::SandboxBackend,
+    sink: Option<LogSinkRef>,
+) -> Outcome {
     let docker = docker_command();
     let display = docker.join(" ");
+    // stdout/stderr 走管道而不是文件：这样能边跑边把内容送出去（流式日志）。
+    // 文件只作为「最终结果」的兜底快照——管道读到的内容同时写进文件，
+    // 这样最终结果里的 stdout/stderr 与流式看到的内容是同一份。
     let mut child = match Command::new(&docker[0])
         .args(&docker[1..])
-        .args(build_args(job, name))
+        .args(backend.build_run_args(job, name))
         .stdin(Stdio::null())
-        .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
     {
         Ok(child) => child,
@@ -455,8 +335,21 @@ async fn execute(
         }
     };
 
+    // 两个管道并发读：谁先读完谁先结束。写文件与送日志都在各自的任务里做。
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    let stdout_file = File::create(stdout_path).ok();
+    let stderr_file = File::create(stderr_path).ok();
+
+    let stdout_task = spawn_reader(stdout_pipe, stdout_file, "stdout", sink.clone());
+    let stderr_task = spawn_reader(stderr_pipe, stderr_file, "stderr", sink);
+
     match timeout(job.timeout, child.wait()).await {
-        Ok(Ok(status)) => classify(status),
+        Ok(Ok(status)) => {
+            let _ = stdout_task.await;
+            let _ = stderr_task.await;
+            classify(status)
+        }
         Ok(Err(err)) => {
             Outcome::Rejected("executor_error", format!("等待 docker 退出失败: {err}"))
         }
@@ -464,9 +357,78 @@ async fn execute(
             kill_container(&docker, name).await;
             let _ = child.kill().await;
             let _ = timeout(Duration::from_secs(5), child.wait()).await;
+            // 管道在子进程退出后会自然关闭，读任务会自行结束。
+            let _ = stdout_task.await;
+            let _ = stderr_task.await;
             Outcome::TimedOut
         }
     }
+}
+
+/// 启动一个读取管道的后台任务：把读到的内容写进快照文件，并（可选）送去流式日志。
+///
+/// 返回的 JoinHandle 在管道读完后结束。内容按**行**切分送去日志——
+/// 半行的输出留给最终结果，不进流式帧，避免前端看到乱码片段。
+fn spawn_reader<R>(
+    pipe: Option<R>,
+    file: Option<File>,
+    stream: &'static str,
+    sink: Option<LogSinkRef>,
+) -> tokio::task::JoinHandle<()>
+where
+    R: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
+    let mut pipe = match pipe {
+        Some(pipe) => pipe,
+        None => {
+            // 没有管道（例如子进程没开 stdout）：返回已完成的任务。
+            return tokio::spawn(async {});
+        }
+    };
+    let mut file = file;
+    tokio::spawn(async move {
+        use tokio::io::AsyncReadExt;
+        let mut buffer = vec![0u8; 8192];
+        let mut pending = String::new();
+        loop {
+            let read = match pipe.read(&mut buffer).await {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(_) => break,
+            };
+            let chunk = &buffer[..read];
+            if let Some(file) = file.as_mut() {
+                use std::io::Write;
+                let _ = file.write_all(chunk);
+                let _ = file.flush();
+            }
+            if sink.is_none() {
+                continue;
+            }
+            pending.push_str(&String::from_utf8_lossy(chunk));
+            // 只送完整的行；剩余半行留到下一次或管道关闭时再处理。
+            while let Some(index) = pending.find('\n') {
+                let line: String = pending.drain(..=index).collect();
+                let trimmed = line.trim_end_matches(['\n', '\r']);
+                if !trimmed.is_empty() {
+                    if let Some(sink) = &sink {
+                        if let Ok(mut sink) = sink.lock() {
+                            sink.push(stream, trimmed);
+                        }
+                    }
+                }
+            }
+        }
+        // 管道关闭时可能还剩半行
+        let rest = pending.trim_end_matches(['\n', '\r']);
+        if !rest.is_empty() {
+            if let Some(sink) = &sink {
+                if let Ok(mut sink) = sink.lock() {
+                    sink.push(stream, rest);
+                }
+            }
+        }
+    })
 }
 
 fn classify(status: ExitStatus) -> Outcome {
@@ -548,10 +510,32 @@ pub fn docker_available() -> bool {
         .unwrap_or(false)
 }
 
+/// 某个容器运行时是否已注册（用于检查 gVisor 的 runsc）。
+///
+/// 读 `docker info` 的 `Runtimes` 字段——那里列出了本机可用的运行时。
+pub fn runtime_available(name: &str) -> bool {
+    let docker = docker_command();
+    let output = std::process::Command::new(&docker[0])
+        .args(&docker[1..])
+        .args(["info", "--format", "{{json .Runtimes}}"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output();
+    match output {
+        Ok(output) => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            // 形如 {"io.containerd.runc.v2": {...}, "runsc": {...}}
+            text.contains(&format!("\"{name}\""))
+        }
+        Err(_) => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{InputMount, Job};
+    use crate::protocol::{InputMount, Job, NetworkPolicy, SandboxSpec};
     use std::path::PathBuf;
     use std::time::Duration;
 
@@ -569,8 +553,38 @@ mod tests {
             max_artifact_bytes: 5 * 1024 * 1024,
             max_artifacts: 20,
             user: "65534:65534".to_string(),
-            network: "none".to_string(),
             inputs: Vec::new(),
+            network: NetworkPolicy::default(),
+            sandbox: SandboxSpec::default(),
+        }
+    }
+
+    /// 收集流式日志的测试替身。
+    ///
+    /// 自己带锁，这样测试可以直接读内容——外层的 `Arc<Mutex<dyn LogSink>>`
+    /// 里装不下具体类型，取不出来。
+    #[derive(Default)]
+    struct CollectSink {
+        lines: std::sync::Mutex<Vec<(String, String)>>,
+    }
+
+    impl LogSink for CollectSink {
+        fn push(&mut self, stream: &str, text: &str) {
+            if let Ok(mut lines) = self.lines.lock() {
+                lines.push((stream.to_string(), text.to_string()));
+            }
+        }
+    }
+
+    /// 把 `Arc<CollectSink>` 包成 trait 对象，好放进共享 sink。
+    struct CollectSinkHandle(std::sync::Arc<CollectSink>);
+
+    impl LogSink for CollectSinkHandle {
+        fn push(&mut self, stream: &str, text: &str) {
+            // CollectSink 内部自带锁，通过 &self 也能写入
+            if let Ok(mut lines) = self.0.lines.lock() {
+                lines.push((stream.to_string(), text.to_string()));
+            }
         }
     }
 
@@ -635,17 +649,6 @@ mod tests {
     }
 
     #[test]
-    fn build_args_uses_the_configured_network() {
-        let mut job = job();
-        job.network = "corp-net".to_string();
-        let args = build_args(&job, "agent-exec-test");
-        let joined = args.join(" ");
-
-        assert!(joined.contains("--network corp-net"), "network missing: {joined}");
-        assert!(!joined.contains("--network none"), "network none leaked: {joined}");
-    }
-
-    #[test]
     fn mount_path_normalizes_windows_paths() {
         assert_eq!(
             mount_path(Path::new(r"C:\Users\dev\workspace")),
@@ -657,12 +660,116 @@ mod tests {
         );
     }
 
+    // ------------------------------------------------------------------
+    // 网络白名单
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn none_mode_keeps_network_isolated() {
+        let joined = build_args(&job(), "agent-exec-test").join(" ");
+        assert!(joined.contains("--network none"), "missing: {joined}");
+        // 禁网时不能有任何代理环境变量
+        assert!(!joined.contains("HTTP_PROXY"), "unexpected proxy: {joined}");
+    }
+
+    #[test]
+    fn allowlist_mode_sets_proxy_env_and_drops_none_network() {
+        let mut job = job();
+        job.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["api.example.com".to_string()],
+            proxy: Some("http://proxy.internal:3128".to_string()),
+        };
+        let joined = build_args(&job, "agent-exec-test").join(" ");
+
+        // allowlist 模式下不再是 --network none
+        assert!(!joined.contains("--network none"), "unexpected: {joined}");
+        // 代理地址要注入容器环境变量（大写小写都给，部分工具只认小写）
+        assert!(joined.contains("HTTP_PROXY=http://proxy.internal:3128"), "{joined}");
+        assert!(joined.contains("HTTPS_PROXY=http://proxy.internal:3128"), "{joined}");
+        assert!(joined.contains("http_proxy=http://proxy.internal:3128"), "{joined}");
+        // 隔离参数不能因为开了网就消失
+        for flag in ["--read-only", "--cap-drop ALL", "--security-opt no-new-privileges"] {
+            assert!(joined.contains(flag), "missing {flag}: {joined}");
+        }
+    }
+
+    #[test]
+    fn allowlist_mode_does_not_expose_allowlist_to_container() {
+        let mut job = job();
+        job.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["api.example.com".to_string()],
+            proxy: Some("http://proxy.internal:3128".to_string()),
+        };
+        let joined = build_args(&job, "agent-exec-test").join(" ");
+        // 白名单由出口代理执行，不该以明文塞进容器环境
+        assert!(!joined.contains("api.example.com"), "leaked: {joined}");
+    }
+
     #[test]
     fn summarize_is_bounded_and_single_line() {
         let text = format!("  line one\n\nline two {}", "x".repeat(1000));
         let summary = summarize(&text);
         assert!(summary.starts_with("line one line two"));
         assert!(summary.chars().count() <= 301);
+    }
+
+    // ------------------------------------------------------------------
+    // 流式日志
+    // ------------------------------------------------------------------
+
+    /// 写一个假的 docker：按参数打印几行 stdout 与 stderr。
+    fn write_fake_docker(name: &str, body: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(name);
+        std::fs::write(&path, body).unwrap();
+        path
+    }
+
+    #[tokio::test]
+    async fn streaming_sink_receives_container_output() {
+        // 假 docker：先写 stdout 两行，再写 stderr 一行。
+        let script = write_fake_docker(
+            "agent-executor-fake-docker-stream.sh",
+            "#!/bin/sh\nprintf 'line one\\nline two\\n'\nprintf 'oops\\n' >&2\nexit 0\n",
+        );
+        #[cfg(windows)]
+        let command = {
+            let path = std::env::temp_dir().join("agent-executor-fake-docker-stream.bat");
+            std::fs::write(
+                &path,
+                "@echo off\r\necho line one\r\necho line two\r\necho oops 1>&2\r\nexit /b 0\r\n",
+            )
+            .unwrap();
+            path
+        };
+        #[cfg(not(windows))]
+        let command = script.clone();
+
+        unsafe {
+            std::env::set_var(DOCKER_BIN_ENV, command.to_string_lossy().to_string());
+        }
+
+        let sink = std::sync::Arc::new(CollectSink::default());
+        let shared = shared_sink(Box::new(CollectSinkHandle(sink.clone())));
+        let result = run(&job(), "agent-exec-stream", Some(shared)).await;
+        // 读取任务在容器退出后才结束，等它把最后一段内容写进收集器
+        let collected = sink.lines.lock().unwrap().clone();
+
+        assert_eq!(result.status, STATUS_SUCCEEDED);
+        let streams: Vec<&str> = collected.iter().map(|(s, _)| s.as_str()).collect();
+        assert!(streams.contains(&"stdout"), "no stdout frames: {collected:?}");
+        assert!(streams.contains(&"stderr"), "no stderr frames: {collected:?}");
+        let all: Vec<&str> = collected.iter().map(|(_, t)| t.as_str()).collect();
+        assert!(all.contains(&"line one"), "missing line one: {collected:?}");
+        assert!(all.contains(&"line two"), "missing line two: {collected:?}");
+        // stderr 的内容可能带尾随空格（Windows 批处理的 echo 行为），按前缀比。
+        assert!(
+            all.iter().any(|text| text.starts_with("oops")),
+            "missing stderr: {collected:?}"
+        );
+        // 最终结果里也要有 stdout（快照文件）
+        assert!(result.stdout.contains("line one"), "stdout: {}", result.stdout);
     }
 
     #[test]
@@ -687,103 +794,5 @@ mod tests {
         assert_eq!(text, "0123");
         assert!(truncated);
         std::fs::remove_file(&path).ok();
-    }
-
-    // ---- 日志转发 ----
-
-    #[test]
-    fn split_lines_keeps_partial_tail_for_next_round() {
-        // 轮询很可能切在行中间：半行必须留着，不能当完整行发出去
-        let mut pending = String::new();
-        let lines = split_complete_lines(&mut pending, "第一行\n第二");
-        assert_eq!(lines, vec!["第一行".to_string()]);
-        assert_eq!(pending, "第二");
-
-        let lines = split_complete_lines(&mut pending, "行\n第三行\n");
-        assert_eq!(lines, vec!["第二行".to_string(), "第三行".to_string()]);
-        assert_eq!(pending, "");
-    }
-
-    #[test]
-    fn split_lines_strips_carriage_return() {
-        let mut pending = String::new();
-        let lines = split_complete_lines(&mut pending, "带\r\n");
-        assert_eq!(lines, vec!["带".to_string()]);
-    }
-
-    #[test]
-    fn split_lines_handles_empty_input() {
-        let mut pending = String::new();
-        assert!(split_complete_lines(&mut pending, "").is_empty());
-        assert_eq!(pending, "");
-    }
-
-    #[test]
-    fn relay_forwards_new_lines_only_once() {
-        let dir = std::env::temp_dir().join(format!(
-            "agent-executor-relay-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let stdout_path = dir.join("stdout.log");
-        let stderr_path = dir.join("stderr.log");
-
-        let mut relay = LogRelay::new();
-        // 文件还不存在：不能报错，也不能转发任何东西
-        assert!(relay.poll(&stdout_path, &stderr_path).is_empty());
-
-        std::fs::write(&stdout_path, "hello\nworld\n".as_bytes()).unwrap();
-        std::fs::write(&stderr_path, "boom\n".as_bytes()).unwrap();
-        let lines = relay.poll(&stdout_path, &stderr_path);
-        assert_eq!(
-            lines,
-            vec![
-                ("stdout".to_string(), "hello".to_string()),
-                ("stdout".to_string(), "world".to_string()),
-                ("stderr".to_string(), "boom".to_string()),
-            ]
-        );
-
-        // 再轮询一次：同样的内容不能重复转发
-        assert!(relay.poll(&stdout_path, &stderr_path).is_empty());
-
-        // 追加新内容：只转发新增的部分
-        std::fs::write(&stdout_path, "hello\nworld\nthird\n".as_bytes()).unwrap();
-        let lines = relay.poll(&stdout_path, &stderr_path);
-        assert_eq!(lines, vec![("stdout".to_string(), "third".to_string())]);
-
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn relay_flushes_partial_tail() {
-        let dir = std::env::temp_dir().join(format!(
-            "agent-executor-relay-tail-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let stdout_path = dir.join("stdout.log");
-        let stderr_path = dir.join("stderr.log");
-        std::fs::write(&stdout_path, "没有换行符的结尾".as_bytes()).unwrap();
-
-        let mut relay = LogRelay::new();
-        assert!(relay.poll(&stdout_path, &stderr_path).is_empty());
-        let tail = relay.flush_pending();
-        assert_eq!(tail, vec![("stdout".to_string(), "没有换行符的结尾".to_string())]);
-
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn log_line_serializes_as_ndjson() {
-        let line = LogLine {
-            stream: "stdout".to_string(),
-            text: "带\"引号\"的行".to_string(),
-        };
-        let json = serde_json::to_string(&line).unwrap();
-        assert!(!json.contains('\n'));
-        let parsed: LogLine = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed.stream, "stdout");
-        assert_eq!(parsed.text, "带\"引号\"的行");
     }
 }

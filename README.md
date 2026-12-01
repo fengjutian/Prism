@@ -138,7 +138,7 @@ cd frontend && npm run build                                   # tsc -b && vite 
 cargo build --manifest-path rust-executor/Cargo.toml
 ```
 
-CI（`.github/workflows/ci.yml`）会跑：Ruff、pytest、前端构建、Rust 构建，以及 `docker compose config`。
+CI（`.github/workflows/ci.yml`）会跑：Ruff、pytest、前端 `vitest` 单测与构建、Rust 构建，以及 `docker compose config`。
 
 ## 错误与分页契约
 
@@ -367,28 +367,44 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 
 ## 前端界面
 
-左栏四个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
+单页应用，侧栏 12 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
 
-- **对话**：Agent / 会话 / 消息（SSE 增量渲染）。
-- **工具**：注册 builtin / executor 工具（含运行时与镜像）、启停工具、按 Agent 维护 allow/deny 策略、查看最近审计。
-- **运行**：运行列表 + 事件流详情。
-- **组织**：当前租户信息、开通租户、成员增删改与角色调整。
+- **工作区**：对话、搜索、知识库、技能、记忆、产物。
+- **管理**：工具、运行、定时、审批、用量、组织。
 
-打开 http://localhost:5173 会先要求输入 API Key（存在浏览器本地）。
-界面里没有租户切换：租户由你输入的密钥决定。
+技术栈（全部开源）：
 
-细节处理：
+| 层 | 选型 | 说明 |
+|---|---|---|
+| 视图 | React 19 + TypeScript | 函数组件 + hooks |
+| 组件库 | [Ant Design 5](https://ant.design/) + `@ant-design/icons` | 表格、表单、Switch、Select、Upload、Drawer 等 |
+| 路由 | [react-router-dom 7](https://reactrouter.com/) | `BrowserRouter`，URL 即视图（`/chat`、`/skills`…） |
+| 状态 | [Zustand 5](https://zustand.docs.pmnd.rs/) | `auth` / `workspace` / `chat` / `ui` 四个 store |
+| 构建 | Vite 8（Rolldown） | antd 为独立 vendor chunk，页面路由级 `lazy()` |
 
-- 失败操作以浮动提示呈现（带 `request_id`，便于对照后端日志），可手动关闭。
-- 列表在首次加载时显示「加载中…」，避免把「还没加载」误读成「没有数据」。
-- 窄屏（≤1024px）侧栏变成顶部条、双栏变单栏；≤640px 进一步隐藏次要信息，
+设计与实现要点：
+
+- **URL 即状态**：搜索跳转用 `?focus=` / `?base=&doc=&q=` 传焦点，刷新和收藏都能复现；
+  `/skills` 这类深链由 Vite（开发）和 `frontend/nginx.conf` 的 `try_files`（生产）回落到 `index.html`。
+- **单一身份来源**：`useAuth` 持有 API Key 与 `me`；任何 401 都经 `useUi.handle` → `auth.expire`
+  回到 `/login`，不会在各个面板里各写一遍。
+- **路由守卫**：未登录访问受保护路由会跳登录页；登录后按原路径继续。
+- **主题桥**：`theme/AntdProvider.tsx` 把 `style.css` 的设计令牌映射成 antd token，
+  明暗模式由同一个 `data-theme` 驱动，手写样式与组件库共用一套颜色。
+- **窄屏（≤1024px）**：侧栏收进 antd `Drawer`，顶栏保留汉堡按钮；聊天双栏变单栏，
   表格改为横向滚动，不撑破布局。
+- **首屏**：登录页与各路由都是 `lazy()` 分包，antd 单独成 vendor chunk（≈359 kB gzip），
+  业务首屏只有几 kB。
 
 界面截图（由 `frontend/e2e/smoke.py` 在 headless 浏览器里实际跑出来后截取）：
 
 | 对话 | 工具与策略 |
 |---|---|
 | ![对话](docs/screenshots/chat.png) | ![工具](docs/screenshots/tools.png) |
+
+| 知识库 | 用量 |
+|---|---|
+| ![知识库](docs/screenshots/knowledge.png) | ![用量](docs/screenshots/usage.png) |
 
 | 组织与成员 | 手机宽度（420px） |
 |---|---|
@@ -397,7 +413,7 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 ### 浏览器冒烟测试
 
 `frontend/e2e/smoke.py` 用 Playwright 驱动真实浏览器，覆盖准入、新建 Agent/会话、
-流式发消息、四视图切换、窄屏布局与错误提示。用法见
+流式发消息、各视图切换、窄屏布局与错误提示。用法见
 [frontend/e2e/README.md](frontend/e2e/README.md)。
 
 
@@ -867,7 +883,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
 - 工具产物索引、SHA-256 校验与下载接口
-- React 界面：对话、工具与策略、运行与审计、组织与成员四个视图
+- React 界面（antd + react-router + Zustand）：12 个视图，含对话、技能、工具与策略、
+  运行与审计、组织与成员、用量与产物
 
 ## 重要边界
 

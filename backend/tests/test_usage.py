@@ -1,8 +1,10 @@
 """用量报表：总量、时间桶序列、维度分解。"""
 
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 
 import pytest
+from openpyxl import load_workbook
 
 from app.db.session import SessionLocal
 from app.models.entities import Run, ToolInvocation
@@ -223,3 +225,34 @@ def test_usage_is_readable_by_viewer(client, make_key):
         "/api/v1/usage/overview", headers={"Authorization": f"Bearer {viewer}"}
     )
     assert response.status_code == 200
+
+
+def test_usage_xlsx_matches_timeline_and_excludes_other_tenants(client, tenant_key):
+    _insert_run(run_id="export-default")
+    other = tenant_key("tenant-export")
+    _insert_run(run_id="export-other", tenant_id="tenant-export", prompt_chars=900)
+
+    params = {"days": 7, "bucket": "week"}
+    for headers, prompt_chars in (
+        ({}, 100),
+        ({"Authorization": f"Bearer {other}"}, 900),
+    ):
+        response = client.get("/api/v1/usage/export", params=params, headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.headers["content-disposition"] == 'attachment; filename="usage-week-7d.xlsx"'
+        workbook = load_workbook(BytesIO(response.content))
+        try:
+            sheet = workbook["用量趋势"]
+            rows = list(sheet.values)[1:]
+            assert sheet.freeze_panes == "A2"
+            assert sum(row[6] for row in rows) == prompt_chars
+            timeline = client.get("/api/v1/usage/timeline", params=params, headers=headers).json()
+            assert [(row[0], row[1], row[6]) for row in rows] == [
+                (item["key"], item["runs"], item["prompt_chars"]) for item in timeline
+            ]
+        finally:
+            workbook.close()
+
+
+def test_usage_xlsx_rejects_unknown_bucket(client):
+    assert client.get("/api/v1/usage/export", params={"bucket": "invalid"}).status_code == 422

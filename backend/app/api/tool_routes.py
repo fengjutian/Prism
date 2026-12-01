@@ -59,8 +59,8 @@ from app.services.executor_policy import validate_network
 from app.services.mcp_client import McpError, McpStdioClient
 from app.services.plugins import discover_plugins, find_plugin
 from app.services.policy import PolicyEngine
-from app.services.tool_gateway import ToolGateway
-from app.services.tool_registry import ToolRegistry, assert_valid_schema
+from app.services.tooling.tool_gateway import ToolGateway
+from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
 
 logger = logging.getLogger(__name__)
 
@@ -700,6 +700,15 @@ def list_artifacts(
         .offset(offset)
     ).all()
     return Page[ToolArtifactRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=_TOOL_ERRORS)
+def get_artifact(
+    artifact_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, ToolArtifact, artifact_id, "Artifact")
 
 
 @router.get(

@@ -27,7 +27,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.tool_registry import assert_valid_schema
+from app.services.tooling.tool_registry import assert_valid_schema
 
 logger = logging.getLogger(__name__)
 

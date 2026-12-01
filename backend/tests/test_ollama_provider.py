@@ -7,8 +7,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.model_gateway import StreamDone, TextDelta, get_model_provider
-from app.services.ollama_provider import OllamaProvider
+from app.services.model_providers.model_gateway import StreamDone, TextDelta, get_model_provider
+from app.services.model_providers.ollama_provider import OllamaProvider
 
 
 def _provider(handler) -> OllamaProvider:

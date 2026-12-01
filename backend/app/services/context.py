@@ -19,10 +19,44 @@ from typing import Any
 _PER_MESSAGE_OVERHEAD = 8
 
 
-@dataclass(frozen=True)
-class ChatMessage:
-    role: str
-    content: str
+def context_breakdown(
+    messages: Sequence[dict[str, Any]], tool_specs: Sequence[dict[str, Any]]
+) -> dict[str, int]:
+    """Count input characters by segment without retaining the input itself."""
+    counts = dict.fromkeys(
+        ("system", "conversation", "tool_calls", "tool_results", "tool_definitions"), 0
+    )
+    roles = {"system": "system", "tool": "tool_results"}
+    for message in messages:
+        segment = roles.get(message.get("role"), "conversation")
+        counts[segment] += len(message.get("content") or "")
+        if calls := message.get("tool_calls"):
+            counts["tool_calls"] += len(json.dumps(calls, ensure_ascii=False, separators=(",", ":")))
+    if tool_specs:
+        counts["tool_definitions"] = len(
+            json.dumps(tool_specs, ensure_ascii=False, separators=(",", ":"))
+        )
+    return {**counts, "total_chars": sum(counts.values())}
+
+
+def measure_used_chars(messages: Sequence[dict[str, Any]]) -> int:
+    """消息部分真正占用的字符数——与 `build_messages` 的预算口径一致。
+
+    预算口径 = 内容字符 + 每条非 system 消息 8 字符的结构开销估算。
+    `context_breakdown` 的 `total_chars` **不含**这层开销（那是有意的：
+    分解视图要的是「谁吃掉了多少」），所以两者不能直接互相比较——
+    拿预算做判断时用这个函数。
+
+    工具调用消息的 `tool_calls` 参数文本也算进去：这类消息的 `content`
+    通常是空的，只量 content 会把它们当成零成本消息。
+    """
+    system_chars, history_chars, tool_chars = measure_messages(messages)
+    return system_chars + history_chars + tool_chars + measure_overhead(messages)
+
+
+# ---------------------------------------------------------------------------
+# 占用分解：预算被谁吃掉了
+# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -167,201 +201,6 @@ def measure_tool_specs(specs: Sequence[Mapping[str, object]]) -> int:
     return total
 
 
-# ---------------------------------------------------------------------------
-# 裁剪：把超出预算的消息裁回去
-# ---------------------------------------------------------------------------
-
-_TOOL_RESULT_OMITTED_HINT = "结果因超出上下文预算被省略"
-
-
-@dataclass(frozen=True)
-class TrimOutcome:
-    """一次裁剪的结果。
-
-    `messages` 是裁剪后的**新列表**——调用方的原列表不动。
-    `still_over_budget=True` 表示裁到底了仍然超预算（如实说，不假装压进去了）。
-    """
-
-    messages: list[dict[str, Any]]
-    used_chars: int
-    dropped_tool_groups: int = 0
-    truncated_tool_results: int = 0
-    dropped_history_messages: int = 0
-    saved_chars: int = 0
-    still_over_budget: bool = False
-
-    @property
-    def changed(self) -> bool:
-        return bool(
-            self.dropped_tool_groups
-            or self.truncated_tool_results
-            or self.dropped_history_messages
-        )
-
-
-def _used_chars(messages: Sequence[Mapping[str, Any]]) -> int:
-    """消息部分的总占用——与 `build_breakdown` 的 `used_chars` 同一口径。"""
-    system_chars, history_chars, tool_chars = measure_messages(messages)
-    return system_chars + history_chars + tool_chars + measure_overhead(messages)
-
-
-def _is_tool_call_message(message: Mapping[str, Any]) -> bool:
-    return message.get("role") == "assistant" and bool(message.get("tool_calls"))
-
-
-def _tool_groups(messages: Sequence[Mapping[str, Any]]) -> list[tuple[int, int]]:
-    """找出「assistant(tool_calls) + 其后紧跟的 tool 消息」这些组。
-
-    返回 [(assistant 下标, 该组的 tool 消息数), ...]，按出现顺序。
-    组的边界很重要：assistant 与它的 tool 结果必须**成对**处理，
-    拆开会让 provider 直接拒（tool 消息缺 tool_call，或 tool_call 没有结果）。
-    """
-    groups: list[tuple[int, int]] = []
-    index = 0
-    total = len(messages)
-    while index < total:
-        if _is_tool_call_message(messages[index]):
-            count = 0
-            cursor = index + 1
-            while cursor < total and messages[cursor].get("role") == "tool":
-                count += 1
-                cursor += 1
-            groups.append((index, count))
-            index = cursor
-            continue
-        index += 1
-    return groups
-
-
-def _oldest_droppable_history_index(messages: Sequence[Mapping[str, Any]]) -> int | None:
-    """最旧的一条可以丢的历史消息下标（没有则 None）。
-
-    不碰 system、tool 消息、assistant 的工具调用消息（那是组的一部分），
-    也不碰最后一条 user 消息——那是当前这次输入，丢了就等于没回答。
-    """
-    last_user = -1
-    for index, message in enumerate(messages):
-        if message.get("role") == "user":
-            last_user = index
-    for index, message in enumerate(messages):
-        role = message.get("role")
-        if role in {"system", "tool"}:
-            continue
-        if role == "assistant" and message.get("tool_calls"):
-            continue
-        if index == last_user:
-            continue
-        return index
-    return None
-
-
-def _placeholder_for_tool_result(content: object) -> str:
-    """把工具结果压成占位。
-
-    保留 status 与消息结构（tool_call_id / name 都不动），只丢掉 payload。
-    """
-    status = "succeeded"
-    try:
-        payload = json.loads(str(content or "{}"))
-    except (TypeError, ValueError):
-        payload = None
-    if isinstance(payload, dict):
-        status = str(payload.get("status") or status)
-    return json.dumps(
-        {"status": status, "result_omitted": True, "hint": _TOOL_RESULT_OMITTED_HINT},
-        ensure_ascii=False,
-    )
-
-
-def trim_to_budget(
-    messages: Sequence[Mapping[str, Any]],
-    *,
-    budget_chars: int,
-) -> TrimOutcome:
-    """把消息列表裁回预算内。
-
-    裁剪必须保持消息序列合法——这是唯一的硬约束：
-
-    - `assistant(tool_calls)` 与它后面的 tool 结果**成对**处理，
-      不能只丢一半；
-    - system 消息与「最后一条 user 消息」（当前这次输入）永远保留。
-
-    裁剪阶梯（从损失最小到损失最大）：
-
-    1. **整组丢弃最旧的工具调用组**——模型早就用完那些结果了；
-       最后一组永远不整组丢（那是它刚调的工具，它要知道结果）；
-    2. **让最旧的历史消息给工具结果让位**——system 与当前输入保留；
-    3. **把工具结果的内容压成占位**（保留结构，只丢 payload），
-       最新的那条不动。
-
-    裁到底仍然超预算时，如实返回 `still_over_budget=True`。
-
-    注意：**裁剪是不可逆的**。被丢弃的消息不会回来；被压成占位的结果
-    也不会自己长回去——所以只在确实超预算时才动刀。
-    """
-    trimmed = [dict(message) for message in messages]
-    before = _used_chars(trimmed)
-
-    dropped_groups = 0
-    truncated_results = 0
-    dropped_history = 0
-
-    def result() -> TrimOutcome:
-        after = _used_chars(trimmed)
-        return TrimOutcome(
-            messages=trimmed,
-            used_chars=after,
-            dropped_tool_groups=dropped_groups,
-            truncated_tool_results=truncated_results,
-            dropped_history_messages=dropped_history,
-            saved_chars=before - after,
-            still_over_budget=after > budget_chars,
-        )
-
-    if before <= budget_chars:
-        return result()
-
-    # ① 整组丢弃最旧的工具调用组
-    while True:
-        # 只算「真的带着 tool 结果」的组。没有结果的组（畸形输入）不碰——
-        # 删它是空操作，会让这个循环空转。
-        groups = [group for group in _tool_groups(trimmed) if group[1] > 0]
-        if len(groups) <= 1:
-            break
-        index, count = groups[0]
-        length_before = len(trimmed)
-        del trimmed[index : index + 1 + count]
-        if len(trimmed) == length_before:
-            break  # 没有实际删除任何东西，停下来而不是空转
-        dropped_groups += 1
-        if _used_chars(trimmed) <= budget_chars:
-            return result()
-
-    # ② 让最旧的历史消息给工具结果让位
-    while _used_chars(trimmed) > budget_chars:
-        victim = _oldest_droppable_history_index(trimmed)
-        if victim is None:
-            break
-        del trimmed[victim]
-        dropped_history += 1
-    if _used_chars(trimmed) <= budget_chars:
-        return result()
-
-    # ③ 最后手段：把工具结果的内容压成占位。最新的一条不动。
-    tool_indexes = [index for index, message in enumerate(trimmed) if message.get("role") == "tool"]
-    for index in tool_indexes[:-1]:
-        if _used_chars(trimmed) <= budget_chars:
-            break
-        original = trimmed[index].get("content")
-        placeholder = _placeholder_for_tool_result(original)
-        if len(placeholder) >= len(str(original or "")):
-            continue
-        trimmed[index] = {**trimmed[index], "content": placeholder}
-        truncated_results += 1
-
-    return result()
-
-
 def build_breakdown(
     *,
     budget_chars: int,
@@ -401,6 +240,12 @@ def build_breakdown(
         truncated_newest=truncated_newest,
         system_parts_known=bool(parts),
     )
+
+
+@dataclass(frozen=True)
+class ChatMessage:
+    role: str
+    content: str
 
 
 @dataclass(frozen=True)
@@ -464,3 +309,192 @@ def build_messages(
         used_chars=len(system_prompt) + used,
         truncated_newest=truncated_newest,
     )
+
+
+# ---------------------------------------------------------------------------
+# 裁剪：把超出预算的消息裁回去
+# ---------------------------------------------------------------------------
+
+_TOOL_RESULT_OMITTED_HINT = "结果因超出上下文预算被省略"
+
+
+@dataclass(frozen=True)
+class TrimOutcome:
+    """一次裁剪的结果。
+
+    `messages` 是裁剪后的**新列表**——调用方的原列表不动。
+    `still_over_budget=True` 表示裁到底了仍然超预算（如实说，不假装压进去了）。
+    """
+
+    messages: list[dict[str, Any]]
+    used_chars: int
+    dropped_tool_groups: int = 0
+    truncated_tool_results: int = 0
+    dropped_history_messages: int = 0
+    saved_chars: int = 0
+    still_over_budget: bool = False
+
+    @property
+    def changed(self) -> bool:
+        return bool(
+            self.dropped_tool_groups
+            or self.truncated_tool_results
+            or self.dropped_history_messages
+        )
+
+
+def _is_tool_call_message(message: dict[str, Any]) -> bool:
+    return message.get("role") == "assistant" and bool(message.get("tool_calls"))
+
+
+def _tool_groups(messages: Sequence[dict[str, Any]]) -> list[tuple[int, int]]:
+    """找出「assistant(tool_calls) + 其后紧跟的 tool 消息」这些组。
+
+    返回 [(assistant 下标, 该组的 tool 消息数), ...]，按出现顺序。
+    组的边界很重要：assistant 与它的 tool 结果必须**成对**处理，
+    拆开会让 provider 直接拒（tool 消息缺 tool_call，或 tool_call 没有结果）。
+    """
+    groups: list[tuple[int, int]] = []
+    index = 0
+    total = len(messages)
+    while index < total:
+        if _is_tool_call_message(messages[index]):
+            count = 0
+            cursor = index + 1
+            while cursor < total and messages[cursor].get("role") == "tool":
+                count += 1
+                cursor += 1
+            groups.append((index, count))
+            index = cursor
+            continue
+        index += 1
+    return groups
+
+
+def _oldest_droppable_history_index(messages: Sequence[dict[str, Any]]) -> int | None:
+    """最旧的一条可以丢的历史消息下标（没有则 None）。
+
+    不碰 system、tool 消息、assistant 的工具调用消息（那是组的一部分），
+    也不碰最后一条 user 消息——那是当前这次输入，丢了就等于没回答。
+    """
+    last_user = -1
+    for index, message in enumerate(messages):
+        if message.get("role") == "user":
+            last_user = index
+    for index, message in enumerate(messages):
+        role = message.get("role")
+        if role in {"system", "tool"}:
+            continue
+        if role == "assistant" and message.get("tool_calls"):
+            continue
+        if index == last_user:
+            continue
+        return index
+    return None
+
+
+def _placeholder_for_tool_result(content: object) -> str:
+    """把工具结果压成占位。
+
+    保留 status 与消息结构（tool_call_id / name 都不动），只丢掉 payload。
+    """
+    status = "succeeded"
+    try:
+        payload = json.loads(str(content or "{}"))
+    except (TypeError, ValueError):
+        payload = None
+    if isinstance(payload, dict):
+        status = str(payload.get("status") or status)
+    return json.dumps(
+        {"status": status, "result_omitted": True, "hint": _TOOL_RESULT_OMITTED_HINT},
+        ensure_ascii=False,
+    )
+
+
+def trim_to_budget(
+    messages: Sequence[dict[str, Any]],
+    *,
+    budget_chars: int,
+) -> TrimOutcome:
+    """把消息列表裁回预算内。
+
+    裁剪必须保持消息序列合法——这是唯一的硬约束：
+
+    - `assistant(tool_calls)` 与它后面的 tool 结果**成对**处理，
+      不能只丢一半；
+    - system 消息与「最后一条 user 消息」（当前这次输入）永远保留。
+
+    裁剪阶梯（从损失最小到损失最大）：
+
+    1. **整组丢弃最旧的工具调用组**——模型早就用完那些结果了；
+       最后一组永远不整组丢（那是它刚调的工具，它要知道结果）；
+    2. **让最旧的历史消息给工具结果让位**——system 与当前输入保留；
+    3. **把工具结果的内容压成占位**（保留结构，只丢 payload），
+       最新的那条不动。
+
+    裁到底仍然超预算时，如实返回 `still_over_budget=True`。
+
+    注意：**裁剪是不可逆的**。被丢弃的消息不会回来；被压成占位的结果
+    也不会自己长回去——所以只在确实超预算时才动刀。
+    """
+    trimmed = [dict(message) for message in messages]
+    before = measure_used_chars(trimmed)
+
+    dropped_groups = 0
+    truncated_results = 0
+    dropped_history = 0
+
+    def result() -> TrimOutcome:
+        after = measure_used_chars(trimmed)
+        return TrimOutcome(
+            messages=trimmed,
+            used_chars=after,
+            dropped_tool_groups=dropped_groups,
+            truncated_tool_results=truncated_results,
+            dropped_history_messages=dropped_history,
+            saved_chars=before - after,
+            still_over_budget=after > budget_chars,
+        )
+
+    if before <= budget_chars:
+        return result()
+
+    # ① 整组丢弃最旧的工具调用组
+    while True:
+        # 只算「真的带着 tool 结果」的组。没有结果的组（畸形输入）不碰——
+        # 删它是空操作，会让这个循环空转。
+        groups = [group for group in _tool_groups(trimmed) if group[1] > 0]
+        if len(groups) <= 1:
+            break
+        index, count = groups[0]
+        length_before = len(trimmed)
+        del trimmed[index : index + 1 + count]
+        if len(trimmed) == length_before:
+            break  # 没有实际删除任何东西，停下来而不是空转
+        dropped_groups += 1
+        if measure_used_chars(trimmed) <= budget_chars:
+            return result()
+
+    # ② 让最旧的历史消息给工具结果让位
+    while measure_used_chars(trimmed) > budget_chars:
+        victim = _oldest_droppable_history_index(trimmed)
+        if victim is None:
+            break
+        del trimmed[victim]
+        dropped_history += 1
+    if measure_used_chars(trimmed) <= budget_chars:
+        return result()
+
+    # ③ 最后手段：把工具结果的内容压成占位。最新的一条不动。
+    tool_indexes = [index for index, message in enumerate(trimmed) if message.get("role") == "tool"]
+    for index in tool_indexes[:-1]:
+        if measure_used_chars(trimmed) <= budget_chars:
+            break
+        original = trimmed[index].get("content")
+        placeholder = _placeholder_for_tool_result(original)
+        if len(placeholder) >= len(str(original or "")):
+            continue
+        trimmed[index] = {**trimmed[index], "content": placeholder}
+        truncated_results += 1
+
+    return result()

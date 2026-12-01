@@ -1,0 +1,65 @@
+.workspace .sidebar {
+  position: sticky;
+  top: 0;
+  width: 224px;
+  height: 100vh;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 12px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  padding-inline: 6px; white-space: nowrap;
+}
+.brand b {
+  display: grid; place-items: center; width: 33px; height: 33px;
+  border-radius: 9px; background: var(--accent); color: var(--on-accent);
+}
+.workspace-nav { min-width: 0; flex: none; }
+.workspace-nav .ant-menu { background: transparent; }
+.workspace-nav .ant-menu-item-group-title { padding-block: 6px 2px; padding-inline: 12px; font-size: 12px; }
+.workspace-nav .ant-menu-item { width: 100%; }
+.label {
+  color: var(--muted); font-size: 12px; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 9px 5px;
+}
+.agent-list {
+  min-width: 0; min-height: 0; flex: 1 1 auto; overflow: auto;
+  border-top: 1px solid var(--line); padding-top: 8px;
+}
+.agent {
+  display: flex; align-items: center; width: 100%; gap: 9px;
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--ink); padding: 8px 10px; text-align: left;
+  white-space: nowrap;
+}
+.agent:hover { background: var(--subtle); }
+.agent.active { color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.agent span { min-width: 0; }
+.agent strong, .agent small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.agent small { font-size: 11px; color: var(--muted); }
+.agent .ant-avatar { font-weight: 600; }
+.sidebar footer {
+  flex: none; padding: 10px 4px 0; border-top: 1px solid var(--line);
+  display: grid; gap: 6px;
+}
+.sidebar footer .role-badge { justify-content: flex-start; padding-inline: 0; color: var(--muted); }
+.workspace-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.workspace-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 78px; padding: 14px 24px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.workspace-header h1 { margin: 0; font-size: clamp(21px, 2vw, 28px); overflow-wrap: anywhere; flex: 1; }
+.boot { display: grid; place-items: center; min-height: 100vh; }
+
+@media (max-width: 1024px) {
+  .workspace-header { min-height: 60px; padding: 12px 16px; gap: 8px; }
+  .workspace-header h1 { font-size: 18px; }
+}

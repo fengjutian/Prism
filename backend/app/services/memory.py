@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Memory
-from app.services.model_gateway import ModelProvider
+from app.services.model_providers.model_gateway import ModelProvider
 
 logger = logging.getLogger(__name__)
 

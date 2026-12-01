@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, require_permission
@@ -19,9 +20,9 @@ from app.schemas.dto import (
     UsageBucketRead,
     UsageOverviewRead,
 )
-from app.services import usage, usage_export
-from app.services.usage import BUCKETS, DIMENSIONS, MAX_DAYS
-from app.services.xlsx_writer import write_xlsx
+from app.services.usage_reporting import usage
+from app.services.usage_reporting.usage import BUCKETS, DIMENSIONS, MAX_DAYS
+from app.services.usage_reporting.usage_xlsx import XLSX_MEDIA_TYPE, build_usage_xlsx
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -43,10 +44,6 @@ def _bucket_read(item: usage.UsageBucket) -> UsageBucketRead:
         answer_chars=item.answer_chars,
         errors=item.errors,
         avg_duration_ms=item.avg_duration_ms,
-        prompt_tokens=item.prompt_tokens,
-        completion_tokens=item.completion_tokens,
-        runs_with_usage=item.runs_with_usage,
-        usage_coverage=item.usage_coverage,
     )
 
 
@@ -70,10 +67,6 @@ def overview(
         answer_chars=total.answer_chars,
         errors=total.errors,
         avg_duration_ms=total.avg_duration_ms,
-        prompt_tokens=total.prompt_tokens,
-        completion_tokens=total.completion_tokens,
-        runs_with_usage=total.runs_with_usage,
-        usage_coverage=total.usage_coverage,
         agents=agents,
         models=models,
         tools=tools,
@@ -89,13 +82,39 @@ def timeline(
     db: Session = Depends(get_db),
 ):
     """按时间桶的序列；没有数据的天也会出现（补零），方便直接画折线。"""
+    return [_bucket_read(item) for item in _timeline(db, days=days, bucket=bucket)]
+
+
+def _timeline(db: Session, *, days: int, bucket: str) -> list[usage.UsageBucket]:
     if bucket not in BUCKETS:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             f"bucket 只能是 {'/'.join(BUCKETS)}",
             status_code=422,
         )
-    return [_bucket_read(item) for item in usage.timeline(db, days=days, bucket=bucket)]
+    return usage.timeline(db, days=days, bucket=bucket)
+
+
+@router.get(
+    "/usage/export",
+    response_class=Response,
+    responses={
+        **_ERRORS,
+        200: {"content": {XLSX_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}}}},
+    },
+)
+def export_usage(
+    days: int = Query(30, ge=1, le=MAX_DAYS),
+    bucket: str = Query("day"),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """导出当前租户的用量时间序列。"""
+    return Response(
+        build_usage_xlsx(_timeline(db, days=days, bucket=bucket)),
+        media_type=XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="usage-{bucket}-{days}d.xlsx"'},
+    )
 
 
 @router.get("/usage/breakdown", response_model=list[UsageBreakdownRead], responses=_ERRORS)
@@ -126,38 +145,3 @@ def breakdown(
         )
         for item in items
     ]
-
-
-XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
-
-@router.get(
-    "/usage/export.xlsx",
-    response_class=Response,
-    responses=_ERRORS,
-    summary="把用量报表导出成 xlsx",
-)
-def export_xlsx(
-    days: int = Query(30, ge=1, le=MAX_DAYS),
-    _principal: Principal = Depends(require_permission(READ)),
-    db: Session = Depends(get_db),
-):
-    """导出当前窗口的用量报表。
-
-    口径与 `/usage/overview`、`/usage/timeline`、`/usage/breakdown` 完全一致：
-    同样的窗口、同样的聚合。导出的每个维度各占一张工作表——不同维度的列含义
-    不同（工具维度没有 prompt/answer 字符数），合成一张会让部分列没有意义。
-
-    token 相关的列名带「仅已上报」，并与「上报覆盖率」一起出现：只给 token 合计
-    会让人以为窗口内总共只用了这些 token，而没上报的运行根本没算进去。
-    """
-    generated_at = usage.now_utc()
-    sheets = usage_export.build_sheets(db, days=days, generated_at=generated_at)
-    body = write_xlsx(sheets)
-    # 文件名只用 ASCII：Content-Disposition 里的非 ASCII 在部分客户端上会乱码
-    filename = f"usage-{days}d-{generated_at.strftime('%Y%m%d')}.xlsx"
-    return Response(
-        content=body,
-        media_type=XLSX_MEDIA_TYPE,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )

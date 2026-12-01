@@ -1,10 +1,14 @@
 """文件上传导入：解析（txt/md/csv/html/pdf）与错误处理。"""
 
 
+from io import BytesIO
+
 import pytest
+from docx import Document
+from openpyxl import Workbook
 
 from app.core.config import settings
-from app.services.parsing import extract_text
+from app.services.knowledge_base.parsing import extract_text
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
 
@@ -53,7 +57,7 @@ def test_extract_unsupported_type():
     from app.core.errors import AppError
 
     with pytest.raises(AppError) as excinfo:
-        extract_text("a.exe", b"whatever")
+        extract_text("a.xls", b"whatever")
     assert excinfo.value.status_code == 415
 
 
@@ -78,7 +82,7 @@ def test_extract_pdf_uses_pypdf(monkeypatch):
         def __init__(self, _data):
             self.pages = [FakePage("第一页内容"), FakePage("第二页内容")]
 
-    import app.services.parsing as parsing
+    import app.services.knowledge_base.parsing as parsing
 
     monkeypatch.setattr("pypdf.PdfReader", FakeReader)
     text = parsing.extract_text("doc.pdf", b"%PDF-1.4 fake")
@@ -95,7 +99,7 @@ def test_extract_pdf_without_text_raises(monkeypatch):
         def __init__(self, _data):
             self.pages = [FakePage()]
 
-    import app.services.parsing as parsing
+    import app.services.knowledge_base.parsing as parsing
     from app.core.errors import AppError
 
     monkeypatch.setattr("pypdf.PdfReader", FakeReader)
@@ -148,17 +152,44 @@ def test_upload_html(client):
 
 def test_upload_unsupported_type(client):
     base = _create_base(client)
-    response = _upload(client, base["id"], "报告.exe", b"binary")
+    response = _upload(client, base["id"], "报告.xls", b"binary")
     assert response.status_code == 415
 
 
-def test_upload_legacy_office_format_is_rejected_with_a_hint(client):
-    """旧版 .doc 不是 zip，解不了——但要给一句能照做的提示。"""
-
+def test_upload_docx_includes_body_and_table(client):
+    document = Document()
+    document.add_paragraph("采购审批")
+    document.add_table(rows=1, cols=1).cell(0, 0).text = "采购预算"
+    stream = BytesIO()
+    document.save(stream)
     base = _create_base(client)
-    response = _upload(client, base["id"], "旧文档.doc", b"binary")
-    assert response.status_code == 415
-    assert ".docx" in response.json()["error"]["message"]
+    response = _upload(client, base["id"], "报告.docx", stream.getvalue())
+    assert response.status_code == 201, response.text
+    hits = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "采购 预算"}
+    ).json()
+    assert "采购审批\n采购预算" in hits["hits"][0]["text"]
+
+
+def test_upload_xlsx_extracts_multiple_sheets(client):
+    workbook = Workbook()
+    workbook.active.append(["Budget", 12])
+    workbook.create_sheet("Review").append(["Approved", True])
+    workbook.create_sheet("Empty")
+    stream = BytesIO()
+    workbook.save(stream)
+    assert extract_text("budget.xlsx", stream.getvalue()) == (
+        "# Sheet\nBudget\t12\n\n# Review\nApproved\tTRUE"
+    )
+    base = _create_base(client)
+    response = _upload(client, base["id"], "budget.xlsx", stream.getvalue())
+    assert response.status_code == 201, response.text
+
+
+def test_upload_corrupt_office_file(client):
+    base = _create_base(client)
+    response = _upload(client, base["id"], "broken.xlsx", b"binary")
+    assert response.status_code == 422
 
 
 def test_upload_too_large(client, monkeypatch):

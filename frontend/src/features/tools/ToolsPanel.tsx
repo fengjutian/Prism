@@ -1,0 +1,275 @@
+import {useCallback,useEffect,useState} from "react";
+import {
+  Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tag, Typography,
+} from "antd";
+import type {TableColumnsType} from "antd";
+import {api} from "../../api";
+import type {Agent,AgentTool,AuditLog,AuditVerifyResult,Me,Plugin,Tool} from "../../types";
+import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
+
+const DEFAULT_SCHEMA = `{
+  "type": "object",
+  "properties": {
+    "text": { "type": "string" }
+  },
+  "required": ["text"],
+  "additionalProperties": false
+}`;
+
+const EXECUTOR_SCHEMA = `{
+  "type": "object",
+  "properties": {
+    "command": { "type": "string" }
+  },
+  "required": ["command"],
+  "additionalProperties": false
+}`;
+
+export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
+  const [tools,setTools]=useState<Tool[]>([]);
+  const [plugins,setPlugins]=useState<Plugin[]>([]);
+  const [audits,setAudits]=useState<AuditLog[]>([]);
+  const [auditActions,setAuditActions]=useState<string[]>([]);
+  const [auditAction,setAuditAction]=useState<string|undefined>(undefined);
+  const [auditResource,setAuditResource]=useState("");
+  const [chain,setChain]=useState<AuditVerifyResult|null>(null);
+  const [verifying,setVerifying]=useState(false);
+  const [agentId,setAgentId]=useState(agents[0]?.id ?? "");
+  const [agentTools,setAgentTools]=useState<AgentTool[]>([]);
+  const [name,setName]=useState("");
+  const [description,setDescription]=useState("");
+  const [schema,setSchema]=useState(DEFAULT_SCHEMA);
+  const [executionType,setExecutionType]=useState<"builtin"|"executor">("builtin");
+  const [runtime,setRuntime]=useState<"shell"|"python">("shell");
+  const [image,setImage]=useState("");
+  const [needsApproval,setNeedsApproval]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+
+  const canWriteTools=me?.permissions.includes("write:tools") ?? false;
+  const canWritePolicy=me?.permissions.includes("write:policy") ?? false;
+
+  const reload=useCallback(async()=>{
+    try {
+      const [toolPage,auditPage,pluginList,actionList]=await Promise.all([
+        api.tools(),
+        api.auditLogs(20),
+        // 插件端点不可用时降级为空列表，不让整个工具面板挂掉。
+        api.plugins().catch(()=>[] as Plugin[]),
+        // 动作清单同样按需拉取：拿不到就退回手填前缀。
+        api.auditActions().catch(()=>[] as string[]),
+      ]);
+      setTools(toolPage.items);
+      setAudits(auditPage.items);
+      setPlugins(pluginList);
+      setAuditActions(actionList);
+    } catch(err) { onError(err); }
+    finally { setLoading(false); }
+  },[onError]);
+
+  /** 审计筛选走服务端：动作/资源都是**前缀**匹配，`%` 不会被当成通配符。 */
+  const reloadAudits=useCallback(async(action?:string,resource?:string)=>{
+    try {
+      const page=await api.auditLogs({limit:50,action,resource:resource?.trim()||undefined});
+      setAudits(page.items);
+    } catch(err) { onError(err); }
+  },[onError]);
+
+  /** 链校验：合规最关心的「记录有没有被改过」，结论要能直接看见。 */
+  async function verifyChain() {
+    setVerifying(true);
+    try { setChain(await api.verifyAudit()); }
+    catch(err) { onError(err); }
+    finally { setVerifying(false); }
+  }
+
+  const reloadAgentTools=useCallback(async (id:string)=>{
+    if(!id) { setAgentTools([]); return; }
+    try { setAgentTools((await api.agentTools(id)).items); }
+    catch(err) { onError(err); }
+  },[onError]);
+
+  useEffect(()=>{ void reload(); },[reload]);
+  useEffect(()=>{ void reloadAgentTools(agentId); },[agentId,reloadAgentTools]);
+  useEffect(()=>{ void reloadAudits(auditAction,auditResource); },[auditAction,auditResource,reloadAudits]);
+
+  function changeType(next:"builtin"|"executor") {
+    setExecutionType(next);
+    setSchema(next==="executor" ? EXECUTOR_SCHEMA : DEFAULT_SCHEMA);
+  }
+
+  async function register() {
+    if(!name.trim()) return;
+    let parsed:Record<string,unknown>;
+    try { parsed=JSON.parse(schema) as Record<string,unknown>; }
+    catch { onError(new Error(t("input_schema 不是合法 JSON"))); return; }
+
+    setBusy(true);
+    try {
+      const payload:{name:string;description?:string;input_schema:Record<string,unknown>;execution_type:"builtin"|"executor";config?:Record<string,unknown>;requires_approval?:boolean} = {
+        name:name.trim(),description:description.trim(),input_schema:parsed,execution_type:executionType,
+        requires_approval:needsApproval,
+      };
+      if(executionType==="executor") payload.config={runtime,...(image.trim()?{image:image.trim()}:{})};
+      await api.createTool(payload);
+      setName(""); setDescription("");
+      await reload(); await reloadAgentTools(agentId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function toggle(tool:Tool) {
+    setBusy(true);
+    try {
+      await api.updateTool(tool.id,{enabled:!tool.enabled});
+      await reload(); await reloadAgentTools(agentId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function installPlugin(plugin:Plugin) {
+    setBusy(true);
+    try {
+      await api.registerPlugin(plugin.name);
+      await reload(); await reloadAgentTools(agentId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function decide(toolName:string,effect:"allow"|"deny") {
+    if(!agentId) return;
+    setBusy(true);
+    try {
+      await api.createPolicyRule({agent_id:agentId,tool_name:toolName,effect,priority:100});
+      await reloadAgentTools(agentId); await reload();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  const agentToolColumns:TableColumnsType<AgentTool>=[
+    {title:t("工具"),dataIndex:"name",key:"name"},
+    {title:t("可用"),dataIndex:"allowed",key:"allowed",width:90,
+      render:(allowed:boolean)=>allowed
+        ? <Tag color="success">{t("允许")}</Tag>
+        : <Tag color="error">{t("拒绝")}</Tag>},
+    {title:t("裁决原因"),dataIndex:"reason",key:"reason",
+      render:(reason:string)=><Typography.Text type="secondary">{reason}</Typography.Text>},
+    {title:t("授权"),key:"actions",width:140,align:"right",
+      render:(_,item)=><Space size={4}>
+        <Button size="small" disabled={!canWritePolicy||busy}
+          onClick={()=>void decide(item.name,"allow")}>{t("允许")}</Button>
+        <Button size="small" danger disabled={!canWritePolicy||busy}
+          onClick={()=>void decide(item.name,"deny")}>{t("拒绝")}</Button>
+      </Space>},
+  ];
+
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("注册工具")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+        {canWriteTools
+          ? <div className="stack">
+            <Input value={name} onChange={(event)=>setName(event.target.value)}
+              placeholder={t("工具名，例如 echo")} aria-label={t("工具名")}/>
+            <Input value={description} onChange={(event)=>setDescription(event.target.value)}
+              placeholder={t("描述")} aria-label={t("描述")}/>
+            <label className="muted" htmlFor="tool-type">{t("类型")}</label>
+            <Select id="tool-type" value={executionType} style={{width:"100%"}}
+              onChange={(value)=>changeType(value as "builtin"|"executor")}
+              options={[
+                {value:"builtin",label:t("builtin（内建实现）")},
+                {value:"executor",label:t("executor（Docker 隔离执行）")},
+              ]}/>
+            {executionType==="executor"&&<>
+              <label className="muted" htmlFor="tool-runtime">{t("运行时")}</label>
+              <Select id="tool-runtime" value={runtime} style={{width:"100%"}}
+                onChange={(value)=>setRuntime(value as "shell"|"python")}
+                options={[{value:"shell",label:"shell"},{value:"python",label:"python"}]}/>
+              <Input value={image} onChange={(event)=>setImage(event.target.value)}
+                placeholder={t("镜像（可选，默认 python:3.12-slim）")}/>
+            </>}
+            <Input.TextArea rows={9} spellCheck={false} value={schema}
+              className="mono" onChange={(event)=>setSchema(event.target.value)}/>
+            <small className="muted">
+              {executionType==="executor"
+                ? t("命令由模型调用时给出，仍需策略放行；服务端要启用 EXECUTOR_ENABLED。")
+                : t("内建实现只有 echo 与 current_time；注册其它名字不会获得执行能力。")}
+            </small>
+            <Checkbox checked={needsApproval} onChange={(event)=>setNeedsApproval(event.target.checked)}>
+              {t("执行前需要人工审批")}
+            </Checkbox>
+            <Button type="primary" disabled={busy||!name.trim()} onClick={()=>void register()}>
+              {t("注册工具")}
+            </Button>
+          </div>
+          : <Typography.Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Typography.Text>}
+
+        <Typography.Title level={5} style={{marginTop:20}}>{t("已注册")}</Typography.Title>
+        <List size="small" loading={loading} dataSource={tools}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")}/>}}
+          renderItem={(tool)=><List.Item actions={[
+            <Switch key="toggle" size="small" checked={tool.enabled} loading={busy}
+              disabled={!canWriteTools} onChange={()=>void toggle(tool)}
+              checkedChildren={t("启用")} unCheckedChildren={t("停用")}/>,
+          ]}>
+            <List.Item.Meta title={tool.name}
+              description={`${tool.execution_type}${tool.enabled?"":t(" · 已停用")}`}/>
+          </List.Item>}/>
+
+        <Typography.Title level={5} style={{marginTop:20}}>{t("插件目录")}</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
+        </Typography.Paragraph>
+        <List size="small" loading={loading} dataSource={plugins}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("插件目录里没有可用插件。")}/>}}
+          renderItem={(plugin)=><List.Item actions={[
+            <Button key="install" size="small" disabled={!canWriteTools||busy||plugin.installed}
+              onClick={()=>void installPlugin(plugin)}>
+              {plugin.installed ? t("已装上") : t("装上")}
+            </Button>,
+          ]}>
+            <List.Item.Meta title={plugin.name}
+              description={<>
+                {plugin.description||t("（无描述）")}
+                {plugin.permissions.length?` · ${plugin.permissions.join("、")}`:""}
+                {plugin.requires_approval?t(" · 需人工审批"):""}
+                {plugin.read_only?t(" · 只读"):""}
+              </>}/>
+          </List.Item>}/>
+      </Card>
+
+      <Card size="small" title={t("策略与审计")}
+        extra={<Typography.Text type="secondary">{t("按 Agent 维护工具授权（默认拒绝）")}</Typography.Text>}>
+        <Select id="agent-select" value={agentId} onChange={setAgentId} style={{width:"100%",marginBottom:14}}
+          aria-label="Agent" options={agents.map((item)=>({value:item.id,label:item.name}))}/>
+        <Table<AgentTool> rowKey="name" size="small" columns={agentToolColumns}
+          dataSource={agentTools} pagination={false} scroll={{x:520}}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该 Agent 名下还没有可展示的工具。")}/>}}/>
+
+        <Typography.Title level={5} style={{marginTop:20}}>{t("最近审计")}</Typography.Title>
+        <Space wrap style={{marginBottom:10}}>
+          <Select value={auditAction} onChange={(value)=>setAuditAction(value as string|undefined)}
+            allowClear style={{minWidth:200}} placeholder={t("按动作前缀筛选")}
+            options={auditActions.map((action)=>({value:action,label:action}))}/>
+          <Input value={auditResource} onChange={(event)=>setAuditResource(event.target.value)}
+            placeholder={t("按资源前缀筛选，例如 tool:echo")} style={{width:240}} allowClear/>
+          <Button loading={verifying} onClick={()=>void verifyChain()}>{t("校验审计链")}</Button>
+          {chain && (chain.valid
+            ? <Tag color="success">{t("链完整（已校验 {0} 条）",chain.checked)}</Tag>
+            : <Tag color="error">{t("链在第 {0} 条断裂：{1}",chain.broken_at ?? "?",chain.reason ?? "")}</Tag>)}
+        </Space>
+        <List size="small" loading={loading} dataSource={audits}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无审计记录。")}/>}}
+          renderItem={(entry)=><List.Item>
+            <List.Item.Meta
+              title={<span><Typography.Text code>{entry.action}</Typography.Text>{" "}
+                {entry.decision
+                  ? <Tag color={entry.decision==="deny"?"error":"success"}>{entry.decision}</Tag>
+                  : <Tag>-</Tag>} {entry.resource}</span>}
+              description={`${entry.actor} · ${time(entry.created_at,language)}`}/>
+          </List.Item>}/>
+      </Card>
+    </div>
+  </div>;
+}
