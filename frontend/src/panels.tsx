@@ -849,11 +849,11 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
               ? <div className="upload-box">
                   <label className="check">
                     <span>或上传文件</span>
-                    <input type="file" accept=".txt,.md,.csv,.log,.html,.htm,.pdf"
+                    <input type="file" accept=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx"
                       onChange={uploadFile} disabled={busy || !selectedId} />
                   </label>
                   <small className="muted">
-                    支持 .txt / .md / .csv / .log / .html / .pdf，单文件上限 5 MB；PDF 会抽取文本
+                    支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB
                   </small>
                 </div>
               : null}

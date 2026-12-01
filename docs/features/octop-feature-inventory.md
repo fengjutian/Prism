@@ -113,7 +113,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 知识库 CRUD | `infra/knowledge/service.py`、`api/routers/knowledge_bases` | ✅ |
-| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
+| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf/docx/xlsx 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
 | 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ✅ |
 | 引用与来源标注 | `citations.py`、`hint.py` | ✅ 引用标号 `[n]` + 来源名 + 模型侧提示（见 [knowledge-base.md](knowledge-base.md)） |
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
@@ -182,7 +182,7 @@
 |---|---|---|
 | 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
-| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 知识库可上传 txt/md/csv/log/html/pdf；聊天附件未实现 |
+| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 知识库可上传 txt/md/csv/log/html/pdf/docx/xlsx；聊天附件未实现 |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | 🟡 隔离执行器已实现，但只挂只读 workspace + 只读输入，不提供交互式终端 |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
@@ -259,7 +259,7 @@
 - 团队协作（host/member、任务分发）
 - 专家目录 / 人设 MBTI
 - 全局搜索、i18n、CLI、管理后台
-- docx/xlsx 解析、OCR、聊天附件
+- OCR、聊天附件
 
 **第四层：不建议照搬**
 
@@ -283,5 +283,5 @@
 
 1. 插件体系最小版：本地插件目录 + 工具注册，不做市场与 UI 渲染协议（纯本地）
 2. 团队协作：多 Agent 分工与任务分发（纯本地，中等规模）
-3. docx/xlsx 解析、OCR、聊天附件（纯本地，小）
+3. OCR、聊天附件（纯本地，小）
 4. 多渠道网关、语音、本地模型（需要外部服务）

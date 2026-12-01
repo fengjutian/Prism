@@ -99,7 +99,8 @@ Agent 能通过工具检索。它**只约束模型侧**——租户成员在界�
 
 ## 7. 边界与已知限制
 
-- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf`）；
+- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` / `.docx` / `.xlsx`）；
+  Office 格式的抽取规则见 [移植说明](office-knowledge-import.md)。
   PDF 用 pypdf 抽文本，扫描件抽不出内容会明确报错（需要 OCR，尚未实现）；
   其它格式（docx/xlsx 等）直接 415 拒绝，不做猜测；
 - 检索是**全量扫描**，单库超过 `KNOWLEDGE_MAX_SCAN_CHUNKS`（默认 5000）时结果会被截断；
