@@ -1,9 +1,11 @@
+import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
 import type {Agent,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 
 export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
   const [bases,setBases]=useState<KnowledgeBase[]>([]);
   const [selectedId,setSelectedId]=useState("");
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
@@ -108,87 +110,87 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
 
   return <div className="layout panel-layout">
     <section className="sessions">
-      <h3>新建知识库</h3>
+      <h3>{t("新建知识库")}</h3>
       {canWrite
         ? <form className="stack" onSubmit={createBase}>
             <input className="field" value={baseName} onChange={e=>setBaseName(e.target.value)}
-              placeholder="知识库名称，例如 运维手册" />
+              placeholder={t("知识库名称，例如 运维手册")} />
             <input className="field" value={baseDescription} onChange={e=>setBaseDescription(e.target.value)}
-              placeholder="描述（可选）" />
-            <button className="primary" type="submit" disabled={busy || !baseName.trim()}>创建知识库</button>
+              placeholder={t("描述（可选）")} />
+            <button className="primary" type="submit" disabled={busy || !baseName.trim()}>{t("创建知识库")}</button>
           </form>
-        : <p className="muted">当前角色只读，创建知识库需要 developer。</p>}
+        : <p className="muted">{t("当前角色只读，创建知识库需要 developer。")}</p>}
 
-      <h3>知识库</h3>
+      <h3>{t("知识库")}</h3>
       {bases.map(base=><div key={base.id} className="row">
         <button className={`base-pick ${selectedId===base.id?"active":""}`} onClick={()=>setSelectedId(base.id)}>
           <b>{base.name}</b>
-          <small className="muted">{base.chunk_count} 块 · {base.embedding_model}</small>
+          <small className="muted">{base.chunk_count} {t("块 ·")} {base.embedding_model}</small>
         </button>
-        <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeBase(base)}>删除</button>
+        <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeBase(base)}>{t("删除")}</button>
       </div>)}
-      {!bases.length && <p className="muted">{loading ? "加载中…" : "还没有知识库。"}</p>}
+      {!bases.length && <p className="muted">{loading ? t("加载中…") : t("还没有知识库。")}</p>}
     </section>
 
     <section className="chat">
       <div className="chat-head">
-        <div><b>{selected ? selected.name : "选择知识库"}</b>
-          <small>检索单位是块（chunk），不是整篇文档</small>
+        <div><b>{selected ? selected.name : t("选择知识库")}</b>
+          <small>{t("检索单位是块（chunk），不是整篇文档")}</small>
         </div>
         <span>● {me?.role ?? "?"}</span>
       </div>
       <div className="panel-body">
         {selected
           ? <>
-            <h3>导入文档</h3>
+            <h3>{t("导入文档")}</h3>
             {canWrite
               ? <form className="stack" onSubmit={addDocument}>
                   <input className="field" value={documentName} onChange={e=>setDocumentName(e.target.value)}
-                    placeholder="文档名称" />
+                    placeholder={t("文档名称")} />
                   <textarea className="field" rows={6} value={documentContent} onChange={e=>setDocumentContent(e.target.value)}
-                    placeholder="粘贴纯文本内容，服务端自动切块并向量化" />
+                    placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")} />
                   <button className="primary" type="submit" disabled={busy || !documentName.trim() || !documentContent.trim()}>
-                    导入文档
+                    {t("导入文档")}
                   </button>
                 </form>
-              : <p className="muted">当前角色只读，导入文档需要 developer。</p>}
+              : <p className="muted">{t("当前角色只读，导入文档需要 developer。")}</p>}
             {canWrite
               ? <div className="upload-box">
                   <label className="check">
-                    <span>或上传文件</span>
+                    <span>{t("或上传文件")}</span>
                     <input type="file" accept=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx"
                       onChange={uploadFile} disabled={busy || !selectedId} />
                   </label>
                   <small className="muted">
-                    支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB
+                    {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB")}
                   </small>
                 </div>
               : null}
 
-            <h3>文档</h3>
+            <h3>{t("文档")}</h3>
             <table className="table">
-              <thead><tr><th>名称</th><th>块数</th><th>时间</th><th></th></tr></thead>
+              <thead><tr><th>{t("名称")}</th><th>{t("块数")}</th><th>{t("时间")}</th><th></th></tr></thead>
               <tbody>
                 {documents.map(item=><tr key={item.id}>
                   <td>{item.name}</td>
                   <td className="muted small">{item.chunk_count}</td>
-                  <td className="muted small">{time(item.created_at)}</td>
+                  <td className="muted small">{time(item.created_at,language)}</td>
                   <td className="actions">
-                    <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeDocument(item)}>删除</button>
+                    <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeDocument(item)}>{t("删除")}</button>
                   </td>
                 </tr>)}
               </tbody>
             </table>
-            {!documents.length && <p className="muted">{loading ? "加载中…" : "该知识库还没有文档。"}</p>}
+            {!documents.length && <p className="muted">{loading ? t("加载中…") : t("该知识库还没有文档。")}</p>}
 
-            <h3>检索</h3>
+            <h3>{t("检索")}</h3>
             <form className="inline-form" onSubmit={runSearch}>
               <input className="field" value={query} onChange={e=>setQuery(e.target.value)}
-                placeholder="例如 预算超支怎么办" />
-              <button className="ghost" type="submit" disabled={busy || !query.trim()}>搜索</button>
+                placeholder={t("例如 预算超支怎么办")} />
+              <button className="ghost" type="submit" disabled={busy || !query.trim()}>{t("搜索")}</button>
             </form>
             <small className="muted">
-              默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。
+              {t("默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。")}
             </small>
 
             {hits.length>0 && <ul className="feed">
@@ -197,9 +199,9 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
                 <pre className="payload">{hit.text}</pre>
               </li>)}
             </ul>}
-            {searched && !hits.length && <p className="muted">没有命中任何块。</p>}
+            {searched && !hits.length && <p className="muted">{t("没有命中任何块。")}</p>}
           </>
-          : <p className="muted">从左侧选择一个知识库，导入文档并检索。</p>}
+          : <p className="muted">{t("从左侧选择一个知识库，导入文档并检索。")}</p>}
       </div>
     </section>
   </div>;

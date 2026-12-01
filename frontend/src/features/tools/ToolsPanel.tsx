@@ -1,3 +1,4 @@
+import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
 import type {Agent,AgentTool,AuditLog,Me,Plugin,Tool} from "../../types";
@@ -27,6 +28,7 @@ function Decision({decision}:{decision:string|null}) {
 }
 
 export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
   const [tools,setTools]=useState<Tool[]>([]);
   const [plugins,setPlugins]=useState<Plugin[]>([]);
   const [audits,setAudits]=useState<AuditLog[]>([]);
@@ -80,7 +82,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
     let parsed:Record<string,unknown>;
     try { parsed = JSON.parse(schema) as Record<string,unknown>; }
-    catch { onError(new Error("input_schema 不是合法 JSON")); return; }
+    catch { onError(new Error(t("input_schema 不是合法 JSON"))); return; }
 
     setBusy(true);
     try {
@@ -128,78 +130,78 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   return <div className="layout panel-layout">
     <section className="sessions">
-      <h3>注册工具</h3>
+      <h3>{t("注册工具")}</h3>
       {canWriteTools
         ? <form className="stack" onSubmit={register}>
-            <input className="field" value={name} onChange={e => setName(e.target.value)} placeholder="工具名，例如 echo" />
-            <input className="field" value={description} onChange={e => setDescription(e.target.value)} placeholder="描述" />
-            <label className="muted" htmlFor="tool-type">类型</label>
+            <input className="field" value={name} onChange={e => setName(e.target.value)} placeholder={t("工具名，例如 echo")} />
+            <input className="field" value={description} onChange={e => setDescription(e.target.value)} placeholder={t("描述")} />
+            <label className="muted" htmlFor="tool-type">{t("类型")}</label>
             <select id="tool-type" className="field" value={executionType} onChange={e => changeType(e.target.value as "builtin"|"executor")}>
-              <option value="builtin">builtin（内建实现）</option>
-              <option value="executor">executor（Docker 隔离执行）</option>
+              <option value="builtin">{t("builtin（内建实现）")}</option>
+              <option value="executor">{t("executor（Docker 隔离执行）")}</option>
             </select>
             {executionType==="executor" && <>
-              <label className="muted" htmlFor="tool-runtime">运行时</label>
+              <label className="muted" htmlFor="tool-runtime">{t("运行时")}</label>
               <select id="tool-runtime" className="field" value={runtime} onChange={e => setRuntime(e.target.value as "shell"|"python")}>
                 <option value="shell">shell</option>
                 <option value="python">python</option>
               </select>
-              <input className="field" value={image} onChange={e => setImage(e.target.value)} placeholder="镜像（可选，默认 python:3.12-slim）" />
+              <input className="field" value={image} onChange={e => setImage(e.target.value)} placeholder={t("镜像（可选，默认 python:3.12-slim）")} />
             </>}
             <textarea className="field mono" rows={9} spellCheck={false} value={schema} onChange={e => setSchema(e.target.value)} />
             <small className="muted">
               {executionType==="executor"
-                ? "命令由模型调用时给出，仍需策略放行；服务端要启用 EXECUTOR_ENABLED。"
-                : "内建实现只有 echo 与 current_time；注册其它名字不会获得执行能力。"}
+                ? t("命令由模型调用时给出，仍需策略放行；服务端要启用 EXECUTOR_ENABLED。")
+                : t("内建实现只有 echo 与 current_time；注册其它名字不会获得执行能力。")}
             </small>
             <label className="check">
           <input type="checkbox" checked={needsApproval}
             onChange={e => setNeedsApproval(e.target.checked)} />
-          执行前需要人工审批
+          {t("执行前需要人工审批")}
         </label>
-        <button className="primary" type="submit" disabled={busy || !name.trim()}>注册工具</button>
+        <button className="primary" type="submit" disabled={busy || !name.trim()}>{t("注册工具")}</button>
           </form>
-        : <p className="muted">当前角色只读，注册工具需要 admin。</p>}
+        : <p className="muted">{t("当前角色只读，注册工具需要 admin。")}</p>}
 
-      <h3>已注册</h3>
+      <h3>{t("已注册")}</h3>
       {tools.map(tool => <div key={tool.id} className="row">
         <div>
           <b>{tool.name}</b>
-          <small className="muted">{tool.execution_type}{tool.enabled ? "" : " · 已停用"}</small>
+          <small className="muted">{tool.execution_type}{tool.enabled ? "" : t(" · 已停用")}</small>
         </div>
         <button className="ghost" disabled={!canWriteTools || busy} onClick={() => toggle(tool)}>
-          {tool.enabled ? "停用" : "启用"}
+          {tool.enabled ? t("停用") : t("启用")}
         </button>
       </div>)}
-      {!tools.length && <p className="muted">{loading ? "加载中…" : "还没有注册任何工具。"}</p>}
+      {!tools.length && <p className="muted">{loading ? t("加载中…") : t("还没有注册任何工具。")}</p>}
 
-      <h3>插件目录</h3>
+      <h3>{t("插件目录")}</h3>
       <small className="muted">
-        插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。
+        {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
       </small>
       {plugins.map(plugin => <div key={plugin.name} className="row">
         <div>
           <b>{plugin.name}</b>
           <small className="muted">
-            {plugin.description || "（无描述）"}
+            {plugin.description || t("（无描述）")}
             {plugin.permissions.length ? ` · ${plugin.permissions.join("、")}` : ""}
-            {plugin.requires_approval ? " · 需人工审批" : ""}
-            {plugin.read_only ? " · 只读" : ""}
+            {plugin.requires_approval ? t(" · 需人工审批") : ""}
+            {plugin.read_only ? t(" · 只读") : ""}
           </small>
         </div>
         <button className="ghost" disabled={!canWriteTools || busy || plugin.installed}
           onClick={() => installPlugin(plugin)}>
-          {plugin.installed ? "已装上" : "装上"}
+          {plugin.installed ? t("已装上") : t("装上")}
         </button>
       </div>)}
       {!plugins.length && <p className="muted">
-        {loading ? "加载中…" : "插件目录里没有可用插件。"}
+        {loading ? t("加载中…") : t("插件目录里没有可用插件。")}
       </p>}
     </section>
 
     <section className="chat">
       <div className="chat-head">
-        <div><b>策略与审计</b><small>按 Agent 维护工具授权（默认拒绝）</small></div>
+        <div><b>{t("策略与审计")}</b><small>{t("按 Agent 维护工具授权（默认拒绝）")}</small></div>
         <span>● {me?.role ?? "?"}</span>
       </div>
       <div className="panel-body">
@@ -210,29 +212,29 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
         <table className="table">
           <thead>
-            <tr><th>工具</th><th>可用</th><th>裁决原因</th><th>授权</th></tr>
+            <tr><th>{t("工具")}</th><th>{t("可用")}</th><th>{t("裁决原因")}</th><th>{t("授权")}</th></tr>
           </thead>
           <tbody>
             {agentTools.map(item => <tr key={item.name}>
               <td>{item.name}</td>
-              <td>{item.allowed ? <span className="ok">允许</span> : <span className="no">拒绝</span>}</td>
+              <td>{item.allowed ? <span className="ok">{t("允许")}</span> : <span className="no">{t("拒绝")}</span>}</td>
               <td className="muted small">{item.reason}</td>
               <td className="actions">
-                <button className="ghost" disabled={!canWritePolicy || busy} onClick={() => decide(item.name,"allow")}>允许</button>
-                <button className="ghost" disabled={!canWritePolicy || busy} onClick={() => decide(item.name,"deny")}>拒绝</button>
+                <button className="ghost" disabled={!canWritePolicy || busy} onClick={() => decide(item.name,"allow")}>{t("允许")}</button>
+                <button className="ghost" disabled={!canWritePolicy || busy} onClick={() => decide(item.name,"deny")}>{t("拒绝")}</button>
               </td>
             </tr>)}
           </tbody>
         </table>
-        {!agentTools.length && <p className="muted">该 Agent 名下还没有可展示的工具。</p>}
-        <h3>最近审计</h3>
+        {!agentTools.length && <p className="muted">{t("该 Agent 名下还没有可展示的工具。")}</p>}
+        <h3>{t("最近审计")}</h3>
         <ul className="feed">
           {audits.map(entry => <li key={entry.id}>
             <code>{entry.action}</code> <Decision decision={entry.decision} /> {entry.resource}
-            <small className="muted"> · {entry.actor} · {time(entry.created_at)}</small>
+            <small className="muted"> · {entry.actor} · {time(entry.created_at,language)}</small>
           </li>)}
         </ul>
-        {!audits.length && <p className="muted">{loading ? "加载中…" : "暂无审计记录。"}</p>}
+        {!audits.length && <p className="muted">{loading ? t("加载中…") : t("暂无审计记录。")}</p>}
       </div>
     </section>
   </div>;

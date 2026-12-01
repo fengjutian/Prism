@@ -1,9 +1,11 @@
+import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
 import type {Agent,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
 
 export function MemoryPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
   const [items,setItems]=useState<MemoryRow[]>([]);
   const [content,setContent]=useState("");
   const [scope,setScope]=useState("");
@@ -40,45 +42,45 @@ export function MemoryPanel({agents,onError}:{agents:Agent[];onError:(err:unknow
 
   return <div className="layout panel-layout">
     <section className="sessions">
-      <h3>记一条</h3>
+      <h3>{t("记一条")}</h3>
       <form className="stack" onSubmit={add}>
         <textarea className="field" rows={4} value={content} onChange={e=>setContent(e.target.value)}
-          placeholder="值得跨会话记住的事实，例如：项目统一使用深色主题" />
+          placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")} />
         <select className="field" value={scope} onChange={e=>setScope(e.target.value)}>
-          <option value="">租户级（所有 Agent 可见）</option>
+          <option value="">{t("租户级（所有 Agent 可见）")}</option>
           {agents.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <button className="primary" type="submit" disabled={busy || !content.trim()}>保存记忆</button>
+        <button className="primary" type="submit" disabled={busy || !content.trim()}>{t("保存记忆")}</button>
       </form>
-      <h3>检索</h3>
+      <h3>{t("检索")}</h3>
       <div className="inline-form">
-        <input className="field" value={query} onChange={e=>setQuery(e.target.value)} placeholder="按关键词过滤" />
-        <button className="ghost" type="button" onClick={()=>reload(query||undefined)} disabled={busy}>搜索</button>
+        <input className="field" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("按关键词过滤")} />
+        <button className="ghost" type="button" onClick={()=>reload(query||undefined)} disabled={busy}>{t("搜索")}</button>
       </div>
       <p className="muted">
-        运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。
+        {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
       </p>
     </section>
 
     <section className="chat">
       <div className="chat-head">
-        <div><b>长期记忆</b><small>{items.length} 条</small></div>
+        <div><b>{t("长期记忆")}</b><small>{items.length} {t("条")}</small></div>
       </div>
       <div className="panel-body">
         <table className="table">
-          <thead><tr><th>内容</th><th>范围</th><th>时间</th><th></th></tr></thead>
+          <thead><tr><th>{t("内容")}</th><th>{t("范围")}</th><th>{t("时间")}</th><th></th></tr></thead>
           <tbody>
             {items.map(item=><tr key={item.id}>
               <td>{item.content}</td>
-              <td className="muted small">{item.agent_id ? "Agent" : "租户"}</td>
-              <td className="muted small">{time(item.created_at)}</td>
+              <td className="muted small">{item.agent_id ? "Agent" : t("租户")}</td>
+              <td className="muted small">{time(item.created_at,language)}</td>
               <td className="actions">
-                <button className="ghost" disabled={busy} onClick={()=>remove(item)}>删除</button>
+                <button className="ghost" disabled={busy} onClick={()=>remove(item)}>{t("删除")}</button>
               </td>
             </tr>)}
           </tbody>
         </table>
-        {!items.length && <p className="muted">{loading ? "加载中…" : "还没有记忆。"}</p>}
+        {!items.length && <p className="muted">{loading ? t("加载中…") : t("还没有记忆。")}</p>}
       </div>
     </section>
   </div>;

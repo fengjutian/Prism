@@ -1,3 +1,5 @@
+import {PreferenceControls} from "./preferences/PreferenceControls";
+import {usePreferences} from "./preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
 import {ChatPanel} from "./features/chat/ChatPanel";
@@ -9,12 +11,13 @@ import {ApprovalPanel} from "./features/approvals/ApprovalPanel";
 import {MemoryPanel} from "./features/memory/MemoryPanel";
 import {KnowledgePanel} from "./features/knowledge/KnowledgePanel";
 import {UsagePanel} from "./features/usage/UsagePanel";
-import {ArtifactPanel} from "./features/artifacts/ArtifactPanel";
+import {ArtifactPanel} from "./features/artifact-center/ArtifactPanel";
 import type {Agent,Conversation,Me,Message} from "./types";
 
 import {WorkspaceShell,type View} from "./layout/WorkspaceShell";
 
 export default function App(){
+  const {t}=usePreferences();
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
  const [keyDraft,setKeyDraft]=useState("");
  const [view,setView]=useState<View>("chat");
@@ -39,7 +42,7 @@ export default function App(){
    keyStore.set("");
    setApiKey("");
    setMe(null);
-   setError("API Key 无效或已停用，请重新输入。");
+   setError(t("API Key 无效或已停用，请重新输入。"));
    return;
   }
   setError(err instanceof Error ? err.message : String(err));
@@ -80,7 +83,7 @@ export default function App(){
    const page = await api.conversations(conversation.agent_id);
    setConversations(page.items);
    await openConversation(result.conversation);
-   setNotice(`已分叉出「${result.conversation.title}」，复制了 ${result.messages} 条消息`);
+   setNotice(t("已分叉出「{0}」，复制了 {1} 条消息", result.conversation.title, result.messages));
   }catch(err){handleError(err);}
  }
 
@@ -94,7 +97,7 @@ export default function App(){
  }
 
  async function addAgent(){
-  const name=prompt("Agent 名称");
+  const name=prompt(t("Agent 名称"));
   if(!name?.trim()) return;
   try{
    const created=await api.createAgent({
@@ -145,7 +148,7 @@ export default function App(){
     onToolResult:(tool,status)=>setStreamTools(old=>[...old,`${tool}:${status}`]),
     onCompleted:applyCompleted,
     onApprovalRequired:(_approvalId,tool)=>{
-     setNotice(`工具 ${tool} 需要人工审批，已转到「审批」视图`);
+     setNotice(t("工具 {0} 需要人工审批，已转到「审批」视图", tool));
      setView("approvals");
     },
     onError:(code,message)=>{
@@ -157,13 +160,13 @@ export default function App(){
   }catch(err){
    // 网络中断：服务端会把这次运行跑完，用回放接口把最终结果取回来。
    if(runId&&!settled&&!(err instanceof ApiError)){
-    setError("连接中断，正在恢复本次运行的结果…");
+    setError(t("连接中断，正在恢复本次运行的结果…"));
     try{
      await resumeRunStream(runId,{
       onCompleted:applyCompleted,
       onEnd:(status,reason)=>{
        if(status==="succeeded") setError("");
-       else setError(`本次运行未完成：${status}${reason?`（${reason}）`:""}`);
+       else setError(t("本次运行未完成：{0}{1}", status, reason?`（${reason}）`:""));
       },
      });
      return;
@@ -204,15 +207,15 @@ export default function App(){
 
  if(!apiKey){
   return <div className="shell"><main>
-   <header><div><small>WORKSPACE / AUTH</small><h1>需要 API Key</h1></div></header>
+   <div className="auth-preferences"><PreferenceControls/></div>
    <section className="chat"><div className="welcome">
     <div>⌘</div>
-    <h2>输入 API Key 继续</h2>
-    <p>后端已默认开启认证。首次启动时，管理密钥会打印在服务日志里（形如 <code>oak_...</code>）。</p>
+    <h2>{t("输入 API Key 继续")}</h2>
+    <p>{t("后端已默认开启认证。首次启动时，管理密钥会打印在服务日志里（形如")} <code>oak_...</code>.</p>
     <form onSubmit={signIn}>
      <input className="key-input" type="password" value={keyDraft} autoFocus
       onChange={e=>setKeyDraft(e.target.value)} placeholder="oak_..." />
-     <button className="primary" type="submit" disabled={!keyDraft.trim()}>进入</button>
+     <button className="primary" type="submit" disabled={!keyDraft.trim()}>{t("进入")}</button>
     </form>
     {error&&<p className="muted">{error}</p>}
    </div></section>
@@ -223,7 +226,7 @@ export default function App(){
  return <>
   <WorkspaceShell view={view} agents={agents} activeAgent={activeAgent} me={me}
    onNavigate={setView} onAgentSelect={setAgent} onAgentCreate={addAgent} onSignOut={signOut}
-   action={view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>新建会话</button>}>
+   action={view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>{t("新建会话")}</button>}>
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
@@ -244,14 +247,14 @@ export default function App(){
   </WorkspaceShell>
 
   {notice&&<div className="notice" role="status">
-   <b>提示</b>
+   <b>{t("提示")}</b>
    <span>{notice}</span>
-   <button className="link" onClick={()=>setNotice("")} aria-label="关闭">×</button>
+   <button className="link" onClick={()=>setNotice("")} aria-label={t("关闭")}>×</button>
   </div>}
   {error&&<div className="error" role="alert">
-   <b>操作失败</b>
+   <b>{t("操作失败")}</b>
    <span>{error}</span>
-   <button className="link" onClick={()=>setError("")} aria-label="关闭">×</button>
+   <button className="link" onClick={()=>setError("")} aria-label={t("关闭")}>×</button>
   </div>}
  </>;
 }

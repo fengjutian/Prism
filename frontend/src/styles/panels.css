@@ -66,9 +66,9 @@
 
 .actions{display:flex;gap:6px;white-space:nowrap}
 
-.ok{color:#176452}
+.ok{color:var(--accent)}
 
-.no{color:#ad3026}
+.no{color:var(--danger)}
 
 .small{font-size:12px}
 

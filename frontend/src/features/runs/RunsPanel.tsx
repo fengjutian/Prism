@@ -1,3 +1,4 @@
+import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
 import type {Agent,Run,RunEvent} from "../../types";
@@ -12,6 +13,7 @@ const CONTEXT_SEGMENTS = [
 ] as const;
 
 export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
   const [runs,setRuns]=useState<Run[]>([]);
   const [agentId,setAgentId]=useState("");
   const [selected,setSelected]=useState<Run|null>(null);
@@ -38,48 +40,48 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
 
   return <div className="layout panel-layout">
     <section className="sessions">
-      <h3>运行记录</h3>
+      <h3>{t("运行记录")}</h3>
       <select className="field" value={agentId} onChange={e => setAgentId(e.target.value)}>
-        <option value="">全部 Agent</option>
+        <option value="">{t("全部 Agent")}</option>
         {agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
-      <button className="ghost" onClick={reload}>刷新</button>
+      <button className="ghost" onClick={reload}>{t("刷新")}</button>
       {runs.map(run => <button key={run.id} className={`session ${selected?.id===run.id?"active":""}`} onClick={() => open(run)}>
         <span className={run.status==="succeeded"?"ok":run.status==="failed"?"no":"muted"}>●</span> {shortId(run.id)}
-        <small className="muted"> · {time(run.started_at)}</small>
+        <small className="muted"> · {time(run.started_at,language)}</small>
       </button>)}
-      {!runs.length && <p className="muted">{loading ? "加载中…" : "还没有运行记录。发一条消息即可产生。"}</p>}
+      {!runs.length && <p className="muted">{loading ? t("加载中…") : t("还没有运行记录。发一条消息即可产生。")}</p>}
     </section>
 
     <section className="chat">
       <div className="chat-head">
-        <div><b>{selected ? shortId(selected.id) : "选择一条运行"}</b>
-          <small>{selected ? `${selected.status} · ${selected.iterations} 轮 · ${selected.tool_calls} 次工具调用` : "查看事件流"}</small>
+        <div><b>{selected ? shortId(selected.id) : t("选择一条运行")}</b>
+          <small>{selected ? t("{0} · {1} 轮 · {2} 次工具调用", selected.status, selected.iterations, selected.tool_calls) : t("查看事件流")}</small>
         </div>
         <span>● {selected?.status ?? "idle"}</span>
       </div>
       <div className="panel-body">
         {selected && <>
-          {selected.error_code && <p className="muted">错误：<span className="no">{selected.error_code}</span> {selected.error_message}</p>}
+          {selected.error_code && <p className="muted">{t("错误：")}<span className="no">{selected.error_code}</span> {selected.error_message}</p>}
           {context && typeof context.total_chars==="number" && <>
-            <h3>最近一轮上下文 · {context.total_chars} 字符</h3>
+            <h3>{t("最近一轮上下文 ·")} {context.total_chars} {t("字符")}</h3>
             <ul>
               {CONTEXT_SEGMENTS.map(([key,label])=><li key={key}>
-                {label}：{typeof context[key]==="number" ? String(context[key]) : "—"}
+                {t(label)}:{typeof context[key]==="number" ? String(context[key]) : "—"}
               </li>)}
             </ul>
           </>}
-          <h3>事件流</h3>
+          <h3>{t("事件流")}</h3>
           <ol className="feed">
             {events.map(event => <li key={event.id}>
               <code>#{event.seq} {event.type}</code>
-              <small className="muted"> · {time(event.created_at)}</small>
+              <small className="muted"> · {time(event.created_at,language)}</small>
               <pre className="payload">{JSON.stringify(event.payload)}</pre>
             </li>)}
           </ol>
-          {!events.length && <p className="muted">该运行没有事件。</p>}
+          {!events.length && <p className="muted">{t("该运行没有事件。")}</p>}
         </>}
-        {!selected && <p className="muted">从左侧选择一条运行记录，查看它做过什么。</p>}
+        {!selected && <p className="muted">{t("从左侧选择一条运行记录，查看它做过什么。")}</p>}
       </div>
     </section>
   </div>;

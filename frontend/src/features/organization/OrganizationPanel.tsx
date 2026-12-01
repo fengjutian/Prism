@@ -1,3 +1,4 @@
+import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
@@ -7,6 +8,7 @@ const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
 
 function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
+  const {t}=usePreferences();
   const [models,setModels]=useState<string[]|null>(null);
   const [checking,setChecking]=useState(false);
 
@@ -19,19 +21,20 @@ function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
   }
 
   return <div className="stack">
-    <h3>模型目录</h3>
+    <h3>{t("模型目录")}</h3>
     <button className="ghost" onClick={check} disabled={checking}>
-      {checking?"检查中…":"测试连接并列出模型"}
+      {checking?t("检查中…"):t("测试连接并列出模型")}
     </button>
-    {models && <p role="status">目录连接成功 · {models.length} 个模型</p>}
+    {models && <p role="status">{t("目录连接成功 ·")} {models.length} {t("个模型")}</p>}
     {models && models.length>0 && <details>
-      <summary>查看模型 ID</summary>
+      <summary>{t("查看模型 ID")}</summary>
       <ul>{models.map(model=><li key={model}><code>{model}</code></li>)}</ul>
     </details>}
   </div>;
 }
 
 export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
   const [tenant,setTenant]=useState<Tenant|null>(null);
   const [members,setMembers]=useState<Membership[]>([]);
   const [subject,setSubject]=useState("");
@@ -101,7 +104,7 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
 
   return <div className="layout panel-layout">
     <section className="sessions">
-      <h3>当前租户</h3>
+      <h3>{t("当前租户")}</h3>
       {tenant
         ? <div className="row">
             <div>
@@ -110,27 +113,27 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
             </div>
             <span className={tenant.status==="active"?"ok":"no"}>●</span>
           </div>
-        : <p className="muted">加载中…</p>}
+        : <p className="muted">{t("加载中…")}</p>}
 
-      <h3>开通新租户</h3>
+      <h3>{t("开通新租户")}</h3>
       {canManage
         ? <form className="stack" onSubmit={createTenant}>
             <input className="field" value={newTenantId} onChange={e => setNewTenantId(e.target.value)}
-              placeholder="租户 ID，例如 acme" />
+              placeholder={t("租户 ID，例如 acme")} />
             <input className="field" value={newTenantName} onChange={e => setNewTenantName(e.target.value)}
-              placeholder="显示名称（可选）" />
+              placeholder={t("显示名称（可选）")} />
             <small className="muted">
-              开通后还需要为该租户签发 API Key（POST /api-keys 带 tenant_id）才能使用。
+              {t("开通后还需要为该租户签发 API Key（POST /api-keys 带 tenant_id）才能使用。")}
             </small>
-            <button className="primary" type="submit" disabled={busy || !newTenantId.trim()}>开通租户</button>
+            <button className="primary" type="submit" disabled={busy || !newTenantId.trim()}>{t("开通租户")}</button>
           </form>
-        : <p className="muted">当前角色无权开通租户（需要 admin）。</p>}
+        : <p className="muted">{t("当前角色无权开通租户（需要 admin）。")}</p>}
         {me?.permissions.includes("write:keys") && <ModelDiscoveryPanel onError={onError}/>}
     </section>
 
     <section className="chat">
       <div className="chat-head">
-        <div><b>成员</b><small>OIDC 用户的角色以此处为准，会覆盖 token 里的 claim</small></div>
+        <div><b>{t("成员")}</b><small>{t("OIDC 用户的角色以此处为准，会覆盖 token 里的 claim")}</small></div>
         <span>● {me?.role ?? "?"}</span>
       </div>
       <div className="panel-body">
@@ -138,18 +141,18 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
           ? <form className="stack" onSubmit={addMember}>
               <div className="inline-form">
                 <input className="field" value={subject} onChange={e => setSubject(e.target.value)}
-                  placeholder="成员标识，例如 oidc:user-1" />
+                  placeholder={t("成员标识，例如 oidc:user-1")} />
                 <select className="field compact" value={role} onChange={e => setRole(e.target.value as Role)}>
                   {ROLES.map(item => <option key={item} value={item}>{item}</option>)}
                 </select>
-                <button className="primary" type="submit" disabled={busy || !subject.trim()}>加入</button>
+                <button className="primary" type="submit" disabled={busy || !subject.trim()}>{t("加入")}</button>
               </div>
             </form>
-          : <p className="muted">当前角色无权管理成员（需要 admin）。</p>}
+          : <p className="muted">{t("当前角色无权管理成员（需要 admin）。")}</p>}
 
         <table className="table">
           <thead>
-            <tr><th>成员</th><th>角色</th><th>加入时间</th><th></th></tr>
+            <tr><th>{t("成员")}</th><th>{t("角色")}</th><th>{t("加入时间")}</th><th></th></tr>
           </thead>
           <tbody>
             {members.map(item => <tr key={item.id}>
@@ -162,14 +165,14 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
                     </select>
                   : item.role}
               </td>
-              <td className="muted small">{time(item.created_at)}</td>
+              <td className="muted small">{time(item.created_at,language)}</td>
               <td className="actions">
-                <button className="ghost" disabled={!canManage || busy} onClick={() => remove(item)}>移除</button>
+                <button className="ghost" disabled={!canManage || busy} onClick={() => remove(item)}>{t("移除")}</button>
               </td>
             </tr>)}
           </tbody>
         </table>
-        {!members.length && <p className="muted">{loading ? "加载中…" : "该租户还没有成员。"}</p>}
+        {!members.length && <p className="muted">{loading ? t("加载中…") : t("该租户还没有成员。")}</p>}
       </div>
     </section>
   </div>;

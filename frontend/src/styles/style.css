@@ -1,8 +1,8 @@
 :root {
   font-family: Inter, "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif;
   color-scheme: light;
-  color: #18252e;
-  background: #f4f6f5;
+  color: var(--ink);
+  background: var(--subtle);
   --ink: #18252e;
   --muted: #50626c;
   --surface: #fff;
@@ -10,7 +10,39 @@
   --line: #dce5e2;
   --accent: #176452;
   --accent-soft: #e3f1ec;
+  --accent-hover: #104e3f;
+  --on-accent: #fff;
+  --input-line: #a9bdb6;
+  --danger: #ad3026;
+  --error-surface: #fff0ee;
+  --error-ink: #852c25;
+  --error-line: #e6b9b4;
+  --notice-surface: #eaf4fb;
+  --notice-ink: #183e54;
+  --notice-line: #bad6e7;
   --shadow: 0 2px 6px #18252e0a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e1eae8;
+  --muted: #a4b6b2;
+  --surface: #1b2626;
+  --subtle: #121b1c;
+  --line: #354645;
+  --accent: #78d3b7;
+  --accent-soft: #233e37;
+  --accent-hover: #a0e5d0;
+  --on-accent: #122a23;
+  --input-line: #597470;
+  --danger: #ffa298;
+  --error-surface: #412725;
+  --error-ink: #ffd0ca;
+  --error-line: #79504a;
+  --notice-surface: #213443;
+  --notice-ink: #bfe6fa;
+  --notice-line: #3c596c;
+  --shadow: 0 2px 6px #0003;
 }
 
 * { box-sizing: border-box; }
@@ -26,12 +58,12 @@ main { flex: 1; min-width: 0; }
   border: 1px solid transparent;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   padding: 9px 15px;
   font-weight: 600;
   white-space: nowrap;
 }
-.primary:hover:not(:disabled) { background: #104e3f; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
 .primary:disabled { opacity: .5; }
 .layout {
   display: grid;
@@ -114,7 +146,7 @@ main { flex: 1; min-width: 0; }
 .composer {
   margin: 0 18px 18px;
   padding: 12px;
-  border: 1px solid #a9bdb6;
+  border: 1px solid var(--input-line);
   border-radius: 12px;
   background: var(--surface);
 }
@@ -128,6 +160,6 @@ main { flex: 1; min-width: 0; }
 .composer small { font-size: 11px; color: var(--muted); }
 .error {
   position: fixed; z-index: 2; bottom: 18px; right: 18px; max-width: 500px;
-  background: #fff0ee; color: #852c25; border: 1px solid #e6b9b4;
+  background: var(--error-surface); color: var(--error-ink); border: 1px solid var(--error-line);
   padding: 12px; border-radius: 8px;
 }

@@ -18,7 +18,7 @@
 }
 .brand b {
   display: grid; place-items: center; width: 33px; height: 33px;
-  border-radius: 9px; background: var(--accent); color: white;
+  border-radius: 9px; background: var(--accent); color: var(--on-accent);
 }
 .workspace-nav { display: grid; gap: 18px; }
 .nav-group { display: grid; gap: 3px; }
