@@ -22,7 +22,7 @@ import logging
 import re
 
 from app.core.errors import AppError, ErrorCode
-from app.services.knowledge_base.office_parsing import extract_office
+from app.services.knowledge_base.office_parsing import OfficeSizeLimitExceeded, extract_office
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +97,10 @@ def extract_text(filename: str, data: bytes) -> str:
     elif suffix in {".docx", ".xlsx"}:
         try:
             text = extract_office(suffix, data)
+        except OfficeSizeLimitExceeded as exc:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "Office 文件解压后超过体积上限", status_code=413
+            ) from exc
         except ImportError as exc:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR, "服务端缺少 Office 解析依赖", status_code=501

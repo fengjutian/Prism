@@ -851,6 +851,12 @@ class UsageBucketRead(BaseModel):
     answer_chars: int
     errors: int
     avg_duration_ms: int
+    # token 口径：模型上报才计入
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # 上报了 token 的运行数与占比——token 合计的覆盖范围
+    runs_with_usage: int = 0
+    usage_coverage: float = 0.0
 
 
 class UsageBreakdownRead(UsageBucketRead):

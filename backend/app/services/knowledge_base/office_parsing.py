@@ -13,13 +13,40 @@ _MAX_EXPANDED_BYTES = 32 * 1024 * 1024
 _MAX_CELLS = 250_000
 
 
+class OfficeSizeLimitExceeded(ValueError):
+    """Office 包解压后超过体积上限。
+
+    单独一个异常类型，因为这是**体积问题**不是格式问题——
+    对外的状态码不一样（413 而不是 422）。
+    """
+
+
 def extract_office(suffix: str, data: bytes) -> str:
     stream = BytesIO(data)
     with ZipFile(stream) as archive:
         if sum(entry.file_size for entry in archive.infolist()) > _MAX_EXPANDED_BYTES:
-            raise ValueError("Office archive exceeds the expanded size limit")
+            raise OfficeSizeLimitExceeded("Office archive exceeds the expanded size limit")
     stream.seek(0)
     return _parse_docx(stream) if suffix == ".docx" else _parse_xlsx(stream)
+
+
+def _paragraph_text(element: object) -> str:
+    """一个 `w:p` 的纯文本。
+
+    空段落返回空串（不是 None）——调用方靠它判断要不要保留这一行。
+    文本可能散在多个 `w:r`（run）里，所以要把 `w:t` 全部拼起来。
+
+    `mc:Fallback` 里的文字要跳过：AlternateContent 会同时带上 Choice 与
+    Fallback 两份**同样的**内容，不去重就会在抽取结果里出现两次。
+    """
+    from docx.oxml.ns import qn
+
+    parts: list[str] = []
+    for node in element.iter(qn("w:t")):
+        if next(node.iterancestors(_FALLBACK), None) is not None:
+            continue
+        parts.append(node.text or "")
+    return "".join(parts)
 
 
 def _parse_docx(stream: BytesIO) -> str:
@@ -27,11 +54,30 @@ def _parse_docx(stream: BytesIO) -> str:
     from docx.oxml.ns import qn
 
     document = Document(stream)
-    return "\n".join(
-        element.text
-        for element in document.element.body.iter(qn("w:p"))
-        if next(element.iterancestors(_FALLBACK), None) is None
-    )
+    lines: list[str] = []
+
+    for child in document.element.body.iterchildren():
+        if child.tag == qn("w:p"):
+            text = _paragraph_text(child)
+            if text:
+                lines.append(text)
+        elif child.tag == qn("w:tbl"):
+            # 表格按**行**保留：行内单元格用制表符分隔（与 xlsx 的行格式一致）。
+            # 逐个单元格单独成行会把「指标 / 数值」这种对应关系拆散——
+            # 抽出来的文本看着像两个互不相干的段落。
+            for row in child.iter(qn("w:tr")):
+                cells: list[str] = []
+                for cell in row.iterchildren(qn("w:tc")):
+                    cell_text = "\n".join(
+                        text
+                        for text in (_paragraph_text(p) for p in cell.iterchildren(qn("w:p")))
+                        if text
+                    )
+                    cells.append(cell_text.replace("\n", " "))
+                if any(cells):
+                    lines.append("\t".join(cells))
+
+    return "\n".join(lines)
 
 
 def _stringify_cell(value: object) -> str:

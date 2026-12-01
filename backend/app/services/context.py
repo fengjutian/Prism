@@ -11,13 +11,8 @@ V0.1 之前把整个会话历史原样发给模型：历史一长就会超出模
 from __future__ import annotations
 
 import json
-<<<<<<< HEAD
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-=======
-from collections.abc import Sequence
-from dataclasses import dataclass, field
->>>>>>> c9ed2c609a314b6f9dd6feeb717e45ccfb1952e9
 from typing import Any
 
 # 每条消息的 role/分隔符等结构开销（保守估计）。

@@ -5,13 +5,13 @@
 - ✅ Model Provider 抽象
 - ✅ Mock / OpenAI-compatible Provider
 - ✅ React 管理和聊天界面
-- ✅ 文档解析（txt/md/csv/html/pdf/**docx/xlsx**，仅标准库零新依赖，见
-  [features/office-parsing.md](features/office-parsing.md)）
+- ✅ 文档解析（txt/md/csv/html/pdf/**docx/xlsx**，docx/xlsx 走 python-docx / openpyxl，见
+  [features/office-knowledge-import.md](features/office-knowledge-import.md)）
 - ✅ 聊天附件（上传解析成文本 → 注入上下文 → 落在会话历史里，见
   [features/chat-attachments.md](features/chat-attachments.md)）
-- ✅ 全局搜索（跨会话/消息/Agent/工具/知识库，子串匹配非语义，见
-  [features/global-search.md](features/global-search.md)）
-- ✅ 用量报表 xlsx 导出（零依赖 xlsx 写入器 + 五张表，口径与屏幕一致，见
+- ✅ 工作区搜索（跨 Agent/会话/消息/记忆/知识库文档/产物元数据，子串匹配非语义，见
+  [features/workspace-search.md](features/workspace-search.md)）
+- ✅ 用量报表 xlsx 导出（openpyxl 单表时间序列，口径与屏幕一致，见
   [features/usage-xlsx-export.md](features/usage-xlsx-export.md)）
 - ✅ 审计视图（哈希链校验 + 前缀筛选 + 分页；Agent 增删改也写审计，见
   [features/audit-view.md](features/audit-view.md)）
@@ -42,8 +42,9 @@
 - ✅ 网络白名单（平台级白名单 + 工具挑一个 + `host` 永禁，见
   [features/executor-network.md](features/executor-network.md)）
 - ✅ 执行中流式日志（容器输出边跑边进事件流，见
-  [features/executor-stream-logs.md](features/executor-stream-logs.md)）
-- ⏳ Sandbox backend trait（可切换 gVisor / Firecracker）
+  [features/executor-streaming-logs.md](features/executor-streaming-logs.md)）
+- ⏳ Sandbox backend trait（trait + docker/gVisor 后端已落地，见
+  `rust-executor/src/sandbox.rs`；**Firecracker 仍未实现**）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
   [features/tool-result-offload.md](features/tool-result-offload.md)）
 
