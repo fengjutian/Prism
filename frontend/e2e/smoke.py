@@ -94,13 +94,13 @@ def main() -> int:
         # ---- 6. 定时任务 ----
         open_view(page, "定时")
         page.wait_for_timeout(500)
-        page.fill(".stack input >> nth=1", "0 9 * * *")
+        page.get_by_placeholder("cron 表达式，例如 0 9 * * *").fill("0 9 * * *")
         page.click("button:has-text('创建任务')")
-        page.wait_for_selector("table.table tbody tr", timeout=10000)
-        rows = page.locator("table.table tbody tr").count()
+        page.wait_for_selector(".ant-table-tbody tr.ant-table-row", timeout=10000)
+        rows = page.locator(".ant-table-tbody tr.ant-table-row").count()
         print("[ok] 创建定时任务，列表行数:", rows)
         page.screenshot(path=str(shots / "08-cron.png"))
-        assert page.inner_text("table.table tbody tr >> nth=0").find("0 9 * * *") >= 0
+        assert page.inner_text(".ant-table-tbody tr.ant-table-row >> nth=0").find("0 9 * * *") >= 0
 
         # ---- 7. HITL：需要审批的工具 ----
         api = httpx.Client(
@@ -146,10 +146,10 @@ def main() -> int:
         # ---- 8. 长期记忆 ----
         open_view(page, "记忆")
         page.wait_for_timeout(600)
-        page.fill(".sessions textarea", "项目统一使用深色主题")
+        page.locator(".memory-content").fill("项目统一使用深色主题")
         page.click("button:has-text('保存记忆')")
         page.wait_for_timeout(900)
-        rows = page.locator("table.table tbody tr").count()
+        rows = page.locator(".ant-table-tbody tr.ant-table-row").count()
         print("[ok] 记忆条数:", rows)
         assert rows >= 1
         page.screenshot(path=str(shots / "10-memory.png"))
@@ -201,7 +201,7 @@ def main() -> int:
         assert page.inner_text("header h1").strip() == "产物", "应切到产物视图"
         # 列表接口必须调通：不能冒出错误提示
         assert page.locator(".error").count() == 0, page.inner_text(".error span")
-        body_text = page.inner_text(".panel-body")
+        body_text = page.inner_text(".workspace-page")
         # 本机没有 Docker，产物列表为空是正常的：面板要能正常渲染（表头或空态）
         assert ("产物 ID" in body_text) or ("还没有产物" in body_text), body_text[:80]
         print("[ok] 产物视图:", body_text.replace("\n", " ")[:40])

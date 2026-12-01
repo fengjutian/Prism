@@ -1,8 +1,11 @@
-import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
+import {Button, Card, Empty, Input, Select, Space, Table, Tag, Tooltip} from "antd";
+import type {TableColumnsType} from "antd";
+import {DeleteOutlined, PauseCircleOutlined, PlayCircleOutlined} from "@ant-design/icons";
 import {api} from "../../api";
 import type {Agent,CronJob} from "../../types";
 import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
 
 export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)=>void}) {
   const {t,language}=usePreferences();
@@ -16,17 +19,16 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
 
   useEffect(()=>{ if(!agentId&&agents[0]) setAgentId(agents[0].id); },[agentId,agents]);
 
-  const reload = useCallback(async () => {
+  const reload=useCallback(async()=>{
     if(!agentId) return;
     try { setJobs((await api.cronJobs(agentId)).items); }
     catch(err) { onError(err); }
     finally { setLoading(false); }
   },[agentId,onError]);
 
-  useEffect(()=>{ reload(); },[reload]);
+  useEffect(()=>{ void reload(); },[reload]);
 
-  async function create(event:React.FormEvent){
-    event.preventDefault();
+  async function create(){
     if(!agentId||!prompt.trim()||!schedule.trim()) return;
     setBusy(true);
     try{
@@ -57,56 +59,58 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
     finally{setBusy(false);}
   }
 
-  return <div className="layout panel-layout">
-    <section className="sessions">
-      <h3>{t("新建定时任务")}</h3>
-      <form className="stack" onSubmit={create}>
-        <select className="field" value={agentId} onChange={e=>setAgentId(e.target.value)}>
-          {agents.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        <input className="field" value={name} onChange={e=>setName(e.target.value)} placeholder={t("任务名称")} />
-        <input className="field" value={schedule} onChange={e=>setSchedule(e.target.value)}
-          placeholder={t("cron 表达式，例如 0 9 * * *")} />
-        <textarea className="field" rows={3} value={prompt} onChange={e=>setPrompt(e.target.value)}
-          placeholder={t("每次执行时发给 Agent 的提示词")} />
-        <small className="muted">{t("5 段 cron（分 时 日 月 周），按 UTC 解释；也支持 @daily / @hourly。")}</small>
-        <button className="primary" type="submit" disabled={busy || !prompt.trim() || !schedule.trim()}>
-          {t("创建任务")}
-        </button>
-      </form>
-    </section>
+  const columns:TableColumnsType<CronJob>=[
+    {title:t("名称"),dataIndex:"name",key:"name",ellipsis:true},
+    {title:t("表达式"),dataIndex:"schedule",key:"schedule",width:110,
+      render:(value:string)=><code>{value}</code>},
+    {title:t("下次执行"),dataIndex:"next_run_at",key:"next_run_at",width:150,
+      render:(value:string)=><span className="muted small">{time(value,language)}</span>},
+    {title:t("上次状态"),dataIndex:"last_status",key:"last_status",width:96,
+      render:(value:string|null)=>value
+        ? <Tag color={value==="succeeded"?"success":"error"}>{value}</Tag>
+        : <Tag>{t("未执行")}</Tag>},
+    {title:"",key:"actions",width:112,align:"right",
+      render:(_,job)=><Space size={0}>
+        <Tooltip title={t("立即执行")}>
+          <Button size="small" type="text" icon={<PlayCircleOutlined/>}
+            aria-label={t("立即执行")} disabled={busy} onClick={()=>void runNow(job)}/>
+        </Tooltip>
+        <Tooltip title={job.enabled?t("停用"):t("启用")}>
+          <Button size="small" type="text"
+            icon={job.enabled?<PauseCircleOutlined/>:<PlayCircleOutlined/>}
+            aria-label={job.enabled?t("停用"):t("启用")} disabled={busy}
+            onClick={()=>void toggle(job)}/>
+        </Tooltip>
+        <Tooltip title={t("删除")}>
+          <Button size="small" type="text" danger icon={<DeleteOutlined/>}
+            aria-label={t("删除")} disabled={busy} onClick={()=>void remove(job)}/>
+        </Tooltip>
+      </Space>},
+  ];
 
-    <section className="chat">
-      <div className="chat-head">
-        <div><b>{t("定时任务")}</b><small>{t("由服务端调度循环触发，进程停止则不会执行")}</small></div>
-      </div>
-      <div className="panel-body">
-        <table className="table">
-          <thead>
-            <tr><th>{t("名称")}</th><th>{t("表达式")}</th><th>{t("下次执行")}</th><th>{t("上次状态")}</th><th></th></tr>
-          </thead>
-          <tbody>
-            {jobs.map(job=><tr key={job.id}>
-              <td>{job.name}</td>
-              <td><code>{job.schedule}</code></td>
-              <td className="muted small">{time(job.next_run_at,language)}</td>
-              <td>
-                <span className={job.last_status==="succeeded"?"ok":job.last_status?"no":""}>
-                  {job.last_status ?? t("未执行")}
-                </span>
-              </td>
-              <td className="actions">
-                <button className="ghost" disabled={busy} onClick={()=>runNow(job)}>{t("立即执行")}</button>
-                <button className="ghost" disabled={busy} onClick={()=>toggle(job)}>
-                  {job.enabled?t("停用"):t("启用")}
-                </button>
-                <button className="ghost" disabled={busy} onClick={()=>remove(job)}>{t("删除")}</button>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-        {!jobs.length && <p className="muted">{loading ? t("加载中…") : t("还没有定时任务。")}</p>}
-      </div>
-    </section>
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("新建定时任务")}>
+        <div className="stack">
+          <Select value={agentId} onChange={setAgentId} style={{width:"100%"}} aria-label={t("选择 Agent")}
+            options={agents.map((item)=>({value:item.id,label:item.name}))}/>
+          <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("任务名称")}/>
+          <Input value={schedule} onChange={(event)=>setSchedule(event.target.value)}
+            placeholder={t("cron 表达式，例如 0 9 * * *")}/>
+          <Input.TextArea rows={3} value={prompt} onChange={(event)=>setPrompt(event.target.value)}
+            placeholder={t("每次执行时发给 Agent 的提示词")}/>
+          <small className="muted">{t("5 段 cron（分 时 日 月 周），按 UTC 解释；也支持 @daily / @hourly。")}</small>
+          <Button type="primary" disabled={busy||!prompt.trim()||!schedule.trim()}
+            onClick={()=>void create()}>{t("创建任务")}</Button>
+        </div>
+      </Card>
+
+      <Card size="small" title={t("定时任务")}
+        extra={<span className="muted">{t("由服务端调度循环触发，进程停止则不会执行")}</span>}>
+        <Table<CronJob> rowKey="id" size="small" columns={columns} dataSource={jobs}
+          loading={loading} pagination={false}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有定时任务。")}/>}}/>
+      </Card>
+    </div>
   </div>;
 }

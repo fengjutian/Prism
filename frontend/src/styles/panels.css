@@ -177,3 +177,34 @@
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
 .upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .upload-box input[type=file]{color:var(--muted);font-size:13px;max-width:100%}
+
+/* antd 页面骨架：替代旧的两栏 .panel-layout */
+.workspace-page{
+ padding:24px;width:100%;max-width:1240px;margin-inline:auto;
+ display:grid;gap:16px;align-content:start;
+}
+.workspace-page-split{
+ display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start;
+}
+.workspace-page .ant-card-head-title{font-weight:650}
+.ant-table-row.search-match{background:var(--accent-soft)}
+
+/* 搜索命中：标题 + 摘要竖排，保持可读 */
+.search-group{margin-bottom:6px}
+.search-hit{
+ display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+ height:auto;white-space:normal;text-align:left;padding:2px 0;
+}
+
+/* 运行记录列表 */
+.run-item{cursor:pointer;border-radius:8px;padding:8px 10px!important}
+.run-item:hover{background:var(--subtle)}
+.run-item.active{background:var(--accent-soft)}
+.run-title{display:flex;align-items:center;gap:6px}
+.run-event{display:block}
+.run-event .payload{margin:6px 0 0}
+
+@media (max-width:1024px){
+ .workspace-page{padding:14px}
+ .workspace-page-split{grid-template-columns:1fr}
+}

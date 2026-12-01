@@ -1,8 +1,7 @@
 import {useState} from "react";
-import type {FormEvent} from "react";
+import {Button, Card, Empty, Input, List, Tag, Typography} from "antd";
 import {api,type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import "./search.css";
 
 const groups = [
   {kind:"agent", label:"Agent"},
@@ -22,8 +21,7 @@ export function SearchPanel({onOpen,onError}:{
   const [busy,setBusy]=useState(false);
   const [opening,setOpening]=useState(false);
 
-  async function search(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function search() {
     const keyword=query.trim();
     if(keyword.length<2 || busy || opening) return;
     setResult(null);
@@ -41,32 +39,38 @@ export function SearchPanel({onOpen,onError}:{
     finally { setOpening(false); }
   }
 
-  return <section className="search-page" aria-label={t("工作区搜索")}>
-    <form className="chat search-form" onSubmit={search}>
-      <label htmlFor="workspace-search">{t("搜索 Agent、会话、消息、记忆、文档和产物")}</label>
-      <div>
-        <input id="workspace-search" className="field" type="search" value={query} maxLength={100}
-          placeholder={t("输入至少 2 个字符")} onChange={event=>setQuery(event.target.value)}/>
-        <button className="primary" type="submit" disabled={query.trim().length<2 || busy || opening}>
-          {t(busy?"搜索中…":"搜索")}
-        </button>
-      </div>
-    </form>
-    {result && <div aria-busy={opening}>
-      <p className="muted" role="status">{result.hits.length
-        ? t("「{0}」的搜索结果",result.query) : t("未找到匹配结果。")}</p>
-      {groups.map(group=>{
-        const hits=result.hits.filter(hit=>hit.kind===group.kind);
-        return hits.length>0 && <section className="chat search-group" key={group.kind}>
-          <h2>{t(group.label)}</h2>
-          <ul>{hits.map(hit=><li key={hit.id}>
-            <button type="button" disabled={opening || busy} onClick={()=>void open(hit)}>
-              {hit.title && <strong>{hit.title}</strong>}
-              {hit.excerpt && <span>{hit.excerpt}</span>}
-            </button>
-          </li>)}</ul>
-        </section>;
-      })}
-    </div>}
-  </section>;
+  return <div className="workspace-page" aria-label={t("工作区搜索")}>
+    <Card size="small">
+      <Typography.Paragraph type="secondary">
+        {t("搜索 Agent、会话、消息、记忆、文档和产物")}
+      </Typography.Paragraph>
+      <Input.Search id="workspace-search" size="large" allowClear maxLength={100}
+        value={query} placeholder={t("输入至少 2 个字符")}
+        enterButton={t(busy?"搜索中…":"搜索")} loading={busy}
+        onChange={(event)=>setQuery(event.target.value)}
+        onSearch={()=>void search()}/>
+    </Card>
+
+    {result&&<Card size="small"
+      title={t("「{0}」的搜索结果",result.query)}
+      extra={<Tag>{result.hits.length}</Tag>}>
+      {!result.hits.length
+        ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("未找到匹配结果。")}/>
+        : groups.map(group=>{
+          const hits=result.hits.filter(hit=>hit.kind===group.kind);
+          if(!hits.length) return null;
+          return <div key={group.kind} className="search-group">
+            <Typography.Title level={5}>{t(group.label)}</Typography.Title>
+            <List size="small" loading={opening} dataSource={hits}
+              renderItem={(hit)=><List.Item>
+                <Button type="link" className="search-hit" disabled={opening}
+                  onClick={()=>void open(hit)}>
+                  {hit.title&&<Typography.Text strong>{hit.title}</Typography.Text>}
+                  {hit.excerpt&&<Typography.Text type="secondary">{hit.excerpt}</Typography.Text>}
+                </Button>
+              </List.Item>}/>
+          </div>;
+        })}
+    </Card>}
+  </div>;
 }

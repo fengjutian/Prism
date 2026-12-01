@@ -1,9 +1,11 @@
-import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
+import {Button, Card, Empty, Input, Select, Table, Tag, Typography} from "antd";
+import type {TableColumnsType} from "antd";
 import {api} from "../../api";
 import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
 import {MemoryTransfer} from "./MemoryTransfer";
+import {usePreferences} from "../../preferences/Preferences";
 
 export function MemoryPanel({agents,me,onError,initialFocus}:{
   agents:Agent[];me:Me|null;onError:(err:unknown)=>void;initialFocus:MemoryRow|null;
@@ -18,20 +20,19 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
   const [focused,setFocused]=useState(initialFocus);
   const shown=focused ? [focused,...items.filter(item=>item.id!==focused.id)] : items;
 
-  const reload = useCallback(async (q?:string) => {
+  const reload=useCallback(async (q?:string)=>{
     try { setItems((await api.memories(q)).items); }
     catch(err) { onError(err); }
     finally { setLoading(false); }
   },[onError]);
 
-  useEffect(()=>{ reload(); },[reload]);
+  useEffect(()=>{ void reload(); },[reload]);
 
-  async function add(event:React.FormEvent){
-    event.preventDefault();
-    if(!content.trim()) return;
+  async function add(){
+    if(!content.trim()||busy) return;
     setBusy(true);
     try{
-      await api.createMemory({content:content.trim(), agent_id:scope||undefined});
+      await api.createMemory({content:content.trim(),agent_id:scope||undefined});
       setContent("");
       await reload(query||undefined);
     }catch(err){onError(err);}
@@ -44,58 +45,59 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
       await api.deleteMemory(item.id);
       if(focused?.id===item.id) setFocused(null);
       await reload(query||undefined);
-    }
-    catch(err){onError(err);}
+    }catch(err){onError(err);}
     finally{setBusy(false);}
   }
 
-  return <div className="layout panel-layout">
-    <section className="sessions">
-      <h3>{t("记一条")}</h3>
-      <form className="stack" onSubmit={add}>
-        <textarea className="field" rows={4} value={content} onChange={e=>setContent(e.target.value)}
-          placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")} />
-        <select className="field" value={scope} onChange={e=>setScope(e.target.value)}>
-          <option value="">{t("租户级（所有 Agent 可见）")}</option>
-          {agents.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        <button className="primary" type="submit" disabled={busy || !content.trim()}>{t("保存记忆")}</button>
-      </form>
-      <h3>{t("检索")}</h3>
-      <div className="inline-form">
-        <input className="field" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("按关键词过滤")} />
-        <button className="ghost" type="button" onClick={()=>{
-          setFocused(null);
-          void reload(query||undefined);
-        }} disabled={busy}>{t("搜索")}</button>
-      </div>
-      <p className="muted">
-        {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
-      </p>
-    </section>
+  const columns:TableColumnsType<MemoryRow>=[
+    {title:t("内容"),dataIndex:"content",key:"content",
+      render:(value:string,item)=><span>
+        {focused?.id===item.id&&<Tag color="processing" style={{marginInlineEnd:6}}>{t("搜索命中")}</Tag>}
+        {value}
+      </span>},
+    {title:t("范围"),dataIndex:"agent_id",key:"scope",width:110,
+      render:(agentId:string|null)=>agentId
+        ? <Tag>Agent</Tag>
+        : <Tag color="geekblue">{t("租户")}</Tag>},
+    {title:t("时间"),dataIndex:"created_at",key:"created_at",width:170,
+      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
+    {title:"",key:"actions",width:90,align:"right",
+      render:(_,item)=><Button danger type="text" disabled={busy}
+        onClick={()=>void remove(item)}>{t("删除")}</Button>},
+  ];
 
-    <section className="chat">
-      <div className="chat-head">
-        <div><b>{t("长期记忆")}</b><small>{shown.length} {t("条")}</small></div>
-      </div>
-      <div className="panel-body">
-        <table className="table">
-          <thead><tr><th>{t("内容")}</th><th>{t("范围")}</th><th>{t("时间")}</th><th></th></tr></thead>
-          <tbody>
-            {shown.map(item=><tr key={item.id} className={focused?.id===item.id?"search-match":undefined}>
-              <td>{focused?.id===item.id && <small className="muted">{t("搜索命中")} · </small>}{item.content}</td>
-              <td className="muted small">{item.agent_id ? "Agent" : t("租户")}</td>
-              <td className="muted small">{time(item.created_at,language)}</td>
-              <td className="actions">
-                <button className="ghost" disabled={busy} onClick={()=>remove(item)}>{t("删除")}</button>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-        {!shown.length && <p className="muted">{loading ? t("加载中…") : t("还没有记忆。")}</p>}
-        {me?.permissions.includes("write:agents") &&
-          <MemoryTransfer agents={agents} onError={onError} onImported={()=>reload(query||undefined)}/>}
-      </div>
-    </section>
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("记一条")}>
+        <div className="stack">
+          <Input.TextArea rows={4} value={content} className="memory-content"
+            placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")}
+            onChange={(event)=>setContent(event.target.value)}/>
+          <Select value={scope} onChange={setScope} style={{width:"100%"}} aria-label={t("范围")}
+            options={[{value:"",label:t("租户级（所有 Agent 可见）")},
+              ...agents.map((item)=>({value:item.id,label:item.name}))]}/>
+          <Button type="primary" disabled={busy||!content.trim()} onClick={()=>void add()}>
+            {t("保存记忆")}
+          </Button>
+        </div>
+        <Typography.Title level={5}>{t("检索")}</Typography.Title>
+        <Input.Search className="memory-search" value={query} allowClear
+          placeholder={t("按关键词过滤")}
+          onChange={(event)=>setQuery(event.target.value)}
+          onSearch={()=>{ setFocused(null); void reload(query||undefined); }}/>
+        <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
+          {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
+        </Typography.Paragraph>
+      </Card>
+
+      <Card size="small" title={`${t("长期记忆")} · ${shown.length}`}>
+        <Table<MemoryRow> rowKey="id" size="small" columns={columns} dataSource={shown}
+          loading={loading} pagination={false}
+          rowClassName={(item)=>focused?.id===item.id?"search-match":""}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有记忆。")}/>}}/>
+        {me?.permissions.includes("write:agents")&&
+          <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>}
+      </Card>
+    </div>
   </div>;
 }

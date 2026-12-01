@@ -1,8 +1,10 @@
-import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
+import {Button, Card, Empty, Input, Space, Table, Tag, Tooltip, Typography} from "antd";
+import type {TableColumnsType} from "antd";
 import {api,downloadArtifact} from "../../api";
 import type {Artifact} from "../../types";
 import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
 
 function fileSize(bytes:number):string {
   if(bytes<1024) return `${bytes} B`;
@@ -38,14 +40,13 @@ export function ArtifactPanel({onError,initialFocus}:{
     finally{setLoading(false);setBusy(false);}
   },[toolName,runId,onError]);
 
-  useEffect(()=>{reload();},[reload]);
+  useEffect(()=>{ void reload(); },[reload]);
 
   async function download(item:Artifact){
-    try{await downloadArtifact(item.id,item.path.split("/").pop() ?? item.path);}
+    try{ await downloadArtifact(item.id,item.path.split("/").pop() ?? item.path); }
     catch(err){onError(err);}
   }
 
-  /** 复制产物 id：它就是输入挂载参数（file_id）要填的值。 */
   async function copyId(item:Artifact){
     try{
       if(!navigator.clipboard) throw new Error(t("当前环境不支持剪贴板"));
@@ -55,53 +56,51 @@ export function ArtifactPanel({onError,initialFocus}:{
     }catch(err){onError(err);}
   }
 
-  return <div className="layout panel-layout">
-    <section className="sessions">
-      <h3>{t("筛选")}</h3>
-      <div className="stack">
-        <label className="muted" htmlFor="artifact-tool">{t("工具名")}</label>
-        <input id="artifact-tool" className="field" value={toolName}
-          placeholder={t("留空表示全部")} onChange={e=>{setFocused(null);setToolName(e.target.value);}}/>
-        <label className="muted" htmlFor="artifact-run">{t("运行 ID")}</label>
-        <input id="artifact-run" className="field" value={runId}
-          placeholder={t("留空表示全部")} onChange={e=>{setFocused(null);setRunId(e.target.value);}}/>
-      </div>
-      <p className="muted">
-        {t("产物来自隔离执行器。想把它喂给下一次执行，就复制这里的 id， 填进工具声明的输入参数（")}<code>config.inputs</code> {t("里的")} <code>argument</code>）。
-      </p>
-      <button className="ghost" onClick={reload} disabled={busy}>{t("刷新")}</button>
-    </section>
+  const columns:TableColumnsType<Artifact>=[
+    {title:t("路径"),dataIndex:"path",key:"path",
+      render:(value:string,item)=><span>
+        {focused?.id===item.id&&<Tag color="processing" style={{marginInlineEnd:6}}>{t("搜索命中")}</Tag>}
+        {value}
+      </span>},
+    {title:t("工具"),dataIndex:"tool_name",key:"tool_name",width:130},
+    {title:t("大小"),dataIndex:"size_bytes",key:"size_bytes",width:90,
+      render:(value:number)=><Typography.Text type="secondary">{fileSize(value)}</Typography.Text>},
+    {title:t("生成时间"),dataIndex:"created_at",key:"created_at",width:170,
+      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
+    {title:t("产物 ID"),dataIndex:"id",key:"id",width:120,
+      render:(value:string)=><Tooltip title={value}><Typography.Text code>{value.slice(0,8)}</Typography.Text></Tooltip>},
+    {title:t("操作"),key:"actions",width:170,align:"right",
+      render:(_,item)=><Space size={4}>
+        <Button size="small" onClick={()=>void download(item)}>{t("下载")}</Button>
+        <Button size="small" onClick={()=>void copyId(item)}>
+          {copied===item.id?t("已复制"):t("复制 ID")}
+        </Button>
+      </Space>},
+  ];
 
-    <section className="chat">
-      <div className="chat-head">
-        <div><b>{t("产物")}</b><small>{t("共")} {total} {t("个")}</small></div>
-        <span>● {loading ? "…" : "ok"}</span>
-      </div>
-      <div className="panel-body">
-        <table className="table">
-          <thead><tr>
-            <th>{t("路径")}</th><th>{t("工具")}</th><th>{t("大小")}</th><th>{t("生成时间")}</th><th>{t("产物 ID")}</th><th>{t("操作")}</th>
-          </tr></thead>
-          <tbody>
-            {shown.map(item=><tr key={item.id} className={focused?.id===item.id?"search-match":undefined}>
-              <td>{focused?.id===item.id && <small className="muted">{t("搜索命中")} · </small>}{item.path}</td>
-              <td className="muted">{item.tool_name}</td>
-              <td className="muted">{fileSize(item.size_bytes)}</td>
-              <td className="muted small">{time(item.created_at,language)}</td>
-              <td><code className="artifact-id" title={item.id}>{item.id.slice(0,8)}</code></td>
-              <td>
-                <div className="actions">
-                  <button className="ghost" onClick={()=>download(item)}>{t("下载")}</button>
-                  <button className="ghost" onClick={()=>copyId(item)}>
-                    {copied===item.id ? t("已复制") : t("复制 ID")}
-                  </button>
-                </div>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-        {!shown.length && <p className="muted">{loading ? t("加载中…") : t("还没有产物。")}</p>}
-      </div>
-    </section>
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("筛选")}
+        extra={<Button onClick={()=>void reload()} disabled={busy}>{t("刷新")}</Button>}>
+        <div className="stack">
+          <label className="muted" htmlFor="artifact-tool">{t("工具名")}</label>
+          <Input id="artifact-tool" value={toolName} placeholder={t("留空表示全部")}
+            onChange={(event)=>{ setFocused(null); setToolName(event.target.value); }}/>
+          <label className="muted" htmlFor="artifact-run">{t("运行 ID")}</label>
+          <Input id="artifact-run" value={runId} placeholder={t("留空表示全部")}
+            onChange={(event)=>{ setFocused(null); setRunId(event.target.value); }}/>
+        </div>
+        <Typography.Paragraph type="secondary" style={{marginBottom:0}}>
+          {t("产物来自隔离执行器。想把它喂给下一次执行，就复制这里的 id， 填进工具声明的输入参数（")}
+          <code>config.inputs</code> {t("里的")} <code>argument</code>）。
+        </Typography.Paragraph>
+      </Card>
+
+      <Card size="small" title={t("产物")} extra={<Tag>{t("共")} {total} {t("个")}</Tag>}>
+        <Table<Artifact> rowKey="id" size="small" columns={columns} dataSource={shown}
+          loading={loading} pagination={false} scroll={{x:760}}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有产物。")}/>}}/>
+      </Card>
+    </div>
   </div>;
 }
