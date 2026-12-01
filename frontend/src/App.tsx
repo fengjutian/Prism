@@ -14,7 +14,7 @@ import {SearchPanel} from "./features/search/SearchPanel";
 import {KnowledgePanel,type DocumentFocus} from "./features/knowledge/KnowledgePanel";
 import {UsagePanel} from "./features/usage/UsagePanel";
 import {ArtifactPanel} from "./features/artifact-center/ArtifactPanel";
-import type {Agent,Conversation,Me,Memory,Message} from "./types";
+import type {Agent,Artifact,Conversation,Me,Memory,Message} from "./types";
 
 import {WorkspaceShell,type View} from "./layout/WorkspaceShell";
 
@@ -31,6 +31,7 @@ export default function App(){
  const [messages,setMessages]=useState<Message[]>([]);
  const [memoryFocus,setMemoryFocus]=useState<Memory|null>(null);
  const [documentFocus,setDocumentFocus]=useState<DocumentFocus|null>(null);
+ const [artifactFocus,setArtifactFocus]=useState<Artifact|null>(null);
  const [input,setInput]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -50,6 +51,7 @@ export default function App(){
    setMe(null);
    setMemoryFocus(null);
    setDocumentFocus(null);
+   setArtifactFocus(null);
    setError(t("API Key 无效或已停用，请重新输入。"));
    return;
   }
@@ -104,6 +106,13 @@ export default function App(){
 
  async function openSearchResult(hit:SearchHit){
   const key=keyStore.get();
+  if(hit.kind==="artifact"){
+   const artifact=await api.artifact(hit.id);
+   if(key!==keyStore.get()) return;
+   setArtifactFocus(artifact);
+   setView("artifacts");
+   return;
+  }
   if(hit.kind==="memory"){
    const memory=await api.memory(hit.id);
    if(key!==keyStore.get()) return;
@@ -266,6 +275,7 @@ export default function App(){
  function signOut(){
   setMemoryFocus(null);
   setDocumentFocus(null);
+  setArtifactFocus(null);
   keyStore.set("");
   setApiKey("");
   setMe(null);
@@ -297,7 +307,7 @@ export default function App(){
  return <>
   <WorkspaceShell view={view} agents={agents} activeAgent={activeAgent} me={me}
    onNavigate={next=>{
-    if(next!==view) {setMemoryFocus(null);setDocumentFocus(null);}
+    if(next!==view) {setMemoryFocus(null);setDocumentFocus(null);setArtifactFocus(null);}
     setView(next);
    }} onAgentSelect={setAgent} onAgentCreate={addAgent} onSignOut={signOut}
    action={view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>{t("新建会话")}</button>}>
@@ -313,7 +323,7 @@ export default function App(){
           {view==="skills"&&<SkillsPanel canImport={me?.permissions.includes("write:skills") ?? false}
             onError={handleError}/>}
           {view==="usage"&&<UsagePanel onError={handleError}/>}
-          {view==="artifacts"&&<ArtifactPanel onError={handleError}/>}
+          {view==="artifacts"&&<ArtifactPanel onError={handleError} initialFocus={artifactFocus}/>}
 
    {view==="chat"&&<ChatPanel
     activeAgent={activeAgent} conversations={conversations} conversation={conversation}

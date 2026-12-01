@@ -187,7 +187,7 @@
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
 | 浏览器环境 | `infra/browser` | ❌ |
-| 搜索 | `api/routers/search` | 🟡 [工作区搜索](workspace-search.md)覆盖 Agent、会话、消息、记忆和知识库文档，未接独立产物文件和全文索引 |
+| 搜索 | `api/routers/search` | 🟡 [工作区搜索](workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据；未接产物内容检索和全文索引 |
 | ACP（IDE 协议） | `api/routers/acp`、`agents/settings/acp.py` | ❌ |
 
 ## 13. 自动化与主动能力

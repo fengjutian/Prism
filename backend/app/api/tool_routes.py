@@ -695,6 +695,15 @@ def list_artifacts(
     return Page[ToolArtifactRead](items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=_TOOL_ERRORS)
+def get_artifact(
+    artifact_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+
+
 @router.get(
     "/artifacts/{artifact_id}/download",
     response_class=FileResponse,

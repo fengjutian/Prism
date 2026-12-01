@@ -15,7 +15,7 @@ export interface ImportedSkill {
 }
 
 export interface SearchHit {
- kind:"agent"|"conversation"|"message"|"memory"|"document";
+ kind:"agent"|"conversation"|"message"|"memory"|"document"|"artifact";
  id:string;
  agent_id:string|null;
  conversation_id:string|null;
@@ -175,6 +175,7 @@ export const api={
  usageTimeline:(days=30,bucket="day")=>request<UsageBucket[]>(`/usage/timeline?days=${days}&bucket=${bucket}`),
  usageBreakdown:(days=30,dimension="agent")=>request<UsageBreakdown[]>(`/usage/breakdown?days=${days}&dimension=${dimension}`),
 
+ artifact:(id:string)=>request<Artifact>(`/artifacts/${encodeURIComponent(id)}`),
  artifacts:(params:{run_id?:string;tool_name?:string;limit?:number}={})=>{
   const query=new URLSearchParams();
   if(params.run_id) query.set("run_id",params.run_id);

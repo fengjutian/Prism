@@ -10,7 +10,9 @@ function fileSize(bytes:number):string {
   return `${(bytes/1024/1024).toFixed(1)} MB`;
 }
 
-export function ArtifactPanel({onError}:{onError:(err:unknown)=>void}) {
+export function ArtifactPanel({onError,initialFocus}:{
+  onError:(err:unknown)=>void;initialFocus:Artifact|null;
+}) {
   const {t,language}=usePreferences();
   const [items,setItems]=useState<Artifact[]>([]);
   const [total,setTotal]=useState(0);
@@ -19,6 +21,8 @@ export function ArtifactPanel({onError}:{onError:(err:unknown)=>void}) {
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [copied,setCopied]=useState("");
+  const [focused,setFocused]=useState(initialFocus);
+  const shown=focused ? [focused,...items.filter(item=>item.id!==focused.id)] : items;
 
   const reload=useCallback(async()=>{
     setBusy(true);
@@ -57,10 +61,10 @@ export function ArtifactPanel({onError}:{onError:(err:unknown)=>void}) {
       <div className="stack">
         <label className="muted" htmlFor="artifact-tool">{t("工具名")}</label>
         <input id="artifact-tool" className="field" value={toolName}
-          placeholder={t("留空表示全部")} onChange={e=>setToolName(e.target.value)}/>
+          placeholder={t("留空表示全部")} onChange={e=>{setFocused(null);setToolName(e.target.value);}}/>
         <label className="muted" htmlFor="artifact-run">{t("运行 ID")}</label>
         <input id="artifact-run" className="field" value={runId}
-          placeholder={t("留空表示全部")} onChange={e=>setRunId(e.target.value)}/>
+          placeholder={t("留空表示全部")} onChange={e=>{setFocused(null);setRunId(e.target.value);}}/>
       </div>
       <p className="muted">
         {t("产物来自隔离执行器。想把它喂给下一次执行，就复制这里的 id， 填进工具声明的输入参数（")}<code>config.inputs</code> {t("里的")} <code>argument</code>）。
@@ -79,8 +83,8 @@ export function ArtifactPanel({onError}:{onError:(err:unknown)=>void}) {
             <th>{t("路径")}</th><th>{t("工具")}</th><th>{t("大小")}</th><th>{t("生成时间")}</th><th>{t("产物 ID")}</th><th>{t("操作")}</th>
           </tr></thead>
           <tbody>
-            {items.map(item=><tr key={item.id}>
-              <td>{item.path}</td>
+            {shown.map(item=><tr key={item.id} className={focused?.id===item.id?"search-match":undefined}>
+              <td>{focused?.id===item.id && <small className="muted">{t("搜索命中")} · </small>}{item.path}</td>
               <td className="muted">{item.tool_name}</td>
               <td className="muted">{fileSize(item.size_bytes)}</td>
               <td className="muted small">{time(item.created_at,language)}</td>
@@ -96,7 +100,7 @@ export function ArtifactPanel({onError}:{onError:(err:unknown)=>void}) {
             </tr>)}
           </tbody>
         </table>
-        {!items.length && <p className="muted">{loading ? t("加载中…") : t("还没有产物。")}</p>}
+        {!shown.length && <p className="muted">{loading ? t("加载中…") : t("还没有产物。")}</p>}
       </div>
     </section>
   </div>;

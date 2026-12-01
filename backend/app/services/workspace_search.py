@@ -4,13 +4,13 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Agent, Conversation, KnowledgeDocument, Memory, Message
+from app.models.entities import Agent, Conversation, KnowledgeDocument, Memory, Message, ToolArtifact
 
 _LIMIT = 12
 
 
 class SearchHit(BaseModel):
-    kind: Literal["agent", "conversation", "message", "memory", "document"]
+    kind: Literal["agent", "conversation", "message", "memory", "document", "artifact"]
     id: str
     agent_id: str | None = None
     conversation_id: str | None = None
@@ -62,7 +62,24 @@ def search_workspace(db: Session, query: str) -> list[SearchHit]:
     )
     hits.extend(_search_memory(db, query))
     hits.extend(_search_documents(db, query))
+    hits.extend(_search_artifacts(db, query))
     return hits
+
+
+def _search_artifacts(db: Session, query: str) -> list[SearchHit]:
+    rows = db.execute(
+        select(ToolArtifact.id, ToolArtifact.path, ToolArtifact.tool_name)
+        .where(or_(
+            ToolArtifact.path.icontains(query, autoescape=True),
+            ToolArtifact.tool_name.icontains(query, autoescape=True),
+        ))
+        .order_by(ToolArtifact.created_at.desc(), ToolArtifact.id)
+        .limit(_LIMIT)
+    )
+    return [
+        SearchHit(kind="artifact", id=artifact_id, title=path, excerpt=tool_name)
+        for artifact_id, path, tool_name in rows
+    ]
 
 
 def _search_memory(db: Session, query: str) -> list[SearchHit]:

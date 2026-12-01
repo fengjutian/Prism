@@ -10,6 +10,7 @@ const groups = [
   {kind:"message", label:"消息"},
   {kind:"memory", label:"长期记忆"},
   {kind:"document", label:"知识库文档"},
+  {kind:"artifact", label:"产物"},
 ] as const;
 
 export function SearchPanel({onOpen,onError}:{
@@ -42,7 +43,7 @@ export function SearchPanel({onOpen,onError}:{
 
   return <section className="search-page" aria-label={t("工作区搜索")}>
     <form className="chat search-form" onSubmit={search}>
-      <label htmlFor="workspace-search">{t("搜索 Agent、会话、消息、记忆和知识库文档")}</label>
+      <label htmlFor="workspace-search">{t("搜索 Agent、会话、消息、记忆、文档和产物")}</label>
       <div>
         <input id="workspace-search" className="field" type="search" value={query} maxLength={100}
           placeholder={t("输入至少 2 个字符")} onChange={event=>setQuery(event.target.value)}/>

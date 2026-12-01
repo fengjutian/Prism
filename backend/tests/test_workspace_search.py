@@ -1,5 +1,8 @@
 import pytest
 
+from app.db.session import SessionLocal
+from app.models.entities import ToolArtifact
+
 
 def test_workspace_search_finds_agents_conversations_and_messages(client, agent, conversation):
     client.patch(f"/api/v1/agents/{agent['id']}", json={"name": "Budget agent"})
@@ -63,3 +66,32 @@ def test_workspace_search_finds_memory_and_document_text(client, tenant_key):
     assert client.get("/api/v1/search", params={"q": "采购上限"}, headers=headers).json() == []
     for path in (root, document_path, memory_path):
         assert client.get(path, headers=headers).status_code == 404
+
+
+def test_workspace_search_artifacts_only_uses_visible_metadata(client, tenant_key):
+    with SessionLocal() as db:
+        artifact = ToolArtifact(
+            tenant_id="default",
+            invocation_id="invocation",
+            run_id="run",
+            tool_name="report_generator",
+            path="exports/quarterly_2026.txt",
+            size_bytes=12,
+            sha256="0" * 64,
+        )
+        db.add(artifact)
+        db.flush()
+        artifact_id = artifact.id
+        db.commit()
+
+    for query in ("QUARTERLY", "report_generator", "_2026"):
+        hits = client.get("/api/v1/search", params={"q": query}).json()
+        assert [(hit["kind"], hit["id"], hit["excerpt"]) for hit in hits] == [
+            ("artifact", artifact_id, "report_generator"),
+        ]
+    assert client.get("/api/v1/search", params={"q": "%_"}).json() == []
+    path = f"/api/v1/artifacts/{artifact_id}"
+    assert client.get(path).json()["path"] == "exports/quarterly_2026.txt"
+    headers = {"Authorization": f"Bearer {tenant_key('artifact-search-other')}"}
+    assert client.get("/api/v1/search", params={"q": "quarterly"}, headers=headers).json() == []
+    assert client.get(path, headers=headers).status_code == 404
