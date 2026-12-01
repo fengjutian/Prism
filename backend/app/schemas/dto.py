@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, model_validator
+
+from app.core.config import settings
 
 
 def _assume_utc(value: object) -> object:
@@ -80,6 +82,11 @@ class AgentRead(BaseModel):
     skill_names: list[str]
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+    @computed_field
+    @property
+    def supports_image_input(self) -> bool:
+        return settings.supports_image_input(self.model)
 
 
 class AgentVersionCreate(BaseModel):
@@ -182,23 +189,27 @@ class ConversationRead(BaseModel):
     updated_at: UtcDatetime
 
 
+CHAT_ATTACHMENT_MAX_BYTES = 1024 * 1024
+CHAT_ATTACHMENT_MAX_FILES = 3
+MESSAGE_MAX_CHARS = 30000
+
+
+class MessageAttachment(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    data_base64: str = Field(min_length=1, max_length=4 * ((CHAT_ATTACHMENT_MAX_BYTES + 2) // 3))
+
+
 class MessageCreate(BaseModel):
-    content: str = Field(min_length=1, max_length=30000)
+    content: str = Field(max_length=MESSAGE_MAX_CHARS)
+    attachments: list[MessageAttachment] = Field(default_factory=list, max_length=CHAT_ATTACHMENT_MAX_FILES)
     # 本轮的临时模式覆盖，不改变会话上的粘性设置
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
-    # 本条消息要带的附件（先上传、后引用）。附件的解析文本会拼到正文前面。
-    attachment_ids: list[str] = Field(default_factory=list, max_length=8)
 
-
-class MessageAttachmentRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: str
-    conversation_id: str
-    message_id: str | None
-    filename: str
-    bytes: int
-    chars: int
-    created_at: UtcDatetime
+    @model_validator(mode="after")
+    def require_content_or_attachments(self):
+        if not self.content and not self.attachments:
+            raise ValueError("Content or attachments are required")
+        return self
 
 
 class SearchHitRead(BaseModel):
@@ -226,6 +237,12 @@ class SearchResponse(BaseModel):
     total: int
     truncated: bool
     limit: int
+
+    @model_validator(mode="after")
+    def require_message_content(self):
+        if not self.content and not self.attachments:
+            raise ValueError("Content or attachments are required")
+        return self
 
 
 class MessageRead(BaseModel):
@@ -673,6 +690,10 @@ class SkillUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     instructions: str | None = Field(default=None, min_length=1, max_length=20000)
     enabled: bool | None = None
+
+
+class SkillImport(BaseModel):
+    markdown: str = Field(min_length=1, max_length=26000)
 
 
 class SkillRead(BaseModel):

@@ -1,0 +1,238 @@
+import {useCallback,useEffect,useState} from "react";
+import {
+  Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
+} from "antd";
+import type {TableColumnsType, UploadProps} from "antd";
+import {UploadOutlined} from "@ant-design/icons";
+import {api} from "../../api";
+import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
+import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
+
+export interface DocumentFocus {
+  base: KnowledgeBase;
+  document: KnowledgeDocument;
+  excerpt: string;
+}
+
+export function KnowledgePanel({me,onError,initialFocus}:{
+  me:Me|null;onError:(err:unknown)=>void;initialFocus:DocumentFocus|null;
+}) {
+  const {t,language}=usePreferences();
+  const [bases,setBases]=useState<KnowledgeBase[]>([]);
+  const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
+  const [focused,setFocused]=useState(initialFocus);
+  const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
+  const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
+  const [baseName,setBaseName]=useState("");
+  const [baseDescription,setBaseDescription]=useState("");
+  const [documentName,setDocumentName]=useState("");
+  const [documentContent,setDocumentContent]=useState("");
+  const [query,setQuery]=useState("");
+  const [searched,setSearched]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+
+  // 知识库的写权限与 Agent 同一档（后端用 write:agents 校验）
+  const canWrite=me?.permissions.includes("write:agents") ?? false;
+  const shownBases=focused && !bases.some(base=>base.id===focused.base.id)
+    ? [focused.base,...bases] : bases;
+  const selected=shownBases.find(item=>item.id===selectedId) ?? null;
+  const focusedHere=focused?.base.id===selectedId ? focused : null;
+  const currentDocuments=documents.filter(item=>item.knowledge_base_id===selectedId);
+  const shownDocuments=focusedHere
+    ? [focusedHere.document,...currentDocuments.filter(item=>item.id!==focusedHere.document.id)]
+    : currentDocuments;
+
+  const reloadBases=useCallback(async()=>{
+    try { setBases((await api.knowledgeBases()).items); }
+    catch(err) { onError(err); }
+    finally { setLoading(false); }
+  },[onError]);
+
+  const reloadDocuments=useCallback(async (baseId:string)=>{
+    if(!baseId) { setDocuments([]); return; }
+    try { setDocuments((await api.knowledgeDocuments(baseId)).items); }
+    catch(err) { onError(err); }
+  },[onError]);
+
+  useEffect(()=>{ void reloadBases(); },[reloadBases]);
+  useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
+
+  async function createBase() {
+    if(!baseName.trim()) return;
+    setBusy(true);
+    try {
+      const created=await api.createKnowledgeBase({name:baseName.trim(),description:baseDescription.trim()});
+      setBaseName(""); setBaseDescription("");
+      await reloadBases();
+      setSelectedId(created.id);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function removeBase(base:KnowledgeBase) {
+    setBusy(true);
+    try {
+      await api.deleteKnowledgeBase(base.id);
+      if(focused?.base.id===base.id) setFocused(null);
+      if(selectedId===base.id) setSelectedId("");
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadFile(file:File) {
+    if(!selectedId) return;
+    setBusy(true);
+    try {
+      await api.uploadKnowledgeDocument(selectedId,file);
+      await reloadDocuments(selectedId);
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function addDocument() {
+    if(!selectedId||!documentName.trim()||!documentContent.trim()) return;
+    setBusy(true);
+    try {
+      await api.addKnowledgeDocument(selectedId,{name:documentName.trim(),content:documentContent});
+      setDocumentName(""); setDocumentContent("");
+      await reloadDocuments(selectedId);
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function removeDocument(document:KnowledgeDocument) {
+    setBusy(true);
+    try {
+      await api.deleteKnowledgeDocument(selectedId,document.id);
+      if(focused?.document.id===document.id) setFocused(null);
+      await reloadDocuments(selectedId);
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function runSearch() {
+    if(!selectedId||!query.trim()) return;
+    setBusy(true);
+    try {
+      const result=await api.searchKnowledge(selectedId,query.trim());
+      setHits(result.hits);
+      setSearched(true);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  const uploadProps:UploadProps={
+    accept:".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx",
+    multiple:false, showUploadList:false, disabled:!canWrite||busy||!selectedId,
+    beforeUpload:(file)=>{ void uploadFile(file as File); return false; },
+  };
+
+  const columns:TableColumnsType<KnowledgeDocument>=[
+    {title:t("名称"),dataIndex:"name",key:"name",
+      render:(value:string,item)=><div className="skill-cell">
+        <Typography.Text>{value}</Typography.Text>
+        {focusedHere?.document.id===item.id&&
+          <Typography.Text type="secondary">{t("搜索命中")} · {focusedHere.excerpt}</Typography.Text>}
+      </div>},
+    {title:t("块数"),dataIndex:"chunk_count",key:"chunk_count",width:80},
+    {title:t("时间"),dataIndex:"created_at",key:"created_at",width:170,
+      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
+    {title:"",key:"actions",width:80,align:"right",
+      render:(_,item)=><Button type="text" danger size="small" disabled={!canWrite||busy}
+        onClick={()=>void removeDocument(item)}>{t("删除")}</Button>},
+  ];
+
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("新建知识库")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+        {canWrite
+          ? <div className="stack">
+            <Input value={baseName} onChange={(event)=>setBaseName(event.target.value)}
+              placeholder={t("知识库名称，例如 运维手册")} aria-label={t("知识库名称")}/>
+            <Input value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}
+              placeholder={t("描述（可选）")} aria-label={t("描述（可选）")}/>
+            <Button type="primary" disabled={busy||!baseName.trim()} onClick={()=>void createBase()}>
+              {t("创建知识库")}
+            </Button>
+          </div>
+          : <Typography.Text type="secondary">{t("当前角色只读，创建知识库需要 developer。")}</Typography.Text>}
+
+        <Typography.Title level={5} style={{marginTop:18}}>{t("知识库")}</Typography.Title>
+        <List size="small" loading={loading} dataSource={shownBases}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}/>}}
+          renderItem={(base)=><List.Item
+            className={`base-item ${selectedId===base.id?"active":""}`}
+            onClick={()=>setSelectedId(base.id)}
+            actions={[<Button key="del" type="text" danger size="small"
+              disabled={!canWrite||busy}
+              onClick={(event)=>{ event.stopPropagation(); void removeBase(base); }}>{t("删除")}</Button>]}>
+            <List.Item.Meta title={base.name}
+              description={`${base.chunk_count} ${t("块 ·")} ${base.embedding_model}`}/>
+          </List.Item>}/>
+      </Card>
+
+      <Card size="small"
+        title={selected ? selected.name : t("选择知识库")}
+        extra={<Typography.Text type="secondary">{t("检索单位是块（chunk），不是整篇文档")}</Typography.Text>}>
+        {selected ? <>
+          <Typography.Title level={5}>{t("导入文档")}</Typography.Title>
+          {canWrite
+            ? <div className="stack">
+              <Input value={documentName} onChange={(event)=>setDocumentName(event.target.value)}
+                placeholder={t("文档名称")}/>
+              <Input.TextArea rows={6} value={documentContent}
+                onChange={(event)=>setDocumentContent(event.target.value)}
+                placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")}/>
+              <Button type="primary" disabled={busy||!documentName.trim()||!documentContent.trim()}
+                onClick={()=>void addDocument()}>{t("导入文档")}</Button>
+            </div>
+            : <Typography.Text type="secondary">{t("当前角色只读，导入文档需要 developer。")}</Typography.Text>}
+
+          {canWrite&&<div className="upload-row">
+            <Upload {...uploadProps}>
+              <Button icon={<UploadOutlined/>} loading={busy}>{t("上传文件")}</Button>
+            </Upload>
+            <small className="muted">
+              {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB")}
+            </small>
+          </div>}
+
+          <Typography.Title level={5} style={{marginTop:18}}>{t("文档")}</Typography.Title>
+          <Table<KnowledgeDocument> rowKey="id" size="small" columns={columns}
+            dataSource={shownDocuments} loading={loading} pagination={false} scroll={{x:480}}
+            rowClassName={(item)=>focusedHere?.document.id===item.id?"search-match":""}
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该知识库还没有文档。")}/>}}/>
+
+          <Typography.Title level={5} style={{marginTop:18}}>{t("检索")}</Typography.Title>
+          <Input.Search value={query} allowClear
+            placeholder={t("例如 预算超支怎么办")}
+            enterButton={t("搜索")} loading={busy}
+            onChange={(event)=>setQuery(event.target.value)}
+            onSearch={()=>void runSearch()}/>
+          <Typography.Paragraph type="secondary" style={{marginTop:8}}>
+            {t("默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。")}
+          </Typography.Paragraph>
+
+          {hits.length>0&&<List size="small" dataSource={hits} header={<Typography.Text strong>{t("命中")}</Typography.Text>}
+            renderItem={(hit,index)=><List.Item key={`${hit.document}-${hit.seq}-${index}`}>
+              <div>
+                <Space size={8}>
+                  <Typography.Text code>{hit.document} #{hit.seq}</Typography.Text>
+                  <Typography.Text type="secondary">score {hit.score}</Typography.Text>
+                </Space>
+                <pre className="payload">{hit.text}</pre>
+              </div>
+            </List.Item>}/>}
+          {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
+        </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t("从左侧选择一个知识库，导入文档并检索。")}/>}
+      </Card>
+    </div>
+  </div>;
+}

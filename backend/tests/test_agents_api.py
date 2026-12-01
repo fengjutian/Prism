@@ -3,6 +3,7 @@
 import pytest
 
 from app.core.config import settings
+from app.core.model_capabilities import ModelCapabilities
 
 
 def test_create_agent_fills_default_model_and_prompt(client):
@@ -30,6 +31,23 @@ def test_get_agent(client, agent):
     response = client.get(f"/api/v1/agents/{agent['id']}")
     assert response.status_code == 200
     assert response.json()["id"] == agent["id"]
+
+
+def test_agent_reports_current_vision_capability(client, monkeypatch):
+    monkeypatch.setattr(settings, "model_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "model_capabilities", {
+        "vision-model": ModelCapabilities(vision=True),
+        "embedding-model": ModelCapabilities(vision=True, embedding=True),
+    })
+    response = client.post("/api/v1/agents", json={"name": "Vision", "model": "vision-model"})
+    assert response.status_code == 201
+    assert response.json()["supports_image_input"] is True
+    path = f"/api/v1/agents/{response.json()['id']}"
+    assert client.get(path).json()["supports_image_input"] is True
+    assert client.get("/api/v1/agents").json()["items"][0]["supports_image_input"] is True
+    assert client.patch(path, json={"model": "embedding-model"}).json()["supports_image_input"] is False
+    monkeypatch.setattr(settings, "model_provider", "ollama")
+    assert client.patch(path, json={"model": "vision-model"}).json()["supports_image_input"] is False
 
 
 def test_get_missing_agent_returns_error_envelope(client):

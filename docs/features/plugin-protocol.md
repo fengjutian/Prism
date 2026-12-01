@@ -5,7 +5,7 @@
 
 ## 1. 问题
 
-工具的**执行实现**写死在代码里。`backend/app/services/tool_executor.py:53` 是这样一张表：
+工具的**执行实现**写死在代码里。`backend/app/services/tooling/tool_executor.py:53` 是这样一张表：
 
 ```python
 BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
@@ -162,10 +162,10 @@ Tool Registry → JSON Schema → Policy Engine（默认拒绝）→ Audit → E
 | 关注点 | 位置 |
 |---|---|
 | 发现 / 清单校验 / 子进程执行 | `backend/app/services/plugins.py` |
-| 执行分支 | `backend/app/services/tool_executor.py`（`execution_type == "plugin"`） |
+| 执行分支 | `backend/app/services/tooling/tool_executor.py`（`execution_type == "plugin"`） |
 | 接口 | `backend/app/api/tool_routes.py` |
 | 示例插件 | `backend/plugins/word_count/` |
-| 前端 | `frontend/src/panels.tsx`（工具面板的「插件」分区） |
+| 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（工具面板的「插件」分区） |
 
 ## 6. 测试
 

@@ -59,7 +59,7 @@ def test_run_events_are_ordered_and_meaningful(client, conversation):
 
 def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_echo, monkeypatch):
     from app.services import agent_runtime as agent_runtime_module
-    from app.services.model_gateway import ModelReply, ToolCall
+    from app.services.model_providers.model_gateway import ModelReply, ToolCall
 
     class Scripted:
         def __init__(self):
@@ -89,6 +89,16 @@ def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_
     assert len(tool_events) == 1
     assert tool_events[0]["payload"]["tool"] == "echo"
     assert tool_events[0]["payload"]["status"] == "succeeded"
+    first, second = [
+        e["payload"]["context_breakdown"] for e in events if e["type"] == "model.request"
+    ]
+    assert first["conversation"] == len("用工具")
+    assert first["tool_definitions"] > 0
+    assert first["tool_calls"] == first["tool_results"] == 0
+    assert second["tool_calls"] > 0 and second["tool_results"] > 0
+    assert second["total_chars"] == sum(
+        count for key, count in second.items() if key != "total_chars"
+    )
 
 
 def test_failed_run_is_recorded(client, conversation, monkeypatch):

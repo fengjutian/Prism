@@ -4,6 +4,8 @@
 ExecutionResult，用来在 CI 里验证 Python 侧的协议、错误映射与产物落盘。
 
 它刻意保持「读 stdin、写 stdout、退出」的形态，和真正的 `agent-executor` 一致。
+
+协议 v2：stdout 是 **NDJSON**——先若干条日志帧（`kind="log"`），最后一条结果。
 """
 
 import hashlib
@@ -20,20 +22,16 @@ def emit(payload: dict, code: int = 0) -> None:
     raise SystemExit(code)
 
 
-def write_log(payload: dict) -> None:
-    """写一行日志。
-
-    **必须按 UTF-8 字节写**：Windows 上 `sys.stderr` 用的是控制台编码（GBK），
-    而真正的 Rust 执行器写的是 UTF-8 字节、客户端也按 UTF-8 解码。
-    这里按控制台编码写，客户端解出来就是乱码——测的就不是真实协议了。
-    """
-    sys.stderr.buffer.write(json.dumps(payload, ensure_ascii=False).encode("utf-8") + b"\n")
-    sys.stderr.buffer.flush()
-
-
-def write_raw_log(text: str) -> None:
-    sys.stderr.buffer.write(text.encode("utf-8") + b"\n")
-    sys.stderr.buffer.flush()
+def emit_log(stream: str, text: str) -> None:
+    """写一条日志帧（协议 v2：NDJSON，每行一条）。"""
+    frame = {
+        "schema_version": "2",
+        "kind": "log",
+        "stream": stream,
+        "text": text,
+    }
+    sys.stdout.write(json.dumps(frame, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
 
 
 def result(
@@ -44,7 +42,7 @@ def result(
     artifacts: list[dict] | None = None,
 ) -> dict:
     return {
-        "schema_version": "1",
+        "schema_version": "2",
         "status": status,
         "exit_code": exit_code,
         "stdout": stdout,
@@ -62,7 +60,7 @@ def main() -> None:
     except json.JSONDecodeError:
         emit(
             {
-                "schema_version": "1",
+                "schema_version": "2",
                 "status": "rejected",
                 "error": {"code": "invalid_request", "message": "bad json"},
             },
@@ -101,13 +99,20 @@ def main() -> None:
         )
     elif mode == "fail":
         emit(result(status="failed", exit_code=2, stderr="boom: something broke"))
+    elif mode == "streaming":
+        # 先吐几行日志帧，再吐结果：验证「边跑边收」这条链路。
+        for index in range(3):
+            emit_log("stdout", f"line {index}")
+            time.sleep(0.05)
+        emit_log("stderr", "warning: something")
+        emit(result(stdout="line 0\nline 1\nline 2\n", stderr="warning: something\n"))
     elif mode == "timeout":
         time.sleep(10)
         emit(result(stdout="too late\n"))
     elif mode == "reject":
         emit(
             {
-                "schema_version": "1",
+                "schema_version": "2",
                 "status": "rejected",
                 "error": {
                     "code": "executor_unavailable",
@@ -126,33 +131,8 @@ def main() -> None:
                 stdout=json.dumps(request.get("inputs") or [], ensure_ascii=False),
             )
         )
-    elif mode == "echo_network":
-        # 把收到的网络字段回显：验证 Python → 协议这一段没丢东西，
-        # 也验证「不请求网络时字段整个不出现」（老执行器兼容）。
-        emit(
-            result(
-                stdout=json.dumps(
-                    {
-                        "network": request.get("network"),
-                        "has_network": "network" in request,
-                    },
-                    ensure_ascii=False,
-                )
-            )
-        )
-    elif mode == "stream_logs":
-        # 模拟容器边跑边打印：日志行以 NDJSON 写在自己的 stderr 上，
-        # 格式与 Rust 侧的 LogLine 一致（{"stream": ..., "text": ...}）。
-        for index in range(3):
-            write_log({"stream": "stdout", "text": f"第 {index} 步"})
-            time.sleep(0.02)
-        write_log({"stream": "stderr", "text": "一条警告"})
-        emit(result(stdout="done\n"))
-    elif mode == "raw_stderr":
-        # 不是 NDJSON 的一行：老执行器/崩溃时就是这样，要能原样显示出来
-        write_raw_log("这不是 NDJSON，只是一句抱怨")
-        emit(result(stdout="ok\n"))
-    elif mode == "traversal":        # 同时在 output 之外写一个文件：即使它被写出来，也不应该被收集。
+    elif mode == "traversal":
+        # 同时在 output 之外写一个文件：即使它被写出来，也不应该被收集。
         (workspace / "evil.txt").write_bytes(b"evil")
         emit(result(artifacts=[{"path": "../evil.txt", "size": 4}]))
     elif mode == "size_mismatch":
@@ -167,7 +147,7 @@ def main() -> None:
     else:
         emit(
             {
-                "schema_version": "1",
+                "schema_version": "2",
                 "status": "rejected",
                 "error": {"code": "unknown_mode", "message": f"unknown mode {mode}"},
             }

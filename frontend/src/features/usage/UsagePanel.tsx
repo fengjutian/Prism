@@ -1,0 +1,135 @@
+import {useCallback,useEffect,useState} from "react";
+import {
+  Button, Card, Empty, List, Progress, Select, Table, Tag, Typography,
+} from "antd";
+import type {TableColumnsType} from "antd";
+import {api,downloadUsage} from "../../api";
+import type {UsageBreakdown,UsageBucket,UsageOverview} from "../../types";
+import {usePreferences} from "../../preferences/Preferences";
+
+const USAGE_DIMENSIONS=[
+  {value:"agent",label:"按 Agent"},
+  {value:"model",label:"按模型"},
+  {value:"tool",label:"按工具"},
+] as const;
+
+const USAGE_BUCKETS=[
+  {value:"day",label:"按天"},
+  {value:"week",label:"按周"},
+  {value:"month",label:"按月"},
+] as const;
+
+export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
+  const {t}=usePreferences();
+  const [days,setDays]=useState(30);
+  const [bucket,setBucket]=useState("day");
+  const [dimension,setDimension]=useState("agent");
+  const [exporting,setExporting]=useState(false);
+  const [overview,setOverview]=useState<UsageOverview|null>(null);
+  const [timeline,setTimeline]=useState<UsageBucket[]>([]);
+  const [breakdown,setBreakdown]=useState<UsageBreakdown[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+
+  const reload=useCallback(async()=>{
+    setBusy(true);
+    try {
+      const [total,series,parts]=await Promise.all([
+        api.usageOverview(days),
+        api.usageTimeline(days,bucket),
+        api.usageBreakdown(days,dimension),
+      ]);
+      setOverview(total); setTimeline(series); setBreakdown(parts);
+    } catch(err) { onError(err); }
+    finally { setLoading(false); setBusy(false); }
+  },[days,bucket,dimension,onError]);
+
+  useEffect(()=>{ void reload(); },[reload]);
+
+  const maxRuns=Math.max(1,...timeline.map(item=>item.runs));
+  // 一年按天分桶会有三百多行，界面只画最近的一段
+  const visible=timeline.length>60 ? timeline.slice(-60) : timeline;
+  const dimensionLabel=USAGE_DIMENSIONS.find(item=>item.value===dimension)?.label ?? t("分解");
+
+  async function exportTimeline() {
+    setExporting(true);
+    try { await downloadUsage(days,bucket); }
+    catch(err) { onError(err); }
+    finally { setExporting(false); }
+  }
+
+  const columns:TableColumnsType<UsageBreakdown>=[
+    {title:t("名称"),dataIndex:"label",key:"label",
+      render:(value:string,item)=><span>{value}
+        {dimension==="agent"&&<Typography.Text type="secondary"> · {item.key.slice(0,8)}</Typography.Text>}
+      </span>},
+    {title:t("运行"),dataIndex:"runs",key:"runs",width:80},
+    {title:t("工具调用"),dataIndex:"tool_calls",key:"tool_calls",width:100},
+    {title:t("错误"),dataIndex:"errors",key:"errors",width:80,
+      render:(value:number)=>value
+        ? <Typography.Text type="danger">{value}</Typography.Text>
+        : <Typography.Text type="secondary">0</Typography.Text>},
+    {title:t("平均耗时"),dataIndex:"avg_duration_ms",key:"avg_duration_ms",width:100,
+      render:(value:number)=><Typography.Text type="secondary">{(value/1000).toFixed(1)}s</Typography.Text>},
+  ];
+
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("统计窗口")}
+        extra={<Button onClick={()=>void reload()} disabled={busy}>{t("刷新")}</Button>}>
+        <div className="stack">
+          <label className="muted" htmlFor="usage-days">{t("时间范围")}</label>
+          <Select id="usage-days" value={days} style={{width:"100%"}}
+            onChange={(value)=>setDays(Number(value))}
+            options={[7,30,90,365].map((value)=>({value,label:t("最近 {0} 天",value)}))}/>
+          <label className="muted" htmlFor="usage-bucket">{t("时间粒度")}</label>
+          <Select id="usage-bucket" value={bucket} style={{width:"100%"}} onChange={setBucket}
+            options={USAGE_BUCKETS.map((item)=>({value:item.value,label:t(item.label)}))}/>
+          <label className="muted" htmlFor="usage-dimension">{t("分解维度")}</label>
+          <Select id="usage-dimension" value={dimension} style={{width:"100%"}} onChange={setDimension}
+            options={USAGE_DIMENSIONS.map((item)=>({value:item.value,label:t(item.label)}))}/>
+          <Button loading={exporting} onClick={()=>void exportTimeline()}>
+            {exporting?t("导出中…"):t("导出用量趋势 XLSX")}
+          </Button>
+        </div>
+        <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
+          {t("口径是运行次数与字符数，不是 token——模型网关目前不解析 usage， 所以这个报表回答不了「花了多少钱」。")}
+        </Typography.Paragraph>
+      </Card>
+
+      <Card size="small" title={t("用量")}
+        extra={<Tag>{t("最近")} {days} {t("天")}</Tag>}>
+        {overview ? <>
+          <div className="stat-grid">
+            <div className="stat"><b>{overview.runs}</b><small>{t("运行次数")}</small></div>
+            <div className="stat"><b>{overview.succeeded}</b><small>{t("成功")}</small></div>
+            <div className="stat"><b className={overview.failed?"no":""}>{overview.failed}</b><small>{t("失败")}</small></div>
+            <div className="stat"><b>{overview.tool_calls}</b><small>{t("工具调用")}</small></div>
+            <div className="stat"><b>{(overview.avg_duration_ms/1000).toFixed(1)}s</b><small>{t("平均耗时")}</small></div>
+            <div className="stat"><b>{overview.agents}</b><small>{t("活跃 Agent")}</small></div>
+          </div>
+          <Typography.Text type="secondary">
+            {t("输出")} {overview.answer_chars} {t("字符 · 输入")} {overview.prompt_chars} {t("字符 · 覆盖")} {overview.models} {t("个模型 /")} {overview.tools} {t("个工具 · 日配额")} {overview.daily_run_quota || t("不限")} {t("次")}
+          </Typography.Text>
+
+          <Typography.Title level={5} style={{marginTop:18}}>{t("时间序列")}</Typography.Title>
+          <List size="small" className="usage-timeline" loading={loading}
+            dataSource={visible}
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有运行记录。")}/>}}
+            renderItem={(item)=><List.Item>
+              <div className="bar-row">
+                <span className="bar-label">{item.key}</span>
+                <Progress percent={Math.round(item.runs/maxRuns*100)} showInfo={false} size="small"/>
+                <span className="bar-value">{item.runs}</span>
+              </div>
+            </List.Item>}/>
+
+          <Typography.Title level={5} style={{marginTop:18}}>{t(dimensionLabel)}</Typography.Title>
+          <Table<UsageBreakdown> rowKey="key" size="small" columns={columns}
+            dataSource={breakdown} loading={loading} pagination={false} scroll={{x:560}}
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有可分解的记录。")}/>}}/>
+        </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有用量数据。")}/>}
+      </Card>
+    </div>
+  </div>;
+}

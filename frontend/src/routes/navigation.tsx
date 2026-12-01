@@ -1,0 +1,51 @@
+import {
+  AuditOutlined, BarChartOutlined, BulbOutlined, ClockCircleOutlined, CommentOutlined,
+  DatabaseOutlined, InboxOutlined, KeyOutlined, PlayCircleOutlined, RobotOutlined,
+  SearchOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined,
+} from "@ant-design/icons";
+import type {ReactNode} from "react";
+
+export interface NavItem {
+  id: string;
+  label: string;
+  title: string;
+  icon: ReactNode;
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** 侧边导航 = 路由表：id 同时是 /<id> 路径。 */
+export const navigation: NavGroup[] = [
+  {label: "工作区", items: [
+    {id: "chat", label: "对话", title: "对话", icon: <CommentOutlined/>},
+    {id: "search", label: "搜索", title: "工作区搜索", icon: <SearchOutlined/>},
+    {id: "knowledge", label: "知识库", title: "知识库", icon: <DatabaseOutlined/>},
+    {id: "skills", label: "技能", title: "技能", icon: <ThunderboltOutlined/>},
+    {id: "memory", label: "记忆", title: "长期记忆", icon: <BulbOutlined/>},
+    {id: "artifacts", label: "产物", title: "产物", icon: <InboxOutlined/>},
+  ]},
+  {label: "管理", items: [
+    {id: "agents", label: "Agent 管理", title: "Agent 管理", icon: <RobotOutlined/>},
+    {id: "tools", label: "工具", title: "工具与策略", icon: <ToolOutlined/>},
+    {id: "runs", label: "运行", title: "运行与审计", icon: <PlayCircleOutlined/>},
+    {id: "cron", label: "定时", title: "定时任务", icon: <ClockCircleOutlined/>},
+    {id: "approvals", label: "审批", title: "人工审批", icon: <AuditOutlined/>},
+    {id: "usage", label: "用量", title: "用量", icon: <BarChartOutlined/>},
+    {id: "org", label: "组织", title: "组织与成员", icon: <TeamOutlined/>},
+    {id: "keys", label: "API 密钥", title: "API 密钥", icon: <KeyOutlined/>},
+  ]},
+];
+
+export const navItems: NavItem[] = navigation.flatMap((group) => group.items);
+
+export function viewPath(id: string): string {
+  return `/${id}`;
+}
+
+export function titleFor(pathname: string): string {
+  const id = pathname.split("/")[1] ?? "chat";
+  return navItems.find((item) => item.id === id)?.title ?? "对话";
+}

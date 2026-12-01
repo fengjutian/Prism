@@ -23,7 +23,7 @@ from typing import Any
 
 from app.evals.schema import EvalCase, EvalSuite
 from app.services import agent_runtime
-from app.services.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 
 class _StaticProvider(ModelProvider):

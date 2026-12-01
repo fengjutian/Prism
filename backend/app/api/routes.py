@@ -15,13 +15,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import (
-    Agent,
-    Conversation,
-    Message,
-    MessageAttachment,
-    RunEvent,
-)
+from app.models.entities import Agent, Conversation, Message, RunEvent
 from app.schemas.dto import (
     AgentCreate,
     AgentRead,
@@ -33,7 +27,6 @@ from app.schemas.dto import (
     ConversationRead,
     ConversationUpdate,
     ErrorEnvelope,
-    MessageAttachmentRead,
     MessageCreate,
     MessageRead,
     Page,
@@ -42,14 +35,11 @@ from app.schemas.dto import (
 from app.services import agent_versions
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired
-from app.services.attachments import (
-    build_attachment_block,
-    list_attachments,
-    load_attachments,
-)
 from app.services.audit import AuditService
+from app.services.chat_attachments import prepare_message_content
 from app.services.conversation_fork import fork_conversation
 from app.services.conversation_modes import normalize_mode
+from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
 from app.services.skills import assert_skills_exist
@@ -249,20 +239,12 @@ def fork_conversation_route(
     return ConversationForkResult(conversation=fork, messages=count)
 
 
-@router.get(
-    "/conversations/{conversation_id}",
-    response_model=ConversationRead,
-    responses=_NOT_FOUND,
-)
+@router.get("/conversations/{conversation_id}", response_model=ConversationRead, responses=_NOT_FOUND)
 def get_conversation(
     conversation_id: str,
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    """取单个会话。
-
-    搜索结果要能直接跳进某个会话——只有 id 不够，得能拿到它属于哪个 Agent。
-    """
     return get_or_404(db, Conversation, conversation_id, "Conversation")
 
 
@@ -345,98 +327,6 @@ def list_messages(
     return Page[MessageRead](items=items, total=total, limit=limit, offset=offset)
 
 
-@router.get(
-    "/conversations/{conversation_id}/attachments",
-    response_model=Page[MessageAttachmentRead],
-    responses=_NOT_FOUND,
-)
-def list_conversation_attachments(
-    conversation_id: str,
-    limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
-    offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
-    db: Session = Depends(get_db),
-):
-    """列出会话里的附件。
-
-    这个接口放在主路由而不是上传模块里：上传模块依赖 python-multipart，
-    缺依赖时它整个不注册——而"看附件列表"跟 multipart 没关系，不该跟着一起消失。
-    """
-    get_or_404(db, Conversation, conversation_id, "Conversation")
-    total = (
-        db.scalar(
-            select(func.count())
-            .select_from(MessageAttachment)
-            .where(MessageAttachment.conversation_id == conversation_id)
-        )
-        or 0
-    )
-    items = list_attachments(db, conversation_id=conversation_id, limit=limit, offset=offset)
-    return Page[MessageAttachmentRead](
-        items=items, total=total, limit=limit, offset=offset
-    )
-
-
-@router.delete(
-    "/conversations/{conversation_id}/attachments/{attachment_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses={
-        **_NOT_FOUND,
-        409: {"model": ErrorEnvelope, "description": "附件已被消息引用"},
-    },
-)
-def delete_conversation_attachment(
-    conversation_id: str,
-    attachment_id: str,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
-    db: Session = Depends(get_db),
-):
-    """删掉一个还没被任何消息引用的附件（传错了文件时能撤）。
-
-    已经被引用的不给删：那条消息的正文里已经包含附件内容，删掉记录只会
-    让「消息里有附件、附件列表里没有」对不上。要清掉就删那条消息。
-    """
-    get_or_404(db, Conversation, conversation_id, "Conversation")
-    attachment = db.scalar(
-        select(MessageAttachment).where(
-            MessageAttachment.conversation_id == conversation_id,
-            MessageAttachment.id == attachment_id,
-        )
-    )
-    if attachment is None:
-        raise AppError(ErrorCode.NOT_FOUND, "附件不存在", status_code=404)
-    if attachment.message_id is not None:
-        raise AppError(
-            ErrorCode.CONFLICT,
-            "附件已被消息引用，不能删除",
-            status_code=409,
-        )
-    db.delete(attachment)
-    db.commit()
-    return None
-
-
-def _compose_user_content(
-    db: Session, conversation_id: str, payload: MessageCreate
-) -> str:
-    """把附件正文拼到用户正文前面，返回最终发进模型的正文。
-
-    附件在前、用户提问在后：提问落在最后一位，模型先看材料再听问题。
-
-    找不到附件直接 404，不静默丢弃——「文件传了但没生效」必须是个能查到的
-    错误，不能变成用户和运维互相猜的谜。
-    """
-    attachments = load_attachments(
-        db, conversation_id=conversation_id, attachment_ids=payload.attachment_ids
-    )
-    if not attachments:
-        return payload.content
-    block = build_attachment_block(attachments, max_chars=settings.attachment_max_chars)
-    if not block:
-        return payload.content
-    return f"{block}\n\n{payload.content}"
-
-
 @router.post(
     "/conversations/{conversation_id}/messages",
     response_model=SendMessageResponse | ApprovalPending,
@@ -455,17 +345,15 @@ async def send_message(
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
     enforce_run_quota(db, principal.key_id)
-    user_content = _compose_user_content(db, conversation.id, payload)
+    prepared = await prepare_message_content(payload)
+    if prepared.image_urls:
+        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)
     try:
         user_message, assistant_message = await AgentRuntime().respond(
-            db,
-            conversation,
-            user_content,
-            mode=payload.mode,
-            attachment_ids=payload.attachment_ids,
+            db, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
         )
     except ApprovalRequired as exc:
         # 不是失败：用户消息、待审批记录与检查点都已落库，返回 202 让客户端去审批
@@ -515,11 +403,11 @@ async def stream_message(
     运行本身跑在独立任务里：客户端断开只退订，运行会继续跑完并落库，
     之后可以用 `/runs/{id}/events/stream` 回放结果。
     """
-    get_or_404(db, Conversation, conversation_id, "Conversation")
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     enforce_run_quota(db, principal.key_id)
-    # 附件正文在这里就拼好：运行本身跑在另一个会话里，那边不该再碰请求态数据
-    user_content = _compose_user_content(db, conversation_id, payload)
-    attachment_ids = list(payload.attachment_ids)
+    prepared = await prepare_message_content(payload)
+    if prepared.image_urls:
+        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
     run_id = f"run_{uuid4().hex}"
     request_id = request_id_var.get()
@@ -539,11 +427,7 @@ async def stream_message(
                 return
 
             async for event in AgentRuntime().respond_stream(
-                session,
-                conversation,
-                user_content,
-                mode=payload.mode,
-                attachment_ids=attachment_ids,
+                session, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
             ):
                 if event.get("type") == "completed":
                     _persist_completed_event(session, run_id, event)

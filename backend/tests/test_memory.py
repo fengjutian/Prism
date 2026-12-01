@@ -6,7 +6,7 @@ import pytest
 
 from app.services import agent_runtime as agent_runtime_module
 from app.services.memory import format_memory_block, score, tokens
-from app.services.model_gateway import ModelProvider, ModelReply, StreamDone
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 
 
 class CapturingProvider(ModelProvider):

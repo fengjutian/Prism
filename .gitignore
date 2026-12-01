@@ -6,6 +6,7 @@ __pycache__/
 node_modules/
 dist/
 target/
+*.tsbuildinfo
 .DS_Store
 
 # 工具与测试产物
@@ -26,3 +27,6 @@ e2e-artifacts/
 
 # 浏览器冒烟测试截图（可重新生成，不入库）
 frontend/e2e/shots/
+
+
+Octop/*

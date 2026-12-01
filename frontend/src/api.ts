@@ -1,7 +1,22 @@
-import type {Agent,AgentTool,AgentRestoreResult,AgentVersion,AgentVersionDetail,Approval,Artifact,AuditLog,AuditVerify,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,MessageAttachment,Page,Plugin,PolicyRule,Run,RunEvent,SearchHit,SearchResponse,SendMessageResponse,Skill,SkillReferences,SlashCommand,SlashCommandList,SlashExecuteResult,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
+
+export interface BackupImportResult {
+ created:Record<string,number>;
+ skipped:Record<string,number>;
+}
+
+export interface SearchHit {
+ kind:"agent"|"conversation"|"message"|"memory"|"document"|"artifact";
+ id:string;
+ agent_id:string|null;
+ conversation_id:string|null;
+ knowledge_base_id:string|null;
+ title:string;
+ excerpt:string;
+}
 
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export class ApiError extends Error {
@@ -52,42 +67,42 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 }
 
 export const api={
- agents:()=>request<Page<Agent>>("/agents"), createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
- /** 改 Agent 配置。服务端会在保存之后自动存一版。 */
- updateAgent:(id:string,patch:Partial<Pick<Agent,"name"|"description"|"system_prompt"|"model"|"skill_names">>)=>
-  request<Agent>(`/agents/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
- /** 版本列表（不含快照全文）。 */
- agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${id}/versions`),
- /** 版本详情（含快照全文）。 */
- agentVersion:(id:string,versionId:string)=>
-  request<AgentVersionDetail>(`/agents/${id}/versions/${encodeURIComponent(versionId)}`),
- /** 手动存一版，可带标签。 */
- createAgentVersion:(id:string,label?:string)=>
-  request<AgentVersion>(`/agents/${id}/versions`,{method:"POST",body:JSON.stringify(label?{label}:{})}),
- /** 回滚到某一版。服务端只改快照里有的字段。 */
+ searchWorkspace:(query:string)=>request<SearchHit[]>(`/search?${new URLSearchParams({q:query})}`),
+ agent:(id:string)=>request<Agent>(`/agents/${encodeURIComponent(id)}`),
+ conversation:(id:string)=>request<Conversation>(`/conversations/${encodeURIComponent(id)}`),
+ importSkill:(markdown:string)=>request<Skill>("/skills/import",{
+  method:"POST",body:JSON.stringify({markdown}),
+ }),
+ agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
+ createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string})=>
+  request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
+ agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${encodeURIComponent(id)}/versions`),
+ createAgentVersion:(id:string,label:string|null)=>
+  request<AgentVersionDetail>(`/agents/${encodeURIComponent(id)}/versions`,{
+   method:"POST",body:JSON.stringify({label}),
+  }),
  restoreAgentVersion:(id:string,versionId:string)=>
-  request<AgentRestoreResult>(`/agents/${id}/versions/${encodeURIComponent(versionId)}/restore`,{method:"POST"}),
+  request<AgentRestoreResult>(`/agents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,{
+   method:"POST",
+  }),
+ apiKeys:(offset=0,limit=100)=>request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
+ createApiKey:(data:{name:string;role:string})=>request<ApiKeyRow&{api_key:string}>("/api-keys",{
+  method:"POST",body:JSON.stringify(data),
+ }),
+ setApiKeyEnabled:(id:string,enabled:boolean)=>request<ApiKeyRow>(`/api-keys/${encodeURIComponent(id)}`,{
+  method:"PATCH",body:JSON.stringify({enabled}),
+ }),
+ skills:(offset:number,limit:number)=>request<Page<Skill>>(`/skills?offset=${offset}&limit=${limit}`),
+ setSkillEnabled:(id:string,enabled:boolean)=>request<Skill>(`/skills/${encodeURIComponent(id)}`,{
+  method:"PATCH",body:JSON.stringify({enabled}),
+ }),
+ setAgentSkills:(id:string,skill_names:string[])=>request<Agent>(`/agents/${encodeURIComponent(id)}`,{
+  method:"PATCH",body:JSON.stringify({skill_names}),
+ }),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
- conversation:(id:string)=>request<Conversation>(`/conversations/${id}`),
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
- attachments:(id:string)=>request<Page<MessageAttachment>>(`/conversations/${id}/attachments`),
- /** 删掉一个还没被消息引用的附件（已被引用的服务端返回 409）。 */
- deleteAttachment:(conversationId:string,attachmentId:string)=>
-  request<void>(`/conversations/${conversationId}/attachments/${encodeURIComponent(attachmentId)}`,{method:"DELETE"}),
- /** 上传聊天附件：multipart，服务端解析成纯文本后登记，返回附件 id 供发消息时引用。 */
- uploadAttachment:async (conversationId:string,file:File)=>{
-  const key = keyStore.get();
-  const body = new FormData();
-  body.append("file", file);
-  const res = await fetch(`${BASE}/conversations/${conversationId}/attachments`,{
-   method:"POST",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
-   body,
-  });
-  if(!res.ok) throw new ApiError(await describeError(res), res.status);
-  return res.json() as Promise<MessageAttachment>;
- },
  forkConversation:(id:string, upToMessageId?:string)=>
   request<{conversation:Conversation;messages:number}>(`/conversations/${id}/fork`,{
    method:"POST", body:JSON.stringify(upToMessageId ? {up_to_message_id:upToMessageId} : {}),
@@ -97,12 +112,7 @@ export const api={
  sendMessage:(id:string,content:string)=>request<SendMessageResponse>(`/conversations/${id}/messages`,{method:"POST",body:JSON.stringify({content})}),
 
  me:()=>request<Me>("/me"),
-
- /** 全局搜索：跨会话、消息、Agent、工具、知识库。 */
- search:(q:string,scope="all",limit=20)=>{
-  const query=new URLSearchParams({q,scope,limit:String(limit)});
-  return request<SearchResponse>(`/search?${query.toString()}`);
- },
+ discoverModels:()=>request<{models:string[]}>("/models/discovery"),
 
  tools:()=>request<Page<Tool>>("/tools"),
  createTool:(data:{name:string;description?:string;input_schema?:Record<string,unknown>;execution_type?:"builtin"|"mcp"|"executor";config?:Record<string,unknown>})=>
@@ -110,31 +120,6 @@ export const api={
  updateTool:(id:string,patch:{enabled?:boolean;description?:string})=>
   request<Tool>(`/tools/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
  agentTools:(agentId:string)=>request<Page<AgentTool>>(`/agents/${agentId}/tools`),
-
- /**
-  * 技能列表。默认拉满一页（服务端上限 200），因为 Agent 的技能选择器
-  * 需要一次看到全部候选，不能只给前 50 条让人猜还有没有。
-  */
- skills:(limit=200)=>request<Page<Skill>>(`/skills?limit=${limit}`),
- createSkill:(data:{name:string;description?:string;instructions:string;enabled?:boolean})=>
-  request<Skill>("/skills",{method:"POST",body:JSON.stringify(data)}),
- updateSkill:(id:string,patch:{description?:string;instructions?:string;enabled?:boolean})=>
-  request<Skill>(`/skills/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(patch)}),
- /** 删除技能。被人引用的技能服务端会拒（409），details 列出引用的 Agent。 */
- deleteSkill:(id:string)=>
-  request<void>(`/skills/${encodeURIComponent(id)}`,{method:"DELETE"}),
- /** 谁在引用这个技能——删除之前先看这个，才知道该先去哪儿摘引用。 */
- skillReferences:(id:string)=>
-  request<SkillReferences>(`/skills/${encodeURIComponent(id)}/references`),
-
- /** 斜杠命令目录。服务端是唯一真相源，前端菜单与 /help 都读它。 */
- slashCommands:()=>request<SlashCommandList>("/slash/commands"),
- /** 执行一条服务端斜杠命令（只读，不调模型）。 */
- slashExecute:(command:string,conversationId?:string,args="")=>
-  request<SlashExecuteResult>("/slash/execute",{
-   method:"POST",
-   body:JSON.stringify({command,args,conversation_id:conversationId??null}),
-  }),
 
  plugins:()=>request<Plugin[]>("/tools/plugins"),
  registerPlugin:(name:string)=>
@@ -144,23 +129,26 @@ export const api={
  createPolicyRule:(data:{agent_id:string|null;tool_name:string;effect:"allow"|"deny";priority?:number})=>
   request<PolicyRule>("/policy-rules",{method:"POST",body:JSON.stringify(data)}),
 
- auditLogs:(limit=20)=>request<Page<AuditLog>>(`/audit-logs?limit=${limit}`),
  /**
-  * 审计事件筛选。
-  * action / resource / actor 都是**前缀匹配**（run_id 是精确匹配），
-  * 通配符会被服务端转义——搜 `%` 不会变成"匹配所有"。
+  * 审计列表。action/resource/actor 都是**前缀**匹配，run_id 精确匹配；
+  * 服务端会转义 `%` 与 `_`，所以筛 `%` 不会变成「匹配所有」。
   */
- auditQuery:(params:{action?:string;resource?:string;actor?:string;run_id?:string;limit?:number;offset?:number}={})=>{
-  const query=new URLSearchParams();
-  for(const [key,value] of Object.entries(params)){
-   if(value!==undefined&&value!=="") query.set(key,String(value));
+ auditLogs:(query?:number|{limit?:number;action?:string;resource?:string;actor?:string;offset?:number})=>{
+  const params=new URLSearchParams();
+  if(typeof query==="number") params.set("limit",String(query));
+  else if(query){
+   if(query.limit!==undefined) params.set("limit",String(query.limit));
+   if(query.offset!==undefined) params.set("offset",String(query.offset));
+   if(query.action) params.set("action",query.action);
+   if(query.resource) params.set("resource",query.resource);
+   if(query.actor) params.set("actor",query.actor);
   }
-  return request<Page<AuditLog>>(`/audit-logs?${query.toString()}`);
+  return request<Page<AuditLog>>(`/audit-logs?${params.toString()}`);
  },
- /** 本租户已出现过的审计动作清单（服务端按实际数据生成，不硬编码）。 */
+ /** 本租户已出现过的动作清单（由数据生成，不是硬编码常量）。 */
  auditActions:()=>request<string[]>("/audit-logs/actions"),
- /** 校验审计哈希链：记录有没有被改过或删过。 */
- auditVerify:()=>request<AuditVerify>("/audit-logs/verify"),
+ /** 校验审计哈希链，指出首个断裂点。 */
+ verifyAudit:()=>request<AuditVerifyResult>("/audit-logs/verify"),
 
  runs:(agentId?:string,limit=20)=>
   request<Page<Run>>(`/runs?limit=${limit}${agentId?`&agent_id=${encodeURIComponent(agentId)}`:""}`),
@@ -175,13 +163,8 @@ export const api={
   request<Membership>(`/memberships/${id}`,{method:"PATCH",body:JSON.stringify({role})}),
  removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}),
 
- /** 导入备份：merge 语义，服务端返回新建与跳过的条数。 */
- importBackup:(payload:unknown)=>
-  request<{created:Record<string,number>;skipped:Record<string,number>}>("/backup/import",{
-   method:"POST", body:JSON.stringify(payload),
-  }),
-
  memories:(q?:string)=>request<Page<Memory>>(`/memories${q?`?q=${encodeURIComponent(q)}`:""}`),
+ memory:(id:string)=>request<Memory>(`/memories/${encodeURIComponent(id)}`),
  createMemory:(data:{content:string;tags?:string[];agent_id?:string})=>
   request<Memory>("/memories",{method:"POST",body:JSON.stringify(data)}),
  deleteMemory:(id:string)=>request<void>(`/memories/${id}`,{method:"DELETE"}),
@@ -199,10 +182,14 @@ export const api={
  runCronJobNow:(id:string)=>request<CronJob>(`/cron/${id}/run-now`,{method:"POST"}),
 
  knowledgeBases:()=>request<Page<KnowledgeBase>>("/knowledge-bases"),
+ knowledgeBase:(id:string)=>request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
  createKnowledgeBase:(data:{name:string;description?:string})=>
   request<KnowledgeBase>("/knowledge-bases",{method:"POST",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
  knowledgeDocuments:(baseId:string)=>request<Page<KnowledgeDocument>>(`/knowledge-bases/${baseId}/documents`),
+ knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
+ ),
  uploadKnowledgeDocument:async (baseId:string,file:File)=>{
   const key = keyStore.get();
   const body = new FormData();
@@ -227,6 +214,7 @@ export const api={
  usageTimeline:(days=30,bucket="day")=>request<UsageBucket[]>(`/usage/timeline?days=${days}&bucket=${bucket}`),
  usageBreakdown:(days=30,dimension="agent")=>request<UsageBreakdown[]>(`/usage/breakdown?days=${days}&dimension=${dimension}`),
 
+ artifact:(id:string)=>request<Artifact>(`/artifacts/${encodeURIComponent(id)}`),
  artifacts:(params:{run_id?:string;tool_name?:string;limit?:number}={})=>{
   const query=new URLSearchParams();
   if(params.run_id) query.set("run_id",params.run_id);
@@ -241,9 +229,32 @@ export const api={
  * 下载产物文件。
  * 下载接口要带 Authorization 头，所以不能用普通 <a href>——得自己取 blob 再触发保存。
  */
-export async function downloadArtifact(id:string, filename:string):Promise<void>{
+export function downloadArtifact(id:string, filename:string):Promise<void>{
+ return downloadFile(`/artifacts/${encodeURIComponent(id)}/download`,filename);
+}
+
+export function downloadUsage(days:number,bucket:string):Promise<void>{
+ const params=new URLSearchParams({days:String(days),bucket});
+ return downloadFile(`/usage/export?${params}`,`usage-${bucket}-${days}d.xlsx`);
+}
+
+export const backupApi = {
+ download:()=>downloadFile("/backup/export",`backup-${new Date().toISOString().slice(0,10)}.json`),
+ restore:(file:File)=>request<BackupImportResult>("/backup/import",{method:"POST",body:file}),
+};
+
+export const memoryTransferApi = {
+ download:(agentId:string)=>downloadFile(
+  `/agents/${encodeURIComponent(agentId)}/memories/export`,`agent-${agentId}-memories.json`,
+ ),
+ upload:(agentId:string,file:File)=>request<{created:number;skipped:number}>(
+  `/agents/${encodeURIComponent(agentId)}/memories/import`,{method:"POST",body:file},
+ ),
+};
+
+async function downloadFile(path:string,filename:string):Promise<void>{
  const key=keyStore.get();
- const res=await fetch(`${BASE}/artifacts/${encodeURIComponent(id)}/download`,{
+ const res=await fetch(`${BASE}${path}`,{
   headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
@@ -259,53 +270,12 @@ export async function downloadArtifact(id:string, filename:string):Promise<void>
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-/** 导出本租户备份：服务端返回附件，这里取 blob 落盘。 */
-export async function downloadBackup():Promise<void>{
- const key=keyStore.get();
- const res=await fetch(`${BASE}/backup/export`,{
-  headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
- });
- if(!res.ok) throw new ApiError(await describeError(res), res.status);
- const blob=await res.blob();
- const url=URL.createObjectURL(blob);
- const link=document.createElement("a");
- link.href=url;
- // 文件名交给服务端在 Content-Disposition 里给，这里给个兜底名
- link.download="backup.json";
- document.body.appendChild(link);
- link.click();
- link.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
-/**
- * 导出用量报表成 xlsx。
- * 服务端返回附件，文件名在 Content-Disposition 里；这里给个兜底名。
- */
-export async function downloadUsageXlsx(days:number):Promise<void>{
- const key=keyStore.get();
- const res=await fetch(`${BASE}/usage/export.xlsx?days=${days}`,{
-  headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
- });
- if(!res.ok) throw new ApiError(await describeError(res), res.status);
- const blob=await res.blob();
- const url=URL.createObjectURL(blob);
- const link=document.createElement("a");
- link.href=url;
- link.download=`usage-${days}d.xlsx`;
- document.body.appendChild(link);
- link.click();
- link.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
 /** 流式回调：服务端按 SSE 事件推送。 */
 export interface StreamHandlers {
  onStarted?(runId:string):void;
  onDelta?(text:string):void;
  onToolCall?(tool:string):void;
  onToolResult?(tool:string,status:string):void;
- /** 执行器日志行：容器还在跑的时候就到了。 */
  onToolLog?(tool:string,stream:string,text:string):void;
  onCompleted?(payload:{run_id:string;user_message:Message;assistant_message:Message}):void;
  onEnd?(status:string,reason?:string):void;
@@ -329,7 +299,7 @@ function handleSseChunk(chunk:string,handlers:StreamHandlers){
  else if(event==="delta") handlers.onDelta?.(String(payload.text ?? ""));
  else if(event==="tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
  else if(event==="tool.result") handlers.onToolResult?.(String(payload.tool ?? ""),String(payload.status ?? ""));
- else if(event==="tool.log") handlers.onToolLog?.(String(payload.tool ?? ""),String(payload.stream ?? "stderr"),String(payload.text ?? ""));
+ else if(event==="tool.log") handlers.onToolLog?.(String(payload.tool ?? ""),String(payload.stream ?? ""),String(payload.text ?? ""));
  else if(event==="completed") handlers.onCompleted?.(payload as never);
  else if(event==="stream.end") handlers.onEnd?.(String(payload.status ?? ""),payload.reason ? String(payload.reason) : undefined);
  else if(event==="run.waiting_approval") handlers.onApprovalRequired?.(String(payload.approval_id ?? ""),String(payload.tool ?? ""));
@@ -359,12 +329,24 @@ async function consumeSse(body:ReadableStream<Uint8Array>,handlers:StreamHandler
  * 注意：这里不能用 EventSource（它只支持 GET 且不能带 Authorization 头），
  * 因此用 fetch + ReadableStream 自己解析。
  */
-export async function sendMessageStream(conversationId:string,content:string,handlers:StreamHandlers,attachmentIds?:string[]):Promise<void>{
+function encodeAttachment(file:File):Promise<{filename:string;data_base64:string}>{
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve({filename:file.name,data_base64:String(reader.result).split(",",2)[1]});
+  reader.onerror=()=>reject(reader.error);
+  reader.readAsDataURL(file);
+ });
+}
+
+export async function sendMessageStream(
+ conversationId:string,content:string,handlers:StreamHandlers,files:readonly File[]=[],
+):Promise<void>{
  const key = keyStore.get();
+ const attachments=files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
  const res = await fetch(`${BASE}/conversations/${conversationId}/messages/stream`,{
   method:"POST",
   headers:{"Content-Type":"application/json",...(key ? {Authorization:`Bearer ${key}`} : {})},
-  body:JSON.stringify({content,...(attachmentIds?.length ? {attachment_ids:attachmentIds} : {})}),
+  body:JSON.stringify({content,attachments}),
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(!res.body) throw new ApiError("当前环境不支持流式响应",0);

@@ -1,25 +1,44 @@
 //! Rust Executor —— V0.3 Docker 执行后端。
 //!
-//! 从 stdin 读一个 JSON `ExecutionRequest`，交给 Docker 隔离执行，向 stdout 写一个
-//! JSON `ExecutionResult`。协议版本固定在 `schema_version = "1"`。
+//! 从 stdin 读一个 JSON `ExecutionRequest`，交给沙箱后端隔离执行，向 stdout 写结果。
+//! 协议版本固定在 `schema_version = "2"`。
+//!
+//! **输出是 NDJSON**：执行期间先写若干条 `log` 帧（每行一条 JSON），
+//! 最后一条是 `ExecutionResult`。Python 侧按行读，因此容器输出能边跑边看。
 //!
 //! 退出码约定：
 //!
 //! - `0`：产出了合法结果（即使工具本身失败/超时——那属于结果，不是执行器故障）；
 //! - `1`：请求无法解析或校验失败（stdout 里仍会有一条 `rejected` 结果）。
 //!
-//! 安全边界由 Docker 提供（见 `docker.rs`）；本进程不直接执行用户命令。
+//! 安全边界由沙箱后端提供（见 `sandbox.rs`）；本进程不直接执行用户命令。
 
 mod artifacts;
 mod docker;
 mod protocol;
+mod sandbox;
 
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 use serde_json::Value;
 
-use protocol::{ExecutionRequest, ExecutionResult, MAX_REQUEST_BYTES, SCHEMA_VERSION};
+use docker::LogSink;
+use protocol::{ExecutionRequest, ExecutionResult, LogFrame, MAX_REQUEST_BYTES, SCHEMA_VERSION};
+
+/// 把流式日志写成 NDJSON 帧。
+struct StdoutSink {
+    stdout: io::Stdout,
+}
+
+impl LogSink for StdoutSink {
+    fn push(&mut self, stream: &str, text: &str) {
+        let frame = LogFrame::new(stream, text);
+        let mut out = self.stdout.lock();
+        let _ = writeln!(out, "{}", frame.to_ndjson());
+        let _ = out.flush();
+    }
+}
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -64,20 +83,56 @@ async fn main() -> ExitCode {
         Err(err) => return emit_rejected("invalid_request", err.0),
     };
 
+    // 后端选择：未知后端在协议层已拦，这里再兜一层。
+    let backend = match sandbox::backend_for(&job.sandbox) {
+        Some(backend) => backend,
+        None => {
+            return emit_rejected(
+                "invalid_request",
+                format!("未知的沙箱后端：{}", job.sandbox.backend),
+            )
+        }
+    };
+    // **不预先探测 Docker 是否可用**：Docker 不可用时 `docker run` 自己会返回 125，
+    // 由 `classify` 映射成 `executor_unavailable`——那才是准确的错误语义。
+    // 预先探测会多一次 docker 调用，还可能把「镜像不存在」这类问题误报成「后端不可用」。
+    if let Err(reason) = backend.preflight() {
+        return emit_rejected(
+            "sandbox_unavailable",
+            format!("沙箱后端 {} 不可用：{reason}", backend.name()),
+        );
+    }
+
     let name = docker::container_name();
-    let result = docker::run(&job, &name).await;
+    let sink = docker::shared_sink(Box::new(StdoutSink {
+        stdout: io::stdout(),
+    }));
+    let result = docker::run_with_backend(&job, &name, backend.as_ref(), Some(sink)).await;
     emit(&result, ExitCode::SUCCESS)
 }
 
 /// `agent-executor --check`：给运维一个不执行任何东西的健康检查。
 fn check() -> ExitCode {
     let available = docker::docker_available();
+    // 默认后端的可用性；运维想看别的后端可以自己改请求里的 sandbox.backend。
+    let backends: Vec<serde_json::Value> = ["docker", "gvisor"]
+        .iter()
+        .filter_map(|name| {
+            let spec = protocol::SandboxSpec {
+                backend: (*name).to_string(),
+            };
+            sandbox::check_backend(&spec).map(|(name, ok)| {
+                serde_json::json!({"backend": name, "available": ok})
+            })
+        })
+        .collect();
     let payload = serde_json::json!({
         "schema_version": SCHEMA_VERSION,
         "docker_available": available,
         "default_image": std::env::var("AGENT_EXECUTOR_DEFAULT_IMAGE")
             .unwrap_or_else(|_| "python:3.12-slim".to_string()),
         "default_user": protocol::default_user(),
+        "sandbox_backends": backends,
     });
 
     let stdout = io::stdout();

@@ -1,7 +1,9 @@
 # 斜杠命令
 
 > 对标：Octop 的斜杠命令（`infra/gateway/slash`、`api/routers/slash`，见 octop-feature-inventory §8「网关与多渠道」）
-> 状态：**已实现（命令目录 + 仪表盘执行；webhook 通道接入与 `/compact` 未做）**
+> 状态：**已实现（服务端命令目录 + `/status` 等只读命令执行）**。合并上游 Ant Design
+> 重写后，新前端只保留客户端命令菜单（见 [chat-slash-commands.md](chat-slash-commands.md)），
+> 服务端命令的结果卡片尚未接入新界面；webhook 通道接入与 `/compact` 未做。
 
 配套：[API 契约](../api-contract.md)、[用量报表](usage-report.md)、[技能管理界面](skills-ui.md)。
 
@@ -118,6 +120,11 @@
 
 ### 3.2 前端：输入框里的命令菜单
 
+> 合并上游重写后，本节描述的面板与结果卡片属于旧紧凑前端（`panels.tsx`），
+> 新前端目前只有客户端命令菜单（`frontend/src/features/chat/slashCommands.ts`，
+> 见 [chat-slash-commands.md](chat-slash-commands.md)）。服务端命令目录已就绪，
+> 结果卡片待接回。
+
 在对话输入框里：
 
 - 输入 `/` → 上方弹出命令菜单（按名字/别名前缀过滤）；
@@ -184,10 +191,9 @@
 | 接口 | `backend/app/api/slash_routes.py` |
 | DTO | `backend/app/schemas/dto.py`（`SlashCommandRead` / `SlashCommandListRead` / `SlashExecuteRequest` / `SlashExecuteResult`） |
 | 路由注册 | `backend/app/main.py` |
-| 前端菜单与帮助文本 | `frontend/src/panels.tsx`（`SlashMenu` / `slashHelpText`） |
-| 前端分发与结果卡片 | `frontend/src/App.tsx` |
-| 前端 API | `frontend/src/api.ts`（`slashCommands` / `slashExecute`） |
-| 前端类型 | `frontend/src/types.ts`（`SlashCommand` / `SlashCommandList` / `SlashExecuteResult`） |
+| 前端菜单与帮助文本 | `frontend/src/features/chat/slashCommands.ts`（客户端命令，见 [chat-slash-commands.md](chat-slash-commands.md)） |
+| 旧前端分发与结果卡片 | 合并前在 `panels.tsx` / `App.tsx`；新前端待回填 |
+| 前端 API | `frontend/src/api.ts`（服务端命令端点待接回） |
 
 ## 7. 测试
 

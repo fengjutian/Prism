@@ -8,7 +8,7 @@ from app.db.session import SessionLocal
 from app.models.entities import Conversation, Message
 from app.services import agent_runtime as agent_runtime_module
 from app.services.context import ChatMessage, build_messages
-from app.services.model_gateway import ModelProvider, ModelReply, StreamDone
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 
 SUMMARY_MARK = "对话摘要器"
 

@@ -138,7 +138,7 @@ return column.like(f"{escaped}%", escape="\\")
 | 列表 / 动作清单 | `backend/app/api/tool_routes.py`（`list_audit_logs` / `list_audit_actions`） |
 | 链校验 | `backend/app/services/audit_chain.py`（`verify_chain`） |
 | Agent 审计 | `backend/app/api/routes.py`（`create_agent` / `update_agent` / `delete_agent`） |
-| 前端 | `frontend/src/panels.tsx`（`AuditPanel`）、`frontend/src/api.ts`、`frontend/src/types.ts` |
+| 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（筛选 + 「校验审计链」）、`frontend/src/api.ts`、`frontend/src/types.ts` |
 
 ## 7. 测试
 

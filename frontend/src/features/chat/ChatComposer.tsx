@@ -1,0 +1,113 @@
+import {useId,useRef,useState} from "react";
+import type {KeyboardEvent} from "react";
+import {Button, Input} from "antd";
+import type {TextAreaRef} from "antd/es/input/TextArea";
+import {usePreferences} from "../../preferences/Preferences";
+import {matchSlashCommand,suggestSlashCommands} from "./slashCommands";
+import {ComposerAttachments} from "./ComposerAttachments";
+import "./composer.css";
+
+interface Props {
+  input:string;
+  busy:boolean;
+  supportsImages:boolean;
+  setInput:(value:string)=>void;
+  send:(files?:readonly File[])=>Promise<boolean>;
+  addConversation:()=>Promise<void>;
+}
+
+export function ChatComposer({input,busy,supportsImages,setInput,send,addConversation}:Props) {
+  const {t}=usePreferences();
+  const menuId=useId();
+  const textarea=useRef<TextAreaRef>(null);
+  const [menuOpen,setMenuOpen]=useState(false);
+  const [selection,setSelection]=useState<number|null>(null);
+  const [help,setHelp]=useState(false);
+  const [creating,setCreating]=useState(false);
+  const [files,setFiles]=useState<File[]>([]);
+  const [attachmentError,setAttachmentError]=useState("");
+  const disabled=busy||creating;
+  const suggestions=menuOpen&&!disabled&&!files.length ? suggestSlashCommands(input) : [];
+
+  async function submit(value=input) {
+    if(disabled||(!value.trim()&&!files.length)) return;
+    const command=files.length ? undefined : matchSlashCommand(value);
+    setMenuOpen(false);
+    setSelection(null);
+    if(!command) {
+      setHelp(false);
+      setAttachmentError("");
+      if(await send(files)) setFiles([]);
+      return;
+    }
+    setInput("");
+    textarea.current?.focus();
+    setHelp(command.name==="/help");
+    if(command.name==="/new") {
+      setCreating(true);
+      try { await addConversation(); }
+      finally { setCreating(false); }
+    }
+  }
+
+  function handleKey(event:KeyboardEvent<HTMLTextAreaElement>) {
+    if(event.nativeEvent.isComposing) return;
+    if(event.key==="Escape") {
+      setMenuOpen(false);
+      setSelection(null);
+      setHelp(false);
+    } else if(suggestions.length&&(event.key==="ArrowDown"||event.key==="ArrowUp")) {
+      event.preventDefault();
+      const step=event.key==="ArrowDown" ? 1 : -1;
+      setSelection(current=>current===null
+        ? (step===1 ? 0 : suggestions.length-1)
+        : (current+step+suggestions.length)%suggestions.length);
+    } else if(event.key==="Enter"&&!event.shiftKey) {
+      event.preventDefault();
+      void submit((selection!==null&&suggestions[selection]?.name)||input);
+    }
+  }
+
+  return <div className="composer" onBlur={event=>{
+    if(!event.currentTarget.contains(event.relatedTarget)){
+      setMenuOpen(false);
+      setSelection(null);
+    }
+  }}>
+    {(help||suggestions.length>0)&&<section className="slash-menu" id={menuId} aria-label={t("斜杠命令")}>
+      <ul>{(suggestions.length ? suggestions : suggestSlashCommands("/")).map((command,index)=>
+        <li key={command.name}>
+          <button type="button" className={suggestions.length&&selection===index?"selected":undefined}
+            disabled={disabled} onClick={()=>void submit(command.name)}>
+            <code>{command.name}</code><span>{t(command.description)}</span>
+          </button>
+        </li>)}</ul>
+    </section>}
+    <Input.TextArea ref={textarea} aria-label={t("消息")} value={input}
+      aria-controls={help||suggestions.length ? menuId : undefined}
+      placeholder={t("描述你希望 Agent 完成的任务…")}
+      autoSize={{minRows:1,maxRows:8}}
+      onFocus={()=>setMenuOpen(true)} onKeyDown={handleKey}
+      onChange={(event)=>{
+        setInput(event.target.value);
+        setMenuOpen(true);
+        setSelection(null);
+        setHelp(false);
+      }}/>
+    <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
+      setFiles(next);
+      setHelp(false);
+      setSelection(null);
+      setAttachmentError("");
+    }} onError={setAttachmentError}/>
+    {attachmentError&&<p className="no" role="alert">{attachmentError}</p>}
+    <div className="composer-footer">
+      <small>{t("Enter 发送 · Shift + Enter 换行")}</small>
+      <Button type="primary" className="composer-send"
+        disabled={disabled||(!input.trim()&&!files.length)}
+        loading={busy} onClick={()=>void submit()}>
+        {busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
+      </Button>
+    </div>
+  </div>;
+}

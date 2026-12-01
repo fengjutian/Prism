@@ -24,8 +24,8 @@ from app.db.session import get_db
 from app.models.entities import KnowledgeBase
 from app.schemas.dto import ErrorEnvelope, KnowledgeDocumentRead
 from app.services.audit import AuditService
-from app.services.knowledge import add_document
-from app.services.parsing import extract_text
+from app.services.knowledge_base.knowledge import add_document
+from app.services.knowledge_base.parsing import extract_text
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

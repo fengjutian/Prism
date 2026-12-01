@@ -1,9 +1,8 @@
-import asyncio
 import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -28,20 +27,19 @@ from app.models.entities import (
 )
 from app.schemas.dto import MessageRead
 from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
-from app.services.attachments import link_attachments
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
-    ContextBreakdown,
     ContextResult,
-    build_breakdown,
     build_messages,
-    measure_tool_specs,
+    context_breakdown,
     trim_to_budget,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
+from app.services.executor_client import ExecutorLogLine
 from app.services.memory import retrieve_block
-from app.services.model_gateway import (
+from app.services.model_providers.model_connection import require_vision_model
+from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
     StreamDone,
@@ -50,6 +48,7 @@ from app.services.model_gateway import (
     get_model_provider,
 )
 from app.services.policy import PolicyEngine
+from app.services.run_stream import get_run_hub
 from app.services.runs import (
     STATUS_RUNNING,
     STATUS_WAITING_APPROVAL,
@@ -58,8 +57,8 @@ from app.services.runs import (
 )
 from app.services.skills import compose_system_prompt
 from app.services.summarizer import summarize_history
-from app.services.tool_gateway import ToolCallOutcome, ToolGateway
-from app.services.tool_offload import (
+from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
+from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     artifact_read_spec,
     build_envelope,
@@ -67,14 +66,9 @@ from app.services.tool_offload import (
     serialize_result,
     should_offload,
 )
-from app.services.tool_registry import ToolRegistry
+from app.services.tooling.tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
-
-# 单次工具调用最多往运行事件里记多少行执行日志。
-# 实时流不限（那是给人看的），但落库的行数要有上限——一个话痨工具打印几千行，
-# 不该把运行事件表灌满。
-MAX_TOOL_LOG_EVENTS = 50
 
 
 def max_iterations_message(limit: int) -> str:
@@ -101,25 +95,8 @@ class _RunState:
     messages: list[dict[str, Any]]
     # 从检查点续跑时的起始轮次（新运行为 1）
     start_iteration: int = 1
-    # system 部分的构成（各来源的字符数），用于上下文占用分解
-    context_parts: dict[str, int] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class _LoopUsage:
-    """一次运行里所有模型调用的 token 合计。
-
-    工具循环里模型可能被调用多次，每次都是一次真实计量，要**累加**——
-    只取最后一次会把中间的消耗抹掉。
-
-    `reported_calls` 是上报了 usage 的调用次数，`calls` 是总调用次数。
-    两者不等说明这次汇总是下界（部分迭代没上报）。
-    """
-
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    reported_calls: int = 0
-    calls: int = 0
+    # 本次运行收到的执行器日志字符数（增量文本不落库，只留汇总）
+    log_chars: int = 0
 
 
 class AgentRuntime:
@@ -142,7 +119,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
-        attachment_ids: list[str] | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> tuple[Message, Message]:
         """非流式入口：在外面套一层 span 与指标，主体逻辑在 _respond。"""
         started = time.perf_counter()
@@ -151,12 +128,7 @@ class AgentRuntime:
             current.set_attribute("tenant.id", current_tenant())
             try:
                 result = await self._respond(
-                    db,
-                    conversation,
-                    user_content,
-                    current,
-                    mode=mode,
-                    attachment_ids=attachment_ids,
+                    db, conversation, user_content, current, mode=mode, image_urls=image_urls
                 )
                 outcome = "succeeded"
                 return result
@@ -174,16 +146,14 @@ class AgentRuntime:
         current,
         *,
         mode: str | None = None,
-        attachment_ids: list[str] | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> tuple[Message, Message]:
-        state = await self._start(
-            db, conversation, user_content, mode=mode, attachment_ids=attachment_ids
-        )
+        state = await self._start(db, conversation, user_content, mode=mode, image_urls=image_urls)
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
         try:
-            answer, iterations, tool_call_count, usage = await self._run_loop(db, state)
+            answer, iterations, tool_call_count = await self._run_loop(db, state)
         except ApprovalRequired as exc:
             self._pause_for_approval(db, state, exc)
             raise
@@ -201,7 +171,6 @@ class AgentRuntime:
             answer=answer,
             iterations=iterations,
             tool_calls=tool_call_count,
-            usage=usage,
         )
 
     # ------------------------------------------------------------------
@@ -215,7 +184,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
-        attachment_ids: list[str] | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         """流式入口：套一层 span 与指标，主体逻辑在 _respond_stream。"""
         started = time.perf_counter()
@@ -224,12 +193,7 @@ class AgentRuntime:
             current.set_attribute("tenant.id", current_tenant())
             try:
                 async for event in self._respond_stream(
-                    db,
-                    conversation,
-                    user_content,
-                    current,
-                    mode=mode,
-                    attachment_ids=attachment_ids,
+                    db, conversation, user_content, current, mode=mode, image_urls=image_urls
                 ):
                     if event.get("type") == "completed":
                         outcome = "succeeded"
@@ -248,16 +212,14 @@ class AgentRuntime:
         current,
         *,
         mode: str | None = None,
-        attachment_ids: list[str] | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         """逐事件产出，最后落库。
 
         事件：run.started / delta / tool.call / tool.result / completed / error。
         与非流式共用 _start/_finish，保证两条路径的行为不会分叉。
         """
-        state = await self._start(
-            db, conversation, user_content, mode=mode, attachment_ids=attachment_ids
-        )
+        state = await self._start(db, conversation, user_content, mode=mode, image_urls=image_urls)
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
@@ -268,24 +230,16 @@ class AgentRuntime:
             answer = ""
             iterations = 0
             tool_call_count = 0
-            # token 累加器：流式路径有自己的一套循环（要边产事件边问模型），
-            # 所以这里和 _run_loop 各记各的——但口径必须一致：多次调用要累加。
-            prompt_total = 0
-            completion_total = 0
-            reported_calls = 0
-            total_calls = 0
 
             for iteration in range(1, max(1, settings.max_tool_iterations) + 1):
                 iterations = iteration
-                # 请求前先把上下文裁回预算内，再量占用——裁完才是真正发出去的
-                breakdown = self._trim_context(state)
                 state.recorder.event(
                     "model.request",
                     iteration=iteration,
                     message_count=len(state.messages),
                     tools=state.tool_names,
+                    context_breakdown=context_breakdown(state.messages, state.tool_specs),
                     streaming=True,
-                    context=breakdown.to_dict(),
                 )
 
                 streamed: list[str] = []
@@ -296,12 +250,6 @@ class AgentRuntime:
                     model=state.agent.model,
                     streaming=True,
                 ) as model_span:
-                    model_span.set_attribute("context.used_chars", breakdown.used_chars)
-                    model_span.set_attribute("context.over_budget", breakdown.over_budget)
-                    model_span.set_attribute(
-                        "context.tool_result_chars", breakdown.tool_result_chars
-                    )
-                    model_span.set_attribute("context.tool_spec_chars", breakdown.tool_spec_chars)
                     async for event in provider.stream(
                         model=state.agent.model,
                         messages=state.messages,
@@ -313,17 +261,6 @@ class AgentRuntime:
                         elif isinstance(event, StreamDone):
                             reply = event.reply
                     model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
-                    if reply.prompt_tokens is not None:
-                        model_span.set_attribute("reply.prompt_tokens", reply.prompt_tokens)
-                    if reply.completion_tokens is not None:
-                        model_span.set_attribute(
-                            "reply.completion_tokens", reply.completion_tokens
-                        )
-                total_calls += 1
-                if reply.prompt_tokens is not None or reply.completion_tokens is not None:
-                    reported_calls += 1
-                    prompt_total += int(reply.prompt_tokens or 0)
-                    completion_total += int(reply.completion_tokens or 0)
 
                 state.recorder.event(
                     "model.response",
@@ -340,54 +277,7 @@ class AgentRuntime:
                 for call in reply.tool_calls:
                     tool_call_count += 1
                     yield {"type": "tool.call", "tool": call.name, "arguments": call.arguments}
-                    # 工具调用是个 await 里的黑盒：等它跑完，中间发生了什么外面看不到。
-                    # 所以让日志行进队列，生成器在「工具结束」和「有新日志」之间
-                    # 来回等，谁先来先处理谁——这样执行过程能实时出现在 SSE 里。
-                    log_queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
-                    tool_task = asyncio.create_task(
-                        self._run_tool(
-                            db,
-                            state,
-                            call,
-                            iteration,
-                            # 日志回调是 (stream, text) 两个参数，队列只收一个：
-                            # 这里包一层，别让签名不匹配把日志泵打死。
-                            # queue 用默认参数绑死：外层是循环，别让闭包抓到
-                            # 下一轮的队列。
-                            on_log=lambda stream, text, queue=log_queue: queue.put_nowait(
-                                (stream, text)
-                            ),
-                        )
-                    )
-                    log_task = asyncio.create_task(log_queue.get())
-                    try:
-                        while True:
-                            done, _ = await asyncio.wait(
-                                {tool_task, log_task}, return_when=asyncio.FIRST_COMPLETED
-                            )
-                            if log_task in done:
-                                stream, text = log_task.result()
-                                yield {
-                                    "type": "tool.log",
-                                    "tool": call.name,
-                                    "stream": stream,
-                                    "text": text,
-                                }
-                                log_task = asyncio.create_task(log_queue.get())
-                                continue
-                            outcome, offloaded = tool_task.result()
-                            break
-                        # 工具结束了，队列里可能还压着几行日志，补吐出来
-                        while not log_queue.empty():
-                            stream, text = log_queue.get_nowait()
-                            yield {
-                                "type": "tool.log",
-                                "tool": call.name,
-                                "stream": stream,
-                                "text": text,
-                            }
-                    finally:
-                        log_task.cancel()
+                    outcome, offloaded = await self._run_tool(db, state, call, iteration)
                     yield {
                         "type": "tool.result",
                         "tool": call.name,
@@ -413,12 +303,6 @@ class AgentRuntime:
                 answer=answer,
                 iterations=iterations,
                 tool_calls=tool_call_count,
-                usage=_LoopUsage(
-                    prompt_tokens=prompt_total if reported_calls else None,
-                    completion_tokens=completion_total if reported_calls else None,
-                    reported_calls=reported_calls,
-                    calls=total_calls,
-                ),
             )
             yield {
                 "type": "completed",
@@ -458,11 +342,13 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
-        attachment_ids: list[str] | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> _RunState:
         agent = db.get(Agent, conversation.agent_id)
         if agent is None:
             raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
+        if image_urls:
+            require_vision_model(agent.model)
 
         run_id = run_id_var.get() or f"run_{uuid4().hex}"
         key_id = principal_key_id_var.get()
@@ -481,19 +367,12 @@ class AgentRuntime:
         # 单次请求可临时覆盖；否则用会话上的粘性设置；再否则回落默认值。
         resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
-        base_prompt = agent.system_prompt or ""
         system_prompt, applied_skills = compose_system_prompt(db, agent)
-        # 技能块拼在 base 之后。差值里含 "\n\n" 与块间 "\n" 的分隔符，
-        # 扣掉它们，剩下的才是技能自己占的份。
-        separator_chars = 2 + max(0, len(applied_skills) - 1) if applied_skills else 0
-        skills_chars = max(0, len(system_prompt) - len(base_prompt) - separator_chars)
         hint = mode_hint(resolved_mode)
-        hint_chars = len(hint) if hint else 0
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
 
         # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
-        memory_chars = 0
         if settings.memory_enabled:
             memory_block = retrieve_block(
                 db,
@@ -502,7 +381,6 @@ class AgentRuntime:
                 limit=settings.memory_inject_limit,
             )
             if memory_block:
-                memory_chars = len(memory_block)
                 system_prompt = f"{system_prompt}\n\n{memory_block}".strip()
                 log_event(
                     logger,
@@ -511,12 +389,14 @@ class AgentRuntime:
                     memory_chars=len(memory_block),
                 )
 
-        context_parts = {
-            "agent": len(base_prompt),
-            "skills": skills_chars,
-            "mode": hint_chars,
-            "memory": memory_chars,
-        }
+        recorder.event(
+            "run.started",
+            agent_id=agent.id,
+            conversation_id=conversation.id,
+            model=agent.model,
+            skills=applied_skills,
+            mode=resolved_mode,
+        )
         user_created_at = now_utc()
         user_message = Message(
             conversation_id=conversation.id,
@@ -526,26 +406,6 @@ class AgentRuntime:
         )
         db.add(user_message)
         db.flush()
-
-        # 附件挂到这条消息上。放在这里而不是路由层，是因为路由层拿不到
-        # 「运行时刚建出来的这条 user 消息」的 id——流式路径下运行跑在另一个
-        # 会话里，事后反查容易和并发运行串台。两条路径（流式/非流式）共用
-        # _start，所以这里挂一次，两边都生效。
-        if attachment_ids:
-            linked = link_attachments(
-                db,
-                message_id=user_message.id,
-                conversation_id=conversation.id,
-                attachment_ids=attachment_ids,
-            )
-            if linked:
-                log_event(
-                    logger,
-                    "attachments linked",
-                    conversation_id=conversation.id,
-                    message_id=user_message.id,
-                    count=linked,
-                )
 
         history_rows = db.scalars(
             select(Message)
@@ -559,54 +419,8 @@ class AgentRuntime:
         ]
 
         summary = await self._ensure_summary(db, conversation, agent, history, system_prompt)
-        context_parts["summary"] = len(summary) if summary else 0
         context = build_messages(
             system_prompt, history, settings.context_max_chars, summary=summary
-        )
-
-        # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
-        # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
-        all_specs = self._available_tool_specs(db, agent_id=agent.id)
-        tool_specs = filter_tool_specs(
-            all_specs,
-            mode=resolved_mode,
-            read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
-        )
-        tool_names = [spec["function"]["name"] for spec in tool_specs]
-        # 之前有旁路结果时，把 artifact.read 一起暴露给模型，
-        # 这样它能在新一轮对话里把细节读回来。
-        if self._conversation_has_offloaded(db, conversation_id=conversation.id):
-            tool_specs = [*tool_specs, artifact_read_spec()]
-            tool_names = [*tool_names, ARTIFACT_READ_TOOL_NAME]
-        messages: list[dict[str, Any]] = [
-            {"role": m.role, "content": m.content} for m in context.messages
-        ]
-
-        state = _RunState(
-            agent=agent,
-            run=run,
-            recorder=recorder,
-            user_message=user_message,
-            user_created_at=user_created_at,
-            run_id=run_id,
-            fallback=fallback,
-            context=context,
-            tool_specs=tool_specs,
-            tool_names=tool_names,
-            messages=messages,
-            context_parts=context_parts,
-        )
-
-        # run.started 放在上下文建好之后记录，这样它能带上占用分解；
-        # 相对顺序不变（它仍然排在 context.trimmed 与 model.request 之前）。
-        recorder.event(
-            "run.started",
-            agent_id=agent.id,
-            conversation_id=conversation.id,
-            model=agent.model,
-            skills=applied_skills,
-            mode=resolved_mode,
-            context=self._context_breakdown(state).to_dict(),
         )
         if context.dropped_messages or context.truncated_newest:
             log_event(
@@ -630,6 +444,28 @@ class AgentRuntime:
                 max_chars=settings.context_max_chars,
             )
 
+        # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
+        # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
+        all_specs = self._available_tool_specs(db, agent_id=agent.id)
+        tool_specs = filter_tool_specs(
+            all_specs,
+            mode=resolved_mode,
+            read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
+        )
+        tool_names = [spec["function"]["name"] for spec in tool_specs]
+        # 之前有旁路结果时，把 artifact.read 一起暴露给模型，
+        # 这样它能在新一轮对话里把细节读回来。
+        if self._conversation_has_offloaded(db, conversation_id=conversation.id):
+            tool_specs = [*tool_specs, artifact_read_spec()]
+            tool_names = [*tool_names, ARTIFACT_READ_TOOL_NAME]
+        messages: list[dict[str, Any]] = [
+            {"role": m.role, "content": m.content} for m in context.messages
+        ]
+        if image_urls:
+            if not messages or messages[-1]["role"] != "user":
+                messages.append({"role": "user", "content": ""})
+            messages[-1]["image_urls"] = image_urls
+
         log_event(
             logger,
             "agent run started",
@@ -642,91 +478,95 @@ class AgentRuntime:
             hidden_tools=len(all_specs) - len(tool_specs),
         )
 
-        return state
-
-    def _context_breakdown(self, state: _RunState) -> ContextBreakdown:
-        """算当前这一次请求的上下文占用分解。
-
-        量的是**即将发给模型的消息**（`state.messages`），不是历史装载结果：
-        工具循环会往里追加 assistant 工具调用消息和工具结果消息，
-        这些东西从来不受 `CONTEXT_MAX_CHARS` 约束——不量出来就看不见。
-        """
-        return build_breakdown(
-            budget_chars=settings.context_max_chars,
-            messages=state.messages,
-            parts=state.context_parts,
-            tool_spec_chars=measure_tool_specs(state.tool_specs),
-            dropped_messages=state.context.dropped_messages,
-            truncated_newest=state.context.truncated_newest,
+        return _RunState(
+            agent=agent,
+            run=run,
+            recorder=recorder,
+            user_message=user_message,
+            user_created_at=user_created_at,
+            run_id=run_id,
+            fallback=fallback,
+            context=context,
+            tool_specs=tool_specs,
+            tool_names=tool_names,
+            messages=messages,
         )
 
-    def _trim_context(self, state: _RunState) -> ContextBreakdown:
-        """请求前把上下文裁回预算内，返回裁完后的占用分解。
+    def _trim_context(self, state: _RunState) -> None:
+        """请求前把上下文裁回预算内。
 
-        预算只管初始装载，工具循环里累积的工具结果从不受它约束——
-        这里补上那道闸：超了就裁，裁完再发。
+        `CONTEXT_MAX_CHARS` 只管**初始装载**——工具循环里累积的工具结果
+        从来不受它约束（它们不是历史，是本次运行新产生的），
+        一次大结果就能把实际请求撑到模型窗口之外。
 
-        裁剪是不可逆的，所以只在真的超预算时才动刀（`trim_to_budget` 内部
-        会先判断）。裁剪的合法性由 `trim_to_budget` 保证：
-        assistant 的工具调用消息与它的 tool 结果成对处理，不会拆散。
+        这里补上那道闸：超了就裁，裁完再发。裁剪的合法性由
+        `trim_to_budget` 保证——assistant 的工具调用消息与它的 tool 结果
+        **成对**处理，不会拆散成非法序列。
+
+        裁剪是不可逆的，所以只在真的超预算时才动刀（`trim_to_budget`
+        内部会先判断）。裁掉的整组工具结果模型还能通过 `artifact.read`
+        之类的旁路取回，但**历史消息**是拿不回来的。
         """
-        if settings.context_tool_loop_trim_enabled:
-            outcome = trim_to_budget(state.messages, budget_chars=settings.context_max_chars)
-            if outcome.changed:
-                # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
-                # 续跑时拿到的就是裁剪后的合法序列。
-                state.messages[:] = outcome.messages
-                state.recorder.event(
-                    "context.trimmed",
-                    stage="tool_loop",
-                    dropped_tool_groups=outcome.dropped_tool_groups,
-                    truncated_tool_results=outcome.truncated_tool_results,
-                    dropped_history_messages=outcome.dropped_history_messages,
-                    saved_chars=outcome.saved_chars,
-                    used_chars=outcome.used_chars,
-                    max_chars=settings.context_max_chars,
-                    still_over_budget=outcome.still_over_budget,
-                )
-                if outcome.still_over_budget:
-                    log_event(
-                        logger,
-                        "context still over budget after trimming",
-                        level=logging.WARNING,
-                        run_id=state.run_id,
-                        used_chars=outcome.used_chars,
-                        max_chars=settings.context_max_chars,
-                    )
-        return self._context_breakdown(state)
+        if not settings.context_tool_loop_trim_enabled:
+            return
+        outcome = trim_to_budget(state.messages, budget_chars=settings.context_max_chars)
+        if not outcome.changed:
+            return
+        # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
+        # 续跑时拿到的就是裁剪后的合法序列。
+        state.messages[:] = outcome.messages
+        state.recorder.event(
+            "context.trimmed",
+            stage="tool_loop",
+            dropped_tool_groups=outcome.dropped_tool_groups,
+            truncated_tool_results=outcome.truncated_tool_results,
+            dropped_history_messages=outcome.dropped_history_messages,
+            saved_chars=outcome.saved_chars,
+            used_chars=outcome.used_chars,
+            max_chars=settings.context_max_chars,
+            still_over_budget=outcome.still_over_budget,
+        )
+        log_event(
+            logger,
+            "context trimmed in tool loop",
+            run_id=state.run_id,
+            dropped_tool_groups=outcome.dropped_tool_groups,
+            truncated_tool_results=outcome.truncated_tool_results,
+            dropped_history_messages=outcome.dropped_history_messages,
+            saved_chars=outcome.saved_chars,
+            used_chars=outcome.used_chars,
+            max_chars=settings.context_max_chars,
+        )
+        if outcome.still_over_budget:
+            log_event(
+                logger,
+                "context still over budget after trimming",
+                level=logging.WARNING,
+                run_id=state.run_id,
+                used_chars=outcome.used_chars,
+                max_chars=settings.context_max_chars,
+            )
 
-    async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int, _LoopUsage]:
+    async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int]:
         """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
         provider = self._provider or get_model_provider()
         answer = ""
         iterations = state.start_iteration
         tool_call_count = 0
-        # token 累加器：一次运行里模型可能被调用多次，每次都要计量。
-        prompt_total = 0
-        completion_total = 0
-        reported_calls = 0
-        total_calls = 0
 
         for offset in range(max(1, settings.max_tool_iterations)):
             iteration = state.start_iteration + offset
             iterations = iteration
-            # 请求前先把上下文裁回预算内，再量占用——裁完才是真正发出去的
-            breakdown = self._trim_context(state)
+            # 请求前先把上下文裁回预算内——裁完才是真正发出去的那份。
+            self._trim_context(state)
             state.recorder.event(
                 "model.request",
                 iteration=iteration,
                 message_count=len(state.messages),
                 tools=state.tool_names,
-                context=breakdown.to_dict(),
+                context_breakdown=context_breakdown(state.messages, state.tool_specs),
             )
             with span("model.request", iteration=iteration, model=state.agent.model) as model_span:
-                model_span.set_attribute("context.used_chars", breakdown.used_chars)
-                model_span.set_attribute("context.over_budget", breakdown.over_budget)
-                model_span.set_attribute("context.tool_result_chars", breakdown.tool_result_chars)
-                model_span.set_attribute("context.tool_spec_chars", breakdown.tool_spec_chars)
                 reply = await provider.generate(
                     model=state.agent.model,
                     messages=state.messages,
@@ -734,15 +574,6 @@ class AgentRuntime:
                 )
                 model_span.set_attribute("reply.text_chars", len(reply.text))
                 model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
-                if reply.prompt_tokens is not None:
-                    model_span.set_attribute("reply.prompt_tokens", reply.prompt_tokens)
-                if reply.completion_tokens is not None:
-                    model_span.set_attribute("reply.completion_tokens", reply.completion_tokens)
-            total_calls += 1
-            if reply.prompt_tokens is not None or reply.completion_tokens is not None:
-                reported_calls += 1
-                prompt_total += int(reply.prompt_tokens or 0)
-                completion_total += int(reply.completion_tokens or 0)
             state.recorder.event(
                 "model.response",
                 iteration=iteration,
@@ -768,18 +599,15 @@ class AgentRuntime:
             )
             answer = max_iterations_message(max(1, settings.max_tool_iterations))
 
-        return answer, iterations, tool_call_count, _LoopUsage(
-            # 一次都没上报就留 None（缺数据），不要写成 0——0 会被当成"真的没消耗"
-            prompt_tokens=prompt_total if reported_calls else None,
-            completion_tokens=completion_total if reported_calls else None,
-            reported_calls=reported_calls,
-            calls=total_calls,
-        )
+        return answer, iterations, tool_call_count
 
     def _pause_for_approval(self, db: Session, state: _RunState, exc: ApprovalRequired) -> None:
         """保存现场：检查点进数据库，进程重启后审批依然有效。"""
         state.run.status = STATUS_WAITING_APPROVAL
-        state.run.checkpoint = state.messages
+        state.run.checkpoint = [
+            {key: value for key, value in message.items() if key != "image_urls"}
+            for message in state.messages
+        ]
         state.run.checkpoint_iteration = exc.iteration
         state.run.finished_at = None
         state.recorder.event(
@@ -849,9 +677,6 @@ class AgentRuntime:
             tool_specs=tool_specs,
             tool_names=[spec["function"]["name"] for spec in tool_specs],
             messages=messages,
-            # 续跑不重拼 system 提示，所以拿不到它的分项构成：
-            # 分解里 system_parts_known 会是 False（system 总量照实量）。
-            context_parts={},
             start_iteration=(run.checkpoint_iteration or 0) + 1,
         )
 
@@ -906,13 +731,13 @@ class AgentRuntime:
         db.flush()
 
         try:
-            answer, iterations, tool_calls, usage = await self._run_loop(db, state)
+            answer, iterations, tool_calls = await self._run_loop(db, state)
         except ApprovalRequired as exc:
             self._pause_for_approval(db, state, exc)
             raise
 
         return self._finish(
-            db, state, answer=answer, iterations=iterations, tool_calls=tool_calls, usage=usage
+            db, state, answer=answer, iterations=iterations, tool_calls=tool_calls
         )
 
     async def _ensure_summary(
@@ -979,7 +804,6 @@ class AgentRuntime:
         answer: str,
         iterations: int,
         tool_calls: int,
-        usage: _LoopUsage,
     ) -> tuple[Message, Message]:
         # 消息顺序依赖 created_at：Mock provider 几乎无耗时，两条消息可能落在同一微秒，
         # 导致用户消息与回复的顺序不稳定。这里强制让回复的时间戳严格晚于用户消息。
@@ -1005,8 +829,6 @@ class AgentRuntime:
             tool_calls=tool_calls,
             answer_chars=len(answer),
             prompt_chars=state.context.used_chars,
-            prompt_tokens=usage.prompt_tokens,
-            completion_tokens=usage.completion_tokens,
         )
         db.commit()
         db.refresh(state.user_message)
@@ -1044,37 +866,15 @@ class AgentRuntime:
         state: _RunState,
         call: ToolCall,
         iteration: int,
-        on_log: Callable[[str, str], None] | None = None,
     ) -> tuple[ToolCallOutcome, str | None]:
         """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。"""
-        recorded = 0
-
-        def handle_log(stream: str, text: str) -> None:
-            """记录一行执行日志，并转给上层（实时流）。
-
-            落库的日志行数有上限：一个话痨工具打印几千行，不该把运行事件表
-            灌满。实时流那边不限——那是给人看的，看多少都行。
-            """
-            nonlocal recorded
-            if recorded < MAX_TOOL_LOG_EVENTS:
-                recorded += 1
-                state.recorder.event(
-                    "tool.log",
-                    iteration=iteration,
-                    tool=call.name,
-                    stream=stream,
-                    text=text,
-                )
-            if on_log is not None:
-                on_log(stream, text)
-
         outcome = await ToolGateway(db).invoke(
             run_id=state.run_id,
             tool_name=call.name,
             arguments=call.arguments,
             agent_id=state.agent.id,
             conversation_id=state.run.conversation_id,
-            on_log=handle_log,
+            on_log=self._tool_log_sink(state, call),
         )
         state.recorder.event(
             "tool.result",
@@ -1083,6 +883,16 @@ class AgentRuntime:
             status=outcome.status,
             error_code=outcome.error_code,
         )
+        if state.log_chars:
+            # 增量日志不落库，只记一条汇总：重连方知道「有过这些输出」，
+            # 但拿不回全文——这一点与模型 delta 的规矩一致。
+            state.recorder.event(
+                "tool.log.summary",
+                iteration=iteration,
+                tool=call.name,
+                chars=state.log_chars,
+            )
+            state.log_chars = 0
         if outcome.status == STATUS_PENDING_APPROVAL:
             # 不执行、不当作失败：记下调用 id 后交给上层保存检查点并暂停运行
             approval = db.get(ToolApproval, outcome.approval_id) if outcome.approval_id else None
@@ -1097,6 +907,34 @@ class AgentRuntime:
             )
         offloaded = self._maybe_offload(db, state, outcome, iteration=iteration)
         return outcome, offloaded
+
+    def _tool_log_sink(
+        self, state: _RunState, call: ToolCall
+    ) -> Callable[[ExecutorLogLine], None]:
+        """构造工具日志的接收端。
+
+        执行器在容器运行期间逐行吐出输出，这里把它们：
+        1. 投到本次运行的 SSE 通道（前端立刻能看见）；
+        2. 记一条 RunEvent（重连后仍知道发生过什么）。
+
+        **增量文本不落库**（与模型 delta 同一条规矩）：日志可能有几十万行，
+        全存进 RunEvent 会把库撑爆。这里只留一条汇总事件。
+        """
+
+        def _sink(line: ExecutorLogLine) -> None:
+            channel = get_run_hub().get(state.run_id)
+            if channel is not None:
+                channel.publish(
+                    {
+                        "type": "tool.log",
+                        "tool": call.name,
+                        "stream": line.stream,
+                        "text": line.text,
+                    }
+                )
+            state.log_chars += len(line.text)
+
+        return _sink
 
     def _maybe_offload(
         self,

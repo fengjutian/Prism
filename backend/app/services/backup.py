@@ -40,7 +40,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.cron import CronError, next_run, parse_schedule
-from app.services.knowledge import add_document
+from app.services.knowledge_base.knowledge import add_document
 
 logger = logging.getLogger(__name__)
 

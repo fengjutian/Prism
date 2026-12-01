@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.model_capabilities import ModelCapabilities
+
 
 class McpServerConfig(BaseModel):
     """一个 MCP stdio 服务器的启动方式。
@@ -25,16 +27,10 @@ class Settings(BaseSettings):
     model_api_key: str = ""
     # 创建 Agent 时未显式指定 model 的默认模型（原先该配置从未被使用）。
     model_name: str = "gpt-4o-mini"
-    # OpenAI 兼容的流式接口默认不返回 usage，要显式要 stream_options。
-    # 个别兼容服务不认这个字段（会 400），那时会自动退回不带它再试一次；
-    # 也可以直接关掉这个开关，彻底不发送该字段。
-    model_stream_include_usage: bool = True
+    model_capabilities: dict[str, ModelCapabilities] = Field(default_factory=dict)
+
     # 单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。
     context_max_chars: int = 24000
-    # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。
-    # 打开这个开关后，每次请求前会把消息裁回预算内——assistant 的工具调用消息与
-    # 它的 tool 结果成对处理，不会拆散成非法序列。关掉则保持旧行为（可能超预算）。
-    context_tool_loop_trim_enabled: bool = True
     # 模型调用超时（秒）。
     model_timeout_seconds: float = 90.0
     # 一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。
@@ -80,20 +76,23 @@ class Settings(BaseSettings):
     context_summary_trigger_ratio: float = 0.8
     context_summary_keep_messages: int = 6
     context_summary_max_chars: int = 2000
+    # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。
+    # 打开这个开关后，每次请求前会把消息裁回预算内——assistant 的工具调用消息与
+    # 它的 tool 结果成对处理，不会拆散成非法序列。关掉则保持旧行为（可能超预算）。
+    context_tool_loop_trim_enabled: bool = True
     # 长期记忆：每次运行按相关度注入若干条
     memory_enabled: bool = True
     memory_inject_limit: int = 5
-    # ---- 聊天附件 ----
-    # 单个附件的上传大小上限
-    attachment_max_upload_bytes: int = 10 * 1024 * 1024
-    # 一条消息里附件正文注入的总字符上限。附件可以很大，但上下文预算不该被它吃光。
-    attachment_max_chars: int = 12000
     memory_min_score: float = 0.12
     # 单个会话最多提炼多少条记忆
     memory_distill_limit: int = 5
     # 本地模型（Ollama）：MODEL_PROVIDER=ollama 时使用
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
+    # OpenAI 兼容的流式接口默认不返回 usage，要显式要 stream_options。
+    # 个别兼容服务不认这个字段（会 400），那时会自动退回不带它再试一次；
+    # 也可以直接关掉这个开关，彻底不发送该字段。
+    model_stream_include_usage: bool = True
     # 备份导入的大小上限（字节），默认 20 MB
     backup_max_bytes: int = 20 * 1024 * 1024
     # 知识库：切块大小、重叠、默认召回条数与单次扫描上限
@@ -134,11 +133,6 @@ class Settings(BaseSettings):
     # 要求镜像固定到 @sha256: 摘要；EXECUTOR_IMAGE_ALLOWLIST 非空时只允许清单内镜像
     executor_require_image_digest: bool = False
     executor_image_allowlist: str = ""
-    # 执行器允许挂载的 Docker 网络白名单（逗号分隔的网络名）。
-    # 空 = 只允许 "none"（完全禁网），与既有行为一致。
-    # 注意：白名单管的是「挂哪个网络」，不是「网络里能访问哪些域名」——
-    # 后者由运维在网关上做出口过滤，平台管不了。
-    executor_network_allowlist: str = ""
     # 容器用户 uid:gid；留空表示用后端进程自身的 uid:gid（Windows 上为 0:0）。
     executor_user: str = ""
     # 单次执行的硬上限；工具自身的 timeout_seconds 只能更小。
@@ -155,6 +149,15 @@ class Settings(BaseSettings):
     executor_max_concurrency: int = 2
     # 工具超时之外，再给执行器多少秒收尾（杀容器、写结果）。
     executor_grace_seconds: float = 10.0
+    # 沙箱后端：docker（默认）或 gvisor。
+    executor_sandbox_backend: str = "docker"
+    # 网络策略：none（默认，完全禁网）或 allowlist（经出口代理按白名单出网）。
+    # 两者都由运维在服务端配置决定，模型与工具定义不能自带。
+    executor_network_mode: str = "none"
+    # allowlist 模式下的白名单主机名（逗号分隔）。
+    executor_network_allowlist: str = ""
+    # allowlist 模式下的出口代理地址，形如 http://host:port。
+    executor_network_proxy: str = ""
     # 产物落盘根目录（按租户 / 调用 id 分目录）。
     artifact_dir: str = "./artifacts"
     # 执行工作目录的父目录；留空表示系统临时目录。
@@ -170,6 +173,15 @@ class Settings(BaseSettings):
     otel_sample_ratio: float = 1.0
     log_level: str = "INFO"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    def supports_image_input(self, model: str) -> bool:
+        capability = self.model_capabilities.get(model)
+        return (
+            self.model_provider == "openai_compatible"
+            and capability is not None
+            and capability.vision
+            and capability.chat_eligible
+        )
 
     @property
     def cors_origin_list(self) -> list[str]:

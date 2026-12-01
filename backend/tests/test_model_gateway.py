@@ -8,7 +8,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_gateway import MockProvider, OpenAICompatibleProvider
+from app.core.model_capabilities import ModelCapabilities
+from app.services.model_providers.model_gateway import MockProvider, OpenAICompatibleProvider
 
 
 def run(coro):
@@ -46,11 +47,50 @@ def test_openai_compatible_success(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path.endswith("/chat/completions")
         assert request.headers["Authorization"] == "Bearer sk-test"
+        payload = json.loads(request.content)
+        assert payload["temperature"] == 0.2
+        assert {"reasoning", "reasoning_effort", "thinking"}.isdisjoint(payload)
         return httpx.Response(200, json={"choices": [{"message": {"content": "答案"}}]})
 
     reply = run(_provider(handler).generate(model="m", messages=MESSAGES))
     assert reply.text == "答案"
     assert reply.tool_calls == ()
+
+
+@pytest.mark.parametrize(
+    ("adapter", "mode", "expected"),
+    [
+        ("openai_reasoning_effort", "enabled", {"reasoning_effort": "high"}),
+        ("openai_reasoning_effort", "disabled", {"reasoning_effort": "none"}),
+        ("thinking", "disabled", {"thinking": {"type": "disabled"}}),
+        ("openrouter", "enabled", {"reasoning": {"enabled": True, "effort": "high"}}),
+    ],
+)
+def test_configured_reasoning_fields(monkeypatch, adapter, mode, expected):
+    monkeypatch.setattr(settings, "model_api_key", "sk-test")
+    monkeypatch.setattr(settings, "model_capabilities", {
+        "m": ModelCapabilities(adapter=adapter, mode=mode, effort="high"),
+    })
+
+    def handler(request):
+        payload = json.loads(request.content)
+        fields = {"reasoning", "reasoning_effort", "thinking"}
+        assert {key: payload[key] for key in fields & payload.keys()} == expected
+        assert ("temperature" in payload) == (adapter != "openai_reasoning_effort")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    run(_provider(handler).generate(model="m", messages=MESSAGES))
+
+
+@pytest.mark.parametrize("flag", ["embedding", "rerank"])
+def test_non_chat_models_are_rejected_before_http(monkeypatch, flag):
+    monkeypatch.setattr(settings, "model_api_key", "sk-test")
+    monkeypatch.setattr(settings, "model_capabilities", {"m": ModelCapabilities(**{flag: True})})
+    with pytest.raises(AppError) as error:
+        run(_provider(lambda _: pytest.fail("Unexpected HTTP request")).generate(
+            model="m", messages=MESSAGES
+        ))
+    assert error.value.status_code == 422
 
 
 def test_tools_are_sent_in_payload(monkeypatch):
