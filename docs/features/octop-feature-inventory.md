@@ -68,7 +68,7 @@
 | 会话模式 Ask / Plan / Craft | `infra/agents/conversation_mode.py` | ✅（见 [conversation-modes.md](conversation-modes.md)） |
 | 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | 🟡 只有 `runs` / `run_events` |
 | 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](conversation-fork.md)） |
-| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 有字符预算与摘要压缩，无分项占用视图 |
+| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 已有[按字符的请求分项与运行页视图](context-breakdown.md)；系统注入合并计数，未接入 token 占用 |
 | 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)） |
 | 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | ✅（见 [tool-result-offload.md](tool-result-offload.md)） |
 

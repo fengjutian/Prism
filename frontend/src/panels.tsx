@@ -248,11 +248,23 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   </div>;
 }
 
+const CONTEXT_SEGMENTS = [
+  ["system","系统提示与注入"],
+  ["conversation","对话"],
+  ["tool_calls","工具调用"],
+  ["tool_results","工具结果"],
+  ["tool_definitions","工具定义"],
+] as const;
+
 export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)=>void}) {
   const [runs,setRuns]=useState<Run[]>([]);
   const [agentId,setAgentId]=useState("");
   const [selected,setSelected]=useState<Run|null>(null);
   const [events,setEvents]=useState<RunEvent[]>([]);
+  const latestContext = events.filter(event=>event.type==="model.request"
+    && event.payload.context_breakdown).at(-1)?.payload.context_breakdown;
+  const context = latestContext && typeof latestContext==="object"
+    ? latestContext as Record<string,unknown> : null;
   const [loading,setLoading]=useState(true);
 
   const reload = useCallback(async () => {
@@ -294,6 +306,14 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       <div className="panel-body">
         {selected && <>
           {selected.error_code && <p className="muted">错误：<span className="no">{selected.error_code}</span> {selected.error_message}</p>}
+          {context && typeof context.total_chars==="number" && <>
+            <h3>最近一轮上下文 · {context.total_chars} 字符</h3>
+            <ul>
+              {CONTEXT_SEGMENTS.map(([key,label])=><li key={key}>
+                {label}：{typeof context[key]==="number" ? String(context[key]) : "—"}
+              </li>)}
+            </ul>
+          </>}
           <h3>事件流</h3>
           <ol className="feed">
             {events.map(event => <li key={event.id}>

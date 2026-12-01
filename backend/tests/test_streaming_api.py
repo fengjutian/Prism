@@ -73,6 +73,8 @@ def test_stream_run_is_persisted(client, conversation):
     assert "run.completed" in types
     assert types[-1] == "completed"
     assert "model.request" in types
+    request = next(e for e in events if e["type"] == "model.request")
+    assert request["payload"]["context_breakdown"]["conversation"] > 0
 
 
 def test_stream_requires_authentication(client, conversation):
