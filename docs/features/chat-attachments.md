@@ -12,4 +12,6 @@
 
 聊天框支持预览和发送 PNG、JPEG、WebP，与文档共用附件数量及体积限制。当前 Agent 必须使用 OpenAI-compatible 提供商，且其模型在 `MODEL_CAPABILITIES` 中配置了 `"vision": true`。例如 `MODEL_CAPABILITIES='{"my-vision-model":{"vision":true}}'`。
 
+Agent API 返回布尔字段 `supports_image_input`。聊天框据此提示附件类型并筛选文件选择器。图片能力关闭时仍可发送文档，消息接口会独立复核图片权限与模型配置。
+
 服务端按文件头核对格式，将图片作为 Chat Completions 的 `image_url` 内容块发送。聊天历史只保存图片名称，原始图片不入库。图片在本次运行的工具循环中可用。人工审批恢复后及后续消息只保留文件名。

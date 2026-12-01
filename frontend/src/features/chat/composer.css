@@ -24,3 +24,4 @@
 }
 .composer-attachments li span { overflow-wrap: anywhere; }
 .attachment-thumbnail { width: 42px; height: 42px; object-fit: cover; border-radius: 5px; flex: none; }
+.attachment-hint { margin-inline-start: 8px; }

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     # 创建 Agent 时未显式指定 model 的默认模型（原先该配置从未被使用）。
     model_name: str = "gpt-4o-mini"
     model_capabilities: dict[str, ModelCapabilities] = Field(default_factory=dict)
+
     # 单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。
     context_max_chars: int = 24000
     # 模型调用超时（秒）。
@@ -155,6 +156,15 @@ class Settings(BaseSettings):
     otel_sample_ratio: float = 1.0
     log_level: str = "INFO"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    def supports_image_input(self, model: str) -> bool:
+        capability = self.model_capabilities.get(model)
+        return (
+            self.model_provider == "openai_compatible"
+            and capability is not None
+            and capability.vision
+            and capability.chat_eligible
+        )
 
     @property
     def cors_origin_list(self) -> list[str]:

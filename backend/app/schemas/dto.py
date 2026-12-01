@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, model_validator
+
+from app.core.config import settings
 
 
 def _assume_utc(value: object) -> object:
@@ -80,6 +82,11 @@ class AgentRead(BaseModel):
     skill_names: list[str]
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+    @computed_field
+    @property
+    def supports_image_input(self) -> bool:
+        return settings.supports_image_input(self.model)
 
 
 class ConversationCreate(BaseModel):

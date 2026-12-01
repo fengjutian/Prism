@@ -69,6 +69,7 @@ export function ChatPanel({
           </>}
          </div>
          <ChatComposer key={conversation.id} input={input} busy={busy} setInput={setInput}
+          supportsImages={activeAgent?.supports_image_input===true}
           send={send} addConversation={addConversation}/>
         </>
      }

@@ -1,9 +1,10 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 
 const IMAGE_SUFFIXES = new Set([".png",".jpg",".jpeg",".webp"]);
-const ACCEPT = [".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx",...IMAGE_SUFFIXES].join(",");
-const suffixes=new Set(ACCEPT.split(","));
+const DOCUMENT_SUFFIXES = ".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";
+const ALL_SUFFIXES = [DOCUMENT_SUFFIXES,...IMAGE_SUFFIXES].join(",");
+const suffixes=new Set(ALL_SUFFIXES.split(","));
 const MAX_FILES=3;
 const MAX_BYTES=1024*1024;
 
@@ -22,11 +23,13 @@ function suffix(name:string) {
   return dot<0 ? "" : name.slice(dot).toLowerCase();
 }
 
-export function ComposerAttachments({files,disabled,onChange,onError}:{
-  files:File[];disabled:boolean;onChange:(files:File[])=>void;onError:(message:string)=>void;
+export function ComposerAttachments({files,disabled,supportsImages,onChange,onError}:{
+  files:File[];disabled:boolean;supportsImages:boolean;
+  onChange:(files:File[])=>void;onError:(message:string)=>void;
 }) {
   const {t,language}=usePreferences();
   const input=useRef<HTMLInputElement>(null);
+  const hintId=useId();
   const size=new Intl.NumberFormat(language,{maximumFractionDigits:1});
 
   function addFiles(next:File[]) {
@@ -36,6 +39,10 @@ export function ComposerAttachments({files,disabled,onChange,onError}:{
       return;
     }
     for(const file of next) {
+      if(!supportsImages && IMAGE_SUFFIXES.has(suffix(file.name))) {
+        onError(t("当前模型未启用图片输入。"));
+        return;
+      }
       if(!suffixes.has(suffix(file.name))) {
         onError(t("不支持此附件类型：{0}",file.name));
         return;
@@ -58,12 +65,16 @@ export function ComposerAttachments({files,disabled,onChange,onError}:{
           onClick={()=>onChange(files.filter((_,i)=>i!==index))}>×</button>
       </li>)}
     </ul>}
-    <input hidden ref={input} type="file" multiple accept={ACCEPT} disabled={disabled}
+    <input hidden ref={input} type="file" multiple
+      accept={supportsImages?ALL_SUFFIXES:DOCUMENT_SUFFIXES} disabled={disabled}
       onChange={event=>{
         addFiles(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value="";
       }}/>
     <button className="ghost" type="button" disabled={disabled || files.length>=MAX_FILES}
-      onClick={()=>input.current?.click()}>{t("添加附件")}</button>
+      aria-describedby={hintId} onClick={()=>input.current?.click()}>{t("添加附件")}</button>
+    <small className="attachment-hint" id={hintId}>
+      {t(supportsImages?"支持文档和图片":"仅支持文档")}
+    </small>
   </section>;
 }

@@ -8,12 +8,13 @@ import "./composer.css";
 interface Props {
   input: string;
   busy: boolean;
+  supportsImages: boolean;
   setInput: (value:string) => void;
   send: (files?:readonly File[]) => Promise<boolean>;
   addConversation: () => Promise<void>;
 }
 
-export function ChatComposer({input,busy,setInput,send,addConversation}:Props) {
+export function ChatComposer({input,busy,supportsImages,setInput,send,addConversation}:Props) {
   const {t}=usePreferences();
   const menuId=useId();
   const textarea=useRef<HTMLTextAreaElement>(null);
@@ -91,7 +92,7 @@ export function ChatComposer({input,busy,setInput,send,addConversation}:Props) {
         setSelection(null);
         setHelp(false);
       }}/>
-    <ComposerAttachments files={files} disabled={disabled} onChange={next=>{
+    <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
       setFiles(next);
       setHelp(false);
       setSelection(null);
