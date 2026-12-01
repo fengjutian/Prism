@@ -2,13 +2,14 @@ import {useId,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import {matchSlashCommand,suggestSlashCommands} from "./slashCommands";
+import {ComposerAttachments} from "./ComposerAttachments";
 import "./composer.css";
 
 interface Props {
   input: string;
   busy: boolean;
   setInput: (value:string) => void;
-  send: () => void;
+  send: (files?:readonly File[]) => Promise<boolean>;
   addConversation: () => Promise<void>;
 }
 
@@ -20,17 +21,20 @@ export function ChatComposer({input,busy,setInput,send,addConversation}:Props) {
   const [selection,setSelection]=useState<number|null>(null);
   const [help,setHelp]=useState(false);
   const [creating,setCreating]=useState(false);
+  const [files,setFiles]=useState<File[]>([]);
+  const [attachmentError,setAttachmentError]=useState("");
   const disabled=busy || creating;
-  const suggestions=menuOpen && !disabled ? suggestSlashCommands(input) : [];
+  const suggestions=menuOpen && !disabled && !files.length ? suggestSlashCommands(input) : [];
 
   async function submit(value=input) {
-    if(disabled || !value.trim()) return;
-    const command=matchSlashCommand(value);
+    if(disabled || (!value.trim() && !files.length)) return;
+    const command=files.length ? undefined : matchSlashCommand(value);
     setMenuOpen(false);
     setSelection(null);
     if(!command) {
       setHelp(false);
-      send();
+      setAttachmentError("");
+      if(await send(files)) setFiles([]);
       return;
     }
     setInput("");
@@ -87,9 +91,16 @@ export function ChatComposer({input,busy,setInput,send,addConversation}:Props) {
         setSelection(null);
         setHelp(false);
       }}/>
+    <ComposerAttachments files={files} disabled={disabled} onChange={next=>{
+      setFiles(next);
+      setHelp(false);
+      setSelection(null);
+      setAttachmentError("");
+    }} onError={setAttachmentError}/>
+    {attachmentError && <p className="no" role="alert">{attachmentError}</p>}
     <div className="composer-footer">
       <small>{t("Enter 发送 · Shift + Enter 换行")}</small>
-      <button className="primary" type="button" disabled={disabled || !input.trim()}
+      <button className="primary" type="button" disabled={disabled || (!input.trim() && !files.length)}
         onClick={()=>void submit()}>{busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}</button>
     </div>
   </div>;

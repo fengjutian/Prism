@@ -35,6 +35,7 @@ from app.schemas.dto import (
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired
 from app.services.audit import AuditService
+from app.services.chat_attachments import prepare_message_content
 from app.services.conversation_fork import fork_conversation
 from app.services.conversation_modes import normalize_mode
 from app.services.rate_limit import enforce_run_quota
@@ -287,12 +288,13 @@ async def send_message(
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
     enforce_run_quota(db, principal.key_id)
+    content = await prepare_message_content(payload)
 
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)
     try:
         user_message, assistant_message = await AgentRuntime().respond(
-            db, conversation, payload.content, mode=payload.mode
+            db, conversation, content, mode=payload.mode
         )
     except ApprovalRequired as exc:
         # 不是失败：用户消息、待审批记录与检查点都已落库，返回 202 让客户端去审批
@@ -344,6 +346,7 @@ async def stream_message(
     """
     get_or_404(db, Conversation, conversation_id, "Conversation")
     enforce_run_quota(db, principal.key_id)
+    content = await prepare_message_content(payload)
 
     run_id = f"run_{uuid4().hex}"
     request_id = request_id_var.get()
@@ -363,7 +366,7 @@ async def stream_message(
                 return
 
             async for event in AgentRuntime().respond_stream(
-                session, conversation, payload.content, mode=payload.mode
+                session, conversation, content, mode=payload.mode
             ):
                 if event.get("type") == "completed":
                     _persist_completed_event(session, run_id, event)

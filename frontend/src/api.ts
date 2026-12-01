@@ -269,12 +269,24 @@ async function consumeSse(body:ReadableStream<Uint8Array>,handlers:StreamHandler
  * 注意：这里不能用 EventSource（它只支持 GET 且不能带 Authorization 头），
  * 因此用 fetch + ReadableStream 自己解析。
  */
-export async function sendMessageStream(conversationId:string,content:string,handlers:StreamHandlers):Promise<void>{
+function encodeAttachment(file:File):Promise<{filename:string;data_base64:string}>{
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve({filename:file.name,data_base64:String(reader.result).split(",",2)[1]});
+  reader.onerror=()=>reject(reader.error);
+  reader.readAsDataURL(file);
+ });
+}
+
+export async function sendMessageStream(
+ conversationId:string,content:string,handlers:StreamHandlers,files:readonly File[]=[],
+):Promise<void>{
  const key = keyStore.get();
+ const attachments=files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
  const res = await fetch(`${BASE}/conversations/${conversationId}/messages/stream`,{
   method:"POST",
   headers:{"Content-Type":"application/json",...(key ? {Authorization:`Bearer ${key}`} : {})},
-  body:JSON.stringify({content}),
+  body:JSON.stringify({content,attachments}),
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(!res.body) throw new ApiError("当前环境不支持流式响应",0);

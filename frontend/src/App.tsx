@@ -123,19 +123,20 @@ export default function App(){
   }catch(err){handleError(err);}
  }
 
- async function send(){
-  if(!conversation||!input.trim()||busy) return;
+ async function send(files:readonly File[]=[]){
+  if(!conversation||(!input.trim()&&!files.length)||busy) return false;
   const text=input.trim();
   const conversationId=conversation.id;
   setInput("");
   setBusy(true);
   setError("");
-  setPendingText(text);
+  setPendingText([text,...files.map(file=>file.name)].filter(Boolean).join("\n"));
   setStreamText("");
   setStreamTools([]);
 
   let runId="";
   let settled=false;
+  let failed=false;
   const applyCompleted=(payload:{user_message:Message;assistant_message:Message})=>{
    settled=true;
    setMessages(old=>[...old,payload.user_message,payload.assistant_message]);
@@ -154,10 +155,12 @@ export default function App(){
     },
     onError:(code,message)=>{
      settled=true;
+     failed=true;
      setError(`${code}: ${message}`);
      setInput(text);
     },
-   });
+   },files);
+   return !failed;
   }catch(err){
    // 网络中断：服务端会把这次运行跑完，用回放接口把最终结果取回来。
    if(runId&&!settled&&!(err instanceof ApiError)){
@@ -170,13 +173,14 @@ export default function App(){
        else setError(t("本次运行未完成：{0}{1}", status, reason?`（${reason}）`:""));
       },
      });
-     return;
+     return true;
     }catch(resumeErr){
      handleError(resumeErr);
     }
    }
    handleError(err);
    setInput(text);
+   return false;
   }finally{
    setBusy(false);
    setPendingText("");

@@ -16,3 +16,10 @@
 .slash-menu button:hover, .slash-menu button.selected { background: var(--accent-soft); }
 .slash-menu code { color: var(--accent); font-weight: 600; }
 .slash-menu span { color: var(--muted); }
+.composer-attachments { margin-bottom: 10px; }
+.composer-attachments ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; }
+.composer-attachments li {
+  display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 6px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--subtle);
+}
+.composer-attachments li span { overflow-wrap: anywhere; }

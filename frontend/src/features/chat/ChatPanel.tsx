@@ -17,7 +17,7 @@ interface ChatPanelProps {
   forkCurrent: () => void;
   changeMode: (mode: "ask" | "plan" | "craft") => void;
   setInput: (value: string) => void;
-  send: () => void;
+  send: (files?:readonly File[]) => Promise<boolean>;
 }
 
 export function ChatPanel({

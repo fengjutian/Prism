@@ -1,0 +1,53 @@
+import {useRef} from "react";
+import {usePreferences} from "../../preferences/Preferences";
+
+const ACCEPT = ".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";
+const suffixes=new Set(ACCEPT.split(","));
+const MAX_FILES=3;
+const MAX_BYTES=1024*1024;
+
+export function ComposerAttachments({files,disabled,onChange,onError}:{
+  files:File[];disabled:boolean;onChange:(files:File[])=>void;onError:(message:string)=>void;
+}) {
+  const {t,language}=usePreferences();
+  const input=useRef<HTMLInputElement>(null);
+  const size=new Intl.NumberFormat(language,{maximumFractionDigits:1});
+
+  function addFiles(next:File[]) {
+    if(!next.length || disabled) return;
+    if(next.length+files.length>MAX_FILES) {
+      onError(t("最多添加 3 个附件。"));
+      return;
+    }
+    for(const file of next) {
+      const dot=file.name.lastIndexOf(".");
+      if(dot<0 || !suffixes.has(file.name.slice(dot).toLowerCase())) {
+        onError(t("不支持此附件类型：{0}",file.name));
+        return;
+      }
+      if(!file.size || file.size>MAX_BYTES) {
+        onError(t("附件不能为空，且单个文件不能超过 1 MiB。"));
+        return;
+      }
+    }
+    onChange([...files,...next]);
+  }
+
+  return <section className="composer-attachments" aria-label={t("附件")}>
+    {files.length>0 && <ul>
+      {files.map((file,index)=><li key={`${index}-${file.name}`}>
+        <span>{file.name} · {size.format(file.size/1024)} KiB</span>
+        <button className="ghost" type="button" disabled={disabled}
+          aria-label={t("移除附件 {0}",file.name)}
+          onClick={()=>onChange(files.filter((_,i)=>i!==index))}>×</button>
+      </li>)}
+    </ul>}
+    <input hidden ref={input} type="file" multiple accept={ACCEPT} disabled={disabled}
+      onChange={event=>{
+        addFiles(Array.from(event.currentTarget.files ?? []));
+        event.currentTarget.value="";
+      }}/>
+    <button className="ghost" type="button" disabled={disabled || files.length>=MAX_FILES}
+      onClick={()=>input.current?.click()}>{t("添加附件")}</button>
+  </section>;
+}

@@ -1,4 +1,10 @@
 export const english = new Map<string,string>([
+  ["附件","Attachments"],
+  ["添加附件","Add attachments"],
+  ["移除附件 {0}","Remove attachment {0}"],
+  ["最多添加 3 个附件。","You can add up to 3 attachments."],
+  ["不支持此附件类型：{0}","Unsupported attachment type: {0}"],
+  ["附件不能为空，且单个文件不能超过 1 MiB。","Attachments must be nonempty and no larger than 1 MiB each."],
   ["Agent 记忆迁移","Agent memory transfer"],
   ["只迁移所选 Agent 的专属记忆。导入为追加，重复条目跳过。","Transfer only the selected Agent's private memories. Imports append new entries and skip duplicates."],
   ["选择 Agent","Select an Agent"],

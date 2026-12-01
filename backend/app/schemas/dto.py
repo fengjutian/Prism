@@ -139,10 +139,27 @@ class ConversationRead(BaseModel):
     updated_at: UtcDatetime
 
 
+CHAT_ATTACHMENT_MAX_BYTES = 1024 * 1024
+CHAT_ATTACHMENT_MAX_FILES = 3
+MESSAGE_MAX_CHARS = 30000
+
+
+class MessageAttachment(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    data_base64: str = Field(min_length=1, max_length=4 * ((CHAT_ATTACHMENT_MAX_BYTES + 2) // 3))
+
+
 class MessageCreate(BaseModel):
-    content: str = Field(min_length=1, max_length=30000)
+    content: str = Field(max_length=MESSAGE_MAX_CHARS)
+    attachments: list[MessageAttachment] = Field(default_factory=list, max_length=CHAT_ATTACHMENT_MAX_FILES)
     # 本轮的临时模式覆盖，不改变会话上的粘性设置
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
+
+    @model_validator(mode="after")
+    def require_message_content(self):
+        if not self.content and not self.attachments:
+            raise ValueError("Content or attachments are required")
+        return self
 
 
 class MessageRead(BaseModel):
