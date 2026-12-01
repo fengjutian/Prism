@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -6,12 +6,6 @@ const KEY_STORAGE = "agentPlatformApiKey";
 export interface BackupImportResult {
  created:Record<string,number>;
  skipped:Record<string,number>;
-}
-
-export interface ImportedSkill {
- id:string;
- name:string;
- description:string;
 }
 
 export interface SearchHit {
@@ -76,10 +70,18 @@ export const api={
  searchWorkspace:(query:string)=>request<SearchHit[]>(`/search?${new URLSearchParams({q:query})}`),
  agent:(id:string)=>request<Agent>(`/agents/${encodeURIComponent(id)}`),
  conversation:(id:string)=>request<Conversation>(`/conversations/${encodeURIComponent(id)}`),
- importSkill:(markdown:string)=>request<ImportedSkill>("/skills/import",{
+ importSkill:(markdown:string)=>request<Skill>("/skills/import",{
   method:"POST",body:JSON.stringify({markdown}),
  }),
- agents:()=>request<Page<Agent>>("/agents"), createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
+ createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ skills:(offset:number,limit:number)=>request<Page<Skill>>(`/skills?offset=${offset}&limit=${limit}`),
+ setSkillEnabled:(id:string,enabled:boolean)=>request<Skill>(`/skills/${encodeURIComponent(id)}`,{
+  method:"PATCH",body:JSON.stringify({enabled}),
+ }),
+ setAgentSkills:(id:string,skill_names:string[])=>request<Agent>(`/agents/${encodeURIComponent(id)}`,{
+  method:"PATCH",body:JSON.stringify({skill_names}),
+ }),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),

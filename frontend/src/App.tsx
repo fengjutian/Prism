@@ -320,8 +320,12 @@ export default function App(){
           {view==="approvals"&&<ApprovalPanel onError={handleError}/>}
           {view==="memory"&&<MemoryPanel agents={agents} me={me} onError={handleError} initialFocus={memoryFocus}/>}
           {view==="knowledge"&&<KnowledgePanel me={me} onError={handleError} initialFocus={documentFocus}/>}
-          {view==="skills"&&<SkillsPanel canImport={me?.permissions.includes("write:skills") ?? false}
-            onError={handleError}/>}
+          {view==="skills"&&<SkillsPanel canManage={me?.permissions.includes("write:skills") ?? false}
+            canBind={me?.permissions.includes("write:agents") ?? false}
+            onAgentUpdated={updated=>{
+             setAgents(current=>current.map(item=>item.id===updated.id ? updated : item));
+             setAgent(current=>current?.id===updated.id ? updated : current);
+            }} onError={handleError}/>}
           {view==="usage"&&<UsagePanel onError={handleError}/>}
           {view==="artifacts"&&<ArtifactPanel onError={handleError} initialFocus={artifactFocus}/>}
 

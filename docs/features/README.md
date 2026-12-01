@@ -23,6 +23,7 @@
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | 本次提交 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | 本次提交 |
 | 插件化工具协议 | ✅ 已实现 | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
+| 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | 本次提交 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -63,8 +64,7 @@
 | 批次 | 功能 | 依赖 | 状态 |
 |---|---|---|---|
 | B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
-| B5 | 备份与恢复的前端界面（后端 `backup_routes` 已就绪） | 无 | 未开始 |
-| B5 | 用量报表补 token 口径与 xlsx 导出 | 无 | 未开始 |
+| B5 | 用量报表补 token 与金额口径（xlsx 导出已落地） | 模型价格表 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
 | V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | 未开始 |
 | V0.3 | 执行中流式日志 | 无 | 未开始 |
