@@ -1,4 +1,5 @@
 import {usePreferences} from "../../preferences/Preferences";
+import {BackupPanel} from "../backup/BackupPanel";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
@@ -33,7 +34,9 @@ function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
   </div>;
 }
 
-export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}) {
+export function OrganizationPanel({me,onError,onRestored}:{
+  me:Me|null;onError:(err:unknown)=>void;onRestored:()=>void;
+}) {
   const {t,language}=usePreferences();
   const [tenant,setTenant]=useState<Tenant|null>(null);
   const [members,setMembers]=useState<Membership[]>([]);
@@ -173,6 +176,8 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
           </tbody>
         </table>
         {!members.length && <p className="muted">{loading ? t("加载中…") : t("该租户还没有成员。")}</p>}
+        {tenant && me?.permissions.includes("write:agents") &&
+          <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>}
       </div>
     </section>
   </div>;

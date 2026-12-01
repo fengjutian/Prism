@@ -171,7 +171,7 @@
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表与 [XLSX 趋势导出](usage-xlsx-export.md) 已实现（运行次数与字符数口径），无 token 口径 |
-| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 后端已实现（见 [backup.md](backup.md)），无前端界面 |
+| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 已支持 [组织页手动导出与合并恢复](backup.md)；未接自动备份与远端镜像 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
 | 存储后端抽象 | `api/routers/storage_backends` | ❌ |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
@@ -216,7 +216,7 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 23 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（备份无前端）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化等 |
+| 🟡 部分 | 23 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化等 |
 | ❌ 没有 | 33 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。

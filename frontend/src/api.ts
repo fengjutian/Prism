@@ -3,6 +3,11 @@ import type {Agent,AgentTool,Approval,Artifact,AuditLog,Conversation,CronJob,Kno
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
 
+export interface BackupImportResult {
+ created:Record<string,number>;
+ skipped:Record<string,number>;
+}
+
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export class ApiError extends Error {
  readonly status:number;
@@ -165,6 +170,11 @@ export function downloadUsage(days:number,bucket:string):Promise<void>{
  const params=new URLSearchParams({days:String(days),bucket});
  return downloadFile(`/usage/export?${params}`,`usage-${bucket}-${days}d.xlsx`);
 }
+
+export const backupApi = {
+ download:()=>downloadFile("/backup/export",`backup-${new Date().toISOString().slice(0,10)}.json`),
+ restore:(file:File)=>request<BackupImportResult>("/backup/import",{method:"POST",body:file}),
+};
 
 async function downloadFile(path:string,filename:string):Promise<void>{
  const key=keyStore.get();

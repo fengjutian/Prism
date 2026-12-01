@@ -230,7 +230,7 @@ export default function App(){
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
-   {view==="org"&&<OrganizationPanel me={me} onError={handleError}/>}
+   {view==="org"&&<OrganizationPanel me={me} onError={handleError} onRestored={refresh}/>}
           {view==="cron"&&<CronPanel agents={agents} onError={handleError}/>}
           {view==="approvals"&&<ApprovalPanel onError={handleError}/>}
           {view==="memory"&&<MemoryPanel agents={agents} onError={handleError}/>}
