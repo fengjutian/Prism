@@ -203,6 +203,18 @@ class OpenAICompatibleProvider(ModelProvider):
             "temperature": 0.2,
             "stream": True,
         }
+        capabilities = settings.model_capabilities.get(model)
+        if capabilities is not None:
+            if not capabilities.chat_eligible:
+                raise AppError(
+                    ErrorCode.VALIDATION_ERROR,
+                    f"模型 {model} 未配置为聊天模型",
+                    status_code=422,
+                )
+            reasoning = capabilities.reasoning_fields()
+            if reasoning and capabilities.adapter == "openai_reasoning_effort":
+                payload.pop("temperature")
+            payload.update(reasoning)
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
