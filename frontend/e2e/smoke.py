@@ -65,7 +65,7 @@ def main() -> int:
         # 等到流结束：发送按钮回到「发送 ↑」且已有助手消息
         page.wait_for_function(
             """() => {
-                const button = document.querySelector('.composer button.primary');
+                const button = document.querySelector('.composer .ant-btn-primary');
                 const answer = document.querySelector('.message.assistant p');
                 return button && button.textContent.includes('发送')
                     && answer && answer.textContent.length > 5;
@@ -77,10 +77,10 @@ def main() -> int:
         page.screenshot(path=str(shots / "01-chat.png"))
 
         # ---- 4b. 会话模式切换 ----
-        page.click(".mode-switch button:has-text('plan')")
+        page.click(".mode-seg .ant-segmented-item:has-text('plan')")
         page.wait_for_timeout(400)
-        active = page.inner_text(".mode-switch button.active")
-        assert active.lower() == "plan", f"模式未切换: {active}"
+        active = page.inner_text(".mode-seg .ant-segmented-item-selected").strip().lower()
+        assert active == "plan", f"模式未切换: {active}"
         print("[ok] 会话模式切换到:", active)
         page.screenshot(path=str(shots / "01b-plan-mode.png"))
 
@@ -157,33 +157,32 @@ def main() -> int:
         # ---- 8b. 知识库：建库 → 导入文档 → 检索 ----
         open_view(page, "知识库")
         page.wait_for_timeout(600)
-        page.fill(".sessions .stack input >> nth=0", "运维手册")
+        page.get_by_placeholder("知识库名称，例如 运维手册").fill("运维手册")
         page.click("button:has-text('创建知识库')")
-        page.wait_for_selector(".base-pick", timeout=10000)
-        page.click(".base-pick >> nth=0")
+        page.wait_for_selector(".base-item", timeout=10000)
+        page.click(".base-item >> nth=0")
         page.wait_for_timeout(500)
 
-        page.fill(".panel-body .stack input >> nth=0", "预算手册")
-        page.fill(
-            ".panel-body .stack textarea",
+        page.get_by_placeholder("文档名称").fill("预算手册")
+        page.get_by_placeholder("粘贴纯文本内容，服务端自动切块并向量化").fill(
             "预算管理的第一条原则是先冻结非必要支出。任何超过五万元的采购都需要财务复核。",
         )
         page.click("button:has-text('导入文档')")
-        page.wait_for_selector(".panel-body table.table tbody tr", timeout=10000)
-        print("[ok] 知识库文档数:", page.locator(".panel-body table.table tbody tr").count())
+        page.wait_for_selector(".ant-table-row", timeout=10000)
+        print("[ok] 知识库文档数:", page.locator(".ant-table-row").count())
 
         # 上传文件导入（解析 .txt）
         upload_file = shots / "upload.txt"
         upload_file.write_text("灾备机房在深圳，所有线上变更必须走灰度发布。", encoding="utf-8")
-        page.set_input_files(".upload-box input[type=file]", str(upload_file))
+        page.set_input_files(".upload-row input[type=file]", str(upload_file))
         page.wait_for_timeout(1500)
-        print("[ok] 上传后文档数:", page.locator(".panel-body table.table tbody tr").count())
-        assert page.locator(".panel-body table.table tbody tr").count() >= 2
+        print("[ok] 上传后文档数:", page.locator(".ant-table-row").count())
+        assert page.locator(".ant-table-row").count() >= 2
 
-        page.fill(".panel-body .inline-form input", "预算超支了怎么办")
-        page.click(".panel-body button:has-text('搜索')")
-        page.wait_for_selector(".panel-body .feed li", timeout=10000)
-        hit = page.inner_text(".panel-body .feed li")
+        page.fill(".ant-input-search input", "预算超支了怎么办")
+        page.click("button:has-text('搜索')")
+        page.wait_for_selector(".ant-list-item", timeout=10000)
+        hit = page.inner_text(".ant-list-item")
         print("[ok] 检索命中:", hit.replace("\n", " ")[:40])
         assert "预算" in hit, f"检索结果应包含「预算」：{hit}"
         page.screenshot(path=str(shots / "11-knowledge.png"))

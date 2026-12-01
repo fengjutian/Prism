@@ -380,7 +380,7 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 | 组件库 | [Ant Design 5](https://ant.design/) + `@ant-design/icons` | 表格、表单、Switch、Select、Upload、Drawer 等 |
 | 路由 | [react-router-dom 7](https://reactrouter.com/) | `BrowserRouter`，URL 即视图（`/chat`、`/skills`…） |
 | 状态 | [Zustand 5](https://zustand.docs.pmnd.rs/) | `auth` / `workspace` / `chat` / `ui` 四个 store |
-| 构建 | Vite 8（Rolldown） | antd、react、router 拆 vendor chunk |
+| 构建 | Vite 8（Rolldown） | antd 为独立 vendor chunk，页面路由级 `lazy()` |
 
 设计与实现要点：
 
@@ -393,12 +393,18 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
   明暗模式由同一个 `data-theme` 驱动，手写样式与组件库共用一套颜色。
 - **窄屏（≤1024px）**：侧栏收进 antd `Drawer`，顶栏保留汉堡按钮；聊天双栏变单栏，
   表格改为横向滚动，不撑破布局。
+- **首屏**：登录页与各路由都是 `lazy()` 分包，antd 单独成 vendor chunk（≈359 kB gzip），
+  业务首屏只有几 kB。
 
 界面截图（由 `frontend/e2e/smoke.py` 在 headless 浏览器里实际跑出来后截取）：
 
 | 对话 | 工具与策略 |
 |---|---|
 | ![对话](docs/screenshots/chat.png) | ![工具](docs/screenshots/tools.png) |
+
+| 知识库 | 用量 |
+|---|---|
+| ![知识库](docs/screenshots/knowledge.png) | ![用量](docs/screenshots/usage.png) |
 
 | 组织与成员 | 手机宽度（420px） |
 |---|---|
@@ -407,7 +413,7 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 ### 浏览器冒烟测试
 
 `frontend/e2e/smoke.py` 用 Playwright 驱动真实浏览器，覆盖准入、新建 Agent/会话、
-流式发消息、四视图切换、窄屏布局与错误提示。用法见
+流式发消息、各视图切换、窄屏布局与错误提示。用法见
 [frontend/e2e/README.md](frontend/e2e/README.md)。
 
 

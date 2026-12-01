@@ -54,6 +54,7 @@ export const english = new Map<string,string>([
   ["API Key","API key"],
   ["请输入 API Key","Enter an API key"],
   ["打开导航","Open navigation"],
+  ["最近 {0} 天","Last {0} days"],
   ["斜杠命令","Slash commands"],
   ["查看可用命令","Show available commands"],
   ["为当前 Agent 新建会话","Create a conversation for this Agent"],

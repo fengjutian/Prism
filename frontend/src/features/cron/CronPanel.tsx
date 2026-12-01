@@ -108,7 +108,7 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       <Card size="small" title={t("定时任务")}
         extra={<span className="muted">{t("由服务端调度循环触发，进程停止则不会执行")}</span>}>
         <Table<CronJob> rowKey="id" size="small" columns={columns} dataSource={jobs}
-          loading={loading} pagination={false}
+          loading={loading} pagination={false} scroll={{x:600}}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有定时任务。")}/>}}/>
       </Card>
     </div>

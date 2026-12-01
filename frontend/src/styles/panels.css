@@ -186,6 +186,8 @@
 .workspace-page-split{
  display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start;
 }
+.workspace-page-split>*{min-width:0}
+.workspace-page .ant-card{min-width:0}
 .workspace-page .ant-card-head-title{font-weight:650}
 .ant-table-row.search-match{background:var(--accent-soft)}
 
@@ -203,6 +205,18 @@
 .run-title{display:flex;align-items:center;gap:6px}
 .run-event{display:block}
 .run-event .payload{margin:6px 0 0}
+
+/* 知识库：左侧可点选的库列表 */
+.base-item{cursor:pointer;border-radius:8px;padding:8px 10px!important}
+.base-item:hover{background:var(--subtle)}
+.base-item.active{background:var(--accent-soft)}
+.upload-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
+
+/* 用量：时间序列用 antd Progress 画条，容器限高 */
+.usage-timeline{max-height:240px;overflow:auto}
+.usage-timeline .ant-list-item{padding:3px 0;border:0}
+.usage-timeline .bar-row{width:100%}
+.usage-timeline .ant-progress{flex:1;margin:0}
 
 @media (max-width:1024px){
  .workspace-page{padding:14px}

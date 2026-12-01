@@ -1,8 +1,13 @@
-import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
+import {
+  Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
+} from "antd";
+import type {TableColumnsType, UploadProps} from "antd";
+import {UploadOutlined} from "@ant-design/icons";
 import {api} from "../../api";
-import type {Agent,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
+import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -29,7 +34,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [loading,setLoading]=useState(true);
 
   // 知识库的写权限与 Agent 同一档（后端用 write:agents 校验）
-  const canWrite = me?.permissions.includes("write:agents") ?? false;
+  const canWrite=me?.permissions.includes("write:agents") ?? false;
   const shownBases=focused && !bases.some(base=>base.id===focused.base.id)
     ? [focused.base,...bases] : bases;
   const selected=shownBases.find(item=>item.id===selectedId) ?? null;
@@ -39,27 +44,26 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     ? [focusedHere.document,...currentDocuments.filter(item=>item.id!==focusedHere.document.id)]
     : currentDocuments;
 
-  const reloadBases = useCallback(async () => {
+  const reloadBases=useCallback(async()=>{
     try { setBases((await api.knowledgeBases()).items); }
     catch(err) { onError(err); }
     finally { setLoading(false); }
   },[onError]);
 
-  const reloadDocuments = useCallback(async (baseId:string) => {
+  const reloadDocuments=useCallback(async (baseId:string)=>{
     if(!baseId) { setDocuments([]); return; }
     try { setDocuments((await api.knowledgeDocuments(baseId)).items); }
     catch(err) { onError(err); }
   },[onError]);
 
-  useEffect(()=>{ reloadBases(); },[reloadBases]);
-  useEffect(()=>{ reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
+  useEffect(()=>{ void reloadBases(); },[reloadBases]);
+  useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
 
-  async function createBase(event:React.FormEvent) {
-    event.preventDefault();
+  async function createBase() {
     if(!baseName.trim()) return;
     setBusy(true);
     try {
-      const created = await api.createKnowledgeBase({name:baseName.trim(), description:baseDescription.trim()});
+      const created=await api.createKnowledgeBase({name:baseName.trim(),description:baseDescription.trim()});
       setBaseName(""); setBaseDescription("");
       await reloadBases();
       setSelectedId(created.id);
@@ -78,24 +82,22 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
-  async function uploadFile(event:React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if(!file || !selectedId) return;
+  async function uploadFile(file:File) {
+    if(!selectedId) return;
     setBusy(true);
     try {
-      await api.uploadKnowledgeDocument(selectedId, file);
+      await api.uploadKnowledgeDocument(selectedId,file);
       await reloadDocuments(selectedId);
       await reloadBases();
     } catch(err) { onError(err); }
-    finally { setBusy(false); event.target.value = ""; }
+    finally { setBusy(false); }
   }
 
-  async function addDocument(event:React.FormEvent) {
-    event.preventDefault();
-    if(!selectedId || !documentName.trim() || !documentContent.trim()) return;
+  async function addDocument() {
+    if(!selectedId||!documentName.trim()||!documentContent.trim()) return;
     setBusy(true);
     try {
-      await api.addKnowledgeDocument(selectedId, {name:documentName.trim(), content:documentContent});
+      await api.addKnowledgeDocument(selectedId,{name:documentName.trim(),content:documentContent});
       setDocumentName(""); setDocumentContent("");
       await reloadDocuments(selectedId);
       await reloadBases();
@@ -106,7 +108,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   async function removeDocument(document:KnowledgeDocument) {
     setBusy(true);
     try {
-      await api.deleteKnowledgeDocument(selectedId, document.id);
+      await api.deleteKnowledgeDocument(selectedId,document.id);
       if(focused?.document.id===document.id) setFocused(null);
       await reloadDocuments(selectedId);
       await reloadBases();
@@ -114,115 +116,123 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
-  async function runSearch(event:React.FormEvent) {
-    event.preventDefault();
-    if(!selectedId || !query.trim()) return;
+  async function runSearch() {
+    if(!selectedId||!query.trim()) return;
     setBusy(true);
     try {
-      const result = await api.searchKnowledge(selectedId, query.trim());
+      const result=await api.searchKnowledge(selectedId,query.trim());
       setHits(result.hits);
       setSearched(true);
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
 
-  return <div className="layout panel-layout">
-    <section className="sessions">
-      <h3>{t("新建知识库")}</h3>
-      {canWrite
-        ? <form className="stack" onSubmit={createBase}>
-            <input className="field" value={baseName} onChange={e=>setBaseName(e.target.value)}
-              placeholder={t("知识库名称，例如 运维手册")} />
-            <input className="field" value={baseDescription} onChange={e=>setBaseDescription(e.target.value)}
-              placeholder={t("描述（可选）")} />
-            <button className="primary" type="submit" disabled={busy || !baseName.trim()}>{t("创建知识库")}</button>
-          </form>
-        : <p className="muted">{t("当前角色只读，创建知识库需要 developer。")}</p>}
+  const uploadProps:UploadProps={
+    accept:".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx",
+    multiple:false, showUploadList:false, disabled:!canWrite||busy||!selectedId,
+    beforeUpload:(file)=>{ void uploadFile(file as File); return false; },
+  };
 
-      <h3>{t("知识库")}</h3>
-      {shownBases.map(base=><div key={base.id} className="row">
-        <button className={`base-pick ${selectedId===base.id?"active":""}`} onClick={()=>setSelectedId(base.id)}>
-          <b>{base.name}</b>
-          <small className="muted">{base.chunk_count} {t("块 ·")} {base.embedding_model}</small>
-        </button>
-        <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeBase(base)}>{t("删除")}</button>
-      </div>)}
-      {!shownBases.length && <p className="muted">{loading ? t("加载中…") : t("还没有知识库。")}</p>}
-    </section>
+  const columns:TableColumnsType<KnowledgeDocument>=[
+    {title:t("名称"),dataIndex:"name",key:"name",
+      render:(value:string,item)=><div className="skill-cell">
+        <Typography.Text>{value}</Typography.Text>
+        {focusedHere?.document.id===item.id&&
+          <Typography.Text type="secondary">{t("搜索命中")} · {focusedHere.excerpt}</Typography.Text>}
+      </div>},
+    {title:t("块数"),dataIndex:"chunk_count",key:"chunk_count",width:80},
+    {title:t("时间"),dataIndex:"created_at",key:"created_at",width:170,
+      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
+    {title:"",key:"actions",width:80,align:"right",
+      render:(_,item)=><Button type="text" danger size="small" disabled={!canWrite||busy}
+        onClick={()=>void removeDocument(item)}>{t("删除")}</Button>},
+  ];
 
-    <section className="chat">
-      <div className="chat-head">
-        <div><b>{selected ? selected.name : t("选择知识库")}</b>
-          <small>{t("检索单位是块（chunk），不是整篇文档")}</small>
-        </div>
-        <span>● {me?.role ?? "?"}</span>
-      </div>
-      <div className="panel-body">
-        {selected
-          ? <>
-            <h3>{t("导入文档")}</h3>
-            {canWrite
-              ? <form className="stack" onSubmit={addDocument}>
-                  <input className="field" value={documentName} onChange={e=>setDocumentName(e.target.value)}
-                    placeholder={t("文档名称")} />
-                  <textarea className="field" rows={6} value={documentContent} onChange={e=>setDocumentContent(e.target.value)}
-                    placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")} />
-                  <button className="primary" type="submit" disabled={busy || !documentName.trim() || !documentContent.trim()}>
-                    {t("导入文档")}
-                  </button>
-                </form>
-              : <p className="muted">{t("当前角色只读，导入文档需要 developer。")}</p>}
-            {canWrite
-              ? <div className="upload-box">
-                  <label className="check">
-                    <span>{t("或上传文件")}</span>
-                    <input type="file" accept=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx"
-                      onChange={uploadFile} disabled={busy || !selectedId} />
-                  </label>
-                  <small className="muted">
-                    {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB")}
-                  </small>
-                </div>
-              : null}
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("新建知识库")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+        {canWrite
+          ? <div className="stack">
+            <Input value={baseName} onChange={(event)=>setBaseName(event.target.value)}
+              placeholder={t("知识库名称，例如 运维手册")} aria-label={t("知识库名称")}/>
+            <Input value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}
+              placeholder={t("描述（可选）")} aria-label={t("描述（可选）")}/>
+            <Button type="primary" disabled={busy||!baseName.trim()} onClick={()=>void createBase()}>
+              {t("创建知识库")}
+            </Button>
+          </div>
+          : <Typography.Text type="secondary">{t("当前角色只读，创建知识库需要 developer。")}</Typography.Text>}
 
-            <h3>{t("文档")}</h3>
-            <table className="table">
-              <thead><tr><th>{t("名称")}</th><th>{t("块数")}</th><th>{t("时间")}</th><th></th></tr></thead>
-              <tbody>
-                {shownDocuments.map(item=><tr key={item.id}
-                  className={focusedHere?.document.id===item.id?"search-match":undefined}>
-                  <td>{item.name}{focusedHere?.document.id===item.id &&
-                    <small className="muted search-excerpt">{t("搜索命中")} · {focusedHere.excerpt}</small>}</td>
-                  <td className="muted small">{item.chunk_count}</td>
-                  <td className="muted small">{time(item.created_at,language)}</td>
-                  <td className="actions">
-                    <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeDocument(item)}>{t("删除")}</button>
-                  </td>
-                </tr>)}
-              </tbody>
-            </table>
-            {!shownDocuments.length && <p className="muted">{loading ? t("加载中…") : t("该知识库还没有文档。")}</p>}
+        <Typography.Title level={5} style={{marginTop:18}}>{t("知识库")}</Typography.Title>
+        <List size="small" loading={loading} dataSource={shownBases}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}/>}}
+          renderItem={(base)=><List.Item
+            className={`base-item ${selectedId===base.id?"active":""}`}
+            onClick={()=>setSelectedId(base.id)}
+            actions={[<Button key="del" type="text" danger size="small"
+              disabled={!canWrite||busy}
+              onClick={(event)=>{ event.stopPropagation(); void removeBase(base); }}>{t("删除")}</Button>]}>
+            <List.Item.Meta title={base.name}
+              description={`${base.chunk_count} ${t("块 ·")} ${base.embedding_model}`}/>
+          </List.Item>}/>
+      </Card>
 
-            <h3>{t("检索")}</h3>
-            <form className="inline-form" onSubmit={runSearch}>
-              <input className="field" value={query} onChange={e=>setQuery(e.target.value)}
-                placeholder={t("例如 预算超支怎么办")} />
-              <button className="ghost" type="submit" disabled={busy || !query.trim()}>{t("搜索")}</button>
-            </form>
+      <Card size="small"
+        title={selected ? selected.name : t("选择知识库")}
+        extra={<Typography.Text type="secondary">{t("检索单位是块（chunk），不是整篇文档")}</Typography.Text>}>
+        {selected ? <>
+          <Typography.Title level={5}>{t("导入文档")}</Typography.Title>
+          {canWrite
+            ? <div className="stack">
+              <Input value={documentName} onChange={(event)=>setDocumentName(event.target.value)}
+                placeholder={t("文档名称")}/>
+              <Input.TextArea rows={6} value={documentContent}
+                onChange={(event)=>setDocumentContent(event.target.value)}
+                placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")}/>
+              <Button type="primary" disabled={busy||!documentName.trim()||!documentContent.trim()}
+                onClick={()=>void addDocument()}>{t("导入文档")}</Button>
+            </div>
+            : <Typography.Text type="secondary">{t("当前角色只读，导入文档需要 developer。")}</Typography.Text>}
+
+          {canWrite&&<div className="upload-row">
+            <Upload {...uploadProps}>
+              <Button icon={<UploadOutlined/>} loading={busy}>{t("上传文件")}</Button>
+            </Upload>
             <small className="muted">
-              {t("默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。")}
+              {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB")}
             </small>
+          </div>}
 
-            {hits.length>0 && <ul className="feed">
-              {hits.map((hit,index)=><li key={`${hit.document}-${hit.seq}-${index}`}>
-                <code>{hit.document} #{hit.seq}</code> <span className="muted small">score {hit.score}</span>
+          <Typography.Title level={5} style={{marginTop:18}}>{t("文档")}</Typography.Title>
+          <Table<KnowledgeDocument> rowKey="id" size="small" columns={columns}
+            dataSource={shownDocuments} loading={loading} pagination={false} scroll={{x:480}}
+            rowClassName={(item)=>focusedHere?.document.id===item.id?"search-match":""}
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该知识库还没有文档。")}/>}}/>
+
+          <Typography.Title level={5} style={{marginTop:18}}>{t("检索")}</Typography.Title>
+          <Input.Search value={query} allowClear
+            placeholder={t("例如 预算超支怎么办")}
+            enterButton={t("搜索")} loading={busy}
+            onChange={(event)=>setQuery(event.target.value)}
+            onSearch={()=>void runSearch()}/>
+          <Typography.Paragraph type="secondary" style={{marginTop:8}}>
+            {t("默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。")}
+          </Typography.Paragraph>
+
+          {hits.length>0&&<List size="small" dataSource={hits} header={<Typography.Text strong>{t("命中")}</Typography.Text>}
+            renderItem={(hit,index)=><List.Item key={`${hit.document}-${hit.seq}-${index}`}>
+              <div>
+                <Space size={8}>
+                  <Typography.Text code>{hit.document} #{hit.seq}</Typography.Text>
+                  <Typography.Text type="secondary">score {hit.score}</Typography.Text>
+                </Space>
                 <pre className="payload">{hit.text}</pre>
-              </li>)}
-            </ul>}
-            {searched && !hits.length && <p className="muted">{t("没有命中任何块。")}</p>}
-          </>
-          : <p className="muted">{t("从左侧选择一个知识库，导入文档并检索。")}</p>}
-      </div>
-    </section>
+              </div>
+            </List.Item>}/>}
+          {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
+        </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t("从左侧选择一个知识库，导入文档并检索。")}/>}
+      </Card>
+    </div>
   </div>;
 }

@@ -1,4 +1,4 @@
-import {useEffect} from "react";
+import {lazy,Suspense,useEffect} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes} from "react-router-dom";
 import {Spin} from "antd";
 import {usePreferences} from "./preferences/Preferences";
@@ -7,13 +7,20 @@ import {useUi} from "./stores/ui";
 import {useWorkspace} from "./stores/workspace";
 import {useChat} from "./stores/chat";
 import {WorkspaceShell} from "./layout/WorkspaceShell";
-import {LoginPage} from "./pages/LoginPage";
-import {ChatPage} from "./pages/ChatPage";
-import {SearchPage} from "./pages/SearchPage";
-import {
-  ApprovalsPage, ArtifactsPage, CronPage, KnowledgePage, MemoryPage, OrgPage, RunsPage,
-  SkillsPage, ToolsPage, UsagePage,
-} from "./pages/WorkspacePages";
+
+const LoginPage=lazy(()=>import("./pages/LoginPage").then((module)=>({default:module.LoginPage})));
+const ChatPage=lazy(()=>import("./pages/ChatPage").then((module)=>({default:module.ChatPage})));
+const SearchPage=lazy(()=>import("./pages/SearchPage").then((module)=>({default:module.SearchPage})));
+const SkillsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.SkillsPage})));
+const ToolsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ToolsPage})));
+const RunsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.RunsPage})));
+const CronPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.CronPage})));
+const ApprovalsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ApprovalsPage})));
+const UsagePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.UsagePage})));
+const OrgPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.OrgPage})));
+const MemoryPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.MemoryPage})));
+const KnowledgePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.KnowledgePage})));
+const ArtifactsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ArtifactsPage})));
 
 /** 需要登录的壳：先取身份，再取 Agent 列表，失败按 401 送回登录页。 */
 function ProtectedLayout() {
@@ -59,25 +66,27 @@ function AppRoutes() {
   },[apiKey]);
 
   return <>
-    <Routes>
-      <Route path="/login" element={<LoginPage/>}/>
-      <Route element={<ProtectedLayout/>}>
-        <Route index element={<Navigate to="/chat" replace/>}/>
-        <Route path="chat" element={<ChatPage/>}/>
-        <Route path="search" element={<SearchPage/>}/>
-        <Route path="knowledge" element={<KnowledgePage/>}/>
-        <Route path="skills" element={<SkillsPage/>}/>
-        <Route path="memory" element={<MemoryPage/>}/>
-        <Route path="artifacts" element={<ArtifactsPage/>}/>
-        <Route path="tools" element={<ToolsPage/>}/>
-        <Route path="runs" element={<RunsPage/>}/>
-        <Route path="cron" element={<CronPage/>}/>
-        <Route path="approvals" element={<ApprovalsPage/>}/>
-        <Route path="usage" element={<UsagePage/>}/>
-        <Route path="org" element={<OrgPage/>}/>
-        <Route path="*" element={<Navigate to="/chat" replace/>}/>
-      </Route>
-    </Routes>
+    <Suspense fallback={<div className="boot"><Spin size="large"/></div>}>
+      <Routes>
+        <Route path="/login" element={<LoginPage/>}/>
+        <Route element={<ProtectedLayout/>}>
+          <Route index element={<Navigate to="/chat" replace/>}/>
+          <Route path="chat" element={<ChatPage/>}/>
+          <Route path="search" element={<SearchPage/>}/>
+          <Route path="knowledge" element={<KnowledgePage/>}/>
+          <Route path="skills" element={<SkillsPage/>}/>
+          <Route path="memory" element={<MemoryPage/>}/>
+          <Route path="artifacts" element={<ArtifactsPage/>}/>
+          <Route path="tools" element={<ToolsPage/>}/>
+          <Route path="runs" element={<RunsPage/>}/>
+          <Route path="cron" element={<CronPage/>}/>
+          <Route path="approvals" element={<ApprovalsPage/>}/>
+          <Route path="usage" element={<UsagePage/>}/>
+          <Route path="org" element={<OrgPage/>}/>
+          <Route path="*" element={<Navigate to="/chat" replace/>}/>
+        </Route>
+      </Routes>
+    </Suspense>
     {notice&&<div className="notice" role="status">
       <b>{t("提示")}</b>
       <span>{notice}</span>

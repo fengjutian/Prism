@@ -81,7 +81,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   return <div className="shell workspace">
     {!compact&&<aside className="sidebar">{sidebar}</aside>}
     <Drawer placement="left" width={280} open={compact&&drawerOpen} onClose={()=>setDrawerOpen(false)}
-      title="Agent Platform" styles={{body:{padding:12,display:"flex",flexDirection:"column",gap:18}}}>
+      styles={{body:{padding:12,display:"flex",flexDirection:"column",gap:18}}}>
       {sidebar}
     </Drawer>
     <main className="workspace-main">

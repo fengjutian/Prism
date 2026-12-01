@@ -92,7 +92,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
 
       <Card size="small" title={`${t("长期记忆")} · ${shown.length}`}>
         <Table<MemoryRow> rowKey="id" size="small" columns={columns} dataSource={shown}
-          loading={loading} pagination={false}
+          loading={loading} pagination={false} scroll={{x:520}}
           rowClassName={(item)=>focused?.id===item.id?"search-match":""}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有记忆。")}/>}}/>
         {me?.permissions.includes("write:agents")&&

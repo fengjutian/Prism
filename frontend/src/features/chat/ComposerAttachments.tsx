@@ -1,9 +1,12 @@
 import {useEffect,useId,useRef,useState} from "react";
+import {Button, Typography, Upload} from "antd";
+import type {UploadProps} from "antd";
+import {PaperClipOutlined} from "@ant-design/icons";
 import {usePreferences} from "../../preferences/Preferences";
 
-const IMAGE_SUFFIXES = new Set([".png",".jpg",".jpeg",".webp"]);
-const DOCUMENT_SUFFIXES = ".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";
-const ALL_SUFFIXES = [DOCUMENT_SUFFIXES,...IMAGE_SUFFIXES].join(",");
+const IMAGE_SUFFIXES=new Set([".png",".jpg",".jpeg",".webp"]);
+const DOCUMENT_SUFFIXES=".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";
+const ALL_SUFFIXES=[DOCUMENT_SUFFIXES,...IMAGE_SUFFIXES].join(",");
 const suffixes=new Set(ALL_SUFFIXES.split(","));
 const MAX_FILES=3;
 const MAX_BYTES=1024*1024;
@@ -15,7 +18,7 @@ function ImageThumbnail({file}:{file:File}) {
     setUrl(preview);
     return ()=>URL.revokeObjectURL(preview);
   },[file]);
-  return url ? <img className="attachment-thumbnail" src={url} alt="" /> : null;
+  return url ? <img className="attachment-thumbnail" src={url} alt=""/> : null;
 }
 
 function suffix(name:string) {
@@ -28,18 +31,19 @@ export function ComposerAttachments({files,disabled,supportsImages,onChange,onEr
   onChange:(files:File[])=>void;onError:(message:string)=>void;
 }) {
   const {t,language}=usePreferences();
-  const input=useRef<HTMLInputElement>(null);
   const hintId=useId();
   const size=new Intl.NumberFormat(language,{maximumFractionDigits:1});
+  // antd Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
+  const pending=useRef<File[]>([]);
 
   function addFiles(next:File[]) {
-    if(!next.length || disabled) return;
+    if(!next.length||disabled) return;
     if(next.length+files.length>MAX_FILES) {
       onError(t("最多添加 3 个附件。"));
       return;
     }
     for(const file of next) {
-      if(!supportsImages && IMAGE_SUFFIXES.has(suffix(file.name))) {
+      if(!supportsImages&&IMAGE_SUFFIXES.has(suffix(file.name))) {
         onError(t("当前模型未启用图片输入。"));
         return;
       }
@@ -47,7 +51,7 @@ export function ComposerAttachments({files,disabled,supportsImages,onChange,onEr
         onError(t("不支持此附件类型：{0}",file.name));
         return;
       }
-      if(!file.size || file.size>MAX_BYTES) {
+      if(!file.size||file.size>MAX_BYTES) {
         onError(t("附件不能为空，且单个文件不能超过 1 MiB。"));
         return;
       }
@@ -55,26 +59,39 @@ export function ComposerAttachments({files,disabled,supportsImages,onChange,onEr
     onChange([...files,...next]);
   }
 
+  const uploadProps:UploadProps={
+    multiple:true,
+    showUploadList:false,
+    accept:supportsImages?ALL_SUFFIXES:DOCUMENT_SUFFIXES,
+    disabled:disabled||files.length>=MAX_FILES,
+    beforeUpload:(file)=>{
+      pending.current.push(file as File);
+      window.setTimeout(()=>{
+        const batch=pending.current;
+        pending.current=[];
+        addFiles(batch);
+      },0);
+      return false;
+    },
+  };
+
   return <section className="composer-attachments" aria-label={t("附件")}>
-    {files.length>0 && <ul>
+    {files.length>0&&<ul>
       {files.map((file,index)=><li key={`${index}-${file.name}`}>
-        {IMAGE_SUFFIXES.has(suffix(file.name)) && <ImageThumbnail file={file}/>}
+        {IMAGE_SUFFIXES.has(suffix(file.name))&&<ImageThumbnail file={file}/>}
         <span>{file.name} · {size.format(file.size/1024)} KiB</span>
-        <button className="ghost" type="button" disabled={disabled}
+        <Button type="text" size="small" disabled={disabled}
           aria-label={t("移除附件 {0}",file.name)}
-          onClick={()=>onChange(files.filter((_,i)=>i!==index))}>×</button>
+          onClick={()=>onChange(files.filter((_,i)=>i!==index))}>×</Button>
       </li>)}
     </ul>}
-    <input hidden ref={input} type="file" multiple
-      accept={supportsImages?ALL_SUFFIXES:DOCUMENT_SUFFIXES} disabled={disabled}
-      onChange={event=>{
-        addFiles(Array.from(event.currentTarget.files ?? []));
-        event.currentTarget.value="";
-      }}/>
-    <button className="ghost" type="button" disabled={disabled || files.length>=MAX_FILES}
-      aria-describedby={hintId} onClick={()=>input.current?.click()}>{t("添加附件")}</button>
-    <small className="attachment-hint" id={hintId}>
+    <Upload {...uploadProps}>
+      <Button type="text" size="small" icon={<PaperClipOutlined/>}
+        disabled={disabled||files.length>=MAX_FILES}
+        aria-describedby={hintId}>{t("添加附件")}</Button>
+    </Upload>
+    <Typography.Text type="secondary" className="attachment-hint" id={hintId}>
       {t(supportsImages?"支持文档和图片":"仅支持文档")}
-    </small>
+    </Typography.Text>
   </section>;
 }
