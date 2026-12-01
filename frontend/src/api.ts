@@ -15,10 +15,11 @@ export interface ImportedSkill {
 }
 
 export interface SearchHit {
- kind:"agent"|"conversation"|"message";
+ kind:"agent"|"conversation"|"message"|"memory"|"document";
  id:string;
- agent_id:string;
+ agent_id:string|null;
  conversation_id:string|null;
+ knowledge_base_id:string|null;
  title:string;
  excerpt:string;
 }
@@ -124,6 +125,7 @@ export const api={
  removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}),
 
  memories:(q?:string)=>request<Page<Memory>>(`/memories${q?`?q=${encodeURIComponent(q)}`:""}`),
+ memory:(id:string)=>request<Memory>(`/memories/${encodeURIComponent(id)}`),
  createMemory:(data:{content:string;tags?:string[];agent_id?:string})=>
   request<Memory>("/memories",{method:"POST",body:JSON.stringify(data)}),
  deleteMemory:(id:string)=>request<void>(`/memories/${id}`,{method:"DELETE"}),
@@ -141,10 +143,14 @@ export const api={
  runCronJobNow:(id:string)=>request<CronJob>(`/cron/${id}/run-now`,{method:"POST"}),
 
  knowledgeBases:()=>request<Page<KnowledgeBase>>("/knowledge-bases"),
+ knowledgeBase:(id:string)=>request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
  createKnowledgeBase:(data:{name:string;description?:string})=>
   request<KnowledgeBase>("/knowledge-bases",{method:"POST",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
  knowledgeDocuments:(baseId:string)=>request<Page<KnowledgeDocument>>(`/knowledge-bases/${baseId}/documents`),
+ knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
+ ),
  uploadKnowledgeDocument:async (baseId:string,file:File)=>{
   const key = keyStore.get();
   const body = new FormData();

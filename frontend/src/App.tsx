@@ -11,10 +11,10 @@ import {ApprovalPanel} from "./features/approvals/ApprovalPanel";
 import {MemoryPanel} from "./features/memory/MemoryPanel";
 import {SkillsPanel} from "./features/skills/SkillsPanel";
 import {SearchPanel} from "./features/search/SearchPanel";
-import {KnowledgePanel} from "./features/knowledge/KnowledgePanel";
+import {KnowledgePanel,type DocumentFocus} from "./features/knowledge/KnowledgePanel";
 import {UsagePanel} from "./features/usage/UsagePanel";
 import {ArtifactPanel} from "./features/artifact-center/ArtifactPanel";
-import type {Agent,Conversation,Me,Message} from "./types";
+import type {Agent,Conversation,Me,Memory,Message} from "./types";
 
 import {WorkspaceShell,type View} from "./layout/WorkspaceShell";
 
@@ -29,6 +29,8 @@ export default function App(){
  const [conversations,setConversations]=useState<Conversation[]>([]);
  const [conversation,setConversation]=useState<Conversation|null>(null);
  const [messages,setMessages]=useState<Message[]>([]);
+ const [memoryFocus,setMemoryFocus]=useState<Memory|null>(null);
+ const [documentFocus,setDocumentFocus]=useState<DocumentFocus|null>(null);
  const [input,setInput]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -46,6 +48,8 @@ export default function App(){
    keyStore.set("");
    setApiKey("");
    setMe(null);
+   setMemoryFocus(null);
+   setDocumentFocus(null);
    setError(t("API Key 无效或已停用，请重新输入。"));
    return;
   }
@@ -99,6 +103,25 @@ export default function App(){
  },[agent?.id,handleError,openConversation]);
 
  async function openSearchResult(hit:SearchHit){
+  const key=keyStore.get();
+  if(hit.kind==="memory"){
+   const memory=await api.memory(hit.id);
+   if(key!==keyStore.get()) return;
+   setMemoryFocus(memory);
+   setView("memory");
+   return;
+  }
+  if(hit.kind==="document"&&hit.knowledge_base_id){
+   const [base,document]=await Promise.all([
+    api.knowledgeBase(hit.knowledge_base_id),
+    api.knowledgeDocument(hit.knowledge_base_id,hit.id),
+   ]);
+   if(key!==keyStore.get()) return;
+   setDocumentFocus({base,document,excerpt:hit.excerpt});
+   setView("knowledge");
+   return;
+  }
+  if(!hit.agent_id) return;
   if(busy) throw new Error(t("请等当前回复结束后再打开搜索结果。"));
   const [targetAgent,targetConversation]=await Promise.all([
    api.agent(hit.agent_id),
@@ -241,6 +264,8 @@ export default function App(){
  }
 
  function signOut(){
+  setMemoryFocus(null);
+  setDocumentFocus(null);
   keyStore.set("");
   setApiKey("");
   setMe(null);
@@ -271,7 +296,10 @@ export default function App(){
  const activeAgent=agent;
  return <>
   <WorkspaceShell view={view} agents={agents} activeAgent={activeAgent} me={me}
-   onNavigate={setView} onAgentSelect={setAgent} onAgentCreate={addAgent} onSignOut={signOut}
+   onNavigate={next=>{
+    if(next!==view) {setMemoryFocus(null);setDocumentFocus(null);}
+    setView(next);
+   }} onAgentSelect={setAgent} onAgentCreate={addAgent} onSignOut={signOut}
    action={view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>{t("新建会话")}</button>}>
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
@@ -280,8 +308,8 @@ export default function App(){
    {view==="org"&&<OrganizationPanel me={me} onError={handleError} onRestored={refresh}/>}
           {view==="cron"&&<CronPanel agents={agents} onError={handleError}/>}
           {view==="approvals"&&<ApprovalPanel onError={handleError}/>}
-          {view==="memory"&&<MemoryPanel agents={agents} me={me} onError={handleError}/>}
-          {view==="knowledge"&&<KnowledgePanel me={me} onError={handleError}/>}
+          {view==="memory"&&<MemoryPanel agents={agents} me={me} onError={handleError} initialFocus={memoryFocus}/>}
+          {view==="knowledge"&&<KnowledgePanel me={me} onError={handleError} initialFocus={documentFocus}/>}
           {view==="skills"&&<SkillsPanel canImport={me?.permissions.includes("write:skills") ?? false}
             onError={handleError}/>}
           {view==="usage"&&<UsagePanel onError={handleError}/>}

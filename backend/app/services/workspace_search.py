@@ -1,20 +1,21 @@
 from typing import Literal
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Agent, Conversation, Message
+from app.models.entities import Agent, Conversation, KnowledgeDocument, Memory, Message
 
 _LIMIT = 12
 
 
 class SearchHit(BaseModel):
-    kind: Literal["agent", "conversation", "message"]
+    kind: Literal["agent", "conversation", "message", "memory", "document"]
     id: str
-    agent_id: str
+    agent_id: str | None = None
     conversation_id: str | None = None
-    title: str
+    knowledge_base_id: str | None = None
+    title: str = ""
     excerpt: str = ""
 
 
@@ -59,4 +60,41 @@ def search_workspace(db: Session, query: str) -> list[SearchHit]:
         )
         for mid, content, cid, aid, title in messages
     )
+    hits.extend(_search_memory(db, query))
+    hits.extend(_search_documents(db, query))
     return hits
+
+
+def _search_memory(db: Session, query: str) -> list[SearchHit]:
+    rows = db.execute(
+        select(Memory.id, Memory.agent_id, Memory.content)
+        .where(Memory.content.icontains(query, autoescape=True))
+        .order_by(Memory.created_at.desc(), Memory.id)
+        .limit(_LIMIT)
+    )
+    return [
+        SearchHit(kind="memory", id=mid, agent_id=aid, excerpt=_excerpt(content, query))
+        for mid, aid, content in rows
+    ]
+
+
+def _search_documents(db: Session, query: str) -> list[SearchHit]:
+    rows = db.execute(
+        select(
+            KnowledgeDocument.id, KnowledgeDocument.knowledge_base_id,
+            KnowledgeDocument.name, KnowledgeDocument.content,
+        )
+        .where(or_(
+            KnowledgeDocument.name.icontains(query, autoescape=True),
+            KnowledgeDocument.content.icontains(query, autoescape=True),
+        ))
+        .order_by(KnowledgeDocument.created_at.desc(), KnowledgeDocument.id)
+        .limit(_LIMIT)
+    )
+    return [
+        SearchHit(
+            kind="document", id=did, knowledge_base_id=bid,
+            title=name, excerpt=_excerpt(content, query),
+        )
+        for did, bid, name, content in rows
+    ]

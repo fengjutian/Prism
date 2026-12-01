@@ -8,6 +8,8 @@ const groups = [
   {kind:"agent", label:"Agent"},
   {kind:"conversation", label:"会话"},
   {kind:"message", label:"消息"},
+  {kind:"memory", label:"长期记忆"},
+  {kind:"document", label:"知识库文档"},
 ] as const;
 
 export function SearchPanel({onOpen,onError}:{
@@ -40,7 +42,7 @@ export function SearchPanel({onOpen,onError}:{
 
   return <section className="search-page" aria-label={t("工作区搜索")}>
     <form className="chat search-form" onSubmit={search}>
-      <label htmlFor="workspace-search">{t("搜索 Agent、会话和消息")}</label>
+      <label htmlFor="workspace-search">{t("搜索 Agent、会话、消息、记忆和知识库文档")}</label>
       <div>
         <input id="workspace-search" className="field" type="search" value={query} maxLength={100}
           placeholder={t("输入至少 2 个字符")} onChange={event=>setQuery(event.target.value)}/>
@@ -58,7 +60,7 @@ export function SearchPanel({onOpen,onError}:{
           <h2>{t(group.label)}</h2>
           <ul>{hits.map(hit=><li key={hit.id}>
             <button type="button" disabled={opening || busy} onClick={()=>void open(hit)}>
-              <strong>{hit.title}</strong>
+              {hit.title && <strong>{hit.title}</strong>}
               {hit.excerpt && <span>{hit.excerpt}</span>}
             </button>
           </li>)}</ul>

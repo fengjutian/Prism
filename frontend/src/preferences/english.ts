@@ -1,6 +1,8 @@
 export const english = new Map<string,string>([
   ["工作区搜索","Workspace search"],
-  ["搜索 Agent、会话和消息","Search agents, conversations and messages"],
+  ["搜索 Agent、会话、消息、记忆和知识库文档","Search agents, conversations, messages, memories and documents"],
+  ["知识库文档","Knowledge documents"],
+  ["搜索命中","Search match"],
   ["输入至少 2 个字符","Enter at least 2 characters"],
   ["搜索中…","Searching…"],
   ["「{0}」的搜索结果","Results for “{0}”"],

@@ -63,6 +63,8 @@
 }
 
 .table td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.table .search-match { background: var(--accent-soft); }
+.search-excerpt { display: block; margin-top: 4px; max-width: 40ch; white-space: normal; overflow-wrap: anywhere; }
 
 .actions{display:flex;gap:6px;white-space:nowrap}
 

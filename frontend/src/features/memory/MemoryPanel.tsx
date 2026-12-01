@@ -5,7 +5,9 @@ import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
 import {MemoryTransfer} from "./MemoryTransfer";
 
-export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onError:(err:unknown)=>void}) {
+export function MemoryPanel({agents,me,onError,initialFocus}:{
+  agents:Agent[];me:Me|null;onError:(err:unknown)=>void;initialFocus:MemoryRow|null;
+}) {
   const {t,language}=usePreferences();
   const [items,setItems]=useState<MemoryRow[]>([]);
   const [content,setContent]=useState("");
@@ -13,6 +15,8 @@ export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErr
   const [query,setQuery]=useState("");
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
+  const [focused,setFocused]=useState(initialFocus);
+  const shown=focused ? [focused,...items.filter(item=>item.id!==focused.id)] : items;
 
   const reload = useCallback(async (q?:string) => {
     try { setItems((await api.memories(q)).items); }
@@ -36,7 +40,11 @@ export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErr
 
   async function remove(item:MemoryRow){
     setBusy(true);
-    try{ await api.deleteMemory(item.id); await reload(query||undefined); }
+    try{
+      await api.deleteMemory(item.id);
+      if(focused?.id===item.id) setFocused(null);
+      await reload(query||undefined);
+    }
     catch(err){onError(err);}
     finally{setBusy(false);}
   }
@@ -56,7 +64,10 @@ export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErr
       <h3>{t("检索")}</h3>
       <div className="inline-form">
         <input className="field" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("按关键词过滤")} />
-        <button className="ghost" type="button" onClick={()=>reload(query||undefined)} disabled={busy}>{t("搜索")}</button>
+        <button className="ghost" type="button" onClick={()=>{
+          setFocused(null);
+          void reload(query||undefined);
+        }} disabled={busy}>{t("搜索")}</button>
       </div>
       <p className="muted">
         {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
@@ -65,14 +76,14 @@ export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErr
 
     <section className="chat">
       <div className="chat-head">
-        <div><b>{t("长期记忆")}</b><small>{items.length} {t("条")}</small></div>
+        <div><b>{t("长期记忆")}</b><small>{shown.length} {t("条")}</small></div>
       </div>
       <div className="panel-body">
         <table className="table">
           <thead><tr><th>{t("内容")}</th><th>{t("范围")}</th><th>{t("时间")}</th><th></th></tr></thead>
           <tbody>
-            {items.map(item=><tr key={item.id}>
-              <td>{item.content}</td>
+            {shown.map(item=><tr key={item.id} className={focused?.id===item.id?"search-match":undefined}>
+              <td>{focused?.id===item.id && <small className="muted">{t("搜索命中")} · </small>}{item.content}</td>
               <td className="muted small">{item.agent_id ? "Agent" : t("租户")}</td>
               <td className="muted small">{time(item.created_at,language)}</td>
               <td className="actions">
@@ -81,7 +92,7 @@ export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErr
             </tr>)}
           </tbody>
         </table>
-        {!items.length && <p className="muted">{loading ? t("加载中…") : t("还没有记忆。")}</p>}
+        {!shown.length && <p className="muted">{loading ? t("加载中…") : t("还没有记忆。")}</p>}
         {me?.permissions.includes("write:agents") &&
           <MemoryTransfer agents={agents} onError={onError} onImported={()=>reload(query||undefined)}/>}
       </div>

@@ -4,10 +4,19 @@ import {api} from "../../api";
 import type {Agent,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 
-export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}) {
+export interface DocumentFocus {
+  base: KnowledgeBase;
+  document: KnowledgeDocument;
+  excerpt: string;
+}
+
+export function KnowledgePanel({me,onError,initialFocus}:{
+  me:Me|null;onError:(err:unknown)=>void;initialFocus:DocumentFocus|null;
+}) {
   const {t,language}=usePreferences();
   const [bases,setBases]=useState<KnowledgeBase[]>([]);
-  const [selectedId,setSelectedId]=useState("");
+  const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
+  const [focused,setFocused]=useState(initialFocus);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
   const [baseName,setBaseName]=useState("");
@@ -21,7 +30,14 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
 
   // 知识库的写权限与 Agent 同一档（后端用 write:agents 校验）
   const canWrite = me?.permissions.includes("write:agents") ?? false;
-  const selected = bases.find(item=>item.id===selectedId) ?? null;
+  const shownBases=focused && !bases.some(base=>base.id===focused.base.id)
+    ? [focused.base,...bases] : bases;
+  const selected=shownBases.find(item=>item.id===selectedId) ?? null;
+  const focusedHere=focused?.base.id===selectedId ? focused : null;
+  const currentDocuments=documents.filter(item=>item.knowledge_base_id===selectedId);
+  const shownDocuments=focusedHere
+    ? [focusedHere.document,...currentDocuments.filter(item=>item.id!==focusedHere.document.id)]
+    : currentDocuments;
 
   const reloadBases = useCallback(async () => {
     try { setBases((await api.knowledgeBases()).items); }
@@ -55,6 +71,7 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
     setBusy(true);
     try {
       await api.deleteKnowledgeBase(base.id);
+      if(focused?.base.id===base.id) setFocused(null);
       if(selectedId===base.id) setSelectedId("");
       await reloadBases();
     } catch(err) { onError(err); }
@@ -90,6 +107,7 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
     setBusy(true);
     try {
       await api.deleteKnowledgeDocument(selectedId, document.id);
+      if(focused?.document.id===document.id) setFocused(null);
       await reloadDocuments(selectedId);
       await reloadBases();
     } catch(err) { onError(err); }
@@ -122,14 +140,14 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
         : <p className="muted">{t("当前角色只读，创建知识库需要 developer。")}</p>}
 
       <h3>{t("知识库")}</h3>
-      {bases.map(base=><div key={base.id} className="row">
+      {shownBases.map(base=><div key={base.id} className="row">
         <button className={`base-pick ${selectedId===base.id?"active":""}`} onClick={()=>setSelectedId(base.id)}>
           <b>{base.name}</b>
           <small className="muted">{base.chunk_count} {t("块 ·")} {base.embedding_model}</small>
         </button>
         <button className="ghost" disabled={!canWrite || busy} onClick={()=>removeBase(base)}>{t("删除")}</button>
       </div>)}
-      {!bases.length && <p className="muted">{loading ? t("加载中…") : t("还没有知识库。")}</p>}
+      {!shownBases.length && <p className="muted">{loading ? t("加载中…") : t("还没有知识库。")}</p>}
     </section>
 
     <section className="chat">
@@ -171,8 +189,10 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
             <table className="table">
               <thead><tr><th>{t("名称")}</th><th>{t("块数")}</th><th>{t("时间")}</th><th></th></tr></thead>
               <tbody>
-                {documents.map(item=><tr key={item.id}>
-                  <td>{item.name}</td>
+                {shownDocuments.map(item=><tr key={item.id}
+                  className={focusedHere?.document.id===item.id?"search-match":undefined}>
+                  <td>{item.name}{focusedHere?.document.id===item.id &&
+                    <small className="muted search-excerpt">{t("搜索命中")} · {focusedHere.excerpt}</small>}</td>
                   <td className="muted small">{item.chunk_count}</td>
                   <td className="muted small">{time(item.created_at,language)}</td>
                   <td className="actions">
@@ -181,7 +201,7 @@ export function KnowledgePanel({me,onError}:{me:Me|null;onError:(err:unknown)=>v
                 </tr>)}
               </tbody>
             </table>
-            {!documents.length && <p className="muted">{loading ? t("加载中…") : t("该知识库还没有文档。")}</p>}
+            {!shownDocuments.length && <p className="muted">{loading ? t("加载中…") : t("该知识库还没有文档。")}</p>}
 
             <h3>{t("检索")}</h3>
             <form className="inline-form" onSubmit={runSearch}>

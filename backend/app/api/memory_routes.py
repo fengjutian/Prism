@@ -163,6 +163,15 @@ def list_memories(
     return Page[MemoryRead](items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/memories/{memory_id}", response_model=MemoryRead, responses=_ERRORS)
+def get_memory(
+    memory_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, Memory, memory_id, "Memory")
+
+
 @router.delete("/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS)
 def delete_memory(
     memory_id: str,

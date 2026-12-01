@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import KnowledgeBase, KnowledgeDocument
@@ -86,6 +87,15 @@ def list_knowledge_bases(
         .offset(offset)
     ).all()
     return Page[KnowledgeBaseRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
+def get_knowledge_base(
+    base_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
 
 
 @router.patch("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
@@ -200,6 +210,23 @@ def list_documents(
         .offset(offset)
     ).all()
     return Page[KnowledgeDocumentRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/documents/{document_id}",
+    response_model=KnowledgeDocumentRead,
+    responses=_ERRORS,
+)
+def get_document(
+    base_id: str,
+    document_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
+    if document.knowledge_base_id != base_id:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+    return document
 
 
 @router.delete(
