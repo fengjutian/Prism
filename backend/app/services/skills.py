@@ -64,10 +64,23 @@ def compose_system_prompt(db: Session, agent: Agent) -> tuple[str, list[str]]:
 
     返回 (system_prompt, 实际生效的技能名)。
     """
+    prompt, applied, _ = compose_system_prompt_parts(db, agent)
+    return prompt, applied
+
+
+def compose_system_prompt_parts(db: Session, agent: Agent) -> tuple[str, list[str], int]:
+    """拼 system prompt，并额外报出**技能部分**的字符数。
+
+    返回 (system_prompt, 实际生效的技能名, 技能部分的字符数)。
+
+    技能部分的字符数用于上下文占用分解——要回答「system 里的空间被谁吃了」，
+    光看 system 总长没用：Agent 提示词、技能、模式提示、记忆、摘要
+    挤在同一条消息里，必须分开量。
+    """
     base = agent.system_prompt or ""
     names = list(agent.skill_names or [])
     if not names:
-        return base, []
+        return base, [], 0
 
     skills = {
         skill.name: skill
@@ -104,5 +117,6 @@ def compose_system_prompt(db: Session, agent: Agent) -> tuple[str, list[str]]:
         used += len(block)
 
     if not sections:
-        return base, []
-    return f"{base}\n\n" + "\n".join(sections), applied
+        return base, [], 0
+    skills_text = "\n".join(sections)
+    return f"{base}\n\n" + skills_text, applied, len(skills_text)

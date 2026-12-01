@@ -44,6 +44,10 @@ def _bucket_read(item: usage.UsageBucket) -> UsageBucketRead:
         answer_chars=item.answer_chars,
         errors=item.errors,
         avg_duration_ms=item.avg_duration_ms,
+        prompt_tokens=item.prompt_tokens,
+        completion_tokens=item.completion_tokens,
+        runs_with_usage=item.runs_with_usage,
+        usage_coverage=item.usage_coverage,
     )
 
 
@@ -67,6 +71,10 @@ def overview(
         answer_chars=total.answer_chars,
         errors=total.errors,
         avg_duration_ms=total.avg_duration_ms,
+        prompt_tokens=total.prompt_tokens,
+        completion_tokens=total.completion_tokens,
+        runs_with_usage=total.runs_with_usage,
+        usage_coverage=total.usage_coverage,
         agents=agents,
         models=models,
         tools=tools,

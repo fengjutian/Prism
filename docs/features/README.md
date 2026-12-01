@@ -20,13 +20,26 @@
 | 产物中心 | ✅ 已实现 | [artifact-center.md](artifact-center.md) | `a05a5bf` |
 | 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | `ebe05ea` |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
-| 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | 本次提交 |
-| 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | 本次提交 |
+| 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
+| 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现 | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
-| 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | 本次提交 |
-| Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | 合并 `f8efd96` 后回填 |
-| 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | 合并 `f8efd96` 后回填 |
-| 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | 合并 `f8efd96` 后回填 |
+| 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |
+| Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
+| 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
+| 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
+| 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
+| 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `b4b3fb1` |
+| 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | 本次提交 |
+| 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `a5fb73c` |
+| 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](executor-streaming-logs.md) | `f25e2c1` |
+| 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `c791b3c` |
+| 工作区搜索 | ✅ 已实现 | [workspace-search.md](workspace-search.md) | `4669682` |
+| 聊天附件 | ✅ 已实现 | [chat-attachments.md](chat-attachments.md) | `94d7d09` |
+| 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](chat-slash-commands.md) | `f280186` |
+| Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](office-knowledge-import.md) | `48c7bdf` |
+| 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
+| 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
+| 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -46,10 +59,17 @@
 | 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/cron_routes.py` |
 | 人工审批 | 工具挂起、批准/拒绝、检查点续跑 | `services/approvals.py`、`tool_gateway.py`、`api/approval_routes.py` |
 | 上下文压缩 | 历史摘要替代整条丢弃、增量摘要 | `services/summarizer.py`、`agent_runtime.py`、`context.py` |
+| 上下文占用分解 | 分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记 | `services/context.py` `build_breakdown` |
+| 上下文超预算裁剪 | 工具循环请求前裁回预算内，工具调用与结果成对处理 | `services/context.py` `trim_to_budget`、`agent_runtime.py` `_trim_context` |
 | 长期记忆 | 词法召回、按需注入、会话提炼 | `services/memory.py`、`api/memory_routes.py` |
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/subagents.py`、`tool_gateway.py` |
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge_base/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/features/knowledge/KnowledgePanel.tsx` |
-| 用量报表 | 总量、时间序列、维度分解、前端界面 | `services/usage_reporting/usage.py`、`api/usage_routes.py` |
+| 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖率、前端界面 | `services/usage_reporting/usage.py`、`api/usage_routes.py` |
+| 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
+| 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/workspace_search.py`、`api/search_routes.py` |
+| 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
+| 聊天附件 | 上传解析成文本 → 注入上下文 → 落在会话历史里 | `services/chat_attachments.py`、`api/chat_attachment_upload.py` |
+| 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
@@ -69,8 +89,9 @@
 
 | 批次 | 功能 | 依赖 | 状态 |
 |---|---|---|---|
-| B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
-| B5 | 用量报表补 token 与金额口径（xlsx 导出已落地） | 模型价格表 | 未开始 |
+| V0.3 | Sandbox backend：Firecracker（trait + docker/gVisor 已落地，见 `rust-executor/src/sandbox.rs`） | 沙箱运行时 | 未开始 |
+| B4 | 平台超管与计费（跨租户管理员视图、金额口径、`CostRecord`） | 模型价格表 | 未开始 |
+| B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 模型价格表 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |

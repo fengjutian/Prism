@@ -92,10 +92,10 @@ Authorization: Bearer oak_xxxxxxxx
   `day` / `week` / `month`；**没有数据的时间桶也会出现**（补零），便于直接画折线。
 - `GET /usage/breakdown?days=30&dimension=agent`：按维度分解，
   `dimension` 为 `agent` / `model` / `tool`，按用量降序返回。
-- `GET /usage/export.xlsx?days=30`：把当前窗口的用量报表导出成 xlsx 附件。
+- `GET /usage/export?days=30&bucket=day`：把当前窗口的用量时间序列导出成 xlsx 附件。
   返回 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，
   `Content-Disposition` 带 `attachment`；文件名只用 ASCII（非 ASCII 在部分客户端上会乱码）。
-  五张工作表：概览 / 时间序列 / Agent 分解 / 模型分解 / 工具分解。
+  工作簿一张表「用量趋势」，每行一个时间桶，列与时间序列接口一致。
   **口径与上面三个接口完全一致**（同一套聚合），导出的数必须与界面上的数对得上。
 
 口径：统计的是**运行次数、字符数与 token 数**。token 只统计模型**上报过**的运行，
@@ -254,19 +254,19 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
   `mode` 是**本轮**覆盖，不改写会话上的模式。
   `attachment_ids` 最多 8 个；附件正文会拼在 `content` 前面一起进上下文。
 
-### 全局搜索
+### 工作区搜索
 
-- `GET /search?q=<关键词>&scope=all&limit=20`：跨会话、消息、Agent、工具、知识库检索。
-  - `scope`：`all` / `messages` / `conversations` / `agents` / `tools` / `knowledge`；
-  - 关键词至少 2 个字符（1 个字符会扫全表却找不到什么），最多 200；
-  - `limit` 取值 1..100；
-  - 返回 `{ query, hits, total, truncated, limit }`，`hits` 里每项是
-    `{ kind, id, title, snippet, conversation_id, agent_id, knowledge_base_id, created_at, score }`；
-  - `truncated=true` 表示**还有更多结果没显示**，不是"这就是全部"；
+- `GET /search?q=<关键词>`：在当前租户里查找 Agent、会话、消息、长期记忆、
+  知识库文档与产物元数据。
+  - 关键词至少 2 个字符（1 个字符会扫全表却找不到什么），最多 100；
+  - 返回**命中列表**，每项是
+    `{ kind, id, agent_id, conversation_id, knowledge_base_id, title, excerpt }`，
+    `kind` 为 `agent` / `conversation` / `message` / `memory` / `document` / `artifact`；
+  - 每一类最多返回 12 条；产物只匹配**元数据**（路径与生成工具名），不检索内容；
   - 只搜本租户的数据（ORM 层强制）。
 
 **关键词是子串匹配，不是语义检索**：搜「报错」找不到「exception」。
-详见 [global-search.md](features/global-search.md)。
+详见 [workspace-search.md](features/workspace-search.md)。
 
 ### 聊天附件
 
@@ -706,11 +706,14 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /runs/{run_id}/events`：事件流（按 `seq` 升序）。
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
-`tool.log`、`tool.result`、`run.completed`、`run.failed`。
+`tool.log.summary`、`tool.result`、`run.completed`、`run.failed`。
 
-`tool.log` 的 payload 是 `{ iteration, tool, stream, text }`：执行器日志行，
-`stream` 为 `stdout` / `stderr`。每次工具调用最多记前 50 行（实时流不限）。
-详见 [executor-stream-logs.md](features/executor-stream-logs.md)。
+执行器日志分两路：**实时流**里是 `tool.log` 帧
+（`{ tool, stream, text }`，`stream` 为 `stdout` / `stderr`，全文不截断）；
+**运行事件**里只留一条 `tool.log.summary`（`{ iteration, tool, chars }`）——
+增量文本不落库（一次执行可能有几十万行，全存会把库撑爆），
+重连方知道「有过这些输出」，但拿不回全文。
+详见 [executor-streaming-logs.md](features/executor-streaming-logs.md)。
 
 `run.started` 与每次 `model.request` 的 payload 里带一个 `context` 字段，
 是**上下文占用分解**（字符口径）：
