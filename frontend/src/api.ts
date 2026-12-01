@@ -65,6 +65,7 @@ export const api={
  sendMessage:(id:string,content:string)=>request<SendMessageResponse>(`/conversations/${id}/messages`,{method:"POST",body:JSON.stringify({content})}),
 
  me:()=>request<Me>("/me"),
+ discoverModels:()=>request<{models:string[]}>("/models/discovery"),
 
  tools:()=>request<Page<Tool>>("/tools"),
  createTool:(data:{name:string;description?:string;input_schema?:Record<string,unknown>;execution_type?:"builtin"|"mcp"|"executor";config?:Record<string,unknown>})=>

@@ -18,6 +18,7 @@ from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
+from app.api.model_routes import router as model_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.skill_routes import router as skill_router
@@ -132,6 +133,7 @@ else:
     )
     app.include_router(knowledge_upload_unavailable)
 app.include_router(usage_router)
+app.include_router(model_router)
 app.include_router(backup_router)
 app.include_router(channel_router)
 

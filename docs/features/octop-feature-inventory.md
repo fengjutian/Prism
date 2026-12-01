@@ -133,7 +133,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 多提供商适配 | `infra/agents/providers`（14 文件） | 🟡 只有 `OpenAICompatibleProvider` + Mock |
-| 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ❌ |
+| 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | 🟡 已支持 [OpenAI-compatible 目录探测](model-discovery.md)；未接入其他提供商或预设 |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | 🟡 已支持 [模型能力配置与三个推理适配器](model-reasoning.md)；无能力探测和界面调整 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
 | 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用已实现（见 [local-model-ollama.md](local-model-ollama.md)）；ONNX 推理与模型下载管理未做 |
@@ -216,8 +216,8 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 21 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（备份无前端）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）等 |
-| ❌ 没有 | 35 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
+| 🟡 部分 | 22 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（备份无前端）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）等 |
+| ❌ 没有 | 34 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、i18n、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

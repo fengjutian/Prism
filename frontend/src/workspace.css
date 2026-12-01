@@ -1,0 +1,74 @@
+.workspace .sidebar {
+  position: sticky;
+  top: 0;
+  width: 224px;
+  height: 100vh;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 22px 14px 16px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  padding-inline: 6px; white-space: nowrap;
+}
+.brand b {
+  display: grid; place-items: center; width: 33px; height: 33px;
+  border-radius: 9px; background: var(--accent); color: white;
+}
+.workspace-nav { display: grid; gap: 18px; }
+.nav-group { display: grid; gap: 3px; }
+.nav-label, .label {
+  color: var(--muted); font-size: 12px; font-weight: 600;
+  padding: 0 9px 5px;
+}
+.nav-group button, .agent {
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--ink); padding: 8px 10px; text-align: left;
+  white-space: nowrap;
+}
+.nav-group button:hover, .agent:hover { background: var(--subtle); }
+.nav-group button[aria-current], .agent.active {
+  color: var(--accent); background: var(--accent-soft); font-weight: 650;
+}
+.agent-list { min-width: 0; border-top: 1px solid var(--line); padding-top: 13px; }
+.label { display: flex; justify-content: space-between; align-items: center; }
+.label button {
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+  color: var(--accent); min-width: 26px; min-height: 26px;
+}
+.agent { display: flex; align-items: center; width: 100%; gap: 9px; }
+.agent i {
+  display: grid; place-items: center; flex: none;
+  width: 29px; height: 29px; border-radius: 7px;
+  font-style: normal; background: var(--accent-soft); color: var(--accent);
+}
+.agent span { min-width: 0; }
+.agent strong, .agent small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.agent small { font-size: 11px; color: var(--muted); }
+.sidebar footer { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line); }
+.workspace-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 78px; padding: 14px 24px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.workspace-header h1 { margin: 0; font-size: clamp(21px, 2vw, 28px); overflow-wrap: anywhere; }
+
+@media (max-width: 1024px) {
+  .workspace .sidebar {
+    position: static; width: 100%; height: auto; gap: 12px; padding: 12px 16px;
+    border-right: 0; border-bottom: 1px solid var(--line);
+  }
+  .workspace-nav { display: flex; gap: 12px; overflow-x: auto; padding: 4px; }
+  .nav-group { display: flex; align-items: center; gap: 4px; }
+  .nav-label { display: none; }
+  .agent-list { display: flex; align-items: center; overflow-x: auto; gap: 6px; padding: 8px 4px 4px; }
+  .agent-list .label { flex: none; gap: 6px; padding: 0; }
+  .agent { flex: none; width: auto; max-width: 185px; }
+  .sidebar footer { display: flex; gap: 10px; justify-content: space-between; padding-top: 8px; }
+  .workspace-header { min-height: 60px; padding: 12px 16px; }
+}

@@ -330,6 +330,31 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   </div>;
 }
 
+function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
+  const [models,setModels]=useState<string[]|null>(null);
+  const [checking,setChecking]=useState(false);
+
+  async function check(){
+    setChecking(true);
+    setModels(null);
+    try{setModels((await api.discoverModels()).models);}
+    catch(err){onError(err);}
+    finally{setChecking(false);}
+  }
+
+  return <div className="stack">
+    <h3>模型目录</h3>
+    <button className="ghost" onClick={check} disabled={checking}>
+      {checking?"检查中…":"测试连接并列出模型"}
+    </button>
+    {models && <p role="status">目录连接成功 · {models.length} 个模型</p>}
+    {models && models.length>0 && <details>
+      <summary>查看模型 ID</summary>
+      <ul>{models.map(model=><li key={model}><code>{model}</code></li>)}</ul>
+    </details>}
+  </div>;
+}
+
 export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}) {
   const [tenant,setTenant]=useState<Tenant|null>(null);
   const [members,setMembers]=useState<Membership[]>([]);
@@ -424,6 +449,7 @@ export function OrganizationPanel({me,onError}:{me:Me|null;onError:(err:unknown)
             <button className="primary" type="submit" disabled={busy || !newTenantId.trim()}>开通租户</button>
           </form>
         : <p className="muted">当前角色无权开通租户（需要 admin）。</p>}
+        {me?.permissions.includes("write:keys") && <ModelDiscoveryPanel onError={onError}/>}
     </section>
 
     <section className="chat">

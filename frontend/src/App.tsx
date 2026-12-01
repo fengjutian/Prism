@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
+import {ChatPanel} from "./ChatPanel";
 import {ApprovalPanel,ArtifactPanel,CronPanel,KnowledgePanel,MemoryPanel,RunsPanel,ToolsPanel,OrganizationPanel,UsagePanel} from "./panels";
 import type {Agent,Conversation,Me,Message} from "./types";
 
-type View = "chat" | "tools" | "runs" | "org" | "cron" | "approvals" | "memory" | "knowledge" | "usage" | "artifacts";
+import {WorkspaceShell,type View} from "./WorkspaceShell";
 
 export default function App(){
  const [apiKey,setApiKey]=useState(()=>keyStore.get());
@@ -211,54 +212,10 @@ export default function App(){
  }
 
  const activeAgent=agent;
- const title=view==="chat"
-  ? (activeAgent?.name ?? "欢迎使用 Agent Platform")
-  : view==="tools" ? "工具与策略"
-  : view==="runs" ? "运行与审计"
-  : view==="org" ? "组织与成员"
-  : view==="cron" ? "定时任务"
-  : view==="approvals" ? "人工审批"
-  : view==="memory" ? "长期记忆"
-  : view==="knowledge" ? "知识库"
-  : view==="usage" ? "用量"
- : "产物";
-
- return <div className="shell">
-  <aside className="sidebar">
-   <div className="brand"><b>A</b><span><strong>Agent Platform</strong><small>Enterprise Workspace</small></span></div>
-
-   <nav className="nav">
-    <button className={view==="chat"?"active":""} onClick={()=>setView("chat")}>对话</button>
-    <button className={view==="tools"?"active":""} onClick={()=>setView("tools")}>工具</button>
-    <button className={view==="runs"?"active":""} onClick={()=>setView("runs")}>运行</button>
-    <button className={view==="org"?"active":""} onClick={()=>setView("org")}>组织</button>
-          <button className={view==="cron"?"active":""} onClick={()=>setView("cron")}>定时</button>
-          <button className={view==="approvals"?"active":""} onClick={()=>setView("approvals")}>审批</button>
-          <button className={view==="memory"?"active":""} onClick={()=>setView("memory")}>记忆</button>
-          <button className={view==="knowledge"?"active":""} onClick={()=>setView("knowledge")}>知识库</button>
-          <button className={view==="usage"?"active":""} onClick={()=>setView("usage")}>用量</button>
-          <button className={view==="artifacts"?"active":""} onClick={()=>setView("artifacts")}>产物</button>
-   </nav>
-
-   <div className="label">AGENTS <button onClick={addAgent}>＋</button></div>
-   {agents.map(item=><button key={item.id} className={`agent ${activeAgent?.id===item.id?"active":""}`}
-    onClick={()=>{setAgent(item);setView("chat");}}>
-    <i>{item.name[0]?.toUpperCase()}</i>
-    <span><strong>{item.name}</strong><small>{item.model}</small></span>
-   </button>)}
-   {!agents.length&&<p className="muted">点击 + 创建第一个 Agent</p>}
-
-   <footer>
-    <span className="role-badge">{me?`${me.role} · ${me.name}`:"—"}</span>
-    <button className="link" onClick={signOut}>切换 API Key</button>
-   </footer>
-  </aside>
-
-  <main>
-   <header>
-    <div><small>WORKSPACE / {view.toUpperCase()}</small><h1>{title}</h1></div>
-    {view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>新建会话</button>}
-   </header>
+ return <>
+  <WorkspaceShell view={view} agents={agents} activeAgent={activeAgent} me={me}
+   onNavigate={setView} onAgentSelect={setAgent} onAgentCreate={addAgent} onSignOut={signOut}
+   action={view==="chat"&&activeAgent&&<button className="primary" onClick={addConversation}>新建会话</button>}>
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
@@ -270,60 +227,13 @@ export default function App(){
           {view==="usage"&&<UsagePanel onError={handleError}/>}
           {view==="artifacts"&&<ArtifactPanel onError={handleError}/>}
 
-   {view==="chat"&&<div className="layout">
-    <section className="sessions">
-     <h3>会话</h3>
-     <p className="muted">选择会话开始协作</p>
-     {conversations.map(item=><button key={item.id} className={`session ${conversation?.id===item.id?"active":""}`}
-      onClick={()=>openConversation(item)}>◷　{item.title}</button>)}
-    </section>
-    <section className="chat">
-     {!conversation
-      ? <div className="welcome">
-         <div>✳</div>
-         <h2>让 Agent 开始工作</h2>
-         <p>创建或选择会话，然后输入第一个任务。</p>
-         {activeAgent&&<button className="primary" onClick={addConversation}>创建会话</button>}
-        </div>
-      : <>
-         <div className="chat-head">
-          <div><b>{conversation.title}</b><small>{activeAgent?.name} · {activeAgent?.model}</small></div>
-          <button className="ghost" onClick={forkCurrent} title="复制整个会话到新分支">分叉</button>
-          <div className="mode-switch" title="Ask 只读问答 · Plan 先出计划 · Craft 直接执行">
-           {(["ask","plan","craft"] as const).map(item=>(
-            <button key={item} className={conversation.mode===item?"active":""}
-             onClick={()=>changeMode(item)}>{item}</button>
-           ))}
-          </div>
-         </div>
-         <div className="messages">
-          {messages.map(item=><div key={item.id} className={`message ${item.role}`}>
-           <label>{item.role==="user"?"YOU":"AGENT"}</label>
-           <p>{item.content}</p>
-          </div>)}
-          {busy&&<>
-           <div className="message user"><label>YOU</label><p>{pendingText}</p></div>
-           <div className="message assistant">
-            <label>AGENT</label>
-            <p>{streamText||"…"}</p>
-            {streamTools.length>0&&<small className="muted">工具：{streamTools.join(" → ")}</small>}
-           </div>
-          </>}
-         </div>
-         <div className="composer">
-          <textarea value={input} onChange={e=>setInput(e.target.value)}
-           onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}
-           placeholder="描述你希望 Agent 完成的任务…"/>
-          <div>
-           <small>Enter 发送 · Shift + Enter 换行</small>
-           <button className="primary" disabled={busy||!input.trim()} onClick={send}>{busy?"处理中…":"发送 ↑"}</button>
-          </div>
-         </div>
-        </>
-     }
-    </section>
-   </div>}
-  </main>
+   {view==="chat"&&<ChatPanel
+    activeAgent={activeAgent} conversations={conversations} conversation={conversation}
+    messages={messages} input={input} busy={busy} pendingText={pendingText}
+    streamText={streamText} streamTools={streamTools} addConversation={addConversation}
+    openConversation={openConversation} forkCurrent={forkCurrent} changeMode={changeMode}
+    setInput={setInput} send={send}/>}
+  </WorkspaceShell>
 
   {notice&&<div className="notice" role="status">
    <b>提示</b>
@@ -335,5 +245,5 @@ export default function App(){
    <span>{error}</span>
    <button className="link" onClick={()=>setError("")} aria-label="关闭">×</button>
   </div>}
- </div>;
+ </>;
 }

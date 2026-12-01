@@ -1,29 +1,8 @@
-/* 工具面板与运行面板所需的样式，叠加在 style.css 之上。 */
-
-/* 导航项会变多（对话/工具/运行/组织/定时/审批/记忆/知识库），
-   允许换行而不是把每个标签压成竖排。 */
-.nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 6px 18px}
-
-.nav button{
- flex:0 1 auto;
- min-width:44px;
- white-space:nowrap;
- background:transparent;
- border:1px solid #243147;
- color:#8290a5;
- border-radius:7px;
- padding:7px 10px;
- font-size:11px;
- cursor:pointer;
-}
-
-.nav button.active{background:#1b2b45;border-color:#31496d;color:#dce5f3}
-
-.panel-layout{padding:20px;align-items:start}
+.panel-layout{align-items:start}
 
 .panel-body{padding:16px 20px;overflow:auto}
 
-.panel-body h3{margin:18px 0 8px;font-size:11px;letter-spacing:1px;color:#8290a5}
+.panel-body h3{margin:18px 0 8px;font-size:13px;letter-spacing:1px;color:var(--muted)}
 
 .stack{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
 
@@ -31,17 +10,17 @@
  width:100%;
  padding:8px 10px;
  border-radius:7px;
- border:1px solid #31496d;
- background:#0d1522;
- color:#e7edf7;
+ border:1px solid var(--line);
+ background:var(--surface);
+ color:var(--ink);
  font-size:12px;
 }
 
-.field:focus{outline:none;border-color:#6689f7}
+.field:focus{outline:none;border-color:var(--accent)}
 
 .mono{
  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
- font-size:11px;
+ font-size:13px;
  line-height:1.5;
  resize:vertical;
 }
@@ -52,20 +31,20 @@
  justify-content:space-between;
  gap:8px;
  padding:7px 6px;
- border-bottom:1px solid #1b2536;
+ border-bottom:1px solid var(--line);
 }
 
 .row b{display:block;font-size:12px}
 
-.row small{display:block;font-size:10px;margin-top:2px}
+.row small{display:block;font-size:12px;margin-top:2px}
 
 .ghost{
- background:#1d2c43;
- color:#dce5f3;
- border:1px solid #31496d;
+ background:var(--subtle);
+ color:var(--ink);
+ border:1px solid var(--line);
  border-radius:6px;
  padding:5px 9px;
- font-size:11px;
+ font-size:13px;
  cursor:pointer;
 }
 
@@ -76,41 +55,41 @@
 .table th{
  text-align:left;
  font-weight:500;
- font-size:10px;
+ font-size:12px;
  letter-spacing:1px;
- color:#8290a5;
+ color:var(--muted);
  padding:6px 8px;
- border-bottom:1px solid #243147;
+ border-bottom:1px solid var(--line);
 }
 
-.table td{padding:7px 8px;border-bottom:1px solid #1b2536;vertical-align:top}
+.table td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 
 .actions{display:flex;gap:6px;white-space:nowrap}
 
-.ok{color:#4ade80}
+.ok{color:#176452}
 
-.no{color:#f87171}
+.no{color:#ad3026}
 
-.small{font-size:10px}
+.small{font-size:12px}
 
 .feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 
-.feed li{font-size:12px;color:#c7d3e4}
+.feed li{font-size:12px;color:var(--ink)}
 
-.feed code{color:#8ba7d8}
+.feed code{color:var(--accent)}
 
 .payload{
  margin:4px 0 0;
- font-size:10px;
- color:#8290a5;
+ font-size:12px;
+ color:var(--muted);
  white-space:pre-wrap;
  word-break:break-all;
 }
 
 .role-badge{
  display:block;
- font-size:10px;
- color:#8290a5;
+ font-size:12px;
+ color:var(--muted);
  margin-bottom:6px;
  /* 密钥名可能很长，不要撑破侧栏 */
  overflow:hidden;
@@ -120,46 +99,46 @@
 
 .message small{display:block;margin-top:6px}
 
-.field.compact{width:auto;padding:4px 8px;font-size:11px}
+.field.compact{width:auto;padding:4px 8px;font-size:13px}
 
 .inline-form{display:flex;gap:8px;align-items:center}
 
 .inline-form .field{flex:1}
 
 /* 会话模式切换：Ask 只读 / Plan 先出计划 / Craft 直接执行 */
-.mode-switch{display:flex;gap:2px;background:#121a2a;border:1px solid #243147;border-radius:8px;padding:3px}
+.mode-switch{display:flex;gap:2px;background:var(--subtle);border:1px solid var(--line);border-radius:8px;padding:3px}
 
 .mode-switch button{
- background:transparent;border:0;color:#8290a5;
- font-size:10px;letter-spacing:.04em;text-transform:uppercase;
+ background:transparent;border:0;color:var(--muted);
+ font-size:12px;letter-spacing:.04em;text-transform:uppercase;
  padding:4px 9px;border-radius:6px;cursor:pointer;
 }
 
-.mode-switch button:hover{color:#c8d4e6}
+.mode-switch button:hover{color:var(--ink)}
 
-.mode-switch button.active{background:#2a3b5c;color:#e8effa}
+.mode-switch button.active{background:var(--accent-soft);color:var(--ink)}
 
 /* 人工审批卡片 */
-.approval-card{border:1px solid #2a3a55;border-radius:10px;padding:12px;margin-bottom:12px;background:#101a2c}
+.approval-card{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--subtle)}
 
 .approval-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
 
 .approval-args{
- margin:0 0 10px;padding:10px;border-radius:8px;background:#0b1322;
- color:#a9bcd6;font-size:11px;line-height:1.5;overflow:auto;max-height:180px;
+ margin:0 0 10px;padding:10px;border-radius:8px;background:var(--subtle);
+ color:var(--muted);font-size:13px;line-height:1.5;overflow:auto;max-height:180px;
 }
 
-.check{display:flex;align-items:center;gap:6px;font-size:11px;color:#a9bcd6}
+.check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 
 /* 知识库：左侧列表项可点选，右侧留一个操作按钮 */
 .base-pick{
  flex:1;min-width:0;text-align:left;background:transparent;
- border:1px solid transparent;color:#c4d0e0;padding:4px 6px;border-radius:7px;cursor:pointer;
+ border:1px solid transparent;color:var(--ink);padding:4px 6px;border-radius:7px;cursor:pointer;
 }
-.base-pick:hover{color:#e8effa}
-.base-pick.active{background:#1b2b45;border-color:#31496d}
+.base-pick:hover{color:var(--ink)}
+.base-pick.active{background:var(--accent-soft);border-color:var(--line)}
 .base-pick b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.base-pick small{display:block;font-size:10px;margin-top:2px}
+.base-pick small{display:block;font-size:12px;margin-top:2px}
 
 /* 用量报表：指标卡 + 用原生 progress 画的条形图（不引图表库） */
 .stat-grid{
@@ -167,32 +146,32 @@
  gap:8px;margin:6px 0 10px;
 }
 .stat{
- background:#101a2c;border:1px solid #2a3a55;border-radius:9px;padding:10px 12px;
+ background:var(--subtle);border:1px solid var(--line);border-radius:9px;padding:10px 12px;
 }
-.stat b{display:block;font-size:18px;color:#e8effa}
-.stat small{display:block;font-size:10px;color:#8290a5;margin-top:3px}
+.stat b{display:block;font-size:18px;color:var(--ink)}
+.stat small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
 
 .bar-chart{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-height:240px;overflow:auto}
 .bar-row{display:flex;align-items:center;gap:8px}
 .bar-label{
- width:92px;flex:none;font-size:10px;color:#8290a5;text-align:right;
+ width:92px;flex:none;font-size:12px;color:var(--muted);text-align:right;
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .bar-fill{
  flex:1;height:8px;appearance:none;-webkit-appearance:none;
- border:0;border-radius:4px;background:#162033;overflow:hidden;
+ border:0;border-radius:4px;background:var(--accent-soft);overflow:hidden;
 }
-.bar-fill::-webkit-progress-bar{background:#162033;border-radius:4px}
-.bar-fill::-webkit-progress-value{background:#3b6fd4;border-radius:4px}
-.bar-fill::-moz-progress-bar{background:#3b6fd4;border-radius:4px}
-.bar-value{width:38px;flex:none;font-size:11px;color:#c7d3e4;text-align:right}
+.bar-fill::-webkit-progress-bar{background:var(--accent-soft);border-radius:4px}
+.bar-fill::-webkit-progress-value{background:var(--accent);border-radius:4px}
+.bar-fill::-moz-progress-bar{background:var(--accent);border-radius:4px}
+.bar-value{width:38px;flex:none;font-size:13px;color:var(--ink);text-align:right}
 
 /* 产物中心：产物 id 要能选中复制，所以不能做成不可选的装饰文本 */
 .artifact-id{
  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
- font-size:11px;color:#8ba7d8;user-select:text;cursor:text;
+ font-size:13px;color:var(--accent);user-select:text;cursor:text;
 }
 
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
-.upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed #2c3f5c;border-radius:10px}
-.upload-box input[type=file]{color:#a9bcd6;font-size:11px;max-width:100%}
+.upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+.upload-box input[type=file]{color:var(--muted);font-size:13px;max-width:100%}
