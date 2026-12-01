@@ -4,6 +4,8 @@
 ExecutionResult，用来在 CI 里验证 Python 侧的协议、错误映射与产物落盘。
 
 它刻意保持「读 stdin、写 stdout、退出」的形态，和真正的 `agent-executor` 一致。
+
+协议 v2：stdout 是 **NDJSON**——先若干条日志帧（`kind="log"`），最后一条结果。
 """
 
 import hashlib
@@ -20,6 +22,18 @@ def emit(payload: dict, code: int = 0) -> None:
     raise SystemExit(code)
 
 
+def emit_log(stream: str, text: str) -> None:
+    """写一条日志帧（协议 v2：NDJSON，每行一条）。"""
+    frame = {
+        "schema_version": "2",
+        "kind": "log",
+        "stream": stream,
+        "text": text,
+    }
+    sys.stdout.write(json.dumps(frame, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
 def result(
     status: str = "succeeded",
     exit_code: int = 0,
@@ -28,7 +42,7 @@ def result(
     artifacts: list[dict] | None = None,
 ) -> dict:
     return {
-        "schema_version": "1",
+        "schema_version": "2",
         "status": status,
         "exit_code": exit_code,
         "stdout": stdout,
@@ -46,7 +60,7 @@ def main() -> None:
     except json.JSONDecodeError:
         emit(
             {
-                "schema_version": "1",
+                "schema_version": "2",
                 "status": "rejected",
                 "error": {"code": "invalid_request", "message": "bad json"},
             },
@@ -85,13 +99,20 @@ def main() -> None:
         )
     elif mode == "fail":
         emit(result(status="failed", exit_code=2, stderr="boom: something broke"))
+    elif mode == "streaming":
+        # 先吐几行日志帧，再吐结果：验证「边跑边收」这条链路。
+        for index in range(3):
+            emit_log("stdout", f"line {index}")
+            time.sleep(0.05)
+        emit_log("stderr", "warning: something")
+        emit(result(stdout="line 0\nline 1\nline 2\n", stderr="warning: something\n"))
     elif mode == "timeout":
         time.sleep(10)
         emit(result(stdout="too late\n"))
     elif mode == "reject":
         emit(
             {
-                "schema_version": "1",
+                "schema_version": "2",
                 "status": "rejected",
                 "error": {
                     "code": "executor_unavailable",
@@ -126,7 +147,7 @@ def main() -> None:
     else:
         emit(
             {
-                "schema_version": "1",
+                "schema_version": "2",
                 "status": "rejected",
                 "error": {"code": "unknown_mode", "message": f"unknown mode {mode}"},
             }

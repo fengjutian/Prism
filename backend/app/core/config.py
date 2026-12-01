@@ -141,6 +141,15 @@ class Settings(BaseSettings):
     executor_max_concurrency: int = 2
     # 工具超时之外，再给执行器多少秒收尾（杀容器、写结果）。
     executor_grace_seconds: float = 10.0
+    # 沙箱后端：docker（默认）或 gvisor。
+    executor_sandbox_backend: str = "docker"
+    # 网络策略：none（默认，完全禁网）或 allowlist（经出口代理按白名单出网）。
+    # 两者都由运维在服务端配置决定，模型与工具定义不能自带。
+    executor_network_mode: str = "none"
+    # allowlist 模式下的白名单主机名（逗号分隔）。
+    executor_network_allowlist: str = ""
+    # allowlist 模式下的出口代理地址，形如 http://host:port。
+    executor_network_proxy: str = ""
     # 产物落盘根目录（按租户 / 调用 id 分目录）。
     artifact_dir: str = "./artifacts"
     # 执行工作目录的父目录；留空表示系统临时目录。

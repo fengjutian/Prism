@@ -1,8 +1,13 @@
-//! ExecutionRequest / ExecutionResult 的版本化协议（`schema_version = "1"`）。
+//! ExecutionRequest / ExecutionResult 的版本化协议（`schema_version = "2"`）。
 //!
 //! 协议只描述「要执行什么」和「执行结果是什么」，**不描述如何隔离**——
-//! 隔离由 Docker 后端负责（见 `docker.rs`）。`schema_version` 保持不变，
-//! V0.3 只是把原先固定拒绝的占位实现替换成真正的执行后端。
+//! 隔离由沙箱后端负责（见 `sandbox.rs`）。`schema_version` 在 v2 升过一次：
+//! 新增了 `network`（网络策略）与 `sandbox`（后端选择）两个字段，
+//! 两者都有默认值，因此旧请求仍然合法。
+//!
+//! v2 的另一个变化是**结果可以分帧到达**：执行期间后端会先写若干
+//! `LogFrame`（NDJSON，每行一条），最后再写一条 `ExecutionResult`。
+//! Python 侧按行读，先到先处理。
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -10,10 +15,17 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 /// 协议版本。字段形状变化时必须升版本，Python 侧据此拒绝过期请求。
-pub const SCHEMA_VERSION: &str = "1";
+pub const SCHEMA_VERSION: &str = "2";
 
 /// 单次请求的读取上限，避免被超大输入撑爆内存。
 pub const MAX_REQUEST_BYTES: u64 = 1024 * 1024;
+
+/// 网络白名单条目数量上限。
+pub const MAX_NETWORK_ALLOWLIST: usize = 64;
+/// 单条白名单条目长度上限。
+pub const MAX_NETWORK_RULE_LEN: usize = 253;
+/// 出口代理地址长度上限。
+pub const MAX_PROXY_LEN: usize = 256;
 
 /// 单条命令参数的长度上限。
 const MAX_ARG_BYTES: usize = 16 * 1024;
@@ -98,6 +110,53 @@ pub struct ExecutionRequest {
     /// 这里再校验一次目标路径与来源文件，避免把任意宿主机路径挂进容器。
     #[serde(default)]
     pub inputs: Vec<InputMount>,
+    /// 网络策略。缺省是完全禁网（`mode = "none"`）。
+    #[serde(default)]
+    pub network: NetworkPolicy,
+    /// 沙箱后端选择。缺省是 Docker。
+    #[serde(default)]
+    pub sandbox: SandboxSpec,
+}
+
+/// 网络策略：容器能不能出网、能出到哪里。
+///
+/// 默认 `none` —— 与 V0.3 之前的行为一致（`--network none`，完全断网）。
+/// `allowlist` 表示允许出网，但**只允许访问白名单里的目标**：实现方式是
+/// 让容器经过一个受控的出口代理（见 `docs/features/executor-network-allowlist.md`），
+/// Docker 参数本身不做域名过滤——它没那个能力。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkPolicy {
+    /// `none`（默认，禁网）或 `allowlist`（经出口代理出网）。
+    #[serde(default)]
+    pub mode: String,
+    /// 白名单主机名列表（精确主机名）。由出口代理执行。
+    #[serde(default)]
+    pub allowlist: Vec<String>,
+    /// 出口代理地址，形如 `http://host:port`。`allowlist` 模式下必填。
+    #[serde(default)]
+    pub proxy: Option<String>,
+}
+
+/// 沙箱后端选择。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SandboxSpec {
+    /// 后端名：`docker`（默认）或 `gvisor`。
+    #[serde(default = "default_sandbox_backend")]
+    pub backend: String,
+}
+
+fn default_sandbox_backend() -> String {
+    "docker".to_string()
+}
+
+impl Default for SandboxSpec {
+    fn default() -> Self {
+        Self {
+            backend: default_sandbox_backend(),
+        }
+    }
 }
 
 /// 一个只读输入挂载：宿主机文件 → 容器内 `/workspace` 下的相对路径。
@@ -126,6 +185,8 @@ pub struct Job {
     pub max_artifacts: usize,
     pub user: String,
     pub inputs: Vec<InputMount>,
+    pub network: NetworkPolicy,
+    pub sandbox: SandboxSpec,
 }
 
 impl ExecutionRequest {
@@ -196,7 +257,145 @@ impl ExecutionRequest {
             max_artifacts: self.max_artifacts.unwrap_or(DEFAULT_ARTIFACTS).min(MAX_ARTIFACTS),
             user,
             inputs,
+            network: check_network(self.network)?,
+            sandbox: check_sandbox(self.sandbox)?,
         })
+    }
+}
+
+/// 网络策略校验。`allowlist` 模式必须同时给出代理地址，
+/// 否则等于「允许出网但没有把关」——那种情况要显式失败，不能默默放行。
+fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> {
+    let mode = policy.mode.trim().to_ascii_lowercase();
+    match mode.as_str() {
+        "none" | "" => {
+            // 禁网模式下白名单与代理都不该出现：出现说明调用方理解错了，直接报错。
+            if !policy.allowlist.is_empty() || policy.proxy.is_some() {
+                return Err(ProtocolError::new(
+                    "network.mode=none 时不能同时给 allowlist 或 proxy",
+                ));
+            }
+            Ok(NetworkPolicy {
+                mode: "none".to_string(),
+                allowlist: Vec::new(),
+                proxy: None,
+            })
+        }
+        "allowlist" => {
+            if policy.allowlist.is_empty() {
+                return Err(ProtocolError::new(
+                    "network.mode=allowlist 时 allowlist 不能为空",
+                ));
+            }
+            if policy.allowlist.len() > MAX_NETWORK_ALLOWLIST {
+                return Err(ProtocolError::new(format!(
+                    "网络白名单最多 {MAX_NETWORK_ALLOWLIST} 条"
+                )));
+            }
+            let mut allowlist = Vec::with_capacity(policy.allowlist.len());
+            for raw in &policy.allowlist {
+                allowlist.push(check_network_rule(raw)?);
+            }
+            let proxy = match policy.proxy {
+                Some(proxy) => check_proxy(&proxy)?,
+                None => {
+                    return Err(ProtocolError::new(
+                        "network.mode=allowlist 时必须提供出口代理 proxy",
+                    ))
+                }
+            };
+            Ok(NetworkPolicy {
+                mode: "allowlist".to_string(),
+                allowlist,
+                proxy: Some(proxy),
+            })
+        }
+        other => Err(ProtocolError::new(format!(
+            "未知的 network.mode：{other}（只支持 none / allowlist）"
+        ))),
+    }
+}
+
+/// 白名单条目：主机名或 `.suffix` 形式。刻意**不支持**通配符 `*` 与 CIDR——
+/// CIDR 由出口代理按解析后的 IP 处理，混进这里会让两层规则语义不一致。
+fn check_network_rule(raw: &str) -> Result<String, ProtocolError> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Err(ProtocolError::new("网络白名单条目不能为空"));
+    }
+    if value.len() > MAX_NETWORK_RULE_LEN {
+        return Err(ProtocolError::new("网络白名单条目过长"));
+    }
+    if value.contains('*') {
+        return Err(ProtocolError::new(
+            "网络白名单不支持通配符，请写精确主机名或 .后缀",
+        ));
+    }
+    if value.contains('/') {
+        return Err(ProtocolError::new("网络白名单不支持 CIDR，请写主机名"));
+    }
+    if value.contains(':') {
+        return Err(ProtocolError::new(
+            "网络白名单不支持端口，端口由代理侧的端口策略控制",
+        ));
+    }
+    let host = value.strip_prefix('.').unwrap_or(value);
+    if host.is_empty() {
+        return Err(ProtocolError::new("网络白名单条目不能为空"));
+    }
+    for label in host.split('.') {
+        if label.is_empty() || label.len() > 63 {
+            return Err(ProtocolError::new("网络白名单主机名格式不合法"));
+        }
+        if !label
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(ProtocolError::new("网络白名单主机名格式不合法"));
+        }
+    }
+    Ok(value.to_ascii_lowercase())
+}
+
+/// 出口代理地址：必须是 `http://host:port` 或 `https://host:port`。
+/// 用来拼进容器的 `HTTP_PROXY` 等环境变量，所以字符集要收紧。
+fn check_proxy(raw: &str) -> Result<String, ProtocolError> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Err(ProtocolError::new("出口代理地址不能为空"));
+    }
+    if value.len() > MAX_PROXY_LEN {
+        return Err(ProtocolError::new("出口代理地址过长"));
+    }
+    let rest = if let Some(rest) = value.strip_prefix("http://") {
+        rest
+    } else if let Some(rest) = value.strip_prefix("https://") {
+        rest
+    } else {
+        return Err(ProtocolError::new("出口代理地址必须以 http:// 或 https:// 开头"));
+    };
+    // 不允许出现空白与控制字符：它们会被拼进容器环境变量。
+    if rest.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(ProtocolError::new("出口代理地址含有非法字符"));
+    }
+    if !rest.contains(':') {
+        return Err(ProtocolError::new("出口代理地址必须包含端口，形如 http://host:port"));
+    }
+    Ok(value.to_string())
+}
+
+/// 沙箱后端校验。未知后端直接拒绝——不能悄悄退回 Docker，
+/// 那会让运维以为自己在用更强的隔离。
+fn check_sandbox(spec: SandboxSpec) -> Result<SandboxSpec, ProtocolError> {
+    let backend = spec.backend.trim().to_ascii_lowercase();
+    match backend.as_str() {
+        "docker" | "" => Ok(SandboxSpec {
+            backend: "docker".to_string(),
+        }),
+        "gvisor" => Ok(SandboxSpec { backend }),
+        other => Err(ProtocolError::new(format!(
+            "未知的沙箱后端：{other}（只支持 docker / gvisor）"
+        ))),
     }
 }
 
@@ -407,6 +606,45 @@ impl ExecutionResult {
     }
 }
 
+/// 执行期间流出的一帧日志。
+///
+/// v2 的输出是 **NDJSON**：先若干条 `log` 帧（每行一条），最后一条
+/// `ExecutionResult`。Python 侧按行读，因此日志能边跑边出，而不是
+/// 等容器退出后才一次性拿到。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LogFrame {
+    pub schema_version: String,
+    /// 固定为 `log`，用来和最后一行的结果区分。
+    pub kind: String,
+    /// `stdout` 或 `stderr`。
+    pub stream: String,
+    /// 本次增量的内容（不含换行）。
+    pub text: String,
+}
+
+impl LogFrame {
+    pub fn new(stream: &str, text: &str) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION.to_string(),
+            kind: "log".to_string(),
+            stream: stream.to_string(),
+            text: text.to_string(),
+        }
+    }
+
+    /// 序列化成一行 JSON（不含换行；换行由调用方补）。
+    pub fn to_ndjson(&self) -> String {
+        serde_json::to_string(self).unwrap_or_else(|_| {
+            // 序列化失败只可能来自 text 里的非法字符；退化成空帧，
+            // 绝不能因此让整次执行崩掉。
+            format!(
+                "{{\"schema_version\":\"{SCHEMA_VERSION}\",\"kind\":\"log\",\"stream\":\"{}\",\"text\":\"\"}}",
+                self.stream
+            )
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -452,6 +690,8 @@ mod tests {
             max_artifacts: Some(5),
             user: None,
             inputs: Vec::new(),
+            network: NetworkPolicy::default(),
+            sandbox: SandboxSpec::default(),
         }
     }
 
@@ -464,13 +704,16 @@ mod tests {
         assert_eq!(job.memory_mb, 256);
         assert_eq!(job.max_artifacts, 5);
         assert!(!job.user.is_empty());
+        // 缺省即禁网 + Docker 后端：与 v1 的行为一致
+        assert_eq!(job.network.mode, "none");
+        assert_eq!(job.sandbox.backend, "docker");
     }
 
     #[test]
     fn rejects_unsupported_schema_version() {
         let dir = workspace();
         let mut req = request(&dir);
-        req.schema_version = "2".to_string();
+        req.schema_version = "1".to_string();
         assert!(req.into_job().unwrap_err().0.contains("schema_version"));
     }
 
@@ -595,6 +838,151 @@ mod tests {
         let mut req = request(&dir);
         req.user = Some("root".to_string());
         assert!(req.into_job().is_err());
+    }
+
+    // ------------------------------------------------------------------
+    // v2：网络策略
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn allowlist_mode_requires_proxy_and_non_empty_allowlist() {
+        let dir = workspace();
+
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["api.example.com".to_string()],
+            proxy: None,
+        };
+        assert!(req.into_job().unwrap_err().0.contains("proxy"));
+
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: Vec::new(),
+            proxy: Some("http://proxy:3128".to_string()),
+        };
+        assert!(req.into_job().unwrap_err().0.contains("allowlist"));
+    }
+
+    #[test]
+    fn none_mode_rejects_allowlist_or_proxy() {
+        let dir = workspace();
+
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "none".to_string(),
+            allowlist: vec!["api.example.com".to_string()],
+            proxy: None,
+        };
+        assert!(req.into_job().is_err());
+
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "none".to_string(),
+            allowlist: Vec::new(),
+            proxy: Some("http://proxy:3128".to_string()),
+        };
+        assert!(req.into_job().is_err());
+    }
+
+    #[test]
+    fn rejects_unknown_network_mode() {
+        let dir = workspace();
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "open".to_string(),
+            allowlist: Vec::new(),
+            proxy: None,
+        };
+        assert!(req.into_job().unwrap_err().0.contains("network.mode"));
+    }
+
+    #[test]
+    fn rejects_wildcard_cidr_and_port_in_allowlist() {
+        let dir = workspace();
+        for rule in ["*.example.com", "10.0.0.0/8", "api.example.com:8443"] {
+            let mut req = request(&dir);
+            req.network = NetworkPolicy {
+                mode: "allowlist".to_string(),
+                allowlist: vec![rule.to_string()],
+                proxy: Some("http://proxy:3128".to_string()),
+            };
+            assert!(
+                req.into_job().is_err(),
+                "rule should be rejected: {rule}"
+            );
+        }
+    }
+
+    #[test]
+    fn normalizes_allowlist_to_lowercase() {
+        let dir = workspace();
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["API.Example.COM".to_string(), ".Example.com".to_string()],
+            proxy: Some("http://proxy:3128".to_string()),
+        };
+        let job = req.into_job().unwrap();
+        assert_eq!(job.network.allowlist, vec!["api.example.com", ".example.com"]);
+        assert_eq!(job.network.proxy.as_deref(), Some("http://proxy:3128"));
+    }
+
+    #[test]
+    fn rejects_proxy_without_scheme_or_port() {
+        let dir = workspace();
+        for proxy in ["proxy:3128", "http://proxy", "ftp://proxy:21"] {
+            let mut req = request(&dir);
+            req.network = NetworkPolicy {
+                mode: "allowlist".to_string(),
+                allowlist: vec!["api.example.com".to_string()],
+                proxy: Some(proxy.to_string()),
+            };
+            assert!(req.into_job().is_err(), "proxy should be rejected: {proxy}");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // v2：沙箱后端
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn rejects_unknown_sandbox_backend() {
+        let dir = workspace();
+        let mut req = request(&dir);
+        req.sandbox = SandboxSpec {
+            backend: "firecracker".to_string(),
+        };
+        // 未知后端必须显式失败，不能悄悄退回 Docker
+        assert!(req.into_job().unwrap_err().0.contains("沙箱后端"));
+    }
+
+    #[test]
+    fn accepts_gvisor_backend() {
+        let dir = workspace();
+        let mut req = request(&dir);
+        req.sandbox = SandboxSpec {
+            backend: "gvisor".to_string(),
+        };
+        let job = req.into_job().unwrap();
+        assert_eq!(job.sandbox.backend, "gvisor");
+    }
+
+    // ------------------------------------------------------------------
+    // v2：流式日志帧
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn log_frame_is_single_line_ndjson() {
+        let frame = LogFrame::new("stdout", "hello\nworld");
+        let line = frame.to_ndjson();
+        assert!(!line.contains('\n'), "帧必须是单行: {line}");
+        let parsed: serde_json::Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed["kind"], "log");
+        assert_eq!(parsed["stream"], "stdout");
+        assert_eq!(parsed["text"], "hello\nworld");
+        assert_eq!(parsed["schema_version"], SCHEMA_VERSION);
     }
 
     #[test]

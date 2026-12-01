@@ -12,6 +12,66 @@ interface SendOptions {
   onApprovalRequired?: (tool: string) => void;
 }
 
+/** 执行日志里单条记录的字段分隔符，ChatPanel 依赖同一约定还原。 */
+const LOG_SEP = "\t";
+
+/** 执行日志总量上限：超出后丢弃最旧的记录，只保留尾部，避免长输出拖垮浏览器。 */
+const STREAM_LOG_LIMIT = 20000;
+
+export interface StreamLog {
+  /** stdout 或 stderr */
+  stream: string;
+  tool: string;
+  text: string;
+}
+
+/** 把一条执行日志序列化成 streamLogs 里的字符串。 */
+export function encodeStreamLog(tool: string, stream: string, text: string): string {
+  return [stream, tool, text].join(LOG_SEP);
+}
+
+/** 还原一条执行日志；正文里可能含制表符，所以只拆前两个字段。 */
+export function decodeStreamLog(entry: string): StreamLog {
+  const parts = entry.split(LOG_SEP);
+  return {
+    stream: parts[0] ?? "",
+    tool: parts[1] ?? "",
+    text: parts.slice(2).join(LOG_SEP),
+  };
+}
+
+/**
+ * 追加一段执行输出。
+ * 同一工具的连续输出会合并成一条记录，既方便渲染，也能压住记录条数；
+ * 累计字符数超过上限时丢掉最旧的记录，单条超限时截断它的正文并保留尾部。
+ */
+function appendStreamLog(entries: string[], tool: string, stream: string, text: string): string[] {
+  if (!text) return entries;
+  const parsed = entries.map(decodeStreamLog);
+  const last = parsed.length ? parsed[parsed.length - 1] : null;
+  if (last && last.stream === stream && last.tool === tool) {
+    parsed[parsed.length - 1] = {...last, text: last.text + text};
+  } else {
+    parsed.push({stream, tool, text});
+  }
+  // 只统计正文长度，头部那点开销可以忽略。
+  let total = 0;
+  for (const item of parsed) total += item.text.length;
+  let head = 0;
+  while (total > STREAM_LOG_LIMIT && head < parsed.length - 1) {
+    total -= parsed[head].text.length;
+    head += 1;
+  }
+  const kept = parsed.slice(head);
+  // 只剩一条记录时它自己就超限了，截断这一条并保留尾部。
+  if (total > STREAM_LOG_LIMIT) {
+    const lastIndex = kept.length - 1;
+    const excess = total - STREAM_LOG_LIMIT;
+    kept[lastIndex] = {...kept[lastIndex], text: kept[lastIndex].text.slice(excess)};
+  }
+  return kept.map((item) => encodeStreamLog(item.tool, item.stream, item.text));
+}
+
 interface ChatState {
   conversations: Conversation[];
   conversation: Conversation | null;
@@ -21,6 +81,7 @@ interface ChatState {
   pendingText: string;
   streamText: string;
   streamTools: string[];
+  streamLogs: string[];
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
@@ -41,6 +102,7 @@ export const useChat = create<ChatState>((set, get) => ({
   pendingText: "",
   streamText: "",
   streamTools: [],
+  streamLogs: [],
   loadedAgentId: null,
 
   load: async (agentId, focus = null) => {
@@ -102,6 +164,7 @@ export const useChat = create<ChatState>((set, get) => ({
       pendingText: [text, ...files.map((file) => file.name)].filter(Boolean).join("\n"),
       streamText: "",
       streamTools: [],
+      streamLogs: [],
     });
     ui.clearError();
 
@@ -119,6 +182,8 @@ export const useChat = create<ChatState>((set, get) => ({
         onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
         onToolCall: (tool) => set((current) => ({streamTools: [...current.streamTools, tool]})),
         onToolResult: (tool, status) => set((current) => ({streamTools: [...current.streamTools, `${tool}:${status}`]})),
+        onToolLog: (tool, stream, text) =>
+          set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
         onCompleted: applyCompleted,
         onApprovalRequired: (_approvalId, tool) => {
           ui.setNotice(tr("工具 {0} 需要人工审批，已转到「审批」视图", tool));
@@ -153,7 +218,7 @@ export const useChat = create<ChatState>((set, get) => ({
       set({input: text});
       return false;
     } finally {
-      set({busy: false, pendingText: "", streamText: "", streamTools: []});
+      set({busy: false, pendingText: "", streamText: "", streamTools: [], streamLogs: []});
     }
   },
 
@@ -197,6 +262,7 @@ export const useChat = create<ChatState>((set, get) => ({
     pendingText: "",
     streamText: "",
     streamTools: [],
+    streamLogs: [],
     loadedAgentId: null,
   }),
 }));

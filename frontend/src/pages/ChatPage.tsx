@@ -15,6 +15,7 @@ export function ChatPage() {
   const pendingText=useChat((state)=>state.pendingText);
   const streamText=useChat((state)=>state.streamText);
   const streamTools=useChat((state)=>state.streamTools);
+  const streamLogs=useChat((state)=>state.streamLogs);
   const loadedAgentId=useChat((state)=>state.loadedAgentId);
   const load=useChat((state)=>state.load);
   const open=useChat((state)=>state.open);
@@ -38,6 +39,7 @@ export function ChatPage() {
     pendingText={pendingText}
     streamText={streamText}
     streamTools={streamTools}
+    streamLogs={streamLogs}
     addConversation={create}
     openConversation={(target)=>void open(target)}
     forkCurrent={()=>void fork()}

@@ -1,7 +1,7 @@
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -35,6 +35,7 @@ from app.services.context import (
     context_breakdown,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
+from app.services.executor_client import ExecutorLogLine
 from app.services.memory import retrieve_block
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.model_providers.model_gateway import (
@@ -46,6 +47,7 @@ from app.services.model_providers.model_gateway import (
     get_model_provider,
 )
 from app.services.policy import PolicyEngine
+from app.services.run_stream import get_run_hub
 from app.services.runs import (
     STATUS_RUNNING,
     STATUS_WAITING_APPROVAL,
@@ -92,6 +94,8 @@ class _RunState:
     messages: list[dict[str, Any]]
     # 从检查点续跑时的起始轮次（新运行为 1）
     start_iteration: int = 1
+    # 本次运行收到的执行器日志字符数（增量文本不落库，只留汇总）
+    log_chars: int = 0
 
 
 class AgentRuntime:
@@ -811,6 +815,7 @@ class AgentRuntime:
             arguments=call.arguments,
             agent_id=state.agent.id,
             conversation_id=state.run.conversation_id,
+            on_log=self._tool_log_sink(state, call),
         )
         state.recorder.event(
             "tool.result",
@@ -819,6 +824,16 @@ class AgentRuntime:
             status=outcome.status,
             error_code=outcome.error_code,
         )
+        if state.log_chars:
+            # 增量日志不落库，只记一条汇总：重连方知道「有过这些输出」，
+            # 但拿不回全文——这一点与模型 delta 的规矩一致。
+            state.recorder.event(
+                "tool.log.summary",
+                iteration=iteration,
+                tool=call.name,
+                chars=state.log_chars,
+            )
+            state.log_chars = 0
         if outcome.status == STATUS_PENDING_APPROVAL:
             # 不执行、不当作失败：记下调用 id 后交给上层保存检查点并暂停运行
             approval = db.get(ToolApproval, outcome.approval_id) if outcome.approval_id else None
@@ -833,6 +848,34 @@ class AgentRuntime:
             )
         offloaded = self._maybe_offload(db, state, outcome, iteration=iteration)
         return outcome, offloaded
+
+    def _tool_log_sink(
+        self, state: _RunState, call: ToolCall
+    ) -> Callable[[ExecutorLogLine], None]:
+        """构造工具日志的接收端。
+
+        执行器在容器运行期间逐行吐出输出，这里把它们：
+        1. 投到本次运行的 SSE 通道（前端立刻能看见）；
+        2. 记一条 RunEvent（重连后仍知道发生过什么）。
+
+        **增量文本不落库**（与模型 delta 同一条规矩）：日志可能有几十万行，
+        全存进 RunEvent 会把库撑爆。这里只留一条汇总事件。
+        """
+
+        def _sink(line: ExecutorLogLine) -> None:
+            channel = get_run_hub().get(state.run_id)
+            if channel is not None:
+                channel.publish(
+                    {
+                        "type": "tool.log",
+                        "tool": call.name,
+                        "stream": line.stream,
+                        "text": line.text,
+                    }
+                )
+            state.log_chars += len(line.text)
+
+        return _sink
 
     def _maybe_offload(
         self,

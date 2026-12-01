@@ -1,7 +1,9 @@
 import {Button, Empty, List, Segmented, Typography} from "antd";
 import {usePreferences} from "../../preferences/Preferences";
+import {decodeStreamLog} from "../../stores/chat";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
+import "./streamlog.css";
 
 interface ChatPanelProps {
   activeAgent:Agent|null;
@@ -13,6 +15,7 @@ interface ChatPanelProps {
   pendingText:string;
   streamText:string;
   streamTools:string[];
+  streamLogs:string[];
   addConversation:()=>Promise<void>;
   openConversation:(conversation:Conversation)=>void;
   forkCurrent:()=>void;
@@ -21,9 +24,26 @@ interface ChatPanelProps {
   send:(files?:readonly File[])=>Promise<boolean>;
 }
 
+/** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
+function StreamLogBlock({logs}:{logs:string[]}) {
+  const {t}=usePreferences();
+  return <details className="stream-log" open>
+    <summary>{t("执行日志")}</summary>
+    <div className="stream-log-body">
+      {logs.map((entry,index)=>{
+        const {stream,tool,text}=decodeStreamLog(entry);
+        return <div key={index} className={`stream-log-entry ${stream==="stderr"?"stderr":"stdout"}`}>
+          {tool&&<span className="stream-log-tool">{tool}</span>}
+          <div className="stream-log-text">{text}</div>
+        </div>;
+      })}
+    </div>
+  </details>;
+}
+
 export function ChatPanel({
   activeAgent,conversations,conversation,messages,input,busy,pendingText,streamText,
-  streamTools,addConversation,openConversation,forkCurrent,changeMode,setInput,send,
+  streamTools,streamLogs,addConversation,openConversation,forkCurrent,changeMode,setInput,send,
 }:ChatPanelProps) {
   const {t}=usePreferences();
   return <div className="layout">
@@ -74,6 +94,7 @@ export function ChatPanel({
                 <label>{activeAgent?.name ?? "Agent"}</label>
                 <p>{streamText||"…"}</p>
                 {streamTools.length>0&&<small className="muted">{t("工具：")}{streamTools.join(" → ")}</small>}
+                {streamLogs.length>0&&<StreamLogBlock logs={streamLogs}/>}
               </div>
             </>}
             {!messages.length&&!busy&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}

@@ -32,7 +32,7 @@ from app.services.artifacts import (
     collect_from_workspace,
     resolve_input_mounts,
 )
-from app.services.executor_client import ExecutorClient, ExecutorRun
+from app.services.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
 from app.services.executor_policy import validate_image
 from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
@@ -66,6 +66,7 @@ async def execute_tool(
     invocation_id: str | None = None,
     run_id: str | None = None,
     artifact_store: ArtifactStore | None = None,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
 ) -> dict[str, Any]:
     if tool.execution_type == "builtin":
         return await _execute_builtin(tool, arguments)
@@ -78,6 +79,7 @@ async def execute_tool(
             invocation_id=invocation_id,
             run_id=run_id,
             artifact_store=artifact_store,
+            on_log=on_log,
         )
     if tool.execution_type == "plugin":
         return await _execute_plugin(tool, arguments)
@@ -216,6 +218,7 @@ async def _execute_executor(
     invocation_id: str | None,
     run_id: str | None,
     artifact_store: ArtifactStore | None,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
 ) -> dict[str, Any]:
     """在 Docker 容器里执行命令，并把产物登记下来。
 
@@ -255,6 +258,7 @@ async def _execute_executor(
             image=image,
             timeout_seconds=timeout,
             inputs=inputs,
+            on_log=on_log,
         )
         current.set_attribute("executor.status", run.status)
         if run.exit_code is not None:

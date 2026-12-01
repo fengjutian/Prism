@@ -1,13 +1,17 @@
 """Python 侧的隔离执行器客户端。
 
 一次调用 = 启动一个 `agent-executor` 子进程，stdin 写 ExecutionRequest，
-stdout 读 ExecutionResult。真正的隔离在 Rust 进程里由 Docker 提供，
+stdout 读结果。真正的隔离在 Rust 进程里由 Docker 提供，
 这里只负责：
 
 - 生成每次调用独立的工作目录（`workspace/output` 是产物目录）；
 - 把工具参数翻译成容器内的 argv（shell / python 两种 runtime）；
 - 在外层再加一道超时，防止执行器自身卡死；
 - 把执行器故障映射成稳定的错误码，不把原始堆栈丢给调用方。
+
+**输出是 NDJSON**（协议 v2）：执行期间先到若干条日志帧（每行一条），
+最后一条才是结果。所以这里按行读，而不是一次性 `communicate()`——
+这样容器输出能边跑边回调给上层，而不是等容器退出后才一次性拿到。
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ import os
 import shlex
 import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,7 +34,7 @@ from app.core.errors import AppError, ErrorCode
 
 logger = logging.getLogger(__name__)
 
-PROTOCOL_VERSION = "1"
+PROTOCOL_VERSION = "2"
 # 与 Rust 侧 MAX_REQUEST_BYTES 保持一致。
 MAX_REQUEST_BYTES = 1024 * 1024
 _VALID_STATUSES = {"succeeded", "failed", "timeout"}
@@ -41,6 +46,14 @@ class ExecutorArtifact:
 
     path: str
     size: int
+
+
+@dataclass(frozen=True)
+class ExecutorLogLine:
+    """执行期间流出的一行输出。"""
+
+    stream: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -120,6 +133,55 @@ def command_argv(runtime: str, command: str) -> list[str]:
     )
 
 
+def network_policy() -> dict[str, Any]:
+    """按服务端配置生成网络策略。
+
+    **调用方（模型、工具定义）不能自带网络策略**——能出网就是一项
+    宿主级权限，只能由运维在服务端配置决定。
+    """
+    mode = (settings.executor_network_mode or "none").strip().lower()
+    if mode == "none":
+        return {"mode": "none", "allowlist": [], "proxy": None}
+    if mode != "allowlist":
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            f"未知的 EXECUTOR_NETWORK_MODE：{mode}（只支持 none / allowlist）",
+            status_code=500,
+        )
+
+    allowlist = [
+        item.strip().lower()
+        for item in (settings.executor_network_allowlist or "").split(",")
+        if item.strip()
+    ]
+    if not allowlist:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_NETWORK_MODE=allowlist 时必须配置 EXECUTOR_NETWORK_ALLOWLIST",
+            status_code=500,
+        )
+    proxy = (settings.executor_network_proxy or "").strip()
+    if not proxy:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_NETWORK_MODE=allowlist 时必须配置 EXECUTOR_NETWORK_PROXY（出口代理地址）",
+            status_code=500,
+        )
+    return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
+
+
+async def _drain(stream: asyncio.StreamReader | None) -> None:
+    """把子进程的 stderr 读掉。
+
+    不读会导致管道写满而卡住子进程。内容只用于诊断，不参与协议解析。
+    """
+    if stream is None:
+        return
+    with contextlib.suppress(Exception):
+        while await stream.read(4096):
+            pass
+
+
 class ExecutorClient:
     async def run(
         self,
@@ -130,7 +192,13 @@ class ExecutorClient:
         image: str,
         timeout_seconds: float,
         inputs: list[dict[str, str]] | None = None,
+        on_log: Callable[[ExecutorLogLine], None] | None = None,
     ) -> ExecutorRun:
+        """执行一次调用。
+
+        `on_log` 会在容器运行期间被逐行调用（同步回调），
+        用于把执行日志实时送到前端。
+        """
         if not settings.executor_enabled:
             raise AppError(
                 ErrorCode.EXECUTOR_NOT_AVAILABLE,
@@ -158,17 +226,26 @@ class ExecutorClient:
                 "max_artifacts": settings.executor_max_artifacts,
                 # 只读输入挂载：来源与目标都已由 Python 侧校验过
                 "inputs": inputs or [],
+                # 网络策略与沙箱后端：都由服务端配置决定，调用方不能自带
+                "network": network_policy(),
+                "sandbox": {"backend": settings.executor_sandbox_backend},
             }
             # 显式指定容器用户：与 workspace 的属主保持一致，避免放宽目录权限。
             payload["user"] = settings.executor_user or _default_user()
 
-            body = await self._invoke(payload, timeout_seconds)
+            body = await self._invoke(payload, timeout_seconds, on_log=on_log)
             return self._to_run(body, workspace)
         except BaseException:
             shutil.rmtree(workspace, ignore_errors=True)
             raise
 
-    async def _invoke(self, payload: dict[str, Any], timeout_seconds: float) -> dict[str, Any]:
+    async def _invoke(
+        self,
+        payload: dict[str, Any],
+        timeout_seconds: float,
+        *,
+        on_log: Callable[[ExecutorLogLine], None] | None = None,
+    ) -> dict[str, Any]:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         if len(raw) > MAX_REQUEST_BYTES:
             raise AppError(
@@ -203,8 +280,9 @@ class ExecutorClient:
                 ) from exc
 
             try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(raw), timeout=outer_timeout
+                body = await asyncio.wait_for(
+                    self._read_stream(process, raw, on_log=on_log),
+                    timeout=outer_timeout,
                 )
             except TimeoutError as exc:
                 with contextlib.suppress(ProcessLookupError):
@@ -230,27 +308,75 @@ class ExecutorClient:
                 extra={
                     "fields": {
                         "returncode": process.returncode,
-                        "stderr": stderr.decode("utf-8", "replace")[:500],
                     }
                 },
             )
 
+        return body
+
+    async def _read_stream(
+        self,
+        process: asyncio.subprocess.Process,
+        raw: bytes,
+        *,
+        on_log: Callable[[ExecutorLogLine], None] | None,
+    ) -> dict[str, Any]:
+        """读执行器的 NDJSON 输出：日志帧先到，结果帧最后到。
+
+        stderr 单独读掉但不作为协议解析——它是给运维看的诊断信息。
+        """
+        assert process.stdin is not None
+        assert process.stdout is not None
+        process.stdin.write(raw)
+        await process.stdin.drain()
+        process.stdin.close()
+
+        stderr_task = asyncio.create_task(_drain(process.stderr))
+        result: dict[str, Any] | None = None
         try:
-            body = json.loads(stdout.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            logger.warning(
-                "executor returned non-JSON output",
-                extra={"fields": {"stderr": stderr.decode("utf-8", "replace")[:500]}},
-            )
+            while True:
+                line = await process.stdout.readline()
+                if not line:
+                    break
+                text = line.decode("utf-8", "replace").strip()
+                if not text:
+                    continue
+                try:
+                    payload = json.loads(text)
+                except json.JSONDecodeError:
+                    logger.warning(
+                        "executor emitted non-JSON line",
+                        extra={"fields": {"line": text[:200]}},
+                    )
+                    continue
+                if not isinstance(payload, dict):
+                    continue
+                if payload.get("kind") == "log":
+                    if on_log is not None:
+                        on_log(
+                            ExecutorLogLine(
+                                stream=str(payload.get("stream") or "stdout"),
+                                text=str(payload.get("text") or ""),
+                            )
+                        )
+                    continue
+                # 最后一条是结果
+                result = payload
+        finally:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(process.wait(), timeout=5)
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(stderr_task, timeout=5)
+
+        if result is None:
             raise AppError(
                 ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了无法解析的结果", status_code=502
-            ) from None
-
-        if not isinstance(body, dict) or body.get("schema_version") != PROTOCOL_VERSION:
+            )
+        if result.get("schema_version") != PROTOCOL_VERSION:
             raise AppError(
                 ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了不兼容的协议版本", status_code=502
             )
-        return body
+        return result
 
     def _to_run(self, body: dict[str, Any], workspace: Path) -> ExecutorRun:
         status = str(body.get("status") or "")
