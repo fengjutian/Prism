@@ -219,7 +219,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             {t("默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。")}
           </Typography.Paragraph>
 
-          {hits.length>0&&<List size="small" dataSource={hits} header={<Typography.Text strong>{t("命中")}</Typography.Text>}
+          {hits.length>0&&<List size="small" className="knowledge-hits" dataSource={hits}
+            header={<Typography.Text strong>{t("命中")}</Typography.Text>}
             renderItem={(hit,index)=><List.Item key={`${hit.document}-${hit.seq}-${index}`}>
               <div>
                 <Space size={8}>

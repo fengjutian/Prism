@@ -1,17 +1,24 @@
-"""用 headless Chromium 真实走一遍前端。
+﻿"""用 headless Chromium 真实走一遍前端。
 
-覆盖：API Key 准入 → 建 Agent（window.prompt）→ 建会话 → 流式发消息 →
-四个视图 → 窄屏与手机宽度布局，并保存截图。
+覆盖：API Key 准入 → 建 Agent → 建会话 → 流式发消息 → 各视图 →
+窄屏与手机宽度布局，并保存截图。
+
+地址可用环境变量覆盖，方便 CI 或本地换端口：
+  E2E_FRONTEND_URL（默认 http://localhost:5173）
+  E2E_BACKEND_URL（默认 http://127.0.0.1:8000）
+  E2E_API_KEY（默认 oak_e2e_admin_key_0001）
 """
 
+import os
 import sys
 from pathlib import Path
 
 import httpx
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:5173"
-API_KEY = "oak_e2e_admin_key_0001"
+BASE = os.environ.get("E2E_FRONTEND_URL", "http://localhost:5173")
+API_BASE = os.environ.get("E2E_BACKEND_URL", "http://127.0.0.1:8000")
+API_KEY = os.environ.get("E2E_API_KEY", "oak_e2e_admin_key_0001")
 
 
 def launch(p):
@@ -104,7 +111,7 @@ def main() -> int:
 
         # ---- 7. HITL：需要审批的工具 ----
         api = httpx.Client(
-            base_url="http://127.0.0.1:8000/api/v1",
+            base_url=f"{API_BASE}/api/v1",
             headers={"Authorization": f"Bearer {API_KEY}"},
             trust_env=False,
             timeout=20,
@@ -181,8 +188,8 @@ def main() -> int:
 
         page.fill(".ant-input-search input", "预算超支了怎么办")
         page.click("button:has-text('搜索')")
-        page.wait_for_selector(".ant-list-item", timeout=10000)
-        hit = page.inner_text(".ant-list-item")
+        page.wait_for_selector(".knowledge-hits .ant-list-item", timeout=10000)
+        hit = page.inner_text(".knowledge-hits .ant-list-item")
         print("[ok] 检索命中:", hit.replace("\n", " ")[:40])
         assert "预算" in hit, f"检索结果应包含「预算」：{hit}"
         page.screenshot(path=str(shots / "11-knowledge.png"))
@@ -235,6 +242,7 @@ def main() -> int:
 
         # ---- 7. 错误提示 ----
         page.set_viewport_size({"width": 1280, "height": 900})
+        page.wait_for_selector(".sidebar", state="visible", timeout=10000)
         open_view(page, "工具")
         page.wait_for_timeout(400)
         # 故意用一个非法 schema 触发后端 422
