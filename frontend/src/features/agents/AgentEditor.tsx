@@ -21,6 +21,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const [form]=Form.useForm<Values>();
   const [saving,setSaving]=useState(false);
   const [models,setModels]=useState<string[]>([]);
+  const [loadingModels,setLoadingModels]=useState(false);
 
   useEffect(()=>{
     if(!open) return;
@@ -32,13 +33,17 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     });
   },[agent,open,form]);
 
-  useEffect(()=>{
-    if(!open) return;
-    let stale=false;
-    api.discoverModels().then((result)=>{ if(!stale) setModels(result.models); })
-      .catch(()=>{ /* 模型目录不可用时仍然允许手填 */ });
-    return ()=>{ stale=true; };
-  },[open]);
+  /** 模型目录是可选能力：按需拉取，失败也不阻塞手填模型名。 */
+  async function loadModels() {
+    setLoadingModels(true);
+    try {
+      setModels((await api.discoverModels()).models);
+    } catch {
+      message.warning(t("模型目录不可用，可直接输入模型名。"));
+    } finally {
+      setLoadingModels(false);
+    }
+  }
 
   async function save() {
     const values=await form.validateFields();
@@ -70,7 +75,10 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       <Form.Item name="description" label={t("描述")}>
         <Input.TextArea rows={2} maxLength={2000} placeholder={t("描述（可选）")}/>
       </Form.Item>
-      <Form.Item name="model" label={t("模型")} rules={[{required:true,message:t("请填写模型名")}]}>
+      <Form.Item name="model" label={t("模型")} rules={[{required:true,message:t("请填写模型名")}]}
+        extra={<Typography.Link onClick={()=>void loadModels()}>
+          {loadingModels?t("加载中…"):t("从服务加载模型列表")}
+        </Typography.Link>}>
         <AutoComplete options={models.map((model)=>({value:model}))}
           placeholder={t("选择模型或直接输入")} filterOption
           allowClear/>

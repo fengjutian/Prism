@@ -69,6 +69,8 @@ export const english = new Map<string,string>([
   ["Agent 管理","Agents"],
   ["编辑 Agent","Edit agent"],
   ["选择模型或直接输入","Pick a model or type one"],
+  ["从服务加载模型列表","Load models from the gateway"],
+  ["模型目录不可用，可直接输入模型名。","Model discovery is unavailable; type the model name directly."],
   ["系统提示词","System prompt"],
   ["请填写系统提示词","Enter a system prompt"],
   ["技能指令会在运行时追加到系统提示词后面，这里只写基础人设与规则。","Skill instructions are appended at runtime; keep this to the base persona and rules."],
