@@ -18,7 +18,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_providers.model_connection import openai_connection
+from app.services.model_providers.model_connection import openai_connection, require_vision_model
 
 logger = logging.getLogger(__name__)
 
@@ -192,10 +192,21 @@ class OpenAICompatibleProvider(ModelProvider):
         tools: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[StreamEvent]:
         connection = openai_connection()
+        request_messages = []
+        for message in messages:
+            urls = message.get("image_urls")
+            if not urls:
+                request_messages.append(message)
+                continue
+            require_vision_model(model)
+            text = message.get("content")
+            parts = [{"type": "text", "text": text}] if text else []
+            parts.extend({"type": "image_url", "image_url": {"url": url}} for url in urls)
+            request_messages.append({"role": "user", "content": parts})
 
         payload: dict[str, Any] = {
             "model": model,
-            "messages": messages,
+            "messages": request_messages,
             "temperature": 0.2,
             "stream": True,
         }

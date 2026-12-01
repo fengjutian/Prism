@@ -1,10 +1,26 @@
-import {useRef} from "react";
+import {useEffect,useRef,useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 
-const ACCEPT = ".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";
+const IMAGE_SUFFIXES = new Set([".png",".jpg",".jpeg",".webp"]);
+const ACCEPT = [".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx",...IMAGE_SUFFIXES].join(",");
 const suffixes=new Set(ACCEPT.split(","));
 const MAX_FILES=3;
 const MAX_BYTES=1024*1024;
+
+function ImageThumbnail({file}:{file:File}) {
+  const [url,setUrl]=useState("");
+  useEffect(()=>{
+    const preview=URL.createObjectURL(file);
+    setUrl(preview);
+    return ()=>URL.revokeObjectURL(preview);
+  },[file]);
+  return url ? <img className="attachment-thumbnail" src={url} alt="" /> : null;
+}
+
+function suffix(name:string) {
+  const dot=name.lastIndexOf(".");
+  return dot<0 ? "" : name.slice(dot).toLowerCase();
+}
 
 export function ComposerAttachments({files,disabled,onChange,onError}:{
   files:File[];disabled:boolean;onChange:(files:File[])=>void;onError:(message:string)=>void;
@@ -20,8 +36,7 @@ export function ComposerAttachments({files,disabled,onChange,onError}:{
       return;
     }
     for(const file of next) {
-      const dot=file.name.lastIndexOf(".");
-      if(dot<0 || !suffixes.has(file.name.slice(dot).toLowerCase())) {
+      if(!suffixes.has(suffix(file.name))) {
         onError(t("不支持此附件类型：{0}",file.name));
         return;
       }
@@ -36,6 +51,7 @@ export function ComposerAttachments({files,disabled,onChange,onError}:{
   return <section className="composer-attachments" aria-label={t("附件")}>
     {files.length>0 && <ul>
       {files.map((file,index)=><li key={`${index}-${file.name}`}>
+        {IMAGE_SUFFIXES.has(suffix(file.name)) && <ImageThumbnail file={file}/>}
         <span>{file.name} · {size.format(file.size/1024)} KiB</span>
         <button className="ghost" type="button" disabled={disabled}
           aria-label={t("移除附件 {0}",file.name)}

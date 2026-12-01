@@ -30,3 +30,14 @@ def openai_connection() -> ModelConnection:
     return ModelConnection(
         settings.model_base_url, settings.model_api_key, settings.model_timeout_seconds
     )
+
+
+def require_vision_model(model: str) -> None:
+    capability = settings.model_capabilities.get(model)
+    if (
+        settings.model_provider != "openai_compatible"
+        or capability is None
+        or not capability.vision
+        or not capability.chat_eligible
+    ):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "当前模型未启用图片输入", status_code=422)

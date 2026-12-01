@@ -36,6 +36,7 @@ from app.services.context import (
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.memory import retrieve_block
+from app.services.model_providers.model_connection import require_vision_model
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
@@ -113,6 +114,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> tuple[Message, Message]:
         """非流式入口：在外面套一层 span 与指标，主体逻辑在 _respond。"""
         started = time.perf_counter()
@@ -120,7 +122,9 @@ class AgentRuntime:
         with span("agent.run") as current:
             current.set_attribute("tenant.id", current_tenant())
             try:
-                result = await self._respond(db, conversation, user_content, current, mode=mode)
+                result = await self._respond(
+                    db, conversation, user_content, current, mode=mode, image_urls=image_urls
+                )
                 outcome = "succeeded"
                 return result
             finally:
@@ -137,8 +141,9 @@ class AgentRuntime:
         current,
         *,
         mode: str | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> tuple[Message, Message]:
-        state = await self._start(db, conversation, user_content, mode=mode)
+        state = await self._start(db, conversation, user_content, mode=mode, image_urls=image_urls)
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
@@ -174,6 +179,7 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         """流式入口：套一层 span 与指标，主体逻辑在 _respond_stream。"""
         started = time.perf_counter()
@@ -182,7 +188,7 @@ class AgentRuntime:
             current.set_attribute("tenant.id", current_tenant())
             try:
                 async for event in self._respond_stream(
-                    db, conversation, user_content, current, mode=mode
+                    db, conversation, user_content, current, mode=mode, image_urls=image_urls
                 ):
                     if event.get("type") == "completed":
                         outcome = "succeeded"
@@ -201,13 +207,14 @@ class AgentRuntime:
         current,
         *,
         mode: str | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         """逐事件产出，最后落库。
 
         事件：run.started / delta / tool.call / tool.result / completed / error。
         与非流式共用 _start/_finish，保证两条路径的行为不会分叉。
         """
-        state = await self._start(db, conversation, user_content, mode=mode)
+        state = await self._start(db, conversation, user_content, mode=mode, image_urls=image_urls)
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
@@ -330,10 +337,13 @@ class AgentRuntime:
         user_content: str,
         *,
         mode: str | None = None,
+        image_urls: tuple[str, ...] = (),
     ) -> _RunState:
         agent = db.get(Agent, conversation.agent_id)
         if agent is None:
             raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
+        if image_urls:
+            require_vision_model(agent.model)
 
         run_id = run_id_var.get() or f"run_{uuid4().hex}"
         key_id = principal_key_id_var.get()
@@ -445,6 +455,10 @@ class AgentRuntime:
         messages: list[dict[str, Any]] = [
             {"role": m.role, "content": m.content} for m in context.messages
         ]
+        if image_urls:
+            if not messages or messages[-1]["role"] != "user":
+                messages.append({"role": "user", "content": ""})
+            messages[-1]["image_urls"] = image_urls
 
         log_event(
             logger,
@@ -527,7 +541,10 @@ class AgentRuntime:
     def _pause_for_approval(self, db: Session, state: _RunState, exc: ApprovalRequired) -> None:
         """保存现场：检查点进数据库，进程重启后审批依然有效。"""
         state.run.status = STATUS_WAITING_APPROVAL
-        state.run.checkpoint = state.messages
+        state.run.checkpoint = [
+            {key: value for key, value in message.items() if key != "image_urls"}
+            for message in state.messages
+        ]
         state.run.checkpoint_iteration = exc.iteration
         state.run.finished_at = None
         state.recorder.event(

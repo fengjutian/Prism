@@ -38,6 +38,7 @@ from app.services.audit import AuditService
 from app.services.chat_attachments import prepare_message_content
 from app.services.conversation_fork import fork_conversation
 from app.services.conversation_modes import normalize_mode
+from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
 from app.services.skills import assert_skills_exist
@@ -297,13 +298,15 @@ async def send_message(
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
     enforce_run_quota(db, principal.key_id)
-    content = await prepare_message_content(payload)
+    prepared = await prepare_message_content(payload)
+    if prepared.image_urls:
+        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)
     try:
         user_message, assistant_message = await AgentRuntime().respond(
-            db, conversation, content, mode=payload.mode
+            db, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
         )
     except ApprovalRequired as exc:
         # 不是失败：用户消息、待审批记录与检查点都已落库，返回 202 让客户端去审批
@@ -353,9 +356,11 @@ async def stream_message(
     运行本身跑在独立任务里：客户端断开只退订，运行会继续跑完并落库，
     之后可以用 `/runs/{id}/events/stream` 回放结果。
     """
-    get_or_404(db, Conversation, conversation_id, "Conversation")
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     enforce_run_quota(db, principal.key_id)
-    content = await prepare_message_content(payload)
+    prepared = await prepare_message_content(payload)
+    if prepared.image_urls:
+        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
     run_id = f"run_{uuid4().hex}"
     request_id = request_id_var.get()
@@ -375,7 +380,7 @@ async def stream_message(
                 return
 
             async for event in AgentRuntime().respond_stream(
-                session, conversation, content, mode=payload.mode
+                session, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
             ):
                 if event.get("type") == "completed":
                     _persist_completed_event(session, run_id, event)

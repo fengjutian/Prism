@@ -1,7 +1,15 @@
 import base64
+import json
 
+import httpx
 import pytest
 
+from app.core.config import settings
+from app.core.model_capabilities import ModelCapabilities
+from app.services import agent_runtime
+from app.services.model_providers.model_gateway import OpenAICompatibleProvider
+
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="
 
 def _attachment(name, content):
     return {"filename": name, "data_base64": base64.b64encode(content).decode("ascii")}
@@ -31,4 +39,41 @@ def test_attachment_errors_precede_stream_and_persistence(client, conversation, 
     response = client.post(f"{path}/stream", json={"content": "hi", "attachments": [attachment]})
     assert response.status_code == status
     assert response.json()["error"]["message"]
+    assert client.get(path).json()["total"] == 0
+
+
+@pytest.mark.parametrize("suffix", ["", "/stream"])
+def test_image_reaches_vision_provider_without_persisting_bytes(client, conversation, agent, monkeypatch, suffix):
+    monkeypatch.setattr(settings, "model_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "model_api_key", "test-key")
+    monkeypatch.setattr(settings, "model_capabilities", {agent["model"]: ModelCapabilities(vision=True)})
+    captured = []
+
+    def upstream(request):
+        captured.append(json.loads(request.content)["messages"][-1])
+        return httpx.Response(200, json={"choices": [{"message": {"content": "A pixel."}}]})
+
+    provider = OpenAICompatibleProvider(transport=httpx.MockTransport(upstream))
+    monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: provider)
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    response = client.post(path + suffix, json={
+        "content": "Describe this",
+        "attachments": [{"filename": "pixel.png", "data_base64": PNG}],
+    })
+    assert response.is_success, response.text
+    assert captured == [{"role": "user", "content": [
+        {"type": "text", "text": "[Image: pixel.png]\n\nDescribe this"},
+        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{PNG}"}},
+    ]}]
+    items = client.get(path).json()["items"]
+    assert items[0]["content"] == "[Image: pixel.png]\n\nDescribe this"
+    assert items[1]["content"] == "A pixel."
+
+
+def test_image_on_text_only_model_is_rejected_before_sse(client, conversation):
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    response = client.post(path + "/stream", json={
+        "content": "", "attachments": [{"filename": "pixel.png", "data_base64": PNG}],
+    })
+    assert response.status_code == 422
     assert client.get(path).json()["total"] == 0
