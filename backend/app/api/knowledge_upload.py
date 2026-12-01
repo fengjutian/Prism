@@ -21,11 +21,16 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import KnowledgeBase
+from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import ErrorEnvelope, KnowledgeDocumentRead
 from app.services.audit import AuditService
-from app.services.knowledge_base.knowledge import add_document
-from app.services.knowledge_base.parsing import extract_text
+from app.services.knowledge_base.index_jobs import (
+    DOC_PENDING,
+    enqueue_index_job,
+    safe_display_filename,
+    stage_source,
+)
+from app.services.knowledge_base.parsing import ensure_supported_filename
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -57,7 +62,14 @@ async def upload_document_file(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    """上传文件导入：按扩展名解析成纯文本，再走与文本导入相同的切块流程。"""
+    """上传文件导入：排队 → 后台解析/OCR → 切块入库。
+
+    请求内只做**确定且快**的事：大小校验、扩展名快筛、暂存原件、建文档、
+    排队。慢的那一步（PDF 解析、Office 解压、OCR）在后台 worker 里做。
+
+    所以 201 **不代表内容已经可检索**——看返回里的 `index_status`：
+    `pending` 是排队中，`ready` 才是能搜，`failed` 看 `index_error`。
+    """
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
 
     data = await file.read()
@@ -68,21 +80,35 @@ async def upload_document_file(
             status_code=413,
         )
 
-    filename = file.filename or "upload.txt"
-    text = extract_text(filename, data)
+    filename = safe_display_filename(file.filename or "upload.txt")
+    # 扩展名是确定的判断，当场拒绝；解析失败（损坏/扫描件）才交给队列。
+    ensure_supported_filename(filename)
 
-    document = add_document(db, knowledge_base=base, name=filename, content=text)
+    # 原件先落暂存目录：worker 要读它，OCR 更需要。
+    source_path = stage_source(filename, data)
+
+    document = KnowledgeDocument(
+        knowledge_base_id=base.id,
+        name=filename,
+        content="",
+        index_status=DOC_PENDING,
+    )
+    db.add(document)
+    db.flush()
+    job = enqueue_index_job(
+        db, document=document, filename=filename, source_path=source_path
+    )
     AuditService(db).record(
         action="knowledge.document.upload",
         actor=principal_actor(principal),
         resource=f"knowledge_document:{document.id}",
         decision="allow",
-        reason="上传文件并解析",
+        reason="上传文件并排队索引",
         detail={
             "knowledge_base_id": base.id,
             "filename": filename,
             "bytes": len(data),
-            "chunk_count": document.chunk_count,
+            "index_job_id": job.id,
         },
     )
     db.commit()

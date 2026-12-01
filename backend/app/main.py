@@ -36,6 +36,7 @@ from app.db.session import SessionLocal
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.services.api_keys import ApiKeyService
 from app.services.cron_scheduler import scheduler_loop
+from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.mcp_pool import get_mcp_pool
 from app.services.run_stream import get_run_hub
 from app.services.tenants import bootstrap_default_tenant
@@ -93,12 +94,23 @@ async def lifespan(app: FastAPI):
     if settings.cron_enabled:
         scheduler_task = asyncio.create_task(scheduler_loop())
 
+    # 知识库索引 worker：处理文件上传后排队的解析/OCR/切块任务。
+    # 同样是进程内轮询——多实例会重复处理同一个任务。
+    index_task: asyncio.Task | None = None
+    if settings.knowledge_index_enabled:
+        index_task = asyncio.create_task(index_worker_loop())
+
     yield
 
     if scheduler_task is not None:
         scheduler_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await scheduler_task
+
+    if index_task is not None:
+        index_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await index_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()

@@ -121,7 +121,46 @@ class KnowledgeDocument(TenantScoped):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。
+    # 文档先建、索引后补，所以「已入库」和「可检索」是两件事。
+    index_status: Mapped[str] = mapped_column(
+        String(20), default="pending", server_default="pending", nullable=False
+    )
+    index_error: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class IndexJob(TenantScoped):
+    """知识库索引任务：解析 → 切块 → 向量化 → 落库，后台执行。
+
+    任务本身持久化在库里：进程重启后没做完的任务还在（pending），
+    下一次轮询会接着做。原件放在暂存目录，处理完即删——
+    库里只留文本，不留原始文件。
+    """
+
+    __tablename__ = "index_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    # pending / running / succeeded / failed
+    status: Mapped[str] = mapped_column(
+        String(20), default="pending", server_default="pending", nullable=False, index=True
+    )
+    error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 已经尝试过几次——重试次数与失败原因一起留着，便于判断是不是稳定失败
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 暂存的原始文件路径（相对暂存根目录）；纯文本导入时为空
+    source_path: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class KnowledgeChunk(TenantScoped):

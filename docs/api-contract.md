@@ -47,12 +47,23 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /knowledge-bases`：列表，含 `chunk_count` 与 `embedding_model`。
 - `DELETE /knowledge-bases/{id}`：删库，连带文档与块，204。
 - `POST /knowledge-bases/{id}/documents`：导入纯文本文档，body `{ name, content }`；
-  同步切块并向量化，返回 `chunk_count`。
+  **同步**切块并向量化，返回 `chunk_count` 与 `index_status="ready"`。
 - `POST /knowledge-bases/{id}/documents/upload`：`multipart/form-data` 上传文件
-  （`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf`），服务端解析成文本后走同一套切块流程。
-  不支持的扩展名 **415**；超过 `KNOWLEDGE_MAX_UPLOAD_BYTES`（默认 5 MB）**413**；
-  PDF 没有文本层（扫描件）**422**。
+  （`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` / `.docx` / `.xlsx` / 图片），
+  服务端**排队**做解析与索引，201 即返回，`index_status="pending"`。
+  不支持的扩展名 **415**；超过 `KNOWLEDGE_MAX_UPLOAD_BYTES`（默认 5 MB）**413**。
+  解析失败（文件损坏、扫描件没配 OCR）不在请求上体现——落进
+  `index_status="failed"` 与 `index_error`，见下面的 reindex。
+  **201 不代表内容已可检索**，看 `index_status`。
 - `GET /knowledge-bases/{id}/documents`：文档列表。
+- `GET /knowledge-bases/{id}/index-jobs`：索引任务列表，
+  每项 `{ id, document_id, filename, status, error, chunk_count, attempts,
+  created_at, started_at, finished_at }`；`status` 为
+  `pending` / `running` / `succeeded` / `failed`。
+- `POST /knowledge-bases/{id}/documents/{doc_id}/reindex`：重新排队索引，**202**。
+  上次失败的用同一份原件重试（`attempts` 累加），已成功的用现有文本重新切块。
+- `GET /knowledge-ocr-status`：OCR 引擎状态，
+  `{ provider, available, detail }`；`detail` 在引擎不可用时说明**怎么装**。
 - `DELETE /knowledge-bases/{id}/documents/{doc_id}`：删文档并清块，204。
 - `PATCH /knowledge-bases/{id}`：改名称/描述，或调整读取门 `allowed_agent_ids`
   （空数组表示所有 Agent 可读）。

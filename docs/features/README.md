@@ -40,6 +40,7 @@
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
+| 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | 本次提交 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -68,6 +69,7 @@
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
 | 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/workspace_search.py`、`api/search_routes.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
+| 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/knowledge_routes.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/chat_attachments.py`、`api/routes.py` |
 | 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
@@ -92,7 +94,7 @@
 | V0.3 | Sandbox backend：Firecracker（trait + docker/gVisor 已落地，见 `rust-executor/src/sandbox.rs`） | 沙箱运行时 | 未开始 |
 | B4 | 平台超管与计费（跨租户管理员视图、金额口径、`CostRecord`） | 模型价格表 | 未开始 |
 | B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 模型价格表 | 未开始 |
-| B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
+| B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Checkpoint`、`Secret` | 无 | 未开始 |

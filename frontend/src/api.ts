@@ -1,4 +1,4 @@
-import type {Agent,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -205,6 +205,12 @@ export const api={
 
  addKnowledgeDocument:(baseId:string,data:{name:string;content:string})=>
   request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`,{method:"POST",body:JSON.stringify(data)}),
+ /** 重新排队索引：失败的任务用同一份原件重试，已成功的用现有文本重新切块。 */
+ reindexKnowledgeDocument:(baseId:string,id:string)=>
+  request<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`,{method:"POST"}),
+ knowledgeIndexJobs:(baseId:string)=>
+  request<Page<IndexJob>>(`/knowledge-bases/${baseId}/index-jobs`),
+ ocrStatus:()=>request<OcrStatus>("/knowledge-ocr-status"),
  deleteKnowledgeDocument:(baseId:string,id:string)=>
   request<void>(`/knowledge-bases/${baseId}/documents/${id}`,{method:"DELETE"}),
  searchKnowledge:(baseId:string,query:string,limit=4)=>

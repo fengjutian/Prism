@@ -1,6 +1,11 @@
-"""文件上传导入：解析（txt/md/csv/html/pdf）与错误处理。"""
+"""文件上传导入：排队 → 后台解析（txt/md/csv/html/pdf）→ 索引。
+
+上传接口只做确定且快的校验，解析发生在后台 worker 里。所以这些测试
+都需要先 `_drain()` 把队列跑空，才能断言「内容可检索」。
+"""
 
 
+import asyncio
 from io import BytesIO
 
 import pytest
@@ -8,6 +13,7 @@ from docx import Document
 from openpyxl import Workbook
 
 from app.core.config import settings
+from app.services.knowledge_base.index_worker import drain_index_jobs
 from app.services.knowledge_base.parsing import extract_text
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
@@ -24,6 +30,11 @@ def _upload(client, base_id: str, filename: str, data: bytes, content_type: str 
         f"/api/v1/knowledge-bases/{base_id}/documents/upload",
         files={"file": (filename, data, content_type)},
     )
+
+
+def _drain() -> None:
+    """把索引队列跑空——后台 worker 在测试里由我们手动驱动。"""
+    asyncio.run(drain_index_jobs())
 
 
 # ---------------------------------------------------------------------------
@@ -113,22 +124,35 @@ def test_extract_pdf_without_text_raises(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_upload_text_file_creates_chunks(client):
+def test_upload_returns_pending_and_indexes_in_background(client):
+    """上传成功 ≠ 可检索。返回时是 pending，worker 跑完才是 ready。"""
     base = _create_base(client)
     response = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
     assert response.status_code == 201, response.text
 
     body = response.json()
     assert body["name"] == "手册.txt"
-    assert body["chunk_count"] >= 1
+    # 还没索引：没有块，也还不能算失败
+    assert body["index_status"] == "pending"
+    assert body["index_error"] == ""
+    assert body["chunk_count"] == 0
 
     documents = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents").json()
     assert documents["total"] == 1
+
+    _drain()
+
+    refreshed = client.get(
+        f"/api/v1/knowledge-bases/{base['id']}/documents/{body['id']}"
+    ).json()
+    assert refreshed["index_status"] == "ready"
+    assert refreshed["chunk_count"] >= 1
 
 
 def test_uploaded_content_is_searchable(client):
     base = _create_base(client)
     _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
+    _drain()
 
     hits = client.post(
         f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算 复核"}
@@ -142,6 +166,7 @@ def test_upload_html(client):
     raw = "<p>灾备在深圳</p>".encode()
     response = _upload(client, base["id"], "灾备.html", raw, content_type="text/html")
     assert response.status_code == 201, response.text
+    _drain()
 
     hits = client.post(
         f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "灾备 深圳"}
@@ -151,6 +176,7 @@ def test_upload_html(client):
 
 
 def test_upload_unsupported_type(client):
+    """扩展名判断是确定的——当场 415，不用等后台失败一次。"""
     base = _create_base(client)
     response = _upload(client, base["id"], "报告.xls", b"binary")
     assert response.status_code == 415
@@ -165,6 +191,7 @@ def test_upload_docx_includes_body_and_table(client):
     base = _create_base(client)
     response = _upload(client, base["id"], "报告.docx", stream.getvalue())
     assert response.status_code == 201, response.text
+    _drain()
     hits = client.post(
         f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "采购 预算"}
     ).json()
@@ -187,9 +214,18 @@ def test_upload_xlsx_extracts_multiple_sheets(client):
 
 
 def test_upload_corrupt_office_file(client):
+    """文件坏没坏，只有解析才知道——所以失败落在后台任务上，不在上传请求上。"""
     base = _create_base(client)
     response = _upload(client, base["id"], "broken.xlsx", b"binary")
-    assert response.status_code == 422
+    assert response.status_code == 201, response.text
+
+    _drain()
+
+    document = client.get(
+        f"/api/v1/knowledge-bases/{base['id']}/documents/{response.json()['id']}"
+    ).json()
+    assert document["index_status"] == "failed"
+    assert document["index_error"]
 
 
 def test_upload_too_large(client, monkeypatch):

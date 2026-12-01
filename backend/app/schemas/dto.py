@@ -450,7 +450,33 @@ class KnowledgeDocumentRead(BaseModel):
     knowledge_base_id: str
     name: str
     chunk_count: int
+    # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。
+    # 「已入库」不等于「可检索」——文件上传走后台队列，解析完才能搜。
+    index_status: str = "ready"
+    index_error: str = ""
     created_at: UtcDatetime
+
+
+class IndexJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    knowledge_base_id: str
+    document_id: str
+    filename: str
+    # pending / running / succeeded / failed
+    status: str
+    error: str = ""
+    chunk_count: int = 0
+    attempts: int = 0
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None = None
+    finished_at: UtcDatetime | None = None
+
+
+class OcrStatusRead(BaseModel):
+    provider: str
+    available: bool
+    detail: str
 
 
 class KnowledgeSearchRequest(BaseModel):

@@ -125,6 +125,22 @@ export interface KnowledgeBase {
 export interface KnowledgeDocument {
  id:string; knowledge_base_id:string; name:string;
  chunk_count:number; created_at:string;
+ /** 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。 */
+ index_status?:string;
+ /** 索引失败的原因；成功时为空串。 */
+ index_error?:string;
+}
+
+/** 索引任务：文件上传后排队的解析/OCR/切块任务。 */
+export interface IndexJob {
+ id:string; knowledge_base_id:string; document_id:string; filename:string;
+ status:string; error:string; chunk_count:number; attempts:number;
+ created_at:string; started_at?:string|null; finished_at?:string|null;
+}
+
+/** OCR 引擎状态：扫描件能不能救，看这个。 */
+export interface OcrStatus {
+ provider:string; available:boolean; detail:string;
 }
 
 export interface KnowledgeSearchHit {

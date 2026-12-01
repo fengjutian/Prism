@@ -15,6 +15,7 @@ from app.db.session import get_db
 from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import (
     ErrorEnvelope,
+    IndexJobRead,
     KnowledgeBaseCreate,
     KnowledgeBaseRead,
     KnowledgeBaseUpdate,
@@ -23,10 +24,13 @@ from app.schemas.dto import (
     KnowledgeSearchHit,
     KnowledgeSearchRequest,
     KnowledgeSearchResponse,
+    OcrStatusRead,
     Page,
 )
 from app.services.audit import AuditService
+from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import add_document, delete_document, search_chunks
+from app.services.knowledge_base.ocr import ocr_status
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -255,6 +259,79 @@ def remove_document(
     )
     db.commit()
     return None
+
+
+@router.get("/knowledge-ocr-status", response_model=OcrStatusRead, responses=_ERRORS)
+def get_ocr_status(
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """当前 OCR 引擎状态。
+
+    前端用它决定「扫描件能不能救」：引擎不可用时，后台任务会带着
+    「怎么装」的提示失败——与其让用户白等一次，不如提前告诉他。
+    """
+    return OcrStatusRead(**ocr_status())
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/index-jobs",
+    response_model=Page[IndexJobRead],
+    responses=_ERRORS,
+)
+def list_index_jobs(
+    base_id: str,
+    limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """知识库下的索引任务，新的在前。"""
+    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    items = list_jobs(db, base_id)
+    total = len(items)
+    return Page[IndexJobRead](
+        items=items[offset : offset + limit],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/documents/{document_id}/reindex",
+    response_model=IndexJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_ERRORS,
+)
+def reindex_document(
+    base_id: str,
+    document_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """重新排队索引。
+
+    上次失败的用同一份原件重试（用户可能刚装好 OCR 引擎）；
+    已经成功的用现有文本重新切块。返回 202——任务还没跑完，
+    状态看 `GET /knowledge-bases/{base_id}/index-jobs`。
+    """
+    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    document = get_or_404(db, KnowledgeDocument, document_id, "Document")
+    if document.knowledge_base_id != base_id:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+
+    job = requeue_document(db, document)
+    AuditService(db).record(
+        action="knowledge.document.reindex",
+        actor=principal_actor(principal),
+        resource=f"knowledge_document:{document_id}",
+        decision="allow",
+        reason="重新排队索引",
+        detail={"knowledge_base_id": base_id, "index_job_id": job.id},
+    )
+    db.commit()
+    db.refresh(job)
+    return job
 
 
 @router.post(

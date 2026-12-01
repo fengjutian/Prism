@@ -104,6 +104,18 @@ class Settings(BaseSettings):
     knowledge_ranking: str = "lexical"
     # 单个上传文件的大小上限（字节），默认 5 MB
     knowledge_max_upload_bytes: int = 5 * 1024 * 1024
+    # ---- 索引队列（文件上传的慢路径）----
+    # 是否启动后台索引 worker。关掉它，上传的文件会一直停在 pending。
+    knowledge_index_enabled: bool = True
+    # 轮询间隔（秒）与单轮最多处理的任务数
+    knowledge_index_tick_seconds: float = 2.0
+    knowledge_index_max_jobs_per_tick: int = 5
+    # 原件暂存目录；留空则挂在 artifact 目录下
+    knowledge_index_staging_dir: str = ""
+    # OCR 引擎：disabled（默认）/ pytesseract。选 pytesseract 但没装依赖时，
+    # 扫描件会带着「怎么装」的提示失败，而不是静默跳过。
+    knowledge_ocr_provider: str = "disabled"
+    knowledge_ocr_languages: str = "chi_sim+eng"
     # 大 payload 旁路：工具结果超过这个长度就不进模型上下文，只给引用
     tool_result_offload_enabled: bool = True
     tool_result_offload_chars: int = 4000

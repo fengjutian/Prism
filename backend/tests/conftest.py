@@ -34,6 +34,10 @@ os.environ["LOG_LEVEL"] = "WARNING"
 os.environ["ARTIFACT_DIR"] = (_TMP_DIR / "artifacts").as_posix()
 # 测试里不启后台调度循环：cron 用例直接调用 run_due_jobs()，避免时间相关的不稳定
 os.environ["CRON_ENABLED"] = "false"
+# 同样关掉索引 worker：它会抢走测试手动驱动的队列任务，
+# 让「上传后立刻断言 pending」这类断言变得不确定。
+# 索引用例直接调用 drain_index_jobs()（见 test_knowledge_index_jobs.py）。
+os.environ["KNOWLEDGE_INDEX_ENABLED"] = "false"
 
 from uuid import uuid4  # noqa: E402
 

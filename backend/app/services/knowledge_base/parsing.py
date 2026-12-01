@@ -8,6 +8,7 @@
 | `.html` / `.htm` | 去标签 | 正则去标签 + 反转义实体，够读正文 |
 | `.pdf` | pypdf 抽取 | 扫描件抽不出文本会明确报错，而不是静默产出空文档 |
 | `.docx` / `.xlsx` | Office 文本抽取 | 带解压体积和工作表遍历限制 |
+| 图片（`.png` / `.jpg` / ...） | 交给 OCR | 没有文本层，由索引 worker 走 OCR 引擎 |
 | 其它 | 拒绝 | 415，不猜测 |
 
 安全约束：**只解析、不执行**；大小上限由调用方（路由）按 `knowledge_max_upload_bytes`
@@ -26,9 +27,32 @@ from app.services.knowledge_base.office_parsing import OfficeSizeLimitExceeded, 
 
 logger = logging.getLogger(__name__)
 
+
+class NeedsOcrError(AppError):
+    """这份文件没有文本层，只能靠 OCR 识别。
+
+    单独一个类型，是为了让索引 worker 能把「换个引擎也许能救」和
+    「这文件就是坏的」区分开：前者去调 OCR，后者直接判失败。
+
+    对调用方的语义没变——仍然是 422 的 AppError，消息里仍然带「扫描件」。
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(ErrorCode.VALIDATION_ERROR, message, status_code=422)
+
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".log", ".rst"}
 _HTML_SUFFIXES = {".html", ".htm"}
 _PDF_SUFFIXES = {".pdf"}
+# 图片永远没有可提取的文本层，只能靠 OCR
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}
+# Office：老格式（.doc/.xls）不解析，解析器只会给出误导性的错误
+_OFFICE_SUFFIXES = {".docx", ".xlsx"}
+
+# 支持的类型只有一个来源——上传接口的快筛和解析层的判断必须一致，
+# 否则会出现「接口放行、解析层拒绝」这种自相矛盾的行为。
+SUPPORTED_SUFFIXES = (
+    _TEXT_SUFFIXES | _HTML_SUFFIXES | _PDF_SUFFIXES | _IMAGE_SUFFIXES | _OFFICE_SUFFIXES
+)
 
 _TAG = re.compile(r"<[^>]+>")
 _SCRIPT = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
@@ -74,12 +98,42 @@ def _extract_pdf(data: bytes) -> str:
 
     text = "\n\n".join(page.strip() for page in pages if page.strip())
     if not text:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            "PDF 没有可提取的文本（可能是扫描件，需要 OCR）",
-            status_code=422,
-        )
+        raise NeedsOcrError("PDF 没有可提取的文本（可能是扫描件，需要 OCR）")
     return text
+
+
+def suffix_of(filename: str) -> str:
+    """取小写扩展名（含点），没有扩展名返回空串。"""
+    if "." not in filename:
+        return ""
+    return ("." + filename.rsplit(".", 1)[-1]).lower()
+
+
+def is_supported_filename(filename: str) -> bool:
+    """这个扩展名我们认不认。"""
+    return suffix_of(filename) in SUPPORTED_SUFFIXES
+
+
+def unsupported_type_error(filename: str) -> AppError:
+    """不支持的文件类型对应的 415。消息只有一处定义，别复制。"""
+    suffix = suffix_of(filename)
+    return AppError(
+        ErrorCode.VALIDATION_ERROR,
+        f"不支持的文件类型：{suffix or '无扩展名'}"
+        f"（支持 {', '.join(sorted(SUPPORTED_SUFFIXES))}）",
+        status_code=415,
+    )
+
+
+def ensure_supported_filename(filename: str) -> str:
+    """上传接口的**同步快筛**：不支持就当场 415。
+
+    不必等后台 worker 失败一次再让用户知道——扩展名判断是确定的、
+    毫秒级的；真正慢且会失败的（文件损坏、扫描件）才交给队列。
+    """
+    if not is_supported_filename(filename):
+        raise unsupported_type_error(filename)
+    return suffix_of(filename)
 
 
 def extract_text(filename: str, data: bytes) -> str:
@@ -87,14 +141,14 @@ def extract_text(filename: str, data: bytes) -> str:
     if not data:
         raise AppError(ErrorCode.VALIDATION_ERROR, "文件内容为空", status_code=422)
 
-    suffix = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
+    suffix = suffix_of(filename)
     if suffix in _TEXT_SUFFIXES:
         text = _decode(data)
     elif suffix in _HTML_SUFFIXES:
         text = _strip_html(_decode(data))
     elif suffix in _PDF_SUFFIXES:
         text = _extract_pdf(data)
-    elif suffix in {".docx", ".xlsx"}:
+    elif suffix in _OFFICE_SUFFIXES:
         try:
             text = extract_office(suffix, data)
         except OfficeSizeLimitExceeded as exc:
@@ -111,13 +165,12 @@ def extract_text(filename: str, data: bytes) -> str:
                 "Office 解析失败：文件损坏、格式无效或超出解析限制",
                 status_code=422,
             ) from exc
+    elif suffix in _IMAGE_SUFFIXES:
+        # 图片没有文本层，只能靠 OCR——但它**是**受支持的类型，
+        # 所以提示要指向 OCR 而不是「不支持」。
+        raise NeedsOcrError(f"图片文件（{suffix}）需要 OCR 才能识别文字")
     else:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            f"不支持的文件类型：{suffix or '无扩展名'}"
-            "（支持 .txt/.md/.csv/.log/.html/.pdf/.docx/.xlsx）",
-            status_code=415,
-        )
+        raise unsupported_type_error(filename)
 
     text = text.strip()
     if not text:

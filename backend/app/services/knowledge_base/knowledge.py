@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import (
+    IndexJob,
     KnowledgeBase,
     KnowledgeChunk,
     KnowledgeDocument,
@@ -28,6 +29,7 @@ from app.services.knowledge_base.embeddings import (
     get_embedding_provider,
     lexical_features,
 )
+from app.services.knowledge_base.index_jobs import DOC_READY
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,61 @@ class RetrievalHit:
         }
 
 
+def replace_document_chunks(
+    db: Session,
+    document: KnowledgeDocument,
+    text: str,
+) -> int:
+    """把文档的检索块换成按 `text` 切出来的新块，返回块数。
+
+    **幂等**：先删掉这个文档已有的块再写新的。重新索引（失败重试、
+    换了 OCR 引擎再来一次）走的就是这条路径——不先删就会留下两份块，
+    检索时同一个句子被召回两次，知识库的 chunk_count 也会越滚越大。
+    """
+    chunks = chunk_text(
+        text,
+        size=settings.knowledge_chunk_size,
+        overlap=settings.knowledge_chunk_overlap,
+    )
+    if not chunks:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
+
+    old_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(KnowledgeChunk)
+            .where(KnowledgeChunk.document_id == document.id)
+        )
+        or 0
+    )
+    if old_count:
+        db.query(KnowledgeChunk).filter(
+            KnowledgeChunk.document_id == document.id
+        ).delete(synchronize_session=False)
+
+    provider = get_embedding_provider()
+    vectors = provider.embed(chunks)
+    for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=False)):
+        db.add(
+            KnowledgeChunk(
+                knowledge_base_id=document.knowledge_base_id,
+                document_id=document.id,
+                seq=index,
+                text=chunk,
+                embedding=vector,
+            )
+        )
+
+    knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
+    if knowledge_base is not None:
+        knowledge_base.embedding_model = provider.name
+        knowledge_base.chunk_count = max(
+            0, (knowledge_base.chunk_count or 0) - old_count + len(chunks)
+        )
+    document.chunk_count = len(chunks)
+    return len(chunks)
+
+
 def add_document(
     db: Session,
     *,
@@ -62,38 +119,21 @@ def add_document(
     name: str,
     content: str,
 ) -> KnowledgeDocument:
-    chunks = chunk_text(
-        content,
-        size=settings.knowledge_chunk_size,
-        overlap=settings.knowledge_chunk_overlap,
-    )
-    if not chunks:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
+    """导入纯文本文档：建文档 + 切块入库，一次完成。
 
+    纯文本没有「慢的那一步」——内容已经在手里，切块和向量化都是本地
+    毫秒级操作。入队只会让用户多等一轮轮询，没有任何收益，所以这条
+    路径保持同步。**文件上传**才是慢路径，走索引队列。
+    """
     document = KnowledgeDocument(
         knowledge_base_id=knowledge_base.id,
         name=name,
         content=content,
-        chunk_count=len(chunks),
+        index_status=DOC_READY,
     )
     db.add(document)
     db.flush()
-
-    provider = get_embedding_provider()
-    vectors = provider.embed(chunks)
-    for index, (text, vector) in enumerate(zip(chunks, vectors, strict=False)):
-        db.add(
-            KnowledgeChunk(
-                knowledge_base_id=knowledge_base.id,
-                document_id=document.id,
-                seq=index,
-                text=text,
-                embedding=vector,
-            )
-        )
-
-    knowledge_base.embedding_model = provider.name
-    knowledge_base.chunk_count = (knowledge_base.chunk_count or 0) + len(chunks)
+    replace_document_chunks(db, document, content)
     db.flush()
     return document
 
@@ -185,6 +225,11 @@ def delete_document(db: Session, document: KnowledgeDocument) -> None:
     db.query(KnowledgeChunk).filter(
         KnowledgeChunk.document_id == document.id
     ).delete(synchronize_session=False)
+    # 索引任务一并清掉。SQLite 默认不强制外键，不能指望 ON DELETE CASCADE——
+    # 留着孤儿任务的话，worker 会去处理一个已经不存在的文档。
+    db.query(IndexJob).filter(IndexJob.document_id == document.id).delete(
+        synchronize_session=False
+    )
     knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
     if knowledge_base is not None:
         knowledge_base.chunk_count = max(
