@@ -2,6 +2,13 @@ import {create} from "zustand";
 import {api, keyStore} from "../api";
 import type {Me} from "../types";
 
+/** ApiError 带 status；这里只关心状态码，不要求必须是 Error 实例。 */
+function statusOf(error: unknown): number | undefined {
+  return typeof error === "object" && error !== null && "status" in error
+    ? (error as {status?: number}).status
+    : undefined;
+}
+
 interface AuthState {
   apiKey: string;
   me: Me | null;
@@ -32,9 +39,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     } catch (error) {
       keyStore.set("");
       set({apiKey: "", me: null, rejected: true, loadingMe: false});
-      if (!(error instanceof Error && "status" in error && (error as {status: number}).status === 401)) {
-        throw error;
-      }
+      if (statusOf(error) !== 401) throw error;
       return false;
     }
   },
@@ -44,7 +49,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     try {
       set({me: await api.me(), loadingMe: false});
     } catch (error) {
-      if (error instanceof Error && "status" in error && (error as {status: number}).status === 401) {
+      if (statusOf(error) === 401) {
         get().expire();
         return;
       }

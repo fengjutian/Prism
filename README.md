@@ -138,7 +138,7 @@ cd frontend && npm run build                                   # tsc -b && vite 
 cargo build --manifest-path rust-executor/Cargo.toml
 ```
 
-CI（`.github/workflows/ci.yml`）会跑：Ruff、pytest、前端构建、Rust 构建，以及 `docker compose config`。
+CI（`.github/workflows/ci.yml`）会跑：Ruff、pytest、前端 `vitest` 单测与构建、Rust 构建，以及 `docker compose config`。
 
 ## 错误与分页契约
 
