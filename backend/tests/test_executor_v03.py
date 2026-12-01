@@ -92,7 +92,7 @@ def test_network_mode_none_is_the_default():
 
 def test_network_allowlist_requires_allowlist_and_proxy(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
-    monkeypatch.setattr(settings, "executor_network_allowlist", "")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "")
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
     with pytest.raises(AppError) as exc:
         network_policy()
@@ -102,7 +102,7 @@ def test_network_allowlist_requires_allowlist_and_proxy(monkeypatch):
 
 def test_network_allowlist_requires_proxy(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
-    monkeypatch.setattr(settings, "executor_network_allowlist", "api.example.com")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com")
     monkeypatch.setattr(settings, "executor_network_proxy", "")
     with pytest.raises(AppError) as exc:
         network_policy()
@@ -112,7 +112,7 @@ def test_network_allowlist_requires_proxy(monkeypatch):
 def test_network_allowlist_normalizes_entries(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
     monkeypatch.setattr(
-        settings, "executor_network_allowlist", "API.Example.com, .example.org ,"
+        settings, "executor_egress_allowlist", "API.Example.com, .example.org ,"
     )
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
     policy = network_policy()
@@ -126,6 +126,23 @@ def test_unknown_network_mode_is_rejected(monkeypatch):
     with pytest.raises(AppError) as exc:
         network_policy()
     assert "NETWORK_MODE" in exc.value.message
+
+
+def test_network_allowlist_passes_proxy_syntax_through(monkeypatch):
+    """CIDR 与「主机名:端口」是代理的规则语义，后端只做拆分与小写化。"""
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_allowlist",
+        "10.0.0.0/8, API.Example.com:8443, .example.org",
+    )
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    policy = network_policy()
+    assert policy["allowlist"] == [
+        "10.0.0.0/8",
+        "api.example.com:8443",
+        ".example.org",
+    ]
 
 
 def test_network_policy_is_sent_to_executor(monkeypatch):
@@ -148,7 +165,7 @@ def test_network_policy_is_sent_to_executor(monkeypatch):
 
     monkeypatch.setattr(settings, "executor_enabled", True)
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
-    monkeypatch.setattr(settings, "executor_network_allowlist", "api.example.com")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com")
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
     monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
 

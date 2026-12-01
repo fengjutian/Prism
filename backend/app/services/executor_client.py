@@ -138,6 +138,10 @@ def network_policy() -> dict[str, Any]:
 
     **调用方（模型、工具定义）不能自带网络策略**——能出网就是一项
     宿主级权限，只能由运维在服务端配置决定。
+
+    白名单只有一个来源：`EXECUTOR_EGRESS_ALLOWLIST`（出口代理读的是同一个
+    变量）。这里把它带进请求，只是让执行器确认「确实声明了白名单」，
+    真正执行放行的是代理。
     """
     mode = (settings.executor_network_mode or "none").strip().lower()
     if mode == "none":
@@ -151,13 +155,13 @@ def network_policy() -> dict[str, Any]:
 
     allowlist = [
         item.strip().lower()
-        for item in (settings.executor_network_allowlist or "").split(",")
+        for item in (settings.executor_egress_allowlist or "").split(",")
         if item.strip()
     ]
     if not allowlist:
         raise AppError(
             ErrorCode.EXECUTOR_ERROR,
-            "EXECUTOR_NETWORK_MODE=allowlist 时必须配置 EXECUTOR_NETWORK_ALLOWLIST",
+            "EXECUTOR_NETWORK_MODE=allowlist 时必须配置 EXECUTOR_EGRESS_ALLOWLIST",
             status_code=500,
         )
     proxy = (settings.executor_network_proxy or "").strip()

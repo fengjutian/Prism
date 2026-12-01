@@ -146,8 +146,11 @@ class Settings(BaseSettings):
     # 网络策略：none（默认，完全禁网）或 allowlist（经出口代理按白名单出网）。
     # 两者都由运维在服务端配置决定，模型与工具定义不能自带。
     executor_network_mode: str = "none"
-    # allowlist 模式下的白名单主机名（逗号分隔）。
-    executor_network_allowlist: str = ""
+    # 白名单条目（逗号分隔）。**与出口代理读的是同一个环境变量**
+    # （EXECUTOR_EGRESS_ALLOWLIST）——白名单只有一份，代理执行它，
+    # 后端把它带进请求只是为了让执行器做一次「确实声明了白名单」的检查。
+    # 条目语义由代理解释：精确主机名 / .后缀 / CIDR / 主机名:端口。
+    executor_egress_allowlist: str = ""
     # allowlist 模式下的出口代理地址，形如 http://host:port。
     executor_network_proxy: str = ""
     # 产物落盘根目录（按租户 / 调用 id 分目录）。

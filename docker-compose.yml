@@ -17,5 +17,25 @@ services:
     build: ./frontend
     ports: ["5173:80"]
     depends_on: [backend]
+  # 出口代理：网络白名单的**实际执行点**。
+  # 独立进程（不随 backend 起停），只依赖标准库，可以单独拉起来。
+  # 默认不启用——只有 EXECUTOR_NETWORK_MODE=allowlist 时才会被用到。
+  egress-proxy:
+    build: ./backend
+    command: ["python", "-m", "app.services.egress_proxy"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # 容器内必须监听 0.0.0.0，否则发布出去的端口连不上
+      EXECUTOR_EGRESS_BIND: 0.0.0.0
+      EXECUTOR_EGRESS_PORT: "3128"
+    ports:
+      # 发布到宿主机的地址。默认只绑回环（代理无认证，不能对整个网段敞开）。
+      # 执行器容器怎么找到它：
+      #   - Docker Desktop（Win/Mac）：EXECUTOR_NETWORK_PROXY=http://host.docker.internal:3128
+      #   - Linux：把发布地址改成 docker0 网关地址，
+      #     EXECUTOR_NETWORK_PROXY=http://172.17.0.1:3128
+      - "${EXECUTOR_EGRESS_PUBLISH:-127.0.0.1:3128}:3128"
 volumes:
   agent-data:

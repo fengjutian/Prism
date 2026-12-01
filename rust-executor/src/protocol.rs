@@ -316,8 +316,15 @@ fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> 
     }
 }
 
-/// 白名单条目：主机名或 `.suffix` 形式。刻意**不支持**通配符 `*` 与 CIDR——
-/// CIDR 由出口代理按解析后的 IP 处理，混进这里会让两层规则语义不一致。
+/// 白名单条目：**只做形状校验，不解释语义**。
+///
+/// 规则的语义（精确主机名 / `.后缀` / CIDR / 主机名+端口）由出口代理统一解释——
+/// 这里再实现一遍，只会让两层规则出现分歧（例如这一层认为 CIDR 非法，
+/// 而代理恰恰支持 CIDR）。执行器这一层只负责挡住「明显不是规则的东西」：
+/// 空条目、超长、通配符、控制字符。
+///
+/// 规则列表最终会被注入宿主机侧的代理配置，由代理执行；执行器本身
+/// 不连网，因此它不需要理解规则含义。
 fn check_network_rule(raw: &str) -> Result<String, ProtocolError> {
     let value = raw.trim();
     if value.is_empty() {
@@ -326,33 +333,16 @@ fn check_network_rule(raw: &str) -> Result<String, ProtocolError> {
     if value.len() > MAX_NETWORK_RULE_LEN {
         return Err(ProtocolError::new("网络白名单条目过长"));
     }
+    // 通配符没有「安全」的解读：它要么匹配一切（危险），要么什么都不匹配（无用）。
+    // 两种都不是想要的效果，直接拒绝。
     if value.contains('*') {
         return Err(ProtocolError::new(
-            "网络白名单不支持通配符，请写精确主机名或 .后缀",
+            "网络白名单不支持通配符，请写精确主机名、.后缀、CIDR 或主机名:端口",
         ));
     }
-    if value.contains('/') {
-        return Err(ProtocolError::new("网络白名单不支持 CIDR，请写主机名"));
-    }
-    if value.contains(':') {
-        return Err(ProtocolError::new(
-            "网络白名单不支持端口，端口由代理侧的端口策略控制",
-        ));
-    }
-    let host = value.strip_prefix('.').unwrap_or(value);
-    if host.is_empty() {
-        return Err(ProtocolError::new("网络白名单条目不能为空"));
-    }
-    for label in host.split('.') {
-        if label.is_empty() || label.len() > 63 {
-            return Err(ProtocolError::new("网络白名单主机名格式不合法"));
-        }
-        if !label
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        {
-            return Err(ProtocolError::new("网络白名单主机名格式不合法"));
-        }
+    // 空白与控制字符会被拼进代理配置，不该出现。
+    if value.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(ProtocolError::new("网络白名单条目含有非法字符"));
     }
     Ok(value.to_ascii_lowercase())
 }
@@ -899,9 +889,9 @@ mod tests {
     }
 
     #[test]
-    fn rejects_wildcard_cidr_and_port_in_allowlist() {
+    fn rejects_wildcard_in_allowlist() {
         let dir = workspace();
-        for rule in ["*.example.com", "10.0.0.0/8", "api.example.com:8443"] {
+        for rule in ["*.example.com", "*"] {
             let mut req = request(&dir);
             req.network = NetworkPolicy {
                 mode: "allowlist".to_string(),
@@ -911,6 +901,44 @@ mod tests {
             assert!(
                 req.into_job().is_err(),
                 "rule should be rejected: {rule}"
+            );
+        }
+    }
+
+    #[test]
+    fn passes_cidr_and_port_rules_through_to_the_proxy() {
+        // CIDR 与「主机名:端口」是出口代理的规则语义，执行器不解释、只透传。
+        let dir = workspace();
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec![
+                "10.0.0.0/8".to_string(),
+                "api.example.com:8443".to_string(),
+                ".example.org".to_string(),
+            ],
+            proxy: Some("http://proxy:3128".to_string()),
+        };
+        let job = req.into_job().unwrap();
+        assert_eq!(
+            job.network.allowlist,
+            vec!["10.0.0.0/8", "api.example.com:8443", ".example.org"]
+        );
+    }
+
+    #[test]
+    fn rejects_allowlist_entry_with_control_or_space_characters() {
+        let dir = workspace();
+        for rule in ["api example.com", "api.exam\tple.com", "api.exam\nple.com"] {
+            let mut req = request(&dir);
+            req.network = NetworkPolicy {
+                mode: "allowlist".to_string(),
+                allowlist: vec![rule.to_string()],
+                proxy: Some("http://proxy:3128".to_string()),
+            };
+            assert!(
+                req.into_job().is_err(),
+                "rule should be rejected: {rule:?}"
             );
         }
     }
