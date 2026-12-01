@@ -191,6 +191,15 @@ def fork_conversation_route(
     return ConversationForkResult(conversation=fork, messages=count)
 
 
+@router.get("/conversations/{conversation_id}", response_model=ConversationRead, responses=_NOT_FOUND)
+def get_conversation(
+    conversation_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, Conversation, conversation_id, "Conversation")
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationRead,

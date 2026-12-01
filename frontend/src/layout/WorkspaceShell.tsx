@@ -7,6 +7,7 @@ import {PreferenceControls} from "../preferences/PreferenceControls";
 const navigation = [
   {label:"工作区", items:[
     {id:"chat", label:"对话", title:"对话"},
+    {id:"search", label:"搜索", title:"工作区搜索"},
     {id:"knowledge", label:"知识库", title:"知识库"},
     {id:"skills", label:"技能", title:"技能"},
     {id:"memory", label:"记忆", title:"长期记忆"},

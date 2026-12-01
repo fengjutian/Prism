@@ -14,6 +14,15 @@ export interface ImportedSkill {
  description:string;
 }
 
+export interface SearchHit {
+ kind:"agent"|"conversation"|"message";
+ id:string;
+ agent_id:string;
+ conversation_id:string|null;
+ title:string;
+ excerpt:string;
+}
+
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export class ApiError extends Error {
  readonly status:number;
@@ -63,6 +72,9 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 }
 
 export const api={
+ searchWorkspace:(query:string)=>request<SearchHit[]>(`/search?${new URLSearchParams({q:query})}`),
+ agent:(id:string)=>request<Agent>(`/agents/${encodeURIComponent(id)}`),
+ conversation:(id:string)=>request<Conversation>(`/conversations/${encodeURIComponent(id)}`),
  importSkill:(markdown:string)=>request<ImportedSkill>("/skills/import",{
   method:"POST",body:JSON.stringify({markdown}),
  }),

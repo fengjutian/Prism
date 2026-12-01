@@ -21,6 +21,7 @@ from app.api.middleware import RequestContextMiddleware
 from app.api.model_routes import router as model_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
+from app.api.search_routes import router as search_router
 from app.api.skill_routes import router as skill_router
 from app.api.tenant_routes import router as tenant_router
 from app.api.tool_routes import router as tool_router
@@ -133,6 +134,7 @@ else:
     )
     app.include_router(knowledge_upload_unavailable)
 app.include_router(usage_router)
+app.include_router(search_router)
 app.include_router(model_router)
 app.include_router(backup_router)
 app.include_router(channel_router)

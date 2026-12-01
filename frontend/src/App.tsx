@@ -1,7 +1,7 @@
 import {PreferenceControls} from "./preferences/PreferenceControls";
 import {usePreferences} from "./preferences/Preferences";
-import {useCallback,useEffect,useState} from "react";
-import {ApiError,api,keyStore,resumeRunStream,sendMessageStream} from "./api";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {ApiError,api,keyStore,resumeRunStream,sendMessageStream,type SearchHit} from "./api";
 import {ChatPanel} from "./features/chat/ChatPanel";
 import {ToolsPanel} from "./features/tools/ToolsPanel";
 import {RunsPanel} from "./features/runs/RunsPanel";
@@ -10,6 +10,7 @@ import {CronPanel} from "./features/cron/CronPanel";
 import {ApprovalPanel} from "./features/approvals/ApprovalPanel";
 import {MemoryPanel} from "./features/memory/MemoryPanel";
 import {SkillsPanel} from "./features/skills/SkillsPanel";
+import {SearchPanel} from "./features/search/SearchPanel";
 import {KnowledgePanel} from "./features/knowledge/KnowledgePanel";
 import {UsagePanel} from "./features/usage/UsagePanel";
 import {ArtifactPanel} from "./features/artifact-center/ArtifactPanel";
@@ -36,6 +37,8 @@ export default function App(){
  const [pendingText,setPendingText]=useState("");
  const [streamText,setStreamText]=useState("");
  const [streamTools,setStreamTools]=useState<string[]>([]);
+ const pendingSearchConversation=useRef<Conversation|null>(null);
+ const messageLoad=useRef(0);
 
  /** 401 意味着密钥不可用：清掉本地密钥并回到准入界面。 */
  const handleError=useCallback((err:unknown)=>{
@@ -63,16 +66,53 @@ export default function App(){
   api.me().then(setMe).catch(handleError);
  },[apiKey,refresh,handleError]);
 
+ const openConversation=useCallback(async(target:Conversation)=>{
+  const load=++messageLoad.current;
+  setConversation(target);
+  setMessages([]);
+  try{
+   const page=await api.messages(target.id);
+   if(load===messageLoad.current) setMessages(page.items);
+  }catch(err){if(load===messageLoad.current) handleError(err);}
+ },[handleError]);
+
  useEffect(()=>{
   if(!agent) return;
-  setConversation(null);
-  setMessages([]);
-  api.conversations(agent.id).then(page=>setConversations(page.items)).catch(handleError);
- },[agent?.id,handleError]);
+  let stale=false;
+  const target=pendingSearchConversation.current;
+  pendingSearchConversation.current=null;
+  if(target?.agent_id===agent.id) {
+   void openConversation(target);
+   setConversations([target]);
+  } else {
+   ++messageLoad.current;
+   setConversation(null);
+   setMessages([]);
+   setConversations([]);
+  }
+  api.conversations(agent.id).then(page=>{
+   if(stale) return;
+   setConversations(target?.agent_id===agent.id && !page.items.some(item=>item.id===target.id)
+    ? [target,...page.items] : page.items);
+  }).catch(err=>{if(!stale) handleError(err);});
+  return ()=>{stale=true;};
+ },[agent?.id,handleError,openConversation]);
 
- async function openConversation(target:Conversation){
-  setConversation(target);
-  try{setMessages((await api.messages(target.id)).items);}catch(err){handleError(err);}
+ async function openSearchResult(hit:SearchHit){
+  const [targetAgent,targetConversation]=await Promise.all([
+   api.agent(hit.agent_id),
+   hit.conversation_id ? api.conversation(hit.conversation_id) : null,
+  ]);
+  setAgents(current=>current.some(item=>item.id===targetAgent.id) ? current : [...current,targetAgent]);
+  if(targetAgent.id!==agent?.id){
+   pendingSearchConversation.current=targetConversation;
+   setAgent(targetAgent);
+  } else if(targetConversation){
+   setConversations(current=>current.some(item=>item.id===targetConversation.id)
+    ? current : [targetConversation,...current]);
+   void openConversation(targetConversation);
+  }
+  setView("chat");
  }
 
  /** 切换会话模式：写回服务端，保证刷新后仍是同一模式。 */
@@ -235,6 +275,7 @@ export default function App(){
 
    {view==="tools"&&<ToolsPanel agents={agents} me={me} onError={handleError}/>}
    {view==="runs"&&<RunsPanel agents={agents} onError={handleError}/>}
+   {view==="search"&&<SearchPanel onOpen={openSearchResult} onError={handleError}/>}
    {view==="org"&&<OrganizationPanel me={me} onError={handleError} onRestored={refresh}/>}
           {view==="cron"&&<CronPanel agents={agents} onError={handleError}/>}
           {view==="approvals"&&<ApprovalPanel onError={handleError}/>}

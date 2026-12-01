@@ -1,4 +1,10 @@
 export const english = new Map<string,string>([
+  ["工作区搜索","Workspace search"],
+  ["搜索 Agent、会话和消息","Search agents, conversations and messages"],
+  ["输入至少 2 个字符","Enter at least 2 characters"],
+  ["搜索中…","Searching…"],
+  ["「{0}」的搜索结果","Results for “{0}”"],
+  ["未找到匹配结果。","No matching results."],
   ["附件","Attachments"],
   ["添加附件","Add attachments"],
   ["移除附件 {0}","Remove attachment {0}"],
