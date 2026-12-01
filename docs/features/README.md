@@ -29,7 +29,7 @@
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
 | 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `b4b3fb1` |
-| 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | 本次提交 |
+| 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | `7324031` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `a5fb73c` |
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `c791b3c` |
@@ -40,7 +40,7 @@
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
-| 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | 本次提交 |
+| 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | `6c61a3b` |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
