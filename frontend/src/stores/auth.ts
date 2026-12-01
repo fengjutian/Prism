@@ -1,0 +1,63 @@
+import {create} from "zustand";
+import {api, keyStore} from "../api";
+import type {Me} from "../types";
+
+interface AuthState {
+  apiKey: string;
+  me: Me | null;
+  /** 最近一次登录是否因密钥无效被拒绝。 */
+  rejected: boolean;
+  loadingMe: boolean;
+  signIn: (key: string) => Promise<boolean>;
+  loadMe: () => Promise<void>;
+  signOut: () => void;
+  /** 401 时清空本地身份并回到登录页。 */
+  expire: () => void;
+}
+
+export const useAuth = create<AuthState>((set, get) => ({
+  apiKey: keyStore.get(),
+  me: null,
+  rejected: false,
+  loadingMe: false,
+  signIn: async (key) => {
+    const trimmed = key.trim();
+    if (!trimmed) return false;
+    keyStore.set(trimmed);
+    set({apiKey: trimmed, rejected: false, loadingMe: true});
+    try {
+      const me = await api.me();
+      set({me, loadingMe: false});
+      return true;
+    } catch (error) {
+      keyStore.set("");
+      set({apiKey: "", me: null, rejected: true, loadingMe: false});
+      if (!(error instanceof Error && "status" in error && (error as {status: number}).status === 401)) {
+        throw error;
+      }
+      return false;
+    }
+  },
+  loadMe: async () => {
+    if (!get().apiKey) return;
+    set({loadingMe: true});
+    try {
+      set({me: await api.me(), loadingMe: false});
+    } catch (error) {
+      if (error instanceof Error && "status" in error && (error as {status: number}).status === 401) {
+        get().expire();
+        return;
+      }
+      set({loadingMe: false});
+      throw error;
+    }
+  },
+  signOut: () => {
+    keyStore.set("");
+    set({apiKey: "", me: null, rejected: false});
+  },
+  expire: () => {
+    keyStore.set("");
+    set({apiKey: "", me: null, rejected: true});
+  },
+}));
