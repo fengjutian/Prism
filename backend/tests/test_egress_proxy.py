@@ -1,25 +1,27 @@
-﻿"""出口代理测试：白名单判定纯函数 + 本地假上游端到端。
+"""出口代理测试：白名单判定纯函数 + 本地假上游端到端。
 
 不依赖 Docker、不依赖外网：端到端用例把假上游绑在 127.0.0.1，用一条显式
 CIDR 规则（127.0.0.0/8）放行它 —— 既能跑通链路，又符合「环回默认拒绝」
-的安全语义。
+的安全语义。DNS 解析失败用 monkeypatch 模拟，不做真实外网查询。
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import socket
 
 import pytest
 
+from app.services import egress_proxy
 from app.services.egress_proxy import (
     EgressProxy,
     ProxyConfig,
     evaluate_target,
     is_allowed,
     is_internal_ip,
-    parse_allowlist,
     parse_allowed_ports,
+    parse_allowlist,
     resolve_target_ip,
 )
 
@@ -57,6 +59,11 @@ def test_cidr_rule_matches_resolved_ip():
 def test_empty_allowlist_denies_everything():
     rules = parse_allowlist("")
     assert is_allowed("api.example.com", 443, rules, {443}) is False
+
+
+def test_malformed_rules_are_dropped():
+    rules = parse_allowlist("api.example.com, ,not-a-cidr/999,10.0.0.0/8")
+    assert [rule.kind for rule in rules] == ["exact", "cidr"]
 
 
 # ---------------------------------------------------------------------------
@@ -104,6 +111,10 @@ def test_internal_ips_are_rejected_by_default(ip):
     assert is_allowed(ip, 443, rules, {443}) is False
 
 
+def test_public_ip_is_not_internal():
+    assert is_internal_ip("93.184.216.34") is False
+
+
 def test_cloud_metadata_endpoint_is_rejected_by_default():
     """169.254.169.254 是链路本地，属于云厂商元数据服务，必须默认拒绝。"""
     rules = parse_allowlist("example.com,.example.com,10.0.0.0/8")
@@ -141,14 +152,24 @@ def test_failed_resolution_is_rejected():
     assert decision.reason == "no-resolved-ip"
 
 
-def test_unresolvable_host_returns_no_ips():
-    assert resolve_target_ip("this-host-does-not-exist.invalid") == []
+def test_resolve_target_ip_returns_empty_on_dns_failure(monkeypatch):
+    """解析失败返回空列表（用 monkeypatch 模拟，不做真实外网查询）。"""
+
+    def _boom(*args, **kwargs):
+        raise socket.gaierror("simulated dns failure")
+
+    monkeypatch.setattr(egress_proxy.socket, "getaddrinfo", _boom)
+    assert resolve_target_ip("api.example.com") == []
 
 
-def test_public_host_resolves_to_public_ip():
-    ips = resolve_target_ip("example.com")
-    assert ips
-    assert all(not is_internal_ip(ip) for ip in ips)
+def test_resolve_target_ip_resolves_ip_literal(monkeypatch):
+    """IP 字面量不需要 DNS。"""
+
+    def _boom(*args, **kwargs):
+        raise socket.gaierror("simulated dns failure")
+
+    monkeypatch.setattr(egress_proxy.socket, "getaddrinfo", _boom)
+    assert resolve_target_ip("127.0.0.1") == ["127.0.0.1"]
 
 
 # ---------------------------------------------------------------------------
@@ -156,15 +177,19 @@ def test_public_host_resolves_to_public_ip():
 # ---------------------------------------------------------------------------
 
 
-async def _fake_upstream() -> tuple[asyncio.AbstractServer, int]:
-    """起一个本地假上游 HTTP 服务，返回 ``(server, port)``。"""
+async def _fake_http_upstream() -> tuple[asyncio.AbstractServer, int]:
+    """起一个本地假上游 HTTP 服务，返回 ``(server, port)``。
+
+    它会把收到的请求头回显进响应体，便于断言代理做了 origin-form 改写、
+    并且没有把 ``Proxy-Authorization`` 泄给上游。
+    """
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             request = await reader.readuntil(b"\r\n\r\n")
         except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             request = b""
-        body = b"fake-upstream-ok"
+        body = b"fake-upstream-ok\n" + request
         head = (
             b"HTTP/1.1 200 OK\r\n"
             b"Content-Type: text/plain\r\n"
@@ -181,6 +206,30 @@ async def _fake_upstream() -> tuple[asyncio.AbstractServer, int]:
     port = server.sockets[0].getsockname()[1]
     return server, port
 
+
+async def _fake_tunnel_upstream() -> tuple[asyncio.AbstractServer, int]:
+    """起一个隧道模式的假上游：先发一句问候，之后把收到的字节原样回显。"""
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            writer.write(b"upstream-greeting")
+            await writer.drain()
+            while True:
+                data = await reader.read(4096)
+                if not data:
+                    break
+                writer.write(b"echo:" + data)
+                await writer.drain()
+        except (ConnectionError, OSError):
+            pass
+        finally:
+            with contextlib.suppress(Exception):
+                writer.close()
+                await writer.wait_closed()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    return server, port
 
 
 async def _proxy_request(proxy_port: int, raw: bytes, timeout: float = 5.0) -> bytes:
@@ -200,17 +249,22 @@ def _run(coro) -> bytes:
     return asyncio.run(coro)
 
 
+def _proxy_config(allowlist: str, upstream_port: int, allowed_ports=None) -> ProxyConfig:
+    """构造只监听本地回环的代理配置。"""
+    if allowed_ports is None:
+        allowed_ports = frozenset({upstream_port})
+    return ProxyConfig(
+        allowlist=allowlist,
+        bind="127.0.0.1",
+        port=0,
+        allowed_ports=frozenset(allowed_ports),
+    )
+
+
 def test_end_to_end_allowlisted_target_is_forwarded():
     async def scenario() -> bytes:
-        upstream, upstream_port = await _fake_upstream()
-        proxy = EgressProxy(
-            ProxyConfig(
-                allowlist="127.0.0.0/8",
-                bind="127.0.0.1",
-                port=0,
-                allowed_ports=frozenset({upstream_port}),
-            )
-        )
+        upstream, upstream_port = await _fake_http_upstream()
+        proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port))
         server = await proxy.start()
         proxy_port = server.sockets[0].getsockname()[1]
         try:
@@ -230,22 +284,18 @@ def test_end_to_end_allowlisted_target_is_forwarded():
     response = _run(scenario())
     assert b"200 OK" in response
     assert b"fake-upstream-ok" in response
+    # 请求被改写成 origin-form
+    assert b"GET /hello HTTP/1.1" in response
     # Proxy-Authorization 不能泄给目标服务器
+    assert b"proxy-authorization" not in response.lower()
     assert b"c2VjcmV0" not in response
 
 
 def test_end_to_end_non_allowlisted_target_is_forbidden():
     async def scenario() -> bytes:
-        upstream, upstream_port = await _fake_upstream()
-        # 只放行别的 IP，127.0.0.1 不在白名单里
-        proxy = EgressProxy(
-            ProxyConfig(
-                allowlist="10.0.0.0/8",
-                bind="127.0.0.1",
-                port=0,
-                allowed_ports=frozenset({upstream_port}),
-            )
-        )
+        upstream, upstream_port = await _fake_http_upstream()
+        # 只放行别的网段，127.0.0.1 不在白名单里
+        proxy = EgressProxy(_proxy_config("10.0.0.0/8", upstream_port))
         server = await proxy.start()
         proxy_port = server.sockets[0].getsockname()[1]
         try:
@@ -267,15 +317,10 @@ def test_end_to_end_non_allowlisted_target_is_forbidden():
 
 def test_end_to_end_port_not_in_allowed_ports_is_forbidden():
     async def scenario() -> bytes:
-        upstream, upstream_port = await _fake_upstream()
+        upstream, upstream_port = await _fake_http_upstream()
         # CIDR 放行 127.0.0.0/8，但端口不在允许列表里
         proxy = EgressProxy(
-            ProxyConfig(
-                allowlist="127.0.0.0/8",
-                bind="127.0.0.1",
-                port=0,
-                allowed_ports=frozenset({443}),
-            )
+            _proxy_config("127.0.0.0/8", upstream_port, allowed_ports={443})
         )
         server = await proxy.start()
         proxy_port = server.sockets[0].getsockname()[1]
@@ -297,18 +342,11 @@ def test_end_to_end_port_not_in_allowed_ports_is_forbidden():
 
 
 def test_end_to_end_connect_tunnel_is_established():
-    """CONNECT 隧道：先回 200 Connection Established，再双向转发。"""
+    """CONNECT 隧道：先回 200 Connection Established，再双向转发裸字节。"""
 
     async def scenario() -> bytes:
-        upstream, upstream_port = await _fake_upstream()
-        proxy = EgressProxy(
-            ProxyConfig(
-                allowlist="127.0.0.0/8",
-                bind="127.0.0.1",
-                port=0,
-                allowed_ports=frozenset({upstream_port}),
-            )
-        )
+        upstream, upstream_port = await _fake_tunnel_upstream()
+        proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port))
         server = await proxy.start()
         proxy_port = server.sockets[0].getsockname()[1]
         try:
@@ -319,9 +357,12 @@ def test_end_to_end_connect_tunnel_is_established():
                     f"Host: 127.0.0.1:{upstream_port}\r\n\r\n".encode()
                 )
                 await writer.drain()
-                first = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=5.0)
-                rest = await asyncio.wait_for(reader.read(), timeout=5.0)
-                return first + rest
+                established = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=5.0)
+                # 隧道建立后发裸字节，验证双向转发
+                writer.write(b"ping")
+                await writer.drain()
+                echoed = await asyncio.wait_for(reader.readuntil(b"echo:ping"), timeout=5.0)
+                return established + echoed
             finally:
                 writer.close()
                 with contextlib.suppress(Exception):
@@ -334,28 +375,20 @@ def test_end_to_end_connect_tunnel_is_established():
 
     response = _run(scenario())
     assert b"200 Connection Established" in response
-    assert b"fake-upstream-ok" in response
+    assert b"upstream-greeting" in response
+    assert b"echo:ping" in response
 
 
 def test_end_to_end_connect_to_forbidden_target_is_rejected():
     async def scenario() -> bytes:
-        upstream, upstream_port = await _fake_upstream()
-        proxy = EgressProxy(
-            ProxyConfig(
-                allowlist="10.0.0.0/8",
-                bind="127.0.0.1",
-                port=0,
-                allowed_ports=frozenset({upstream_port}),
-            )
-        )
+        upstream, upstream_port = await _fake_tunnel_upstream()
+        proxy = EgressProxy(_proxy_config("10.0.0.0/8", upstream_port))
         server = await proxy.start()
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
             try:
-                writer.write(
-                    f"CONNECT 127.0.0.1:{upstream_port} HTTP/1.1\r\n\r\n".encode()
-                )
+                writer.write(f"CONNECT 127.0.0.1:{upstream_port} HTTP/1.1\r\n\r\n".encode())
                 await writer.drain()
                 return await asyncio.wait_for(reader.read(), timeout=5.0)
             finally:
@@ -370,6 +403,32 @@ def test_end_to_end_connect_to_forbidden_target_is_rejected():
 
     response = _run(scenario())
     assert b"403 Forbidden" in response
+
+
+def test_end_to_end_loopback_is_rejected_without_explicit_cidr_rule():
+    """没有显式 CIDR 放行时，回环地址必须拒绝（安全语义）。"""
+
+    async def scenario() -> bytes:
+        upstream, upstream_port = await _fake_http_upstream()
+        # 只放行主机名规则，不含 127.0.0.0/8
+        proxy = EgressProxy(_proxy_config("localhost", upstream_port))
+        server = await proxy.start()
+        proxy_port = server.sockets[0].getsockname()[1]
+        try:
+            request = (
+                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+            ).encode()
+            return await _proxy_request(proxy_port, request)
+        finally:
+            server.close()
+            await server.wait_closed()
+            upstream.close()
+            await upstream.wait_closed()
+
+    response = _run(scenario())
+    assert b"403 Forbidden" in response
+    assert b"fake-upstream-ok" not in response
 
 
 def test_proxy_socket_accepts_ipv4_localhost():

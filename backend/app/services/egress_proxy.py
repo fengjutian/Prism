@@ -253,11 +253,14 @@ def is_internal_ip(ip: str) -> bool:
 def resolve_target_ip(host: str) -> list[str]:
     """解析主机名，返回去重后的 IP 列表（IPv4 优先）。
 
-    解析失败返回空列表（调用方据此拒绝）。IP 字面量原样返回。
+    解析失败返回空列表（调用方据此拒绝）。IP 字面量直接原样返回，不经过
+    系统解析器。
     """
     name = _normalize_host(host)
     if not name:
         return []
+    if _is_ip_literal(name):
+        return [name]
     try:
         infos = socket.getaddrinfo(name, None, type=socket.SOCK_STREAM)
     except (socket.gaierror, UnicodeError, OSError):
@@ -348,10 +351,11 @@ def evaluate_target(
     parsed_rules = _coerce_rules(rules)
     ports = _coerce_ports(allowed_ports)
 
-    if resolved_ips is None:
-        ips = [normalized] if _is_ip_literal(normalized) else []
-    else:
-        ips = list(resolved_ips)
+    ips = (
+        ([normalized] if _is_ip_literal(normalized) else [])
+        if resolved_ips is None
+        else list(resolved_ips)
+    )
     if resolved_ips is not None and not ips:
         # 调用方明确给了「解析结果为空」→ 解析失败，拒绝
         return Decision(False, "no-resolved-ip")
@@ -720,7 +724,7 @@ class EgressProxy:
                 ),
                 timeout=self._config.connect_timeout,
             )
-        except (OSError, asyncio.TimeoutError) as exc:
+        except (OSError, TimeoutError) as exc:
             logger.warning(
                 "连接上游失败 host=%s ip=%s port=%s error=%s",
                 host,
