@@ -9,6 +9,7 @@ import {OrganizationPanel} from "./features/organization/OrganizationPanel";
 import {CronPanel} from "./features/cron/CronPanel";
 import {ApprovalPanel} from "./features/approvals/ApprovalPanel";
 import {MemoryPanel} from "./features/memory/MemoryPanel";
+import {SkillsPanel} from "./features/skills/SkillsPanel";
 import {KnowledgePanel} from "./features/knowledge/KnowledgePanel";
 import {UsagePanel} from "./features/usage/UsagePanel";
 import {ArtifactPanel} from "./features/artifact-center/ArtifactPanel";
@@ -235,6 +236,8 @@ export default function App(){
           {view==="approvals"&&<ApprovalPanel onError={handleError}/>}
           {view==="memory"&&<MemoryPanel agents={agents} onError={handleError}/>}
           {view==="knowledge"&&<KnowledgePanel me={me} onError={handleError}/>}
+          {view==="skills"&&<SkillsPanel canImport={me?.permissions.includes("write:skills") ?? false}
+            onError={handleError}/>}
           {view==="usage"&&<UsagePanel onError={handleError}/>}
           {view==="artifacts"&&<ArtifactPanel onError={handleError}/>}
 

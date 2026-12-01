@@ -8,6 +8,12 @@ export interface BackupImportResult {
  skipped:Record<string,number>;
 }
 
+export interface ImportedSkill {
+ id:string;
+ name:string;
+ description:string;
+}
+
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export class ApiError extends Error {
  readonly status:number;
@@ -57,6 +63,9 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 }
 
 export const api={
+ importSkill:(markdown:string)=>request<ImportedSkill>("/skills/import",{
+  method:"POST",body:JSON.stringify({markdown}),
+ }),
  agents:()=>request<Page<Agent>>("/agents"), createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
  createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),

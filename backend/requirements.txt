@@ -25,3 +25,4 @@ pypdf==6.5.0
 python-docx==1.2.0
 openpyxl==3.1.5
 defusedxml==0.7.1
+PyYAML==6.0.4

@@ -103,7 +103,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names） |
-| 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | ❌ |
+| 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | 🟡 [可导入单个本地 SKILL.md](local-skill-import.md)；未接整包资源、远程安装或卸载 |
 | SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ❌ |
 | 演示文稿等成品技能 | `infra/skills/presentation.py` | ❌ |
 | 技能管理技能（skill-manager） | `infra/agents/builtin_skills/skill-manager` | ❌ |
@@ -216,8 +216,8 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 24 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令等 |
-| ❌ 没有 | 32 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
+| 🟡 部分 | 25 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令等 |
+| ❌ 没有 | 31 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

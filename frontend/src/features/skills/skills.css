@@ -1,0 +1,11 @@
+.skills-layout { padding: 24px; margin-inline: auto; max-width: 900px; }
+.skill-import-form { max-width: 420px; align-items: flex-start; }
+.skill-import-result {
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1024px) {
+  .skills-layout { padding: 14px; }
+}

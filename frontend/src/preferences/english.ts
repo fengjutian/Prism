@@ -1,4 +1,13 @@
 export const english = new Map<string,string>([
+  ["导入本地技能","Import a local skill"],
+  ["上传 SKILL.md。YAML 文件头提供名称和描述，Markdown 正文成为技能指令。","Upload a SKILL.md file. Its YAML header defines the name and description, and its Markdown body becomes the instructions."],
+  ["选择 Markdown 技能文件","Choose a Markdown skill file"],
+  ["导入技能","Import skill"],
+  ["导入技能需要管理员权限。","Importing skills requires the administrator role."],
+  ["技能文件过大。","The skill file is too large."],
+  ["请使用 UTF-8 编码保存技能文件。","Save the skill file with UTF-8 encoding."],
+  ["已导入技能「{0}」。","Imported skill “{0}”."],
+  ["要让 Agent 使用该技能，请将技能名添加到 Agent 的 skill_names。","To use this skill, add its name to the Agent's skill_names."],
   ["斜杠命令","Slash commands"],
   ["查看可用命令","Show available commands"],
   ["为当前 Agent 新建会话","Create a conversation for this Agent"],

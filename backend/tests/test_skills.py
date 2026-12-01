@@ -52,6 +52,43 @@ def test_list_skills(client):
     assert [item["name"] for item in page["items"]] == ["alpha", "beta"]
 
 
+def test_import_skill_with_bom_crlf_and_comment(client):
+    markdown = "\ufeff<!-- note -->\r\n\r\n---\r\nname: summarize\r\n"
+    markdown += "description: Keep it brief\r\n---\r\nSummarize the text.\r\n---more"
+    response = client.post("/api/v1/skills/import", json={"markdown": markdown})
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["description"] == "Keep it brief"
+    assert data["instructions"] == "Summarize the text.\n---more"
+    assert client.post(
+        "/api/v1/agents", json={"name": "a", "skill_names": ["summarize"]}
+    ).status_code == 201
+    assert client.post("/api/v1/skills/import", json={"markdown": markdown}).status_code == 409
+
+
+@pytest.mark.parametrize("markdown", [
+    "No YAML header",
+    "---\nname: [\n---\nInstructions",
+    "---\nname: summarize\n---\n",
+    "---\nname: 不合法\n---\nInstructions",
+    "---\nname: !!python/object:example {}\n---\nInstructions",
+])
+def test_import_skill_rejects_invalid_document(client, markdown):
+    response = client.post("/api/v1/skills/import", json={"markdown": markdown})
+    assert response.status_code == 422
+    assert client.get("/api/v1/skills").json()["total"] == 0
+
+
+def test_import_skill_requires_write_permission(client, make_key):
+    developer = make_key("developer")
+    response = client.post(
+        "/api/v1/skills/import",
+        json={"markdown": "---\nname: summarize\n---\nInstructions"},
+        headers={"Authorization": f"Bearer {developer}"},
+    )
+    assert response.status_code == 403
+
+
 def test_duplicate_skill_name_conflicts(client):
     _skill(client, name="dup")
     assert _skill(client, name="dup").status_code == 409

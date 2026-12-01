@@ -589,6 +589,10 @@ class SkillUpdate(BaseModel):
     enabled: bool | None = None
 
 
+class SkillImport(BaseModel):
+    markdown: str = Field(min_length=1, max_length=26000)
+
+
 class SkillRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

@@ -12,8 +12,9 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_SKILLS, Principal
 from app.db.session import get_db
 from app.models.entities import Skill
-from app.schemas.dto import ErrorEnvelope, Page, SkillCreate, SkillRead, SkillUpdate
+from app.schemas.dto import ErrorEnvelope, Page, SkillCreate, SkillImport, SkillRead, SkillUpdate
 from app.services.audit import AuditService
+from app.services.skill_import import parse_skill_markdown
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -39,6 +40,24 @@ def create_skill(
     principal: Principal = Depends(require_permission(WRITE_SKILLS)),
     db: Session = Depends(get_db),
 ):
+    return _save_skill(payload, principal, db)
+
+
+@router.post(
+    "/skills/import",
+    response_model=SkillRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_ERRORS,
+)
+def import_skill(
+    payload: SkillImport,
+    principal: Principal = Depends(require_permission(WRITE_SKILLS)),
+    db: Session = Depends(get_db),
+):
+    return _save_skill(parse_skill_markdown(payload.markdown), principal, db)
+
+
+def _save_skill(payload: SkillCreate, principal: Principal, db: Session) -> Skill:
     if db.scalar(select(Skill).where(Skill.name == payload.name)) is not None:
         raise AppError(ErrorCode.CONFLICT, f"技能 {payload.name} 已存在", status_code=409)
 
