@@ -5,6 +5,7 @@ export const english = new Map<string,string>([
   ["搜索中…","Searching…"],
   ["「{0}」的搜索结果","Results for “{0}”"],
   ["未找到匹配结果。","No matching results."],
+  ["请等当前回复结束后再打开搜索结果。","Wait for the current reply to finish before opening a search result."],
   ["附件","Attachments"],
   ["添加附件","Add attachments"],
   ["移除附件 {0}","Remove attachment {0}"],

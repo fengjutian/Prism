@@ -99,6 +99,7 @@ export default function App(){
  },[agent?.id,handleError,openConversation]);
 
  async function openSearchResult(hit:SearchHit){
+  if(busy) throw new Error(t("请等当前回复结束后再打开搜索结果。"));
   const [targetAgent,targetConversation]=await Promise.all([
    api.agent(hit.agent_id),
    hit.conversation_id ? api.conversation(hit.conversation_id) : null,
