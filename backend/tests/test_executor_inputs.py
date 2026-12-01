@@ -295,7 +295,7 @@ def test_executor_mounts_tenant_artifact_read_only(client, agent, monkeypatch):
     assert source.is_file()
     assert source.read_bytes() == b"hello artifact"
     # 来源必须是产物目录里的文件，不能是任意宿主机路径
-    assert source.is_relative_to(Path(settings.artifact_dir))
+    assert source.resolve().is_relative_to(Path(settings.artifact_dir).resolve())
 
 
 def test_executor_skips_optional_input_when_absent(client, agent, monkeypatch):
