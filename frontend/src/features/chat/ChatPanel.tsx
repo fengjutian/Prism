@@ -1,5 +1,6 @@
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent,Conversation,Message} from "../../types";
+import {ChatComposer} from "./ChatComposer";
 
 interface ChatPanelProps {
   activeAgent: Agent | null;
@@ -11,7 +12,7 @@ interface ChatPanelProps {
   pendingText: string;
   streamText: string;
   streamTools: string[];
-  addConversation: () => void;
+  addConversation: () => Promise<void>;
   openConversation: (conversation: Conversation) => void;
   forkCurrent: () => void;
   changeMode: (mode: "ask" | "plan" | "craft") => void;
@@ -67,15 +68,8 @@ export function ChatPanel({
            </div>
           </>}
          </div>
-         <div className="composer">
-          <textarea aria-label={t("消息")} value={input} onChange={e=>setInput(e.target.value)}
-           onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}
-           placeholder={t("描述你希望 Agent 完成的任务…")}/>
-          <div>
-           <small>{t("Enter 发送 · Shift + Enter 换行")}</small>
-           <button className="primary" disabled={busy||!input.trim()} onClick={send}>{busy?t("处理中…"):t("发送 ↑")}</button>
-          </div>
-         </div>
+         <ChatComposer key={conversation.id} input={input} busy={busy} setInput={setInput}
+          send={send} addConversation={addConversation}/>
         </>
      }
     </section>

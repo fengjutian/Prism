@@ -146,7 +146,7 @@
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | 🟡 通用 webhook 通道已实现（见 [webhook-channel.md](webhook-channel.md)）；各平台签名与事件适配未做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
-| 斜杠命令 | `gateway/slash`、`api/routers/slash` | ❌ |
+| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；未接服务端与多渠道分发 |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
 
 ## 9. 连接器与实例互联
@@ -216,8 +216,8 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 23 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化等 |
-| ❌ 没有 | 33 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
+| 🟡 部分 | 24 | 技能（无包管理）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令等 |
+| ❌ 没有 | 32 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

@@ -1,4 +1,8 @@
 export const english = new Map<string,string>([
+  ["斜杠命令","Slash commands"],
+  ["查看可用命令","Show available commands"],
+  ["为当前 Agent 新建会话","Create a conversation for this Agent"],
+  ["正在创建会话…","Creating conversation…"],
   ["备份与恢复","Backup and restore"],
   ["备份当前租户的配置与内容。API Key、运行记录和审计日志不包含在备份中。","Back up this tenant's configuration and content. Backups exclude API keys, runs and audit logs."],
   ["正在生成备份…","Preparing backup…"],

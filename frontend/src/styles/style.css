@@ -156,7 +156,7 @@ main { flex: 1; min-width: 0; }
   background: transparent; color: var(--ink);
 }
 .composer textarea:focus { outline: none; }
-.composer div { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.composer-footer { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .composer small { font-size: 11px; color: var(--muted); }
 .error {
   position: fixed; z-index: 2; bottom: 18px; right: 18px; max-width: 500px;

@@ -1,0 +1,18 @@
+.slash-menu { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
+.slash-menu ul { list-style: none; margin: 0; padding: 0; }
+.slash-menu button {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 8px;
+  border: none;
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+}
+.slash-menu button:hover, .slash-menu button.selected { background: var(--accent-soft); }
+.slash-menu code { color: var(--accent); font-weight: 600; }
+.slash-menu span { color: var(--muted); }
