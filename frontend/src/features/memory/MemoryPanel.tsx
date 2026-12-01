@@ -1,10 +1,11 @@
 import {usePreferences} from "../../preferences/Preferences";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../api";
-import type {Agent,Memory as MemoryRow} from "../../types";
+import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
+import {MemoryTransfer} from "./MemoryTransfer";
 
-export function MemoryPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)=>void}) {
+export function MemoryPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onError:(err:unknown)=>void}) {
   const {t,language}=usePreferences();
   const [items,setItems]=useState<MemoryRow[]>([]);
   const [content,setContent]=useState("");
@@ -81,6 +82,8 @@ export function MemoryPanel({agents,onError}:{agents:Agent[];onError:(err:unknow
           </tbody>
         </table>
         {!items.length && <p className="muted">{loading ? t("加载中…") : t("还没有记忆。")}</p>}
+        {me?.permissions.includes("write:agents") &&
+          <MemoryTransfer agents={agents} onError={onError} onImported={()=>reload(query||undefined)}/>}
       </div>
     </section>
   </div>;

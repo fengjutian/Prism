@@ -185,6 +185,15 @@ export const backupApi = {
  restore:(file:File)=>request<BackupImportResult>("/backup/import",{method:"POST",body:file}),
 };
 
+export const memoryTransferApi = {
+ download:(agentId:string)=>downloadFile(
+  `/agents/${encodeURIComponent(agentId)}/memories/export`,`agent-${agentId}-memories.json`,
+ ),
+ upload:(agentId:string,file:File)=>request<{created:number;skipped:number}>(
+  `/agents/${encodeURIComponent(agentId)}/memories/import`,{method:"POST",body:file},
+ ),
+};
+
 async function downloadFile(path:string,filename:string):Promise<void>{
  const key=keyStore.get();
  const res=await fetch(`${BASE}${path}`,{

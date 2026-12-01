@@ -1,4 +1,12 @@
 export const english = new Map<string,string>([
+  ["Agent 记忆迁移","Agent memory transfer"],
+  ["只迁移所选 Agent 的专属记忆。导入为追加，重复条目跳过。","Transfer only the selected Agent's private memories. Imports append new entries and skip duplicates."],
+  ["选择 Agent","Select an Agent"],
+  ["正在导出…","Exporting…"],
+  ["导出记忆 JSON","Export memory JSON"],
+  ["选择记忆 JSON 文件","Choose a memory JSON file"],
+  ["导入到 {0}","Import into {0}"],
+  ["已新增 {0} 条，跳过 {1} 条。","Added {0} memories and skipped {1}."],
   ["导入本地技能","Import a local skill"],
   ["上传 SKILL.md。YAML 文件头提供名称和描述，Markdown 正文成为技能指令。","Upload a SKILL.md file. Its YAML header defines the name and description, and its Markdown body becomes the instructions."],
   ["选择 Markdown 技能文件","Choose a Markdown skill file"],

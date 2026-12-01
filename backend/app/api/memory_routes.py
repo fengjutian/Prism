@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import Response
+from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -18,6 +20,12 @@ from app.models.entities import Agent, Conversation, Memory, Message
 from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
 from app.services.audit import AuditService
 from app.services.memory import distill_conversation
+from app.services.memory_portability import (
+    MemoryArchive,
+    MemoryImportResult,
+    export_memories,
+    import_memories,
+)
 from app.services.model_providers.model_gateway import get_model_provider
 
 DEFAULT_PAGE_SIZE = 50
@@ -33,6 +41,68 @@ _ERRORS = {
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["memory"], dependencies=[Depends(get_principal)])
+
+
+def _archive_size_error() -> AppError:
+    return AppError(ErrorCode.VALIDATION_ERROR, "记忆迁移文件超过大小上限", status_code=413)
+
+
+@router.get("/agents/{agent_id}/memories/export", responses=_ERRORS)
+def export_agent_memories(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    archive = export_memories(db, agent.id)
+    data = archive.model_dump_json().encode("utf-8")
+    if len(data) > settings.backup_max_bytes:
+        raise _archive_size_error()
+    AuditService(db).record(
+        action="memory.export",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent.id}",
+        decision="allow",
+        reason="导出 Agent 记忆",
+        detail={"count": len(archive.memories)},
+    )
+    db.commit()
+    return Response(
+        data,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="agent-memories.json"'},
+    )
+
+
+@router.post("/agents/{agent_id}/memories/import", response_model=MemoryImportResult, responses=_ERRORS)
+async def import_agent_memories(
+    agent_id: str,
+    request: Request,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > settings.backup_max_bytes:
+            raise _archive_size_error()
+        data.extend(chunk)
+    try:
+        archive = MemoryArchive.model_validate_json(data)
+    except ValidationError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "不支持的记忆迁移文件或版本", status_code=422) from exc
+
+    result = import_memories(db, agent.id, archive)
+    AuditService(db).record(
+        action="memory.import",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent.id}",
+        decision="allow",
+        reason="导入 Agent 记忆",
+        detail=result.model_dump(),
+    )
+    db.commit()
+    return result
 
 
 @router.post("/memories", response_model=MemoryRead, status_code=status.HTTP_201_CREATED, responses=_ERRORS)

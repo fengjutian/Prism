@@ -234,7 +234,7 @@ export default function App(){
    {view==="org"&&<OrganizationPanel me={me} onError={handleError} onRestored={refresh}/>}
           {view==="cron"&&<CronPanel agents={agents} onError={handleError}/>}
           {view==="approvals"&&<ApprovalPanel onError={handleError}/>}
-          {view==="memory"&&<MemoryPanel agents={agents} onError={handleError}/>}
+          {view==="memory"&&<MemoryPanel agents={agents} me={me} onError={handleError}/>}
           {view==="knowledge"&&<KnowledgePanel me={me} onError={handleError}/>}
           {view==="skills"&&<SkillsPanel canImport={me?.permissions.includes("write:skills") ?? false}
             onError={handleError}/>}

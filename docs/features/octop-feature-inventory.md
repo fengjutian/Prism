@@ -126,7 +126,7 @@
 |---|---|---|
 | 长期记忆后端 | `infra/agents/memory/backend.py` | ✅（见 [long-term-memory.md](long-term-memory.md)） |
 | 记忆精简 / 压缩 | `memory/slim.py`、`slim_control.py` | ✅ 摘要式精简（见 [context-summary.md](context-summary.md)） |
-| 记忆可移植（导入导出） | `api/routers/memory_portable.py` | ❌ |
+| 记忆可移植（导入导出） | `api/routers/memory_portable.py` | ✅ [单 Agent 专属记忆 JSON 导入导出](memory-portability.md) |
 
 ## 7. 模型与推理
 
@@ -215,9 +215,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 23 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
+| ✅ 已有 | 24 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
 | 🟡 部分 | 25 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、附件（仅知识库）、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令等 |
-| ❌ 没有 | 31 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
+| ❌ 没有 | 30 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
