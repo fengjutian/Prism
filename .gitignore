@@ -6,6 +6,7 @@ __pycache__/
 node_modules/
 dist/
 target/
+*.tsbuildinfo
 .DS_Store
 
 # 工具与测试产物
