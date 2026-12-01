@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from "react";
-import {api,downloadArtifact} from "./api";
+import {api,downloadArtifact,downloadUsage} from "./api";
 import type {Agent,AgentTool,Approval,Artifact,AuditLog,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me,Memory as MemoryRow,Membership,Plugin,Run,RunEvent,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
@@ -914,6 +914,7 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
   const [days,setDays]=useState(30);
   const [bucket,setBucket]=useState("day");
   const [dimension,setDimension]=useState("agent");
+  const [exporting,setExporting]=useState(false);
   const [overview,setOverview]=useState<UsageOverview|null>(null);
   const [timeline,setTimeline]=useState<UsageBucket[]>([]);
   const [breakdown,setBreakdown]=useState<UsageBreakdown[]>([]);
@@ -949,6 +950,13 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
   const visible = timeline.length>60 ? timeline.slice(-60) : timeline;
   const dimensionLabel = USAGE_DIMENSIONS.find(item=>item.value===dimension)?.label ?? "分解";
 
+  async function exportTimeline(){
+    setExporting(true);
+    try{await downloadUsage(days,bucket);}
+    catch(err){onError(err);}
+    finally{setExporting(false);}
+  }
+
   return <div className="layout panel-layout">
     <section className="sessions">
       <h3>统计窗口</h3>
@@ -968,6 +976,9 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
         <select id="usage-dimension" className="field" value={dimension} onChange={e=>setDimension(e.target.value)}>
           {USAGE_DIMENSIONS.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
+        <button className="ghost" onClick={exportTimeline} disabled={exporting}>
+          {exporting?"导出中…":"导出用量趋势 XLSX"}
+        </button>
       </div>
       <p className="muted">
         口径是运行次数与字符数，不是 token——模型网关目前不解析 usage，

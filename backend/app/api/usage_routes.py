@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, require_permission
@@ -21,6 +22,7 @@ from app.schemas.dto import (
 )
 from app.services import usage
 from app.services.usage import BUCKETS, DIMENSIONS, MAX_DAYS
+from app.services.usage_xlsx import XLSX_MEDIA_TYPE, build_usage_xlsx
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -80,13 +82,39 @@ def timeline(
     db: Session = Depends(get_db),
 ):
     """按时间桶的序列；没有数据的天也会出现（补零），方便直接画折线。"""
+    return [_bucket_read(item) for item in _timeline(db, days=days, bucket=bucket)]
+
+
+def _timeline(db: Session, *, days: int, bucket: str) -> list[usage.UsageBucket]:
     if bucket not in BUCKETS:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             f"bucket 只能是 {'/'.join(BUCKETS)}",
             status_code=422,
         )
-    return [_bucket_read(item) for item in usage.timeline(db, days=days, bucket=bucket)]
+    return usage.timeline(db, days=days, bucket=bucket)
+
+
+@router.get(
+    "/usage/export",
+    response_class=Response,
+    responses={
+        **_ERRORS,
+        200: {"content": {XLSX_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}}}},
+    },
+)
+def export_usage(
+    days: int = Query(30, ge=1, le=MAX_DAYS),
+    bucket: str = Query("day"),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """导出当前租户的用量时间序列。"""
+    return Response(
+        build_usage_xlsx(_timeline(db, days=days, bucket=bucket)),
+        media_type=XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="usage-{bucket}-{days}d.xlsx"'},
+    )
 
 
 @router.get("/usage/breakdown", response_model=list[UsageBreakdownRead], responses=_ERRORS)

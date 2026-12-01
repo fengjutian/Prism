@@ -156,9 +156,18 @@ export const api={
  * 下载产物文件。
  * 下载接口要带 Authorization 头，所以不能用普通 <a href>——得自己取 blob 再触发保存。
  */
-export async function downloadArtifact(id:string, filename:string):Promise<void>{
+export function downloadArtifact(id:string, filename:string):Promise<void>{
+ return downloadFile(`/artifacts/${encodeURIComponent(id)}/download`,filename);
+}
+
+export function downloadUsage(days:number,bucket:string):Promise<void>{
+ const params=new URLSearchParams({days:String(days),bucket});
+ return downloadFile(`/usage/export?${params}`,`usage-${bucket}-${days}d.xlsx`);
+}
+
+async function downloadFile(path:string,filename:string):Promise<void>{
  const key=keyStore.get();
- const res=await fetch(`${BASE}/artifacts/${encodeURIComponent(id)}/download`,{
+ const res=await fetch(`${BASE}${path}`,{
   headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);

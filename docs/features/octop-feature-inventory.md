@@ -170,7 +170,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
-| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表已实现（运行次数与字符数口径），无 token 口径、无 xlsx 导出 |
+| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表与 [XLSX 趋势导出](usage-xlsx-export.md) 已实现（运行次数与字符数口径），无 token 口径 |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 后端已实现（见 [backup.md](backup.md)），无前端界面 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
 | 存储后端抽象 | `api/routers/storage_backends` | ❌ |
