@@ -10,11 +10,33 @@ V0.1 之前把整个会话历史原样发给模型：历史一长就会超出模
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 # 每条消息的 role/分隔符等结构开销（保守估计）。
 _PER_MESSAGE_OVERHEAD = 8
+
+
+def context_breakdown(
+    messages: Sequence[dict[str, Any]], tool_specs: Sequence[dict[str, Any]]
+) -> dict[str, int]:
+    """Count input characters by segment without retaining the input itself."""
+    counts = dict.fromkeys(
+        ("system", "conversation", "tool_calls", "tool_results", "tool_definitions"), 0
+    )
+    roles = {"system": "system", "tool": "tool_results"}
+    for message in messages:
+        segment = roles.get(message.get("role"), "conversation")
+        counts[segment] += len(message.get("content") or "")
+        if calls := message.get("tool_calls"):
+            counts["tool_calls"] += len(json.dumps(calls, ensure_ascii=False, separators=(",", ":")))
+    if tool_specs:
+        counts["tool_definitions"] = len(
+            json.dumps(tool_specs, ensure_ascii=False, separators=(",", ":"))
+        )
+    return {**counts, "total_chars": sum(counts.values())}
 
 
 @dataclass(frozen=True)

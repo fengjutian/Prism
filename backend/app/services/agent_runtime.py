@@ -32,6 +32,7 @@ from app.services.context import (
     ChatMessage,
     ContextResult,
     build_messages,
+    context_breakdown,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.memory import retrieve_block
@@ -225,6 +226,7 @@ class AgentRuntime:
                     iteration=iteration,
                     message_count=len(state.messages),
                     tools=state.tool_names,
+                    context_breakdown=context_breakdown(state.messages, state.tool_specs),
                     streaming=True,
                 )
 
@@ -485,6 +487,7 @@ class AgentRuntime:
                 iteration=iteration,
                 message_count=len(state.messages),
                 tools=state.tool_names,
+                context_breakdown=context_breakdown(state.messages, state.tool_specs),
             )
             with span("model.request", iteration=iteration, model=state.agent.model) as model_span:
                 reply = await provider.generate(
