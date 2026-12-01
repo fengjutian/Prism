@@ -13,6 +13,7 @@ export function AntdProvider({children}:{children:ReactNode}) {
   const dark=resolvedTheme==="dark";
   return <ConfigProvider
     locale={language==="en" ? enUS : zhCN}
+    button={{autoInsertSpace:false}}
     theme={{
       algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
       token: {
@@ -23,6 +24,16 @@ export function AntdProvider({children}:{children:ReactNode}) {
         borderRadius: 8,
         fontFamily: 'Inter, "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif',
         fontSize: 14,
+      },
+      components: {
+        Menu: {
+          itemHeight: 34,
+          itemMarginInline: 0,
+          itemBorderRadius: 8,
+          itemSelectedBg: dark ? "#233e37" : "#e3f1ec",
+          itemSelectedColor: dark ? "#78d3b7" : "#176452",
+          itemHoverBg: dark ? "#1f2d2c" : "#f4f6f5",
+        },
       },
     }}>
     <AntdApp>{children}</AntdApp>

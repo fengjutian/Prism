@@ -33,7 +33,7 @@ Rust Executor
 ```
 
 ## 语言职责
-- TypeScript + React：产品界面、可视化编辑器、SDK、CLI。
+- TypeScript + React：产品界面（Ant Design + react-router + Zustand）、可视化编辑器、SDK、CLI。
 - Python：Agent Loop、模型路由、工具注册、策略、记忆、工作流和评估。
 - Rust：执行器、进程和文件管理、资源限制、Sandbox 生命周期。
 

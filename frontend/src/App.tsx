@@ -5,6 +5,7 @@ import {usePreferences} from "./preferences/Preferences";
 import {useAuth} from "./stores/auth";
 import {useUi} from "./stores/ui";
 import {useWorkspace} from "./stores/workspace";
+import {useChat} from "./stores/chat";
 import {WorkspaceShell} from "./layout/WorkspaceShell";
 import {LoginPage} from "./pages/LoginPage";
 import {ChatPage} from "./pages/ChatPage";

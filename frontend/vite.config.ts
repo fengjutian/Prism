@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173 },
   build: {
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 1200,
     // 组件库/路由单独成 vendor chunk：业务代码改动不会让整包缓存失效
     rollupOptions: {
       output: {

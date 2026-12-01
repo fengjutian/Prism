@@ -25,6 +25,11 @@ def launch(p):
     return p.chromium.launch()
 
 
+def open_view(page, label):
+    """antd Menu 渲染的是 role=menuitem，不再是 .nav 里的一排 button。"""
+    page.get_by_role("menuitem", name=label).click()
+
+
 def main() -> int:
     shots = Path(sys.argv[1])
     shots.mkdir(parents=True, exist_ok=True)
@@ -35,9 +40,9 @@ def main() -> int:
         page.goto(BASE, wait_until="networkidle")
 
         # ---- 1. 准入界面 ----
-        assert page.locator(".key-input").count() == 1, "应要求输入 API Key"
+        assert page.locator(".key-input input").count() == 1, "应要求输入 API Key"
         page.screenshot(path=str(shots / "00-gate.png"))
-        page.fill(".key-input", API_KEY)
+        page.fill(".key-input input", API_KEY)
         page.click("button:has-text('进入')")
         page.wait_for_selector(".sidebar", timeout=10000)
         print("[ok] API Key 准入")
@@ -81,13 +86,13 @@ def main() -> int:
 
         # ---- 5. 四个视图 ----
         for label, name in [("工具", "02-tools"), ("运行", "03-runs"), ("组织", "04-org")]:
-            page.click(f".nav button:has-text('{label}')")
+            open_view(page, label)
             page.wait_for_timeout(800)
             page.screenshot(path=str(shots / f"{name}.png"))
             print(f"[ok] 视图 {label}: 标题 =", page.inner_text("header h1"))
 
         # ---- 6. 定时任务 ----
-        page.click(".nav button:has-text('定时')")
+        open_view(page, "定时")
         page.wait_for_timeout(500)
         page.fill(".stack input >> nth=1", "0 9 * * *")
         page.click("button:has-text('创建任务')")
@@ -124,7 +129,7 @@ def main() -> int:
             json={"agent_id": agent_id, "tool_name": "echo", "effect": "allow"},
         )
 
-        page.click(".nav button:has-text('对话')")
+        open_view(page, "对话")
         page.wait_for_timeout(300)
         page.fill(".composer textarea", 'CALL:echo {"text":"hi"}')
         page.press(".composer textarea", "Enter")
@@ -139,7 +144,7 @@ def main() -> int:
         assert remaining == 0
 
         # ---- 8. 长期记忆 ----
-        page.click(".nav button:has-text('记忆')")
+        open_view(page, "记忆")
         page.wait_for_timeout(600)
         page.fill(".sessions textarea", "项目统一使用深色主题")
         page.click("button:has-text('保存记忆')")
@@ -150,7 +155,7 @@ def main() -> int:
         page.screenshot(path=str(shots / "10-memory.png"))
 
         # ---- 8b. 知识库：建库 → 导入文档 → 检索 ----
-        page.click(".nav button:has-text('知识库')")
+        open_view(page, "知识库")
         page.wait_for_timeout(600)
         page.fill(".sessions .stack input >> nth=0", "运维手册")
         page.click("button:has-text('创建知识库')")
@@ -184,14 +189,14 @@ def main() -> int:
         page.screenshot(path=str(shots / "11-knowledge.png"))
 
         # ---- 8c. 用量报表 ----
-        page.click(".nav button:has-text('用量')")
+        open_view(page, "用量")
         page.wait_for_timeout(800)
         assert page.locator(".stat").count() >= 1, "用量面板应显示指标卡"
         print("[ok] 用量指标:", page.inner_text(".stat-grid").replace("\n", " "))
         page.screenshot(path=str(shots / "12-usage.png"))
 
         # ---- 8d. 产物中心 ----
-        page.click(".nav button:has-text('产物')")
+        open_view(page, "产物")
         page.wait_for_timeout(800)
         assert page.inner_text("header h1").strip() == "产物", "应切到产物视图"
         # 列表接口必须调通：不能冒出错误提示
@@ -203,20 +208,26 @@ def main() -> int:
         page.screenshot(path=str(shots / "13-artifacts.png"))
 
         # ---- 9. 窄屏 / 手机宽度 ----
-        page.click(".nav button:has-text('对话')")
+        open_view(page, "对话")
         page.set_viewport_size({"width": 900, "height": 820})
         page.wait_for_timeout(500)
         page.screenshot(path=str(shots / "05-narrow-900.png"))
-        sidebar = page.locator(".sidebar").bounding_box()
-        print("[ok] 900px 下侧栏宽度:", round(sidebar["width"]))
-        assert sidebar["width"] > 800, "窄屏时侧栏应变成整宽顶栏"
+        page.get_by_role("button", name="打开导航").click()
+        page.wait_for_selector(".ant-drawer-content", timeout=5000)
+        print("[ok] 900px 下导航收进抽屉")
+        page.screenshot(path=str(shots / "05b-narrow-drawer.png"))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
 
         page.set_viewport_size({"width": 420, "height": 820})
         page.wait_for_timeout(500)
         page.screenshot(path=str(shots / "06-mobile-420.png"))
-        sidebar = page.locator(".sidebar").bounding_box()
-        print("[ok] 420px 下侧栏宽度:", round(sidebar["width"]))
-        assert sidebar["width"] > 380, "手机宽度下侧栏应仍为整宽"
+        page.get_by_role("button", name="打开导航").click()
+        page.wait_for_selector(".ant-drawer-content", timeout=5000)
+        assert page.locator(".ant-drawer .workspace-nav").count() == 1, "抽屉里应有导航"
+        print("[ok] 420px 下抽屉内导航可见")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
 
         # 页面不应出现横向滚动（表格改用自身滚动）
         overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
@@ -225,7 +236,7 @@ def main() -> int:
 
         # ---- 7. 错误提示 ----
         page.set_viewport_size({"width": 1280, "height": 900})
-        page.click(".nav button:has-text('工具')")
+        open_view(page, "工具")
         page.wait_for_timeout(400)
         # 故意用一个非法 schema 触发后端 422
         page.fill(".stack input >> nth=0", "bad-tool")

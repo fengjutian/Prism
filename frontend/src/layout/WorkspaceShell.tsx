@@ -10,6 +10,7 @@ import {navigation, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useWorkspace} from "../stores/workspace";
 import {useAuth} from "../stores/auth";
 import {useChat} from "../stores/chat";
+import "./workspace.css";
 
 export function WorkspaceShell({children}:{children:ReactNode}) {
   const {t}=usePreferences();

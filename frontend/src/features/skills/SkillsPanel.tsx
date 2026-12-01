@@ -1,5 +1,9 @@
-import {useEffect,useRef,useState} from "react";
-import type {FormEvent} from "react";
+import {useEffect,useState} from "react";
+import {
+  Alert, Button, Card, Empty, Select, Switch, Table, Tag, Typography, Upload,
+} from "antd";
+import type {TableColumnsType, UploadProps} from "antd";
+import {UploadOutlined} from "@ant-design/icons";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent,Page,Skill} from "../../types";
@@ -22,8 +26,6 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   canManage:boolean;canBind:boolean;onAgentUpdated:(agent:Agent)=>void;onError:(error:unknown)=>void;
 }) {
   const {t}=usePreferences();
-  const input=useRef<HTMLInputElement>(null);
-  const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState(false);
   const [imported,setImported]=useState<Skill|null>(null);
   const [skills,setSkills]=useState<Skill[]>([]);
@@ -58,9 +60,8 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
     finally { setBusy(false); }
   }
 
-  async function submit(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if(!canManage || !file || busy || loading) return;
+  async function importFile(file:File) {
+    if(!canManage || busy) return;
     if(file.size>MAX_FILE_BYTES) {
       onError(new Error(t("技能文件过大。")));
       return;
@@ -75,8 +76,6 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
       const skill=await api.importSkill(markdown);
       setImported(skill);
       setSkills(current=>[...current,skill].sort((a,b)=>a.name.localeCompare(b.name)));
-      setFile(null);
-      if(input.current) input.current.value="";
     } catch(error) {
       onError(error);
     } finally {
@@ -84,60 +83,68 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
     }
   }
 
+  const uploadProps:UploadProps={
+    accept:".md,text/markdown",
+    multiple:false,
+    showUploadList:false,
+    disabled:!canManage||busy,
+    beforeUpload:(file)=>{
+      void importFile(file as File);
+      return false;
+    },
+  };
+
+  const columns:TableColumnsType<Skill>=[
+    {title:t("技能"),dataIndex:"name",key:"name",
+      render:(_,skill)=><div className="skill-cell">
+        <Typography.Text strong>{skill.name}</Typography.Text>
+        {skill.description&&<Typography.Text type="secondary">{skill.description}</Typography.Text>}
+      </div>},
+    {title:t("状态"),dataIndex:"enabled",key:"enabled",width:110,
+      render:(enabled:boolean)=>enabled
+        ? <Tag color="success">{t("已启用")}</Tag>
+        : <Tag>{t("已停用")}</Tag>},
+    {title:t("操作"),key:"action",width:110,align:"right",
+      render:(_,skill)=><Switch checked={skill.enabled} loading={busy} disabled={!canManage}
+        checkedChildren={t("启用")} unCheckedChildren={t("停用")}
+        aria-label={t(skill.enabled?"停用技能 {0}":"启用技能 {0}",skill.name)}
+        onChange={()=>void toggle(skill)}/>},
+  ];
+
   return <div className="skills-layout">
-    <section className="chat">
-      <div className="chat-head"><b>{t("导入本地技能")}</b></div>
-      <div className="panel-body">
-        <p className="muted">{t("上传 SKILL.md。YAML 文件头提供名称和描述，Markdown 正文成为技能指令。")}</p>
-        {canManage ? <form className="stack skill-import-form" onSubmit={submit} aria-busy={busy}>
-          <label htmlFor="skill-file">{t("选择 Markdown 技能文件")}</label>
-          <input id="skill-file" className="field" ref={input} type="file" accept=".md,text/markdown"
-            disabled={busy} onChange={event=>{
-              setFile(event.target.files?.[0] ?? null);
-              setImported(null);
-            }}/>
-          <button className="primary" type="submit" disabled={!file || busy || loading}>
-            {t(busy?"正在导入…":"导入技能")}
-          </button>
-        </form> : <p className="muted">{t("导入技能需要管理员权限。")}</p>}
-        {imported && <div className="skill-import-result" role="status">
-          <p>{t("已导入技能「{0}」。",imported.name)}</p>
-          {imported.description && <p>{imported.description}</p>}
-          <p className="muted">{t("在下方为 Agent 绑定技能。")}</p>
-        </div>}
-      </div>
-    </section>
-    <section className="chat">
-      <div className="chat-head"><b>{t("技能列表")}</b></div>
-      <div className="panel-body">
-        {loading ? <p className="muted">{t("加载中…")}</p>
-          : !skills.length ? <p className="muted">{t("还没有技能。")}</p>
-          : <ul className="skill-list">
-            {skills.map(skill=><li className="row" key={skill.id}>
-              <div>
-                <b>{skill.name}</b>
-                {skill.description && <p className="muted">{skill.description}</p>}
-                <small className={skill.enabled?"ok":"muted"}>{t(skill.enabled?"已启用":"已停用")}</small>
-              </div>
-              {canManage && <button className="ghost" type="button" disabled={busy}
-                aria-label={t(skill.enabled?"停用技能 {0}":"启用技能 {0}",skill.name)}
-                onClick={()=>void toggle(skill)}>{t(skill.enabled?"停用":"启用")}</button>}
-            </li>)}
-          </ul>}
-      </div>
-    </section>
-    <section className="chat">
-      <div className="chat-head"><b>{t("Agent 技能绑定")}</b></div>
-      <div className="panel-body">
-        <p className="muted">{t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}</p>
-        <label htmlFor="skill-agent">{t("选择 Agent")}</label>
-        <select id="skill-agent" className="field" value={agentId} onChange={event=>setAgentId(event.target.value)}>
-          <option value="">{t("选择 Agent")}</option>
-          {agents.map(agent=><option key={agent.id} value={agent.id}>{agent.name}</option>)}
-        </select>
-        {selectedAgent && <SkillBindings key={selectedAgent.id} agent={selectedAgent} skills={skills}
-          canBind={canBind} onUpdated={updateAgent} onError={onError}/>}
-      </div>
-    </section>
+    <Card size="small" title={t("导入本地技能")}
+      extra={!canManage&&<Tag>{t("只读")}</Tag>}>
+      {canManage ? <>
+        <Typography.Paragraph type="secondary">
+          {t("上传 SKILL.md。YAML 文件头提供名称和描述，Markdown 正文成为技能指令。")}
+        </Typography.Paragraph>
+        <Upload {...uploadProps}>
+          <Button icon={<UploadOutlined/>} loading={busy} disabled={!canManage} data-testid="skill-upload">
+            {t("选择 Markdown 技能文件")}
+          </Button>
+        </Upload>
+      </> : <Alert type="info" showIcon message={t("导入技能需要管理员权限。")}/>}
+      {imported&&<Alert style={{marginTop:12}} type="success" showIcon
+        message={t("已导入技能「{0}」。",imported.name)}
+        description={imported.description||t("在下方为 Agent 绑定技能。")}/>}
+    </Card>
+
+    <Card size="small" title={t("技能列表")}>
+      <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={skills}
+        loading={loading} pagination={false}
+        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
+    </Card>
+
+    <Card size="small" title={t("Agent 技能绑定")}
+      extra={<Typography.Text type="secondary">{t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}</Typography.Text>}>
+      <Select id="skill-agent" className="skill-agent-select" placeholder={t("选择 Agent")}
+        value={agentId||undefined} onChange={setAgentId} style={{maxWidth:320,width:"100%"}}
+        options={agents.map(agent=>({value:agent.id,label:agent.name}))}
+        aria-label={t("选择 Agent")}/>
+      {selectedAgent
+        ? <SkillBindings key={selectedAgent.id} agent={selectedAgent} skills={skills}
+          canBind={canBind} onUpdated={updateAgent} onError={onError}/>
+        : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("先选择一个 Agent")}/>}
+    </Card>
   </div>;
 }

@@ -1,19 +1,27 @@
-.skills-layout { padding: 24px; margin-inline: auto; max-width: 900px; }
-.skills-layout > section + section { margin-top: 16px; }
-.skill-list { list-style: none; margin: 0; padding: 0; }
-.skill-list p { margin: 4px 0; overflow-wrap: anywhere; }
-.skill-list button { flex: none; }
-.skill-bindings { margin-top: 12px; }
-.skill-bindings fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; }
-.skill-option { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 0; }
-.skill-option span { overflow-wrap: anywhere; }
-.skill-bindings > button { align-self: flex-start; }
-.skill-import-form { max-width: 420px; align-items: flex-start; }
-.skill-import-result {
-  padding: 4px 12px;
+.skills-layout {
+  padding: 24px;
+  margin-inline: auto;
+  max-width: 1000px;
+  width: 100%;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.skill-cell { display: flex; flex-direction: column; gap: 2px; }
+.skill-agent-select { margin-bottom: 14px; max-width: 360px; }
+.skill-bindings { margin-top: 6px; }
+.skill-bindings-fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--accent-soft);
-  overflow-wrap: anywhere;
+  padding: 10px 14px;
+}
+.skill-bindings-fieldset legend { padding-inline: 6px; color: var(--muted); font-size: 12px; }
+.skill-option { display: flex; align-items: center; padding-block: 3px; }
+.skill-option-name { overflow-wrap: anywhere; }
+.skill-bindings-actions {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-block: 12px;
 }
 @media (max-width: 1024px) {
   .skills-layout { padding: 14px; }
