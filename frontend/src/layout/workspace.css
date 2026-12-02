@@ -115,3 +115,10 @@
   .workspace-header { min-height: 60px; gap: 8px; }
   .workspace-header h1 { font-size: 18px; }
 }
+
+/* 自研菜单：分组标题保持弱化，角色徽标过长时省略。 */
+.workspace .sidebar .ui-menu-group-title{color:var(--muted);font-size:13px;font-weight:650}
+.workspace .sidebar .ui-menu-group-title:hover{color:var(--ink)}
+.sidebar footer .role-badge{max-width:100%;justify-content:flex-start}
+.sidebar footer .role-badge>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ui-drawer-extra{display:flex;align-items:center;gap:8px}

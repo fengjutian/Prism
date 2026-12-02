@@ -72,7 +72,7 @@ def main() -> int:
         # 等到流结束：发送按钮回到「发送 ↑」且已有助手消息
         page.wait_for_function(
             """() => {
-                const button = document.querySelector('.composer .ant-btn-primary');
+                const button = document.querySelector('.composer .composer-send');
                 const answer = document.querySelector('.message.assistant p');
                 return button && button.textContent.includes('发送')
                     && answer && answer.textContent.length > 5;
@@ -84,9 +84,9 @@ def main() -> int:
         page.screenshot(path=str(shots / "01-chat.png"))
 
         # ---- 4b. 会话模式切换 ----
-        page.click(".mode-seg .ant-segmented-item:has-text('plan')")
+        page.click(".composer-tools .ui-select-trigger")
         page.wait_for_timeout(400)
-        active = page.inner_text(".mode-seg .ant-segmented-item-selected").strip().lower()
+        active = page.inner_text(".composer-tools .ui-select-value").strip().lower()
         assert active == "plan", f"模式未切换: {active}"
         print("[ok] 会话模式切换到:", active)
         page.screenshot(path=str(shots / "01b-plan-mode.png"))
@@ -103,11 +103,11 @@ def main() -> int:
         page.wait_for_timeout(500)
         page.get_by_placeholder("cron 表达式，例如 0 9 * * *").fill("0 9 * * *")
         page.click("button:has-text('创建任务')")
-        page.wait_for_selector(".ant-table-tbody tr.ant-table-row", timeout=10000)
-        rows = page.locator(".ant-table-tbody tr.ant-table-row").count()
+        page.wait_for_selector(".ui-table tbody tr", timeout=10000)
+        rows = page.locator(".ui-table tbody tr").count()
         print("[ok] 创建定时任务，列表行数:", rows)
         page.screenshot(path=str(shots / "08-cron.png"))
-        assert page.inner_text(".ant-table-tbody tr.ant-table-row >> nth=0").find("0 9 * * *") >= 0
+        assert page.inner_text(".ui-table tbody tr >> nth=0").find("0 9 * * *") >= 0
 
         # ---- 7. HITL：需要审批的工具 ----
         api = httpx.Client(
@@ -156,7 +156,7 @@ def main() -> int:
         page.locator(".memory-content").fill("项目统一使用深色主题")
         page.click("button:has-text('保存记忆')")
         page.wait_for_timeout(900)
-        rows = page.locator(".ant-table-tbody tr.ant-table-row").count()
+        rows = page.locator(".ui-table tbody tr").count()
         print("[ok] 记忆条数:", rows)
         assert rows >= 1
         page.screenshot(path=str(shots / "10-memory.png"))
@@ -175,21 +175,21 @@ def main() -> int:
             "预算管理的第一条原则是先冻结非必要支出。任何超过五万元的采购都需要财务复核。",
         )
         page.click("button:has-text('导入文档')")
-        page.wait_for_selector(".ant-table-row", timeout=10000)
-        print("[ok] 知识库文档数:", page.locator(".ant-table-row").count())
+        page.wait_for_selector(".ui-table tbody tr", timeout=10000)
+        print("[ok] 知识库文档数:", page.locator(".ui-table tbody tr").count())
 
         # 上传文件导入（解析 .txt）
         upload_file = shots / "upload.txt"
         upload_file.write_text("灾备机房在深圳，所有线上变更必须走灰度发布。", encoding="utf-8")
         page.set_input_files(".upload-row input[type=file]", str(upload_file))
         page.wait_for_timeout(1500)
-        print("[ok] 上传后文档数:", page.locator(".ant-table-row").count())
-        assert page.locator(".ant-table-row").count() >= 2
+        print("[ok] 上传后文档数:", page.locator(".ui-table tbody tr").count())
+        assert page.locator(".ui-table tbody tr").count() >= 2
 
-        page.fill(".ant-input-search input", "预算超支了怎么办")
+        page.fill(".ui-input-search input", "预算超支了怎么办")
         page.click("button:has-text('搜索')")
-        page.wait_for_selector(".knowledge-hits .ant-list-item", timeout=10000)
-        hit = page.inner_text(".knowledge-hits .ant-list-item")
+        page.wait_for_selector(".knowledge-hits .ui-list-item", timeout=10000)
+        hit = page.inner_text(".knowledge-hits .ui-list-item")
         print("[ok] 检索命中:", hit.replace("\n", " ")[:40])
         assert "预算" in hit, f"检索结果应包含「预算」：{hit}"
         page.screenshot(path=str(shots / "11-knowledge.png"))
@@ -219,7 +219,7 @@ def main() -> int:
         page.wait_for_timeout(500)
         page.screenshot(path=str(shots / "05-narrow-900.png"))
         page.get_by_role("button", name="打开导航").click()
-        page.wait_for_selector(".ant-drawer-content", timeout=5000)
+        page.wait_for_selector(".ui-drawer", timeout=5000)
         print("[ok] 900px 下导航收进抽屉")
         page.screenshot(path=str(shots / "05b-narrow-drawer.png"))
         page.keyboard.press("Escape")
@@ -229,8 +229,8 @@ def main() -> int:
         page.wait_for_timeout(500)
         page.screenshot(path=str(shots / "06-mobile-420.png"))
         page.get_by_role("button", name="打开导航").click()
-        page.wait_for_selector(".ant-drawer-content", timeout=5000)
-        assert page.locator(".ant-drawer .workspace-nav").count() == 1, "抽屉里应有导航"
+        page.wait_for_selector(".ui-drawer", timeout=5000)
+        assert page.locator(".ui-drawer .workspace-nav").count() == 1, "抽屉里应有导航"
         print("[ok] 420px 下抽屉内导航可见")
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)

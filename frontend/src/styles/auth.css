@@ -26,3 +26,7 @@
 }
 
 .link:hover{color:var(--accent);text-decoration:underline}
+
+/* 自研 Input 已经自带输入框外观，class 仅用于测试定位，避免双重边框。 */
+.key-input{padding:0;border:0;background:transparent;border-radius:9px}
+.key-input:focus{outline:none;border-color:transparent}

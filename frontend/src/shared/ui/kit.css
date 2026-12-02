@@ -406,3 +406,14 @@
  .ui-modal{max-width:calc(100vw - 20px)}
  .ui-modal-body{padding:14px}
 }
+
+/* 开关带文字时给滑块留出位置。 */
+.ui-switch-track{width:52px;height:26px}
+.ui-switch-thumb{width:22px;height:22px}
+.ui-switch.is-checked .ui-switch-thumb{transform:translateX(26px)}
+.ui-switch-label.is-on{left:8px}
+.ui-switch-label.is-off{right:8px}
+.ui-switch-label{font-size:10px;letter-spacing:0}
+.ui-tabs-tab.is-active::after{bottom:0}
+.ui-list-header{padding:0 0 10px;color:var(--muted);font-size:13px}
+.ui-drawer-extra{margin-inline-start:auto}
