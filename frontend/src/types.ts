@@ -108,6 +108,9 @@ export interface Message { id:string; conversation_id:string; role:"system"|"use
 
 /** 列表接口的统一分页信封。 */
 export interface Page<T> { items:T[]; total:number; limit:number; offset:number }
+export interface LocalModelProvider {
+ id:string; name:string; base_url:string; enabled:boolean; models:string[]; has_key:boolean;
+}
 
 /** 错误响应信封：code 稳定可分支，request_id 用于对照后端日志。 */
 export interface ApiErrorBody { error:{ code:string; message:string; request_id?:string; details?:unknown } }

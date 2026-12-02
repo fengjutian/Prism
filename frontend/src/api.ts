@@ -189,6 +189,11 @@ export const api={
 
  me:()=>request<Me>("/me"),
  discoverModels:()=>request<{models:string[]}>("/models/discovery"),
+ enabledModels:()=>request<{models:string[]}>("/models/enabled"),
+ localModelProviders:()=>request<import("./types").LocalModelProvider[]>("/models/providers"),
+ saveModelProvider:(id:string,data:{name:string;base_url:string;api_key?:string;enabled:boolean;models:string[]})=>
+   request<import("./types").LocalModelProvider>(`/models/providers/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(data)}),
+ testModelProvider:(id:string)=>request<{models:string[]}>(`/models/providers/${encodeURIComponent(id)}/test`,{method:"POST"}),
 
  tools:()=>request<Page<Tool>>("/tools"),
  createTool:(data:{name:string;description?:string;input_schema?:Record<string,unknown>;execution_type?:"builtin"|"mcp"|"executor";config?:Record<string,unknown>})=>

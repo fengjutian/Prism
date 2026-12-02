@@ -73,7 +73,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     setModelDirectoryFailed(false);
     setLoadingModels(true);
     try {
-      setModels((await api.discoverModels()).models);
+      setModels((await api.enabledModels()).models);
     } catch {
       setModelDirectoryFailed(true);
     } finally {
