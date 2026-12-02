@@ -28,7 +28,6 @@ from app.services.storage import (
     available_storage_backends,
     get_storage_backend,
 )
-from app.services.storage.webdav import _WEBDAV_TIMEOUT_SECONDS
 
 # ---------------------------------------------------------------------------
 # 假 WebDAV 服务器

@@ -813,6 +813,12 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 - `POST /mcp/servers/{name}/tools/preview`：连上去列出这个服务器提供的工具
   （名字 + 描述）。`read` 权限。**只读**：不写数据库、不注册工具。
   响应 `{ "server", "tools": [{ "name", "description" }] }`。
+- `POST /mcp/market/upload`：上传 zip 形式的 MCP 服务器包到市场目录。
+  **仅平台超管**。`multipart/form-data`，字段名 `file`。包里要有 `mcp.json`
+  （可在包根目录或它的一层子目录里）。**投放 ≠ 执行**：上传只让条目出现在
+  市场里，装进受管目录仍是另一次操作。体积超限返回 413，同名返回 409，
+  包不合法（含 zip-slip 路径、符号链接成员、缺清单）返回 422。
+  写审计（`mcp.market.publish`）。
 
 详见 [docs/features/mcp-servers.md](features/mcp-servers.md)。
 

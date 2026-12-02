@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::docker::{LogSinkRef, Outcome};
 use crate::hex;
-use crate::protocol::{Job, NetworkPolicy};
+use crate::protocol::{decode_output, Job, NetworkPolicy, BINARY_OUTPUT_NOTICE};
 
 /// `firecracker` 二进制路径；允许带参数（与 `AGENT_EXECUTOR_DOCKER_BIN` 同规则）。
 pub const ENV_BIN: &str = "AGENT_EXECUTOR_FC_BIN";
@@ -343,8 +343,16 @@ pub struct GuestRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum GuestFrame {
-    /// 执行期间的一行输出。
+    /// 执行期间的一行输出（文本）。
     Log { stream: String, text: String },
+    /// 执行期间的一行输出（原始字节，十六进制编码）。
+    ///
+    /// guest 侧发现这一行不是合法 UTF-8 时用它：原始字节原样传回宿主，宿主
+    /// 写进快照文件后再做严格判定——这样「是不是二进制」只有一个判据
+    /// （`protocol::decode_output`），guest 与宿主不会各判各的。
+    ///
+    /// 十六而不是 base64 是为了不引入依赖，理由见 `hex.rs`。
+    LogBytes { stream: String, data_hex: String },
     /// 最终结果。
     Result {
         exit_code: Option<i32>,
@@ -704,10 +712,18 @@ mod unix {
     }
 
     fn console_tail(path: &Path) -> String {
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         if let Ok(mut file) = std::fs::File::open(path) {
-            let _ = file.read_to_string(&mut text);
+            let _ = file.read_to_end(&mut bytes);
         }
+        // 串口日志会进错误消息，所以按严格语义解码：含二进制时只给占位说明，
+        // 绝不把原始字节带出去。
+        let decoded = decode_output(&bytes);
+        let text = if decoded.binary {
+            BINARY_OUTPUT_NOTICE.to_string()
+        } else {
+            decoded.text
+        };
         let trimmed = text.trim();
         if trimmed.is_empty() {
             return "（无输出）".to_string();
@@ -842,6 +858,35 @@ mod unix {
                     if let Some(sink) = &sink {
                         if let Ok(mut sink) = sink.lock() {
                             sink.push(if which == "stderr" { "stderr" } else { "stdout" }, &text);
+                        }
+                    }
+                }
+                GuestFrame::LogBytes { stream: which, data_hex } => {
+                    let file = if which == "stderr" {
+                        &mut stderr_file
+                    } else {
+                        &mut stdout_file
+                    };
+                    // 原始字节原样落盘：是不是二进制由宿主侧的严格解码统一判定。
+                    // 十六进制坏了就当二进制处理——内容一样不能进协议。
+                    match hex::decode(&data_hex) {
+                        Ok(bytes) => {
+                            let _ = file.write_all(&bytes);
+                            let _ = file.flush();
+                        }
+                        Err(_) => {
+                            let _ = file.write_all(BINARY_OUTPUT_NOTICE.as_bytes());
+                            let _ = file.write_all(b"\n");
+                            let _ = file.flush();
+                        }
+                    }
+                    // 流式日志里只放占位说明，绝不把字节带出去。
+                    if let Some(sink) = &sink {
+                        if let Ok(mut sink) = sink.lock() {
+                            sink.push(
+                                if which == "stderr" { "stderr" } else { "stdout" },
+                                BINARY_OUTPUT_NOTICE,
+                            );
                         }
                     }
                 }

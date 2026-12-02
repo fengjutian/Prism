@@ -25,8 +25,8 @@ use tokio::time::timeout;
 
 use crate::artifacts;
 use crate::protocol::{
-    Artifact, ExecError, ExecutionResult, Job, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED,
-    STATUS_SUCCEEDED, STATUS_TIMEOUT,
+    decode_output, Artifact, ExecError, ExecutionResult, Job, BINARY_OUTPUT_NOTICE,
+    SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED, STATUS_SUCCEEDED, STATUS_TIMEOUT,
 };
 
 const DOCKER_BIN_ENV: &str = "AGENT_EXECUTOR_DOCKER_BIN";
@@ -264,8 +264,8 @@ pub async fn run_with_backend(
         None => crate::firecracker::execute(job, name, &stdout_path, &stderr_path, sink).await,
     };
 
-    let (stdout, stdout_truncated) = read_capped(&stdout_path, job.max_output_bytes);
-    let (stderr, stderr_truncated) = read_capped(&stderr_path, job.max_output_bytes);
+    let (stdout, stdout_truncated, stdout_binary) = read_capped(&stdout_path, job.max_output_bytes);
+    let (stderr, stderr_truncated, stderr_binary) = read_capped(&stderr_path, job.max_output_bytes);
 
     let (status, exit_code, error) = match outcome {
         Outcome::Succeeded(code) => (STATUS_SUCCEEDED, code, None),
@@ -302,6 +302,8 @@ pub async fn run_with_backend(
         stderr,
         stdout_truncated,
         stderr_truncated,
+        stdout_binary,
+        stderr_binary,
         duration_ms: started.elapsed().as_millis() as u64,
         artifacts,
         error,
@@ -398,7 +400,7 @@ where
     tokio::spawn(async move {
         use tokio::io::AsyncReadExt;
         let mut buffer = vec![0u8; 8192];
-        let mut pending = String::new();
+        let mut decoder = StreamDecoder::new();
         loop {
             let read = match pipe.read(&mut buffer).await {
                 Ok(0) => break,
@@ -414,30 +416,124 @@ where
             if sink.is_none() {
                 continue;
             }
-            pending.push_str(&String::from_utf8_lossy(chunk));
-            // 只送完整的行；剩余半行留到下一次或管道关闭时再处理。
-            while let Some(index) = pending.find('\n') {
-                let line: String = pending.drain(..=index).collect();
-                let trimmed = line.trim_end_matches(['\n', '\r']);
-                if !trimmed.is_empty() {
-                    if let Some(sink) = &sink {
-                        if let Ok(mut sink) = sink.lock() {
-                            sink.push(stream, trimmed);
-                        }
+            for line in decoder.push(chunk) {
+                if let Some(sink) = &sink {
+                    if let Ok(mut sink) = sink.lock() {
+                        sink.push(stream, &line);
                     }
                 }
             }
         }
-        // 管道关闭时可能还剩半行
-        let rest = pending.trim_end_matches(['\n', '\r']);
-        if !rest.is_empty() {
+        for line in decoder.finish() {
             if let Some(sink) = &sink {
                 if let Ok(mut sink) = sink.lock() {
-                    sink.push(stream, rest);
+                    sink.push(stream, &line);
                 }
             }
         }
     })
+}
+
+/// 流式输出的解码器：按 UTF-8 边界拼接，并把整行送进日志。
+///
+/// **为什么不能逐 chunk 有损解码**：管道会把一个多字节字符切成两半（半个在
+/// chunk 末尾、另一半在下一个 chunk 开头）。`String::from_utf8_lossy` 逐块
+/// 解码会把这种合法输出打成 U+FFFD 乱码——用户看到的是「输出坏了」，
+/// 而实际输出完全正常。
+///
+/// 所以这里把没解码完的尾部字节留着，等下一个 chunk 再接；只有真的出现非法
+/// 字节才判定为二进制。
+struct StreamDecoder {
+    /// 上一 chunk 末尾没解码完的字节（不完整的多字节字符）。
+    carry: Vec<u8>,
+    /// 已经解出来、但还没凑够一行的文本。
+    pending: String,
+    /// 已经确认是二进制：之后的字节全部丢弃。
+    binary: bool,
+}
+
+impl StreamDecoder {
+    fn new() -> Self {
+        Self {
+            carry: Vec::new(),
+            pending: String::new(),
+            binary: false,
+        }
+    }
+
+    /// 喂一段原始字节，返回可以送进日志的完整行（不含换行）。
+    fn push(&mut self, chunk: &[u8]) -> Vec<String> {
+        let mut lines = Vec::new();
+        if self.binary {
+            // 已经是二进制：后续内容一律丢弃，绝不把字节带进日志。
+            return lines;
+        }
+        self.carry.extend_from_slice(chunk);
+        match std::str::from_utf8(&self.carry) {
+            Ok(text) => {
+                self.pending.push_str(text);
+                self.carry.clear();
+            }
+            Err(err) => {
+                if err.error_len().is_none() {
+                    // 末尾是不完整的多字节字符：留着等下一个 chunk。
+                    let valid = err.valid_up_to();
+                    if let Ok(text) = std::str::from_utf8(&self.carry[..valid]) {
+                        self.pending.push_str(text);
+                    }
+                    self.carry.drain(..valid);
+                } else {
+                    // 中间出现非法字节：二进制内容。丢掉这一行，改为提示。
+                    self.binary = true;
+                    self.carry.clear();
+                    self.pending.clear();
+                    lines.push(BINARY_OUTPUT_NOTICE.to_string());
+                    return lines;
+                }
+            }
+        }
+        lines.extend(self.take_lines());
+        lines
+    }
+
+    /// 流结束：冲掉剩下的内容（可能还有半行、半个字符）。
+    fn finish(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        if self.binary {
+            return lines;
+        }
+        if !self.carry.is_empty() {
+            // 末尾是不完整的多字节字符：按 valid_up_to 截断（不是二进制）。
+            if let Err(err) = std::str::from_utf8(&self.carry) {
+                let valid = err.valid_up_to();
+                if let Ok(text) = std::str::from_utf8(&self.carry[..valid]) {
+                    self.pending.push_str(text);
+                }
+            }
+            self.carry.clear();
+        }
+        lines.extend(self.take_lines());
+        // 管道关闭时可能还剩半行
+        let rest = self.pending.trim_end_matches(['\n', '\r']);
+        if !rest.is_empty() {
+            lines.push(rest.to_string());
+        }
+        self.pending.clear();
+        lines
+    }
+
+    /// 从待发文本里取出所有完整的行。
+    fn take_lines(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        while let Some(index) = self.pending.find('\n') {
+            let line: String = self.pending.drain(..=index).collect();
+            let trimmed = line.trim_end_matches(['\n', '\r']);
+            if !trimmed.is_empty() {
+                lines.push(trimmed.to_string());
+            }
+        }
+        lines
+    }
 }
 
 fn classify(status: ExitStatus) -> Outcome {
@@ -479,8 +575,14 @@ async fn kill_container(docker: &[String], name: &str) {
     .await;
 }
 
-/// 读日志文件的前 `max` 字节，并标记是否被截断。
-fn read_capped(path: &Path, max: usize) -> (String, bool) {
+/// 读日志文件的前 `max` 字节，并标记是否被截断、内容是不是二进制。
+///
+/// 返回 `(文本, 是否截断, 是否二进制)`。
+///
+/// 二进制判定用**严格 UTF-8 校验**（见 `protocol::decode_output`），不用
+/// `from_utf8_lossy`：有损解码会把二进制变成 U+FFFD 乱码文本，那正是
+/// 二进制守卫要拦的东西。
+fn read_capped(path: &Path, max: usize) -> (String, bool, bool) {
     let mut buffer = Vec::new();
     if let Ok(file) = File::open(path) {
         // 多读 1 字节用来判断是否截断；内存占用被 max 限制住。
@@ -488,7 +590,8 @@ fn read_capped(path: &Path, max: usize) -> (String, bool) {
     }
     let truncated = buffer.len() > max;
     buffer.truncate(max);
-    (String::from_utf8_lossy(&buffer).into_owned(), truncated)
+    let decoded = decode_output(&buffer);
+    (decoded.text, truncated, decoded.binary)
 }
 
 fn summarize(text: &str) -> String {
@@ -799,9 +902,10 @@ mod tests {
             uuid::Uuid::new_v4().simple()
         ));
         std::fs::write(&path, b"0123456789").unwrap();
-        let (text, truncated) = read_capped(&path, 4);
+        let (text, truncated, binary) = read_capped(&path, 4);
         assert_eq!(text, "0123");
         assert!(truncated);
+        assert!(!binary);
         std::fs::remove_file(&path).ok();
     }
 }

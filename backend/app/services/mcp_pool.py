@@ -13,9 +13,13 @@
 
 空闲超过 `idle_seconds` 的连接在下次获取时回收，避免长期占着子进程。
 
-**池的 key 带着配置指纹**（服务器名 + command/args/env/timeout 的哈希）：
-同一个服务器名改了命令行或环境变量，就必须重连，而不是复用旧进程——
-旧进程跑的还是上一份配置。
+**池的 key 带着配置指纹**（服务器名 + command/args/env/timeout/url/headers
+的哈希）：同一个服务器名改了命令行、环境变量、地址或请求头，就必须重连，
+而不是复用旧连接——旧连接用的还是上一份配置。
+
+**两种传输各自缓存各自的东西**：stdio 缓存的是子进程，streamable-http
+缓存的是客户端（``httpx.AsyncClient``）。http 没有「进程僵死」那回事，
+但照样按 `idle_seconds` 回收客户端——不关的 http 客户端会漏连接。
 """
 
 from __future__ import annotations
@@ -27,8 +31,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
-from app.core.config import McpServerConfig
-from app.services.mcp_client import McpError, McpStdioClient
+from app.core.config import McpServerConfig, settings
+from app.services.mcp_client import McpError, McpHttpClient, McpStdioClient
 from app.services.mcp_servers import McpServerSpec, fingerprint_of
 
 logger = logging.getLogger(__name__)
@@ -46,7 +50,7 @@ def server_of_key(key: str) -> str:
 
 @dataclass
 class _Entry:
-    client: McpStdioClient | None = None
+    client: McpStdioClient | McpHttpClient | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_used: float = field(default_factory=time.monotonic)
 
@@ -56,7 +60,7 @@ class McpPool:
         self._idle_seconds = idle_seconds
         self._entries: dict[str, _Entry] = {}
         self._guard = asyncio.Lock()
-        # 测试用：统计真实启动次数
+        # 测试用：统计真实创建的连接数（stdio 子进程 / http 客户端）
         self.spawn_count = 0
 
     async def _entry(self, key: str) -> _Entry:
@@ -68,16 +72,40 @@ class McpPool:
             return entry
 
     @staticmethod
-    def _is_alive(client: McpStdioClient | None) -> bool:
+    def _is_alive(client: McpStdioClient | McpHttpClient | None) -> bool:
         if client is None:
             return False
-        process = getattr(client, "_process", None)
-        return process is not None and process.returncode is None
+        return client.is_alive()
+
+    @staticmethod
+    def _build_client(
+        config: McpServerConfig | McpServerSpec, *, timeout: float
+    ) -> McpStdioClient | McpHttpClient:
+        """按传输建客户端：**url 非空 ⇒ streamable-http，否则 stdio**。
+
+        http 的单请求超时另有一道上限（``settings.mcp_http_timeout_seconds``），
+        取它与服务器自己声明的 timeout 的较小值。
+        """
+        url = str(getattr(config, "url", "") or "").strip()
+        if url:
+            http_timeout = min(settings.mcp_http_timeout_seconds, float(config.timeout_seconds))
+            return McpHttpClient(
+                url=url,
+                headers=dict(getattr(config, "headers", {}) or {}),
+                timeout=http_timeout,
+            )
+        return McpStdioClient(
+            command=config.command,
+            args=list(config.args),
+            env=dict(config.env),
+            # 读超时作为兜底，比整体预算宽松，让外层 wait_for 先触发
+            timeout=timeout + 5.0,
+        )
 
     @asynccontextmanager
     async def session(
         self, server_name: str, config: McpServerConfig | McpServerSpec, *, timeout: float
-    ) -> AsyncIterator[McpStdioClient]:
+    ) -> AsyncIterator[McpStdioClient | McpHttpClient]:
         # key 里带着配置指纹：配置变了就是另一条连接，不会复用旧进程。
         key = pool_key(server_name, config)
         # 同一个服务器换了配置，旧指纹那条进程跑的还是上一份配置，直接关掉。
@@ -99,13 +127,7 @@ class McpPool:
                 entry.client = None
 
             if entry.client is None:
-                client = McpStdioClient(
-                    command=config.command,
-                    args=config.args,
-                    env=config.env,
-                    # 读超时作为兜底，比整体预算宽松，让外层 wait_for 先触发
-                    timeout=timeout + 5.0,
-                )
+                client = self._build_client(config, timeout=timeout)
                 self.spawn_count += 1
                 try:
                     await asyncio.wait_for(client.start(), timeout=timeout)
@@ -200,7 +222,7 @@ class McpPool:
             await self._close_quietly(entry.client)
 
     @staticmethod
-    async def _close_quietly(client: McpStdioClient | None) -> None:
+    async def _close_quietly(client: McpStdioClient | McpHttpClient | None) -> None:
         if client is None:
             return
         try:
@@ -216,7 +238,5 @@ _pool: McpPool | None = None
 def get_mcp_pool() -> McpPool:
     global _pool
     if _pool is None:
-        from app.core.config import settings
-
         _pool = McpPool(idle_seconds=settings.mcp_idle_seconds)
     return _pool

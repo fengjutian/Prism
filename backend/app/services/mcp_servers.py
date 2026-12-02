@@ -16,6 +16,11 @@
 
 本模块只做「把两处来源合并成一份清单」，不做权限判定——权限在
 `app/api/mcp_routes.py` 与 `app/api/deps.py` 里。
+
+**两种传输**：stdio（本地子进程，填 ``command``）与 streamable-http
+（填 ``url`` + ``headers``）。**url 非空即走 http**，否则走 stdio；
+两者都为空是配错了，按既有风格「跳过并记日志」，不让它拖垮整个清单接口。
+http 那边的请求头与 ``env`` 一样是**凭据**：列表接口只给名，不给值。
 """
 
 from __future__ import annotations
@@ -46,6 +51,10 @@ MAX_DESCRIPTION = 500
 SOURCE_ENV = "env"
 SOURCE_INSTALLED = "installed"
 
+# 传输类型：stdio（本地子进程）/ http（streamable-http）
+TRANSPORT_STDIO = "stdio"
+TRANSPORT_HTTP = "http"
+
 
 @dataclass(frozen=True)
 class McpServerSpec:
@@ -59,11 +68,22 @@ class McpServerSpec:
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     # env / installed
     source: str = SOURCE_ENV
+    # streamable-http 的地址与请求头（请求头是凭据，列表接口只给名）
+    url: str = ""
+    headers: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def transport(self) -> str:
+        """传输类型：**url 非空 ⇒ streamable-http，否则 stdio**。
+
+        做成属性而不是字段，免得两处真相打架（清单改了 url 却还写着 stdio）。
+        """
+        return TRANSPORT_HTTP if self.url.strip() else TRANSPORT_STDIO
 
     def to_read(self) -> dict[str, Any]:
         """给 DTO 用的字典。
 
-        **只给环境变量的名，不给值**：值是凭据，不该随列表接口出去。
+        **只给环境变量与请求头的名，不给值**：值是凭据，不该随列表接口出去。
         """
         return {
             "name": self.name,
@@ -71,9 +91,35 @@ class McpServerSpec:
             "command": self.command,
             "args": list(self.args),
             "env_keys": sorted(self.env),
+            "header_keys": sorted(self.headers),
+            "url": self.url,
+            "transport": self.transport,
             "timeout_seconds": self.timeout_seconds,
             "source": self.source,
         }
+
+
+def resolve_transport(command: str, url: str) -> str:
+    """判定传输并校验配置。
+
+    - **url 非空 ⇒ streamable-http**，否则 stdio；
+    - command 与 url **都为空是配错了**：一个 MCP 服务器至少要能被连上，
+      两种方式都不给等于没声明。抛 AppError，由调用方按既有风格跳过它；
+    - url 必须是 http/https：别的 scheme 没有意义，也不该被当成文件读。
+    """
+    if url.strip():
+        if not url.lower().startswith(("http://", "https://")):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"MCP 清单的 url 必须是 http/https：{url!r}",
+            )
+        return TRANSPORT_HTTP
+    if command.strip():
+        return TRANSPORT_STDIO
+    raise AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "MCP 服务器必须声明 command（stdio）或 url（streamable-http）之一",
+    )
 
 
 def mcp_server_root() -> Path:
@@ -117,9 +163,18 @@ def _build_spec(data: dict[str, Any], directory: Path) -> McpServerSpec:
             f"MCP 清单的 name 与目录名不一致（{name!r} != {directory.name!r}）",
         )
 
-    command = data.get("command")
-    if not isinstance(command, str) or not command.strip():
-        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 清单的 command 必须是非空字符串")
+    raw_command = data.get("command")
+    if raw_command is not None and not isinstance(raw_command, str):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 清单的 command 必须是字符串")
+    command = str(raw_command or "").strip()
+
+    raw_url = data.get("url")
+    if raw_url is not None and not isinstance(raw_url, str):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 清单的 url 必须是字符串")
+    url = str(raw_url or "").strip()
+
+    # command 与 url 二选一：都为空就是配错了（抛错 ⇒ 这条清单被跳过）。
+    resolve_transport(command, url)
 
     args = data.get("args") or []
     if not isinstance(args, list) or not all(isinstance(item, str) for item in args):
@@ -130,6 +185,12 @@ def _build_spec(data: dict[str, Any], directory: Path) -> McpServerSpec:
         isinstance(key, str) and isinstance(value, str) for key, value in raw_env.items()
     ):
         raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 清单的 env 必须是字符串字典")
+
+    raw_headers = data.get("headers") or {}
+    if not isinstance(raw_headers, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in raw_headers.items()
+    ):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 清单的 headers 必须是字符串字典")
 
     try:
         timeout = float(data.get("timeout_seconds") or DEFAULT_TIMEOUT_SECONDS)
@@ -146,11 +207,13 @@ def _build_spec(data: dict[str, Any], directory: Path) -> McpServerSpec:
     return McpServerSpec(
         name=name,
         description=description,
-        command=command.strip(),
+        command=command,
         args=list(args),
         env={str(key): str(value) for key, value in raw_env.items()},
         timeout_seconds=timeout,
         source=SOURCE_INSTALLED,
+        url=url,
+        headers={str(key): str(value) for key, value in raw_headers.items()},
     )
 
 
@@ -228,14 +291,26 @@ def list_mcp_servers() -> list[McpServerSpec]:
     """
     specs: dict[str, McpServerSpec] = {}
     for name, config in (settings.mcp_servers or {}).items():
+        try:
+            resolve_transport(config.command, config.url)
+        except AppError as exc:
+            # 一条配错的服务器不该让整个清单接口 500：跳过并记日志，
+            # 与「坏清单跳过」的既有风格一致。跳过后它也就没法被引用了。
+            logger.warning(
+                "MCP 服务器配置不合法，已跳过",
+                extra={"fields": {"server": name, "error": exc.message}},
+            )
+            continue
         specs[name] = McpServerSpec(
             name=name,
             description="",
-            command=config.command,
+            command=config.command.strip(),
             args=list(config.args),
             env=dict(config.env),
             timeout_seconds=float(config.timeout_seconds),
             source=SOURCE_ENV,
+            url=config.url.strip(),
+            headers=dict(config.headers),
         )
     for spec in discover_installed_servers():
         if spec.name in specs:
@@ -267,12 +342,18 @@ def known_server_names() -> set[str]:
 
 
 def server_fingerprint(
-    *, command: str, args: list[str], env: dict[str, str], timeout_seconds: float
+    *,
+    command: str,
+    args: list[str],
+    env: dict[str, str],
+    timeout_seconds: float,
+    url: str = "",
+    headers: dict[str, str] | None = None,
 ) -> str:
-    """配置指纹：command / args / env / timeout 的哈希。
+    """配置指纹：command / args / env / timeout / url / headers 的哈希。
 
-    连接池用它做 key 的一部分——配置改了（换了命令行、改了环境变量），
-    就必须重连，而不是复用旧进程。
+    连接池用它做 key 的一部分——配置改了（换了命令行、改了环境变量、
+    换了地址或请求头），就必须重连，而不是复用旧连接。
     """
     payload = json.dumps(
         {
@@ -280,6 +361,10 @@ def server_fingerprint(
             "args": list(args),
             "env": {str(key): str(value) for key, value in sorted(env.items())},
             "timeout_seconds": round(float(timeout_seconds), 6),
+            "url": url,
+            "headers": {
+                str(key): str(value) for key, value in sorted((headers or {}).items())
+            },
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -298,4 +383,6 @@ def fingerprint_of(config: McpServerConfig | McpServerSpec) -> str:
         args=list(config.args),
         env=dict(config.env),
         timeout_seconds=float(config.timeout_seconds),
+        url=str(getattr(config, "url", "") or ""),
+        headers=dict(getattr(config, "headers", {}) or {}),
     )

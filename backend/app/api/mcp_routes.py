@@ -39,10 +39,10 @@ from app.schemas.dto import (
     McpServerRead,
 )
 from app.services.audit import AuditService
-from app.services.mcp_client import McpError, McpStdioClient
+from app.services.mcp_client import McpError, build_client
 from app.services.mcp_market import discover_market, install, uninstall
 from app.services.mcp_pool import get_mcp_pool
-from app.services.mcp_servers import list_mcp_servers, resolve_mcp_server
+from app.services.mcp_servers import TRANSPORT_HTTP, list_mcp_servers, resolve_mcp_server
 
 router = APIRouter(prefix="/api/v1/mcp", tags=["mcp"], dependencies=[Depends(get_principal)])
 
@@ -65,6 +65,8 @@ def list_servers(principal: Principal = Depends(require_permission(READ))):
         if not visible:
             item["command"] = ""
             item["args"] = []
+            # 地址里可能带着凭据（例如 query 里的 token），与命令行同口径。
+            item["url"] = ""
         servers.append(McpServerRead(**item))
     return McpServerListRead(servers=servers)
 
@@ -133,9 +135,10 @@ async def preview_tools(
         raise AppError(ErrorCode.NOT_FOUND, f"MCP 服务器 {name} 未配置", status_code=404)
 
     timeout = min(settings.mcp_timeout_seconds, server.timeout_seconds)
-    client = McpStdioClient(
-        command=server.command, args=server.args, env=server.env, timeout=timeout
-    )
+    if server.transport == TRANSPORT_HTTP:
+        timeout = min(timeout, settings.mcp_http_timeout_seconds)
+    # 按传输选客户端：stdio 起子进程，streamable-http 发 HTTP 请求。
+    client = build_client(server, timeout=timeout)
     try:
         await asyncio.wait_for(client.start(), timeout=timeout)
         remote_tools = await asyncio.wait_for(client.list_tools(), timeout=timeout)

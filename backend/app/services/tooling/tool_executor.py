@@ -36,7 +36,7 @@ from app.services.executor_client import ExecutorClient, ExecutorLogLine, Execut
 from app.services.executor_policy import validate_image
 from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
-from app.services.mcp_servers import known_server_names, resolve_mcp_server
+from app.services.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.plugins import find_plugin, run_plugin
 
 logger = logging.getLogger(__name__)
@@ -174,11 +174,19 @@ async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[
         )
 
     timeout = min(tool.timeout_seconds or settings.mcp_timeout_seconds, settings.mcp_timeout_seconds)
+    if server.transport == TRANSPORT_HTTP:
+        # streamable-http 的单请求另有一道上限：比整体预算更紧时以它为准。
+        # 传输本身（stdio 子进程 / http 客户端）由连接池按清单分派，
+        # 这里只补一条传输特有的预算，治理链一个字都不改。
+        timeout = min(timeout, settings.mcp_http_timeout_seconds)
     pool = get_mcp_pool()
     # 清单里已经没有的服务器，池里那条连接一并关掉。
     await pool.reconcile(known_server_names())
 
-    with span("mcp.call", **{"mcp.server": server_name, "mcp.tool": remote_tool}) as current:
+    with span(
+        "mcp.call",
+        **{"mcp.server": server_name, "mcp.tool": remote_tool, "mcp.transport": server.transport},
+    ) as current:
         try:
             async with pool.session(server_name, server, timeout=timeout) as client:
                 result = await asyncio.wait_for(
