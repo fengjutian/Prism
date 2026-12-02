@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Empty, Input, List, Space, Table, Tabs, Tag, Typography, Upload,
+  Button, Card, Empty, Input, List, Modal, Space, Table, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType, UploadProps} from "antd";
 import {UploadOutlined} from "@ant-design/icons";
-import {Database, Files, Plus} from "lucide-react";
+import {ArrowLeft, Plus} from "lucide-react";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
@@ -23,6 +23,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [bases,setBases]=useState<KnowledgeBase[]>([]);
   const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
   const [activeTab,setActiveTab]=useState(initialFocus?"documents":"bases");
+  const [createOpen,setCreateOpen]=useState(false);
   const [focused,setFocused]=useState(initialFocus);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
@@ -68,11 +69,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
 
   async function createBase() {
-    if(!baseName.trim()) return;
+    if(!canWrite||busy||!baseName.trim()) return;
     setBusy(true);
     try {
       const created=await api.createKnowledgeBase({name:baseName.trim(),description:baseDescription.trim()});
       setBaseName(""); setBaseDescription("");
+      setCreateOpen(false);
       await reloadBases();
       setSelectedId(created.id);
       setActiveTab("documents");
@@ -194,43 +196,29 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   ];
 
   return <div className="workspace-page">
-    <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
-      {key:"bases",label:t("知识库"),icon:<Database className="workspace-tab-icon" aria-hidden="true"/>,
-        children:<Card size="small">
-          <List size="small" loading={loading} dataSource={shownBases}
-            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}>
-              {canWrite&&<Button type="primary" onClick={()=>setActiveTab("create")}>{t("新建知识库")}</Button>}
-            </Empty>}}
-            renderItem={(base)=><List.Item actions={[
-              <Button key="del" type="text" danger size="small" disabled={!canWrite||busy}
-                onClick={()=>void removeBase(base)}>{t("删除")}</Button>,
-            ]}>
-              <List.Item.Meta title={<Button type="link" style={{padding:0}} onClick={()=>{
-                setSelectedId(base.id);
-                setActiveTab("documents");
-              }}>{base.name}</Button>}
-                description={`${base.chunk_count} ${t("块 ·")} ${base.embedding_model}`}/>
-            </List.Item>}/>
-        </Card>},
-      {key:"create",label:t("新建知识库"),icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,
-        children:<Card size="small" title={t("新建知识库")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
-        {canWrite
-          ? <div className="stack">
-            <Input value={baseName} onChange={(event)=>setBaseName(event.target.value)}
-              placeholder={t("知识库名称，例如 运维手册")} aria-label={t("知识库名称")}/>
-            <Input value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}
-              placeholder={t("描述（可选）")} aria-label={t("描述（可选）")}/>
-            <Button type="primary" disabled={busy||!baseName.trim()} onClick={()=>void createBase()}>
-              {t("创建知识库")}
-            </Button>
-          </div>
-          : <Typography.Text type="secondary">{t("当前角色只读，创建知识库需要 developer。")}</Typography.Text>}
-
-      </Card>},
-
-      {key:"documents",label:t("文档与检索"),icon:<Files className="workspace-tab-icon" aria-hidden="true"/>,
-        disabled:!selected,children:<Card size="small"
-        title={selected ? selected.name : t("选择知识库")}
+    {activeTab==="bases" || !selected ? <Card size="small"
+      extra={canWrite&&<Button type="primary" icon={<Plus className="workspace-tab-icon"/>}
+        onClick={()=>setCreateOpen(true)}>{t("新建知识库")}</Button>}>
+      <Table<KnowledgeBase> size="small" rowKey="id" loading={loading} dataSource={shownBases}
+        pagination={false} scroll={{x:640}} columns={[
+          {title:t("知识库名称"),dataIndex:"name",render:(name:string,base)=>
+            <Button type="link" style={{paddingInline:0}} onClick={()=>{
+              setSelectedId(base.id);
+              setActiveTab("documents");
+            }}>{name}</Button>},
+          {title:t("描述（可选）"),dataIndex:"description"},
+          {title:t("块数"),dataIndex:"chunk_count",width:90},
+          {title:t("嵌入模型"),dataIndex:"embedding_model"},
+          {title:t("操作"),key:"actions",width:90,render:(_,base)=><Button type="text" danger size="small"
+            disabled={!canWrite||busy} onClick={()=>void removeBase(base)}>{t("删除")}</Button>},
+        ]}
+        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}/>}}/>
+    </Card> : <Card size="small"
+        title={<Space>
+          <Button type="text" aria-label={t("知识库")} icon={<ArrowLeft className="workspace-tab-icon"/>}
+            onClick={()=>setActiveTab("bases")}/>
+          {selected.name}
+        </Space>}
         extra={<Typography.Text type="secondary">{t("检索单位是块（chunk），不是整篇文档")}</Typography.Text>}>
         {selected ? <>
           <Typography.Title level={5}>{t("导入文档")}</Typography.Title>
@@ -287,7 +275,16 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             </List.Item>}/>}
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
         </> : null}
-      </Card>},
-    ]}/>
+      </Card>}
+    {canWrite&&<Modal open={createOpen} title={t("新建知识库")}
+      onCancel={()=>setCreateOpen(false)} onOk={()=>void createBase()}
+      okText={t("创建知识库")} confirmLoading={busy} okButtonProps={{disabled:!baseName.trim()}}>
+      <div className="stack">
+        <Input value={baseName} onChange={(event)=>setBaseName(event.target.value)}
+          placeholder={t("知识库名称，例如 运维手册")} aria-label={t("知识库名称")}/>
+        <Input value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}
+          placeholder={t("描述（可选）")} aria-label={t("描述（可选）")}/>
+      </div>
+    </Modal>}
   </div>;
 }
