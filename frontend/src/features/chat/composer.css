@@ -21,19 +21,19 @@
 .composer .composer-footer { align-items: end; margin-top: 8px; }
 .composer .composer-send { flex: none; }
 .composer:focus-within { border-color: var(--line); box-shadow: var(--shadow); }
-.composer .cs-message-input { padding:0; border:0; background:transparent; }
+.composer .cs-message-input { padding:0; border:0; background:transparent; font-size:1rem; line-height:1.5; }
 .composer .cs-message-input__content-editor-wrapper,
 .composer .cs-message-input__content-editor-container,
 .composer .cs-message-input__content-editor {
   margin:0; background:transparent; color:var(--ink); font-family:inherit;
 }
 .composer .cs-message-input__content-editor-wrapper { padding:8px 6px; }
-.composer .cs-message-input__content-editor { min-height:40px; max-height:12rem; overflow:auto; }
+.composer .cs-message-input__content-editor { min-height:40px; max-height:12rem; overflow:auto; font-size:inherit; line-height:inherit; }
 .composer .cs-message-input__content-editor[data-placeholder]:empty::before { color:var(--muted); }
 .composer .composer-send { display:grid; place-items:center; padding:0; width:38px; height:38px; border-radius:50%; }
 .composer-attachment-button {
   display:inline-flex; align-items:center; gap:6px; padding:6px 8px;
-  border:0; border-radius:6px; background:transparent; color:var(--ink);
+  border:0; border-radius:6px; background:transparent; color:var(--ink); font-size:.875rem;
 }
 .composer-attachment-button:hover:not(:disabled) { background:var(--subtle); }
 .composer-attachment-button:disabled { opacity:.5; }
