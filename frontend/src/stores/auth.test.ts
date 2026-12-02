@@ -4,11 +4,13 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(() => ""),
   set: vi.fn(),
   me: vi.fn(),
+  // signOut() 会吊销服务端会话；令牌已失效也要静默失败，所以返回 resolved promise。
+  passwordLogout: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("../api", () => ({
   tokenStore: { get: mocks.get, set: mocks.set },
-  api: { me: mocks.me },
+  api: { me: mocks.me, passwordLogout: mocks.passwordLogout },
 }));
 
 import { useAuth } from "./auth";

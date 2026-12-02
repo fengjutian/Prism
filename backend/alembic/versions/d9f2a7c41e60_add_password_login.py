@@ -40,7 +40,6 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("last_used_at", sa.DateTime(timezone=True), nullable=True),
-        sa.UniqueConstraint("token_hash", name="uq_password_sessions_token_hash"),
     )
     op.create_index("ix_password_sessions_tenant_id", "password_sessions", ["tenant_id"])
     op.create_index("ix_password_sessions_user_id", "password_sessions", ["user_id"])

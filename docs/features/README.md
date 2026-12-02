@@ -33,8 +33,7 @@
 | 多 Agent 协作（团队） | ✅ 已实现（含界面） | [team-collaboration.md](team-collaboration.md) | 见文档 §4 |
 | 持久化工作流 | ✅ 进程内后端；⏳ Temporal 适配层待真实服务验证 | [durable-workflows.md](durable-workflows.md) | 见文档 §4 |
 | 工作流 DSL 与步骤级续跑 | ✅ 已实现（六类节点、节点级续跑、审批、mermaid 视图；无画布） | [workflow-dsl.md](workflow-dsl.md) | 见文档 §6 |
-| 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
-| 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
+| 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` || 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
 | 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `b4b3fb1` |
 | 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | `7324031` |
@@ -64,7 +63,6 @@
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](admin-console.md) | 见文档 §6 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |
 | 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](binary-guard.md) | 见文档 §6 |
-| 工作流 DSL 与步骤级续跑 | 🚧 设计稿 | [workflow-dsl.md](workflow-dsl.md) | — |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
 ## 已实现能力（本仓）
@@ -137,7 +135,7 @@
 | V0.3 | Sandbox backend：Firecracker（`firecracker.rs` + `guest.rs` 已落地，需 Linux + KVM） | 沙箱运行时 | ✅ 已实现，端到端待真实 KVM 验证 |
 | B4 | 平台超管与计费（跨租户视图、金额口径、`RunCost`） | 无（价格由运维配置） | ✅ 已实现，见 [cost-accounting.md](cost-accounting.md) |
 | B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 无（价格表可配置） | ✅ 已实现 |
-| B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
+| B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)**；**OCR 引擎已落地**：本地 `rapidocr` + `pymupdf` 纯 wheel 方案，另保留 `pytesseract` 实现，见 [knowledge-base.md](knowledge-base.md)**） | OCR 引擎 | ✅ 已实现 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 进程内后端 ✅；Temporal 适配层已写，待真实服务验证 |
 | V1.0 | 工作流 DSL 与步骤级续跑（执行器 + 定义/执行接口 + 只读图） | 无 | ✅ 已实现（见 [workflow-dsl.md](workflow-dsl.md)） |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始（画布触发条件见 [workflow-dsl.md](workflow-dsl.md) §7） |

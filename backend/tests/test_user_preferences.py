@@ -497,7 +497,8 @@ def test_migration_downgrade_reverts_the_schema(tmp_path):
     up = _alembic(db_path, "upgrade", "head")
     assert up.returncode == 0, up.stdout + up.stderr
 
-    down = _alembic(db_path, "downgrade", "-1")
+    # 降到「users 表引入之前」，验证这条迁移的 downgrade 能还原
+    down = _alembic(db_path, "downgrade", "c8e5b1d7a394")
     assert down.returncode == 0, down.stdout + down.stderr
 
     with sqlite3.connect(db_path) as conn:
@@ -519,4 +520,4 @@ def test_migration_is_idempotent_on_repeated_upgrade(tmp_path):
 
     with sqlite3.connect(db_path) as conn:
         version = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-        assert version == "a7d3f9c15e82"
+        assert version == "d9f2a7c41e60"
