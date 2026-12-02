@@ -141,6 +141,10 @@ class ProviderRegistry:
     def provider_ids(self) -> tuple[str, ...]:
         return tuple(self._providers)
 
+    def provider_specs(self) -> tuple[ProviderSpec, ...]:
+        """全部上游（只读视图用）。"""
+        return tuple(self._providers.values())
+
     def provider_spec(self, provider_id: str) -> ProviderSpec | None:
         return self._providers.get(provider_id)
 

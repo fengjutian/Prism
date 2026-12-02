@@ -29,7 +29,9 @@ logger = logging.getLogger(__name__)
 
 # 时间桶粒度与分解维度
 BUCKETS = ("day", "week", "month")
-DIMENSIONS = ("agent", "model", "tool")
+# provider 是 AI 网关引入的维度：同一个逻辑模型可能由不同的实际上游服务，
+# 换路由之后要能看出「这次消耗是哪个上游吃掉的」。
+DIMENSIONS = ("agent", "model", "tool", "provider")
 
 # 窗口上限：再长就没人在界面上看了，而且要扫的行也太多
 MAX_DAYS = 366
@@ -179,6 +181,8 @@ def _collect_runs(db: Session, since: datetime):
             Run.prompt_tokens,
             Run.completion_tokens,
             Run.id,
+            # 实际服务这次运行的上游。改路由之前的历史行为空。
+            Run.provider_id,
         ).where(Run.started_at >= since)
     ).all()
 
@@ -312,6 +316,11 @@ def _breakdown_by_runs(db: Session, since: datetime, dimension: str) -> list[Usa
         if dimension == "agent":
             raw = row[4]
             fallback = "(未指定 Agent)"
+        elif dimension == "provider":
+            # 改路由之前的历史运行没有上游记录——显示成「未知上游」，
+            # **不能**混进某个真实 provider 的分解里（那会让它看起来服务过这些运行）。
+            raw = row[11]
+            fallback = "(未知上游)"
         else:
             raw = row[3]
             fallback = "(未知模型)"

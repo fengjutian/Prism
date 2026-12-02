@@ -17,10 +17,12 @@ from app.db.session import get_db
 from app.schemas.dto import (
     ErrorEnvelope,
     PlatformUsageRead,
+    QuotaStatusRead,
     UsageBreakdownRead,
     UsageBucketRead,
     UsageOverviewRead,
 )
+from app.services.quota import QuotaScope, current_status
 from app.services.usage_reporting import usage
 from app.services.usage_reporting.usage import BUCKETS, DIMENSIONS, MAX_DAYS
 from app.services.usage_reporting.usage_xlsx import XLSX_MEDIA_TYPE, build_usage_xlsx
@@ -135,6 +137,20 @@ def export_usage(
         media_type=XLSX_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="usage-{bucket}-{days}d.xlsx"'},
     )
+
+
+@router.get("/usage/quota", response_model=QuotaStatusRead | None, responses=_ERRORS)
+def quota(
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """当前调用方实际适用的配额。
+
+    作用域回退是 key → tenant → global：没有 key 的内部调用
+    （定时任务、记忆提炼）会落到租户配额上，而不是「无配额放行」。
+    """
+    scope = QuotaScope(key_id=principal.key_id, tenant_id=principal.tenant_id)
+    return current_status(db, scope)
 
 
 @router.get("/usage/breakdown", response_model=list[UsageBreakdownRead], responses=_ERRORS)

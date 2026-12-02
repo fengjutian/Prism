@@ -1115,3 +1115,104 @@ class PlatformUsageRead(BaseModel):
     currency: str
     tenants: list[UsageBreakdownRead]
     total: UsageOverviewRead
+
+
+# ----------------------------------------------------------------------
+# AI 网关
+# ----------------------------------------------------------------------
+
+
+class GatewayFallbackRead(BaseModel):
+    """候选链上的一级备选。"""
+
+    provider: str
+    model: str = ""
+
+
+class GatewayProviderRead(BaseModel):
+    """一个上游的对外形态。
+
+    **密钥只给打码后的值**：网关能读配置不等于能把凭据端出去。
+    """
+
+    id: str
+    kind: str
+    base_url: str = ""
+    api_key: str | None = None
+    timeout_seconds: float = 0.0
+    default_model: str = ""
+    # True 表示这是「用旧配置合成」的上游（没有独立的 MODEL_PROVIDERS 条目）
+    legacy: bool = False
+
+
+class GatewayRouteRead(BaseModel):
+    """一条路由规则。"""
+
+    match: str
+    provider: str
+    model: str = ""
+    fallbacks: list[GatewayFallbackRead] = Field(default_factory=list)
+
+
+class GatewayMatchedRead(BaseModel):
+    """某个逻辑模型实际会打到哪。"""
+
+    model: str
+    provider: str
+    upstream_model: str
+    fallbacks: list[GatewayFallbackRead] = Field(default_factory=list)
+
+
+class GatewayProvidersRead(BaseModel):
+    """网关的只读视图：上游清单 + 路由规则 + 熔断状态。"""
+
+    providers: list[GatewayProviderRead]
+    routes: list[GatewayRouteRead]
+    # 熔断状态：key 是 "上游:模型"，value 是 {state, samples, error_rate}
+    circuits: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # 指定 model 时给出的命中结果
+    matched: GatewayMatchedRead | None = None
+
+
+class QuotaStatusRead(BaseModel):
+    """当前窗口的配额状态。"""
+
+    scope_type: str
+    scope_id: str
+    window_kind: str
+    limit_tokens: int
+    limit_runs: int | None = None
+    consumed_tokens: int = 0
+    reserved_tokens: int = 0
+    used_tokens: int = 0
+    consumed_runs: int = 0
+    source: str = "db"
+    window_start: str = ""
+    # 窗口什么时候重置——超限时前端要显示这个
+    resets_at: str = ""
+
+
+class QuotaLimitRead(BaseModel):
+    """一条配额上限配置。"""
+
+    id: str
+    scope_type: str
+    scope_id: str
+    window_kind: str
+    limit_tokens: int
+    limit_runs: int | None = None
+    created_at: UtcDatetime
+
+
+class QuotaLimitCreate(BaseModel):
+    """创建 / 覆盖一条配额上限。
+
+    同一 (scope_type, scope_id, window_kind) 只能有一条——重复提交是覆盖，
+    不是叠加两条限额。
+    """
+
+    scope_type: Literal["key", "agent", "tenant", "global"]
+    scope_id: str = ""
+    window_kind: Literal["hour", "day", "month"] = "day"
+    limit_tokens: int = Field(ge=0)
+    limit_runs: int | None = Field(default=None, ge=0)

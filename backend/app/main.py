@@ -15,6 +15,7 @@ from app.api.backup_routes import router as backup_router
 from app.api.channel_routes import router as channel_router
 from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
+from app.api.gateway_routes import router as gateway_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
@@ -42,6 +43,7 @@ from app.services.api_keys import ApiKeyService
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.mcp_pool import get_mcp_pool
+from app.services.quota import reclaim_loop
 from app.services.run_stream import get_run_hub
 from app.services.tenants import bootstrap_default_tenant
 from app.services.tooling.tool_offload import ensure_artifact_read_tool
@@ -104,6 +106,12 @@ async def lifespan(app: FastAPI):
     if settings.knowledge_index_enabled:
         index_task = asyncio.create_task(index_worker_loop())
 
+    # 配额回收：释放过期未结算的预留。进程崩了的时候预留没人结算，
+    # 额度会被永久占住——这条循环是那道保险。
+    quota_task: asyncio.Task | None = None
+    if settings.quota_enabled and settings.quota_reclaim_enabled:
+        quota_task = asyncio.create_task(reclaim_loop())
+
     yield
 
     if scheduler_task is not None:
@@ -115,6 +123,11 @@ async def lifespan(app: FastAPI):
         index_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await index_task
+
+    if quota_task is not None:
+        quota_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await quota_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()
@@ -158,6 +171,7 @@ else:
     )
     app.include_router(knowledge_upload_unavailable)
 app.include_router(usage_router)
+app.include_router(gateway_router)
 app.include_router(search_router)
 app.include_router(model_router)
 app.include_router(backup_router)
