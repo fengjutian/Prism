@@ -1,7 +1,5 @@
 .skills-layout {
-  padding: 30px clamp(22px, 3vw, 44px) 48px;
-  margin-inline: auto;
-  max-width: 1280px;
+  padding: var(--workspace-padding);
   width: 100%;
   display: grid;
   gap: 20px;
@@ -22,7 +20,4 @@
 .skill-bindings-actions {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap; margin-block: 12px;
-}
-@media (max-width: 1024px) {
-  .skills-layout { padding: 14px; }
 }

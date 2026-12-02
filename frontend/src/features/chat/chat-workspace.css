@@ -4,7 +4,8 @@
   width: 100%;
   flex: 1;
   min-width: 0;
-  background: var(--surface);
+  padding: var(--workspace-padding);
+  background: var(--subtle);
 }
 
 .chat-workspace.has-history {
@@ -26,7 +27,7 @@
 }
 
 .chat-workspace > .chat { min-height: 420px; }
-.chat-workspace .chat-head { padding-inline: clamp(16px, 3vw, 40px); }
+.chat-workspace .chat-head { padding-inline: var(--workspace-padding); }
 .chat-workspace .messages,
 .chat-workspace .composer {
   width: min(880px, calc(100% - 32px));
@@ -34,8 +35,15 @@
 }
 .chat-workspace .messages { padding-inline: 0; }
 .chat-workspace .messages + .composer { margin-top: auto; }
-.chat-workspace .welcome { padding: 36px 20px; }
-.chat-workspace .welcome h2 { margin-block: 18px 10px; }
+.chat-workspace .chat:has(> .welcome) { background: var(--subtle); }
+.chat-workspace .welcome {
+  width: min(400px, calc(100% - 32px));
+  padding: 36px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.chat-workspace .welcome h2 { margin-block: 16px 10px; font-size: 23px; }
 .chat-start-icon {
   display: grid;
   place-items: center;

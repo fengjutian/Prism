@@ -42,7 +42,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <div className="brand"><b aria-hidden="true">A</b><strong>Agent Platform</strong></div>
     <div className="sidebar-scroll">
     <nav className="workspace-nav" aria-label={t("工作区导航")}>
-      <Menu mode="inline" selectedKeys={[view]} openKeys={openGroups}
+      <Menu mode="inline" inlineIndent={12} selectedKeys={[view]} openKeys={openGroups}
         onOpenChange={(keys)=>setExpandedGroups(keys.filter((key)=>key!==currentGroup||expandedGroups.includes(key)))}
         items={menuItems} style={{borderInlineEnd:0}}
         onClick={({key})=>{
@@ -50,7 +50,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           setDrawerOpen(false);
         }}/>
     </nav>
-    {view==="chat"&&<section className="agent-list" aria-label="Agent">
+    {view==="chat"&&agents.length>0&&<section className="agent-list" aria-label="Agent">
       <div className="label">Agent <Button size="small" type="text" icon={<PlusOutlined/>}
         aria-label={t("新建 Agent")}
         onClick={()=>{
@@ -69,7 +69,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         </Avatar>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
       </button>)}
-      {!agents.length&&<p className="muted">{t("还没有 Agent")}</p>}
     </section>}
     </div>
     <footer>
@@ -96,7 +95,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         {compact&&<Button type="text" icon={<MenuOutlined/>} aria-label={t("打开导航")}
           onClick={()=>setDrawerOpen(true)}/>}
         <h1>{view==="chat" ? title : t(title)}</h1>
-        {view==="chat"&&<Button type="primary" disabled={!activeAgent}
+        {view==="chat"&&activeAgent&&<Button type="primary"
           onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
       </header>
       {children}
