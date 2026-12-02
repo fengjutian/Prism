@@ -47,7 +47,9 @@ class Agent(TenantScoped):
     # quick_prompts: 形如 [{"title": str, "prompt": str, "icon": str, "color": str}]，
     #   聊天页渲染成可点的起始问题。默认空列表（没有快捷提示的普通 Agent）。
     welcome_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    quick_prompts: Mapped[list] = mapped_column(JSON, default=list)
+    # nullable=False + server_default="[]"：与迁移里建的列一致
+    # （迁移与模型漂移会被 test_migrations 抓出来）。
+    quick_prompts: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(

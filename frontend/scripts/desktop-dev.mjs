@@ -89,8 +89,9 @@ if (!existsSync(viteBin)) {
 
 console.log("[desktop] starting Vite dev server on http://localhost:5173 …");
 const viteEnv = {...process.env};
-const apiBase = process.env.OAOS_DESKTOP_API_BASE?.trim();
-if (apiBase) viteEnv.VITE_API_BASE_URL = apiBase;
+const apiBase = process.env.OAOS_DESKTOP_API_BASE?.trim()
+  || `http://127.0.0.1:${backendPort || "8000"}/api/v1`;
+viteEnv.VITE_API_BASE_URL = apiBase;
 const vite = start(process.execPath, [viteBin, "--port", "5173", "--strictPort"], {
   cwd: frontend,
   env: viteEnv,

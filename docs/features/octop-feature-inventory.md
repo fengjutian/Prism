@@ -82,7 +82,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | 🟡 角色**内容库已搬**（271 个内置角色 + 一键创建，见 [agent-templates.md](agent-templates.md)）；缺的是**专家包机制**：manifest 元数据（welcome_message / quick_prompts / task_examples）、捆绑 skills/ 与 agents/、头像、市场发布、默认 Agent —— 差距拆解见 [agent-templates.md](agent-templates.md) |
+| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（271 个内置角色 + 一键创建）与**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）都已落地，见 [agent-templates.md](agent-templates.md)；**市场发布**不做（依赖它的 workspace 抽象），**头像**不做（emoji 够用） |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | 🟡 有 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评；**不做运行时切换**（人设只在创建时生效，见 [persona-mbti.md](persona-mbti.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
@@ -213,7 +213,7 @@
 | OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
 | 管理员后台 | `api/routers/admin` | ✅ 平台超管跨租户控制台（概览 / 租户 / 成员 / 密钥 / 审计 / 租户启停 + 前端控制台页），见 [admin-console.md](admin-console.md) |
 | 偏好设置 | `api/routers/preferences` | ✅ 个人偏好按「租户 + 身份」存服务端 + 前端远端同步与设置页，见 [preferences.md](preferences.md) |
-| 专家目录 / 技能包安装等其余路由 | 见 §0 的 55 个路由 | ❌（技能包安装已做，见上；缺的是专家目录那几条） |
+| 专家目录 / 技能包安装等其余路由 | 见 §0 的 55 个路由 | ❌（专家目录与技能包安装都已做，见上；缺的是 Octop 那 55 个扁平路由里的其余几条） |
 
 ---
 
@@ -222,7 +222,7 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 41 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作** |
-| 🟡 部分 | 23 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、前端国际化、聊天斜杠命令、工作区搜索、**专家目录（角色内容库已搬，缺专家包机制：quick_prompts / 捆绑技能与子代理 / 头像 / 市场发布 / 默认 Agent）** 等 |
+**专家目录（内容库与专家包机制均已落地：欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent；仅市场发布与头像不做）** 等 |
 | ❌ 没有 | 16 | 多渠道网关、连接器市场、bridge、语音/媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
@@ -259,11 +259,8 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 专家目录：角色**内容库已做**（271 个角色 + 一键创建，见 [agent-templates.md](agent-templates.md)）；
-  但逐文件核对后（2026-12-02）确认我们只搬了内容、没搬**专家包机制**——Octop 的 Expert 是带 manifest
-  的工作区目录，含 quick_prompts / task_examples / 捆绑 skills/ 与 agents/，我们只有一段 prompt。
-  其中 quick_prompts + 捆绑技能**不需要引入 workspace 抽象就能做**，值得补；
-  市场发布与默认 Agent 仍不做（见 §16 第四层）
+- 专家目录：**已完成**——角色内容库（271 个角色 + 一键创建）与专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）都已落地，见 [agent-templates.md](agent-templates.md)；
+  **市场发布仍不做**（依赖 Octop 的 workspace 抽象，见 §16 第四层），**头像也不做**（emoji 已够用）
 - 人设 MBTI：已完成（16 型档案 + 渲染 + 按人设创建 + 测评问卷，见 [persona-mbti.md](persona-mbti.md)）
 - Git 仓库操作：已完成（状态 / 差异 / 提交记录 + 暂存与提交，见 [git-integration.md](git-integration.md)）
 - 服务端 i18n、全局搜索扩展

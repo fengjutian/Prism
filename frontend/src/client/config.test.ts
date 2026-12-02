@@ -30,7 +30,7 @@ describe("normalizeApiBase", () => {
 describe("运行时服务器设置", () => {
   it("浏览器默认走同源 /api，桌面端才使用本地绝对地址", () => {
     expect(getApiBase()).toBe(WEB_API_BASE);
-    expect(DEFAULT_API_BASE).toBe("http://localhost:8000/api/v1");
+    expect(DEFAULT_API_BASE).toBe("http://127.0.0.1:18765/api/v1");
   });
 
   it("保存后立即用于请求，并能派发变更事件", () => {

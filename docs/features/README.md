@@ -50,6 +50,7 @@
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](office-documents-skill.md) | 本次改动 |
 | Agent 模板目录（内置角色库） | ✅ 已实现（271 个角色，中英双份） | [agent-templates.md](agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](skill-manager.md) | 本次改动 |
+| 专家包机制（欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent） | ✅ 已实现 | [agent-templates.md](agent-templates.md) | 本次改动 |
 | 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](doc-preview.md) | 本次改动 |
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](git-integration.md) | 本次改动 |

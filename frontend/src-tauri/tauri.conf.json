@@ -39,6 +39,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "externalBin": ["binaries/agent-platform-backend"],
     "shortDescription": "Enterprise Agent Platform desktop client",
     "longDescription": "A native Tauri desktop client for the Enterprise Agent Platform. Chat with agents, manage skills and knowledge, and inspect runs from one workspace.",
     "windows": {

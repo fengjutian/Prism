@@ -520,4 +520,12 @@ def test_migration_is_idempotent_on_repeated_upgrade(tmp_path):
 
     with sqlite3.connect(db_path) as conn:
         version = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-        assert version == "d9f2a7c41e60"
+        # head 从 alembic 脚本目录动态取，不写死 revision——
+        # 写死的话每加一个迁移这条用例就红一次。
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
+        script = ScriptDirectory.from_config(
+            Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        )
+        assert version in script.get_heads()

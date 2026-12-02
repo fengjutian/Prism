@@ -213,7 +213,7 @@ def test_missing_bundled_skill_does_not_block_creation(client, monkeypatch):
 
 
 def test_default_agent_created_when_tenant_has_none(client):
-    response = client.get("/api/v1/agents")
+    response = client.get("/api/v1/agents", params={"ensure_default": "true"})
     assert response.status_code == 200, response.text
     items = response.json()["items"]
     # 默认 Agent **不**连带建捆绑子代理：用户没主动创建专家，
@@ -224,8 +224,8 @@ def test_default_agent_created_when_tenant_has_none(client):
 
 
 def test_default_agent_not_created_twice(client):
-    client.get("/api/v1/agents")
-    client.get("/api/v1/agents")
+    client.get("/api/v1/agents", params={"ensure_default": "true"})
+    client.get("/api/v1/agents", params={"ensure_default": "true"})
     with SessionLocal() as db:
         agents = db.scalars(select(Agent)).all()
     assert len(agents) == 1, "默认 Agent 不该被重复创建"
@@ -248,6 +248,13 @@ def test_default_agent_creation_failure_does_not_block_listing(client, monkeypat
         "instantiate_agent",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
     )
+    response = client.get("/api/v1/agents", params={"ensure_default": "true"})
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
+
+
+def test_default_agent_not_created_without_explicit_flag(client):
+    """不传 ensure_default 就不建——列表接口不该隐式创建资源。"""
     response = client.get("/api/v1/agents")
     assert response.status_code == 200, response.text
     assert response.json()["items"] == []

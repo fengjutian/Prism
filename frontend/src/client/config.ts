@@ -8,7 +8,8 @@
  * without rebuilding the app.
  */
 
-export const DEFAULT_API_BASE = "http://localhost:8000/api/v1";
+/** Packaged desktop default: the embedded sidecar listens on this loopback port. */
+export const DEFAULT_API_BASE = "http://127.0.0.1:18765/api/v1";
 /** 浏览器构建走同源 /api，交给 Vite / nginx 反向代理，天然没有 CORS。 */
 export const WEB_API_BASE = "/api/v1";
 

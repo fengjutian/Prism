@@ -5,6 +5,10 @@ the full Agent Platform workspace (chat, agents, skills, knowledge, runs,
 approvals, organization) and adds native window chrome, a command palette, a
 server switcher, and a client-focused sign-in screen.
 
+The Chinese documentation, including the experimental embedded-backend
+(Sidecar) design and its current limitations, is at
+[`docs/features/desktop-client.md`](../docs/features/desktop-client.md).
+
 ## Requirements
 
 - Node.js 20+ and npm (the repository is developed with Node 24)
@@ -52,8 +56,10 @@ The app icon set lives in `src-tauri/icons/` and is generated from
 
 ## Connecting to a server
 
-The packaged app talks to an Agent Platform Agent Core over HTTP(S). The
-default is `http://localhost:8000`, and the address can be changed from:
+During development the client talks to Agent Core on
+`http://127.0.0.1:8000`. A packaged build is intended to connect to a deployed
+Agent Core over HTTP(S); the experimental embedded-sidecar build uses
+`http://127.0.0.1:18765` instead. The address can be changed from:
 
 - the server pill in the title bar;
 - the sign-in screen footer;

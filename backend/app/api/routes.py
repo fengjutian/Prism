@@ -105,12 +105,22 @@ def create_agent(
 def list_agents(
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
+    ensure_default: bool = Query(
+        False,
+        description="该租户还没有任何 Agent 时，按需建一个默认 Agent",
+    ),
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    # 还没有任何 Agent 的租户，按需建一个默认的——空列表对新用户是死路。
+    # 空租户按需建一个默认 Agent——空列表对新用户是死路。
+    #
+    # **必须显式传参才建**，不能无条件建：
+    # ① GET 不该隐式创建资源（列表接口的语义是「列出有什么」）；
+    # ② 「这个租户一个 Agent 都没有」是租户隔离测试要断言的事实，
+    #    无条件建会把空租户变成非空，破坏隔离语义。
     # 建不出来也不报错（见 ensure_default_agent）：进工作区不该被默认 Agent 卡住。
-    ensure_default_agent(db)
+    if ensure_default:
+        ensure_default_agent(db)
     total = db.scalar(select(func.count()).select_from(Agent)) or 0
     items = db.scalars(
         # 用 id 兜底排序，保证分页边界稳定（created_at 可能相同）。

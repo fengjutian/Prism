@@ -15,7 +15,7 @@ import { useUi } from "./ui";
 
 describe("ui store", () => {
   beforeEach(() => {
-    useUi.setState({ error: "", notice: "", onUnauthorized: null });
+    useUi.setState({ error: "", errorKind: "", notice: "", onUnauthorized: null });
   });
 
   it("stores and clears error/notice text", () => {
@@ -48,6 +48,15 @@ describe("ui store", () => {
 
     expect(onUnauthorized).not.toHaveBeenCalled();
     expect(useUi.getState().error).toBe("bad request");
+    expect(useUi.getState().errorKind).toBe("other");
+  });
+
+  it("marks status 0 as a network error so the banner can offer server settings", () => {
+    useUi.getState().handle(new ApiError("无法连接服务端", 0));
+
+    expect(useUi.getState().errorKind).toBe("network");
+    useUi.getState().clearError();
+    expect(useUi.getState().errorKind).toBe("");
   });
 
   it("stringifies non-Error throwables", () => {
