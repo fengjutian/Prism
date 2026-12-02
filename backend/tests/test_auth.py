@@ -241,11 +241,15 @@ def _route_requires_auth(route) -> bool:
 def test_every_api_route_requires_authentication():
     from fastapi.routing import APIRoute
 
+    # 登录/登出天然不能要求已登录；除此之外所有 /api/v1 路由都必须鉴权。
+    public = {"/api/v1/auth/password/login", "/api/v1/auth/password/logout"}
+
     unprotected = [
         (route.path, sorted(route.methods))
         for route in app.routes
         if isinstance(route, APIRoute)
         and route.path.startswith("/api/v1")
+        and route.path not in public
         and not _route_requires_auth(route)
     ]
 
