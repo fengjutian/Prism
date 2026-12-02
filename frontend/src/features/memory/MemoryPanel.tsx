@@ -1,8 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Select, Space, Table, Tag, Typography} from "antd";
 import {ArrowLeftRight, Plus, Save} from "lucide-react";
-import {Button as UiButton, Dialog} from "../../shared/ui/controls";
-import type {TableColumnsType} from "antd";
+import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
 import {api} from "../../api";
 import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
@@ -53,64 +51,69 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
     finally{setBusy(false);}
   }
 
-  const columns:TableColumnsType<MemoryRow>=[
-    {title:t("内容"),dataIndex:"content",key:"content",
-      render:(value:string,item)=><span>
-        {focused?.id===item.id&&<Tag color="processing" style={{marginInlineEnd:6}}>{t("搜索命中")}</Tag>}
-        {value}
-      </span>},
-    {title:t("范围"),dataIndex:"agent_id",key:"scope",width:110,
-      render:(agentId:string|null)=>agentId
-        ? <Tag>Agent</Tag>
-        : <Tag color="geekblue">{t("租户")}</Tag>},
-    {title:t("时间"),dataIndex:"created_at",key:"created_at",width:170,
-      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
-    {title:"",key:"actions",width:90,align:"right",
-      render:(_,item)=><Button danger type="text" disabled={busy}
-        onClick={()=>void remove(item)}>{t("删除")}</Button>},
-  ];
-
   return <div className="workspace-page">
-    <Card size="small" title={`${t("共")} ${shown.length} ${t("条")}`} extra={<Space wrap>
-      {me?.permissions.includes("write:agents")&&<UiButton onClick={()=>setDialog("transfer")}>
-        <ArrowLeftRight className="workspace-tab-icon" aria-hidden="true"/>{t("Agent 记忆迁移")}
-      </UiButton>}
-      <UiButton variant="primary" onClick={()=>setDialog("create")}>
-        <Plus className="workspace-tab-icon" aria-hidden="true"/>{t("记一条")}
-      </UiButton>
-    </Space>}>
-          <Input.Search value={query} allowClear aria-label={t("按关键词过滤")}
-            style={{width:"min(100%, 360px)",marginBottom:16}}
-            placeholder={t("按关键词过滤")}
-            onChange={(event)=>setQuery(event.target.value)}
-            onSearch={(value)=>{ setFocused(null); void reload(value.trim()||undefined); }}/>
-          <Table<MemoryRow> rowKey="id" size="small" columns={columns} dataSource={shown}
-            loading={loading} pagination={false} scroll={{x:520}}
-            rowClassName={(item)=>focused?.id===item.id?"search-match":""}
-            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有记忆。")}/>}}/>
-    </Card>
+    <section className="knowledge-list-panel" aria-label={t("长期记忆")}>
+      <div className="memory-toolbar">
+        <form className="memory-actions" onSubmit={(event)=>{
+          event.preventDefault();
+          setFocused(null);
+          void reload(query.trim()||undefined);
+        }}>
+          <Input type="search" value={query} aria-label={t("按关键词过滤")}
+            placeholder={t("按关键词过滤")} onChange={(event)=>setQuery(event.target.value)}/>
+          <Button type="submit">{t("检索")}</Button>
+        </form>
+        <div className="memory-actions">
+          <span className="muted">{t("共")} {shown.length} {t("条")}</span>
+          {me?.permissions.includes("write:agents")&&<Button onClick={()=>setDialog("transfer")}>
+            <ArrowLeftRight className="workspace-tab-icon" aria-hidden="true"/>{t("Agent 记忆迁移")}
+          </Button>}
+          <Button variant="primary" onClick={()=>setDialog("create")}>
+            <Plus className="workspace-tab-icon" aria-hidden="true"/>{t("记一条")}
+          </Button>
+        </div>
+      </div>
+      <Table aria-label={t("长期记忆")} aria-busy={loading}>
+        <thead><tr>{["内容","范围","时间","操作"].map((label)=><th key={label} scope="col">{t(label)}</th>)}</tr></thead>
+        <tbody>
+          {shown.map((item)=><tr key={item.id} className={focused?.id===item.id?"memory-match":undefined}>
+            <td>{focused?.id===item.id&&<strong>{t("搜索命中")} · </strong>}{item.content}</td>
+            <td>{item.agent_id?"Agent":t("租户")}</td>
+            <td>{time(item.created_at,language)}</td>
+            <td><Button variant="danger" disabled={busy} onClick={()=>void remove(item)}>{t("删除")}</Button></td>
+          </tr>)}
+          {!shown.length&&<tr><td colSpan={4}>{t(loading?"加载中…":"还没有记忆。")}</td></tr>}
+        </tbody>
+      </Table>
+    </section>
     <Dialog open={dialog==="create"} title={t("记一条")} onOpenChange={(open)=>{
       if(!open&&!busy) setDialog(null);
     }}>
-        <div className="stack">
-          <Input.TextArea rows={4} value={content} className="memory-content"
+      <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void add(); }}>
+        <label>{t("内容")}
+          <textarea rows={4} value={content} className="ui-input memory-content"
             placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")}
-            onChange={(event)=>setContent(event.target.value)}/>
-          <Select value={scope} onChange={setScope} style={{width:"100%"}} aria-label={t("范围")}
-            options={[{value:"",label:t("租户级（所有 Agent 可见）")},
-              ...agents.map((item)=>({value:item.id,label:item.name}))]}/>
-          <Button type="primary" icon={<Save className="workspace-tab-icon" aria-hidden="true"/>}
-            style={{alignSelf:"start"}} loading={busy} disabled={!content.trim()} onClick={()=>void add()}>
-            {t("保存记忆")}
+            onChange={(event)=>setContent(event.target.value)} required/>
+        </label>
+        <label>{t("范围")}
+          <select className="ui-input" value={scope} onChange={(event)=>setScope(event.target.value)}>
+            <option value="">{t("租户级（所有 Agent 可见）")}</option>
+            {agents.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <small className="muted">{t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}</small>
+        <div className="ui-dialog-actions">
+          <Button disabled={busy} onClick={()=>setDialog(null)}>{t("取消")}</Button>
+          <Button type="submit" variant="primary" disabled={busy||!content.trim()}>
+            <Save className="workspace-tab-icon" aria-hidden="true"/>{t("保存记忆")}
           </Button>
         </div>
-        <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
-          {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
-        </Typography.Paragraph>
+      </form>
     </Dialog>
     {me?.permissions.includes("write:agents")&&<Dialog open={dialog==="transfer"}
       title={t("Agent 记忆迁移")} onOpenChange={(open)=>{ if(!open) setDialog(null); }}>
-          <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>
+      <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>
+      <div className="ui-dialog-actions"><Button onClick={()=>setDialog(null)}>{t("关闭")}</Button></div>
     </Dialog>}
   </div>;
 }
