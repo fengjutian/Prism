@@ -63,6 +63,11 @@
 
 ## 4. SkillHub（本地目录市场）
 
+技能页另有「SkillHub.cn」入口。该入口通过本地后端搜索在线目录，按所选版本下载 ZIP，
+经过与本地包相同的校验后安装到当前租户。安装需要 `write:skills`，可在技能页绑定 Agent。
+带脚本、二进制或其他不受支持文件的在线包会被拒绝。接口说明见
+[SkillHub Open API](https://github.com/Tencent/skillhub/blob/main/docs/api/skills.md)。
+
 Hub 目录从环境变量 `SKILL_HUB_DIR` 读；为空时用仓库内置的 `backend/hub/skills`。
 每个子目录是一个技能包条目，条目 id 就是子目录名。
 

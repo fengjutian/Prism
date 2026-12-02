@@ -1,5 +1,6 @@
 export const english = new Map<string,string>([
   ["工作区搜索","Workspace search"],
+  ["供应商预设","Provider presets"],
   ["本地技能包","Local skill packages"],
   ["无法读取 SkillHub.cn，请稍后重试","Could not load SkillHub.cn. Try again later."],
   ["可先填写密钥并测试连接，再从返回的目录填入模型 ID。","Enter the key, test the connection, then fill in model IDs from the returned catalog."],

@@ -179,14 +179,13 @@ export function OrganizationPanel({me,onError,onRestored}:{
 
       </Card>},
       ...(me?.permissions.includes("write:keys") ? [{
-        key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),children:<Card size="small">
-          {me.platform_admin&&me.role==="admin"
+        key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),
+        children:me.platform_admin&&me.role==="admin"
             ? <ModelProviders onError={onError}/>
-            : <>
+            : <Card size="small">
               <p className="muted">{t("新增和编辑模型供应商需要平台超管权限。")}</p>
               <ModelDiscoveryPanel onError={onError}/>
-            </>}
-        </Card>,
+            </Card>,
       }] : []),
       ...(tenant&&me?.permissions.includes("write:agents") ? [{
         key:"backup",icon:<HardDrive className="workspace-tab-icon" aria-hidden="true"/>,label:t("备份与恢复"),children:<Card size="small">

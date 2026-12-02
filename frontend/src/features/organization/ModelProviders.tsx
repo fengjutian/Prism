@@ -6,8 +6,8 @@ import type {LocalModelProvider} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 const presets=[
-  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1"},
-  {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com"},
+  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1",models:["MiniMax-M3.1-Flash"]},
+  {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com",models:["deepseek-v4-pro","deepseek-flash"]},
 ];
 const blank:LocalModelProvider={id:"",name:"",base_url:"",enabled:false,models:[],has_key:false};
 
@@ -32,7 +32,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
 
   function open(provider:LocalModelProvider,existing=false) {
     setDraft(provider);
-    setEditing(existing||Boolean(provider.id));
+    setEditing(existing);
     setKey("");
     setModelText(provider.models.join("\n"));
     setTested(null);
@@ -64,13 +64,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
 
   return <>
     <section className="knowledge-list-panel" aria-busy={loading}>
-      <div className="memory-toolbar">
-        <div className="memory-actions">
-          {presets.filter((preset)=>!providers.some((item)=>item.id===preset.id)).map((preset)=>
-            <Button key={preset.id} disabled={loading} onClick={()=>open({...blank,...preset})}>
-              <Plug size={16} aria-hidden="true"/>{preset.name}
-            </Button>)}
-        </div>
+      <div className="knowledge-list-toolbar">
         <Button variant="primary" disabled={loading} onClick={()=>open(blank)}>
           <Plus size={16} aria-hidden="true"/>{t("新增供应商")}
         </Button>
@@ -91,6 +85,16 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     </section>
     {draft&&<Dialog open title={t("模型供应商")} onOpenChange={(open)=>{if(!open&&!busy){setDraft(null);setKey("");}}}>
       <form className="ui-dialog-form" onSubmit={(event)=>{event.preventDefault();void save();}}>
+        {!editing&&<fieldset className="model-provider-templates">
+          <legend>{t("供应商预设")}</legend>
+          <div className="memory-actions">
+            {presets.map((preset)=><Button key={preset.id}
+              disabled={busy||providers.some((item)=>item.id===preset.id)}
+              onClick={()=>open({...blank,...preset})}>
+              <Plug size={16} aria-hidden="true"/>{preset.name}
+            </Button>)}
+          </div>
+        </fieldset>}
         <label>{t("供应商 ID")}
           <Input required pattern="[a-z][a-z0-9-]{0,39}" readOnly={editing} value={draft.id}
             onChange={(event)=>setDraft({...draft,id:event.target.value})}/>

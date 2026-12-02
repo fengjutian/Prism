@@ -32,6 +32,8 @@
 .ui-dialog-actions { display:flex; justify-content:flex-end; gap:10px; }
 .knowledge-list-panel { padding:20px; background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0; }
 .knowledge-list-toolbar { display:flex; justify-content:flex-end; margin-bottom:16px; }
+.model-provider-templates { min-width:0; margin:0; padding:0; border:0; }
+.model-provider-templates legend { padding:0; margin-bottom:6px; }
 .memory-toolbar,.memory-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .memory-toolbar { justify-content:space-between; margin-bottom:16px; }
 .memory-search-form { display:flex; gap:8px; width:min(340px,100%); align-items:center; }
