@@ -50,7 +50,21 @@ async def get_principal(
                 status_code=401,
             )
 
-        if looks_like_jwt(raw):
+        if looks_like_session_token(raw):
+            authenticated = PasswordAuthService(db).authenticate(raw)
+            if authenticated is None:
+                raise AppError(ErrorCode.UNAUTHORIZED, "登录会话已失效，请重新登录", status_code=401)
+            password_user, _session = authenticated
+            principal = principal_for(
+                key_id=password_user.subject,
+                name=password_user.display_name or password_user.subject,
+                role="viewer",
+                auth_method="password",
+                tenant_id=password_user.tenant_id,
+                platform_admin=password_user.is_platform_admin,
+                user_id=password_user.id,
+            )
+        elif looks_like_jwt(raw):
             principal = await principal_from_token(raw)
         else:
             authenticated = ApiKeyService(db).authenticate(raw)

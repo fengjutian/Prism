@@ -6,8 +6,7 @@
 地址可用环境变量覆盖，方便 CI 或本地换端口：
   E2E_FRONTEND_URL（默认 http://localhost:5173）
   E2E_BACKEND_URL（默认 http://127.0.0.1:8000）
-  E2E_API_KEY（默认 oak_e2e_admin_key_0001；e2e 直接注入 sessionStorage，
-  因为网页登录已改为 OIDC，API Key 仍被后端接受）
+  E2E_USERNAME / E2E_PASSWORD（默认 admin / e2e-password-123，来自 BOOTSTRAP_ADMIN_*）
 """
 
 import os
@@ -20,6 +19,8 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("E2E_FRONTEND_URL", "http://localhost:5173")
 API_BASE = os.environ.get("E2E_BACKEND_URL", "http://127.0.0.1:8000")
 API_KEY = os.environ.get("E2E_API_KEY", "oak_e2e_admin_key_0001")
+USERNAME = os.environ.get("E2E_USERNAME", "admin")
+PASSWORD = os.environ.get("E2E_PASSWORD", "e2e-password-123")
 
 
 def launch(p):
@@ -44,22 +45,17 @@ def main() -> int:
 
     with sync_playwright() as p:
         browser = launch(p)
-        # 未登录时先确认登录页存在（网页登录走 OIDC，不再有 key 输入框）
-        gate = browser.new_page(viewport={"width": 1280, "height": 900})
-        gate.goto(BASE, wait_until="networkidle")
-        assert gate.get_by_text("使用企业账号登录").count() == 1, "应显示 OIDC 登录入口"
-        gate.screenshot(path=str(shots / "00-gate.png"))
-        gate.close()
-        print("[ok] OIDC 登录页")
-
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        # e2e 后端仍接受 API Key：直接注入 sessionStorage，跳过真实 IdP
-        page.add_init_script(
-            "sessionStorage.setItem('agentPlatformAccessToken', " + repr(API_KEY) + ");"
-        )
         page.goto(BASE, wait_until="networkidle")
+
+        # ---- 1. 登录 ----
+        assert page.locator('input[aria-label="用户名"]').count() == 1, "应显示用户名输入框"
+        page.screenshot(path=str(shots / "00-gate.png"))
+        page.fill('input[aria-label="用户名"]', USERNAME)
+        page.fill('input[aria-label="密码"]', PASSWORD)
+        page.get_by_role("button", name="登录", exact=True).click()
         page.wait_for_selector(".sidebar", timeout=10000)
-        print("[ok] 通过注入 token 进入工作区")
+        print("[ok] 用户名密码登录")
 
         # ---- 2. 新建 Agent（走 window.prompt）----
         page.once("dialog", lambda dialog: dialog.accept("demo-agent"))

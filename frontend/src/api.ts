@@ -68,6 +68,12 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 }
 
 export const api={
+ /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
+ passwordLogin:(data:{username:string;password:string})=>request<{
+  access_token:string;token_type:string;expires_at:string;
+ }>("/auth/password/login",{method:"POST",body:JSON.stringify(data)}),
+ /** 退出时吊销服务端会话；令牌已失效也返回 204。 */
+ passwordLogout:()=>request<void>("/auth/password/logout",{method:"POST"}),
  searchWorkspace:(query:string)=>request<SearchHit[]>(`/search?${new URLSearchParams({q:query})}`),
  agent:(id:string)=>request<Agent>(`/agents/${encodeURIComponent(id)}`),
  conversation:(id:string)=>request<Conversation>(`/conversations/${encodeURIComponent(id)}`),

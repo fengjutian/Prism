@@ -90,6 +90,8 @@ jobs:
           MODEL_PROVIDER: mock
           CORS_ORIGINS: http://localhost:5173
           BOOTSTRAP_ADMIN_API_KEY: oak_e2e_admin_key_0001
+          BOOTSTRAP_ADMIN_USERNAME: admin
+          BOOTSTRAP_ADMIN_PASSWORD: e2e-password-123
         run: |
           python -m uvicorn app.main:app --port 8000 &
           for _ in $(seq 1 60); do

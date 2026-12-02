@@ -1448,6 +1448,8 @@ class UserCreate(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
     # 不给就自动生成 `local:<随机>`；给了就按它归一化（同租户内唯一）
     subject: str | None = Field(default=None, max_length=200)
+    # 可选：同时设置用户名密码登录的初始密码
+    password: str | None = Field(default=None, min_length=8, max_length=200)
 
 
 class UserRead(BaseModel):
@@ -1462,6 +1464,21 @@ class UserRead(BaseModel):
     auth_source: str
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class PasswordLogin(BaseModel):
+    username: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class PasswordLoginResult(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_at: UtcDatetime
+
+
+class PasswordSet(BaseModel):
+    password: str = Field(min_length=8, max_length=200)
 
 
 class AdminUserRead(UserRead):

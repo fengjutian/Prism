@@ -60,6 +60,7 @@ from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.mcp_pool import get_mcp_pool
+from app.services.password_auth import PasswordAuthService
 from app.services.quota import reclaim_loop
 from app.services.run_stream import get_run_hub
 from app.services.tenants import bootstrap_default_tenant
@@ -106,6 +107,10 @@ async def lifespan(app: FastAPI):
     # 原先是 Base.metadata.create_all；现在 schema 由 Alembic 迁移唯一负责。
     run_migrations()
     bootstrap_admin_key()
+    # 用户名密码登录的引导管理员（配置了 BOOTSTRAP_ADMIN_PASSWORD 才创建）
+    if settings.auth_enabled:
+        with SessionLocal() as db:
+            PasswordAuthService(db).ensure_bootstrap_admin()
     # 平台内建工具：artifact.read（取回被旁路的大结果）。
     # 默认租户先注册一次；其它租户在首次调用时按需注册（见 tool_gateway）。
     with SessionLocal() as db:

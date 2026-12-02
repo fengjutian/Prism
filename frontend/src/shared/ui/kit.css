@@ -428,3 +428,5 @@
 .ui-switch.is-checked .ui-switch-thumb{transform:translateX(32px)}
 .ui-switch-label.is-on{left:9px}
 .ui-switch-label.is-off{right:9px}
+
+.ui-input:focus-visible,.ui-textarea:focus-visible,.ui-select-trigger:focus-visible{outline:none}

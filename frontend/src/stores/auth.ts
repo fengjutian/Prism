@@ -32,10 +32,11 @@ export const useAuth = create<AuthState>((set, get) => ({
   signInWithToken: async (token) => {
     const trimmed = token.trim();
     if (!trimmed) return false;
+    // 先落 token，`/me` 请求才能带上它；401 时再清掉。
+    tokenStore.set(trimmed);
     set({token: trimmed, rejected: false, loadingMe: true});
     try {
       const me = await api.me();
-      tokenStore.set(trimmed);
       set({me, loadingMe: false});
       return true;
     } catch (error) {
@@ -63,6 +64,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     }
   },
   signOut: () => {
+    void api.passwordLogout().catch(() => { /* 会话已失效也无所谓 */ });
     tokenStore.set("");
     set({token: "", me: null, rejected: false});
   },

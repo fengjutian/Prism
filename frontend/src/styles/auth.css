@@ -30,3 +30,6 @@
 /* 自研 Input 已经自带输入框外观，class 仅用于测试定位，避免双重边框。 */
 .key-input{padding:0;border:0;background:transparent;border-radius:9px}
 .key-input:focus{outline:none;border-color:transparent}
+
+.auth-divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-size:12px}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}

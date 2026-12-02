@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import principal_actor, require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_KEYS, WRITE_MEMBERS, Principal
+from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import get_db
 from app.schemas.dto import (
     ApiKeyCreate,
@@ -16,11 +17,15 @@ from app.schemas.dto import (
     ApiKeyUpdate,
     ErrorEnvelope,
     Page,
+    PasswordLogin,
+    PasswordLoginResult,
+    PasswordSet,
     UserCreate,
     UserRead,
 )
 from app.services.api_keys import ApiKeyService
 from app.services.audit import AuditService
+from app.services.password_auth import PasswordAuthService
 from app.services.users import UserService
 
 DEFAULT_PAGE_SIZE = 50
@@ -149,6 +154,8 @@ def create_user(
     user = UserService(db).create_local(
         display_name=payload.display_name, subject=payload.subject
     )
+    if payload.password:
+        PasswordAuthService(db).set_password(user, payload.password)
     AuditService(db).record(
         action="user.create",
         actor=principal_actor(principal),
@@ -160,3 +167,77 @@ def create_user(
     db.commit()
     db.refresh(user)
     return user
+
+
+# ---------------------------------------------------------------------------
+# 用户名密码登录
+# ---------------------------------------------------------------------------
+
+
+@router.post("/auth/password/login", response_model=PasswordLoginResult, responses=_ERRORS)
+def password_login(payload: PasswordLogin, db: Session = Depends(get_db)):
+    """用本地账号登录，返回会话令牌（`sess_...`）。
+
+    登录本身不需要凭据；密码校验失败统一返回 401，不区分「用户不存在」与「密码错误」。
+    """
+    raw, session, user = PasswordAuthService(db).login(
+        username=payload.username, password=payload.password
+    )
+    tenant_token = set_tenant(user.tenant_id)
+    try:
+        AuditService(db).record(
+            action="auth.password_login",
+            actor=f"user:{user.subject}",
+            resource="session",
+            decision="allow",
+            reason="密码登录",
+            detail={"session_id": session.id, "user_id": user.id},
+        )
+        db.commit()
+    finally:
+        reset_tenant(tenant_token)
+    return PasswordLoginResult(
+        access_token=raw, token_type="bearer", expires_at=session.expires_at
+    )
+
+
+@router.post("/auth/password/logout", status_code=status.HTTP_204_NO_CONTENT)
+def password_logout(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """吊销当前密码会话；令牌已失效时也返回 204，方便前端无脑清理。"""
+    raw = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        raw = authorization[7:].strip()
+    if raw:
+        PasswordAuthService(db).revoke(raw)
+    return None
+
+
+@router.post(
+    "/users/{user_id}/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+)
+def set_user_password(
+    user_id: str,
+    payload: PasswordSet,
+    principal: Principal = Depends(require_permission(WRITE_MEMBERS)),
+    db: Session = Depends(get_db),
+):
+    """管理员给某个用户设置/重置密码。"""
+    user = UserService(db).get(user_id)
+    if user is None:
+        raise AppError(ErrorCode.NOT_FOUND, "用户不存在", status_code=404)
+    PasswordAuthService(db).set_password(user, payload.password)
+    AuditService(db).record(
+        action="user.password_set",
+        actor=principal_actor(principal),
+        resource=f"user:{user.subject}",
+        decision="allow",
+        reason="设置登录密码",
+        detail={"user_id": user.id},
+    )
+    db.commit()
+    return None
