@@ -16,6 +16,8 @@ description: 简明总结给定内容
 
 技能页可查看当前租户的技能及启用状态。管理员可启用或停用技能，已有绑定在停用时保留，执行时跳过该技能。有 `write:agents` 权限的用户可选择 Agent、勾选技能并保存，每个 Agent 最多绑定 20 个。页面复用原有技能列表、技能更新和 Agent 更新接口。
 
+也可以在「Agent 管理」里编辑 Agent 时直接勾选技能：新建走 `POST /agents` 的 `skill_names`，编辑走同一个 `PATCH /agents/{id}`，保存后列表立即刷新。
+
 文件头识别思路及 BOM 处理移植自 Octop 的 `src/octop/infra/utils/frontmatter.py`（`3935f843`）。本实现对缺失或非法元数据显式报错。
 
 ## Octop 许可

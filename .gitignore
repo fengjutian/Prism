@@ -16,6 +16,8 @@ target/
 .coverage
 htmlcov/
 *.egg-info/
+# pytest 的 junit xml 报告（统计用例数用，不入库）
+pytest-*.xml
 
 # 隔离执行器产物（默认 ARTIFACT_DIR）
 artifacts/
