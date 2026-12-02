@@ -112,6 +112,16 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - 审计记录操作主体（`key:<id>`），可追溯到具体密钥。
 - `AUTH_ENABLED=false` 是本地开发的逃生口，等价于匿名管理员，生产必须保持默认值。
 
+### Secret 存储（V0.4）
+
+- 凭据用 **AES-256-GCM** 加密后入库，密钥来自环境变量 `SECRETS_KEY`（base64 的 32 字节），
+  **不在数据库中**；AAD 绑定「租户 + 名称」，跨租户搬运密文会解密失败。
+- 未配置密钥时写入返回 503，**不降级成明文**。
+- 读接口只返回名称与版本，没有「取回明文」的端点。
+- 工具参数里的 `{{secret:NAME}}` 在执行前一刻替换；落库的 invocation / 审批 / 审计
+  都是模板，明文不落库。`secret.use` 审计只记名称。
+- 未绑定或已不存在的 secret 统一返回 `secret_forbidden`，不区分原因（避免探测）。
+
 ### 多租户隔离（V0.2 已实现）
 - 所有业务表带 `tenant_id`；租户来自 API Key 的归属或 OIDC 的 tenant claim。
 - 隔离在数据访问层统一施加（SQLAlchemy `with_loader_criteria`），覆盖 `select`、

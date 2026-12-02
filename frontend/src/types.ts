@@ -1,4 +1,4 @@
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; created_at:string; updated_at:string }
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; secret_names?:string[]; created_at:string; updated_at:string }
 
 /**
  * Agent 的一次配置快照。

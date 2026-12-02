@@ -228,6 +228,7 @@ Authorization: Bearer oak_xxxxxxxx
 | `tool_timeout` | 工具执行超时 |
 | `tool_execution_failed` | 工具执行失败（含内建实现缺失） |
 | `executor_not_available` | 需要 V0.3 隔离执行器，当前不可用 |
+| `secret_forbidden` | Agent 未绑定该 secret，或它已不存在 |
 
 ## 接口
 
@@ -253,6 +254,40 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 工具授权（策略规则）不在快照里，回滚一概不动。快照引用的技能已被删除时回滚返回
 **422**（不回滚成残缺状态：运行时对缺失技能是"跳过而不报错"，那会看起来成功、
 实际少一组指令）。回滚不新增版本，但写审计（`agent.version.restored`）。
+
+### Agent 发布与灰度
+
+- `GET /agents/{agent_id}/releases?include_archived=false`：发布列表。
+  默认只列生效中的；`include_archived=true` 带历史。
+- `POST /agents/{agent_id}/releases`：发布某一版，body
+  `{ "version_id", "channel": "stable"|"canary", "traffic_percent": 0..99, "label"? }`。
+  首次发布必须是 `stable`；没有稳定版时发 canary 返回 **409**；
+  `traffic_percent=100` 返回 **422**（全量请用 promote）。
+- `PATCH /agents/{agent_id}/releases/{release_id}`：调灰度比例，body
+  `{ "traffic_percent": 0..99 }`；只对生效中的 canary 有效（否则 409）。
+- `POST /agents/{agent_id}/releases/{release_id}/promote`：灰度转正——
+  canary 变 stable，旧 stable 归档。
+- `DELETE /agents/{agent_id}/releases/{release_id}`：撤回灰度（归档 canary）；
+  **stable 不能直接删除**（409），否则 Agent 会没有生效发布。
+
+运行时分流按 `conversation_id` 的稳定哈希：同一会话永远命中同一条发布。
+`runs.release_id` 与 `run.started` 事件记录实际生效的发布。
+发布快照在发布时刻固化，之后改 Agent 不影响线上；Secret 授权不在快照里。
+
+### Secret
+
+- `GET /secrets`：列出 secret 的**元数据**（名称 / `key_version` / 时间），
+  **永远不返回明文**。
+- `POST /secrets`：创建或轮换，body `{ "name", "value" }`；同名再写一次即轮换
+  （`key_version` +1）。未配置 `SECRETS_KEY` 返回 **503**，不降级成明文。
+  需要 `write:secrets`（仅 admin）。
+- `DELETE /secrets/{secret_id}`：删除，204。
+
+Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名称返回 422。
+工具参数里的 `{{secret:NAME}}` 在**策略放行与人工审批之后、执行之前**替换：
+落库的 `arguments`（invocation / 审批 / 审计）仍是模板，明文不落库。
+未绑定或已删除的 secret 返回 `secret_forbidden`（403），
+`secret.use` 审计只记名称。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
@@ -580,7 +615,8 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   `{ valid, checked, legacy, broken_at, reason }`。
 - 审计事件里包含 `tool.register` / `tool.update` / `policy.create` / `tool.invoke` /
   `tool.execute.failed` / `skill.*` / `apikey.*` / `tenant.*` / `membership.*` /
-  `agent.create` / `agent.update` / `agent.delete` / `agent.version.*`。
+  `agent.create` / `agent.update` / `agent.delete` / `agent.version.*` /
+  `agent.release.*` / `secret.created` / `secret.rotated` / `secret.deleted` / `secret.use`。
   审计只记录参数**键名**，不记录参数值；Agent 更新额外记「改了哪些字段」，
   同样不记字段的值。
 
