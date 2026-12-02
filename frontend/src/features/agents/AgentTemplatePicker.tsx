@@ -115,6 +115,28 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
                   {selected.description}
                 </Typography.Paragraph>
                 {selected.vibe&&<Typography.Text type="secondary">{selected.vibe}</Typography.Text>}
+                {/* 专家元数据：创建前就说清楚这个角色会带什么，
+                    别让用户建完才发现多出两个子 Agent。 */}
+                {(selected.bundled_subagents?.length ?? 0)>0&&
+                  <div>
+                    <Typography.Text type="secondary">{t("会连带创建 {0} 个子代理：")}</Typography.Text>
+                    <Space size={4} wrap>
+                      {selected.bundled_subagents?.map((item)=>
+                        <Tag key={item} bordered={false}>{item}</Tag>)}
+                    </Space>
+                  </div>}
+                {(selected.bundled_skills?.length ?? 0)>0&&
+                  <div>
+                    <Typography.Text type="secondary">{t("会自动绑定技能：")}</Typography.Text>
+                    <Space size={4} wrap>
+                      {selected.bundled_skills?.map((item)=>
+                        <Tag key={item} bordered={false}>{item}</Tag>)}
+                    </Space>
+                  </div>}
+                {(selected.quick_prompts?.length ?? 0)>0&&
+                  <div>
+                    <Typography.Text type="secondary">{t("聊天页会显示 {0} 条快捷提示")}</Typography.Text>
+                  </div>}
               </Space>
             : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
               description={t("先从左边挑一个角色模板。")}/>}

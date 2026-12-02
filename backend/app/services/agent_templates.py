@@ -330,6 +330,28 @@ def _merge_bundled_skills(db, names: list[str], bundled: tuple[str, ...]) -> tup
     return merged, skipped
 
 
+def _unique_agent_name(db, base: str, taken: set[str] | None = None) -> str:
+    """给 Agent 分配一个租户内唯一的名字。
+
+    名字在租户内唯一（`agents` 表的唯一约束），所以**创建时要主动避让**——
+    同一个模板建两次就会撞名，撞了就是一条 500 错误。
+
+    `taken` 是本次创建过程中已经占用的名字：同一事务里刚 `add` 的行还没 flush，
+    SQL 查不到，只查数据库是不够的。
+    """
+    base = base[:120] or "Agent"
+    used = set(taken or ())
+    used.update(
+        str(row) for row in db.scalars(select(Agent.name)).all() if row
+    )
+    candidate = base
+    suffix = 1
+    while candidate in used:
+        suffix += 1
+        candidate = f"{base}-{suffix}"[:120]
+    return candidate
+
+
 def _create_bundled_subagents(db, parent: Agent, bundled: tuple[BundledSubagent, ...]) -> list[Agent]:
     """为捆绑子代理各创建一行 Agent。
 
@@ -340,13 +362,10 @@ def _create_bundled_subagents(db, parent: Agent, bundled: tuple[BundledSubagent,
     名字加后缀避免与既有 Agent 撞名（名字在租户内唯一）。
     """
     created: list[Agent] = []
+    taken: set[str] = set()
     for spec in bundled:
-        suffix = 1
-        base_name = f"{parent.name}-{spec.name}"[:120]
-        candidate = base_name
-        while db.scalar(select(Agent).where(Agent.name == candidate)) is not None:
-            suffix += 1
-            candidate = f"{base_name}-{suffix}"[:120]
+        candidate = _unique_agent_name(db, f"{parent.name}-{spec.name}", taken)
+        taken.add(candidate)
         child = Agent(
             name=candidate,
             description=spec.description[:2000],
@@ -371,6 +390,7 @@ def instantiate_agent(
     model: str | None = None,
     skill_names: list[str] | None = None,
     secret_names: list[str] | None = None,
+    with_subagents: bool = True,
 ) -> tuple[Agent, bool]:
     """按模板创建一个 Agent，返回 (Agent, 正文是否被截断)。
 
@@ -379,8 +399,11 @@ def instantiate_agent(
 
     如果模板配了专家元数据，还会：
     - 把捆绑技能并进 `skill_names`（技能不存在时跳过，不让创建失败）；
-    - 把捆绑子代理各创建成一行 Agent；
+    - 把捆绑子代理各创建成一行 Agent（`with_subagents=False` 时不建）；
     - 把欢迎语与快捷提示落到 Agent 行上（呈现层元数据，不进版本快照）。
+
+    `with_subagents=False` 给**默认 Agent**用：用户没主动创建专家，
+    却凭空多出两个子 Agent 是惊吓而不是便利。
     """
     expert = template.expert
     skills, skipped_skills = _merge_bundled_skills(
@@ -392,8 +415,15 @@ def instantiate_agent(
 
     prompt, truncated = truncate_prompt(template.content)
     agent_name = (name or template.name).strip() or template.name
+    # **显式指定的名字不改**：用户叫「我的历史学家」就是「我的历史学家」，
+    # 悄悄变成「我的历史学家-2」会让用户以为自己建错了。
+    # 只有模板默认名撞车时才自动避让。
+    if name:
+        final_name = agent_name[:120]
+    else:
+        final_name = _unique_agent_name(db, agent_name)
     agent = Agent(
-        name=agent_name[:120],
+        name=final_name,
         description=(description if description is not None else template.description)[:2000],
         system_prompt=prompt,
         model=model or effective_default_model(),
@@ -413,7 +443,7 @@ def instantiate_agent(
     db.add(agent)
     db.flush()
 
-    if expert and expert.subagents:
+    if with_subagents and expert and expert.subagents:
         _create_bundled_subagents(db, agent, expert.subagents)
 
     if skipped_skills:

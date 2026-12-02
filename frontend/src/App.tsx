@@ -1,5 +1,5 @@
 import {lazy,Suspense,useEffect} from "react";
-import {BrowserRouter, Navigate, Outlet, Route, Routes} from "react-router-dom";
+import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
 import {Spin} from "./shared/ui/kit";
 import {usePreferences} from "./preferences/Preferences";
 import {useAuth} from "./stores/auth";
@@ -9,6 +9,7 @@ import {useChat} from "./stores/chat";
 import {WorkspaceShell} from "./layout/WorkspaceShell";
 import {TitleBar} from "./desktop/TitleBar";
 import {CommandPalette} from "./desktop/CommandPalette";
+import {useServerStatus} from "./desktop/useServerStatus";
 
 const LoginPage=lazy(()=>import("./pages/DesktopLoginPage").then((module)=>({default:module.DesktopLoginPage})));
 const ChatPage=lazy(()=>import("./pages/ChatPage").then((module)=>({default:module.ChatPage})));
@@ -41,6 +42,10 @@ function ProtectedLayout() {
   const loaded=useWorkspace((state)=>state.loaded);
   const load=useWorkspace((state)=>state.load);
   const handleError=useUi((state)=>state.handle);
+  // 服务端从离线恢复到在线时重试加载 Agent 列表。
+  // 否则一次「后端还没起来」就会把工作区永久停在空列表上，
+  // 用户只能刷新窗口——这正是当初那条「无法连接服务端」最难受的地方。
+  const serverStatus=useServerStatus().status;
 
   useEffect(()=>{
     if(!token||me) return;
@@ -52,6 +57,14 @@ function ProtectedLayout() {
     void load();
   },[token,me,loaded,load]);
 
+  // 服务端从离线恢复到在线时重试加载 Agent 列表。
+  // 否则一次「后端还没起来」就会把工作区永久停在空列表上，
+  // 用户只能刷新窗口——这正是当初那条「无法连接服务端」最难受的地方。
+  useEffect(()=>{
+    if(serverStatus!=="online"||!token||!me||loaded) return;
+    void load();
+  },[serverStatus,token,me,loaded,load]);
+
   if(!token) return <Navigate to="/login" replace/>;
   if(!me) return <div className="boot"><Spin size="large"/></div>;
   return <WorkspaceShell><Outlet/></WorkspaceShell>;
@@ -59,8 +72,10 @@ function ProtectedLayout() {
 
 function AppRoutes() {
   const {t}=usePreferences();
+  const navigate=useNavigate();
   const token=useAuth((state)=>state.token);
   const error=useUi((state)=>state.error);
+  const errorKind=useUi((state)=>state.errorKind);
   const notice=useUi((state)=>state.notice);
   const clearError=useUi((state)=>state.clearError);
   const clearNotice=useUi((state)=>state.clearNotice);
@@ -115,7 +130,10 @@ function AppRoutes() {
     {error&&<div className="error" role="alert">
       <b>{t("操作失败")}</b>
       <span>{error}</span>
-      <button className="link" onClick={clearError} aria-label={t("关闭")}>×</button>
+      {/* 连不上服务端时，光报错没有用——给一条能走到「服务器设置」的路。 */}
+      {errorKind==="network"&&<button type="button" className="link error-action"
+        onClick={()=>{ clearError(); navigate("/settings"); }}>{t("服务器设置")}</button>}
+      <button type="button" className="link" onClick={clearError} aria-label={t("关闭")}>×</button>
     </div>}
   </>;
 }

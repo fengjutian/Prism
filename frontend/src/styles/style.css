@@ -173,3 +173,8 @@ main { flex: 1; min-width: 0; }
   background: var(--error-surface); color: var(--error-ink); border: 1px solid var(--error-line);
   padding: 12px; border-radius: 8px;
 }
+/* 网络错误时的行动入口：报错要能落到「去哪儿改」，不能只是一句红字。 */
+.error .error-action {
+  flex: none; white-space: nowrap; color: var(--error-ink);
+  text-decoration: underline; text-underline-offset: 2px; font-weight: 600;
+}

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {diceAvatarDataUri} from "./DiceAvatar";
+import {diceAvatarDataUri} from "./diceAvatarCore";
 
 function decode(dataUri:string):string {
   // data:image/svg+xml;charset=utf-8,<percent-encoded>

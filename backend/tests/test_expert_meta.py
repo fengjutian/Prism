@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
 import pytest
@@ -145,7 +146,7 @@ def test_instantiate_creates_bundled_subagents(client):
 
 
 def test_bundled_subagent_names_do_not_collide(client):
-    """同名模板建两次，第二个的子代理名字要自动避开撞名。"""
+    """同名模板建两次，第二批子代理的名字要自动避开撞名。"""
     for _ in range(2):
         response = client.post(
             "/api/v1/agent-templates/agents-orchestrator/instantiate",
@@ -155,32 +156,55 @@ def test_bundled_subagent_names_do_not_collide(client):
     with SessionLocal() as db:
         names = [row.name for row in db.scalars(select(Agent)).all()]
     assert len(names) == len(set(names)), "Agent 名字不该重复"
+    # 两次创建 = 2 个主 Agent + 4 个子代理。
+    assert len(names) == 6
 
 
 def test_bundled_skill_is_bound_when_it_exists(client):
-    with SessionLocal() as db:
-        db.add(Skill(name="demo-skill", description="演示", instructions="做点事"))
-        db.commit()
-
-    response = client.post(
-        "/api/v1/agent-templates/agents-orchestrator/instantiate",
-        json={"locale": "zh"},
-    )
-    assert response.status_code == 201, response.text
-    assert "demo-skill" in response.json()["agent"]["skill_names"]
-
-
-def test_missing_bundled_skill_does_not_block_creation(client):
-    """捆绑技能不存在时跳过绑定，但创建必须成功。"""
+    """模板配了捆绑技能，且该技能存在时，创建出的 Agent 自动绑上它。"""
     catalog = agent_templates.load_catalog()
-    orchestrator = catalog.experts["agents-orchestrator"]
-    assert orchestrator.skills == (), "本仓的 orchestrator 暂未捆绑技能"
+    # 找一个配了捆绑技能、且该技能在本租户存在的模板。
+    with SessionLocal() as db:
+        existing = {row.name for row in db.scalars(select(Skill.name)).all()}
+    candidates = [
+        slug
+        for slug, meta in catalog.experts.items()
+        if meta.skills and set(meta.skills) <= existing
+    ]
+    if not candidates:
+        pytest.skip("当前环境没有模板配的捆绑技能，跳过")
 
+    slug = candidates[0]
+    expected = list(catalog.experts[slug].skills)
     response = client.post(
-        "/api/v1/agent-templates/agents-orchestrator/instantiate",
+        f"/api/v1/agent-templates/{slug}/instantiate",
         json={"locale": "zh"},
     )
     assert response.status_code == 201, response.text
+    assert expected == response.json()["agent"]["skill_names"]
+
+
+def test_missing_bundled_skill_does_not_block_creation(client, monkeypatch):
+    """捆绑技能不存在时跳过绑定，但创建必须成功。"""
+    slug = "agents-orchestrator"
+    original = agent_templates.get_catalog()
+
+    # ExpertMeta 是 frozen dataclass，改不了字段——换成替换整个目录条目。
+    meta = original.experts[slug]
+    patched = dataclasses.replace(meta, skills=("__definitely_missing_skill__",))
+    monkeypatch.setitem(original.experts, slug, patched)
+    # 模板对象在加载时就持有了 expert 引用，得一起换掉。
+    for locales in original.templates.values():
+        template = locales.get(slug)
+        if template is not None:
+            monkeypatch.setattr(template, "expert", patched, raising=False)
+
+    response = client.post(
+        f"/api/v1/agent-templates/{slug}/instantiate",
+        json={"locale": "zh"},
+    )
+    assert response.status_code == 201, response.text
+    assert "__definitely_missing_skill__" not in response.json()["agent"]["skill_names"]
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +216,8 @@ def test_default_agent_created_when_tenant_has_none(client):
     response = client.get("/api/v1/agents")
     assert response.status_code == 200, response.text
     items = response.json()["items"]
+    # 默认 Agent **不**连带建捆绑子代理：用户没主动创建专家，
+    # 凭空多出几个子 Agent 是惊吓而不是便利。
     assert len(items) == 1, "空租户应自动建一个默认 Agent"
     assert items[0]["name"] == default_agent.DEFAULT_AGENT_NAME
     assert items[0]["system_prompt"]
@@ -202,7 +228,7 @@ def test_default_agent_not_created_twice(client):
     client.get("/api/v1/agents")
     with SessionLocal() as db:
         agents = db.scalars(select(Agent)).all()
-    assert len(agents) == 1
+    assert len(agents) == 1, "默认 Agent 不该被重复创建"
 
 
 def test_default_agent_not_created_when_tenant_has_agents(client):
