@@ -1,4 +1,4 @@
-import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,Secret,SendMessageResponse,Skill,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -278,6 +278,7 @@ export const api={
  usageOverview:(days=30)=>request<UsageOverview>(`/usage/overview?days=${days}`),
  usageTimeline:(days=30,bucket="day")=>request<UsageBucket[]>(`/usage/timeline?days=${days}&bucket=${bucket}`),
  usageBreakdown:(days=30,dimension="agent")=>request<UsageBreakdown[]>(`/usage/breakdown?days=${days}&dimension=${dimension}`),
+ usageQuota:()=>request<QuotaStatus|null>("/usage/quota"),
 
  artifact:(id:string)=>request<Artifact>(`/artifacts/${encodeURIComponent(id)}`),
  artifacts:(params:{run_id?:string;tool_name?:string;limit?:number}={})=>{

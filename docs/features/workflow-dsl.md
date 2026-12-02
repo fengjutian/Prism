@@ -199,7 +199,7 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 5. **表达式不做图灵完备。** 只允许比较、布尔与四则运算；不放行函数调用与属性访问，
    否则工作流变成脚本，审计与重试都无从谈起。
 
-## 8. 验收（`backend/tests/test_workflow_dsl.py` 36 条 + `test_sdk_cli.py` 里 8 条工作流用例）
+## 8. 验收（`backend/tests/test_workflow_dsl.py` 36 条 + `test_sdk_cli.py` 里 9 条工作流用例）
 
 - 分支：走 `then` 时 `else` 支被记为跳过，下游汇聚照常跑（真值/假值各一条）；
 - 并行：一出两进，两支都完成后汇聚节点才跑；

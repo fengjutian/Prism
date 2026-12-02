@@ -100,13 +100,14 @@ def _backoff_seconds(attempt: int, exc: AppError) -> float:
     return float(min(delay, MAX_BACKOFF_SECONDS))
 
 
-def build_provider(spec) -> ModelProvider:  # noqa: ANN001 - ProviderSpec
+def build_provider(spec, transport: Any | None = None) -> ModelProvider:  # noqa: ANN001 - ProviderSpec
     """按上游连接信息造一个 provider。"""
     if spec.kind == "openai_compatible":
         return OpenAICompatibleProvider(
             connection=ModelConnection(
                 spec.base_url, spec.api_key, spec.timeout_seconds
             ),
+            transport=transport,
             # 视觉能力由网关按**该上游**判断过了（能力标记可以按 "上游/模型" 配置），
             # provider 内部再按全局配置查一遍会误杀。
             validate_vision=False,
@@ -114,7 +115,9 @@ def build_provider(spec) -> ModelProvider:  # noqa: ANN001 - ProviderSpec
     if spec.kind == "ollama":
         from app.services.model_providers.ollama_provider import OllamaProvider
 
-        return OllamaProvider(base_url=spec.base_url, timeout=spec.timeout_seconds)
+        return OllamaProvider(
+            base_url=spec.base_url, timeout=spec.timeout_seconds, transport=transport
+        )
     return MockProvider()
 
 
@@ -135,6 +138,7 @@ class Gateway(ModelProvider):
         provider_override: ModelProvider | None = None,
         default_provider_factory: Callable[[], ModelProvider] | None = None,
         session_factory: Callable[[], Any] | None = None,
+        transport: Any | None = None,
     ) -> None:
         self._scope = scope
         self._run_id = run_id
@@ -147,6 +151,8 @@ class Gateway(ModelProvider):
         # `agent_runtime.get_model_provider`，这个钩子必须还在。
         self._default_provider_factory = default_provider_factory
         self._session_factory = session_factory
+        # HTTP 传输层注入点：测试用 MockTransport 拦截，不真正联网。
+        self._transport = transport
         self._providers: dict[str, ModelProvider] = {}
         self._deadline_at: float | None = None
 
@@ -299,7 +305,7 @@ class Gateway(ModelProvider):
         cached = self._providers.get(spec.id)
         if cached is not None:
             return cached
-        provider = build_provider(spec)
+        provider = build_provider(spec, self._transport)
         self._providers[spec.id] = provider
         return provider
 

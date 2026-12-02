@@ -4,13 +4,14 @@ import {
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api,downloadUsage} from "../../api";
-import type {UsageBreakdown,UsageBucket,UsageOverview} from "../../types";
+import type {QuotaStatus,UsageBreakdown,UsageBucket,UsageOverview} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 const USAGE_DIMENSIONS=[
   {value:"agent",label:"按 Agent"},
   {value:"model",label:"按模型"},
   {value:"tool",label:"按工具"},
+  {value:"provider",label:"按上游"},
 ] as const;
 
 const USAGE_BUCKETS=[
@@ -28,18 +29,20 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
   const [overview,setOverview]=useState<UsageOverview|null>(null);
   const [timeline,setTimeline]=useState<UsageBucket[]>([]);
   const [breakdown,setBreakdown]=useState<UsageBreakdown[]>([]);
+  const [quota,setQuota]=useState<QuotaStatus|null>(null);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
 
   const reload=useCallback(async()=>{
     setBusy(true);
     try {
-      const [total,series,parts]=await Promise.all([
+      const [total,series,parts,quotaState]=await Promise.all([
         api.usageOverview(days),
         api.usageTimeline(days,bucket),
         api.usageBreakdown(days,dimension),
+        api.usageQuota(),
       ]);
-      setOverview(total); setTimeline(series); setBreakdown(parts);
+      setOverview(total); setTimeline(series); setBreakdown(parts); setQuota(quotaState);
     } catch(err) { onError(err); }
     finally { setLoading(false); setBusy(false); }
   },[days,bucket,dimension,onError]);
@@ -121,6 +124,16 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
           <Typography.Text type="secondary">
             {t("输入 token")} {overview.prompt_tokens} · {t("输出 token")} {overview.completion_tokens} · {t("token 覆盖")} {Math.round(overview.usage_coverage*100)}% · {t("日配额")} {overview.daily_run_quota || t("不限")} {t("次")}
           </Typography.Text>
+
+          {quota ? <div style={{marginTop:10}}>
+            <Typography.Text type="secondary">
+              {t("token 配额")}（{quota.window_kind}）· {t("已用")} {quota.used_tokens} / {quota.limit_tokens}
+              {quota.reserved_tokens>0 ? ` · ${t("预留中")} ${quota.reserved_tokens}` : ""}
+              {" · "}{t("重置时间")} {new Date(quota.resets_at).toLocaleString()}
+            </Typography.Text>
+            <Progress percent={Math.min(100,Math.round(quota.used_tokens/Math.max(1,quota.limit_tokens)*100))}
+              size="small" status={quota.used_tokens>=quota.limit_tokens?"exception":"normal"}/>
+          </div> : null}
 
           <Typography.Title level={5} style={{marginTop:18}}>{t("时间序列")}</Typography.Title>
           <List size="small" className="usage-timeline" loading={loading}

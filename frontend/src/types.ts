@@ -242,3 +242,15 @@ export interface WorkflowExecutionDetail {
 export interface WorkflowSpecValidation {
  valid:boolean; node_count:number; edge_count:number; mermaid:string|null;
 }
+
+/**
+ * 当前窗口的配额状态（AI 网关）。
+ * used = 已结算 + 已预留未结算；resets_at 是窗口重置时间。
+ */
+export interface QuotaStatus {
+ scope_type:string; scope_id:string; window_kind:string;
+ limit_tokens:number; limit_runs:number|null;
+ consumed_tokens:number; reserved_tokens:number; used_tokens:number;
+ consumed_runs:number; source:string;
+ window_start:string; resets_at:string;
+}
