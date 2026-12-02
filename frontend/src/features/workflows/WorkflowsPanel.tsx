@@ -1,4 +1,4 @@
-﻿import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {
   Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
 } from "antd";
@@ -185,17 +185,19 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   ];
 
   return <div className="workspace-page">
-    <Tabs className="workflow-tabs" tabBarGutter={4} activeKey={activeTab} onChange={setActiveTab} items={[
-      {key:"definitions",icon:<Workflow className="workspace-tab-icon" aria-hidden="true"/>,label:t("工作流定义"),children:<Card size="small"
-        title={t("工作流定义")}
-        extra={<Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
-          onClick={()=>void reload()}/>}>
+    <Tabs className="workspace-tabs" tabBarGutter={4} activeKey={activeTab} onChange={setActiveTab} items={[
+      {key:"definitions",icon:<Workflow className="workspace-tab-icon" aria-hidden="true"/>,label:t("工作流定义"),
+        children:<div className="workspace-tabs-pane">
+        <div className="workspace-pane-toolbar">
+          <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
+            onClick={()=>void reload()}/>
+        </div>
         <Table<WorkflowDefinition> rowKey="id" size="small" columns={definitionColumns}
           dataSource={definitions} loading={loading} pagination={false} scroll={{x:480}}
           rowClassName={(item)=>item.id===selected?"row-selected":""}
           onRow={(item)=>({onClick:()=>setSelected(item.id)})}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有工作流定义。")}/>}}/>
-      </Card>},
+      </div>},
       {key:"create",icon:<FilePlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("新建工作流"),children:<Card size="small">
         <Form form={form} layout="vertical">
           <Form.Item label={t("名称")}>

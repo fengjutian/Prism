@@ -263,27 +263,77 @@
  max-height:280px;overflow:auto;white-space:pre;
 }
 
-.workflow-tabs { min-width: 0; }
-.workflow-tabs > .ant-tabs-nav {
- width: fit-content;
- max-width: 100%;
- margin-bottom: var(--workspace-padding);
- padding: 4px;
- border: 1px solid var(--line);
- border-radius: 12px;
- background: var(--surface);
+/* 页面级 Tabs：标签栏当面板表头，和下面的内容同处一块卡面，
+   不再让页签悬在页面背景上、内容另起一张卡。 */
+.workspace-tabs{
+ min-width:0;
+ border:1px solid rgba(133,157,149,.22);
+ border-radius:16px;
+ background:var(--surface);
+ box-shadow:0 1px 2px #1425350d;
+ overflow:hidden;
 }
-.workflow-tabs > .ant-tabs-nav::before { border: 0; }
-.workflow-tabs > .ant-tabs-nav .ant-tabs-tab {
- padding: 8px 14px;
- border-radius: 8px;
- color: var(--muted);
- font-weight: 550;
+.workspace-tabs > .ant-tabs-nav{
+ margin:0;
+ padding:0 var(--workspace-padding);
+ background:color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
+ border-bottom:1px solid var(--line);
 }
-.workflow-tabs > .ant-tabs-nav .ant-tabs-tab:hover { background: var(--subtle); color: var(--ink); }
-.workflow-tabs > .ant-tabs-nav .ant-tabs-tab-active { background: var(--accent-soft); }
-.workflow-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--accent); text-shadow: none; }
-.workflow-tabs > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+.workspace-tabs > .ant-tabs-nav::before{border-bottom:0}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-nav-wrap{align-self:stretch}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-nav-list{align-items:stretch}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-tab{
+ padding:15px 0;
+ margin-inline-end:28px;
+ color:var(--muted);
+ font-weight:550;
+}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-tab:hover{color:var(--ink)}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn{
+ color:var(--accent);
+ font-weight:650;
+ text-shadow:none;
+}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-ink-bar{height:2px;background:var(--accent)}
+.workspace-tabs > .ant-tabs-nav .ant-tabs-extra-content{
+ display:flex;
+ align-items:center;
+ min-height:52px;
+ margin-inline-start:16px;
+ color:var(--muted);
+ font-size:13px;
+}
+.workspace-tabs > .ant-tabs-content-holder{background:var(--surface)}
+.workspace-tabs-pane{padding:var(--workspace-padding);min-width:0}
+.workspace-tabs-hint{max-width:52ch;text-align:right;line-height:1.45}
+/* 面板里如果再套 Card，会变成「卡中卡」；统一压平，让内容直接长在标签页上。 */
+.workspace-tabs .ant-tabs-tabpane > .ant-card{
+ border:0;
+ border-radius:0;
+ background:transparent;
+ box-shadow:none;
+ overflow:visible;
+}
+.workspace-tabs .ant-tabs-tabpane > .ant-card > .ant-card-head{
+ padding:0 var(--workspace-padding);
+ background:transparent;
+}
+.workspace-tabs .ant-tabs-tabpane > .ant-card > .ant-card-body{padding:var(--workspace-padding)}
+.workspace-tabs-pane > .knowledge-list-panel{
+ padding:0;
+ border:0;
+ border-radius:0;
+ background:transparent;
+}
+/* 深色主题下 antd 会给表格铺一层偏绿的底色，和面板表面不一致；
+   统一压到透明，表头仍在。 */
+.workspace-tabs .ant-table,
+.workspace-tabs .ant-table-wrapper .ant-table-tbody>tr.ant-table-placeholder,
+.workspace-tabs .ant-table-wrapper .ant-table-tbody>tr.ant-table-placeholder:hover>td,
+.workspace-tabs .ant-table-wrapper .ant-table-tbody>tr.ant-table-placeholder>td{background:transparent}
+@media (max-width:1100px){
+ .workspace-tabs > .ant-tabs-nav .ant-tabs-extra-content{display:none}
+}
 
 /* 搜索命中：标题 + 摘要竖排，保持可读 */
 .search-group{margin-bottom:6px}
@@ -319,3 +369,5 @@
 @media (max-width:640px){
  [data-view="usage"] .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.workspace-pane-toolbar{display:flex;justify-content:flex-end;margin-bottom:12px}

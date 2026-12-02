@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
+  Alert, Button, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "antd";
 import {Building2, Users, Boxes, HardDrive} from "lucide-react";
 import type {TableColumnsType} from "antd";
@@ -129,10 +129,20 @@ export function OrganizationPanel({me,onError,onRestored}:{
         onClick={()=>void remove(item)}>{t("移除")}</Button>},
   ];
 
+  const [activeTab,setActiveTab]=useState("members");
+
   return <div className="workspace-page">
-    <Tabs defaultActiveKey="members" items={[
-      {key:"tenant",icon:<Building2 className="workspace-tab-icon" aria-hidden="true"/>,label:t("当前租户"),children:<Card size="small"
-        title={t("当前租户")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+    <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
+      tabBarExtraContent={activeTab==="tenant"
+        ? <Tag>{me?.role ?? "?"}</Tag>
+        : activeTab==="members"
+          ? <span className="workspace-tabs-hint">
+            {t("OIDC 用户的角色以此处为准，会覆盖 token 里的 claim")}
+          </span>
+          : undefined}
+      items={[
+      {key:"tenant",icon:<Building2 className="workspace-tab-icon" aria-hidden="true"/>,label:t("当前租户"),
+        children:<div className="workspace-tabs-pane">
         {tenant
           ? <Descriptions size="small" column={1} items={[
             {key:"name",label:t("名称"),children:tenant.name},
@@ -156,12 +166,10 @@ export function OrganizationPanel({me,onError,onRestored}:{
               onClick={()=>void createTenant()}>{t("开通租户")}</Button>
           </div>
           : <Typography.Text type="secondary">{t("当前角色无权开通租户（需要 admin）。")}</Typography.Text>}
-      </Card>},
+      </div>},
 
-      {key:"members",icon:<Users className="workspace-tab-icon" aria-hidden="true"/>,label:t("成员"),children:<Card size="small" title={t("成员")}
-        extra={<Typography.Text type="secondary">
-          {t("OIDC 用户的角色以此处为准，会覆盖 token 里的 claim")}
-        </Typography.Text>}>
+      {key:"members",icon:<Users className="workspace-tab-icon" aria-hidden="true"/>,label:t("成员"),
+        children:<div className="workspace-tabs-pane">
         {canManage
           ? <Space.Compact style={{width:"100%",marginBottom:14}}>
             <Input value={subject} onChange={(event)=>setSubject(event.target.value)}
@@ -176,21 +184,23 @@ export function OrganizationPanel({me,onError,onRestored}:{
         <Table<Membership> rowKey="id" size="small" columns={columns} dataSource={members}
           loading={loading} pagination={false} scroll={{x:520}}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该租户还没有成员。")}/>}}/>
-
-      </Card>},
+      </div>},
       ...(me?.permissions.includes("write:keys") ? [{
         key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),
-        children:me.platform_admin&&me.role==="admin"
-            ? <ModelProviders onError={onError}/>
-            : <Card size="small">
-              <p className="muted">{t("新增和编辑模型供应商需要平台超管权限。")}</p>
-              <ModelDiscoveryPanel onError={onError}/>
-            </Card>,
+        children:<div className="workspace-tabs-pane">
+            {me.platform_admin&&me.role==="admin"
+              ? <ModelProviders onError={onError}/>
+              : <>
+                <p className="muted">{t("新增和编辑模型供应商需要平台超管权限。")}</p>
+                <ModelDiscoveryPanel onError={onError}/>
+              </>}
+          </div>,
       }] : []),
       ...(tenant&&me?.permissions.includes("write:agents") ? [{
-        key:"backup",icon:<HardDrive className="workspace-tab-icon" aria-hidden="true"/>,label:t("备份与恢复"),children:<Card size="small">
+        key:"backup",icon:<HardDrive className="workspace-tab-icon" aria-hidden="true"/>,label:t("备份与恢复"),
+        children:<div className="workspace-tabs-pane">
           <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>
-        </Card>,
+        </div>,
       }] : []),
     ]}/>
   </div>;

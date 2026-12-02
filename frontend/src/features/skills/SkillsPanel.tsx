@@ -159,7 +159,7 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   ];
 
   return <div className="skills-layout">
-    <Tabs defaultActiveKey="skills" items={[
+    <Tabs className="workspace-tabs" defaultActiveKey="skills" items={[
       {key:"import",icon:<UploadIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("导入本地技能"),children:<Card size="small"
       extra={!canManage&&<Tag>{t("只读")}</Tag>}>
       {canManage ? <>

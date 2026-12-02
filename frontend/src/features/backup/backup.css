@@ -1,4 +1,4 @@
-.backup-panel { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.backup-panel { margin-top: 0; padding-top: 0; }
 .backup-panel h3 { margin-top: 0; }
 .backup-restore { display: grid; gap: 8px; margin-top: 14px; max-width: 420px; }
 .backup-restore button { justify-self: start; }

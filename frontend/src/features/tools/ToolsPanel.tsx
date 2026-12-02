@@ -53,6 +53,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const [needsApproval,setNeedsApproval]=useState(false);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
+  const [activeTab,setActiveTab]=useState("registered");
 
   const canWriteTools=me?.permissions.includes("write:tools") ?? false;
   const canWritePolicy=me?.permissions.includes("write:policy") ?? false;
@@ -250,8 +251,11 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   ];
 
   return <div className="workspace-page">
-    <Tabs defaultActiveKey="registered" items={[
-      {key:"register",icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,label:t("注册工具"),children:<Card size="small" title={t("注册工具")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+    <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
+      tabBarExtraContent={<Tag>{me?.role ?? "?"}</Tag>}
+      items={[
+      {key:"register",icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,label:t("注册工具"),
+        children:<div className="workspace-tabs-pane">
         {canWriteTools
           ? <div className="stack">
             <Input value={name} onChange={(event)=>setName(event.target.value)}
@@ -289,7 +293,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </div>
           : <Typography.Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Typography.Text>}
 
-      </Card>},
+      </div>},
       {key:"registered",icon:<ListIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("已注册"),children:<Card size="small">
         <List size="small" loading={loading} dataSource={tools}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")}/>}}
@@ -415,8 +419,9 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </List.Item>}/>
       </Card>},
 
-      {key:"policy",icon:<ShieldCheck className="workspace-tab-icon" aria-hidden="true"/>,label:t("策略与审计"),children:<Card size="small" title={t("策略与审计")}
-        extra={<Typography.Text type="secondary">{t("按 Agent 维护工具授权（默认拒绝）")}</Typography.Text>}>
+      {key:"policy",icon:<ShieldCheck className="workspace-tab-icon" aria-hidden="true"/>,label:t("策略与审计"),
+        children:<div className="workspace-tabs-pane">
+        <p className="muted" style={{marginTop:0}}>{t("按 Agent 维护工具授权（默认拒绝）")}</p>
         <Select id="agent-select" value={agentId} onChange={setAgentId} style={{width:"100%",marginBottom:14}}
           aria-label="Agent" options={agents.map((item)=>({value:item.id,label:item.name}))}/>
         <Table<AgentTool> rowKey="name" size="small" columns={agentToolColumns}
@@ -445,7 +450,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                   : <Tag>-</Tag>} {entry.resource}</span>}
               description={`${entry.actor} · ${time(entry.created_at,language)}`}/>
           </List.Item>}/>
-      </Card>},
+      </div>},
     ]}/>
   </div>;
 }

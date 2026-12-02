@@ -147,7 +147,11 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   }
 
   return <div className="workspace-page">
-    <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
+    <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
+      tabBarExtraContent={activeTab==="detail"&&selected
+        ? <Typography.Text type="secondary">{selected}</Typography.Text>
+        : undefined}
+      items={[
       {key:"overview",icon:<LayoutDashboard className="workspace-tab-icon" aria-hidden="true"/>,label:t("平台概览"),children:<Card size="small">
         {overview
           ? <div className="stack">
@@ -173,10 +177,7 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有任何租户。")}/>}}/>
       </Card>},
 
-      {key:"detail",icon:<FileText className="workspace-tab-icon" aria-hidden="true"/>,label:t("租户详情"),disabled:!selected,children:<Card size="small" title={t("租户详情")}
-        extra={selected
-          ? <Typography.Text type="secondary">{selected}</Typography.Text>
-          : undefined}>
+      {key:"detail",icon:<FileText className="workspace-tab-icon" aria-hidden="true"/>,label:t("租户详情"),disabled:!selected,children:<Card size="small">
         {selected
           ? <>
             <Typography.Title level={5}>{t("成员")}</Typography.Title>

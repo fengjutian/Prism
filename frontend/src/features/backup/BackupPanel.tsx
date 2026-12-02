@@ -83,8 +83,7 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
     skipped:result?.skipped[category]??0,
   }));
 
-  return <section className="backup-panel" aria-labelledby="backup-heading" aria-busy={operation!==null}>
-    <Typography.Title level={5} id="backup-heading">{t("备份与恢复")}</Typography.Title>
+  return <section className="backup-panel" aria-label={t("备份与恢复")} aria-busy={operation!==null}>
     <Typography.Paragraph type="secondary">
       {t("备份当前租户的配置与内容。API Key、运行记录和审计日志不包含在备份中。")}
     </Typography.Paragraph>
