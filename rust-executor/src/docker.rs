@@ -215,7 +215,7 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
     args
 }
 
-enum Outcome {
+pub(crate) enum Outcome {
     Succeeded(Option<i32>),
     Failed(Option<i32>),
     TimedOut,
@@ -230,7 +230,7 @@ enum Outcome {
 pub async fn run(job: &Job, name: &str, sink: Option<LogSinkRef>) -> ExecutionResult {
     let backend = crate::sandbox::backend_for(&job.sandbox);
     match backend {
-        Some(backend) => run_with_backend(job, name, backend.as_ref(), sink).await,
+        Some(backend) => run_with_backend(job, name, &backend, sink).await,
         None => ExecutionResult::rejected(
             "invalid_request",
             format!("未知的沙箱后端：{}", job.sandbox.backend),
@@ -239,10 +239,14 @@ pub async fn run(job: &Job, name: &str, sink: Option<LogSinkRef>) -> ExecutionRe
 }
 
 /// 用指定后端执行一次任务。
+///
+/// 这里是**两类执行模型的分岔点**：容器后端把参数交给 docker 执行流程，
+/// 微虚拟机交给 `firecracker.rs` 自己的 VM 驱动。分岔之后两者共享的只有
+/// 「结果契约」与「`<workspace>/output/` 是产物目录」这两件事。
 pub async fn run_with_backend(
     job: &Job,
     name: &str,
-    backend: &dyn crate::sandbox::SandboxBackend,
+    backend: &crate::sandbox::Backend,
     sink: Option<LogSinkRef>,
 ) -> ExecutionResult {
     let started = Instant::now();
@@ -253,7 +257,12 @@ pub async fn run_with_backend(
     let stdout_path = log_dir.join("stdout.log");
     let stderr_path = log_dir.join("stderr.log");
 
-    let outcome = execute(job, name, &stdout_path, &stderr_path, backend, sink).await;
+    let outcome = match backend.container() {
+        Some(container) => {
+            execute(job, name, &stdout_path, &stderr_path, container, sink).await
+        }
+        None => crate::firecracker::execute(job, name, &stdout_path, &stderr_path, sink).await,
+    };
 
     let (stdout, stdout_truncated) = read_capped(&stdout_path, job.max_output_bytes);
     let (stderr, stderr_truncated) = read_capped(&stderr_path, job.max_output_bytes);

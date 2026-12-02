@@ -218,6 +218,44 @@ def test_sandbox_backend_is_sent_to_executor(monkeypatch):
     assert seen["sandbox"] == {"backend": "gvisor"}
 
 
+def test_firecracker_backend_is_passed_through(monkeypatch):
+    """后端名只是「运维选择」，后端不做二次校验——执行器才是唯一的判定方。
+
+    Python 侧不做白名单：新增后端（比如 firecracker）不需要改后端代码，
+    只改 EXECUTOR_SANDBOX_BACKEND。执行器不认识时会显式拒绝，不会悄悄降级。
+    """
+    seen: dict = {}
+
+    async def fake_invoke(self, payload, timeout_seconds, *, on_log=None):
+        seen.update(payload)
+        return {
+            "schema_version": "2",
+            "status": "succeeded",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "stdout_truncated": False,
+            "stderr_truncated": False,
+            "duration_ms": 1,
+            "artifacts": [],
+        }
+
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "firecracker")
+    monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
+
+    asyncio.run(
+        ExecutorClient().run(
+            tool_name="run_shell",
+            runtime="shell",
+            command="echo hi",
+            image="python:3.12-slim",
+            timeout_seconds=5,
+        )
+    )
+    assert seen["sandbox"] == {"backend": "firecracker"}
+
+
 # ---------------------------------------------------------------------------
 # 执行中流式日志
 # ---------------------------------------------------------------------------

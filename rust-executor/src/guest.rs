@@ -21,7 +21,7 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::raw::{c_int, c_void};
-use std::os::unix::io::{AsRawFd, FromRawFd};
+use std::os::unix::io::FromRawFd;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -352,10 +352,4 @@ fn poweroff() -> ! {
     loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
-}
-
-/// 让 guest 里的 `File` 在关闭时仍然能读 fd 数（避免 unused 警告）。
-#[allow(dead_code)]
-fn fd_of(file: &File) -> i32 {
-    file.as_raw_fd()
 }

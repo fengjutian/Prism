@@ -42,6 +42,7 @@
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
+| AI 网关（多上游路由 / 韧性 / token 配额） | 🚧 设计稿 | [ai-gateway.md](ai-gateway.md) | — |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | `6c61a3b` |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 

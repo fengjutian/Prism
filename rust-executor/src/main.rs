@@ -116,15 +116,16 @@ async fn main() -> ExitCode {
     let sink = docker::shared_sink(Box::new(StdoutSink {
         stdout: io::stdout(),
     }));
-    let result = docker::run_with_backend(&job, &name, backend.as_ref(), Some(sink)).await;
+    let result = docker::run_with_backend(&job, &name, &backend, Some(sink)).await;
     emit(&result, ExitCode::SUCCESS)
 }
 
 /// `agent-executor --check`：给运维一个不执行任何东西的健康检查。
 fn check() -> ExitCode {
     let available = docker::docker_available();
-    // 默认后端的可用性；运维想看别的后端可以自己改请求里的 sandbox.backend。
-    let backends: Vec<serde_json::Value> = ["docker", "gvisor"]
+    // 逐个后端给出可用性；`firecracker` 还要看 /dev/kvm 与 guest 镜像，
+    // 所以它自己走 preflight，而不是复用 docker 的探测结果。
+    let backends: Vec<serde_json::Value> = ["docker", "gvisor", "firecracker"]
         .iter()
         .filter_map(|name| {
             let spec = protocol::SandboxSpec {
@@ -135,6 +136,9 @@ fn check() -> ExitCode {
             })
         })
         .collect();
+    let firecracker_ready = backends
+        .iter()
+        .any(|item| item["backend"] == "firecracker" && item["available"] == true);
     let payload = serde_json::json!({
         "schema_version": SCHEMA_VERSION,
         "docker_available": available,
@@ -151,11 +155,23 @@ fn check() -> ExitCode {
         let _ = out.flush();
     }
 
-    if available {
+    if available || firecracker_ready {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
     }
+}
+
+/// guest 侧入口：见 `guest.rs`。
+#[cfg(target_os = "linux")]
+fn run_guest_agent() -> ExitCode {
+    guest::run()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_guest_agent() -> ExitCode {
+    eprintln!("--guest-agent 只能在 Linux guest 里运行（当前宿主不是 Linux）");
+    ExitCode::from(2)
 }
 
 fn emit_rejected(code: &str, message: impl Into<String>) -> ExitCode {

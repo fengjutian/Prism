@@ -42,9 +42,8 @@
 //! 以及一个含 `/agent` 的 initramfs（`scripts/build-firecracker-initramfs.sh` 生成）。
 //! 缺任何一样，`preflight` 都会给出能直接照做的错误信息。
 
-use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -335,8 +334,6 @@ pub struct GuestRequest {
     pub argv: Vec<String>,
     /// guest 内的工作目录，固定 `/workspace`。
     pub cwd: String,
-    /// 输出截断预算（guest 侧也会限制回传量）。
-    pub max_output_bytes: usize,
     /// 输入文件（只读，落在 workspace 下的相对路径）。
     #[serde(default)]
     pub inputs: Vec<GuestFile>,
@@ -397,7 +394,6 @@ pub fn guest_request(job: &Job) -> Result<GuestRequest, String> {
         schema_version: GUEST_SCHEMA_VERSION.to_string(),
         argv: job.argv.clone(),
         cwd: "/workspace".to_string(),
-        max_output_bytes: job.max_output_bytes,
         inputs,
     })
 }
@@ -440,6 +436,13 @@ pub fn artifact_target(workspace: &Path, relative: &str) -> Result<PathBuf, Stri
     }
     let path = Path::new(relative);
     let mut parts = Vec::new();
+    // 先按 `/` 逐段检查：`Path::components` 会把 `.` 和空段吃掉，
+    // 那样 `output/./a.txt` 会被「悄悄规范化」成合法路径。这里宁可变严格。
+    for segment in relative.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." {
+            return Err(format!("产物路径含有非法片段：{relative}"));
+        }
+    }
     for component in path.components() {
         match component {
             Component::Normal(part) => parts.push(part.to_string_lossy().to_string()),
@@ -550,7 +553,7 @@ fn run_vm(
 ) -> Outcome {
     Outcome::Rejected(
         "executor_unavailable",
-        "Firecracker 后端只能在 Linux 上运行（需要 /dev/kvm 与 firecracker 二进制）",
+        "Firecracker 后端只能在 Linux 上运行（需要 /dev/kvm 与 firecracker 二进制）".to_string(),
     )
 }
 
@@ -571,7 +574,9 @@ fn run_vm(
 #[cfg(unix)]
 mod unix {
     use super::*;
+    use std::io::{BufRead, Read, Write};
     use std::process::{Child, Command, Stdio};
+    use std::time::Instant;
 
     /// VM 进程守卫：任何提前返回都要把 firecracker 杀掉，否则会留下跑飞的 microVM。
     struct VmProcess {
@@ -587,7 +592,7 @@ mod unix {
 
     pub fn run(
         config: &FirecrackerConfig,
-        name: &str,
+        _name: &str,
         workspace: &Path,
         request: &GuestRequest,
         limits: VmLimits,
@@ -605,7 +610,7 @@ mod unix {
         if let Err(err) = std::fs::create_dir_all(&run_dir) {
             return Outcome::Rejected("executor_error", format!("无法创建 VM 工作目录: {err}"));
         }
-        let cleanup = RunDir(run_dir.clone());
+        let _cleanup = RunDir(run_dir.clone());
 
         let config_path = run_dir.join("vm.json");
         let payload = vm_config(config, limits.vcpus, limits.memory_mb, &run_dir);
@@ -991,10 +996,7 @@ mod tests {
 
     #[test]
     fn vm_config_carries_resources_and_no_block_devices() {
-        let mut job = job();
-        job.cpus = 2.4;
-        job.memory_mb = 384;
-        let vm = vm_config(&config(), &job, Path::new("/tmp/fc-abc"));
+        let vm = vm_config(&config(), 2, 384, Path::new("/tmp/fc-abc"));
         assert_eq!(vm["machine-config"]["vcpu_count"], 2);
         assert_eq!(vm["machine-config"]["mem_size_mib"], 384);
         assert_eq!(vm["machine-config"]["smt"], false);
@@ -1085,5 +1087,39 @@ mod tests {
             split_command("\"/opt/Fire cracker/fc\" --flag"),
             vec!["/opt/Fire cracker/fc", "--flag"]
         );
+    }
+
+    /// 白名单模式必须在**启动 VM 之前**被拒：不能先花 20 秒引导，
+    /// 再告诉调用方「其实这个后端不支持白名单」。
+    #[tokio::test]
+    async fn allowlist_is_rejected_before_starting_a_vm() {
+        let mut job = job();
+        job.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["example.com".to_string()],
+            proxy: Some("http://127.0.0.1:3128".to_string()),
+        };
+        let outcome = execute(
+            &job,
+            "test",
+            Path::new("/tmp/fc-stdout.log"),
+            Path::new("/tmp/fc-stderr.log"),
+            None,
+        )
+        .await;
+        match outcome {
+            Outcome::Rejected(code, message) => {
+                assert_eq!(code, "sandbox_unavailable");
+                assert!(message.contains("网络白名单"), "{message}");
+            }
+            _ => panic!("应当被拒绝"),
+        }
+    }
+
+    /// 没有配置内核/initramfs 时给出可照做的错误，而不是 panic 或空结果。
+    #[test]
+    fn missing_configuration_is_reported_as_actionable_error() {
+        let err = FirecrackerConfig::from_lookup(|_| None).unwrap_err();
+        assert!(err.contains("AGENT_EXECUTOR_FC_KERNEL"), "{err}");
     }
 }

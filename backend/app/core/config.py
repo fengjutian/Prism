@@ -161,7 +161,9 @@ class Settings(BaseSettings):
     executor_max_concurrency: int = 2
     # 工具超时之外，再给执行器多少秒收尾（杀容器、写结果）。
     executor_grace_seconds: float = 10.0
-    # 沙箱后端：docker（默认）或 gvisor。
+    # 沙箱后端：docker（默认）、gvisor 或 firecracker（microVM）。
+    # firecracker 需要 Linux + /dev/kvm + 内核镜像 + initramfs，
+    # 对应 AGENT_EXECUTOR_FC_* 环境变量；没配好时执行器显式拒绝，不降级。
     executor_sandbox_backend: str = "docker"
     # 网络策略：none（默认，完全禁网）或 allowlist（经出口代理按白名单出网）。
     # 两者都由运维在服务端配置决定，模型与工具定义不能自带。
