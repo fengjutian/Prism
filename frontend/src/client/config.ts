@@ -9,6 +9,13 @@
  */
 
 export const DEFAULT_API_BASE = "http://localhost:8000/api/v1";
+/** 浏览器构建走同源 /api，交给 Vite / nginx 反向代理，天然没有 CORS。 */
+export const WEB_API_BASE = "/api/v1";
+
+export function isDesktopRuntime(): boolean {
+  return typeof window !== "undefined"
+    && ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+}
 export const SERVER_STORAGE_KEY = "agent-platform.api-base";
 export const SERVER_CHANGED_EVENT = "agent-platform:server-changed";
 
@@ -42,11 +49,15 @@ export function getApiBase(): string {
   } catch {
     /* Storage can be unavailable in hardened webviews. */
   }
-  try {
-    return normalizeApiBase(import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE);
-  } catch {
-    return DEFAULT_API_BASE;
+  const envBase = import.meta.env.VITE_API_BASE_URL;
+  if (envBase) {
+    try {
+      return envBase.startsWith("/") ? envBase : normalizeApiBase(envBase);
+    } catch {
+      /* fall through to the runtime default */
+    }
   }
+  return isDesktopRuntime() ? DEFAULT_API_BASE : WEB_API_BASE;
 }
 
 /** Saves the server address and returns the canonical API base. */
@@ -68,16 +79,19 @@ export function resetApiBase(): void {
 }
 
 export function serverOrigin(base = getApiBase()): string {
+  if (base.startsWith("/")) return window.location.origin;
   return new URL(base).origin;
 }
 
 /** A short, human-friendly form of the configured server. */
 export function serverAddress(base = getApiBase()): string {
+  if (base.startsWith("/")) return window.location.origin;
   const url = new URL(base);
   const path = url.pathname.replace(/\/api\/v1\/?$/i, "");
   return `${url.origin}${path === "/" ? "" : path}`;
 }
 
 export function serverHost(base = getApiBase()): string {
+  if (base.startsWith("/")) return window.location.host;
   return new URL(base).host;
 }

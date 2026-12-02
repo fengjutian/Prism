@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {
-  DEFAULT_API_BASE, SERVER_CHANGED_EVENT, SERVER_STORAGE_KEY, getApiBase,
+  DEFAULT_API_BASE, SERVER_CHANGED_EVENT, SERVER_STORAGE_KEY, WEB_API_BASE, getApiBase,
   normalizeApiBase, resetApiBase, serverAddress, serverHost, setApiBase,
 } from "./config";
 
@@ -28,8 +28,9 @@ describe("normalizeApiBase", () => {
 });
 
 describe("运行时服务器设置", () => {
-  it("默认使用本地 Agent Core", () => {
-    expect(getApiBase()).toBe(DEFAULT_API_BASE);
+  it("浏览器默认走同源 /api，桌面端才使用本地绝对地址", () => {
+    expect(getApiBase()).toBe(WEB_API_BASE);
+    expect(DEFAULT_API_BASE).toBe("http://localhost:8000/api/v1");
   });
 
   it("保存后立即用于请求，并能派发变更事件", () => {

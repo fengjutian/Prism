@@ -20,6 +20,13 @@ npm run desktop:dev
 ```
 
 `desktop:dev` starts Vite on `http://localhost:5173` and opens the Tauri window.
+Start Agent Core in another terminal (or point the client at a deployed server):
+
+```powershell
+# repository root
+.\scripts\dev.ps1 --backend-only
+```
+
 The regular browser experience is unchanged:
 
 ```powershell
