@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {
   Alert, Button, Card, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "antd";
+import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
 import type {TableColumnsType, UploadProps} from "antd";
 import {UploadOutlined} from "@ant-design/icons";
 import {api} from "../../api";
@@ -158,7 +159,7 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
 
   return <div className="skills-layout">
     <Tabs defaultActiveKey="skills" items={[
-      {key:"import",label:t("导入本地技能"),children:<Card size="small"
+      {key:"import",icon:<UploadIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("导入本地技能"),children:<Card size="small"
       extra={!canManage&&<Tag>{t("只读")}</Tag>}>
       {canManage ? <>
         <Typography.Paragraph type="secondary">
@@ -175,13 +176,13 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
         description={imported.description}/>}
     </Card>},
 
-    {key:"skills",label:t("技能列表"),children:<Card size="small">
+    {key:"skills",icon:<ListIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("技能列表"),children:<Card size="small">
       <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={skills}
         loading={loading} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
     </Card>},
 
-    {key:"market",label:t("SkillHub 技能市场"),children:<Card size="small"
+    {key:"market",icon:<Store className="workspace-tab-icon" aria-hidden="true"/>,label:t("SkillHub 技能市场"),children:<Card size="small"
       extra={<Typography.Text type="secondary">{t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}</Typography.Text>}>
       <Space style={{marginBottom:10}} wrap>
         <Input size="small" style={{width:240}} allowClear
@@ -226,7 +227,7 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
       </>}
     </Card>},
 
-    {key:"bindings",label:t("Agent 技能绑定"),children:<Card size="small"
+    {key:"bindings",icon:<Link className="workspace-tab-icon" aria-hidden="true"/>,label:t("Agent 技能绑定"),children:<Card size="small"
       extra={<Typography.Text type="secondary">{t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}</Typography.Text>}>
       <Select id="skill-agent" className="skill-agent-select" placeholder={t("选择 Agent")}
         value={agentId||undefined} onChange={setAgentId} style={{maxWidth:320,width:"100%"}}

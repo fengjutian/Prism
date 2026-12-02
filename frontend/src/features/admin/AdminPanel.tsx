@@ -2,6 +2,7 @@ import {useCallback,useEffect,useState} from "react";
 import {
   Alert, Button, Card, Empty, Select, Space, Statistic, Table, Tabs, Tag, Typography,
 } from "antd";
+import {LayoutDashboard, Building2, FileText} from "lucide-react";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
 import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Me} from "../../types";
@@ -147,7 +148,7 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
 
   return <div className="workspace-page">
     <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
-      {key:"overview",label:t("平台概览"),children:<Card size="small">
+      {key:"overview",icon:<LayoutDashboard className="workspace-tab-icon" aria-hidden="true"/>,label:t("平台概览"),children:<Card size="small">
         {overview
           ? <div className="stack">
             <Space size={[24,16]} wrap>
@@ -165,14 +166,14 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
           : <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>}
       </Card>},
 
-      {key:"tenants",label:t("全部租户"),children:<Card size="small">
+      {key:"tenants",icon:<Building2 className="workspace-tab-icon" aria-hidden="true"/>,label:t("全部租户"),children:<Card size="small">
         <Table<AdminTenantRow> rowKey="id" size="small" columns={tenantColumns} dataSource={tenants}
           loading={loading} pagination={false} scroll={{x:640}}
           rowClassName={(item)=>item.id===selected?"admin-row-active":""}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有任何租户。")}/>}}/>
       </Card>},
 
-      {key:"detail",label:t("租户详情"),disabled:!selected,children:<Card size="small" title={t("租户详情")}
+      {key:"detail",icon:<FileText className="workspace-tab-icon" aria-hidden="true"/>,label:t("租户详情"),disabled:!selected,children:<Card size="small" title={t("租户详情")}
         extra={selected
           ? <Typography.Text type="secondary">{selected}</Typography.Text>
           : undefined}>

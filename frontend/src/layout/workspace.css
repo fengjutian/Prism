@@ -67,7 +67,13 @@
 .workspace-nav .ant-menu { background: transparent; }
 .workspace-nav .ant-menu-item-group-title { padding-block: 8px 5px; padding-inline: 12px; font-size: 12px; font-weight: 650; letter-spacing: .06em; }
 .workspace-nav .ant-menu-item { width: 100%; }
-.workspace-nav .ant-menu-item .anticon { font-size: 16px; }
+.workspace-nav .lucide,
+.workspace-settings .lucide {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
 .workspace-nav .ant-menu-title-content { font-weight: 520; }
 .workspace-nav .ant-menu-item-selected { font-weight: 650; }
 .label {
@@ -103,6 +109,12 @@
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .workspace-header h1 { margin: 0; font-size: clamp(24px, 2vw, 31px); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; flex: 1; }
+.workspace-header h1 { display:flex; align-items:center; gap:12px; min-width:0; }
+.workspace-title-icon {
+  display:grid; place-items:center; flex:none; width:36px; height:36px;
+  border-radius:9px; color:var(--accent); background:var(--accent-soft);
+}
+.workspace-title-icon svg, .workspace-tab-icon { width:18px; height:18px; stroke-width:1.75; vertical-align:middle; }
 .boot { display: grid; place-items: center; min-height: 100vh; }
 
 @media (max-width: 1024px) {

@@ -2,8 +2,9 @@
 import {
   Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
 } from "antd";
+import {Workflow, FilePlus, CirclePlay} from "lucide-react";
 import type {TableColumnsType} from "antd";
-import {DeleteOutlined, PlayCircleOutlined, ReloadOutlined} from "@ant-design/icons";
+import {Trash2 as DeleteOutlined, CirclePlay as PlayCircleOutlined, RefreshCw as ReloadOutlined, Check, Save} from "lucide-react";
 import {api} from "../../api";
 import type {Agent,WorkflowDefinition,WorkflowExecutionDetail} from "../../types";
 import {time} from "../../shared/format";
@@ -185,7 +186,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
 
   return <div className="workspace-page">
     <Tabs className="workflow-tabs" tabBarGutter={4} activeKey={activeTab} onChange={setActiveTab} items={[
-      {key:"definitions",label:t("工作流定义"),children:<Card size="small"
+      {key:"definitions",icon:<Workflow className="workspace-tab-icon" aria-hidden="true"/>,label:t("工作流定义"),children:<Card size="small"
         title={t("工作流定义")}
         extra={<Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
           onClick={()=>void reload()}/>}>
@@ -195,7 +196,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           onRow={(item)=>({onClick:()=>setSelected(item.id)})}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有工作流定义。")}/>}}/>
       </Card>},
-      {key:"create",label:t("新建工作流"),children:<Card size="small">
+      {key:"create",icon:<FilePlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("新建工作流"),children:<Card size="small">
         <Form form={form} layout="vertical">
           <Form.Item label={t("名称")}>
             <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("例如：周报生成")}/>
@@ -208,13 +209,14 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           </Form.Item>
         </Form>
         <Space>
-          <Button onClick={()=>void validate()}>{t("只校验")}</Button>
-          <Button type="primary" loading={busy} onClick={()=>void create()}>{t("保存定义")}</Button>
+          <Button icon={<Check size={18} strokeWidth={1.75}/>} onClick={()=>void validate()}>{t("只校验")}</Button>
+          <Button type="primary" icon={<Save size={18} strokeWidth={1.75}/>} loading={busy}
+            onClick={()=>void create()}>{t("保存定义")}</Button>
         </Space>
         {notice&&<Alert style={{marginTop:12}} type="success" showIcon message={notice}/>}
       </Card>},
 
-      {key:"execution",label:t("执行"),children:<Card size="small" title={current?t("执行「{0}」",current.name):t("执行")}>
+      {key:"execution",icon:<CirclePlay className="workspace-tab-icon" aria-hidden="true"/>,label:t("执行"),children:<Card size="small" title={current?t("执行「{0}」",current.name):t("执行")}>
           <div className="stack">
             <Select aria-label={t("工作流定义")} placeholder={t("工作流定义")}
               value={current?.id} onChange={setSelected}

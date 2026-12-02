@@ -2,6 +2,7 @@ import {useCallback,useEffect,useState} from "react";
 import {
   Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "antd";
+import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
 import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,Tool} from "../../types";
@@ -250,7 +251,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   return <div className="workspace-page">
     <Tabs defaultActiveKey="registered" items={[
-      {key:"register",label:t("注册工具"),children:<Card size="small" title={t("注册工具")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+      {key:"register",icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,label:t("注册工具"),children:<Card size="small" title={t("注册工具")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
         {canWriteTools
           ? <div className="stack">
             <Input value={name} onChange={(event)=>setName(event.target.value)}
@@ -289,7 +290,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           : <Typography.Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Typography.Text>}
 
       </Card>},
-      {key:"registered",label:t("已注册"),children:<Card size="small">
+      {key:"registered",icon:<ListIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("已注册"),children:<Card size="small">
         <List size="small" loading={loading} dataSource={tools}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")}/>}}
           renderItem={(tool)=><List.Item actions={[
@@ -302,7 +303,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </List.Item>}/>
 
       </Card>},
-      {key:"plugins",label:t("插件"),children:<Card size="small" title={t("插件目录")}>
+      {key:"plugins",icon:<Puzzle className="workspace-tab-icon" aria-hidden="true"/>,label:t("插件"),children:<Card size="small" title={t("插件目录")}>
         <Typography.Paragraph type="secondary">
           {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
         </Typography.Paragraph>
@@ -357,7 +358,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </List.Item>}/>
 
       </Card>},
-      {key:"mcp",label:"MCP",children:<Card size="small" title={t("MCP 服务器")}>
+      {key:"mcp",icon:<Server className="workspace-tab-icon" aria-hidden="true"/>,label:"MCP",children:<Card size="small" title={t("MCP 服务器")}>
         <Typography.Paragraph type="secondary">
           {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
         </Typography.Paragraph>
@@ -414,7 +415,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </List.Item>}/>
       </Card>},
 
-      {key:"policy",label:t("策略与审计"),children:<Card size="small" title={t("策略与审计")}
+      {key:"policy",icon:<ShieldCheck className="workspace-tab-icon" aria-hidden="true"/>,label:t("策略与审计"),children:<Card size="small" title={t("策略与审计")}
         extra={<Typography.Text type="secondary">{t("按 Agent 维护工具授权（默认拒绝）")}</Typography.Text>}>
         <Select id="agent-select" value={agentId} onChange={setAgentId} style={{width:"100%",marginBottom:14}}
           aria-label="Agent" options={agents.map((item)=>({value:item.id,label:item.name}))}/>

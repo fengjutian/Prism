@@ -1,8 +1,11 @@
 import {
-  ApartmentOutlined, AuditOutlined, BarChartOutlined, BranchesOutlined, BulbOutlined, ClockCircleOutlined, CommentOutlined,
-  ControlOutlined, DatabaseOutlined, InboxOutlined, KeyOutlined, LockOutlined, PartitionOutlined, PlayCircleOutlined,
-  RobotOutlined, SearchOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined,
-} from "@ant-design/icons";
+  Network as ApartmentOutlined, ClipboardCheck as AuditOutlined, ChartNoAxesColumn as BarChartOutlined,
+  GitBranch as BranchesOutlined, Lightbulb as BulbOutlined, Clock as ClockCircleOutlined,
+  MessageCircle as CommentOutlined, SlidersHorizontal as ControlOutlined, Database as DatabaseOutlined,
+  Inbox as InboxOutlined, KeyRound as KeyOutlined, Lock as LockOutlined, Workflow as PartitionOutlined,
+  CirclePlay as PlayCircleOutlined, Bot as RobotOutlined, Search as SearchOutlined, Settings as SettingOutlined,
+  Users as TeamOutlined, Zap as ThunderboltOutlined, Wrench as ToolOutlined,
+} from "lucide-react";
 import type {ReactNode} from "react";
 
 export interface NavItem {

@@ -2,10 +2,10 @@ import {useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Avatar, Button, Drawer, Dropdown, Grid, Menu} from "antd";
 import type {MenuProps} from "antd";
-import {MenuOutlined, PlusOutlined} from "@ant-design/icons";
+import {Menu as MenuIcon, Plus} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
-import {navigation, settingsItem, titleFor, viewPath} from "../routes/navigation";
+import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useWorkspace} from "../stores/workspace";
 import {useAuth} from "../stores/auth";
 import {useChat} from "../stores/chat";
@@ -51,7 +51,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         }}/>
     </nav>
     {view==="chat"&&agents.length>0&&<section className="agent-list" aria-label="Agent">
-      <div className="label">Agent <Button size="small" type="text" icon={<PlusOutlined/>}
+      <div className="label">Agent <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
         aria-label={t("新建 Agent")}
         onClick={()=>{
           const name=window.prompt(t("Agent 名称"));
@@ -92,9 +92,12 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     </Drawer>
     <main className="workspace-main" data-view={view}>
       <header className="workspace-header">
-        {compact&&<Button type="text" icon={<MenuOutlined/>} aria-label={t("打开导航")}
+        {compact&&<Button type="text" icon={<MenuIcon size={18} strokeWidth={1.75}/>} aria-label={t("打开导航")}
           onClick={()=>setDrawerOpen(true)}/>}
-        <h1>{view==="chat" ? title : t(title)}</h1>
+        <h1>
+          <span className="workspace-title-icon" aria-hidden="true">{navItems.find((item)=>item.id===view)?.icon}</span>
+          {view==="chat" ? title : t(title)}
+        </h1>
         {view==="chat"&&activeAgent&&<Button type="primary"
           onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
       </header>

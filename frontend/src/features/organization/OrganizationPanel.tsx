@@ -2,6 +2,7 @@ import {useCallback,useEffect,useState} from "react";
 import {
   Alert, Button, Card, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "antd";
+import {Building2, Users, Boxes, HardDrive} from "lucide-react";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
@@ -121,7 +122,7 @@ export function OrganizationPanel({me,onError,onRestored}:{
 
   return <div className="workspace-page">
     <Tabs defaultActiveKey="members" items={[
-      {key:"tenant",label:t("当前租户"),children:<Card size="small"
+      {key:"tenant",icon:<Building2 className="workspace-tab-icon" aria-hidden="true"/>,label:t("当前租户"),children:<Card size="small"
         title={t("当前租户")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
         {tenant
           ? <Descriptions size="small" column={1} items={[
@@ -148,7 +149,7 @@ export function OrganizationPanel({me,onError,onRestored}:{
           : <Typography.Text type="secondary">{t("当前角色无权开通租户（需要 admin）。")}</Typography.Text>}
       </Card>},
 
-      {key:"members",label:t("成员"),children:<Card size="small" title={t("成员")}
+      {key:"members",icon:<Users className="workspace-tab-icon" aria-hidden="true"/>,label:t("成员"),children:<Card size="small" title={t("成员")}
         extra={<Typography.Text type="secondary">
           {t("OIDC 用户的角色以此处为准，会覆盖 token 里的 claim")}
         </Typography.Text>}>
@@ -169,12 +170,12 @@ export function OrganizationPanel({me,onError,onRestored}:{
 
       </Card>},
       ...(me?.permissions.includes("write:keys") ? [{
-        key:"models",label:t("模型目录"),children:<Card size="small">
+        key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),children:<Card size="small">
           <ModelDiscoveryPanel onError={onError}/>
         </Card>,
       }] : []),
       ...(tenant&&me?.permissions.includes("write:agents") ? [{
-        key:"backup",label:t("备份与恢复"),children:<Card size="small">
+        key:"backup",icon:<HardDrive className="workspace-tab-icon" aria-hidden="true"/>,label:t("备份与恢复"),children:<Card size="small">
           <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>
         </Card>,
       }] : []),
