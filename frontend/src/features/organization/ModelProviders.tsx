@@ -5,7 +5,10 @@ import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
 import type {LocalModelProvider} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
-const presets=[{id:"minimax",name:"MiniMax"},{id:"deepseek",name:"DeepSeek"}];
+const presets=[
+  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1"},
+  {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com"},
+];
 const blank:LocalModelProvider={id:"",name:"",base_url:"",enabled:false,models:[],has_key:false};
 
 export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
@@ -105,6 +108,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </label>
         <label>{t("启用的模型 ID（每行一个）")}
           <textarea className="ui-input" rows={4} value={modelText} onChange={(event)=>setModelText(event.target.value)}/>
+          <small className="muted">{t("可先填写密钥并测试连接，再从返回的目录填入模型 ID。")}</small>
         </label>
         <div>
           <label style={{display:"inline-flex",alignItems:"center"}}>
