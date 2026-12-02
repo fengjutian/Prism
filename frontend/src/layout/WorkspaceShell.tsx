@@ -1,11 +1,11 @@
 import {useState} from "react";
-import {useLocation, useNavigate} from "react-router-dom";
+import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Avatar, Button, Drawer, Dropdown, Grid, Menu} from "antd";
 import type {MenuProps} from "antd";
 import {MenuOutlined, PlusOutlined} from "@ant-design/icons";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
-import {navigation, titleFor, viewPath} from "../routes/navigation";
+import {navigation, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useWorkspace} from "../stores/workspace";
 import {useAuth} from "../stores/auth";
 import {useChat} from "../stores/chat";
@@ -18,6 +18,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const screens=Grid.useBreakpoint();
   const compact=screens.lg===false;
   const [drawerOpen,setDrawerOpen]=useState(false);
+  const [expandedGroups,setExpandedGroups]=useState<string[]>(["工作区"]);
 
   const agents=useWorkspace((state)=>state.agents);
   const activeAgent=useActiveAgent();
@@ -29,8 +30,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const view=location.pathname.split("/")[1]||"chat";
   const title=view==="chat" ? activeAgent?.name ?? titleFor(location.pathname) : titleFor(location.pathname);
 
+  const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label;
+  const openGroups=currentGroup ? [...new Set([...expandedGroups,currentGroup])] : expandedGroups;
   const menuItems:MenuProps["items"]=navigation.map((group)=>({
-    type:"group",
     key:group.label,
     label:t(group.label),
     children:group.items.map((item)=>({key:item.id,icon:item.icon,label:t(item.label)})),
@@ -40,7 +42,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <div className="brand"><b aria-hidden="true">A</b><strong>Agent Platform</strong></div>
     <div className="sidebar-scroll">
     <nav className="workspace-nav" aria-label={t("工作区导航")}>
-      <Menu mode="inline" selectedKeys={[view]} items={menuItems} style={{borderInlineEnd:0}}
+      <Menu mode="inline" selectedKeys={[view]} openKeys={openGroups}
+        onOpenChange={(keys)=>setExpandedGroups(keys.filter((key)=>key!==currentGroup||expandedGroups.includes(key)))}
+        items={menuItems} style={{borderInlineEnd:0}}
         onClick={({key})=>{
           navigate(viewPath(key));
           setDrawerOpen(false);
@@ -69,6 +73,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     </section>}
     </div>
     <footer>
+      <NavLink className="workspace-settings" to={viewPath(settingsItem.id)} onClick={()=>setDrawerOpen(false)}>
+        {settingsItem.icon}{t(settingsItem.label)}
+      </NavLink>
       <Dropdown placement="topLeft" menu={{
         items:[{key:"signout",label:t("切换 API Key")}],
         onClick:({key})=>{ if(key==="signout") signOut(); },

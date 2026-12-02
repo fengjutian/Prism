@@ -23,29 +23,33 @@ export const navigation: NavGroup[] = [
     {id: "chat", label: "对话", title: "对话", icon: <CommentOutlined/>},
     {id: "search", label: "搜索", title: "工作区搜索", icon: <SearchOutlined/>},
     {id: "knowledge", label: "知识库", title: "知识库", icon: <DatabaseOutlined/>},
-    {id: "skills", label: "技能", title: "技能", icon: <ThunderboltOutlined/>},
     {id: "memory", label: "记忆", title: "长期记忆", icon: <BulbOutlined/>},
     {id: "artifacts", label: "产物", title: "产物", icon: <InboxOutlined/>},
     {id: "git", label: "仓库", title: "代码仓库", icon: <BranchesOutlined/>},
   ]},
-  {label: "管理", items: [
+  {label: "Agent 配置", items: [
     {id: "agents", label: "Agent 管理", title: "Agent 管理", icon: <RobotOutlined/>},
+    {id: "skills", label: "技能", title: "技能", icon: <ThunderboltOutlined/>},
     {id: "tools", label: "工具", title: "工具与策略", icon: <ToolOutlined/>},
+    {id: "workflows", label: "编排", title: "工作流编排", icon: <PartitionOutlined/>},
+  ]},
+  {label: "运行监控", items: [
     {id: "runs", label: "运行", title: "运行与审计", icon: <PlayCircleOutlined/>},
     {id: "cron", label: "定时", title: "定时任务", icon: <ClockCircleOutlined/>},
     {id: "approvals", label: "审批", title: "人工审批", icon: <AuditOutlined/>},
-    {id: "workflows", label: "编排", title: "工作流编排", icon: <PartitionOutlined/>},
     {id: "usage", label: "用量", title: "用量", icon: <BarChartOutlined/>},
+  ]},
+  {label: "组织与权限", items: [
     {id: "org", label: "组织", title: "组织与成员", icon: <TeamOutlined/>},
     {id: "secrets", label: "凭据", title: "凭据（Secret）", icon: <LockOutlined/>},
     {id: "teams", label: "团队", title: "团队（多 Agent 协作）", icon: <ApartmentOutlined/>},
     {id: "keys", label: "API 密钥", title: "API 密钥", icon: <KeyOutlined/>},
     {id: "admin", label: "平台管理", title: "平台管理（超管）", icon: <ControlOutlined/>},
-    {id: "settings", label: "设置", title: "偏好设置", icon: <SettingOutlined/>},
   ]},
 ];
 
-export const navItems: NavItem[] = navigation.flatMap((group) => group.items);
+export const settingsItem: NavItem = {id: "settings", label: "设置", title: "偏好设置", icon: <SettingOutlined/>};
+export const navItems: NavItem[] = [...navigation.flatMap((group) => group.items), settingsItem];
 
 export function viewPath(id: string): string {
   return `/${id}`;
