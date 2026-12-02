@@ -29,6 +29,10 @@ sh scripts/dev.sh
 然后同时启动后端和前端，等两边就绪后打印地址；首次生成的 admin key 会被单独高亮一次。
 日志带 `[backend]` / `[frontend]` 前缀，按 `Ctrl+C` 一起停止。
 
+> 需要 **Python 3.12+**（后端用了 3.12 的泛型语法）。`dev.ps1` 会自动挑解释器并逐个校验版本：
+> `backend/.venv` → PATH 上的 `python3.12` / `python3.13` / `python3.14` → `py -3.12` → 裸 `python`，
+> 用第一个 3.12+ 的。想指定就设 `$env:OAOS_PYTHON`（完整路径）；macOS/Linux 用 `PYTHON=python3.12 sh scripts/dev.sh`。
+
 常用参数：
 
 | 参数 | 作用 |

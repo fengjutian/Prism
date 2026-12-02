@@ -102,11 +102,43 @@ def python_deps_ready(interpreter: str | Path) -> bool:
     return probe.returncode == 0
 
 
+def interpreter_version(interpreter: str | Path) -> tuple[int, int] | None:
+    """返回解释器的 (major, minor)；解释器起不来时返回 None。"""
+    probe = subprocess.run(
+        [str(interpreter), "-c", "import sys; print(sys.version_info[0], sys.version_info[1])"],
+        cwd=BACKEND,
+        capture_output=True,
+        text=True,
+    )
+    if probe.returncode != 0:
+        return None
+    parts = probe.stdout.split()
+    if len(parts) < 2:
+        return None
+    try:
+        return int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+
+
+def require_python_312(interpreter: str | Path, origin: str) -> None:
+    """解释器必须够新：后端用了 3.12 的 PEP 695 泛型语法。"""
+    version = interpreter_version(interpreter)
+    if version is None:
+        fail(f"{origin}无法启动：{interpreter}")
+    if version < (3, 12):
+        fail(
+            f"{origin}是 Python {version[0]}.{version[1]}，低于 3.12"
+            "（后端用了 3.12 的泛型语法），请换成 3.12+ 的解释器。"
+        )
+
+
 def prepare_backend(args: argparse.Namespace) -> str:
     if args.python:
         interpreter = Path(args.python)
         if not interpreter.exists():
             fail(f"--python 指定的解释器不存在：{interpreter}")
+        require_python_312(interpreter, "--python 指定的解释器")
         if not python_deps_ready(interpreter):
             if args.no_setup:
                 fail(
@@ -118,6 +150,14 @@ def prepare_backend(args: argparse.Namespace) -> str:
         return str(interpreter)
 
     interpreter = venv_python()
+    if interpreter.exists():
+        version = interpreter_version(interpreter)
+        if version is None or version < (3, 12):
+            found = f"Python {version[0]}.{version[1]}" if version else "无法启动"
+            fail(
+                f"backend/.venv 是 {found}，低于 3.12（后端用了 3.12 的泛型语法）。"
+                "请删除 backend/.venv 后重新启动，或用 --python 指定 3.12+ 解释器。"
+            )
     ready = interpreter.exists() and python_deps_ready(interpreter)
     if ready and not args.install:
         return str(interpreter)
