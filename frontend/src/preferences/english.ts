@@ -1,5 +1,6 @@
 export const english = new Map<string,string>([
   ["工作区搜索","Workspace search"],
+  ["文档与检索","Documents & search"],
   ["搜索 Agent、会话、消息、记忆、文档和产物","Search agents, conversations, messages, memories, documents and artifacts"],
   ["知识库文档","Knowledge documents"],
   ["搜索命中","Search match"],

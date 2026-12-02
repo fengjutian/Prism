@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
+  Button, Card, Empty, Input, List, Space, Table, Tabs, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType, UploadProps} from "antd";
 import {UploadOutlined} from "@ant-design/icons";
+import {Database, Files, Plus} from "lucide-react";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
@@ -21,6 +22,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const {t,language}=usePreferences();
   const [bases,setBases]=useState<KnowledgeBase[]>([]);
   const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
+  const [activeTab,setActiveTab]=useState(initialFocus?"documents":"bases");
   const [focused,setFocused]=useState(initialFocus);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
@@ -57,6 +59,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   },[onError]);
 
   useEffect(()=>{ void reloadBases(); },[reloadBases]);
+  useEffect(()=>{
+    if(!initialFocus) return;
+    setFocused(initialFocus);
+    setSelectedId(initialFocus.base.id);
+    setActiveTab("documents");
+  },[initialFocus]);
   useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
 
   async function createBase() {
@@ -67,6 +75,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       setBaseName(""); setBaseDescription("");
       await reloadBases();
       setSelectedId(created.id);
+      setActiveTab("documents");
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -76,7 +85,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     try {
       await api.deleteKnowledgeBase(base.id);
       if(focused?.base.id===base.id) setFocused(null);
-      if(selectedId===base.id) setSelectedId("");
+      if(selectedId===base.id) {
+        setSelectedId("");
+        setActiveTab("bases");
+      }
       await reloadBases();
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -182,8 +194,26 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("新建知识库")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+    <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
+      {key:"bases",label:t("知识库"),icon:<Database className="workspace-tab-icon" aria-hidden="true"/>,
+        children:<Card size="small">
+          <List size="small" loading={loading} dataSource={shownBases}
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}>
+              {canWrite&&<Button type="primary" onClick={()=>setActiveTab("create")}>{t("新建知识库")}</Button>}
+            </Empty>}}
+            renderItem={(base)=><List.Item actions={[
+              <Button key="del" type="text" danger size="small" disabled={!canWrite||busy}
+                onClick={()=>void removeBase(base)}>{t("删除")}</Button>,
+            ]}>
+              <List.Item.Meta title={<Button type="link" style={{padding:0}} onClick={()=>{
+                setSelectedId(base.id);
+                setActiveTab("documents");
+              }}>{base.name}</Button>}
+                description={`${base.chunk_count} ${t("块 ·")} ${base.embedding_model}`}/>
+            </List.Item>}/>
+        </Card>},
+      {key:"create",label:t("新建知识库"),icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,
+        children:<Card size="small" title={t("新建知识库")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
         {canWrite
           ? <div className="stack">
             <Input value={baseName} onChange={(event)=>setBaseName(event.target.value)}
@@ -196,21 +226,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </div>
           : <Typography.Text type="secondary">{t("当前角色只读，创建知识库需要 developer。")}</Typography.Text>}
 
-        <Typography.Title level={5} style={{marginTop:18}}>{t("知识库")}</Typography.Title>
-        <List size="small" loading={loading} dataSource={shownBases}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}/>}}
-          renderItem={(base)=><List.Item
-            className={`base-item ${selectedId===base.id?"active":""}`}
-            onClick={()=>setSelectedId(base.id)}
-            actions={[<Button key="del" type="text" danger size="small"
-              disabled={!canWrite||busy}
-              onClick={(event)=>{ event.stopPropagation(); void removeBase(base); }}>{t("删除")}</Button>]}>
-            <List.Item.Meta title={base.name}
-              description={`${base.chunk_count} ${t("块 ·")} ${base.embedding_model}`}/>
-          </List.Item>}/>
-      </Card>
+      </Card>},
 
-      <Card size="small"
+      {key:"documents",label:t("文档与检索"),icon:<Files className="workspace-tab-icon" aria-hidden="true"/>,
+        disabled:!selected,children:<Card size="small"
         title={selected ? selected.name : t("选择知识库")}
         extra={<Typography.Text type="secondary">{t("检索单位是块（chunk），不是整篇文档")}</Typography.Text>}>
         {selected ? <>
@@ -267,9 +286,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               </div>
             </List.Item>}/>}
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
-        </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t("从左侧选择一个知识库，导入文档并检索。")}/>}
-      </Card>
-    </div>
+        </> : null}
+      </Card>},
+    ]}/>
   </div>;
 }

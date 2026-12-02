@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Select, Table, Tag, Typography} from "antd";
+import {Button, Card, Empty, Input, Select, Table, Tabs, Tag, Typography} from "antd";
+import {ArrowLeftRight, List, Plus, Save} from "lucide-react";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
 import type {Agent,Me,Memory as MemoryRow} from "../../types";
@@ -67,8 +68,21 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("记一条")}>
+    <Tabs defaultActiveKey="list" items={[
+      {key:"list",label:t("长期记忆"),icon:<List className="workspace-tab-icon" aria-hidden="true"/>,
+        children:<Card size="small" title={`${t("长期记忆")} · ${shown.length}`}>
+          <Input.Search value={query} allowClear aria-label={t("按关键词过滤")}
+            style={{width:"min(100%, 360px)",marginBottom:16}}
+            placeholder={t("按关键词过滤")}
+            onChange={(event)=>setQuery(event.target.value)}
+            onSearch={(value)=>{ setFocused(null); void reload(value.trim()||undefined); }}/>
+          <Table<MemoryRow> rowKey="id" size="small" columns={columns} dataSource={shown}
+            loading={loading} pagination={false} scroll={{x:520}}
+            rowClassName={(item)=>focused?.id===item.id?"search-match":""}
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有记忆。")}/>}}/>
+        </Card>},
+      {key:"create",label:t("记一条"),icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,
+        children:<Card size="small">
         <div className="stack">
           <Input.TextArea rows={4} value={content} className="memory-content"
             placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")}
@@ -76,28 +90,22 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
           <Select value={scope} onChange={setScope} style={{width:"100%"}} aria-label={t("范围")}
             options={[{value:"",label:t("租户级（所有 Agent 可见）")},
               ...agents.map((item)=>({value:item.id,label:item.name}))]}/>
-          <Button type="primary" disabled={busy||!content.trim()} onClick={()=>void add()}>
+          <Button type="primary" icon={<Save className="workspace-tab-icon" aria-hidden="true"/>}
+            style={{alignSelf:"start"}} loading={busy} disabled={!content.trim()} onClick={()=>void add()}>
             {t("保存记忆")}
           </Button>
         </div>
-        <Typography.Title level={5}>{t("检索")}</Typography.Title>
-        <Input.Search className="memory-search" value={query} allowClear
-          placeholder={t("按关键词过滤")}
-          onChange={(event)=>setQuery(event.target.value)}
-          onSearch={()=>{ setFocused(null); void reload(query||undefined); }}/>
         <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
           {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
         </Typography.Paragraph>
-      </Card>
-
-      <Card size="small" title={`${t("长期记忆")} · ${shown.length}`}>
-        <Table<MemoryRow> rowKey="id" size="small" columns={columns} dataSource={shown}
-          loading={loading} pagination={false} scroll={{x:520}}
-          rowClassName={(item)=>focused?.id===item.id?"search-match":""}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有记忆。")}/>}}/>
-        {me?.permissions.includes("write:agents")&&
-          <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>}
-      </Card>
-    </div>
+      </Card>},
+      ...(me?.permissions.includes("write:agents") ? [{
+        key:"transfer",label:t("Agent 记忆迁移"),
+        icon:<ArrowLeftRight className="workspace-tab-icon" aria-hidden="true"/>,
+        children:<Card size="small">
+          <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>
+        </Card>,
+      }] : []),
+    ]}/>
   </div>;
 }
