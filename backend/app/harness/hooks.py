@@ -54,6 +54,13 @@ class Hooks:
         """工具结果的改写点（旁路剥离、脱敏、补渲染器名……）。"""
         return outcome
 
+    async def after_tools(self, ctx: RunContext, outcomes: list[ToolOutcome]) -> None:
+        """一轮里**所有**工具跑完之后调用一次。
+
+        需要「按整批结果做事」的场景放这里（比如把产出的图片回灌给模型）：
+        逐条 `after_tool_call` 做不到「这一轮有哪些产物」，而这里可以。
+        """
+
     def max_turns_message(self, limit: int) -> str:
         return f"（已达到单次运行的工具调用轮次上限 {limit}，未能给出最终回答。）"
 

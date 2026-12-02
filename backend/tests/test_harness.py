@@ -265,6 +265,23 @@ def test_after_tool_call_can_rewrite_outcome():
 # ---------------------------------------------------------------------------
 
 
+def test_after_tools_runs_once_per_turn_with_all_outcomes():
+    seen: list[list[str]] = []
+
+    class Hook(Hooks):
+        async def after_tools(self, ctx, outcomes):
+            seen.append([outcome.status for outcome in outcomes])
+
+    calls = (
+        ToolCall(id="c1", name="a", arguments={}),
+        ToolCall(id="c2", name="b", arguments={}),
+    )
+    model = ScriptedModel(Reply(tool_calls=calls), Reply(text="ok"))
+    collect(agent_loop(ctx(), cfg(model, ScriptedTools(), hooks=Hook())))
+
+    assert seen == [["ok", "ok"]]
+
+
 def test_start_turn_numbers_the_resumed_run():
     model = ScriptedModel(Reply(text="续上了"))
     context = ctx(start_turn=4)

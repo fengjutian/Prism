@@ -89,6 +89,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             continue
 
         ctx.append(hooks.build_assistant_message(reply))
+        outcomes = []
         for call in reply.tool_calls:
             tool_call_count += 1
             yield ToolStarted(turn, call)
@@ -98,8 +99,10 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             else:
                 outcome = await cfg.tools.invoke(call, turn=turn)
             outcome = await hooks.after_tool_call(ctx, call, outcome)
+            outcomes.append(outcome)
             yield ToolFinished(turn, call, outcome)
             ctx.append(hooks.build_tool_message(call, outcome))
+        await hooks.after_tools(ctx, outcomes)
         yield TurnFinished(turn, reply)
 
     if not finished:

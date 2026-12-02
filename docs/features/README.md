@@ -8,6 +8,7 @@
 | 功能 | 状态 | 文档 | 提交 |
 |---|---|---|---|
 | 会话模式 Ask / Plan / Craft | ✅ 已实现 | [conversation-modes.md](conversation-modes.md) | `68287ff` |
+| Agent Harness（可独立搬走的循环） | ✅ 已实现 | [agent-harness.md](agent-harness.md) | 本次改动 |
 | 定时任务 cron | ✅ 已实现 | [cron.md](cron.md) | `b99d2b2` |
 | 人工审批 HITL（含多级审批、超时自动拒绝） | ✅ 已实现 | [hitl.md](hitl.md) | `e5bf6e3` + 本次改动 |
 | Agent 自定义头像 | ✅ 已实现 | [agent-avatars.md](agent-avatars.md) | 本次改动 |

@@ -1,0 +1,342 @@
+"""把平台状态接到 `app.harness` 上。
+
+分层约定
+--------
+* `app.harness` 只认识「消息 / 工具调用 / 事件」，不认识 ORM、DB、SSE；
+* 本文件负责翻译：ORM 状态 → `RunContext`，`ModelPort`/`ToolPort` → 网关与工具链，
+  循环事件 → RunEvent + SSE 帧；
+* **策略不在这里**：预算、轮次、审批仍然是平台的规则，只是从循环体挪进了钩子。
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.request_context import principal_key_id_var
+from app.core.telemetry import span
+from app.harness import (
+    BudgetInfo,
+    Hooks,
+    LoopConfig,
+    ModelDelta,
+    ModelDone,
+    Reply,
+    RunContext,
+    RunFinished,
+    RunStarted,
+    ToolApprovalInterrupt,
+    ToolFinished,
+    ToolStarted,
+    agent_loop,
+)
+from app.harness import (
+    TextDelta as HarnessDelta,
+)
+from app.harness import (
+    ToolCall as HarnessToolCall,
+)
+from app.harness import (
+    ToolOutcome as HarnessOutcome,
+)
+from app.models.entities import Message
+from app.schemas.dto import MessageRead
+from app.services.agent_runtime import (
+    AgentRuntime,
+    _accumulate_usage,
+    _RunState,
+    budget_exhausted_message,
+    max_iterations_message,
+)
+from app.services.approvals import ApprovalRequired
+from app.services.context import context_breakdown
+from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.model_gateway import (
+    ModelReply,
+    StreamDone,
+    TextDelta,
+    ToolCall,
+)
+from app.services.quota import estimate_tokens
+
+logger = logging.getLogger(__name__)
+
+
+def _to_harness_reply(reply: ModelReply) -> Reply:
+    return Reply(
+        text=reply.text,
+        tool_calls=tuple(
+            HarnessToolCall(id=call.id, name=call.name, arguments=call.arguments)
+            for call in reply.tool_calls
+        ),
+        prompt_tokens=reply.prompt_tokens,
+        completion_tokens=reply.completion_tokens,
+        provider_id=reply.provider_id,
+        usage_source=reply.usage_source,
+    )
+
+
+class _ModelPort:
+    """模型端口：**永远走流式**，非流式由 `run_loop` 把流收干。"""
+
+    def __init__(
+        self, gateway: Gateway, runtime: AgentRuntime, ctx: RunContext, state: _RunState
+    ) -> None:
+        self._gateway = gateway
+        self._runtime = runtime
+        self._ctx = ctx
+        self._state = state
+
+    def stream(self, *, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None):
+        return self._stream(messages=messages, tools=tools)
+
+    async def _stream(self, *, messages, tools):
+        state = self._state
+        turn = self._ctx.turn
+        state.recorder.event(
+            "model.request",
+            iteration=turn,
+            message_count=len(messages),
+            tools=state.tool_names,
+            # `context` 是预算口径的占用分解（契约字段）；
+            # `context_breakdown` 是分项字符统计（前端运行页用）。
+            context=self._runtime._context_breakdown(state).to_dict(),
+            context_breakdown=context_breakdown(messages, state.tool_specs),
+            streaming=True,
+        )
+        reply = ModelReply()
+        with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
+            async for event in self._gateway.stream(
+                model=state.agent.model, messages=messages, tools=tools
+            ):
+                if isinstance(event, TextDelta):
+                    yield ModelDelta(event.text)
+                elif isinstance(event, StreamDone):
+                    reply = event.reply
+                    model_span.set_attribute("reply.text_chars", len(reply.text))
+                    model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
+                    _accumulate_usage(state, reply)
+                    state.estimated_tokens += estimate_tokens(messages)
+                    self._ctx.data["app_reply"] = reply
+                    yield ModelDone(_to_harness_reply(reply))
+        state.recorder.event(
+            "model.response",
+            iteration=turn,
+            text_chars=len(reply.text),
+            tool_calls=[call.name for call in reply.tool_calls],
+        )
+
+
+class _ToolPort:
+    """工具端口：治理链（Schema/Policy/Audit/审批）原样留在 `_run_tool` 里。"""
+
+    def __init__(self, db: Session, runtime: AgentRuntime, state: _RunState) -> None:
+        self._db = db
+        self._runtime = runtime
+        self._state = state
+
+    async def invoke(self, call: HarnessToolCall, *, turn: int) -> HarnessOutcome:
+        app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
+        try:
+            outcome, offloaded = await self._runtime._run_tool(self._db, self._state, app_call, turn)
+        except ApprovalRequired as exc:
+            # 挂起不是「失败」：转成 harness 的中断信号，由消费者保存检查点。
+            raise ToolApprovalInterrupt(turn=turn, tool_name=call.name, payload=exc) from exc
+        return HarnessOutcome(
+            status=outcome.status,
+            result=outcome.result,
+            error_code=outcome.error_code,
+            error_message=outcome.error_message,
+            data={"renderer": outcome.renderer, "offloaded": offloaded, "raw": outcome},
+        )
+
+
+class _Hooks(Hooks):
+    def __init__(
+        self, db: Session, runtime: AgentRuntime, ctx: RunContext, state: _RunState
+    ) -> None:
+        self._db = db
+        self._runtime = runtime
+        self._ctx = ctx
+        self._state = state
+
+    async def prepare_request(self, ctx: RunContext) -> None:
+        # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
+        self._runtime._trim_context(self._state)
+
+    def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:
+        state = self._state
+        if not self._runtime._budget_exhausted(state):
+            return None
+        used = self._runtime._budget_used_tokens(state)
+        limit = settings.max_tokens_per_run
+        state.recorder.event(
+            "run.budget_exhausted", iteration=ctx.turn, used_tokens=used, limit=limit
+        )
+        return BudgetInfo(used=used, limit=limit, message=budget_exhausted_message(limit))
+
+    def max_turns_message(self, limit: int) -> str:
+        return max_iterations_message(limit)
+
+    def build_assistant_message(self, reply: Reply) -> dict[str, Any]:
+        return AgentRuntime._assistant_tool_call_message(self._ctx.data["app_reply"])
+
+    def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
+        app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
+        return AgentRuntime._tool_result_message(
+            app_call, outcome.data["raw"], outcome.data.get("offloaded")
+        )
+
+    async def after_tools(self, ctx: RunContext, outcomes: list[HarnessOutcome]) -> None:
+        raw = [outcome.data["raw"] for outcome in outcomes if "raw" in outcome.data]
+        if not raw:
+            return
+        # 按「整批结果」做事：工作区产出的图片要在下一轮请求前回灌给模型。
+        await self._runtime._attach_workspace_images(
+            self._db, self._state, raw, iteration=ctx.turn
+        )
+
+    async def on_finish(self, ctx: RunContext, result: Any) -> None:
+        self._ctx.data["messages"] = self._runtime._finish(
+            self._db,
+            self._state,
+            answer=result.answer,
+            iterations=result.turns,
+            tool_calls=result.tool_calls,
+        )
+
+
+class HarnessRun:
+    """一次运行的适配器：`run()` 非流式，`stream()` 出 SSE 帧。
+
+    两条入口跑的是同一个 `agent_loop`；差异只在消费方式与错误的表现形式。
+    """
+
+    def __init__(self, runtime: AgentRuntime, db: Session, state: _RunState) -> None:
+        self._runtime = runtime
+        self._db = db
+        self._state = state
+        self._ctx = RunContext(
+            run_id=state.run_id,
+            messages=state.messages,
+            tools=state.tool_specs,
+            start_turn=state.start_iteration,
+        )
+        self._hooks = _Hooks(db, runtime, self._ctx, state)
+
+    def _config(self) -> LoopConfig:
+        state = self._state
+        gateway = self._runtime._build_gateway(
+            self._db,
+            run_id=state.run_id,
+            agent_id=state.agent.id if state.agent else None,
+            key_id=principal_key_id_var.get(),
+        )
+        return LoopConfig(
+            model=_ModelPort(gateway, self._runtime, self._ctx, state),
+            tools=_ToolPort(self._db, self._runtime, state),
+            hooks=self._hooks,
+            max_turns=settings.max_tool_iterations,
+        )
+
+    # ------------------------------------------------------------------
+    # 非流式
+    # ------------------------------------------------------------------
+
+    async def run(self) -> tuple[Message, Message]:
+        try:
+            async for _ in agent_loop(self._ctx, self._config()):
+                pass
+        except ToolApprovalInterrupt as exc:
+            self._pause(exc)
+            raise exc.payload from exc
+        except Exception as exc:
+            self._fail(exc)
+            raise
+        return self._ctx.data["messages"]
+
+    # ------------------------------------------------------------------
+    # 流式
+    # ------------------------------------------------------------------
+
+    async def stream(self) -> AsyncIterator[dict[str, Any]]:
+        try:
+            async for event in agent_loop(self._ctx, self._config()):
+                frame = self._frame(event)
+                if frame is not None:
+                    yield frame
+        except ToolApprovalInterrupt as exc:
+            self._pause(exc)
+            approval: ApprovalRequired = exc.payload
+            yield {
+                "type": "run.waiting_approval",
+                "run_id": self._state.run_id,
+                "approval_id": approval.approval_id,
+                "tool": approval.tool_name,
+            }
+        except GeneratorExit:
+            # 客户端中途断开：把运行标记出来，避免永远停留在 running。
+            self._runtime._fail(
+                self._db, self._state, "client_disconnected", "客户端在流式中断开了连接"
+            )
+            raise
+        except Exception as exc:
+            self._fail(exc)
+            code = getattr(exc, "code", "internal_error")
+            message = getattr(exc, "message", "服务器内部错误")
+            yield {"type": "error", "code": code, "message": message}
+
+    def _frame(self, event: Any) -> dict[str, Any] | None:
+        state = self._state
+        if isinstance(event, RunStarted):
+            return {"type": "run.started", "run_id": event.run_id}
+        if isinstance(event, HarnessDelta):
+            return {"type": "delta", "text": event.text}
+        if isinstance(event, ToolStarted):
+            return {"type": "tool.call", "tool": event.call.name, "arguments": event.call.arguments}
+        if isinstance(event, ToolFinished):
+            outcome = event.outcome
+            return {
+                "type": "tool.result",
+                "tool": event.call.name,
+                "status": outcome.status,
+                "error_code": outcome.error_code,
+                # SSE 保持全量：帧不占上下文预算，调试时也能看到原始结果。
+                # 旁路只影响「给模型看什么」。
+                "result": outcome.result,
+                # 插件声明的前端渲染器名（空串 = 前端用默认渲染器）。
+                "renderer": outcome.data.get("renderer", ""),
+            }
+        if isinstance(event, RunFinished):
+            user_message, assistant_message = self._ctx.data["messages"]
+            return {
+                "type": "completed",
+                "run_id": state.run_id,
+                "user_message": MessageRead.model_validate(user_message).model_dump(mode="json"),
+                "assistant_message": MessageRead.model_validate(assistant_message).model_dump(
+                    mode="json"
+                ),
+            }
+        return None
+
+    # ------------------------------------------------------------------
+    # 收尾与失败（与旧实现同一套语义）
+    # ------------------------------------------------------------------
+
+    def _pause(self, exc: ToolApprovalInterrupt) -> None:
+        approval: ApprovalRequired = exc.payload
+        self._runtime._pause_for_approval(self._db, self._state, approval)
+
+    def _fail(self, exc: Exception) -> None:
+        from app.core.errors import AppError, ErrorCode
+
+        state = self._state
+        if isinstance(exc, AppError):
+            self._runtime._fail(self._db, state, exc.code, exc.message)
+            return
+        logger.exception("agent run crashed", extra={"fields": {"run_id": state.run_id}})
+        self._runtime._fail(self._db, state, ErrorCode.INTERNAL_ERROR, type(exc).__name__)

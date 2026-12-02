@@ -79,7 +79,7 @@ Octop 的 `workspace_image.py` 在构造模型请求的那一刻展开 `workspac
 - `fit_image()` —— 超过字节上限先缩放（Pillow），缩放后仍超就**不放这张**；
 - `to_image_url()` —— 生成 `data:{media_type};base64,...`。
 
-接入点 `backend/app/services/agent_runtime.py` 的 `_attach_workspace_images()`：接在「工具执行完、下一轮建模前」（`_run_loop` 与 `_respond_stream` 各一处）。它把图片挂到 `state.messages` 末尾的一条 user 消息上，附带一句说明文字（产物路径），provider 在构造请求时把 `image_urls` 展开成多模态内容块。
+接入点 `backend/app/services/agent_runtime.py` 的 `_attach_workspace_images()`：由适配器 `app/services/agent_harness.py` 的 `after_tools` 钩子调用（一轮工具全部跑完、下一轮建模前，**只有一处**）。它把图片挂到 `state.messages` 末尾的一条 user 消息上，附带一句说明文字（产物路径），provider 在构造请求时把 `image_urls` 展开成多模态内容块。
 
 **字节的生命周期**：只在构造模型请求的那一刻存在。
 

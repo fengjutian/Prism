@@ -27,7 +27,6 @@ from app.models.entities import (
     ToolInvocation,
     now_utc,
 )
-from app.schemas.dto import MessageRead
 from app.services import agent_releases
 from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.context import (
@@ -37,7 +36,6 @@ from app.services.context import (
     ContextResult,
     build_breakdown,
     build_messages,
-    context_breakdown,
     measure_tool_specs,
     trim_to_budget,
 )
@@ -49,8 +47,6 @@ from app.services.model_providers.model_connection import require_vision_model
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
-    StreamDone,
-    TextDelta,
     ToolCall,
     get_model_provider,
 )
@@ -302,26 +298,10 @@ class AgentRuntime:
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
-        try:
-            answer, iterations, tool_call_count = await self._run_loop(db, state)
-        except ApprovalRequired as exc:
-            self._pause_for_approval(db, state, exc)
-            raise
-        except AppError as exc:
-            self._fail(db, state, exc.code, exc.message)
-            raise
-        except Exception as exc:
-            logger.exception("agent run crashed", extra={"fields": {"run_id": state.run_id}})
-            self._fail(db, state, ErrorCode.INTERNAL_ERROR, type(exc).__name__)
-            raise
+        # 与流式入口共用同一条循环：差别只在「怎么消费这条流」。
+        from app.services.agent_harness import HarnessRun
 
-        return self._finish(
-            db,
-            state,
-            answer=answer,
-            iterations=iterations,
-            tool_calls=tool_call_count,
-        )
+        return await HarnessRun(self, db, state).run()
 
     # ------------------------------------------------------------------
     # 流式
@@ -366,148 +346,17 @@ class AgentRuntime:
     ) -> AsyncIterator[dict[str, Any]]:
         """逐事件产出，最后落库。
 
-        事件：run.started / delta / tool.call / tool.result / completed / error。
-        与非流式共用 _start/_finish，保证两条路径的行为不会分叉。
+        与非流式入口跑的是**同一条循环**（`app.harness.agent_loop`），
+        这里只负责把事件翻译成 SSE 帧——事件编码集中在适配器一处。
         """
         state = await self._start(db, conversation, user_content, mode=mode, image_urls=image_urls)
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
-        try:
-            yield {"type": "run.started", "run_id": state.run_id}
+        from app.services.agent_harness import HarnessRun
 
-            gateway = self._build_gateway(
-                db,
-                run_id=state.run_id,
-                agent_id=state.agent.id if state.agent else None,
-                key_id=principal_key_id_var.get(),
-            )
-            answer = ""
-            iterations = 0
-            tool_call_count = 0
-
-            for iteration in range(1, max(1, settings.max_tool_iterations) + 1):
-                iterations = iteration
-                state.recorder.event(
-                    "model.request",
-                    iteration=iteration,
-                    message_count=len(state.messages),
-                    tools=state.tool_names,
-                    # `context` 是预算口径的占用分解（契约字段）；
-                    # `context_breakdown` 是分项字符统计（前端运行页用）。
-                    context=self._context_breakdown(state).to_dict(),
-                    context_breakdown=context_breakdown(state.messages, state.tool_specs),
-                    streaming=True,
-                )
-
-                streamed: list[str] = []
-                reply = ModelReply()
-                with span(
-                    "model.request",
-                    iteration=iteration,
-                    model=state.agent.model,
-                    streaming=True,
-                ) as model_span:
-                    async for event in gateway.stream(
-                        model=state.agent.model,
-                        messages=state.messages,
-                        tools=state.tool_specs or None,
-                    ):
-                        if isinstance(event, TextDelta):
-                            streamed.append(event.text)
-                            yield {"type": "delta", "text": event.text}
-                        elif isinstance(event, StreamDone):
-                            reply = event.reply
-                    model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
-                    _accumulate_usage(state, reply)
-                    state.estimated_tokens += estimate_tokens(state.messages)
-
-                state.recorder.event(
-                    "model.response",
-                    iteration=iteration,
-                    text_chars=len(reply.text),
-                    tool_calls=[call.name for call in reply.tool_calls],
-                )
-
-                # 运行预算（保险丝）：与流式路径同一套判断。
-                if self._budget_exhausted(state):
-                    state.recorder.event(
-                        "run.budget_exhausted",
-                        iteration=iteration,
-                        used_tokens=self._budget_used_tokens(state),
-                        limit=settings.max_tokens_per_run,
-                    )
-                    answer = reply.text or "".join(streamed) or budget_exhausted_message(
-                        settings.max_tokens_per_run
-                    )
-                    break
-
-                if not reply.tool_calls:
-                    answer = reply.text or "".join(streamed)
-                    break
-
-                state.messages.append(self._assistant_tool_call_message(reply))
-                outcomes: list[ToolCallOutcome] = []
-                for call in reply.tool_calls:
-                    tool_call_count += 1
-                    yield {"type": "tool.call", "tool": call.name, "arguments": call.arguments}
-                    outcome, offloaded = await self._run_tool(db, state, call, iteration)
-                    outcomes.append(outcome)
-                    yield {
-                        "type": "tool.result",
-                        "tool": call.name,
-                        "status": outcome.status,
-                        "error_code": outcome.error_code,
-                        # SSE 保持全量：帧不占上下文预算，调试时也能看到原始结果。
-                        # 旁路只影响「给模型看什么」。
-                        "result": outcome.result,
-                        # 插件声明的前端渲染器名（空串 = 前端用默认渲染器）。
-                        "renderer": outcome.renderer,
-                    }
-                    state.messages.append(self._tool_result_message(call, outcome, offloaded))
-                await self._attach_workspace_images(db, state, outcomes, iteration=iteration)
-            else:
-                log_event(
-                    logger,
-                    "tool loop hit max iterations",
-                    level=logging.WARNING,
-                    max_iterations=settings.max_tool_iterations,
-                )
-                answer = max_iterations_message(max(1, settings.max_tool_iterations))
-
-            user_message, assistant_message = self._finish(
-                db,
-                state,
-                answer=answer,
-                iterations=iterations,
-                tool_calls=tool_call_count,
-            )
-            yield {
-                "type": "completed",
-                "run_id": state.run_id,
-                "user_message": MessageRead.model_validate(user_message).model_dump(mode="json"),
-                "assistant_message": MessageRead.model_validate(assistant_message).model_dump(mode="json"),
-            }
-        except AppError as exc:
-            self._fail(db, state, exc.code, exc.message)
-            yield {"type": "error", "code": exc.code, "message": exc.message}
-        except ApprovalRequired as exc:
-            # 暂停而不是失败：保存检查点，把审批 id 告诉客户端，流到此结束
-            self._pause_for_approval(db, state, exc)
-            yield {
-                "type": "run.waiting_approval",
-                "run_id": state.run_id,
-                "approval_id": exc.approval_id,
-                "tool": exc.tool_name,
-            }
-        except GeneratorExit:
-            # 客户端中途断开：把运行标记出来，避免永远停留在 running。
-            self._fail(db, state, "client_disconnected", "客户端在流式中断开了连接")
-            raise
-        except Exception:
-            logger.exception("agent stream crashed", extra={"fields": {"run_id": state.run_id}})
-            self._fail(db, state, ErrorCode.INTERNAL_ERROR, "服务器内部错误")
-            yield {"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"}
+        async for frame in HarnessRun(self, db, state).stream():
+            yield frame
 
     # ------------------------------------------------------------------
     # 共享的准备与收尾
@@ -777,85 +626,6 @@ class AgentRuntime:
                 max_chars=settings.context_max_chars,
             )
 
-    async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int]:
-        """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
-        gateway = self._build_gateway(
-            db,
-            run_id=state.run_id,
-            agent_id=state.agent.id if state.agent else None,
-            key_id=principal_key_id_var.get(),
-        )
-        answer = ""
-        iterations = state.start_iteration
-        tool_call_count = 0
-
-        for offset in range(max(1, settings.max_tool_iterations)):
-            iteration = state.start_iteration + offset
-            iterations = iteration
-            # 请求前先把上下文裁回预算内——裁完才是真正发出去的那份。
-            self._trim_context(state)
-            state.recorder.event(
-                "model.request",
-                iteration=iteration,
-                message_count=len(state.messages),
-                tools=state.tool_names,
-                # `context` 是预算口径的占用分解（契约字段）；
-                # `context_breakdown` 是分项字符统计（前端运行页用）。
-                context=self._context_breakdown(state).to_dict(),
-                context_breakdown=context_breakdown(state.messages, state.tool_specs),
-            )
-            with span("model.request", iteration=iteration, model=state.agent.model) as model_span:
-                reply = await gateway.generate(
-                    model=state.agent.model,
-                    messages=state.messages,
-                    tools=state.tool_specs or None,
-                )
-                model_span.set_attribute("reply.text_chars", len(reply.text))
-                model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
-            _accumulate_usage(state, reply)
-            state.estimated_tokens += estimate_tokens(state.messages)
-            state.recorder.event(
-                "model.response",
-                iteration=iteration,
-                text_chars=len(reply.text),
-                tool_calls=[call.name for call in reply.tool_calls],
-            )
-
-            # 运行预算（保险丝）：超了就停下工具循环，用当前回答收尾。
-            # 这是**软**上限——不是错误，运行状态仍然算 succeeded。
-            if self._budget_exhausted(state):
-                state.recorder.event(
-                    "run.budget_exhausted",
-                    iteration=iteration,
-                    used_tokens=self._budget_used_tokens(state),
-                    limit=settings.max_tokens_per_run,
-                )
-                answer = reply.text or budget_exhausted_message(settings.max_tokens_per_run)
-                break
-
-            if not reply.tool_calls:
-                answer = reply.text
-                break
-
-            state.messages.append(self._assistant_tool_call_message(reply))
-            outcomes: list[ToolCallOutcome] = []
-            for call in reply.tool_calls:
-                tool_call_count += 1
-                outcome, offloaded = await self._run_tool(db, state, call, iteration)
-                outcomes.append(outcome)
-                state.messages.append(self._tool_result_message(call, outcome, offloaded))
-            await self._attach_workspace_images(db, state, outcomes, iteration=iteration)
-        else:
-            log_event(
-                logger,
-                "tool loop hit max iterations",
-                level=logging.WARNING,
-                max_iterations=settings.max_tool_iterations,
-            )
-            answer = max_iterations_message(max(1, settings.max_tool_iterations))
-
-        return answer, iterations, tool_call_count
-
     def _pause_for_approval(self, db: Session, state: _RunState, exc: ApprovalRequired) -> None:
         """保存现场：检查点进数据库，进程重启后审批依然有效。"""
         state.run.status = STATUS_WAITING_APPROVAL
@@ -1003,15 +773,10 @@ class AgentRuntime:
         run.status = STATUS_RUNNING
         db.flush()
 
-        try:
-            answer, iterations, tool_calls = await self._run_loop(db, state)
-        except ApprovalRequired as exc:
-            self._pause_for_approval(db, state, exc)
-            raise
+        # 续跑与非流式对话共用同一条循环：只是起始轮次不同。
+        from app.services.agent_harness import HarnessRun
 
-        return self._finish(
-            db, state, answer=answer, iterations=iterations, tool_calls=tool_calls
-        )
+        return await HarnessRun(self, db, state).run()
 
     async def _ensure_summary(
         self,
