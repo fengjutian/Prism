@@ -97,8 +97,8 @@ Authorization: Bearer oak_xxxxxxxx
 ### 用量报表
 
 - `GET /usage/overview?days=30`：窗口内的总量指标——运行数、成功/失败、工具调用、
-  输入输出字符数、**输入输出 token 数**、平均耗时、活跃 Agent/模型/工具数、日配额。
-  `days` 取值 1..366。
+  输入输出字符数、**输入输出 token 数**、**金额与计费覆盖率**、平均耗时、
+  活跃 Agent/模型/工具数、日配额。`days` 取值 1..366。
 - `GET /usage/timeline?days=30&bucket=day`：按时间桶的序列，`bucket` 为
   `day` / `week` / `month`；**没有数据的时间桶也会出现**（补零），便于直接画折线。
 - `GET /usage/breakdown?days=30&dimension=agent`：按维度分解，
@@ -106,19 +106,23 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /usage/export?days=30&bucket=day`：把当前窗口的用量时间序列导出成 xlsx 附件。
   返回 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，
   `Content-Disposition` 带 `attachment`；文件名只用 ASCII（非 ASCII 在部分客户端上会乱码）。
-  工作簿一张表「用量趋势」，每行一个时间桶，列与时间序列接口一致。
+  工作簿一张表「用量趋势」，每行一个时间桶，列与时间序列接口一致，另含 token 与金额列。
   **口径与上面三个接口完全一致**（同一套聚合），导出的数必须与界面上的数对得上。
+- `GET /usage/platform?days=30`：**跨租户**的用量与金额汇总，只有
+  `is_platform_admin` 的 admin 密钥能调用（普通租户 admin 返回 403）。
+  返回 `{days, currency, tenants:[{key,label,...}], total:{...}}`。
 
-口径：统计的是**运行次数、字符数与 token 数**。token 只统计模型**上报过**的运行，
-所以三个接口都带 `runs_with_usage`（上报了多少次运行）与 `usage_coverage`（占比）——
-覆盖不满 100% 时 token 合计是**下界**。模型没上报就是缺数据，接口返回 0 合计
-配一个不满的覆盖率，而不是把缺数据混成 0。
+口径：统计的是**运行次数、字符数、token 数与金额**。token 只统计模型**上报过**的运行，
+所以接口都带 `runs_with_usage`（上报了多少次运行）与 `usage_coverage`（占比）——
+覆盖不满 100% 时 token 合计是**下界**。金额同理：`cost_micros` 是整数微单位
+（1e-6 币种单位），只有「token 已上报 + 价格表里有这个模型」的运行才计入，
+`cost_coverage` 的分母是 `runs_with_usage`；覆盖率不满时金额也是**下限**。
+价格表由 `MODEL_PRICES` 注入，仓库里不含价格。详见
+[features/cost-accounting.md](features/cost-accounting.md)。
 
 各维度的字段含义略有差别：`agent` / `model` 的运行数与字符数都来自运行记录；
 `tool` 维度的「运行」是用过该工具的运行数，「工具调用」是该工具的调用次数，
-字符数与 token 都不适用。
-
-**金额还没做**：token 数是它的前置，剩下的是一张模型价格表。
+字符数、token 与金额都不适用。
 
 ### 长期记忆
 

@@ -608,7 +608,8 @@ curl -X POST localhost:8000/api/v1/api-keys -H "Authorization: Bearer $API_KEY" 
   拥有 `echo`。
 - API Key 的名称仍是**全局唯一**（它是人类标签，改动涉及不可回滚的约束重建），
   跨租户重名会返回 409。
-- 没有组织/成员/计费概念，也没有跨租户的管理员视图。
+- 没有组织/成员的管理动作，也没有**平台超管的管理动作**（建租户、改配置）；
+  跨租户的用量与金额视图只对平台超管开放（见「计费与成本」）。
 
 ## 可观测性（OpenTelemetry）
 
@@ -696,6 +697,26 @@ curl -H "Authorization: Bearer $API_KEY" localhost:8000/api/v1/audit-logs/verify
 真正的防篡改需要**外部锚定**：定期把链头（最新 `entry_hash`）写入不可变介质
 （WORM 存储、对象锁、外部透明日志），或者把链头随日志导出到独立系统。
 当前实现只能保证"局部改动一定会被发现"。
+
+## 计费与成本（V0.4）
+
+用量报表除了 token，还能给出**金额与覆盖率**。价格不进代码，由运维注入：
+
+```bash
+# backend/.env
+MODEL_PRICES='{"gpt-4o": {"input": 2.5, "output": 10.0}, "gpt-4o-mini": {"input": 0.15, "output": 0.6}}'
+MODEL_PRICE_CURRENCY=USD
+```
+
+- 单位是「每 100 万 token 的价格」；`default` 可作为兜底，也可以不配（未列出的模型不算钱）。
+- 金额在库里以**整数微单位**（1e-6 币种单位）保存；每次运行写一条 `run_costs` 快照，
+  含当时的单价——调价不会改历史账。
+- 报表同时给 `cost_coverage`：**覆盖率不到 100% 时金额是下限**，不是全部花费。
+- `GET /api/v1/usage/platform` 是唯一跨租户视图，只对 `is_platform_admin` 的 admin 开放；
+  该标记不能通过 API 授予（首个 bootstrap admin 自动获得，其余需运维改库）。
+- XLSX 导出同步包含 `输入 token` / `输出 token` / `金额` / `计费覆盖率` 四列。
+
+完整口径与边界见 [docs/features/cost-accounting.md](docs/features/cost-accounting.md)。
 
 ## 数据库与限流后端
 
@@ -889,7 +910,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 每密钥限流与每日运行配额（可切换 Redis 后端）
 - PostgreSQL / SQLite 双支持（同一套迁移）
 - SSE 流式输出（前端增量渲染）
-- 评测与回归（JSON 数据集 + 断言 + CLI）
+- 评估与回归（JSON 数据集 + 断言 + CLI）
+- 计费与成本（运维配置的价格表 + 运行级成本快照 + 金额覆盖率 + 平台超管跨租户视图）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
@@ -906,6 +928,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 没有 Temporal 级的持久任务恢复：运行与容器都绑在当前进程上，进程崩溃会留下
   半截运行与可能残留的容器（手工清理见上文）。
 - 审计哈希链只保证局部改动可发现；删除链尾或整体重算需要外部锚定（WORM/透明日志）。
-- 没有平台级超管、计费与成本计量；API Key 轮换/过期未实现。
-- 多租户隔离、OIDC、限流与配额已实现（见上文），但跨租户管理视图仍缺。
+- 没有平台级超管的**管理动作**（建租户、改配置）与 API Key 轮换/过期；
+  平台超管目前只用于跨租户看用量与金额（`/usage/platform`）。
+- 计费口径已落地（价格表 + `RunCost` + 覆盖率），但没有预算/告警与多币种换算。
+- 多租户隔离、OIDC、限流与配额已实现（见上文），跨租户视图只对平台超管开放。
 - 生产环境仍需补充：组织级鉴权细化、成本控制、任务恢复与更强的执行隔离。
