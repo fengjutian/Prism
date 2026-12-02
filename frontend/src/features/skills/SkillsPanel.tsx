@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Empty, Input, List, Select, Space, Switch, Table, Tag, Typography, Upload,
+  Alert, Button, Card, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType, UploadProps} from "antd";
 import {UploadOutlined} from "@ant-design/icons";
@@ -157,7 +157,8 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   ];
 
   return <div className="skills-layout">
-    <Card size="small" title={t("导入本地技能")}
+    <Tabs defaultActiveKey="skills" items={[
+      {key:"import",label:t("导入本地技能"),children:<Card size="small"
       extra={!canManage&&<Tag>{t("只读")}</Tag>}>
       {canManage ? <>
         <Typography.Paragraph type="secondary">
@@ -171,16 +172,16 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
       </> : <Alert type="info" showIcon message={t("导入技能需要管理员权限。")}/>}
       {imported&&<Alert style={{marginTop:12}} type="success" showIcon
         message={t("已导入技能「{0}」。",imported.name)}
-        description={imported.description||t("在下方为 Agent 绑定技能。")}/>}
-    </Card>
+        description={imported.description}/>}
+    </Card>},
 
-    <Card size="small" title={t("技能列表")}>
+    {key:"skills",label:t("技能列表"),children:<Card size="small">
       <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={skills}
         loading={loading} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
-    </Card>
+    </Card>},
 
-    <Card size="small" title={t("SkillHub 技能市场")}
+    {key:"market",label:t("SkillHub 技能市场"),children:<Card size="small"
       extra={<Typography.Text type="secondary">{t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}</Typography.Text>}>
       <Space style={{marginBottom:10}} wrap>
         <Input size="small" style={{width:240}} allowClear
@@ -223,9 +224,9 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
                 onClick={()=>void uninstallPackage(item.name)}>{t("卸载")}</Button>},
           ]}/>
       </>}
-    </Card>
+    </Card>},
 
-    <Card size="small" title={t("Agent 技能绑定")}
+    {key:"bindings",label:t("Agent 技能绑定"),children:<Card size="small"
       extra={<Typography.Text type="secondary">{t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}</Typography.Text>}>
       <Select id="skill-agent" className="skill-agent-select" placeholder={t("选择 Agent")}
         value={agentId||undefined} onChange={setAgentId} style={{maxWidth:320,width:"100%"}}
@@ -235,6 +236,7 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
         ? <SkillBindings key={selectedAgent.id} agent={selectedAgent} skills={skills}
           canBind={canBind} onUpdated={updateAgent} onError={onError}/>
         : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("先选择一个 Agent")}/>}
-    </Card>
+    </Card>},
+    ]}/>
   </div>;
 }

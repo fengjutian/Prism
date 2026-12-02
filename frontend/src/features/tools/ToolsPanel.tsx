@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tag, Typography, Upload,
+  Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
@@ -249,8 +249,8 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("注册工具")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+    <Tabs defaultActiveKey="registered" items={[
+      {key:"register",label:t("注册工具"),children:<Card size="small" title={t("注册工具")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
         {canWriteTools
           ? <div className="stack">
             <Input value={name} onChange={(event)=>setName(event.target.value)}
@@ -288,8 +288,8 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </div>
           : <Typography.Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Typography.Text>}
 
-      </Card>
-      <Card size="small" className="tools-catalog" title={t("已注册")}>
+      </Card>},
+      {key:"registered",label:t("已注册"),children:<Card size="small">
         <List size="small" loading={loading} dataSource={tools}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")}/>}}
           renderItem={(tool)=><List.Item actions={[
@@ -301,7 +301,8 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
               description={`${tool.execution_type}${tool.enabled?"":t(" · 已停用")}`}/>
           </List.Item>}/>
 
-        <Typography.Title level={5} style={{marginTop:20}}>{t("插件目录")}</Typography.Title>
+      </Card>},
+      {key:"plugins",label:t("插件"),children:<Card size="small" title={t("插件目录")}>
         <Typography.Paragraph type="secondary">
           {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
         </Typography.Paragraph>
@@ -355,7 +356,8 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
             </>}/>
           </List.Item>}/>
 
-        <Typography.Title level={5} style={{marginTop:20}}>{t("MCP 服务器")}</Typography.Title>
+      </Card>},
+      {key:"mcp",label:"MCP",children:<Card size="small" title={t("MCP 服务器")}>
         <Typography.Paragraph type="secondary">
           {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
         </Typography.Paragraph>
@@ -410,9 +412,9 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                     : <>{` · ${t("命令行仅平台超管可见")}`}</>}
               </>}/>
           </List.Item>}/>
-      </Card>
+      </Card>},
 
-      <Card size="small" title={t("策略与审计")}
+      {key:"policy",label:t("策略与审计"),children:<Card size="small" title={t("策略与审计")}
         extra={<Typography.Text type="secondary">{t("按 Agent 维护工具授权（默认拒绝）")}</Typography.Text>}>
         <Select id="agent-select" value={agentId} onChange={setAgentId} style={{width:"100%",marginBottom:14}}
           aria-label="Agent" options={agents.map((item)=>({value:item.id,label:item.name}))}/>
@@ -442,7 +444,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                   : <Tag>-</Tag>} {entry.resource}</span>}
               description={`${entry.actor} · ${time(entry.created_at,language)}`}/>
           </List.Item>}/>
-      </Card>
-    </div>
+      </Card>},
+    ]}/>
   </div>;
 }

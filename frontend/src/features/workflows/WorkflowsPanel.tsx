@@ -1,6 +1,6 @@
 ﻿import {useCallback,useEffect,useMemo,useState} from "react";
 import {
-  Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip,
+  Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {DeleteOutlined, PlayCircleOutlined, ReloadOutlined} from "@ant-design/icons";
@@ -41,6 +41,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   const {t,language}=usePreferences();
   const [definitions,setDefinitions]=useState<WorkflowDefinition[]>([]);
   const [selected,setSelected]=useState<string>("");
+  const [activeTab,setActiveTab]=useState("definitions");
   const [executions,setExecutions]=useState<WorkflowExecutionDetail[]>([]);
   const [detail,setDetail]=useState<WorkflowExecutionDetail|null>(null);
   const [mermaid,setMermaid]=useState("");
@@ -157,7 +158,10 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
       render:(_,item)=><Space size={0}>
         <Tooltip title={t("运行")}>
           <Button size="small" type="text" icon={<PlayCircleOutlined/>} aria-label={t("运行")}
-            disabled={busy||!item.enabled} onClick={()=>void run(item)}/>
+            disabled={busy||!item.enabled} onClick={()=>{
+              setSelected(item.id);
+              setActiveTab("execution");
+            }}/>
         </Tooltip>
         <Popconfirm title={t("删除这个定义？")} onConfirm={()=>void remove(item)}>
           <Button size="small" type="text" danger icon={<DeleteOutlined/>} aria-label={t("删除")} disabled={busy}/>
@@ -177,15 +181,15 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("新建工作流")}>
+    <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
+      {key:"create",label:t("新建工作流"),children:<Card size="small">
         <Form form={form} layout="vertical">
           <Form.Item label={t("名称")}>
             <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("例如：周报生成")}/>
           </Form.Item>
           <Form.Item label={t("定义（JSON）")} extra={t("节点：agent / tool / branch / loop / approval / noop。并行=一个节点出两条边，汇聚=两条边进一个节点。")}>
-            <Input.TextArea rows={14} value={specText} onChange={(event)=>setSpecText(event.target.value)}
-              spellCheck={false} style={{fontFamily:"ui-monospace, monospace",fontSize:12}}/>
+            <Input.TextArea rows={18} value={specText} onChange={(event)=>setSpecText(event.target.value)}
+              spellCheck={false} className="mono"/>
           </Form.Item>
         </Form>
         <Space>
@@ -193,25 +197,27 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           <Button type="primary" loading={busy} onClick={()=>void create()}>{t("保存定义")}</Button>
         </Space>
         {notice&&<Alert style={{marginTop:12}} type="success" showIcon message={notice}/>}
-      </Card>
+      </Card>},
 
-      <div className="stack">
-        <Card size="small" title={t("工作流定义")}
+      {key:"definitions",label:t("工作流定义"),children:<Card size="small" title={t("工作流定义")}
           extra={<Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
             onClick={()=>void reload()}/>}>
           <Table<WorkflowDefinition> rowKey="id" size="small" columns={definitionColumns}
-            dataSource={definitions} loading={loading} pagination={false}
+            dataSource={definitions} loading={loading} pagination={false} scroll={{x:480}}
             rowClassName={(item)=>item.id===selected?"row-selected":""}
             onRow={(item)=>({onClick:()=>setSelected(item.id)})}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有工作流定义。")}/>}}/>
-        </Card>
+        </Card>},
 
-        <Card size="small" title={current?t("执行「{0}」",current.name):t("执行")}>
+      {key:"execution",label:t("执行"),children:<Card size="small" title={current?t("执行「{0}」",current.name):t("执行")}>
           <div className="stack">
+            <Select aria-label={t("工作流定义")} placeholder={t("工作流定义")}
+              value={current?.id} onChange={setSelected}
+              options={definitions.map((item)=>({value:item.id,label:item.name}))}/>
             <Input.TextArea rows={2} value={runInput} onChange={(event)=>setRunInput(event.target.value)}
               placeholder='{"topic": "本周进展"}' style={{fontFamily:"ui-monospace, monospace",fontSize:12}}/>
-            <Space>
-              <Button type="primary" icon={<PlayCircleOutlined/>} disabled={!current||busy}
+            <Space wrap>
+              <Button type="primary" icon={<PlayCircleOutlined/>} disabled={!current?.enabled||busy}
                 onClick={()=>current&&void run(current)}>{t("运行一次")}</Button>
               <span className="muted small">{t("输入就是 DSL 里的 {{input.*}}")}</span>
             </Space>
@@ -220,9 +226,8 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
               dataSource={executions} pagination={false} scroll={{x:520}}
               locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有执行记录。")}/>}}/>
           </div>
-        </Card>
-      </div>
-    </div>
+        </Card>},
+    ]}/>
 
     <Modal open={Boolean(detail)} width={760} footer={null} title={t("执行详情")}
       onCancel={()=>setDetail(null)}>

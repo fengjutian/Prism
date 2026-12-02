@@ -235,8 +235,6 @@
 .workspace-page .ant-typography-secondary,
 .skills-layout .ant-typography-secondary{color:var(--muted)}
 
-.tools-catalog{grid-column:2;grid-row:1}
-[data-view="tools"] .workspace-page-split> .ant-card:last-child{grid-column:1/-1}
 .preferences-card{width:min(100%, 640px)}
 .preferences-card .stack{margin-bottom:0}
 [data-view="usage"] .stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -282,7 +280,6 @@
 
 @media (max-width:1024px){
  .workspace-page-split{grid-template-columns:1fr}
- .tools-catalog{grid-column:auto;grid-row:auto}
 }
 
 @media (max-width:640px){

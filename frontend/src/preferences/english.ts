@@ -320,6 +320,7 @@ export const english = new Map<string,string>([
   [" · 已停用"," · Disabled"],
   ["还没有注册任何工具。","No tools registered yet."],
   ["插件目录","Plugin catalog"],
+  ["插件","Plugins"],
   ["插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。","Operators place plugins in the server directory. The dashboard can discover and install them."],
   ["（无描述）","(No description)"],
   [" · 需人工审批"," · Approval required"],
