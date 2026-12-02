@@ -324,6 +324,12 @@ Authorization: Bearer oak_xxxxxxxx
 - `POST /agents/{agent_id}/versions`：手动存一版，body `{ "label": "上线前" }`（label 可选）。
 - `POST /agents/{agent_id}/versions/{version_id}/restore`：回滚，返回
   `{ agent, restored_version, changed_fields }`。
+- `PUT /agents/{agent_id}/avatar`：上传头像（multipart，字段名 `file`），
+  只接受 PNG / JPEG / WebP，≤ `AVATAR_MAX_BYTES`（默认 256 KB），
+  边长 ≤ `AVATAR_MAX_DIMENSION`（默认 4096）。返回更新后的 Agent。
+- `GET /agents/{agent_id}/avatar`：返回图片二进制，`ETag` 是内容 SHA-256，
+  支持 `If-None-Match` → 304；没有头像 404。
+- `DELETE /agents/{agent_id}/avatar`：删除头像与存储文件，204。
 
 Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚**只改快照里有的字段**——
 工具授权（策略规则）不在快照里，回滚一概不动。快照引用的技能已被删除时回滚返回

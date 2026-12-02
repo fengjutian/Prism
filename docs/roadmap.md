@@ -158,6 +158,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
   - ✅ 多级审批（串行审批链，全部通过才执行，见
     [features/hitl.md](features/hitl.md) §3.5）
   - 专家头像（PNG/JPEG/WebP，存储后端 + 无头像回退 emoji）
+    —— ✅ 已实现，见 [features/agent-avatars.md](features/agent-avatars.md)
   - 表达式能力增强 + 沙箱脚本节点（进程内保持可判定；图灵完备的脚本关进隔离执行器）
 - **V1.2**
   - 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载，包内无可执行代码）

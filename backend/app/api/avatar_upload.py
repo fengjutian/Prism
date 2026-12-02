@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_principal, principal_actor, require_permission
+from app.api.deps import principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode

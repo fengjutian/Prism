@@ -295,7 +295,7 @@
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
 | 安全 | 资源级授权 ABAC（[abac.md](abac.md)）/ 按工具调用配额（[tool-call-quota.md](tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](audit-anchoring.md)） | ✅ 完成 |
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
-| 计划 V1.1 | 审批超时 / 多级审批（✅ 已实现，见 [hitl.md](hitl.md)）、专家头像、表达式增强 + 沙箱脚本节点 | 📋 其余已立项，见 [planned-backlog.md](planned-backlog.md) |
+| 计划 V1.1 | 审批超时 / 多级审批、专家头像（均 ✅ 已实现：见 [hitl.md](hitl.md)、[agent-avatars.md](agent-avatars.md)）、表达式增强 + 沙箱脚本节点 | 📋 脚本节点已立项，见 [planned-backlog.md](planned-backlog.md) |
 | 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
 
 **下一步候选**（按依赖成本排序）：
