@@ -203,7 +203,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           <Field label={t("名称")}>
             <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("例如：周报生成")}/>
           </Field>
-          <Field label={t("定义（JSON）")} extra={t("节点：agent / tool / branch / loop / approval / noop。并行=一个节点出两条边，汇聚=两条边进一个节点。")}>
+          <Field label={t("定义（JSON）")} extra={t("节点：agent / tool / branch / loop / approval / noop / script（沙箱，默认需审批）。并行=一个节点出两条边，汇聚=两条边进一个节点。")}>
             <Suspense fallback={<Input.TextArea rows={18} value={specText}
               onChange={(event)=>setSpecText(event.target.value)} spellCheck={false} className="mono"/>}>
               <WorkflowJsonEditor value={specText} onChange={setSpecText}/>

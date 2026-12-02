@@ -1075,6 +1075,7 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 人工审批（HITL）：单步 / 多级串行审批链、审批超时自动拒绝、检查点续跑
 - Agent 自定义头像（PNG/JPEG/WebP，存储后端 + ETag；无头像回退 DiceBear）
 - 持久化工作流（每步提交、幂等续跑；进程内后端 + Temporal 适配层）
+- 工作流表达式增强（白名单函数/下标/三元）与沙箱脚本节点（隔离执行器、默认审批）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
@@ -1097,7 +1098,6 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 计费口径已落地（价格表 + `RunCost` + 覆盖率），但没有预算/告警与多币种换算。
 - 多租户隔离、OIDC、限流与配额已实现（见上文），跨租户视图只对平台超管开放。
 - 生产环境仍需补充：组织级鉴权细化、成本控制、任务恢复与更强的执行隔离。
-- **已立项、尚未实现**：表达式增强 +
-  沙箱脚本节点、专家市场发布、通用流程引擎（HTTP/script/form/delay/subflow）、
+- **已立项、尚未实现**：专家市场发布、通用流程引擎（HTTP/form/delay/subflow）、
   跨租户 impersonation、语义缓存、Prompt 防火墙。目标、设计与验收见
   [docs/features/planned-backlog.md](docs/features/planned-backlog.md)。

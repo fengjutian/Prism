@@ -34,7 +34,8 @@
 | Python SDK 与 CLI | ✅ 已实现 | [sdk-cli.md](sdk-cli.md) | 见文档 §4 |
 | 多 Agent 协作（团队） | ✅ 已实现（含界面） | [team-collaboration.md](team-collaboration.md) | 见文档 §4 |
 | 持久化工作流 | ✅ 进程内后端；⏳ Temporal 适配层待真实服务验证 | [durable-workflows.md](durable-workflows.md) | 见文档 §4 |
-| 工作流 DSL 与步骤级续跑 | ✅ 已实现（六类节点、节点级续跑、审批、mermaid 视图；无画布） | [workflow-dsl.md](workflow-dsl.md) | 见文档 §6 |
+| 工作流 DSL 与步骤级续跑 | ✅ 已实现（七类节点含 script、节点级续跑、审批、mermaid 视图；无画布） | [workflow-dsl.md](workflow-dsl.md) | 见文档 §6 |
+| 工作流表达式增强 + 沙箱脚本节点 | ✅ 已实现（白名单函数/下标/三元；script 在隔离执行器跑，默认需审批） | [workflow-expressions-and-script.md](workflow-expressions-and-script.md) | 本次改动 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` || 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
 | 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `b4b3fb1` |
@@ -157,7 +158,7 @@
 | V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook（✅ 平台无关层 [webhook-channel.md](webhook-channel.md)）、私有化部署 | 无 | 部分完成：SDK / CLI 与 webhook 已实现；私有化部署未做（仓库无 Helm / 私有化部署脚本，`docker-compose.yml` 只有 backend + frontend 两个开发态服务） |
 | V1.1 | 审批超时自动拒绝 / 多级审批 | 无 | ✅ 已实现，见 [hitl.md](hitl.md) §3.5 |
 | V1.1 | 专家头像 | 存储后端（已有） | ✅ 已实现，见 [agent-avatars.md](agent-avatars.md) |
-| V1.1 | 表达式能力增强 + 沙箱脚本节点 | 隔离执行器（已有） | 📋 已立项，见 §4 |
+| V1.1 | 表达式能力增强 + 沙箱脚本节点 | 隔离执行器（已有） | ✅ 已实现，见 [workflow-expressions-and-script.md](workflow-expressions-and-script.md) |
 | V1.2 | 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载） | 技能包与插件市场（已有）+ 签名体系 | 📋 已立项，见 §5 |
 | V1.2 | 通用流程引擎（HTTP / script / form / delay / subflow） | #4 + 工作流 DSL | 📋 已立项，见 §6 |
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |

@@ -48,7 +48,7 @@ _VAR_FULL = re.compile(r"^\{\{\s*(.+?)\s*\}\}$")
 _VAR_ANY = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 # 纯路径（不含函数调用）；`items[0]`、`obj["k"]` 都算
 _PATH_FULL = re.compile(
-    r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[\s*(?:-?\d+|'[^']*'|\"[^\"]*\")\s*\])*$"
+    r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\.\d+|\[\s*(?:-?\d+|'[^']*'|\"[^\"]*\")\s*\])*$"
 )
 _PATH_PART = re.compile(r"^([A-Za-z_]\w*)((?:\[[^\]]*\])*)$")
 _BRACKET = re.compile(r"\[([^\]]*)\]")
@@ -277,7 +277,7 @@ def _validate_node(node: Node) -> None:
             )
         timeout = node.get("timeout_seconds", 10.0)
         if (
-            not isinstance(timeout, (int, float))
+            not isinstance(timeout, int | float)
             or isinstance(timeout, bool)
             or timeout <= 0
             or timeout > MAX_SCRIPT_TIMEOUT_SECONDS
@@ -408,6 +408,13 @@ def _step(current: Any, part: str, path: str) -> Any:
 def _lookup(path: str, scope: dict[str, Any]) -> Any:
     current: Any = scope
     for part in path.split("."):
+        # 历史写法允许 `.0` 直接取列表元素（{{each.items.0.word}}）
+        if part.isdigit():
+            index = int(part)
+            if isinstance(current, list | tuple) and -len(current) <= index < len(current):
+                current = current[index]
+                continue
+            raise WorkflowSpecError(f"变量下标越界或不存在：{path}")
         current = _step(current, part, path)
     return current
 

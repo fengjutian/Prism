@@ -468,9 +468,14 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
   `failed` 与 `waiting_approval` 均返回 **409**（前者不自动重试，后者要显式审批）。
 - `POST /workflow-executions/{id}/approve`：body `{ "approved": bool, "reason"?, "token"? }`。
   批准后续跑到结束；拒绝则执行 `failed`，`error_code = approval_rejected`。
+  **script 节点**的审批是「先批准、再执行」：批准只把节点 id 记进
+  `payload.approved_nodes`，随后重新执行该节点，而不是像 `approval` 节点那样直接算完成。
   `token` 不匹配返回 **409**；执行不在 `waiting_approval` 也返回 **409**。
 
-节点与执行语义见 [features/workflow-dsl.md](features/workflow-dsl.md)。
+节点（`agent` / `tool` / `branch` / `loop` / `approval` / `script` / `noop`）、
+表达式白名单函数与 script 节点契约见
+[features/workflow-dsl.md](features/workflow-dsl.md) 与
+[features/workflow-expressions-and-script.md](features/workflow-expressions-and-script.md)。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。

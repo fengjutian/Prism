@@ -74,16 +74,20 @@ output:
   body: "{{summarize.items}}"
 ```
 
-**六种节点，只有一个图语义：**
+**七种节点，只有一个图语义：**
 
 | kind | 做什么 | 出边 |
 |---|---|---|
 | `agent` | 调 `AgentRuntime`；`session: shared` 时同执行内共用一条会话 | 默认 |
 | `tool` | 调 `ToolGateway`（注册→Schema→Policy→审计） | 默认 |
-| `branch` | 求值 `when` | `then` / `else`（端口 true / false） |
+| `branch` | 求值 `when`（支持白名单函数/下标/三元） | `then` / `else`（端口 true / false） |
 | `loop` | 对内联 `step` 迭代 `over` / `times` | 默认 |
 | `approval` | 挂起等人 | 默认（批准后） |
+| `script` | 在隔离执行器里跑 Python，stdout 作为输出；默认需审批 | 默认 |
 | `noop` | 透传 / 汇聚点 | 默认 |
+
+`script` 的代码不在后端进程内执行，详见
+[workflow-expressions-and-script.md](workflow-expressions-and-script.md)。
 
 **并行与汇聚不设专门节点**：一个节点出两条边就是并行，一个节点进两条边就是等全部前驱。
 少一种节点，少一类「并行节点的 join 语义和边语义打架」的 bug。
@@ -187,21 +191,23 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 `list_workflow_executions` / `approve_workflow_execution`（见
 [sdk-cli.md](sdk-cli.md)）。
 
-## 7. 边界（本版明确不做；#2/#5 已立项）
+## 7. 边界（通用引擎待做；表达式与脚本节点已完成）
 
 1. **不做拖拽画布。** 触发条件：出现非开发者要自己编排，或单流程节点数常态超过 10 个，
    或需要对外演示。届时先做只读图（已就绪），再谈可编辑。
-2. **本版不做通用流程引擎。** 节点只能调 Agent 和工具，不做 HTTP 节点、脚本节点、人工填表。
+2. **本版不做通用流程引擎。** 节点只能调 Agent、工具、脚本；不做 HTTP 节点、人工填表。
    **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §6**：节点可插拔，
-   新增 `http` / `script` / `form` / `delay` / `subflow`，仍保留确定性重放与 checkpoint。
+   新增 `http` / `form` / `delay` / `subflow`，仍保留确定性重放与 checkpoint。
+   （`script` 节点已落地，见
+   [workflow-expressions-and-script.md](workflow-expressions-and-script.md)。）
 3. **不做分布式调度。** 单进程 + DB checkpoint 已覆盖「重启续跑」；Temporal 适配层复用
    同一个 `advance()`，属于部署选项而不是新语义。
-4. **不引入新抽象层。** 本版没有「引擎」「运行时」「节点插件」；六个节点、一个 executor、
+4. **不引入新抽象层。** 本版没有「引擎」「运行时」「节点插件」；七个节点、一个 executor、
    一个分发表。通用引擎立项后会先抽 `NodeExecutor` 协议再扩节点。
-5. **本版表达式不做图灵完备。** 只允许比较、布尔与四则运算；不放行函数调用与属性访问。
-   **已立项为 V1.1，见 [planned-backlog.md](planned-backlog.md) §4**：先扩成
-   「可判定、必定停机」的表达式（字符串/集合/三元），真正的图灵完备走**隔离执行器里的
-   脚本节点**（超时 + 资源上限 + 默认审批），不在后端进程内 `eval`。
+5. **表达式仍不做图灵完备。** 已扩成「可判定、必定停机」的表达式（白名单函数 /
+   下标 / 三元），但**没有循环、递归、赋值**；真正的图灵完备走隔离执行器里的
+   `script` 节点（超时 + 资源上限 + 默认审批），见
+   [workflow-expressions-and-script.md](workflow-expressions-and-script.md)。
 
 ## 8. 验收（`backend/tests/test_workflow_dsl.py` 36 条 + `test_sdk_cli.py` 里 9 条工作流用例）
 
