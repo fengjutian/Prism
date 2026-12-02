@@ -1,7 +1,7 @@
 # 知识库（RAG）
 
 > 对标：Octop 的 `infra/knowledge`（parse / chunk / embed / index / retrieve / citations / gate）
-> 状态：**已实现（纯文本导入；向量为本地实现）**
+> 状态：**已实现（本地 OCR 引擎 + 索引队列；向量为本地实现）**
 
 ## 1. 要解决什么
 
@@ -97,33 +97,71 @@ Agent 能通过工具检索。它**只约束模型侧**——租户成员在界�
 - 右侧导入纯文本文档、列出文档与块数、就地检索并展示命中片段与分数；
 - 写操作跟 Agent 同一档权限（`write:agents`），只读角色看到禁用态而不是按钮消失。
 
-## 7. 边界与已知限制
+## 7. 扫描件 OCR
 
-- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` / `.docx` / `.xlsx`）；
+扫描版 PDF（没有文本层）和图片靠 OCR 识别。引擎是**可插拔**的，
+由 `KNOWLEDGE_OCR_PROVIDER` 决定：
+
+| 取值 | 引擎 | 说明 |
+|---|---|---|
+| `auto`（默认） | `local` | 依赖齐全就用本地引擎，否则退回去并说明原因 |
+| `local` | rapidocr + pymupdf | **纯 wheel**，不需要任何系统级二进制 |
+| `pytesseract` | 系统 tesseract | 已经装了 tesseract 的部署用它 |
+| `disabled` | 无 | 明确关掉，扫描件失败时提示「怎么装」 |
+
+选 `local` 的理由是**部署一致性**：Windows / Linux / slim 容器 / CI 装完依赖
+就能跑，行为一致。`rapidocr` 自带 PP-OCRv6 的 ONNX 模型（约 30 MB），
+装完即可离线识别，**不在导入期下载模型**。
+
+**逐页回退**：混合型 PDF（文本封面 + 扫描正文）里，只有缺文本层的页才走 OCR；
+OCR 出来的页与文本层的页**按页序拼回去**。整篇级判断会把扫描部分静默丢掉——
+用户以为导入成功，搜不到内容。
+
+三条护栏：
+
+- **页数上限**（`KNOWLEDGE_OCR_MAX_PAGES`，默认 30）：5 MB 的上传上限挡不住
+  500 页的扫描件，一页一秒就是好几分钟，队列会被它一个人堵住；
+- **超时**（`KNOWLEDGE_INDEX_EXTRACT_TIMEOUT_SECONDS`，默认 300 秒）：
+  OCR 卡在病态图片上时，没有超时整个索引队列会永久停在这一页；
+- **不占住事件循环**：解析与 OCR 都是阻塞调用，在索引 worker 里放进
+  `asyncio.to_thread`——一份 30 页的扫描件否则会把整个 HTTP 服务卡住几十秒。
+
+引擎状态可查：`GET /api/v1/knowledge-ocr-status`。
+
+## 8. 边界与已知限制
+
+- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` / `.docx` / `.xlsx` / 图片）；
   Office 格式的抽取规则见 [移植说明](office-knowledge-import.md)。
-  PDF 用 pypdf 抽文本，扫描件抽不出内容会明确报错（需要 OCR，尚未实现）；
+  PDF 用 pypdf 抽文本，抽不出的页交给 OCR（见 §7）；
   其它格式（docx/xlsx 等）直接 415 拒绝，不做猜测；
 - 检索是**全量扫描**，单库超过 `KNOWLEDGE_MAX_SCAN_CHUNKS`（默认 5000）时结果会被截断；
-- 没有引用编号（citations）与来源门控（gate）；
-- 没有后台索引任务队列（导入是同步的，大文档会让请求变慢）；
 - 前端不提供 Agent 与知识库的绑定关系管理（工具参数里的 `knowledge_base_id` 由调用方给）。
 
-## 8. 实现位置
+## 9. 实现位置
 
 | 关注点 | 位置 |
 |---|---|
 | 切块 | `backend/app/services/knowledge_base/chunking.py` |
 | 向量与余弦 | `backend/app/services/knowledge_base/embeddings.py` |
 | 建库/导入/检索 | `backend/app/services/knowledge_base/knowledge.py` |
-| 接口 | `backend/app/api/knowledge_routes.py` |
+| 文件解析（按扩展名分发） | `backend/app/services/knowledge_base/parsing.py` |
+| OCR 引擎（local / pytesseract / disabled） | `backend/app/services/knowledge_base/ocr.py` |
+| 索引队列与后台 worker | `backend/app/services/knowledge_base/index_jobs.py`、`index_worker.py` |
+| 接口 | `backend/app/api/knowledge_routes.py`、`knowledge_upload.py` |
 | 工具接入 | `backend/app/services/tooling/tool_gateway.py`（`knowledge_search` 分支） |
 | 模型 | `KnowledgeBase` / `KnowledgeDocument` / `KnowledgeChunk` |
 | 前端 | `frontend/src/features/knowledge/KnowledgePanel.tsx` `KnowledgePanel`、`frontend/src/App.tsx` 的「知识库」视图 |
 
-## 9. 测试
+## 10. 测试
 
 - 切块：长文本被切开且不超长、短文本原样、空文本返回空；
 - 向量：同文本向量一致且归一化、相关文本余弦高于无关文本；
 - API：建库/列表/导入（块数落库）/检索命中/无命中为空/删文档连块/删库/权限/跨租户/404；
 - 工具：`knowledge_search` 经网关执行，检索结果进入 tool 消息；库不存在时返回空结果而不报错；
+- OCR（`tests/test_knowledge_ocr.py`）：用 pymupdf 现造**真 PDF** 夹具
+  （先画字 → 渲染成图 → 放进只有图的 PDF），跑通「没有文本层 →
+  逐页标出缺文本层的页 → 真的识别出文字」；
+  混合型 PDF 只把缺文本层的那一页交给 OCR，文本层那页留在结果里；
+  页数超上限被拒；引擎选择（auto / local / disabled / 未知值）；
 - 浏览器（`frontend/e2e/smoke.py`）：建库 → 导入文档 → 检索命中，走真实 UI。
+
