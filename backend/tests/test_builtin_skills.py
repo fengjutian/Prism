@@ -18,7 +18,11 @@ from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
-from app.services.builtin_skills import discover_builtin_skills, ensure_builtin_skills
+from app.services.builtin_skills import (
+    discover_builtin_skills,
+    ensure_builtin_capabilities,
+    ensure_builtin_skills,
+)
 from app.services.skill_import import parse_skill_markdown
 from app.services.tooling.office_exec import (
     OFFICE_EXEC_TOOL_NAME,
@@ -167,6 +171,26 @@ def test_new_tenant_gets_the_office_capability(office_enabled, client):
             assert tool.tenant_id == "acme"
     finally:
         reset_tenant(token)
+
+
+def test_cross_tenant_seeding_lands_in_the_target_tenant(office_enabled):
+    """给别的租户播种时，行必须落在那个租户，不能落在当前上下文。"""
+    with SessionLocal() as db:
+        ensure_builtin_capabilities(db, "acme")
+        db.commit()
+
+    token = set_tenant("acme")
+    try:
+        with SessionLocal() as db:
+            skill = db.scalar(select(Skill).where(Skill.name == "office-documents"))
+            assert skill is not None
+            assert skill.tenant_id == "acme"
+    finally:
+        reset_tenant(token)
+
+    # 当前租户（default）没有被顺手写脏
+    with SessionLocal() as db:
+        assert db.scalar(select(Skill).where(Skill.name == "office-documents")) is None
 
 
 # ---------------------------------------------------------------------------

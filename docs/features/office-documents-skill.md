@@ -40,7 +40,9 @@ EXECUTOR_TIMEOUT_SECONDS=300
 - 给当前租户注册内置工具 `office.exec`（执行器类型，`runtime=shell`，镜像就是上面那个）；
 - 播种内置技能 `office-documents`（`package_source=builtin:office-documents`）。
 
-新租户在 `POST /api/v1/tenants` 创建时同样会拿到这两样。
+播种的时机：**服务启动时逐个租户补齐**（老租户也会拿到，不只是新租户），
+以及 `POST /api/v1/tenants` 创建新租户时。跨租户播种会切到目标租户的上下文——
+内置能力是租户作用域的行，查「是否已存在」和写入必须落在同一个租户。
 
 ## 技能默认停用
 
@@ -85,10 +87,10 @@ EXECUTOR_TIMEOUT_SECONDS=300
 
 ## 验证
 
-- `backend/tests/test_builtin_skills.py`：13 条，覆盖
+- `backend/tests/test_builtin_skills.py`：14 条，覆盖
   没配镜像时什么都不播种、配了镜像时技能与工具的字段（默认停用、`package_source`、
   `config.image`/`runtime`/`inputs`、config 里不许出现命令字段）、播种幂等且不覆盖用户改动、
-  管理员停用的工具不会被重新建回来、新租户拿到能力，
+  管理员停用的工具不会被重新建回来、新租户拿到能力、跨租户播种落在目标租户，
   以及**预览脚本路径在技能正文 / Dockerfile / 代码常量三处必须一致**这条契约。
 - 渲染脚本本身也单测：非 Office 后缀报错、预览目录已存在时拒绝、
   `--check` 在缺渲染器时报缺什么、在齐备时说可用。

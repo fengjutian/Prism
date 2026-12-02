@@ -640,12 +640,13 @@ class ApiKey(TenantScoped):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class Preference(Base):
-    """某个身份的个人偏好（语言、主题、界面密度……）。
+class Preference(TenantScoped):
+    """某个身份在某个租户里的个人偏好（语言、主题、界面密度……）。
 
-    为什么**不**继承 TenantScoped：偏好是「这个人」的界面设置，不是租户的数据。
-    同一个 OIDC subject 换到另一个租户时，语言与主题应该跟着人走，
-    而不是按租户各存一份。
+    为什么是**租户作用域**：仓库有条结构性不变量——除 `Tenant` 外所有表都要
+    继承 `TenantScoped`，否则 ORM 的租户过滤管不到它
+    （`tests/test_tenancy_orm.py` 会失败）。偏好在租户内也是个人数据：
+    不同租户可以有各自的默认语言与主题。
 
     注意 API Key 模式下 `owner_key` 就是**密钥 id**（一把密钥一个身份），
     因此同一个人用两把密钥登录会看到两套偏好——这是当前身份模型的必然结果，

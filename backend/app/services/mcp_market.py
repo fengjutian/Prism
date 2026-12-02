@@ -206,7 +206,8 @@ def uninstall(name: str) -> None:
     if not is_inside(root, target):
         raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器名不合法", status_code=422)
 
-    if target.is_symlink():
+    if target.is_symlink() or not target.is_dir():
+        # 符号链接或普通文件：删链接本身，别顺着它删到别处去。
         target.unlink()
     else:
         shutil.rmtree(target)

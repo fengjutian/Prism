@@ -139,7 +139,8 @@ def test_missing_role_falls_back_to_default(oidc_env, private_pem):
     with _client(_token(private_pem, role=None)) as client:
         me = client.get("/api/v1/me").json()
         assert me["role"] == "viewer"
-        assert me["permissions"] == ["read"]
+        # viewer 额外带一个 write:preferences：写自己的偏好不碰任何共享数据。
+        assert me["permissions"] == ["read", "write:preferences"]
 
 
 def test_unknown_role_falls_back_to_default(oidc_env, private_pem):

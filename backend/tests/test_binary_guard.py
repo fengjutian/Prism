@@ -16,14 +16,17 @@ import base64
 import io
 import random
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import ToolArtifact
 from app.schemas.dto import MessageAttachment, MessageCreate
+from app.services.agent_runtime import AgentRuntime
 from app.services.binary_guard import (
     assert_text_readable,
     describe_binary,
@@ -33,6 +36,7 @@ from app.services.binary_guard import (
 )
 from app.services.chat_attachments import prepare_message_content
 from app.services.knowledge_base import parsing
+from app.services.tooling.tool_gateway import ToolCallOutcome
 from app.services.workspace_image import (
     WorkspaceImage,
     collect_workspace_images,
@@ -354,3 +358,93 @@ def test_to_image_url_builds_data_url():
     url = to_image_url(image)
     assert url.startswith("data:image/png;base64,")
     assert base64.b64decode(url.split(",", 1)[1]) == PIXEL_PNG_BYTES
+
+
+# ---------------------------------------------------------------------------
+# 运行时接入：工具产出的图片回灌给模型
+# ---------------------------------------------------------------------------
+
+
+class _StubRecorder:
+    """只记录事件——回灌的图片不该进事件负载。"""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict]] = []
+
+    def event(self, event_type: str, **payload) -> None:
+        self.events.append((event_type, payload))
+
+
+def _state(model: str):
+    return SimpleNamespace(
+        agent=SimpleNamespace(model=model),
+        messages=[{"role": "user", "content": "画个图"}],
+        recorder=_StubRecorder(),
+    )
+
+
+def _outcome(artifact_id: str) -> ToolCallOutcome:
+    return ToolCallOutcome(
+        invocation_id="inv_ws_runtime",
+        tool_name="chart_renderer",
+        status="succeeded",
+        allowed=True,
+        reason="",
+        result={"artifacts": [{"path": "chart.png", "artifact_id": artifact_id}]},
+    )
+
+
+def test_runtime_feeds_workspace_images_to_the_next_request(monkeypatch):
+    monkeypatch.setattr(settings, "model_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "model_api_key", "test-key")
+    monkeypatch.setattr(settings, "model_capabilities", {"gpt-4o-mini": ModelCapabilities(vision=True)})
+    with SessionLocal() as db:
+        artifact_id = _register_artifact(
+            db, invocation_id="inv_ws_runtime", path="chart.png", data=PIXEL_PNG_BYTES
+        )
+        state = _state("gpt-4o-mini")
+        asyncio.run(
+            AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1)
+        )
+
+    assert len(state.messages) == 2
+    assert state.messages[-1]["role"] == "user"
+    assert "chart.png" in state.messages[-1]["content"]
+    assert state.messages[-1]["image_urls"] == [
+        f"data:image/png;base64,{PIXEL_PNG_BASE64}"
+    ]
+    # 事件里只有路径与张数，没有字节
+    assert state.recorder.events[0][0] == "workspace.image.attached"
+    assert "image_urls" not in state.recorder.events[0][1]
+
+
+def test_runtime_skips_workspace_images_for_text_only_models():
+    """视觉模型不可用时安静跳过：不报错、不中断运行。"""
+    with SessionLocal() as db:
+        artifact_id = _register_artifact(
+            db, invocation_id="inv_ws_text_only", path="chart.png", data=PIXEL_PNG_BYTES
+        )
+        state = _state("gpt-4o-mini")
+        asyncio.run(
+            AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1)
+        )
+
+    assert len(state.messages) == 1
+    assert state.recorder.events == []
+
+
+def test_runtime_ignores_tool_results_without_artifacts():
+    with SessionLocal() as db:
+        state = _state("gpt-4o-mini")
+        outcome = ToolCallOutcome(
+            invocation_id="inv_ws_none",
+            tool_name="echo",
+            status="succeeded",
+            allowed=True,
+            reason="",
+            result={"text": "hi"},
+        )
+        asyncio.run(AgentRuntime()._attach_workspace_images(db, state, [outcome], iteration=1))
+
+    assert len(state.messages) == 1
+
