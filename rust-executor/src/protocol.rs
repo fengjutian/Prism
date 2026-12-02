@@ -142,7 +142,11 @@ pub struct NetworkPolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SandboxSpec {
-    /// 后端名：`docker`（默认）或 `gvisor`。
+    /// 后端名：`docker`（默认）、`gvisor` 或 `firecracker`。
+    ///
+    /// `firecracker` 是 **microVM**，不是容器运行时：它没有 docker 参数可拼，
+    /// 执行走 `firecracker.rs` 自己的驱动。详见
+    /// `docs/features/executor-firecracker.md`。
     #[serde(default = "default_sandbox_backend")]
     pub backend: String,
 }
@@ -383,8 +387,9 @@ fn check_sandbox(spec: SandboxSpec) -> Result<SandboxSpec, ProtocolError> {
             backend: "docker".to_string(),
         }),
         "gvisor" => Ok(SandboxSpec { backend }),
+        "firecracker" => Ok(SandboxSpec { backend }),
         other => Err(ProtocolError::new(format!(
-            "未知的沙箱后端：{other}（只支持 docker / gvisor）"
+            "未知的沙箱后端：{other}（只支持 docker / gvisor / firecracker）"
         ))),
     }
 }
@@ -980,10 +985,21 @@ mod tests {
         let dir = workspace();
         let mut req = request(&dir);
         req.sandbox = SandboxSpec {
-            backend: "firecracker".to_string(),
+            backend: "podman".to_string(),
         };
         // 未知后端必须显式失败，不能悄悄退回 Docker
         assert!(req.into_job().unwrap_err().0.contains("沙箱后端"));
+    }
+
+    #[test]
+    fn accepts_firecracker_backend() {
+        let dir = workspace();
+        let mut req = request(&dir);
+        req.sandbox = SandboxSpec {
+            backend: "firecracker".to_string(),
+        };
+        let job = req.into_job().unwrap();
+        assert_eq!(job.sandbox.backend, "firecracker");
     }
 
     #[test]

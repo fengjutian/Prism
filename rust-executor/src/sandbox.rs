@@ -3,21 +3,26 @@
 //! 隔离机制会变：今天是 Docker 容器，明天可能是 gVisor 或 Firecracker。
 //! 业务侧不该关心这些——**执行器只负责「按后端的要求拼参数」，隔离本身由后端提供**。
 //!
-//! 所以这里定义一个很窄的 trait：
+//! 这里区分两类后端，因为它们**根本不是一个执行模型**：
 //!
-//! - `build_args`：这个后端需要哪些 Docker 参数（隔离参数、网络、运行时）；
-//! - `runtime_arg`：需要切换容器运行时时的额外参数（如 gVisor 的 `--runtime=runsc`）。
+//! | 类别 | 后端 | 执行模型 |
+//! |---|---|---|
+//! | 容器 | `docker` / `gvisor` | 拼一段 `docker run` 参数，交给 `docker.rs` 的执行流程 |
+//! | 微虚拟机 | `firecracker` | 拉起 VMM、等 guest 起来、走 vsock 对话（`firecracker.rs`） |
 //!
-//! **不要**把 trait 扩大成「能执行任意命令」——那样每个后端都要自己实现
-//! 超时、杀进程、产物收集，代码会立刻失控。后端只负责**参数**，
-//! 执行流程（超时、清理、产物）由 `docker.rs` 统一负责。
+//! 容器后端由 [`SandboxBackend`] 这个**很窄的 trait** 描述：只拼参数，不执行。
+//! 超时、杀容器、产物收集、日志流都在 `docker.rs` 里统一实现，
+//! 所以加一个容器运行时（比如 runsc）不需要重测执行流程。
 //!
-//! 这一点对 gVisor 尤其重要：runsc 是**替代 runc 的容器运行时**，
-//! 用法是 `docker run --runtime=runsc ...`，所以它天然能复用现有的执行流程。
+//! **不要**把容器 trait 硬撑到微虚拟机上。Firecracker 没有 `docker run` 参数可拼：
+//! 它要引导内核、管理 guest 生命周期、走 vsock 传命令与产物、以及「杀掉整个 VM」
+//! 才算收尾。硬塞进同一个 trait 只会让每个容器后端都被迫实现一堆用不到的钩子，
+//! 或者让 trait 退化成「能执行任意东西」。所以 [`Backend`] 用枚举分派，
+//! 微虚拟机走自己的驱动，但**对 `main.rs` 暴露同一张脸**（名字、预检、可用性）。
 
 use crate::protocol::{Job, SandboxSpec};
 
-/// 一个沙箱后端。
+/// 一个**容器**沙箱后端。
 pub trait SandboxBackend {
     /// 后端名，写进审计与错误信息里。
     fn name(&self) -> &'static str;
@@ -27,7 +32,7 @@ pub trait SandboxBackend {
 
     /// 完整的 docker run 参数：隔离参数 + image + 命令。
     ///
-    /// 默认实现对所有后端都适用；后端若要改写参数顺序，覆盖这个方法即可。
+    /// 默认实现对所有容器后端都适用；后端若要改写参数顺序，覆盖这个方法即可。
     fn build_run_args(&self, job: &Job, name: &str) -> Vec<String> {
         let mut args = self.build_args(job, name);
         args.push("-w".to_string());
@@ -56,14 +61,80 @@ pub struct DockerBackend;
 /// gVisor 后端：runsc 是替代 runc 的运行时，参数上只多一个 `--runtime=runsc`。
 pub struct GvisorBackend;
 
+/// Firecracker 后端：microVM，执行模型与容器不同，见 `firecracker.rs`。
+///
+/// 它**不实现** [`SandboxBackend`]：那个 trait 的方法返回值是 docker 参数，
+/// 而 microVM 一个参数都用不上。给它一个空实现只会误导后续维护者。
+pub struct FirecrackerBackend;
+
+/// 选中的后端。
+pub enum Backend {
+    /// 容器运行时（docker / gvisor），执行走 `docker.rs`。
+    Container(Box<dyn SandboxBackend>),
+    /// 微虚拟机，执行走 `firecracker.rs`。
+    MicroVm(FirecrackerBackend),
+}
+
+impl Backend {
+    /// 后端名，写进审计与错误信息里。
+    pub fn name(&self) -> &'static str {
+        match self {
+            Backend::Container(backend) => backend.name(),
+            Backend::MicroVm(_) => FirecrackerBackend.name(),
+        }
+    }
+
+    /// 当前环境能不能跑这个后端（供 `--check` 用）。
+    ///
+    /// 容器后端查 `docker version`；微虚拟机查二进制 + `/dev/kvm` + guest 镜像，
+    /// 因为 microVM 缺任何一样都起不来，而它没有「让 docker 自己报错」这条退路。
+    pub fn ready(&self) -> bool {
+        match self {
+            Backend::Container(backend) => backend.available(),
+            Backend::MicroVm(_) => crate::firecracker::preflight().is_ok(),
+        }
+    }
+
+    /// 执行前的额外检查；错误信息要能直接给运维看。
+    pub fn preflight(&self) -> Result<(), String> {
+        match self {
+            Backend::Container(backend) => backend.preflight(),
+            Backend::MicroVm(_) => crate::firecracker::preflight(),
+        }
+    }
+
+    /// 容器后端才有的「拼 docker 参数」能力。
+    ///
+    /// 微虚拟机返回 `None`——调用方必须先看 [`Backend::is_container`]，
+    /// 不要用 `Option` 兜底成「随手当 docker 跑」。
+    pub fn container(&self) -> Option<&dyn SandboxBackend> {
+        match self {
+            Backend::Container(backend) => Some(backend.as_ref()),
+            Backend::MicroVm(_) => None,
+        }
+    }
+
+    /// 这个后端是不是容器运行时。
+    pub fn is_container(&self) -> bool {
+        matches!(self, Backend::Container(_))
+    }
+}
+
+impl FirecrackerBackend {
+    pub fn name(&self) -> &'static str {
+        "firecracker"
+    }
+}
+
 /// 按请求里的 `sandbox.backend` 选后端。
 ///
 /// 未知后端返回 `None`——协议层已经拦掉了，这里是第二道防线，
 /// 避免「拼参数时才发现后端不认识」。
-pub fn backend_for(spec: &SandboxSpec) -> Option<Box<dyn SandboxBackend>> {
+pub fn backend_for(spec: &SandboxSpec) -> Option<Backend> {
     match spec.backend.as_str() {
-        "docker" => Some(Box::new(DockerBackend)),
-        "gvisor" => Some(Box::new(GvisorBackend)),
+        "docker" => Some(Backend::Container(Box::new(DockerBackend))),
+        "gvisor" => Some(Backend::Container(Box::new(GvisorBackend))),
+        "firecracker" => Some(Backend::MicroVm(FirecrackerBackend)),
         _ => None,
     }
 }
@@ -112,7 +183,7 @@ impl SandboxBackend for GvisorBackend {
 /// 后端可用性检查的结果，用于 `--check` 健康检查输出。
 pub fn check_backend(spec: &SandboxSpec) -> Option<(String, bool)> {
     let backend = backend_for(spec)?;
-    Some((backend.name().to_string(), backend.available()))
+    Some((backend.name().to_string(), backend.ready()))
 }
 
 #[cfg(test)]
@@ -149,15 +220,26 @@ mod tests {
         })
         .expect("docker backend");
         assert_eq!(docker.name(), "docker");
+        assert!(docker.is_container());
 
         let gvisor = backend_for(&SandboxSpec {
             backend: "gvisor".to_string(),
         })
         .expect("gvisor backend");
         assert_eq!(gvisor.name(), "gvisor");
+        assert!(gvisor.is_container());
+
+        let firecracker = backend_for(&SandboxSpec {
+            backend: "firecracker".to_string(),
+        })
+        .expect("firecracker backend");
+        assert_eq!(firecracker.name(), "firecracker");
+        // 微虚拟机不是容器后端：不能拿到 docker 参数
+        assert!(!firecracker.is_container());
+        assert!(firecracker.container().is_none());
 
         assert!(backend_for(&SandboxSpec {
-            backend: "firecracker".to_string()
+            backend: "podman".to_string()
         })
         .is_none());
     }
@@ -198,5 +280,24 @@ mod tests {
         let docker = DockerBackend;
         let joined = docker.build_run_args(&job(), "agent-exec-test").join(" ");
         assert!(!joined.contains("--runtime"), "unexpected runtime: {joined}");
+    }
+
+    #[test]
+    fn container_backends_expose_docker_args_microvm_does_not() {
+        let spec = SandboxSpec {
+            backend: "firecracker".to_string(),
+        };
+        let backend = backend_for(&spec).unwrap();
+        assert!(backend.container().is_none());
+
+        let spec = SandboxSpec {
+            backend: "docker".to_string(),
+        };
+        let backend = backend_for(&spec).unwrap();
+        let args = backend
+            .container()
+            .expect("docker exposes container args")
+            .build_run_args(&job(), "agent-exec-test");
+        assert!(args.contains(&"python:3.12-slim".to_string()));
     }
 }

@@ -31,6 +31,8 @@
 | 上下文占用分解 | ✅ 已实现 | [context-breakdown.md](context-breakdown.md) | `b4b3fb1` |
 | 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | `7324031` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `a5fb73c` |
+| 执行器网络白名单（出口代理实现） | ✅ 已实现 | [executor-network-allowlist.md](executor-network-allowlist.md) | `a5fb73c` + `d74f8c8` |
+| 沙箱后端可切换（Docker / gVisor） | ✅ 已实现（Firecracker 未做） | [executor-sandbox-backends.md](executor-sandbox-backends.md) | `a5fb73c` |
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](workspace-search.md) | `4669682` |

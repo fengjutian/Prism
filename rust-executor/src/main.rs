@@ -15,6 +15,10 @@
 
 mod artifacts;
 mod docker;
+mod firecracker;
+#[cfg(target_os = "linux")]
+mod guest;
+mod hex;
 mod protocol;
 mod sandbox;
 
@@ -42,6 +46,11 @@ impl LogSink for StdoutSink {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // guest 侧入口：同一个二进制被 initramfs 当成 /agent 调用。
+    // 放在最前面，因为它不读 stdin、不解析 ExecutionRequest。
+    if std::env::args().any(|arg| arg == "--guest-agent") {
+        return run_guest_agent();
+    }
     if std::env::args().any(|arg| arg == "--check") {
         return check();
     }
