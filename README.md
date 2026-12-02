@@ -388,10 +388,10 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 | 层 | 选型 | 说明 |
 |---|---|---|
 | 视图 | React 19 + TypeScript | 函数组件 + hooks |
-| 组件库 | [Ant Design 5](https://ant.design/) + `@ant-design/icons` | 表格、表单、Switch、Select、Upload、Drawer 等 |
+| 组件库 | [Base UI](https://base-ui.com/) + 自研 `shared/ui/kit` | 表格、表单、Switch、Select、Upload、Drawer 等统一视觉与交互 |
 | 路由 | [react-router-dom 7](https://reactrouter.com/) | `BrowserRouter`，URL 即视图（`/chat`、`/skills`…） |
 | 状态 | [Zustand 5](https://zustand.docs.pmnd.rs/) | `auth` / `workspace` / `chat` / `ui` 四个 store |
-| 构建 | Vite 8（Rolldown） | antd 为独立 vendor chunk，页面路由级 `lazy()` |
+| 构建 | Vite 8（Rolldown） | 页面路由级 `lazy()`，自研组件层随主包加载 |
 
 设计与实现要点：
 
@@ -400,12 +400,12 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 - **单一身份来源**：`useAuth` 持有 API Key 与 `me`；任何 401 都经 `useUi.handle` → `auth.expire`
   回到 `/login`，不会在各个面板里各写一遍。
 - **路由守卫**：未登录访问受保护路由会跳登录页；登录后按原路径继续。
-- **主题桥**：`theme/AntdProvider.tsx` 把 `style.css` 的设计令牌映射成 antd token，
-  明暗模式由同一个 `data-theme` 驱动，手写样式与组件库共用一套颜色。
-- **窄屏（≤1024px）**：侧栏收进 antd `Drawer`，顶栏保留汉堡按钮；聊天双栏变单栏，
+- **主题**：`style.css` 的 `data-theme` 令牌同时驱动自研组件层与手写样式，
+  明暗模式共用一套颜色。
+- **组件层**：`shared/ui/kit` 基于 Base UI 与原生元素实现，`main.tsx` 用它提供全局 Toast。
+- **窄屏（≤1024px）**：侧栏收进自研 `Drawer`，顶栏保留汉堡按钮；聊天双栏变单栏，
   表格改为横向滚动，不撑破布局。
-- **首屏**：登录页与各路由都是 `lazy()` 分包，antd 单独成 vendor chunk（≈359 kB gzip），
-  业务首屏只有几 kB。
+- **首屏**：登录页与各路由都是 `lazy()` 分包，业务首屏只有几 kB。
 
 界面截图（由 `frontend/e2e/smoke.py` 在 headless 浏览器里实际跑出来后截取）：
 
@@ -1036,7 +1036,7 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
 - 工具产物索引、SHA-256 校验与下载接口
-- React 界面（antd + react-router + Zustand）：20 个视图，含对话、技能、工具与策略、
+- React 界面（Base UI + 自研组件层 + react-router + Zustand）：20 个视图，含对话、技能、工具与策略、
   运行与审计、组织与成员、用量与产物、凭据、团队、编排与代码仓库
 
 ## 重要边界

@@ -417,3 +417,9 @@
 .ui-tabs-tab.is-active::after{bottom:0}
 .ui-list-header{padding:0 0 10px;color:var(--muted);font-size:13px}
 .ui-drawer-extra{margin-inline-start:auto}
+
+.ui-checkbox-group{display:grid;gap:7px;min-width:0}
+.ui-tag-purple{background:#f1ecfb;border-color:#d9ccf2;color:#5b3f9e}
+[data-theme="dark"] .ui-tag-purple{background:#2d2740;border-color:#4d3f73;color:#c8b6f0}
+.ui-field-label{color:var(--ink)}
+.ui-descriptions.is-bordered .ui-description:last-child{border-bottom:0}
