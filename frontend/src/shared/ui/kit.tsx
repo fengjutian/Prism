@@ -660,12 +660,13 @@ function usePortalHost() {
 }
 
 export function Modal({open,title,onCancel,onOk,okText="确定",cancelText="取消",confirmLoading,
-  footer,width=520,closable=true,children,className}:{
+  footer,width=520,closable=true,children,className,maskClosable=true}:{
   open:boolean;title?:ReactNode;onCancel?:()=>void;onOk?:()=>void;okText?:ReactNode;cancelText?:ReactNode;
   confirmLoading?:boolean;footer?:ReactNode|null;width?:number|string;closable?:boolean;
   children?:ReactNode;className?:string;destroyOnHidden?:boolean;maskClosable?:boolean;
 }) {
-  return <BaseDialog.Root open={open} onOpenChange={(next)=>{ if(!next) onCancel?.(); }}>
+  return <BaseDialog.Root open={open} disablePointerDismissal={!maskClosable}
+    onOpenChange={(next)=>{ if(!next) onCancel?.(); }}>
     <BaseDialog.Portal>
       <BaseDialog.Backdrop className="ui-modal-backdrop"/>
       <BaseDialog.Popup className={cx("ui-modal",className)} style={{width}}>

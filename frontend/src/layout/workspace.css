@@ -122,3 +122,8 @@
 .sidebar footer .role-badge{max-width:100%;justify-content:flex-start}
 .sidebar footer .role-badge>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ui-drawer-extra{display:flex;align-items:center;gap:8px}
+
+.drawer-sidebar{display:flex;flex-direction:column;gap:16px;min-height:100%}
+.drawer-sidebar .role-badge{max-width:100%;justify-content:flex-start}
+.drawer-sidebar .role-badge>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer-sidebar footer{margin-top:auto}
