@@ -1,0 +1,34 @@
+.ui-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:38px; padding:6px 12px; border-radius:8px;
+  border:1px solid var(--line); background:var(--surface); color:var(--ink);
+}
+.ui-button:hover:not(:disabled) { background:var(--subtle); }
+.ui-button:disabled { opacity:.5; }
+.ui-button-primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+.ui-button-primary:hover:not(:disabled) { background:var(--accent-hover); }
+.ui-button-link,.ui-button-danger { background:transparent; border-color:transparent; }
+.ui-button-link { color:var(--accent); }
+.ui-button-danger { color:var(--danger); }
+.ui-input {
+  width:100%; min-height:40px; padding:8px 12px; border:1px solid var(--line);
+  border-radius:8px; background:var(--surface); color:var(--ink);
+}
+.ui-table-scroll { overflow:auto; }
+.ui-table { width:100%; min-width:580px; border-collapse:collapse; text-align:start; }
+.ui-table th,.ui-table td { padding:12px; text-align:start; border-bottom:1px solid var(--line); }
+.ui-table th { background:var(--subtle); color:var(--muted); font-size:13px; }
+.ui-table td[colspan] { text-align:center; padding-block:34px; color:var(--muted); }
+.ui-dialog-backdrop { position:fixed; inset:0; z-index:1000; background:#10181570; }
+.ui-dialog-popup {
+  position:fixed; z-index:1001; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(460px,calc(100% - 40px)); max-height:calc(100dvh - 40px); overflow:auto;
+  border:1px solid var(--line); border-radius:14px; background:var(--surface);
+  color:var(--ink); padding:20px; box-shadow:var(--shadow);
+}
+.ui-dialog-popup h2 { margin:0 0 20px; font-size:20px; }
+.ui-dialog-form { display:grid; gap:14px; }
+.ui-dialog-form label { display:grid; gap:6px; }
+.ui-dialog-actions { display:flex; justify-content:flex-end; gap:10px; }
+.knowledge-list-panel { padding:20px; background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0; }
+.knowledge-list-toolbar { display:flex; justify-content:flex-end; margin-bottom:16px; }

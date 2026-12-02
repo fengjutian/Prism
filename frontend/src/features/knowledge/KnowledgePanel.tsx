@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Empty, Input, List, Modal, Space, Table, Tag, Typography, Upload,
+  Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType, UploadProps} from "antd";
 import {UploadOutlined} from "@ant-design/icons";
@@ -9,6 +9,7 @@ import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import {Button as UiButton, Dialog, Input as UiInput, Table as UiTable} from "../../shared/ui/controls";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -196,24 +197,31 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   ];
 
   return <div className="workspace-page">
-    {activeTab==="bases" || !selected ? <Card size="small"
-      extra={canWrite&&<Button type="primary" icon={<Plus className="workspace-tab-icon"/>}
-        onClick={()=>setCreateOpen(true)}>{t("新建知识库")}</Button>}>
-      <Table<KnowledgeBase> size="small" rowKey="id" loading={loading} dataSource={shownBases}
-        pagination={false} scroll={{x:640}} columns={[
-          {title:t("知识库名称"),dataIndex:"name",render:(name:string,base)=>
-            <Button type="link" style={{paddingInline:0}} onClick={()=>{
+    {activeTab==="bases" || !selected ? <section className="knowledge-list-panel">
+      {canWrite&&<div className="knowledge-list-toolbar">
+        <UiButton variant="primary" onClick={()=>setCreateOpen(true)}>
+          <Plus className="workspace-tab-icon" aria-hidden="true"/>{t("新建知识库")}
+        </UiButton>
+      </div>}
+      <UiTable aria-label={t("知识库")} aria-busy={loading}>
+        <thead><tr>{["知识库名称","描述（可选）","块数","嵌入模型","操作"].map((label)=>
+          <th key={label} scope="col">{t(label)}</th>)}</tr></thead>
+        <tbody>
+          {shownBases.map((base)=><tr key={base.id}>
+            <td><UiButton variant="link" onClick={()=>{
               setSelectedId(base.id);
               setActiveTab("documents");
-            }}>{name}</Button>},
-          {title:t("描述（可选）"),dataIndex:"description"},
-          {title:t("块数"),dataIndex:"chunk_count",width:90},
-          {title:t("嵌入模型"),dataIndex:"embedding_model"},
-          {title:t("操作"),key:"actions",width:90,render:(_,base)=><Button type="text" danger size="small"
-            disabled={!canWrite||busy} onClick={()=>void removeBase(base)}>{t("删除")}</Button>},
-        ]}
-        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有知识库。")}/>}}/>
-    </Card> : <Card size="small"
+            }}>{base.name}</UiButton></td>
+            <td>{base.description || "—"}</td>
+            <td>{base.chunk_count}</td>
+            <td>{base.embedding_model}</td>
+            <td><UiButton variant="danger" disabled={!canWrite||busy}
+              onClick={()=>void removeBase(base)}>{t("删除")}</UiButton></td>
+          </tr>)}
+          {!shownBases.length&&<tr><td colSpan={5}>{t(loading?"加载中…":"还没有知识库。")}</td></tr>}
+        </tbody>
+      </UiTable>
+    </section> : <Card size="small"
         title={<Space>
           <Button type="text" aria-label={t("知识库")} icon={<ArrowLeft className="workspace-tab-icon"/>}
             onClick={()=>setActiveTab("bases")}/>
@@ -276,15 +284,23 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
         </> : null}
       </Card>}
-    {canWrite&&<Modal open={createOpen} title={t("新建知识库")}
-      onCancel={()=>setCreateOpen(false)} onOk={()=>void createBase()}
-      okText={t("创建知识库")} confirmLoading={busy} okButtonProps={{disabled:!baseName.trim()}}>
-      <div className="stack">
-        <Input value={baseName} onChange={(event)=>setBaseName(event.target.value)}
-          placeholder={t("知识库名称，例如 运维手册")} aria-label={t("知识库名称")}/>
-        <Input value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}
-          placeholder={t("描述（可选）")} aria-label={t("描述（可选）")}/>
-      </div>
-    </Modal>}
+    {canWrite&&<Dialog open={createOpen} title={t("新建知识库")}
+      onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
+      <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void createBase(); }}>
+        <label>{t("知识库名称")}
+          <UiInput value={baseName} onChange={(event)=>setBaseName(event.target.value)}
+            placeholder={t("知识库名称，例如 运维手册")} required/>
+        </label>
+        <label>{t("描述（可选）")}
+          <UiInput value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}/>
+        </label>
+        <div className="ui-dialog-actions">
+          <UiButton disabled={busy} onClick={()=>setCreateOpen(false)}>{t("取消")}</UiButton>
+          <UiButton type="submit" variant="primary" disabled={busy||!baseName.trim()}>
+            {t("创建知识库")}
+          </UiButton>
+        </div>
+      </form>
+    </Dialog>}
   </div>;
 }

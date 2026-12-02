@@ -1,5 +1,21 @@
 # Roadmap
 
+## 前端组件迁移：移除 Ant Design
+
+目标是移除前端对 Ant Design 的直接依赖。采用 shadcn/ui 的源码自持方式，在
+`frontend/src/shared/ui/` 管理可复用组件和样式。弹窗、菜单、选择器等交互使用
+Base UI 原语，视觉沿用项目主题变量、20px 页面内边距和 Lucide 图标。对话输入继续使用
+Chatscope，JSON 编辑继续使用 Monaco。
+
+- [x] 试点：迁移知识库列表与新建弹窗，建立本地 Table、Button、Input 和 Dialog。
+- [ ] 补齐共享组件：表格加载与空状态、表单反馈、选择器、菜单、标签页、抽屉和确认弹窗。
+- [ ] 分批迁移：先完成知识库详情，再迁移工作区导航、登录和设置，最后迁移各管理页。
+  表格页逐一核对现有筛选、分页、排序和行操作，表单页核对校验与权限行为。
+- [ ] 清理依赖：删除 Ant Design Provider、React 兼容补丁、旧图标导入和失效的
+  `.ant-*` 样式，卸载直接依赖并更新锁文件。
+- [ ] 验收：源码无 `antd` 或 `@ant-design/*` 导入，依赖清单无相关直接依赖，
+  前端构建与测试通过。浏览器复核浅色、深色和窄屏，检查弹窗焦点归还、键盘导航和权限可见性。
+
 ## V0.1 Agent Core
 - ✅ Agent CRUD、Conversation、消息持久化
 - ✅ Model Provider 抽象

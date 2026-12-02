@@ -251,6 +251,7 @@ export const english = new Map<string,string>([
   ["支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB","Supports .txt, .md, .csv, .log, .html, .pdf, .docx and .xlsx. Limit: 5 MB per file."],
   ["文档","Documents"],
   ["块数","Chunks"],
+  ["嵌入模型","Embedding model"],
   ["时间","Time"],
   ["该知识库还没有文档。","No documents in this knowledge base."],
   ["检索","Search"],
