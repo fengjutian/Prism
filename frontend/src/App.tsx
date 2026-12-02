@@ -7,8 +7,10 @@ import {useUi} from "./stores/ui";
 import {useWorkspace} from "./stores/workspace";
 import {useChat} from "./stores/chat";
 import {WorkspaceShell} from "./layout/WorkspaceShell";
+import {TitleBar} from "./desktop/TitleBar";
+import {CommandPalette} from "./desktop/CommandPalette";
 
-const LoginPage=lazy(()=>import("./pages/LoginPage").then((module)=>({default:module.LoginPage})));
+const LoginPage=lazy(()=>import("./pages/DesktopLoginPage").then((module)=>({default:module.DesktopLoginPage})));
 const ChatPage=lazy(()=>import("./pages/ChatPage").then((module)=>({default:module.ChatPage})));
 const SearchPage=lazy(()=>import("./pages/SearchPage").then((module)=>({default:module.SearchPage})));
 const SkillsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.SkillsPage})));
@@ -119,5 +121,13 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return <BrowserRouter><AppRoutes/></BrowserRouter>;
+  return <div className="app-frame">
+    <TitleBar/>
+    <div className="app-content">
+      <BrowserRouter>
+        <AppRoutes/>
+        <CommandPalette/>
+      </BrowserRouter>
+    </div>
+  </div>;
 }

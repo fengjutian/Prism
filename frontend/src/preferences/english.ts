@@ -566,4 +566,12 @@ export const english = new Map<string,string>([
   ["平台没有开放 git 能力（未配置 git_repository_roots）。","Git is not enabled on this platform (git_repository_roots is not configured)."],
   ["工作区是干净的。","The working tree is clean."],
   ["还没有提交记录。","No commits yet."],
+  ["默认模型","Default model"],
+  ["例如 local:deepseek:deepseek-v4-pro","e.g. local:deepseek:deepseek-v4-pro"],
+  ["保存默认模型","Save default model"],
+  ["保存中…","Saving…"],
+  ["新建 Agent 时未指定模型就用它；清空后保存等于取消设置。","Used when a new agent specifies no model; saving an empty value clears the setting."],
+  ["生效中：来自模型目录设置。","Active: set in the model catalog."],
+  ["当前取自环境变量 MODEL_NAME；保存后以这里为准。","Currently taken from MODEL_NAME; once saved, this setting wins."],
+  ["未设置默认模型，新建 Agent 时需要手动填写。","No default model is set; a model must be entered when creating an agent."],
 ]);

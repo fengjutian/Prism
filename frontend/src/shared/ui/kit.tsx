@@ -56,7 +56,7 @@ export function Button({
 /* Input / Field                                                       */
 /* ------------------------------------------------------------------ */
 
-export type InputProps = Omit<ComponentProps<"input">,"size"> & {
+export type InputProps = Omit<ComponentProps<"input">,"size"|"prefix"> & {
   allowClear?: boolean;
   size?: Size;
   prefix?: ReactNode;

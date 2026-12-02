@@ -11,6 +11,8 @@ const presets=[
 ];
 const blank:LocalModelProvider={id:"",name:"",base_url:"",enabled:false,models:[],has_key:false};
 
+type DefaultModelSource="catalog"|"env"|"unset";
+
 export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const {t}=usePreferences();
   const [providers,setProviders]=useState<LocalModelProvider[]>([]);
@@ -21,6 +23,10 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const [busy,setBusy]=useState(false);
   const [tested,setTested]=useState<string[]|null>(null);
   const [editing,setEditing]=useState(false);
+  const [defaultModel,setDefaultModel]=useState("");
+  const [defaultSource,setDefaultSource]=useState<DefaultModelSource>("unset");
+  const [savingDefault,setSavingDefault]=useState(false);
+  const [modelOptions,setModelOptions]=useState<string[]>([]);
 
   useEffect(()=>{
     let stale=false;
@@ -29,6 +35,36 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
       .finally(()=>{if(!stale) setLoading(false);});
     return ()=>{stale=true;};
   },[onError]);
+
+  /** 默认模型与可选模型清单都是可选能力：拿不到只影响填写便利性，不阻塞供应商管理。 */
+  useEffect(()=>{
+    let stale=false;
+    api.defaultModel().then((result)=>{
+      if(stale) return;
+      setDefaultModel(result.model);
+      setDefaultSource(result.source);
+    }).catch(()=>{ /* 读不到就保持空，保存时会给出真实错误 */ });
+    api.enabledModels().then((result)=>{ if(!stale) setModelOptions(result.models); })
+      .catch(()=>{ /* 模型目录不可用时仍可手填模型名 */ });
+    return ()=>{stale=true;};
+  },[]);
+
+  async function saveDefault() {
+    if(savingDefault) return;
+    setSavingDefault(true);
+    try {
+      const result=await api.saveDefaultModel(defaultModel.trim());
+      setDefaultModel(result.model);
+      setDefaultSource(result.source);
+    } catch(error) { onError(error); }
+    finally { setSavingDefault(false); }
+  }
+
+  function defaultModelHint():string {
+    if(defaultSource==="catalog") return t("生效中：来自模型目录设置。");
+    if(defaultSource==="env") return t("当前取自环境变量 MODEL_NAME；保存后以这里为准。");
+    return t("未设置默认模型，新建 Agent 时需要手动填写。");
+  }
 
   function open(provider:LocalModelProvider,existing=false) {
     setDraft(provider);
@@ -63,6 +99,21 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   }
 
   return <>
+    <section className="knowledge-list-panel default-model-panel">
+      <div className="knowledge-list-toolbar">
+        <Input list="default-model-options" value={defaultModel} maxLength={120}
+          aria-label={t("默认模型")} placeholder={t("例如 local:deepseek:deepseek-v4-pro")}
+          onChange={(event)=>setDefaultModel(event.target.value)}/>
+        <datalist id="default-model-options">
+          {modelOptions.map((model)=><option key={model} value={model}/>)}
+        </datalist>
+        <Button variant="primary" disabled={savingDefault} onClick={()=>void saveDefault()}>
+          {savingDefault?t("保存中…"):t("保存默认模型")}
+        </Button>
+      </div>
+      <p className="muted">{t("新建 Agent 时未指定模型就用它；清空后保存等于取消设置。")}</p>
+      <p className="muted" role="status">{defaultModelHint()}</p>
+    </section>
     <section className="knowledge-list-panel" aria-busy={loading}>
       <div className="knowledge-list-toolbar">
         <Button variant="primary" disabled={loading} onClick={()=>open(blank)}>

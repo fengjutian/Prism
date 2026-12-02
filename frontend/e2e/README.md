@@ -1,6 +1,6 @@
 # 前端浏览器冒烟测试
 
-用 Playwright 驱动 headless 浏览器，真实走一遍界面：OIDC 登录页 → 注入 token 进入工作区 → 新建 Agent →
+用 Playwright 驱动 headless 浏览器，真实走一遍界面：用户名密码登录 → 新建 Agent →
 新建会话 → 流式发消息 → 各视图（工具 / 运行 / 组织 / 定时 / 审批 / 记忆 / 知识库 /
 用量 / 产物）→ 窄屏与手机宽度布局 → 错误提示，并保存截图。
 
@@ -25,6 +25,8 @@ DATABASE_URL=sqlite:///./e2e.db \
 MODEL_PROVIDER=mock \
 CORS_ORIGINS=http://localhost:5173 \
 BOOTSTRAP_ADMIN_API_KEY=oak_e2e_admin_key_0001 \
+BOOTSTRAP_ADMIN_USERNAME=admin \
+BOOTSTRAP_ADMIN_PASSWORD=e2e-password-123 \
 python -m uvicorn app.main:app --port 8000
 
 # 2. 构建产物（5173）
@@ -56,7 +58,7 @@ CI 会在独立的 `e2e` job 里重复这套流程（起 mock 后端 + 静态服
 
 ## 覆盖的断言
 
-- 未认证时显示 OIDC 登录入口；e2e 直接注入 token 进入工作区
+- 未认证时显示登录页；用 BOOTSTRAP_ADMIN_* 账号密码登录
 - 新建 Agent（`window.prompt`，由 Playwright 接管对话框）与会话
 - 发送消息、等待流式结束并拿到回答；切换 ask/plan/craft 模式
 - 工具 / 运行 / 组织视图标题正确

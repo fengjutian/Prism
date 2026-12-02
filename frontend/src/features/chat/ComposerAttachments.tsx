@@ -31,7 +31,7 @@ export function ComposerAttachments({files,disabled,supportsImages,onChange,onEr
   const {t,language}=usePreferences();
   const hintId=useId();
   const size=new Intl.NumberFormat(language,{maximumFractionDigits:1});
-  // antd Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
+  // Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
   const picker=useRef<HTMLInputElement>(null);
 
   function addFiles(next:File[]) {

@@ -1,0 +1,55 @@
+/** Thin, browser-safe wrappers around the Tauri runtime. */
+
+export interface NativeClientInfo {
+  name: string;
+  version: string;
+  tauriVersion: string;
+  platform: string;
+  arch: string;
+}
+
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function isMacOS(): boolean {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
+}
+
+async function currentWindow() {
+  if (!isTauri()) return null;
+  const {getCurrentWindow} = await import("@tauri-apps/api/window");
+  return getCurrentWindow();
+}
+
+export async function minimizeWindow(): Promise<void> {
+  await (await currentWindow())?.minimize();
+}
+
+export async function toggleMaximizeWindow(): Promise<void> {
+  await (await currentWindow())?.toggleMaximize();
+}
+
+export async function closeWindow(): Promise<void> {
+  await (await currentWindow())?.close();
+}
+
+export async function isWindowMaximized(): Promise<boolean> {
+  return (await (await currentWindow())?.isMaximized()) ?? false;
+}
+
+export async function onWindowResized(handler: () => void): Promise<() => void> {
+  const win = await currentWindow();
+  if (!win) return () => undefined;
+  return win.onResized(() => handler());
+}
+
+export async function setWindowTitle(title: string): Promise<void> {
+  await (await currentWindow())?.setTitle(title);
+}
+
+export async function loadClientInfo(): Promise<NativeClientInfo | null> {
+  if (!isTauri()) return null;
+  const {invoke} = await import("@tauri-apps/api/core");
+  return invoke<NativeClientInfo>("client_info");
+}

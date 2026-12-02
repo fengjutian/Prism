@@ -54,7 +54,7 @@
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](git-integration.md) | 本次改动 |
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
-| 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
+| 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](ai-gateway.md) | 见文档 §7 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | `6c61a3b` |
@@ -142,7 +142,7 @@
 | V1.0 | **AI 网关**（多上游路由 / 熔断 / 硬配额） | 无 | ✅ 已实现（见 [ai-gateway.md](ai-gateway.md)） |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](team-collaboration.md)） |
-| V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook、私有化部署 | 无 | 部分完成 |
+| V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook（✅ 平台无关层 [webhook-channel.md](webhook-channel.md)）、私有化部署 | 无 | 部分完成：SDK / CLI 与 webhook 已实现；私有化部署未做（仓库无 Helm / 私有化部署脚本，`docker-compose.yml` 只有 backend + frontend 两个开发态服务） |
 
 完整差距清单见 [octop-feature-inventory.md](octop-feature-inventory.md)。
 

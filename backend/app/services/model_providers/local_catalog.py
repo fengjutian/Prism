@@ -14,6 +14,9 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 
 LOCAL_PREFIX = "local:"
+DEFAULT_MODEL_KEY = "default_model"
+# 与 Agent.model 的列宽一致：写进来的默认模型必须能落到这一列。
+MAX_MODEL_CHARS = 120
 
 
 class ProviderInput(BaseModel):
@@ -132,3 +135,69 @@ def provider_key(row: sqlite3.Row) -> str:
 
 def model_alias(provider_id: str, model: str) -> str:
     return f"{LOCAL_PREFIX}{provider_id}:{model}"
+
+
+# ---------------------------------------------------------------------------
+# 新 Agent 的默认模型
+#
+# 存在本地目录库的 `catalog_settings` 里，而不是主库：它和供应商清单是同一份
+# 「这台机器接了什么模型」的配置，读写也都在同一个 SQLite 上，不引入新表迁移。
+# 没设置时回落到环境变量 `MODEL_NAME`，与本次改动前的行为完全一致。
+# ---------------------------------------------------------------------------
+
+
+def configured_default_model() -> str:
+    """目录里保存的默认模型；没设置或目录还没建时返回空串。"""
+    if not database_path().is_file():
+        return ""
+    with closing(_connect()) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'catalog_settings'").fetchone():
+            return ""
+        row = db.execute(
+            "SELECT value FROM catalog_settings WHERE key = ?", (DEFAULT_MODEL_KEY,)
+        ).fetchone()
+        return str(row["value"]).strip() if row else ""
+
+
+def normalize_default_model(value: str) -> str:
+    """空串表示「不设置」（清掉目录里的值，回落到环境变量）。"""
+    model = value.strip()
+    if not model:
+        return ""
+    if len(model) > MAX_MODEL_CHARS or "*" in model or any(char.isspace() for char in model):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "默认模型 ID 无效（不能含空白或 *，最长 120 字符）",
+            status_code=422,
+        )
+    return model
+
+
+def save_default_model(value: str) -> str:
+    model = normalize_default_model(value)
+    with closing(_connect()) as db, db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS catalog_settings ("
+            "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        if model:
+            db.execute(
+                "INSERT INTO catalog_settings VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (DEFAULT_MODEL_KEY, model),
+            )
+        else:
+            db.execute("DELETE FROM catalog_settings WHERE key = ?", (DEFAULT_MODEL_KEY,))
+    return model
+
+
+def effective_default_model() -> str:
+    """新 Agent 未显式指定模型时用的值：目录设置优先，其次环境变量。"""
+    return configured_default_model() or settings.model_name
+
+
+def default_model_source() -> str:
+    """默认模型是从哪来的：`catalog` / `env` / `unset`（都为空，例如 Mock 环境）。"""
+    if configured_default_model():
+        return "catalog"
+    return "env" if settings.model_name else "unset"

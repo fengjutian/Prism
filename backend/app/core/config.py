@@ -76,7 +76,19 @@ class RouteConfig(BaseModel):
 class Settings(BaseSettings):
     app_name: str = "Enterprise Agent Platform"
     database_url: str = "sqlite:///./agent_platform.db"
-    cors_origins: str = "http://localhost:5173"
+    # 5173 is the Vite dev server; the tauri origins are used by the packaged
+    # desktop client (Windows uses http://tauri.localhost, macOS/Linux use the
+    # custom tauri:// scheme).
+    cors_origins: str = (
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://tauri.localhost,"
+        "https://tauri.localhost,"
+        "tauri://localhost"
+    )
+    # 本地开发常用任意端口/主机名（localhost 与 127.0.0.1）。
+    # 生产部署请用 CORS_ORIGINS 明确列出来源。
+    cors_origin_regex: str = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
     model_provider: str = "mock"
     model_base_url: str = "https://api.openai.com/v1"
     model_api_key: str = ""
@@ -110,9 +122,9 @@ class Settings(BaseSettings):
     auth_enabled: bool = True
     # 初始管理员密钥。留空则首次启动自动生成并在日志中打印一次。
     bootstrap_admin_api_key: str = ""
-    # 用户名密码登录的引导管理员。密码留空则不创建（只能用 OIDC / API Key）。
+    # 用户名密码登录的引导管理员。默认 admin/admin；密码留空则不创建。
     bootstrap_admin_username: str = "admin"
-    bootstrap_admin_password: str = ""
+    bootstrap_admin_password: str = "admin"
     # 密码登录会话有效期（小时）。
     password_session_hours: int = 12
     # ---- OIDC / JWT（可选，与 API Key 并存）----

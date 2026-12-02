@@ -1,13 +1,22 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api.deps import require_permission, require_platform_admin
 from app.core.errors import AppError, ErrorCode
-from app.core.security import WRITE_AGENTS, WRITE_KEYS, Principal
+from app.core.security import READ, WRITE_AGENTS, WRITE_KEYS, Principal
 from app.services.model_providers.local_catalog import (
-    ProviderInput, ProviderRead, model_alias, provider_key, public_record, records, save_provider,
+    ProviderInput,
+    ProviderRead,
+    default_model_source,
+    effective_default_model,
+    model_alias,
+    provider_key,
+    public_record,
+    records,
+    save_default_model,
+    save_provider,
 )
 from app.services.model_providers.model_connection import openai_connection
 from app.services.model_providers.model_discovery import discover_connection, discover_models
@@ -19,8 +28,32 @@ class ModelDiscoveryRead(BaseModel):
     models: list[str]
 
 
+class DefaultModelRead(BaseModel):
+    model: str
+    # catalog：页面里设置过；env：来自 MODEL_NAME；unset：两处都为空。
+    source: str
+
+
+class DefaultModelInput(BaseModel):
+    # 空串表示清掉目录里的设置，回落到 MODEL_NAME。
+    model: str = Field(default="", max_length=120)
+
+
 ProviderId = Annotated[str, Path(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 PlatformAdmin = Annotated[Principal, Depends(require_platform_admin)]
+
+
+@router.get("/default", response_model=DefaultModelRead)
+def read_default_model(_principal: Principal = Depends(require_permission(READ))):
+    """新建 Agent 时使用的默认模型（含它来自哪里，便于排查）。"""
+    return DefaultModelRead(model=effective_default_model(), source=default_model_source())
+
+
+@router.put("/default", response_model=DefaultModelRead)
+def update_default_model(payload: DefaultModelInput, _principal: PlatformAdmin):
+    """设置默认模型。传空串等于取消设置，回落到 `MODEL_NAME`。"""
+    save_default_model(payload.model)
+    return DefaultModelRead(model=effective_default_model(), source=default_model_source())
 
 
 @router.get("/providers", response_model=list[ProviderRead])

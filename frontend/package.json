@@ -8,13 +8,17 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "desktop:check": "tauri build --debug --no-bundle"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@chatscope/chat-ui-kit-react": "2.1.1",
     "@chatscope/chat-ui-kit-styles": "1.4.0",
     "@monaco-editor/react": "4.7.0",
+    "@tauri-apps/api": "^2.13.0",
     "lucide-react": "1.86.0",
     "monaco-editor": "0.55.1",
     "react": "19.3.1",
@@ -23,6 +27,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",

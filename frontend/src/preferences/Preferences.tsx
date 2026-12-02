@@ -31,7 +31,7 @@ function initialTheme(): Theme {
 const PreferencesContext = createContext<{
   language: Language;
   theme: Theme;
-  /** 解析后的实际主题，供 antd 等需要具体明暗值的库使用。 */
+  /** 解析后的实际主题，供需要具体明暗值的组件使用。 */
   resolvedTheme: "light" | "dark";
   /** 偏好是否已经落到服务端（没登录或服务端不可用时为 false）。 */
   synced: boolean;

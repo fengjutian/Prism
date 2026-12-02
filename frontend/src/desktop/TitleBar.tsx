@@ -1,0 +1,87 @@
+import {useEffect,useState} from "react";
+import {Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
+import {BrandMark} from "./BrandMark";
+import {useDesktopUi} from "./ui";
+import {useServerStatus} from "./useServerStatus";
+import {closeWindow,isMacOS,isTauri,isWindowMaximized,minimizeWindow,onWindowResized,toggleMaximizeWindow} from "./runtime";
+import {serverHost} from "../client/config";
+import {useAuth} from "../stores/auth";
+import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
+import {usePreferences} from "../preferences/Preferences";
+import "./desktop.css";
+
+/** Native-feeling app chrome. Falls back to a slim web header in Vite dev. */
+export function TitleBar() {
+  const {t}=usePreferences();
+  const token=useAuth((state)=>state.token);
+  const openCommand=useDesktopUi((state)=>state.openCommand);
+  const {status}=useServerStatus();
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [maximized,setMaximized]=useState(false);
+  const desktop=isTauri();
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        if (!useAuth.getState().token) return;
+        event.preventDefault();
+        openCommand();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openCommand]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let cancelled=false;
+    let dispose:(()=>void)|undefined;
+    void (async () => {
+      setMaximized(await isWindowMaximized());
+      dispose=await onWindowResized(async () => {
+        if (!cancelled) setMaximized(await isWindowMaximized());
+      });
+      if (cancelled) dispose?.();
+    })();
+    return () => {
+      cancelled=true;
+      dispose?.();
+    };
+  }, [desktop]);
+
+  const platformClass=isMacOS() ? "is-macos" : "is-windows";
+
+  return <>
+    <header className={`titlebar ${platformClass} ${desktop ? "is-desktop" : "is-web"}`}>
+      <div className="titlebar-brand" data-tauri-drag-region>
+        <BrandMark size={22}/>
+        <span className="titlebar-product">Agent Platform</span>
+        <span className="titlebar-channel">{desktop ? "DESKTOP" : "WEB"}</span>
+      </div>
+      <div className="titlebar-drag" data-tauri-drag-region/>
+      <div className="titlebar-actions">
+        {token && <button type="button" className="titlebar-command"
+          onClick={openCommand} aria-label={t("搜索或跳转")}>
+          <Search size={14} aria-hidden="true"/>
+          <span>{t("搜索或跳转")}</span>
+          <kbd>{isMacOS() ? "⌘" : "Ctrl"} K</kbd>
+        </button>}
+        <button type="button" className="titlebar-server" onClick={()=>setSettingsOpen(true)}
+          title={t("更改服务器")}>
+          <span className={`status-dot is-${status}`} aria-hidden="true"/>
+          <Server size={13} aria-hidden="true"/>
+          <span>{serverHost()}</span>
+        </button>
+        {desktop && <div className="window-controls">
+          <button type="button" className="window-control" aria-label={t("最小化")}
+            onClick={()=>void minimizeWindow()}><Minus size={15}/></button>
+          <button type="button" className="window-control" aria-label={maximized ? t("还原") : t("最大化")}
+            onClick={()=>void toggleMaximizeWindow()}>{maximized ? <Copy size={13}/> : <Maximize2 size={13}/>}</button>
+          <button type="button" className="window-control is-close" aria-label={t("关闭")}
+            onClick={()=>void closeWindow()}><X size={16}/></button>
+        </div>}
+      </div>
+    </header>
+    <ServerSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen}/>
+  </>;
+}

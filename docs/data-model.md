@@ -105,8 +105,25 @@ memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `def
 过滤由 `app/db/tenancy.py` 的 ORM 事件统一施加，不依赖每条查询自觉过滤。
 
 ## 企业化扩展
-AgentVersion、Checkpoint、Secret、CostRecord 等仍未实现。
-（ToolDefinition / PolicyRule / ToolInvocation / AuditLog / Skill / Tenant / Membership /
-ToolArtifact 已落地，见上。）
+
+最初列为「未实现」的几张表都已落地：
+
+| 表 | 用途 |
+|---|---|
+| `AgentVersion` / `AgentRelease` | 配置存档与发布快照（stable / canary，按会话粘性分流） |
+| `Secret` | AES-256-GCM 加密的凭据，工具参数里用 `{{secret:名称}}` 引用 |
+| `RunCost` | 每次运行的金额快照（整数微单位，含当时单价） |
+| `ToolApproval` | HITL 人工审批的挂起与续跑（Checkpoint 复用 `Run.checkpoint`，不单独建表） |
+| `Workflow` / `WorkflowExecution` | 工作流定义与节点级 checkpoint |
+| `Team` / `TeamMember` | 多 Agent 协作的协调者与成员 |
+| `User` / `PasswordSession` / `Preference` | 按人的身份、密码会话与偏好（多把密钥可绑同一个人） |
+| `QuotaLimit` / `QuotaLedger` / `QuotaReservation` | 事前 token 配额（预留 → 结算） |
+
+仍未实现：ABAC（只有三角色 RBAC，没有资源级授权）、按工具调用配额、
+审计哈希链的外部锚定（WORM / 透明日志）。
+
+另外注意：模型供应商清单与新建 Agent 的默认模型**不在这个库里**，
+它们属于机器本地配置，存在 `.local/model-catalog.sqlite3`（见
+[features/model-discovery.md](features/model-discovery.md)）。
 
 多租户表应引入 tenant_id，并通过服务端鉴权与数据库约束双重隔离。PostgreSQL RLS 可作为纵深防御，不能只信任前端传来的 tenant_id。

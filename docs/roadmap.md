@@ -8,7 +8,10 @@
 - [x] 在「组织 → 模型目录」提供本地供应商管理：平台超管可新增、编辑、启停和测试连接，预置 MiniMax、DeepSeek 配置入口。
 - [x] 将供应商地址和模型 ID 持久化在本地后端。密钥加密保存，页面只显示配置状态。
 - [x] Agent 模型选择器与网关使用同一份已启用模型清单。连接测试按指定供应商执行。现有环境变量路由继续服务已有模型。
-- [ ] 在页面设置新 Agent 的默认模型。（偏好设置目前只有语言与主题两项，没有「新建 Agent 预选模型」这一项。）
+- [x] 在页面设置新 Agent 的默认模型：组织 → 模型目录顶部输入框 +「保存默认模型」，
+  `GET /api/v1/models/default`（读 `read`，写平台超管），存本地目录库的 `catalog_settings`，
+  未设置时回落 `MODEL_NAME`；新建 Agent（含模板、人设两条路径）与编辑页预填都读它，
+  见 [features/model-discovery.md](features/model-discovery.md)
 - [ ] 验收：全新本地环境无需 Docker 即可启动，在界面配置两家供应商、测试连接、为 Agent 选择模型，并验证重启后配置保留。
 
 ## 前端组件迁移：移除 Ant Design
@@ -30,7 +33,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
   前端构建与测试通过。浏览器复核浅色、深色和窄屏，检查弹窗焦点归还、键盘导航和权限可见性。
 
 > 静态部分已核过：源码零 `antd` / `@ant-design/*` 导入，`package.json` 与锁文件均无直接依赖，
-> `.ant-*` 样式为 0，`tsc -b` / `vite build` / `vitest run` 全绿（10 个文件 52 个用例）。
+> `.ant-*` 样式为 0，`tsc -b` / `vite build` / `vitest run` 全绿（10 个文件 54 个用例）。
 > 剩下的是浏览器人工复核那一步（浅色 / 深色 / 窄屏、焦点归还、键盘导航、权限可见性），
 > 由 CI 的 Browser smoke 独立会话跑，不要在本地抢桌面。
 
@@ -115,7 +118,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - ✅ 多 Agent 协作（团队 / 任务分发，见
   [features/team-collaboration.md](features/team-collaboration.md)）
 - ✅ SDK / CLI（零依赖 Python SDK + `agent-platform` 命令，见
-  [features/sdk-cli.md](features/sdk-cli.md)）；Webhook、私有化部署待做
+  [features/sdk-cli.md](features/sdk-cli.md)）；Webhook（平台无关层，见
+  [features/webhook-channel.md](features/webhook-channel.md)）已实现；**私有化部署待做**
 - ✅ **AI 网关**：多上游路由（逻辑模型 id → 上游）、请求韧性（重试 / 熔断 / fallback）、
   事前 token 配额（预留 → 结算），见 [features/ai-gateway.md](features/ai-gateway.md)。
   上游配置为空时行为与改造前一致，现有部署零改动

@@ -39,6 +39,7 @@ from app.services.audit import AuditService
 from app.services.chat_attachments import prepare_message_content
 from app.services.conversation_fork import fork_conversation
 from app.services.conversation_modes import normalize_mode
+from app.services.model_providers.local_catalog import effective_default_model
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
@@ -75,7 +76,7 @@ def create_agent(
     assert_skills_exist(db, payload.skill_names)
     assert_secrets_exist(db, payload.secret_names)
     data = payload.model_dump()
-    data["model"] = data["model"] or settings.model_name
+    data["model"] = data["model"] or effective_default_model()
     item = Agent(**data)
     db.add(item)
     db.flush()

@@ -1,6 +1,8 @@
 import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
-const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
+import {getApiBase} from "./client/config";
+
+const BASE = getApiBase();
 const TOKEN_STORAGE = "agentPlatformAccessToken";
 
 export interface BackupImportResult {
@@ -54,7 +56,10 @@ async function describeError(res:Response):Promise<string>{
 
 async function request<T>(path:string, init?:RequestInit):Promise<T>{
  const key = tokenStore.get();
- const res = await fetch(`${BASE}${path}`,{
+ const base=getApiBase();
+ let res:Response;
+ try {
+  res = await fetch(`${base}${path}`,{
   ...init,
   headers:{
    "Content-Type":"application/json",
@@ -62,6 +67,9 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
    ...init?.headers,
   },
  });
+ } catch {
+  throw new ApiError(`无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`,0);
+ }
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(res.status===204) return undefined as T;
  return res.json() as Promise<T>;
@@ -94,7 +102,7 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${BASE}/skill-hub/upload`,{
+  const res = await fetch(`${getApiBase()}/skill-hub/upload`,{
    method:"POST",
    headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
@@ -206,6 +214,10 @@ export const api={
  saveModelProvider:(id:string,data:{name:string;base_url:string;api_key?:string;enabled:boolean;models:string[]})=>
    request<import("./types").LocalModelProvider>(`/models/providers/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(data)}),
  testModelProvider:(id:string)=>request<{models:string[]}>(`/models/providers/${encodeURIComponent(id)}/test`,{method:"POST"}),
+ /** 新建 Agent 的默认模型（`source` 说明它来自目录设置还是 MODEL_NAME）。 */
+ defaultModel:()=>request<{model:string;source:"catalog"|"env"|"unset"}>("/models/default"),
+ saveDefaultModel:(model:string)=>
+  request<{model:string;source:"catalog"|"env"|"unset"}>("/models/default",{method:"PUT",body:JSON.stringify({model})}),
 
  tools:()=>request<Page<Tool>>("/tools"),
  createTool:(data:{name:string;description?:string;input_schema?:Record<string,unknown>;execution_type?:"builtin"|"mcp"|"executor";config?:Record<string,unknown>})=>
@@ -228,7 +240,7 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${BASE}/tools/plugins/market/upload`,{
+  const res = await fetch(`${getApiBase()}/tools/plugins/market/upload`,{
    method:"POST",
    headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
@@ -282,7 +294,7 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${BASE}/mcp/market/upload`,{
+  const res = await fetch(`${getApiBase()}/mcp/market/upload`,{
    method:"POST",
    headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
@@ -385,7 +397,7 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${BASE}/knowledge-bases/${baseId}/documents/upload`,{
+  const res = await fetch(`${getApiBase()}/knowledge-bases/${baseId}/documents/upload`,{
    method:"POST",
    headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
@@ -470,7 +482,7 @@ export const memoryTransferApi = {
 
 async function downloadFile(path:string,filename:string):Promise<void>{
  const key=tokenStore.get();
- const res=await fetch(`${BASE}${path}`,{
+ const res=await fetch(`${getApiBase()}${path}`,{
   headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
@@ -564,7 +576,7 @@ export async function sendMessageStream(
 ):Promise<void>{
  const key = tokenStore.get();
  const attachments=files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
- const res = await fetch(`${BASE}/conversations/${conversationId}/messages/stream`,{
+ const res = await fetch(`${getApiBase()}/conversations/${conversationId}/messages/stream`,{
   method:"POST",
   headers:{"Content-Type":"application/json",...(key ? {Authorization:`Bearer ${key}`} : {})},
   body:JSON.stringify({content,attachments}),

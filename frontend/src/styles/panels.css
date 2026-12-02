@@ -183,7 +183,7 @@
 .upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .upload-box input[type=file]{color:var(--muted);font-size:13px;max-width:100%}
 
-/* antd 页面骨架：替代旧的两栏 .panel-layout */
+/* 页面骨架：替代旧的两栏 .panel-layout */
 .workspace-page{
  padding:var(--workspace-padding);width:100%;
  display:grid;gap:20px;align-content:start;
@@ -288,7 +288,7 @@
 .base-item.active{background:var(--accent-soft)}
 .upload-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
 
-/* 用量：时间序列用 antd Progress 画条，容器限高 */
+/* 用量：时间序列用 Progress 画条，容器限高 */
 .usage-timeline{max-height:240px;overflow:auto}
 .usage-timeline .ui-list-item{padding:3px 0;border:0}
 .usage-timeline .bar-row{width:100%}
@@ -302,7 +302,7 @@
  [data-view="usage"] .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* 迁移自旧 antd 覆盖块、与组件库无关的页面样式 */
+/* 迁移自旧覆盖块、与组件库无关的页面样式 */
 .workspace-main{background:var(--subtle)}
 .model-provider-presets{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:10px 0}
 .model-provider-presets li{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--subtle);font-weight:600}

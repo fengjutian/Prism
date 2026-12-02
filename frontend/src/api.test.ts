@@ -101,3 +101,27 @@ describe("按人存储",()=>{
     expect(url).toContain("/api/v1/admin/tenants/a%20b%2Fc/users");
   });
 });
+
+describe("默认模型",()=>{
+  it("GET /models/default 返回生效值与来源",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({model:"dir-model",source:"catalog"}));
+
+    const result=await api.defaultModel();
+
+    const [url,init]=lastCall();
+    expect(url).toContain("/api/v1/models/default");
+    expect(init.method).toBeUndefined();
+    expect(result).toEqual({model:"dir-model",source:"catalog"});
+  });
+
+  it("PUT 带 {model} 请求体（空串表示取消设置）",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({model:"env-model",source:"env"}));
+
+    await api.saveDefaultModel("");
+
+    const [url,init]=lastCall();
+    expect(url).toContain("/api/v1/models/default");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({model:""});
+  });
+});

@@ -81,7 +81,7 @@ function readTableShape(result:unknown):TableShape|null{
   return {columns:names,rows:body};
 }
 
-/** 表格视图：形状对得上用 antd Table，对不上退回 json。 */
+/** 表格视图：形状对得上用项目自己的 Table，对不上退回 json。 */
 function TableView({result}:{result:unknown}){
   const shape=readTableShape(result);
   if(!shape) return <JsonView result={result}/>;
@@ -96,7 +96,7 @@ function TableView({result}:{result:unknown}){
   return <Table size="small" pagination={false} rowKey="key" columns={columns} dataSource={dataSource}/>;
 }
 
-/** 键值表视图：普通对象用 antd Descriptions，数组等退回 json。 */
+/** 键值表视图：普通对象用项目自己的 Descriptions，数组等退回 json。 */
 function KeyValueView({result}:{result:unknown}){
   if(!isPlainObject(result)) return <JsonView result={result}/>;
   const entries=Object.entries(result);

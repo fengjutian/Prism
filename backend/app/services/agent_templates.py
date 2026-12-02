@@ -41,6 +41,7 @@ import yaml
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent
+from app.services.model_providers.local_catalog import effective_default_model
 from app.services.secrets import assert_secrets_exist
 from app.services.skills import assert_skills_exist
 
@@ -320,7 +321,7 @@ def instantiate_agent(
         name=agent_name[:120],
         description=(description if description is not None else template.description)[:2000],
         system_prompt=prompt,
-        model=model or settings.model_name,
+        model=model or effective_default_model(),
         skill_names=skills,
         secret_names=secrets,
     )

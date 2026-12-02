@@ -68,7 +68,9 @@ npm run dev
 访问 http://localhost:5173，API 文档 http://localhost:8000/docs。
 
 默认 Mock Provider，不需要模型密钥。配置 backend/.env 的 MODEL_PROVIDER、MODEL_BASE_URL、MODEL_API_KEY 可切换到 OpenAI-compatible API；
-MODEL_NAME 是创建 Agent 时未显式指定模型所使用的默认模型。
+MODEL_NAME 是创建 Agent 时未显式指定模型所使用的默认模型——平台超管也可以在
+「组织 → 模型目录」页直接设置它（优先级高于 MODEL_NAME，见
+[docs/features/model-discovery.md](docs/features/model-discovery.md)）。
 
 **多上游**（AI 网关）：配置 `MODEL_PROVIDERS`（上游清单）与 `MODEL_ROUTES`（路由规则）后，
 `Agent.model` 里的逻辑模型 id 会按规则落到具体上游；上游挂了会自动重试、走 fallback、熔断，
@@ -85,7 +87,7 @@ MODEL_NAME 是创建 Agent 时未显式指定模型所使用的默认模型。
  "api_key":"oak_ppvK-CZsptOgJdQuiGs1KGlThQkXbRGtUTnmaLowHz0"}
 ```
 
-把它填到 `backend/.env` 的 `BOOTSTRAP_ADMIN_API_KEY`，用于 curl / CI / 运维脚本；网页登录不再输入 API Key，改用 OIDC 单点登录（见下文）。之后所有 API 请求都要带凭据：
+把它填到 `backend/.env` 的 `BOOTSTRAP_ADMIN_API_KEY`，用于 curl / CI / 运维脚本；网页登录用账号密码或 OIDC 单点登录，都不需要 API Key（见下文）。之后所有 API 请求都要带凭据：
 
 ```bash
 curl -H "Authorization: Bearer $API_KEY" localhost:8000/api/v1/agents
@@ -504,9 +506,10 @@ curl -X PATCH localhost:8000/api/v1/agents/<AGENT_ID> \
 - 只有 admin 能写技能（`write:skills`）；开发者可以引用已有技能。
 - Agent 按**名称**引用技能而不是外键：代价是重命名会断引用，因此写入时校验存在性。
 
-## OIDC / JWT 认证（可选）
+## 账号密码 / OIDC / JWT 认证
 
-除了 API Key，还可以直接接企业 IdP。三项配齐即启用：
+三种凭据并存：API Key（脚本与运维）、账号密码会话（网页）、OIDC JWT（企业 IdP）。
+OIDC 三项配齐即启用：
 
 ```bash
 OIDC_ISSUER=https://idp.example.com
@@ -522,7 +525,27 @@ curl -H "Authorization: Bearer $ACCESS_TOKEN" localhost:8000/api/v1/agents
 
 ### 前端登录
 
-网页端已移除 API Key 输入框，登录页走 OIDC **Authorization Code + PKCE**：
+登录页提供两种方式，网页端没有 API Key 输入框（API Key 只留给脚本与运维自动化）：
+
+**账号密码**（本地账号，不依赖外部 IdP）：
+
+```bash
+curl -X POST localhost:8000/api/v1/auth/password/login \
+  -H 'Content-Type: application/json' -d '{"username":"admin","password":"..."}'
+# => {"access_token":"sess_...","token_type":"bearer","expires_at":"..."}
+```
+
+- 默认会创建平台超管账号 **`admin` / `admin`**（`BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD`）；
+  生产环境务必改成强密码。账号已存在时启动只补平台超管标记，**不会覆盖已修改的密码**。
+- 令牌形如 `sess_...`，只把 SHA-256 摘要存进 `password_sessions`；有效期
+  `PASSWORD_SESSION_HOURS`（默认 12 小时），`POST /api/v1/auth/password/logout` 立即吊销。
+- 密码用 scrypt 慢哈希；用户不存在时也跑一次同样的校验，避免响应时间泄露账号是否存在。
+- 给用户建账号/改密码：`POST /api/v1/users`（可带 `password`）与
+  `POST /api/v1/users/{user_id}/password`，都需要 `write:members`。目前**没有**自助找回密码，
+  只能由管理员重置。
+
+**OIDC 单点登录**（可选，在 `frontend/.env` 配齐后登录页才显示该按钮），走
+Authorization Code + PKCE：
 
 - 在 `frontend/.env` 配 `VITE_OIDC_ISSUER`、`VITE_OIDC_CLIENT_ID`、`VITE_OIDC_SCOPE`；
   需要指定受众时再加 `VITE_OIDC_AUDIENCE`，示例见 `frontend/.env.example`。
@@ -530,18 +553,18 @@ curl -H "Authorization: Bearer $ACCESS_TOKEN" localhost:8000/api/v1/agents
 - 后端仍用 `OIDC_ISSUER` / `OIDC_AUDIENCE` / `OIDC_JWKS_URL` 校验前端拿到的 access token。
 - token 存在 `sessionStorage`，关闭标签页即失效；收到 401 会清除并回到登录页。
 
-- **与 API Key 并存**：凭据带两个点就按 JWT 处理，否则按 API Key 查库
-  （我们的 Key 形如 `oak_xxx`，不含点，两者不会混淆）。
+- **三种凭据并存**：`sess_` 前缀查密码会话表，带两个点的按 JWT 校验，其余按 API Key 查库
+  （我们的 Key 形如 `oak_xxx`，不含点，三者不会混淆）。
 - 只信任 IdP 的 JWKS，本地不存公钥；JWKS 有 TTL 缓存，遇到未知 `kid`
   会**强制刷新一次**再判定失败——IdP 轮换密钥不需要重启服务。
 - 校验 `signature`、`iss`、`aud`、`exp`、`nbf`，`sub/exp/iss/aud` 为必需字段。
 - 角色来自 `OIDC_ROLE_CLAIM`（默认 `role`），只接受 `admin`/`developer`/`viewer`；
   取不到或不认识的值**降级为** `OIDC_DEFAULT_ROLE`（默认 `viewer`），
   避免 IdP 加了个新角色就把所有人挡在门外。
-- `GET /api/v1/me` 会返回 `auth_method`（`api_key` / `oidc` / `none`），便于排查。
+- `GET /api/v1/me` 会返回 `auth_method`（`api_key` / `oidc` / `password` / `none`），便于排查。
 
-> 目前只做了**认证**：`sub` 只用于审计和 Run 归属，还没有组织/租户隔离。
-> 也就是说所有通过认证的身份看到的是同一份数据。
+> 租户归属：OIDC 用户取 `OIDC_TENANT_CLAIM`（默认 `tenant`）claim，密码账号取所属租户，
+> API Key 取密钥自身的租户。数据层强制隔离、跨租户一律 404，见下文「多租户隔离」。
 
 ## 组织与成员
 
@@ -1021,10 +1044,12 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 创建会话、查看消息、发送消息
 - SQLite 持久化 + Alembic 迁移
 - Mock / OpenAI-compatible 模型适配器
+- 模型目录（供应商管理 + 连通性测试 + 默认模型页面设置）
 - 统一错误信封、分页、结构化日志与 request_id/run_id
 - 工具注册表 + JSON Schema 校验 + 服务端策略（deny-by-default）+ 审计
 - Agent Loop 工具调用（轮次上限可配）
 - API Key 认证 + admin/developer/viewer 三角色 RBAC
+- 账号密码登录（scrypt 慢哈希 + 服务端会话令牌，`BOOTSTRAP_ADMIN_PASSWORD` 引导首个管理员）
 - OIDC / JWT 认证（与 API Key 并存，JWKS 验签）
 - 多租户隔离（数据层强制过滤，跨租户 404）
 - 组织与成员（租户生命周期、成员关系覆盖 IdP 角色）

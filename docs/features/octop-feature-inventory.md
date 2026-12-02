@@ -12,13 +12,13 @@
 | 维度 | Octop | 本项目 |
 |---|---|---|
 | 后端 Python 文件 | 657 | 173 |
-| 后端代码行 | ~125,000 | 38,149 |
-| API 路由模块 | 55 | 40 个文件、38 个 router、195 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 69 个 ts/tsx、9,961 行、20 个视图 |
+| 后端代码行 | ~125,000 | 38,246 |
+| API 路由模块 | 55 | 40 个文件、38 个 router、197 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 77 个 ts/tsx、10,782 行、20 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 102 个测试文件、1453 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 103 个测试文件、1463 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 3.3 倍（≈125,000 行 vs 38,149 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 3.3 倍（≈125,000 行 vs 38,246 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -295,3 +295,5 @@
 
 1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
 2. 多渠道网关、语音、本地模型（需要外部服务）
+3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
+4. ABAC（V0.4 只做了 RBAC）、工作流拖拽画布（触发条件见 [workflow-dsl.md](workflow-dsl.md) §7）

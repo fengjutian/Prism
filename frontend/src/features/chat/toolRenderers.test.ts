@@ -32,7 +32,7 @@ async function renderView(props:ViewProps):Promise<HTMLElement>{
 
 beforeAll(()=>{
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
-  // jsdom 没实现 matchMedia，偏好主题和 antd 的响应式观察都要用它。
+  // jsdom 没实现 matchMedia，偏好主题和组件库的响应式观察都要用它。
   if(!window.matchMedia){
     window.matchMedia=((query:string)=>({
       matches:false, media:query, onchange:null,

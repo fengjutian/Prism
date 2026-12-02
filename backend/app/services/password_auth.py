@@ -139,15 +139,13 @@ class PasswordAuthService:
         self._db.flush()
 
     def ensure_bootstrap_admin(self) -> None:
-        """按环境变量创建/更新初始管理员账号。"""
+        """按环境变量创建初始管理员账号。
+
+        默认 admin/admin。账号已存在时只补平台超管标记与 admin membership，
+        **不覆盖已有密码**——否则每次重启都会把用户改过的密码重置回环境变量。
+        """
         password = settings.bootstrap_admin_password
         if not password:
-            return
-        if len(password) < 8:
-            logger.warning(
-                "BOOTSTRAP_ADMIN_PASSWORD 太短，已忽略（至少 8 位）",
-                extra={"fields": {"warning": "weak_bootstrap_password"}},
-            )
             return
 
         token = set_tenant(DEFAULT_TENANT)
@@ -167,7 +165,8 @@ class PasswordAuthService:
                 self._db.add(user)
                 self._db.flush()
             else:
-                user.password_hash = hash_password(password)
+                if not user.password_hash:
+                    user.password_hash = hash_password(password)
                 user.is_platform_admin = True
                 user.display_name = user.display_name or username
 
@@ -184,6 +183,11 @@ class PasswordAuthService:
             else:
                 membership.role = "admin"
             self._db.commit()
+            if password == "admin":
+                logger.warning(
+                    "引导管理员使用默认密码 admin，请登录后尽快修改",
+                    extra={"fields": {"warning": "default_password", "username": subject}},
+                )
             logger.warning(
                 "已按 BOOTSTRAP_ADMIN_PASSWORD 创建/更新初始管理员账号",
                 extra={"fields": {"username": subject}},

@@ -70,6 +70,14 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       skill_names:agent?.skill_names ?? [],
       secret_names:agent?.secret_names ?? [],
     });
+    if(agent) return;
+    // 新建时用平台设置的默认模型预填；拿不到就留空，让人手动填。
+    let stale=false;
+    api.defaultModel().then((result)=>{
+      if(stale||!result.model) return;
+      setDraft((current)=>current.model ? current : {...current,model:result.model});
+    }).catch(()=>{ /* 默认模型是可选能力，失败不阻塞创建 */ });
+    return ()=>{ stale=true; };
   },[agent,open]);
 
   useEffect(()=>{
