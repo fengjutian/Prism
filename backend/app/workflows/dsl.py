@@ -104,9 +104,21 @@ class WorkflowSpec:
         return [edge for edge in self.edges if edge.source == node_id]
 
     def to_dict(self) -> dict[str, Any]:
+        """归一化输出：控制流只留边表。
+
+        `next` / `then` / `else` 已经在 `_build_edges` 里展开成边，如果这里再原样
+        写回，重新 `load()` 就会得到两倍边（糖一条、显式一条），分支会被激活两次。
+        """
         payload: dict[str, Any] = {
             "name": self.name,
-            "nodes": [{"id": node.id, "kind": node.kind, **node.spec} for node in self.nodes],
+            "nodes": [
+                {"id": node.id, "kind": node.kind, **{
+                    key: value
+                    for key, value in node.spec.items()
+                    if key not in ("next", "then", "else")
+                }}
+                for node in self.nodes
+            ],
             "edges": [edge.as_dict() for edge in self.edges],
         }
         if self.output is not None:
@@ -208,8 +220,8 @@ def _validate_node(node: Node) -> None:
     elif node.kind == "branch":
         if not isinstance(node.get("when"), str) or not node.get("when", "").strip():
             raise WorkflowSpecError(f"节点 {node.id} 缺少 when 条件")
-        if node.get("then") is None and node.get("else") is None:
-            raise WorkflowSpecError(f"分支节点 {node.id} 至少要有一条 then / else 出边")
+        # 出边是 then / else 还是显式 edges，两种写法都行；
+        # 「至少一条出边」在 `_validate_edges` 里统一校验（那里已经展开过糖）。
     elif node.kind == "approval":
         if not isinstance(node.get("ask"), str) or not node.get("ask", "").strip():
             raise WorkflowSpecError(f"节点 {node.id} 缺少 ask（审批提示）")
@@ -288,6 +300,9 @@ def _validate_edges(nodes: list[Node], edges: list[Edge]) -> None:
             raise WorkflowSpecError(
                 f"分支节点 {edge.source} 的出边必须写在 then / else 里"
             )
+    for node_id, kind in kinds.items():
+        if kind == "branch" and not any(edge.source == node_id for edge in edges):
+            raise WorkflowSpecError(f"分支节点 {node_id} 至少要有一条 then / else 出边")
 
 
 def _reject_cycles(nodes: list[Node], edges: list[Edge]) -> None:

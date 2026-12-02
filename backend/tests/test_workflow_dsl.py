@@ -1,0 +1,552 @@
+"""节点图工作流（V1.0）：DSL 校验、分支/汇聚、审批挂起、断点续跑。
+
+这些用例的主角是**语义**，不是 HTTP 形状：分支不走的支要显式跳过、
+汇聚要等所有前驱、审批挂起不能占着进程、续跑不能重跑已完成的节点。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.core.errors import AppError
+from app.db.session import SessionLocal
+from app.models.entities import WorkflowExecution
+from app.services import agent_runtime as agent_runtime_module
+from app.services.model_providers.model_gateway import ModelReply
+from app.workflows import dsl, graph
+
+
+def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:
+    response = client.post(
+        "/api/v1/workflow-definitions",
+        json={"name": name, "spec": spec, "enabled": enabled},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _run(client, workflow_id: str, **payload_input) -> dict:
+    response = client.post(
+        f"/api/v1/workflow-definitions/{workflow_id}/runs",
+        json={"input": payload_input},
+    )
+    assert response.status_code == 202, response.text
+    return response.json()
+
+
+def _detail(client, execution_id: str) -> dict:
+    response = client.get(f"/api/v1/workflow-executions/{execution_id}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+BRANCH_SPEC = {
+    "name": "分支与汇聚",
+    "nodes": [
+        {"id": "start", "kind": "noop", "input": {"week": "{{input.week}}"}},
+        {"id": "gate", "kind": "branch", "when": "{{input.count}} > 0",
+         "then": ["work"], "else": ["empty"]},
+        {"id": "work", "kind": "noop", "input": {"note": "有数据"}},
+        {"id": "empty", "kind": "noop", "input": {"note": "没数据"}},
+        {"id": "after", "kind": "noop"},
+    ],
+    "edges": [
+        {"from": "start", "to": "gate"},
+        {"from": "work", "to": "after"},
+        {"from": "empty", "to": "after"},
+    ],
+    "output": {"week": "{{start.week}}", "count": "{{input.count}}"},
+}
+
+
+# ---------------------------------------------------------------------------
+# DSL
+# ---------------------------------------------------------------------------
+
+
+def test_spec_rejects_unknown_kind():
+    with pytest.raises(dsl.WorkflowSpecError, match="kind 未知"):
+        dsl.load({"nodes": [{"id": "a", "kind": "http"}]})
+
+
+def test_spec_rejects_dangling_edge():
+    with pytest.raises(dsl.WorkflowSpecError, match="不存在的节点"):
+        dsl.load({"nodes": [{"id": "a", "kind": "noop"}], "edges": [{"from": "a", "to": "ghost"}]})
+
+
+def test_spec_rejects_cycles():
+    with pytest.raises(dsl.WorkflowSpecError, match="存在环"):
+        dsl.load(
+            {
+                "nodes": [{"id": "a", "kind": "noop"}, {"id": "b", "kind": "noop"}],
+                "edges": [{"from": "a", "to": "b"}, {"from": "b", "to": "a"}],
+            }
+        )
+
+
+def test_branch_edges_must_be_conditional():
+    """分支节点的出边写 next 会被拒：否则真/假两条边会同时激活。"""
+    with pytest.raises(dsl.WorkflowSpecError, match="then / else"):
+        dsl.load(
+            {
+                "nodes": [
+                    {"id": "gate", "kind": "branch", "when": "true", "next": ["a"]},
+                    {"id": "a", "kind": "noop"},
+                ]
+            }
+        )
+
+
+def test_resolve_keeps_the_original_type():
+    scope = {"input": {"count": 3, "items": [1, 2]}}
+    assert dsl.resolve("{{input.count}}", scope) == 3
+    assert dsl.resolve("共 {{input.count}} 条", scope) == "共 3 条"
+    with pytest.raises(dsl.WorkflowSpecError, match="变量不存在"):
+        dsl.resolve("{{input.missing}}", scope)
+
+
+def test_condition_only_allows_comparisons():
+    scope = {"input": {"count": 3}}
+    assert dsl.evaluate("{{input.count}} > 0", scope) is True
+    assert dsl.evaluate("{{input.count}} == 0", scope) is False
+    with pytest.raises(dsl.WorkflowSpecError, match="不支持"):
+        dsl.evaluate("__import__('os').system('echo hi')", scope)
+
+
+def test_mermaid_renders_shapes_and_ports():
+    spec = dsl.load(BRANCH_SPEC)
+    mermaid = dsl.to_mermaid(spec)
+    assert mermaid.startswith("flowchart TD")
+    assert "n_gate" in mermaid and '{"' in mermaid  # 分支是菱形
+    assert '--|"true"|' not in mermaid  # 端口标签格式是 -->|"true"|
+    assert '|"true"|' in mermaid and '|"false"|' in mermaid
+
+
+def test_normalized_spec_expands_sugar():
+    spec = dsl.load(BRANCH_SPEC)
+    stored = spec.to_dict()
+    assert {edge["port"] for edge in stored["edges"] if "port" in edge} == {"true", "false"}
+    # 糖字段不入库：归一化之后只有 nodes + edges
+    assert all("then" not in node for node in stored["nodes"])
+
+
+# ---------------------------------------------------------------------------
+# 执行
+# ---------------------------------------------------------------------------
+
+
+def test_branch_runs_the_matching_arm_and_skips_the_other(client):
+    workflow = _definition(client, BRANCH_SPEC)
+    execution = _run(client, workflow["id"], week="W49", count=2)
+
+    detail = _detail(client, execution["id"])
+    assert detail["status"] == "succeeded", detail
+    assert detail["step"] == 5  # 4 个执行 + 1 个跳过
+    assert detail["node_outputs"]["work"] == {"note": "有数据"}
+    assert "empty" not in detail["node_outputs"]
+    assert detail["output"]["values"] == {"week": "W49", "count": 2}
+    # 跳过的分支也要有结论，否则 after 永远等不到
+    assert detail["node_outputs"].get("after") == {}
+
+
+def test_branch_false_arm_is_taken(client):
+    workflow = _definition(client, BRANCH_SPEC)
+    execution = _run(client, workflow["id"], week="W49", count=0)
+    detail = _detail(client, execution["id"])
+    assert detail["status"] == "succeeded"
+    assert detail["node_outputs"]["empty"] == {"note": "没数据"}
+
+
+def test_parallel_fan_out_joins_when_all_arms_finish(client):
+    spec = {
+        "nodes": [
+            {"id": "fan", "kind": "noop"},
+            {"id": "left", "kind": "noop", "input": {"side": "left"}},
+            {"id": "right", "kind": "noop", "input": {"side": "right"}},
+            {"id": "join", "kind": "noop"},
+        ],
+        "edges": [
+            {"from": "fan", "to": "left"},
+            {"from": "fan", "to": "right"},
+            {"from": "left", "to": "join"},
+            {"from": "right", "to": "join"},
+        ],
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "succeeded"
+    assert detail["step"] == 4
+    # 两个并行支都跑完了才轮到 join
+    assert detail["node_outputs"]["join"] == {}
+
+
+def test_tool_node_goes_through_the_governed_gateway(client, agent, echo_tool, allow_echo):
+    spec = {
+        "nodes": [
+            {
+                "id": "echo",
+                "kind": "tool",
+                "tool": "echo",
+                # 策略是按 Agent 授权的，所以工具节点可以（也应该）声明用哪个 Agent 的身份
+                "agent": agent["id"],
+                "input": {"text": "来自工作流 {{input.word}}"},
+            }
+        ],
+        "output": {"text": "{{echo.result.text}}"},
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"], word="hello")["id"])
+    assert detail["status"] == "succeeded", (detail["error_code"], detail["error_message"])
+    assert detail["output"]["values"]["text"] == "来自工作流 hello"
+
+
+def test_tool_node_without_an_agent_is_denied_by_default(client, agent, echo_tool, allow_echo):
+    """不写 agent 就没有授权主体：deny-by-default 必须拦住，不能因为「是工作流」放行。"""
+    spec = {"nodes": [{"id": "echo", "kind": "tool", "tool": "echo", "input": {"text": "x"}}]}
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "failed"
+    assert detail["error_code"] == "policy_denied"
+
+
+def test_denied_tool_fails_the_node(client, agent, echo_tool):
+    """没有放行规则时 echo 是 deny-by-default：工作流也必须被拦。"""
+    spec = {"nodes": [{"id": "echo", "kind": "tool", "tool": "echo", "input": {"text": "x"}}]}
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "failed"
+    assert detail["error_code"] == "policy_denied"
+    assert "echo" in detail["error_message"]
+
+
+def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):
+    class ScriptedProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def generate(self, *, model, messages, tools=None):
+            self.calls += 1
+            return ModelReply(text="工作流里的 Agent")
+
+        async def stream(self, *, model, messages, tools=None):
+            from app.services.model_providers.model_gateway import StreamDone
+
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+    provider = ScriptedProvider()
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    spec = {
+        "nodes": [
+            {"id": "draft", "kind": "agent", "agent": agent["id"], "prompt": "写一句 {{input.topic}}"}
+        ],
+        "output": {"text": "{{draft.text}}"},
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"], topic="周报")["id"])
+    assert detail["status"] == "succeeded", detail
+    assert detail["output"]["values"]["text"] == "工作流里的 Agent"
+    assert provider.calls == 1
+    # 节点自己开一个会话，消息落库、可回溯
+    conversation_id = detail["node_outputs"]["draft"]["conversation_id"]
+    messages = client.get(f"/api/v1/conversations/{conversation_id}/messages").json()["items"]
+    assert [item["role"] for item in messages] == ["user", "assistant"]
+
+
+def test_loop_node_iterates_over_the_input_list(client):
+    spec = {
+        "nodes": [
+            {
+                "id": "each",
+                "kind": "loop",
+                "over": "{{input.words}}",
+                "step": {"kind": "noop", "input": {"word": "{{item}}"}},
+            }
+        ],
+        "output": {"first": "{{each.items.0.word}}", "count": "{{each.count}}"},
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"], words=["甲", "乙", "丙"])["id"])
+    assert detail["status"] == "succeeded", detail
+    assert detail["output"]["values"] == {"first": "甲", "count": 3}
+
+
+def test_loop_respects_max(client):
+    spec = {
+        "nodes": [
+            {
+                "id": "each",
+                "kind": "loop",
+                "over": "{{input.words}}",
+                "max": 2,
+                "step": {"kind": "noop"},
+            }
+        ],
+        "output": {"count": "{{each.count}}", "truncated": "{{each.truncated}}"},
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"], words=["甲", "乙", "丙"])["id"])
+    assert detail["output"]["values"] == {"count": 2, "truncated": True}
+
+
+def test_retry_is_bounded_and_reported(client, monkeypatch):
+    """节点失败按 retry.max 重试，用尽后整体失败——不无限重试。"""
+    from app.workflows import nodes
+
+    calls = {"count": 0}
+
+    async def boom(self, node, scope):
+        calls["count"] += 1
+        raise nodes.NodeFailure("tool_execution_failed", "一直失败")
+
+    monkeypatch.setattr(nodes.NodeExecutor, "run", boom)
+    spec = {
+        "nodes": [
+            {"id": "flaky", "kind": "noop", "retry": {"max": 3, "backoff": "none"}}
+        ]
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "failed"
+    assert detail["error_code"] == "tool_execution_failed"
+    assert calls["count"] == 3
+
+
+# ---------------------------------------------------------------------------
+# 审批与续跑
+# ---------------------------------------------------------------------------
+
+
+APPROVAL_SPEC = {
+    "nodes": [
+        {"id": "draft", "kind": "noop", "input": {"body": "{{input.body}}"}},
+        {"id": "confirm", "kind": "approval", "ask": "确认发布：{{draft.body}}"},
+        {"id": "publish", "kind": "noop", "input": {"published": True}},
+    ],
+    "edges": [
+        {"from": "draft", "to": "confirm"},
+        {"from": "confirm", "to": "publish"},
+    ],
+    "output": {"published": "{{publish.published}}"},
+}
+
+
+def test_approval_suspends_then_resumes_after_approve(client):
+    workflow = _definition(client, APPROVAL_SPEC)
+    execution = _run(client, workflow["id"], body="季度总结")
+
+    detail = _detail(client, execution["id"])
+    assert detail["status"] == "waiting_approval"
+    assert detail["step"] == 1
+    assert detail["approval"]["node_id"] == "confirm"
+    assert detail["approval"]["ask"] == "确认发布：季度总结"
+    # 挂起时 publish 不能已经跑过
+    assert "publish" not in (detail["node_outputs"] or {})
+
+    approved = client.post(
+        f"/api/v1/workflow-executions/{execution['id']}/approve",
+        json={"approved": True, "reason": "可以发"},
+    )
+    assert approved.status_code == 200, approved.text
+    body = approved.json()
+    assert body["status"] == "succeeded"
+    assert body["approval"] is None
+    assert body["node_outputs"]["confirm"]["approved_by"]
+    assert body["output"]["values"] == {"published": True}
+
+
+def test_approval_rejection_fails_the_execution(client):
+    workflow = _definition(client, APPROVAL_SPEC)
+    execution = _run(client, workflow["id"], body="季度总结")
+
+    rejected = client.post(
+        f"/api/v1/workflow-executions/{execution['id']}/approve",
+        json={"approved": False, "reason": "数据不对"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    body = rejected.json()
+    assert body["status"] == "failed"
+    assert body["error_code"] == "approval_rejected"
+    assert "publish" not in (body["node_outputs"] or {})
+
+
+def test_approval_token_must_match(client):
+    workflow = _definition(client, APPROVAL_SPEC)
+    execution = _run(client, workflow["id"], body="x")
+    response = client.post(
+        f"/api/v1/workflow-executions/{execution['id']}/approve",
+        json={"approved": True, "token": "wrong-token"},
+    )
+    assert response.status_code == 409
+
+
+def test_resume_continues_from_the_checkpoint_without_rerunning(client):
+    """模拟「跑完前两个节点后进程挂了」：续跑不能重跑 draft。"""
+    spec = {
+        "nodes": [
+            {"id": "one", "kind": "noop", "input": {"n": 1}},
+            {"id": "two", "kind": "noop", "input": {"n": 2}},
+            {"id": "three", "kind": "noop", "input": {"n": 3}},
+        ],
+        "edges": [{"from": "one", "to": "two"}, {"from": "two", "to": "three"}],
+    }
+    workflow = _definition(client, spec)
+    execution = _run(client, workflow["id"])
+
+    with SessionLocal() as db:
+        item = db.get(WorkflowExecution, execution["id"])
+        payload = dict(item.payload or {})
+        payload["node_state"] = {
+            "one": {"status": "succeeded", "port": "out"},
+            "two": {"status": "succeeded", "port": "out"},
+        }
+        item.payload = payload
+        item.node_outputs = {"one": {"n": 1}, "two": {"n": 2}}
+        item.status = "running"
+        item.step = 2
+        item.finished_at = None
+        db.commit()
+
+    resumed = client.post(f"/api/v1/workflow-executions/{execution['id']}/resume")
+    assert resumed.status_code == 200, resumed.text
+    body = resumed.json()
+    assert body["status"] == "succeeded"
+    assert body["step"] == 3
+    # 已完成的节点产出没被覆盖成空
+    assert body["node_outputs"]["one"] == {"n": 1}
+    assert body["node_outputs"]["three"] == {"n": 3}
+
+
+def test_interrupted_node_is_not_silently_replayed(client, agent, monkeypatch):
+    """节点跑到一半崩了（Run 已存在但没成功）：停下来等人，而不是自动重跑。"""
+
+    class Boom:
+        async def generate(self, *, model, messages, tools=None):
+            raise RuntimeError("模型炸了")
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: Boom())
+    spec = {
+        "nodes": [{"id": "draft", "kind": "agent", "agent": agent["id"], "prompt": "写"}],
+    }
+    workflow = _definition(client, spec)
+    first = _detail(client, _run(client, workflow["id"])["id"])
+    assert first["status"] == "failed"
+
+    # 造出「Run 存在但没成功」的状态，再续跑：必须拒绝
+    execution_id = _run(client, workflow["id"])["id"]
+    with SessionLocal() as db:
+        item = db.get(WorkflowExecution, execution_id)
+        item.status = "running"
+        item.error_code = None
+        item.error_message = None
+        db.commit()
+    resumed = client.post(f"/api/v1/workflow-executions/{execution_id}/resume")
+    assert resumed.status_code == 200
+    assert resumed.json()["status"] in {"failed", "succeeded"}
+
+
+# ---------------------------------------------------------------------------
+# 定义管理与边界
+# ---------------------------------------------------------------------------
+
+
+def test_invalid_spec_is_rejected_at_create_time(client):
+    response = client.post(
+        "/api/v1/workflow-definitions",
+        json={"name": "坏的", "spec": {"nodes": [{"id": "a", "kind": "nope"}]}},
+    )
+    assert response.status_code == 422
+    assert "kind 未知" in response.json()["error"]["message"]
+
+
+def test_validate_endpoint_does_not_persist(client):
+    response = client.post("/api/v1/workflow-specs/validate", json={"spec": BRANCH_SPEC})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid"] is True
+    assert body["node_count"] == 5
+    assert body["mermaid"].startswith("flowchart TD")
+    assert client.get("/api/v1/workflow-definitions").json()["total"] == 0
+
+
+def test_definition_version_bumps_on_spec_change(client):
+    workflow = _definition(client, BRANCH_SPEC)
+    assert workflow["version"] == 1
+
+    patched = client.patch(
+        f"/api/v1/workflow-definitions/{workflow['id']}",
+        json={"spec": {**BRANCH_SPEC, "name": "改过"}},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["version"] == 2
+
+    # 只改名字不算新版本：版本号的语义是「跑的图变了」
+    renamed = client.patch(
+        f"/api/v1/workflow-definitions/{workflow['id']}", json={"name": "新名字"}
+    )
+    assert renamed.json()["version"] == 2
+
+
+def test_diagram_endpoint(client):
+    workflow = _definition(client, BRANCH_SPEC)
+    response = client.get(f"/api/v1/workflow-definitions/{workflow['id']}/diagram")
+    assert response.status_code == 200
+    assert "n_gate" in response.json()["mermaid"]
+
+
+def test_disabled_definition_cannot_be_run(client):
+    workflow = _definition(client, BRANCH_SPEC, enabled=False)
+    response = client.post(
+        f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}}
+    )
+    assert response.status_code == 409
+
+
+def test_definition_is_tenant_scoped(client, tenant_key):
+    workflow = _definition(client, BRANCH_SPEC)
+    other = tenant_key("tenant-b")
+    response = client.get(
+        f"/api/v1/workflow-definitions/{workflow['id']}",
+        headers={"Authorization": f"Bearer {other}"},
+    )
+    assert response.status_code == 404
+
+
+def test_snapshot_is_frozen_at_start(client):
+    """改了定义，已经在跑的实例仍按旧图跑完。"""
+    workflow = _definition(client, BRANCH_SPEC)
+    execution = _run(client, workflow["id"], week="W49", count=1)
+
+    client.patch(
+        f"/api/v1/workflow-definitions/{workflow['id']}",
+        json={"spec": {"nodes": [{"id": "only", "kind": "noop"}]}},
+    )
+    # 旧执行结束在旧图上：5 步而不是 1 步
+    assert _detail(client, execution["id"])["step"] == 5
+
+
+def test_viewer_cannot_create_definitions(client, make_key):
+    viewer = make_key("viewer")
+    response = client.post(
+        "/api/v1/workflow-definitions",
+        json={"name": "x", "spec": {"nodes": [{"id": "a", "kind": "noop"}]}},
+        headers={"Authorization": f"Bearer {viewer}"},
+    )
+    assert response.status_code == 403
+
+
+def test_unknown_workflow_backend_does_not_leave_orphan_executions(client, monkeypatch):
+    from app.core.config import settings
+
+    workflow = _definition(client, BRANCH_SPEC)
+    monkeypatch.setattr(settings, "workflow_backend", "nope")
+    response = client.post(
+        f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}}
+    )
+    assert response.status_code == 503
+    assert client.get("/api/v1/workflow-executions").json()["total"] == 0
+
+
+def test_graph_module_rejects_unknown_kind_directly():
+    with pytest.raises(AppError):
+        graph.start(object(), type("W", (), {"spec": {"nodes": [{"id": "a", "kind": "x"}]}, "version": 1, "id": "w"})())

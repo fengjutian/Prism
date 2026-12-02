@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import secrets
 import time
@@ -339,12 +340,18 @@ def _session():
 
 
 def _node_state(execution: WorkflowExecution) -> dict[str, Any]:
+    """取一份**拷贝**。
+
+    JSON 列没有变更追踪，如果直接把 `payload["node_state"]` 的引用交给调用方，
+    后面 `state[node] = ...` 就是在原地改已经写进 payload 的那个 dict——
+    SQLAlchemy 拿不到变更，节点进度会静默丢失（表现为执行永远停在第一步）。
+    """
     state = (execution.payload or {}).get("node_state")
-    return dict(state) if isinstance(state, dict) else {}
+    return copy.deepcopy(state) if isinstance(state, dict) else {}
 
 
 def _store_state(execution: WorkflowExecution, state: dict[str, Any]) -> None:
-    execution.payload = {**(execution.payload or {}), "node_state": state}
+    execution.payload = {**(execution.payload or {}), "node_state": copy.deepcopy(state)}
 
 
 def _bump_step(execution: WorkflowExecution, state: dict[str, Any]) -> None:
