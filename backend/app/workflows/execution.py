@@ -55,6 +55,7 @@ from app.models.entities import Conversation, Message, Run, WorkflowExecution, n
 logger = logging.getLogger(__name__)
 
 KIND_AGENT_RUN = "agent_run"
+KIND_WORKFLOW_RUN = "workflow_run"
 
 STATUS_PENDING = "pending"
 STATUS_RUNNING = "running"
@@ -216,6 +217,12 @@ def advance(execution_id: str) -> dict[str, Any]:
         execution = _load(session, execution_id)
         if execution.status in TERMINAL:
             return {"status": execution.status, "step": execution.step}
+        if execution.kind == KIND_WORKFLOW_RUN:
+            # 节点图有自己的提交节奏（一个节点一次提交），交给 graph 推进
+            from app.workflows import graph
+
+            session.rollback()
+            return graph.advance(execution_id)
 
         execution.attempts = (execution.attempts or 0) + 1
         execution.started_at = execution.started_at or now_utc()
@@ -242,6 +249,13 @@ def advance(execution_id: str) -> dict[str, Any]:
 
 def run_to_completion(execution_id: str, *, max_steps: int = 8) -> dict[str, Any]:
     """进程内后端：一步步跑到底（每一步独立提交，中途崩溃可续跑）。"""
+    with SessionLocal() as session:
+        execution = _load(session, execution_id)
+        if execution.kind == KIND_WORKFLOW_RUN:
+            from app.workflows import graph
+
+            return graph.run_to_completion(execution_id)
+
     result: dict[str, Any] = {"status": STATUS_PENDING, "step": 0}
     for _ in range(max_steps):
         result = advance(execution_id)

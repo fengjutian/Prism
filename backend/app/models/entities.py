@@ -161,6 +161,30 @@ class Conversation(TenantScoped):
         back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
     )
 
+class Workflow(TenantScoped):
+    """工作流定义（V1.0）：一份可校验、可版本化的节点图。
+
+    与 `WorkflowExecution` 的分工：这张表存**声明**（做什么），
+    `workflow_executions.payload.spec` 存**快照**（这次跑的到底是哪一版）。
+    改了定义不会影响在跑的实例——这是排查「昨天还好好的」的前提。
+    """
+
+    __tablename__ = "workflows"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # DSL 原文：nodes / edges / output。校验失败的定义不允许落库。
+    spec: Mapped[dict] = mapped_column(JSON, default=dict)
+    # 每次更新 +1。执行记录靠这个字段指认「跑的是第几版」。
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
 class WorkflowExecution(TenantScoped):
     """一次持久化工作流执行（V0.4）。
 
@@ -169,17 +193,27 @@ class WorkflowExecution(TenantScoped):
 
     **不记录模型消息**：真正的会话/消息仍在 `messages` 表里，这里只记
     「走到哪一步、输入是什么、输出是什么」。工作流是编排层，不是数据层。
+
+    两种 `kind` 共用这张表：
+
+    - `agent_run`：线性三步（prepare / respond / finish），见 `workflows/execution.py`；
+    - `workflow_run`：节点图，进度在 `current_node` + `node_outputs`，
+      见 `workflows/graph.py`。
     """
 
     __tablename__ = "workflow_executions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    # 目前只有 agent_run；以后可以有 cron_run / team_run
+    # agent_run（线性）/ workflow_run（节点图）
     kind: Mapped[str] = mapped_column(String(40), nullable=False, default="agent_run")
-    # pending | running | succeeded | failed
+    # pending | running | waiting_approval | succeeded | failed
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
-    # 已完成的步数（0..len(STEPS)），续跑从这一步开始
+    # 已完成的步数：线性流程是 0..len(STEPS)，节点图是已完成（含跳过）的节点数
     step: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # workflow_run 专用：定义 id、正在执行的节点、每个节点的产出。
+    workflow_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    current_node: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    node_outputs: Mapped[dict] = mapped_column(JSON, default=dict)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     output: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
