@@ -56,11 +56,21 @@ def require_vision_model(model: str, provider_id: str | None = None) -> None:
 
     `provider_id` 给了就按该上游判断（网关知道路由结果）；
     没给就沿用全局判断（今天的行为）。
+
+    **兼容路径要特别小心**：`provider_id` 指向的是「用旧配置合成」的上游时，
+    仍然按全局配置判断——那条路径的行为必须与今天逐字节一致
+    （测试会改 `settings.model_provider` 与能力标记）。
     """
+    supported: bool
     if provider_id:
         from app.services.model_providers.registry import get_registry
 
-        supported = get_registry().supports_vision(model, provider_id)
+        registry = get_registry()
+        spec = registry.provider_spec(provider_id)
+        if spec is not None and not spec.legacy:
+            supported = registry.supports_vision(model, provider_id)
+        else:
+            supported = settings.supports_image_input(model)
     else:
         supported = settings.supports_image_input(model)
     if not supported:

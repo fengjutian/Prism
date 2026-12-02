@@ -335,17 +335,56 @@ def build_registry(
 
 
 _registry: ProviderRegistry | None = None
+_registry_signature: tuple[Any, ...] | None = None
+
+
+def _settings_signature() -> tuple[Any, ...]:
+    """配置的指纹。变了就重建注册表（测试会改配置）。"""
+    providers = tuple(
+        sorted(
+            (
+                provider_id,
+                config.kind,
+                config.base_url,
+                config.api_key,
+                config.timeout_seconds,
+                config.model,
+            )
+            for provider_id, config in settings.model_providers.items()
+        )
+    )
+    routes = tuple(
+        (
+            item.match,
+            item.provider,
+            item.model,
+            tuple((fb.provider, fb.model) for fb in item.fallbacks),
+        )
+        for item in settings.model_routes
+    )
+    legacy = (
+        settings.model_provider,
+        settings.model_base_url,
+        settings.model_api_key,
+        settings.ollama_base_url,
+        settings.ollama_model,
+        settings.model_timeout_seconds,
+    )
+    return (providers, routes, legacy)
 
 
 def get_registry() -> ProviderRegistry:
-    """进程级注册表。配置在启动后不会变，所以缓存一份。"""
-    global _registry
-    if _registry is None:
+    """进程级注册表。配置变了会自动重建。"""
+    global _registry, _registry_signature
+    signature = _settings_signature()
+    if _registry is None or _registry_signature != signature:
         _registry = build_registry()
+        _registry_signature = signature
     return _registry
 
 
 def reset_registry() -> None:
     """测试用：丢掉缓存的注册表，下次访问按当前配置重建。"""
-    global _registry
+    global _registry, _registry_signature
     _registry = None
+    _registry_signature = None

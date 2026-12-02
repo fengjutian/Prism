@@ -78,7 +78,7 @@ output:
 
 | kind | 做什么 | 出边 |
 |---|---|---|
-| `agent` | 调 `AgentRuntime`，自己开一个会话 | 默认 |
+| `agent` | 调 `AgentRuntime`；`session: shared` 时同执行内共用一条会话 | 默认 |
 | `tool` | 调 `ToolGateway`（注册→Schema→Policy→审计） | 默认 |
 | `branch` | 求值 `when` | `then` / `else`（端口 true / false） |
 | `loop` | 对内联 `step` 迭代 `over` / `times` | 默认 |
@@ -88,6 +88,12 @@ output:
 **并行与汇聚不设专门节点**：一个节点出两条边就是并行，一个节点进两条边就是等全部前驱。
 少一种节点，少一类「并行节点的 join 语义和边语义打架」的 bug。
 `loop` 也因此不做回边——它是节点内部的迭代，图始终是无环的，校验期就能拒掉环。
+
+**会话归属是一条显式选择**：默认每个 `agent` 节点独立开会话，节点之间只能靠
+`{{node.text}}` 传字符串；写「草稿 → 批评 → 改写」这类流程时，第二轮看不到第一轮
+的对话，模型也就没有「我刚写过什么」的上下文。所以 `agent` 支持 `session: shared`，
+让同一次执行里的 Agent 节点接着说。**但不同 Agent 不共用**：会话绑定 `agent_id`，
+复用别人的会话会让运行时按错误的 Agent 拼上下文，因此 agent 变了就重开一条。
 
 ## 4. 执行：一个节点，一次提交
 
@@ -150,6 +156,37 @@ output:
 前端：`frontend/src/features/workflows/WorkflowsPanel.tsx`，定义用 JSON 文本编辑、
 图用 mermaid 只读渲染、执行详情里批准/拒绝/续跑。
 
+### 6.1 不用画布怎么用：CLI 是主路径
+
+既然不为「不懂 schema 的人」做编辑器，命令行就必须顺手。`spec` 可以是 JSON 对象，
+也可以是 JSON / YAML **文本**——解析与校验只有服务端一份实现，客户端不为输入格式装库。
+
+```bash
+# 定义：写文件、校验、保存
+agent-platform workflow validate --file weekly.yaml          # nodes=5 edges=4
+agent-platform workflow create --name 周报生成 --file weekly.yaml
+agent-platform workflow list
+agent-platform workflow diagram <workflow_id>                 # 输出 mermaid
+
+# 运行：可等结果，也可只拿 id
+agent-platform workflow run <workflow_id> --input '{"week":"W49"}'
+agent-platform workflow run <workflow_id> --file input.json --wait --timeout 300
+
+# 执行：列表 / 详情 / 续跑 / 审批
+agent-platform workflow executions --status waiting_approval
+agent-platform workflow status <execution_id>
+agent-platform workflow approve <execution_id> --reason "可以发"
+agent-platform workflow approve <execution_id> --reject --reason "数据不对"
+agent-platform workflow resume <execution_id>
+```
+
+`workflow run --wait` 在 `failed` 时返回退出码 1，脚本里可以直接
+`if ! agent-platform workflow run ... --wait; then ...`。
+
+Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflow` /
+`list_workflow_executions` / `approve_workflow_execution`（见
+[sdk-cli.md](sdk-cli.md)）。
+
 ## 7. 边界（明确不做）
 
 1. **不做拖拽画布。** 触发条件：出现非开发者要自己编排，或单流程节点数常态超过 10 个，
@@ -162,14 +199,18 @@ output:
 5. **表达式不做图灵完备。** 只允许比较、布尔与四则运算；不放行函数调用与属性访问，
    否则工作流变成脚本，审计与重试都无从谈起。
 
-## 8. 验收（`backend/tests/test_workflow_dsl.py`，33 条）
+## 8. 验收（`backend/tests/test_workflow_dsl.py` 36 条 + `test_sdk_cli.py` 里 8 条工作流用例）
 
 - 分支：走 `then` 时 `else` 支被记为跳过，下游汇聚照常跑（真值/假值各一条）；
 - 并行：一出两进，两支都完成后汇聚节点才跑；
+- 会话：`session: shared` 的两个节点落在同一条会话、第二次调用能看到第一次的上下文；
+  默认各自开会话；`session` 取别的值在 422 阶段就被拒；
 - 审批：跑完前置节点后停在 `waiting_approval`，`publish` 未执行；批准后从审批节点继续，
   拒绝则整条执行 `failed / approval_rejected`，token 不匹配 409；
 - 续跑：把 `node_state` 拨回两步前，续跑只补后两步，已完成节点的产出不变；
 - 治理：未授权的工具节点 `policy_denied`；`node_interrupted` 不自动重放；
 - 定义：环 / 未知 kind / 悬空边 / 分支裸 `next` 均 422；`version` 只在 spec 变化时 +1；
   已开跑的实例按冻结快照跑完；
-- 边界：停用的定义不能发起运行；跨租户 404；viewer 不能建定义；后端配置错误不留孤儿执行记录。
+- 边界：停用的定义不能发起运行；跨租户 404；viewer 不能建定义；后端配置错误不留孤儿执行记录；
+- CLI：`validate` / `create --file` / `run --wait`（失败退出码 1）/ `approve --reject` /
+  `diagram` 的输出与参数传递；`--input` 不是合法 JSON 时退出码 2。

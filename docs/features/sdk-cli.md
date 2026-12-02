@@ -58,11 +58,24 @@ agent-platform usage overview --days 7
 agent-platform secrets list
 agent-platform secrets put GITHUB_TOKEN        # 值从 stdin 读，避免进 shell 历史
 agent-platform secrets rm <secret_id>
+
+# 工作流（V1.0）：DSL 文本直接提交，JSON / YAML 都由服务端解析
+agent-platform workflow list
+agent-platform workflow validate --file weekly.yaml
+agent-platform workflow create --name 周报生成 --file weekly.yaml
+agent-platform workflow diagram <workflow_id>
+agent-platform workflow run <workflow_id> --input '{"week":"W49"}' --wait
+agent-platform workflow executions --status waiting_approval
+agent-platform workflow approve <execution_id> --reason "可以发"
+agent-platform workflow resume <execution_id>
 ```
 
-- 默认输出 JSON（`jq` 友好）；`agents list` / `runs list` / `secrets list` 输出表格；
+- 默认输出 JSON（`jq` 友好）；`agents list` / `runs list` / `secrets list` /
+  `workflow list` / `workflow executions` 输出表格；
 - 退出码：`0` 成功、`1` 服务端错误、`2` 参数/输入错误——脚本里能直接分支；
-- 凭据只从环境变量或 `--api-key` 来，不读写任何配置文件。
+  `workflow run --wait` 在执行为 `failed` 时也返回 `1`；
+- 凭据只从环境变量或 `--api-key` 来，不读写任何配置文件；
+- `--file -` 从 stdin 读，方便 `cat weekly.yaml | agent-platform workflow create ...`。
 
 ### 2.5 安装
 

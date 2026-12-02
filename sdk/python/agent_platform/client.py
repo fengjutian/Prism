@@ -9,8 +9,9 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
 
@@ -242,7 +243,7 @@ def _as_spec(spec: dict[str, Any] | str) -> dict[str, Any] | str:
     不在 SDK 里解析：解析只有服务端一份实现，客户端不必为一个输入格式装 YAML 库，
     也不会出现「SDK 认为合法、服务端认为不合法」的两套校验。
     """
-    if isinstance(spec, (dict, str)):
+    if isinstance(spec, dict | str):
         return spec
     raise ValueError("spec 必须是对象，或 JSON / YAML 文本")
 

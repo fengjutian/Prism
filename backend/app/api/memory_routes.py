@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import Response
@@ -27,6 +28,8 @@ from app.services.memory_portability import (
     import_memories,
 )
 from app.services.model_providers.model_gateway import get_model_provider
+from app.services.model_providers.gateway import Gateway
+from app.services.quota import QuotaScope
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -218,10 +221,21 @@ async def distill(
         raise AppError(ErrorCode.VALIDATION_ERROR, "会话内容太少，无法提炼", status_code=422)
 
     transcript = "\n".join(f"{item.role}：{item.content}" for item in messages)
-    provider = get_model_provider()
+    # 提炼也是一次模型调用，必须走网关：
+    # 否则它就是一条绕过配额的暗路（既不产生 Run，也不在用量报表里）。
+    # 它没有 Run，所以用一次性的 run_id；网关会在调用结束时立即结算。
+    gateway = Gateway(
+        scope=QuotaScope(
+            key_id=principal.key_id,
+            agent_id=agent.id,
+            tenant_id=principal.tenant_id,
+        ),
+        run_id=f"distill_{uuid4().hex}",
+        default_provider_factory=lambda: get_model_provider(),
+    )
     try:
         extracted = await distill_conversation(
-            provider,
+            gateway,
             model=agent.model,
             transcript=transcript,
             limit=settings.memory_distill_limit,

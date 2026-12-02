@@ -325,8 +325,8 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
 再塞定义进去只能靠注册顺序决定命中哪张表。
 
 - `POST /workflow-definitions`：body `{ "name", "description"?, "spec", "enabled"? }`。
-  `spec` 是 DSL（`nodes` / `edges` / `output`，也可传 JSON 字符串或 YAML）。
-  校验失败返回 **422**，`details` 里带原因；创建即返回 **201**。
+  `spec` 是 DSL，可以是对象，也可以是 JSON / YAML **文本**（服务端统一解析，
+  客户端不必为输入格式装库）。校验失败返回 **422**，`details` 里带原因；创建返回 **201**。
 - `GET /workflow-definitions`（分页，`enabled` 可选过滤）/ `GET|PATCH|DELETE /workflow-definitions/{id}`。
   只有改 `spec` 会让 `version` +1——版本号的语义是「跑的图变了」。
 - `POST /workflow-specs/validate`：body `{ "spec" }`，只校验不落库，

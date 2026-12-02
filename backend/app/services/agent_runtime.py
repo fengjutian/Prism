@@ -54,6 +54,7 @@ from app.services.model_providers.model_gateway import (
     get_model_provider,
 )
 from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.registry import get_registry
 from app.services.policy import PolicyEngine
 from app.services.quota import QuotaScope, estimate_tokens
 from app.services.run_stream import get_run_hub
@@ -96,6 +97,19 @@ def budget_exhausted_message(limit: int) -> str:
         "（本次运行的 token 预算已用尽，已停止继续调用工具。"
         f"预算上限为 {limit} token，请缩小任务范围后重试。）"
     )
+
+
+def resolved_provider_id(model: str) -> str | None:
+    """这个逻辑模型会打到哪个上游（按路由规则）。
+
+    视觉能力要按**实际上游**判断：能力标记允许按 "上游/模型" 配置，
+    同一个逻辑 id 在两个上游上能力不同时，只有知道打到谁才判得准。
+    """
+    try:
+        route = get_registry().route_for(model)
+    except Exception:  # noqa: BLE001 - 路由坏了不该挡住普通对话
+        return None
+    return route.provider if route is not None else None
 
 
 @dataclass
@@ -481,7 +495,7 @@ class AgentRuntime:
         release = agent_releases.resolve_release(db, agent.id, conversation.id)
         effective = agent_releases.effective_agent(agent, release)
         if image_urls:
-            require_vision_model(effective.model)
+            require_vision_model(effective.model, resolved_provider_id(effective.model))
 
         run_id = run_id_var.get() or f"run_{uuid4().hex}"
         key_id = principal_key_id_var.get()
@@ -564,7 +578,9 @@ class AgentRuntime:
             if m.role in {"user", "assistant"}
         ]
 
-        summary = await self._ensure_summary(db, conversation, agent, history, system_prompt)
+        summary = await self._ensure_summary(
+            db, conversation, agent, history, system_prompt, run_id=run_id
+        )
         context_parts["summary"] = len(summary) if summary else 0
         context = build_messages(
             system_prompt, history, settings.context_max_chars, summary=summary
@@ -962,6 +978,8 @@ class AgentRuntime:
         agent: Agent,
         history: list[ChatMessage],
         system_prompt: str,
+        *,
+        run_id: str,
     ) -> str | None:
         """历史装不下时，把最老的一段压成摘要。
 
@@ -982,15 +1000,23 @@ class AgentRuntime:
         if total + len(system_prompt) <= settings.context_max_chars * settings.context_summary_trigger_ratio:
             return conversation.summary
 
-        provider = self._provider or get_model_provider()
+        # 摘要压缩也是一次模型调用：必须走网关。
+        # 否则它就是一条绕过配额的暗路——「一次运行调了 6 次模型」，
+        # 配额只看得见其中 5 次。
+        gateway = self._build_gateway(
+            run_id=run_id,
+            agent_id=agent.id,
+            key_id=principal_key_id_var.get(),
+        )
         try:
             summary = await summarize_history(
-                provider,
+                gateway,
                 model=agent.model,
                 messages=history[already:pending_end],
                 previous_summary=conversation.summary,
                 max_chars=settings.context_summary_max_chars,
-            )        except Exception:  # noqa: BLE001 - 摘要失败必须退回截断，不能拖垮对话
+            )
+        except Exception:  # noqa: BLE001 - 摘要失败必须退回截断，不能拖垮对话
             logger.warning(
                 "summarize failed, falling back to truncation",
                 exc_info=True,
@@ -1037,6 +1063,12 @@ class AgentRuntime:
         conversation = db.get(Conversation, state.run.conversation_id)
         if conversation is not None:
             conversation.updated_at = now_utc()
+
+        # 实际服务这次运行的上游与 token 来源。
+        # provider_id 与 model 分开记：model 是**逻辑**模型 id（报表口径不变），
+        # provider_id 是这次实际打到谁——换路由不会污染历史报表。
+        state.run.provider_id = state.provider_id or None
+        state.run.usage_source = state.usage_source or None
 
         state.recorder.succeed(
             iterations=iterations,
