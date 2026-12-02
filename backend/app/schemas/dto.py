@@ -50,6 +50,8 @@ class AgentCreate(BaseModel):
     model: str | None = Field(default=None, max_length=120)
     # 引用的技能名，必须已存在
     skill_names: list[str] = Field(default_factory=list, max_length=20)
+    # 允许引用的 secret 名；必须是已存在的 secret
+    secret_names: list[str] = Field(default_factory=list, max_length=20)
 
 
 class AgentUpdate(BaseModel):
@@ -58,6 +60,7 @@ class AgentUpdate(BaseModel):
     system_prompt: str | None = Field(default=None, max_length=20000)
     model: str | None = Field(default=None, max_length=120)
     skill_names: list[str] | None = Field(default=None, max_length=20)
+    secret_names: list[str] | None = Field(default=None, max_length=20)
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self) -> "AgentUpdate":
@@ -66,7 +69,7 @@ class AgentUpdate(BaseModel):
         否则 setattr 会把 None 写进 NOT NULL 列，触发 IntegrityError 的裸 500。
         description 列可空，显式传 null 用以清空，故不在此列。
         """
-        for field in ("name", "system_prompt", "model", "skill_names"):
+        for field in ("name", "system_prompt", "model", "skill_names", "secret_names"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -80,6 +83,7 @@ class AgentRead(BaseModel):
     system_prompt: str
     model: str
     skill_names: list[str]
+    secret_names: list[str]
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -130,6 +134,60 @@ class AgentRestoreResult(BaseModel):
     agent: AgentRead
     restored_version: int
     changed_fields: list[str]
+
+
+class AgentReleaseCreate(BaseModel):
+    """把某一版发到某条通道。
+
+    首次发布必须是 `stable`；`canary` 需要先有稳定版（否则剩余流量无处可去）。
+    """
+
+    version_id: str = Field(min_length=1, max_length=36)
+    channel: str = Field(default="stable", pattern="^(stable|canary)$")
+    traffic_percent: int = Field(default=0, ge=0, le=99)
+    label: str | None = Field(default=None, max_length=120)
+
+
+class AgentReleaseTrafficUpdate(BaseModel):
+    """调灰度比例。100 不在这里出现：全量请走 promote。"""
+
+    traffic_percent: int = Field(ge=0, le=99)
+
+
+class AgentReleaseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    agent_id: str
+    version_id: str
+    version: int
+    channel: str
+    traffic_percent: int
+    status: str
+    label: str | None
+    published_by: str | None
+    # 发布时固化的配置副本：读的人能确认「这条发布到底在跑什么」
+    snapshot: dict[str, Any]
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class SecretCreate(BaseModel):
+    """写入或轮换一个 secret。同名再写一次就是轮换。"""
+
+    name: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z][A-Za-z0-9_.-]*$")
+    value: str = Field(min_length=1, max_length=65536)
+
+
+class SecretRead(BaseModel):
+    """secret 的元数据。**永远不返回明文**——写进去就只在工具调用时解出来。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    key_version: int
+    created_by: str | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class ConversationCreate(BaseModel):
@@ -676,6 +734,8 @@ class RunRead(BaseModel):
     key_id: str | None
     status: str
     model: str | None
+    # 这次运行实际生效的发布（为空表示没走发布，用的是 Agent 当前配置）
+    release_id: str | None = None
     iterations: int
     tool_calls: int
     prompt_chars: int

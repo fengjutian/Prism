@@ -718,6 +718,40 @@ MODEL_PRICE_CURRENCY=USD
 
 完整口径与边界见 [docs/features/cost-accounting.md](docs/features/cost-accounting.md)。
 
+## Agent 发布、灰度与 Secret（V0.4）
+
+**版本是存档，发布是承诺。** 发布之后，线上跑的是发布快照，而不是 `agents` 表当前值：
+
+```bash
+# 存一版 → 发布为稳定版 → 再发一个 10% 的灰度 → 转正
+curl -X POST .../agents/$ID/versions -d '{"label":"上线前"}'
+curl -X POST .../agents/$ID/releases -d '{"version_id":"<vid>","channel":"stable"}'
+curl -X POST .../agents/$ID/releases -d '{"version_id":"<vid2>","channel":"canary","traffic_percent":10}'
+curl -X POST .../agents/$ID/releases/<canary_id>/promote
+```
+
+- 分流按 **conversation_id 的稳定哈希**：同一会话永远落在同一条发布上；
+- 首次发布必须是 stable；canary 上限 99%（100% 请用 promote）；
+- `runs.release_id` 记录每次运行实际用了哪条发布；
+- 全部动作写审计。
+
+**Secret 只写不读。** 写进去的凭据不落明文、不可回读：
+
+```bash
+# 生成密钥，写进 backend/.env
+python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"
+SECRETS_KEY=<输出>
+
+curl -X POST .../secrets -d '{"name":"GITHUB_TOKEN","value":"ghp_xxx"}'
+curl -X PATCH .../agents/$ID -d '{"secret_names":["GITHUB_TOKEN"]}'
+```
+
+工具参数里写 `{{secret:GITHUB_TOKEN}}`：执行前一刻替换成明文，
+**落库的是模板**（invocation / 审批 / 审计都不会出现明文）。
+未配置 `SECRETS_KEY` 时写入返回 503，不会降级成明文存储。
+
+详见 [agent-releases.md](docs/features/agent-releases.md) 与 [secrets.md](docs/features/secrets.md)。
+
 ## 数据库与限流后端
 
 ### SQLite → PostgreSQL
@@ -912,6 +946,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - SSE 流式输出（前端增量渲染）
 - 评估与回归（JSON 数据集 + 断言 + CLI）
 - 计费与成本（运维配置的价格表 + 运行级成本快照 + 金额覆盖率 + 平台超管跨租户视图）
+- Agent 发布与灰度（stable / canary、按会话粘性分流、转正与撤回）
+- Secret 管理（AES-256-GCM、Agent 绑定、`{{secret:NAME}}` 参数替换、审计只记名称）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）

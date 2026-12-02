@@ -24,13 +24,14 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
-from app.models.entities import ToolApproval, ToolInvocation, now_utc
+from app.models.entities import Agent, ToolApproval, ToolInvocation, now_utc
 from app.services.approvals import APPROVAL_PENDING
 from app.services.artifacts import ArtifactStore
 from app.services.audit import AuditService, agent_actor
 from app.services.executor_client import ExecutorLogLine
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.policy import PolicyEngine
+from app.services.secrets import resolve_arguments as resolve_secret_arguments
 from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
@@ -206,6 +207,36 @@ class ToolGateway:
                 reason="等待人工审批",
                 approval_id=approval.id,
             )
+
+        # ---- 第 4.6 步：解析 secret 占位符 ----
+        # 放在审批之后、执行之前：
+        # - 审批人看到的是「用到哪个 secret」而不是明文；
+        # - 落库的 arguments（invocation / approval）仍然是模板，明文不落库；
+        # - 审批重放时会重新解析，所以轮换 secret 之后重放拿到的是新值。
+        if agent_id:
+            agent = self._db.get(Agent, agent_id)
+            if agent is not None:
+                try:
+                    arguments, used_secrets = resolve_secret_arguments(
+                        self._db, agent, arguments
+                    )
+                except AppError as exc:
+                    return self._denied(
+                        invocation, audit, exc, run_id=run_id, agent_id=agent_id
+                    )
+                if used_secrets:
+                    audit.record(
+                        action="secret.use",
+                        actor=agent_actor(agent_id),
+                        resource=f"run:{run_id}",
+                        decision="allow",
+                        reason="工具参数引用了 secret（只记名称，不记值）",
+                        detail={
+                            "run_id": run_id,
+                            "tool": tool_name,
+                            "secrets": sorted(set(used_secrets)),
+                        },
+                    )
 
         # ---- 第 5 步：执行 ----
         try:

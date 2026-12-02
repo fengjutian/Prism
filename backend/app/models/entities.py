@@ -37,6 +37,9 @@ class Agent(TenantScoped):
     # 运行时按名称解析、缺失或停用就跳过，避免改了技能就把历史 Agent 卡住。
     # 代价是重命名技能会断引用，因此创建/更新时会校验名称必须存在。
     skill_names: Mapped[list] = mapped_column(JSON, default=list)
+    # 该 Agent 允许引用的 Secret 名称（V0.4）。
+    # 刻意**不进版本快照**：凭据授权和工具授权一样，回滚不该把它带回旧状态。
+    secret_names: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(
@@ -76,6 +79,67 @@ class AgentVersion(TenantScoped):
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     agent: Mapped["Agent"] = relationship(back_populates="versions")
+
+class AgentRelease(TenantScoped):
+    """Agent 的一次发布（V0.4）。
+
+    版本（`AgentVersion`）回答「配置改过哪些点」，发布回答**「现在线上跑的是哪一版」**。
+    没有它的时候，改完 Agent 立即全量生效，回滚只能靠人肉改回去。
+
+    通道模型刻意只有两条，而不是任意权重表：
+
+    - `stable`：全量。同一 Agent 至多一条；
+    - `canary`：按 `traffic_percent` 抽一部分流量。同一 Agent 至多一条。
+
+    灰度按 **conversation_id 的稳定哈希**分流，所以同一会话不会在两条发布之间来回跳——
+    否则同一段对话里模型会突然换人，上下文与行为都会错乱。
+    """
+
+    __tablename__ = "agent_releases"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    version_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    # 冗余版本号：版本行被自动清理后，发布记录仍然可读
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False, default="stable")
+    # 只对 canary 有意义：抽多少百分比。stable 恒为隐式 100 - canary。
+    traffic_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # 发布时的配置快照：之后改 Agent 或版本被清理，都不影响线上行为
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    published_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class Secret(TenantScoped):
+    """加密保存的凭据（V0.4）。
+
+    只存密文：密钥来自 `SECRETS_KEY`，**不在库里**。没配密钥时禁止写入，
+    也不做「明文降级」——那会让一次部署疏忽变成永久泄露。
+
+    名称在租户内唯一；同一名称再写一次就是轮换，`updated_at` 即轮换时间。
+    """
+
+    __tablename__ = "secrets"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_secrets_tenant_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # base64(nonce) + "." + base64(ciphertext)，AAD 绑定 tenant/name，
+    # 防止把 A 租户的密文搬到 B 租户的同名条目下还能解开。
+    ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
 
 class Conversation(TenantScoped):
     __tablename__ = "conversations"
@@ -338,6 +402,8 @@ class Run(TenantScoped):
     key_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # 这次运行实际生效的发布版本（V0.4）。为空表示没有发布、用的是 Agent 当前配置。
+    release_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     iterations: Mapped[int] = mapped_column(Integer, default=0)
     tool_calls: Mapped[int] = mapped_column(Integer, default=0)
     prompt_chars: Mapped[int] = mapped_column(Integer, default=0)

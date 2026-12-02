@@ -18,6 +18,7 @@ from app.core.telemetry import record_run, span
 from app.core.tenancy import current_tenant
 from app.models.entities import (
     Agent,
+    AgentRelease,
     Conversation,
     Message,
     Run,
@@ -26,6 +27,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.schemas.dto import MessageRead
+from app.services import agent_releases
 from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
@@ -85,7 +87,8 @@ def max_iterations_message(limit: int) -> str:
 class _RunState:
     """一次运行的共享状态：流式与非流式走同一套准备与收尾。"""
 
-    agent: Agent
+    # 发布生效时这里装的是发布快照，不是 ORM 对象（见 agent_releases.EffectiveAgent）
+    agent: Agent | agent_releases.EffectiveAgent
     run: Run
     recorder: RunRecorder
     user_message: Message
@@ -377,8 +380,12 @@ class AgentRuntime:
         agent = db.get(Agent, conversation.agent_id)
         if agent is None:
             raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
+        # 发布 / 灰度：这一轮跑哪一版由发布决定，不由「Agent 表当前值」决定。
+        # 同一个 conversation_id always 落在同一条发布上（见 agent_releases.bucket_of）。
+        release = agent_releases.resolve_release(db, agent.id, conversation.id)
+        effective = agent_releases.effective_agent(agent, release)
         if image_urls:
-            require_vision_model(agent.model)
+            require_vision_model(effective.model)
 
         run_id = run_id_var.get() or f"run_{uuid4().hex}"
         key_id = principal_key_id_var.get()
@@ -386,7 +393,8 @@ class AgentRuntime:
             "agent_id": agent.id,
             "conversation_id": conversation.id,
             "key_id": key_id,
-            "model": agent.model,
+            "model": effective.model,
+            "release_id": effective.release_id,
         }
 
         run = Run(id=run_id, status=STATUS_RUNNING, started_at=now_utc(), **fallback)
@@ -397,7 +405,7 @@ class AgentRuntime:
         # 单次请求可临时覆盖；否则用会话上的粘性设置；再否则回落默认值。
         resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
-        system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, agent)
+        system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, effective)
         hint = mode_hint(resolved_mode)
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
@@ -423,7 +431,7 @@ class AgentRuntime:
 
         # system 提示词的构成——占用分解要能回答「空间被谁吃了」
         context_parts: dict[str, int] = {
-            "agent": len(agent.system_prompt or ""),
+            "agent": len(effective.system_prompt or ""),
             "skills": skills_chars,
             "mode": len(hint) if hint else 0,
             "memory": memory_chars,
@@ -503,7 +511,7 @@ class AgentRuntime:
             "agent run started",
             agent_id=agent.id,
             conversation_id=conversation.id,
-            model=agent.model,
+            model=effective.model,
             mode=resolved_mode,
             context_messages=len(context.messages),
             available_tools=tool_names,
@@ -511,7 +519,7 @@ class AgentRuntime:
         )
 
         state = _RunState(
-            agent=agent,
+            agent=effective,
             run=run,
             recorder=recorder,
             user_message=user_message,
@@ -531,9 +539,10 @@ class AgentRuntime:
             "run.started",
             agent_id=agent.id,
             conversation_id=conversation.id,
-            model=agent.model,
+            model=effective.model,
             skills=applied_skills,
             mode=resolved_mode,
+            release_id=effective.release_id,
             context=self._context_breakdown(state).to_dict(),
         )
         return state
@@ -725,8 +734,15 @@ class AgentRuntime:
         if user_message is None:
             raise AppError(ErrorCode.INTERNAL_ERROR, "无法恢复运行：缺少用户消息", status_code=409)
 
+        # 续跑必须沿用**当初那条发布**：按当前流量重新分流会让一次审批后的运行
+        # 悄悄换到另一版，检查点里的上下文与模型就对不上了。
+        release = (
+            db.get(AgentRelease, run.release_id) if run.release_id else None
+        )
+        effective = agent_releases.effective_agent(agent, release)
+
         return _RunState(
-            agent=agent,
+            agent=effective,
             run=run,
             recorder=RunRecorder(db, run),
             user_message=user_message,

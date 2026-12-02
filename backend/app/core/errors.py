@@ -40,6 +40,10 @@ class ErrorCode:
     # ---- 插件化工具协议 ----
     PLUGIN_ERROR = "plugin_error"
 
+    # ---- V0.4 发布与凭据 ----
+    # Agent 未授权使用某个 secret，或该 secret 不存在（刻意不区分，避免探测）
+    SECRET_FORBIDDEN = "secret_forbidden"
+
 
 class AppError(Exception):
     """可安全返回给客户端业务错误。"""

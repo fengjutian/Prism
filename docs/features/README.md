@@ -26,6 +26,8 @@
 | 插件化工具协议 | ✅ 已实现 | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
+| Agent 发布与灰度 | ✅ 已实现（API + 运行时，界面待补） | [agent-releases.md](agent-releases.md) | 见文档 §5 |
+| Secret 管理与注入 | ✅ 已实现（API + 运行时，界面待补） | [secrets.md](secrets.md) | 见文档 §5 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
@@ -57,6 +59,8 @@
 | 对话 | 会话/消息、会话模式三档 | `api/routes.py`、`services/conversation_modes.py` |
 | Agent | CRUD、技能绑定 | `api/routes.py`、`services/skills.py` |
 | Agent 配置版本 | 保存后自动存版、手动里程碑、回滚（只改快照字段） | `services/agent_versions.py`、`api/agent_version_routes.py`、`frontend/src/features/agents/AgentEditor.tsx` |
+| Agent 发布 / 灰度 | 发布快照、stable/canary 两通道、按会话粘性分流、转正与撤回 | `services/agent_releases.py`、`api/agent_release_routes.py`、`agent_runtime.py` |
+| Secret | AES-256-GCM 存储、Agent 级绑定、`{{secret:NAME}}` 参数替换、只记名称的审计 | `services/secrets.py`、`api/secret_routes.py`、`tooling/tool_gateway.py` |
 | 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tooling/tool_gateway.py`、`tool_executor.py` |
 | 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tooling/tool_offload.py`、`agent_runtime.py` |
 | 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/tool_executor.py`、`services/artifacts.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
@@ -103,7 +107,7 @@
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
-| V1.0 | Agent 发布（灰度/回滚到发布点）、`Checkpoint`、`Secret` | 无 | 未开始 |
+| V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（界面待补，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | 未开始 |
 | V1.0 | SDK / CLI、Webhook、私有化部署 | 无 | 未开始 |
 

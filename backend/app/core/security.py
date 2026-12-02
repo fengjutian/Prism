@@ -26,6 +26,8 @@ WRITE_POLICY = "write:policy"
 WRITE_KEYS = "write:keys"
 WRITE_SKILLS = "write:skills"
 WRITE_MEMBERS = "write:members"
+# 写 secret（凭据）。只给 admin：读得到名称不等于用得起来，写进去的却是真凭据。
+WRITE_SECRETS = "write:secrets"
 
 ALL_PERMISSIONS: frozenset[str] = frozenset(
     {
@@ -37,6 +39,7 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(
         WRITE_KEYS,
         WRITE_SKILLS,
         WRITE_MEMBERS,
+        WRITE_SECRETS,
     }
 )
 

@@ -1,7 +1,8 @@
 # Agent 版本与回滚
 
 > 对标：Octop 的 Agent 发布与版本（`AgentVersion` 模型，见 octop-feature-inventory §「Agent 发布与版本」）
-> 状态：**已实现（配置快照与回滚；发布 / 灰度未做）**
+> 状态：**已实现（配置快照与回滚；发布 / 灰度见
+> [agent-releases.md](agent-releases.md)）**
 
 配套：[会话模式](conversation-modes.md)、[技能系统](../api-contract.md)。
 

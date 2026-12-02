@@ -43,6 +43,7 @@ from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
 from app.services.skills import assert_skills_exist
+from app.services.secrets import assert_secrets_exist
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ def create_agent(
     db: Session = Depends(get_db),
 ):
     assert_skills_exist(db, payload.skill_names)
+    assert_secrets_exist(db, payload.secret_names)
     data = payload.model_dump()
     data["model"] = data["model"] or settings.model_name
     item = Agent(**data)
@@ -131,6 +133,8 @@ def update_agent(
     item = get_or_404(db, Agent, agent_id, "Agent")
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
+    if "secret_names" in payload.model_fields_set:
+        assert_secrets_exist(db, payload.secret_names)
     before = agent_versions.snapshot_of(item)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)

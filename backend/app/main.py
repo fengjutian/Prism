@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.agent_release_routes import router as agent_release_router
 from app.api.agent_version_routes import router as agent_version_router
 from app.api.approval_routes import router as approval_router
 from app.api.auth_routes import router as auth_router
@@ -23,6 +24,7 @@ from app.api.model_routes import router as model_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.search_routes import router as search_router
+from app.api.secret_routes import router as secret_router
 from app.api.skill_routes import router as skill_router
 from app.api.slash_routes import router as slash_router
 from app.api.tenant_routes import router as tenant_router
@@ -134,6 +136,8 @@ app.include_router(auth_router)
 app.include_router(run_router)
 app.include_router(skill_router)
 app.include_router(agent_version_router)
+app.include_router(agent_release_router)
+app.include_router(secret_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
 app.include_router(cron_router)

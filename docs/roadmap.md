@@ -70,7 +70,9 @@
 
 ## V1.0 Platform
 - Agent Studio、React Flow Workflow Editor
-- Agent 发布和版本（**Agent 配置版本与回滚已落地**，见
-  [features/agent-versions.md](features/agent-versions.md)；发布 / 灰度仍未做）、
-  多 Agent 协作
+- ✅ Agent 版本与回滚（[features/agent-versions.md](features/agent-versions.md)）、
+  **发布 / 灰度**（[features/agent-releases.md](features/agent-releases.md)）、
+  **Secret 管理**（[features/secrets.md](features/secrets.md)）
+  —— 三项均为 API + 运行时，管理界面待补
+- 多 Agent 协作（团队、任务分发）
 - SDK / CLI、Webhook、私有化部署
