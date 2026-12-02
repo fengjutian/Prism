@@ -1,4 +1,4 @@
-import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,Secret,SendMessageResponse,Skill,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,Secret,SendMessageResponse,Skill,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -215,8 +215,33 @@ export const api={
  deleteCronJob:(id:string)=>request<void>(`/cron/${id}`,{method:"DELETE"}),
  runCronJobNow:(id:string)=>request<CronJob>(`/cron/${id}/run-now`,{method:"POST"}),
 
- knowledgeBases:()=>request<Page<KnowledgeBase>>("/knowledge-bases"),
- knowledgeBase:(id:string)=>request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
+ /** 工作流定义与执行。定义是声明，执行是实例，两个路径刻意分开。 */
+ workflowDefinitions:()=>request<Page<WorkflowDefinition>>("/workflow-definitions?limit=100"),
+ createWorkflowDefinition:(data:{name:string;description?:string|null;spec:Record<string,unknown>;enabled?:boolean})=>
+  request<WorkflowDefinition>("/workflow-definitions",{method:"POST",body:JSON.stringify(data)}),
+ updateWorkflowDefinition:(id:string,patch:Record<string,unknown>)=>
+  request<WorkflowDefinition>(`/workflow-definitions/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
+ deleteWorkflowDefinition:(id:string)=>
+  request<void>(`/workflow-definitions/${id}`,{method:"DELETE"}),
+ validateWorkflowSpec:(spec:Record<string,unknown>)=>
+  request<WorkflowSpecValidation>("/workflow-specs/validate",{method:"POST",body:JSON.stringify({spec})}),
+ workflowDiagram:(id:string)=>
+  request<{mermaid:string}>(`/workflow-definitions/${id}/diagram`),
+ runWorkflow:(id:string,input:Record<string,unknown>)=>
+  request<WorkflowExecutionDetail>(`/workflow-definitions/${id}/runs`,{method:"POST",body:JSON.stringify({input})}),
+ workflowExecutions:(workflowId?:string)=>
+  request<Page<WorkflowExecutionDetail>>(
+   `/workflow-executions?limit=50${workflowId?`&workflow_id=${encodeURIComponent(workflowId)}`:""}`,
+  ),
+ workflowExecution:(id:string)=>
+  request<WorkflowExecutionDetail>(`/workflow-executions/${id}`),
+ resumeWorkflowExecution:(id:string)=>
+  request<WorkflowExecutionDetail>(`/workflow-executions/${id}/resume`,{method:"POST"}),
+ approveWorkflowExecution:(id:string,data:{approved:boolean;reason?:string;token?:string})=>
+  request<WorkflowExecutionDetail>(`/workflow-executions/${id}/approve`,{method:"POST",body:JSON.stringify(data)}),
+
+
+ knowledgeBases:()=>request<Page<KnowledgeBase>>("/knowledge-bases"), knowledgeBase:(id:string)=>request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
  createKnowledgeBase:(data:{name:string;description?:string})=>
   request<KnowledgeBase>("/knowledge-bases",{method:"POST",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),

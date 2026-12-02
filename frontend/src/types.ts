@@ -213,3 +213,32 @@ export interface Artifact {
  id:string; invocation_id:string; run_id:string; tool_name:string;
  path:string; size_bytes:number; sha256:string; created_at:string;
 }
+
+/** 工作流定义（V1.0）：spec 是归一化后的节点图 DSL。 */
+export interface WorkflowDefinition {
+ id:string; name:string; description:string|null; spec:Record<string,unknown>;
+ version:number; enabled:boolean; created_at:string; updated_at:string;
+}
+
+export interface WorkflowApproval {
+ node_id?:string; ask?:string; token?:string; requested_at?:string;
+}
+
+/**
+ * 一次节点图执行。node_outputs 是「节点 id → 该节点的产出」；
+ * 被跳过的分支不在 node_outputs 里，但会计入 step。
+ */
+export interface WorkflowExecutionDetail {
+ id:string; kind:string; status:string; step:number;
+ workflow_id:string|null; current_node:string|null;
+ output:Record<string,unknown>|null;
+ error_code:string|null; error_message:string|null; attempts:number;
+ created_at:string; started_at:string|null; finished_at:string|null;
+ node_outputs:Record<string,unknown>|null;
+ approval:WorkflowApproval|null;
+ input:Record<string,unknown>|null;
+}
+
+export interface WorkflowSpecValidation {
+ valid:boolean; node_count:number; edge_count:number; mermaid:string|null;
+}

@@ -8,6 +8,7 @@ import {SkillsPanel} from "../features/skills/SkillsPanel";
 import {ToolsPanel} from "../features/tools/ToolsPanel";
 import {RunsPanel} from "../features/runs/RunsPanel";
 import {CronPanel} from "../features/cron/CronPanel";
+import {WorkflowsPanel} from "../features/workflows/WorkflowsPanel";
 import {ApprovalPanel} from "../features/approvals/ApprovalPanel";
 import {UsagePanel} from "../features/usage/UsagePanel";
 import {OrganizationPanel} from "../features/organization/OrganizationPanel";
@@ -104,6 +105,13 @@ export function RunsPage() {
   const agents=useWorkspace((state)=>state.agents);
   const handleError=useUi((state)=>state.handle);
   return <RunsPanel agents={agents} onError={handleError}/>;
+}
+
+/** 工作流编排：定义是声明、执行是实例。画布留到有非开发者要用时再做。 */
+export function WorkflowsPage() {
+  const agents=useWorkspace((state)=>state.agents);
+  const handleError=useUi((state)=>state.handle);
+  return <WorkflowsPanel agents={agents} onError={handleError}/>;
 }
 
 export function CronPage() {

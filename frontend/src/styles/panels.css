@@ -190,6 +190,15 @@
 .workspace-page .ant-card{min-width:0}
 .workspace-page .ant-card-head-title{font-weight:650}
 .ant-table-row.search-match{background:var(--accent-soft)}
+/* 选中的工作流定义：和搜索命中用同一套高亮，避免再造一种「选中」样式 */
+.ant-table-row.row-selected{background:var(--accent-soft)}
+
+/* 工作流 mermaid / 节点产出：等宽、可滚动、不撑破卡片 */
+.workflow-diagram{
+ margin:0;padding:10px 12px;border-radius:8px;background:var(--subtle);
+ font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;
+ max-height:280px;overflow:auto;white-space:pre;
+}
 
 /* 搜索命中：标题 + 摘要竖排，保持可读 */
 .search-group{margin-bottom:6px}
