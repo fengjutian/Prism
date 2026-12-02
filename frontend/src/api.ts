@@ -74,8 +74,8 @@ export const api={
   method:"POST",body:JSON.stringify({markdown}),
  }),
  agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
- createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model">)=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
- updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string})=>
+ createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model"> & {skill_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[]})=>
   request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  apiKeys:(offset=0,limit=100)=>request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
  createApiKey:(data:{name:string;role:string})=>request<ApiKeyRow&{api_key:string}>("/api-keys",{

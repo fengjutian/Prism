@@ -17,6 +17,9 @@
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
+| 执行器网络白名单 | ✅ 已实现 | [executor-network-allowlist.md](executor-network-allowlist.md) | 本次提交 |
+| 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](executor-streaming-logs.md) | 本次提交 |
+| 沙箱后端可切换（Docker / gVisor） | ✅ 已实现 | [executor-sandbox-backends.md](executor-sandbox-backends.md) | 本次提交 |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](artifact-center.md) | `a05a5bf` |
 | 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | `ebe05ea` |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
@@ -37,6 +40,8 @@
 | 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tooling/tool_gateway.py`、`tool_executor.py` |
 | 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tooling/tool_offload.py`、`agent_runtime.py` |
 | 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/tool_executor.py`、`services/artifacts.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
+| 沙箱网络策略 | 禁网（默认）/ 白名单出网（出口代理执行）、沙箱后端可切换（Docker / gVisor） | `rust-executor/src/sandbox.rs`、`backend/app/services/egress_proxy.py` |
+| 执行流式日志 | 容器输出边跑边回传（SSE `tool.log`），前端折叠块展示 | `rust-executor/src/docker.rs`、`backend/app/services/agent_runtime.py`、`frontend/src/features/chat/ChatPanel.tsx` |
 | MCP | stdio 客户端、连接池、串行化、空闲回收 | `services/mcp_client.py`、`mcp_pool.py` |
 | 运行 | 运行记录、事件流、SSE、断线续传 | `api/run_routes.py`、`services/run_stream.py` |
 | 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/cron_routes.py` |
@@ -66,9 +71,9 @@
 | B4 | 平台超管与计费（跨租户管理员视图、token/金额口径、`CostRecord`） | 模型价格表 | 未开始 |
 | B5 | 用量报表补 token 与金额口径（xlsx 导出已落地） | 模型价格表 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列 | OCR 引擎 | 未开始 |
-| V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | 未开始 |
-| V0.3 | 执行中流式日志 | 无 | 未开始 |
-| V0.3 | Sandbox backend trait（gVisor / Firecracker 可切换） | 沙箱运行时 | 未开始 |
+| V0.3 | 执行器网络白名单（当前硬编码 `--network none`） | 无 | ✅ 已实现 |
+| V0.3 | 执行中流式日志 | 无 | ✅ 已实现 |
+| V0.3 | Sandbox backend trait（gVisor / Firecracker 可切换） | 沙箱运行时 | ✅ 已实现（Docker / gVisor；Firecracker 未做） |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
 | V1.0 | Agent 发布与版本（`AgentVersion` 模型）、`Checkpoint`、`Secret` | 无 | 未开始 |

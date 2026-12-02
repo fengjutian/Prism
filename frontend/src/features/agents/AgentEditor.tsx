@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
-import {App, AutoComplete, Button, Drawer, Form, Input, Space, Typography} from "antd";
+import {App, AutoComplete, Button, Checkbox, Drawer, Form, Input, Space, Typography} from "antd";
 import {api} from "../../api";
-import type {Agent} from "../../types";
+import type {Agent,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 interface Values {
@@ -9,7 +9,10 @@ interface Values {
   description?:string;
   model:string;
   system_prompt:string;
+  skill_names:string[];
 }
+
+const MAX_SKILLS=20;
 
 /** 新建与编辑共用同一个抽屉：创建走 POST /agents，编辑走 PATCH /agents/{id}。 */
 export function AgentEditor({agent,open,onClose,onSaved,onError}:{
@@ -22,6 +25,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const [saving,setSaving]=useState(false);
   const [models,setModels]=useState<string[]>([]);
   const [loadingModels,setLoadingModels]=useState(false);
+  const [skills,setSkills]=useState<Skill[]>([]);
 
   useEffect(()=>{
     if(!open) return;
@@ -30,8 +34,17 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       description:agent?.description ?? "",
       model:agent?.model ?? "",
       system_prompt:agent?.system_prompt ?? "You are a helpful assistant.",
+      skill_names:agent?.skill_names ?? [],
     });
   },[agent,open,form]);
+
+  useEffect(()=>{
+    if(!open) return;
+    let stale=false;
+    api.skills(0,200).then((page)=>{ if(!stale) setSkills(page.items); })
+      .catch(()=>{ /* 技能列表不可用时仍可保存基础配置 */ });
+    return ()=>{ stale=true; };
+  },[open]);
 
   /** 模型目录是可选能力：按需拉取，失败也不阻塞手填模型名。 */
   async function loadModels() {
@@ -50,10 +63,11 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     setSaving(true);
     try {
       const payload={name:values.name.trim(),description:values.description?.trim()||null,
-        model:values.model.trim(),system_prompt:values.system_prompt};
+        model:values.model.trim(),system_prompt:values.system_prompt,
+        skill_names:values.skill_names ?? []};
       const saved=agent
         ? await api.updateAgent(agent.id,{name:payload.name,description:payload.description,
-          model:payload.model,system_prompt:payload.system_prompt})
+          model:payload.model,system_prompt:payload.system_prompt,skill_names:payload.skill_names})
         : await api.createAgent({...payload,description:payload.description ?? ""});
       message.success(t("Agent 已保存。"));
       onSaved(saved);
@@ -82,6 +96,26 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
         <AutoComplete options={models.map((model)=>({value:model}))}
           placeholder={t("选择模型或直接输入")} filterOption
           allowClear/>
+      </Form.Item>
+      <Form.Item name="skill_names" label={t("技能绑定")}
+        extra={<Typography.Text type="secondary">
+          {t("每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。")}
+        </Typography.Text>}
+        rules={[{
+          validator: (_rule, value: string[] | undefined) => (value?.length ?? 0) > MAX_SKILLS
+            ? Promise.reject(new Error(t("每个 Agent 最多绑定 20 个技能。")))
+            : Promise.resolve(),
+        }]}>
+        {skills.length
+          ? <Checkbox.Group style={{display:"grid",gap:6}}>
+            {skills.map((skill)=><Checkbox key={skill.name} value={skill.name}>
+              {skill.name}
+              {!skill.enabled&&<Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>}
+            </Checkbox>)}
+          </Checkbox.Group>
+          : <Typography.Text type="secondary">
+            {t("还没有技能，可先到「技能」页导入。")}
+          </Typography.Text>}
       </Form.Item>
       <Form.Item name="system_prompt" label={t("系统提示词")}
         rules={[{required:true,message:t("请填写系统提示词")}]}

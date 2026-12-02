@@ -51,8 +51,8 @@
 - 日志帧按行切分，`text` **不含换行**；没写进日志的尾部内容仍然进
   结果里的 `stdout`/`stderr`。
 
-`LogFrame` 的定义在 `rust-executor/src/protocol.rs:615`，
-序列化入口 `to_ndjson()` 在 `protocol.rs:636`。
+`LogFrame` 的定义在 `rust-executor/src/protocol.rs:605`，
+序列化入口 `to_ndjson()` 在 `protocol.rs:626`。
 
 > **为什么结果帧放最后一行而不是给每帧加个序号**：
 > 顺序即语义。Python 侧只要「读到没有 `kind` 的那行就是结果」，
@@ -111,7 +111,7 @@ while True:
 
 - **stderr 单独读掉**（`_drain`，`executor_client.py:173`）。子进程的 stderr
   不进协议，但要读——不读会写满管道把子进程卡住。
-- **非 JSON 行只记 warning 并跳过**（`executor_client.py:347`），
+- **非 JSON 行只记 warning 并跳过**（`executor_client.py:351`），
   不能因为一行脏数据就丢掉整次执行的结果。
 - **只有日志没有结果 = 错误**（`executor_client.py:371`）。执行器崩了就是崩了，
   不能返回「成功但没输出」。

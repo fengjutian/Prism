@@ -1,0 +1,248 @@
+# 执行器网络白名单
+
+> 对标对象：Octop「沙箱容器可按白名单访问外部网络」（V0.3 Execution 补齐项）
+> 状态：**已实现**
+> 目标版本：V0.3
+
+## 1. 问题
+
+隔离执行器此前把网络**硬编码成完全断网**：
+
+```text
+docker run --rm --init --name agent-exec-<uuid> --network none ...
+```
+
+`--network none` 是对的默认值，但它是**唯一**的取值。没有白名单入口，
+「让容器能访问某个 API」这件事就只能靠改代码或者改 Docker 参数硬来。
+
+而需要出网的场景非常具体：
+
+- 工具要调外部 API（天气、翻译、企业内部接口）；
+- 工具要 `pip install` 一个依赖；
+- 工具要抓一个网页。
+
+这三类都被 `--network none` 挡死了。
+
+## 2. 根因
+
+**Docker 没有域名级放行能力。** `--network` 只有 `none` / `bridge` / `host` /
+自定义网络这几种，**没有「只允许访问这些域名」**。
+
+所以「白名单」这件事**不可能由 Docker 执行**，必须由别的东西执行——一个
+**出口代理**：容器把 HTTP(S) 流量指向代理，代理逐个目标判定放行与否。
+
+这带来两个必须回答的问题：
+
+1. **代理在哪、谁来跑？** 它是一个独立进程（不是 FastAPI 的一部分），
+   必须由运维显式拉起。
+2. **谁有权决定「能出网」？** 如果让模型或工具定义自带白名单，
+   那等于模型可以自己给自己开网。所以**网络策略只能由服务端配置决定**
+   （`EXECUTOR_*`），模型与工具定义一律不能自带。
+
+## 3. 方案
+
+三层，各自只做一件事：
+
+| 层 | 位置 | 职责 |
+|---|---|---|
+| 策略层 | 后端 `network_policy()` | 按服务端配置决定 `none` / `allowlist` |
+| 参数层 | Rust 执行器 | `allowlist` 时把容器指向代理，**不注入白名单明文** |
+| 执行层 | 出口代理 | 真正判定每一个目标放行与否 |
+
+### 3.1 策略层：网络策略只能来自服务端配置
+
+`backend/app/services/executor_client.py:136` 的 `network_policy()`：
+
+```python
+mode = (settings.executor_network_mode or "none").strip().lower()
+if mode == "none":
+    return {"mode": "none", "allowlist": [], "proxy": None}
+if mode != "allowlist":
+    raise AppError(ErrorCode.EXECUTOR_ERROR, f"未知的 EXECUTOR_NETWORK_MODE：{mode} ...")
+```
+
+配置项在 `backend/app/core/config.py:145` 起的四行：
+
+| 环境变量 | 默认 | 含义 |
+|---|---|---|
+| `EXECUTOR_NETWORK_MODE` | `none` | `none`（完全禁网）或 `allowlist` |
+| `EXECUTOR_EGRESS_ALLOWLIST` | 空 | 白名单条目（逗号分隔） |
+| `EXECUTOR_NETWORK_PROXY` | 空 | 出口代理地址 `http://host:port` |
+
+**白名单只有一个来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
+出口代理读它执行放行；后端也读它（`config.py:153`）填进请求，
+只是为了让执行器确认「确实声明了白名单」。
+
+> 为什么不留两份（后端一份、代理一份）：两份就要人工保持一致，
+> 不一致时症状是「配了白名单但还是 403」，非常难查。
+> 规则语义也只在代理里实现一遍——执行器不再解析 CIDR 与端口，
+> 只做形状校验（`protocol.rs:328`）。
+
+### 3.2 参数层：执行器只注入代理地址，不注入白名单
+
+`rust-executor/src/docker.rs:144` 的 `build_isolation_args`：
+
+```rust
+match job.network.mode.as_str() {
+    "allowlist" => { args.push("--network"); args.push("bridge"); }
+    _           => { args.push("--network"); args.push("none"); }
+}
+```
+
+allowlist 模式再注入四个环境变量（大小写都注入，因为不同客户端
+认的键不一样）：
+
+```rust
+for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+    args.push("-e");
+    args.push(format!("{key}={proxy}"));
+}
+```
+
+**白名单明文不进容器**。容器里能看到的东西，模型就可能看到——
+把白名单塞进容器等于告诉模型「你还能访问哪些地方」，
+对容器内的恶意代码也没有任何额外保护价值（它可以自己发起请求，
+由代理去判定）。
+
+### 3.3 执行层：出口代理
+
+`backend/app/services/egress_proxy.py`，纯标准库 + asyncio，
+入口 `python -m app.services.egress_proxy`。
+
+#### 规则语义（代理是唯一解释规则的地方）
+
+| 写法 | 含义 |
+|---|---|
+| `example.com` | 精确主机名，**只匹配自身**，不匹配子域 |
+| `.example.com` | 后缀，匹配多级子域（`a.b.example.com`），**不匹配裸域** |
+| `10.0.0.0/8` | CIDR，按目标**解析后**的 IP 匹配 |
+| `example.com:8443` | 主机名 + 端口 |
+
+端口策略由 `EXECUTOR_EGRESS_ALLOWED_PORTS`（默认 `80,443`）统一控制，
+对**所有**规则生效。带显式端口的规则要求端口**既**匹配自己
+**又**落在允许端口表里。
+
+#### 判定链（`evaluate_target`，`egress_proxy.py:329`）
+
+1. 规范化主机名（去空白、去方括号、转小写、去尾点）；
+2. 代理**自己**用 `getaddrinfo` 解析目标（`resolve_target_ip`，
+   `egress_proxy.py:253`）——不用容器的解析结果；
+3. 逐个检查解析出的 IP：落在**私有 / 环回 / 链路本地 / 组播 / 保留**段的
+   （`is_internal_ip`，`egress_proxy.py:232`）**默认拒绝**，
+   只有被某条**端口也匹配**的 CIDR 规则显式覆盖时才可用；
+   一个可用 IP 都没有 → 拒绝（fail closed）；
+4. 规则匹配：主机名规则只授权解析到的**公网** IP，
+   CIDR 规则只授权网段内的 IP；
+5. 命中即放行，返回**已授权的 IP 列表**——代理只连这些 IP。
+
+第 5 步是 **DNS rebinding 防护**：判定用哪个 IP，连接就用哪个 IP，
+不做二次解析。域名先解析到公网、通过检查，再解析到内网——
+这种攻击在第 5 步被挡住。
+
+同理，第 4 步「主机名规则只授权公网 IP」意味着
+「DNS 把白名单域名指到 `169.254.169.254`（云厂商元数据地址）」也进不来。
+
+#### 拒绝时的行为
+
+`_handle_session`（`egress_proxy.py:684`）：
+
+- 不放行 → `403 Forbidden` + `egress denied`；
+- 上游连不上 → `502 Bad Gateway`；
+- `CONNECT`（HTTPS 隧道）→ 回 `200 Connection Established` 后双向转发；
+- 普通 HTTP → 改写成 origin-form，转发前剔除 `Proxy-Authorization`
+  与 hop-by-hop 头（含 `Connection` 头里显式点名的头）。
+
+### 3.4 显式失败，不悄悄降级
+
+安全基线是 **deny-by-default**，且**未知/非法配置必须显式失败**：
+
+| 场景 | 结果 |
+|---|---|
+| `EXECUTOR_NETWORK_MODE` 不是 `none`/`allowlist` | 后端报 `EXECUTOR_ERROR`（HTTP 500） |
+| `allowlist` 模式但白名单为空 | 后端报 `EXECUTOR_ERROR` |
+| `allowlist` 模式但没配代理地址 | 后端报 `EXECUTOR_ERROR` |
+| 代理地址不是 `http(s)://host:port` | Rust 侧 `invalid_request` |
+| 未知 `network.mode` | Rust 侧 `invalid_request` |
+| 未知沙箱后端 | Rust 侧 `invalid_request`（**不退回 Docker**） |
+
+Python 与 Rust **各校验一次**（纵深防御）：Python 侧防「运维配错了」，
+Rust 侧防「有人绕过 Python 直接调执行器」。
+
+## 4. 边界（不做什么）
+
+- **不做 UID/GID 级白名单**。谁能出网是**宿主级权限**，由服务端配置决定，
+  模型与工具定义不能自带。
+- **不支持通配符 `*`**。`*` 要么匹配一切（危险），要么什么都不匹配（无用），
+  两层都直接拒绝。
+- **不做 TLS 解密**。代理只看到 CONNECT 之后的隧道内容，
+  看不到 HTTPS 里的主机名——**因此白名单是按 CONNECT 时的主机名判定的**，
+  不依赖 SNI。
+- **不代理容器之外的东西**。代理只服务执行器容器的流量。
+- **不给代理加认证**。`Proxy-Authorization` 只被剔除、不被校验——
+  它的存在意义是「不让凭据泄给目标服务器」。**代价是代理端口必须只对
+  执行器可达的网段开放**，这是部署责任。
+- **不做 DNS 缓存与连接复用**。每次请求都重新解析，
+  换来的就是「判定用的 IP 就是连接用的 IP」。
+- **不做按租户区分白名单**。白名单是**全局**的（服务级），
+  不按租户拆——拆开会让「谁能出网」重新变成可协商的东西。
+
+## 5. 验证
+
+- `backend/tests/test_egress_proxy.py`：32 条。纯函数单测（规则解析、
+  内部地址判定、端口匹配、fail-closed 行为）+ 本地假上游的端到端
+  （HTTP 与 CONNECT 两条路径都跑通）。
+- `backend/tests/test_executor_v03.py`：13 条。默认禁网、缺白名单报错、
+  缺代理报错、未知 mode 报错、归一化、CIDR/端口透传、
+  **请求里确实带上了 network 与 sandbox**。
+- `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、
+  none 模式带白名单/代理要报错、未知 mode 要报错、通配符要报错、
+  CIDR 与「主机名:端口」要透传、控制字符要拒绝、代理地址格式要校验。
+- `rust-executor/src/docker.rs` 单测：none 模式保持 `--network none`、
+  allowlist 模式换成 `--network bridge` 且注入代理环境变量、
+  **白名单明文不进容器参数**。
+
+> **本机没有 Docker 引擎**，以上都是单元测试与假 docker 层面的验证。
+> 没有做真实容器出网的端到端验证。
+
+## 6. 部署注意
+
+### 6.1 代理是独立进程
+
+它不 import `app.core.config`（只用标准库读环境变量），
+所以**不会随 FastAPI 进程起停**，也不会出现在后端的服务列表里。
+运维要自己保证它活着。
+
+compose 里已经加了一个 `egress-proxy` 服务：
+
+```yaml
+egress-proxy:
+  build: ./backend
+  command: ["python", "-m", "app.services.egress_proxy"]
+  ports:
+    - "${EXECUTOR_EGRESS_PUBLISH:-127.0.0.1:3128}:3128"
+```
+
+### 6.2 执行器容器怎么找到代理
+
+执行器容器跑在**宿主机**的 docker 默认网段上，够不到 compose 网络里的
+服务名，所以要用宿主机可达的地址：
+
+| 环境 | `EXECUTOR_NETWORK_PROXY` |
+|---|---|
+| Docker Desktop（Win/Mac） | `http://host.docker.internal:3128` |
+| Linux | `http://172.17.0.1:3128`（docker0 网关） |
+
+Linux 上还要把发布地址改成网关地址
+（`EXECUTOR_EGRESS_PUBLISH=172.17.0.1:3128`），
+否则绑在 `127.0.0.1` 上的端口，容器是够不到的。
+
+### 6.3 代理端口不要对整个网段敞开
+
+代理**没有认证**。默认发布地址是 `127.0.0.1`，只对宿主机可见。
+真要改成 `0.0.0.0`，先确认这个端口只对执行器容器网段开放——
+否则任何能连到它的人都能借它访问白名单主机。
+
+### 6.4 默认是关着的
+
+`EXECUTOR_NETWORK_MODE` 默认 `none`，不配代理就完全禁网。
+升级不会让任何现有部署突然开始出网。
