@@ -394,9 +394,9 @@ def _step(current: Any, part: str, path: str) -> Any:
     for raw in _BRACKET.findall(brackets):
         key = _as_index(raw)
         try:
-            if isinstance(current, dict) and isinstance(key, str):
-                current = current[key]
-            elif isinstance(current, list | tuple) and isinstance(key, int):
+            dict_key = isinstance(current, dict) and isinstance(key, str)
+            list_index = isinstance(current, list | tuple) and isinstance(key, int)
+            if dict_key or list_index:
                 current = current[key]
             else:
                 raise KeyError(key)
