@@ -521,11 +521,60 @@ class CronJob(TenantScoped):
     )
 
 
+class ApprovalFlow(TenantScoped):
+    """一条串行审批链。
+
+    工具或策略引用它之后，一次工具调用要按顺序经过每一步审批才算通过。
+    步骤在审批实例创建时会**快照**到 `ToolApproval.steps`，因此改流程
+    不会影响已经在等审批的运行。
+    """
+
+    __tablename__ = "approval_flows"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_approval_flows_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ApprovalFlowStep(TenantScoped):
+    """审批链的一步。
+
+    `required_roles` / `required_user_ids` 都为空 = 任何有 `write:agents`
+    权限的人都能批；两者同时给出时满足其一即可。
+    """
+
+    __tablename__ = "approval_flow_steps"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "flow_id", "seq", name="uq_approval_flow_steps_seq"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    flow_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    # 从 1 开始
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    title: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    required_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    required_user_ids: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
+
+
 class ToolApproval(TenantScoped):
     """待人工审批的工具调用（HITL）。
 
     记录模型想调用的工具与参数；批准后由审批端点执行并续跑原运行，
     拒绝则把「被拒绝」作为工具结果回灌给模型，让它自行收尾。
+
+    多级审批时 `steps` 是创建这一刻的流程快照，
+    `current_step` 是**下一步**的下标（0 表示还在第一步）。
     """
 
     __tablename__ = "tool_approvals"
@@ -539,12 +588,57 @@ class ToolApproval(TenantScoped):
     # 模型这一批 tool_calls 里对应的调用 id，续跑时靠它精确匹配
     call_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     arguments: Mapped[dict] = mapped_column(JSON, default=dict)
-    # pending / approved / rejected
+    # 创建时引用的流程（流程后来被改/删不影响本实例）
+    flow_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # [{"seq":1,"title":"主管","required_roles":["admin"],"required_user_ids":[]}, ...]
+    steps: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    current_step: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # pending / approved / rejected / expired
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     decided_by: Mapped[str | None] = mapped_column(String(60), nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 超时时间；为空表示永不超时（APPROVAL_TTL_SECONDS=0）
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+
+    @property
+    def total_steps(self) -> int:
+        return max(1, len(self.steps or []))
+
+    @property
+    def current_step_title(self) -> str | None:
+        steps = self.steps or []
+        if not steps:
+            return "人工审批"
+        index = min(max(int(self.current_step or 0), 0), len(steps) - 1)
+        return steps[index].get("title") or "人工审批"
+
+
+class ToolApprovalDecision(TenantScoped):
+    """一次审批实例里的每一步结论。
+
+    `(approval_id, step)` 唯一：同一步只能有一个结论（批准 / 拒绝 / 超时）。
+    """
+
+    __tablename__ = "tool_approval_decisions"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "approval_id", "step", name="uq_tool_approval_decisions_step"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    approval_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    # 从 1 开始，对应 steps 里的 seq
+    step: Mapped[int] = mapped_column(Integer, nullable=False)
+    actor: Mapped[str] = mapped_column(String(80), nullable=False)
+    # approved / rejected / expired
+    decision: Mapped[str] = mapped_column(String(20), nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
 class Message(TenantScoped):
@@ -884,6 +978,8 @@ class ToolDefinition(TenantScoped):
     read_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # 该工具每次执行前都需要人工审批（HITL）。运行会在调用前暂停并落检查点。
     requires_approval: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # 审批链：非空时即使 requires_approval=False 也要求审批（多级审批）。
+    approval_flow_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -906,6 +1002,8 @@ class PolicyRule(TenantScoped):
     effect: Mapped[str] = mapped_column(String(10), nullable=False)  # allow | deny
     priority: Mapped[int] = mapped_column(Integer, default=100)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 覆盖工具上的审批链：命中这条规则时用它，而不是工具默认值。
+    approval_flow_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 

@@ -13,6 +13,7 @@ from app.api.admin_routes import router as admin_router
 from app.api.agent_release_routes import router as agent_release_router
 from app.api.agent_template_routes import router as agent_template_router
 from app.api.agent_version_routes import router as agent_version_router
+from app.api.approval_flow_routes import router as approval_flow_router
 from app.api.approval_routes import router as approval_router
 from app.api.auth_routes import router as auth_router
 from app.api.backup_routes import router as backup_router
@@ -59,6 +60,7 @@ from app.db.session import SessionLocal
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
 from app.services.api_keys import ApiKeyService
+from app.services.approvals import approval_sweep_loop
 from app.services.audit_anchor import anchor_loop
 from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
@@ -152,6 +154,11 @@ async def lifespan(app: FastAPI):
     if settings.audit_anchor_enabled and settings.audit_anchor_backend != "none":
         anchor_task = asyncio.create_task(anchor_loop())
 
+    # 审批超时：待审批过了 TTL 自动拒绝并终止运行。
+    approval_task: asyncio.Task | None = None
+    if settings.approval_sweep_enabled and settings.approval_ttl_seconds > 0:
+        approval_task = asyncio.create_task(approval_sweep_loop())
+
     yield
 
     if scheduler_task is not None:
@@ -173,6 +180,11 @@ async def lifespan(app: FastAPI):
         anchor_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await anchor_task
+
+    if approval_task is not None:
+        approval_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await approval_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()
@@ -218,6 +230,7 @@ app.include_router(admin_router)
 app.include_router(abac_router)
 app.include_router(cron_router)
 app.include_router(approval_router)
+app.include_router(approval_flow_router)
 app.include_router(memory_router)
 app.include_router(knowledge_router)
 # 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来

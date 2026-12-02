@@ -15,7 +15,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Agent, Conversation, Message, RunEvent
+from app.models.entities import Agent, Conversation, Message, RunEvent, ToolApproval
 from app.schemas.dto import (
     AgentCreate,
     AgentRead,
@@ -34,7 +34,7 @@ from app.schemas.dto import (
 )
 from app.services import abac, agent_versions
 from app.services.agent_runtime import AgentRuntime
-from app.services.approvals import ApprovalRequired
+from app.services.approvals import ApprovalRequired, pending_info
 from app.services.audit import AuditService
 from app.services.chat_attachments import prepare_message_content
 from app.services.conversation_fork import fork_conversation
@@ -412,6 +412,14 @@ async def send_message(
         # 不是失败：用户消息、待审批记录与检查点都已落库，返回 202 让客户端去审批
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
+        approval = db.get(ToolApproval, exc.approval_id)
+        if approval is not None:
+            return ApprovalPending(
+                run_id=exc.run_id,
+                approval_id=exc.approval_id,
+                tool=exc.tool_name,
+                **pending_info(approval),
+            )
         return ApprovalPending(
             run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name
         )

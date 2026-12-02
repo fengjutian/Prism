@@ -1,5 +1,6 @@
 import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
+import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
 
 const TOKEN_STORAGE = "agentPlatformAccessToken";
@@ -363,8 +364,15 @@ export const api={
  deleteMemory:(id:string)=>request<void>(`/memories/${id}`,{method:"DELETE"}),
 
  approvals:(status="pending")=>request<Page<Approval>>(`/approvals?status=${status}`),
+ approval:(id:string)=>request<Approval>(`/approvals/${id}`),
  approve:(id:string,reason?:string)=>request<SendMessageResponse | {status:string}>(`/approvals/${id}/approve`,{method:"POST",body:JSON.stringify({reason})}),
  reject:(id:string,reason?:string)=>request<SendMessageResponse | {status:string}>(`/approvals/${id}/reject`,{method:"POST",body:JSON.stringify({reason})}),
+ approvalFlows:()=>request<ApprovalFlow[]>("/approval-flows"),
+ createApprovalFlow:(data:{name:string;description?:string|null;steps:{title:string;required_roles:string[];required_user_ids:string[]}[]})=>
+  request<ApprovalFlow>("/approval-flows",{method:"POST",body:JSON.stringify(data)}),
+ updateApprovalFlow:(id:string,patch:{name?:string;description?:string|null;enabled?:boolean;steps?:{title:string;required_roles:string[];required_user_ids:string[]}[]})=>
+  request<ApprovalFlow>(`/approval-flows/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
+ deleteApprovalFlow:(id:string)=>request<void>(`/approval-flows/${id}`,{method:"DELETE"}),
 
  cronJobs:(agentId:string)=>request<Page<CronJob>>(`/agents/${agentId}/cron`),
  createCronJob:(agentId:string,data:{name:string;prompt:string;schedule:string})=>

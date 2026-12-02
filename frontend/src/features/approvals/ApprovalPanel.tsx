@@ -44,10 +44,19 @@ export function ApprovalPanel({onError,onChanged}:{onError:(err:unknown)=>void;o
         renderItem={(item)=><Card className="approval-card" size="small" style={{marginBottom:12}}
           title={<b>{item.tool_name}</b>}
           extra={<Typography.Text type="secondary">{time(item.created_at,language)}</Typography.Text>}>
+          <Space wrap style={{marginBottom:8}}>
+            <Tag color="blue">
+              {t("第")} {item.current_step != null ? item.current_step + 1 : 1}/{item.total_steps ?? 1} {t("步")}
+              {item.current_step_title ? ` · ${item.current_step_title}` : ""}
+            </Tag>
+            {item.expires_at && <Tag color="orange">{t("截止")} {time(item.expires_at,language)}</Tag>}
+          </Space>
           <pre className="approval-args">{JSON.stringify(item.arguments,null,2)}</pre>
           <Space wrap>
             <Button type="primary" disabled={busy} onClick={()=>void decide(item,"approve")}>
-              {t("批准并执行")}
+              {(item.current_step ?? 0) + 1 < (item.total_steps ?? 1)
+                ? t("批准本步")
+                : t("批准并执行")}
             </Button>
             <Button disabled={busy} onClick={()=>void decide(item,"reject")}>{t("拒绝")}</Button>
           </Space>

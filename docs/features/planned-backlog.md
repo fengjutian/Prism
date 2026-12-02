@@ -11,8 +11,8 @@
 
 | # | 能力 | 批次 | 依赖 | 风险 |
 |---|---|---|---|---|
-| 1 | 审批超时自动拒绝 | V1.1 | 无 | 低 |
-| 2 | 多级审批（串行审批链） | V1.1 | #1 同一套生命周期 | 中 |
+| 1 | 审批超时自动拒绝 | V1.1 ✅ 已实现 | 无 | 低 |
+| 2 | 多级审批（串行审批链） | V1.1 ✅ 已实现 | #1 同一套生命周期 | 中 |
 | 3 | 专家头像 | V1.1 | 存储后端（已有） | 低 |
 | 4 | 表达式能力增强 + 沙箱脚本节点 | V1.1 | 隔离执行器（已有） | 中高 |
 | 5 | 专家市场发布 | V1.2 | 技能包 / 插件市场（已有）、签名体系（新） | 中 |
@@ -29,7 +29,11 @@
 4. impersonation、语义缓存、防火墙都改变「谁能看到什么/模型看到什么」，
    必须先有审计与配额底座（已具备）再动。
 
-## 1. 审批超时自动拒绝
+## 1. 审批超时自动拒绝（✅ 已实现）
+
+> 实现说明见 [hitl.md](hitl.md) §3.5。`APPROVAL_TTL_SECONDS` 默认 86400，
+> 后台循环 `APPROVAL_SWEEP_TICK_SECONDS` 回收；到期写 `tool.approval.expired`
+> 审计、运行 `failed/approval_expired`。测试：`test_approval_flows.py`。
 
 **现状**：[hitl.md](hitl.md) 明确「待审批会一直挂着」。`ToolApproval` 没有过期时间，
 运行检查点会永久停在 `pending_approval`。
@@ -53,7 +57,11 @@
 **验收**：把 TTL 调到 1 秒，挂起后跑一轮 sweep → 审批 `expired`、运行 `failed`、
 审计有 `tool.approval.expired`；并发人工批准与 sweep 只有一个生效。
 
-## 2. 多级审批
+## 2. 多级审批（✅ 已实现）
+
+> 实现说明见 [hitl.md](hitl.md) §3.5。新增 `ApprovalFlow` / `ApprovalFlowStep` /
+> `ToolApprovalDecision`，`ToolApproval` 带步骤快照与 `current_step`；
+> 工具与策略规则都可引用流程。串行、deny 即终止、每步独立授权与审计。
 
 **现状**：[hitl.md](hitl.md) 明确「一个人批了就算通过」。
 

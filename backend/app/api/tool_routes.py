@@ -27,6 +27,7 @@ from app.core.security import INVOKE_TOOLS, READ, WRITE_POLICY, WRITE_TOOLS, Pri
 from app.db.session import get_db
 from app.models.entities import (
     Agent,
+    ApprovalFlow,
     AuditAnchor,
     AuditLog,
     Conversation,
@@ -83,6 +84,17 @@ _INVOKE_ERRORS = {
 }
 
 router = APIRouter(prefix="/api/v1", tags=["tools"], dependencies=[Depends(get_principal)])
+
+
+def _assert_approval_flow(db: Session, flow_id: str | None) -> None:
+    """引用一个不存在的审批链是配置错误，不能静默放行。"""
+    if flow_id and db.get(ApprovalFlow, flow_id) is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "审批链不存在",
+            status_code=422,
+            details={"approval_flow_id": flow_id},
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -305,6 +317,7 @@ def create_tool(
     _assert_mcp_config(payload)
     _assert_executor_config(payload)
     _assert_plugin_config(payload)
+    _assert_approval_flow(db, payload.approval_flow_id)
 
     tool = ToolDefinition(**payload.model_dump())
     db.add(tool)
@@ -456,6 +469,11 @@ def update_tool(
 ):
     tool = get_or_404(db, ToolDefinition, tool_id, "Tool")
     changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    # exclude_none 会把「显式传 null 清除审批链」也一起吞掉，这里单独处理。
+    if "approval_flow_id" in payload.model_fields_set:
+        _assert_approval_flow(db, payload.approval_flow_id)
+        tool.approval_flow_id = payload.approval_flow_id
+        changes.pop("approval_flow_id", None)
     for key, value in changes.items():
         setattr(tool, key, value)
     AuditService(db).record(
@@ -489,6 +507,7 @@ def create_policy_rule(
 ):
     if payload.agent_id is not None:
         get_or_404(db, Agent, payload.agent_id, "Agent")
+    _assert_approval_flow(db, payload.approval_flow_id)
 
     rule = PolicyRule(**payload.model_dump())
     db.add(rule)

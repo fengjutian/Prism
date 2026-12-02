@@ -1,9 +1,12 @@
 """人工审批（HITL）：批准或拒绝待执行的工具调用。
 
-批准 → 执行该工具，把结果回灌并从检查点续跑**同一个 run**；
-拒绝 → 不执行，把"被拒绝"作为工具结果回灌，让模型自行收尾。
+多级审批时，批准只推进当前步骤；**最后一步**通过后才执行工具并从检查点
+续跑同一个 run。任一步拒绝都会终止整条链，把"被拒绝"回灌给模型收尾。
+超过 `APPROVAL_TTL_SECONDS` 未处理的审批由后台循环标记为 `expired`，
+运行以 `approval_expired` 失败（见 `services/approvals.py`）。
 
-两个端点都可能返回 202（又有工具需要审批），因此响应模型是联合类型。
+两个决策端点都可能返回 202（还有下一步 / 又有工具需要审批），
+因此响应模型是联合类型。
 """
 
 from __future__ import annotations
@@ -17,9 +20,10 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Run, ToolApproval, now_utc
+from app.models.entities import Run, ToolApproval, ToolApprovalDecision
 from app.schemas.dto import (
     ApprovalDecision,
+    ApprovalDecisionRead,
     ApprovalPending,
     ErrorEnvelope,
     Page,
@@ -28,10 +32,11 @@ from app.schemas.dto import (
 )
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import (
-    APPROVAL_APPROVED,
     APPROVAL_PENDING,
-    APPROVAL_REJECTED,
     ApprovalRequired,
+    approve_step,
+    pending_info,
+    reject_approval,
 )
 from app.services.audit import AuditService
 from app.services.runs import STATUS_WAITING_APPROVAL
@@ -73,6 +78,25 @@ def list_approvals(
     return Page[ToolApprovalRead](items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/approvals/{approval_id}", response_model=ToolApprovalRead, responses=_ERRORS)
+def get_approval(
+    approval_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """审批详情：带每一步的结论，用来回答「卡在哪一级、谁批过」。"""
+    approval = get_or_404(db, ToolApproval, approval_id, "Approval")
+    decisions = db.scalars(
+        select(ToolApprovalDecision)
+        .where(ToolApprovalDecision.approval_id == approval.id)
+        .order_by(ToolApprovalDecision.step, ToolApprovalDecision.created_at)
+    ).all()
+    item = ToolApprovalRead.model_validate(approval)
+    return item.model_copy(
+        update={"decisions": [ApprovalDecisionRead.model_validate(d) for d in decisions]}
+    )
+
+
 def _load_pending(db: Session, approval_id: str) -> tuple[ToolApproval, Run]:
     approval = get_or_404(db, ToolApproval, approval_id, "Approval")
     if approval.status != APPROVAL_PENDING:
@@ -84,17 +108,20 @@ def _load_pending(db: Session, approval_id: str) -> tuple[ToolApproval, Run]:
     return approval, run
 
 
-def _decide(db: Session, approval: ToolApproval, *, status: str, actor: str, reason: str | None):
-    approval.status = status
-    approval.decided_by = actor
-    approval.reason = reason
-    approval.decided_at = now_utc()
+def _pending_payload(approval: ToolApproval) -> ApprovalPending:
+    info = pending_info(approval)
+    return ApprovalPending(
+        run_id=approval.run_id,
+        approval_id=approval.id,
+        tool=approval.tool_name,
+        **info,
+    )
 
 
 @router.post(
     "/approvals/{approval_id}/approve",
     response_model=SendMessageResponse | ApprovalPending,
-    responses={**_ERRORS, 202: {"model": ApprovalPending, "description": "又有工具需要审批"}},
+    responses={**_ERRORS, 202: {"model": ApprovalPending, "description": "还有下一步或又有工具需要审批"}},
 )
 async def approve(
     approval_id: str,
@@ -106,8 +133,20 @@ async def approve(
     approval, run = _load_pending(db, approval_id)
     actor = principal_actor(principal)
 
-    # 先落审批结论：即使随后执行失败，也不能让它被再次批准
-    _decide(db, approval, status=APPROVAL_APPROVED, actor=actor, reason=payload.reason)
+    finished = approve_step(
+        db,
+        approval,
+        principal=principal,
+        actor=actor,
+        comment=payload.reason,
+    )
+    if not finished:
+        # 中间步骤：只推进指针，运行继续等下一级
+        db.commit()
+        response.status_code = status.HTTP_202_ACCEPTED
+        return _pending_payload(approval)
+
+    # 最后一步：先落"整条审批通过"的结论，再执行工具
     AuditService(db).record(
         action="tool.approval.approved",
         actor=actor,
@@ -141,7 +180,11 @@ async def approve(
     except ApprovalRequired as exc:
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
-        return ApprovalPending(run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name)
+        return ApprovalPending(
+            run_id=exc.run_id,
+            approval_id=exc.approval_id,
+            tool=exc.tool_name,
+        )
 
     return SendMessageResponse(
         run_id=run.id,
@@ -165,14 +208,12 @@ async def reject(
     approval, run = _load_pending(db, approval_id)
     actor = principal_actor(principal)
 
-    _decide(db, approval, status=APPROVAL_REJECTED, actor=actor, reason=payload.reason)
-    AuditService(db).record(
-        action="tool.approval.rejected",
+    reject_approval(
+        db,
+        approval,
+        principal=principal,
         actor=actor,
-        resource=f"tool:{approval.tool_name}",
-        decision="deny",
-        reason=payload.reason or "人工拒绝",
-        detail={"run_id": approval.run_id, "approval_id": approval.id},
+        reason=payload.reason,
     )
     db.commit()
 
@@ -187,7 +228,11 @@ async def reject(
     except ApprovalRequired as exc:
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
-        return ApprovalPending(run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name)
+        return ApprovalPending(
+            run_id=exc.run_id,
+            approval_id=exc.approval_id,
+            tool=exc.tool_name,
+        )
 
     return SendMessageResponse(
         run_id=run.id,

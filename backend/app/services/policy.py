@@ -26,6 +26,8 @@ class PolicyDecision:
     reason: str
     effect: str | None = None
     rule_id: str | None = None
+    # 命中的规则可以覆盖工具上的审批链
+    approval_flow_id: str | None = None
 
 
 class PolicyEngine:
@@ -63,6 +65,7 @@ class PolicyEngine:
             reason=f"命中策略规则 {best.id}（{best.effect}，priority={best.priority}）",
             effect=best.effect,
             rule_id=best.id,
+            approval_flow_id=best.approval_flow_id,
         )
 
     @staticmethod

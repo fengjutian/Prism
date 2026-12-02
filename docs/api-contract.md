@@ -92,14 +92,20 @@ Authorization: Bearer oak_xxxxxxxx
 且要求查询与块至少共享一个词面特征——本地哈希向量在短文本上的随机相似度足以
 把无关内容排进结果，门控是必需的。模型侧通过内置工具 `knowledge_search` 使用。
 
-### 渠道（webhook）
+### 渠道（webhook 与 IM 平台）
 
 - `POST /channels/webhook/messages`：外部系统把消息发进来并同步拿回回复，body
   `{ agent_id, text, external_user_id, channel?, conversation_id? }`，返回
   `{ conversation_id, run_id, reply }`。
   同一个 `external_user_id` 在同一个渠道里始终复用同一个会话（`channel_links` 唯一约束）；
   传入 `conversation_id` 可跳过绑定。需要 `write:agents`，计入每日运行配额。
-  平台签名、主动推送、机器人创建器未实现。
+- 渠道管理：`GET /channel-kinds`；`GET|POST /agents/{agent_id}/channels`；
+  `GET|PATCH|DELETE /agents/{agent_id}/channels/{channel_id}`；
+  `GET /agents/{agent_id}/channels/{channel_id}/events`。读需要 `read`，
+  写需要 `write:agents`；密码字段只写不读，未配置 `SECRETS_KEY` 时写入 503。
+- 公开回调（无 API Key，靠平台签名/解密）：`GET|POST /channels/{channel_id}/webhook`。
+  钉钉 / 企业微信 / 微信公众号的验签、去重、后台运行与主动推送见
+  [multi-channel-gateway.md](features/multi-channel-gateway.md)。
 ### 备份与恢复
 
 - `GET /backup/export`：导出租户数据，返回 JSON 附件（含 `agents` / `skills` /
@@ -187,19 +193,30 @@ Authorization: Bearer oak_xxxxxxxx
 
 运行时按**词法相关度**自动注入相关记忆（最多 `MEMORY_INJECT_LIMIT` 条），
 注入位置是 system prompt 末尾的 `[相关记忆]` 块；检索异常一律降级为"没有记忆"。
-### 人工审批（HITL）
+### 人工审批（HITL）与审批链
 
-标了 `requires_approval` 的工具在执行前会停：
+标了 `requires_approval` 或引用了 `approval_flow_id` 的工具在执行前会停：
 
-- `POST /conversations/{id}/messages` 返回 **202** `{run_id, approval_id, tool, status}`；
+- `POST /conversations/{id}/messages` 返回 **202**
+  `{run_id, approval_id, tool, step, total_steps, step_title, expires_at}`；
   流式端点则发出 `run.waiting_approval` 事件后结束本次流。
-- `GET /approvals?status=pending`：待审批列表（含工具名与参数）。
-- `POST /approvals/{id}/approve`：执行工具并从检查点续跑同一个 run，
-  返回最终消息；若同批还有工具需要审批，再返回 202。
-- `POST /approvals/{id}/reject`：不执行，把拒绝原因作为工具结果回灌，模型继续收尾。
+- `GET /approvals?status=pending`：待审批列表（含工具名、参数、步骤与超时时间）。
+- `GET /approvals/{id}`：详情，带每一步的 `decisions`。
+- `POST /approvals/{id}/approve`：通过**当前级**；还有下一级时返回 202，
+  最后一级执行工具并从检查点续跑同一个 run，返回最终消息。
+- `POST /approvals/{id}/reject`：任一级拒绝，不执行，把拒绝原因作为工具结果回灌。
+- `GET/POST /approval-flows`、`GET/PATCH/DELETE /approval-flows/{id}`：
+  审批链配置。写操作要求 `write:policy`；步骤是串行的
+  `{title, required_roles[], required_user_ids[]}`，至少一步。删除仍被工具或策略规则
+  引用的流程返回 **409**。
 
-已处理的审批再次决定返回 **409**；审批结论写入审计（`tool.approval.approved` /
-`tool.approval.rejected`），参数只记键名。
+审批链在实例创建时快照到 `tool_approvals.steps`，之后改/删流程不影响在等审批的调用。
+超过 `APPROVAL_TTL_SECONDS`（默认 86400，0 = 不超时）未处理 → 审批 `expired`，
+运行 `failed`，`error_code=approval_expired`，审计 `tool.approval.expired`。
+
+已处理的审批再次决定返回 **409**；每一步的结论写入审计
+（`tool.approval.step_approved` / `tool.approval.rejected` / `tool.approval.expired`），
+参数只记键名。工具注册/更新可带 `approval_flow_id`；策略规则也可带同名覆盖字段。
 ### 定时任务
 
 - `POST /agents/{agent_id}/cron`：创建，body `{ name, prompt, schedule, conversation_id?, enabled? }`。

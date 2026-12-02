@@ -606,6 +606,8 @@ class ToolCreate(BaseModel):
     read_only: bool = False
     # 每次调用前都需要人工审批（HITL）
     requires_approval: bool = False
+    # 审批链；非空时即使 requires_approval=False 也要求审批
+    approval_flow_id: str | None = None
 
 
 class ToolUpdate(BaseModel):
@@ -615,6 +617,7 @@ class ToolUpdate(BaseModel):
     enabled: bool | None = None
     read_only: bool | None = None
     requires_approval: bool | None = None
+    approval_flow_id: str | None = None
 
 
 class ToolRead(BaseModel):
@@ -630,6 +633,7 @@ class ToolRead(BaseModel):
     enabled: bool
     read_only: bool = False
     requires_approval: bool = False
+    approval_flow_id: str | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -690,6 +694,8 @@ class PolicyRuleCreate(BaseModel):
     tool_name: str = Field(min_length=1, max_length=120)
     effect: Literal["allow", "deny"]
     priority: int = Field(default=100, ge=0, le=10000)
+    # 覆盖工具上的审批链
+    approval_flow_id: str | None = None
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -701,6 +707,7 @@ class PolicyRuleRead(BaseModel):
     effect: str
     priority: int
     enabled: bool
+    approval_flow_id: str | None = None
     note: str | None
     created_at: UtcDatetime
 
@@ -882,6 +889,22 @@ class ApprovalPending(BaseModel):
     approval_id: str
     tool: str
     status: str = "waiting_approval"
+    # 多级审批：当前等待第几步 / 共几步；单步审批时都是 1
+    step: int = 1
+    total_steps: int = 1
+    step_title: str | None = None
+    expires_at: UtcDatetime | None = None
+
+
+class ApprovalDecisionRead(BaseModel):
+    """某一级审批的结论。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    step: int
+    actor: str
+    decision: str
+    comment: str | None = None
+    created_at: UtcDatetime
 
 
 class ToolApprovalRead(BaseModel):
@@ -894,15 +917,66 @@ class ToolApprovalRead(BaseModel):
     tool_name: str
     call_id: str | None = None
     arguments: dict[str, Any]
+    flow_id: str | None = None
+    # 创建时的流程快照；单步审批为一条默认步骤
+    steps: list[dict] = Field(default_factory=list)
+    current_step: int = 0
+    total_steps: int = 1
+    current_step_title: str | None = None
     status: str
     decided_by: str | None = None
     reason: str | None = None
     created_at: UtcDatetime
     decided_at: UtcDatetime | None = None
+    expires_at: UtcDatetime | None = None
+    # 只有详情接口会填充；列表接口为空（避免 N+1）
+    decisions: list[ApprovalDecisionRead] = Field(default_factory=list)
 
 
 class ApprovalDecision(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
+
+
+# ---------------------------------------------------------------- 审批链
+
+
+class ApprovalFlowStepInput(BaseModel):
+    title: str = Field(default="", max_length=120)
+    required_roles: list[str] = Field(default_factory=list, max_length=10)
+    required_user_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class ApprovalFlowCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    enabled: bool = True
+    # 至少一步；顺序即审批顺序
+    steps: list[ApprovalFlowStepInput] = Field(min_length=1, max_length=20)
+
+
+class ApprovalFlowUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    enabled: bool | None = None
+    # 给了就整体替换步骤
+    steps: list[ApprovalFlowStepInput] | None = Field(default=None, min_length=1, max_length=20)
+
+
+class ApprovalFlowStepRead(BaseModel):
+    seq: int
+    title: str
+    required_roles: list[str] = Field(default_factory=list)
+    required_user_ids: list[str] = Field(default_factory=list)
+
+
+class ApprovalFlowRead(BaseModel):
+    id: str
+    name: str
+    description: str | None
+    enabled: bool
+    steps: list[ApprovalFlowStepRead] = Field(default_factory=list)
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class CronJobCreate(BaseModel):

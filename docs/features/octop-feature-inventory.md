@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 194 |
-| 后端代码行 | ~125,000 | 42,686 |
-| API 路由模块 | 55 | 43 个文件、41 个 router、216 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 83 个 ts/tsx、11,686 行、21 个视图 |
+| 后端 Python 文件 | 657 | 195 |
+| 后端代码行 | ~125,000 | 43,652 |
+| API 路由模块 | 55 | 44 个文件、42 个 router、223 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 83 个 ts/tsx、11,687 行、21 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 108 个测试文件、1531 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 109 个测试文件、1540 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 2.9 倍（≈125,000 行 vs 42,686 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 2.9 倍（≈125,000 行 vs 43,652 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -295,7 +295,7 @@
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
 | 安全 | 资源级授权 ABAC（[abac.md](abac.md)）/ 按工具调用配额（[tool-call-quota.md](tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](audit-anchoring.md)） | ✅ 完成 |
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
-| 计划 V1.1 | 审批超时 / 多级审批、专家头像、表达式增强 + 沙箱脚本节点 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
+| 计划 V1.1 | 审批超时 / 多级审批（✅ 已实现，见 [hitl.md](hitl.md)）、专家头像、表达式增强 + 沙箱脚本节点 | 📋 其余已立项，见 [planned-backlog.md](planned-backlog.md) |
 | 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
 
 **下一步候选**（按依赖成本排序）：

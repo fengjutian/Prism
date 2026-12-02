@@ -17,7 +17,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, Conversation, Team
+from app.models.entities import Agent, Conversation, Team, ToolApproval
 from app.schemas.dto import (
     ApprovalPending,
     ErrorEnvelope,
@@ -31,7 +31,7 @@ from app.schemas.dto import (
 )
 from app.services import teams
 from app.services.agent_runtime import AgentRuntime
-from app.services.approvals import ApprovalRequired
+from app.services.approvals import ApprovalRequired, pending_info
 from app.services.audit import AuditService
 from app.services.chat_attachments import prepare_message_content
 from app.services.model_providers.model_connection import require_vision_model
@@ -230,6 +230,14 @@ async def run_team(
     except ApprovalRequired as exc:
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
+        approval = db.get(ToolApproval, exc.approval_id)
+        if approval is not None:
+            return ApprovalPending(
+                run_id=exc.run_id,
+                approval_id=exc.approval_id,
+                tool=exc.tool_name,
+                **pending_info(approval),
+            )
         return ApprovalPending(
             run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name
         )

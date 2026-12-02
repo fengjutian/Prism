@@ -147,14 +147,16 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - ✅ **Agent 模板目录**：271 个内置角色定义（agency-agents，MIT）+ 目录浏览 +
   按模板一键创建 Agent，见 [features/agent-templates.md](features/agent-templates.md)
 
-## V1.1 / V1.2 已立项（计划，未动工）
+## V1.1 / V1.2 已立项（部分已实现）
 
 以下能力此前列为「明确不做」，现按产品决定转为「要做」。目标、设计取舍与验收口径
-统一写在 [features/planned-backlog.md](features/planned-backlog.md)，实现前先以该文为准。
+统一写在 [features/planned-backlog.md](features/planned-backlog.md)。
 
 - **V1.1**
-  - 审批超时自动拒绝（待审批 TTL + 后台回收）
-  - 多级审批（串行审批链，全部通过才执行）
+  - ✅ 审批超时自动拒绝（待审批 TTL + 后台回收，见
+    [features/hitl.md](features/hitl.md) §3.5）
+  - ✅ 多级审批（串行审批链，全部通过才执行，见
+    [features/hitl.md](features/hitl.md) §3.5）
   - 专家头像（PNG/JPEG/WebP，存储后端 + 无头像回退 emoji）
   - 表达式能力增强 + 沙箱脚本节点（进程内保持可判定；图灵完备的脚本关进隔离执行器）
 - **V1.2**

@@ -247,6 +247,12 @@ class Settings(BaseSettings):
     tool_quota_agent_daily_calls: int = 0
     tool_quota_tenant_daily_calls: int = 0
     tool_quota_global_daily_calls: int = 0
+    # ---- 人工审批（HITL）----
+    # 待审批多久后自动过期（秒）。0 = 永不超时（保持旧行为：一直挂着）。
+    approval_ttl_seconds: float = 86400.0
+    # 超时回收循环：是否启动、轮询间隔（秒）
+    approval_sweep_enabled: bool = True
+    approval_sweep_tick_seconds: float = 60.0
     # ---- 资源级授权（ABAC）----
     # 总开关。关掉后所有 ABAC 规则都不生效，退回纯 RBAC。
     abac_enabled: bool = True

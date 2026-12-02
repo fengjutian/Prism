@@ -241,6 +241,21 @@ export interface Approval {
  id:string; run_id:string; tool_name:string; call_id:string|null;
  arguments:Record<string,unknown>; status:string; decided_by:string|null;
  reason:string|null; created_at:string; decided_at:string|null;
+ /** 多级审批：流程快照、当前步骤与超时时间 */
+ flow_id?:string|null;
+ steps?:{seq:number;title:string;required_roles:string[];required_user_ids:string[]}[];
+ current_step?:number; total_steps?:number; current_step_title?:string|null;
+ expires_at?:string|null;
+ decisions?:{step:number;actor:string;decision:string;comment:string|null;created_at:string}[];
+}
+
+export interface ApprovalFlowStep {
+ title:string; required_roles:string[]; required_user_ids:string[];
+}
+
+export interface ApprovalFlow {
+ id:string; name:string; description:string|null; enabled:boolean;
+ steps:ApprovalFlowStep[]; created_at:string; updated_at:string;
 }
 
 export interface CronJob {

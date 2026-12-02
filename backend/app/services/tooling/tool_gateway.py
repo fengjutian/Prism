@@ -27,7 +27,12 @@ from app.core.request_context import principal_key_id_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
-from app.services.approvals import APPROVAL_PENDING
+from app.services.approvals import (
+    APPROVAL_PENDING,
+    default_steps,
+    expiry_from_now,
+    snapshot_steps,
+)
 from app.services.artifacts import ArtifactStore
 from app.services.audit import AuditService, agent_actor
 from app.services.executor_client import ExecutorLogLine
@@ -208,7 +213,13 @@ class ToolGateway:
         # ---- 第 4.5 步：HITL 审批门 ----
         # 策略已放行，但该工具要求人工确认：不执行，落一条待审批记录，
         # 由运行时暂停这次运行。approved=True 表示这次是审批通过后的重放。
-        if tool.requires_approval and not approved:
+        #
+        # 审批链可以来自工具默认值，也可以被命中的策略规则覆盖（更具体的规则优先，
+        # 与策略本身的匹配口径一致）。flow_id 为空时是单步审批，与旧行为完全一致。
+        approval_flow_id = decision.approval_flow_id or getattr(
+            tool, "approval_flow_id", None
+        )
+        if (tool.requires_approval or approval_flow_id) and not approved:
             approval = ToolApproval(
                 run_id=run_id,
                 invocation_id=invocation.id,
@@ -216,6 +227,14 @@ class ToolGateway:
                 conversation_id=conversation_id,
                 tool_name=tool_name,
                 arguments=arguments,
+                flow_id=approval_flow_id,
+                steps=(
+                    snapshot_steps(self._db, approval_flow_id)
+                    if approval_flow_id
+                    else default_steps()
+                ),
+                current_step=0,
+                expires_at=expiry_from_now(),
                 status=APPROVAL_PENDING,
             )
             self._db.add(approval)
