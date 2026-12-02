@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.api.admin_routes import router as admin_router
 from app.api.agent_release_routes import router as agent_release_router
+from app.api.agent_template_routes import router as agent_template_router
 from app.api.agent_version_routes import router as agent_version_router
 from app.api.approval_routes import router as approval_router
 from app.api.auth_routes import router as auth_router
@@ -181,6 +182,7 @@ app.include_router(skill_router)
 app.include_router(skill_package_router)
 app.include_router(agent_version_router)
 app.include_router(agent_release_router)
+app.include_router(agent_template_router)
 app.include_router(secret_router)
 app.include_router(team_router)
 app.include_router(workflow_router)

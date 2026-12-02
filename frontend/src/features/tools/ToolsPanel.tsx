@@ -357,8 +357,10 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
             : []}>
             <List.Item.Meta title={server.name}
               description={<>
-                <Typography.Text code>{server.command}</Typography.Text>
-                {server.args.length?` ${server.args.join(" ")}`:""}
+                {server.command
+                  ? <><Typography.Text code>{server.command}</Typography.Text>
+                    {server.args.length?` ${server.args.join(" ")}`:""}</>
+                  : <Typography.Text type="secondary">{t("命令行仅平台超管可见")}</Typography.Text>}
                 {` · ${server.source==="installed"?t("已安装"):t("环境变量声明")}`}
                 {server.env_keys.length?` · env: ${server.env_keys.join(", ")}`:""}
               </>}/>

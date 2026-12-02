@@ -633,3 +633,35 @@ def test_host_environment_is_not_passed_whole(monkeypatch):
 
     assert "OAOS_TEST_SECRET" not in env
     assert os.environ.get("OAOS_TEST_SECRET") == "super-secret-value"
+
+
+# ---------------------------------------------------------------------------
+# 命令行可见性
+# ---------------------------------------------------------------------------
+
+
+def test_command_line_is_only_visible_to_platform_admin(
+    client, mcp_dirs, make_key, platform_admin_key
+):
+    """命令行是宿主机的可执行文件与路径，只给平台超管看。
+
+    口径与插件目录一致（`PluginRead` 里压根没有 `command` 字段）。
+    """
+    _managed, market = mcp_dirs
+    _write_entry(market, "echo")
+    admin_raw = platform_admin_key()
+    client.headers["Authorization"] = f"Bearer {admin_raw}"
+    client.post("/api/v1/mcp/servers/echo/install")
+
+    client.headers["Authorization"] = f"Bearer {make_key('viewer')}"
+    body = client.get("/api/v1/mcp/servers").json()
+    assert body["servers"][0]["command"] == ""
+    assert body["servers"][0]["args"] == []
+    # 名字与来源仍然可见——它们是清单，不是凭据。
+    assert body["servers"][0]["name"] == "echo"
+    assert body["servers"][0]["source"] == "installed"
+
+    client.headers["Authorization"] = f"Bearer {admin_raw}"
+    body = client.get("/api/v1/mcp/servers").json()
+    assert body["servers"][0]["command"] == sys.executable
+    assert body["servers"][0]["args"] == [str(FIXTURE)]

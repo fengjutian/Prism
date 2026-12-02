@@ -93,6 +93,57 @@ class AgentRead(BaseModel):
         return settings.supports_image_input(self.model)
 
 
+class AgentTemplateRead(BaseModel):
+    """模板列表项。不含正文——489 个模板的正文加起来一百多万字。"""
+
+    slug: str
+    division: str
+    name: str
+    description: str
+    emoji: str = ""
+    color: str = ""
+    vibe: str = ""
+
+
+class AgentTemplateDetailRead(AgentTemplateRead):
+    """模板详情，含正文（预览用）。"""
+
+    content: str
+    locale: str
+
+
+class AgentTemplateDivisionRead(BaseModel):
+    id: str
+    label: str
+    icon: str = ""
+    color: str = ""
+
+
+class AgentTemplateListRead(BaseModel):
+    templates: list[AgentTemplateRead]
+    divisions: list[AgentTemplateDivisionRead]
+    locale: str
+    total: int
+
+
+class AgentTemplateInstantiate(BaseModel):
+    """从模板创建 Agent。可覆盖名称、描述与模型；技能与密钥按需勾选。"""
+
+    locale: str = Field(default="zh", max_length=16)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    model: str | None = Field(default=None, max_length=120)
+    skill_names: list[str] = Field(default_factory=list, max_length=20)
+    secret_names: list[str] = Field(default_factory=list, max_length=20)
+
+
+class AgentTemplateInstantiateRead(BaseModel):
+    """创建结果。`truncated` 表示模板正文超出 system prompt 上限被截断。"""
+
+    agent: AgentRead
+    truncated: bool = False
+
+
 class AgentVersionCreate(BaseModel):
     """手动存一版。label 是给人看的里程碑标记（"上线前""实验版"）。"""
 

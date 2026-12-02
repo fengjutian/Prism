@@ -51,9 +51,22 @@ router = APIRouter(prefix="/api/v1/mcp", tags=["mcp"], dependencies=[Depends(get
 def list_servers(principal: Principal = Depends(require_permission(READ))):
     """列出全部 MCP 服务器：运维用环境变量声明的 + 平台超管装进来的。
 
-    **只列环境变量的名，不列值**：值是凭据。
+    两处收紧，口径与插件目录一致：
+
+    - **只列环境变量的名，不列值**——值是凭据；
+    - **命令行只给平台超管看**。`command` / `args` 里是宿主机的可执行文件与
+      路径，插件目录接口压根就没有 `command` 字段（见 `PluginRead`），
+      同一个「列出可扩展单元」的接口不该一个给一个不给。
     """
-    return McpServerListRead(servers=[McpServerRead(**spec.to_read()) for spec in list_mcp_servers()])
+    visible = principal.platform_admin
+    servers: list[McpServerRead] = []
+    for spec in list_mcp_servers():
+        item = spec.to_read()
+        if not visible:
+            item["command"] = ""
+            item["args"] = []
+        servers.append(McpServerRead(**item))
+    return McpServerListRead(servers=servers)
 
 
 @router.get("/market", response_model=McpMarketRead)
