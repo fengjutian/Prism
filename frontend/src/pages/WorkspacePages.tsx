@@ -12,6 +12,7 @@ import {ApprovalPanel} from "../features/approvals/ApprovalPanel";
 import {UsagePanel} from "../features/usage/UsagePanel";
 import {OrganizationPanel} from "../features/organization/OrganizationPanel";
 import {SecretsPanel} from "../features/secrets/SecretsPanel";
+import {TeamsPanel} from "../features/teams/TeamsPanel";
 import {api} from "../api";
 import type {Artifact,Memory} from "../types";
 import {useAuth} from "../stores/auth";
@@ -133,5 +134,14 @@ export function SecretsPage() {
   const handleError=useUi((state)=>state.handle);
   return <SecretsPanel
     canManage={me?.permissions.includes("write:secrets") ?? false}
+    onError={handleError}/>;
+}
+
+export function TeamsPage() {
+  const agents=useWorkspace((state)=>state.agents);
+  const me=useAuth((state)=>state.me);
+  const handleError=useUi((state)=>state.handle);
+  return <TeamsPanel agents={agents}
+    canManage={me?.permissions.includes("write:agents") ?? false}
     onError={handleError}/>;
 }

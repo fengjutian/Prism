@@ -288,6 +288,22 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
 落库的 `arguments`（invocation / 审批 / 审计）仍是模板，明文不落库。
 未绑定或已删除的 secret 返回 `secret_forbidden`（403），
 `secret.use` 审计只记名称。
+
+### 团队（多 Agent 协作）
+
+- `GET /teams`：团队列表，含协调者名称与成员（名称 / 角色 / 说明）。
+- `POST /teams`：创建，body
+  `{ "name", "description"?, "supervisor_agent_id", "members": [{ "agent_id", "role"?, "description"? }] }`。
+  成员 1..8 个；协调者不能同时是成员；同名团队 409；成员不存在 / 重复 422。
+- `GET /teams/{team_id}`：详情。
+- `PATCH /teams/{team_id}`：改名 / 描述 / 协调者 / 整体替换成员（`members` 全量替换）。
+- `DELETE /teams/{team_id}`：删除团队，204。**会话保留**，只把 `team_id` 置空。
+- `POST /teams/{team_id}/runs`：向协调者发消息，body `{ "message", "conversation_id"? }`；
+  不给会话就新建一个绑定该团队的会话。响应与发消息相同（202 表示等待人工审批）。
+
+团队会话里 `spawn_subagent` 的目标必须在成员列表内，否则 **403** `policy_denied`
+（在授权阶段拒绝，不会派生运行）。`run.started` 事件与 `runs` 记录带 `team_id` /
+`release_id`，便于回溯。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
@@ -616,7 +632,8 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - 审计事件里包含 `tool.register` / `tool.update` / `policy.create` / `tool.invoke` /
   `tool.execute.failed` / `skill.*` / `apikey.*` / `tenant.*` / `membership.*` /
   `agent.create` / `agent.update` / `agent.delete` / `agent.version.*` /
-  `agent.release.*` / `secret.created` / `secret.rotated` / `secret.deleted` / `secret.use`。
+  `agent.release.*` / `secret.created` / `secret.rotated` / `secret.deleted` / `secret.use` /
+  `team.created` / `team.updated` / `team.deleted` / `team.run`。
   审计只记录参数**键名**，不记录参数值；Agent 更新额外记「改了哪些字段」，
   同样不记字段的值。
 

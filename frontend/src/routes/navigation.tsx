@@ -1,5 +1,5 @@
 import {
-  AuditOutlined, BarChartOutlined, BulbOutlined, ClockCircleOutlined, CommentOutlined,
+  ApartmentOutlined, AuditOutlined, BarChartOutlined, BulbOutlined, ClockCircleOutlined, CommentOutlined,
   DatabaseOutlined, InboxOutlined, KeyOutlined, LockOutlined, PlayCircleOutlined, RobotOutlined,
   SearchOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined,
 } from "@ant-design/icons";
@@ -36,6 +36,7 @@ export const navigation: NavGroup[] = [
     {id: "usage", label: "用量", title: "用量", icon: <BarChartOutlined/>},
     {id: "org", label: "组织", title: "组织与成员", icon: <TeamOutlined/>},
     {id: "secrets", label: "凭据", title: "凭据（Secret）", icon: <LockOutlined/>},
+    {id: "teams", label: "团队", title: "团队（多 Agent 协作）", icon: <ApartmentOutlined/>},
     {id: "keys", label: "API 密钥", title: "API 密钥", icon: <KeyOutlined/>},
   ]},
 ];

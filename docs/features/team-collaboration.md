@@ -1,0 +1,130 @@
+# 多 Agent 协作（团队与派发）
+
+> 对标对象：Octop「多 Agent 协作（团队、任务分发）」（V1.0 Platform，提前到 V0.4 做）
+> 状态：**已实现**（团队 CRUD、团队会话、成员清单注入、派发边界强制、界面）
+> 目标版本：V0.4
+
+## 1. 问题
+
+单 Agent 覆盖不了「写 → 审 → 改」这种分工：把三段职责塞进一个系统提示词，
+结果是每段都做得一般，而且上下文互相干扰。
+
+平台其实已经有子代理（`spawn_subagent`）：协调者能把子任务派给另一个 Agent，
+对方会派生一次完整子运行。缺的不是执行能力，而是**编排约束**：
+
+- 协调者可以派给租户里任意 Agent——没有任何「这个团队只由这几个人组成」的边界；
+- 协调者不知道每个成员擅长什么，只能靠名字猜；
+- 「团队」在数据上不存在：没有地方记录「谁和谁合作、谁负责协调」。
+
+## 2. 方案
+
+### 2.1 团队 = 协调者 + 成员，不复制配置
+
+`Team`（`teams` 表）只有名称、描述、`supervisor_agent_id`；
+`TeamMember`（`team_members` 表）是 `(agent_id, role, description, position)`。
+
+**不复制 Agent 的 system prompt / model**：成员改了自己的提示词，下一次派发自然生效；
+复制进团队只会让两处配置漂移。团队记的是「关系」与「分工说明」。
+
+约束（422）：
+
+- 成员 1..8 个；协调者不能同时是成员（否则变成派活给自己）；
+- 同一 Agent 不能重复入队；成员与协调者必须真实存在；
+- 团队名在租户内唯一。
+
+### 2.2 团队会话：普通会话 + 一个绑定
+
+`conversations.team_id` 非空即团队会话。运行时的差别只有一处：
+`AgentRuntime._respond` 把成员清单拼进系统提示词：
+
+```text
+你是团队「交付团队」的协调者。……
+团队成员：
+- 写手（agent_id=…；角色：写）：写手 的说明
+把子任务用 spawn_subagent 派给最合适的成员；agent_id 只能从上面的列表里选。
+每个成员只能看到你写的 task，看不到这段对话，所以 task 必须自包含。
+```
+
+「task 必须自包含」这句是刻意的：子运行有独立上下文，协调者若写「按刚才说的做」，
+成员完全不知道「刚才」是什么。
+
+### 2.3 边界在网关，不在提示词
+
+提示词是建议，模型完全可以生成一个不在团队里的 `agent_id`。
+所以 `ToolGateway._invoke` 在**授权阶段**（策略放行之后、审计与执行之前）检查：
+
+```python
+if tool_name == "spawn_subagent" and conversation.team_id:
+    if arguments["agent_id"] not in member_agent_ids(team):
+        raise AppError(POLICY_DENIED, "只能把任务派给团队成员", status_code=403)
+```
+
+放在授权阶段而不是执行阶段，是为了让失败表现为 **denied**（策略拒绝），
+而不是「执行失败」——两者对调用方与审计的含义不同。
+
+### 2.4 没有新的执行引擎
+
+团队运行 = `POST /teams/{id}/runs`：没有 `conversation_id` 就新建团队会话，
+然后把消息交给**现有的** `AgentRuntime.respond`。子代理、审批、流式、配额、
+审计全部原样复用。
+
+删除团队**不删会话**：历史对话照常可读，只是把 `team_id` 置空，不再注入清单。
+
+### 2.5 接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/teams` | 团队列表 |
+| POST | `/teams` | 创建（名称 / 描述 / 协调者 / 成员） |
+| GET | `/teams/{id}` | 详情（含成员名称与角色） |
+| PATCH | `/teams/{id}` | 改名 / 描述 / 协调者 / 整体替换成员 |
+| DELETE | `/teams/{id}` | 删除团队，解绑会话 |
+| POST | `/teams/{id}/runs` | 给协调者发消息（自动建团队会话） |
+
+写操作要 `write:agents`，读要 `read`；`team.created` / `team.updated` /
+`team.deleted` / `team.run` 都写审计。
+
+### 2.6 部署前提
+
+协调者要能派活，必须先**注册** `spawn_subagent` 工具并给协调者放行：
+
+```bash
+curl -X POST .../tools -d '{"name":"spawn_subagent","description":"派给团队成员",
+  "input_schema":{"type":"object","properties":{"agent_id":{"type":"string"},"task":{"type":"string"}},
+  "required":["agent_id","task"],"additionalProperties":false}}'
+curl -X POST .../policy-rules -d '{"agent_id":"<supervisor>","tool_name":"spawn_subagent","effect":"allow"}'
+```
+
+这是平台的 deny-by-default 规矩：团队只约束「能派给谁」，不改变「能不能派」。
+
+## 3. 边界（不做什么）
+
+- **不做消息级路由**。没有「按关键词自动选成员」；选人由协调者模型决定。
+- **不做跨租户团队**。成员必须同租户（ORM 租户过滤保证）。
+- **不做并行派发**。一次工具调用派一个成员；要并行需要多次调用（或未来的批量工具）。
+- **不做自动重试 / 死循环保护之外的调度**。深度上限仍在子代理层（默认 2 层）。
+- **不做成员级工具配置**。工具授权仍是 Agent 维度，团队不覆盖。
+- **不做团队级配额**。配额仍按 API Key 计。
+- **不复制成员配置**（理由见 §2.1）。
+
+## 4. 验证
+
+`backend/tests/test_teams.py`（11 条）：
+
+- 创建 / 读取 / 列表；名称租户内唯一（409）；
+- 校验：协调者当成员、成员重复、成员不存在、空成员列表都 422；
+- 更新可改名与整体替换成员；
+- 删除团队后会话保留且 `team_id` 置空；
+- 跨租户访问 404；
+- 团队运行：系统提示词含成员名称、id 与角色；`run.started` 带 `team_id`；
+- 派发给成员：子运行执行、工具结果带成员 agent_id；
+- 派发给非成员：**denied + `policy_denied`**，且不会派生运行。
+
+## 5. 界面
+
+侧栏「团队」页（`frontend/src/features/teams/TeamsPanel.tsx`）：
+
+- 表格列名称 / 协调者 / 成员（名称 + 角色）；
+- 新建 / 编辑弹窗：协调者单选，成员动态列表（Agent + 角色 + 擅长什么）；
+- 每行「发起协作」弹窗：输入任务 → `POST /teams/{id}/runs` → 展示协调者回复；
+- 没有 `write:agents` 时只读。

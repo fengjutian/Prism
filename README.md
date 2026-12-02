@@ -368,7 +368,7 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 
 ## 前端界面
 
-单页应用，侧栏 13 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
+单页应用，侧栏 14 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
 
 - **工作区**：对话、搜索、知识库、技能、记忆、产物。
 - **管理**：工具、运行、定时、审批、用量、组织。
@@ -778,6 +778,28 @@ client.list_agents()
 错误映射成 `ApiError(status, message, code, request_id, details)`；
 传输层可注入，测试不需要网络。详见 [docs/features/sdk-cli.md](docs/features/sdk-cli.md)。
 
+## 多 Agent 协作（团队，V0.4）
+
+一个团队 = 一个协调者 Agent + 1..8 个成员 Agent。团队不改 Agent 配置，只记录
+「谁协调、谁参与、各自擅长什么」：
+
+```bash
+curl -X POST .../teams -d '{
+  "name":"交付团队","supervisor_agent_id":"<supervisor>",
+  "members":[{"agent_id":"<writer>","role":"写作"},{"agent_id":"<reviewer>","role":"审稿"}]
+}'
+
+curl -X POST .../teams/<team_id>/runs -d '{"message":"写一篇关于灰度发布的短文"}'
+```
+
+- 运行时把成员清单拼进协调者的系统提示词；
+- 协调者用 `spawn_subagent` 派活，**网关只允许派给团队成员**（403 `policy_denied`）；
+- 每次派发是一次完整子运行（自己的会话与 Run 记录），团队只是加了约束与说明；
+- 前端「团队」页可建团队、发起协作并看协调者回复。
+
+前提：`spawn_subagent` 工具要注册并给协调者放行（平台是 deny-by-default）。
+详见 [docs/features/team-collaboration.md](docs/features/team-collaboration.md)。
+
 ## 数据库与限流后端
 
 ### SQLite → PostgreSQL
@@ -975,12 +997,13 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - Agent 发布与灰度（stable / canary、按会话粘性分流、转正与撤回）
 - Secret 管理（AES-256-GCM、Agent 绑定、`{{secret:NAME}}` 参数替换、审计只记名称）
 - Python SDK 与 `agent-platform` CLI（零依赖，覆盖 Agent / 对话 / 运行 / 用量 / 凭据）
+- 多 Agent 协作（团队：协调者 + 成员，派发边界服务端强制）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
 - 工具产物索引、SHA-256 校验与下载接口
-- React 界面（antd + react-router + Zustand）：13 个视图，含对话、技能、工具与策略、
-  运行与审计、组织与成员、用量与产物、凭据
+- React 界面（antd + react-router + Zustand）：14 个视图，含对话、技能、工具与策略、
+  运行与审计、组织与成员、用量与产物、凭据、团队
 
 ## 重要边界
 

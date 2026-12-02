@@ -109,6 +109,17 @@ export const api={
   request<Secret>("/secrets",{method:"POST",body:JSON.stringify(data)}),
  deleteSecret:(id:string)=>
   request<void>(`/secrets/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ teams:()=>request<Team[]>("/teams"),
+ createTeam:(data:{name:string;description?:string;supervisor_agent_id:string;members:{agent_id:string;role?:string;description?:string}[]})=>
+  request<Team>("/teams",{method:"POST",body:JSON.stringify(data)}),
+ updateTeam:(id:string,data:{name?:string;description?:string;supervisor_agent_id?:string;members?:{agent_id:string;role?:string;description?:string}[]})=>
+  request<Team>(`/teams/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
+ deleteTeam:(id:string)=>
+  request<void>(`/teams/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ runTeam:(id:string,message:string,conversationId?:string)=>
+  request<SendMessageResponse>(`/teams/${encodeURIComponent(id)}/runs`,{
+   method:"POST",body:JSON.stringify({message,conversation_id:conversationId}),
+  }),
  apiKeys:(offset=0,limit=100)=>request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
  createApiKey:(data:{name:string;role:string})=>request<ApiKeyRow&{api_key:string}>("/api-keys",{
   method:"POST",body:JSON.stringify(data),

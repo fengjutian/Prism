@@ -74,6 +74,7 @@
   **发布 / 灰度**（[features/agent-releases.md](features/agent-releases.md)）、
   **Secret 管理**（[features/secrets.md](features/secrets.md)）
   —— 三项均含管理界面
-- 多 Agent 协作（团队、任务分发）
+- ✅ 多 Agent 协作（团队 / 任务分发，见
+  [features/team-collaboration.md](features/team-collaboration.md)）
 - ✅ SDK / CLI（零依赖 Python SDK + `agent-platform` 命令，见
   [features/sdk-cli.md](features/sdk-cli.md)）；Webhook、私有化部署待做
