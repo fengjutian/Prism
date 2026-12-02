@@ -187,7 +187,11 @@
 .workspace-page{
  padding:var(--workspace-padding);width:100%;
  display:grid;gap:20px;align-content:start;
+ flex:1 1 auto;min-height:0;
 }
+/* 页签面板是页面唯一主体时撑满剩余高度，内容少也不会露出整片页面底色。 */
+.workspace-page:has(> .workspace-tabs){align-content:stretch}
+.workspace-page > .workspace-tabs{min-height:0}
 .workspace-page-split{
  display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start;
 }
@@ -267,6 +271,8 @@
    不再让页签悬在页面背景上、内容另起一张卡。 */
 .workspace-tabs{
  min-width:0;
+ display:flex;
+ flex-direction:column;
  border:1px solid rgba(133,157,149,.22);
  border-radius:16px;
  background:var(--surface);
@@ -284,7 +290,7 @@
 .workspace-tabs > .ant-tabs-nav .ant-tabs-nav-list{align-items:stretch}
 .workspace-tabs > .ant-tabs-nav .ant-tabs-tab{
  padding:15px 0;
- margin-inline-end:28px;
+ margin:0 24px 0 0;
  color:var(--muted);
  font-weight:550;
 }
@@ -303,7 +309,7 @@
  color:var(--muted);
  font-size:13px;
 }
-.workspace-tabs > .ant-tabs-content-holder{background:var(--surface)}
+.workspace-tabs > .ant-tabs-content-holder{background:var(--surface);flex:1 1 auto;min-height:0}
 .workspace-tabs-pane{padding:var(--workspace-padding);min-width:0}
 .workspace-tabs-hint{max-width:52ch;text-align:right;line-height:1.45}
 /* 面板里如果再套 Card，会变成「卡中卡」；统一压平，让内容直接长在标签页上。 */
@@ -337,7 +343,7 @@
 /* 窄屏：藏图标、收紧间距，让页签排成一行而不是掉进「更多」。 */
 @media (max-width:640px){
  .workspace-tabs > .ant-tabs-nav{padding:0 16px}
- .workspace-tabs > .ant-tabs-nav .ant-tabs-tab{padding:13px 0;margin-inline-end:12px;font-size:13px}
+ .workspace-tabs > .ant-tabs-nav .ant-tabs-tab{padding:13px 0;margin:0 12px 0 0;font-size:13px}
  .workspace-tabs > .ant-tabs-nav .workspace-tab-icon{display:none}
 }
 

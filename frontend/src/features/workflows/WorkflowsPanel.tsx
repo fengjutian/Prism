@@ -185,7 +185,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   ];
 
   return <div className="workspace-page">
-    <Tabs className="workspace-tabs" tabBarGutter={4} activeKey={activeTab} onChange={setActiveTab}
+    <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
       tabBarExtraContent={activeTab==="definitions"
         ? <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
           onClick={()=>void reload()}/>

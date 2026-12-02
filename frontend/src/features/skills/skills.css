@@ -4,7 +4,12 @@
   display: grid;
   gap: 20px;
   align-content: start;
+  flex: 1 1 auto;
+  min-height: 0;
 }
+/* 与组织 / 工具页一致：页签面板撑满剩余高度。 */
+.skills-layout:has(> .workspace-tabs) { align-content: stretch; }
+.skills-layout > .workspace-tabs { min-height: 0; }
 .skill-cell { display: flex; flex-direction: column; gap: 2px; }
 .skill-agent-select { margin-bottom: 14px; max-width: 360px; }
 .skill-bindings { margin-top: 6px; }

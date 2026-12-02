@@ -60,6 +60,7 @@ export function OrganizationPanel({me,onError,onRestored}:{
   const [newTenantName,setNewTenantName]=useState("");
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
+  const [activeTab,setActiveTab]=useState("members");
 
   const canManage=me?.permissions.includes("write:members") ?? false;
 
@@ -128,8 +129,6 @@ export function OrganizationPanel({me,onError,onRestored}:{
       render:(_,item)=><Button type="text" danger size="small" disabled={!canManage||busy}
         onClick={()=>void remove(item)}>{t("移除")}</Button>},
   ];
-
-  const [activeTab,setActiveTab]=useState("members");
 
   return <div className="workspace-page">
     <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
