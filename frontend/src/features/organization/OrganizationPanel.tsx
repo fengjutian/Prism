@@ -9,6 +9,7 @@ import type {Me,Membership,Tenant} from "../../types";
 import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
 import {usePreferences} from "../../preferences/Preferences";
+import {Button as UiButton} from "../../shared/ui/controls";
 
 const ROLES=["viewer","developer","admin"] as const;
 type Role=(typeof ROLES)[number];
@@ -26,10 +27,17 @@ function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
     finally { setChecking(false); }
   }
 
-  return <div className="stack">
-    <Button onClick={()=>void check()} loading={checking}>
+  return <div className="ui-dialog-form" aria-busy={checking}>
+    <section aria-label={t("默认供应商")}>
+      <strong>{t("默认供应商")}</strong>
+      <ul className="model-provider-presets">
+        {["MiniMax","DeepSeek"].map((provider)=><li key={provider}>{provider}</li>)}
+      </ul>
+      <p className="muted">{t("连接测试使用服务端当前配置，实际可用模型以测试结果为准。")}</p>
+    </section>
+    <UiButton style={{justifySelf:"start"}} onClick={()=>void check()} disabled={checking}>
       {checking?t("检查中…"):t("测试连接并列出模型")}
-    </Button>
+    </UiButton>
     {models&&<Alert type="success" showIcon message={`${t("目录连接成功 ·")} ${models.length} ${t("个模型")}`}
       description={models.length>0&&<details>
         <summary>{t("查看模型 ID")}</summary>

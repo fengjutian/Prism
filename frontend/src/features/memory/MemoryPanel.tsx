@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {ArrowLeftRight, Plus, Save} from "lucide-react";
-import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
+import {Button, Dialog, Input, Select, Table} from "../../shared/ui/controls";
 import {api} from "../../api";
 import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
@@ -54,7 +54,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
   return <div className="workspace-page">
     <section className="knowledge-list-panel" aria-label={t("长期记忆")}>
       <div className="memory-toolbar">
-        <form className="memory-actions" onSubmit={(event)=>{
+        <form className="memory-search-form" onSubmit={(event)=>{
           event.preventDefault();
           setFocused(null);
           void reload(query.trim()||undefined);
@@ -95,12 +95,13 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
             placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")}
             onChange={(event)=>setContent(event.target.value)} required/>
         </label>
-        <label>{t("范围")}
-          <select className="ui-input" value={scope} onChange={(event)=>setScope(event.target.value)}>
-            <option value="">{t("租户级（所有 Agent 可见）")}</option>
-            {agents.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
+        <div className="memory-field">
+          <span>{t("范围")}</span>
+          <Select label={t("范围")} value={scope} onChange={setScope} options={[
+            {value:"",label:t("租户级（所有 Agent 可见）")},
+            ...agents.map((item)=>({value:item.id,label:item.name})),
+          ]}/>
+        </div>
         <small className="muted">{t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}</small>
         <div className="ui-dialog-actions">
           <Button disabled={busy} onClick={()=>setDialog(null)}>{t("取消")}</Button>
