@@ -68,12 +68,13 @@ python "{{OCTOP_BUILTIN_SKILLS}}/skill-manager/scripts/manage_skills.py" install
 
 ## 4. 治理姿态
 
-- 工具注册时 **`enabled=false`**：这一组工具要往外网取东西、会写数据库，
-  该由管理员在工具页显式启用。
-- **不进 `DEFAULT_ALLOWED_TOOLS`**：没有策略规则命中时按 deny-by-default 拒绝。
-  启用工具之后还要在策略页放行，模型才看得到它们。
+- **默认不注册**（`SKILL_MANAGER_TOOLS_ENABLED=false`）：这一组工具要往外网取东西、
+  会写数据库，属于执行能力——平台不替所有人默认开一个。
+  配置打开后工具会被注册（`enabled=true`），但**策略仍然 deny-by-default**：
+  还得在策略页放行，模型才看得到它们。注册 ≠ 能用。
 - 内置技能 `skill-manager`（`backend/app/builtin_skills/skill-manager/SKILL.md`）
-  **默认停用**，与 `office-documents` 一致。
+  **与工具同开关**：工具没注册就不播种技能正文——给模型一段指令、
+  却让它去调不存在的工具，只会让它反复尝试一个没有的工具。
 - **新装的技能不绑定任何 Agent**。要生效还得在 Agent 里绑定它——技能指令是运行时
   拼进系统提示词的。
 
@@ -101,7 +102,7 @@ python "{{OCTOP_BUILTIN_SKILLS}}/skill-manager/scripts/manage_skills.py" install
 | 安装链复用 | `backend/app/services/skill_package.py`（`install_from_directory`） |
 | 工具播种 | `backend/app/services/builtin_skills.py`（`ensure_skill_tools`） |
 | 内置技能正文 | `backend/app/builtin_skills/skill-manager/SKILL.md` |
-| 配置 | `SKILL_SOURCE_ALLOW_PRIVATE_HOSTS`（默认 false） |
+| 配置 | `SKILL_MANAGER_TOOLS_ENABLED`（默认 false）、`SKILL_SOURCE_ALLOW_PRIVATE_HOSTS`（默认 false） |
 
 ## 7. 测试
 
@@ -112,7 +113,9 @@ python "{{OCTOP_BUILTIN_SKILLS}}/skill-manager/scripts/manage_skills.py" install
 - 解包安全：路径穿越、符号链接、文件数超限、缺文件头字段；
 - 来源收集：ZIP 地址 → 候选技能；市场条目 → 候选技能；未知条目 404；
   **本地路径被拒**；
-- 工具行为：注册时默认停用且幂等；list / search / inspect / install / remove；
+- 工具行为：**默认不注册**（配置开关关着时，播种不会带出任何 `skill.*` 工具）；
+  注册后仍需策略放行才可见；幂等；
+  list / search / inspect / install / remove；
   **inspect 不写入**；install 不覆盖同名（409）；remove 遇引用报 409；
 - 内置技能可被发现。
 

@@ -15,6 +15,9 @@
   `oidc:<sub>` 的人；否则优先复用对应密钥的人，没有对应密钥就建
   `api_key:<owner_key>` 的人。
 
+回填全部写成**纯 SQL**（不是 Python 逐行处理）：`alembic upgrade --sql` 的
+离线模式没有连接可读，纯 SQL 才能被渲染成 PG 能直接执行的脚本。
+
 为什么 `preferences` 是「建新表 → 拷数据 → 删旧表 → 改名」而不是 `ALTER`：
 SQLite 根本不支持改主键，PostgreSQL 改主键得按名字删旧约束（而旧约束是
 匿名的，名字不可知）。重建表在两边都成立，也不依赖方言分支。
@@ -26,11 +29,9 @@ Create Date: 2026-12-02 21:40:00.000000
 
 from __future__ import annotations
 
-from uuid import uuid4
-
 import sqlalchemy as sa
 
-from alembic import op
+from alembic import context, op
 
 revision = "a7d3f9c15e82"
 down_revision = "c8e5b1d7a394"
@@ -43,94 +44,65 @@ depends_on = None
 # ---------------------------------------------------------------------------
 
 
-def _insert_user(
-    bind,
-    *,
-    user_id: str,
-    tenant_id: str,
-    subject: str,
-    display_name: str,
-    auth_source: str,
-) -> None:
-    bind.execute(
-        sa.text(
-            "INSERT INTO users "
-            "(id, tenant_id, subject, display_name, auth_source, created_at, updated_at) "
-            "VALUES (:id, :tenant_id, :subject, :display_name, :auth_source, "
-            "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
-        ),
-        {
-            "id": user_id,
-            "tenant_id": tenant_id,
-            "subject": subject,
-            "display_name": display_name,
-            "auth_source": auth_source,
-        },
+def _new_id_sql(dialect_name: str) -> str:
+    """新 id 的 SQL 表达式（32 位十六进制串）。
+
+    两种方言各给一种：PG 有 `md5()`（不需要 pgcrypto 扩展），SQLite 有
+    `randomblob()`。离线模式一次只渲染一个方言，所以按方言取表达式即可。
+    """
+    if dialect_name == "postgresql":
+        return "md5(random()::text || clock_timestamp()::text)"
+    return "lower(hex(randomblob(16)))"
+
+
+def _backfill(dialect_name: str) -> None:
+    """建人 + 回填。全部是纯 SQL，在线执行与离线渲染走同一条路径。"""
+    new_id = _new_id_sql(dialect_name)
+
+    # A. 每把密钥建一个人（subject = api_key:<key_id>）
+    op.execute(
+        "INSERT INTO users "
+        "(id, tenant_id, subject, display_name, auth_source, created_at, updated_at) "
+        f"SELECT {new_id}, k.tenant_id, 'api_key:' || k.id, k.name, 'api_key', "
+        "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+        "FROM api_keys k"
+    )
+    op.execute(
+        "UPDATE api_keys SET user_id = ("
+        "SELECT u.id FROM users u "
+        "WHERE u.tenant_id = api_keys.tenant_id AND u.subject = 'api_key:' || api_keys.id)"
     )
 
+    # B. OIDC 身份：偏好里的 owner_key 就是 oidc:<sub>
+    op.execute(
+        "INSERT INTO users "
+        "(id, tenant_id, subject, display_name, auth_source, created_at, updated_at) "
+        f"SELECT {new_id}, p.tenant_id, p.owner_key, p.owner_key, 'oidc', "
+        "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+        "FROM (SELECT DISTINCT tenant_id, owner_key FROM preferences "
+        "WHERE owner_key LIKE 'oidc:%') p"
+    )
 
-def _backfill_api_key_users(bind) -> None:
-    """每把已存在的密钥建一个人，并回填 `api_keys.user_id`。"""
-    rows = bind.execute(sa.text("SELECT id, name, tenant_id FROM api_keys")).fetchall()
-    for key_id, name, tenant_id in rows:
-        user_id = str(uuid4())
-        subject = f"api_key:{key_id}"
-        _insert_user(
-            bind,
-            user_id=user_id,
-            tenant_id=tenant_id,
-            subject=subject,
-            display_name=name or subject,
-            auth_source="api_key",
-        )
-        bind.execute(
-            sa.text("UPDATE api_keys SET user_id = :user_id WHERE id = :key_id"),
-            {"user_id": user_id, "key_id": key_id},
-        )
+    # C. 孤儿偏好：owner_key 既不是 OIDC 身份，对应的密钥也不在这个租户里
+    op.execute(
+        "INSERT INTO users "
+        "(id, tenant_id, subject, display_name, auth_source, created_at, updated_at) "
+        f"SELECT {new_id}, p.tenant_id, 'api_key:' || p.owner_key, 'api_key:' || p.owner_key, "
+        "'api_key', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+        "FROM (SELECT DISTINCT tenant_id, owner_key FROM preferences) p "
+        "WHERE p.owner_key NOT LIKE 'oidc:%' "
+        "AND NOT EXISTS (SELECT 1 FROM api_keys k "
+        "WHERE k.id = p.owner_key AND k.tenant_id = p.tenant_id)"
+    )
 
-
-def _backfill_preference_users(bind) -> None:
-    """按 `(tenant_id, owner_key)` 给偏好回填 `user_id`。"""
-    # 密钥 id → (user_id, tenant_id)：老偏好的 owner_key 就是密钥 id
-    key_users = {
-        row[0]: (row[1], row[2])
-        for row in bind.execute(
-            sa.text("SELECT id, user_id, tenant_id FROM api_keys")
-        ).fetchall()
-    }
-    pairs = bind.execute(
-        sa.text("SELECT DISTINCT tenant_id, owner_key FROM preferences")
-    ).fetchall()
-    for tenant_id, owner_key in pairs:
-        entry = key_users.get(owner_key)
-        user_id: str | None = None
-        if entry is not None and entry[1] == tenant_id:
-            # 偏好属于这把密钥：直接复用它的人
-            user_id = entry[0]
-        else:
-            # 孤儿偏好（密钥已删）或 OIDC 身份：各自建一个人
-            user_id = str(uuid4())
-            if owner_key.startswith("oidc:"):
-                subject = owner_key
-                auth_source = "oidc"
-            else:
-                subject = f"api_key:{owner_key}"
-                auth_source = "api_key"
-            _insert_user(
-                bind,
-                user_id=user_id,
-                tenant_id=tenant_id,
-                subject=subject,
-                display_name=subject,
-                auth_source=auth_source,
-            )
-        bind.execute(
-            sa.text(
-                "UPDATE preferences SET user_id = :user_id "
-                "WHERE tenant_id = :tenant_id AND owner_key = :owner_key"
-            ),
-            {"user_id": user_id, "tenant_id": tenant_id, "owner_key": owner_key},
-        )
+    # D. 偏好按 subject 落到对应的人（租户内唯一，所以最多命中一条）
+    op.execute(
+        "UPDATE preferences SET user_id = ("
+        "SELECT u.id FROM users u "
+        "WHERE u.tenant_id = preferences.tenant_id "
+        "AND u.subject = CASE WHEN preferences.owner_key LIKE 'oidc:%' "
+        "THEN preferences.owner_key ELSE 'api_key:' || preferences.owner_key END)"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -166,9 +138,7 @@ def upgrade() -> None:
         batch_op.add_column(sa.Column("user_id", sa.String(length=36), nullable=True))
 
     # 4. 回填
-    bind = op.get_bind()
-    _backfill_api_key_users(bind)
-    _backfill_preference_users(bind)
+    _backfill(context.get_context().dialect.name)
 
     # 5. preferences 换主键：建新表 → 拷数据 → 删旧表 → 改名
     op.create_table(

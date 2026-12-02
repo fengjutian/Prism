@@ -322,6 +322,28 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 创建走的是**普通 Agent 的创建路径**：存 v1、写审计（`agent.create`，detail 里带 `template`）。
 引用不存在的技能或 secret 返回 422。
 
+### Agent 人设（MBTI）
+
+16 型人设档案，渲染成一段正文作为 Agent 的 system prompt。
+**人设只在创建时生效**——创建出来就是普通 Agent，可编辑、可绑技能；
+本版刻意不给 Agent 加 `persona_mbti` 数据库列。
+
+- `GET /personas`：16 型档案列表，响应 `{ "personas": [...], "total": 16 }`。
+  每型含 code / name_zh / name_en / nickname_zh / 简介 / 特征词 / 配色 / 符号 /
+  四轴百分比（`dimensions`）/ 六个场景的行为指引（`behavior`，中英各一套）。
+- `GET /personas/{code}`：单型详情；代号不存在返回 404。
+- `GET /personas/{code}/preview`：渲染后的人设正文，响应 `{ "code", "preview" }`。
+  可选 query `agent_name`（默认 "Your Agent"）。
+- `POST /personas/{code}/instantiate`：按人设创建 Agent，body
+  `{ "name"?, "description"?, "model"?, "skill_names"?, "secret_names"? }`。
+  需要 `write:agents`。返回 `{ "agent": {...}, "system_prompt_max_chars": int }`。
+  同样走普通 Agent 的创建路径：存 v1、写审计（detail 里带 `persona`）。
+- `GET /personas/test/questions`：28 道测评题（中英双语），响应 `{ "questions", "total" }`。
+- `POST /personas/test/score`：body `{ "answers": {"1": "A", ...} }`，
+  响应 `{ "code", "profile", "dimensions" }`。答案不全或题号非法返回 422。
+
+详见 [docs/features/persona-mbti.md](features/persona-mbti.md)。
+
 详见 [features/agent-templates.md](features/agent-templates.md)。
 
 ### Secret

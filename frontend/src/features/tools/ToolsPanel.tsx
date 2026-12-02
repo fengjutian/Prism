@@ -185,6 +185,15 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
     } catch(err) { onError(err); }
   }
 
+  async function uploadMcpPackage(file:File) {
+    setBusy(true);
+    try {
+      await api.uploadMcpPackage(file);
+      await reloadMcp();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
   async function installMcp(name:string) {
     setBusy(true);
     try {
@@ -357,10 +366,15 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
             : []}>
             <List.Item.Meta title={server.name}
               description={<>
-                {server.command
-                  ? <><Typography.Text code>{server.command}</Typography.Text>
-                    {server.args.length?` ${server.args.join(" ")}`:""}</>
-                  : <Typography.Text type="secondary">{t("命令行仅平台超管可见")}</Typography.Text>}
+                {server.transport==="http"
+                  ? <>{server.url
+                      ? <Typography.Text code>{server.url}</Typography.Text>
+                      : <Typography.Text type="secondary">{t("远端地址仅平台超管可见")}</Typography.Text>}
+                    {server.header_keys.length?` · headers: ${server.header_keys.join(", ")}`:""}</>
+                  : <>{server.command
+                      ? <><Typography.Text code>{server.command}</Typography.Text>
+                        {server.args.length?` ${server.args.join(" ")}`:""}</>
+                      : <Typography.Text type="secondary">{t("命令行仅平台超管可见")}</Typography.Text>}</>}
                 {` · ${server.source==="installed"?t("已安装"):t("环境变量声明")}`}
                 {server.env_keys.length?` · env: ${server.env_keys.join(", ")}`:""}
               </>}/>
@@ -370,6 +384,12 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         <Typography.Paragraph type="secondary">
           {t("MCP 服务器由运维投放；装上等于让宿主能启动一个进程。")}
         </Typography.Paragraph>
+        <Space wrap style={{marginBottom:10}}>
+          {canManageMarket&&<Upload accept=".zip" showUploadList={false}
+            beforeUpload={(file)=>{void uploadMcpPackage(file);return false;}}>
+            <Button size="small">{t("上传 MCP 服务器包")}</Button>
+          </Upload>}
+        </Space>
         <List size="small" dataSource={mcpMarket}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("MCP 市场里没有可用条目。")}/>}}
           renderItem={(item)=><List.Item actions={[
@@ -382,8 +402,11 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
             <List.Item.Meta title={item.name}
               description={<>
                 {item.description||t("（无描述）")}
-                {` · ${item.command}`}
-                {item.args.length?` ${item.args.join(" ")}`:""}
+                {item.transport==="http"
+                  ? <>{item.url?` · ${item.url}`:` · ${t("远端地址仅平台超管可见")}`}</>
+                  : item.command
+                    ? <>{` · ${item.command}`}{item.args.length?` ${item.args.join(" ")}`:""}</>
+                    : <>{` · ${t("命令行仅平台超管可见")}`}</>}
               </>}/>
           </List.Item>}/>
       </Card>

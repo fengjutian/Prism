@@ -402,6 +402,12 @@ export interface McpServer {
   name:string; description:string; command:string; args:string[];
   /** 只列环境变量名，不列值。 */
   env_keys:string[]; timeout_seconds:number; source:"env"|"installed"|string;
+  /** streamable-http 的地址；非平台超管拿到空串（地址里可能带 token）。 */
+  url:string;
+  /** stdio（本地子进程）/ http（streamable-http）。 */
+  transport:"stdio"|"http"|string;
+  /** 只列请求头名，不列值。 */
+  header_keys:string[];
 }
 
 /** MCP 服务器清单的响应信封。 */
@@ -411,6 +417,9 @@ export interface McpServerList { servers:McpServer[] }
 export interface McpMarketEntry {
   name:string; description:string; command:string; args:string[];
   env_keys:string[]; timeout_seconds:number; installed:boolean;
+  url:string;
+  transport:"stdio"|"http"|string;
+  header_keys:string[];
 }
 
 /** MCP 市场清单的响应信封。 */

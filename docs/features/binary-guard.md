@@ -1,7 +1,7 @@
 # 二进制读取守卫 + 图片工作区中间件
 
 > 对标对象：Octop `infra/agents/middleware/binary_read_guard.py`、`infra/agents/middleware/workspace_image.py`
-> 状态：**已实现**（字节入口守卫 + 产物图片回灌模型）
+> 状态：**已实现**（字节入口守卫 + 执行器 stdout 守卫 + 产物图片回灌模型）
 
 ## 1. 问题
 
@@ -101,11 +101,50 @@ Octop 的 `workspace_image.py` 在构造模型请求的那一刻展开 `workspac
 
 Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图片直接不放。
 
+### 3.5 执行器 stdout 的有损解码
+
+守卫的第三处入口：**隔离执行器的 stdout / stderr**。
+
+```rust
+// rust-executor/src/docker.rs（改造前）
+(String::from_utf8_lossy(&buffer).into_owned(), truncated)
+```
+
+`from_utf8_lossy` 把任意二进制输出变成 U+FFFD 替换字符——工具在容器里 `cat` 了一张 PNG，这段乱码就原样进了 `ToolInvocation.result`，**进而进模型上下文**。这条路径绕过了前面的字节入口守卫（守卫拦的是「读文件」，这里是「进程输出」）。
+
+**Rust 侧改成严格 UTF-8 校验**（`rust-executor/src/protocol.rs` 的 `decode_output()`）：
+
+| `from_utf8` 的结果 | 判定 | 处理 |
+|---|---|---|
+| `Ok(s)` | 文本 | 原样保留，`binary = false` |
+| `Err(e)` 且 `e.error_len().is_none()` | **只是末尾被截断的半个字符**（不是二进制） | 切到 `e.valid_up_to()`，`binary = false` |
+| `Err(e)` 且 `e.error_len().is_some()` | 真二进制 | `binary = true`，**内容不带出去** |
+
+**协议新增两个字段**：`stdout_binary` / `stderr_binary`（`ExecutionResult` 内，`*_truncated` 之后）：
+
+- 语义：该流是不是二进制。为 `true` 时对应的 `stdout` / `stderr` **已被清空**；
+- `#[serde(default)]` ⇒ 旧 payload 反序列化按 `false`；
+- **故意不** `skip_serializing_if`：字段必须总在 JSON 里——Python 侧靠「字段在不在」区分新旧执行器（缺省就会退回旧的 U+FFFD 猜测判定）。
+
+**流式日志也修了。** 原来逐 chunk 做 `from_utf8_lossy`，一个多字节字符被管道切成两半时会被打成 U+FFFD（**假乱码**）。现在用 `StreamDecoder`：**按 UTF-8 边界拼接**（保留未完成的尾部字节，等下一个 chunk 再接），并识别二进制内容——判为二进制后，后续字节一律丢弃，只留一句占位说明。
+
+**Firecracker 的 guest 通道同样处理。** `guest.rs` 不再逐行有损解码，而是把**原始字节**回传宿主（新增 `GuestFrame::LogBytes` 变体，十六进制编码），由**宿主统一判定**——不各判各的，否则 guest 与宿主两边的判据迟早对不上。
+
+**Python 侧做清洗**（`backend/app/services/executor_client.py`）：
+
+- `ExecutorRun` 增加 `stdout_binary` / `stderr_binary`；
+- `_resolve_output()`：新执行器直接读标志位；**旧执行器回退判定 = 文本里含 U+FFFD** 就当二进制；
+- 二进制时 `stdout` / `stderr` 换成一句**固定的中文说明**，**原始内容一律不带出**；
+- 文本路径**逐字节不变**。
+
+清洗放在 `executor_client.py` 而不是 `tool_executor.py`：`tool_executor.py` 消费的就是 `run.stdout` / `run.stderr`，在 `ExecutorRun` 这一层就已经干净了，下游不用改。
+
+**改协议要重建 initramfs。** Firecracker 的 `LogBytes` 帧需要 guest agent 与宿主同版本；旧 initramfs 的 guest 仍会 lossy 解码，宿主无法从中恢复出「这是二进制」。重建命令：`scripts/build-firecracker-initramfs.sh`。
+
 ## 4. 边界与已知限制
 
 **不做什么：**
 
-- **不拦截执行器 stdout 的有损解码。** `rust-executor/src/docker.rs` 的 `String::from_utf8_lossy` 会把 stdout 里的二进制变成 U+FFFD 替换字符进工具结果。彻底解决要改执行器协议（新增二进制标记位），成本高，本批次不做。
 - **不做「模型主动读文件」的守卫**——本仓库没有这种工具。
 - **不回显字节内容**，任何情况下都不回显。
 - **不让图片进前端 SSE。** 回灌的图片目前只在模型请求里；前端看到的是产物路径与「模型看到了几张图」这件事。
@@ -114,6 +153,9 @@ Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图�
 
 - 判据是启发式的，会有误判：`BM` / `MZ` 两字节签名、UTF-16 文本（含 NUL）。取舍写在模块 docstring 里。
 - 图片回灌只覆盖**本租户已登记的产物**——`stored_path()` 走 ORM 过滤，别的租户的产物拿不到。
+- 执行器侧是**严格 UTF-8 校验**，不是魔数 + NUL 启发式——它拿不到「文件名」，也没有魔数表可查。所以一个「恰好是合法 UTF-8 的二进制」（比如纯 ASCII 的 base64 文本）会被当文本放过去。这是刻意的取舍：**执行器输出必须能当文本给人看**，所以判据是「能不能严格解码成 UTF-8」。
+- 旧版执行器（没有二进制标记位）靠「含 U+FFFD」回退判定：合法文本里若本来就有 U+FFFD 字符，会被误判成二进制。
+- 改协议后**必须重建 Firecracker initramfs**，否则 guest 与宿主版本不一致。
 
 ## 5. 实现位置
 
@@ -124,8 +166,13 @@ Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图�
 | `backend/app/services/knowledge_base/parsing.py` | 解码前的守卫 |
 | `backend/app/services/chat_attachments.py` | 附件文本分支的守卫 |
 | `backend/app/services/agent_runtime.py` | `_attach_workspace_images()`：产物图片回灌 |
+| `backend/app/services/executor_client.py` | 执行器输出的二进制清洗（`stdout_binary` / `stderr_binary`） |
+| `rust-executor/src/protocol.rs` | `decode_output()`、`BINARY_OUTPUT_NOTICE`、`ExecutionResult` 的二进制标记位 |
+| `rust-executor/src/docker.rs` | `read_capped()` 严格解码、`StreamDecoder`（UTF-8 边界拼接） |
+| `rust-executor/src/guest.rs` / `firecracker.rs` | guest 原始字节回传（`GuestFrame::LogBytes`） |
 | `backend/requirements.txt` | `pillow`（缩放的硬依赖） |
 | `backend/tests/test_binary_guard.py` | 44 条用例 |
+| `backend/tests/test_executor_binary_guard.py` | 7 条用例（执行器输出侧） |
 
 ## 6. 测试
 
@@ -137,3 +184,8 @@ Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图�
 4. **接入点行为**：给 `parsing.py` / `chat_attachments.py` 各喂一个二进制文件 → 415 且消息里**不含**文件字节内容；喂正常文本 → 解码结果与改造前**逐字节相同**（测试里放了一份改造前的解码链副本做对照）；
 5. **图片守卫不误伤**：`chat_attachments` 的图片附件仍然走视觉分支，不被 415 拦下；
 6. **图片中间件**：图片识别、数量上限、字节上限、`fit_image` 超限返回 `None`、运行时回灌、文本模型安静跳过。
+
+`backend/tests/test_executor_binary_guard.py`（**7 条**）覆盖执行器输出侧：新执行器返回 `stdout_binary: true` ⇒ 原始二进制字节**不带出来**、`stdout_binary is True`；旧执行器返回含 U+FFFD 的 stdout ⇒ 同样判定并清洗；旧执行器返回正常文本 ⇒ stdout **逐字节不变**；末尾被截断的半个 UTF-8 字符 ⇒ 按 `valid_up_to` 截断，**不被误判为二进制**。
+
+Rust 侧单测 **12 条**（`docker.rs` 6 + `protocol.rs` 6），`cargo test` 共 **73 条全绿**。
+

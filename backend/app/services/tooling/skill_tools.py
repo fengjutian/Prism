@@ -198,7 +198,10 @@ def ensure_skill_tools(db: Session) -> list[str]:
                         description=tool.description,
                         input_schema=tool.schema,
                         execution_type="builtin",
-                        enabled=False,
+                        # 注册本身就是显式授权（配置开关已开）；
+                        # 但**策略仍然 deny-by-default**：没有放行规则，
+                        # 模型照样看不见它。
+                        enabled=True,
                         read_only=tool.read_only,
                         timeout_seconds=120.0,
                     )

@@ -41,9 +41,12 @@ BUILTIN_SKILLS_ROOT = Path(__file__).resolve().parents[1] / "builtin_skills"
 SKILL_FILE_NAME = "SKILL.md"
 
 # 内置技能 → 播种前提（前提不满足就不播种）。
-# 目前只有 office-documents：它需要执行器具备 Office 能力镜像。
+# - office-documents：需要执行器具备 Office 能力镜像；
+# - skill-manager：需要技能管理工具已注册——给模型一段指令、
+#   却让它去调不存在的工具，只会让它反复尝试一个没有的工具。
 BUILTIN_REQUIREMENTS: dict[str, str] = {
     "office-documents": "executor_office_image",
+    "skill-manager": "skill_manager_tools_enabled",
 }
 
 
@@ -103,6 +106,8 @@ def _requirement_met(name: str) -> bool:
         return True
     if setting_name == "executor_office_image":
         return office_exec_enabled()
+    if setting_name == "skill_manager_tools_enabled":
+        return bool(getattr(settings, setting_name, False))
     return bool(str(getattr(settings, setting_name, "") or "").strip())
 
 
@@ -152,7 +157,9 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     token = set_tenant(tenant_id) if tenant_id else None
     try:
         ensure_office_exec_tool(db)
-        ensure_skill_tools(db)
+        # 技能管理工具是执行能力，默认不注册（见 skill_manager_tools_enabled）。
+        if settings.skill_manager_tools_enabled:
+            ensure_skill_tools(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

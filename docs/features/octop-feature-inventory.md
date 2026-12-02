@@ -93,11 +93,11 @@
 | 服务端策略（deny-by-default）+ 审计 | `infra/agents/security/policy_store.py`、`tool_guard_rules.py` | ✅ |
 | 插件系统 + 插件市场 + 插件 UI 渲染宿主 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | ✅ 协议 + 市场（本地目录 + 平台超管安装）+ 白名单渲染宿主，见 [plugin-protocol.md](plugin-protocol.md) |
 | Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ 上游协议未对标（我们用的是自己的白名单渲染宿主） |
-| MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio、连接池） |
-| MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ✅ 服务器清单（环境变量 + 已安装取并集）+ 本地目录市场 + 安装/卸载（平台超管）+ 子进程环境隔离 + 连接池配置指纹，见 [mcp-servers.md](mcp-servers.md) |
+| MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio + streamable-http，连接池） |
+| MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ✅ 服务器清单（环境变量 + 已安装取并集）+ 本地目录市场 + **zip 包上传** + 安装/卸载（平台超管）+ **stdio / streamable-http 双传输** + 子进程环境隔离 + 连接池配置指纹，见 [mcp-servers.md](mcp-servers.md) |
 | 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)、[executor-network-allowlist.md](executor-network-allowlist.md)、[executor-streaming-logs.md](executor-streaming-logs.md)、[executor-sandbox-backends.md](executor-sandbox-backends.md)） |
 | HITL 人工审批 | `infra/gateway/hitl`（store / coordinator / format）、`agents/security/hitl_session` | ✅（见 [hitl.md](hitl.md)） |
-| 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ✅ 字节入口守卫（魔数 + NUL 启发式；文本路径逐字节不变）+ 产物图片回灌给视觉模型，见 [binary-guard.md](binary-guard.md) |
+| 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ✅ 字节入口守卫（魔数 + NUL 启发式；文本路径逐字节不变）+ **执行器 stdout/stderr 守卫（严格 UTF-8 校验 + 协议二进制标记位）** + 产物图片回灌给视觉模型，见 [binary-guard.md](binary-guard.md) |
 
 ## 4. 技能
 
@@ -174,7 +174,7 @@
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | ✅ 用量报表、token 口径与 [XLSX 趋势导出](usage-xlsx-export.md) |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 已支持 [组织页手动导出与合并恢复](backup.md)；未接自动备份与远端镜像 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
-| 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + 可插拔注册（行为与抽象化前逐字节一致；远端后端未实现），见 [storage-backends.md](storage-backends.md) |
+| 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + **WebDAV 远端实现** + 可插拔注册（行为与抽象化前逐字节一致），见 [storage-backends.md](storage-backends.md) |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
 
 ## 12. 端与多模态
@@ -288,5 +288,5 @@
 **下一步候选**（按依赖成本排序）：
 
 1. Git 仓库操作（纯本地，中等；见 [git-integration.md](git-integration.md)）
-2. 存储后端的远端实现（S3 / OSS / MinIO，需要外部存储）
+2. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
 3. 多渠道网关、语音、本地模型（需要外部服务）

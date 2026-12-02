@@ -13,6 +13,8 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
 from app.services import skill_source
+from app.services.builtin_skills import ensure_builtin_capabilities
+from app.services.policy import PolicyEngine
 from app.services.tooling import skill_tools
 
 SKILL_MD = """---
@@ -185,14 +187,24 @@ def test_unknown_skillhub_entry_is_not_found(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_skill_tools_are_registered_disabled(client, db_session):
-    """默认停用：这一组工具要往外网取东西、写数据库，由管理员显式启用。"""
+def test_skill_tools_are_not_registered_without_the_switch(client, db_session):
+    """默认**不注册**：这一组工具是执行能力，平台不替所有人默认开一个。"""
+    assert settings.skill_manager_tools_enabled is False
+    ensure_builtin_capabilities(db_session)
+    names = [row.name for row in db_session.query(ToolDefinition).all()]
+    assert not any(name.startswith("skill.") for name in names)
+
+
+def test_skill_tools_need_a_policy_rule_to_be_visible(client, db_session):
+    """注册了也不等于能用：策略仍然 deny-by-default。"""
     created = skill_tools.ensure_skill_tools(db_session)
     assert set(created) == set(skill_tools.SKILL_TOOL_NAMES)
+    engine = PolicyEngine(db_session)
     for name in skill_tools.SKILL_TOOL_NAMES:
         row = db_session.query(ToolDefinition).filter(ToolDefinition.name == name).one()
         assert row.execution_type == "builtin"
-        assert row.enabled is False
+        assert row.enabled is True
+        assert engine.evaluate(agent_id=None, tool_name=name).allowed is False
 
 
 def test_skill_tools_registration_is_idempotent(client, db_session):

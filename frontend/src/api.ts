@@ -246,6 +246,19 @@ export const api={
   request<McpServer>(`/mcp/servers/${encodeURIComponent(name)}/install`,{method:"POST"}),
   uninstallMcpServer:(name:string)=>
   request<void>(`/mcp/servers/${encodeURIComponent(name)}`,{method:"DELETE"}),
+  /** 上传 zip 形式的 MCP 服务器包到市场目录。投放 ≠ 执行：只是进市场。 */
+  uploadMcpPackage:async(file:File)=>{
+  const key = keyStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${BASE}/mcp/market/upload`,{
+   method:"POST",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<McpMarketEntry>;
+  },
 
  policyRules:(agentId:string)=>request<Page<PolicyRule>>(`/policy-rules?agent_id=${encodeURIComponent(agentId)}`),
  createPolicyRule:(data:{agent_id:string|null;tool_name:string;effect:"allow"|"deny";priority?:number})=>

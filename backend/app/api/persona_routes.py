@@ -33,6 +33,7 @@ from app.schemas.persona_dto import (
 from app.services import agent_versions
 from app.services.audit import AuditService
 from app.services.persona import (
+    MBTIProfile,
     creator,
     get_all_profiles,
     get_questions,
@@ -48,7 +49,7 @@ _ERRORS = {
 router = APIRouter(prefix="/api/v1", tags=["personas"], dependencies=[Depends(get_principal)])
 
 
-def _profile_to_read(profile) -> PersonaRead:  # noqa: ANN001 - MBTIProfile
+def _profile_to_read(profile: MBTIProfile) -> PersonaRead:
     """档案 → DTO。"""
     return PersonaRead(
         code=profile.code,
@@ -91,6 +92,65 @@ def list_personas(
     """列出全部 16 型人设档案。"""
     personas = [_profile_to_read(profile) for profile in get_all_profiles()]
     return PersonaListRead(personas=personas, total=len(personas))
+
+
+@router.get(
+    "/personas/test/questions",
+    response_model=PersonaQuestionListRead,
+    responses=_ERRORS,
+)
+def list_test_questions(
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """返回 28 道测评题（中英双语）。"""
+    questions = [
+        PersonaQuestionRead(
+            id=question.id,
+            dimension=question.dimension,
+            a_pole=question.a_pole,
+            b_pole=question.b_pole,
+            question_zh=question.question_zh,
+            option_a_zh=question.option_a_zh,
+            option_b_zh=question.option_b_zh,
+            question_en=question.question_en,
+            option_a_en=question.option_a_en,
+            option_b_en=question.option_b_en,
+        )
+        for question in get_questions()
+    ]
+    return PersonaQuestionListRead(questions=questions, total=len(questions))
+
+
+@router.post("/personas/test/score", response_model=PersonaScoreRead, responses=_ERRORS)
+def score_test(
+    payload: PersonaScoreRequest,
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """给答案打分，返回四字母代号与对应档案。
+
+    答满的题才计入；某个维度两个极点票数相同时取**题序在前的一极**
+    （规则见 `app/services/persona/loader.py` 的 `score_answers`）。
+    """
+    code, dimensions = loader.score_answers(payload.answers)
+    profile = loader.require_profile(code)
+    return PersonaScoreRead(
+        code=code,
+        profile=_profile_to_read(profile),
+        dimensions=PersonaDimensionsRead(
+            ei=list(dimensions["EI"]),
+            sn=list(dimensions["SN"]),
+            tf=list(dimensions["TF"]),
+            jp=list(dimensions["JP"]),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# 单个人设：详情 / 预览 / 创建
+#
+# 这几个路由带 `{code}` 路径参数，必须排在上面的字面量路径**之后**：
+# FastAPI 按注册顺序匹配，具体路径要先注册（见 app/main.py 的同类约定）。
+# ---------------------------------------------------------------------------
 
 
 @router.get("/personas/{code}", response_model=PersonaRead, responses=_ERRORS)
@@ -170,55 +230,4 @@ def instantiate_persona(
         agent=agent,
         truncated=truncated,
         system_prompt_max_chars=creator.system_prompt_limit(),
-    )
-
-
-@router.get(
-    "/personas/test/questions",
-    response_model=PersonaQuestionListRead,
-    responses=_ERRORS,
-)
-def list_test_questions(
-    _principal: Principal = Depends(require_permission(READ)),
-):
-    """返回 28 道测评题（中英双语）。"""
-    questions = [
-        PersonaQuestionRead(
-            id=question.id,
-            dimension=question.dimension,
-            a_pole=question.a_pole,
-            b_pole=question.b_pole,
-            question_zh=question.question_zh,
-            option_a_zh=question.option_a_zh,
-            option_b_zh=question.option_b_zh,
-            question_en=question.question_en,
-            option_a_en=question.option_a_en,
-            option_b_en=question.option_b_en,
-        )
-        for question in get_questions()
-    ]
-    return PersonaQuestionListRead(questions=questions, total=len(questions))
-
-
-@router.post("/personas/test/score", response_model=PersonaScoreRead, responses=_ERRORS)
-def score_test(
-    payload: PersonaScoreRequest,
-    _principal: Principal = Depends(require_permission(READ)),
-):
-    """给答案打分，返回四字母代号与对应档案。
-
-    答满的题才计入；某个维度两个极点票数相同时取**题序在前的一极**
-    （规则见 `app/services/persona/loader.py` 的 `score_answers`）。
-    """
-    code, dimensions = loader.score_answers(payload.answers)
-    profile = loader.require_profile(code)
-    return PersonaScoreRead(
-        code=code,
-        profile=_profile_to_read(profile),
-        dimensions=PersonaDimensionsRead(
-            ei=list(dimensions["EI"]),
-            sn=list(dimensions["SN"]),
-            tf=list(dimensions["TF"]),
-            jp=list(dimensions["JP"]),
-        ),
     )
