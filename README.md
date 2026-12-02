@@ -752,6 +752,32 @@ curl -X PATCH .../agents/$ID -d '{"secret_names":["GITHUB_TOKEN"]}'
 
 详见 [agent-releases.md](docs/features/agent-releases.md) 与 [secrets.md](docs/features/secrets.md)。
 
+## Python SDK 与 CLI（V0.4）
+
+零依赖（只用标准库）的客户端与命令行：
+
+```bash
+pip install -e sdk/python
+
+export AGENT_PLATFORM_URL=http://localhost:8000/api/v1
+export AGENT_PLATFORM_API_KEY=oak_xxx
+
+agent-platform agents list
+agent-platform chat send --agent <id> --message "你好"
+agent-platform usage overview --days 7
+agent-platform secrets put GITHUB_TOKEN   # 值从 stdin 读，不进 shell 历史
+```
+
+```python
+from agent_platform import Client
+
+client = Client("http://localhost:8000/api/v1", "oak_xxx")
+client.list_agents()
+```
+
+错误映射成 `ApiError(status, message, code, request_id, details)`；
+传输层可注入，测试不需要网络。详见 [docs/features/sdk-cli.md](docs/features/sdk-cli.md)。
+
 ## 数据库与限流后端
 
 ### SQLite → PostgreSQL
@@ -948,6 +974,7 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 计费与成本（运维配置的价格表 + 运行级成本快照 + 金额覆盖率 + 平台超管跨租户视图）
 - Agent 发布与灰度（stable / canary、按会话粘性分流、转正与撤回）
 - Secret 管理（AES-256-GCM、Agent 绑定、`{{secret:NAME}}` 参数替换、审计只记名称）
+- Python SDK 与 `agent-platform` CLI（零依赖，覆盖 Agent / 对话 / 运行 / 用量 / 凭据）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）

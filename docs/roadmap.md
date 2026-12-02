@@ -75,4 +75,5 @@
   **Secret 管理**（[features/secrets.md](features/secrets.md)）
   —— 三项均含管理界面
 - 多 Agent 协作（团队、任务分发）
-- SDK / CLI、Webhook、私有化部署
+- ✅ SDK / CLI（零依赖 Python SDK + `agent-platform` 命令，见
+  [features/sdk-cli.md](features/sdk-cli.md)）；Webhook、私有化部署待做

@@ -28,6 +28,7 @@
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
 | Agent 发布与灰度 | ✅ 已实现（含界面） | [agent-releases.md](agent-releases.md) | 见文档 §5 |
 | Secret 管理与注入 | ✅ 已实现（含界面） | [secrets.md](secrets.md) | 见文档 §5 |
+| Python SDK 与 CLI | ✅ 已实现 | [sdk-cli.md](sdk-cli.md) | 见文档 §4 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
@@ -96,6 +97,7 @@
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
 | 前端 | 十三个视图、模式切换、窄屏适配 | `frontend/src/` |
+| SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets） | `sdk/python/agent_platform/` |
 
 ## 待办（按不依赖外部服务优先）
 
@@ -109,7 +111,7 @@
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | 未开始 |
-| V1.0 | SDK / CLI、Webhook、私有化部署 | 无 | 未开始 |
+| V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook、私有化部署 | 无 | 部分完成 |
 
 完整差距清单见 [octop-feature-inventory.md](octop-feature-inventory.md)。
 
