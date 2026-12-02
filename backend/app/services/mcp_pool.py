@@ -79,7 +79,10 @@ class McpPool:
         self, server_name: str, config: McpServerConfig | McpServerSpec, *, timeout: float
     ) -> AsyncIterator[McpStdioClient]:
         # key 里带着配置指纹：配置变了就是另一条连接，不会复用旧进程。
-        entry = await self._entry(pool_key(server_name, config))
+        key = pool_key(server_name, config)
+        # 同一个服务器换了配置，旧指纹那条进程跑的还是上一份配置，直接关掉。
+        await self._drop_other_fingerprints(server_name, keep_key=key)
+        entry = await self._entry(key)
 
         async with entry.lock:
             stale = (
@@ -144,6 +147,26 @@ class McpPool:
             return [
                 entry for key, entry in self._entries.items() if server_of_key(key) == server_name
             ]
+
+    async def _drop_other_fingerprints(self, server_name: str, *, keep_key: str) -> None:
+        """关掉同一个服务器**其它指纹**的连接。
+
+        配置改了（换了命令行或环境变量）之后，旧进程跑的还是上一份配置，
+        留着既占资源又容易让人误以为还在用旧配置。
+        """
+        stale: list[tuple[str, _Entry]] = []
+        async with self._guard:
+            for key, entry in self._entries.items():
+                if key != keep_key and server_of_key(key) == server_name:
+                    stale.append((key, entry))
+        for key, entry in stale:
+            async with entry.lock:
+                if entry.client is not None:
+                    await self._close_quietly(entry.client)
+                    entry.client = None
+            async with self._guard:
+                if self._entries.get(key) is entry:
+                    del self._entries[key]
 
     async def reconcile(self, valid_names: set[str]) -> int:
         """关掉清单里已经不存在的服务器的连接。
