@@ -39,6 +39,7 @@ from app.services.audit import AuditService
 from app.services.chat_attachments import prepare_message_content
 from app.services.conversation_fork import fork_conversation
 from app.services.conversation_modes import normalize_mode
+from app.services.default_agent import ensure_default_agent
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
@@ -107,6 +108,9 @@ def list_agents(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
+    # 还没有任何 Agent 的租户，按需建一个默认的——空列表对新用户是死路。
+    # 建不出来也不报错（见 ensure_default_agent）：进工作区不该被默认 Agent 卡住。
+    ensure_default_agent(db)
     total = db.scalar(select(func.count()).select_from(Agent)) or 0
     items = db.scalars(
         # 用 id 兜底排序，保证分页边界稳定（created_at 可能相同）。

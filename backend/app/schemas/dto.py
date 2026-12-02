@@ -116,6 +116,10 @@ class AgentRead(BaseModel):
     model: str
     skill_names: list[str]
     secret_names: list[str]
+    # 专家元数据（呈现层）：欢迎语与快捷提示。
+    # 没有就是 null / 空列表——普通手建的 Agent 不带这些。
+    welcome_message: str | None = None
+    quick_prompts: list[dict] = Field(default_factory=list)
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -123,6 +127,15 @@ class AgentRead(BaseModel):
     @property
     def supports_image_input(self) -> bool:
         return settings.supports_image_input(self.model)
+
+
+class QuickPromptRead(BaseModel):
+    """一条快捷提示。"""
+
+    title: str
+    prompt: str
+    icon: str = ""
+    color: str = ""
 
 
 class AgentTemplateRead(BaseModel):
@@ -135,6 +148,12 @@ class AgentTemplateRead(BaseModel):
     emoji: str = ""
     color: str = ""
     vibe: str = ""
+    # 专家元数据（可选）。配了专家元数据的模板才带这些字段——
+    # 前端据此知道「这个角色会带欢迎语 / 快捷提示 / 捆绑技能」。
+    welcome_message: str = ""
+    quick_prompts: list[QuickPromptRead] = Field(default_factory=list)
+    bundled_skills: list[str] = Field(default_factory=list)
+    bundled_subagents: list[str] = Field(default_factory=list)
 
 
 class AgentTemplateDetailRead(AgentTemplateRead):

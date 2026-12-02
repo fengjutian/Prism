@@ -308,4 +308,6 @@
 .model-provider-presets li{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--subtle);font-weight:600}
 .agent-identity{display:flex;align-items:center;gap:12px}
 .agent-identity .agent-identity-avatar{flex:none;background:var(--accent-soft);color:var(--accent);font-weight:650}
+/* DiceBear 头像自带背景，这条规则会盖掉 kit.css 的 transparent，要让开 */
+.agent-identity .agent-identity-avatar.ui-avatar-dice{background:transparent;color:inherit}
 .agent-identity-text{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}

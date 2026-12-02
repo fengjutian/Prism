@@ -22,6 +22,7 @@ from app.schemas.dto import (
     AgentTemplateListRead,
     AgentTemplateRead,
     ErrorEnvelope,
+    QuickPromptRead,
 )
 from app.services import agent_templates, agent_versions
 from app.services.audit import AuditService
@@ -61,6 +62,20 @@ def list_agent_templates(
                 emoji=item.emoji,
                 color=item.color,
                 vibe=item.vibe,
+                welcome_message=item.expert.welcome_message if item.expert else "",
+                quick_prompts=[
+                    QuickPromptRead(
+                        title=prompt.title,
+                        prompt=prompt.prompt,
+                        icon=prompt.icon,
+                        color=prompt.color,
+                    )
+                    for prompt in (item.expert.quick_prompts if item.expert else ())
+                ],
+                bundled_skills=list(item.expert.skills if item.expert else ()),
+                bundled_subagents=[
+                    spec.name for spec in (item.expert.subagents if item.expert else ())
+                ],
             )
             for item in templates
         ],
@@ -83,6 +98,7 @@ def get_agent_template(
 ):
     """模板详情：含正文，供创建前预览。"""
     template = agent_templates.require_template(slug, locale=locale)
+    expert = template.expert
     return AgentTemplateDetailRead(
         slug=template.slug,
         division=template.division,
@@ -91,6 +107,18 @@ def get_agent_template(
         emoji=template.emoji,
         color=template.color,
         vibe=template.vibe,
+        welcome_message=expert.welcome_message if expert else "",
+        quick_prompts=[
+            QuickPromptRead(
+                title=prompt.title,
+                prompt=prompt.prompt,
+                icon=prompt.icon,
+                color=prompt.color,
+            )
+            for prompt in (expert.quick_prompts if expert else ())
+        ],
+        bundled_skills=list(expert.skills if expert else ()),
+        bundled_subagents=[spec.name for spec in (expert.subagents if expert else ())],
         content=template.content,
         locale=template.locale,
     )

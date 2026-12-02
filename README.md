@@ -527,6 +527,8 @@ curl -H "Authorization: Bearer $ACCESS_TOKEN" localhost:8000/api/v1/agents
 
 登录页提供两种方式，网页端没有 API Key 输入框（API Key 只留给脚本与运维自动化）：
 
+> Web 构建调用同源 /api/v1：开发时 Vite 代理到 VITE_PROXY_TARGET（默认 http://127.0.0.1:8000），生产由 nginx 代理到 ackend:8000，浏览器侧不需要 CORS；只有直连绝对地址时才需要配置 CORS_ORIGINS。
+
 **账号密码**（本地账号，不依赖外部 IdP）：
 
 ```bash

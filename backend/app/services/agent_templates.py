@@ -37,10 +37,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import Agent
+from app.core.tenancy import current_tenant
+from app.models.entities import Agent, Skill
+from app.services.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.secrets import assert_secrets_exist
 from app.services.skills import assert_skills_exist
@@ -90,6 +93,9 @@ class AgentTemplate:
     emoji: str = ""
     color: str = ""
     vibe: str = ""
+    # 专家元数据（欢迎语 / 快捷提示 / 捆绑技能 / 捆绑子代理）。
+    # 没有配专家元数据的模板这里是 None——大多数角色模板不需要这一层。
+    expert: ExpertMeta | None = None
 
 
 @dataclass
@@ -98,6 +104,7 @@ class AgentCatalog:
 
     templates: dict[str, dict[str, AgentTemplate]] = field(default_factory=dict)
     divisions: dict[str, list[Division]] = field(default_factory=dict)
+    experts: dict[str, ExpertMeta] = field(default_factory=dict)
 
     def locales_of(self, slug: str) -> list[str]:
         return sorted(self.templates.get(slug, {}))
@@ -215,6 +222,11 @@ def load_catalog(root: Path = LIBRARY_ROOT) -> AgentCatalog:
         logger.warning("模板目录不存在", extra={"fields": {"root": str(root)}})
         return catalog
 
+    # 专家元数据是**语言无关**的一份：同一个 slug 的中英模板共用同一份
+    # quick_prompts / 捆绑资源。放在根目录而不是 locale 目录下，
+    # 免得每加一种语言就要复制一份（而且迟早会忘记同步）。
+    catalog.experts = load_expert_catalog(root).experts
+
     for locale_dir in sorted(root.iterdir()):
         if not locale_dir.is_dir():
             continue
@@ -253,6 +265,7 @@ def load_catalog(root: Path = LIBRARY_ROOT) -> AgentCatalog:
                     emoji=str(metadata.get("emoji") or "").strip(),
                     color=str(metadata.get("color") or "").strip(),
                     vibe=str(metadata.get("vibe") or "").strip(),
+                    expert=catalog.experts.get(slug),
                 )
                 catalog.templates.setdefault(slug, {})[locale] = template
 
@@ -261,6 +274,7 @@ def load_catalog(root: Path = LIBRARY_ROOT) -> AgentCatalog:
         extra={
             "fields": {
                 "templates": len(catalog.templates),
+                "experts": len(catalog.experts),
                 "locales": sorted({loc for per in catalog.templates.values() for loc in per}),
             }
         },
@@ -295,6 +309,59 @@ def truncate_prompt(content: str) -> tuple[str, bool]:
     return content[:keep] + TRUNCATION_MARKER, True
 
 
+def _merge_bundled_skills(db, names: list[str], bundled: tuple[str, ...]) -> tuple[list[str], list[str]]:
+    """把捆绑技能并进技能列表。
+
+    返回 (最终技能列表, 跳过未绑定技能列表)。
+
+    **捆绑技能不存在时跳过而不是报错**：内置技能默认停用、依赖配置门控，
+    模板写死一个当前环境没有的技能就让整个创建失败，是把内容库的假设
+    强加给运行环境。用户仍然可以在创建后手动绑上。
+    """
+    merged = list(names)
+    skipped: list[str] = []
+    for skill in bundled:
+        if skill in merged:
+            continue
+        if db.scalar(select(Skill).where(Skill.name == skill)) is None:
+            skipped.append(skill)
+            continue
+        merged.append(skill)
+    return merged, skipped
+
+
+def _create_bundled_subagents(db, parent: Agent, bundled: tuple[BundledSubagent, ...]) -> list[Agent]:
+    """为捆绑子代理各创建一行 Agent。
+
+    子代理就是**普通的 Agent 行**——它有自己的提示词、能被 `spawn_subagent` 派活。
+    这是与 Octop 的差别：Octop 的子代理是工作区里的 md 文件，运行时现找；
+    我们落库，因此版本、审计、租户隔离全都自动生效。
+
+    名字加后缀避免与既有 Agent 撞名（名字在租户内唯一）。
+    """
+    created: list[Agent] = []
+    for spec in bundled:
+        suffix = 1
+        base_name = f"{parent.name}-{spec.name}"[:120]
+        candidate = base_name
+        while db.scalar(select(Agent).where(Agent.name == candidate)) is not None:
+            suffix += 1
+            candidate = f"{base_name}-{suffix}"[:120]
+        child = Agent(
+            name=candidate,
+            description=spec.description[:2000],
+            system_prompt=spec.system_prompt,
+            model=parent.model,
+            skill_names=list(parent.skill_names),
+            secret_names=list(parent.secret_names),
+        )
+        db.add(child)
+        created.append(child)
+    if created:
+        db.flush()
+    return created
+
+
 def instantiate_agent(
     db,  # noqa: ANN001 - Session，避免在类型标注里拉进 sqlalchemy
     template: AgentTemplate,
@@ -309,8 +376,16 @@ def instantiate_agent(
 
     创建出来的就是普通的 Agent：可编辑、可绑技能、可被 `spawn_subagent` 派活。
     模板本身不产生执行能力。
+
+    如果模板配了专家元数据，还会：
+    - 把捆绑技能并进 `skill_names`（技能不存在时跳过，不让创建失败）；
+    - 把捆绑子代理各创建成一行 Agent；
+    - 把欢迎语与快捷提示落到 Agent 行上（呈现层元数据，不进版本快照）。
     """
-    skills = list(skill_names or [])
+    expert = template.expert
+    skills, skipped_skills = _merge_bundled_skills(
+        db, list(skill_names or []), expert.skills if expert else ()
+    )
     secrets = list(secret_names or [])
     assert_skills_exist(db, skills)
     assert_secrets_exist(db, secrets)
@@ -324,9 +399,34 @@ def instantiate_agent(
         model=model or effective_default_model(),
         skill_names=skills,
         secret_names=secrets,
+        welcome_message=expert.welcome_message if expert else None,
+        quick_prompts=[
+            {
+                "title": item.title,
+                "prompt": item.prompt,
+                "icon": item.icon,
+                "color": item.color,
+            }
+            for item in (expert.quick_prompts if expert else ())
+        ],
     )
     db.add(agent)
     db.flush()
+
+    if expert and expert.subagents:
+        _create_bundled_subagents(db, agent, expert.subagents)
+
+    if skipped_skills:
+        logger.info(
+            "捆绑技能不存在，已跳过绑定",
+            extra={
+                "fields": {
+                    "template": template.slug,
+                    "skipped": sorted(skipped_skills),
+                    "tenant": current_tenant(),
+                }
+            },
+        )
     return agent, truncated
 
 

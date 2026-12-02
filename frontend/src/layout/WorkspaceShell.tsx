@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Avatar, Button, Drawer, Dropdown, Grid, Menu} from "../shared/ui/kit";
+import {Button, Drawer, Dropdown, Grid, Menu} from "../shared/ui/kit";
+import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import type {MenuItem} from "../shared/ui/kit";
 import {Ellipsis, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
 import type {ReactNode} from "react";
@@ -88,9 +89,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           setActive(agent.id);
           closeMobile();
         }}>
-        <Avatar size={29} shape="square" style={{background:"var(--accent-soft)",color:"var(--accent)"}}>
-          {agent.name[0]?.toUpperCase()}
-        </Avatar>
+        <DiceAvatar seed={agent.id} kind="agent" size={29} shape="square"/>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
       </button>)}
     </section>}
@@ -100,7 +99,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         {settingsItem.icon}{t(settingsItem.label)}
       </NavLink>
       <div className="sidebar-user">
-        <Avatar size={30}>{me?.name?.[0]?.toUpperCase() ?? "A"}</Avatar>
+        {/* 用户用名字做 seed：initials 风格直接把名字首字渲染出来，
+            和原来的首字母方块语义一致，只是配色更活。 */}
+        <DiceAvatar seed={me?.name ?? "user"} kind="user" size={30}/>
         <span className="sidebar-user-copy">
           <strong>{me?.name ?? t("当前用户")}</strong>
           <small>{me?.role ?? ""}</small>

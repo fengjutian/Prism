@@ -197,6 +197,9 @@
 .ui-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden;background:var(--accent-soft);color:var(--accent);font-weight:650}
 .ui-avatar-circle{border-radius:50%}
 .ui-avatar-square{border-radius:9px}
+/* DiceBear 头像是 <img>：自己带背景色，所以去掉继承来的底色，
+   并压掉行内基线留白，否则 img 下沿会多出一像素的间隙。 */
+.ui-avatar-dice{display:block;background:transparent;padding:0;object-fit:cover}
 
 .ui-progress{display:flex;align-items:center;gap:8px;min-width:0}
 .ui-progress-track{flex:1;height:8px;border-radius:5px;background:var(--accent-soft);overflow:hidden}

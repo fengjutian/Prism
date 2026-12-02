@@ -1,5 +1,6 @@
 import {useState} from "react";
-import {Alert, Avatar, Button, Card, Empty, Space, Table, Tag, Typography} from "../shared/ui/kit";
+import {Alert, Button, Card, Empty, Space, Table, Tag, Typography} from "../shared/ui/kit";
+import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import type {TableColumnsType} from "../shared/ui/kit";
 import {Plus} from "lucide-react";
 import {usePreferences} from "../preferences/Preferences";
@@ -65,9 +66,9 @@ export function AgentsPage() {
   const columns:TableColumnsType<Agent>=[
     {title:t("名称"),dataIndex:"name",key:"name",
       render:(value:string,agent)=><div className="agent-identity">
-        <Avatar shape="square" size={38} className="agent-identity-avatar" aria-hidden="true">
-          {Array.from(value.trim())[0]?.toUpperCase() ?? "A"}
-        </Avatar>
+        {/* seed 用 agent.id 而不是名字：改名后头像不变，用户才认得出是同一个 Agent */}
+        <DiceAvatar seed={agent.id} kind="agent" shape="square" size={38}
+          className="agent-identity-avatar"/>
         <div className="agent-identity-text">
           <Typography.Text strong>{value}</Typography.Text>
           {agent.description&&<Typography.Text type="secondary">{agent.description}</Typography.Text>}
