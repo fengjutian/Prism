@@ -1,7 +1,8 @@
 """存储后端抽象。
 
-产物落盘、技能资源落盘都走 `StorageBackend` 协议；具体实现（本地文件系统）
-在 `local.py`，注册表在 `registry.py`，key 的安全归一化在 `keys.py`。
+产物落盘、技能资源落盘都走 `StorageBackend` 协议；具体实现（本地文件系统、
+WebDAV 远端）在 `local.py` 与 `webdav.py`，注册表在 `registry.py`，key 的安全
+归一化在 `keys.py`。
 
 **边界说明。** 知识库索引的原件暂存区（`app/services/knowledge_base/index_jobs.py`）
 **刻意留在本地**：它是「上传原件的临时存放处」，处理完即删、还有 24 小时孤儿
@@ -17,12 +18,14 @@ from app.services.storage.registry import (
     get_storage_backend,
     register_storage_backend,
 )
+from app.services.storage.webdav import WebDavStorageBackend
 
 __all__ = [
     "LocalStorageBackend",
     "StorageBackend",
     "StorageError",
     "StorageKeyError",
+    "WebDavStorageBackend",
     "available_storage_backends",
     "get_storage_backend",
     "normalize_key",

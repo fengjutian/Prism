@@ -13,8 +13,9 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.storage.base import StorageBackend
+from app.services.storage.base import StorageBackend, StorageError
 from app.services.storage.local import LocalStorageBackend
+from app.services.storage.webdav import WebDavStorageBackend
 
 _FACTORIES: dict[str, Callable[[], StorageBackend]] = {}
 
@@ -64,5 +65,30 @@ def _local_storage_backend() -> StorageBackend:
     return LocalStorageBackend(Path(settings.artifact_dir))
 
 
+def _webdav_storage_backend() -> StorageBackend:
+    """WebDAV 后端：地址与凭据只来自运维环境变量。
+
+    URL 留空就是**没配**，必须明确报错——静默退回到本地后端会让运维以为东西
+    已经存到远端了，实际上全落到了本机。
+    """
+    url = (settings.storage_webdav_url or "").strip()
+    if not url:
+        raise StorageError(
+            "WebDAV 存储后端缺少 STORAGE_WEBDAV_URL 配置",
+            code=ErrorCode.VALIDATION_ERROR,
+            status_code=422,
+        )
+    cache_dir = (settings.storage_webdav_cache_dir or "").strip()
+    return WebDavStorageBackend(
+        url,
+        username=(settings.storage_webdav_username or ""),
+        password=(settings.storage_webdav_password or ""),
+        # 留空时由后端自己落到 <artifact_dir>/.webdav-cache。
+        cache_dir=cache_dir or None,
+    )
+
+
 # local 必须在启动时就注册好：默认配置就是它。
 register_storage_backend("local", _local_storage_backend)
+# webdav 同理：注册在启动时，但**构造**时才读配置，改了环境变量立刻生效。
+register_storage_backend("webdav", _webdav_storage_backend)
