@@ -161,6 +161,35 @@ class Conversation(TenantScoped):
         back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
     )
 
+class WorkflowExecution(TenantScoped):
+    """一次持久化工作流执行（V0.4）。
+
+    目的只有一个：让「运行一次 Agent」不再绑在 HTTP 进程上。进程崩了，
+    执行记录还停在某个 step 上，可以直接续跑。
+
+    **不记录模型消息**：真正的会话/消息仍在 `messages` 表里，这里只记
+    「走到哪一步、输入是什么、输出是什么」。工作流是编排层，不是数据层。
+    """
+
+    __tablename__ = "workflow_executions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 目前只有 agent_run；以后可以有 cron_run / team_run
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, default="agent_run")
+    # pending | running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    # 已完成的步数（0..len(STEPS)），续跑从这一步开始
+    step: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    output: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Team(TenantScoped):
     """多 Agent 协作的「团队」（V0.4）。
 

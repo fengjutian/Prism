@@ -304,6 +304,20 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
 团队会话里 `spawn_subagent` 的目标必须在成员列表内，否则 **403** `policy_denied`
 （在授权阶段拒绝，不会派生运行）。`run.started` 事件与 `runs` 记录带 `team_id` /
 `release_id`，便于回溯。
+
+### 持久化工作流
+
+- `POST /workflows/agent-runs`：body `{ "conversation_id", "content" }`，返回 **202**
+  + 执行记录（`id` / `status` / `step`）。实际执行在后台；`respond` 用确定性的
+  `run_id` 做幂等，重复进入不会重复调模型。
+- `GET /workflows/{execution_id}`：`status` 为 `pending` / `running` /
+  `succeeded` / `failed`；成功时 `output` 含 `run_id` / `conversation_id` / `answer`；
+  失败时含 `error_code`（`workflow_error` / `workflow_interrupted` /
+  `backend_unavailable`）与 `error_message`。
+- `POST /workflows/{execution_id}/resume`：续跑 `pending` / `running`；
+  `failed` 返回 **409**（不自动重试，可能已产生副作用），`succeeded` 幂等返回 200。
+
+`WORKFLOW_BACKEND` 支持 `inprocess`（默认）与 `temporal`；未知取值返回 **503**。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
@@ -633,7 +647,8 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   `tool.execute.failed` / `skill.*` / `apikey.*` / `tenant.*` / `membership.*` /
   `agent.create` / `agent.update` / `agent.delete` / `agent.version.*` /
   `agent.release.*` / `secret.created` / `secret.rotated` / `secret.deleted` / `secret.use` /
-  `team.created` / `team.updated` / `team.deleted` / `team.run`。
+  `team.created` / `team.updated` / `team.deleted` / `team.run` /
+  `workflow.started` / `workflow.resumed`。
   审计只记录参数**键名**，不记录参数值；Agent 更新额外记「改了哪些字段」，
   同样不记字段的值。
 

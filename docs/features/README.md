@@ -30,6 +30,7 @@
 | Secret 管理与注入 | ✅ 已实现（含界面） | [secrets.md](secrets.md) | 见文档 §5 |
 | Python SDK 与 CLI | ✅ 已实现 | [sdk-cli.md](sdk-cli.md) | 见文档 §4 |
 | 多 Agent 协作（团队） | ✅ 已实现（含界面） | [team-collaboration.md](team-collaboration.md) | 见文档 §4 |
+| 持久化工作流 | ✅ 进程内后端；⏳ Temporal 适配层待真实服务验证 | [durable-workflows.md](durable-workflows.md) | 见文档 §4 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
@@ -100,6 +101,7 @@
 | 前端 | 十四个视图、模式切换、窄屏适配 | `frontend/src/` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets） | `sdk/python/agent_platform/` |
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
+| 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/workflow_routes.py` |
 
 ## 待办（按不依赖外部服务优先）
 
@@ -109,7 +111,7 @@
 | B4 | 平台超管与计费（跨租户视图、金额口径、`RunCost`） | 无（价格由运维配置） | ✅ 已实现，见 [cost-accounting.md](cost-accounting.md) |
 | B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 无（价格表可配置） | ✅ 已实现 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
-| V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
+| V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 进程内后端 ✅；Temporal 适配层已写，待真实服务验证 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](team-collaboration.md)） |

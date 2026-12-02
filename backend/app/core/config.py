@@ -188,6 +188,12 @@ class Settings(BaseSettings):
     artifact_dir: str = "./artifacts"
     # 执行工作目录的父目录；留空表示系统临时目录。
     executor_workdir: str = ""
+    # ---- 持久化工作流（V0.4）----
+    # inprocess（默认，零依赖）或 temporal（需要 temporalio + 一个 Temporal 服务）。
+    workflow_backend: str = "inprocess"
+    temporal_host: str = "localhost:7233"
+    temporal_namespace: str = "default"
+    temporal_task_queue: str = "agent-platform"
     # ---- OpenTelemetry ----
     # 默认关闭：埋点始终存在，但没有 provider 时是 no-op，成本接近于零。
     otel_enabled: bool = False

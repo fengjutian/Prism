@@ -62,7 +62,8 @@
 - ✅ SQLite 为主数据库：默认部署使用 SQLite，新功能优先验证 SQLite 上的数据迁移与回归，CI 以 SQLite 为主。
 - PostgreSQL 保留语法与迁移兼容，真实 PostgreSQL 回归列为后续可选验证。
 - ✅ Redis 已支持作为可选限流后端。
-- Temporal
+- ✅ 持久化工作流：进程内后端（每步提交、幂等续跑）已落地；Temporal 适配层已写，
+  待真实 Temporal 服务验证，见 [features/durable-workflows.md](features/durable-workflows.md)
 - ✅ 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改；
   用量报表与 xlsx 导出已落地，**金额口径也已落地**：价格表 + 运行级 `RunCost`
   快照 + 覆盖率，见 [features/cost-accounting.md](features/cost-accounting.md)）

@@ -237,6 +237,30 @@ class TeamRun(BaseModel):
     conversation_id: str | None = Field(default=None, max_length=36)
 
 
+class WorkflowAgentRunCreate(BaseModel):
+    """以工作流方式跑一次 Agent：给会话 + 一条消息。"""
+
+    conversation_id: str = Field(min_length=1, max_length=36)
+    content: str = Field(min_length=1, max_length=30000)
+
+
+class WorkflowExecutionRead(BaseModel):
+    """工作流执行状态。`step` 是已完成的步数（0..3）。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    kind: str
+    status: str
+    step: int
+    output: dict[str, Any] | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    attempts: int
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None
+    finished_at: UtcDatetime | None
+
+
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）

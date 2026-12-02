@@ -800,6 +800,28 @@ curl -X POST .../teams/<team_id>/runs -d '{"message":"写一篇关于灰度发�
 前提：`spawn_subagent` 工具要注册并给协调者放行（平台是 deny-by-default）。
 详见 [docs/features/team-collaboration.md](docs/features/team-collaboration.md)。
 
+## 持久化工作流（V0.4）
+
+把「运行一次 Agent」拆成可续跑的步骤（`prepare → respond → finish`），每步提交到
+`workflow_executions`。进程挂了，`POST /workflows/{id}/resume` 从断点继续，
+而不是从头再来。
+
+```bash
+# 异步启动（202），然后轮询
+curl -X POST .../workflows/agent-runs -d '{"conversation_id":"<id>","content":"你好"}'
+curl .../workflows/<execution_id>
+```
+
+- **幂等**：执行创建时固定 `run_id`；`respond` 发现该 Run 已成功就取回回复，
+  不再调模型；Run 存在但没成功 → `workflow_interrupted`，**不自动重跑**（可能已有副作用）。
+- **两个后端**：默认 `inprocess`（零依赖）；`WORKFLOW_BACKEND=temporal` 时把每步交给
+  Temporal Activity（需要 `pip install temporalio` + 一个 Temporal 服务）。
+- Temporal 未装或连不上时不会拖垮应用：失败原因写回执行记录
+  （`backend_unavailable`），调用方可查。
+
+完整设计、边界与"未在真实 Temporal 上验证"的说明见
+[docs/features/durable-workflows.md](docs/features/durable-workflows.md)。
+
 ## 数据库与限流后端
 
 ### SQLite → PostgreSQL
@@ -998,6 +1020,7 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - Secret 管理（AES-256-GCM、Agent 绑定、`{{secret:NAME}}` 参数替换、审计只记名称）
 - Python SDK 与 `agent-platform` CLI（零依赖，覆盖 Agent / 对话 / 运行 / 用量 / 凭据）
 - 多 Agent 协作（团队：协调者 + 成员，派发边界服务端强制）
+- 持久化工作流（每步提交、幂等续跑；进程内后端 + Temporal 适配层）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）

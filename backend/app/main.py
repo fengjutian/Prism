@@ -31,6 +31,7 @@ from app.api.team_routes import router as team_router
 from app.api.tenant_routes import router as tenant_router
 from app.api.tool_routes import router as tool_router
 from app.api.usage_routes import router as usage_router
+from app.api.workflow_routes import router as workflow_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.telemetry import init_telemetry, shutdown_telemetry
@@ -140,6 +141,7 @@ app.include_router(agent_version_router)
 app.include_router(agent_release_router)
 app.include_router(secret_router)
 app.include_router(team_router)
+app.include_router(workflow_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
 app.include_router(cron_router)
