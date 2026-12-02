@@ -17,10 +17,13 @@ from app.schemas.channel_dto import (
     ChannelCreate,
     ChannelEventRead,
     ChannelKindRead,
+    ChannelProbeRequest,
+    ChannelProbeResult,
     ChannelRead,
     ChannelUpdate,
 )
 from app.schemas.dto import ErrorEnvelope
+from app.services.audit import AuditService
 from app.services.channels import config as config_service
 from app.services.channels import service as channel_service
 from app.services.channels.adapters import all_adapters, get_adapter
@@ -155,6 +158,80 @@ def list_channel_events(
 ):
     """排障用：确认平台是否打进、去重后是否处理、回复是否投递成功。"""
     return channel_service.list_events(db, agent_id, channel_id, limit=limit)
+
+
+@router.post(
+    "/agents/{agent_id}/channels/probe",
+    response_model=ChannelProbeResult,
+    responses=_ERRORS,
+    summary="保存前检查渠道配置",
+)
+async def probe_channel_config(
+    agent_id: str,
+    payload: ChannelProbeRequest,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """用草稿配置换一次平台 access_token；空白密码字段复用 `channel_id` 的旧值。"""
+    outcome = await channel_service.probe_config(
+        db,
+        agent_id=agent_id,
+        kind=payload.kind,
+        config=payload.config,
+        channel_id=payload.channel_id,
+    )
+    AuditService(db).record(
+        action="channel.probed",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision="allow",
+        reason="保存前连接检查",
+        detail={
+            "agent_id": agent_id,
+            "kind": payload.kind,
+            "channel_id": payload.channel_id,
+            "ok": outcome.ok,
+            "latency_ms": outcome.latency_ms,
+        },
+    )
+    db.commit()
+    return ChannelProbeResult(
+        ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms
+    )
+
+
+@router.post(
+    "/agents/{agent_id}/channels/{channel_id}/probe",
+    response_model=ChannelProbeResult,
+    responses=_ERRORS,
+    summary="检查已保存渠道的连接",
+)
+async def probe_saved_channel(
+    agent_id: str,
+    channel_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """强制刷新 access_token；凭据失效时返回 `ok=false`，不是 5xx。"""
+    channel, outcome = await channel_service.probe_channel(db, agent_id, channel_id)
+    AuditService(db).record(
+        action="channel.probed",
+        actor=principal_actor(principal),
+        resource=f"channel:{channel_id}",
+        decision="allow",
+        reason="渠道连接检查",
+        detail={
+            "agent_id": agent_id,
+            "kind": channel.kind,
+            "channel_id": channel_id,
+            "ok": outcome.ok,
+            "latency_ms": outcome.latency_ms,
+        },
+    )
+    db.commit()
+    return ChannelProbeResult(
+        ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms
+    )
 
 
 @router.patch(

@@ -6,6 +6,9 @@
 
 from __future__ import annotations
 
+import logging
+import time
+from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
@@ -19,6 +22,16 @@ from app.models.entities import Agent, Channel, ChannelEvent
 from app.services.audit import AuditService
 from app.services.channels import config as config_service
 from app.services.channels.adapters import get_adapter
+from app.services.channels.types import ChannelDeliveryError
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ProbeOutcome:
+    ok: bool
+    detail: str
+    latency_ms: int
 
 
 def _agent_or_404(db: Session, agent_id: str) -> Agent:
@@ -59,6 +72,71 @@ def list_events(db: Session, agent_id: str, channel_id: str, *, limit: int = 50)
             .limit(max(1, min(limit, 200)))
         ).all()
     )
+
+
+async def _run_probe(adapter, config: dict[str, Any]) -> ProbeOutcome:
+    started = time.perf_counter()
+    try:
+        detail = await adapter.probe(config)
+        ok = True
+    except ChannelDeliveryError as exc:
+        ok = False
+        detail = str(exc)
+    except Exception as exc:  # noqa: BLE001 - 探测失败不能把异常/URL 回给界面
+        ok = False
+        detail = "连接检查失败（内部错误）"
+        logger.warning(
+            "channel probe crashed",
+            extra={"fields": {"kind": adapter.kind, "error_type": type(exc).__name__}},
+        )
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    return ProbeOutcome(ok=ok, detail=str(detail)[:300], latency_ms=latency_ms)
+
+
+async def probe_channel(
+    db: Session, agent_id: str, channel_id: str
+) -> tuple[Channel, ProbeOutcome]:
+    """用已保存的凭据检查连接；不要求渠道处于启用状态。"""
+    channel = get_channel(db, agent_id, channel_id)
+    adapter = get_adapter(channel.kind)
+    config = config_service.decrypt(
+        channel.tenant_id,
+        channel.id,
+        channel.config_json,
+        secret_fields=adapter.secret_fields,
+    )
+    return channel, await _run_probe(adapter, config)
+
+
+async def probe_config(
+    db: Session,
+    *,
+    agent_id: str,
+    kind: str,
+    config: dict[str, Any],
+    channel_id: str | None = None,
+) -> ProbeOutcome:
+    """保存前检查草稿配置；空白密码字段复用已保存渠道里的旧值。"""
+    _agent_or_404(db, agent_id)
+    adapter = get_adapter(kind)
+    merged = dict(config)
+    if channel_id:
+        channel = get_channel(db, agent_id, channel_id)
+        if channel.kind != adapter.kind:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "渠道类型与已保存配置不一致", status_code=422
+            )
+        existing = config_service.decrypt(
+            channel.tenant_id,
+            channel.id,
+            channel.config_json,
+            secret_fields=adapter.secret_fields,
+        )
+        merged = config_service.merge_secrets(
+            existing, {**existing, **merged}, secret_fields=adapter.secret_fields
+        )
+    validated = adapter.validate(merged)
+    return await _run_probe(adapter, validated)
 
 
 def create_channel(

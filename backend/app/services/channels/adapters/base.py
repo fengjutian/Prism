@@ -87,6 +87,14 @@ class ChannelAdapter:
     async def send(self, config: dict[str, Any], event: InboundEvent, text: str) -> None:
         raise NotImplementedError
 
+    async def probe(self, config: dict[str, Any]) -> str:
+        """用已保存的凭据做一次平台连通性检查，返回可展示的成功说明。
+
+        失败时抛 `ChannelDeliveryError`（不包含凭据/URL）；调用方只把安全摘要
+        回给界面。默认不支持，适配器按需覆盖。
+        """
+        raise NotImplementedError
+
 
 _ADAPTERS: dict[str, ChannelAdapter] = {}
 

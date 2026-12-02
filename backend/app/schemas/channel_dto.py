@@ -73,3 +73,21 @@ class ChannelEventRead(BaseModel):
     error: str
     created_at: datetime
     updated_at: datetime
+
+
+class ChannelProbeRequest(BaseModel):
+    """保存前的连接检查。
+
+    - 不带 `channel_id`：`config` 必须是完整配置；
+    - 带 `channel_id`：空白密码字段复用该渠道已保存的密文。
+    """
+
+    kind: str = Field(min_length=1, max_length=20)
+    config: dict[str, Any] = Field(default_factory=dict)
+    channel_id: str | None = Field(default=None, max_length=36)
+
+
+class ChannelProbeResult(BaseModel):
+    ok: bool
+    detail: str
+    latency_ms: int

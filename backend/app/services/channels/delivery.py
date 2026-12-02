@@ -44,7 +44,16 @@ async def _request_json(
         raise ChannelDeliveryError(f"请求平台失败（{type(exc).__name__}）") from exc
 
     if response.status_code >= 400:
-        raise ChannelDeliveryError(f"平台返回 HTTP {response.status_code}", code=response.status_code)
+        detail = f"平台返回 HTTP {response.status_code}"
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict):
+            message = body.get("errmsg") or body.get("message")
+            if message:
+                detail = f"{detail}：{str(message)[:200]}"
+        raise ChannelDeliveryError(detail, code=response.status_code)
     try:
         data = response.json()
     except ValueError as exc:

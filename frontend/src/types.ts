@@ -363,6 +363,10 @@ export interface Channel {
  webhook_path:string;
  created_at:string; updated_at:string;
 }
+/** 渠道连接检查结果：凭据错误是 ok=false，不是 HTTP 5xx。 */
+export interface ChannelProbeResult {
+ ok:boolean; detail:string; latency_ms:number;
+}
 
 /**
  * 隔离执行器的文件产物索引。

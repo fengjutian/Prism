@@ -51,6 +51,8 @@ def sent(monkeypatch):
                 "headers": headers or {},
             }
         )
+        if url.endswith("/oauth2/accessToken"):
+            return {"accessToken": "ding-token", "expireIn": 7200}
         if url.endswith("/gettoken") or url.endswith("/cgi-bin/token"):
             return {"errcode": 0, "access_token": "test-token", "expires_in": 7200}
         return {"errcode": 0, "errmsg": "ok"}
@@ -240,6 +242,72 @@ def test_delete_channel(client, agent):
     response = client.delete(f"/api/v1/agents/{agent['id']}/channels/{created['id']}")
     assert response.status_code == 204
     assert client.get(f"/api/v1/agents/{agent['id']}/channels").json() == []
+
+
+def test_probe_saved_dingtalk_channel(client, agent, sent):
+    channel = _create(client, agent["id"]).json()
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe"
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True
+    assert body["latency_ms"] >= 0
+    assert "access_token" in body["detail"]
+
+    oauth_calls = [call for call in sent if call["url"].endswith("/oauth2/accessToken")]
+    assert len(oauth_calls) == 1
+    assert oauth_calls[0]["json"] == {
+        "appKey": "ding-app",
+        "appSecret": DING_SECRET,
+    }
+    assert DING_SECRET not in response.text
+
+
+def test_probe_reports_invalid_credentials_without_leaking_secret(
+    client, agent, monkeypatch
+):
+    channel = _create(client, agent["id"]).json()
+
+    async def fake_request(method, url, *, params=None, json_body=None, headers=None):
+        return {"code": "InvalidAuthentication", "message": "appSecret is invalid"}
+
+    monkeypatch.setattr(delivery, "_request_json", fake_request)
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is False
+    assert "appSecret is invalid" in body["detail"]
+    assert DING_SECRET not in response.text
+
+
+def test_probe_draft_reuses_saved_secret(client, agent, sent):
+    channel = _create(client, agent["id"]).json()
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/probe",
+        json={
+            "kind": "dingtalk",
+            "config": {"client_id": "ding-app", "client_secret": ""},
+            "channel_id": channel["id"],
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is True
+
+    oauth_calls = [call for call in sent if call["url"].endswith("/oauth2/accessToken")]
+    assert oauth_calls[0]["json"]["appSecret"] == DING_SECRET
+
+
+def test_probe_requires_write_permission(client, agent, make_key):
+    channel = _create(client, agent["id"]).json()
+    viewer = make_key("viewer")
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe",
+        headers={"Authorization": f"Bearer {viewer}"},
+    )
+    assert response.status_code == 403
 
 
 # ---------------------------------------------------------------------------

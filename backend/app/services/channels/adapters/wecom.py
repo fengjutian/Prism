@@ -189,6 +189,21 @@ class WeComAdapter(ChannelAdapter):
             )
             await self._post(token, payload)
 
+    async def probe(self, config: dict[str, Any]) -> str:
+        """强制重新取一次 token，验证 CorpID / Secret 仍然有效。"""
+        cache_key = f"wecom:{config['corp_id']}"
+        delivery.invalidate(cache_key)
+        await delivery.access_token(
+            cache_key,
+            _TOKEN_URL,
+            params={
+                "corpid": config["corp_id"],
+                "corpsecret": config["corp_secret"],
+            },
+            operation="企业微信连接检查",
+        )
+        return "企业微信 access_token 获取成功"
+
     async def _post(self, token: str, payload: dict[str, Any]) -> None:
         await delivery.send_text(
             _SEND_URL,

@@ -37,6 +37,7 @@ from app.services.channels.adapters.base import (
 from app.services.channels.types import ChannelDeliveryError, InboundEvent
 
 _MAX_CLOCK_SKEW_SECONDS = 3600
+_TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
 
 
 class DingTalkConfig(BaseModel):
@@ -164,6 +165,24 @@ class DingTalkAdapter(ChannelAdapter):
             url,
             {"msgtype": "text", "text": {"content": clip_reply(text)}},
             operation="钉钉回复",
+        )
+
+    async def probe(self, config: dict[str, Any]) -> str:
+        """用 AppKey/AppSecret 换一次 access_token，验证凭据是否还有效。"""
+        data = await delivery._request_json(
+            "POST",
+            _TOKEN_URL,
+            json_body={
+                "appKey": config["client_id"],
+                "appSecret": config["client_secret"],
+            },
+        )
+        if data.get("accessToken"):
+            return "钉钉 access_token 获取成功"
+        message = str(data.get("message") or data.get("errmsg") or "未返回 accessToken")
+        raise ChannelDeliveryError(
+            f"钉钉连接检查失败：{message[:200]}",
+            code=data.get("code") or data.get("errcode"),
         )
 
 
