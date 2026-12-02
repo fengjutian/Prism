@@ -522,6 +522,15 @@ def install_package(db: Session, entry: HubEntry) -> Skill:
     return skill
 
 
+def install_online_zip(db: Session, data: bytes, entry_id: str) -> Skill:
+    if len(data) > MAX_PACKAGE_BYTES:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "技能包超过体积上限", status_code=413)
+    with tempfile.TemporaryDirectory(prefix="skillhub-online-") as tmp:
+        root = Path(tmp)
+        _extract_zip(data, root)
+        return install_from_directory(db, _locate_package_dir(root), source_label=f"hub:{entry_id}")
+
+
 def install_from_directory(db: Session, package_dir: Path, *, source_label: str) -> Skill:
     """把一个**已经解好的技能目录**装进当前租户。
 

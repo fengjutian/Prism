@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,7 @@ from app.schemas.dto import (
 )
 from app.services import skill_package as skill_package_service
 from app.services import skills as skill_service
+from app.services import skillhub_online
 from app.services.audit import AuditService
 
 DEFAULT_PAGE_SIZE = 50
@@ -57,6 +59,39 @@ router = APIRouter(
     tags=["skill-packages"],
     dependencies=[Depends(get_principal)],
 )
+
+
+class OnlineInstall(BaseModel):
+    slug: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$")
+    version: str = Field(pattern=r"^[0-9][a-zA-Z0-9.+-]{0,63}$")
+
+
+@router.get("/skillhub-online", response_model=skillhub_online.Catalog)
+async def online_skills(
+    q: str = Query("", max_length=100),
+    page: int = Query(1, ge=1, le=10000),
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    return await skillhub_online.search(q.strip(), page)
+
+
+@router.post("/skillhub-online/install", response_model=SkillPackageRead, status_code=201)
+async def install_online_skill(
+    payload: OnlineInstall,
+    principal: Principal = Depends(require_permission(WRITE_SKILLS)),
+    db: Session = Depends(get_db),
+):
+    archive = await skillhub_online.download(payload.slug, payload.version)
+    entry_id = f"skillhub-cn:{payload.slug}:{payload.version}"
+    skill = skill_package_service.install_online_zip(db, archive, entry_id)
+    AuditService(db).record(
+        action="skill.package.install", actor=principal_actor(principal),
+        resource=f"skill:{skill.name}", decision="allow",
+        reason="从 SkillHub.cn 安装技能包", detail={"entry": entry_id},
+    )
+    db.commit()
+    db.refresh(skill)
+    return _package_read(skill)
 
 
 def _hub_entry_read(entry: skill_package_service.HubEntry, installed: bool) -> SkillHubEntryRead:
