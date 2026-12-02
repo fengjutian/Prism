@@ -78,7 +78,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（76 文件：catalog / publish / market_creation / avatar…） | ❌ |
+| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（76 文件：catalog / publish / market_creation / avatar…） | 🟡 有**Agent 模板目录**（271 个内置角色 + 一键创建，见 [agent-templates.md](agent-templates.md)）；市场发布与默认 Agent 仍缺 |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ❌ |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
@@ -94,10 +94,10 @@
 | 插件系统 + 插件市场 + 插件 UI 渲染宿主 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | ✅ 协议 + 市场（本地目录 + 平台超管安装）+ 白名单渲染宿主，见 [plugin-protocol.md](plugin-protocol.md) |
 | Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ 上游协议未对标（我们用的是自己的白名单渲染宿主） |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio、连接池） |
-| MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ❌ 只支持环境变量声明 |
+| MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ✅ 服务器清单（环境变量 + 已安装取并集）+ 本地目录市场 + 安装/卸载（平台超管）+ 子进程环境隔离 + 连接池配置指纹，见 [mcp-servers.md](mcp-servers.md) |
 | 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)、[executor-network-allowlist.md](executor-network-allowlist.md)、[executor-streaming-logs.md](executor-streaming-logs.md)、[executor-sandbox-backends.md](executor-sandbox-backends.md)） |
 | HITL 人工审批 | `infra/gateway/hitl`（store / coordinator / format）、`agents/security/hitl_session` | ✅（见 [hitl.md](hitl.md)） |
-| 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ❌ |
+| 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ✅ 字节入口守卫（魔数 + NUL 启发式；文本路径逐字节不变）+ 产物图片回灌给视觉模型，见 [binary-guard.md](binary-guard.md) |
 
 ## 4. 技能
 
@@ -174,7 +174,7 @@
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | ✅ 用量报表、token 口径与 [XLSX 趋势导出](usage-xlsx-export.md) |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 已支持 [组织页手动导出与合并恢复](backup.md)；未接自动备份与远端镜像 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
-| 存储后端抽象 | `api/routers/storage_backends` | ❌ |
+| 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + 可插拔注册（行为与抽象化前逐字节一致；远端后端未实现），见 [storage-backends.md](storage-backends.md) |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
 
 ## 12. 端与多模态
@@ -206,8 +206,8 @@
 | 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | 🟡 前端支持简体中文、英文及本地语言偏好，后端消息保持原语言 |
 | CLI（repl + 命令集） | `src/octop/cli`（commands / repl / support） | ✅（见 [sdk-cli.md](sdk-cli.md)：零依赖 Python SDK + `agent-platform` 命令） |
 | OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
-| 管理员后台 | `api/routers/admin` | ❌ |
-| 偏好设置 | `api/routers/preferences` | ❌ |
+| 管理员后台 | `api/routers/admin` | ✅ 平台超管跨租户控制台（概览 / 租户 / 成员 / 密钥 / 审计 / 租户启停 + 前端控制台页），见 [admin-console.md](admin-console.md) |
+| 偏好设置 | `api/routers/preferences` | ✅ 个人偏好按「租户 + 身份」存服务端 + 前端远端同步与设置页，见 [preferences.md](preferences.md) |
 | 专家目录 / 技能包安装等其余路由 | 见 §0 的 55 个路由 | ❌ |
 
 ---
@@ -216,9 +216,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 34 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）** |
+| ✅ 已有 | 39 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件** |
 | 🟡 部分 | 21 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、前端国际化、聊天斜杠命令、工作区搜索等 |
-| ❌ 没有 | 24 | Octop UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端等 |
+| ❌ 没有 | 19 | Octop UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
@@ -255,9 +255,10 @@
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
 - 专家目录 / 人设 MBTI
-- 管理后台、偏好设置、服务端 i18n、全局搜索扩展
-- MCP 服务器管理 / 市场
-- 插件市场与 UI 渲染宿主已完成（见 [plugin-protocol.md](plugin-protocol.md)）；
+- 服务端 i18n、全局搜索扩展
+- 管理后台、偏好设置、MCP 服务器管理 / 市场已完成（见 [admin-console.md](admin-console.md)、
+  [preferences.md](preferences.md)、[mcp-servers.md](mcp-servers.md)）；
+  插件市场与 UI 渲染宿主已完成（见 [plugin-protocol.md](plugin-protocol.md)）；
   技能包与 SkillHub 已完成（见 [skill-packages.md](skill-packages.md)）；扫描件 OCR 已完成
   （见 [knowledge-base.md](knowledge-base.md)）
 
@@ -280,10 +281,10 @@
 | 产品 | 会话分叉 / 知识库引用与读取门 / 文件上传解析 | ✅ 完成 |
 | 平台 | 团队协作 / 插件协议 / AI 网关 / 工作流 DSL | ✅ 完成 |
 | 生态 | 插件市场与 UI 渲染宿主 / 技能包与 SkillHub / 扫描件 OCR | ✅ 完成 |
+| 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
 
 **下一步候选**（按依赖成本排序）：
 
-1. 管理员后台、偏好设置（纯本地，中等）
-2. MCP 服务器管理 / 市场（纯本地，中等）
-3. 专家目录 / 人设 MBTI（纯本地，中等偏大）
-4. 多渠道网关、语音、本地模型（需要外部服务）
+1. 专家目录 / 人设 MBTI（纯本地，中等偏大）
+2. 存储后端的远端实现（S3 / OSS / MinIO，需要外部存储）
+3. 多渠道网关、语音、本地模型（需要外部服务）

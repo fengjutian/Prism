@@ -92,3 +92,14 @@
 - ✅ **内置成品技能**：随代码发布的内置技能 + 内置执行器工具 + Office 能力镜像
   （Word/Excel/PowerPoint 生成与页面预览；配 `EXECUTOR_OFFICE_IMAGE` 才启用，默认不开），见
   [features/office-documents-skill.md](features/office-documents-skill.md)
+- ✅ **平台化面**：管理员后台（平台超管跨租户控制台）+ 偏好设置（服务端持久化）+
+  **MCP 服务器管理 / 市场**（本地目录市场 + 平台超管安装 + 子进程环境隔离）+
+  **存储后端抽象**（`StorageBackend` 协议 + 本地实现，行为与抽象化前逐字节不变）+
+  **二进制读取守卫 + 图片工作区中间件**（字节入口守卫 + 产物图片回灌视觉模型），见
+  [features/admin-console.md](features/admin-console.md)、
+  [features/preferences.md](features/preferences.md)、
+  [features/mcp-servers.md](features/mcp-servers.md)、
+  [features/storage-backends.md](features/storage-backends.md)、
+  [features/binary-guard.md](features/binary-guard.md)
+- ✅ **Agent 模板目录**：271 个内置角色定义（agency-agents，MIT）+ 目录浏览 +
+  按模板一键创建 Agent，见 [features/agent-templates.md](features/agent-templates.md)

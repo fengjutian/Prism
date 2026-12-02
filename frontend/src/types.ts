@@ -1,6 +1,29 @@
 export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; secret_names?:string[]; created_at:string; updated_at:string }
 
 /**
+ * Agent 模板：随代码发布的角色定义（内容库，非租户数据）。
+ * 列表项不含正文——两百多个模板的正文加起来一百多万字。
+ */
+export interface AgentTemplate {
+  slug:string; division:string; name:string; description:string;
+  emoji:string; color:string; vibe:string;
+}
+
+/** 模板分类（目录）。 */
+export interface AgentTemplateDivision { id:string; label:string; icon:string; color:string }
+
+export interface AgentTemplateList {
+  templates:AgentTemplate[]; divisions:AgentTemplateDivision[];
+  locale:string; total:number;
+}
+
+/** 模板详情：含正文，用于创建前预览。 */
+export interface AgentTemplateDetail extends AgentTemplate { content:string; locale:string }
+
+/** 从模板创建的结果。truncated 表示模板正文超出 system prompt 上限被截断。 */
+export interface AgentTemplateInstantiateResult { agent:Agent; truncated:boolean }
+
+/**
  * Agent 的一次配置快照。
  * 列表项不含 snapshot 全文；changed 记的是相对上一版改动的字段名。
  */
@@ -17,24 +40,41 @@ export interface AgentVersionDetail extends AgentVersion { snapshot:Record<strin
 export interface AgentRestoreResult { agent:Agent; restored_version:number; changed_fields:string[] }
 export interface Skill { id:string; name:string; description:string; enabled:boolean }
 
-/** SkillHub 里的一个技能包条目（hub 全局共享，installed 是当前租户的状态）。 */
-export interface SkillHubEntry {
-  id:string; name:string; description:string;
-  resources:string[];
-  installed:boolean;
-}
 
-/** 已安装的技能包：技能 + 它的资源文件清单。 */
-export interface SkillPackage {
-  id:string; name:string; description:string; instructions:string;
-  enabled:boolean;
-  /** 空 = 手工创建/单文件导入；有值 = 来自技能包。 */
-  package_source:string;
-  /** 资源文件目录（相对 artifact 根）；空 = 没有资源。 */
-  package_dir:string;
-  resources:string[];
-  created_at:string; updated_at:string;
-}
+/** SkillHub 里的一个技能包条目（hub 全局共享，installed 是当前租户的状态）。 */
+
+export interface SkillHubEntry {
+
+  id:string; name:string; description:string;
+
+  resources:string[];
+
+  installed:boolean;
+
+}
+
+
+/** 已安装的技能包：技能 + 它的资源文件清单。 */
+
+export interface SkillPackage {
+
+  id:string; name:string; description:string; instructions:string;
+
+  enabled:boolean;
+
+  /** 空 = 手工创建/单文件导入；有值 = 来自技能包。 */
+
+  package_source:string;
+
+  /** 资源文件目录（相对 artifact 根）；空 = 没有资源。 */
+
+  package_dir:string;
+
+  resources:string[];
+
+  created_at:string; updated_at:string;
+
+}
 /** 密钥列表项：明文只在创建响应里出现一次。 */
 export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null }
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }

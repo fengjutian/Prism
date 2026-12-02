@@ -766,8 +766,30 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   `inputSchema` 非法的工具会被跳过而不是写入坏契约。
 - 同步得到的工具 `name` 形如 `echo.echo`，`execution_type=mcp`，
   `config={"server": "...", "tool": "..."}`。
-- 注册 MCP 工具时，`config.server` 必须已在 `MCP_SERVERS` 中声明，否则 422；
+- 注册 MCP 工具时，`config.server` 必须能通过服务器清单解析到，否则 422；
   执行阶段若服务器已不存在，返回 `failed` + `tool_execution_failed`。
+
+### MCP 服务器管理
+
+MCP 服务器有两个来源：`MCP_SERVERS` 环境变量声明的（`source=env`），
+以及平台超管从市场装进受管目录的（`source=installed`）。**没有任何接口能写入
+command / args / env**——一条 `command` 就是一次任意进程启动。
+
+- `GET /mcp/servers`：服务器清单。`read` 权限。响应
+  `{ "servers": [{ "name", "description", "command", "args", "env_keys", "timeout_seconds", "source" }] }`。
+  **只列环境变量的名，不列值**；**命令行只给平台超管看**（其余角色拿到空串，
+  口径与插件目录一致）。
+- `GET /mcp/market`：市场条目。`read` 权限。响应
+  `{ "entries": [{ "name", "description", "command", "args", "env_keys", "timeout_seconds", "installed" }] }`。
+- `POST /mcp/servers/{name}/install`：从市场装一个服务器。**仅平台超管**。
+  已存在同名返回 409；市场里没有返回 404。写审计（`mcp.server.install`）。
+- `DELETE /mcp/servers/{name}`：从受管目录卸载。**仅平台超管**。
+  不存在返回 404；`env` 来源的服务器不可卸载（409）。写审计（`mcp.server.uninstall`）。
+- `POST /mcp/servers/{name}/tools/preview`：连上去列出这个服务器提供的工具
+  （名字 + 描述）。`read` 权限。**只读**：不写数据库、不注册工具。
+  响应 `{ "server", "tools": [{ "name", "description" }] }`。
+
+详见 [docs/features/mcp-servers.md](features/mcp-servers.md)。
 
 ### 斜杠命令
 
@@ -882,6 +904,41 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 再加 allow 规则才能调用。
 
 详见 [features/plugin-protocol.md](features/plugin-protocol.md)。
+
+## 偏好设置
+
+个人偏好按「租户 + 身份」存，只影响本人看到的界面。
+
+- `GET /preferences`：读当前身份的偏好。`read` 权限。
+  响应 `{ "preferences": { "<键>": <值> } }`。
+- `PUT /preferences`：整体合并写入。`write:preferences` 权限（**所有角色都有**）。
+  body `{ "preferences": { "<键>": <值> } }`；值为 `null` 的键表示删除该偏好。
+  返回写入后的**完整**偏好表。键名非法或值超限返回 422。
+- `DELETE /preferences/{key}`：删一个偏好（幂等）。`write:preferences` 权限。
+  返回剩余的完整偏好表。
+
+详见 [docs/features/preferences.md](features/preferences.md)。
+
+## 管理员后台（平台超管）
+
+跨租户的控制台。**所有端点都要求平台超管**：`platform_admin` 标记**且**角色为
+admin；该标记只能由引导流程或运维直接改库授予，**没有任何 API 能写它**。
+
+- `GET /admin/overview`：平台级计数（跨租户）。响应
+  `{ "tenants", "active_tenants", "api_keys", "memberships", "tool_definitions", "runs", "artifacts", "audit_logs" }`。
+- `GET /admin/tenants`：全部租户 + 每个租户的成员数与密钥数。响应
+  `[{ "id", "name", "status", "created_at", "updated_at", "member_count", "api_key_count" }]`。
+- `GET /admin/tenants/{tenant_id}/members`：某租户的成员（跨租户读）。响应
+  `[{ "id", "tenant_id", "subject", "role", "created_at" }]`。
+- `GET /admin/tenants/{tenant_id}/api-keys`：某租户的密钥（跨租户读）。响应
+  `[{ "id", "name", "tenant_id", "role", "enabled", "is_platform_admin", "key_prefix", "created_at", "last_used_at" }]`。
+  **只有摘要与前缀，没有明文**（库里只有 SHA-256 摘要）。
+- `PATCH /admin/tenants/{tenant_id}`：启用/停用租户，body `{ "status": "active" | "disabled" }`。
+  停用**当前超管自己所在的租户**返回 409。写审计（`admin.tenant.status_changed`）。
+- `GET /admin/audit-logs`：跨租户审计日志，`limit`（≤200）/ `offset` 分页，时间倒序。
+  响应是仓库统一的分页信封 `{ "items", "total", "limit", "offset" }`。
+
+详见 [docs/features/admin-console.md](features/admin-console.md)。
 
 ## 运行记录与限额
 

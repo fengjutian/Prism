@@ -7,6 +7,7 @@ import {useAuth} from "../stores/auth";
 import {useUi} from "../stores/ui";
 import {useWorkspace} from "../stores/workspace";
 import {AgentEditor} from "../features/agents/AgentEditor";
+import {AgentTemplatePicker} from "../features/agents/AgentTemplatePicker";
 import type {Agent} from "../types";
 
 export function AgentsPage() {
@@ -19,6 +20,7 @@ export function AgentsPage() {
   const handleError=useUi((state)=>state.handle);
   const [editing,setEditing]=useState<Agent|null>(null);
   const [open,setOpen]=useState(false);
+  const [templateOpen,setTemplateOpen]=useState(false);
 
   const canWrite=me?.permissions.includes("write:agents") ?? false;
 
@@ -47,8 +49,12 @@ export function AgentsPage() {
 
   return <div className="workspace-page">
     <Card size="small" title={t("Agent 管理")}
-      extra={<Button type="primary" icon={<PlusOutlined/>} disabled={!canWrite}
-        onClick={()=>{ setEditing(null); setOpen(true); }}>{t("新建 Agent")}</Button>}>
+      extra={<Space>
+        <Button disabled={!canWrite}
+          onClick={()=>{ setTemplateOpen(true); }}>{t("从模板创建")}</Button>
+        <Button type="primary" icon={<PlusOutlined/>} disabled={!canWrite}
+          onClick={()=>{ setEditing(null); setOpen(true); }}>{t("新建 Agent")}</Button>
+      </Space>}>
       {!canWrite&&<Alert type="info" showIcon style={{marginBottom:12}}
         message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}/>}
       <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={agents}
@@ -61,6 +67,16 @@ export function AgentsPage() {
       onSaved={(saved)=>{
         upsert(saved);
         setActive(saved.id);
+      }}/>
+
+    {/* 从模板创建完直接打开编辑器：模板给的是角色设定，具体怎么用还得自己调。 */}
+    <AgentTemplatePicker open={templateOpen} onClose={()=>setTemplateOpen(false)}
+      onError={handleError}
+      onCreated={(saved)=>{
+        upsert(saved);
+        setActive(saved.id);
+        setEditing(saved);
+        setOpen(true);
       }}/>
   </div>;
 }

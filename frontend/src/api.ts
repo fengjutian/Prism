@@ -1,4 +1,4 @@
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -96,6 +96,19 @@ export const api={
   return res.json() as Promise<SkillHubEntry>;
  },
  agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
+  /** Agent 模板目录：随代码发布的角色定义。 */
+  agentTemplates:(locale="zh",division?:string,q?:string)=>{
+    const params=new URLSearchParams({locale});
+    if(division) params.set("division",division);
+    if(q) params.set("q",q);
+    return request<AgentTemplateList>(`/agent-templates?${params.toString()}`);
+  },
+  agentTemplate:(slug:string,locale="zh")=>
+    request<AgentTemplateDetail>(`/agent-templates/${encodeURIComponent(slug)}?locale=${locale}`),
+  instantiateAgentTemplate:(slug:string,data:{locale?:string;name?:string;description?:string;model?:string;skill_names?:string[];secret_names?:string[]}) =>
+    request<AgentTemplateInstantiateResult>(`/agent-templates/${encodeURIComponent(slug)}/instantiate`,{
+      method:"POST",body:JSON.stringify(data),
+    }),
  createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model"> & {skill_names?:string[];secret_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
  updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];secret_names?:string[]})=>
   request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),

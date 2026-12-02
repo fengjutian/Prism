@@ -1,0 +1,128 @@
+import {useEffect,useMemo,useState} from "react";
+import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "antd";
+import {api} from "../../api";
+import type {Agent,AgentTemplate,AgentTemplateDivision} from "../../types";
+import {usePreferences} from "../../preferences/Preferences";
+
+/**
+ * 从模板创建 Agent。
+ *
+ * 模板是随代码发布的角色定义（两百多个），创建出来的是**普通的 Agent**：
+ * 可编辑、可绑技能、可被 spawn_subagent 派活。模板本身不产生任何执行能力。
+ */
+export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
+  open:boolean;onClose:()=>void;
+  onCreated:(agent:Agent,truncated:boolean)=>void;
+  onError:(error:unknown)=>void;
+}) {
+  const {t,language}=usePreferences();
+  const {message}=App.useApp();
+  const [templates,setTemplates]=useState<AgentTemplate[]>([]);
+  const [divisions,setDivisions]=useState<AgentTemplateDivision[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [division,setDivision]=useState<string|undefined>(undefined);
+  const [query,setQuery]=useState("");
+  const [selected,setSelected]=useState<AgentTemplate|null>(null);
+  const [name,setName]=useState("");
+  const [creating,setCreating]=useState(false);
+
+  // 模板语言跟界面语言走：英文界面看英文角色名。
+  const locale=language==="en" ? "en" : "zh";
+
+  useEffect(()=>{
+    if(!open) return;
+    setSelected(null); setQuery(""); setDivision(undefined); setName("");
+    let stale=false;
+    setLoading(true);
+    api.agentTemplates(locale)
+      .then((page)=>{ if(stale) return; setTemplates(page.templates); setDivisions(page.divisions); })
+      .catch(onError)
+      .finally(()=>{ if(!stale) setLoading(false); });
+    return ()=>{ stale=true; };
+  },[open,locale]);
+
+  // 列表在本地过滤：两百多个模板一次取回，改关键字不用再打一次接口。
+  const filtered=useMemo(()=>{
+    const needle=query.trim().toLowerCase();
+    return templates.filter((item)=>{
+      if(division && item.division!==division) return false;
+      if(!needle) return true;
+      return item.name.toLowerCase().includes(needle)
+        ||item.description.toLowerCase().includes(needle)
+        ||item.slug.toLowerCase().includes(needle);
+    });
+  },[templates,division,query]);
+
+  const divisionLabel=(id:string)=>divisions.find((item)=>item.id===id)?.label ?? id;
+
+  async function create() {
+    if(!selected) return;
+    setCreating(true);
+    try {
+      const result=await api.instantiateAgentTemplate(selected.slug,{
+        locale,name:name.trim()||undefined,
+      });
+      if(result.truncated){
+        message.warning(t("模板正文过长，已截断到 20000 字符。"));
+      } else {
+        message.success(t("已按模板创建 Agent。"));
+      }
+      onCreated(result.agent,result.truncated);
+      onClose();
+    } catch(error) { onError(error); }
+    finally { setCreating(false); }
+  }
+
+  return <Modal open={open} onCancel={onClose} width={780} footer={null}
+    title={t("从模板创建 Agent")}>
+    <Space direction="vertical" size={12} style={{width:"100%"}}>
+      <Space.Compact style={{width:"100%"}}>
+        <Select allowClear value={division} onChange={setDivision}
+          placeholder={t("全部分类")} style={{width:200}}
+          options={divisions.map((item)=>({value:item.id,label:item.label}))}/>
+        <Input allowClear value={query} onChange={(event)=>setQuery(event.target.value)}
+          placeholder={t("搜索角色名称或描述")}/>
+      </Space.Compact>
+
+      <div style={{display:"flex",gap:12,minHeight:320}}>
+        <div style={{flex:"1 1 46%",minWidth:0,overflowY:"auto",maxHeight:380,
+          border:"1px solid rgba(128,128,128,0.25)",borderRadius:6,padding:4}}>
+          <List size="small" dataSource={filtered} locale={{emptyText:
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的模板。")}/>}}
+            renderItem={(item)=><List.Item onClick={()=>{ setSelected(item); setName(item.name); }}
+              style={{cursor:"pointer",
+                background:selected?.slug===item.slug ? "rgba(22,119,255,0.12)" : undefined}}>
+              <List.Item.Meta
+                avatar={<span style={{fontSize:18}}>{item.emoji||"🤖"}</span>}
+                title={<Space size={6}>
+                  <Typography.Text strong>{item.name}</Typography.Text>
+                  <Tag bordered={false}>{divisionLabel(item.division)}</Tag>
+                </Space>}
+                description={<Typography.Text type="secondary"
+                  ellipsis={{tooltip:item.description}}>{item.description}</Typography.Text>}/>
+            </List.Item>}/>
+        </div>
+
+        <div style={{flex:"1 1 54%",minWidth:0,overflowY:"auto",maxHeight:380}}>
+          {selected
+            ? <Space direction="vertical" size={10} style={{width:"100%"}}>
+                <Typography.Text strong>{selected.emoji} {selected.name}</Typography.Text>
+                <Typography.Paragraph type="secondary" style={{marginBottom:0}}>
+                  {selected.description}
+                </Typography.Paragraph>
+                {selected.vibe&&<Typography.Text type="secondary">{selected.vibe}</Typography.Text>}
+              </Space>
+            : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={t("先从左边挑一个角色模板。")}/>}
+        </div>
+      </div>
+
+      <Space.Compact style={{width:"100%"}}>
+        <Input value={name} onChange={(event)=>setName(event.target.value)}
+          placeholder={t("Agent 名称（默认用模板名）")} disabled={!selected}/>
+        <Button type="primary" onClick={()=>void create()}
+          loading={creating} disabled={!selected}>{t("创建")}</Button>
+      </Space.Compact>
+    </Space>
+  </Modal>;
+}

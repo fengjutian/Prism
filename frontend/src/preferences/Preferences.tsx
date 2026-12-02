@@ -2,11 +2,8 @@ import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useState}
 import type {ReactNode} from "react";
 import {api} from "../api";
 import {useAuth} from "../stores/auth";
-import {english} from "./english";
-
-type Language = "zh-CN" | "en";
-type Theme = "light" | "dark" | "system";
-type Translate = (text: string, ...values: unknown[]) => string;
+import {setTranslator,translatorFor} from "./translator";
+import type {Language,Theme,Translate} from "./translator";
 const LANGUAGE_KEY = "agent-platform.language";
 const THEME_KEY = "agent-platform.theme";
 const SYSTEM_THEME = "(prefers-color-scheme: dark)";
@@ -31,17 +28,6 @@ function initialTheme(): Theme {
   return theme==="light" || theme==="dark" ? theme : "system";
 }
 
-function translator(language: Language): Translate {
-  return (text,...values)=>{
-    const message=language==="en" ? english.get(text) ?? text : text;
-    return values.length ? message.replace(/\{(\d+)\}/g,(_,index)=>String(values[Number(index)])) : message;
-  };
-}
-
-const translators = {"zh-CN":translator("zh-CN"), en:translator("en")};
-
-/** 供 store、事件回调等非 React 代码使用的当前翻译函数（随语言切换更新）。 */
-export let tr: Translate = translators["zh-CN"];
 const PreferencesContext = createContext<{
   language: Language;
   theme: Theme;
@@ -89,7 +75,7 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
 
   useLayoutEffect(()=>{
     document.documentElement.lang=language;
-    tr=translators[language];
+    setTranslator(language);
   },[language]);
 
   useLayoutEffect(()=>{
@@ -125,7 +111,7 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
     return ()=>{ stale=true; };
   },[apiKey]);
 
-  return <PreferencesContext.Provider value={{language,theme,resolvedTheme,synced,t:translators[language],setLanguage,setTheme}}>
+  return <PreferencesContext.Provider value={{language,theme,resolvedTheme,synced,t:translatorFor(language),setLanguage,setTheme}}>
     {children}</PreferencesContext.Provider>;
 }
 

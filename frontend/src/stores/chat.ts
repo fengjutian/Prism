@@ -1,7 +1,7 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream} from "../api";
 import type {Conversation, Message, ToolResultEntry} from "../types";
-import {tr} from "../preferences/Preferences";
+import {tr} from "../preferences/translator";
 import {useUi} from "./ui";
 import {useWorkspace} from "./workspace";
 
