@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api", () => ({
-  keyStore: { get: mocks.get, set: mocks.set },
+  tokenStore: { get: mocks.get, set: mocks.set },
   api: { me: mocks.me },
 }));
 
@@ -15,29 +15,29 @@ import { useAuth } from "./auth";
 
 describe("auth store", () => {
   beforeEach(() => {
-    useAuth.setState({ apiKey: "", me: null, rejected: false, loadingMe: false });
+    useAuth.setState({ token: "", me: null, rejected: false, loadingMe: false });
     mocks.get.mockReturnValue("");
   });
 
-  it("signs in with a trimmed key and loads the principal", async () => {
+  it("signs in with a trimmed access token and loads the principal", async () => {
     mocks.me.mockResolvedValue({ key_id: "k1", name: "admin", role: "admin", permissions: ["read"] });
 
-    const ok = await useAuth.getState().signIn("  oak_test  ");
+    const ok = await useAuth.getState().signInWithToken("  token_test  ");
 
     expect(ok).toBe(true);
-    expect(mocks.set).toHaveBeenCalledWith("oak_test");
-    expect(useAuth.getState().apiKey).toBe("oak_test");
+    expect(mocks.set).toHaveBeenCalledWith("token_test");
+    expect(useAuth.getState().token).toBe("oak_test");
     expect(useAuth.getState().me?.role).toBe("admin");
     expect(useAuth.getState().rejected).toBe(false);
   });
 
-  it("clears the session when the key is rejected", async () => {
+  it("clears the session when the token is rejected", async () => {
     mocks.me.mockRejectedValue({ status: 401 });
 
-    const ok = await useAuth.getState().signIn("oak_bad");
+    const ok = await useAuth.getState().signInWithToken("bad_token");
 
     expect(ok).toBe(false);
-    expect(useAuth.getState().apiKey).toBe("");
+    expect(useAuth.getState().token).toBe("");
     expect(useAuth.getState().me).toBeNull();
     expect(useAuth.getState().rejected).toBe(true);
     expect(mocks.set).toHaveBeenLastCalledWith("");
@@ -46,26 +46,26 @@ describe("auth store", () => {
   it("rethrows non-401 failures so the caller can show them", async () => {
     mocks.me.mockRejectedValue(new Error("network down"));
 
-    await expect(useAuth.getState().signIn("oak_test")).rejects.toThrow("network down");
-    expect(useAuth.getState().apiKey).toBe("");
+    await expect(useAuth.getState().signInWithToken("token_test")).rejects.toThrow("network down");
+    expect(useAuth.getState().token).toBe("");
   });
 
-  it("expire() drops the key and marks the session rejected", () => {
-    useAuth.setState({ apiKey: "oak_x", me: { key_id: "k1", name: "a", role: "admin", permissions: [] } });
+  it("expire() drops the token and marks the session rejected", () => {
+    useAuth.setState({ token: "token_x", me: { key_id: "k1", name: "a", role: "admin", permissions: [] } });
 
     useAuth.getState().expire();
 
-    expect(useAuth.getState().apiKey).toBe("");
+    expect(useAuth.getState().token).toBe("");
     expect(useAuth.getState().me).toBeNull();
     expect(useAuth.getState().rejected).toBe(true);
   });
 
   it("signOut() clears the session without flagging rejection", () => {
-    useAuth.setState({ apiKey: "oak_x", me: { key_id: "k1", name: "a", role: "admin", permissions: [] } });
+    useAuth.setState({ token: "token_x", me: { key_id: "k1", name: "a", role: "admin", permissions: [] } });
 
     useAuth.getState().signOut();
 
-    expect(useAuth.getState().apiKey).toBe("");
+    expect(useAuth.getState().token).toBe("");
     expect(useAuth.getState().rejected).toBe(false);
   });
 });

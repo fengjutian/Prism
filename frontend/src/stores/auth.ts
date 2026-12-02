@@ -1,5 +1,5 @@
 import {create} from "zustand";
-import {api, keyStore} from "../api";
+import {api, tokenStore} from "../api";
 import type {Me} from "../types";
 
 /** ApiError 带 status；这里只关心状态码，不要求必须是 Error 实例。 */
@@ -10,12 +10,14 @@ function statusOf(error: unknown): number | undefined {
 }
 
 interface AuthState {
-  apiKey: string;
+  /** OIDC 签发的 access token，仅存在当前标签页。 */
+  token: string;
   me: Me | null;
-  /** 最近一次登录是否因密钥无效被拒绝。 */
+  /** 最近一次登录是否因 token 失效被拒绝。 */
   rejected: boolean;
   loadingMe: boolean;
-  signIn: (key: string) => Promise<boolean>;
+  /** 用 IdP 回调换到的 access token 建立会话。 */
+  signInWithToken: (token: string) => Promise<boolean>;
   loadMe: () => Promise<void>;
   signOut: () => void;
   /** 401 时清空本地身份并回到登录页。 */
@@ -23,28 +25,31 @@ interface AuthState {
 }
 
 export const useAuth = create<AuthState>((set, get) => ({
-  apiKey: keyStore.get(),
+  token: tokenStore.get(),
   me: null,
   rejected: false,
   loadingMe: false,
-  signIn: async (key) => {
-    const trimmed = key.trim();
+  signInWithToken: async (token) => {
+    const trimmed = token.trim();
     if (!trimmed) return false;
-    keyStore.set(trimmed);
-    set({apiKey: trimmed, rejected: false, loadingMe: true});
+    set({token: trimmed, rejected: false, loadingMe: true});
     try {
       const me = await api.me();
+      tokenStore.set(trimmed);
       set({me, loadingMe: false});
       return true;
     } catch (error) {
-      keyStore.set("");
-      set({apiKey: "", me: null, rejected: true, loadingMe: false});
-      if (statusOf(error) !== 401) throw error;
-      return false;
+      set({loadingMe: false});
+      if (statusOf(error) === 401) {
+        tokenStore.set("");
+        set({token: "", me: null, rejected: true});
+        return false;
+      }
+      throw error;
     }
   },
   loadMe: async () => {
-    if (!get().apiKey) return;
+    if (!get().token) return;
     set({loadingMe: true});
     try {
       set({me: await api.me(), loadingMe: false});
@@ -58,11 +63,11 @@ export const useAuth = create<AuthState>((set, get) => ({
     }
   },
   signOut: () => {
-    keyStore.set("");
-    set({apiKey: "", me: null, rejected: false});
+    tokenStore.set("");
+    set({token: "", me: null, rejected: false});
   },
   expire: () => {
-    keyStore.set("");
-    set({apiKey: "", me: null, rejected: true});
+    tokenStore.set("");
+    set({token: "", me: null, rejected: true});
   },
 }));

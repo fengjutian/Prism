@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Avatar, Button, Drawer, Dropdown, Grid, Menu} from "../shared/ui/kit";
 import type {MenuItem} from "../shared/ui/kit";
@@ -31,7 +31,11 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const title=view==="chat" ? activeAgent?.name ?? titleFor(location.pathname) : titleFor(location.pathname);
 
   const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label;
-  const openGroups=currentGroup ? [...new Set([...expandedGroups,currentGroup])] : expandedGroups;
+  // 切到新分组时自动展开一次；用户手动收起后不再强行弹开。
+  useEffect(()=>{
+    if(!currentGroup) return;
+    setExpandedGroups((groups)=>groups.includes(currentGroup)?groups:[...groups,currentGroup]);
+  },[currentGroup]);
   const menuItems:MenuItem[]=navigation.map((group)=>({
     key:group.label,
     label:t(group.label),
@@ -42,8 +46,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <div className="brand"><b aria-hidden="true">A</b><strong>Agent Platform</strong></div>
     <div className="sidebar-scroll">
     <nav className="workspace-nav" aria-label={t("工作区导航")}>
-      <Menu selectedKeys={[view]} openKeys={openGroups}
-        onOpenChange={(keys)=>setExpandedGroups(keys.filter((key)=>key!==currentGroup||expandedGroups.includes(key)))}
+      <Menu selectedKeys={[view]} openKeys={expandedGroups}
+        onOpenChange={(keys)=>setExpandedGroups(keys)}
         items={menuItems}
         onClick={({key})=>{
           navigate(viewPath(key));
@@ -76,10 +80,12 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         {settingsItem.icon}{t(settingsItem.label)}
       </NavLink>
       <Dropdown menu={{
-        items:[{key:"signout",label:t("切换 API Key")}],
+        items:[{key:"signout",label:t("退出登录")}],
         onClick:({key})=>{ if(key==="signout") signOut(); },
       }}>
-        <Button type="text" className="role-badge">{me ? `${me.role} · ${me.name}` : "—"}</Button>
+        <Button type="text" className="role-badge" aria-label={t("账号菜单")}>
+          {me ? `${me.role} · ${me.name}` : "—"}
+        </Button>
       </Dropdown>
     </footer>
   </>;

@@ -16,7 +16,7 @@ vi.mock("../api", () => ({
     savePreferences: mocks.savePreferences,
     me: mocks.me,
   },
-  keyStore: {get: mocks.getKey, set: mocks.setKey},
+  tokenStore: {get: mocks.getKey, set: mocks.setKey},
 }));
 
 import {PreferencesProvider, usePreferences} from "./Preferences";
@@ -69,7 +69,7 @@ beforeEach(()=>{
   mocks.savePreferences.mockResolvedValue({preferences:{}});
   localStorage.clear();
   // 未登录：偏好只落本地，服务端不参与。
-  useAuth.setState({apiKey:"", me:null});
+  useAuth.setState({token:"", me:null});
 });
 
 afterEach(async()=>{
@@ -90,7 +90,7 @@ describe("偏好远端同步",()=>{
     localStorage.setItem("agent-platform.language","zh-CN");
     localStorage.setItem("agent-platform.theme","light");
     mocks.preferences.mockResolvedValueOnce({preferences:{language:"en",theme:"dark"}});
-    useAuth.setState({apiKey:"key-1", me:null});
+    useAuth.setState({token:"token-1", me:null});
 
     const probe=await renderProbe();
 
@@ -102,7 +102,7 @@ describe("偏好远端同步",()=>{
   });
 
   it("改语言时写回服务端",async()=>{
-    useAuth.setState({apiKey:"key-1", me:null});
+    useAuth.setState({token:"token-1", me:null});
     const probe=await renderProbe();
 
     await act(async()=>{ probe.current.setLanguage("en"); });
@@ -112,7 +112,7 @@ describe("偏好远端同步",()=>{
   });
 
   it("服务端不可用时静默降级，本地偏好仍然生效",async()=>{
-    useAuth.setState({apiKey:"key-1", me:null});
+    useAuth.setState({token:"token-1", me:null});
     mocks.preferences.mockRejectedValueOnce(new Error("network down"));
 
     const probe=await renderProbe();

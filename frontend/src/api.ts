@@ -1,7 +1,7 @@
 import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
-const KEY_STORAGE = "agentPlatformApiKey";
+const TOKEN_STORAGE = "agentPlatformAccessToken";
 
 export interface BackupImportResult {
  created:Record<string,number>;
@@ -29,14 +29,15 @@ export class ApiError extends Error {
 }
 
 /**
- * API Key 只保存在浏览器本地，不进构建产物。
- * 生产环境若要更强的方案，应改成后端签发的短期会话令牌。
+ * 登录后的 access token（OIDC 签发）只放在当前标签页的 sessionStorage 里，
+ * 关掉标签页即失效，避免长期落盘。
  */
-export const keyStore={
- get():string{return localStorage.getItem(KEY_STORAGE) ?? "";},
+export const tokenStore={
+ get():string{return sessionStorage.getItem(TOKEN_STORAGE) ?? "";},
  set(value:string):void{
   const trimmed=value.trim();
-  if(trimmed) localStorage.setItem(KEY_STORAGE,trimmed); else localStorage.removeItem(KEY_STORAGE);
+  if(trimmed) sessionStorage.setItem(TOKEN_STORAGE,trimmed);
+  else sessionStorage.removeItem(TOKEN_STORAGE);
  },
 };
 
@@ -52,7 +53,7 @@ async function describeError(res:Response):Promise<string>{
 }
 
 async function request<T>(path:string, init?:RequestInit):Promise<T>{
- const key = keyStore.get();
+ const key = tokenStore.get();
  const res = await fetch(`${BASE}${path}`,{
   ...init,
   headers:{
@@ -84,7 +85,7 @@ export const api={
  uninstallSkillPackage:(name:string)=>
   request<void>(`/skill-packages/${encodeURIComponent(name)}`,{method:"DELETE"}),
  uploadSkillPackage:async(file:File)=>{
-  const key = keyStore.get();
+  const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
   const res = await fetch(`${BASE}/skill-hub/upload`,{
@@ -218,7 +219,7 @@ export const api={
  uninstallMarketPlugin:(id:string)=>
   request<void>(`/tools/plugins/market/${encodeURIComponent(id)}`,{method:"DELETE"}),
  uploadMarketPackage:async(file:File)=>{
-  const key = keyStore.get();
+  const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
   const res = await fetch(`${BASE}/tools/plugins/market/upload`,{
@@ -272,7 +273,7 @@ export const api={
   request<void>(`/mcp/servers/${encodeURIComponent(name)}`,{method:"DELETE"}),
   /** 上传 zip 形式的 MCP 服务器包到市场目录。投放 ≠ 执行：只是进市场。 */
   uploadMcpPackage:async(file:File)=>{
-  const key = keyStore.get();
+  const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
   const res = await fetch(`${BASE}/mcp/market/upload`,{
@@ -375,7 +376,7 @@ export const api={
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),
  uploadKnowledgeDocument:async (baseId:string,file:File)=>{
-  const key = keyStore.get();
+  const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
   const res = await fetch(`${BASE}/knowledge-bases/${baseId}/documents/upload`,{
@@ -462,7 +463,7 @@ export const memoryTransferApi = {
 };
 
 async function downloadFile(path:string,filename:string):Promise<void>{
- const key=keyStore.get();
+ const key=tokenStore.get();
  const res=await fetch(`${BASE}${path}`,{
   headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
  });
@@ -555,7 +556,7 @@ function encodeAttachment(file:File):Promise<{filename:string;data_base64:string
 export async function sendMessageStream(
  conversationId:string,content:string,handlers:StreamHandlers,files:readonly File[]=[],
 ):Promise<void>{
- const key = keyStore.get();
+ const key = tokenStore.get();
  const attachments=files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
  const res = await fetch(`${BASE}/conversations/${conversationId}/messages/stream`,{
   method:"POST",
@@ -572,7 +573,7 @@ export async function sendMessageStream(
  * 服务端会一直跟随到运行结束（或超时），因此这里可能等待较久。
  */
 export async function resumeRunStream(runId:string,handlers:StreamHandlers,after=0):Promise<void>{
- const key = keyStore.get();
+ const key = tokenStore.get();
  const res = await fetch(`${BASE}/runs/${runId}/events/stream?after=${after}`,{
   headers:{...(key ? {Authorization:`Bearer ${key}`} : {})},
  });

@@ -51,17 +51,17 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
   const [resolvedTheme,setResolvedTheme]=useState(()=>resolveTheme(initialTheme()));
   const [synced,setSynced]=useState(false);
   // 有没有登录决定偏好能不能落到服务端；登录状态变了要重新同步一次。
-  const apiKey=useAuth((state)=>state.apiKey);
+  const token=useAuth((state)=>state.token);
 
   /**
    * 把偏好写回服务端。
    * 失败时静默降级：本地偏好仍然生效，不该因为服务端不可用就打断使用。
    */
   const persist=useCallback(async (preferences:Record<string,unknown>)=>{
-    if(!apiKey) return;
+    if(!token) return;
     try { await api.savePreferences(preferences); setSynced(true); }
     catch { /* 服务端不可用：保留本地偏好 */ }
-  },[apiKey]);
+  },[token]);
 
   const setLanguage=useCallback((next:Language)=>{
     setLanguageState(next);
@@ -97,7 +97,7 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
   // 登录后从服务端拉一次偏好：服务端那份才是「跨设备」的那一份。
   // 直接写 state 而不是走 setLanguage，避免把刚拉下来的值又 PUT 回服务端。
   useEffect(()=>{
-    if(!apiKey) { setSynced(false); return; }
+    if(!token) { setSynced(false); return; }
     let stale=false;
     api.preferences().then((data)=>{
       if(stale) return;
@@ -109,7 +109,7 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
       setSynced(true);
     }).catch(()=>{ /* 拉不到就用本地那份 */ });
     return ()=>{ stale=true; };
-  },[apiKey]);
+  },[token]);
 
   return <PreferencesContext.Provider value={{language,theme,resolvedTheme,synced,t:translatorFor(language),setLanguage,setTheme}}>
     {children}</PreferencesContext.Provider>;

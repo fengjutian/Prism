@@ -29,10 +29,11 @@ const AgentsPage=lazy(()=>import("./pages/AgentsPage").then((module)=>({default:
 const ApiKeysPage=lazy(()=>import("./pages/ApiKeysPage").then((module)=>({default:module.ApiKeysPage})));
 const AdminPage=lazy(()=>import("./pages/AdminPage").then((module)=>({default:module.AdminPage})));
 const SettingsPage=lazy(()=>import("./pages/SettingsPage").then((module)=>({default:module.SettingsPage})));
+const OidcCallbackPage=lazy(()=>import("./pages/OidcCallbackPage").then((module)=>({default:module.OidcCallbackPage})));
 
 /** 需要登录的壳：先取身份，再取 Agent 列表，失败按 401 送回登录页。 */
 function ProtectedLayout() {
-  const apiKey=useAuth((state)=>state.apiKey);
+  const token=useAuth((state)=>state.token);
   const me=useAuth((state)=>state.me);
   const loadMe=useAuth((state)=>state.loadMe);
   const loaded=useWorkspace((state)=>state.loaded);
@@ -40,23 +41,23 @@ function ProtectedLayout() {
   const handleError=useUi((state)=>state.handle);
 
   useEffect(()=>{
-    if(!apiKey||me) return;
+    if(!token||me) return;
     loadMe().catch(handleError);
-  },[apiKey,me,loadMe,handleError]);
+  },[token,me,loadMe,handleError]);
 
   useEffect(()=>{
-    if(!apiKey||!me||loaded) return;
+    if(!token||!me||loaded) return;
     void load();
-  },[apiKey,me,loaded,load]);
+  },[token,me,loaded,load]);
 
-  if(!apiKey) return <Navigate to="/login" replace/>;
+  if(!token) return <Navigate to="/login" replace/>;
   if(!me) return <div className="boot"><Spin size="large"/></div>;
   return <WorkspaceShell><Outlet/></WorkspaceShell>;
 }
 
 function AppRoutes() {
   const {t}=usePreferences();
-  const apiKey=useAuth((state)=>state.apiKey);
+  const token=useAuth((state)=>state.token);
   const error=useUi((state)=>state.error);
   const notice=useUi((state)=>state.notice);
   const clearError=useUi((state)=>state.clearError);
@@ -68,15 +69,16 @@ function AppRoutes() {
   },[]);
 
   useEffect(()=>{
-    if(apiKey) return;
+    if(token) return;
     useChat.getState().reset();
     useWorkspace.getState().reset();
-  },[apiKey]);
+  },[token]);
 
   return <>
     <Suspense fallback={<div className="boot"><Spin size="large"/></div>}>
       <Routes>
         <Route path="/login" element={<LoginPage/>}/>
+        <Route path="/auth/callback" element={<OidcCallbackPage/>}/>
         <Route element={<ProtectedLayout/>}>
           <Route index element={<Navigate to="/chat" replace/>}/>
           <Route path="chat" element={<ChatPage/>}/>
