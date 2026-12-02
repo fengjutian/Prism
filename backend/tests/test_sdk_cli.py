@@ -174,3 +174,153 @@ def test_cli_reports_api_errors_as_exit_code_1():
 
     code, _ = _run(["agents", "list"], Failing())
     assert code == 1
+
+
+# ---------------------------------------------------------------------------
+# 工作流：SDK
+# ---------------------------------------------------------------------------
+
+YAML_SPEC = """
+name: 示例
+nodes:
+  - {id: a, kind: noop}
+"""
+
+
+def test_client_creates_workflow_with_raw_text_spec():
+    """SDK 不解析 YAML：把文本原样发给服务端，校验只有服务端一份实现。"""
+    transport = FakeTransport([(201, {"id": "w1", "version": 1})])
+    client = Client("http://api.test/api/v1", "k", transport=transport)
+
+    client.create_workflow("示例", YAML_SPEC, description="demo")
+
+    call = transport.calls[0]
+    assert call["method"] == "POST"
+    assert call["url"] == "http://api.test/api/v1/workflow-definitions"
+    body = json.loads(call["body"])
+    assert body["spec"] == YAML_SPEC
+    assert body["name"] == "示例"
+    assert body["enabled"] is True
+
+
+def test_client_runs_and_approves_workflow_executions():
+    transport = FakeTransport(
+        [
+            (202, {"id": "e1", "status": "pending"}),
+            (200, {"id": "e1", "status": "succeeded"}),
+        ]
+    )
+    client = Client("http://api.test/api/v1", "k", transport=transport)
+
+    client.run_workflow("w1", {"topic": "周报"})
+    client.approve_workflow_execution("e1", approved=False, reason="数据不对", token="t1")
+
+    run_call, approve_call = transport.calls
+    assert run_call["url"] == "http://api.test/api/v1/workflow-definitions/w1/runs"
+    assert json.loads(run_call["body"]) == {"input": {"topic": "周报"}}
+    assert approve_call["url"] == "http://api.test/api/v1/workflow-executions/e1/approve"
+    assert json.loads(approve_call["body"]) == {
+        "approved": False,
+        "reason": "数据不对",
+        "token": "t1",
+    }
+
+
+# ---------------------------------------------------------------------------
+# 工作流：CLI
+# ---------------------------------------------------------------------------
+
+
+class WorkflowClient(FakeClient):
+    def __init__(self, status: str = "succeeded") -> None:
+        super().__init__()
+        self.status = status
+
+    def list_workflows(self):
+        self.calls.append(("list_workflows",))
+        return {"items": [{"id": "w1", "name": "示例", "version": 2, "updated_at": "2026-01-01"}]}
+
+    def create_workflow(self, name, spec, *, description=None, enabled=True):
+        self.calls.append(("create_workflow", name, spec, description))
+        return {"id": "w1", "name": name, "version": 1}
+
+    def validate_workflow(self, spec):
+        self.calls.append(("validate_workflow", spec))
+        return {"valid": True, "node_count": 2, "edge_count": 1, "mermaid": "flowchart TD"}
+
+    def workflow_diagram(self, workflow_id):
+        self.calls.append(("workflow_diagram", workflow_id))
+        return {"mermaid": "flowchart TD\n    n_a --> n_b"}
+
+    def run_workflow(self, workflow_id, input=None):  # noqa: A002 - 与 SDK 同名
+        self.calls.append(("run_workflow", workflow_id, input))
+        return {"id": "e1", "status": "pending"}
+
+    def get_workflow_execution(self, execution_id):
+        self.calls.append(("get_workflow_execution", execution_id))
+        return {"id": execution_id, "status": self.status, "step": 3}
+
+    def approve_workflow_execution(self, execution_id, *, approved, reason=None, token=None):
+        self.calls.append(("approve", execution_id, approved, reason, token))
+        return {"id": execution_id, "status": "succeeded"}
+
+    def resume_workflow_execution(self, execution_id):
+        self.calls.append(("resume", execution_id))
+        return {"id": execution_id, "status": "succeeded"}
+
+
+def test_cli_workflow_list_prints_versions():
+    code, output = _run(["workflow", "list"], WorkflowClient())
+    assert code == 0
+    assert "version" in output and "示例" in output
+
+
+def test_cli_workflow_create_reads_the_file(tmp_path):
+    spec_file = tmp_path / "spec.yaml"
+    spec_file.write_text(YAML_SPEC, encoding="utf-8")
+    fake = WorkflowClient()
+
+    code, _ = _run(
+        ["workflow", "create", "--name", "示例", "--file", str(spec_file)], fake
+    )
+
+    assert code == 0
+    assert fake.calls[0][0] == "create_workflow"
+    assert fake.calls[0][2] == YAML_SPEC
+
+
+def test_cli_workflow_validate_reports_counts(tmp_path):
+    spec_file = tmp_path / "spec.json"
+    spec_file.write_text('{"nodes": []}', encoding="utf-8")
+    code, output = _run(["workflow", "validate", "--file", str(spec_file)], WorkflowClient())
+    assert code == 0
+    assert "nodes=2 edges=1" in output
+
+
+def test_cli_workflow_run_waits_and_reports_failure():
+    fake = WorkflowClient(status="failed")
+    code, output = _run(["workflow", "run", "w1", "--input", '{"a": 1}', "--wait"], fake)
+    assert code == 1
+    assert '"failed"' in output
+    assert ("run_workflow", "w1", {"a": 1}) in fake.calls
+
+
+def test_cli_workflow_run_rejects_bad_input_json():
+    code, _ = _run(["workflow", "run", "w1", "--input", "{oops"], WorkflowClient())
+    assert code == 2
+
+
+def test_cli_workflow_approve_reject_flag():
+    fake = WorkflowClient()
+    code, output = _run(
+        ["workflow", "approve", "e1", "--reject", "--reason", "不行", "--token", "t9"], fake
+    )
+    assert code == 0
+    assert ("approve", "e1", False, "不行", "t9") in fake.calls
+    assert "succeeded" in output
+
+
+def test_cli_workflow_diagram_prints_mermaid():
+    code, output = _run(["workflow", "diagram", "w1"], WorkflowClient())
+    assert code == 0
+    assert output.startswith("flowchart TD")

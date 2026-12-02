@@ -87,6 +87,17 @@ def max_iterations_message(limit: int) -> str:
     )
 
 
+def budget_exhausted_message(limit: int) -> str:
+    """运行预算用尽时的收尾说明。
+
+    这是**保险丝**，不是错误：运行状态仍然是 succeeded。
+    """
+    return (
+        "（本次运行的 token 预算已用尽，已停止继续调用工具。"
+        f"预算上限为 {limit} token，请缩小任务范围后重试。）"
+    )
+
+
 @dataclass
 class _RunState:
     """一次运行的共享状态：流式与非流式走同一套准备与收尾。"""
@@ -979,8 +990,7 @@ class AgentRuntime:
                 messages=history[already:pending_end],
                 previous_summary=conversation.summary,
                 max_chars=settings.context_summary_max_chars,
-            )
-        except Exception:  # noqa: BLE001 - 摘要失败必须退回截断，不能拖垮对话
+            )        except Exception:  # noqa: BLE001 - 摘要失败必须退回截断，不能拖垮对话
             logger.warning(
                 "summarize failed, falling back to truncation",
                 exc_info=True,
