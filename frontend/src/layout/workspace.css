@@ -27,7 +27,16 @@
 }
 .brand strong { font-size: 16px; letter-spacing: -.01em; }
 .workspace-nav { min-width: 0; flex: none; }
-.workspace .sidebar .workspace-nav { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input-line) transparent;
+}
+.workspace .sidebar .sidebar-scroll { scrollbar-color: #637994 transparent; }
+.sidebar-scroll > .agent-list { overflow: visible; margin-top: 12px; }
 .workspace .sidebar .brand { flex: none; }
 .workspace .sidebar footer { margin-top: auto; border-color: #405064; }
 .workspace .sidebar footer .role-badge,

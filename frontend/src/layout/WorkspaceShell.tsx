@@ -5,7 +5,6 @@ import type {MenuProps} from "antd";
 import {MenuOutlined, PlusOutlined} from "@ant-design/icons";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
-import {PreferenceControls} from "../preferences/PreferenceControls";
 import {navigation, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useWorkspace} from "../stores/workspace";
 import {useAuth} from "../stores/auth";
@@ -39,6 +38,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
 
   const sidebar=<>
     <div className="brand"><b aria-hidden="true">A</b><strong>Agent Platform</strong></div>
+    <div className="sidebar-scroll">
     <nav className="workspace-nav" aria-label={t("工作区导航")}>
       <Menu mode="inline" selectedKeys={[view]} items={menuItems} style={{borderInlineEnd:0}}
         onClick={({key})=>{
@@ -67,8 +67,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       </button>)}
       {!agents.length&&<p className="muted">{t("还没有 Agent")}</p>}
     </section>}
+    </div>
     <footer>
-      <PreferenceControls/>
       <Dropdown placement="topLeft" menu={{
         items:[{key:"signout",label:t("切换 API Key")}],
         onClick:({key})=>{ if(key==="signout") signOut(); },
