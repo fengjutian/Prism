@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Empty, Select, Space, Statistic, Table, Tag, Typography,
+  Alert, Button, Card, Empty, Select, Space, Statistic, Table, Tabs, Tag, Typography,
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
@@ -20,6 +20,7 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   const [overview,setOverview]=useState<AdminOverview|null>(null);
   const [tenants,setTenants]=useState<AdminTenantRow[]>([]);
   const [selected,setSelected]=useState("");
+  const [activeTab,setActiveTab]=useState("overview");
   const [members,setMembers]=useState<AdminMemberRow[]>([]);
   const [keys,setKeys]=useState<AdminApiKeyRow[]>([]);
   const [users,setUsers]=useState<AdminUserRow[]>([]);
@@ -76,7 +77,11 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   }
 
   const tenantColumns:TableColumnsType<AdminTenantRow>=[
-    {title:t("名称"),dataIndex:"name",key:"name"},
+    {title:t("名称"),dataIndex:"name",key:"name",
+      render:(name:string,tenant)=><Button type="link" style={{paddingInline:0}} onClick={()=>{
+        setSelected(tenant.id);
+        setActiveTab("detail");
+      }}>{name}</Button>},
     {title:t("租户 ID"),dataIndex:"id",key:"id",
       render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
     {title:t("状态"),dataIndex:"status",key:"status",width:100,
@@ -141,8 +146,8 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   }
 
   return <div className="workspace-page">
-    <div className="admin-overview-layout">
-      <Card size="small" title={t("平台概览")}>
+    <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
+      {key:"overview",label:t("平台概览"),children:<Card size="small">
         {overview
           ? <div className="stack">
             <Space size={[24,16]} wrap>
@@ -158,17 +163,16 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
             </Space>
           </div>
           : <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>}
-      </Card>
+      </Card>},
 
-      <Card size="small" title={t("全部租户")}>
+      {key:"tenants",label:t("全部租户"),children:<Card size="small">
         <Table<AdminTenantRow> rowKey="id" size="small" columns={tenantColumns} dataSource={tenants}
           loading={loading} pagination={false} scroll={{x:640}}
           rowClassName={(item)=>item.id===selected?"admin-row-active":""}
-          onRow={(item)=>({onClick:()=>setSelected(item.id)})}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有任何租户。")}/>}}/>
-      </Card>
+      </Card>},
 
-      <Card size="small" title={t("租户详情")}
+      {key:"detail",label:t("租户详情"),disabled:!selected,children:<Card size="small" title={t("租户详情")}
         extra={selected
           ? <Typography.Text type="secondary">{selected}</Typography.Text>
           : undefined}>
@@ -191,7 +195,7 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
                 description={t("这个租户还没有密钥。")}/>}}/>
           </>
           : <Typography.Text type="secondary">{t("先在上面选一个租户")}</Typography.Text>}
-      </Card>
-    </div>
+      </Card>},
+    ]}/>
   </div>;
 }

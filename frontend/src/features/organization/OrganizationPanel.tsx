@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Descriptions, Empty, Input, List, Select, Space, Table, Tag, Typography,
+  Alert, Button, Card, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
@@ -26,7 +26,6 @@ function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
   }
 
   return <div className="stack">
-    <Typography.Title level={5}>{t("模型目录")}</Typography.Title>
     <Button onClick={()=>void check()} loading={checking}>
       {checking?t("检查中…"):t("测试连接并列出模型")}
     </Button>
@@ -121,8 +120,9 @@ export function OrganizationPanel({me,onError,onRestored}:{
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("当前租户")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
+    <Tabs defaultActiveKey="members" items={[
+      {key:"tenant",label:t("当前租户"),children:<Card size="small"
+        title={t("当前租户")} extra={<Tag>{me?.role ?? "?"}</Tag>}>
         {tenant
           ? <Descriptions size="small" column={1} items={[
             {key:"name",label:t("名称"),children:tenant.name},
@@ -146,10 +146,9 @@ export function OrganizationPanel({me,onError,onRestored}:{
               onClick={()=>void createTenant()}>{t("开通租户")}</Button>
           </div>
           : <Typography.Text type="secondary">{t("当前角色无权开通租户（需要 admin）。")}</Typography.Text>}
-        {me?.permissions.includes("write:keys")&&<ModelDiscoveryPanel onError={onError}/>}
-      </Card>
+      </Card>},
 
-      <Card size="small" title={t("成员")}
+      {key:"members",label:t("成员"),children:<Card size="small" title={t("成员")}
         extra={<Typography.Text type="secondary">
           {t("OIDC 用户的角色以此处为准，会覆盖 token 里的 claim")}
         </Typography.Text>}>
@@ -168,11 +167,17 @@ export function OrganizationPanel({me,onError,onRestored}:{
           loading={loading} pagination={false} scroll={{x:520}}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该租户还没有成员。")}/>}}/>
 
-      </Card>
-      {tenant&&me?.permissions.includes("write:agents")&&
-        <Card size="small" className="organization-backup">
+      </Card>},
+      ...(me?.permissions.includes("write:keys") ? [{
+        key:"models",label:t("模型目录"),children:<Card size="small">
+          <ModelDiscoveryPanel onError={onError}/>
+        </Card>,
+      }] : []),
+      ...(tenant&&me?.permissions.includes("write:agents") ? [{
+        key:"backup",label:t("备份与恢复"),children:<Card size="small">
           <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>
-        </Card>}
-    </div>
+        </Card>,
+      }] : []),
+    ]}/>
   </div>;
 }

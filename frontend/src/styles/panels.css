@@ -199,9 +199,15 @@
 }
 .workspace-page .ant-card-head,
 .skills-layout .ant-card-head{
- padding-inline:20px;
+ padding:12px var(--workspace-padding);
  background:color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
 }
+.workspace-page .ant-card-head-wrapper,
+.skills-layout .ant-card-head-wrapper{gap:12px;flex-wrap:wrap}
+.workspace-page .ant-card-extra,
+.skills-layout .ant-card-extra{max-width:100%;overflow-wrap:anywhere}
+.workspace-page .ant-card-extra>.ant-space,
+.skills-layout .ant-card-extra>.ant-space{flex-wrap:wrap}
 .workspace-page .ant-card-body,
 .skills-layout .ant-card-body{padding:20px}
 .workspace-page .ant-table-wrapper,
@@ -231,17 +237,11 @@
 
 .tools-catalog{grid-column:2;grid-row:1}
 [data-view="tools"] .workspace-page-split> .ant-card:last-child{grid-column:1/-1}
-.organization-backup{grid-column:1/-1}
-.admin-overview-layout{display:grid;gap:20px;min-width:0}
-.admin-overview-layout .stack{margin-bottom:0}
 .preferences-card{width:min(100%, 640px)}
 .preferences-card .stack{margin-bottom:0}
 [data-view="usage"] .stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 [data-view="usage"] .stat{border:0;border-radius:0;background:var(--surface);padding:14px}
 [data-view="usage"] .stat b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-[data-view="runs"] .workspace-page-split{gap:0;align-items:stretch;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
-[data-view="runs"] .workspace-page-split>.ant-card{border:0;border-radius:0;box-shadow:none}
-[data-view="runs"] .workspace-page-split>.ant-card + .ant-card{border-inline-start:1px solid var(--line)}
 .ant-table-row.search-match{background:var(--accent-soft)}
 /* 选中的工作流定义：和搜索命中用同一套高亮，避免再造一种「选中」样式 */
 .ant-table-row.row-selected{background:var(--accent-soft)}
@@ -283,7 +283,6 @@
 @media (max-width:1024px){
  .workspace-page-split{grid-template-columns:1fr}
  .tools-catalog{grid-column:auto;grid-row:auto}
- [data-view="runs"] .workspace-page-split>.ant-card + .ant-card{border-inline-start:0;border-top:1px solid var(--line)}
 }
 
 @media (max-width:640px){
