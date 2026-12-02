@@ -31,6 +31,7 @@
 | Python SDK 与 CLI | ✅ 已实现 | [sdk-cli.md](sdk-cli.md) | 见文档 §4 |
 | 多 Agent 协作（团队） | ✅ 已实现（含界面） | [team-collaboration.md](team-collaboration.md) | 见文档 §4 |
 | 持久化工作流 | ✅ 进程内后端；⏳ Temporal 适配层待真实服务验证 | [durable-workflows.md](durable-workflows.md) | 见文档 §4 |
+| 工作流 DSL 与步骤级续跑 | ✅ 已实现（六类节点、节点级续跑、审批、mermaid 视图；无画布） | [workflow-dsl.md](workflow-dsl.md) | 见文档 §6 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
@@ -99,10 +100,11 @@
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/slash.py`、`api/slash_routes.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
-| 前端 | 十四个视图、模式切换、窄屏适配 | `frontend/src/` |
+| 前端 | 十五个视图、模式切换、窄屏适配 | `frontend/src/` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets） | `sdk/python/agent_platform/` |
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
 | 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/workflow_routes.py` |
+| 工作流编排 | 六类节点（agent / tool / branch / loop / approval / noop）、节点级 checkpoint 与续跑、条件出边、循环、审批挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
 
 ## 待办（按不依赖外部服务优先）
 
@@ -113,7 +115,8 @@
 | B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 无（价格表可配置） | ✅ 已实现 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 进程内后端 ✅；Temporal 适配层已写，待真实服务验证 |
-| V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
+| V1.0 | 工作流 DSL 与步骤级续跑（执行器 + 定义/执行接口 + 只读图） | 无 | ✅ 已实现（见 [workflow-dsl.md](workflow-dsl.md)） |
+| V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始（画布触发条件见 [workflow-dsl.md](workflow-dsl.md) §7） |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](team-collaboration.md)） |
 | V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook、私有化部署 | 无 | 部分完成 |

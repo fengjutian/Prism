@@ -13,7 +13,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -91,6 +90,40 @@ class NodeExecutor:
             raise NodeFailure("agent_not_found", f"工作流引用的 Agent 不存在：{reference}")
         return agent
 
+    def _shared_conversation(self, node: dsl.Node, agent: Agent) -> Conversation | None:
+        """`session: shared` 时，同一执行里的 Agent 节点共用一条会话。
+
+        为什么要这个开关：默认每个节点独立开会话，节点之间只能靠 `{{node.text}}`
+        传字符串。写「草稿 → 批评 → 改写」这类流程时，第二轮看不到第一轮的对话，
+        模型也就没有「我刚写过什么」的上下文。
+
+        但**不同 Agent 不共用**：会话绑定 agent_id，复用别人的会话会让运行时按
+        错误的 Agent 拼上下文，所以 agent 变了就重开一条。
+        """
+        if str(node.get("session") or "own") != "shared":
+            return None
+        conversation_id = (self._execution.payload or {}).get("session_conversation_id")
+        if not conversation_id:
+            return None
+        conversation = self._db.get(Conversation, str(conversation_id))
+        if conversation is None or conversation.agent_id != agent.id:
+            return None
+        return conversation
+
+    def _remember_shared(self, node: dsl.Node, conversation: Conversation) -> None:
+        """把共用会话写进 payload 并立刻 flush。
+
+        要 flush 而不是等外层提交：节点失败时外层会 rollback 掉这次的业务写入，
+        但「这条会话已经存在」是既成事实——下一次重试应该接着说，而不是再开一条。
+        """
+        if str(node.get("session") or "own") != "shared":
+            return
+        self._execution.payload = {
+            **(self._execution.payload or {}),
+            "session_conversation_id": conversation.id,
+        }
+        self._db.flush()
+
     async def _run_agent(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
         from app.services.agent_runtime import AgentRuntime
 
@@ -109,14 +142,22 @@ class NodeExecutor:
                 "重跑可能重复产生消息与费用，请人工确认",
             )
 
-        conversation = Conversation(
-            agent_id=agent.id,
-            title=f"工作流 {self._execution.id[:8]} / {node.id}",
-            created_at=now_utc(),
-            updated_at=now_utc(),
-        )
-        self._db.add(conversation)
-        self._db.flush()
+        conversation = self._shared_conversation(node, agent)
+        if conversation is None:
+            shared = str(node.get("session") or "own") == "shared"
+            conversation = Conversation(
+                agent_id=agent.id,
+                title=(
+                    f"工作流 {self._execution.id[:8]}（共用会话）"
+                    if shared
+                    else f"工作流 {self._execution.id[:8]} / {node.id}"
+                ),
+                created_at=now_utc(),
+                updated_at=now_utc(),
+            )
+            self._db.add(conversation)
+            self._db.flush()
+            self._remember_shared(node, conversation)
 
         token = run_id_var.set(run_id)
         try:
@@ -195,7 +236,7 @@ class NodeExecutor:
             items = dsl.resolve(node.get("over"), scope)
             if isinstance(items, str):
                 return list(items)
-            if not isinstance(items, (list, tuple)):
+            if not isinstance(items, list | tuple):
                 raise NodeFailure(
                     "node_input_invalid",
                     f"节点 {node.id} 的 over 解析后不是数组（{type(items).__name__}）",

@@ -1,4 +1,12 @@
-"""Connection settings shared by OpenAI-compatible requests."""
+"""Connection settings shared by OpenAI-compatible requests.
+
+**为什么连接信息要能按上游传进来**：网关支持多上游之后，
+"用哪个 base_url / 哪个 key / 多久超时" 就不再是全局唯一的一份了。
+所以这里既保留旧的 `openai_connection()`（读全局配置，兼容既有调用），
+也提供按 binding 构造的版本。
+"""
+
+from __future__ import annotations
 
 from dataclasses import dataclass, field
 
@@ -20,18 +28,40 @@ class ModelConnection:
         return {"Authorization": f"Bearer {self.api_key}"}
 
 
-def openai_connection() -> ModelConnection:
-    if not settings.model_api_key:
+def openai_connection(
+    *,
+    base_url: str | None = None,
+    api_key: str | None = None,
+    timeout: float | None = None,
+) -> ModelConnection:
+    """构造 OpenAI 兼容连接。
+
+    不传参数时读全局配置（今天的唯一用法）；网关按上游构造时会显式传值。
+    """
+    resolved_base_url = base_url if base_url is not None else settings.model_base_url
+    resolved_key = api_key if api_key is not None else settings.model_api_key
+    resolved_timeout = timeout if timeout is not None else settings.model_timeout_seconds
+
+    if not resolved_key:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
             "模型未配置：请设置 MODEL_API_KEY，或将 MODEL_PROVIDER 切回 mock",
             status_code=424,
         )
-    return ModelConnection(
-        settings.model_base_url, settings.model_api_key, settings.model_timeout_seconds
-    )
+    return ModelConnection(resolved_base_url, resolved_key, resolved_timeout)
 
 
-def require_vision_model(model: str) -> None:
-    if not settings.supports_image_input(model):
+def require_vision_model(model: str, provider_id: str | None = None) -> None:
+    """这个模型能不能吃图片。
+
+    `provider_id` 给了就按该上游判断（网关知道路由结果）；
+    没给就沿用全局判断（今天的行为）。
+    """
+    if provider_id:
+        from app.services.model_providers.registry import get_registry
+
+        supported = get_registry().supports_vision(model, provider_id)
+    else:
+        supported = settings.supports_image_input(model)
+    if not supported:
         raise AppError(ErrorCode.VALIDATION_ERROR, "当前模型未启用图片输入", status_code=422)

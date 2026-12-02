@@ -18,7 +18,11 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_providers.model_connection import openai_connection, require_vision_model
+from app.services.model_providers.model_connection import (
+    ModelConnection,
+    openai_connection,
+    require_vision_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +45,13 @@ class ModelReply:
     # 报表里前者是缺数据，后者是真的没消耗。用字符数冒充 token 数更不行。
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    # 下面两个由**网关**填写（provider 本身不填）：
+    # 实际服务这次请求的上游 id，以及 token 的来源（reported=模型上报 /
+    # reserved=模型没上报、按预留额记账）。分开的理由是「谁服务了这次请求」
+    # 与「token 是怎么来的」是两个问题：换上游不该污染报表，而没上报的
+    # token 必须能被看出来是估的。
+    provider_id: str = ""
+    usage_source: str = ""
 
 
 @dataclass(frozen=True)
@@ -65,6 +76,23 @@ class _UsageFieldRejected(Exception):
 
     只在**还没产出任何事件**时抛出——那时重试不会造成重复内容。
     """
+
+
+def _retry_after_seconds(response: httpx.Response) -> int | None:
+    """读上游的 Retry-After（只认秒数形式）。
+
+    429 时上游会给出建议等待时间；网关用它决定退避多久，但会**封顶**
+    （默认 5 秒），否则一个「等 3600 秒」的 Retry-After 会把请求挂死。
+    认不出（HTTP-date 形式）就返回 None，由网关用默认退避。
+    """
+    raw = response.headers.get("retry-after")
+    if not raw:
+        return None
+    try:
+        value = int(raw.strip())
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
 
 
 def _usage_fields(usage: dict[str, Any] | None) -> dict[str, int | None]:
@@ -213,9 +241,19 @@ class MockProvider(ModelProvider):
 
 
 class OpenAICompatibleProvider(ModelProvider):
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        transport: httpx.AsyncBaseTransport | None = None,
+        connection: ModelConnection | None = None,
+        validate_vision: bool = True,
+    ) -> None:
         # transport 可注入，便于测试中拦截 HTTP 而不真正联网。
         self._transport = transport
+        # connection 由网关按上游传入；不传则沿用全局配置（今天的唯一用法）。
+        self._connection = connection
+        # 网关已经按**该上游**判断过视觉能力时置 False：
+        # 能力标记允许按 "上游/模型" 配置，provider 内部再按全局配置查一遍会误杀。
+        self._validate_vision = validate_vision
 
     async def stream(
         self,
@@ -230,7 +268,8 @@ class OpenAICompatibleProvider(ModelProvider):
             if not urls:
                 request_messages.append(message)
                 continue
-            require_vision_model(model)
+            if self._validate_vision:
+                require_vision_model(model)
             text = message.get("content")
             parts = [{"type": "text", "text": text}] if text else []
             parts.extend({"type": "image_url", "image_url": {"url": url}} for url in urls)
@@ -286,7 +325,7 @@ class OpenAICompatibleProvider(ModelProvider):
     async def _stream_once(
         self, *, model: str, payload: dict[str, Any]
     ) -> AsyncIterator[StreamEvent]:
-        connection = openai_connection()
+        connection = self._connection or openai_connection()
         try:
             async with (
                 httpx.AsyncClient(
@@ -308,11 +347,17 @@ class OpenAICompatibleProvider(ModelProvider):
                         "model provider bad status",
                         extra={"fields": {"model": model, "provider_status": response.status_code}},
                     )
+                    # provider_status 原样透出：网关要靠它区分「该重试」
+                    # （429/5xx）与「重试也没用」（400/401/403/404/422）。
+                    # 在这里压成 502 的话，网关只能把所有 4xx 都当可重试。
                     raise AppError(
                         ErrorCode.MODEL_PROVIDER_ERROR,
                         f"模型服务返回错误状态 {response.status_code}",
                         status_code=502,
-                        details={"provider_status": response.status_code},
+                        details={
+                            "provider_status": response.status_code,
+                            "retry_after": _retry_after_seconds(response),
+                        },
                     )
 
                 content_type = response.headers.get("content-type", "")
@@ -444,6 +489,16 @@ class OpenAICompatibleProvider(ModelProvider):
 
 
 def get_model_provider() -> ModelProvider:
+    """按全局配置返回 provider。
+
+    **已降级为兼容垫片**（deprecated）：多上游之后「用哪个上游」由网关决定，
+    这个函数只在两处还有意义——
+
+    1. `MODEL_PROVIDERS` 为空时的等价单上游（此时它就是网关的默认上游）；
+    2. 测试注入点（既有测试替换 `agent_runtime.get_model_provider`）。
+
+    新代码请直接用 `app.services.model_providers.gateway.Gateway`。
+    """
     if settings.model_provider == "openai_compatible":
         return OpenAICompatibleProvider()
     if settings.model_provider == "ollama":

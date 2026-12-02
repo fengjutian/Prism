@@ -53,7 +53,9 @@ from app.services.model_providers.model_gateway import (
     ToolCall,
     get_model_provider,
 )
+from app.services.model_providers.gateway import Gateway
 from app.services.policy import PolicyEngine
+from app.services.quota import QuotaScope, estimate_tokens
 from app.services.run_stream import get_run_hub
 from app.services.runs import (
     STATUS_RUNNING,
@@ -114,6 +116,13 @@ class _RunState:
     # 用于回答「system 里的空间被谁吃了」。续跑时拿不到原始拼装过程，
     # 留空——分解里 system_parts_known 会标 False。
     context_parts: dict[str, int] = field(default_factory=dict)
+    # 实际服务这次运行的上游（AI 网关写回）。空表示还没调过模型。
+    provider_id: str = ""
+    # token 来源：reported（模型上报）/ reserved（没上报，按预留额记账）。
+    usage_source: str = ""
+    # 预估消耗的 token 合计。模型没上报时用它做运行预算判断——
+    # 宁可早停（保险丝），也不要让一次死循环烧穿账户。
+    estimated_tokens: int = 0
 
 
 def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
@@ -122,7 +131,17 @@ def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
     没有上报就是**缺数据**，不是 0：写 0 会被报表当成「这次真的没消耗」。
     任何一轮没上报，这次运行的 token 合计就不可信 → 标成不完整，
     结束时写 None（而不是一个偏小的数字）。
+
+    `usage_source` 是**粘性**的：只要有一轮是 reserved，整次运行就是 reserved。
+    混着记会让「哪些消耗是估的」这个问题没有答案。
     """
+    if reply.provider_id:
+        state.provider_id = reply.provider_id
+    if reply.usage_source:
+        if state.usage_source == "reserved" or reply.usage_source == "reserved":
+            state.usage_source = "reserved"
+        else:
+            state.usage_source = reply.usage_source
     if reply.prompt_tokens is None or reply.completion_tokens is None:
         state.tokens_complete = False
         return
@@ -138,6 +157,52 @@ class AgentRuntime:
 
     def __init__(self, provider: ModelProvider | None = None) -> None:
         self._provider = provider
+
+    def _build_gateway(
+        self,
+        *,
+        run_id: str,
+        agent_id: str | None,
+        key_id: str | None,
+    ) -> Gateway:
+        """构造本次运行用的网关。
+
+        三件事在这里汇合：**选路**（哪个上游）、**韧性**（重试/熔断/兜底）、
+        **配额**（按 key/agent/tenant 预留额度）。
+
+        `default_provider_factory` 指向模块级的 `get_model_provider`：
+        它既是「没配多上游时的等价单上游」，也是**测试注入点**
+        （既有测试替换 `agent_runtime.get_model_provider`）——这个钩子不能丢。
+        """
+        scope = QuotaScope(
+            key_id=key_id,
+            agent_id=agent_id,
+            tenant_id=current_tenant(),
+        )
+        return Gateway(
+            scope=scope,
+            run_id=run_id,
+            provider_override=self._provider,
+            default_provider_factory=lambda: get_model_provider(),
+        )
+
+    @staticmethod
+    def _budget_used_tokens(state: _RunState) -> int:
+        """这次运行已经消耗了多少 token（能算准就算准，算不准用预估）。
+
+        模型上报了就用真实值；没上报就用预估值——预估值偏大，
+        宁可早停。这是保险丝，不是计费。
+        """
+        if state.tokens_complete and state.prompt_tokens is not None:
+            return (state.prompt_tokens or 0) + (state.completion_tokens or 0)
+        return state.estimated_tokens
+
+    def _budget_exhausted(self, state: _RunState) -> bool:
+        """这次运行是否已经烧穿 token 预算。"""
+        limit = settings.max_tokens_per_run
+        if limit <= 0:
+            return False
+        return self._budget_used_tokens(state) >= limit
 
     # ------------------------------------------------------------------
     # 非流式

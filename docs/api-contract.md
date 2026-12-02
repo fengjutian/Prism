@@ -318,6 +318,32 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
   `failed` 返回 **409**（不自动重试，可能已产生副作用），`succeeded` 幂等返回 200。
 
 `WORKFLOW_BACKEND` 支持 `inprocess`（默认）与 `temporal`；未知取值返回 **503**。
+
+### 工作流编排（节点图）
+
+定义与执行**刻意用两个前缀**：`/workflows/{id}` 已经被上面的执行 id 占用，
+再塞定义进去只能靠注册顺序决定命中哪张表。
+
+- `POST /workflow-definitions`：body `{ "name", "description"?, "spec", "enabled"? }`。
+  `spec` 是 DSL（`nodes` / `edges` / `output`，也可传 JSON 字符串或 YAML）。
+  校验失败返回 **422**，`details` 里带原因；创建即返回 **201**。
+- `GET /workflow-definitions`（分页，`enabled` 可选过滤）/ `GET|PATCH|DELETE /workflow-definitions/{id}`。
+  只有改 `spec` 会让 `version` +1——版本号的语义是「跑的图变了」。
+- `POST /workflow-specs/validate`：body `{ "spec" }`，只校验不落库，
+  返回 `{ valid, node_count, edge_count, mermaid }`。
+- `GET /workflow-definitions/{id}/diagram`：`{ "mermaid": "flowchart TD ..." }`。
+- `POST /workflow-definitions/{id}/runs`：body `{ "input": {...} }`，返回 **202**
+  + 执行记录。`input` 就是 DSL 里的 `{{input.*}}`。停用的定义返回 **409**。
+- `GET /workflow-executions?workflow_id=&status=`（分页）/ `GET /workflow-executions/{id}`：
+  详情多 `node_outputs`（节点 → 产出）、`approval`（待审批：`node_id` / `ask` / `token`）、
+  `input`。`status` 多了 `waiting_approval`。
+- `POST /workflow-executions/{id}/resume`：续跑 `pending` / `running`；
+  `failed` 与 `waiting_approval` 均返回 **409**（前者不自动重试，后者要显式审批）。
+- `POST /workflow-executions/{id}/approve`：body `{ "approved": bool, "reason"?, "token"? }`。
+  批准后续跑到结束；拒绝则执行 `failed`，`error_code = approval_rejected`。
+  `token` 不匹配返回 **409**；执行不在 `waiting_approval` 也返回 **409**。
+
+节点与执行语义见 [features/workflow-dsl.md](features/workflow-dsl.md)。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
@@ -648,7 +674,9 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   `agent.create` / `agent.update` / `agent.delete` / `agent.version.*` /
   `agent.release.*` / `secret.created` / `secret.rotated` / `secret.deleted` / `secret.use` /
   `team.created` / `team.updated` / `team.deleted` / `team.run` /
-  `workflow.started` / `workflow.resumed`。
+  `workflow.started` / `workflow.resumed` / `workflow.run_started` /
+  `workflow.approved` / `workflow.rejected` / `workflow.definition_created` /
+  `workflow.definition_updated` / `workflow.definition_deleted`。
   审计只记录参数**键名**，不记录参数值；Agent 更新额外记「改了哪些字段」，
   同样不记字段的值。
 

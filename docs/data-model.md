@@ -66,10 +66,29 @@
 `path` 统一用 `/` 分隔；写入与读取都会校验它解析后仍在对应目录内，符号链接一律不读。
 `size_bytes` / `sha256` 以宿主机重新读取的结果为准，执行器上报的清单只当索引。
 
+## V1.0 工作流编排
+- Workflow：id、name、description、spec（DSL：nodes / edges / output）、version、enabled、
+  created_at、updated_at。`spec` 存的是**归一化后**的图：`next` / `then` / `else` 这类糖
+  在建表前就展开成边表，执行器与渲染器读同一份形状。
+- WorkflowExecution：id、kind（`agent_run` 线性三步 / `workflow_run` 节点图）、status
+  （pending / running / waiting_approval / succeeded / failed）、step、workflow_id、
+  current_node、node_outputs（节点 id → 产出）、payload、output、error_code、
+  error_message、attempts、created_at、started_at、finished_at。
+
+`payload` 里放三样东西：`input`（调用方给的）、`spec`（**开跑时冻结的 DSL 快照**）、
+`node_state`（节点 id → `{status, port}`）。冻结快照是「昨天还好好的」能排查的前提：
+改了定义不影响在跑的实例。
+
+`node_state` 里被跳过的分支记为 `skipped` 而不是缺席——否则下游汇聚节点的
+「前驱全部有结论」永远不成立。`step` 是已完成（含跳过）的节点数，只用于人读的进度。
+
+`agent` 节点会自建会话（标题带执行 id 与节点 id），消息仍落 `messages`；
+`run_id` 是确定性的 `wfx_{execution}_{node}`，续跑时据此判断节点是否已经跑过。
+
 ## 多租户
 所有业务表（agents、conversations、messages、tool_definitions、policy_rules、
 tool_invocations、tool_artifacts、audit_logs、api_keys、runs、run_events、skills、
-memberships）都有 `tenant_id`（默认 `default`，带索引）。
+memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `default`，带索引）。
 
 它们都继承抽象映射基类 `TenantScoped`——租户过滤通过
 `with_loader_criteria(TenantScoped, ...)` 精确作用于这些实体，而不会波及全局表。

@@ -212,6 +212,12 @@ def _validate_node(node: Node) -> None:
             raise WorkflowSpecError(f"节点 {node.id} 缺少 agent（agent id 或名称）")
         if not isinstance(node.get("prompt"), str) or not node.get("prompt", "").strip():
             raise WorkflowSpecError(f"节点 {node.id} 缺少 prompt")
+        session = node.get("session", "own")
+        if session not in ("own", "shared"):
+            raise WorkflowSpecError(
+                f"节点 {node.id} 的 session 只能是 own（默认，独立会话）"
+                "或 shared（同一次执行内共用会话）"
+            )
     elif node.kind == "tool":
         if not node.get("tool"):
             raise WorkflowSpecError(f"节点 {node.id} 缺少 tool（工具名）")
@@ -337,7 +343,7 @@ def _lookup(path: str, scope: dict[str, Any]) -> Any:
     for part in parts:
         if isinstance(current, dict) and part in current:
             current = current[part]
-        elif isinstance(current, (list, tuple)) and part.isdigit() and int(part) < len(current):
+        elif isinstance(current, list | tuple) and part.isdigit() and int(part) < len(current):
             current = current[int(part)]
         else:
             raise WorkflowSpecError(f"变量不存在：{path}")
@@ -353,7 +359,7 @@ def resolve(value: Any, scope: dict[str, Any]) -> Any:
 
         def replace(match: re.Match[str]) -> str:
             resolved = _lookup(match.group(1), scope)
-            if isinstance(resolved, (dict, list)):
+            if isinstance(resolved, dict | list):
                 return json.dumps(resolved, ensure_ascii=False)
             return str(resolved)
 
@@ -432,7 +438,7 @@ def _eval_node(node: ast.AST) -> Any:
         return +operand
     if isinstance(node, ast.Compare):
         left = _eval_node(node.left)
-        for op, comparator in zip(node.ops, node.comparators):
+        for op, comparator in zip(node.ops, node.comparators, strict=False):
             right = _eval_node(comparator)
             if not _compare(op, left, right):
                 return False
@@ -456,7 +462,7 @@ def _eval_node(node: ast.AST) -> Any:
     if isinstance(node, ast.Dict):
         return {
             _eval_node(key): _eval_node(value)
-            for key, value in zip(node.keys, node.values)
+            for key, value in zip(node.keys, node.values, strict=False)
         }
     raise WorkflowSpecError(f"条件里有不支持的写法：{type(node).__name__}")
 

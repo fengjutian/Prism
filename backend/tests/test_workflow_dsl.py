@@ -244,13 +244,88 @@ def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):
     }
     workflow = _definition(client, spec)
     detail = _detail(client, _run(client, workflow["id"], topic="周报")["id"])
-    assert detail["status"] == "succeeded", detail
+    assert detail["status"] == "succeeded", (detail["error_code"], detail["error_message"])
     assert detail["output"]["values"]["text"] == "工作流里的 Agent"
     assert provider.calls == 1
     # 节点自己开一个会话，消息落库、可回溯
     conversation_id = detail["node_outputs"]["draft"]["conversation_id"]
     messages = client.get(f"/api/v1/conversations/{conversation_id}/messages").json()["items"]
     assert [item["role"] for item in messages] == ["user", "assistant"]
+
+
+class RecordingProvider:
+    """记下每次调用看到多少条消息——用来断言「上一轮真的在上下文里」。"""
+
+    def __init__(self, replies: list[str]) -> None:
+        self._replies = list(replies)
+        self.history_sizes: list[int] = []
+
+    async def generate(self, *, model, messages, tools=None):
+        self.history_sizes.append(len(messages))
+        return ModelReply(text=self._replies.pop(0))
+
+    async def stream(self, *, model, messages, tools=None):
+        from app.services.model_providers.model_gateway import StreamDone
+
+        yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+
+def test_agent_nodes_can_share_one_conversation(client, agent, monkeypatch):
+    """`session: shared`：第二个节点能看见第一个节点的对话，而不是只拿到一个字符串。"""
+    provider = RecordingProvider(["草稿一", "改好的稿"])
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    spec = {
+        "nodes": [
+            {"id": "draft", "kind": "agent", "agent": agent["id"], "session": "shared",
+             "prompt": "写一句关于 {{input.topic}} 的话"},
+            {"id": "revise", "kind": "agent", "agent": agent["id"], "session": "shared",
+             "prompt": "把你刚才那句改得更正式"},
+        ],
+        "edges": [{"from": "draft", "to": "revise"}],
+        "output": {"text": "{{revise.text}}"},
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"], topic="周报")["id"])
+    assert detail["status"] == "succeeded", (detail["error_code"], detail["error_message"])
+
+    draft = detail["node_outputs"]["draft"]
+    revise = detail["node_outputs"]["revise"]
+    assert draft["conversation_id"] == revise["conversation_id"]
+
+    messages = client.get(f"/api/v1/conversations/{draft['conversation_id']}/messages").json()["items"]
+    assert [item["role"] for item in messages] == ["user", "assistant", "user", "assistant"]
+    # 第二次调用看到的上下文包含第一次的一问一答
+    assert provider.history_sizes[1] > provider.history_sizes[0]
+    assert detail["output"]["values"]["text"] == "改好的稿"
+
+
+def test_agent_nodes_use_separate_conversations_by_default(client, agent, monkeypatch):
+    provider = RecordingProvider(["一", "二"])
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    spec = {
+        "nodes": [
+            {"id": "a", "kind": "agent", "agent": agent["id"], "prompt": "第一句"},
+            {"id": "b", "kind": "agent", "agent": agent["id"], "prompt": "第二句"},
+        ],
+        "edges": [{"from": "a", "to": "b"}],
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "succeeded"
+    assert detail["node_outputs"]["a"]["conversation_id"] != detail["node_outputs"]["b"]["conversation_id"]
+
+
+def test_agent_session_value_is_validated():
+    with pytest.raises(dsl.WorkflowSpecError, match="session"):
+        dsl.load(
+            {
+                "nodes": [
+                    {"id": "a", "kind": "agent", "agent": "x", "prompt": "p", "session": "global"}
+                ]
+            }
+        )
 
 
 def test_loop_node_iterates_over_the_input_list(client):
@@ -548,5 +623,7 @@ def test_unknown_workflow_backend_does_not_leave_orphan_executions(client, monke
 
 
 def test_graph_module_rejects_unknown_kind_directly():
+    """执行入口自己也要挡住坏定义：不能假设「一定是从接口进来的」。"""
+    workflow = type("W", (), {"spec": {"nodes": [{"id": "a", "kind": "x"}]}, "version": 1, "id": "w"})
     with pytest.raises(AppError):
-        graph.start(object(), type("W", (), {"spec": {"nodes": [{"id": "a", "kind": "x"}]}, "version": 1, "id": "w"})())
+        graph.start(object(), workflow())

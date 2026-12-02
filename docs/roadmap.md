@@ -70,9 +70,9 @@
 - OpenTelemetry（已落地：链路、3 个指标、日志 trace 关联；默认关闭）
 
 ## V1.0 Platform
-- ⏳ Agent Studio、Workflow 编排
-  拆成四步，前两步不是「画布」：[features/workflow-dsl.md](features/workflow-dsl.md) 定的是
-  步骤级续跑（执行器 + DSL + mermaid 只读图）；React Flow 拖拽编辑排最后，触发条件见该文档 §4
+- ✅ Workflow 编排（[features/workflow-dsl.md](features/workflow-dsl.md)）：
+  六类节点、节点级 checkpoint 与续跑、条件出边、循环、审批挂起、mermaid 只读图 + 管理视图
+- ⏳ Agent Studio、React Flow Workflow Editor（画布留到最后，触发条件见该文档 §7）
 - ✅ Agent 版本与回滚（[features/agent-versions.md](features/agent-versions.md)）、
   **发布 / 灰度**（[features/agent-releases.md](features/agent-releases.md)）、
   **Secret 管理**（[features/secrets.md](features/secrets.md)）

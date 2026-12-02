@@ -18,6 +18,42 @@ class McpServerConfig(BaseModel):
     timeout_seconds: float = 10.0
 
 
+class ProviderConfig(BaseModel):
+    """一个上游的连接信息（运维配置，不进数据库）。
+
+    密钥在这里是**明文**：它只来自环境变量，没有任何 API 能写入它。
+    与 MCP 的立场一致——拥有 write:tools 的管理员能注册工具（等于执行任意二进制），
+    如果凭据也能通过 API 写，那平台就等于把上游账号交出去了。
+    """
+
+    # openai_compatible / ollama / mock
+    kind: str = "openai_compatible"
+    base_url: str = ""
+    api_key: str = ""
+    # 这个上游自己的超时；不填则沿用全局 MODEL_TIMEOUT_SECONDS
+    timeout_seconds: float | None = None
+    # 这个上游的默认模型名；路由规则里没写 model 时用它
+    model: str = ""
+
+
+class FallbackConfig(BaseModel):
+    """候选链上的一级备选。"""
+
+    provider: str
+    model: str = ""
+
+
+class RouteConfig(BaseModel):
+    """一条路由规则：逻辑模型 id → 上游。"""
+
+    # 精确 id 或尾部通配 prefix*；`*` 表示默认
+    match: str = "*"
+    provider: str
+    # 上游真实模型名；省略则把逻辑 id 原样透传
+    model: str = ""
+    fallbacks: list[FallbackConfig] = Field(default_factory=list)
+
+
 class Settings(BaseSettings):
     app_name: str = "Enterprise Agent Platform"
     database_url: str = "sqlite:///./agent_platform.db"
@@ -102,6 +138,39 @@ class Settings(BaseSettings):
     # 个别兼容服务不认这个字段（会 400），那时会自动退回不带它再试一次；
     # 也可以直接关掉这个开关，彻底不发送该字段。
     model_stream_include_usage: bool = True
+    # ---- AI 网关（多上游路由 / 韧性 / 配额）----
+    # 上游清单：id → 连接信息（JSON）。**空 = 用旧配置合成单上游**，
+    # 这样现有部署与测试零改动，行为与今天逐字节一致。
+    model_providers: dict[str, ProviderConfig] = Field(default_factory=dict)
+    # 路由规则（JSON 数组）。空 = 落到第一个上游。
+    model_routes: list[RouteConfig] = Field(default_factory=list)
+    # 一次模型请求最多尝试几次（**含首次**）。默认 2 = 最多重试 1 次。
+    model_retry_max_attempts: int = 2
+    # 指数退避基数（毫秒）：200ms * 2^n + jitter
+    model_retry_backoff_ms: int = 200
+    # 一次模型请求的总截止时间（秒）。0 = 沿用 MODEL_TIMEOUT_SECONDS。
+    model_request_deadline_seconds: float = 0.0
+    # 单次回复的输出 token 上界，用于**预估**（准入门槛，不是计费依据）。
+    model_max_output_tokens: int = 2048
+    # 单次运行的 token 预算（保险丝）。超了就停下工具循环收尾，**不是错误**。0 = 关。
+    max_tokens_per_run: int = 200000
+    # 熔断：滑动窗口样本数 / 错误率阈值 / 冷却时间
+    gateway_circuit_window_seconds: float = 30.0
+    gateway_circuit_min_samples: int = 20
+    gateway_circuit_error_rate: float = 0.5
+    gateway_circuit_cooldown_seconds: float = 15.0
+    # 硬配额总开关（灰度用）。关掉时网关只做路由与韧性，不预留额度。
+    quota_enabled: bool = True
+    # 预留的有效期（秒）：到期仍未结算的预留会被回收，否则进程崩溃会永久占住额度。
+    quota_reservation_ttl_seconds: float = 3600.0
+    # 回收循环：是否启动、轮询间隔（秒）
+    quota_reclaim_enabled: bool = True
+    quota_reclaim_tick_seconds: float = 60.0
+    # 数据库里没有对应限额时用的**默认**额度（token / 窗口）。0 = 不限。
+    quota_key_daily_tokens: int = 0
+    quota_agent_daily_tokens: int = 0
+    quota_tenant_daily_tokens: int = 0
+    quota_global_daily_tokens: int = 0
     # 备份导入的大小上限（字节），默认 20 MB
     backup_max_bytes: int = 20 * 1024 * 1024
     # 知识库：切块大小、重叠、默认召回条数与单次扫描上限

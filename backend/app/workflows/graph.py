@@ -36,7 +36,6 @@ from app.models.entities import Workflow, WorkflowExecution, now_utc
 from app.workflows import dsl, nodes
 from app.workflows.execution import (
     KIND_AGENT_RUN,
-    STATUS_FAILED,
     STATUS_PENDING,
     STATUS_RUNNING,
     STATUS_SUCCEEDED,

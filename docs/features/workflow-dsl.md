@@ -2,13 +2,13 @@
 
 > 对标：Octop 的 `infra/agents/experts/library/multi-agent-orchestrator`（prompt 级 DAG）、
 > `infra/agents/teams`（内存态派发）；本项目 `docs/requirements.md:41` FR-Workflow
-> 状态：**设计稿**（未实现。`workflow_executions` 表已建，见
-> `backend/alembic/versions/f5c18e3a7b90_add_workflow_executions.py`）
+> 状态：**已实现**（后端执行器 + 定义/执行接口 + 只读 mermaid 视图；
+> React Flow 拖拽编辑**未做**，触发条件见 §7）
 
 ## 1. 要解决什么
 
-现在「多步骤任务」只能靠一个 Agent 自己发挥：工具循环有轮次上限，步骤之间的先后、
-分支、汇聚全在模型上下文里。要把一次确定的业务流程跑成可复现的东西，目前只能写外挂脚本
+「多步骤任务」原先只能靠一个 Agent 自己发挥：工具循环有轮次上限，步骤之间的先后、
+分支、汇聚全在模型上下文里。要把一次确定的业务流程跑成可复现的东西，只能写外挂脚本
 反复调 API。
 
 三个缺口，缺一不可：
@@ -20,12 +20,12 @@
 ## 2. 根因
 
 - **执行单元错位。** 执行单元是 `Run`（一次对话轮次的模型循环），不是流程。
-  `Run.checkpoint`（`backend/app/models/entities.py:496`）存的是 `messages` 列表，
-  当前只在人工审批暂停时用到（`backend/app/services/agent_runtime.py:696`），
+  `Run.checkpoint`（`backend/app/models/entities.py:520`）存的是 `messages` 列表，
+  只在「工具审批暂停」时用到（`backend/app/services/agent_runtime.py:696`），
   语义是「恢复这段对话」，不是「恢复这个流程」。两者不能互相冒充：对话恢复要保证
   同一批 `tool_calls` 全部补齐结果，流程恢复只需要知道哪个节点已完成。
-- **没有定义表。** `WorkflowExecution`（`backend/app/models/entities.py:164`）是执行记录，
-  `payload` / `output` 是无 schema 的 JSON，装不下「节点图 + 变量引用 + 边条件」。
+- **没有定义表。** `WorkflowExecution` 最初只是执行记录，`payload` / `output` 是无
+  schema 的 JSON，装不下「节点图 + 变量引用 + 边条件」。
 - **编排能力是散的。** cron 只做单 Agent 定时（`backend/app/services/cron_scheduler.py`），
   subagents 只做一次派生，teams 只做 coordinator→member 派发。三者都不会把节点
   聚合进同一个 DAG，也没有共同的进度视图。
@@ -34,104 +34,142 @@
 `infra/agents/experts/library/multi-agent-orchestrator/SOUL.md` 里，让模型自己拆步、
 自己声明 `depends_on`、自己派发给子 Agent。**DAG 是 prompt 约定，不是数据结构**——
 所以它不需要编辑器，也拿不到节点级续跑。它团队派发的在途状态同样是内存态
-（`infra/agents/teams/jobs.py` 注释原文：*Lost on process restart*）。
+（`infra/agents/teams/jobs.py` 注释原文：*Lost on process restart*），
+HITL 待审批记录也在内存里（`infra/gateway/hitl/store.py` 首行：*In-memory registry*）。
 
-## 3. 方案
+## 3. 定义：一份数据，两种写法
 
-### 3.1 定义用 YAML/JSON，不引入图数据库
-
-一份 DSL 一个 `Workflow` 对象（新表），内容就是节点 + 边 + 变量：
+一份 DSL 就是一个对象：`name` / `nodes` / `edges` / `output`。存进 `workflows.spec`，
+接口收 JSON，`parse_text()` 也收 YAML（`PyYAML` 已是依赖）。
 
 ```yaml
 name: 周报生成
 nodes:
   - id: fetch
     kind: agent
-    agent: collector
-    input: { query: "{{trigger.week}}" }
-    output: raw
-  - id: pick
+    agent: collector                 # agent id 或名称
+    prompt: "整理 {{input.week}} 的进展"
+    retry: { max: 3, backoff: exponential }
+  - id: gate
     kind: branch
     when: "{{fetch.count}} > 0"
     then: [summarize]
     else: [notify_empty]
   - id: summarize
-    kind: parallel
-    branches: [draft, stats]        # 两支并发，汇聚后继续
-    join: all
-    output: summary
-  - id: approve
+    kind: loop
+    over: "{{input.sections}}"       # 也可以写 times: 3
+    max: 10
+    step: { kind: agent, agent: writer, prompt: "改写：{{item}}" }
+  - id: confirm
     kind: approval
-    ask: "发布前确认：{{summary.title}}"
+    ask: "确认发布：{{summarize.count}} 段"
   - id: publish
-    kind: tool
-    tool: publish_report
-    input: { body: "{{summary.body}}" }
-    retry: { max: 3, backoff: exponential }
+    kind: noop
+edges:
+  - { from: fetch, to: gate }
+  - { from: summarize, to: confirm }
+  - { from: notify_empty, to: confirm }
+  - { from: confirm, to: publish }
+output:
+  body: "{{summarize.items}}"
 ```
 
-节点类型先固定 6 个：`agent` / `tool` / `branch` / `parallel` / `loop` / `approval`。
-每个节点都是**纯函数式执行器**：`(inputs, ctx) -> outputs | suspend`，不允许节点内部
-自己写调度。这样 6 个节点就能覆盖顺序、并行、条件、循环、审批、重试，
-与 FR-Workflow 一一对应。
+**六种节点，只有一个图语义：**
 
-### 3.2 执行：把节点进度写进 `workflow_executions`
+| kind | 做什么 | 出边 |
+|---|---|---|
+| `agent` | 调 `AgentRuntime`，自己开一个会话 | 默认 |
+| `tool` | 调 `ToolGateway`（注册→Schema→Policy→审计） | 默认 |
+| `branch` | 求值 `when` | `then` / `else`（端口 true / false） |
+| `loop` | 对内联 `step` 迭代 `over` / `times` | 默认 |
+| `approval` | 挂起等人 | 默认（批准后） |
+| `noop` | 透传 / 汇聚点 | 默认 |
 
-复用已建的表，但字段语义要说清（迁移里需要补一列）：
+**并行与汇聚不设专门节点**：一个节点出两条边就是并行，一个节点进两条边就是等全部前驱。
+少一种节点，少一类「并行节点的 join 语义和边语义打架」的 bug。
+`loop` 也因此不做回边——它是节点内部的迭代，图始终是无环的，校验期就能拒掉环。
 
-| 字段 | 语义 |
+## 4. 执行：一个节点，一次提交
+
+`backend/app/workflows/`：
+
+| 文件 | 职责 |
 |---|---|
-| `payload` | DSL 快照 + 变量表（冻结，改流程不影响在跑的实例） |
-| `step` | 已完成节点数（保留，用于人读的进度） |
-| `current_node` | **新增**：正在执行的节点 id；续跑从这里开始 |
-| `status` | `pending/running/waiting_approval/succeeded/failed` |
+| `dsl.py` | 解析、校验（kind/引用/环）、糖展开、`{{path}}` 解析、条件求值、mermaid |
+| `nodes.py` | 六种节点的执行器（只做事，不管重试与调度） |
+| `graph.py` | 就绪判定、跳过传播、重试、审批挂起、提交与续跑 |
+| `execution.py` | 线性（`agent_run`）与节点图（`workflow_run`）共用一个 `advance()` 入口 |
+| `backends.py` | 进程内 / Temporal，两者都只会「反复调 advance」 |
 
-幂等键是 `(execution_id, node_id, attempt)`：节点写自己的输出前先落一条事件，
-重放时已成功的节点直接读输出，不重跑。这是「杀死进程后从断点继续」的唯一依据。
+三条规则是设计的全部：
 
-不新增调度框架：一个 `WorkflowExecutor` 循环 + 一个 `execute_node` 分发函数就够。
-持久化是 `WorkflowExecution`，事件流仍写 `RunEvent`。
+1. **就绪 = 前驱全部有结论。** 没有前驱的是入口；
+2. **跳过也要落结论。** 分支没走的那一支记为 `skipped`，否则下游汇聚会永远等它；
+3. **一次 advance 最多推进一个节点，然后提交。** 进程死在任意位置，最多丢当前节点；
+   续跑从 `node_state` 里没跑完的那个继续，已完成的节点不重跑。
 
-### 3.3 与既有治理链的关系（这是本方案的重点，不是配套）
+进度落在 `workflow_executions`：`current_node` + `node_outputs` +
+`payload.spec`（**开跑时冻结的 DSL 快照**，改定义不影响在跑的实例）+ `step`。
+`payload.node_state` 记每个节点的 `{status, port}`。
 
-- **工具类节点**仍然走 `tool_gateway` 的注册 → JSON Schema → policy → 审计 → 执行，
-  不因为是工作流调用就跳过任何一层；
-- **审批节点**复用 `services/approvals.py` 的暂停/续跑语义，不新造审批通道；
-- **审计**每个节点一条事件，带 `execution_id` + `node_id`，让审计链能回答
-  「这次发布是谁批的、第几步走的」；
-- **成本**按 execution 汇总节点级用量，`RunCost` 的口径不变。
+`retry` 只对可恢复失败生效（`node_interrupted` / `agent_not_found` /
+`node_input_invalid` / `tool_requires_approval` 不重试），上限 10 次。
 
-一句话：**节点是受治理对象，不是 prompt 里的一句话。** 这与 Octop 的差别不在于有没有 DAG，
-而在于 DAG 上的每一步能不能被审计、被计费、被策略拦。
+**幂等**：节点用确定性的 `run_id = wfx_{execution}_{node}`。同 id 的 `Run` 已存在
+说明上一次死在节点中间——停下来报 `node_interrupted`，**不自动重跑**：重跑会重复
+产生消息与费用。这条和 V0.4 的 `respond` 步是同一条原则。
 
-### 3.4 观测：先从 DAG 生成 mermaid
+## 5. 治理：节点不是后门
 
-`GET /workflows/{id}/diagram?format=mermaid` 返回文本，前端贴进已有的 markdown 渲染即可。
-只读、零依赖、能贴进文档和审计报告。交互式画布不在本期（见 §4）。
+- `agent` 节点走同一个 `AgentRuntime`（同样的上下文拼装、同样的工具循环）；
+- `tool` 节点走同一个 `ToolGateway`：注册校验 → JSON Schema → Policy → 审计 → 执行。
+  **不写 `agent` 的工具节点没有授权主体，会被 deny-by-default 拦掉**——这是刻意的，
+  策略是按 Agent 授权的；
+- 节点失败/审批/续跑都写审计（`workflow.definition_*` / `workflow.run_started` /
+  `workflow.approved` / `workflow.rejected` / `workflow.resumed`）。
 
-## 4. 边界（明确不做）
+一句话：**节点是受治理对象，不是 prompt 里的一句话。** 与 Octop 的差别不在有没有 DAG，
+而在于 DAG 上每一步能不能被审计、被计费、被策略拦。
 
-1. **不做拖拽画布。** 编辑入口先只有 DSL 文本 + schema 校验 + 试运行。理由是编辑器成本
-   集中在每节点配置表单与连线合法性，而当前用户是开发者（SDK/CLI 已就绪）。
-2. **不做通用流程引擎。** 节点只能调 Agent 和工具，不做 HTTP 节点、不做脚本节点、
-   不做人工填表。范围一旦放开就会变成低代码平台。
-3. **不在本期做分布式调度。** 单进程 + 数据库 checkpoint 已经能覆盖「重启续跑」；
-   Temporal 仍留给 V0.5，前提是 DSL 真的有人在用。
-4. **不引入新的抽象层。** 不写「引擎」「运行时」「插件化节点体系」。6 种节点、
-   一个 executor 函数、一个纯函数分发表。
-5. **不做变量表达式的图灵完备。** 只支持 `{{path}}` 取值和比较运算，不做函数、
-   不做循环变量作用域嵌套。
+## 6. 接口
 
-## 5. 验收
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| POST | `/workflow-definitions` | 建定义（DSL 在这里校验，失败 422） |
+| GET/PATCH/DELETE | `/workflow-definitions[/{id}]` | 列表/详情/改/删（改 spec 才 +version） |
+| POST | `/workflow-specs/validate` | 只校验不落库（编辑器用） |
+| GET | `/workflow-definitions/{id}/diagram` | mermaid 文本 |
+| POST | `/workflow-definitions/{id}/runs` | 跑一次，202 + 轮询 |
+| GET | `/workflow-executions[/{id}]` | 执行列表 / 详情（含 node_outputs、approval） |
+| POST | `/workflow-executions/{id}/resume` | 续跑 |
+| POST | `/workflow-executions/{id}/approve` | 批准/拒绝（可带 token） |
 
-- 一条 5 节点流程：`agent → branch → parallel(2) → approval → tool`，
-  在 `approval` 处 `kill -9` 进程，重启后从 `approval` 继续，不重跑前三步；
-- 分支条件为假时走 `else` 分支，事件流里能看到判定原因；
-- 并行两支中一支失败、`join: all` 时整个节点失败但已完成分支的输出保留；
-- 重试超过上限后节点失败，`error_code` 落在执行记录上，可人工重试单节点；
-- 每个节点各有一条审计事件，哈希链可校验。
+路径刻意与 V0.4 的 `/workflows/{execution_id}` 分开：一个路径参数同时要命中「定义」和
+「执行」两张表，只能靠注册顺序决定——这种隐式约定迟早出事。
 
-## 6. 规模
+前端：`frontend/src/features/workflows/WorkflowsPanel.tsx`，定义用 JSON 文本编辑、
+图用 mermaid 只读渲染、执行详情里批准/拒绝/续跑。
 
-后端约 1.5–2k 行（DSL 校验、executor、6 个节点执行器、路由、mermaid 生成）+ pytest。
-前端本期只加一个「流程」视图：列表、DSL 编辑框、执行记录、mermaid 预览。
+## 7. 边界（明确不做）
+
+1. **不做拖拽画布。** 触发条件：出现非开发者要自己编排，或单流程节点数常态超过 10 个，
+   或需要对外演示。届时先做只读图（已就绪），再谈可编辑。
+2. **不做通用流程引擎。** 节点只能调 Agent 和工具，不做 HTTP 节点、脚本节点、人工填表。
+3. **不做分布式调度。** 单进程 + DB checkpoint 已覆盖「重启续跑」；Temporal 适配层复用
+   同一个 `advance()`，属于部署选项而不是新语义。
+4. **不引入新抽象层。** 没有「引擎」「运行时」「节点插件」。六个节点、一个 executor、
+   一个分发表。
+5. **表达式不做图灵完备。** 只允许比较、布尔与四则运算；不放行函数调用与属性访问，
+   否则工作流变成脚本，审计与重试都无从谈起。
+
+## 8. 验收（`backend/tests/test_workflow_dsl.py`，33 条）
+
+- 分支：走 `then` 时 `else` 支被记为跳过，下游汇聚照常跑（真值/假值各一条）；
+- 并行：一出两进，两支都完成后汇聚节点才跑；
+- 审批：跑完前置节点后停在 `waiting_approval`，`publish` 未执行；批准后从审批节点继续，
+  拒绝则整条执行 `failed / approval_rejected`，token 不匹配 409；
+- 续跑：把 `node_state` 拨回两步前，续跑只补后两步，已完成节点的产出不变；
+- 治理：未授权的工具节点 `policy_denied`；`node_interrupted` 不自动重放；
+- 定义：环 / 未知 kind / 悬空边 / 分支裸 `next` 均 422；`version` 只在 spec 变化时 +1；
+  已开跑的实例按冻结快照跑完；
+- 边界：停用的定义不能发起运行；跨租户 404；viewer 不能建定义；后端配置错误不留孤儿执行记录。

@@ -523,6 +523,13 @@ class Run(TenantScoped):
     # 报表里要能区分开，否则会把缺数据当成真的没消耗。
     prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 实际服务这次运行的上游 id（AI 网关）。与 `model` 分开记：`model` 是
+    # **逻辑**模型 id（报表口径不变），provider_id 是这次实际打到谁。
+    # 换路由不会污染历史报表；改路由之前的历史行为空，报表要能显示「未知上游」。
+    provider_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # token 的来源：reported（模型上报）/ reserved（模型没上报，按预留额记账）。
+    # 区分开的理由是「没上报」必须能被看出来，不能混进真实计量里。
+    usage_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 等待人工审批时的检查点：模型消息列表 + 轮次。
@@ -798,3 +805,103 @@ class AuditLog(TenantScoped):
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+
+
+# ----------------------------------------------------------------------
+# AI 网关的硬配额（V1.0）
+# ----------------------------------------------------------------------
+
+
+class QuotaLimit(TenantScoped):
+    """配额上限配置。
+
+    **只有非敏感的东西才进库**：这里存的是「一把密钥每天最多 20 万 token」
+    这种数字，不是凭据。上游连接信息仍然只在环境变量里。
+
+    作用域回退顺序是 key → agent → tenant → global：
+    越具体的越优先。没给 key 的内部调用（定时任务、记忆提炼）会落到
+    agent / tenant / global 上，而不是「无配额放行」。
+    """
+
+    __tablename__ = "quota_limits"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "scope_type",
+            "scope_id",
+            "window_kind",
+            name="uq_quota_limits_scope",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # key | agent | tenant | global
+    scope_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    # 具体作用域的对象 id；global 用空串
+    scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    # hour | day | month
+    window_kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    limit_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # 运行次数上限；None = 不限
+    limit_runs: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class QuotaLedger(TenantScoped):
+    """某个窗口内的实时用量。
+
+    `reserved_tokens` 是**已经预留但还没结算**的额度，
+    `consumed_tokens` 是已结算的。两个数加起来才是当前占用的额度——
+    只看已结算的话，并发请求会在结算前同时放行，超出上限。
+    """
+
+    __tablename__ = "quota_ledgers"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "scope_type",
+            "scope_id",
+            "window_kind",
+            "window_start",
+            name="uq_quota_ledgers_window",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    scope_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    window_kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    consumed_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reserved_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    consumed_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class QuotaReservation(TenantScoped):
+    """一次模型请求的预留凭证。
+
+    状态机：`held` → `settled`（按实际用量结算）/ `released`（首 token 前失败，
+    全额释放）/ `expired`（进程崩了没结算，由回收循环释放）。
+    """
+
+    __tablename__ = "quota_reservations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 归属的运行 id。HITL 审批挂起后续跑同一个 run 时，**同一个 run 只计一次运行数**。
+    run_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    ledger_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    settled_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # held | settled | released | expired
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="held", index=True)
+    # 这次预留是否已经给该 run 记过一次「运行数」
+    run_counted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

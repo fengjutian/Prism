@@ -21,6 +21,9 @@ class ErrorCode:
     QUOTA_EXCEEDED = "quota_exceeded"
     MODEL_NOT_CONFIGURED = "model_not_configured"
     MODEL_PROVIDER_ERROR = "model_provider_error"
+    # 所有候选上游都不可用（熔断全开 / 全部失败）。与 502 区分开：
+    # 502 是「上游报错了」，503 是「现在没有可用的上游」，客户端该做的是稍后再试。
+    MODEL_UNAVAILABLE = "model_unavailable"
     INTERNAL_ERROR = "internal_error"
 
     # ---- V0.2 工具层 ----

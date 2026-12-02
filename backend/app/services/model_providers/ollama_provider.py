@@ -30,9 +30,17 @@ from app.services.model_providers.model_gateway import (
 
 
 class OllamaProvider(ModelProvider):
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        transport: httpx.AsyncBaseTransport | None = None,
+        base_url: str | None = None,
+        timeout: float | None = None,
+    ) -> None:
         # transport 可注入，测试里用 MockTransport 打桩，不真的连本地服务
         self._transport = transport
+        # 网关按上游传入连接信息；不传则沿用全局配置（今天的唯一用法）。
+        self._base_url = base_url
+        self._timeout = timeout
 
     async def stream(
         self,
@@ -41,7 +49,7 @@ class OllamaProvider(ModelProvider):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[TextDelta | StreamDone]:
-        base_url = settings.ollama_base_url.rstrip("/")
+        base_url = (self._base_url or settings.ollama_base_url).rstrip("/")
         if not base_url:
             raise AppError(
                 ErrorCode.MODEL_NOT_CONFIGURED,
@@ -64,7 +72,10 @@ class OllamaProvider(ModelProvider):
         prompt_eval_count: int | None = None
         eval_count: int | None = None
 
-        timeout = httpx.Timeout(settings.model_timeout_seconds, connect=10.0)
+        timeout = httpx.Timeout(
+            self._timeout if self._timeout is not None else settings.model_timeout_seconds,
+            connect=10.0,
+        )
         async with httpx.AsyncClient(
             transport=self._transport, timeout=timeout
         ) as client:
@@ -78,6 +89,8 @@ class OllamaProvider(ModelProvider):
                             ErrorCode.MODEL_PROVIDER_ERROR,
                             f"Ollama 返回 {response.status_code}：{body}",
                             status_code=502,
+                            # provider_status 原样透出，网关据此判断能不能重试。
+                            details={"provider_status": response.status_code},
                         )
 
                     async for line in response.aiter_lines():

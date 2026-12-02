@@ -1,0 +1,402 @@
+"""AI 网关：配额闸门 → 选路 → 韧性 → 结算。
+
+## 为什么要网关这一层
+
+平台里"调用模型"这件事散落在五处：Agent 工具循环、记忆提炼、子代理、
+定时任务、摘要压缩。今天它们各自调 `get_model_provider()`，
+于是**配额看不见它们、失败没有兜底、换上游要改全局配置重启**。
+
+网关把三件事收在一处，且**下层不知道上层存在**：
+
+    调用方（只认逻辑模型 id）
+        ↓
+    Gateway：配额闸门 → 选路 → 重试/熔断 → 结算
+        ↓
+    Provider（只认 base_url + key + 协议，单次请求，不重试、不计配额）
+
+Provider 保持"笨"是这套设计最重要的约束：重试涉及"是否已经吐过字"，
+只有网关知道；配额涉及跨请求状态，也只有网关有。
+
+## 重试的唯一合法边界
+
+**还没有向客户端吐过任何字节**。一旦 yield 过内容，重试就会让客户端
+看到重复或拼接错误的结果——那比直接失败糟糕得多。
+所以：首 token 之前可以重试、可以换上游；首 token 之后一律直接失败。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import logging
+import random
+import time
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.services.model_providers.circuit import CircuitBreaker, get_circuit_breaker
+from app.services.model_providers.model_connection import ModelConnection
+from app.services.model_providers.model_gateway import (
+    MockProvider,
+    ModelProvider,
+    ModelReply,
+    OpenAICompatibleProvider,
+    StreamDone,
+    StreamEvent,
+    get_model_provider,
+)
+from app.services.model_providers.registry import (
+    Candidate,
+    ProviderRegistry,
+    ProviderSpec,
+    get_registry,
+)
+from app.services.quota import QuotaScope, estimate_tokens, release, reserve, settle
+
+logger = logging.getLogger(__name__)
+
+# 上游状态码 → 能不能重试。
+# 4xx 里除 429 外都是配置错（key 错、模型名错、能力不允许），重试只会把问题拖成超时。
+RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+
+# 剩余预算不足这么多秒就不再发起新尝试——发出去大概率也来不及。
+MIN_REMAINING_SECONDS = 5.0
+
+# 退避上限（秒）
+MAX_BACKOFF_SECONDS = 2.0
+
+# 429 的 Retry-After 最长听多少秒（再长就把请求挂死了）
+MAX_RETRY_AFTER_SECONDS = 5.0
+
+
+def is_retryable(exc: AppError) -> bool:
+    """这个错误该不该重试。
+
+    判定顺序很重要：**先看上游状态码**，再看本地状态码。
+    provider 把上游 400 也包成 502 返回，不先看 provider_status 的话，
+    所有 4xx 都会被当成可重试——那正是设计稿里点名要避免的。
+    """
+    details = exc.details if isinstance(exc.details, dict) else {}
+    status = details.get("provider_status")
+    if isinstance(status, int) and not isinstance(status, bool):
+        return status in RETRYABLE_STATUS
+    if exc.code == ErrorCode.MODEL_NOT_CONFIGURED:
+        return False
+    return exc.status_code in (502, 504)
+
+
+def _backoff_seconds(attempt: int, exc: AppError) -> float:
+    """退避时长：指数退避 + 抖动，429 时尊重 Retry-After。"""
+    details = exc.details if isinstance(exc.details, dict) else {}
+    retry_after = details.get("retry_after")
+    if isinstance(retry_after, int) and not isinstance(retry_after, bool):
+        return float(min(max(0, retry_after), MAX_RETRY_AFTER_SECONDS))
+    base = settings.model_retry_backoff_ms / 1000
+    delay = base * (2**attempt)
+    # 抖动：避免多个并发请求同时退避、同时再撞上游。
+    delay += random.uniform(0, base)
+    return float(min(delay, MAX_BACKOFF_SECONDS))
+
+
+def build_provider(spec) -> ModelProvider:  # noqa: ANN001 - ProviderSpec
+    """按上游连接信息造一个 provider。"""
+    if spec.kind == "openai_compatible":
+        return OpenAICompatibleProvider(
+            connection=ModelConnection(
+                spec.base_url, spec.api_key, spec.timeout_seconds
+            ),
+            # 视觉能力由网关按**该上游**判断过了（能力标记可以按 "上游/模型" 配置），
+            # provider 内部再按全局配置查一遍会误杀。
+            validate_vision=False,
+        )
+    if spec.kind == "ollama":
+        from app.services.model_providers.ollama_provider import OllamaProvider
+
+        return OllamaProvider(base_url=spec.base_url, timeout=spec.timeout_seconds)
+    return MockProvider()
+
+
+class Gateway(ModelProvider):
+    """模型调用的唯一入口。
+
+    它本身就是一个 `ModelProvider`，所以任何接受 provider 的地方
+    （包括 `services/summarizer.py`）都能直接换成网关，不改调用签名。
+    """
+
+    def __init__(
+        self,
+        *,
+        scope: QuotaScope | None = None,
+        run_id: str = "",
+        registry: ProviderRegistry | None = None,
+        breaker: CircuitBreaker | None = None,
+        provider_override: ModelProvider | None = None,
+        default_provider_factory: Callable[[], ModelProvider] | None = None,
+        session_factory: Callable[[], Any] | None = None,
+    ) -> None:
+        self._scope = scope
+        self._run_id = run_id
+        self._registry = registry or get_registry()
+        self._breaker = breaker or get_circuit_breaker()
+        # 显式注入的 provider：唯一候选，不参与路由。
+        # 测试用它替换上游；生产不用它。
+        self._provider_override = provider_override
+        # 兼容路径的 provider 由外部注入：既有测试替换
+        # `agent_runtime.get_model_provider`，这个钩子必须还在。
+        self._default_provider_factory = default_provider_factory
+        self._session_factory = session_factory
+        self._providers: dict[str, ModelProvider] = {}
+        self._deadline_at: float | None = None
+
+    # ------------------------------------------------------------------
+    # 对外
+    # ------------------------------------------------------------------
+
+    async def stream(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        candidates = self._candidates(model)
+        if not candidates:
+            raise AppError(
+                ErrorCode.MODEL_NOT_CONFIGURED,
+                f"没有匹配「{model}」的上游路由，请检查 MODEL_ROUTES",
+                status_code=424,
+                details={"model": model},
+            )
+
+        deadline = settings.model_request_deadline_seconds or settings.model_timeout_seconds
+        self._deadline_at = time.monotonic() + max(1.0, deadline)
+
+        est = estimate_tokens(messages)
+        reservation_id = self._reserve(est)
+
+        first_error: AppError | None = None
+        last_error: AppError | None = None
+        skipped_all = True
+        yielded = False
+
+        try:
+            for candidate in candidates:
+                key = candidate.breaker_key
+                if not self._breaker.allow(key):
+                    last_error = AppError(
+                        ErrorCode.MODEL_UNAVAILABLE,
+                        f"上游 {candidate.provider_id} 暂时不可用（熔断中）",
+                        status_code=503,
+                        details={"provider_id": candidate.provider_id},
+                    )
+                    continue
+                skipped_all = False
+
+                provider = self._provider_for(candidate)
+                self._check_vision(candidate, messages)
+
+                attempts = max(1, settings.model_retry_max_attempts)
+                for attempt in range(attempts):
+                    remaining = self._remaining()
+                    if remaining is not None and remaining < MIN_REMAINING_SECONDS:
+                        raise AppError(
+                            ErrorCode.MODEL_UNAVAILABLE,
+                            "模型请求超出总截止时间",
+                            status_code=504,
+                            details={"model": model},
+                        )
+                    try:
+                        reply = None
+                        async for event in self._attempt(
+                            provider,
+                            candidate,
+                            model=model,
+                            messages=messages,
+                            tools=tools,
+                            remaining=remaining,
+                        ):
+                            if isinstance(event, StreamDone):
+                                reply = event.reply
+                                event = StreamDone(
+                                    reply=dataclasses.replace(
+                                        reply,
+                                        provider_id=candidate.provider_id,
+                                        usage_source=self._usage_source(reply),
+                                    )
+                                )
+                            yielded = True
+                            yield event
+                        self._breaker.record_success(key)
+                        self._settle(reservation_id, reply)
+                        return
+                    except AppError as exc:
+                        if yielded:
+                            # 已经吐过内容：不能重试、不能换上游。
+                            # 也不知道到底用了多少 token，按预留额结算。
+                            self._settle(reservation_id, None)
+                            raise
+                        if not is_retryable(exc):
+                            # 配置错，重试没用——但**换上游**可能有用，
+                            # 所以记下来、继续走候选链。
+                            first_error = first_error or exc
+                            last_error = exc
+                            break
+                        self._breaker.record_failure(key)
+                        first_error = first_error or exc
+                        last_error = exc
+                        if attempt + 1 < attempts:
+                            await asyncio.sleep(_backoff_seconds(attempt, exc))
+                            continue
+                        break
+
+            # 候选链走完：要么全被熔断跳过，要么每条路都失败了。
+            if skipped_all and last_error is not None:
+                self._release(reservation_id)
+                raise last_error
+            error = first_error or last_error
+            self._release(reservation_id)
+            if error is None:
+                raise AppError(
+                    ErrorCode.MODEL_UNAVAILABLE,
+                    "没有可用的模型上游",
+                    status_code=503,
+                )
+            raise error
+        except BaseException:
+            # 客户端断流（GeneratorExit）等异常：预留不能泄漏。
+            if not yielded:
+                self._release(reservation_id)
+            raise
+
+    # ------------------------------------------------------------------
+    # 内部
+    # ------------------------------------------------------------------
+
+    def _remaining(self) -> float | None:
+        if self._deadline_at is None:
+            return None
+        return self._deadline_at - time.monotonic()
+
+    def _candidates(self, model: str) -> tuple[Candidate, ...]:
+        """这次请求的候选链。显式注入的 provider 是唯一候选。"""
+        if self._provider_override is not None:
+            spec = ProviderSpec(id="override", kind="override", legacy=True)
+            return (Candidate(provider_id="override", upstream_model=model, spec=spec),)
+        return self._registry.candidates(model)
+
+    def _provider_for(self, candidate: Candidate) -> ModelProvider:
+        if self._provider_override is not None:
+            return self._provider_override
+        spec = candidate.spec
+        if spec.legacy:
+            # 兼容路径：旧配置合成的上游，provider 由外部注入
+            # （既有测试替换 `agent_runtime.get_model_provider`）。
+            if self._default_provider_factory is not None:
+                return self._default_provider_factory()
+            return get_model_provider()
+        cached = self._providers.get(spec.id)
+        if cached is not None:
+            return cached
+        provider = build_provider(spec)
+        self._providers[spec.id] = provider
+        return provider
+
+    def _check_vision(
+        self, candidate: Candidate, messages: list[dict[str, Any]]
+    ) -> None:
+        """带图片的请求必须落到支持图片的上游。"""
+        if self._provider_override is not None:
+            # 注入的 provider 自己知道怎么处理图片（测试替身），不在这里拦。
+            return
+        if not any(message.get("image_urls") for message in messages):
+            return
+        if candidate.spec.supports_vision:
+            return
+        capability = self._registry.capabilities_for(
+            candidate.upstream_model, candidate.provider_id
+        )
+        if capability is not None and capability.vision and capability.chat_eligible:
+            return
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "当前模型未启用图片输入",
+            status_code=422,
+        )
+
+    async def _attempt(
+        self,
+        provider: ModelProvider,
+        candidate: Candidate,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None,
+        remaining: float | None,
+    ) -> AsyncIterator[StreamEvent]:
+        """一次尝试。**不重试**——重试的判断在调用方那一层。"""
+        stream = provider.stream(
+            model=candidate.upstream_model, messages=messages, tools=tools
+        )
+        if remaining is None:
+            async for event in stream:
+                yield event
+            return
+        try:
+            async with asyncio.timeout(remaining):
+                async for event in stream:
+                    yield event
+        except TimeoutError as exc:
+            raise AppError(
+                ErrorCode.MODEL_PROVIDER_ERROR,
+                "模型服务响应超时，请稍后重试",
+                status_code=504,
+                details={"provider_id": candidate.provider_id},
+            ) from exc
+
+    @staticmethod
+    def _usage_source(reply: ModelReply | None) -> str:
+        """token 的来源：模型上报了才算 reported。"""
+        if reply is None:
+            return "reserved"
+        if reply.prompt_tokens is None or reply.completion_tokens is None:
+            return "reserved"
+        return "reported"
+
+    # -- 配额 ----------------------------------------------------------
+
+    def _reserve(self, est_tokens: int) -> str | None:
+        if self._scope is None:
+            return None
+        try:
+            return reserve(
+                self._scope,
+                est_tokens=est_tokens,
+                run_id=self._run_id,
+                session_factory=self._session_factory,
+            )
+        except AppError:
+            raise
+        except Exception:  # noqa: BLE001 - 配额故障不该让模型调用失败
+            logger.exception("quota reserve failed; continuing without quota")
+            return None
+
+    def _settle(self, reservation_id: str | None, reply: ModelReply | None) -> None:
+        if reservation_id is None:
+            return
+        actual: int | None = None
+        if reply is not None and reply.prompt_tokens is not None and reply.completion_tokens is not None:
+            actual = reply.prompt_tokens + reply.completion_tokens
+        try:
+            settle(reservation_id, actual_tokens=actual, session_factory=self._session_factory)
+        except Exception:  # noqa: BLE001 - 结算失败不能把正常回复变成错误
+            logger.exception("quota settle failed")
+
+    def _release(self, reservation_id: str | None) -> None:
+        if reservation_id is None:
+            return
+        try:
+            release(reservation_id, session_factory=self._session_factory)
+        except Exception:  # noqa: BLE001
+            logger.exception("quota release failed")
