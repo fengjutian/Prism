@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Dropdown, Grid, Menu} from "../shared/ui/kit";
 import {DiceAvatar} from "../shared/ui/DiceAvatar";
+import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
 import {Ellipsis, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
 import type {ReactNode} from "react";
@@ -89,7 +90,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           setActive(agent.id);
           closeMobile();
         }}>
-        <DiceAvatar seed={agent.id} kind="agent" size={29} shape="square"/>
+        <AgentAvatar agent={agent} size={29} shape="square"/>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
       </button>)}
     </section>}

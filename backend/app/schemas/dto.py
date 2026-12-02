@@ -126,6 +126,10 @@ class AgentRead(BaseModel):
     # 资源级授权属性：归属人与自由标签
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)
+    # 自定义头像：没有时前端回退到按 id 生成的 DiceBear 图
+    avatar_sha256: str | None = None
+    avatar_content_type: str | None = None
+    avatar_updated_at: UtcDatetime | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

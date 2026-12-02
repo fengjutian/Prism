@@ -276,6 +276,10 @@ class Settings(BaseSettings):
     audit_anchor_flush_limit: int = 20
     # 备份导入的大小上限（字节），默认 20 MB
     backup_max_bytes: int = 20 * 1024 * 1024
+    # ---- 自定义头像 ----
+    # 单张头像的大小上限（字节）与像素边长上限（防解压炸弹）
+    avatar_max_bytes: int = 256 * 1024
+    avatar_max_dimension: int = 4096
     # 知识库：切块大小、重叠、默认召回条数与单次扫描上限
     knowledge_chunk_size: int = 800
     knowledge_chunk_overlap: int = 100

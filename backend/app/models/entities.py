@@ -55,6 +55,14 @@ class Agent(TenantScoped):
     # 之后只能由平台超管改；labels 是任意字符串键值，交给 ABAC 规则匹配。
     owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    # 自定义头像：文件在 StorageBackend 里，库里只存 key 与内容指纹。
+    # 没有头像时前端回退到按 agent.id 生成的 DiceBear 图。
+    avatar_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    avatar_content_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    avatar_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(

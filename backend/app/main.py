@@ -16,6 +16,9 @@ from app.api.agent_version_routes import router as agent_version_router
 from app.api.approval_flow_routes import router as approval_flow_router
 from app.api.approval_routes import router as approval_router
 from app.api.auth_routes import router as auth_router
+from app.api.avatar_routes import router as avatar_router
+from app.api.avatar_upload import router as avatar_upload_router
+from app.api.avatar_upload import unavailable_router as avatar_upload_unavailable
 from app.api.backup_routes import router as backup_router
 from app.api.channel_admin_routes import router as channel_admin_router
 from app.api.channel_routes import router as channel_router
@@ -269,6 +272,16 @@ else:
         extra={"fields": {"feature": "mcp_market_upload"}},
     )
     app.include_router(mcp_market_upload_unavailable)
+app.include_router(avatar_router)
+# 头像上传依赖 python-multipart：缺失时只降级这个端点
+if importlib.util.find_spec("multipart") is not None:
+    app.include_router(avatar_upload_router)
+else:
+    logger.warning(
+        "python-multipart 未安装：头像上传端点降级为 501（pip install -r requirements.txt 修复）",
+        extra={"fields": {"feature": "avatar_upload"}},
+    )
+    app.include_router(avatar_upload_unavailable)
 app.include_router(usage_router)
 app.include_router(gateway_router)
 app.include_router(git_router)

@@ -75,6 +75,23 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
  return res.json() as Promise<T>;
 }
 
+/** 头像 blob 缓存：key = agentId:sha，sha 变了自然换 URL。 */
+const avatarCache = new Map<string,string>();
+
+async function fetchAgentAvatar(agentId:string, sha:string):Promise<string|null>{
+ const key = `${agentId}:${sha}`;
+ const cached = avatarCache.get(key);
+ if(cached) return cached;
+ const token = tokenStore.get();
+ const res = await fetch(`${getApiBase()}/agents/${encodeURIComponent(agentId)}/avatar`,{
+  headers:token ? {Authorization:`Bearer ${token}`} : {},
+ });
+ if(!res.ok) return null;
+ const url = URL.createObjectURL(await res.blob());
+ avatarCache.set(key,url);
+ return url;
+}
+
 export const api={
  /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
  passwordLogin:(data:{username:string;password:string})=>request<{
@@ -112,6 +129,21 @@ export const api={
  },
  agents:(offset=0,limit=50,ensureDefault=false)=>request<Page<Agent>>(
   `/agents?offset=${offset}&limit=${limit}${ensureDefault?"&ensure_default=true":""}`),
+ /** 自定义头像：返回可直接塞进 <img src> 的 blob URL；没有头像返回 null。 */
+ agentAvatarUrl:(id:string,sha:string)=>fetchAgentAvatar(id,sha),
+ uploadAgentAvatar:async(id:string,file:File)=>{
+  const key = tokenStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${getApiBase()}/agents/${encodeURIComponent(id)}/avatar`,{
+   method:"PUT",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<Agent>;
+ },
+ deleteAgentAvatar:(id:string)=>request<void>(`/agents/${encodeURIComponent(id)}/avatar`,{method:"DELETE"}),
   /** Agent 模板目录：随代码发布的角色定义。 */
   personas:()=>request<PersonaList>("/personas"),
  personaPreview:(code:string)=>
