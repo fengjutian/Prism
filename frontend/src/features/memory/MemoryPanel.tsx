@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Select, Table, Tabs, Tag, Typography} from "antd";
-import {ArrowLeftRight, List, Plus, Save} from "lucide-react";
+import {Button, Card, Empty, Input, Select, Space, Table, Tag, Typography} from "antd";
+import {ArrowLeftRight, Plus, Save} from "lucide-react";
+import {Button as UiButton, Dialog} from "../../shared/ui/controls";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
 import type {Agent,Me,Memory as MemoryRow} from "../../types";
@@ -11,6 +12,7 @@ import {usePreferences} from "../../preferences/Preferences";
 export function MemoryPanel({agents,me,onError,initialFocus}:{
   agents:Agent[];me:Me|null;onError:(err:unknown)=>void;initialFocus:MemoryRow|null;
 }) {
+  const [dialog,setDialog]=useState<"create"|"transfer"|null>(null);
   const {t,language}=usePreferences();
   const [items,setItems]=useState<MemoryRow[]>([]);
   const [content,setContent]=useState("");
@@ -35,6 +37,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
     try{
       await api.createMemory({content:content.trim(),agent_id:scope||undefined});
       setContent("");
+      setDialog(null);
       await reload(query||undefined);
     }catch(err){onError(err);}
     finally{setBusy(false);}
@@ -68,9 +71,14 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
   ];
 
   return <div className="workspace-page">
-    <Tabs defaultActiveKey="list" items={[
-      {key:"list",label:t("长期记忆"),icon:<List className="workspace-tab-icon" aria-hidden="true"/>,
-        children:<Card size="small" title={`${t("长期记忆")} · ${shown.length}`}>
+    <Card size="small" title={`${t("共")} ${shown.length} ${t("条")}`} extra={<Space wrap>
+      {me?.permissions.includes("write:agents")&&<UiButton onClick={()=>setDialog("transfer")}>
+        <ArrowLeftRight className="workspace-tab-icon" aria-hidden="true"/>{t("Agent 记忆迁移")}
+      </UiButton>}
+      <UiButton variant="primary" onClick={()=>setDialog("create")}>
+        <Plus className="workspace-tab-icon" aria-hidden="true"/>{t("记一条")}
+      </UiButton>
+    </Space>}>
           <Input.Search value={query} allowClear aria-label={t("按关键词过滤")}
             style={{width:"min(100%, 360px)",marginBottom:16}}
             placeholder={t("按关键词过滤")}
@@ -80,9 +88,10 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
             loading={loading} pagination={false} scroll={{x:520}}
             rowClassName={(item)=>focused?.id===item.id?"search-match":""}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有记忆。")}/>}}/>
-        </Card>},
-      {key:"create",label:t("记一条"),icon:<Plus className="workspace-tab-icon" aria-hidden="true"/>,
-        children:<Card size="small">
+    </Card>
+    <Dialog open={dialog==="create"} title={t("记一条")} onOpenChange={(open)=>{
+      if(!open&&!busy) setDialog(null);
+    }}>
         <div className="stack">
           <Input.TextArea rows={4} value={content} className="memory-content"
             placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")}
@@ -98,14 +107,10 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
         <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
           {t("运行时按词法相关度自动注入相关条目（最多 5 条）。这是关键词召回，不是语义检索。")}
         </Typography.Paragraph>
-      </Card>},
-      ...(me?.permissions.includes("write:agents") ? [{
-        key:"transfer",label:t("Agent 记忆迁移"),
-        icon:<ArrowLeftRight className="workspace-tab-icon" aria-hidden="true"/>,
-        children:<Card size="small">
+    </Dialog>
+    {me?.permissions.includes("write:agents")&&<Dialog open={dialog==="transfer"}
+      title={t("Agent 记忆迁移")} onOpenChange={(open)=>{ if(!open) setDialog(null); }}>
           <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>
-        </Card>,
-      }] : []),
-    ]}/>
+    </Dialog>}
   </div>;
 }
