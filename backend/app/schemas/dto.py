@@ -1502,6 +1502,12 @@ class McpServerRead(BaseModel):
     timeout_seconds: float = 10.0
     # env（运维用环境变量声明）/ installed（平台超管从市场装进来）
     source: str = "env"
+    # streamable-http 的地址。非平台超管拿到空串——地址里可能带 token。
+    url: str = ""
+    # stdio（本地子进程）/ http（streamable-http）
+    transport: str = "stdio"
+    # 只列请求头**名**，不列值：值属于凭据。
+    header_keys: list[str] = Field(default_factory=list)
 
 
 class McpServerListRead(BaseModel):
@@ -1516,6 +1522,12 @@ class McpMarketEntryRead(BaseModel):
     env_keys: list[str] = Field(default_factory=list)
     timeout_seconds: float = 10.0
     installed: bool = False
+    # streamable-http 的地址。非平台超管拿到空串。
+    url: str = ""
+    # stdio（本地子进程）/ http（streamable-http）
+    transport: str = "stdio"
+    # 只列请求头**名**，不列值。
+    header_keys: list[str] = Field(default_factory=list)
 
 
 class McpMarketRead(BaseModel):

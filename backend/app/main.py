@@ -19,6 +19,7 @@ from app.api.channel_routes import router as channel_router
 from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
 from app.api.gateway_routes import router as gateway_router
+from app.api.git_routes import router as git_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
@@ -28,10 +29,10 @@ from app.api.mcp_routes import router as mcp_router
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.model_routes import router as model_router
+from app.api.persona_routes import router as persona_router
 from app.api.plugin_market_routes import router as plugin_market_router
 from app.api.plugin_market_upload import router as plugin_market_upload_router
 from app.api.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
-from app.api.persona_routes import router as persona_router
 from app.api.preference_routes import router as preference_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
@@ -236,6 +237,7 @@ else:
     app.include_router(mcp_market_upload_unavailable)
 app.include_router(usage_router)
 app.include_router(gateway_router)
+app.include_router(git_router)
 app.include_router(search_router)
 app.include_router(model_router)
 app.include_router(backup_router)

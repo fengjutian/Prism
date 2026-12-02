@@ -1,0 +1,103 @@
+import {beforeEach, describe, expect, it, vi} from "vitest";
+import {api} from "./api";
+
+/**
+ * 这批新增的接口（按人存储 / MCP 双传输 / 市场 zip 上传）前端这一侧全是
+ * 「拼对 URL、带对方法、带对请求体」——拼错了服务端会 404 或 422，
+ * 而界面上的表现只是「点一下没反应」。这里把请求形状钉住。
+ */
+
+const fetchMock=vi.fn();
+
+function jsonResponse(body:unknown,status=200):Response{
+  return {
+    ok:status>=200 && status<300,
+    status,
+    json:async()=>body,
+    text:async()=>JSON.stringify(body),
+  } as unknown as Response;
+}
+
+function lastCall():[string,RequestInit]{
+  const call=fetchMock.mock.calls.at(-1);
+  if(!call) throw new Error("没有发出请求");
+  return [String(call[0]),(call[1]??{}) as RequestInit];
+}
+
+beforeEach(()=>{
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(jsonResponse({}));
+  vi.stubGlobal("fetch",fetchMock);
+  localStorage.clear();
+  localStorage.setItem("agentPlatformApiKey","key-1");
+});
+
+describe("MCP 市场 zip 上传",()=>{
+  it("POST 到 /mcp/market/upload 并带 multipart 表单",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({name:"demo"}));
+    const file=new File(["zip-bytes"],"demo.zip",{type:"application/zip"});
+
+    await api.uploadMcpPackage(file);
+
+    const [url,init]=lastCall();
+    expect(url).toContain("/api/v1/mcp/market/upload");
+    expect(init.method).toBe("POST");
+    // 表单里字段名必须是 "file"——服务端按这个名字收。
+    expect(init.body).toBeInstanceOf(FormData);
+    expect((init.body as FormData).get("file")).toBe(file);
+  });
+
+  it("带上 Authorization 头",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({name:"demo"}));
+    await api.uploadMcpPackage(new File(["x"],"a.zip"));
+    const [,init]=lastCall();
+    expect((init.headers as Record<string,string>).Authorization).toBe("Bearer key-1");
+  });
+
+  it("服务端报错时抛 ApiError 并带上状态码",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({error:{message:"包不合法"}},422));
+    await expect(api.uploadMcpPackage(new File(["x"],"a.zip"))).rejects.toMatchObject({status:422});
+  });
+});
+
+describe("按人存储",()=>{
+  it("GET 当前租户里的人",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse([]));
+    await api.users();
+    const [url,init]=lastCall();
+    expect(url).toContain("/api/v1/users");
+    expect(init.method).toBeUndefined();
+  });
+
+  it("POST 手工建人",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({id:"u1"}));
+    await api.createUser({display_name:"张三"});
+    const [url,init]=lastCall();
+    expect(url).toContain("/api/v1/users");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({display_name:"张三"});
+  });
+
+  it("GET 租户里的人（含每人名下密钥）",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse([]));
+    await api.adminTenantUsers("t1");
+    const [url]=lastCall();
+    expect(url).toContain("/api/v1/admin/tenants/t1/users");
+  });
+
+  it("PATCH 把密钥改绑到人",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({id:"k1"}));
+    await api.rebindApiKeyUser("t1","k1","u1");
+    const [url,init]=lastCall();
+    expect(url).toContain("/api/v1/admin/tenants/t1/api-keys/k1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({user_id:"u1"});
+  });
+
+  it("路径里的标识符要转义",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse([]));
+    await api.adminTenantUsers("a b/c");
+    const [url]=lastCall();
+    expect(url).toContain("/api/v1/admin/tenants/a%20b%2Fc/users");
+  });
+});

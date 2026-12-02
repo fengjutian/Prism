@@ -200,7 +200,7 @@ def instantiate_persona(
     建完存 v1、写审计。超出上限时截断并在响应里说明。
     """
     profile = loader.require_profile(code)
-    agent, truncated, _prompt = creator.instantiate_agent(
+    agent, truncated = creator.instantiate_agent(
         db,
         profile,
         name=payload.name,

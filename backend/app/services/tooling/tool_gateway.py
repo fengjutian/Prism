@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ from app.services.policy import PolicyEngine
 from app.services.secrets import resolve_arguments as resolve_secret_arguments
 from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
 from app.services.teams import member_agent_ids as team_member_ids
+from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
@@ -314,6 +316,19 @@ class ToolGateway:
                     offset=int(arguments.get("offset") or 0),
                     limit=arguments.get("limit"),
                 )
+            elif tool.execution_type == "builtin" and tool.name in SKILL_TOOL_NAMES:
+                # 技能管理工具：要读写 DB，还可能往外网取东西——
+                # 丢线程池跑，别把事件循环堵住。
+                result = await asyncio.to_thread(
+                    run_skill_tool,
+                    self._db,
+                    tool_name,
+                    arguments,
+                    agent_id=agent_id,
+                )
+            elif tool.execution_type == "builtin" and tool.name in GIT_TOOL_NAMES:
+                # git 工具：在本机跑 git 子进程，同样丢线程池。
+                result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
             else:
                 result = await execute_tool(
                     tool,

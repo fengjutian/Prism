@@ -771,9 +771,17 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 全部端点需要 `write:keys`（即仅 admin）。
 
-- `POST /api-keys`：`{ name, role }`，响应里包含 **仅出现一次** 的 `api_key` 明文。
+- `POST /api-keys`：`{ name, role, user_id? }`，响应里包含 **仅出现一次** 的 `api_key` 明文。
+  `user_id` 省略时自动建一个 `api_key:<key_id>` 来源的人并绑定；给了就绑到那个人。
 - `GET /api-keys`：列表（分页），只返回 `key_prefix`，不含明文或哈希。
-- `PATCH /api-keys/{id}`：`{ enabled }`，启停密钥；停用最后一个可用 admin 密钥返回 409。
+- `PATCH /api-keys/{id}`：`{ enabled?, user_id? }`，启停密钥 / 改绑到人；
+  停用最后一个可用 admin 密钥返回 409。改绑后偏好**跟着人走**，不跟着密钥走。
+- `GET /users`：当前租户里的人。`read` 权限。响应
+  `[{ "id", "tenant_id", "subject", "display_name", "auth_source", "created_at", "updated_at" }]`。
+  这是**按人**的视角：同一个人名下的多把密钥在这里只出现一次。
+- `POST /users`：手工建一个人。`write:members` 权限（仅 admin）。body
+  `{ "display_name", "subject? }`，`subject` 省略时自动生成 `local:<uuid>`。
+  之后可以把多把密钥绑到他名下。写审计（`user.create`）。
 
 `/health`、`/docs`、`/openapi.json` 为公开端点。
 
@@ -828,11 +836,13 @@ MCP 服务器有两个来源：`MCP_SERVERS` 环境变量声明的（`source=env
 command / args / env**——一条 `command` 就是一次任意进程启动。
 
 - `GET /mcp/servers`：服务器清单。`read` 权限。响应
-  `{ "servers": [{ "name", "description", "command", "args", "env_keys", "timeout_seconds", "source" }] }`。
-  **只列环境变量的名，不列值**；**命令行只给平台超管看**（其余角色拿到空串，
-  口径与插件目录一致）。
+  `{ "servers": [{ "name", "description", "command", "args", "env_keys", "timeout_seconds", "source", "url", "transport", "header_keys" }] }`。
+  **只列环境变量与请求头的名，不列值**；**命令行与远端地址只给平台超管看**
+  （其余角色拿到空串，口径与插件目录一致）。
+  `transport` 是 `stdio`（本地子进程）或 `http`（streamable-http）；`url` 非空即 http。
 - `GET /mcp/market`：市场条目。`read` 权限。响应
-  `{ "entries": [{ "name", "description", "command", "args", "env_keys", "timeout_seconds", "installed" }] }`。
+  `{ "entries": [{ "name", "description", "command", "args", "env_keys", "timeout_seconds", "installed", "url", "transport", "header_keys" }] }`。
+  与清单接口同口径：命令行与地址对非平台超管是空串。
 - `POST /mcp/servers/{name}/install`：从市场装一个服务器。**仅平台超管**。
   已存在同名返回 409；市场里没有返回 404。写审计（`mcp.server.install`）。
 - `DELETE /mcp/servers/{name}`：从受管目录卸载。**仅平台超管**。
@@ -965,9 +975,12 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 
 ## 偏好设置
 
-个人偏好按「租户 + 身份」存，只影响本人看到的界面。
+个人偏好按「租户 + **人**」存，只影响本人看到的界面。
 
-- `GET /preferences`：读当前身份的偏好。`read` 权限。
+「人」是 `users` 表里的记录，密钥通过 `user_id` 绑定到人——**同一个人用多把密钥
+登录看到的是同一套偏好**。
+
+- `GET /preferences`：读当前**人**的偏好。`read` 权限。
   响应 `{ "preferences": { "<键>": <值> } }`。
 - `PUT /preferences`：整体合并写入。`write:preferences` 权限（**所有角色都有**）。
   body `{ "preferences": { "<键>": <值> } }`；值为 `null` 的键表示删除该偏好。
@@ -989,8 +1002,14 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 - `GET /admin/tenants/{tenant_id}/members`：某租户的成员（跨租户读）。响应
   `[{ "id", "tenant_id", "subject", "role", "created_at" }]`。
 - `GET /admin/tenants/{tenant_id}/api-keys`：某租户的密钥（跨租户读）。响应
-  `[{ "id", "name", "tenant_id", "role", "enabled", "is_platform_admin", "key_prefix", "created_at", "last_used_at" }]`。
+  `[{ "id", "name", "tenant_id", "role", "enabled", "is_platform_admin", "key_prefix", "created_at", "last_used_at", "user" }]`。
+  `user` 是这把密钥绑到的人（`null` 表示还没绑）。
   **只有摘要与前缀，没有明文**（库里只有 SHA-256 摘要）。
+- `GET /admin/tenants/{tenant_id}/users`：某租户里的人及其名下密钥（跨租户读）。响应
+  `[{ "id", "tenant_id", "subject", "display_name", "auth_source", "created_at", "updated_at", "api_keys": [...] }]`。
+- `PATCH /admin/tenants/{tenant_id}/api-keys/{key_id}`：把某把密钥改绑到该租户里的某个人。
+  body `{ "user_id" }`。**只能绑到同一个租户里的人**（跨租户搬数据不允许）。
+  写审计（`apikey.rebind_user`）。改绑后偏好**跟着人走**，不跟着密钥走。
 - `PATCH /admin/tenants/{tenant_id}`：启用/停用租户，body `{ "status": "active" | "disabled" }`。
   停用**当前超管自己所在的租户**返回 409。写审计（`admin.tenant.status_changed`）。
 - `GET /admin/audit-logs`：跨租户审计日志，`limit`（≤200）/ `offset` 分页，时间倒序。
@@ -1086,6 +1105,32 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 `memory`（进程内，单实例）或 `redis`（多副本共享，需 `REDIS_URL`）；
 对外契约（429 + `Retry-After` + 错误码）与后端无关。
 失败的运行同样占用配额，避免靠制造失败绕过限额。
+
+## 代码仓库（git）
+
+**范围由运维划定**：`GIT_REPOSITORY_ROOTS` 是逗号分隔的绝对路径，
+**留空 = 不开放 git 能力**（不注册 `git.*` 工具，下面的接口一律返回 422）。
+范围之外的路径一律拒绝——路径必须是仓库内的相对路径，不接受绝对路径与 `..`。
+
+- `GET /git/repositories`：列出允许操作的仓库，响应 `{ "repositories": [...], "total" }`。
+  每个条目含 id / name / path / is_repo。需要 `read`。
+- `GET /git/status?repo=`：仓库状态。需要 `read`。响应含 branch / upstream /
+  ahead / behind / head / files / file_count / added / removed；
+  同一个文件可能同时有「已暂存」与「未暂存」两条记录。
+- `GET /git/diff?repo=&path=&staged=`：单文件差异，响应 `{ "repo", "path", "diff", "truncated" }`。
+  `staged=true` 看已暂存的改动。需要 `read`。
+- `GET /git/log?repo=&limit=`：提交记录（limit 1–200），响应 `{ "repo", "commits", "total" }`。
+  需要 `read`。
+- `POST /git/stage`：body `{ "repo", "paths": [...] }`，把文件加入暂存区。
+  响应 `{ "repo", "paths" }`。需要 `invoke:tools`。
+- `POST /git/unstage`：body `{ "repo", "paths": [...] }`，把文件移出暂存区（内容不变）。
+  需要 `invoke:tools`。
+- `POST /git/commit`：body `{ "repo", "message", "include_unstaged"? }`，
+  提交暂存区里的内容，响应 `{ "repo", "commit" }`。需要 `invoke:tools`。
+
+写操作要 `invoke:tools`：它们会真的改动别人的仓库，权限档位和「调用工具」一致。
+
+详见 [docs/features/git-integration.md](features/git-integration.md)。
 
 ## 后续版本
 

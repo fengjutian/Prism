@@ -54,8 +54,8 @@ def instantiate_agent(
     skill_names: list[str] | None = None,
     secret_names: list[str] | None = None,
     user_display: str = "User",
-) -> tuple[Agent, bool, str]:
-    """按人设创建一个 Agent，返回 (Agent, 正文是否被截断, 人设正文)。
+) -> tuple[Agent, bool]:
+    """按人设创建一个 Agent，返回 (Agent, 正文是否被截断)。
 
     调用方负责存版本、写审计与提交事务——这里只管建行。
 
@@ -86,4 +86,4 @@ def instantiate_agent(
     )
     db.add(agent)
     db.flush()
-    return agent, truncated, persona_text
+    return agent, truncated

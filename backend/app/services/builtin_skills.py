@@ -32,6 +32,7 @@ from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill
 from app.services.skill_import import parse_skill_markdown
+from app.services.tooling.git_tools import ensure_git_tools
 from app.services.tooling.office_exec import ensure_office_exec_tool, office_exec_enabled
 from app.services.tooling.skill_tools import ensure_skill_tools
 
@@ -47,6 +48,7 @@ SKILL_FILE_NAME = "SKILL.md"
 BUILTIN_REQUIREMENTS: dict[str, str] = {
     "office-documents": "executor_office_image",
     "skill-manager": "skill_manager_tools_enabled",
+    "git": "git_repository_roots",
 }
 
 
@@ -160,6 +162,8 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         # 技能管理工具是执行能力，默认不注册（见 skill_manager_tools_enabled）。
         if settings.skill_manager_tools_enabled:
             ensure_skill_tools(db)
+        # git 工具同样按配置门控：没有划定仓库范围就不注册。
+        ensure_git_tools(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

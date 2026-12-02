@@ -97,6 +97,7 @@
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ✅ 服务器清单（环境变量 + 已安装取并集）+ 本地目录市场 + **zip 包上传** + 安装/卸载（平台超管）+ **stdio / streamable-http 双传输** + 子进程环境隔离 + 连接池配置指纹，见 [mcp-servers.md](mcp-servers.md) |
 | 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)、[executor-network-allowlist.md](executor-network-allowlist.md)、[executor-streaming-logs.md](executor-streaming-logs.md)、[executor-sandbox-backends.md](executor-sandbox-backends.md)） |
 | HITL 人工审批 | `infra/gateway/hitl`（store / coordinator / format）、`agents/security/hitl_session` | ✅（见 [hitl.md](hitl.md)） |
+| Git 仓库操作（状态 / 差异 / 提交 / 暂存） | `infra/git`（target / repo / binary） | ✅（见 [git-integration.md](git-integration.md)；范围由 `git_repository_roots` 划定，留空不开放；不做 push / merge） |
 | 二进制读取守卫、图片工作区中间件 | `middleware/binary_read_guard.py`、`workspace_image.py` | ✅ 字节入口守卫（魔数 + NUL 启发式；文本路径逐字节不变）+ **执行器 stdout/stderr 守卫（严格 UTF-8 校验 + 协议二进制标记位）** + 产物图片回灌给视觉模型，见 [binary-guard.md](binary-guard.md) |
 
 ## 4. 技能
@@ -107,7 +108,7 @@
 | 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | ✅ [技能包（整包资源）安装与卸载 + SkillHub 市场](skill-packages.md) |
 | SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ✅ 见 [skill-packages.md](skill-packages.md) |
 | 演示文稿等成品技能 | `infra/agents/builtin_skills/office-documents` | ✅（见 [office-documents-skill.md](office-documents-skill.md)；`infra/skills/presentation.py` 只是目录展示元数据，不是成品技能） |
-| 技能管理技能（skill-manager） | `infra/agents/builtin_skills/skill-manager` | ❌ |
+| 技能管理技能（skill-manager） | `infra/agents/builtin_skills/skill-manager` | ✅（见 [skill-manager.md](skill-manager.md)；默认停用，需显式启用并放行） |
 
 ## 5. 知识库（RAG 全链路）
 
@@ -216,9 +217,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 39 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件** |
+| ✅ 已有 | 41 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作** |
 | 🟡 部分 | 23 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、前端国际化、聊天斜杠命令、工作区搜索、**专家目录（已有内置模板目录，缺市场发布与默认 Agent）** 等 |
-| ❌ 没有 | 17 | 多渠道网关、连接器市场、bridge、语音/媒体、各类端等 |
+| ❌ 没有 | 16 | 多渠道网关、连接器市场、bridge、语音/媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
@@ -257,6 +258,7 @@
 - 专家目录：已做**内置模板目录**（271 个角色 + 一键创建，见 [agent-templates.md](agent-templates.md)）；
   **市场发布与默认 Agent 不做**（那是内容运营体系，见 §16 第四层）
 - 人设 MBTI：已完成（16 型档案 + 渲染 + 按人设创建 + 测评问卷，见 [persona-mbti.md](persona-mbti.md)）
+- Git 仓库操作：已完成（状态 / 差异 / 提交记录 + 暂存与提交，见 [git-integration.md](git-integration.md)）
 - 服务端 i18n、全局搜索扩展
 - 管理后台、偏好设置、MCP 服务器管理 / 市场已完成（见 [admin-console.md](admin-console.md)、
   [preferences.md](preferences.md)、[mcp-servers.md](mcp-servers.md)）；
@@ -287,6 +289,5 @@
 
 **下一步候选**（按依赖成本排序）：
 
-1. Git 仓库操作（纯本地，中等；见 [git-integration.md](git-integration.md)）
-2. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
-3. 多渠道网关、语音、本地模型（需要外部服务）
+1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
+2. 多渠道网关、语音、本地模型（需要外部服务）

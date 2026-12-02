@@ -102,7 +102,7 @@ export interface SkillPackage {
 
 }
 /** 密钥列表项：明文只在创建响应里出现一次。 */
-export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null }
+export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null; user_id:string|null }
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 
@@ -389,7 +389,19 @@ export interface AdminApiKeyRow {
   id:string; name:string; tenant_id:string; role:string;
   enabled:boolean; is_platform_admin:boolean; key_prefix:string;
   created_at:string; last_used_at:string|null;
+  /** 这把密钥绑到了谁（null = 还没绑）。 */
+  user_id:string|null; user_subject:string|null; user_display_name:string|null;
 }
+
+/** 「人」：偏好这类个人数据归属到人，而不是归属到某把密钥。 */
+export interface UserRow {
+  id:string; tenant_id:string; subject:string; display_name:string;
+  /** oidc / api_key / local */
+  auth_source:string; created_at:string; updated_at:string;
+}
+
+/** 管理员后台：某个租户里的人，以及每人名下的密钥。 */
+export interface AdminUserRow extends UserRow { api_keys:AdminApiKeyRow[] }
 
 /** 管理员后台：平台级概览计数。 */
 export interface AdminOverview {
@@ -424,3 +436,26 @@ export interface McpMarketEntry {
 
 /** MCP 市场清单的响应信封。 */
 export interface McpMarketList { entries:McpMarketEntry[] }
+
+/** git 仓库：平台划定范围内的仓库根。 */
+export interface GitRepository { id:string; name:string; path:string; is_repo:boolean }
+
+/** git 状态里的一个文件改动。 */
+export interface GitFileChange {
+  path:string; status:string; staged:boolean;
+  added:number|null; removed:number|null; orig_path:string|null;
+}
+
+/** git 仓库状态快照。 */
+export interface GitStatus {
+  repo:string; is_repo:boolean; git_available:boolean;
+  branch:string|null; upstream:string|null; ahead:number; behind:number;
+  head:string|null; files:GitFileChange[]; file_count:number;
+  added:number; removed:number;
+}
+
+/** 单个文件的 git 差异。 */
+export interface GitDiff { repo:string; path:string; diff:string; truncated:boolean }
+
+/** 一条 git 提交记录。 */
+export interface GitCommit { hash:string; short:string; author:string; date:string; subject:string }

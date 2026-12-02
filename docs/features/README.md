@@ -52,16 +52,18 @@
 | Agent 模板目录（内置角色库） | ✅ 已实现（271 个角色，中英双份） | [agent-templates.md](agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](skill-manager.md) | 本次改动 |
 | 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](doc-preview.md) | 本次改动 |
+| Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](persona-mbti.md) | `1987cd1` |
+| 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](git-integration.md) | 本次改动 |
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](ai-gateway.md) | 见文档 §7 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | `6c61a3b` |
-| 存储后端抽象 | ✅ 已实现（协议 + local 实现 + 可插拔注册；未接远端后端） | [storage-backends.md](storage-backends.md) | 见文档 §6 |
-| MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + 安装/卸载 + 环境隔离） | [mcp-servers.md](mcp-servers.md) | 见文档 §6 |
+| 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](storage-backends.md) | 见文档 §6 |
+| MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + **zip 包上传** + 安装/卸载 + **stdio / streamable-http 双传输** + 环境隔离） | [mcp-servers.md](mcp-servers.md) | 见文档 §6 |
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](admin-console.md) | 见文档 §6 |
-| 偏好设置（服务端持久化） | ✅ 已实现（含前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |
-| 二进制读取守卫、图片工作区中间件 | ✅ 已实现 | [binary-guard.md](binary-guard.md) | 见文档 §6 |
+| 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |
+| 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](binary-guard.md) | 见文档 §6 |
 | 工作流 DSL 与步骤级续跑 | 🚧 设计稿 | [workflow-dsl.md](workflow-dsl.md) | — |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 
@@ -98,6 +100,8 @@
 | Agent 模板 | 内置角色库（271 个角色）+ 目录浏览 + 按模板一键创建 Agent | `services/agent_templates.py`、`api/agent_template_routes.py`、`app/agent_templates/`、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
+| Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/persona_routes.py`、`frontend/src/features/agents/PersonaPicker.tsx` |
+| 代码仓库 | 状态 / 差异 / 提交记录 + 暂存与提交；范围由 `GIT_REPOSITORY_ROOTS` 划定，留空即不开放 | `services/git/`、`services/tooling/git_tools.py`、`api/git_routes.py`、`frontend/src/features/git/GitPanel.tsx` |
 | 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/knowledge_routes.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/chat_attachments.py`、`api/routes.py` |
 | 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |
@@ -120,11 +124,11 @@
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
 | 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/workflow_routes.py` |
 | 工作流编排 | 六类节点（agent / tool / branch / loop / approval / noop）、节点级 checkpoint 与续跑、条件出边、循环、审批挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
-| 存储后端 | 产物与技能资源落盘收口到 `StorageBackend` 协议后面；本地实现 + 可插拔注册（行为与抽象化前逐字节一致） | `services/storage/`、`services/artifacts.py`、`services/skill_package.py` |
-| MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场、安装/卸载（平台超管）、子进程环境隔离、连接池配置指纹 | `services/mcp_servers.py`、`services/mcp_market.py`、`services/mcp_client.py`、`services/mcp_pool.py`、`api/mcp_routes.py` |
-| 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、审计、租户启停 + 前端控制台页 | `services/admin.py`、`api/admin_routes.py`、`frontend/src/features/admin/AdminPanel.tsx` |
-| 偏好设置 | 个人偏好按「租户 + 身份」存服务端；前端远端同步 + 本地兜底 + 设置页 | `services/preferences.py`、`api/preference_routes.py`、`frontend/src/preferences/Preferences.tsx` |
-| 二进制守卫 / 图片中间件 | 字节入口守卫（魔数 + NUL 启发式，文本路径逐字节不变）；工具产出的图片回灌给视觉模型 | `services/binary_guard.py`、`services/workspace_image.py`、`services/agent_runtime.py` |
+| 存储后端 | 产物与技能资源落盘收口到 `StorageBackend` 协议后面；本地实现 + **WebDAV 远端实现**（本地缓存 materialize）+ 可插拔注册（行为与抽象化前逐字节一致） | `services/storage/`、`services/artifacts.py`、`services/skill_package.py` |
+| MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场 + **zip 包上传**、安装/卸载（平台超管）、**stdio / streamable-http 双传输**、子进程环境隔离、连接池配置指纹 | `services/mcp_servers.py`、`services/mcp_market.py`、`services/mcp_client.py`、`services/mcp_pool.py`、`api/mcp_routes.py`、`api/mcp_market_upload.py` |
+| 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/admin.py`、`api/admin_routes.py`、`frontend/src/features/admin/AdminPanel.tsx` |
+| 偏好设置 | 个人偏好按「租户 + **人**」存服务端；密钥通过 `user_id` 绑定到人，同一个人多把密钥共享偏好；前端远端同步 + 本地兜底 + 设置页 | `services/users.py`、`services/preferences.py`、`api/preference_routes.py`、`frontend/src/preferences/Preferences.tsx` |
+| 二进制守卫 / 图片中间件 | 字节入口守卫（魔数 + NUL 启发式，文本路径逐字节不变）+ **执行器 stdout/stderr 守卫**（严格 UTF-8 校验 + 协议二进制标记位）；工具产出的图片回灌给视觉模型 | `services/binary_guard.py`、`services/executor_client.py`、`services/workspace_image.py`、`services/agent_runtime.py`、`rust-executor/src/` |
 
 ## 待办（按不依赖外部服务优先）
 

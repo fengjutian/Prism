@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Empty, Space, Statistic, Table, Tag, Typography,
+  Alert, Button, Card, Empty, Select, Space, Statistic, Table, Tag, Typography,
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Me} from "../../types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -22,6 +22,7 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   const [selected,setSelected]=useState("");
   const [members,setMembers]=useState<AdminMemberRow[]>([]);
   const [keys,setKeys]=useState<AdminApiKeyRow[]>([]);
+  const [users,setUsers]=useState<AdminUserRow[]>([]);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
 
@@ -37,19 +38,32 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   },[onError]);
 
   const reloadDetail=useCallback(async (tenantId:string)=>{
-    if(!tenantId) { setMembers([]); setKeys([]); return; }
+    if(!tenantId) { setMembers([]); setKeys([]); setUsers([]); return; }
     try {
-      const [memberList,keyList]=await Promise.all([
+      const [memberList,keyList,userList]=await Promise.all([
         api.adminMembers(tenantId),
         api.adminTenantKeys(tenantId),
+        api.adminTenantUsers(tenantId).catch(()=>[] as AdminUserRow[]),
       ]);
       setMembers(memberList);
       setKeys(keyList);
+      setUsers(userList);
     } catch(err) { onError(err); }
   },[onError]);
 
   useEffect(()=>{ void reload(); },[reload]);
   useEffect(()=>{ void reloadDetail(selected); },[selected,reloadDetail]);
+
+  /** 把某把密钥改绑到某个人：偏好跟着人走，不跟着密钥走。 */
+  async function rebind(keyId:string,userId:string) {
+    if(!selected) return;
+    setBusy(true);
+    try {
+      await api.rebindApiKeyUser(selected,keyId,userId);
+      await reloadDetail(selected);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
 
   async function setStatus(tenant:AdminTenantRow,status:"active"|"disabled") {
     setBusy(true);
@@ -101,6 +115,23 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
     {title:t("最近使用"),dataIndex:"last_used_at",key:"last_used_at",width:170,
       render:(value:string|null)=><Typography.Text type="secondary">
         {value?time(value,language):"—"}</Typography.Text>},
+    {title:t("绑定到"),key:"user",width:220,
+      render:(_,item)=><Select size="small" style={{minWidth:200}} value={item.user_id??undefined}
+        placeholder={t("未绑定")}
+        disabled={busy||users.length===0}
+        onChange={(value)=>void rebind(item.id,value)}
+        options={users.map((user)=>({value:user.id,label:user.display_name||user.subject}))}/>},
+  ];
+
+  const userColumns:TableColumnsType<AdminUserRow>=[
+    {title:t("姓名"),dataIndex:"display_name",key:"display_name",
+      render:(value:string,item)=>value||item.subject},
+    {title:t("标识"),dataIndex:"subject",key:"subject",
+      render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
+    {title:t("来源"),dataIndex:"auth_source",key:"auth_source",width:100,
+      render:(value:string)=><Tag>{value}</Tag>},
+    {title:t("密钥"),key:"keys",width:90,
+      render:(_,item)=><Typography.Text type="secondary">{item.api_keys.length}</Typography.Text>},
   ];
 
   if(!isPlatformAdmin) {
@@ -147,9 +178,14 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
               pagination={false} scroll={{x:480}}
               locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={t("这个租户还没有成员。")}/>}}/>
+            <Typography.Title level={5} style={{marginTop:18}}>{t("人")}</Typography.Title>
+            <Table<AdminUserRow> rowKey="id" size="small" columns={userColumns} dataSource={users}
+              pagination={false} scroll={{x:480}}
+              locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t("这个租户还没有人。")}/>}}/>
             <Typography.Title level={5} style={{marginTop:18}}>{t("密钥")}</Typography.Title>
             <Table<AdminApiKeyRow> rowKey="id" size="small" columns={keyColumns} dataSource={keys}
-              pagination={false} scroll={{x:560}}
+              pagination={false} scroll={{x:780}}
               locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={t("这个租户还没有密钥。")}/>}}/>
           </>

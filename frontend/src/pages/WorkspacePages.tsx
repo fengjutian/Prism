@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {useSearchParams} from "react-router-dom";
 import {MemoryPanel} from "../features/memory/MemoryPanel";
 import {ArtifactPanel} from "../features/artifact-center/ArtifactPanel";
+import {GitPanel} from "../features/git/GitPanel";
 import {KnowledgePanel} from "../features/knowledge/KnowledgePanel";
 import type {DocumentFocus} from "../features/knowledge/KnowledgePanel";
 import {SkillsPanel} from "../features/skills/SkillsPanel";
@@ -81,6 +82,12 @@ export function ArtifactsPage() {
   },[focusId,handleError]);
 
   return <ArtifactPanel onError={handleError} initialFocus={focus}/>;
+}
+
+/** 代码仓库：平台划定范围内的仓库操作。没开放 git 能力时面板会说明原因。 */
+export function GitPage() {
+  const handleError=useUi((state)=>state.handle);
+  return <GitPanel onError={handleError}/>;
 }
 
 export function SkillsPage() {

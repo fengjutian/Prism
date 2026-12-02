@@ -344,6 +344,10 @@ async def _execute_executor(
             "stderr": run.stderr,
             "stdout_truncated": run.stdout_truncated,
             "stderr_truncated": run.stderr_truncated,
+            # 该流是不是二进制。为 true 时 stdout/stderr 里**没有原始内容**，
+            # 只有一句固定说明——原始字节不进工具结果，更不进模型上下文。
+            "stdout_binary": run.stdout_binary,
+            "stderr_binary": run.stderr_binary,
             "duration_ms": run.duration_ms,
             "artifacts": artifacts_payload,
         }

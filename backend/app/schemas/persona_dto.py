@@ -1,8 +1,9 @@
 """MBTI 人设相关的 DTO。
 
 **这个文件是独立的**：集成方会把它合并进 `app/schemas/dto.py`，所以这里
-只依赖 pydantic 与 stdlib dataclass，不 import 本项目其它 DTO（避免合并
-时出现循环依赖）。
+不 import 本项目其它 DTO（避免合并时出现循环依赖）。唯一一处项目内依赖是
+`app.core.config.settings`——`dto.py` 本来就 import 了它，合并时不会出现
+重复定义。
 
 数据结构与端点一一对应：
 
@@ -18,7 +19,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, field_validator
+
+from app.core.config import settings
 
 
 def _assume_utc(value: object) -> object:
@@ -129,6 +132,12 @@ class PersonaAgentRead(BaseModel):
     secret_names: list[str]
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+    @computed_field
+    @property
+    def supports_image_input(self) -> bool:
+        """该模型支不支持图片输入（与 `AgentRead` 同源）。"""
+        return settings.supports_image_input(self.model)
 
 
 class PersonaInstantiateRead(BaseModel):

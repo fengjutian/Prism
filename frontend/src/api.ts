@@ -1,4 +1,4 @@
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -220,6 +220,12 @@ export const api={
   return res.json() as Promise<MarketPlugin>;
  },
 
+  /** 当前租户里的人：同一个人名下的多把密钥在这里只出现一次。 */
+  users:()=>request<UserRow[]>("/users"),
+  /** 手工建一个人，之后可以把多把密钥绑到他名下。 */
+  createUser:(data:{display_name:string;subject?:string})=>
+  request<UserRow>("/users",{method:"POST",body:JSON.stringify(data)}),
+
   /** 偏好：按身份存，换设备登录也会跟着走。 */
   preferences:()=>request<PreferenceRead>("/preferences"),
   savePreferences:(preferences:Record<string,unknown>)=>
@@ -234,6 +240,14 @@ export const api={
   request<AdminMemberRow[]>(`/admin/tenants/${encodeURIComponent(tenantId)}/members`),
   adminTenantKeys:(tenantId:string)=>
   request<AdminApiKeyRow[]>(`/admin/tenants/${encodeURIComponent(tenantId)}/api-keys`),
+  /** 某个租户里的人及其名下密钥（按人的视角）。 */
+  adminTenantUsers:(tenantId:string)=>
+  request<AdminUserRow[]>(`/admin/tenants/${encodeURIComponent(tenantId)}/users`),
+  /** 把某把密钥改绑到该租户里的某个人。偏好跟着人走。 */
+  rebindApiKeyUser:(tenantId:string,keyId:string,userId:string)=>
+  request<AdminApiKeyRow>(`/admin/tenants/${encodeURIComponent(tenantId)}/api-keys/${encodeURIComponent(keyId)}`,{
+   method:"PATCH",body:JSON.stringify({user_id:userId}),
+  }),
   setTenantStatus:(tenantId:string,status:"active"|"disabled")=>
   request<AdminTenantRow>(`/admin/tenants/${encodeURIComponent(tenantId)}`,{
    method:"PATCH",body:JSON.stringify({status}),
@@ -393,6 +407,21 @@ export const api={
   const suffix=query.toString();
   return request<Page<Artifact>>(`/artifacts${suffix?`?${suffix}`:""}`);
  },
+
+ /** git：平台划定范围内的仓库操作。没划范围时服务端返回 422。 */
+ gitRepositories:()=>request<{repositories:GitRepository[];total:number}>("/git/repositories"),
+ gitStatus:(repo:string)=>request<GitStatus>(`/git/status?repo=${encodeURIComponent(repo)}`),
+ gitDiff:(repo:string,path:string,staged=false)=>
+  request<GitDiff>(`/git/diff?repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}&staged=${staged}`),
+ gitLog:(repo:string,limit=20)=>
+  request<{repo:string;commits:GitCommit[];total:number}>(`/git/log?repo=${encodeURIComponent(repo)}&limit=${limit}`),
+ gitStage:(repo:string,paths:string[])=>
+  request<{repo:string;paths:string[]}>(`/git/stage`,{method:"POST",body:JSON.stringify({repo,paths})}),
+ gitUnstage:(repo:string,paths:string[])=>
+  request<{repo:string;paths:string[]}>(`/git/unstage`,{method:"POST",body:JSON.stringify({repo,paths})}),
+ gitCommit:(repo:string,message:string,includeUnstaged=false)=>
+  request<{repo:string;commit:string}>(`/git/commit`,{method:"POST",
+   body:JSON.stringify({repo,message,include_unstaged:includeUnstaged})}),
 };
 
 /**
