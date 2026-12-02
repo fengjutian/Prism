@@ -3,6 +3,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.model_capabilities import ModelCapabilities
 
+# system prompt 之外至少要给历史消息留的字符数（上下文预算里剩下的部分）。
+SYSTEM_PROMPT_CONTEXT_RESERVE = 16000
+# system prompt 上限的下限：不管预算多小都不低于这个值——
+# 上限往下掉会让已经存进去的 prompt 变成「改不动的坏数据」。
+SYSTEM_PROMPT_MIN_CHARS = 20000
+
 
 class McpServerConfig(BaseModel):
     """一个 MCP stdio 服务器的启动方式。
@@ -66,7 +72,13 @@ class Settings(BaseSettings):
     model_capabilities: dict[str, ModelCapabilities] = Field(default_factory=dict)
 
     # 单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。
-    context_max_chars: int = 24000
+    # 64000：system prompt 放宽到 48000 之后，得给历史消息留够位置，
+    # 否则 prompt 一写长，历史就被裁没了（裁剪只丢历史，system 永远保留）。
+    context_max_chars: int = 64000
+    # Agent system prompt 的字符上限（可运维配置）。
+    # **运行时动态校验**：DTO、模板截断、前端输入框读的是同一个派生值
+    # （见 Settings.system_prompt_limit），不写死在任何一处。
+    agent_system_prompt_max_chars: int = 48000
     # 模型调用超时（秒）。
     model_timeout_seconds: float = 90.0
     # 一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。
@@ -322,6 +334,21 @@ class Settings(BaseSettings):
             and capability.vision
             and capability.chat_eligible
         )
+
+    @property
+    def system_prompt_limit(self) -> int:
+        """Agent.system_prompt 的实际字符上限。
+
+        上限 = min(显式配置, 上下文预算里能给 prompt 的部分)，
+        但**不低于 SYSTEM_PROMPT_MIN_CHARS**：否则运维把上下文预算调小之后，
+        已经存进去的 prompt 会突然「改不动」（超限的 Agent 连编辑都 422）——
+        那是改配置改出来的坏数据。
+        """
+        room = max(
+            self.context_max_chars - SYSTEM_PROMPT_CONTEXT_RESERVE,
+            SYSTEM_PROMPT_MIN_CHARS,
+        )
+        return min(self.agent_system_prompt_max_chars, room)
 
     @property
     def cors_origin_list(self) -> list[str]:

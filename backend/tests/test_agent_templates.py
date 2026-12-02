@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.core.config import settings
 from app.services import agent_templates
-
 
 # ---------------------------------------------------------------------------
 # 目录内容
@@ -110,12 +110,31 @@ def test_parse_agent_markdown_rejects_broken_files(text):
 # ---------------------------------------------------------------------------
 
 
-def test_long_template_is_truncated_to_the_prompt_limit():
+def test_long_template_is_truncated_to_the_prompt_limit(monkeypatch):
+    """上限是**当前配置**算出来的，不是写死的常量。"""
+    monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 1000)
     body = "字" * 30_000
     prompt, truncated = agent_templates.truncate_prompt(body)
     assert truncated is True
-    assert len(prompt) <= agent_templates.MAX_SYSTEM_PROMPT_CHARS
+    assert len(prompt) <= 1000
     assert "已截断" in prompt
+
+
+def test_no_template_is_truncated_at_the_default_limit():
+    """默认上限下不该有模板需要截断。
+
+    放宽上限就是为了让这批角色模板原样落地；哪天又出现超长的正文，
+    这条测试会红——那时该调上限，而不是默默丢内容。
+    """
+    catalog = agent_templates.load_catalog()
+    limit = agent_templates.system_prompt_limit()
+    oversized = [
+        f"{slug}/{locale}"
+        for slug, per_locale in catalog.templates.items()
+        for locale, item in per_locale.items()
+        if len(item.content) > limit
+    ]
+    assert oversized == []
 
 
 def test_short_template_is_kept_verbatim():
@@ -200,13 +219,13 @@ def test_instantiate_can_override_name_and_model(client):
     assert agent["model"] == "some-model"
 
 
-def test_instantiate_reports_truncation(client):
+def test_instantiate_reports_truncation(client, monkeypatch):
     """正文超上限的模板要截断，并在响应里说明——不能悄悄丢内容。"""
+    # 默认上限下这批模板都装得下；调小上限才能走到截断那条路径。
+    monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 1000)
     catalog = agent_templates.load_catalog()
     oversized = next(
-        item
-        for item in catalog.list_templates(locale="en")
-        if len(item.content) > agent_templates.MAX_SYSTEM_PROMPT_CHARS
+        item for item in catalog.list_templates(locale="en") if len(item.content) > 1000
     )
     response = client.post(
         f"/api/v1/agent-templates/{oversized.slug}/instantiate", json={"locale": "en"}
@@ -214,7 +233,9 @@ def test_instantiate_reports_truncation(client):
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["truncated"] is True
-    assert len(body["agent"]["system_prompt"]) <= agent_templates.MAX_SYSTEM_PROMPT_CHARS
+    assert len(body["agent"]["system_prompt"]) <= 1000
+    # 响应里带上这次用的上限：界面把「截断到多少字符」直接说清楚。
+    assert body["system_prompt_max_chars"] == 1000
 
 
 def test_instantiate_is_audited(client):

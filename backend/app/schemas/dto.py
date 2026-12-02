@@ -1,7 +1,15 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from app.core.config import settings
 
@@ -42,10 +50,29 @@ class ErrorEnvelope(BaseModel):
     error: ErrorDetail
 
 
+def _check_system_prompt(value: str | None) -> str | None:
+    """按运行时上限校验 system prompt 的长度。
+
+    上限不是写死的常量：`settings.system_prompt_limit` 由配置与上下文预算派生，
+    运维改配置就生效。静态 `max_length` 会把上限冻在代码里，
+    也会让 OpenAPI 文档写着 20000 而实际允许 48000。
+
+    None 放行：`AgentUpdate.system_prompt` 可空，显式传 null 由该模型自己的
+    校验拒绝（422）。在这里撞 `len(None)` 会变成 500。
+    """
+    if value is None:
+        return value
+    limit = settings.system_prompt_limit
+    if len(value) > limit:
+        raise ValueError(f"系统提示词超过上限（{limit} 字符），当前 {len(value)} 字符")
+    return value
+
+
 class AgentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
-    system_prompt: str = Field(default="You are a helpful assistant.", max_length=20000)
+    # 上限走运行时校验（见 _check_system_prompt），不在字段上写死。
+    system_prompt: str = Field(default="You are a helpful assistant.")
     # 省略时使用 settings.model_name，避免模型名在多处硬编码。
     model: str | None = Field(default=None, max_length=120)
     # 引用的技能名，必须已存在
@@ -53,14 +80,19 @@ class AgentCreate(BaseModel):
     # 允许引用的 secret 名；必须是已存在的 secret
     secret_names: list[str] = Field(default_factory=list, max_length=20)
 
+    _check_prompt = field_validator("system_prompt")(_check_system_prompt)
+
 
 class AgentUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
-    system_prompt: str | None = Field(default=None, max_length=20000)
+    # 上限走运行时校验（见 _check_system_prompt），不在字段上写死。
+    system_prompt: str | None = Field(default=None)
     model: str | None = Field(default=None, max_length=120)
     skill_names: list[str] | None = Field(default=None, max_length=20)
     secret_names: list[str] | None = Field(default=None, max_length=20)
+
+    _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self) -> "AgentUpdate":
@@ -142,6 +174,8 @@ class AgentTemplateInstantiateRead(BaseModel):
 
     agent: AgentRead
     truncated: bool = False
+    # 这次用的上限值：界面把「截断到多少字符」直接说清楚。
+    system_prompt_max_chars: int = Field(default_factory=lambda: settings.system_prompt_limit)
 
 
 class AgentVersionCreate(BaseModel):
@@ -946,6 +980,9 @@ class MeRead(BaseModel):
     auth_method: str = "api_key"
     # 平台超管：装插件（= 把可执行代码放到服务端）这类操作只给它。
     platform_admin: bool = False
+    # system prompt 的字符上限：前端输入框按它设 maxLength，
+    # 免得用户能写进去却存不回来（存不回来的提示比写不进去更让人火大）。
+    system_prompt_max_chars: int = Field(default_factory=lambda: settings.system_prompt_limit)
 
 
 # ---------------------------------------------------------------------------

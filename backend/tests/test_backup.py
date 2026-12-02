@@ -167,6 +167,25 @@ def test_import_skips_duplicate_names(client, agent):
     assert result["created"]["agents"] == 1
 
 
+def test_import_skips_agents_with_oversized_prompts(client, agent, monkeypatch):
+    """超限的 Agent 不导进来——导进来也是「改不动」的坏数据。
+
+    编辑接口按同一个上限校验，超限的 Agent 连改名都改不了。
+    """
+    monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 100)
+    payload = _export(client)
+    agents = payload["data"]["agents"]
+    assert agents
+    for item in agents:
+        item["system_prompt"] = "x" * 200
+
+    response = _import(client, payload)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["skipped"]["agents"] == len(agents)
+    assert body["created"].get("agents", 0) == 0
+
+
 def test_import_recomputes_cron_schedule(client, agent):
     _seed(client, agent)
     payload = _export(client)

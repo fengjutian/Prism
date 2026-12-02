@@ -21,7 +21,9 @@ export interface AgentTemplateList {
 export interface AgentTemplateDetail extends AgentTemplate { content:string; locale:string }
 
 /** 从模板创建的结果。truncated 表示模板正文超出 system prompt 上限被截断。 */
-export interface AgentTemplateInstantiateResult { agent:Agent; truncated:boolean }
+export interface AgentTemplateInstantiateResult { agent:Agent; truncated:boolean;
+  /** 这次用的上限值：界面把「截断到多少字符」直接说清楚。 */
+  system_prompt_max_chars?:number }
 
 /**
  * Agent 的一次配置快照。
@@ -99,7 +101,10 @@ export interface Team {
 }
 
 /** 当前身份：用于决定界面显示哪些操作（真正的校验仍在服务端）。 */
-export interface Me { key_id:string; name:string; role:string; permissions:string[]; platform_admin?:boolean }
+export interface Me { key_id:string; name:string; role:string; permissions:string[]; platform_admin?:boolean;
+  /** system prompt 的字符上限：输入框按它设 maxLength。
+   * **由服务端下发**，前端不写死——写死就会和运维改配置后的真实上限对不上。 */
+  system_prompt_max_chars?:number }
 
 export interface Tool {
  id:string; name:string; description:string;

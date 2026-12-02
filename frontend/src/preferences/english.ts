@@ -479,5 +479,7 @@ export const english = new Map<string,string>([
   ["Agent 名称（默认用模板名）","Agent name (defaults to the template name)"],
   ["创建","Create"],
   ["已按模板创建 Agent。","Agent created from the template."],
-  ["模板正文过长，已截断到 20000 字符。","The template body was too long and has been truncated to 20,000 characters."],
+  ["模板正文过长，已截断到 {0} 字符。","The template body was too long and has been truncated to {0} characters."],
+  ["模板正文过长，已按上限截断。","The template body was too long and has been truncated to the limit."],
+  ["上限 {0} 字符。","Limit: {0} characters."],
 ]);

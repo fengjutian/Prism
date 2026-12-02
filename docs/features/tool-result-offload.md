@@ -7,10 +7,10 @@
 ## 1. 问题
 
 工具返回结果的全部内容会被塞进模型上下文，而上下文预算只有
-`CONTEXT_MAX_CHARS=24000`（`backend/app/core/config.py`）。
+`CONTEXT_MAX_CHARS=64000`（`backend/app/core/config.py`）。
 
-以 Octop 实测的场景为例：一个搜索类工具返回 22.5 KB JSON，占掉 24000 字符预算的
-**94%**。本项目里这会立刻触发三个后果：
+以 Octop 实测的场景为例：一个搜索类工具返回 22.5 KB JSON，占掉 64000 字符预算的
+**35%**——一次搜索就吃掉三分之一。本项目里这会立刻触发三个后果：
 
 1. `build_messages`（`backend/app/services/context.py`）按**整条消息**丢弃历史，
    一条大结果会把前面所有对话挤出去，用户会感觉"Agent 失忆了"；

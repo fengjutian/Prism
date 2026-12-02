@@ -94,13 +94,19 @@ Octop 的 `SubagentCatalog` 是给 `spawn_subagent` 用的**运行时目录**：
 代价是多了一步「创建」：Octop 那边可以随时按 slug 派活，我们得先把它变成 Agent。
 对这个平台来说这笔交换划算——我们没有「运行时目录」的概念，引入它反而要多一套生命周期。
 
-## 超长正文会被截断
+## 超长正文会被截断（但现在走不到这条路）
 
-`Agent.system_prompt` 的上限是 20000 字符（DTO 与前端一致）。489 个模板里有 **47 个**正文超限
-（最长 34480 字符）。超限的**截断到 20000 并在响应里说明**（`truncated: true`，界面弹提示）。
+`Agent.system_prompt` 的上限**不写死**：`settings.system_prompt_limit` 由
+`AGENT_SYSTEM_PROMPT_MAX_CHARS`（默认 48000）与上下文预算派生，DTO 校验、
+模板截断、前端输入框读的是同一个值。
 
-不截断不行：system prompt 超限的 Agent 创建出来之后**连编辑都会 422**
-（前端输入框和 PATCH 的 DTO 都是 20000 上限）——那是个连修都修不了的坏数据。
+上限从 20000 放宽到 48000 之后，**这批模板一个都不需要截断**（最长 34480 字符）——
+截断机制保留作兜底，不是常规路径。
+
+为什么还要留着兜底：system prompt 超限的 Agent 创建出来之后**连编辑都会 422**
+（前端输入框和 PATCH 的 DTO 是同一个上限）——那是个连修都修不了的坏数据。
+所以真截断时必须在响应里说明（`truncated: true` + `system_prompt_max_chars`），
+不能悄悄丢内容。
 
 ## 边界（不做什么）
 
@@ -115,11 +121,11 @@ Octop 的 `SubagentCatalog` 是给 `spawn_subagent` 用的**运行时目录**：
 
 ## 验证
 
-- `backend/tests/test_agent_templates.py`：23 条，覆盖
+- `backend/tests/test_agent_templates.py`：24 条，覆盖
   目录加载（271 个 slug / 中文 271 / 英文 217）、语言不回落、中英 slug 配对、
   分类元数据与磁盘目录一致、文件头解析（坏文件显式报错）、截断策略、
   列表与筛选接口、详情接口、创建 Agent（落库 + 存 v1 + 写审计 + 权限）、
-  超限截断的显式上报。
+  超限截断的显式上报、默认上限下**没有模板需要截断**。
 - 模板库自带的一致性检查也在同一文件里：每个模板都有名字、简介和正文，
   磁盘上的分类目录必须在 `divisions.json` 里有名字。
 

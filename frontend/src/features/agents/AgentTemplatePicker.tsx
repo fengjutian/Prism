@@ -63,7 +63,11 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
         locale,name:name.trim()||undefined,
       });
       if(result.truncated){
-        message.warning(t("模板正文过长，已截断到 20000 字符。"));
+        // 上限由服务端给（这次截断到多少，直接说清楚），不在前端写死。
+        const limit=result.system_prompt_max_chars;
+        message.warning(limit
+          ? t("模板正文过长，已截断到 {0} 字符。", String(limit))
+          : t("模板正文过长，已按上限截断。"));
       } else {
         message.success(t("已按模板创建 Agent。"));
       }

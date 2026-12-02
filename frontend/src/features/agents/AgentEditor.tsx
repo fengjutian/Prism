@@ -3,6 +3,7 @@ import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Form, Input, L
 import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
 
 interface Values {
   name:string;
@@ -22,6 +23,9 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
 }) {
   const {t}=usePreferences();
   const {message}=App.useApp();
+  // system prompt 的上限由服务端下发（/api/v1/me）。前端不写死：
+  // 写死就会比服务端宽（存不回来）或比服务端严（白白少写）。
+  const promptLimit=useAuth((state)=>state.me)?.system_prompt_max_chars;
   const [form]=Form.useForm<Values>();
   const [saving,setSaving]=useState(false);
   const [models,setModels]=useState<string[]>([]);
@@ -246,8 +250,9 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
         rules={[{required:true,message:t("请填写系统提示词")}]}
         extra={<Typography.Text type="secondary">
           {t("技能指令会在运行时追加到系统提示词后面，这里只写基础人设与规则。")}
+          {promptLimit ? ` ${t("上限 {0} 字符。", String(promptLimit))}` : ""}
         </Typography.Text>}>
-        <Input.TextArea rows={12} maxLength={20000} showCount/>
+        <Input.TextArea rows={12} maxLength={promptLimit} showCount/>
       </Form.Item>
     </Form>
 

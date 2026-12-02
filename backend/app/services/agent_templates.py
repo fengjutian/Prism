@@ -52,10 +52,15 @@ LIBRARY_ROOT = TEMPLATES_ROOT / "library"
 SUPPORTED_LOCALES = ("zh", "en")
 DEFAULT_LOCALE = "zh"
 
-# Agent.system_prompt 的上限（DTO 与前端一致）。超出的模板正文会被截断：
-# 超限的 Agent 创建出来连编辑都会 422，那比少几段清单糟糕得多。
-MAX_SYSTEM_PROMPT_CHARS = 20_000
+# Agent.system_prompt 的上限**不在这里写死**：由配置与上下文预算派生
+# （见 settings.system_prompt_limit），DTO 校验、界面输入框读的是同一个值。
+# 写死的常量会让运维改配置不生效，也和真正的校验对不上。
 TRUNCATION_MARKER = "\n…（模板正文过长，已截断）\n"
+
+
+def system_prompt_limit() -> int:
+    """system prompt 的实际上限（与 DTO 校验、界面上限同源）。"""
+    return settings.system_prompt_limit
 
 _CLOSING_FENCE = re.compile(r"^---[ \t]*$", re.MULTILINE)
 _MAX_HEADER_CHARS = 4096
@@ -175,7 +180,10 @@ def _read_divisions(locale_root: Path) -> list[Division]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        logger.warning("divisions.json 解析失败，已跳过", extra={"fields": {"path": str(path)}})
+        logger.warning(
+            "divisions.json 解析失败，已跳过",
+            extra={"fields": {"path": str(path), "reason": str(exc)}},
+        )
         return []
     raw = data.get("divisions") if isinstance(data, dict) else None
     if not isinstance(raw, dict):
@@ -279,9 +287,10 @@ def refresh_catalog() -> AgentCatalog:
 
 def truncate_prompt(content: str) -> tuple[str, bool]:
     """把模板正文截到 system prompt 上限，返回 (正文, 是否被截断)。"""
-    if len(content) <= MAX_SYSTEM_PROMPT_CHARS:
+    limit = system_prompt_limit()
+    if len(content) <= limit:
         return content, False
-    keep = MAX_SYSTEM_PROMPT_CHARS - len(TRUNCATION_MARKER)
+    keep = limit - len(TRUNCATION_MARKER)
     return content[:keep] + TRUNCATION_MARKER, True
 
 

@@ -139,4 +139,8 @@ def instantiate_agent_template(
     )
     db.commit()
     db.refresh(agent)
-    return AgentTemplateInstantiateRead(agent=agent, truncated=truncated)
+    return AgentTemplateInstantiateRead(
+        agent=agent,
+        truncated=truncated,
+        system_prompt_max_chars=agent_templates.system_prompt_limit(),
+    )

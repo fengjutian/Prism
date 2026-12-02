@@ -27,6 +27,37 @@ def test_create_agent_rejects_invalid_name(client, name):
     assert client.post("/api/v1/agents", json={"name": name}).status_code == 422
 
 
+def test_system_prompt_limit_is_enforced(client, monkeypatch):
+    """上限是运行时算出来的（配置 + 上下文预算派生），不是写死的 20000。"""
+    monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 1000)
+    ok = client.post(
+        "/api/v1/agents", json={"name": "a", "system_prompt": "x" * 1000}
+    )
+    assert ok.status_code == 201, ok.text
+    too_long = client.post(
+        "/api/v1/agents", json={"name": "a", "system_prompt": "x" * 1001}
+    )
+    assert too_long.status_code == 422
+    assert too_long.json()["error"]["code"] == "validation_error"
+
+
+def test_system_prompt_limit_never_drops_below_the_floor(monkeypatch):
+    """运维把上下文预算调小之后，上限也不掉到 20000 以下。
+
+    否则已经存进去的 prompt 会突然「改不动」（超限的 Agent 连编辑都 422）——
+    那是改配置改出来的坏数据。
+    """
+    monkeypatch.setattr(settings, "context_max_chars", 24000)
+    monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 48000)
+    assert settings.system_prompt_limit == 20000
+
+
+def test_me_reports_the_system_prompt_limit(client):
+    """前端输入框按这个值设 maxLength，所以它必须跟着配置走。"""
+    body = client.get("/api/v1/me").json()
+    assert body["system_prompt_max_chars"] == settings.system_prompt_limit
+
+
 def test_get_agent(client, agent):
     response = client.get(f"/api/v1/agents/{agent['id']}")
     assert response.status_code == 200

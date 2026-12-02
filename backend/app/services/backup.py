@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import (
@@ -266,11 +267,29 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         created["skills"] += 1
 
     # ---- Agent ----
+    prompt_limit = settings.system_prompt_limit
     for item in _require_list(data, "agents"):
+        prompt = str(item.get("system_prompt") or "You are a helpful assistant.")
+        if len(prompt) > prompt_limit:
+            # 超限的 Agent 不导进来：导进来也是「改不动」的坏数据
+            # （编辑接口按同一个上限校验，超限的 Agent 连改名都改不了）。
+            # 它的策略规则、会话与消息会跟着被跳过——级联跳过是既有机制。
+            logger.warning(
+                "备份里的 Agent 系统提示词超限，已跳过",
+                extra={
+                    "fields": {
+                        "name": str(item.get("name") or ""),
+                        "chars": len(prompt),
+                        "limit": prompt_limit,
+                    }
+                },
+            )
+            skipped["agents"] += 1
+            continue
         agent = Agent(
             name=str(item.get("name") or "imported agent")[:120],
             description=item.get("description"),
-            system_prompt=str(item.get("system_prompt") or "You are a helpful assistant."),
+            system_prompt=prompt,
             model=str(item.get("model") or "gpt-4o-mini"),
             skill_names=[
                 str(name) for name in (item.get("skill_names") or []) if str(name) in existing_skills

@@ -6,7 +6,7 @@
 
 ## 1. 要解决什么
 
-`CONTEXT_MAX_CHARS`（默认 24000）只管**初始装载**：历史装不下时按预算装，装不下的旧消息丢掉。
+`CONTEXT_MAX_CHARS`（默认 64000）只管**初始装载**：历史装不下时按预算装，装不下的旧消息丢掉。
 
 但工具循环里新产生的消息**从来不受这个预算约束**：
 
@@ -73,7 +73,7 @@ backend/app/services/agent_runtime.py:541   AgentRuntime._context_breakdown(stat
 
 | 配置 | 默认 | 作用 |
 |---|---|---|
-| `CONTEXT_MAX_CHARS` | 24000 | 请求的字符预算 |
+| `CONTEXT_MAX_CHARS` | 64000 | 请求的字符预算 |
 | `CONTEXT_TOOL_LOOP_TRIM_ENABLED` | `true` | 关掉则保持旧行为（可能超预算） |
 
 ## 6. 实现位置

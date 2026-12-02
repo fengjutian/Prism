@@ -91,6 +91,7 @@ Authorization: Bearer oak_xxxxxxxx
   **不含 API Key、运行记录与审计**（审计是哈希链，迁移会破坏自洽性）。
 - `POST /backup/import`：导入备份，JSON 请求体，**merge 语义**——新建实体、分配新 id、
   重映射关联；同名技能/工具跳过并计入 `skipped`；定时任务排期按导入时间重算。
+  系统提示词超出当前上限的 Agent 同样跳过（导进来就是改不动的坏数据）。
   超过 `BACKUP_MAX_BYTES`（默认 20 MB）返回 413，格式或版本不符返回 422。
 
 两个端点都要求 `write:agents`。
@@ -259,6 +260,9 @@ Authorization: Bearer oak_xxxxxxxx
 
 - `POST /agents`：创建 Agent，body 包含 name、description、system_prompt、model。
   省略 `model` 时取 `MODEL_NAME` 配置。
+  `system_prompt` 的上限**不是写死的常量**：取 `settings.system_prompt_limit`，
+  也就是 `AGENT_SYSTEM_PROMPT_MAX_CHARS`（默认 48000）与上下文预算派生的较小值。
+  超限返回 422。
 - `GET /agents`：Agent 列表（分页）。
 - `GET /agents/{agent_id}`：Agent 详情。
 - `PATCH /agents/{agent_id}`：更新 Agent。
@@ -298,6 +302,27 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 运行时分流按 `conversation_id` 的稳定哈希：同一会话永远命中同一条发布。
 `runs.release_id` 与 `run.started` 事件记录实际生效的发布。
 发布快照在发布时刻固化，之后改 Agent 不影响线上；Secret 授权不在快照里。
+
+### Agent 模板
+
+内置角色库（随代码发布，非租户数据）。模板正文就是 Agent 的 system prompt。
+
+- `GET /agent-templates?locale=zh&division=&q=`：模板列表 + 分类元数据。
+  `locale` 取 `zh` / `en`；**没有对应语言的角色不回落**。
+  列表项不含正文。
+- `GET /agent-templates/{slug}?locale=zh`：模板详情（含正文，用于预览）；
+  不存在返回 **404**。
+- `POST /agent-templates/{slug}/instantiate`：按模板创建 Agent，body
+  `{ "locale"?, "name"?, "description"?, "model"?, "skill_names"?, "secret_names"? }`。
+  需要 `write:agents`。返回
+  `{ "agent": {...}, "truncated": bool, "system_prompt_max_chars": int }`——
+  `truncated` 表示模板正文超出 `system_prompt` 上限被截断，
+  `system_prompt_max_chars` 是这次用的上限值（界面把它直接说清楚）。
+
+创建走的是**普通 Agent 的创建路径**：存 v1、写审计（`agent.create`，detail 里带 `template`）。
+引用不存在的技能或 secret 返回 422。
+
+详见 [features/agent-templates.md](features/agent-templates.md)。
 
 ### Secret
 
@@ -943,6 +968,8 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 ## 运行记录与限额
 
 - `GET /me`：当前身份（`key_id`、`name`、`role`、`permissions`），供前端决定显示哪些操作。
+  另外带 `system_prompt_max_chars`——系统提示词的字符上限。
+  前端输入框按它设 `maxLength`，免得出现「能写进去却存不回来」。
 - `GET /runs`：运行列表（分页），可按 `agent_id`、`conversation_id`、`status` 过滤。
 - `GET /runs/{run_id}`：单次运行详情。
 - `GET /runs/{run_id}/events`：事件流（按 `seq` 升序）。
