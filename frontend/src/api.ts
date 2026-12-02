@@ -1,4 +1,4 @@
-import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -73,6 +73,28 @@ export const api={
  importSkill:(markdown:string)=>request<Skill>("/skills/import",{
   method:"POST",body:JSON.stringify({markdown}),
  }),
+ /** SkillHub：技能包（SKILL.md + 资源文件）的本地目录市场。 */
+ skillHub:(query?:string)=>
+  request<Page<SkillHubEntry>>(`/skill-hub${query?`?q=${encodeURIComponent(query)}`:""}`),
+ installSkillPackage:(entryId:string)=>
+  request<SkillPackage>(`/skill-hub/${encodeURIComponent(entryId)}/install`,{method:"POST"}),
+ deleteSkillHubEntry:(entryId:string)=>
+  request<void>(`/skill-hub/${encodeURIComponent(entryId)}`,{method:"DELETE"}),
+ skillPackages:()=>request<Page<SkillPackage>>("/skill-packages"),
+ uninstallSkillPackage:(name:string)=>
+  request<void>(`/skill-packages/${encodeURIComponent(name)}`,{method:"DELETE"}),
+ uploadSkillPackage:async(file:File)=>{
+  const key = keyStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${BASE}/skill-hub/upload`,{
+   method:"POST",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<SkillHubEntry>;
+ },
  agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
  createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model"> & {skill_names?:string[];secret_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
  updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];secret_names?:string[]})=>
@@ -158,6 +180,25 @@ export const api={
  plugins:()=>request<Plugin[]>("/tools/plugins"),
  registerPlugin:(name:string)=>
   request<Tool>(`/tools/plugins/${encodeURIComponent(name)}/register`,{method:"POST"}),
+ /** 插件市场：浏览是只读的，安装/上传只有平台超管能做。 */
+ marketPlugins:(query?:string)=>
+  request<MarketPlugin[]>(`/tools/plugins/market${query?`?q=${encodeURIComponent(query)}`:""}`),
+ installMarketPlugin:(id:string)=>
+  request<MarketPlugin>(`/tools/plugins/market/${encodeURIComponent(id)}/install`,{method:"POST"}),
+ uninstallMarketPlugin:(id:string)=>
+  request<void>(`/tools/plugins/market/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ uploadMarketPackage:async(file:File)=>{
+  const key = keyStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${BASE}/tools/plugins/market/upload`,{
+   method:"POST",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<MarketPlugin>;
+ },
 
  policyRules:(agentId:string)=>request<Page<PolicyRule>>(`/policy-rules?agent_id=${encodeURIComponent(agentId)}`),
  createPolicyRule:(data:{agent_id:string|null;tool_name:string;effect:"allow"|"deny";priority?:number})=>

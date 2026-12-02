@@ -1,12 +1,12 @@
 import {useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Empty, Select, Switch, Table, Tag, Typography, Upload,
+  Alert, Button, Card, Empty, Input, List, Select, Space, Switch, Table, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType, UploadProps} from "antd";
 import {UploadOutlined} from "@ant-design/icons";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import type {Agent,Page,Skill} from "../../types";
+import type {Agent,Page,Skill,SkillHubEntry,SkillPackage} from "../../types";
 import {SkillBindings} from "./SkillBindings";
 import "./skills.css";
 
@@ -29,6 +29,10 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   const [busy,setBusy]=useState(false);
   const [imported,setImported]=useState<Skill|null>(null);
   const [skills,setSkills]=useState<Skill[]>([]);
+  const [hub,setHub]=useState<SkillHubEntry[]>([]);
+  const [packages,setPackages]=useState<SkillPackage[]>([]);
+  const [hubQuery,setHubQuery]=useState("");
+  const [hubLoading,setHubLoading]=useState(false);
   const [agents,setAgents]=useState<Agent[]>([]);
   const [agentId,setAgentId]=useState("");
   const [loading,setLoading]=useState(true);
@@ -48,6 +52,11 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   function updateAgent(updated:Agent) {
     setAgents(current=>current.map(agent=>agent.id===updated.id ? updated : agent));
     onAgentUpdated(updated);
+  }
+
+  async function refreshSkills() {
+    const loaded=await loadAll(api.skills);
+    setSkills(loaded);
   }
 
   async function toggle(skill:Skill) {
@@ -81,6 +90,42 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
     } finally {
       setBusy(false);
     }
+  }
+
+  async function loadHub(query?:string) {
+    setHubLoading(true);
+    try {
+      const page=await api.skillHub(query);
+      setHub(page.items);
+    } catch(error) { onError(error); }
+    finally { setHubLoading(false); }
+  }
+
+  async function loadPackages() {
+    try {
+      const page=await api.skillPackages();
+      setPackages(page.items);
+    } catch(error) { onError(error); }
+  }
+
+  async function installHub(entry:SkillHubEntry) {
+    if(!canManage||busy) return;
+    setBusy(true);
+    try {
+      await api.installSkillPackage(entry.id);
+      await Promise.all([loadHub(hubQuery||undefined),loadPackages(),refreshSkills()]);
+    } catch(error) { onError(error); }
+    finally { setBusy(false); }
+  }
+
+  async function uninstallPackage(name:string) {
+    if(!canManage||busy) return;
+    setBusy(true);
+    try {
+      await api.uninstallSkillPackage(name);
+      await Promise.all([loadHub(hubQuery||undefined),loadPackages(),refreshSkills()]);
+    } catch(error) { onError(error); }
+    finally { setBusy(false); }
   }
 
   const uploadProps:UploadProps={
@@ -133,6 +178,51 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
       <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={skills}
         loading={loading} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
+    </Card>
+
+    <Card size="small" title={t("SkillHub 技能市场")}
+      extra={<Typography.Text type="secondary">{t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}</Typography.Text>}>
+      <Space style={{marginBottom:10}} wrap>
+        <Input size="small" style={{width:240}} allowClear
+          placeholder={t("搜索技能包")} value={hubQuery}
+          onChange={(event)=>setHubQuery(event.target.value)}
+          onPressEnter={()=>void loadHub(hubQuery||undefined)}/>
+        <Button size="small" loading={hubLoading}
+          onClick={()=>void loadHub(hubQuery||undefined)}>{t("搜索")}</Button>
+      </Space>
+      <List size="small" loading={hubLoading} dataSource={hub}
+        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("市场里没有技能包。")}/>}}
+        renderItem={(entry)=><List.Item actions={[
+          <Button key="install" size="small" disabled={!canManage||busy||entry.installed}
+            onClick={()=>void installHub(entry)}>
+            {entry.installed?t("已装上"):t("装上")}
+          </Button>,
+        ]}>
+          <List.Item.Meta title={entry.name}
+            description={<>
+              {entry.description||t("（无描述）")}
+              {entry.resources.length?` · ${entry.resources.length} ${t("个资源文件")}`:""}
+            </>}/>
+        </List.Item>}/>
+      {packages.length>0&&<>
+        <Typography.Title level={5}>{t("已安装的技能包")}</Typography.Title>
+        <Table<SkillPackage> rowKey="id" size="small" pagination={false}
+          dataSource={packages}
+          columns={[
+            {title:t("技能"),dataIndex:"name",key:"name",
+              render:(_,item)=><div className="skill-cell">
+                <Typography.Text strong>{item.name}</Typography.Text>
+                {item.description&&<Typography.Text type="secondary">{item.description}</Typography.Text>}
+              </div>},
+            {title:t("资源"),key:"resources",width:160,
+              render:(_,item)=>item.resources.length
+                ? <Typography.Text type="secondary">{item.resources.length} {t("个文件")}</Typography.Text>
+                : <Typography.Text type="secondary">{t("无")}</Typography.Text>},
+            {title:t("操作"),key:"action",width:110,align:"right",
+              render:(_,item)=><Button size="small" danger disabled={!canManage||busy}
+                onClick={()=>void uninstallPackage(item.name)}>{t("卸载")}</Button>},
+          ]}/>
+      </>}
     </Card>
 
     <Card size="small" title={t("Agent 技能绑定")}

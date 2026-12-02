@@ -23,8 +23,9 @@
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | `dd557ba` |
-| 插件化工具协议 | ✅ 已实现 | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
+| 插件化工具协议 | ✅ 已实现（含市场与 UI 渲染宿主） | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |
+| 技能包与 SkillHub | ✅ 已实现 | [skill-packages.md](skill-packages.md) | 见文档 §7 |
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
 | Agent 发布与灰度 | ✅ 已实现（含界面） | [agent-releases.md](agent-releases.md) | 见文档 §5 |
 | Secret 管理与注入 | ✅ 已实现（含界面） | [secrets.md](secrets.md) | 见文档 §5 |

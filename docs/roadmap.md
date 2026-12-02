@@ -9,8 +9,9 @@
   [features/office-knowledge-import.md](features/office-knowledge-import.md)）
 - ✅ 知识库索引队列（文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子，见
   [features/knowledge-index-queue.md](features/knowledge-index-queue.md)）
-- ⏳ 知识库 OCR 引擎选型（扫描版 PDF 识别；provider 钩子与 pytesseract 实现已就位，
-  但**引擎部署方式待拍板**——pip 方案会引入较重依赖并要下模型，系统 tesseract 要装二进制）
+- ✅ 知识库 OCR 引擎（扫描版 PDF / 图片识别；本地 **rapidocr + pymupdf** 纯 wheel 方案，
+  模型随包落地不联网下载，逐页回退 + 页数上限 + 超时，见
+  [features/knowledge-base.md](features/knowledge-base.md)）
 - ✅ 聊天附件（上传解析成文本 → 注入上下文 → 落在会话历史里，见
   [features/chat-attachments.md](features/chat-attachments.md)）
 - ✅ 工作区搜索（跨 Agent/会话/消息/记忆/知识库文档/产物元数据，子串匹配非语义，见
@@ -84,3 +85,7 @@
 - ✅ **AI 网关**：多上游路由（逻辑模型 id → 上游）、请求韧性（重试 / 熔断 / fallback）、
   事前 token 配额（预留 → 结算），见 [features/ai-gateway.md](features/ai-gateway.md)。
   上游配置为空时行为与改造前一致，现有部署零改动
+- ✅ **插件生态**：插件市场（本地目录 + 平台超管安装/上传）+ 前端 UI 渲染宿主
+  （白名单渲染器），见 [features/plugin-protocol.md](features/plugin-protocol.md)
+- ✅ **技能包与 SkillHub**：整包资源安装/卸载 + 本地目录市场，见
+  [features/skill-packages.md](features/skill-packages.md)

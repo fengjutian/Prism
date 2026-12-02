@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tag, Typography,
+  Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tag, Typography, Upload,
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
-import type {Agent,AgentTool,AuditLog,AuditVerifyResult,Me,Plugin,Tool} from "../../types";
+import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,Plugin,Tool} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -30,6 +30,9 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const {t,language}=usePreferences();
   const [tools,setTools]=useState<Tool[]>([]);
   const [plugins,setPlugins]=useState<Plugin[]>([]);
+  const [market,setMarket]=useState<MarketPlugin[]>([]);
+  const [marketQuery,setMarketQuery]=useState("");
+  const [marketLoading,setMarketLoading]=useState(false);
   const [audits,setAudits]=useState<AuditLog[]>([]);
   const [auditActions,setAuditActions]=useState<string[]>([]);
   const [auditAction,setAuditAction]=useState<string|undefined>(undefined);
@@ -50,6 +53,9 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   const canWriteTools=me?.permissions.includes("write:tools") ?? false;
   const canWritePolicy=me?.permissions.includes("write:policy") ?? false;
+  // 装插件 = 把可执行代码放进服务端插件目录，这是平台超管的权限，
+  // 不是租户管理员的 write:tools。
+  const canManageMarket=me?.platform_admin ?? false;
 
   const reload=useCallback(async()=>{
     try {
@@ -125,6 +131,41 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
     try {
       await api.updateTool(tool.id,{enabled:!tool.enabled});
       await reload(); await reloadAgentTools(agentId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function reloadMarket(query?:string) {
+    setMarketLoading(true);
+    try {
+      setMarket(await api.marketPlugins(query));
+    } catch(err) { onError(err); }
+    finally { setMarketLoading(false); }
+  }
+
+  async function uploadMarketPackage(file:File) {
+    setBusy(true);
+    try {
+      await api.uploadMarketPackage(file);
+      await reloadMarket(marketQuery||undefined);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function installMarket(item:MarketPlugin) {
+    setBusy(true);
+    try {
+      await api.installMarketPlugin(item.id);
+      await Promise.all([reloadMarket(marketQuery||undefined),reload()]);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function uninstallMarket(item:MarketPlugin) {
+    setBusy(true);
+    try {
+      await api.uninstallMarketPlugin(item.id);
+      await Promise.all([reloadMarket(marketQuery||undefined),reload()]);
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -236,6 +277,39 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                 {plugin.requires_approval?t(" · 需人工审批"):""}
                 {plugin.read_only?t(" · 只读"):""}
               </>}/>
+          </List.Item>}/>
+
+        <Typography.Title level={5} style={{marginTop:20}}>{t("插件市场")}</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {t("市场里的插件包由运维投放；安装等于把可执行代码放到服务端，只有平台超管能做。")}
+        </Typography.Paragraph>
+        <Space style={{marginBottom:10}} wrap>
+          <Input size="small" style={{width:220}} allowClear
+            placeholder={t("搜索插件")} value={marketQuery}
+            onChange={(event)=>setMarketQuery(event.target.value)}
+            onPressEnter={()=>void reloadMarket(marketQuery||undefined)}/>
+          <Button size="small" loading={marketLoading}
+            onClick={()=>void reloadMarket(marketQuery||undefined)}>{t("搜索")}</Button>
+          {canManageMarket&&<Upload accept=".zip" showUploadList={false}
+            beforeUpload={(file)=>{void uploadMarketPackage(file);return false;}}>
+            <Button size="small">{t("上传插件包")}</Button>
+          </Upload>}
+        </Space>
+        <List size="small" loading={marketLoading} dataSource={market}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("市场里没有可用插件。")}/>}}
+          renderItem={(item)=><List.Item actions={[
+            item.installed
+              ? <Button key="uninstall" size="small" disabled={!canManageMarket||busy}
+                  onClick={()=>void uninstallMarket(item)}>{t("卸载")}</Button>
+              : <Button key="install" size="small" disabled={!canManageMarket||busy}
+                  onClick={()=>void installMarket(item)}>{t("装上")}</Button>,
+          ]}>
+            <List.Item.Meta title={<>{item.icon} {item.title}</>} description={<>
+              {item.summary||item.description||t("（无描述）")}
+              {item.author?` · ${item.author}`:""}
+              {item.version?` · v${item.version}`:""}
+              {item.tags.length?` · ${item.tags.join("、")}`:""}
+            </>}/>
           </List.Item>}/>
       </Card>
 

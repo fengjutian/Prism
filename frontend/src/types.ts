@@ -16,6 +16,25 @@ export interface AgentVersionDetail extends AgentVersion { snapshot:Record<strin
 /** 回滚结果：报告实际改了哪些字段，否则用户只能自己对比前后两个 Agent。 */
 export interface AgentRestoreResult { agent:Agent; restored_version:number; changed_fields:string[] }
 export interface Skill { id:string; name:string; description:string; enabled:boolean }
+
+/** SkillHub 里的一个技能包条目（hub 全局共享，installed 是当前租户的状态）。 */
+export interface SkillHubEntry {
+  id:string; name:string; description:string;
+  resources:string[];
+  installed:boolean;
+}
+
+/** 已安装的技能包：技能 + 它的资源文件清单。 */
+export interface SkillPackage {
+  id:string; name:string; description:string; instructions:string;
+  enabled:boolean;
+  /** 空 = 手工创建/单文件导入；有值 = 来自技能包。 */
+  package_source:string;
+  /** 资源文件目录（相对 artifact 根）；空 = 没有资源。 */
+  package_dir:string;
+  resources:string[];
+  created_at:string; updated_at:string;
+}
 /** 密钥列表项：明文只在创建响应里出现一次。 */
 export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null }
 export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
@@ -40,7 +59,7 @@ export interface Team {
 }
 
 /** 当前身份：用于决定界面显示哪些操作（真正的校验仍在服务端）。 */
-export interface Me { key_id:string; name:string; role:string; permissions:string[] }
+export interface Me { key_id:string; name:string; role:string; permissions:string[]; platform_admin?:boolean }
 
 export interface Tool {
  id:string; name:string; description:string;
@@ -74,6 +93,18 @@ export interface Plugin {
  * renderer 是插件声明的渲染器名（空串＝默认渲染器），
  * result 是工具的原始返回值——渲染宿主要靠它画表格/键值表。
  */
+/**
+ * 插件市场里的一个条目。
+ * 安装（把代码放进插件目录）只有平台超管能做，所以界面上要能判断。
+ */
+export interface MarketPlugin {
+    id:string; name:string; title:string; description:string; summary:string;
+    version:string; author:string; category:string; tags:string[];
+    icon:string; permissions:string[]; read_only:boolean; renderer:string;
+    /** 是否已经装进服务端插件目录。 */
+    installed:boolean;
+}
+
 export type ToolResultEntry = { tool:string; status:string; result:unknown; renderer:string }
 
 export interface PolicyRule {

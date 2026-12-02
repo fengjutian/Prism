@@ -246,8 +246,11 @@ def uninstall_skill_package(
         reason="卸载技能包",
         detail={"skill": skill.name, "package_source": skill.package_source},
     )
+    # 必须在 commit 之前把路径取出来：commit 之后实例被 detach，
+    # 再访问属性会抛 DetachedInstanceError。
+    package_dir = skill.package_dir
     db.delete(skill)
     db.commit()
     # 记录已经没了，再删资源目录：万一删失败，也只是留下垃圾文件，
     # 而不是留下一条指向空目录的技能记录。
-    skill_package_service.remove_package_files(skill.package_dir)
+    skill_package_service.remove_package_files(package_dir)

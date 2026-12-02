@@ -737,7 +737,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 | `delta` | `{ text }` 增量文本 |
 | `tool.call` | `{ tool, arguments }` |
 | `tool.log` | `{ tool, stream, text }`——执行器日志行，容器还在跑就到了 |
-| `tool.result` | `{ tool, status, error_code, result }` |
+| `tool.result` | `{ tool, status, error_code, result, renderer }`——`renderer` 是前端渲染器名（空串 = 默认） |
 | `completed` | `{ run_id, user_message, assistant_message }` |
 | `error` | `{ code, message }` |
 
@@ -802,6 +802,8 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 - `POST /skills`：创建技能，body `{ name, description, instructions, enabled }`；
   重名 409，名称或指令不合法 422。需要 `write:skills`（仅 admin）。
+- `POST /skills/import`：导入单个 `SKILL.md`，body `{ markdown }`；返回 `Skill`。
+  重名 409，文件头不合法 422。需要 `write:skills`。
 - `GET /skills`：列表（分页，按名称排序）。
 - `GET /skills/{id}`：详情。
 - `PATCH /skills/{id}`：更新 `description` / `instructions` / `enabled`。
@@ -809,6 +811,29 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   **被 Agent 引用时返回 409**，不删除——`details.skill` 是技能名，
   `details.referenced_by` 列出引用它的 Agent（`id` + `name`）。
   要删得先把引用从这些 Agent 里摘掉。跨租户访问同样是 404。
+
+### 技能包与 SkillHub
+
+技能包 = `SKILL.md` + 资源文件；SkillHub 是运维维护的**本地目录**
+（`SKILL_HUB_DIR`，默认 `backend/hub/skills`），每个子目录是一个条目。
+包内**不含可执行代码**（可执行后缀一律拒绝），所以这些操作用
+`write:skills` 就够——技能只是往 system prompt 里加文本。
+
+- `GET /skill-hub`：列出 hub 条目（分页），支持 `q` 关键词。
+  响应 `Page[SkillHubEntryRead]`，条目含 `id` / `name` / `description` /
+  `resources`（资源文件清单）/ `installed`（**当前租户**是否已装上）。
+- `GET /skill-hub/{entry_id}`：条目详情。
+- `POST /skill-hub/{entry_id}/install`：装进**当前租户**，返回 `SkillPackageRead`。
+  同名技能已存在 → 409。
+- `DELETE /skill-hub/{entry_id}`：从 hub 删条目，204。
+- `POST /skill-hub/upload`：上传 zip 技能包（multipart，字段 `file`）。
+  不是合法 zip / 没有 `SKILL.md` / 含可执行文件 / 路径逃逸 → 422；
+  体积或文件数超限 → 413。依赖 `python-multipart`，缺失时该端点返回 501。
+- `GET /skill-packages`：列出当前租户里**从包装的**技能（分页）。
+- `DELETE /skill-packages/{skill_name}`：卸载已安装的技能包，204。
+  被 Agent 引用 → 409，`details.referenced_by` 列出引用者。
+
+详见 [docs/features/skill-packages.md](features/skill-packages.md)。
   需要 `write:skills`。
 - `GET /skills/{id}/references`：引用者清单，`{ skill, agents: [{ id, name }] }`。
   只读权限即可——用户要在**删除之前**看见「还有谁在用」。
@@ -820,21 +845,41 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 ### 本地插件
 
-插件是**服务端插件目录**里的子目录（每个子目录一份 `plugin.json` 清单），
-由运维放置。平台没有"上传插件"的接口。
+插件是**服务端插件目录**里的子目录（每个子目录一份 `plugin.json` 清单）。
+插件目录里的 `command` 是任意进程启动，所以**只有平台超管**能装插件进来。
 
 - `GET /tools/plugins`：列出已发现的插件。
   响应 `[{ name, description, version, input_schema, permissions, timeout_seconds,
-  read_only, requires_approval, installed }]`，`installed` 表示本租户是否已注册。
-  需要 `read:tools`。
+  read_only, requires_approval, installed, ui }]`，`installed` 表示本租户是否已注册，
+  `ui.renderer` 是前端渲染器名（空串 = 默认渲染器）。需要 `read:tools`。
 - `POST /tools/plugins/{name}/register`：把插件注册进**当前租户**的工具表，
   返回 `Tool`。插件不在目录里 → 404；同名工具已存在 → 409。需要 `write:tools`（admin）。
 - 注册后的工具 `execution_type=plugin`，`config={"plugin": "<名字>"}`——
   **只存插件名**，插件的位置与命令行不在数据库里。
+  插件声明了渲染器时额外带 `renderer`（展示提示，不是路径也不是命令）。
 - 也可以用 `POST /tools` 直接建 `execution_type=plugin` 的工具，
   但 `config.plugin` 必须指向已发现的插件，否则 422。
 - 插件工具与其它工具走**同一条治理链**：Schema 校验 → 策略（默认拒绝）→ 审计 → 执行。
   插件不存在时返回 `failed` + `tool_execution_failed`。
+
+### 插件市场
+
+市场是**运维维护的目录**（默认 `backend/market/plugins`，`PLUGIN_MARKET_DIR` 可改），
+每个子目录是一个条目（`plugin.json` + 实现，目录名必须等于清单里的 `name`）。
+
+- `GET /tools/plugins/market`：浏览市场。支持 `q`（关键词）与 `category`。
+  响应 `[{ id, name, title, description, summary, version, author, category,
+  tags, icon, permissions, read_only, renderer, installed }]`。需要 `read:tools`。
+- `GET /tools/plugins/market/{id}`：条目详情。找不到 → 404。
+- `POST /tools/plugins/market/{id}/install`：把条目复制进插件目录。
+  已装过 → 409；条目不存在 → 404。**需要平台超管**（`is_platform_admin`），否则 403。
+- `DELETE /tools/plugins/market/{id}`：从插件目录卸载。**需要平台超管**。
+- `POST /tools/plugins/market/upload`：上传 zip 插件包（multipart，字段 `file`）。
+  不是合法 zip / 没有 `plugin.json` / 路径逃逸 → 422；体积超限 → 413。
+  **需要平台超管**。依赖 `python-multipart`，缺失时该端点返回 501。
+
+安装**不等于**启用：装完还要 `POST /tools/plugins/{name}/register` 注册进租户，
+再加 allow 规则才能调用。
 
 详见 [features/plugin-protocol.md](features/plugin-protocol.md)。
 

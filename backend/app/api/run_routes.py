@@ -39,6 +39,7 @@ def whoami(principal: Principal = Depends(get_principal)):
         role=principal.role,
         permissions=sorted(principal.permissions),
         auth_method=principal.auth_method,
+        platform_admin=principal.platform_admin,
     )
 
 

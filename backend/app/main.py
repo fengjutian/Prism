@@ -29,6 +29,9 @@ from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.search_routes import router as search_router
 from app.api.secret_routes import router as secret_router
+from app.api.skill_package_routes import router as skill_package_router
+from app.api.skill_package_upload import router as skill_package_upload_router
+from app.api.skill_package_upload import unavailable_router as skill_package_upload_unavailable
 from app.api.skill_routes import router as skill_router
 from app.api.slash_routes import router as slash_router
 from app.api.team_routes import router as team_router
@@ -156,6 +159,7 @@ app.include_router(tool_router)
 app.include_router(auth_router)
 app.include_router(run_router)
 app.include_router(skill_router)
+app.include_router(skill_package_router)
 app.include_router(agent_version_router)
 app.include_router(agent_release_router)
 app.include_router(secret_router)
@@ -176,6 +180,15 @@ else:
         extra={"fields": {"feature": "knowledge_upload"}},
     )
     app.include_router(knowledge_upload_unavailable)
+# 技能包上传同样依赖 python-multipart
+if importlib.util.find_spec("multipart") is not None:
+    app.include_router(skill_package_upload_router)
+else:
+    logger.warning(
+        "python-multipart 未安装：技能包上传端点降级为 501（pip install -r requirements.txt 修复）",
+        extra={"fields": {"feature": "skill_package_upload"}},
+    )
+    app.include_router(skill_package_upload_unavailable)
 # 插件包上传同样依赖 python-multipart
 if importlib.util.find_spec("multipart") is not None:
     app.include_router(plugin_market_upload_router)

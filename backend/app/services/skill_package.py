@@ -44,6 +44,22 @@ from app.services.skill_import import parse_skill_markdown
 
 logger = logging.getLogger(__name__)
 
+
+def _safe_relative_path(raw: str) -> str | None:
+    """`safe_relative_path` 的防御性包装：非法路径一律当成「不可用」。
+
+    上游那个函数对 `"."` 会抛 IndexError——`PurePosixPath(".").parts` 是空的，
+    取 `parts[0]` 就越界了。而 `"."` 在这里不是理论情况：zip 成员名可以是它，
+    URL 路径段也可以是它（`GET /api/v1/skill-hub/.`）。裸抛出去就是一个 500。
+
+    包起来之后语义统一：**路径判不出来 = 拒绝**，跟别的非法路径一样。
+    """
+    try:
+        return safe_relative_path(raw)
+    except (IndexError, ValueError):
+        logger.warning("非法路径已拒绝", extra={"fields": {"path": raw[:200]}})
+        return None
+
 # 包定义文件名。放在包根目录或它的一层子目录里。
 SKILL_FILE_NAME = "SKILL.md"
 
@@ -150,7 +166,7 @@ def _relative_resource_dir(tenant_id: str, skill_name: str) -> str:
 
     存相对路径而不是绝对路径：部署目录变了以后，老数据仍然指向正确的地方。
     """
-    relative = safe_relative_path(f"skills/{tenant_id}/{skill_name}")
+    relative = _safe_relative_path(f"skills/{tenant_id}/{skill_name}")
     if relative is None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
@@ -220,7 +236,7 @@ def _extract_zip(data: bytes, destination: Path) -> None:
 
         # 先全量校验：路径（zip-slip）、符号链接、后缀白名单。
         for member in members:
-            relative = safe_relative_path(member.filename)
+            relative = _safe_relative_path(member.filename)
             if relative is None:
                 raise AppError(
                     ErrorCode.VALIDATION_ERROR,
@@ -238,7 +254,7 @@ def _extract_zip(data: bytes, destination: Path) -> None:
 
         # 校验通过后才写盘。
         for member in members:
-            relative = safe_relative_path(member.filename)
+            relative = _safe_relative_path(member.filename)
             if relative is None:  # pragma: no cover - 上面已经拦过
                 continue
             target = destination / relative
@@ -285,29 +301,43 @@ def _parse_skill_md(package_dir: Path):
     return parse_skill_markdown(text)
 
 
-def _resource_files(package_dir: Path) -> list[tuple[str, Path]]:
-    """列出包里的资源文件（不含 SKILL.md），逐个校验后缀。"""
+def _scan_resources(package_dir: Path) -> list[tuple[str, Path]]:
+    """列出包里的资源文件（不含 SKILL.md），**不做**后缀校验。
+
+    用 `os.walk(followlinks=False)` 而不是 `rglob`：hub 目录是运维能直接放
+    文件的地方，目录软链会让 `rglob` 无限递归下去。
+    """
     resources: list[tuple[str, Path]] = []
-    for path in sorted(package_dir.rglob("*")):
-        if not path.is_file():
-            continue
+    for dirpath, dirnames, filenames in os.walk(package_dir, followlinks=False):
+        dirnames.sort()
+        for filename in sorted(filenames):
+            path = Path(dirpath) / filename
+            relative = _safe_relative_path(path.relative_to(package_dir).as_posix())
+            if relative is None:
+                continue
+            if relative == SKILL_FILE_NAME:
+                continue
+            resources.append((relative, path))
+    # 排序：os.walk 的遍历顺序取决于目录项，列表接口的输出必须是稳定的。
+    resources.sort()
+    return resources
+
+
+def _resource_files(package_dir: Path) -> list[tuple[str, Path]]:
+    """列出并**严格校验**包里的资源文件。
+
+    校验在这里（而不是只在上传时）是因为 hub 目录是运维能直接放文件的地方：
+    绕过上传接口塞进来的可执行文件，必须在安装这一步被挡住。
+    """
+    resources = _scan_resources(package_dir)
+    for relative, path in resources:
         if path.is_symlink():
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
-                f"技能包里不允许符号链接：{path.name}",
+                f"技能包里不允许符号链接：{relative}",
                 status_code=422,
             )
-        relative = safe_relative_path(path.relative_to(package_dir).as_posix())
-        if relative is None:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR,
-                f"技能包里包含非法路径：{path.name}",
-                status_code=422,
-            )
-        if relative == SKILL_FILE_NAME:
-            continue
         _check_resource_suffix(relative)
-        resources.append((relative, path))
     if len(resources) > MAX_PACKAGE_FILES:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
@@ -323,17 +353,22 @@ def _resource_files(package_dir: Path) -> list[tuple[str, Path]]:
 
 
 def _read_entry(directory: Path) -> HubEntry | None:
-    """把 hub 里的一个目录读成条目；坏条目返回 None（跳过，不拖垮整个市场）。"""
+    """把 hub 里的一个目录读成条目；坏条目返回 None（跳过，不拖垮整个市场）。
+
+    这里用**宽松**扫描：条目里带了不该有的文件（例如运维直接往 hub 目录里
+    塞了个 `.py`），列表照样能看到它——真正拦住它的是安装那一步的严格校验，
+    那样调用方拿到的是一句「可执行文件不允许」，而不是一个莫名其妙的 404。
+    """
     try:
         package_dir = _locate_package_dir(directory)
         create = _parse_skill_md(package_dir)
-        resources = _resource_files(package_dir)
     except AppError as exc:
         logger.warning(
             "hub 条目无效，已跳过",
             extra={"fields": {"directory": directory.name, "reason": exc.message}},
         )
         return None
+    resources = _scan_resources(package_dir)
     return HubEntry(
         id=directory.name,
         name=create.name,
@@ -379,7 +414,7 @@ def find_hub_entry(entry_id: str) -> HubEntry | None:
     """按 id 找一个 hub 条目。"""
     if not entry_id or "/" in entry_id or "\\" in entry_id:
         return None
-    if safe_relative_path(entry_id) is None:
+    if _safe_relative_path(entry_id) is None:
         return None
     directory = hub_root() / entry_id
     if not directory.is_dir():
@@ -429,7 +464,7 @@ def delete_hub_entry(entry_id: str) -> None:
     """从 hub 目录移除一个条目。"""
     if not entry_id or "/" in entry_id or "\\" in entry_id:
         raise AppError(ErrorCode.NOT_FOUND, f"市场里没有技能包 {entry_id}", status_code=404)
-    if safe_relative_path(entry_id) is None:
+    if _safe_relative_path(entry_id) is None:
         raise AppError(ErrorCode.NOT_FOUND, f"市场里没有技能包 {entry_id}", status_code=404)
     directory = hub_root() / entry_id
     if not directory.is_dir():
@@ -506,7 +541,7 @@ def remove_package_files(relative_dir: str) -> None:
     """删掉技能的资源目录。目录不在 artifact 根之内就什么都不做。"""
     if not relative_dir:
         return
-    relative = safe_relative_path(relative_dir)
+    relative = _safe_relative_path(relative_dir)
     if relative is None:
         return
     root = artifact_root()
@@ -524,7 +559,7 @@ def installed_resource_files(skill: Skill) -> list[str]:
     """已安装技能的资源文件清单。"""
     if not skill.package_dir:
         return []
-    relative = safe_relative_path(skill.package_dir)
+    relative = _safe_relative_path(skill.package_dir)
     if relative is None:
         return []
     root = artifact_root()

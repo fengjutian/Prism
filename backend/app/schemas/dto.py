@@ -893,6 +893,8 @@ class MeRead(BaseModel):
     permissions: list[str]
     # api_key / oidc / none
     auth_method: str = "api_key"
+    # 平台超管：装插件（= 把可执行代码放到服务端）这类操作只给它。
+    platform_admin: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -974,7 +976,6 @@ class SkillRead(BaseModel):
 class SkillPackageRead(BaseModel):
     """已安装的技能包条目（技能 + 它的资源文件）。"""
 
-    model_config = ConfigDict(from_attributes=True)
     id: str
     name: str
     description: str

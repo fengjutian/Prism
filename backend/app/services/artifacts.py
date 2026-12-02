@@ -58,6 +58,10 @@ def safe_relative_path(raw: str) -> str | None:
     pure = PurePosixPath(normalized)
     if pure.is_absolute():
         return None
+    # "." 归一化之后 parts 是空的——下面取 parts[0] 会 IndexError。
+    # "." 不是理论情况：zip 成员名、URL 路径段都能是它。
+    if not pure.parts:
+        return None
     if any(part in ("..", "") for part in pure.parts):
         return None
     # Windows 盘符 / UNC 在 POSIX 语义下不是绝对路径，这里显式拒绝。
