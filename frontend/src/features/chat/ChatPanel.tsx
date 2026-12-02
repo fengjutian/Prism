@@ -1,10 +1,13 @@
 import {Button, Collapse, Empty, List, Segmented, Typography} from "antd";
+import {MessageOutlined} from "@ant-design/icons";
+import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
 import {ToolResultView} from "./toolRenderers";
 import "./streamlog.css";
+import "./chat-workspace.css";
 
 interface ChatPanelProps {
   activeAgent:Agent|null;
@@ -49,8 +52,9 @@ export function ChatPanel({
   const {t}=usePreferences();
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
-  return <div className="layout">
-    <section className="sessions">
+  const hasHistory=conversations.length>0;
+  return <div className={`chat-workspace${hasHistory?" has-history":""}`}>
+    {hasHistory&&<section className="sessions">
       <Typography.Title level={5}>{t("会话")}</Typography.Title>
       <List dataSource={conversations} split={false}
         locale={{emptyText:<Typography.Text type="secondary">{t("还没有会话")}</Typography.Text>}}
@@ -59,14 +63,16 @@ export function ChatPanel({
           onClick={()=>openConversation(item)}>
           <Typography.Text ellipsis>{item.title}</Typography.Text>
         </List.Item>}/>
-    </section>
+    </section>}
     <section className="chat">
       {!conversation
         ? <div className="welcome">
-          <div>✳</div>
-          <h2>{t("让 Agent 开始工作")}</h2>
-          <p>{t("创建或选择会话，然后输入第一个任务。")}</p>
-          {activeAgent&&<Button type="primary" onClick={()=>void addConversation()}>{t("创建会话")}</Button>}
+          <span className="chat-start-icon" aria-hidden="true"><MessageOutlined/></span>
+          <h2>{t(activeAgent?"让 Agent 开始工作":"还没有 Agent")}</h2>
+          {activeAgent
+            ? <><p>{t("创建或选择会话，然后输入第一个任务。")}</p>
+              <Button type="primary" onClick={()=>void addConversation()}>{t("创建会话")}</Button></>
+            : <Link className="primary chat-start-link" to="/agents">{t("Agent 管理")}</Link>}
         </div>
         : <>
           <div className="chat-head">

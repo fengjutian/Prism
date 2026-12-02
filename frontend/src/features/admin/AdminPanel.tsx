@@ -141,13 +141,14 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   }
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
+    <div className="admin-overview-layout">
       <Card size="small" title={t("平台概览")}>
         {overview
           ? <div className="stack">
             <Space size={[24,16]} wrap>
               <Statistic title={t("租户")} value={overview.tenants}
-                suffix={`/ ${overview.active_tenants} ${t("启用租户")}`}/>
+              />
+              <Statistic title={t("启用租户")} value={overview.active_tenants}/>
               <Statistic title={t("密钥")} value={overview.api_keys}/>
               <Statistic title={t("成员")} value={overview.memberships}/>
               <Statistic title={t("工具定义")} value={overview.tool_definitions}/>
@@ -170,7 +171,7 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
       <Card size="small" title={t("租户详情")}
         extra={selected
           ? <Typography.Text type="secondary">{selected}</Typography.Text>
-          : <Typography.Text type="secondary">{t("先在上面选一个租户")}</Typography.Text>}>
+          : undefined}>
         {selected
           ? <>
             <Typography.Title level={5}>{t("成员")}</Typography.Title>
