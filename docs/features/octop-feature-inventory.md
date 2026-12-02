@@ -3,23 +3,26 @@
 > 参考对象：`D:\GitHub\HomeMind\src\octop`（Octop / TencentCloud-Octop 的本地副本）
 > 用途：作为「功能对齐」的基线清单——先看清对方有什么，再决定做什么。
 > 状态标记：✅ 已有且经过测试 ｜ 🟡 部分具备 ｜ ❌ 没有
-> 数字可用 `python scripts/count_inventory.py` 复核（`--strict` 在 §15 与实际不符时返回 1，可进 CI）。
+> 数字可用 `python scripts/count_inventory.py` 复核：§0 的指标块由该脚本实测生成
+> （`--write` 重写），`--strict` 在 §0 过期或 §15 与实际不符时返回 1，已进 CI。
 
 ## 0. 规模对照（先说清量级）
 
+<!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 78 |
-| 后端代码行 | ~125,000 | ~10,400 |
-| API 路由模块 | 55 | 13（routes / tool / auth / run / skill / tenant / cron / approval / memory / knowledge / knowledge_upload / usage / backup） |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 6 个 ts/tsx 文件、1,642 行（10 个视图） |
-| 内建能力 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 5 个（echo / current_time / artifact.read / spawn_subagent / knowledge_search） |
-| 测试 | 未见统计 | 45 个文件、602 条用例（后端）+ 26 条 Rust 单测 + 浏览器 e2e |
+| 后端 Python 文件 | 657 | 170 |
+| 后端代码行 | ~125,000 | 37,417 |
+| API 路由模块 | 55 | 40 个文件、38 个 router、186 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 62 个 ts/tsx、8,089 行、20 个视图 |
+| 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
+| 测试 | 未见统计 | 99 个测试文件、1442 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 12 倍，但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 3.3 倍（≈125,000 行 vs 37,417 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
+<!-- inventory-metrics:end -->
 
-### 0.1 那 12 倍里有多少是「内容与生态」
+### 0.1 那几倍差距里有多少是「内容与生态」
 
 按 Octop 仓库实测的目录行数拆开看，差距的**构成**比差距的**大小**更说明问题：
 
@@ -36,8 +39,9 @@
 | **小计（内容 / 生态 / 端）** | **≈ 54,800（占 44%）** | |
 | **其余（Agent 运行时 + 治理 + 业务）** | **≈ 70,300** | |
 
-也就是说：**去掉专家市场、娱乐插件、多渠道与各种端之后，核心差距约 6.7 倍，不是 12 倍。**
-那 54,800 行是产品内容与生态运营，不是平台内核——照抄只会把内容负担引进来。
+也就是说：**差距里接近一半（≈44%）是内容与生态，不是平台内核**——那 54,800 行是产品内容
+与生态运营，照抄只会把内容负担引进来。倍数随本仓代码增长会持续变化，所以上面 §0 的
+倍数一律由脚本算出，这里不再手写。
 
 ### 0.2 几个「它没有、我们净增」的维度
 

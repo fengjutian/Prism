@@ -56,7 +56,7 @@
   [features/tool-result-offload.md](features/tool-result-offload.md)）
 
 ## V0.4 Enterprise
-- ⏳ OIDC、组织与多租户、RBAC/ABAC
+- ✅ OIDC、组织与多租户、RBAC（ABAC 未做）
   （已落地：API Key + OIDC/JWT 认证、三角色 RBAC、数据层多租户隔离、
   租户生命周期与成员关系；**平台超管视图已落地**，见
   [features/cost-accounting.md](features/cost-accounting.md)）
