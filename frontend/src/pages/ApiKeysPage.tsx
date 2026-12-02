@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Alert, App, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Switch, Table, Tag,
+  Alert, App, Button, Card, Empty, Field, Input, Modal, Popconfirm, Select, Switch, Table, Tag,
   Typography,
 } from "../shared/ui/kit";
 import type {TableColumnsType} from "../shared/ui/kit";
-import {KeyOutlined, PlusOutlined} from "@ant-design/icons";
+import {KeyRound, Plus} from "lucide-react";
 import {api} from "../api";
 import type {ApiKeyRow} from "../types";
 import {time} from "../shared/format";
@@ -25,7 +25,9 @@ export function ApiKeysPage() {
   const [creating,setCreating]=useState(false);
   const [creatingOpen,setCreatingOpen]=useState(false);
   const [createdKey,setCreatedKey]=useState<string>("");
-  const [form]=Form.useForm<{name:string;role:string}>();
+  const [name,setName]=useState("");
+  const [role,setRole]=useState<string>("viewer");
+  const [formError,setFormError]=useState("");
   const canManage=me?.permissions.includes("write:keys") ?? false;
 
   const reload=useCallback(async()=>{
@@ -38,13 +40,14 @@ export function ApiKeysPage() {
   useEffect(()=>{ void reload(); },[reload]);
 
   async function create() {
-    const values=await form.validateFields();
+    if(!name.trim()) { setFormError(t("请填写名称")); return; }
+    setFormError("");
     setCreating(true);
     try {
-      const created=await api.createApiKey({name:values.name.trim(),role:values.role});
+      const created=await api.createApiKey({name:name.trim(),role:role as "admin"|"developer"|"viewer"});
       setCreatedKey(created.api_key);
       setCreatingOpen(false);
-      form.resetFields();
+      setName(""); setRole("viewer");
       await reload();
       message.success(t("密钥创建成功。"));
     } catch(error) { handleError(error); }
@@ -90,7 +93,7 @@ export function ApiKeysPage() {
 
   return <div className="workspace-page">
     <Card size="small" title={t("API 密钥")}
-      extra={<Button type="primary" icon={<PlusOutlined/>} disabled={!canManage}
+      extra={<Button type="primary" icon={<Plus/>} disabled={!canManage}
         onClick={()=>setCreatingOpen(true)}>{t("创建密钥")}</Button>}>
       <Alert type="warning" showIcon style={{marginBottom:14}}
         message={t("明文密钥只在创建时显示一次，之后只能看到前缀。")}/>
@@ -104,15 +107,16 @@ export function ApiKeysPage() {
     <Modal title={t("创建密钥")} open={creatingOpen} confirmLoading={creating}
       okText={t("创建")} cancelText={t("取消")}
       onOk={()=>void create()} onCancel={()=>setCreatingOpen(false)}>
-      <Form form={form} layout="vertical" requiredMark={false}
-        initialValues={{role:"viewer"}}>
-        <Form.Item name="name" label={t("名称")} rules={[{required:true,message:t("请填写名称")}]}>
-          <Input maxLength={120} placeholder="ci-viewer"/>
-        </Form.Item>
-        <Form.Item name="role" label={t("角色")}>
-          <Select options={ROLES.map((role)=>({value:role,label:role}))}/>
-        </Form.Item>
-      </Form>
+      <div className="ui-dialog-form">
+        <Field label={t("名称")} error={formError||undefined}>
+          <Input maxLength={120} placeholder="ci-viewer" value={name}
+            onChange={(event)=>setName(event.target.value)}/>
+        </Field>
+        <Field label={t("角色")}>
+          <Select value={role} onChange={setRole}
+            options={ROLES.map((item)=>({value:item,label:item}))}/>
+        </Field>
+      </div>
     </Modal>
 
     <Modal title={t("请立即保存密钥")} open={Boolean(createdKey)} closable={false}
@@ -120,10 +124,12 @@ export function ApiKeysPage() {
         {t("我已保存")}</Button>}>
       <Alert type="warning" showIcon style={{marginBottom:12}}
         message={t("这个明文只显示一次，关掉后无法再次查看。")}/>
-      <Typography.Paragraph copyable={{text:createdKey,tooltips:[t("复制"),t("已复制")]}}
-        code style={{wordBreak:"break-all"}}>
-        {createdKey}
-      </Typography.Paragraph>
+      <div className="created-key">
+        <Typography.Text code style={{wordBreak:"break-all"}}>{createdKey}</Typography.Text>
+        <Button size="small" onClick={()=>{ void navigator.clipboard?.writeText(createdKey); message.success(t("已复制")); }}>
+          {t("复制")}
+        </Button>
+      </div>
     </Modal>
   </div>;
 }

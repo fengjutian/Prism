@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {Alert, App, Button, Card, Empty, Form, Input, Modal, Popconfirm, Space, Table, Tag, Typography} from "../../shared/ui/kit";
+import {Alert, App, Button, Card, Empty, Field, Input, Modal, Popconfirm, Space, Table, Tag, Typography} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Secret} from "../../types";
@@ -18,7 +18,9 @@ export function SecretsPanel({canManage,onError}:{canManage:boolean;onError:(err
   const [loading,setLoading]=useState(true);
   const [open,setOpen]=useState(false);
   const [saving,setSaving]=useState(false);
-  const [form]=Form.useForm<{name:string;value:string}>();
+  const [name,setName]=useState("");
+  const [value,setValue]=useState("");
+  const [formError,setFormError]=useState("");
 
   const reload=useCallback(async()=>{
     setLoading(true);
@@ -30,12 +32,15 @@ export function SecretsPanel({canManage,onError}:{canManage:boolean;onError:(err
   useEffect(()=>{ void reload(); },[reload]);
 
   async function save() {
-    const values=await form.validateFields();
+    if(!name.trim()) { setFormError(t("请填写名称")); return; }
+    if(!/^[A-Za-z][A-Za-z0-9_.-]*$/.test(name.trim())) { setFormError(t("只能包含字母、数字、下划线、点与短横线，且以字母开头")); return; }
+    if(!value) { setFormError(t("请填写值")); return; }
+    setFormError("");
     setSaving(true);
     try {
-      await api.createSecret({name:values.name.trim(),value:values.value});
+      await api.createSecret({name:name.trim(),value});
       message.success(t("已保存。同名再写一次就是轮换。"));
-      form.resetFields();
+      setName(""); setValue("");
       setOpen(false);
       await reload();
     } catch(error) { onError(error); }
@@ -92,19 +97,17 @@ export function SecretsPanel({canManage,onError}:{canManage:boolean;onError:(err
     </Card>
 
     <Modal title={t("新建 / 轮换凭据")} open={open} onCancel={()=>setOpen(false)}
-      onOk={()=>void save()} confirmLoading={saving} okText={t("保存")} cancelText={t("取消")}
-      destroyOnHidden>
-      <Form form={form} layout="vertical" requiredMark={false}>
-        <Form.Item name="name" label={t("名称")}
-          rules={[{required:true,message:t("请填写名称")},
-            {pattern:/^[A-Za-z][A-Za-z0-9_.-]*$/,message:t("只能包含字母、数字、下划线、点与短横线，且以字母开头")}]}>
-          <Input maxLength={120} placeholder="GITHUB_TOKEN" autoComplete="off"/>
-        </Form.Item>
-        <Form.Item name="value" label={t("值")} rules={[{required:true,message:t("请填写值")}]}
-          extra={t("保存后不可回读；轮换时直接用同名覆盖。")}>
-          <Input.Password autoComplete="new-password" placeholder="ghp_…"/>
-        </Form.Item>
-      </Form>
+      onOk={()=>void save()} confirmLoading={saving} okText={t("保存")} cancelText={t("取消")}>
+      <div className="ui-dialog-form">
+        <Field label={t("名称")} error={formError||undefined}>
+          <Input maxLength={120} placeholder="GITHUB_TOKEN" autoComplete="off"
+            value={name} onChange={(event)=>setName(event.target.value)}/>
+        </Field>
+        <Field label={t("值")} extra={t("保存后不可回读；轮换时直接用同名覆盖。")}>
+          <Input.Password autoComplete="new-password" placeholder="ghp_…"
+            value={value} onChange={(event)=>setValue(event.target.value)}/>
+        </Field>
+      </div>
     </Modal>
   </div>;
 }

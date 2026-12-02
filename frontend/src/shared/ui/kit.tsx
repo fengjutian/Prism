@@ -19,7 +19,7 @@ function cx(...parts:(string|false|null|undefined)[]) {
 }
 
 export type Size = "small"|"middle"|"large";
-export type Option = {value:string;label:ReactNode;disabled?:boolean};
+export type Option = {value:string|number;label:ReactNode;disabled?:boolean};
 
 /* ------------------------------------------------------------------ */
 /* Button                                                              */
@@ -61,9 +61,10 @@ export type InputProps = Omit<ComponentProps<"input">,"size"> & {
   size?: Size;
   prefix?: ReactNode;
   suffix?: ReactNode;
+  onPressEnter?: () => void;
 };
 
-function InputBase({allowClear,size="middle",prefix,suffix,className,value,onChange,...rest}:InputProps) {
+function InputBase({allowClear,size="middle",prefix,suffix,className,value,onChange,onPressEnter,...rest}:InputProps) {
   const [inner,setInner]=useState(value ?? "");
   const current=value!==undefined?value:inner;
   const clear=()=>{
@@ -73,6 +74,7 @@ function InputBase({allowClear,size="middle",prefix,suffix,className,value,onCha
   return <span className={cx("ui-input-wrap",`ui-input-${size}`,className)}>
     {prefix&&<span className="ui-input-prefix">{prefix}</span>}
     <input {...rest} className="ui-input" value={current}
+      onKeyDown={(event)=>{ rest.onKeyDown?.(event); if(event.key==="Enter") onPressEnter?.(); }}
       onChange={(event)=>{ if(value===undefined) setInner(event.target.value); onChange?.(event); }}/>
     {allowClear&&String(current).length>0&&<button type="button" className="ui-input-clear"
       aria-label="清除" onClick={clear}><X size={14}/></button>}
@@ -97,12 +99,13 @@ function TextAreaInput({className,showCount,maxLength,rows,...rest}:
   </span>;
 }
 
-function SearchInput({onSearch,className,value,onChange,size:_size,allowClear:_allowClear,prefix:_prefix,suffix:_suffix,...rest}:InputProps&{onSearch?:(value:string)=>void}) {
+function SearchInput({onSearch,className,value,onChange,size:_size,allowClear:_allowClear,prefix:_prefix,suffix:_suffix,enterButton:_enterButton,loading,...rest}:
+  InputProps&{onSearch?:(value:string)=>void;enterButton?:ReactNode;loading?:boolean}) {
   return <span className={cx("ui-input-wrap","ui-input-search",className)}>
     <input {...rest} className="ui-input" value={value} onChange={onChange}
       onKeyDown={(event)=>{ if(event.key==="Enter") onSearch?.(String(value ?? "")); }}/>
-    <button type="button" className="ui-input-icon" aria-label="搜索"
-      onClick={()=>onSearch?.(String(value ?? ""))}><Search size={16}/></button>
+    <button type="button" className="ui-input-icon" aria-label="搜索" disabled={loading}
+      onClick={()=>onSearch?.(String(value ?? ""))}>{loading?<LoaderCircle className="ui-spin-icon" size={16}/>:<Search size={16}/>}</button>
   </span>;
 }
 
@@ -124,7 +127,7 @@ export function Field({label,extra,error,children,htmlFor,className}:{
 /* ------------------------------------------------------------------ */
 
 export type SelectProps = {
-  value?:string|string[];
+  value?:string|number|(string|number)[];
   onChange?:(value:any)=>void;
   options?:Option[];
   placeholder?:string;
@@ -134,6 +137,7 @@ export type SelectProps = {
   style?:CSSProperties;
   className?:string;
   size?:Size;
+  loading?:boolean;
   id?:string;
   label?:string;
   "aria-label"?:string;
@@ -155,7 +159,7 @@ function useOutsideClose(onClose:()=>void,active:boolean) {
 
 export function Select({
   value,onChange,options=[],placeholder="请选择",disabled,allowClear,mode,style,className,
-  size="middle",id,label,"aria-label":ariaLabel,
+  size="middle",id,label,"aria-label":ariaLabel,loading,
 }:SelectProps) {
   const [open,setOpen]=useState(false);
   const [rect,setRect]=useState<DOMRect|null>(null);
@@ -189,9 +193,9 @@ export function Select({
     return ()=>document.removeEventListener("mousedown",closeOnOutside);
   },[open,rootRef]);
 
-  function choose(next:string) {
+  function choose(next:string|number) {
     if(multiple) {
-      const set=new Set(values);
+      const set=new Set<string|number>(values);
       if(set.has(next)) set.delete(next); else set.add(next);
       onChange?.([...set]);
     } else {
@@ -216,7 +220,7 @@ export function Select({
       aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel ?? label}
       onClick={()=>setOpen((next)=>!next)}>
       <span className="ui-select-value">{display}</span>
-      <span className="ui-select-actions">
+      <span className="ui-select-actions">{loading?<LoaderCircle className="ui-spin-icon" size={14}/>:null}
         {allowClear&&values.length>0&&<span className="ui-select-clear" role="button" aria-label="清除"
           onClick={(event)=>{ event.stopPropagation(); onChange?.(multiple?[]:undefined); }}><X size={14}/></span>}
         <ChevronDown size={16} aria-hidden="true"/>
@@ -265,15 +269,19 @@ export function Switch({checked,onChange,disabled,loading,checkedChildren,unChec
   </button>;
 }
 
-export function Slider({min=0,max=100,step=1,value,defaultValue,onChange,disabled,className}:{
+export function Slider({min=0,max=100,step=1,value,defaultValue,onChange,onAfterChange,disabled,className,tooltip}:{
   min?:number;max?:number;step?:number;value?:number;defaultValue?:number;
-  onChange?:(value:number)=>void;disabled?:boolean;className?:string;
+  onChange?:(value:number)=>void;onAfterChange?:(value:number)=>void;disabled?:boolean;
+  className?:string;tooltip?:unknown;
 }) {
+  void tooltip;
   const [inner,setInner]=useState(defaultValue ?? min);
   const current=value ?? inner;
   return <input type="range" className={cx("ui-slider",className)} min={min} max={max} step={step}
     value={current} disabled={disabled}
-    onChange={(event)=>{ const next=Number(event.target.value); setInner(next); onChange?.(next); }}/>;
+    onChange={(event)=>{ const next=Number(event.target.value); setInner(next); onChange?.(next); }}
+    onMouseUp={()=>onAfterChange?.(current)}
+    onTouchEnd={()=>onAfterChange?.(current)}/>;
 }
 
 export function AutoComplete({options=[],value,onChange,onSelect,placeholder,className,disabled,...rest}:{
@@ -327,7 +335,7 @@ function Paragraph({type,className,children,style}:{type?:"secondary";className?
 }
 function Text({type,strong,code,ellipsis,className,children,style,title}:{
   type?:"secondary"|"warning"|"danger"|"success";strong?:boolean;code?:boolean;
-  ellipsis?:boolean|{tooltip?:boolean};className?:string;children?:ReactNode;style?:CSSProperties;title?:string;
+  ellipsis?:boolean|{tooltip?:ReactNode};className?:string;children?:ReactNode;style?:CSSProperties;title?:string;
 }) {
   const content=code?<code className="ui-code">{children}</code>:children;
   return <span className={cx("ui-text",type&&`ui-text-${type}`,strong&&"ui-text-strong",
@@ -349,10 +357,11 @@ function Compact({style,className,children}:{style?:CSSProperties;className?:str
 }
 Space.Compact=Compact;
 
-export function Tag({color,children,className,style,onClick}:{
+export function Tag({color,children,className,style,onClick,bordered}:{
   color?:"success"|"error"|"warning"|"blue"|"processing"|"default"|string;children?:ReactNode;
-  className?:string;style?:CSSProperties;onClick?:()=>void;
+  className?:string;style?:CSSProperties;onClick?:()=>void;bordered?:boolean;
 }) {
+  void bordered;
   return <span className={cx("ui-tag",color&&`ui-tag-${color}`,className)} style={style}
     onClick={onClick}>{children}</span>;
 }
@@ -376,7 +385,7 @@ export function Alert({type="info",showIcon,message,description,action,style,cla
 const EMPTY_SIMPLE="ui-empty-simple";
 
 const EmptyBase=function Empty({image,description,children,className}:{
-  image?:string;description?:ReactNode;children?:ReactNode;className?:string;
+  image?:ReactNode;description?:ReactNode;children?:ReactNode;className?:string;
 }) {
   void image;
   return <div className={cx("ui-empty",className)}>
@@ -402,9 +411,10 @@ export function Spin({size="middle",className}:{size?:Size;className?:string}) {
   </span>;
 }
 
-export function Progress({percent=0,showInfo=true,size,strokeColor,className}:{
-  percent?:number;showInfo?:boolean;size?:"small"|"middle";strokeColor?:string;className?:string;
+export function Progress({percent=0,showInfo=true,size,strokeColor,status,className}:{
+  percent?:number;showInfo?:boolean;size?:"small"|"middle";strokeColor?:string;status?:string;className?:string;
 }) {
+  void status;
   const value=Math.max(0,Math.min(100,percent));
   return <div className={cx("ui-progress",size&&`ui-progress-${size}`,className)}>
     <div className="ui-progress-track"><div className="ui-progress-bar"
@@ -525,6 +535,7 @@ export function Table<T extends object>({
 
 export type ListItemProps = {
   actions?:ReactNode[];
+  style?:CSSProperties;
   onClick?:()=>void;
   className?:string;
   children?:ReactNode;
@@ -539,8 +550,8 @@ function ListItemMeta({title,description,avatar}:{title?:ReactNode;description?:
     </div>
   </div>;
 }
-function ListItemBase({actions,onClick,className,children}:ListItemProps) {
-  return <li className={cx("ui-list-item",onClick&&"is-clickable",className)} onClick={onClick}>
+function ListItemBase({actions,onClick,className,children,style}:ListItemProps) {
+  return <li className={cx("ui-list-item",onClick&&"is-clickable",className)} style={style} onClick={onClick}>
     <div className="ui-list-item-main">{children}</div>
     {actions&&actions.length>0&&<ul className="ui-list-item-actions">{actions.map((action,index)=>
       <li key={index}>{action}</li>)}</ul>}
@@ -550,6 +561,7 @@ const ListItem=Object.assign(ListItemBase,{Meta:ListItemMeta});
 
 type ListProps<T> = {
   dataSource?:T[];
+  header?:ReactNode;
   renderItem?:(item:T,index:number)=>ReactNode;
   loading?:boolean;
   size?:Size;
@@ -560,8 +572,9 @@ type ListProps<T> = {
   children?:ReactNode;
   "aria-label"?:string;
 };
-function ListRoot<T>({dataSource=[],renderItem,loading,size="middle",locale,split=true,className,style,children}:ListProps<T>) {
+function ListRoot<T>({dataSource=[],renderItem,loading,size="middle",locale,split=true,className,style,children,header}:ListProps<T>) {
   return <div className={cx("ui-list",`ui-list-${size}`,!split&&"no-split",className)} style={style}>
+    {header&&<div className="ui-list-header">{header}</div>}
     {loading&&<div className="ui-list-loading"><Spin/></div>}
     {dataSource.length===0
       ? (locale?.emptyText ?? (children ?? null))
@@ -615,10 +628,11 @@ export function Tabs({items,activeKey,defaultActiveKey,onChange,className,tabBar
 /* Collapse                                                            */
 /* ------------------------------------------------------------------ */
 
-export function Collapse({items=[],defaultActiveKey,className}:{
+export function Collapse({items=[],defaultActiveKey,className,size,ghost}:{
   items:{key:string;label:ReactNode;children:ReactNode}[];
-  defaultActiveKey?:string|string[];className?:string;
+  defaultActiveKey?:string|string[];className?:string;size?:Size;ghost?:boolean;
 }) {
+  void size; void ghost;
   const initial=defaultActiveKey==null?[]:(Array.isArray(defaultActiveKey)?defaultActiveKey:[defaultActiveKey]);
   const [open,setOpen]=useState<string[]>(initial);
   return <div className={cx("ui-collapse",className)}>
@@ -647,7 +661,7 @@ export function Modal({open,title,onCancel,onOk,okText="确定",cancelText="取�
   footer,width=520,closable=true,children,className}:{
   open:boolean;title?:ReactNode;onCancel?:()=>void;onOk?:()=>void;okText?:ReactNode;cancelText?:ReactNode;
   confirmLoading?:boolean;footer?:ReactNode|null;width?:number|string;closable?:boolean;
-  children?:ReactNode;className?:string;
+  children?:ReactNode;className?:string;destroyOnHidden?:boolean;maskClosable?:boolean;
 }) {
   return <BaseDialog.Root open={open} onOpenChange={(next)=>{ if(!next) onCancel?.(); }}>
     <BaseDialog.Portal>
@@ -668,19 +682,22 @@ export function Modal({open,title,onCancel,onOk,okText="确定",cancelText="取�
   </BaseDialog.Root>;
 }
 
-export function Drawer({open,title,onClose,width=420,placement="right",children,className}:{
+export function Drawer({open,title,onClose,width=420,placement="right",children,className,styles,destroyOnHidden,extra}:{
   open:boolean;title?:ReactNode;onClose?:()=>void;width?:number|string;
   placement?:"left"|"right";children?:ReactNode;className?:string;
+  styles?:{body?:CSSProperties};destroyOnHidden?:boolean;extra?:ReactNode;
 }) {
+  void destroyOnHidden;
   return <BaseDialog.Root open={open} onOpenChange={(next)=>{ if(!next) onClose?.(); }}>
     <BaseDialog.Portal>
       <BaseDialog.Backdrop className="ui-drawer-backdrop"/>
       <BaseDialog.Popup className={cx("ui-drawer",`ui-drawer-${placement}`,className)} style={{width}}>
         <header className="ui-drawer-head">
           <BaseDialog.Title className="ui-drawer-title">{title}</BaseDialog.Title>
+          {extra&&<div className="ui-drawer-extra">{extra}</div>}
           <button type="button" className="ui-drawer-close" aria-label="关闭" onClick={onClose}><X size={18}/></button>
         </header>
-        <div className="ui-drawer-body">{children}</div>
+        <div className="ui-drawer-body" style={styles?.body}>{children}</div>
       </BaseDialog.Popup>
     </BaseDialog.Portal>
   </BaseDialog.Root>;
@@ -729,8 +746,8 @@ export function Dropdown({children,menu}:{
   </span>;
 }
 
-export function Popconfirm({title,onConfirm,okText="确定",cancelText="取消",children,disabled}:{
-  title?:ReactNode;onConfirm?:()=>void;okText?:ReactNode;cancelText?:ReactNode;
+export function Popconfirm({title,description,onConfirm,okText="确定",cancelText="取消",children,disabled}:{
+  title?:ReactNode;description?:ReactNode;onConfirm?:()=>void;okText?:ReactNode;cancelText?:ReactNode;
   children:ReactNode;disabled?:boolean;
 }) {
   const [open,setOpen]=useState(false);
@@ -739,6 +756,7 @@ export function Popconfirm({title,onConfirm,okText="确定",cancelText="取消",
     onClick={()=>{ if(!disabled) setOpen(true); }}>{children}
     <Floating anchor={anchorRef.current} open={open} onClose={()=>setOpen(false)} className="ui-popconfirm" width={240}>
       <div className="ui-popconfirm-title">{title}</div>
+      {description&&<div className="ui-popconfirm-description">{description}</div>}
       <div className="ui-popconfirm-actions">
         <Button size="small" onClick={()=>setOpen(false)}>{cancelText}</Button>
         <Button size="small" type="primary" onClick={()=>{ setOpen(false); onConfirm?.(); }}>{okText}</Button>
@@ -747,9 +765,10 @@ export function Popconfirm({title,onConfirm,okText="确定",cancelText="取消",
   </span>;
 }
 
-export function Tooltip({title,children,className}:{title?:ReactNode;children:ReactNode;className?:string}) {
+export function Tooltip({title,children,className,trigger}:{title?:ReactNode;children:ReactNode;className?:string;trigger?:string|string[]}) {
   const [open,setOpen]=useState(false);
   const anchorRef=useRef<HTMLSpanElement|null>(null);
+  void trigger;
   if(title==null) return <>{children}</>;
   return <span ref={anchorRef} className={cx("ui-tooltip-anchor",className)}
     onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}

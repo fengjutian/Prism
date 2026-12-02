@@ -1,6 +1,7 @@
 import {useState} from "react";
+import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
-import {Alert, Button, Card, Form, Input, Typography} from "../shared/ui/kit";
+import {Alert, Button, Card, Field, Input, Typography} from "../shared/ui/kit";
 import {PreferenceControls} from "../preferences/PreferenceControls";
 import {usePreferences} from "../preferences/Preferences";
 import {useAuth} from "../stores/auth";
@@ -13,15 +14,20 @@ export function LoginPage() {
   const rejected=useAuth((state)=>state.rejected);
   const signIn=useAuth((state)=>state.signIn);
   const [busy,setBusy]=useState(false);
+  const [key,setKey]=useState("");
+  const [error,setError]=useState("");
 
   if(apiKey) return <Navigate to="/chat" replace/>;
 
-  async function submit(values:{key:string}) {
+  async function submit(event:FormEvent) {
+    event.preventDefault();
+    if(!key.trim()) { setError(t("请输入 API Key")); return; }
+    setError("");
     setBusy(true);
     try {
-      if(await signIn(values.key)) navigate("/chat",{replace:true});
-    } catch(error) {
-      useUi.getState().handle(error);
+      if(await signIn(key)) navigate("/chat",{replace:true});
+    } catch(err) {
+      useUi.getState().handle(err);
     } finally {
       setBusy(false);
     }
@@ -38,13 +44,14 @@ export function LoginPage() {
           </Typography.Paragraph>
           {rejected && <Alert type="error" showIcon style={{marginBottom:16}}
             message={t("API Key 无效或已停用，请重新输入。")}/>}
-          <Form layout="vertical" onFinish={submit} requiredMark={false}>
-            <Form.Item name="key" label={t("API Key")}
-              rules={[{required:true,message:t("请输入 API Key")}]}>
-              <Input.Password autoFocus placeholder="oak_..." autoComplete="off" className="key-input"/>
-            </Form.Item>
-            <Button type="primary" htmlType="submit" block loading={busy}>{t("进入")}</Button>
-          </Form>
+          <form onSubmit={submit}>
+            <Field label={t("API Key")} error={error||undefined}>
+              <Input.Password autoFocus placeholder="oak_..." autoComplete="off" className="key-input"
+                value={key} onChange={(event)=>setKey(event.target.value)}/>
+            </Field>
+            <Button type="primary" htmlType="submit" block loading={busy}
+              style={{marginTop:16}}>{t("进入")}</Button>
+          </form>
         </Card>
       </div></section>
     </main>

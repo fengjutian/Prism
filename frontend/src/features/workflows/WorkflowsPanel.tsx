@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {
-  Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
+  Alert, Button, Card, Descriptions, Empty, Field, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
 } from "../../shared/ui/kit";
 import {Workflow, FilePlus, CirclePlay} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
@@ -56,7 +56,6 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
 
   const [name,setName]=useState(t("审批后发布"));
   const [specText,setSpecText]=useState(()=>sampleSpec(agents[0]?.name ?? "writer"));
-  const [form]=Form.useForm<{name:string;spec:string}>();
 
   const current=useMemo(
     ()=>definitions.find((item)=>item.id===selected) ?? null,
@@ -200,17 +199,17 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有工作流定义。")}/>}}/>
       </div>},
       {key:"create",icon:<FilePlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("新建工作流"),children:<Card size="small">
-        <Form form={form} layout="vertical">
-          <Form.Item label={t("名称")}>
+        <div className="stack">
+          <Field label={t("名称")}>
             <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("例如：周报生成")}/>
-          </Form.Item>
-          <Form.Item label={t("定义（JSON）")} extra={t("节点：agent / tool / branch / loop / approval / noop。并行=一个节点出两条边，汇聚=两条边进一个节点。")}>
+          </Field>
+          <Field label={t("定义（JSON）")} extra={t("节点：agent / tool / branch / loop / approval / noop。并行=一个节点出两条边，汇聚=两条边进一个节点。")}>
             <Suspense fallback={<Input.TextArea rows={18} value={specText}
               onChange={(event)=>setSpecText(event.target.value)} spellCheck={false} className="mono"/>}>
               <WorkflowJsonEditor value={specText} onChange={setSpecText}/>
             </Suspense>
-          </Form.Item>
-        </Form>
+          </Field>
+        </div>
         <Space>
           <Button icon={<Check size={18} strokeWidth={1.75}/>} onClick={()=>void validate()}>{t("只校验")}</Button>
           <Button type="primary" icon={<Save size={18} strokeWidth={1.75}/>} loading={busy}

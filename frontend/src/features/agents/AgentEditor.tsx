@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Form, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
+import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Field, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -28,7 +28,22 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   // system prompt 的上限由服务端下发（/api/v1/me）。前端不写死：
   // 写死就会比服务端宽（存不回来）或比服务端严（白白少写）。
   const promptLimit=useAuth((state)=>state.me)?.system_prompt_max_chars;
-  const [form]=Form.useForm<Values>();
+  const [draft,setDraft]=useState<Values>({
+    name:"",description:"",model:"",system_prompt:"You are a helpful assistant.",
+    skill_names:[],secret_names:[],
+  });
+  const [formError,setFormError]=useState("");
+
+  function updateDraft(patch:Partial<Values>) {
+    setFormError("");
+    setDraft((current)=>({...current,...patch}));
+  }
+
+  function toggleSkill(name:string,checked:boolean) {
+    updateDraft({skill_names:checked
+      ? [...draft.skill_names,name]
+      : draft.skill_names.filter((item)=>item!==name)});
+  }
   const [saving,setSaving]=useState(false);
   const [models,setModels]=useState<string[]>([]);
   const [loadingModels,setLoadingModels]=useState(false);
@@ -46,7 +61,8 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
 
   useEffect(()=>{
     if(!open) return;
-    form.setFieldsValue({
+    setFormError("");
+    setDraft({
       name:agent?.name ?? "",
       description:agent?.description ?? "",
       model:agent?.model ?? "",
@@ -54,7 +70,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       skill_names:agent?.skill_names ?? [],
       secret_names:agent?.secret_names ?? [],
     });
-  },[agent,open,form]);
+  },[agent,open]);
 
   useEffect(()=>{
     if(!open){ setVersionsOpen(false); setVersions([]); setReleases([]); setLabel(""); return; }
@@ -82,7 +98,12 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   }
 
   async function save() {
-    const values=await form.validateFields();
+    if(!draft.name.trim()) { setFormError(t("请填写名称")); return; }
+    if(!draft.model.trim()) { setFormError(t("请填写模型名")); return; }
+    if(!draft.system_prompt.trim()) { setFormError(t("请填写系统提示词")); return; }
+    if(draft.skill_names.length>MAX_SKILLS) { setFormError(t("每个 Agent 最多绑定 20 个技能。")); return; }
+    setFormError("");
+    const values=draft;
     setSaving(true);
     try {
       const payload={name:values.name.trim(),description:values.description?.trim()||null,
@@ -207,14 +228,16 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       <Button onClick={onClose}>{t("取消")}</Button>
       <Button type="primary" loading={saving} onClick={()=>void save()}>{t("保存")}</Button>
     </Space>}>
-    <Form form={form} layout="vertical" requiredMark={false}>
-      <Form.Item name="name" label={t("名称")} rules={[{required:true,message:t("请填写名称")}]}>
-        <Input maxLength={120} placeholder="my-agent"/>
-      </Form.Item>
-      <Form.Item name="description" label={t("描述")}>
-        <Input.TextArea rows={2} maxLength={2000} placeholder={t("描述（可选）")}/>
-      </Form.Item>
-      <Form.Item name="model" label={t("模型")} rules={[{required:true,message:t("请填写模型名")}]}
+    <div className="ui-dialog-form">
+      <Field label={t("名称")} error={formError||undefined}>
+        <Input maxLength={120} placeholder="my-agent" value={draft.name}
+          onChange={(event)=>updateDraft({name:event.target.value})}/>
+      </Field>
+      <Field label={t("描述")}>
+        <Input.TextArea rows={2} maxLength={2000} placeholder={t("描述（可选）")}
+          value={draft.description ?? ""} onChange={(event)=>updateDraft({description:event.target.value})}/>
+      </Field>
+      <Field label={t("模型")}
         extra={<div style={{display:"grid",gap:8,marginTop:10}}>
           <UiButton style={{justifySelf:"start"}} onClick={()=>void loadModels()} disabled={loadingModels}>
             <RefreshCw size={16} aria-hidden="true"/>
@@ -225,47 +248,47 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
           </small>}
         </div>}>
         <AutoComplete options={models.map((model)=>({value:model}))}
-          placeholder={t("选择模型或直接输入")} filterOption
-          allowClear/>
-      </Form.Item>
-      <Form.Item name="skill_names" label={t("技能绑定")}
+          value={draft.model} onChange={(value)=>updateDraft({model:value})}
+          placeholder={t("选择模型或直接输入")}/>
+      </Field>
+      <Field label={t("技能绑定")}
         extra={<Typography.Text type="secondary">
           {t("每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。")}
-        </Typography.Text>}
-        rules={[{
-          validator: (_rule, value: string[] | undefined) => (value?.length ?? 0) > MAX_SKILLS
-            ? Promise.reject(new Error(t("每个 Agent 最多绑定 20 个技能。")))
-            : Promise.resolve(),
-        }]}>
+        </Typography.Text>}>
         {skills.length
-          ? <Checkbox.Group style={{display:"grid",gap:6}}>
-            {skills.map((skill)=><Checkbox key={skill.name} value={skill.name}>
+          ? <div className="ui-checkbox-group">
+            {skills.map((skill)=><Checkbox key={skill.name}
+              checked={draft.skill_names.includes(skill.name)}
+              onChange={(event)=>toggleSkill(skill.name,event.target.checked)}>
               {skill.name}
               {!skill.enabled&&<Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>}
             </Checkbox>)}
-          </Checkbox.Group>
+          </div>
           : <Typography.Text type="secondary">
             {t("还没有技能，可先到「技能」页导入。")}
           </Typography.Text>}
-      </Form.Item>
-      <Form.Item name="secret_names" label={t("凭据绑定")}
+      </Field>
+      <Field label={t("凭据绑定")}
         extra={<Typography.Text type="secondary">
           {t("只有绑定过的凭据才能在工具参数里用 {{secret:名称}} 引用；凭据本身在「凭据」页维护。")}
         </Typography.Text>}>
-        <Select mode="multiple" allowClear placeholder={t("选择凭据（可空）")} optionFilterProp="label"
+        <Select mode="multiple" allowClear placeholder={t("选择凭据（可空）")}
+          value={draft.secret_names}
+          onChange={(value)=>updateDraft({secret_names:(value as string[]) ?? []})}
           options={secrets.map((secret)=>({
             value:secret.name,label:`${secret.name} · v${secret.key_version}`,
           }))}/>
-      </Form.Item>
-      <Form.Item name="system_prompt" label={t("系统提示词")}
-        rules={[{required:true,message:t("请填写系统提示词")}]}
+      </Field>
+      <Field label={t("系统提示词")}
         extra={<Typography.Text type="secondary">
           {t("技能指令会在运行时追加到系统提示词后面，这里只写基础人设与规则。")}
           {promptLimit ? ` ${t("上限 {0} 字符。", String(promptLimit))}` : ""}
         </Typography.Text>}>
-        <Input.TextArea rows={12} maxLength={promptLimit} showCount/>
-      </Form.Item>
-    </Form>
+        <Input.TextArea rows={12} maxLength={promptLimit} showCount
+          value={draft.system_prompt}
+          onChange={(event)=>updateDraft({system_prompt:event.target.value})}/>
+      </Field>
+    </div>
 
     <Modal title={t("版本历史")} open={versionsOpen} width={680}
       onCancel={()=>setVersionsOpen(false)} footer={null} destroyOnHidden>
@@ -283,10 +306,10 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
                       loading={busyRelease===release.id}
                       onClick={()=>void archive(release)}>{t("撤回")}</Button>,
                   ]
-                  : [<Tag key="full" color="green">{t("全量")}</Tag>]}>
+                  : [<Tag key="full" color="success">{t("全量")}</Tag>]}>
                 <List.Item.Meta
                   title={<Space>
-                    <Tag color={release.channel==="stable"?"green":"orange"}>
+                    <Tag color={release.channel==="stable"?"success":"warning"}>
                       {release.channel==="stable"?t("稳定版"):t("灰度")}
                     </Tag>
                     <span>v{release.version}</span>
@@ -347,7 +370,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
               <Tag color={item.source==="manual"?"blue":"default"}>
                 {item.source==="manual"?t("手动存档"):t("自动存档")}
               </Tag>
-              {item.is_current && <Tag color="green">{t("生效中")}</Tag>}
+              {item.is_current && <Tag color="success">{t("生效中")}</Tag>}
               {item.label && <Typography.Text>{item.label}</Typography.Text>}
             </Space>}
             description={<Typography.Text type="secondary">

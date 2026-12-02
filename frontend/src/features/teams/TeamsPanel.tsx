@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  App, Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography,
+  App, Alert, Button, Card, Empty, Field, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography,
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
@@ -34,7 +34,8 @@ export function TeamsPanel({agents,canManage,onError}:{
   const [runText,setRunText]=useState("");
   const [running,setRunning]=useState(false);
   const [answer,setAnswer]=useState<string|null>(null);
-  const [form]=Form.useForm<TeamForm>();
+  const [draft,setDraft]=useState<TeamForm>({name:"",description:"",supervisor_agent_id:"",members:[]});
+  const [formError,setFormError]=useState("");
 
   const reload=useCallback(async()=>{
     setLoading(true);
@@ -47,13 +48,15 @@ export function TeamsPanel({agents,canManage,onError}:{
 
   function openCreate() {
     setEditing(null);
-    form.setFieldsValue({name:"",description:"",supervisor_agent_id:agents[0]?.id ?? "",members:[]});
+    setFormError("");
+    setDraft({name:"",description:"",supervisor_agent_id:agents[0]?.id ?? "",members:[]});
     setOpen(true);
   }
 
   function openEdit(team:Team) {
     setEditing(team);
-    form.setFieldsValue({
+    setFormError("");
+    setDraft({
       name:team.name,
       description:team.description,
       supervisor_agent_id:team.supervisor_agent_id,
@@ -64,8 +67,26 @@ export function TeamsPanel({agents,canManage,onError}:{
     setOpen(true);
   }
 
+  function updateDraft(patch:Partial<TeamForm>) { setDraft((current)=>({...current,...patch})); }
+
+  function updateMember(index:number,patch:Partial<TeamForm["members"][number]>) {
+    setDraft((current)=>({...current,members:current.members.map((member,i)=>i===index?{...member,...patch}:member)}));
+  }
+
+  function addMember() {
+    setDraft((current)=>({...current,members:[...current.members,{agent_id:"",role:"",description:""}]}));
+  }
+
+  function removeMember(index:number) {
+    setDraft((current)=>({...current,members:current.members.filter((_,i)=>i!==index)}));
+  }
+
   async function save() {
-    const values=await form.validateFields();
+    if(!draft.name.trim()) { setFormError(t("请填写名称")); return; }
+    if(!draft.supervisor_agent_id) { setFormError(t("请选择协调者")); return; }
+    if(draft.members.some((member)=>!member.agent_id)) { setFormError(t("请选择成员")); return; }
+    setFormError("");
+    const values=draft;
     setSaving(true);
     try {
       const payload={
@@ -156,40 +177,32 @@ export function TeamsPanel({agents,canManage,onError}:{
     <Modal title={editing?t("编辑团队"):t("新建团队")} open={open} width={640}
       onCancel={()=>setOpen(false)} onOk={()=>void save()} confirmLoading={saving}
       okText={t("保存")} cancelText={t("取消")} destroyOnHidden>
-      <Form form={form} layout="vertical" requiredMark={false}>
-        <Form.Item name="name" label={t("名称")} rules={[{required:true,message:t("请填写名称")}]}>
-          <Input maxLength={120} placeholder="交付团队"/>
-        </Form.Item>
-        <Form.Item name="description" label={t("描述")}>
-          <Input.TextArea rows={2} maxLength={2000} placeholder={t("这个团队负责什么（可选）")}/>
-        </Form.Item>
-        <Form.Item name="supervisor_agent_id" label={t("协调者")}
-          rules={[{required:true,message:t("请选择协调者")}]}
+      <div className="ui-dialog-form">
+        <Field label={t("名称")} error={formError||undefined}>
+          <Input maxLength={120} placeholder="交付团队" value={draft.name}
+            onChange={(event)=>updateDraft({name:event.target.value})}/>
+        </Field>
+        <Field label={t("描述")}>
+          <Input.TextArea rows={2} maxLength={2000} placeholder={t("这个团队负责什么（可选）")}
+            value={draft.description ?? ""} onChange={(event)=>updateDraft({description:event.target.value})}/>
+        </Field>
+        <Field label={t("协调者")}
           extra={t("团队会话就是和它对话；它负责拆任务并通过 spawn_subagent 派活。")}>
-          <Select options={agentOptions} placeholder={t("选择 Agent")}/>
-        </Form.Item>
-        <Form.List name="members">
-          {(fields,{add,remove})=><>
-            <label className="muted">{t("成员")}</label>
-            {fields.map((field)=><Space key={field.key} align="baseline" style={{display:"flex",marginTop:6}}>
-              <Form.Item name={[field.name,"agent_id"]} noStyle
-                rules={[{required:true,message:t("请选择成员")}]}>
-                <Select options={agentOptions} style={{width:180}} placeholder={t("Agent")}/>
-              </Form.Item>
-              <Form.Item name={[field.name,"role"]} noStyle>
-                <Input style={{width:140}} maxLength={120} placeholder={t("角色，例如 写作")}/>
-              </Form.Item>
-              <Form.Item name={[field.name,"description"]} noStyle>
-                <Input style={{width:200}} maxLength={2000} placeholder={t("擅长什么（可选）")}/>
-              </Form.Item>
-              <Button type="text" danger onClick={()=>remove(field.name)}>{t("移除")}</Button>
-            </Space>)}
-            <Button type="dashed" block style={{marginTop:8}} onClick={()=>add({agent_id:undefined,role:"",description:""})}>
-              {t("添加成员")}
-            </Button>
-          </>}
-        </Form.List>
-      </Form>
+          <Select value={draft.supervisor_agent_id} onChange={(value)=>updateDraft({supervisor_agent_id:String(value)})}
+            options={agentOptions} placeholder={t("选择 Agent")}/>
+        </Field>
+        <label className="muted">{t("成员")}</label>
+        {draft.members.map((member,index)=><Space key={index} align="baseline" style={{display:"flex",marginTop:6,flexWrap:"wrap"}}>
+          <Select value={member.agent_id} onChange={(value)=>updateMember(index,{agent_id:String(value)})}
+            options={agentOptions} style={{width:180}} placeholder={t("Agent")}/>
+          <Input style={{width:140}} maxLength={120} placeholder={t("角色，例如 写作")}
+            value={member.role ?? ""} onChange={(event)=>updateMember(index,{role:event.target.value})}/>
+          <Input style={{width:200}} maxLength={2000} placeholder={t("擅长什么（可选）")}
+            value={member.description ?? ""} onChange={(event)=>updateMember(index,{description:event.target.value})}/>
+          <Button type="text" danger onClick={()=>removeMember(index)}>{t("移除")}</Button>
+        </Space>)}
+        <Button type="dashed" block style={{marginTop:8}} onClick={addMember}>{t("添加成员")}</Button>
+      </div>
     </Modal>
 
     <Modal title={t("与「{0}」协作",runTarget?.name ?? "")} open={!!runTarget}
