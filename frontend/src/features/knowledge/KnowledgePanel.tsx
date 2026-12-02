@@ -3,7 +3,7 @@ import {
   Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
-import {UploadOutlined} from "@ant-design/icons";
+import {Upload as UploadIcon} from "lucide-react";
 import {ArrowLeft, Plus} from "lucide-react";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
@@ -244,7 +244,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
 
           {canWrite&&<div className="upload-row">
             <Upload {...uploadProps}>
-              <Button icon={<UploadOutlined/>} loading={busy}>{t("上传文件")}</Button>
+              <Button icon={<UploadIcon size={16}/>} loading={busy}>{t("上传文件")}</Button>
             </Upload>
             <small className="muted">
               {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / 图片，单文件上限 5 MB")}

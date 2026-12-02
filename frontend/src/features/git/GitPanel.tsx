@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
-import {DiffOutlined, RollbackOutlined, UploadOutlined} from "@ant-design/icons";
+import {Diff, Undo2, Upload as UploadIcon} from "lucide-react";
 import {api} from "../../api";
 import type {GitCommit,GitRepository,GitStatus} from "../../types";
 import {time} from "../../shared/format";
@@ -131,17 +131,17 @@ export function GitPanel({onError}:{onError:(err:unknown)=>void}) {
     {title:"",key:"actions",width:132,align:"right",
       render:(_,row)=><Space size={0}>
         <Tooltip title={t("查看差异")}>
-          <Button size="small" type="text" icon={<DiffOutlined/>}
+          <Button size="small" type="text" icon={<Diff size={16}/>}
             aria-label={t("查看差异")} disabled={busy} onClick={()=>void showDiff(row)}/>
         </Tooltip>
         {canWrite&&!row.staged&&(
           <Tooltip title={t("暂存")}>
-            <Button size="small" type="text" icon={<UploadOutlined/>}
+            <Button size="small" type="text" icon={<UploadIcon size={16}/>}
               aria-label={t("暂存")} disabled={busy} onClick={()=>void stage([row.path])}/>
           </Tooltip>)}
         {canWrite&&row.staged&&(
           <Tooltip title={t("移出暂存")}>
-            <Button size="small" type="text" icon={<RollbackOutlined/>}
+            <Button size="small" type="text" icon={<Undo2 size={16}/>}
               aria-label={t("移出暂存")} disabled={busy} onClick={()=>void unstage([row.path])}/>
           </Tooltip>)}
       </Space>},

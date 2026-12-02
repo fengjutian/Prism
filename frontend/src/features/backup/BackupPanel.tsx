@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {Alert, Button, Input, Space, Table, Typography, Upload} from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
-import {UploadOutlined} from "@ant-design/icons";
+import {Upload as UploadIcon} from "lucide-react";
 import {backupApi,type BackupImportResult} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -95,7 +95,7 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
       <label className="muted" htmlFor="backup-file">{t("选择 JSON 备份文件")}</label>
       <Space wrap>
         <Upload {...uploadProps}>
-          <Button icon={<UploadOutlined/>} disabled={operation!==null}>{t("选择文件")}</Button>
+          <Button icon={<UploadIcon size={16}/>} disabled={operation!==null}>{t("选择文件")}</Button>
         </Upload>
         {file&&<Typography.Text type="secondary">{file.name}</Typography.Text>}
         <Button disabled={!file||operation!==null||confirming}

@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {Alert, Avatar, Button, Card, Empty, Space, Table, Tag, Typography} from "../shared/ui/kit";
 import type {TableColumnsType} from "../shared/ui/kit";
-import {PlusOutlined} from "@ant-design/icons";
+import {Plus} from "lucide-react";
 import {usePreferences} from "../preferences/Preferences";
 import {useAuth} from "../stores/auth";
 import {useUi} from "../stores/ui";
@@ -99,7 +99,7 @@ export function AgentsPage() {
           onClick={()=>{ setTemplateOpen(true); }}>{t("从模板创建")}</Button>
         <Button disabled={!canWrite}
           onClick={()=>{ setPersonaOpen(true); }}>{t("按人设创建")}</Button>
-        <Button type="primary" icon={<PlusOutlined/>} disabled={!canWrite}
+        <Button type="primary" icon={<Plus size={16}/>} disabled={!canWrite}
           onClick={()=>{ setEditing(null); setOpen(true); }}>{t("新建 Agent")}</Button>
       </Space>}>
       {!canWrite&&<Alert type="info" showIcon style={{marginBottom:12}}

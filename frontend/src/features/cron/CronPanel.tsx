@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {Button, Card, Empty, Input, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
-import {DeleteOutlined, PauseCircleOutlined, PlayCircleOutlined} from "@ant-design/icons";
+import {PauseCircle, PlayCircle, Trash2} from "lucide-react";
 import {api} from "../../api";
 import type {Agent,CronJob} from "../../types";
 import {time} from "../../shared/format";
@@ -72,17 +72,17 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
     {title:"",key:"actions",width:112,align:"right",
       render:(_,job)=><Space size={0}>
         <Tooltip title={t("立即执行")}>
-          <Button size="small" type="text" icon={<PlayCircleOutlined/>}
+          <Button size="small" type="text" icon={<PlayCircle size={16}/>}
             aria-label={t("立即执行")} disabled={busy} onClick={()=>void runNow(job)}/>
         </Tooltip>
         <Tooltip title={job.enabled?t("停用"):t("启用")}>
           <Button size="small" type="text"
-            icon={job.enabled?<PauseCircleOutlined/>:<PlayCircleOutlined/>}
+            icon={job.enabled?<PauseCircle size={16}/>:<PlayCircle size={16}/>}
             aria-label={job.enabled?t("停用"):t("启用")} disabled={busy}
             onClick={()=>void toggle(job)}/>
         </Tooltip>
         <Tooltip title={t("删除")}>
-          <Button size="small" type="text" danger icon={<DeleteOutlined/>}
+          <Button size="small" type="text" danger icon={<Trash2 size={16}/>}
             aria-label={t("删除")} disabled={busy} onClick={()=>void remove(job)}/>
         </Tooltip>
       </Space>},

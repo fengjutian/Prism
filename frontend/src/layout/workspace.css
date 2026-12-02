@@ -43,9 +43,8 @@
 .workspace .sidebar .agent,
 .workspace .sidebar .agent small,
 .workspace .sidebar .muted { color: var(--rail-text); }
-.workspace .sidebar .ant-menu-submenu-title { color: var(--muted); font-size: 13px; font-weight: 650; }
-.workspace .sidebar .ant-menu-submenu-title:hover { background: var(--subtle); color: var(--ink); }
-.workspace .sidebar .ant-menu-sub.ant-menu-inline { background: transparent; }
+.workspace .sidebar .ui-menu-group-title { color: var(--rail-text); font-size: 13px; font-weight: 650; }
+.workspace .sidebar .ui-menu-group-title:hover { background: var(--subtle); color: var(--ink); }
 .workspace-settings {
   display: flex;
   align-items: center;
@@ -59,14 +58,10 @@
 .workspace-settings.active { background: var(--accent-soft); color: var(--accent); }
 .workspace .sidebar .workspace-settings:hover,
 .workspace .sidebar .workspace-settings.active { background: var(--accent-soft); color: var(--accent); }
-.workspace .sidebar .ant-menu-item { color: var(--rail-text); margin-block: 2px; }
-.workspace .sidebar .ant-menu-item:not(.ant-menu-item-selected):hover,
 .workspace .sidebar .agent:hover { background: var(--subtle); color: var(--ink); }
-.workspace .sidebar .ant-menu-item-selected,
 .workspace .sidebar .agent.active { background: var(--accent-soft); color: var(--accent); }
-.workspace-nav .ant-menu { background: transparent; }
-.workspace-nav .ant-menu-item-group-title { padding-block: 8px 5px; padding-inline: 12px; font-size: 12px; font-weight: 650; letter-spacing: .06em; }
-.workspace-nav .ant-menu-item { width: 100%; }
+.workspace-nav .ui-menu { background: transparent; }
+.workspace-nav .ui-menu-item { width: 100%; }
 .workspace-nav .lucide,
 .workspace-settings .lucide {
   flex: none;
@@ -74,8 +69,7 @@
   height: 18px;
   stroke-width: 1.75;
 }
-.workspace-nav .ant-menu-title-content { font-weight: 520; }
-.workspace-nav .ant-menu-item-selected { font-weight: 650; }
+.workspace-nav .ui-menu-group-title { padding-block: 8px 5px; padding-inline: 12px; font-size: 12px; font-weight: 650; letter-spacing: .06em; }
 .label {
   color: var(--muted); font-size: 12px; font-weight: 600;
   display: flex; justify-content: space-between; align-items: center;
@@ -96,7 +90,7 @@
 .agent span { min-width: 0; }
 .agent strong, .agent small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .agent small { font-size: 11px; color: var(--muted); }
-.agent .ant-avatar { font-weight: 600; }
+.agent .ui-avatar { font-weight: 600; }
 .sidebar footer {
   flex: none; padding: 10px 4px 0; border-top: 1px solid var(--line);
   display: grid; gap: 6px;

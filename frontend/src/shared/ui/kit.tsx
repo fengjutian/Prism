@@ -166,7 +166,9 @@ export function Select({
   const triggerRef=useRef<HTMLButtonElement|null>(null);
   const popupRef=useRef<HTMLDivElement|null>(null);
   const multiple=mode==="multiple";
-  const values=multiple?(Array.isArray(value)?value:[]):(value?[value]:[]);
+  const values:(string|number)[]=multiple
+    ? (Array.isArray(value)?value:[])
+    : (value===undefined||Array.isArray(value)||value===""?[]:[value]);
   const close=useCallback(()=>setOpen(false),[]);
   const rootRef=useOutsideClose(close,open);
   const updateRect=useCallback(()=>{
@@ -272,7 +274,7 @@ export function Switch({checked,onChange,disabled,loading,checkedChildren,unChec
 export function Slider({min=0,max=100,step=1,value,defaultValue,onChange,onAfterChange,disabled,className,tooltip}:{
   min?:number;max?:number;step?:number;value?:number;defaultValue?:number;
   onChange?:(value:number)=>void;onAfterChange?:(value:number)=>void;disabled?:boolean;
-  className?:string;tooltip?:unknown;
+  className?:string;tooltip?:{formatter?:(value:number)=>string};
 }) {
   void tooltip;
   const [inner,setInner]=useState(defaultValue ?? min);

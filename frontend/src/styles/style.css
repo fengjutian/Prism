@@ -155,16 +155,16 @@ main { flex: 1; min-width: 0; }
   background: transparent; color: var(--ink);
 }
 .composer textarea:focus { outline: none; }
-.composer .ant-input,
-.composer .ant-input:focus,
-.composer .ant-input:hover {
+.composer .ui-textarea,
+.composer .ui-textarea:focus,
+.composer .ui-textarea:hover {
   border: 0;
   box-shadow: none;
   background: transparent;
   padding: 0;
   color: var(--ink);
 }
-.composer .ant-input { min-height: 65px; resize: vertical; }
+.composer .ui-textarea { min-height: 65px; resize: vertical; }
 .composer-attachments { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .composer-footer { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .composer small { font-size: 11px; color: var(--muted); }

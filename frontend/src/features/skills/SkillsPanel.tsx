@@ -4,7 +4,7 @@ import {
 } from "../../shared/ui/kit";
 import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
-import {UploadOutlined} from "@ant-design/icons";
+
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent,Page,Skill,SkillHubEntry,SkillPackage} from "../../types";
@@ -167,7 +167,7 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
           {t("上传 SKILL.md。YAML 文件头提供名称和描述，Markdown 正文成为技能指令。")}
         </Typography.Paragraph>
         <Upload {...uploadProps}>
-          <Button icon={<UploadOutlined/>} loading={busy} disabled={!canManage} data-testid="skill-upload">
+          <Button icon={<UploadIcon size={16}/>} loading={busy} disabled={!canManage} data-testid="skill-upload">
             {t("选择 Markdown 技能文件")}
           </Button>
         </Upload>
