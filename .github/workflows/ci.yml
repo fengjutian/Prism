@@ -28,7 +28,8 @@ jobs:
         run: cargo test --locked --manifest-path rust-executor/Cargo.toml
       - name: Lint
         run: ruff check .
-      # inventory 里的 ✅/🟡/❌ 统计与 §15 声明不一致时失败，防止文档再次漂移
+      # §0 的规模指标由脚本实测生成（--write），这里比对是否已过期；
+      # §15 的 ✅/🟡/❌ 合计与逐节打勾不一致时同样失败——防止文档再次漂移
       - name: Doc inventory consistency
         working-directory: .
         run: python scripts/count_inventory.py --strict
