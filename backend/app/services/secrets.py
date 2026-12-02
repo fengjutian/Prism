@@ -87,8 +87,13 @@ def _aad(name: str) -> bytes:
     return f"secret:{current_tenant()}:{name}".encode()
 
 
-def encrypt_value(name: str, plaintext: str) -> str:
-    """返回 `base64(nonce).base64(ciphertext)`。"""
+def encrypt_for_aad(plaintext: str, aad: bytes) -> str:
+    """按调用方给的 AAD 加密，返回 `base64(nonce).base64(ciphertext)`。
+
+    渠道配置与 Secret 共用 `SECRETS_KEY`，但 AAD 不同：Secret 绑定
+    `secret:租户:名称`，渠道字段绑定 `channel:租户:渠道:字段`。把密文从
+    一个作用域搬到另一个作用域会解密失败，而不是拿着别人的凭据发消息。
+    """
     if len(plaintext.encode("utf-8")) > MAX_SECRET_BYTES:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
@@ -96,24 +101,34 @@ def encrypt_value(name: str, plaintext: str) -> str:
             status_code=422,
         )
     nonce = os.urandom(12)
-    sealed = AESGCM(_key()).encrypt(nonce, plaintext.encode("utf-8"), _aad(name))
+    sealed = AESGCM(_key()).encrypt(nonce, plaintext.encode("utf-8"), aad)
     return f"{base64.b64encode(nonce).decode()}.{base64.b64encode(sealed).decode()}"
 
 
-def decrypt_value(name: str, ciphertext: str) -> str:
+def decrypt_for_aad(ciphertext: str, aad: bytes, *, label: str = "secret") -> str:
+    """`encrypt_for_aad` 的逆操作；失败原因统一模糊化。"""
     try:
         nonce_b64, sealed_b64 = ciphertext.split(".", 1)
         nonce = base64.b64decode(nonce_b64, validate=True)
         sealed = base64.b64decode(sealed_b64, validate=True)
-        return AESGCM(_key()).decrypt(nonce, sealed, _aad(name)).decode("utf-8")
+        return AESGCM(_key()).decrypt(nonce, sealed, aad).decode("utf-8")
     except AppError:
         raise
     except Exception as exc:  # noqa: BLE001 - 解密失败的具体原因不值得暴露
         raise AppError(
             ErrorCode.INTERNAL_ERROR,
-            f"无法解密 secret {name}：密钥变了，或者密文被移动过",
+            f"无法解密 {label}：密钥变了，或者密文被移动过",
             status_code=500,
         ) from exc
+
+
+def encrypt_value(name: str, plaintext: str) -> str:
+    """返回 `base64(nonce).base64(ciphertext)`。"""
+    return encrypt_for_aad(plaintext, _aad(name))
+
+
+def decrypt_value(name: str, ciphertext: str) -> str:
+    return decrypt_for_aad(ciphertext, _aad(name), label=f"secret {name}")
 
 
 def list_secrets(db: Session) -> list[Secret]:

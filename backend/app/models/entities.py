@@ -50,6 +50,11 @@ class Agent(TenantScoped):
     # nullable=False + server_default="[]"：与迁移里建的列一致
     # （迁移与模型漂移会被 test_migrations 抓出来）。
     quick_prompts: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    # 资源级授权（ABAC）用的属性：归属人 + 自由标签。
+    # owner_id 在创建时写成 principal.user_id（没有登录人时退化为 key_id），
+    # 之后只能由平台超管改；labels 是任意字符串键值，交给 ABAC 规则匹配。
+    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(
@@ -293,6 +298,9 @@ class KnowledgeBase(TenantScoped):
     # 注意它限制的是**模型侧**访问，租户成员在界面上仍能看到全部知识库。
     allowed_agent_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 同 Agent：资源级授权用的归属人与标签。
+    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -390,6 +398,72 @@ class ChannelLink(TenantScoped):
     channel: Mapped[str] = mapped_column(String(40), nullable=False, default="webhook")
     external_user_id: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class Channel(TenantScoped):
+    """一个 IM 渠道实例（钉钉 / 企业微信 / 微信公众号）。
+
+    与 `ChannelLink` 的分工：`Channel` 是**平台接入配置**（凭据、启用状态），
+    `ChannelLink` 是**外部用户与会话的绑定**。同一 Agent 可以接多个渠道实例，
+    会话归属按「渠道实例」隔离——两个钉钉组织里恰好同名的用户不该共享上下文。
+
+    `config_json` 里的敏感字段（secret / token / EncodingAESKey）是 AES-GCM 密文，
+    与 Secret 用同一把 `SECRETS_KEY`；读接口永远只返回非敏感字段。
+    """
+
+    __tablename__ = "channels"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "agent_id", "name", name="uq_channels_agent_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # dingtalk / wecom / wechat
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="1", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ChannelEvent(TenantScoped):
+    """入站事件去重与投递状态。
+
+    平台会重试（微信 5 秒未回、钉钉网络抖动），没有这张表同一条消息就会跑两次
+    Agent、发两次回复。`(tenant_id, channel_id, event_id)` 唯一约束把「重复」
+    变成一次数据库冲突——先写进来再处理，而不是处理完再记。
+
+    状态：received（已收，等待处理）/ running / succeeded / failed / delivery_failed。
+    error 只放安全摘要，不放消息正文，也不放带 access_token 的 URL。
+    """
+
+    __tablename__ = "channel_events"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "channel_id", "event_id", name="uq_channel_events_event"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("channels.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), default="received", server_default="received", nullable=False, index=True
+    )
+    conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    error: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc, onupdate=now_utc
@@ -1010,3 +1084,181 @@ class QuotaReservation(TenantScoped):
     run_counted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
+# ----------------------------------------------------------------------
+# 资源级授权（ABAC）
+# ----------------------------------------------------------------------
+
+
+class AbacRule(TenantScoped):
+    """一条资源级授权规则。
+
+    与 RBAC 的分工：RBAC 决定「这个角色能不能做这类操作」，ABAC 决定
+    「这个角色能不能对**这一个**资源做这个操作」。只有为某个资源类型配置了
+    规则，该类型才进入 ABAC 管辖；没有规则时完全沿用 RBAC（不做隐式收紧）。
+
+    `match` 是资源属性等值匹配，键支持 `id` / `name` / `owner_id` /
+    `labels.<key>`，值可以是字面量，也可以是 `$subject.user_id` /
+    `$subject.key_id` / `$subject.role` 这样的主体属性引用。
+    """
+
+    __tablename__ = "abac_rules"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_abac_rules_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # allow | deny
+    effect: Mapped[str] = mapped_column(String(10), nullable=False, default="allow")
+    # agent | knowledge_base | *
+    resource_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    # read | write | *
+    action: Mapped[str] = mapped_column(String(20), nullable=False, default="*")
+    # 空列表 = 不限制主体
+    subject_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    subject_user_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    # 资源属性等值匹配；空对象 = 匹配该类型/动作下的全部资源
+    match: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    # 数字小的先评估；deny 最终优先于 allow（见 services/abac.py）
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+# ----------------------------------------------------------------------
+# 按工具调用次数配额
+# ----------------------------------------------------------------------
+
+
+class ToolQuotaLimit(TenantScoped):
+    """工具调用次数上限。
+
+    与 token 配额是两条独立的账：token 配额管「模型花了多少」，
+    这里管「工具被调了多少次」。两者都按 key → agent → tenant → global 回退，
+    但工具配额多一个 `tool_name` 维度，`*` 表示该作用域下所有工具。
+    """
+
+    __tablename__ = "tool_quota_limits"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "scope_type",
+            "scope_id",
+            "tool_name",
+            "window_kind",
+            name="uq_tool_quota_limits_scope",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    scope_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    # 具体工具名，或 "*" 表示该作用域下所有工具
+    tool_name: Mapped[str] = mapped_column(String(120), nullable=False, default="*", index=True)
+    window_kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    limit_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ToolQuotaUsage(TenantScoped):
+    """某个窗口内已经发生的工具调用次数。"""
+
+    __tablename__ = "tool_quota_usages"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "scope_type",
+            "scope_id",
+            "tool_name",
+            "window_kind",
+            "window_start",
+            name="uq_tool_quota_usages_window",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    scope_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    tool_name: Mapped[str] = mapped_column(String(120), nullable=False, default="*")
+    window_kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ToolQuotaCharge(TenantScoped):
+    """一次工具调用的扣费凭证。
+
+    `(invocation_id, usage_id)` 唯一：HITL 审批通过后的重放会复用同一个 invocation，
+    靠这条唯一约束保证同一次逻辑调用只扣一次；一个调用可能同时占用多个窗口
+    （小时 + 天），所以每个窗口一条凭证。工具调用本身会失败/重试，
+    但「调用发生了」是事实，扣了就扣了。
+    """
+
+    __tablename__ = "tool_quota_charges"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "invocation_id",
+            "usage_id",
+            name="uq_tool_quota_charges_invocation_usage",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    invocation_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    usage_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+# ----------------------------------------------------------------------
+# 审计哈希链的外部锚定
+# ----------------------------------------------------------------------
+
+
+class AuditAnchor(TenantScoped):
+    """一次链头锚定。
+
+    哈希链只能证明「局部篡改会被发现」，删掉尾部记录时剩余链仍然自洽。
+    锚定把「某个时刻的链头」记到本表**以及**外部介质（文件 / HTTP 端点），
+    于是「删掉锚点之后的记录」会表现为 `head_seq < anchor.seq`，可以被检出。
+
+    本表自身也是哈希链（`prev_anchor_hash` → `anchor_hash`），
+    防止有人只改锚点表来掩盖。
+    """
+
+    __tablename__ = "audit_anchors"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "seq", "entry_hash", name="uq_audit_anchors_head"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 被锚定的审计记录：链上第 seq 条，其 entry_hash 就是当时的链头
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    prev_anchor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    anchor_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # db | file | http
+    backend: Mapped[str] = mapped_column(String(20), nullable=False, default="db")
+    # 外部介质里的位置/地址；db 后端为空串
+    external_ref: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    # pending | published | failed
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor: Mapped[str] = mapped_column(String(80), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

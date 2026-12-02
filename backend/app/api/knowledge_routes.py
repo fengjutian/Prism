@@ -27,6 +27,7 @@ from app.schemas.dto import (
     OcrStatusRead,
     Page,
 )
+from app.services import abac
 from app.services.audit import AuditService
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import add_document, delete_document, search_chunks
@@ -60,6 +61,8 @@ def create_knowledge_base(
         name=payload.name,
         description=payload.description,
         allowed_agent_ids=payload.allowed_agent_ids,
+        labels=payload.labels,
+        owner_id=abac.owner_of(principal),
     )
     db.add(base)
     db.flush()
@@ -80,7 +83,7 @@ def create_knowledge_base(
 def list_knowledge_bases(
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     total = db.scalar(select(func.count()).select_from(KnowledgeBase)) or 0
@@ -90,16 +93,33 @@ def list_knowledge_bases(
         .limit(limit)
         .offset(offset)
     ).all()
+    if abac.has_rules(db, resource_type="knowledge_base"):
+        all_items = db.scalars(
+            select(KnowledgeBase).order_by(KnowledgeBase.created_at.desc(), KnowledgeBase.id)
+        ).all()
+        allowed = abac.visible(
+            db,
+            principal,
+            action="read",
+            resource_type="knowledge_base",
+            items=all_items,
+        )
+        total = len(allowed)
+        items = allowed[offset : offset + limit]
     return Page[KnowledgeBaseRead](items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
 def get_knowledge_base(
     base_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="read", resource_type="knowledge_base", resource=base
+    )
+    return base
 
 
 @router.patch("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
@@ -111,12 +131,17 @@ def update_knowledge_base(
 ):
     """改名称/描述，或调整读取门（哪些 Agent 能通过工具检索）。"""
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="write", resource_type="knowledge_base", resource=base
+    )
     if payload.name is not None:
         base.name = payload.name
     if payload.description is not None:
         base.description = payload.description
     if payload.allowed_agent_ids is not None:
         base.allowed_agent_ids = payload.allowed_agent_ids
+    if payload.labels is not None:
+        base.labels = payload.labels
     AuditService(db).record(
         action="knowledge.update",
         actor=principal_actor(principal),
@@ -139,6 +164,9 @@ def delete_knowledge_base(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="write", resource_type="knowledge_base", resource=base
+    )
     AuditService(db).record(
         action="knowledge.delete",
         actor=principal_actor(principal),
@@ -170,6 +198,9 @@ def upload_document(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="write", resource_type="knowledge_base", resource=base
+    )
     document = add_document(db, knowledge_base=base, name=payload.name, content=payload.content)
     AuditService(db).record(
         action="knowledge.document.add",
@@ -194,10 +225,13 @@ def list_documents(
     base_id: str,
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="read", resource_type="knowledge_base", resource=base
+    )
     total = (
         db.scalar(
             select(func.count())
@@ -224,9 +258,13 @@ def list_documents(
 def get_document(
     base_id: str,
     document_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="read", resource_type="knowledge_base", resource=base
+    )
     document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
@@ -244,7 +282,10 @@ def remove_document(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="write", resource_type="knowledge_base", resource=base
+    )
     document = get_or_404(db, KnowledgeDocument, document_id, "Document")
     if document.knowledge_base_id != base_id:
         get_or_404(db, KnowledgeDocument, "missing", "Document")
@@ -286,7 +327,10 @@ def list_index_jobs(
     db: Session = Depends(get_db),
 ):
     """知识库下的索引任务，新的在前。"""
-    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="read", resource_type="knowledge_base", resource=base
+    )
     items = list_jobs(db, base_id)
     total = len(items)
     return Page[IndexJobRead](
@@ -315,7 +359,10 @@ def reindex_document(
     已经成功的用现有文本重新切块。返回 202——任务还没跑完，
     状态看 `GET /knowledge-bases/{base_id}/index-jobs`。
     """
-    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="write", resource_type="knowledge_base", resource=base
+    )
     document = get_or_404(db, KnowledgeDocument, document_id, "Document")
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
@@ -342,10 +389,13 @@ def reindex_document(
 def search(
     base_id: str,
     payload: KnowledgeSearchRequest,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(
+        db, principal, action="read", resource_type="knowledge_base", resource=base
+    )
     hits = search_chunks(
         db,
         knowledge_base_id=base_id,

@@ -23,9 +23,16 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("agents", sa.Column("welcome_message", sa.Text(), nullable=True))
+    # nullable=False + server_default="[]"：与 ORM 模型一致
+    # （nullable 对不上会被 test_migrations 的结构比对抓出来）。
     op.add_column(
         "agents",
-        sa.Column("quick_prompts", sa.JSON(), nullable=True, server_default="[]"),
+        sa.Column(
+            "quick_prompts",
+            sa.JSON(),
+            nullable=False,
+            server_default=sa.text("'[]'"),
+        ),
     )
 
 

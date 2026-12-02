@@ -24,7 +24,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     if (get().loading) return;
     set({loading: true});
     try {
-      const page = await api.agents(0, 200);
+      // ensureDefault：一个 Agent 都没有的租户按需建一个默认的。
+      // 空列表对新用户是死路——聊天页没有可选对象，工作区看着像坏了。
+      const page = await api.agents(0, 200, true);
       const agents = page.items;
       const current = get().activeAgentId;
       set({

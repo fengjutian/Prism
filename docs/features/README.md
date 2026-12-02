@@ -51,6 +51,7 @@
 | Agent 模板目录（内置角色库） | ✅ 已实现（271 个角色，中英双份） | [agent-templates.md](agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](skill-manager.md) | 本次改动 |
 | 专家包机制（欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent） | ✅ 已实现 | [agent-templates.md](agent-templates.md) | 本次改动 |
+| 桌面客户端（Tauri 壳 / 命令面板 / 服务器切换；Sidecar 为实验性半成品） | ✅ 开发模式与连接远程服务端已验证；⚠️ Sidecar 未完成，不作发布路径 | [desktop-client.md](desktop-client.md) | `25094f4` |
 | 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](doc-preview.md) | 本次改动 |
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](git-integration.md) | 本次改动 |
@@ -119,6 +120,7 @@
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
 | 前端 | 20 个视图、模式切换、窄屏适配 | `frontend/src/` |
+| 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
 | 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/workflow_routes.py` |

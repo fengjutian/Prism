@@ -235,7 +235,7 @@ def test_default_agent_not_created_when_tenant_has_agents(client):
     with SessionLocal() as db:
         db.add(Agent(name="手建的", system_prompt="x", model="m"))
         db.commit()
-    client.get("/api/v1/agents")
+    client.get("/api/v1/agents", params={"ensure_default": "true"})
     with SessionLocal() as db:
         names = {row.name for row in db.scalars(select(Agent)).all()}
     assert names == {"手建的"}, "已有 Agent 时不该塞一个默认的进来"

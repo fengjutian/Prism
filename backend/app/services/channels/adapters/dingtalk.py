@@ -1,0 +1,185 @@
+"""钉钉（企业内部机器人 / HTTP 回调）。
+
+接入方式：钉钉开放平台「机器人」配置 HTTP 回调地址。平台每次推送消息时带
+`timestamp` 与 `sign` 两个请求头：
+
+    sign = Base64(HMAC-SHA256(timestamp + "\\n" + AppSecret, AppSecret))
+
+验签通过后从事件里取文本与 `senderStaffId`。回复不走应用的 access_token，
+而是用事件自带的 `sessionWebhook`（1.5 小时有效、只对本次会话有效），
+少一次 token 交换，也少一份需要保管的凭据。
+
+不支持：Stream 模式（需要长连接）、加密事件（`encrypt` 字段）、图片/文件。
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import time
+from typing import Any, Mapping
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.errors import AppError, ErrorCode
+from app.services.channels import delivery
+from app.services.channels.adapters.base import (
+    ChannelAdapter,
+    ConfigField,
+    clip_reply,
+    register,
+    require_text,
+)
+from app.services.channels.types import ChannelDeliveryError, InboundEvent
+
+_MAX_CLOCK_SKEW_SECONDS = 3600
+
+
+class DingTalkConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    client_id: str = Field(min_length=1, max_length=200)
+    client_secret: str = Field(min_length=1, max_length=500)
+
+
+def _timestamp_seconds(raw: str) -> int:
+    value = int(float(raw))
+    # 钉钉历史上同时出现秒与毫秒时间戳。
+    return value // 1000 if value > 10**12 else value
+
+
+def _expected_sign(timestamp: str, app_secret: str) -> str:
+    digest = hmac.new(
+        app_secret.encode("utf-8"),
+        f"{timestamp}\n{app_secret}".encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    return base64.b64encode(digest).decode()
+
+
+def _event_id(payload: dict[str, Any], body: bytes) -> str:
+    for key in ("msgId", "MsgId"):
+        value = payload.get(key)
+        if value:
+            return str(value)[:200]
+    # 没有消息 id 时用正文哈希兜底：平台重试同一份正文仍然会被去重。
+    return "sha256:" + hashlib.sha256(body).hexdigest()[:120]
+
+
+class DingTalkAdapter(ChannelAdapter):
+    kind = "dingtalk"
+    label = "钉钉"
+    description = "钉钉企业内部机器人：单聊与群聊 @ 消息，回复走会话 Webhook。"
+    config_model = DingTalkConfig
+    secret_fields = ("client_secret",)
+    config_fields = (
+        ConfigField(
+            name="client_id",
+            label="AppKey / Client ID",
+            placeholder="dingxxxxxxxx",
+            help="钉钉开放平台 → 应用 → 凭证与基础信息。",
+        ),
+        ConfigField(
+            name="client_secret",
+            label="AppSecret",
+            kind="password",
+            help="只写不读；更新时留空表示保持原值。",
+        ),
+    )
+
+    def parse(
+        self,
+        config: dict[str, Any],
+        *,
+        headers: Mapping[str, str],
+        query: Mapping[str, str],
+        body: bytes,
+    ) -> InboundEvent | None:
+        timestamp = headers.get("timestamp") or ""
+        received = headers.get("sign") or ""
+        if not timestamp or not received:
+            raise AppError(
+                ErrorCode.UNAUTHORIZED, "缺少钉钉签名头", status_code=401
+            )
+        try:
+            if abs(time.time() - _timestamp_seconds(timestamp)) > _MAX_CLOCK_SKEW_SECONDS:
+                raise ValueError("timestamp out of range")
+        except (TypeError, ValueError) as exc:
+            raise AppError(
+                ErrorCode.UNAUTHORIZED, "钉钉签名时间戳非法或已过期", status_code=401
+            ) from exc
+
+        expected = _expected_sign(timestamp, config["client_secret"])
+        if not hmac.compare_digest(expected, received):
+            raise AppError(ErrorCode.UNAUTHORIZED, "钉钉签名校验失败", status_code=401)
+
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "钉钉回调不是合法 JSON", status_code=400
+            ) from exc
+        if not isinstance(payload, dict):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "钉钉回调不是 JSON 对象", status_code=400
+            )
+        if payload.get("encrypt"):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "暂不支持钉钉加密事件（encrypt 字段）",
+                status_code=400,
+            )
+        if payload.get("msgtype") != "text":
+            return None
+
+        text_value = (payload.get("text") or {}).get("content") if isinstance(
+            payload.get("text"), dict
+        ) else None
+        text = str(text_value or "").strip()
+        if not text:
+            return None
+
+        external_user_id = str(
+            payload.get("senderStaffId")
+            or payload.get("senderId")
+            or payload.get("senderNick")
+            or ""
+        ).strip()
+        if not external_user_id:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "钉钉事件缺少发送人标识", status_code=422
+            )
+
+        return InboundEvent(
+            event_id=_event_id(payload, body),
+            external_user_id=external_user_id[:120],
+            text=require_text(text),
+            reply_data={
+                "session_webhook": str(payload.get("sessionWebhook") or ""),
+                "conversation_id": str(payload.get("conversationId") or ""),
+                "conversation_type": str(payload.get("conversationType") or ""),
+                "sender_staff_id": external_user_id,
+            },
+        )
+
+    async def send(
+        self, config: dict[str, Any], event: InboundEvent, text: str
+    ) -> None:
+        url = str(event.reply_data.get("session_webhook") or "")
+        parsed = urlparse(url)
+        # sessionWebhook 只应指向钉钉；限定域名避免把回复发到任意地址。
+        if parsed.scheme != "https" or not (
+            parsed.hostname or ""
+        ).endswith("dingtalk.com"):
+            raise ChannelDeliveryError("钉钉事件缺少合法的 sessionWebhook")
+        await delivery.send_text(
+            url,
+            {"msgtype": "text", "text": {"content": clip_reply(text)}},
+            operation="钉钉回复",
+        )
+
+
+register(DingTalkAdapter())

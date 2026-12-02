@@ -1,0 +1,200 @@
+"""资源级授权（ABAC）的接口与判定语义。"""
+
+from __future__ import annotations
+
+
+def _dev_headers(raw: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {raw}"}
+
+
+def _create_agent(client, headers: dict[str, str], name: str) -> dict:
+    response = client.post("/api/v1/agents", json={"name": name}, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _create_rule(client, **overrides) -> dict:
+    payload = {
+        "name": "owner-only-read",
+        "effect": "allow",
+        "resource_type": "agent",
+        "action": "read",
+        "subject_roles": ["developer"],
+        "match": {"owner_id": "$subject.user_id"},
+    }
+    payload.update(overrides)
+    response = client.post("/api/v1/abac/rules", json=payload)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_rules_require_write_policy(client, make_key):
+    developer = make_key("developer")
+    response = client.post(
+        "/api/v1/abac/rules",
+        json={"name": "x", "resource_type": "agent"},
+        headers=_dev_headers(developer),
+    )
+    assert response.status_code == 403
+
+
+def test_without_rules_rbac_unchanged(client, make_key):
+    """没有规则时，同租户的 developer 能看到别人建的 Agent（行为不变）。"""
+    dev1 = make_key("developer")
+    dev2 = make_key("developer")
+    agent = _create_agent(client, _dev_headers(dev1), "owner-agent")
+
+    response = client.get(
+        f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev2)
+    )
+    assert response.status_code == 200
+    assert agent["owner_id"] is not None
+
+
+def test_owner_only_rule_denies_other_developer(client, make_key):
+    dev1 = make_key("developer")
+    dev2 = make_key("developer")
+    agent = _create_agent(client, _dev_headers(dev1), "owner-agent")
+    _create_rule(client)
+
+    # 归属人自己可以读
+    assert (
+        client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev1)).status_code
+        == 200
+    )
+    # 另一个 developer 被默认拒绝
+    denied = client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev2))
+    assert denied.status_code == 403
+    assert "ABAC" in denied.json()["error"]["message"]
+
+    # 列表也被过滤
+    listed = client.get("/api/v1/agents", headers=_dev_headers(dev2))
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 0
+
+
+def test_deny_rule_wins_over_allow(client, make_key):
+    dev1 = make_key("developer")
+    agent = _create_agent(client, _dev_headers(dev1), "deny-me")
+    _create_rule(client)
+    _create_rule(
+        client,
+        name="explicit-deny",
+        effect="deny",
+        subject_roles=["developer"],
+        match={"name": "deny-me"},
+        priority=1000,
+    )
+
+    response = client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev1))
+    assert response.status_code == 403
+    assert "explicit-deny" in response.json()["error"]["message"]
+
+
+def test_abac_does_not_leak_across_tenants(client, tenant_key):
+    """ABAC 规则是租户内的：另一个租户看不到、也不受它影响。"""
+    other = tenant_key("tenant-abac")
+    headers = _dev_headers(other)
+    agent = _create_agent(client, headers, "other-tenant-agent")
+
+    # 默认租户建一条「只允许 owner」的规则
+    _create_rule(client)
+
+    # 另一个租户没有规则，行为仍是 RBAC 直通
+    response = client.get(f"/api/v1/agents/{agent['id']}", headers=headers)
+    assert response.status_code == 200
+
+
+def test_check_endpoint_reports_decision(client, make_key):
+    dev = make_key("developer")
+    agent = _create_agent(client, _dev_headers(dev), "check-me")
+    _create_rule(client)
+
+    allowed = client.post(
+        "/api/v1/abac/check",
+        json={"action": "read", "resource_type": "agent", "resource_id": agent["id"]},
+        headers=_dev_headers(dev),
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["allowed"] is True
+    assert allowed.json()["enforced"] is True
+
+    # 规则只覆盖 read：write 没有规则，沿用 RBAC
+    fallback = client.post(
+        "/api/v1/abac/check",
+        json={"action": "write", "resource_type": "agent", "resource_id": agent["id"]},
+        headers=_dev_headers(dev),
+    )
+    assert fallback.status_code == 200
+    assert fallback.json()["allowed"] is True
+    assert fallback.json()["enforced"] is False
+
+
+def test_admin_bypass_allows_recovery(client, make_key):
+    """admin 默认不被 ABAC 挡住，避免把自己锁在外面。"""
+    dev = make_key("developer")
+    agent = _create_agent(client, _dev_headers(dev), "admin-recover")
+    _create_rule(
+        client,
+        name="deny-everyone",
+        effect="deny",
+        subject_roles=["developer", "viewer", "admin"],
+        match={},
+    )
+
+    # 全局 client 用的是 admin 凭据
+    assert client.get(f"/api/v1/agents/{agent['id']}").status_code == 200
+    # developer 被挡
+    assert (
+        client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev)).status_code
+        == 403
+    )
+
+
+def test_knowledge_base_owner_isolation(client, make_key):
+    dev1 = make_key("developer")
+    dev2 = make_key("developer")
+    created = client.post(
+        "/api/v1/knowledge-bases",
+        json={"name": "private-kb"},
+        headers=_dev_headers(dev1),
+    )
+    assert created.status_code == 201, created.text
+    base = created.json()
+    _create_rule(
+        client,
+        name="kb-owner-only",
+        resource_type="knowledge_base",
+        action="read",
+        subject_roles=["developer"],
+        match={"owner_id": "$subject.user_id"},
+    )
+
+    assert (
+        client.get(
+            f"/api/v1/knowledge-bases/{base['id']}", headers=_dev_headers(dev1)
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"/api/v1/knowledge-bases/{base['id']}", headers=_dev_headers(dev2)
+        ).status_code
+        == 403
+    )
+
+
+def test_rule_update_and_delete(client):
+    rule = _create_rule(client, name="temp-rule")
+    updated = client.patch(
+        f"/api/v1/abac/rules/{rule['id']}",
+        json={"priority": 7, "enabled": False},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["priority"] == 7
+    assert updated.json()["enabled"] is False
+
+    deleted = client.delete(f"/api/v1/abac/rules/{rule['id']}")
+    assert deleted.status_code == 204
+    listed = client.get("/api/v1/abac/rules")
+    assert all(item["id"] != rule["id"] for item in listed.json())

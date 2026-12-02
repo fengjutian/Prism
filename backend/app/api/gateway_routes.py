@@ -18,7 +18,7 @@ from app.api.deps import get_principal, require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_TOOLS, Principal
 from app.db.session import get_db
-from app.models.entities import QuotaLimit, now_utc
+from app.models.entities import QuotaLimit, ToolQuotaLimit, now_utc
 from app.schemas.dto import (
     ErrorEnvelope,
     GatewayFallbackRead,
@@ -28,10 +28,14 @@ from app.schemas.dto import (
     GatewayRouteRead,
     QuotaLimitCreate,
     QuotaLimitRead,
+    ToolQuotaLimitCreate,
+    ToolQuotaLimitRead,
+    ToolQuotaStatusRead,
 )
 from app.services.model_providers.circuit import get_circuit_breaker
 from app.services.model_providers.registry import get_registry
 from app.services.quota import QuotaScope, current_status
+from app.services.tool_quota import current_status as tool_quota_status
 
 logger = logging.getLogger(__name__)
 
@@ -227,3 +231,123 @@ def quota_status(
         tenant_id=_principal.tenant_id,
     )
     return current_status(db, scope)
+
+
+# ---------------------------------------------------------------------------
+# 按工具调用次数配额
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/gateway/tool-quota/limits",
+    response_model=list[ToolQuotaLimitRead],
+    responses=_ERRORS,
+)
+def list_tool_quota_limits(
+    _principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    """本租户的工具调用次数上限清单。"""
+    rows = db.scalars(
+        select(ToolQuotaLimit).order_by(
+            ToolQuotaLimit.scope_type,
+            ToolQuotaLimit.scope_id,
+            ToolQuotaLimit.tool_name,
+            ToolQuotaLimit.window_kind,
+        )
+    ).all()
+    return rows
+
+
+@router.post(
+    "/gateway/tool-quota/limits",
+    response_model=ToolQuotaLimitRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_ERRORS,
+)
+def upsert_tool_quota_limit(
+    payload: ToolQuotaLimitCreate,
+    _principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    """创建或覆盖一条工具调用上限。
+
+    唯一键是 (scope_type, scope_id, tool_name, window_kind)：重复提交是覆盖。
+    """
+    scope_id = payload.scope_id
+    if payload.scope_type == "global":
+        scope_id = ""
+    if payload.scope_type != "global" and not scope_id:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "只有 global 作用域可以省略 scope_id",
+            status_code=422,
+        )
+
+    row = db.scalar(
+        select(ToolQuotaLimit).where(
+            ToolQuotaLimit.scope_type == payload.scope_type,
+            ToolQuotaLimit.scope_id == scope_id,
+            ToolQuotaLimit.tool_name == payload.tool_name,
+            ToolQuotaLimit.window_kind == payload.window_kind,
+        )
+    )
+    if row is None:
+        row = ToolQuotaLimit(
+            scope_type=payload.scope_type,
+            scope_id=scope_id,
+            tool_name=payload.tool_name,
+            window_kind=payload.window_kind,
+        )
+        db.add(row)
+    row.limit_calls = payload.limit_calls
+    row.enabled = payload.enabled
+    row.updated_at = now_utc()
+    db.commit()
+    db.refresh(row)
+    logger.info(
+        "tool quota limit upserted",
+        extra={
+            "fields": {
+                "scope_type": row.scope_type,
+                "scope_id": row.scope_id,
+                "tool_name": row.tool_name,
+                "window_kind": row.window_kind,
+                "limit_calls": row.limit_calls,
+            }
+        },
+    )
+    return row
+
+
+@router.delete(
+    "/gateway/tool-quota/limits/{limit_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+)
+def delete_tool_quota_limit(
+    limit_id: str,
+    _principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    row = db.get(ToolQuotaLimit, limit_id)
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND, "工具配额上限不存在", status_code=404)
+    db.delete(row)
+    db.commit()
+    return None
+
+
+@router.get(
+    "/gateway/tool-quota",
+    response_model=list[ToolQuotaStatusRead],
+    responses=_ERRORS,
+)
+def tool_quota_status_route(
+    tool_name: str = Query("*", description="具体工具名；* 表示该作用域下所有工具"),
+    _principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    """当前调用方在某个工具上的用量（各窗口分别返回）。"""
+    scope = QuotaScope(key_id=_principal.key_id, tenant_id=_principal.tenant_id)
+    return tool_quota_status(db, scope, tool_name)

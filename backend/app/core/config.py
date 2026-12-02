@@ -147,6 +147,12 @@ class Settings(BaseSettings):
     redis_url: str = ""
     # 每个密钥 24 小时内允许发起的 Agent 运行数；0 表示不限额。
     daily_run_quota: int = 200
+    # ---- 多渠道网关 ----
+    # 单个渠道实例每分钟最多接收多少条平台回调；0 表示不限。
+    # 平台回调没有 API Key，按渠道限流是防止回调地址泄露后被刷。
+    channel_rate_limit_per_minute: int = 60
+    # 渠道出站请求（token / 发送回复）的超时秒数。
+    channel_http_timeout_seconds: float = 10.0
     # MCP 服务器清单，形如 MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
     mcp_servers: dict[str, McpServerConfig] = Field(default_factory=dict)
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。
@@ -232,6 +238,36 @@ class Settings(BaseSettings):
     quota_agent_daily_tokens: int = 0
     quota_tenant_daily_tokens: int = 0
     quota_global_daily_tokens: int = 0
+    # ---- 按工具调用次数配额 ----
+    # 与 token 配额是两条独立的账：这里数「工具被调了多少次」。
+    # 总开关关掉时网关不做任何工具计数。
+    tool_quota_enabled: bool = True
+    # 数据库里没有对应限额时用的默认额度（调用次数 / 日窗口）。0 = 不限。
+    tool_quota_key_daily_calls: int = 0
+    tool_quota_agent_daily_calls: int = 0
+    tool_quota_tenant_daily_calls: int = 0
+    tool_quota_global_daily_calls: int = 0
+    # ---- 资源级授权（ABAC）----
+    # 总开关。关掉后所有 ABAC 规则都不生效，退回纯 RBAC。
+    abac_enabled: bool = True
+    # admin 默认不受 ABAC 约束，避免「写了一条规则把自己锁在外面」。
+    # 需要连 admin 一起管时把它设为 false（此后只有平台超管能兜底）。
+    abac_admin_bypass: bool = True
+    # ---- 审计哈希链的外部锚定 ----
+    # 默认关闭：锚定会写外部介质，不应在开发/测试里隐式发生。
+    audit_anchor_enabled: bool = False
+    # file：追加写本地只追加文件；http：POST 到外部透明日志端点；
+    # db：只记本库（能检出「尾部被删」）；none：完全不锚定。
+    audit_anchor_backend: str = "file"
+    # 留空时用 ARTIFACT_DIR/audit-anchors.log
+    audit_anchor_path: str = ""
+    audit_anchor_url: str = ""
+    # 可选 Bearer token，发给外部锚定端点
+    audit_anchor_token: str = ""
+    audit_anchor_interval_seconds: float = 300.0
+    audit_anchor_http_timeout_seconds: float = 5.0
+    # 每轮最多补发多少条未发布成功的锚点
+    audit_anchor_flush_limit: int = 20
     # 备份导入的大小上限（字节），默认 20 MB
     backup_max_bytes: int = 20 * 1024 * 1024
     # 知识库：切块大小、重叠、默认召回条数与单次扫描上限

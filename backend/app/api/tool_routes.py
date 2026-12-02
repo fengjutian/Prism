@@ -27,6 +27,7 @@ from app.core.security import INVOKE_TOOLS, READ, WRITE_POLICY, WRITE_TOOLS, Pri
 from app.db.session import get_db
 from app.models.entities import (
     Agent,
+    AuditAnchor,
     AuditLog,
     Conversation,
     PolicyRule,
@@ -37,6 +38,7 @@ from app.models.entities import (
 from app.schemas.dto import (
     AgentToolRead,
     ArtifactPreviewRead,
+    AuditAnchorRead,
     AuditLogRead,
     AuditVerifyResult,
     ErrorEnvelope,
@@ -56,7 +58,7 @@ from app.schemas.dto import (
 from app.services import doc_edit
 from app.services.artifacts import MAX_INPUTS, safe_input_target, stored_path
 from app.services.audit import AuditService, prefix_condition
-from app.services.audit_chain import verify_chain
+from app.services.audit_anchor import anchor_once, verify_with_anchors
 from app.services.executor_policy import validate_network
 from app.services.mcp_client import McpError, build_client
 from app.services.mcp_servers import TRANSPORT_HTTP, resolve_mcp_server
@@ -822,15 +824,59 @@ def verify_audit_logs(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    """校验当前租户的审计哈希链，指出首个断裂点。"""
-    report = verify_chain(db)
+    """校验当前租户的审计哈希链（含外部锚点），指出首个断裂点。"""
+    report = verify_with_anchors(db)
     return AuditVerifyResult(
         valid=report.valid,
-        checked=report.checked,
-        legacy=report.legacy,
-        broken_at=report.broken_at,
-        reason=report.reason,
+        checked=report.chain.checked,
+        legacy=report.chain.legacy,
+        broken_at=report.chain.broken_at,
+        reason=report.chain.reason,
+        anchored_seq=report.anchored_seq,
+        anchor_count=report.anchor_count,
+        anchors_valid=report.anchors_valid,
+        anchors_pending=report.pending,
+        anchor_broken_at=report.anchor_broken_at,
     )
+
+
+@router.post(
+    "/audit-logs/anchor",
+    response_model=AuditAnchorRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_TOOL_ERRORS,
+)
+def anchor_audit_logs(
+    principal: Principal = Depends(require_permission(WRITE_POLICY)),
+    db: Session = Depends(get_db),
+):
+    """立即把当前链头锚定一次（运维手动触发）。
+
+    锚定本身会写一条 `audit.anchor`，链头随之前进；因此连续调用会锚到新的链头。
+    同一个链头被并发锚定时由唯一约束兜底，不会产生重复行。
+    """
+    anchor = anchor_once(db, actor=principal_actor(principal))
+    if anchor is None:
+        raise AppError(ErrorCode.NOT_FOUND, "当前没有可锚定的审计记录", status_code=404)
+    return anchor
+
+
+@router.get(
+    "/audit-logs/anchors",
+    response_model=list[AuditAnchorRead],
+    responses=_TOOL_ERRORS,
+)
+def list_audit_anchors(
+    limit: int = Query(20, ge=1, le=MAX_PAGE_SIZE),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """最近的锚定记录（新的在前）。"""
+    return db.scalars(
+        select(AuditAnchor)
+        .order_by(AuditAnchor.created_at.desc(), AuditAnchor.id)
+        .limit(limit)
+    ).all()
 
 
 @router.get("/audit-logs/actions", response_model=list[str])

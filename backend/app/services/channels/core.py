@@ -1,14 +1,7 @@
-"""通用 webhook 通道：把外部系统的消息接进来，把 Agent 的回复送回去。
+"""平台无关的会话层：外部用户 → 会话 → Agent。
 
-这是"多渠道网关"的第一步，刻意只做**平台无关的那一层**：
-
-- 鉴权用**标准 API Key**（沿用现成的租户、权限、配额），不另造一套密钥；
-- 每个"外部用户"映射到一个会话（`ChannelLink`），保证连续对话有上下文；
-- 真正的平台适配（钉钉/微信/Slack 的签名、事件格式、回执）留到各自渠道里做——
-  那部分没有凭据就没法验证，不做假实现。
-
-绑定关系存在 `ChannelLink`：`(agent, channel, external_user_id) → conversation`。
-用唯一约束保证并发下不会给同一个人建出两个会话。
+这一层刻意不碰任何平台协议：鉴权、租户、配额、会话绑定、审计都在这里；
+签名校验与事件格式在 `adapters/` 里各自实现。
 """
 
 from __future__ import annotations
@@ -109,3 +102,13 @@ def _latest_run_id(db: Session, conversation_id: str) -> str:
         .limit(1)
     ).first()
     return run.id if run is not None else ""
+
+
+def session_channel_name(kind: str, channel_id: str) -> str:
+    """`ChannelLink.channel` 的取值：按**渠道实例**隔离会话。
+
+    同一 Agent 可能接两个钉钉组织，两边的 staffId 体系互不相干；
+    只用 kind 会让同名用户共享上下文。列宽 40，所以取 id 前 16 位
+    （UUID 的随机性足够，且人类可读）。
+    """
+    return f"{kind}:{channel_id[:16]}"[:40]

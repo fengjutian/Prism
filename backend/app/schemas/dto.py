@@ -79,6 +79,8 @@ class AgentCreate(BaseModel):
     skill_names: list[str] = Field(default_factory=list, max_length=20)
     # 允许引用的 secret 名；必须是已存在的 secret
     secret_names: list[str] = Field(default_factory=list, max_length=20)
+    # 资源级授权属性（ABAC）。owner_id 由服务端按当前身份写入，这里不可指定。
+    labels: dict[str, Any] = Field(default_factory=dict)
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
@@ -91,6 +93,7 @@ class AgentUpdate(BaseModel):
     model: str | None = Field(default=None, max_length=120)
     skill_names: list[str] | None = Field(default=None, max_length=20)
     secret_names: list[str] | None = Field(default=None, max_length=20)
+    labels: dict[str, Any] | None = None
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
@@ -101,7 +104,7 @@ class AgentUpdate(BaseModel):
         否则 setattr 会把 None 写进 NOT NULL 列，触发 IntegrityError 的裸 500。
         description 列可空，显式传 null 用以清空，故不在此列。
         """
-        for field in ("name", "system_prompt", "model", "skill_names", "secret_names"):
+        for field in ("name", "system_prompt", "model", "skill_names", "secret_names", "labels"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -120,6 +123,9 @@ class AgentRead(BaseModel):
     # 没有就是 null / 空列表——普通手建的 Agent 不带这些。
     welcome_message: str | None = None
     quick_prompts: list[dict] = Field(default_factory=list)
+    # 资源级授权属性：归属人与自由标签
+    owner_id: str | None = None
+    labels: dict[str, Any] = Field(default_factory=dict)
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -766,12 +772,15 @@ class KnowledgeBaseCreate(BaseModel):
     description: str = Field(default="", max_length=1000)
     # 读取门：为空表示所有 Agent 可读；非空则只有这些 Agent 能通过工具检索
     allowed_agent_ids: list[str] = Field(default_factory=list, max_length=50)
+    # 资源级授权属性（owner_id 由服务端写入）
+    labels: dict[str, Any] = Field(default_factory=dict)
 
 
 class KnowledgeBaseUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     allowed_agent_ids: list[str] | None = Field(default=None, max_length=50)
+    labels: dict[str, Any] | None = None
 
 
 class KnowledgeBaseRead(BaseModel):
@@ -782,6 +791,8 @@ class KnowledgeBaseRead(BaseModel):
     embedding_model: str
     chunk_count: int
     allowed_agent_ids: list[str] = Field(default_factory=list)
+    owner_id: str | None = None
+    labels: dict[str, Any] = Field(default_factory=dict)
     created_at: UtcDatetime
 
 
@@ -953,6 +964,33 @@ class AuditVerifyResult(BaseModel):
     # 首个断裂点的 seq（如果有）
     broken_at: int | None = None
     reason: str | None = None
+    # ---- 外部锚定（未配置锚点时保持默认值，向后兼容）----
+    # 已锚定的最新 seq；None 表示从未锚定
+    anchored_seq: int | None = None
+    anchor_count: int = 0
+    # 锚点表自身（prev_anchor_hash 链）是否自洽
+    anchors_valid: bool = True
+    # 未成功发布到外部介质的锚点条数
+    anchors_pending: int = 0
+    anchor_broken_at: int | None = None
+
+
+class AuditAnchorRead(BaseModel):
+    """一条锚定记录。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    seq: int
+    entry_hash: str
+    prev_anchor_hash: str | None
+    anchor_hash: str
+    backend: str
+    external_ref: str
+    status: str
+    error: str | None
+    actor: str
+    created_at: UtcDatetime
+    published_at: UtcDatetime | None
 
 
 class AgentToolRead(BaseModel):
@@ -1404,6 +1442,100 @@ class QuotaLimitCreate(BaseModel):
     window_kind: Literal["hour", "day", "month"] = "day"
     limit_tokens: int = Field(ge=0)
     limit_runs: int | None = Field(default=None, ge=0)
+
+
+# ---------------------------------------------------------------- ABAC
+
+
+class AbacRuleRead(BaseModel):
+    """一条资源级授权规则。"""
+
+    id: str
+    name: str
+    description: str | None
+    effect: str
+    resource_type: str
+    action: str
+    subject_roles: list[str]
+    subject_user_ids: list[str]
+    match: dict[str, Any]
+    priority: int
+    enabled: bool
+    created_at: UtcDatetime
+
+
+class AbacRuleCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    effect: Literal["allow", "deny"] = "allow"
+    resource_type: Literal["agent", "knowledge_base", "*"]
+    action: Literal["read", "write", "*"] = "*"
+    subject_roles: list[str] = Field(default_factory=list, max_length=10)
+    subject_user_ids: list[str] = Field(default_factory=list, max_length=100)
+    match: dict[str, Any] = Field(default_factory=dict)
+    priority: int = 100
+    enabled: bool = True
+
+
+class AbacRuleUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    effect: Literal["allow", "deny"] | None = None
+    resource_type: Literal["agent", "knowledge_base", "*"] | None = None
+    action: Literal["read", "write", "*"] | None = None
+    subject_roles: list[str] | None = Field(default=None, max_length=10)
+    subject_user_ids: list[str] | None = Field(default=None, max_length=100)
+    match: dict[str, Any] | None = None
+    priority: int | None = None
+    enabled: bool | None = None
+
+
+class AbacCheckRequest(BaseModel):
+    action: Literal["read", "write"]
+    resource_type: Literal["agent", "knowledge_base"]
+    resource_id: str
+
+
+class AbacCheckResult(BaseModel):
+    allowed: bool
+    reason: str
+    enforced: bool
+    rule: str | None = None
+
+
+# ------------------------------------------------- 按工具调用次数配额
+
+
+class ToolQuotaLimitRead(BaseModel):
+    id: str
+    scope_type: str
+    scope_id: str
+    tool_name: str
+    window_kind: str
+    limit_calls: int
+    enabled: bool
+    created_at: UtcDatetime
+
+
+class ToolQuotaLimitCreate(BaseModel):
+    scope_type: Literal["key", "agent", "tenant", "global"]
+    scope_id: str = ""
+    # "*" 表示该作用域下所有工具；也可以指定一个具体工具名
+    tool_name: str = Field(default="*", min_length=1, max_length=120)
+    window_kind: Literal["hour", "day", "month"] = "day"
+    limit_calls: int = Field(ge=0)
+    enabled: bool = True
+
+
+class ToolQuotaStatusRead(BaseModel):
+    tool_name: str
+    scope_type: str
+    scope_id: str
+    window_kind: str
+    limit_calls: int
+    consumed_calls: int
+    resets_at: str
+    source: str
 
 
 # ---------------------------------------------------------------- 偏好设置

@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_key_id_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
@@ -32,9 +33,11 @@ from app.services.audit import AuditService, agent_actor
 from app.services.executor_client import ExecutorLogLine
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.policy import PolicyEngine
+from app.services.quota import QuotaScope
 from app.services.secrets import resolve_arguments as resolve_secret_arguments
 from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
 from app.services.teams import member_agent_ids as team_member_ids
+from app.services.tool_quota import charge as charge_tool_quota
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
@@ -242,6 +245,24 @@ class ToolGateway:
                 reason="等待人工审批",
                 approval_id=approval.id,
             )
+
+        # ---- 第 4.5 步：按工具调用次数配额 ----
+        # 放在审批之后：挂起的调用还没真正发生，不该扣次数；
+        # 审批通过后的重放复用同一个 invocation id，charge 会识别为「已扣过」。
+        # 内部调用（定时任务、记忆提炼）没有 key，会落到 agent / tenant / global。
+        try:
+            charge_tool_quota(
+                self._db,
+                QuotaScope(
+                    key_id=principal_key_id_var.get(),
+                    agent_id=agent_id,
+                    tenant_id=current_tenant(),
+                ),
+                tool_name=tool_name,
+                invocation_id=invocation.id,
+            )
+        except AppError as exc:
+            return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 
         # ---- 第 4.6 步：解析 secret 占位符 ----
         # 放在审批之后、执行之前：

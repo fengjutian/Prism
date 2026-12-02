@@ -178,6 +178,19 @@ async def enforce_rate_limit(key_id: str) -> None:
     )
 
 
+async def hit_limit(
+    key: str, *, limit: int, window_seconds: int = WINDOW_SECONDS
+) -> float | None:
+    """按自定义键与上限记一次请求；超限返回建议等待秒数。
+
+    渠道回调没有 API Key，不能复用 `enforce_rate_limit` 的按密钥限流，
+    但可以复用同一个后端（内存 / Redis）。
+    """
+    if limit <= 0:
+        return None
+    return await _build_backend().hit(key, limit=limit, window_seconds=window_seconds)
+
+
 def enforce_run_quota(db: Session, key_id: str | None) -> None:
     limit = settings.daily_run_quota
     if limit <= 0 or key_id is None:

@@ -32,7 +32,7 @@ from app.schemas.dto import (
     Page,
     SendMessageResponse,
 )
-from app.services import agent_versions
+from app.services import abac, agent_versions
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired
 from app.services.audit import AuditService
@@ -78,6 +78,8 @@ def create_agent(
     assert_secrets_exist(db, payload.secret_names)
     data = payload.model_dump()
     data["model"] = data["model"] or effective_default_model()
+    # 资源级授权的归属人：登录人优先，没有登录人时用凭据。
+    data["owner_id"] = abac.owner_of(principal)
     item = Agent(**data)
     db.add(item)
     db.flush()
@@ -126,16 +128,31 @@ def list_agents(
         # 用 id 兜底排序，保证分页边界稳定（created_at 可能相同）。
         select(Agent).order_by(Agent.created_at.desc(), Agent.id).limit(limit).offset(offset)
     ).all()
+    if abac.has_rules(db, resource_type="agent"):
+        # 规则可以匹配任意资源属性，只能在应用层逐行判定。
+        # 代价是「先取全量再分页」；Agent 数量在这个量级下可接受。
+        all_items = db.scalars(
+            select(Agent).order_by(Agent.created_at.desc(), Agent.id)
+        ).all()
+        allowed = abac.visible(
+            db, _principal, action="read", resource_type="agent", items=all_items
+        )
+        total = len(allowed)
+        items = allowed[offset : offset + limit]
     return Page[AgentRead](items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/agents/{agent_id}", response_model=AgentRead, responses=_NOT_FOUND)
 def get_agent(
     agent_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, Agent, agent_id, "Agent")
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(
+        db, principal, action="read", resource_type="agent", resource=item
+    )
+    return item
 
 
 @router.patch("/agents/{agent_id}", response_model=AgentRead, responses=_NOT_FOUND)
@@ -146,6 +163,7 @@ def update_agent(
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
     if "secret_names" in payload.model_fields_set:
@@ -190,6 +208,7 @@ def delete_agent(
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
     AuditService(db).record(
         action="agent.delete",
         actor=principal_actor(principal),
@@ -210,10 +229,11 @@ def delete_agent(
 def create_conversation(
     agent_id: str,
     payload: ConversationCreate,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, Agent, agent_id, "Agent")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     item = Conversation(
         agent_id=agent_id,
         title=payload.title,
@@ -261,10 +281,14 @@ def fork_conversation_route(
 @router.get("/conversations/{conversation_id}", response_model=ConversationRead, responses=_NOT_FOUND)
 def get_conversation(
     conversation_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, Conversation, conversation_id, "Conversation")
+    item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, item.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    return item
 
 
 @router.patch(
@@ -275,10 +299,13 @@ def get_conversation(
 def update_conversation(
     conversation_id: str,
     payload: ConversationUpdate,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, item.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     if payload.title is not None:
         item.title = payload.title
     if payload.mode is not None:
@@ -297,10 +324,11 @@ def list_conversations(
     agent_id: str,
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, Agent, agent_id, "Agent")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     total = (
         db.scalar(
             select(func.count()).select_from(Conversation).where(Conversation.agent_id == agent_id)
@@ -326,10 +354,13 @@ def list_messages(
     conversation_id: str,
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, Conversation, conversation_id, "Conversation")
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     total = (
         db.scalar(
             select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id)
@@ -362,6 +393,9 @@ async def send_message(
     db: Session = Depends(get_db),
 ):
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(payload)

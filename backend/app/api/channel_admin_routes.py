@@ -1,0 +1,190 @@
+"""渠道管理接口（需要身份）。
+
+公开回调在 `channel_webhook_routes.py`，这里只做配置的增删改查。
+凭据只写不读：响应里只有非敏感字段与「哪些密码字段已设置」。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_principal, principal_actor, require_permission
+from app.core.security import READ, WRITE_AGENTS, Principal
+from app.db.session import get_db
+from app.models.entities import Channel
+from app.schemas.channel_dto import (
+    ChannelCreate,
+    ChannelKindRead,
+    ChannelRead,
+    ChannelUpdate,
+)
+from app.schemas.dto import ErrorEnvelope
+from app.services.channels import config as config_service
+from app.services.channels import service as channel_service
+from app.services.channels.adapters import all_adapters, get_adapter
+
+_ERRORS = {
+    401: {"model": ErrorEnvelope, "description": "未认证"},
+    403: {"model": ErrorEnvelope, "description": "无权限"},
+    404: {"model": ErrorEnvelope, "description": "Agent 或渠道不存在"},
+    409: {"model": ErrorEnvelope, "description": "同名渠道已存在"},
+    422: {"model": ErrorEnvelope, "description": "参数非法或平台配置不完整"},
+    503: {"model": ErrorEnvelope, "description": "未配置 SECRETS_KEY"},
+}
+
+router = APIRouter(
+    prefix="/api/v1", tags=["channels"], dependencies=[Depends(get_principal)]
+)
+
+
+def _read(channel: Channel) -> ChannelRead:
+    adapter = get_adapter(channel.kind)
+    config, secrets_set = config_service.redact(
+        channel.config_json, secret_fields=adapter.secret_fields
+    )
+    return ChannelRead(
+        id=channel.id,
+        agent_id=channel.agent_id,
+        kind=channel.kind,
+        name=channel.name,
+        enabled=bool(channel.enabled),
+        config=config,
+        secrets_set=secrets_set,
+        webhook_path=f"/api/v1/channels/{channel.id}/webhook",
+        created_at=channel.created_at,
+        updated_at=channel.updated_at,
+    )
+
+
+@router.get(
+    "/channel-kinds",
+    response_model=list[ChannelKindRead],
+    responses=_ERRORS,
+    summary="列出内置渠道类型与表单字段",
+)
+def list_channel_kinds(
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """给配置界面用的静态元数据；密码字段只声明，不返回值。"""
+    return [
+        ChannelKindRead(
+            kind=adapter.kind,
+            label=adapter.label,
+            description=adapter.description,
+            fields=[
+                {
+                    "name": field.name,
+                    "label": field.label,
+                    "kind": field.kind,
+                    "required": field.required,
+                    "placeholder": field.placeholder,
+                    "help": field.help,
+                }
+                for field in adapter.config_fields
+            ],
+        )
+        for adapter in all_adapters()
+    ]
+
+
+@router.get(
+    "/agents/{agent_id}/channels",
+    response_model=list[ChannelRead],
+    responses=_ERRORS,
+    summary="列出 Agent 的渠道",
+)
+def list_channels(
+    agent_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return [_read(row) for row in channel_service.list_channels(db, agent_id)]
+
+
+@router.post(
+    "/agents/{agent_id}/channels",
+    response_model=ChannelRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_ERRORS,
+    summary="创建渠道",
+)
+def create_channel(
+    agent_id: str,
+    payload: ChannelCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """创建时校验平台配置必填项；凭据用 `SECRETS_KEY` 加密后落库。"""
+    channel = channel_service.create_channel(
+        db,
+        agent_id=agent_id,
+        kind=payload.kind,
+        name=payload.name,
+        config=payload.config,
+        enabled=payload.enabled,
+        actor=principal_actor(principal),
+    )
+    return _read(channel)
+
+
+@router.get(
+    "/agents/{agent_id}/channels/{channel_id}",
+    response_model=ChannelRead,
+    responses=_ERRORS,
+    summary="读取渠道",
+)
+def get_channel(
+    agent_id: str,
+    channel_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return _read(channel_service.get_channel(db, agent_id, channel_id))
+
+
+@router.patch(
+    "/agents/{agent_id}/channels/{channel_id}",
+    response_model=ChannelRead,
+    responses=_ERRORS,
+    summary="更新渠道",
+)
+def update_channel(
+    agent_id: str,
+    channel_id: str,
+    payload: ChannelUpdate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """密码字段传空字符串表示保持原值；其余字段按传入内容覆盖。"""
+    channel = channel_service.update_channel(
+        db,
+        agent_id=agent_id,
+        channel_id=channel_id,
+        name=payload.name,
+        config=payload.config,
+        enabled=payload.enabled,
+        actor=principal_actor(principal),
+    )
+    return _read(channel)
+
+
+@router.delete(
+    "/agents/{agent_id}/channels/{channel_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+    summary="删除渠道",
+)
+def delete_channel(
+    agent_id: str,
+    channel_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    channel_service.delete_channel(
+        db,
+        agent_id=agent_id,
+        channel_id=channel_id,
+        actor=principal_actor(principal),
+    )
+    return None

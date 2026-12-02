@@ -109,7 +109,8 @@ export const api={
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<SkillHubEntry>;
  },
- agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
+ agents:(offset=0,limit=50,ensureDefault=false)=>request<Page<Agent>>(
+  `/agents?offset=${offset}&limit=${limit}${ensureDefault?"&ensure_default=true":""}`),
   /** Agent 模板目录：随代码发布的角色定义。 */
   personas:()=>request<PersonaList>("/personas"),
  personaPreview:(code:string)=>
