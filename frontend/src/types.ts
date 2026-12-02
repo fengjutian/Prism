@@ -29,6 +29,16 @@ export interface ApiErrorBody { error:{ code:string; message:string; request_id?
 
 export interface SendMessageResponse { run_id:string; user_message:Message; assistant_message:Message }
 
+/** 团队成员：一个 Agent + 它擅长什么（角色说明会进协调者的提示词）。 */
+export interface TeamMember { agent_id:string; name:string; role:string; description:string }
+
+/** 多 Agent 协作的团队：一个协调者 + 若干成员。 */
+export interface Team {
+ id:string; name:string; description:string;
+ supervisor_agent_id:string; supervisor_name:string;
+ members:TeamMember[]; created_at:string; updated_at:string;
+}
+
 /** 当前身份：用于决定界面显示哪些操作（真正的校验仍在服务端）。 */
 export interface Me { key_id:string; name:string; role:string; permissions:string[] }
 
