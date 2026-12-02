@@ -1,5 +1,6 @@
 export const english = new Map<string,string>([
   ["工作区搜索","Workspace search"],
+  ["新增和编辑模型供应商需要平台超管权限。","Adding and editing model providers requires platform administrator access."],
   ["等待人工审批","Awaiting approval"],
   ["运行模式","Run mode"],
   ["默认供应商","Default providers"],

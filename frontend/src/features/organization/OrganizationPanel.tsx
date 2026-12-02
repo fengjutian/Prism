@@ -182,7 +182,10 @@ export function OrganizationPanel({me,onError,onRestored}:{
         key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),children:<Card size="small">
           {me.platform_admin&&me.role==="admin"
             ? <ModelProviders onError={onError}/>
-            : <ModelDiscoveryPanel onError={onError}/>}
+            : <>
+              <p className="muted">{t("新增和编辑模型供应商需要平台超管权限。")}</p>
+              <ModelDiscoveryPanel onError={onError}/>
+            </>}
         </Card>,
       }] : []),
       ...(tenant&&me?.permissions.includes("write:agents") ? [{

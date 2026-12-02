@@ -82,7 +82,7 @@ def validate_endpoint(value: str) -> str:
         parts = urlsplit(url)
         loopback = parts.hostname in {"localhost", "127.0.0.1", "::1"}
         if (not parts.hostname or parts.username is not None or parts.password is not None
-                or parts.query or parts.fragment or any(char.isspace() for char in url)
+                or parts.query or parts.fragment or "\\" in url or any(char.isspace() for char in url)
                 or not (parts.scheme == "https" or (parts.scheme == "http" and loopback))):
             raise ValueError
     except ValueError:
@@ -94,7 +94,10 @@ def save_provider(provider_id: str, payload: ProviderInput) -> ProviderRead:
     url = validate_endpoint(payload.base_url)
     name = payload.name.strip()
     models = list(dict.fromkeys(model.strip() for model in payload.models if model.strip()))
-    if not name or any(len(model) > 120 or "*" in model or any(c.isspace() for c in model) for model in models):
+    if not name or any(
+        len(model_alias(provider_id, model)) > 120 or "*" in model or any(c.isspace() for c in model)
+        for model in models
+    ):
         raise AppError(ErrorCode.VALIDATION_ERROR, "供应商名称或模型 ID 无效", status_code=422)
     key = payload.api_key.get_secret_value().strip() if payload.api_key else ""
     with closing(_connect()) as db, db:

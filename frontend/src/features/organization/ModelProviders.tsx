@@ -37,6 +37,10 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
 
   async function save(test=false) {
     if(!draft||busy) return;
+    if(!editing&&providers.some((provider)=>provider.id===draft.id)) {
+      onError(new Error(t("供应商 ID 已存在，请从列表编辑。")));
+      return;
+    }
     setBusy(true);
     setTested(null);
     try {
@@ -110,7 +114,9 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </div>
         {tested&&<section aria-live="polite">
           <p>{t("目录连接成功 ·")} {tested.length} {t("个模型")}</p>
-          {!!tested.length&&<Button onClick={()=>setModelText(tested.join("\n"))}>{t("填入发现的模型")}</Button>}
+          {!!tested.length&&<Button onClick={()=>setModelText(tested.filter((model)=>(
+            `local:${draft.id}:${model}`.length<=120&&!/[\s*]/.test(model)
+          )).slice(0,200).join("\n"))}>{t("填入发现的模型")}</Button>}
         </section>}
         <div className="memory-actions">
           <Button disabled={busy} onClick={(event)=>{
