@@ -173,6 +173,11 @@
  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
  font-size:13px;color:var(--accent);user-select:text;cursor:text;
 }
+.artifact-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.artifact-toolbar .ant-input-affix-wrapper{width:min(100%,240px)}
+.artifact-toolbar .artifact-total{margin-inline-start:auto;margin-inline-end:0}
+.workspace-page .artifact-empty{padding-block:20px;color:var(--accent)}
+.artifact-empty .ant-empty-image{height:36px}
 
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
 .upload-box{margin:10px 0 16px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}

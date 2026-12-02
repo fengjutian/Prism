@@ -16,7 +16,13 @@
 .slash-menu button:hover, .slash-menu button.selected { background: var(--accent-soft); }
 .slash-menu code { color: var(--accent); font-weight: 600; }
 .slash-menu span { color: var(--muted); }
-.composer-attachments { margin-bottom: 10px; }
+.composer .composer-attachments { flex: 1; min-width: 0; margin-bottom: 0; }
+.composer .composer-attachments ul { flex-basis: 100%; }
+.composer .composer-footer { align-items: end; margin-top: 8px; }
+.composer .composer-send { flex: none; }
+.composer:focus-within { border-color: var(--line); box-shadow: var(--shadow); }
+.composer textarea.ant-input { min-height: 32px; padding: 6px 4px; }
+.composer textarea.ant-input::placeholder { color: var(--muted); }
 .composer-attachments ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; }
 .composer-attachments li {
   display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 6px;

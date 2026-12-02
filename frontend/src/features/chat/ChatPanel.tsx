@@ -1,5 +1,5 @@
 import {Button, Collapse, Empty, List, Segmented, Typography} from "antd";
-import {MessageOutlined} from "@ant-design/icons";
+import {Bot} from "lucide-react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
@@ -67,11 +67,12 @@ export function ChatPanel({
     <section className="chat">
       {!conversation
         ? <div className="welcome">
-          <span className="chat-start-icon" aria-hidden="true"><MessageOutlined/></span>
-          <h2>{t(activeAgent?"让 Agent 开始工作":"还没有 Agent")}</h2>
+          <span className="chat-start-icon" aria-hidden="true"><Bot size={24} strokeWidth={1.75}/></span>
+          <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
           {activeAgent
-            ? <><p>{t("创建或选择会话，然后输入第一个任务。")}</p>
-              <Button type="primary" onClick={()=>void addConversation()}>{t("创建会话")}</Button></>
+            ? <ChatComposer input={input} busy={busy} setInput={setInput}
+                supportsImages={activeAgent.supports_image_input===true}
+                send={send} addConversation={addConversation}/>
             : <Link className="primary chat-start-link" to="/agents">{t("Agent 管理")}</Link>}
         </div>
         : <>

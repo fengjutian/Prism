@@ -35,15 +35,14 @@
 }
 .chat-workspace .messages { padding-inline: 0; }
 .chat-workspace .messages + .composer { margin-top: auto; }
-.chat-workspace .chat:has(> .welcome) { background: var(--subtle); }
+.chat-workspace .chat:has(> .welcome) { background: var(--subtle); border-color: transparent; }
 .chat-workspace .welcome {
-  width: min(400px, calc(100% - 32px));
-  padding: 36px 24px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
+  width: min(720px, 100%);
+  max-width: none;
+  padding: 24px 0;
 }
-.chat-workspace .welcome h2 { margin-block: 16px 10px; font-size: 23px; }
+.chat-workspace .welcome h2 { margin-block: 14px 24px; font-size: 26px; }
+.chat-workspace .welcome .composer { margin-bottom: 0; text-align: start; }
 .chat-start-icon {
   display: grid;
   place-items: center;

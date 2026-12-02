@@ -1,6 +1,7 @@
 import {useId,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
-import {Button, Input} from "antd";
+import {Button, Input, Tooltip} from "antd";
+import {ArrowUp} from "lucide-react";
 import type {TextAreaRef} from "antd/es/input/TextArea";
 import {usePreferences} from "../../preferences/Preferences";
 import {matchSlashCommand,suggestSlashCommands} from "./slashCommands";
@@ -94,20 +95,21 @@ export function ChatComposer({input,busy,supportsImages,setInput,send,addConvers
         setSelection(null);
         setHelp(false);
       }}/>
-    <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
+    {attachmentError&&<p className="no" role="alert">{attachmentError}</p>}
+    <div className="composer-footer">
+      <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
       setFiles(next);
       setHelp(false);
       setSelection(null);
       setAttachmentError("");
-    }} onError={setAttachmentError}/>
-    {attachmentError&&<p className="no" role="alert">{attachmentError}</p>}
-    <div className="composer-footer">
-      <small>{t("Enter 发送 · Shift + Enter 换行")}</small>
-      <Button type="primary" className="composer-send"
-        disabled={disabled||(!input.trim()&&!files.length)}
-        loading={busy} onClick={()=>void submit()}>
-        {busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
-      </Button>
+      }} onError={setAttachmentError}/>
+      <Tooltip title={t("Enter 发送 · Shift + Enter 换行")}>
+        <Button type="primary" className="composer-send" shape="circle"
+          icon={<ArrowUp size={18} strokeWidth={2} aria-hidden="true"/>}
+          aria-label={busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
+          disabled={disabled||(!input.trim()&&!files.length)}
+          loading={busy||creating} onClick={()=>void submit()}/>
+      </Tooltip>
     </div>
   </div>;
 }

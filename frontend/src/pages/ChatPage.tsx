@@ -1,11 +1,12 @@
-import {useEffect} from "react";
+import {useEffect, useRef} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChatPanel} from "../features/chat/ChatPanel";
-import {useActiveAgent} from "../stores/workspace";
+import {useActiveAgent, useWorkspace} from "../stores/workspace";
 import {useChat} from "../stores/chat";
 
 export function ChatPage() {
   const navigate=useNavigate();
+  const starting=useRef(false);
   const activeAgent=useActiveAgent();
   const conversations=useChat((state)=>state.conversations);
   const conversation=useChat((state)=>state.conversation);
@@ -45,5 +46,18 @@ export function ChatPage() {
     forkCurrent={()=>void fork()}
     changeMode={(mode)=>void changeMode(mode)}
     setInput={setInput}
-    send={(files)=>send(files,{onApprovalRequired:()=>navigate("/approvals")})}/>;
+    send={async (files)=>{
+      if(starting.current || !activeAgent) return false;
+      try {
+        if(!useChat.getState().conversation) {
+          starting.current=true;
+          await create();
+        }
+        if(useWorkspace.getState().activeAgentId!==activeAgent.id ||
+          useChat.getState().conversation?.agent_id!==activeAgent.id) return false;
+        return await send(files,{onApprovalRequired:()=>navigate("/approvals")});
+      } finally {
+        starting.current=false;
+      }
+    }}/>;
 }

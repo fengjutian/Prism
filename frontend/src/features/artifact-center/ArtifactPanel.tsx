@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {Button, Card, Empty, Input, Modal, Space, Table, Tag, Tooltip, Typography} from "antd";
 import type {TableColumnsType} from "antd";
+import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api,downloadArtifact} from "../../api";
 import type {Artifact} from "../../types";
 import {time} from "../../shared/format";
@@ -97,29 +98,29 @@ export function ArtifactPanel({onError,initialFocus}:{
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("筛选")}
-        extra={<Button onClick={()=>void reload()} disabled={busy}>{t("刷新")}</Button>}>
-        <div className="stack">
-          <label className="muted" htmlFor="artifact-tool">{t("工具名")}</label>
-          <Input id="artifact-tool" value={toolName} placeholder={t("留空表示全部")}
+    <Card size="small">
+      <div className="artifact-toolbar">
+        <Input aria-label={t("工具名")} value={toolName} placeholder={t("工具名")} allowClear
             onChange={(event)=>{ setFocused(null); setToolName(event.target.value); }}/>
-          <label className="muted" htmlFor="artifact-run">{t("运行 ID")}</label>
-          <Input id="artifact-run" value={runId} placeholder={t("留空表示全部")}
+        <Input aria-label={t("运行 ID")} value={runId} placeholder={t("运行 ID")} allowClear
             onChange={(event)=>{ setFocused(null); setRunId(event.target.value); }}/>
-        </div>
-        <Typography.Paragraph type="secondary" style={{marginBottom:0}}>
+        <Button icon={<RefreshCw className="workspace-tab-icon" aria-hidden="true"/>}
+          onClick={()=>void reload()} disabled={busy||loading}>{t("刷新")}</Button>
+        <Tag className="artifact-total">{t("共")} {total} {t("个")}</Tag>
+        <Tooltip title={<>
           {t("产物来自隔离执行器。想把它喂给下一次执行，就复制这里的 id， 填进工具声明的输入参数（")}
           <code>config.inputs</code> {t("里的")} <code>argument</code>）。
-        </Typography.Paragraph>
-      </Card>
-
-      <Card size="small" title={t("产物")} extra={<Tag>{t("共")} {total} {t("个")}</Tag>}>
+        </>} trigger={["hover","focus","click"]}>
+          <Button type="text" aria-label={t("产物使用说明")}
+            icon={<CircleHelp className="workspace-tab-icon" aria-hidden="true"/>}/>
+        </Tooltip>
+      </div>
+      {shown.length||loading ?
         <Table<Artifact> rowKey="id" size="small" columns={columns} dataSource={shown}
-          loading={loading} pagination={false} scroll={{x:760}}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有产物。")}/>}}/>
-      </Card>
-    </div>
+          loading={loading} pagination={false} scroll={{x:760}}/>
+        : <Empty className="artifact-empty" image={<Archive size={36} strokeWidth={1.5} aria-hidden="true"/>}
+          description={t(toolName.trim()||runId.trim()?"没有符合筛选条件的产物。":"隔离执行器生成的文件会显示在这里。")}/>}
+    </Card>
 
     <Modal open={preview!==null} onCancel={()=>setPreview(null)} footer={null}
       width={860} title={preview?.filename}>
