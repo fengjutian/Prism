@@ -1279,3 +1279,107 @@ class QuotaLimitCreate(BaseModel):
     window_kind: Literal["hour", "day", "month"] = "day"
     limit_tokens: int = Field(ge=0)
     limit_runs: int | None = Field(default=None, ge=0)
+
+
+# ---------------------------------------------------------------- 偏好设置
+
+
+class PreferenceUpdate(BaseModel):
+    """写偏好：整体合并，值为 null 的键表示删除该偏好。"""
+
+    preferences: dict[str, Any] = Field(default_factory=dict)
+
+
+class PreferenceRead(BaseModel):
+    """读偏好：只返回当前身份自己的偏好。"""
+
+    preferences: dict[str, Any] = Field(default_factory=dict)
+
+
+# ------------------------------------------------------------ 管理员后台
+
+
+class AdminTenantRead(BaseModel):
+    id: str
+    name: str
+    status: str
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+    member_count: int = 0
+    api_key_count: int = 0
+
+
+class AdminMemberRead(BaseModel):
+    id: str
+    tenant_id: str
+    subject: str
+    role: str
+    created_at: UtcDatetime
+
+
+class AdminApiKeyRead(BaseModel):
+    id: str
+    name: str
+    tenant_id: str
+    role: str
+    enabled: bool
+    is_platform_admin: bool
+    key_prefix: str
+    created_at: UtcDatetime
+    last_used_at: UtcDatetime | None = None
+
+
+class AdminOverview(BaseModel):
+    """平台级概览计数。"""
+
+    tenants: int = 0
+    active_tenants: int = 0
+    api_keys: int = 0
+    memberships: int = 0
+    tool_definitions: int = 0
+    runs: int = 0
+    artifacts: int = 0
+    audit_logs: int = 0
+
+
+# ---------------------------------------------------------------- MCP 服务器
+
+
+class McpServerRead(BaseModel):
+    name: str
+    description: str = ""
+    command: str
+    args: list[str] = Field(default_factory=list)
+    # 只列环境变量**名**，不列值：值属于凭据，不该随列表接口出去。
+    env_keys: list[str] = Field(default_factory=list)
+    timeout_seconds: float = 10.0
+    # env（运维用环境变量声明）/ installed（平台超管从市场装进来）
+    source: str = "env"
+
+
+class McpServerListRead(BaseModel):
+    servers: list[McpServerRead] = Field(default_factory=list)
+
+
+class McpMarketEntryRead(BaseModel):
+    name: str
+    description: str = ""
+    command: str
+    args: list[str] = Field(default_factory=list)
+    env_keys: list[str] = Field(default_factory=list)
+    timeout_seconds: float = 10.0
+    installed: bool = False
+
+
+class McpMarketRead(BaseModel):
+    entries: list[McpMarketEntryRead] = Field(default_factory=list)
+
+
+# ------------------------------------------------------------ 存储后端
+
+
+class StorageBackendRead(BaseModel):
+    name: str
+    kind: str
+    root: str = ""
+    supports_materialize: bool = False

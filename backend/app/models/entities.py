@@ -639,6 +639,30 @@ class ApiKey(TenantScoped):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class Preference(Base):
+    """某个身份的个人偏好（语言、主题、界面密度……）。
+
+    为什么**不**继承 TenantScoped：偏好是「这个人」的界面设置，不是租户的数据。
+    同一个 OIDC subject 换到另一个租户时，语言与主题应该跟着人走，
+    而不是按租户各存一份。
+
+    注意 API Key 模式下 `owner_key` 就是**密钥 id**（一把密钥一个身份），
+    因此同一个人用两把密钥登录会看到两套偏好——这是当前身份模型的必然结果，
+    文档里写明了。
+    """
+
+    __tablename__ = "preferences"
+
+    # 与 Principal.key_id 对齐：API Key 模式下是密钥 id，OIDC 模式下是 oidc:<sub>
+    owner_key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    # 值的 JSON 文本。"null" 表示这个偏好被显式删除。
+    value_json: Mapped[str] = mapped_column(Text, nullable=False, default="null")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
 class RunCost(TenantScoped):
     """一次运行的计费快照（V0.4）。
 

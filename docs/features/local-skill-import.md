@@ -10,7 +10,7 @@ description: 简明总结给定内容
 先给出结论，再列出关键依据。
 ```
 
-`POST /api/v1/skills/import` 接收 JSON `{"markdown":"..."}`，复用技能创建的权限、命名校验、租户范围以及同名冲突处理。导入只创建技能记录，现有 Agent 的绑定保持原样。市场、整包资源、远程安装和卸载留待后续。
+`POST /api/v1/skills/import` 接收 JSON `{"markdown":"..."}`，复用技能创建的权限、命名校验、租户范围以及同名冲突处理。导入只创建技能记录，现有 Agent 的绑定保持原样。需要**整包资源**、卸载或从市场安装时，看 [技能包与 SkillHub](skill-packages.md)。
 
 ## 技能管理
 

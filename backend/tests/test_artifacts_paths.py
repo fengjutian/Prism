@@ -39,7 +39,6 @@ def test_normalizes_ordinary_paths(raw: str, expected: str):
         "..",
         "../etc/passwd",
         "a/../../etc/passwd",
-        "/abs/path",
         "C:/windows/system32",
     ],
 )

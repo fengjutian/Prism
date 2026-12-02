@@ -110,6 +110,18 @@ class Settings(BaseSettings):
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连
     mcp_idle_seconds: float = 60.0
+    # 已安装的 MCP 服务器目录：平台超管从市场装进来的服务器落在这里。
+    # 空表示用内置默认路径（backend/mcp/servers）。
+    # 与 plugin_dir 同信任级别——一条 command 就是一次任意进程启动，
+    # 所以只有平台超管能通过 API 写入，见 docs/features/mcp-servers.md。
+    mcp_server_dir: str = ""
+    # MCP 市场目录：运维投放 MCP 服务器包的地方。空表示用内置默认路径
+    # （backend/market/mcp）。市场里的条目**只读可浏览**，安装需要平台超管。
+    mcp_market_dir: str = ""
+    # MCP 子进程允许继承的宿主环境变量（逗号分隔）。**默认空**：
+    # 子进程只拿到内置的系统白名单 + 服务器自己声明的 env，
+    # 避免数据库连接串、模型密钥被带进第三方进程。
+    mcp_inherit_env: str = ""
     # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
     # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/plugin-protocol.md。
@@ -265,6 +277,9 @@ class Settings(BaseSettings):
     executor_network_proxy: str = ""
     # 产物落盘根目录（按租户 / 调用 id 分目录）。
     artifact_dir: str = "./artifacts"
+    # 存储后端名：local（默认，行为与抽象化之前逐字节一致）
+    # 或启动时注册过的其它实现。协议见 app/services/storage/base.py。
+    storage_backend: str = "local"
     # 执行工作目录的父目录；留空表示系统临时目录。
     executor_workdir: str = ""
     # ---- 持久化工作流（V0.4）----

@@ -82,6 +82,28 @@ def require_permission(permission: str):
     return dependency
 
 
+def require_platform_admin(principal: Principal = Depends(get_principal)) -> Principal:
+    """依赖：要求当前身份是**平台超管**。
+
+    平台超管**不随角色自动获得**，必须同时满足两条：
+
+    - 凭据带 `platform_admin` 标记——它只能由引导流程或运维直接改库授予，
+      仓库里没有任何 API 能写它；
+    - 租户内角色是 admin。
+
+    少任何一条都拒绝。跨租户的面（用量聚合、插件市场、MCP 服务器安装）
+    一律走这里，避免每个路由各写一遍判定而漏掉一条。
+    """
+
+    if not principal.platform_admin or principal.role != "admin":
+        raise AppError(
+            ErrorCode.FORBIDDEN,
+            "该操作仅限平台超管",
+            status_code=403,
+        )
+    return principal
+
+
 def principal_actor(principal: Principal) -> str:
     """审计里的操作主体。"""
     return "anonymous" if principal.is_anonymous else f"key:{principal.key_id}"
