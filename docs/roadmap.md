@@ -47,8 +47,10 @@
   [features/executor-network.md](features/executor-network.md)）
 - ✅ 执行中流式日志（容器输出边跑边进事件流，见
   [features/executor-streaming-logs.md](features/executor-streaming-logs.md)）
-- ⏳ Sandbox backend trait（trait + docker/gVisor 后端已落地，见
-  `rust-executor/src/sandbox.rs`；**Firecracker 仍未实现**）
+- ✅ Sandbox backend trait（trait + docker/gVisor 后端已落地，见
+  `rust-executor/src/sandbox.rs`；**Firecracker microVM 后端已实现**，
+  走 vsock 控制通道，需要 Linux + KVM；端到端未在真实 KVM 上验证，见
+  [features/executor-firecracker.md](features/executor-firecracker.md)）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
   [features/tool-result-offload.md](features/tool-result-offload.md)）
 

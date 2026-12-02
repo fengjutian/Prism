@@ -1,7 +1,8 @@
 # 沙箱后端可切换（Sandbox backend trait）
 
 > 对标对象：Octop「沙箱运行时可替换（gVisor / Firecracker）」（V0.3 Execution 补齐项）
-> 状态：**已实现**（Docker 与 gVisor 两个后端；Firecracker 不在本轮范围）
+> 状态：**已实现**（Docker 与 gVisor 两个容器后端；microVM 后端 Firecracker
+> 走另一条执行模型，见 [executor-firecracker.md](executor-firecracker.md)）
 > 目标版本：V0.3
 
 ## 1. 问题
@@ -157,9 +158,10 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 
 ## 4. 边界（不做什么）
 
-- **不实现 Firecracker**。它不是「换个 docker 参数」——它是完全不同的
-  进程模型（microVM），需要拉起 VMM、管理 guest 镜像、配置网络。
-  本轮只做「参数层可插拔」，Firecracker 留给真正要用它的时候。
+- **这个 trait 不覆盖 Firecracker**。它不是「换个 docker 参数」——它是完全不同的
+  进程模型（microVM），没有 `docker run` 参数可拼。后续已单独实现
+  [executor-firecracker.md](executor-firecracker.md)：`Backend` 枚举分派，
+  微虚拟机走自己的 vsock 驱动，容器 trait 保持窄。
 - **不做后端自动降级**。gVisor 不可用就报错，**不退回 Docker**。
   静默降级会让隔离强度低于运维预期。
 - **不做按工具/按租户选后端**。后端是**服务级**配置。

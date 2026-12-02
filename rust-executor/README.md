@@ -162,7 +162,8 @@ docker run --rm --init --name agent-exec-<uuid>
 - 可以用请求里的 `user` 或 Python 侧的 `EXECUTOR_USER` 覆盖。
 
 **不要**在普通 Rust 子进程里执行不可信代码并称之为 Sandbox。容器共享宿主机内核，
-真正的强隔离需要 gVisor / Firecracker 一类的机制。
+真正需要独立内核时用 `sandbox.backend = "firecracker"`（microVM，见
+`docs/features/executor-firecracker.md`）。
 
 ## 开发与测试
 
@@ -178,7 +179,8 @@ Python 侧用 `backend/tests/fixtures/fake_docker.py` 模拟 docker CLI，所以
 
 ## 后续
 
-- Firecracker 后端（当前只实现了 Docker 与 gVisor）；
+- ~~Firecracker 后端~~（已实现：`src/firecracker.rs` + `src/guest.rs`，
+  需要 Linux + `/dev/kvm`；镜像用 `scripts/build-firecracker-initramfs.sh` 生成）；
 - 出口代理的容器化部署与端口策略细化；
 - 镜像预热与快照；
 - 容器级配额与并发调度（当前并发限制在 Python 侧）。

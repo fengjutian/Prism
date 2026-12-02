@@ -55,8 +55,9 @@
   下被当 HTML 渲染。
 
 **边界**：Docker 容器共享宿主机内核，隔离强度取决于 Docker 与内核配置，不是
-gVisor / Firecracker 级别的强隔离。执行器进程被攻破时，攻击面是运行它的宿主机账号
-与 Docker 权限，因此不要让它与不可信负载共享宿主机。
+microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（见
+[features/executor-firecracker.md](features/executor-firecracker.md)）。执行器进程被攻破时，
+攻击面是运行它的宿主机账号与 Docker 权限，因此不要让它与不可信负载共享宿主机。
 
 ### 输入文件挂载（V0.3）
 
@@ -171,7 +172,9 @@ CPU、内存、PID、输出与总时间限制；默认禁网；不挂宿主机 D
 不暴露云凭证与元数据服务；执行后清理 workspace 与容器。
 
 容器 / gVisor / Firecracker 提供隔离边界。Rust 负责生命周期和资源控制，
-不单独构成安全边界。当前只实现 Docker 后端，gVisor / Firecracker 待评估。
+不单独构成安全边界。当前三个后端都已实现：容器后端由 Docker / runsc 提供隔离，
+microVM 后端由 Firecracker（KVM + 独立 guest 内核）提供隔离；Firecracker 后端
+默认断网、不挂持久盘，且本仓未在真实 KVM 上做过端到端验证。
 
 上线前仍需补齐：KMS 与密钥轮换、镜像与依赖扫描、成本控制、渗透测试，
 以及更强的执行隔离。

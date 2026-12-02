@@ -3,8 +3,8 @@
 > **本文描述的是目标架构，不是当前实现的完整清单。** 已落地：REST API、Agent Runtime、
 > Tool Registry / Policy Engine / MCP / Skill、SSE 与断线续传、Run/RunEvent、评测、
 > 多租户与 OIDC、PostgreSQL、Redis 限流、OpenTelemetry，以及 Rust Executor 的
-> Docker 后端（V0.3 竖切面）。仍未接入：Workflow Engine、Temporal、Qdrant、MinIO、
-> gVisor / Firecracker。当前能力清单以 README 为准。
+> Docker / gVisor / Firecracker 三个后端（V0.3 竖切面）。仍未接入：Workflow Engine、
+> Temporal、Qdrant、MinIO。当前能力清单以 README 为准。
 
 ## 总体结构
 ```text
@@ -28,8 +28,8 @@ Rust Executor
 
 基础设施：PostgreSQL / Redis / Temporal / Qdrant / MinIO / OpenTelemetry
 
-> 其中 **OpenTelemetry、PostgreSQL、Redis、Docker 执行器已落地**；Temporal / Qdrant /
-> MinIO / gVisor / Firecracker 仍未接入。
+> 其中 **OpenTelemetry、PostgreSQL、Redis、Docker / gVisor / Firecracker 执行器已落地**；
+> Temporal / Qdrant / MinIO 仍未接入。
 ```
 
 ## 语言职责

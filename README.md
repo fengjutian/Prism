@@ -848,11 +848,21 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 | `EXECUTOR_GRACE_SECONDS` | `10` | 工具超时后给执行器收尾的宽限 |
 | `ARTIFACT_DIR` | `./artifacts` | 产物根目录 |
 | `EXECUTOR_WORKDIR` | 系统临时目录 | 执行工作目录的父目录 |
+| `EXECUTOR_SANDBOX_BACKEND` | `docker` | `docker` / `gvisor` / `firecracker` |
+| `AGENT_EXECUTOR_FC_KERNEL` | 空 | Firecracker 内核镜像（vmlinux）路径 |
+| `AGENT_EXECUTOR_FC_INITRD` | 空 | Firecracker initramfs（含 `/agent`，脚本生成） |
+| `AGENT_EXECUTOR_FC_BIN` | `firecracker` | Firecracker 二进制（可带参数） |
+
+> Firecracker 的完整部署步骤见
+> [docs/features/executor-firecracker.md](docs/features/executor-firecracker.md)。
 
 ### 已知边界
 
-- 只有 Docker 后端；gVisor / Firecracker 未接入。
-- 输入文件、网络白名单、镜像预热/快照、执行中流式日志都还没有。
+- 容器后端 `docker` / `gvisor` 已接入；microVM 后端 `firecracker` 已实现，
+  但需要 Linux + `/dev/kvm` + 内核镜像 + initramfs，见
+  [docs/features/executor-firecracker.md](docs/features/executor-firecracker.md)。
+- 镜像预热/快照、Firecracker 的网络白名单与持久盘都还没有；输入文件挂载、
+  网络白名单（容器后端）与执行中流式日志已落地。
 - 单机同步调用：没有队列与跨进程调度；后端进程崩溃时容器可能残留，
   可用 `docker ps --filter label=agent-executor=1` 清理。
 - 产物没有保留期与清理任务：`ARTIFACT_DIR` 会随调用增长，需要运维自行制定清理策略；
@@ -882,15 +892,16 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 评测与回归（JSON 数据集 + 断言 + CLI）
 - MCP 工具接入（stdio 客户端 + 同步 + 仍走治理链）
 - 技能系统（可复用指令包 + 运行时注入）
-- 隔离执行器（Docker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
+- 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
 - 工具产物索引、SHA-256 校验与下载接口
 - React 界面（antd + react-router + Zustand）：12 个视图，含对话、技能、工具与策略、
   运行与审计、组织与成员、用量与产物
 
 ## 重要边界
 
-- **代码执行只走 Docker 后端，且默认关闭**。容器共享宿主机内核，它不是
-  gVisor / Firecracker 级别的安全边界；只应运行可信度可控的代码。更强的隔离未接入。
+- **代码执行默认关闭，后端可选 `docker` / `gvisor` / `firecracker`。** 容器后端共享
+  宿主机内核；microVM 有独立内核，但当前只支持断网、不挂持久盘，且本仓没有在真实
+  KVM 上跑过端到端（协议与参数层有单测与脚本）。
 - 没有人工审批、按工具的调用配额、输入文件与网络白名单。
 - 没有 Temporal 级的持久任务恢复：运行与容器都绑在当前进程上，进程崩溃会留下
   半截运行与可能残留的容器（手工清理见上文）。

@@ -32,7 +32,8 @@
 | 上下文超预算裁剪 | ✅ 已实现 | [context-trim.md](context-trim.md) | `7324031` |
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](executor-network.md) | `a5fb73c` |
 | 执行器网络白名单（出口代理实现） | ✅ 已实现 | [executor-network-allowlist.md](executor-network-allowlist.md) | `a5fb73c` + `d74f8c8` |
-| 沙箱后端可切换（Docker / gVisor） | ✅ 已实现（Firecracker 未做） | [executor-sandbox-backends.md](executor-sandbox-backends.md) | `a5fb73c` |
+| 沙箱后端可切换（Docker / gVisor） | ✅ 已实现（Firecracker 另见下条） | [executor-sandbox-backends.md](executor-sandbox-backends.md) | `a5fb73c` |
+| Firecracker 微虚拟机后端 | ✅ 已实现（需 Linux + KVM；端到端未在真实 KVM 上验证） | [executor-firecracker.md](executor-firecracker.md) | 见文档 §5 |
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](workspace-search.md) | `4669682` |
@@ -94,7 +95,7 @@
 
 | 批次 | 功能 | 依赖 | 状态 |
 |---|---|---|---|
-| V0.3 | Sandbox backend：Firecracker（trait + docker/gVisor 已落地，见 `rust-executor/src/sandbox.rs`） | 沙箱运行时 | 未开始 |
+| V0.3 | Sandbox backend：Firecracker（`firecracker.rs` + `guest.rs` 已落地，需 Linux + KVM） | 沙箱运行时 | ✅ 已实现，端到端待真实 KVM 验证 |
 | B4 | 平台超管与计费（跨租户管理员视图、金额口径、`CostRecord`） | 模型价格表 | 未开始 |
 | B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 模型价格表 | 未开始 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
