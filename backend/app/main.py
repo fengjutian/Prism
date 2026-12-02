@@ -31,6 +31,7 @@ from app.api.model_routes import router as model_router
 from app.api.plugin_market_routes import router as plugin_market_router
 from app.api.plugin_market_upload import router as plugin_market_upload_router
 from app.api.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
+from app.api.persona_routes import router as persona_router
 from app.api.preference_routes import router as preference_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
@@ -190,6 +191,7 @@ app.include_router(team_router)
 app.include_router(workflow_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
+app.include_router(persona_router)
 app.include_router(preference_router)
 app.include_router(admin_router)
 app.include_router(cron_router)

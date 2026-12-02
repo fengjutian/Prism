@@ -20,7 +20,6 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent
 from app.services.persona.loader import PersonaLoader
 from app.services.persona.mbti_profiles import MBTIProfile
@@ -88,17 +87,3 @@ def instantiate_agent(
     db.add(agent)
     db.flush()
     return agent, truncated, persona_text
-
-
-def validate_agent_name(name: str | None) -> str | None:
-    """校验 Agent 名称长度（其余字段由 DTO 负责）。"""
-    if name is None:
-        return None
-    if len(name) > 120:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            f"Agent 名称过长（{len(name)}/120 字符）",
-            status_code=422,
-            details={"name": name},
-        )
-    return name

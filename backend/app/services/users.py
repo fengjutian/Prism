@@ -49,10 +49,15 @@ def subject_for_oidc(subject: str) -> str:
 
 
 def normalize_local_subject(subject: str | None) -> str:
-    """管理员手工建人时的 subject 归一化：缺省随机，带前缀的保留原样。"""
+    """管理员手工建人时的 subject 归一化：缺省随机，一律带 `local:` 前缀。
+
+    前缀写死是有意的：手工建的人不该冒充 `oidc:<sub>`——否则一次 OIDC 登录
+    就会落进这条手工记录里，身份来源就说不清了。
+    """
     if not subject:
         return f"{AUTH_SOURCE_LOCAL}:{uuid4().hex}"
-    return subject if ":" in subject else f"{AUTH_SOURCE_LOCAL}:{subject}"
+    raw = subject.removeprefix(f"{AUTH_SOURCE_LOCAL}:")
+    return f"{AUTH_SOURCE_LOCAL}:{raw}"
 
 
 class UserService:
@@ -118,15 +123,6 @@ class UserService:
             .where(ApiKey.user_id == user_id)
             .order_by(ApiKey.created_at, ApiKey.id)
         )
-        if cross_tenant:
-            statement = statement.execution_options(**{INCLUDE_ALL_TENANTS: True})
-        return list(self._db.scalars(statement).all())
-
-    def users_by_ids(self, user_ids: list[str], *, cross_tenant: bool = False) -> list[User]:
-        """按 id 批量取人（管理端把密钥的 user_id 展开成 subject / 显示名）。"""
-        if not user_ids:
-            return []
-        statement = select(User).where(User.id.in_(user_ids)).order_by(User.created_at, User.id)
         if cross_tenant:
             statement = statement.execution_options(**{INCLUDE_ALL_TENANTS: True})
         return list(self._db.scalars(statement).all())
