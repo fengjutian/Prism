@@ -1,10 +1,19 @@
 # AI 网关改造：provider 路由 / 请求韧性 / token 配额
 
-> 状态：**设计稿（未实现）**
+> 状态：**已实现**（P0–P3 已落地；P4 未做，见 §7）
 > 对标：LiteLLM Router 的 fallback/quota 语义、Octop `infra/connectors/gateway`（多上游接入）
 > 起点：[local-model-ollama.md](local-model-ollama.md)、[model-discovery.md](model-discovery.md)、[usage-report.md](usage-report.md)
+>
+> **代码位置**：
+> `backend/app/services/model_providers/registry.py`（上游清单与路由）、
+> `backend/app/services/model_providers/gateway.py`（网关本体）、
+> `backend/app/services/model_providers/circuit.py`（熔断）、
+> `backend/app/services/quota.py`（预留 / 结算 / 回收）。
+>
+> §1–§3 保留的是**改造前**的问题分析（照着它能读出每个设计决定的来由）；
+> §4 起的方案描述已按实现校正，**与本文初稿有出入的地方在 §10 列明**。
 
-## 1. 现状
+## 1. 改造前的现状
 
 模型调用层今天是"一个进程、一个上游"：
 
@@ -108,7 +117,13 @@ MODEL_ROUTES='[
 | `model` | 上游真实模型名；省略则把 logical id 原样透传 |
 | `fallbacks` | 候选链，仅用于**首 token 之前**的失败（见 4.2） |
 
-**兼容策略（硬要求）**：`MODEL_PROVIDERS` 为空时，用现有的 `MODEL_PROVIDER` / `MODEL_BASE_URL` / `MODEL_API_KEY` / `OLLAMA_BASE_URL` 合成一个等价的上游，`get_model_provider()` 保留为返回默认 binding 的兼容垫片。现有测试与部署**零改动**。新增开关 `GATEWAY_ROUTING_ENABLED`（默认 true，但配置为空时等价于旧行为）。
+**匹配顺序是「精确 > 前缀 > 通配」，同一优先级按声明顺序**——
+不是「按声明顺序首个命中」。理由：`{"match": "*"}` 放在规则列表的哪个位置
+都只应该当兜底；按声明顺序的话，写在最前面就会把一切都吃掉。
+（本文初稿写的是声明优先，与 §8 的验收清单冲突，实现按验收清单走，
+见 §10。）
+
+**兼容策略（硬要求）**：`MODEL_PROVIDERS` 为空时，用现有的 `MODEL_PROVIDER` / `MODEL_BASE_URL` / `MODEL_API_KEY` / `OLLAMA_BASE_URL` 合成一个等价的上游（id 固定为 `default`），`get_model_provider()` 保留为返回默认 binding 的兼容垫片。现有测试与部署**零改动**。新增开关 `GATEWAY_ROUTING_ENABLED`（默认 true，但配置为空时等价于旧行为）。
 
 **`Agent.model` 保持逻辑 id**：`runs.model` 记逻辑 id（报表口径不变），新增 `runs.provider_id` 记实际上游。两者分开，换上游不会污染历史报表。
 
@@ -176,7 +191,10 @@ UPDATE quota_ledger
 
 受影响行数为 0 就是超限。SQLite 下用 `BEGIN IMMEDIATE` 串行化写入（写锁即事实上的互斥），PG 下靠行锁；两种方言行为一致，沿用现有"聚合放 Python"的思路不成立在这里——原子性必须由数据库给。
 
-**作用域回退**：`key` → `tenant` → `global`。这一条直接堵住 §2.3 的漏洞 3：`key_id is None` 时落到租户配额，而不是放行。
+**作用域回退**：`key` → `agent` → `tenant` → `global`，**先命中先用**
+（不做「多个层级都要满足」的交集——更具体的层级通常是更紧的那个，
+交集会让「给某个密钥单独放宽」这种常见操作反而无效）。
+这条直接堵住 §2.3 的漏洞 3：`key_id is None` 时落到租户配额，而不是放行。
 
 **配额表**（新）：
 
@@ -211,70 +229,95 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `MODEL_PROVIDERS` | `{}` | 上游清单（JSON），空 = 用旧配置合成单上游 |
-| `MODEL_ROUTES` | `[]` | 路由规则（JSON 数组），空 = 单上游兜底 |
+| `MODEL_ROUTES` | `[]` | 路由规则（JSON 数组），空 = 落到清单里的第一个上游 |
 | `MODEL_RETRY_MAX_ATTEMPTS` | `2` | 含首次，最多 1 次重试 |
 | `MODEL_RETRY_BACKOFF_MS` | `200` | 指数退避基数 |
 | `MODEL_REQUEST_DEADLINE_SECONDS` | `0` | 0 = 沿用 `MODEL_TIMEOUT_SECONDS` |
 | `MODEL_MAX_OUTPUT_TOKENS` | `2048` | 预估上界，同时用于预留 |
 | `MAX_TOKENS_PER_RUN` | `200000` | 运行预算（L1），0 = 关 |
-| `GATEWAY_CIRCUIT_*` | 见 4.2 | 窗口/阈值/冷却 |
+| `GATEWAY_CIRCUIT_WINDOW_SECONDS` | `30` | 熔断滑动窗口 |
+| `GATEWAY_CIRCUIT_MIN_SAMPLES` | `20` | 熔断最少样本数 |
+| `GATEWAY_CIRCUIT_ERROR_RATE` | `0.5` | 熔断错误率阈值 |
+| `GATEWAY_CIRCUIT_COOLDOWN_SECONDS` | `15` | 熔断冷却 |
 | `QUOTA_ENABLED` | `true` | 硬配额总开关，便于灰度 |
+| `QUOTA_RESERVATION_TTL_SECONDS` | `3600` | 预留有效期（超时未结算会被回收） |
+| `QUOTA_RECLAIM_ENABLED` | `true` | 是否启动回收循环 |
+| `QUOTA_RECLAIM_TICK_SECONDS` | `60` | 回收循环间隔 |
+| `QUOTA_KEY_DAILY_TOKENS` | `0` | 数据库里没有对应限额时的默认值，0 = 不限 |
+| `QUOTA_AGENT_DAILY_TOKENS` | `0` | 同上 |
+| `QUOTA_TENANT_DAILY_TOKENS` | `0` | 同上 |
+| `QUOTA_GLOBAL_DAILY_TOKENS` | `0` | 同上 |
+
+上游清单与路由规则**只走环境变量**，不接受 API 写入；配额上限的**数字**
+进库（`POST /api/v1/gateway/quota/limits`），凭据永远不进库。
 
 ## 6. 代码改动清单
 
 | 文件 | 改动 |
 |---|---|
-| `services/model_providers/registry.py` | **新增**：`ProviderSpec` / `ModelRoute` / 规则匹配 / 启动期校验 |
-| `services/model_providers/gateway.py` | **新增**：配额闸门 → 选路 → 重试/熔断 → 结算，`stream()` 唯一入口 |
-| `services/model_providers/circuit.py` | **新增**：进程内熔断器（协议化，便于换 Redis） |
-| `services/model_providers/model_connection.py` | `openai_connection()` 改为接收 binding，不再读全局 settings |
-| `model_gateway.py` | provider 内部实现不动；`get_model_provider()` 降级为兼容垫片并标 deprecated |
-| `services/agent_runtime.py` | 三处 `get_model_provider()`（255/614/844）改为 `Gateway.stream()`；工具循环里插入 L1 预算检查；结算挂在 `_accumulate_usage`（:114）旁 |
-| `services/quota.py` | **新增**：`reserve` / `settle` / `release` / `expire_stale` |
-| `services/subagents.py`、`services/cron_scheduler.py`、`api/memory_routes.py`、`services/summarizer.py` | 改走 Gateway，消除 §2.3 的绕过路径 |
-| `models/entities.py` | 3 张配额表；`runs` 加 `provider_id`、`usage_source`（可空，不回填） |
-| `alembic/versions/xxxx_gateway_quota.py` | **新增**：建表 + 加列 + 索引 |
-| `services/usage_reporting/usage.py` | `DIMENSIONS` 增加 `provider`（:31）；分解按 `runs.provider_id` |
-| `api/usage_routes.py` | 新增 `GET /api/v1/usage/quota`：当前窗口 used/limit/resets_at |
-| `api/gateway_routes.py` | **新增**：`GET /api/v1/gateway/providers`（密钥打码、熔断状态、命中规则），`write:tools` 权限 |
-| `core/errors.py` | 新增 `QUOTA_EXCEEDED` 已有、`MODEL_UNAVAILABLE`(503) |
-| `frontend/src/features/usage/` | 配额进度条 + provider 维度列 |
+| `backend/app/services/model_providers/registry.py` | **新增**：`ProviderSpec` / `ModelRoute` / 规则匹配 / 启动期校验 / 兼容合成上游 |
+| `backend/app/services/model_providers/gateway.py` | **新增**：配额闸门 → 选路 → 重试/熔断 → 结算，`stream()` 唯一入口 |
+| `backend/app/services/model_providers/circuit.py` | **新增**：进程内熔断器（协议化，便于换 Redis） |
+| `backend/app/services/model_providers/model_connection.py` | `openai_connection()` 改为可接收 binding；`require_vision_model()` 支持按上游判断 |
+| `backend/app/services/model_providers/model_gateway.py` | provider 内部实现不动；`get_model_provider()` 降级为兼容垫片并标 deprecated；`ModelReply` 增加 `provider_id` / `usage_source`；上游状态码与 `Retry-After` 透出到 `AppError.details` |
+| `backend/app/services/model_providers/ollama_provider.py` | 支持按 binding 指定 base_url 与超时；上游状态码透出 |
+| `backend/app/services/agent_runtime.py` | 三处 `get_model_provider()` 改为走 `Gateway`；工具循环里插入 L1 预算检查；`runs.provider_id` / `runs.usage_source` 落库 |
+| `backend/app/services/quota.py` | **新增**：`reserve` / `settle` / `release` / `expire_stale` / `current_status` |
+| `backend/app/api/memory_routes.py` | 记忆提炼改走 Gateway（原来是一条绕过配额的暗路） |
+| `backend/app/services/summarizer.py` | 不改签名——网关本身就是 `ModelProvider`，直接传进去 |
+| `backend/app/models/entities.py` | 3 张配额表；`runs` 加 `provider_id`、`usage_source`（可空，不回填） |
+| `backend/alembic/versions/c7d2e8b3a415_add_gateway_quota.py` | **新增**：建表 + 加列 + 索引 |
+| `backend/app/services/usage_reporting/usage.py` | `DIMENSIONS` 增加 `provider`；分解按 `runs.provider_id` |
+| `backend/app/api/usage_routes.py` | 新增 `GET /api/v1/usage/quota`：当前窗口 used/limit/resets_at |
+| `backend/app/api/gateway_routes.py` | **新增**：`GET /api/v1/gateway/providers`（密钥打码、熔断状态、命中规则）、配额上限的增删查，`write:tools` 权限 |
+| `backend/app/core/errors.py` | 新增 `MODEL_UNAVAILABLE`(503) |
+| `backend/app/main.py` | 注册网关路由；启动配额回收循环 |
+| `frontend/src/features/usage/UsagePanel.tsx` | 配额进度条 + provider 维度 |
 
 ## 7. 分期与验收
 
-| 期 | 内容 | 验收 |
+| 期 | 内容 | 状态 |
 |---|---|---|
-| **P0** 路由（约 0.5d） | registry + 规则匹配 + `runs.provider_id` + 兼容垫片 | 配置为空时全部现有测试通过；配两条规则后 `gpt-4o*` 与 `qwen*` 打到不同上游（MockTransport 断言 URL） |
-| **P1** 韧性（约 1d） | 重试边界、截止时间、熔断、`model_unavailable` | 首 token 前 500 → 重试成功且客户端只看到一份文本；首 token 后出错 → 不再发请求；熔断打开后走 fallback |
-| **P2** 配额（约 2d） | 3 张表 + `reserve/settle/release` + 各调用方接入 + 迁移 | 并发测试只有 `limit` 个请求通过；无 usage 时按预留结算；过期预留被回收；子代理/定时任务/记忆提炼都被计数 |
-| **P3** 观测（约 1d） | 配额/上游只读接口、`provider` 维度、前端配额条 | 报表能按上游拆 token；超限时 UI 显示重置时间 |
-| **P4**（可选） | 入站 `/v1/chat/completions` 兼容层、价格表与金额、Redis 版熔断/配额 | 单独决策，见 §9 |
+| **P0** 路由 | registry + 规则匹配 + `runs.provider_id` + 兼容垫片 | ✅ 已实现 |
+| **P1** 韧性 | 重试边界、截止时间、熔断、`model_unavailable` | ✅ 已实现 |
+| **P2** 配额 | 3 张表 + `reserve/settle/release` + 各调用方接入 + 迁移 | ✅ 已实现 |
+| **P3** 观测 | 配额/上游只读接口、`provider` 维度、前端配额条 | ✅ 已实现 |
+| **P4**（可选） | 入站 `/v1/chat/completions` 兼容层、价格表与金额、Redis 版熔断/配额 | ❌ 未做（单独决策，见 §9） |
 
-## 8. 测试计划
+## 8. 测试
 
-单元（`httpx.MockTransport`，不需要真上游）：
+单元（`httpx.MockTransport`，不需要真上游），见
+`backend/tests/test_gateway.py`：
 
-- 规则：精确 > 前缀 > `*`；未知模型落兜底；非法 `provider` 启动即失败；
-- 重试：首 token 前失败重试一次；首 token 后失败**不**重试（断言只发一次请求）；429 带 `Retry-After` 时退避不超过 5s；
-- 熔断：连续失败达到阈值打开；冷却后半开只放一个请求；全开返回 503；
-- 配额：`limit=10`、并发 20 个 `reserve(est=1)` 恰好 10 个成功（`BEGIN IMMEDIATE` 下用线程跑）；`settle(actual < reserved)` 释放差额；`usage=None` 时按 `reserved` 记账；
-- 兼容：`MODEL_PROVIDERS` 为空 + 旧 `MODEL_PROVIDER=ollama` → 行为与今天逐字节一致（复用 `test_ollama_provider.py` 的断言）。
-
-集成：
-
-- HITL 挂起 → 批准 → 续跑：同一个 `run_id` 只产生一条 `reservation`；
-- 客户端断流（`GeneratorExit`）：预留被 `release` 或按首 token 状态结算，不泄漏；
-- 子代理 + 定时任务 + 记忆提炼：`quota_ledger.consumed_tokens` 三者都被累加（今天都是 0）。
+- 规则：精确 > 前缀 > `*`；未知模型落兜底；非法 `provider` 构建即失败；
+  `MODEL_PROVIDERS` 为空时合成兼容上游；
+- 重试：首 token 前失败重试一次且客户端只看到一份文本；首 token 后失败**不**重试
+  （断言只发一次请求）；400 这类配置错不重试；429 带 `Retry-After` 时退避封顶 5 秒；
+- 熔断：连续失败达到阈值打开；打开后跳过该候选走 fallback；全开返回 503；
+- 配额：`limit=10`、并发 20 个 `reserve(est=1)` 恰好 10 个成功（线程 + 原子 UPDATE）；
+  `settle(actual < reserved)` 释放差额；`usage=None` 时按 `reserved` 记账；
+  过期预留被回收；同一个 run 的运行数只记一次；
+- 集成：Agent 运行、记忆提炼都会被配额计入；`runs.provider_id` / `usage_source` 落库；
+  报表能按 provider 维度拆；`/gateway/providers` 密钥打码且需要 `write:tools`。
 
 ## 9. 风险与不做什么
 
 **风险**
 
 - **首 token 后不可重试**是硬约束，不是偷懒。想在"更早"建立重试能力，就得让上游支持幂等重放，不在本次范围。
-- **SQLite 写竞争**：配额 UPDATE 是写事务，高并发会撞 `database is locked`。缓解：短事务 + 重试（沿用现有 session 策略），并在文档里写明上限；生产多副本应换 PG（`DATABASE_URL` 已支持）。
-- **多进程配额不精确**：SQLite 下"恰好 limit"只在单写者模型下成立；多 worker 时是"接近"，需要在 README 里说明而不是假装精确。
+- **SQLite 写竞争**：配额 UPDATE 是写事务，高并发会撞 `database is locked`。
+  缓解：预留**与调用方共用事务**（见 `services/quota.py` 的「事务边界」），
+  账本首次创建用 SAVEPOINT 兜住唯一约束冲突；生产多副本应换 PG（`DATABASE_URL` 已支持）。
+- **配额写占用调用方的写锁**：SQLite 下配额写入与业务写入在同一个事务里，
+  所以它**不会**比改造前多占一把锁（运行时本来就在事务里）。
+  反过来说，**配额不能用独立连接写**——那会和运行时互等写锁。
+- **多进程配额不精确**：SQLite 下"恰好 limit"只在单写者模型下成立；多 worker 时是"接近"，
+  需要在 README 里说明而不是假装精确。
 - **`provider_id` 与 `model` 双写**：换路由后历史 `runs` 的 `provider_id` 为空，报表要能显示"未知上游"，不能当成一个假 provider 计入分解。
 - **预估偏差**：`chars/3.2` 对中文偏乐观、对代码偏保守；这是准入门槛，不影响结算与报表。要不要按模型配 tokenizer 留给 P4。
+- **失败的运行不计入配额**：配额与调用方同事务，运行失败时 `finalize_failure` 的
+  rollback 会把这次预留一起回滚。这与用量报表口径一致（没上报 token 的运行本来就不进报表），
+  但它意味着「失败的运行消耗了多少」看不到——要看到就得给失败运行也记账，那是另一个决定。
 
 **不做什么**（明确防止范围膨胀）
 
@@ -284,3 +327,23 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 4. **不把密钥搬进数据库**：与 MCP 的既有立场一致；没有 `write:*` 能写凭据的 API。
 5. **不做金额**：等价格表（`docs/features/README.md` 的 B5 待办）；token 口径是它的前置，先把口径做准。
 6. **不做精确 tokenizer**：引入 tiktoken 会绑死模型系列，且与"预估只用于准入"的设计不符。
+7. **不改既有 provider 的协议语义**：重试、熔断、配额全在网关层，provider 仍然
+   "一次请求、不重试、不计额度"。唯一动到 provider 的是**把上游状态码与 `Retry-After`
+   原样透出**——网关要靠它区分「该重试」与「重试也没用」，压成 502 的话
+   所有 4xx 都会被当成可重试。
+
+## 10. 与本文初稿的出入
+
+实现过程中有三处与初稿不一致，按「哪个更站得住」选了，并记在这里：
+
+| 项 | 初稿 | 实现 | 为什么 |
+|---|---|---|---|
+| 规则匹配顺序 | 按声明顺序首个命中 | **精确 > 前缀 > 通配**，同优先级按声明顺序 | 初稿自己的验收清单写的是「精确 > 前缀 > `*`」，两处冲突时按验收清单走。按声明顺序的话，`{"match": "*"}` 写在前面就会吃掉一切 |
+| 作用域回退 | key → tenant → global | **key → agent → tenant → global** | 多一层 agent 粒度（限额表本来就有 `agent` 作用域），更具体的先用；没有 key 的内部调用仍然落到租户配额，§2.3 的漏洞照样堵住 |
+| 配额的事务边界 | 预留单独提交 | **与调用方共用事务** | 独立连接会跟运行时抢 SQLite 写锁，变成「运行时等模型、模型等配额」。共用事务后没有第二个连接，也就没有这个死锁；代价是失败的运行会随 rollback 一起不计（见 §9） |
+
+另外补了两件初稿没写、但没有它们功能就不完整的事：
+
+1. **配额上限的管理接口**（`POST /api/v1/gateway/quota/limits` 等）。没有它，
+   数据库里的限额表没人能写，配额就永远不生效。
+2. **`provider_status` 与 `retry_after` 透出**。见 §9 的「不做什么」第 7 条。

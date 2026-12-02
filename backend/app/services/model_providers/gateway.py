@@ -137,7 +137,7 @@ class Gateway(ModelProvider):
         breaker: CircuitBreaker | None = None,
         provider_override: ModelProvider | None = None,
         default_provider_factory: Callable[[], ModelProvider] | None = None,
-        session_factory: Callable[[], Any] | None = None,
+        db: Any | None = None,
         transport: Any | None = None,
     ) -> None:
         self._scope = scope
@@ -150,10 +150,14 @@ class Gateway(ModelProvider):
         # 兼容路径的 provider 由外部注入：既有测试替换
         # `agent_runtime.get_model_provider`，这个钩子必须还在。
         self._default_provider_factory = default_provider_factory
-        self._session_factory = session_factory
+        # 配额读写用的会话。**与调用方共用**（见 services/quota.py 的「事务边界」）：
+        # 另开连接会跟调用方抢 SQLite 的写锁。
+        self._db = db
         # HTTP 传输层注入点：测试用 MockTransport 拦截，不真正联网。
         self._transport = transport
         self._providers: dict[str, ModelProvider] = {}
+        # 兼容路径的 provider 缓存（见 _provider_for）
+        self._legacy_provider: ModelProvider | None = None
         self._deadline_at: float | None = None
 
     # ------------------------------------------------------------------
@@ -272,7 +276,10 @@ class Gateway(ModelProvider):
             raise error
         except BaseException:
             # 客户端断流（GeneratorExit）等异常：预留不能泄漏。
-            if not yielded:
+            # 吐过字就不知道用了多少 token，按预留额结算；一个字都没吐就全额释放。
+            if yielded:
+                self._settle(reservation_id, None)
+            else:
                 self._release(reservation_id)
             raise
 
@@ -297,11 +304,17 @@ class Gateway(ModelProvider):
             return self._provider_override
         spec = candidate.spec
         if spec.legacy:
-            # 兼容路径：旧配置合成的上游，provider 由外部注入
-            # （既有测试替换 `agent_runtime.get_model_provider`）。
-            if self._default_provider_factory is not None:
-                return self._default_provider_factory()
-            return get_model_provider()
+            # 兼容路径：provider 由外部注入（既有测试替换
+            # `agent_runtime.get_model_provider`）。
+            # **必须缓存**：改造前运行时是「每次运行取一次 provider」，
+            # 之后所有轮次复用同一个实例。这里每次都新建的话，注入的假件
+            # 会在每轮重置状态（脚本化回复被清空），行为就变了。
+            if self._legacy_provider is None:
+                if self._default_provider_factory is not None:
+                    self._legacy_provider = self._default_provider_factory()
+                else:
+                    self._legacy_provider = get_model_provider()
+            return self._legacy_provider
         cached = self._providers.get(spec.id)
         if cached is not None:
             return cached
@@ -342,7 +355,18 @@ class Gateway(ModelProvider):
         remaining: float | None,
     ) -> AsyncIterator[StreamEvent]:
         """一次尝试。**不重试**——重试的判断在调用方那一层。"""
-        stream = provider.stream(
+        # 兼容只实现了 generate() 的 provider（既有测试注入点就是这种鸭子类型的假件）。
+        # 网关自己也是一个 ModelProvider，所以 generate() 会绕回 stream()——
+        # 这里必须绕开，否则注入的假件会因为没有 stream() 而炸。
+        stream_fn = getattr(provider, "stream", None)
+        if stream_fn is None:
+            reply = await provider.generate(
+                model=candidate.upstream_model, messages=messages, tools=tools
+            )
+            yield StreamDone(reply=reply)
+            return
+
+        stream = stream_fn(
             model=candidate.upstream_model, messages=messages, tools=tools
         )
         if remaining is None:
@@ -373,14 +397,14 @@ class Gateway(ModelProvider):
     # -- 配额 ----------------------------------------------------------
 
     def _reserve(self, est_tokens: int) -> str | None:
-        if self._scope is None:
+        if self._scope is None or self._db is None:
             return None
         try:
             return reserve(
+                self._db,
                 self._scope,
                 est_tokens=est_tokens,
                 run_id=self._run_id,
-                session_factory=self._session_factory,
             )
         except AppError:
             raise
@@ -389,20 +413,24 @@ class Gateway(ModelProvider):
             return None
 
     def _settle(self, reservation_id: str | None, reply: ModelReply | None) -> None:
-        if reservation_id is None:
+        if reservation_id is None or self._db is None:
             return
         actual: int | None = None
-        if reply is not None and reply.prompt_tokens is not None and reply.completion_tokens is not None:
+        if (
+            reply is not None
+            and reply.prompt_tokens is not None
+            and reply.completion_tokens is not None
+        ):
             actual = reply.prompt_tokens + reply.completion_tokens
         try:
-            settle(reservation_id, actual_tokens=actual, session_factory=self._session_factory)
+            settle(self._db, reservation_id, actual_tokens=actual)
         except Exception:  # noqa: BLE001 - 结算失败不能把正常回复变成错误
             logger.exception("quota settle failed")
 
     def _release(self, reservation_id: str | None) -> None:
-        if reservation_id is None:
+        if reservation_id is None or self._db is None:
             return
         try:
-            release(reservation_id, session_factory=self._session_factory)
+            release(self._db, reservation_id)
         except Exception:  # noqa: BLE001
             logger.exception("quota release failed")

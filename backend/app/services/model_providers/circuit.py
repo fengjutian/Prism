@@ -93,7 +93,8 @@ class InProcessCircuitBreaker:
         self._error_rate = error_rate
         self._cooldown = cooldown_seconds
         self._buckets: dict[str, _Bucket] = {}
-        self._lock = threading.Lock()
+        # 可重入锁：snapshot() 会在持锁时调用 state()。
+        self._lock = threading.RLock()
 
     def _bucket(self, key: str) -> _Bucket:
         return self._buckets.setdefault(key, _Bucket())
@@ -154,11 +155,19 @@ class InProcessCircuitBreaker:
         now = time.monotonic()
         with self._lock:
             bucket = self._buckets.get(key)
-            if bucket is None or not bucket.opened_at:
-                return STATE_CLOSED
-            if now - bucket.opened_at < self._cooldown:
-                return STATE_OPEN
-            return STATE_HALF_OPEN
+            return self._state_of(bucket, now, self._cooldown)
+
+    @staticmethod
+    def _state_of(bucket: _Bucket | None, now: float, cooldown: float) -> str:
+        """按桶算出当前状态。**不加锁**——调用方可能已经持着锁。
+
+        冷却时长由调用方传入。
+        """
+        if bucket is None or not bucket.opened_at:
+            return STATE_CLOSED
+        if now - bucket.opened_at < cooldown:
+            return STATE_OPEN
+        return STATE_HALF_OPEN
 
     def snapshot(self) -> dict[str, dict[str, object]]:
         now = time.monotonic()
@@ -167,7 +176,7 @@ class InProcessCircuitBreaker:
             for key, bucket in self._buckets.items():
                 bucket.prune(now - self._window)
                 result[key] = {
-                    "state": self.state(key),
+                    "state": self._state_of(bucket, now, self._cooldown),
                     "samples": len(bucket.samples),
                     "error_rate": round(bucket.error_rate(), 3),
                 }

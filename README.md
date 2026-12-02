@@ -66,6 +66,11 @@ npm run dev
 默认 Mock Provider，不需要模型密钥。配置 backend/.env 的 MODEL_PROVIDER、MODEL_BASE_URL、MODEL_API_KEY 可切换到 OpenAI-compatible API；
 MODEL_NAME 是创建 Agent 时未显式指定模型所使用的默认模型。
 
+**多上游**（AI 网关）：配置 `MODEL_PROVIDERS`（上游清单）与 `MODEL_ROUTES`（路由规则）后，
+`Agent.model` 里的逻辑模型 id 会按规则落到具体上游；上游挂了会自动重试、走 fallback、熔断，
+并按 key / 租户预留 token 额度。**不配这两项时行为与单上游完全一致**。详见
+[docs/features/ai-gateway.md](docs/features/ai-gateway.md)。
+
 ## 认证与权限
 
 **认证默认开启。** 首次启动时，如果没有配置 `BOOTSTRAP_ADMIN_API_KEY`，系统会自动生成一个

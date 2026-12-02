@@ -42,8 +42,8 @@ from app.services.conversation_modes import normalize_mode
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
-from app.services.skills import assert_skills_exist
 from app.services.secrets import assert_secrets_exist
+from app.services.skills import assert_skills_exist
 
 logger = logging.getLogger(__name__)
 

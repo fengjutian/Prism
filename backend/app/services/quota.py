@@ -32,9 +32,17 @@
 
 ## 事务边界
 
-配额写操作**用自己短事务**（独立的 Session），不借用业务会话。
-原因：预留必须立刻提交，否则行锁会一直占着——SQLite 下那等于把整个库的
-写锁按住一次模型调用的时间（最长 90 秒），别的写入全被堵死。
+**配额写操作与调用方共用同一个会话**，不另开连接。
+
+理由是 SQLite 的写锁：调用方（Agent 运行时）在跑一次模型调用期间
+**本来就持有写事务**（Run 行已经 INSERT 还没提交）。配额若用独立连接去写，
+就会跟调用方抢写锁——写锁只有一把，于是变成「运行时等模型、模型等配额」
+的互相等待。共用会话就没有第二个连接，也就没有这个死锁。
+
+代价是配额的额度随调用方的事务一起提交：
+运行成功 → 一起提交；运行失败 → `finalize_failure` 的 rollback 一起回滚
+（失败运行的消耗不计入配额，这与用量报表的口径一致——没上报 token 的运行
+本来就不进报表）。
 """
 
 from __future__ import annotations
@@ -43,9 +51,10 @@ import logging
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -215,8 +224,25 @@ def _get_or_create_ledger(
         window_kind=quota.window_kind,
         window_start=window_start,
     )
-    db.add(ledger)
-    db.flush()
+    try:
+        # SAVEPOINT：并发首次预留时可能撞唯一约束。
+        # 撞了只回滚这一段（嵌套事务），不能把调用方的事务一起回滚——
+        # 那会把调用方刚写的东西（比如刚插入的 Run 行）一起丢掉。
+        with db.begin_nested():
+            db.add(ledger)
+            db.flush()
+    except IntegrityError:
+        existing = db.scalar(
+            select(QuotaLedger).where(
+                QuotaLedger.scope_type == quota.scope_type,
+                QuotaLedger.scope_id == quota.scope_id,
+                QuotaLedger.window_kind == quota.window_kind,
+                QuotaLedger.window_start == window_start,
+            )
+        )
+        if existing is None:
+            raise
+        return existing
     return ledger
 
 
@@ -236,85 +262,82 @@ def _already_counted_run(db: Session, ledger_id: str, run_id: str) -> bool:
 
 
 def reserve(
+    db: Session,
     scope: QuotaScope,
     *,
     est_tokens: int,
     run_id: str,
     window_kind: str = "day",
-    session_factory: Callable[[], Session] | None = None,
 ) -> str | None:
     """预留额度。返回预留 id（None 表示这次请求不受配额限制）。
 
+    **不提交**：额度随调用方的事务一起提交（见上面的「事务边界」）。
     超限时抛 `AppError(QUOTA_EXCEEDED)`。
     """
     if not settings.quota_enabled:
         return None
 
-    factory = session_factory or SessionLocal
-    with factory() as db:
-        quota = resolve_quota(db, scope, window_kind)
-        if quota is None or quota.limit_tokens <= 0:
-            return None
+    quota = resolve_quota(db, scope, window_kind)
+    if quota is None or quota.limit_tokens <= 0:
+        return None
 
-        start, _ = window_bounds(window_kind)
-        ledger = _get_or_create_ledger(db, quota, start)
+    start, _ = window_bounds(window_kind)
+    ledger = _get_or_create_ledger(db, quota, start)
 
-        # 这个 run 之前记过运行数没有？记过就不重复记。
-        run_inc = 0 if _already_counted_run(db, ledger.id, run_id) else 1
+    # 这个 run 之前记过运行数没有？记过就不重复记。
+    run_inc = 0 if _already_counted_run(db, ledger.id, run_id) else 1
 
-        conditions = [
-            QuotaLedger.id == ledger.id,
-            # 租户过滤只作用于 SELECT，批量 UPDATE 必须自己带上条件。
-            QuotaLedger.tenant_id == current_tenant(),
-            QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens + est_tokens
-            <= quota.limit_tokens,
-        ]
-        if quota.limit_runs is not None:
-            conditions.append(
-                QuotaLedger.consumed_runs + QuotaLedger.reserved_runs + run_inc
-                <= quota.limit_runs
-            )
-
-        result = db.execute(
-            update(QuotaLedger)
-            .where(*conditions)
-            .values(
-                reserved_tokens=QuotaLedger.reserved_tokens + est_tokens,
-                reserved_runs=QuotaLedger.reserved_runs + run_inc,
-            )
-            .execution_options(synchronize_session=False)
+    conditions = [
+        QuotaLedger.id == ledger.id,
+        # 租户过滤只作用于 SELECT，批量 UPDATE 必须自己带上条件。
+        QuotaLedger.tenant_id == current_tenant(),
+        QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens + est_tokens
+        <= quota.limit_tokens,
+    ]
+    if quota.limit_runs is not None:
+        conditions.append(
+            QuotaLedger.consumed_runs + QuotaLedger.reserved_runs + run_inc
+            <= quota.limit_runs
         )
-        if result.rowcount == 0:
-            db.rollback()
-            used = _read_usage(db, ledger)
-            raise AppError(
-                ErrorCode.QUOTA_EXCEEDED,
-                f"配额已用尽（{quota.window_kind} 窗口，上限 {quota.limit_tokens} token）",
-                status_code=429,
-                details={
-                    "limit_tokens": quota.limit_tokens,
-                    "used_tokens": used,
-                    "scope_type": quota.scope_type,
-                    "window_kind": quota.window_kind,
-                    "resets_at": window_bounds(quota.window_kind)[1].isoformat(),
-                },
-                headers={"Retry-After": "60"},
-            )
 
-        reservation = QuotaReservation(
-            run_id=run_id,
-            ledger_id=ledger.id,
-            reserved_tokens=est_tokens,
-            state=STATE_HELD,
-            run_counted=bool(run_inc),
-            expires_at=now_utc() + timedelta(seconds=settings.quota_reservation_ttl_seconds),
+    result = db.execute(
+        update(QuotaLedger)
+        .where(*conditions)
+        .values(
+            reserved_tokens=QuotaLedger.reserved_tokens + est_tokens,
+            reserved_runs=QuotaLedger.reserved_runs + run_inc,
         )
-        db.add(reservation)
-        db.flush()
-        reservation_id = reservation.id
-        # 立刻提交：预留必须落盘，否则行锁会被按住整个模型调用的时间。
-        db.commit()
-        return reservation_id
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount == 0:
+        used = _read_usage(db, ledger)
+        # **不 rollback**：这是调用方的事务，回滚它会把调用方的工作一起丢掉
+        # （比如刚插入的 Run 行）。UPDATE 命中 0 行不是错误，事务仍然有效。
+        raise AppError(
+            ErrorCode.QUOTA_EXCEEDED,
+            f"配额已用尽（{quota.window_kind} 窗口，上限 {quota.limit_tokens} token）",
+            status_code=429,
+            details={
+                "limit_tokens": quota.limit_tokens,
+                "used_tokens": used,
+                "scope_type": quota.scope_type,
+                "window_kind": quota.window_kind,
+                "resets_at": window_bounds(quota.window_kind)[1].isoformat(),
+            },
+            headers={"Retry-After": "60"},
+        )
+
+    reservation = QuotaReservation(
+        run_id=run_id,
+        ledger_id=ledger.id,
+        reserved_tokens=est_tokens,
+        state=STATE_HELD,
+        run_counted=bool(run_inc),
+        expires_at=now_utc() + timedelta(seconds=settings.quota_reservation_ttl_seconds),
+    )
+    db.add(reservation)
+    db.flush()
+    return reservation.id
 
 
 def _read_usage(db: Session, ledger: QuotaLedger) -> int:
@@ -327,82 +350,75 @@ def _read_usage(db: Session, ledger: QuotaLedger) -> int:
 
 
 def settle(
+    db: Session,
     reservation_id: str,
     *,
     actual_tokens: int | None,
-    session_factory: Callable[[], Session] | None = None,
 ) -> None:
     """按真实用量结算预留；模型没上报时按预留额结算。
 
     `actual_tokens=None` 表示「上游没报 usage」——这时不能当 0 记账
     （那是把「不知道」当成「没消耗」），按预留额保守结算。
+
+    **不提交**：随调用方的事务一起提交。
     """
-    factory = session_factory or SessionLocal
-    with factory() as db:
-        reservation = db.get(QuotaReservation, reservation_id)
-        if reservation is None or reservation.state != STATE_HELD:
-            return
-        ledger = db.get(QuotaLedger, reservation.ledger_id)
-        if ledger is None:
-            return
-        consumed = (
-            actual_tokens if actual_tokens is not None else reservation.reserved_tokens
-        )
-        reservation.settled_tokens = consumed
-        reservation.state = STATE_SETTLED
-        ledger.consumed_tokens += consumed
-        ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
-        if reservation.run_counted:
-            ledger.consumed_runs += 1
-            ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
-            reservation.run_counted = False
-        db.commit()
+    reservation = db.get(QuotaReservation, reservation_id)
+    if reservation is None or reservation.state != STATE_HELD:
+        return
+    ledger = db.get(QuotaLedger, reservation.ledger_id)
+    if ledger is None:
+        return
+    consumed = actual_tokens if actual_tokens is not None else reservation.reserved_tokens
+    reservation.settled_tokens = consumed
+    reservation.state = STATE_SETTLED
+    ledger.consumed_tokens += consumed
+    ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
+    if reservation.run_counted:
+        ledger.consumed_runs += 1
+        ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
+        reservation.run_counted = False
+    db.flush()
 
 
-def release(
-    reservation_id: str,
-    *,
-    expired: bool = False,
-    session_factory: Callable[[], Session] | None = None,
-) -> None:
+def release(db: Session, reservation_id: str, *, expired: bool = False) -> None:
     """释放预留（全额退回）。
 
     用于「首 token 之前就失败」的情况——那次调用确实没拿到任何内容，
     不该占着额度。但**运行数照记**：这次运行确实发生过
     （`runs` 表里也有一条失败记录），少记会让配额比报表更松。
+
+    **不提交**：随调用方的事务一起提交。
     """
-    factory = session_factory or SessionLocal
-    with factory() as db:
-        reservation = db.get(QuotaReservation, reservation_id)
-        if reservation is None or reservation.state != STATE_HELD:
-            return
-        ledger = db.get(QuotaLedger, reservation.ledger_id)
-        if ledger is None:
-            return
-        reservation.state = STATE_EXPIRED if expired else STATE_RELEASED
-        reservation.settled_tokens = 0
-        ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
-        if reservation.run_counted:
-            ledger.consumed_runs += 1
-            ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
-            reservation.run_counted = False
-        db.commit()
+    reservation = db.get(QuotaReservation, reservation_id)
+    if reservation is None or reservation.state != STATE_HELD:
+        return
+    ledger = db.get(QuotaLedger, reservation.ledger_id)
+    if ledger is None:
+        return
+    reservation.state = STATE_EXPIRED if expired else STATE_RELEASED
+    reservation.settled_tokens = 0
+    ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
+    if reservation.run_counted:
+        ledger.consumed_runs += 1
+        ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
+        reservation.run_counted = False
+    db.flush()
 
 
 def drain_expired_reservations(
     db: Session | None = None,
-    *,
-    session_factory: Callable[[], Session] | None = None,
 ) -> int:
     """回收过期的预留，返回回收条数。
 
     进程崩了的时候预留没人结算，额度会被永久占住——
     所以必须有这条兜底路径（后台循环 + 测试里直接调用）。
+
+    只有**已提交**的预留才回收：还在飞行中的预留（未提交）不在库里，
+    不会被误回收。
     """
-    factory = session_factory or SessionLocal
     if db is not None:
         return _drain(db)
-    with factory() as session:
+    with SessionLocal() as session:
         return _drain(session)
 
 

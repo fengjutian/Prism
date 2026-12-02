@@ -350,14 +350,15 @@ class OpenAICompatibleProvider(ModelProvider):
                     # provider_status 原样透出：网关要靠它区分「该重试」
                     # （429/5xx）与「重试也没用」（400/401/403/404/422）。
                     # 在这里压成 502 的话，网关只能把所有 4xx 都当可重试。
+                    details: dict[str, Any] = {"provider_status": response.status_code}
+                    retry_after = _retry_after_seconds(response)
+                    if retry_after is not None:
+                        details["retry_after"] = retry_after
                     raise AppError(
                         ErrorCode.MODEL_PROVIDER_ERROR,
                         f"模型服务返回错误状态 {response.status_code}",
                         status_code=502,
-                        details={
-                            "provider_status": response.status_code,
-                            "retry_after": _retry_after_seconds(response),
-                        },
+                        details=details,
                     )
 
                 content_type = response.headers.get("content-type", "")

@@ -113,9 +113,12 @@ def resolve_release(
     """按灰度比例挑一条生效发布；没有发布时返回 None（走 Agent 当前配置）。"""
     stable = active_release(db, agent_id, CHANNEL_STABLE)
     canary = active_release(db, agent_id, CHANNEL_CANARY)
-    if canary is not None and canary.traffic_percent > 0:
-        if bucket_of(conversation_id) < canary.traffic_percent:
-            return canary
+    if (
+        canary is not None
+        and canary.traffic_percent > 0
+        and bucket_of(conversation_id) < canary.traffic_percent
+    ):
+        return canary
     return stable or canary
 
 

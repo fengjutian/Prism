@@ -50,7 +50,7 @@
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
-| AI 网关（多上游路由 / 韧性 / token 配额） | 🚧 设计稿 | [ai-gateway.md](ai-gateway.md) | — |
+| AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](ai-gateway.md) | 见文档 §7 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | `6c61a3b` |
 | 工作流 DSL 与步骤级续跑 | 🚧 设计稿 | [workflow-dsl.md](workflow-dsl.md) | — |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
@@ -87,6 +87,7 @@
 | 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/knowledge_routes.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/chat_attachments.py`、`api/routes.py` |
 | 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |
+| AI 网关 | 多上游路由（逻辑模型 id → 上游）、失败兜底、熔断、事前 token 配额 | `services/model_providers/gateway.py`、`registry.py`、`circuit.py`、`services/quota.py` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
 | webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
@@ -117,6 +118,7 @@
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 进程内后端 ✅；Temporal 适配层已写，待真实服务验证 |
 | V1.0 | 工作流 DSL 与步骤级续跑（执行器 + 定义/执行接口 + 只读图） | 无 | ✅ 已实现（见 [workflow-dsl.md](workflow-dsl.md)） |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始（画布触发条件见 [workflow-dsl.md](workflow-dsl.md) §7） |
+| V1.0 | **AI 网关**（多上游路由 / 熔断 / 硬配额） | 无 | ✅ 已实现（见 [ai-gateway.md](ai-gateway.md)） |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](team-collaboration.md)） |
 | V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook、私有化部署 | 无 | 部分完成 |

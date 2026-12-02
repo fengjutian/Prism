@@ -21,8 +21,8 @@ from app.models.entities import (
     AgentRelease,
     Conversation,
     Message,
-    Team,
     Run,
+    Team,
     ToolApproval,
     ToolInvocation,
     now_utc,
@@ -44,6 +44,7 @@ from app.services.context import (
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.executor_client import ExecutorLogLine
 from app.services.memory import retrieve_block
+from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.model_providers.model_gateway import (
     ModelProvider,
@@ -53,7 +54,6 @@ from app.services.model_providers.model_gateway import (
     ToolCall,
     get_model_provider,
 )
-from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.registry import get_registry
 from app.services.policy import PolicyEngine
 from app.services.quota import QuotaScope, estimate_tokens
@@ -185,6 +185,7 @@ class AgentRuntime:
 
     def _build_gateway(
         self,
+        db: Session,
         *,
         run_id: str,
         agent_id: str | None,
@@ -198,6 +199,9 @@ class AgentRuntime:
         `default_provider_factory` 指向模块级的 `get_model_provider`：
         它既是「没配多上游时的等价单上游」，也是**测试注入点**
         （既有测试替换 `agent_runtime.get_model_provider`）——这个钩子不能丢。
+
+        `db` 传给网关是为了让配额读写**共用调用方的事务**：
+        另开连接会跟调用方抢 SQLite 的写锁（见 services/quota.py 的「事务边界」）。
         """
         scope = QuotaScope(
             key_id=key_id,
@@ -209,6 +213,7 @@ class AgentRuntime:
             run_id=run_id,
             provider_override=self._provider,
             default_provider_factory=lambda: get_model_provider(),
+            db=db,
         )
 
     @staticmethod
@@ -348,6 +353,7 @@ class AgentRuntime:
             yield {"type": "run.started", "run_id": state.run_id}
 
             gateway = self._build_gateway(
+                db,
                 run_id=state.run_id,
                 agent_id=state.agent.id if state.agent else None,
                 key_id=principal_key_id_var.get(),
@@ -745,6 +751,7 @@ class AgentRuntime:
     async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int]:
         """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
         gateway = self._build_gateway(
+            db,
             run_id=state.run_id,
             agent_id=state.agent.id if state.agent else None,
             key_id=principal_key_id_var.get(),
@@ -909,6 +916,9 @@ class AgentRuntime:
             prompt_tokens=run.prompt_tokens,
             completion_tokens=run.completion_tokens,
             tokens_complete=run.prompt_tokens is not None,
+            # 预估消耗也接着来：挂起前那几轮已经烧掉的额度不该被忘掉，
+            # 否则运行预算会在续跑时被"重置"一次。
+            estimated_tokens=estimate_tokens(messages),
         )
 
     async def resume(
@@ -1004,6 +1014,7 @@ class AgentRuntime:
         # 否则它就是一条绕过配额的暗路——「一次运行调了 6 次模型」，
         # 配额只看得见其中 5 次。
         gateway = self._build_gateway(
+            db,
             run_id=run_id,
             agent_id=agent.id,
             key_id=principal_key_id_var.get(),
@@ -1067,8 +1078,11 @@ class AgentRuntime:
         # 实际服务这次运行的上游与 token 来源。
         # provider_id 与 model 分开记：model 是**逻辑**模型 id（报表口径不变），
         # provider_id 是这次实际打到谁——换路由不会污染历史报表。
-        state.run.provider_id = state.provider_id or None
-        state.run.usage_source = state.usage_source or None
+        # 续跑时只在拿到新值时覆盖：挂起前那一段的上游信息要留着。
+        if state.provider_id:
+            state.run.provider_id = state.provider_id
+        if state.usage_source:
+            state.run.usage_source = state.usage_source
 
         state.recorder.succeed(
             iterations=iterations,

@@ -27,8 +27,8 @@ from app.services.memory_portability import (
     export_memories,
     import_memories,
 )
-from app.services.model_providers.model_gateway import get_model_provider
 from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.model_gateway import get_model_provider
 from app.services.quota import QuotaScope
 
 DEFAULT_PAGE_SIZE = 50
@@ -232,6 +232,7 @@ async def distill(
         ),
         run_id=f"distill_{uuid4().hex}",
         default_provider_factory=lambda: get_model_provider(),
+        db=db,
     )
     try:
         extracted = await distill_conversation(

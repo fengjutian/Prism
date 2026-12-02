@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
-from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal

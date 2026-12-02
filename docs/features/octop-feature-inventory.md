@@ -50,6 +50,7 @@
 | 组织隔离字段（`workspace_id` / `organization_id` / `org_id`） | 有 | **0 处命中** | Octop 全仓没有组织边界 |
 | OpenTelemetry | 有 | 6 处命中 | Octop 基本没有链路追踪 |
 | 容器沙箱执行后端 | Rust + Docker 自研 | 56 处命中 | Octop 只是按需安装 `opensandbox` SDK 的薄适配层（`infra/backend/opensandbox_deps.py`），没有资源限制、只读根、禁网、产物收集与校验 |
+| AI 网关（多上游路由 / 熔断 / 硬配额） | 有 | **0 处命中** | Octop 的多 provider 是**并列的适配器**，没有「按逻辑模型选上游、失败兜底、事前占额度」这一层 |
 
 **Octop 里的 `tenant_id` 不是租户。** `infra/gateway.py:98` 的注释原文是
 「by `InboundMessage.tenant_id` (== agent ULID)」——它把 agent 本身叫作 tenant，
@@ -80,7 +81,7 @@
 | 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（76 文件：catalog / publish / market_creation / avatar…） | ❌ |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ❌ |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
-| 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ❌ |
+| 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
 | 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | 🟡 只有 `max_tool_iterations` |
 | 工具目录与默认开关 | `infra/agents/settings/tool_catalog.py` | 🟡 有 registry，无 catalog 概念 |
 
@@ -117,7 +118,7 @@
 | 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ✅ |
 | 引用与来源标注 | `citations.py`、`hint.py` | ✅ 引用标号 `[n]` + 来源名 + 模型侧提示（见 [knowledge-base.md](knowledge-base.md)） |
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
-| 索引任务队列 | `jobs.py` | ❌ 导入是同步的，没有后台任务队列 |
+| 索引任务队列 | `jobs.py` | ✅（见 [knowledge-index-queue.md](knowledge-index-queue.md)） |
 | 知识库工具（给模型用） | `tools.py` | ✅（`knowledge_search`，见 [knowledge-base.md](knowledge-base.md)） |
 
 ## 6. 记忆
@@ -132,7 +133,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 多提供商适配 | `infra/agents/providers`（14 文件） | 🟡 只有 `OpenAICompatibleProvider` + Mock |
+| 多提供商适配 | `infra/agents/providers`（14 文件） | ✅ 多上游路由 + 失败兜底 + 熔断（见 [ai-gateway.md](ai-gateway.md)） |
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | 🟡 已支持 [OpenAI-compatible 目录探测](model-discovery.md)；未接入其他提供商或预设 |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | 🟡 已支持 [模型能力配置与三个推理适配器](model-reasoning.md)；无能力探测和界面调整 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
@@ -143,7 +144,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE |
+| 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE；**上游路由**已做（见 [ai-gateway.md](ai-gateway.md)），没有 WS |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | 🟡 通用 webhook 通道已实现（见 [webhook-channel.md](webhook-channel.md)）；各平台签名与事件适配未做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
 | 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；未接服务端与多渠道分发 |
@@ -170,7 +171,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
-| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | 🟡 用量报表与 [XLSX 趋势导出](usage-xlsx-export.md) 已实现（运行次数与字符数口径），无 token 口径 |
+| 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | ✅ 用量报表、token 口径与 [XLSX 趋势导出](usage-xlsx-export.md) |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 已支持 [组织页手动导出与合并恢复](backup.md)；未接自动备份与远端镜像 |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
 | 存储后端抽象 | `api/routers/storage_backends` | ❌ |
@@ -203,7 +204,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | 🟡 前端支持简体中文、英文及本地语言偏好，后端消息保持原语言 |
-| CLI（repl + 命令集） | `src/octop/cli`（commands / repl / support） | ❌ |
+| CLI（repl + 命令集） | `src/octop/cli`（commands / repl / support） | ✅（见 [sdk-cli.md](sdk-cli.md)：零依赖 Python SDK + `agent-platform` 命令） |
 | OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
 | 管理员后台 | `api/routers/admin` | ❌ |
 | 偏好设置 | `api/routers/preferences` | ❌ |
@@ -215,9 +216,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 24 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链 |
-| 🟡 部分 | 26 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令、工作区搜索等 |
-| ❌ 没有 | 29 | 插件市场与 UI 渲染协议、团队协作、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI… |
+| ✅ 已有 | 29 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI |
+| 🟡 部分 | 24 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令、工作区搜索等 |
+| ❌ 没有 | 26 | 插件市场与 UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI…（CLI 已补，见上） |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

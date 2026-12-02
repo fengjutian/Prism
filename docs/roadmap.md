@@ -81,3 +81,6 @@
   [features/team-collaboration.md](features/team-collaboration.md)）
 - ✅ SDK / CLI（零依赖 Python SDK + `agent-platform` 命令，见
   [features/sdk-cli.md](features/sdk-cli.md)）；Webhook、私有化部署待做
+- ✅ **AI 网关**：多上游路由（逻辑模型 id → 上游）、请求韧性（重试 / 熔断 / fallback）、
+  事前 token 配额（预留 → 结算），见 [features/ai-gateway.md](features/ai-gateway.md)。
+  上游配置为空时行为与改造前一致，现有部署零改动

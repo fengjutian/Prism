@@ -102,7 +102,10 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /usage/timeline?days=30&bucket=day`：按时间桶的序列，`bucket` 为
   `day` / `week` / `month`；**没有数据的时间桶也会出现**（补零），便于直接画折线。
 - `GET /usage/breakdown?days=30&dimension=agent`：按维度分解，
-  `dimension` 为 `agent` / `model` / `tool`，按用量降序返回。
+  `dimension` 为 `agent` / `model` / `tool` / `provider`，按用量降序返回。
+  `provider` 维度按 `runs.provider_id` 拆——即**实际服务这次运行的上游**
+  （逻辑模型 id 与上游是分开的，见 [features/ai-gateway.md](features/ai-gateway.md)）；
+  改路由之前的历史运行没有上游记录，归入 `(未知上游)`。
 - `GET /usage/export?days=30&bucket=day`：把当前窗口的用量时间序列导出成 xlsx 附件。
   返回 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，
   `Content-Disposition` 带 `attachment`；文件名只用 ASCII（非 ASCII 在部分客户端上会乱码）。
@@ -111,6 +114,10 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /usage/platform?days=30`：**跨租户**的用量与金额汇总，只有
   `is_platform_admin` 的 admin 密钥能调用（普通租户 admin 返回 403）。
   返回 `{days, currency, tenants:[{key,label,...}], total:{...}}`。
+- `GET /usage/quota`：当前调用方**实际适用**的配额（作用域回退 key → agent →
+  tenant → global 之后的结果），返回 `{scope_type, scope_id, window_kind,
+  limit_tokens, limit_runs, consumed_tokens, reserved_tokens, used_tokens,
+  consumed_runs, source, window_start, resets_at}`。没有配额的部署返回 `null`。
 
 口径：统计的是**运行次数、字符数、token 数与金额**。token 只统计模型**上报过**的运行，
 所以接口都带 `runs_with_usage`（上报了多少次运行）与 `usage_coverage`（占比）——
@@ -123,6 +130,24 @@ Authorization: Bearer oak_xxxxxxxx
 各维度的字段含义略有差别：`agent` / `model` 的运行数与字符数都来自运行记录；
 `tool` 维度的「运行」是用过该工具的运行数，「工具调用」是该工具的调用次数，
 字符数、token 与金额都不适用。
+
+### AI 网关
+
+上游清单与路由规则由**运维配置**（`MODEL_PROVIDERS` / `MODEL_ROUTES`）决定，
+不接受 API 写入——能写凭据就等于能把上游账号交出去。
+下面是**只读视图**与配额上限管理。
+
+- `GET /gateway/providers?model=`：上游清单（密钥**打码**）、路由规则、
+  熔断状态（`{state, samples, error_rate}`，key 是 `上游:模型`）。
+  带 `model` 时额外返回 `matched`——命中哪条规则、实际模型名是什么。
+  需要 `write:tools` 权限（基础设施细节与工具注册表是同一档权限）。
+- `GET /gateway/quota`：当前调用方实际适用的配额（同 `/usage/quota` 的口径）。
+- `GET /gateway/quota/limits`：本租户的配额上限清单。
+- `POST /gateway/quota/limits`：创建或覆盖一条配额上限，
+  body `{scope_type: key|agent|tenant|global, scope_id, window_kind: hour|day|month,
+  limit_tokens, limit_runs?}`。同一个 `(scope_type, scope_id, window_kind)` 只有一条，
+  重复提交是覆盖。201。
+- `DELETE /gateway/quota/limits/{id}`：删掉一条上限（回到「不限」）。204。
 
 ### 长期记忆
 
@@ -821,7 +846,8 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /runs/{run_id}/events`：事件流（按 `seq` 升序）。
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
-`tool.log.summary`、`tool.result`、`run.completed`、`run.failed`。
+`tool.log.summary`、`tool.result`、`run.completed`、`run.failed`、
+`run.budget_exhausted`。
 
 执行器日志分两路：**实时流**里是 `tool.log` 帧
 （`{ tool, stream, text }`，`stream` 为 `stdout` / `stderr`，全文不截断）；
