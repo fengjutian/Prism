@@ -91,3 +91,10 @@ class ChannelProbeResult(BaseModel):
     ok: bool
     detail: str
     latency_ms: int
+
+
+class ChannelPushRequest(BaseModel):
+    """主动推送：不跑 Agent，直接把一段文本发给外部用户。"""
+
+    external_user_id: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=30000)

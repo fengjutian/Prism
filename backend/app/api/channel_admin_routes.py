@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Channel
@@ -19,6 +20,7 @@ from app.schemas.channel_dto import (
     ChannelKindRead,
     ChannelProbeRequest,
     ChannelProbeResult,
+    ChannelPushRequest,
     ChannelRead,
     ChannelUpdate,
 )
@@ -27,6 +29,7 @@ from app.services.audit import AuditService
 from app.services.channels import config as config_service
 from app.services.channels import service as channel_service
 from app.services.channels.adapters import all_adapters, get_adapter
+from app.services.channels.types import ChannelDeliveryError
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -34,6 +37,7 @@ _ERRORS = {
     404: {"model": ErrorEnvelope, "description": "Agent 或渠道不存在"},
     409: {"model": ErrorEnvelope, "description": "同名渠道已存在"},
     422: {"model": ErrorEnvelope, "description": "参数非法或平台配置不完整"},
+    502: {"model": ErrorEnvelope, "description": "平台拒绝发送"},
     503: {"model": ErrorEnvelope, "description": "未配置 SECRETS_KEY"},
 }
 
@@ -228,6 +232,50 @@ async def probe_saved_channel(
     )
     db.commit()
     return ChannelProbeResult(ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms)
+
+
+@router.post(
+    "/agents/{agent_id}/channels/{channel_id}/messages",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+    summary="主动推送一条消息（不运行 Agent）",
+)
+async def push_channel_message(
+    agent_id: str,
+    channel_id: str,
+    payload: ChannelPushRequest,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """通知 / 定时提醒用：直接把文本发给外部用户，不创建会话、不跑模型。
+
+    平台拒绝（凭据失效、用户不在可见范围）返回 502 `channel_delivery_failed`。
+    """
+    try:
+        channel = await channel_service.push_message(
+            db,
+            agent_id=agent_id,
+            channel_id=channel_id,
+            external_user_id=payload.external_user_id,
+            text=payload.text,
+        )
+    except ChannelDeliveryError as exc:
+        raise AppError(ErrorCode.CHANNEL_DELIVERY_FAILED, str(exc)[:300], status_code=502) from exc
+    AuditService(db).record(
+        action="channel.pushed",
+        actor=principal_actor(principal),
+        resource=f"channel:{channel_id}",
+        decision="allow",
+        reason="主动推送消息",
+        detail={
+            "agent_id": agent_id,
+            "kind": channel.kind,
+            "channel_id": channel_id,
+            "external_user_id": payload.external_user_id,
+        },
+    )
+    db.commit()
+    return None
 
 
 @router.patch(

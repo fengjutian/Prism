@@ -304,6 +304,69 @@ def test_probe_requires_write_permission(client, agent, make_key):
     assert response.status_code == 403
 
 
+def test_push_dingtalk_message_without_agent_run(client, agent, sent):
+    channel = _create(client, agent["id"]).json()
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/messages",
+        json={"external_user_id": "staff-9", "text": "部署完成了"},
+    )
+    assert response.status_code == 204, response.text
+
+    oauth_calls = [call for call in sent if call["url"].endswith("/oauth2/accessToken")]
+    push_calls = [call for call in sent if call["url"].endswith("/batchSend")]
+    assert oauth_calls and push_calls
+    push = push_calls[0]
+    assert push["json"]["userIds"] == ["staff-9"]
+    assert "部署完成了" in push["json"]["msgParam"]
+    assert push["headers"]["x-acs-dingtalk-access-token"] == "ding-token"
+
+    with SessionLocal() as db:
+        assert db.query(ChannelLink).count() == 0
+
+
+def test_push_wecom_message_uses_application_api(client, agent, sent):
+    channel = _create_wecom(client, agent["id"]).json()
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/messages",
+        json={"external_user_id": "user-9", "text": "提醒"},
+    )
+    assert response.status_code == 204, response.text
+    send_calls = [call for call in sent if call["url"].endswith("/message/send")]
+    assert send_calls and send_calls[0]["json"]["touser"] == "user-9"
+    assert send_calls[0]["json"]["agentid"] == 1000002
+
+
+def test_push_disabled_channel_is_rejected(client, agent):
+    channel = _create(client, agent["id"]).json()
+    client.patch(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}",
+        json={"enabled": False},
+    )
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/messages",
+        json={"external_user_id": "staff-9", "text": "x"},
+    )
+    assert response.status_code == 409
+
+
+def test_push_platform_error_maps_to_502(client, agent, monkeypatch):
+    channel = _create(client, agent["id"]).json()
+
+    async def fake_request(method, url, *, params=None, json_body=None, headers=None):
+        if url.endswith("/oauth2/accessToken"):
+            return {"accessToken": "ding-token", "expireIn": 7200}
+        return {"errcode": 40003, "errmsg": "invalid user"}
+
+    monkeypatch.setattr(delivery, "_request_json", fake_request)
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/messages",
+        json={"external_user_id": "missing", "text": "x"},
+    )
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "channel_delivery_failed"
+    assert DING_SECRET not in response.text
+
+
 # ---------------------------------------------------------------------------
 # 钉钉
 # ---------------------------------------------------------------------------

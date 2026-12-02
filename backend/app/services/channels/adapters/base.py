@@ -95,6 +95,14 @@ class ChannelAdapter:
         """
         raise NotImplementedError
 
+    async def push(self, config: dict[str, Any], external_user_id: str, text: str) -> None:
+        """主动给某个外部用户发一条消息，不运行 Agent。
+
+        与 `send` 的区别：`send` 是回复入站事件（可能依赖事件里的临时
+        webhook），`push` 只有用户 id，必须走平台的应用消息接口。
+        """
+        raise NotImplementedError
+
 
 _ADAPTERS: dict[str, ChannelAdapter] = {}
 

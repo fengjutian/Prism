@@ -64,8 +64,8 @@ async def _request_json(
 
 
 def _platform_error(data: dict[str, Any], operation: str) -> ChannelDeliveryError:
-    code = data.get("errcode")
-    message = str(data.get("errmsg") or "unknown error")
+    code = data.get("errcode", data.get("code"))
+    message = str(data.get("errmsg") or data.get("message") or "unknown error")
     return ChannelDeliveryError(f"{operation}失败：{message}", code=code)
 
 
@@ -73,23 +73,37 @@ async def access_token(
     cache_key: str,
     url: str,
     *,
-    params: dict[str, str],
+    params: dict[str, str] | None = None,
+    json_body: dict[str, Any] | None = None,
+    token_field: str = "access_token",
+    expires_field: str = "expires_in",
     operation: str,
 ) -> str:
-    """取 access_token（带缓存）。缓存键由调用方给，避免不同 app 互相覆盖。"""
+    """取 access_token（带缓存）。
+
+    企业微信/公众号是 GET + `access_token`/`expires_in`；钉钉是 POST +
+    `accessToken`/`expireIn`。字段名由调用方指定，缓存键也由调用方给，
+    避免不同 app 互相覆盖。
+    """
     now = time.monotonic()
     cached = _tokens.get(cache_key)
     if cached is not None and cached[1] > now:
         return cached[0]
 
-    data = await _request_json("GET", url, params=params)
-    if data.get("errcode") not in (None, 0):
+    data = await _request_json(
+        "POST" if json_body is not None else "GET",
+        url,
+        params=params,
+        json_body=json_body,
+    )
+    code = data.get("errcode", data.get("code"))
+    if code not in (None, 0, "0"):
         raise _platform_error(data, operation)
-    token = str(data.get("access_token") or "")
+    token = str(data.get(token_field) or "")
     if not token:
-        raise ChannelDeliveryError(f"{operation}没有返回 access_token")
+        raise ChannelDeliveryError(f"{operation}没有返回 {token_field}")
     try:
-        expires_in = int(data.get("expires_in") or 3600)
+        expires_in = int(data.get(expires_field) or 3600)
     except (TypeError, ValueError):
         expires_in = 3600
     ttl = max(60, expires_in - _TOKEN_SAFETY_SECONDS)

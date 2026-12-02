@@ -2,7 +2,7 @@
 
 > 状态：**已实现（文本消息）**
 > 对标：Octop `infra/gateway`（channel 配置与运行时）+ `api/routers/channels`
-> 测试：`backend/tests/test_channel_gateway.py`（27 个用例）
+> 测试：`backend/tests/test_channel_gateway.py`（31 个用例）
 
 ## 1. 问题
 
@@ -98,6 +98,27 @@ access_token 进程内缓存，提前 5 分钟过期；发送遇到 `40014/42001
 - 两个钉钉组织 / 两个公众号即使 external id 相同，也互不串话；
 - 不同 Agent 之间本来就隔离（`agent_id` 在唯一约束里）。
 
+### 3.5 主动推送与连接检查
+
+除了回复入站消息，渠道还可以**不运行 Agent** 直接给某个外部用户发文本：
+
+| kind | 主动消息通道 |
+|---|---|
+| dingtalk | `oauth2/accessToken` → `robot/oToMessages/batchSend`（`robotCode` = AppKey） |
+| wecom | `cgi-bin/gettoken` → `message/send`（`agentid` 来自配置） |
+| wechat | `cgi-bin/token` → `message/custom/send`（48 小时交互窗口） |
+
+这条路径适合定时提醒、审批通知一类的系统消息；它**不会**创建会话，也不消耗模型。
+平台拒绝（用户不在可见范围、凭据失效）返回 502 `channel_delivery_failed`。
+
+连接检查则用凭据换一次 access_token：
+
+- 已保存渠道：`POST /agents/{id}/channels/{cid}/probe`；
+- 保存前草稿：`POST /agents/{id}/channels/probe`，密码字段留空并带 `channel_id`
+  时复用已保存密文；
+- 结果 `{ok, detail, latency_ms}`；凭据错误是 `ok=false`，不泄露 secret。
+
+
 ## 4. 平台配置
 
 ### 4.1 钉钉（企业内部机器人，HTTP 回调）
@@ -170,7 +191,20 @@ GET    /api/v1/agents/{agent_id}/channels/{channel_id}/events?limit=50
 # 连接检查：保存前用草稿配置 / 保存后用已存凭据
 POST   /api/v1/agents/{agent_id}/channels/probe
 POST   /api/v1/agents/{agent_id}/channels/{channel_id}/probe
+
+# 主动推送（不运行 Agent，204）
+POST   /api/v1/agents/{agent_id}/channels/{channel_id}/messages
 ```
+
+主动推送 body：
+
+```json
+{"external_user_id": "staff-001", "text": "部署已完成"}
+```
+
+- 钉钉填 staffId，企业微信填 UserID，公众号填 OpenID；
+- 平台拒绝返回 502 `channel_delivery_failed`；
+- 不创建会话、不写 `channel_events`，审计只记 `channel.pushed`（不含正文）。
 
 连接检查会用凭据换一次平台 access_token，返回 `{ok, detail, latency_ms}`：
 
@@ -234,7 +268,7 @@ POST /api/v1/channels/{channel_id}/webhook   # 消息回调
 
 ## 8. 测试
 
-`backend/tests/test_channel_gateway.py`（27 个用例）：
+`backend/tests/test_channel_gateway.py`（31 个用例）：
 
 - 渠道 CRUD：密文落库、响应不含明文、密码字段留空保持原值、重名 409、删除；
 - 未配置 `SECRETS_KEY` → 503；配置不合法 → 422 且不回显提交的 secret；
@@ -245,7 +279,9 @@ POST /api/v1/channels/{channel_id}/webhook   # 消息回调
   错误签名 403、receive_id 不匹配 400；
 - 微信公众号：明文 URL 验证、明文消息回复、安全模式解密 + 回复、错误签名 403；
 - 连接检查：已保存渠道换 token、凭据错误 `ok=false` 且不回显 secret、草稿检查复用
-  已保存密码、viewer 无权检查。
+  已保存密码、viewer 无权检查；
+- 主动推送：钉钉走 oAuth + batchSend、企微走应用消息、停用渠道 409、平台错误映射
+  502，且不创建会话。
 
 出站 HTTP 用 monkeypatch 模拟，不需要真实平台凭据；真实网络、企业可信 IP、
 公众号权限仍需按第 4 节人工联调。

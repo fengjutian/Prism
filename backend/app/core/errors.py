@@ -47,6 +47,10 @@ class ErrorCode:
     # Agent 未授权使用某个 secret，或该 secret 不存在（刻意不区分，避免探测）
     SECRET_FORBIDDEN = "secret_forbidden"
 
+    # ---- 多渠道网关 ----
+    # 平台拒绝发送/推送（凭据失效、用户不在可见范围等）；与内部 5xx 区分
+    CHANNEL_DELIVERY_FAILED = "channel_delivery_failed"
+
 
 class AppError(Exception):
     """可安全返回给客户端业务错误。"""

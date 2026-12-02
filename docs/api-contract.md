@@ -106,6 +106,9 @@ Authorization: Bearer oak_xxxxxxxx
 - 连接检查：`POST /agents/{agent_id}/channels/probe`（草稿，密码留空可用
   `channel_id` 复用旧值）与 `POST /agents/{agent_id}/channels/{channel_id}/probe`
   （已保存）。返回 `{ok, detail, latency_ms}`；凭据错误是 `ok=false`，不是 5xx。
+- 主动推送：`POST /agents/{agent_id}/channels/{channel_id}/messages`，body
+  `{external_user_id, text}`，204；不运行 Agent、不建会话，平台拒绝返回 502
+  `channel_delivery_failed`。
 - 公开回调（无 API Key，靠平台签名/解密）：`GET|POST /channels/{channel_id}/webhook`。
   钉钉 / 企业微信 / 微信公众号的验签、去重、后台运行与主动推送见
   [multi-channel-gateway.md](features/multi-channel-gateway.md)。

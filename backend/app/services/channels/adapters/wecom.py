@@ -204,6 +204,19 @@ class WeComAdapter(ChannelAdapter):
         )
         return "企业微信 access_token 获取成功"
 
+    async def push(self, config: dict[str, Any], external_user_id: str, text: str) -> None:
+        """主动消息与应用回复走同一个接口，只是没有入站事件。"""
+        await self.send(
+            config,
+            InboundEvent(
+                event_id="push",
+                external_user_id=external_user_id,
+                text=text,
+                reply_data={"agent_id": int(config["agent_id"])},
+            ),
+            text,
+        )
+
     async def _post(self, token: str, payload: dict[str, Any]) -> None:
         await delivery.send_text(
             _SEND_URL,

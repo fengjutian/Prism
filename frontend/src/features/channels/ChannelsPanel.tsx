@@ -31,6 +31,10 @@ export function ChannelsPanel({agents,canManage,onError}:{
   const [probingId,setProbingId]=useState("");
   const [probeResult,setProbeResult]=useState<{ok:boolean;detail:string;latency_ms:number}|null>(null);
   const [formError,setFormError]=useState("");
+  const [pushTarget,setPushTarget]=useState<Channel|null>(null);
+  const [pushUserId,setPushUserId]=useState("");
+  const [pushText,setPushText]=useState("");
+  const [pushing,setPushing]=useState(false);
 
   useEffect(()=>{
     api.channelKinds().then(setKinds).catch(onError);
@@ -148,6 +152,24 @@ export function ChannelsPanel({agents,canManage,onError}:{
     finally { setProbingId(""); }
   }
 
+  async function sendPush() {
+    if(!pushTarget) return;
+    if(!pushUserId.trim() || !pushText.trim()) {
+      message.error(t("请填写外部用户 ID 与消息内容"));
+      return;
+    }
+    setPushing(true);
+    try {
+      await api.pushChannel(agentId,pushTarget.id,{
+        external_user_id:pushUserId.trim(),
+        text:pushText.trim(),
+      });
+      message.success(t("已推送到平台。"));
+      setPushTarget(null);
+    } catch(error) { onError(error); }
+    finally { setPushing(false); }
+  }
+
   async function toggle(channel:Channel,enabled:boolean) {
     try {
       await api.updateChannel(agentId,channel.id,{enabled});
@@ -186,11 +208,12 @@ export function ChannelsPanel({agents,canManage,onError}:{
         <Typography.Text code>{value}</Typography.Text>
         <Button size="small" onClick={()=>void copyWebhook(record)}>{t("复制")}</Button>
       </Space>},
-    {title:t("操作"),key:"actions",width:220,
+    {title:t("操作"),key:"actions",width:280,
       render:(_value:unknown,record:Channel)=>canManage
         ? <Space>
             <Button size="small" loading={probingId===record.id}
               onClick={()=>void checkSaved(record)}>{t("检查")}</Button>
+            <Button size="small" onClick={()=>setPushTarget(record)}>{t("推送")}</Button>
             <Button size="small" onClick={()=>openEdit(record)}>{t("编辑")}</Button>
             <Popconfirm title={t("删除这个渠道？")}
               description={t("平台回调会立即失效；已有的会话绑定保留。")}
@@ -262,6 +285,24 @@ export function ChannelsPanel({agents,canManage,onError}:{
           <Button onClick={()=>void probeDraft()} loading={probing}>{t("检查连接")}</Button>
           {probeResult && <Tag color={probeResult.ok ? "green" : "red"}>{probeResult.detail}</Tag>}
         </Space>
+      </div>
+    </Modal>
+
+    <Modal title={`${t("主动推送")}${pushTarget ? ` · ${pushTarget.name}` : ""}`}
+      open={!!pushTarget} onCancel={()=>setPushTarget(null)}
+      onOk={()=>void sendPush()} confirmLoading={pushing}
+      okText={t("推送")} cancelText={t("取消")}>
+      <div className="ui-dialog-form">
+        <Field label={t("外部用户 ID")}
+          extra={t("钉钉填 staffId，企业微信填 UserID，公众号填 OpenID。")}>
+          <Input value={pushUserId} placeholder="staff-001"
+            onChange={(event)=>setPushUserId(event.target.value)}/>
+        </Field>
+        <Field label={t("消息内容")}
+          extra={t("直接发给平台，不创建会话、不运行模型；公众号受 48 小时交互窗口限制。")}>
+          <Input.TextArea rows={4} maxLength={30000} value={pushText}
+            onChange={(event)=>setPushText(event.target.value)}/>
+        </Field>
       </div>
     </Modal>
   </div>;

@@ -202,7 +202,7 @@
 |---|---|---|
 | 定时任务 cron（增删改查 + 立即执行） | `infra/cron`（7 文件）、`api/routers/cron` | ✅（见 [cron.md](cron.md)） |
 | 主动关怀（proactive care） | `infra/proactive`、`api/routers/proactive_care` | ❌ |
-| 渠道推送 | `gateway/channels` | ✅ 入站消息的主动回复（钉钉 sessionWebhook / 企微与公众号消息接口，见 [multi-channel-gateway.md](multi-channel-gateway.md)） |
+| 渠道推送 | `gateway/channels` | ✅ 入站回复 + 不跑 Agent 的主动推送（钉钉 sessionWebhook / robot batchSend、企微与公众号消息接口，见 [multi-channel-gateway.md](multi-channel-gateway.md)） |
 
 ## 14. 平台化杂项
 

@@ -38,6 +38,7 @@ from app.services.channels.types import ChannelDeliveryError, InboundEvent
 
 _MAX_CLOCK_SKEW_SECONDS = 3600
 _TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
+_PUSH_URL = "https://api.dingtalk.com/v1.0/robot/oToMessages/batchSend"
 
 
 class DingTalkConfig(BaseModel):
@@ -169,20 +170,37 @@ class DingTalkAdapter(ChannelAdapter):
 
     async def probe(self, config: dict[str, Any]) -> str:
         """用 AppKey/AppSecret 换一次 access_token，验证凭据是否还有效。"""
-        data = await delivery._request_json(
-            "POST",
+        # 强制绕过缓存：轮换了 AppSecret 之后，旧 token 可能还没过期。
+        delivery.invalidate(f"dingtalk:{config['client_id']}")
+        await self._access_token(config, operation="钉钉连接检查")
+        return "钉钉 access_token 获取成功"
+
+    async def _access_token(self, config: dict[str, Any], *, operation: str = "钉钉获取 access_token") -> str:
+        return await delivery.access_token(
+            f"dingtalk:{config['client_id']}",
             _TOKEN_URL,
             json_body={
                 "appKey": config["client_id"],
                 "appSecret": config["client_secret"],
             },
+            token_field="accessToken",
+            expires_field="expireIn",
+            operation=operation,
         )
-        if data.get("accessToken"):
-            return "钉钉 access_token 获取成功"
-        message = str(data.get("message") or data.get("errmsg") or "未返回 accessToken")
-        raise ChannelDeliveryError(
-            f"钉钉连接检查失败：{message[:200]}",
-            code=data.get("code") or data.get("errcode"),
+
+    async def push(self, config: dict[str, Any], external_user_id: str, text: str) -> None:
+        """单聊主动消息：走机器人 oToMessages，不依赖事件的 sessionWebhook。"""
+        token = await self._access_token(config)
+        await delivery.send_text(
+            _PUSH_URL,
+            {
+                "robotCode": config["client_id"],
+                "userIds": [external_user_id],
+                "msgKey": "sampleText",
+                "msgParam": json.dumps({"content": clip_reply(text)}, ensure_ascii=False),
+            },
+            headers={"x-acs-dingtalk-access-token": token},
+            operation="钉钉主动推送",
         )
 
 

@@ -223,6 +223,19 @@ class WeChatAdapter(ChannelAdapter):
         )
         return "微信 access_token 获取成功"
 
+    async def push(self, config: dict[str, Any], external_user_id: str, text: str) -> None:
+        """主动客服消息：与回复同一个接口，受 48 小时交互窗口限制。"""
+        await self.send(
+            config,
+            InboundEvent(
+                event_id="push",
+                external_user_id=external_user_id,
+                text=text,
+                reply_data={"open_id": external_user_id},
+            ),
+            text,
+        )
+
     async def _post(self, token: str, payload: dict[str, Any]) -> None:
         await delivery.send_text(
             _SEND_URL,

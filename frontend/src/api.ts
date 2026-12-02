@@ -222,6 +222,10 @@ export const api={
   request<ChannelProbeResult>(`/agents/${encodeURIComponent(agentId)}/channels/probe`,{
    method:"POST",body:JSON.stringify(data),
   }),
+ pushChannel:(agentId:string,channelId:string,data:{external_user_id:string;text:string})=>
+  request<void>(`/agents/${encodeURIComponent(agentId)}/channels/${encodeURIComponent(channelId)}/messages`,{
+   method:"POST",body:JSON.stringify(data),
+  }),
  teams:()=>request<Team[]>("/teams"),
  createTeam:(data:{name:string;description?:string;supervisor_agent_id:string;members:{agent_id:string;role?:string;description?:string}[]})=>
   request<Team>("/teams",{method:"POST",body:JSON.stringify(data)}),

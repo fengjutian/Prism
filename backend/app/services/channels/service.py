@@ -135,6 +135,29 @@ async def probe_config(
     return await _run_probe(adapter, validated)
 
 
+async def push_message(
+    db: Session,
+    *,
+    agent_id: str,
+    channel_id: str,
+    external_user_id: str,
+    text: str,
+) -> Channel:
+    """主动给某个外部用户发消息，不运行 Agent（通知/定时提醒用）。"""
+    channel = get_channel(db, agent_id, channel_id)
+    if not channel.enabled:
+        raise AppError(ErrorCode.CONFLICT, "渠道已停用", status_code=409)
+    adapter = get_adapter(channel.kind)
+    config = config_service.decrypt(
+        channel.tenant_id,
+        channel.id,
+        channel.config_json,
+        secret_fields=adapter.secret_fields,
+    )
+    await adapter.push(config, external_user_id, text.strip())
+    return channel
+
+
 def create_channel(
     db: Session,
     *,
