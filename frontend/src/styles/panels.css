@@ -334,6 +334,12 @@
 @media (max-width:1100px){
  .workspace-tabs > .ant-tabs-nav .ant-tabs-extra-content{display:none}
 }
+/* 窄屏：藏图标、收紧间距，让页签排成一行而不是掉进「更多」。 */
+@media (max-width:640px){
+ .workspace-tabs > .ant-tabs-nav{padding:0 16px}
+ .workspace-tabs > .ant-tabs-nav .ant-tabs-tab{padding:13px 0;margin-inline-end:12px;font-size:13px}
+ .workspace-tabs > .ant-tabs-nav .workspace-tab-icon{display:none}
+}
 
 /* 搜索命中：标题 + 摘要竖排，保持可读 */
 .search-group{margin-bottom:6px}
@@ -369,5 +375,3 @@
 @media (max-width:640px){
  [data-view="usage"] .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-
-.workspace-pane-toolbar{display:flex;justify-content:flex-end;margin-bottom:12px}

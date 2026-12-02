@@ -185,13 +185,14 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   ];
 
   return <div className="workspace-page">
-    <Tabs className="workspace-tabs" tabBarGutter={4} activeKey={activeTab} onChange={setActiveTab} items={[
+    <Tabs className="workspace-tabs" tabBarGutter={4} activeKey={activeTab} onChange={setActiveTab}
+      tabBarExtraContent={activeTab==="definitions"
+        ? <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
+          onClick={()=>void reload()}/>
+        : undefined}
+      items={[
       {key:"definitions",icon:<Workflow className="workspace-tab-icon" aria-hidden="true"/>,label:t("工作流定义"),
         children:<div className="workspace-tabs-pane">
-        <div className="workspace-pane-toolbar">
-          <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
-            onClick={()=>void reload()}/>
-        </div>
         <Table<WorkflowDefinition> rowKey="id" size="small" columns={definitionColumns}
           dataSource={definitions} loading={loading} pagination={false} scroll={{x:480}}
           rowClassName={(item)=>item.id===selected?"row-selected":""}
