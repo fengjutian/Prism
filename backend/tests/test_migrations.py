@@ -115,3 +115,50 @@ def test_tenant_migration_backfills_existing_rows(tmp_path):
 
     assert agent_tenant == ("default",)
     assert tool_tenant == ("default",)
+
+
+def test_sqlite_upgrade_preserves_existing_knowledge_index(tmp_path):
+    """引入异步索引后，历史文档和分块仍可用，无需重新排队。"""
+    db_path = tmp_path / "pre_index_queue.db"
+    result = _alembic(db_path, "upgrade", "c4e7a1b93d20")
+    assert result.returncode == 0, result.stderr[-2000:]
+
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "INSERT INTO knowledge_bases "
+            "(id, name, description, embedding_model, chunk_count, created_at, tenant_id) "
+            "VALUES ('kb1', 'legacy', '', 'local-hash-v1', 1, CURRENT_TIMESTAMP, 'tenant-a')"
+        )
+        connection.execute(
+            "INSERT INTO knowledge_documents "
+            "(id, knowledge_base_id, name, content, chunk_count, created_at, tenant_id) "
+            "VALUES ('doc1', 'kb1', 'legacy.txt', 'old text', 1, CURRENT_TIMESTAMP, 'tenant-a')"
+        )
+        connection.execute(
+            "INSERT INTO knowledge_chunks "
+            "(id, knowledge_base_id, document_id, seq, text, embedding, created_at, tenant_id) "
+            "VALUES ('chunk1', 'kb1', 'doc1', 0, 'old text', '[1.0]', "
+            "CURRENT_TIMESTAMP, 'tenant-a')"
+        )
+
+    result = _alembic(db_path, "upgrade", "head")
+    assert result.returncode == 0, result.stderr[-2000:]
+
+    with sqlite3.connect(db_path) as connection:
+        document = connection.execute(
+            "SELECT content, chunk_count, tenant_id, index_status, index_error "
+            "FROM knowledge_documents WHERE id = 'doc1'"
+        ).fetchone()
+        chunk = connection.execute(
+            "SELECT document_id, text, embedding, tenant_id "
+            "FROM knowledge_chunks WHERE id = 'chunk1'"
+        ).fetchone()
+        jobs = connection.execute(
+            "SELECT id FROM index_jobs WHERE document_id = 'doc1'"
+        ).fetchall()
+        violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+
+    assert document == ("old text", 1, "tenant-a", "ready", "")
+    assert chunk == ("doc1", "old text", "[1.0]", "tenant-a")
+    assert jobs == []
+    assert violations == []
