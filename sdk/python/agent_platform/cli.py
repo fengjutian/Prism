@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from typing import Any, Callable
 
 from .client import DEFAULT_URL, ApiError, Client
@@ -82,7 +83,61 @@ def build_parser() -> argparse.ArgumentParser:
     rm = secrets.add_parser("rm", help="删除")
     rm.add_argument("secret_id")
 
+    workflow = sub.add_parser("workflow", help="工作流编排").add_subparsers(
+        dest="action", required=True
+    )
+    workflow.add_parser("list", help="列出工作流定义")
+    wf_get = workflow.add_parser("get", help="查看一个定义")
+    wf_get.add_argument("workflow_id")
+    wf_create = workflow.add_parser("create", help="从文件创建定义")
+    wf_create.add_argument("--name", required=True)
+    wf_create.add_argument("--file", required=True, help="DSL 文件（JSON 或 YAML）；- 表示 stdin")
+    wf_create.add_argument("--description")
+    wf_validate = workflow.add_parser("validate", help="只校验，不落库")
+    wf_validate.add_argument("--file", required=True, help="DSL 文件；- 表示 stdin")
+    wf_diagram = workflow.add_parser("diagram", help="输出 mermaid 流程图")
+    wf_diagram.add_argument("workflow_id")
+    wf_run = workflow.add_parser("run", help="运行一次")
+    wf_run.add_argument("workflow_id")
+    wf_run.add_argument("--input", help='输入 JSON 对象，例如 \'{"topic":"周报"}\'')
+    wf_run.add_argument("--file", help="输入 JSON 文件；- 表示 stdin")
+    wf_run.add_argument("--wait", action="store_true", help="等到结束或等审批")
+    wf_run.add_argument("--timeout", type=int, default=120, help="--wait 的超时秒数")
+    wf_executions = workflow.add_parser("executions", help="执行列表")
+    wf_executions.add_argument("--workflow")
+    wf_executions.add_argument("--status")
+    wf_executions.add_argument("--limit", type=int, default=20)
+    wf_status = workflow.add_parser("status", help="执行详情（含每个节点产出）")
+    wf_status.add_argument("execution_id")
+    wf_approve = workflow.add_parser("approve", help="批准或拒绝挂起的审批节点")
+    wf_approve.add_argument("execution_id")
+    wf_approve.add_argument("--reject", action="store_true", help="拒绝而不是批准")
+    wf_approve.add_argument("--reason")
+    wf_approve.add_argument("--token")
+    wf_resume = workflow.add_parser("resume", help="续跑一个未结束的执行")
+    wf_resume.add_argument("execution_id")
+
     return parser
+
+
+def _read_text(path: str) -> str:
+    """`-` 表示 stdin：方便 `cat spec.yaml | agent-platform workflow create ... -`。"""
+    if path == "-":
+        return sys.stdin.read()
+    with open(path, encoding="utf-8") as handle:  # noqa: PTH123 - 用户给的路径
+        return handle.read()
+
+
+def _wait(api: Client, execution_id: str, timeout: int) -> dict[str, Any]:
+    """轮询到终态或等审批。睡眠放在这里而不是每条命令：只有 --wait 才需要等。"""
+    deadline = time.time() + max(0, timeout)
+    while True:
+        item = api.get_workflow_execution(execution_id)
+        if item.get("status") in ("succeeded", "failed", "waiting_approval"):
+            return item
+        if time.time() >= deadline:
+            return item
+        time.sleep(1)
 
 
 def run(
@@ -146,10 +201,72 @@ def run(
             api.delete_secret(args.secret_id)
             out("deleted")
             return 0
+        if args.command == "workflow":
+            return _run_workflow_command(args, api, out)
     except ApiError as err:
         print(str(err), file=sys.stderr)
         return 1
     return 2
+
+
+def _run_workflow_command(
+    args: argparse.Namespace, api: Client, out: Callable[[str], None]
+) -> int:
+    """工作流子命令。拆出来只为一件事：`run()` 已经够长，加十个分支就没人看得懂。"""
+    if args.action == "list":
+        page = api.list_workflows()
+        _table(page.get("items", []), ("id", "name", "version", "updated_at"), out)
+        return 0
+    if args.action == "get":
+        _emit(api.get_workflow(args.workflow_id), out)
+        return 0
+    if args.action == "create":
+        # 原样发文件内容：JSON / YAML 都由服务端解析，校验只有一份实现
+        _emit(
+            api.create_workflow(args.name, _read_text(args.file), description=args.description),
+            out,
+        )
+        return 0
+    if args.action == "validate":
+        result = api.validate_workflow(_read_text(args.file))
+        _emit(result, out)
+        out(f"nodes={result.get('node_count')} edges={result.get('edge_count')}")
+        return 0
+    if args.action == "diagram":
+        out(api.workflow_diagram(args.workflow_id)["mermaid"])
+        return 0
+    if args.action == "run":
+        try:
+            payload = json.loads(_read_text(args.file) if args.file else (args.input or "{}"))
+        except json.JSONDecodeError as err:
+            print(f"输入不是合法 JSON：{err}", file=sys.stderr)
+            return 2
+        started = api.run_workflow(args.workflow_id, payload)
+        item = _wait(api, started["id"], args.timeout) if args.wait else started
+        _emit(item, out)
+        return 0 if item.get("status") != "failed" else 1
+    if args.action == "executions":
+        page = api.list_workflow_executions(
+            workflow_id=args.workflow, status=args.status, limit=args.limit
+        )
+        _table(page.get("items", []), ("id", "status", "step", "created_at"), out)
+        return 0
+    if args.action == "status":
+        _emit(api.get_workflow_execution(args.execution_id), out)
+        return 0
+    if args.action == "approve":
+        _emit(
+            api.approve_workflow_execution(
+                args.execution_id,
+                approved=not args.reject,
+                reason=args.reason,
+                token=args.token,
+            ),
+            out,
+        )
+        return 0
+    _emit(api.resume_workflow_execution(args.execution_id), out)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

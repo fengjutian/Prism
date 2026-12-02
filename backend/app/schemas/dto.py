@@ -273,11 +273,15 @@ class WorkflowExecutionDetailRead(WorkflowExecutionRead):
 
 
 class WorkflowDefinitionCreate(BaseModel):
-    """新建工作流定义：`spec` 是 DSL 对象（nodes / edges / output）。"""
+    """新建工作流定义：`spec` 是 DSL（对象，或 JSON / YAML 文本）。
+
+    允许文本是为了让 CLI 直接 `--file spec.yaml`：解析与校验都只有服务端一份实现，
+    客户端不需要为一个输入格式装 YAML 库。
+    """
 
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
-    spec: dict[str, Any]
+    spec: dict[str, Any] | str
     enabled: bool = True
 
 
@@ -286,7 +290,7 @@ class WorkflowDefinitionUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
-    spec: dict[str, Any] | None = None
+    spec: dict[str, Any] | str | None = None
     enabled: bool | None = None
 
 
@@ -303,9 +307,9 @@ class WorkflowDefinitionRead(BaseModel):
 
 
 class WorkflowSpecValidateRequest(BaseModel):
-    """只校验不落库：编辑器边写边看哪里错。"""
+    """只校验不落库：编辑器边写边看哪里错。`spec` 可以是对象或 JSON / YAML 文本。"""
 
-    spec: dict[str, Any]
+    spec: dict[str, Any] | str
 
 
 class WorkflowSpecValidateRead(BaseModel):

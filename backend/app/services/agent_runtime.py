@@ -365,6 +365,7 @@ class AgentRuntime:
                             reply = event.reply
                     model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
                     _accumulate_usage(state, reply)
+                    state.estimated_tokens += estimate_tokens(state.messages)
 
                 state.recorder.event(
                     "model.response",
@@ -372,6 +373,19 @@ class AgentRuntime:
                     text_chars=len(reply.text),
                     tool_calls=[call.name for call in reply.tool_calls],
                 )
+
+                # 运行预算（保险丝）：与流式路径同一套判断。
+                if self._budget_exhausted(state):
+                    state.recorder.event(
+                        "run.budget_exhausted",
+                        iteration=iteration,
+                        used_tokens=self._budget_used_tokens(state),
+                        limit=settings.max_tokens_per_run,
+                    )
+                    answer = reply.text or "".join(streamed) or budget_exhausted_message(
+                        settings.max_tokens_per_run
+                    )
+                    break
 
                 if not reply.tool_calls:
                     answer = reply.text or "".join(streamed)
@@ -728,7 +742,7 @@ class AgentRuntime:
                 context_breakdown=context_breakdown(state.messages, state.tool_specs),
             )
             with span("model.request", iteration=iteration, model=state.agent.model) as model_span:
-                reply = await provider.generate(
+                reply = await gateway.generate(
                     model=state.agent.model,
                     messages=state.messages,
                     tools=state.tool_specs or None,
@@ -736,12 +750,25 @@ class AgentRuntime:
                 model_span.set_attribute("reply.text_chars", len(reply.text))
                 model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
             _accumulate_usage(state, reply)
+            state.estimated_tokens += estimate_tokens(state.messages)
             state.recorder.event(
                 "model.response",
                 iteration=iteration,
                 text_chars=len(reply.text),
                 tool_calls=[call.name for call in reply.tool_calls],
             )
+
+            # 运行预算（保险丝）：超了就停下工具循环，用当前回答收尾。
+            # 这是**软**上限——不是错误，运行状态仍然算 succeeded。
+            if self._budget_exhausted(state):
+                state.recorder.event(
+                    "run.budget_exhausted",
+                    iteration=iteration,
+                    used_tokens=self._budget_used_tokens(state),
+                    limit=settings.max_tokens_per_run,
+                )
+                answer = reply.text or budget_exhausted_message(settings.max_tokens_per_run)
+                break
 
             if not reply.tool_calls:
                 answer = reply.text
