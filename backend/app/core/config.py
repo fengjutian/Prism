@@ -11,17 +11,30 @@ SYSTEM_PROMPT_MIN_CHARS = 20000
 
 
 class McpServerConfig(BaseModel):
-    """一个 MCP stdio 服务器的启动方式。
+    """一个 MCP 服务器的启动方式。
 
     注意：MCP 服务器**只能**在这里配置（环境变量），不能通过 API 注册。
     否则拥有 write:tools 的管理员就能借「注册工具」执行任意二进制。
     数据库里的 ToolDefinition 只通过 `config.server` 引用这里的名字。
+
+    两种传输：
+
+    - **stdio**（默认）：填 `command`（+ `args` / `env`），客户端起一个子进程；
+    - **streamable-http**：填 `url`（+ `headers`），客户端发 HTTP 请求，
+      不在宿主机上起任何进程。
+
+    两者**至少要有一个**：`command` 与 `url` 都为空是配错了，由服务层拒绝。
     """
 
-    command: str
+    command: str = ""
     args: list[str] = Field(default_factory=list)
     env: dict[str, str] = Field(default_factory=dict)
     timeout_seconds: float = 10.0
+    # streamable-http 传输的地址；非空即走 http
+    url: str = ""
+    # streamable-http 的请求头（鉴权等）。与 `env` 一样属于凭据：
+    # 列表接口只列**名**，不列值。
+    headers: dict[str, str] = Field(default_factory=dict)
 
 
 class ProviderConfig(BaseModel):
@@ -134,6 +147,8 @@ class Settings(BaseSettings):
     # 子进程只拿到内置的系统白名单 + 服务器自己声明的 env，
     # 避免数据库连接串、模型密钥被带进第三方进程。
     mcp_inherit_env: str = ""
+    # streamable-http 传输的单次请求超时（秒）
+    mcp_http_timeout_seconds: float = 30.0
     # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
     # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/plugin-protocol.md。
@@ -296,6 +311,15 @@ class Settings(BaseSettings):
     # 存储后端名：local（默认，行为与抽象化之前逐字节一致）
     # 或启动时注册过的其它实现。协议见 app/services/storage/base.py。
     storage_backend: str = "local"
+    # ---- 远端存储后端（WebDAV）----
+    # URL 与凭据**只来自运维环境变量**，没有任何 API 能写入——与上游连接串、
+    # MCP 的 command 同一信任级别。留空则 WebDAV 后端不可用。
+    storage_webdav_url: str = ""
+    storage_webdav_username: str = ""
+    storage_webdav_password: str = ""
+    # WebDAV 的 materialize 需要一个**宿主机真实路径**（下载、输入挂载都要），
+    # 所以远端对象先落到这个本地缓存目录。空表示用 <artifact_dir>/.webdav-cache。
+    storage_webdav_cache_dir: str = ""
     # ---- 图片工作区中间件 ----
     # 把执行器在工作区产出的图片回灌给模型（仅对支持视觉的模型生效）。
     # 字节只在构造模型请求的那一刻存在，不落库、不进会话历史。
