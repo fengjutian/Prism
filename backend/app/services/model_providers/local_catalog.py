@@ -1,16 +1,17 @@
 """Machine-local configuration shared by the model directory and gateway."""
 
 import json
+import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.secrets import decrypt_value, encrypt_value
 
 LOCAL_PREFIX = "local:"
 
@@ -43,6 +44,20 @@ def _connect():
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     return db
+
+
+def _cipher(*, create: bool = False) -> Fernet:
+    path = database_path().with_suffix(".key")
+    if create and not path.exists():
+        # Writers hold the catalog's SQLite write lock before creating the key.
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+            stream.write(Fernet.generate_key())
+            stream.flush()
+            os.fsync(stream.fileno())
+    try:
+        return Fernet(path.read_bytes())
+    except (OSError, ValueError):
+        raise AppError(ErrorCode.INTERNAL_ERROR, "无法读取本地模型目录的加密密钥", status_code=503) from None
 
 
 def records() -> list[sqlite3.Row]:
@@ -89,7 +104,7 @@ def save_provider(provider_id: str, payload: ProviderInput) -> ProviderRead:
         )""")
         db.execute("BEGIN IMMEDIATE")
         old = db.execute("SELECT * FROM providers WHERE id = ?", (provider_id,)).fetchone()
-        secret = encrypt_value(LOCAL_PREFIX + provider_id, key) if key else (
+        secret = _cipher(create=True).encrypt(key.encode()).decode() if key else (
             old["secret"] if old and old["base_url"] == url else ""
         )
         if old and old["secret"] and old["base_url"] != url and not key:
@@ -104,7 +119,12 @@ def save_provider(provider_id: str, payload: ProviderInput) -> ProviderRead:
 
 
 def provider_key(row: sqlite3.Row) -> str:
-    return decrypt_value(LOCAL_PREFIX + row["id"], row["secret"]) if row["secret"] else ""
+    if not row["secret"]:
+        return ""
+    try:
+        return _cipher().decrypt(row["secret"].encode()).decode()
+    except InvalidToken:
+        raise AppError(ErrorCode.INTERNAL_ERROR, "无法解密模型供应商密钥", status_code=503) from None
 
 
 def model_alias(provider_id: str, model: str) -> str:

@@ -10,6 +10,7 @@ import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
+import {ModelProviders} from "./ModelProviders";
 
 const ROLES=["viewer","developer","admin"] as const;
 type Role=(typeof ROLES)[number];
@@ -179,7 +180,9 @@ export function OrganizationPanel({me,onError,onRestored}:{
       </Card>},
       ...(me?.permissions.includes("write:keys") ? [{
         key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),children:<Card size="small">
-          <ModelDiscoveryPanel onError={onError}/>
+          {me.platform_admin&&me.role==="admin"
+            ? <ModelProviders onError={onError}/>
+            : <ModelDiscoveryPanel onError={onError}/>}
         </Card>,
       }] : []),
       ...(tenant&&me?.permissions.includes("write:agents") ? [{

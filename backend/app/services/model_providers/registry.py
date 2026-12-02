@@ -386,7 +386,7 @@ def get_registry() -> ProviderRegistry:
     """进程级注册表。配置变了会自动重建。"""
     global _registry, _registry_signature
     local_rows = [row for row in records() if row["enabled"]]
-    signature = (_settings_signature(), settings.secrets_key, tuple(tuple(row) for row in local_rows))
+    signature = (_settings_signature(), settings.local_model_catalog_path, tuple(tuple(row) for row in local_rows))
     if _registry is None or _registry_signature != signature:
         configured = build_registry()
         specs = {spec.id: spec for spec in configured.provider_specs()}
