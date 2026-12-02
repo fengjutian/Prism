@@ -137,7 +137,7 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
 
           <Typography.Title level={5} style={{marginTop:18}}>{t("时间序列")}</Typography.Title>
           <List size="small" className="usage-timeline" loading={loading}
-            dataSource={visible}
+            dataSource={visible.some((item)=>item.runs>0) ? visible : []}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有运行记录。")}/>}}
             renderItem={(item)=><List.Item>
               <div className="bar-row">

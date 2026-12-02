@@ -1,29 +1,52 @@
 .workspace .sidebar {
   position: sticky;
   top: 0;
-  width: 224px;
+  width: 216px;
   height: 100vh;
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 12px 12px;
+  gap: 16px;
+  padding: 22px 14px 14px;
   background: var(--surface);
   border-right: 1px solid var(--line);
-  overflow: auto;
+  overflow: hidden;
+  --rail: #172333;
+  --rail-text: #e0e8f3;
+  background: var(--rail);
+  color: var(--rail-text);
 }
 .brand {
   display: flex; align-items: center; gap: 10px;
-  padding-inline: 6px; white-space: nowrap;
+  padding: 0 8px 8px; white-space: nowrap; gap: 12px;
 }
 .brand b {
-  display: grid; place-items: center; width: 33px; height: 33px;
-  border-radius: 9px; background: var(--accent); color: var(--on-accent);
+  display: grid; place-items: center; width: 38px; height: 38px;
+  border-radius: 11px; background: linear-gradient(145deg, #0c8d66, #076b4d); color: var(--on-accent);
+  box-shadow: 0 7px 18px rgba(8,127,91,.2); font-size: 17px;
 }
+.brand strong { font-size: 16px; letter-spacing: -.01em; }
 .workspace-nav { min-width: 0; flex: none; }
+.workspace .sidebar .workspace-nav { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.workspace .sidebar .brand { flex: none; }
+.workspace .sidebar footer { margin-top: auto; border-color: #405064; }
+.workspace .sidebar footer .role-badge,
+.workspace .sidebar .label,
+.workspace .sidebar .agent,
+.workspace .sidebar .agent small,
+.workspace .sidebar .muted { color: var(--rail-text); }
+.workspace .sidebar .ant-menu-item-group-title { color: #a5b6cc; }
+.workspace .sidebar .ant-menu-item { color: var(--rail-text); margin-block: 2px; }
+.workspace .sidebar .ant-menu-item:not(.ant-menu-item-selected):hover,
+.workspace .sidebar .agent:hover { background: #293a50; color: white; }
+.workspace .sidebar .ant-menu-item-selected,
+.workspace .sidebar .agent.active { background: #344c6d; color: white; }
 .workspace-nav .ant-menu { background: transparent; }
-.workspace-nav .ant-menu-item-group-title { padding-block: 6px 2px; padding-inline: 12px; font-size: 12px; }
+.workspace-nav .ant-menu-item-group-title { padding-block: 8px 5px; padding-inline: 12px; font-size: 12px; font-weight: 650; letter-spacing: .06em; }
 .workspace-nav .ant-menu-item { width: 100%; }
+.workspace-nav .ant-menu-item .anticon { font-size: 16px; }
+.workspace-nav .ant-menu-title-content { font-weight: 520; }
+.workspace-nav .ant-menu-item-selected { font-weight: 650; }
 .label {
   color: var(--muted); font-size: 12px; font-weight: 600;
   display: flex; justify-content: space-between; align-items: center;
@@ -53,10 +76,10 @@
 .workspace-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .workspace-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 78px; padding: 14px 24px;
+  min-height: 68px; padding: 14px max(clamp(22px, 3vw, 44px), calc((100% - 1520px) / 2 + 44px));
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
-.workspace-header h1 { margin: 0; font-size: clamp(21px, 2vw, 28px); overflow-wrap: anywhere; flex: 1; }
+.workspace-header h1 { margin: 0; font-size: clamp(24px, 2vw, 31px); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; flex: 1; }
 .boot { display: grid; place-items: center; min-height: 100vh; }
 
 @media (max-width: 1024px) {

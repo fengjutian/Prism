@@ -168,9 +168,11 @@ export function OrganizationPanel({me,onError,onRestored}:{
           loading={loading} pagination={false} scroll={{x:520}}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该租户还没有成员。")}/>}}/>
 
-        {tenant&&me?.permissions.includes("write:agents")&&
-          <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>}
       </Card>
+      {tenant&&me?.permissions.includes("write:agents")&&
+        <Card size="small" className="organization-backup">
+          <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>
+        </Card>}
     </div>
   </div>;
 }

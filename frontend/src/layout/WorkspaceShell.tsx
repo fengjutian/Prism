@@ -84,7 +84,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       styles={{body:{padding:12,display:"flex",flexDirection:"column",gap:18}}}>
       {sidebar}
     </Drawer>
-    <main className="workspace-main">
+    <main className="workspace-main" data-view={view}>
       <header className="workspace-header">
         {compact&&<Button type="text" icon={<MenuOutlined/>} aria-label={t("打开导航")}
           onClick={()=>setDrawerOpen(true)}/>}

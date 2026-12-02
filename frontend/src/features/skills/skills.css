@@ -1,10 +1,10 @@
 .skills-layout {
-  padding: 24px;
+  padding: 30px clamp(22px, 3vw, 44px) 48px;
   margin-inline: auto;
-  max-width: 1000px;
+  max-width: 1280px;
   width: 100%;
   display: grid;
-  gap: 16px;
+  gap: 20px;
   align-content: start;
 }
 .skill-cell { display: flex; flex-direction: column; gap: 2px; }

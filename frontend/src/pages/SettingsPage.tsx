@@ -11,7 +11,7 @@ import {usePreferences} from "../preferences/Preferences";
 export function SettingsPage() {
   const {t,synced}=usePreferences();
   return <div className="workspace-page">
-    <Card size="small" title={t("偏好设置")} style={{maxWidth:720}}>
+    <Card size="small" className="preferences-card">
       <div className="stack">
         <Typography.Paragraph type="secondary">
           {t("语言与主题会保存到服务端，换设备登录也会跟着走。")}

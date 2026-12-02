@@ -3,14 +3,14 @@
   color-scheme: light;
   color: var(--ink);
   background: var(--subtle);
-  --ink: #18252e;
-  --muted: #50626c;
+  --ink: #17221f;
+  --muted: #667873;
   --surface: #fff;
-  --subtle: #f4f6f5;
-  --line: #dce5e2;
-  --accent: #176452;
-  --accent-soft: #e3f1ec;
-  --accent-hover: #104e3f;
+  --subtle: #f3f7f5;
+  --line: #dce5e1;
+  --accent: #087f5b;
+  --accent-soft: #e7f5f0;
+  --accent-hover: #066747;
   --on-accent: #fff;
   --input-line: #a9bdb6;
   --danger: #ad3026;
@@ -20,7 +20,7 @@
   --notice-surface: #eaf4fb;
   --notice-ink: #183e54;
   --notice-line: #bad6e7;
-  --shadow: 0 2px 6px #18252e0a;
+  --shadow: 0 1px 2px rgba(22, 52, 43, .04), 0 10px 30px rgba(22, 52, 43, .06);
 }
 
 :root[data-theme="dark"] {
@@ -46,7 +46,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; font-size: 14px; }
+body { margin: 0; min-height: 100vh; font-size: 15px; background: var(--subtle); }
 button, textarea, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }

@@ -288,7 +288,8 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </div>
           : <Typography.Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Typography.Text>}
 
-        <Typography.Title level={5} style={{marginTop:20}}>{t("已注册")}</Typography.Title>
+      </Card>
+      <Card size="small" className="tools-catalog" title={t("已注册")}>
         <List size="small" loading={loading} dataSource={tools}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")}/>}}
           renderItem={(tool)=><List.Item actions={[

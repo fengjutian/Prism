@@ -180,15 +180,65 @@
 
 /* antd 页面骨架：替代旧的两栏 .panel-layout */
 .workspace-page{
- padding:24px;width:100%;max-width:1240px;margin-inline:auto;
- display:grid;gap:16px;align-content:start;
+ padding:30px clamp(22px,3vw,44px) 48px;width:100%;max-width:1520px;margin-inline:auto;
+ display:grid;gap:20px;align-content:start;
 }
 .workspace-page-split{
- display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start;
+ display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start;
 }
 .workspace-page-split>*{min-width:0}
 .workspace-page .ant-card{min-width:0}
 .workspace-page .ant-card-head-title{font-weight:650}
+
+/* Workspace visual system: quiet depth, clearer hierarchy and denser useful space. */
+.workspace-main{
+ background:
+  radial-gradient(circle at 100% 0, rgba(8,127,91,.045), transparent 32rem),
+  var(--subtle);
+}
+.workspace-page .ant-card,
+.skills-layout .ant-card{
+ border-color:rgba(133,157,149,.22);
+ box-shadow:var(--shadow);
+ overflow:hidden;
+}
+.workspace-page .ant-card-head,
+.skills-layout .ant-card-head{
+ padding-inline:20px;
+ background:color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
+}
+.workspace-page .ant-card-body,
+.skills-layout .ant-card-body{padding:20px}
+.workspace-page .ant-card-small>.ant-card-body,
+.skills-layout .ant-card-small>.ant-card-body{padding:14px 16px 16px}
+.workspace-page .ant-table-wrapper,
+.skills-layout .ant-table-wrapper{border-radius:12px;overflow:hidden}
+.workspace-page .ant-table-thead>tr>th,
+.skills-layout .ant-table-thead>tr>th{
+ font-size:13px;text-transform:none;letter-spacing:.02em;font-weight:700;
+}
+.workspace-page .ant-table-tbody>tr>td,
+.skills-layout .ant-table-tbody>tr>td{border-bottom-color:var(--line)}
+.workspace-page .ant-empty,
+.skills-layout .ant-empty{margin-block:44px}
+.workspace-page .ant-empty-description,
+.skills-layout .ant-empty-description{color:var(--muted);font-size:14px}
+.workspace-page .ant-input,
+.workspace-page .ant-input-affix-wrapper,
+.workspace-page .ant-select-selector,
+.skills-layout .ant-input,
+.skills-layout .ant-input-affix-wrapper,
+.skills-layout .ant-select-selector{border-color:var(--line)!important}
+.workspace-page .ant-btn,
+.skills-layout .ant-btn{box-shadow:none}
+.workspace-page .ant-btn-primary,
+.skills-layout .ant-btn-primary{box-shadow:0 5px 14px rgba(8,127,91,.16)}
+.workspace-page .ant-typography-secondary,
+.skills-layout .ant-typography-secondary{color:var(--muted)}
+
+:root[data-theme="dark"] .workspace-main{
+ background:radial-gradient(circle at 100% 0, rgba(110,231,194,.05), transparent 32rem),var(--subtle);
+}
 .ant-table-row.search-match{background:var(--accent-soft)}
 /* 选中的工作流定义：和搜索命中用同一套高亮，避免再造一种「选中」样式 */
 .ant-table-row.row-selected{background:var(--accent-soft)}
