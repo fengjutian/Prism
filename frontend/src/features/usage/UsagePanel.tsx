@@ -47,6 +47,9 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
   useEffect(()=>{ void reload(); },[reload]);
 
   const maxRuns=Math.max(1,...timeline.map(item=>item.runs));
+  // 金额在接口里是整数微单位（1e-6 币种单位），展示时换成两位小数
+  const currency=overview?.currency ?? "USD";
+  const money=(micros:number,unit:string=currency)=>`${(micros/1_000_000).toFixed(2)} ${unit}`;
   // 一年按天分桶会有三百多行，界面只画最近的一段
   const visible=timeline.length>60 ? timeline.slice(-60) : timeline;
   const dimensionLabel=USAGE_DIMENSIONS.find(item=>item.value===dimension)?.label ?? t("分解");
@@ -65,6 +68,11 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
       </span>},
     {title:t("运行"),dataIndex:"runs",key:"runs",width:80},
     {title:t("工具调用"),dataIndex:"tool_calls",key:"tool_calls",width:100},
+    {title:t("金额"),dataIndex:"cost_micros",key:"cost_micros",width:120,
+      render:(value:number,item:UsageBreakdown)=>
+        value>0
+          ? <span>{money(value,item.currency)}</span>
+          : <Typography.Text type="secondary">{t("未定价")}</Typography.Text>},
     {title:t("错误"),dataIndex:"errors",key:"errors",width:80,
       render:(value:number)=>value
         ? <Typography.Text type="danger">{value}</Typography.Text>
@@ -93,7 +101,7 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
           </Button>
         </div>
         <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
-          {t("口径是运行次数与字符数，不是 token——模型网关目前不解析 usage， 所以这个报表回答不了「花了多少钱」。")}
+          {t("金额只统计 token 已上报、且价格表里有这个模型的运行；覆盖率低于 100% 时，金额是下限而不是全部花费。价格表由 MODEL_PRICES 配置。")}
         </Typography.Paragraph>
       </Card>
 
@@ -107,9 +115,11 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
             <div className="stat"><b>{overview.tool_calls}</b><small>{t("工具调用")}</small></div>
             <div className="stat"><b>{(overview.avg_duration_ms/1000).toFixed(1)}s</b><small>{t("平均耗时")}</small></div>
             <div className="stat"><b>{overview.agents}</b><small>{t("活跃 Agent")}</small></div>
+            <div className="stat"><b>{money(overview.cost_micros)}</b><small>{t("金额")}</small></div>
+            <div className="stat"><b>{Math.round(overview.cost_coverage*100)}%</b><small>{t("计费覆盖")}</small></div>
           </div>
           <Typography.Text type="secondary">
-            {t("输出")} {overview.answer_chars} {t("字符 · 输入")} {overview.prompt_chars} {t("字符 · 覆盖")} {overview.models} {t("个模型 /")} {overview.tools} {t("个工具 · 日配额")} {overview.daily_run_quota || t("不限")} {t("次")}
+            {t("输入 token")} {overview.prompt_tokens} · {t("输出 token")} {overview.completion_tokens} · {t("token 覆盖")} {Math.round(overview.usage_coverage*100)}% · {t("日配额")} {overview.daily_run_quota || t("不限")} {t("次")}
           </Typography.Text>
 
           <Typography.Title level={5} style={{marginTop:18}}>{t("时间序列")}</Typography.Title>

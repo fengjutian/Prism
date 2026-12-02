@@ -15,6 +15,7 @@
 | 子代理 | ✅ 已实现 | [subagents.md](subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | 用量报表 | ✅ 已实现 | [usage-report.md](usage-report.md) | `6da4f8a` |
+| 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](cost-accounting.md) | 见文档 §5 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](artifact-center.md) | `a05a5bf` |
@@ -70,6 +71,7 @@
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/subagents.py`、`tool_gateway.py` |
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge_base/knowledge.py`、`embeddings.py`、`api/knowledge_routes.py`、`frontend/src/features/knowledge/KnowledgePanel.tsx` |
 | 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖率、前端界面 | `services/usage_reporting/usage.py`、`api/usage_routes.py` |
+| 计费与成本 | 运维配置的价格表、运行级成本快照、金额与覆盖率、平台超管跨租户视图 | `services/pricing.py`、`services/costing.py`、`api/usage_routes.py` |
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
 | 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/workspace_search.py`、`api/search_routes.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
@@ -96,8 +98,8 @@
 | 批次 | 功能 | 依赖 | 状态 |
 |---|---|---|---|
 | V0.3 | Sandbox backend：Firecracker（`firecracker.rs` + `guest.rs` 已落地，需 Linux + KVM） | 沙箱运行时 | ✅ 已实现，端到端待真实 KVM 验证 |
-| B4 | 平台超管与计费（跨租户管理员视图、金额口径、`CostRecord`） | 模型价格表 | 未开始 |
-| B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 模型价格表 | 未开始 |
+| B4 | 平台超管与计费（跨租户视图、金额口径、`RunCost`） | 无（价格由运维配置） | ✅ 已实现，见 [cost-accounting.md](cost-accounting.md) |
+| B5 | 用量报表的**金额**口径（token 口径与覆盖率已落地） | 无（价格表可配置） | ✅ 已实现 |
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |

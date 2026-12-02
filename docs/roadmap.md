@@ -57,13 +57,15 @@
 ## V0.4 Enterprise
 - ⏳ OIDC、组织与多租户、RBAC/ABAC
   （已落地：API Key + OIDC/JWT 认证、三角色 RBAC、数据层多租户隔离、
-  租户生命周期与成员关系；平台级超管与计费仍未实现）
+  租户生命周期与成员关系；**平台超管视图已落地**，见
+  [features/cost-accounting.md](features/cost-accounting.md)）
 - ✅ SQLite 为主数据库：默认部署使用 SQLite，新功能优先验证 SQLite 上的数据迁移与回归，CI 以 SQLite 为主。
 - PostgreSQL 保留语法与迁移兼容，真实 PostgreSQL 回归列为后续可选验证。
 - ✅ Redis 已支持作为可选限流后端。
 - Temporal
-- 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改；
-  用量报表与 xlsx 导出已落地并含 token 口径，但还没有金额换算——缺模型价格表）
+- ✅ 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改；
+  用量报表与 xlsx 导出已落地，**金额口径也已落地**：价格表 + 运行级 `RunCost`
+  快照 + 覆盖率，见 [features/cost-accounting.md](features/cost-accounting.md)）
 - OpenTelemetry（已落地：链路、3 个指标、日志 trace 关联；默认关闭）
 
 ## V1.0 Platform

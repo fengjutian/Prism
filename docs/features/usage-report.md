@@ -1,7 +1,8 @@
 # 用量报表
 
 > 对标：Octop 的 `api/common/usage_xlsx.py` + `api/routers/usage`（用量统计 / 导出 xlsx）
-> 状态：**已实现（运行次数与字符数口径，不含 token 与金额）**
+> 状态：**已实现**（运行次数与字符数口径 + token 口径 + 覆盖率；金额口径见
+> [cost-accounting.md](cost-accounting.md)）
 
 ## 1. 要解决什么
 
@@ -17,12 +18,14 @@
 |---|---|---|
 | 运行次数 / 成功 / 失败 | `runs` 表 | 窗口内落库的运行记录 |
 | 工具调用 | `runs.tool_calls` 或 `tool_invocations` | 按维度取其一，见下 |
-| 输入 / 输出字符 | `runs.prompt_chars` / `answer_chars` | **不是 token** |
+| 输入 / 输出字符 | `runs.prompt_chars` / `answer_chars` | 字符数，**不是 token** |
 | 平均耗时 | `finished_at - started_at` | 只统计有结束时间的运行 |
+| 输入 / 输出 token | `runs.prompt_tokens` / `completion_tokens` | 模型上报才计入；配 `runs_with_usage` / `usage_coverage` |
+| 金额 | `run_costs` 快照 | 见 [cost-accounting.md](cost-accounting.md) |
 
-**没有 token 计数**：模型网关目前不解析响应里的 `usage`，所以这个报表只能回答
-「用得多不多」，回答不了「花了多少钱」。要接真实计费，得先让网关记录
-prompt/completion tokens，再把字符数换成 token 数——接口形状不用变。
+**token 是「有覆盖范围」的口径**：模型没上报 usage 时字段是 `None`（不是 0），
+报表用 `usage_coverage = runs_with_usage / runs` 告诉读的人「合计是下界」。
+金额口径同理，覆盖率分母是「已上报 token 的运行」。
 
 ## 3. 为什么在 Python 里聚合
 
@@ -56,6 +59,11 @@ prompt/completion tokens，再把字符数换成 token 数——接口形状不�
 | GET | `/usage/overview?days=30` | 总量指标 + 活跃维度数 + 日配额 |
 | GET | `/usage/timeline?days=30&bucket=day` | 时间桶序列，空桶补零 |
 | GET | `/usage/breakdown?days=30&dimension=agent` | 维度分解，按用量降序 |
+| GET | `/usage/export?days=30&bucket=day` | 导出 XLSX（含 token 与金额列） |
+| GET | `/usage/platform?days=30` | **平台超管**：跨租户聚合，见 cost-accounting.md |
+
+所有响应都带 `prompt_tokens` / `completion_tokens` / `usage_coverage`，
+以及 `cost_micros` / `cost_coverage` / `currency`。
 
 `bucket` 取 `day` / `week` / `month`，`dimension` 取 `agent` / `model` / `tool`，
 非法值返回 422。`days` 取值 1..366。
@@ -88,8 +96,6 @@ prompt/completion tokens，再把字符数换成 token 数——接口形状不�
 
 ## 9. 明确不做
 
-- 不做 token 计数（网关不解析 `usage`）；
-- 不做金额与单价换算（没有模型价格表）；
-- 不做 xlsx 导出（Octop 有；先要能在界面看懂，再谈导出）；
 - 不做实时推送（报表是打开时算的，不是订阅式的）；
-- 不做跨租户汇总（报表只看本租户）。
+- 不做跨租户汇总的常规入口（只有平台超管的 `/usage/platform` 能跨租户）；
+- 不内置价格（价格表由 `MODEL_PRICES` 注入，见 cost-accounting.md）。

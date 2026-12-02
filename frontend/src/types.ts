@@ -157,6 +157,11 @@ export interface UsageOverview {
  tool_calls:number; prompt_chars:number; answer_chars:number; errors:number;
  avg_duration_ms:number; agents:number; models:number; tools:number;
  daily_run_quota:number;
+ // token 口径：只有模型上报过 usage 的运行才计入
+ prompt_tokens:number; completion_tokens:number;
+ runs_with_usage:number; usage_coverage:number;
+ // 金额口径（微单位，1e-6 币种单位）：token 已上报且价格表命中的运行才计入
+ cost_micros:number; runs_with_cost:number; cost_coverage:number; currency:string;
 }
 
 /** 用量报表：时间桶上的一格。 */
@@ -164,6 +169,9 @@ export interface UsageBucket {
  key:string; runs:number; succeeded:number; failed:number; running:number;
  tool_calls:number; prompt_chars:number; answer_chars:number; errors:number;
  avg_duration_ms:number;
+ prompt_tokens:number; completion_tokens:number;
+ runs_with_usage:number; usage_coverage:number;
+ cost_micros:number; runs_with_cost:number; cost_coverage:number; currency:string;
 }
 
 /** 用量报表：维度分解上的一项（label 是给人看的名字）。 */

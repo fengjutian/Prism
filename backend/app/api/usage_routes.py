@@ -128,7 +128,10 @@ def export_usage(
 ):
     """导出当前租户的用量时间序列。"""
     return Response(
-        build_usage_xlsx(_timeline(db, days=days, bucket=bucket)),
+        build_usage_xlsx(
+            _timeline(db, days=days, bucket=bucket),
+            currency=settings.model_price_currency,
+        ),
         media_type=XLSX_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="usage-{bucket}-{days}d.xlsx"'},
     )
