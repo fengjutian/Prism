@@ -18,7 +18,7 @@ import asyncio
 import pytest
 
 from app.services.knowledge_base import index_jobs
-from app.services.knowledge_base.index_worker import drain_index_jobs
+from app.services.knowledge_base.index_worker import drain_index_jobs, index_worker_loop
 from app.services.knowledge_base.ocr import OcrProvider
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
@@ -138,6 +138,37 @@ def test_pending_job_survives_in_the_database(client):
         f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
     ).json()
     assert refreshed["index_status"] == "ready"
+
+
+def test_worker_startup_recovers_interrupted_job(client):
+    from app.db.session import SessionLocal
+    from app.models.entities import IndexJob, now_utc
+
+    base = _create_base(client)
+    upload = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
+    assert upload.status_code == 201, upload.text
+    jobs_url = f"/api/v1/knowledge-bases/{base['id']}/index-jobs"
+    job_id = client.get(jobs_url).json()["items"][0]["id"]
+    with SessionLocal() as db:
+        job = db.get(IndexJob, job_id)
+        job.status = "running"
+        job.started_at = now_utc()
+        job.attempts = 1
+        db.commit()
+
+    async def run_first_tick():
+        task = asyncio.create_task(index_worker_loop())
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_first_tick())
+
+    result = client.get(jobs_url).json()["items"][0]
+    assert result["status"] == "succeeded"
+    assert result["attempts"] == 2
+    assert result["chunk_count"] >= 1
 
 
 def test_already_claimed_job_is_skipped(client):

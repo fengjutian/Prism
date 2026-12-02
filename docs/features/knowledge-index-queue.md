@@ -60,8 +60,7 @@ backend/app/models/entities.py:129   KnowledgeDocument.index_error
 | `source_path` | 原件的暂存文件名（纯文本导入为空） |
 | `error` | 失败原因 |
 
-任务在**库里**而不是内存里，所以进程重启后没做完的任务还在，
-下一轮轮询接着做（`backend/app/services/knowledge_base/index_worker.py:153` `drain_index_jobs`）。
+任务持久化在数据库中。worker 启动时将中断的 `running` 任务恢复为 `pending`，保留尝试次数和暂存原件，再由轮询处理。
 
 ### ③ 队列只覆盖慢路径
 
@@ -146,8 +145,7 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 
 进程内轮询（`index_worker.py:177` `index_worker_loop`），
 由 lifespan 启停（`backend/app/main.py:79`），
-和 cron 调度一个模式：**单实例够用，多实例部署会重复处理同一个任务**。
-这一点在文档里明说，不假装支持。
+每个数据库只启用一个索引 worker。多实例部署时，其余实例设 `KNOWLEDGE_INDEX_ENABLED=false`，避免启动恢复重新排队仍在执行的任务。
 
 跨租户：worker 是全局的，所以查任务时显式
 `execution_options(include_all_tenants=True)`，处理每个任务前 `set_tenant` 切到该任务的租户

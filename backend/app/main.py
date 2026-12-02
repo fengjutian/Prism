@@ -95,7 +95,7 @@ async def lifespan(app: FastAPI):
         scheduler_task = asyncio.create_task(scheduler_loop())
 
     # 知识库索引 worker：处理文件上传后排队的解析/OCR/切块任务。
-    # 同样是进程内轮询——多实例会重复处理同一个任务。
+    # 每个数据库只启用一个索引 worker，以便启动时恢复中断的任务。
     index_task: asyncio.Task | None = None
     if settings.knowledge_index_enabled:
         index_task = asyncio.create_task(index_worker_loop())

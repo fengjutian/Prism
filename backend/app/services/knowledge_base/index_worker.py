@@ -17,8 +17,7 @@ pending ──► running ──► succeeded   文档 index_status = ready
 3. **任务用原子 UPDATE 认领。** 把 status 从 pending 改成 running 的那一步
    只有一个 worker 能成功——否则两边都会写一遍块，
    而 `knowledge_base.chunk_count` 会被加成两倍。
-4. **进程内轮询，和 cron 调度一个模式。** 单实例够用；多实例部署会重复
-   处理同一个任务——这一点在文档里明说，不假装支持。
+4. **每个数据库只运行一个索引 worker。** 启动时将上次进程中断的任务重新排队。
 """
 
 from __future__ import annotations
@@ -193,8 +192,19 @@ async def index_worker_loop() -> None:
         "knowledge index worker started",
         extra={"fields": {"tick_seconds": settings.knowledge_index_tick_seconds}},
     )
+    recovered = False
     while True:
         try:
+            if not recovered:
+                # 启动时独占该队列，running 只能来自上一次中断的进程。
+                with SessionLocal() as db:
+                    db.execute(
+                        update(IndexJob)
+                        .where(IndexJob.status == JOB_RUNNING)
+                        .values(status=JOB_PENDING, started_at=None)
+                    )
+                    db.commit()
+                recovered = True
             await drain_index_jobs()
             with SessionLocal() as db:
                 cleanup_orphan_sources(db)
