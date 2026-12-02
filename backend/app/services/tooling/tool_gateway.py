@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
-from app.models.entities import Agent, ToolApproval, ToolInvocation, now_utc
+from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
 from app.services.approvals import APPROVAL_PENDING
 from app.services.artifacts import ArtifactStore
 from app.services.audit import AuditService, agent_actor
@@ -33,6 +33,7 @@ from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.policy import PolicyEngine
 from app.services.secrets import resolve_arguments as resolve_secret_arguments
 from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
+from app.services.teams import member_agent_ids as team_member_ids
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
@@ -149,6 +150,21 @@ class ToolGateway:
                     status_code=403,
                     details={"reason": decision.reason},
                 )
+            # 团队会话里的派发只能落在成员上。写在授权阶段而不是执行阶段：
+            # 模型完全可以生成一个不在团队里的 agent_id，必须在派生运行之前拒掉，
+            # 而且「不可授权」应该表现为 denied，而不是执行失败。
+            if tool_name == SPAWN_TOOL_NAME and conversation_id:
+                conversation = self._db.get(Conversation, conversation_id)
+                if conversation is not None and conversation.team_id:
+                    allowed = team_member_ids(self._db, conversation.team_id)
+                    target = str(arguments.get("agent_id") or "")
+                    if target not in allowed:
+                        raise AppError(
+                            ErrorCode.POLICY_DENIED,
+                            "只能把任务派给团队成员",
+                            status_code=403,
+                            details={"agent_id": target},
+                        )
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 

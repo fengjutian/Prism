@@ -1,0 +1,262 @@
+"""多 Agent 协作：团队 CRUD、成员清单注入、派发边界（V0.4）。
+
+核心不变量：
+
+1. **团队不改 Agent 配置**：成员改提示词，下次派发立即生效；
+2. **成员清单进系统提示词**：协调者要知道「谁擅长什么」；
+3. **派发边界在网关强制**：提示词只是建议，模型生成的任意 agent_id 都要被拦。
+"""
+
+from __future__ import annotations
+
+from app.services import agent_runtime as agent_runtime_module
+from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
+
+SPAWN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "agent_id": {"type": "string"},
+        "task": {"type": "string"},
+    },
+    "required": ["agent_id", "task"],
+    "additionalProperties": False,
+}
+
+
+class ScriptedProvider:
+    def __init__(self, replies: list[ModelReply]) -> None:
+        self._replies = list(replies)
+        self.calls: list[list[dict]] = []
+
+    async def generate(self, *, model, messages, tools=None):
+        self.calls.append(list(messages))
+        if not self._replies:
+            return ModelReply(text="（脚本用完了）")
+        return self._replies.pop(0)
+
+    async def stream(self, *, model, messages, tools=None):
+        yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+
+def _use(monkeypatch, provider) -> None:
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+
+def _agent(client, name: str) -> dict:
+    response = client.post("/api/v1/agents", json={"name": name, "model": "gpt-4o-mini"})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _members(*pairs: tuple[dict, str]) -> list[dict]:
+    return [
+        {"agent_id": agent["id"], "role": role, "description": f"{agent['name']} 的说明"}
+        for agent, role in pairs
+    ]
+
+
+def _team(client, supervisor: dict, members: list[dict], name: str = "交付团队"):
+    return client.post(
+        "/api/v1/teams",
+        json={
+            "name": name,
+            "description": "负责把需求拆开",
+            "supervisor_agent_id": supervisor["id"],
+            "members": members,
+        },
+    )
+
+
+def _register_spawn_tool(client) -> None:
+    response = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "spawn_subagent",
+            "description": "把子任务交给团队成员",
+            "input_schema": SPAWN_SCHEMA,
+        },
+    )
+    assert response.status_code == 201, response.text
+
+
+def _allow_spawn(client, agent_id: str) -> None:
+    response = client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent_id, "tool_name": "spawn_subagent", "effect": "allow"},
+    )
+    assert response.status_code == 201, response.text
+
+
+def _delegate(agent_id: str, task: str = "写一首诗", call_id: str = "call_1") -> ModelReply:
+    return ModelReply(
+        text="",
+        tool_calls=(
+            ToolCall(id=call_id, name="spawn_subagent", arguments={"agent_id": agent_id, "task": task}),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# CRUD
+# ---------------------------------------------------------------------------
+
+
+def test_create_and_read_a_team(client, agent):
+    writer = _agent(client, "写手")
+    reviewer = _agent(client, "审稿")
+
+    response = _team(client, agent, _members((writer, "写"), (reviewer, "审")))
+    assert response.status_code == 201, response.text
+    body = response.json()
+
+    assert body["supervisor_name"] == agent["name"]
+    assert [item["name"] for item in body["members"]] == ["写手", "审稿"]
+    assert body["members"][0]["role"] == "写"
+
+    listed = client.get("/api/v1/teams").json()
+    assert [item["id"] for item in listed] == [body["id"]]
+
+
+def test_team_name_is_unique_per_tenant(client, agent):
+    writer = _agent(client, "写手")
+    assert _team(client, agent, _members((writer, "写"))).status_code == 201
+    duplicate = _team(client, agent, _members((writer, "写")), name="交付团队")
+    assert duplicate.status_code == 409
+
+
+def test_validation_rejects_bad_members(client, agent):
+    writer = _agent(client, "写手")
+
+    # 协调者不能同时是成员
+    assert _team(client, agent, _members((agent, "写"))).status_code == 422
+    # 成员不能重复
+    duplicate = _members((writer, "写")) * 2
+    assert _team(client, agent, duplicate).status_code == 422
+    # 成员必须真实存在
+    missing = [{"agent_id": "no-such-agent", "role": "", "description": ""}]
+    assert _team(client, agent, missing).status_code == 422
+    # 空成员被 schema 拦住
+    assert _team(client, agent, []).status_code == 422
+
+
+def test_update_replaces_members(client, agent):
+    writer = _agent(client, "写手")
+    reviewer = _agent(client, "审稿")
+    team = _team(client, agent, _members((writer, "写"))).json()
+
+    response = client.patch(
+        f"/api/v1/teams/{team['id']}",
+        json={"name": "新名字", "members": _members((reviewer, "审"))},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["name"] == "新名字"
+    assert [item["name"] for item in body["members"]] == ["审稿"]
+
+
+def test_delete_team_keeps_conversations_but_unbinds_them(client, agent, monkeypatch):
+    _use(monkeypatch, ScriptedProvider([ModelReply(text="好的")]))
+    writer = _agent(client, "写手")
+    team = _team(client, agent, _members((writer, "写"))).json()
+
+    run = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "开始"}).json()
+    conversation_id = run["user_message"]["conversation_id"]
+
+    assert client.delete(f"/api/v1/teams/{team['id']}").status_code == 204
+    assert client.get(f"/api/v1/teams/{team['id']}").status_code == 404
+
+    conversation = client.get(f"/api/v1/conversations/{conversation_id}").json()
+    assert conversation["team_id"] is None
+
+
+def test_team_is_tenant_scoped(client, agent, tenant_key):
+    writer = _agent(client, "写手")
+    team = _team(client, agent, _members((writer, "写"))).json()
+    other = tenant_key("tenant-b")
+    response = client.get(
+        f"/api/v1/teams/{team['id']}", headers={"Authorization": f"Bearer {other}"}
+    )
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# 运行时
+# ---------------------------------------------------------------------------
+
+
+def test_team_run_injects_member_list_into_system_prompt(client, agent, monkeypatch):
+    provider = ScriptedProvider([ModelReply(text="分工完成")])
+    _use(monkeypatch, provider)
+    writer = _agent(client, "写手")
+    reviewer = _agent(client, "审稿")
+    team = _team(client, agent, _members((writer, "写"), (reviewer, "审"))).json()
+
+    response = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "写一篇"})
+    assert response.status_code == 200, response.text
+
+    system = provider.calls[0][0]["content"]
+    assert "写手" in system and "审稿" in system
+    assert writer["id"] in system
+    assert "spawn_subagent" in system
+
+    conversation_id = response.json()["user_message"]["conversation_id"]
+    assert client.get(f"/api/v1/conversations/{conversation_id}").json()["team_id"] == team["id"]
+
+
+def test_team_run_records_team_id_on_run_started(client, agent, monkeypatch):
+    _use(monkeypatch, ScriptedProvider([ModelReply(text="ok")]))
+    writer = _agent(client, "写手")
+    team = _team(client, agent, _members((writer, "写"))).json()
+
+    run = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "hi"}).json()
+    events = client.get(f"/api/v1/runs/{run['run_id']}/events").json()["items"]
+    started = next(item for item in events if item["type"] == "run.started")
+    assert started["payload"]["team_id"] == team["id"]
+
+
+def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
+    writer = _agent(client, "写手")
+    provider = ScriptedProvider(
+        [
+            _delegate(writer["id"]),
+            ModelReply(text="诗写好了"),  # 子运行（写手）
+            ModelReply(text="已完成"),  # 主运行收尾
+        ]
+    )
+    _use(monkeypatch, provider)
+    team = _team(client, agent, _members((writer, "写"))).json()
+    _register_spawn_tool(client)
+    _allow_spawn(client, agent["id"])
+
+    response = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "写诗"})
+    assert response.status_code == 200, response.text
+
+    run_id = response.json()["run_id"]
+    invocations = client.get(
+        "/api/v1/tool-invocations", params={"run_id": run_id, "tool_name": "spawn_subagent"}
+    ).json()
+    record = invocations["items"][0]
+    assert record["status"] == "succeeded"
+    assert record["result"]["agent_id"] == writer["id"]
+
+
+def test_delegation_outside_the_team_is_denied(client, agent, monkeypatch):
+    writer = _agent(client, "写手")
+    outsider = _agent(client, "外部 Agent")
+    provider = ScriptedProvider([_delegate(outsider["id"]), ModelReply(text="换个人做")])
+    _use(monkeypatch, provider)
+    team = _team(client, agent, _members((writer, "写"))).json()
+    _register_spawn_tool(client)
+    _allow_spawn(client, agent["id"])
+
+    response = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "写诗"})
+    assert response.status_code == 200, response.text
+
+    run_id = response.json()["run_id"]
+    invocations = client.get(
+        "/api/v1/tool-invocations", params={"run_id": run_id, "tool_name": "spawn_subagent"}
+    ).json()
+    record = invocations["items"][0]
+    assert record["status"] == "denied"
+    assert record["error_code"] == "policy_denied"
+    assert "成员" in record["error_message"]

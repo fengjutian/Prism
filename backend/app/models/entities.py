@@ -151,12 +151,60 @@ class Conversation(TenantScoped):
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary_message_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 团队会话（V0.4）：非空表示这个会话由某个团队协调，运行时注入成员清单，
+    # 且 spawn_subagent 只能派给该团队成员。
+    team_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     agent: Mapped[Agent] = relationship(back_populates="conversations")
     messages: Mapped[list["Message"]] = relationship(
         back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
     )
+
+class Team(TenantScoped):
+    """多 Agent 协作的「团队」（V0.4）。
+
+    一个团队 = 一个协调者 Agent（supervisor）+ 若干成员 Agent。
+    它**不复制 Agent 配置**，只记录「谁可以派给谁」与每个成员的角色说明——
+    成员改了自己的提示词，团队下一次派发自然生效。
+
+    为什么不做成「独立的工作流引擎」：现有子代理已经能派生完整子运行，
+    团队只需要补两件事——**成员边界**与**给协调者的成员清单**。
+    """
+
+    __tablename__ = "teams"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_teams_tenant_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    # 协调者：团队会话就是和它对话，它通过 spawn_subagent 派活
+    supervisor_agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class TeamMember(TenantScoped):
+    """团队成员：一个 Agent + 一句「它擅长什么」。
+
+    角色说明会进协调者的系统提示词——没有它，协调者只能看到一堆 Agent 名字，
+    派活全靠猜。
+    """
+
+    __tablename__ = "team_members"
+    __table_args__ = (UniqueConstraint("team_id", "agent_id", name="uq_team_members_agent"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    team_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(120), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
 
 class KnowledgeBase(TenantScoped):
     """知识库：一组文档，按各自的分块做检索。"""

@@ -27,6 +27,7 @@ from app.api.search_routes import router as search_router
 from app.api.secret_routes import router as secret_router
 from app.api.skill_routes import router as skill_router
 from app.api.slash_routes import router as slash_router
+from app.api.team_routes import router as team_router
 from app.api.tenant_routes import router as tenant_router
 from app.api.tool_routes import router as tool_router
 from app.api.usage_routes import router as usage_router
@@ -138,6 +139,7 @@ app.include_router(skill_router)
 app.include_router(agent_version_router)
 app.include_router(agent_release_router)
 app.include_router(secret_router)
+app.include_router(team_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
 app.include_router(cron_router)

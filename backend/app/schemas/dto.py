@@ -190,6 +190,53 @@ class SecretRead(BaseModel):
     updated_at: UtcDatetime
 
 
+class TeamMemberWrite(BaseModel):
+    """团队成员：一个 Agent + 它擅长什么。"""
+
+    agent_id: str = Field(min_length=1, max_length=36)
+    role: str = Field(default="", max_length=120)
+    description: str = Field(default="", max_length=2000)
+
+
+class TeamCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    supervisor_agent_id: str = Field(min_length=1, max_length=36)
+    members: list[TeamMemberWrite] = Field(min_length=1, max_length=8)
+
+
+class TeamUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    supervisor_agent_id: str | None = Field(default=None, min_length=1, max_length=36)
+    members: list[TeamMemberWrite] | None = Field(default=None, min_length=1, max_length=8)
+
+
+class TeamMemberRead(BaseModel):
+    agent_id: str
+    name: str
+    role: str
+    description: str
+
+
+class TeamRead(BaseModel):
+    id: str
+    name: str
+    description: str
+    supervisor_agent_id: str
+    supervisor_name: str
+    members: list[TeamMemberRead]
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class TeamRun(BaseModel):
+    """向团队协调者发一条消息。不给 conversation_id 时新建团队会话。"""
+
+    message: str = Field(min_length=1, max_length=20000)
+    conversation_id: str | None = Field(default=None, max_length=36)
+
+
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）
@@ -243,6 +290,8 @@ class ConversationRead(BaseModel):
     agent_id: str
     title: str
     mode: str
+    # 团队会话：非空表示这个会话由某个团队协调（见 docs/features/team-collaboration.md）
+    team_id: str | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

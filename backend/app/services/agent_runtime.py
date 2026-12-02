@@ -21,6 +21,7 @@ from app.models.entities import (
     AgentRelease,
     Conversation,
     Message,
+    Team,
     Run,
     ToolApproval,
     ToolInvocation,
@@ -62,6 +63,7 @@ from app.services.runs import (
 )
 from app.services.skills import compose_system_prompt_parts
 from app.services.summarizer import summarize_history
+from app.services.teams import context_block as team_context_block
 from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
@@ -410,6 +412,15 @@ class AgentRuntime:
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
 
+        # 团队会话：把成员清单注入系统提示词。边界（只能派给成员）不在这里，
+        # 在网关里强制——提示词只是建议。
+        team = db.get(Team, conversation.team_id) if conversation.team_id else None
+        team_chars = 0
+        if team is not None:
+            block = team_context_block(db, team)
+            system_prompt = f"{system_prompt}\n\n{block}".strip()
+            team_chars = len(block)
+
         # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
         memory_chars = 0
         if settings.memory_enabled:
@@ -435,6 +446,8 @@ class AgentRuntime:
             "skills": skills_chars,
             "mode": len(hint) if hint else 0,
             "memory": memory_chars,
+            # 团队清单也占 system 预算；不单列分项，但要让它可解释
+            "team": team_chars,
         }
         user_created_at = now_utc()
         user_message = Message(
@@ -543,6 +556,7 @@ class AgentRuntime:
             skills=applied_skills,
             mode=resolved_mode,
             release_id=effective.release_id,
+            team_id=team.id if team is not None else None,
             context=self._context_breakdown(state).to_dict(),
         )
         return state
