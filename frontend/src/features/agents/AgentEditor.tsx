@@ -4,6 +4,7 @@ import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
+import {AgentAvatar} from "../../shared/ui/AgentAvatar";
 import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 
@@ -45,6 +46,9 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       : draft.skill_names.filter((item)=>item!==name)});
   }
   const [saving,setSaving]=useState(false);
+  const [avatarBusy,setAvatarBusy]=useState(false);
+  const [avatarSha,setAvatarSha]=useState<string|null>(agent?.avatar_sha256 ?? null);
+  useEffect(()=>{ setAvatarSha(agent?.avatar_sha256 ?? null); },[agent?.id,agent?.avatar_sha256]);
   const [models,setModels]=useState<string[]>([]);
   const [loadingModels,setLoadingModels]=useState(false);
   const [modelDirectoryFailed,setModelDirectoryFailed]=useState(false);
@@ -103,6 +107,31 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     } finally {
       setLoadingModels(false);
     }
+  }
+
+  /** 头像上传/删除：走独立接口，成功后同步本地预览与父列表。 */
+  async function uploadAvatar(file:File) {
+    if(!agent) return;
+    setAvatarBusy(true);
+    try {
+      const saved=await api.uploadAgentAvatar(agent.id,file);
+      setAvatarSha(saved.avatar_sha256 ?? null);
+      message.success(t("头像已更新。"));
+      onSaved(saved);
+    } catch(error) { onError(error); }
+    finally { setAvatarBusy(false); }
+  }
+
+  async function removeAvatar() {
+    if(!agent) return;
+    setAvatarBusy(true);
+    try {
+      await api.deleteAgentAvatar(agent.id);
+      setAvatarSha(null);
+      message.success(t("头像已移除。"));
+      onSaved({...agent,avatar_sha256:null,avatar_content_type:null,avatar_updated_at:null});
+    } catch(error) { onError(error); }
+    finally { setAvatarBusy(false); }
   }
 
   async function save() {
@@ -237,6 +266,22 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       <Button type="primary" loading={saving} onClick={()=>void save()}>{t("保存")}</Button>
     </Space>}>
     <div className="ui-dialog-form">
+      {agent && <Field label={t("头像")}
+        extra={<small className="muted">{t("PNG / JPEG / WebP，不超过 256 KB")}</small>}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <AgentAvatar agent={{id:agent.id,avatar_sha256:avatarSha}} size={56} shape="square"/>
+          <input type="file" accept="image/png,image/jpeg,image/webp"
+            aria-label={t("上传头像")} disabled={avatarBusy}
+            onChange={(event)=>{
+              const file=event.target.files?.[0];
+              event.target.value="";
+              if(file) void uploadAvatar(file);
+            }}/>
+          {avatarSha && <Button disabled={avatarBusy} onClick={()=>void removeAvatar()}>
+            {t("移除")}
+          </Button>}
+        </div>
+      </Field>}
       <Field label={t("名称")} error={formError||undefined}>
         <Input maxLength={120} placeholder="my-agent" value={draft.name}
           onChange={(event)=>updateDraft({name:event.target.value})}/>
