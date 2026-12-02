@@ -41,6 +41,15 @@ DEFAULT_TIMEOUT_SECONDS = 10.0
 # 错误信息里回显插件自己的报错，最多这么多字符
 MAX_ERROR_CHARS = 400
 
+# 前端渲染宿主支持的内置渲染器。**白名单式**：插件只能声明这几种之一，
+# 不能自带前端代码——那需要 iframe + sandbox，而本项目前端还没有那套设施
+# （见 docs/features/plugin-protocol.md §「UI 渲染宿主」）。
+#
+# 只用 antd + 原生标签能画出来的东西，不引新的前端依赖：
+# json（默认）/ table（表格）/ keyvalue（键值表）/ text（纯文本）。
+PLUGIN_RENDERERS = ("json", "table", "keyvalue", "text")
+DEFAULT_RENDERER = "json"
+
 
 @dataclass(frozen=True)
 class PluginSpec:
@@ -56,6 +65,7 @@ class PluginSpec:
     requires_approval: bool
     command: list[str]
     directory: Path
+    renderer: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """给前端看的描述。不含命令行——那是运维配置，不必暴露给界面。"""
@@ -68,6 +78,7 @@ class PluginSpec:
             "timeout_seconds": self.timeout_seconds,
             "read_only": self.read_only,
             "requires_approval": self.requires_approval,
+            "ui": {"renderer": self.renderer} if self.renderer else {},
         }
 
 
@@ -125,6 +136,8 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
     ):
         raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 command 必须是非空字符串数组")
 
+    renderer = _read_renderer(data.get("ui"))
+
     return PluginSpec(
         name=name,
         description=description,
@@ -136,7 +149,32 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
         requires_approval=bool(data.get("requires_approval") or False),
         command=[part.strip() for part in command],
         directory=directory,
+        renderer=renderer,
     )
+
+
+def _read_renderer(ui: Any) -> str:
+    """读清单里的 ``ui.renderer``，返回白名单内的渲染器名。
+
+    写错的渲染器名**不废掉整个插件**——渲染器是展示层的事，
+    工具能执行比画得好看重要。降级成默认渲染器并记一条日志，
+    前端就会按 JSON 展示结果。
+    """
+    if ui is None:
+        return ""
+    if not isinstance(ui, dict):
+        logger.warning("插件清单的 ui 必须是对象，已忽略")
+        return ""
+    renderer = str(ui.get("renderer") or "").strip()
+    if not renderer:
+        return ""
+    if renderer not in PLUGIN_RENDERERS:
+        logger.warning(
+            "插件声明了未知的 ui.renderer，已降级为默认渲染器",
+            extra={"fields": {"renderer": renderer, "supported": list(PLUGIN_RENDERERS)}},
+        )
+        return ""
+    return renderer
 
 
 def _load_manifest(directory: Path) -> PluginSpec | None:
@@ -163,6 +201,16 @@ def _load_manifest(directory: Path) -> PluginSpec | None:
     except AppError as exc:
         logger.warning("plugin manifest rejected: %s (%s)", manifest_path, exc.message)
         return None
+
+
+def load_plugin_spec(directory: Path) -> PluginSpec | None:
+    """读一个插件目录的清单；坏插件返回 None。
+
+    给市场模块用：市场条目也是「一个装着 plugin.json 的目录」，
+    校验口径必须和插件目录**完全一致**，否则会出现「市场里能看见、
+    装上却不被认」的条目。
+    """
+    return _load_manifest(directory)
 
 
 def discover_plugins() -> list[PluginSpec]:

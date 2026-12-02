@@ -51,6 +51,20 @@ STATUS_FAILED = "failed"
 STATUS_PENDING_APPROVAL = "pending_approval"
 
 
+def _renderer_of(tool: Any) -> str:
+    """从工具定义里取前端渲染器名。
+
+    插件在清单里声明 ``ui.renderer``，注册时写进 ``config``；这里读出来
+    随结果一起发给前端，前端据此选内置渲染器。非插件工具没有这个键，
+    返回空串表示用默认渲染器（JSON）。
+    """
+    config = getattr(tool, "config", None)
+    if not isinstance(config, dict):
+        return ""
+    renderer = config.get("renderer")
+    return renderer if isinstance(renderer, str) else ""
+
+
 @dataclass(frozen=True)
 class ToolCallOutcome:
     invocation_id: str
@@ -59,6 +73,8 @@ class ToolCallOutcome:
     allowed: bool
     reason: str
     result: dict[str, Any] | None = None
+    # 前端渲染器名（插件清单里的 ui.renderer）。空串表示用默认渲染器。
+    renderer: str = ""
     error_code: str | None = None
     error_message: str | None = None
     approval_id: str | None = None
@@ -353,6 +369,7 @@ class ToolGateway:
             allowed=True,
             reason=decision.reason,
             result=result,
+            renderer=_renderer_of(tool),
         )
 
     def _denied(

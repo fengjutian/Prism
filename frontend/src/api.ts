@@ -341,7 +341,8 @@ export interface StreamHandlers {
  onStarted?(runId:string):void;
  onDelta?(text:string):void;
  onToolCall?(tool:string):void;
- onToolResult?(tool:string,status:string):void;
+  /** result 是工具的原始返回值；renderer 是插件声明的渲染器名（空串＝默认渲染器）。 */
+ onToolResult?(tool:string,status:string,result?:unknown,renderer?:string):void;
  onToolLog?(tool:string,stream:string,text:string):void;
  onCompleted?(payload:{run_id:string;user_message:Message;assistant_message:Message}):void;
  onEnd?(status:string,reason?:string):void;
@@ -364,7 +365,11 @@ function handleSseChunk(chunk:string,handlers:StreamHandlers){
  if(event==="run.started") handlers.onStarted?.(String(payload.run_id ?? ""));
  else if(event==="delta") handlers.onDelta?.(String(payload.text ?? ""));
  else if(event==="tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
- else if(event==="tool.result") handlers.onToolResult?.(String(payload.tool ?? ""),String(payload.status ?? ""));
+ else if(event==="tool.result"){
+    // payload 是解析出来的 JSON，字段类型都不确定，先收窄再往外传。
+    const renderer=typeof payload.renderer==="string" ? payload.renderer : undefined;
+    handlers.onToolResult?.(String(payload.tool ?? ""),String(payload.status ?? ""),payload.result,renderer);
+  }
  else if(event==="tool.log") handlers.onToolLog?.(String(payload.tool ?? ""),String(payload.stream ?? ""),String(payload.text ?? ""));
  else if(event==="completed") handlers.onCompleted?.(payload as never);
  else if(event==="stream.end") handlers.onEnd?.(String(payload.status ?? ""),payload.reason ? String(payload.reason) : undefined);

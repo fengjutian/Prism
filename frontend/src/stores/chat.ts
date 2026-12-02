@@ -1,6 +1,6 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream} from "../api";
-import type {Conversation, Message} from "../types";
+import type {Conversation, Message, ToolResultEntry} from "../types";
 import {tr} from "../preferences/Preferences";
 import {useUi} from "./ui";
 import {useWorkspace} from "./workspace";
@@ -81,6 +81,8 @@ interface ChatState {
   pendingText: string;
   streamText: string;
   streamTools: string[];
+  /** 工具结果的完整载荷：渲染宿主要拿到原始返回值才能画表格/键值表。 */
+  streamToolResults: ToolResultEntry[];
   streamLogs: string[];
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
@@ -102,6 +104,7 @@ export const useChat = create<ChatState>((set, get) => ({
   pendingText: "",
   streamText: "",
   streamTools: [],
+  streamToolResults: [],
   streamLogs: [],
   loadedAgentId: null,
 
@@ -164,6 +167,7 @@ export const useChat = create<ChatState>((set, get) => ({
       pendingText: [text, ...files.map((file) => file.name)].filter(Boolean).join("\n"),
       streamText: "",
       streamTools: [],
+      streamToolResults: [],
       streamLogs: [],
     });
     ui.clearError();
@@ -181,7 +185,12 @@ export const useChat = create<ChatState>((set, get) => ({
         onStarted: (id) => { runId = id; },
         onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
         onToolCall: (tool) => set((current) => ({streamTools: [...current.streamTools, tool]})),
-        onToolResult: (tool, status) => set((current) => ({streamTools: [...current.streamTools, `${tool}:${status}`]})),
+        onToolResult: (tool, status, result, renderer) => {
+          set((current) => ({
+            streamTools: [...current.streamTools, `${tool}:${status}`],
+            streamToolResults: [...current.streamToolResults, {tool, status, result, renderer: renderer ?? ""}],
+          }));
+        },
         onToolLog: (tool, stream, text) =>
           set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
         onCompleted: applyCompleted,
@@ -218,6 +227,8 @@ export const useChat = create<ChatState>((set, get) => ({
       set({input: text});
       return false;
     } finally {
+      // 工具结果**不在这里清空**：运行结束后用户还要能回看结果。
+      // 它在下一次 send 起手或 reset 时才清。
       set({busy: false, pendingText: "", streamText: "", streamTools: [], streamLogs: []});
     }
   },
@@ -262,6 +273,7 @@ export const useChat = create<ChatState>((set, get) => ({
     pendingText: "",
     streamText: "",
     streamTools: [],
+    streamToolResults: [],
     streamLogs: [],
     loadedAgentId: null,
   }),

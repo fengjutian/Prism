@@ -1,8 +1,9 @@
-import {Button, Empty, List, Segmented, Typography} from "antd";
+import {Button, Collapse, Empty, List, Segmented, Typography} from "antd";
 import {usePreferences} from "../../preferences/Preferences";
-import {decodeStreamLog} from "../../stores/chat";
+import {decodeStreamLog, useChat} from "../../stores/chat";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
+import {ToolResultView} from "./toolRenderers";
 import "./streamlog.css";
 
 interface ChatPanelProps {
@@ -46,6 +47,8 @@ export function ChatPanel({
   streamTools,streamLogs,addConversation,openConversation,forkCurrent,changeMode,setInput,send,
 }:ChatPanelProps) {
   const {t}=usePreferences();
+  // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
+  const streamToolResults=useChat((state)=>state.streamToolResults);
   return <div className="layout">
     <section className="sessions">
       <Typography.Title level={5}>{t("会话")}</Typography.Title>
@@ -97,6 +100,18 @@ export function ChatPanel({
                 {streamLogs.length>0&&<StreamLogBlock logs={streamLogs}/>}
               </div>
             </>}
+            {/* 工具结果**不放在 busy 分支里**：运行一结束 busy 就变 false，
+                结果区会跟着消失，用户只能盯着运行中的那一瞬间截图。
+                渲染器宿主的价值恰恰在于运行结束后还能回看结果。 */}
+            {streamToolResults.length>0&&<div className="tool-results">
+              <Typography.Text type="secondary">{t("工具结果")}</Typography.Text>
+              <Collapse size="small" ghost items={streamToolResults.map((entry,index)=>({
+                key:String(index),
+                label:<span>{entry.tool} · {entry.status}</span>,
+                children:<ToolResultView tool={entry.tool} status={entry.status}
+                  result={entry.result} renderer={entry.renderer}/>,
+              }))}/>
+            </div>}
             {!messages.length&&!busy&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
               description={t("输入第一条任务开始对话。")}/>}
           </div>

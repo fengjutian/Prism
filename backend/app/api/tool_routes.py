@@ -350,9 +350,18 @@ def list_plugins(
 
     插件本身由运维放在插件目录里；这里只做"发现 + 展示"，不做安装。
     """
-    installed = {row.name for row in db.scalars(select(ToolDefinition)).all()}
+    # 只认**插件类型**的工具行。以前这里取的是全部工具名，
+    # 于是同名的内置工具（execution_type="builtin"）会被误判成
+    # 「这个插件已经装上了」——插件目录里恰好有个和内置工具同名的
+    # 插件时，前端会显示已安装，点注册却拿到 409。
+    registered = {
+        (row.config or {}).get("plugin")
+        for row in db.scalars(
+            select(ToolDefinition).where(ToolDefinition.execution_type == "plugin")
+        ).all()
+    }
     return [
-        PluginRead(**spec.to_dict(), installed=spec.name in installed)
+        PluginRead(**spec.to_dict(), installed=spec.name in registered)
         for spec in discover_plugins()
     ]
 
@@ -393,7 +402,10 @@ def register_plugin(
         timeout_seconds=spec.timeout_seconds,
         execution_type="plugin",
         # 只存插件名：插件的位置与命令行由运维放在插件目录里。
-        config={"plugin": spec.name},
+        # renderer 是**展示提示**（前端内置渲染器名），不是路径也不是命令，
+        # 存它不削弱上面那条安全边界；存下来是为了运行时能把渲染器
+        # 随工具结果一起发给前端，而不用再回查插件目录。
+        config={"plugin": spec.name, "renderer": spec.renderer},
         enabled=True,
         read_only=spec.read_only,
         requires_approval=spec.requires_approval,

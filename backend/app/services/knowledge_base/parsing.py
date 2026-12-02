@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import html
+import io
 import logging
 import re
 
@@ -35,10 +36,23 @@ class NeedsOcrError(AppError):
     「这文件就是坏的」区分开：前者去调 OCR，后者直接判失败。
 
     对调用方的语义没变——仍然是 422 的 AppError，消息里仍然带「扫描件」。
+
+    多带两个字段，是为了让 worker 能把**混合型** PDF 拼回去：
+    `pages` 是需要 OCR 的页码，`page_texts` 是已经抽到文本的页。
+    整篇级判断会把「有文本层的封面 + 扫描正文」当成成功，
+    扫描部分就静默丢了。
     """
 
-    def __init__(self, message: str) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        pages: list[int] | None = None,
+        page_texts: dict[int, str] | None = None,
+    ) -> None:
         super().__init__(ErrorCode.VALIDATION_ERROR, message, status_code=422)
+        self.pages = pages
+        self.page_texts = page_texts or {}
 
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".log", ".rst"}
 _HTML_SUFFIXES = {".html", ".htm"}
@@ -87,7 +101,11 @@ def _extract_pdf(data: bytes) -> str:
         ) from exc
 
     try:
-        reader = PdfReader(data)
+        # pypdf 要的是**可 seek 的流**，不是裸 bytes：传 bytes 进去
+        # 会抛 "'bytes' object has no attribute 'seek'"，被下面那句
+        # 统一兜成「PDF 解析失败」。仓库里原来的测试用假 reader 挡着，
+        # 真 PDF 从来没走过这条路。
+        reader = PdfReader(io.BytesIO(data))
         pages = [(page.extract_text() or "") for page in reader.pages]
     except Exception as exc:  # noqa: BLE001 - 解析库的异常类型不稳定
         raise AppError(
@@ -96,10 +114,21 @@ def _extract_pdf(data: bytes) -> str:
             status_code=422,
         ) from exc
 
-    text = "\n\n".join(page.strip() for page in pages if page.strip())
-    if not text:
-        raise NeedsOcrError("PDF 没有可提取的文本（可能是扫描件，需要 OCR）")
-    return text
+    # 逐页判断：有文本的页留着用，没文本的页交给 OCR。
+    # 整篇判一次的话，「文本封面 + 扫描正文」会被当成成功，
+    # 扫描的那部分就静默丢了——用户以为导入成功，搜不到内容。
+    page_texts = {index: text.strip() for index, text in enumerate(pages) if text.strip()}
+    missing = [index for index in range(len(pages)) if index not in page_texts]
+    if not missing:
+        return "\n\n".join(page_texts.values())
+
+    if len(page_texts) == 0:
+        message = "PDF 没有可提取的文本（可能是扫描件，需要 OCR）"
+    else:
+        message = (
+            f"PDF 有 {len(missing)} 页没有文本层（可能是扫描件，需要 OCR）"
+        )
+    raise NeedsOcrError(message, pages=missing, page_texts=page_texts)
 
 
 def suffix_of(filename: str) -> str:

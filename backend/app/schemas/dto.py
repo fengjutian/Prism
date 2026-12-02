@@ -532,6 +532,32 @@ class McpSyncResult(BaseModel):
     skipped: list[str] = Field(default_factory=list)
 
 
+class PluginUi(BaseModel):
+    """插件的界面声明。`renderer` 指向前端内置渲染器之一。"""
+
+    renderer: str = ""
+
+
+class MarketPluginRead(BaseModel):
+    """插件市场里的一个条目。"""
+
+    id: str
+    name: str
+    title: str
+    description: str
+    summary: str
+    version: str
+    author: str
+    category: str
+    tags: list[str] = Field(default_factory=list)
+    icon: str
+    permissions: list[str] = Field(default_factory=list)
+    read_only: bool = False
+    renderer: str = ""
+    # 是否已经装进插件目录
+    installed: bool = False
+
+
 class PluginRead(BaseModel):
     """一个已发现的插件。`installed` 表示本租户是否已经把它注册成工具。"""
 
@@ -544,6 +570,7 @@ class PluginRead(BaseModel):
     read_only: bool
     requires_approval: bool
     installed: bool = False
+    ui: PluginUi = Field(default_factory=PluginUi)
 
 
 class PolicyRuleCreate(BaseModel):

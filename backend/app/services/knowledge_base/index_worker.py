@@ -51,26 +51,35 @@ logger = logging.getLogger(__name__)
 _MAX_ERROR_LENGTH = 500
 
 
-def _extract_job_text(job: IndexJob, document: KnowledgeDocument) -> str:
-    """把原件变成纯文本。文本层抽不出来就交给 OCR。"""
-    if not job.source_path:
-        # 没有原件的任务：内容本来就在文档里（纯文本导入的兜底分支）。
-        return document.content
+def _extract_job_text(source_path: str | None, filename: str, content: str) -> str:
+    """把原件变成纯文本。文本层抽不出来就交给 OCR。
 
-    path = resolve_source(job.source_path)
+    这个函数是**同步且阻塞**的（解析库、OCR 引擎都是同步 API），
+    所以调用方必须把它丢进线程里跑——否则一份 30 页的扫描件会把
+    整个事件循环卡住几十秒，连带所有 HTTP 请求和 SSE 都停摆。
+    """
+    if not source_path:
+        # 没有原件的任务：内容本来就在文档里（纯文本导入的兜底分支）。
+        return content
+
+    path = resolve_source(source_path)
     if not path.exists():
         raise FileNotFoundError("暂存的原始文件已不存在，请重新上传该文档")
     data = path.read_bytes()
 
     try:
-        return extract_text(job.filename, data)
+        return extract_text(filename, data)
     except NeedsOcrError as exc:
         # 没有文本层——可能是扫描版 PDF，也可能就是一张图片。
+        # `exc.pages` 只列出**缺文本层的那几页**：混合型 PDF 里已经有
+        # 文本的页不在里面，OCR 完再按页序拼回去。
         provider = get_ocr_provider()
-        text = provider.ocr(job.filename, data)
-        if not text.strip():
+        rendered = provider.ocr(filename, data, pages=exc.pages)
+        merged = dict(exc.page_texts)
+        merged.update({index: text for index, text in rendered.items() if text.strip()})
+        if not merged:
             raise OcrFailed("OCR 没有识别出任何文字") from exc
-        return text
+        return "\n\n".join(merged[index] for index in sorted(merged))
 
 
 async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | int]:
@@ -114,8 +123,29 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 return {"status": "failed", "error": "文档已被删除"}
 
             try:
-                text = _extract_job_text(job, document)
+                # 解析与 OCR 都是阻塞调用——放到线程里跑，事件循环不能被占住。
+                # 超时是必要的护栏：OCR 卡在一张病态图片上时，
+                # 没有超时整个队列会永久停在这一页。
+                text = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        _extract_job_text, source_path, filename, document.content
+                    ),
+                    timeout=settings.knowledge_index_extract_timeout_seconds,
+                )
                 chunk_count = replace_document_chunks(db, document, text)
+            except TimeoutError:
+                db.rollback()
+                limit = settings.knowledge_index_extract_timeout_seconds
+                logger.warning(
+                    "索引任务超时",
+                    extra={"fields": {"job_id": job_id, "filename": filename}},
+                )
+                _mark_failed(
+                    job_id,
+                    document_id,
+                    TimeoutError(f"解析超时（超过 {limit:.0f} 秒）"),
+                )
+                return {"status": "failed", "error": f"解析超时（超过 {limit:.0f} 秒）"}
             except Exception as exc:  # noqa: BLE001 - 任何失败都要落到 index_error
                 db.rollback()
                 logger.warning(

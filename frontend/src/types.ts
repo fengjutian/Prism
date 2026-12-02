@@ -65,7 +65,16 @@ export interface Plugin {
  read_only:boolean; requires_approval:boolean;
  /** 本租户是否已经把它注册成工具。 */
  installed:boolean;
+  /** 插件声明的前端渲染方式；renderer 为空串表示用默认渲染器。 */
+  ui?:{renderer?:string};
 }
+
+/**
+ * 一次工具调用的结果条目。
+ * renderer 是插件声明的渲染器名（空串＝默认渲染器），
+ * result 是工具的原始返回值——渲染宿主要靠它画表格/键值表。
+ */
+export type ToolResultEntry = { tool:string; status:string; result:unknown; renderer:string }
 
 export interface PolicyRule {
  id:string; agent_id:string|null; tool_name:string;

@@ -5,7 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173 },
   build: {
-    chunkSizeWarningLimit: 1200,
+    // antd vendor chunk 现在带上 Table/Descriptions/Collapse（插件结果渲染宿主），
+    // 约 1.2 MB。阈值跟着实际体量抬，别让警告变成噪音。
+    chunkSizeWarningLimit: 1300,
     // 组件库/路由单独成 vendor chunk：业务代码改动不会让整包缓存失效
     rollupOptions: {
       output: {

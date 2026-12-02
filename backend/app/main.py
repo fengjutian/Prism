@@ -22,6 +22,9 @@ from app.api.knowledge_upload import unavailable_router as knowledge_upload_unav
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.model_routes import router as model_router
+from app.api.plugin_market_routes import router as plugin_market_router
+from app.api.plugin_market_upload import router as plugin_market_upload_router
+from app.api.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
 from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.search_routes import router as search_router
@@ -146,6 +149,9 @@ app.add_middleware(
 app.add_middleware(RequestContextMiddleware)
 register_exception_handlers(app)
 app.include_router(router)
+# 插件市场必须排在 tool_router **前面**：FastAPI 按注册顺序匹配路由，
+# 否则 /tools/plugins/market 会被 /tools/{tool_id} 抢先接走。
+app.include_router(plugin_market_router)
 app.include_router(tool_router)
 app.include_router(auth_router)
 app.include_router(run_router)
@@ -170,6 +176,15 @@ else:
         extra={"fields": {"feature": "knowledge_upload"}},
     )
     app.include_router(knowledge_upload_unavailable)
+# 插件包上传同样依赖 python-multipart
+if importlib.util.find_spec("multipart") is not None:
+    app.include_router(plugin_market_upload_router)
+else:
+    logger.warning(
+        "python-multipart 未安装：插件包上传端点降级为 501（pip install -r requirements.txt 修复）",
+        extra={"fields": {"feature": "plugin_market_upload"}},
+    )
+    app.include_router(plugin_market_upload_unavailable)
 app.include_router(usage_router)
 app.include_router(gateway_router)
 app.include_router(search_router)

@@ -20,6 +20,7 @@ import pytest
 from app.services.knowledge_base import index_jobs
 from app.services.knowledge_base.index_worker import drain_index_jobs, index_worker_loop
 from app.services.knowledge_base.ocr import OcrProvider
+from app.core.config import settings
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
 
@@ -58,15 +59,23 @@ def clean_staging():
 
 
 class FakeOcr:
-    """假装 OCR 引擎：只认得这一份文件。"""
+    """假装 OCR 引擎：返回固定文本。
+
+    按**页**返回，和真实 provider 的协议一致——worker 是按页把
+    OCR 结果和文本层的页拼回去的。
+    """
 
     name = "fake"
 
     def __init__(self, text: str = "扫描件识别出来的内容：机房在杭州。") -> None:
         self._text = text
 
-    def ocr(self, filename: str, data: bytes) -> str:
-        return self._text
+    def ocr(
+        self, filename: str, data: bytes, pages: list[int] | None = None
+    ) -> dict[int, str]:
+        if pages is None:
+            return {0: self._text}
+        return {index: self._text for index in pages}
 
 
 def _fake_scanned_pdf(monkeypatch) -> None:
@@ -158,7 +167,15 @@ def test_worker_startup_recovers_interrupted_job(client):
 
     async def run_first_tick():
         task = asyncio.create_task(index_worker_loop())
-        await asyncio.sleep(0)
+        # 解析与 OCR 在线程里跑（不能占住事件循环），所以这里要**等它做完**
+        # 再取消：一次 sleep(0) 只会把 worker 推进到「已认领、正在解析」，
+        # 任务会停在 running，而不是跑完。
+        for _ in range(200):
+            await asyncio.sleep(0.05)
+            with SessionLocal() as db:
+                current = db.get(IndexJob, job_id)
+            if current is not None and current.status == "succeeded":
+                break
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -242,6 +259,9 @@ def test_failure_is_visible_on_the_document(client):
 
 def test_failed_job_can_be_retried_with_the_same_file(client, monkeypatch):
     """用户装好 OCR 引擎后重试——要能用同一份原件，不能让人重新上传。"""
+    # 这一条测的是「引擎不可用 → 装了引擎 → 重试」，所以先把引擎关掉，
+    # 免得本机装了本地引擎就走到另一条分支上去。
+    monkeypatch.setattr(settings, "knowledge_ocr_provider", "disabled")
     base = _create_base(client)
     _fake_scanned_pdf(monkeypatch)
     document = _upload(client, base["id"], "scan.pdf", b"%PDF-1.4 fake").json()
@@ -436,7 +456,9 @@ def test_document_deletion_removes_its_jobs(client):
 # ---------------------------------------------------------------------------
 
 
-def test_ocr_status_endpoint_reports_disabled_engine(client):
+def test_ocr_status_endpoint_reports_disabled_engine(client, monkeypatch):
+    # 默认引擎是 auto（本机装了依赖就用本地引擎），这条专门测 disabled 分支。
+    monkeypatch.setattr(settings, "knowledge_ocr_provider", "disabled")
     response = client.get("/api/v1/knowledge-ocr-status")
     assert response.status_code == 200, response.text
     body = response.json()
@@ -447,6 +469,7 @@ def test_ocr_status_endpoint_reports_disabled_engine(client):
 
 def test_scanned_pdf_fails_with_actionable_message(client, monkeypatch):
     """没装 OCR 引擎时，报错要告诉用户**怎么装**，而不是「失败了」。"""
+    monkeypatch.setattr(settings, "knowledge_ocr_provider", "disabled")
     _fake_scanned_pdf(monkeypatch)
     base = _create_base(client)
     document = _upload(client, base["id"], "scan.pdf", b"%PDF-1.4 fake").json()

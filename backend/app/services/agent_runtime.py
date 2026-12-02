@@ -435,6 +435,8 @@ class AgentRuntime:
                         # SSE 保持全量：帧不占上下文预算，调试时也能看到原始结果。
                         # 旁路只影响「给模型看什么」。
                         "result": outcome.result,
+                        # 插件声明的前端渲染器名（空串 = 前端用默认渲染器）。
+                        "renderer": outcome.renderer,
                     }
                     state.messages.append(self._tool_result_message(call, outcome, offloaded))
             else:

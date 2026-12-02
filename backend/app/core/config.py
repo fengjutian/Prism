@@ -114,6 +114,10 @@ class Settings(BaseSettings):
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
     # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/plugin-protocol.md。
     plugin_dir: str = ""
+    # 插件市场目录：运维投放插件包的地方。空表示用内置默认路径
+    # （backend/market/plugins）。市场里的条目**只读可浏览**，
+    # 安装/上传需要平台超管——见 docs/features/plugin-protocol.md。
+    plugin_market_dir: str = ""
     # 单个插件允许返回的最大字节数
     plugin_max_output_bytes: int = 65536
     # 历史装不下时用摘要替代"整条丢弃"；只在超过预算的 trigger_ratio 时触发
@@ -190,10 +194,16 @@ class Settings(BaseSettings):
     knowledge_index_max_jobs_per_tick: int = 5
     # 原件暂存目录；留空则挂在 artifact 目录下
     knowledge_index_staging_dir: str = ""
-    # OCR 引擎：disabled（默认）/ pytesseract。选 pytesseract 但没装依赖时，
-    # 扫描件会带着「怎么装」的提示失败，而不是静默跳过。
-    knowledge_ocr_provider: str = "disabled"
+    # OCR 引擎：auto（默认，优先用本地引擎）/ local / pytesseract / disabled。
+    # 选了 local 但没装依赖时，扫描件会带着「怎么装」的提示失败，而不是静默跳过。
+    knowledge_ocr_provider: str = "auto"
     knowledge_ocr_languages: str = "chi_sim+eng"
+    # 单份文档需要 OCR 的页数上限。5MB 的上传上限挡不住 500 页的扫描件，
+    # 一页一秒就是好几分钟，队列会被它一个人堵住。
+    knowledge_ocr_max_pages: int = 30
+    # 解析 + OCR 的总耗时上限（秒）。OCR 卡在病态图片上时，没有超时
+    # 整个索引队列会永久停在这一页。
+    knowledge_index_extract_timeout_seconds: float = 300.0
     # 大 payload 旁路：工具结果超过这个长度就不进模型上下文，只给引用
     tool_result_offload_enabled: bool = True
     tool_result_offload_chars: int = 4000

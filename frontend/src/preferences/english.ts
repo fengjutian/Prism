@@ -189,6 +189,7 @@ export const english = new Map<string,string>([
   ["Ask 只读问答 · Plan 先出计划 · Craft 直接执行","Ask for answers · Plan the task · Craft the result"],
   ["你","You"],
   ["工具：","Tools:"],
+  ["工具结果","Tool results"],
   ["执行日志","Execution log"],
   ["消息","Message"],
   ["描述你希望 Agent 完成的任务…","Describe what you want the Agent to do…"],
