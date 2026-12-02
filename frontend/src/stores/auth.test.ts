@@ -26,7 +26,7 @@ describe("auth store", () => {
 
     expect(ok).toBe(true);
     expect(mocks.set).toHaveBeenCalledWith("token_test");
-    expect(useAuth.getState().token).toBe("oak_test");
+    expect(useAuth.getState().token).toBe("token_test");
     expect(useAuth.getState().me?.role).toBe("admin");
     expect(useAuth.getState().rejected).toBe(false);
   });
@@ -47,7 +47,8 @@ describe("auth store", () => {
     mocks.me.mockRejectedValue(new Error("network down"));
 
     await expect(useAuth.getState().signInWithToken("token_test")).rejects.toThrow("network down");
-    expect(useAuth.getState().token).toBe("");
+    // 非 401（网络/5xx）不清 token，方便直接重试
+    expect(useAuth.getState().token).toBe("token_test");
   });
 
   it("expire() drops the token and marks the session rejected", () => {

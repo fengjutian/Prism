@@ -1,12 +1,13 @@
 ﻿"""用 headless Chromium 真实走一遍前端。
 
-覆盖：API Key 准入 → 建 Agent → 建会话 → 流式发消息 → 各视图 →
+覆盖：登录页 → 建 Agent → 建会话 → 流式发消息 → 各视图 →
 窄屏与手机宽度布局，并保存截图。
 
 地址可用环境变量覆盖，方便 CI 或本地换端口：
   E2E_FRONTEND_URL（默认 http://localhost:5173）
   E2E_BACKEND_URL（默认 http://127.0.0.1:8000）
-  E2E_API_KEY（默认 oak_e2e_admin_key_0001）
+  E2E_API_KEY（默认 oak_e2e_admin_key_0001；e2e 直接注入 sessionStorage，
+  因为网页登录已改为 OIDC，API Key 仍被后端接受）
 """
 
 import os
@@ -33,7 +34,7 @@ def launch(p):
 
 
 def open_view(page, label):
-    """antd Menu 渲染的是 role=menuitem，不再是 .nav 里的一排 button。"""
+    """侧栏菜单项是 role=menuitem。"""
     page.get_by_role("menuitem", name=label).click()
 
 
@@ -43,16 +44,22 @@ def main() -> int:
 
     with sync_playwright() as p:
         browser = launch(p)
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(BASE, wait_until="networkidle")
+        # 未登录时先确认登录页存在（网页登录走 OIDC，不再有 key 输入框）
+        gate = browser.new_page(viewport={"width": 1280, "height": 900})
+        gate.goto(BASE, wait_until="networkidle")
+        assert gate.get_by_text("使用企业账号登录").count() == 1, "应显示 OIDC 登录入口"
+        gate.screenshot(path=str(shots / "00-gate.png"))
+        gate.close()
+        print("[ok] OIDC 登录页")
 
-        # ---- 1. 准入界面 ----
-        assert page.locator(".key-input input").count() == 1, "应要求输入 API Key"
-        page.screenshot(path=str(shots / "00-gate.png"))
-        page.fill(".key-input input", API_KEY)
-        page.click("button:has-text('进入')")
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        # e2e 后端仍接受 API Key：直接注入 sessionStorage，跳过真实 IdP
+        page.add_init_script(
+            "sessionStorage.setItem('agentPlatformAccessToken', " + repr(API_KEY) + ");"
+        )
+        page.goto(BASE, wait_until="networkidle")
         page.wait_for_selector(".sidebar", timeout=10000)
-        print("[ok] API Key 准入")
+        print("[ok] 通过注入 token 进入工作区")
 
         # ---- 2. 新建 Agent（走 window.prompt）----
         page.once("dialog", lambda dialog: dialog.accept("demo-agent"))

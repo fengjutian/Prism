@@ -28,8 +28,8 @@ beforeEach(()=>{
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(jsonResponse({}));
   vi.stubGlobal("fetch",fetchMock);
-  localStorage.clear();
-  localStorage.setItem("agentPlatformApiKey","key-1");
+  sessionStorage.clear(); localStorage.clear();
+  sessionStorage.setItem("agentPlatformAccessToken","key-1");
 });
 
 describe("MCP 市场 zip 上传",()=>{
