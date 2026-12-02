@@ -40,6 +40,14 @@ class Agent(TenantScoped):
     # 该 Agent 允许引用的 Secret 名称（V0.4）。
     # 刻意**不进版本快照**：凭据授权和工具授权一样，回滚不该把它带回旧状态。
     secret_names: Mapped[list] = mapped_column(JSON, default=list)
+    # 专家元数据：创建 Agent 时由模板带进来的「欢迎语」与「快捷提示」。
+    # 两者都只影响**界面呈现**，不影响执行语义，因此**不进版本快照**——
+    # 回滚配置不该把用户后来改过的欢迎语一起带走（同 secret_names 的道理）。
+    # welcome_message: 单条文本，聊天页空态展示。
+    # quick_prompts: 形如 [{"title": str, "prompt": str, "icon": str, "color": str}]，
+    #   聊天页渲染成可点的起始问题。默认空列表（没有快捷提示的普通 Agent）。
+    welcome_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quick_prompts: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(

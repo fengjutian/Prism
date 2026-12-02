@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
+      // src-tauri/target 是编译产物，监听它会把 dev server 拖死
+      watch: { ignored: ["**/src-tauri/**"] },
       // 浏览器构建走同源 /api，由 Vite 代到后端；这样本机任意端口、
       // localhost / 127.0.0.1 都不会再被 CORS 拦截。
       proxy: {

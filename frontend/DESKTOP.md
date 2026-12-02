@@ -19,15 +19,20 @@ npm ci
 npm run desktop:dev
 ```
 
-`desktop:dev` starts Vite on `http://localhost:5173` and opens the Tauri window.
-Start Agent Core in another terminal (or point the client at a deployed server):
+`desktop:dev` starts the full stack in one command:
 
-```powershell
-# repository root
-.\scripts\dev.ps1 --backend-only
-```
+1. Agent Core on `http://localhost:8000` (via `scripts/dev.ps1 --backend-only`,
+   which handles Python 3.12+, the venv and backend dependencies);
+2. Vite on `http://localhost:5173`;
+3. the Tauri window.
 
-The regular browser experience is unchanged:
+Closing the window stops Agent Core and Vite with it. If port 8000 is already
+occupied, the launcher reports the conflict. To use another backend port, set
+`OAOS_DESKTOP_BACKEND_PORT` and point the UI at it with
+`OAOS_DESKTOP_API_BASE` (for example `http://localhost:8011/api/v1`).
+
+The regular browser experience is unchanged and still needs Agent Core running
+separately:
 
 ```powershell
 npm run dev

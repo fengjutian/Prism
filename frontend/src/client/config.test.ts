@@ -52,6 +52,6 @@ describe("运行时服务器设置", () => {
     setApiBase("http://example.test");
     resetApiBase();
     expect(localStorage.getItem(SERVER_STORAGE_KEY)).toBeNull();
-    expect(getApiBase()).toBe(DEFAULT_API_BASE);
+    expect(getApiBase()).toBe(WEB_API_BASE);
   });
 });
