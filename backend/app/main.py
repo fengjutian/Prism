@@ -22,6 +22,8 @@ from app.api.gateway_routes import router as gateway_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
+from app.api.mcp_market_upload import router as mcp_market_upload_router
+from app.api.mcp_market_upload import unavailable_router as mcp_market_upload_unavailable
 from app.api.mcp_routes import router as mcp_router
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
@@ -221,6 +223,15 @@ else:
         extra={"fields": {"feature": "plugin_market_upload"}},
     )
     app.include_router(plugin_market_upload_unavailable)
+# MCP 服务器包上传同样依赖 python-multipart
+if importlib.util.find_spec("multipart") is not None:
+    app.include_router(mcp_market_upload_router)
+else:
+    logger.warning(
+        "python-multipart 未安装：MCP 服务器包上传端点降级为 501（pip install -r requirements.txt 修复）",
+        extra={"fields": {"feature": "mcp_market_upload"}},
+    )
+    app.include_router(mcp_market_upload_unavailable)
 app.include_router(usage_router)
 app.include_router(gateway_router)
 app.include_router(search_router)

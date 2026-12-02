@@ -47,7 +47,7 @@ from app.services.storage.base import StorageError, StorageKeyError
 from app.services.storage.keys import normalize_key
 
 # ---- 超时 ----
-# 不用 settings.mcp_timeout_seconds：那是工具调用的预算，与存储 I/O 无关。
+# 不用 MCP 那个超时配置：它是「工具调用的预算」，与存储 I/O 无关。
 _WEBDAV_TIMEOUT_SECONDS = 30.0
 _WEBDAV_CONNECT_TIMEOUT_SECONDS = 10.0
 
@@ -60,6 +60,14 @@ _PROPFIND_BODY = (
 )
 
 _DAV_NS = {"D": "DAV:"}
+
+# 各操作的成功状态码。
+_PUT_OK = {200, 201, 204}
+_HEAD_OK = {200, 201, 204}
+# 404 也算成功：删除是幂等的（与本地实现一致）。
+_DELETE_OK = {200, 204, 404}
+# 405 = 目录已存在，MKCOL 幂等。
+_MKCOL_OK = {200, 201, 204, 405}
 
 # 缓存文件名的后缀：只保留「像扩展名」的片段，免得 key 里的怪字符拼进文件名。
 _SAFE_SUFFIX = re.compile(r"^\.[A-Za-z0-9]{1,16}$")

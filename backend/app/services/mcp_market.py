@@ -13,9 +13,10 @@
 
 这与 `app/services/plugin_market.py` 是同一条论证。
 
-**本批次刻意不做 zip 上传接口。** MCP 服务器是「启动配置 + 可选代码」，
-通过 API 上传可执行包需要单独的审核流程（签名、来源、静态扫描），
-本批次只做运维维护的目录市场：真相是「运维放了哪些包」。
+**市场包上传（zip）也在本模块里，但只给平台超管。** 上传可执行包需要
+审核流程（签名、来源、静态扫描），所以这里的口径是「投放」与「执行」分开：
+上传只是把包放进市场目录，**不会**让它跑起来；真正把它装进受管目录是
+另一次操作（``install``），那一步同样是平台超管专用。
 
 市场本身是**目录**而不是数据库：市场的真相是「运维投放了哪些服务器」，
 放在文件系统里最省心，也让「市场条目 == 受管目录里的一个子目录」这件事
@@ -24,15 +25,21 @@
 
 from __future__ import annotations
 
+import io
+import json
 import logging
 import shutil
+import tempfile
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.artifacts import safe_relative_path
 from app.services.mcp_servers import (
+    MANIFEST_FILENAME,
     MCP_NAME_PATTERN,
     McpServerSpec,
     discover_installed_servers,
@@ -42,6 +49,11 @@ from app.services.mcp_servers import (
 )
 
 logger = logging.getLogger(__name__)
+
+# 投放的市场包上限。MCP 服务器包是「启动配置 + 可选代码」，不该是几个 G。
+MAX_MARKET_PACKAGE_BYTES = 32 * 1024 * 1024
+# 单个包里最多多少个文件。防解压炸弹（几万个空文件）。
+MAX_MARKET_PACKAGE_FILES = 500
 
 
 @dataclass(frozen=True)
@@ -212,3 +224,153 @@ def uninstall(name: str) -> None:
     else:
         shutil.rmtree(target)
     logger.info("已卸载 MCP 服务器", extra={"fields": {"server": name}})
+
+
+# ---------------------------------------------------------------------------
+# 市场包上传（zip）
+# ---------------------------------------------------------------------------
+
+
+def publish_package(data: bytes, filename: str = "") -> McpMarketEntry:
+    """把一个 zip MCP 服务器包放进市场目录。
+
+    只接受 zip，且逐个成员校验路径——``zipfile.extractall`` 的 zip-slip
+    漏洞会把 ``../../`` 写到市场目录外面去。
+
+    **投放不等于执行**：包进了市场只是「市场里多了一条」，服务器还没被装进
+    受管目录，更没被启动过。
+    """
+    if not data:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器包为空", status_code=422)
+    if len(data) > MAX_MARKET_PACKAGE_BYTES:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"MCP 服务器包超过体积上限（{MAX_MARKET_PACKAGE_BYTES // (1024 * 1024)} MB）",
+            status_code=413,
+        )
+
+    with tempfile.TemporaryDirectory(prefix="mcp-market-") as tmp:
+        staging = Path(tmp)
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                _extract_members(archive, staging)
+        except zipfile.BadZipFile as exc:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "MCP 服务器包不是合法的 zip 文件", status_code=422
+            ) from exc
+
+        entry_dir = _locate_entry(staging)
+        # 目录名以清单里的 name 为准：包里的目录名可以随便起，
+        # 但装进市场后「目录名 == 服务器名」这条规则必须成立。
+        name = _manifest_name(entry_dir)
+
+        root = market_root()
+        root.mkdir(parents=True, exist_ok=True)
+        target = root / name
+        if not is_inside(root, target):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器名不合法", status_code=422)
+        if target.exists() or target.is_symlink():
+            raise AppError(
+                ErrorCode.CONFLICT, f"市场里已经有 MCP 服务器 {name}", status_code=409
+            )
+        shutil.copytree(entry_dir, target)
+
+    # 装进市场之后再按「受管目录」的规则读一遍：读不出来说明清单本身有问题，
+    # 这时候要回滚，不能留一个「列表里看不见但占着目录名」的半成品。
+    spec = load_manifest(target)
+    if spec is None:
+        shutil.rmtree(target, ignore_errors=True)
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "MCP 服务器包里的 mcp.json 不合法，已回滚",
+            status_code=422,
+        )
+
+    logger.info(
+        "已发布 MCP 服务器包",
+        extra={"fields": {"server": name, "filename": filename}},
+    )
+    entry = find_market_entry(name)
+    if entry is None:  # pragma: no cover - 刚发布却找不到，说明有并发删除
+        raise AppError(ErrorCode.NOT_FOUND, f"市场里没有 MCP 服务器 {name}", status_code=404)
+    return entry
+
+
+def _manifest_name(entry_dir: Path) -> str:
+    """从暂存目录里读出 mcp.json 声明的服务器名。"""
+    manifest_path = entry_dir / MANIFEST_FILENAME
+    try:
+        raw = manifest_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, "MCP 服务器包里的 mcp.json 读不出来", status_code=422
+        ) from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "MCP 服务器包里的 mcp.json 不是合法 JSON",
+            status_code=422,
+        ) from exc
+    if not isinstance(data, dict):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, "MCP 服务器包里的 mcp.json 必须是 JSON 对象", status_code=422
+        )
+    return _validate_name(str(data.get("name") or "").strip())
+
+
+def _locate_entry(staging: Path) -> Path:
+    """找到包里装着 mcp.json 的那一层目录。"""
+    if (staging / MANIFEST_FILENAME).is_file():
+        return staging
+    for directory in sorted(staging.iterdir()):
+        if directory.is_dir() and (directory / MANIFEST_FILENAME).is_file():
+            return directory
+    raise AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "MCP 服务器包里没有 mcp.json（包根目录或它的一层子目录里应当有）",
+        status_code=422,
+    )
+
+
+def _extract_members(archive: zipfile.ZipFile, destination: Path) -> None:
+    """把 zip 成员解到 destination，逐个校验路径与体积。"""
+    members = archive.infolist()
+    if len(members) > MAX_MARKET_PACKAGE_FILES:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"MCP 服务器包里的文件数超过上限（{MAX_MARKET_PACKAGE_FILES}）",
+            status_code=413,
+        )
+
+    total = 0
+    for member in members:
+        if member.is_dir():
+            continue
+        relative = safe_relative_path(member.filename)
+        if relative is None:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"MCP 服务器包里包含非法路径：{member.filename}",
+                status_code=422,
+            )
+        # 符号链接在 zip 里是「内容是路径的普通文件」，解出来就是个链接，
+        # 指向市场目录之外——直接拒绝。
+        if member.create_system == 3 and (member.external_attr >> 16) & 0o170000 == 0o120000:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"MCP 服务器包里不允许符号链接：{member.filename}",
+                status_code=422,
+            )
+        total += member.file_size
+        if total > MAX_MARKET_PACKAGE_BYTES:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"MCP 服务器包解压后超过体积上限（{MAX_MARKET_PACKAGE_BYTES // (1024 * 1024)} MB）",
+                status_code=413,
+            )
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with archive.open(member) as source, target.open("wb") as sink:
+            shutil.copyfileobj(source, sink)

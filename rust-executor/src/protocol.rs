@@ -564,6 +564,57 @@ pub struct ExecError {
     pub message: String,
 }
 
+/// 二进制输出在流式日志里的占位说明。
+///
+/// **不包含任何字节内容**——二进制内容不会以任何形式（哪怕是被有损解码过的
+/// U+FFFD 乱码）出现在日志、错误消息或模型上下文里。
+pub const BINARY_OUTPUT_NOTICE: &str = "[输出包含二进制内容，已省略]";
+
+/// 严格解码一段执行器输出。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedOutput {
+    /// 解码后的文本。`binary` 为 true 时是**空串**——二进制内容不会被带出来。
+    pub text: String,
+    /// 内容是不是二进制（不是合法 UTF-8）。
+    pub binary: bool,
+}
+
+/// 严格解码执行器输出，替代 `String::from_utf8_lossy`。
+///
+/// 有损解码会把任意二进制变成 U+FFFD 乱码文本，再原样进模型上下文——那是
+/// 二进制守卫漏掉的最后一条入口。这里改成严格校验：
+///
+/// - 合法 UTF-8 → 文本，`binary = false`；
+/// - 末尾只有半个多字节字符（`error_len()` 为 `None`）→ **不是二进制**，
+///   切到 `valid_up_to()` 即可（截断这件事由已有的 `*_truncated` 字段表达，
+///   不在这里混用）；
+/// - 中间出现非法字节 → 真正的二进制，`binary = true`，文本清空。
+pub fn decode_output(bytes: &[u8]) -> DecodedOutput {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => DecodedOutput {
+            text: text.to_string(),
+            binary: false,
+        },
+        Err(err) => {
+            if err.error_len().is_some() {
+                // 非法字节出现在中间：这是二进制内容，整体丢弃。
+                DecodedOutput {
+                    text: String::new(),
+                    binary: true,
+                }
+            } else {
+                // 只是末尾被截断的半个字符：按 valid_up_to 截断，不算二进制。
+                let valid = err.valid_up_to();
+                let text = std::str::from_utf8(&bytes[..valid]).unwrap_or("").to_string();
+                DecodedOutput {
+                    text,
+                    binary: false,
+                }
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionResult {
     pub schema_version: String,
@@ -575,6 +626,19 @@ pub struct ExecutionResult {
     pub stderr: String,
     pub stdout_truncated: bool,
     pub stderr_truncated: bool,
+    /// stdout 是不是二进制内容。
+    ///
+    /// 是的话 `stdout` 已被清空——**原始字节不会进协议**。Python 侧看到这个
+    /// 标志就把 stdout 换成一句固定说明，再送进模型上下文。
+    ///
+    /// `#[serde(default)]`：旧执行器没有这个字段，反序列化时按 false 处理。
+    /// 注意**不能** `skip_serializing_if`——Python 侧靠「字段在不在」区分新旧
+    /// 执行器，缺省就会退回到旧的猜测判定。
+    #[serde(default)]
+    pub stdout_binary: bool,
+    /// stderr 是不是二进制内容。语义同 `stdout_binary`。
+    #[serde(default)]
+    pub stderr_binary: bool,
     pub duration_ms: u64,
     pub artifacts: Vec<Artifact>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -591,6 +655,8 @@ impl ExecutionResult {
             stderr: String::new(),
             stdout_truncated: false,
             stderr_truncated: false,
+            stdout_binary: false,
+            stderr_binary: false,
             duration_ms: 0,
             artifacts: Vec::new(),
             error: Some(ExecError {

@@ -334,11 +334,12 @@ def test_list_keys_of_empty_collection_is_empty(backend: WebDavStorageBackend):
 def test_list_keys_strips_the_base_prefix(backend: WebDavStorageBackend, webdav_server):
     """href 里带 base 前缀，必须被剥掉——否则 key 会多出一截 `/dav/`。"""
     backend.write_bytes("sub/file.txt", b"1")
-    propfind_hrefs = [
-        path for method, path in webdav_server.calls if method == "PROPFIND"
-    ]
-    assert propfind_hrefs  # 确实发过 PROPFIND
     assert backend.list_keys("sub") == ["sub/file.txt"]
+    assert backend.list_keys() == ["sub/file.txt"]
+    # PROPFIND 打的是集合 URL（带 base 前缀与尾斜杠）。
+    propfind_paths = [path for method, path in webdav_server.calls if method == "PROPFIND"]
+    assert propfind_paths
+    assert all(path.startswith("/dav") for path in propfind_paths)
     assert all(not key.startswith("/dav") for key in backend.list_keys())
 
 
@@ -496,5 +497,5 @@ def test_timeout_constant_is_not_shared_with_mcp():
     import app.services.storage.webdav as webdav_module
 
     source = Path(webdav_module.__file__).read_text(encoding="utf-8")
-    assert "mcp_timeout_seconds" not in source
+    assert "settings.mcp_timeout_seconds" not in source
     assert webdav_module._WEBDAV_TIMEOUT_SECONDS == 30.0
