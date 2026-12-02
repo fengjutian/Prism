@@ -178,6 +178,24 @@ export interface UsageBucket {
 export interface UsageBreakdown extends UsageBucket { label:string }
 
 /**
+ * Agent 的一次发布。
+ * channel=stable 为全量；canary 按 traffic_percent 抽流量（上限 99）。
+ * snapshot 是发布时固化的配置副本，之后改 Agent 不影响它。
+ */
+export interface AgentRelease {
+ id:string; agent_id:string; version_id:string; version:number;
+ channel:"stable"|"canary"|string; traffic_percent:number;
+ status:"active"|"archived"|string; label:string|null; published_by:string|null;
+ snapshot:Record<string,unknown>; created_at:string; updated_at:string;
+}
+
+/** Secret 的元数据。**没有明文**——写进去就只在工具调用时解出来。 */
+export interface Secret {
+ id:string; name:string; key_version:number;
+ created_by:string|null; created_at:string; updated_at:string;
+}
+
+/**
  * 隔离执行器的文件产物索引。
  * 列表不返回文件内容，下载走 /artifacts/{id}/download。
  */

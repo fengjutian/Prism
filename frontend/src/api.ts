@@ -1,4 +1,4 @@
-import type {Agent,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,Secret,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -86,6 +86,29 @@ export const api={
   request<AgentRestoreResult>(`/agents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,{
    method:"POST",
   }),
+ agentReleases:(id:string,includeArchived=false)=>
+  request<AgentRelease[]>(`/agents/${encodeURIComponent(id)}/releases?include_archived=${includeArchived}`),
+ publishAgentRelease:(id:string,data:{version_id:string;channel:"stable"|"canary";traffic_percent?:number;label?:string|null})=>
+  request<AgentRelease>(`/agents/${encodeURIComponent(id)}/releases`,{
+   method:"POST",body:JSON.stringify({traffic_percent:0,...data}),
+  }),
+ updateAgentReleaseTraffic:(id:string,releaseId:string,trafficPercent:number)=>
+  request<AgentRelease>(`/agents/${encodeURIComponent(id)}/releases/${encodeURIComponent(releaseId)}`,{
+   method:"PATCH",body:JSON.stringify({traffic_percent:trafficPercent}),
+  }),
+ promoteAgentRelease:(id:string,releaseId:string)=>
+  request<AgentRelease>(`/agents/${encodeURIComponent(id)}/releases/${encodeURIComponent(releaseId)}/promote`,{
+   method:"POST",
+  }),
+ archiveAgentRelease:(id:string,releaseId:string)=>
+  request<void>(`/agents/${encodeURIComponent(id)}/releases/${encodeURIComponent(releaseId)}`,{
+   method:"DELETE",
+  }),
+ secrets:()=>request<Secret[]>("/secrets"),
+ createSecret:(data:{name:string;value:string})=>
+  request<Secret>("/secrets",{method:"POST",body:JSON.stringify(data)}),
+ deleteSecret:(id:string)=>
+  request<void>(`/secrets/${encodeURIComponent(id)}`,{method:"DELETE"}),
  apiKeys:(offset=0,limit=100)=>request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
  createApiKey:(data:{name:string;role:string})=>request<ApiKeyRow&{api_key:string}>("/api-keys",{
   method:"POST",body:JSON.stringify(data),

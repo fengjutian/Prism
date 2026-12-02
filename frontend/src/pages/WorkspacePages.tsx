@@ -11,6 +11,7 @@ import {CronPanel} from "../features/cron/CronPanel";
 import {ApprovalPanel} from "../features/approvals/ApprovalPanel";
 import {UsagePanel} from "../features/usage/UsagePanel";
 import {OrganizationPanel} from "../features/organization/OrganizationPanel";
+import {SecretsPanel} from "../features/secrets/SecretsPanel";
 import {api} from "../api";
 import type {Artifact,Memory} from "../types";
 import {useAuth} from "../stores/auth";
@@ -125,4 +126,12 @@ export function OrgPage() {
   const handleError=useUi((state)=>state.handle);
   const reload=useWorkspace((state)=>state.load);
   return <OrganizationPanel me={me} onError={handleError} onRestored={()=>void reload()}/>;
+}
+
+export function SecretsPage() {
+  const me=useAuth((state)=>state.me);
+  const handleError=useUi((state)=>state.handle);
+  return <SecretsPanel
+    canManage={me?.permissions.includes("write:secrets") ?? false}
+    onError={handleError}/>;
 }

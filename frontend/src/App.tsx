@@ -18,6 +18,7 @@ const CronPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({defaul
 const ApprovalsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ApprovalsPage})));
 const UsagePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.UsagePage})));
 const OrgPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.OrgPage})));
+const SecretsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.SecretsPage})));
 const MemoryPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.MemoryPage})));
 const KnowledgePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.KnowledgePage})));
 const ArtifactsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ArtifactsPage})));
@@ -87,6 +88,7 @@ function AppRoutes() {
           <Route path="approvals" element={<ApprovalsPage/>}/>
           <Route path="usage" element={<UsagePage/>}/>
           <Route path="org" element={<OrgPage/>}/>
+          <Route path="secrets" element={<SecretsPage/>}/>
           <Route path="*" element={<Navigate to="/chat" replace/>}/>
         </Route>
       </Routes>
