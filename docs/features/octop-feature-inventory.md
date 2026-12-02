@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 175 |
-| 后端代码行 | ~125,000 | 38,825 |
-| API 路由模块 | 55 | 40 个文件、38 个 router、197 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 82 个 ts/tsx、11,414 行、20 个视图 |
+| 后端 Python 文件 | 657 | 194 |
+| 后端代码行 | ~125,000 | 42,686 |
+| API 路由模块 | 55 | 43 个文件、41 个 router、216 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 83 个 ts/tsx、11,686 行、21 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 104 个测试文件、1486 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 108 个测试文件、1531 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 3.2 倍（≈125,000 行 vs 38,825 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 2.9 倍（≈125,000 行 vs 42,686 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -150,7 +150,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE；**上游路由**已做（见 [ai-gateway.md](ai-gateway.md)），没有 WS |
-| IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | 🟡 通用 webhook 通道已实现（见 [webhook-channel.md](webhook-channel.md)）；各平台签名与事件适配未做 |
+| IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | ✅ 钉钉 / 企业微信 / 微信公众号文本接入（见 [multi-channel-gateway.md](multi-channel-gateway.md)）；个人微信与富媒体不做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
 | 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；未接服务端与多渠道分发 |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
@@ -202,7 +202,7 @@
 |---|---|---|
 | 定时任务 cron（增删改查 + 立即执行） | `infra/cron`（7 文件）、`api/routers/cron` | ✅（见 [cron.md](cron.md)） |
 | 主动关怀（proactive care） | `infra/proactive`、`api/routers/proactive_care` | ❌ |
-| 渠道推送 | `gateway/channels` | ❌ |
+| 渠道推送 | `gateway/channels` | ✅ 入站消息的主动回复（钉钉 sessionWebhook / 企微与公众号消息接口，见 [multi-channel-gateway.md](multi-channel-gateway.md)） |
 
 ## 14. 平台化杂项
 
@@ -221,9 +221,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 41 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作** |
+| ✅ 已有 | 44 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送** |
 **专家目录（内容库与专家包机制均已落地：欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent；仅市场发布与头像不做）** 等 |
-| ❌ 没有 | 16 | 多渠道网关、连接器市场、bridge、语音/媒体、各类端等 |
+| ❌ 没有 | 15 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
@@ -248,7 +248,7 @@
 
 **第二层：需要新基础设施或外部服务（尚未做）**
 
-- 多渠道网关（钉钉/微信/Slack，需要公网回调 + 凭据）
+- 多渠道网关：**钉钉 / 企业微信 / 微信公众号文本接入已完成**（见 [multi-channel-gateway.md](multi-channel-gateway.md)）；个人微信（无官方协议）、Slack、富媒体与机器人创建器仍属本层
 - 语音 STT/TTS（模型文件或云 API）
 - 本地模型 ONNX / Ollama（需要模型下载与运行时）
 - 对象存储 / 自更新（需要外部存储与发布通道）
@@ -291,10 +291,11 @@
 | 平台 | 团队协作 / 插件协议 / AI 网关 / 工作流 DSL | ✅ 完成 |
 | 生态 | 插件市场与 UI 渲染宿主 / 技能包与 SkillHub / 扫描件 OCR | ✅ 完成 |
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
+| 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
 
 **下一步候选**（按依赖成本排序）：
 
 1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
-2. 多渠道网关、语音、本地模型（需要外部服务）
+2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
 3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
 4. ABAC（V0.4 只做了 RBAC）、工作流拖拽画布（触发条件见 [workflow-dsl.md](workflow-dsl.md) §7）

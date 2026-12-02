@@ -444,7 +444,7 @@ class ChannelEvent(TenantScoped):
     Agent、发两次回复。`(tenant_id, channel_id, event_id)` 唯一约束把「重复」
     变成一次数据库冲突——先写进来再处理，而不是处理完再记。
 
-    状态：received（已收，等待处理）/ running / succeeded / failed / delivery_failed。
+    状态：received（已收，等待处理）/ succeeded / failed / delivery_failed。
     error 只放安全摘要，不放消息正文，也不放带 access_token 的 URL。
     """
 

@@ -51,9 +51,7 @@ def signature(token: str, timestamp: str, nonce: str, encrypted: str = "") -> st
     return hashlib.sha1("".join(sorted(parts)).encode("utf-8")).hexdigest()
 
 
-def verify_signature(
-    token: str, timestamp: str, nonce: str, encrypted: str, received: str
-) -> bool:
+def verify_signature(token: str, timestamp: str, nonce: str, encrypted: str, received: str) -> bool:
     if not (token and timestamp and nonce and received):
         return False
     expected = signature(token, timestamp, nonce, encrypted)
@@ -96,12 +94,7 @@ def decrypt(encrypted: str, encoding_aes_key: str, receive_id: str) -> str:
 def encrypt(message: str, encoding_aes_key: str, receive_id: str) -> str:
     key = _load_key(encoding_aes_key)
     msg = message.encode("utf-8")
-    data = (
-        os.urandom(16)
-        + struct.pack("!I", len(msg))
-        + msg
-        + receive_id.encode("utf-8")
-    )
+    data = os.urandom(16) + struct.pack("!I", len(msg)) + msg + receive_id.encode("utf-8")
     pad = BLOCK_SIZE - len(data) % BLOCK_SIZE
     data += bytes([pad]) * pad
 

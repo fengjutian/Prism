@@ -323,7 +323,7 @@ def list_index_jobs(
     base_id: str,
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     """知识库下的索引任务，新的在前。"""

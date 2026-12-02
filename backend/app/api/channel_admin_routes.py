@@ -15,6 +15,7 @@ from app.db.session import get_db
 from app.models.entities import Channel
 from app.schemas.channel_dto import (
     ChannelCreate,
+    ChannelEventRead,
     ChannelKindRead,
     ChannelRead,
     ChannelUpdate,
@@ -33,16 +34,12 @@ _ERRORS = {
     503: {"model": ErrorEnvelope, "description": "未配置 SECRETS_KEY"},
 }
 
-router = APIRouter(
-    prefix="/api/v1", tags=["channels"], dependencies=[Depends(get_principal)]
-)
+router = APIRouter(prefix="/api/v1", tags=["channels"], dependencies=[Depends(get_principal)])
 
 
 def _read(channel: Channel) -> ChannelRead:
     adapter = get_adapter(channel.kind)
-    config, secrets_set = config_service.redact(
-        channel.config_json, secret_fields=adapter.secret_fields
-    )
+    config, secrets_set = config_service.redact(channel.config_json, secret_fields=adapter.secret_fields)
     return ChannelRead(
         id=channel.id,
         agent_id=channel.agent_id,
@@ -141,6 +138,23 @@ def get_channel(
     db: Session = Depends(get_db),
 ):
     return _read(channel_service.get_channel(db, agent_id, channel_id))
+
+
+@router.get(
+    "/agents/{agent_id}/channels/{channel_id}/events",
+    response_model=list[ChannelEventRead],
+    responses=_ERRORS,
+    summary="列出渠道最近的回调记录",
+)
+def list_channel_events(
+    agent_id: str,
+    channel_id: str,
+    limit: int = 50,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """排障用：确认平台是否打进、去重后是否处理、回复是否投递成功。"""
+    return channel_service.list_events(db, agent_id, channel_id, limit=limit)
 
 
 @router.patch(

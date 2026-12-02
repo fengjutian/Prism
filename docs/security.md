@@ -89,9 +89,9 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
   也可以用 deny 规则显式禁掉（默认放行只发生在"没有任何规则命中"时）。
 
 ### 尚未实现
-按工具调用配额、执行器网络白名单、审计外部锚定。
-（输入文件只读挂载已落地，见 [features/executor-input-mounts.md](features/executor-input-mounts.md)；
-当前容器网络硬编码 `--network none`，还没有白名单入口。）
+（原先列的三项已落地：工具调用配额见 [features/tool-call-quota.md](features/tool-call-quota.md)，
+审计外部锚定见 [features/audit-anchoring.md](features/audit-anchoring.md)；
+执行器网络策略见 [features/executor-network.md](features/executor-network.md)。）
 
 ### 限流与配额（已实现）
 - 每密钥每分钟请求数（`RATE_LIMIT_PER_MINUTE`）与每 24 小时运行数（`DAILY_RUN_QUOTA`）。
@@ -121,6 +121,24 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - 工具参数里的 `{{secret:NAME}}` 在执行前一刻替换；落库的 invocation / 审批 / 审计
   都是模板，明文不落库。`secret.use` 审计只记名称。
 - 未绑定或已不存在的 secret 统一返回 `secret_forbidden`，不区分原因（避免探测）。
+
+### 资源级授权（ABAC，V0.4 已实现）
+
+- RBAC 之后**再**过一层资源规则：按 `(resource_type, action)` 显式开启，
+  有规则即默认拒绝，`deny` 优先于 `allow`。
+- 资源属性只有 `owner_id` 与 `labels`，规则匹配是**等值比较**，不接受表达式，
+  避免规则本身变成执行面。
+- 拒绝会写 `abac.deny` 审计（规则名、动作、资源 id），但不记录资源内容。
+- `ABAC_ADMIN_BYPASS=true`（默认）让 admin 不受资源规则约束，避免自锁；
+  设为 false 后只有平台超管能兜底。细节见 [features/abac.md](features/abac.md)。
+
+### 审计外部锚定（V0.4 已实现）
+
+- 定期把链头 `(seq, entry_hash)` 写入 `audit_anchors`，并可选追加到
+  文件 / HTTP 透明日志；锚点表自身也是 `prev_anchor_hash` 链。
+- 校验时额外检查「当前最大 seq 是否小于已锚定 seq」，从而发现**尾部删除**。
+- 边界：本地文件仍可能被删；要真正不可变，把 `AUDIT_ANCHOR_PATH` 指到
+  WORM/append-only 介质，或用 `http` 后端。见 [features/audit-anchoring.md](features/audit-anchoring.md)。
 
 ### 多租户隔离（V0.2 已实现）
 - 所有业务表带 `tenant_id`；租户来自 API Key 的归属或 OIDC 的 tenant claim。
@@ -161,8 +179,10 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
   代价是重连拿不到断流前已显示的中间文本。
 
 ### 仍未实现
-跨租户管理员视图、计费。
-（人工审批已落地，见 [features/hitl.md](features/hitl.md)。）
+（原列的跨租户管理员视图与计费已落地，见
+[features/admin-console.md](features/admin-console.md) 与
+[features/cost-accounting.md](features/cost-accounting.md)；
+人工审批见 [features/hitl.md](features/hitl.md)。）
 
 ### OIDC / JWT（V0.2 已实现）
 - 与 API Key 并存；凭据含两个点按 JWT 校验，否则按 API Key 查库。

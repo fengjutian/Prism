@@ -29,6 +29,7 @@ const KnowledgePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({d
 const ArtifactsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ArtifactsPage})));
 const GitPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.GitPage})));
 const AgentsPage=lazy(()=>import("./pages/AgentsPage").then((module)=>({default:module.AgentsPage})));
+const ChannelsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ChannelsPage})));
 const ApiKeysPage=lazy(()=>import("./pages/ApiKeysPage").then((module)=>({default:module.ApiKeysPage})));
 const AdminPage=lazy(()=>import("./pages/AdminPage").then((module)=>({default:module.AdminPage})));
 const SettingsPage=lazy(()=>import("./pages/SettingsPage").then((module)=>({default:module.SettingsPage})));
@@ -106,6 +107,7 @@ function AppRoutes() {
           <Route path="artifacts" element={<ArtifactsPage/>}/>
           <Route path="git" element={<GitPage/>}/>
           <Route path="agents" element={<AgentsPage/>}/>
+          <Route path="channels" element={<ChannelsPage/>}/>
           <Route path="keys" element={<ApiKeysPage/>}/>
           <Route path="admin" element={<AdminPage/>}/>
           <Route path="settings" element={<SettingsPage/>}/>

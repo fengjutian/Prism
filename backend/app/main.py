@@ -8,8 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
-from app.api.admin_routes import router as admin_router
 from app.api.abac_routes import router as abac_router
+from app.api.admin_routes import router as admin_router
 from app.api.agent_release_routes import router as agent_release_router
 from app.api.agent_template_routes import router as agent_template_router
 from app.api.agent_version_routes import router as agent_version_router

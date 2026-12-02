@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
-from app.models.entities import Agent, Channel
+from app.models.entities import Agent, Channel, ChannelEvent
 from app.services.audit import AuditService
 from app.services.channels import config as config_service
 from app.services.channels.adapters import get_adapter
@@ -31,21 +31,13 @@ def _agent_or_404(db: Session, agent_id: str) -> Agent:
 def _name(value: str) -> str:
     name = (value or "").strip()
     if not (1 <= len(name) <= 120):
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "渠道名称长度必须是 1..120", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "渠道名称长度必须是 1..120", status_code=422)
     return name
 
 
 def list_channels(db: Session, agent_id: str) -> list[Channel]:
     _agent_or_404(db, agent_id)
-    return list(
-        db.scalars(
-            select(Channel)
-            .where(Channel.agent_id == agent_id)
-            .order_by(Channel.created_at)
-        ).all()
-    )
+    return list(db.scalars(select(Channel).where(Channel.agent_id == agent_id).order_by(Channel.created_at)).all())
 
 
 def get_channel(db: Session, agent_id: str, channel_id: str) -> Channel:
@@ -54,6 +46,19 @@ def get_channel(db: Session, agent_id: str, channel_id: str) -> Channel:
     if channel is None or channel.agent_id != agent_id:
         raise AppError(ErrorCode.NOT_FOUND, "渠道不存在", status_code=404)
     return channel
+
+
+def list_events(db: Session, agent_id: str, channel_id: str, *, limit: int = 50) -> list[ChannelEvent]:
+    """最近的回调记录：用于确认「平台到底有没有打进来」「回复有没有发出去」。"""
+    get_channel(db, agent_id, channel_id)
+    return list(
+        db.scalars(
+            select(ChannelEvent)
+            .where(ChannelEvent.channel_id == channel_id)
+            .order_by(ChannelEvent.created_at.desc())
+            .limit(max(1, min(limit, 200)))
+        ).all()
+    )
 
 
 def create_channel(
@@ -72,11 +77,7 @@ def create_channel(
     clean_name = _name(name)
     config_service.require_key()
 
-    if db.scalars(
-        select(Channel.id).where(
-            Channel.agent_id == agent_id, Channel.name == clean_name
-        )
-    ).first():
+    if db.scalars(select(Channel.id).where(Channel.agent_id == agent_id, Channel.name == clean_name)).first():
         raise AppError(ErrorCode.CONFLICT, "同名渠道已存在", status_code=409)
 
     channel = Channel(
@@ -152,9 +153,7 @@ def update_channel(
             secret_fields=adapter.secret_fields,
         )
         merged = {**existing, **config}
-        merged = config_service.merge_secrets(
-            existing, merged, secret_fields=adapter.secret_fields
-        )
+        merged = config_service.merge_secrets(existing, merged, secret_fields=adapter.secret_fields)
         validated = adapter.validate(merged)
         channel.config_json = config_service.protect(
             channel.tenant_id,
@@ -181,9 +180,7 @@ def update_channel(
     return channel
 
 
-def delete_channel(
-    db: Session, *, agent_id: str, channel_id: str, actor: str
-) -> None:
+def delete_channel(db: Session, *, agent_id: str, channel_id: str, actor: str) -> None:
     channel = get_channel(db, agent_id, channel_id)
     kind = channel.kind
     name = channel.name

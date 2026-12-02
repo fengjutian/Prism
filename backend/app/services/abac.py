@@ -43,8 +43,9 @@ ABAC 管辖；没有任何规则时完全沿用 RBAC。这样升级不会让存�
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -234,6 +235,9 @@ def enforce(
             "user_id": principal.user_id or None,
         },
     )
+    # 必须自己提交：路由随后抛 403，请求结束时会 close 会话，
+    # 未提交的审计记录会随回滚一起消失（工具网关的拒绝路径也是自己提交的）。
+    db.commit()
     raise AppError(
         ErrorCode.FORBIDDEN,
         decision.reason,

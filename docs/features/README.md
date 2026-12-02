@@ -22,6 +22,7 @@
 | 备份与恢复 | ✅ 已实现 | [backup.md](backup.md) | `ebe05ea` |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
+| 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（含市场与 UI 渲染宿主） | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |
@@ -59,6 +60,9 @@
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](ai-gateway.md) | 见文档 §7 |
+| 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](abac.md) | 本次改动 |
+| 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](tool-call-quota.md) | 本次改动 |
+| 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](audit-anchoring.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge-index-queue.md) | `6c61a3b` |
 | 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](storage-backends.md) | 见文档 §6 |
 | MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + **zip 包上传** + 安装/卸载 + **stdio / streamable-http 双传输** + 环境隔离） | [mcp-servers.md](mcp-servers.md) | 见文档 §6 |
@@ -108,13 +112,16 @@
 | AI 网关 | 多上游路由（逻辑模型 id → 上游）、失败兜底、熔断、事前 token 配额 | `services/model_providers/gateway.py`、`registry.py`、`circuit.py`、`services/quota.py` |
 | 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup.py`、`api/backup_routes.py` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversation_fork.py` |
-| webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels.py`、`api/channel_routes.py` |
+| webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels/core.py`、`api/channel_routes.py` |
+| 多渠道网关 | 钉钉/企业微信/公众号验签解密、事件去重、后台运行与主动推送、渠道配置加密 | `services/channels/`、`api/channel_admin_routes.py`、`api/channel_webhook_routes.py`、`frontend/src/features/channels/ChannelsPanel.tsx` |
 | 本地模型 | Ollama NDJSON 流与工具调用 | `services/model_providers/ollama_provider.py` |
 | 插件协议 | 插件目录发现、子进程执行、租户级注册、治理链复用 | `services/plugins.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/tenants.py` |
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |
-| 审计 | 只追加 + 哈希链 | `services/audit_chain.py` |
+| 审计 | 只追加 + 哈希链 + **外部锚定**（db / file / http，能检出尾部删除） | `services/audit_chain.py`、`services/audit_anchor.py`、`api/tool_routes.py` |
+| 资源级授权 | ABAC 规则（主体/资源属性等值匹配、deny 优先、按资源类型显式开启）、`owner_id` + `labels`、`/abac/check` | `services/abac.py`、`api/abac_routes.py`、`models/entities.py` `AbacRule` |
+| 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/tool_quota.py`、`services/tooling/tool_gateway.py`、`api/gateway_routes.py` |
 | 审计视图 | 前缀筛选（通配符转义）、动作清单、哈希链校验 | `services/audit.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/slash.py`、`api/slash_routes.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |

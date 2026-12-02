@@ -118,9 +118,14 @@ memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `def
 | `Team` / `TeamMember` | 多 Agent 协作的协调者与成员 |
 | `User` / `PasswordSession` / `Preference` | 按人的身份、密码会话与偏好（多把密钥可绑同一个人） |
 | `QuotaLimit` / `QuotaLedger` / `QuotaReservation` | 事前 token 配额（预留 → 结算） |
+| `AbacRule` | 资源级授权规则（主体过滤 + 资源属性匹配 + allow/deny） |
+| `ToolQuotaLimit` / `ToolQuotaUsage` / `ToolQuotaCharge` | 按工具调用次数配额（窗口计数 + invocation 幂等凭证） |
+| `AuditAnchor` | 审计哈希链的外部锚定记录（自身也是一条 `prev_anchor_hash` 链） |
 
-仍未实现：ABAC（只有三角色 RBAC，没有资源级授权）、按工具调用配额、
-审计哈希链的外部锚定（WORM / 透明日志）。
+`agents` / `knowledge_bases` 还增加了 `owner_id` 与 `labels` 两列，作为 ABAC
+的资源属性；见 [features/abac.md](features/abac.md)。
+
+仍未实现：审计锚点的增量校验（现在仍是全量重算）。
 
 另外注意：模型供应商清单与新建 Agent 的默认模型**不在这个库里**，
 它们属于机器本地配置，存在 `.local/model-catalog.sqlite3`（见

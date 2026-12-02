@@ -87,9 +87,7 @@ def decrypt(
     return config
 
 
-def redact(
-    config_json: str | None, *, secret_fields: tuple[str, ...]
-) -> tuple[dict[str, Any], list[str]]:
+def redact(config_json: str | None, *, secret_fields: tuple[str, ...]) -> tuple[dict[str, Any], list[str]]:
     """读接口用：去掉密文字段，返回已设置的 secret 名称。"""
     config = parse_config(config_json)
     secrets_set: list[str] = []

@@ -13,7 +13,8 @@ URL 验证与消息回调都走同一套 `msg_signature` + AES 解密：
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from defusedxml import ElementTree
 from pydantic import BaseModel, ConfigDict, Field
@@ -52,18 +53,14 @@ def _parse_xml(raw: str) -> dict[str, str]:
     try:
         root = ElementTree.fromstring(raw)
     except Exception as exc:  # noqa: BLE001 - defusedxml 的异常类型不止一种
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "企业微信回调不是合法 XML", status_code=400
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, "企业微信回调不是合法 XML", status_code=400) from exc
     return {child.tag: (child.text or "") for child in root}
 
 
 def _require_param(query: Mapping[str, str], name: str) -> str:
     value = query.get(name) or ""
     if not value:
-        raise AppError(
-            ErrorCode.UNAUTHORIZED, f"企业微信回调缺少 {name}", status_code=401
-        )
+        raise AppError(ErrorCode.UNAUTHORIZED, f"企业微信回调缺少 {name}", status_code=401)
     return value
 
 
@@ -106,16 +103,12 @@ class WeComAdapter(ChannelAdapter):
         timestamp = _require_param(query, "timestamp")
         nonce = _require_param(query, "nonce")
         received = _require_param(query, "msg_signature")
-        if not wework.verify_signature(
-            config["token"], timestamp, nonce, encrypted, received
-        ):
+        if not wework.verify_signature(config["token"], timestamp, nonce, encrypted, received):
             raise AppError(ErrorCode.FORBIDDEN, "企业微信签名校验失败", status_code=403)
         try:
             plain = wework.decrypt(encrypted, config["encoding_aes_key"], config["corp_id"])
         except wework.WeWorkCryptoError as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "企业微信 echostr 解密失败", status_code=400
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "企业微信 echostr 解密失败", status_code=400) from exc
         return VerificationChallenge(body=plain)
 
     def parse(
@@ -132,24 +125,16 @@ class WeComAdapter(ChannelAdapter):
         try:
             outer = _parse_xml(body.decode("utf-8"))
         except UnicodeDecodeError as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "企业微信回调不是 UTF-8", status_code=400
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "企业微信回调不是 UTF-8", status_code=400) from exc
         encrypted = outer.get("Encrypt") or ""
         if not encrypted:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "企业微信回调缺少 Encrypt", status_code=400
-            )
-        if not wework.verify_signature(
-            config["token"], timestamp, nonce, encrypted, received
-        ):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "企业微信回调缺少 Encrypt", status_code=400)
+        if not wework.verify_signature(config["token"], timestamp, nonce, encrypted, received):
             raise AppError(ErrorCode.FORBIDDEN, "企业微信签名校验失败", status_code=403)
         try:
             plain = wework.decrypt(encrypted, config["encoding_aes_key"], config["corp_id"])
         except wework.WeWorkCryptoError as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "企业微信消息解密失败", status_code=400
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "企业微信消息解密失败", status_code=400) from exc
 
         fields = _parse_xml(plain)
         if fields.get("MsgType") != "text":
@@ -159,9 +144,7 @@ class WeComAdapter(ChannelAdapter):
             return None
         external_user_id = str(fields.get("FromUserName") or "").strip()
         if not external_user_id:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "企业微信消息缺少发送人", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "企业微信消息缺少发送人", status_code=422)
         event_id = str(fields.get("MsgId") or "").strip()
         if not event_id:
             event_id = "sha1:" + wework.signature("", "", "", encrypted)
@@ -172,9 +155,7 @@ class WeComAdapter(ChannelAdapter):
             reply_data={"agent_id": int(config["agent_id"])},
         )
 
-    async def send(
-        self, config: dict[str, Any], event: InboundEvent, text: str
-    ) -> None:
+    async def send(self, config: dict[str, Any], event: InboundEvent, text: str) -> None:
         cache_key = f"wecom:{config['corp_id']}"
         token = await delivery.access_token(
             cache_key,

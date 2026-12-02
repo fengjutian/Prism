@@ -72,6 +72,11 @@ def test_owner_only_rule_denies_other_developer(client, make_key):
     assert listed.status_code == 200
     assert listed.json()["total"] == 0
 
+    # 拒绝要留痕：403 不能让审计记录跟着会话回滚
+    audits = client.get("/api/v1/audit-logs", params={"action": "abac.deny"})
+    assert audits.status_code == 200
+    assert audits.json()["total"] >= 1
+
 
 def test_deny_rule_wins_over_allow(client, make_key):
     dev1 = make_key("developer")

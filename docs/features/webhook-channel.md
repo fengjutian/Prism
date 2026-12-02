@@ -15,11 +15,13 @@ Octop 的渠道层包含：事件接入、平台签名校验、消息格式转�
 | 外部用户 ↔ 会话绑定 | ✅ |
 | 鉴权 / 租户 / 配额复用现有机制 | ✅ |
 | 同步回复 | ✅ |
-| 平台签名（钉钉/微信/Slack） | ❌ 各自实现 |
-| 主动推送（outbound push） | ❌ |
+| 平台签名（钉钉/微信/Slack） | ✅ 钉钉 / 企业微信 / 微信公众号，见 [multi-channel-gateway.md](multi-channel-gateway.md) |
+| 主动推送（outbound push） | ✅ 渠道回复走主动推送（同上） |
 | 机器人创建器 | ❌ |
 
-不做的部分没有假实现——需要真实凭据才能验证。
+不做的部分没有假实现——需要真实凭据才能验证。平台适配层（验签、解密、去重、
+主动回复）后来落在 [multi-channel-gateway.md](multi-channel-gateway.md)，本文只描述
+平台无关的 webhook 入口。
 
 ## 2. 用法
 

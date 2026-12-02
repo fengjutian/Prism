@@ -10,7 +10,8 @@
 from __future__ import annotations
 
 import logging
-from typing import Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import BackgroundTasks
 from sqlalchemy import select
@@ -47,9 +48,7 @@ def load_public_channel(db: Session, channel_id: str) -> Channel:
     唯一入口，其余查询仍然受 ORM 租户过滤保护。
     """
     channel = db.scalars(
-        select(Channel)
-        .where(Channel.id == channel_id)
-        .execution_options(**{INCLUDE_ALL_TENANTS: True})
+        select(Channel).where(Channel.id == channel_id).execution_options(**{INCLUDE_ALL_TENANTS: True})
     ).first()
     if channel is None:
         raise AppError(ErrorCode.NOT_FOUND, "渠道不存在", status_code=404)
@@ -142,9 +141,7 @@ async def ingest_webhook(
             db.rollback()
             return adapter.ack()
 
-        background_tasks.add_task(
-            process_channel_event, channel.tenant_id, channel.id, event
-        )
+        background_tasks.add_task(process_channel_event, channel.tenant_id, channel.id, event)
         return adapter.ack()
     finally:
         reset_tenant(token)
@@ -189,12 +186,14 @@ def _mark_event(
                 record.run_id = run_id
             record.updated_at = now_utc()
             if audit:
+                resource = f"conversation:{conversation_id}" if conversation_id else f"channel:{channel_id}"
                 AuditService(db).record(
                     action="channel.inbound",
                     actor=f"channel:{channel_id}",
-                    resource=f"conversation:{conversation_id}" if conversation_id else f"channel:{channel_id}",
-                    decision="allow" if status == "succeeded" else "deny",
-                    reason="平台入站消息",
+                    resource=resource,
+                    # 这里不是授权判定：失败是运行/投递失败，不是策略拒绝。
+                    decision="allow",
+                    reason=f"平台入站消息（{status}）",
                     detail={
                         "channel_id": channel_id,
                         "event_id": record.event_id,
@@ -216,6 +215,12 @@ async def process_channel_event(
     """后台任务：跑 Agent 并用平台接口主动推送回复。"""
     token = set_tenant(tenant_id)
     try:
+        conversation_id = ""
+        run_id = ""
+        reply = ""
+        adapter = None
+        config: dict[str, Any] = {}
+
         with SessionLocal() as db:
             channel = db.get(Channel, channel_id)
             if channel is None or not channel.enabled:
@@ -244,6 +249,8 @@ async def process_channel_event(
                     external_user_id=event.external_user_id,
                     channel=session_channel_name(channel.kind, channel.id),
                 )
+                # 先取出 id：session 关闭后 ORM 对象可能已过期/分离。
+                conversation_id = conversation.id
             except Exception as exc:  # noqa: BLE001 - 后台任务不能把异常抛给服务器
                 if isinstance(exc, AppError):
                     logger.warning(
@@ -270,6 +277,7 @@ async def process_channel_event(
                 )
                 return
 
+        assert adapter is not None
         try:
             await adapter.send(config, event, reply)
         except Exception as exc:  # noqa: BLE001
@@ -300,8 +308,8 @@ async def process_channel_event(
                 event.event_id,
                 status="delivery_failed",
                 error=_safe_error(exc),
-                conversation_id=conversation.id,
-                run_id=run_id,
+                conversation_id=conversation_id or None,
+                run_id=run_id or None,
                 audit=True,
             )
             return
@@ -311,8 +319,8 @@ async def process_channel_event(
             channel_id,
             event.event_id,
             status="succeeded",
-            conversation_id=conversation.id,
-            run_id=run_id,
+            conversation_id=conversation_id or None,
+            run_id=run_id or None,
             audit=True,
         )
     finally:

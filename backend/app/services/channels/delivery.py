@@ -38,17 +38,13 @@ async def _request_json(
     timeout = settings.channel_http_timeout_seconds
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.request(
-                method, url, params=params, json=json_body, headers=headers
-            )
+            response = await client.request(method, url, params=params, json=json_body, headers=headers)
     except httpx.HTTPError as exc:
         # 只留异常类型：异常字符串里可能带完整 URL。
         raise ChannelDeliveryError(f"请求平台失败（{type(exc).__name__}）") from exc
 
     if response.status_code >= 400:
-        raise ChannelDeliveryError(
-            f"平台返回 HTTP {response.status_code}", code=response.status_code
-        )
+        raise ChannelDeliveryError(f"平台返回 HTTP {response.status_code}", code=response.status_code)
     try:
         data = response.json()
     except ValueError as exc:
@@ -112,8 +108,6 @@ async def send_text(
     headers: dict[str, str] | None = None,
     operation: str = "发送回复",
 ) -> None:
-    data = await _request_json(
-        "POST", url, params=params, json_body=payload, headers=headers
-    )
+    data = await _request_json("POST", url, params=params, json_body=payload, headers=headers)
     if data.get("errcode") not in (None, 0):
         raise _platform_error(data, operation)

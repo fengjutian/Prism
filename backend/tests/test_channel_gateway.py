@@ -71,9 +71,7 @@ def _create(client, agent_id: str, **overrides):
 
 def _dingtalk_headers(secret: str = DING_SECRET, timestamp: str | None = None):
     ts = timestamp or str(int(time.time() * 1000))
-    digest = hmac.new(
-        secret.encode(), f"{ts}\n{secret}".encode(), hashlib.sha256
-    ).digest()
+    digest = hmac.new(secret.encode(), f"{ts}\n{secret}".encode(), hashlib.sha256).digest()
     return {"timestamp": ts, "sign": base64.b64encode(digest).decode()}
 
 
@@ -239,9 +237,7 @@ def test_channel_crud_is_rbac_and_tenant_scoped(client, agent, make_key, tenant_
 
 def test_delete_channel(client, agent):
     created = _create(client, agent["id"]).json()
-    response = client.delete(
-        f"/api/v1/agents/{agent['id']}/channels/{created['id']}"
-    )
+    response = client.delete(f"/api/v1/agents/{agent['id']}/channels/{created['id']}")
     assert response.status_code == 204
     assert client.get(f"/api/v1/agents/{agent['id']}/channels").json() == []
 
@@ -297,9 +293,7 @@ def test_dingtalk_duplicate_message_is_idempotent(client, agent, sent):
 
 def test_dingtalk_ignores_non_text_events(client, agent, sent):
     channel = _create(client, agent["id"]).json()
-    response = _post_dingtalk(
-        client, channel["id"], payload=_dingtalk_payload(msgtype="event")
-    )
+    response = _post_dingtalk(client, channel["id"], payload=_dingtalk_payload(msgtype="event"))
     assert response.status_code == 200
     assert sent == []
 
@@ -315,13 +309,26 @@ def test_disabled_channel_rejects_callback(client, agent, sent):
     assert sent == []
 
 
+def test_dingtalk_events_are_observable(client, agent, sent):
+    channel = _create(client, agent["id"]).json()
+    _post_dingtalk(client, channel["id"])
+
+    response = client.get(f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/events")
+    assert response.status_code == 200, response.text
+    events = response.json()
+    assert len(events) == 1
+    assert events[0]["status"] == "succeeded"
+    assert events[0]["event_id"] == "msg-1"
+    assert events[0]["run_id"].startswith("run_")
+    # 排障接口只给状态，不给消息正文
+    assert "今天有什么安排" not in response.text
+
+
 def test_inbound_is_audited_without_message_text(client, agent, sent):
     channel = _create(client, agent["id"]).json()
     _post_dingtalk(client, channel["id"])
 
-    logs = client.get(
-        "/api/v1/audit-logs", params={"action": "channel.inbound"}
-    ).json()
+    logs = client.get("/api/v1/audit-logs", params={"action": "channel.inbound"}).json()
     assert logs["total"] == 1
     detail = logs["items"][0]["detail"]
     assert detail["channel_id"] == channel["id"]
@@ -356,9 +363,7 @@ def test_wecom_url_verification_decrypts_echostr(client, agent):
     response = client.get(
         f"/api/v1/channels/{channel['id']}/webhook",
         params={
-            "msg_signature": wework.signature(
-                "wecom-token", timestamp, nonce, echostr
-            ),
+            "msg_signature": wework.signature("wecom-token", timestamp, nonce, echostr),
             "timestamp": timestamp,
             "nonce": nonce,
             "echostr": echostr,
@@ -430,9 +435,7 @@ def _create_wechat(client, agent_id: str, *, aes: bool, name: str = "公众号")
     }
     if aes:
         config["encoding_aes_key"] = WECHAT_AES_KEY
-    return _create(
-        client, agent_id, kind="wechat", name=name, config=config
-    )
+    return _create(client, agent_id, kind="wechat", name=name, config=config)
 
 
 def test_wechat_url_verification(client, agent):
@@ -499,9 +502,7 @@ def test_wechat_safe_mode_decrypts_and_replies(client, agent, sent):
         f"/api/v1/channels/{channel['id']}/webhook",
         content=f"<xml><Encrypt><![CDATA[{encrypted}]]></Encrypt></xml>".encode(),
         params={
-            "msg_signature": wework.signature(
-                "wx-token", timestamp, nonce, encrypted
-            ),
+            "msg_signature": wework.signature("wx-token", timestamp, nonce, encrypted),
             "timestamp": timestamp,
             "nonce": nonce,
             "encrypt_type": "aes",

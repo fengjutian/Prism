@@ -1,0 +1,224 @@
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {Alert, App, Button, Card, Empty, Field, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
+import {api} from "../../api";
+import {serverOrigin} from "../../client/config";
+import type {Agent,Channel,ChannelKind} from "../../types";
+import {usePreferences} from "../../preferences/Preferences";
+
+/**
+ * 多渠道网关：一个 Agent 可以接钉钉 / 企业微信 / 微信公众号。
+ *
+ * 配置里的密码字段**只写不读**：编辑时留空表示保持原值；右下角的回调地址
+ * 直接复制到对应平台的后台即可。真正的消息处理在服务端后台任务里完成。
+ */
+export function ChannelsPanel({agents,canManage,onError}:{
+  agents:Agent[];canManage:boolean;onError:(error:unknown)=>void;
+}) {
+  const {t}=usePreferences();
+  const {message}=App.useApp();
+  const [kinds,setKinds]=useState<ChannelKind[]>([]);
+  const [agentId,setAgentId]=useState(agents[0]?.id ?? "");
+  const [items,setItems]=useState<Channel[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [open,setOpen]=useState(false);
+  const [editing,setEditing]=useState<Channel|null>(null);
+  const [kind,setKind]=useState("dingtalk");
+  const [name,setName]=useState("");
+  const [values,setValues]=useState<Record<string,string>>({});
+  const [saving,setSaving]=useState(false);
+  const [formError,setFormError]=useState("");
+
+  useEffect(()=>{
+    api.channelKinds().then(setKinds).catch(onError);
+  },[onError]);
+
+  useEffect(()=>{
+    if(agents.length===0) { setAgentId(""); return; }
+    if(!agents.some((agent)=>agent.id===agentId)) setAgentId(agents[0].id);
+  },[agents,agentId]);
+
+  const reload=useCallback(async()=>{
+    if(!agentId) { setItems([]); return; }
+    setLoading(true);
+    try { setItems(await api.channels(agentId)); }
+    catch(error) { onError(error); }
+    finally { setLoading(false); }
+  },[agentId,onError]);
+
+  useEffect(()=>{ void reload(); },[reload]);
+
+  const activeKind=useMemo(()=>kinds.find((item)=>item.kind===kind),[kinds,kind]);
+  const agentOptions=useMemo(()=>agents.map((agent)=>({value:agent.id,label:agent.name})),[agents]);
+  const kindOptions=useMemo(()=>kinds.map((item)=>({value:item.kind,label:item.label})),[kinds]);
+  const kindLabel=(value:string)=>kinds.find((item)=>item.kind===value)?.label ?? value;
+
+  function resetForm(nextKind="dingtalk") {
+    setEditing(null);
+    setKind(nextKind);
+    setName("");
+    setValues({});
+    setFormError("");
+  }
+
+  function openCreate() {
+    resetForm(kinds[0]?.kind ?? "dingtalk");
+    setOpen(true);
+  }
+
+  function openEdit(channel:Channel) {
+    setEditing(channel);
+    setKind(channel.kind);
+    setName(channel.name);
+    const next:Record<string,string>={};
+    for(const [key,value] of Object.entries(channel.config)) next[key]=String(value ?? "");
+    setValues(next);
+    setFormError("");
+    setOpen(true);
+  }
+
+  async function save() {
+    if(!activeKind) return;
+    if(!name.trim()) { setFormError(t("请填写渠道名称")); return; }
+    const config:Record<string,unknown>={};
+    for(const field of activeKind.fields) {
+      const raw=(values[field.name] ?? "").trim();
+      const keepsSecret=!!editing && field.kind==="password"
+        && editing.secrets_set.includes(field.name) && !raw;
+      if(!raw && field.required && !keepsSecret) {
+        setFormError(t("请填写 {0}",field.label));
+        return;
+      }
+      // 编辑时密码留空 = 保持原值：不把空串发给后端。
+      if(field.kind==="password" && editing && !raw) continue;
+      if(raw) config[field.name]=raw;
+      else if(!field.required) config[field.name]="";
+    }
+    setFormError("");
+    setSaving(true);
+    try {
+      if(editing) {
+        await api.updateChannel(agentId,editing.id,{name:name.trim(),config});
+        message.success(t("渠道已更新。"));
+      } else {
+        await api.createChannel(agentId,{kind,name:name.trim(),config});
+        message.success(t("渠道已创建。"));
+      }
+      setOpen(false);
+      await reload();
+    } catch(error) { onError(error); }
+    finally { setSaving(false); }
+  }
+
+  async function toggle(channel:Channel,enabled:boolean) {
+    try {
+      await api.updateChannel(agentId,channel.id,{enabled});
+      await reload();
+    } catch(error) { onError(error); }
+  }
+
+  async function remove(channel:Channel) {
+    try {
+      await api.deleteChannel(agentId,channel.id);
+      message.success(t("已删除 {0}。",channel.name));
+      await reload();
+    } catch(error) { onError(error); }
+  }
+
+  async function copyWebhook(channel:Channel) {
+    const url=`${serverOrigin()}${channel.webhook_path}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      message.success(t("回调地址已复制。"));
+    } catch {
+      message.info(url);
+    }
+  }
+
+  const columns:TableColumnsType<Channel>=[
+    {title:t("名称"),dataIndex:"name",key:"name",
+      render:(value:string)=><Typography.Text strong>{value}</Typography.Text>},
+    {title:t("类型"),dataIndex:"kind",key:"kind",width:120,
+      render:(value:string)=><Tag color="blue">{kindLabel(value)}</Tag>},
+    {title:t("启用"),dataIndex:"enabled",key:"enabled",width:90,
+      render:(value:boolean,record:Channel)=><Switch checked={value} disabled={!canManage}
+        onChange={(checked)=>void toggle(record,checked)}/>},
+    {title:t("回调地址"),dataIndex:"webhook_path",key:"webhook_path",
+      render:(value:string,record:Channel)=><Space>
+        <Typography.Text code>{value}</Typography.Text>
+        <Button size="small" onClick={()=>void copyWebhook(record)}>{t("复制")}</Button>
+      </Space>},
+    {title:t("操作"),key:"actions",width:150,
+      render:(_value:unknown,record:Channel)=>canManage
+        ? <Space>
+            <Button size="small" onClick={()=>openEdit(record)}>{t("编辑")}</Button>
+            <Popconfirm title={t("删除这个渠道？")}
+              description={t("平台回调会立即失效；已有的会话绑定保留。")}
+              okText={t("删除")} cancelText={t("取消")}
+              onConfirm={()=>void remove(record)}>
+              <Button size="small" danger>{t("删除")}</Button>
+            </Popconfirm>
+          </Space>
+        : <Typography.Text type="secondary">{t("只读")}</Typography.Text>},
+  ];
+
+  return <div className="workspace-page">
+    <Card size="small" title={t("渠道（钉钉 / 企业微信 / 微信公众号）")}
+      extra={<Space>
+        <Select value={agentId} onChange={(value)=>setAgentId(String(value))}
+          options={agentOptions} placeholder={t("选择 Agent")} style={{minWidth:180}}/>
+        {canManage
+          ? <Button type="primary" onClick={openCreate}>{t("新建渠道")}</Button>
+          : <Tag>{t("只读")}</Tag>}
+      </Space>}>
+      <Space direction="vertical" size="middle" style={{width:"100%"}}>
+        <Alert type="info" showIcon
+          message={t("回复走主动推送，回调只负责收消息")}
+          description={t("平台回调会先收到 200，再由后台任务跑 Agent 并用平台接口把回复发出去；同一事件按平台消息 id 去重。凭据用 SECRETS_KEY 加密存储，读接口只返回非敏感字段。")}/>
+
+        <Table<Channel> rowKey="id" size="small" loading={loading} columns={columns}
+          dataSource={items} pagination={false}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t("还没有渠道。先选择一个 Agent，再新建钉钉或微信渠道。")}/>}}/>
+
+        <Typography.Text type="secondary">
+          {t("配置完把「回调地址」填到平台后台。钉钉填机器人回调；企业微信/公众号填接收消息服务器 URL，并保证 Token 与 EncodingAESKey 一致。")}
+        </Typography.Text>
+      </Space>
+    </Card>
+
+    <Modal title={editing ? t("编辑渠道") : t("新建渠道")} open={open}
+      onCancel={()=>setOpen(false)} onOk={()=>void save()}
+      confirmLoading={saving} okText={t("保存")} cancelText={t("取消")}>
+      <div className="ui-dialog-form">
+        <Field label={t("渠道名称")}>
+          <Input maxLength={120} value={name}
+            placeholder={t("例如：客服钉钉机器人")}
+            onChange={(event)=>setName(event.target.value)}/>
+        </Field>
+        <Field label={t("渠道类型")}>
+          <Select value={kind} disabled={!!editing} options={kindOptions}
+            onChange={(value)=>resetForm(String(value))}/>
+        </Field>
+        {activeKind?.description && <Typography.Text type="secondary">{activeKind.description}</Typography.Text>}
+        {activeKind?.fields.map((field)=>{
+          const configured=!!editing?.secrets_set.includes(field.name);
+          return <Field key={field.name} label={field.label}
+            extra={field.kind==="password" && configured
+              ? t("已配置；留空表示保持原值。")
+              : field.help || undefined}
+            error={formError && formError.includes(field.label) ? formError : undefined}>
+            {field.kind==="password"
+              ? <Input.Password autoComplete="new-password" placeholder={configured ? "••••••••" : field.placeholder}
+                  value={values[field.name] ?? ""}
+                  onChange={(event)=>setValues((prev)=>({...prev,[field.name]:event.target.value}))}/>
+              : <Input placeholder={field.placeholder} value={values[field.name] ?? ""}
+                  onChange={(event)=>setValues((prev)=>({...prev,[field.name]:event.target.value}))}/>}
+          </Field>;
+        })}
+        {formError && !activeKind?.fields.some((field)=>formError.includes(field.label))
+          && <div className="ui-field-error" role="alert">{formError}</div>}
+      </div>
+    </Modal>
+  </div>;
+}

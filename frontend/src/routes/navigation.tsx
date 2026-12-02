@@ -32,6 +32,7 @@ export const navigation: NavGroup[] = [
   ]},
   {label: "Agent 配置", items: [
     {id: "agents", label: "Agent 管理", title: "Agent 管理", icon: <RobotOutlined/>},
+    {id: "channels", label: "渠道", title: "多渠道网关（钉钉 / 微信）", icon: <CommentOutlined/>},
     {id: "skills", label: "技能", title: "技能", icon: <ThunderboltOutlined/>},
     {id: "tools", label: "工具", title: "工具与策略", icon: <ToolOutlined/>},
     {id: "workflows", label: "编排", title: "工作流编排", icon: <PartitionOutlined/>},

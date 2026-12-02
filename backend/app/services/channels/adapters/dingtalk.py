@@ -19,7 +19,8 @@ import hashlib
 import hmac
 import json
 import time
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,7 +55,7 @@ def _timestamp_seconds(raw: str) -> int:
 def _expected_sign(timestamp: str, app_secret: str) -> str:
     digest = hmac.new(
         app_secret.encode("utf-8"),
-        f"{timestamp}\n{app_secret}".encode("utf-8"),
+        f"{timestamp}\n{app_secret}".encode(),
         hashlib.sha256,
     ).digest()
     return base64.b64encode(digest).decode()
@@ -101,16 +102,15 @@ class DingTalkAdapter(ChannelAdapter):
         timestamp = headers.get("timestamp") or ""
         received = headers.get("sign") or ""
         if not timestamp or not received:
-            raise AppError(
-                ErrorCode.UNAUTHORIZED, "缺少钉钉签名头", status_code=401
-            )
+            raise AppError(ErrorCode.UNAUTHORIZED, "缺少钉钉签名头", status_code=401)
         try:
+            ts = float(timestamp)
+            if not ts:
+                raise ValueError("empty timestamp")
             if abs(time.time() - _timestamp_seconds(timestamp)) > _MAX_CLOCK_SKEW_SECONDS:
                 raise ValueError("timestamp out of range")
-        except (TypeError, ValueError) as exc:
-            raise AppError(
-                ErrorCode.UNAUTHORIZED, "钉钉签名时间戳非法或已过期", status_code=401
-            ) from exc
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise AppError(ErrorCode.UNAUTHORIZED, "钉钉签名时间戳非法或已过期", status_code=401) from exc
 
         expected = _expected_sign(timestamp, config["client_secret"])
         if not hmac.compare_digest(expected, received):
@@ -119,13 +119,9 @@ class DingTalkAdapter(ChannelAdapter):
         try:
             payload = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "钉钉回调不是合法 JSON", status_code=400
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "钉钉回调不是合法 JSON", status_code=400) from exc
         if not isinstance(payload, dict):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "钉钉回调不是 JSON 对象", status_code=400
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "钉钉回调不是 JSON 对象", status_code=400)
         if payload.get("encrypt"):
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
@@ -135,23 +131,16 @@ class DingTalkAdapter(ChannelAdapter):
         if payload.get("msgtype") != "text":
             return None
 
-        text_value = (payload.get("text") or {}).get("content") if isinstance(
-            payload.get("text"), dict
-        ) else None
+        text_value = (payload.get("text") or {}).get("content") if isinstance(payload.get("text"), dict) else None
         text = str(text_value or "").strip()
         if not text:
             return None
 
         external_user_id = str(
-            payload.get("senderStaffId")
-            or payload.get("senderId")
-            or payload.get("senderNick")
-            or ""
+            payload.get("senderStaffId") or payload.get("senderId") or payload.get("senderNick") or ""
         ).strip()
         if not external_user_id:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "钉钉事件缺少发送人标识", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "钉钉事件缺少发送人标识", status_code=422)
 
         return InboundEvent(
             event_id=_event_id(payload, body),
@@ -165,15 +154,11 @@ class DingTalkAdapter(ChannelAdapter):
             },
         )
 
-    async def send(
-        self, config: dict[str, Any], event: InboundEvent, text: str
-    ) -> None:
+    async def send(self, config: dict[str, Any], event: InboundEvent, text: str) -> None:
         url = str(event.reply_data.get("session_webhook") or "")
         parsed = urlparse(url)
         # sessionWebhook 只应指向钉钉；限定域名避免把回复发到任意地址。
-        if parsed.scheme != "https" or not (
-            parsed.hostname or ""
-        ).endswith("dingtalk.com"):
+        if parsed.scheme != "https" or not (parsed.hostname or "").endswith("dingtalk.com"):
             raise ChannelDeliveryError("钉钉事件缺少合法的 sessionWebhook")
         await delivery.send_text(
             url,

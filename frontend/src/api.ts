@@ -1,4 +1,4 @@
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import {getApiBase} from "./client/config";
 
@@ -166,6 +166,21 @@ export const api={
   request<Secret>("/secrets",{method:"POST",body:JSON.stringify(data)}),
  deleteSecret:(id:string)=>
   request<void>(`/secrets/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ channelKinds:()=>request<ChannelKind[]>("/channel-kinds"),
+ channels:(agentId:string)=>
+  request<Channel[]>(`/agents/${encodeURIComponent(agentId)}/channels`),
+ createChannel:(agentId:string,data:{kind:string;name:string;config:Record<string,unknown>;enabled?:boolean})=>
+  request<Channel>(`/agents/${encodeURIComponent(agentId)}/channels`,{
+   method:"POST",body:JSON.stringify(data),
+  }),
+ updateChannel:(agentId:string,channelId:string,data:{name?:string;config?:Record<string,unknown>;enabled?:boolean})=>
+  request<Channel>(`/agents/${encodeURIComponent(agentId)}/channels/${encodeURIComponent(channelId)}`,{
+   method:"PATCH",body:JSON.stringify(data),
+  }),
+ deleteChannel:(agentId:string,channelId:string)=>
+  request<void>(`/agents/${encodeURIComponent(agentId)}/channels/${encodeURIComponent(channelId)}`,{
+   method:"DELETE",
+  }),
  teams:()=>request<Team[]>("/teams"),
  createTeam:(data:{name:string;description?:string;supervisor_agent_id:string;members:{agent_id:string;role?:string;description?:string}[]})=>
   request<Team>("/teams",{method:"POST",body:JSON.stringify(data)}),

@@ -329,6 +329,26 @@ export interface Secret {
  created_by:string|null; created_at:string; updated_at:string;
 }
 
+/** 渠道类型的表单字段元数据；密码字段只声明，不回传值。 */
+export interface ChannelField {
+ name:string; label:string; kind:string; required:boolean;
+ placeholder:string; help:string;
+}
+export interface ChannelKind {
+ kind:string; label:string; description:string; fields:ChannelField[];
+}
+/** 一个渠道实例：钉钉 / 企业微信 / 微信公众号。 */
+export interface Channel {
+ id:string; agent_id:string; kind:string; name:string; enabled:boolean;
+ /** 非敏感配置；密码字段永远不在里面。 */
+ config:Record<string,unknown>;
+ /** 已设置的密码字段名，用于显示「已配置」。 */
+ secrets_set:string[];
+ /** 平台回调地址（不含域名）。 */
+ webhook_path:string;
+ created_at:string; updated_at:string;
+}
+
 /**
  * 隔离执行器的文件产物索引。
  * 列表不返回文件内容，下载走 /artifacts/{id}/download。

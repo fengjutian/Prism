@@ -93,16 +93,21 @@ Chatscope，JSON 编辑继续使用 Monaco。
   [features/tool-result-offload.md](features/tool-result-offload.md)）
 
 ## V0.4 Enterprise
-- ✅ OIDC、组织与多租户、RBAC（ABAC 未做）
+- ✅ OIDC、组织与多租户、RBAC、**ABAC 资源级授权**
   （已落地：API Key + OIDC/JWT 认证、三角色 RBAC、数据层多租户隔离、
-  租户生命周期与成员关系；**平台超管视图已落地**，见
+  租户生命周期与成员关系、资源归属/标签与 ABAC 规则，见
+  [features/abac.md](features/abac.md)；**平台超管视图已落地**，见
   [features/cost-accounting.md](features/cost-accounting.md)）
 - ✅ SQLite 为主数据库：默认部署使用 SQLite，新功能优先验证 SQLite 上的数据迁移与回归，CI 以 SQLite 为主。
 - PostgreSQL 保留语法与迁移兼容，真实 PostgreSQL 回归列为后续可选验证。
 - ✅ Redis 已支持作为可选限流后端。
 - ✅ 持久化工作流：进程内后端（每步提交、幂等续跑）已落地；Temporal 适配层已写，
   待真实 Temporal 服务验证，见 [features/durable-workflows.md](features/durable-workflows.md)
-- ✅ 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改；
+- ✅ 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改 +
+  **外部锚定**（文件 / HTTP，能检出尾部删除，见
+  [features/audit-anchoring.md](features/audit-anchoring.md)）；
+  **按工具调用次数配额**已落地，见
+  [features/tool-call-quota.md](features/tool-call-quota.md)；
   用量报表与 xlsx 导出已落地，**金额口径也已落地**：价格表 + 运行级 `RunCost`
   快照 + 覆盖率，见 [features/cost-accounting.md](features/cost-accounting.md)）
 - OpenTelemetry（已落地：链路、3 个指标、日志 trace 关联；默认关闭）

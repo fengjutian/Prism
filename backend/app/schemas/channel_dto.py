@@ -60,3 +60,16 @@ class ChannelRead(BaseModel):
     webhook_path: str
     created_at: datetime
     updated_at: datetime
+
+
+class ChannelEventRead(BaseModel):
+    """最近一次回调的去重与投递结果（排障用，不含消息正文）。"""
+
+    id: str
+    event_id: str
+    status: str
+    conversation_id: str | None
+    run_id: str | None
+    error: str
+    created_at: datetime
+    updated_at: datetime

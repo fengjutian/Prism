@@ -14,6 +14,7 @@ import {ApprovalPanel} from "../features/approvals/ApprovalPanel";
 import {UsagePanel} from "../features/usage/UsagePanel";
 import {OrganizationPanel} from "../features/organization/OrganizationPanel";
 import {SecretsPanel} from "../features/secrets/SecretsPanel";
+import {ChannelsPanel} from "../features/channels/ChannelsPanel";
 import {TeamsPanel} from "../features/teams/TeamsPanel";
 import {api} from "../api";
 import type {Artifact,Memory} from "../types";
@@ -157,6 +158,16 @@ export function TeamsPage() {
   const me=useAuth((state)=>state.me);
   const handleError=useUi((state)=>state.handle);
   return <TeamsPanel agents={agents}
+    canManage={me?.permissions.includes("write:agents") ?? false}
+    onError={handleError}/>;
+}
+
+/** 多渠道网关：配置钉钉 / 企业微信 / 微信公众号，复制回调地址到平台后台。 */
+export function ChannelsPage() {
+  const agents=useWorkspace((state)=>state.agents);
+  const me=useAuth((state)=>state.me);
+  const handleError=useUi((state)=>state.handle);
+  return <ChannelsPanel agents={agents}
     canManage={me?.permissions.includes("write:agents") ?? false}
     onError={handleError}/>;
 }

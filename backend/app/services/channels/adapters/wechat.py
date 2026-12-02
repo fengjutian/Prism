@@ -14,7 +14,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from defusedxml import ElementTree
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -60,18 +61,14 @@ def _parse_xml(raw: str) -> dict[str, str]:
     try:
         root = ElementTree.fromstring(raw)
     except Exception as exc:  # noqa: BLE001
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "微信回调不是合法 XML", status_code=400
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, "微信回调不是合法 XML", status_code=400) from exc
     return {child.tag: (child.text or "") for child in root}
 
 
 def _require_param(query: Mapping[str, str], name: str) -> str:
     value = query.get(name) or ""
     if not value:
-        raise AppError(
-            ErrorCode.UNAUTHORIZED, f"微信回调缺少 {name}", status_code=401
-        )
+        raise AppError(ErrorCode.UNAUTHORIZED, f"微信回调缺少 {name}", status_code=401)
     return value
 
 
@@ -131,9 +128,7 @@ class WeChatAdapter(ChannelAdapter):
         try:
             outer = _parse_xml(body.decode("utf-8"))
         except UnicodeDecodeError as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "微信回调不是 UTF-8", status_code=400
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "微信回调不是 UTF-8", status_code=400) from exc
 
         encrypted = outer.get("Encrypt") or ""
         if encrypted:
@@ -145,16 +140,12 @@ class WeChatAdapter(ChannelAdapter):
                     status_code=400,
                 )
             received = query.get("msg_signature") or ""
-            if not wework.verify_signature(
-                config["token"], timestamp, nonce, encrypted, received
-            ):
+            if not wework.verify_signature(config["token"], timestamp, nonce, encrypted, received):
                 raise AppError(ErrorCode.FORBIDDEN, "微信签名校验失败", status_code=403)
             try:
                 plain = wework.decrypt(encrypted, aes_key, config["app_id"])
             except wework.WeWorkCryptoError as exc:
-                raise AppError(
-                    ErrorCode.VALIDATION_ERROR, "微信消息解密失败", status_code=400
-                ) from exc
+                raise AppError(ErrorCode.VALIDATION_ERROR, "微信消息解密失败", status_code=400) from exc
             fields = _parse_xml(plain)
         else:
             received = query.get("signature") or ""
@@ -170,9 +161,7 @@ class WeChatAdapter(ChannelAdapter):
             return None
         external_user_id = str(fields.get("FromUserName") or "").strip()
         if not external_user_id:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "微信消息缺少发送人", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "微信消息缺少发送人", status_code=422)
         event_id = str(fields.get("MsgId") or "").strip()
         if not event_id:
             event_id = "sha1:" + wework.signature("", "", "", encrypted or body.hex())
@@ -183,9 +172,7 @@ class WeChatAdapter(ChannelAdapter):
             reply_data={"open_id": external_user_id},
         )
 
-    async def send(
-        self, config: dict[str, Any], event: InboundEvent, text: str
-    ) -> None:
+    async def send(self, config: dict[str, Any], event: InboundEvent, text: str) -> None:
         cache_key = f"wechat:{config['app_id']}"
         token = await delivery.access_token(
             cache_key,

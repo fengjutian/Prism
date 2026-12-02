@@ -96,10 +96,7 @@ def _latest_run_id(db: Session, conversation_id: str) -> str:
     from app.models.entities import Run
 
     run = db.scalars(
-        select(Run)
-        .where(Run.conversation_id == conversation_id)
-        .order_by(Run.started_at.desc())
-        .limit(1)
+        select(Run).where(Run.conversation_id == conversation_id).order_by(Run.started_at.desc()).limit(1)
     ).first()
     return run.id if run is not None else ""
 

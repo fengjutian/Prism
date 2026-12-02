@@ -7,8 +7,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar, Mapping
+from typing import Any, ClassVar
 
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ValidationError
@@ -83,9 +84,7 @@ class ChannelAdapter:
         """平台回调的即时应答；真正的回复走主动推送。"""
         return PlainTextResponse("", status_code=200)
 
-    async def send(
-        self, config: dict[str, Any], event: InboundEvent, text: str
-    ) -> None:
+    async def send(self, config: dict[str, Any], event: InboundEvent, text: str) -> None:
         raise NotImplementedError
 
 
@@ -100,9 +99,7 @@ def register(adapter: ChannelAdapter) -> ChannelAdapter:
 def get_adapter(kind: str) -> ChannelAdapter:
     adapter = _ADAPTERS.get(kind)
     if adapter is None:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"未知渠道类型 {kind}", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"未知渠道类型 {kind}", status_code=422)
     return adapter
 
 
@@ -113,9 +110,7 @@ def all_adapters() -> list[ChannelAdapter]:
 def require_text(value: Any) -> str:
     text = str(value or "").strip()
     if not text:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "消息内容为空", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "消息内容为空", status_code=422)
     return text[:MAX_TEXT_CHARS]
 
 
