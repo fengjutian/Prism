@@ -195,9 +195,7 @@ async def probe_channel_config(
         },
     )
     db.commit()
-    return ChannelProbeResult(
-        ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms
-    )
+    return ChannelProbeResult(ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms)
 
 
 @router.post(
@@ -229,9 +227,7 @@ async def probe_saved_channel(
         },
     )
     db.commit()
-    return ChannelProbeResult(
-        ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms
-    )
+    return ChannelProbeResult(ok=outcome.ok, detail=outcome.detail, latency_ms=outcome.latency_ms)
 
 
 @router.patch(

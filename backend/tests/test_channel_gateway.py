@@ -246,9 +246,7 @@ def test_delete_channel(client, agent):
 
 def test_probe_saved_dingtalk_channel(client, agent, sent):
     channel = _create(client, agent["id"]).json()
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["ok"] is True
@@ -264,18 +262,14 @@ def test_probe_saved_dingtalk_channel(client, agent, sent):
     assert DING_SECRET not in response.text
 
 
-def test_probe_reports_invalid_credentials_without_leaking_secret(
-    client, agent, monkeypatch
-):
+def test_probe_reports_invalid_credentials_without_leaking_secret(client, agent, monkeypatch):
     channel = _create(client, agent["id"]).json()
 
     async def fake_request(method, url, *, params=None, json_body=None, headers=None):
         return {"code": "InvalidAuthentication", "message": "appSecret is invalid"}
 
     monkeypatch.setattr(delivery, "_request_json", fake_request)
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/channels/{channel['id']}/probe")
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is False

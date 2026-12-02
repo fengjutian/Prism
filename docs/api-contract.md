@@ -103,6 +103,9 @@ Authorization: Bearer oak_xxxxxxxx
   `GET|PATCH|DELETE /agents/{agent_id}/channels/{channel_id}`；
   `GET /agents/{agent_id}/channels/{channel_id}/events`。读需要 `read`，
   写需要 `write:agents`；密码字段只写不读，未配置 `SECRETS_KEY` 时写入 503。
+- 连接检查：`POST /agents/{agent_id}/channels/probe`（草稿，密码留空可用
+  `channel_id` 复用旧值）与 `POST /agents/{agent_id}/channels/{channel_id}/probe`
+  （已保存）。返回 `{ok, detail, latency_ms}`；凭据错误是 `ok=false`，不是 5xx。
 - 公开回调（无 API Key，靠平台签名/解密）：`GET|POST /channels/{channel_id}/webhook`。
   钉钉 / 企业微信 / 微信公众号的验签、去重、后台运行与主动推送见
   [multi-channel-gateway.md](features/multi-channel-gateway.md)。

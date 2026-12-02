@@ -93,9 +93,7 @@ async def _run_probe(adapter, config: dict[str, Any]) -> ProbeOutcome:
     return ProbeOutcome(ok=ok, detail=str(detail)[:300], latency_ms=latency_ms)
 
 
-async def probe_channel(
-    db: Session, agent_id: str, channel_id: str
-) -> tuple[Channel, ProbeOutcome]:
+async def probe_channel(db: Session, agent_id: str, channel_id: str) -> tuple[Channel, ProbeOutcome]:
     """用已保存的凭据检查连接；不要求渠道处于启用状态。"""
     channel = get_channel(db, agent_id, channel_id)
     adapter = get_adapter(channel.kind)
@@ -123,9 +121,7 @@ async def probe_config(
     if channel_id:
         channel = get_channel(db, agent_id, channel_id)
         if channel.kind != adapter.kind:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "渠道类型与已保存配置不一致", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "渠道类型与已保存配置不一致", status_code=422)
         existing = config_service.decrypt(
             channel.tenant_id,
             channel.id,

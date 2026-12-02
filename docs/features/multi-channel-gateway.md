@@ -2,7 +2,7 @@
 
 > 状态：**已实现（文本消息）**
 > 对标：Octop `infra/gateway`（channel 配置与运行时）+ `api/routers/channels`
-> 测试：`backend/tests/test_channel_gateway.py`（23 个用例）
+> 测试：`backend/tests/test_channel_gateway.py`（27 个用例）
 
 ## 1. 问题
 
@@ -166,7 +166,18 @@ DELETE /api/v1/agents/{agent_id}/channels/{channel_id}
 
 # 最近的回调记录（排障：平台有没有打进、回复有没有发出）
 GET    /api/v1/agents/{agent_id}/channels/{channel_id}/events?limit=50
+
+# 连接检查：保存前用草稿配置 / 保存后用已存凭据
+POST   /api/v1/agents/{agent_id}/channels/probe
+POST   /api/v1/agents/{agent_id}/channels/{channel_id}/probe
 ```
+
+连接检查会用凭据换一次平台 access_token，返回 `{ok, detail, latency_ms}`：
+
+- 凭据错误是 `ok=false` + 平台安全摘要，不是 5xx；
+- 保存前检查可以只传明文非敏感字段，密码字段留空并带上 `channel_id`，
+  服务端复用已保存的密文；
+- 结果写审计 `channel.probed`（只记成功/耗时，不记凭据）。
 
 创建示例：
 
@@ -223,7 +234,7 @@ POST /api/v1/channels/{channel_id}/webhook   # 消息回调
 
 ## 8. 测试
 
-`backend/tests/test_channel_gateway.py`（23 个用例）：
+`backend/tests/test_channel_gateway.py`（27 个用例）：
 
 - 渠道 CRUD：密文落库、响应不含明文、密码字段留空保持原值、重名 409、删除；
 - 未配置 `SECRETS_KEY` → 503；配置不合法 → 422 且不回显提交的 secret；
@@ -232,7 +243,9 @@ POST /api/v1/channels/{channel_id}/webhook   # 消息回调
   非文本事件忽略、停用渠道 404、审计不含正文、事件排障接口只返回状态；
 - 企业微信：URL 验证解密 echostr、加密消息验签 → token → `message/send`、
   错误签名 403、receive_id 不匹配 400；
-- 微信公众号：明文 URL 验证、明文消息回复、安全模式解密 + 回复、错误签名 403。
+- 微信公众号：明文 URL 验证、明文消息回复、安全模式解密 + 回复、错误签名 403；
+- 连接检查：已保存渠道换 token、凭据错误 `ok=false` 且不回显 secret、草稿检查复用
+  已保存密码、viewer 无权检查。
 
 出站 HTTP 用 monkeypatch 模拟，不需要真实平台凭据；真实网络、企业可信 IP、
 公众号权限仍需按第 4 节人工联调。
