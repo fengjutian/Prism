@@ -189,6 +189,11 @@ export const api={
 
  me:()=>request<Me>("/me"),
  discoverModels:()=>request<{models:string[]}>("/models/discovery"),
+ searchOnlineSkills:(query:string,page:number)=>request<{
+   skills:{slug:string;name:string;description:string|null;version:string|null}[];total:number;
+ }>(`/skillhub-online?q=${encodeURIComponent(query)}&page=${page}`),
+ installOnlineSkill:(slug:string,version:string)=>request<SkillPackage>("/skillhub-online/install",
+   {method:"POST",body:JSON.stringify({slug,version})}),
  enabledModels:()=>request<{models:string[]}>("/models/enabled"),
  localModelProviders:()=>request<import("./types").LocalModelProvider[]>("/models/providers"),
  saveModelProvider:(id:string,data:{name:string;base_url:string;api_key?:string;enabled:boolean;models:string[]})=>

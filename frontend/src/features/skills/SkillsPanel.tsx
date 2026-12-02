@@ -9,6 +9,7 @@ import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent,Page,Skill,SkillHubEntry,SkillPackage} from "../../types";
 import {SkillBindings} from "./SkillBindings";
+import {OnlineSkills} from "./OnlineSkills";
 import "./skills.css";
 
 const MAX_FILE_BYTES=104003;
@@ -182,7 +183,10 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
     </Card>},
 
-    {key:"market",icon:<Store className="workspace-tab-icon" aria-hidden="true"/>,label:t("SkillHub 技能市场"),children:<Card size="small"
+    {key:"online",icon:<Store className="workspace-tab-icon" aria-hidden="true"/>,label:"SkillHub.cn",
+      children:<OnlineSkills canManage={canManage} packages={packages} onError={onError}
+        onInstalled={()=>Promise.all([loadPackages(),refreshSkills()])}/>},
+    {key:"market",icon:<Store className="workspace-tab-icon" aria-hidden="true"/>,label:t("本地技能包"),children:<Card size="small"
       extra={<Typography.Text type="secondary">{t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}</Typography.Text>}>
       <Space style={{marginBottom:10}} wrap>
         <Input size="small" style={{width:240}} allowClear

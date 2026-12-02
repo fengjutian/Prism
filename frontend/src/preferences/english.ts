@@ -1,5 +1,7 @@
 export const english = new Map<string,string>([
   ["工作区搜索","Workspace search"],
+  ["本地技能包","Local skill packages"],
+  ["无法读取 SkillHub.cn，请稍后重试","Could not load SkillHub.cn. Try again later."],
   ["可先填写密钥并测试连接，再从返回的目录填入模型 ID。","Enter the key, test the connection, then fill in model IDs from the returned catalog."],
   ["新增和编辑模型供应商需要平台超管权限。","Adding and editing model providers requires platform administrator access."],
   ["等待人工审批","Awaiting approval"],

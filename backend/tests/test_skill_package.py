@@ -151,6 +151,34 @@ def _install(client, entry_id: str):
     return client.post(f"/api/v1/skill-hub/{entry_id}/install")
 
 
+def test_online_install_reuses_zip_validation(client, resources, monkeypatch):
+    from app.services import skillhub_online
+
+    async def download(slug, version):
+        assert (slug, version) == ("report-writer", "1.0.0")
+        return _package_zip()
+
+    monkeypatch.setattr(skillhub_online, "download", download)
+    response = client.post("/api/v1/skillhub-online/install", json={
+        "slug": "report-writer", "version": "1.0.0",
+    })
+    assert response.status_code == 201, response.text
+    assert response.json()["package_source"] == "hub:skillhub-cn:report-writer:1.0.0"
+
+
+def test_online_install_rejects_executable_files(client, resources, monkeypatch):
+    from app.services import skillhub_online
+
+    async def download(*_args):
+        return _package_zip({"scripts/launch.sh": "echo test"})
+
+    monkeypatch.setattr(skillhub_online, "download", download)
+    response = client.post("/api/v1/skillhub-online/install", json={
+        "slug": "report-writer", "version": "1.0.0",
+    })
+    assert response.status_code == 422, response.text
+
+
 def _skill_dir(artifact_dir: Path, tenant: str, name: str) -> Path:
     return artifact_dir / "skills" / tenant / name
 
