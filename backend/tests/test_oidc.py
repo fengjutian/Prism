@@ -272,3 +272,61 @@ def test_membership_overrides_oidc_claimed_role(oidc_env, private_pem):
 
     assert me["role"] == "viewer"
     assert denied.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# OIDC 身份 ↔ 「人」（偏好按人存）
+# ---------------------------------------------------------------------------
+
+
+def test_same_oidc_subject_maps_to_one_user(oidc_env, private_pem):
+    """同一个 OIDC subject 两次登录 → 同一个 user、同一套偏好。"""
+    from sqlalchemy import select
+
+    from app.db.session import SessionLocal
+    from app.models.entities import User
+
+    with _client(_token(private_pem, subject="user-42")) as client:
+        response = client.put("/api/v1/preferences", json={"preferences": {"theme": "dark"}})
+        assert response.status_code == 200, response.text
+
+    with _client(_token(private_pem, subject="user-42")) as client:
+        body = client.get("/api/v1/preferences").json()["preferences"]
+        assert body == {"theme": "dark"}
+
+    with SessionLocal() as db:
+        users = db.scalars(select(User).where(User.subject == "oidc:user-42")).all()
+        assert len(users) == 1
+        assert users[0].auth_source == "oidc"
+        # display_name 取自 claims（preferred_username）
+        assert users[0].display_name == "tester"
+
+
+def test_different_oidc_subjects_do_not_share_preferences(oidc_env, private_pem):
+    """两个不同的 OIDC subject → 两个不同的人 → 偏好互相看不见。"""
+    with _client(_token(private_pem, subject="user-a")) as client:
+        client.put("/api/v1/preferences", json={"preferences": {"theme": "dark"}})
+
+    with _client(_token(private_pem, subject="user-b")) as client:
+        assert client.get("/api/v1/preferences").json()["preferences"] == {}
+
+
+def test_membership_does_not_strip_the_user(oidc_env, private_pem):
+    """membership 只覆盖**角色**，不能把 user_id 弄丢。
+
+    丢了 user_id，偏好就会落到空 user 上——同一个人的两把「视角」就对不上了。
+    """
+    from app.db.session import SessionLocal
+    from app.services.tenants import create_membership
+
+    with SessionLocal() as db:
+        create_membership(db, subject="oidc:user-1", role="viewer")
+        db.commit()
+
+    with _client(_token(private_pem, role="admin")) as client:
+        response = client.put("/api/v1/preferences", json={"preferences": {"theme": "dark"}})
+        assert response.status_code == 200, response.text
+
+    with _client(_token(private_pem, role="admin")) as client:
+        body = client.get("/api/v1/preferences").json()["preferences"]
+        assert body == {"theme": "dark"}

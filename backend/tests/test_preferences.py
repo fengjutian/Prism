@@ -1,8 +1,8 @@
 """个人偏好：读写自己的界面设置。
 
-这里守的是一条**隔离边界**：`Preference` 不是 TenantScoped 表，
-不受 ORM 的租户过滤保护，所以「按 owner_key 显式过滤」这一步必须由代码负责。
-一旦漏掉，身份 A 就能读到身份 B 的偏好。
+这里守的是一条**隔离边界**：偏好归属到**人**（`users.id`），查询时
+**显式**按 `user_id` 过滤；同时 `Preference` 继承 `TenantScoped`，
+ORM 的租户过滤也会生效。少任何一道，身份 A 就能读到身份 B 的偏好。
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ def test_non_serializable_value_is_rejected():
     with SessionLocal() as db:
         service = PreferenceService(db)
         with pytest.raises(AppError) as excinfo:
-            service.merge("owner-x", {"bad": {1, 2, 3}})
+            service.merge("user-x", {"bad": {1, 2, 3}})
     assert excinfo.value.status_code == 422
     assert excinfo.value.code == ErrorCode.VALIDATION_ERROR
 
@@ -139,7 +139,7 @@ def test_circular_reference_is_rejected():
     with SessionLocal() as db:
         service = PreferenceService(db)
         with pytest.raises(AppError) as excinfo:
-            service.merge("owner-x", {"bad": circular})
+            service.merge("user-x", {"bad": circular})
     assert excinfo.value.status_code == 422
 
 

@@ -37,7 +37,7 @@ def _make_artifact(db, filename: str, data: bytes) -> ToolArtifact:
     """登记一个产物，并把文件写进存储后端。"""
     invocation_id = "inv-preview-test"
     key = f"default/{invocation_id}/{filename}"
-    get_storage_backend().write_from(key, data)
+    get_storage_backend().write_bytes(key, data)
     row = ToolArtifact(
         invocation_id=invocation_id,
         run_id="run-preview-test",
@@ -48,6 +48,9 @@ def _make_artifact(db, filename: str, data: bytes) -> ToolArtifact:
     )
     db.add(row)
     db.flush()
+    # 提交后再发请求：留着未提交的事务会把 SQLite 锁住，
+    # 而请求本身也要写库（api_keys.last_used_at）。
+    db.commit()
     return row
 
 

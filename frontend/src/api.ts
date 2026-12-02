@@ -1,4 +1,4 @@
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -97,7 +97,14 @@ export const api={
  },
  agents:(offset=0,limit=50)=>request<Page<Agent>>(`/agents?offset=${offset}&limit=${limit}`),
   /** Agent 模板目录：随代码发布的角色定义。 */
-  agentTemplates:(locale="zh",division?:string,q?:string)=>{
+  personas:()=>request<PersonaList>("/personas"),
+ personaPreview:(code:string)=>
+   request<PersonaPreview>(`/personas/${encodeURIComponent(code)}/preview`),
+ instantiatePersona:(code:string,data:{name?:string;description?:string;model?:string})=>
+   request<PersonaInstantiateResult>(`/personas/${encodeURIComponent(code)}/instantiate`,{
+     method:"POST",body:JSON.stringify(data),
+   }),
+ agentTemplates:(locale="zh",division?:string,q?:string)=>{
     const params=new URLSearchParams({locale});
     if(division) params.set("division",division);
     if(q) params.set("q",q);

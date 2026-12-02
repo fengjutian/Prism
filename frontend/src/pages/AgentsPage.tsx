@@ -8,6 +8,7 @@ import {useUi} from "../stores/ui";
 import {useWorkspace} from "../stores/workspace";
 import {AgentEditor} from "../features/agents/AgentEditor";
 import {AgentTemplatePicker} from "../features/agents/AgentTemplatePicker";
+import {PersonaPicker} from "../features/agents/PersonaPicker";
 import type {Agent} from "../types";
 
 export function AgentsPage() {
@@ -21,6 +22,7 @@ export function AgentsPage() {
   const [editing,setEditing]=useState<Agent|null>(null);
   const [open,setOpen]=useState(false);
   const [templateOpen,setTemplateOpen]=useState(false);
+  const [personaOpen,setPersonaOpen]=useState(false);
 
   const canWrite=me?.permissions.includes("write:agents") ?? false;
 
@@ -52,6 +54,8 @@ export function AgentsPage() {
       extra={<Space>
         <Button disabled={!canWrite}
           onClick={()=>{ setTemplateOpen(true); }}>{t("从模板创建")}</Button>
+        <Button disabled={!canWrite}
+          onClick={()=>{ setPersonaOpen(true); }}>{t("按人设创建")}</Button>
         <Button type="primary" icon={<PlusOutlined/>} disabled={!canWrite}
           onClick={()=>{ setEditing(null); setOpen(true); }}>{t("新建 Agent")}</Button>
       </Space>}>
@@ -67,6 +71,16 @@ export function AgentsPage() {
       onSaved={(saved)=>{
         upsert(saved);
         setActive(saved.id);
+      }}/>
+
+    {/* 人设同理：创建完直接进编辑器接着调。 */}
+    <PersonaPicker open={personaOpen} onClose={()=>setPersonaOpen(false)}
+      onError={handleError}
+      onCreated={(saved)=>{
+        upsert(saved);
+        setActive(saved.id);
+        setEditing(saved);
+        setOpen(true);
       }}/>
 
     {/* 从模板创建完直接打开编辑器：模板给的是角色设定，具体怎么用还得自己调。 */}

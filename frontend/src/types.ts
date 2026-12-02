@@ -17,6 +17,30 @@ export interface AgentTemplateList {
   locale:string; total:number;
 }
 
+/** MBTI 人设档案：16 种类型之一。 */
+export interface Persona {
+  code:string; name_zh:string; name_en:string; nickname_zh:string;
+  summary_zh:string; summary_en:string;
+  descriptors_zh:string; descriptors_en:string;
+  color:string; symbol:string;
+  /** 四轴：[极点字母, 百分比] */
+  dimensions:{ei:[string,number];sn:[string,number];tf:[string,number];jp:[string,number]};
+  behavior:{
+    answer_style:string; casual_chat:string; conflict:string;
+    creativity:string; emotion:string; planning:string;
+    answer_style_zh:string; casual_chat_zh:string; conflict_zh:string;
+    creativity_zh:string; emotion_zh:string; planning_zh:string;
+  };
+}
+
+export interface PersonaList { personas:Persona[]; total:number }
+
+/** 渲染后的人设正文（Markdown）。 */
+export interface PersonaPreview { code:string; preview:string }
+
+/** 按人设创建 Agent 的结果。 */
+export interface PersonaInstantiateResult { agent:Agent; system_prompt_max_chars?:number }
+
 /** 模板详情：含正文，用于创建前预览。 */
 export interface AgentTemplateDetail extends AgentTemplate { content:string; locale:string }
 

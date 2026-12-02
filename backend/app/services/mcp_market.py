@@ -41,6 +41,7 @@ from app.services.artifacts import safe_relative_path
 from app.services.mcp_servers import (
     MANIFEST_FILENAME,
     MCP_NAME_PATTERN,
+    TRANSPORT_HTTP,
     McpServerSpec,
     discover_installed_servers,
     is_inside,
@@ -70,15 +71,29 @@ class McpMarketEntry:
     installed: bool = False
     # 条目所在目录。**不进 to_read**——那是给前端的，路径不该外泄。
     directory: Path | None = None
+    # streamable-http 的地址与请求头（请求头是凭据，列表接口只给名）
+    url: str = ""
+    headers: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def transport(self) -> str:
+        """传输类型：**url 非空 ⇒ streamable-http，否则 stdio**。"""
+        return TRANSPORT_HTTP if self.url.strip() else "stdio"
 
     def to_read(self) -> dict[str, Any]:
-        """给 DTO 用的字典。**只给环境变量的名，不给值**：值是凭据。"""
+        """给 DTO 用的字典。
+
+        **只给环境变量与请求头的名，不给值**：值是凭据。
+        """
         return {
             "name": self.name,
             "description": self.description,
             "command": self.command,
             "args": list(self.args),
             "env_keys": sorted(self.env),
+            "header_keys": sorted(self.headers),
+            "url": self.url,
+            "transport": self.transport,
             "timeout_seconds": self.timeout_seconds,
             "installed": self.installed,
         }
@@ -142,6 +157,8 @@ def discover_market() -> list[McpMarketEntry]:
                 timeout_seconds=spec.timeout_seconds,
                 installed=spec.name in installed,
                 directory=directory,
+                url=spec.url,
+                headers=dict(spec.headers),
             )
         )
     return entries
