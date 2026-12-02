@@ -2,7 +2,6 @@ import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUse
 
 import {getApiBase} from "./client/config";
 
-const BASE = getApiBase();
 const TOKEN_STORAGE = "agentPlatformAccessToken";
 
 export interface BackupImportResult {
@@ -592,7 +591,7 @@ export async function sendMessageStream(
  */
 export async function resumeRunStream(runId:string,handlers:StreamHandlers,after=0):Promise<void>{
  const key = tokenStore.get();
- const res = await fetch(`${BASE}/runs/${runId}/events/stream?after=${after}`,{
+ const res = await fetch(`${getApiBase()}/runs/${runId}/events/stream?after=${after}`,{
   headers:{...(key ? {Authorization:`Bearer ${key}`} : {})},
  });
  if(!res.ok) throw new ApiError(await describeError(res), res.status);

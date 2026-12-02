@@ -55,7 +55,7 @@ export function ServerSettingsDialog({open,onOpenChange}:Props) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setProbe({
           ok: true,
-          message: body.version ? t("连接成功 · 服务端版本 {version}").replace("{version}", body.version) : t("连接成功"),
+          message: body.version ? t("连接成功 · 服务端版本 {0}", body.version) : t("连接成功"),
         });
       } finally {
         window.clearTimeout(timer);
@@ -64,7 +64,7 @@ export function ServerSettingsDialog({open,onOpenChange}:Props) {
       const message = reason instanceof Error ? reason.message : String(reason);
       setProbe({
         ok: false,
-        message: t("无法连接服务端：{message}").replace("{message}", message),
+        message: t("无法连接服务端：{0}", message),
       });
     } finally {
       setBusy(false);

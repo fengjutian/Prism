@@ -94,6 +94,63 @@ Octop 的 `SubagentCatalog` 是给 `spawn_subagent` 用的**运行时目录**：
 代价是多了一步「创建」：Octop 那边可以随时按 slug 派活，我们得先把它变成 Agent。
 对这个平台来说这笔交换划算——我们没有「运行时目录」的概念，引入它反而要多一套生命周期。
 
+## Octop 的「专家」不是我们这种模板——差距在这里
+
+> 这一节是 2026-12-02 逐文件核对 Octop 副本后的结论，纠正了此前「专家 = 角色 prompt」
+> 的理解。**Octop 的 Expert 是一个带 manifest 的工作区目录，不是一段 prompt。**
+
+两边的东西根本不是同一个物种：
+
+| | Octop 专家 | 我们的模板 |
+|---|---|---|
+| 单元形态 | **目录**：`manifest.json` + `SOUL.md` + `IDENTITY.md` | **单个 md**：YAML 头 + 正文 |
+| 元数据 | manifest 里双语 label / description / welcome_message / icon_name / color / scene | YAML 头里的 name / description / color / emoji / vibe |
+| 快捷提示 | `quick_prompts[]`（标题 + 描述 + 预填 prompt + 图标颜色） | **没有** |
+| 任务示例 | `task_examples`（中英各一组自然语言定时任务范例） | **没有** |
+| 捆绑技能 | 目录下 `skills/<slug>/SKILL.md`，随专家一起种进工作区 | 只能事后手动绑 `skill_names` |
+| 捆绑子代理 | 目录下 `agents/*.md`，随专家一起种进工作区 | **没有**（`spawn_subagent` 派的是已存在的 Agent） |
+| 头像 | `avatar.py` 按 expert_id 解析内置头像 URL / 场景头像 | 只有 emoji |
+| 落地形态 | 种成一个**工作区**（目录树 + manifest），运行时按 slug 找 | 落成 `agents` 表的**一行记录** |
+
+Octop 内置专家目录 `infra/agents/experts/library/` 里只有 3 个专家
+（`default` / `ops-engineer` / `tencent-cvm-ops`），但每个都是完整工作区：
+
+```text
+experts/library/ops-engineer/
+  manifest.json    5.8 KB  双语元数据 + 6 条 quick_prompts + task_examples
+  SOUL.md          3.0 KB  人格正文
+  IDENTITY.md      1.7 KB  身份设定
+```
+
+**关键区分**：Octop 的「专家」有两套东西，容易混。
+
+1. `infra/agents/experts/`（11 个文件、约 4.4k 行 Python）——专家**机制**：
+   manifest 解析、头像、发布快照、SkillHub 市场、默认 Agent 引导。
+2. `infra/agents/subagents/library/`（271 个角色、约 14k 行）——`agency-agents` 角色库。
+   **这份我们已经搬了**（`backend/app/agent_templates/library/`，271 个 zh + 217 个 en）。
+
+所以「Octop 的专家」不是我们没搬的内容库——内容库早搬了。真正没做的是
+**第 1 套：把角色升级成「带技能、带子代理、带快捷提示、带欢迎语的工作区包」的那层机制**。
+
+## 这层机制值不值得做
+
+我们此前写的「不做市场发布 / 不做默认 Agent」，理由是「依赖 Octop 的 workspace 抽象与用户体系，搬不动」。
+**这个理由只对「发布到市场」成立，对「专家包」不成立。** 逐条看：
+
+| Octop 机制 | 我们的现状 | 能不能做 | 结论 |
+|---|---|---|---|
+| manifest 元数据（双语 label / welcome / icon / color） | 模板头有 name / description / color / emoji，**无 welcome_message / quick_prompts / task_examples** | 能：模板库加一个同级的 manifest.json，读取逻辑十几行 | **值得做**——quick_prompts 是聊天页直接能用的东西 |
+| 捆绑技能 `skills/` | 已有技能包机制（`skill_package.py`，整包 zip 安装） | 能：模板自带技能清单，创建时一并装 | **值得做**——用户挑一个「运维专家」却要自己找技能，体验是断的 |
+| 捆绑子代理 `agents/` | `spawn_subagent` 派的是已存在的 Agent | 能：模板声明子代理，创建时一起建 | 可做，但要看子代理创建是否值得暴露给用户 |
+| 头像 `avatar.py` | 只有 emoji | 能：emoji 已够用 | **不做**——收益低 |
+| 发布到市场 `publish.py` | 已有技能包市场 + 插件市场 | 能，但依赖 workspace 抽象 | **暂不做**——理由成立，缺的是「工作区」这个抽象本身 |
+| 默认 Agent `default_agent.py` | 无 | 能：新建用户自动建一个 Agent | **可选**——和「新建 Agent 默认模型」是一类需求 |
+
+**优先级建议**：`quick_prompts` + `welcome_message`（改模板库格式 + 聊天页渲染）
+→ 模板自带技能清单（复用现成技能包安装）
+→ 子代理捆绑（价值最大但改动面也最大）。
+前三步都不需要引入 Octop 的 workspace 抽象。
+
 ## 超长正文会被截断（但现在走不到这条路）
 
 `Agent.system_prompt` 的上限**不写死**：`settings.system_prompt_limit` 由

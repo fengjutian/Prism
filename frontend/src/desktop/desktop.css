@@ -419,7 +419,6 @@ body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  align-content: start;
   scrollbar-width: thin;
   scrollbar-color: var(--input-line) transparent;
 }
