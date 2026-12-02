@@ -185,7 +185,8 @@ def test_instantiate_creates_a_real_agent(client):
 
     # 并且存了 v1（版本序列要完整）
     versions = client.get(f"/api/v1/agents/{agent['id']}/versions").json()
-    assert versions["total"] == 1
+    assert len(versions) == 1
+    assert versions[0]["version"] == 1
 
 
 def test_instantiate_can_override_name_and_model(client):
