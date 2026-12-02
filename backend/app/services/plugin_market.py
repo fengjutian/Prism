@@ -70,6 +70,8 @@ class MarketPlugin:
     read_only: bool
     renderer: str
     installed: bool
+    # 条目所在目录。**不进 to_dict**——那是给前端的，路径不该外泄。
+    directory: Path
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -136,6 +138,7 @@ def _build_entry(directory: Path, spec, installed: set[str]) -> MarketPlugin:
         read_only=spec.read_only,
         renderer=spec.renderer,
         installed=spec.name in installed,
+        directory=directory,
     )
 
 

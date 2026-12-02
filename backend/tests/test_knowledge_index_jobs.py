@@ -17,10 +17,10 @@ import asyncio
 
 import pytest
 
+from app.core.config import settings
 from app.services.knowledge_base import index_jobs
 from app.services.knowledge_base.index_worker import drain_index_jobs, index_worker_loop
 from app.services.knowledge_base.ocr import OcrProvider
-from app.core.config import settings
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
 
@@ -75,7 +75,7 @@ class FakeOcr:
     ) -> dict[int, str]:
         if pages is None:
             return {0: self._text}
-        return {index: self._text for index in pages}
+        return dict.fromkeys(pages, self._text)
 
 
 def _fake_scanned_pdf(monkeypatch) -> None:

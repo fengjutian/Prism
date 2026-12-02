@@ -963,8 +963,43 @@ class SkillRead(BaseModel):
     description: str
     instructions: str
     enabled: bool
+    # 空 = 手工创建/单文件导入；有值 = 来自技能包（形如 "hub:<entry_id>"）。
+    package_source: str = ""
+    # 资源文件目录（相对 artifact 根目录）；空 = 没有资源。
+    package_dir: str = ""
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class SkillPackageRead(BaseModel):
+    """已安装的技能包条目（技能 + 它的资源文件）。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    description: str
+    instructions: str
+    enabled: bool
+    package_source: str = ""
+    package_dir: str = ""
+    # 资源文件清单（相对资源目录的路径）。空 = 该包没带资源。
+    resources: list[str] = Field(default_factory=list)
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class SkillHubEntryRead(BaseModel):
+    """SkillHub 里的一个技能包条目。
+
+    `installed` 是**当前租户**是否已经装上它——hub 是全局共享的，
+    但「装没装」是租户自己的事。
+    """
+
+    id: str
+    name: str
+    description: str
+    resources: list[str] = Field(default_factory=list)
+    installed: bool = False
 
 
 class AgentRef(BaseModel):

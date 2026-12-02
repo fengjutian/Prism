@@ -394,6 +394,14 @@ def register_plugin(
     if registry.get_by_name(spec.name) is not None:
         raise AppError(ErrorCode.CONFLICT, f"工具 {spec.name} 已存在", status_code=409)
 
+    # 只存插件名：插件的位置与命令行由运维放在插件目录里。
+    # renderer 是**展示提示**（前端内置渲染器名），不是路径也不是命令，
+    # 存它不削弱上面那条安全边界；存下来是为了运行时能把渲染器
+    # 随工具结果一起发给前端，而不用再回查插件目录。
+    plugin_config: dict[str, object] = {"plugin": spec.name}
+    if spec.renderer:
+        plugin_config["renderer"] = spec.renderer
+
     tool = ToolDefinition(
         name=spec.name,
         description=spec.description,
@@ -401,11 +409,7 @@ def register_plugin(
         permissions=spec.permissions,
         timeout_seconds=spec.timeout_seconds,
         execution_type="plugin",
-        # 只存插件名：插件的位置与命令行由运维放在插件目录里。
-        # renderer 是**展示提示**（前端内置渲染器名），不是路径也不是命令，
-        # 存它不削弱上面那条安全边界；存下来是为了运行时能把渲染器
-        # 随工具结果一起发给前端，而不用再回查插件目录。
-        config={"plugin": spec.name, "renderer": spec.renderer},
+        config=plugin_config,
         enabled=True,
         read_only=spec.read_only,
         requires_approval=spec.requires_approval,

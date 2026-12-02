@@ -91,8 +91,8 @@
 |---|---|---|
 | 工具注册 + JSON Schema 校验 | `infra/agents/plugins`、`api/routers/agent_tools` | ✅ |
 | 服务端策略（deny-by-default）+ 审计 | `infra/agents/security/policy_store.py`、`tool_guard_rules.py` | ✅ |
-| 插件系统 + 插件市场 + 插件 UI 渲染协议 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | 🟡 插件协议已落地（本地目录发现 + 子进程执行，见 [plugin-protocol.md](plugin-protocol.md)）；市场与 UI 渲染协议未做 |
-| Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ |
+| 插件系统 + 插件市场 + 插件 UI 渲染宿主 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | ✅ 协议 + 市场（本地目录 + 平台超管安装）+ 白名单渲染宿主，见 [plugin-protocol.md](plugin-protocol.md) |
+| Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ 上游协议未对标（我们用的是自己的白名单渲染宿主） |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio、连接池） |
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ❌ 只支持环境变量声明 |
 | 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](executor-input-mounts.md)、[executor-network-allowlist.md](executor-network-allowlist.md)、[executor-streaming-logs.md](executor-streaming-logs.md)、[executor-sandbox-backends.md](executor-sandbox-backends.md)） |
@@ -104,8 +104,8 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names） |
-| 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | 🟡 [可导入单个本地 SKILL.md](local-skill-import.md)；未接整包资源、远程安装或卸载 |
-| SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ❌ |
+| 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | ✅ [技能包（整包资源）安装与卸载 + SkillHub 市场](skill-packages.md) |
+| SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ✅ 见 [skill-packages.md](skill-packages.md) |
 | 演示文稿等成品技能 | `infra/skills/presentation.py` | ❌ |
 | 技能管理技能（skill-manager） | `infra/agents/builtin_skills/skill-manager` | ❌ |
 
@@ -114,7 +114,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 知识库 CRUD | `infra/knowledge/service.py`、`api/routers/knowledge_bases` | ✅ |
-| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | 🟡 txt/md/csv/log/html/pdf/docx/xlsx 文本解析与切块已实现；扫描版 PDF 的 OCR 未实现 |
+| 解析 / OCR / 分块 | `parse.py`、`ocr.py`、`chunk.py` | ✅ 文本解析与切块 + 扫描件 OCR（本地 ONNX 引擎，无外部二进制），见 [knowledge-base.md](knowledge-base.md) |
 | 向量化 / 索引 / 检索 | `embed.py`、`index.py`、`retrieve.py` | ✅ |
 | 引用与来源标注 | `citations.py`、`hint.py` | ✅ 引用标号 `[n]` + 来源名 + 模型侧提示（见 [knowledge-base.md](knowledge-base.md)） |
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
@@ -216,9 +216,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 29 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI |
-| 🟡 部分 | 24 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、插件（协议已落地，市场/UI 协议未做）、前端国际化、聊天斜杠命令、工作区搜索等 |
-| ❌ 没有 | 26 | 插件市场与 UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端、CLI…（CLI 已补，见上） |
+| ✅ 已有 | 33 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub** |
+| 🟡 部分 | 21 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、前端国际化、聊天斜杠命令、工作区搜索等 |
+| ❌ 没有 | 25 | Octop UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 
@@ -254,12 +254,12 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 插件市场与 UI 渲染协议（Octop 的 `octop_ui`）——插件协议本身已落地
-  （见 [plugin-protocol.md](plugin-protocol.md)），剩下的是市场与前端渲染宿主
-- 技能包 / SkillHub 市场
 - 专家目录 / 人设 MBTI
 - 管理后台、偏好设置、服务端 i18n、全局搜索扩展
-- OCR（聊天附件已做，见 [chat-attachments.md](chat-attachments.md)）
+- MCP 服务器管理 / 市场
+- 插件市场与 UI 渲染宿主已完成（见 [plugin-protocol.md](plugin-protocol.md)）；
+  技能包与 SkillHub 已完成（见 [skill-packages.md](skill-packages.md)）；扫描件 OCR 已完成
+  （见 [knowledge-base.md](knowledge-base.md)）
 
 **第四层：不建议照搬**
 
@@ -279,10 +279,11 @@
 | 运维 | 备份恢复 / 执行器镜像策略 / 安全评审 | ✅ 完成 |
 | 产品 | 会话分叉 / 知识库引用与读取门 / 文件上传解析 | ✅ 完成 |
 | 平台 | 团队协作 / 插件协议 / AI 网关 / 工作流 DSL | ✅ 完成 |
+| 生态 | 插件市场与 UI 渲染宿主 / 技能包与 SkillHub / 扫描件 OCR | ✅ 完成 |
 
 **下一步候选**（按依赖成本排序）：
 
-1. 插件市场与前端 UI 渲染宿主（协议已落地，见 [plugin-protocol.md](plugin-protocol.md)）
-2. OCR（纯本地，小；聊天附件已做，见 [chat-attachments.md](chat-attachments.md)）
-3. 管理员后台、偏好设置（纯本地，中等）
+1. 管理员后台、偏好设置（纯本地，中等）
+2. MCP 服务器管理 / 市场（纯本地，中等）
+3. 专家目录 / 人设 MBTI（纯本地，中等偏大）
 4. 多渠道网关、语音、本地模型（需要外部服务）

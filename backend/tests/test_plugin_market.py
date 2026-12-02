@@ -84,11 +84,14 @@ def market_dirs(tmp_path):
 
 
 @pytest.fixture
-def platform_admin_key():
+def platform_admin_key(admin_auth):
     """一把**平台超管**密钥。
 
     `ApiKeyService.create` 不给这个开关——它是给引导/运维用的，
     所以这里直接改库里的标记。
+
+    显式依赖 `admin_auth`：那个 fixture 会设置请求头 Authorization，
+    必须在它**之后**再换成超管密钥，否则头会被盖回普通 admin。
     """
 
     def _factory() -> str:
@@ -127,6 +130,10 @@ def test_market_search_filters_by_keyword(client, market_dirs):
     manifest = dict(MANIFEST)
     manifest["name"] = "other_demo"
     manifest["description"] = "另一个插件"
+    # 元数据也要换掉：标题里同样带「示例」的话，搜「示例」本就该命中它
+    manifest["market"] = dict(MANIFEST["market"])
+    manifest["market"]["title"] = "别的插件"
+    manifest["market"]["tags"] = ["别的"]
     (other / "plugin.json").write_text(
         json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
     )
@@ -192,8 +199,9 @@ def test_uninstall_removes_the_directory(client, market_dirs, platform_admin_key
     assert missing.status_code == 404, missing.text
 
 
-def test_upload_publishes_to_the_market(client, market_dirs):
+def test_upload_publishes_to_the_market(client, market_dirs, platform_admin_key):
     market, _plugins = market_dirs
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
     source = market / "_src"
     _write_entry(source)
     payload = _zip_of(source)
@@ -207,9 +215,10 @@ def test_upload_publishes_to_the_market(client, market_dirs):
     assert (market / "market_demo" / "plugin.json").is_file()
 
 
-def test_upload_rejects_path_traversal(client, market_dirs):
+def test_upload_rejects_path_traversal(client, market_dirs, platform_admin_key):
     """zip-slip：包里写 `../../evil.txt` 不能写到市场目录外面。"""
     market, _plugins = market_dirs
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("market_demo/plugin.json", json.dumps(MANIFEST))
@@ -224,7 +233,8 @@ def test_upload_rejects_path_traversal(client, market_dirs):
     assert not (market.parent / "evil.txt").exists()
 
 
-def test_upload_rejects_non_zip(client, market_dirs):
+def test_upload_rejects_non_zip(client, market_dirs, platform_admin_key):
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
     response = client.post(
         "/api/v1/tools/plugins/market/upload",
         files={"file": ("demo.zip", b"not a zip", "application/zip")},
@@ -246,3 +256,4 @@ def test_install_rejects_unknown_plugin(client, market_dirs, platform_admin_key)
     client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
     response = client.post("/api/v1/tools/plugins/market/nope/install")
     assert response.status_code == 404, response.text
+

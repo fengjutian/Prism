@@ -225,7 +225,7 @@ class LocalOcrProvider:
     def _result_text(self, result) -> str:
         """rapidocr 的返回结构在不同版本里换过位置，两种都认。"""
         texts = getattr(result, "txts", None)
-        if isinstance(texts, (list, tuple)):
+        if isinstance(texts, list | tuple):
             return "\n".join(str(line) for line in texts if str(line).strip())
         return str(texts or "").strip()
 
