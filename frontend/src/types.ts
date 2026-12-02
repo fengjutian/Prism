@@ -1,4 +1,20 @@
 export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; created_at:string; updated_at:string }
+
+/**
+ * Agent 的一次配置快照。
+ * 列表项不含 snapshot 全文；changed 记的是相对上一版改动的字段名。
+ */
+export interface AgentVersion {
+ id:string; agent_id:string; version:number; label:string|null;
+ source:"auto"|"manual"|string; changed:string[]; created_by:string|null;
+ created_at:string; is_current:boolean;
+}
+
+/** 手动存一版时可以看到快照全文。 */
+export interface AgentVersionDetail extends AgentVersion { snapshot:Record<string,unknown> }
+
+/** 回滚结果：报告实际改了哪些字段，否则用户只能自己对比前后两个 Agent。 */
+export interface AgentRestoreResult { agent:Agent; restored_version:number; changed_fields:string[] }
 export interface Skill { id:string; name:string; description:string; enabled:boolean }
 /** 密钥列表项：明文只在创建响应里出现一次。 */
 export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null }
@@ -54,6 +70,12 @@ export interface AuditLog {
  detail:Record<string,unknown>|null; created_at:string;
 }
 
+/** 审计哈希链校验结论：broken_at 指出首个断裂点的 seq。 */
+export interface AuditVerifyResult {
+ valid:boolean; checked:number; legacy:number;
+ broken_at:number|null; reason:string|null;
+}
+
 export interface Run {
  id:string; agent_id:string|null; conversation_id:string|null; key_id:string|null;
  status:"running"|"succeeded"|"failed"|string;
@@ -103,6 +125,22 @@ export interface KnowledgeBase {
 export interface KnowledgeDocument {
  id:string; knowledge_base_id:string; name:string;
  chunk_count:number; created_at:string;
+ /** 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。 */
+ index_status?:string;
+ /** 索引失败的原因；成功时为空串。 */
+ index_error?:string;
+}
+
+/** 索引任务：文件上传后排队的解析/OCR/切块任务。 */
+export interface IndexJob {
+ id:string; knowledge_base_id:string; document_id:string; filename:string;
+ status:string; error:string; chunk_count:number; attempts:number;
+ created_at:string; started_at?:string|null; finished_at?:string|null;
+}
+
+/** OCR 引擎状态：扫描件能不能救，看这个。 */
+export interface OcrStatus {
+ provider:string; available:boolean; detail:string;
 }
 
 export interface KnowledgeSearchHit {

@@ -76,6 +76,10 @@ class Settings(BaseSettings):
     context_summary_trigger_ratio: float = 0.8
     context_summary_keep_messages: int = 6
     context_summary_max_chars: int = 2000
+    # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。
+    # 打开这个开关后，每次请求前会把消息裁回预算内——assistant 的工具调用消息与
+    # 它的 tool 结果成对处理，不会拆散成非法序列。关掉则保持旧行为（可能超预算）。
+    context_tool_loop_trim_enabled: bool = True
     # 长期记忆：每次运行按相关度注入若干条
     memory_enabled: bool = True
     memory_inject_limit: int = 5
@@ -85,6 +89,10 @@ class Settings(BaseSettings):
     # 本地模型（Ollama）：MODEL_PROVIDER=ollama 时使用
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
+    # OpenAI 兼容的流式接口默认不返回 usage，要显式要 stream_options。
+    # 个别兼容服务不认这个字段（会 400），那时会自动退回不带它再试一次；
+    # 也可以直接关掉这个开关，彻底不发送该字段。
+    model_stream_include_usage: bool = True
     # 备份导入的大小上限（字节），默认 20 MB
     backup_max_bytes: int = 20 * 1024 * 1024
     # 知识库：切块大小、重叠、默认召回条数与单次扫描上限
@@ -96,6 +104,18 @@ class Settings(BaseSettings):
     knowledge_ranking: str = "lexical"
     # 单个上传文件的大小上限（字节），默认 5 MB
     knowledge_max_upload_bytes: int = 5 * 1024 * 1024
+    # ---- 索引队列（文件上传的慢路径）----
+    # 是否启动后台索引 worker。关掉它，上传的文件会一直停在 pending。
+    knowledge_index_enabled: bool = True
+    # 轮询间隔（秒）与单轮最多处理的任务数
+    knowledge_index_tick_seconds: float = 2.0
+    knowledge_index_max_jobs_per_tick: int = 5
+    # 原件暂存目录；留空则挂在 artifact 目录下
+    knowledge_index_staging_dir: str = ""
+    # OCR 引擎：disabled（默认）/ pytesseract。选 pytesseract 但没装依赖时，
+    # 扫描件会带着「怎么装」的提示失败，而不是静默跳过。
+    knowledge_ocr_provider: str = "disabled"
+    knowledge_ocr_languages: str = "chi_sim+eng"
     # 大 payload 旁路：工具结果超过这个长度就不进模型上下文，只给引用
     tool_result_offload_enabled: bool = True
     tool_result_offload_chars: int = 4000

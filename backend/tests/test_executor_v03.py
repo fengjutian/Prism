@@ -269,9 +269,7 @@ def test_streaming_logs_are_optional(monkeypatch):
 
 def test_log_frames_without_result_are_rejected(monkeypatch):
     """只有日志帧、没有结果帧 = 协议不完整，必须报错而不是当成成功。"""
-    import json
     import os
-    import subprocess
 
     script = Path(os.environ.get("TEMP", ".")) / "agent-executor-no-result.py"
     script.write_text(

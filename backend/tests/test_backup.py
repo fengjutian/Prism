@@ -121,7 +121,12 @@ def test_round_trip_restores_data(client, agent):
     payload = _export(client)
 
     # 清空一个技能后重新导入：同名跳过，其余新建
-    client.delete(f"/api/v1/skills/{payload['data']['skills'][0]['id']}")
+    # 先摘掉 Agent 上的引用：技能被引用时不允许删除（409）。
+    # 原来这里直接 DELETE 却不看状态码，而那时根本没有 DELETE 端点，
+    # 一直静默走 405——测试看着是「清空后再导入」，其实什么都没清掉。
+    client.patch(f"/api/v1/agents/{agent['id']}", json={"skill_names": []})
+    skill_id = payload["data"]["skills"][0]["id"]
+    assert client.delete(f"/api/v1/skills/{skill_id}").status_code == 204
 
     response = _import(client, payload)
     assert response.status_code == 200, response.text

@@ -116,6 +116,17 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
+  /** 重新排队索引：失败的任务会用同一份原件重试。 */
+  async function reindexDocument(document:KnowledgeDocument) {
+    if(!selectedId) return;
+    setBusy(true);
+    try {
+      await api.reindexKnowledgeDocument(selectedId,document.id);
+      await reloadDocuments(selectedId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
   async function runSearch() {
     if(!selectedId||!query.trim()) return;
     setBusy(true);
@@ -128,10 +139,18 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   }
 
   const uploadProps:UploadProps={
-    accept:".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx",
+    accept:".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp",
     multiple:false, showUploadList:false, disabled:!canWrite||busy||!selectedId,
     beforeUpload:(file)=>{ void uploadFile(file as File); return false; },
   };
+
+  // 有文档还在排队时轮询刷新——后台索引完成前，状态列得自己更新。
+  const hasPending=shownDocuments.some(item=>item.index_status==="pending");
+  useEffect(()=>{
+    if(!selectedId||!hasPending) return;
+    const timer=setInterval(()=>{ void reloadDocuments(selectedId); },2000);
+    return ()=>clearInterval(timer);
+  },[selectedId,hasPending,reloadDocuments]);
 
   const columns:TableColumnsType<KnowledgeDocument>=[
     {title:t("名称"),dataIndex:"name",key:"name",
@@ -139,13 +158,27 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         <Typography.Text>{value}</Typography.Text>
         {focusedHere?.document.id===item.id&&
           <Typography.Text type="secondary">{t("搜索命中")} · {focusedHere.excerpt}</Typography.Text>}
+        {item.index_status==="failed"&&item.index_error&&
+          <Typography.Text type="danger" style={{fontSize:12}}>{item.index_error}</Typography.Text>}
       </div>},
+    {title:t("状态"),key:"index_status",width:96,
+      render:(_,item)=>{
+        const status=item.index_status ?? "ready";
+        if(status==="pending") return <Tag color="processing">{t("索引中")}</Tag>;
+        if(status==="failed") return <Tag color="error">{t("索引失败")}</Tag>;
+        return <Tag color="success">{t("可检索")}</Tag>;
+      }},
     {title:t("块数"),dataIndex:"chunk_count",key:"chunk_count",width:80},
     {title:t("时间"),dataIndex:"created_at",key:"created_at",width:170,
       render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
-    {title:"",key:"actions",width:80,align:"right",
-      render:(_,item)=><Button type="text" danger size="small" disabled={!canWrite||busy}
-        onClick={()=>void removeDocument(item)}>{t("删除")}</Button>},
+    {title:"",key:"actions",width:140,align:"right",
+      render:(_,item)=><Space size={0}>
+        {item.index_status==="failed"&&<Button type="text" size="small"
+          disabled={!canWrite||busy}
+          onClick={()=>void reindexDocument(item)}>{t("重试")}</Button>}
+        <Button type="text" danger size="small" disabled={!canWrite||busy}
+          onClick={()=>void removeDocument(item)}>{t("删除")}</Button>
+      </Space>},
   ];
 
   return <div className="workspace-page">
@@ -199,7 +232,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <Button icon={<UploadOutlined/>} loading={busy}>{t("上传文件")}</Button>
             </Upload>
             <small className="muted">
-              {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB")}
+              {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / 图片，单文件上限 5 MB")}
+            </small>
+            <small className="muted">
+              {t("文件上传后由服务端后台解析并索引，完成前状态显示「索引中」；扫描件需要服务端配置 OCR 引擎。")}
             </small>
           </div>}
 

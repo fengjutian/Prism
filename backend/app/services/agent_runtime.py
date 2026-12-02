@@ -2,7 +2,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -30,9 +30,13 @@ from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
+    ContextBreakdown,
     ContextResult,
+    build_breakdown,
     build_messages,
     context_breakdown,
+    measure_tool_specs,
+    trim_to_budget,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.executor_client import ExecutorLogLine
@@ -54,7 +58,7 @@ from app.services.runs import (
     RunRecorder,
     finalize_failure,
 )
-from app.services.skills import compose_system_prompt
+from app.services.skills import compose_system_prompt_parts
 from app.services.summarizer import summarize_history
 from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
 from app.services.tooling.tool_offload import (
@@ -96,6 +100,29 @@ class _RunState:
     start_iteration: int = 1
     # 本次运行收到的执行器日志字符数（增量文本不落库，只留汇总）
     log_chars: int = 0
+    # 模型上报的 token 合计。None = 模型没上报（**不是** 0）。
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    # 有没有哪一轮模型没上报 token——有一轮缺，这次运行的合计就不可信。
+    tokens_complete: bool = True
+    # system 提示词的构成（agent / skills / mode / memory / summary 的字符数），
+    # 用于回答「system 里的空间被谁吃了」。续跑时拿不到原始拼装过程，
+    # 留空——分解里 system_parts_known 会标 False。
+    context_parts: dict[str, int] = field(default_factory=dict)
+
+
+def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
+    """把这一轮模型上报的 token 累加到运行状态。
+
+    没有上报就是**缺数据**，不是 0：写 0 会被报表当成「这次真的没消耗」。
+    任何一轮没上报，这次运行的 token 合计就不可信 → 标成不完整，
+    结束时写 None（而不是一个偏小的数字）。
+    """
+    if reply.prompt_tokens is None or reply.completion_tokens is None:
+        state.tokens_complete = False
+        return
+    state.prompt_tokens = (state.prompt_tokens or 0) + reply.prompt_tokens
+    state.completion_tokens = (state.completion_tokens or 0) + reply.completion_tokens
 
 
 class AgentRuntime:
@@ -237,6 +264,9 @@ class AgentRuntime:
                     iteration=iteration,
                     message_count=len(state.messages),
                     tools=state.tool_names,
+                    # `context` 是预算口径的占用分解（契约字段）；
+                    # `context_breakdown` 是分项字符统计（前端运行页用）。
+                    context=self._context_breakdown(state).to_dict(),
                     context_breakdown=context_breakdown(state.messages, state.tool_specs),
                     streaming=True,
                 )
@@ -260,6 +290,7 @@ class AgentRuntime:
                         elif isinstance(event, StreamDone):
                             reply = event.reply
                     model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
+                    _accumulate_usage(state, reply)
 
                 state.recorder.event(
                     "model.response",
@@ -366,12 +397,13 @@ class AgentRuntime:
         # 单次请求可临时覆盖；否则用会话上的粘性设置；再否则回落默认值。
         resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
-        system_prompt, applied_skills = compose_system_prompt(db, agent)
+        system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, agent)
         hint = mode_hint(resolved_mode)
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
 
         # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
+        memory_chars = 0
         if settings.memory_enabled:
             memory_block = retrieve_block(
                 db,
@@ -381,6 +413,7 @@ class AgentRuntime:
             )
             if memory_block:
                 system_prompt = f"{system_prompt}\n\n{memory_block}".strip()
+                memory_chars = len(memory_block)
                 log_event(
                     logger,
                     "memory injected",
@@ -388,14 +421,13 @@ class AgentRuntime:
                     memory_chars=len(memory_block),
                 )
 
-        recorder.event(
-            "run.started",
-            agent_id=agent.id,
-            conversation_id=conversation.id,
-            model=agent.model,
-            skills=applied_skills,
-            mode=resolved_mode,
-        )
+        # system 提示词的构成——占用分解要能回答「空间被谁吃了」
+        context_parts: dict[str, int] = {
+            "agent": len(agent.system_prompt or ""),
+            "skills": skills_chars,
+            "mode": len(hint) if hint else 0,
+            "memory": memory_chars,
+        }
         user_created_at = now_utc()
         user_message = Message(
             conversation_id=conversation.id,
@@ -418,6 +450,7 @@ class AgentRuntime:
         ]
 
         summary = await self._ensure_summary(db, conversation, agent, history, system_prompt)
+        context_parts["summary"] = len(summary) if summary else 0
         context = build_messages(
             system_prompt, history, settings.context_max_chars, summary=summary
         )
@@ -435,6 +468,7 @@ class AgentRuntime:
             )
             recorder.event(
                 "context.trimmed",
+                stage="history_load",
                 history_messages=len(history),
                 dropped_messages=context.dropped_messages,
                 truncated_newest=context.truncated_newest,
@@ -476,7 +510,7 @@ class AgentRuntime:
             hidden_tools=len(all_specs) - len(tool_specs),
         )
 
-        return _RunState(
+        state = _RunState(
             agent=agent,
             run=run,
             recorder=recorder,
@@ -488,7 +522,92 @@ class AgentRuntime:
             tool_specs=tool_specs,
             tool_names=tool_names,
             messages=messages,
+            context_parts=context_parts,
         )
+
+        # run.started 放在上下文建好之后记录，这样它能带上占用分解；
+        # 相对顺序不变（它仍然排在 context.trimmed 与 model.request 之前）。
+        recorder.event(
+            "run.started",
+            agent_id=agent.id,
+            conversation_id=conversation.id,
+            model=agent.model,
+            skills=applied_skills,
+            mode=resolved_mode,
+            context=self._context_breakdown(state).to_dict(),
+        )
+        return state
+
+    def _context_breakdown(self, state: _RunState) -> ContextBreakdown:
+        """算当前这一次请求的上下文占用分解。
+
+        量的是**即将发给模型的消息**（`state.messages`），不是历史装载结果——
+        工具循环会往里追加 assistant 工具调用消息和工具结果消息，
+        这些东西从来不受 `CONTEXT_MAX_CHARS` 约束——不量出来就看不见。
+        """
+        return build_breakdown(
+            budget_chars=settings.context_max_chars,
+            messages=state.messages,
+            parts=state.context_parts,
+            tool_spec_chars=measure_tool_specs(state.tool_specs),
+            dropped_messages=state.context.dropped_messages,
+            truncated_newest=state.context.truncated_newest,
+        )
+
+    def _trim_context(self, state: _RunState) -> None:
+        """请求前把上下文裁回预算内。
+
+        `CONTEXT_MAX_CHARS` 只管**初始装载**——工具循环里累积的工具结果
+        从来不受它约束（它们不是历史，是本次运行新产生的），
+        一次大结果就能把实际请求撑到模型窗口之外。
+
+        这里补上那道闸：超了就裁，裁完再发。裁剪的合法性由
+        `trim_to_budget` 保证——assistant 的工具调用消息与它的 tool 结果
+        **成对**处理，不会拆散成非法序列。
+
+        裁剪是不可逆的，所以只在真的超预算时才动刀（`trim_to_budget`
+        内部会先判断）。裁掉的整组工具结果模型还能通过 `artifact.read`
+        之类的旁路取回，但**历史消息**是拿不回来的。
+        """
+        if not settings.context_tool_loop_trim_enabled:
+            return
+        outcome = trim_to_budget(state.messages, budget_chars=settings.context_max_chars)
+        if not outcome.changed:
+            return
+        # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
+        # 续跑时拿到的就是裁剪后的合法序列。
+        state.messages[:] = outcome.messages
+        state.recorder.event(
+            "context.trimmed",
+            stage="tool_loop",
+            dropped_tool_groups=outcome.dropped_tool_groups,
+            truncated_tool_results=outcome.truncated_tool_results,
+            dropped_history_messages=outcome.dropped_history_messages,
+            saved_chars=outcome.saved_chars,
+            used_chars=outcome.used_chars,
+            max_chars=settings.context_max_chars,
+            still_over_budget=outcome.still_over_budget,
+        )
+        log_event(
+            logger,
+            "context trimmed in tool loop",
+            run_id=state.run_id,
+            dropped_tool_groups=outcome.dropped_tool_groups,
+            truncated_tool_results=outcome.truncated_tool_results,
+            dropped_history_messages=outcome.dropped_history_messages,
+            saved_chars=outcome.saved_chars,
+            used_chars=outcome.used_chars,
+            max_chars=settings.context_max_chars,
+        )
+        if outcome.still_over_budget:
+            log_event(
+                logger,
+                "context still over budget after trimming",
+                level=logging.WARNING,
+                run_id=state.run_id,
+                used_chars=outcome.used_chars,
+                max_chars=settings.context_max_chars,
+            )
 
     async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int]:
         """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
@@ -500,11 +619,16 @@ class AgentRuntime:
         for offset in range(max(1, settings.max_tool_iterations)):
             iteration = state.start_iteration + offset
             iterations = iteration
+            # 请求前先把上下文裁回预算内——裁完才是真正发出去的那份。
+            self._trim_context(state)
             state.recorder.event(
                 "model.request",
                 iteration=iteration,
                 message_count=len(state.messages),
                 tools=state.tool_names,
+                # `context` 是预算口径的占用分解（契约字段）；
+                # `context_breakdown` 是分项字符统计（前端运行页用）。
+                context=self._context_breakdown(state).to_dict(),
                 context_breakdown=context_breakdown(state.messages, state.tool_specs),
             )
             with span("model.request", iteration=iteration, model=state.agent.model) as model_span:
@@ -515,6 +639,7 @@ class AgentRuntime:
                 )
                 model_span.set_attribute("reply.text_chars", len(reply.text))
                 model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
+            _accumulate_usage(state, reply)
             state.recorder.event(
                 "model.response",
                 iteration=iteration,
@@ -551,6 +676,10 @@ class AgentRuntime:
         ]
         state.run.checkpoint_iteration = exc.iteration
         state.run.finished_at = None
+        # 暂停前已经跑过的模型调用也是真实计量：先记在 Run 行上，
+        # 续跑时接着往上加（否则续跑后的合计会少算前面几轮）。
+        state.run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None
+        state.run.completion_tokens = state.completion_tokens if state.tokens_complete else None
         state.recorder.event(
             "run.waiting_approval",
             approval_id=exc.approval_id,
@@ -619,6 +748,10 @@ class AgentRuntime:
             tool_names=[spec["function"]["name"] for spec in tool_specs],
             messages=messages,
             start_iteration=(run.checkpoint_iteration or 0) + 1,
+            # 续跑要接着之前那几轮的 token 累计——暂停前已经记在 Run 行上了。
+            prompt_tokens=run.prompt_tokens,
+            completion_tokens=run.completion_tokens,
+            tokens_complete=run.prompt_tokens is not None,
         )
 
     async def resume(
@@ -770,6 +903,8 @@ class AgentRuntime:
             tool_calls=tool_calls,
             answer_chars=len(answer),
             prompt_chars=state.context.used_chars,
+            prompt_tokens=state.prompt_tokens if state.tokens_complete else None,
+            completion_tokens=state.completion_tokens if state.tokens_complete else None,
         )
         db.commit()
         db.refresh(state.user_message)

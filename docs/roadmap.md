@@ -5,12 +5,30 @@
 - ✅ Model Provider 抽象
 - ✅ Mock / OpenAI-compatible Provider
 - ✅ React 管理和聊天界面
+- ✅ 文档解析（txt/md/csv/html/pdf/**docx/xlsx**，docx/xlsx 走 python-docx / openpyxl，见
+  [features/office-knowledge-import.md](features/office-knowledge-import.md)）
+- ✅ 知识库索引队列（文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子，见
+  [features/knowledge-index-queue.md](features/knowledge-index-queue.md)）
+- ⏳ 知识库 OCR 引擎选型（扫描版 PDF 识别；provider 钩子与 pytesseract 实现已就位，
+  但**引擎部署方式待拍板**——pip 方案会引入较重依赖并要下模型，系统 tesseract 要装二进制）
+- ✅ 聊天附件（上传解析成文本 → 注入上下文 → 落在会话历史里，见
+  [features/chat-attachments.md](features/chat-attachments.md)）
+- ✅ 工作区搜索（跨 Agent/会话/消息/记忆/知识库文档/产物元数据，子串匹配非语义，见
+  [features/workspace-search.md](features/workspace-search.md)）
+- ✅ 用量报表 xlsx 导出（openpyxl 单表时间序列，口径与屏幕一致，见
+  [features/usage-xlsx-export.md](features/usage-xlsx-export.md)）
+- ✅ 审计视图（哈希链校验 + 前缀筛选 + 分页；Agent 增删改也写审计，见
+  [features/audit-view.md](features/audit-view.md)）
 - ✅ SSE、测试与统一错误契约
 
 ## V0.2 Harness
 - ✅ Tool Registry、JSON Schema 校验、Policy Engine（deny-by-default）
 - ✅ Tool Call Loop（轮次上限 4）、审计事件与工具调用记录
 - ✅ Context Compaction（按字符预算丢弃最旧历史）
+- ✅ 上下文占用分解（分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记，见
+  [features/context-breakdown.md](features/context-breakdown.md)）
+- ✅ 上下文超预算裁剪（工具循环请求前裁回预算内，工具调用与结果成对处理，见
+  [features/context-trim.md](features/context-trim.md)）
 - ✅ Run / RunEvent 持久化 + 事件流查询
 - ✅ 限流与每日运行配额
 - ✅ SSE 流式输出
@@ -25,12 +43,12 @@
 - ✅ 产物收集、SHA-256 校验、索引与下载接口、租户级产物列表与前端「产物」视图
 - ✅ 输入文件挂载（只读挂载本租户产物，见
   [features/executor-input-mounts.md](features/executor-input-mounts.md)）
-- ✅ 网络白名单（`none` / `allowlist` 两档，白名单由出口代理执行，见
-  [features/executor-network-allowlist.md](features/executor-network-allowlist.md)）
-- ✅ 执行中流式日志（NDJSON 分帧 + SSE `tool.log`，见
+- ✅ 网络白名单（平台级白名单 + 工具挑一个 + `host` 永禁，见
+  [features/executor-network.md](features/executor-network.md)）
+- ✅ 执行中流式日志（容器输出边跑边进事件流，见
   [features/executor-streaming-logs.md](features/executor-streaming-logs.md)）
-- ✅ Sandbox backend trait（Docker / gVisor 可切换，Firecracker 未做，见
-  [features/executor-sandbox-backends.md](features/executor-sandbox-backends.md)）
+- ⏳ Sandbox backend trait（trait + docker/gVisor 后端已落地，见
+  `rust-executor/src/sandbox.rs`；**Firecracker 仍未实现**）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
   [features/tool-result-offload.md](features/tool-result-offload.md)）
 
@@ -42,10 +60,12 @@
   但 CI 仍只在 SQLite 上跑，缺真 PostgreSQL 回归）
 - Temporal
 - 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改；
-  用量报表已落地，但只有运行次数与字符数口径，没有 token 与金额）
+  用量报表与 xlsx 导出已落地并含 token 口径，但还没有金额换算——缺模型价格表）
 - OpenTelemetry（已落地：链路、3 个指标、日志 trace 关联；默认关闭）
 
 ## V1.0 Platform
 - Agent Studio、React Flow Workflow Editor
-- Agent 发布和版本、多 Agent 协作
+- Agent 发布和版本（**Agent 配置版本与回滚已落地**，见
+  [features/agent-versions.md](features/agent-versions.md)；发布 / 灰度仍未做）、
+  多 Agent 协作
 - SDK / CLI、Webhook、私有化部署

@@ -47,12 +47,23 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /knowledge-bases`：列表，含 `chunk_count` 与 `embedding_model`。
 - `DELETE /knowledge-bases/{id}`：删库，连带文档与块，204。
 - `POST /knowledge-bases/{id}/documents`：导入纯文本文档，body `{ name, content }`；
-  同步切块并向量化，返回 `chunk_count`。
+  **同步**切块并向量化，返回 `chunk_count` 与 `index_status="ready"`。
 - `POST /knowledge-bases/{id}/documents/upload`：`multipart/form-data` 上传文件
-  （`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf`），服务端解析成文本后走同一套切块流程。
-  不支持的扩展名 **415**；超过 `KNOWLEDGE_MAX_UPLOAD_BYTES`（默认 5 MB）**413**；
-  PDF 没有文本层（扫描件）**422**。
+  （`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` / `.docx` / `.xlsx` / 图片），
+  服务端**排队**做解析与索引，201 即返回，`index_status="pending"`。
+  不支持的扩展名 **415**；超过 `KNOWLEDGE_MAX_UPLOAD_BYTES`（默认 5 MB）**413**。
+  解析失败（文件损坏、扫描件没配 OCR）不在请求上体现——落进
+  `index_status="failed"` 与 `index_error`，见下面的 reindex。
+  **201 不代表内容已可检索**，看 `index_status`。
 - `GET /knowledge-bases/{id}/documents`：文档列表。
+- `GET /knowledge-bases/{id}/index-jobs`：索引任务列表，
+  每项 `{ id, document_id, filename, status, error, chunk_count, attempts,
+  created_at, started_at, finished_at }`；`status` 为
+  `pending` / `running` / `succeeded` / `failed`。
+- `POST /knowledge-bases/{id}/documents/{doc_id}/reindex`：重新排队索引，**202**。
+  上次失败的用同一份原件重试（`attempts` 累加），已成功的用现有文本重新切块。
+- `GET /knowledge-ocr-status`：OCR 引擎状态，
+  `{ provider, available, detail }`；`detail` 在引擎不可用时说明**怎么装**。
 - `DELETE /knowledge-bases/{id}/documents/{doc_id}`：删文档并清块，204。
 - `PATCH /knowledge-bases/{id}`：改名称/描述，或调整读取门 `allowed_agent_ids`
   （空数组表示所有 Agent 可读）。
@@ -86,16 +97,28 @@ Authorization: Bearer oak_xxxxxxxx
 ### 用量报表
 
 - `GET /usage/overview?days=30`：窗口内的总量指标——运行数、成功/失败、工具调用、
-  输入输出字符数、平均耗时、活跃 Agent/模型/工具数、日配额。`days` 取值 1..366。
+  输入输出字符数、**输入输出 token 数**、平均耗时、活跃 Agent/模型/工具数、日配额。
+  `days` 取值 1..366。
 - `GET /usage/timeline?days=30&bucket=day`：按时间桶的序列，`bucket` 为
   `day` / `week` / `month`；**没有数据的时间桶也会出现**（补零），便于直接画折线。
 - `GET /usage/breakdown?days=30&dimension=agent`：按维度分解，
   `dimension` 为 `agent` / `model` / `tool`，按用量降序返回。
+- `GET /usage/export?days=30&bucket=day`：把当前窗口的用量时间序列导出成 xlsx 附件。
+  返回 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，
+  `Content-Disposition` 带 `attachment`；文件名只用 ASCII（非 ASCII 在部分客户端上会乱码）。
+  工作簿一张表「用量趋势」，每行一个时间桶，列与时间序列接口一致。
+  **口径与上面三个接口完全一致**（同一套聚合），导出的数必须与界面上的数对得上。
 
-口径：统计的是**运行次数与字符数**，不是 token——模型网关不解析 `usage`，
-所以这个接口回答不了「花了多少钱」。各维度的字段含义略有差别：
-`agent` / `model` 的运行数与字符数都来自运行记录；`tool` 维度的「运行」是
-用过该工具的运行数，「工具调用」是该工具的调用次数，字符数不适用。
+口径：统计的是**运行次数、字符数与 token 数**。token 只统计模型**上报过**的运行，
+所以三个接口都带 `runs_with_usage`（上报了多少次运行）与 `usage_coverage`（占比）——
+覆盖不满 100% 时 token 合计是**下界**。模型没上报就是缺数据，接口返回 0 合计
+配一个不满的覆盖率，而不是把缺数据混成 0。
+
+各维度的字段含义略有差别：`agent` / `model` 的运行数与字符数都来自运行记录；
+`tool` 维度的「运行」是用过该工具的运行数，「工具调用」是该工具的调用次数，
+字符数与 token 都不适用。
+
+**金额还没做**：token 数是它的前置，剩下的是一张模型价格表。
 
 ### 长期记忆
 
@@ -212,6 +235,20 @@ Authorization: Bearer oak_xxxxxxxx
   未传的字段保持不变；`name`/`system_prompt`/`model` **不可显式传 null**（返回 422），
   `description` 可传 null 以清空。
 - `DELETE /agents/{agent_id}`：删除 Agent，级联删除其会话与消息，返回 204。
+- `GET /agents/{agent_id}/versions`：Agent 的配置版本历史，按版本号降序。
+  **列表不含快照全文**（只含元信息、`changed` 与 `is_current`）。
+  `is_current` 标出「Agent 现在就是这一版」——回滚不新增版本，所以回滚之后
+  最后一版不再等于当前状态。
+- `GET /agents/{agent_id}/versions/{version_id}`：版本详情，含 `snapshot`
+  （name / description / system_prompt / model / skill_names）。
+- `POST /agents/{agent_id}/versions`：手动存一版，body `{ "label": "上线前" }`（label 可选）。
+- `POST /agents/{agent_id}/versions/{version_id}/restore`：回滚，返回
+  `{ agent, restored_version, changed_fields }`。
+
+Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚**只改快照里有的字段**——
+工具授权（策略规则）不在快照里，回滚一概不动。快照引用的技能已被删除时回滚返回
+**422**（不回滚成残缺状态：运行时对缺失技能是"跳过而不报错"，那会看起来成功、
+实际少一组指令）。回滚不新增版本，但写审计（`agent.version.restored`）。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
@@ -222,8 +259,47 @@ Authorization: Bearer oak_xxxxxxxx
   `{ conversation, messages }`。切点必须属于该会话（否则 404），上限 5000 条消息（422）。
   整段分叉继承摘要，部分分叉清零摘要。
 - `GET /conversations/{conversation_id}/messages`：消息历史（分页），按时间正序。
-- `POST /conversations/{conversation_id}/messages`：发送消息，body `{ "content": "...", "mode": "ask" }`。
+- `GET /conversations/{conversation_id}`：取单个会话（搜索结果跳转会话时用）。
+- `POST /conversations/{conversation_id}/messages`：发送消息，body
+  `{ "content": "...", "mode": "ask", "attachments": [{ "filename": "...", "data_base64": "..." }] }`。
   `mode` 是**本轮**覆盖，不改写会话上的模式。
+  附件最多 8 个；附件正文会拼进消息正文一起进上下文（见「聊天附件」）。
+
+### 工作区搜索
+
+- `GET /search?q=<关键词>`：在当前租户里查找 Agent、会话、消息、长期记忆、
+  知识库文档与产物元数据。
+  - 关键词至少 2 个字符（1 个字符会扫全表却找不到什么），最多 100；
+  - 返回**命中列表**，每项是
+    `{ kind, id, agent_id, conversation_id, knowledge_base_id, title, excerpt }`，
+    `kind` 为 `agent` / `conversation` / `message` / `memory` / `document` / `artifact`；
+  - 每一类最多返回 12 条；产物只匹配**元数据**（路径与生成工具名），不检索内容；
+  - 只搜本租户的数据（ORM 层强制）。
+
+**关键词是子串匹配，不是语义检索**：搜「报错」找不到「exception」。
+详见 [workspace-search.md](features/workspace-search.md)。
+
+### 聊天附件
+
+附件**随消息一起发**，没有独立的上传端点：文件 base64 放在
+`POST /conversations/{conversation_id}/messages` 的 `attachments` 数组里，
+服务端按扩展名解析成纯文本，**只存文本不存原件**。
+
+- 每项 `{ filename, data_base64 }`；文件名只取最后一段（目录部分丢弃）；
+- 文本类附件（txt/md/csv/log/html/pdf/docx/xlsx）解析成纯文本后，
+  以 `[Attachment: 文件名]…[/Attachment]` 包起来拼在正文**前面**；
+- 图片类附件（png/jpg/jpeg/webp）不走文本解析，按视觉输入传给模型
+  （模型不支持视觉 → 422），正文里留 `[Image: 文件名]` 占位；
+- 约束：
+  - 单个文件超过 1 MiB → 413；
+  - base64 非法 → 422；
+  - 图片扩展名与实际内容不符 → 415；
+  - 附件文本合计超过 12,000 字符 → 422；
+  - 消息与附件合计超过 30,000 字符 → 422；
+  - 文件类型不支持 → 415（`.doc` / `.xls` / `.ppt` 会提示另存为新格式）。
+
+附件解析失败会让**整条消息失败**（422），不会静默丢掉附件内容。
+详见 [chat-attachments.md](features/chat-attachments.md)。
 
 ### 会话模式
 
@@ -365,13 +441,13 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 ### 隔离执行器（executor）
 
-注册时 `execution_type=executor`，`config` 只允许声明运行时与镜像：
+注册时 `execution_type=executor`，`config` 只允许声明运行时、镜像与网络：
 
 ```json
 {
   "name": "run_python",
   "execution_type": "executor",
-  "config": {"runtime": "python", "image": "python:3.12-slim"},
+  "config": {"runtime": "python", "image": "python:3.12-slim", "network": "corp-net"},
   "input_schema": {
     "type": "object",
     "properties": {"command": {"type": "string"}},
@@ -389,6 +465,19 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   且列为必填；
 - `config.image` 只允许字母、数字与 `. _ - / : @`，且不能以 `-` 开头；
 - `config.inputs` 见下方「输入文件挂载」。
+
+`config.network` 可选，声明容器要挂载的 Docker 网络名：
+
+- 缺省 → `none`（完全禁网，与既有行为一致）；
+- 只允许字母、数字与 `. _ -`，且不能以 `-` 开头、长度 ≤ 64；
+- 必须在平台白名单 `EXECUTOR_NETWORK_ALLOWLIST` 内，否则 **403**
+  `policy_denied`（白名单为空 = 只允许 `none`）；
+- `host` **永远拒绝**（403），白名单写了也不行——它把容器接进宿主机网络栈。
+
+白名单在**注册时**与**执行时**各校验一次：运维收紧白名单后，
+已经注册的老工具立刻失效。
+
+详见 [features/executor-network.md](features/executor-network.md)。
 
 调用：`{"arguments": {"command": "print(1+1)"}}`。成功响应节选：
 
@@ -477,12 +566,19 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 - `GET /agents/{agent_id}/tools`：该 Agent 视角下每个工具的可用性（`allowed` + `reason`）。
 - `GET /tool-invocations`：调用记录，可按 `run_id`、`tool_name` 过滤。
-- `GET /audit-logs`：审计事件，可按 `run_id`、`action` 过滤。
-  包含 `tool.register` / `tool.update` / `policy.create` / `tool.invoke` /
-  `tool.execute.failed` / `skill.*` / `apikey.*` / `tenant.*` / `membership.*`。
-  审计只记录参数**键名**，不记录参数值。
+- `GET /audit-logs`：审计事件，可按 `run_id`、`action`、`resource`、`actor` 过滤。
+  `action` / `resource` / `actor` 都是**前缀匹配**（`run_id` 是精确匹配）——
+  动作名有近 40 种，按前缀才能一次看全一族。**通配符会被转义**：
+  搜 `%` 不会变成"匹配所有"。分页参数 `limit` / `offset`，`total` 如实上报。
+- `GET /audit-logs/actions`：本租户已出现过的审计动作清单（去重、排序）。
+  由实际数据生成，不是硬编码的常量表。
 - `GET /audit-logs/verify`：校验当前租户的审计哈希链，返回
   `{ valid, checked, legacy, broken_at, reason }`。
+- 审计事件里包含 `tool.register` / `tool.update` / `policy.create` / `tool.invoke` /
+  `tool.execute.failed` / `skill.*` / `apikey.*` / `tenant.*` / `membership.*` /
+  `agent.create` / `agent.update` / `agent.delete` / `agent.version.*`。
+  审计只记录参数**键名**，不记录参数值；Agent 更新额外记「改了哪些字段」，
+  同样不记字段的值。
 
 审计日志是只追加的：没有更新/删除接口，ORM 层也会拒绝 UPDATE/DELETE。
 `legacy` 是引入哈希链之前写入的行数（未链接，不影响结论）。
@@ -515,6 +611,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 | `run.started` | `{ run_id }` |
 | `delta` | `{ text }` 增量文本 |
 | `tool.call` | `{ tool, arguments }` |
+| `tool.log` | `{ tool, stream, text }`——执行器日志行，容器还在跑就到了 |
 | `tool.result` | `{ tool, status, error_code, result }` |
 | `completed` | `{ run_id, user_message, assistant_message }` |
 | `error` | `{ code, message }` |
@@ -547,6 +644,35 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - 注册 MCP 工具时，`config.server` 必须已在 `MCP_SERVERS` 中声明，否则 422；
   执行阶段若服务器已不存在，返回 `failed` + `tool_execution_failed`。
 
+### 斜杠命令
+
+命令目录在服务端，是前端菜单、`/help` 输出与将来通道接入的**唯一真相源**。
+
+- `GET /slash/commands`：返回命令目录。每条含 `name` / `command` / `aliases` /
+  `usage` / `description` / `category` / `action` / `handler`。
+  `action` 区分**在哪儿执行**：`client` 的在浏览器里就地做（不发请求），
+  `server` 的要回服务端取数据。
+- `POST /slash/execute`：执行一条**服务端**命令，body
+  `{ command, args?, conversation_id? }`，返回 `{ command, title, content, data }`。
+  - `content` 是给人看的正文，`data` 是结构化结果；
+  - 未知命令 404；客户端命令 422；缺 `conversation_id` 422；
+    会话不存在（或属于别的租户）404；
+  - 服务端命令**只读且不调模型**，因此不产生 token 消耗。需要 `read` 权限；
+  - 执行写审计（`slash.execute`）。
+
+  ```json
+  {
+    "command": "/status",
+    "title": "会话状态",
+    "content": "会话：...\n模式：craft\n最近一次运行：succeeded（...，token 未上报）",
+    "data": { "conversation_id": "...", "run": { "status": "succeeded", "prompt_tokens": null } }
+  }
+  ```
+
+**不认识 `/` 开头的输入就当普通消息**——命令不能吃掉用户输入。
+
+详见 [docs/features/slash-commands.md](features/slash-commands.md)。
+
 ### 技能
 
 - `POST /skills`：创建技能，body `{ name, description, instructions, enabled }`；
@@ -554,6 +680,13 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /skills`：列表（分页，按名称排序）。
 - `GET /skills/{id}`：详情。
 - `PATCH /skills/{id}`：更新 `description` / `instructions` / `enabled`。
+- `DELETE /skills/{id}`：删除技能，204。
+  **被 Agent 引用时返回 409**，不删除——`details.skill` 是技能名，
+  `details.referenced_by` 列出引用它的 Agent（`id` + `name`）。
+  要删得先把引用从这些 Agent 里摘掉。跨租户访问同样是 404。
+  需要 `write:skills`。
+- `GET /skills/{id}/references`：引用者清单，`{ skill, agents: [{ id, name }] }`。
+  只读权限即可——用户要在**删除之前**看见「还有谁在用」。
 - Agent 的 `skill_names` 引用已存在的技能名；引用了不存在的技能返回 422
   且 `details.missing` 列出缺失项。
 
@@ -588,7 +721,71 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /runs/{run_id}/events`：事件流（按 `seq` 升序）。
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
-`tool.result`、`run.completed`、`run.failed`。
+`tool.log.summary`、`tool.result`、`run.completed`、`run.failed`。
+
+执行器日志分两路：**实时流**里是 `tool.log` 帧
+（`{ tool, stream, text }`，`stream` 为 `stdout` / `stderr`，全文不截断）；
+**运行事件**里只留一条 `tool.log.summary`（`{ iteration, tool, chars }`）——
+增量文本不落库（一次执行可能有几十万行，全存会把库撑爆），
+重连方知道「有过这些输出」，但拿不回全文。
+详见 [executor-streaming-logs.md](features/executor-streaming-logs.md)。
+
+`run.started` 与每次 `model.request` 的 payload 里带一个 `context` 字段，
+是**上下文占用分解**（字符口径）：
+
+```json
+{
+  "budget_chars": 24000,
+  "used_chars": 25312,
+  "system_chars": 1200,
+  "agent_prompt_chars": 800,
+  "skills_chars": 200,
+  "mode_hint_chars": 120,
+  "memory_chars": 0,
+  "summary_chars": 0,
+  "history_chars": 5000,
+  "tool_result_chars": 19000,
+  "overhead_chars": 112,
+  "tool_spec_chars": 788,
+  "kept_messages": 15,
+  "dropped_messages": 0,
+  "truncated_newest": false,
+  "system_parts_known": true,
+  "over_budget": true,
+  "request_chars": 26100
+}
+```
+
+`used_chars` 与 `context_max_chars` **同口径**，可直接比较；
+`tool_spec_chars`（工具定义）与 `tool_result_chars`（工具循环里累积的工具结果）
+**不受该预算约束**（工具定义不能裁，工具结果由下面的裁剪机制单独处理），
+所以 `request_chars` 才是这次请求真正带走的字符数。
+`system_parts_known=false` 表示从检查点续跑、system 的分项构成不可还原
+（此时五个分项为 0，但 `system_chars` 照实给出）。
+
+`context.trimmed` 事件有两类，用 `stage` 区分：
+
+- `stage="history_load"`：初始装载时按预算丢弃了历史；
+- `stage="tool_loop"`：工具循环里超预算，请求前裁剪过。payload 形如
+
+```json
+{
+  "stage": "tool_loop",
+  "dropped_tool_groups": 1,
+  "truncated_tool_results": 0,
+  "dropped_history_messages": 0,
+  "saved_chars": 1043,
+  "used_chars": 1101,
+  "max_chars": 24000,
+  "still_over_budget": false
+}
+```
+
+`still_over_budget=true` 表示裁到底仍然超预算（如实上报，不假装压进去了）。
+裁剪保证 assistant 的工具调用消息与它的 tool 结果**成对**处理，不会拆散成非法序列。
+
+详见 [features/context-breakdown.md](features/context-breakdown.md)、
+[features/context-trim.md](features/context-trim.md)。
 
 ### 限流与配额
 

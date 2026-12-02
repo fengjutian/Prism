@@ -42,6 +42,40 @@ class Agent(TenantScoped):
     conversations: Mapped[list["Conversation"]] = relationship(
         back_populates="agent", cascade="all, delete-orphan"
     )
+    versions: Mapped[list["AgentVersion"]] = relationship(
+        back_populates="agent", cascade="all, delete-orphan"
+    )
+
+
+class AgentVersion(TenantScoped):
+    """Agent 的一次配置快照。
+
+    **快照只装「回滚会改的字段」**：name / description / system_prompt /
+    model / skill_names。工具授权不在里面——回滚不该去动别人后来新建的
+    策略规则（见 docs/features/agent-versions.md §2.1）。
+
+    `version` 在单个 Agent 内单调递增。`source` 区分自动存档（每次保存后）
+    与手动存档（用户主动存的里程碑）。`changed` 记这一版相对上一版改了哪些
+    字段，让版本列表读起来像变更日志。
+    """
+
+    __tablename__ = "agent_versions"
+    __table_args__ = (
+        UniqueConstraint("agent_id", "version", name="uq_agent_versions_agent_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), default="auto", server_default="auto")
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    changed: Mapped[list] = mapped_column(JSON, default=list)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    agent: Mapped["Agent"] = relationship(back_populates="versions")
 
 class Conversation(TenantScoped):
     __tablename__ = "conversations"
@@ -87,7 +121,46 @@ class KnowledgeDocument(TenantScoped):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。
+    # 文档先建、索引后补，所以「已入库」和「可检索」是两件事。
+    index_status: Mapped[str] = mapped_column(
+        String(20), default="pending", server_default="pending", nullable=False
+    )
+    index_error: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class IndexJob(TenantScoped):
+    """知识库索引任务：解析 → 切块 → 向量化 → 落库，后台执行。
+
+    任务本身持久化在库里：进程重启后没做完的任务还在（pending），
+    下一次轮询会接着做。原件放在暂存目录，处理完即删——
+    库里只留文本，不留原始文件。
+    """
+
+    __tablename__ = "index_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    # pending / running / succeeded / failed
+    status: Mapped[str] = mapped_column(
+        String(20), default="pending", server_default="pending", nullable=False, index=True
+    )
+    error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 已经尝试过几次——重试次数与失败原因一起留着，便于判断是不是稳定失败
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 暂存的原始文件路径（相对暂存根目录）；纯文本导入时为空
+    source_path: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class KnowledgeChunk(TenantScoped):
@@ -225,6 +298,31 @@ class Message(TenantScoped):
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 
 
+class MessageAttachment(TenantScoped):
+    """聊天附件：上传时解析成纯文本，发消息时挂到那条消息上。
+
+    只存**解析后的文本**，不存原始文件——原始文件由用户自己留着，
+    平台没有二次提供下载的必要（那会变成一个文件托管服务）。
+
+    `message_id` 可空：附件先上传、消息后发，中间这段时间它是"待发送"状态。
+    """
+
+    __tablename__ = "message_attachments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    message_id: Mapped[str | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
 class Run(TenantScoped):
     """一次 Agent 运行的主体记录。
 
@@ -244,6 +342,10 @@ class Run(TenantScoped):
     tool_calls: Mapped[int] = mapped_column(Integer, default=0)
     prompt_chars: Mapped[int] = mapped_column(Integer, default=0)
     answer_chars: Mapped[int] = mapped_column(Integer, default=0)
+    # 模型上报的 token 数。None 表示「模型没有上报」——和「上报为 0」不是一回事，
+    # 报表里要能区分开，否则会把缺数据当成真的没消耗。
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 等待人工审批时的检查点：模型消息列表 + 轮次。

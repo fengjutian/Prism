@@ -12,7 +12,17 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_SKILLS, Principal
 from app.db.session import get_db
 from app.models.entities import Skill
-from app.schemas.dto import ErrorEnvelope, Page, SkillCreate, SkillImport, SkillRead, SkillUpdate
+from app.schemas.dto import (
+    AgentRef,
+    ErrorEnvelope,
+    Page,
+    SkillCreate,
+    SkillImport,
+    SkillRead,
+    SkillReferencesRead,
+    SkillUpdate,
+)
+from app.services import skills as skill_service
 from app.services.audit import AuditService
 from app.services.skill_import import parse_skill_markdown
 
@@ -122,3 +132,67 @@ def update_skill(
     db.commit()
     db.refresh(skill)
     return skill
+
+
+@router.get("/skills/{skill_id}/references", response_model=SkillReferencesRead, responses=_ERRORS)
+def skill_references(
+    skill_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """谁在引用这个技能。
+
+    界面要能在删除**之前**告诉用户「这个技能还被 N 个 Agent 用着」，
+    否则用户只能在点下删除之后才吃一个 409。
+    """
+    skill = get_or_404(db, Skill, skill_id, "Skill")
+    agents = skill_service.find_referencing_agents(db, skill.name)
+    return SkillReferencesRead(
+        skill=skill.name,
+        agents=[AgentRef(id=agent.id, name=agent.name) for agent in agents],
+    )
+
+
+@router.delete(
+    "/skills/{skill_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+)
+def delete_skill(
+    skill_id: str,
+    principal: Principal = Depends(require_permission(WRITE_SKILLS)),
+    db: Session = Depends(get_db),
+):
+    """删除一个没有被引用的技能。
+
+    **有 Agent 引用时拒绝删除（409）**，而不是替用户把引用摘掉：
+    摘掉引用等于悄悄改了别人的 Agent 配置（还不留版本），
+    比"删不掉"糟糕得多。要删就先在 Agent 里移除引用。
+    """
+    skill = get_or_404(db, Skill, skill_id, "Skill")
+    referencing = skill_service.find_referencing_agents(db, skill.name)
+    if referencing:
+        names = "、".join(agent.name for agent in referencing)
+        raise AppError(
+            ErrorCode.CONFLICT,
+            f"技能 {skill.name} 正被 {len(referencing)} 个 Agent 引用（{names}），请先在这些 Agent 里移除它",
+            status_code=409,
+            details={
+                "skill": skill.name,
+                "referenced_by": [
+                    {"id": agent.id, "name": agent.name} for agent in referencing
+                ],
+            },
+        )
+
+    AuditService(db).record(
+        action="skill.delete",
+        actor=principal_actor(principal),
+        resource=f"skill:{skill.name}",
+        decision="allow",
+        reason="删除技能",
+        detail={"name": skill.name},
+    )
+    db.delete(skill)
+    db.commit()
+    return None

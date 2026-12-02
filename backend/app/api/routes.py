@@ -32,6 +32,7 @@ from app.schemas.dto import (
     Page,
     SendMessageResponse,
 )
+from app.services import agent_versions
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired
 from app.services.audit import AuditService
@@ -67,7 +68,7 @@ MAX_PAGE_SIZE = 200
 @router.post("/agents", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
 def create_agent(
     payload: AgentCreate,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     assert_skills_exist(db, payload.skill_names)
@@ -75,6 +76,22 @@ def create_agent(
     data["model"] = data["model"] or settings.model_name
     item = Agent(**data)
     db.add(item)
+    db.flush()
+    # 建完就存 v1：版本列表要是一条完整的状态序列，第一版就是初始状态。
+    agent_versions.create_version(
+        db,
+        item,
+        source=agent_versions.SOURCE_AUTO,
+        actor=principal_actor(principal),
+    )
+    AuditService(db).record(
+        action="agent.create",
+        actor=principal_actor(principal),
+        resource=f"agent:{item.id}",
+        decision="allow",
+        reason="创建 Agent",
+        detail={"name": item.name, "model": item.model},
+    )
     db.commit()
     db.refresh(item)
     return item
@@ -108,14 +125,36 @@ def get_agent(
 def update_agent(
     agent_id: str,
     payload: AgentUpdate,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
+    before = agent_versions.snapshot_of(item)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
+    db.flush()
+    # 保存**之后**存一版：这样最后一版就是当前状态，回滚目标就是"第 N 版"。
+    # 真的没改就不存——否则一次误触的重复保存会在历史里留下一条噪声版本。
+    after = agent_versions.snapshot_of(item)
+    changed = agent_versions.changed_fields(before, after)
+    if changed:
+        agent_versions.create_version(
+            db,
+            item,
+            source=agent_versions.SOURCE_AUTO,
+            actor=principal_actor(principal),
+        )
+    AuditService(db).record(
+        action="agent.update",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision="allow",
+        reason="修改 Agent 配置",
+        # 只记改了哪些字段，不记值：审计里不该躺着完整的 prompt 正文
+        detail={"changed_fields": changed},
+    )
     db.commit()
     db.refresh(item)
     return item
@@ -128,10 +167,18 @@ def update_agent(
 )
 def delete_agent(
     agent_id: str,
-    _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
+    AuditService(db).record(
+        action="agent.delete",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision="allow",
+        reason="删除 Agent",
+        detail={"name": item.name},
+    )
     db.delete(item)
     db.commit()
 

@@ -89,6 +89,49 @@ class AgentRead(BaseModel):
         return settings.supports_image_input(self.model)
 
 
+class AgentVersionCreate(BaseModel):
+    """手动存一版。label 是给人看的里程碑标记（"上线前""实验版"）。"""
+
+    label: str | None = Field(default=None, max_length=120)
+
+
+class AgentVersionSummary(BaseModel):
+    """版本列表项。
+
+    **刻意不含快照全文**：50 个版本 × 两万字的 prompt 是个不小的响应，
+    而列表里用不上正文——要看正文去取详情。
+
+    `is_current` 标出「Agent 现在就是这一版」。回滚不新增版本（回滚是回到
+    一个已有的点），所以回滚之后最后一版**不再**是当前状态——没有这个标记，
+    用户只能靠猜。
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    agent_id: str
+    version: int
+    label: str | None
+    source: str
+    changed: list[str]
+    created_by: str | None
+    created_at: UtcDatetime
+    is_current: bool = False
+
+
+class AgentVersionRead(AgentVersionSummary):
+    """版本详情：带快照全文。"""
+
+    snapshot: dict[str, Any]
+
+
+class AgentRestoreResult(BaseModel):
+    """回滚结果。必须报告改了哪些字段，否则用户只能自己对比前后两个 Agent。"""
+
+    agent: AgentRead
+    restored_version: int
+    changed_fields: list[str]
+
+
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）
@@ -161,6 +204,39 @@ class MessageCreate(BaseModel):
     attachments: list[MessageAttachment] = Field(default_factory=list, max_length=CHAT_ATTACHMENT_MAX_FILES)
     # 本轮的临时模式覆盖，不改变会话上的粘性设置
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
+
+    @model_validator(mode="after")
+    def require_content_or_attachments(self):
+        if not self.content and not self.attachments:
+            raise ValueError("Content or attachments are required")
+        return self
+
+
+class SearchHitRead(BaseModel):
+    """一条搜索命中。`kind` 决定前端跳到哪个视图。"""
+
+    kind: str
+    id: str
+    title: str
+    snippet: str
+    conversation_id: str | None = None
+    agent_id: str | None = None
+    knowledge_base_id: str | None = None
+    created_at: UtcDatetime | None = None
+    score: int = 0
+
+
+class SearchResponse(BaseModel):
+    """搜索结果。
+
+    `truncated=True` 表示"还有更多结果没显示"——不是"这就是全部"。
+    """
+
+    query: str
+    hits: list[SearchHitRead]
+    total: int
+    truncated: bool
+    limit: int
 
     @model_validator(mode="after")
     def require_message_content(self):
@@ -374,7 +450,33 @@ class KnowledgeDocumentRead(BaseModel):
     knowledge_base_id: str
     name: str
     chunk_count: int
+    # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。
+    # 「已入库」不等于「可检索」——文件上传走后台队列，解析完才能搜。
+    index_status: str = "ready"
+    index_error: str = ""
     created_at: UtcDatetime
+
+
+class IndexJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    knowledge_base_id: str
+    document_id: str
+    filename: str
+    # pending / running / succeeded / failed
+    status: str
+    error: str = ""
+    chunk_count: int = 0
+    attempts: int = 0
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None = None
+    finished_at: UtcDatetime | None = None
+
+
+class OcrStatusRead(BaseModel):
+    provider: str
+    available: bool
+    detail: str
 
 
 class KnowledgeSearchRequest(BaseModel):
@@ -578,6 +680,9 @@ class RunRead(BaseModel):
     tool_calls: int
     prompt_chars: int
     answer_chars: int
+    # token 口径：模型上报才写数，没上报是 null（不是 0）
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
     error_code: str | None
     error_message: str | None
     started_at: UtcDatetime
@@ -626,6 +731,72 @@ class SkillRead(BaseModel):
     enabled: bool
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class AgentRef(BaseModel):
+    """只带 id 与名字的 Agent 引用（用于「谁在用这个技能」这类清单）。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+
+
+class SkillReferencesRead(BaseModel):
+    """技能的引用者清单。
+
+    技能名在 Agent 上是**字符串引用**而不是外键，所以「删不掉」这件事
+    必须能被界面提前看见，而不是等用户点了删除才吃一个 409。
+    """
+
+    skill: str
+    agents: list[AgentRef] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# 斜杠命令
+# ---------------------------------------------------------------------------
+
+
+class SlashCommandRead(BaseModel):
+    """一条斜杠命令的元信息。
+
+    `action` 告诉调用方这条命令**在哪儿执行**：`client` 的在浏览器里就地
+    执行（不发请求），`server` 的要回服务端取数据。
+    """
+
+    name: str
+    command: str
+    aliases: list[str] = Field(default_factory=list)
+    usage: str
+    description: str
+    category: str
+    action: str
+    handler: str
+
+
+class SlashCommandListRead(BaseModel):
+    commands: list[SlashCommandRead] = Field(default_factory=list)
+
+
+class SlashExecuteRequest(BaseModel):
+    """执行一条服务端斜杠命令。"""
+
+    command: str = Field(min_length=1, max_length=64)
+    args: str = Field(default="", max_length=500)
+    conversation_id: str | None = Field(default=None, max_length=36)
+
+
+class SlashExecuteResult(BaseModel):
+    """命令的执行结果。
+
+    `content` 是给人看的正文，`data` 是给程序用的结构化结果——
+    两个都要：正文让人不用解析，结构化结果让界面能进一步处理。
+    """
+
+    command: str
+    title: str
+    content: str
+    data: dict[str, Any] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -679,6 +850,12 @@ class UsageOverviewRead(BaseModel):
     answer_chars: int
     errors: int
     avg_duration_ms: int
+    # token 口径：模型上报才计入
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # 上报了 token 的运行数与占比——token 合计的覆盖范围
+    runs_with_usage: int = 0
+    usage_coverage: float = 0.0
     # 活跃维度数，方便一眼看出「用了几套东西」
     agents: int
     models: int
@@ -700,6 +877,12 @@ class UsageBucketRead(BaseModel):
     answer_chars: int
     errors: int
     avg_duration_ms: int
+    # token 口径：模型上报才计入
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # 上报了 token 的运行数与占比——token 合计的覆盖范围
+    runs_with_usage: int = 0
+    usage_coverage: float = 0.0
 
 
 class UsageBreakdownRead(UsageBucketRead):

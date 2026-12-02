@@ -74,6 +74,30 @@ class ExecutorRun:
 _semaphores: dict[int, asyncio.Semaphore] = {}
 
 
+def parse_log_line(line: str) -> tuple[str, str] | None:
+    """把一行 NDJSON 解析成 `(stream, text)`。
+
+    协议 v2 的日志帧是 `{"kind":"log","stream":...,"text":...}`。
+    不是日志帧时返回 None——调用方要能区分「这不是日志」和「这是一条空日志」。
+
+    字段类型不对也不算日志帧：把 `{"kind":"log","stream":1}` 当成日志，
+    就会把一个坏帧当成真日志显示出去。
+    """
+    try:
+        payload = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict) or payload.get("kind") != "log":
+        return None
+    stream = payload.get("stream")
+    text = payload.get("text")
+    if stream is None:
+        stream = "stdout"
+    if not isinstance(stream, str) or not isinstance(text, str):
+        return None
+    return stream, text
+
+
 def _semaphore() -> asyncio.Semaphore:
     loop = asyncio.get_running_loop()
     semaphore = _semaphores.get(id(loop))
@@ -345,6 +369,11 @@ class ExecutorClient:
                 text = line.decode("utf-8", "replace").strip()
                 if not text:
                     continue
+                log_line = parse_log_line(text)
+                if log_line is not None:
+                    if on_log is not None:
+                        on_log(ExecutorLogLine(stream=log_line[0], text=log_line[1]))
+                    continue
                 try:
                     payload = json.loads(text)
                 except json.JSONDecodeError:
@@ -354,15 +383,6 @@ class ExecutorClient:
                     )
                     continue
                 if not isinstance(payload, dict):
-                    continue
-                if payload.get("kind") == "log":
-                    if on_log is not None:
-                        on_log(
-                            ExecutorLogLine(
-                                stream=str(payload.get("stream") or "stdout"),
-                                text=str(payload.get("text") or ""),
-                            )
-                        )
                     continue
                 # 最后一条是结果
                 result = payload

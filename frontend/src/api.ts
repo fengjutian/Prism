@@ -1,4 +1,4 @@
-import type {Agent,AgentTool,ApiKeyRow,Approval,Artifact,AuditLog,Conversation,CronJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
+import type {Agent,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,Run,RunEvent,SendMessageResponse,Skill,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -77,6 +77,15 @@ export const api={
  createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model"> & {skill_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
  updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[]})=>
   request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
+ agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${encodeURIComponent(id)}/versions`),
+ createAgentVersion:(id:string,label:string|null)=>
+  request<AgentVersionDetail>(`/agents/${encodeURIComponent(id)}/versions`,{
+   method:"POST",body:JSON.stringify({label}),
+  }),
+ restoreAgentVersion:(id:string,versionId:string)=>
+  request<AgentRestoreResult>(`/agents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,{
+   method:"POST",
+  }),
  apiKeys:(offset=0,limit=100)=>request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
  createApiKey:(data:{name:string;role:string})=>request<ApiKeyRow&{api_key:string}>("/api-keys",{
   method:"POST",body:JSON.stringify(data),
@@ -120,7 +129,26 @@ export const api={
  createPolicyRule:(data:{agent_id:string|null;tool_name:string;effect:"allow"|"deny";priority?:number})=>
   request<PolicyRule>("/policy-rules",{method:"POST",body:JSON.stringify(data)}),
 
- auditLogs:(limit=20)=>request<Page<AuditLog>>(`/audit-logs?limit=${limit}`),
+ /**
+  * 审计列表。action/resource/actor 都是**前缀**匹配，run_id 精确匹配；
+  * 服务端会转义 `%` 与 `_`，所以筛 `%` 不会变成「匹配所有」。
+  */
+ auditLogs:(query?:number|{limit?:number;action?:string;resource?:string;actor?:string;offset?:number})=>{
+  const params=new URLSearchParams();
+  if(typeof query==="number") params.set("limit",String(query));
+  else if(query){
+   if(query.limit!==undefined) params.set("limit",String(query.limit));
+   if(query.offset!==undefined) params.set("offset",String(query.offset));
+   if(query.action) params.set("action",query.action);
+   if(query.resource) params.set("resource",query.resource);
+   if(query.actor) params.set("actor",query.actor);
+  }
+  return request<Page<AuditLog>>(`/audit-logs?${params.toString()}`);
+ },
+ /** 本租户已出现过的动作清单（由数据生成，不是硬编码常量）。 */
+ auditActions:()=>request<string[]>("/audit-logs/actions"),
+ /** 校验审计哈希链，指出首个断裂点。 */
+ verifyAudit:()=>request<AuditVerifyResult>("/audit-logs/verify"),
 
  runs:(agentId?:string,limit=20)=>
   request<Page<Run>>(`/runs?limit=${limit}${agentId?`&agent_id=${encodeURIComponent(agentId)}`:""}`),
@@ -177,6 +205,12 @@ export const api={
 
  addKnowledgeDocument:(baseId:string,data:{name:string;content:string})=>
   request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`,{method:"POST",body:JSON.stringify(data)}),
+ /** 重新排队索引：失败的任务用同一份原件重试，已成功的用现有文本重新切块。 */
+ reindexKnowledgeDocument:(baseId:string,id:string)=>
+  request<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`,{method:"POST"}),
+ knowledgeIndexJobs:(baseId:string)=>
+  request<Page<IndexJob>>(`/knowledge-bases/${baseId}/index-jobs`),
+ ocrStatus:()=>request<OcrStatus>("/knowledge-ocr-status"),
  deleteKnowledgeDocument:(baseId:string,id:string)=>
   request<void>(`/knowledge-bases/${baseId}/documents/${id}`,{method:"DELETE"}),
  searchKnowledge:(baseId:string,query:string,limit=4)=>

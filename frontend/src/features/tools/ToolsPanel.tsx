@@ -4,7 +4,7 @@ import {
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
-import type {Agent,AgentTool,AuditLog,Me,Plugin,Tool} from "../../types";
+import type {Agent,AgentTool,AuditLog,AuditVerifyResult,Me,Plugin,Tool} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -31,6 +31,11 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const [tools,setTools]=useState<Tool[]>([]);
   const [plugins,setPlugins]=useState<Plugin[]>([]);
   const [audits,setAudits]=useState<AuditLog[]>([]);
+  const [auditActions,setAuditActions]=useState<string[]>([]);
+  const [auditAction,setAuditAction]=useState<string|undefined>(undefined);
+  const [auditResource,setAuditResource]=useState("");
+  const [chain,setChain]=useState<AuditVerifyResult|null>(null);
+  const [verifying,setVerifying]=useState(false);
   const [agentId,setAgentId]=useState(agents[0]?.id ?? "");
   const [agentTools,setAgentTools]=useState<AgentTool[]>([]);
   const [name,setName]=useState("");
@@ -48,18 +53,37 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   const reload=useCallback(async()=>{
     try {
-      const [toolPage,auditPage,pluginList]=await Promise.all([
+      const [toolPage,auditPage,pluginList,actionList]=await Promise.all([
         api.tools(),
         api.auditLogs(20),
         // 插件端点不可用时降级为空列表，不让整个工具面板挂掉。
         api.plugins().catch(()=>[] as Plugin[]),
+        // 动作清单同样按需拉取：拿不到就退回手填前缀。
+        api.auditActions().catch(()=>[] as string[]),
       ]);
       setTools(toolPage.items);
       setAudits(auditPage.items);
       setPlugins(pluginList);
+      setAuditActions(actionList);
     } catch(err) { onError(err); }
     finally { setLoading(false); }
   },[onError]);
+
+  /** 审计筛选走服务端：动作/资源都是**前缀**匹配，`%` 不会被当成通配符。 */
+  const reloadAudits=useCallback(async(action?:string,resource?:string)=>{
+    try {
+      const page=await api.auditLogs({limit:50,action,resource:resource?.trim()||undefined});
+      setAudits(page.items);
+    } catch(err) { onError(err); }
+  },[onError]);
+
+  /** 链校验：合规最关心的「记录有没有被改过」，结论要能直接看见。 */
+  async function verifyChain() {
+    setVerifying(true);
+    try { setChain(await api.verifyAudit()); }
+    catch(err) { onError(err); }
+    finally { setVerifying(false); }
+  }
 
   const reloadAgentTools=useCallback(async (id:string)=>{
     if(!id) { setAgentTools([]); return; }
@@ -69,6 +93,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   useEffect(()=>{ void reload(); },[reload]);
   useEffect(()=>{ void reloadAgentTools(agentId); },[agentId,reloadAgentTools]);
+  useEffect(()=>{ void reloadAudits(auditAction,auditResource); },[auditAction,auditResource,reloadAudits]);
 
   function changeType(next:"builtin"|"executor") {
     setExecutionType(next);
@@ -223,6 +248,17 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该 Agent 名下还没有可展示的工具。")}/>}}/>
 
         <Typography.Title level={5} style={{marginTop:20}}>{t("最近审计")}</Typography.Title>
+        <Space wrap style={{marginBottom:10}}>
+          <Select value={auditAction} onChange={(value)=>setAuditAction(value as string|undefined)}
+            allowClear style={{minWidth:200}} placeholder={t("按动作前缀筛选")}
+            options={auditActions.map((action)=>({value:action,label:action}))}/>
+          <Input value={auditResource} onChange={(event)=>setAuditResource(event.target.value)}
+            placeholder={t("按资源前缀筛选，例如 tool:echo")} style={{width:240}} allowClear/>
+          <Button loading={verifying} onClick={()=>void verifyChain()}>{t("校验审计链")}</Button>
+          {chain && (chain.valid
+            ? <Tag color="success">{t("链完整（已校验 {0} 条）",chain.checked)}</Tag>
+            : <Tag color="error">{t("链在第 {0} 条断裂：{1}",chain.broken_at ?? "?",chain.reason ?? "")}</Tag>)}
+        </Space>
         <List size="small" loading={loading} dataSource={audits}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无审计记录。")}/>}}
           renderItem={(entry)=><List.Item>
