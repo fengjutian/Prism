@@ -322,7 +322,11 @@ class AgentRuntime:
         try:
             yield {"type": "run.started", "run_id": state.run_id}
 
-            provider = self._provider or get_model_provider()
+            gateway = self._build_gateway(
+                run_id=state.run_id,
+                agent_id=state.agent.id if state.agent else None,
+                key_id=principal_key_id_var.get(),
+            )
             answer = ""
             iterations = 0
             tool_call_count = 0
@@ -349,7 +353,7 @@ class AgentRuntime:
                     model=state.agent.model,
                     streaming=True,
                 ) as model_span:
-                    async for event in provider.stream(
+                    async for event in gateway.stream(
                         model=state.agent.model,
                         messages=state.messages,
                         tools=state.tool_specs or None,
@@ -699,7 +703,11 @@ class AgentRuntime:
 
     async def _run_loop(self, db: Session, state: _RunState) -> tuple[str, int, int]:
         """模型 ⇄ 工具循环。需要审批时抛 ApprovalRequired，由调用方保存现场。"""
-        provider = self._provider or get_model_provider()
+        gateway = self._build_gateway(
+            run_id=state.run_id,
+            agent_id=state.agent.id if state.agent else None,
+            key_id=principal_key_id_var.get(),
+        )
         answer = ""
         iterations = state.start_iteration
         tool_call_count = 0

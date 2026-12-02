@@ -155,5 +155,96 @@ class Client:
     def delete_secret(self, secret_id: str) -> None:
         self.request("DELETE", f"/secrets/{secret_id}")
 
+    # ------------------------------------------------------------------
+    # 工作流（V1.0 节点图）
+    # ------------------------------------------------------------------
+
+    def list_workflows(self, *, limit: int = 50) -> dict[str, Any]:
+        return self.request("GET", f"/workflow-definitions?limit={limit}")
+
+    def get_workflow(self, workflow_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/workflow-definitions/{workflow_id}")
+
+    def create_workflow(
+        self,
+        name: str,
+        spec: dict[str, Any] | str,
+        *,
+        description: str | None = None,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """创建定义。`spec` 可以是对象，也可以是 JSON 字符串。
+
+        不在这里解析 YAML：SDK 只依赖标准库，不想为一种输入格式拖进 PyYAML。
+        要 YAML 就先自己 `yaml.safe_load` 再传对象。
+        """
+        body: dict[str, Any] = {"name": name, "spec": _as_spec(spec), "enabled": enabled}
+        if description is not None:
+            body["description"] = description
+        return self.request("POST", "/workflow-definitions", body)
+
+    def update_workflow(self, workflow_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        if "spec" in patch:
+            patch = {**patch, "spec": _as_spec(patch["spec"])}
+        return self.request("PATCH", f"/workflow-definitions/{workflow_id}", patch)
+
+    def delete_workflow(self, workflow_id: str) -> None:
+        self.request("DELETE", f"/workflow-definitions/{workflow_id}")
+
+    def validate_workflow(self, spec: dict[str, Any] | str) -> dict[str, Any]:
+        return self.request("POST", "/workflow-specs/validate", {"spec": _as_spec(spec)})
+
+    def workflow_diagram(self, workflow_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/workflow-definitions/{workflow_id}/diagram")
+
+    def run_workflow(
+        self, workflow_id: str, input: dict[str, Any] | None = None  # noqa: A002 - 与 API 同名
+    ) -> dict[str, Any]:
+        return self.request(
+            "POST", f"/workflow-definitions/{workflow_id}/runs", {"input": input or {}}
+        )
+
+    def list_workflow_executions(
+        self, *, workflow_id: str | None = None, status: str | None = None, limit: int = 50
+    ) -> dict[str, Any]:
+        query = f"?limit={limit}"
+        if workflow_id:
+            query += f"&workflow_id={workflow_id}"
+        if status:
+            query += f"&status={status}"
+        return self.request("GET", f"/workflow-executions{query}")
+
+    def get_workflow_execution(self, execution_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/workflow-executions/{execution_id}")
+
+    def resume_workflow_execution(self, execution_id: str) -> dict[str, Any]:
+        return self.request("POST", f"/workflow-executions/{execution_id}/resume")
+
+    def approve_workflow_execution(
+        self,
+        execution_id: str,
+        *,
+        approved: bool,
+        reason: str | None = None,
+        token: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"approved": approved}
+        if reason is not None:
+            body["reason"] = reason
+        if token is not None:
+            body["token"] = token
+        return self.request("POST", f"/workflow-executions/{execution_id}/approve", body)
+
+
+def _as_spec(spec: dict[str, Any] | str) -> dict[str, Any] | str:
+    """对象原样发；字符串原样发（JSON 或 YAML 都由服务端解析）。
+
+    不在 SDK 里解析：解析只有服务端一份实现，客户端不必为一个输入格式装 YAML 库，
+    也不会出现「SDK 认为合法、服务端认为不合法」的两套校验。
+    """
+    if isinstance(spec, (dict, str)):
+        return spec
+    raise ValueError("spec 必须是对象，或 JSON / YAML 文本")
+
 
 __all__ = ["ApiError", "Client", "DEFAULT_URL", "Transport"]
