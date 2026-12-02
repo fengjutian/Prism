@@ -82,7 +82,7 @@
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ❌ |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
-| 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | 🟡 只有 `max_tool_iterations` |
+| 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | 🟡 有 `max_tool_iterations` 与运行 token 预算 `MAX_TOKENS_PER_RUN`（见 [ai-gateway.md](ai-gateway.md)） |
 | 工具目录与默认开关 | `infra/agents/settings/tool_catalog.py` | 🟡 有 registry，无 catalog 概念 |
 
 ## 3. 工具、插件与治理
@@ -257,10 +257,9 @@
 - 插件市场与 UI 渲染协议（Octop 的 `octop_ui`）——插件协议本身已落地
   （见 [plugin-protocol.md](plugin-protocol.md)），剩下的是市场与前端渲染宿主
 - 技能包 / SkillHub 市场
-- 团队协作（host/member、任务分发）
 - 专家目录 / 人设 MBTI
-- 全局搜索扩展、服务端 i18n、CLI、管理后台
-- OCR、聊天附件
+- 管理后台、偏好设置、服务端 i18n、全局搜索扩展
+- OCR（聊天附件已做，见 [chat-attachments.md](chat-attachments.md)）
 
 **第四层：不建议照搬**
 
@@ -279,10 +278,11 @@
 | B3 | 知识库 RAG / 用量报表 | ✅ 全部完成（RAG 用本地哈希向量，未接 embedding 服务） |
 | 运维 | 备份恢复 / 执行器镜像策略 / 安全评审 | ✅ 完成 |
 | 产品 | 会话分叉 / 知识库引用与读取门 / 文件上传解析 | ✅ 完成 |
+| 平台 | 团队协作 / 插件协议 / AI 网关 / 工作流 DSL | ✅ 完成 |
 
 **下一步候选**（按依赖成本排序）：
 
-1. 插件体系最小版：本地插件目录 + 工具注册，不做市场与 UI 渲染协议（纯本地）
-2. 团队协作：多 Agent 分工与任务分发（纯本地，中等规模）
-3. OCR、聊天附件（纯本地，小）
+1. 插件市场与前端 UI 渲染宿主（协议已落地，见 [plugin-protocol.md](plugin-protocol.md)）
+2. OCR（纯本地，小；聊天附件已做，见 [chat-attachments.md](chat-attachments.md)）
+3. 管理员后台、偏好设置（纯本地，中等）
 4. 多渠道网关、语音、本地模型（需要外部服务）
