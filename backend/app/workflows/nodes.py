@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -20,9 +21,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.errors import AppError
 from app.core.request_context import run_id_var
 from app.core.tenancy import set_tenant
 from app.models.entities import Agent, Conversation, Run, WorkflowExecution, now_utc
+from app.services.executor_client import ExecutorClient
 from app.workflows import dsl
 
 logger = logging.getLogger(__name__)
@@ -73,6 +77,8 @@ class NodeExecutor:
             return NodeResult(output={"result": decision}, port=PORT_TRUE if decision else PORT_FALSE)
         if node.kind == "approval":
             raise ApprovalSuspend(ask=str(dsl.resolve(node.get("ask"), scope)))
+        if node.kind == "script":
+            return await self._run_script(node, scope)
         if node.kind == "loop":
             return await self._run_loop(node, scope)
         return NodeResult(output=dsl.resolve(node.get("input") or {}, scope))
@@ -209,6 +215,90 @@ class NodeExecutor:
             outcome.error_code or "tool_failed",
             outcome.error_message or f"工具 {tool_name} 调用失败（{outcome.reason}）",
         )
+
+    # ------------------------------------------------------------------
+    # script
+    # ------------------------------------------------------------------
+
+    async def _run_script(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
+        """在隔离执行器里跑一段 Python，stdout 必须是一个 JSON 对象。
+
+        代码不经过后端进程：`python -c` 在容器里执行，CPU/内存/PID/墙钟由
+        执行器限制。默认要求审批；审批通过后 graph 会把节点 id 写进
+        `payload.approved_nodes`，这里据此跳过暂停。
+        """
+        if not settings.workflow_script_node_enabled:
+            raise NodeFailure(
+                "script_disabled",
+                "脚本节点未启用（需要 WORKFLOW_SCRIPT_NODE_ENABLED=true）",
+            )
+
+        approved = set((self._execution.payload or {}).get("approved_nodes") or [])
+        if settings.workflow_script_require_approval and node.id not in approved:
+            ask = dsl.resolve(
+                node.get("ask") or f"运行脚本节点 {node.id}（{len(str(node.get('code') or ''))} 字符）",
+                scope,
+            )
+            raise ApprovalSuspend(ask=str(ask))
+
+        payload_data = {
+            "input": dsl.resolve(node.get("input") or {}, scope),
+            "scope": scope,
+        }
+        try:
+            serialized = json.dumps(payload_data, ensure_ascii=False, default=str)
+        except (TypeError, ValueError) as exc:
+            raise NodeFailure("script_input_invalid", f"脚本输入无法序列化：{exc}") from exc
+        if len(serialized.encode("utf-8")) > settings.workflow_script_max_input_bytes:
+            raise NodeFailure(
+                "script_input_too_large",
+                f"脚本输入超过 {settings.workflow_script_max_input_bytes // 1024} KB",
+            )
+
+        # 脚本里可以直接用 data（解析后的 input）与 scope（整个工作流作用域）。
+        preamble = (
+            "import json as _json\n"
+            f"_data = _json.loads({json.dumps(serialized, ensure_ascii=False)})\n"
+            "data = _data['input']\n"
+            "scope = _data['scope']\n"
+        )
+        timeout = float(
+            node.get("timeout_seconds") or settings.workflow_script_timeout_seconds
+        )
+        try:
+            run = await ExecutorClient().run(
+                tool_name=f"workflow-script:{node.id}",
+                runtime="python",
+                command=preamble + str(node.get("code")),
+                image=settings.workflow_script_image or settings.executor_image,
+                timeout_seconds=timeout,
+            )
+        except AppError as exc:
+            raise NodeFailure(exc.code, exc.message) from exc
+
+        if run.status != "succeeded":
+            detail = (run.stderr or "").strip()[-500:] or (run.stdout or "").strip()[-500:]
+            raise NodeFailure(
+                "script_failed",
+                f"脚本执行状态 {run.status}（exit {run.exit_code}）：{detail}",
+            )
+        if run.stdout_truncated:
+            raise NodeFailure(
+                "script_output_too_large", "脚本输出被截断，请只 print 一个 JSON 对象"
+            )
+
+        text = (run.stdout or "").strip()
+        if not text:
+            return NodeResult(output={})
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise NodeFailure(
+                "script_output_invalid", f"脚本 stdout 必须是 JSON：{exc}"
+            ) from exc
+        if isinstance(parsed, dict):
+            return NodeResult(output=parsed)
+        return NodeResult(output={"result": parsed})
 
     # ------------------------------------------------------------------
     # loop

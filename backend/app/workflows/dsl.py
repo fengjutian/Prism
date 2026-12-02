@@ -19,8 +19,10 @@
 
 ## 边界
 
-条件表达式只支持比较与布尔运算，不支持函数调用、属性访问、下标赋值。
-原因不是懒：表达式一旦图灵完备，工作流就变成了脚本，审计与重试都没法做。
+条件表达式支持比较、布尔、四则、字符串/集合/字段访问与**白名单纯函数**，
+但仍然没有循环、递归、赋值与函数定义——它必定停机，AST 白名单保证不碰
+文件/网络/导入。真正的图灵完备属于 `script` 节点：代码在隔离执行器里跑，
+有超时与资源上限。
 """
 
 from __future__ import annotations
@@ -28,19 +30,28 @@ from __future__ import annotations
 import ast
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.errors import AppError, ErrorCode
 
-NODE_KINDS = ("agent", "tool", "branch", "loop", "approval", "noop")
+NODE_KINDS = ("agent", "tool", "branch", "loop", "approval", "noop", "script")
 # 这些节点跑完只有一条默认出边
 DEFAULT_PORT = "out"
 MAX_NODES = 50
 MAX_LOOP_ITERATIONS = 50
+MAX_SCRIPT_CODE_CHARS = 20_000
+MAX_SCRIPT_TIMEOUT_SECONDS = 60.0
 
-_VAR_FULL = re.compile(r"^\{\{\s*([A-Za-z_][\w.\[\]]*)\s*\}\}$")
-_VAR_ANY = re.compile(r"\{\{\s*([A-Za-z_][\w.\[\]]*)\s*\}\}")
+_VAR_FULL = re.compile(r"^\{\{\s*(.+?)\s*\}\}$")
+_VAR_ANY = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
+# 纯路径（不含函数调用）；`items[0]`、`obj["k"]` 都算
+_PATH_FULL = re.compile(
+    r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[\s*(?:-?\d+|'[^']*'|\"[^\"]*\")\s*\])*$"
+)
+_PATH_PART = re.compile(r"^([A-Za-z_]\w*)((?:\[[^\]]*\])*)$")
+_BRACKET = re.compile(r"\[([^\]]*)\]")
 
 
 class WorkflowSpecError(AppError):
@@ -251,6 +262,31 @@ def _validate_node(node: Node) -> None:
                 raise WorkflowSpecError(
                     f"循环节点 {node.id} 的 max 不能超过 {MAX_LOOP_ITERATIONS}"
                 )
+    elif node.kind == "script":
+        code = node.get("code")
+        if not isinstance(code, str) or not code.strip():
+            raise WorkflowSpecError(f"脚本节点 {node.id} 缺少 code")
+        if len(code) > MAX_SCRIPT_CODE_CHARS:
+            raise WorkflowSpecError(
+                f"脚本节点 {node.id} 的 code 不能超过 {MAX_SCRIPT_CODE_CHARS} 字符"
+            )
+        runtime = node.get("runtime", "python")
+        if runtime not in ("python",):
+            raise WorkflowSpecError(
+                f"脚本节点 {node.id} 的 runtime 只支持 python（当前 {runtime}）"
+            )
+        timeout = node.get("timeout_seconds", 10.0)
+        if (
+            not isinstance(timeout, (int, float))
+            or isinstance(timeout, bool)
+            or timeout <= 0
+            or timeout > MAX_SCRIPT_TIMEOUT_SECONDS
+        ):
+            raise WorkflowSpecError(
+                f"脚本节点 {node.id} 的 timeout_seconds 必须在 (0, {MAX_SCRIPT_TIMEOUT_SECONDS}]"
+            )
+        if node.get("input") is not None and not isinstance(node.get("input"), dict):
+            raise WorkflowSpecError(f"脚本节点 {node.id} 的 input 必须是对象")
 
 
 def _as_list(value: Any, *, node_id: str, key: str) -> list[str]:
@@ -337,28 +373,62 @@ def _reject_cycles(nodes: list[Node], edges: list[Edge]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _lookup(path: str, scope: dict[str, Any]) -> Any:
-    parts = path.split(".")
-    current: Any = scope
-    for part in parts:
-        if isinstance(current, dict) and part in current:
-            current = current[part]
-        elif isinstance(current, list | tuple) and part.isdigit() and int(part) < len(current):
-            current = current[int(part)]
-        else:
-            raise WorkflowSpecError(f"变量不存在：{path}")
+def _as_index(raw: str) -> Any:
+    token = raw.strip()
+    if len(token) >= 2 and token[0] == token[-1] and token[0] in ("'", '"'):
+        return token[1:-1]
+    try:
+        return int(token)
+    except ValueError as exc:
+        raise WorkflowSpecError(f"下标不合法：{raw}") from exc
+
+
+def _step(current: Any, part: str, path: str) -> Any:
+    match = _PATH_PART.match(part)
+    if match is None:
+        raise WorkflowSpecError(f"变量路径不合法：{path}")
+    name, brackets = match.group(1), match.group(2)
+    if not isinstance(current, dict) or name not in current:
+        raise WorkflowSpecError(f"变量不存在：{path}")
+    current = current[name]
+    for raw in _BRACKET.findall(brackets):
+        key = _as_index(raw)
+        try:
+            if isinstance(current, dict) and isinstance(key, str):
+                current = current[key]
+            elif isinstance(current, list | tuple) and isinstance(key, int):
+                current = current[key]
+            else:
+                raise KeyError(key)
+        except (KeyError, IndexError, TypeError) as exc:
+            raise WorkflowSpecError(f"变量下标越界或不存在：{path}") from exc
     return current
 
 
+def _lookup(path: str, scope: dict[str, Any]) -> Any:
+    current: Any = scope
+    for part in path.split("."):
+        current = _step(current, part, path)
+    return current
+
+
+def _resolve_template(expression: str, scope: dict[str, Any]) -> Any:
+    """`{{...}}` 里的内容：纯路径走查表，其它走表达式求值。"""
+    expression = expression.strip()
+    if _PATH_FULL.match(expression):
+        return _lookup(expression, scope)
+    return evaluate_value(expression, scope)
+
+
 def resolve(value: Any, scope: dict[str, Any]) -> Any:
-    """解析模板：整串是变量时保留类型，混在文本里时转字符串。"""
+    """解析模板：整串是变量/表达式时保留类型，混在文本里时转字符串。"""
     if isinstance(value, str):
         full = _VAR_FULL.match(value)
         if full:
-            return _lookup(full.group(1), scope)
+            return _resolve_template(full.group(1), scope)
 
         def replace(match: re.Match[str]) -> str:
-            resolved = _lookup(match.group(1), scope)
+            resolved = _resolve_template(match.group(1), scope)
             if isinstance(resolved, dict | list):
                 return json.dumps(resolved, ensure_ascii=False)
             return str(resolved)
@@ -383,6 +453,12 @@ _ALLOWED_NODES = (
     ast.Dict,
     # repr() 出来的字面量会带 Load 上下文，不放行就会被当成非法节点
     ast.Load,
+    # 表达式增强：变量、字段、下标、白名单函数、三元
+    ast.Name,
+    ast.Attribute,
+    ast.Subscript,
+    ast.Call,
+    ast.IfExp,
 )
 _ALLOWED_OPS = (
     ast.And,
@@ -406,46 +482,153 @@ _ALLOWED_OPS = (
 )
 
 
-def evaluate(expression: str, scope: dict[str, Any]) -> bool:
-    """求值为真/假。变量先替换成字面量，再走白名单 AST 求值。"""
-    substituted = _VAR_ANY.sub(
-        lambda match: repr(_lookup(match.group(1), scope)), expression
-    )
+_MAX_EXPRESSION_CHARS = 2000
+
+# 白名单纯函数。名字是 DSL 的一部分，不要随便改；`startsWith` / `endsWith`
+# 用驼峰是为了和前端常见写法一致（snake_case 版本也保留）。
+_FUNCTIONS: dict[str, Callable[..., Any]] = {
+    "len": len,
+    "contains": lambda haystack, needle: needle in haystack,
+    "startsWith": lambda text, prefix: str(text).startswith(str(prefix)),
+    "startswith": lambda text, prefix: str(text).startswith(str(prefix)),
+    "endsWith": lambda text, suffix: str(text).endswith(str(suffix)),
+    "endswith": lambda text, suffix: str(text).endswith(str(suffix)),
+    "lower": lambda value: str(value).lower(),
+    "upper": lambda value: str(value).upper(),
+    "trim": lambda value: str(value).strip(),
+    "slice": lambda value, start, end=None: value[start:end],
+    "join": lambda values, sep="": str(sep).join(str(item) for item in values),
+    "split": lambda text, sep=None: str(text).split(sep),
+    "int": int,
+    "float": float,
+    "str": str,
+    "abs": abs,
+    "min": min,
+    "max": max,
+    "sum": sum,
+}
+
+# 方法式调用只放行这些；底层仍是纯函数，不碰 IO。
+_METHODS: dict[str, Callable[..., Any]] = {
+    "contains": lambda value, needle: needle in value,
+    "startsWith": lambda value, prefix: str(value).startswith(str(prefix)),
+    "endsWith": lambda value, suffix: str(value).endswith(str(suffix)),
+    "lower": lambda value: str(value).lower(),
+    "upper": lambda value: str(value).upper(),
+    "trim": lambda value: str(value).strip(),
+    "split": lambda value, sep=None: str(value).split(sep),
+    "join": lambda value, items: str(value).join(str(item) for item in items),
+    "get": lambda value, key, default=None: value.get(key, default),
+    "keys": lambda value: list(value.keys()),
+    "values": lambda value: list(value.values()),
+}
+
+
+def _literalize(expression: str, scope: dict[str, Any]) -> str:
+    """把 `{{...}}` 换成一个字面量，再交给 AST 求值。
+
+    这样既保留了原有 `{{input.count}} > 0` 的写法，又允许
+    `len(items) > 3`、`result.answer.contains('退款')` 这类裸变量表达式。
+    """
+
+    def replace(match: re.Match[str]) -> str:
+        return repr(_resolve_template(match.group(1), scope))
+
+    return _VAR_ANY.sub(replace, expression)
+
+
+def evaluate_value(expression: str, scope: dict[str, Any]) -> Any:
+    """求值并返回原始类型。失败一律抛 `WorkflowSpecError`（422）。"""
+    expression = str(expression or "").strip()
+    if not expression:
+        raise WorkflowSpecError("表达式为空")
+    if len(expression) > _MAX_EXPRESSION_CHARS:
+        raise WorkflowSpecError(f"表达式不能超过 {_MAX_EXPRESSION_CHARS} 字符")
+    literalized = _literalize(expression, scope)
     try:
-        tree = ast.parse(substituted, mode="eval")
-    except SyntaxError as exc:
-        raise WorkflowSpecError(f"条件不合法：{expression}") from exc
+        tree = ast.parse(literalized, mode="eval")
+    except (SyntaxError, ValueError) as exc:
+        raise WorkflowSpecError(f"表达式不合法：{expression}") from exc
     for node in ast.walk(tree):
         if not isinstance(node, _ALLOWED_NODES + _ALLOWED_OPS):
             raise WorkflowSpecError(
-                f"条件只支持比较和布尔运算，不支持 {type(node).__name__}：{expression}"
+                f"表达式不支持 {type(node).__name__}：{expression}"
             )
-    return bool(_eval_node(tree.body))
+    try:
+        return _eval_node(tree.body, scope)
+    except WorkflowSpecError:
+        raise
+    except (TypeError, ValueError, KeyError, IndexError, ZeroDivisionError) as exc:
+        raise WorkflowSpecError(f"表达式求值失败：{expression}（{exc}）") from exc
 
 
-def _eval_node(node: ast.AST) -> Any:
+def evaluate(expression: str, scope: dict[str, Any]) -> bool:
+    """条件求值：返回真/假。"""
+    return bool(evaluate_value(expression, scope))
+
+
+def _eval_node(node: ast.AST, scope: dict[str, Any]) -> Any:
     if isinstance(node, ast.Constant):
         return node.value
+    if isinstance(node, ast.Name):
+        name = node.id
+        if name.startswith("_"):
+            raise WorkflowSpecError(f"表达式里不支持使用名称：{name}")
+        if name in scope:
+            return scope[name]
+        raise WorkflowSpecError(f"表达式里的变量不存在：{name}")
+    if isinstance(node, ast.Attribute):
+        base = _eval_node(node.value, scope)
+        if node.attr.startswith("_"):
+            raise WorkflowSpecError("表达式里不支持私有属性访问")
+        if isinstance(base, dict) and node.attr in base:
+            # 对象字段访问：对 JSON 数据等价于取键
+            return base[node.attr]
+        raise WorkflowSpecError(
+            f"不支持的属性访问：.{node.attr}（对象字段请用下标或先取值）"
+        )
+    if isinstance(node, ast.Subscript):
+        base = _eval_node(node.value, scope)
+        key = _eval_node(node.slice, scope)
+        return base[key]
+    if isinstance(node, ast.Call):
+        args = [_eval_node(arg, scope) for arg in node.args]
+        if node.keywords:
+            raise WorkflowSpecError("表达式里的函数不支持关键字参数")
+        if isinstance(node.func, ast.Name):
+            function = _FUNCTIONS.get(node.func.id)
+            if function is None:
+                raise WorkflowSpecError(f"表达式里不支持的函数：{node.func.id}")
+            return function(*args)
+        if isinstance(node.func, ast.Attribute):
+            receiver = _eval_node(node.func.value, scope)
+            method = _METHODS.get(node.func.attr)
+            if method is None:
+                raise WorkflowSpecError(f"表达式里不支持的方法：.{node.func.attr}")
+            return method(receiver, *args)
+        raise WorkflowSpecError("表达式里不支持的调用形式")
+    if isinstance(node, ast.IfExp):
+        return _eval_node(node.body, scope) if _eval_node(node.test, scope) else _eval_node(node.orelse, scope)
     if isinstance(node, ast.BoolOp):
-        values = [_eval_node(value) for value in node.values]
+        values = [_eval_node(value, scope) for value in node.values]
         return all(values) if isinstance(node.op, ast.And) else any(values)
     if isinstance(node, ast.UnaryOp):
-        operand = _eval_node(node.operand)
+        operand = _eval_node(node.operand, scope)
         if isinstance(node.op, ast.Not):
             return not operand
         if isinstance(node.op, ast.USub):
             return -operand
         return +operand
     if isinstance(node, ast.Compare):
-        left = _eval_node(node.left)
+        left = _eval_node(node.left, scope)
         for op, comparator in zip(node.ops, node.comparators, strict=False):
-            right = _eval_node(comparator)
+            right = _eval_node(comparator, scope)
             if not _compare(op, left, right):
                 return False
             left = right
         return True
     if isinstance(node, ast.BinOp):
-        left, right = _eval_node(node.left), _eval_node(node.right)
+        left, right = _eval_node(node.left, scope), _eval_node(node.right, scope)
         if isinstance(node.op, ast.Add):
             return left + right
         if isinstance(node.op, ast.Sub):
@@ -456,15 +639,15 @@ def _eval_node(node: ast.AST) -> Any:
             return left / right
         return left % right
     if isinstance(node, ast.List):
-        return [_eval_node(item) for item in node.elts]
+        return [_eval_node(item, scope) for item in node.elts]
     if isinstance(node, ast.Tuple):
-        return tuple(_eval_node(item) for item in node.elts)
+        return tuple(_eval_node(item, scope) for item in node.elts)
     if isinstance(node, ast.Dict):
         return {
-            _eval_node(key): _eval_node(value)
+            _eval_node(key, scope): _eval_node(value, scope)
             for key, value in zip(node.keys, node.values, strict=False)
         }
-    raise WorkflowSpecError(f"条件里有不支持的写法：{type(node).__name__}")
+    raise WorkflowSpecError(f"表达式里有不支持的写法：{type(node).__name__}")
 
 
 def _compare(op: ast.cmpop, left: Any, right: Any) -> bool:

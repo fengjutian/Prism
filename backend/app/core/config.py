@@ -412,6 +412,15 @@ class Settings(BaseSettings):
     # ---- 持久化工作流（V0.4）----
     # inprocess（默认，零依赖）或 temporal（需要 temporalio + 一个 Temporal 服务）。
     workflow_backend: str = "inprocess"
+    # 脚本节点：默认关闭。开启后代码仍在隔离执行器里跑，不在后端进程内 eval。
+    workflow_script_node_enabled: bool = False
+    # 脚本节点默认是否要先审批（推荐 true：任意代码与危险工具同级）
+    workflow_script_require_approval: bool = True
+    # 脚本执行的默认超时与镜像；镜像留空时用 EXECUTOR_IMAGE
+    workflow_script_timeout_seconds: float = 10.0
+    workflow_script_image: str = ""
+    # 传给脚本的 input/scope 序列化后的大小上限（字节）
+    workflow_script_max_input_bytes: int = 256 * 1024
     temporal_host: str = "localhost:7233"
     temporal_namespace: str = "default"
     temporal_task_queue: str = "agent-platform"

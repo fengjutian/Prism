@@ -51,7 +51,17 @@ STATUS_WAITING_APPROVAL = "waiting_approval"
 
 # 这些失败重试没有意义：重试只会重复花钱或重复报同一个错
 _NO_RETRY_CODES = frozenset(
-    {"node_interrupted", "agent_not_found", "node_input_invalid", "tool_requires_approval"}
+    {
+        "node_interrupted",
+        "agent_not_found",
+        "node_input_invalid",
+        "tool_requires_approval",
+        "script_disabled",
+        "script_input_invalid",
+        "script_input_too_large",
+        "script_output_invalid",
+        "script_output_too_large",
+    }
 )
 
 
@@ -248,6 +258,9 @@ def _suspend(execution: WorkflowExecution, node: dsl.Node, suspend: nodes.Approv
         "ask": suspend.ask,
         "token": secrets.token_urlsafe(12),
         "requested_at": datetime.now(UTC).isoformat(),
+        # script 节点是「先审批、再执行」：批准后要重新跑这个节点，
+        # 不能像 approval 节点那样直接标成 succeeded。
+        "rerun": node.kind == "script",
     }
     execution.payload = payload
     execution.status = STATUS_WAITING_APPROVAL
@@ -285,6 +298,7 @@ def approve(
             raise AppError(ErrorCode.INTERNAL_ERROR, "执行记录里没有待审批节点", status_code=500)
 
         payload = dict(execution.payload or {})
+        rerun = bool(approval.get("rerun"))
         payload.pop("approval", None)
         execution.payload = payload
 
@@ -294,6 +308,18 @@ def approve(
             _fail(execution, "approval_rejected", f"{actor} 拒绝了节点 {node_id}")
             session.commit()
             return _result(execution)
+
+        if rerun:
+            # 脚本节点：只记「这个节点已获批准」，不写 node_state，
+            # 让 _pick 重新选中它并在执行器里真正跑一次。
+            approved_nodes = list(payload.get("approved_nodes") or [])
+            if str(node_id) not in approved_nodes:
+                approved_nodes.append(str(node_id))
+            execution.payload = {**payload, "approved_nodes": approved_nodes}
+            execution.current_node = None
+            execution.status = STATUS_RUNNING
+            session.commit()
+            return run_to_completion(execution_id)
 
         state[str(node_id)] = {"status": "succeeded", "port": "out"}
         execution.node_outputs = {
