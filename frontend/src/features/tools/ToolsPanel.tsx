@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
-} from "antd";
+} from "../../shared/ui/kit";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
-import type {TableColumnsType} from "antd";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,Tool} from "../../types";
 import {time} from "../../shared/format";

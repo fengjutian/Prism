@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
-} from "antd";
-import type {TableColumnsType, UploadProps} from "antd";
+} from "../../shared/ui/kit";
+import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {UploadOutlined} from "@ant-design/icons";
 import {ArrowLeft, Plus} from "lucide-react";
 import {api} from "../../api";

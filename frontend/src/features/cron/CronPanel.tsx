@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Select, Space, Table, Tag, Tooltip} from "antd";
-import type {TableColumnsType} from "antd";
+import {Button, Card, Empty, Input, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {DeleteOutlined, PauseCircleOutlined, PlayCircleOutlined} from "@ant-design/icons";
 import {api} from "../../api";
 import type {Agent,CronJob} from "../../types";

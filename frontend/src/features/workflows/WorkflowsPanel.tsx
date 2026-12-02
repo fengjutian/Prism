@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {
   Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
-} from "antd";
+} from "../../shared/ui/kit";
 import {Workflow, FilePlus, CirclePlay} from "lucide-react";
-import type {TableColumnsType} from "antd";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {Trash2 as DeleteOutlined, CirclePlay as PlayCircleOutlined, RefreshCw as ReloadOutlined, Check, Save} from "lucide-react";
 import {api} from "../../api";
 import type {Agent,WorkflowDefinition,WorkflowExecutionDetail} from "../../types";

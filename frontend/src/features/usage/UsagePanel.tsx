@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   Button, Card, Empty, List, Progress, Select, Table, Tag, Typography,
-} from "antd";
-import type {TableColumnsType} from "antd";
+} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {api,downloadUsage} from "../../api";
 import type {QuotaStatus,UsageBreakdown,UsageBucket,UsageOverview} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

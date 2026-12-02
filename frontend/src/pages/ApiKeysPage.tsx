@@ -2,8 +2,8 @@ import {useCallback,useEffect,useState} from "react";
 import {
   Alert, App, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Switch, Table, Tag,
   Typography,
-} from "antd";
-import type {TableColumnsType} from "antd";
+} from "../shared/ui/kit";
+import type {TableColumnsType} from "../shared/ui/kit";
 import {KeyOutlined, PlusOutlined} from "@ant-design/icons";
 import {api} from "../api";
 import type {ApiKeyRow} from "../types";

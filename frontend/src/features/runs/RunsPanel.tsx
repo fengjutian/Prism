@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Descriptions, Empty, List, Select, Tag, Typography} from "antd";
+import {Button, Card, Descriptions, Empty, List, Select, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,Run,RunEvent} from "../../types";
 import {shortId,time} from "../../shared/format";

@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
-import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "antd";
+import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentTemplate,AgentTemplateDivision} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

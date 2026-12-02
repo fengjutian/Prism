@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Avatar, Button, Drawer, Dropdown, Grid, Menu} from "antd";
-import type {MenuProps} from "antd";
+import {Avatar, Button, Drawer, Dropdown, Grid, Menu} from "../shared/ui/kit";
+import type {MenuItem} from "../shared/ui/kit";
 import {Menu as MenuIcon, Plus} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
@@ -32,7 +32,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
 
   const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label;
   const openGroups=currentGroup ? [...new Set([...expandedGroups,currentGroup])] : expandedGroups;
-  const menuItems:MenuProps["items"]=navigation.map((group)=>({
+  const menuItems:MenuItem[]=navigation.map((group)=>({
     key:group.label,
     label:t(group.label),
     children:group.items.map((item)=>({key:item.id,icon:item.icon,label:t(item.label)})),
@@ -42,9 +42,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <div className="brand"><b aria-hidden="true">A</b><strong>Agent Platform</strong></div>
     <div className="sidebar-scroll">
     <nav className="workspace-nav" aria-label={t("工作区导航")}>
-      <Menu mode="inline" inlineIndent={12} selectedKeys={[view]} openKeys={openGroups}
+      <Menu selectedKeys={[view]} openKeys={openGroups}
         onOpenChange={(keys)=>setExpandedGroups(keys.filter((key)=>key!==currentGroup||expandedGroups.includes(key)))}
-        items={menuItems} style={{borderInlineEnd:0}}
+        items={menuItems}
         onClick={({key})=>{
           navigate(viewPath(key));
           setDrawerOpen(false);
@@ -75,7 +75,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       <NavLink className="workspace-settings" to={viewPath(settingsItem.id)} onClick={()=>setDrawerOpen(false)}>
         {settingsItem.icon}{t(settingsItem.label)}
       </NavLink>
-      <Dropdown placement="topLeft" menu={{
+      <Dropdown menu={{
         items:[{key:"signout",label:t("切换 API Key")}],
         onClick:({key})=>{ if(key==="signout") signOut(); },
       }}>
@@ -86,9 +86,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
 
   return <div className="shell workspace">
     {!compact&&<aside className="sidebar">{sidebar}</aside>}
-    <Drawer placement="left" width={280} open={compact&&drawerOpen} onClose={()=>setDrawerOpen(false)}
-      styles={{body:{padding:12,display:"flex",flexDirection:"column",gap:18}}}>
-      {sidebar}
+    <Drawer placement="left" width={280} open={compact&&drawerOpen} onClose={()=>setDrawerOpen(false)}>
+      <div className="drawer-sidebar">{sidebar}</div>
     </Drawer>
     <main className="workspace-main" data-view={view}>
       <header className="workspace-header">

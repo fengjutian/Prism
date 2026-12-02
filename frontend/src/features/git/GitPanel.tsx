@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "antd";
-import type {TableColumnsType} from "antd";
+import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {DiffOutlined, RollbackOutlined, UploadOutlined} from "@ant-design/icons";
 import {api} from "../../api";
 import type {GitCommit,GitRepository,GitStatus} from "../../types";

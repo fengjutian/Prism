@@ -1,4 +1,4 @@
-import {Alert, Card, Typography} from "antd";
+import {Alert, Card, Typography} from "../shared/ui/kit";
 import {PreferenceControls} from "../preferences/PreferenceControls";
 import {usePreferences} from "../preferences/Preferences";
 

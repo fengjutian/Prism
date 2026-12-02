@@ -1,6 +1,6 @@
 import {useState} from "react";
-import {Alert, Avatar, Button, Card, Empty, Space, Table, Tag, Typography} from "antd";
-import type {TableColumnsType} from "antd";
+import {Alert, Avatar, Button, Card, Empty, Space, Table, Tag, Typography} from "../shared/ui/kit";
+import type {TableColumnsType} from "../shared/ui/kit";
 import {PlusOutlined} from "@ant-design/icons";
 import {usePreferences} from "../preferences/Preferences";
 import {useAuth} from "../stores/auth";

@@ -1,5 +1,5 @@
-import {Descriptions, Table, Typography} from "antd";
-import type {TableColumnsType} from "antd";
+import {Descriptions, Table, Typography} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import type {JSX} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 

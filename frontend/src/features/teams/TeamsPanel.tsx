@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   App, Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography,
-} from "antd";
-import type {TableColumnsType} from "antd";
+} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,Team} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

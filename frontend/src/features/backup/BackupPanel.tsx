@@ -1,6 +1,6 @@
 import {useState} from "react";
-import {Alert, Button, Input, Space, Table, Typography, Upload} from "antd";
-import type {TableColumnsType, UploadProps} from "antd";
+import {Alert, Button, Input, Space, Table, Typography, Upload} from "../../shared/ui/kit";
+import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {UploadOutlined} from "@ant-design/icons";
 import {backupApi,type BackupImportResult} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

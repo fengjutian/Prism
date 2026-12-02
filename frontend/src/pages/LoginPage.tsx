@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
-import {Alert, Button, Card, Form, Input, Typography} from "antd";
+import {Alert, Button, Card, Form, Input, Typography} from "../shared/ui/kit";
 import {PreferenceControls} from "../preferences/PreferenceControls";
 import {usePreferences} from "../preferences/Preferences";
 import {useAuth} from "../stores/auth";

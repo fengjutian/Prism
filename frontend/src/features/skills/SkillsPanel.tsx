@@ -1,9 +1,9 @@
 import {useEffect,useState} from "react";
 import {
   Alert, Button, Card, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
-} from "antd";
+} from "../../shared/ui/kit";
 import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
-import type {TableColumnsType, UploadProps} from "antd";
+import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {UploadOutlined} from "@ant-design/icons";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

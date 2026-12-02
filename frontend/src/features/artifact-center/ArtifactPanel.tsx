@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Modal, Space, Table, Tag, Tooltip, Typography} from "antd";
-import type {TableColumnsType} from "antd";
+import {Button, Card, Empty, Input, Modal, Space, Table, Tag, Tooltip, Typography} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api,downloadArtifact} from "../../api";
 import type {Artifact} from "../../types";

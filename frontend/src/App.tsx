@@ -1,6 +1,6 @@
 import {lazy,Suspense,useEffect} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes} from "react-router-dom";
-import {Spin} from "antd";
+import {Spin} from "./shared/ui/kit";
 import {usePreferences} from "./preferences/Preferences";
 import {useAuth} from "./stores/auth";
 import {useUi} from "./stores/ui";

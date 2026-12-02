@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   Alert, Button, Card, Empty, Select, Space, Statistic, Table, Tabs, Tag, Typography,
-} from "antd";
+} from "../../shared/ui/kit";
 import {LayoutDashboard, Building2, FileText} from "lucide-react";
-import type {TableColumnsType} from "antd";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Me} from "../../types";
 import {time} from "../../shared/format";

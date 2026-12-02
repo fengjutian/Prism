@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   Alert, Button, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
-} from "antd";
+} from "../../shared/ui/kit";
 import {Building2, Users, Boxes, HardDrive} from "lucide-react";
-import type {TableColumnsType} from "antd";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
 import {time} from "../../shared/format";

@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Form, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "antd";
+import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Form, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

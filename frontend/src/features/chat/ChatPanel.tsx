@@ -1,4 +1,4 @@
-import {Button, Collapse, Empty, List, Typography} from "antd";
+import {Button, Collapse, Empty, List, Typography} from "../../shared/ui/kit";
 import {Bot, ShieldAlert, Wrench} from "lucide-react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
