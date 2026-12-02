@@ -27,6 +27,9 @@ export function ChannelsPanel({agents,canManage,onError}:{
   const [name,setName]=useState("");
   const [values,setValues]=useState<Record<string,string>>({});
   const [saving,setSaving]=useState(false);
+  const [probing,setProbing]=useState(false);
+  const [probingId,setProbingId]=useState("");
+  const [probeResult,setProbeResult]=useState<{ok:boolean;detail:string;latency_ms:number}|null>(null);
   const [formError,setFormError]=useState("");
 
   useEffect(()=>{
@@ -58,6 +61,7 @@ export function ChannelsPanel({agents,canManage,onError}:{
     setKind(nextKind);
     setName("");
     setValues({});
+    setProbeResult(null);
     setFormError("");
   }
 
@@ -77,9 +81,10 @@ export function ChannelsPanel({agents,canManage,onError}:{
     setOpen(true);
   }
 
-  async function save() {
-    if(!activeKind) return;
-    if(!name.trim()) { setFormError(t("请填写渠道名称")); return; }
+  /** 把表单拼成后端配置；校验失败返回 null 并显示错误。 */
+  function buildConfig():Record<string,unknown>|null {
+    if(!activeKind) return null;
+    if(!name.trim()) { setFormError(t("请填写渠道名称")); return null; }
     const config:Record<string,unknown>={};
     for(const field of activeKind.fields) {
       const raw=(values[field.name] ?? "").trim();
@@ -87,7 +92,7 @@ export function ChannelsPanel({agents,canManage,onError}:{
         && editing.secrets_set.includes(field.name) && !raw;
       if(!raw && field.required && !keepsSecret) {
         setFormError(t("请填写 {0}",field.label));
-        return;
+        return null;
       }
       // 编辑时密码留空 = 保持原值：不把空串发给后端。
       if(field.kind==="password" && editing && !raw) continue;
@@ -95,6 +100,12 @@ export function ChannelsPanel({agents,canManage,onError}:{
       else if(!field.required) config[field.name]="";
     }
     setFormError("");
+    return config;
+  }
+
+  async function save() {
+    const config=buildConfig();
+    if(!config) return;
     setSaving(true);
     try {
       if(editing) {
@@ -108,6 +119,33 @@ export function ChannelsPanel({agents,canManage,onError}:{
       await reload();
     } catch(error) { onError(error); }
     finally { setSaving(false); }
+  }
+
+  /** 保存前检查：用草稿配置换一次平台 token，不落库。 */
+  async function probeDraft() {
+    const config=buildConfig();
+    if(!config) return;
+    setProbing(true);
+    setProbeResult(null);
+    try {
+      const result=await api.probeChannelConfig(agentId,{
+        kind,config,...(editing ? {channel_id:editing.id} : {}),
+      });
+      setProbeResult(result);
+      if(result.ok) message.success(result.detail);
+      else message.error(result.detail);
+    } catch(error) { onError(error); }
+    finally { setProbing(false); }
+  }
+
+  async function checkSaved(channel:Channel) {
+    setProbingId(channel.id);
+    try {
+      const result=await api.probeChannel(agentId,channel.id);
+      if(result.ok) message.success(`${channel.name}：${result.detail}`);
+      else message.error(`${channel.name}：${result.detail}`);
+    } catch(error) { onError(error); }
+    finally { setProbingId(""); }
   }
 
   async function toggle(channel:Channel,enabled:boolean) {
@@ -148,9 +186,11 @@ export function ChannelsPanel({agents,canManage,onError}:{
         <Typography.Text code>{value}</Typography.Text>
         <Button size="small" onClick={()=>void copyWebhook(record)}>{t("复制")}</Button>
       </Space>},
-    {title:t("操作"),key:"actions",width:150,
+    {title:t("操作"),key:"actions",width:220,
       render:(_value:unknown,record:Channel)=>canManage
         ? <Space>
+            <Button size="small" loading={probingId===record.id}
+              onClick={()=>void checkSaved(record)}>{t("检查")}</Button>
             <Button size="small" onClick={()=>openEdit(record)}>{t("编辑")}</Button>
             <Popconfirm title={t("删除这个渠道？")}
               description={t("平台回调会立即失效；已有的会话绑定保留。")}
@@ -218,6 +258,10 @@ export function ChannelsPanel({agents,canManage,onError}:{
         })}
         {formError && !activeKind?.fields.some((field)=>formError.includes(field.label))
           && <div className="ui-field-error" role="alert">{formError}</div>}
+        <Space>
+          <Button onClick={()=>void probeDraft()} loading={probing}>{t("检查连接")}</Button>
+          {probeResult && <Tag color={probeResult.ok ? "green" : "red"}>{probeResult.detail}</Tag>}
+        </Space>
       </div>
     </Modal>
   </div>;
