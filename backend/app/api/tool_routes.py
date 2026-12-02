@@ -58,8 +58,8 @@ from app.services.artifacts import MAX_INPUTS, safe_input_target, stored_path
 from app.services.audit import AuditService, prefix_condition
 from app.services.audit_chain import verify_chain
 from app.services.executor_policy import validate_network
-from app.services.mcp_client import McpError, McpStdioClient
-from app.services.mcp_servers import resolve_mcp_server
+from app.services.mcp_client import McpError, build_client
+from app.services.mcp_servers import TRANSPORT_HTTP, resolve_mcp_server
 from app.services.plugins import discover_plugins, find_plugin
 from app.services.policy import PolicyEngine
 from app.services.tooling.tool_gateway import ToolGateway
@@ -909,10 +909,13 @@ async def sync_mcp_server(
     if server is None:
         raise AppError(ErrorCode.NOT_FOUND, f"MCP 服务器 {server_name} 未配置", status_code=404)
 
-    timeout = min(settings.mcp_timeout_seconds, server.timeout_seconds)
-    client = McpStdioClient(
-        command=server.command, args=server.args, env=server.env, timeout=timeout
-    )
+    # 按传输各用各的上限：http 的单请求上限与 stdio 的整体上限不是一回事。
+    if server.transport == TRANSPORT_HTTP:
+        timeout = min(settings.mcp_http_timeout_seconds, server.timeout_seconds)
+    else:
+        timeout = min(settings.mcp_timeout_seconds, server.timeout_seconds)
+    # 按传输选客户端：stdio 起子进程，streamable-http 发 HTTP 请求。
+    client = build_client(server, timeout=timeout)
     try:
         await asyncio.wait_for(client.start(), timeout=timeout)
         remote_tools = await asyncio.wait_for(client.list_tools(), timeout=timeout)

@@ -25,10 +25,10 @@ from app.services.persona.loader import (
     score_answers,
 )
 from app.services.persona.mbti_profiles import (
-    DIMENSIONS,
     DIMENSION_POLES,
-    MBTIDimensions,
+    DIMENSIONS,
     MBTIBehaviorMapping,
+    MBTIDimensions,
     MBTIProfile,
     MBTIQuestion,
     get_all_profiles,

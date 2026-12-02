@@ -73,8 +73,21 @@ def list_servers(principal: Principal = Depends(require_permission(READ))):
 
 @router.get("/market", response_model=McpMarketRead)
 def list_market(principal: Principal = Depends(require_permission(READ))):
-    """列出市场条目。只读——看市场不需要任何写权限。"""
-    entries = [McpMarketEntryRead(**entry.to_read()) for entry in discover_market()]
+    """列出市场条目。只读——看市场不需要任何写权限。
+
+    **命令行与地址只给平台超管看**，口径与 ``GET /mcp/servers`` 一致：
+    市场条目里的 ``command`` 是宿主机的可执行文件，``url`` 里可能带着
+    token（query 参数），两者都不该随一次只读列表出去。
+    """
+    visible = principal.platform_admin
+    entries: list[McpMarketEntryRead] = []
+    for entry in discover_market():
+        item = entry.to_read()
+        if not visible:
+            item["command"] = ""
+            item["args"] = []
+            item["url"] = ""
+        entries.append(McpMarketEntryRead(**item))
     return McpMarketRead(entries=entries)
 
 
