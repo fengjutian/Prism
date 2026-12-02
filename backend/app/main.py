@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
+from app.api.admin_routes import router as admin_router
 from app.api.agent_release_routes import router as agent_release_router
 from app.api.agent_version_routes import router as agent_version_router
 from app.api.approval_routes import router as approval_router
@@ -20,12 +21,14 @@ from app.api.gateway_routes import router as gateway_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
+from app.api.mcp_routes import router as mcp_router
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.model_routes import router as model_router
 from app.api.plugin_market_routes import router as plugin_market_router
 from app.api.plugin_market_upload import router as plugin_market_upload_router
 from app.api.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
+from app.api.preference_routes import router as preference_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.search_routes import router as search_router
@@ -167,6 +170,10 @@ app.include_router(router)
 # 插件市场必须排在 tool_router **前面**：FastAPI 按注册顺序匹配路由，
 # 否则 /tools/plugins/market 会被 /tools/{tool_id} 抢先接走。
 app.include_router(plugin_market_router)
+# MCP 服务器管理同样排在 tool_router 前面：更具体的路径要先注册，
+# 否则 /mcp/servers/{name}/install 这类路径会被 tool_router 的
+# /mcp/servers/{server_name}/sync 抢先接走。
+app.include_router(mcp_router)
 app.include_router(tool_router)
 app.include_router(auth_router)
 app.include_router(run_router)
@@ -179,6 +186,8 @@ app.include_router(team_router)
 app.include_router(workflow_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
+app.include_router(preference_router)
+app.include_router(admin_router)
 app.include_router(cron_router)
 app.include_router(approval_router)
 app.include_router(memory_router)
