@@ -2,7 +2,8 @@ import {useId,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp} from "lucide-react";
+import {ArrowUp, Terminal} from "lucide-react";
+import {Select} from "../../shared/ui/controls";
 import {usePreferences} from "../../preferences/Preferences";
 import {matchSlashCommand,suggestSlashCommands} from "./slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
@@ -11,13 +12,15 @@ import "./composer.css";
 interface Props {
   input:string;
   busy:boolean;
+  mode:"ask"|"plan"|"craft";
+  changeMode:(mode:"ask"|"plan"|"craft")=>void;
   supportsImages:boolean;
   setInput:(value:string)=>void;
   send:(files?:readonly File[])=>Promise<boolean>;
   addConversation:()=>Promise<void>;
 }
 
-export function ChatComposer({input,busy,supportsImages,setInput,send,addConversation}:Props) {
+export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation}:Props) {
   const {t}=usePreferences();
   const menuId=useId();
   const inputArea=useRef<HTMLDivElement>(null);
@@ -104,6 +107,17 @@ export function ChatComposer({input,busy,supportsImages,setInput,send,addConvers
       setSelection(null);
       setAttachmentError("");
       }} onError={setAttachmentError}/>
+      <div className="composer-tools">
+        <Select label={t("运行模式")} value={mode} disabled={disabled}
+          options={[{value:"ask",label:t("ask")},{value:"plan",label:t("plan")},{value:"craft",label:t("craft")}]}
+          onChange={(value)=>{ if(value==="ask"||value==="plan"||value==="craft") changeMode(value); }}/>
+        <button type="button" className="composer-attachment-button" disabled={disabled||files.length>0}
+          aria-label={t("斜杠命令")} aria-expanded={help||suggestions.length>0}
+          aria-controls={help||suggestions.length>0?menuId:undefined}
+          onClick={()=>{setHelp(!help);setMenuOpen(false);setSelection(null);}}>
+          <Terminal size={16} aria-hidden="true"/>{t("斜杠命令")}
+        </button>
+      </div>
         <button type="button" className="primary composer-send"
           title={t("Enter 发送 · Shift + Enter 换行")}
           aria-label={busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}

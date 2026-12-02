@@ -1,5 +1,5 @@
-import {Button, Collapse, Empty, List, Segmented, Typography} from "antd";
-import {Bot} from "lucide-react";
+import {Button, Collapse, Empty, List, Typography} from "antd";
+import {Bot, ShieldAlert, Wrench} from "lucide-react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
@@ -17,6 +17,9 @@ interface ChatPanelProps {
   input:string;
   busy:boolean;
   pendingText:string;
+  preparing:boolean;
+  mode:"ask"|"plan"|"craft";
+  approvalTool:string|null;
   streamText:string;
   streamTools:string[];
   streamLogs:string[];
@@ -48,6 +51,7 @@ function StreamLogBlock({logs}:{logs:string[]}) {
 export function ChatPanel({
   activeAgent,conversations,conversation,messages,input,busy,pendingText,streamText,
   streamTools,streamLogs,addConversation,openConversation,forkCurrent,changeMode,setInput,send,
+  preparing,mode,approvalTool,
 }:ChatPanelProps) {
   const {t}=usePreferences();
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
@@ -70,7 +74,8 @@ export function ChatPanel({
           <span className="chat-start-icon" aria-hidden="true"><Bot size={24} strokeWidth={1.75}/></span>
           <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
           {activeAgent
-            ? <ChatComposer input={input} busy={busy} setInput={setInput}
+            ? <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
+                mode={mode} changeMode={changeMode}
                 supportsImages={activeAgent.supports_image_input===true}
                 send={send} addConversation={addConversation}/>
             : <Link className="primary chat-start-link" to="/agents">{t("Agent 管理")}</Link>}
@@ -83,14 +88,6 @@ export function ChatPanel({
               <Button size="small" onClick={forkCurrent} title={t("复制整个会话到新分支")}>
                 {t("分叉")}
               </Button>
-              <Segmented className="mode-seg" size="small"
-                value={conversation.mode}
-                onChange={(value)=>changeMode(value as "ask"|"plan"|"craft")}
-                options={[
-                  {value:"ask",label:t("ask")},
-                  {value:"plan",label:t("plan")},
-                  {value:"craft",label:t("craft")},
-                ]}/>
             </div>
           </div>
           <div className="messages">
@@ -103,7 +100,9 @@ export function ChatPanel({
               <div className="message assistant">
                 <label>{activeAgent?.name ?? "Agent"}</label>
                 <p>{streamText||"…"}</p>
-                {streamTools.length>0&&<small className="muted">{t("工具：")}{streamTools.join(" → ")}</small>}
+                {streamTools.length>0&&<ul className="chat-tool-events" aria-label={t("工具调用")}>
+                  {streamTools.map((event,index)=><li key={index}><Wrench size={14} aria-hidden="true"/>{event}</li>)}
+                </ul>}
                 {streamLogs.length>0&&<StreamLogBlock logs={streamLogs}/>}
               </div>
             </>}
@@ -122,7 +121,13 @@ export function ChatPanel({
             {!messages.length&&!busy&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
               description={t("输入第一条任务开始对话。")}/>}
           </div>
-          <ChatComposer key={conversation.id} input={input} busy={busy} setInput={setInput}
+          {approvalTool!==null&&<div className="chat-approval-note" role="status">
+            <ShieldAlert size={18} aria-hidden="true"/>
+            <span>{t("等待人工审批")}{approvalTool&&` · ${approvalTool}`}</span>
+            <Link to="/approvals">{t("审批")}</Link>
+          </div>}
+          <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
+            mode={mode} changeMode={changeMode}
             supportsImages={activeAgent?.supports_image_input===true}
             send={send} addConversation={addConversation}/>
         </>}

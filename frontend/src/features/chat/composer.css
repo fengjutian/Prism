@@ -20,6 +20,10 @@
 .composer .composer-attachments ul { flex-basis: 100%; }
 .composer .composer-footer { align-items: end; margin-top: 8px; }
 .composer .composer-send { flex: none; }
+.composer-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.composer-tools .ui-select-trigger { width:auto; min-height:34px; }
+.composer .composer-footer { flex-wrap:wrap; }
+.composer .composer-send { margin-inline-start:auto; }
 .composer:focus-within { border-color: var(--line); box-shadow: var(--shadow); }
 .composer .cs-message-input { padding:0; border:0; background:transparent; font-size:1rem; line-height:1.5; }
 .composer .cs-message-input__content-editor-wrapper,

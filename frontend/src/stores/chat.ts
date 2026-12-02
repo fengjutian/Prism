@@ -87,7 +87,7 @@ interface ChatState {
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
-  create: () => Promise<void>;
+  create: (mode?:"ask"|"plan"|"craft") => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   fork: () => Promise<void>;
   changeMode: (mode: "ask" | "plan" | "craft") => Promise<void>;
@@ -141,12 +141,13 @@ export const useChat = create<ChatState>((set, get) => ({
     }
   },
 
-  create: async () => {
+  create: async (mode) => {
     const agent = useWorkspace.getState();
     const id = agent.activeAgentId;
     if (!id) return;
     try {
-      const created = await api.createConversation(id);
+      const created = mode ? await api.createConversation(id,mode) : await api.createConversation(id);
+      if (useWorkspace.getState().activeAgentId !== id) return;
       set((state) => ({conversations: [created, ...state.conversations]}));
       await get().open(created);
     } catch (error) {
@@ -195,7 +196,7 @@ export const useChat = create<ChatState>((set, get) => ({
           set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
         onCompleted: applyCompleted,
         onApprovalRequired: (_approvalId, tool) => {
-          ui.setNotice(tr("工具 {0} 需要人工审批，已转到「审批」视图", tool));
+          if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
           options?.onApprovalRequired?.(tool);
         },
         onError: (code, message) => {
@@ -254,7 +255,7 @@ export const useChat = create<ChatState>((set, get) => ({
     try {
       const updated = await api.updateConversation(conversation.id, {mode});
       set((state) => ({
-        conversation: updated,
+        conversation: state.conversation?.id === updated.id ? updated : state.conversation,
         conversations: state.conversations.map((item) => (item.id === updated.id ? updated : item)),
       }));
     } catch (error) {

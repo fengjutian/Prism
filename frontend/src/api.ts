@@ -177,7 +177,7 @@ export const api={
   method:"PATCH",body:JSON.stringify({skill_names}),
  }),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
- createConversation:(id:string)=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation"})}),
+ createConversation:(id:string,mode?:"ask"|"plan"|"craft")=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation",mode})}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
  forkConversation:(id:string, upToMessageId?:string)=>
   request<{conversation:Conversation;messages:number}>(`/conversations/${id}/fork`,{

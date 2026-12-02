@@ -34,6 +34,14 @@
   margin-inline: auto;
 }
 .chat-workspace .messages { padding-inline: 0; }
+.chat-tool-events { display:flex; flex-wrap:wrap; gap:6px; padding:0; list-style:none; }
+.chat-tool-events li { display:flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; background:var(--surface); overflow-wrap:anywhere; }
+.chat-approval-note {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+  width:min(880px,calc(100% - 32px)); margin:0 auto 12px; padding:12px;
+  border:1px solid var(--line); border-radius:8px; background:var(--accent-soft);
+}
+.chat-approval-note a { margin-inline-start:auto; color:var(--accent); }
 .chat-workspace .messages + .composer { margin-top: auto; }
 .chat-workspace .chat:has(> .welcome) { background: var(--subtle); border-color: transparent; }
 .chat-workspace .welcome {

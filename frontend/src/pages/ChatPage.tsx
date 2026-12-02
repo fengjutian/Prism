@@ -1,4 +1,4 @@
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChatPanel} from "../features/chat/ChatPanel";
 import {useActiveAgent, useWorkspace} from "../stores/workspace";
@@ -7,6 +7,9 @@ import {useChat} from "../stores/chat";
 export function ChatPage() {
   const navigate=useNavigate();
   const starting=useRef(false);
+  const [draftMode,setDraftMode]=useState<"ask"|"plan"|"craft">("craft");
+  const [preparing,setPreparing]=useState(false);
+  const [approval,setApproval]=useState<{conversationId:string;tool:string}|null>(null);
   const activeAgent=useActiveAgent();
   const conversations=useChat((state)=>state.conversations);
   const conversation=useChat((state)=>state.conversation);
@@ -37,27 +40,43 @@ export function ChatPage() {
     messages={messages}
     input={input}
     busy={busy}
+    preparing={preparing}
+    mode={conversation?.mode==="ask"||conversation?.mode==="plan"?conversation.mode:conversation?"craft":draftMode}
+    approvalTool={approval?.conversationId===conversation?.id?approval?.tool ?? null:null}
     pendingText={pendingText}
     streamText={streamText}
     streamTools={streamTools}
     streamLogs={streamLogs}
-    addConversation={create}
+    addConversation={()=>create(draftMode)}
     openConversation={(target)=>void open(target)}
     forkCurrent={()=>void fork()}
-    changeMode={(mode)=>void changeMode(mode)}
+    changeMode={async (mode)=>{
+      if(starting.current||busy) return;
+      if(!conversation) { setDraftMode(mode); return; }
+      starting.current=true;
+      setPreparing(true);
+      try { await changeMode(mode); }
+      finally { starting.current=false; setPreparing(false); }
+    }}
     setInput={setInput}
     send={async (files)=>{
       if(starting.current || !activeAgent) return false;
       try {
         if(!useChat.getState().conversation) {
           starting.current=true;
-          await create();
+          setPreparing(true);
+          await create(draftMode);
         }
         if(useWorkspace.getState().activeAgentId!==activeAgent.id ||
           useChat.getState().conversation?.agent_id!==activeAgent.id) return false;
-        return await send(files,{onApprovalRequired:()=>navigate("/approvals")});
+        const target=useChat.getState().conversation;
+        setApproval(null);
+        return await send(files,{onApprovalRequired:(tool)=>{
+          if(target) setApproval({conversationId:target.id,tool});
+        }});
       } finally {
         starting.current=false;
+        setPreparing(false);
       }
     }}/>;
 }

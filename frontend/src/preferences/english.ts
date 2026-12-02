@@ -1,5 +1,7 @@
 export const english = new Map<string,string>([
   ["工作区搜索","Workspace search"],
+  ["等待人工审批","Awaiting approval"],
+  ["运行模式","Run mode"],
   ["默认供应商","Default providers"],
   ["连接测试使用服务端当前配置，实际可用模型以测试结果为准。","The connection test uses the current server configuration and reports the available models."],
   ["产物使用说明","How to use artifacts"],
