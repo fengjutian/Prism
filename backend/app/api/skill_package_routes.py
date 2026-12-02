@@ -187,11 +187,15 @@ def list_skill_packages(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    """列出当前租户里**从包装的**技能（手工建的技能不在其中）。"""
-    total = count_rows(db, Skill, Skill.package_source != "")
+    """列出当前租户里**从包装的**技能（手工建的技能不在其中）。
+
+    只认 `hub:` 来源：**内置技能**（`builtin:`）不是从市场装的包，
+    不该出现在这里——它没有资源目录、没有市场条目，也没法从这里卸载。
+    """
+    total = count_rows(db, Skill, Skill.package_source.like("hub:%"))
     items = db.scalars(
         select(Skill)
-        .where(Skill.package_source != "")
+        .where(Skill.package_source.like("hub:%"))
         .order_by(Skill.name)
         .limit(limit)
         .offset(offset)
@@ -218,10 +222,19 @@ def uninstall_skill_package(
 
     **被 Agent 引用时拒绝（409）**，理由与 `DELETE /skills/{id}` 一样：
     悄悄摘掉别人的引用比"删不掉"糟糕得多。
+
+    **只卸市场装的包**：内置技能（`builtin:`）不是包，删了会在下次启动被重新播种。
     """
     skill = db.scalar(select(Skill).where(Skill.name == skill_name))
     if skill is None:
         raise AppError(ErrorCode.NOT_FOUND, f"没有名为 {skill_name} 的技能", status_code=404)
+    if not skill.package_source.startswith("hub:"):
+        raise AppError(
+            ErrorCode.CONFLICT,
+            f"技能 {skill_name} 不是从市场安装的技能包，不能在这里卸载",
+            status_code=409,
+            details={"skill": skill_name, "package_source": skill.package_source},
+        )
 
     referencing = skill_service.find_referencing_agents(db, skill.name)
     if referencing:

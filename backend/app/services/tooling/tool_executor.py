@@ -4,8 +4,8 @@
 只有下面三条路径之一能真正执行，其余一律显式失败，绝不「悄悄降级」：
 
 1. `builtin` —— 名字命中内建白名单（echo、current_time）；
-2. `mcp` —— 转发给 `settings.mcp_servers` 里**由运维在环境变量中声明**的服务器，
-   数据库里只保存服务器名，不能携带命令行；
+2. `mcp` —— 转发给**运维声明或平台超管装好**的 MCP 服务器（环境变量
+   `MCP_SERVERS` 或受管目录），数据库里只保存服务器名，不能携带命令行；
 3. `executor` —— 交给 Rust Executor，在 Docker 容器里执行（V0.3）；
 4. `plugin` —— 本地插件目录里的插件，**由运维放置**，数据库里只保存插件名。
 
@@ -36,6 +36,7 @@ from app.services.executor_client import ExecutorClient, ExecutorLogLine, Execut
 from app.services.executor_policy import validate_image
 from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
+from app.services.mcp_servers import known_server_names, resolve_mcp_server
 from app.services.plugins import find_plugin, run_plugin
 
 logger = logging.getLogger(__name__)
@@ -163,16 +164,19 @@ async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[
             status_code=500,
         )
 
-    server = settings.mcp_servers.get(server_name)
+    server = resolve_mcp_server(server_name)
     if server is None:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
-            f"MCP 服务器 {server_name} 未在配置中声明（只能由运维通过 MCP_SERVERS 声明）",
+            f"MCP 服务器 {server_name} 未在配置中声明"
+            "（只能由运维通过 MCP_SERVERS 声明，或由平台超管从 MCP 市场安装）",
             status_code=500,
         )
 
     timeout = min(tool.timeout_seconds or settings.mcp_timeout_seconds, settings.mcp_timeout_seconds)
     pool = get_mcp_pool()
+    # 清单里已经没有的服务器，池里那条连接一并关掉。
+    await pool.reconcile(known_server_names())
 
     with span("mcp.call", **{"mcp.server": server_name, "mcp.tool": remote_tool}) as current:
         try:

@@ -49,7 +49,14 @@ ORPHAN_SOURCE_TTL_SECONDS = 24 * 3600
 
 
 def staging_root() -> Path:
-    """暂存目录。默认挂在 artifact 目录下，跟着配置走。"""
+    """暂存目录。默认挂在 artifact 目录下，跟着配置走。
+
+    **刻意留在本地，不走存储后端。** 这里放的是「上传原件的临时副本」：
+    处理完即删，还有 24 小时孤儿清理——它的生命周期只有一次索引任务那么长。
+    放到远端存储没有收益（对象存储的删除也不是即时的），却会让暂存区的
+    清理依赖远端配额与可见性。真正要长期留存的东西（产物、技能资源）才走
+    `app/services/storage/` 里的协议。
+    """
     configured = (settings.knowledge_index_staging_dir or "").strip()
     if configured:
         return Path(configured).expanduser().resolve()

@@ -1,0 +1,248 @@
+"""内置技能与内置 Office 能力（office.exec）。
+
+覆盖三件事：
+1. 开关语义——没配 `EXECUTOR_OFFICE_IMAGE` 就不播种任何东西；
+2. 播种语义——幂等、不覆盖用户改过的内容、默认停用；
+3. 契约——技能正文、Dockerfile、工具常量引用的是**同一个**预览脚本路径。
+"""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.core.tenancy import reset_tenant, set_tenant
+from app.db.session import SessionLocal
+from app.models.entities import Skill, ToolDefinition
+from app.services.builtin_skills import discover_builtin_skills, ensure_builtin_skills
+from app.services.skill_import import parse_skill_markdown
+from app.services.tooling.office_exec import (
+    OFFICE_EXEC_TOOL_NAME,
+    OFFICE_RENDER_SCRIPT,
+    ensure_office_exec_tool,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SKILL_DIR = REPO_ROOT / "backend" / "app" / "builtin_skills" / "office-documents"
+RENDER_SCRIPT = SKILL_DIR / "scripts" / "render.py"
+DOCKERFILE = REPO_ROOT / "docker" / "executor-office" / "Dockerfile"
+
+OFFICE_IMAGE = "open-agent-os/executor-office:test"
+
+
+@pytest.fixture
+def office_enabled(monkeypatch):
+    monkeypatch.setattr(settings, "executor_office_image", OFFICE_IMAGE)
+    return OFFICE_IMAGE
+
+
+def _load_render_module():
+    spec = importlib.util.spec_from_file_location("office_render_script", RENDER_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# ---------------------------------------------------------------------------
+# 开关：不配镜像就什么都不给
+# ---------------------------------------------------------------------------
+
+
+def test_nothing_is_seeded_without_office_image(monkeypatch):
+    monkeypatch.setattr(settings, "executor_office_image", "")
+
+    with SessionLocal() as db:
+        assert ensure_builtin_skills(db) == []
+        ensure_office_exec_tool(db)
+        db.commit()
+        assert db.scalars(select(Skill)).all() == []
+        assert db.scalars(select(ToolDefinition)).all() == []
+
+
+def test_office_skill_is_discovered_but_not_seeded_without_image(monkeypatch):
+    """发现与播种是两回事：技能文件一直在，播种才看前提。"""
+    monkeypatch.setattr(settings, "executor_office_image", "")
+
+    names = [item.name for item in discover_builtin_skills()]
+    assert "office-documents" in names
+
+
+# ---------------------------------------------------------------------------
+# 播种
+# ---------------------------------------------------------------------------
+
+
+def test_office_skill_and_tool_are_seeded_when_image_configured(office_enabled):
+    with SessionLocal() as db:
+        seeded = ensure_builtin_skills(db)
+        ensure_office_exec_tool(db)
+        db.commit()
+
+        assert "office-documents" in seeded
+
+        skill = db.scalar(select(Skill).where(Skill.name == "office-documents"))
+        assert skill is not None
+        # 默认停用：它依赖执行器具备 Office 能力，由管理员显式启用。
+        assert skill.enabled is False
+        assert skill.package_source == "builtin:office-documents"
+        assert "office.exec" in skill.instructions
+
+        tool = db.scalar(
+            select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
+        )
+        assert tool is not None
+        assert tool.execution_type == "executor"
+        assert tool.read_only is False
+        assert tool.config["image"] == office_enabled
+        assert tool.config["runtime"] == "shell"
+        assert tool.config["inputs"] == [
+            {"argument": "docx_id", "target": "input/document.docx", "required": False},
+            {"argument": "xlsx_id", "target": "input/workbook.xlsx", "required": False},
+            {"argument": "pptx_id", "target": "input/deck.pptx", "required": False},
+        ]
+        # 命令只能来自模型参数：config 里不允许出现命令字段。
+        assert "command" not in tool.config
+        assert "command" in tool.input_schema["required"]
+
+
+def test_seeding_is_idempotent_and_keeps_user_edits(office_enabled):
+    with SessionLocal() as db:
+        ensure_builtin_skills(db)
+        db.commit()
+
+        skill = db.scalar(select(Skill).where(Skill.name == "office-documents"))
+        skill.instructions = "我自己改过的正文"
+        skill.enabled = True
+        db.commit()
+
+        assert ensure_builtin_skills(db) == []
+        db.commit()
+
+        again = db.scalar(select(Skill).where(Skill.name == "office-documents"))
+        assert again.instructions == "我自己改过的正文"
+        assert again.enabled is True
+        # 没有多出一行
+        assert len(db.scalars(select(Skill).where(Skill.name == "office-documents")).all()) == 1
+
+
+def test_disabled_office_tool_is_not_recreated(office_enabled):
+    """管理员显式停用后，内建播种不该把它偷偷建回来。"""
+    with SessionLocal() as db:
+        ensure_office_exec_tool(db)
+        db.commit()
+
+        tool = db.scalar(
+            select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
+        )
+        tool.enabled = False
+        db.commit()
+
+        ensure_office_exec_tool(db)
+        db.commit()
+
+        again = db.scalar(
+            select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
+        )
+        assert again.enabled is False
+
+
+def test_new_tenant_gets_the_office_capability(office_enabled, client):
+    response = client.post("/api/v1/tenants", json={"id": "acme", "name": "Acme"})
+    assert response.status_code == 201, response.text
+
+    token = set_tenant("acme")
+    try:
+        with SessionLocal() as db:
+            skill = db.scalar(select(Skill).where(Skill.name == "office-documents"))
+            tool = db.scalar(
+                select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
+            )
+            assert skill is not None
+            assert skill.tenant_id == "acme"
+            assert tool is not None
+            assert tool.tenant_id == "acme"
+    finally:
+        reset_tenant(token)
+
+
+# ---------------------------------------------------------------------------
+# 契约：预览脚本路径三处必须一致
+# ---------------------------------------------------------------------------
+
+
+def test_skill_markdown_declares_the_expected_name():
+    create = parse_skill_markdown((SKILL_DIR / "SKILL.md").read_text(encoding="utf-8"))
+    assert create.name == "office-documents"
+    assert create.description
+
+
+def test_render_script_path_is_consistent_across_skill_dockerfile_and_code():
+    skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+
+    assert OFFICE_RENDER_SCRIPT in skill_text
+    assert OFFICE_RENDER_SCRIPT in dockerfile
+    # 脚本本体就是镜像里那一份
+    assert "builtin_skills/office-documents/scripts/render.py" in dockerfile
+
+
+def test_skill_text_does_not_leak_octop_paths():
+    """移植过来的是内容，不是对方的内部路径与占位符。"""
+    skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "{{OCTOP" not in skill_text
+    assert "Octop" not in skill_text
+
+
+# ---------------------------------------------------------------------------
+# 渲染脚本本身
+# ---------------------------------------------------------------------------
+
+
+def test_render_rejects_non_office_files(tmp_path):
+    module = _load_render_module()
+    source = tmp_path / "notes.txt"
+    source.write_text("hello", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        module.render(source, tmp_path / "pages")
+
+
+def test_render_refuses_to_overwrite_an_existing_preview_dir(tmp_path):
+    module = _load_render_module()
+    source = tmp_path / "report.docx"
+    source.write_bytes(b"not really a docx")
+    destination = tmp_path / "pages"
+    destination.mkdir()
+
+    with pytest.raises(FileExistsError):
+        module.render(source, destination)
+
+
+def test_check_reports_missing_renderers(monkeypatch, capsys):
+    module = _load_render_module()
+
+    def _no_soffice():
+        raise OSError("LibreOffice is required to render Office documents.")
+
+    monkeypatch.setattr(module, "libreoffice_command", _no_soffice)
+    monkeypatch.setattr(module.shutil, "which", lambda _name: None)
+
+    assert module.check() == 1
+    output = capsys.readouterr().out
+    assert "preview unavailable" in output
+    assert "LibreOffice" in output
+    assert "Poppler" in output
+
+
+def test_check_reports_ready_when_renderers_exist(monkeypatch, capsys):
+    module = _load_render_module()
+
+    monkeypatch.setattr(module, "libreoffice_command", lambda: "/usr/bin/soffice")
+    monkeypatch.setattr(module.shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    assert module.check() == 0
+    assert "preview available" in capsys.readouterr().out

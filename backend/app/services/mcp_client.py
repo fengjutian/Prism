@@ -6,7 +6,9 @@ MCP 的 stdio 传输是「每行一个 JSON-RPC 2.0 消息」，所以这里只�
 - 只实现本项目用到的 `tools/list` 与 `tools/call`；
 - 每次调用起一个进程、用完即关（简单可靠；进程池是后续的性能优化）；
 - 读超时在客户端兜底，整体超时由上层用 `asyncio.wait_for` 控制；
-- 服务器 stderr 直接丢弃，避免管道写满导致死锁。
+- 服务器 stderr 直接丢弃，避免管道写满导致死锁；
+- 子进程**拿不到宿主的全部环境变量**：只给系统白名单、运维点名的变量，
+  和服务器自己声明的 env（见 `build_subprocess_env`）。
 """
 
 from __future__ import annotations
@@ -18,10 +20,66 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.config import settings
+
 logger = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = "2024-11-05"
 _CLOSE_TIMEOUT = 5.0
+
+# 子进程允许继承的宿主环境变量白名单。
+#
+# **刻意不传整个 os.environ**：MCP 服务器是第三方进程，继承全部宿主环境
+# 等于把数据库连接串、模型密钥带进去（插件那边早就隔离了，见
+# `app/services/plugins.py` 的 `_plugin_env`）。白名单只保留「程序跑起来
+# 必需」的那几个。
+#
+# PATH **必须**在里面：POSIX 上 subprocess 用传入 env 里的 PATH 解析
+# 可执行文件，去掉它 `python` 就找不到了。
+SYSTEM_ENV_ALLOWLIST = (
+    "PATH",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+)
+
+
+def inherit_env_names() -> list[str]:
+    """运维在 ``MCP_INHERIT_ENV`` 里点名的、允许传给子进程的宿主环境变量。"""
+    raw = (settings.mcp_inherit_env or "").strip()
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def build_subprocess_env(declared: dict[str, str] | None = None) -> dict[str, str]:
+    """拼 MCP 子进程的环境变量。
+
+    三层，优先级从低到高：
+
+    1. 内置系统白名单（PATH 等运行程序必需的少数几个）；
+    2. ``MCP_INHERIT_ENV`` 里点名的宿主变量；
+    3. 服务器清单自己声明的 ``env``。
+
+    **其余宿主环境变量一律不传。**
+    """
+    env: dict[str, str] = {}
+    for key in SYSTEM_ENV_ALLOWLIST:
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
+    for key in inherit_env_names():
+        value = os.environ.get(key)
+        if value is not None:
+            env[key] = value
+    for key, value in (declared or {}).items():
+        env[str(key)] = str(value)
+    return env
 
 
 class McpError(Exception):
@@ -82,7 +140,7 @@ class McpStdioClient:
         await self.close()
 
     async def start(self) -> None:
-        environment = {**os.environ, **self._env} if self._env else None
+        environment = build_subprocess_env(self._env)
         try:
             self._process = await asyncio.create_subprocess_exec(
                 self._command,

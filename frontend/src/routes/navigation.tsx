@@ -1,7 +1,7 @@
 import {
   ApartmentOutlined, AuditOutlined, BarChartOutlined, BulbOutlined, ClockCircleOutlined, CommentOutlined,
-  DatabaseOutlined, InboxOutlined, KeyOutlined, LockOutlined, PartitionOutlined, PlayCircleOutlined, RobotOutlined,
-  SearchOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined,
+  ControlOutlined, DatabaseOutlined, InboxOutlined, KeyOutlined, LockOutlined, PartitionOutlined, PlayCircleOutlined,
+  RobotOutlined, SearchOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined,
 } from "@ant-design/icons";
 import type {ReactNode} from "react";
 
@@ -39,6 +39,8 @@ export const navigation: NavGroup[] = [
     {id: "secrets", label: "凭据", title: "凭据（Secret）", icon: <LockOutlined/>},
     {id: "teams", label: "团队", title: "团队（多 Agent 协作）", icon: <ApartmentOutlined/>},
     {id: "keys", label: "API 密钥", title: "API 密钥", icon: <KeyOutlined/>},
+    {id: "admin", label: "平台管理", title: "平台管理（超管）", icon: <ControlOutlined/>},
+    {id: "settings", label: "设置", title: "偏好设置", icon: <SettingOutlined/>},
   ]},
 ];
 

@@ -28,6 +28,9 @@ WRITE_SKILLS = "write:skills"
 WRITE_MEMBERS = "write:members"
 # 写 secret（凭据）。只给 admin：读得到名称不等于用得起来，写进去的却是真凭据。
 WRITE_SECRETS = "write:secrets"
+# 写自己的偏好（语言、主题……）。**所有角色都有**：它只影响本人看到的界面，
+# 不触碰任何共享数据，所以不构成提权路径。
+WRITE_PREFERENCES = "write:preferences"
 
 ALL_PERMISSIONS: frozenset[str] = frozenset(
     {
@@ -40,14 +43,15 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(
         WRITE_SKILLS,
         WRITE_MEMBERS,
         WRITE_SECRETS,
+        WRITE_PREFERENCES,
     }
 )
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
-    # 只读：可以看 Agent、会话、消息、工具、审计
-    "viewer": frozenset({READ}),
+    # 只读：可以看 Agent、会话、消息、工具、审计，并写自己的偏好
+    "viewer": frozenset({READ, WRITE_PREFERENCES}),
     # 开发者：可以建 Agent、发消息、调用已被放行的工具，但不能改工具与策略
-    "developer": frozenset({READ, WRITE_AGENTS, INVOKE_TOOLS}),
+    "developer": frozenset({READ, WRITE_AGENTS, INVOKE_TOOLS, WRITE_PREFERENCES}),
     # 管理员：全部
     "admin": ALL_PERMISSIONS,
 }

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from app.core.errors import AppError, ErrorCode
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
+from app.services.binary_guard import assert_text_readable
 from app.services.knowledge_base.parsing import extract_text
 
 _MAX_ATTACHMENT_CHARS = 12000
@@ -60,6 +61,10 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
             blocks.append(f"[Image: {filename}]")
             continue
 
+        # 文本附件的二进制守卫：名为 .txt 的二进制附件不能被 latin-1
+        # 兜底解成乱码再写进消息内容。图片附件走上面的视觉分支
+        # （_image_type → data URL），不会到这里，不会被这道闸误伤。
+        assert_text_readable(data, filename)
         text = extract_text(filename, data)
         remaining -= len(text)
         if remaining < 0:

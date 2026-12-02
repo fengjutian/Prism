@@ -294,3 +294,50 @@ export interface QuotaStatus {
  consumed_runs:number; source:string;
  window_start:string; resets_at:string;
 }
+
+/** 个人偏好：按身份存、服务端持久化。键由后端校验（限长 120），值限 64 KiB。 */
+export interface PreferenceRead { preferences:Record<string,unknown> }
+
+/** 管理员后台：平台级租户视图（跨租户）。 */
+export interface AdminTenantRow {
+  id:string; name:string; status:string;
+  created_at:string; updated_at:string;
+  member_count:number; api_key_count:number;
+}
+
+/** 管理员后台：跨租户的成员关系。 */
+export interface AdminMemberRow {
+  id:string; tenant_id:string; subject:string; role:string; created_at:string;
+}
+
+/** 管理员后台：跨租户的密钥（只有摘要与前缀，没有明文）。 */
+export interface AdminApiKeyRow {
+  id:string; name:string; tenant_id:string; role:string;
+  enabled:boolean; is_platform_admin:boolean; key_prefix:string;
+  created_at:string; last_used_at:string|null;
+}
+
+/** 管理员后台：平台级概览计数。 */
+export interface AdminOverview {
+  tenants:number; active_tenants:number; api_keys:number; memberships:number;
+  tool_definitions:number; runs:number; artifacts:number; audit_logs:number;
+}
+
+/** MCP 服务器：环境变量声明的，或从市场装进来的。 */
+export interface McpServer {
+  name:string; description:string; command:string; args:string[];
+  /** 只列环境变量名，不列值。 */
+  env_keys:string[]; timeout_seconds:number; source:"env"|"installed"|string;
+}
+
+/** MCP 服务器清单的响应信封。 */
+export interface McpServerList { servers:McpServer[] }
+
+/** MCP 市场里的一个条目。 */
+export interface McpMarketEntry {
+  name:string; description:string; command:string; args:string[];
+  env_keys:string[]; timeout_seconds:number; installed:boolean;
+}
+
+/** MCP 市场清单的响应信封。 */
+export interface McpMarketList { entries:McpMarketEntry[] }

@@ -965,7 +965,7 @@ class SkillRead(BaseModel):
     description: str
     instructions: str
     enabled: bool
-    # 空 = 手工创建/单文件导入；有值 = 来自技能包（形如 "hub:<entry_id>"）。
+    # 空 = 手工创建/单文件导入；"hub:<entry_id>" = 市场技能包；"builtin:<name>" = 平台内置技能。
     package_source: str = ""
     # 资源文件目录（相对 artifact 根目录）；空 = 没有资源。
     package_dir: str = ""

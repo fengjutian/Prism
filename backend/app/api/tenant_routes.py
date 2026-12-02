@@ -22,6 +22,7 @@ from app.schemas.dto import (
     TenantRead,
 )
 from app.services.audit import AuditService
+from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.tenants import STATUS_ACTIVE, create_membership, get_tenant
 
 DEFAULT_PAGE_SIZE = 50
@@ -62,7 +63,18 @@ def create_tenant(
     )
     db.commit()
     db.refresh(tenant)
+    _seed_tenant_capabilities(db, payload.id)
     return tenant
+
+
+def _seed_tenant_capabilities(db: Session, tenant_id: str) -> None:
+    """给新租户播种平台内置能力。
+
+    播种要在这个租户的上下文里做：内置技能与工具是租户作用域的行，
+    查「是否已存在」和写入都必须落在同一个租户，否则会串到创建者的租户去。
+    """
+    ensure_builtin_capabilities(db, tenant_id)
+    db.commit()
 
 
 @router.get("/tenants/current", response_model=TenantRead, responses=_ERRORS)

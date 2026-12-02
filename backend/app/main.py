@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
 
 from app.api.agent_release_routes import router as agent_release_router
 from app.api.agent_version_routes import router as agent_version_router
@@ -45,7 +46,9 @@ from app.core.telemetry import init_telemetry, shutdown_telemetry
 from app.db.migrate import run_migrations
 from app.db.session import SessionLocal
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
+from app.models.entities import Tenant
 from app.services.api_keys import ApiKeyService
+from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.mcp_pool import get_mcp_pool
@@ -99,6 +102,15 @@ async def lifespan(app: FastAPI):
     # 默认租户先注册一次；其它租户在首次调用时按需注册（见 tool_gateway）。
     with SessionLocal() as db:
         ensure_artifact_read_tool(db)
+        db.commit()
+
+    # 平台内置能力（office.exec 工具 + 内置技能，如 office-documents）。
+    # 配了 EXECUTOR_OFFICE_IMAGE 才出现，默认不开（见 office_exec 模块说明）。
+    # 逐个租户播种：内置能力是租户作用域的行，老租户也得补上，
+    # 不能只播种默认租户。
+    with SessionLocal() as db:
+        for tenant_id in db.scalars(select(Tenant.id)).all():
+            ensure_builtin_capabilities(db, tenant_id)
         db.commit()
 
     # 定时任务调度：进程内轮询。多实例部署需要外部分布式锁，这里不假装支持。

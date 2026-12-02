@@ -1,7 +1,7 @@
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -77,6 +77,7 @@ from app.services.tooling.tool_offload import (
     should_offload,
 )
 from app.services.tooling.tool_registry import ToolRegistry
+from app.services.workspace_image import collect_workspace_images, to_image_url
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,29 @@ def resolved_provider_id(model: str) -> str | None:
     except Exception:  # noqa: BLE001 - 路由坏了不该挡住普通对话
         return None
     return route.provider if route is not None else None
+
+
+def _artifact_ids_of(outcomes: Iterable[ToolCallOutcome]) -> list[str]:
+    """从工具结果里挑出产物 id。
+
+    执行器的结果元数据里带 `artifact_id`（见 tool_executor 的产物清单），
+    它是**唯一**合法的图片来源——字节只能从登记过的产物里取。
+    """
+    artifact_ids: list[str] = []
+    for outcome in outcomes:
+        result = outcome.result
+        if not isinstance(result, dict):
+            continue
+        artifacts = result.get("artifacts")
+        if not isinstance(artifacts, list):
+            continue
+        for item in artifacts:
+            if not isinstance(item, dict):
+                continue
+            artifact_id = str(item.get("artifact_id") or "")
+            if artifact_id:
+                artifact_ids.append(artifact_id)
+    return artifact_ids
 
 
 @dataclass
@@ -423,10 +447,12 @@ class AgentRuntime:
                     break
 
                 state.messages.append(self._assistant_tool_call_message(reply))
+                outcomes: list[ToolCallOutcome] = []
                 for call in reply.tool_calls:
                     tool_call_count += 1
                     yield {"type": "tool.call", "tool": call.name, "arguments": call.arguments}
                     outcome, offloaded = await self._run_tool(db, state, call, iteration)
+                    outcomes.append(outcome)
                     yield {
                         "type": "tool.result",
                         "tool": call.name,
@@ -439,6 +465,7 @@ class AgentRuntime:
                         "renderer": outcome.renderer,
                     }
                     state.messages.append(self._tool_result_message(call, outcome, offloaded))
+                await self._attach_workspace_images(db, state, outcomes, iteration=iteration)
             else:
                 log_event(
                     logger,
@@ -811,10 +838,13 @@ class AgentRuntime:
                 break
 
             state.messages.append(self._assistant_tool_call_message(reply))
+            outcomes: list[ToolCallOutcome] = []
             for call in reply.tool_calls:
                 tool_call_count += 1
                 outcome, offloaded = await self._run_tool(db, state, call, iteration)
+                outcomes.append(outcome)
                 state.messages.append(self._tool_result_message(call, outcome, offloaded))
+            await self._attach_workspace_images(db, state, outcomes, iteration=iteration)
         else:
             log_event(
                 logger,
@@ -1171,6 +1201,52 @@ class AgentRuntime:
             )
         offloaded = self._maybe_offload(db, state, outcome, iteration=iteration)
         return outcome, offloaded
+
+    async def _attach_workspace_images(
+        self,
+        db: Session,
+        state: _RunState,
+        outcomes: list[ToolCallOutcome],
+        *,
+        iteration: int,
+    ) -> None:
+        """把工具在工作区产出的图片回灌给模型（下一轮就能看见）。
+
+        字节只在构造模型请求的那一刻存在：不落库、不进会话历史、
+        也不进 `ToolInvocation.result`。视觉模型不可用时**安静跳过**——
+        不报错、不中断这次运行。
+        """
+        if not settings.workspace_image_enabled:
+            return
+        artifact_ids = _artifact_ids_of(outcomes)
+        if not artifact_ids:
+            return
+        try:
+            require_vision_model(
+                state.agent.model, resolved_provider_id(state.agent.model)
+            )
+        except AppError:
+            # 模型吃不了图片 → 这一轮就不带图，工具结果的回灌不受影响
+            return
+        images = collect_workspace_images(db, artifact_ids)
+        if not images:
+            return
+        paths = "、".join(image.path for image in images)
+        state.messages.append(
+            {
+                "role": "user",
+                "content": f"工具在工作区产出了以下图片，请查看后继续：{paths}",
+                # image_urls 只活在内存里：provider 会把它展开成多模态内容块，
+                # 检查点落库前会被剥掉（见 _pause_for_approval）
+                "image_urls": [to_image_url(image) for image in images],
+            }
+        )
+        state.recorder.event(
+            "workspace.image.attached",
+            iteration=iteration,
+            count=len(images),
+            paths=[image.path for image in images],
+        )
 
     def _tool_log_sink(
         self, state: _RunState, call: ToolCall

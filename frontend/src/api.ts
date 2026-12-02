@@ -1,4 +1,4 @@
-import type {Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Agent,AgentRelease,AgentRestoreResult,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,AuditLog,AuditVerifyResult,Conversation,CronJob,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const KEY_STORAGE = "agentPlatformApiKey";
@@ -199,6 +199,33 @@ export const api={
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<MarketPlugin>;
  },
+
+  /** 偏好：按身份存，换设备登录也会跟着走。 */
+  preferences:()=>request<PreferenceRead>("/preferences"),
+  savePreferences:(preferences:Record<string,unknown>)=>
+  request<PreferenceRead>("/preferences",{method:"PUT",body:JSON.stringify({preferences})}),
+  deletePreference:(key:string)=>
+  request<PreferenceRead>(`/preferences/${encodeURIComponent(key)}`,{method:"DELETE"}),
+
+  /** 管理员后台：全部跨租户，服务端只放平台超管过。 */
+  adminOverview:()=>request<AdminOverview>("/admin/overview"),
+  adminTenants:()=>request<AdminTenantRow[]>("/admin/tenants"),
+  adminMembers:(tenantId:string)=>
+  request<AdminMemberRow[]>(`/admin/tenants/${encodeURIComponent(tenantId)}/members`),
+  adminTenantKeys:(tenantId:string)=>
+  request<AdminApiKeyRow[]>(`/admin/tenants/${encodeURIComponent(tenantId)}/api-keys`),
+  setTenantStatus:(tenantId:string,status:"active"|"disabled")=>
+  request<AdminTenantRow>(`/admin/tenants/${encodeURIComponent(tenantId)}`,{
+   method:"PATCH",body:JSON.stringify({status}),
+  }),
+
+  /** MCP 服务器：浏览是只读的，装上/卸载只有平台超管能做。 */
+  mcpServers:()=>request<McpServerList>("/mcp/servers"),
+  mcpMarket:()=>request<McpMarketList>("/mcp/market"),
+  installMcpServer:(name:string)=>
+  request<McpServer>(`/mcp/servers/${encodeURIComponent(name)}/install`,{method:"POST"}),
+  uninstallMcpServer:(name:string)=>
+  request<void>(`/mcp/servers/${encodeURIComponent(name)}`,{method:"DELETE"}),
 
  policyRules:(agentId:string)=>request<Page<PolicyRule>>(`/policy-rules?agent_id=${encodeURIComponent(agentId)}`),
  createPolicyRule:(data:{agent_id:string|null;tool_name:string;effect:"allow"|"deny";priority?:number})=>

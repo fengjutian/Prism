@@ -966,6 +966,7 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 | `EXECUTOR_ENABLED` | `false` | 总开关；关闭时执行器工具返回 `executor_not_available` |
 | `EXECUTOR_COMMAND` | `agent-executor` | 可执行文件，允许带参数（POSIX 引号规则） |
 | `EXECUTOR_IMAGE` | `python:3.12-slim` | 默认镜像 |
+| `EXECUTOR_OFFICE_IMAGE` | 空 | 内置 Office 能力镜像（Word/Excel/PPT 生成与页面预览）。**留空 = 不开启**：配了才注册内置 `office.exec` 工具与 `office-documents` 技能，见 [features/office-documents-skill.md](features/office-documents-skill.md) |
 | `EXECUTOR_USER` | 后端进程 uid:gid | 容器内用户；Windows 为 0:0 |
 | `EXECUTOR_TIMEOUT_SECONDS` | `30` | 硬超时；工具自身 timeout 只能更小 |
 | `EXECUTOR_MEMORY_MB` / `EXECUTOR_CPUS` | `512` / `1.0` | 资源上限 |

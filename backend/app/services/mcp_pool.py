@@ -12,6 +12,10 @@
    对不上，复用只会把错误扩散给下一个调用。
 
 空闲超过 `idle_seconds` 的连接在下次获取时回收，避免长期占着子进程。
+
+**池的 key 带着配置指纹**（服务器名 + command/args/env/timeout 的哈希）：
+同一个服务器名改了命令行或环境变量，就必须重连，而不是复用旧进程——
+旧进程跑的还是上一份配置。
 """
 
 from __future__ import annotations
@@ -25,8 +29,19 @@ from dataclasses import dataclass, field
 
 from app.core.config import McpServerConfig
 from app.services.mcp_client import McpError, McpStdioClient
+from app.services.mcp_servers import McpServerSpec, fingerprint_of
 
 logger = logging.getLogger(__name__)
+
+
+def pool_key(server_name: str, config: McpServerConfig | McpServerSpec) -> str:
+    """池的 key：服务器名 + 配置指纹。"""
+    return f"{server_name}#{fingerprint_of(config)}"
+
+
+def server_of_key(key: str) -> str:
+    """从池的 key 里取出服务器名。指纹是十六进制，不含分隔符，所以从右边切。"""
+    return key.rsplit("#", 1)[0]
 
 
 @dataclass
@@ -44,12 +59,12 @@ class McpPool:
         # 测试用：统计真实启动次数
         self.spawn_count = 0
 
-    async def _entry(self, server_name: str) -> _Entry:
+    async def _entry(self, key: str) -> _Entry:
         async with self._guard:
-            entry = self._entries.get(server_name)
+            entry = self._entries.get(key)
             if entry is None:
                 entry = _Entry()
-                self._entries[server_name] = entry
+                self._entries[key] = entry
             return entry
 
     @staticmethod
@@ -61,9 +76,10 @@ class McpPool:
 
     @asynccontextmanager
     async def session(
-        self, server_name: str, config: McpServerConfig, *, timeout: float
+        self, server_name: str, config: McpServerConfig | McpServerSpec, *, timeout: float
     ) -> AsyncIterator[McpStdioClient]:
-        entry = await self._entry(server_name)
+        # key 里带着配置指纹：配置变了就是另一条连接，不会复用旧进程。
+        entry = await self._entry(pool_key(server_name, config))
 
         async with entry.lock:
             stale = (
@@ -111,12 +127,47 @@ class McpPool:
                 entry.last_used = time.monotonic()
 
     async def reset(self, server_name: str) -> None:
-        """丢弃某个服务器的连接（例如调用超时后，响应可能还在路上）。"""
-        entry = await self._entry(server_name)
-        async with entry.lock:
-            if entry.client is not None:
-                await self._close_quietly(entry.client)
-                entry.client = None
+        """丢弃某个服务器的连接（例如调用超时后，响应可能还在路上）。
+
+        按**服务器名**匹配，所以该服务器在池里的所有指纹（历史配置）都会清掉。
+        """
+        entries = await self._entries_of(server_name)
+        for entry in entries:
+            async with entry.lock:
+                if entry.client is not None:
+                    await self._close_quietly(entry.client)
+                    entry.client = None
+
+    async def _entries_of(self, server_name: str) -> list[_Entry]:
+        """取某个服务器名下的全部连接条目。"""
+        async with self._guard:
+            return [
+                entry for key, entry in self._entries.items() if server_of_key(key) == server_name
+            ]
+
+    async def reconcile(self, valid_names: set[str]) -> int:
+        """关掉清单里已经不存在的服务器的连接。
+
+        服务器被运维删掉（或被卸载）之后，池里那条连接就不该继续留着：
+        它占着一个子进程，而且配置可能已经变了。返回关掉的连接数。
+        """
+        stale: list[tuple[str, _Entry]] = []
+        async with self._guard:
+            for key, entry in self._entries.items():
+                if server_of_key(key) not in valid_names:
+                    stale.append((key, entry))
+
+        closed = 0
+        for key, entry in stale:
+            async with entry.lock:
+                if entry.client is not None:
+                    await self._close_quietly(entry.client)
+                    entry.client = None
+                    closed += 1
+            async with self._guard:
+                if self._entries.get(key) is entry:
+                    del self._entries[key]
+        return closed
 
     async def close_all(self) -> None:
         async with self._guard:

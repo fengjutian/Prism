@@ -32,3 +32,6 @@ PyYAML==6.0.4
 rapidocr==3.10.0
 onnxruntime==1.32.0
 pymupdf==2.2
+# 图片工作区中间件：把工作区产出的图片缩到模型能接受的体积再回灌。
+# rapidocr 已经会带上 pillow，但这里显式钉住版本——缩放是这条链路的硬依赖。
+pillow==13.0.0

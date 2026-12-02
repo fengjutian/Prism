@@ -572,8 +572,9 @@ class Skill(TenantScoped):
     description: Mapped[str] = mapped_column(Text, default="")
     instructions: Mapped[str] = mapped_column(Text, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    # 来源标记：空 = 手工创建或单文件导入；有值 = 来自技能包（形如 "hub:<entry_id>"）。
-    # 用来区分「这个技能能不能被技能包管理」——手工建的技能没有资源目录可删。
+    # 来源标记：空 = 手工创建或单文件导入；"hub:<entry_id>" = 从市场装的技能包；
+    # "builtin:<name>" = 平台内置技能（随代码发布，重启会重新播种）。
+    # 用来区分「这个技能能不能被技能包管理」——只有 hub: 的能从市场上卸载。
     package_source: Mapped[str] = mapped_column(String(120), default="")
     # 资源文件目录（相对 artifact 根目录）。空 = 该技能没有资源文件。
     package_dir: Mapped[str] = mapped_column(String(400), default="")

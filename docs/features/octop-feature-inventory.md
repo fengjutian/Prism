@@ -106,7 +106,7 @@
 | 技能定义与绑定 Agent | `api/routers/skills`、`infra/skills` | ✅（简版：Skill 表 + skill_names） |
 | 技能包 / 安装 / 卸载 | `infra/skills/install.py`、`skill_packages*.py` | ✅ [技能包（整包资源）安装与卸载 + SkillHub 市场](skill-packages.md) |
 | SkillHub 市场（搜索、安装、上传） | `skillhub_market.py`、`skillhub_common.py`、`api/routers/skill_packages` | ✅ 见 [skill-packages.md](skill-packages.md) |
-| 演示文稿等成品技能 | `infra/skills/presentation.py` | ❌ |
+| 演示文稿等成品技能 | `infra/agents/builtin_skills/office-documents` | ✅（见 [office-documents-skill.md](office-documents-skill.md)；`infra/skills/presentation.py` 只是目录展示元数据，不是成品技能） |
 | 技能管理技能（skill-manager） | `infra/agents/builtin_skills/skill-manager` | ❌ |
 
 ## 5. 知识库（RAG 全链路）
@@ -216,9 +216,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 33 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub** |
+| ✅ 已有 | 34 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）** |
 | 🟡 部分 | 21 | 技能（单文件导入）、模型（能力与推理参数需显式配置）、网关（仅 HTTP+SSE）、认证（仅 OIDC）、运维（手动备份）、聊天文本附件、前端国际化、聊天斜杠命令、工作区搜索等 |
-| ❌ 没有 | 25 | Octop UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端等 |
+| ❌ 没有 | 24 | Octop UI 渲染协议、专家/人设、多渠道、连接器市场、bridge、语音/媒体、端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 

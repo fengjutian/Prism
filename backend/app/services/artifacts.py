@@ -5,6 +5,8 @@
 - 只接受 `<workspace>/output/` 下的普通文件，符号链接一律不读；
 - 产物路径必须是相对路径，且解析后仍在 output 目录内（防 `../` 穿越）；
 - 落盘时按「租户 / 调用 id / 相对路径」重新拼路径，并再次做包含性校验；
+- 落盘与读取走存储后端（`app/services/storage/`），默认的本地实现与抽象化
+  之前逐字节一致：同样的目录布局、同样的文件字节、同样的 sha256；
 - 大小以宿主机重新读取的结果为准，执行器上报的清单只当索引。
 """
 
@@ -12,9 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import shutil
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -24,10 +25,12 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import ToolArtifact, now_utc
 from app.services.executor_client import ExecutorArtifact
+from app.services.storage.base import StorageError
+from app.services.storage.keys import safe_relative_path
+from app.services.storage.registry import get_storage_backend
 
 logger = logging.getLogger(__name__)
 
-MAX_RELATIVE_PATH = 400
 _CHUNK = 1024 * 1024
 
 
@@ -43,31 +46,6 @@ class CollectedArtifact:
 
 def artifact_root() -> Path:
     return Path(settings.artifact_dir).expanduser().resolve()
-
-
-def safe_relative_path(raw: str) -> str | None:
-    """把执行器上报的路径归一化成安全的相对 POSIX 路径，非法则返回 None。"""
-    normalized = raw.replace("\\", "/").strip()
-    if not normalized or len(normalized) > MAX_RELATIVE_PATH:
-        return None
-    while normalized.startswith("./"):
-        normalized = normalized[2:]
-    normalized = normalized.lstrip("/")
-    if not normalized:
-        return None
-    pure = PurePosixPath(normalized)
-    if pure.is_absolute():
-        return None
-    # "." 归一化之后 parts 是空的——下面取 parts[0] 会 IndexError。
-    # "." 不是理论情况：zip 成员名、URL 路径段都能是它。
-    if not pure.parts:
-        return None
-    if any(part in ("..", "") for part in pure.parts):
-        return None
-    # Windows 盘符 / UNC 在 POSIX 语义下不是绝对路径，这里显式拒绝。
-    if ":" in pure.parts[0]:
-        return None
-    return pure.as_posix()
 
 
 def _sha256(path: Path) -> str:
@@ -175,7 +153,7 @@ class ArtifactStore:
             return []
 
         tenant = current_tenant()
-        root = (artifact_root() / tenant / invocation_id).resolve()
+        backend = get_storage_backend()
         total = 0
         rows: list[ToolArtifact] = []
 
@@ -191,15 +169,18 @@ class ArtifactStore:
                     },
                 )
                 break
-            target = (root / item.relative_path).resolve()
-            if not target.is_relative_to(root):
+            # key 的拼法与抽象化之前完全一致：<租户>/<调用 id>/<相对路径>，
+            # 所以落出来的目录布局逐字节不变。
+            key = f"{tenant}/{invocation_id}/{item.relative_path}"
+            try:
+                backend.write_from(key, item.source)
+            except StorageError:
+                # 越界的 key 由后端挡下（本地实现做 resolve + 包含性复检）。
                 logger.warning(
                     "artifact path escaped storage root",
                     extra={"fields": {"path": item.relative_path[:200]}},
                 )
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(item.source, target)
             row = ToolArtifact(
                 invocation_id=invocation_id,
                 run_id=run_id,
@@ -220,13 +201,20 @@ class ArtifactStore:
 
 
 def stored_path(artifact: ToolArtifact) -> Path | None:
-    """把数据库记录还原成磁盘路径，并再次做包含性校验。"""
+    """把数据库记录还原成宿主机上的真实路径。
+
+    包含性校验交给存储后端（本地实现就是 `resolve()` + 落在根目录之内），
+    这里只负责把库里的相对路径还原成 key。
+    """
     relative = safe_relative_path(artifact.path)
     if relative is None:
         return None
-    root = (artifact_root() / artifact.tenant_id / artifact.invocation_id).resolve()
-    candidate = (root / relative).resolve()
-    if not candidate.is_relative_to(root) or not candidate.is_file():
+    key = f"{artifact.tenant_id}/{artifact.invocation_id}/{relative}"
+    try:
+        candidate = get_storage_backend().materialize(key)
+    except StorageError:
+        return None
+    if not candidate.is_file():
         return None
     return candidate
 

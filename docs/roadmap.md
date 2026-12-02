@@ -89,3 +89,6 @@
   （白名单渲染器），见 [features/plugin-protocol.md](features/plugin-protocol.md)
 - ✅ **技能包与 SkillHub**：整包资源安装/卸载 + 本地目录市场，见
   [features/skill-packages.md](features/skill-packages.md)
+- ✅ **内置成品技能**：随代码发布的内置技能 + 内置执行器工具 + Office 能力镜像
+  （Word/Excel/PowerPoint 生成与页面预览；配 `EXECUTOR_OFFICE_IMAGE` 才启用，默认不开），见
+  [features/office-documents-skill.md](features/office-documents-skill.md)

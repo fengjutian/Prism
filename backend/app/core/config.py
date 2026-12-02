@@ -242,6 +242,10 @@ class Settings(BaseSettings):
     # 执行器可执行文件；允许带参数（按 POSIX 引号规则拆分），便于指向 cargo 产物。
     executor_command: str = "agent-executor"
     executor_image: str = "python:3.12-slim"
+    # 内置 Office 能力镜像（docx/xlsx/pptx + LibreOffice + Poppler + 预览脚本）。
+    # **留空 = 不开启**：配了它才会注册内置的 office.exec 工具与 office-documents 技能。
+    # 镜像由 docker/executor-office/Dockerfile 构建，见 docs/features/office-documents-skill.md。
+    executor_office_image: str = ""
     # 要求镜像固定到 @sha256: 摘要；EXECUTOR_IMAGE_ALLOWLIST 非空时只允许清单内镜像
     executor_require_image_digest: bool = False
     executor_image_allowlist: str = ""
@@ -280,6 +284,16 @@ class Settings(BaseSettings):
     # 存储后端名：local（默认，行为与抽象化之前逐字节一致）
     # 或启动时注册过的其它实现。协议见 app/services/storage/base.py。
     storage_backend: str = "local"
+    # ---- 图片工作区中间件 ----
+    # 把执行器在工作区产出的图片回灌给模型（仅对支持视觉的模型生效）。
+    # 字节只在构造模型请求的那一刻存在，不落库、不进会话历史。
+    workspace_image_enabled: bool = True
+    # 单张图片进模型前的字节上限；超过则先缩放，缩放后仍超则不放。
+    workspace_image_max_bytes: int = 4 * 1024 * 1024
+    # 单次工具调用最多回灌几张图片
+    workspace_image_max_count: int = 4
+    # 缩放后的最长边上限（像素）。多数视觉模型在 1568 以内最稳。
+    workspace_image_max_edge: int = 1568
     # 执行工作目录的父目录；留空表示系统临时目录。
     executor_workdir: str = ""
     # ---- 持久化工作流（V0.4）----

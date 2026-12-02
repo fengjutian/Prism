@@ -14,6 +14,10 @@
 安全约束：**只解析、不执行**；大小上限由调用方（路由）按 `knowledge_max_upload_bytes`
 检查。PDF 解析没有沙箱需求（纯 Python 解析库），但仍限制文件大小，避免解压炸弹式的
 超大文档把进程拖死。
+
+二进制（按文件头魔数判定，含伪装成 `.txt` 的图片与文档）直接 415，
+不进解码链——latin-1 兜底对任意字节都不会失败，没有这道闸，
+二进制会被解成乱码文本写进索引。
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ import logging
 import re
 
 from app.core.errors import AppError, ErrorCode
+from app.services.binary_guard import assert_text_readable
 from app.services.knowledge_base.office_parsing import OfficeSizeLimitExceeded, extract_office
 
 logger = logging.getLogger(__name__)
@@ -73,7 +78,14 @@ _SCRIPT = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL
 _WS = re.compile(r"[ \t\u3000]+")
 
 
-def _decode(data: bytes) -> str:
+def _decode(data: bytes, filename: str = "") -> str:
+    """按 utf-8-sig → utf-8 → gbk → latin-1 依次解码。
+
+    解码**之前**先过二进制守卫：latin-1 对任意字节都不会失败，
+    没有这道闸，伪装成 `.txt` 的二进制会被解成乱码写进索引。
+    文本文件的解码结果与加守卫之前逐字节一致——守卫只在判定为二进制时拦。
+    """
+    assert_text_readable(data, filename)
     for encoding in ("utf-8-sig", "utf-8", "gbk", "latin-1"):
         try:
             return data.decode(encoding)
@@ -172,9 +184,9 @@ def extract_text(filename: str, data: bytes) -> str:
 
     suffix = suffix_of(filename)
     if suffix in _TEXT_SUFFIXES:
-        text = _decode(data)
+        text = _decode(data, filename)
     elif suffix in _HTML_SUFFIXES:
-        text = _strip_html(_decode(data))
+        text = _strip_html(_decode(data, filename))
     elif suffix in _PDF_SUFFIXES:
         text = _extract_pdf(data)
     elif suffix in _OFFICE_SUFFIXES:

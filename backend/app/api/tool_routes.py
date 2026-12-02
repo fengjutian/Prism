@@ -57,6 +57,7 @@ from app.services.audit import AuditService, prefix_condition
 from app.services.audit_chain import verify_chain
 from app.services.executor_policy import validate_network
 from app.services.mcp_client import McpError, McpStdioClient
+from app.services.mcp_servers import resolve_mcp_server
 from app.services.plugins import discover_plugins, find_plugin
 from app.services.policy import PolicyEngine
 from app.services.tooling.tool_gateway import ToolGateway
@@ -98,10 +99,11 @@ def _assert_mcp_config(payload: ToolCreate) -> None:
             "execution_type=mcp 时必须提供 config.server",
             status_code=422,
         )
-    if server_name not in settings.mcp_servers:
+    if resolve_mcp_server(server_name) is None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
-            f"MCP 服务器 {server_name} 未在 MCP_SERVERS 中声明（只能由运维通过环境变量配置）",
+            f"MCP 服务器 {server_name} 未声明"
+            "（既不在 MCP_SERVERS 里，也不在已安装的 MCP 服务器目录里）",
             status_code=422,
         )
 
@@ -842,9 +844,10 @@ async def sync_mcp_server(
     """把某个 MCP 服务器上的工具同步进注册表。
 
     同步进来的工具依然完整走「注册表 → Schema → Policy → 审计 → 执行」，
-    而且 MCP 服务器本身只能由运维在 `MCP_SERVERS` 里声明。
+    而且 MCP 服务器本身只能由运维在 `MCP_SERVERS` 里声明，或由平台超管
+    从 MCP 市场装进受管目录。
     """
-    server = settings.mcp_servers.get(server_name)
+    server = resolve_mcp_server(server_name)
     if server is None:
         raise AppError(ErrorCode.NOT_FOUND, f"MCP 服务器 {server_name} 未配置", status_code=404)
 

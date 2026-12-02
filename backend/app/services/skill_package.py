@@ -17,7 +17,9 @@
 落盘分两处：
 
 - 技能正文进数据库（`Skill.instructions`），和手工创建的技能没有区别；
-- 资源文件进文件系统 `<artifact_dir>/skills/<tenant_id>/<skill_name>/`。
+- 资源文件进文件系统 `<artifact_dir>/skills/<tenant_id>/<skill_name>/`，
+  写入、列举、删除都走存储后端（`app/services/storage/`），默认的本地实现
+  与抽象化之前逐字节一致。
 
 资源目录刻意按租户分层：卸载时按租户删自己的目录，不会误伤别的租户。
 """
@@ -41,6 +43,8 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Skill
 from app.services.artifacts import artifact_root, safe_relative_path
 from app.services.skill_import import parse_skill_markdown
+from app.services.storage.base import StorageKeyError
+from app.services.storage.registry import get_storage_backend
 
 logger = logging.getLogger(__name__)
 
@@ -496,11 +500,10 @@ def install_package(db: Session, entry: HubEntry) -> Skill:
 
     relative_dir = ""
     if resources:
-        target, relative_dir = _prepare_resource_dir(tenant, create.name)
+        relative_dir = _prepare_resource_dir(tenant, create.name)
+        backend = get_storage_backend()
         for relative, source in resources:
-            destination = target / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, destination)
+            backend.write_from(f"{relative_dir}/{relative}", source)
 
     skill = Skill(
         name=create.name,
@@ -519,8 +522,12 @@ def install_package(db: Session, entry: HubEntry) -> Skill:
     return skill
 
 
-def _prepare_resource_dir(tenant_id: str, skill_name: str) -> tuple[Path, str]:
-    """准备资源目录，返回 (绝对路径, 相对 artifact 根的路径)。"""
+def _prepare_resource_dir(tenant_id: str, skill_name: str) -> str:
+    """准备资源目录，返回相对 artifact 根的路径。
+
+    目录的清理与写入都走存储后端。这里保留「路径不越界」的校验：越界与否
+    是**文件系统**属性（符号链接），协议层表达不了。
+    """
     relative = _relative_resource_dir(tenant_id, skill_name)
     root = artifact_root()
     target = (root / relative).resolve()
@@ -530,11 +537,9 @@ def _prepare_resource_dir(tenant_id: str, skill_name: str) -> tuple[Path, str]:
             f"技能名不合法，无法作为目录名：{skill_name!r}",
             status_code=422,
         )
-    if target.exists():
-        # 同名技能不存在但目录残留（上次卸载到一半）：先清干净再写。
-        shutil.rmtree(target)
-    target.mkdir(parents=True, exist_ok=True)
-    return target, relative
+    # 同名技能不存在但目录残留（上次卸载到一半）：先清干净再写。
+    get_storage_backend().delete_prefix(relative)
+    return relative
 
 
 def remove_package_files(relative_dir: str) -> None:
@@ -544,33 +549,28 @@ def remove_package_files(relative_dir: str) -> None:
     relative = _safe_relative_path(relative_dir)
     if relative is None:
         return
-    root = artifact_root()
-    target = (root / relative).resolve()
-    if target == root or not target.is_relative_to(root):
+    try:
+        get_storage_backend().delete_prefix(relative)
+    except StorageKeyError:
         logger.warning(
             "资源目录越界，已跳过删除", extra={"fields": {"package_dir": relative_dir}}
         )
-        return
-    if target.is_dir():
-        shutil.rmtree(target, ignore_errors=True)
 
 
 def installed_resource_files(skill: Skill) -> list[str]:
-    """已安装技能的资源文件清单。"""
+    """已安装技能的资源文件清单。
+
+    资源目录里的文件按「相对资源目录」的路径返回——与抽象化之前一致
+    （后端给的是相对存储根的 key，这里把前缀去掉）。
+    """
     if not skill.package_dir:
         return []
     relative = _safe_relative_path(skill.package_dir)
     if relative is None:
         return []
-    root = artifact_root()
-    target = (root / relative).resolve()
-    if not target.is_relative_to(root) or not target.is_dir():
-        return []
-    return sorted(
-        path.relative_to(target).as_posix()
-        for path in target.rglob("*")
-        if path.is_file() and not path.is_symlink()
-    )
+    prefix = f"{relative}/"
+    keys = get_storage_backend().list_keys(relative)
+    return sorted(key[len(prefix) :] for key in keys if key.startswith(prefix))
 
 
 def installed_entry_ids(db: Session) -> set[str]:

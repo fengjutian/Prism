@@ -4,7 +4,7 @@ import {
 } from "antd";
 import type {TableColumnsType} from "antd";
 import {api} from "../../api";
-import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,Plugin,Tool} from "../../types";
+import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,Tool} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -31,6 +31,8 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const [tools,setTools]=useState<Tool[]>([]);
   const [plugins,setPlugins]=useState<Plugin[]>([]);
   const [market,setMarket]=useState<MarketPlugin[]>([]);
+  const [mcpServers,setMcpServers]=useState<McpServer[]>([]);
+  const [mcpMarket,setMcpMarket]=useState<McpMarketEntry[]>([]);
   const [marketQuery,setMarketQuery]=useState("");
   const [marketLoading,setMarketLoading]=useState(false);
   const [audits,setAudits]=useState<AuditLog[]>([]);
@@ -98,6 +100,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   },[onError]);
 
   useEffect(()=>{ void reload(); },[reload]);
+  useEffect(()=>{ void reloadMcp(); },[]);
   useEffect(()=>{ void reloadAgentTools(agentId); },[agentId,reloadAgentTools]);
   useEffect(()=>{ void reloadAudits(auditAction,auditResource); },[auditAction,auditResource,reloadAudits]);
 
@@ -166,6 +169,36 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
     try {
       await api.uninstallMarketPlugin(item.id);
       await Promise.all([reloadMarket(marketQuery||undefined),reload()]);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  /** MCP 清单：端点不可用时降级为空列表，不让整个工具面板挂掉。 */
+  async function reloadMcp() {
+    try {
+      const [serverList,marketList]=await Promise.all([
+        api.mcpServers(),
+        api.mcpMarket().catch(()=>({entries:[]}) as {entries:McpMarketEntry[]}),
+      ]);
+      setMcpServers(serverList.servers??[]);
+      setMcpMarket(marketList.entries??[]);
+    } catch(err) { onError(err); }
+  }
+
+  async function installMcp(name:string) {
+    setBusy(true);
+    try {
+      await api.installMcpServer(name);
+      await reloadMcp();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function uninstallMcp(name:string) {
+    setBusy(true);
+    try {
+      await api.uninstallMcpServer(name);
+      await reloadMcp();
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -310,6 +343,46 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
               {item.version?` · v${item.version}`:""}
               {item.tags.length?` · ${item.tags.join("、")}`:""}
             </>}/>
+          </List.Item>}/>
+
+        <Typography.Title level={5} style={{marginTop:20}}>{t("MCP 服务器")}</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
+        </Typography.Paragraph>
+        <List size="small" dataSource={mcpServers}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有声明或安装任何 MCP 服务器。")}/>}}
+          renderItem={(server)=><List.Item actions={server.source==="installed"
+            ? [<Button key="uninstall" size="small" disabled={!canManageMarket||busy}
+                onClick={()=>void uninstallMcp(server.name)}>{t("卸载")}</Button>]
+            : []}>
+            <List.Item.Meta title={server.name}
+              description={<>
+                <Typography.Text code>{server.command}</Typography.Text>
+                {server.args.length?` ${server.args.join(" ")}`:""}
+                {` · ${server.source==="installed"?t("已安装"):t("环境变量声明")}`}
+                {server.env_keys.length?` · env: ${server.env_keys.join(", ")}`:""}
+              </>}/>
+          </List.Item>}/>
+
+        <Typography.Title level={5} style={{marginTop:20}}>{t("MCP 市场")}</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {t("MCP 服务器由运维投放；装上等于让宿主能启动一个进程。")}
+        </Typography.Paragraph>
+        <List size="small" dataSource={mcpMarket}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("MCP 市场里没有可用条目。")}/>}}
+          renderItem={(item)=><List.Item actions={[
+            item.installed
+              ? <Button key="uninstall" size="small" disabled={!canManageMarket||busy}
+                  onClick={()=>void uninstallMcp(item.name)}>{t("卸载")}</Button>
+              : <Button key="install" size="small" disabled={!canManageMarket||busy}
+                  onClick={()=>void installMcp(item.name)}>{t("装上")}</Button>,
+          ]}>
+            <List.Item.Meta title={item.name}
+              description={<>
+                {item.description||t("（无描述）")}
+                {` · ${item.command}`}
+                {item.args.length?` ${item.args.join(" ")}`:""}
+              </>}/>
           </List.Item>}/>
       </Card>
 

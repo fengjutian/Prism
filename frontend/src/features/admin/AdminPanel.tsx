@@ -1,0 +1,160 @@
+import {useCallback,useEffect,useState} from "react";
+import {
+  Alert, Button, Card, Empty, Space, Statistic, Table, Tag, Typography,
+} from "antd";
+import type {TableColumnsType} from "antd";
+import {api} from "../../api";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,Me} from "../../types";
+import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
+
+/**
+ * 平台超管控制台。
+ *
+ * 与「组织」页的区别：组织页只看**当前租户**，这里看**所有租户**——
+ * 租户、成员、密钥都跨租户读，所以服务端全部走 require_platform_admin。
+ * 界面上的显隐只是省事，真正的闸门在服务端。
+ */
+export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}) {
+  const {t,language}=usePreferences();
+  const [overview,setOverview]=useState<AdminOverview|null>(null);
+  const [tenants,setTenants]=useState<AdminTenantRow[]>([]);
+  const [selected,setSelected]=useState("");
+  const [members,setMembers]=useState<AdminMemberRow[]>([]);
+  const [keys,setKeys]=useState<AdminApiKeyRow[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+
+  const isPlatformAdmin=me?.platform_admin ?? false;
+
+  const reload=useCallback(async()=>{
+    try {
+      const [summary,tenantList]=await Promise.all([api.adminOverview(),api.adminTenants()]);
+      setOverview(summary);
+      setTenants(tenantList);
+    } catch(err) { onError(err); }
+    finally { setLoading(false); }
+  },[onError]);
+
+  const reloadDetail=useCallback(async (tenantId:string)=>{
+    if(!tenantId) { setMembers([]); setKeys([]); return; }
+    try {
+      const [memberList,keyList]=await Promise.all([
+        api.adminMembers(tenantId),
+        api.adminTenantKeys(tenantId),
+      ]);
+      setMembers(memberList);
+      setKeys(keyList);
+    } catch(err) { onError(err); }
+  },[onError]);
+
+  useEffect(()=>{ void reload(); },[reload]);
+  useEffect(()=>{ void reloadDetail(selected); },[selected,reloadDetail]);
+
+  async function setStatus(tenant:AdminTenantRow,status:"active"|"disabled") {
+    setBusy(true);
+    try {
+      await api.setTenantStatus(tenant.id,status);
+      await reload();
+      if(selected===tenant.id) await reloadDetail(tenant.id);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  const tenantColumns:TableColumnsType<AdminTenantRow>=[
+    {title:t("名称"),dataIndex:"name",key:"name"},
+    {title:t("租户 ID"),dataIndex:"id",key:"id",
+      render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
+    {title:t("状态"),dataIndex:"status",key:"status",width:100,
+      render:(value:string)=><Tag color={value==="active"?"success":"error"}>{value}</Tag>},
+    {title:t("成员"),dataIndex:"member_count",key:"member_count",width:80},
+    {title:t("密钥"),dataIndex:"api_key_count",key:"api_key_count",width:80},
+    {title:t("创建时间"),dataIndex:"created_at",key:"created_at",width:170,
+      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
+    {title:"",key:"actions",width:110,align:"right",
+      render:(_,item)=><Button size="small" type="text" disabled={busy}
+        onClick={()=>void setStatus(item,item.status==="active"?"disabled":"active")}>
+        {item.status==="active"?t("停用租户"):t("启用租户")}
+      </Button>},
+  ];
+
+  const memberColumns:TableColumnsType<AdminMemberRow>=[
+    {title:t("成员"),dataIndex:"subject",key:"subject",
+      render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
+    {title:t("角色"),dataIndex:"role",key:"role",width:120,
+      render:(value:string)=><Tag>{value}</Tag>},
+    {title:t("加入时间"),dataIndex:"created_at",key:"created_at",width:170,
+      render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
+  ];
+
+  const keyColumns:TableColumnsType<AdminApiKeyRow>=[
+    {title:t("名称"),dataIndex:"name",key:"name"},
+    {title:t("密钥前缀"),dataIndex:"key_prefix",key:"key_prefix",width:140,
+      render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
+    {title:t("角色"),dataIndex:"role",key:"role",width:110,
+      render:(value:string,item)=><Space size={4}>
+        <Tag>{value}</Tag>
+        {item.is_platform_admin&&<Tag color="purple">{t("平台超管")}</Tag>}
+      </Space>},
+    {title:t("状态"),dataIndex:"enabled",key:"enabled",width:90,
+      render:(value:boolean)=><Tag color={value?"success":"default"}>{value?t("启用"):t("停用")}</Tag>},
+    {title:t("最近使用"),dataIndex:"last_used_at",key:"last_used_at",width:170,
+      render:(value:string|null)=><Typography.Text type="secondary">
+        {value?time(value,language):"—"}</Typography.Text>},
+  ];
+
+  if(!isPlatformAdmin) {
+    return <div className="workspace-page">
+      <Alert type="warning" showIcon message={t("仅平台超管可访问跨租户控制台。")}/>
+    </div>;
+  }
+
+  return <div className="workspace-page">
+    <div className="workspace-page-split">
+      <Card size="small" title={t("平台概览")}>
+        {overview
+          ? <div className="stack">
+            <Space size={[24,16]} wrap>
+              <Statistic title={t("租户")} value={overview.tenants}
+                suffix={`/ ${overview.active_tenants} ${t("启用租户")}`}/>
+              <Statistic title={t("密钥")} value={overview.api_keys}/>
+              <Statistic title={t("成员")} value={overview.memberships}/>
+              <Statistic title={t("工具定义")} value={overview.tool_definitions}/>
+              <Statistic title={t("运行")} value={overview.runs}/>
+              <Statistic title={t("产物")} value={overview.artifacts}/>
+              <Statistic title={t("审计记录")} value={overview.audit_logs}/>
+            </Space>
+          </div>
+          : <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>}
+      </Card>
+
+      <Card size="small" title={t("全部租户")}>
+        <Table<AdminTenantRow> rowKey="id" size="small" columns={tenantColumns} dataSource={tenants}
+          loading={loading} pagination={false} scroll={{x:640}}
+          rowClassName={(item)=>item.id===selected?"admin-row-active":""}
+          onRow={(item)=>({onClick:()=>setSelected(item.id)})}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有任何租户。")}/>}}/>
+      </Card>
+
+      <Card size="small" title={t("租户详情")}
+        extra={selected
+          ? <Typography.Text type="secondary">{selected}</Typography.Text>
+          : <Typography.Text type="secondary">{t("先在上面选一个租户")}</Typography.Text>}>
+        {selected
+          ? <>
+            <Typography.Title level={5}>{t("成员")}</Typography.Title>
+            <Table<AdminMemberRow> rowKey="id" size="small" columns={memberColumns} dataSource={members}
+              pagination={false} scroll={{x:480}}
+              locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t("这个租户还没有成员。")}/>}}/>
+            <Typography.Title level={5} style={{marginTop:18}}>{t("密钥")}</Typography.Title>
+            <Table<AdminApiKeyRow> rowKey="id" size="small" columns={keyColumns} dataSource={keys}
+              pagination={false} scroll={{x:560}}
+              locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t("这个租户还没有密钥。")}/>}}/>
+          </>
+          : <Typography.Text type="secondary">{t("先在上面选一个租户")}</Typography.Text>}
+      </Card>
+    </div>
+  </div>;
+}

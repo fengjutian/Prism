@@ -1,0 +1,157 @@
+"""内置技能（成品技能）：随代码发布的开箱即用技能。
+
+和 SkillHub 市场的分工：
+
+- 市场里的技能包是**用户/运维投放**的（`package_source="hub:<id>"`），能装能卸；
+- 内置技能是**平台自带**的（`package_source="builtin:<name>"`），随代码发布，不进市场。
+
+播种语义（刻意保守）：
+
+- 同一个租户里同名技能已存在就**跳过**。用户可能改过正文、绑定过 Agent 或停用过它，
+  播种不该把这些改动冲掉——「内置」不等于「每次启动都覆盖」。
+- 内置技能**默认停用**（`enabled=false`）。这跟 Octop 的做法一致：
+  office-documents 依赖执行器具备 Office 能力，由管理员在技能页启用后再绑到 Agent。
+- **前提不满足就不播种**。给模型一段没有对应工具的指令，只会让它反复尝试一个不存在的工具。
+
+资源文件（`scripts/` 之类）**不进数据库也不复制到产物目录**：它们由执行器镜像提供
+（`docker/executor-office/Dockerfile` 把预览脚本 COPY 到 `/opt/oaos/office-documents/`），
+技能正文里引用的就是那个路径。平台不持有它们的副本，也就不会有「副本过期」这回事。
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.errors import AppError
+from app.core.tenancy import current_tenant, reset_tenant, set_tenant
+from app.models.entities import Skill
+from app.services.skill_import import parse_skill_markdown
+from app.services.tooling.office_exec import ensure_office_exec_tool, office_exec_enabled
+
+logger = logging.getLogger(__name__)
+
+BUILTIN_SKILLS_ROOT = Path(__file__).resolve().parents[1] / "builtin_skills"
+SKILL_FILE_NAME = "SKILL.md"
+
+# 内置技能 → 播种前提（前提不满足就不播种）。
+# 目前只有 office-documents：它需要执行器具备 Office 能力镜像。
+BUILTIN_REQUIREMENTS: dict[str, str] = {
+    "office-documents": "executor_office_image",
+}
+
+
+@dataclass(frozen=True)
+class BuiltinSkill:
+    """一个内置技能的定义。"""
+
+    name: str
+    description: str
+    instructions: str
+    directory: Path
+
+
+def builtin_skills_root() -> Path:
+    return BUILTIN_SKILLS_ROOT
+
+
+def discover_builtin_skills() -> list[BuiltinSkill]:
+    """扫描内置技能目录。
+
+    单个技能文件坏了就跳过，不影响其它技能——内置技能不能因为一个笔误让整个平台起不来。
+    """
+    root = builtin_skills_root()
+    if not root.is_dir():
+        return []
+
+    found: list[BuiltinSkill] = []
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        skill_file = directory / SKILL_FILE_NAME
+        if not skill_file.is_file():
+            continue
+        try:
+            create = parse_skill_markdown(skill_file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, AppError) as exc:
+            logger.warning(
+                "内置技能文件无效，已跳过",
+                extra={"fields": {"directory": directory.name, "reason": str(exc)}},
+            )
+            continue
+        found.append(
+            BuiltinSkill(
+                name=create.name,
+                description=create.description,
+                instructions=create.instructions,
+                directory=directory,
+            )
+        )
+    return found
+
+
+def _requirement_met(name: str) -> bool:
+    """播种前提是否满足。"""
+    setting_name = BUILTIN_REQUIREMENTS.get(name)
+    if setting_name is None:
+        return True
+    if setting_name == "executor_office_image":
+        return office_exec_enabled()
+    return bool(str(getattr(settings, setting_name, "") or "").strip())
+
+
+def ensure_builtin_skills(db: Session) -> list[str]:
+    """把缺失的内置技能播种到**当前租户**，返回新建的技能名列表。
+
+    幂等：已经在的技能一律跳过，不覆盖用户改过的正文。
+    """
+    seeded: list[str] = []
+    for builtin in discover_builtin_skills():
+        if not _requirement_met(builtin.name):
+            logger.debug(
+                "内置技能前提未满足，不播种",
+                extra={"fields": {"skill": builtin.name}},
+            )
+            continue
+        if db.scalar(select(Skill).where(Skill.name == builtin.name)) is not None:
+            continue
+        db.add(
+            Skill(
+                name=builtin.name,
+                description=builtin.description,
+                instructions=builtin.instructions,
+                # 默认停用：依赖执行器具备 Office 能力，由管理员显式启用。
+                enabled=False,
+                package_source=f"builtin:{builtin.name}",
+            )
+        )
+        seeded.append(builtin.name)
+
+    if seeded:
+        db.flush()
+        logger.info(
+            "已播种内置技能",
+            extra={"fields": {"skills": sorted(seeded), "tenant": current_tenant()}},
+        )
+    return seeded
+
+
+def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> list[str]:
+    """把平台内置能力（`office.exec` 工具 + 内置技能）播种到某个租户。
+
+    `tenant_id` 为空表示当前租户。跨租户播种时**必须切上下文**：
+    内置技能与工具都是租户作用域的行，「是否已存在」的查询与写入都得落在同一个租户，
+    否则会查到创建者的租户去、把行写错地方。
+    """
+    token = set_tenant(tenant_id) if tenant_id else None
+    try:
+        ensure_office_exec_tool(db)
+        return ensure_builtin_skills(db)
+    finally:
+        if token is not None:
+            reset_tenant(token)
