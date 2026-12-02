@@ -13,9 +13,9 @@ export function Input(props:ComponentProps<"input">) {
   return <input {...props} className={`ui-input ${props.className ?? ""}`}/>;
 }
 
-export function Select({value,onChange,options,label,placeholder,disabled}:{
+export function Select({value,onChange,options,label,placeholder,disabled,popupClassName}:{
   value:string;onChange:(value:string)=>void;options:{value:string;label:string}[];
-  label:string;placeholder?:string;disabled?:boolean;
+  label:string;placeholder?:string;disabled?:boolean;popupClassName?:string;
 }) {
   return <BaseSelect.Root value={value} items={options} disabled={disabled}
     onValueChange={(next)=>onChange(next ?? "")}>
@@ -25,7 +25,7 @@ export function Select({value,onChange,options,label,placeholder,disabled}:{
     </BaseSelect.Trigger>
     <BaseSelect.Portal>
       <BaseSelect.Positioner className="ui-select-positioner" sideOffset={6} alignItemWithTrigger={false}>
-        <BaseSelect.Popup className="ui-select-popup">
+        <BaseSelect.Popup className={`ui-select-popup ${popupClassName ?? ""}`}>
           <BaseSelect.List>
             {options.map((item)=><BaseSelect.Item className="ui-select-item" key={item.value} value={item.value}>
               <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>

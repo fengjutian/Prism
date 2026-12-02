@@ -22,6 +22,10 @@
 .composer .composer-send { flex: none; }
 .composer-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .composer-tools .ui-select-trigger { width:auto; min-height:34px; }
+.composer-mode-popup.ui-select-popup { width:140px; max-width:var(--available-width); }
+.composer-mode-popup .ui-select-item { white-space:nowrap; min-height:34px; }
+.composer-mode-popup .ui-select-item[data-selected] { background:var(--accent-soft); }
+.composer-mode-popup .ui-select-item > :last-child { flex-shrink:0; }
 .composer .composer-footer { flex-wrap:wrap; }
 .composer .composer-send { margin-inline-start:auto; }
 .composer:focus-within { border-color: var(--line); box-shadow: var(--shadow); }

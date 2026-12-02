@@ -108,7 +108,7 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
       setAttachmentError("");
       }} onError={setAttachmentError}/>
       <div className="composer-tools">
-        <Select label={t("运行模式")} value={mode} disabled={disabled}
+        <Select label={t("运行模式")} value={mode} disabled={disabled} popupClassName="composer-mode-popup"
           options={[{value:"ask",label:t("ask")},{value:"plan",label:t("plan")},{value:"craft",label:t("craft")}]}
           onChange={(value)=>{ if(value==="ask"||value==="plan"||value==="craft") changeMode(value); }}/>
         <button type="button" className="composer-attachment-button" disabled={disabled||files.length>0}
