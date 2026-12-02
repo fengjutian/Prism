@@ -134,9 +134,11 @@ async def preview_tools(
     if server is None:
         raise AppError(ErrorCode.NOT_FOUND, f"MCP 服务器 {name} 未配置", status_code=404)
 
-    timeout = min(settings.mcp_timeout_seconds, server.timeout_seconds)
+    # 按传输各用各的上限：http 的单请求上限与 stdio 的整体上限不是一回事。
     if server.transport == TRANSPORT_HTTP:
-        timeout = min(timeout, settings.mcp_http_timeout_seconds)
+        timeout = min(settings.mcp_http_timeout_seconds, server.timeout_seconds)
+    else:
+        timeout = min(settings.mcp_timeout_seconds, server.timeout_seconds)
     # 按传输选客户端：stdio 起子进程，streamable-http 发 HTTP 请求。
     client = build_client(server, timeout=timeout)
     try:

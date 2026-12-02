@@ -294,6 +294,11 @@ export interface Secret {
  * 隔离执行器的文件产物索引。
  * 列表不返回文件内容，下载走 /artifacts/{id}/download。
  */
+/** 产物的在线预览：当前是 Word 文档转出来的 Markdown。 */
+export interface ArtifactPreview {
+  artifact_id:string; filename:string; format:string; markdown:string;
+}
+
 export interface Artifact {
  id:string; invocation_id:string; run_id:string; tool_name:string;
  path:string; size_bytes:number; sha256:string; created_at:string;

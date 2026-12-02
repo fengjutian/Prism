@@ -50,6 +50,8 @@
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](office-knowledge-import.md) | `48c7bdf` |
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](office-documents-skill.md) | 本次改动 |
 | Agent 模板目录（内置角色库） | ✅ 已实现（271 个角色，中英双份） | [agent-templates.md](agent-templates.md) | 本次改动 |
+| 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](skill-manager.md) | 本次改动 |
+| 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](doc-preview.md) | 本次改动 |
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现 | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
@@ -94,6 +96,8 @@
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
 | 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像 | `services/builtin_skills.py`、`services/tooling/office_exec.py`、`docker/executor-office/` |
 | Agent 模板 | 内置角色库（271 个角色）+ 目录浏览 + 按模板一键创建 Agent | `services/agent_templates.py`、`api/agent_template_routes.py`、`app/agent_templates/`、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
+| 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skill_source.py`、`app/builtin_skills/skill-manager/` |
+| 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/knowledge_routes.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/chat_attachments.py`、`api/routes.py` |
 | 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |

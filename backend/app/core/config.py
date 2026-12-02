@@ -263,6 +263,15 @@ class Settings(BaseSettings):
     run_stream_max_seconds: float = 120.0
     # 注入 system prompt 的技能内容字符上限，超出则截断。
     skill_max_chars: int = 8000
+    # 允许 git 操作的仓库根目录（逗号分隔的绝对路径）。
+    # **留空 = 不开放 git 能力**：仓库路径由用户给，而 git 的写操作
+    # （stage / commit / discard）会真的改动别人的仓库，必须由运维
+    # 先划定范围。根目录之外的路径一律拒绝。
+    git_repository_roots: str = ""
+    # 技能来源允许访问内网地址。**默认拒绝**：
+    # 技能可以从外网地址安装，而模型能决定那个地址——放开就等于让模型
+    # 探测内网与云元数据服务。自托管内网场景才显式打开。
+    skill_source_allow_private_hosts: bool = False
     # ---- V0.3 隔离执行器（Docker）----
     # 默认关闭：需要本机装好 Docker、并构建 rust-executor 之后才能启用。
     executor_enabled: bool = False

@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Space, Table, Tag, Tooltip, Typography} from "antd";
+import {Button, Card, Empty, Input, Modal, Space, Table, Tag, Tooltip, Typography} from "antd";
 import type {TableColumnsType} from "antd";
 import {api,downloadArtifact} from "../../api";
 import type {Artifact} from "../../types";
@@ -24,6 +24,8 @@ export function ArtifactPanel({onError,initialFocus}:{
   const [busy,setBusy]=useState(false);
   const [copied,setCopied]=useState("");
   const [focused,setFocused]=useState(initialFocus);
+  const [preview,setPreview]=useState<{filename:string;markdown:string}|null>(null);
+  const [previewing,setPreviewing]=useState(false);
   const shown=focused ? [focused,...items.filter(item=>item.id!==focused.id)] : items;
 
   const reload=useCallback(async()=>{
@@ -45,6 +47,20 @@ export function ArtifactPanel({onError,initialFocus}:{
   async function download(item:Artifact){
     try{ await downloadArtifact(item.id,item.path.split("/").pop() ?? item.path); }
     catch(err){onError(err);}
+  }
+
+  /** 只有 Word 文档能预览——服务端目前只支持 docx。 */
+  function previewable(item:Artifact){
+    return item.path.toLowerCase().endsWith(".docx");
+  }
+
+  async function openPreview(item:Artifact){
+    setPreviewing(true);
+    try{
+      const result=await api.artifactPreview(item.id);
+      setPreview({filename:result.filename,markdown:result.markdown});
+    }catch(err){onError(err);}
+    finally{setPreviewing(false);}
   }
 
   async function copyId(item:Artifact){
@@ -72,6 +88,8 @@ export function ArtifactPanel({onError,initialFocus}:{
     {title:t("操作"),key:"actions",width:170,align:"right",
       render:(_,item)=><Space size={4}>
         <Button size="small" onClick={()=>void download(item)}>{t("下载")}</Button>
+        {previewable(item)&&<Button size="small" loading={previewing}
+          onClick={()=>void openPreview(item)}>{t("预览")}</Button>}
         <Button size="small" onClick={()=>void copyId(item)}>
           {copied===item.id?t("已复制"):t("复制 ID")}
         </Button>
@@ -102,5 +120,12 @@ export function ArtifactPanel({onError,initialFocus}:{
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有产物。")}/>}}/>
       </Card>
     </div>
+
+    <Modal open={preview!==null} onCancel={()=>setPreview(null)} footer={null}
+      width={860} title={preview?.filename}>
+      <Typography.Paragraph type="secondary">{t("Word 文档已转成 Markdown（不保留图片与版面）。")}</Typography.Paragraph>
+      <pre style={{maxHeight:"60vh",overflow:"auto",whiteSpace:"pre-wrap",
+        wordBreak:"break-word",margin:0,fontSize:13}}>{preview?.markdown}</pre>
+    </Modal>
   </div>;
 }

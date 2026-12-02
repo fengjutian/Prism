@@ -33,6 +33,7 @@ from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill
 from app.services.skill_import import parse_skill_markdown
 from app.services.tooling.office_exec import ensure_office_exec_tool, office_exec_enabled
+from app.services.tooling.skill_tools import ensure_skill_tools
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +152,7 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     token = set_tenant(tenant_id) if tenant_id else None
     try:
         ensure_office_exec_tool(db)
+        ensure_skill_tools(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

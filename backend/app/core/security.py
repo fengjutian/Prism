@@ -73,6 +73,13 @@ class Principal:
     tenant_id: str = "default"
     # 平台超管：可跨租户读用量与成本。**不随角色自动获得**，只能由引导/运维授予。
     platform_admin: bool = False
+    # 这次请求代表**哪个人**（users.id）。
+    #
+    # 与 `key_id` 的分工：`key_id` 是**凭据**（限流、配额、审计主体都用它），
+    # 语义完全不变；`user_id` 是**人**——偏好这类个人数据按人存，
+    # 这样同一个人用两把密钥登录看到的是同一套偏好。
+    # 空串表示「还没解析到人」（匿名开发模式或解析失败）。
+    user_id: str = ""
 
     def can(self, permission: str) -> bool:
         return permission in self.permissions
@@ -101,6 +108,7 @@ def principal_for(
     auth_method: str = "api_key",
     tenant_id: str = "default",
     platform_admin: bool = False,
+    user_id: str = "",
 ) -> Principal:
     return Principal(
         key_id=key_id,
@@ -110,6 +118,7 @@ def principal_for(
         auth_method=auth_method,
         tenant_id=tenant_id,
         platform_admin=platform_admin,
+        user_id=user_id,
     )
 
 

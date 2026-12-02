@@ -685,6 +685,17 @@ class ToolInvokeRequest(BaseModel):
     conversation_id: str | None = None
 
 
+class ArtifactPreviewRead(BaseModel):
+    """产物的在线预览（当前支持 Word 文档转 Markdown）。"""
+
+    artifact_id: str
+    filename: str
+    # 源格式（小写扩展名，不含点）
+    format: str
+    # 转出来的 Markdown 正文
+    markdown: str
+
+
 class ToolArtifactRead(BaseModel):
     """隔离执行器产物索引。文件内容通过下载接口获取。"""
 
@@ -946,10 +957,15 @@ class ApiKeyCreate(BaseModel):
     role: Literal["admin", "developer", "viewer"] = "viewer"
     # 仅在为**其他租户**发密钥时需要显式指定；默认落在调用者所在租户
     tenant_id: str | None = Field(default=None, max_length=36)
+    # 绑到哪个**人**（users.id）。不给就自动建一个 `api_key:<key_id>` 的人档案，
+    # 这样这把密钥背后始终有一个人，偏好才有归属。
+    user_id: str | None = Field(default=None, max_length=36)
 
 
 class ApiKeyUpdate(BaseModel):
     enabled: bool | None = None
+    # 改绑到另一个已存在的人。偏好跟着人走。
+    user_id: str | None = Field(default=None, max_length=36)
 
 
 class ApiKeyRead(BaseModel):
@@ -959,6 +975,8 @@ class ApiKeyRead(BaseModel):
     key_prefix: str
     role: str
     enabled: bool
+    # 这把密钥代表的人（users.id）
+    user_id: str | None = None
     created_at: UtcDatetime
     last_used_at: UtcDatetime | None
 
@@ -1413,8 +1431,49 @@ class AdminApiKeyRead(BaseModel):
     enabled: bool
     is_platform_admin: bool
     key_prefix: str
+    # 这把密钥绑到了谁
+    user_id: str | None = None
+    user_subject: str | None = None
+    user_display_name: str | None = None
     created_at: UtcDatetime
     last_used_at: UtcDatetime | None = None
+
+
+# ---------------------------------------------------------------- 用户（人）
+
+
+class UserCreate(BaseModel):
+    """管理员手工建一个人（`local:` 来源）。"""
+
+    display_name: str = Field(min_length=1, max_length=120)
+    # 不给就自动生成 `local:<随机>`；给了就按它归一化（同租户内唯一）
+    subject: str | None = Field(default=None, max_length=200)
+
+
+class UserRead(BaseModel):
+    """租户内的一个「人」。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    tenant_id: str
+    subject: str
+    display_name: str
+    # oidc / api_key / local
+    auth_source: str
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class AdminUserRead(UserRead):
+    """平台超管视角：租户里的人 + 他名下的密钥。"""
+
+    api_keys: list[AdminApiKeyRead] = Field(default_factory=list)
+
+
+class AdminApiKeyRebind(BaseModel):
+    """把密钥改绑到某个已存在的人。"""
+
+    user_id: str = Field(min_length=1, max_length=36)
 
 
 class AdminOverview(BaseModel):

@@ -21,15 +21,19 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
 from app.schemas.dto import (
     AdminApiKeyRead,
+    AdminApiKeyRebind,
     AdminMemberRead,
     AdminOverview,
     AdminTenantRead,
+    AdminUserRead,
     AuditLogRead,
     ErrorEnvelope,
     Page,
 )
 from app.services.admin import STATUS_DISABLED, AdminService, TenantSummary
+from app.services.api_keys import ApiKeyService
 from app.services.audit import AuditService
+from app.services.users import UserService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -65,6 +69,29 @@ def _tenant_read(summary: TenantSummary) -> AdminTenantRead:
         updated_at=tenant.updated_at,
         member_count=summary.member_count,
         api_key_count=summary.api_key_count,
+    )
+
+
+def _api_key_read(key, users: dict) -> AdminApiKeyRead:
+    """把密钥转成 DTO，并展开它绑到了谁。
+
+    `users` 是 user_id → User 的映射；没绑（或人不在本租户）就留空，
+    不报错——管理面要能看见「一把没绑人的密钥」。
+    """
+    user = users.get(key.user_id) if key.user_id else None
+    return AdminApiKeyRead(
+        id=key.id,
+        name=key.name,
+        tenant_id=key.tenant_id,
+        role=key.role,
+        enabled=key.enabled,
+        is_platform_admin=key.is_platform_admin,
+        key_prefix=key.key_prefix,
+        user_id=key.user_id,
+        user_subject=user.subject if user is not None else None,
+        user_display_name=user.display_name if user is not None else None,
+        created_at=key.created_at,
+        last_used_at=key.last_used_at,
     )
 
 
@@ -119,24 +146,82 @@ def admin_tenant_api_keys(
     principal: Principal = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ):
-    """某个租户的密钥（跨租户读）。
+    """某个租户的密钥（跨租户读），含每把密钥绑到了谁。
 
     只返回摘要与前缀：**明文不存在**，库里只有 SHA-256 摘要，DTO 里也没有摘要字段。
     """
-    return [
-        AdminApiKeyRead(
-            id=key.id,
-            name=key.name,
-            tenant_id=key.tenant_id,
-            role=key.role,
-            enabled=key.enabled,
-            is_platform_admin=key.is_platform_admin,
-            key_prefix=key.key_prefix,
-            created_at=key.created_at,
-            last_used_at=key.last_used_at,
+    keys = AdminService(db).api_keys(tenant_id)
+    users = {
+        user.id: user for user in UserService(db).list_for_tenant(tenant_id, cross_tenant=True)
+    }
+    return [_api_key_read(key, users) for key in keys]
+
+
+@router.get(
+    "/tenants/{tenant_id}/users",
+    response_model=list[AdminUserRead],
+    responses=_ERRORS,
+)
+def admin_tenant_users(
+    tenant_id: str,
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    """某个租户里的人（跨租户读），含每人名下的密钥。
+
+    这是「按人」的视角：同一个人名下的多把密钥在这里挂在同一条记录下。
+    """
+    # 租户不存在 → 404（与其它管理端点保持一致）
+    AdminService(db).tenant_detail(tenant_id)
+    users = UserService(db).list_for_tenant(tenant_id, cross_tenant=True)
+    result: list[AdminUserRead] = []
+    for user in users:
+        keys = UserService(db).api_keys_for(user.id, cross_tenant=True)
+        result.append(
+            AdminUserRead(
+                id=user.id,
+                tenant_id=user.tenant_id,
+                subject=user.subject,
+                display_name=user.display_name,
+                auth_source=user.auth_source,
+                created_at=user.created_at,
+                updated_at=user.updated_at,
+                api_keys=[_api_key_read(key, {user.id: user}) for key in keys],
+            )
         )
-        for key in AdminService(db).api_keys(tenant_id)
-    ]
+    return result
+
+
+@router.patch(
+    "/tenants/{tenant_id}/api-keys/{key_id}",
+    response_model=AdminApiKeyRead,
+    responses=_ERRORS,
+)
+def admin_rebind_api_key_user(
+    tenant_id: str,
+    key_id: str,
+    payload: AdminApiKeyRebind,
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    """跨租户改绑：把某把密钥绑到该租户里的某个人。**会写审计**。
+
+    只能绑到**同一个租户**里的人——跨租户搬数据是不允许的。
+    """
+    record = ApiKeyService(db).rebind_user(key_id, payload.user_id, tenant_id=tenant_id)
+    users = {
+        user.id: user for user in UserService(db).list_for_tenant(tenant_id, cross_tenant=True)
+    }
+    AuditService(db).record(
+        action="apikey.rebind_user",
+        actor=principal_actor(principal),
+        resource=f"apikey:{record.key_prefix}",
+        decision="allow",
+        reason="改绑密钥归属的人",
+        detail={"key_id": record.id, "tenant_id": tenant_id, "user_id": record.user_id},
+    )
+    db.commit()
+    return _api_key_read(record, users)
 
 
 @router.patch("/tenants/{tenant_id}", response_model=AdminTenantRead, responses=_ERRORS)

@@ -1,0 +1,81 @@
+"""产物在线预览接口。"""
+
+from __future__ import annotations
+
+import io
+
+import pytest
+
+from app.core.tenancy import reset_tenant, set_tenant
+from app.db.session import SessionLocal
+from app.models.entities import ToolArtifact
+from app.services.storage.registry import get_storage_backend
+
+
+@pytest.fixture
+def db_session(client):
+    token = set_tenant("default")
+    try:
+        with SessionLocal() as db:
+            yield db
+    finally:
+        reset_tenant(token)
+
+
+def _docx_bytes() -> bytes:
+    """造一个最小的 Word 文档。"""
+    docx = pytest.importorskip("docx")
+    document = docx.Document()
+    document.add_heading("季度报告", level=1)
+    document.add_paragraph("这是一段正文。")
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def _make_artifact(db, filename: str, data: bytes) -> ToolArtifact:
+    """登记一个产物，并把文件写进存储后端。"""
+    invocation_id = "inv-preview-test"
+    key = f"default/{invocation_id}/{filename}"
+    get_storage_backend().write_from(key, data)
+    row = ToolArtifact(
+        invocation_id=invocation_id,
+        run_id="run-preview-test",
+        tool_name="office.exec",
+        path=filename,
+        size_bytes=len(data),
+        sha256="0" * 64,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def test_preview_returns_markdown(client, db_session):
+    row = _make_artifact(db_session, "report.docx", _docx_bytes())
+    response = client.get(f"/api/v1/artifacts/{row.id}/preview")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["artifact_id"] == row.id
+    assert body["filename"] == "report.docx"
+    assert body["format"] == "docx"
+    assert "季度报告" in body["markdown"]
+
+
+def test_preview_of_unsupported_format_is_422(client, db_session):
+    row = _make_artifact(db_session, "notes.txt", "纯文本".encode())
+    response = client.get(f"/api/v1/artifacts/{row.id}/preview")
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_preview_of_missing_artifact_is_404(client):
+    response = client.get("/api/v1/artifacts/does-not-exist/preview")
+    assert response.status_code == 404
+
+
+def test_preview_of_broken_document_is_422(client, db_session):
+    """损坏的文档要报错，不能返回空串——空串会被当成「文档是空的」。"""
+    row = _make_artifact(db_session, "broken.docx", b"not a docx at all")
+    response = client.get(f"/api/v1/artifacts/{row.id}/preview")
+    assert response.status_code == 422, response.text

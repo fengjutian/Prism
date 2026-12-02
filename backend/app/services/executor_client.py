@@ -39,6 +39,10 @@ PROTOCOL_VERSION = "2"
 MAX_REQUEST_BYTES = 1024 * 1024
 _VALID_STATUSES = {"succeeded", "failed", "timeout"}
 
+# 二进制输出的固定说明。**不含任何字节内容**：二进制内容不会以任何形式
+# （哪怕是被有损解码过的 U+FFFD 乱码）进入工具结果与模型上下文。
+BINARY_OUTPUT_NOTICE = "输出包含二进制内容，已丢弃；如需查看请把输出重定向到文件"
+
 
 @dataclass(frozen=True)
 class ExecutorArtifact:
@@ -64,9 +68,43 @@ class ExecutorRun:
     stderr: str
     stdout_truncated: bool
     stderr_truncated: bool
+    stdout_binary: bool
+    stderr_binary: bool
     duration_ms: int
     artifacts: list[ExecutorArtifact]
     workspace_dir: Path
+
+
+def _is_binary_flag(value: Any) -> bool | None:
+    """读协议里的 `*_binary` 标志位。
+
+    返回 None 表示「这个字段不存在」——旧执行器没有它，调用方要回退到旧判定。
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return bool(value)
+    return None
+
+
+def _resolve_output(
+    body: dict[str, Any], stream: str, text: str
+) -> tuple[bool, str]:
+    """判定一段输出是不是二进制，并给出可以安全外发的文本。
+
+    - **新执行器**：直接读 `stdout_binary` / `stderr_binary` 标志位。
+    - **旧执行器**（没有这个字段）：回退到「文本里含 U+FFFD 就当二进制」——
+      旧执行器用 `from_utf8_lossy` 解码，二进制内容会变成 U+FFFD 乱码，
+      这是当时唯一能看出来的痕迹。
+
+    二进制时**绝不把原始内容带出去**：换成一句固定说明。
+    """
+    binary = _is_binary_flag(body.get(f"{stream}_binary"))
+    if binary is None:
+        binary = "\ufffd" in text
+    if not binary:
+        return False, text
+    return True, BINARY_OUTPUT_NOTICE
 
 
 # 每个事件循环一个信号量。测试里每个用例用 asyncio.run 新建循环，
@@ -436,13 +474,22 @@ class ExecutorClient:
             if isinstance(path, str) and isinstance(size, int) and size >= 0:
                 artifacts.append(ExecutorArtifact(path=path, size=size))
 
+        stdout_binary, stdout_text = _resolve_output(
+            body, "stdout", str(body.get("stdout") or "")
+        )
+        stderr_binary, stderr_text = _resolve_output(
+            body, "stderr", str(body.get("stderr") or "")
+        )
+
         return ExecutorRun(
             status=status,
             exit_code=body.get("exit_code") if isinstance(body.get("exit_code"), int) else None,
-            stdout=str(body.get("stdout") or ""),
-            stderr=str(body.get("stderr") or ""),
+            stdout=stdout_text,
+            stderr=stderr_text,
             stdout_truncated=bool(body.get("stdout_truncated")),
             stderr_truncated=bool(body.get("stderr_truncated")),
+            stdout_binary=stdout_binary,
+            stderr_binary=stderr_binary,
             duration_ms=body.get("duration_ms")
             if isinstance(body.get("duration_ms"), int)
             else 0,

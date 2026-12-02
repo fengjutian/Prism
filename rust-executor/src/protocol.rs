@@ -1111,4 +1111,58 @@ mod tests {
         assert_eq!(job.pids_limit, MIN_PIDS);
         assert_eq!(job.max_output_bytes, MIN_OUTPUT_BYTES);
     }
+
+    // ------------------------------------------------------------------
+    // 二进制输出
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn decode_output_keeps_clean_text_unchanged() {
+        let decoded = decode_output("hello 世界\n".as_bytes());
+        assert!(!decoded.binary);
+        assert_eq!(decoded.text, "hello 世界\n");
+    }
+
+    #[test]
+    fn decode_output_flags_binary_content() {
+        let decoded = decode_output(&[0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]);
+        assert!(decoded.binary);
+        assert_eq!(decoded.text, "", "二进制内容不能被带出来");
+    }
+
+    #[test]
+    fn decode_output_cuts_truncated_tail_character() {
+        // "ok" + 半个「世」：末尾被截断，不算二进制。
+        let decoded = decode_output(&[b'o', b'k', 0xe4, 0xb8]);
+        assert!(!decoded.binary);
+        assert_eq!(decoded.text, "ok");
+    }
+
+    #[test]
+    fn rejected_result_carries_no_binary_flags() {
+        let result = ExecutionResult::rejected("invalid_request", "bad request");
+        assert!(!result.stdout_binary);
+        assert!(!result.stderr_binary);
+    }
+
+    #[test]
+    fn result_always_serializes_binary_flags() {
+        // 字段必须**总是**出现在 JSON 里：Python 侧靠「字段在不在」区分新旧执行器。
+        let mut result = ExecutionResult::rejected("invalid_request", "bad request");
+        result.stdout_binary = true;
+        let json = serde_json::to_string(&result).unwrap();
+        assert!(json.contains("\"stdout_binary\":true"), "{json}");
+        assert!(json.contains("\"stderr_binary\":false"), "{json}");
+    }
+
+    #[test]
+    fn old_result_payload_without_binary_flags_still_parses() {
+        let json = r#"{"schema_version":"2","status":"succeeded","exit_code":0,
+            "stdout":"hi","stderr":"","stdout_truncated":false,"stderr_truncated":false,
+            "duration_ms":1,"artifacts":[]}"#;
+        let result: ExecutionResult = serde_json::from_str(json).unwrap();
+        assert!(!result.stdout_binary);
+        assert!(!result.stderr_binary);
+        assert_eq!(result.stdout, "hi");
+    }
 }

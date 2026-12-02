@@ -908,4 +908,86 @@ mod tests {
         assert!(!binary);
         std::fs::remove_file(&path).ok();
     }
+
+    // ------------------------------------------------------------------
+    // 二进制守卫
+    // ------------------------------------------------------------------
+
+    /// 在临时目录里造一个日志文件路径。
+    fn temp_log_path(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "agent-executor-{tag}-{}.log",
+            uuid::Uuid::new_v4().simple()
+        ))
+    }
+
+    #[test]
+    fn read_capped_detects_binary_content() {
+        let path = temp_log_path("binary");
+        std::fs::write(&path, [0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]).unwrap();
+        let (text, truncated, binary) = read_capped(&path, 1024);
+        assert!(binary, "二进制内容必须被判定出来");
+        assert_eq!(text, "", "二进制内容不能被带出去");
+        assert!(!truncated);
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn read_capped_truncated_tail_character_is_not_binary() {
+        let path = temp_log_path("tail");
+        // "ok" + 半个「世」（3 字节里的前 2 字节）
+        std::fs::write(&path, [b'o', b'k', 0xe4, 0xb8]).unwrap();
+        let (text, _truncated, binary) = read_capped(&path, 1024);
+        assert!(!binary, "末尾半个字符不是二进制");
+        assert_eq!(text, "ok", "应按 valid_up_to 截断");
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn read_capped_keeps_clean_text_unchanged() {
+        let path = temp_log_path("clean");
+        std::fs::write(&path, "hello 世界\n").unwrap();
+        let (text, truncated, binary) = read_capped(&path, 1024);
+        assert!(!binary);
+        assert!(!truncated);
+        assert_eq!(text, "hello 世界\n");
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn stream_decoder_joins_multibyte_char_across_chunks() {
+        // 多字节字符被管道切成两半：逐 chunk 有损解码会把它打成 U+FFFD 乱码。
+        let mut decoder = StreamDecoder::new();
+        let text = "héllo 世界\n";
+        let bytes = text.as_bytes();
+        let split = text.find('世').expect("测试文本里要有「世」") + 1;
+
+        let mut lines = decoder.push(&bytes[..split]);
+        assert!(lines.is_empty(), "半个字符不该产生整行：{lines:?}");
+        lines.extend(decoder.push(&bytes[split..]));
+
+        assert_eq!(lines, vec!["héllo 世界".to_string()]);
+        assert!(!lines[0].contains('\u{fffd}'), "不该出现 U+FFFD 乱码");
+    }
+
+    #[test]
+    fn stream_decoder_drops_binary_content() {
+        let mut decoder = StreamDecoder::new();
+        assert_eq!(decoder.push(b"text\n"), vec!["text".to_string()]);
+
+        let lines = decoder.push(&[0x00, 0x01, 0xff]);
+        assert_eq!(lines, vec![BINARY_OUTPUT_NOTICE.to_string()]);
+        assert!(!lines[0].contains('\u{fffd}'), "二进制内容不能变成乱码");
+
+        // 判定为二进制之后，后续字节一律丢弃
+        assert!(decoder.push(b"more text\n").is_empty());
+        assert!(decoder.finish().is_empty());
+    }
+
+    #[test]
+    fn stream_decoder_flushes_trailing_partial_line() {
+        let mut decoder = StreamDecoder::new();
+        assert_eq!(decoder.push(b"first\nsecond"), vec!["first".to_string()]);
+        assert_eq!(decoder.finish(), vec!["second".to_string()]);
+    }
 }

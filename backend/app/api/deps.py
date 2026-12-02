@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.services.api_keys import ApiKeyService
 from app.services.rate_limit import enforce_rate_limit
 from app.services.tenants import assert_tenant_active, resolve_membership
+from app.services.users import resolve_principal_user
 
 
 def _extract_key(authorization: str | None, x_api_key: str | None) -> str | None:
@@ -62,6 +63,9 @@ async def get_principal(
     set_tenant(principal.tenant_id)
     # 停用的租户立即拒绝，且不区分「不存在」与「已停用」。
     assert_tenant_active(db, principal.tenant_id)
+    # 身份解析到「人」：偏好这类个人数据按人存，不按凭据存。
+    # 必须在 set_tenant 之后——查人、查密钥都受租户过滤保护。
+    principal = resolve_principal_user(db, principal)
     # 成员关系可以覆盖凭据里的角色（平台按租户授权）。
     principal = resolve_membership(db, principal)
     return principal

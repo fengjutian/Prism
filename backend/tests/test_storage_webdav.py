@@ -367,6 +367,13 @@ def test_delete_prefix_with_empty_prefix_keeps_the_remote_root(backend: WebDavSt
     assert backend.list_keys() == ["keep/me.txt"]
 
 
+def test_delete_prefix_of_a_file_is_a_noop(backend: WebDavStorageBackend):
+    """前缀是文件时不动它——本地实现对文件前缀也是空操作。"""
+    backend.write_bytes("a.txt", b"1")
+    backend.delete_prefix("a.txt")
+    assert backend.list_keys() == ["a.txt"]
+
+
 # ---------------------------------------------------------------------------
 # materialize：本地缓存
 # ---------------------------------------------------------------------------

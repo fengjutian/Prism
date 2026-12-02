@@ -698,6 +698,11 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /tool-invocations/{invocation_id}/artifacts`：分页列出一次调用的产物索引。
 - `GET /artifacts/{artifact_id}/download`：下载文件，固定 `application/octet-stream`
   + `Content-Disposition: attachment`；文件缺失返回 404 `artifact_not_found`。
+- `GET /artifacts/{artifact_id}/preview`：把产物转成 Markdown 给界面在线预览。
+  返回 `{ "artifact_id", "filename", "format", "markdown" }`。
+  目前只支持 Word（`.docx`）；格式不支持、文档损坏或服务端缺 `python-docx`
+  都返回 422（缺依赖不是 500——「装个依赖就好了」不该以崩溃的形式出现）。
+  详见 [features/doc-preview.md](features/doc-preview.md)。
 - 只收集 `/workspace/output` 下的普通文件；不跟随符号链接，拒绝 `../` 与绝对路径；
   大小与 SHA-256 以宿主机重新读取为准。
 

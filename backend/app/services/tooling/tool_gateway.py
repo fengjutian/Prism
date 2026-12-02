@@ -34,6 +34,7 @@ from app.services.policy import PolicyEngine
 from app.services.secrets import resolve_arguments as resolve_secret_arguments
 from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
 from app.services.teams import member_agent_ids as team_member_ids
+from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,

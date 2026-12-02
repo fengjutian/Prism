@@ -616,11 +616,46 @@ class Membership(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class User(TenantScoped):
+    """用户（人）。
+
+    偏好这类个人数据归属到**人**，而不是归属到凭据：API Key 模式下一个人
+    通常不止一把密钥（工作机 + CI + 备份），如果偏好按密钥存，同一个人会
+    看到多套偏好。因此这里给「人」建一份档案，多把密钥通过 `ApiKey.user_id`
+    绑定到同一个人，共享同一套偏好。
+
+    `subject` 是**租户内**唯一的外部标识：
+    - OIDC → `oidc:<sub>`；
+    - 密钥自动建档 → `api_key:<key_id>`；
+    - 管理员手工建人 → `local:<任意>`。
+
+    为什么继承 `TenantScoped`：仓库有条结构性不变量——除 `Tenant` 外所有表都要
+    被 ORM 的租户过滤管到（`tests/test_tenancy_orm.py`）。同一个人在两个租户里
+    是两条独立记录（租户内唯一，不是全局唯一）。
+    """
+
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("tenant_id", "subject", name="uq_users_tenant_subject"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 外部标识；租户内唯一
+    subject: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    # oidc / api_key / local
+    auth_source: Mapped[str] = mapped_column(String(20), nullable=False, default="local")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
 class ApiKey(TenantScoped):
     """API 密钥。
 
     只保存 SHA-256 摘要，明文仅在创建/引导时返回或打印一次。
     key_prefix 用于在列表页里辨认是哪一把，不参与鉴权。
+
+    `user_id` 指向这把密钥代表的人（`users.id`）：多把密钥可以绑定到同一个人，
+    从而共享同一套偏好。**不建外键**：密钥行与用户行同属一个租户，引用关系
+    由服务层保证，外键只会让「删用户」变成一个需要额外顺序的坑。
     """
 
     __tablename__ = "api_keys"
@@ -633,6 +668,9 @@ class ApiKey(TenantScoped):
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="viewer")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 这把密钥代表的人。建密钥时自动建档（subject=`api_key:<key_id>`），
+    # 也可以显式绑定到已存在的人；改绑走 API Key 管理端点。
+    user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     # 平台超管：可以跨租户读用量/成本。**不能通过 API 授予**，
     # 只能由引导流程或运维直接改库——授予它等于授予「看所有租户的账单」。
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -641,22 +679,27 @@ class ApiKey(TenantScoped):
 
 
 class Preference(TenantScoped):
-    """某个身份在某个租户里的个人偏好（语言、主题、界面密度……）。
+    """某个人在某个租户里的个人偏好（语言、主题、界面密度……）。
 
     为什么是**租户作用域**：仓库有条结构性不变量——除 `Tenant` 外所有表都要
     继承 `TenantScoped`，否则 ORM 的租户过滤管不到它
     （`tests/test_tenancy_orm.py` 会失败）。偏好在租户内也是个人数据：
     不同租户可以有各自的默认语言与主题。
 
-    注意 API Key 模式下 `owner_key` 就是**密钥 id**（一把密钥一个身份），
-    因此同一个人用两把密钥登录会看到两套偏好——这是当前身份模型的必然结果，
-    文档里写明了。
+    归属键是 `user_id`（`users.id`）而不是密钥 id：**同一个人用两把密钥登录
+    应该看到同一套偏好**。按密钥存会把「一个人」切成「几把钥匙」。
     """
 
     __tablename__ = "preferences"
 
-    # 与 Principal.key_id 对齐：API Key 模式下是密钥 id，OIDC 模式下是 oidc:<sub>
-    owner_key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    # tenant_id 是主键的一部分：同一个人在不同租户里是两条独立记录。
+    # 这里显式重写继承来的列，把 tenant_id 纳入 ORM 主键——
+    # 否则 ORM 会把 (user_id, key) 当成唯一标识，跨租户写入就会撞主键。
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), default=current_tenant, nullable=False, index=True, primary_key=True
+    )
+    # 归属到人（users.id），不是归属到某把密钥
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     key: Mapped[str] = mapped_column(String(120), primary_key=True)
     # 值的 JSON 文本。"null" 表示这个偏好被显式删除。
     value_json: Mapped[str] = mapped_column(Text, nullable=False, default="null")

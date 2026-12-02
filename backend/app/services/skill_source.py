@@ -95,9 +95,7 @@ class SkillCandidate:
 
 def _allow_private_hosts() -> bool:
     """是否允许内网地址（自托管场景显式放开）。"""
-    return bool(str(getattr(settings, "skill_source_allow_private_hosts", "") or "").strip()) or bool(
-        getattr(settings, "skill_source_allow_private_hosts", False)
-    )
+    return bool(getattr(settings, "skill_source_allow_private_hosts", False))
 
 
 def _is_forbidden_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -136,8 +134,8 @@ def _assert_public_url(url: str) -> None:
     for info in infos:
         try:
             ip = ipaddress.ip_address(info[4][0])
-        except ValueError:
-            raise SkillSourceError(f"域名解析出了非法地址：{host}")
+        except ValueError as exc:
+            raise SkillSourceError(f"域名解析出了非法地址：{host}") from exc
         if _is_forbidden_ip(ip):
             raise SkillSourceError(
                 f"拒绝访问内网地址（{host} → {ip}）。"
@@ -460,13 +458,13 @@ def collect_candidates(
     root = Path(workdir) if workdir is not None else Path(tempfile.mkdtemp(prefix="skill-source-"))
     root.mkdir(parents=True, exist_ok=True)
 
-    skillhub = raw.removeprefix("skillhub:").strip()
-    if skillhub.startswith("skillhub:"):
+    if raw.startswith("skillhub:"):
+        slug = raw.removeprefix("skillhub:").strip()
         from app.services.skill_package import find_hub_entry  # noqa: PLC0415 - 避免循环导入
 
-        entry = find_hub_entry(skillhub)
+        entry = find_hub_entry(slug)
         if entry is None:
-            raise SkillSourceError(f"市场里没有技能包 {skillhub}", status_code=404)
+            raise SkillSourceError(f"市场里没有技能包 {slug}", status_code=404)
         summary = _validate_tree(entry.package_dir)
         return [
             SkillCandidate(
@@ -489,16 +487,19 @@ def collect_candidates(
         checkout = root / "repo"
         _clone(repo_url, checkout, ref=ref)
         source_root = _select_subpath(checkout, subpath or github_subpath)
+        source_label = f"git:{repo_url}"
     elif raw.startswith("git+") or raw.endswith(".git"):
         checkout = root / "repo"
         _clone(raw.removeprefix("git+"), checkout)
         source_root = _select_subpath(checkout, subpath)
+        source_label = f"git:{raw.removeprefix('git+')}"
     else:
         if parsed.scheme in {"http", "https"}:
             _assert_public_url(raw)
         downloaded = root / "download.bin"
         _download(raw, downloaded)
         source_root = _select_subpath(_materialize_file(downloaded, root), subpath)
+        source_label = f"url:{raw}"
 
     candidates: list[SkillCandidate] = []
     slugs: set[str] = set()
@@ -515,7 +516,7 @@ def collect_candidates(
                 root=skill_root,
                 files=summary["files"],
                 bytes=summary["bytes"],
-                source=raw,
+                source=source_label,
             )
         )
     return candidates

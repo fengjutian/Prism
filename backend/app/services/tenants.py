@@ -83,6 +83,9 @@ def resolve_membership(db: Session, principal: Principal) -> Principal:
             # 平台超管标记必须原样带过去：membership 只覆盖**角色**，
             # 不该顺带丢掉「这是平台超管」这个身份属性——丢了管理员后台就进不去。
             platform_admin=principal.platform_admin,
+            # 同理带上 user_id：它标的是「这次请求代表哪个人」，
+            # 跟角色无关。丢了它，membership 生效后偏好就落到空 user 上。
+            user_id=principal.user_id,
         )
 
     if principal.auth_method == "oidc" and settings.oidc_require_membership:

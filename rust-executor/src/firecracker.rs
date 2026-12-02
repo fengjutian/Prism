@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::docker::{LogSinkRef, Outcome};
 use crate::hex;
-use crate::protocol::{decode_output, Job, NetworkPolicy, BINARY_OUTPUT_NOTICE};
+use crate::protocol::{Job, NetworkPolicy};
 
 /// `firecracker` 二进制路径；允许带参数（与 `AGENT_EXECUTOR_DOCKER_BIN` 同规则）。
 pub const ENV_BIN: &str = "AGENT_EXECUTOR_FC_BIN";
@@ -582,6 +582,7 @@ fn run_vm(
 #[cfg(unix)]
 mod unix {
     use super::*;
+    use crate::protocol::{decode_output, BINARY_OUTPUT_NOTICE};
     use std::io::{BufRead, Read, Write};
     use std::process::{Child, Command, Stdio};
     use std::time::Instant;

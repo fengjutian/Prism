@@ -522,6 +522,50 @@ def install_package(db: Session, entry: HubEntry) -> Skill:
     return skill
 
 
+def install_from_directory(db: Session, package_dir: Path, *, source_label: str) -> Skill:
+    """把一个**已经解好的技能目录**装进当前租户。
+
+    与 `install_package` 同一套解析、资源落盘与冲突校验，区别只在来源：
+    那个是市场条目，这个是外部来源（URL / git 仓库）解出来的目录。
+
+    `source_label` 决定 `Skill.package_source`：市场条目是 `hub:<id>`，
+    外部来源是 `url:<地址>` 或 `git:<地址>`——**不带 `hub:` 前缀**，
+    所以它们不会出现在「已安装技能包」列表里（那里只列市场装的包）。
+    """
+    tenant = current_tenant()
+    create = _parse_skill_md(package_dir)
+    resources = _resource_files(package_dir)
+
+    existing = db.scalar(select(Skill).where(Skill.name == create.name))
+    if existing is not None:
+        raise AppError(
+            ErrorCode.CONFLICT, f"技能 {create.name} 已存在", status_code=409
+        )
+
+    relative_dir = ""
+    if resources:
+        relative_dir = _prepare_resource_dir(tenant, create.name)
+        backend = get_storage_backend()
+        for relative, source in resources:
+            backend.write_from(f"{relative_dir}/{relative}", source)
+
+    skill = Skill(
+        name=create.name,
+        description=create.description,
+        instructions=create.instructions,
+        enabled=True,
+        package_source=source_label,
+        package_dir=relative_dir,
+    )
+    db.add(skill)
+    db.flush()
+    logger.info(
+        "已安装外部技能",
+        extra={"fields": {"skill": create.name, "source": source_label, "tenant": tenant}},
+    )
+    return skill
+
+
 def _prepare_resource_dir(tenant_id: str, skill_name: str) -> str:
     """准备资源目录，返回相对 artifact 根的路径。
 

@@ -165,14 +165,17 @@ class WebDavStorageBackend:
         if not relative_prefix:
             # 空前缀等于「删掉整个远端根」——永远不做（与本地实现一致）。
             return
-        keys = self.list_keys(relative_prefix)
         with self._client() as client:
+            keys: list[str] = []
+            is_collection = self._collect(client, relative_prefix, keys, set())
             for key in keys:
                 response = client.delete(self._object_url(key))
                 self._check(response, op="DELETE", key=key, ok=_DELETE_OK)
             # 前缀本身是目录时也一并删掉，让远端布局与本地实现一样干净。
-            response = client.delete(self._collection_url(relative_prefix))
-            self._check(response, op="DELETE", key=relative_prefix, ok=_DELETE_OK)
+            # 前缀是文件时不动它——本地实现对文件前缀也是空操作。
+            if is_collection:
+                response = client.delete(self._collection_url(relative_prefix))
+                self._check(response, op="DELETE", key=relative_prefix, ok=_DELETE_OK)
 
     # ---- 宿主机出口 ----
 
@@ -249,14 +252,14 @@ class WebDavStorageBackend:
         relative_dir: str,
         keys: list[str],
         visited: set[str],
-    ) -> None:
-        """递归收集一个目录下的所有 key。
+    ) -> bool:
+        """递归收集一个目录下的所有 key，返回这个前缀**本身是不是目录**。
 
         用 `Depth: 1` 逐层下钻，而不是 `Depth: infinity`——很多服务器直接拒绝
         无限深度的 PROPFIND，而且它一次要遍历整棵树，代价不可控。
         """
         if relative_dir in visited:
-            return
+            return False
         visited.add(relative_dir)
         url = self._collection_url(relative_dir) if relative_dir else self._base_url
         try:
@@ -274,17 +277,23 @@ class WebDavStorageBackend:
             ) from exc
         if response.status_code == 404:
             # 前缀不存在：与本地实现一样，返回空列表而不是报错。
-            return
+            return False
         self._check(response, op="PROPFIND", key=relative_dir, ok={200, 207})
-        for href, is_collection in _parse_multistatus(response.text):
+        is_collection = False
+        for href, entry_is_collection in _parse_multistatus(response.text):
             key = self._relative_key(href)
-            if key is None or key == relative_dir:
-                # 不是本目录下的东西，或者是目录自己。
+            if key is None:
+                # 不是本目录下的东西。
                 continue
-            if is_collection:
+            if key == relative_dir:
+                # 就是这个前缀自己：记下它是目录还是文件。
+                is_collection = entry_is_collection
+                continue
+            if entry_is_collection:
                 self._collect(client, key, keys, visited)
             else:
                 keys.append(key)
+        return is_collection
 
     def _relative_key(self, href: str) -> str | None:
         """把 `PROPFIND` 返回的 href 换算成相对存储根的 key。"""

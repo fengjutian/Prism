@@ -30,6 +30,7 @@ use crate::firecracker::{
     GuestFile, GuestFrame, GuestRequest, GUEST_SCHEMA_VERSION, MAX_ARTIFACT_WIRE_BYTES,
 };
 use crate::hex;
+use crate::protocol::decode_output;
 
 const AF_VSOCK: c_int = 40;
 const SOCK_STREAM: c_int = 1;
@@ -225,9 +226,21 @@ where
                 Ok(_) => {}
                 Err(_) => break,
             }
-            let text = String::from_utf8_lossy(&buffer)
-                .trim_end_matches(['\n', '\r'])
-                .to_string();
+            // 严格解码，不做有损转换：有损解码会把二进制变成 U+FFFD 乱码，
+            // 宿主再判也就判不出「这是二进制」了。
+            let decoded = decode_output(&buffer);
+            if decoded.binary {
+                // 原始字节原样传回宿主（十六进制），由宿主统一判定并落盘。
+                send(
+                    &writer,
+                    &GuestFrame::LogBytes {
+                        stream: stream.to_string(),
+                        data_hex: hex::encode(&buffer),
+                    },
+                );
+                continue;
+            }
+            let text = decoded.text.trim_end_matches(['\n', '\r']);
             if text.is_empty() {
                 continue;
             }
@@ -235,7 +248,7 @@ where
                 &writer,
                 &GuestFrame::Log {
                     stream: stream.to_string(),
-                    text,
+                    text: text.to_string(),
                 },
             );
         }

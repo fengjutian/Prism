@@ -1,7 +1,7 @@
 """个人偏好接口：读写**当前身份自己**的界面设置。
 
-三个端点的身份一律取 `Principal.key_id`（API Key 模式下是密钥 id，
-OIDC 模式下是 `oidc:<sub>`），用户看不到也改不到别人的偏好。
+三个端点的身份一律取 `Principal.user_id`（`users.id`，标的是**人**而不是凭据），
+因此同一个人用两把密钥登录看到的是同一套偏好，用户也看不到、改不到别人的偏好。
 
 `write:preferences` 所有角色都有（viewer/developer/admin）：它只影响本人界面，
 不触碰任何共享数据，因此不构成提权路径。
@@ -37,7 +37,7 @@ def read_preferences(
 ):
     """读当前身份的偏好。"""
     return PreferenceRead(
-        preferences=PreferenceService(db).get_all(principal.key_id),
+        preferences=PreferenceService(db).get_all(principal.user_id),
     )
 
 
@@ -52,7 +52,7 @@ def write_preferences(
     返回写入后的**完整**偏好表，调用方不必再读一次。
     """
     return PreferenceRead(
-        preferences=PreferenceService(db).merge(principal.key_id, payload.preferences),
+        preferences=PreferenceService(db).merge(principal.user_id, payload.preferences),
     )
 
 
@@ -64,5 +64,5 @@ def delete_preference(
 ):
     """删除一个偏好，返回剩余的完整偏好表。删除不存在的键也算成功（幂等）。"""
     service = PreferenceService(db)
-    service.delete(principal.key_id, key)
-    return PreferenceRead(preferences=service.get_all(principal.key_id))
+    service.delete(principal.user_id, key)
+    return PreferenceRead(preferences=service.get_all(principal.user_id))

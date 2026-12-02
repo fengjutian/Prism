@@ -36,6 +36,7 @@ from app.models.entities import (
 )
 from app.schemas.dto import (
     AgentToolRead,
+    ArtifactPreviewRead,
     AuditLogRead,
     AuditVerifyResult,
     ErrorEnvelope,
@@ -52,6 +53,7 @@ from app.schemas.dto import (
     ToolRead,
     ToolUpdate,
 )
+from app.services import doc_edit
 from app.services.artifacts import MAX_INPUTS, safe_input_target, stored_path
 from app.services.audit import AuditService, prefix_condition
 from app.services.audit_chain import verify_chain
@@ -756,6 +758,62 @@ def download_artifact(
         path,
         media_type="application/octet-stream",
         filename=Path(artifact.path).name,
+    )
+
+
+@router.get(
+    "/artifacts/{artifact_id}/preview",
+    response_model=ArtifactPreviewRead,
+    responses={404: {"model": ErrorEnvelope, "description": "产物不存在"}},
+)
+def preview_artifact(
+    artifact_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """把产物转成 Markdown，给界面做在线预览。
+
+    当前只支持 Word（.docx）。服务端没装 python-docx 时返回 422 而不是 500——
+    「装个依赖就好了」不该以崩溃的形式出现。
+    """
+    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    path = stored_path(artifact)
+    if path is None:
+        raise AppError(
+            ErrorCode.ARTIFACT_NOT_FOUND,
+            "产物文件不存在或已被清理",
+            status_code=404,
+        )
+    filename = Path(artifact.path).name
+    if not doc_edit.is_previewable(filename):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"暂不支持预览 {filename}（目前支持 Word 文档 .docx）",
+            status_code=422,
+        )
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise AppError(
+            ErrorCode.ARTIFACT_NOT_FOUND, "产物文件读不出来", status_code=404
+        ) from exc
+    try:
+        markdown = doc_edit.preview_markdown(data, filename)
+    except doc_edit.DocConversionError as exc:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, f"文档转换失败：{exc}", status_code=422
+        ) from exc
+    if markdown is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "服务端缺少 python-docx，无法预览 Word 文档",
+            status_code=422,
+        )
+    return ArtifactPreviewRead(
+        artifact_id=artifact.id,
+        filename=filename,
+        format=Path(filename).suffix.lstrip(".").lower(),
+        markdown=markdown,
     )
 
 
