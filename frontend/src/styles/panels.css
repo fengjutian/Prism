@@ -189,6 +189,11 @@
 .workspace-page-split>*{min-width:0}
 .workspace-page .ant-card{min-width:0}
 .workspace-page .ant-card-head-title{font-weight:650}
+.agent-identity { display:flex; align-items:center; gap:12px; }
+.agent-identity .agent-identity-avatar {
+ flex:none; background:var(--accent-soft); color:var(--accent); font-weight:650;
+}
+.agent-identity-text { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
 
 .workspace-main{background:var(--subtle)}
 .workspace-page .ant-card,

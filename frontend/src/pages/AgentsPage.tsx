@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Alert, Button, Card, Empty, Space, Table, Tag, Typography} from "antd";
+import {Alert, Avatar, Button, Card, Empty, Space, Table, Tag, Typography} from "antd";
 import type {TableColumnsType} from "antd";
 import {PlusOutlined} from "@ant-design/icons";
 import {usePreferences} from "../preferences/Preferences";
@@ -10,6 +10,13 @@ import {AgentEditor} from "../features/agents/AgentEditor";
 import {AgentTemplatePicker} from "../features/agents/AgentTemplatePicker";
 import {PersonaPicker} from "../features/agents/PersonaPicker";
 import type {Agent} from "../types";
+import {api} from "../api";
+
+const sampleAgents = [
+  {name:"写作助手",description:"起草、润色和整理文档。",system_prompt:"帮助用户起草、润色和整理文档。保留原意，并标明需要用户确认的事实。"},
+  {name:"代码审阅助手",description:"审阅代码变更，指出缺陷和测试缺口。",system_prompt:"审阅用户提供的代码，优先指出可验证的缺陷、边界条件和测试缺口。"},
+  {name:"会议纪要助手",description:"提炼会议决策和待办事项。",system_prompt:"根据用户提供的会议记录整理决策与待办。缺失的负责人和截止日期标记为待确认。"},
+];
 
 export function AgentsPage() {
   const {t}=usePreferences();
@@ -23,14 +30,48 @@ export function AgentsPage() {
   const [open,setOpen]=useState(false);
   const [templateOpen,setTemplateOpen]=useState(false);
   const [personaOpen,setPersonaOpen]=useState(false);
+  const [addingSamples,setAddingSamples]=useState(false);
 
   const canWrite=me?.permissions.includes("write:agents") ?? false;
 
+  async function addSamples() {
+    if (!canWrite || addingSamples) return;
+    setAddingSamples(true);
+    try {
+      const names=new Set<string>();
+      for (let offset=0;;) {
+        const page=await api.agents(offset,100);
+        for (const agent of page.items) names.add(agent.name);
+        offset+=page.items.length;
+        if (!page.items.length || offset>=page.total) break;
+      }
+      let hasActiveAgent=Boolean(useWorkspace.getState().activeAgentId);
+      for (const sample of sampleAgents) {
+        if (names.has(sample.name)) continue;
+        const agent=await api.createAgent({...sample,model:"gpt-4o-mini"});
+        upsert(agent);
+        if (!hasActiveAgent) {
+          setActive(agent.id);
+          hasActiveAgent=true;
+        }
+      }
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setAddingSamples(false);
+    }
+  }
+
   const columns:TableColumnsType<Agent>=[
     {title:t("名称"),dataIndex:"name",key:"name",
-      render:(value:string,agent)=><div className="skill-cell">
-        <Typography.Text strong>{value}</Typography.Text>
-        {agent.description&&<Typography.Text type="secondary">{agent.description}</Typography.Text>}
+      render:(value:string,agent)=><div className="agent-identity">
+        <Avatar shape="square" size={38} className="agent-identity-avatar" aria-hidden="true">
+          {Array.from(value.trim())[0]?.toUpperCase() ?? "A"}
+        </Avatar>
+        <div className="agent-identity-text">
+          <Typography.Text strong>{value}</Typography.Text>
+          {agent.description&&<Typography.Text type="secondary">{agent.description}</Typography.Text>}
+        </div>
       </div>},
     {title:t("模型"),dataIndex:"model",key:"model",width:180,
       render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
@@ -52,6 +93,8 @@ export function AgentsPage() {
   return <div className="workspace-page">
     <Card size="small" title={t("Agent 管理")}
       extra={<Space>
+        <Button disabled={!canWrite||loading||sampleAgents.every((sample)=>agents.some((agent)=>agent.name===sample.name))}
+          loading={addingSamples} onClick={()=>void addSamples()}>{t("添加示例 Agent")}</Button>
         <Button disabled={!canWrite}
           onClick={()=>{ setTemplateOpen(true); }}>{t("从模板创建")}</Button>
         <Button disabled={!canWrite}

@@ -74,6 +74,7 @@ export const english = new Map<string,string>([
   ["能力","Capabilities"],
   ["图片输入","Image input"],
   ["Agent 管理","Agents"],
+  ["添加示例 Agent","Add sample agents"],
   ["编辑 Agent","Edit agent"],
   ["选择模型或直接输入","Pick a model or type one"],
   ["从服务加载模型列表","Load models from the gateway"],
