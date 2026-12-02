@@ -736,12 +736,14 @@ curl -H "Authorization: Bearer $API_KEY" localhost:8000/api/v1/audit-logs/verify
 
 ### 边界：这是「防篡改」不是「防重写」
 
-- **删除尾部记录检测不到**——剩下的链本身仍然自洽（`checked` 会变小，但 `valid` 仍为 true）。
+- **未锚定时删除尾部记录检测不到**——剩下的链本身仍然自洽。
 - 拥有数据库完整写权限的人可以重算整条链，让它重新自洽。
 
-真正的防篡改需要**外部锚定**：定期把链头（最新 `entry_hash`）写入不可变介质
-（WORM 存储、对象锁、外部透明日志），或者把链头随日志导出到独立系统。
-当前实现只能保证"局部改动一定会被发现"。
+外部锚定已实现：`AUDIT_ANCHOR_ENABLED=true` 时定期把链头 `(seq, entry_hash)`
+写入 `audit_anchors`，并可选追加到文件（`AUDIT_ANCHOR_BACKEND=file`）或外部
+透明日志（`http`）。校验端点会额外检查「当前最大 seq 是否小于已锚定 seq」，
+从而发现锚点之后的尾部删除。要真正不可变，仍需把文件指到 WORM/对象锁介质。
+见 [docs/features/audit-anchoring.md](docs/features/audit-anchoring.md)。
 
 ## 计费与成本（V0.4）
 

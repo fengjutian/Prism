@@ -291,6 +291,7 @@
 | 平台 | 团队协作 / 插件协议 / AI 网关 / 工作流 DSL | ✅ 完成 |
 | 生态 | 插件市场与 UI 渲染宿主 / 技能包与 SkillHub / 扫描件 OCR | ✅ 完成 |
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
+| 安全 | 资源级授权 ABAC（[abac.md](abac.md)）/ 按工具调用配额（[tool-call-quota.md](tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](audit-anchoring.md)） | ✅ 完成 |
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
 
 **下一步候选**（按依赖成本排序）：
@@ -298,4 +299,4 @@
 1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
 2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
 3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
-4. ABAC（V0.4 只做了 RBAC）、工作流拖拽画布（触发条件见 [workflow-dsl.md](workflow-dsl.md) §7）
+4. 工作流拖拽画布（触发条件见 [workflow-dsl.md](workflow-dsl.md) §7）

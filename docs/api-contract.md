@@ -41,6 +41,23 @@ Authorization: Bearer oak_xxxxxxxx
 没有成员的 OIDC 用户一律 403。为不存在的租户签发密钥返回 404；
 租户 `status=disabled` 后该租户的所有请求 403。
 
+### 资源级授权（ABAC）
+
+- `GET /abac/rules`：规则列表（`read`）。
+- `POST /abac/rules`：建规则（`write:policy`），body
+  `{name, effect: allow|deny, resource_type: agent|knowledge_base|*, action: read|write|*,
+  subject_roles?, subject_user_ids?, match?, priority?, enabled?}`。重名 409。
+- `PATCH /abac/rules/{id}`：改规则（`write:policy`）。
+- `DELETE /abac/rules/{id}`：删规则（`write:policy`），204。
+- `POST /abac/check`：`{action, resource_type, resource_id}` → 
+  `{allowed, reason, enforced, rule}`，用于排障，不写审计。
+
+规则只为某个 `(resource_type, action)` 配置后，该类型才进入 ABAC 管辖：
+有规则时默认拒绝，`deny` 优先于 `allow`；没有规则时完全沿用 RBAC。
+`match` 支持 `id` / `name` / `owner_id` / `labels.<key>`，值可以是
+`$subject.user_id` / `$subject.key_id` / `$subject.role`。详见
+[features/abac.md](features/abac.md)。
+
 ### 知识库
 
 - `POST /knowledge-bases`：建库，body `{ name, description? }`。
@@ -149,6 +166,15 @@ Authorization: Bearer oak_xxxxxxxx
   limit_tokens, limit_runs?}`。同一个 `(scope_type, scope_id, window_kind)` 只有一条，
   重复提交是覆盖。201。
 - `DELETE /gateway/quota/limits/{id}`：删掉一条上限（回到「不限」）。204。
+- `GET /gateway/tool-quota/limits`：本租户的工具调用次数上限清单。
+- `POST /gateway/tool-quota/limits`：创建或覆盖一条工具配额，
+  body `{scope_type, scope_id, tool_name: "*"|具体名, window_kind, limit_calls, enabled?}`。
+  唯一键是 `(scope_type, scope_id, tool_name, window_kind)`，重复提交是覆盖。201。
+- `DELETE /gateway/tool-quota/limits/{id}`：删掉一条上限。204。
+- `GET /gateway/tool-quota?tool_name=`：当前调用方在某个工具上的各窗口用量。
+
+工具配额超限表现为一次 `denied` 决策（`error_code=quota_exceeded`），
+不是 HTTP 错误——与策略拒绝同一种语义，Agent Loop 会把原因回灌给模型。
 
 ### 长期记忆
 
@@ -744,8 +770,14 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   搜 `%` 不会变成"匹配所有"。分页参数 `limit` / `offset`，`total` 如实上报。
 - `GET /audit-logs/actions`：本租户已出现过的审计动作清单（去重、排序）。
   由实际数据生成，不是硬编码的常量表。
-- `GET /audit-logs/verify`：校验当前租户的审计哈希链，返回
-  `{ valid, checked, legacy, broken_at, reason }`。
+- `GET /audit-logs/verify`：校验当前租户的审计哈希链**与外部锚点**，返回
+  `{ valid, checked, legacy, broken_at, reason, anchored_seq, anchor_count,
+  anchors_valid, anchor_broken_at, anchors_pending }`。
+  `anchors_valid=false` 表示锚点链断裂、锚定目标被删/改，或当前链头回退到
+  已锚定 seq 之前（尾部删除）。
+- `POST /audit-logs/anchor`：立即锚定当前链头（`write:policy`）。锚定本身会写
+  一条 `audit.anchor`，链头随之前进；返回锚点记录。201。
+- `GET /audit-logs/anchors?limit=`：最近的锚点记录，新的在前。
 - 审计事件里包含 `tool.register` / `tool.update` / `policy.create` / `tool.invoke` /
   `tool.execute.failed` / `skill.*` / `apikey.*` / `tenant.*` / `membership.*` /
   `agent.create` / `agent.update` / `agent.delete` / `agent.version.*` /
@@ -759,7 +791,9 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 审计日志是只追加的：没有更新/删除接口，ORM 层也会拒绝 UPDATE/DELETE。
 `legacy` 是引入哈希链之前写入的行数（未链接，不影响结论）。
-注意：删除尾部记录无法被检测（剩余链仍自洽），详见 security.md。
+配置了外部锚定后，删除「已锚定」的记录会被 `anchors_valid=false` 检出；
+锚点之后的未锚定尾部仍不在保护范围内（见 security.md 与
+[features/audit-anchoring.md](features/audit-anchoring.md)）。
 
 ### Agent Loop 中的工具调用
 
@@ -1134,4 +1168,5 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 ## 后续版本
 
-后续增加幂等键、任务取消、人工审批与按工具调用配额。
+后续增加幂等键、任务取消；人工审批与按工具调用配额已落地
+（[hitl.md](features/hitl.md)、[tool-call-quota.md](features/tool-call-quota.md)）。

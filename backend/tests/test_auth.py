@@ -241,8 +241,14 @@ def _route_requires_auth(route) -> bool:
 def test_every_api_route_requires_authentication():
     from fastapi.routing import APIRoute
 
-    # 登录/登出天然不能要求已登录；除此之外所有 /api/v1 路由都必须鉴权。
-    public = {"/api/v1/auth/password/login", "/api/v1/auth/password/logout"}
+    # 登录/登出天然不能要求已登录；渠道 webhook 靠平台签名自证身份，
+    # 也不走 API Key（见 services/channels/webhook.py）。除此之外所有
+    # /api/v1 路由都必须鉴权。
+    public = {
+        "/api/v1/auth/password/login",
+        "/api/v1/auth/password/logout",
+        "/api/v1/channels/{channel_id}/webhook",
+    }
 
     unprotected = [
         (route.path, sorted(route.methods))
