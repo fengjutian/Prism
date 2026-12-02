@@ -322,10 +322,15 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 **不做什么**（明确防止范围膨胀）
 
 1. **不做 OpenAI 兼容的入站代理**（把平台当 `/v1` 网关给外部客户端用）。那是另一套鉴权与计费模型，与"平台内 Agent 调用模型"是不同产品；要做单独立项。
-2. **不做语义缓存**：命中率低、失效语义复杂，收益远小于上面三件事。
-3. **不做 prompt 防火墙 / 内容审核网关**：属于安全域，与配额/路由混在一起会让两层都不可测。
+2. **本版不做语义缓存**：命中率低、失效语义复杂，收益远小于上面三件事。
+   **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §8**；落地时是独立的
+   `semantic_cache` 模块，不塞进路由/配额链路。
+3. **本版不做 prompt 防火墙 / 内容审核网关**：属于安全域，与配额/路由混在一起会让两层都不可测。
+   **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §9**；作为独立的
+   guardrail 层接在 `agent_runtime` 的请求前/响应后。
 4. **不把密钥搬进数据库**：与 MCP 的既有立场一致；没有 `write:*` 能写凭据的 API。
-5. **不做金额**：等价格表（`docs/features/README.md` 的 B5 待办）；token 口径是它的前置，先把口径做准。
+5. **金额口径已落地**（价格表 + `RunCost` + 覆盖率，见
+   [cost-accounting.md](cost-accounting.md)）；不在网关里做预算/告警。
 6. **不做精确 tokenizer**：引入 tiktoken 会绑死模型系列，且与"预估只用于准入"的设计不符。
 7. **不改既有 provider 的协议语义**：重试、熔断、配额全在网关层，provider 仍然
    "一次请求、不重试、不计额度"。唯一动到 provider 的是**把上游状态码与 `Retry-After`

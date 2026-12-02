@@ -70,6 +70,7 @@
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |
 | 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](binary-guard.md) | 见文档 §6 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
+| 已立项待开发清单（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（未动工） | [planned-backlog.md](planned-backlog.md) | — |
 
 ## 已实现能力（本仓）
 
@@ -153,6 +154,14 @@
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](team-collaboration.md)） |
 | V1.0 | SDK / CLI（✅ [sdk-cli.md](sdk-cli.md)）、Webhook（✅ 平台无关层 [webhook-channel.md](webhook-channel.md)）、私有化部署 | 无 | 部分完成：SDK / CLI 与 webhook 已实现；私有化部署未做（仓库无 Helm / 私有化部署脚本，`docker-compose.yml` 只有 backend + frontend 两个开发态服务） |
+| V1.1 | 审批超时自动拒绝 / 多级审批 | 无 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) §1–2 |
+| V1.1 | 专家头像 | 存储后端（已有） | 📋 已立项，见 §3 |
+| V1.1 | 表达式能力增强 + 沙箱脚本节点 | 隔离执行器（已有） | 📋 已立项，见 §4 |
+| V1.2 | 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载） | 技能包与插件市场（已有）+ 签名体系 | 📋 已立项，见 §5 |
+| V1.2 | 通用流程引擎（HTTP / script / form / delay / subflow） | #4 + 工作流 DSL | 📋 已立项，见 §6 |
+| V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
+| V1.2 | 语义缓存 | embedding 能力 | 📋 已立项，见 §8 |
+| V1.2 | Prompt 防火墙 / 内容审核 | 可插拔分类器 | 📋 已立项，见 §9 |
 
 完整差距清单见 [octop-feature-inventory.md](octop-feature-inventory.md)。
 

@@ -276,7 +276,9 @@
   已实测：Octop 全仓 0 处组织隔离字段、0 处 ORM 级租户过滤，见 §0.2）
 - 26 个娱乐型内置插件（天气/番剧/tetris/表情包/吃啥）——那是产品内容，不是平台能力
 - 专家市场（11 文件 / 11,409 行）——本质是内容运营体系，不是架构。
-  注意区分：`subagents/library/` 那 271 个角色**我们已经搬了**，搬不动的只是市场发布这层机制
+  注意区分：`subagents/library/` 那 271 个角色**我们已经搬了**。
+  市场发布机制已另行立项（V1.2），但做的是「签名包 + 安装记录」的最小集合，
+  不照搬 Octop 的 11 个文件，见 [planned-backlog.md](planned-backlog.md) §5
 - 它的容器执行是按需安装 `opensandbox` SDK 的薄适配层，不是自研隔离后端
 
 ## 17. 批次状态
@@ -293,6 +295,8 @@
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
 | 安全 | 资源级授权 ABAC（[abac.md](abac.md)）/ 按工具调用配额（[tool-call-quota.md](tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](audit-anchoring.md)） | ✅ 完成 |
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
+| 计划 V1.1 | 审批超时 / 多级审批、专家头像、表达式增强 + 沙箱脚本节点 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
+| 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
 
 **下一步候选**（按依赖成本排序）：
 
@@ -300,3 +304,6 @@
 2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
 3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
 4. 工作流拖拽画布（触发条件见 [workflow-dsl.md](workflow-dsl.md) §7）
+5. 已立项的九项（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
+   impersonation、语义缓存、Prompt 防火墙），排序与设计见
+   [planned-backlog.md](planned-backlog.md)

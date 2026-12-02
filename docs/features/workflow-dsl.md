@@ -187,17 +187,21 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 `list_workflow_executions` / `approve_workflow_execution`（见
 [sdk-cli.md](sdk-cli.md)）。
 
-## 7. 边界（明确不做）
+## 7. 边界（本版明确不做；#2/#5 已立项）
 
 1. **不做拖拽画布。** 触发条件：出现非开发者要自己编排，或单流程节点数常态超过 10 个，
    或需要对外演示。届时先做只读图（已就绪），再谈可编辑。
-2. **不做通用流程引擎。** 节点只能调 Agent 和工具，不做 HTTP 节点、脚本节点、人工填表。
+2. **本版不做通用流程引擎。** 节点只能调 Agent 和工具，不做 HTTP 节点、脚本节点、人工填表。
+   **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §6**：节点可插拔，
+   新增 `http` / `script` / `form` / `delay` / `subflow`，仍保留确定性重放与 checkpoint。
 3. **不做分布式调度。** 单进程 + DB checkpoint 已覆盖「重启续跑」；Temporal 适配层复用
    同一个 `advance()`，属于部署选项而不是新语义。
-4. **不引入新抽象层。** 没有「引擎」「运行时」「节点插件」。六个节点、一个 executor、
-   一个分发表。
-5. **表达式不做图灵完备。** 只允许比较、布尔与四则运算；不放行函数调用与属性访问，
-   否则工作流变成脚本，审计与重试都无从谈起。
+4. **不引入新抽象层。** 本版没有「引擎」「运行时」「节点插件」；六个节点、一个 executor、
+   一个分发表。通用引擎立项后会先抽 `NodeExecutor` 协议再扩节点。
+5. **本版表达式不做图灵完备。** 只允许比较、布尔与四则运算；不放行函数调用与属性访问。
+   **已立项为 V1.1，见 [planned-backlog.md](planned-backlog.md) §4**：先扩成
+   「可判定、必定停机」的表达式（字符串/集合/三元），真正的图灵完备走**隔离执行器里的
+   脚本节点**（超时 + 资源上限 + 默认审批），不在后端进程内 `eval`。
 
 ## 8. 验收（`backend/tests/test_workflow_dsl.py` 36 条 + `test_sdk_cli.py` 里 9 条工作流用例）
 

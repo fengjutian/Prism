@@ -92,8 +92,11 @@ select(Membership).where(...).execution_options(**{INCLUDE_ALL_TENANTS: True})
 
 **不做什么：**
 
-- **不给超管「以某个租户的身份登录」的能力**（impersonation）。那需要一套完整的「以他人身份操作」的审计语义，本批次不做。
-- **不提供跨租户的操作**（比如「把这把密钥从 A 租户迁到 B 租户」）。跨租户读可以，跨租户写是另一回事。
+- **本版不给超管「以某个租户的身份登录」**（impersonation）。它需要一套完整的
+  「以他人身份操作」的审计语义（限时、只读/读写、双主体审计、UI 横幅）；
+  **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §7**。
+- **不提供其它跨租户写操作**（比如「把这把密钥从 A 租户迁到 B 租户」）。跨租户读可以，
+  跨租户写是另一回事；impersonation 立的是「显式、限时、可审计」的例外，不是通用能力。
 - **不改租户的名字与 id**。`PATCH /admin/tenants/{id}` 的 body 里只有 `status` 一个字段：能停用，但不该顺手改名。
 - **不提供用户管理**。仓库里**没有独立的用户表**——「用户」= 请求时的 `Principal`（API Key 模式下 `key_id` 是密钥 id，OIDC 模式下是 `oidc:<sub>`）。成员管理仍然是通过 `Membership`（subject → 角色）完成的。
 

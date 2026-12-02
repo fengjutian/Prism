@@ -146,3 +146,24 @@ Chatscope，JSON 编辑继续使用 Monaco。
   [features/binary-guard.md](features/binary-guard.md)
 - ✅ **Agent 模板目录**：271 个内置角色定义（agency-agents，MIT）+ 目录浏览 +
   按模板一键创建 Agent，见 [features/agent-templates.md](features/agent-templates.md)
+
+## V1.1 / V1.2 已立项（计划，未动工）
+
+以下能力此前列为「明确不做」，现按产品决定转为「要做」。目标、设计取舍与验收口径
+统一写在 [features/planned-backlog.md](features/planned-backlog.md)，实现前先以该文为准。
+
+- **V1.1**
+  - 审批超时自动拒绝（待审批 TTL + 后台回收）
+  - 多级审批（串行审批链，全部通过才执行）
+  - 专家头像（PNG/JPEG/WebP，存储后端 + 无头像回退 emoji）
+  - 表达式能力增强 + 沙箱脚本节点（进程内保持可判定；图灵完备的脚本关进隔离执行器）
+- **V1.2**
+  - 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载，包内无可执行代码）
+  - 通用流程引擎（HTTP / script / form / delay / subflow 节点，保留确定性重放）
+  - 跨租户 impersonation（限时、只读/读写、全程审计、UI 横幅）
+  - 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值）
+  - Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器）
+
+统一约束：默认关闭、先审计后生效、租户隔离不例外、迁移可回滚。
+完成一项时更新 [features/planned-backlog.md](features/planned-backlog.md) 的状态与
+对应功能文档的「明确不做」段落。

@@ -137,13 +137,16 @@ experts/library/ops-engineer/
 我们此前写的「不做市场发布 / 不做默认 Agent」，理由是「依赖 Octop 的 workspace 抽象与用户体系，搬不动」。
 **这个理由只对「发布到市场」成立，对「专家包」不成立。** 逐条看：
 
+> 2026-12 产品决定：「专家头像」与「市场发布」转为要做，已分别立项为 V1.1 / V1.2，
+> 见 [planned-backlog.md](planned-backlog.md) §3、§5。下表保留当时的判断作为背景。
+
 | Octop 机制 | 我们的现状 | 能不能做 | 结论 |
 |---|---|---|---|
 | manifest 元数据（双语 label / welcome / icon / color） | 模板头有 name / description / color / emoji，**无 welcome_message / quick_prompts / task_examples** | 能：模板库加一个同级的 manifest.json，读取逻辑十几行 | **值得做**——quick_prompts 是聊天页直接能用的东西 |
 | 捆绑技能 `skills/` | 已有技能包机制（`skill_package.py`，整包 zip 安装） | 能：模板自带技能清单，创建时一并装 | **值得做**——用户挑一个「运维专家」却要自己找技能，体验是断的 |
 | 捆绑子代理 `agents/` | `spawn_subagent` 派的是已存在的 Agent | 能：模板声明子代理，创建时一起建 | 可做，但要看子代理创建是否值得暴露给用户 |
-| 头像 `avatar.py` | 只有 emoji | 能：emoji 已够用 | **不做**——收益低 |
-| 发布到市场 `publish.py` | 已有技能包市场 + 插件市场 | 能，但依赖 workspace 抽象 | **暂不做**——理由成立，缺的是「工作区」这个抽象本身 |
+| 头像 `avatar.py` | 只有 emoji | 能：复用存储后端与魔数校验 | **已立项**（V1.1，见计划清单 §3） |
+| 发布到市场 `publish.py` | 已有技能包市场 + 插件市场 | 能：包格式 + 签名 + 安装记录 | **已立项**（V1.2，见计划清单 §5） |
 | 默认 Agent `default_agent.py` | 无 | 能：新建用户自动建一个 Agent | **可选**——和「新建 Agent 默认模型」是一类需求 |
 
 **优先级建议**：`quick_prompts` + `welcome_message`（改模板库格式 + 聊天页渲染）
@@ -227,12 +230,12 @@ Octop 的子代理是工作区里的 `agents/*.md`，运行时现找。我们把
 所以真截断时必须在响应里说明（`truncated: true` + `system_prompt_max_chars`），
 不能悄悄丢内容。
 
-## 边界（不做什么）
+## 边界（本版不做什么）
 
-- **不做市场发布**。模板是随代码发布的内容，不是租户之间流通的商品。
-  Octop 的「专家发布到市场」那一套依赖它的 workspace 抽象、用户体系与远端 portal，
-  搬不动，也没有必要。
-- **不做专家头像**。emoji 已经够用，头像那层收益低。
+- **市场发布**：本版模板随代码发布，不在租户之间流通；已立项为 V1.2，
+  见 [planned-backlog.md](planned-backlog.md) §5（打包 / 签名 / 安装 / 升级）。
+- **专家头像**：本版 emoji 已够用；已立项为 V1.1，见
+  [planned-backlog.md](planned-backlog.md) §3（PNG/JPEG/WebP + emoji 回退）。
 - **不承诺内容质量**。这些角色定义来自社区，描述与正文没有经过我们的审校；
   用之前自己看一眼。
 - **不改上游正文**。要改就改本仓库里的副本（上游更新时再同步），
