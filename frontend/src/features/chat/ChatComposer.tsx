@@ -1,8 +1,8 @@
 import {useId,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
-import {Button, Input, Tooltip} from "antd";
+import {MessageInput} from "@chatscope/chat-ui-kit-react";
+import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {ArrowUp} from "lucide-react";
-import type {TextAreaRef} from "antd/es/input/TextArea";
 import {usePreferences} from "../../preferences/Preferences";
 import {matchSlashCommand,suggestSlashCommands} from "./slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
@@ -20,7 +20,7 @@ interface Props {
 export function ChatComposer({input,busy,supportsImages,setInput,send,addConversation}:Props) {
   const {t}=usePreferences();
   const menuId=useId();
-  const textarea=useRef<TextAreaRef>(null);
+  const inputArea=useRef<HTMLDivElement>(null);
   const [menuOpen,setMenuOpen]=useState(false);
   const [selection,setSelection]=useState<number|null>(null);
   const [help,setHelp]=useState(false);
@@ -42,7 +42,7 @@ export function ChatComposer({input,busy,supportsImages,setInput,send,addConvers
       return;
     }
     setInput("");
-    textarea.current?.focus();
+    inputArea.current?.querySelector<HTMLElement>("[contenteditable]")?.focus();
     setHelp(command.name==="/help");
     if(command.name==="/new") {
       setCreating(true);
@@ -51,7 +51,7 @@ export function ChatComposer({input,busy,supportsImages,setInput,send,addConvers
     }
   }
 
-  function handleKey(event:KeyboardEvent<HTMLTextAreaElement>) {
+  function handleKey(event:KeyboardEvent<HTMLDivElement>) {
     if(event.nativeEvent.isComposing) return;
     if(event.key==="Escape") {
       setMenuOpen(false);
@@ -84,17 +84,18 @@ export function ChatComposer({input,busy,supportsImages,setInput,send,addConvers
           </button>
         </li>)}</ul>
     </section>}
-    <Input.TextArea ref={textarea} aria-label={t("消息")} value={input}
-      aria-controls={help||suggestions.length ? menuId : undefined}
-      placeholder={t("描述你希望 Agent 完成的任务…")}
-      autoSize={{minRows:1,maxRows:8}}
-      onFocus={()=>setMenuOpen(true)} onKeyDown={handleKey}
-      onChange={(event)=>{
-        setInput(event.target.value);
-        setMenuOpen(true);
-        setSelection(null);
-        setHelp(false);
-      }}/>
+    <div ref={inputArea} onFocus={()=>setMenuOpen(true)} onKeyDownCapture={handleKey}
+      role="group" aria-label={t("消息")} aria-controls={help||suggestions.length ? menuId : undefined}>
+      <MessageInput value={input.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\n","<br>")}
+        placeholder={t("描述你希望 Agent 完成的任务…")}
+        sendOnReturnDisabled attachButton={false} sendButton={false}
+        onChange={(_html,_text,plainText)=>{
+          setInput(plainText);
+          setMenuOpen(true);
+          setSelection(null);
+          setHelp(false);
+        }}/>
+    </div>
     {attachmentError&&<p className="no" role="alert">{attachmentError}</p>}
     <div className="composer-footer">
       <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
@@ -103,13 +104,11 @@ export function ChatComposer({input,busy,supportsImages,setInput,send,addConvers
       setSelection(null);
       setAttachmentError("");
       }} onError={setAttachmentError}/>
-      <Tooltip title={t("Enter 发送 · Shift + Enter 换行")}>
-        <Button type="primary" className="composer-send" shape="circle"
-          icon={<ArrowUp size={18} strokeWidth={2} aria-hidden="true"/>}
+        <button type="button" className="primary composer-send"
+          title={t("Enter 发送 · Shift + Enter 换行")}
           aria-label={busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
           disabled={disabled||(!input.trim()&&!files.length)}
-          loading={busy||creating} onClick={()=>void submit()}/>
-      </Tooltip>
+          onClick={()=>void submit()}><ArrowUp size={18} strokeWidth={2} aria-hidden="true"/></button>
     </div>
   </div>;
 }
