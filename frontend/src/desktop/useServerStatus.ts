@@ -1,4 +1,5 @@
-import {useCallback, useEffect, useState} from "react";
+import {useEffect} from "react";
+import {create} from "zustand";
 import {SERVER_CHANGED_EVENT, serverAddress, serverOrigin} from "../client/config";
 
 export type ServerStatus = "checking" | "online" | "offline";
@@ -10,46 +11,79 @@ export interface ServerHealth {
   check: () => void;
 }
 
-/**
- * Polls the public `/health` endpoint. The API base can be changed at runtime,
- * so this hook listens for the client settings event as well as the interval.
- */
-export function useServerStatus(): ServerHealth {
-  const [status, setStatus] = useState<ServerStatus>("checking");
-  const [version, setVersion] = useState("");
-  const [tick, setTick] = useState(0);
+interface ServerHealthState {
+  status: ServerStatus;
+  address: string;
+  version: string;
+}
 
-  const check = useCallback(() => setTick((value) => value + 1), []);
+const useServerHealth = create<ServerHealthState>(() => ({
+  status: "checking",
+  address: serverAddress(),
+  version: "",
+}));
+
+let subscribers = 0;
+let interval:number | undefined;
+let probeController:AbortController | null = null;
+
+async function probe():Promise<void> {
+  probeController?.abort();
+  const controller = new AbortController();
+  probeController = controller;
+  useServerHealth.setState({status: "checking", address: serverAddress()});
+  try {
+    const res = await fetch(`${serverOrigin()}/health`, {
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    const body = res.ok ? (await res.json().catch(() => ({}))) as {version?: string} : {};
+    if (controller.signal.aborted) return;
+    useServerHealth.setState({
+      status: res.ok ? "online" : "offline",
+      version: typeof body.version === "string" ? body.version : "",
+      address: serverAddress(),
+    });
+  } catch {
+    if (!controller.signal.aborted) {
+      useServerHealth.setState({status: "offline", address: serverAddress()});
+    }
+  } finally {
+    if (probeController === controller) probeController = null;
+  }
+}
+
+function startMonitoring():void {
+  subscribers += 1;
+  if (subscribers > 1) return;
+  void probe();
+  interval = window.setInterval(() => void probe(), 30_000);
+  window.addEventListener(SERVER_CHANGED_EVENT, probe);
+}
+
+function stopMonitoring():void {
+  subscribers = Math.max(0, subscribers - 1);
+  if (subscribers > 0) return;
+  if (interval !== undefined) window.clearInterval(interval);
+  interval = undefined;
+  probeController?.abort();
+  probeController = null;
+  window.removeEventListener(SERVER_CHANGED_EVENT, probe);
+}
+
+/**
+ * Shared health polling. Any number of chrome components can subscribe without
+ * creating duplicate requests; one probe is reused for the whole window.
+ */
+export function useServerStatus():ServerHealth {
+  const status=useServerHealth((state)=>state.status);
+  const address=useServerHealth((state)=>state.address);
+  const version=useServerHealth((state)=>state.version);
 
   useEffect(() => {
-    let alive = true;
-    const controller = new AbortController();
-    async function probe() {
-      setStatus("checking");
-      try {
-        const res = await fetch(`${serverOrigin()}/health`, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        const body = res.ok ? (await res.json().catch(() => ({}))) as {version?: string} : {};
-        if (!alive) return;
-        setStatus(res.ok ? "online" : "offline");
-        setVersion(typeof body.version === "string" ? body.version : "");
-      } catch {
-        if (alive) setStatus("offline");
-      }
-    }
-    void probe();
-    const interval = window.setInterval(() => void probe(), 30_000);
-    const onServerChanged = () => void probe();
-    window.addEventListener(SERVER_CHANGED_EVENT, onServerChanged);
-    return () => {
-      alive = false;
-      controller.abort();
-      window.clearInterval(interval);
-      window.removeEventListener(SERVER_CHANGED_EVENT, onServerChanged);
-    };
-  }, [tick]);
+    startMonitoring();
+    return stopMonitoring;
+  }, []);
 
-  return {status, address: serverAddress(), version, check};
+  return {status, address, version, check: () => void probe()};
 }
