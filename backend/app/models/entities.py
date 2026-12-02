@@ -443,8 +443,50 @@ class ApiKey(TenantScoped):
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="viewer")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 平台超管：可以跨租户读用量/成本。**不能通过 API 授予**，
+    # 只能由引导流程或运维直接改库——授予它等于授予「看所有租户的账单」。
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RunCost(TenantScoped):
+    """一次运行的计费快照（V0.4）。
+
+    为什么单独一张表、而不是在 `runs` 上加几列：
+
+    - **价格会变**。运行时算出来的金额必须留下当时的单价与币种，
+      否则调价之后回看历史报表，数字会跟着一起变——账就对不上了；
+    - 一次运行在「等待审批 → 续跑」时会被结算多次，这里按 run_id 唯一，
+      续跑时更新同一条记录，而不是插一条新的；
+    - 价格表里没有这个模型时也要留痕（`priced = False`），
+      否则「没算钱」和「没消耗」会被混为一谈。
+
+    金额用整数微单位（1e-6 币种单位）表示，见 `services/pricing.py`。
+    """
+
+    __tablename__ = "run_costs"
+    __table_args__ = (UniqueConstraint("run_id", name="uq_run_costs_run_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    run_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # 计费时的模型名与单价快照：即使之后改了 Agent 的模型，也能解释这笔钱
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    input_price_micros: Mapped[int] = mapped_column(Integer, default=0)
+    output_price_micros: Mapped[int] = mapped_column(Integer, default=0)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    input_cost_micros: Mapped[int] = mapped_column(Integer, default=0)
+    output_cost_micros: Mapped[int] = mapped_column(Integer, default=0)
+    total_cost_micros: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="USD")
+    # False 表示价格表里没有这个模型：金额算不出来，不是 0 元
+    priced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
 
 
 class ToolDefinition(TenantScoped):

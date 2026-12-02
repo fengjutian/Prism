@@ -64,6 +64,8 @@ class Principal:
     auth_method: str = "api_key"
     # 所属租户；所有数据访问都会被限制在这个租户内
     tenant_id: str = "default"
+    # 平台超管：可跨租户读用量与成本。**不随角色自动获得**，只能由引导/运维授予。
+    platform_admin: bool = False
 
     def can(self, permission: str) -> bool:
         return permission in self.permissions
@@ -91,6 +93,7 @@ def principal_for(
     role: str,
     auth_method: str = "api_key",
     tenant_id: str = "default",
+    platform_admin: bool = False,
 ) -> Principal:
     return Principal(
         key_id=key_id,
@@ -99,6 +102,7 @@ def principal_for(
         permissions=ROLE_PERMISSIONS.get(role, frozenset()),
         auth_method=auth_method,
         tenant_id=tenant_id,
+        platform_admin=platform_admin,
     )
 
 

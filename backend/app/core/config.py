@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     model_timeout_seconds: float = 90.0
     # 一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。
     max_tool_iterations: int = 4
+    # ---- 计费（V0.4）----
+    # 模型价格表，JSON：{"gpt-4o": {"input": 2.5, "output": 10.0}, "default": {...}}
+    # 单位是「每 100 万 token 的价格」，币种由 model_price_currency 决定。
+    # **仓库里不放价格**：价格随供应商变动，写死在代码里必然过期。
+    model_prices: str = ""
+    model_price_currency: str = "USD"
     # 认证开关。默认开启；只有本地开发才应该关掉（关掉等于匿名可写）。
     auth_enabled: bool = True
     # 初始管理员密钥。留空则首次启动自动生成并在日志中打印一次。

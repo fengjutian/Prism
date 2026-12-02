@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Run, RunEvent, now_utc
+from app.services.costing import record_run_cost
 
 STATUS_RUNNING = "running"
 STATUS_SUCCEEDED = "succeeded"
@@ -57,6 +58,8 @@ class RunRecorder:
         self.run.prompt_tokens = prompt_tokens
         self.run.completion_tokens = completion_tokens
         self.run.finished_at = now_utc()
+        # 计费快照与 token 在同一次事务里落库：分开写会出现「有 token 没金额」的窗口。
+        record_run_cost(self._db, self.run)
         self.event(
             "run.completed",
             iterations=iterations,

@@ -856,6 +856,11 @@ class UsageOverviewRead(BaseModel):
     # 上报了 token 的运行数与占比——token 合计的覆盖范围
     runs_with_usage: int = 0
     usage_coverage: float = 0.0
+    # 金额口径：token 已上报且价格表命中的运行才计入（微单位，1e-6 币种单位）
+    cost_micros: int = 0
+    runs_with_cost: int = 0
+    cost_coverage: float = 0.0
+    currency: str = "USD"
     # 活跃维度数，方便一眼看出「用了几套东西」
     agents: int
     models: int
@@ -883,9 +888,23 @@ class UsageBucketRead(BaseModel):
     # 上报了 token 的运行数与占比——token 合计的覆盖范围
     runs_with_usage: int = 0
     usage_coverage: float = 0.0
+    # 金额口径：token 已上报且价格表命中的运行才计入（微单位，1e-6 币种单位）
+    cost_micros: int = 0
+    runs_with_cost: int = 0
+    cost_coverage: float = 0.0
+    currency: str = "USD"
 
 
 class UsageBreakdownRead(UsageBucketRead):
     """维度分解项：key 是原始标识，label 是给人看的名字。"""
 
     label: str
+
+
+class PlatformUsageRead(BaseModel):
+    """平台超管看到的跨租户用量与金额。"""
+
+    days: int
+    currency: str
+    tenants: list[UsageBreakdownRead]
+    total: UsageOverviewRead

@@ -85,6 +85,7 @@ class ApiKeyService:
             name=record.name,
             role=record.role,
             tenant_id=record.tenant_id,
+            platform_admin=bool(record.is_platform_admin),
         )
 
     # ------------------------------------------------------------------
@@ -145,6 +146,7 @@ class ApiKeyService:
                         key_hash=hash_api_key(bootstrap),
                         role="admin",
                         enabled=True,
+                        is_platform_admin=True,
                     )
                 )
                 self._db.commit()
@@ -164,6 +166,7 @@ class ApiKeyService:
                 key_hash=hash_api_key(raw),
                 role="admin",
                 enabled=True,
+                is_platform_admin=True,
             )
         )
         self._db.commit()

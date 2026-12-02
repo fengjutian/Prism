@@ -16,6 +16,7 @@ from app.core.security import READ, Principal
 from app.db.session import get_db
 from app.schemas.dto import (
     ErrorEnvelope,
+    PlatformUsageRead,
     UsageBreakdownRead,
     UsageBucketRead,
     UsageOverviewRead,
@@ -48,6 +49,10 @@ def _bucket_read(item: usage.UsageBucket) -> UsageBucketRead:
         completion_tokens=item.completion_tokens,
         runs_with_usage=item.runs_with_usage,
         usage_coverage=item.usage_coverage,
+        cost_micros=item.cost_micros,
+        runs_with_cost=item.runs_with_cost,
+        cost_coverage=item.cost_coverage,
+        currency=settings.model_price_currency,
     )
 
 
@@ -75,6 +80,10 @@ def overview(
         completion_tokens=total.completion_tokens,
         runs_with_usage=total.runs_with_usage,
         usage_coverage=total.usage_coverage,
+        cost_micros=total.cost_micros,
+        runs_with_cost=total.runs_with_cost,
+        cost_coverage=total.cost_coverage,
+        currency=settings.model_price_currency,
         agents=agents,
         models=models,
         tools=tools,
@@ -153,3 +162,70 @@ def breakdown(
         )
         for item in items
     ]
+
+
+def _sum_buckets(items: list[usage.UsageBucket]) -> usage.UsageBucket:
+    """把多个租户的桶加起来，作为平台视角的合计。"""
+    total = usage.UsageBucket(key="total")
+    for item in items:
+        total.runs += item.runs
+        total.succeeded += item.succeeded
+        total.failed += item.failed
+        total.running += item.running
+        total.tool_calls += item.tool_calls
+        total.prompt_chars += item.prompt_chars
+        total.answer_chars += item.answer_chars
+        total.errors += item.errors
+        total.duration_total_ms += item.duration_total_ms
+        total.duration_count += item.duration_count
+        total.prompt_tokens += item.prompt_tokens
+        total.completion_tokens += item.completion_tokens
+        total.runs_with_usage += item.runs_with_usage
+        total.cost_micros += item.cost_micros
+        total.runs_with_cost += item.runs_with_cost
+    return total
+
+
+@router.get("/usage/platform", response_model=PlatformUsageRead, responses=_ERRORS)
+def platform_usage(
+    days: int = Query(30, ge=1, le=MAX_DAYS),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """跨租户用量与金额，只有**平台超管**能看。
+
+    这是一条「绕过租户隔离」的读接口，所以权限判断也刻意写成两道：
+    先要 admin 角色（`READ` 之外还要求角色本身），再要 `is_platform_admin`——
+    普通租户管理员即使有全部权限，也看不到别的租户。
+    """
+    if not principal.platform_admin or principal.role != "admin":
+        raise AppError(
+            ErrorCode.FORBIDDEN,
+            "需要平台超管权限（is_platform_admin）才能查看跨租户用量",
+            status_code=403,
+        )
+
+    items = usage.platform_breakdown(db, days=days)
+    names = usage.tenant_names(db, {item.key for item in items})
+    total = _sum_buckets(items)
+    agents, models, tools = usage.active_dimensions(db, days=days)
+    total_row = UsageOverviewRead(
+        **_bucket_read(total).model_dump(exclude={"key"}),
+        agents=agents,
+        models=models,
+        tools=tools,
+        daily_run_quota=settings.daily_run_quota,
+        days=days,
+    )
+    return PlatformUsageRead(
+        days=days,
+        currency=settings.model_price_currency,
+        tenants=[
+            UsageBreakdownRead(
+                **_bucket_read(item).model_dump(),
+                label=names.get(item.key, item.key),
+            )
+            for item in items
+        ],
+        total=total_row,
+    )

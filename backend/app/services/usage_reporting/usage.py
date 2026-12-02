@@ -22,7 +22,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Agent, Run, ToolInvocation
+from app.db.tenancy import INCLUDE_ALL_TENANTS
+from app.models.entities import Agent, Run, RunCost, Tenant, ToolInvocation
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,10 @@ class UsageBucket:
     # 上报了 token 的运行数——它是 token 合计的**覆盖范围**。
     # 没有这个对照项，用户会把"部分运行没上报"看成"消耗就这么少"。
     runs_with_usage: int = 0
+    # 金额（微单位，1e-6 币种单位）。只有「token 已上报 + 价格表里有这个模型」
+    # 的运行才计入，所以它同样带一个覆盖数。
+    cost_micros: int = 0
+    runs_with_cost: int = 0
 
     @property
     def avg_duration_ms(self) -> int:
@@ -68,6 +73,22 @@ class UsageBucket:
         if not self.runs:
             return 0.0
         return self.runs_with_usage / self.runs
+
+    @property
+    def cost_coverage(self) -> float:
+        """金额覆盖了「已上报 token 的运行」的比例（0~1）。
+
+        分母刻意是 `runs_with_usage` 而不是 `runs`：token 都没上报的运行，
+        再好的价格表也算不出钱来，把它算进分母只会让覆盖率无谓变低。
+        """
+        if not self.runs_with_usage:
+            return 0.0
+        return self.runs_with_cost / self.runs_with_usage
+
+    @property
+    def cost_amount(self) -> float:
+        """金额的十进制值（币种单位），给 xlsx / 图表用；内部仍以微单位为口径。"""
+        return self.cost_micros / 1_000_000
 
 
 @dataclass
@@ -141,7 +162,10 @@ def _duration_ms(started_at: datetime | None, finished_at: datetime | None) -> i
 
 
 def _collect_runs(db: Session, since: datetime):
-    """取窗口内的运行摘要列。列级查询同样受 ORM 租户过滤约束。"""
+    """取窗口内的运行摘要列。列级查询同样受 ORM 租户过滤约束。
+
+    最后一列是 run id：金额在另一张表里，靠它做关联（见 `_cost_lookup`）。
+    """
     return db.execute(
         select(
             Run.started_at,
@@ -154,8 +178,40 @@ def _collect_runs(db: Session, since: datetime):
             Run.answer_chars,
             Run.prompt_tokens,
             Run.completion_tokens,
+            Run.id,
         ).where(Run.started_at >= since)
     ).all()
+
+
+def _cost_lookup(
+    db: Session, run_ids: list[str], *, all_tenants: bool = False
+) -> dict[str, tuple[int, bool]]:
+    """run_id → (金额微单位, 是否定价成功)。
+
+    单独查一张表、在 Python 里按 run_id 合并，而不是 LEFT JOIN：
+    `with_loader_criteria` 对 join 进来的实体是把条件下推到 ON 还是 WHERE
+    并不直观，而外连接一旦被下推到 WHERE 就会把「没有计费记录」的运行整行滤掉——
+    那会让报表悄悄少掉未计费的运行。显式两次查询没有这个风险。
+    """
+    lookup: dict[str, tuple[int, bool]] = {}
+    for start in range(0, len(run_ids), 900):
+        chunk = run_ids[start : start + 900]
+        if not chunk:
+            continue
+        rows = db.execute(
+            select(RunCost.run_id, RunCost.total_cost_micros, RunCost.priced)
+            .where(RunCost.run_id.in_(chunk))
+            .execution_options(**{INCLUDE_ALL_TENANTS: all_tenants})
+        ).all()
+        for run_id, micros, priced in rows:
+            lookup[run_id] = (micros or 0, bool(priced))
+    return lookup
+
+
+def _collect_runs_with_costs(db: Session, since: datetime):
+    rows = _collect_runs(db, since)
+    lookup = _cost_lookup(db, [row[10] for row in rows if row[10]])
+    return rows, lookup
 
 
 def _collect_tools(db: Session, since: datetime):
@@ -171,7 +227,7 @@ def _collect_tools(db: Session, since: datetime):
     ).all()
 
 
-def _apply_run(bucket: UsageBucket, row) -> None:
+def _apply_run(bucket: UsageBucket, row, cost: tuple[int, bool] | None = None) -> None:
     bucket.runs += 1
     status = row[2]
     if status == "succeeded":
@@ -193,6 +249,12 @@ def _apply_run(bucket: UsageBucket, row) -> None:
     if duration is not None:
         bucket.duration_total_ms += duration
         bucket.duration_count += 1
+    # 金额：只有 priced=True 的记录才计入合计；未定价的运行不进分母也不进分子。
+    if cost is not None:
+        micros, priced = cost
+        if priced:
+            bucket.cost_micros += micros
+            bucket.runs_with_cost += 1
 
 
 def overview(db: Session, *, days: int) -> UsageBucket:
@@ -204,8 +266,9 @@ def overview(db: Session, *, days: int) -> UsageBucket:
     """
     since = now_utc() - timedelta(days=days)
     total = UsageBucket(key="total")
-    for row in _collect_runs(db, since):
-        _apply_run(total, row)
+    rows, costs = _collect_runs_with_costs(db, since)
+    for row in rows:
+        _apply_run(total, row, costs.get(row[10]))
     return total
 
 
@@ -213,7 +276,8 @@ def timeline(db: Session, *, days: int, bucket: str) -> list[UsageBucket]:
     """按时间桶的序列，空桶补零。"""
     since = now_utc() - timedelta(days=days)
     buckets = {key: UsageBucket(key=key) for key in _bucket_keys(days, bucket)}
-    for row in _collect_runs(db, since):
+    rows, costs = _collect_runs_with_costs(db, since)
+    for row in rows:
         started = _as_utc(row[0])
         if started is None:
             continue
@@ -222,7 +286,7 @@ def timeline(db: Session, *, days: int, bucket: str) -> list[UsageBucket]:
         if target is None:
             # 窗口边界上可能落在列表之外（按本地日历切桶），忽略即可
             continue
-        _apply_run(target, row)
+        _apply_run(target, row, costs.get(row[10]))
     return list(buckets.values())
 
 
@@ -243,7 +307,8 @@ def breakdown(db: Session, *, days: int, dimension: str) -> list[UsageBucket]:
 
 def _breakdown_by_runs(db: Session, since: datetime, dimension: str) -> list[UsageBucket]:
     buckets: dict[str, UsageBucket] = {}
-    for row in _collect_runs(db, since):
+    rows, costs = _collect_runs_with_costs(db, since)
+    for row in rows:
         if dimension == "agent":
             raw = row[4]
             fallback = "(未指定 Agent)"
@@ -252,7 +317,7 @@ def _breakdown_by_runs(db: Session, since: datetime, dimension: str) -> list[Usa
             fallback = "(未知模型)"
         key = raw or fallback
         bucket = buckets.setdefault(key, UsageBucket(key=key))
-        _apply_run(bucket, row)
+        _apply_run(bucket, row, costs.get(row[10]))
     return sorted(buckets.values(), key=lambda item: item.runs, reverse=True)
 
 
@@ -319,6 +384,51 @@ def active_dimensions(db: Session, *, days: int) -> tuple[int, int, int]:
         or 0
     )
     return int(agents), int(models), int(tools)
+
+
+def platform_breakdown(db: Session, *, days: int) -> list[UsageBucket]:
+    """跨租户的用量与成本汇总（平台超管专用）。
+
+    这是**唯一**读全局运行数据的报表函数，因此显式 `include_all_tenants`：
+    普通报表依赖 ORM 的租户过滤，这里必须绕开它，绕开的行为要留在代码里可见。
+    """
+    since = now_utc() - timedelta(days=days)
+    rows = db.execute(
+        select(
+            Run.tenant_id,
+            Run.started_at,
+            Run.finished_at,
+            Run.status,
+            Run.model,
+            Run.agent_id,
+            Run.tool_calls,
+            Run.prompt_chars,
+            Run.answer_chars,
+            Run.prompt_tokens,
+            Run.completion_tokens,
+            Run.id,
+        )
+        .where(Run.started_at >= since)
+        .execution_options(**{INCLUDE_ALL_TENANTS: True})
+    ).all()
+
+    lookup = _cost_lookup(db, [row[11] for row in rows if row[11]], all_tenants=True)
+    buckets: dict[str, UsageBucket] = {}
+    for row in rows:
+        bucket = buckets.setdefault(row[0], UsageBucket(key=row[0]))
+        # 复用 _apply_run：列的顺序与租户内报表保持一致，只多了开头的 tenant_id
+        _apply_run(bucket, tuple(row)[1:], lookup.get(row[11]))
+    return sorted(buckets.values(), key=lambda item: item.cost_micros, reverse=True)
+
+
+def tenant_names(db: Session, tenant_ids: set[str]) -> dict[str, str]:
+    """租户 id → 名称。Tenant 不是租户作用域表，不需要绕过过滤。"""
+    if not tenant_ids:
+        return {}
+    rows = db.execute(
+        select(Tenant.id, Tenant.name).where(Tenant.id.in_(tenant_ids))
+    ).all()
+    return {row[0]: row[1] for row in rows}
 
 
 def now_utc() -> datetime:
