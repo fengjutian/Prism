@@ -24,7 +24,7 @@ from app.schemas.dto import (
     AgentReleaseTrafficUpdate,
     ErrorEnvelope,
 )
-from app.services import agent_releases
+from app.services import abac, agent_releases
 from app.services.audit import AuditService
 
 _ERRORS = {
@@ -44,6 +44,13 @@ def _get_release_or_404(db: Session, agent_id: str, release_id: str):
     return release
 
 
+def _agent_or_403(db: Session, principal: Principal, agent_id: str, *, action: str) -> Agent:
+    """发布历史包含完整配置快照，必须跟 Agent 本身过同一道资源授权。"""
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action=action, resource_type="agent", resource=agent)
+    return agent
+
+
 @router.get(
     "/agents/{agent_id}/releases",
     response_model=list[AgentReleaseRead],
@@ -53,11 +60,11 @@ def _get_release_or_404(db: Session, agent_id: str, release_id: str):
 def list_releases(
     agent_id: str,
     include_archived: bool = Query(False),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     """默认只列生效中的发布；历史发布加 `include_archived=true`。"""
-    get_or_404(db, Agent, agent_id, "Agent")
+    _agent_or_403(db, principal, agent_id, action="read")
     return agent_releases.list_releases(db, agent_id, include_archived=include_archived)
 
 
@@ -78,7 +85,7 @@ def publish_release(
 
     发布快照在**这一刻**固化：之后改 Agent、或者旧版本被自动清理，都不影响线上行为。
     """
-    agent = get_or_404(db, Agent, agent_id, "Agent")
+    agent = _agent_or_403(db, principal, agent_id, action="write")
     release = agent_releases.publish(
         db,
         agent,
@@ -120,7 +127,7 @@ def update_release_traffic(
     db: Session = Depends(get_db),
 ):
     """只对生效中的 canary 有效；stable 的比例是「剩下的那些」，不能直接设置。"""
-    get_or_404(db, Agent, agent_id, "Agent")
+    _agent_or_403(db, principal, agent_id, action="write")
     release = _get_release_or_404(db, agent_id, release_id)
     before = release.traffic_percent
     agent_releases.set_traffic(db, release, payload.traffic_percent)
@@ -150,7 +157,7 @@ def promote_release(
     db: Session = Depends(get_db),
 ):
     """canary 变成 stable，旧 stable 归档。转正是**幂等目标**：执行后全量走这一版。"""
-    get_or_404(db, Agent, agent_id, "Agent")
+    _agent_or_403(db, principal, agent_id, action="write")
     release = _get_release_or_404(db, agent_id, release_id)
     agent_releases.promote(db, release)
     AuditService(db).record(
@@ -182,7 +189,7 @@ def archive_release(
 
     稳定版不能直接下线：那会让 Agent 没有生效发布。要换稳定版请发布另一版。
     """
-    get_or_404(db, Agent, agent_id, "Agent")
+    _agent_or_403(db, principal, agent_id, action="write")
     release = _get_release_or_404(db, agent_id, release_id)
     agent_releases.archive(db, release)
     AuditService(db).record(

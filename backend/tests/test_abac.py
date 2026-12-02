@@ -72,6 +72,14 @@ def test_owner_only_rule_denies_other_developer(client, make_key):
     assert listed.status_code == 200
     assert listed.json()["total"] == 0
 
+    # 版本历史含完整 prompt，必须跟 Agent 本身同一道门
+    assert (
+        client.get(
+            f"/api/v1/agents/{agent['id']}/versions", headers=_dev_headers(dev2)
+        ).status_code
+        == 403
+    )
+
     # 拒绝要留痕：403 不能让审计记录跟着会话回滚
     audits = client.get("/api/v1/audit-logs", params={"action": "abac.deny"})
     assert audits.status_code == 200

@@ -24,7 +24,7 @@ from app.schemas.dto import (
     AgentVersionSummary,
     ErrorEnvelope,
 )
-from app.services import agent_versions
+from app.services import abac, agent_versions
 from app.services.audit import AuditService
 from app.services.skills import assert_skills_exist
 
@@ -56,7 +56,7 @@ def _get_version_or_404(db: Session, agent_id: str, version_id: str):
 )
 def list_agent_versions(
     agent_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     """按版本号降序返回。列表**不含快照全文**——要看正文去取详情。
@@ -65,6 +65,7 @@ def list_agent_versions(
     最后一版不再是当前状态；没有这个标记，用户只能靠猜哪个版本在生效。
     """
     agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     current = agent_versions.snapshot_of(agent)
     items = agent_versions.list_versions(db, agent_id)
     return [
@@ -92,11 +93,12 @@ def list_agent_versions(
 def get_agent_version(
     agent_id: str,
     version_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     """含快照全文。"""
-    get_or_404(db, Agent, agent_id, "Agent")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     return _get_version_or_404(db, agent_id, version_id)
 
 
@@ -119,6 +121,7 @@ def create_agent_version(
     （"上线前""实验版"），它们比自动版本保留得更久。
     """
     agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     version = agent_versions.create_version(
         db,
         agent,
@@ -164,6 +167,7 @@ def restore_agent_version(
     实际少了一组指令。
     """
     agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     version = _get_version_or_404(db, agent_id, version_id)
 
     snapshot = version.snapshot or {}
