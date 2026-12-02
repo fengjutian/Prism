@@ -34,6 +34,7 @@ from typing import Any
 from app.core.config import ProviderConfig, RouteConfig, settings
 from app.core.errors import AppError, ErrorCode
 from app.core.model_capabilities import ModelCapabilities
+from app.services.model_providers.local_catalog import LOCAL_PREFIX, model_alias, provider_key, public_record, records
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +154,11 @@ class ProviderRegistry:
 
     def route_for(self, logical_model: str) -> ModelRoute | None:
         """命中的路由规则；一条都没命中时返回 None。"""
-        matches = [route for route in self._routes if route.matches(logical_model)]
+        matches = [
+            route for route in self._routes
+            if route.matches(logical_model)
+            and (not logical_model.startswith(LOCAL_PREFIX) or route.match == logical_model)
+        ]
         if not matches:
             return None
         # 精确 > 前缀 > 通配；同优先级按声明顺序（routes 已按声明顺序排好）。
@@ -380,9 +385,24 @@ def _settings_signature() -> tuple[Any, ...]:
 def get_registry() -> ProviderRegistry:
     """进程级注册表。配置变了会自动重建。"""
     global _registry, _registry_signature
-    signature = _settings_signature()
+    local_rows = [row for row in records() if row["enabled"]]
+    signature = (_settings_signature(), settings.secrets_key, tuple(tuple(row) for row in local_rows))
     if _registry is None or _registry_signature != signature:
-        _registry = build_registry()
+        configured = build_registry()
+        specs = {spec.id: spec for spec in configured.provider_specs()}
+        routes = list(configured.routes())
+        for row in local_rows:
+            provider = public_record(row)
+            provider_id = LOCAL_PREFIX + provider.id
+            specs[provider_id] = ProviderSpec(
+                id=provider_id, kind="openai_compatible", base_url=provider.base_url,
+                api_key=provider_key(row), timeout_seconds=settings.model_timeout_seconds,
+            )
+            routes[:0] = [
+                ModelRoute(match=model_alias(provider.id, model), provider=provider_id, model=model)
+                for model in provider.models
+            ]
+        _registry = ProviderRegistry(specs, tuple(routes))
         _registry_signature = signature
     return _registry
 

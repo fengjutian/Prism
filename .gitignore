@@ -35,3 +35,4 @@ pytest.log
 
 
 Octop/
+backend/.local/

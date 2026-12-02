@@ -63,7 +63,7 @@ def providers(
             id=spec.id,
             kind=spec.kind,
             base_url=spec.base_url,
-            api_key=spec.masked().get("api_key"),
+            api_key=None if spec.id.startswith("local:") else spec.masked().get("api_key"),
             timeout_seconds=spec.timeout_seconds,
             default_model=spec.default_model,
             legacy=spec.legacy,

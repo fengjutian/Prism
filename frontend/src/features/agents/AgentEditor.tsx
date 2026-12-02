@@ -3,6 +3,8 @@ import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Form, Input, L
 import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import {Button as UiButton} from "../../shared/ui/controls";
+import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 
 interface Values {
@@ -30,6 +32,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const [saving,setSaving]=useState(false);
   const [models,setModels]=useState<string[]>([]);
   const [loadingModels,setLoadingModels]=useState(false);
+  const [modelDirectoryFailed,setModelDirectoryFailed]=useState(false);
   const [skills,setSkills]=useState<Skill[]>([]);
   const [versionsOpen,setVersionsOpen]=useState(false);
   const [versions,setVersions]=useState<AgentVersion[]>([]);
@@ -66,11 +69,13 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
 
   /** 模型目录是可选能力：按需拉取，失败也不阻塞手填模型名。 */
   async function loadModels() {
+    if(loadingModels) return;
+    setModelDirectoryFailed(false);
     setLoadingModels(true);
     try {
       setModels((await api.discoverModels()).models);
     } catch {
-      message.warning(t("模型目录不可用，可直接输入模型名。"));
+      setModelDirectoryFailed(true);
     } finally {
       setLoadingModels(false);
     }
@@ -210,9 +215,15 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
         <Input.TextArea rows={2} maxLength={2000} placeholder={t("描述（可选）")}/>
       </Form.Item>
       <Form.Item name="model" label={t("模型")} rules={[{required:true,message:t("请填写模型名")}]}
-        extra={<Typography.Link onClick={()=>void loadModels()}>
-          {loadingModels?t("加载中…"):t("从服务加载模型列表")}
-        </Typography.Link>}>
+        extra={<div style={{display:"grid",gap:8,marginTop:10}}>
+          <UiButton style={{justifySelf:"start"}} onClick={()=>void loadModels()} disabled={loadingModels}>
+            <RefreshCw size={16} aria-hidden="true"/>
+            {loadingModels?t("加载中…"):t("从服务加载模型列表")}
+          </UiButton>
+          {modelDirectoryFailed&&<small role="status" className="muted">
+            {t("模型目录不可用，可直接输入模型名。")}
+          </small>}
+        </div>}>
         <AutoComplete options={models.map((model)=>({value:model}))}
           placeholder={t("选择模型或直接输入")} filterOption
           allowClear/>

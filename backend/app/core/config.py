@@ -105,6 +105,7 @@ class Settings(BaseSettings):
     # Secret 加密密钥（base64 的 32 字节）。**必须由运维注入**，不在仓库里。
     # 留空时 Secret 功能拒绝写入（503），也不会降级成明文。
     secrets_key: str = ""
+    local_model_catalog_path: str = ".local/model-catalog.sqlite3"
     # 认证开关。默认开启；只有本地开发才应该关掉（关掉等于匿名可写）。
     auth_enabled: bool = True
     # 初始管理员密钥。留空则首次启动自动生成并在日志中打印一次。

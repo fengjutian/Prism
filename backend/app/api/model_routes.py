@@ -1,15 +1,58 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
-from app.api.deps import require_permission
-from app.core.security import WRITE_KEYS, Principal
-from app.services.model_providers.model_discovery import discover_models
+from app.api.deps import require_permission, require_platform_admin
+from app.core.errors import AppError, ErrorCode
+from app.core.security import WRITE_AGENTS, WRITE_KEYS, Principal
+from app.services.model_providers.local_catalog import (
+    ProviderInput, ProviderRead, model_alias, provider_key, public_record, records, save_provider,
+)
+from app.services.model_providers.model_connection import openai_connection
+from app.services.model_providers.model_discovery import discover_connection, discover_models
 
 router = APIRouter(prefix="/api/v1/models", tags=["models"])
 
 
 class ModelDiscoveryRead(BaseModel):
     models: list[str]
+
+
+ProviderId = Annotated[str, Path(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+PlatformAdmin = Annotated[Principal, Depends(require_platform_admin)]
+
+
+@router.get("/providers", response_model=list[ProviderRead])
+def list_providers(_principal: PlatformAdmin):
+    return [public_record(row) for row in records()]
+
+
+@router.put("/providers/{provider_id}", response_model=ProviderRead)
+def update_provider(provider_id: ProviderId, payload: ProviderInput, _principal: PlatformAdmin):
+    return save_provider(provider_id, payload)
+
+
+@router.post("/providers/{provider_id}/test", response_model=ModelDiscoveryRead)
+async def test_provider(provider_id: ProviderId, _principal: PlatformAdmin):
+    row = next((row for row in records() if row["id"] == provider_id), None)
+    if row is None:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请先保存供应商", status_code=404)
+    connection = openai_connection(base_url=row["base_url"], api_key=provider_key(row))
+    return ModelDiscoveryRead(models=await discover_connection(connection))
+
+
+@router.get("/enabled", response_model=ModelDiscoveryRead)
+async def enabled_models(_principal: Principal = Depends(require_permission(WRITE_AGENTS))):
+    configured = records()
+    if not configured:
+        return ModelDiscoveryRead(models=await discover_models())
+    return ModelDiscoveryRead(models=[
+        model_alias(provider.id, model)
+        for row in configured if row["enabled"]
+        for provider in [public_record(row)]
+        for model in provider.models
+    ])
 
 
 @router.get("/discovery", response_model=ModelDiscoveryRead)

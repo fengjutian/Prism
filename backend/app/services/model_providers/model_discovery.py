@@ -5,7 +5,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.model_providers.model_connection import openai_connection
+from app.services.model_providers.model_connection import ModelConnection, openai_connection
 
 
 class _ModelEntry(BaseModel):
@@ -24,7 +24,10 @@ async def discover_models(transport: httpx.AsyncBaseTransport | None = None) -> 
             status_code=424,
         )
 
-    connection = openai_connection()
+    return await discover_connection(openai_connection(), transport)
+
+
+async def discover_connection(connection: ModelConnection, transport: httpx.AsyncBaseTransport | None = None) -> list[str]:
     try:
         async with httpx.AsyncClient(timeout=connection.timeout, transport=transport) as client:
             response = await client.get(connection.url("models"), headers=connection.headers)
