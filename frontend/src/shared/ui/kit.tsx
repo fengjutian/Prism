@@ -144,19 +144,6 @@ export type SelectProps = {
   optionFilterProp?:string;
 };
 
-function useOutsideClose(onClose:()=>void,active:boolean) {
-  const ref=useRef<HTMLDivElement|null>(null);
-  useEffect(()=>{
-    if(!active) return;
-    const pointer=(event:MouseEvent)=>{ if(ref.current&&!ref.current.contains(event.target as Node)) onClose(); };
-    const key=(event:KeyboardEvent)=>{ if(event.key==="Escape") onClose(); };
-    document.addEventListener("mousedown",pointer);
-    document.addEventListener("keydown",key);
-    return ()=>{ document.removeEventListener("mousedown",pointer); document.removeEventListener("keydown",key); };
-  },[active,onClose]);
-  return ref;
-}
-
 export function Select({
   value,onChange,options=[],placeholder="请选择",disabled,allowClear,mode,style,className,
   size="middle",id,label,"aria-label":ariaLabel,loading,
@@ -169,8 +156,7 @@ export function Select({
   const values:(string|number)[]=multiple
     ? (Array.isArray(value)?value:[])
     : (value===undefined||Array.isArray(value)||value===""?[]:[value]);
-  const close=useCallback(()=>setOpen(false),[]);
-  const rootRef=useOutsideClose(close,open);
+  const rootRef=useRef<HTMLDivElement|null>(null);
   const updateRect=useCallback(()=>{
     if(triggerRef.current) setRect(triggerRef.current.getBoundingClientRect());
   },[triggerRef]);

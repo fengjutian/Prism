@@ -6,11 +6,11 @@ import "./controls.css";
 
 export function Button({variant="default",className="",type="button",...props}:
   ComponentProps<"button">&{variant?:"default"|"primary"|"link"|"danger"}) {
-  return <button {...props} type={type} className={`ui-button ui-button-${variant} ${className}`}/>;
+  return <button {...props} type={type} className={`ctl-button ctl-button-${variant} ${className}`}/>;
 }
 
 export function Input(props:ComponentProps<"input">) {
-  return <input {...props} className={`ui-input ${props.className ?? ""}`}/>;
+  return <input {...props} className={`ctl-input ${props.className ?? ""}`}/>;
 }
 
 export function Select({value,onChange,options,label,placeholder,disabled,popupClassName}:{
@@ -19,15 +19,15 @@ export function Select({value,onChange,options,label,placeholder,disabled,popupC
 }) {
   return <BaseSelect.Root value={value} items={options} disabled={disabled}
     onValueChange={(next)=>onChange(next ?? "")}>
-    <BaseSelect.Trigger className="ui-select-trigger" aria-label={label}>
+    <BaseSelect.Trigger className="ctl-select-trigger" aria-label={label}>
       <BaseSelect.Value>{options.find((item)=>item.value===value)?.label ?? placeholder}</BaseSelect.Value>
       <BaseSelect.Icon><ChevronDown size={16} aria-hidden="true"/></BaseSelect.Icon>
     </BaseSelect.Trigger>
     <BaseSelect.Portal>
-      <BaseSelect.Positioner className="ui-select-positioner" sideOffset={6} alignItemWithTrigger={false}>
-        <BaseSelect.Popup className={`ui-select-popup ${popupClassName ?? ""}`}>
+      <BaseSelect.Positioner className="ctl-select-positioner" sideOffset={6} alignItemWithTrigger={false}>
+        <BaseSelect.Popup className={`ctl-select-popup ${popupClassName ?? ""}`}>
           <BaseSelect.List>
-            {options.map((item)=><BaseSelect.Item className="ui-select-item" key={item.value} value={item.value}>
+            {options.map((item)=><BaseSelect.Item className="ctl-select-item" key={item.value} value={item.value}>
               <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>
               <BaseSelect.ItemIndicator><Check size={16} aria-hidden="true"/></BaseSelect.ItemIndicator>
             </BaseSelect.Item>)}
@@ -39,7 +39,7 @@ export function Select({value,onChange,options,label,placeholder,disabled,popupC
 }
 
 export function Table(props:ComponentProps<"table">) {
-  return <div className="ui-table-scroll"><table {...props} className="ui-table"/></div>;
+  return <div className="ctl-table-scroll"><table {...props} className="ctl-table"/></div>;
 }
 
 export function Dialog({open,onOpenChange,title,children}:{
@@ -47,8 +47,8 @@ export function Dialog({open,onOpenChange,title,children}:{
 }) {
   return <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
     <BaseDialog.Portal>
-      <BaseDialog.Backdrop className="ui-dialog-backdrop"/>
-      <BaseDialog.Popup className="ui-dialog-popup">
+      <BaseDialog.Backdrop className="ctl-dialog-backdrop"/>
+      <BaseDialog.Popup className="ctl-dialog-popup">
         <BaseDialog.Title>{title}</BaseDialog.Title>
         {children}
       </BaseDialog.Popup>
