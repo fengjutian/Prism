@@ -26,8 +26,8 @@
 | 插件化工具协议 | ✅ 已实现 | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |
 | Agent 配置版本与回滚 | ✅ 已实现 | [agent-versions.md](agent-versions.md) | `ecd1768` |
-| Agent 发布与灰度 | ✅ 已实现（API + 运行时，界面待补） | [agent-releases.md](agent-releases.md) | 见文档 §5 |
-| Secret 管理与注入 | ✅ 已实现（API + 运行时，界面待补） | [secrets.md](secrets.md) | 见文档 §5 |
+| Agent 发布与灰度 | ✅ 已实现（含界面） | [agent-releases.md](agent-releases.md) | 见文档 §5 |
+| Secret 管理与注入 | ✅ 已实现（含界面） | [secrets.md](secrets.md) | 见文档 §5 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](audit-view.md) | `00d2cb1` |
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](slash-commands.md) | `4275086` |
 | 技能管理界面 | ✅ 已实现 | [skills-ui.md](skills-ui.md) | `fb5b814` |
@@ -95,7 +95,7 @@
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/slash.py`、`api/slash_routes.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
-| 前端 | 十视图、模式切换、窄屏适配 | `frontend/src/` |
+| 前端 | 十三个视图、模式切换、窄屏适配 | `frontend/src/` |
 
 ## 待办（按不依赖外部服务优先）
 
@@ -107,7 +107,7 @@
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)；OCR 引擎选型待定**） | OCR 引擎 | 部分完成 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 未开始 |
 | V1.0 | Agent Studio、React Flow Workflow Editor | 无 | 未开始 |
-| V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（界面待补，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
+| V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | 未开始 |
 | V1.0 | SDK / CLI、Webhook、私有化部署 | 无 | 未开始 |
 

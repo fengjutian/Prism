@@ -368,7 +368,7 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 
 ## 前端界面
 
-单页应用，侧栏 12 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
+单页应用，侧栏 13 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
 
 - **工作区**：对话、搜索、知识库、技能、记忆、产物。
 - **管理**：工具、运行、定时、审批、用量、组织。
@@ -952,8 +952,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
 - 工具产物索引、SHA-256 校验与下载接口
-- React 界面（antd + react-router + Zustand）：12 个视图，含对话、技能、工具与策略、
-  运行与审计、组织与成员、用量与产物
+- React 界面（antd + react-router + Zustand）：13 个视图，含对话、技能、工具与策略、
+  运行与审计、组织与成员、用量与产物、凭据
 
 ## 重要边界
 

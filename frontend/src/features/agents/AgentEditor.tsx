@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
-import {App, AutoComplete, Button, Checkbox, Drawer, Empty, Form, Input, List, Modal, Space, Tag, Typography} from "antd";
+import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Form, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "antd";
 import {api} from "../../api";
-import type {Agent,AgentVersion,Skill} from "../../types";
+import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 interface Values {
@@ -10,6 +10,7 @@ interface Values {
   model:string;
   system_prompt:string;
   skill_names:string[];
+  secret_names:string[];
 }
 
 const MAX_SKILLS=20;
@@ -31,6 +32,10 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const [loadingVersions,setLoadingVersions]=useState(false);
   const [label,setLabel]=useState("");
   const [busyVersion,setBusyVersion]=useState<string|null>(null);
+  const [secrets,setSecrets]=useState<Secret[]>([]);
+  const [releases,setReleases]=useState<AgentRelease[]>([]);
+  const [loadingReleases,setLoadingReleases]=useState(false);
+  const [busyRelease,setBusyRelease]=useState<string|null>(null);
 
   useEffect(()=>{
     if(!open) return;
@@ -40,14 +45,18 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       model:agent?.model ?? "",
       system_prompt:agent?.system_prompt ?? "You are a helpful assistant.",
       skill_names:agent?.skill_names ?? [],
+      secret_names:agent?.secret_names ?? [],
     });
   },[agent,open,form]);
 
   useEffect(()=>{
-    if(!open){ setVersionsOpen(false); setVersions([]); setLabel(""); return; }
+    if(!open){ setVersionsOpen(false); setVersions([]); setReleases([]); setLabel(""); return; }
     let stale=false;
     api.skills(0,200).then((page)=>{ if(!stale) setSkills(page.items); })
       .catch(()=>{ /* 技能列表不可用时仍可保存基础配置 */ });
+    // 凭据元数据是可选能力：拿不到也不阻塞保存（没写 SECRETS_KEY 时列表就是空的）
+    api.secrets().then((items)=>{ if(!stale) setSecrets(items); })
+      .catch(()=>{ /* 无读权限时忽略 */ });
     return ()=>{ stale=true; };
   },[open]);
 
@@ -69,10 +78,11 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     try {
       const payload={name:values.name.trim(),description:values.description?.trim()||null,
         model:values.model.trim(),system_prompt:values.system_prompt,
-        skill_names:values.skill_names ?? []};
+        skill_names:values.skill_names ?? [],secret_names:values.secret_names ?? []};
       const saved=agent
         ? await api.updateAgent(agent.id,{name:payload.name,description:payload.description,
-          model:payload.model,system_prompt:payload.system_prompt,skill_names:payload.skill_names})
+          model:payload.model,system_prompt:payload.system_prompt,skill_names:payload.skill_names,
+          secret_names:payload.secret_names})
         : await api.createAgent({...payload,description:payload.description ?? ""});
       message.success(t("Agent 已保存。"));
       onSaved(saved);
@@ -89,10 +99,19 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     finally { setLoadingVersions(false); }
   }
 
+  /** 发布列表：stable 与 canary 各至多一条生效。 */
+  async function refreshReleases(agentId:string) {
+    setLoadingReleases(true);
+    try { setReleases(await api.agentReleases(agentId)); }
+    catch(error) { onError(error); }
+    finally { setLoadingReleases(false); }
+  }
+
   async function openVersions() {
     if(!agent) return;
     setVersionsOpen(true);
     await refreshVersions(agent.id);
+    await refreshReleases(agent.id);
   }
 
   /** 手动存一版：自动版本覆盖「每次保存后」，这里留的是有意识的里程碑。 */
@@ -120,6 +139,57 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     } catch(error) { onError(error); }
     finally { setBusyVersion(null); }
   }
+
+  /** 发布某一版。首发必须是 stable；灰度先发 0%，再由滑杆放开流量。 */
+  async function publish(version:AgentVersion, channel:"stable"|"canary") {
+    if(!agent) return;
+    const key=`publish-${channel}-${version.id}`;
+    setBusyVersion(key);
+    try {
+      await api.publishAgentRelease(agent.id,{version_id:version.id,channel,traffic_percent:0});
+      message.success(channel==="stable"
+        ? t("已发布 v{0} 为稳定版。",version.version)
+        : t("已创建 v{0} 的灰度（当前 0%）。",version.version));
+      await refreshReleases(agent.id);
+    } catch(error) { onError(error); }
+    finally { setBusyVersion(null); }
+  }
+
+  async function setTraffic(release:AgentRelease, percent:number) {
+    if(!agent) return;
+    setBusyRelease(release.id);
+    try {
+      await api.updateAgentReleaseTraffic(agent.id,release.id,percent);
+      message.success(t("灰度比例已调整为 {0}%。",percent));
+      await refreshReleases(agent.id);
+    } catch(error) { onError(error); }
+    finally { setBusyRelease(null); }
+  }
+
+  async function promote(release:AgentRelease) {
+    if(!agent) return;
+    setBusyRelease(release.id);
+    try {
+      await api.promoteAgentRelease(agent.id,release.id);
+      message.success(t("v{0} 已转正，全量生效。",release.version));
+      await refreshReleases(agent.id);
+    } catch(error) { onError(error); }
+    finally { setBusyRelease(null); }
+  }
+
+  async function archive(release:AgentRelease) {
+    if(!agent) return;
+    setBusyRelease(release.id);
+    try {
+      await api.archiveAgentRelease(agent.id,release.id);
+      message.success(t("已撤回 v{0} 的灰度。",release.version));
+      await refreshReleases(agent.id);
+    } catch(error) { onError(error); }
+    finally { setBusyRelease(null); }
+  }
+
+  const activeStable=releases.find((item)=>item.channel==="stable" && item.status==="active");
+  const activeCanary=releases.find((item)=>item.channel==="canary" && item.status==="active");
 
   return <Drawer title={agent ? t("编辑 Agent") : t("新建 Agent")} open={open} width={560}
     onClose={onClose} destroyOnHidden
@@ -163,6 +233,15 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
             {t("还没有技能，可先到「技能」页导入。")}
           </Typography.Text>}
       </Form.Item>
+      <Form.Item name="secret_names" label={t("凭据绑定")}
+        extra={<Typography.Text type="secondary">
+          {t("只有绑定过的凭据才能在工具参数里用 {{secret:名称}} 引用；凭据本身在「凭据」页维护。")}
+        </Typography.Text>}>
+        <Select mode="multiple" allowClear placeholder={t("选择凭据（可空）")} optionFilterProp="label"
+          options={secrets.map((secret)=>({
+            value:secret.name,label:`${secret.name} · v${secret.key_version}`,
+          }))}/>
+      </Form.Item>
       <Form.Item name="system_prompt" label={t("系统提示词")}
         rules={[{required:true,message:t("请填写系统提示词")}]}
         extra={<Typography.Text type="secondary">
@@ -172,8 +251,53 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       </Form.Item>
     </Form>
 
-    <Modal title={t("版本历史")} open={versionsOpen} width={640}
+    <Modal title={t("版本历史")} open={versionsOpen} width={680}
       onCancel={()=>setVersionsOpen(false)} footer={null} destroyOnHidden>
+      <Card size="small" title={t("发布")} loading={loadingReleases}
+        style={{marginBottom:12}}>
+        {releases.length
+          ? <List size="small" dataSource={releases}
+              renderItem={(release)=><List.Item
+                actions={release.channel==="canary" && release.status==="active"
+                  ? [
+                    <Button key="promote" size="small" type="primary"
+                      loading={busyRelease===release.id}
+                      onClick={()=>void promote(release)}>{t("转正")}</Button>,
+                    <Button key="archive" size="small" danger
+                      loading={busyRelease===release.id}
+                      onClick={()=>void archive(release)}>{t("撤回")}</Button>,
+                  ]
+                  : [<Tag key="full" color="green">{t("全量")}</Tag>]}>
+                <List.Item.Meta
+                  title={<Space>
+                    <Tag color={release.channel==="stable"?"green":"orange"}>
+                      {release.channel==="stable"?t("稳定版"):t("灰度")}
+                    </Tag>
+                    <span>v{release.version}</span>
+                    {release.label && <Typography.Text type="secondary">{release.label}</Typography.Text>}
+                  </Space>}
+                  description={release.channel==="canary"
+                    ? <div style={{minWidth:260}}>
+                      <Slider min={0} max={99} defaultValue={release.traffic_percent}
+                        key={`${release.id}-${release.traffic_percent}`}
+                        disabled={busyRelease===release.id}
+                        onAfterChange={(value)=>void setTraffic(release,value)}
+                        tooltip={{formatter:(value)=>`${value}%`}}/>
+                      <Typography.Text type="secondary">
+                        {t("灰度 {0}% · 其余走稳定版",release.traffic_percent)}
+                      </Typography.Text>
+                    </div>
+                    : <Typography.Text type="secondary">{t("全量流量")}</Typography.Text>}
+                />
+              </List.Item>}
+            />
+          : <Typography.Text type="secondary">
+            {activeStable
+              ? t("还没有生效的发布。")
+              : t("还没有发布：先存一版，再点「发布」把某一版定为稳定版。")}
+          </Typography.Text>}
+      </Card>
+
       <Space.Compact style={{width:"100%",marginBottom:12}}>
         <Input value={label} onChange={(event)=>setLabel(event.target.value)}
           placeholder={t("里程碑说明（可选），例如「上线前」")} maxLength={120}/>
@@ -181,7 +305,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
           onClick={()=>void snapshot()}>{t("存一版")}</Button>
       </Space.Compact>
       <Typography.Paragraph type="secondary">
-        {t("每次保存后自动存版；回滚只恢复名称、描述、系统提示词、模型与技能绑定，不改工具授权。")}
+        {t("每次保存后自动存版；回滚只恢复名称、描述、系统提示词、模型与技能绑定，不改工具授权。发布之后线上以发布快照为准。")}
       </Typography.Paragraph>
       <List
         loading={loadingVersions}
@@ -189,6 +313,12 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
         locale={{emptyText:<Empty description={t("还没有版本记录。")}/>}}
         renderItem={(item)=><List.Item
           actions={[
+            <Button key="publish" size="small"
+              loading={busyVersion===`publish-stable-${item.id}`}
+              onClick={()=>void publish(item,"stable")}>{t("发布")}</Button>,
+            <Button key="canary" size="small" disabled={!activeStable}
+              loading={busyVersion===`publish-canary-${item.id}`}
+              onClick={()=>void publish(item,"canary")}>{t("灰度")}</Button>,
             <Button key="restore" size="small" disabled={item.is_current}
               loading={busyVersion===item.id}
               onClick={()=>void restore(item)}>
