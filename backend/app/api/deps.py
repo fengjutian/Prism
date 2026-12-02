@@ -11,10 +11,11 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.oidc import looks_like_jwt, principal_from_token
 from app.core.request_context import principal_key_id_var
-from app.core.security import ANONYMOUS_ADMIN, Principal
+from app.core.security import ANONYMOUS_ADMIN, Principal, looks_like_session_token, principal_for
 from app.core.tenancy import set_tenant
 from app.db.session import get_db
 from app.services.api_keys import ApiKeyService
+from app.services.password_auth import PasswordAuthService
 from app.services.rate_limit import enforce_rate_limit
 from app.services.tenants import assert_tenant_active, resolve_membership
 from app.services.users import resolve_principal_user

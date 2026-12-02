@@ -1,0 +1,203 @@
+"""用户名密码登录与会话令牌。
+
+与会话（session）相关的取舍：
+
+- 不引入 JWT 密钥：数据库里存 token 摘要，退出登录就能立即失效；
+- token 走 `sess_` 前缀，和 API Key / OIDC JWT 在 `deps` 里分流；
+- 密码用 scrypt 慢哈希，用户不存在时也跑一次，避免时间侧信道暴露用户名。
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.security import (
+    DUMMY_PASSWORD_HASH,
+    generate_session_token,
+    hash_password,
+    hash_session_token,
+    verify_password,
+)
+from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
+from app.db.tenancy import INCLUDE_ALL_TENANTS
+from app.models.entities import Membership, PasswordSession, User
+
+logger = logging.getLogger(__name__)
+
+LOCAL_PREFIX = "local:"
+
+
+def normalize_username(username: str) -> str:
+    """用户名统一落成 `local:<name>`；也接受已经带前缀的写法。"""
+    raw = username.strip()
+    if not raw:
+        return ""
+    return raw if raw.startswith(LOCAL_PREFIX) else f"{LOCAL_PREFIX}{raw}"
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def _find_user(db: Session, subject: str) -> User | None:
+    """跨租户按 subject 找人。
+
+    用户名当前不保证全局唯一；优先默认租户，其次按 id 稳定取第一条。
+    多租户部署应把账号建在默认租户，或用 OIDC 的 tenant claim。
+    """
+    statement = (
+        select(User)
+        .where(User.subject == subject)
+        .order_by(User.tenant_id == DEFAULT_TENANT, User.created_at, User.id)
+        .limit(1)
+        .execution_options(**{INCLUDE_ALL_TENANTS: True})
+    )
+    return db.scalar(statement)
+
+
+class PasswordAuthService:
+    def __init__(self, db: Session) -> None:
+        self._db = db
+
+    # ------------------------------------------------------------------
+    # 登录 / 会话
+    # ------------------------------------------------------------------
+
+    def login(self, *, username: str, password: str) -> tuple[str, PasswordSession, User]:
+        subject = normalize_username(username)
+        user = _find_user(self._db, subject) if subject else None
+        stored = user.password_hash if user is not None else None
+        # 用户不存在也验一次 dummy，避免响应时间泄露账号是否存在。
+        ok = verify_password(password, stored or DUMMY_PASSWORD_HASH)
+        if user is None or not stored or not ok:
+            raise AppError(ErrorCode.UNAUTHORIZED, "用户名或密码不正确", status_code=401)
+
+        raw = generate_session_token()
+        session = PasswordSession(
+            user_id=user.id,
+            token_hash=hash_session_token(raw),
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=settings.password_session_hours),
+            tenant_id=user.tenant_id,
+        )
+        self._db.add(session)
+        self._db.flush()
+        return raw, session, user
+
+    def authenticate(self, raw: str) -> tuple[User, PasswordSession] | None:
+        token_hash = hash_session_token(raw)
+        session = self._db.scalar(
+            select(PasswordSession)
+            .where(PasswordSession.token_hash == token_hash)
+            .execution_options(**{INCLUDE_ALL_TENANTS: True})
+        )
+        if session is None:
+            return None
+        now = datetime.now(timezone.utc)
+        if _as_utc(session.expires_at) <= now:
+            self._db.delete(session)
+            self._db.commit()
+            return None
+        user = self._db.scalar(
+            select(User)
+            .where(User.id == session.user_id)
+            .execution_options(**{INCLUDE_ALL_TENANTS: True})
+        )
+        if user is None or not user.password_hash:
+            return None
+        session.last_used_at = now
+        self._db.flush()
+        return user, session
+
+    def revoke(self, raw: str) -> bool:
+        token_hash = hash_session_token(raw)
+        session = self._db.scalar(
+            select(PasswordSession)
+            .where(PasswordSession.token_hash == token_hash)
+            .execution_options(**{INCLUDE_ALL_TENANTS: True})
+        )
+        if session is None:
+            return False
+        self._db.delete(session)
+        self._db.commit()
+        return True
+
+    # ------------------------------------------------------------------
+    # 密码维护
+    # ------------------------------------------------------------------
+
+    def set_password(self, user: User, password: str) -> None:
+        if len(password) < 8:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "密码至少 8 位", status_code=422)
+        user.password_hash = hash_password(password)
+        self._db.flush()
+
+    def ensure_bootstrap_admin(self) -> None:
+        """按环境变量创建/更新初始管理员账号。"""
+        password = settings.bootstrap_admin_password
+        if not password:
+            return
+        if len(password) < 8:
+            logger.warning(
+                "BOOTSTRAP_ADMIN_PASSWORD 太短，已忽略（至少 8 位）",
+                extra={"fields": {"warning": "weak_bootstrap_password"}},
+            )
+            return
+
+        token = set_tenant(DEFAULT_TENANT)
+        try:
+            username = settings.bootstrap_admin_username.strip() or "admin"
+            subject = normalize_username(username)
+            user = _find_user(self._db, subject)
+            if user is None:
+                user = User(
+                    subject=subject,
+                    display_name=username,
+                    auth_source="local",
+                    tenant_id=DEFAULT_TENANT,
+                    password_hash=hash_password(password),
+                    is_platform_admin=True,
+                )
+                self._db.add(user)
+                self._db.flush()
+            else:
+                user.password_hash = hash_password(password)
+                user.is_platform_admin = True
+                user.display_name = user.display_name or username
+
+            membership = self._db.scalar(
+                select(Membership).where(
+                    Membership.subject == subject,
+                    Membership.tenant_id == DEFAULT_TENANT,
+                )
+            )
+            if membership is None:
+                self._db.add(
+                    Membership(subject=subject, role="admin", tenant_id=DEFAULT_TENANT)
+                )
+            else:
+                membership.role = "admin"
+            self._db.commit()
+            logger.warning(
+                "已按 BOOTSTRAP_ADMIN_PASSWORD 创建/更新初始管理员账号",
+                extra={"fields": {"username": subject}},
+            )
+        finally:
+            reset_tenant(token)
+
+    def login_payload(self, session: PasswordSession, user: User) -> dict[str, Any]:
+        return {
+            "expires_at": session.expires_at,
+            "user": {
+                "id": user.id,
+                "subject": user.subject,
+                "display_name": user.display_name,
+            },
+        }
+

@@ -110,6 +110,11 @@ class Settings(BaseSettings):
     auth_enabled: bool = True
     # 初始管理员密钥。留空则首次启动自动生成并在日志中打印一次。
     bootstrap_admin_api_key: str = ""
+    # 用户名密码登录的引导管理员。密码留空则不创建（只能用 OIDC / API Key）。
+    bootstrap_admin_username: str = "admin"
+    bootstrap_admin_password: str = ""
+    # 密码登录会话有效期（小时）。
+    password_session_hours: int = 12
     # ---- OIDC / JWT（可选，与 API Key 并存）----
     oidc_issuer: str = ""
     oidc_audience: str = ""

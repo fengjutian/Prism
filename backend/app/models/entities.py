@@ -643,8 +643,29 @@ class User(TenantScoped):
     display_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     # oidc / api_key / local
     auth_source: Mapped[str] = mapped_column(String(20), nullable=False, default="local")
+    # 用户名密码登录用；为空表示该用户只能用 OIDC / API Key。
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # 平台超管标记：密码登录的引导管理员需要它才能进跨租户控制台。
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
+class PasswordSession(TenantScoped):
+    """用户名密码登录签发的会话令牌。
+
+    只存 token 的 SHA-256 摘要；明文只返回给浏览器一次。
+    会话随 `expires_at` 过期，也可以在退出登录时立即删除。
+    """
+
+    __tablename__ = "password_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ApiKey(TenantScoped):

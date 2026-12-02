@@ -240,7 +240,11 @@ def resolve_principal_user(db: Session, principal: Principal) -> Principal:
     """
     service = UserService(db)
 
-    if principal.auth_method == AUTH_SOURCE_OIDC:
+    if principal.auth_method == "password":
+        user = service.get(principal.user_id)
+        if user is None:
+            raise AppError(ErrorCode.UNAUTHORIZED, "登录用户不存在或已停用", status_code=401)
+    elif principal.auth_method == AUTH_SOURCE_OIDC:
         subject = subject_for_oidc(principal.key_id)
         user = service.get_or_create(
             subject=subject,

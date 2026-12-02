@@ -700,7 +700,14 @@ function Floating({anchor,open,onClose,children,className,width}:FloatingProps) 
   useLayoutEffect(()=>{
     if(!open||!anchor) return;
     const rect=anchor.getBoundingClientRect();
-    setPos({left:Math.min(rect.left,window.innerWidth-(width ?? 220)-12),top:rect.bottom+6});
+    const height=ref.current?.offsetHeight ?? 0;
+    const width_=ref.current?.offsetWidth ?? width ?? 220;
+    const left=Math.max(12,Math.min(rect.left,window.innerWidth-width_-12));
+    // 底部空间不够就向上展开，避免菜单被视口裁掉。
+    const top=rect.bottom+6+height<=window.innerHeight-8
+      ? rect.bottom+6
+      : Math.max(8,rect.top-height-6);
+    setPos({left,top});
   },[open,anchor,width]);
   useEffect(()=>{
     if(!open) return;

@@ -11,7 +11,9 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import secrets
 from dataclasses import dataclass, field
 
@@ -133,3 +135,63 @@ def generate_api_key() -> str:
 def key_prefix(raw: str) -> str:
     """用于列表展示的前缀，不参与鉴权。"""
     return raw[:12]
+
+
+# ---------------------------------------------------------------------------
+# 用户名密码登录
+# ---------------------------------------------------------------------------
+
+SESSION_PREFIX = "sess_"
+_SCRYPT_N = 2**14
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+
+
+def hash_password(password: str) -> str:
+    """scrypt 慢哈希；格式自带参数，未来调参不需要迁移数据。"""
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P
+    )
+    return "scrypt${}${}${}${}${}".format(
+        _SCRYPT_N,
+        _SCRYPT_R,
+        _SCRYPT_P,
+        base64.b64encode(salt).decode("ascii"),
+        base64.b64encode(digest).decode("ascii"),
+    )
+
+
+def verify_password(password: str, stored: str | None) -> bool:
+    if not stored:
+        return False
+    try:
+        scheme, n, r, p, salt_b64, digest_b64 = stored.split("$")
+        if scheme != "scrypt":
+            return False
+        digest = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=base64.b64decode(salt_b64),
+            n=int(n),
+            r=int(r),
+            p=int(p),
+        )
+        return hmac.compare_digest(digest, base64.b64decode(digest_b64))
+    except (ValueError, TypeError):
+        return False
+
+
+# 用户不存在时也跑一次 scrypt，避免响应时间暴露用户名是否存在。
+DUMMY_PASSWORD_HASH = hash_password("not-a-real-password")
+
+
+def generate_session_token() -> str:
+    return SESSION_PREFIX + secrets.token_urlsafe(32)
+
+
+def hash_session_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def looks_like_session_token(raw: str) -> bool:
+    return raw.startswith(SESSION_PREFIX)
