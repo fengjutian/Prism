@@ -1,0 +1,96 @@
+"""循环的扩展点。
+
+全部有默认实现：不继承、不覆盖也能跑。上层按需覆盖一个方法，
+而不是把整条循环复制一遍。
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from .context import RunContext
+from .types import Message, Reply, ToolCall, ToolOutcome
+
+
+@dataclass(frozen=True)
+class BudgetInfo:
+    """预算耗尽的判定结果（由上层算，循环只负责收尾）。"""
+
+    used: int
+    limit: int
+    message: str = ""
+
+
+class Hooks:
+    """默认实现等于「什么都不做，按最朴素的方式收尾」。"""
+
+    async def prepare_request(self, ctx: RunContext) -> None:
+        """每次请求前调用，包括第一次。
+
+        裁剪上下文、注入外部信息都在这里做——**流式与非流式共用同一个钩子**，
+        不会再出现「只有一条路径记得裁剪」。
+        """
+
+    def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:
+        """这一轮之后预算是否用尽。返回 None 表示未用尽。"""
+        return None
+
+    async def finish_turn(self, ctx: RunContext, reply: Reply) -> str:
+        """模型不再请求工具时，决定是否还要再来一轮。
+
+        返回 "end"（默认）结束运行；返回 "continue" 允许再发一次请求。
+        """
+        return "end"
+
+    async def before_tool_call(self, ctx: RunContext, call: ToolCall) -> ToolOutcome | None:
+        """工具执行前的拦截点。返回 outcome 表示**拦下**（不调用端口）。"""
+        return None
+
+    async def after_tool_call(
+        self, ctx: RunContext, call: ToolCall, outcome: ToolOutcome
+    ) -> ToolOutcome:
+        """工具结果的改写点（旁路剥离、脱敏、补渲染器名……）。"""
+        return outcome
+
+    def max_turns_message(self, limit: int) -> str:
+        return f"（已达到单次运行的工具调用轮次上限 {limit}，未能给出最终回答。）"
+
+    def build_assistant_message(self, reply: Reply) -> Message:
+        """把一轮回复写成 assistant 消息（含 tool_calls）。"""
+        if not reply.tool_calls:
+            return {"role": "assistant", "content": reply.text}
+        return {
+            "role": "assistant",
+            "content": reply.text or None,
+            "tool_calls": [
+                {
+                    "id": call.id,
+                    "type": "function",
+                    "function": {
+                        "name": call.name,
+                        "arguments": json.dumps(call.arguments, ensure_ascii=False),
+                    },
+                }
+                for call in reply.tool_calls
+            ],
+        }
+
+    def build_tool_message(self, call: ToolCall, outcome: ToolOutcome) -> Message:
+        """把工具结果写成 tool 消息。"""
+        payload: dict[str, Any] = {"status": outcome.status}
+        if outcome.result is not None:
+            payload["result"] = outcome.result
+        if outcome.error_code is not None:
+            payload["error"] = {"code": outcome.error_code, "message": outcome.error_message}
+        return {
+            "role": "tool",
+            "tool_call_id": call.id,
+            "name": call.name,
+            "content": json.dumps(payload, ensure_ascii=False),
+        }
+
+    async def on_finish(self, ctx: RunContext, result: object) -> None:
+        """循环收尾（落库、写汇总）。**在 RunFinished 发出之前** await 完。"""
+        return None
