@@ -864,11 +864,11 @@ export async function sendMessageStream(
 ):Promise<void>{
  const key = tokenStore.get();
  const attachments=files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
- const res = await fetch(`${getApiBase()}/conversations/${conversationId}/messages/stream`,{
+ const res = await fetch(`${getApiBase()}/conversations/${conversationId}/messages/stream`,authedInit({
   method:"POST",
-  headers:{"Content-Type":"application/json",...(key ? {Authorization:`Bearer ${key}`} : {})},
+  headers:{"Content-Type":"application/json"},
   body:JSON.stringify({content,attachments}),
- });
+ },key));
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(!res.body) throw new ApiError("当前环境不支持流式响应",0);
  await consumeSse(res.body,handlers);
@@ -880,9 +880,8 @@ export async function sendMessageStream(
  */
 export async function resumeRunStream(runId:string,handlers:StreamHandlers,after=0):Promise<void>{
  const key = tokenStore.get();
- const res = await fetch(`${getApiBase()}/runs/${runId}/events/stream?after=${after}`,{
-  headers:{...(key ? {Authorization:`Bearer ${key}`} : {})},
- });
+ const res = await fetch(`${getApiBase()}/runs/${runId}/events/stream?after=${after}`,
+  authedInit(undefined,key));
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(!res.body) throw new ApiError("当前环境不支持流式响应",0);
  await consumeSse(res.body,handlers);
