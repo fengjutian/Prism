@@ -49,7 +49,8 @@ Agent 的「改配置 → 验证 → 发布」原本分散在四个地方：
   （`/studio?agent=<id>`）并同步全局 `activeAgentId`，刷新、收藏、从聊天页回来都不丢。
 - **中栏**是唯一的编辑面：五个分区共用一份 `StudioDraft`，顶部显示
   「已保存 / 未保存：名称、模型」并给出还原与保存。差异按**字段**算，不按字符串整包比较；
-  技能与凭据按集合比较，顺序变化不算改动。
+  技能与凭据按集合比较，顺序变化不算改动。头像、欢迎语、快捷提示也在「身份」分区里，
+  不用再去「Agent 管理」抽屉。
 - **右栏**是验证面：预览用 `POST /conversations/{id}/messages/stream` 走完整运行时
   （模型、技能、工具、策略、审计），不是前端拼的假回复；「最近运行」列出该 Agent
   最近 8 次 Run，点开再取 `RunEvent`，排查「刚才那次为什么失败」不用跳页。
@@ -67,13 +68,14 @@ Agent 的「改配置 → 验证 → 发布」原本分散在四个地方：
 保存成功的 toast 明确说「右侧预览从现在起使用新配置」。这样不会出现
 「我明明改了提示词，模型却没变」的误判，也不会为了预览而隐式落库。
 
-### 3.3 不新增后端接口
+### 3.3 复用既有接口，只扩展 PATCH 字段
 
-Studio 全部复用已有 API：
+Studio 没有新建端点，全部落在已有接口上：
 
 | 用途 | 接口 |
 |---|---|
-| 列表 / 新建 / 改名 | `GET/POST /agents`、`PATCH /agents/{id}` |
+| 列表 / 新建 / 改名 / 呈现层 | `GET/POST /agents`、`PATCH /agents/{id}` |
+| 头像 | `PUT/DELETE /agents/{id}/avatar` |
 | 技能 / 凭据 | `GET /skills`、`GET /secrets` |
 | 模型目录 | `GET /models/enabled`（不可用时允许手填模型名） |
 | 工具可用性 | `GET /agents/{id}/tools` |
@@ -81,7 +83,8 @@ Studio 全部复用已有 API：
 | 运行检查 | `GET /runs?agent_id=`、`GET /runs/{id}/events` |
 | 版本 / 发布 | `GET/POST /agents/{id}/versions`、`GET/POST/PATCH/DELETE /agents/{id}/releases*`、`.../promote` |
 
-发布语义完全沿用既有实现：首发必须 stable、canary 上限 99%、按 `conversation_id`
+`AgentUpdate` 增加了 `welcome_message` 与 `quick_prompts` 两个字段（见 §3.6），
+其余语义完全沿用既有实现：首发必须 stable、canary 上限 99%、按 `conversation_id`
 稳定分流、发布后线上以快照为准。Studio 只是把入口放到调参现场。
 
 ### 3.4 按需加载，避免请求风暴
@@ -107,11 +110,37 @@ Studio 全部复用已有 API：
 - `≤720px`：Agent 条进一步压缩，发布/工具卡片改为竖排。
 420px 宽度已用 Playwright 实测无横向溢出。
 
+### 3.6 呈现层也归 Studio
+
+头像、欢迎语、快捷提示此前只能回「Agent 管理」抽屉改，导致调一个 Agent 仍要跳页。
+现在「身份」分区直接提供：
+
+- **头像**：上传 / 移除，走既有 `PUT/DELETE /agents/{id}/avatar`；
+  服务端仍按魔数 + Pillow 校验 PNG/JPEG/WebP、256 KB 与边长上限，前端不做第二套判定。
+- **欢迎语**：聊天空态显示在 Agent 名字下的一句文本，最多 4000 字。
+- **快捷提示**：最多 12 条，每条 `title` / `prompt` 必填，`icon` / `color` 可选；
+  空行在保存时被过滤，半截行（只填标题或只填内容）直接 422 前拦下。
+
+后端 `AgentUpdate` 新增：
+
+```python
+welcome_message: str | None = Field(default=None, max_length=4000)
+quick_prompts: list[QuickPromptWrite] | None = Field(default=None, max_length=12)
+```
+
+`QuickPromptWrite` 只收 `title / prompt / icon / color` 四个字段，**不接受任意 JSON**——
+Agent 配置不是自由存储，未知字段会被 Pydantic 拒绝。
+
+**为什么不进版本快照。** 这三个字段只影响呈现：回滚配置是为了恢复「Agent 怎么回答」，
+不该把用户后来改过的欢迎语、头像一起带走。因此保存它们时 `changed_fields` 为空，
+不会产生自动版本；`agent_versions.snapshot_of` 也不包含这些字段。
+测试 `test_presentation_fields_persist_without_creating_a_version` 钉住这条性质。
+
 ## 4. 边界（明确不做）
 
-- **不是节点画布**：不做 Agent 内部的 DAG/连线；多节点编排仍归工作流画布。
-- **不在 Studio 改呈现层**：头像、欢迎语、快捷提示属于展示与模板元数据，
-  仍在「Agent 管理」抽屉里改，避免同一字段两处入口、两套校验。
+- **不是节点画布**：Studio 不承载多节点 DAG。多节点编排是另一个对象（`Workflow`），
+  已有独立画布、节点级 checkpoint 与执行记录；把两套图编辑器塞进同一页只会让
+  「改一个 Agent」和「编排一组 Agent」两种心智模型混在一起。
 - **不做自动保存 / 提示词 diff**：保存是显式动作；版本历史已能看字段级变更。
 - **不做模型 A/B**：一次预览只跑当前配置；对比模型请建两个 Agent。
 - **预览就是普通会话**：对话会出现在聊天页的会话列表里，不做隐藏会话或临时沙箱。
@@ -125,14 +154,19 @@ Studio 全部复用已有 API：
 自动化：
 
 - `frontend/src/features/studio/AgentStudio.test.tsx`：草稿默认值、字段差异、
-  集合比较、新建无基线；空态入口；有 Agent 时五个分区、预览/运行页签都在。
-- `npm run build`（`tsc -b && vite build`）通过；全量 `vitest` 115 个用例通过。
+  集合比较、欢迎语/快捷提示差异、新建无基线；空态入口；有 Agent 时五个分区、
+  预览/运行页签与呈现层控件都在。
+- `npm run build`（`tsc -b && vite build`）通过；全量 `vitest` 通过。
+- `backend/tests/test_agent_versions.py` 新增：呈现层字段持久化但不产生版本、
+  可清空、快捷提示的半截行 / 超量 / 显式 null 被 422 拒绝。
 - `backend/tests/test_auth.py` 在认证 `commit` 改动后全绿。
 
 浏览器实测（mock 后端 + 真实前端，Playwright）：
 
 1. 登录 → 新建 Agent → 打开 Studio；
-2. 预览发消息，拿到真实流式回答，`Run` 出现在「最近运行」；
-3. 改名保存 → 顶部回到「已保存」，左栏同步改名；
-4. 「版本与发布」自动版本可见，手动「存一版」版本数增加；
-5. 420px 宽度下三行布局可用、无横向溢出。
+2. 填欢迎语、添加快捷提示、上传头像 → 保存 → 右侧空态立即显示新引导；
+3. 刷新页面后三个字段仍在（确认落库，不只是前端状态）；
+4. 预览发消息，拿到真实流式回答，`Run` 出现在「最近运行」；
+5. 改名保存 → 顶部回到「已保存」，左栏同步改名；
+6. 「版本与发布」自动版本可见，手动「存一版」版本数增加；
+7. 420px 宽度下三行布局可用、无横向溢出。

@@ -42,13 +42,13 @@ export function Table(props:ComponentProps<"table">) {
   return <div className="ctl-table-scroll"><table {...props} className="ctl-table"/></div>;
 }
 
-export function Dialog({open,onOpenChange,title,children}:{
-  open:boolean;onOpenChange:(open:boolean)=>void;title:string;children:ReactNode;
+export function Dialog({open,onOpenChange,title,children,wide=false}:{
+  open:boolean;onOpenChange:(open:boolean)=>void;title:string;children:ReactNode;wide?:boolean;
 }) {
   return <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
     <BaseDialog.Portal>
       <BaseDialog.Backdrop className="ctl-dialog-backdrop"/>
-      <BaseDialog.Popup className="ctl-dialog-popup">
+      <BaseDialog.Popup className={wide?"ctl-dialog-popup ctl-dialog-popup-wide":"ctl-dialog-popup"}>
         <BaseDialog.Title>{title}</BaseDialog.Title>
         {children}
       </BaseDialog.Popup>

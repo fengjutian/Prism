@@ -41,3 +41,7 @@
 .model-provider-card small {
   color: var(--muted);
 }
+.model-provider-form-error {
+  color:var(--error-ink);
+  overflow-wrap:anywhere;
+}

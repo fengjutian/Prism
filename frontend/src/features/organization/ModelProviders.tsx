@@ -23,6 +23,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const [loadError,setLoadError]=useState<string|null>(null);
   const [loadAttempt,setLoadAttempt]=useState(0);
   const [draft,setDraft]=useState<LocalModelProvider|null>(null);
+  const [draftError,setDraftError]=useState<string|null>(null);
   const [key,setKey]=useState("");
   const [modelText,setModelText]=useState("");
   const [busy,setBusy]=useState(false);
@@ -79,6 +80,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   }
 
   function open(provider:LocalModelProvider,existing=false) {
+    setDraftError(null);
     setDraft(provider);
     setEditing(existing);
     setKey("");
@@ -88,8 +90,9 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
 
   async function save(test=false) {
     if(!draft||busy) return;
+    setDraftError(null);
     if(!editing&&providers.some((provider)=>provider.id===draft.id)) {
-      onError(new Error(t("供应商 ID 已存在，请从列表编辑。")));
+      setDraftError(t("供应商 ID 已存在，请从列表编辑。"));
       return;
     }
     setBusy(true);
@@ -107,7 +110,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         setEditing(true);
         setTested((await api.testModelProvider(saved.id)).models);
       } else setDraft(null);
-    } catch(error) { onError(error); }
+    } catch(error) { setDraftError(error instanceof Error?error.message:String(error)); }
     finally { setBusy(false); }
   }
 
@@ -165,8 +168,9 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </tbody>
       </Table>
     </section>
-    {draft&&<Dialog open title={draft.name||t("自定义供应商")} onOpenChange={(open)=>{if(!open&&!busy){setDraft(null);setKey("");}}}>
+    {draft&&<Dialog open wide title={draft.name||t("自定义供应商")} onOpenChange={(open)=>{if(!open&&!busy){setDraft(null);setKey("");}}}>
       <form className="ui-dialog-form" onSubmit={(event)=>{event.preventDefault();void save();}}>
+        {draftError&&<div className="model-provider-form-error" role="alert">{draftError}</div>}
         <label>{t("供应商 ID")}
           <Input required pattern="[a-z][a-z0-9-]{0,39}" readOnly={editing} value={draft.id}
             onChange={(event)=>setDraft({...draft,id:event.target.value})}/>

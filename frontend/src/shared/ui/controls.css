@@ -26,6 +26,7 @@
   border:1px solid var(--line); border-radius:14px; background:var(--surface);
   color:var(--ink); padding:20px; box-shadow:var(--shadow);
 }
+.ctl-dialog-popup-wide { width:min(640px,calc(100% - 40px)); }
 .ctl-dialog-popup h2 { margin:0 0 20px; font-size:20px; }
 .ui-dialog-form { display:grid; gap:14px; }
 .ui-dialog-form label { display:grid; gap:6px; }
