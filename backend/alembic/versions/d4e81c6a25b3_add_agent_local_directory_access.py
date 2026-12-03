@@ -13,7 +13,9 @@ def upgrade() -> None:
     op.add_column("agents", sa.Column(
         "local_directory_access", sa.String(12), nullable=False, server_default="deny",
     ))
+    op.add_column("agents", sa.Column("local_directory_grant_key", sa.String(64), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column("agents", "local_directory_grant_key")
     op.drop_column("agents", "local_directory_access")

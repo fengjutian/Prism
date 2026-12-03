@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, LOCAL_DIRECTORY_WRITE_TOOLS
+from app.services.tooling.local_directory import local_directory_grant_key
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"
@@ -46,6 +47,8 @@ class PolicyEngine:
                 settings.local_directory_config_file and current_tenant() == DEFAULT_TENANT
                 and agent and tool.execution_type == "builtin"
                 and agent.local_directory_access in {"read", "edit"}
+                and agent.local_directory_grant_key
+                and agent.local_directory_grant_key == local_directory_grant_key()
                 and (not is_write or (agent.local_directory_access == "edit" and not tool.read_only))
             ):
                 decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)

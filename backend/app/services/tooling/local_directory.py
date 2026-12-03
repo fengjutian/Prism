@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+from hashlib import sha256
 from pathlib import Path
 
 from sqlalchemy import select
@@ -22,6 +23,30 @@ LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME})
 LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
+
+
+def _directory_snapshot() -> tuple[Path, str]:
+    if not settings.local_directory_config_file:
+        raise OSError("Local directory support is disabled")
+    with Path(settings.local_directory_config_file).open(encoding="utf-8") as config:
+        root = Path(config.read())
+        selection = os.fstat(config.fileno())
+    if not root.is_absolute() or ".." in root.parts or root == Path(root.anchor):
+        raise ValueError("Invalid local directory")
+    if os.name == "nt" and not re.fullmatch(r"[A-Za-z]:\\", root.anchor):
+        raise ValueError("Only local drive paths are supported")
+    identity = root.stat()
+    if not stat.S_ISDIR(identity.st_mode):
+        raise ValueError("Invalid local directory")
+    data = (str(root), selection.st_mtime_ns, identity.st_dev, identity.st_ino)
+    return root, sha256(repr(data).encode("utf-8")).hexdigest()
+
+
+def local_directory_grant_key() -> str | None:
+    try:
+        return _directory_snapshot()[1]
+    except (OSError, ValueError):
+        return None
 
 
 def ensure_local_directory_tool(db: Session) -> None:
@@ -98,16 +123,11 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         os.close(parent)
 
 
-def _access_local_file(arguments: dict, *, write: bool, create: bool = False) -> dict:
+def _access_local_file(arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None) -> dict:
     try:
-        config = settings.local_directory_config_file
-        if not config:
-            raise OSError("Local directory support is disabled")
-        root = Path(Path(config).read_text(encoding="utf-8"))
-        if not root.is_absolute() or ".." in root.parts or root == Path(root.anchor):
-            raise ValueError("Invalid local directory")
-        if os.name == "nt" and not re.fullmatch(r"[A-Za-z]:\\", root.anchor):
-            raise ValueError("Only local drive paths are supported")
+        root, current_key = _directory_snapshot()
+        if grant_key is not None and grant_key != current_key:
+            raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
         parts = relative.split("/")
         if any(
@@ -145,13 +165,13 @@ def _access_local_file(arguments: dict, *, write: bool, create: bool = False) ->
         ) from exc
 
 
-def read_local_file(arguments: dict) -> dict:
-    return _access_local_file(arguments, write=False)
+def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
+    return _access_local_file(arguments, write=False, grant_key=grant_key)
 
 
-def modify_local_file(arguments: dict) -> dict:
-    return _access_local_file(arguments, write=True)
+def modify_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
+    return _access_local_file(arguments, write=True, grant_key=grant_key)
 
 
-def create_local_file(arguments: dict) -> dict:
-    return _access_local_file(arguments, write=True, create=True)
+def create_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
+    return _access_local_file(arguments, write=True, create=True, grant_key=grant_key)

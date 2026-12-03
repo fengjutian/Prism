@@ -932,7 +932,7 @@ export function AgentStudio() {
 
         {section==="tools"&&<>
           <Field label={t("本地目录权限")}
-            extra={<small className="muted">{t("适用于桌面内置服务。授权后，未接入目录隔离的工具会被拦截。")}</small>}>
+            extra={<small className="muted">{t("适用于桌面内置服务。更换目录后，请先保存为禁止访问，再重新授权。")}</small>}>
             <Select value={draft.local_directory_access}
               style={{maxWidth:280}}
               disabled={!canWrite||!me?.permissions.includes("write:policy")}

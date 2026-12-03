@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
+from app.services.tooling.local_directory import local_directory_grant_key
 from app.db.session import SessionLocal, get_db
 from app.models.entities import Agent, Conversation, KnowledgeBase, Message, RunEvent, ToolApproval
 from app.schemas.dto import (
@@ -209,6 +210,11 @@ def update_agent(
     )
     if access_changed and not principal.can(WRITE_POLICY):
         raise AppError(ErrorCode.POLICY_DENIED, "修改本地目录权限需要 write:policy 权限", status_code=403)
+    if access_changed:
+        grant_key = None if payload.local_directory_access == "deny" else local_directory_grant_key()
+        if payload.local_directory_access != "deny" and grant_key is None:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "请先在桌面偏好设置中选择可用的本地目录", status_code=422)
+        item.local_directory_grant_key = grant_key
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
     if "secret_names" in payload.model_fields_set:

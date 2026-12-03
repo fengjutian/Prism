@@ -46,6 +46,7 @@ from app.services.tool_quota import charge as charge_tool_quota
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
+from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     ensure_artifact_read_tool,
@@ -377,6 +378,10 @@ class ToolGateway:
                     run_id=run_id,
                     artifact_store=ArtifactStore(self._db),
                     on_log=on_log,
+                    directory_grant_key=(
+                        agent.local_directory_grant_key
+                        if tool_name in LOCAL_DIRECTORY_TOOLS and agent_id and agent is not None else None
+                    ),
                 )
         except AppError as exc:
             invocation.status = STATUS_FAILED

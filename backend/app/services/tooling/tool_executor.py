@@ -41,6 +41,7 @@ from app.services.plugins import find_plugin, run_plugin
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import WRITE_TOOL_NAME as LOCAL_WRITE_TOOL
+from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS
 from app.services.tooling.local_directory import create_local_file, modify_local_file, read_local_file
 
 logger = logging.getLogger(__name__)
@@ -75,9 +76,10 @@ async def execute_tool(
     run_id: str | None = None,
     artifact_store: ArtifactStore | None = None,
     on_log: Callable[[ExecutorLogLine], None] | None = None,
+    directory_grant_key: str | None = None,
 ) -> dict[str, Any]:
     if tool.execution_type == "builtin":
-        return await _execute_builtin(tool, arguments)
+        return await _execute_builtin(tool, arguments, directory_grant_key=directory_grant_key)
     if tool.execution_type == "mcp":
         return await _execute_mcp(tool, arguments)
     if tool.execution_type == "executor":
@@ -99,7 +101,9 @@ async def execute_tool(
     )
 
 
-async def _execute_builtin(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[str, Any]:
+async def _execute_builtin(
+    tool: ToolDefinition, arguments: dict[str, Any], *, directory_grant_key: str | None,
+) -> dict[str, Any]:
     implementation = BUILTIN_IMPLEMENTATIONS.get(tool.name)
     if implementation is None:
         raise AppError(
@@ -110,8 +114,13 @@ async def _execute_builtin(tool: ToolDefinition, arguments: dict[str, Any]) -> d
 
     try:
         # 内建实现是同步的，放线程池跑以适配超时控制。
+        kwargs: dict[str, Any] = {}
+        if tool.name in LOCAL_DIRECTORY_TOOLS:
+            if directory_grant_key is None:
+                raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403)
+            kwargs["grant_key"] = directory_grant_key
         return await asyncio.wait_for(
-            asyncio.to_thread(implementation, arguments),
+            asyncio.to_thread(implementation, arguments, **kwargs),
             timeout=tool.timeout_seconds,
         )
     except TimeoutError as exc:
