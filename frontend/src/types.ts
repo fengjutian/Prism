@@ -686,3 +686,25 @@ export interface ImpersonationGrant {
 }
 
 export interface ImpersonationGrantCreated extends ImpersonationGrant { token:string }
+/** 专家市场里的一个包（列表项）。 */
+export interface ExpertPackage {
+  id:string; name:string; description:string; author:string|null;
+  latest_version:string|null; signed:boolean;
+  installed_version:string|null; updated_at:string;
+}
+
+export interface ExpertPackageVersion {
+  version:string; sha256:string; size_bytes:number; signed:boolean; created_at:string;
+}
+
+export interface ExpertPackageDetail {
+  package:ExpertPackage; versions:ExpertPackageVersion[];
+}
+
+export interface ExpertInstallResult {
+  package:string; version:string; agents:number; skills:number; installation_id:string;
+}
+
+export interface ExpertUninstallResult {
+  package:string; deleted:string[]; skipped:string[];
+}

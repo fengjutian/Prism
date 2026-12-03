@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
@@ -538,7 +538,14 @@ export const api={
   request<Membership>("/memberships",{method:"POST",body:JSON.stringify(data)}),
  updateMembership:(id:string,role:string)=>
   request<Membership>(`/memberships/${id}`,{method:"PATCH",body:JSON.stringify({role})}),
- removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Page<Invitation>>("/invitations"), impersonationGrants:()=>request<ImpersonationGrant[]>("/impersonation/grants"),
+ removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Page<Invitation>>("/invitations"), impersonationGrants:()=>request<ImpersonationGrant[]>("/impersonation/grants"), expertPackages:()=>request<ExpertPackage[]>("/expert-packages"),
+ expertPackage:(name:string)=>request<ExpertPackageDetail>(
+  `/expert-packages/${encodeURIComponent(name)}`),
+ installExpertPackage:(name:string,version?:string)=>request<ExpertInstallResult>(
+  `/expert-packages/${encodeURIComponent(name)}/install`,
+  {method:"POST",body:JSON.stringify({version:version||null})}),
+ uninstallExpertPackage:(name:string)=>request<ExpertUninstallResult>(
+  `/expert-packages/${encodeURIComponent(name)}/uninstall`,{method:"POST"}),
  createImpersonationGrant:(data:{tenant_id:string;reason:string;mode?:string;ttl_minutes?:number;target_user?:string})=>
   request<ImpersonationGrantCreated>("/impersonation/grants",{method:"POST",body:JSON.stringify(data)}),
  revokeImpersonationGrant:(id:string)=>
@@ -688,6 +695,19 @@ export function downloadUsage(days:number,bucket:string):Promise<void>{
  return downloadFile(`/usage/export?${params}`,`usage-${bucket}-${days}d.xlsx`);
 }
 
+/** 发布专家包：multipart 上传一个 JSON 包。 */
+export async function publishExpertPackage(file:File):Promise<{name:string;version:string;sha256:string;signed:boolean}|null>{
+ const key=tokenStore.get();
+ const body=new FormData();
+ body.append("file",file);
+ const res=await fetch(`${getApiBase()}/expert-packages/publish`,{
+  method:"POST",
+  headers:key ? {Authorization:`Bearer ${key}`} : {},
+  body,
+ });
+ if(!res.ok) throw new ApiError(await describeError(res), res.status);
+ return res.json() as Promise<{name:string;version:string;sha256:string;signed:boolean}>;
+}
 export const backupApi = {
  download:()=>downloadFile("/backup/export",`backup-${new Date().toISOString().slice(0,10)}.json`),
  restore:(file:File)=>request<BackupImportResult>("/backup/import",{method:"POST",body:file}),

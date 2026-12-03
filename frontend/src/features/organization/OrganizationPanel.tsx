@@ -5,7 +5,7 @@ import {useNavigate} from "react-router-dom";
 import {
   Alert, Button, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "../../shared/ui/kit";
-import {Building2, Users, Boxes, HardDrive, MailPlus, SlidersHorizontal} from "lucide-react";
+import {Building2, Users, Boxes, HardDrive, MailPlus, Package, SlidersHorizontal} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {ApiError,api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
@@ -13,6 +13,7 @@ import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
 import {RuntimeSettingsPanel} from "./RuntimeSettingsPanel";
 import {InvitationsPanel} from "./InvitationsPanel";
+import {ExpertMarketPanel} from "./ExpertMarketPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {ModelProviders} from "./ModelProviders";
@@ -265,6 +266,12 @@ export function OrganizationPanel({me,onError,onRestored}:{
         key:"backup",icon:<HardDrive className="workspace-tab-icon" aria-hidden="true"/>,label:t("备份与恢复"),
         children:<div className="workspace-tabs-pane">
           <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>
+        </div>,
+      }] : []),
+      ...(me?.permissions.includes("write:agents") ? [{
+        key:"experts",icon:<Package className="workspace-tab-icon" aria-hidden="true"/>,label:t("专家市场"),
+        children:<div className="workspace-tabs-pane">
+          <ExpertMarketPanel canPublish={me?.role==="admin"} onError={onError} onInstalled={onRestored}/>
         </div>,
       }] : []),
       {key:"runtime",icon:<SlidersHorizontal className="workspace-tab-icon" aria-hidden="true"/>,label:t("运行时配置"),

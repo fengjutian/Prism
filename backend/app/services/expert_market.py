@@ -126,11 +126,11 @@ def publish(
     raw: bytes,
     *,
     uploaded_by: str | None = None,
+    signature: str | None = None,
 ) -> tuple[ExpertPackage, ExpertPackageVersion]:
     manifest = _validate_manifest(raw)
     name = str(manifest["name"])
     version = str(manifest["version"])
-    signature = manifest.get("signature")
     signed = _verify_signature(raw, signature)
     digest = hashlib.sha256(raw).hexdigest()
 

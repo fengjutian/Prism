@@ -37,10 +37,10 @@ def _extract_key(
     「是否来自 cookie」这个标记很关键：CSRF 校验只对 cookie 认证的写请求生效
     （见 `app/core/cookie_session.py`）。
     """
-    if x_api_key and x_api_key.strip():
-        return x_api_key.strip(), False
     if authorization and authorization.lower().startswith("bearer "):
         return authorization[7:].strip() or None, False
+    if x_api_key and x_api_key.strip():
+        return x_api_key.strip(), False
     if cookie_session.cookie_enabled():
         cookie_token = request.cookies.get(cookie_session.SESSION_COOKIE_NAME)
         if cookie_token:
