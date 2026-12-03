@@ -1,5 +1,5 @@
-import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {PauseCircle, PlayCircle, Trash2} from "lucide-react";
 import {api} from "../../api";
@@ -11,19 +11,26 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   const {t,language}=usePreferences();
   const [agentId,setAgentId]=useState(agents[0]?.id ?? "");
   const [jobs,setJobs]=useState<CronJob[]>([]);
-  const [loading,setLoading]=useState(true);
+  const [loading,setLoading]=useState(Boolean(agentId));
+  const [createOpen,setCreateOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [name,setName]=useState(t("每日汇报"));
   const [prompt,setPrompt]=useState(t("用三句话总结今天的进展。"));
   const [schedule,setSchedule]=useState("0 9 * * *");
+  const loadVersion=useRef(0);
 
   useEffect(()=>{ if(!agentId&&agents[0]) setAgentId(agents[0].id); },[agentId,agents]);
 
   const reload=useCallback(async()=>{
     if(!agentId) return;
-    try { setJobs((await api.cronJobs(agentId)).items); }
-    catch(err) { onError(err); }
-    finally { setLoading(false); }
+    const version=++loadVersion.current;
+    setLoading(true);
+    try {
+      const {items}=await api.cronJobs(agentId);
+      if(version===loadVersion.current) setJobs(items);
+    }
+    catch(err) { if(version===loadVersion.current) onError(err); }
+    finally { if(version===loadVersion.current) setLoading(false); }
   },[agentId,onError]);
 
   useEffect(()=>{ void reload(); },[reload]);
@@ -33,6 +40,7 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
     setBusy(true);
     try{
       await api.createCronJob(agentId,{name:name.trim()||"scheduled job",prompt:prompt.trim(),schedule:schedule.trim()});
+      setCreateOpen(false);
       await reload();
     }catch(err){onError(err);}
     finally{setBusy(false);}
@@ -69,7 +77,7 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       render:(value:string|null)=>value
         ? <Tag color={value==="succeeded"?"success":"error"}>{value}</Tag>
         : <Tag>{t("未执行")}</Tag>},
-    {title:"",key:"actions",width:112,align:"right",
+    {title:t("操作"),key:"actions",width:112,align:"right",
       render:(_,job)=><Space size={0}>
         <Tooltip title={t("立即执行")}>
           <Button size="small" type="text" icon={<PlayCircle size={16}/>}
@@ -89,11 +97,27 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   ];
 
   return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("新建定时任务")}>
-        <div className="stack">
-          <Select value={agentId} onChange={setAgentId} style={{width:"100%"}} aria-label={t("选择 Agent")}
+      <Card size="small" title={t("定时任务")}
+        extra={<Button type="primary" disabled={!agentId||busy}
+          onClick={()=>setCreateOpen(true)}>{t("新建定时任务")}</Button>}>
+        <Space wrap style={{marginBottom:12}}>
+          <Select value={agentId} disabled={busy} onChange={(value)=>{
+            if(value===agentId) return;
+            loadVersion.current++;
+            setJobs([]);
+            setAgentId(value);
+          }}
+            style={{width:220}} aria-label={t("选择 Agent")} placeholder={t("选择 Agent")}
             options={agents.map((item)=>({value:item.id,label:item.name}))}/>
+          <span className="muted">{t("由服务端调度循环触发，进程停止则不会执行")}</span>
+        </Space>
+        <Table<CronJob> rowKey="id" size="small" columns={columns} dataSource={jobs}
+          loading={loading} pagination={false} scroll={{x:600}}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有定时任务。")}/>}}/>
+      </Card>
+      <Modal open={createOpen} title={t("新建定时任务")} footer={null}
+        onCancel={()=>{ if(!busy) setCreateOpen(false); }}>
+        <div className="stack">
           <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("任务名称")}/>
           <Input value={schedule} onChange={(event)=>setSchedule(event.target.value)}
             placeholder={t("cron 表达式，例如 0 9 * * *")}/>
@@ -103,14 +127,6 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
           <Button type="primary" disabled={busy||!prompt.trim()||!schedule.trim()}
             onClick={()=>void create()}>{t("创建任务")}</Button>
         </div>
-      </Card>
-
-      <Card size="small" title={t("定时任务")}
-        extra={<span className="muted">{t("由服务端调度循环触发，进程停止则不会执行")}</span>}>
-        <Table<CronJob> rowKey="id" size="small" columns={columns} dataSource={jobs}
-          loading={loading} pagination={false} scroll={{x:600}}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有定时任务。")}/>}}/>
-      </Card>
-    </div>
+      </Modal>
   </div>;
 }

@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Button, Drawer, Dropdown, Grid, Menu} from "../shared/ui/kit";
+import {Button, Drawer, Dropdown, Grid, Input, Menu, Modal} from "../shared/ui/kit";
 import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
@@ -26,6 +26,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [expandedGroups,setExpandedGroups]=useState<string[]>(["工作区"]);
   const [serverOpen,setServerOpen]=useState(false);
+  const [agentName,setAgentName]=useState<string|null>(null);
+  const [creatingAgent,setCreatingAgent]=useState(false);
   const openCommand=useDesktopUi((state)=>state.openCommand);
   const server=useServerStatus();
 
@@ -52,6 +54,19 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   }));
 
   const closeMobile=()=>setDrawerOpen(false);
+  const closeAgentDialog=()=>{
+    if(!creatingAgent) setAgentName(null);
+  };
+  const createAgent=async()=>{
+    const name=agentName?.trim();
+    if(!name||creatingAgent) return;
+    setCreatingAgent(true);
+    try {
+      if(await useWorkspace.getState().create(name)) setAgentName(null);
+    } finally {
+      setCreatingAgent(false);
+    }
+  };
 
   const sidebar=<>
     <div className="sidebar-head">
@@ -76,12 +91,12 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           closeMobile();
         }}/>
     </nav>
-    {view==="chat"&&agents.length>0&&<section className="agent-list" aria-label="Agent">
+    {view==="chat"&&<section className="agent-list" aria-label="Agent">
       <div className="label">Agent <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
         aria-label={t("新建 Agent")}
         onClick={()=>{
-          const name=window.prompt(t("Agent 名称"));
-          if(name?.trim()) void useWorkspace.getState().create(name.trim());
+          closeMobile();
+          setAgentName("");
         }}/></div>
       {agents.map((agent)=><button type="button" key={agent.id}
         className={`agent ${activeAgent?.id===agent.id?"active":""}`}
@@ -171,5 +186,18 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       </footer>
     </main>
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
+    <Modal open={agentName!==null} title={t("新建 Agent")} onCancel={closeAgentDialog}
+      maskClosable={!creatingAgent} closable={!creatingAgent} width={400}
+      footer={<>
+        <Button onClick={closeAgentDialog} disabled={creatingAgent}>{t("取消")}</Button>
+        <Button type="primary" loading={creatingAgent} disabled={!agentName?.trim()}
+          onClick={()=>void createAgent()}>{t("确定")}</Button>
+      </>}>
+      <form onSubmit={(event)=>{event.preventDefault();void createAgent();}}>
+        <label htmlFor="sidebar-agent-name">{t("Agent 名称")}</label>
+        <Input id="sidebar-agent-name" value={agentName??""} autoFocus disabled={creatingAgent}
+          onChange={(event)=>setAgentName(event.target.value)}/>
+      </form>
+    </Modal>
   </div>;
 }
