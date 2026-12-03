@@ -147,7 +147,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
   [features/mcp-servers.md](features/mcp-servers.md)、
   [features/storage-backends.md](features/storage-backends.md)、
   [features/binary-guard.md](features/binary-guard.md)
-- ✅ **Agent 模板目录**：273 个内置角色定义（agency-agents 271 个 + 从 Octop 搬来的 2 个默认专家，均 MIT）+ 目录浏览 +
+- ✅ **Agent 模板目录**：293 个内置角色定义（agency-agents 271 个 + 从 Octop 搬来的 22 个默认专家，均 MIT）+ 目录浏览 +
   按模板一键创建 Agent，见 [features/agent-templates.md](features/agent-templates.md)
 
 ## V1.1 / V1.2 已立项（部分已实现）

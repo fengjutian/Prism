@@ -78,8 +78,10 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
   }
 
   return <Modal open={open} onCancel={onClose} width={780} footer={null}
+    className="agent-template-picker"
     title={t("从模板创建 Agent")}>
-    <Space direction="vertical" size={12} style={{width:"100%"}}>
+    <Space direction="vertical" size={12} style={{width:"100%"}}
+      className="agent-template-picker-content">
       <Space.Compact style={{width:"100%"}}>
         <Select allowClear value={division} onChange={setDivision}
           placeholder={t("全部分类")} style={{width:200}}
@@ -88,9 +90,8 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
           placeholder={t("搜索角色名称或描述")}/>
       </Space.Compact>
 
-      <div style={{display:"flex",gap:12,minHeight:320}}>
-        <div style={{flex:"1 1 46%",minWidth:0,overflowY:"auto",maxHeight:380,
-          border:"1px solid rgba(128,128,128,0.25)",borderRadius:6,padding:4}}>
+      <div className="agent-template-picker-grid">
+        <div className="agent-template-picker-list">
           <List size="small" dataSource={filtered} locale={{emptyText:
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的模板。")}/>}}
             renderItem={(item)=><List.Item onClick={()=>{ setSelected(item); setName(item.name); }}
@@ -98,7 +99,7 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
                 background:selected?.slug===item.slug ? "rgba(22,119,255,0.12)" : undefined}}>
               <List.Item.Meta
                 avatar={<span style={{fontSize:18}}>{item.emoji||"🤖"}</span>}
-                title={<Space size={6}>
+                title={<Space size={6} className="agent-template-picker-item-title">
                   <Typography.Text strong>{item.name}</Typography.Text>
                   <Tag bordered={false}>{divisionLabel(item.division)}</Tag>
                 </Space>}
@@ -107,7 +108,7 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
             </List.Item>}/>
         </div>
 
-        <div style={{flex:"1 1 54%",minWidth:0,overflowY:"auto",maxHeight:380}}>
+        <div className="agent-template-picker-preview">
           {selected
             ? <Space direction="vertical" size={10} style={{width:"100%"}}>
                 <Typography.Text strong>{selected.emoji} {selected.name}</Typography.Text>

@@ -14,7 +14,7 @@
 }
 
 /* 画布需要完整使用页签内容区，不保留通用面板的外层内边距。 */
-.workflow-canvas-pane {
+.workspace-tabs-pane.workflow-canvas-pane {
   padding: 0;
 }
 

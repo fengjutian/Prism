@@ -309,19 +309,50 @@ def test_experts_file_slugs_all_exist():
         assert slug in catalog.templates, f"experts.json 引用了不存在的模板：{slug}"
 
 
+OCTOP_EXPERT_SLUGS = (
+    # 第一批：Octop 的通用专家与运维工程师，中英各一份。
+    "general-expert",
+    "ops-engineer",
+    # 第二批：Octop 专家库（d509b171）整批搬来的角色，只有中文内容。
+    "code-review-expert",
+    "backend-engineer",
+    "frontend-engineer",
+    "fullstack-engineer",
+    "database-engineer",
+    "devops-sre-engineer",
+    "performance-engineer",
+    "security-engineer",
+    "software-architect",
+    "software-test-engineer",
+    "android-developer",
+    "desktop-client-engineer",
+    "website-replication-expert",
+    "technology-research",
+    "english-expert",
+    "novel-writing-expert",
+    "historical-fiction-novelist",
+    "publishing-fiction-proofreader",
+    "biology-genetics-expert",
+    "visio-expert",
+)
+
+
 def test_octop_default_experts_are_ported():
-    """Octop 内置专家目录里能搬的两个（通用专家、运维工程师）都带齐了元数据。"""
+    """从 Octop 专家库搬来的角色都要有中文模板，且欢迎语 / 快捷提示 / 任务范例齐备。"""
     catalog = agent_templates.load_catalog()
-    for slug in ("general-expert", "ops-engineer"):
+    for slug in OCTOP_EXPERT_SLUGS:
         zh = catalog.get(slug, locale="zh")
-        en = catalog.get(slug, locale="en")
-        assert zh is not None and en is not None, f"缺模板：{slug}"
-        assert zh.content and en.content
+        assert zh is not None, f"缺模板：{slug}"
+        assert zh.content, f"正文为空：{slug}"
+        assert zh.description, f"缺简介：{slug}"
         meta = zh.expert
         assert meta is not None, f"缺专家元数据：{slug}"
-        assert meta.welcome_message
-        assert meta.quick_prompts
-        assert meta.task_examples
+        assert meta.welcome_message, f"缺欢迎语：{slug}"
+        assert meta.quick_prompts, f"缺快捷提示：{slug}"
+        assert meta.task_examples, f"缺任务范例：{slug}"
+    # 前两个是中英双份，其余来自中文库。
+    for slug in OCTOP_EXPERT_SLUGS[:2]:
+        assert catalog.get(slug, locale="en") is not None, f"缺英文模板：{slug}"
 
 
 def test_instantiate_ops_engineer_binds_its_skills(client):

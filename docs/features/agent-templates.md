@@ -56,8 +56,8 @@ backend/app/agent_templates/
 - **slug 取文件名**，不取文件头里的 `name`——这样中英两份文件天然配对，
   同一个 slug 是同一个角色的两种语言。
 - **没有对应语言就不回落**：请求中文时，只有中文有文件的角色会出现。
-  现状是英文 219 个、中文 273 个（219 个配对 + 54 个中文独有），英文独有 0 个。
-  其中 271 个来自 agency-agents，另外 2 个是从 Octop 搬来的默认专家（见
+  现状是英文 219 个、中文 293 个（219 个配对 + 74 个中文独有），英文独有 0 个。
+  其中 271 个来自 agency-agents，另外 22 个是从 Octop 搬来的默认专家（见
   [从 Octop 搬来的默认专家](#从-octop-搬来的默认专家)）。
 - `divisions.json` 是分类的**唯一事实来源**：中文 19 个分类、英文 16 个。
 
@@ -129,7 +129,8 @@ experts/library/ops-engineer/
 1. `infra/agents/experts/`（11 个文件、约 4.4k 行 Python）——专家**机制**：
    manifest 解析、头像、发布快照、SkillHub 市场、默认 Agent 引导。
 2. `infra/agents/subagents/library/`（271 个角色、约 14k 行）——`agency-agents` 角色库。
-   **这份我们已经搬了**（`backend/app/agent_templates/library/`，271 个 zh + 217 个 en）。
+   **这份我们已经搬了**（`backend/app/agent_templates/library/`，271 个 zh + 217 个 en），
+   另从 Octop 专家库补了 22 个默认专家。
 
 所以「Octop 的专家」不是我们没搬的内容库——内容库早搬了。真正没做的是
 **第 1 套：把角色升级成「带技能、带子代理、带快捷提示、带欢迎语的工作区包」的那层机制**。
@@ -220,18 +221,22 @@ Octop 的子代理是工作区里的 `agents/*.md`，运行时现找。我们把
 
 ## 从 Octop 搬来的默认专家
 
-Octop 内置专家目录 `infra/agents/experts/library/`（3935f843）里只有三个专家，
-能搬的两个已经落地为模板 + 专家元数据：
+Octop 的默认专家库在 `src/octop/infra/agents/experts/library/`。**本仓库里的 `Octop/` 副本只有
+3 个专家（`3935f843`），完整库在本地检出的 `d509b171` 里共 45 个**——批量搬运用的是后者。
+最终搬了 22 个：2 个手写改写、20 个整批搬运。
 
 | 本仓库模板 | 来源 | 关键内容 |
 |---|---|---|
 | `general-expert`（通用专家） | `default/` 的 `AGENTS.md` + `manifest.json` | 6 条快捷提示（开始任务 / 先做计划 / 分析情况 / 直接产出 / 优化内容 / 记住偏好）、3 条任务范例 |
 | `ops-engineer`（运维工程师 Ops） | `ops-engineer/` 的 `SOUL.md` + `IDENTITY.md` + `manifest.json` | 6 条快捷提示（K8s / Docker / 磁盘内存 / 服务端口 / 网络 / 写脚本）、6 条任务范例、捆绑技能 `debug` + `incident-response` + `deploy-checklist` |
+| 13 个工程角色：`code-review-expert`、`backend-engineer`、`frontend-engineer`、`fullstack-engineer`、`database-engineer`、`devops-sre-engineer`、`performance-engineer`、`security-engineer`、`software-architect`、`software-test-engineer`、`android-developer`、`desktop-client-engineer`、`website-replication-expert` | 各自的 `manifest.json` + `SOUL.md` | 每个 3–6 条快捷提示 + 3–6 条任务范例，正文逐字搬运 |
+| 5 个专项角色：`technology-research`、`english-expert`、`novel-writing-expert`、`historical-fiction-novelist`、`publishing-fiction-proofreader` | 同上 | 同上 |
+| `biology-genetics-expert`（学术）、`visio-expert`（设计） | 同上 | 同上 |
 
-这两个模板在「Agent 管理 → 从模板创建」里的分类是「专项」（通用专家）与「工程」（运维工程师）。
-后端把模板目录缓存在进程内，**换上新模板要重启后端**才会出现在列表里。
+在「Agent 管理 → 从模板创建」里的分类：工程 13 个进「工程」，专项 5 个进「专项」，
+遗传学进「学术」，Visio 进「设计」。后端把模板目录缓存在进程内，**换上新模板要重启后端**才会出现。
 
-正文**按本平台改写**，不是逐字照抄——这一点必须说清楚，否则用户会以为它和 Octop 一模一样：
+前两个的正文**按本平台改写**，不是逐字照抄：
 
 - `default/AGENTS.md` 里的 `memory_save`、`octop-memory`、`skills/<slug>/`、`agents/<slug>.md`
   等 Octop 工作区约定，本平台没有对应物，换成了「对话上下文、已挂载技能与知识库」；
@@ -239,12 +244,19 @@ Octop 内置专家目录 `infra/agents/experts/library/`（3935f843）里只有�
   同样不存在，删掉；改成说明本平台终端只放行只读白名单命令（`pwd` / `ls` / `cat` / `grep` / `df` / `du` 等），
   写操作要用户在自己机器上跑。不写这句，专家会教用户去点一个不存在的按钮。
 
-**第三个专家没有搬**：`tencent-cvm-ops` 依赖 `tencentcloud-infra`、`cvm-ai-doctor`
-两个 SkillHub 技能和一套 CVM runbook，本仓库都没有。只搬提示词会得到一个
-声称能查云监控、实际什么也查不了的专家——那比没有更糟。
+后 20 个是**逐字搬运**，只补了 YAML 头（名字 / 简介 / 颜色取自 manifest，emoji 与 vibe 是本仓库补的）。
+它们只有中文正文，所以英文界面看不到——和已有的 54 个中文独有角色同一套约定。
+
+**其余 23 个没搬**，原因三类（完整清单见 notice）：
+
+- 依赖本仓库没有的 SkillHub 技能（`tencent-cvm-ops`、`cvm-ai-doctor`、`wechat-ops`、
+  `stock-assistant`、`office-automation` 等）——只搬提示词会得到声称能查云监控、实际什么也查不了的专家；
+- `engineering` / `design` 是按分类组织的技能包入口，它们捆绑的技能本仓库已有独立技能目录；
+- `product-manager` 与本仓库已有同名模板重复，`multi-agent-orchestrator` 引用 Octop 的
+  `subagents/library/` 路径且与本仓库的 `agents-orchestrator` 重复。
 
 元数据放在 `library/experts.json`，中英模板共用一份（专家元数据是语言无关的，
-机制上就如此）。来源、改动与 MIT 许可全文见
+机制上就如此）。来源、改动、未搬清单与 MIT 许可全文见
 `backend/app/agent_templates/library/OCTOP-EXPERTS-NOTICE.md`。
 
 ## 超长正文会被截断（但现在走不到这条路）
@@ -275,7 +287,7 @@ Octop 内置专家目录 `infra/agents/experts/library/`（3935f843）里只有�
 ## 验证
 
 - `backend/tests/test_agent_templates.py`：24 条，覆盖
-  目录加载（273 个 slug / 中文 273 / 英文 219）、语言不回落、中英 slug 配对、
+  目录加载（293 个 slug / 中文 293 / 英文 219）、语言不回落、中英 slug 配对、
   分类元数据与磁盘目录一致、文件头解析（坏文件显式报错）、截断策略、
   列表与筛选接口、详情接口、创建 Agent（落库 + 存 v1 + 写审计 + 权限）、
   超限截断的显式上报、默认上限下**没有模板需要截断**。

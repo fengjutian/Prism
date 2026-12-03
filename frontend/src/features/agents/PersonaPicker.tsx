@@ -3,6 +3,7 @@ import {App, Button, Empty, Input, Modal, Space, Tag, Typography} from "../../sh
 import {api} from "../../api";
 import type {Agent,Persona} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import "./PersonaPicker.css";
 
 /**
  * 从 MBTI 人设创建 Agent。
@@ -62,15 +63,14 @@ export function PersonaPicker({open,onClose,onCreated,onError}:{
 
   return <Modal open={open} onCancel={onClose} width={820} footer={null}
     title={t("按人设创建")}>
-    <Space direction="vertical" size={12} style={{width:"100%"}}>
-      <div style={{display:"flex",gap:12,minHeight:320}}>
-        <div style={{flex:"1 1 46%",minWidth:0,overflowY:"auto",maxHeight:380,
-          border:"1px solid rgba(128,128,128,0.25)",borderRadius:6,padding:4}}>
+    <Space direction="vertical" size={12} align="stretch">
+      <div className="persona-picker-grid">
+        <div className="persona-picker-list">
           {personas.map((item)=><div key={item.code}
             onClick={()=>{ setSelected(item); setName(item.name_zh); }}
             style={{cursor:"pointer",padding:"6px 8px",borderRadius:4,
               background:selected?.code===item.code ? "rgba(22,119,255,0.12)" : undefined}}>
-            <Space size={6}>
+            <Space size={6} wrap>
               <span style={{fontSize:16,color:item.color}}>{item.symbol}</span>
               <Typography.Text strong>{item.code} · {item.name_zh}</Typography.Text>
               <Tag bordered={false}>{item.nickname_zh}</Tag>
@@ -85,9 +85,9 @@ export function PersonaPicker({open,onClose,onCreated,onError}:{
             description={t("没有匹配的模板。")}/>}
         </div>
 
-        <div style={{flex:"1 1 54%",minWidth:0,overflowY:"auto",maxHeight:380}}>
+        <div className="persona-picker-preview">
           {selected
-            ? <Space direction="vertical" size={10} style={{width:"100%"}}>
+            ? <Space direction="vertical" size={10} align="stretch">
                 <Typography.Text strong>
                   {selected.symbol} {selected.code} · {selected.name_zh}（{selected.name_en}）
                 </Typography.Text>
@@ -97,7 +97,7 @@ export function PersonaPicker({open,onClose,onCreated,onError}:{
                 <Typography.Text type="secondary">{selected.descriptors_zh}</Typography.Text>
                 <Typography.Text strong>{t("行为风格")}</Typography.Text>
                 <pre style={{whiteSpace:"pre-wrap",wordBreak:"break-word",margin:0,
-                  fontSize:12,maxHeight:220,overflow:"auto"}}>{preview}</pre>
+                  fontSize:12}}>{preview}</pre>
               </Space>
             : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
               description={t("选一个人设类型")}/>}

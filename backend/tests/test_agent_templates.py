@@ -14,9 +14,9 @@ from app.services import agent_templates
 
 def test_catalog_loads_bundled_templates():
     catalog = agent_templates.load_catalog()
-    # 273 个 slug：英文 219 个 + 中文独有 54 个
-    assert len(catalog.templates) == 273
-    assert len(catalog.list_templates(locale="zh")) == 273
+    # 293 个 slug：英文 219 个 + 中文独有 74 个
+    assert len(catalog.templates) == 293
+    assert len(catalog.list_templates(locale="zh")) == 293
     assert len(catalog.list_templates(locale="en")) == 219
 
 
@@ -25,7 +25,7 @@ def test_locale_does_not_fall_back_to_another_language():
     catalog = agent_templates.load_catalog()
     zh = {item.slug for item in catalog.list_templates(locale="zh")}
     en = {item.slug for item in catalog.list_templates(locale="en")}
-    assert len(zh - en) == 54
+    assert len(zh - en) == 74
     assert len(en - zh) == 0
 
 
@@ -153,8 +153,8 @@ def test_list_templates_endpoint(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["locale"] == "zh"
-    assert body["total"] == 273
-    assert len(body["templates"]) == 273
+    assert body["total"] == 293
+    assert len(body["templates"]) == 293
     assert body["divisions"]
     first = body["templates"][0]
     assert first["slug"] and first["name"]

@@ -1,0 +1,40 @@
+.persona-picker-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  gap: 12px;
+  min-height: 320px;
+}
+
+.persona-picker-list,
+.persona-picker-preview {
+  min-width: 0;
+  max-height: 380px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.persona-picker-list {
+  padding: 4px;
+}
+
+.persona-picker-preview {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.persona-picker-preview > .ui-empty {
+  min-height: 100%;
+}
+
+@media (max-width: 640px) {
+  .persona-picker-grid {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .persona-picker-list,
+  .persona-picker-preview {
+    max-height: 260px;
+  }
+}

@@ -12,9 +12,9 @@
 > Octop 那边也带了同一份库（`infra/agents/subagents/library/`），但它**没有把上游的
 > LICENSE 一起拷进去**——我们补上了。
 
-例外是 `library/{zh,en}/specialized/general-expert.md` 与
-`library/{zh,en}/engineering/ops-engineer.md`：这两个是**从 Octop 的默认专家目录搬来的**
-（MIT），正文按本平台改写，来源与改动见 `library/OCTOP-EXPERTS-NOTICE.md`。
+例外是 22 个模板：`library/zh|en/specialized/general-expert.md`、`library/zh|en/engineering/ops-engineer.md`，
+以及 `library/zh/` 下 20 个工程 / 专项 / 学术 / 设计角色——这些是**从 Octop 的专家库搬来的**
+（MIT），前两个按本平台改写、其余逐字搬运，来源与改动见 `library/OCTOP-EXPERTS-NOTICE.md`。
 
 ## 目录结构
 

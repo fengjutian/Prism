@@ -82,7 +82,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（273 个内置角色 + 一键创建，其中 2 个是从 Octop 搬来的默认专家）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
+| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（293 个内置角色 + 一键创建，其中 22 个是从 Octop 搬来的默认专家）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ✅ 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 + **运行时切换**（人设是叠加层，见 [persona-runtime-switch.md](persona-runtime-switch.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
@@ -261,7 +261,7 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 专家目录：**已完成**——角色内容库（273 个角色 + 一键创建，含从 Octop 搬来的 2 个默认专家）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）与头像都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；
+- 专家目录：**已完成**——角色内容库（293 个角色 + 一键创建，含从 Octop 搬来的 22 个默认专家）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）与头像都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；
   **市场发布仍未做**，但已从「不做」转为立项（V1.2，做的是签名包 + 安装记录的最小集合，见 [planned-backlog.md](planned-backlog.md) §5）
 - 人设 MBTI：已完成（16 型档案 + 渲染 + 按人设创建 + 测评问卷，见 [persona-mbti.md](persona-mbti.md)）
 - Git 仓库操作：已完成（状态 / 差异 / 提交记录 + 暂存与提交，见 [git-integration.md](git-integration.md)）
