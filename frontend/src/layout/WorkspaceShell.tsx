@@ -68,30 +68,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     }
   };
 
-  const sidebar=<>
-    <div className="sidebar-head">
-      <BrandMark size={34}/>
-      <div className="sidebar-brand-copy">
-        <strong>Agent Platform</strong>
-        <small>{t("桌面工作区")}</small>
-      </div>
-    </div>
-    <button type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
-      <Search size={16} aria-hidden="true"/>
-      <span>{t("搜索或跳转")}</span>
-      <kbd>Ctrl K</kbd>
-    </button>
-    <div className="sidebar-scroll">
-    <nav className="workspace-nav" aria-label={t("工作区导航")}>
-      <Menu selectedKeys={[view]} openKeys={expandedGroups}
-        onOpenChange={(keys)=>setExpandedGroups(keys)}
-        items={menuItems}
-        onClick={({key})=>{
-          navigate(viewPath(key));
-          closeMobile();
-        }}/>
-    </nav>
-    {view==="chat"&&<section className="agent-list" aria-label="Agent">
+  const agentList=<section className="agent-list" aria-label="Agent">
       <div className="label">Agent <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
         aria-label={t("新建 Agent")}
         onClick={()=>{
@@ -108,7 +85,32 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         <AgentAvatar agent={agent} size={29} shape="square"/>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
       </button>)}
-    </section>}
+    </section>;
+
+  const sidebar=<>
+    <div className="sidebar-head">
+      <BrandMark size={34}/>
+      <div className="sidebar-brand-copy">
+        <strong>Agent Platform</strong>
+        <small>{t("桌面工作区")}</small>
+      </div>
+    </div>
+    <button type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
+      <Search size={16} aria-hidden="true"/>
+      <span>{t("搜索或跳转")}</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <div className="sidebar-scroll">
+      <nav className="workspace-nav" aria-label={t("工作区导航")}>
+        <Menu selectedKeys={[view]} openKeys={expandedGroups}
+          onOpenChange={(keys)=>setExpandedGroups(keys)}
+          items={menuItems}
+          onClick={({key})=>{
+            navigate(viewPath(key));
+            closeMobile();
+          }}/>
+      </nav>
+      {compact&&view==="chat"&&agentList}
     </div>
     <footer>
       <NavLink className="workspace-settings" to={viewPath(settingsItem.id)} onClick={closeMobile}>
@@ -170,7 +172,10 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
             onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
         </div>
       </header>
-      {children}
+      {view==="chat"?<div className="workspace-chat-body">
+        {!compact&&<aside className="workspace-agent-rail">{agentList}</aside>}
+        {children}
+      </div>:children}
       <footer className="workspace-statusbar">
         <span className={`status-chip is-${server.status}`}>
           <span className="status-dot" aria-hidden="true"/>

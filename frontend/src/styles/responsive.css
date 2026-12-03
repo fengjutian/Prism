@@ -19,7 +19,10 @@
 .error .link{color:var(--error-ink);font-size:14px}
 
 /* ---- 窄屏：侧栏变成顶部条，双栏变单栏 ---- */
-@media (max-width: 1024px) {
+/* 断点取 991 而不是 1024：WorkspaceShell 用 Grid.useBreakpoint 的 lg（min-width:992）
+   决定是否渲染 <aside>。若 CSS 在 1024 就先竖排、JS 仍在渲染侧栏，
+   侧栏会占满整屏高度、把主区顶到折线以下（body 又是 overflow:hidden，于是一片空白）。 */
+@media (max-width: 991px) {
  body{min-width:0}
 
  .shell{flex-direction:column}

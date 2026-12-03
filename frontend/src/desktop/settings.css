@@ -2,12 +2,15 @@
 
 .settings-page {
   display: block;
-  padding: 20px;
+  /* 页面留白跟着窗口走：窄窗不挤、宽窗不空。 */
+  padding: clamp(12px, 1.4vw, 20px);
 }
 
-/* 一页四块内容改成 tabs：每栏只回答一个问题，标签栏右侧常驻连接状态。 */
+/* 一页四块内容改成 tabs：每栏只回答一个问题，标签栏右侧常驻连接状态。
+   宽度取满可用空间、只在超宽屏上封顶，避免宽屏右侧留一大块死白。 */
 .settings-tabs {
-  max-width: 920px;
+  width: 100%;
+  max-width: 1120px;
   overflow: hidden;
   border: 1px solid var(--line);
 }
@@ -24,9 +27,8 @@
   display: grid;
   gap: 16px;
   align-content: start;
-  padding: 20px;
+  padding: clamp(12px, 1.6vw, 20px);
 }
-
 
 .settings-card .ui-card-body {
   padding: 18px;
@@ -239,6 +241,7 @@
   font-weight: 650;
 }
 
+/* 中窄窗：状态挪回卡片里，地址与操作改成上下两行，操作按钮不再被挤成一条细缝。 */
 @media (max-width: 900px) {
   .settings-page {
     padding: 12px;
@@ -257,8 +260,39 @@
     flex-direction: column;
   }
 
+  .settings-server-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
   .settings-about {
     align-items: flex-start;
     flex-wrap: wrap;
   }
+}
+
+/* 窄窗：四栏标签已经由组件库收成小号，这里再让信息栅格跟着单列。 */
+@media (max-width: 640px) {
+  .settings-page {
+    padding: 10px;
+  }
+
+  .settings-tabs {
+    border-radius: 12px;
+  }
+
+  .settings-pane {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .settings-server-actions .ui-button {
+    flex: 1 1 0;
+  }
+
+  .settings-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+
 }

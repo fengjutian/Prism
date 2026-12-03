@@ -423,7 +423,7 @@ body {
   scrollbar-color: var(--input-line) transparent;
 }
 
-.workspace-main > .chat-workspace {
+.workspace-chat-body > .chat-workspace {
   flex: 1;
   min-height: 0;
   overflow: hidden;
