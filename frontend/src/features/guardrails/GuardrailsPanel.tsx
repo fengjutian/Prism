@@ -184,8 +184,9 @@ export function GuardrailsPanel({canManage,onError}:{
           <Alert type="info" showIcon style={{marginBottom:12}}
             message={t("默认关闭。策略只在 GUARDRAIL_ENABLED=true 时生效；输入在调模型前检查，输出在落库前检查（流式会先缓冲，命中拦截时不会先漏出文本）。")}/>
           <Card size="small" title={t("策略")}
-            extra={<Button type="primary" disabled={!canManage} onClick={startCreate}>
-              {t("新建策略")}</Button>}>
+            extra={canManage
+              ? <Button type="primary" onClick={startCreate}>{t("新建策略")}</Button>
+              : <Tag>{t("只读")}</Tag>}>
             <Table<GuardrailPolicy> rowKey="id" size="small" columns={policyColumns}
               dataSource={policies} loading={loading} pagination={false} scroll={{x:760}}
               locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}

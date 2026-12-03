@@ -77,6 +77,7 @@ beforeEach(()=>{
   vi.spyOn(api,"runs").mockResolvedValue(page([]));
   vi.spyOn(api,"agentVersions").mockResolvedValue([]);
   vi.spyOn(api,"agentReleases").mockResolvedValue([]);
+  vi.spyOn(api,"semanticCacheStats").mockResolvedValue({entries:0,hits:0});
   useWorkspace.setState({agents:[],activeAgentId:null,loading:false,loaded:true});
 });
 
@@ -91,6 +92,7 @@ describe("Studio 草稿",()=>{
       secret_names:[],
       welcome_message:"",
       quick_prompts:[],
+      semantic_cache_enabled:false,
     });
   });
 
@@ -126,6 +128,11 @@ describe("Studio 草稿",()=>{
 
   it("新建 Agent 没有基线，不报告差异",()=>{
     expect(draftDiff(draftFromAgent(null),null)).toEqual([]);
+  });
+
+  it("语义缓存开关是草稿差异的一部分",()=>{
+    const draft={...draftFromAgent(agent),semantic_cache_enabled:true};
+    expect(draftDiff(draft,agent)).toEqual(["语义缓存"]);
   });
 });
 
