@@ -228,6 +228,10 @@ describe("defaultSpecFor",()=>{
     expect(defaultSpecFor("loop").step).toBeTruthy();
     expect(defaultSpecFor("approval").ask).toBeTruthy();
     expect(defaultSpecFor("script").code).toBeTruthy();
+    expect(defaultSpecFor("http").url).toBeTruthy();
+    expect(defaultSpecFor("form").fields).toBeTruthy();
+    expect(defaultSpecFor("delay").seconds as number).toBeGreaterThan(0);
+    expect(defaultSpecFor("subflow").workflow).toBeTruthy();
     expect(defaultSpecFor("noop")).toEqual({});
   });
 
