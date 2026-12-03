@@ -14,9 +14,9 @@
 | 后端 Python 文件 | 657 | 207 |
 | 后端代码行 | ~125,000 | 45,357 |
 | API 路由模块 | 55 | 46 个文件、45 个 router、230 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 88 个 ts/tsx、13,048 行、21 个视图 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 89 个 ts/tsx、13,219 行、21 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 113 个测试文件、1594 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 114 个测试文件、1601 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
 **结论先行**：代码量仍差约 2.8 倍（≈125,000 行 vs 45,357 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。

@@ -12,6 +12,10 @@
  * CI 里的后端测试会拿新代码生成的结果去比对。
  */
 import {it, expect} from "vitest";
+// 这个文件只在 vitest（node 环境）里跑，不进浏览器构建。
+// 前端刻意不装 @types/node（浏览器项目装它容易让 DOM 类型被 node 类型污染），
+// 所以这里按需声明这一个模块，而不是给整个项目加 @types/node。
+// @ts-expect-error - node:fs 的类型见上方说明
 import {writeFileSync} from "node:fs";
 import {specToGraph, graphToSpec} from "./workflowGraph";
 

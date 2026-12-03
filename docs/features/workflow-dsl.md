@@ -252,7 +252,7 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
    `script` 节点（超时 + 资源上限 + 默认审批），见
    [workflow-expressions-and-script.md](workflow-expressions-and-script.md)。
 
-## 8. 验收（`backend/tests/test_workflow_dsl.py` 36 条 + `test_sdk_cli.py` 里 9 条工作流用例）
+## 8. 验收（`backend/tests/test_workflow_dsl.py` + `test_workflow_canvas_spec.py` + `test_sdk_cli.py` 里 9 条工作流用例）
 
 - 分支：走 `then` 时 `else` 支被记为跳过，下游汇聚照常跑（真值/假值各一条）；
 - 并行：一出两进，两支都完成后汇聚节点才跑；
@@ -267,3 +267,16 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 - 边界：停用的定义不能发起运行；跨租户 404；viewer 不能建定义；后端配置错误不留孤儿执行记录；
 - CLI：`validate` / `create --file` / `run --wait`（失败退出码 1）/ `approve --reject` /
   `diagram` 的输出与参数传递；`--input` 不是合法 JSON 时退出码 2。
+
+**画布部分**（`frontend/src/features/workflows/workflowGraph.test.ts` 26 条 +
+`backend/tests/test_workflow_canvas_spec.py` 5 条）：
+
+- 转换：DSL → 图 → DSL 语义不变；往返两次结果稳定（幂等）；糖（`next` / `then` / `else`）
+  正确展开成边、又正确还原成糖；
+- 端口：分支的两条边落到 `true` / `false`，其它节点是默认端口；
+  分支上误连的普通端口被忽略（否则后端必 422）；
+- 坐标：`position` 过校验、归一化后仍在、刷新不丢布局；坐标不进执行语义
+  （有无坐标跑出来的节点产出集合一致）；
+- 一致性：后端**原样接受**前端生成的 spec（fixture 由前端用例生成，不是手抄），
+  糖展开后的端口与语义对得上；分支出边被删光时后端拒收；
+- 本地拦截：自环、重复边、无出边的分支在画布上就提示，不等用户点保存。
