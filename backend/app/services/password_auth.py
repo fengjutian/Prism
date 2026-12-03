@@ -13,7 +13,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -41,6 +41,19 @@ def normalize_username(username: str) -> str:
         return ""
     return raw if raw.startswith(LOCAL_PREFIX) else f"{LOCAL_PREFIX}{raw}"
 
+
+def issue_session(db: Session, user: User) -> tuple[str, PasswordSession]:
+    """给一个已通过验证的人签发会话令牌（密码 / OAuth / LDAP 共用）。"""
+    raw = generate_session_token()
+    session = PasswordSession(
+        user_id=user.id,
+        token_hash=hash_session_token(raw),
+        expires_at=datetime.now(UTC) + timedelta(hours=settings.password_session_hours),
+        tenant_id=user.tenant_id,
+    )
+    db.add(session)
+    db.flush()
+    return raw, session
 
 def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
@@ -79,15 +92,7 @@ class PasswordAuthService:
         if user is None or not stored or not ok:
             raise AppError(ErrorCode.UNAUTHORIZED, "用户名或密码不正确", status_code=401)
 
-        raw = generate_session_token()
-        session = PasswordSession(
-            user_id=user.id,
-            token_hash=hash_session_token(raw),
-            expires_at=datetime.now(UTC) + timedelta(hours=settings.password_session_hours),
-            tenant_id=user.tenant_id,
-        )
-        self._db.add(session)
-        self._db.flush()
+        raw, session = issue_session(self._db, user)
         return raw, session, user
 
     def authenticate(self, raw: str) -> tuple[User, PasswordSession] | None:
@@ -109,7 +114,8 @@ class PasswordAuthService:
             .where(User.id == session.user_id)
             .execution_options(**{INCLUDE_ALL_TENANTS: True})
         )
-        if user is None or not user.password_hash:
+        # OAuth / LDAP 用户没有密码：会话令牌本身就是「已通过身份验证」的证明。
+        if user is None:
             return None
         session.last_used_at = now
         # 认证阶段就把这次「最后使用时间」提交掉，而不是只 flush。
@@ -148,8 +154,11 @@ class PasswordAuthService:
     def ensure_bootstrap_admin(self) -> None:
         """按环境变量创建初始管理员账号。
 
-        默认 admin/admin。账号已存在时只补平台超管标记与 admin membership，
-        **不覆盖已有密码**——否则每次重启都会把用户改过的密码重置回环境变量。
+        `BOOTSTRAP_ADMIN_PASSWORD` **默认为空** → 不建号 →
+        进台走「首启向导」（`POST /api/v1/setup/admin`）或 bootstrap admin key。
+        显式配置时（形如 `BOOTSTRAP_ADMIN_PASSWORD=admin`）账号已存在就只补
+        平台超管标记与 admin membership，**不覆盖已有密码**——
+        否则每次重启都会把用户改过的密码重置回环境变量。
         """
         password = settings.bootstrap_admin_password
         if not password:
@@ -211,4 +220,89 @@ class PasswordAuthService:
                 "display_name": user.display_name,
             },
         }
+
+    # ------------------------------------------------------------------
+    # 首启向导
+    # ------------------------------------------------------------------
+
+    def is_initialized(self) -> bool:
+        """系统是否已初始化。
+
+        判据：**存在 admin Membership**——
+        与 `ensure_bootstrap_admin()` 的判定保持一致：
+        配了 `BOOTSTRAP_ADMIN_PASSWORD` 就会建出 admin membership，
+        于是向导自动关闭；没配就用向导当场设一个。
+
+        跨租户看：平台超管可能建在别的租户里。
+        """
+        count = self._db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.role == "admin")
+            .execution_options(**{INCLUDE_ALL_TENANTS: True})
+        )
+        return (count or 0) > 0
+
+    def create_initial_admin(
+        self,
+        *,
+        username: str,
+        password: str,
+    ) -> tuple[str, PasswordSession, User]:
+        """设置初始管理员，并直接返回一个可用的会话。
+
+        ⚠️ **调用方必须先判 `is_initialized()`**——
+        这是免认证端点，少判一次就是未授权提权。
+
+        ⚠️ **调用方必须已把租户上下文切到默认租户**：
+        用户、成员关系、会话都是租户作用域的行，
+        写到别的租户去就等于建了一个进不去的账号。
+        """
+        if len(password) < 8:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "密码至少 8 位", status_code=422)
+        subject = normalize_username(username)
+        if not subject:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "用户名不能为空", status_code=422)
+
+        user = _find_user(self._db, subject)
+        if user is None:
+            user = User(
+                subject=subject,
+                display_name=username.strip() or "admin",
+                auth_source="local",
+                tenant_id=DEFAULT_TENANT,
+                password_hash=hash_password(password),
+                is_platform_admin=True,
+            )
+            self._db.add(user)
+            self._db.flush()
+        else:
+            # 账号已存在（可能只建过没设密码）：把密码设掉并补上超管标记。
+            user.password_hash = hash_password(password)
+            user.is_platform_admin = True
+            self._db.flush()
+
+        membership = self._db.scalar(
+            select(Membership).where(
+                Membership.subject == subject,
+                Membership.tenant_id == DEFAULT_TENANT,
+            )
+        )
+        if membership is None:
+            self._db.add(
+                Membership(subject=subject, role="admin", tenant_id=DEFAULT_TENANT)
+            )
+        else:
+            membership.role = "admin"
+
+        raw = generate_session_token()
+        session = PasswordSession(
+            user_id=user.id,
+            token_hash=hash_session_token(raw),
+            expires_at=datetime.now(UTC) + timedelta(hours=settings.password_session_hours),
+            tenant_id=DEFAULT_TENANT,
+        )
+        self._db.add(session)
+        self._db.flush()
+        return raw, session, user
 

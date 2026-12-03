@@ -30,6 +30,50 @@ def _extract_key(authorization: str | None, x_api_key: str | None) -> str | None
     return None
 
 
+async def authenticate_credentials(raw: str | None, db: Session) -> Principal:
+    """凭据 → 身份。
+
+    HTTP 路由（`get_principal`）与 WebSocket 握手（`app/services/ws_auth.py`）
+    共用这一份：凭据有三路分流（session token / JWT / API Key），
+    写两遍迟早漂移。
+
+    只做「凭据 → 身份」这一件事：限流、租户落地、偏好与成员关系由调用方
+    按自己的生命周期安排（HTTP 在依赖里收尾，WS 在握手时收尾）。
+    """
+    if not settings.auth_enabled:
+        # 认证关闭：退化为匿名管理员（仅限本地开发）。
+        return ANONYMOUS_ADMIN
+
+    raw = (raw or "").strip()
+    if not raw:
+        raise AppError(
+            ErrorCode.UNAUTHORIZED,
+            "缺少凭据：请使用 Authorization: Bearer <API Key 或 JWT> 或 X-API-Key 头",
+            status_code=401,
+        )
+
+    if looks_like_session_token(raw):
+        authenticated = PasswordAuthService(db).authenticate(raw)
+        if authenticated is None:
+            raise AppError(ErrorCode.UNAUTHORIZED, "登录会话已失效，请重新登录", status_code=401)
+        password_user, _session = authenticated
+        return principal_for(
+            key_id=password_user.subject,
+            name=password_user.display_name or password_user.subject,
+            role="viewer",
+            auth_method="password",
+            tenant_id=password_user.tenant_id,
+            platform_admin=password_user.is_platform_admin,
+            user_id=password_user.id,
+        )
+    if looks_like_jwt(raw):
+        return await principal_from_token(raw)
+    authenticated = ApiKeyService(db).authenticate(raw)
+    if authenticated is None:
+        raise AppError(ErrorCode.UNAUTHORIZED, "API Key 无效或已停用", status_code=401)
+    return authenticated
+
+
 async def get_principal(
     authorization: Annotated[str | None, Header()] = None,
     x_api_key: Annotated[str | None, Header()] = None,
@@ -40,38 +84,7 @@ async def get_principal(
     凭据带两个点就按 JWT（OIDC）处理，否则按 API Key 查库：
     我们自己的 API Key 形如 `oak_xxx`，不含点，两者不会混淆。
     """
-    if not settings.auth_enabled:
-        principal = ANONYMOUS_ADMIN
-    else:
-        raw = _extract_key(authorization, x_api_key)
-        if raw is None:
-            raise AppError(
-                ErrorCode.UNAUTHORIZED,
-                "缺少凭据：请使用 Authorization: Bearer <API Key 或 JWT> 或 X-API-Key 头",
-                status_code=401,
-            )
-
-        if looks_like_session_token(raw):
-            authenticated = PasswordAuthService(db).authenticate(raw)
-            if authenticated is None:
-                raise AppError(ErrorCode.UNAUTHORIZED, "登录会话已失效，请重新登录", status_code=401)
-            password_user, _session = authenticated
-            principal = principal_for(
-                key_id=password_user.subject,
-                name=password_user.display_name or password_user.subject,
-                role="viewer",
-                auth_method="password",
-                tenant_id=password_user.tenant_id,
-                platform_admin=password_user.is_platform_admin,
-                user_id=password_user.id,
-            )
-        elif looks_like_jwt(raw):
-            principal = await principal_from_token(raw)
-        else:
-            authenticated = ApiKeyService(db).authenticate(raw)
-            if authenticated is None:
-                raise AppError(ErrorCode.UNAUTHORIZED, "API Key 无效或已停用", status_code=401)
-            principal = authenticated
+    principal = await authenticate_credentials(_extract_key(authorization, x_api_key), db)
     # 认证通过后才限流：拿不到身份的请求没必要占用桶。
     await enforce_rate_limit(principal.key_id)
     principal_key_id_var.set(principal.key_id)

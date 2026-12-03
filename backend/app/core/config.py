@@ -143,9 +143,12 @@ class Settings(BaseSettings):
     auth_enabled: bool = True
     # 初始管理员密钥。留空则首次启动自动生成并在日志中打印一次。
     bootstrap_admin_api_key: str = ""
-    # 用户名密码登录的引导管理员。默认 admin/admin；密码留空则不创建。
+    # 用户名密码登录的引导管理员。
+    # **默认留空**：平台不再出厂就带一个公开的默认口令（原先是 admin/admin）。
+    # 留空 = 不建引导账号，进台走「首启向导」（POST /api/v1/setup/admin）或
+    # bootstrap admin key。显式配置则启动时建号。
     bootstrap_admin_username: str = "admin"
-    bootstrap_admin_password: str = "admin"
+    bootstrap_admin_password: str = ""
     # 密码登录会话有效期（小时）。
     password_session_hours: int = 12
     # ---- OIDC / JWT（可选，与 API Key 并存）----
@@ -518,6 +521,28 @@ class Settings(BaseSettings):
     # OAuth 授权码登录 / LDAP 绑定。默认关。
     oauth_login_enabled: bool = False
     ldap_enabled: bool = False
+    # OAuth 2.0 授权码登录（通用实现，不绑定某一家 IdP）。
+    oauth_authorize_url: str = ""
+    oauth_token_url: str = ""
+    oauth_userinfo_url: str = ""
+    oauth_client_id: str = ""
+    oauth_client_secret: str = ""
+    oauth_scopes: str = "openid email profile"
+    # 回调地址。留空时由 /auth/oauth/start 按请求的 base URL 推导。
+    oauth_redirect_uri: str = ""
+    oauth_subject_field: str = "sub"
+    oauth_email_field: str = "email"
+    oauth_name_field: str = "name"
+    oauth_default_role: str = "viewer"
+    oauth_state_ttl_seconds: int = 600
+    # LDAP：URL 形如 ldap://host:389 或 ldaps://host:636。
+    ldap_url: str = ""
+    # 用户 DN 模板，例如 "uid={username},ou=people,dc=example,dc=com"。
+    ldap_user_dn_template: str = ""
+    ldap_default_role: str = "viewer"
+    ldap_timeout_seconds: float = 5.0
+    ldap_email_attribute: str = "mail"
+    ldap_name_attribute: str = "cn"
     # ---- 版本信息与更新检查（见 docs/features/version-and-update-check.md）----
     # 构建期注入的版本信息（镜像形态走这条；源码形态留空，会去读 git）。
     app_version: str = ""

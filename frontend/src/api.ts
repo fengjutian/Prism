@@ -156,7 +156,17 @@ export const api={
   access_token:string;token_type:string;expires_at:string;
  }>("/auth/password/login",{method:"POST",body:JSON.stringify(data)}),
  /** 退出时吊销服务端会话；令牌已失效也返回 204。 */
- passwordLogout:()=>request<void>("/auth/password/logout",{method:"POST"}),
+ passwordLogout:()=>request<void>("/auth/password/logout",{method:"POST"}), /** 登录方式开关：登录页据此决定显示哪些入口。 */
+ authMethods:()=>request<{password:boolean;oidc:boolean;oauth:boolean;ldap:boolean}>("/auth/methods"),
+ /** 取 OAuth 授权地址（浏览器整页跳转，不走 fetch 跟随）。 */
+ startOAuth:(next="/chat")=>request<{authorize_url:string;redirect_uri:string}>(
+  `/auth/oauth/start?next=${encodeURIComponent(next)}`),
+ oauthCallback:(code:string,state:string)=>request<{
+  access_token:string;token_type:string;expires_at:string;next:string;
+ }>("/auth/oauth/callback",{method:"POST",body:JSON.stringify({code,state})}),
+ ldapLogin:(data:{username:string;password:string})=>request<{
+  access_token:string;token_type:string;expires_at:string;
+ }>("/auth/ldap/login",{method:"POST",body:JSON.stringify(data)}),
  searchWorkspace:(query:string)=>request<SearchHit[]>(`/search?${new URLSearchParams({q:query})}`),
  agent:(id:string)=>request<Agent>(`/agents/${encodeURIComponent(id)}`),
  conversation:(id:string)=>request<Conversation>(`/conversations/${encodeURIComponent(id)}`),

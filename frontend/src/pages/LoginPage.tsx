@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
@@ -20,8 +20,17 @@ export function LoginPage() {
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false);
   const [ssoBusy,setSsoBusy]=useState(false);
+  const [ldapBusy,setLdapBusy]=useState(false);
+  const [oauthBusy,setOauthBusy]=useState(false);
+  const [methods,setMethods]=useState<{oauth:boolean;ldap:boolean}|null>(null);
   const [error,setError]=useState("");
   const oidcConfigured=getOidcConfig()!==null;
+
+  useEffect(()=>{
+    let alive=true;
+    void api.authMethods().then((value)=>{ if(alive) setMethods(value); }).catch(()=>undefined);
+    return ()=>{alive=false;};
+  },[]);
 
   if(token) return <Navigate to="/chat" replace/>;
 
@@ -45,6 +54,36 @@ export function LoginPage() {
     }
   }
 
+  async function loginWithLdap() {
+    if(!username.trim()||!password) {
+      setError(t("请输入用户名和密码"));
+      return;
+    }
+    setLdapBusy(true);
+    setError("");
+    try {
+      const result=await api.ldapLogin({username:username.trim(),password});
+      const ok=await signInWithToken(result.access_token);
+      if(ok) navigate(sessionStorage.getItem("agent-platform.pendingInvite")?"/invite":"/chat",{replace:true});
+      else setError(t("LDAP 目录拒绝了这次登录。"));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLdapBusy(false);
+    }
+  }
+
+  async function loginWithOauth() {
+    setOauthBusy(true);
+    setError("");
+    try {
+      const {authorize_url}=await api.startOAuth("/chat");
+      window.location.assign(authorize_url);
+    } catch (reason) {
+      setOauthBusy(false);
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }
   async function loginWithOidc() {
     setSsoBusy(true);
     setError("");
@@ -82,6 +121,9 @@ export function LoginPage() {
             </div>
             <Button type="primary" htmlType="submit" block loading={busy}
               style={{marginTop:16}}>{t("登录")}</Button>
+            {methods?.ldap&&<Button htmlType="button" block loading={ldapBusy}
+              style={{marginTop:8}} onClick={()=>void loginWithLdap()}>
+              {t("用 LDAP 目录账号登录")}</Button>}
           </form>
 
           <div className="auth-divider"><span>{t("或")}</span></div>
@@ -90,6 +132,8 @@ export function LoginPage() {
             icon={<LogIn size={17}/>} onClick={()=>void loginWithOidc()}>
             {ssoBusy?t("正在跳转…"):t("使用企业账号登录")}
           </Button>
+          {methods?.oauth&&<Button block loading={oauthBusy} style={{marginTop:8}}
+            onClick={()=>void loginWithOauth()}>{t("使用 OAuth 账号登录")}</Button>}
           {!oidcConfigured && <Typography.Paragraph type="secondary" style={{margin:"10px 0 0",fontSize:12}}>
             {t("尚未配置 OIDC 单点登录；管理员可继续使用账号密码登录。")}
           </Typography.Paragraph>}

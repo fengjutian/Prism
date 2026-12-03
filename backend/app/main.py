@@ -40,6 +40,7 @@ from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.model_routes import router as model_router
 from app.api.model_download_routes import router as model_download_router
+from app.api.oauth_routes import router as oauth_router
 from app.api.persona_routes import router as persona_router
 from app.api.plugin_market_routes import router as plugin_market_router
 from app.api.plugin_market_upload import router as plugin_market_upload_router
@@ -50,6 +51,7 @@ from app.api.run_routes import router as run_router
 from app.api.runtime_settings_routes import router as runtime_settings_router
 from app.api.search_routes import router as search_router
 from app.api.secret_routes import router as secret_router
+from app.api.setup_routes import router as setup_router
 from app.api.skill_package_routes import router as skill_package_router
 from app.api.skill_package_upload import router as skill_package_upload_router
 from app.api.skill_package_upload import unavailable_router as skill_package_upload_unavailable
@@ -286,6 +288,9 @@ app.include_router(mcp_router)
 app.include_router(tool_router)
 app.include_router(tool_catalog_router)
 app.include_router(auth_router)
+# 首启向导：这两个端点**免认证**（首启时系统里还没有凭据），
+# 鉴权由端点自己严格条件化（见 api/setup_routes.py 的模块说明）。
+app.include_router(setup_router)
 app.include_router(run_router)
 app.include_router(skill_router)
 app.include_router(skill_package_router)
@@ -299,6 +304,7 @@ app.include_router(governance_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
 app.include_router(persona_router)
+app.include_router(oauth_router)
 app.include_router(preference_router)
 app.include_router(admin_router)
 app.include_router(abac_router)

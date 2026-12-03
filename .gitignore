@@ -48,3 +48,6 @@ website/node_modules/
 website/dist/
 website/.astro/
 .acl-recovery/
+
+# TLS 证书（docker-compose.tls.yml 用）：私钥绝不入库
+certs/

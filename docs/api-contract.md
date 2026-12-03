@@ -1326,3 +1326,19 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 默认关闭（`MODEL_DOWNLOAD_WORKER_ENABLED=false`）时端点返回 404。
 
 详见 [docs/features/ollama-model-management.md](features/ollama-model-management.md)。
+
+## 首启向导
+
+- `GET /setup/status`：**免认证**。系统初始化了没有。
+  响应 `{ "initialized", "bootstrap_password_is_default", "auth_enabled", "app_name", "password_login_available" }`。
+  `bootstrap_password_is_default` 为真表示当前口令还是出厂默认，前端据此强制改密。
+- `POST /setup/admin`：**免认证**，但**仅当未初始化时可调用**。
+  body `{ "username"?, "password" }`；成功返回 **201** 与一个会话
+  （`{ "access_token", "token_type", "expires_at" }`），不用再登录一次。
+  已初始化 → **409**；弱密码（<8 位）→ **422**。
+
+⚠️ 这两个端点走不到 `get_principal`——首启时系统里还没有任何凭据。
+所以「仅当未初始化时可调用」这条判定就是它们的全部防线，
+少判一次就是未授权提权。
+
+详见 [docs/features/first-run-setup.md](features/first-run-setup.md)。

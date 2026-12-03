@@ -30,6 +30,7 @@
 | 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（后端部分；前端仍读硬编码清单） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | 工具目录 catalog（把工具按场景打包） | ✅ 已实现（默认关闭；前端不做） | [tool-catalog.md](tool-catalog.md) | 本次改动 |
+| 首启向导与 TLS（出厂不再带默认口令） | ✅ 已实现（前端向导不做） | [first-run-setup.md](first-run-setup.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
