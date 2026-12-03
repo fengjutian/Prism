@@ -131,7 +131,8 @@
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/slash.py`、`api/slash_routes.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
-| 前端 | 20 个视图、模式切换、窄屏适配 | `frontend/src/` |
+| Agent Studio | 单 Agent 工作台：五分区配置 + 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + 版本/灰度发布，不新增后端接口 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/pages/StudioPage.tsx`、`frontend/src/routes/navigation.tsx` |
+| 前端 | 22 个视图、模式切换、窄屏适配 | `frontend/src/` |
 | 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
@@ -153,7 +154,7 @@
 | B6 | 知识库 OCR（扫描版 PDF）、索引任务队列（**队列已落地，见 [knowledge-index-queue.md](knowledge-index-queue.md)**；**OCR 引擎已落地**：本地 `rapidocr` + `pymupdf` 纯 wheel 方案，另保留 `pytesseract` 实现，见 [knowledge-base.md](knowledge-base.md)**） | OCR 引擎 | ✅ 已实现 |
 | V0.4 | Temporal（持久化工作流调度） | Temporal 服务 | 进程内后端 ✅；Temporal 适配层已写，待真实服务验证 |
 | V1.0 | 工作流 DSL 与步骤级续跑（执行器 + 定义/执行接口 + 只读图） | 无 | ✅ 已实现（见 [workflow-dsl.md](workflow-dsl.md)） |
-| V1.0 | Agent Studio、React Flow Workflow Editor | 无 | ✅ 画布已实现（见 [workflow-dsl.md](workflow-dsl.md) §6.2）；Agent Studio 未开始 |
+| V1.0 | Agent Studio、React Flow Workflow Editor | 无 | ✅ 均已实现：画布见 [workflow-dsl.md](workflow-dsl.md) §6.2；Studio 见 [agent-studio.md](agent-studio.md) |
 | V1.0 | **AI 网关**（多上游路由 / 熔断 / 硬配额） | 无 | ✅ 已实现（见 [ai-gateway.md](ai-gateway.md)） |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agent-releases.md)、[secrets.md](secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](team-collaboration.md)） |

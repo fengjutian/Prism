@@ -821,7 +821,7 @@ export function AgentStudio() {
             <div className="studio-composer-actions">
               <small className="muted">{t("Enter 发送，Shift+Enter 换行")}</small>
               <Button type="primary" disabled={previewBusy||!canWrite||!previewInput.trim()}
-                loading={previewBusy}>{t("发送")}</Button>
+                loading={previewBusy} onClick={()=>void sendPreview()}>{t("发送")}</Button>
             </div>
           </form>
         </>
