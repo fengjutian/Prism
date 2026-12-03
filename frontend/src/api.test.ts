@@ -156,7 +156,7 @@ describe("请求头只在有请求体时才带 Content-Type",()=>{
 });
 
 describe("传输层失败的提示要能指向真正的原因",()=>{
-  it("health 能通、接口却拿不到响应时，提示指向 CORS 预检",async()=>{
+  it("health 能通、接口却拿不到响应时，提示检查服务端日志",async()=>{
     // 指向绝对地址时 /health 才有独立的源可探测（浏览器构建是同源 /api/v1）。
     localStorage.setItem("agent-platform.api-base","http://127.0.0.1:8000");
     fetchMock.mockImplementation(async (input:RequestInfo|URL)=>{
@@ -164,7 +164,7 @@ describe("传输层失败的提示要能指向真正的原因",()=>{
       throw new TypeError("Failed to fetch");
     });
 
-    await expect(api.me()).rejects.toThrow(/CORS/);
+    await expect(api.me()).rejects.toThrow(/服务端错误日志/);
   });
 
   it("health 也连不上时，提示让人确认后端是否启动",async()=>{

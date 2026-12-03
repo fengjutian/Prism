@@ -62,29 +62,46 @@ export function OrganizationPanel({me,onError,onRestored}:{
   const [newTenantId,setNewTenantId]=useState("");
   const [newTenantName,setNewTenantName]=useState("");
   const [busy,setBusy]=useState(false);
-  const [loading,setLoading]=useState(true);
   /** 首屏取数失败：就地显示并提供重试，而不是只往全局提示条扔一句就没了。 */
-  const [loadError,setLoadError]=useState<{message:string;network:boolean}|null>(null);
+  const [loadState,setLoadState]=useState<Record<"tenant"|"members",{
+    loading:boolean; error?:string; network?:boolean;
+  }>>({tenant:{loading:true},members:{loading:true}});
+  const requests=useRef<Partial<Record<"tenant"|"members",AbortController>>>({});
   const [activeTab,setActiveTab]=useState("members");
 
   const canManage=me?.permissions.includes("write:members") ?? false;
 
-  const reload=useCallback(async()=>{
-    setLoading(true);
+  const load=useCallback(async(section:"tenant"|"members")=>{
+    requests.current[section]?.abort();
+    const controller=new AbortController();
+    requests.current[section]=controller;
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]);
+    setLoadState(state=>({...state,[section]:{loading:true}}));
     try {
-      const [current,page]=await Promise.all([api.currentTenant(),api.memberships()]);
-      setTenant(current);
-      setMembers(page.items);
-      setLoadError(null);
+      if(section==="tenant"){
+        const current=await api.currentTenant(signal);
+        if(!controller.signal.aborted) setTenant(current);
+      }else{
+        const page=await api.memberships(100,signal);
+        if(!controller.signal.aborted) setMembers(page.items);
+      }
+      if(!controller.signal.aborted) setLoadState(state=>({...state,[section]:{loading:false}}));
     } catch(err) {
-      setLoadError({
-        message:err instanceof Error?err.message:String(err),
-        network:err instanceof ApiError&&err.status===0,
-      });
-    } finally { setLoading(false); }
+      if(controller.signal.aborted) return;
+      setLoadState(state=>({...state,[section]:{
+        loading:false,
+        error:err instanceof Error?err.message:String(err),
+        network:err instanceof ApiError&&err.failure==="unreachable",
+      }}));
+    }
   },[]);
 
-  useEffect(()=>{ void reload(); },[reload]);
+  const reload=useCallback(async()=>{ await Promise.all([load("tenant"),load("members")]); },[load]);
+  useEffect(()=>{
+    const activeRequests=requests.current;
+    void reload();
+    return ()=>Object.values(activeRequests).forEach(controller=>controller.abort());
+  },[reload]);
 
   // 后端可能比窗口晚起来：探测从离线回到在线时补一次取数。
   // 没有这一步，一次「服务端还没响应」就会把页面永久留在空表上，只能切页刷新。
@@ -151,19 +168,22 @@ export function OrganizationPanel({me,onError,onRestored}:{
         onClick={()=>void remove(item)}>{t("移除")}</Button>},
   ];
 
-  return <div className="workspace-page">
-    {loadError&&<Alert type="error" showIcon
-      message={t("组织数据加载失败")}
-      description={<>
-        <div>{loadError.message}</div>
-        <small className="muted">{t("连接恢复后会自动重试，也可以立即重试。")}</small>
-      </>}
+  function loadNotice(section:"tenant"|"members"){
+    const {loading,error,network}=loadState[section];
+    const label=t(section==="tenant"?"当前租户":"成员");
+    if(loading) return <div role="status">{label} · {t("加载中…")}</div>;
+    if(!error) return null;
+    return <Alert type="error" showIcon
+      message={`${label} · ${t("数据未加载")}`}
+      description={error}
       action={<Space size="small">
-        <Button size="small" loading={loading} onClick={()=>void reload()}>{t("重试")}</Button>
-        {loadError.network&&<Button size="small" type="text"
+        <Button size="small" onClick={()=>void load(section)}>{t("重试")}</Button>
+        {network&&<Button size="small" type="text"
           onClick={()=>navigate("/settings")}>{t("服务器设置")}</Button>}
-      </Space>}/>
-    }
+      </Space>}/>;
+  }
+
+  return <div className="workspace-page">
     <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
       tabBarExtraContent={activeTab==="tenant"
         ? <Tag>{me?.role ?? "?"}</Tag>
@@ -175,16 +195,13 @@ export function OrganizationPanel({me,onError,onRestored}:{
       items={[
       {key:"tenant",icon:<Building2 className="workspace-tab-icon" aria-hidden="true"/>,label:t("当前租户"),
         children:<div className="workspace-tabs-pane">
-        {tenant
-          ? <Descriptions size="small" column={1} items={[
+        {loadNotice("tenant")}
+        {tenant&&<Descriptions size="small" column={1} items={[
             {key:"name",label:t("名称"),children:tenant.name},
             {key:"id",label:t("租户 ID"),children:<Typography.Text code>{tenant.id}</Typography.Text>},
             {key:"status",label:t("状态"),children:<Tag color={tenant.status==="active"?"success":"error"}>
               {tenant.status}</Tag>},
-          ]}/>
-          : <Typography.Text type="secondary">
-            {loadError?t("数据未加载"):t("加载中…")}
-          </Typography.Text>}
+          ]}/>}
 
         <Typography.Title level={5} style={{marginTop:18}}>{t("开通新租户")}</Typography.Title>
         {canManage
@@ -215,10 +232,11 @@ export function OrganizationPanel({me,onError,onRestored}:{
           </Space.Compact>
           : <Typography.Text type="secondary">{t("当前角色无权管理成员（需要 admin）。")}</Typography.Text>}
 
+        {loadNotice("members")}
         <Table<Membership> rowKey="id" size="small" columns={columns} dataSource={members}
-          loading={loading} pagination={false} scroll={{x:520}}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={loadError?t("数据未加载"):t("该租户还没有成员。")}/>}}/>
+          loading={loadState.members.loading} pagination={false} scroll={{x:520}}
+          locale={{emptyText:loadState.members.loading||loadState.members.error ? <></> :
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该租户还没有成员。")}/>}}/>
       </div>},
       ...(me?.permissions.includes("write:keys") ? [{
         key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),

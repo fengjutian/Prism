@@ -25,7 +25,7 @@ export interface SearchHit {
  * `unreachable` 才是「请求没到达服务端」（连接被拒、DNS、CORS 拦截都会落到这里，
  * 浏览器不把 CORS 失败和连不上区分开）。
  */
-export type ApiFailure = "aborted" | "unreachable";
+export type ApiFailure = "aborted" | "timeout" | "unreachable";
 
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export class ApiError extends Error {
@@ -88,15 +88,14 @@ function requestHeaders(init:RequestInit|undefined, key:string):Record<string,st
 /**
  * fetch 抛错时浏览器不区分「连不上」与「被 CORS 拦下」，两者都是 TypeError。
  * 用一次 /health 探测把两种情况分开：健康检查通说明进程活着，
- * 那问题在来源白名单/预检上，提示就该指向 CORS，而不是让人去重启后端。
+ * 健康检查成功只能说明服务可达，错误响应缺少 CORS 头也会触发同样的异常。
  */
 async function describeTransportFailure(base:string):Promise<string>{
  if(base.startsWith("/")) return `无法连接服务端（${base}）。请确认后端已启动。`;
  try {
-  const res = await fetch(`${new URL(base).origin}/health`,{cache:"no-store"});
+  const res = await fetch(`${new URL(base).origin}/health`,{cache:"no-store",signal:AbortSignal.timeout(2000)});
   if(res.ok){
-   const origin = typeof window!=="undefined" ? window.location.origin : "";
-   return `服务端可达，但接口请求没有拿到响应（${base}）。通常是 CORS 拦截：请把 ${origin} 加进后端 CORS_ORIGINS，并确认反向代理放行 OPTIONS 预检。`;
+   return `服务端健康检查通过，但浏览器无法读取接口响应（${base}）。请检查服务端错误日志和浏览器网络面板。`;
   }
  } catch { /* 探测也失败：确实连不上，走下面那句 */ }
  return `无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`;
@@ -112,6 +111,9 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
   headers:requestHeaders(init,key),
  });
  } catch (error) {
+  if(init?.signal?.reason?.name==="TimeoutError"){
+   throw new ApiError("请求超时，请重试。",0,"timeout");
+  }
   // 主动取消不是「后端挂了」，两句文案不能共用：
   // 否则切页/超时也会弹「请确认后端已启动」，把人引到错误的方向。
   if(isAbortError(error)){
@@ -119,9 +121,16 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
   }
   throw new ApiError(await describeTransportFailure(base),0,"unreachable");
  }
- if(!res.ok) throw new ApiError(await describeError(res), res.status);
- if(res.status===204) return undefined as T;
- return res.json() as Promise<T>;
+ try {
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  if(res.status===204) return undefined as T;
+  return await res.json() as T;
+ } catch(error) {
+  if(init?.signal?.reason?.name==="TimeoutError"){
+   throw new ApiError("请求超时，请重试。",0,"timeout");
+  }
+  throw error;
+ }
 }
 
 /** 头像 blob 缓存：key = agentId:sha，sha 变了自然换 URL。 */
@@ -441,9 +450,9 @@ export const api={
   request<Page<Run>>(`/runs?limit=${limit}${agentId?`&agent_id=${encodeURIComponent(agentId)}`:""}`),
  runEvents:(runId:string)=>request<Page<RunEvent>>(`/runs/${runId}/events?limit=100`),
 
- currentTenant:()=>request<Tenant>("/tenants/current"), createTenant:(data:{id:string;name:string})=>
+ currentTenant:(signal?:AbortSignal)=>request<Tenant>("/tenants/current",{signal}), createTenant:(data:{id:string;name:string})=>
   request<Tenant>("/tenants",{method:"POST",body:JSON.stringify(data)}),
- memberships:(limit=100)=>request<Page<Membership>>(`/memberships?limit=${limit}`),
+ memberships:(limit=100,signal?:AbortSignal)=>request<Page<Membership>>(`/memberships?limit=${limit}`,{signal}),
  addMembership:(data:{subject:string;role:string})=>
   request<Membership>("/memberships",{method:"POST",body:JSON.stringify(data)}),
  updateMembership:(id:string,role:string)=>
