@@ -23,9 +23,14 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
     let stale=false;
     setLoading(true);
     setFailed(false);
+    if(request.page===1) setCatalog(null);
     api.searchOnlineSkills(request.query,request.page)
-      .then((result)=>{if(!stale) setCatalog(result);})
-      .catch(()=>{if(!stale){setCatalog(null);setFailed(true);}})
+      .then((result)=>{if(!stale) setCatalog((current)=>request.page===1 ? result : {
+        ...result,
+        skills:[...(current?.skills ?? []),...result.skills.filter((item)=>
+          !current?.skills.some((loaded)=>loaded.slug===item.slug&&loaded.version===item.version))],
+      });})
+      .catch(()=>{if(!stale) setFailed(true);})
       .finally(()=>{if(!stale) setLoading(false);});
     return ()=>{stale=true;};
   },[request]);
@@ -51,11 +56,12 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
       </form>
       <a href="https://www.skillhub.cn/" target="_blank" rel="noreferrer">SkillHub.cn</a>
     </div>
-    {failed ? <p role="alert">{t("无法读取 SkillHub.cn，请稍后重试")}</p> :
+    {failed&&<p role="alert">{t("无法读取 SkillHub.cn，请稍后重试")}</p>}
+    {(!failed||catalog)&&
       <Table aria-label="SkillHub.cn">
         <thead><tr>{["技能","描述","版本","操作"].map((label)=><th key={label} scope="col">{t(label)}</th>)}</tr></thead>
         <tbody>
-          {!loading&&catalog?.skills.map((item)=><tr key={`${item.slug}:${item.version}`}>
+          {catalog?.skills.map((item)=><tr key={`${item.slug}:${item.version}`}>
             <td><a href={`https://www.skillhub.cn/skills/${encodeURIComponent(item.slug)}`}
               target="_blank" rel="noreferrer">{item.name}</a></td>
             <td>{item.description || "—"}</td><td>{item.version || "—"}</td>
@@ -66,16 +72,15 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
                   <Download size={16} aria-hidden="true"/>{t("安装")}
                 </Button>}</td>
           </tr>)}
-          {(loading||!catalog?.skills.length)&&<tr><td colSpan={4}>
+          {(!catalog?.skills.length)&&<tr><td colSpan={4}>
             {t(loading?"加载中…":"市场里没有技能包。")}
           </td></tr>}
         </tbody>
       </Table>}
-    {!loading&&catalog&&catalog.total>20&&<div className="memory-actions" style={{marginTop:16}}>
-      <Button disabled={request.page===1} onClick={()=>setRequest({...request,page:request.page-1})}>{t("上一页")}</Button>
-      <span>{request.page} / {Math.ceil(catalog.total/20)}</span>
-      <Button disabled={request.page*20>=catalog.total||request.page>=10000}
-        onClick={()=>setRequest({...request,page:request.page+1})}>{t("下一页")}</Button>
+    {catalog&&catalog.skills.length<catalog.total&&request.page<10000&&<div className="memory-actions" style={{marginTop:16}}>
+      <Button disabled={loading} onClick={()=>setRequest(failed ? {...request} : {...request,page:request.page+1})}>
+        {t(loading?"加载中…":failed?"重试":"加载更多")}
+      </Button>
     </div>}
   </section>;
 }

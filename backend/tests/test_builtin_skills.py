@@ -63,6 +63,10 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
         assert set(ensure_builtin_skills(db)) == {
             "bug-triage", "git", "implementation-planning",
             "office-documents", "regression-testing", "skill-manager",
+            "architecture", "code-review", "debug", "deploy-checklist",
+            "documentation", "incident-response", "standup", "system-design",
+            "tech-debt", "testing-strategy",
+            "accessibility-review", "design-critique", "design-system", "ux-copy",
         }
         ensure_office_exec_tool(db)
         db.commit()

@@ -130,6 +130,7 @@ export const english = new Map<string,string>([
   ["SkillHub 技能市场","SkillHub market"],
   ["技能包 = SKILL.md + 资源文件；包内不含可执行代码。","A skill package is SKILL.md plus resource files; no executable code inside."],
   ["搜索技能包","Search skill packages"],
+  ["加载更多","Load more"],
   ["市场里没有技能包。","No skill packages in the market."],
   ["已安装的技能包","Installed skill packages"],
   ["个资源文件","resource files"],

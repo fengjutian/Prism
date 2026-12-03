@@ -85,6 +85,19 @@ class AgentCreate(BaseModel):
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
 
+class QuickPromptWrite(BaseModel):
+    """写入一条快捷提示（聊天空态的可点问题）。
+
+    只收这四个字段：模板里也是这套形状（见 experts.json）。`icon` / `color`
+    是呈现层提示，留空就用默认样式；不做任意 JSON，避免把 Agent 配置当自由存储。
+    """
+
+    title: str = Field(min_length=1, max_length=80)
+    prompt: str = Field(min_length=1, max_length=2000)
+    icon: str = Field(default="", max_length=40)
+    color: str = Field(default="", max_length=32)
+
+
 class AgentUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
@@ -94,6 +107,9 @@ class AgentUpdate(BaseModel):
     skill_names: list[str] | None = Field(default=None, max_length=20)
     secret_names: list[str] | None = Field(default=None, max_length=20)
     labels: dict[str, Any] | None = None
+    # 呈现层：聊天空态的欢迎语与快捷提示。不进版本快照，理由见 Agent 模型注释。
+    welcome_message: str | None = Field(default=None, max_length=4000)
+    quick_prompts: list[QuickPromptWrite] | None = Field(default=None, max_length=12)
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
@@ -102,9 +118,10 @@ class AgentUpdate(BaseModel):
         """这几列在库中是 NOT NULL：允许"不传"（保持原值），但不允许显式传 null。
 
         否则 setattr 会把 None 写进 NOT NULL 列，触发 IntegrityError 的裸 500。
-        description 列可空，显式传 null 用以清空，故不在此列。
+        description / welcome_message 列可空，显式传 null 用以清空，故不在此列。
         """
-        for field in ("name", "system_prompt", "model", "skill_names", "secret_names", "labels"):
+        for field in ("name", "system_prompt", "model", "skill_names", "secret_names",
+                      "labels", "quick_prompts"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
