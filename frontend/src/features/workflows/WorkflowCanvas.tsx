@@ -6,7 +6,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {Alert, Button, Card, Field, Input, Select, Space, Tag} from "../../shared/ui/kit";
-import {Plus, Save, Trash2 as DeleteOutlined, Wand2, RotateCcw} from "lucide-react";
+import {Plus, Save, Trash2 as DeleteOutlined, Wand2} from "lucide-react";
+import {usePreferences} from "../../preferences/Preferences";
 import WorkflowNodeCard from "./WorkflowNodeCard";
 import {
   specToGraph, graphToSpec, defaultSpecFor, nextNodeId, localGraphIssues,
@@ -175,11 +176,14 @@ function CanvasInner({initialSpec,agents,onDirty,onSave,onValidate,busy}:{
     const position=bounds
       ? screenToFlowPosition({x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2})
       : {x:0,y:0};
+    // 新建 agent 节点时用真实存在的 Agent 兜底：填一个编出来的名字能存进库，
+    // 却要等到运行才报 agent_not_found。
+    const fallbackAgent=agents[0]?.name;
     setNodes((prev)=>[...prev,{
       id,
       type:"workflow",
       position:{x:position.x-70,y:position.y-30},
-      data:{kind,spec:defaultSpecFor(kind)},
+      data:{kind,spec:defaultSpecFor(kind,fallbackAgent)},
     }]);
     setSelectedId(id);
     onDirty(true);
@@ -207,7 +211,7 @@ function CanvasInner({initialSpec,agents,onDirty,onSave,onValidate,busy}:{
       if(node.id!==selectedId) return node;
       // 换 kind 时重置配置：旧 kind 的字段（prompt / when / ask…）对新 kind 无意义，
       // 留着会让后端校验报「缺少 xxx」。
-      return {...node,data:{kind,spec:defaultSpecFor(kind)}};
+      return {...node,data:{kind,spec:defaultSpecFor(kind,agents[0]?.name)}};
     }));
     onDirty(true);
   }
@@ -272,6 +276,7 @@ function CanvasInner({initialSpec,agents,onDirty,onSave,onValidate,busy}:{
 
     {selected&&<NodeInspector
       node={selected}
+      agents={agents}
       onKindChange={changeSelectedKind}
       onSpecChange={updateSelectedSpec}
       onRemove={removeSelected}/>}
@@ -313,14 +318,19 @@ function applyLocalChanges<T extends Node|Edge>(items:T[],changes:Iterable<Local
 }
 
 /** 右侧节点配置面板。 */
-function NodeInspector({node,onKindChange,onSpecChange,onRemove}:{
+function NodeInspector({node,agents,onKindChange,onSpecChange,onRemove}:{
   node:Node;
+  agents:{id:string;name:string}[];
   onKindChange:(kind:NodeKind)=>void;
   onSpecChange:(patch:Record<string,unknown>)=>void;
   onRemove:()=>void;
 }) {
   const {kind,spec}=node.data as {kind:NodeKind;spec:Record<string,unknown>};
   const str=(key:string)=>typeof spec[key]==="string"?(spec[key] as string):"";
+  const {t}=usePreferences();
+  // Agent 用下拉而不是自由输入：填一个不存在的 Agent 名字能过校验，
+  // 却要等运行才报 agent_not_found。这里列的是当前租户真实存在的 Agent。
+  const agentOptions=agents.map((item)=>({value:item.name,label:item.name}));
 
   return <Card size="small" className="wf-inspector" title={`节点 ${node.id}`}
     extra={<Button size="small" type="text" danger icon={<DeleteOutlined size={15}/>}
@@ -332,9 +342,12 @@ function NodeInspector({node,onKindChange,onSpecChange,onRemove}:{
       </Field>
 
       {kind==="agent"&&<>
-        <Field label="Agent">
-          <Input value={str("agent")} onChange={(event)=>onSpecChange({agent:event.target.value})}
-            aria-label="Agent" placeholder="Agent 名称或 id"/>
+        <Field label="Agent" extra={agentOptions.length?undefined:"当前租户还没有 Agent，先去创建一个。"}>
+          {agentOptions.length
+            ? <Select value={str("agent")} onChange={(next)=>onSpecChange({agent:next})}
+              options={agentOptions} placeholder={t("选择 Agent")}/>
+            : <Input value={str("agent")} onChange={(event)=>onSpecChange({agent:event.target.value})}
+              aria-label="Agent" placeholder="Agent 名称或 id"/>}
         </Field>
         <Field label="Prompt">
           <Input.TextArea rows={4} value={str("prompt")}
@@ -407,8 +420,9 @@ function NodeInspector({node,onKindChange,onSpecChange,onRemove}:{
 /**
  * 对外组件。`spec` 变化时重置画布，`onSave` 拿到的是糖形态的 spec。
  */
-export default function WorkflowCanvas({spec,busy,onSave,onValidate,onError,notice}:{
+export default function WorkflowCanvas({spec,agents,busy,onSave,onValidate,onError,notice}:{
   spec:Record<string,unknown>;
+  agents:{id:string;name:string}[];
   busy:boolean;
   onSave:(spec:Record<string,unknown>)=>void;
   onValidate:(spec:Record<string,unknown>)=>void;
@@ -424,6 +438,7 @@ export default function WorkflowCanvas({spec,busy,onSave,onValidate,onError,noti
       <CanvasInner
         key={key}
         initialSpec={spec}
+        agents={agents}
         busy={busy}
         onDirty={setDirty}
         onSave={onSave}

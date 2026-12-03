@@ -59,10 +59,11 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   const [loading,setLoading]=useState(true);
 
   const [name,setName]=useState(t("审批后发布"));
-  const [specText,setSpecText]=useState(()=>sampleSpec(agents[0]?.name ?? "writer"));
-  // 画布当前编辑的 spec。画布和 JSON 编辑器共用它，
-  // 所以从 JSON 切到画布时不需要重新解析（解析在 specToGraph 里做）。
-  const [canvasSpec,setCanvasSpec]=useState<Record<string,unknown>>(()=>JSON.parse(sampleSpec(agents[0]?.name ?? "writer")) as Record<string,unknown>);
+  // JSON 编辑器与画布共用同一份初始定义：切页签时两边看到的是同一件事。
+  const [initialSpecText]=useState(()=>sampleSpec(agents[0]?.name ?? "writer"));
+  const [specText,setSpecText]=useState(initialSpecText);
+  const [canvasSpec,setCanvasSpec]=useState<Record<string,unknown>>(
+    ()=>JSON.parse(initialSpecText) as Record<string,unknown>);
   const [canvasName,setCanvasName]=useState(t("审批后发布"));
 
   const current=useMemo(
@@ -270,7 +271,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
               <Button size="small" onClick={openJsonFromCanvas}>{t("导出成 JSON")}</Button>
             </Space>
             <Suspense fallback={<div className="muted small">{t("加载画布…")}</div>}>
-              <WorkflowCanvas spec={canvasSpec} busy={busy} onError={onError}
+              <WorkflowCanvas spec={canvasSpec} agents={agents} busy={busy} onError={onError}
                 onSave={(spec)=>void saveCanvas(spec)}
                 onValidate={(spec)=>void validateCanvas(spec)}
                 notice={activeTab==="canvas"?notice:undefined}/>

@@ -230,6 +230,16 @@ describe("defaultSpecFor",()=>{
     expect(defaultSpecFor("script").code).toBeTruthy();
     expect(defaultSpecFor("noop")).toEqual({});
   });
+
+  it("给了真实 Agent 名就用它做兜底",()=>{
+    expect(defaultSpecFor("agent","我的 Agent").agent).toBe("我的 Agent");
+    expect(defaultSpecFor("loop","我的 Agent").step).toMatchObject({agent:"我的 Agent"});
+  });
+
+  it("没有可用 Agent 时退回占位符（不返回空，避免后端报「缺少 agent」）",()=>{
+    expect(defaultSpecFor("agent").agent).toBe("writer");
+    expect(defaultSpecFor("agent","").agent).toBe("writer");
+  });
 });
 
 describe("nextNodeId",()=>{

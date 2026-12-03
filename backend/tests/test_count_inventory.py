@@ -5,7 +5,10 @@
 
 1. `--write` 后 `--strict` 通过；
 2. 手改了指标块（模拟文档漂移）后 `--strict` 必须失败，而不是静默放过；
-3. 标记被误删时要直接报错，不能悄悄什么都不做。
+3. 标记被误删时要直接报错，不能悄悄什么都不做；
+4. §15 的 ✅ / 🟡 / ❌ 三行缺一行时 `--strict` 必须失败——
+   早先的实现里 §15 少写一行会让整段比对被静默跳过，CI 看起来在守着这张表，
+   其实没守（真实仓库里就这样丢过一次 🟡 行）。
 
 脚本在 `scripts/` 下（仓库级工具），不在 `backend/app` 里，所以按路径加载。
 """
@@ -21,6 +24,16 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "count_inventory.py"
 
 MARKERS = "<!-- inventory-metrics:start -->\n旧内容\n<!-- inventory-metrics:end -->\n"
+
+# §15 的三行声明。fake_doc 里没有任何清单行，所以实测合计是 0，三行都写 0。
+TOTALS = (
+    "## 15. 差距统计\n\n"
+    "| 状态 | 数量 | 说明 |\n"
+    "|---|---|---|\n"
+    "| ✅ 已有 | 0 | 无 |\n"
+    "| 🟡 部分 | 0 | 无 |\n"
+    "| ❌ 没有 | 0 | 无 |\n"
+)
 
 
 def _load_module():
@@ -53,7 +66,7 @@ FAKE_METRICS = {
 @pytest.fixture
 def fake_doc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     doc = tmp_path / "inventory.md"
-    doc.write_text("# 标题\n\n## 0. 规模对照\n\n" + MARKERS, encoding="utf-8")
+    doc.write_text("# 标题\n\n## 0. 规模对照\n\n" + MARKERS + "\n" + TOTALS, encoding="utf-8")
     monkeypatch.setattr(counter, "DOC", doc)
     monkeypatch.setattr(counter, "measure", lambda: dict(FAKE_METRICS))
     return doc
