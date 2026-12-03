@@ -245,8 +245,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <div><dt>{t("嵌入模型")}</dt><dd>{base.embedding_model}</dd></div>
             </dl>
             <div className="knowledge-card-actions">
-              <Button type="text" size="small" className="knowledge-open-documents" onClick={()=>openDocuments(base)}>
-                <Files size={14} aria-hidden="true"/>{t(canWrite?"管理文档":"查看文档")}
+              <Button type="text" size="small" className="knowledge-open-documents"
+                icon={<Files size={15} aria-hidden="true"/>} onClick={()=>openDocuments(base)}>
+                {t(canWrite?"管理文档":"查看文档")}
               </Button>
               {canWrite&&<>
                 <Button type="text" size="small" disabled={busy} aria-label={t("编辑")} title={t("编辑")}

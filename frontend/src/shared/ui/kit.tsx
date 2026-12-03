@@ -680,15 +680,15 @@ export function Modal({open,title,onCancel,onOk,okText="确定",cancelText="取�
   </BaseDialog.Root>;
 }
 
-export function Drawer({open,title,onClose,width=420,placement="right",children,className,styles,destroyOnHidden,extra}:{
+export function Drawer({open,title,onClose,width=420,placement="right",children,className,backdropClassName,styles,destroyOnHidden,extra}:{
   open:boolean;title?:ReactNode;onClose?:()=>void;width?:number|string;
-  placement?:"left"|"right";children?:ReactNode;className?:string;
+  placement?:"left"|"right";children?:ReactNode;className?:string;backdropClassName?:string;
   styles?:{body?:CSSProperties};destroyOnHidden?:boolean;extra?:ReactNode;
 }) {
   void destroyOnHidden;
   return <BaseDialog.Root open={open} onOpenChange={(next)=>{ if(!next) onClose?.(); }}>
     <BaseDialog.Portal>
-      <BaseDialog.Backdrop className="ui-drawer-backdrop"/>
+      <BaseDialog.Backdrop className={cx("ui-drawer-backdrop",backdropClassName)}/>
       <BaseDialog.Popup className={cx("ui-drawer",`ui-drawer-${placement}`,className)} style={{width}}>
         <header className="ui-drawer-head">
           <BaseDialog.Title className="ui-drawer-title">{title}</BaseDialog.Title>
