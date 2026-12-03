@@ -15,7 +15,77 @@
 }
 
 .persona-picker-list {
-  padding: 4px;
+  padding: 6px;
+  scrollbar-width: thin;
+}
+
+.persona-picker-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.persona-picker-option:hover {
+  background: var(--subtle);
+}
+
+.persona-picker-option[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
+}
+
+.persona-picker-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.persona-picker-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.persona-picker-option-text {
+  display: grid;
+  gap: 3px;
+}
+
+.persona-picker-option-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.persona-picker-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.persona-picker-check {
+  visibility: hidden;
+  color: var(--accent);
+}
+
+.persona-picker-option[aria-pressed="true"] .persona-picker-check {
+  visibility: visible;
 }
 
 .persona-picker-preview {

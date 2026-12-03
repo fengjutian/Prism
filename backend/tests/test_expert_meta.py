@@ -355,6 +355,29 @@ def test_octop_default_experts_are_ported():
         assert catalog.get(slug, locale="en") is not None, f"缺英文模板：{slug}"
 
 
+def test_install_defaults_creates_experts_and_is_idempotent(client):
+    """一键安装默认专家：装齐、再点一次不重复装。"""
+    expected = agent_templates.default_templates(locale="zh")
+    assert len(expected) >= 20, "默认专家应包含从 Octop 搬来的整批角色"
+
+    response = client.post("/api/v1/agent-templates/install-defaults", json={"locale": "zh"})
+    assert response.status_code == 201, response.text
+    created = response.json()["created"]
+    assert len(created) == len(expected)
+    names = {item["name"] for item in created}
+    assert {template.name for template in expected} == names
+    # 装出来的就是普通 Agent：有正文、有欢迎语与快捷提示。
+    for item in created:
+        assert item["system_prompt"]
+        assert item["welcome_message"]
+
+    again = client.post("/api/v1/agent-templates/install-defaults", json={"locale": "zh"})
+    assert again.status_code == 201, again.text
+    body = again.json()
+    assert body["created"] == [], "已装过的默认专家不该再建一遍"
+    assert set(body["skipped"]) == names
+
+
 def test_instantiate_ops_engineer_binds_its_skills(client):
     """运维工程师：欢迎语与快捷提示落地，捆绑技能在存在时自动绑上。"""
     names = ("debug", "incident-response", "deploy-checklist")

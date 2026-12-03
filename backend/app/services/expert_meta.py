@@ -40,6 +40,8 @@ system prompt 用。为了加一层元数据就把 271 个文件全改成目录�
 - `task_examples`：自然语言任务范例（cron 场景的提示文案），仅展示不执行。
 - `skills`：捆绑技能名。创建 Agent 时**自动绑定**（技能必须已存在，否则跳过并记录）。
 - `subagents`：捆绑子代理。创建 Agent 时**连带创建子 Agent 行**。
+- `default_expert`：默认专家。标了的模板会被「添加默认专家」一键装进工作区
+  （见 `agent_templates.install_defaults`）；没标的不受影响。
 
 ## 为什么不进版本快照
 
@@ -101,6 +103,9 @@ class ExpertMeta:
     task_examples: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
     subagents: tuple[BundledSubagent, ...] = ()
+    # 默认专家：会被「添加默认专家」一键装进工作区（见 agent_templates.install_defaults）。
+    # 不是所有带元数据的模板都是默认专家——大多数只是「挑出来创建」的模板。
+    default_expert: bool = False
 
 
 @dataclass
@@ -203,6 +208,7 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
         task_examples=_parse_task_examples(raw.get("task_examples")),
         skills=_parse_skills(raw.get("skills")),
         subagents=_parse_subagents(raw.get("subagents")),
+        default_expert=raw.get("default_expert") is True,
     )
     # 全空的专家没有意义，直接跳过——省得在目录里留一堆空壳。
     if not (

@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import {Check, Compass} from "lucide-react";
 import {App, Button, Empty, Input, Modal, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,Persona} from "../../types";
@@ -66,21 +67,19 @@ export function PersonaPicker({open,onClose,onCreated,onError}:{
     <Space direction="vertical" size={12} align="stretch">
       <div className="persona-picker-grid">
         <div className="persona-picker-list">
-          {personas.map((item)=><div key={item.code}
-            onClick={()=>{ setSelected(item); setName(item.name_zh); }}
-            style={{cursor:"pointer",padding:"6px 8px",borderRadius:4,
-              background:selected?.code===item.code ? "rgba(22,119,255,0.12)" : undefined}}>
-            <Space size={6} wrap>
-              <span style={{fontSize:16,color:item.color}}>{item.symbol}</span>
-              <Typography.Text strong>{item.code} · {item.name_zh}</Typography.Text>
-              <Tag bordered={false}>{item.nickname_zh}</Tag>
-            </Space>
-            <div>
-              <Typography.Text type="secondary" ellipsis={{tooltip:item.summary_zh}}>
-                {item.summary_zh}
-              </Typography.Text>
-            </div>
-          </div>)}
+          {personas.map((item)=><button key={item.code} type="button"
+            className="persona-picker-option" aria-pressed={selected?.code===item.code}
+            onClick={()=>{ setSelected(item); setName(item.name_zh); }}>
+            <span className="persona-picker-icon" aria-hidden="true"><Compass size={17}/></span>
+            <span className="persona-picker-option-text">
+              <span className="persona-picker-option-title">
+                <strong>{item.code} · {item.name_zh}</strong>
+                <Tag bordered={false}>{item.nickname_zh}</Tag>
+              </span>
+              <span className="persona-picker-summary" title={item.summary_zh}>{item.summary_zh}</span>
+            </span>
+            <Check className="persona-picker-check" size={16} aria-hidden="true"/>
+          </button>)}
           {!loading&&!personas.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={t("没有匹配的模板。")}/>}
         </div>
@@ -89,7 +88,7 @@ export function PersonaPicker({open,onClose,onCreated,onError}:{
           {selected
             ? <Space direction="vertical" size={10} align="stretch">
                 <Typography.Text strong>
-                  {selected.symbol} {selected.code} · {selected.name_zh}（{selected.name_en}）
+                  {selected.code} · {selected.name_zh}（{selected.name_en}）
                 </Typography.Text>
                 <Typography.Paragraph type="secondary" style={{marginBottom:0}}>
                   {selected.summary_zh}

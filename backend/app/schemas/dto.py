@@ -197,6 +197,8 @@ class AgentTemplateRead(BaseModel):
     quick_prompts: list[QuickPromptRead] = Field(default_factory=list)
     bundled_skills: list[str] = Field(default_factory=list)
     bundled_subagents: list[str] = Field(default_factory=list)
+    # 默认专家：会被「添加默认专家」一键装进工作区。
+    default_expert: bool = False
 
 
 class AgentTemplateDetailRead(AgentTemplateRead):
@@ -238,6 +240,20 @@ class AgentTemplateInstantiateRead(BaseModel):
     truncated: bool = False
     # 这次用的上限值：界面把「截断到多少字符」直接说清楚。
     system_prompt_max_chars: int = Field(default_factory=lambda: settings.system_prompt_limit)
+
+
+class AgentTemplateInstallDefaults(BaseModel):
+    """一键安装默认专家。只收语言：装哪些由模板库的 `default_expert` 决定。"""
+
+    locale: str = Field(default="zh", max_length=16)
+
+
+class AgentTemplateDefaultsRead(BaseModel):
+    """安装结果：这次新建了哪些、哪些因为同名已存在而跳过。"""
+
+    created: list[AgentRead] = Field(default_factory=list)
+    skipped: list[str] = Field(default_factory=list)
+    truncated: bool = False
 
 
 class AgentVersionCreate(BaseModel):

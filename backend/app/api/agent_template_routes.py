@@ -15,8 +15,10 @@ from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.schemas.dto import (
+    AgentTemplateDefaultsRead,
     AgentTemplateDetailRead,
     AgentTemplateDivisionRead,
+    AgentTemplateInstallDefaults,
     AgentTemplateInstantiate,
     AgentTemplateInstantiateRead,
     AgentTemplateListRead,
@@ -76,6 +78,7 @@ def list_agent_templates(
                 bundled_subagents=[
                     spec.name for spec in (item.expert.subagents if item.expert else ())
                 ],
+                default_expert=bool(item.expert and item.expert.default_expert),
             )
             for item in templates
         ],
@@ -119,6 +122,7 @@ def get_agent_template(
         ],
         bundled_skills=list(expert.skills if expert else ()),
         bundled_subagents=[spec.name for spec in (expert.subagents if expert else ())],
+        default_expert=bool(expert and expert.default_expert),
         content=template.content,
         locale=template.locale,
     )
@@ -171,4 +175,48 @@ def instantiate_agent_template(
         agent=agent,
         truncated=truncated,
         system_prompt_max_chars=agent_templates.system_prompt_limit(),
+    )
+
+
+@router.post(
+    "/agent-templates/install-defaults",
+    response_model=AgentTemplateDefaultsRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_ERRORS,
+)
+def install_default_experts(
+    payload: AgentTemplateInstallDefaults,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """一键安装默认专家。
+
+    「哪些是默认专家」由模板库的 `default_expert` 决定，接口只负责装——
+    新增一个默认专家只需要改 `experts.json`，不用动接口和前端。
+
+    同名 Agent 已存在就跳过（`skipped`），所以重复调用是安全的、幂等的补齐动作。
+    """
+    created, skipped, truncated = agent_templates.install_defaults(db, locale=payload.locale)
+    for agent in created:
+        agent_versions.create_version(
+            db,
+            agent,
+            source=agent_versions.SOURCE_AUTO,
+            actor=principal_actor(principal),
+        )
+        AuditService(db).record(
+            action="agent.create",
+            actor=principal_actor(principal),
+            resource=f"agent:{agent.id}",
+            decision="allow",
+            reason="安装默认专家",
+            detail={"name": agent.name, "model": agent.model},
+        )
+    db.commit()
+    for agent in created:
+        db.refresh(agent)
+    return AgentTemplateDefaultsRead(
+        created=created,
+        skipped=skipped,
+        truncated=truncated,
     )

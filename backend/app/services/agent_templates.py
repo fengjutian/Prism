@@ -460,6 +460,48 @@ def instantiate_agent(
     return agent, truncated
 
 
+def default_templates(*, locale: str = DEFAULT_LOCALE) -> list[AgentTemplate]:
+    """默认专家：`experts.json` 里标了 `default_expert` 的模板（按 slug 排序）。
+
+    只有**当前语言真的有模板**的才算——默认专家不该为了凑数回落到另一种语言。
+    """
+    catalog = get_catalog()
+    items: list[AgentTemplate] = []
+    for slug, meta in catalog.experts.items():
+        if not meta.default_expert:
+            continue
+        template = catalog.get(slug, locale=locale)
+        if template is not None:
+            items.append(template)
+    items.sort(key=lambda item: item.slug)
+    return items
+
+
+def install_defaults(db, *, locale: str = DEFAULT_LOCALE) -> tuple[list[Agent], list[str], bool]:
+    """把默认专家装进当前租户，返回 (新建的 Agent, 跳过的名字, 是否有正文被截断)。
+
+    **按名字跳过而不是报错**：这个按钮就是「补齐还没装的默认专家」，
+    重复点一次不该造出一堆 `-2`。已存在的同名 Agent 一律不动——用户可能改过它。
+
+    不连带建捆绑子代理：一次装十来个专家已经够多了，再给每个专家塞几个子 Agent
+    会把工作区淹掉。
+    """
+    templates = default_templates(locale=locale)
+    existing = {str(name) for name in db.scalars(select(Agent.name)).all() if name}
+    created: list[Agent] = []
+    skipped: list[str] = []
+    truncated_any = False
+    for template in templates:
+        if template.name in existing:
+            skipped.append(template.name)
+            continue
+        agent, truncated = instantiate_agent(db, template, with_subagents=False)
+        truncated_any = truncated_any or truncated
+        existing.add(agent.name)
+        created.append(agent)
+    return created, skipped, truncated_any
+
+
 def require_template(slug: str, *, locale: str = DEFAULT_LOCALE) -> AgentTemplate:
     """取模板；不存在或该语言没有就报 404。"""
     template = get_catalog().get(slug, locale=locale)
