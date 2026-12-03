@@ -38,6 +38,8 @@ from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
 from app.services.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.plugins import find_plugin, run_plugin
+from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
+from app.services.tooling.local_directory import read_local_file
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,7 @@ def _current_time(arguments: dict[str, Any]) -> dict[str, Any]:
 
 # 内建实现的唯一白名单。名字不在这里，就无法执行。
 BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
+    LOCAL_READ_TOOL: read_local_file,
     "echo": _echo,
     "current_time": _current_time,
 }

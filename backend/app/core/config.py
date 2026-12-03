@@ -418,6 +418,7 @@ class Settings(BaseSettings):
     executor_enabled: bool = False
     # 暂未接通目录沙箱的 Agent 采用封闭工具策略，由服务端部署配置指定。
     local_directory_restricted_agents: list[str] = Field(default_factory=list)
+    local_directory_config_file: str = ""
     # 执行器可执行文件；允许带参数（按 POSIX 引号规则拆分），便于指向 cargo 产物。
     executor_command: str = "agent-executor"
     executor_image: str = "python:3.12-slim"

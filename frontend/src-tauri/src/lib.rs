@@ -44,11 +44,29 @@ struct ReadLocalKnowledgeFileRequest {
 }
 
 fn supported_knowledge_file(path: &std::path::Path) -> bool {
-    let extension = path.extension().and_then(|value| value.to_str())
-        .unwrap_or_default().to_ascii_lowercase();
-    matches!(extension.as_str(),
-        "txt" | "md" | "csv" | "log" | "html" | "htm" | "pdf" | "docx" | "xlsx" |
-        "png" | "jpg" | "jpeg" | "tif" | "tiff" | "bmp")
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    matches!(
+        extension.as_str(),
+        "txt"
+            | "md"
+            | "csv"
+            | "log"
+            | "html"
+            | "htm"
+            | "pdf"
+            | "docx"
+            | "xlsx"
+            | "png"
+            | "jpg"
+            | "jpeg"
+            | "tif"
+            | "tiff"
+            | "bmp"
+    )
 }
 
 fn collect_knowledge_files(
@@ -62,7 +80,10 @@ fn collect_knowledge_files(
     for entry in entries {
         let entry = entry.map_err(|error| error.to_string())?;
         let file_type = entry.file_type().map_err(|error| error.to_string())?;
-        if file_type.is_symlink() { *skipped += 1; continue; }
+        if file_type.is_symlink() {
+            *skipped += 1;
+            continue;
+        }
         let path = entry.path();
         if file_type.is_dir() {
             collect_knowledge_files(root, &path, files, skipped, truncated)?;
@@ -76,47 +97,79 @@ fn collect_knowledge_files(
                 *truncated = true;
                 continue;
             }
-            let relative = path.strip_prefix(root).map_err(|error| error.to_string())?
-                .to_string_lossy().replace('\\', "/");
-            files.push(LocalKnowledgeFile { relative_path: relative, size });
+            let relative = path
+                .strip_prefix(root)
+                .map_err(|error| error.to_string())?
+                .to_string_lossy()
+                .replace('\\', "/");
+            files.push(LocalKnowledgeFile {
+                relative_path: relative,
+                size,
+            });
         }
     }
     Ok(())
 }
 
 #[tauri::command]
-async fn choose_knowledge_directory(app: tauri::AppHandle) -> Result<Option<LocalKnowledgeDirectory>, String> {
+async fn choose_knowledge_directory(
+    app: tauri::AppHandle,
+) -> Result<Option<LocalKnowledgeDirectory>, String> {
     use tauri_plugin_dialog::DialogExt;
 
     let dialog_app = app.clone();
-    let folder = tauri::async_runtime::spawn_blocking(move || dialog_app.dialog().file().blocking_pick_folder())
-        .await.map_err(|error| error.to_string())?;
-    let Some(folder) = folder else { return Ok(None) };
-    let path = folder.into_path().map_err(|error| error.to_string())?.canonicalize()
+    let folder = tauri::async_runtime::spawn_blocking(move || {
+        dialog_app.dialog().file().blocking_pick_folder()
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    let Some(folder) = folder else {
+        return Ok(None);
+    };
+    let path = folder
+        .into_path()
+        .map_err(|error| error.to_string())?
+        .canonicalize()
         .map_err(|error| error.to_string())?;
-    if !path.is_dir() { return Err("Directory does not exist".into()); }
+    if !path.is_dir() {
+        return Err("Directory does not exist".into());
+    }
     let mut files = Vec::new();
     let mut skipped_files = 0;
     let mut truncated = false;
     collect_knowledge_files(&path, &path, &mut files, &mut skipped_files, &mut truncated)?;
     files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(Some(LocalKnowledgeDirectory {
-        path: path.to_string_lossy().to_string(), files, skipped_files, truncated,
+        path: path.to_string_lossy().to_string(),
+        files,
+        skipped_files,
+        truncated,
     }))
 }
 
 #[tauri::command]
 fn read_local_knowledge_file(request: ReadLocalKnowledgeFileRequest) -> Result<Vec<u8>, String> {
-    let root = std::path::PathBuf::from(request.root).canonicalize().map_err(|error| error.to_string())?;
-    if !root.is_dir() { return Err("Directory does not exist".into()); }
+    let root = std::path::PathBuf::from(request.root)
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    if !root.is_dir() {
+        return Err("Directory does not exist".into());
+    }
     let relative = std::path::Path::new(&request.relative_path);
-    if relative.is_absolute() { return Err("File must be relative to the selected directory".into()); }
-    let file = root.join(relative).canonicalize().map_err(|error| error.to_string())?;
+    if relative.is_absolute() {
+        return Err("File must be relative to the selected directory".into());
+    }
+    let file = root
+        .join(relative)
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
     if !file.starts_with(&root) || !file.is_file() || !supported_knowledge_file(&file) {
         return Err("File is outside the selected directory or unsupported".into());
     }
     let size = file.metadata().map_err(|error| error.to_string())?.len();
-    if size > KNOWLEDGE_FILE_MAX_BYTES { return Err("File exceeds the 5 MB limit".into()); }
+    if size > KNOWLEDGE_FILE_MAX_BYTES {
+        return Err("File exceeds the 5 MB limit".into());
+    }
     std::fs::read(file).map_err(|error| error.to_string())
 }
 
@@ -138,7 +191,11 @@ struct BackendProcess(Mutex<Option<CommandChild>>);
 
 #[cfg(not(debug_assertions))]
 fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::var("OAOS_DESKTOP_EMBEDDED_BACKEND").ok().as_deref() == Some("0") {
+    if std::env::var("OAOS_DESKTOP_EMBEDDED_BACKEND")
+        .ok()
+        .as_deref()
+        == Some("0")
+    {
         return Ok(());
     }
 
@@ -149,21 +206,28 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
     std::fs::create_dir_all(&model_catalog)?;
 
     let db_path = data_dir.join("agent_platform.db");
-    let database_url = format!(
-        "sqlite:///{}",
-        db_path.to_string_lossy().replace('\\', "/")
-    );
+    let database_url = format!("sqlite:///{}", db_path.to_string_lossy().replace('\\', "/"));
 
     let command = app
         .shell()
         .sidecar("agent-platform-backend")?
-        .env("OAOS_DESKTOP_DATA_DIR", data_dir.to_string_lossy().to_string())
+        .env(
+            "LOCAL_DIRECTORY_CONFIG_FILE",
+            app.path().app_config_dir()?.join("local-directory.txt").to_string_lossy().into_owned(),
+        )
+        .env(
+            "OAOS_DESKTOP_DATA_DIR",
+            data_dir.to_string_lossy().to_string(),
+        )
         .env("OAOS_DESKTOP_PORT", "18765")
         .env("DATABASE_URL", database_url)
         .env("ARTIFACT_DIR", artifacts.to_string_lossy().to_string())
         .env(
             "LOCAL_MODEL_CATALOG_PATH",
-            model_catalog.join("catalog.sqlite3").to_string_lossy().to_string(),
+            model_catalog
+                .join("catalog.sqlite3")
+                .to_string_lossy()
+                .to_string(),
         )
         .env("AUTH_ENABLED", "true")
         .env("BOOTSTRAP_ADMIN_USERNAME", "admin")
@@ -194,7 +258,10 @@ fn stop_embedded_backend(app: &tauri::AppHandle) {
 
 #[tauri::command]
 fn get_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    let file = app.path().app_config_dir().map_err(|error| error.to_string())?
+    let file = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())?
         .join("local-directory.txt");
     match std::fs::read_to_string(file) {
         Ok(path) if !path.is_empty() => Ok(Some(path)),
@@ -209,15 +276,26 @@ async fn choose_local_directory(app: tauri::AppHandle) -> Result<Option<String>,
     use tauri_plugin_dialog::DialogExt;
 
     let dialog_app = app.clone();
-    let folder = tauri::async_runtime::spawn_blocking(move || dialog_app.dialog().file().blocking_pick_folder())
-        .await.map_err(|error| error.to_string())?;
-    let Some(folder) = folder else { return Ok(None) };
+    let folder = tauri::async_runtime::spawn_blocking(move || {
+        dialog_app.dialog().file().blocking_pick_folder()
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    let Some(folder) = folder else {
+        return Ok(None);
+    };
     let path = folder.into_path().map_err(|error| error.to_string())?;
     if !path.is_absolute() || !path.is_dir() {
         return Err("Directory does not exist".into());
     }
-    let path = path.into_os_string().into_string().map_err(|_| "Invalid folder path")?;
-    let config = app.path().app_config_dir().map_err(|error| error.to_string())?;
+    let path = path
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "Invalid folder path")?;
+    let config = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
     std::fs::write(config.join("local-directory.txt"), &path).map_err(|error| error.to_string())?;
     Ok(Some(path))
@@ -232,7 +310,9 @@ fn open_local_directory(app: tauri::AppHandle) -> Result<(), String> {
     if !directory.is_absolute() || !directory.is_dir() {
         return Err("Directory does not exist".into());
     }
-    app.opener().open_path(path, None::<&str>).map_err(|error| error.to_string())
+    app.opener()
+        .open_path(path, None::<&str>)
+        .map_err(|error| error.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -248,8 +328,14 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![client_info, get_local_directory, choose_local_directory,
-            open_local_directory, choose_knowledge_directory, read_local_knowledge_file])
+        .invoke_handler(tauri::generate_handler![
+            client_info,
+            get_local_directory,
+            choose_local_directory,
+            open_local_directory,
+            choose_knowledge_directory,
+            read_local_knowledge_file
+        ])
         .build(tauri::generate_context!())
         .expect("error while building Agent Platform Desktop");
 
