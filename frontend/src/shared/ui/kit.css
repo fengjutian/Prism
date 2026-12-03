@@ -120,7 +120,13 @@
 .ui-switch:not(.is-checked) .ui-switch-label.is-on{display:none}
 .ui-slider{width:100%;accent-color:var(--accent);height:24px}
 
-.ui-autocomplete{display:block;width:100%}
+.ui-autocomplete{display:block;width:100%;position:relative}
+.ui-autocomplete .ui-input{padding-inline-end:36px}
+.ui-autocomplete-trigger{position:absolute;inset-block:0;inset-inline-end:0;width:36px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.ui-autocomplete-positioner{z-index:1100;width:var(--anchor-width)}
+.ui-autocomplete-popup{max-height:min(260px,var(--available-height));overflow:auto;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
+.ui-autocomplete-popup [data-highlighted]{background:var(--subtle)}
+.ui-autocomplete-popup [data-selected]{color:var(--accent)}
 .ui-autocomplete .ui-input{
  width:100%;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:9px;
  background:var(--surface);color:var(--ink);

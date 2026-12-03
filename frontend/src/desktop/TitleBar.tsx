@@ -1,8 +1,9 @@
 import {Button as ShadButton} from "../shared/ui/shadcn";
 import {useEffect,useState} from "react";
+import {useNavigate} from "react-router-dom";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
 import {Button, Dropdown} from "../shared/ui/kit";
-import {DiceAvatar} from "../shared/ui/DiceAvatar";
+import {UserAvatar} from "../shared/ui/UserAvatar";
 import {BrandMark} from "./BrandMark";
 import {useDesktopUi} from "./ui";
 import {useServerStatus} from "./useServerStatus";
@@ -23,6 +24,7 @@ export function TitleBar() {
   const {status}=useServerStatus();
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [maximized,setMaximized]=useState(false);
+  const navigate=useNavigate();
   const desktop=isTauri();
 
   useEffect(() => {
@@ -79,16 +81,18 @@ export function TitleBar() {
         </ShadButton>
         {token&&<Dropdown menu={{
           items:[
+            {key:"profile",label:t("个人资料")},
             {key:"server",label:t("服务器连接")},
             {key:"signout",label:t("退出登录")},
           ],
           onClick:({key})=>{
+            if(key==="profile") navigate("/profile");
             if(key==="server") setSettingsOpen(true);
             if(key==="signout") signOut();
           },
         }}>
           <Button type="text" className="titlebar-account" aria-label={t("账号菜单")}>
-            <DiceAvatar seed={me?.name ?? "user"} kind="user" size={20}/>
+            <UserAvatar size={20} seed={me?.name ?? undefined}/>
             <span className="titlebar-account-copy">
               <strong>{me?.name ?? t("当前用户")}</strong>
               {me?.role&&<small>{me.role}</small>}

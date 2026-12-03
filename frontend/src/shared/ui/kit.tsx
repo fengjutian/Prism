@@ -5,6 +5,7 @@ import {
 import type {CSSProperties, ChangeEvent, ComponentProps, ReactElement, ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {Dialog as BaseDialog} from "@base-ui/react/dialog";
+import {Combobox} from "@base-ui/react/combobox";
 import {
   Check, ChevronDown, Eye, EyeOff, Info, Inbox, LoaderCircle, Search, TriangleAlert, X,
 } from "lucide-react";
@@ -284,12 +285,25 @@ export function AutoComplete({options=[],value,onChange,onSelect,placeholder,cla
   options?:{value:string;label?:ReactNode}[];value?:string;onChange?:(value:string)=>void;
   onSelect?:(value:string)=>void;placeholder?:string;className?:string;disabled?:boolean;
 }&Omit<ComponentProps<"input">,"value"|"onChange">) {
-  const listId=useId();
   return <span className={cx("ui-autocomplete",className)}>
-    <input {...rest} className="ui-input" list={listId} value={value} disabled={disabled}
-      placeholder={placeholder} onChange={(event)=>onChange?.(event.target.value)}/>
-    <datalist id={listId}>{options.map((item)=><option key={item.value} value={item.value}
-      onClick={()=>onSelect?.(item.value)}/>)}</datalist>
+    <Combobox.Root items={options.map((item)=>item.value)} filter={null}
+      value={options.some((item)=>item.value===value)?value:null}
+      inputValue={value ?? ""} disabled={disabled}
+      onInputValueChange={(next)=>onChange?.(next)}
+      onValueChange={(next)=>{ if(next!==null) { onChange?.(next); onSelect?.(next); } }}>
+      <Combobox.Input {...rest} className="ui-input" placeholder={placeholder}/>
+      {options.length>0&&<Combobox.Trigger className="ui-autocomplete-trigger"
+        aria-label="展开模型列表">▾</Combobox.Trigger>}
+      <Combobox.Portal>
+        <Combobox.Positioner className="ui-autocomplete-positioner" sideOffset={4}>
+          <Combobox.Popup className="ui-autocomplete-popup">
+            <Combobox.List>
+              {(item:string)=><Combobox.Item key={item} value={item} className="ui-select-option">{item}</Combobox.Item>}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
   </span>;
 }
 

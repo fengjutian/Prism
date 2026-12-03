@@ -107,7 +107,12 @@ def test_expired_grant_is_rejected(client, tenant_key):
     platform = _platform_key()
     created = _grant(client, platform, ttl_minutes=1).json()
     with SessionLocal() as db:
-        grant = db.query(ImpersonationGrant).filter_by(id=created["id"]).execution_options(include_all_tenants=True).one()
+        grant = (
+            db.query(ImpersonationGrant)
+            .filter_by(id=created["id"])
+            .execution_options(include_all_tenants=True)
+            .one()
+        )
         grant.expires_at = datetime.now(UTC) - timedelta(minutes=1)
         db.commit()
 
