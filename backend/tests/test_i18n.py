@@ -36,6 +36,9 @@ from app.db.session import SessionLocal
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 APP_DIR = BACKEND_DIR / "app"
+# IM 渠道网关是独立包（gateway/），但它的文案仍然由宿主的词表翻译：
+# 渠道验签/解密失败的 message 会经 AppError 冒到界面上。
+GATEWAY_SRC = BACKEND_DIR.parent / "gateway" / "src"
 TABLE_PATH = APP_DIR / "i18n" / "en.json"
 
 HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -429,10 +432,22 @@ def _literal(node: ast.AST | None) -> str | None:
     return None
 
 
+def _source_files() -> list[Path]:
+    """后端 + 本地独立包：两边都可能有面向用户的文案。"""
+    files = sorted(APP_DIR.rglob("*.py"))
+    if GATEWAY_SRC.is_dir():
+        files += sorted(GATEWAY_SRC.rglob("*.py"))
+    return files
+
+
+def _is_package_source(path: Path) -> bool:
+    return GATEWAY_SRC in path.parents
+
+
 def _scan_backend_copy() -> set[str]:
-    """扫出后端里所有「面向用户的文案」：AppError message、兜底文案、审计 reason。"""
+    """扫出后端（与本仓独立包）里所有「面向用户的文案」：AppError message、兜底文案、审计 reason。"""
     found: set[str] = set()
-    for path in sorted(APP_DIR.rglob("*.py")):
+    for path in _source_files():
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         docs = _docstring_nodes(tree)
         for node in ast.walk(tree):
@@ -476,6 +491,13 @@ def _scan_backend_copy() -> set[str]:
                     continue
                 if path.name in {"error_handlers.py", "middleware.py"} and HAS_CJK.search(node.value):
                     found.add(node.value)
+                # 独立包里的中文常量基本都是抛给宿主的文案（验签失败、解密失败…）。
+                if _is_package_source(path) and HAS_CJK.search(node.value):
+                    found.add(node.value)
+            elif isinstance(node, ast.JoinedStr) and _is_package_source(path):
+                template = _template_of(node)
+                if HAS_CJK.search(template):
+                    found.add(template)
     return found
 
 

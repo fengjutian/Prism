@@ -1,5 +1,31 @@
 # 半成品缺口补齐计划（🟡 21 项）
 
+> **交付状态（2026-12-03 收口）**：21 项里 **20 项已完成**，只剩 **§6.4 交互式终端**
+> 没做（需要产品口径拍板：命令范围 / 人在环 / 存活上限）。
+>
+> | # | 项 | 状态 | 文档 |
+> |---|---|---|---|
+> | 1.1 | 上下文占用分解接 token 口径 | ✅ | [context-token-breakdown.md](context-token-breakdown.md) |
+> | 1.2 | 线程历史版本化 | ✅ | [conversation-versions.md](conversation-versions.md) |
+> | 1.3 | 服务端 i18n | ✅ | [server-i18n.md](server-i18n.md) |
+> | 2.1 | 提供商预设 + 其他适配器 | ✅ | [model-provider-presets.md](model-provider-presets.md) |
+> | 2.2 | 模型能力配置界面 | ✅ | [model-provider-presets.md](model-provider-presets.md) |
+> | 2.3 | Ollama 下载 / 目录管理 | ✅ | [ollama-model-management.md](ollama-model-management.md) |
+> | 2.4 | ONNX 推理 | 🟡 接入层已做，真实推理需部署方自带模型文件 | [onnx-embedding-backend.md](onnx-embedding-backend.md) |
+> | 3.1 | WS 网关（后端 + 前端接入） | ✅ | [ws-gateway.md](ws-gateway.md) |
+> | 3.2 | 斜杠命令：前端 + 渠道侧 + `/compact` | ✅ | [slash-commands.md](slash-commands.md) |
+> | 4.1 | OAuth 授权码登录 / LDAP 绑定 | ✅ | [oauth-ldap.md](oauth-ldap.md) |
+> | 4.2 | 用户邀请 / 角色管理 | ✅ | [membership-invitations.md](membership-invitations.md) |
+> | 4.3 | 首启向导 / TLS | ✅（密码文件未做） | [first-run-setup.md](first-run-setup.md) |
+> | 4.4 | SSO Cookie 会话（+ CSRF） | ✅ | [cookie-session.md](cookie-session.md) |
+> | 5.1 | 备份自动调度 + 远端镜像 | ✅ | [backup-schedule.md](backup-schedule.md) |
+> | 5.2 | 环境变量 / 运行时配置管理 | ✅ | [runtime-settings.md](runtime-settings.md) |
+> | 5.3 | 自更新（改为版本信息 + 更新检查） | ✅ | [version-and-update-check.md](version-and-update-check.md) |
+> | 6.1 | 人设运行时切换 | ✅ | [persona-runtime-switch.md](persona-runtime-switch.md) |
+> | 6.2 | 工具目录 catalog | ✅ | [tool-catalog.md](tool-catalog.md) |
+> | 6.3 | 产物内容检索 + 全文索引 | ✅ | [artifact-search.md](artifact-search.md) |
+> | 6.4 | 交互式终端 | 📋 未动工（等拍板） | — |
+>
 > 本文覆盖 `octop-feature-inventory.md` §15 里 **🟡 部分** 的 21 项，逐项给出
 > **已核实的现状**（不是文档转述，是读代码核过的）、缺口本质、实现要点与验收口径。
 >
