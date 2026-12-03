@@ -1270,3 +1270,29 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 **不做「下载并替换二进制」**：docker 形态下的更新方式是拉新镜像。
 
 详见 [docs/features/version-and-update-check.md](features/version-and-update-check.md)。
+
+## 工具目录（catalog）
+
+按场景把工具名打包，「一键」绑到 Agent 上。目录**不引入执行语义**——
+应用之后跑的还是原来那条路：Agent 绑定了哪些工具 → 工具网关校验 → 审计 → 执行。
+
+- `GET /tool-catalogs`：列出本租户的工具目录（出厂目录在前）。`read` 权限。
+  响应 `{ "items": [{ "id", "name", "description", "is_builtin", "tool_names", ... }] }`。
+- `POST /tool-catalogs`：建一个自定义目录。`write:policy` 权限。
+  body `{ "name", "description"?, "tool_names": [...] }`；
+  引用了注册表里没有的工具名返回 **422**（不静默忽略）。
+- `POST /tool-catalogs/{catalog_id}/apply`：把目录绑定到某个 Agent。`write:agents` 权限。
+  body `{ "agent_id" }`。**覆盖**语义：绑定后该 Agent 的工具集就是目录里这批工具。
+  响应 `{ "agent_id", "catalog_id", "tool_names" }`。
+- `DELETE /tool-catalogs/{catalog_id}`：删一个自定义目录（出厂目录不可删 → 422）。
+  `write:policy` 权限。返回 204。
+
+⚠️ `agents.tool_names` 为空 = **不额外限制**（不是「一个工具都不能用」）：
+老 Agent 没绑过工具，但它们照常能用全部已启用工具，放行与否由策略决定。
+目录里有的工具如果策略不放行，模型依然看不到它——目录不绕过治理。
+
+应用目录会改 Agent 的行为，单独写审计 `tool_catalog.apply`。
+
+默认关闭（`TOOL_CATALOG_ENABLED=false`）时端点返回 404。
+
+详见 [docs/features/tool-catalog.md](features/tool-catalog.md)。

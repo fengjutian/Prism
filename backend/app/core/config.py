@@ -209,6 +209,8 @@ class Settings(BaseSettings):
     context_summary_trigger_ratio: float = 0.8
     context_summary_keep_messages: int = 6
     context_summary_max_chars: int = 2000
+    # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
+    conversation_version_retention: int = 20
     # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。
     # 打开这个开关后，每次请求前会把消息裁回预算内——assistant 的工具调用消息与
     # 它的 tool 结果成对处理，不会拆散成非法序列。关掉则保持旧行为（可能超预算）。

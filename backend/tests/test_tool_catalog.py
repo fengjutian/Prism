@@ -138,7 +138,7 @@ def test_apply_binds_the_catalog_tools(client, tool_catalog_enabled, agent, echo
 
 
 def test_bound_agent_only_sees_its_tools(
-    client, tool_catalog_enabled, agent, conversation, echo_tool, monkeypatch
+    client, tool_catalog_enabled, agent, conversation, echo_tool, allow_echo, monkeypatch
 ):
     """绑了目录之后，模型只能看到目录里的工具。"""
     created = client.post(
@@ -160,7 +160,7 @@ def test_bound_agent_only_sees_its_tools(
 
 
 def test_unbound_agent_is_not_restricted(
-    client, tool_catalog_enabled, agent, conversation, echo_tool, monkeypatch
+    client, tool_catalog_enabled, agent, conversation, echo_tool, allow_echo, monkeypatch
 ):
     """没绑工具的 Agent：可用工具与从前逐字节一致（不被收窄）。"""
     provider = ScriptedProvider([ModelReply(text="好的")])

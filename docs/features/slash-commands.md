@@ -1,10 +1,9 @@
 # 斜杠命令
 
 > 对标：Octop 的斜杠命令（`infra/gateway/slash`、`api/routers/slash`，见 octop-feature-inventory §8「网关与多渠道」）
-> 状态：**已实现（服务端命令目录 + `/status` 等只读命令执行）**。合并上游 Ant Design
 > 状态：**已实现**（服务端命令目录 + `/status`、`/memory`、`/compact` 执行；
-> 新前端已接回目录与结果卡片，见 [chat-slash-commands.md](chat-slash-commands.md)）。
-> 仍未做：webhook / IM 通道侧的斜杠命令（目录已在服务端，通道语义待定）。
+> 新前端已接回目录与结果卡片，见 [chat-slash-commands.md](chat-slash-commands.md)；
+> webhook / IM 通道支持 `action="server"` 的命令，见 §3.4）。
 配套：[API 契约](../api-contract.md)、[用量报表](usage-report.md)、[技能管理界面](skills-ui.md)。
 
 ## 1. 问题：聊天中间什么都得靠「切视图」
@@ -98,13 +97,14 @@
 | `/usage` | | client | 打开用量报表 |
 | `/memory` | | server | 列出当前 Agent 的长期记忆 |
 | `/status` | | server | 当前会话与最近一次运行的概况 |
+| `/compact` | | server（write） | 立即压缩会话历史（**会调用一次模型**） |
 
 **接口**
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/slash/commands` | read | 命令目录 |
-| POST | `/slash/execute` | read | 执行一条**服务端**命令 |
+| POST | `/slash/execute` | read（`write=True` 的命令要 write:agents） | 执行一条**服务端**命令 |
 
 `/slash/execute` 的 body：`{ command, args?, conversation_id? }`；
 返回 `{ command, title, content, data }`。
@@ -156,6 +156,29 @@
 卡片**不是会话消息**（不写 `messages` 表），但会随 store 一起进内存；
 刷新页面后卡片消失，这是有意的：可重放的事实走运行/审计，不靠卡片当记录。
 
+### 3.4 渠道侧命令
+
+**通道里只支持 `action="server"` 的命令。**
+
+判定点在 `backend/app/services/channels/core.py` 的 `handle_inbound()`：
+**会话解析之后、调模型之前**。通道会话是按 `ChannelLink` 隐式绑定的，
+而服务端命令（`/status`、`/memory`）都要一个会话才有意义。
+
+| 通道里收到的输入 | 行为 |
+|---|---|
+| 只读的服务端命令（`/status`、`/memory`） | 直接执行，回复命令正文；**不跑模型**（没有 Run、没有 token 消耗） |
+| 客户端命令（`/new`、`/mode`…） | 回「命令 /xxx 只能在 Web 界面使用。」 |
+| 写命令（`/compact`） | 回「命令 /compact 会写数据并调用模型，请在 Web 界面使用。」 |
+| 不认识的斜杠文本 | 当普通消息发给模型（命令不能吃掉用户的输入） |
+
+- 回复推送复用现有的 `adapter.send`（`webhook.py`），不另开投递路径。
+- 审计：写 `slash.execute`，actor 为 `channel:{channel_id}`。
+- **为什么写命令在通道里直接拒**：通道没有 principal 可校验 `write:agents`，
+  与其放行一条会调模型、会烧配额的暗路，不如明确拒掉并指路到 Web 界面。
+- **幂等**：平台回调有 `ChannelEvent` 唯一约束（`webhook.py`），同一条消息
+  重试只回一次；通用 webhook（`/channels/webhook/messages`）**没有幂等键**，
+  去重要靠调用方。
+
 ## 4. 边界
 
 | 边界 | 处理 |
@@ -175,6 +198,10 @@
 | `/compact` 没有新历史 | `data.compressed=false`，不调模型、不写摘要 |
 | `/compact` 的 Agent 已删除 | 404，不硬造一个空 Agent |
 | 只读角色执行 `/compact` | 403（会写摘要并消耗 token，要求 `write:agents`） |
+| 通道里发客户端命令 | 回「该命令只能在 Web 界面使用」，不跑模型 |
+| 通道里发写命令（`/compact`） | 回「请在 Web 界面使用」，不跑模型、不消耗配额 |
+| 通道里发不认识的斜杠文本 | 当普通消息发给模型 |
+| 平台回调重复投递同一条命令 | 只回一次（`ChannelEvent` 唯一约束） |
 
 ## 5. 明确不做
 

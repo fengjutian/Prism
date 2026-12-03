@@ -30,7 +30,7 @@ from app.models.entities import (
     User,
     now_utc,
 )
-from app.services import agent_releases, guardrails, semantic_cache
+from app.services import agent_releases, conversation_history, guardrails, semantic_cache
 from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
@@ -1000,6 +1000,16 @@ class AgentRuntime:
         db.commit()
         db.refresh(state.user_message)
         db.refresh(assistant_message)
+
+        # 一轮对话完成：存一版会话快照。版本化失败不能把已成功的运行带崩。
+        try:
+            conversation_history.auto_version(
+                db, conversation, run_id=state.run.id, created_by="system",
+            )
+            db.commit()
+        except Exception:  # noqa: BLE001 - 快照是增强，不是运行的一部分
+            db.rollback()
+            logger.warning("conversation version snapshot failed", exc_info=True)
 
         log_event(
             logger,

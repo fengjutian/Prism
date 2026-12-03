@@ -112,7 +112,7 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
 - 能力块 `CapabilityBlock`：`default`（供应商级默认）+ `models`（按模型覆盖）。
   能力本身用 `ModelCapabilities`（`extra="forbid"`）：写错一个字段名在**保存时**
   就是 422，不会存成半截数据。
-- `catalog_capabilities()`（`backend/app/services/model_providers/local_catalog.py:212`）
+- `catalog_capabilities()`（`backend/app/services/model_providers/local_catalog.py:219`）
   按「模型 → 供应商默认」两级查。
 
 ### 3.6 优先级：目录库 > 环境变量
@@ -123,13 +123,13 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
 
 ### 3.7 能力模型扩展与两种解析行为
 
-`backend/app/core/model_capabilities.py:23`：adapter Literal 增加
+`backend/app/core/model_capabilities.py:24`：adapter Literal 增加
 `anthropic_budget` / `dashscope` / `status_only` / `thinking_nested_effort`，
 每个都有对应的 `reasoning_fields()` 映射，且**默认 opt-in**
 （`adapter` 默认 `None`，不配置就一个字段都不发，对现有回归零影响）。
 
 能力模型是 `extra="forbid"`：遇到未知字段**整条记录读不出来**。
-`backend/app/core/model_capabilities.py:127` 的 `parse_capabilities()` 提供两种行为，
+`backend/app/core/model_capabilities.py:128` 的 `parse_capabilities()` 提供两种行为，
 两种都有测试钉住：
 
 - `strict=True`（保存前校验用）：未知字段 / 非法类型直接报错；
@@ -140,7 +140,7 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
 
 ### 3.8 未知 kind 必须失败
 
-- `backend/app/services/model_providers/registry.py:335` 的 `validate_provider_kinds()`
+- `backend/app/services/model_providers/registry.py:346` 的 `validate_provider_kinds()`
   在构建注册表时校验上游类型：未知 kind **启动失败**（与 `validate_routes` 同一立场）。
 - `backend/app/services/model_providers/gateway.py:105` 的 `build_provider()` 认不出的
   kind 抛错，不再静默返回 MockProvider。

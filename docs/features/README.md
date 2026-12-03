@@ -29,6 +29,7 @@
 | 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ 已实现（前端未做） | [persona-runtime-switch.md](persona-runtime-switch.md) | 本次改动 |
 | 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（后端部分；前端仍读硬编码清单） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
+| 工具目录 catalog（把工具按场景打包） | ✅ 已实现（默认关闭；前端不做） | [tool-catalog.md](tool-catalog.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |

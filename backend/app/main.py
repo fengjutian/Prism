@@ -23,6 +23,7 @@ from app.api.backup_routes import router as backup_router
 from app.api.channel_admin_routes import router as channel_admin_router
 from app.api.channel_routes import router as channel_router
 from app.api.channel_webhook_routes import router as channel_webhook_router
+from app.api.conversation_version_routes import router as conversation_version_router
 from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
 from app.api.gateway_routes import router as gateway_router
@@ -287,6 +288,7 @@ app.include_router(persona_router)
 app.include_router(preference_router)
 app.include_router(admin_router)
 app.include_router(abac_router)
+app.include_router(conversation_version_router)
 app.include_router(cron_router)
 app.include_router(approval_router)
 app.include_router(approval_flow_router)
