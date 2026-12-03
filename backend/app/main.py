@@ -71,6 +71,7 @@ from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.mcp_pool import get_mcp_pool
 from app.services.password_auth import PasswordAuthService
+from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.quota import reclaim_loop
 from app.services.run_stream import get_run_hub
 from app.services.tenants import bootstrap_default_tenant
@@ -162,6 +163,11 @@ async def lifespan(app: FastAPI):
     approval_task: asyncio.Task | None = None
     if settings.approval_sweep_enabled and settings.approval_ttl_seconds > 0:
         approval_task = asyncio.create_task(approval_sweep_loop())
+
+    # 语义缓存过期回收：默认开启，但只有总开关打开时才真正写缓存。
+    cache_task: asyncio.Task | None = None
+    if settings.semantic_cache_sweep_enabled:
+        cache_task = asyncio.create_task(semantic_cache_sweep_loop())
 
     yield
 

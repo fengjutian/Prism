@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from dataclasses import dataclass
 from datetime import timedelta
@@ -34,6 +35,7 @@ from app.services.knowledge_base.embeddings import (
 )
 
 _PUNCT = re.compile(r"[\s\u3000!-/:-@\[-`{-~，。！？；：、“”‘’（）【】《》]+")
+logger = logging.getLogger(__name__)
 
 
 def normalize_prompt(text: str) -> str:
@@ -232,3 +234,22 @@ def stats(db: Session, agent_id: str) -> dict[str, int]:
         .where(SemanticCacheEntry.agent_id == agent_id)
     ).one()
     return {"entries": int(total or 0), "hits": int(hits or 0)}
+
+
+async def sweep_loop() -> None:
+    """后台清理过期条目。查询本身也会过滤过期，这里只是不让表无限增长。"""
+    import asyncio
+
+    from app.db.session import SessionLocal
+
+    interval = max(60.0, settings.semantic_cache_sweep_tick_seconds)
+    while True:
+        try:
+            await asyncio.sleep(interval)
+            with SessionLocal() as db:
+                sweep(db)
+                db.commit()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 清理失败不能拖垮进程
+            logger.exception("semantic cache sweep failed")

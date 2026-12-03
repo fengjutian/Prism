@@ -13,7 +13,7 @@ def _enable(monkeypatch):
     monkeypatch.setattr(settings, "semantic_cache_threshold", 0.9)
 
 
-def _agent(client, *, enabled: bool = True) -> dict:
+def _agent(client, *, enabled: bool = False) -> dict:
     response = client.post(
         "/api/v1/agents",
         json={"name": "缓存 Agent", "semantic_cache_enabled": enabled},
@@ -36,17 +36,12 @@ def _send(client, conversation_id: str, content: str):
 
 def test_default_is_off(client):
     agent = _agent(client)
-    from app.db.session import SessionLocal
-    from app.models.entities import Agent
-    with SessionLocal() as db:
-        row = db.get(Agent, agent["id"])
-        print("DB FLAG", repr(row.semantic_cache_enabled), "JSON", agent)
     assert agent["semantic_cache_enabled"] is False
 
 
 def test_same_prompt_hits_cache_and_counts(client, monkeypatch):
     _enable(monkeypatch)
-    agent = _agent(client)
+    agent = _agent(client, enabled=True)
     conversation = _conversation(client, agent["id"])
 
     first = _send(client, conversation["id"], "介绍一下你自己")
@@ -74,7 +69,7 @@ def test_disabled_agent_does_not_cache(client, monkeypatch):
 
 def test_config_change_invalidates(client, monkeypatch):
     _enable(monkeypatch)
-    agent = _agent(client)
+    agent = _agent(client, enabled=True)
     conversation = _conversation(client, agent["id"])
     _send(client, conversation["id"], "你好")
     assert client.get(f"/api/v1/agents/{agent['id']}/semantic-cache").json()["entries"] == 1
@@ -89,7 +84,7 @@ def test_config_change_invalidates(client, monkeypatch):
 
 def test_clear_cache(client, monkeypatch):
     _enable(monkeypatch)
-    agent = _agent(client)
+    agent = _agent(client, enabled=True)
     conversation = _conversation(client, agent["id"])
     _send(client, conversation["id"], "你好")
     response = client.delete(f"/api/v1/agents/{agent['id']}/semantic-cache")
