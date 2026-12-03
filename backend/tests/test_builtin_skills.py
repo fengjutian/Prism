@@ -60,7 +60,10 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
     monkeypatch.setattr(settings, "executor_office_image", "")
 
     with SessionLocal() as db:
-        assert set(ensure_builtin_skills(db)) == {"git", "office-documents", "skill-manager"}
+        assert set(ensure_builtin_skills(db)) == {
+            "bug-triage", "git", "implementation-planning",
+            "office-documents", "regression-testing", "skill-manager",
+        }
         ensure_office_exec_tool(db)
         db.commit()
         assert all(not skill.enabled for skill in db.scalars(select(Skill)))

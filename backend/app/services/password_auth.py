@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 from typing import Any
 
 from sqlalchemy import select
@@ -43,7 +43,7 @@ def normalize_username(username: str) -> str:
 
 
 def _as_utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def _find_user(db: Session, subject: str) -> User | None:
@@ -83,7 +83,7 @@ class PasswordAuthService:
         session = PasswordSession(
             user_id=user.id,
             token_hash=hash_session_token(raw),
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=settings.password_session_hours),
+            expires_at=datetime.now(UTC) + timedelta(hours=settings.password_session_hours),
             tenant_id=user.tenant_id,
         )
         self._db.add(session)
@@ -99,7 +99,7 @@ class PasswordAuthService:
         )
         if session is None:
             return None
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if _as_utc(session.expires_at) <= now:
             self._db.delete(session)
             self._db.commit()
