@@ -381,7 +381,7 @@ L2 独有（P2）：
 | `backend/app/api/channel_webhook_routes.py` | 改：把 `GatewayResponse` 翻成 `PlainTextResponse` |
 | `backend/app/api/channel_admin_routes.py` | 改：类型清单来自 `channel_classes()`，推送失败捕 `DeliveryError` |
 | `backend/app/core/config.py` | 加 `CHANNEL_GATEWAY_TIMEOUT_SECONDS` / `CHANNEL_GATEWAY_MAX_INFLIGHT` |
-| `backend/requirements.txt` | 加 `-e ../gateway`（相对该文件解析，dev 与 Docker 都适用） |
+| `backend/requirements.txt` | 加 `-e ../gateway`（pip 按**当前目录**解析，所以要在 `backend/` 下执行；镜像里 `/app` → `/gateway` 正好命中） |
 | `backend/Dockerfile` | 改：构建上下文改仓库根，先 `COPY gateway /gateway` 再装依赖 |
 | `docker-compose.yml` | 改：backend 与 egress-proxy 的 `context: .` + `dockerfile: backend/Dockerfile` |
 | `.dockerignore` | **新增**：上下文变大后挡住 `Octop/`、`node_modules`、`.venv` 等 |

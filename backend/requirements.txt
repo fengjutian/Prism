@@ -45,6 +45,8 @@ pillow==13.0.0
 
 # ---- 本地独立包：IM 渠道网关 ----
 # 源码在 gateway/，契约与边界见 docs/features/im-gateway-package.md。
-# 相对路径按**本文件**所在目录解析（backend/ → gateway/），
-# 所以从仓库根或 backend/ 执行 pip install -r 都能装上。
+# 注意：pip 的 -e 路径按**当前工作目录**解析，不是按本文件所在目录。
+# 所以要在 backend/ 下执行 `pip install -r requirements.txt`（CI 与
+# scripts/dev.py 都是这么做的）；镜像里 WORKDIR /app，gateway 复制到
+# /gateway，`../gateway` 正好命中。
 -e ../gateway
