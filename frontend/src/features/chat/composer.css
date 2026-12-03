@@ -1,5 +1,13 @@
 .slash-menu { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
-.slash-menu ul { list-style: none; margin: 0; padding: 0; }
+.slash-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(220px, 26vh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
 .slash-menu button {
   width: 100%;
   display: flex;

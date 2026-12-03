@@ -45,6 +45,10 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
   const inputArea=useRef<HTMLDivElement>(null);
   const [menuOpen,setMenuOpen]=useState(false);
   const [selection,setSelection]=useState<number|null>(null);
+  const selectedCommand=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(selection!==null) selectedCommand.current?.scrollIntoView?.({block:"nearest"});
+  },[selection]);
   const [help,setHelp]=useState(false);
   const [creating,setCreating]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
@@ -162,6 +166,7 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
       <ul>{(suggestions.length ? suggestions : suggestSlashCommands("/")).map((command,index)=>
         <li key={command.name}>
           <ShadButton type="button" className={suggestions.length&&selection===index?"selected":undefined}
+            ref={suggestions.length&&selection===index?selectedCommand:undefined}
             disabled={disabled} onClick={()=>void submit(command.name)}>
             <code>{command.name}</code><span>{t(command.description)}</span>
           </ShadButton>
