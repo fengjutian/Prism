@@ -11,7 +11,7 @@
   播种不该把这些改动冲掉——「内置」不等于「每次启动都覆盖」。
 - 内置技能**默认停用**（`enabled=false`）。这跟 Octop 的做法一致：
   office-documents 依赖执行器具备 Office 能力，由管理员在技能页启用后再绑到 Agent。
-- **前提不满足就不播种**。给模型一段没有对应工具的指令，只会让它反复尝试一个不存在的工具。
+- 所有内置技能都登记到列表，运行前提在启用时检查。
 
 资源文件（`scripts/` 之类）**不进数据库也不复制到产物目录**：它们由执行器镜像提供
 （`docker/executor-office/Dockerfile` 把预览脚本 COPY 到 `/opt/oaos/office-documents/`），
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 BUILTIN_SKILLS_ROOT = Path(__file__).resolve().parents[1] / "builtin_skills"
 SKILL_FILE_NAME = "SKILL.md"
 
-# 内置技能 → 播种前提（前提不满足就不播种）。
+# 内置技能 → 启用所需的后端配置。
 # - office-documents：需要执行器具备 Office 能力镜像；
 # - skill-manager：需要技能管理工具已注册——给模型一段指令、
 #   却让它去调不存在的工具，只会让它反复尝试一个没有的工具。
@@ -101,8 +101,8 @@ def discover_builtin_skills() -> list[BuiltinSkill]:
     return found
 
 
-def _requirement_met(name: str) -> bool:
-    """播种前提是否满足。"""
+def builtin_requirement_met(name: str) -> bool:
+    """启用前提是否满足。"""
     setting_name = BUILTIN_REQUIREMENTS.get(name)
     if setting_name is None:
         return True
@@ -120,12 +120,6 @@ def ensure_builtin_skills(db: Session) -> list[str]:
     """
     seeded: list[str] = []
     for builtin in discover_builtin_skills():
-        if not _requirement_met(builtin.name):
-            logger.debug(
-                "内置技能前提未满足，不播种",
-                extra={"fields": {"skill": builtin.name}},
-            )
-            continue
         if db.scalar(select(Skill).where(Skill.name == builtin.name)) is not None:
             continue
         db.add(

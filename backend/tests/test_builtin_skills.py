@@ -52,23 +52,22 @@ def _load_render_module():
 
 
 # ---------------------------------------------------------------------------
-# 开关：不配镜像就什么都不给
+# 未配置执行器时仍显示技能
 # ---------------------------------------------------------------------------
 
 
-def test_nothing_is_seeded_without_office_image(monkeypatch):
+def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
     monkeypatch.setattr(settings, "executor_office_image", "")
 
     with SessionLocal() as db:
-        assert ensure_builtin_skills(db) == []
+        assert set(ensure_builtin_skills(db)) == {"git", "office-documents", "skill-manager"}
         ensure_office_exec_tool(db)
         db.commit()
-        assert db.scalars(select(Skill)).all() == []
+        assert all(not skill.enabled for skill in db.scalars(select(Skill)))
         assert db.scalars(select(ToolDefinition)).all() == []
 
 
-def test_office_skill_is_discovered_but_not_seeded_without_image(monkeypatch):
-    """发现与播种是两回事：技能文件一直在，播种才看前提。"""
+def test_office_skill_is_discovered_without_image(monkeypatch):
     monkeypatch.setattr(settings, "executor_office_image", "")
 
     names = [item.name for item in discover_builtin_skills()]

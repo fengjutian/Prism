@@ -42,12 +42,11 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
 
   useEffect(()=>{
     let stale=false;
-    Promise.all([loadAll(api.skills),loadAll(api.agents)]).then(([loadedSkills,loadedAgents])=>{
-      if(stale) return;
-      setSkills(loadedSkills);
-      setAgents(loadedAgents);
-    }).catch(error=>{if(!stale) onError(error);})
+    loadAll(api.skills).then(loadedSkills=>{if(!stale) setSkills(loadedSkills);})
+      .catch(error=>{if(!stale) onError(error);})
       .finally(()=>{if(!stale) setLoading(false);});
+    loadAll(api.agents).then(loadedAgents=>{if(!stale) setAgents(loadedAgents);})
+      .catch(error=>{if(!stale) onError(error);});
     return ()=>{stale=true;};
   },[onError]);
 

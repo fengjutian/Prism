@@ -24,6 +24,7 @@ from app.schemas.dto import (
 )
 from app.services import skills as skill_service
 from app.services.audit import AuditService
+from app.services.builtin_skills import BUILTIN_REQUIREMENTS, builtin_requirement_met
 from app.services.skill_import import parse_skill_markdown
 
 DEFAULT_PAGE_SIZE = 50
@@ -118,6 +119,17 @@ def update_skill(
 ):
     skill = get_or_404(db, Skill, skill_id, "Skill")
     changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    if (
+        changes.get("enabled") is True
+        and skill.package_source == f"builtin:{skill.name}"
+        and not builtin_requirement_met(skill.name)
+    ):
+        setting = BUILTIN_REQUIREMENTS[skill.name].upper()
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"启用 {skill.name} 前，请先配置 {setting} 并重启后端。",
+            status_code=422,
+        )
     for key, value in changes.items():
         setattr(skill, key, value)
 

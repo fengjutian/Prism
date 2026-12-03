@@ -234,7 +234,7 @@ export function ChannelsPanel({agents,canManage,onError}:{
           ? <Button type="primary" onClick={openCreate}>{t("新建渠道")}</Button>
           : <Tag>{t("只读")}</Tag>}
       </Space>}>
-      <Space direction="vertical" size="middle" style={{width:"100%"}}>
+      <Space direction="vertical" size="middle" align="stretch" style={{width:"100%"}}>
         <Alert type="info" showIcon
           message={t("回复走主动推送，回调只负责收消息")}
           description={t("平台回调会先收到 200，再由后台任务跑 Agent 并用平台接口把回复发出去；同一事件按平台消息 id 去重。凭据用 SECRETS_KEY 加密存储，读接口只返回非敏感字段。")}/>
