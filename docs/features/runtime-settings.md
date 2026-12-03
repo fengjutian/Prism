@@ -54,6 +54,16 @@
 判定依据是 pydantic 的 `model_fields_set`：来自环境变量 / `.env` 的字段在里面，
 只用默认值的字段不在里面。
 
+> ⚠️ **运维须知**：`.env` 里显式写了哪个键，哪个键就归环境变量管，界面改不动。
+> `backend/.env.example` 里显式写了 `CONTEXT_MAX_CHARS`（`:17`）、
+> `CONTEXT_SUMMARY_TRIGGER_RATIO`（`:21`）、`CONTEXT_SUMMARY_KEEP_MESSAGES`（`:23`）、
+> `MEMORY_INJECT_LIMIT`（`:28`）、`KNOWLEDGE_TOP_K`（`:37`）、
+> `MAX_TOOL_ITERATIONS`（`:46`）、`TOOL_RESULT_OFFLOAD_CHARS`（`:49`）、
+> `SKILL_MAX_CHARS`（`:120`）——照抄 `.env.example` 的部署里，这 8 个键的界面值
+> **不会生效**。想让界面接管某个键，先把 `.env` 里那一行注释掉。
+> 列表接口的 `source` 字段会如实显示「来自环境变量」，界面上据此提示。
+
+
 ### 3.2 白名单：只开放行为参数
 
 `backend/app/core/runtime_config.py` 的 `WHITELIST` 逐个列出可配置的键
@@ -141,6 +151,9 @@ ORM 层统一施加租户过滤（`backend/app/db/tenancy.py:24`）；服务层*
 - **开关默认关**：`RUNTIME_SETTINGS_ENABLED=false` 时，本模块的所有读取
   **逐字节等价于**直接读 `Settings`——不查库、不解密、不进缓存；
   接口一律 404（功能没开就当没有这个接口，不是 5xx）。
+- **环境变量钉住的键，界面改不动**（见 §3.1 的运维须知）。界面上的值**仍然会记下来**
+  （`has_value=true`），只是当前不生效；环境变量删掉之后它就会顶上来。
+  列表接口的 `source` 字段说明当前生效值来自哪一层。
 - **只对白名单开放**。白名单之外的行为参数要改，得先加进 `WHITELIST`——
   这是刻意的摩擦：白名单是「哪些参数允许界面控制」的公开承诺。
 - **后台循环类参数不热生效**。`cron_tick_seconds` 在白名单里，但调度循环

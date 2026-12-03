@@ -203,6 +203,12 @@ def test_env_var_overrides_the_ui_value(client, runtime_settings_enabled):
         assert value["value"] == 99999
         assert value["source"] == runtime_config.SOURCE_ENV
 
+        # 界面上的值仍然记下来了（环境变量删掉之后它就会顶上来），
+        # 但 `source` 会如实说明当前生效值来自环境变量。
+        item = _items(client.get("/api/v1/runtime-settings").json())["context_max_chars"]
+        assert item["has_value"] is True
+        assert item["source"] == runtime_config.SOURCE_ENV
+
 
 def test_ui_value_applies_when_env_is_not_explicit(client, runtime_settings_enabled):
     """没有显式环境变量时，界面上的值就该生效（默认值的字段不算「显式」）。"""

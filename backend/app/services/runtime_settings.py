@@ -22,6 +22,7 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
@@ -170,7 +171,14 @@ class RuntimeSettingService:
             row.value_type = spec.value_type
             row.updated_by = actor
             row.updated_at = now_utc()
-        self._db.commit()
+        try:
+            self._db.commit()
+        except IntegrityError as exc:
+            # 并发写同一个键：(tenant_id, key) 唯一约束兜底。
+            self._db.rollback()
+            raise AppError(
+                ErrorCode.CONFLICT, "该租户的同名运行时配置已存在", status_code=409
+            ) from exc
         # 立刻失效缓存：改完就要生效，不必重启，也不必等缓存过期。
         runtime_config.invalidate_tenant(tenant_id)
         return row

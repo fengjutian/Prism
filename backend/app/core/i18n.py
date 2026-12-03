@@ -53,6 +53,9 @@ _TABLES: dict[str, dict[str, str]] = {}
 _PATTERNS: dict[str, list[tuple[re.Pattern[str], str, list[tuple[str, str]], int]]] = {}
 
 _PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
+# 模板键都是中文文案（词表里没有纯英文的模板），所以不含中文的文本不可能命中模板，
+# 直接跳过模板扫描——省掉每次未命中时的正则遍历。
+_HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +240,9 @@ def translate(text: str, locale: str | None = None) -> str:
         direct = table.get(text)
         if direct:
             return direct
+        if not _HAS_CJK.search(text):
+            # 不是中文文案，模板也匹配不上（模板的字面量都是中文）。
+            return text
         matched = _match_template(text, target)
         if matched:
             return matched

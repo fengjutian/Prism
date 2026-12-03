@@ -32,6 +32,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -275,6 +276,12 @@ def _range_error(spec: SettingSpec, bound: str) -> AppError:
 # 环境变量层
 # ---------------------------------------------------------------------------
 
+# `Settings` 是 import 时加载一次的快照：它**构造时**哪些字段来自环境变量 / `.env`，
+# 那就是「运维显式设置过」的名单。这份名单在导入时冻结——
+# 运行期给 `settings` 赋值也会被 pydantic 记进 `model_fields_set`，
+# 拿它当判据会把「运行期改过一次」误当成「运维在环境变量里钉死了」。
+_ENV_EXPLICIT_KEYS = frozenset(settings.model_fields_set)
+
 
 def settings_value(key: str) -> Any:
     """`Settings` 里的值（环境变量 / .env / 默认值，三者已被 pydantic 合成一个）。"""
@@ -282,13 +289,23 @@ def settings_value(key: str) -> Any:
 
 
 def env_explicit(key: str) -> bool:
-    """运维是否**显式**设置过这个键。
+    """运维是否**显式**设置过这个键（环境变量 / `.env`）。
 
-    pydantic-settings 把来自环境变量 / `.env` 的字段放进 `model_fields_set`；
-    只用默认值的字段不在里面。运行期给 `settings` 赋值也算显式设置
-    （pydantic 会把字段名记进同一个集合）——那同样代表「运维的最终控制权」。
+    判据是**构造 `Settings` 时**哪些字段来自环境变量 / `.env`——
+    那份名单在导入时冻结（`_ENV_EXPLICIT_KEYS`）。
+
+    为什么不能直接读 `settings.model_fields_set`：给 `settings` 赋一次值，
+    pydantic 也会把字段名记进那个集合。仓库里不少测试用
+    `monkeypatch.setattr(settings, "context_max_chars", ...)` 临时改配置，
+    赋值会被还原，**字段名却会永久留下**——用它做判据，
+    「测试里临时改过一次」会被误当成「运维在环境变量里钉死了这个键」，
+    租户级覆盖就再也生效不了。
+
+    运行期才放进 `os.environ` 的变量（少见）也算显式设置。
     """
-    return key in settings.model_fields_set
+    if key in _ENV_EXPLICIT_KEYS:
+        return True
+    return key.upper() in os.environ
 
 
 # ---------------------------------------------------------------------------
