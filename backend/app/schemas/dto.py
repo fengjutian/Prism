@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from app.core.config import settings
+from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
 
 
 def _assume_utc(value: object) -> object:
@@ -72,7 +73,7 @@ class AgentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     # 上限走运行时校验（见 _check_system_prompt），不在字段上写死。
-    system_prompt: str = Field(default="You are a helpful assistant.")
+    system_prompt: str = Field(default=DEFAULT_SYSTEM_PROMPT)
     # 省略时使用 settings.model_name，避免模型名在多处硬编码。
     model: str | None = Field(default=None, max_length=120)
     # 引用的技能名，必须已存在

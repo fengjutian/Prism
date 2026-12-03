@@ -14,6 +14,7 @@ import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {time} from "../../shared/format";
+import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
@@ -78,7 +79,7 @@ export function draftFromAgent(agent:Agent|null):StudioDraft {
     name:agent?.name ?? "",
     description:agent?.description ?? "",
     model:agent?.model ?? "",
-    system_prompt:agent?.system_prompt ?? "You are a helpful assistant.",
+    system_prompt:agent?.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
     skill_names:[...(agent?.skill_names ?? [])],
     secret_names:[...(agent?.secret_names ?? [])],
     welcome_message:agent?.welcome_message ?? "",

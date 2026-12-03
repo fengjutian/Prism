@@ -7,6 +7,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
+import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 
 interface Values {
   name:string;
@@ -30,7 +31,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   // 写死就会比服务端宽（存不回来）或比服务端严（白白少写）。
   const promptLimit=useAuth((state)=>state.me)?.system_prompt_max_chars;
   const [draft,setDraft]=useState<Values>({
-    name:"",description:"",model:"",system_prompt:"You are a helpful assistant.",
+    name:"",description:"",model:"",system_prompt:DEFAULT_SYSTEM_PROMPT,
     skill_names:[],secret_names:[],
   });
   const [formError,setFormError]=useState("");
@@ -67,7 +68,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       name:agent?.name ?? "",
       description:agent?.description ?? "",
       model:agent?.model ?? "",
-      system_prompt:agent?.system_prompt ?? "You are a helpful assistant.",
+      system_prompt:agent?.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
       skill_names:agent?.skill_names ?? [],
       secret_names:agent?.secret_names ?? [],
     });

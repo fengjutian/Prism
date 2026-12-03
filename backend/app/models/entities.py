@@ -4,6 +4,7 @@ from uuid import uuid4
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
 from app.core.tenancy import current_tenant
 from app.db.session import Base
 
@@ -31,7 +32,7 @@ class Agent(TenantScoped):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    system_prompt: Mapped[str] = mapped_column(Text, default="You are a helpful assistant.")
+    system_prompt: Mapped[str] = mapped_column(Text, default=DEFAULT_SYSTEM_PROMPT)
     model: Mapped[str] = mapped_column(String(120), default="gpt-4o-mini")
     # 引用的 Skill 名称列表。刻意用名称而不是外键：
     # 运行时按名称解析、缺失或停用就跳过，避免改了技能就把历史 Agent 卡住。
