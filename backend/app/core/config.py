@@ -468,6 +468,36 @@ class Settings(BaseSettings):
     # 采样比例 0..1，1 表示全量
     otel_sample_ratio: float = 1.0
     log_level: str = "INFO"
+
+    # ---- 缺口补齐批次的新开关（见 docs/features/gap-closing-plan.md）----
+    # 服务端 i18n：把错误文案按 Accept-Language 翻译。默认关——
+    # 关着时错误响应体与从前逐字节不变（只有"文案不变"这一条被保证）。
+    server_i18n_enabled: bool = False
+    # 上下文占用的 token 口径。默认关——关着时 breakdown 的 payload
+    # 与从前逐字节一致（字段级契约测试也按开关分两套断言）。
+    context_token_breakdown_enabled: bool = False
+    # 运行时配置管理（租户级覆盖，界面可改、可热生效）。默认关。
+    runtime_settings_enabled: bool = False
+    # 自动备份调度（把备份写到 StorageBackend，可指到远端 WebDAV）。默认关。
+    backup_schedule_enabled: bool = False
+    # 自动备份的 cron 表达式（复用 cron.py 的解析器）。
+    backup_schedule_cron: str = "0 3 * * *"
+    # 自动备份保留份数；超出后删最旧的。
+    backup_retention: int = 7
+    # 自动备份的调度轮询间隔（秒）。
+    backup_schedule_tick_seconds: float = 300.0
+    # 模型下载任务（Ollama / ONNX）的后台 worker。默认关。
+    model_download_worker_enabled: bool = False
+    model_download_worker_tick_seconds: float = 5.0
+    # WebSocket 网关。默认关。
+    ws_enabled: bool = False
+    # SSO Cookie 会话 + CSRF。默认关——只做 cookie 不做 CSRF 是负收益，
+    # 所以两者由同一个开关控制。
+    cookie_session_enabled: bool = False
+    # OAuth 授权码登录 / LDAP 绑定。默认关。
+    oauth_login_enabled: bool = False
+    ldap_enabled: bool = False
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     def supports_image_input(self, model: str) -> bool:
