@@ -125,8 +125,8 @@ export function AgentsPage() {
         onClick={()=>{ setEditing(agent); setOpen(true); }}>{t("编辑")}</Button>},
   ];
 
-  return <div className="workspace-page">
-    <Card size="small" title={t("Agent 管理")}
+  return <div className="workspace-page agents-page">
+    <Card size="small" className="agents-page-card" title={t("Agent 管理")}
       extra={<Space>
         <Button disabled={!canWrite||installingDefaults} loading={installingDefaults}
           onClick={()=>void installDefaults()}>{t("添加默认专家")}</Button>
@@ -139,9 +139,11 @@ export function AgentsPage() {
       </Space>}>
       {!canWrite&&<Alert type="info" showIcon style={{marginBottom:12}}
         message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}/>}
-      <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={items}
+      <div className="agents-page-table" key={`${page}:${pageSize}`}>
+        <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={items}
         loading={pageLoading} scroll={{x:1030}} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有 Agent。")}/>}}/>
+      </div>
       {total>0&&<Pagination current={page} pageSize={pageSize} total={total}
         showTotal={(count)=>locale==="en" ? `${count} agents` : `共 ${count} 个`}
         onChange={(nextPage,nextSize)=>{

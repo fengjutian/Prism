@@ -18,7 +18,7 @@ import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
-  ArrowUp, CircleHelp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Trash2, Wrench,
+  ArrowUp, ChevronRight, CircleHelp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Trash2, Wrench,
 } from "lucide-react";
 import "./studio.css";
 
@@ -176,6 +176,8 @@ export function AgentStudio() {
     ?? null;
 
   const [section,setSection]=useState<SectionKey>("identity");
+  const agentListRef=useRef<HTMLDivElement|null>(null);
+  const [canPageRight,setCanPageRight]=useState(false);
   const [draft,setDraft]=useState<StudioDraft>(()=>draftFromAgent(selected));
   const [formError,setFormError]=useState("");
   const [saving,setSaving]=useState(false);
@@ -242,6 +244,29 @@ export function AgentStudio() {
   function selectAgent(id:string) {
     setParams({agent:id},{replace:true});
     setActive(id);
+  }
+
+  useLayoutEffect(()=>{
+    const list=agentListRef.current;
+    if(!list) return;
+    const sync=()=>setCanPageRight(list.scrollWidth-list.clientWidth-list.scrollLeft>1);
+    sync();
+    list.addEventListener("scroll",sync,{passive:true});
+    const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(sync);
+    if(observer) observer.observe(list);
+    else window.addEventListener("resize",sync);
+    return ()=>{
+      list.removeEventListener("scroll",sync);
+      observer?.disconnect();
+      window.removeEventListener("resize",sync);
+    };
+  },[agents]);
+
+  function pageAgentsRight() {
+    const list=agentListRef.current;
+    if(!list) return;
+    const behavior=window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
+    list.scrollBy({left:list.clientWidth,behavior});
   }
 
   // Keep the selected agent and its draft in sync before the toolbar is painted.
@@ -645,7 +670,7 @@ export function AgentStudio() {
 
   return <div className={`studio${section==="graph"||section==="orchestration"?" is-wide":""}`}>
     <aside className="studio-rail" aria-label={t("Agent 列表")}>
-      <div className="studio-agent-list">
+      <div className="studio-agent-list" ref={agentListRef}>
         {agents.map((agent)=><ShadButton type="button" key={agent.id}
           className={`studio-agent${selected?.id===agent.id?" is-active":""}`}
           aria-pressed={selected?.id===agent.id}
@@ -657,6 +682,10 @@ export function AgentStudio() {
           </span>
         </ShadButton>)}
       </div>
+      <button type="button" className="studio-agent-next" disabled={!canPageRight}
+        aria-label={t("下一页")} title={t("下一页")} onClick={pageAgentsRight}>
+        <ChevronRight size={18} aria-hidden="true"/>
+      </button>
       <div className="studio-rail-foot">
         <Link to="/agents" className="studio-link">{t("Agent 管理")}</Link>
         <Link to="/tools" className="studio-link">{t("工具与策略")}</Link>

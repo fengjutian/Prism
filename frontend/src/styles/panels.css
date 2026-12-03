@@ -197,6 +197,14 @@
 }
 .workspace-page-split>*{min-width:0}
 .workspace-page .ui-card{min-width:0}
+.workspace-page.agents-page{grid-template-rows:minmax(0,1fr);align-content:stretch}
+.agents-page-card,.agents-page-card>.ui-card-body{
+ display:flex;flex-direction:column;min-height:0;
+}
+.agents-page-card>.ui-card-head,.agents-page-card .ui-pagination{flex:none}
+.agents-page-card>.ui-card-body{flex:1}
+.agents-page-table{min-height:0;overflow:auto;scrollbar-width:thin}
+.agents-page-card .ui-pagination{border-top:1px solid var(--line);margin-top:8px}
 .workspace-page .ui-button-primary,
 .skills-layout .ui-button-primary{box-shadow:0 5px 14px rgba(8,127,91,.16)}
 

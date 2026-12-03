@@ -43,6 +43,24 @@
   gap: 6px;
 }
 
+.studio-agent-next {
+  order: 2;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.studio-agent-next:hover:not(:disabled) { background: var(--accent-soft); }
+.studio-agent-next:disabled { color: var(--muted); opacity: .45; cursor: default; }
+
 .studio-agent-list::-webkit-scrollbar {
   height: 6px;
 }
