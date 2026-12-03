@@ -1,25 +1,34 @@
+import {createInstance} from "i18next";
 import {english} from "./english";
 
 export type Language = "zh-CN" | "en";
 export type Theme = "light" | "dark" | "system";
 export type Translate = (text: string, ...values: unknown[]) => string;
 
-/**
- * 翻译函数与当前语言。
- *
- * **为什么单独一个模块。** `tr` 是给 store、事件回调等**非 React 代码**用的
- * 当前翻译函数，它随语言切换更新。原先它住在 `preferences/Preferences.tsx`，
- * 于是 `stores/chat.ts` 为了拿 `tr` 把整个 Provider 拉进依赖图——而 Provider
- * 又依赖 auth store 与 api 模块。store 的单元测试会把 `../api` 整个 mock 掉，
- * 于是「为了一个翻译函数」连带出一串 mock 缺失。
- *
- * 把「翻译」与「偏好 Provider」拆开之后，翻译这一层没有任何运行时依赖，
- * Provider 的远端同步依赖也不会外溢到 store 上。
- */
+// 内置词表同步初始化，供 React 组件和 store 在首次调用时使用。
+const i18n = createInstance();
+void i18n.init({
+  lng: "zh-CN",
+  supportedLngs: ["zh-CN", "en"],
+  fallbackLng: false,
+  load: "currentOnly",
+  initAsync: false,
+  keySeparator: false,
+  nsSeparator: false,
+  resources: {
+    "zh-CN": {translation: {}},
+    en: {translation: Object.fromEntries(english)},
+  },
+});
+
 function translator(language: Language): Translate {
-  return (text,...values)=>{
-    const message=language==="en" ? english.get(text) ?? text : text;
-    return values.length ? message.replace(/\{(\d+)\}/g,(_,index)=>String(values[Number(index)])) : message;
+  const translate = i18n.getFixedT(language);
+  return (text, ...values) => {
+    // 现有词表使用中文原文和 {0} 占位符。
+    const message = translate(text, {defaultValue: text, skipInterpolation: true});
+    return values.length
+      ? message.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)]))
+      : message;
   };
 }
 
