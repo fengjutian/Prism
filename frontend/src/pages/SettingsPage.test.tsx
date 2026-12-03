@@ -7,7 +7,7 @@ import {SettingsPage} from "./SettingsPage";
 /**
  * 设置页改成「左侧目录 + 右侧内容」之后，最容易坏的仍然不是样式而是结构：
  * 目录少一项、选中项和内容不同步、URL 参数不生效，都只有到真实窗口里才暴露。
- * 这里直接渲染一次，把「目录四项都在、默认是连接、只渲染选中分区」钉住。
+ * 这里直接渲染一次，把目录项、默认分区和按需渲染钉住。
  */
 
 function renderAt(url:string):string{
@@ -29,9 +29,9 @@ beforeEach(()=>{
 });
 
 describe("设置页的左侧目录",()=>{
-  it("目录里四个入口都在，点哪个才显示哪个",()=>{
+  it("目录入口都在，点哪个才显示哪个",()=>{
     const html=renderAt("/settings");
-    for(const label of ["连接","外观","快捷键","关于"]){
+    for(const label of ["连接","外观","菜单","快捷键","关于"]){
       expect(html).toContain(`>${label}</span>`);
     }
     // 默认只渲染「连接」；其余分区的内容不该同时出现在 DOM 里。
@@ -50,6 +50,10 @@ describe("设置页的左侧目录",()=>{
     expect(renderAt("/settings?section=appearance")).toContain("外观与语言");
     expect(renderAt("/settings?section=shortcuts")).toContain("Ctrl / ⌘ K");
     expect(renderAt("/settings?section=about")).toContain("Agent Platform Desktop");
+    const navigationHtml=renderAt("/settings?section=navigation");
+    expect(navigationHtml).toContain("左侧菜单");
+    expect(navigationHtml).toContain("全部显示");
+    expect(navigationHtml).toContain("Agent Studio");
   });
 
   it("旧的 ?tab= 链接继续能用",()=>{

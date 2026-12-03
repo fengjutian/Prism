@@ -18,7 +18,7 @@ import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
 import "./workspace.css";
 
 export function WorkspaceShell({children}:{children:ReactNode}) {
-  const {t}=usePreferences();
+  const {t,hiddenNavItems}=usePreferences();
   const navigate=useNavigate();
   const location=useLocation();
   const screens=Grid.useBreakpoint();
@@ -50,11 +50,13 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     if(!currentGroup) return;
     setExpandedGroups((groups)=>groups.includes(currentGroup)?groups:[...groups,currentGroup]);
   },[currentGroup]);
+  const hiddenNavItemSet=new Set(hiddenNavItems);
   const menuItems:MenuItem[]=navigation.map((group)=>({
     key:group.label,
     label:t(group.label),
-    children:group.items.map((item)=>({key:item.id,icon:item.icon,label:t(item.label)})),
-  }));
+    children:group.items.filter((item)=>!hiddenNavItemSet.has(item.id))
+      .map((item)=>({key:item.id,icon:item.icon,label:t(item.label)})),
+  })).filter((group)=>group.children.length>0);
 
   const closeMobile=()=>setDrawerOpen(false);
   const closeAgentDialog=()=>{

@@ -111,6 +111,17 @@ describe("偏好远端同步",()=>{
     expect(probe.current.language).toBe("en");
   });
 
+  it("菜单显隐会保存到本地并同步服务端",async()=>{
+    useAuth.setState({token:"token-1", me:null});
+    const probe=await renderProbe();
+
+    await act(async()=>{ probe.current.setHiddenNavItems(["skills","usage"]); });
+
+    expect(probe.current.hiddenNavItems).toEqual(["skills","usage"]);
+    expect(localStorage.getItem("agent-platform.hidden-nav-items")).toBe('["skills","usage"]');
+    expect(mocks.savePreferences).toHaveBeenCalledWith({hidden_nav_items:["skills","usage"]});
+  });
+
   it("服务端不可用时静默降级，本地偏好仍然生效",async()=>{
     useAuth.setState({token:"token-1", me:null});
     mocks.preferences.mockRejectedValueOnce(new Error("network down"));

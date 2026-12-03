@@ -1,14 +1,15 @@
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {useSearchParams} from "react-router-dom";
-import {Info,Keyboard,Monitor,RefreshCw,Server,ShieldCheck,Sparkles} from "lucide-react";
-import {Alert, Button, Typography} from "../shared/ui/kit";
+import {Info,Keyboard,Monitor,PanelLeft,RefreshCw,Server,ShieldCheck,Sparkles} from "lucide-react";
+import {Alert, Button, Switch, Typography} from "../shared/ui/kit";
 import {PreferenceControls} from "../preferences/PreferenceControls";
 import {usePreferences} from "../preferences/Preferences";
 import {useServerStatus} from "../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
 import {loadClientInfo} from "../desktop/runtime";
 import type {NativeClientInfo} from "../desktop/runtime";
+import {navigation} from "../routes/navigation";
 import "../desktop/settings.css";
 
 /**
@@ -18,7 +19,7 @@ import "../desktop/settings.css";
  * 改成「左侧目录 + 右侧内容」之后，目录常驻、只有选中的分区会被渲染，
  * URL 里也能直接定位：`/settings?section=appearance`。
  */
-const SECTION_KEYS=["connection","appearance","shortcuts","about"] as const;
+const SECTION_KEYS=["connection","appearance","navigation","shortcuts","about"] as const;
 type SettingsSection=(typeof SECTION_KEYS)[number];
 
 /** 默认分区：没带参数、或参数是脏值时都落回「连接」。 */
@@ -34,7 +35,7 @@ interface SectionItem {
 
 /** 偏好设置页：语言与主题会同步到服务端，换设备登录也跟着走。 */
 export function SettingsPage() {
-  const {t,synced}=usePreferences();
+  const {t,synced,hiddenNavItems,setHiddenNavItems}=usePreferences();
   const server=useServerStatus();
   const [serverOpen,setServerOpen]=useState(false);
   const [native,setNative]=useState<NativeClientInfo|null>(null);
@@ -61,6 +62,7 @@ export function SettingsPage() {
   const sections:SectionItem[]=[
     {key:"connection",label:t("连接"),icon:<Server size={17}/>},
     {key:"appearance",label:t("外观"),icon:<Monitor size={17}/>},
+    {key:"navigation",label:t("菜单"),icon:<PanelLeft size={17}/>},
     {key:"shortcuts",label:t("快捷键"),icon:<Keyboard size={17}/>},
     {key:"about",label:t("关于"),icon:<Info size={17}/>},
   ];
@@ -125,6 +127,34 @@ export function SettingsPage() {
     </ul>
   </>;
 
+  const navigationSettings=<>
+    <div className="settings-section-head">
+      <span className="settings-section-icon"><PanelLeft size={18}/></span>
+      <div>
+        <h2>{t("左侧菜单")}</h2>
+        <p>{t("选择要在工作区左侧显示的菜单。设置入口始终保留。")}</p>
+      </div>
+    </div>
+    <div className="settings-navigation-actions">
+      <Button onClick={()=>setHiddenNavItems([])}>{t("全部显示")}</Button>
+      <Button onClick={()=>setHiddenNavItems(navigation.flatMap((group)=>group.items.map((item)=>item.id)))}>{t("全部隐藏")}</Button>
+    </div>
+    <div className="settings-navigation-groups">
+      {navigation.map((group)=><section key={group.label} className="settings-navigation-group">
+        <h3>{t(group.label)}</h3>
+        {group.items.map((item)=>{
+          const visible=!hiddenNavItems.includes(item.id);
+          return <label key={item.id} className="settings-navigation-item">
+            <span className="settings-navigation-label"><i aria-hidden="true">{item.icon}</i>{t(item.label)}</span>
+            <Switch size="small" checked={visible} onChange={(checked)=>setHiddenNavItems(
+              checked ? hiddenNavItems.filter((id)=>id!==item.id) : [...hiddenNavItems,item.id],
+            )}/>
+          </label>;
+        })}
+      </section>)}
+    </div>
+  </>;
+
   const about=<>
     <div className="settings-section-head">
       <span className="settings-section-icon"><Info size={18}/></span>
@@ -146,7 +176,7 @@ export function SettingsPage() {
   </>;
 
   const content:Record<SettingsSection,ReactNode>={
-    connection,appearance,shortcuts,about,
+    connection,appearance,navigation:navigationSettings,shortcuts,about,
   };
 
   return <div className="workspace-page settings-page">

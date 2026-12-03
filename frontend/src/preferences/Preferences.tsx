@@ -6,10 +6,12 @@ import {setTranslator,translatorFor} from "./translator";
 import type {Language,Theme,Translate} from "./translator";
 const LANGUAGE_KEY = "agent-platform.language";
 const THEME_KEY = "agent-platform.theme";
+const HIDDEN_NAV_ITEMS_KEY = "agent-platform.hidden-nav-items";
 const SYSTEM_THEME = "(prefers-color-scheme: dark)";
 /** 服务端偏好表里的键名：按身份存，键名限长 120。 */
 const REMOTE_LANGUAGE = "language";
 const REMOTE_THEME = "theme";
+const REMOTE_HIDDEN_NAV_ITEMS = "hidden_nav_items";
 
 function readPreference(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -28,9 +30,21 @@ function initialTheme(): Theme {
   return theme==="light" || theme==="dark" ? theme : "system";
 }
 
+function parseHiddenNavItems(value: unknown): string[] {
+  if(!Array.isArray(value)) return [];
+  return [...new Set(value.filter((item):item is string=>typeof item==="string"))];
+}
+
+function initialHiddenNavItems(): string[] {
+  const value=readPreference(HIDDEN_NAV_ITEMS_KEY);
+  if(!value) return [];
+  try { return parseHiddenNavItems(JSON.parse(value)); } catch { return []; }
+}
+
 const PreferencesContext = createContext<{
   language: Language;
   theme: Theme;
+  hiddenNavItems: string[];
   /** 解析后的实际主题，供需要具体明暗值的组件使用。 */
   resolvedTheme: "light" | "dark";
   /** 偏好是否已经落到服务端（没登录或服务端不可用时为 false）。 */
@@ -38,6 +52,7 @@ const PreferencesContext = createContext<{
   t: Translate;
   setLanguage: (language: Language) => void;
   setTheme: (theme: Theme) => void;
+  setHiddenNavItems: (items: string[]) => void;
 } | null>(null);
 
 function resolveTheme(theme: Theme): "light" | "dark" {
@@ -48,6 +63,7 @@ function resolveTheme(theme: Theme): "light" | "dark" {
 export function PreferencesProvider({children}:{children:ReactNode}) {
   const [language,setLanguageState]=useState(initialLanguage);
   const [theme,setThemeState]=useState(initialTheme);
+  const [hiddenNavItems,setHiddenNavItemsState]=useState(initialHiddenNavItems);
   const [resolvedTheme,setResolvedTheme]=useState(()=>resolveTheme(initialTheme()));
   const [synced,setSynced]=useState(false);
   // 有没有登录决定偏好能不能落到服务端；登录状态变了要重新同步一次。
@@ -73,6 +89,12 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
     void persist({[REMOTE_THEME]:next});
   },[persist]);
 
+  const setHiddenNavItems=useCallback((items:string[])=>{
+    const next=parseHiddenNavItems(items);
+    setHiddenNavItemsState(next);
+    void persist({[REMOTE_HIDDEN_NAV_ITEMS]:next});
+  },[persist]);
+
   useLayoutEffect(()=>{
     document.documentElement.lang=language;
     setTranslator(language);
@@ -93,6 +115,7 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
 
   useEffect(()=>savePreference(LANGUAGE_KEY,language),[language]);
   useEffect(()=>savePreference(THEME_KEY,theme),[theme]);
+  useEffect(()=>savePreference(HIDDEN_NAV_ITEMS_KEY,JSON.stringify(hiddenNavItems)),[hiddenNavItems]);
 
   // 登录后从服务端拉一次偏好：服务端那份才是「跨设备」的那一份。
   // 直接写 state 而不是走 setLanguage，避免把刚拉下来的值又 PUT 回服务端。
@@ -104,14 +127,16 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
       const remote=data.preferences ?? {};
       const nextLanguage=remote[REMOTE_LANGUAGE];
       const nextTheme=remote[REMOTE_THEME];
+      const nextHiddenNavItems=remote[REMOTE_HIDDEN_NAV_ITEMS];
       if(nextLanguage==="en" || nextLanguage==="zh-CN") setLanguageState(nextLanguage);
       if(nextTheme==="light" || nextTheme==="dark" || nextTheme==="system") setThemeState(nextTheme);
+      if(Array.isArray(nextHiddenNavItems)) setHiddenNavItemsState(parseHiddenNavItems(nextHiddenNavItems));
       setSynced(true);
     }).catch(()=>{ /* 拉不到就用本地那份 */ });
     return ()=>{ stale=true; };
   },[token]);
 
-  return <PreferencesContext.Provider value={{language,theme,resolvedTheme,synced,t:translatorFor(language),setLanguage,setTheme}}>
+  return <PreferencesContext.Provider value={{language,theme,hiddenNavItems,resolvedTheme,synced,t:translatorFor(language),setLanguage,setTheme,setHiddenNavItems}}>
     {children}</PreferencesContext.Provider>;
 }
 
