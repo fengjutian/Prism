@@ -231,7 +231,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const activeStable=releases.find((item)=>item.channel==="stable" && item.status==="active");
   const activeCanary=releases.find((item)=>item.channel==="canary" && item.status==="active");
 
-  return <Drawer title={agent ? t("编辑 Agent") : t("新建 Agent")} open={open} width={560}
+  return <Drawer title={agent ? t("编辑 Agent") : t("新建 Agent")} open={open} width={760}
     onClose={onClose} destroyOnHidden
     extra={<Space>
       {agent && <Button onClick={()=>void openVersions()}>{t("版本历史")}</Button>}
