@@ -1,15 +1,16 @@
-import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger, Button as ShadButton} from "../../shared/ui/shadcn";
+import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles, Wrench} from "lucide-react";
+import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles} from "lucide-react";
 import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
-import {decodeStreamLog, useChat} from "../../stores/chat";
+import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
+import {ChatArtifacts} from "./ChatArtifacts";
+import {ChatMessages} from "./ChatMessages";
 import {ToolResultView} from "./toolRenderers";
 import {SlashResultCard} from "./SlashResultCard";
 import {ConversationHistory} from "./ConversationHistory";
@@ -41,23 +42,7 @@ interface ChatPanelProps {
   send:(files?:readonly File[])=>Promise<boolean>;
 }
 
-/** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
-function StreamLogBlock({logs}:{logs:string[]}) {
-  const {t}=usePreferences();
-  return <ShadCollapsible className="stream-log" defaultOpen>
-    <ShadCollapsibleTrigger>{t("执行日志")}</ShadCollapsibleTrigger>
-    <ShadCollapsibleContent className="stream-log-body">
-      {logs.map((entry,index)=>{
-        const {stream,tool,text}=decodeStreamLog(entry);
-        return <div key={index} className={`stream-log-entry ${stream==="stderr"?"stderr":"stdout"}`}>
-          {tool&&<span className="stream-log-tool">{tool}</span>}
-          <div className="stream-log-text">{text}</div>
-        </div>;
-      })}
-    </ShadCollapsibleContent>
-  </ShadCollapsible>;
-}
-
+/** 对话工作区：会话列表 + 消息区 + 输入框。 */
 export function ChatPanel({
   activeAgent,conversations,conversation,messages,input,busy,pendingText,streamText,
   streamTools,streamLogs,addConversation,openConversation,forkCurrent,changeMode,setInput,send,
@@ -133,6 +118,10 @@ export function ChatPanel({
             <div><b>{conversation.title==="New conversation"?t("新会话"):conversation.title}</b>
               <small>{activeAgent?.name} · {activeAgent?.model}</small></div>
             <div className="chat-actions">
+              <ChatArtifacts key={conversation.id} conversationId={conversation.id}
+                busy={busy||preparing} onReference={(reference)=>setInput(
+                  input.trimEnd() ? `${input.trimEnd()}\n${reference}` : reference
+                )}/>
               <Button size="small" icon={<History size={15}/>}
                 onClick={()=>setHistoryOpen(true)} title={t("查看会话历史版本")}>
                 {t("历史")}
@@ -142,26 +131,13 @@ export function ChatPanel({
               </Button>
             </div>
           </div>
-          <div className="messages">
-            {messages.map(item=><div key={item.id} className={`message ${item.role}`}>
-              <label>{item.role==="user"?t("你"):activeAgent?.name ?? "Agent"}</label>
-              <p>{item.content}</p>
-            </div>)}
+          <ChatMessages messages={messages} agent={activeAgent}
+            busy={busy} pendingText={pendingText} streamText={streamText}
+            streamTools={streamTools} streamLogs={streamLogs}>
             {slashResults.map((card)=><SlashResultCard key={card.id} card={card}
               onRemove={removeSlashResult}/>)}
             {slashRunning&&<div className="slash-running" role="status">
               {t("正在执行")} {slashRunning}…</div>}
-            {busy&&<>
-              <div className="message user"><label>{t("你")}</label><p>{pendingText}</p></div>
-              <div className="message assistant">
-                <label>{activeAgent?.name ?? "Agent"}</label>
-                <p>{streamText||"…"}</p>
-                {streamTools.length>0&&<ul className="chat-tool-events" aria-label={t("工具调用")}>
-                  {streamTools.map((event,index)=><li key={index}><Wrench size={14} aria-hidden="true"/>{event}</li>)}
-                </ul>}
-                {streamLogs.length>0&&<StreamLogBlock logs={streamLogs}/>}
-              </div>
-            </>}
             {/* 工具结果**不放在 busy 分支里**：运行一结束 busy 就变 false，
                 结果区会跟着消失，用户只能盯着运行中的那一瞬间截图。
                 渲染器宿主的价值恰恰在于运行结束后还能回看结果。 */}
@@ -178,9 +154,12 @@ export function ChatPanel({
             {messagesFailed&&<div className="ui-card-loading">
               <Button onClick={()=>openConversation(conversation)}>{t("重试")}</Button>
             </div>}
-            {!messages.length&&!busy&&!messagesLoading&&!messagesFailed&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t("输入第一条任务开始对话。")}/>}
-          </div>
+            {!messages.length&&!busy&&!messagesLoading&&!messagesFailed&&
+              <div className="chat-message-empty">
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={t("输入第一条任务开始对话。")}/>
+              </div>}
+          </ChatMessages>
           {approvalTool!==null&&<div className="chat-approval-note" role="status">
             <ShieldAlert size={18} aria-hidden="true"/>
             <span>{t("等待人工审批")}{approvalTool&&` · ${approvalTool}`}</span>

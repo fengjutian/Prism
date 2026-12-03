@@ -117,6 +117,43 @@ describe("按人存储",()=>{
   });
 });
 
+describe("运行列表的筛选与分页",()=>{
+  it("把筛选与翻页参数都拼进查询串，搜索词去首尾空白",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({items:[],total:0,limit:20,offset:40}));
+
+    await api.runs({limit:20,offset:40,agent_id:"agent-1",status:"failed",q:"  run_abc  "});
+
+    const params=new URL(lastCall()[0]).searchParams;
+    expect(params.get("limit")).toBe("20");
+    expect(params.get("offset")).toBe("40");
+    expect(params.get("agent_id")).toBe("agent-1");
+    expect(params.get("status")).toBe("failed");
+    expect(params.get("q")).toBe("run_abc");
+  });
+
+  it("没有筛选时不发空参数，只带默认 limit",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({items:[],total:0,limit:20,offset:0}));
+
+    await api.runs();
+
+    const params=new URL(lastCall()[0]).searchParams;
+    expect([...params.keys()]).toEqual(["limit"]);
+    expect(params.get("limit")).toBe("20");
+  });
+
+  it("事件流分页：offset 为 0 时不发多余参数，但仍显式给 limit",async()=>{
+    fetchMock.mockResolvedValue(jsonResponse({items:[],total:0,limit:20,offset:0}));
+
+    await api.runEvents("run_1",{limit:20,offset:0});
+
+    const url=lastCall()[0];
+    expect(url).toContain("/api/v1/runs/run_1/events");
+    const params=new URL(url).searchParams;
+    expect(params.get("limit")).toBe("20");
+    expect(params.has("offset")).toBe(false);
+  });
+});
+
 describe("默认模型",()=>{
   it("GET /models/default 返回生效值与来源",async()=>{
     fetchMock.mockResolvedValue(jsonResponse({model:"dir-model",source:"catalog"}));

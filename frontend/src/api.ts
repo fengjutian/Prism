@@ -736,9 +736,11 @@ export const api={
  /** 产物预览：Word 文档会被服务端转成 Markdown。 */
  artifactPreview:(id:string)=>
    request<ArtifactPreview>(`/artifacts/${encodeURIComponent(id)}/preview`),
- artifacts:(params:{run_id?:string;tool_name?:string;limit?:number}={})=>{
+ artifacts:(params:{run_id?:string;conversation_id?:string;tool_name?:string;limit?:number;offset?:number}={})=>{
   const query=new URLSearchParams();
   if(params.run_id) query.set("run_id",params.run_id);
+  if(params.conversation_id) query.set("conversation_id",params.conversation_id);
+  if(params.offset) query.set("offset",String(params.offset));
   if(params.tool_name) query.set("tool_name",params.tool_name);
   if(params.limit) query.set("limit",String(params.limit));
   const suffix=query.toString();
@@ -886,7 +888,7 @@ async function consumeSse(body:ReadableStream<Uint8Array>,handlers:StreamHandler
  * 注意：这里不能用 EventSource（它只支持 GET 且不能带 Authorization 头），
  * 因此用 fetch + ReadableStream 自己解析。
  */
-function encodeAttachment(file:File):Promise<{filename:string;data_base64:string}>{
+export function encodeAttachment(file:File):Promise<{filename:string;data_base64:string}>{
  return new Promise((resolve,reject)=>{
   const reader=new FileReader();
   reader.onload=()=>resolve({filename:file.name,data_base64:String(reader.result).split(",",2)[1]});

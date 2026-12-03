@@ -32,6 +32,7 @@ from app.models.entities import (
     AuditLog,
     Conversation,
     PolicyRule,
+    Run,
     ToolArtifact,
     ToolDefinition,
     ToolInvocation,
@@ -716,6 +717,7 @@ def list_tool_artifacts(
 )
 def list_artifacts(
     run_id: str | None = Query(default=None),
+    conversation_id: str | None = Query(default=None),
     tool_name: str | None = Query(default=None),
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(default=0, ge=0),
@@ -730,6 +732,13 @@ def list_artifacts(
     conditions = []
     if run_id:
         conditions.append(ToolArtifact.run_id == run_id)
+    if conversation_id:
+        conditions.append(ToolArtifact.run_id.in_(
+            select(Run.id).where(
+                Run.conversation_id == conversation_id,
+                Run.tenant_id == ToolArtifact.tenant_id,
+            )
+        ))
     if tool_name:
         conditions.append(ToolArtifact.tool_name == tool_name)
     total = count_rows(db, ToolArtifact, *conditions)

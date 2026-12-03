@@ -1,0 +1,177 @@
+/*
+ * 对话消息区样式。
+ *
+ * 气泡结构来自 ChatScope（.cs-message*），配色与圆角改成项目主题变量；
+ * ChatScope 自带的默认主题是蓝色系，这里整体覆盖掉。
+ */
+
+.chat-message-list .cs-message {
+  margin: 0;
+  align-self: flex-start;
+  width: auto;
+  max-width: min(88%, 78ch);
+  gap: 0;
+  align-items: flex-start;
+  background: none;
+  border-radius: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--ink);
+}
+.chat-message-list .cs-message--outgoing {
+  align-self: flex-end;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+/* 头像列：kit 默认 42px，这里按 26px 的小头像收窄 */
+.chat-message-list .cs-message__avatar {
+  width: 26px;
+  min-width: 26px;
+  justify-content: flex-start;
+  margin: 0 8px 0 0;
+}
+.chat-message-list .cs-message--outgoing .cs-message__avatar {
+  order: 1;
+  justify-content: flex-end;
+  margin: 0 0 0 8px;
+}
+.chat-message-list .cs-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+.chat-message-list .cs-avatar .ui-avatar {
+  width: 26px;
+  height: 26px;
+}
+
+/* 气泡正文 */
+.chat-message-list .cs-message__content-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+.chat-message-list .cs-message__content {
+  margin-top: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 12px 3px;
+  background: var(--subtle);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.7;
+  /* Markdown 自己处理换行，不能再让容器保留原始空白 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.chat-message-list .cs-message--outgoing .cs-message__content {
+  background: var(--accent-soft);
+  border-radius: 12px 12px 3px 12px;
+}
+
+/* 发送者与时间：kit 默认只在连续消息的第一条显示，这里每条都显示 */
+.chat-message-list .cs-message__header {
+  margin: 0 0 4px;
+  padding: 0;
+  background: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+.chat-message-list .cs-message__sender-name {
+  display: block !important;
+  color: var(--accent);
+  font-weight: 700;
+}
+.chat-message-list .cs-message__sent-time {
+  display: block !important;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* 用户消息按纯文本显示，不解析 Markdown */
+.chat-message-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 「正在思考」：kit 没给基础样式，点阵在这里自己画 */
+.chat-message-list .cs-typing-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  padding: 0;
+  height: auto;
+  line-height: inherit;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.chat-message-list .cs-typing-indicator__indicator {
+  display: inline-flex;
+  gap: 4px;
+}
+.chat-message-list .cs-typing-indicator__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: .35;
+  animation: chat-typing-dot 1.2s infinite ease-in-out;
+}
+.chat-message-list .cs-typing-indicator__dot:nth-child(2) { animation-delay: .15s; }
+.chat-message-list .cs-typing-indicator__dot:nth-child(3) { animation-delay: .3s; }
+.chat-message-list .cs-typing-indicator__text { white-space: nowrap; }
+
+@keyframes chat-typing-dot {
+  0%, 60%, 100% { opacity: .3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* 运行中的气泡：左侧加一条细线表示还在生成 */
+.chat-message-list .cs-message.is-live .cs-message__content {
+  position: relative;
+}
+.chat-message-list .cs-message.is-live .cs-message__content::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -1px;
+  inset-block: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: .5;
+}
+
+/* 气泡里的工具调用与执行日志 */
+.chat-message-list .chat-tool-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.chat-message-list .chat-tool-events li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.chat-message-list .stream-log { margin-top: 8px; }
+
+/* 空态：还没有消息时居中显示 */
+.chat-message-list .chat-message-empty {
+  margin: auto;
+  width: 100%;
+}

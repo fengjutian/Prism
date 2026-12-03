@@ -274,13 +274,27 @@
  height:auto;white-space:normal;text-align:left;padding:2px 0;
 }
 
-/* 运行记录列表 */
-.run-item{cursor:pointer;border-radius:8px;padding:8px 10px!important}
-.run-item:hover{background:var(--subtle)}
-.run-item.active{background:var(--accent-soft)}
-.run-title{display:flex;align-items:center;gap:6px}
-.run-event{display:block}
-.run-event .payload{margin:6px 0 0}
+/* 运行记录：筛选栏 + 表格 + 分页 */
+.run-filters{
+ display:grid;gap:10px;margin-bottom:12px;
+ grid-template-columns:minmax(0,1fr) minmax(0,0.8fr) minmax(0,1.4fr);
+}
+.run-row{cursor:pointer}
+/* 事件载荷是整段 JSON：等宽、可滚动，别把表格撑成一条竖线 */
+.run-payload{
+ margin:0;max-height:150px;overflow:auto;
+ font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;
+ white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.ui-pager{
+ display:flex;align-items:center;justify-content:flex-end;gap:12px;
+ flex-wrap:wrap;margin-top:12px;
+}
+.ui-pager .ui-select{width:112px}
+.ui-pager-pages{display:flex;align-items:center;gap:8px}
+@media (max-width:900px){
+ .run-filters{grid-template-columns:1fr}
+}
 
 /* 知识库：左侧可点选的库列表 */
 .base-item{cursor:pointer;border-radius:8px;padding:8px 10px!important}

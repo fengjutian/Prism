@@ -43,8 +43,8 @@ function eventsFor(context:ContextBreakdown):RunEvent[] {
   }];
 }
 
-function page<T>(items:T[]):{items:T[];total:number;limit:number;offset:number} {
-  return {items,total:items.length,limit:50,offset:0};
+function page<T>(items:T[],total=items.length,limit=50,offset=0):{items:T[];total:number;limit:number;offset:number} {
+  return {items,total,limit,offset};
 }
 
 const mounted:{root:Root;container:HTMLElement}[]=[];
@@ -56,14 +56,7 @@ afterEach(async()=>{
   document.body.innerHTML="";
 });
 
-/**
- * 运行页的上下文分解要等「点开一条运行」才有内容，
- * 所以这里用 jsdom + createRoot 走真实交互（不是服务端渲染）。
- */
-async function openRun(context:ContextBreakdown):Promise<HTMLElement> {
-  vi.spyOn(api,"runs").mockResolvedValue(page([run]));
-  vi.spyOn(api,"runEvents").mockResolvedValue(page(eventsFor(context)));
-
+async function renderPanel():Promise<HTMLElement> {
   const container=document.createElement("div");
   document.body.appendChild(container);
   const root=createRoot(container);
@@ -76,14 +69,29 @@ async function openRun(context:ContextBreakdown):Promise<HTMLElement> {
     );
   });
   await act(async()=>{ await new Promise((resolve)=>setTimeout(resolve,0)); });
+  return container;
+}
 
-  const item=container.querySelector(".run-item");
-  expect(item).toBeTruthy();
+/**
+ * 运行页的上下文分解要等「点开一条运行」才有内容，
+ * 所以这里用 jsdom + createRoot 走真实交互（不是服务端渲染）。
+ */
+async function openRun(context:ContextBreakdown):Promise<HTMLElement> {
+  vi.spyOn(api,"runs").mockResolvedValue(page([run]));
+  vi.spyOn(api,"runEvents").mockResolvedValue(page(eventsFor(context)));
+
+  const container=await renderPanel();
+  const row=container.querySelector(".run-row");
+  expect(row).toBeTruthy();
   await act(async()=>{
-    item?.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    row?.dispatchEvent(new MouseEvent("click",{bubbles:true}));
     await new Promise((resolve)=>setTimeout(resolve,0));
   });
   return container;
+}
+
+function buttonByText(container:HTMLElement,text:string):HTMLButtonElement|undefined {
+  return [...container.querySelectorAll("button")].find((item)=>item.textContent===text);
 }
 
 beforeEach(()=>{
@@ -127,24 +135,70 @@ describe("运行页的上下文占用分解",()=>{
       payload:{}, created_at:"2026-01-01T00:00:00Z",
     }]));
 
-    const container=document.createElement("div");
-    document.body.appendChild(container);
-    const root=createRoot(container);
-    mounted.push({root,container});
+    const container=await renderPanel();
+    const row=container.querySelector(".run-row");
     await act(async()=>{
-      root.render(
-        <PreferencesProvider>
-          <RunsPanel agents={[]} onError={()=>undefined}/>
-        </PreferencesProvider>,
-      );
-    });
-    await act(async()=>{ await new Promise((resolve)=>setTimeout(resolve,0)); });
-    const item=container.querySelector(".run-item");
-    await act(async()=>{
-      item?.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+      row?.dispatchEvent(new MouseEvent("click",{bubbles:true}));
       await new Promise((resolve)=>setTimeout(resolve,0));
     });
 
     expect(container.textContent ?? "").not.toContain("最近一轮上下文");
+  });
+});
+
+describe("运行记录表格的分页与筛选",()=>{
+  it("以表格呈现运行，并显示筛选后的总数",async()=>{
+    vi.spyOn(api,"runs").mockResolvedValue(page([run],45,20,0));
+    vi.spyOn(api,"runEvents").mockResolvedValue(page([]));
+
+    const container=await renderPanel();
+    const table=container.querySelector('table[aria-label="运行记录"]');
+    expect(table).toBeTruthy();
+    // 表头是列语义，不是卡片列表
+    expect(table?.querySelectorAll("th").length).toBe(7);
+    expect(container.querySelectorAll(".run-row").length).toBe(1);
+    expect(container.textContent ?? "").toContain("共 45 条");
+    expect(container.textContent ?? "").toContain("第 1 / 3 页");
+  });
+
+  it("翻页时按新 offset 重新查服务端，而不是在本地切片",async()=>{
+    const runsSpy=vi.spyOn(api,"runs").mockResolvedValue(page([run],45,20,0));
+    vi.spyOn(api,"runEvents").mockResolvedValue(page([]));
+
+    const container=await renderPanel();
+    expect(runsSpy).toHaveBeenLastCalledWith(expect.objectContaining({offset:0,limit:20}));
+
+    await act(async()=>{
+      buttonByText(container,"下一页")?.click();
+      await new Promise((resolve)=>setTimeout(resolve,0));
+    });
+
+    expect(runsSpy).toHaveBeenLastCalledWith(expect.objectContaining({offset:20,limit:20}));
+  });
+
+  it("提交搜索词后带 q 查询，并回到第一页",async()=>{
+    const runsSpy=vi.spyOn(api,"runs").mockResolvedValue(page([run],45,20,0));
+    vi.spyOn(api,"runEvents").mockResolvedValue(page([]));
+
+    const container=await renderPanel();
+    await act(async()=>{
+      buttonByText(container,"下一页")?.click();
+      await new Promise((resolve)=>setTimeout(resolve,0));
+    });
+    expect(runsSpy).toHaveBeenLastCalledWith(expect.objectContaining({offset:20}));
+
+    const input=container.querySelector('input[aria-label="搜索运行 ID 或会话 ID"]') as HTMLInputElement;
+    const setValue=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+    await act(async()=>{
+      setValue?.call(input,"run_abc");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async()=>{
+      container.querySelector('button[aria-label="搜索"]')?.dispatchEvent(
+        new MouseEvent("click",{bubbles:true}));
+      await new Promise((resolve)=>setTimeout(resolve,0));
+    });
+
+    expect(runsSpy).toHaveBeenLastCalledWith(expect.objectContaining({q:"run_abc",offset:0}));
   });
 });

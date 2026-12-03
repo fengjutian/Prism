@@ -449,6 +449,7 @@ def test_artifacts_can_be_filtered(client, agent, monkeypatch):
     # 过滤条件不命中时返回空列表，而不是 404
     assert client.get("/api/v1/artifacts", params={"tool_name": "other"}).json()["total"] == 0
     assert client.get("/api/v1/artifacts", params={"run_id": "run_missing"}).json()["total"] == 0
+    assert client.get("/api/v1/artifacts", params={"conversation_id": "missing"}).json()["total"] == 0
 
 
 def test_artifacts_are_paginated(client, agent, monkeypatch):
