@@ -230,12 +230,29 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
   padding: 20px;
   width: 100%;
   max-width: 860px;
   display: grid;
   gap: 16px;
   align-content: start;
+}
+
+.studio-form:hover {
+  scrollbar-color: color-mix(in srgb, var(--muted) 70%, transparent) transparent;
+}
+
+@supports not (scrollbar-width: thin) {
+  .studio-form::-webkit-scrollbar { width: 8px; height: 8px; }
+  .studio-form::-webkit-scrollbar-button { display: none; }
+  .studio-form::-webkit-scrollbar-track { background: transparent; }
+  .studio-form::-webkit-scrollbar-thumb {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--muted) 45%, transparent);
+  }
+  .studio-form::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 }
 
 .studio-meta-grid {
@@ -279,6 +296,15 @@
   width: 52px;
   height: 52px;
   padding: 4px;
+}
+.studio-avatar-emoji {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: #e4f3ed;
+  font: 29px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
 
 .studio-avatar-row {

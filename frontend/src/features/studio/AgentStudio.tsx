@@ -36,19 +36,32 @@ const AgentCompositionGraph=lazy(()=>import("./AgentCompositionGraph")
   .then((module)=>({default:module.AgentCompositionGraph})));
 
 const AVATAR_PRESETS=Array.from({length:36},(_,index)=>`agent-avatar-preset-${index+1}`);
+const AVATAR_CATEGORIES=["机器人","小动物","卡通人物"] as const;
+const ANIMAL_AVATARS=["🐱","🐶","🐰","🦊","🐼","🐨","🐻","🐯","🦁","🐸","🐵","🐹","🐧","🦉","🐥","🦄"];
+const CHARACTER_AVATARS=["🧑‍🚀","🧑‍🔬","🧑‍🎨","🧑‍🍳","🧑‍💻","🧑‍🚒","🧑‍✈️","🧑‍🌾","👩‍🎤","👨‍🏫","🧙","🧚","🧝","🦸","🥷","🎅"];
 
-async function presetAvatarFile(seed:string):Promise<File> {
-  const {diceAvatarDataUri}=await import("../../shared/ui/diceAvatarCore");
+async function presetAvatarFile(preset:string, isRobot:boolean):Promise<File> {
   const size=128;
-  const image=new Image();
-  image.src=diceAvatarDataUri(seed,"agent",size);
-  await image.decode();
   const canvas=document.createElement("canvas");
   canvas.width=size;
   canvas.height=size;
   const context=canvas.getContext("2d");
   if(!context) throw new Error("Could not render avatar");
-  context.drawImage(image,0,0,size,size);
+  if(isRobot) {
+    const {diceAvatarDataUri}=await import("../../shared/ui/diceAvatarCore");
+    const image=new Image();
+    image.src=diceAvatarDataUri(preset,"agent",size);
+    await image.decode();
+    context.drawImage(image,0,0,size,size);
+  } else {
+    context.fillStyle="#e4f3ed";
+    context.fillRect(0,0,size,size);
+    context.font='84px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    context.textAlign="center";
+    context.textBaseline="middle";
+    context.fillStyle="#162321";
+    context.fillText(preset,size/2,size/2,108);
+  }
   const blob=await new Promise<Blob|null>((resolve)=>canvas.toBlob(resolve,"image/png"));
   if(!blob) throw new Error("Could not encode avatar");
   return new File([blob],"agent-avatar.png",{type:"image/png"});
@@ -198,6 +211,9 @@ export function AgentStudio() {
   const [creating,setCreating]=useState(false);
   const [avatarBusy,setAvatarBusy]=useState(false);
   const [avatarPickerAgentId,setAvatarPickerAgentId]=useState<string|null>(null);
+  const [avatarCategory,setAvatarCategory]=useState<(typeof AVATAR_CATEGORIES)[number]>("机器人");
+  const avatarPresets=avatarCategory==="机器人"?AVATAR_PRESETS
+    :avatarCategory==="小动物"?ANIMAL_AVATARS:CHARACTER_AVATARS;
   const avatarInput=useRef<HTMLInputElement|null>(null);
 
   const [skills,setSkills]=useState<Skill[]>([]);
@@ -782,12 +798,19 @@ export function AgentStudio() {
             {selected&&avatarPickerAgentId===selected.id&&<div className="studio-avatar-presets"
               role="group" aria-label={t("选择内置头像")}>
               <small className="muted">{t("点击头像立即应用。")}</small>
-              <div className="studio-avatar-options">
-                {AVATAR_PRESETS.map((seed,index)=><Button key={seed} type="text"
+              <Space wrap>
+                {AVATAR_CATEGORIES.map((category)=><Button key={category} size="small"
+                  type={category===avatarCategory?"primary":"default"}
+                  aria-pressed={category===avatarCategory}
+                  onClick={()=>setAvatarCategory(category)}>{t(category)}</Button>)}
+              </Space>
+              <div key={avatarCategory} className="studio-avatar-options">
+                {avatarPresets.map((preset,index)=><Button key={preset} type="text"
                   className="studio-avatar-option" disabled={!canWrite||avatarBusy}
-                  aria-label={t("内置头像 {0}",index+1)}
-                  onClick={()=>void uploadAvatar(()=>presetAvatarFile(seed))}>
-                  <DiceAvatar seed={seed} size={44} shape="square"/>
+                  aria-label={avatarCategory==="机器人"?t("内置头像 {0}",index+1):preset}
+                  onClick={()=>void uploadAvatar(()=>presetAvatarFile(preset,avatarCategory==="机器人"))}>
+                  {avatarCategory==="机器人"?<DiceAvatar seed={preset} size={44} shape="square"/>
+                    :<span className="studio-avatar-emoji" aria-hidden="true">{preset}</span>}
                 </Button>)}
               </div>
             </div>}
