@@ -2,7 +2,9 @@
 
 import time
 
-from app.models.entities import now_utc
+from app.db.session import SessionLocal
+from app.models.entities import Conversation, now_utc
+from app.services.conversation_knowledge import build_knowledge_block
 
 # 时间戳精度在 Windows 上约 15ms，留出余量再比较先后。
 _STEP = 0.05
@@ -88,9 +90,118 @@ def test_get_conversation_for_missing_id_returns_404(client):
     assert response.status_code == 404
 
 
+def test_delete_conversation_removes_it(client, conversation):
+    assert client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
+    ).status_code == 200
+    response = client.delete(f"/api/v1/conversations/{conversation['id']}")
+    assert response.status_code == 204
+    assert client.get(f"/api/v1/conversations/{conversation['id']}").status_code == 404
+
+
+def test_delete_missing_conversation_returns_404(client):
+    assert client.delete("/api/v1/conversations/nope").status_code == 404
+
+
 def test_get_conversation_is_tenant_isolated(client, conversation, tenant_key):
     key_b = tenant_key("tenant-b")
     response = client.get(
         f"/api/v1/conversations/{conversation['id']}", headers={"Authorization": f"Bearer {key_b}"}
     )
     assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# 会话级模型覆盖与知识库绑定
+# ---------------------------------------------------------------------------
+
+
+def test_update_conversation_model_override(client, conversation):
+    response = client.patch(
+        f"/api/v1/conversations/{conversation['id']}", json={"model": "mock-override"}
+    )
+    assert response.status_code == 200
+    assert response.json()["model"] == "mock-override"
+
+    # 空串 = 取消覆盖，回到跟随 Agent
+    cleared = client.patch(f"/api/v1/conversations/{conversation['id']}", json={"model": ""})
+    assert cleared.json()["model"] is None
+
+
+def test_conversation_model_override_drives_the_run(client, conversation):
+    """切模型要真的切到那一轮调用上，而不只是存了一个字段。"""
+    client.patch(f"/api/v1/conversations/{conversation['id']}", json={"model": "mock-override"})
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "你好"}
+    )
+    assert response.status_code == 200, response.text
+    # MockProvider 会把收到的模型名写进回复，用它验证网关拿到的确实是覆盖值
+    assert "mock-override" in response.json()["assistant_message"]["content"]
+
+
+def test_binding_unknown_knowledge_base_is_rejected(client, conversation):
+    response = client.patch(
+        f"/api/v1/conversations/{conversation['id']}",
+        json={"knowledge_base_ids": ["missing-base"]},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_bound_knowledge_base_is_retrieved_for_the_turn(client, conversation):
+    base = client.post("/api/v1/knowledge-bases", json={"name": "会议纪要"}).json()
+    client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/documents",
+        json={"name": "北极会议", "content": "北极项目决定冻结非必要支出，负责人下周确认。"},
+    )
+    patched = client.patch(
+        f"/api/v1/conversations/{conversation['id']}",
+        json={"knowledge_base_ids": [base["id"], base["id"]]},
+    )
+    # 重复 id 去重，不会出现「同一个库检索两次」
+    assert patched.json()["knowledge_base_ids"] == [base["id"]]
+
+    with SessionLocal() as db:
+        row = db.get(Conversation, conversation["id"])
+        assert row is not None
+        block = build_knowledge_block(
+            db,
+            knowledge_base_ids=list(row.knowledge_base_ids),
+            agent_id=row.agent_id,
+            query="北极项目决定了什么？",
+        )
+    assert "冻结非必要支出" in block.text
+    assert "[1]" in block.text
+    assert block.bases_used == 1
+
+
+def test_bound_knowledge_base_without_hits_injects_nothing(client, conversation):
+    base = client.post("/api/v1/knowledge-bases", json={"name": "空库"}).json()
+    client.patch(
+        f"/api/v1/conversations/{conversation['id']}",
+        json={"knowledge_base_ids": [base["id"]]},
+    )
+    with SessionLocal() as db:
+        row = db.get(Conversation, conversation["id"])
+        assert row is not None
+        block = build_knowledge_block(
+            db,
+            knowledge_base_ids=list(row.knowledge_base_ids),
+            agent_id=row.agent_id,
+            query="完全无关的问题",
+        )
+    assert block.text == ""
+
+
+def test_fork_keeps_conversation_model_and_knowledge_bases(client, agent):
+    base = client.post("/api/v1/knowledge-bases", json={"name": "分叉库"}).json()
+    created = client.post(
+        f"/api/v1/agents/{agent['id']}/conversations",
+        json={"title": "带设置", "model": "mock-override", "knowledge_base_ids": [base["id"]]},
+    ).json()
+    assert created["model"] == "mock-override"
+
+    forked = client.post(f"/api/v1/conversations/{created['id']}/fork", json={}).json()
+    assert forked["conversation"]["model"] == "mock-override"
+    assert forked["conversation"]["knowledge_base_ids"] == [base["id"]]

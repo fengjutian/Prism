@@ -185,6 +185,12 @@ class Conversation(TenantScoped):
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
     # ask / plan / craft：控制该会话里模型能看到哪些工具（见 services/conversation_modes.py）
     mode: Mapped[str] = mapped_column(String(16), default="craft", server_default="craft")
+    # 会话级模型覆盖：空表示跟随 Agent（含发布快照）的模型。
+    # 只在**发送时**读取，不改 Agent 本身——一次切换不该影响同 Agent 的其他会话。
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # 会话绑定的知识库。每轮按用户输入检索一次并注入 system prompt（见
+    # services/conversation_knowledge.py）；不绑定时这里是空列表，注入逻辑整体跳过。
+    knowledge_base_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary_message_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

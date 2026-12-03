@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   conversations: vi.fn(),
   messages: vi.fn(),
   createConversation: vi.fn(),
+  deleteConversation: vi.fn(),
   updateConversation: vi.fn(),
   forkConversation: vi.fn(),
   sendMessageStream: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("../api", () => ({
     conversations: mocks.conversations,
     messages: mocks.messages,
     createConversation: mocks.createConversation,
+    deleteConversation: mocks.deleteConversation,
     updateConversation: mocks.updateConversation,
     forkConversation: mocks.forkConversation,
     version: mocks.version,
@@ -153,6 +155,19 @@ describe("chat store", () => {
 
     expect(ok).toBe(false);
     expect(mocks.sendMessageStream).not.toHaveBeenCalled();
+  });
+
+  it("deletes the active conversation and opens the next one", async () => {
+    const next = {...conversation, id: "c2", title: "next"};
+    useChat.setState({conversation, conversations: [conversation, next], messages: [userMessage]});
+    mocks.deleteConversation.mockResolvedValue(undefined);
+    mocks.messages.mockResolvedValue({items: [], total: 0, limit: 50, offset: 0});
+
+    await useChat.getState().remove(conversation);
+
+    expect(mocks.deleteConversation).toHaveBeenCalledWith("c1");
+    expect(useChat.getState().conversations.map((item) => item.id)).toEqual(["c2"]);
+    expect(useChat.getState().conversation?.id).toBe("c2");
   });
 
   it("默认走 SSE：SSE 始终是主通道", async () => {

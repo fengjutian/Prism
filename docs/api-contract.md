@@ -490,6 +490,7 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
   整段分叉继承摘要，部分分叉清零摘要。
 - `GET /conversations/{conversation_id}/messages`：消息历史（分页），按时间正序。
 - `GET /conversations/{conversation_id}`：取单个会话（搜索结果跳转会话时用）。
+- `DELETE /conversations/{conversation_id}`：删除会话及其关联消息，返回 204。
 - `POST /conversations/{conversation_id}/messages`：发送消息，body
   `{ "content": "...", "mode": "ask", "attachments": [{ "filename": "...", "data_base64": "..." }] }`。
   `mode` 是**本轮**覆盖，不改写会话上的模式。
@@ -1463,3 +1464,46 @@ query 里的 token 会进 access log 与浏览器历史——**生产建议走�
 默认关闭（`WS_ENABLED=false`），关闭时握手直接 `close(1008)`。
 
 详见 [docs/features/ws-gateway.md](features/ws-gateway.md)。
+
+## 受控命令控制台（终端）
+
+白名单命令，不是任意 shell。`; | & ` $ > <` 与换行一律 422；
+逐 token `shlex.quote` 后再交给执行器，用户原文不直接进 shell。
+
+- `GET /terminal/commands`：白名单与上限。`read` 权限。
+  响应 `{ "commands": [...], "allowed_commands": [...], "max_timeout_seconds",
+  "max_command_chars", "sessions_enabled" }`——`sessions_enabled` 是部署属性，
+  前端据此决定要不要显示会话入口。
+- `POST /terminal/exec`：执行一条命令。`write:agents` 权限。
+  body `{ "command", "timeout_seconds"? }`（超时 0.5–10 秒）；
+  响应 `{ "command", "status", "exit_code", "stdout", "stderr",
+  "stdout_truncated", "stderr_truncated", "duration_ms", "image" }`。
+
+⚠️ **危险选项一律 422**：白名单命令的某些选项会让它「替我们干别的」——
+`find -exec` / `-execdir` / `-ok` / `-okdir`（执行任意程序）、`-delete`（删文件）、
+`-fprintf` / `-fprint` / `-fls`（写文件）、`sort -o` / `--output`（写文件）。
+`find . -exec touch pwned +` 里一个被禁字符都没有，光靠字符黑名单拦不住。
+
+### 终端会话（默认关闭）
+
+`TERMINAL_SESSIONS_ENABLED=false` 时下面这些端点返回 **404**。
+
+- `POST /terminal/sessions`：建会话。`write:agents` 权限。返回 **201** 与
+  `{ "id", "created_at", "last_active_at", "expires_at", "idle_expires_at",
+  "cwd", "commands", "workspace_bytes", "status" }`。
+- `GET /terminal/sessions`：本租户的会话列表。`read` 权限。响应 `{ "sessions": [...] }`。
+- `GET /terminal/sessions/{session_id}`：会话详情 + 最近命令历史。`read` 权限。
+- `POST /terminal/sessions/{session_id}/exec`：在会话里执行一条命令。`write:agents` 权限。
+  body 与 `POST /terminal/exec` 相同；响应多 `session_id` 与 `cwd`。
+- `GET /terminal/sessions/{session_id}/files`：会话工作区的文件清单。`read` 权限。
+  响应 `{ "session_id", "files": [{ "path", "size", "is_dir" }] }`。
+- `DELETE /terminal/sessions/{session_id}`：关会话并回收工作区。`write:agents` 权限。返回 204。
+
+会话是**进程内**状态：不建表，后端重启即失效。硬 TTL 10 分钟 + 空闲 5 分钟回收，
+每租户最多 4 个会话，单会话最多 200 条命令。会话工作区是服务端临时目录
+（容器内可写），**不挂任何用户指定的宿主路径**，会话结束即删。
+
+审计：`terminal.exec` / `terminal.session.create` / `terminal.session.exec` /
+`terminal.session.close`，allow 与 deny 都记。
+
+详见 [docs/features/terminal.md](features/terminal.md)。

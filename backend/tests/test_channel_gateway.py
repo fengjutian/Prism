@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -14,6 +15,7 @@ from prism_gateway import transports as delivery
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Channel, ChannelEvent, ChannelLink
+from app.services.channels import runtime
 
 SECRETS_KEY = base64.b64encode(b"c" * 32).decode()
 DING_SECRET = "ding-app-secret"
@@ -25,9 +27,12 @@ WECHAT_AES_KEY = base64.b64encode(b"m" * 32).decode()[:43]
 def channel_crypto(monkeypatch):
     monkeypatch.setattr(settings, "secrets_key", SECRETS_KEY, raising=False)
     monkeypatch.setattr(settings, "channel_rate_limit_per_minute", 0, raising=False)
+    runtime.reset_manager()
     delivery.clear_token_cache()
     yield
     delivery.clear_token_cache()
+    # 单例里存着在飞计数与实例缓存，用例之间必须清掉。
+    runtime.reset_manager()
 
 
 @pytest.fixture
@@ -658,3 +663,53 @@ def test_wechat_bad_signature_is_rejected(client, agent, sent):
     )
     assert response.status_code == 403
     assert sent == []
+
+# ---------------------------------------------------------------------------
+# 调度：闸门与超时（宿主侧的翻译）
+# ---------------------------------------------------------------------------
+
+
+def test_inbound_is_rejected_when_inflight_is_full(client, agent, monkeypatch):
+    """在飞满了要回 503 + Retry-After，而不是 200 丢弃或静默排队。"""
+    monkeypatch.setattr(settings, "channel_gateway_max_inflight", 1, raising=False)
+    runtime.reset_manager()
+    channel = _create(client, agent["id"]).json()
+
+    manager = runtime.get_manager()
+    held = manager.admission(channel["id"])
+    try:
+        response = _post_dingtalk(client, channel["id"])
+    finally:
+        held.release()
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "1"
+    # 没排队就不该落 channel_events：平台重试时才会重新走一遍。
+    with SessionLocal() as db:
+        assert db.query(ChannelEvent).count() == 0
+
+
+def test_inbound_timeout_marks_event_failed(client, agent, monkeypatch):
+    """超时不能让它无声停在 received：事件必须落 failed 并带上原因。"""
+    from app.services.channels import webhook as webhook_module
+
+    monkeypatch.setattr(settings, "channel_gateway_timeout_seconds", 0.05, raising=False)
+    runtime.reset_manager()
+    channel = _create(client, agent["id"]).json()
+
+    async def slow_inbound(*args, **kwargs):
+        await asyncio.sleep(1)
+        raise AssertionError("超时后不应该再被调用")
+
+    monkeypatch.setattr(webhook_module, "handle_inbound", slow_inbound)
+
+    response = _post_dingtalk(client, channel["id"])
+    assert response.status_code == 200
+
+    with SessionLocal() as db:
+        event = db.query(ChannelEvent).one()
+        assert event.status == "failed"
+        assert "超时" in event.error
+
+    # 名额必须还回去，否则下一次回调会被自己的超时挡住。
+    assert runtime.get_manager().inflight(channel["id"]) == 0

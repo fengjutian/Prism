@@ -1,0 +1,135 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import type {Root} from "react-dom/client";
+
+const DEFAULT_CATALOG={
+  commands:[{name:"ls",description:"列出文件"}],
+  allowed_commands:["ls","cat"],
+  max_timeout_seconds:10,
+  max_command_chars:500,
+  sessions_enabled:true,
+};
+
+const mocks = vi.hoisted(() => ({
+  terminalCommands: vi.fn(async () => ({
+    commands:[{name:"ls",description:"列出文件"}],
+    allowed_commands:["ls","cat"],
+    max_timeout_seconds:10,
+    max_command_chars:500,
+    sessions_enabled:true,
+  })),
+  terminalExec: vi.fn(async () => ({
+    command:"ls",status:"succeeded",exit_code:0,stdout:"file1\n",stderr:"",
+    stdout_truncated:false,stderr_truncated:false,duration_ms:3,image:"img",
+  })),
+  terminalCreateSession: vi.fn(async () => ({
+    id:"term_1",created_at:1000,last_active_at:1000,expires_at:2000,idle_expires_at:2000,
+    cwd:"",commands:0,workspace_bytes:0,status:"active",
+  })),
+  terminalSessions: vi.fn(async () => ({sessions:[]})),
+  terminalSessionExec: vi.fn(async () => ({
+    session_id:"term_1",command:"ls",cwd:"",status:"succeeded",exit_code:0,
+    stdout:"file1\n",stderr:"",stdout_truncated:false,stderr_truncated:false,
+    duration_ms:4,image:"img",
+  })),
+  terminalCloseSession: vi.fn(async () => undefined),
+  terminalSessionFiles: vi.fn(async () => ({session_id:"term_1",files:[]})),
+}));
+
+vi.mock("../api", () => ({
+  ApiError: class extends Error { status=0; failure=""; },
+  api: {
+    terminalCommands: mocks.terminalCommands,
+    terminalExec: mocks.terminalExec,
+    terminalCreateSession: mocks.terminalCreateSession,
+    terminalSessions: mocks.terminalSessions,
+    terminalSessionExec: mocks.terminalSessionExec,
+    terminalCloseSession: mocks.terminalCloseSession,
+    terminalSessionFiles: mocks.terminalSessionFiles,
+  },
+  readCsrfToken: () => "",
+  tokenStore: {get:()=>"",set:()=>undefined},
+}));
+
+import {PreferencesProvider} from "../preferences/Preferences";
+import {TerminalPage} from "./TerminalPage";
+
+const roots:Root[]=[];
+
+async function render():Promise<HTMLElement> {
+  const container=document.createElement("div");
+  document.body.appendChild(container);
+  const root=createRoot(container);
+  roots.push(root);
+  await act(async()=>{
+    root.render(<PreferencesProvider><TerminalPage/></PreferencesProvider>);
+  });
+  return container;
+}
+
+function typeInto(input:HTMLInputElement,text:string) {
+  const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+  setter?.call(input,text);
+  input.dispatchEvent(new Event("input",{bubbles:true}));
+}
+
+beforeEach(()=>{
+  (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
+  localStorage.clear();
+  localStorage.setItem("agent-platform.theme","light");
+  vi.stubGlobal("matchMedia",()=>({
+    matches:false,addEventListener:()=>undefined,removeEventListener:()=>undefined,
+  }));
+  for(const fn of Object.values(mocks)) fn.mockClear();
+  mocks.terminalCommands.mockResolvedValue(DEFAULT_CATALOG);
+  mocks.terminalSessions.mockResolvedValue({sessions:[]});
+});
+
+afterEach(()=>{
+  for(const root of roots.splice(0)) act(()=>root.unmount());
+  document.body.innerHTML="";
+});
+
+describe("终端会话", () => {
+  it("服务端说会话没开时，不给切会话", async () => {
+    mocks.terminalCommands.mockResolvedValue({
+      commands:[],allowed_commands:[],max_timeout_seconds:10,max_command_chars:500,
+      sessions_enabled:false,
+    });
+    const container=await render();
+    const toggle=container.querySelector(".ui-switch") as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+  });
+
+  it("切到会话模式后，命令走会话接口而不是单次接口", async () => {
+    const container=await render();
+    const toggle=container.querySelector(".ui-switch") as HTMLButtonElement;
+    expect(toggle.disabled).toBe(false);
+
+    await act(async()=>{ toggle.click(); });
+
+    const input=container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async()=>{ typeInto(input,"ls"); });
+    await act(async()=>{
+      input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+      await new Promise((resolve)=>setTimeout(resolve,0));
+    });
+
+    expect(mocks.terminalCreateSession).toHaveBeenCalled();
+    expect(mocks.terminalSessionExec).toHaveBeenCalledWith("term_1","ls");
+    expect(mocks.terminalExec).not.toHaveBeenCalled();
+  });
+
+  it("单次模式仍然走单次接口", async () => {
+    const container=await render();
+    const input=container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async()=>{ typeInto(input,"ls"); });
+    await act(async()=>{
+      input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+      await new Promise((resolve)=>setTimeout(resolve,0));
+    });
+    expect(mocks.terminalExec).toHaveBeenCalledWith("ls");
+    expect(mocks.terminalSessionExec).not.toHaveBeenCalled();
+  });
+});

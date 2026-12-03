@@ -152,6 +152,102 @@
         "每 4 小时检查关键服务健康状态，异常时报告并附上日志片段"
       ],
       "skills": ["git"]
+    },
+    "general-expert": {
+      "welcome_message": "说出你当下要做的事，我按目标给你能直接用的结果。",
+      "quick_prompts": [
+        {
+          "title": "开始一项任务",
+          "prompt": "请帮我完成下面这项任务。先看对话里已有的材料，缺的信息再问我：",
+          "icon": "zap",
+          "color": "#e8f4ff"
+        },
+        {
+          "title": "先制定计划",
+          "prompt": "先不要动手改东西。根据下面的目标写一份计划：步骤、需要的材料、完成标准。目标是：",
+          "icon": "list-todo",
+          "color": "#dcfce7"
+        },
+        {
+          "title": "分析当前情况",
+          "prompt": "根据下面的情况，列出问题、风险和处理优先级，不要编造我没提供的事实：",
+          "icon": "activity",
+          "color": "#fef3c7"
+        },
+        {
+          "title": "直接产出结果",
+          "prompt": "直接给出可以用的结果，结论放在前面。我的要求和材料是：",
+          "icon": "file-text",
+          "color": "#f3e8ff"
+        },
+        {
+          "title": "优化已有内容",
+          "prompt": "优化下面的内容：先说你打算改什么，再给出改后的全文。原文是：",
+          "icon": "pen-tool",
+          "color": "#eef2ff"
+        },
+        {
+          "title": "记住这个偏好",
+          "prompt": "请记住这个偏好，之后同类任务直接照做，不要再问一遍：",
+          "icon": "heart",
+          "color": "#fdf4e7"
+        }
+      ],
+      "task_examples": [
+        "每个工作日 09:00 列出今日待办并按优先级排序，任务创建后立即启用",
+        "每周日 20:00 复盘本周完成事项，并给出下周计划",
+        "每天 22:00 提醒我整理明天要处理的三件事，从今天开始持续生效"
+      ]
+    },
+    "ops-engineer": {
+      "welcome_message": "告诉我你要排查的运维问题，或想在哪台机器上做什么。",
+      "quick_prompts": [
+        {
+          "title": "K8s Pod 排障",
+          "prompt": "请给出排查 Kubernetes Pod 异常的 kubectl 命令，包括查看状态、事件、日志和进入容器调试。",
+          "icon": "server",
+          "color": "#e8f4ff"
+        },
+        {
+          "title": "Docker 容器诊断",
+          "prompt": "请给出诊断 Docker 容器异常的运维命令，包括查看运行状态、日志、端口映射和资源占用。",
+          "icon": "wrench",
+          "color": "#dcfce7"
+        },
+        {
+          "title": "磁盘与内存排查",
+          "prompt": "请给出排查 Linux 磁盘空间和内存占用的命令，并说明如何找出占用最高的目录和进程。",
+          "icon": "hard-drive",
+          "color": "#fef3c7"
+        },
+        {
+          "title": "服务与端口检查",
+          "prompt": "请给出检查 systemd 服务状态和端口监听的命令，帮我确认服务是否在运行、端口是否可达。",
+          "icon": "activity",
+          "color": "#f1f5f9"
+        },
+        {
+          "title": "网络连通诊断",
+          "prompt": "请给出诊断网络连通问题的命令，包括 DNS 解析、路由追踪和端口连通测试。",
+          "icon": "globe",
+          "color": "#eef2ff"
+        },
+        {
+          "title": "写运维脚本",
+          "prompt": "请帮我写一个 bash 脚本，用于：",
+          "icon": "terminal",
+          "color": "#fdf4e7"
+        }
+      ],
+      "task_examples": [
+        "每天 09:00 巡检 Kubernetes 集群：异常 Pod、NotReady 节点、最近事件，有问题再通知我，任务创建后立即启用",
+        "每 4 小时检查磁盘使用率和 inode，超过 80% 时立即告警，从今天开始持续生效",
+        "每周一 10:00 汇总上周故障与变更，列出待处理项发给我",
+        "每个工作日 18:00 复盘当天告警与变更窗口，标出未关闭工单",
+        "每周五 16:00 检查证书与密钥到期日，30 天内到期的列出来",
+        "每月 1 日 10:00 输出容量与成本摘要：节点、存储和本月费用"
+      ],
+      "skills": ["debug", "incident-response", "deploy-checklist"]
     }
   }
 }

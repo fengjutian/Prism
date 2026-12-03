@@ -146,6 +146,7 @@ interface ChatState {
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
   create: (mode?:"ask"|"plan"|"craft") => Promise<void>;
+  remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
   executeSlash: (spec: SlashCommandSpec, args?: string) => Promise<boolean>;
@@ -155,6 +156,10 @@ interface ChatState {
   removeSlashResult: (id: string) => void;
   fork: () => Promise<void>;
   changeMode: (mode: "ask" | "plan" | "craft") => Promise<void>;
+  /** 切换本会话的模型；空串表示回到跟随 Agent。 */
+  changeModel: (model: string) => Promise<void>;
+  /** 覆盖本会话绑定的知识库列表。 */
+  changeKnowledgeBases: (ids: string[]) => Promise<void>;
   setInput: (value: string) => void;
   reset: () => void;
 }
@@ -229,6 +234,35 @@ export const useChat = create<ChatState>((set, get) => ({
       if (useWorkspace.getState().activeAgentId !== id) return;
       set((state) => ({conversations: [created, ...state.conversations]}));
       await get().open(created);
+    } catch (error) {
+      useUi.getState().handle(error);
+    }
+  },
+
+  remove: async (target) => {
+    try {
+      await api.deleteConversation(target.id);
+      const state = get();
+      const remaining = state.conversations.filter((item) => item.id !== target.id);
+      if (state.conversation?.id !== target.id) {
+        set({conversations: remaining});
+        return;
+      }
+      ++messageLoad;
+      set({
+        conversations: remaining,
+        conversation: null,
+        messages: [],
+        messagesLoading: false,
+        messagesFailed: false,
+        slashResults: [],
+        slashRunning: null,
+        streamText: "",
+        streamTools: [],
+        streamToolResults: [],
+        streamLogs: [],
+      });
+      if (remaining[0]) await get().open(remaining[0]);
     } catch (error) {
       useUi.getState().handle(error);
     }
@@ -392,6 +426,37 @@ export const useChat = create<ChatState>((set, get) => ({
     if (!conversation || conversation.mode === mode) return;
     try {
       const updated = await api.updateConversation(conversation.id, {mode});
+      set((state) => ({
+        conversation: state.conversation?.id === updated.id ? updated : state.conversation,
+        conversations: state.conversations.map((item) => (item.id === updated.id ? updated : item)),
+      }));
+    } catch (error) {
+      useUi.getState().handle(error);
+    }
+  },
+
+  changeModel: async (model) => {
+    const conversation = get().conversation;
+    // 已经是这个模型就不用发请求；空串是「取消覆盖」的合法值
+    if (!conversation || (conversation.model ?? "") === model) return;
+    try {
+      const updated = await api.updateConversation(conversation.id, {model});
+      set((state) => ({
+        conversation: state.conversation?.id === updated.id ? updated : state.conversation,
+        conversations: state.conversations.map((item) => (item.id === updated.id ? updated : item)),
+      }));
+    } catch (error) {
+      useUi.getState().handle(error);
+    }
+  },
+
+  changeKnowledgeBases: async (ids) => {
+    const conversation = get().conversation;
+    if (!conversation) return;
+    const current = conversation.knowledge_base_ids ?? [];
+    if (current.length === ids.length && current.every((id, index) => id === ids[index])) return;
+    try {
+      const updated = await api.updateConversation(conversation.id, {knowledge_base_ids: ids});
       set((state) => ({
         conversation: state.conversation?.id === updated.id ? updated : state.conversation,
         conversations: state.conversations.map((item) => (item.id === updated.id ? updated : item)),

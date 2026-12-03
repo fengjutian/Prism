@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
@@ -443,8 +443,9 @@ export const api={
   request<{conversation:Conversation;messages:number}>(`/conversations/${id}/fork`,{
    method:"POST", body:JSON.stringify(upToMessageId ? {up_to_message_id:upToMessageId} : {}),
   }),
- updateConversation:(id:string, patch:{title?:string;mode?:string})=>
+ updateConversation:(id:string, patch:{title?:string;mode?:string;model?:string;knowledge_base_ids?:string[]})=>
   request<Conversation>(`/conversations/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
+ deleteConversation:(id:string)=>request<void>(`/conversations/${id}`,{method:"DELETE"}),
  sendMessage:(id:string,content:string)=>request<SendMessageResponse>(`/conversations/${id}/messages`,{method:"POST",body:JSON.stringify({content})}),
 
  me:()=>request<Me>("/me"),
@@ -613,12 +614,27 @@ export const api={
  updateMembership:(id:string,role:string)=>
   request<Membership>(`/memberships/${id}`,{method:"PATCH",body:JSON.stringify({role})}),
  removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Page<Invitation>>("/invitations"), impersonationGrants:()=>request<ImpersonationGrant[]>("/impersonation/grants"), terminalCommands:()=>request<{commands:{name:string;description:string}[];allowed_commands:string[];
-  max_timeout_seconds:number;max_command_chars:number}>("/terminal/commands"),
+  max_timeout_seconds:number;max_command_chars:number;sessions_enabled:boolean}>("/terminal/commands"),
  terminalExec:(command:string,timeoutSeconds?:number)=>request<{
   command:string;status:string;exit_code:number|null;stdout:string;stderr:string;
   stdout_truncated:boolean;stderr_truncated:boolean;duration_ms:number;image:string;
  }>("/terminal/exec",{method:"POST",body:JSON.stringify({
-  command,timeout_seconds:timeoutSeconds??null})}), expertPackages:()=>request<ExpertPackage[]>("/expert-packages"),
+  command,timeout_seconds:timeoutSeconds??null})}),
+  terminalCreateSession:()=>request<TerminalSession>("/terminal/sessions",{method:"POST"}),
+  terminalSessions:()=>request<{sessions:TerminalSession[]}>("/terminal/sessions"),
+  terminalSession:(id:string)=>request<TerminalSessionDetail>(
+  `/terminal/sessions/${encodeURIComponent(id)}`),
+  terminalSessionExec:(id:string,command:string,timeoutSeconds?:number)=>request<{
+  session_id:string;command:string;cwd:string;status:string;exit_code:number|null;
+  stdout:string;stderr:string;stdout_truncated:boolean;stderr_truncated:boolean;
+  duration_ms:number;image:string;
+  }>(`/terminal/sessions/${encodeURIComponent(id)}/exec`,{method:"POST",body:JSON.stringify({
+  command,timeout_seconds:timeoutSeconds??null})}),
+  terminalSessionFiles:(id:string)=>request<{
+  session_id:string;files:TerminalSessionFile[];
+  }>(`/terminal/sessions/${encodeURIComponent(id)}/files`),
+  terminalCloseSession:(id:string)=>request<void>(
+  `/terminal/sessions/${encodeURIComponent(id)}`,{method:"DELETE"}), expertPackages:()=>request<ExpertPackage[]>("/expert-packages"),
  expertPackage:(name:string)=>request<ExpertPackageDetail>(
   `/expert-packages/${encodeURIComponent(name)}`),
  installExpertPackage:(name:string,version?:string)=>request<ExpertInstallResult>(

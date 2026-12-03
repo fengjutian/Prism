@@ -239,45 +239,53 @@ async def process_channel_event(
     token = set_tenant(tenant_id)
     try:
         context: dict[str, str] = {}
-        with SessionLocal() as db:
-            channel = db.get(Channel, channel_id)
-            if channel is None or not channel.enabled:
-                admission.release()
-                _mark_event(
-                    tenant_id,
-                    channel_id,
-                    message.event_id,
-                    status="failed",
-                    error="渠道已停用",
-                    audit=True,
-                )
-                return
-
-            runtime.attached_channel(channel)
-            manager = runtime.get_manager()
-
-            async def processor(inbound: InboundMessage):
-                try:
-                    conversation, run_id, reply = await handle_inbound(
-                        db,
-                        agent_id=channel.agent_id,
-                        text=inbound.text,
-                        external_user_id=inbound.external_user_id,
-                        channel=session_channel_name(channel.kind, channel.id),
-                        # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
-                        channel_id=channel.id,
+        # manager.run 会在自己的 finally 里释放名额；没走到它（渠道停用、
+        # 建实例失败、DB 抛错）就必须由这里还回去，否则名额会永久泄漏，
+        # 该渠道之后的回调全是 503。
+        handed_off = False
+        try:
+            with SessionLocal() as db:
+                channel = db.get(Channel, channel_id)
+                if channel is None or not channel.enabled:
+                    _mark_event(
+                        tenant_id,
+                        channel_id,
+                        message.event_id,
+                        status="failed",
+                        error="渠道已停用",
+                        audit=True,
                     )
-                except Exception as exc:  # noqa: BLE001 - 后台任务不能把异常抛给服务器
-                    _log_run_failure(channel.id, exc)
-                    yield MessageEvent.error(_safe_error(exc))
                     return
-                # 先取出 id：session 关闭后 ORM 对象可能已过期/分离。
-                context["conversation_id"] = conversation.id
-                context["run_id"] = run_id
-                yield MessageEvent.text(reply)
-                yield MessageEvent.completed()
 
-            result = await manager.run(admission, message, processor)
+                runtime.attached_channel(channel)
+                manager = runtime.get_manager()
+
+                async def processor(inbound: InboundMessage):
+                    try:
+                        conversation, run_id, reply = await handle_inbound(
+                            db,
+                            agent_id=channel.agent_id,
+                            text=inbound.text,
+                            external_user_id=inbound.external_user_id,
+                            channel=session_channel_name(channel.kind, channel.id),
+                            # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
+                            channel_id=channel.id,
+                        )
+                    except Exception as exc:  # noqa: BLE001 - 后台任务不能把异常抛给服务器
+                        _log_run_failure(channel.id, exc)
+                        yield MessageEvent.error(_safe_error(exc))
+                        return
+                    # 先取出 id：session 关闭后 ORM 对象可能已过期/分离。
+                    context["conversation_id"] = conversation.id
+                    context["run_id"] = run_id
+                    yield MessageEvent.text(reply)
+                    yield MessageEvent.completed()
+
+                handed_off = True
+                result = await manager.run(admission, message, processor)
+        finally:
+            if not handed_off:
+                admission.release()
 
         if not result.ok:
             _mark_event(

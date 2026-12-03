@@ -6,3 +6,5 @@ ruff==0.12.3
 fakeredis==2.40.0
 # 前端浏览器冒烟测试（frontend/e2e/smoke.py）；优先用系统 Edge/Chrome，无需下载 Chromium
 playwright==1.58.0
+# 独立包 gateway/ 的类型检查（CI 的 Gateway package 步骤会跑 mypy）。
+mypy==1.14.1

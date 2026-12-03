@@ -91,6 +91,7 @@ from app.services.quota import reclaim_loop
 from app.services.run_stream import get_run_hub
 from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.tenants import bootstrap_default_tenant
+from app.services.terminal_sessions import terminal_session_sweep_loop
 from app.services.tooling.tool_offload import ensure_artifact_read_tool
 from app.services.tooling.tool_catalog import ensure_builtin_catalogs
 from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
@@ -213,6 +214,12 @@ async def lifespan(app: FastAPI):
     if settings.model_download_worker_enabled:
         model_download_task = asyncio.create_task(model_download_worker_loop())
 
+    # 终端会话回收：会话是进程内状态，过期后要删掉它的工作区目录。
+    # 默认关闭（TERMINAL_SESSIONS_ENABLED）——没开会话时没有可回收的东西。
+    terminal_session_task: asyncio.Task | None = None
+    if settings.terminal_sessions_enabled:
+        terminal_session_task = asyncio.create_task(terminal_session_sweep_loop())
+
     yield
 
     if scheduler_task is not None:
@@ -259,6 +266,11 @@ async def lifespan(app: FastAPI):
         model_download_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await model_download_task
+
+    if terminal_session_task is not None:
+        terminal_session_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await terminal_session_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()

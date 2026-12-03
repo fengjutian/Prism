@@ -16,6 +16,7 @@
 .terminal-out, .terminal-err { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .terminal-err { color: #d14343; }
 .terminal-input { display: flex; align-items: center; gap: 8px; }
+.terminal-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .terminal-catalog { margin-top: 4px; }
 .terminal-chip {
   border: 1px solid var(--line);

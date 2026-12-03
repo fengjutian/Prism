@@ -56,7 +56,9 @@ backend/app/agent_templates/
 - **slug 取文件名**，不取文件头里的 `name`——这样中英两份文件天然配对，
   同一个 slug 是同一个角色的两种语言。
 - **没有对应语言就不回落**：请求中文时，只有中文有文件的角色会出现。
-  现状是英文 217 个、中文 271 个（217 个配对 + 54 个中文独有），英文独有 0 个。
+  现状是英文 219 个、中文 273 个（219 个配对 + 54 个中文独有），英文独有 0 个。
+  其中 271 个来自 agency-agents，另外 2 个是从 Octop 搬来的默认专家（见
+  [从 Octop 搬来的默认专家](#从-octop-搬来的默认专家)）。
 - `divisions.json` 是分类的**唯一事实来源**：中文 19 个分类、英文 16 个。
 
 ## 怎么用
@@ -216,6 +218,35 @@ Octop 的子代理是工作区里的 `agents/*.md`，运行时现找。我们把
 - **默认 Agent 不连带建捆绑子代理**：用户没主动创建专家，凭空多出两个子 Agent
   是惊吓而不是便利。
 
+## 从 Octop 搬来的默认专家
+
+Octop 内置专家目录 `infra/agents/experts/library/`（3935f843）里只有三个专家，
+能搬的两个已经落地为模板 + 专家元数据：
+
+| 本仓库模板 | 来源 | 关键内容 |
+|---|---|---|
+| `general-expert`（通用专家） | `default/` 的 `AGENTS.md` + `manifest.json` | 6 条快捷提示（开始任务 / 先做计划 / 分析情况 / 直接产出 / 优化内容 / 记住偏好）、3 条任务范例 |
+| `ops-engineer`（运维工程师 Ops） | `ops-engineer/` 的 `SOUL.md` + `IDENTITY.md` + `manifest.json` | 6 条快捷提示（K8s / Docker / 磁盘内存 / 服务端口 / 网络 / 写脚本）、6 条任务范例、捆绑技能 `debug` + `incident-response` + `deploy-checklist` |
+
+这两个模板在「Agent 管理 → 从模板创建」里的分类是「专项」（通用专家）与「工程」（运维工程师）。
+后端把模板目录缓存在进程内，**换上新模板要重启后端**才会出现在列表里。
+
+正文**按本平台改写**，不是逐字照抄——这一点必须说清楚，否则用户会以为它和 Octop 一模一样：
+
+- `default/AGENTS.md` 里的 `memory_save`、`octop-memory`、`skills/<slug>/`、`agents/<slug>.md`
+  等 Octop 工作区约定，本平台没有对应物，换成了「对话上下文、已挂载技能与知识库」；
+- `ops-engineer/SOUL.md` 的 `[AUTOPILOT]`、`[Terminal context]` 与界面「执行到终端」按钮
+  同样不存在，删掉；改成说明本平台终端只放行只读白名单命令（`pwd` / `ls` / `cat` / `grep` / `df` / `du` 等），
+  写操作要用户在自己机器上跑。不写这句，专家会教用户去点一个不存在的按钮。
+
+**第三个专家没有搬**：`tencent-cvm-ops` 依赖 `tencentcloud-infra`、`cvm-ai-doctor`
+两个 SkillHub 技能和一套 CVM runbook，本仓库都没有。只搬提示词会得到一个
+声称能查云监控、实际什么也查不了的专家——那比没有更糟。
+
+元数据放在 `library/experts.json`，中英模板共用一份（专家元数据是语言无关的，
+机制上就如此）。来源、改动与 MIT 许可全文见
+`backend/app/agent_templates/library/OCTOP-EXPERTS-NOTICE.md`。
+
 ## 超长正文会被截断（但现在走不到这条路）
 
 `Agent.system_prompt` 的上限**不写死**：`settings.system_prompt_limit` 由
@@ -244,7 +275,7 @@ Octop 的子代理是工作区里的 `agents/*.md`，运行时现找。我们把
 ## 验证
 
 - `backend/tests/test_agent_templates.py`：24 条，覆盖
-  目录加载（271 个 slug / 中文 271 / 英文 217）、语言不回落、中英 slug 配对、
+  目录加载（273 个 slug / 中文 273 / 英文 219）、语言不回落、中英 slug 配对、
   分类元数据与磁盘目录一致、文件头解析（坏文件显式报错）、截断策略、
   列表与筛选接口、详情接口、创建 Agent（落库 + 存 v1 + 写审计 + 权限）、
   超限截断的显式上报、默认上限下**没有模板需要截断**。
@@ -256,7 +287,8 @@ Octop 的子代理是工作区里的 `agents/*.md`，运行时现找。我们把
   捆绑子代理连带创建与**名字去重**（两次建同名模板不撞名）、
   捆绑技能存在则绑定 / 不存在则跳过且不阻塞创建、
   默认 Agent 的按需创建（空租户建一个、已有 Agent 不建、不重复建、
-  建失败不阻塞列表接口），以及 `experts.json` 里引用的 slug 都真实存在。
+  建失败不阻塞列表接口）、从 Octop 搬来的两个专家模板与元数据齐备、
+  它们捆绑的技能在内置技能目录里真实存在，以及 `experts.json` 里引用的 slug 都真实存在。
 
 ## 许可
 

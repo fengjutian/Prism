@@ -285,7 +285,8 @@ async def ws_stream(
                     if prepared.image_urls and conversation.agent_id:
                         agent = db.get(Agent, conversation.agent_id)
                         if agent is not None:
-                            require_vision_model(agent.model)
+                            # 会话级模型覆盖优先：校验的必须是这一轮真正要用的模型
+                            require_vision_model(conversation.model or agent.model)
                 except AppError as exc:
                     # 附件不合法、模型不支持图片……都是这一条消息的问题，
                     # 不该把整条连接打死。

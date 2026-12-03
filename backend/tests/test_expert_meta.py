@@ -89,7 +89,13 @@ def test_quick_prompts_are_capped():
 def test_subagent_requires_name_and_prompt():
     meta = expert_meta.parse_expert_meta(
         "x",
-        {"subagents": [{"name": "有名字没提示词"}, {"system_prompt": "有提示词没名字"}, {"name": "好", "system_prompt": "也齐"}]},
+        {
+            "subagents": [
+                {"name": "有名字没提示词"},
+                {"system_prompt": "有提示词没名字"},
+                {"name": "好", "system_prompt": "也齐"},
+            ]
+        },
     )
     assert meta is not None
     assert len(meta.subagents) == 1
@@ -301,3 +307,48 @@ def test_experts_file_slugs_all_exist():
     catalog = agent_templates.load_catalog()
     for slug in raw.get("experts", {}):
         assert slug in catalog.templates, f"experts.json 引用了不存在的模板：{slug}"
+
+
+def test_octop_default_experts_are_ported():
+    """Octop 内置专家目录里能搬的两个（通用专家、运维工程师）都带齐了元数据。"""
+    catalog = agent_templates.load_catalog()
+    for slug in ("general-expert", "ops-engineer"):
+        zh = catalog.get(slug, locale="zh")
+        en = catalog.get(slug, locale="en")
+        assert zh is not None and en is not None, f"缺模板：{slug}"
+        assert zh.content and en.content
+        meta = zh.expert
+        assert meta is not None, f"缺专家元数据：{slug}"
+        assert meta.welcome_message
+        assert meta.quick_prompts
+        assert meta.task_examples
+
+
+def test_instantiate_ops_engineer_binds_its_skills(client):
+    """运维工程师：欢迎语与快捷提示落地，捆绑技能在存在时自动绑上。"""
+    names = ("debug", "incident-response", "deploy-checklist")
+    for name in names:
+        created = client.post(
+            "/api/v1/skills",
+            json={"name": name, "description": "测试技能", "instructions": f"# {name}"},
+        )
+        assert created.status_code == 201, created.text
+    response = client.post(
+        "/api/v1/agent-templates/ops-engineer/instantiate",
+        json={"locale": "zh"},
+    )
+    assert response.status_code == 201, response.text
+    agent = response.json()["agent"]
+    assert agent["welcome_message"]
+    assert len(agent["quick_prompts"]) == 6
+    assert agent["skill_names"] == list(names)
+
+
+def test_bundled_skills_of_ported_experts_exist():
+    """捆绑技能必须真的在内置技能目录里，否则创建时会被静默跳过。"""
+    catalog = agent_templates.load_catalog()
+    meta = catalog.experts["ops-engineer"]
+    assert meta.skills, "运维工程师应捆绑技能"
+    builtin = agent_templates.TEMPLATES_ROOT.parent / "builtin_skills"
+    for name in meta.skills:
+        assert (builtin / name / "SKILL.md").is_file(), f"捆绑技能不存在：{name}"

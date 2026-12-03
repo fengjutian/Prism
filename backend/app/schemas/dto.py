@@ -494,17 +494,27 @@ class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
+    # 会话级模型覆盖；缺省表示跟随 Agent
+    model: str | None = Field(default=None, max_length=120)
+    # 会话绑定的知识库；最多 5 个，服务端会校验它们属于当前租户
+    knowledge_base_ids: list[str] = Field(default_factory=list, max_length=5)
 
 
 class ConversationUpdate(BaseModel):
-    """PATCH 语义：只改发过来的字段；显式 null 一律拒绝。"""
+    """PATCH 语义：只改发过来的字段；显式 null 一律拒绝。
+
+    `model` 要「取消覆盖、回到跟随 Agent」时传空串——沿用与 `mode` 一样的
+    「不发就不改」约定，但不接受 null，避免「没传」和「清空」在 JSON 里同义。
+    """
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
+    model: str | None = Field(default=None, max_length=120)
+    knowledge_base_ids: list[str] | None = Field(default=None, max_length=5)
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self):
-        for name in ("title", "mode"):
+        for name in ("title", "mode", "model", "knowledge_base_ids"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} 不能显式设为 null")
         return self
@@ -543,6 +553,10 @@ class ConversationRead(BaseModel):
     agent_id: str
     title: str
     mode: str
+    # 会话级模型覆盖；null 表示跟随 Agent
+    model: str | None = None
+    # 会话绑定的知识库 id（已按租户校验）
+    knowledge_base_ids: list[str] = Field(default_factory=list)
     # 团队会话：非空表示这个会话由某个团队协调（见 docs/features/team-collaboration.md）
     team_id: str | None = None
     created_at: UtcDatetime

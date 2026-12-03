@@ -71,7 +71,7 @@
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](office-knowledge-import.md) | `48c7bdf` |
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](office-documents-skill.md) | 本次改动 |
-| Agent 模板目录（内置角色库） | ✅ 已实现（271 个角色，中英双份） | [agent-templates.md](agent-templates.md) | 本次改动 |
+| Agent 模板目录（内置角色库） | ✅ 已实现（273 个角色，中英双份；含 2 个从 Octop 搬来的默认专家） | [agent-templates.md](agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](skill-manager.md) | 本次改动 |
 | 专家包机制（欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent） | ✅ 已实现 | [agent-templates.md](agent-templates.md) | 本次改动 |
 | 桌面客户端（Tauri 壳 / 命令面板 / 服务器切换；Sidecar 为实验性半成品） | ✅ 开发模式与连接远程服务端已验证；⚠️ Sidecar 未完成，不作发布路径 | [desktop-client.md](desktop-client.md) | `25094f4` |
@@ -94,7 +94,7 @@
 | 成员邀请（一次性令牌 / 按邮箱认领身份） | ✅ 已实现 | [membership-invitations.md](membership-invitations.md) | 本次改动 |
 | 跨租户 impersonation（限时 / 只读或读写 / 全审计） | ✅ 已实现（仅平台超管） | [impersonation.md](impersonation.md) | 本次改动 |
 | 专家市场发布（JSON 包 / 签名 / 安装卸载） | ✅ 已实现（租户内市场） | [expert-market.md](expert-market.md) | 本次改动 |
-| 受控命令控制台（白名单 / 独立容器 / 非状态化） | 🚧 受控版（不是任意 shell / REPL） | [terminal.md](terminal.md) | 本次改动 |
+| 受控命令控制台（白名单 / 独立容器 / 非状态化） | ✅ 已实现（会话模式默认关；有 TTL 的会话工作区，不是任意 shell） | [terminal.md](terminal.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 绑定 | ✅ 已实现（默认关；LDAP 需可选依赖 ldap3） | [oauth-ldap.md](oauth-ldap.md) | 本次改动 |
 | WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验；前端已接入，SSE 仍是主通道） | [ws-gateway.md](ws-gateway.md) | 本次改动 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |

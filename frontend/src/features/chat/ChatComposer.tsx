@@ -1,17 +1,19 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
-import {useId,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp, Terminal} from "lucide-react";
+import {ArrowUp, Database, Terminal} from "lucide-react";
+import {Popover} from "@base-ui/react/popover";
 import {Select} from "../../shared/ui/controls";
 import {usePreferences} from "../../preferences/Preferences";
 import {useUi} from "../../stores/ui";
+import {api} from "../../api";
 import {matchSlashCommand,planSlashCommand,suggestSlashCommands} from "./slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
 import "./composer.css";
-import type {Artifact} from "../../types";
+import type {Artifact,KnowledgeBase} from "../../types";
 
 interface Props {
   input:string;
@@ -24,10 +26,19 @@ interface Props {
   addConversation:()=>Promise<void>;
   artifacts?:readonly Artifact[];
   removeArtifact?:(id:string)=>void;
+  /** 会话级模型覆盖；空串表示跟随 Agent。不传时不显示模型入口（新建会话的空态）。 */
+  model?:string;
+  agentModel?:string;
+  changeModel?:(model:string)=>void;
+  knowledgeBaseIds?:string[];
+  changeKnowledgeBases?:(ids:string[])=>void;
 }
 
+/** 一个会话最多挂几个知识库——与服务端的校验保持一致。 */
+const MAX_KNOWLEDGE_BASES = 5;
+
 export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation,
-  artifacts=[],removeArtifact}:Props) {
+  artifacts=[],removeArtifact,model="",agentModel="",changeModel,knowledgeBaseIds=[],changeKnowledgeBases}:Props) {
   const {t}=usePreferences();
   const navigate=useNavigate();
   const menuId=useId();
@@ -38,9 +49,44 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
   const [creating,setCreating]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
   const [attachmentError,setAttachmentError]=useState("");
+  const [models,setModels]=useState<string[]>([]);
+  const [bases,setBases]=useState<KnowledgeBase[]>([]);
+  const [basesLoading,setBasesLoading]=useState(false);
   const disabled=busy||creating;
   const hasAttachments=files.length>0||artifacts.length>0;
   const suggestions=menuOpen&&!disabled&&!hasAttachments ? suggestSlashCommands(input) : [];
+  const selectedBases=knowledgeBaseIds.filter(id=>bases.some(base=>base.id===id));
+  const baseName=(id:string)=>bases.find(base=>base.id===id)?.name ?? id;
+
+  // 模型目录只在有模型入口时拉；它来自「模型供应商」里启用的模型。
+  useEffect(()=>{
+    if(!changeModel) return;
+    let stale=false;
+    api.enabledModels()
+      .then((result)=>{ if(!stale) setModels(result.models); })
+      .catch(()=>undefined);
+    return ()=>{ stale=true; };
+  },[changeModel]);
+
+  // 知识库列表在打开输入框时拉一次：新建的库切回会话就能看到。
+  useEffect(()=>{
+    if(!changeKnowledgeBases) return;
+    let stale=false;
+    setBasesLoading(true);
+    api.knowledgeBases()
+      .then((page)=>{ if(!stale) setBases(page.items); })
+      .catch(()=>undefined)
+      .finally(()=>{ if(!stale) setBasesLoading(false); });
+    return ()=>{ stale=true; };
+  },[changeKnowledgeBases]);
+
+  function toggleBase(id:string,checked:boolean) {
+    if(!changeKnowledgeBases) return;
+    const next=checked
+      ? [...selectedBases,id].filter((value,index,list)=>list.indexOf(value)===index).slice(0,MAX_KNOWLEDGE_BASES)
+      : selectedBases.filter(value=>value!==id);
+    changeKnowledgeBases(next);
+  }
 
   async function submit(value=input) {
     if(disabled||(!value.trim()&&!hasAttachments)) return;
@@ -134,14 +180,66 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
           onClick={()=>removeArtifact?.(item.id)}>{t("移除")}</ShadButton>
       </li>)}
     </ul>}
+    {selectedBases.length>0&&<ul className="composer-kb-chips" aria-label={t("已挂载的知识库")}>
+      {selectedBases.map(id=><li key={id}>
+        <Database size={12} aria-hidden="true"/>
+        <span>{baseName(id)}</span>
+        <ShadButton type="button" disabled={disabled}
+          aria-label={t("移除知识库 {0}",baseName(id))}
+          onClick={()=>toggleBase(id,false)}>×</ShadButton>
+      </li>)}
+    </ul>}
     <div className="composer-footer">
-      <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
-      setFiles(next);
-      setHelp(false);
-      setSelection(null);
-      setAttachmentError("");
-      }} onError={setAttachmentError}/>
+      <div className="composer-left">
+        <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
+        setFiles(next);
+        setHelp(false);
+        setSelection(null);
+        setAttachmentError("");
+        }} onError={setAttachmentError}/>
+        {changeKnowledgeBases&&<Popover.Root>
+          <Popover.Trigger className="composer-attachment-button composer-kb-trigger" aria-label={t("知识库")}>
+            <Database size={16} aria-hidden="true"/>{t("知识库")}
+            {selectedBases.length>0&&<span className="composer-kb-count">{selectedBases.length}</span>}
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner side="top" align="start" sideOffset={8} className="composer-kb-positioner">
+              <Popover.Popup className="composer-kb-popup" aria-label={t("会话知识库")}>
+                <p className="composer-kb-title">{t("本会话使用的知识库")}</p>
+                <p className="composer-kb-hint">{t("每轮会检索这些库，并把命中片段放进上下文。")}</p>
+                {basesLoading
+                  ? <p className="composer-kb-empty">{t("加载中…")}</p>
+                  : bases.length===0
+                    ? <p className="composer-kb-empty">{t("还没有知识库，去侧栏「知识库」新建。")}</p>
+                    : <ul className="composer-kb-list">
+                        {bases.map(base=>{
+                          const checked=selectedBases.includes(base.id);
+                          return <li key={base.id}>
+                            <label className={checked?"composer-kb-item is-checked":"composer-kb-item"}>
+                              <input type="checkbox" checked={checked}
+                                disabled={disabled||(!checked&&selectedBases.length>=MAX_KNOWLEDGE_BASES)}
+                                onChange={(event)=>toggleBase(base.id,event.target.checked)}/>
+                              <span>{base.name}</span>
+                              <small>{t("{0} 个片段",base.chunk_count)}</small>
+                            </label>
+                          </li>;
+                        })}
+                      </ul>}
+                {selectedBases.length>0&&<ShadButton type="button" className="composer-kb-clear"
+                  disabled={disabled} onClick={()=>changeKnowledgeBases([])}>{t("清空")}</ShadButton>}
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>}
+      </div>
       <div className="composer-tools">
+        {changeModel&&<span className="composer-model">
+          <Select label={t("模型")} value={model} disabled={disabled}
+            popupClassName="composer-model-popup"
+            options={[{value:"",label:agentModel?`${t("跟随 Agent")} · ${agentModel}`:t("跟随 Agent")},
+              ...[...new Set([...models,...(model?[model]:[])])].map(item=>({value:item,label:item}))]}
+            onChange={(value)=>changeModel(value)}/>
+        </span>}
         <Select label={t("运行模式")} value={mode} disabled={disabled} popupClassName="composer-mode-popup"
           options={[{value:"ask",label:t("ask")},{value:"plan",label:t("plan")},{value:"craft",label:t("craft")}]}
           onChange={(value)=>{ if(value==="ask"||value==="plan"||value==="craft") changeMode(value); }}/>

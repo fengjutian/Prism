@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 249 |
-| 后端代码行 | ~125,000 | 58,207 |
-| API 路由模块 | 55 | 60 个文件、59 个 router、294 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 134 个 ts/tsx、22,452 行、25 个视图 |
+| 后端 Python 文件 | 657 | 250 |
+| 后端代码行 | ~125,000 | 59,110 |
+| API 路由模块 | 55 | 60 个文件、59 个 router、301 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 135 个 ts/tsx、22,828 行、25 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 141 个测试文件、2020 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 142 个测试文件、2046 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 2.1 倍（≈125,000 行 vs 58,207 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 2.1 倍（≈125,000 行 vs 59,110 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -82,7 +82,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（271 个内置角色 + 一键创建）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
+| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（273 个内置角色 + 一键创建，其中 2 个是从 Octop 搬来的默认专家）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ✅ 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 + **运行时切换**（人设是叠加层，见 [persona-runtime-switch.md](persona-runtime-switch.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
@@ -189,7 +189,7 @@
 | 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
 | 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](chat-attachments.md)，未接原文件管理 |
-| 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | 🟡 隔离执行器已实现，但只挂只读 workspace + 只读输入，不提供交互式终端 |
+| 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
 | 浏览器环境 | `infra/browser` | ❌ |
@@ -221,8 +221,8 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 60 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配** 等 |
-| 🟡 部分 | 7 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、交互式终端、文件上传与原文件管理、平台化杂项里的部分项 等 |
+| ✅ 已有 | 61 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话** 等 |
+| 🟡 部分 | 6 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、文件上传与原文件管理、平台化杂项里的部分项 等 |
 | ❌ 没有 | 13 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
@@ -261,7 +261,7 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 专家目录：**已完成**——角色内容库（271 个角色 + 一键创建）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）与头像都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；
+- 专家目录：**已完成**——角色内容库（273 个角色 + 一键创建，含从 Octop 搬来的 2 个默认专家）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）与头像都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；
   **市场发布仍未做**，但已从「不做」转为立项（V1.2，做的是签名包 + 安装记录的最小集合，见 [planned-backlog.md](planned-backlog.md) §5）
 - 人设 MBTI：已完成（16 型档案 + 渲染 + 按人设创建 + 测评问卷，见 [persona-mbti.md](persona-mbti.md)）
 - Git 仓库操作：已完成（状态 / 差异 / 提交记录 + 暂存与提交，见 [git-integration.md](git-integration.md)）

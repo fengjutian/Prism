@@ -1,4 +1,8 @@
 .chat-workspace {
+  /* 对话内容列：贴着面板只留一档内边距，不再用 880px 的小栏宽把两侧空出来；
+     超宽屏用 1200px 封顶，避免一行文字被拉得太长。 */
+  --chat-column-max: 1200px;
+  --chat-inline-pad: 20px;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -33,13 +37,25 @@
   display: flex;
   align-items: center;
   min-height: 36px;
-  padding: 8px 10px;
+  /* 全局 .session 带 10px 内边距，和下面的 session-open 叠加会把标题再缩进一格 */
+  padding: 0;
   font: inherit;
   font-size: 13px;
-  cursor: pointer;
+  border-radius: 8px;
 }
-.session-list .session.active { font-weight: 600; }
-.session-list .session > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-list .session.active { background: var(--accent-soft); font-weight: 600; }
+.session-list .session-open {
+  /* 原生 button 默认 text-align:center，只写 justify-content 不会生效（它本身不是
+     flex 容器），标题会被居中；这里显式改成 flex + 左对齐。 */
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  justify-content: flex-start; text-align: start;
+  padding: 8px 6px 8px 10px;
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+}
+.session-list .session-open > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-list .session-delete { flex: none; width: 30px; min-width: 30px; height: 30px; padding: 0; opacity: 0; }
+.session-list .session:hover .session-delete,
+.session-list .session:focus-within .session-delete { opacity: 1; }
 .sessions-head .ui-button { flex: none; width: 28px; min-width: 28px; height: 28px; padding: 0; color: var(--muted); }
 
 @media (min-width: 1025px) {
@@ -65,7 +81,7 @@
 .chat-workspace .chat-head { padding-inline: var(--workspace-padding); }
 .chat-workspace .messages,
 .chat-workspace .composer {
-  width: min(880px, calc(100% - 32px));
+  width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
   margin-inline: auto;
 }
 .chat-workspace .messages { padding-inline: 0; }
@@ -73,7 +89,7 @@
 .chat-tool-events li { display:flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; background:var(--surface); overflow-wrap:anywhere; }
 .chat-approval-note {
   display:flex; flex-wrap:wrap; align-items:center; gap:10px;
-  width:min(880px,calc(100% - 32px)); margin:0 auto 12px; padding:12px;
+  width:min(var(--chat-column-max),calc(100% - 2 * var(--chat-inline-pad))); margin:0 auto 12px; padding:12px;
   border:1px solid var(--line); border-radius:8px; background:var(--accent-soft);
 }
 .chat-approval-note a { margin-inline-start:auto; color:var(--accent); }

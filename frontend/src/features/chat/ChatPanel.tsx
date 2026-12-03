@@ -1,6 +1,6 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
-import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles} from "lucide-react";
+import {Button, Collapse, Empty, List, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
+import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles, Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
@@ -35,9 +35,14 @@ interface ChatPanelProps {
   streamTools:string[];
   streamLogs:string[];
   addConversation:()=>Promise<void>;
+  deleteConversation:(conversation:Conversation)=>Promise<void>;
   openConversation:(conversation:Conversation)=>void;
   forkCurrent:()=>void;
   changeMode:(mode:"ask"|"plan"|"craft")=>void;
+  /** 本会话的模型覆盖；空串表示跟随 Agent。 */
+  changeModel:(model:string)=>void;
+  /** 本会话绑定的知识库。 */
+  changeKnowledgeBases:(ids:string[])=>void;
   setInput:(value:string)=>void;
   send:(files?:readonly File[],artifactIds?:readonly string[])=>Promise<boolean>;
 }
@@ -45,8 +50,8 @@ interface ChatPanelProps {
 /** 对话工作区：会话列表 + 消息区 + 输入框。 */
 export function ChatPanel({
   activeAgent,conversations,conversation,messages,input,busy,pendingText,streamText,
-  streamTools,streamLogs,addConversation,openConversation,forkCurrent,changeMode,setInput,send,
-  preparing,mode,approvalTool,
+  streamTools,streamLogs,addConversation,deleteConversation,openConversation,forkCurrent,changeMode,setInput,send,
+  changeModel,changeKnowledgeBases,preparing,mode,approvalTool,
 }:ChatPanelProps) {
   const {t}=usePreferences();
   const agentsLoading=useAgentsLoading();
@@ -73,12 +78,21 @@ export function ChatPanel({
           title={t("收起会话列表")} onClick={()=>setSessionsCollapsed(true)}/>
       </div>
       <div className="session-list">
-        {conversations.map((item)=><ShadButton key={item.id} type="button"
-          className={`session ${conversation?.id===item.id?"active":""}`}
-          aria-pressed={conversation?.id===item.id}
-          onClick={()=>openConversation(item)}>
-          <span>{item.title==="New conversation"?t("新会话"):item.title}</span>
-        </ShadButton>)}
+        {conversations.map((item)=><div key={item.id}
+          className={`session ${conversation?.id===item.id?"active":""}`}>
+          <ShadButton type="button" className="session-open"
+            aria-pressed={conversation?.id===item.id}
+            onClick={()=>openConversation(item)}>
+            <span>{item.title==="New conversation"?t("新会话"):item.title}</span>
+          </ShadButton>
+          <Popconfirm title={t("删除这个会话？")}
+            description={t("会话及其消息将被永久删除。")}
+            onConfirm={()=>void deleteConversation(item)}>
+            <Button type="text" size="small" danger icon={<Trash2 size={14}/>} disabled={busy}
+              className="session-delete" aria-label={t("删除会话")}
+              title={busy?t("运行中无法删除会话"):t("删除会话")}/>
+          </Popconfirm>
+        </div>)}
       </div>
     </section>}
     {hasHistory&&sessionsCollapsed&&<ShadButton type="button" className="sessions-expand"
@@ -119,7 +133,7 @@ export function ChatPanel({
         : <>
           <div className="chat-head">
             <div><b>{conversation.title==="New conversation"?t("新会话"):conversation.title}</b>
-              <small>{activeAgent?.name} · {activeAgent?.model}</small></div>
+              <small>{activeAgent?.name} · {conversation.model ?? activeAgent?.model}</small></div>
             <div className="chat-actions">
               <ChatArtifacts key={conversation.id} conversationId={conversation.id}
                 busy={busy||preparing||selected.length>=5} onReference={(artifact)=>{
@@ -173,6 +187,10 @@ export function ChatPanel({
             onOpenChange={setHistoryOpen} onRestored={openConversation} onError={(error)=>useUi.getState().handle(error)}/>
           <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
             mode={mode} changeMode={changeMode}
+            model={conversation.model ?? ""} agentModel={activeAgent?.model ?? ""}
+            changeModel={changeModel}
+            knowledgeBaseIds={conversation.knowledge_base_ids ?? []}
+            changeKnowledgeBases={changeKnowledgeBases}
             supportsImages={activeAgent?.supports_image_input===true}
             artifacts={selected} removeArtifact={(id)=>setSelection({
               conversationId:conversation.id,items:selected.filter(item=>item.id!==id),

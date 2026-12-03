@@ -86,6 +86,56 @@ def test_dangerous_or_unknown_commands_are_rejected(client, fake_executor, comma
     assert fake_executor.last is None
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        # find 的谓词能执行任意程序 / 删文件 / 写文件：
+        # 这些命令里**没有任何被禁字符**，光靠字符黑名单拦不住。
+        "find . -exec touch pwned +",
+        "find . -execdir touch pwned +",
+        "find . -ok touch pwned",
+        "find . -okdir touch pwned",
+        "find . -delete",
+        "find . -fprintf out.txt hello",
+        "find . -fprint out.txt",
+        "find . -fls out.txt",
+        "find . -name '*.txt' -exec sh -c 'id' +",
+        # sort 的 -o / --output 会写文件。
+        "sort -o out.txt",
+        "sort -oout.txt",
+        "sort --output=out.txt",
+        "sort --output out.txt",
+    ],
+)
+def test_write_and_exec_options_are_rejected(client, fake_executor, command):
+    """白名单命令的危险选项一律拒绝。
+
+    `find -exec` 是真实逃逸面：它让一个「只读」命令替我们执行任意程序。
+    """
+    response = client.post("/api/v1/terminal/exec", json={"command": command})
+    assert response.status_code == 422, command
+    assert fake_executor.last is None
+
+
+def test_forbidden_option_matching():
+    assert terminal.forbidden_option("find", ["find", ".", "-exec", "touch", "x", "+"]) == "-exec"
+    assert terminal.forbidden_option("find", ["find", ".", "-delete"]) == "-delete"
+    assert terminal.forbidden_option("sort", ["sort", "-o", "x"]) == "-o"
+    assert terminal.forbidden_option("sort", ["sort", "-ox"]) == "-o"
+    assert terminal.forbidden_option("sort", ["sort", "--output=x"]) == "--output"
+    # 普通用法不受影响
+    assert terminal.forbidden_option("find", ["find", ".", "-name", "*.py"]) is None
+    assert terminal.forbidden_option("sort", ["sort", "-n"]) is None
+    assert terminal.forbidden_option("grep", ["grep", "-e", "x"]) is None
+    assert terminal.forbidden_option("ls", ["ls", "-la"]) is None
+
+
+def test_catalog_reports_whether_sessions_are_enabled(client):
+    body = client.get("/api/v1/terminal/commands").json()
+    # 默认关闭：会话功能没开时前端不该显示会话入口。
+    assert body["sessions_enabled"] is False
+
+
 def test_timeout_is_clamped():
     assert terminal.clamp_timeout(None) == terminal.DEFAULT_TIMEOUT_SECONDS
     assert terminal.clamp_timeout(999) == terminal.MAX_TIMEOUT_SECONDS

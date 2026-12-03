@@ -482,6 +482,20 @@ class Settings(BaseSettings):
     workspace_image_max_edge: int = 1568
     # 执行工作目录的父目录；留空表示系统临时目录。
     executor_workdir: str = ""
+    # ---- 终端会话（交互式终端）----
+    # **默认关闭**：会话模式会让工作区在多条命令之间存活（可写），
+    # 这是一条新能力，开了才有；关掉时 /terminal/exec 的行为逐字节不变。
+    terminal_sessions_enabled: bool = False
+    # 会话硬存活上限（秒）：从创建起算，到点强制回收。
+    terminal_session_ttl_seconds: int = 600
+    # 会话空闲回收（秒）：超过这个时间没有任何命令就回收。
+    terminal_session_idle_seconds: int = 300
+    # 单个租户同时存活的最大会话数。
+    terminal_session_max_per_tenant: int = 4
+    # 单个会话内最多执行多少条命令（防止拿会话当批处理跑）。
+    terminal_session_max_commands: int = 200
+    # 单个会话工作区在宿主上的体积上限（字节）；超过就不再接受新命令。
+    terminal_session_max_workspace_bytes: int = 20_971_520
     # ---- 持久化工作流（V0.4）----
     # inprocess（默认，零依赖）或 temporal（需要 temporalio + 一个 Temporal 服务）。
     workflow_backend: str = "inprocess"

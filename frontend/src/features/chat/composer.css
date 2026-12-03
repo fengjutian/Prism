@@ -28,6 +28,44 @@
 .composer-mode-popup .ctl-select-item > :last-child { flex-shrink:0; }
 .composer .composer-footer { flex-wrap:wrap; }
 .composer .composer-send { margin-inline-start:auto; }
+/* 左半边：附件按钮 + 知识库入口，靠左排一行 */
+.composer-left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+/* 模型下拉：模型名（如 local:minimax:MiniMax-M3.1-Flash）比模式名长得多，单独限宽 */
+.composer-model { display:inline-flex; min-width:0; max-width:260px; }
+.composer-model .ctl-select-trigger { max-width:260px; }
+.composer-model .ctl-select-trigger > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.composer-model-popup { width:min(340px,var(--available-width)); }
+.composer-kb-trigger { flex:none; }
+.composer-kb-count {
+  display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px;
+  border-radius:999px; background:var(--accent); color:var(--on-accent);
+  font-size:11px; font-weight:650; line-height:1;
+}
+.composer-kb-chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; padding:0; list-style:none; }
+.composer-kb-chips li {
+  display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:3px 4px 3px 8px;
+  border:1px solid var(--line); border-radius:999px; background:var(--subtle); font-size:12px;
+}
+.composer-kb-chips li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.composer-kb-chips li button { flex:none; border:0; background:transparent; color:var(--muted); padding:0 4px; }
+.composer-kb-chips li button:hover:not(:disabled) { color:var(--danger); }
+.composer-kb-positioner { z-index:1010; }
+.composer-kb-popup {
+  width:min(320px,var(--available-width)); max-height:min(360px,var(--available-height)); overflow:auto;
+  padding:12px; border:1px solid var(--line); border-radius:12px;
+  background:var(--surface); color:var(--ink); box-shadow:var(--shadow);
+}
+.composer-kb-title { margin:0; font-weight:650; }
+.composer-kb-hint { margin:4px 0 10px; color:var(--muted); font-size:12px; line-height:1.5; }
+.composer-kb-empty { margin:8px 0; color:var(--muted); font-size:12px; }
+.composer-kb-list { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
+.composer-kb-item { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; cursor:pointer; }
+.composer-kb-item:hover { background:var(--subtle); }
+.composer-kb-item.is-checked { background:var(--accent-soft); }
+.composer-kb-item span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.composer-kb-item small { flex:none; color:var(--muted); font-size:11px; }
+.composer-kb-item input { flex:none; accent-color:var(--accent); }
+.composer-kb-clear { margin-top:8px; width:100%; }
 .composer:focus-within { border-color: var(--line); box-shadow: var(--shadow); }
 .composer .cs-message-input { padding:0; border:0; background:transparent; font-size:1rem; line-height:1.5; }
 .composer .cs-message-input__content-editor-wrapper,

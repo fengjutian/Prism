@@ -15,7 +15,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Agent, Conversation, Message, RunEvent, ToolApproval
+from app.models.entities import Agent, Conversation, KnowledgeBase, Message, RunEvent, ToolApproval
 from app.schemas.dto import (
     AgentCreate,
     AgentRead,
@@ -68,6 +68,43 @@ router = APIRouter(prefix="/api/v1", responses=_COMMON_ERRORS, dependencies=[Dep
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
+MAX_CONVERSATION_KNOWLEDGE_BASES = 5
+
+
+def _normalize_conversation_model(raw: str | None) -> str | None:
+    """会话级模型：空串视为「不覆盖」，交给 Agent（含发布快照）决定。"""
+    value = (raw or "").strip()
+    return value or None
+
+
+def _normalize_knowledge_base_ids(db: Session, values: list[str]) -> list[str]:
+    """会话绑定的知识库：去重并校验租户归属。
+
+    不存在的 id 直接 422，而不是静默丢掉——静默会让界面显示「已挂载」，
+    但模型永远检索不到，排查成本比一次报错高得多。
+    """
+    normalized: list[str] = []
+    for raw in values:
+        value = str(raw).strip()
+        if not value or value in normalized:
+            continue
+        # 用 select 而不是 db.get：租户过滤挂在 ORM 查询上，get 可能绕过它
+        exists = db.scalar(select(KnowledgeBase.id).where(KnowledgeBase.id == value))
+        if exists is None:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"知识库 {value} 不存在或不属于当前租户",
+                status_code=422,
+                details={"knowledge_base_id": value},
+            )
+        normalized.append(value)
+    if len(normalized) > MAX_CONVERSATION_KNOWLEDGE_BASES:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"一个会话最多绑定 {MAX_CONVERSATION_KNOWLEDGE_BASES} 个知识库",
+            status_code=422,
+        )
+    return normalized
 
 
 @router.post("/agents", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
@@ -263,6 +300,8 @@ def create_conversation(
         agent_id=agent_id,
         title=payload.title,
         mode=normalize_mode(payload.mode, default=settings.default_conversation_mode),
+        model=_normalize_conversation_model(payload.model),
+        knowledge_base_ids=_normalize_knowledge_base_ids(db, payload.knowledge_base_ids),
     )
     db.add(item)
     db.commit()
@@ -335,9 +374,39 @@ def update_conversation(
         item.title = payload.title
     if payload.mode is not None:
         item.mode = normalize_mode(payload.mode)
+    if payload.model is not None:
+        item.model = _normalize_conversation_model(payload.model)
+    if payload.knowledge_base_ids is not None:
+        item.knowledge_base_ids = _normalize_knowledge_base_ids(db, payload.knowledge_base_ids)
     db.commit()
     db.refresh(item)
     return item
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_NOT_FOUND,
+)
+def delete_conversation(
+    conversation_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, item.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    AuditService(db).record(
+        action="conversation.delete",
+        actor=principal_actor(principal),
+        resource=f"conversation:{conversation_id}",
+        decision="allow",
+        reason="删除会话",
+        detail={"title": item.title, "agent_id": item.agent_id},
+    )
+    db.delete(item)
+    db.commit()
 
 
 @router.get(

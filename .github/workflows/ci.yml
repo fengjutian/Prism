@@ -50,6 +50,7 @@ jobs:
         working-directory: gateway
         run: |
           ruff check .
+          mypy
           pytest
       # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts）。
       # 后端的一致性测试读它，所以前端那一步必须先跑——顺序反了就是拿旧 fixture 验新代码。

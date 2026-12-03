@@ -259,11 +259,16 @@ class ExecutorClient:
         timeout_seconds: float,
         inputs: list[dict[str, str]] | None = None,
         on_log: Callable[[ExecutorLogLine], None] | None = None,
+        workspace_dir: Path | None = None,
     ) -> ExecutorRun:
         """执行一次调用。
 
         `on_log` 会在容器运行期间被逐行调用（同步回调），
         用于把执行日志实时送到前端。
+
+        `workspace_dir` 传入时**复用调用方已有的工作区**（终端会话模式用），
+        此时本方法既不创建也不删除目录——目录的生命周期归调用方管。
+        不传时行为与以前逐字节一致：每次调用建一个临时工作区，失败即删。
         """
         if not settings.executor_enabled:
             raise AppError(
@@ -272,9 +277,13 @@ class ExecutorClient:
                 status_code=501,
             )
 
-        workspace = Path(
-            tempfile.mkdtemp(prefix="agent-exec-", dir=settings.executor_workdir or None)
-        )
+        owns_workspace = workspace_dir is None
+        if owns_workspace:
+            workspace = Path(
+                tempfile.mkdtemp(prefix="agent-exec-", dir=settings.executor_workdir or None)
+            )
+        else:
+            workspace = Path(workspace_dir)  # type: ignore[arg-type]
         try:
             (workspace / "output").mkdir(parents=True, exist_ok=True)
             payload = {
@@ -302,7 +311,9 @@ class ExecutorClient:
             body = await self._invoke(payload, timeout_seconds, on_log=on_log)
             return self._to_run(body, workspace)
         except BaseException:
-            shutil.rmtree(workspace, ignore_errors=True)
+            # 只有自己建的工作区才删；调用方传进来的目录不能碰。
+            if owns_workspace:
+                shutil.rmtree(workspace, ignore_errors=True)
             raise
 
     async def _invoke(

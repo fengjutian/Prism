@@ -24,9 +24,12 @@ export function ChatPage() {
   const load=useChat((state)=>state.load);
   const open=useChat((state)=>state.open);
   const create=useChat((state)=>state.create);
+  const remove=useChat((state)=>state.remove);
   const send=useChat((state)=>state.send);
   const fork=useChat((state)=>state.fork);
   const changeMode=useChat((state)=>state.changeMode);
+  const changeModel=useChat((state)=>state.changeModel);
+  const changeKnowledgeBases=useChat((state)=>state.changeKnowledgeBases);
   const setInput=useChat((state)=>state.setInput);
 
   useEffect(()=>{
@@ -48,6 +51,7 @@ export function ChatPage() {
     streamTools={streamTools}
     streamLogs={streamLogs}
     addConversation={()=>create(draftMode)}
+    deleteConversation={remove}
     openConversation={(target)=>void open(target)}
     forkCurrent={()=>void fork()}
     changeMode={async (mode)=>{
@@ -59,6 +63,8 @@ export function ChatPage() {
       finally { starting.current=false; setPreparing(false); }
     }}
     setInput={setInput}
+    changeModel={changeModel}
+    changeKnowledgeBases={changeKnowledgeBases}
     send={async (files,artifactIds)=>{
       if(starting.current || !activeAgent) return false;
       try {

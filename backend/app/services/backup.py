@@ -138,6 +138,8 @@ def export_tenant(db: Session) -> dict[str, Any]:
                 "agent_id": item.agent_id,
                 "title": item.title,
                 "mode": item.mode,
+                # 知识库 id 不导出：跨租户导入时它们没有对应物，带过去只会是悬空引用
+                "model": item.model,
                 "summary": item.summary,
                 "summary_message_count": item.summary_message_count,
             }
@@ -358,6 +360,8 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
             agent_id=new_agent,
             title=str(item.get("title") or "Imported conversation")[:200],
             mode=str(item.get("mode") or "craft"),
+            # 备份里可能没有这个字段（旧导出），缺省就是跟随 Agent
+            model=str(item.get("model") or "")[:120] or None,
             summary=item.get("summary"),
             summary_message_count=int(item.get("summary_message_count") or 0),
         )

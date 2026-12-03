@@ -12,6 +12,10 @@
 > Octop 那边也带了同一份库（`infra/agents/subagents/library/`），但它**没有把上游的
 > LICENSE 一起拷进去**——我们补上了。
 
+例外是 `library/{zh,en}/specialized/general-expert.md` 与
+`library/{zh,en}/engineering/ops-engineer.md`：这两个是**从 Octop 的默认专家目录搬来的**
+（MIT），正文按本平台改写，来源与改动见 `library/OCTOP-EXPERTS-NOTICE.md`。
+
 ## 目录结构
 
 ```text

@@ -118,7 +118,14 @@ export interface SkillPackage {
 }
 /** 密钥列表项：明文只在创建响应里出现一次。 */
 export interface ApiKeyRow { id:string; name:string; key_prefix:string; role:string; enabled:boolean; created_at:string; last_used_at:string|null; user_id:string|null }
-export interface Conversation { id:string; agent_id:string; title:string; mode:string; created_at:string; updated_at:string }
+export interface Conversation {
+  id:string; agent_id:string; title:string; mode:string;
+  /** 会话级模型覆盖；null/缺省表示跟随 Agent */
+  model?:string|null;
+  /** 会话绑定的知识库；每轮检索后注入上下文 */
+  knowledge_base_ids?:string[];
+  created_at:string; updated_at:string;
+}
 export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
 
 /** 列表接口的统一分页信封。 */
@@ -753,4 +760,27 @@ export interface ExpertInstallResult {
 
 export interface ExpertUninstallResult {
   package:string; deleted:string[]; skipped:string[];
+}
+
+/** 终端会话：命令之间共享同一个工作区目录。 */
+export interface TerminalSession {
+  id:string; created_at:number; last_active_at:number;
+  /** 硬 TTL 到期时间与空闲到期时间（epoch 秒）。 */
+  expires_at:number; idle_expires_at:number;
+  /** 会话当前目录（相对工作区根；空串表示根）。 */
+  cwd:string; commands:number; workspace_bytes:number; status:string;
+}
+
+/** 会话里跑过的一条命令（历史里只保留截断后的输出）。 */
+export interface TerminalSessionCommand {
+  command:string; cwd:string; status:string; exit_code:number|null;
+  stdout:string; stderr:string; duration_ms:number; at:number;
+}
+
+export interface TerminalSessionDetail extends TerminalSession {
+  history:TerminalSessionCommand[];
+}
+
+export interface TerminalSessionFile {
+  path:string; size:number; is_dir:boolean;
 }

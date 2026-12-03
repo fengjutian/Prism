@@ -248,10 +248,12 @@ def _execute_status(db: Session, conversation: Conversation) -> tuple[str, str, 
         if conversation.summary
         else "无"
     )
+    # 会话级模型覆盖优先：/status 要回答的是「这个会话现在用的谁」
+    model = conversation.model or (agent.model if agent else None)
     lines = [
         f"会话：{conversation.title}",
         f"模式：{conversation.mode}",
-        f"Agent：{agent.name if agent else '（已删除）'}（{agent.model if agent else '—'}）",
+        f"Agent：{agent.name if agent else '（已删除）'}（{model or '—'}）",
         f"消息条数：{message_count}",
         f"摘要：{summary_text}",
     ]
@@ -260,7 +262,7 @@ def _execute_status(db: Session, conversation: Conversation) -> tuple[str, str, 
         "title": conversation.title,
         "mode": conversation.mode,
         "agent_name": agent.name if agent else None,
-        "model": agent.model if agent else None,
+        "model": model,
         "message_count": message_count,
         "summary_message_count": conversation.summary_message_count or 0,
         "run": None,
@@ -352,7 +354,7 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
                 "covered_messages": already,
                 "remaining_messages": max(0, len(rows) - already),
                 "summary_chars": len(summary),
-                "model": agent.model,
+                "model": conversation.model or agent.model,
             },
         )
 
@@ -365,7 +367,7 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
     )
     summary = await summarize_history(
         gateway,
-        model=agent.model,
+        model=conversation.model or agent.model,
         messages=history[already:cut],
         previous_summary=conversation.summary,
         max_chars=settings.context_summary_max_chars,
@@ -391,7 +393,7 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
             "covered_messages": cut,
             "remaining_messages": len(rows) - cut,
             "summary_chars": len(summary),
-            "model": agent.model,
+            "model": conversation.model or agent.model,
         },
     )
 

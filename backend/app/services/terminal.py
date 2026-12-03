@@ -9,6 +9,9 @@
    再逐 token `shlex.quote` 拼回去。`; | & $ > <` 反引号与换行一律拒绝，
    避免把「控制台」变成 shell。
 3. **镜像固定用 `EXECUTOR_IMAGE`**：不按用户输入选镜像，不挂宿主机可写目录。
+
+会话模式（命令之间共享工作区）在 services/terminal_sessions.py，
+它复用本模块的白名单与参数引用，**不重复实现校验**。
 """
 
 from __future__ import annotations
@@ -53,9 +56,39 @@ ALLOWED_COMMANDS = (
 # 控制字符：出现任意一个就拒绝整条命令（不做「引号里算安全」的猜测）。
 _FORBIDDEN = re.compile(r"[;&|`$><\n\r]")
 
+# **危险选项**：白名单里的命令本身只读，但某些选项会让它们「替我们干别的」。
+#
+# `find . -exec touch pwned +` 里没有任何被禁字符（; & | ` $ > < 换行），
+# 但 find 会去执行 touch —— 白名单就这样失效了。同理 `sort -o out` 会写文件。
+#
+# 这里按命令分别列出，因为「哪些选项危险」取决于命令本身：
+# `grep -e` 是选模式，`sort -o` 是写文件。
+_FORBIDDEN_OPTIONS: dict[str, tuple[str, ...]] = {
+    # find 的谓词：
+    #   -exec / -execdir / -ok / -okdir  → 执行任意程序；
+    #   -delete                          → 删文件；
+    #   -fprintf / -fprint / -fls        → 写文件。
+    "find": (
+        "-exec",
+        "-execdir",
+        "-ok",
+        "-okdir",
+        "-delete",
+        "-fprintf",
+        "-fprint",
+        "-fls",
+    ),
+    # sort 的 -o / --output → 写文件。
+    "sort": ("-o", "--output"),
+}
 
-def parse_command(command: str) -> tuple[str, str]:
-    """校验并返回 (白名单命令名, 逐 token 引用后的命令串)。"""
+
+def split_argv(command: str) -> list[str]:
+    """长度 / 控制字符 / 引号校验，并把命令拆成 argv。
+
+    **不做白名单判定** —— 会话模式要先认出 `cd`（它由会话自己处理，
+    不进容器），所以拆分与白名单必须分开。
+    """
     text = (command or "").strip()
     if not text:
         raise AppError(ErrorCode.VALIDATION_ERROR, "命令不能为空", status_code=422)
@@ -77,12 +110,55 @@ def parse_command(command: str) -> tuple[str, str]:
         raise AppError(ErrorCode.VALIDATION_ERROR, "命令无法解析（引号不匹配）", status_code=422) from exc
     if not argv:
         raise AppError(ErrorCode.VALIDATION_ERROR, "命令不能为空", status_code=422)
+    return argv
+
+
+def forbidden_option(name: str, argv: list[str]) -> str | None:
+    """返回命中的危险选项名；没有命中返回 None。
+
+    匹配三种写法：
+
+    - 独立 token：``find . -exec``
+    - 长选项带值：``sort --output=out``
+    - 短选项连写值：``sort -oout``
+
+    只看 ``argv[1:]``——``argv[0]`` 是命令本身。
+    """
+    rules = _FORBIDDEN_OPTIONS.get(name)
+    if not rules:
+        return None
+    for token in argv[1:]:
+        head = token.split("=", 1)[0]
+        for rule in rules:
+            if token == rule or head == rule:
+                return rule
+            # 短选项允许把值连写在后面（sort -oFILE）。
+            if (
+                not rule.startswith("--")
+                and len(rule) == 2
+                and token.startswith(rule)
+                and len(token) > 2
+            ):
+                return rule
+    return None
+
+
+def parse_command(command: str) -> tuple[str, str]:
+    """校验并返回 (白名单命令名, 逐 token 引用后的命令串)。"""
+    argv = split_argv(command)
 
     name = argv[0].rsplit("/", 1)[-1]
     if name not in ALLOWED_COMMANDS:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             f"命令 {name!r} 不在白名单内；允许：{', '.join(ALLOWED_COMMANDS)}",
+            status_code=422,
+        )
+    hit = forbidden_option(name, argv)
+    if hit is not None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"命令 {name} 不允许选项 {hit}（只读命令不得执行程序或写文件）",
             status_code=422,
         )
     return name, " ".join(shlex.quote(token) for token in argv)
@@ -112,5 +188,7 @@ __all__ = [
     "MAX_TIMEOUT_SECONDS",
     "clamp_timeout",
     "execute",
+    "forbidden_option",
     "parse_command",
+    "split_argv",
 ]

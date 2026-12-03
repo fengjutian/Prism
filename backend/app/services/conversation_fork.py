@@ -60,6 +60,9 @@ def fork_conversation(
         agent_id=conversation.agent_id,
         title=(title or f"{conversation.title} (分支)")[:200],
         mode=conversation.mode,
+        # 分叉是「同一段对话换条路走」，模型与知识库属于会话设置，应当一起带走
+        model=conversation.model,
+        knowledge_base_ids=list(conversation.knowledge_base_ids or []),
         # 只有整段分叉才继承摘要，理由见模块注释
         summary=conversation.summary if full_fork else None,
         summary_message_count=(conversation.summary_message_count or 0) if full_fork else 0,

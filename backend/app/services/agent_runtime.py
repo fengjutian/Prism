@@ -2,7 +2,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -44,6 +44,7 @@ from app.services.context import (
     trim_to_budget,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
+from app.services.conversation_knowledge import build_knowledge_block
 from app.services.executor_client import ExecutorLogLine
 from app.services.memory import retrieve_block
 from app.services.model_providers.gateway import Gateway
@@ -447,6 +448,10 @@ class AgentRuntime:
         # 同一个 conversation_id always 落在同一条发布上（见 agent_releases.bucket_of）。
         release = agent_releases.resolve_release(db, agent.id, conversation.id)
         effective = agent_releases.effective_agent(agent, release)
+        # 会话级模型覆盖优先于发布快照：用户在输入框里选了模型，就是对这一次会话的
+        # 明确承诺。`EffectiveAgent` 是 frozen 的，所以用 replace 生成新快照。
+        if conversation.model:
+            effective = replace(effective, model=conversation.model)
         if image_urls:
             require_vision_model(effective.model, resolved_provider_id(effective.model))
 
@@ -519,12 +524,34 @@ class AgentRuntime:
                     memory_chars=len(memory_block),
                 )
 
+        # 会话绑定的知识库：按本轮输入做一次确定性检索并注入。
+        # 与 memory 的区别是它只在用户显式挂库时生效，且片段带引用编号。
+        knowledge_chars = 0
+        knowledge = build_knowledge_block(
+            db,
+            knowledge_base_ids=list(conversation.knowledge_base_ids or []),
+            agent_id=agent.id,
+            query=user_content,
+        )
+        if knowledge.text:
+            system_prompt = f"{system_prompt}\n\n{knowledge.text}".strip()
+            knowledge_chars = len(knowledge.text)
+            log_event(
+                logger,
+                "knowledge injected",
+                conversation_id=conversation.id,
+                knowledge_bases=knowledge.bases_used,
+                knowledge_hits=knowledge.hits,
+            )
+
         # system 提示词的构成——占用分解要能回答「空间被谁吃了」
         context_parts: dict[str, int] = {
             "agent": len(effective.system_prompt or ""),
             "skills": skills_chars,
             "mode": len(hint) if hint else 0,
             "memory": memory_chars,
+            # 会话绑定的知识库片段
+            "knowledge": knowledge_chars,
             # 团队清单也占 system 预算；不单列分项，但要让它可解释
             "team": team_chars,
         }

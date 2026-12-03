@@ -369,6 +369,11 @@ def test_audit_hash_depends_on_the_reason_language(i18n_enabled):
     if reason not in table:
         pytest.skip("词表里没有这条审计文案")
 
+    # 时间戳**必须固定**：created_at 也参与哈希，而 `now_utc()` 在 Windows 上
+    # 只有 ~15.6ms 的刻度——两次调用一旦跨过刻度线，「同内容哈希相等」这条
+    # 断言就会假失败（机器一忙就必现）。这里取一次就固定住。
+    fixed_at = now_utc()
+
     def _hash(value: str) -> str:
         entry = AuditLog(
             id="fixed-id",
@@ -381,7 +386,7 @@ def test_audit_hash_depends_on_the_reason_language(i18n_enabled):
             decision="allow",
             reason=value,
             detail=None,
-            created_at=now_utc(),
+            created_at=fixed_at,
         )
         return compute_entry_hash(None, entry)
 
