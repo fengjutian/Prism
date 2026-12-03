@@ -20,6 +20,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.model_providers import ollama_manager
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
@@ -164,3 +165,20 @@ class OllamaProvider(ModelProvider):
                 completion_tokens=eval_count,
             )
         )
+
+
+async def list_installed_models(
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    base_url: str | None = None,
+) -> list[str]:
+    """这台机器上**已装**的 Ollama 模型名（`GET /api/tags`）。
+
+    「可用模型」目录的一个来源：Ollama 是本机服务，装好的模型就能直接调用。
+    协议实现在 `ollama_manager.py`（下载 / 删除也在那里），这里只给出一个
+    「模型名列表」的薄封装，调用方不必知道目录结构。
+    """
+    models = await ollama_manager.list_installed_models(
+        transport=transport, base_url=base_url
+    )
+    return [model.name for model in models]

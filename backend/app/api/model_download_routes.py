@@ -1,0 +1,275 @@
+"""本地模型下载与目录管理接口。
+
+两组端点，**权限面不一样**：
+
+| 端点 | 面向 | 权限 |
+|---|---|---|
+| 下载任务（列表 / 详情 / 排队 / 重试） | **本租户** | 读 `read`，写 `write:policy`（管理员） |
+| 已装模型目录（列表 / 删除） | **机器级** | 平台超管 |
+
+**为什么目录管理要平台超管**：Ollama 跑在这台机器上，已装模型是**全租户共享**的。
+一个租户能看见（甚至删掉）别的租户正在用的模型，所以这类操作只给平台超管。
+
+**为什么排队下载是租户级的**：下载任务是**这个租户**的记录——谁点的、
+失败了谁重试、重试了几次，都是租户自己的事。任务表是 `TenantScoped`，
+别的租户读不到（`app/db/tenancy.py` 在 ORM 层统一施加过滤）。
+
+**HTTP 请求不等下载跑完**：拉一个模型可能几分钟，接口只负责排队
+（见 `services/model_providers/download_jobs.py`）。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import (
+    get_db,
+    principal_actor,
+    require_permission,
+    require_platform_admin,
+)
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, WRITE_POLICY, Principal
+from app.models.entities import ModelDownloadJob
+from app.schemas.dto import ErrorEnvelope
+from app.services.audit import AuditService
+from app.services.model_providers import ollama_manager
+from app.services.model_providers.download_jobs import (
+    JOB_FAILED,
+    KIND_OLLAMA,
+    enqueue_download_job,
+    get_download_job,
+    list_download_jobs,
+    require_enabled,
+    retry_job,
+)
+
+router = APIRouter(prefix="/api/v1/model-downloads", tags=["model-downloads"])
+
+_ERRORS = {
+    401: {"model": ErrorEnvelope, "description": "未认证"},
+    403: {"model": ErrorEnvelope, "description": "无权限"},
+    404: {"model": ErrorEnvelope, "description": "功能未启用或任务不存在"},
+    409: {"model": ErrorEnvelope, "description": "状态不允许（只能重试失败的任务）"},
+    422: {"model": ErrorEnvelope, "description": "模型名或下载类型不合法"},
+    502: {"model": ErrorEnvelope, "description": "Ollama 服务不可用"},
+}
+
+
+class DownloadJobRead(BaseModel):
+    id: str
+    kind: str
+    model_name: str
+    status: str
+    progress: int
+    attempts: int
+    error: str
+    created_at: datetime | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class DownloadJobInput(BaseModel):
+    model_name: str = Field(min_length=1, max_length=200)
+    # 表是通用的（ollama / onnx），但本轮只实现了 ollama 一条协议。
+    kind: str = Field(default=KIND_OLLAMA, max_length=20)
+
+
+class InstalledModelRead(BaseModel):
+    name: str
+    size_bytes: int
+    digest: str
+    modified_at: str
+    family: str
+    parameter_size: str
+    quantization_level: str
+
+
+def _job_read(job: ModelDownloadJob) -> DownloadJobRead:
+    return DownloadJobRead(
+        id=job.id,
+        kind=job.kind,
+        model_name=job.model_name,
+        status=job.status,
+        progress=job.progress,
+        attempts=job.attempts,
+        error=job.error,
+        created_at=job.created_at,
+        started_at=job.started_at,
+        finished_at=job.finished_at,
+    )
+
+
+@router.get("", response_model=list[DownloadJobRead], responses=_ERRORS)
+def list_model_downloads(
+    kind: Annotated[str | None, Query(max_length=20)] = None,
+    job_status: Annotated[str | None, Query(alias="status", max_length=20)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """列出**本租户**的下载任务，新的在前。"""
+    require_enabled()
+    rows = list_download_jobs(db, kind=kind, status=job_status, limit=limit)
+    return [_job_read(row) for row in rows]
+
+
+@router.post(
+    "",
+    response_model=DownloadJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_ERRORS,
+)
+def create_model_download(
+    payload: DownloadJobInput,
+    principal: Principal = Depends(require_permission(WRITE_POLICY)),
+    db: Session = Depends(get_db),
+):
+    """排队一个下载任务。
+
+    **不等待下载跑完**：拉模型可能几分钟，HTTP 请求不能同步等
+    （见 `services/model_providers/download_jobs.py` 的模块说明）。
+    返回 202：任务已受理，完成与否看任务状态。
+    """
+    require_enabled()
+
+    kind = (payload.kind or KIND_OLLAMA).strip().lower()
+    if kind != KIND_OLLAMA:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"暂不支持的下载类型：{payload.kind}",
+            status_code=422,
+        )
+    try:
+        model_name = ollama_manager.validate_model_name(payload.model_name)
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from None
+
+    job = enqueue_download_job(db, kind=kind, model_name=model_name)
+    # 先取好响应体再提交：提交后 ORM 实例的属性会被过期，
+    # 再读就要多发一次 SELECT（多开一个读事务）。
+    body = _job_read(job)
+    AuditService(db).record(
+        action="model_download.enqueue",
+        actor=principal_actor(principal),
+        resource=f"model_download:{job.id}",
+        decision="allow",
+        reason="排队下载本地模型",
+        detail={"kind": kind, "model_name": model_name},
+    )
+    db.commit()
+    return body
+
+
+@router.get("/{job_id}", response_model=DownloadJobRead, responses=_ERRORS)
+def read_model_download(
+    job_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """读一个下载任务。**别的租户读不到**（不存在一律 404）。"""
+    require_enabled()
+    job = get_download_job(db, job_id)
+    if job is None:
+        raise AppError(ErrorCode.NOT_FOUND, "下载任务不存在", status_code=404)
+    return _job_read(job)
+
+
+@router.post("/{job_id}/retry", response_model=DownloadJobRead, responses=_ERRORS)
+def retry_model_download(
+    job_id: str,
+    principal: Principal = Depends(require_permission(WRITE_POLICY)),
+    db: Session = Depends(get_db),
+):
+    """把失败的任务重新排队。
+
+    **重试次数留着**（`attempts` 不清零）：连着失败三次的任务和第一次
+    就失败的任务，性质不同。
+    """
+    require_enabled()
+    job = get_download_job(db, job_id)
+    if job is None:
+        raise AppError(ErrorCode.NOT_FOUND, "下载任务不存在", status_code=404)
+    if job.status != JOB_FAILED:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            "只有失败的任务可以重试",
+            status_code=409,
+        )
+    retry_job(db, job)
+    body = _job_read(job)
+    AuditService(db).record(
+        action="model_download.retry",
+        actor=principal_actor(principal),
+        resource=f"model_download:{job.id}",
+        decision="allow",
+        reason="重试模型下载",
+        detail={"model_name": job.model_name, "attempts": job.attempts},
+    )
+    db.commit()
+    return body
+
+
+@router.get("/ollama/models", response_model=list[InstalledModelRead], responses=_ERRORS)
+async def list_ollama_models(
+    _principal: Principal = Depends(require_platform_admin),
+):
+    """已装模型目录（`GET /api/tags`）。
+
+    **平台超管专用**：Ollama 跑在这台机器上，已装模型是全租户共享的。
+    """
+    require_enabled()
+    models = await ollama_manager.list_installed_models()
+    return [
+        InstalledModelRead(
+            name=model.name,
+            size_bytes=model.size_bytes,
+            digest=model.digest,
+            modified_at=model.modified_at,
+            family=model.family,
+            parameter_size=model.parameter_size,
+            quantization_level=model.quantization_level,
+        )
+        for model in models
+    ]
+
+
+@router.delete(
+    "/ollama/models",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+)
+async def delete_ollama_model(
+    name: Annotated[str, Query(min_length=1, max_length=200)],
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    """删除一个已装模型（`DELETE /api/delete`）。
+
+    模型名走**查询参数**而不是路径参数：Ollama 的名字可能带 `/`
+    （例如 `library/llama3`），放进路径会被当成多段路径。
+
+    **平台超管专用**：删的是这台机器上的共享资源。
+    """
+    require_enabled()
+    try:
+        model_name = ollama_manager.validate_model_name(name)
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from None
+
+    await ollama_manager.delete_model(model_name)
+    AuditService(db).record(
+        action="model_download.delete",
+        actor=principal_actor(principal),
+        resource=f"ollama_model:{model_name}",
+        decision="allow",
+        reason="删除已装的 Ollama 模型",
+        detail={"model_name": model_name},
+    )
+    db.commit()
+    return None

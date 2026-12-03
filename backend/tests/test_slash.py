@@ -2,6 +2,9 @@
 
 import pytest
 
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import Conversation, Message
 from app.services import slash as slash_service
 
 
@@ -257,3 +260,60 @@ def test_execute_is_tenant_scoped(client, tenant_key, conversation):
         headers={"Authorization": f"Bearer {other}"},
     )
     assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# /compact：手动压缩
+# ---------------------------------------------------------------------------
+
+
+def _seed_messages(conversation_id: str, count: int = 6) -> None:
+    with SessionLocal() as db:
+        for index in range(count):
+            db.add(
+                Message(
+                    conversation_id=conversation_id,
+                    role="user" if index % 2 == 0 else "assistant",
+                    content=f"消息 {index} " + "内容" * 40,
+                )
+            )
+        db.commit()
+
+
+def test_compact_summarizes_history(client, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "context_summary_keep_messages", 2)
+    _seed_messages(conversation["id"], 6)
+
+    response = _execute(client, "compact", conversation["id"])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["title"] == "会话压缩"
+    assert body["data"]["compressed"] is True
+    assert body["data"]["covered_messages"] == 4
+    assert body["data"]["remaining_messages"] == 2
+    assert body["data"]["saved_chars"] > 0
+    assert "已压缩 4 条" in body["content"]
+
+    with SessionLocal() as db:
+        row = db.get(Conversation, conversation["id"])
+        assert row.summary
+        assert row.summary_message_count == 4
+
+
+def test_compact_with_no_history_is_a_noop(client, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "context_summary_keep_messages", 2)
+    body = _execute(client, "compact", conversation["id"]).json()
+    assert body["data"]["compressed"] is False
+    assert "没有新的历史" in body["content"]
+    with SessionLocal() as db:
+        assert db.get(Conversation, conversation["id"]).summary is None
+
+
+def test_compact_requires_write_permission(client, conversation, make_key):
+    viewer = make_key("viewer")
+    response = client.post(
+        "/api/v1/slash/execute",
+        json={"command": "compact", "conversation_id": conversation["id"]},
+        headers={"Authorization": f"Bearer {viewer}"},
+    )
+    assert response.status_code == 403
