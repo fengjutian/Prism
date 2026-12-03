@@ -248,8 +248,7 @@
         "每月 1 日 10:00 输出容量与成本摘要：节点、存储和本月费用"
       ],
       "skills": ["debug", "incident-response", "deploy-checklist"]
-    }
-,
+    },
     "code-review-expert": {
       "welcome_message": "请提供变更、需求和测试信息，我会按风险等级给出可操作的审查意见",
       "quick_prompts": [

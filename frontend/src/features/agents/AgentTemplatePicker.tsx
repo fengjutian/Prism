@@ -1,8 +1,42 @@
 import {useEffect,useMemo,useState} from "react";
+import {AudioLines, Bot, BriefcaseBusiness, CodeXml, Gamepad2, GraduationCap, Handshake, Headphones, ListChecks, LockKeyhole, Map, Megaphone, Mic, Package, Palette, Radar, Scale, Send, Shield, Target, Users, Wallet, type LucideIcon} from "lucide-react";
 import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentTemplate,AgentTemplateDivision} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+
+const divisionIcons: Record<string, LucideIcon> = {
+  academic: GraduationCap,
+  design: Palette,
+  engineering: CodeXml,
+  finance: Wallet,
+  "game-development": Gamepad2,
+  gis: Map,
+  hr: Users,
+  legal: Scale,
+  marketing: Megaphone,
+  "paid-media": Target,
+  product: BriefcaseBusiness,
+  "project-management": ListChecks,
+  sales: Handshake,
+  security: Shield,
+  "spatial-computing": Radar,
+  "supply-chain": Package,
+  support: Headphones,
+  testing: ListChecks,
+};
+
+const roleIcons: Record<string, LucideIcon> = {
+  "🎙": Mic, "📡": Send, "🎧": AudioLines, "🔒": LockKeyhole,
+};
+
+function TemplateIcon({template}: {template: AgentTemplate}) {
+  const symbol = template.emoji?.replace(/\uFE0F/g, "");
+  const Icon = (symbol ? roleIcons[symbol] : undefined) ?? divisionIcons[template.division] ?? Bot;
+  return <span className="agent-template-picker-icon" aria-hidden="true">
+    <Icon size={16} strokeWidth={1.8}/>
+  </span>;
+}
 
 /**
  * 从模板创建 Agent。
@@ -98,7 +132,7 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
               style={{cursor:"pointer",
                 background:selected?.slug===item.slug ? "rgba(22,119,255,0.12)" : undefined}}>
               <List.Item.Meta
-                avatar={<span style={{fontSize:18}}>{item.emoji||"🤖"}</span>}
+                avatar={<TemplateIcon template={item}/>}
                 title={<Space size={6} className="agent-template-picker-item-title">
                   <Typography.Text strong>{item.name}</Typography.Text>
                   <Tag bordered={false}>{divisionLabel(item.division)}</Tag>
@@ -111,7 +145,10 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
         <div className="agent-template-picker-preview">
           {selected
             ? <Space direction="vertical" size={10} style={{width:"100%"}}>
-                <Typography.Text strong>{selected.emoji} {selected.name}</Typography.Text>
+                <Space size={8} className="agent-template-picker-preview-title">
+                  <TemplateIcon template={selected}/>
+                  <Typography.Text strong>{selected.name}</Typography.Text>
+                </Space>
                 <Typography.Paragraph type="secondary" style={{marginBottom:0}}>
                   {selected.description}
                 </Typography.Paragraph>

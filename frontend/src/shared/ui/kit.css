@@ -450,6 +450,11 @@
 .agent-template-picker-item-title{width:100%;overflow:hidden}
 .agent-template-picker-item-title>.ui-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agent-template-picker-item-title>.ui-tag{flex:none}
+.agent-template-picker-icon{
+ display:inline-grid;place-items:center;flex:none;width:30px;height:30px;
+ border-radius:8px;background:var(--accent-soft);color:var(--accent);
+}
+.agent-template-picker-preview-title{align-self:stretch;overflow-wrap:anywhere}
 
 @media (max-width:640px){
  .agent-template-picker-grid{grid-template-columns:minmax(0,1fr)}
