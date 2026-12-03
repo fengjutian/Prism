@@ -240,6 +240,7 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
           </Popover.Portal>
         </Popover.Root>}
       </div>
+      <div className="composer-actions">
       <div className="composer-tools">
         {changeModel&&<span className="composer-model">
           <Select label={t("模型")} value={model} disabled={disabled}
@@ -263,6 +264,7 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
           aria-label={busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
           disabled={disabled||(!input.trim()&&!hasAttachments)}
           onClick={()=>void submit()}><ArrowUp size={18} strokeWidth={2} aria-hidden="true"/></ShadButton>
+      </div>
     </div>
   </div>;
 }
