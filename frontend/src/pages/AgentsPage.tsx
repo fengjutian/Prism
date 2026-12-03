@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Space, Table, Tag, Typography} from "../shared/ui/kit";
+import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {TableColumnsType} from "../shared/ui/kit";
 import {Plus} from "lucide-react";
@@ -138,25 +138,18 @@ export function AgentsPage() {
       {!canWrite&&<Alert type="info" showIcon style={{marginBottom:12}}
         message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}/>}
       <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={items}
-        loading={pageLoading} scroll={{x:1030}}
-        pagination={{
-          current:page,
-          pageSize,
-          total,
-          showSizeChanger:true,
-          pageSizeOptions:[10,20,50],
-          showTotal:(count,range)=>`${range[0]}-${range[1]} / ${count}`,
-        }}
-        onChange={(pagination)=>{
-          const nextSize=pagination.pageSize ?? pageSize;
+        loading={pageLoading} scroll={{x:1030}} pagination={false}
+        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有 Agent。")}/>}}/>
+      {total>0&&<Pagination current={page} pageSize={pageSize} total={total}
+        showTotal={(count)=>locale==="en" ? `${count} agents` : `共 ${count} 个`}
+        onChange={(nextPage,nextSize)=>{
           if (nextSize!==pageSize) {
             setPageSize(nextSize);
             setPage(1);
             return;
           }
-          setPage(pagination.current ?? 1);
-        }}
-        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有 Agent。")}/>}}/>
+          setPage(nextPage);
+        }}/>}
     </Card>
 
     <AgentEditor agent={editing} open={open} onClose={()=>setOpen(false)}

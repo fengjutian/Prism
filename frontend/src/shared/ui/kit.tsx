@@ -7,7 +7,8 @@ import {createPortal} from "react-dom";
 import {Dialog as BaseDialog} from "@base-ui/react/dialog";
 import {Combobox} from "@base-ui/react/combobox";
 import {
-  Check, ChevronDown, Eye, EyeOff, Info, Inbox, LoaderCircle, Search, TriangleAlert, X,
+  Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Info, Inbox, LoaderCircle, Search,
+  TriangleAlert, X,
 } from "lucide-react";
 import "./kit.css";
 
@@ -537,6 +538,62 @@ export function Table<T extends object>({
       </table>
     </div>
     {loading&&dataSource.length>0&&<div className="ui-table-loading"><Spin/></div>}
+  </div>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pagination                                                          */
+/* ------------------------------------------------------------------ */
+
+export type PaginationProps = {
+  current:number;
+  pageSize:number;
+  total:number;
+  /** 页码或每页条数变化时回调。改了每页条数时 page 一律回到 1。 */
+  onChange:(page:number,pageSize:number)=>void;
+  pageSizeOptions?:number[];
+  showTotal?:(total:number)=>ReactNode;
+  className?:string;
+};
+
+/** 页码序列：首尾两页 + 当前页附近，中间折叠成省略号。 */
+function pageWindow(current:number,pages:number):(number|"gap")[] {
+  if (pages<=7) return Array.from({length:pages},(_,index)=>index+1);
+  const wanted=new Set([1,pages,current-1,current,current+1]);
+  const visible=[...wanted].filter((page)=>page>=1&&page<=pages).sort((a,b)=>a-b);
+  const out:(number|"gap")[]=[];
+  visible.forEach((page,index)=>{
+    if (index>0&&page-visible[index-1]>1) out.push("gap");
+    out.push(page);
+  });
+  return out;
+}
+
+/**
+ * 分页器。**只管显示当前页**，取数是调用方的事（服务端分页时 total 由后端给）。
+ */
+export function Pagination({
+  current,pageSize,total,onChange,pageSizeOptions=[10,20,50],showTotal,className,
+}:PaginationProps) {
+  const pages=Math.max(1,Math.ceil(total/Math.max(1,pageSize)));
+  const safeCurrent=Math.min(Math.max(1,current),pages);
+  const go=(page:number)=>onChange(Math.min(Math.max(1,page),pages),pageSize);
+  return <div className={cx("ui-pagination",className)}>
+    {showTotal&&<span className="ui-pagination-total">{showTotal(total)}</span>}
+    <select className="ui-pagination-size" value={pageSize} aria-label="每页条数"
+      onChange={(event)=>onChange(1,Number(event.target.value))}>
+      {pageSizeOptions.map((size)=><option key={size} value={size}>{size} 条/页</option>)}
+    </select>
+    <button type="button" className="ui-pagination-step" onClick={()=>go(safeCurrent-1)}
+      disabled={safeCurrent<=1} aria-label="上一页"><ChevronLeft size={16}/></button>
+    {pageWindow(safeCurrent,pages).map((item,index)=>item==="gap"
+      ? <span key={`gap-${index}`} className="ui-pagination-gap">…</span>
+      : <button key={item} type="button"
+          className={cx("ui-pagination-page",item===safeCurrent&&"is-active")}
+          aria-current={item===safeCurrent?"page":undefined}
+          onClick={()=>go(item)}>{item}</button>)}
+    <button type="button" className="ui-pagination-step" onClick={()=>go(safeCurrent+1)}
+      disabled={safeCurrent>=pages} aria-label="下一页"><ChevronRight size={16}/></button>
   </div>;
 }
 

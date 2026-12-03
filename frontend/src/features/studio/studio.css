@@ -81,6 +81,36 @@
   gap: 6px;
 }
 
+.studio-agent-list::-webkit-scrollbar {
+  height: 6px;
+}
+
+.studio-agent-list::-webkit-scrollbar-button {
+  display: none;
+}
+
+.studio-agent-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-agent-list::-webkit-scrollbar-thumb {
+  border-top: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  background-clip: padding-box;
+}
+
+.studio-agent-list:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .studio-agent-list {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;
+  }
+}
+
 .studio-agent {
   display: flex;
   align-items: center;

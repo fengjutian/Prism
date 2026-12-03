@@ -486,3 +486,16 @@
 .ui-switch-label.is-off{right:9px}
 
 .ui-input:focus-visible,.ui-textarea:focus-visible,.ui-select-trigger:focus-visible{outline:none}
+
+/* ---------------- Pagination ---------------- */
+.ui-pagination{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;padding-top:12px}
+.ui-pagination-total{margin-right:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.ui-pagination-size{height:30px;padding:0 6px;border:1px solid var(--line);border-radius:7px;
+ background:var(--surface);color:var(--ink);font-size:13px;cursor:pointer}
+.ui-pagination-step,.ui-pagination-page{display:inline-flex;align-items:center;justify-content:center;
+ min-width:30px;height:30px;padding:0 8px;border:1px solid transparent;border-radius:7px;
+ background:transparent;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
+.ui-pagination-step:hover:not(:disabled),.ui-pagination-page:hover{background:var(--subtle);color:var(--ink)}
+.ui-pagination-page.is-active{border-color:var(--line);background:var(--surface);color:var(--ink);font-weight:600}
+.ui-pagination-step:disabled{opacity:.4;cursor:not-allowed}
+.ui-pagination-gap{padding:0 2px;color:var(--muted);line-height:30px}

@@ -312,7 +312,8 @@ Authorization: Bearer oak_xxxxxxxx
   `system_prompt` 的上限**不是写死的常量**：取 `settings.system_prompt_limit`，
   也就是 `AGENT_SYSTEM_PROMPT_MAX_CHARS`（默认 48000）与上下文预算派生的较小值。
   超限返回 422。
-- `GET /agents`：Agent 列表（分页）。
+- `GET /agents`：Agent 列表（分页，`offset` / `limit`，响应带 `total`）。
+  「Agent 管理」表格按 10 条/页 走这个接口，不再一次拉全量。
 - `GET /agents/{agent_id}`：Agent 详情。
 - `PATCH /agents/{agent_id}`：更新 Agent。
   未传的字段保持不变；`name`/`system_prompt`/`model` **不可显式传 null**（返回 422），
