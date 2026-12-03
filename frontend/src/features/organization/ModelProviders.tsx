@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
+import {App} from "../../shared/ui/kit";
 import type {LocalModelProvider} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import "./model-providers.css";
@@ -18,12 +19,12 @@ type DefaultModelSource="catalog"|"env"|"unset";
 
 export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const {t}=usePreferences();
+  const {message}=App.useApp();
   const [providers,setProviders]=useState<LocalModelProvider[]>([]);
   const [loading,setLoading]=useState(true);
   const [loadError,setLoadError]=useState<string|null>(null);
   const [loadAttempt,setLoadAttempt]=useState(0);
   const [draft,setDraft]=useState<LocalModelProvider|null>(null);
-  const [draftError,setDraftError]=useState<string|null>(null);
   const [key,setKey]=useState("");
   const [modelText,setModelText]=useState("");
   const [busy,setBusy]=useState(false);
@@ -80,7 +81,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   }
 
   function open(provider:LocalModelProvider,existing=false) {
-    setDraftError(null);
     setDraft(provider);
     setEditing(existing);
     setKey("");
@@ -90,9 +90,8 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
 
   async function save(test=false) {
     if(!draft||busy) return;
-    setDraftError(null);
     if(!editing&&providers.some((provider)=>provider.id===draft.id)) {
-      setDraftError(t("供应商 ID 已存在，请从列表编辑。"));
+      message.error(t("供应商 ID 已存在，请从列表编辑。"));
       return;
     }
     setBusy(true);
@@ -110,7 +109,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         setEditing(true);
         setTested((await api.testModelProvider(saved.id)).models);
       } else setDraft(null);
-    } catch(error) { setDraftError(error instanceof Error?error.message:String(error)); }
+    } catch(error) { message.error(error instanceof Error?error.message:String(error)); }
     finally { setBusy(false); }
   }
 
@@ -177,7 +176,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     {draft&&<Dialog open wide title={draft.name||t("自定义供应商")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{if(!open) closeDraft();}}>
       <form className="ui-dialog-form" onSubmit={(event)=>{event.preventDefault();void save();}}>
-        {draftError&&<div className="model-provider-form-error" role="alert">{draftError}</div>}
         <label>{t("供应商 ID")}
           <Input required pattern="[a-z][a-z0-9-]{0,39}" readOnly={editing} value={draft.id}
             onChange={(event)=>setDraft({...draft,id:event.target.value})}/>

@@ -43,8 +43,11 @@ def test_catalog_requires_admin(client, make_key, upstream):
     assert client.get(PATH, headers={"Authorization": f"Bearer {viewer}"}).status_code == 403
 
 
-@pytest.mark.parametrize(("upstream_status", "expected"), [(401, 502), (200, 502), (None, 504)])
-def test_catalog_errors_are_sanitized(client, upstream, upstream_status, expected):
+@pytest.mark.parametrize(
+    ("upstream_status", "expected", "hint"),
+    [(401, 502, "HTTP 401"), (404, 502, "GET /models"), (200, 502, "兼容的模型目录"), (None, 504, "超时")],
+)
+def test_catalog_errors_are_sanitized(client, upstream, upstream_status, expected, hint):
     def handler(request):
         if upstream_status is None:
             raise httpx.ReadTimeout("private-key", request=request)
@@ -53,4 +56,5 @@ def test_catalog_errors_are_sanitized(client, upstream, upstream_status, expecte
     upstream(handler)
     response = client.get(PATH)
     assert response.status_code == expected
+    assert hint in response.json()["error"]["message"]
     assert "private-key" not in response.text

@@ -35,8 +35,25 @@ async def discover_connection(connection: ModelConnection, transport: httpx.Asyn
         catalog = _ModelCatalog.model_validate_json(response.content)
     except httpx.TimeoutException as exc:
         raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "模型目录请求超时", status_code=504) from exc
-    except (httpx.HTTPError, httpx.InvalidURL, ValidationError) as exc:
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status in (401, 403):
+            message = f"供应商拒绝读取模型目录（HTTP {status}），请检查 API Key、所属站点及权限"
+        elif status in (404, 405):
+            message = f"模型目录接口 GET /models 不可用（HTTP {status}），请检查 API 地址或手动填写模型 ID"
+        else:
+            message = f"供应商模型目录请求失败（HTTP {status}）"
+        raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, message, status_code=502) from exc
+    except ValidationError as exc:
         raise AppError(
-            ErrorCode.MODEL_PROVIDER_ERROR, "无法读取模型目录", status_code=502
+            ErrorCode.MODEL_PROVIDER_ERROR,
+            "供应商未返回兼容的模型目录，请检查 API 地址或手动填写模型 ID",
+            status_code=502,
+        ) from exc
+    except httpx.InvalidURL as exc:
+        raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "模型供应商 API 地址无效", status_code=502) from exc
+    except httpx.HTTPError as exc:
+        raise AppError(
+            ErrorCode.MODEL_PROVIDER_ERROR, "无法连接模型供应商，请检查网络或代理配置", status_code=502
         ) from exc
     return sorted({model_id for entry in catalog.data if (model_id := entry.id.strip())})
