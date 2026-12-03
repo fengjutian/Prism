@@ -97,7 +97,7 @@ export interface WsStreamHandle {
    * 发一条消息。握手未完成时先排队，握手完成后自动发出；
    * 连接已关闭时静默忽略（不抛异常）。
    */
-  send(content:string,mode?:string,attachments?:readonly WsAttachment[]):void;
+  send(content:string,mode?:string,attachments?:readonly WsAttachment[],artifactIds?:readonly string[]):void;
   /** 关闭连接（幂等）。 */
   close():void;
 }
@@ -259,10 +259,11 @@ export function openWsStream(options:WsStreamOptions):WsStreamHandle {
     onError:options.onError,
   },options.createSocket);
   return {
-    send(content,mode,attachments){
+    send(content,mode,attachments,artifactIds){
       const frame:Record<string,unknown>={type:"message",content};
       if(mode) frame.mode=mode;
       if(attachments?.length) frame.attachments=attachments;
+      if(artifactIds?.length) frame.artifact_ids=artifactIds;
       connection.sendFrame(JSON.stringify(frame));
     },
     close(){ connection.close(); },

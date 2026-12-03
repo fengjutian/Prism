@@ -202,7 +202,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       render:(value)=><pre className="run-payload">{JSON.stringify(value)}</pre>},
   ];
 
-  return <div className="workspace-page">
+  return <div className="workspace-page runs-page">
     <Card size="small" title={t("运行记录")}
       extra={<Button onClick={()=>{ setTick((value)=>value+1); void reload(); }}>
         {t("刷新")}

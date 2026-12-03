@@ -11,6 +11,7 @@ import {useUi} from "../../stores/ui";
 import {matchSlashCommand,planSlashCommand,suggestSlashCommands} from "./slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
 import "./composer.css";
+import type {Artifact} from "../../types";
 
 interface Props {
   input:string;
@@ -21,9 +22,12 @@ interface Props {
   setInput:(value:string)=>void;
   send:(files?:readonly File[])=>Promise<boolean>;
   addConversation:()=>Promise<void>;
+  artifacts?:readonly Artifact[];
+  removeArtifact?:(id:string)=>void;
 }
 
-export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation}:Props) {
+export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation,
+  artifacts=[],removeArtifact}:Props) {
   const {t}=usePreferences();
   const navigate=useNavigate();
   const menuId=useId();
@@ -35,11 +39,12 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
   const [files,setFiles]=useState<File[]>([]);
   const [attachmentError,setAttachmentError]=useState("");
   const disabled=busy||creating;
-  const suggestions=menuOpen&&!disabled&&!files.length ? suggestSlashCommands(input) : [];
+  const hasAttachments=files.length>0||artifacts.length>0;
+  const suggestions=menuOpen&&!disabled&&!hasAttachments ? suggestSlashCommands(input) : [];
 
   async function submit(value=input) {
-    if(disabled||(!value.trim()&&!files.length)) return;
-    const command=files.length ? undefined : matchSlashCommand(value);
+    if(disabled||(!value.trim()&&!hasAttachments)) return;
+    const command=hasAttachments ? undefined : matchSlashCommand(value);
     setMenuOpen(false);
     setSelection(null);
     // 服务端命令交给 send() 执行并渲染结果卡片；这里只处理纯前端命令。
@@ -121,6 +126,14 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
         }}/>
     </div>
     {attachmentError&&<p className="no" role="alert">{attachmentError}</p>}
+    {artifacts.length>0&&<ul aria-label={t("产物")}>
+      {artifacts.map(item=><li key={item.id}>
+        {item.path}{" "}
+        <ShadButton type="button" disabled={disabled}
+          aria-label={t("移除附件 {0}",item.path)}
+          onClick={()=>removeArtifact?.(item.id)}>{t("移除")}</ShadButton>
+      </li>)}
+    </ul>}
     <div className="composer-footer">
       <ComposerAttachments files={files} disabled={disabled} supportsImages={supportsImages} onChange={next=>{
       setFiles(next);
@@ -142,7 +155,7 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
         <ShadButton type="button" className="primary composer-send"
           title={t("Enter 发送 · Shift + Enter 换行")}
           aria-label={busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
-          disabled={disabled||(!input.trim()&&!files.length)}
+          disabled={disabled||(!input.trim()&&!hasAttachments)}
           onClick={()=>void submit()}><ArrowUp size={18} strokeWidth={2} aria-hidden="true"/></ShadButton>
     </div>
   </div>;

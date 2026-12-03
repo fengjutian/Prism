@@ -1,4 +1,4 @@
-# IM 渠道网关独立包（oaos-gateway）
+# IM 渠道网关独立包（prism-gateway）
 
 > 状态：**设计稿**（未实现，P0 起按 §7 分期落地）
 > 对标：[octop-gateway](https://github.com/TencentCloud/octop-gateway)（TencentCloud，MIT）——
@@ -17,7 +17,7 @@
 
 为了避免和 `GATEWAY_*`（AI 网关的熔断/路由开关）撞车，本包的**包名**与**环境变量前缀**都和它分开：
 
-- 发行名 `oaos-gateway`，导入名 `oaos_gateway`，CLI `oaos-gateway`；
+- 发行名 `prism-gateway`，导入名 `prism_gateway`，CLI `prism-gateway`；
 - 环境变量前缀 `CHANNEL_GATEWAY_*` / `CHANNEL_MEDIA_*`。
 
 ## 1. 问题
@@ -61,14 +61,14 @@
   ├─ 治理层：租户、去重（DB 唯一约束）、审计、配额、会话绑定、AgentRuntime
   │     只认 InboundMessage / MessageEvent，不知道钉钉和微信的区别
   ▼
-oaos_gateway（独立 pip 包，无 DB、无 FastAPI、无 app.*）
+prism_gateway（独立 pip 包，无 DB、无 FastAPI、无 app.*）
   ├─ ChannelManager：有界队列、worker、超时、限流、切分、广播
   ├─ BaseChannel   ：verify / parse_inbound / send / push / probe
   ├─ MediaBackend  ：附件落盘（接口先留）
   └─ channels/*    ：平台适配器（只依赖 stdlib + httpx + pydantic + defusedxml）
 ```
 
-这条边界的检验方式很土但有效：**`pip install oaos-gateway` 之后，不装 FastAPI、不连数据库，
+这条边界的检验方式很土但有效：**`pip install prism-gateway` 之后，不装 FastAPI、不连数据库，
 也能对着真实平台跑通验签与解析**。
 
 ## 3. 方案
@@ -77,21 +77,21 @@ oaos_gateway（独立 pip 包，无 DB、无 FastAPI、无 app.*）
 
 | 约束 | 检查方式 |
 |---|---|
-| `oaos_gateway` 不得导入 `fastapi` / `sqlalchemy` / `app.*` | `gateway/tests/test_boundary.py` 用 AST 扫全部源码 |
+| `prism_gateway` 不得导入 `fastapi` / `sqlalchemy` / `app.*` | `gateway/tests/test_boundary.py` 用 AST 扫全部源码 |
 | 包内不出现租户语义 | 只有不透明 `ChannelRef`，没有 `tenant_id` 字段 |
 | 包不读环境变量、不读配置文件 | 配置对象全部由宿主构造后注入 |
 | 包不做去重 / 审计 / 配额 | 这些必须留在宿主（多副本时只有数据库说了算） |
 | 顶层依赖只有 `httpx` / `pydantic` / `defusedxml` | `pyproject.toml`；`[server]` extra 才允许 `uvicorn` |
 
-`fastapi` 只在 `oaos_gateway.server`（P2 的独立进程模式）里出现，且是 extra。
+`fastapi` 只在 `prism_gateway.server`（P2 的独立进程模式）里出现，且是 extra。
 
 ### 3.2 目录
 
 ```text
 gateway/                        # 与 sdk/ 平级的独立包，自带 pyproject 与测试
-  pyproject.toml                # name = "oaos-gateway", src layout, setuptools
+  pyproject.toml                # name = "prism-gateway", src layout, setuptools
   README.md                     # 安装 + 最小 echo 示例（照 octop-gateway 的 README 结构）
-  src/oaos_gateway/
+  src/prism_gateway/
     __init__.py                 # 只导出公共契约，不导出适配器实现
     models.py                   # ChannelRef / Subject / ContentPart / InboundMessage
                                 #   / MessageEvent / OutboundContent / ChannelCapabilities
@@ -297,7 +297,7 @@ await manager.dispatch(ref, message)
 **L2 独立进程（P2，按需）**
 
 ```bash
-oaos-gateway serve --listen 0.0.0.0:8090 \
+prism-gateway serve --listen 0.0.0.0:8090 \
   --backend http://backend:8000 \
   --service-key "$CHANNEL_GATEWAY_SERVICE_KEY"
 ```
@@ -360,17 +360,17 @@ L2 独有（P2）：
 
 | 位置 | 改动 |
 |---|---|
-| `gateway/pyproject.toml` | **新增**：`oaos-gateway`，src layout，extras `[server]` / `[dev]` |
-| `gateway/src/oaos_gateway/*` | **新增**：§3.2 的模块 |
+| `gateway/pyproject.toml` | **新增**：`prism-gateway`，src layout，extras `[server]` / `[dev]` |
+| `gateway/src/prism_gateway/*` | **新增**：§3.2 的模块 |
 | `gateway/tests/*` | **新增**：契约、队列、切分、签名向量、边界检查 |
-| `backend/app/services/channels/adapters/*` | **删除**：逻辑迁入 `oaos_gateway.channels.*`（同一 PR，不留双实现） |
-| `backend/app/services/channels/wework.py` | **删除**：AES 解密挪进 `oaos_gateway.signing`（现在这个模块名叫 wework，装的却是通用 AES，名实不符） |
-| `backend/app/services/channels/delivery.py` | **收窄**：只剩平台无关的 HTTP 错误映射，或整体迁入 `oaos_gateway.transports` |
+| `backend/app/services/channels/adapters/*` | **删除**：逻辑迁入 `prism_gateway.channels.*`（同一 PR，不留双实现） |
+| `backend/app/services/channels/wework.py` | **删除**：AES 解密挪进 `prism_gateway.signing`（现在这个模块名叫 wework，装的却是通用 AES，名实不符） |
+| `backend/app/services/channels/delivery.py` | **收窄**：只剩平台无关的 HTTP 错误映射，或整体迁入 `prism_gateway.transports` |
 | `backend/app/services/channels/webhook.py` | **收窄**：路由前置逻辑 + 去重 + 调 `manager`，不再自己 `BackgroundTasks` |
 | `backend/app/services/channels/runtime.py` | **新增**：组装 `ChannelManager`、processor、渠道实例缓存 |
 | `backend/app/services/channels/service.py` | 改：CRUD 用 `registry.channel_kinds()` 出表单元数据 |
 | `backend/app/api/channel_webhook_routes.py` | 改：不再依赖适配器细节 |
-| `backend/requirements.txt` | 加 `oaos-gateway==0.1.0`（与现有 `==` 锁定风格一致） |
+| `backend/requirements.txt` | 加 `prism-gateway==0.1.0`（与现有 `==` 锁定风格一致） |
 | `backend/requirements-dev.txt` | 加 `-e ../gateway` |
 | `backend/tests/test_channel_gateway.py` | 31 个用例**断言不改**，只可能改 import 与 patch 路径 |
 | `.github/workflows/ci.yml` | 加一步：`pip install -e gateway && pytest gateway/tests` |
@@ -381,9 +381,9 @@ L2 独有（P2）：
 
 | 期 | 内容 | 验收（可执行） |
 |---|---|---|
-| **P0** 抽取 | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/test_channel_gateway.py` 31/31 通过且断言未改；`pip install -e gateway` 后 `pytest gateway/tests` 通过；`pip show oaos-gateway` 依赖里没有 fastapi/sqlalchemy |
+| **P0** 抽取 | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/test_channel_gateway.py` 31/31 通过且断言未改；`pip install -e gateway` 后 `pytest gateway/tests` 通过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy |
 | **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | 新增用例覆盖：超长切分按 `max_bytes`、`unsupported_parts` 透出、路径穿越被拒 |
-| **P2** 独立进程 | `oaos-gateway serve` + 内部 API + 服务签名 | compose 起两个容器，真实回调 → 网关 → 后端 → 主动回复闭环；签名错/超时/后端 5xx 三种失败路径都有用例 |
+| **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | compose 起两个容器，真实回调 → 网关 → 后端 → 主动回复闭环；签名错/超时/后端 5xx 三种失败路径都有用例 |
 | **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 飞书真实应用联调通过；`register_channel_kind` 可注册第三方渠道且冲突抛 `ValueError` |
 
 P0 最重要的一条验收是**“31 个用例断言零改动”**——它证明这是搬迁不是重写。
@@ -428,7 +428,7 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 3. **L2 把凭据解密前移到网关进程**。新的攻击面：谁能进这个进程谁就能拿到明文凭据。
    缓解：只在内网、服务签名 ±60s、日志不打印配置、凭据不进 URL。
    **默认不上 L2**，除非确有流量隔离需求。
-4. **包与后端的版本耦合**。backend 固定 `oaos-gateway==0.1.x`；改契约必须同时升 minor
+4. **包与后端的版本耦合**。backend 固定 `prism-gateway==0.1.x`；改契约必须同时升 minor
    并改 backend，否则运行时才炸。CI 里 `pip install -e gateway` 能挡住“忘了升”。
 5. **切分口径不统一**。企微与微信按**字节**、钉钉按字符，一刀切 `max_chars` 会让企微超限。
    所以能力里同时有 `max_chars` 与 `max_bytes`，实现时按平台各算各的。

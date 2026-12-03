@@ -89,7 +89,7 @@ stack rather than adding a second design system:
 | --- | --- | --- |
 | [Base UI](https://base-ui.com/) (`@base-ui/react`) | MIT | Dialog, select, primitives |
 | [Lucide](https://lucide.dev/) (`lucide-react`) | ISC | All interface and navigation icons |
-| [ChatScope](https://chatscope.io/) | MIT | Message input |
+| [ChatScope](https://chatscope.io/) | MIT | Message input, message bubbles |
 | [Monaco Editor](https://microsoft.github.io/monaco-editor/) | MIT | Workflow JSON editor |
 | [Tauri](https://tauri.app/) | MIT / Apache-2.0 | Native shell |
 

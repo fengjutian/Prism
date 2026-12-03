@@ -3,9 +3,14 @@
 import asyncio
 import base64
 import binascii
+import json
 from dataclasses import dataclass
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.errors import AppError, ErrorCode
+from app.models.entities import Run, ToolArtifact
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
 from app.services.binary_guard import assert_text_readable
 from app.services.knowledge_base.parsing import extract_text
@@ -32,10 +37,34 @@ def _image_type(data: bytes) -> str | None:
     return None
 
 
-async def prepare_message_content(payload: MessageCreate) -> PreparedMessage:
-    if not payload.attachments:
-        return PreparedMessage(payload.content)
-    return await asyncio.to_thread(_extract_message_content, payload)
+async def prepare_message_content(
+    payload: MessageCreate, *, db: Session | None = None, conversation_id: str | None = None,
+) -> PreparedMessage:
+    references = []
+    if payload.artifact_ids:
+        assert db is not None and conversation_id is not None
+        ids = list(dict.fromkeys(payload.artifact_ids))
+        artifacts = {item.id: item for item in db.scalars(
+            select(ToolArtifact).join(
+                Run, (Run.id == ToolArtifact.run_id) & (Run.tenant_id == ToolArtifact.tenant_id)
+            ).where(Run.conversation_id == conversation_id, ToolArtifact.id.in_(ids))
+        )}
+        if len(artifacts) != len(ids):
+            raise AppError(ErrorCode.ARTIFACT_NOT_FOUND, "会话产物不存在", status_code=404)
+        references = [{"artifact_id": item_id, "path": artifacts[item_id].path} for item_id in ids]
+    prepared = (
+        await asyncio.to_thread(_extract_message_content, payload)
+        if payload.attachments else PreparedMessage(payload.content)
+    )
+    if not references:
+        return prepared
+    content = (
+        f"{prepared.content}\n\nSelected conversation artifacts (use artifact_id in "
+        f"the matching executor tool input when needed):\n{json.dumps(references, ensure_ascii=False)}"
+    ).lstrip()
+    if len(content) > MESSAGE_MAX_CHARS:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "消息与附件合计超过 30,000 字符", status_code=422)
+    return PreparedMessage(content, prepared.image_urls)
 
 
 def _extract_message_content(payload: MessageCreate) -> PreparedMessage:

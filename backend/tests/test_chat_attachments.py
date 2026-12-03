@@ -6,6 +6,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
+from app.db.session import SessionLocal
+from app.models.entities import Conversation, Run, ToolArtifact
 from app.services import agent_runtime
 from app.services.model_providers.model_gateway import OpenAICompatibleProvider
 
@@ -13,6 +15,29 @@ PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF
 
 def _attachment(name, content):
     return {"filename": name, "data_base64": base64.b64encode(content).decode("ascii")}
+
+
+@pytest.mark.parametrize("suffix", ["", "/stream"])
+def test_chat_artifacts_are_validated_against_conversation(client, conversation, suffix):
+    conversation_id = conversation["id"]
+    with SessionLocal() as db:
+        tenant_id = db.get(Conversation, conversation_id).tenant_id
+        for label, source in [("selected", conversation_id), ("other", "another-conversation")]:
+            run_id = f"run_{label}"
+            db.add(Run(id=run_id, tenant_id=tenant_id, conversation_id=source))
+            db.add(ToolArtifact(
+                id=label, tenant_id=tenant_id, invocation_id=label, run_id=run_id,
+                tool_name="office.exec", path="report.txt", size_bytes=0, sha256="0" * 64,
+            ))
+        db.commit()
+    path = f"/api/v1/conversations/{conversation_id}/messages"
+    rejected = client.post(path + suffix, json={"content": "", "artifact_ids": ["other"]})
+    assert rejected.status_code == 404, rejected.text
+    accepted = client.post(path + suffix, json={"content": "", "artifact_ids": ["selected"]})
+    assert accepted.status_code in (200, 201), accepted.text
+    messages = client.get(path).json()["items"]
+    assert len(messages) == 2
+    assert '{"artifact_id": "selected", "path": "report.txt"}' in messages[0]["content"]
 
 
 @pytest.mark.parametrize("suffix", ["", "/stream"])

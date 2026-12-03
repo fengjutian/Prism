@@ -62,6 +62,7 @@ export interface WsSendOptions{
   token:string;
   handlers:StreamHandlers;
   files?:readonly File[];
+  artifactIds?:readonly string[];
   mode?:string;
   /** 注入点（测试用）：覆盖 API 基地址 / 页面 origin / WebSocket 工厂。 */
   base?:string;
@@ -96,7 +97,7 @@ export async function sendMessageOverWs(options:WsSendOptions):Promise<void>{
    base:options.base,
    origin:options.origin,
    createSocket:options.createSocket,
-   onOpen:()=>{ handle?.send(options.content,options.mode,attachments); },
+   onOpen:()=>{ handle?.send(options.content,options.mode,attachments,options.artifactIds); },
    onEvent:(event)=>{
     dispatchWsEvent(event,options.handlers);
     const type=String(event.type??"");

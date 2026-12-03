@@ -55,3 +55,4 @@ certs/
 
 .tmp-edge-profile-runs/*
 .tmp-edge-profile-eval/*
+.tmp-edge-profile-measure/*

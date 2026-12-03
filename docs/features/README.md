@@ -28,7 +28,7 @@
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](server-i18n.md) | 本次改动 |
 | 版本信息与更新可用性检查（不做自更新） | ✅ 已实现（更新检查默认关闭） | [version-and-update-check.md](version-and-update-check.md) | 本次改动 |
 | 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ 已实现（前端未做） | [persona-runtime-switch.md](persona-runtime-switch.md) | 本次改动 |
-| 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（后端部分；前端仍读硬编码清单） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
+| 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（前端预设改读接口，能力可界面编辑） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | 工具目录 catalog（把工具按场景打包） | ✅ 已实现（默认关闭；前端不做） | [tool-catalog.md](tool-catalog.md) | 本次改动 |
 | 首启向导与 TLS（出厂不再带默认口令） | ✅ 已实现（前端向导不做） | [first-run-setup.md](first-run-setup.md) | 本次改动 |
@@ -39,7 +39,7 @@
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |
-| IM 渠道网关独立包 `oaos-gateway` | 🟡 设计稿（未实现；P0 起抽取） | [im-gateway-package.md](im-gateway-package.md) | 本次改动 |
+| IM 渠道网关独立包 `prism-gateway` | 🟡 设计稿（未实现；P0 起抽取） | [im-gateway-package.md](im-gateway-package.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（含市场与 UI 渲染宿主） | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |
@@ -67,6 +67,7 @@
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](workspace-search.md) | `4669682` |
 | 产物内容检索 + 全文索引 | ✅ 已实现（产物落盘时建索引；子串召回 + FTS5 召回并存） | [artifact-search.md](artifact-search.md) | 本次改动 |
 | 聊天附件 | ✅ 已实现 | [chat-attachments.md](chat-attachments.md) | `94d7d09` |
+| 对话消息区（ChatScope 气泡 + Markdown 渲染 + 头像/时间/生成中状态） | ✅ 已实现 | [chat-messages.md](chat-messages.md) | 本次改动 |
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](office-knowledge-import.md) | `48c7bdf` |
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](office-documents-skill.md) | 本次改动 |
@@ -80,7 +81,7 @@
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
-| 提供商预设 + Anthropic 适配 + 目录库能力存储 | ✅ 后端已实现（前端仍读本地硬编码清单） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
+| 提供商预设 + Anthropic 适配 + 目录库能力存储 | ✅ 已实现（含前端能力编辑区） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 后端已实现（默认关；不做前端） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](ai-gateway.md) | 见文档 §7 |
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](abac.md) | 本次改动 |
@@ -95,7 +96,7 @@
 | 专家市场发布（JSON 包 / 签名 / 安装卸载） | ✅ 已实现（租户内市场） | [expert-market.md](expert-market.md) | 本次改动 |
 | 受控命令控制台（白名单 / 独立容器 / 非状态化） | 🚧 受控版（不是任意 shell / REPL） | [terminal.md](terminal.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 绑定 | ✅ 已实现（默认关；LDAP 需可选依赖 ldap3） | [oauth-ldap.md](oauth-ldap.md) | 本次改动 |
-| WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验） | [ws-gateway.md](ws-gateway.md) | 本次改动 |
+| WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验；前端已接入，SSE 仍是主通道） | [ws-gateway.md](ws-gateway.md) | 本次改动 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |
 | 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](binary-guard.md) | 见文档 §6 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |

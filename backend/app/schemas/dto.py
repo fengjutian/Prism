@@ -562,12 +562,13 @@ class MessageAttachment(BaseModel):
 class MessageCreate(BaseModel):
     content: str = Field(max_length=MESSAGE_MAX_CHARS)
     attachments: list[MessageAttachment] = Field(default_factory=list, max_length=CHAT_ATTACHMENT_MAX_FILES)
+    artifact_ids: list[str] = Field(default_factory=list, max_length=5)
     # 本轮的临时模式覆盖，不改变会话上的粘性设置
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
 
     @model_validator(mode="after")
     def require_content_or_attachments(self):
-        if not self.content and not self.attachments:
+        if not self.content and not self.attachments and not self.artifact_ids:
             raise ValueError("Content or attachments are required")
         return self
 

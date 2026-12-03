@@ -899,13 +899,14 @@ export function encodeAttachment(file:File):Promise<{filename:string;data_base64
 
 export async function sendMessageStream(
  conversationId:string,content:string,handlers:StreamHandlers,files:readonly File[]=[],
+ artifactIds?:readonly string[],
 ):Promise<void>{
  const key = tokenStore.get();
  const attachments=files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
  const res = await fetch(`${getApiBase()}/conversations/${conversationId}/messages/stream`,authedInit({
   method:"POST",
   headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({content,attachments}),
+  body:JSON.stringify({content,attachments,artifact_ids:artifactIds}),
  },key));
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(!res.body) throw new ApiError("当前环境不支持流式响应",0);

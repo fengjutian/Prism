@@ -423,7 +423,7 @@ async def send_message(
         abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
     enforce_run_quota(db, principal.key_id)
-    prepared = await prepare_message_content(payload)
+    prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
     if prepared.image_urls:
         require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
@@ -491,7 +491,7 @@ async def stream_message(
     """
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     enforce_run_quota(db, principal.key_id)
-    prepared = await prepare_message_content(payload)
+    prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
     if prepared.image_urls:
         require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 

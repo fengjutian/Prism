@@ -8,6 +8,9 @@
 .chat-message-list .cs-message {
   margin: 0;
   align-self: flex-start;
+  /* 不允许被压扁：消息区是纵向 flex 容器，内容高的气泡必须按内容撑开，
+     否则外层盒子会比内容矮，内容溢出到盒子外面。 */
+  flex: none;
   width: auto;
   max-width: min(88%, 78ch);
   gap: 0;
@@ -80,6 +83,8 @@
   background: none;
   font-size: 11px;
   color: var(--muted);
+  /* kit 默认 space-between，会把时间推到气泡最右边；这里让时间紧跟名字。 */
+  justify-content: flex-start;
 }
 .chat-message-list .cs-message__sender-name {
   display: block !important;

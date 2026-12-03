@@ -335,7 +335,7 @@ export const english = new Map<string,string>([
   ["大小","Size"],
   ["生成时间","Created at"],
   ["产物 ID","Artifact ID"],
-  ["引用到消息","Reference in message"],
+  ["添加为输入","Add as input"],
   ["操作","Actions"],
   ["下载","Download"],
   ["预览","Preview"],

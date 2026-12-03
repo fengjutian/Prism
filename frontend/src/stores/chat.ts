@@ -50,6 +50,7 @@ export function resetWsTransportCache(): void {
 }
 
 interface SendOptions {
+  artifactIds?:readonly string[];
   onApprovalRequired?: (tool: string) => void;
 }
 
@@ -237,8 +238,9 @@ export const useChat = create<ChatState>((set, get) => ({
     const state = get();
     const text = state.input.trim();
     const conversation = state.conversation;
-    if (!conversation || (!text && !files.length) || state.busy) return false;
-    const command = files.length ? undefined : matchSlashCommand(text);
+    const artifactIds=options?.artifactIds;
+    if (!conversation || (!text && !files.length && !artifactIds?.length) || state.busy) return false;
+    const command = files.length || artifactIds?.length ? undefined : matchSlashCommand(text);
     // 服务端命令不回模型：执行一次命令，把结果作为卡片挂到会话里。
     if (command?.action === "server") {
       set({input: ""});
@@ -295,10 +297,10 @@ export const useChat = create<ChatState>((set, get) => ({
       // 且前端手里有 token（cookie 会话模式下故意不存 token）才用。
       if (await wsTransportAvailable()) {
         await sendMessageOverWs({
-          conversationId, content: text, token: tokenStore.get(), handlers, files,
+          conversationId, content: text, token: tokenStore.get(), handlers, files, artifactIds,
         });
       } else {
-        await sendMessageStream(conversationId, text, handlers, files);
+        await sendMessageStream(conversationId, text, handlers, files, artifactIds);
       }
       return !failed;
     } catch (error) {

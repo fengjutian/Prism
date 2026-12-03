@@ -256,6 +256,7 @@ async def ws_stream(
                         {
                             "content": frame.get("content", ""),
                             "attachments": frame.get("attachments") or [],
+                            "artifact_ids": frame.get("artifact_ids", []),
                             "mode": frame.get("mode"),
                         }
                     )
@@ -280,7 +281,7 @@ async def ws_stream(
                     continue
 
                 try:
-                    prepared = await prepare_message_content(payload)
+                    prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
                     if prepared.image_urls and conversation.agent_id:
                         agent = db.get(Agent, conversation.agent_id)
                         if agent is not None:

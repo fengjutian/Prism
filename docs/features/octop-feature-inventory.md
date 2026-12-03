@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 244 |
-| 后端代码行 | ~125,000 | 56,734 |
-| API 路由模块 | 55 | 56 个文件、55 个 router、276 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 115 个 ts/tsx、18,501 行、23 个视图 |
+| 后端 Python 文件 | 657 | 256 |
+| 后端代码行 | ~125,000 | 59,194 |
+| API 路由模块 | 55 | 60 个文件、59 个 router、294 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 135 个 ts/tsx、22,527 行、25 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 135 个测试文件、1917 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 141 个测试文件、2019 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 2.2 倍（≈125,000 行 vs 56,734 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 2.1 倍（≈125,000 行 vs 59,194 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -71,7 +71,7 @@
 |---|---|---|
 | 多轮会话、消息持久化 | `infra/history`（17 文件）、`api/routers/agents` | ✅ |
 | 会话模式 Ask / Plan / Craft | `infra/agents/conversation_mode.py` | ✅（见 [conversation-modes.md](conversation-modes.md)） |
-| 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | 🟡 只有 `runs` / `run_events` |
+| 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | ✅ [会话历史版本化](conversation-versions.md)：自动存版 / 手动存版 / 按快照恢复（默认保留 20 版） |
 | 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](conversation-fork.md)） |
 | 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 已有[按字符的请求分项与运行页视图](context-breakdown.md)；系统注入合并计数，未接入 token 占用 |
 | 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](context-summary.md)） |
@@ -140,19 +140,19 @@
 |---|---|---|
 | 多提供商适配 | `infra/agents/providers`（14 文件） | ✅ 多上游路由 + 失败兜底 + 熔断（见 [ai-gateway.md](ai-gateway.md)） |
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ✅ [OpenAI-compatible 目录探测](model-discovery.md) + 内置提供商预设清单与 Anthropic 适配器（见 [model-provider-presets.md](model-provider-presets.md)） |
-| 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | 🟡 已支持 [模型能力配置与三个推理适配器](model-reasoning.md) + 能力可存进目录库（见 [model-provider-presets.md](model-provider-presets.md)）；**界面调整未做**，也不做自动探测 |
+| 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ✅ 已支持 [模型能力配置与三个推理适配器](model-reasoning.md) + 能力可存进目录库并**可在界面上编辑**（见 [model-provider-presets.md](model-provider-presets.md)）；不做自动探测 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
-| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用已实现（见 [local-model-ollama.md](local-model-ollama.md)）；ONNX 推理与模型下载管理未做 |
+| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用与下载管理已实现（见 [local-model-ollama.md](local-model-ollama.md) / [ollama-model-management.md](ollama-model-management.md)）；**[ONNX 嵌入接入层已做](onnx-embedding-backend.md)**，但真实推理需部署方自带 ≥90MB 模型文件（不进仓库），模型目录管理未做 |
 | Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | ✅ 调用（NDJSON + 工具调用）+ 模型下载/目录管理（见 [ollama-model-management.md](ollama-model-management.md)） |
 
 ## 8. 网关与多渠道
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE；**上游路由**已做（见 [ai-gateway.md](ai-gateway.md)），没有 WS |
+| 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | ✅ HTTP + SSE + **[WS 网关](ws-gateway.md)**（默认关闭；含 Origin 校验与前端接入，SSE 仍是主通道）+ **上游路由**（见 [ai-gateway.md](ai-gateway.md)） |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | ✅ 钉钉 / 企业微信 / 微信公众号文本接入（见 [multi-channel-gateway.md](multi-channel-gateway.md)）；个人微信与富媒体不做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
-| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；**服务端命令目录已做**（9 条只读命令，`GET /slash/commands` + 服务端执行，见 [slash-commands.md](slash-commands.md)）；未做的是多渠道分发与结果卡片接入新界面 |
+| 斜杠命令 | `gateway/slash`、`api/routers/slash` | ✅ [聊天页支持 /help 和 /new](chat-slash-commands.md) + **服务端命令目录**（9 条只读命令，`GET /slash/commands` + 服务端执行）+ **多渠道分发与结果卡片**（见 [slash-commands.md](slash-commands.md)） |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
 
 ## 9. 连接器与实例互联
@@ -166,10 +166,10 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| OIDC / OAuth / LDAP 登录 | `api/routers/auth_oidc`、`auth_oauth`、`auth_ldap`、`infra/auth`（26 文件） | 🟡 只有 OIDC（API Key + JWT） |
-| 用户管理 / 角色 / 邀请 | `api/routers/users`、`user_roles`、`invites`、`infra/users` | 🟡 只有租户成员（subject→role） |
-| 首启设置向导 / 密码文件 / TLS | `infra/setup`（15 文件）、`api/routers/setup`、`tls` | 🟡 只有 bootstrap admin key |
-| SSO Cookie 会话 | `api/common/sso_cookie.py` | ❌ |
+| OIDC / OAuth / LDAP 登录 | `api/routers/auth_oidc`、`auth_oauth`、`auth_ldap`、`infra/auth`（26 文件） | ✅ OIDC + **[OAuth 授权码与 LDAP 绑定](oauth-ldap.md)**（默认关） |
+| 用户管理 / 角色 / 邀请 | `api/routers/users`、`user_roles`、`invites`、`infra/users` | ✅ 租户成员 + 用户账号 + **邀请与角色管理**（见 [membership-invitations.md](membership-invitations.md)） |
+| 首启设置向导 / 密码文件 / TLS | `infra/setup`（15 文件）、`api/routers/setup`、`tls` | 🟡 **[首启向导与 TLS 已做](first-run-setup.md)**（免认证初始化端点 + 反代 TLS）；**密码文件未做** |
+| SSO Cookie 会话 | `api/common/sso_cookie.py` | ✅ **[Cookie 会话 + CSRF 双提交](cookie-session.md)**（默认关；cookie 与 CSRF 同一开关） |
 
 ## 11. 运维与可观测
 
@@ -180,7 +180,7 @@
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ✅ 已支持 [组织页手动导出与合并恢复](backup.md)；**自动调度 + 远端镜像已落地**（系统级 cron 循环 + 保留份数 + WebDAV 远端 StorageBackend + 失败可见，默认关闭，见 [backup-schedule.md](backup-schedule.md)） |
 | 自更新 | `api/routers/update`、`update_store` | ✅ **版本信息 + 更新可用性检查**（不做「下载并替换二进制」——docker 形态下更新是拉新镜像，见 [version-and-update-check.md](version-and-update-check.md)） |
 | 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + **WebDAV 远端实现** + 可插拔注册（行为与抽象化前逐字节一致），见 [storage-backends.md](storage-backends.md) |
-| 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
+| 环境变量管理 | `api/routers/envs` | ✅ **[运行时配置管理](runtime-settings.md)**：租户级覆盖 + 加密落库 + 热生效（显式环境变量仍是最终控制权） |
 
 ## 12. 端与多模态
 
@@ -221,9 +221,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 52 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n** 等 |
-| 🟡 部分 | 14 | 线程版本化历史、WS 网关、斜杠命令多渠道分发、OAuth / LDAP 登录、用户邀请与角色、首启向导与 TLS、ONNX 推理、交互式终端、模型能力界面 等 |
-| ❌ 没有 | 14 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
+| ✅ 已有 | 60 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配** 等 |
+| 🟡 部分 | 7 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、交互式终端、文件上传与原文件管理、平台化杂项里的部分项 等 |
+| ❌ 没有 | 13 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 > 三行（✅ / 🟡 / ❌）必须齐全——缺一行会让 `--strict` 的合计比对直接跳过，

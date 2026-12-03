@@ -8,7 +8,7 @@ import type {Artifact,ArtifactPreview,Page} from "../../types";
 const pageSize=20;
 
 export function ChatArtifacts({conversationId,busy,onReference}:{
-  conversationId:string;busy:boolean;onReference:(reference:string)=>void;
+  conversationId:string;busy:boolean;onReference:(artifact:Artifact)=>void;
 }) {
   const {t}=usePreferences();
   const [open,setOpen]=useState(false);
@@ -57,9 +57,9 @@ export function ChatArtifacts({conversationId,busy,onReference}:{
               <Button size="small" onClick={()=>void downloadArtifact(item.id,filename)
                 .catch(error=>useUi.getState().handle(error))}>{t("下载")}</Button>
               <Button size="small" disabled={busy} onClick={()=>{
-                onReference(`${t("产物 ID")} (${item.path}): ${item.id}`);
+                onReference(item);
                 setOpen(false);
-              }}>{t("引用到消息")}</Button>
+              }}>{t("添加为输入")}</Button>
             </Space>
           </li>;
         })}</ul>}

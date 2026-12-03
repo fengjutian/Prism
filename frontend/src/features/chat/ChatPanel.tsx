@@ -7,7 +7,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
-import type {Agent,Conversation,Message} from "../../types";
+import type {Agent,Artifact,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
 import {ChatArtifacts} from "./ChatArtifacts";
 import {ChatMessages} from "./ChatMessages";
@@ -39,7 +39,7 @@ interface ChatPanelProps {
   forkCurrent:()=>void;
   changeMode:(mode:"ask"|"plan"|"craft")=>void;
   setInput:(value:string)=>void;
-  send:(files?:readonly File[])=>Promise<boolean>;
+  send:(files?:readonly File[],artifactIds?:readonly string[])=>Promise<boolean>;
 }
 
 /** 对话工作区：会话列表 + 消息区 + 输入框。 */
@@ -56,6 +56,9 @@ export function ChatPanel({
   const messagesFailed=useChat((state)=>state.messagesFailed);
   const [sessionsCollapsed,setSessionsCollapsed]=useState(false);
   const [historyOpen,setHistoryOpen]=useState(false);
+  const [selection,setSelection]=useState<{conversationId:string;items:Artifact[]}|null>(null);
+  const selected=selection?.conversationId===conversation?.id ? selection?.items ?? [] : [];
+  useEffect(()=>{setSelection(null);},[conversation?.id]);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
   const slashResults=useChat((state)=>state.slashResults);
@@ -119,9 +122,10 @@ export function ChatPanel({
               <small>{activeAgent?.name} · {activeAgent?.model}</small></div>
             <div className="chat-actions">
               <ChatArtifacts key={conversation.id} conversationId={conversation.id}
-                busy={busy||preparing} onReference={(reference)=>setInput(
-                  input.trimEnd() ? `${input.trimEnd()}\n${reference}` : reference
-                )}/>
+                busy={busy||preparing||selected.length>=5} onReference={(artifact)=>{
+                  if(!selected.some(item=>item.id===artifact.id))
+                    setSelection({conversationId:conversation.id,items:[...selected,artifact]});
+                }}/>
               <Button size="small" icon={<History size={15}/>}
                 onClick={()=>setHistoryOpen(true)} title={t("查看会话历史版本")}>
                 {t("历史")}
@@ -170,7 +174,14 @@ export function ChatPanel({
           <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
             mode={mode} changeMode={changeMode}
             supportsImages={activeAgent?.supports_image_input===true}
-            send={send} addConversation={addConversation}/>
+            artifacts={selected} removeArtifact={(id)=>setSelection({
+              conversationId:conversation.id,items:selected.filter(item=>item.id!==id),
+            })}
+            send={async files=>{
+              const sent=await send(files,selected.length ? selected.map(item=>item.id) : undefined);
+              if(sent) setSelection(current=>current?.conversationId===conversation.id ? null : current);
+              return sent;
+            }} addConversation={addConversation}/>
         </>}
     </section>
   </div>;

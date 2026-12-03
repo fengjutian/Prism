@@ -59,7 +59,7 @@ export function ChatPage() {
       finally { starting.current=false; setPreparing(false); }
     }}
     setInput={setInput}
-    send={async (files)=>{
+    send={async (files,artifactIds)=>{
       if(starting.current || !activeAgent) return false;
       try {
         if(!useChat.getState().conversation) {
@@ -71,7 +71,7 @@ export function ChatPage() {
           useChat.getState().conversation?.agent_id!==activeAgent.id) return false;
         const target=useChat.getState().conversation;
         setApproval(null);
-        return await send(files,{onApprovalRequired:(tool)=>{
+        return await send(files,{artifactIds,onApprovalRequired:(tool)=>{
           if(target) setApproval({conversationId:target.id,tool});
         }});
       } finally {
