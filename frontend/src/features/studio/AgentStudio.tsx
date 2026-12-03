@@ -5,6 +5,7 @@ import {
   Space, Spin, Switch, Tag, Typography,
 } from "../../shared/ui/kit";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
+import {DiceAvatar} from "../../shared/ui/DiceAvatar";
 import {api, sendMessageStream} from "../../api";
 import type {Agent, AgentRelease, AgentTool, AgentVersion, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -33,6 +34,25 @@ type SectionKey = typeof SECTIONS[number]["key"];
 
 const AgentCompositionGraph=lazy(()=>import("./AgentCompositionGraph")
   .then((module)=>({default:module.AgentCompositionGraph})));
+
+const AVATAR_PRESETS=Array.from({length:12},(_,index)=>`agent-avatar-preset-${index+1}`);
+
+async function presetAvatarFile(seed:string):Promise<File> {
+  const {diceAvatarDataUri}=await import("../../shared/ui/diceAvatarCore");
+  const size=128;
+  const image=new Image();
+  image.src=diceAvatarDataUri(seed,"agent",size);
+  await image.decode();
+  const canvas=document.createElement("canvas");
+  canvas.width=size;
+  canvas.height=size;
+  const context=canvas.getContext("2d");
+  if(!context) throw new Error("Could not render avatar");
+  context.drawImage(image,0,0,size,size);
+  const blob=await new Promise<Blob|null>((resolve)=>canvas.toBlob(resolve,"image/png"));
+  if(!blob) throw new Error("Could not encode avatar");
+  return new File([blob],"agent-avatar.png",{type:"image/png"});
+}
 const WorkflowsPanel=lazy(()=>import("../workflows/WorkflowsPanel")
   .then((module)=>({default:module.WorkflowsPanel})));
 
@@ -177,6 +197,7 @@ export function AgentStudio() {
   const [newName,setNewName]=useState<string|null>(null);
   const [creating,setCreating]=useState(false);
   const [avatarBusy,setAvatarBusy]=useState(false);
+  const [avatarPickerAgentId,setAvatarPickerAgentId]=useState<string|null>(null);
   const avatarInput=useRef<HTMLInputElement|null>(null);
 
   const [skills,setSkills]=useState<Skill[]>([]);
@@ -364,12 +385,13 @@ export function AgentStudio() {
   }
 
   /** 头像走独立接口（multipart），和配置保存无关；成功后直接写回 workspace。 */
-  async function uploadAvatar(file:File) {
-    if(!selected) return;
+  async function uploadAvatar(file:File|(()=>Promise<File>)) {
+    if(!selected||!canWrite||avatarBusy) return;
     setAvatarBusy(true);
     try {
-      const saved=await api.uploadAgentAvatar(selected.id,file);
+      const saved=await api.uploadAgentAvatar(selected.id,typeof file==="function"?await file():file);
       upsert(saved);
+      setAvatarPickerAgentId(null);
       message.success(t("头像已更新。"));
     } catch(error) {
       handleError(error);
@@ -749,9 +771,26 @@ export function AgentStudio() {
                 }}/>
               <Button disabled={!canWrite||avatarBusy} loading={avatarBusy}
                 onClick={()=>avatarInput.current?.click()}>{t("上传头像")}</Button>
+              <Button disabled={!selected||!canWrite||avatarBusy}
+                aria-expanded={Boolean(selected&&avatarPickerAgentId===selected.id)}
+                onClick={()=>setAvatarPickerAgentId(avatarPickerAgentId===selected?.id?null:selected?.id ?? null)}>
+                {t("选择内置头像")}
+              </Button>
               {selected?.avatar_sha256&&<Button danger disabled={!canWrite||avatarBusy}
                 onClick={()=>void removeAvatar()}>{t("移除")}</Button>}
             </div>
+            {selected&&avatarPickerAgentId===selected.id&&<div className="studio-avatar-presets"
+              role="group" aria-label={t("选择内置头像")}>
+              <small className="muted">{t("点击头像立即应用。")}</small>
+              <div className="studio-avatar-options">
+                {AVATAR_PRESETS.map((seed,index)=><Button key={seed} type="text"
+                  className="studio-avatar-option" disabled={!canWrite||avatarBusy}
+                  aria-label={t("内置头像 {0}",index+1)}
+                  onClick={()=>void uploadAvatar(()=>presetAvatarFile(seed))}>
+                  <DiceAvatar seed={seed} size={44} shape="square"/>
+                </Button>)}
+              </div>
+            </div>}
           </Field>
           <Field label={t("名称")}>
             <Input maxLength={120} value={draft.name} disabled={!canWrite}

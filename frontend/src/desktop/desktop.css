@@ -299,9 +299,21 @@ body {
 
 .titlebar .titlebar-account {
   flex: none;
+  height: 27px;
+  padding: 0 7px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.titlebar .titlebar-account > span {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 6px;
+}
+
+.titlebar-account .ui-avatar,
+.titlebar-account svg {
+  flex: none;
 }
 
 .titlebar-account-copy {
@@ -326,7 +338,7 @@ body {
 .titlebar-account-copy small {
   margin-top: 1px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 9px;
   text-transform: uppercase;
   letter-spacing: .05em;
 }

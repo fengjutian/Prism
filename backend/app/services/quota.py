@@ -115,10 +115,20 @@ class EffectiveQuota:
     source: str
 
 
-def estimate_tokens(messages: list[dict[str, Any]]) -> int:
-    """按字符数预估这次请求的 token 消耗（含输出上界）。
+def estimate_tokens_from_chars(chars: int) -> int:
+    """把字符数折算成 token（纯输入侧口径）。
 
-    这是**准入门槛**，不是计费依据：中文偏乐观、代码偏保守都不影响结算。
+    与 `estimate_input_tokens` 同一系数，只是直接吃字符数——
+    上下文占用分解按分项量字符，用它折算成 token。
+    """
+    return math.ceil(max(0, chars) / CHARS_PER_TOKEN)
+
+
+def estimate_input_tokens(messages: list[dict[str, Any]]) -> int:
+    """按字符数预估这次请求的**输入** token（不含输出上界）。
+
+    这是**上下文占用**口径：只看这次请求带进去的内容。
+    输出上界不归它管——那是 `estimate_tokens` 的事。
     """
     chars = 0
     for message in messages:
@@ -132,7 +142,15 @@ def estimate_tokens(messages: list[dict[str, Any]]) -> int:
                     text = part.get("text")
                     if isinstance(text, str):
                         chars += len(text)
-    return math.ceil(chars / CHARS_PER_TOKEN) + max(0, settings.model_max_output_tokens)
+    return estimate_tokens_from_chars(chars)
+
+
+def estimate_tokens(messages: list[dict[str, Any]]) -> int:
+    """按字符数预估这次请求的 token 消耗（含输出上界）。
+
+    这是**准入门槛**，不是计费依据：中文偏乐观、代码偏保守都不影响结算。
+    """
+    return estimate_input_tokens(messages) + max(0, settings.model_max_output_tokens)
 
 
 def window_bounds(kind: str, now: datetime | None = None) -> tuple[datetime, datetime]:

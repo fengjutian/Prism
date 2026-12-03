@@ -261,6 +261,22 @@
 
 /* ---- 身份：头像、欢迎语与快捷提示 ---- */
 
+.studio-avatar-presets {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.studio-avatar-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio-avatar-options .studio-avatar-option {
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+}
+
 .studio-avatar-row {
   display: flex;
   align-items: center;

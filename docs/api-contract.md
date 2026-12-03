@@ -1058,6 +1058,48 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 
 详见 [docs/features/preferences.md](features/preferences.md)。
 
+## 运行时配置管理
+
+租户级的**行为参数**覆盖：运维可为每个租户单独调整上下文预算、工具轮次、
+输出 token 上界这类参数，改完**立即生效**（不必重启、不必改 `.env`）。
+
+取值优先级：**显式环境变量 > 租户级覆盖 > `Settings` 默认值** ——
+环境变量是运维的最终控制权，界面改的值压不过它。
+
+- `GET /runtime-settings`：列出当前租户已设置的覆盖项。`read` 权限。
+  响应 `[{ "key", "value_type", "has_value", "source", "updated_at" }]`——
+  **不含值**（值是加密落库的凭据级数据）。
+- `GET /runtime-settings/effective`：白名单键的**当前生效值**。
+  `read` 权限。白名单只含行为参数、不含任何凭据。
+- `GET /runtime-settings/{key}`：单个键的覆盖项。`read` 权限。跨租户 404。
+- `PUT /runtime-settings/{key}`：写入/更新一个覆盖项。`write:policy` 权限。
+  body `{ "value": <值> }`；键不在白名单返回 422。
+- `DELETE /runtime-settings/{key}`：删一个覆盖项（幂等，回落到默认值）。`write:policy` 权限。
+
+写入**先审计后执行**，审计只记键名不记值；被拒的写入也留审计（`decision="deny"`）。
+默认关闭（`RUNTIME_SETTINGS_ENABLED=false`）时端点返回 404。
+
+详见 [docs/features/runtime-settings.md](features/runtime-settings.md)。
+
+## 备份自动调度
+
+备份的**落盘与定时**侧：把当前租户的数据写到存储后端（本地目录或远端 WebDAV），
+并按 cron 表达式自动跑。既有的 `/backup/export`（JSON 进响应体）与
+`/backup/import`（合并恢复）语义不变。
+
+- `POST /backup/snapshot`：立刻备份一次并落盘到存储后端。`write:agents` 权限。
+  返回一次执行记录 `{ "id", "status", "storage_key", "size_bytes", "error" }`。
+- `GET /backup/runs`：当前租户的备份执行记录。`read` 权限。
+- `GET /backup/runs/{run_id}`：单次执行记录。`read` 权限。跨租户 404。
+- `GET /backup/files`：存储后端里当前租户的备份对象 key。`read` 权限。
+- `GET /backup/schedule`：自动备份的当前状态（开关 / cron 表达式 / 下次触发时间 /
+  保留份数）。`read` 权限。
+
+备份失败写一条 `backup.failed` 审计并把执行记录标成 `failed`，**不影响其它租户**。
+自动调度默认关闭（`BACKUP_SCHEDULE_ENABLED=false`）。
+
+详见 [docs/features/backup-schedule.md](features/backup-schedule.md)。
+
 ## 管理员后台（平台超管）
 
 跨租户的控制台。**所有端点都要求平台超管**：`platform_admin` 标记**且**角色为
