@@ -131,3 +131,32 @@ def test_missing_version_is_404(client, conversation):
     assert (
         client.get(f"/api/v1/conversations/{conversation['id']}/versions/99").status_code == 404
     )
+
+
+def test_fork_still_copies_message_fields_verbatim(client, conversation):
+    """抽公共函数后分叉行为必须不变：role / content / created_at 逐字段一致。"""
+    _seed(conversation["id"], 3)
+
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/fork", json={})
+    assert response.status_code == 201, response.text
+    fork_id = response.json()["conversation"]["id"]
+
+    with SessionLocal() as db:
+        source = (
+            db.query(Message)
+            .filter_by(conversation_id=conversation["id"])
+            .order_by(Message.created_at, Message.id)
+            .all()
+        )
+        copied = (
+            db.query(Message)
+            .filter_by(conversation_id=fork_id)
+            .order_by(Message.created_at, Message.id)
+            .all()
+        )
+
+    assert len(copied) == len(source) == 3
+    for original, clone in zip(source, copied, strict=True):
+        assert clone.role == original.role
+        assert clone.content == original.content
+        assert clone.created_at == original.created_at

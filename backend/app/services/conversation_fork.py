@@ -8,15 +8,18 @@
    用 `created_at <= target` 会多带一条；这里先按顺序取出、定位下标、再切片。
 2. **部分分叉丢弃摘要**。摘要覆盖的是"前 N 条"，如果切点在覆盖范围中间，
    沿用旧摘要会让新分支的上下文凭空多出它没有的对话。所以只有**整段分叉**才复制摘要。
+
+消息的「取」与「写」都走 `conversation_history` 的公共函数（快照 / 复制），
+分叉与「按快照恢复」因此共用同一条复制路径。
 """
 
 from __future__ import annotations
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import Conversation, Message, now_utc
+from app.models.entities import Conversation, now_utc
+from app.services import conversation_history
 
 MAX_FORK_MESSAGES = 5000
 
@@ -29,11 +32,7 @@ def fork_conversation(
     title: str | None = None,
 ) -> tuple[Conversation, int]:
     """复制会话，返回 (新会话, 复制的消息条数)。"""
-    messages = db.scalars(
-        select(Message)
-        .where(Message.conversation_id == conversation.id)
-        .order_by(Message.created_at, Message.id)
-    ).all()
+    messages = conversation_history.list_messages(db, conversation.id)
 
     if len(messages) > MAX_FORK_MESSAGES:
         raise AppError(
@@ -69,15 +68,12 @@ def fork_conversation(
     db.add(fork)
     db.flush()
 
-    for item in messages[:cut]:
-        db.add(
-            Message(
-                conversation_id=fork.id,
-                role=item.role,
-                content=item.content,
-                created_at=item.created_at,
-            )
-        )
+    # 复制走公共路径：快照 → 写消息。与「按快照恢复」同一套复制语义。
+    conversation_history.write_messages(
+        db,
+        fork.id,
+        conversation_history.snapshot_messages(db, conversation.id, rows=messages)[:cut],
+    )
 
     db.flush()
     return fork, cut

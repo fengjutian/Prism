@@ -656,3 +656,11 @@ export interface ConversationVersionDetail extends ConversationVersion {
 export interface ConversationRestoreResult {
   conversation:Conversation; message_count:number; version:number; restored_from:string;
 }
+/** 成员邀请（列表项；明文令牌只在创建响应里出现一次）。 */
+export interface Invitation {
+  id:string; email:string; provider:string; role:string;
+  invited_by:string|null; expires_at:string; accepted_at:string|null;
+  created_at:string; status:"pending"|"accepted"|"expired"|string;
+}
+
+export interface InvitationCreated extends Invitation { token:string }

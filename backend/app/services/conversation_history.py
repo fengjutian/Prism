@@ -50,13 +50,19 @@ def list_messages(db: Session, conversation_id: str) -> list[Message]:
     )
 
 
-def snapshot_messages(db: Session, conversation_id: str) -> list[dict]:
-    """把当前消息序列化成可落库的 JSON 列表。"""
-    rows = list_messages(db, conversation_id)
-    if len(rows) > MAX_VERSION_MESSAGES:
+def snapshot_messages(
+    db: Session, conversation_id: str, *, rows: list[Message] | None = None
+) -> list[dict]:
+    """把当前消息序列化成可落库的 JSON 列表。
+
+    `rows` 允许调用方传入已经取好的消息行（分叉路径本来就要查一次），
+    省掉一次重复查询；不传就自己按 `(created_at, id)` 取。
+    """
+    items = list_messages(db, conversation_id) if rows is None else list(rows)
+    if len(items) > MAX_VERSION_MESSAGES:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
-            f"会话消息过多（{len(rows)} 条），超过快照上限 {MAX_VERSION_MESSAGES}",
+            f"会话消息过多（{len(items)} 条），超过快照上限 {MAX_VERSION_MESSAGES}",
             status_code=422,
         )
     return [
@@ -65,7 +71,7 @@ def snapshot_messages(db: Session, conversation_id: str) -> list[dict]:
             "content": row.content,
             "created_at": _as_utc(row.created_at).isoformat() if row.created_at else None,
         }
-        for row in rows
+        for row in items
     ]
 
 
@@ -77,10 +83,12 @@ def write_messages(db: Session, conversation_id: str, messages: list[dict]) -> i
             created_at = datetime.fromisoformat(raw) if raw else now_utc()
         except (TypeError, ValueError):
             created_at = now_utc()
+        role = item.get("role")
         db.add(
             Message(
                 conversation_id=conversation_id,
-                role=str(item.get("role") or "user"),
+                # role 原样复制（含空串）：分叉路径要求复制结果逐字节不变。
+                role="user" if role is None else str(role),
                 content=str(item.get("content") or ""),
                 created_at=created_at,
             )

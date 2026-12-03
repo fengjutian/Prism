@@ -49,7 +49,7 @@ export function AgentsPage() {
       let hasActiveAgent=Boolean(useWorkspace.getState().activeAgentId);
       for (const sample of sampleAgents) {
         if (names.has(sample.name)) continue;
-        const agent=await api.createAgent({...sample,model:"gpt-4o-mini"});
+        const agent=await api.createAgent(sample);
         upsert(agent);
         if (!hasActiveAgent) {
           setActive(agent.id);

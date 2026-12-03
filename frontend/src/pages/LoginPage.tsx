@@ -36,7 +36,7 @@ export function LoginPage() {
     try {
       const result=await api.passwordLogin({username:username.trim(),password});
       const ok=await signInWithToken(result.access_token);
-      if(ok) navigate("/chat",{replace:true});
+      if(ok) navigate(sessionStorage.getItem("agent-platform.pendingInvite")?"/invite":"/chat",{replace:true});
       else setError(t("用户名或密码不正确"));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));

@@ -5,13 +5,14 @@ import {useNavigate} from "react-router-dom";
 import {
   Alert, Button, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "../../shared/ui/kit";
-import {Building2, Users, Boxes, HardDrive, SlidersHorizontal} from "lucide-react";
+import {Building2, Users, Boxes, HardDrive, MailPlus, SlidersHorizontal} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {ApiError,api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
 import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
 import {RuntimeSettingsPanel} from "./RuntimeSettingsPanel";
+import {InvitationsPanel} from "./InvitationsPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {ModelProviders} from "./ModelProviders";
@@ -253,6 +254,12 @@ export function OrganizationPanel({me,onError,onRestored}:{
                 <ModelDiscoveryPanel onError={onError}/>
               </>}
           </div>,
+      }] : []),
+      ...(me?.permissions.includes("write:members") ? [{
+        key:"invitations",icon:<MailPlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("邀请"),
+        children:<div className="workspace-tabs-pane">
+          <InvitationsPanel onError={onError}/>
+        </div>,
       }] : []),
       ...(tenant&&me?.permissions.includes("write:agents") ? [{
         key:"backup",icon:<HardDrive className="workspace-tab-icon" aria-hidden="true"/>,label:t("备份与恢复"),

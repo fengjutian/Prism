@@ -57,7 +57,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         name,
         description: "AI assistant",
         system_prompt: "You are a helpful assistant. Answer in Chinese unless asked otherwise.",
-        model: "gpt-4o-mini",
       });
       set((state) => ({agents: [...state.agents, created], activeAgentId: created.id}));
       return created;

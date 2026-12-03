@@ -29,6 +29,7 @@ from app.api.error_handlers import register_exception_handlers
 from app.api.gateway_routes import router as gateway_router
 from app.api.git_routes import router as git_router
 from app.api.governance_routes import router as governance_router
+from app.api.invitation_routes import router as invitation_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
@@ -306,6 +307,7 @@ app.include_router(cron_router)
 app.include_router(approval_router)
 app.include_router(approval_flow_router)
 app.include_router(memory_router)
+app.include_router(invitation_router)
 app.include_router(knowledge_router)
 app.include_router(runtime_settings_router)
 # 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来

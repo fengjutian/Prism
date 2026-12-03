@@ -559,11 +559,7 @@ class Settings(BaseSettings):
         已经存进去的 prompt 会突然「改不动」（超限的 Agent 连编辑都 422）——
         那是改配置改出来的坏数据。
         """
-        room = max(
-            self.context_max_chars - SYSTEM_PROMPT_CONTEXT_RESERVE,
-            SYSTEM_PROMPT_MIN_CHARS,
-        )
-        return min(self.agent_system_prompt_max_chars, room)
+        return system_prompt_limit_for(self.context_max_chars, self.agent_system_prompt_max_chars)
 
     @property
     def cors_origin_list(self) -> list[str]:
