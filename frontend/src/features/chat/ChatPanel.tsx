@@ -65,7 +65,7 @@ export function ChatPanel({
   const loadAgents=useWorkspace((state)=>state.load);
   const messagesLoading=useChat((state)=>state.messagesLoading);
   const messagesFailed=useChat((state)=>state.messagesFailed);
-  const [sessionsCollapsed,setSessionsCollapsed]=useState(false);
+  const [sessionsCollapsed,setSessionsCollapsed]=useState(true);
   const [historyOpen,setHistoryOpen]=useState(false);
   const [selection,setSelection]=useState<{conversationId:string;items:Artifact[]}|null>(null);
   const selected=selection?.conversationId===conversation?.id ? selection?.items ?? [] : [];

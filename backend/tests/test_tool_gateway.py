@@ -95,11 +95,13 @@ def test_explicit_deny_rule_wins(client, agent, allow_echo):
     assert body["error_code"] == "policy_denied"
 
 
-def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch):
+@pytest.mark.parametrize("restricted", [False, True])
+def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch, restricted):
     """executor 工具默认不可用；失败要显式报 executor_not_available，而不是假装成功。"""
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "executor_enabled", False)
+    monkeypatch.setattr(settings, "local_directory_restricted_agents", [agent["id"]] if restricted else [])
 
     created = client.post(
         "/api/v1/tools",
@@ -122,8 +124,8 @@ def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch
     )
 
     body = _invoke(client, agent, "run_code", {"command": "echo hi"}).json()
-    assert body["status"] == "failed"
-    assert body["error_code"] == "executor_not_available"
+    assert body["status"] == ("denied" if restricted else "failed")
+    assert body["error_code"] == ("policy_denied" if restricted else "executor_not_available")
 
 
 def test_registered_tool_without_implementation_cannot_run(client, agent):

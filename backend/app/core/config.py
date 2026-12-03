@@ -416,6 +416,8 @@ class Settings(BaseSettings):
     # ---- V0.3 隔离执行器（Docker）----
     # 默认关闭：需要本机装好 Docker、并构建 rust-executor 之后才能启用。
     executor_enabled: bool = False
+    # 暂未接通目录沙箱的 Agent 采用封闭工具策略，由服务端部署配置指定。
+    local_directory_restricted_agents: list[str] = Field(default_factory=list)
     # 执行器可执行文件；允许带参数（按 POSIX 引号规则拆分），便于指向 cargo 产物。
     executor_command: str = "agent-executor"
     executor_image: str = "python:3.12-slim"
