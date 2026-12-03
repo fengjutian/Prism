@@ -317,7 +317,7 @@ export const api={
       method:"POST",body:JSON.stringify({locale}),
     }),
  createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"> & {model?:string;skill_names?:string[];secret_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
- updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];secret_names?:string[];welcome_message?:string|null;quick_prompts?:QuickPrompt[];semantic_cache_enabled?:boolean})=>
+ updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];secret_names?:string[];welcome_message?:string|null;quick_prompts?:QuickPrompt[];semantic_cache_enabled?:boolean;directory_guard_enabled?:boolean})=>
   request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${encodeURIComponent(id)}/versions`),
  createAgentVersion:(id:string,label:string|null)=>

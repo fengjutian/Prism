@@ -317,7 +317,7 @@ export function AgentStudio() {
       })
       .finally(()=>{ if(!stale) setToolsState((prev)=>({...prev,loading:false})); });
     return ()=>{ stale=true; };
-  },[section,selected?.id,toolsTick,handleError]);
+  },[section,selected?.id,selected?.directory_guard_enabled,toolsTick,handleError]);
 
   // 运行记录同理：切到「最近运行」页签才查。
   useEffect(()=>{

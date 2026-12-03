@@ -1,3 +1,4 @@
+#[cfg(not(debug_assertions))]
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -240,9 +241,9 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
+        .setup(|_app| {
             #[cfg(not(debug_assertions))]
-            if let Err(error) = start_embedded_backend(app.handle()) {
+            if let Err(error) = start_embedded_backend(_app.handle()) {
                 eprintln!("failed to start embedded Agent Core: {error}");
             }
             Ok(())

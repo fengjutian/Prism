@@ -16,7 +16,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
-import {chooseKnowledgeDirectory,readLocalKnowledgeFile} from "./localDirectory";
+import {chooseKnowledgeDirectory,localKnowledgeFilename,readLocalKnowledgeFile} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
 
 export interface DocumentFocus {
@@ -128,7 +128,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           for(const item of localDirectory.files) {
             try {
               const bytes=await readLocalKnowledgeFile(localDirectory.path,item.relativePath);
-              const filename=item.relativePath.replaceAll("/","__");
+              const filename=localKnowledgeFilename(item.relativePath);
               await api.uploadKnowledgeDocument(saved.id,new File([bytes],filename));
             } catch { failed+=1; }
           }

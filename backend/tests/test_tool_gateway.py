@@ -95,13 +95,18 @@ def test_explicit_deny_rule_wins(client, agent, allow_echo):
     assert body["error_code"] == "policy_denied"
 
 
-@pytest.mark.parametrize("restricted", [False, True])
-def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch, restricted):
+@pytest.mark.parametrize("source", ["off", "deployment", "agent"])
+def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch, source):
     """executor 工具默认不可用；失败要显式报 executor_not_available，而不是假装成功。"""
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "executor_enabled", False)
-    monkeypatch.setattr(settings, "local_directory_restricted_agents", [agent["id"]] if restricted else [])
+    restricted = source != "off"
+    monkeypatch.setattr(settings, "local_directory_restricted_agents", [agent["id"]] if source == "deployment" else [])
+    if source == "agent":
+        response = client.patch(f"/api/v1/agents/{agent['id']}", json={"directory_guard_enabled": True})
+        assert response.status_code == 200
+        assert response.json()["directory_guard_enabled"] is True
 
     created = client.post(
         "/api/v1/tools",
