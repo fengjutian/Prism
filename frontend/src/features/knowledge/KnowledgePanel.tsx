@@ -7,7 +7,7 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {Database, Files, Pencil, Plus, Trash2} from "lucide-react";
+import {Database, Files, FolderOpen, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
@@ -15,6 +15,9 @@ import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
 import "./knowledge.css";
+import {isTauri} from "../../desktop/runtime";
+import {chooseKnowledgeDirectory,readLocalKnowledgeFile} from "./localDirectory";
+import type {LocalKnowledgeDirectory} from "./localDirectory";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -38,6 +41,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [baseDescription,setBaseDescription]=useState("");
   const [allowedAgentIds,setAllowedAgentIds]=useState<string[]>([]);
   const [restrictAgents,setRestrictAgents]=useState(false);
+  const [localDirectory,setLocalDirectory]=useState<LocalKnowledgeDirectory|null>(null);
   const agents=useWorkspace((state)=>state.agents);
   const agentOptions=[...agents.map(({id,name})=>({id,name})),
     ...allowedAgentIds.filter((id)=>!agents.some((agent)=>agent.id===id))
@@ -87,7 +91,16 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     const ids=base?.allowed_agent_ids ?? [];
     setAllowedAgentIds(ids);
     setRestrictAgents(ids.length>0);
+    setLocalDirectory(null);
     setCreateOpen(true);
+  }
+
+  async function selectLocalDirectory() {
+    if(busy) return;
+    try {
+      const selected=await chooseKnowledgeDirectory();
+      if(selected) setLocalDirectory(selected);
+    } catch(err) { onError(err); }
   }
 
   function openDocuments(base:KnowledgeBase) {
@@ -110,6 +123,19 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       setCreateOpen(false);
       if(!editingBase) {
         setSelectedId(saved.id);
+        if(localDirectory) {
+          let failed=0;
+          for(const item of localDirectory.files) {
+            try {
+              const bytes=await readLocalKnowledgeFile(localDirectory.path,item.relativePath);
+              const filename=item.relativePath.replaceAll("/","__");
+              await api.uploadKnowledgeDocument(saved.id,new File([bytes],filename));
+            } catch { failed+=1; }
+          }
+          await reloadDocuments(saved.id);
+          await reloadBases();
+          if(failed) onError(new Error(t("本地目录中有 {0} 个文件导入失败。",failed)));
+        }
       }
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -331,6 +357,23 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         <label>{t("描述（可选）")}
           <UiInput value={baseDescription} maxLength={1000} onChange={(event)=>setBaseDescription(event.target.value)}/>
         </label>
+        {!editingBase&&<div className="knowledge-directory-field">
+          <span>{t("本地目录（可选）")}</span>
+          {isTauri()?<>
+            <div className="knowledge-directory-picker">
+              <UiInput value={localDirectory?.path ?? ""} readOnly
+                placeholder={t("选择后将递归导入目录中的支持文件")}/>
+              <UiButton disabled={busy} onClick={()=>void selectLocalDirectory()}>
+                <FolderOpen size={16} aria-hidden="true"/>{t("选择目录")}
+              </UiButton>
+            </div>
+            {localDirectory&&<small className="muted">
+              {t("将导入 {0} 个文件",localDirectory.files.length)}
+              {localDirectory.skippedFiles>0&&t("，跳过 {0} 个不支持或超过 5 MB 的文件",localDirectory.skippedFiles)}
+              {localDirectory.truncated&&t("；最多导入前 500 个文件")}
+            </small>}
+          </>:<small className="muted">{t("指定本地目录仅在桌面客户端可用。")}</small>}
+        </div>}
         <fieldset className="knowledge-access" disabled={busy}>
           <legend>{t("可检索的 Agent")}</legend>
           <RadioGroup aria-label={t("可检索的 Agent")} disabled={busy}

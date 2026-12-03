@@ -12,7 +12,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.entities import PolicyRule, ToolDefinition
+from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"
@@ -37,15 +37,24 @@ class PolicyEngine:
         self._db = db
 
     def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition) -> PolicyDecision:
-        if agent_id in settings.local_directory_restricted_agents and (
+        isolation_unverified = (
             tool.execution_type != "builtin" or tool.name not in DIRECTORY_RESTRICTED_BUILTINS
-        ):
+        )
+        if isolation_unverified and self._directory_guard_enabled(agent_id):
             return PolicyDecision(
                 allowed=False,
                 reason="工具尚未接入该 Agent 的目录隔离，已拒绝执行",
                 effect=DENY,
             )
         return self.evaluate(agent_id=agent_id, tool_name=tool.name)
+
+    def _directory_guard_enabled(self, agent_id: str | None) -> bool:
+        if agent_id is None:
+            return False
+        if agent_id in settings.local_directory_restricted_agents:
+            return True
+        agent = self._db.get(Agent, agent_id)
+        return bool(agent and agent.directory_guard_enabled)
 
     def evaluate(self, *, agent_id: str | None, tool_name: str) -> PolicyDecision:
         """按「优先级 → 适用范围 → deny 优先」的顺序选出生效规则。"""

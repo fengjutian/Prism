@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 #[cfg(not(debug_assertions))]
@@ -14,6 +14,109 @@ struct ClientInfo {
     tauri_version: &'static str,
     platform: &'static str,
     arch: &'static str,
+}
+
+const KNOWLEDGE_DIRECTORY_MAX_FILES: usize = 500;
+const KNOWLEDGE_FILE_MAX_BYTES: u64 = 5 * 1024 * 1024;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalKnowledgeFile {
+    relative_path: String,
+    size: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalKnowledgeDirectory {
+    path: String,
+    files: Vec<LocalKnowledgeFile>,
+    skipped_files: usize,
+    truncated: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReadLocalKnowledgeFileRequest {
+    root: String,
+    relative_path: String,
+}
+
+fn supported_knowledge_file(path: &std::path::Path) -> bool {
+    let extension = path.extension().and_then(|value| value.to_str())
+        .unwrap_or_default().to_ascii_lowercase();
+    matches!(extension.as_str(),
+        "txt" | "md" | "csv" | "log" | "html" | "htm" | "pdf" | "docx" | "xlsx" |
+        "png" | "jpg" | "jpeg" | "tif" | "tiff" | "bmp")
+}
+
+fn collect_knowledge_files(
+    root: &std::path::Path,
+    directory: &std::path::Path,
+    files: &mut Vec<LocalKnowledgeFile>,
+    skipped: &mut usize,
+    truncated: &mut bool,
+) -> Result<(), String> {
+    let entries = std::fs::read_dir(directory).map_err(|error| error.to_string())?;
+    for entry in entries {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let file_type = entry.file_type().map_err(|error| error.to_string())?;
+        if file_type.is_symlink() { *skipped += 1; continue; }
+        let path = entry.path();
+        if file_type.is_dir() {
+            collect_knowledge_files(root, &path, files, skipped, truncated)?;
+        } else if file_type.is_file() {
+            let size = entry.metadata().map_err(|error| error.to_string())?.len();
+            if !supported_knowledge_file(&path) || size > KNOWLEDGE_FILE_MAX_BYTES {
+                *skipped += 1;
+                continue;
+            }
+            if files.len() >= KNOWLEDGE_DIRECTORY_MAX_FILES {
+                *truncated = true;
+                continue;
+            }
+            let relative = path.strip_prefix(root).map_err(|error| error.to_string())?
+                .to_string_lossy().replace('\\', "/");
+            files.push(LocalKnowledgeFile { relative_path: relative, size });
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn choose_knowledge_directory(app: tauri::AppHandle) -> Result<Option<LocalKnowledgeDirectory>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let dialog_app = app.clone();
+    let folder = tauri::async_runtime::spawn_blocking(move || dialog_app.dialog().file().blocking_pick_folder())
+        .await.map_err(|error| error.to_string())?;
+    let Some(folder) = folder else { return Ok(None) };
+    let path = folder.into_path().map_err(|error| error.to_string())?.canonicalize()
+        .map_err(|error| error.to_string())?;
+    if !path.is_dir() { return Err("Directory does not exist".into()); }
+    let mut files = Vec::new();
+    let mut skipped_files = 0;
+    let mut truncated = false;
+    collect_knowledge_files(&path, &path, &mut files, &mut skipped_files, &mut truncated)?;
+    files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
+    Ok(Some(LocalKnowledgeDirectory {
+        path: path.to_string_lossy().to_string(), files, skipped_files, truncated,
+    }))
+}
+
+#[tauri::command]
+fn read_local_knowledge_file(request: ReadLocalKnowledgeFileRequest) -> Result<Vec<u8>, String> {
+    let root = std::path::PathBuf::from(request.root).canonicalize().map_err(|error| error.to_string())?;
+    if !root.is_dir() { return Err("Directory does not exist".into()); }
+    let relative = std::path::Path::new(&request.relative_path);
+    if relative.is_absolute() { return Err("File must be relative to the selected directory".into()); }
+    let file = root.join(relative).canonicalize().map_err(|error| error.to_string())?;
+    if !file.starts_with(&root) || !file.is_file() || !supported_knowledge_file(&file) {
+        return Err("File is outside the selected directory or unsupported".into());
+    }
+    let size = file.metadata().map_err(|error| error.to_string())?.len();
+    if size > KNOWLEDGE_FILE_MAX_BYTES { return Err("File exceeds the 5 MB limit".into()); }
+    std::fs::read(file).map_err(|error| error.to_string())
 }
 
 /// Small, dependency-free command used by the settings page to show native
@@ -144,7 +247,8 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![client_info, get_local_directory, choose_local_directory, open_local_directory])
+        .invoke_handler(tauri::generate_handler![client_info, get_local_directory, choose_local_directory,
+            open_local_directory, choose_knowledge_directory, read_local_knowledge_file])
         .build(tauri::generate_context!())
         .expect("error while building Agent Platform Desktop");
 

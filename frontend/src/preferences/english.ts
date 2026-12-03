@@ -905,4 +905,12 @@ export const english = new Map<string,string>([
   ["剩余时间","Time remaining"],
   ["会话模式：命令之间共享同一个工作区；会话有存活上限，关闭即回收。","Session mode: commands share one workspace; sessions expire and are reclaimed when closed."],
   ["会话工作区在服务端临时目录里，关掉会话即回收；宿主机其它目录不会被挂载。","The session workspace lives in a temporary server directory and is reclaimed when the session closes; no other host directory is mounted."],
+  ["本地目录（可选）","Local folder (optional)"],
+  ["选择后将递归导入目录中的支持文件","Select a folder to recursively import supported files"],
+  ["选择目录","Choose folder"],
+  ["指定本地目录仅在桌面客户端可用。","Choosing a local folder is only available in the desktop app."],
+  ["将导入 {0} 个文件","{0} files will be imported"],
+  ["，跳过 {0} 个不支持或超过 5 MB 的文件",", skipping {0} unsupported files or files over 5 MB"],
+  ["；最多导入前 500 个文件","; only the first 500 files can be imported"],
+  ["本地目录中有 {0} 个文件导入失败。","{0} files from the local folder failed to import."],
 ]);

@@ -73,6 +73,7 @@ export interface StudioDraft {
   quick_prompts:QuickPrompt[];
   /** 语义缓存：按 Agent opt-in，默认关；与版本快照无关。 */
   semantic_cache_enabled:boolean;
+  directory_guard_enabled:boolean;
 }
 
 /** 把 Agent 转成可编辑草稿；新建/切换 Agent 时都从同一处生成，避免两套默认值。 */
@@ -92,6 +93,7 @@ export function draftFromAgent(agent:Agent|null):StudioDraft {
       ...(item.color !== undefined ? {color:item.color} : {}),
     })),
     semantic_cache_enabled:agent?.semantic_cache_enabled ?? false,
+    directory_guard_enabled:agent?.directory_guard_enabled ?? false,
   };
 }
 
@@ -103,6 +105,7 @@ export function draftDiff(draft:StudioDraft, agent:Agent|null):string[] {
   if(draft.description.trim()!==(agent.description ?? "")) changed.push("描述");
   if(draft.model.trim()!==agent.model) changed.push("模型");
   if(draft.system_prompt!==agent.system_prompt) changed.push("系统提示词");
+  if(draft.directory_guard_enabled!==(agent.directory_guard_enabled ?? false)) changed.push("目录隔离");
   if(!sameSet(draft.skill_names,agent.skill_names)) changed.push("技能");
   if(!sameSet(draft.secret_names,agent.secret_names ?? [])) changed.push("凭据");
   if(draft.welcome_message.trim()!==(agent.welcome_message ?? "")) changed.push("欢迎语");
@@ -471,6 +474,7 @@ export function AgentStudio() {
         welcome_message:draft.welcome_message.trim()||null,
         quick_prompts:quickPrompts,
         semantic_cache_enabled:draft.semantic_cache_enabled,
+        directory_guard_enabled:draft.directory_guard_enabled,
       });
       upsert(saved);
       setDraft(draftFromAgent(saved));
@@ -923,6 +927,12 @@ export function AgentStudio() {
         </>}
 
         {section==="tools"&&<>
+          <Field label={t("目录隔离")}
+            extra={<small className="muted">{t("开启后，未接入目录隔离的工具会被拦截。此开关只限制作业权限。")}</small>}>
+            <Switch checked={draft.directory_guard_enabled} disabled={!canWrite}
+              aria-label={t("目录隔离")}
+              onChange={(checked)=>updateDraft({directory_guard_enabled:checked})}/>
+          </Field>
           <div className="studio-tools-head">
             <div>
               <h3>{t("当前可用的工具")}</h3>

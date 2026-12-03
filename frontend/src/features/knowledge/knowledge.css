@@ -115,6 +115,9 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+.knowledge-directory-field { display: grid; gap: 6px; min-width: 0; }
+.knowledge-directory-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.knowledge-directory-picker button { white-space: nowrap; }
 .knowledge-access legend { padding-inline: 4px; }
 .ui-dialog-form .knowledge-access label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .knowledge-access [data-slot="radio-group"] { display: grid; gap: 8px; }
