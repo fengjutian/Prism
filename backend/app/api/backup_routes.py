@@ -4,18 +4,28 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
+from app.api.helpers import count_rows, get_or_404
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.security import WRITE_AGENTS, Principal
+from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
+from app.models.entities import BackupRun
 from app.schemas.dto import ErrorEnvelope
 from app.services.audit import AuditService
 from app.services.backup import export_tenant, import_payload
+from app.services.backup_scheduler import (
+    STATUS_FAILED,
+    TRIGGER_MANUAL,
+    perform_backup,
+)
+from app.services.backup_store import list_backup_keys
+from app.services.storage import get_storage_backend
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -25,6 +35,49 @@ _ERRORS = {
 }
 
 router = APIRouter(prefix="/api/v1", tags=["backup"], dependencies=[Depends(get_principal)])
+
+# 自动备份 / 落盘备份这几个端点的错误契约（与上面手动导出的分开写，
+# 免得改动既有端点在 OpenAPI 上的形状）。
+_RUN_ERRORS = {
+    401: {"model": ErrorEnvelope, "description": "未认证"},
+    403: {"model": ErrorEnvelope, "description": "无权限"},
+    404: {"model": ErrorEnvelope, "description": "资源不存在"},
+    422: {"model": ErrorEnvelope, "description": "参数非法"},
+    500: {"model": ErrorEnvelope, "description": "备份失败"},
+}
+
+DEFAULT_PAGE_SIZE = 50
+MAX_PAGE_SIZE = 200
+
+
+def _iso(value) -> str | None:
+    """时间统一成 UTC 的 ISO 串。
+
+    SQLite 读回来的是 naive datetime（存的是 UTC，读出来没有时区标记），
+    直接序列化会丢时区，客户端会以为那是本地时间。
+    """
+    if value is None:
+        return None
+    from app.services.backup_store import as_utc
+
+    return as_utc(value).isoformat()
+
+
+def _run_read(run: BackupRun) -> dict:
+    """一条备份执行记录的对外形状。"""
+    return {
+        "id": run.id,
+        "tenant_id": run.tenant_id,
+        "trigger": run.trigger,
+        "status": run.status,
+        "storage_key": run.storage_key,
+        "size_bytes": run.size_bytes,
+        "error": run.error,
+        "attempts": run.attempts,
+        "created_at": _iso(run.created_at),
+        "started_at": _iso(run.started_at),
+        "finished_at": _iso(run.finished_at),
+    }
 
 
 @router.get("/backup/export", responses=_ERRORS)
@@ -86,3 +139,81 @@ async def import_backup(
     )
     db.commit()
     return result
+
+
+# ---------------------------------------------------------------------------
+# 落盘备份（可指到远端 WebDAV）
+# ---------------------------------------------------------------------------
+
+
+@router.post("/backup/snapshot", responses=_RUN_ERRORS)
+def create_backup_snapshot(
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """立刻把当前租户的数据备份到存储后端（本地目录或远端 WebDAV）。
+
+    与 `/backup/export` 的区别：export 把 JSON 塞进响应体（人拿走），
+    snapshot 把它**落到存储后端**（机器留存，可指向远端）。
+    """
+    run = perform_backup(
+        db,
+        principal.tenant_id,
+        trigger=TRIGGER_MANUAL,
+        actor=principal_actor(principal),
+    )
+    if run.status == STATUS_FAILED:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"备份失败：{run.error}"[:500],
+            status_code=500,
+        )
+    return _run_read(run)
+
+
+@router.get("/backup/runs", responses=_RUN_ERRORS)
+def list_backup_runs(
+    limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """列出当前租户的备份执行记录（新的在前）。
+
+    失败的备份也在列表里——备份失败必须看得见。
+    """
+    tenant_id = principal.tenant_id
+    total = count_rows(db, BackupRun, BackupRun.tenant_id == tenant_id)
+    items = db.scalars(
+        select(BackupRun)
+        .where(BackupRun.tenant_id == tenant_id)
+        .order_by(BackupRun.created_at.desc(), BackupRun.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [_run_read(row) for row in items],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/backup/runs/{run_id}", responses=_RUN_ERRORS)
+def get_backup_run(
+    run_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """读取一条备份执行记录；别的租户的记录一律 404。"""
+    return _run_read(get_or_404(db, BackupRun, run_id, "Backup run"))
+
+
+@router.get("/backup/files", responses=_RUN_ERRORS)
+def list_backup_files(
+    principal: Principal = Depends(require_permission(READ)),
+):
+    """列出存储后端里当前租户的备份对象（只给 key，不回传内容）。"""
+    backend = get_storage_backend()
+    keys = list_backup_keys(backend, principal.tenant_id)
+    return {"items": [{"key": key} for key in keys], "total": len(keys)}

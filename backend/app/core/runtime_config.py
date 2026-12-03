@@ -1,0 +1,425 @@
+"""租户级运行时配置的**读取层**：白名单、优先级、缓存与失效。
+
+## 分层：三个来源，自上而下
+
+1. **显式环境变量 / `.env`**（`Settings` 里运维显式写过的字段）——**优先级最高**。
+   运维的最终控制权：界面改的值盖不过环境变量。
+2. **租户级覆盖**（`runtime_settings` 表，界面可改）——**热生效**，不必重启。
+3. **`Settings` 的默认值**（pydantic 字段默认值）。
+
+「显式」二字是关键：只用了 pydantic 默认值的字段**不算**环境变量覆盖，
+否则界面上的租户级配置永远不生效（每个字段都有默认值）。
+
+## 为什么不是「把 os.environ 变成可写的」
+
+仓库里那十来处 `os.environ` / `os.getenv` 是**子进程隔离的安全边界**
+（`services/plugins.py`、`services/mcp_client.py` 让插件与 MCP 子进程拿不到宿主的
+数据库连接串与模型密钥），不是配置读点。真正的配置读点是 pydantic 的 `Settings`。
+把隔离边界改成可写的，等于把宿主凭据交给第三方进程。
+
+## 为什么不改 `Settings`
+
+`Settings` 是 **import 时加载一次**的**全局单例**，而且是**跨租户**的：
+它描述的是「这台机器 / 这个部署」的配置。租户级覆盖是**每个租户一份**的，
+两者语义不同，硬塞进同一个对象既做不到租户隔离，也做不到热生效。
+所以这里另起一层读取层，`Settings` 一行不改。
+
+## 开关
+
+`settings.runtime_settings_enabled`（默认关）。关着时本模块的所有读取
+**逐字节等价于**直接读 `Settings`——不查库、不解密、不进缓存。
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.tenancy import current_tenant
+
+# ---------------------------------------------------------------------------
+# 来源标记
+# ---------------------------------------------------------------------------
+
+# 运维显式设置的环境变量 / .env
+SOURCE_ENV = "env"
+# 租户级覆盖（界面上改的）
+SOURCE_TENANT = "tenant"
+# `Settings` 的默认值
+SOURCE_DEFAULT = "default"
+
+
+@dataclass(frozen=True)
+class SettingSpec:
+    """白名单里一个可配置的键。
+
+    只收**行为参数**：能改变平台行为的数值/开关。
+    **凭据类键不进白名单**——它们归 Secret 与供应商目录管，
+    走这条路等于给界面开了一条「绕过 Secret 治理」的后门。
+    """
+
+    key: str
+    value_type: str  # int / float / bool / str
+    label: str
+    description: str
+    minimum: float | None = None
+    maximum: float | None = None
+
+
+# 白名单：只开放明确列出的键。
+# 每一项都必须能在 `Settings` 里找到同名字段——没有同名字段就没有
+# 「环境变量 / 默认值」这一层，白名单也就没有意义。
+WHITELIST: dict[str, SettingSpec] = {
+    spec.key: spec
+    for spec in (
+        SettingSpec(
+            key="context_max_chars",
+            value_type="int",
+            label="上下文预算（字符）",
+            description="单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。",
+            minimum=1_000,
+            maximum=2_000_000,
+        ),
+        SettingSpec(
+            key="agent_system_prompt_max_chars",
+            value_type="int",
+            label="System Prompt 上限（字符）",
+            description="Agent system prompt 的字符上限。",
+            minimum=200,
+            maximum=2_000_000,
+        ),
+        SettingSpec(
+            key="max_tool_iterations",
+            value_type="int",
+            label="最大工具轮次",
+            description="一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。",
+            minimum=1,
+            maximum=50,
+        ),
+        SettingSpec(
+            key="model_max_output_tokens",
+            value_type="int",
+            label="单次输出 token 上界",
+            description="单次回复的输出 token 上界，用于预估准入门槛。",
+            minimum=1,
+            maximum=200_000,
+        ),
+        SettingSpec(
+            key="max_tokens_per_run",
+            value_type="int",
+            label="单次运行 token 预算",
+            description="单次运行的 token 预算（保险丝）。0 表示关闭。",
+            minimum=0,
+            maximum=100_000_000,
+        ),
+        SettingSpec(
+            key="model_timeout_seconds",
+            value_type="float",
+            label="模型调用超时（秒）",
+            description="模型调用超时；上游自己配了超时时取较小值。",
+            minimum=1.0,
+            maximum=600.0,
+        ),
+        SettingSpec(
+            key="knowledge_top_k",
+            value_type="int",
+            label="知识库召回条数",
+            description="知识检索默认召回多少条。",
+            minimum=1,
+            maximum=100,
+        ),
+        SettingSpec(
+            key="context_summary_trigger_ratio",
+            value_type="float",
+            label="摘要触发比例",
+            description="上下文占用超过预算的这个比例时触发摘要。",
+            minimum=0.1,
+            maximum=1.0,
+        ),
+        SettingSpec(
+            key="context_summary_keep_messages",
+            value_type="int",
+            label="摘要后保留条数",
+            description="摘要之后额外保留多少条最近的消息。",
+            minimum=0,
+            maximum=100,
+        ),
+        SettingSpec(
+            key="memory_inject_limit",
+            value_type="int",
+            label="长期记忆注入条数",
+            description="每次运行按相关度注入多少条长期记忆。",
+            minimum=0,
+            maximum=100,
+        ),
+        SettingSpec(
+            key="tool_result_offload_chars",
+            value_type="int",
+            label="工具结果旁路阈值（字符）",
+            description="工具结果超过这个长度就不进模型上下文，只给引用。",
+            minimum=0,
+            maximum=200_000,
+        ),
+        SettingSpec(
+            key="skill_max_chars",
+            value_type="int",
+            label="技能注入上限（字符）",
+            description="注入 system prompt 的技能内容字符上限。",
+            minimum=0,
+            maximum=200_000,
+        ),
+        SettingSpec(
+            key="cron_tick_seconds",
+            value_type="float",
+            label="定时任务轮询间隔（秒）",
+            description="定时任务的轮询间隔。调度循环是进程级的，见 docs/features/runtime-settings.md 的边界说明。",
+            minimum=1.0,
+            maximum=3_600.0,
+        ),
+    )
+}
+
+
+@dataclass(frozen=True)
+class ResolvedSetting:
+    """一次解析的结果：值 + 它是从哪来的。"""
+
+    key: str
+    value: Any
+    source: str
+
+
+# ---------------------------------------------------------------------------
+# 开关与白名单校验
+# ---------------------------------------------------------------------------
+
+
+def enabled() -> bool:
+    """运行时配置管理是否开启（默认关）。"""
+    return bool(settings.runtime_settings_enabled)
+
+
+def is_allowed(key: str) -> bool:
+    return key in WHITELIST
+
+
+def require_allowed(key: str) -> SettingSpec:
+    """白名单外的键一律 422。
+
+    不在白名单意味着「这个键不该由界面控制」：可能是凭据（该走 Secret），
+    也可能是进程级参数（租户级覆盖对它没有意义）。
+    """
+    spec = WHITELIST.get(key)
+    if spec is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"运行时配置键 {key!r} 不在白名单内（只开放明确列出的行为参数）",
+            status_code=422,
+        )
+    return spec
+
+
+def coerce(spec: SettingSpec, value: Any) -> Any:
+    """把界面传来的值转成 `Settings` 里同名字段的类型，并检查取值范围。
+
+    类型必须严格匹配：整数位收到 `"64000"`、布尔位收到 `1`，都会被拒——
+    存进去的值类型与 `Settings` 字段不一致，读层还得再做一次猜测。
+    """
+    if spec.value_type == "int":
+        # bool 是 int 的子类，必须单独排除：True 不该被当成 1 存进去。
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise _type_error(spec, "整数")
+        typed: Any = value
+    elif spec.value_type == "float":
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise _type_error(spec, "小数")
+        typed = float(value)
+    elif spec.value_type == "bool":
+        if not isinstance(value, bool):
+            raise _type_error(spec, "布尔值")
+        typed = value
+    else:
+        if not isinstance(value, str):
+            raise _type_error(spec, "字符串")
+        typed = value
+
+    if isinstance(typed, (int, float)) and not isinstance(typed, bool):
+        if spec.minimum is not None and typed < spec.minimum:
+            raise _range_error(spec, f"不能小于 {spec.minimum:g}")
+        if spec.maximum is not None and typed > spec.maximum:
+            raise _range_error(spec, f"不能大于 {spec.maximum:g}")
+    return typed
+
+
+def _type_error(spec: SettingSpec, expected: str) -> AppError:
+    return AppError(
+        ErrorCode.VALIDATION_ERROR,
+        f"运行时配置 {spec.key} 需要{expected}",
+        status_code=422,
+    )
+
+
+def _range_error(spec: SettingSpec, bound: str) -> AppError:
+    return AppError(
+        ErrorCode.VALIDATION_ERROR,
+        f"运行时配置 {spec.key} 的取值{bound}",
+        status_code=422,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 环境变量层
+# ---------------------------------------------------------------------------
+
+
+def settings_value(key: str) -> Any:
+    """`Settings` 里的值（环境变量 / .env / 默认值，三者已被 pydantic 合成一个）。"""
+    return getattr(settings, key)
+
+
+def env_explicit(key: str) -> bool:
+    """运维是否**显式**设置过这个键。
+
+    pydantic-settings 把来自环境变量 / `.env` 的字段放进 `model_fields_set`；
+    只用默认值的字段不在里面。运行期给 `settings` 赋值也算显式设置
+    （pydantic 会把字段名记进同一个集合）——那同样代表「运维的最终控制权」。
+    """
+    return key in settings.model_fields_set
+
+
+# ---------------------------------------------------------------------------
+# 缓存
+#
+# 只缓存**租户级覆盖的数据库读**（唯一昂贵的一步）。
+# 环境变量层与默认值层每次都重新判断：环境变量随时可能被改，
+# 而它一旦被显式设置就该立刻压过租户级覆盖，不能被缓存挡住。
+#
+# 缓存按租户分区：(tenant_id, key)。改值时按租户失效。
+# ---------------------------------------------------------------------------
+
+_CACHE_TTL_SECONDS = 5.0
+_CACHE: dict[tuple[str, str], tuple[Any, float]] = {}
+_CACHE_LOCK = threading.Lock()
+
+# 哨兵：这个租户没有覆盖值
+MISSING = object()
+
+
+def invalidate_tenant(tenant_id: str) -> None:
+    """某个租户的覆盖值改了：把它整租户的缓存清掉。"""
+    with _CACHE_LOCK:
+        for cache_key in [key for key in _CACHE if key[0] == tenant_id]:
+            _CACHE.pop(cache_key, None)
+
+
+def invalidate(key: str, tenant_id: str) -> None:
+    """只清一个键的缓存。"""
+    with _CACHE_LOCK:
+        _CACHE.pop((tenant_id, key), None)
+
+
+def clear_cache() -> None:
+    """清空全部缓存（开关切换、配置重载等场景）。"""
+    with _CACHE_LOCK:
+        _CACHE.clear()
+
+
+def _cached_tenant_value(tenant_id: str, key: str, loader) -> Any:
+    """读租户级覆盖值；没有覆盖时返回 `MISSING`。"""
+    cache_key = (tenant_id, key)
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        entry = _CACHE.get(cache_key)
+        if entry is not None and entry[1] > now:
+            return entry[0]
+    value = loader()
+    with _CACHE_LOCK:
+        _CACHE[cache_key] = (value, time.monotonic() + _CACHE_TTL_SECONDS)
+    return value
+
+
+# ---------------------------------------------------------------------------
+# 解析
+# ---------------------------------------------------------------------------
+
+
+def _tenant_value(tenant_id: str, spec: SettingSpec, db: Any) -> Any:
+    """读某个租户在某个键上的覆盖值。
+
+    **跨租户一律按「没有覆盖」处理**：租户隔离是硬要求，
+    读取层不提供跨租户读的能力。要读别的租户，先把租户上下文切过去。
+    """
+    if tenant_id != current_tenant():
+        return MISSING
+    # 延迟导入：core 层不直接依赖 models / services，避免循环导入。
+    from app.services.runtime_settings import read_tenant_value
+
+    if db is not None:
+        return read_tenant_value(db, spec)
+    from app.db.session import SessionLocal
+
+    with SessionLocal() as session:
+        return read_tenant_value(session, spec)
+
+
+def resolve(
+    key: str,
+    tenant_id: str | None = None,
+    *,
+    db: Any = None,
+) -> ResolvedSetting:
+    """解析一个白名单键的生效值，并说明它来自哪一层。"""
+    spec = require_allowed(key)
+    scope = tenant_id or current_tenant()
+
+    # 开关关闭：逐字节等价于直接读 Settings——不查库、不解密、不进缓存。
+    if not enabled():
+        source = SOURCE_ENV if env_explicit(key) else SOURCE_DEFAULT
+        return ResolvedSetting(key=key, value=settings_value(key), source=source)
+
+    # 1) 显式环境变量优先：运维的最终控制权。
+    if env_explicit(key):
+        return ResolvedSetting(key=key, value=settings_value(key), source=SOURCE_ENV)
+
+    # 2) 租户级覆盖（界面改的），命中即热生效。
+    stored = _cached_tenant_value(
+        scope, key, lambda: _tenant_value(scope, spec, db)
+    )
+    if stored is not MISSING:
+        return ResolvedSetting(key=key, value=stored, source=SOURCE_TENANT)
+
+    # 3) Settings 的默认值。
+    return ResolvedSetting(key=key, value=settings_value(key), source=SOURCE_DEFAULT)
+
+
+def get_setting(
+    key: str,
+    tenant_id: str | None = None,
+    *,
+    default: Any = MISSING,
+    db: Any = None,
+) -> Any:
+    """取一个白名单键的生效值。
+
+    `default` 只在**键不在白名单**时兜底：不给 `default` 就 422，
+    这样调用方写错键名时会立刻发现，而不是安静地拿到一个错的默认值。
+    """
+    if not is_allowed(key):
+        if default is MISSING:
+            require_allowed(key)
+        return default
+    return resolve(key, tenant_id, db=db).value
+
+
+def get_settings(
+    tenant_id: str | None = None,
+    *,
+    db: Any = None,
+) -> dict[str, ResolvedSetting]:
+    """解析全部白名单键的生效值。"""
+    scope = tenant_id or current_tenant()
+    return {key: resolve(key, scope, db=db) for key in WHITELIST}
