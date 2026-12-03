@@ -1,16 +1,18 @@
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {useNavigate} from "react-router-dom";
 import {
   Alert, Button, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "../../shared/ui/kit";
 import {Building2, Users, Boxes, HardDrive} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
-import {api} from "../../api";
+import {ApiError,api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
 import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {ModelProviders} from "./ModelProviders";
+import {useServerStatus} from "../../desktop/useServerStatus";
 
 const ROLES=["viewer","developer","admin"] as const;
 type Role=(typeof ROLES)[number];

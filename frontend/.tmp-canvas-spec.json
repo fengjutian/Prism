@@ -1,0 +1,57 @@
+{
+  "name": "画布往返一致性",
+  "nodes": [
+    {
+      "id": "draft",
+      "kind": "agent",
+      "agent": "writer",
+      "prompt": "写 {{input.topic}}",
+      "position": {
+        "x": 10,
+        "y": 20
+      },
+      "next": "gate"
+    },
+    {
+      "id": "gate",
+      "kind": "branch",
+      "when": "{{draft.text}} != ''",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "then": "yes",
+      "else": "no"
+    },
+    {
+      "id": "yes",
+      "kind": "noop",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "next": "done"
+    },
+    {
+      "id": "no",
+      "kind": "noop",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "kind": "approval",
+      "ask": "发布？",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "output": {
+    "body": "{{draft.text}}"
+  }
+}

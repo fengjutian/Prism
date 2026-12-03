@@ -91,3 +91,19 @@ def test_missing_markers_is_an_error(fake_doc: Path) -> None:
     fake_doc.write_text("# 标题\n\n没有标记\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         counter.main(["--write"])
+
+
+def test_missing_totals_row_fails_strict(fake_doc: Path) -> None:
+    """§15 少一行 → 判失败，而不是安静地跳过整段比对。"""
+    assert counter.main(["--write"]) == 0
+    without_partial = fake_doc.read_text(encoding="utf-8").replace("| 🟡 部分 | 0 | 无 |\n", "")
+    fake_doc.write_text(without_partial, encoding="utf-8")
+    assert counter.main(["--strict"]) == 1
+
+
+def test_wrong_totals_number_fails_strict(fake_doc: Path) -> None:
+    """§15 数字与实测不符 → 判失败。"""
+    assert counter.main(["--write"]) == 0
+    wrong = fake_doc.read_text(encoding="utf-8").replace("| ✅ 已有 | 0 | 无 |", "| ✅ 已有 | 99 | 无 |")
+    fake_doc.write_text(wrong, encoding="utf-8")
+    assert counter.main(["--strict"]) == 1

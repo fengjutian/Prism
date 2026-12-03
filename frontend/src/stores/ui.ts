@@ -4,6 +4,7 @@ import {ApiError} from "../api";
 /**
  * 错误分类：`network` 表示请求根本没到达服务端（ApiError.status === 0）。
  * 提示条据此给出「服务器设置」入口，而不是只留一句无法行动的报错。
+ * 被主动取消（切页/超时）的请求不算故障，不弹提示条。
  */
 export type UiErrorKind = "" | "network" | "other";
 
@@ -37,6 +38,8 @@ export const useUi = create<UiState>((set, get) => ({
       get().onUnauthorized?.();
       return;
     }
+    // 取消是正常路径（组件卸载、切换页面、流式回复被中断），不是需要用户处理的失败。
+    if (error instanceof ApiError && error.failure === "aborted") return;
     set({
       error: error instanceof Error ? error.message : String(error),
       errorKind: error instanceof ApiError && error.status === 0 ? "network" : "other",

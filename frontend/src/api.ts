@@ -20,14 +20,30 @@ export interface SearchHit {
  excerpt:string;
 }
 
+/**
+ * 传输层失败的两种来源：`aborted` 是调用方/页面主动取消，
+ * `unreachable` 才是「请求没到达服务端」（连接被拒、DNS、CORS 拦截都会落到这里，
+ * 浏览器不把 CORS 失败和连不上区分开）。
+ */
+export type ApiFailure = "aborted" | "unreachable";
+
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export class ApiError extends Error {
  readonly status:number;
- constructor(message:string,status:number){
+ /** 仅 status===0（请求没有拿到 HTTP 响应）时有意义。 */
+ readonly failure:ApiFailure | "";
+ constructor(message:string,status:number,failure:ApiFailure | ""=""){
   super(message);
   this.name="ApiError";
   this.status=status;
+  this.failure=failure;
  }
+}
+
+/** fetch 被 abort 时抛的是 DOMException(AbortError)，而不是普通 Error。 */
+function isAbortError(error:unknown):boolean{
+ return typeof error==="object" && error!==null
+  && (error as {name?:unknown}).name==="AbortError";
 }
 
 /**
@@ -67,8 +83,13 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
    ...init?.headers,
   },
  });
- } catch {
-  throw new ApiError(`无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`,0);
+ } catch (error) {
+  // 主动取消不是「后端挂了」，两句文案不能共用：
+  // 否则切页/超时也会弹「请确认后端已启动」，把人引到错误的方向。
+  if(isAbortError(error)){
+   throw new ApiError("请求已取消（页面已切换或连接超时）",0,"aborted");
+  }
+  throw new ApiError(`无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`,0,"unreachable");
  }
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(res.status===204) return undefined as T;
