@@ -18,7 +18,7 @@ import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
-  ArrowUp, CircleHelp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
+  ArrowUp, CircleHelp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Trash2, Wrench,
 } from "lucide-react";
 import "./studio.css";
 
@@ -179,7 +179,6 @@ export function AgentStudio() {
   const [draft,setDraft]=useState<StudioDraft>(()=>draftFromAgent(selected));
   const [formError,setFormError]=useState("");
   const [saving,setSaving]=useState(false);
-  const [search,setSearch]=useState("");
   const [newName,setNewName]=useState<string|null>(null);
   const [creating,setCreating]=useState(false);
   const [avatarBusy,setAvatarBusy]=useState(false);
@@ -238,12 +237,6 @@ export function AgentStudio() {
   const toolsGraphState:CompositionToolsState=!toolsBelongToSelected
     ? "loading"
     : toolsState.error?"error":"ready";
-  const filteredAgents=useMemo(()=>{
-    const needle=search.trim().toLowerCase();
-    if(!needle) return agents;
-    return agents.filter((agent)=>agent.name.toLowerCase().includes(needle)
-      || agent.model.toLowerCase().includes(needle));
-  },[agents,search]);
 
   /** 切换 Agent 的唯一入口：URL 参数与全局 activeAgent 一起改，聊天页/侧栏保持一致。 */
   function selectAgent(id:string) {
@@ -652,17 +645,8 @@ export function AgentStudio() {
 
   return <div className={`studio${section==="graph"||section==="orchestration"?" is-wide":""}`}>
     <aside className="studio-rail" aria-label={t("Agent 列表")}>
-      <div className="studio-rail-head">
-        <label className="studio-search">
-          <Search size={15} aria-hidden="true"/>
-          <ShadInput value={search} onChange={(event)=>setSearch(event.target.value)}
-            placeholder={t("搜索 Agent")} aria-label={t("搜索 Agent")}/>
-        </label>
-        <Button size="small" type="text" icon={<Plus size={16}/>} disabled={!canWrite}
-          aria-label={t("新建 Agent")} onClick={()=>setNewName("")}/>
-      </div>
       <div className="studio-agent-list">
-        {filteredAgents.map((agent)=><ShadButton type="button" key={agent.id}
+        {agents.map((agent)=><ShadButton type="button" key={agent.id}
           className={`studio-agent${selected?.id===agent.id?" is-active":""}`}
           aria-pressed={selected?.id===agent.id}
           onClick={()=>selectAgent(agent.id)}>
@@ -672,9 +656,6 @@ export function AgentStudio() {
             <small>{agent.model}</small>
           </span>
         </ShadButton>)}
-        {!filteredAgents.length&&<Typography.Text type="secondary">
-          {t("没有匹配的 Agent。")}
-        </Typography.Text>}
       </div>
       <div className="studio-rail-foot">
         <Link to="/agents" className="studio-link">{t("Agent 管理")}</Link>

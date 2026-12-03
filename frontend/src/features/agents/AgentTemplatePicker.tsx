@@ -116,13 +116,13 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
     title={t("从模板创建 Agent")}>
     <Space direction="vertical" size={12} style={{width:"100%"}}
       className="agent-template-picker-content">
-      <Space.Compact style={{width:"100%"}}>
+      <div className="agent-template-picker-filters">
         <Select allowClear value={division} onChange={setDivision}
-          placeholder={t("全部分类")} style={{width:200}}
+          placeholder={t("全部分类")}
           options={divisions.map((item)=>({value:item.id,label:item.label}))}/>
         <Input allowClear value={query} onChange={(event)=>setQuery(event.target.value)}
           placeholder={t("搜索角色名称或描述")}/>
-      </Space.Compact>
+      </div>
 
       <div className="agent-template-picker-grid">
         <div className="agent-template-picker-list">
@@ -181,12 +181,12 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
         </div>
       </div>
 
-      <Space.Compact style={{width:"100%"}}>
+      <div className="agent-template-picker-actions">
         <Input value={name} onChange={(event)=>setName(event.target.value)}
           placeholder={t("Agent 名称（默认用模板名）")} disabled={!selected}/>
         <Button type="primary" onClick={()=>void create()}
           loading={creating} disabled={!selected}>{t("创建")}</Button>
-      </Space.Compact>
+      </div>
     </Space>
   </Modal>;
 }
