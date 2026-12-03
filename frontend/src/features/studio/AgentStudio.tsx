@@ -555,7 +555,7 @@ export function AgentStudio() {
             <Input value={selected?.id ?? ""} readOnly/>
           </Field>
           <div className="studio-meta-grid">
-            <div><span>{t("归属人")}</span><b>{selected?.owner_id ?? "—"}</b></div>
+            <div><span>{t("创建时间")}</span><b>{selected ? time(selected.created_at,language) : "—"}</b></div>
             <div><span>{t("更新时间")}</span><b>{selected ? time(selected.updated_at,language) : "—"}</b></div>
             <div><span>{t("头像")}</span><b>{selected?.avatar_sha256 ? t("自定义") : t("DiceBear 回退")}</b></div>
           </div>
