@@ -11,13 +11,15 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import PolicyRule
+from app.core.config import settings
+from app.models.entities import PolicyRule, ToolDefinition
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"
 DENY = "deny"
 # 匹配任意工具名的通配规则。
 ANY_TOOL = "*"
+DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {"echo", "current_time"}
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,17 @@ class PolicyDecision:
 class PolicyEngine:
     def __init__(self, db: Session) -> None:
         self._db = db
+
+    def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition) -> PolicyDecision:
+        if agent_id in settings.local_directory_restricted_agents and (
+            tool.execution_type != "builtin" or tool.name not in DIRECTORY_RESTRICTED_BUILTINS
+        ):
+            return PolicyDecision(
+                allowed=False,
+                reason="工具尚未接入该 Agent 的目录隔离，已拒绝执行",
+                effect=DENY,
+            )
+        return self.evaluate(agent_id=agent_id, tool_name=tool.name)
 
     def evaluate(self, *, agent_id: str | None, tool_name: str) -> PolicyDecision:
         """按「优先级 → 适用范围 → deny 优先」的顺序选出生效规则。"""

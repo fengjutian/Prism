@@ -126,6 +126,9 @@ def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch
     body = _invoke(client, agent, "run_code", {"command": "echo hi"}).json()
     assert body["status"] == ("denied" if restricted else "failed")
     assert body["error_code"] == ("policy_denied" if restricted else "executor_not_available")
+    tools = client.get(f"/api/v1/agents/{agent['id']}/tools").json()["items"]
+    tool = next(item for item in tools if item["name"] == "run_code")
+    assert tool["allowed"] is not restricted
 
 
 def test_registered_tool_without_implementation_cannot_run(client, agent):

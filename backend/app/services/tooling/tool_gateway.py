@@ -22,7 +22,6 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var
 from app.core.telemetry import record_tool, span
@@ -170,16 +169,7 @@ class ToolGateway:
         try:
             tool = registry.get_enabled(tool_name)
             registry.validate_arguments(tool, arguments)
-            if agent_id in settings.local_directory_restricted_agents and (
-                tool.execution_type != "builtin"
-                or tool.name not in {"echo", "current_time", ARTIFACT_READ_TOOL_NAME}
-            ):
-                raise AppError(
-                    ErrorCode.POLICY_DENIED,
-                    "工具尚未接入该 Agent 的目录隔离，已拒绝执行",
-                    status_code=403,
-                )
-            decision = PolicyEngine(self._db).evaluate(agent_id=agent_id, tool_name=tool_name)
+            decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool)
             if not decision.allowed:
                 raise AppError(
                     ErrorCode.POLICY_DENIED,

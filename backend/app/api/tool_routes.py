@@ -587,7 +587,7 @@ def list_agent_tools(
                 )
             )
             continue
-        decision = engine.evaluate(agent_id=agent_id, tool_name=tool.name)
+        decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
         items.append(
             AgentToolRead(
                 name=tool.name,

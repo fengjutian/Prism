@@ -1260,7 +1260,7 @@ class AgentRuntime:
         return {
             tool.name
             for tool in ToolRegistry(db).list_enabled()
-            if tool.read_only and engine.evaluate(agent_id=agent_id, tool_name=tool.name).allowed
+            if tool.read_only and engine.evaluate_tool(agent_id=agent_id, tool=tool).allowed
         }
 
     @staticmethod
@@ -1287,7 +1287,7 @@ class AgentRuntime:
             if bound and tool.name not in bound:
                 # 这个 Agent 没绑这个工具 → 模型连看都看不到它。
                 continue
-            if not engine.evaluate(agent_id=agent.id, tool_name=tool.name).allowed:
+            if not engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed:
                 continue
             specs.append(
                 {
