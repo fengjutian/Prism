@@ -133,7 +133,7 @@ contextvar 放在 `backend/app/core/request_context.py:20`（请求头来的）�
 > ⚠️ **预期行为**：审计 `reason` 进了哈希链（`backend/app/services/audit_chain.py`），
 > 所以**同类操作在不同语言下哈希不同**。这是有意的：审计记录本身也是语言的一部分，
 > 翻译后的 reason 与原文是两条不同的记录。测试
-> `test_audit_hash_differs_per_language` 钉住了这个行为。
+> `test_audit_hash_depends_on_the_reason_language` 钉住了这个行为。
 
 ### 3.7 词表完整性（防漂移）
 

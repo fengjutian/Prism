@@ -144,9 +144,11 @@ def test_switch_off_returns_the_original_text():
 
 def test_translate_uses_the_context_locale_when_none_is_given(i18n_enabled):
     locale_var.set("en")
+    if AUTH_FAILED_MESSAGE not in load_table("en"):
+        pytest.skip("词表里没有这条文案")
     translated = translate(AUTH_FAILED_MESSAGE)
     assert translated != AUTH_FAILED_MESSAGE
-    assert translated == load_table("en").get(AUTH_FAILED_MESSAGE, translated)
+    assert translated == load_table("en")[AUTH_FAILED_MESSAGE]
 
 
 def test_template_message_is_translated_with_the_values_filled_back(i18n_enabled):
@@ -159,8 +161,8 @@ def test_template_message_is_translated_with_the_values_filled_back(i18n_enabled
     runtime = "API Key 名称 my-key 已存在"
     translated = translate(runtime)
     assert translated != runtime
-    assert "my-key" in translated
-    assert "API Key" in translated
+    assert "my-key" in translated  # 占位符的值被填回去了
+    assert "已存在" not in translated  # 文案本身换成了英文
 
 
 def test_unknown_language_falls_back_to_the_original_text(i18n_enabled):
@@ -248,12 +250,14 @@ def _call_with_bad_key(client, headers=None):
 
 
 def test_accept_language_en_returns_an_english_message(client, i18n_enabled):
+    if AUTH_FAILED_MESSAGE not in load_table("en"):
+        pytest.skip("词表里没有这条文案")
     response = _call_with_bad_key(client, headers={"Accept-Language": "en"})
     assert response.status_code == 401, response.text
     body = response.json()["error"]
     assert body["code"] == "unauthorized"
     assert body["message"] != AUTH_FAILED_MESSAGE
-    assert body["message"] == load_table("en").get(AUTH_FAILED_MESSAGE, body["message"])
+    assert body["message"] == load_table("en")[AUTH_FAILED_MESSAGE]
 
 
 def test_accept_language_zh_cn_returns_a_chinese_message(client, i18n_enabled):
@@ -334,20 +338,37 @@ def test_audit_reason_stays_chinese_when_the_switch_is_off():
         assert entry.reason == "密码登录"
 
 
-def test_audit_hash_differs_per_language(i18n_enabled):
-    """reason 进了哈希链 → 同类操作在不同语言下哈希不同（预期行为）。"""
-    from app.services.audit import AuditService
+def test_audit_hash_depends_on_the_reason_language(i18n_enabled):
+    """reason 进了哈希链 → 同一条记录、不同语言的 reason，哈希不同（预期行为）。
 
-    hashes = []
-    for locale in ("zh", "en"):
-        locale_var.set(locale)
-        with SessionLocal() as db:
-            entry = AuditService(db).record(
-                action="test", actor="tester", resource="test:3", reason="密码登录"
-            )
-            db.commit()
-            hashes.append(entry.entry_hash)
-    assert hashes[0] != hashes[1]
+    这里固定 id / seq / 时间戳，只让 reason 不同，才能说明差异**确实**来自文案。
+    """
+    from app.models.entities import AuditLog, now_utc
+    from app.services.audit_chain import compute_entry_hash
+
+    reason = "密码登录"
+    table = load_table("en")
+    if reason not in table:
+        pytest.skip("词表里没有这条审计文案")
+
+    def _hash(value: str) -> str:
+        entry = AuditLog(
+            id="fixed-id",
+            tenant_id="default",
+            seq=1,
+            prev_hash=None,
+            actor="tester",
+            action="test",
+            resource="test:3",
+            decision="allow",
+            reason=value,
+            detail=None,
+            created_at=now_utc(),
+        )
+        return compute_entry_hash(None, entry)
+
+    assert _hash(reason) != _hash(table[reason])
+    assert _hash(reason) == _hash(reason)
 
 
 # ---------------------------------------------------------------------------

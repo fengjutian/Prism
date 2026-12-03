@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from contextlib import contextmanager
 
 import pytest
@@ -68,16 +69,26 @@ def runtime_settings_enabled(monkeypatch):
 def env_override(key: str, value):
     """模拟运维**显式**设置环境变量。
 
-    pydantic 会把被赋值的字段名记进 `model_fields_set`——
-    那正是「运维显式设置过」的判据。收尾时把值与集合都复原，
-    免得后面的用例误以为这个键被环境变量覆盖了。
+    真实部署里这件事发生在进程启动前：`Settings` 从环境变量读到值，
+    该键从此归环境变量管。两件事都要做——把变量放进 `os.environ`，
+    并把 `settings` 里的值同步过去（`Settings` 是导入时加载一次的快照）。
+
+    收尾时把环境变量、字段值与 `model_fields_set` 都复原。
     """
+    env_name = key.upper()
     original_value = getattr(settings, key)
     original_fields = set(settings.__pydantic_fields_set__)
+    had_env = env_name in os.environ
+    original_env = os.environ.get(env_name)
     try:
+        os.environ[env_name] = str(value)
         setattr(settings, key, value)
         yield
     finally:
+        if had_env:
+            os.environ[env_name] = original_env  # type: ignore[assignment]
+        else:
+            os.environ.pop(env_name, None)
         setattr(settings, key, original_value)
         settings.__pydantic_fields_set__.clear()
         settings.__pydantic_fields_set__.update(original_fields)
@@ -210,11 +221,29 @@ def test_env_var_overrides_the_ui_value(client, runtime_settings_enabled):
         assert item["source"] == runtime_config.SOURCE_ENV
 
 
-def test_ui_value_applies_when_env_is_not_explicit(client, runtime_settings_enabled):
+def test_ui_value_applies_when_env_is_not_explicit(client, runtime_settings_enabled, monkeypatch):
     """没有显式环境变量时，界面上的值就该生效（默认值的字段不算「显式」）。"""
-    assert "context_max_chars" not in settings.model_fields_set
+    monkeypatch.delenv("CONTEXT_MAX_CHARS", raising=False)
+    assert not runtime_config.env_explicit("context_max_chars")
     client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
     assert runtime_config.get_setting("context_max_chars") == 12345
+
+
+def test_runtime_assignment_is_not_an_explicit_env_setting(client, runtime_settings_enabled):
+    """运行期改一次 `settings` 不等于「运维在环境变量里钉死了这个键」。
+
+    仓库里不少测试用 `monkeypatch.setattr(settings, ...)` 临时改配置；
+    赋值会被还原，字段名却会永久留在 `model_fields_set` 里。
+    拿它当判据，租户级覆盖就再也生效不了。
+    """
+    monkeypatch_value = settings.context_max_chars
+    try:
+        settings.context_max_chars = 4242
+        assert not runtime_config.env_explicit("context_max_chars")
+        client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+        assert runtime_config.get_setting("context_max_chars") == 12345
+    finally:
+        settings.context_max_chars = monkeypatch_value
 
 
 # ---------------------------------------------------------------------------
