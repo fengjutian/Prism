@@ -44,6 +44,7 @@ from app.api.plugin_market_upload import unavailable_router as plugin_market_upl
 from app.api.preference_routes import router as preference_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
+from app.api.runtime_settings_routes import router as runtime_settings_router
 from app.api.search_routes import router as search_router
 from app.api.secret_routes import router as secret_router
 from app.api.skill_package_routes import router as skill_package_router
@@ -66,6 +67,7 @@ from app.models.entities import Tenant
 from app.services.api_keys import ApiKeyService
 from app.services.approvals import approval_sweep_loop
 from app.services.audit_anchor import anchor_loop
+from app.services.backup_scheduler import scheduler_loop as backup_scheduler_loop
 from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
@@ -175,6 +177,13 @@ async def lifespan(app: FastAPI):
     if settings.workflow_delay_sweep_enabled:
         workflow_task = asyncio.create_task(workflow_maintenance_loop())
 
+    # 自动备份调度：按 cron 表达式把备份写到 StorageBackend。
+    # 默认关闭（BACKUP_SCHEDULE_ENABLED）——它会**主动写外部介质**，
+    # 不该在没配置时隐式发生。多实例部署同样需要外部锁，这里不假装支持。
+    backup_task: asyncio.Task | None = None
+    if settings.backup_schedule_enabled:
+        backup_task = asyncio.create_task(backup_scheduler_loop())
+
     yield
 
     if scheduler_task is not None:
@@ -211,6 +220,11 @@ async def lifespan(app: FastAPI):
         workflow_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await workflow_task
+
+    if backup_task is not None:
+        backup_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await backup_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()
@@ -265,6 +279,7 @@ app.include_router(approval_router)
 app.include_router(approval_flow_router)
 app.include_router(memory_router)
 app.include_router(knowledge_router)
+app.include_router(runtime_settings_router)
 # 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来
 if importlib.util.find_spec("multipart") is not None:
     app.include_router(knowledge_upload_router)

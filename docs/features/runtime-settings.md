@@ -2,9 +2,9 @@
 
 > 对标对象：Octop「环境变量管理」（`api/routers/envs`；本仓功能清单里长期是
 > 🟡「只有 `.env`」——见 `docs/features/octop-feature-inventory.md`）
-> 状态：**已实现**（后端：租户级覆盖 + 加密落库 + 热生效 + 审计留痕；
-> 开关 `RUNTIME_SETTINGS_ENABLED` 默认关）
-> 界面：🚧 未做（前端接线清单见 §5）
+> 状态：**后端已实现**（租户级覆盖 + 加密落库 + 热生效 + 审计留痕；
+> 开关 `RUNTIME_SETTINGS_ENABLED` 默认关）；**路由待注册**（见 §5.1）
+> 界面：🚧 未做（前端接线清单见 §5.3）
 > 目标版本：缺口补齐 W1（设计稿见 [gap-closing-plan.md](gap-closing-plan.md) §5.2）
 
 ## 1. 问题
@@ -174,7 +174,7 @@ ORM 层统一施加租户过滤（`backend/app/db/tenancy.py:24`）；服务层*
 - **换 `SECRETS_KEY` 会让已有密文解不开**——与 Secret 一样，密钥即数据。
 - **不参与备份导出**。备份 payload 里不含运行时配置的密文。
 
-## 5. 接线（需要集成方做的两件事）
+## 5. 接线（需要集成方做的几件事）
 
 ### 5.1 注册路由
 
@@ -209,6 +209,15 @@ app.include_router(runtime_settings_router)
 - 显示 `source`（租户覆盖 / 环境变量 / 默认值），`has_value` 为真时标注
   「本租户已覆盖」；
 - 值**不回显**（列表接口没有值这个字段），要改就重新填一次。
+
+### 5.4 文档索引与接口契约
+
+- `docs/features/README.md` 的功能索引里加一行指向本文
+  （`scripts/check_docs_contract.py` 的「功能文档索引」检查要求每个
+  `docs/features/*.md` 都在索引里，`backend/tests/test_docs_contract.py` 会因此红）；
+- `docs/api-contract.md` 加一节列出这 5 个端点。
+  ⚠️ **必须先做 5.1**：契约检查要求「写进契约的端点真的注册在应用里」，
+  路由没注册就写契约，`check_docs_contract.py` 会报「写了但没有实现」。
 
 ## 6. 明确不做
 

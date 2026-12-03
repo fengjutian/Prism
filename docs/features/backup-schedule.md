@@ -107,6 +107,7 @@
 | `GET /api/v1/backup/runs` | `read` | 列出当前租户的备份执行记录（新的在前，失败的也在） |
 | `GET /api/v1/backup/runs/{run_id}` | `read` | 读取一条执行记录 |
 | `GET /api/v1/backup/files` | `read` | 列出存储后端里当前租户的备份对象（只给 key） |
+| `GET /api/v1/backup/schedule` | `read` | 自动备份的当前状态（开关 / cron / 下次触发时间 / 保留份数 / 存储后端） |
 
 **租户隔离是硬要求**：所有查询都带 `tenant_id`，别的租户的记录一律 404
 （ORM 层还有一道过滤，见 [security.md](../security.md) 的多租户一节）。

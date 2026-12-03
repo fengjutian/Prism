@@ -267,6 +267,7 @@ export interface CronJob {
 /** 知识库：文档集合，检索单位是块（chunk）而不是整篇文档。 */
 export interface KnowledgeBase {
  id:string; name:string; description:string;
+ allowed_agent_ids?:string[];
  embedding_model:string; chunk_count:number; created_at:string;
 }
 

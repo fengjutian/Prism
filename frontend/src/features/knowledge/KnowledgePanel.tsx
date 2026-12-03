@@ -4,7 +4,8 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {ArrowLeft, Database, Pencil, Plus, Trash2} from "lucide-react";
+import {ArrowLeft, Database, Files, Pencil, Plus, Trash2} from "lucide-react";
+import {useWorkspace} from "../../stores/workspace";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
@@ -33,6 +34,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
   const [baseName,setBaseName]=useState("");
   const [baseDescription,setBaseDescription]=useState("");
+  const [allowedAgentIds,setAllowedAgentIds]=useState<string[]>([]);
+  const [restrictAgents,setRestrictAgents]=useState(false);
+  const agents=useWorkspace((state)=>state.agents);
+  const agentOptions=[...agents.map(({id,name})=>({id,name})),
+    ...allowedAgentIds.filter((id)=>!agents.some((agent)=>agent.id===id))
+      .map((id)=>({id,name:id}))];
   const [documentName,setDocumentName]=useState("");
   const [documentContent,setDocumentContent]=useState("");
   const [query,setQuery]=useState("");
@@ -76,14 +83,23 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     setEditingBase(base);
     setBaseName(base?.name ?? "");
     setBaseDescription(base?.description ?? "");
+    const ids=base?.allowed_agent_ids ?? [];
+    setAllowedAgentIds(ids);
+    setRestrictAgents(ids.length>0);
     setCreateOpen(true);
   }
 
+  function openDocuments(base:KnowledgeBase) {
+    setSelectedId(base.id);
+    setActiveTab("documents");
+  }
+
   async function saveBase() {
-    if(!canWrite||busy||!baseName.trim()) return;
+    if(!canWrite||busy||!baseName.trim()||(restrictAgents&&!allowedAgentIds.length)) return;
     setBusy(true);
     try {
-      const data={name:baseName.trim(),description:baseDescription.trim()};
+      const data={name:baseName.trim(),description:baseDescription.trim(),
+        allowed_agent_ids:restrictAgents?allowedAgentIds:[]};
       const saved=editingBase
         ? await api.updateKnowledgeBase(editingBase.id,data)
         : await api.createKnowledgeBase(data);
@@ -224,10 +240,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       </div>}
       <div className="knowledge-grid" aria-label={t("知识库")} aria-busy={loading}>
           {shownBases.map((base)=><article className="knowledge-card" key={base.id}>
-            <button type="button" className="knowledge-card-title" onClick={()=>{
-              setSelectedId(base.id);
-              setActiveTab("documents");
-            }}><span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
+            <button type="button" className="knowledge-card-title" onClick={()=>openDocuments(base)}>
+              <span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
               <strong>{base.name}</strong>
             </button>
             {base.description&&<p>{base.description}</p>}
@@ -235,14 +249,19 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <div><dt>{t("块数")}</dt><dd>{base.chunk_count}</dd></div>
               <div><dt>{t("嵌入模型")}</dt><dd>{base.embedding_model}</dd></div>
             </dl>
-            {canWrite&&<div className="knowledge-card-actions">
+            <div className="knowledge-card-actions">
+              <UiButton onClick={()=>openDocuments(base)}>
+                <Files size={14} aria-hidden="true"/>{t(canWrite?"管理文档":"查看文档")}
+              </UiButton>
+              {canWrite&&<>
               <UiButton disabled={busy} onClick={()=>openBaseForm(base)}>
                 <Pencil size={14} aria-hidden="true"/>{t("编辑")}
               </UiButton>
               <UiButton variant="danger" disabled={busy} onClick={()=>setDeletingBase(base)}>
                 <Trash2 size={14} aria-hidden="true"/>{t("删除")}
               </UiButton>
-            </div>}
+              </>}
+            </div>
           </article>)}
       </div>
       {!shownBases.length&&<div className="knowledge-empty" role="status">
@@ -321,9 +340,29 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         <label>{t("描述（可选）")}
           <UiInput value={baseDescription} maxLength={1000} onChange={(event)=>setBaseDescription(event.target.value)}/>
         </label>
+        <fieldset className="knowledge-access" disabled={busy}>
+          <legend>{t("可检索的 Agent")}</legend>
+          <label><input type="radio" name="knowledge-access" checked={!restrictAgents}
+            onChange={()=>setRestrictAgents(false)}/>{t("所有 Agent")}</label>
+          <label><input type="radio" name="knowledge-access" checked={restrictAgents}
+            onChange={()=>setRestrictAgents(true)}/>{t("仅指定 Agent")}</label>
+          {restrictAgents&&<div className="knowledge-agent-options">
+            {agentOptions.map(({id,name})=>{
+              const checked=allowedAgentIds.includes(id);
+              return <label key={id}>
+                <input type="checkbox" checked={checked} disabled={!checked&&allowedAgentIds.length>=50}
+                  onChange={()=>setAllowedAgentIds((ids)=>checked?ids.filter((item)=>item!==id):[...ids,id])}/>
+                {name}
+              </label>;
+            })}
+            {!allowedAgentIds.length&&<small>{t("请选择至少一个 Agent。")}</small>}
+            {allowedAgentIds.length>=50&&<small>{t("最多可选择 50 个 Agent。")}</small>}
+          </div>}
+        </fieldset>
         <div className="ui-dialog-actions">
           <UiButton disabled={busy} onClick={()=>setCreateOpen(false)}>{t("取消")}</UiButton>
-          <UiButton type="submit" variant="primary" disabled={busy||!baseName.trim()}>
+          <UiButton type="submit" variant="primary"
+            disabled={busy||!baseName.trim()||(restrictAgents&&!allowedAgentIds.length)}>
             {t(editingBase?"保存":"创建知识库")}
           </UiButton>
         </div>
