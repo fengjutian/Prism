@@ -527,6 +527,15 @@ class Settings(BaseSettings):
     # {"version": "..."} / {"tag_name": "..."} 的 JSON。
     update_check_url: str = "https://api.github.com/repos/fengjutian/open-agent-os/releases/latest"
     update_check_timeout_seconds: float = 5.0
+    # ---- 产物内容索引（见 docs/features/artifact-search.md）----
+    # 落盘时把可解析的文本类产物解析成正文并建索引。
+    # **默认开**：这个能力是**纯增量**的——它只让搜索多出正文命中，
+    # 不改变任何既有命中与响应形状（关掉时搜索行为与加索引前逐字节一致）。
+    artifact_index_enabled: bool = True
+    # FTS5 全文召回（与子串匹配并存；关掉后退回纯子串）。
+    artifact_fts_enabled: bool = True
+    # 工具目录（catalog）。默认关——新端点在没开时一律 404。
+    tool_catalog_enabled: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

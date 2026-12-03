@@ -2,9 +2,9 @@
 
 > 对标：Octop 的斜杠命令（`infra/gateway/slash`、`api/routers/slash`，见 octop-feature-inventory §8「网关与多渠道」）
 > 状态：**已实现（服务端命令目录 + `/status` 等只读命令执行）**。合并上游 Ant Design
-> 重写后，新前端只保留客户端命令菜单（见 [chat-slash-commands.md](chat-slash-commands.md)），
-> 服务端命令的结果卡片尚未接入新界面；webhook 通道接入与 `/compact` 未做。
-
+> 状态：**已实现**（服务端命令目录 + `/status`、`/memory`、`/compact` 执行；
+> 新前端已接回目录与结果卡片，见 [chat-slash-commands.md](chat-slash-commands.md)）。
+> 仍未做：webhook / IM 通道侧的斜杠命令（目录已在服务端，通道语义待定）。
 配套：[API 契约](../api-contract.md)、[用量报表](usage-report.md)、[技能管理界面](skills-ui.md)。
 
 ## 1. 问题：聊天中间什么都得靠「切视图」
@@ -59,12 +59,16 @@
 
 解析时按命令名或别名匹配；匹配不上就返回「不是命令」，输入照常发出去。
 
-### 2.4 服务端命令只读，且不调模型
+### 2.4 默认只读；只有 `/compact` 会写、会花钱
 
-服务端这一侧只做**只读**命令，而且**不调模型**：
+服务端这一侧的默认形态是**只读且不调模型**：
 
 - 不调模型 → **不产生 token 消耗**。用户在输入框里敲 `/status` 不该被计费；
-- 只读 → 不需要新的权限点（用 `read` 即可），也不会和别的接口抢状态。
+- 只读 → 用 `read` 权限即可，也不会和别的接口抢状态。
+
+唯一的例外是 `/compact`：它要把历史压成摘要，必然调一次模型并写
+`conversation.summary`。因此它单独标了 `write=True`，要求 `write:agents`，
+并且**仍然走网关**（配额、熔断、兜底都生效）——不另开一条绕过计量的暗路。
 
 改状态的命令（新建会话、切模式）走各自的既有 REST 接口，斜杠命令只是它们的
 另一个入口。**不另开一条写路径**——同一件事有两套语义，迟早对不上。
@@ -120,10 +124,9 @@
 
 ### 3.2 前端：输入框里的命令菜单
 
-> 合并上游重写后，本节描述的面板与结果卡片属于旧紧凑前端（`panels.tsx`），
-> 新前端目前只有客户端命令菜单（`frontend/src/features/chat/slashCommands.ts`，
-> 见 [chat-slash-commands.md](chat-slash-commands.md)）。服务端命令目录已就绪，
-> 结果卡片待接回。
+> 合并上游重写后，新前端已接回服务端目录与结果卡片：
+> `frontend/src/features/chat/slashCommands.ts` 负责目录（服务端为主、内置两条兜底），
+> `ChatPanel` 负责渲染卡片。命令面板与分发见 [chat-slash-commands.md](chat-slash-commands.md)。
 
 在对话输入框里：
 
@@ -144,9 +147,14 @@
 
 ### 3.3 前端：命令结果卡片
 
-结果卡片渲染在会话标题与消息列表之间，每张卡片带命令名（`/status`）、
-标题与正文，可以单独关闭。换会话时清空——上一个会话的命令结果留在
+结果卡片由 `frontend/src/features/chat/SlashResultCard.tsx` 渲染在**消息流末尾**：
+卡片带命令名、标题、正文与时间；`/compact` 显示压缩前后字符数与节省量，
+`/status` 显示运行状态/耗时/token，`/memory` 直接列记忆条目；
+不认识的命令落到可折叠的 JSON。换会话时清空——上一个会话的命令结果留在
 新会话里只会让人困惑。
+
+卡片**不是会话消息**（不写 `messages` 表），但会随 store 一起进内存；
+刷新页面后卡片消失，这是有意的：可重放的事实走运行/审计，不靠卡片当记录。
 
 ## 4. 边界
 
@@ -164,12 +172,15 @@
 | 其他 Agent 的记忆 | 不列 |
 | 命令目录为空 | `/help` 显示"（命令目录为空）"，不报错 |
 | 命令执行失败 | 走统一的错误提示，不吞异常 |
+| `/compact` 没有新历史 | `data.compressed=false`，不调模型、不写摘要 |
+| `/compact` 的 Agent 已删除 | 404，不硬造一个空 Agent |
+| 只读角色执行 `/compact` | 403（会写摘要并消耗 token，要求 `write:agents`） |
 
 ## 5. 明确不做
 
-- **不做 `/compact`**（压缩历史）。它要调模型 → 产生 token 消耗，
-  而且要动 `conversation.summary` / `summary_message_count` 这套
-  已经和运行时耦合的状态。在把这套状态的语义理顺之前不动它。
+- **不做「/compact 之外的压缩入口」**。手动压缩只此一条，且只压
+  「最近 `context_summary_keep_messages` 条之外」的历史，与自动摘要共用
+  `conversation.summary` / `summary_message_count` 这套状态。
 - **不做 webhook 通道的斜杠命令**。命令目录已经在服务端，通道接入是
   下一步；但要先把「命令在通道里的语义」定下来——通道里的命令要不要
   回消息给外部用户？失败怎么回？这些没定之前不接。
@@ -179,8 +190,8 @@
   不做 `--flag` 风格。
 - **不做命令历史**（↑ 翻上一条命令）。浏览器的历史由浏览器管，
   应用里再存一份就是第二份真相。
-- **不做命令的权限分级**。v1 的命令要么是只读（read 权限），
-  要么是本地动作，不涉及更细的权限点。
+- **只做粗粒度权限**：只读命令要 `read`，会写/花钱的命令（`/compact`）要
+  `write:agents`；不做逐命令的自定义权限点。
 - **不在服务端执行客户端命令**。见 §2.4。
 
 ## 6. 实现位置
@@ -191,13 +202,14 @@
 | 接口 | `backend/app/api/slash_routes.py` |
 | DTO | `backend/app/schemas/dto.py`（`SlashCommandRead` / `SlashCommandListRead` / `SlashExecuteRequest` / `SlashExecuteResult`） |
 | 路由注册 | `backend/app/main.py` |
-| 前端菜单与帮助文本 | `frontend/src/features/chat/slashCommands.ts`（客户端命令，见 [chat-slash-commands.md](chat-slash-commands.md)） |
-| 旧前端分发与结果卡片 | 合并前在 `panels.tsx` / `App.tsx`；新前端待回填 |
-| 前端 API | `frontend/src/api.ts`（服务端命令端点待接回） |
+| 前端目录（服务端为主 + 内置兜底） | `frontend/src/features/chat/slashCommands.ts` |
+| 结果卡片 | `frontend/src/features/chat/SlashResultCard.tsx` + `slash-card.css` |
+| 执行与卡片状态 | `frontend/src/stores/chat.ts`（`executeSlash`） |
+| 前端 API | `frontend/src/api.ts`（`slashCommands` / `executeSlashCommand`） |
 
 ## 7. 测试
 
-后端 `backend/tests/test_slash.py`（27 条）：
+后端 `backend/tests/test_slash.py`（31 条）：
 
 - 目录：列出命令；每条都说清用法、说明、分类与执行位置；别名不重复；
 - 解析：空串、普通文本、`/usr/bin/env`、拼错的 `/hepl` 都**不是**命令；
@@ -207,9 +219,16 @@
 - `/status`：报出会话信息；没跑过时说「还没有运行过」；跑过时报出状态；
   **模型没上报 token 时写「未上报」且 `data.run.prompt_tokens` 是 null**；
 - `/memory`：空时说明没有记忆；Agent 级与**租户级**都列；别的 Agent 的不列；
+- `/compact`：压缩「最近 keep 条之外」的历史并写回 `summary` /
+  `summary_message_count`；没有新历史时 `compressed=false` 且不调模型；
+  viewer 执行 → 403；
 - 审计：写 `slash.execute`，且**断言动作名本身**（前缀匹配会把
   `slash.executed` 也算进来）；
 - 租户隔离：别人的会话 → 404。
+
+前端 `frontend/src/features/chat/slashCommands.test.ts`（7 条）与
+`SlashResultCard.test.tsx`（4 条）：目录合并/别名、参数切分、卡片渲染
+（`/compact` 指标、`/memory` 列表、未知命令落到 JSON）。
 
 e2e（`frontend/e2e/smoke.py`）：输入 `/` 弹出菜单 → 从菜单选 `/help`
 → `/status` 返回会话概况 → `/mode plan` 真的切了模式。
@@ -220,4 +239,5 @@ e2e（`frontend/e2e/smoke.py`）：输入 `/` 弹出菜单 → 从菜单选 `/he
 「token 没上报时写成 0」「`/memory` 漏掉租户级记忆」
 「`/memory` 把别的 Agent 的记忆也列出来」
 「未知命令也被认成命令」「执行命令不写审计」
-「跨租户返回 403 而不是 404」逐个改坏一次，确认对应用例真的会红。
+「跨租户返回 403 而不是 404」「`/compact` 不要求 write 权限」
+逐个改坏一次，确认对应用例真的会红。

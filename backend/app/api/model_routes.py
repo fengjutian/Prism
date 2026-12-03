@@ -20,12 +20,37 @@ from app.services.model_providers.local_catalog import (
 )
 from app.services.model_providers.model_connection import openai_connection
 from app.services.model_providers.model_discovery import discover_connection, discover_models
+from app.services.model_providers.presets import load_provider_presets
 
 router = APIRouter(prefix="/api/v1/models", tags=["models"])
 
 
 class ModelDiscoveryRead(BaseModel):
     models: list[str]
+
+
+class ReasoningPresetRead(BaseModel):
+    # 对应 core/model_capabilities.py 里的适配器名；None 表示没有推理档位。
+    adapter: str | None = None
+    modes: list[str] = Field(default_factory=list)
+    efforts: list[str] = Field(default_factory=list)
+
+
+class ProviderPresetRead(BaseModel):
+    """一个提供商预设（**不含任何凭据**）。"""
+
+    id: str
+    name: str
+    base_url: str
+    # 上游类型：openai_compatible / ollama / mock / anthropic
+    kind: str
+    # 协议：openai_chat_completions / anthropic_messages / ollama_chat
+    protocol: str
+    # 鉴权方式：bearer / x-api-key / none
+    auth_style: str
+    models: list[str]
+    capabilities: dict[str, object]
+    reasoning: ReasoningPresetRead
 
 
 class DefaultModelRead(BaseModel):
@@ -59,6 +84,16 @@ def update_default_model(payload: DefaultModelInput, _principal: PlatformAdmin):
 @router.get("/providers", response_model=list[ProviderRead])
 def list_providers(_principal: PlatformAdmin):
     return [public_record(row) for row in records()]
+
+
+@router.get("/presets", response_model=list[ProviderPresetRead])
+def list_provider_presets(_principal: Principal = Depends(require_permission(READ))):
+    """模型提供商预设清单。
+
+    **只读**：里面只有地址、协议、模型 id 与默认能力，没有任何凭据。
+    预设是「填表时的建议值」——真正生效的是目录库里存的那份配置。
+    """
+    return [ProviderPresetRead(**preset.as_dict()) for preset in load_provider_presets()]
 
 
 @router.put("/providers/{provider_id}", response_model=ProviderRead)

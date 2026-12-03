@@ -30,7 +30,12 @@ from app.schemas.dto import (
 from app.services import abac
 from app.services.audit import AuditService
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
-from app.services.knowledge_base.knowledge import add_document, delete_document, search_chunks
+from app.services.knowledge_base.knowledge import (
+    add_document,
+    delete_document,
+    list_visible_bases,
+    search_chunks,
+)
 from app.services.knowledge_base.ocr import ocr_status
 
 DEFAULT_PAGE_SIZE = 50
@@ -106,6 +111,12 @@ def list_knowledge_bases(
         )
         total = len(allowed)
         items = allowed[offset : offset + limit]
+    else:
+        # 系统库（产物索引）装的是产物正文，不是用户上传的文档，
+        # 不该占用户的知识库列表。检索照常——系统库里的文档照样能搜到。
+        visible, visible_total = list_visible_bases(db, limit=limit, offset=offset)
+        items = visible
+        total = visible_total
     return Page[KnowledgeBaseRead](items=items, total=total, limit=limit, offset=offset)
 
 

@@ -113,6 +113,14 @@ class AgentUpdate(BaseModel):
     welcome_message: str | None = Field(default=None, max_length=4000)
     quick_prompts: list[QuickPromptWrite] | None = Field(default=None, max_length=12)
     semantic_cache_enabled: bool | None = None
+    # 人设代号（可运行时切换）。为空 = 无人设；
+    # 显式传 null 表示**清掉**人设（这一列在库里可空）。
+    # 代号是否存在由服务层校验（不存在 → 422）。
+    persona_code: str | None = Field(default=None, max_length=16)
+    # 该 Agent 绑定的工具名列表（工具目录 catalog 应用后的结果）。
+    # **空列表 = 不额外限制**——不是「一个工具都不能用」：
+    # 老 Agent 没绑过工具，但它们照常能用全部已启用工具。
+    tool_names: list[str] | None = Field(default=None, max_length=50)
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
@@ -124,7 +132,7 @@ class AgentUpdate(BaseModel):
         description / welcome_message 列可空，显式传 null 用以清空，故不在此列。
         """
         for field in ("name", "system_prompt", "model", "skill_names", "secret_names",
-                      "labels", "quick_prompts", "semantic_cache_enabled"):
+                      "labels", "quick_prompts", "semantic_cache_enabled", "tool_names"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -144,6 +152,10 @@ class AgentRead(BaseModel):
     welcome_message: str | None = None
     quick_prompts: list[dict] = Field(default_factory=list)
     semantic_cache_enabled: bool = False
+    # 当前人设代号（运行时叠加层）。为空 = 无人设。
+    persona_code: str | None = None
+    # 该 Agent 绑定的工具名列表。空 = 不额外限制。
+    tool_names: list[str] = Field(default_factory=list)
     # 资源级授权属性：归属人与自由标签
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)

@@ -34,7 +34,15 @@ from typing import Any
 from app.core.config import ProviderConfig, RouteConfig, settings
 from app.core.errors import AppError, ErrorCode
 from app.core.model_capabilities import ModelCapabilities
-from app.services.model_providers.local_catalog import LOCAL_PREFIX, model_alias, provider_key, public_record, records
+from app.services.model_providers.local_catalog import (
+    LOCAL_PREFIX,
+    catalog_capabilities,
+    model_alias,
+    provider_key,
+    public_record,
+    records,
+)
+from app.services.model_providers.presets import PROVIDER_KINDS, is_known_kind
 
 logger = logging.getLogger(__name__)
 
@@ -62,10 +70,10 @@ class ProviderSpec:
     def supports_vision(self) -> bool:
         """这个上游的实现能不能吃图片。
 
-        只有 OpenAI 兼容层在代码里处理了 image_urls；Ollama 那条路径
-        没有实现图片输入，所以这里按 kind 判断而不是按配置猜测。
+        只有 OpenAI 兼容层与 Anthropic 适配器在代码里处理了 image_urls；
+        Ollama 那条路径没有实现图片输入，所以这里按 kind 判断而不是按配置猜测。
         """
-        return self.kind == "openai_compatible"
+        return self.kind in {"openai_compatible", "anthropic"}
 
     def masked(self) -> dict[str, Any]:
         """对外展示用的形态：密钥只留首尾各 4 位。"""
@@ -201,12 +209,22 @@ class ProviderRegistry:
     def capabilities_for(
         self, logical_model: str, provider_id: str | None = None
     ) -> ModelCapabilities | None:
-        """按 "provider/model" → "model" 的顺序查能力标记。
+        """按 "目录库 → provider/model → model" 的顺序查能力标记。
 
         同一个逻辑 id 出现在两个上游时，光看 model id 分不清是哪一个的能力，
         因此允许按 "上游/模型" 精确配置；没配就回落到旧的按 model id 查。
+
+        **目录库优先**：目录库里存的能力是这台机器上显式配下来的，
+        比环境变量里的默认标记更贴近实际。目录里没配才回落，
+        **环境变量那条路径的行为逐字节不变**。
         """
         if provider_id:
+            if provider_id.startswith(LOCAL_PREFIX):
+                # 只有目录库里的供应商才查目录：环境变量配置的供应商
+                # 走的是另一条路径，不能被目录库的读影响。
+                catalog = catalog_capabilities(provider_id, logical_model)
+                if catalog is not None:
+                    return catalog
             scoped = settings.model_capabilities.get(f"{provider_id}/{logical_model}")
             if scoped is not None:
                 return scoped
@@ -244,7 +262,13 @@ def _spec_from_config(provider_id: str, config: ProviderConfig) -> ProviderSpec:
 
 
 def _legacy_spec() -> ProviderSpec:
-    """用旧配置合成一个等价上游。"""
+    """用旧配置合成一个等价上游。
+
+    **行为与今天逐字节不变**：认不出的 `MODEL_PROVIDER` 仍然落 Mock。
+    但会**记一条警告**——静默落 Mock 的症状是「模型一句话都不说」，
+    与「上游类型写错了」之间没有任何线索。Anthropic 走 `MODEL_PROVIDERS`
+    （legacy 单上游没有 Anthropic 的地址/密钥配置项）。
+    """
     kind = settings.model_provider
     if kind == "ollama":
         return ProviderSpec(
@@ -263,6 +287,11 @@ def _legacy_spec() -> ProviderSpec:
             api_key=settings.model_api_key,
             timeout_seconds=settings.model_timeout_seconds,
             legacy=True,
+        )
+    if kind not in ("mock", "ollama", "openai_compatible"):
+        logger.warning(
+            "unknown MODEL_PROVIDER falls back to mock",
+            extra={"fields": {"model_provider": kind}},
         )
     return ProviderSpec(
         id=LEGACY_PROVIDER_ID,
@@ -314,6 +343,29 @@ def validate_routes(
                 )
 
 
+def validate_provider_kinds(providers: dict[str, ProviderSpec]) -> None:
+    """启动期校验：上游类型必须有对应适配器。
+
+    **未知 kind 直接启动失败**——静默落 Mock 的症状是「某个模型莫名其妙
+    一句话都不说」，与「上游类型写错了」之间没有任何线索，排查成本远高于
+    启动报错（与 `validate_routes` 同一个立场）。
+    """
+    unknown = {
+        provider_id: spec.kind
+        for provider_id, spec in providers.items()
+        if not is_known_kind(spec.kind)
+    }
+    if not unknown:
+        return
+    raise AppError(
+        ErrorCode.INTERNAL_ERROR,
+        "配置里有不受支持的上游类型："
+        + "、".join(f"{provider_id}={kind}" for provider_id, kind in sorted(unknown.items())),
+        status_code=500,
+        details={"unknown_kinds": unknown, "known_kinds": list(PROVIDER_KINDS)},
+    )
+
+
 def build_registry(
     provider_configs: dict[str, ProviderConfig] | None = None,
     route_configs: list[RouteConfig] | None = None,
@@ -327,6 +379,7 @@ def build_registry(
     if not provider_configs:
         # 兼容路径：旧配置合成单上游，行为与今天逐字节一致。
         providers = {LEGACY_PROVIDER_ID: _legacy_spec()}
+        validate_provider_kinds(providers)
         routes = (ModelRoute(match="*", provider=LEGACY_PROVIDER_ID),)
         return ProviderRegistry(providers, routes)
 
@@ -334,6 +387,7 @@ def build_registry(
         provider_id: _spec_from_config(provider_id, config)
         for provider_id, config in provider_configs.items()
     }
+    validate_provider_kinds(providers)
     routes = _routes_from_config(route_configs, providers)
     if not routes:
         # 没写路由规则 = 单上游兜底：落到清单里的第一个。

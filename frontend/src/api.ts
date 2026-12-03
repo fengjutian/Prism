@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
@@ -271,6 +271,14 @@ export const api={
  guardrailEvents:(limit=50,direction?:string)=>request<{items:GuardrailEvent[]}>(
   `/guardrails/events?limit=${limit}${direction?`&direction=${direction}`:""}`),
  guardrailPresets:()=>request<{presets:Record<string,{name:string;pattern:string}[]>}>("/guardrails/presets"),
+ /** 斜杠命令目录：前端菜单、渠道、CLI 读同一份。 */
+ listSlashCommands:()=>request<{commands:SlashCommandSpec[]}>("/slash/commands"),
+ /** 同 `listSlashCommands`：保留别名，既有调用点不必改。 */
+ slashCommands:()=>request<{commands:SlashCommandSpec[]}>("/slash/commands"),
+ /** 执行服务端斜杠命令（/status、/memory、/compact）。 */
+ executeSlashCommand:(command:string,conversationId:string,args="")=>
+  request<SlashExecuteResult>("/slash/execute",{method:"POST",
+   body:JSON.stringify({command,conversation_id:conversationId,args})}),
  runtimeSettings:()=>request<RuntimeSettingsRead>("/runtime-settings"),
  runtimeSettingsEffective:()=>request<RuntimeSettingsEffective>("/runtime-settings/effective"),
  saveRuntimeSetting:(key:string,value:number|boolean|string)=>

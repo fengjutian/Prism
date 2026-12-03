@@ -33,6 +33,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -129,7 +130,7 @@ class ProgressThrottle:
 
 
 def enqueue_download_job(
-    db,
+    db: Session,
     *,
     kind: str = KIND_OLLAMA,
     model_name: str,
@@ -151,7 +152,7 @@ def enqueue_download_job(
 
 
 def list_download_jobs(
-    db,
+    db: Session,
     *,
     kind: str | None = None,
     status: str | None = None,
@@ -172,12 +173,12 @@ def list_download_jobs(
     return list(db.scalars(statement.limit(max(1, limit))).all())
 
 
-def get_download_job(db, job_id: str) -> ModelDownloadJob | None:
+def get_download_job(db: Session, job_id: str) -> ModelDownloadJob | None:
     """按 id 取一个任务。**别的租户取不到**（`db.get` 也受租户过滤保护）。"""
     return db.get(ModelDownloadJob, job_id)
 
 
-def retry_job(db, job: ModelDownloadJob) -> ModelDownloadJob:
+def retry_job(db: Session, job: ModelDownloadJob) -> ModelDownloadJob:
     """把失败的任务重新排队。
 
     重新排队而不是原地重置 attempts——**重试次数要留着**：
@@ -196,7 +197,7 @@ def retry_job(db, job: ModelDownloadJob) -> ModelDownloadJob:
 # ---------------------------------------------------------------------------
 
 
-def _write_progress(db, job_id: str, percent: int) -> None:
+def _write_progress(db: Session, job_id: str, percent: int) -> None:
     """回写进度（调用方已经限频）。
 
     **用 worker 自己的会话，不另开连接。** 这里的「调用方」是后台 worker
@@ -217,7 +218,7 @@ def _write_progress(db, job_id: str, percent: int) -> None:
     db.commit()
 
 
-def _finish(db, job_id: str, *, status_value: str, error: str = "", progress: int | None = None) -> None:
+def _finish(db: Session, job_id: str, *, status_value: str, error: str = "", progress: int | None = None) -> None:
     """把任务落到终态（succeeded / failed）。"""
     values: dict[str, Any] = {
         "status": status_value,

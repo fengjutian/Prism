@@ -20,12 +20,14 @@ from app.core.tenancy import current_tenant
 from app.models.entities import (
     Agent,
     AgentRelease,
+    ApiKey,
     Conversation,
     Message,
     Run,
     Team,
     ToolApproval,
     ToolInvocation,
+    User,
     now_utc,
 )
 from app.services import agent_releases, guardrails, semantic_cache
@@ -65,6 +67,7 @@ from app.services.runs import (
 from app.services.skills import compose_system_prompt_parts
 from app.services.summarizer import summarize_history
 from app.services.teams import context_block as team_context_block
+from app.services.persona.loader import render_runtime_persona
 from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
@@ -78,6 +81,24 @@ from app.services.tooling.tool_registry import ToolRegistry
 from app.services.workspace_image import collect_workspace_images, to_image_url
 
 logger = logging.getLogger(__name__)
+
+
+def _user_display(db: Session) -> str:
+    """当前用户的称呼（人设模板里要用）。
+
+    取不到就返回通用称谓「用户」：人设是**叠加层**，
+    不该因为「叫不出用户名」就让整轮对话失败。
+    """
+    key_id = principal_key_id_var.get()
+    if not key_id:
+        return "用户"
+    api_key = db.get(ApiKey, key_id)
+    if api_key is None or not getattr(api_key, "user_id", None):
+        return "用户"
+    user = db.get(User, api_key.user_id)
+    if user is None:
+        return "用户"
+    return (user.display_name or "").strip() or "用户"
 
 
 def max_iterations_message(limit: int) -> str:
@@ -448,6 +469,26 @@ class AgentRuntime:
         resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
         system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, effective)
+        # 人设叠加层（可在运行时切换）。
+        #
+        # **不改写 `Agent.system_prompt` 字段本身**——那是用户手写的提示词，
+        # 人设是叠加在它上面的一层。切换人设只改 `agents.persona_code`，
+        # 之后的消息走新人设，之前的历史不动。
+        #
+        # 人设取 **Agent 当前值**而不是发布快照：它是运行时覆盖层，
+        # 不是被发布钉住的配置（与 `secret_names` 同一口径）。
+        # 没有设人设的 Agent 走原路径，system prompt 逐字节不变。
+        persona_chars = 0
+        persona_code = getattr(agent, "persona_code", None)
+        if persona_code:
+            persona_block = render_runtime_persona(
+                persona_code,
+                agent_name=agent.name,
+                user_display=_user_display(db),
+            )
+            if persona_block:
+                system_prompt = f"{persona_block}\n\n{system_prompt}".strip()
+                persona_chars = len(persona_block)
         hint = mode_hint(resolved_mode)
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
@@ -541,7 +582,7 @@ class AgentRuntime:
 
         # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
         # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
-        all_specs = self._available_tool_specs(db, agent_id=agent.id)
+        all_specs = self._available_tool_specs(db, agent=agent)
         tool_specs = filter_tool_specs(
             all_specs,
             mode=resolved_mode,
@@ -733,7 +774,7 @@ class AgentRuntime:
         messages = list(run.checkpoint or [])
         mode = normalize_mode(conversation.mode)
         tool_specs = filter_tool_specs(
-            self._available_tool_specs(db, agent_id=agent.id),
+            self._available_tool_specs(db, agent=agent),
             mode=mode,
             read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
         )
@@ -1188,15 +1229,30 @@ class AgentRuntime:
         }
 
     @staticmethod
-    def _available_tool_specs(db: Session, *, agent_id: str) -> list[dict[str, Any]]:
+    def _available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
+        """这个 Agent 能看到的工具。
+
+        两道闸：
+
+        1. **策略**（`PolicyEngine`）——能不能调，是治理问题；
+        2. **绑定**（`agents.tool_names`）——用哪些工具，是配置问题。
+
+        ⚠️ `tool_names` 为空 = **不额外限制**（不是「一个工具都不能用」）。
+        绝大多数老 Agent 没绑过任何工具，但它们照常能用全部已启用工具；
+        把空列表解释成「全禁」等于给老 Agent 加一列就把它们全打瞎了。
+        """
         engine = PolicyEngine(db)
+        bound = set(agent.tool_names or [])
         specs: list[dict[str, Any]] = []
         for tool in ToolRegistry(db).list_enabled():
             if tool.name == ARTIFACT_READ_TOOL_NAME:
                 # 平台能力，不跟着注册表一起暴露：
                 # 只有真的存在旁路结果时才让模型看见它（见 _expose_artifact_read）
                 continue
-            if not engine.evaluate(agent_id=agent_id, tool_name=tool.name).allowed:
+            if bound and tool.name not in bound:
+                # 这个 Agent 没绑这个工具 → 模型连看都看不到它。
+                continue
+            if not engine.evaluate(agent_id=agent.id, tool_name=tool.name).allowed:
                 continue
             specs.append(
                 {

@@ -24,9 +24,9 @@
   引用标注、读取门、向量检索全部现成。
   系统库**不出现在用户的知识库列表里**（靠 `is_system` 过滤），但检索照常。
 
-跨租户隔离是硬要求：ORM 层（知识库、文档）靠 `with_loader_criteria` 强制过滤；
-FTS5 虚表不在 ORM 里，**必须自己带 `tenant_id` 条件**——
-所有查询都同时 join `tool_artifacts` 并按租户过滤，产物被删掉后也不会留下孤儿命中。
+跨租户隔离是硬要求：ORM 层（知识库、文档、产物）靠 `with_loader_criteria` 强制过滤；
+FTS5 索引不在 ORM 里，**必须自己带 `tenant_id` 条件**，并且再用 ORM 复核一遍
+（产物行还在不在、本租户是不是它）——两道过滤都过了才算命中。
 """
 
 from __future__ import annotations
@@ -37,7 +37,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import create_engine, event, select
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -76,8 +77,9 @@ _CREATE_FTS = (
 # 下划线也算分隔符），所以「查询词」和「正文」用的是同一套切法。
 _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 
-# FTS5 不可用时置 False（SQLite 没编 FTS5 时降级成纯子串匹配）。
-_fts_available: bool | None = None
+# FTS5 不可用时置 False（SQLite 没编 FTS5 时整个内容索引停用）。
+_fts_supported: bool | None = None
+_fts_engine: Engine | None = None
 
 
 def index_enabled() -> bool:
@@ -102,6 +104,81 @@ class ArtifactContentHit:
 
 
 # ---------------------------------------------------------------------------
+# FTS5 索引库（独立文件）
+# ---------------------------------------------------------------------------
+
+
+def fts_db_path() -> Path:
+    """FTS5 索引文件的位置：主库旁边的独立文件。
+
+    **为什么不在主库里**：FTS5 会连带建 4~6 张影子表
+    （`artifact_fts_content` / `_data` / `_idx` / `_docsize` / `_config`），
+    而迁移漂移检查（`backend/tests/test_migrations.py`）要求主库的表结构与
+    ORM 模型**完全一致**，多出来的表会被判成漂移；下一次
+    `alembic revision --autogenerate` 还会顺手把它们 DROP 掉。
+
+    索引是**派生数据**，放独立文件里最省事：删掉这个文件就等于清空索引，
+    主库结构一点不脏。
+    """
+    raw = settings.database_url
+    prefix = "sqlite:///"
+    if raw.startswith(prefix):
+        raw = raw[len(prefix) :]
+    raw = raw.split("?", 1)[0]
+    if not raw or raw == ":memory:":
+        # 内存库没有「旁边」可言：退回产物目录。
+        base = Path(settings.artifact_dir).expanduser()
+    else:
+        base = Path(raw).expanduser().parent
+    return (base / "artifact_fts.db").resolve()
+
+
+def _fts_engine_instance() -> Engine:
+    """FTS5 索引库自己的引擎（与主库的引擎完全独立）。"""
+    global _fts_engine
+    if _fts_engine is None:
+        path = fts_db_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        engine = create_engine(
+            f"sqlite:///{path.as_posix()}",
+            connect_args={"check_same_thread": False},
+            pool_pre_ping=True,
+        )
+
+        @event.listens_for(engine, "connect")
+        def _sqlite_pragmas(dbapi_connection, connection_record) -> None:  # noqa: ANN001
+            """与主库同一套 pragma：WAL + 忙等，避免读写互相卡死。"""
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
+            cursor.close()
+
+        _fts_engine = engine
+    return _fts_engine
+
+
+def _fts_table_exists() -> bool:
+    """FTS5 虚表在不在。
+
+    搜索是**读路径**：表不在就返回「没有命中」，**不建表**——
+    建表是写操作，不该在读请求里发生。
+    """
+    global _fts_supported
+    if _fts_supported is False:
+        return False
+    try:
+        with _fts_engine_instance().connect() as connection:
+            row = connection.exec_driver_sql(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'artifact_fts' LIMIT 1"
+            ).fetchone()
+    except Exception:  # noqa: BLE001 - 查不到就当没有
+        return False
+    _fts_supported = True
+    return row is not None
+
+
+# ---------------------------------------------------------------------------
 # 建索引
 # ---------------------------------------------------------------------------
 
@@ -115,12 +192,12 @@ def index_artifact(db: Session, *, artifact: ToolArtifact, source: Path) -> bool
     if not index_enabled():
         return False
     try:
-        if already_indexed(db, artifact.id):
+        if already_indexed(artifact.id):
             return False
         text = _extract_text(artifact, source)
         if not text:
             return False
-        _write_fts_row(db, artifact=artifact, text=text)
+        _write_fts_row(artifact=artifact, text=text)
     except Exception:  # noqa: BLE001 - 索引失败不能影响产物落盘
         logger.warning(
             "artifact content index failed",
@@ -132,14 +209,13 @@ def index_artifact(db: Session, *, artifact: ToolArtifact, source: Path) -> bool
     return True
 
 
-def remove_artifact(db: Session, artifact_id: str) -> None:
+def remove_artifact(artifact_id: str) -> None:
     """删掉一个产物的索引行（产物被清理时调用）。"""
-    if not _ensure_fts_table(db):
-        return
     try:
-        db.connection().exec_driver_sql(
-            "DELETE FROM artifact_fts WHERE artifact_id = ?", (artifact_id,)
-        )
+        with _fts_engine_instance().begin() as connection:
+            connection.exec_driver_sql(
+                "DELETE FROM artifact_fts WHERE artifact_id = ?", (artifact_id,)
+            )
     except Exception:  # noqa: BLE001 - 清理失败不该影响主流程
         logger.warning(
             "artifact index cleanup failed",
@@ -169,18 +245,16 @@ def ensure_system_base(db: Session) -> KnowledgeBase:
     return base
 
 
-def already_indexed(db: Session, artifact_id: str) -> bool:
+def already_indexed(artifact_id: str) -> bool:
     """这个产物是不是已经建过索引（重试时不重复建）。"""
-    if not _ensure_fts_table(db):
+    try:
+        with _fts_engine_instance().connect() as connection:
+            row = connection.exec_driver_sql(
+                "SELECT 1 FROM artifact_fts WHERE artifact_id = ? LIMIT 1",
+                (artifact_id,),
+            ).fetchone()
+    except Exception:  # noqa: BLE001 - 表还没建 = 没建过索引
         return False
-    row = (
-        db.connection()
-        .exec_driver_sql(
-            "SELECT 1 FROM artifact_fts WHERE artifact_id = ? LIMIT 1",
-            (artifact_id,),
-        )
-        .fetchone()
-    )
     return row is not None
 
 
@@ -230,19 +304,32 @@ def _extract_text(artifact: ToolArtifact, source: Path) -> str:
         return ""
 
 
-def _write_fts_row(db: Session, *, artifact: ToolArtifact, text: str) -> None:
+def _write_fts_row(*, artifact: ToolArtifact, text: str) -> None:
     """写全文索引行（先删后插，重复索引不会留两份）。"""
-    if not _ensure_fts_table(db):
-        return
-    connection = db.connection()
-    connection.exec_driver_sql(
-        "DELETE FROM artifact_fts WHERE artifact_id = ?", (artifact.id,)
-    )
-    connection.exec_driver_sql(
-        "INSERT INTO artifact_fts (artifact_id, tenant_id, path, tool_name, body) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (artifact.id, artifact.tenant_id, artifact.path, artifact.tool_name, text),
-    )
+    global _fts_supported
+    try:
+        with _fts_engine_instance().begin() as connection:
+            connection.exec_driver_sql(_CREATE_FTS)
+            connection.exec_driver_sql(
+                "DELETE FROM artifact_fts WHERE artifact_id = ?", (artifact.id,)
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO artifact_fts (artifact_id, tenant_id, path, tool_name, body) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    artifact.id,
+                    artifact.tenant_id,
+                    artifact.path,
+                    artifact.tool_name,
+                    text,
+                ),
+            )
+    except Exception:  # noqa: BLE001 - 没编 FTS5 的 SQLite 走降级
+        logger.warning(
+            "fts5 unavailable, artifact content index disabled", exc_info=True
+        )
+        _fts_supported = False
+        raise
 
 
 def _write_document(db: Session, *, artifact: ToolArtifact, text: str) -> bool:
@@ -271,52 +358,6 @@ def _write_document(db: Session, *, artifact: ToolArtifact, text: str) -> bool:
         return False
 
 
-def _fts_table_exists(db: Session) -> bool:
-    """FTS5 虚表在不在。
-
-    搜索是**读路径**：表不在就返回「没有命中」，**不建表**——
-    在读请求里写库会拿写锁，表建出来也可能随事务回滚掉。
-    """
-    if _fts_available is False:
-        return False
-    try:
-        exists = (
-            db.connection()
-            .exec_driver_sql(
-                "SELECT 1 FROM sqlite_master "
-                "WHERE type = 'table' AND name = 'artifact_fts' LIMIT 1"
-            )
-            .fetchone()
-        )
-    except Exception:  # noqa: BLE001 - 查不到就当没有
-        return False
-    return exists is not None
-
-
-def _ensure_fts_table(db: Session) -> bool:
-    """确保 FTS5 虚表存在（只在**写**路径调用）。返回 False 表示没有 FTS5。
-
-    先查 `sqlite_master` 而不是每次都发 DDL：`IF NOT EXISTS` 虽然不写盘，
-    也要拿 schema 读锁，而索引是热路径。
-    """
-    global _fts_available
-    if _fts_available is False:
-        return False
-    if _fts_table_exists(db):
-        _fts_available = True
-        return True
-    try:
-        db.connection().exec_driver_sql(_CREATE_FTS)
-    except Exception:  # noqa: BLE001 - 没编 FTS5 的 SQLite 走降级
-        logger.warning(
-            "fts5 unavailable, artifact content index disabled", exc_info=True
-        )
-        _fts_available = False
-        return False
-    _fts_available = True
-    return True
-
-
 # ---------------------------------------------------------------------------
 # 检索
 # ---------------------------------------------------------------------------
@@ -331,30 +372,17 @@ def search_by_substring(
     和 `workspace_search` 里其它几类搜索保持一致。
     """
     text = (query or "").strip()
-    if not text or not _fts_table_exists(db):
+    if not text or not _fts_table_exists():
         return []
     pattern = "%" + _escape_like(text) + "%"
-    rows = (
-        db.connection()
-        .exec_driver_sql(
-            "SELECT f.artifact_id, f.path, f.tool_name, f.body, a.created_at "
-            "FROM artifact_fts f JOIN tool_artifacts a ON a.id = f.artifact_id "
-            "WHERE a.tenant_id = ? AND lower(f.body) LIKE lower(?) ESCAPE '\\' "
-            "ORDER BY a.created_at DESC, a.id LIMIT ?",
+    with _fts_engine_instance().connect() as connection:
+        rows = connection.exec_driver_sql(
+            "SELECT artifact_id, path, tool_name, body FROM artifact_fts "
+            "WHERE tenant_id = ? AND lower(body) LIKE lower(?) ESCAPE '\\' "
+            "ORDER BY rowid DESC LIMIT ?",
             (current_tenant(), pattern, int(limit)),
-        )
-        .fetchall()
-    )
-    return [
-        ArtifactContentHit(
-            artifact_id=row[0],
-            path=row[1],
-            tool_name=row[2],
-            snippet=snippet(row[3], text),
-            created_at=row[4],
-        )
-        for row in rows
-    ]
+        ).fetchall()
+    return _resolve(db, rows, text)
 
 
 def search_by_fts(
@@ -366,33 +394,19 @@ def search_by_fts(
     子串匹配找不到，FTS5 找得到。
     """
     text = (query or "").strip()
-    if not text or not fts_enabled() or not _fts_table_exists(db):
+    if not text or not fts_enabled() or not _fts_table_exists():
         return []
     expression = _fts_expression(text)
     if expression is None:
         return []
-    rows = (
-        db.connection()
-        .exec_driver_sql(
-            "SELECT artifact_fts.artifact_id, artifact_fts.path, artifact_fts.tool_name, "
-            "artifact_fts.body, a.created_at "
-            "FROM artifact_fts JOIN tool_artifacts a ON a.id = artifact_fts.artifact_id "
-            "WHERE a.tenant_id = ? AND artifact_fts MATCH ? "
-            "ORDER BY a.created_at DESC, a.id LIMIT ?",
+    with _fts_engine_instance().connect() as connection:
+        rows = connection.exec_driver_sql(
+            "SELECT artifact_id, path, tool_name, body FROM artifact_fts "
+            "WHERE tenant_id = ? AND artifact_fts MATCH ? "
+            "ORDER BY rowid DESC LIMIT ?",
             (current_tenant(), expression, int(limit)),
-        )
-        .fetchall()
-    )
-    return [
-        ArtifactContentHit(
-            artifact_id=row[0],
-            path=row[1],
-            tool_name=row[2],
-            snippet=snippet(row[3], text),
-            created_at=row[4],
-        )
-        for row in rows
-    ]
+        ).fetchall()
+    return _resolve(db, rows, text)
 
 
 def search_content(
@@ -405,6 +419,50 @@ def search_content(
     for hit in search_by_fts(db, query, limit=limit):
         merged.setdefault(hit.artifact_id, hit)
     return list(merged.values())
+
+
+def _resolve(
+    db: Session, rows: list[tuple], query: str
+) -> list[ArtifactContentHit]:
+    """把 FTS 里的候选落到真实产物上。
+
+    两道过滤：FTS 行自带 `tenant_id`（查的时候已经带上了）；
+    这里再用 ORM 复核一遍——**产物行还在不在、是不是本租户的**。
+    产物被删掉后不会留下孤儿命中。
+    """
+    if not rows:
+        return []
+    artifacts = {
+        item.id: item
+        for item in db.scalars(
+            select(ToolArtifact).where(ToolArtifact.id.in_([row[0] for row in rows]))
+        ).all()
+    }
+    hits: list[ArtifactContentHit] = []
+    for artifact_id, _path, _tool_name, body in rows:
+        artifact = artifacts.get(artifact_id)
+        if artifact is None:
+            continue
+        hits.append(
+            ArtifactContentHit(
+                artifact_id=artifact.id,
+                path=artifact.path,
+                tool_name=artifact.tool_name,
+                snippet=snippet(body or "", query),
+                created_at=artifact.created_at,
+            )
+        )
+    # 按创建时间倒序（新的在前），与产物搜索的既有排序一致。
+    # 用 ISO 字符串比较：SQLite 取出来的时间没有时区信息，
+    # 直接比 datetime 容易在「有值 / 没值」之间翻车。
+    hits.sort(
+        key=lambda hit: (
+            hit.created_at.isoformat() if hit.created_at else "",
+            hit.artifact_id,
+        ),
+        reverse=True,
+    )
+    return hits
 
 
 def _fts_expression(query: str) -> str | None:

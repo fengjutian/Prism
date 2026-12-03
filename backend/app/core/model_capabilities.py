@@ -3,7 +3,8 @@
 Copyright (c) 2026 Octop. See docs/features/model-reasoning.md for the MIT license.
 """
 
-from typing import Any, Literal, Mapping
+from collections.abc import Mapping
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 

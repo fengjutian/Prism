@@ -1,0 +1,112 @@
+/* 服务端斜杠命令的结果卡片：贴在消息流末尾，不参与气泡布局。
+   卡片本体用 kit 的 `Card`（.ui-card），这里只补它在消息流里的差异。 */
+.slash-card {
+  margin: 12px 0;
+  border-left: 3px solid var(--accent, #4c7dff);
+  overflow-wrap: anywhere;
+}
+
+.slash-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text, inherit);
+}
+
+.slash-card-title b { font-size: 13px; }
+.slash-card-title code {
+  font-size: 11px;
+  color: var(--muted);
+  background: transparent;
+}
+.slash-card-title time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.slash-card-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent, #4c7dff);
+}
+
+.slash-card-content {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 13px;
+}
+
+.slash-card-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.slash-card-metric {
+  min-width: 96px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface, rgba(127, 127, 127, 0.08));
+}
+.slash-card-metric span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.slash-card-metric b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slash-card-memories {
+  margin: 10px 0 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.slash-card-memories li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.slash-card-scope {
+  flex: none;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.slash-card-raw {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.slash-card-raw pre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface, rgba(127, 127, 127, 0.08));
+}
+
+.slash-running {
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.slash-card-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.slash-card-close:hover { color: var(--text, inherit); }

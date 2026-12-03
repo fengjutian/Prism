@@ -620,3 +620,19 @@ export interface ContextBreakdown {
   /** 估算来源（当前是 "chars-3.2"）。 */
   token_source?:string;
 }
+
+
+/** 一条斜杠命令的目录项（服务端是唯一真相源）。 */
+export interface SlashCommandSpec {
+  name:string; command:string; aliases:string[]; usage:string;
+  description:string; category:string;
+  /** client＝浏览器就地执行；server＝回服务端执行。 */
+  action:"client"|"server"|string;
+  handler:string;
+}
+
+/** 服务端命令的执行结果：正文 + 供卡片渲染的结构化数据。 */
+export interface SlashExecuteResult {
+  command:string; title:string; content:string;
+  data:Record<string,unknown>|null;
+}

@@ -26,6 +26,9 @@
 | 运行时配置管理（租户级覆盖、加密落库、热生效） | ✅ 已实现（默认关闭） | [runtime-settings.md](runtime-settings.md) | 本次改动 |
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](server-i18n.md) | 本次改动 |
 | 版本信息与更新可用性检查（不做自更新） | ✅ 已实现（更新检查默认关闭） | [version-and-update-check.md](version-and-update-check.md) | 本次改动 |
+| 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ 已实现（前端未做） | [persona-runtime-switch.md](persona-runtime-switch.md) | 本次改动 |
+| 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（后端部分；前端仍读硬编码清单） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
+| 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |
@@ -69,6 +72,8 @@
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](model-reasoning.md) | `1e779f5` |
+| 提供商预设 + Anthropic 适配 + 目录库能力存储 | ✅ 后端已实现（前端仍读本地硬编码清单） | [model-provider-presets.md](model-provider-presets.md) | 本次改动 |
+| 本地模型下载与目录管理（Ollama） | ✅ 后端已实现（默认关；不做前端） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](ai-gateway.md) | 见文档 §7 |
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](abac.md) | 本次改动 |
 | 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](tool-call-quota.md) | 本次改动 |

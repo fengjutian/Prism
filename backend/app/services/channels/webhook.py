@@ -248,6 +248,8 @@ async def process_channel_event(
                     text=event.text,
                     external_user_id=event.external_user_id,
                     channel=session_channel_name(channel.kind, channel.id),
+                    # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
+                    channel_id=channel.id,
                 )
                 # 先取出 id：session 关闭后 ORM 对象可能已过期/分离。
                 conversation_id = conversation.id

@@ -45,7 +45,9 @@ from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota
 from app.services.run_stream import get_run_hub
 from app.services.secrets import assert_secrets_exist
+from app.services.persona.loader import validate_persona_code
 from app.services.skills import assert_skills_exist
+from app.services.tooling.tool_catalog import assert_tools_exist
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +170,14 @@ def update_agent(
         assert_skills_exist(db, payload.skill_names)
     if "secret_names" in payload.model_fields_set:
         assert_secrets_exist(db, payload.secret_names)
+    if "tool_names" in payload.model_fields_set:
+        assert_tools_exist(db, payload.tool_names)
+    # 人设代号：写了就必须是**存在**的人设（否则 422），显式 null 表示清掉人设。
+    # 校验在写入前做——不存在的代号不该先进库再报错。
+    if "persona_code" in payload.model_fields_set and payload.persona_code is not None:
+        payload.persona_code = validate_persona_code(payload.persona_code)
     before = agent_versions.snapshot_of(item)
+    before_persona = item.persona_code
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
     db.flush()
@@ -192,6 +201,22 @@ def update_agent(
         # 只记改了哪些字段，不记值：审计里不该躺着完整的 prompt 正文
         detail={"changed_fields": changed},
     )
+    # 切换人设会**改变 Agent 的行为**，单独留一条审计：
+    # 只记代号（那是公开的分类名），不记人设正文。
+    if item.persona_code != before_persona:
+        AuditService(db).record(
+            action="agent.persona.changed",
+            actor=principal_actor(principal),
+            resource=f"agent:{agent_id}",
+            decision="allow",
+            reason="切换 Agent 人设",
+            detail={
+                "from": before_persona or "",
+                "to": item.persona_code or "",
+                # 人设只影响**之后**的消息，历史里的旧人设产物不动。
+                "scope": "future-messages-only",
+            },
+        )
     db.commit()
     db.refresh(item)
     return item

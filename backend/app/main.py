@@ -55,6 +55,7 @@ from app.api.slash_routes import router as slash_router
 from app.api.team_routes import router as team_router
 from app.api.tenant_routes import router as tenant_router
 from app.api.tool_routes import router as tool_router
+from app.api.tool_catalog_routes import router as tool_catalog_router
 from app.api.usage_routes import router as usage_router
 from app.api.version_routes import router as version_router
 from app.api.workflow_routes import router as workflow_router
@@ -80,6 +81,7 @@ from app.services.run_stream import get_run_hub
 from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.tenants import bootstrap_default_tenant
 from app.services.tooling.tool_offload import ensure_artifact_read_tool
+from app.services.tooling.tool_catalog import ensure_builtin_catalogs
 from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
 
 logger = logging.getLogger(__name__)
@@ -141,6 +143,13 @@ async def lifespan(app: FastAPI):
         for tenant_id in db.scalars(select(Tenant.id)).all():
             ensure_builtin_capabilities(db, tenant_id)
         db.commit()
+
+    # 出厂工具目录（研发 / 数据 / 办公 / 通用）：随代码发布，首次启动时播种。
+    # 播种只挑注册表里此刻存在的工具名，某个内建工具下线也不会让启动失败。
+    if settings.tool_catalog_enabled:
+        with SessionLocal() as db:
+            ensure_builtin_catalogs(db)
+            db.commit()
 
     # 定时任务调度：进程内轮询。多实例部署需要外部分布式锁，这里不假装支持。
     scheduler_task: asyncio.Task | None = None
@@ -259,6 +268,7 @@ app.include_router(plugin_market_router)
 # /mcp/servers/{server_name}/sync 抢先接走。
 app.include_router(mcp_router)
 app.include_router(tool_router)
+app.include_router(tool_catalog_router)
 app.include_router(auth_router)
 app.include_router(run_router)
 app.include_router(skill_router)

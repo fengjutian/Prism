@@ -319,6 +319,7 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
     from app.core.config import settings
     from app.core.request_context import principal_key_id_var
     from app.services.agent_runtime import build_run_gateway
+    from app.services.context import ChatMessage
     from app.services.summarizer import summarize_history
 
     agent = db.get(Agent, conversation.agent_id)

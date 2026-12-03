@@ -281,6 +281,10 @@ def _seed_messages(conversation_id: str, count: int = 6) -> None:
 
 
 def test_compact_summarizes_history(client, conversation, monkeypatch):
+    async def fake_summarize(*_args, **_kwargs):
+        return "短摘要"
+
+    monkeypatch.setattr("app.services.summarizer.summarize_history", fake_summarize)
     monkeypatch.setattr(settings, "context_summary_keep_messages", 2)
     _seed_messages(conversation["id"], 6)
 
@@ -317,3 +321,16 @@ def test_compact_requires_write_permission(client, conversation, make_key):
         headers={"Authorization": f"Bearer {viewer}"},
     )
     assert response.status_code == 403
+
+def test_compact_runs_through_the_gateway(client, conversation, monkeypatch):
+    """不替换摘要器：真实走网关（配额/熔断/兜底），确认整条链路能跑通。"""
+    monkeypatch.setattr(settings, "context_summary_keep_messages", 1)
+    _seed_messages(conversation["id"], 3)
+    response = _execute(client, "compact", conversation["id"])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["data"]["compressed"] is True
+    assert body["data"]["covered_messages"] == 2
+    assert body["data"]["summary_chars"] > 0
+    with SessionLocal() as db:
+        assert db.get(Conversation, conversation["id"]).summary

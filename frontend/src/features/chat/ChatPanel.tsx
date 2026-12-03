@@ -2,7 +2,7 @@ import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleCon
   CollapsibleTrigger as ShadCollapsibleTrigger, Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
 import {Bot, ChevronLeft, ChevronRight, ShieldAlert, Sparkles, Wrench} from "lucide-react";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
@@ -10,6 +10,9 @@ import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
 import {ToolResultView} from "./toolRenderers";
+import {SlashResultCard} from "./SlashResultCard";
+import {loadSlashCatalog} from "./slashCommands";
+import "./slash-card.css";
 import "./streamlog.css";
 import "./chat-workspace.css";
 
@@ -66,6 +69,10 @@ export function ChatPanel({
   const [sessionsCollapsed,setSessionsCollapsed]=useState(false);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
+  const slashResults=useChat((state)=>state.slashResults);
+  const removeSlashResult=useChat((state)=>state.removeSlashResult);
+  const slashRunning=useChat((state)=>state.slashRunning);
+  useEffect(()=>{ void loadSlashCatalog(); },[]);
   const hasHistory=conversations.length>0;
   return <div className={`chat-workspace${hasHistory&&!sessionsCollapsed?" has-history":""}`}>
     {hasHistory&&!sessionsCollapsed&&<section className="sessions">
@@ -131,6 +138,10 @@ export function ChatPanel({
               <label>{item.role==="user"?t("你"):activeAgent?.name ?? "Agent"}</label>
               <p>{item.content}</p>
             </div>)}
+            {slashResults.map((card)=><SlashResultCard key={card.id} card={card}
+              onRemove={removeSlashResult}/>)}
+            {slashRunning&&<div className="slash-running" role="status">
+              {t("正在执行")} {slashRunning}…</div>}
             {busy&&<>
               <div className="message user"><label>{t("你")}</label><p>{pendingText}</p></div>
               <div className="message assistant">

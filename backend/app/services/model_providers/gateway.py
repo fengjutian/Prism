@@ -54,6 +54,7 @@ from app.services.model_providers.registry import (
     ProviderSpec,
     get_registry,
 )
+from app.services.model_providers.presets import PROVIDER_KINDS
 from app.services.quota import QuotaScope, estimate_tokens, release, reserve, settle
 
 logger = logging.getLogger(__name__)
@@ -119,7 +120,28 @@ def build_provider(spec, transport: Any | None = None) -> ModelProvider:  # noqa
         return OllamaProvider(
             base_url=spec.base_url, timeout=spec.timeout_seconds, transport=transport
         )
-    return MockProvider()
+    if spec.kind == "anthropic":
+        from app.services.model_providers.anthropic_provider import AnthropicProvider
+
+        return AnthropicProvider(
+            base_url=spec.base_url,
+            api_key=spec.api_key,
+            timeout=spec.timeout_seconds,
+            transport=transport,
+            # 视觉能力由网关按**该上游**判断过了（能力标记可以按 "上游/模型" 配置），
+            # provider 内部再按全局配置查一遍会误杀。
+            validate_vision=False,
+        )
+    if spec.kind == "mock":
+        return MockProvider()
+    # **未知 kind 直接失败**：静默落 Mock 的症状是「模型一句话都不说」，
+    # 与「上游类型写错了」之间没有任何线索，排查成本远高于报错。
+    raise AppError(
+        ErrorCode.INTERNAL_ERROR,
+        f"未知的上游类型：{spec.kind}",
+        status_code=500,
+        details={"kind": spec.kind, "known_kinds": list(PROVIDER_KINDS)},
+    )
 
 
 class Gateway(ModelProvider):

@@ -1,12 +1,14 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {useId,useRef,useState} from "react";
+import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {ArrowUp, Terminal} from "lucide-react";
 import {Select} from "../../shared/ui/controls";
 import {usePreferences} from "../../preferences/Preferences";
-import {matchSlashCommand,suggestSlashCommands} from "./slashCommands";
+import {useUi} from "../../stores/ui";
+import {matchSlashCommand,planSlashCommand,suggestSlashCommands} from "./slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
 import "./composer.css";
 
@@ -23,6 +25,7 @@ interface Props {
 
 export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation}:Props) {
   const {t}=usePreferences();
+  const navigate=useNavigate();
   const menuId=useId();
   const inputArea=useRef<HTMLDivElement>(null);
   const [menuOpen,setMenuOpen]=useState(false);
@@ -39,7 +42,8 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
     const command=files.length ? undefined : matchSlashCommand(value);
     setMenuOpen(false);
     setSelection(null);
-    if(!command) {
+    // 服务端命令交给 send() 执行并渲染结果卡片；这里只处理纯前端命令。
+    if(!command||command.action!=="client") {
       setHelp(false);
       setAttachmentError("");
       if(await send(files)) setFiles([]);
@@ -47,11 +51,27 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
     }
     setInput("");
     inputArea.current?.querySelector<HTMLElement>("[contenteditable]")?.focus();
-    setHelp(command.name==="/help");
-    if(command.name==="/new") {
-      setCreating(true);
-      try { await addConversation(); }
-      finally { setCreating(false); }
+    // 客户端命令的去处在 planSlashCommand 里算好：这里只负责执行。
+    const plan=planSlashCommand(value);
+    if(!plan) return;
+    switch(plan.kind) {
+      case "help":
+        setHelp(true);
+        break;
+      case "new":
+        setCreating(true);
+        try { await addConversation(); }
+        finally { setCreating(false); }
+        break;
+      case "mode":
+        changeMode(plan.mode);
+        break;
+      case "navigate":
+        navigate(plan.path);
+        break;
+      case "invalid":
+        useUi.getState().setError(t(plan.message));
+        break;
     }
   }
 

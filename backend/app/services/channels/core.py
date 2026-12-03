@@ -13,11 +13,20 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, ChannelLink, Conversation
+from app.services import slash as slash_service
 from app.services.agent_runtime import AgentRuntime
+from app.services.audit import AuditService
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_CHANNEL = "webhook"
+
+# 通道里能用命令，但**只能用能就地执行的那部分**：
+# - client 命令要操作界面（新建会话、切视图），通道里没有界面可操作；
+# - write 命令（/compact）会调模型、消耗配额，通道里没有权限上下文可校验。
+# 这两类都明确回一句话，而不是悄悄当成普通消息发给模型。
+CLIENT_ONLY_REPLY = "命令 {command} 只能在 Web 界面使用。"
+WRITE_ONLY_REPLY = "命令 {command} 会写数据并调用模型，请在 Web 界面使用。"
 
 
 def _get_or_create_conversation(
@@ -61,6 +70,56 @@ def _get_or_create_conversation(
     return conversation
 
 
+async def _handle_slash_command(
+    db: Session,
+    *,
+    conversation: Conversation,
+    text: str,
+    actor: str,
+) -> str | None:
+    """在通道里执行斜杠命令；不是命令就返回 None（照常走模型）。
+
+    为什么在**会话解析之后**判定：通道会话是按 `ChannelLink` 隐式绑定的，
+    服务端命令（`/status`、`/memory`）都要一个会话才有意义。
+
+    命中的服务端命令**不跑模型**：不产生 run、不消耗 token，
+    直接把命令的正文回给用户。
+    """
+    spec, args = slash_service.parse(text)
+    if spec is None:
+        return None
+
+    if spec.action == "client":
+        return CLIENT_ONLY_REPLY.format(command=spec.command)
+
+    if spec.write:
+        # 写命令要调模型、消耗配额；通道里没有 principal 可以校验 write:agents，
+        # 与其放行一条暗路，不如明确拒掉。
+        return WRITE_ONLY_REPLY.format(command=spec.command)
+
+    _title, content, _data = await slash_service.execute_server_command(
+        db,
+        spec,
+        conversation_id=conversation.id,
+        args=args,
+    )
+
+    AuditService(db).record(
+        action="slash.execute",
+        actor=actor,
+        resource=f"slash:{spec.name}",
+        decision="allow",
+        reason="渠道内执行斜杠命令",
+        detail={
+            "command": spec.name,
+            "conversation_id": conversation.id,
+            "channel": True,
+        },
+    )
+    db.commit()
+    return content
+
+
 async def handle_inbound(
     db: Session,
     *,
@@ -69,8 +128,13 @@ async def handle_inbound(
     external_user_id: str,
     channel: str = DEFAULT_CHANNEL,
     conversation_id: str | None = None,
+    channel_id: str | None = None,
 ) -> tuple[Conversation, str, str]:
-    """处理一条入站消息，返回 (会话, run_id, 助手回复)。"""
+    """处理一条入站消息，返回 (会话, run_id, 助手回复)。
+
+    `channel_id` 是渠道实例的 id（平台回调才有）；审计里的 actor 用它，
+    没有时回落到 `channel`（通用 webhook 传的是渠道名）。
+    """
     agent = db.get(Agent, agent_id)
     if agent is None:
         raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
@@ -86,6 +150,16 @@ async def handle_inbound(
             channel=channel,
             external_user_id=external_user_id,
         )
+
+    slash_reply = await _handle_slash_command(
+        db,
+        conversation=conversation,
+        text=text,
+        actor=f"channel:{channel_id or channel}",
+    )
+    if slash_reply is not None:
+        # 命令不进模型：没有 run，也没有 token 消耗。
+        return conversation, "", slash_reply
 
     _, assistant_message = await AgentRuntime().respond(db, conversation, text)
     run_id = _latest_run_id(db, conversation.id)

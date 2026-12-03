@@ -317,6 +317,9 @@ Authorization: Bearer oak_xxxxxxxx
 - `PATCH /agents/{agent_id}`：更新 Agent。
   未传的字段保持不变；`name`/`system_prompt`/`model` **不可显式传 null**（返回 422），
   `description` 可传 null 以清空。
+  `persona_code` 是**可空**的：传代号即切换人设（代号不存在返回 422），
+  显式传 `null` 即清掉人设。人设是**叠加层**——`system_prompt` 字段本身不被改写，
+  只影响**之后**的消息（历史不改）。切换会写审计 `agent.persona.changed`。
 - `DELETE /agents/{agent_id}`：删除 Agent，级联删除其会话与消息，返回 204。
 - `GET /agents/{agent_id}/versions`：Agent 的配置版本历史，按版本号降序。
   **列表不含快照全文**（只含元信息、`changed` 与 `is_current`）。

@@ -1,6 +1,7 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream} from "../api";
-import type {Conversation, Message, ToolResultEntry} from "../types";
+import type {Conversation, Message, SlashCommandSpec, ToolResultEntry} from "../types";
+import {matchSlashCommand,slashCommandArgs} from "../features/chat/slashCommands";
 import {tr} from "../preferences/translator";
 import {useUi} from "./ui";
 import {useWorkspace} from "./workspace";
@@ -18,6 +19,16 @@ const LOG_SEP = "\t";
 /** 执行日志总量上限：超出后丢弃最旧的记录，只保留尾部，避免长输出拖垮浏览器。 */
 const STREAM_LOG_LIMIT = 20000;
 
+
+/** 服务端斜杠命令的结果卡片：正文 + 结构化数据，随会话切换清空。 */
+export interface SlashResult {
+  id: string;
+  command: string;
+  title: string;
+  content: string;
+  data: Record<string, unknown> | null;
+  createdAt: string;
+}
 export interface StreamLog {
   /** stdout 或 stderr */
   stream: string;
@@ -86,11 +97,21 @@ interface ChatState {
   /** 工具结果的完整载荷：渲染宿主要拿到原始返回值才能画表格/键值表。 */
   streamToolResults: ToolResultEntry[];
   streamLogs: string[];
+  /** 正在执行的服务端斜杠命令（用于显示进度）。 */
+  slashRunning: string | null;
+  /** 斜杠命令的结果卡片：单独存放，**不进 messages 表**（切会话即清空）。 */
+  slashResults: SlashResult[];
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
   create: (mode?:"ask"|"plan"|"craft") => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
+  /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
+  executeSlash: (spec: SlashCommandSpec, args?: string) => Promise<boolean>;
+  /** 清空命令结果卡片（切会话时用）。 */
+  clearSlashResults: () => void;
+  /** 关掉一张卡片。 */
+  removeSlashResult: (id: string) => void;
   fork: () => Promise<void>;
   changeMode: (mode: "ask" | "plan" | "craft") => Promise<void>;
   setInput: (value: string) => void;
@@ -110,6 +131,8 @@ export const useChat = create<ChatState>((set, get) => ({
   streamTools: [],
   streamToolResults: [],
   streamLogs: [],
+  slashRunning: null,
+  slashResults: [],
   loadedAgentId: null,
 
   load: async (agentId, focus = null) => {
@@ -140,7 +163,9 @@ export const useChat = create<ChatState>((set, get) => ({
 
   open: async (target) => {
     const token = ++messageLoad;
-    set({conversation: target, messages: [], messagesLoading: true, messagesFailed: false});
+    // 换会话就清掉命令结果：上一个会话的卡片留在新会话里只会让人困惑。
+    set({conversation: target, messages: [], slashResults: [], slashRunning: null,
+      messagesLoading: true, messagesFailed: false});
     try {
       const page = await api.messages(target.id);
       if (token === messageLoad) set({messages: page.items});
@@ -173,6 +198,12 @@ export const useChat = create<ChatState>((set, get) => ({
     const text = state.input.trim();
     const conversation = state.conversation;
     if (!conversation || (!text && !files.length) || state.busy) return false;
+    const command = files.length ? undefined : matchSlashCommand(text);
+    // 服务端命令不回模型：执行一次命令，把结果作为卡片挂到会话里。
+    if (command?.action === "server") {
+      set({input: ""});
+      return get().executeSlash(command, slashCommandArgs(text));
+    }
     const conversationId = conversation.id;
     const ui = useUi.getState();
     set({
@@ -247,6 +278,48 @@ export const useChat = create<ChatState>((set, get) => ({
     }
   },
 
+  executeSlash: async (spec, args = "") => {
+    const conversation = get().conversation;
+    if (!conversation) return false;
+    const ui = useUi.getState();
+    set({
+      busy: true,
+      slashRunning: spec.command,
+      pendingText: "",
+      streamText: "",
+      streamTools: [],
+      streamToolResults: [],
+      streamLogs: [],
+    });
+    ui.clearError();
+    try {
+      const result = await api.executeSlashCommand(
+        spec.name, conversation.id, args);
+      set((state) => ({
+        slashResults: [...state.slashResults, {
+          id: `slash-${Date.now()}-${state.slashResults.length}`,
+          command: result.command,
+          title: result.title,
+          content: result.content,
+          data: result.data ?? null,
+          createdAt: new Date().toISOString(),
+        }],
+      }));
+      return true;
+    } catch (error) {
+      ui.handle(error);
+      return false;
+    } finally {
+      set({busy: false, slashRunning: null});
+    }
+  },
+
+  clearSlashResults: () => set({slashResults: []}),
+
+  removeSlashResult: (id) => set((state) => ({
+    slashResults: state.slashResults.filter((item) => item.id !== id),
+  })),
+
   fork: async () => {
     const conversation = get().conversation;
     if (!conversation) return;
@@ -293,6 +366,8 @@ export const useChat = create<ChatState>((set, get) => ({
       streamTools: [],
       streamToolResults: [],
       streamLogs: [],
+      slashRunning: null,
+      slashResults: [],
       loadedAgentId: null,
     });
   },

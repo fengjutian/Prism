@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 
 from app.core.errors import AppError, ErrorCode
@@ -163,6 +164,60 @@ def require_profile(code: str) -> MBTIProfile:
             details={"code": normalized},
         )
     return profile
+
+
+def validate_persona_code(code: str | None) -> str | None:
+    """校验人设代号（**写路径**用）：不存在就报 422。
+
+    与 `require_profile` 的区别：那个是 404（读一个不存在的东西），
+    这个是 422（写了一个不存在的值）。
+    """
+    normalized = resolve_persona_code(code)
+    if normalized is None:
+        return None
+    if get_profile(normalized) is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"没有这个人设：{normalized}",
+            status_code=422,
+            details={"code": normalized},
+        )
+    return normalized
+
+
+def render_runtime_persona(
+    code: str | None,
+    *,
+    agent_name: str,
+    user_display: str = "用户",
+) -> str:
+    """按人设代号渲染**运行时叠加块**（可运行时切换人设用）。
+
+    与 `PersonaLoader.render` 的关键区别：**不抛 404**。
+    运行中的人设代号可能因为档案下线而失效——
+    那时正确的行为是「退化成没人设」，而不是让整轮对话报错。
+
+    返回空串表示「没有可叠加的内容」。
+    """
+    normalized = resolve_persona_code(code)
+    if not normalized:
+        return ""
+    profile = get_profile(normalized)
+    if profile is None:
+        logging.getLogger(__name__).warning(
+            "人设代号在档案里不存在，已忽略该叠加层",
+            extra={"fields": {"code": normalized}},
+        )
+        return ""
+    template = render_persona_template(profile)
+    return _fill(
+        template,
+        {
+            "agent_name": agent_name,
+            "user_display": user_display,
+            "custom": "",
+        },
+    )
 
 
 # ---------------------------------------------------------------------------
