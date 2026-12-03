@@ -389,6 +389,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
             {mermaid?<pre className="workflow-diagram">{mermaid}</pre>:null}
             <Table<WorkflowExecutionDetail> rowKey="id" size="small" columns={executionColumns}
               dataSource={executions} pagination={false} scroll={{x:520}}
+              onRow={(item)=>({onClick:()=>void refreshDetail(item.id), style:{cursor:"pointer"}})}
               locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有执行记录。")}/>}}/>
           </div>
         </Card>},
