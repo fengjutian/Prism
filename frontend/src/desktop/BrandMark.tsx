@@ -1,10 +1,10 @@
 import {useId} from "react";
 
-/** Open-source Lucide "bot" geometry inside an Agent Platform app mark. */
+/** Open-source Lucide "bot" geometry inside an Prism app mark. */
 export function BrandMark({size = 32, className = ""}:{size?: number;className?: string}) {
   const gradientId = `brand-${useId().replaceAll(":", "")}`;
   return <svg width={size} height={size} viewBox="0 0 40 40"
-    className={`brand-mark ${className}`} role="img" aria-label="Agent Platform">
+    className={`brand-mark ${className}`} role="img" aria-label="Prism">
     <defs>
       <linearGradient id={gradientId} x1="4" y1="2" x2="36" y2="38" gradientUnits="userSpaceOnUse">
         <stop stopColor="#12a97f"/>

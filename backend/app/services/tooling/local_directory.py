@@ -1,4 +1,4 @@
-"""Read regular UTF-8 files through a handle confined to the desktop folder."""
+"""Access regular UTF-8 files through a handle confined to the desktop folder."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
 
 TOOL_NAME = "local_directory.read"
+WRITE_TOOL_NAME = "local_directory.modify"
+LOCAL_DIRECTORY_TOOLS = frozenset({TOOL_NAME, WRITE_TOOL_NAME})
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
@@ -23,22 +25,23 @@ _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9�
 def ensure_local_directory_tool(db: Session) -> None:
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return
-    if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == TOOL_NAME)):
-        return
-    db.add(ToolDefinition(
-        name=TOOL_NAME,
-        description="Read a UTF-8 text file from the authorized local directory, using a relative path.",
-        execution_type="builtin",
-        enabled=True,
-        read_only=True,
-        timeout_seconds=10.0,
-        input_schema={
-            "type": "object",
-            "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 1024}},
-            "required": ["path"],
-            "additionalProperties": False,
-        },
-    ))
+    for name, description, read_only in (
+        (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
+        (WRITE_TOOL_NAME, "Replace the contents of an existing UTF-8 text file in the authorized local directory.", False),
+    ):
+        if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
+            continue
+        properties = {"path": {"type": "string", "minLength": 1, "maxLength": 1024}}
+        if not read_only:
+            properties["text"] = {"type": "string", "maxLength": MAX_BYTES}
+        db.add(ToolDefinition(
+            name=name, description=description + " Use a relative path.",
+            execution_type="builtin", enabled=True, read_only=read_only, timeout_seconds=10.0,
+            input_schema={
+                "type": "object", "properties": properties,
+                "required": list(properties), "additionalProperties": False,
+            },
+        ))
     db.flush()
 
 
@@ -57,12 +60,13 @@ def _windows_final_path(fd: int) -> str:
     return buf.value
 
 
-def _open_file(root: Path, parts: list[str]) -> int:
+def _open_file(root: Path, parts: list[str], *, write: bool = False) -> int:
+    access = os.O_RDWR if write else os.O_RDONLY
     if os.name == "nt":
         # Read only after the OS resolves the opened handle. Reject junctions,
         # symlinks, and aliases whose actual target differs from the expected file.
         path = root.joinpath(*parts)
-        fd = os.open(path, os.O_RDONLY | os.O_BINARY)
+        fd = os.open(path, access | os.O_BINARY)
         try:
             expected = str(path)
             if not expected.startswith("\\\\?\\"):
@@ -80,12 +84,12 @@ def _open_file(root: Path, parts: list[str]) -> int:
             child = os.open(part, flags, dir_fd=parent)
             os.close(parent)
             parent = child
-        return os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        return os.open(parts[-1], access | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
     finally:
         os.close(parent)
 
 
-def read_local_file(arguments: dict) -> dict[str, str]:
+def _access_local_file(arguments: dict, *, write: bool) -> dict:
     try:
         config = settings.local_directory_config_file
         if not config:
@@ -103,17 +107,34 @@ def read_local_file(arguments: dict) -> dict[str, str]:
             for part in parts
         ):
             raise ValueError("Invalid relative path")
-        with os.fdopen(_open_file(root, parts), "rb") as stream:
+        data_to_write = arguments["text"].encode("utf-8") if write else None
+        if data_to_write is not None and len(data_to_write) > MAX_BYTES:
+            raise ValueError("File is too large")
+        with os.fdopen(_open_file(root, parts, write=write), "r+b" if write else "rb") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
                 raise ValueError("Unsupported file")
             data = stream.read(MAX_BYTES + 1)
             if len(data) > MAX_BYTES:
                 raise ValueError("File is too large")
-            return {"path": relative, "text": data.decode("utf-8")}
+            text = data.decode("utf-8")
+            if data_to_write is None:
+                return {"path": relative, "text": text}
+            stream.seek(0)
+            stream.write(data_to_write)
+            stream.truncate()
+            return {"path": relative, "bytes_written": len(data_to_write)}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
-            "无法读取本地文件。请确认路径在所选目录内，且文件是普通 UTF-8 文本。",
+            "无法访问本地文件。请确认路径在所选目录内，且文件是普通 UTF-8 文本。",
             status_code=422,
         ) from exc
+
+
+def read_local_file(arguments: dict) -> dict:
+    return _access_local_file(arguments, write=False)
+
+
+def modify_local_file(arguments: dict) -> dict:
+    return _access_local_file(arguments, write=True)

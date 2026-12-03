@@ -72,7 +72,7 @@ export function DesktopLoginPage() {
       <div className="login-grid" aria-hidden="true"/>
       <header className="login-visual-brand">
         <BrandMark size={38}/>
-        <div><strong>Agent Platform</strong><small>DESKTOP CLIENT</small></div>
+        <div><strong>Prism</strong><small>DESKTOP CLIENT</small></div>
       </header>
       <div className="login-hero">
         <span className="login-eyebrow"><Sparkles size={14}/>{t("企业级智能体工作台")}</span>

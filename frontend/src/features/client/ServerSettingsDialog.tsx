@@ -113,7 +113,7 @@ export function ServerSettingsDialog({open,onOpenChange}:Props) {
     width={520}>
     <div className="server-dialog">
       <Typography.Paragraph type="secondary" style={{marginTop:0}}>
-        {t("桌面客户端连接到一个 Agent Platform 服务端。支持本地开发地址或企业内网、HTTPS 网关。")}
+        {t("桌面客户端连接到一个 Prism 服务端。支持本地开发地址或企业内网、HTTPS 网关。")}
       </Typography.Paragraph>
       <Field label={t("服务端地址")} error={error || undefined}
         extra={t("可以填写服务根地址，保存时会自动补全 /api/v1。")}>

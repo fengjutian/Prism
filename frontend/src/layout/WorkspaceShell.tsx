@@ -109,7 +109,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <div className="sidebar-head">
       <BrandMark size={34}/>
       <div className="sidebar-brand-copy">
-        <strong>Agent Platform</strong>
+        <strong>Prism</strong>
         <small>{t("桌面工作区")}</small>
       </div>
       {!compact&&<Button type="text" className="sidebar-collapse-button" icon={<ChevronLeft size={17}/>} 
@@ -153,7 +153,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           aria-label={t("打开导航")} onClick={()=>setDrawerOpen(true)}/>}
         <div className="workspace-heading">
           <div className="workspace-crumb">
-            <span>Agent Platform</span>
+            <span>Prism</span>
             <span aria-hidden="true">/</span>
             <span>{currentGroup ? t(currentGroup) : t("工作区")}</span>
           </div>

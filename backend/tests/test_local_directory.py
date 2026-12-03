@@ -4,7 +4,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.tooling.local_directory import read_local_file
+from app.services.tooling.local_directory import modify_local_file, read_local_file
 
 
 @pytest.fixture
@@ -36,6 +36,22 @@ def test_rejects_hard_link_to_external_file(folder):
     os.link(external, folder / "alias.txt")
     with pytest.raises(AppError):
         read_local_file({"path": "alias.txt"})
+    with pytest.raises(AppError):
+        modify_local_file({"path": "alias.txt", "text": "changed"})
+    assert external.read_text(encoding="utf-8") == "secret"
+
+
+def test_modify_existing_text_file(folder):
+    target = folder / "note.md"
+    target.write_text("original text", encoding="utf-8")
+    assert modify_local_file({"path": "note.md", "text": "更新"})["bytes_written"] == 6
+    assert target.read_text(encoding="utf-8") == "更新"
+
+
+def test_modify_does_not_create_file(folder):
+    with pytest.raises(AppError):
+        modify_local_file({"path": "missing.txt", "text": "new"})
+    assert not (folder / "missing.txt").exists()
 
 
 def test_gateway_requires_agent_specific_read_grant(client, agent, folder):

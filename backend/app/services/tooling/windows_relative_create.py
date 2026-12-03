@@ -1,0 +1,81 @@
+"""Exclusive file creation relative to a verified Windows directory handle."""
+
+import ctypes
+import msvcrt
+import os
+from ctypes import wintypes
+from pathlib import Path
+
+
+class UnicodeString(ctypes.Structure):
+    _fields_ = [
+        ("length", wintypes.USHORT), ("maximum_length", wintypes.USHORT),
+        ("buffer", wintypes.LPWSTR),
+    ]
+
+
+class ObjectAttributes(ctypes.Structure):
+    _fields_ = [
+        ("length", wintypes.ULONG), ("root", wintypes.HANDLE),
+        ("name", ctypes.POINTER(UnicodeString)), ("attributes", wintypes.ULONG),
+        ("security_descriptor", ctypes.c_void_p), ("security_qos", ctypes.c_void_p),
+    ]
+
+
+class IoStatusBlock(ctypes.Structure):
+    _fields_ = [("status", ctypes.c_void_p), ("information", ctypes.c_size_t)]
+
+
+def create_relative_file(parent: Path, name: str) -> int:
+    """Create one new leaf. The caller validates the leaf before invoking this function."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_dir = kernel.CreateFileW
+    open_dir.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    open_dir.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+    close.restype = wintypes.BOOL
+    actual_path = kernel.GetFinalPathNameByHandleW
+    actual_path.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    actual_path.restype = wintypes.DWORD
+
+    expected = "\\\\?\\" + str(parent)
+    # FILE_TRAVERSE | FILE_READ_ATTRIBUTES, share read/write, OPEN_EXISTING,
+    # FILE_FLAG_BACKUP_SEMANTICS to permit opening a directory.
+    directory = open_dir(expected, 0xA0, 3, None, 3, 0x02000000, None)
+    if directory == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        path_buffer = ctypes.create_unicode_buffer(32768)
+        size = actual_path(directory, path_buffer, len(path_buffer), 0)
+        if not 0 < size < len(path_buffer) or os.path.normcase(path_buffer.value) != os.path.normcase(expected):
+            raise OSError("Parent directory is redirected")
+
+        create = ctypes.WinDLL("ntdll").NtCreateFile
+        create.argtypes = [
+            ctypes.POINTER(wintypes.HANDLE), wintypes.ULONG, ctypes.POINTER(ObjectAttributes),
+            ctypes.POINTER(IoStatusBlock), ctypes.c_void_p, wintypes.ULONG, wintypes.ULONG,
+            wintypes.ULONG, wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
+        ]
+        create.restype = wintypes.LONG
+        encoded_length = len(name.encode("utf-16-le"))
+        leaf = UnicodeString(encoded_length, encoded_length + 2, name)
+        attrs = ObjectAttributes(ctypes.sizeof(ObjectAttributes), directory, ctypes.pointer(leaf), 0x1040, None, None)
+        result = wintypes.HANDLE()
+        status_block = IoStatusBlock()
+        # GENERIC_WRITE | SYNCHRONIZE, FILE_ATTRIBUTE_NORMAL, FILE_CREATE,
+        # FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT.
+        status = create(ctypes.byref(result), 0x40100000, ctypes.byref(attrs),
+                        ctypes.byref(status_block), None, 0x80, 0, 2, 0x60, None, 0)
+        if status < 0:
+            raise OSError(f"Exclusive file creation failed: {status & 0xffffffff:#x}")
+        try:
+            return msvcrt.open_osfhandle(result.value, os.O_WRONLY | os.O_BINARY)
+        except BaseException:
+            close(result)
+            raise
+    finally:
+        close(directory)

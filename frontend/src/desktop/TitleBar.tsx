@@ -62,7 +62,7 @@ export function TitleBar() {
     <header className={`titlebar ${platformClass} ${desktop ? "is-desktop" : "is-web"}`}>
       <div className="titlebar-brand" data-tauri-drag-region>
         <BrandMark size={22}/>
-        <span className="titlebar-product">Agent Platform</span>
+        <span className="titlebar-product">Prism</span>
         <span className="titlebar-channel">{desktop ? "DESKTOP" : "WEB"}</span>
       </div>
       <div className="titlebar-drag" data-tauri-drag-region/>

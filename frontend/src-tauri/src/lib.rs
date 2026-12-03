@@ -178,7 +178,7 @@ fn read_local_knowledge_file(request: ReadLocalKnowledgeFileRequest) -> Result<V
 #[tauri::command]
 fn client_info() -> ClientInfo {
     ClientInfo {
-        name: "Agent Platform Desktop",
+        name: "Prism Desktop",
         version: env!("CARGO_PKG_VERSION"),
         tauri_version: tauri::VERSION,
         platform: std::env::consts::OS,
@@ -337,7 +337,7 @@ pub fn run() {
             read_local_knowledge_file
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Agent Platform Desktop");
+        .expect("error while building Prism Desktop");
 
     app.run(|app_handle, event| {
         #[cfg(not(debug_assertions))]

@@ -169,7 +169,7 @@ export function SettingsPage() {
     <div className="settings-about">
       <div className="settings-about-mark"><Sparkles size={22}/></div>
       <div>
-        <h2>Agent Platform Desktop</h2>
+        <h2>Prism Desktop</h2>
         <Typography.Paragraph type="secondary" style={{margin:"4px 0 0"}}>
           {t("原生桌面客户端：Tauri 2 + React + TypeScript。界面基于开源组件与 Lucide 图标构建。")}
         </Typography.Paragraph>

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agent Platform",
+  "productName": "Prism",
   "version": "0.1.0",
   "identifier": "com.openagentos.desktop",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Agent Platform",
+        "title": "Prism",
         "width": 1200,
         "height": 760,
         "minWidth": 960,
@@ -40,8 +40,8 @@
       "icons/icon.ico"
     ],
     "externalBin": ["binaries/agent-platform-backend"],
-    "shortDescription": "Enterprise Agent Platform desktop client",
-    "longDescription": "A native Tauri desktop client for the Enterprise Agent Platform. Chat with agents, manage skills and knowledge, and inspect runs from one workspace.",
+    "shortDescription": "Prism desktop client",
+    "longDescription": "A native Tauri desktop client for the Prism. Chat with agents, manage skills and knowledge, and inspect runs from one workspace.",
     "windows": {
       "nsis": {
         "installMode": "currentUser"

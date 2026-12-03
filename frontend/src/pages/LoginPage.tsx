@@ -100,7 +100,7 @@ export function LoginPage() {
     <main>
       <section className="chat"><div className="welcome">
         <Card style={{width:"min(440px,calc(100vw - 40px))",textAlign:"left"}}>
-          <Typography.Title level={3} style={{marginTop:0}}>{t("登录 Agent Platform")}</Typography.Title>
+          <Typography.Title level={3} style={{marginTop:0}}>{t("登录 Prism")}</Typography.Title>
           <Typography.Paragraph type="secondary">
             {t("使用账号密码登录，或使用企业统一身份（OIDC）。")}
           </Typography.Paragraph>

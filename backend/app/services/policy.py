@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
-from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
+from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, WRITE_TOOL_NAME
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"
@@ -39,18 +39,19 @@ class PolicyEngine:
         self._db = db
 
     def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition) -> PolicyDecision:
-        if tool.name == LOCAL_READ_TOOL:
+        if tool.name in LOCAL_DIRECTORY_TOOLS:
             decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
             rule = self._db.get(PolicyRule, decision.rule_id) if decision.rule_id else None
             if (
                 settings.local_directory_config_file and current_tenant() == DEFAULT_TENANT
                 and agent_id and tool.execution_type == "builtin"
+                and not (tool.name == WRITE_TOOL_NAME and tool.read_only)
                 and self._directory_guard_enabled(agent_id) and decision.allowed
                 and rule and rule.agent_id == agent_id and rule.tool_name == tool.name
             ):
                 return decision
             return PolicyDecision(
-                allowed=False, reason="本地目录只读工具需要启用目录隔离并单独授权", effect=DENY,
+                allowed=False, reason="本地目录工具需要启用目录隔离并单独授权", effect=DENY,
             )
         isolation_unverified = (
             tool.execution_type != "builtin" or tool.name not in DIRECTORY_RESTRICTED_BUILTINS
