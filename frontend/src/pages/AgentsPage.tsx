@@ -64,7 +64,7 @@ export function AgentsPage() {
   }
 
   const columns:TableColumnsType<Agent>=[
-    {title:t("名称"),dataIndex:"name",key:"name",
+    {title:t("名称"),dataIndex:"name",key:"name",width:260,
       render:(value:string,agent)=><div className="agent-identity">
         {/* seed 用 agent.id 而不是名字：改名后头像不变，用户才认得出是同一个 Agent */}
         <AgentAvatar agent={agent} size={38} shape="square"
@@ -106,7 +106,7 @@ export function AgentsPage() {
       {!canWrite&&<Alert type="info" showIcon style={{marginBottom:12}}
         message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}/>}
       <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={agents}
-        loading={loading} pagination={false} scroll={{x:760}}
+        loading={loading} pagination={false} scroll={{x:1030}}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有 Agent。")}/>}}/>
     </Card>
 

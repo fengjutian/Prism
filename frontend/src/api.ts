@@ -91,7 +91,7 @@ function requestHeaders(init:RequestInit|undefined, key:string):Record<string,st
  * 那问题在来源白名单/预检上，提示就该指向 CORS，而不是让人去重启后端。
  */
 async function describeTransportFailure(base:string):Promise<string>{
- if(base.startsWith("/")) return `无法连接服务端（${base}）。`;
+ if(base.startsWith("/")) return `无法连接服务端（${base}）。请确认后端已启动。`;
  try {
   const res = await fetch(`${new URL(base).origin}/health`,{cache:"no-store"});
   if(res.ok){
