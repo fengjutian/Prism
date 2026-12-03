@@ -75,8 +75,6 @@
   display: flex; justify-content: space-between; align-items: center;
   padding: 0 9px 5px;
 }
-.rail-actions { display: flex; align-items: center; gap: 2px; }
-.rail-actions .ui-button { width: 26px; min-width: 26px; height: 26px; padding: 0; }
 .sidebar-collapse-button { margin-inline-start: auto; width: 28px; min-width: 28px; height: 28px; padding: 0; color: var(--muted); }
 .panel-expand-button { flex: none; width: 30px; min-width: 30px; height: 30px; padding: 0; }
 .agent-list {
@@ -103,24 +101,22 @@
 .workspace-main { --workspace-padding: 20px; min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .workspace-chat-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .workspace-agent-strip {
-  flex: none; min-width: 0; padding: 8px var(--workspace-padding);
+  flex: none; min-width: 0; padding: 4px var(--workspace-padding) 0;
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .workspace-agent-strip > .agent-list {
-  display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden;
-  border-top: 0; padding: 0 0 3px; scrollbar-width: thin;
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
+  border-top: 0; padding: 2px; scrollbar-width: thin;
   scrollbar-color: var(--input-line) transparent;
 }
-.workspace-agent-strip .label {
-  position: sticky; inset-inline-start: 0; z-index: 1; flex: none; align-self: stretch;
-  gap: 4px; padding: 0 6px 0 0; background: var(--surface);
-}
 .workspace-agent-strip .agent {
-  flex: 0 0 auto; width: auto; max-width: 220px; min-height: 46px; padding: 6px 12px;
-  border: 1px solid var(--line);
+  flex: 0 0 auto; width: auto; max-width: 220px; min-height: 36px; padding: 5px 10px;
+  gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer;
 }
-.workspace-agent-strip .agent:hover { border-color: var(--input-line); }
-.workspace-agent-strip .agent.active { border-color: var(--accent); }
+.workspace-agent-strip .agent strong { font-weight: 600; }
+.workspace-agent-strip .agent small { display: none; }
+.workspace-agent-strip .agent.active { color: var(--accent); }
+.workspace-agent-strip .agent:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .workspace-chat-body > .chat-workspace { min-width: 0; }
 .workspace-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

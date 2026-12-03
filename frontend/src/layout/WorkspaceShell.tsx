@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Button, Drawer, Dropdown, Grid, Input, Menu, Modal, Spin} from "../shared/ui/kit";
+import {Button, Drawer, Dropdown, Grid, Menu, Spin} from "../shared/ui/kit";
 import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
@@ -27,8 +27,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
   const [expandedGroups,setExpandedGroups]=useState<string[]>(["工作区"]);
   const [serverOpen,setServerOpen]=useState(false);
-  const [agentName,setAgentName]=useState<string|null>(null);
-  const [creatingAgent,setCreatingAgent]=useState(false);
   const openCommand=useDesktopUi((state)=>state.openCommand);
   const server=useServerStatus();
 
@@ -60,29 +58,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   })).filter((group)=>group.children.length>0);
 
   const closeMobile=()=>setDrawerOpen(false);
-  const closeAgentDialog=()=>{
-    if(!creatingAgent) setAgentName(null);
-  };
-  const createAgent=async()=>{
-    const name=agentName?.trim();
-    if(!name||creatingAgent) return;
-    setCreatingAgent(true);
-    try {
-      if(await useWorkspace.getState().create(name)) setAgentName(null);
-    } finally {
-      setCreatingAgent(false);
-    }
-  };
-
   const agentList=<section className="agent-list" aria-label="Agent">
-      <div className="label"><span>Agent</span><span className="rail-actions">
-        <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
-          aria-label={t("新建 Agent")}
-          onClick={()=>{
-            closeMobile();
-            setAgentName("");
-          }}/>
-      </span></div>
+      {compact&&<div className="label">Agent</div>}
       {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
       {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
       {agents.map((agent)=><button type="button" key={agent.id}
@@ -92,7 +69,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           setActive(agent.id);
           closeMobile();
         }}>
-        <AgentAvatar agent={agent} size={29} shape="square"/>
+        <AgentAvatar agent={agent} size={compact?29:22} shape="square"/>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
       </button>)}
     </section>;
@@ -206,18 +183,5 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       </footer>
     </main>
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
-    <Modal open={agentName!==null} title={t("新建 Agent")} onCancel={closeAgentDialog}
-      maskClosable={!creatingAgent} closable={!creatingAgent} width={400}
-      footer={<>
-        <Button onClick={closeAgentDialog} disabled={creatingAgent}>{t("取消")}</Button>
-        <Button type="primary" loading={creatingAgent} disabled={!agentName?.trim()}
-          onClick={()=>void createAgent()}>{t("确定")}</Button>
-      </>}>
-      <form onSubmit={(event)=>{event.preventDefault();void createAgent();}}>
-        <label htmlFor="sidebar-agent-name">{t("Agent 名称")}</label>
-        <Input id="sidebar-agent-name" value={agentName??""} autoFocus disabled={creatingAgent}
-          onChange={(event)=>setAgentName(event.target.value)}/>
-      </form>
-    </Modal>
   </div>;
 }

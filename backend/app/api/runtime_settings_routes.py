@@ -38,6 +38,7 @@ _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "功能未启用或键不存在"},
+    409: {"model": ErrorEnvelope, "description": "同名配置已存在"},
     422: {"model": ErrorEnvelope, "description": "键不在白名单内或取值非法"},
     503: {"model": ErrorEnvelope, "description": "未配置 SECRETS_KEY"},
 }

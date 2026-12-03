@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import BackupRun
+from app.models.entities import BackupRun, now_utc
 from app.schemas.dto import ErrorEnvelope
 from app.services.audit import AuditService
 from app.services.backup import export_tenant, import_payload
@@ -24,6 +24,7 @@ from app.services.backup_scheduler import (
     TRIGGER_MANUAL,
     perform_backup,
 )
+from app.services.cron import CronError, next_run_expression
 from app.services.backup_store import as_utc, list_backup_keys
 from app.services.storage import get_storage_backend
 
@@ -215,3 +216,37 @@ def list_backup_files(
     backend = get_storage_backend()
     keys = list_backup_keys(backend, principal.tenant_id)
     return {"items": [{"key": key} for key in keys], "total": len(keys)}
+
+
+@router.get("/backup/schedule", responses=_RUN_ERRORS)
+def read_backup_schedule(
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """自动备份的当前状态（只读）。
+
+    **调度参数只来自环境变量**（`BACKUP_SCHEDULE_*`）：cron 是**进程级**的，
+    不由某个租户决定——租户级覆盖会让「同一台机器上的两套排期」互相打架。
+    界面因此只展示状态，不提供写入；要改排期就改 `.env` 并重启。
+
+    `next_run_at` 是下一次命中的时间（UTC）；表达式非法时为 `null`，
+    同时 `cron_valid=false`——让界面能明确提示「排期不生效」，而不是安静地不跑。
+    """
+    enabled = bool(settings.backup_schedule_enabled)
+    expression = (settings.backup_schedule_cron or "").strip()
+    next_run_at = None
+    cron_valid = True
+    if expression:
+        try:
+            next_run_at = next_run_expression(expression, now_utc())
+        except CronError:
+            cron_valid = False
+    return {
+        "enabled": enabled,
+        "cron": expression,
+        "cron_valid": cron_valid,
+        "next_run_at": _iso(next_run_at),
+        "retention": settings.backup_retention,
+        "tick_seconds": settings.backup_schedule_tick_seconds,
+        "storage_backend": settings.storage_backend,
+        "remote": (settings.storage_backend or "").strip() != "local",
+    }

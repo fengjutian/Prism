@@ -344,3 +344,55 @@ def test_invalid_cron_expression_does_not_crash_the_tick(
     monkeypatch.setattr(settings, "backup_schedule_enabled", True)
     monkeypatch.setattr(settings, "backup_schedule_cron", expression)
     assert asyncio.run(run_due_backups(now=_at("2026-01-01 03:30"))) == []
+
+
+# ---------------------------------------------------------------------------
+# 调度状态接口（界面只读展示用）
+# ---------------------------------------------------------------------------
+
+
+def test_schedule_endpoint_reports_default_state(client, agent, monkeypatch):
+    monkeypatch.setattr(settings, "backup_schedule_enabled", False)
+    monkeypatch.setattr(settings, "backup_schedule_cron", "0 3 * * *")
+    monkeypatch.setattr(settings, "backup_retention", 7)
+    monkeypatch.setattr(settings, "storage_backend", "local")
+
+    response = client.get("/api/v1/backup/schedule")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["enabled"] is False
+    assert body["cron"] == "0 3 * * *"
+    assert body["cron_valid"] is True
+    assert body["retention"] == 7
+    assert body["storage_backend"] == "local"
+    assert body["remote"] is False
+
+
+def test_schedule_endpoint_computes_the_next_run(client, agent, monkeypatch):
+    monkeypatch.setattr(settings, "backup_schedule_enabled", True)
+    monkeypatch.setattr(settings, "backup_schedule_cron", "0 3 * * *")
+
+    body = client.get("/api/v1/backup/schedule").json()
+    assert body["enabled"] is True
+    assert body["next_run_at"] is not None
+    next_run = datetime.fromisoformat(body["next_run_at"])
+    assert next_run.tzinfo is not None
+    # 每天 03:00（UTC）：下一次一定在 24 小时内
+    assert 0 <= (next_run - datetime.now(UTC)).total_seconds() <= 24 * 3600
+
+
+def test_schedule_endpoint_flags_an_invalid_expression(client, agent, monkeypatch):
+    monkeypatch.setattr(settings, "backup_schedule_enabled", True)
+    monkeypatch.setattr(settings, "backup_schedule_cron", "不是 cron")
+
+    body = client.get("/api/v1/backup/schedule").json()
+    assert body["cron_valid"] is False
+    assert body["next_run_at"] is None
+
+
+def test_schedule_endpoint_requires_read_permission(client, agent, make_key):
+    # viewer 有 read：可以看状态
+    viewer = make_key("viewer")
+    assert client.get("/api/v1/backup/schedule", headers=H(viewer)).status_code == 200
+    # 未认证 → 401
+    assert client.get("/api/v1/backup/schedule", headers=H("invalid")).status_code == 401

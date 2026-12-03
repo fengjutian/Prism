@@ -271,6 +271,22 @@ def test_without_accept_language_the_message_stays_chinese(client, i18n_enabled)
     assert response.json()["error"]["message"] == AUTH_FAILED_MESSAGE
 
 
+def test_template_message_is_translated_over_http(client, i18n_enabled):
+    """带变量的文案在 HTTP 层也要翻译（模板匹配 + 占位符回填）。
+
+    故意用一个非法的偏好键名，触发「偏好键名非法：…（只允许…）」这条模板文案。
+    """
+    response = client.put(
+        "/api/v1/preferences",
+        json={"preferences": {"非法 键名!": "x"}},
+        headers={"Accept-Language": "en"},
+    )
+    assert response.status_code == 422, response.text
+    message = response.json()["error"]["message"]
+    assert "偏好键名非法" not in message, message
+    assert "非法 键名!" in message  # 用户自己填的值原样保留（那是数据，不是文案）
+
+
 def test_error_code_is_the_same_for_every_locale(client, i18n_enabled):
     codes = set()
     for accept_language in ("en", "zh-CN", "de"):

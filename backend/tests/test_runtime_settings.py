@@ -105,10 +105,16 @@ def _items(body: dict) -> dict:
 
 def test_disabled_by_default_keeps_settings_reads_unchanged(client):
     """开关默认关：读到的就是 `Settings` 的值，一个字节都不多。"""
-    assert settings.runtime_settings_enabled is False
+    assert not settings.runtime_settings_enabled
     for key in runtime_config.WHITELIST:
+        # 值与直接读 `Settings` 完全一致（不查库、不解密、不进缓存）
         assert runtime_config.get_setting(key) == getattr(settings, key)
-        assert runtime_config.resolve(key).source == runtime_config.SOURCE_DEFAULT
+        expected = (
+            runtime_config.SOURCE_ENV
+            if runtime_config.env_explicit(key)
+            else runtime_config.SOURCE_DEFAULT
+        )
+        assert runtime_config.resolve(key).source == expected
 
 
 def test_disabled_endpoints_do_not_exist(client):

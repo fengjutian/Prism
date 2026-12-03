@@ -83,8 +83,16 @@ self.message = localized
    占位符集合不变、技术标识（`EXECUTOR_COMMAND`、`mcp.json`、`JWT` …）没丢；
    校验不通过的条目**直接不收**（宁可留中文，也不给错译文）。
 
+当前词表 **542 条**（候选 543 条，1 条因占位符是复杂表达式、
+机器翻译把表达式里的中文也改了而校验不过，没收）。
+
 > ⚠️ 设计稿（[gap-closing-plan.md](gap-closing-plan.md) §1.3）原以为「从 english.ts 机器导入能覆盖大部分」，
 > 实测只覆盖 5/543，所以词表才需要机器翻译补齐。
+
+> ⚠️ 英文是**机器翻译**的产物，个别地方会直译得有点生（比如「隔离执行器」被译成
+> quarantine executor）。词表是纯数据文件，直接改 `backend/app/i18n/en.json` 里的值即可，
+> 改完不用动任何代码；`backend/tests/test_i18n.py` 的完整性检查只管「键还在不在」，
+> 不管译文好不好。
 
 ### 3.3 f-string 模板（205 条）
 
