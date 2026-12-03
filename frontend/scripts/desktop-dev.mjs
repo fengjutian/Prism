@@ -71,8 +71,8 @@ const backendCommand = isWindows
 const backendArgs = isWindows
   ? ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "scripts", "dev.ps1"), "--backend-only"]
   : [path.join(root, "scripts", "dev.sh"), "--backend-only"];
-const backendPort = process.env.OAOS_DESKTOP_BACKEND_PORT?.trim();
-if (backendPort) backendArgs.push("--backend-port", backendPort);
+const backendPort = process.env.OAOS_DESKTOP_BACKEND_PORT?.trim() || "8011";
+backendArgs.push("--backend-port", backendPort);
 
 console.log("[desktop] starting Agent Core…");
 const backend = start(backendCommand, backendArgs, {
@@ -87,12 +87,12 @@ if (!existsSync(viteBin)) {
   process.exit(1);
 }
 
-console.log("[desktop] starting Vite dev server on http://localhost:5173 …");
+console.log("[desktop] starting Vite dev server on http://localhost:5174 …");
 const viteEnv = {...process.env};
 const apiBase = process.env.OAOS_DESKTOP_API_BASE?.trim()
-  || `http://127.0.0.1:${backendPort || "8000"}/api/v1`;
+  || `http://127.0.0.1:${backendPort}/api/v1`;
 viteEnv.VITE_API_BASE_URL = apiBase;
-const vite = start(process.execPath, [viteBin, "--port", "5173", "--strictPort"], {
+const vite = start(process.execPath, [viteBin, "--port", "5174", "--strictPort"], {
   cwd: frontend,
   env: viteEnv,
 });

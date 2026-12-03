@@ -76,12 +76,14 @@ class RouteConfig(BaseModel):
 class Settings(BaseSettings):
     app_name: str = "Enterprise Agent Platform"
     database_url: str = "sqlite:///./agent_platform.db"
-    # 5173 is the Vite dev server; the tauri origins are used by the packaged
+    # 5173 and 5174 are the web and desktop Vite dev ports; Tauri origins are used by the packaged
     # desktop client (Windows uses http://tauri.localhost, macOS/Linux use the
     # custom tauri:// scheme).
     cors_origins: str = (
         "http://localhost:5173,"
         "http://127.0.0.1:5173,"
+        "http://localhost:5174,"
+        "http://127.0.0.1:5174,"
         "http://tauri.localhost,"
         "https://tauri.localhost,"
         "tauri://localhost"
