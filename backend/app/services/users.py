@@ -138,14 +138,20 @@ class UserService:
         display_name: str = "",
         auth_source: str = AUTH_SOURCE_LOCAL,
         tenant_id: str | None = None,
+        email: str | None = None,
     ) -> User:
         """按 subject 取人，没有就建档。
 
         同一个 subject 反复登录必须落到**同一条**记录上——否则同一个人
         每次登录都像新用户，偏好也就跟着丢。
+
+        `email` 只在**空的时候**补：邀请流程靠邮箱认领身份（认领完就该把邮箱
+        记下来），但已有邮箱的人不该被后来的登录悄悄改掉。
         """
         existing = self.get_by_subject(subject, tenant_id)
         if existing is not None:
+            if email and not existing.email:
+                existing.email = email
             return existing
 
         user = User(
@@ -153,6 +159,7 @@ class UserService:
             display_name=display_name or subject,
             auth_source=auth_source,
             tenant_id=tenant_id or current_tenant(),
+            email=email or None,
         )
         self._db.add(user)
         try:
@@ -163,10 +170,18 @@ class UserService:
             existing = self.get_by_subject(subject, tenant_id)
             if existing is None:
                 raise
+            if email and not existing.email:
+                existing.email = email
             return existing
         return user
 
-    def create_local(self, *, display_name: str, subject: str | None = None) -> User:
+    def create_local(
+        self,
+        *,
+        display_name: str,
+        subject: str | None = None,
+        email: str | None = None,
+    ) -> User:
         """管理员手工建一个人（`local:` 来源）。"""
         normalized = normalize_local_subject(subject)
         if self.get_by_subject(normalized) is not None:
@@ -179,6 +194,7 @@ class UserService:
             subject=normalized,
             display_name=display_name,
             auth_source=AUTH_SOURCE_LOCAL,
+            email=email or None,
         )
         self._db.add(user)
         try:
@@ -250,6 +266,9 @@ def resolve_principal_user(db: Session, principal: Principal) -> Principal:
             subject=subject,
             display_name=principal.name,
             auth_source=AUTH_SOURCE_OIDC,
+            # IdP 给了 email claim 就记下来：邀请流程按邮箱认领身份，
+            # 没有它就没法用邀请把这个人拉进租户（见 services/membership_invitations.py）。
+            email=principal.email,
         )
     elif principal.auth_method == AUTH_SOURCE_API_KEY:
         user = service.resolve_api_key_user(

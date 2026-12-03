@@ -82,6 +82,10 @@ class Principal:
     # 这样同一个人用两把密钥登录看到的是同一套偏好。
     # 空串表示「还没解析到人」（匿名开发模式或解析失败）。
     user_id: str = ""
+    # 身份来源提供的邮箱（OIDC 的 email claim）。**只用于认领身份**：
+    # 邀请流程按邮箱把「被邀人」和「平台已知的账号」对上号
+    # （见 services/membership_invitations.py）。没给就是空串。
+    email: str = ""
 
     def can(self, permission: str) -> bool:
         return permission in self.permissions
@@ -111,6 +115,7 @@ def principal_for(
     tenant_id: str = "default",
     platform_admin: bool = False,
     user_id: str = "",
+    email: str = "",
 ) -> Principal:
     return Principal(
         key_id=key_id,
@@ -121,6 +126,7 @@ def principal_for(
         tenant_id=tenant_id,
         platform_admin=platform_admin,
         user_id=user_id,
+        email=email,
     )
 
 

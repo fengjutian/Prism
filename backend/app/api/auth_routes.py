@@ -152,7 +152,10 @@ def create_user(
     绑密钥有两种做法：建密钥时带 `user_id`，或事后 PATCH 改绑。
     """
     user = UserService(db).create_local(
-        display_name=payload.display_name, subject=payload.subject
+        display_name=payload.display_name,
+        subject=payload.subject,
+        # 邮箱是邀请流程认领身份的依据：登记了邮箱，这个人才能被邀请拉进租户。
+        email=payload.email,
     )
     if payload.password:
         PasswordAuthService(db).set_password(user, payload.password)

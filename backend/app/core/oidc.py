@@ -161,4 +161,7 @@ def _principal_from_claims(claims: dict[str, Any]) -> Principal:
         role=role,
         auth_method="oidc",
         tenant_id=tenant,
+        # email claim 只用来认领身份（邀请流程按邮箱对上号）；
+        # 没有这个 claim 就不给——空串比猜一个邮箱安全。
+        email=str(claims.get("email") or ""),
     )

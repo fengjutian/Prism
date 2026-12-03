@@ -1720,6 +1720,9 @@ class UserCreate(BaseModel):
     subject: str | None = Field(default=None, max_length=200)
     # 可选：同时设置用户名密码登录的初始密码
     password: str | None = Field(default=None, min_length=8, max_length=200)
+    # 邮箱：邀请流程靠它认领身份（被邀人接受邀请时按邮箱对上号，
+    # 见 services/membership_invitations.py）。没有邮箱的人没法被邀请流程匹配到。
+    email: str | None = Field(default=None, max_length=320)
 
 
 class UserRead(BaseModel):
@@ -1732,6 +1735,8 @@ class UserRead(BaseModel):
     display_name: str
     # oidc / api_key / local
     auth_source: str
+    # 邮箱：邀请流程按它认领身份（见 services/membership_invitations.py）
+    email: str | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

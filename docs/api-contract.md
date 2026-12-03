@@ -1342,3 +1342,20 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 少判一次就是未授权提权。
 
 详见 [docs/features/first-run-setup.md](features/first-run-setup.md)。
+
+## OAuth 授权码登录 / LDAP 登录
+
+两者签发与密码登录**相同**的 `sess_` 会话令牌：认证层只有一条解析路径。
+
+- `GET /auth/methods`：**免认证**。登录页据此决定显示哪些入口。
+  响应 `{ "password", "oidc", "oauth", "ldap" }`——**不泄露任何凭据**。
+- `GET /auth/oauth/start`：**免认证**。返回授权链接与 `state`（有 TTL，防重放）。
+  `next` 只允许站内相对路径（挡住 `//evil.com` 这类开放重定向）。
+- `POST /auth/oauth/callback`：**免认证**。换 token、取 userinfo、
+  按 `oauth_subject_field` 对齐身份、建/取用户与成员关系，返回会话。
+- `POST /auth/ldap/login`：**免认证**。body `{ "username", "password" }`，
+  绑定校验成功后返回会话。
+
+默认关闭（`OAUTH_LOGIN_ENABLED` / `LDAP_ENABLED`）。
+
+详见 [docs/features/oauth-ldap-login.md](features/oauth-ldap-login.md)。

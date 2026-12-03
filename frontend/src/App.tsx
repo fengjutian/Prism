@@ -38,6 +38,7 @@ const AdminPage=lazy(()=>import("./pages/AdminPage").then((module)=>({default:mo
 const SettingsPage=lazy(()=>import("./pages/SettingsPage").then((module)=>({default:module.SettingsPage})));
 const OidcCallbackPage=lazy(()=>import("./pages/OidcCallbackPage").then((module)=>({default:module.OidcCallbackPage})));
 const InvitePage=lazy(()=>import("./pages/InvitePage").then((module)=>({default:module.InvitePage})));
+const OAuthCallbackPage=lazy(()=>import("./pages/OAuthCallbackPage").then((module)=>({default:module.OAuthCallbackPage})));
 
 /** 需要登录的壳：先取身份，再取 Agent 列表，失败按 401 送回登录页。 */
 function ProtectedLayout() {
@@ -116,6 +117,7 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage/>}/>
         <Route path="/auth/callback" element={<OidcCallbackPage/>}/>
         <Route path="/invite" element={<InvitePage/>}/>
+        <Route path="/auth/oauth/callback" element={<OAuthCallbackPage/>}/>
         <Route element={<ProtectedLayout/>}>
           <Route index element={<Navigate to="/chat" replace/>}/>
           <Route path="chat" element={<ChatPage/>}/>

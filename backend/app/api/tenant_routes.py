@@ -38,6 +38,44 @@ _ERRORS = {
 router = APIRouter(prefix="/api/v1", tags=["tenants"], dependencies=[Depends(get_principal)])
 
 
+def _ensure_not_last_admin(
+    db: Session,
+    membership: Membership,
+    *,
+    principal: Principal,
+    action: str,
+) -> None:
+    """拦下「移除最后一个 admin 成员」。
+
+    与 `services/api_keys.py` 里的 `_ensure_not_last_admin` 同一口径：那边防的是
+    「停用最后一把 admin **密钥**」，这边防的是「删掉/降级最后一个 admin **成员**」。
+    没有这道闸，管理员可以把最后一个 admin 成员踢掉，租户里就再也没人能管成员了。
+
+    拒绝时**先写审计再报错**：拒绝本身也要留痕（审计行不随业务数据回滚）。
+    """
+    if membership.role != "admin":
+        return
+    others = count_rows(
+        db, Membership, Membership.role == "admin", Membership.id != membership.id
+    )
+    if others:
+        return
+    AuditService(db).record(
+        action=action,
+        actor=principal_actor(principal),
+        resource=f"membership:{membership.subject}",
+        decision="deny",
+        reason="不能移除最后一个 admin 成员",
+        detail={"subject": membership.subject, "role": membership.role},
+    )
+    db.commit()
+    raise AppError(
+        ErrorCode.CONFLICT,
+        "不能移除最后一个 admin 成员：请先把另一个成员提成 admin",
+        status_code=409,
+    )
+
+
 @router.post(
     "/tenants",
     response_model=TenantRead,
@@ -136,6 +174,11 @@ def update_membership(
 ):
     membership = get_or_404(db, Membership, membership_id, "Membership")
     previous = membership.role
+    if previous == "admin" and payload.role != "admin":
+        # 降级前先确认：这是不是最后一个 admin 成员。
+        _ensure_not_last_admin(
+            db, membership, principal=principal, action="membership.update"
+        )
     membership.role = payload.role
     AuditService(db).record(
         action="membership.update",
@@ -162,6 +205,8 @@ def remove_membership(
 ):
     membership = get_or_404(db, Membership, membership_id, "Membership")
     subject = membership.subject
+    # 删之前先确认：这是不是最后一个 admin 成员。
+    _ensure_not_last_admin(db, membership, principal=principal, action="membership.delete")
     db.delete(membership)
     AuditService(db).record(
         action="membership.delete",
