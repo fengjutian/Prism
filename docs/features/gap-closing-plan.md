@@ -144,7 +144,7 @@
 2. **快照内容选「全量 JSON」**：`[{"role":..,"content":..,"created_at":..}]`。
    增量链（`parent_version_id`）虽然省空间，但回溯要重放，复杂度换不来收益。
    体积控制靠**限量**：默认只保留最近 N 版（配置项），旧的自动清理。
-3. 抽公共函数到新文件 `backend/app/services/conversation_history.py`：
+3. 抽公共函数到新文件 「backend/app/services/conversation_history.py」（计划新建）：
    `snapshot_messages(db, conversation_id)` 与 `write_messages(db, conversation_id, messages)`；
    `conversation_fork.py` 改为调用它们，**行为必须逐字节不变**
    （`backend/tests/test_fork.py` 有 6.8KB 现存测试护着）。
@@ -183,17 +183,17 @@
 - 前端已有 i18n 可对齐：`frontend/src/preferences/english.ts`（**682 条** `[中文原文, English]` Map）
   + `translator.ts:16-30`（i18next，`keySeparator:false`，**中文原文即 key**，
   `zh-CN` 词表为空 → 回落中文原文）。
-  ⚠️ **不存在 `frontend/src/preferences/chinese.ts`**（实测不存在）。
+  ⚠️ **不存在 frontend/src/preferences/chinese.ts**（实测不存在）。
 - locale 命名**两套并存**：前端存 `"zh-CN"` / `"en"`（`Preferences.tsx:131`），
   后端 `services/agent_templates.py:56` 用 `("zh","en")` + `:150` 已有 `normalize_locale()`。
 
 **缺口本质**：补的是**服务端消息层**，不是「把 1979 处中文都翻译掉」。
 
 **实现要点**
-1. 新增 `backend/app/core/i18n.py`：`SUPPORTED_LOCALES = ("zh","en")`、`DEFAULT_LOCALE = "zh"`、
+1. 新增 「backend/app/core/i18n.py」（计划新建）：`SUPPORTED_LOCALES = ("zh","en")`、`DEFAULT_LOCALE = "zh"`、
    `normalize_locale()`（**必须同时吃 `"zh-CN"` 与 `"zh"`**）、`translate(text, locale) -> str`
    （**查不到就原样返回中文，永不抛错、永不返回空串**）。
-2. 词表 `backend/app/i18n/en.json`：`{"中文原文": "English"}`。
+2. 词表 「backend/app/i18n/en.json」（计划新建）：`{"中文原文": "English"}`。
    **不要手写 293 条**——从 `frontend/src/preferences/english.ts` 机器导入能覆盖大部分。
 3. **核心杠杆点**：在 `core/errors.py:61-76` 的 `AppError.__init__` 里统一查表
    （`self.message = translate(message)`，locale 从 contextvar 取）。
@@ -247,7 +247,7 @@
 字段缺多 auth 头与统一能力声明。
 
 **实现要点**
-1. 新增 `backend/app/services/model_providers/presets.py`：预设清单
+1. 新增 「backend/app/services/model_providers/presets.py」（计划新建）：预设清单
    （id/name/base_url/protocol/models/默认能力/推理档位）+ `load_provider_presets()`。
    把 `ModelProviders.tsx:10-15` 的硬编码搬进来做**单一事实源**，前端改成从接口读。
 2. 新增 `GET /api/v1/models/presets`（`api/model_routes.py`，只读）。
@@ -343,7 +343,7 @@
 **缺口本质**：缺「模型下载任务表」+ 「`/api/tags`/`/api/pull` 客户端」+ 「管理端点」。
 
 **实现要点**
-1. 新增 `backend/app/services/model_providers/ollama_manager.py`：
+1. 新增 「backend/app/services/model_providers/ollama_manager.py」（计划新建）：
    用 **httpx** 封装 `GET /api/tags`、`POST /api/pull`（流式 NDJSON 进度）、`DELETE /api/delete`。
    **不要引入 `ollama` Python SDK** —— 本仓 provider 层全是 httpx + `MockTransport` 打桩，
    SDK 不可 mock，测试就会依赖真装 Ollama。
@@ -385,7 +385,7 @@
 
 **实现要点（建议拆两批交付）**
 1. **接入层（本地可测）**：
-   - 新增 `backend/app/services/knowledge_base/onnx_embedding.py` 实现 `EmbeddingProvider`；
+   - 新增 「backend/app/services/knowledge_base/onnx_embedding.py」（计划新建）实现 `EmbeddingProvider`；
    - `embeddings.py:106-108` 按新增 `settings.knowledge_embedding_backend`（默认 `"local-hash"`）分支；
    - `DIMENSION=1024` 是写死的模块常量 → **改成按 provider 报告**；
      `embedding_model`（`entities.py:309`）建议记成 `onnx:<model-id>:<dim>`；
@@ -445,7 +445,7 @@
 2. 浏览器 `WebSocket` API **不能自定义请求头** → 只剩 query token 或子协议。
    query token 会进 access log / 浏览器历史。**两者都接受**，但文档要写清泄漏面；
    生产建议走一次性票据。
-3. 新建 `backend/app/api/ws_routes.py`（`prefix="/api/v1"`）。
+3. 新建 「backend/app/api/ws_routes.py」（计划新建，`prefix="/api/v1"`）。
    FastAPI 的 WebSocket 路由**不进 OpenAPI**，`tests/test_openapi.py` 不受影响。
 4. **WS handler 必须自己 `set_tenant` / `reset_tenant`**，并自己写 request_id 与访问日志
    ——中间件不覆盖 WS。
@@ -467,7 +467,7 @@
 - **断开后运行仍跑完**（照 `backend/tests/test_sse_resume.py:73` 的口径查 run status）；
 - `subscribe` + `after` 游标能拿到已落库事件；
 - viewer 角色被拒；跨租户会话 404（不是 403）；
-- 新增 `backend/tests/test_run_stream.py`（当前**没有**针对 `run_stream.py` 的单测文件）。
+- 新增 「backend/tests/test_run_stream.py」（计划新建；当前**没有**针对 `run_stream.py` 的单测文件）。
 
 ---
 
@@ -505,7 +505,7 @@
 - **A 前端接目录**：`api.ts` 加 `listSlashCommands()` / `executeSlashCommand()`；
   `slashCommands.ts` 改成「服务端目录为准」，`matchSlashCommand` 放宽成「带参数也能匹配 + 按 action 分流」；
   `/mode`/`/agent`/`/skills`/`/audit`/`/usage` 的客户端 handler 要真正实现。
-- **B 结果卡片**：新建 `frontend/src/features/chat/SlashResultCard.tsx`
+- **B 结果卡片**：新建 「frontend/src/features/chat/SlashResultCard.tsx」（计划新建）
   （用 `frontend/src/shared/ui/kit.tsx:426` 的 `Card`），展示 `command` + `title` + `content` +
   可选的 `data` 表格（`/memory` 的 `data.memories` 是结构化数组 `slash.py:199-207`）；
   `stores/chat.ts` 加 `slashResults` + `clearSlashResults()`；

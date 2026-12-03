@@ -75,6 +75,7 @@
 | 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](binary-guard.md) | 见文档 §6 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 | 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（审批与头像已完成） | [planned-backlog.md](planned-backlog.md) | — |
+| 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 📋 计划 | [gap-closing-plan.md](gap-closing-plan.md) | — |
 
 ## 已实现能力（本仓）
 
