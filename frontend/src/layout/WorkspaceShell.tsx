@@ -54,7 +54,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
 
   const view=location.pathname.split("/")[1]||"chat";
   const title=view==="chat" ? activeAgent?.name ?? titleFor(location.pathname) : titleFor(location.pathname);
-  const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label;
+  // 个人资料不在侧边导航里（入口在账号菜单），但它确实属于「账号」这一类。
+  const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label
+    ?? (view==="profile" ? "账号" : undefined);
 
   // 切到新分组时自动展开一次；用户手动收起后不再强行弹开。
   useEffect(()=>{

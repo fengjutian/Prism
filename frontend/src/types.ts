@@ -123,9 +123,55 @@ export interface Message { id:string; conversation_id:string; role:"system"|"use
 
 /** 列表接口的统一分页信封。 */
 export interface Page<T> { items:T[]; total:number; limit:number; offset:number }
+
+/**
+ * 模型能力（对应后端 `core/model_capabilities.py` 的 `ModelCapabilities`）。
+ *
+ * 后端是 `extra="forbid"`：字段名写错整份配置在保存时就被拒（422），
+ * 所以这里必须与后端字段一一对应，不要自造名字。
+ */
+export interface ModelCapabilities {
+  vision?:boolean; embedding?:boolean; rerank?:boolean;
+  /** 推理适配器名，见后端 `Adapter` 字面量。 */
+  adapter?:string|null;
+  /** 推理开关：auto=由后端决定 / enabled=强制开 / disabled=强制关。 */
+  mode?:"auto"|"enabled"|"disabled";
+  /** 档位值（字符串）。后端按适配器解释成 effort 或整数预算。 */
+  effort?:string|null;
+}
+
+/**
+ * 能力块（对应后端 `local_catalog.py` 的 `CapabilityBlock`）。
+ *
+ * `default` 对这个供应商的所有模型生效，`models` 按模型 id 覆盖。
+ */
+export interface CapabilityBlock {
+  version?:number;
+  default?:ModelCapabilities|null;
+  models?:Record<string,ModelCapabilities>;
+}
+
 export interface LocalModelProvider {
  id:string; name:string; base_url:string; enabled:boolean; models:string[]; has_key:boolean;
+ /** 能力块（原样回读，不含任何凭据）。 */
+ capabilities?:CapabilityBlock;
 }
+
+/** 提供商预设（只读建议清单，`GET /api/v1/models/presets`）。 */
+export interface ProviderPreset {
+ id:string; name:string; base_url:string;
+ /** 上游类型：openai_compatible / ollama / mock / anthropic。 */
+ kind:string;
+ /** 上游协议：openai_chat_completions / anthropic_messages / ollama_chat。 */
+ protocol:string;
+ /** 鉴权方式：bearer / x-api-key / none。 */
+ auth_style:string;
+ models:string[];
+ /** 预设的默认能力（扁平的一份）。 */
+ capabilities:ModelCapabilities;
+ reasoning:{ adapter:string|null; modes:string[]; efforts:string[] };
+}
+
 
 /** 错误响应信封：code 稳定可分支，request_id 用于对照后端日志。 */
 export interface ApiErrorBody { error:{ code:string; message:string; request_id?:string; details?:unknown } }

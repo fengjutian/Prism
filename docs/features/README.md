@@ -12,6 +12,7 @@
 | 定时任务 cron | ✅ 已实现 | [cron.md](cron.md) | `b99d2b2` |
 | 人工审批 HITL（含多级审批、超时自动拒绝） | ✅ 已实现 | [hitl.md](hitl.md) | `e5bf6e3` + 本次改动 |
 | Agent 自定义头像 | ✅ 已实现 | [agent-avatars.md](agent-avatars.md) | 本次改动 |
+| 个人资料与个人头像（`/profile`） | ✅ 已实现 | [profile.md](profile.md) | 本次改动 |
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](context-summary.md) | `072c456` |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](long-term-memory.md) | `0156a28` |
 | 子代理 | ✅ 已实现 | [subagents.md](subagents.md) | `3d4cd95` |
@@ -88,6 +89,7 @@
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](admin-console.md) | 见文档 §6 |
 | 成员邀请（一次性令牌 / 按邮箱认领身份） | ✅ 已实现 | [membership-invitations.md](membership-invitations.md) | 本次改动 |
 | 跨租户 impersonation（限时 / 只读或读写 / 全审计） | ✅ 已实现（仅平台超管） | [impersonation.md](impersonation.md) | 本次改动 |
+| 专家市场发布（JSON 包 / 签名 / 安装卸载） | ✅ 已实现（租户内市场） | [expert-market.md](expert-market.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 绑定 | ✅ 已实现（默认关；LDAP 需可选依赖 ldap3） | [oauth-ldap.md](oauth-ldap.md) | 本次改动 |
 | WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验） | [ws-gateway.md](ws-gateway.md) | 本次改动 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |

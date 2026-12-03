@@ -1,6 +1,6 @@
 import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
-import type {ApprovalFlow} from "./types";
+import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
 
 const TOKEN_STORAGE = "agentPlatformAccessToken";
@@ -59,6 +59,56 @@ export const tokenStore={
  },
 };
 
+/**
+ * 双提交 token 的客户端一半：读 `csrf_token` cookie。
+ *
+ * 后端 `app/core/cookie_session.py` 把这个 cookie **故意设成非 HttpOnly**，
+ * 就是为了让前端能读出来放进 `X-CSRF-Token` 头。
+ *
+ * 没有这个 cookie = 服务端没开 cookie 会话 → 一个头都不加（保持既有行为不变）。
+ */
+export function readCsrfToken():string{
+ if(typeof document==="undefined") return "";
+ const hit=document.cookie.split(";").map((part)=>part.trim())
+  .find((part)=>part.startsWith("csrf_token="));
+ if(!hit) return "";
+ try { return decodeURIComponent(hit.slice("csrf_token=".length)); }
+ catch { return hit.slice("csrf_token=".length); }
+}
+
+/**
+ * 安全方法：不改状态，不需要 CSRF 头。
+ *
+ * **不要给 GET 加这个头**：自定义头会让跨域 GET 变成「非简单请求」，
+ * 浏览器先发 OPTIONS 预检——仓库的 `requestHeaders` 注释里写过同一个坑。
+ */
+const SAFE_METHODS=new Set(["GET","HEAD","OPTIONS","TRACE"]);
+
+/** 写方法的 CSRF 头。没有 csrf cookie 就没有这个头（服务端没开 cookie 会话）。 */
+function csrfHeaders(method:string):Record<string,string>{
+ if(SAFE_METHODS.has(method.toUpperCase())) return {};
+ const token=readCsrfToken();
+ return token?{"X-CSRF-Token":token}:{};
+}
+
+/**
+ * 手写 fetch 用的统一初始化：带 cookie、带凭据、带 CSRF 头。
+ *
+ * `credentials:"include"` 是 cookie 会话的前提——默认的 `same-origin`
+ * 在前后端不同源时**不会**带 cookie。
+ */
+function authedInit(init:RequestInit|undefined,key:string):RequestInit{
+ return {
+  ...init,
+  credentials:"include",
+  headers:{
+   ...(init?.headers as Record<string,string>|undefined),
+   ...(key ? {Authorization:`Bearer ${key}`} : {}),
+   ...csrfHeaders(init?.method??"GET"),
+  },
+ };
+}
+
 /** 把后端的统一错误信封翻译成可展示的文案，附上 request_id 便于排查。 */
 async function describeError(res:Response):Promise<string>{
  const text = await res.text();
@@ -81,6 +131,7 @@ function requestHeaders(init:RequestInit|undefined, key:string):Record<string,st
  return {
   ...(init?.body!=null ? {"Content-Type":"application/json"} : {}),
   ...(key ? {Authorization:`Bearer ${key}`} : {}),
+  ...csrfHeaders(init?.method??"GET"),
   ...(init?.headers as Record<string,string>|undefined),
  };
 }
@@ -108,6 +159,7 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
  try {
   res = await fetch(`${base}${path}`,{
   ...init,
+  credentials:"include",
   headers:requestHeaders(init,key),
  });
  } catch (error) {
@@ -141,9 +193,8 @@ async function fetchAgentAvatar(agentId:string, sha:string):Promise<string|null>
  const cached = avatarCache.get(key);
  if(cached) return cached;
  const token = tokenStore.get();
- const res = await fetch(`${getApiBase()}/agents/${encodeURIComponent(agentId)}/avatar`,{
-  headers:token ? {Authorization:`Bearer ${token}`} : {},
- });
+ const res = await fetch(`${getApiBase()}/agents/${encodeURIComponent(agentId)}/avatar`,
+  authedInit(undefined,token));
  if(!res.ok) return null;
  const url = URL.createObjectURL(await res.blob());
  avatarCache.set(key,url);
@@ -156,9 +207,7 @@ async function fetchUserAvatar(sha:string):Promise<string|null>{
  const cached = avatarCache.get(key);
  if(cached) return cached;
  const token = tokenStore.get();
- const res = await fetch(`${getApiBase()}/me/avatar`,{
-  headers:token ? {Authorization:`Bearer ${token}`} : {},
- });
+ const res = await fetch(`${getApiBase()}/me/avatar`,authedInit(undefined,token));
  if(!res.ok) return null;
  const url = URL.createObjectURL(await res.blob());
  avatarCache.set(key,url);
@@ -202,11 +251,10 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${getApiBase()}/skill-hub/upload`,{
+  const res = await fetch(`${getApiBase()}/skill-hub/upload`,authedInit({
    method:"POST",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
-  });
+  },key));
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<SkillHubEntry>;
  },
@@ -218,11 +266,10 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${getApiBase()}/agents/${encodeURIComponent(id)}/avatar`,{
+  const res = await fetch(`${getApiBase()}/agents/${encodeURIComponent(id)}/avatar`,authedInit({
    method:"PUT",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
-  });
+  },key));
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<Agent>;
  },
@@ -236,11 +283,10 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${getApiBase()}/me/avatar`,{
+  const res = await fetch(`${getApiBase()}/me/avatar`,authedInit({
    method:"PUT",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
-  });
+  },key));
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<Profile>;
  },
@@ -439,11 +485,10 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${getApiBase()}/tools/plugins/market/upload`,{
+  const res = await fetch(`${getApiBase()}/tools/plugins/market/upload`,authedInit({
    method:"POST",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
-  });
+  },key));
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<MarketPlugin>;
  },
@@ -493,11 +538,10 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${getApiBase()}/mcp/market/upload`,{
+  const res = await fetch(`${getApiBase()}/mcp/market/upload`,authedInit({
    method:"POST",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
-  });
+  },key));
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<McpMarketEntry>;
   },
@@ -626,11 +670,10 @@ export const api={
   const key = tokenStore.get();
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${getApiBase()}/knowledge-bases/${baseId}/documents/upload`,{
+  const res = await fetch(`${getApiBase()}/knowledge-bases/${baseId}/documents/upload`,authedInit({
    method:"POST",
-   headers:key ? {Authorization:`Bearer ${key}`} : {},
    body,
-  });
+  },key));
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<KnowledgeDocument>;
  },
@@ -700,11 +743,10 @@ export async function publishExpertPackage(file:File):Promise<{name:string;versi
  const key=tokenStore.get();
  const body=new FormData();
  body.append("file",file);
- const res=await fetch(`${getApiBase()}/expert-packages/publish`,{
+ const res=await fetch(`${getApiBase()}/expert-packages/publish`,authedInit({
   method:"POST",
-  headers:key ? {Authorization:`Bearer ${key}`} : {},
   body,
- });
+ },key));
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  return res.json() as Promise<{name:string;version:string;sha256:string;signed:boolean}>;
 }
@@ -730,9 +772,7 @@ export const memoryTransferApi = {
 
 async function downloadFile(path:string,filename:string):Promise<void>{
  const key=tokenStore.get();
- const res=await fetch(`${getApiBase()}${path}`,{
-  headers:{...(key?{Authorization:`Bearer ${key}`}:{})},
- });
+ const res=await fetch(`${getApiBase()}${path}`,authedInit(undefined,key));
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  const blob=await res.blob();
  const url=URL.createObjectURL(blob);

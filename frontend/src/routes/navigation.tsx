@@ -4,7 +4,7 @@ import {
   MessageCircle as CommentOutlined, SlidersHorizontal as ControlOutlined, Database as DatabaseOutlined,
   Inbox as InboxOutlined, KeyRound as KeyOutlined, Lock as LockOutlined, Workflow as PartitionOutlined,
   CirclePlay as PlayCircleOutlined, Bot as RobotOutlined, Rocket as RocketOutlined, Search as SearchOutlined, Settings as SettingOutlined,
-  ShieldCheck, Users as TeamOutlined, Zap as ThunderboltOutlined, Wrench as ToolOutlined,
+  ShieldCheck, UserRound, Users as TeamOutlined, Zap as ThunderboltOutlined, Wrench as ToolOutlined,
 } from "lucide-react";
 import type {ReactNode} from "react";
 
@@ -55,7 +55,9 @@ export const navigation: NavGroup[] = [
 ];
 
 export const settingsItem: NavItem = {id: "settings", label: "设置", title: "偏好设置", icon: <SettingOutlined/>};
-export const navItems: NavItem[] = [...navigation.flatMap((group) => group.items), settingsItem];
+/** 个人资料只从右上角账号菜单进，不占侧边导航，但标题/面包屑要认得出它。 */
+export const profileItem: NavItem = {id: "profile", label: "个人资料", title: "个人资料", icon: <UserRound/>};
+export const navItems: NavItem[] = [...navigation.flatMap((group) => group.items), settingsItem, profileItem];
 
 export function viewPath(id: string): string {
   return `/${id}`;

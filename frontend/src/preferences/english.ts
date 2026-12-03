@@ -830,4 +830,5 @@ export const english = new Map<string,string>([
   ["密钥自动建档","Auto-created from an API key"],
   ["身份源同步","Synced from the identity provider"],
   ["头像","Avatar"],
+  ["账号","Account"],
 ]);
