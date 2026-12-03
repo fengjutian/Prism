@@ -3,12 +3,13 @@ import {useNavigate} from "react-router-dom";
 import {
   Alert, Button, Descriptions, Empty, Input, List, Select, Space, Table, Tabs, Tag, Typography,
 } from "../../shared/ui/kit";
-import {Building2, Users, Boxes, HardDrive} from "lucide-react";
+import {Building2, Users, Boxes, HardDrive, SlidersHorizontal} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {ApiError,api} from "../../api";
 import type {Me,Membership,Tenant} from "../../types";
 import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
+import {RuntimeSettingsPanel} from "./RuntimeSettingsPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {ModelProviders} from "./ModelProviders";
@@ -255,6 +256,10 @@ export function OrganizationPanel({me,onError,onRestored}:{
           <BackupPanel key={tenant.id} tenantId={tenant.id} onError={onError} onRestored={onRestored}/>
         </div>,
       }] : []),
+      {key:"runtime",icon:<SlidersHorizontal className="workspace-tab-icon" aria-hidden="true"/>,label:t("运行时配置"),
+        children:<div className="workspace-tabs-pane">
+          <RuntimeSettingsPanel canManage={me?.permissions.includes("write:policy") ?? false} onError={onError}/>
+        </div>},
     ]}/>
   </div>;
 }

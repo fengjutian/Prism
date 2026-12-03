@@ -1,4 +1,4 @@
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
@@ -271,6 +271,14 @@ export const api={
  guardrailEvents:(limit=50,direction?:string)=>request<{items:GuardrailEvent[]}>(
   `/guardrails/events?limit=${limit}${direction?`&direction=${direction}`:""}`),
  guardrailPresets:()=>request<{presets:Record<string,{name:string;pattern:string}[]>}>("/guardrails/presets"),
+ runtimeSettings:()=>request<RuntimeSettingsRead>("/runtime-settings"),
+ runtimeSettingsEffective:()=>request<RuntimeSettingsEffective>("/runtime-settings/effective"),
+ saveRuntimeSetting:(key:string,value:number|boolean|string)=>
+  request<RuntimeSettingItem>(`/runtime-settings/${encodeURIComponent(key)}`,{
+   method:"PUT",body:JSON.stringify({value}),
+  }),
+ clearRuntimeSetting:(key:string)=>
+  request<void>(`/runtime-settings/${encodeURIComponent(key)}`,{method:"DELETE"}),
  channelKinds:()=>request<ChannelKind[]>("/channel-kinds"),
  channels:(agentId:string)=>
   request<Channel[]>(`/agents/${encodeURIComponent(agentId)}/channels`),
@@ -612,6 +620,12 @@ export function downloadUsage(days:number,bucket:string):Promise<void>{
 export const backupApi = {
  download:()=>downloadFile("/backup/export",`backup-${new Date().toISOString().slice(0,10)}.json`),
  restore:(file:File)=>request<BackupImportResult>("/backup/import",{method:"POST",body:file}),
+ /** 自动备份的只读状态：参数只来自服务端环境变量。 */
+ schedule:()=>request<BackupSchedule>("/backup/schedule"),
+ /** 立刻落盘备份到存储后端（本地目录或远端 WebDAV）。 */
+ snapshot:()=>request<BackupRun>("/backup/snapshot",{method:"POST"}),
+ runs:(limit=20,offset=0)=>request<BackupRunPage>(`/backup/runs?limit=${limit}&offset=${offset}`),
+ files:()=>request<{items:{key:string}[];total:number}>("/backup/files"),
 };
 
 export const memoryTransferApi = {

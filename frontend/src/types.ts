@@ -536,3 +536,47 @@ export interface GuardrailEvent {
 }
 
 export interface SemanticCacheStats { entries:number; hits:number }
+
+/**
+ * 运行时配置白名单里的一个键。
+ *
+ * 列表接口**不返回值**：只有 `has_value`（本租户有没有覆盖）与 `source`
+ * （生效值来自哪一层），避免把加密落库的明文经接口原样吐出来。
+ */
+export interface RuntimeSettingItem {
+  key:string; label:string; description:string;
+  value_type:"int"|"float"|"bool"|"str"|string;
+  minimum:number|null; maximum:number|null;
+  has_value:boolean;
+  /** env＝运维显式设的环境变量（优先级最高）/ tenant＝界面覆盖 / default＝默认值。 */
+  source:"env"|"tenant"|"default"|string;
+  updated_by:string|null; updated_at:string|null; created_at:string|null;
+}
+
+export interface RuntimeSettingsRead { enabled:boolean; items:RuntimeSettingItem[] }
+
+/** 一个键当前实际生效的值。 */
+export interface RuntimeSettingEffective { key:string; value:unknown; source:string }
+
+export interface RuntimeSettingsEffective { items:RuntimeSettingEffective[] }
+
+/** 一次落盘备份的执行记录。 */
+export interface BackupRun {
+  id:string; tenant_id:string;
+  trigger:"manual"|"scheduled"|string;
+  status:"pending"|"running"|"succeeded"|"failed"|string;
+  storage_key:string|null; size_bytes:number|null; error:string|null;
+  attempts:number;
+  created_at:string|null; started_at:string|null; finished_at:string|null;
+}
+
+export interface BackupRunPage {
+  items:BackupRun[]; total:number; limit:number; offset:number;
+}
+
+/** 自动备份的只读状态：参数只来自环境变量，界面不提供写入。 */
+export interface BackupSchedule {
+  enabled:boolean; cron:string; cron_valid:boolean;
+  next_run_at:string|null; retention:number; tick_seconds:number;
+  storage_backend:string; remote:boolean;
+}
