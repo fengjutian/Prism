@@ -29,6 +29,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -233,6 +234,8 @@ def _run_with_retry(
         try:
             return asyncio.run(executor.run(node, scope))
         except nodes.ApprovalSuspend:
+            raise
+        except (nodes.FormSuspend, nodes.DelaySuspend, nodes.SubflowSuspend):
             raise
         except nodes.NodeFailure as failure:
             last = failure

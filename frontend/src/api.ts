@@ -522,6 +522,8 @@ export const api={
   request<WorkflowExecutionDetail>(`/workflow-executions/${id}/resume`,{method:"POST"}),
  approveWorkflowExecution:(id:string,data:{approved:boolean;reason?:string;token?:string})=>
   request<WorkflowExecutionDetail>(`/workflow-executions/${id}/approve`,{method:"POST",body:JSON.stringify(data)}),
+ submitWorkflowForm:(id:string,data:{values:Record<string,unknown>;token?:string})=>
+  request<WorkflowExecutionDetail>(`/workflow-executions/${id}/form`,{method:"POST",body:JSON.stringify(data)}),
 
 
  knowledgeBases:()=>request<Page<KnowledgeBase>>("/knowledge-bases"), knowledgeBase:(id:string)=>request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),

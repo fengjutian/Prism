@@ -66,7 +66,7 @@ BRANCH_SPEC = {
 
 def test_spec_rejects_unknown_kind():
     with pytest.raises(dsl.WorkflowSpecError, match="kind 未知"):
-        dsl.load({"nodes": [{"id": "a", "kind": "http"}]})
+        dsl.load({"nodes": [{"id": "a", "kind": "bpmn"}]})
 
 
 def test_spec_rejects_dangling_edge():

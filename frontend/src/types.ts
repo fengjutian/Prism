@@ -396,6 +396,9 @@ export interface WorkflowApproval {
  * 一次节点图执行。node_outputs 是「节点 id → 该节点的产出」；
  * 被跳过的分支不在 node_outputs 里，但会计入 step。
  */
+export interface WorkflowFormField {
+  name:string; label?:string; type?:string; required?:boolean; options?:string[];
+}
 export interface WorkflowExecutionDetail {
  id:string; kind:string; status:string; step:number;
  workflow_id:string|null; current_node:string|null;
@@ -404,6 +407,9 @@ export interface WorkflowExecutionDetail {
  created_at:string; started_at:string|null; finished_at:string|null;
  node_outputs:Record<string,unknown>|null;
  approval:WorkflowApproval|null;
+ form:{node_id:string;ask:string;fields:WorkflowFormField[];token?:string}|null;
+ delay:{node_id:string;resume_at:string}|null;
+ subflow:{node_id:string;workflow:string;child_execution_id:string|null}|null;
  input:Record<string,unknown>|null;
 }
 

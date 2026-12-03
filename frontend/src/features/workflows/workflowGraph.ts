@@ -22,9 +22,9 @@
  *    位置属于「编辑器状态」，不是「执行语义」，所以不单独建表。
  */
 
-export type NodeKind = "agent"|"tool"|"branch"|"loop"|"approval"|"noop"|"script";
+export type NodeKind = "agent"|"tool"|"branch"|"loop"|"approval"|"noop"|"script"|"http"|"form"|"delay"|"subflow";
 
-export const NODE_KINDS:NodeKind[] = ["agent","tool","branch","loop","approval","noop","script"];
+export const NODE_KINDS:NodeKind[] = ["agent","tool","branch","loop","approval","noop","script","http","form","delay","subflow"];
 
 /** 非分支节点的默认出边端口（与后端 `dsl.DEFAULT_PORT` 一致）。 */
 export const DEFAULT_PORT = "out";
@@ -69,7 +69,8 @@ export function isBranchKind(kind:string):boolean{
 
 /** 节点在画布上的一行说明，用于节点卡片标题。 */
 export function nodeTitle(kind:string,spec:Record<string,unknown>):string{
-  const target = spec.agent ?? spec.tool ?? spec.ask ?? spec.when;
+  const target = spec.agent ?? spec.tool ?? spec.ask ?? spec.when
+    ?? spec.url ?? spec.workflow ?? (spec.seconds !== undefined ? `${spec.seconds}s` : undefined);
   if(typeof target==="string" && target.trim()) return `${kind}: ${target}`;
   return kind;
 }
@@ -243,6 +244,10 @@ export function defaultSpecFor(kind:NodeKind,agentName?:string):Record<string,un
     case "loop": return {over:"{{input.items}}",max:10,step:{kind:"agent",agent:agentName?.trim()||"writer",prompt:"处理 {{item}}"}};
     case "approval": return {ask:"确认继续？"};
     case "script": return {code:"print(1)",runtime:"python"};
+    case "http": return {method:"GET",url:"https://example.com",timeout_seconds:10};
+    case "form": return {ask:"请填写",fields:[{name:"value",label:"内容",type:"text",required:true}]};
+    case "delay": return {seconds:60};
+    case "subflow": return {workflow:"workflow-name",input:{}};
     case "noop": return {};
   }
 }

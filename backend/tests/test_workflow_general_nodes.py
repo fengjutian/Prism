@@ -131,8 +131,8 @@ def test_form_suspends_validates_and_resumes(client):
         "edges": [{"from": "ask", "to": "done"}],
     })
     execution = _run(client, workflow["id"])
-    assert execution["status"] == "waiting_form"
     detail = _detail(client, execution["id"])
+    assert detail["status"] == "waiting_form"
     assert detail["form"]["fields"][0]["name"] == "name"
 
     missing = client.post(
@@ -162,12 +162,12 @@ def test_delay_suspends_until_due(client):
         "edges": [{"from": "wait", "to": "done"}],
     })
     execution = _run(client, workflow["id"])
-    assert execution["status"] == "waiting_delay"
+    assert _detail(client, execution["id"])["status"] == "waiting_delay"
     resumed = graph.resume_due_delays(datetime.now(UTC) + timedelta(seconds=120))
     assert resumed >= 1
     detail = _detail(client, execution["id"])
     assert detail["status"] == "succeeded"
-    assert detail["output"]["values"]["done"] is True
+    assert detail["node_outputs"]["done"]["done"] is True
 
 
 # ---------------------------------------------------------------- subflow

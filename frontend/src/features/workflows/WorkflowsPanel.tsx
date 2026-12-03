@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {
-  Alert, Button, Card, Descriptions, Empty, Field, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
+  Alert, Button, Card, Descriptions, Empty, Field, Input, Modal, Popconfirm, Select, Space, Switch,
+  Table, Tabs, Tag, Tooltip, Typography,
 } from "../../shared/ui/kit";
 import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
@@ -63,7 +64,7 @@ export function workflowMentionsAgent(
 function statusColor(status:string):string{
   if(status==="succeeded") return "success";
   if(status==="failed") return "error";
-  if(status==="waiting_approval") return "warning";
+  if(status==="waiting_approval"||status==="waiting_form"||status==="waiting_delay"||status==="waiting_subflow") return "warning";
   if(status==="running") return "processing";
   return "default";
 }

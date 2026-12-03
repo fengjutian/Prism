@@ -38,6 +38,10 @@ const KIND_LABEL:Record<NodeKind,string> = {
   loop:"循环（迭代）",
   approval:"审批（挂起等人）",
   script:"脚本（隔离执行器）",
+  http:"HTTP（出网请求）",
+  form:"表单（挂起等人填）",
+  delay:"延时（到点续跑）",
+  subflow:"子流程（调用另一条）",
   noop:"空操作（汇聚点）",
 };
 
@@ -48,6 +52,10 @@ const KIND_HINT:Record<NodeKind,string> = {
   loop:"over 写要迭代的集合，或 times 写次数；step 是循环体（agent / tool / noop）。",
   approval:"ask 写审批提示。节点会挂起运行，等人批准或拒绝。",
   script:"code 写 Python，在隔离执行器里跑，默认需要审批。",
+  http:"url 支持模板；默认拒绝私网/环回，不跟随跳转。headers / body 可在 JSON 里写。",
+  form:"ask 写说明；fields 是字段数组（name/label/type/required）。运行会挂起等提交。",
+  delay:"seconds 写等待秒数，或 until 写 ISO 时间；到点由后台续跑。",
+  subflow:"workflow 写另一条工作流的名称或 id；input 作为子流程输入。",
   noop:"不做任何事，通常用作汇聚点。",
 };
 
@@ -410,6 +418,48 @@ function NodeInspector({node,agents,onKindChange,onSpecChange,onRemove}:{
             onChange={(event)=>onSpecChange({timeout_seconds:Number(event.target.value)||10})}
             aria-label="超时"/>
         </Field>
+      </>}
+
+      {kind==="http"&&<>
+        <Field label="方法">
+          <Select value={str("method")||"GET"}
+            onChange={(next)=>onSpecChange({method:String(next)})}
+            options={["GET","POST","PUT","PATCH","DELETE","HEAD"].map((method)=>({value:method,label:method}))}/>
+        </Field>
+        <Field label="URL">
+          <Input value={str("url")} onChange={(event)=>onSpecChange({url:event.target.value})}
+            aria-label="URL" placeholder="https://example.com/api"/>
+        </Field>
+        <Field label="超时（秒）">
+          <Input value={typeof spec.timeout_seconds==="number"?String(spec.timeout_seconds):"10"}
+            onChange={(event)=>onSpecChange({timeout_seconds:Number(event.target.value)||10})}
+            aria-label="HTTP 超时"/>
+        </Field>
+        <Alert type="info" showIcon message="headers / body / max_response_bytes 用 JSON 编辑器写；默认拒绝私网地址且不跟随跳转。"/>
+      </>}
+
+      {kind==="form"&&<>
+        <Field label="表单说明（ask）">
+          <Input.TextArea rows={2} value={str("ask")}
+            onChange={(event)=>onSpecChange({ask:event.target.value})}
+            aria-label="表单说明"/>
+        </Field>
+        <Alert type="info" showIcon message="fields 用 JSON 编辑器写：name / label / type(text|textarea|number|boolean|select) / required / options。"/>
+      </>}
+
+      {kind==="delay"&&<Field label="等待秒数">
+        <Input value={typeof spec.seconds==="number"?String(spec.seconds):"60"}
+          onChange={(event)=>onSpecChange({seconds:Number(event.target.value)||0})}
+          aria-label="等待秒数" placeholder="60"/>
+      </Field>}
+
+      {kind==="subflow"&&<>
+        <Field label="子工作流">
+          <Input value={str("workflow")}
+            onChange={(event)=>onSpecChange({workflow:event.target.value})}
+            aria-label="子工作流" placeholder="工作流名称或 id"/>
+        </Field>
+        <Alert type="info" showIcon message="input 用 JSON 编辑器写；嵌套深度与环路由服务端限制。"/>
       </>}
 
       {kind==="noop"&&<Alert type="info" showIcon message="空操作节点：什么都不做，通常用作汇聚点。" />}
