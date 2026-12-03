@@ -29,7 +29,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const [key,setKey]=useState("");
   const [modelText,setModelText]=useState("");
   const [busy,setBusy]=useState(false);
-  const [tested,setTested]=useState<string[]|null>(null);
   const [editing,setEditing]=useState(false);
   const [defaultModel,setDefaultModel]=useState("");
   const [defaultSource,setDefaultSource]=useState<DefaultModelSource>("unset");
@@ -86,7 +85,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     setEditing(existing);
     setKey("");
     setModelText(provider.models.join("\n"));
-    setTested(null);
   }
 
   async function save(test=false) {
@@ -96,7 +94,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
       return;
     }
     setBusy(true);
-    setTested(null);
     try {
       const saved=await api.saveModelProvider(draft.id,{
         name:draft.name,base_url:draft.base_url,api_key:key.trim()||undefined,
@@ -108,8 +105,20 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
       if(test) {
         setDraft(saved);
         setEditing(true);
-        setTested((await api.testModelProvider(saved.id)).models);
-      } else setDraft(null);
+        const result=await api.testModelProvider(saved.id);
+        const models=[...new Set(result.models)].filter((model)=>(
+          `local:${saved.id}:${model}`.length<=120&&!/[\s*]/.test(model)
+        )).slice(0,200);
+        if(models.length) {
+          setModelText(models.join("\n"));
+          message.success(t("连接成功，已填入 {0} 个模型。点击保存生效。",models.length));
+        } else {
+          message.success(t("连接成功，未发现可填入的模型。"));
+        }
+      } else {
+        setDraft(null);
+        message.success(t("供应商配置已保存。"));
+      }
     } catch(error) { message.error(error instanceof Error?error.message:String(error)); }
     finally { setBusy(false); }
   }
@@ -194,7 +203,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </label>
         <label>{t("启用的模型 ID（每行一个）")}
           <ShadTextarea className="ctl-input" rows={4} value={modelText} onChange={(event)=>setModelText(event.target.value)}/>
-          <small className="muted">{t("可先填写密钥并测试连接，再从返回的目录填入模型 ID。")}</small>
+          <small className="muted">{t("测试成功后自动填入发现的模型，点击保存生效。")}</small>
         </label>
         <div>
           <label style={{display:"inline-flex",alignItems:"center"}}>
@@ -202,12 +211,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
             {t("启用供应商")}
           </label>
         </div>
-        {tested&&<section aria-live="polite">
-          <p>{t("目录连接成功 ·")} {tested.length} {t("个模型")}</p>
-          {!!tested.length&&<Button onClick={()=>setModelText(tested.filter((model)=>(
-            `local:${draft.id}:${model}`.length<=120&&!/[\s*]/.test(model)
-          )).slice(0,200).join("\n"))}>{t("填入发现的模型")}</Button>}
-        </section>}
         <div className="memory-actions">
           <Button type="button" disabled={busy} onClick={closeDraft}>{t("取消")}</Button>
           <Button disabled={busy} onClick={(event)=>{

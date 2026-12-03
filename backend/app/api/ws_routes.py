@@ -279,11 +279,20 @@ async def ws_stream(
                         break
                     continue
 
-                prepared = await prepare_message_content(payload)
-                if prepared.image_urls and conversation.agent_id:
-                    agent = db.get(Agent, conversation.agent_id)
-                    if agent is not None:
-                        require_vision_model(agent.model)
+                try:
+                    prepared = await prepare_message_content(payload)
+                    if prepared.image_urls and conversation.agent_id:
+                        agent = db.get(Agent, conversation.agent_id)
+                        if agent is not None:
+                            require_vision_model(agent.model)
+                except AppError as exc:
+                    # 附件不合法、模型不支持图片……都是这一条消息的问题，
+                    # 不该把整条连接打死。
+                    if not await writer.send(
+                        {"type": "error", "code": exc.code, "message": exc.message}
+                    ):
+                        break
+                    continue
 
                 run_id = new_run_id()
                 alive = True

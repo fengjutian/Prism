@@ -29,6 +29,7 @@ from app.api.error_handlers import register_exception_handlers
 from app.api.gateway_routes import router as gateway_router
 from app.api.git_routes import router as git_router
 from app.api.governance_routes import router as governance_router
+from app.api.impersonation_routes import router as impersonation_router
 from app.api.invitation_routes import router as invitation_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
@@ -46,6 +47,7 @@ from app.api.plugin_market_routes import router as plugin_market_router
 from app.api.plugin_market_upload import router as plugin_market_upload_router
 from app.api.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
 from app.api.preference_routes import router as preference_router
+from app.api.profile_routes import router as profile_router
 from app.api.routes import router
 from app.api.run_routes import router as run_router
 from app.api.runtime_settings_routes import router as runtime_settings_router
@@ -64,6 +66,7 @@ from app.api.tool_catalog_routes import router as tool_catalog_router
 from app.api.usage_routes import router as usage_router
 from app.api.version_routes import router as version_router
 from app.api.workflow_routes import router as workflow_router
+from app.api.ws_routes import router as ws_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.telemetry import init_telemetry, shutdown_telemetry
@@ -303,6 +306,7 @@ app.include_router(workflow_router)
 app.include_router(governance_router)
 app.include_router(slash_router)
 app.include_router(invitation_router)
+app.include_router(impersonation_router)
 app.include_router(tenant_router)
 app.include_router(persona_router)
 app.include_router(oauth_router)
@@ -314,7 +318,6 @@ app.include_router(cron_router)
 app.include_router(approval_router)
 app.include_router(approval_flow_router)
 app.include_router(memory_router)
-app.include_router(invitation_router)
 app.include_router(knowledge_router)
 app.include_router(runtime_settings_router)
 # 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来
@@ -354,6 +357,7 @@ else:
     )
     app.include_router(mcp_market_upload_unavailable)
 app.include_router(avatar_router)
+app.include_router(profile_router)
 # 头像上传依赖 python-multipart：缺失时只降级这个端点
 if importlib.util.find_spec("multipart") is not None:
     app.include_router(avatar_upload_router)
@@ -370,6 +374,9 @@ app.include_router(search_router)
 app.include_router(model_router)
 app.include_router(model_download_router)
 app.include_router(backup_router)
+# WebSocket 网关：关闭时（WS_ENABLED=false）端点会直接 close(1008)，
+# 不影响 HTTP 路由。WS 路由不进 OpenAPI。
+app.include_router(ws_router)
 app.include_router(channel_admin_router)
 app.include_router(channel_webhook_router)
 app.include_router(channel_router)

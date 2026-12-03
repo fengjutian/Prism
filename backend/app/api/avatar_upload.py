@@ -10,15 +10,16 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import principal_actor, require_permission
+from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
+from app.api.profile_routes import ProfileRead
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent
 from app.schemas.dto import AgentRead, ErrorEnvelope
-from app.services import abac, avatars
+from app.services import abac, avatars, profile
 from app.services.audit import AuditService
 
 _ERRORS = {
@@ -72,6 +73,56 @@ async def upload_avatar(
     return agent
 
 
+@router.put("/me/avatar", response_model=ProfileRead, responses=_ERRORS)
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """上传/替换**我自己的**头像。
+
+    与 Agent 头像走同一套校验与存储（魔数白名单、尺寸上限、sha256 做
+    ETag），只是归属从 Agent 换成 User。
+    """
+    user = profile.current_user(db, principal)
+    data = await file.read(settings.avatar_max_bytes + 1)
+    if len(data) > settings.avatar_max_bytes:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"头像不能超过 {settings.avatar_max_bytes // 1024} KB",
+            status_code=413,
+        )
+
+    avatars.store_avatar(db, user, data)
+    AuditService(db).record(
+        action="user.avatar.update",
+        actor=principal_actor(principal),
+        resource=f"user:{user.id}",
+        decision="allow",
+        reason="上传个人头像",
+        detail={
+            "content_type": user.avatar_content_type,
+            "bytes": len(data),
+            "sha256": user.avatar_sha256,
+        },
+    )
+    db.commit()
+    db.refresh(user)
+    return ProfileRead(
+        id=user.id,
+        name=user.display_name or principal.name,
+        email=user.email or "",
+        role=principal.role,
+        auth_method=principal.auth_method,
+        auth_source=user.auth_source,
+        platform_admin=principal.platform_admin,
+        tenant_id=user.tenant_id,
+        avatar_sha256=user.avatar_sha256,
+        avatar_updated_at=user.avatar_updated_at,
+        created_at=user.created_at,
+    )
+
+
 @unavailable_router.put(
     "/agents/{agent_id}/avatar",
     status_code=status.HTTP_501_NOT_IMPLEMENTED,
@@ -80,6 +131,22 @@ async def upload_avatar(
 async def upload_avatar_unavailable(
     agent_id: str,
     _principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+):
+    raise AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "服务端未安装 python-multipart，暂不支持头像上传；"
+        "请执行 pip install -r backend/requirements.txt 后重启",
+        status_code=501,
+    )
+
+
+@unavailable_router.put(
+    "/me/avatar",
+    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    responses=_ERRORS,
+)
+async def upload_my_avatar_unavailable(
+    _principal: Principal = Depends(get_principal),
 ):
     raise AppError(
         ErrorCode.VALIDATION_ERROR,

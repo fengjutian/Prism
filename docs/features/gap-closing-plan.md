@@ -47,7 +47,7 @@
 > 已落地：3 服务端 i18n（`core/i18n.py`）、4 备份自动调度（含界面）、5 运行时配置管理（含界面）、
 > 2 线程历史版本化（见 [conversation-versions.md](conversation-versions.md)）、11 工具目录 catalog（见 [tool-catalog.md](tool-catalog.md)）、
 > 14–15 斜杠命令目录与结果卡片、17 `/compact`（见 [slash-commands.md](slash-commands.md)）。
-> 20 成员邀请（见 [invitations.md](invitations.md)）；19 OAuth / LDAP 仍未做。
+> 20 成员邀请（见 [invitations.md](membership-invitations.md)）；19 OAuth / LDAP 仍未做。
 >
 > 表里 22 行：原清单 21 项里「交互」被拆成 5 项（WS / 前端目录 / 结果卡片 / 渠道侧 / `/compact`），
 > 「运维」3 项，「上下文」3 项，「模型」4 项，「人」4 项，「运行时」4 项。

@@ -343,6 +343,16 @@ class Settings(BaseSettings):
     knowledge_chunk_overlap: int = 100
     knowledge_top_k: int = 4
     knowledge_max_scan_chunks: int = 5000
+    # 嵌入后端：local-hash（本地稳定哈希，零依赖、维度 1024）/ onnx（本地 ONNX 模型）。
+    # **默认 local-hash**：换实现会改变向量空间，老知识库必须重新索引，
+    # 所以默认路径逐字节不变是硬要求。
+    knowledge_embedding_backend: str = "local-hash"
+    # ONNX 后端的模型与 tokenizer 路径（留空 = 不可用）。
+    knowledge_onnx_model_path: str = ""
+    knowledge_onnx_tokenizer_path: str = ""
+    # 单次推理的批量上限与超时（秒）。onnxruntime 会话 CPU 密集且不可重入。
+    knowledge_onnx_max_batch: int = 16
+    knowledge_onnx_timeout_seconds: float = 10.0
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
     knowledge_ranking: str = "lexical"
     # 单个上传文件的大小上限（字节），默认 5 MB
@@ -518,6 +528,10 @@ class Settings(BaseSettings):
     # SSO Cookie 会话 + CSRF。默认关——只做 cookie 不做 CSRF 是负收益，
     # 所以两者由同一个开关控制。
     cookie_session_enabled: bool = False
+    # Cookie 的 Secure 标记。本地 http 调试时必须是 False——
+    # Secure 的 cookie 在 http 下**存不住**，表现成「登录成功但下一次请求没身份」。
+    # 生产走 https（反代）时置 true。
+    cookie_secure: bool = False
     # OAuth 授权码登录 / LDAP 绑定。默认关。
     oauth_login_enabled: bool = False
     ldap_enabled: bool = False

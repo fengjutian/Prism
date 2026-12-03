@@ -245,6 +245,7 @@ def test_every_api_route_requires_authentication():
     # 也不走 API Key（见 services/channels/webhook.py）；首启向导的两个端点
     # 必须在「系统里还没有任何凭据」时也能走通——它们的鉴权由端点自己
     # 严格条件化（已初始化 → 409），见 api/setup_routes.py。
+    # 接受成员邀请靠**一次性令牌**自证身份（见 services/membership_invitations.py）。
     # 除此之外所有 /api/v1 路由都必须鉴权。
     public = {
         "/api/v1/auth/password/login",
@@ -256,6 +257,7 @@ def test_every_api_route_requires_authentication():
         "/api/v1/channels/{channel_id}/webhook",
         "/api/v1/setup/status",
         "/api/v1/setup/admin",
+        "/api/v1/invitations/accept",
     }
 
     unprotected = [

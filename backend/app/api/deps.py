@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
+from app.core import cookie_session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.i18n import apply_preference_locale
@@ -15,6 +16,7 @@ from app.core.request_context import principal_key_id_var
 from app.core.security import ANONYMOUS_ADMIN, Principal, looks_like_session_token, principal_for
 from app.core.tenancy import set_tenant
 from app.db.session import get_db
+from app.services import impersonation
 from app.services.api_keys import ApiKeyService
 from app.services.password_auth import PasswordAuthService
 from app.services.rate_limit import enforce_rate_limit
@@ -22,12 +24,28 @@ from app.services.tenants import assert_tenant_active, resolve_membership
 from app.services.users import resolve_principal_user
 
 
-def _extract_key(authorization: str | None, x_api_key: str | None) -> str | None:
+def _extract_key(
+    authorization: str | None,
+    x_api_key: str | None,
+    request: Request,
+) -> tuple[str | None, bool]:
+    """取凭据，返回 (凭据, 是否来自 cookie)。
+
+    **优先级：Authorization 头 > X-API-Key 头 > Cookie**——
+    现有客户端（SDK / CLI）走的是头，完全不受 cookie 影响。
+
+    「是否来自 cookie」这个标记很关键：CSRF 校验只对 cookie 认证的写请求生效
+    （见 `app/core/cookie_session.py`）。
+    """
     if x_api_key and x_api_key.strip():
-        return x_api_key.strip()
+        return x_api_key.strip(), False
     if authorization and authorization.lower().startswith("bearer "):
-        return authorization[7:].strip() or None
-    return None
+        return authorization[7:].strip() or None, False
+    if cookie_session.cookie_enabled():
+        cookie_token = request.cookies.get(cookie_session.SESSION_COOKIE_NAME)
+        if cookie_token:
+            return cookie_token, True
+    return None, False
 
 
 async def authenticate_credentials(raw: str | None, db: Session) -> Principal:
@@ -75,6 +93,7 @@ async def authenticate_credentials(raw: str | None, db: Session) -> Principal:
 
 
 async def get_principal(
+    request: Request,
     authorization: Annotated[str | None, Header()] = None,
     x_api_key: Annotated[str | None, Header()] = None,
     db: Session = Depends(get_db),
@@ -84,7 +103,24 @@ async def get_principal(
     凭据带两个点就按 JWT（OIDC）处理，否则按 API Key 查库：
     我们自己的 API Key 形如 `oak_xxx`，不含点，两者不会混淆。
     """
-    principal = await authenticate_credentials(_extract_key(authorization, x_api_key), db)
+    raw, from_cookie = _extract_key(authorization, x_api_key, request)
+    # CSRF：cookie 认证的写请求必须带 X-CSRF-Token 头。
+    # 放在认证之前——没有 CSRF 头的 cookie 写请求根本不该走到「查凭据」那一步。
+    cookie_session.enforce_csrf(request, from_cookie=from_cookie)
+    grant = None
+    if raw and raw.startswith(impersonation.TOKEN_PREFIX):
+        _session, grant = impersonation.resolve_token(db, raw)
+        principal = principal_for(
+            key_id=f"imp:{grant.grantor}",
+            name=f"{grant.grantor}（代操作）",
+            role="admin",
+            auth_method="impersonation",
+            tenant_id=grant.tenant_id,
+            impersonator=grant.grantor,
+            impersonation_mode=grant.mode,
+        )
+    else:
+        principal = await authenticate_credentials(raw, db)
     # 认证通过后才限流：拿不到身份的请求没必要占用桶。
     await enforce_rate_limit(principal.key_id)
     principal_key_id_var.set(principal.key_id)
@@ -92,6 +128,22 @@ async def get_principal(
     set_tenant(principal.tenant_id)
     # 停用的租户立即拒绝，且不区分「不存在」与「已停用」。
     assert_tenant_active(db, principal.tenant_id)
+    if grant is not None:
+        # 代操作：不解析「人」也不让成员关系覆盖角色。
+        method = request.method.upper()
+        if method not in {"GET", "HEAD", "OPTIONS"} and request.url.path != "/api/v1/impersonation/end":
+            allowed = grant.mode == impersonation.MODE_READ_WRITE
+            impersonation.log_write(
+                db, grant=grant, actor=grant.grantor,
+                path=request.url.path, method=method, allowed=allowed,
+            )
+            if not allowed:
+                raise AppError(
+                    ErrorCode.FORBIDDEN,
+                    "只读代操作不能执行写请求",
+                    status_code=403,
+                )
+        return principal
     # 身份解析到「人」：偏好这类个人数据按人存，不按凭据存。
     # 必须在 set_tenant 之后——查人、查密钥都受租户过滤保护。
     principal = resolve_principal_user(db, principal)

@@ -31,11 +31,7 @@ export function InvitePage() {
       setMessage(t("链接里缺少邀请令牌。"));
       return;
     }
-    if(!token) {
-      sessionStorage.setItem(PENDING_INVITE_KEY,invite);
-      setState("idle");
-      return;
-    }
+
     let alive=true;
     setState("accepting");
     api.acceptInvitation(invite).then((result)=>{
@@ -54,15 +50,14 @@ export function InvitePage() {
   return <div className="invite-page">
     <Card title={t("接受邀请")} style={{maxWidth:440,margin:"10vh auto"}}>
       {state==="accepting"&&<div role="status">{t("正在接受邀请…")}</div>}
-      {state==="idle"&&!token&&<>
-        <Alert type="info" showIcon message={t("请先登录，再回来接受邀请。")}/>
-        <Button type="primary" style={{marginTop:12}}
-          onClick={()=>navigate("/login")}>{t("去登录")}</Button>
+      {state==="idle"&&<>
+        <Alert type="info" showIcon message={t("正在准备接受邀请…")}/>
       </>}
       {state==="done"&&<>
         <Alert type="success" showIcon message={message}/>
         <Button type="primary" style={{marginTop:12}}
-          onClick={()=>navigate("/chat",{replace:true})}>{t("进入工作区")}</Button>
+          onClick={()=>navigate(token?"/chat":"/login",{replace:true})}>
+          {token?t("进入工作区"):t("去登录")}</Button>
       </>}
       {state==="error"&&<>
         <Alert type="error" showIcon message={t("邀请无法接受")} description={message}/>

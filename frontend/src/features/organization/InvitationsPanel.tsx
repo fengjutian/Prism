@@ -37,7 +37,7 @@ export function InvitationsPanel({onError}:{onError:(error:unknown)=>void}) {
 
   const reload=useCallback(async()=>{
     setLoading(true);
-    try { setItems(await api.invitations()); }
+    try { setItems((await api.invitations()).items); }
     catch(error) { onError(error); }
     finally { setLoading(false); }
   },[onError]);
@@ -49,7 +49,7 @@ export function InvitationsPanel({onError}:{onError:(error:unknown)=>void}) {
     setCreating(true);
     try {
       const next=await api.createInvitation({
-        email:email.trim(),role,provider,ttl_hours:Number(ttl)||168,
+        email:email.trim(),role,provider,expires_in_hours:Number(ttl)||72,
       });
       setCreated(next);
       setEmail("");

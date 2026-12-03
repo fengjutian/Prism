@@ -854,6 +854,15 @@ class User(TenantScoped):
     # 邮箱（可空）。目前只用于**邀请**：管理员邀请时填邮箱，
     # 被邀人接受邀请后按邮箱对上号。没有邮箱的用户不能被邀请流程匹配到。
     email: Mapped[str | None] = mapped_column(String(320), nullable=True, index=True)
+    # 自定义头像（与 Agent 同一套存取方式）：文件进 StorageBackend，
+    # 库里只存 key / content_type / sha256。没有头像时前端回退到按
+    # display_name 生成的 DiceBear 图。
+    avatar_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    avatar_content_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    avatar_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -1723,3 +1732,48 @@ class BackupRun(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ImpersonationGrant(TenantScoped):
+    """平台超管的代操作授权。
+
+    **租户 = 被代操作的租户**（`tenant_id` 由创建时切换的目标租户决定）。
+    授权不是「静默切换」：必须填原因、有明确有效期、可撤销，且每一次写操作
+    都会留下 `impersonation.write` 审计。
+    """
+
+    __tablename__ = "impersonation_grants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 发起人（审计主体，如 key:<id>）
+    grantor: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    # 目标用户（可选）：为空表示「以该租户管理员身份」排查问题
+    target_user: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    # read_only / read_write
+    mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="read_only", server_default="read_only"
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class ImpersonationSession(TenantScoped):
+    """一次代操作会话：`imp_` 令牌只存 SHA-256，明文只在创建响应出现一次。"""
+
+    __tablename__ = "impersonation_sessions"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "token_hash", name="uq_impersonation_sessions_tenant_token"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    grant_id: Mapped[str] = mapped_column(
+        ForeignKey("impersonation_grants.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)

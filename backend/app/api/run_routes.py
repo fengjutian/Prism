@@ -40,6 +40,8 @@ def whoami(principal: Principal = Depends(get_principal)):
         permissions=sorted(principal.permissions),
         auth_method=principal.auth_method,
         platform_admin=principal.platform_admin,
+        impersonator=principal.impersonator,
+        impersonation_mode=principal.impersonation_mode,
         system_prompt_max_chars=settings.system_prompt_limit,
     )
 

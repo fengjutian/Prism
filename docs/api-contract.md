@@ -1359,3 +1359,75 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 默认关闭（`OAUTH_LOGIN_ENABLED` / `LDAP_ENABLED`）。
 
 详见 [docs/features/oauth-ldap-login.md](features/oauth-ldap-login.md)。
+
+## 会话历史版本化
+
+会话在某一时刻的**完整消息快照**可回溯、可回滚。
+
+- `GET /conversations/{conversation_id}/versions`：版本列表。`read` 权限。
+  响应 `{ "items": [{ "id", "conversation_id", "version", "message_count", "source", "label", "run_id", "created_by", "created_at" }] }`
+  ——**列表不含快照全文**。
+- `GET /conversations/{conversation_id}/versions/{version}`：版本详情。`read` 权限。
+  = 列表项 + `{ "snapshot": [{ "role", "content", "created_at" }], "summary", "summary_message_count" }`。
+- `POST /conversations/{conversation_id}/versions`：手动存一版。`write:agents` 权限。
+  body `{ "label"? }`；返回 **201** 与版本项。
+- `POST /conversations/{conversation_id}/versions/{version}/restore`：**按快照恢复**。
+  `write:agents` 权限。响应 `{ "conversation", "message_count", "version", "restored_from" }`。
+
+⚠️ **恢复 = 用快照新建一个会话**（复用分叉的复制路径），**不覆写原消息表**——
+覆写会破坏「历史即真相」与审计哈希链。原会话不被修改。
+
+版本号单调递增；默认保留最近 20 版（`CONVERSATION_VERSION_RETENTION`，`<=0` 关闭版本化）。
+自动存版挂在助手消息落库之后，**一轮只写一版**，失败不拖垮主链路。
+
+审计：`conversation.version.created` / `conversation.version.restored`（先审计后执行）。
+
+详见 [docs/features/conversation-versions.md](features/conversation-versions.md)。
+
+## 成员邀请
+
+管理员不必事先知道对方的 IdP subject 就能把人拉进租户。
+
+- `POST /invitations`：建邀请。`write:members` 权限。
+  body `{ "email", "role"?, "provider"?, "expires_in_hours"? }`。
+  响应里**一次性返回明文令牌**（数据库只存 SHA-256）。
+- `GET /invitations`：列出本租户的邀请。`read` 权限。**列表不返回明文令牌**。
+- `POST /invitations/{invitation_id}/revoke`：撤销。`write:members` 权限。返回 204。
+- `POST /invitations/accept`：**接受邀请**——唯一不需要登录态的端点，
+  靠**一次性令牌**自证身份。body `{ "token" }`。
+
+重复接受、过期邀请都返回**明确的 4xx**（不是 500）。
+接受后建的 `Membership.subject` 与登录时的身份**字面一致**。
+
+⚠️ 邀请只能加入**发起邀请的那个租户**，不能借邀请跨租户。
+审计：`membership.invite` / `membership.invite_accept`。
+
+详见 [docs/features/membership-invitations.md](features/membership-invitations.md)。
+
+## WebSocket 网关
+
+**WebSocket 路由不进 OpenAPI**（FastAPI 的限制），所以这一节是唯一的契约来源。
+
+- `WS /api/v1/ws/stream?token=<凭据>&conversation_id=<id>` —— 发消息 + 收事件的主通道。
+  客户端发 `{"type": "message", "content": "..."}`，
+  服务端把这次运行的事件**逐帧回吐**：
+  `run.started` / `delta` / `tool.call` / `completed` / `error`。
+  **断开只退订、不取消运行**（沿用现有 SSE 语义）。
+- `WS /api/v1/ws/runs/{run_id}/events?token=<凭据>&after=<游标>` ——
+  订阅已存在的 run；带 `after` 游标能拿到已落库事件。
+
+⚠️ **凭据只能走 query**：浏览器的 `WebSocket` API 不能自定义请求头。
+query 里的 token 会进 access log 与浏览器历史——**生产建议走一次性票据**
+（本批不做票据）。文档里必须写清这个泄漏面。
+
+握手阶段自己校验 Origin（用 `cors_origins` / `cors_origin_regex`）：
+不校验的话任意站点可对本机 WS 发起连接。
+关闭码：`1008`（策略拒绝 / Origin 不符）、`4401`（未认证）、`4403`（无权限）。
+
+⚠️ WS **自己管租户 contextvar**：`RequestContextMiddleware` 是纯 ASGI，
+`scope["type"] != "http"` 直接透传 → WS 没有 request_id / 访问日志 / OTel span，
+租户 contextvar 也不会 reset（不 reset 会串租户）。
+
+默认关闭（`WS_ENABLED=false`），关闭时握手直接 `close(1008)`。
+
+详见 [docs/features/ws-gateway.md](features/ws-gateway.md)。

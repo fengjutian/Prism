@@ -28,6 +28,18 @@
 }
 .sessions-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 6px; }
 .sessions-head .ui-typography { margin: 0; }
+.session-list { display: grid; gap: 4px; }
+.session-list .session {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.session-list .session.active { font-weight: 600; }
+.session-list .session > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sessions-head .ui-button { flex: none; width: 28px; min-width: 28px; height: 28px; padding: 0; color: var(--muted); }
 
 @media (min-width: 1025px) {

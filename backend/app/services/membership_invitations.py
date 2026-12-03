@@ -140,15 +140,14 @@ def create_invitation(
     return row, raw
 
 
-def list_invitations(db: Session) -> list[MembershipInvitation]:
+def list_invitations(db: Session, *, limit: int | None = None, offset: int = 0) -> list[MembershipInvitation]:
     """列本租户的邀请。**不带令牌**：明文只在创建响应里出现过。"""
-    return list(
-        db.scalars(
-            select(MembershipInvitation).order_by(
-                MembershipInvitation.created_at.desc(), MembershipInvitation.id
-            )
-        ).all()
+    statement = select(MembershipInvitation).order_by(
+        MembershipInvitation.created_at.desc(), MembershipInvitation.id
     )
+    if limit is not None:
+        statement = statement.limit(limit).offset(offset)
+    return list(db.scalars(statement).all())
 
 
 def get_invitation(db: Session, invitation_id: str) -> MembershipInvitation:
@@ -361,10 +360,14 @@ def accept_invitation(db: Session, *, token: str) -> tuple[Membership, Membershi
         AuditService(db).record(
             action=ACTION_INVITE_ACCEPT,
             actor=f"invitation:{row.id}",
-            resource=f"membership:{row.email}",
+            resource=f"invitation:{row.id}",
             decision="deny",
             reason="接受邀请失败",
-            detail={"invitation_id": row.id, "tenant_id": row.tenant_id},
+            detail={
+                "invitation_id": row.id,
+                "tenant_id": row.tenant_id,
+                "email_domain": _email_domain(row.email),
+            },
         )
         db.commit()
         raise

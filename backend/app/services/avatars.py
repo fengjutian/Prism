@@ -31,11 +31,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import Agent, now_utc
+from app.models.entities import Agent, User, now_utc
 from app.services.storage.base import StorageError
 from app.services.storage.registry import get_storage_backend
 
 logger = logging.getLogger(__name__)
+
+# 有头像的两类主体：Agent（机器）与 User（人）。两者的 avatar_* 列语义一致，
+# 所以存取逻辑共用一份，只有存储 key 的前缀不同。
+AvatarOwner = Agent | User
 
 # 内容类型 → 扩展名。只认这三种。
 ALLOWED_TYPES: dict[str, str] = {
@@ -106,50 +110,66 @@ def avatar_key(tenant_id: str, agent_id: str, sha256: str, ext: str) -> str:
     return f"avatars/{tenant_id}/{agent_id}/{sha256}.{ext}"
 
 
-def store_avatar(db: Session, agent: Agent, data: bytes) -> Agent:
+def user_avatar_key(tenant_id: str, user_id: str, sha256: str, ext: str) -> str:
+    """人的头像单独一层前缀。
+
+    不复用 Agent 的 `avatars/{tenant}/{id}/...`：两者 id 空间不同但都取自
+    UUID，混在一起虽然不会撞车，清理时却分不出「删这个 Agent 的头像」和
+    「删这个人的头像」。
+    """
+    return f"avatars/users/{tenant_id}/{user_id}/{sha256}.{ext}"
+
+
+def _key_for(owner: AvatarOwner, sha256: str, ext: str) -> str:
+    if isinstance(owner, User):
+        return user_avatar_key(owner.tenant_id, owner.id, sha256, ext)
+    return avatar_key(owner.tenant_id, owner.id, sha256, ext)
+
+
+def store_avatar(db: Session, owner: AvatarOwner, data: bytes) -> AvatarOwner:
     """校验并写入新头像；旧文件在写入成功后删除。"""
     content_type, ext, sha256 = validate_avatar(data)
     storage = get_storage_backend()
-    key = avatar_key(agent.tenant_id, agent.id, sha256, ext)
-    if agent.avatar_key == key:
+    key = _key_for(owner, sha256, ext)
+    if owner.avatar_key == key:
         # 同一个文件重复上传：内容没变，只刷新时间戳
-        agent.avatar_updated_at = now_utc()
+        owner.avatar_updated_at = now_utc()
         db.commit()
-        return agent
+        return owner
 
     storage.write_bytes(key, data)
-    old_key = agent.avatar_key
-    agent.avatar_key = key
-    agent.avatar_content_type = content_type
-    agent.avatar_sha256 = sha256
-    agent.avatar_updated_at = now_utc()
+    old_key = owner.avatar_key
+    owner.avatar_key = key
+    owner.avatar_content_type = content_type
+    owner.avatar_sha256 = sha256
+    owner.avatar_updated_at = now_utc()
     if old_key and old_key != key:
         try:
             storage.delete(old_key)
         except StorageError:  # 旧文件删不掉不影响新头像生效
             logger.warning("failed to delete old avatar", extra={"fields": {"key": old_key}})
     db.commit()
-    return agent
+    return owner
 
 
-def read_avatar(agent: Agent) -> tuple[bytes, str]:
-    if not agent.avatar_key or not agent.avatar_content_type:
-        raise AppError(ErrorCode.NOT_FOUND, "该 Agent 还没有头像", status_code=404)
+def read_avatar(owner: AvatarOwner) -> tuple[bytes, str]:
+    if not owner.avatar_key or not owner.avatar_content_type:
+        raise AppError(ErrorCode.NOT_FOUND, "还没有头像", status_code=404)
     storage = get_storage_backend()
     try:
-        data = storage.read_bytes(agent.avatar_key)
+        data = storage.read_bytes(owner.avatar_key)
     except StorageError as exc:
         # 文件丢了/不可达：对外表现为「没有头像」，前端回退到生成头像。
         raise AppError(ErrorCode.NOT_FOUND, "头像文件不存在", status_code=404) from exc
-    return data, agent.avatar_content_type
+    return data, owner.avatar_content_type
 
 
-def delete_avatar(db: Session, agent: Agent) -> None:
-    key = agent.avatar_key
-    agent.avatar_key = None
-    agent.avatar_content_type = None
-    agent.avatar_sha256 = None
-    agent.avatar_updated_at = None
+def delete_avatar(db: Session, owner: AvatarOwner) -> None:
+    key = owner.avatar_key
+    owner.avatar_key = None
+    owner.avatar_content_type = None
+    owner.avatar_sha256 = None
+    owner.avatar_updated_at = None
     if key:
         try:
             get_storage_backend().delete(key)

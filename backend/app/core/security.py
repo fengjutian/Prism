@@ -86,6 +86,9 @@ class Principal:
     # 邀请流程按邮箱把「被邀人」和「平台已知的账号」对上号
     # （见 services/membership_invitations.py）。没给就是空串。
     email: str = ""
+    # 代操作：非空表示这次请求代表 impersonator（平台超管）；tenant_id 是目标租户。
+    impersonator: str = ""
+    impersonation_mode: str = ""
 
     def can(self, permission: str) -> bool:
         return permission in self.permissions
@@ -116,6 +119,8 @@ def principal_for(
     platform_admin: bool = False,
     user_id: str = "",
     email: str = "",
+    impersonator: str = "",
+    impersonation_mode: str = "",
 ) -> Principal:
     return Principal(
         key_id=key_id,
@@ -127,6 +132,8 @@ def principal_for(
         platform_admin=platform_admin,
         user_id=user_id,
         email=email,
+        impersonator=impersonator,
+        impersonation_mode=impersonation_mode,
     )
 
 

@@ -35,3 +35,10 @@ pymupdf==2.2
 # 图片工作区中间件：把工作区产出的图片缩到模型能接受的体积再回灌。
 # rapidocr 已经会带上 pillow，但这里显式钉住版本——缩放是这条链路的硬依赖。
 pillow==13.0.0
+
+# ---- 可选 extra：ONNX 嵌入后端（默认不装，不装也能跑全套功能）----
+# 推理运行时 onnxruntime 已经在上面（rapidocr 的依赖）；这里只补 tokenizer
+# （HF 的 Rust 实现，纯 wheel、无需编译）。清单单独放在 requirements-onnx.txt，
+# 按需安装：pip install -r backend/requirements-onnx.txt
+# 启用：KNOWLEDGE_EMBEDDING_BACKEND=onnx（默认仍是 local-hash，行为不变）。
+# 详见 docs/features/onnx-embedding-backend.md。

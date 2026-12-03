@@ -25,6 +25,7 @@ from app.models.entities import (
 )
 from app.services.knowledge_base.chunking import chunk_text
 from app.services.knowledge_base.embeddings import (
+    EmbeddingProvider,
     cosine,
     embedding_name,
     get_embedding_provider,
@@ -151,6 +152,9 @@ def search_chunks(
         return []
 
     top_k = max(1, min(limit or runtime_config.get_setting("knowledge_top_k"), 20))
+    provider = get_embedding_provider()
+    # 换过嵌入实现的老库必须先说清楚，而不是静默算出一个「全空」的结果。
+    _assert_same_embedding(db, knowledge_base_id, provider)
     rows = db.scalars(
         select(KnowledgeChunk)
         .where(KnowledgeChunk.knowledge_base_id == knowledge_base_id)
@@ -160,7 +164,7 @@ def search_chunks(
     if not rows:
         return []
 
-    query_vector = get_embedding_provider().embed([query])[0]
+    query_vector = provider.embed([query])[0]
     query_features = lexical_features(query)
     document_names = _document_names(db, {row.document_id for row in rows})
 
@@ -209,6 +213,34 @@ def search_chunks(
         )
         for index, hit in enumerate(kept)
     ]
+
+
+def _assert_same_embedding(
+    db: Session,
+    knowledge_base_id: str,
+    provider: EmbeddingProvider,
+) -> None:
+    """库里的向量必须和当前 provider 是同一个实现算出来的。
+
+    **不匹配直接报错**：换嵌入实现后，老库里的向量和新的查询向量不在一个
+    空间里，算出来的余弦没有意义。以前这里是静默的——维度不等时
+    `cosine()` 返回 0.0，检索「全空但不报错」，用户完全看不出发生了什么。
+
+    库里记的是建库时用的实现（`knowledge_bases.embedding_model`），
+    重新索引文档会把它更新成当前实现。
+    """
+    base = db.get(KnowledgeBase, knowledge_base_id)
+    if base is None:
+        return
+    recorded = (base.embedding_model or "").strip()
+    if not recorded or recorded == provider.name:
+        return
+    raise AppError(
+        ErrorCode.CONFLICT,
+        f"这个知识库是用另一个嵌入实现建的（库里记的是 {recorded}，当前是 "
+        f"{provider.name}），需要重建索引后才能检索",
+        status_code=409,
+    )
 
 
 def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:

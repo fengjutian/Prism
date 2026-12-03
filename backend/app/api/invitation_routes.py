@@ -149,10 +149,9 @@ def list_member_invitations(
 ):
     """列本租户的邀请。**列表永远不回传令牌**——明文只在创建响应里出现过。"""
     total = count_rows(db, MembershipInvitation)
-    items = list_invitations(db)
-    page = items[offset : offset + limit]
+    items = list_invitations(db, limit=limit, offset=offset)
     return Page[InvitationRead](
-        items=[_read(row) for row in page], total=total, limit=limit, offset=offset
+        items=[_read(row) for row in items], total=total, limit=limit, offset=offset
     )
 
 

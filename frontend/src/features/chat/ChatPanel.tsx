@@ -84,13 +84,14 @@ export function ChatPanel({
         <Button type="text" size="small" icon={<ChevronLeft size={17}/>} aria-label={t("收起会话列表")}
           title={t("收起会话列表")} onClick={()=>setSessionsCollapsed(true)}/>
       </div>
-      <List dataSource={conversations} split={false}
-        locale={{emptyText:<Typography.Text type="secondary">{t("还没有会话")}</Typography.Text>}}
-        renderItem={(item)=><List.Item
+      <div className="session-list">
+        {conversations.map((item)=><ShadButton key={item.id} type="button"
           className={`session ${conversation?.id===item.id?"active":""}`}
+          aria-pressed={conversation?.id===item.id}
           onClick={()=>openConversation(item)}>
-          <Typography.Text ellipsis>{item.title}</Typography.Text>
-        </List.Item>}/>
+          <span>{item.title==="New conversation"?t("新会话"):item.title}</span>
+        </ShadButton>)}
+      </div>
     </section>}
     {hasHistory&&sessionsCollapsed&&<ShadButton type="button" className="sessions-expand"
       aria-label={t("展开会话列表")} title={t("展开会话列表")}
@@ -129,7 +130,7 @@ export function ChatPanel({
         </div>
         : <>
           <div className="chat-head">
-            <div><b>{conversation.title}</b>
+            <div><b>{conversation.title==="New conversation"?t("新会话"):conversation.title}</b>
               <small>{activeAgent?.name} · {activeAgent?.model}</small></div>
             <div className="chat-actions">
               <Button size="small" icon={<History size={15}/>}

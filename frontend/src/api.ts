@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
@@ -505,14 +505,19 @@ export const api={
   request<Membership>("/memberships",{method:"POST",body:JSON.stringify(data)}),
  updateMembership:(id:string,role:string)=>
   request<Membership>(`/memberships/${id}`,{method:"PATCH",body:JSON.stringify({role})}),
- removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Invitation[]>("/memberships/invitations"),
- createInvitation:(data:{email:string;role:string;provider?:string;ttl_hours?:number})=>
-  request<InvitationCreated>("/memberships/invitations",{method:"POST",body:JSON.stringify(data)}),
+ removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Page<Invitation>>("/invitations"), impersonationGrants:()=>request<ImpersonationGrant[]>("/impersonation/grants"),
+ createImpersonationGrant:(data:{tenant_id:string;reason:string;mode?:string;ttl_minutes?:number;target_user?:string})=>
+  request<ImpersonationGrantCreated>("/impersonation/grants",{method:"POST",body:JSON.stringify(data)}),
+ revokeImpersonationGrant:(id:string)=>
+  request<ImpersonationGrant>(`/impersonation/grants/${encodeURIComponent(id)}/revoke`,{method:"POST"}),
+ endImpersonation:()=>request<{ended:boolean}>("/impersonation/end",{method:"POST"}),
+ createInvitation:(data:{email:string;role:string;provider?:string;expires_in_hours?:number})=>
+  request<InvitationCreated>("/invitations",{method:"POST",body:JSON.stringify(data)}),
  revokeInvitation:(id:string)=>
-  request<void>(`/memberships/invitations/${encodeURIComponent(id)}`,{method:"DELETE"}),
+  request<void>(`/invitations/${encodeURIComponent(id)}/revoke`,{method:"POST"}),
  acceptInvitation:(token:string)=>
   request<{membership_id:string;tenant_id:string;subject:string;role:string}>(
-   "/auth/invitations/accept",{method:"POST",body:JSON.stringify({token})}),
+   "/invitations/accept",{method:"POST",body:JSON.stringify({token})}),
 
  memories:(q?:string)=>request<Page<Memory>>(`/memories${q?`?q=${encodeURIComponent(q)}`:""}`),
  memory:(id:string)=>request<Memory>(`/memories/${encodeURIComponent(id)}`),

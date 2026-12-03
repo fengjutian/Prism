@@ -1,0 +1,16 @@
+# ONNX 嵌入后端的**可选依赖**（默认不装）。
+#
+# 为什么单独一个文件：默认的嵌入后端是 local-hash（零依赖），
+# 不装这一份也能跑完整套功能；只有把 KNOWLEDGE_EMBEDDING_BACKEND 切成 onnx
+# 时才需要它。
+#
+# 推理运行时 onnxruntime 已经在 requirements.txt 里（rapidocr 的依赖），
+# 这里只补 tokenizer：HF 的 Rust 实现，纯 wheel、无需编译。
+#
+# 安装：pip install -r backend/requirements-onnx.txt
+# 启用：KNOWLEDGE_EMBEDDING_BACKEND=onnx
+#       KNOWLEDGE_ONNX_MODEL_PATH / KNOWLEDGE_ONNX_TOKENIZER_PATH 指向模型文件
+#
+# 注意：模型文件**不进仓库**——各模型许可证不同（部分有商用限制），
+# 必须由部署方逐个确认后自己放置。
+tokenizers==0.23.3

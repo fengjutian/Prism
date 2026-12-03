@@ -4,11 +4,11 @@ import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
 
 const mocks = vi.hoisted(() => ({
-  invitations: vi.fn(async () => [
+  invitations: vi.fn(async () => ({items:[
     {id:"i1",email:"bob@example.com",provider:"oidc",role:"developer",
       invited_by:"key:test",expires_at:"2026-12-10T00:00:00Z",accepted_at:null,
       created_at:"2026-12-03T00:00:00Z",status:"pending"},
-  ]),
+  ],total:1,limit:50,offset:0})),
   createInvitation: vi.fn(async () => ({})),
   revokeInvitation: vi.fn(async () => undefined),
 }));

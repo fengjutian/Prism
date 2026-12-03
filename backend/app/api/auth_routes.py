@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import principal_actor, require_permission
+from app.core import cookie_session
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_KEYS, WRITE_MEMBERS, Principal
 from app.core.tenancy import reset_tenant, set_tenant
@@ -178,10 +179,19 @@ def create_user(
 
 
 @router.post("/auth/password/login", response_model=PasswordLoginResult, responses=_ERRORS)
-def password_login(payload: PasswordLogin, db: Session = Depends(get_db)):
+def password_login(
+    payload: PasswordLogin,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     """用本地账号登录，返回会话令牌（`sess_...`）。
 
     登录本身不需要凭据；密码校验失败统一返回 401，不区分「用户不存在」与「密码错误」。
+
+    开了 `COOKIE_SESSION_ENABLED` 时**额外**种两个 cookie：
+    会话 cookie（HttpOnly，JS 读不到）与 CSRF token cookie（**不是** HttpOnly，
+    前端要读它放进 `X-CSRF-Token` 头）。响应体里的 `access_token` **照旧保留**——
+    现有前端测试与外部脚本不破。
     """
     raw, session, user = PasswordAuthService(db).login(
         username=payload.username, password=payload.password
@@ -199,6 +209,10 @@ def password_login(payload: PasswordLogin, db: Session = Depends(get_db)):
         db.commit()
     finally:
         reset_tenant(tenant_token)
+    if cookie_session.cookie_enabled():
+        cookie_session.set_session_cookies(
+            response, session_token=raw, csrf_token=cookie_session.new_csrf_token()
+        )
     return PasswordLoginResult(
         access_token=raw, token_type="bearer", expires_at=session.expires_at
     )
@@ -206,15 +220,25 @@ def password_login(payload: PasswordLogin, db: Session = Depends(get_db)):
 
 @router.post("/auth/password/logout", status_code=status.HTTP_204_NO_CONTENT)
 def password_logout(
+    request: Request,
+    response: Response,
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
-    """吊销当前密码会话；令牌已失效时也返回 204，方便前端无脑清理。"""
+    """吊销当前密码会话；令牌已失效时也返回 204，方便前端无脑清理。
+
+    凭据来源的头优先，其次是 cookie（cookie 会话模式下浏览器不会带
+    Authorization 头）。
+    """
     raw = ""
     if authorization and authorization.lower().startswith("bearer "):
         raw = authorization[7:].strip()
+    if not raw and cookie_session.cookie_enabled():
+        raw = (request.cookies.get(cookie_session.SESSION_COOKIE_NAME) or "").strip()
     if raw:
         PasswordAuthService(db).revoke(raw)
+    if cookie_session.cookie_enabled():
+        cookie_session.clear_session_cookies(response)
     return None
 
 

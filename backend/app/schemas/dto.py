@@ -1174,6 +1174,9 @@ class MeRead(BaseModel):
     auth_method: str = "api_key"
     # 平台超管：装插件（= 把可执行代码放到服务端）这类操作只给它。
     platform_admin: bool = False
+    # 代操作：非空表示当前请求正代表这个平台超管（tenant_id 是目标租户）。
+    impersonator: str = ""
+    impersonation_mode: str = ""
     # system prompt 的字符上限：前端输入框按它设 maxLength，
     # 免得用户能写进去却存不回来（存不回来的提示比写不进去更让人火大）。
     system_prompt_max_chars: int = Field(default_factory=lambda: settings.system_prompt_limit)

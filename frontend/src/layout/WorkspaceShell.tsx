@@ -4,12 +4,16 @@ import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
-import {ChevronLeft, ChevronRight, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
+import {ChevronLeft, ChevronRight, Menu as MenuIcon, Plus, Search, Server, ShieldAlert} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspace";
 import {useChat} from "../stores/chat";
+import {useAuth} from "../stores/auth";
+import {api} from "../api";
+import {useAuth} from "../stores/auth";
+import {api} from "../api";
 import {BrandMark} from "../desktop/BrandMark";
 import {useDesktopUi} from "../desktop/ui";
 import {useServerStatus} from "../desktop/useServerStatus";
@@ -28,6 +32,32 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const [serverOpen,setServerOpen]=useState(false);
   const openCommand=useDesktopUi((state)=>state.openCommand);
   const server=useServerStatus();
+  const me=useAuth((state)=>state.me);
+  const expire=useAuth((state)=>state.expire);
+  const [endingImpersonation,setEndingImpersonation]=useState(false);
+
+  async function endImpersonation() {
+    setEndingImpersonation(true);
+    try { await api.endImpersonation(); }
+    catch { /* 令牌可能已失效：照样退出 */ }
+    finally {
+      setEndingImpersonation(false);
+      expire();
+    }
+  }
+  const me=useAuth((state)=>state.me);
+  const expire=useAuth((state)=>state.expire);
+  const [endingImpersonation,setEndingImpersonation]=useState(false);
+
+  async function endImpersonation() {
+    setEndingImpersonation(true);
+    try { await api.endImpersonation(); }
+    catch { /* 令牌可能已失效：照样退出 */ }
+    finally {
+      setEndingImpersonation(false);
+      expire();
+    }
+  }
 
   const agents=useWorkspace((state)=>state.agents);
   const agentsLoading=useAgentsLoading();
@@ -139,6 +169,12 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
             onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
         </div>
       </header>
+      {me?.impersonator&&<div className="impersonation-banner" role="status">
+        <ShieldAlert size={15} aria-hidden="true"/>
+        <span>{t("正在以 {0} 的身份操作（{1}）",me.impersonator,me.impersonation_mode==="read_write"?t("读写"):t("只读"))}</span>
+        <Button size="small" danger loading={endingImpersonation}
+          onClick={()=>void endImpersonation()}>{t("结束代操作")}</Button>
+      </div>}
       {view==="chat"?<>
         {!compact&&<div className="workspace-agent-strip">{agentList}</div>}
         <div className="workspace-chat-body">{children}</div>

@@ -664,3 +664,11 @@ export interface Invitation {
 }
 
 export interface InvitationCreated extends Invitation { token:string }
+/** 平台超管的代操作授权。 */
+export interface ImpersonationGrant {
+  id:string; tenant_id:string; grantor:string; target_user:string|null;
+  reason:string; mode:"read_only"|"read_write"|string;
+  expires_at:string; revoked_at:string|null; created_at:string;
+}
+
+export interface ImpersonationGrantCreated extends ImpersonationGrant { token:string }

@@ -14,3 +14,6 @@ ignore = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = [
+    "e2e: 需要真实模型文件或外部服务的端到端用例（默认跳过）",
+]
