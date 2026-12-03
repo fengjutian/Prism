@@ -14,6 +14,7 @@ import "./skills.css";
 
 const MAX_FILE_BYTES=104003;
 const PAGE_SIZE=100;
+const SKILL_ROWS_PER_PAGE=10;
 
 async function loadAll<T>(fetch:(offset:number,limit:number)=>Promise<Page<T>>):Promise<T[]> {
   const items:T[]=[];
@@ -31,6 +32,7 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   const [busy,setBusy]=useState(false);
   const [imported,setImported]=useState<Skill|null>(null);
   const [skills,setSkills]=useState<Skill[]>([]);
+  const [skillPage,setSkillPage]=useState(1);
   const [hub,setHub]=useState<SkillHubEntry[]>([]);
   const [packages,setPackages]=useState<SkillPackage[]>([]);
   const [hubQuery,setHubQuery]=useState("");
@@ -39,6 +41,14 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
   const [agentId,setAgentId]=useState("");
   const [loading,setLoading]=useState(true);
   const selectedAgent=agents.find(agent=>agent.id===agentId);
+  const skillPageCount=Math.max(1,Math.ceil(skills.length/SKILL_ROWS_PER_PAGE));
+  const currentSkillPage=Math.min(skillPage,skillPageCount);
+  const skillPageStart=(currentSkillPage-1)*SKILL_ROWS_PER_PAGE;
+  const visibleSkills=skills.slice(skillPageStart,skillPageStart+SKILL_ROWS_PER_PAGE);
+
+  useEffect(()=>{
+    setSkillPage(page=>Math.min(page,skillPageCount));
+  },[skillPageCount]);
 
   useEffect(()=>{
     let stale=false;
@@ -177,9 +187,20 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
     </Card>},
 
     {key:"skills",icon:<ListIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("技能列表"),children:<Card size="small">
-      <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={skills}
+      <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={visibleSkills}
         loading={loading} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
+      {skills.length>0&&<nav className="skill-pagination" aria-label={t("技能列表分页")}>
+        <Button disabled={currentSkillPage===1} onClick={()=>setSkillPage(currentSkillPage-1)}>
+          {t("上一页")}
+        </Button>
+        <Typography.Text type="secondary" aria-live="polite">
+          {t("第 {0} / {1} 页，共 {2} 项",currentSkillPage,skillPageCount,skills.length)}
+        </Typography.Text>
+        <Button disabled={currentSkillPage===skillPageCount} onClick={()=>setSkillPage(currentSkillPage+1)}>
+          {t("下一页")}
+        </Button>
+      </nav>}
     </Card>},
 
     {key:"online",icon:<Store className="workspace-tab-icon" aria-hidden="true"/>,label:"SkillHub.cn",

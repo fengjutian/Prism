@@ -11,6 +11,14 @@
 .skills-layout:has(> .workspace-tabs) { align-content: stretch; }
 .skills-layout > .workspace-tabs { min-height: 0; }
 .skill-cell { display: flex; flex-direction: column; gap: 2px; }
+.skill-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
 .skill-agent-select { margin-bottom: 14px; max-width: 360px; }
 .skill-bindings { margin-top: 6px; }
 .skill-bindings-fieldset {
