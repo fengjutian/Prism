@@ -148,7 +148,8 @@ async def lifespan(app: FastAPI):
     # 播种只挑注册表里此刻存在的工具名，某个内建工具下线也不会让启动失败。
     if settings.tool_catalog_enabled:
         with SessionLocal() as db:
-            ensure_builtin_catalogs(db)
+            for tenant_id in db.scalars(select(Tenant.id)).all():
+                ensure_builtin_catalogs(db, tenant_id)
             db.commit()
 
     # 定时任务调度：进程内轮询。多实例部署需要外部分布式锁，这里不假装支持。
