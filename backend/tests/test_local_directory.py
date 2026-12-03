@@ -4,7 +4,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.tooling.local_directory import modify_local_file, read_local_file
+from app.services.tooling.local_directory import create_local_file, modify_local_file, read_local_file
 
 
 @pytest.fixture
@@ -52,6 +52,28 @@ def test_modify_does_not_create_file(folder):
     with pytest.raises(AppError):
         modify_local_file({"path": "missing.txt", "text": "new"})
     assert not (folder / "missing.txt").exists()
+
+
+def test_create_new_text_without_overwriting(folder):
+    (folder / "docs").mkdir()
+    path = "docs/资料.md"
+    assert create_local_file({"path": path, "text": "你好"})["bytes_written"] == 6
+    with pytest.raises(AppError):
+        create_local_file({"path": path, "text": "replace"})
+    assert (folder / path).read_text(encoding="utf-8") == "你好"
+
+
+def test_create_refuses_external_parent(folder):
+    external = folder.parent / "elsewhere"
+    external.mkdir()
+    redirected = folder / "redirected"
+    try:
+        redirected.symlink_to(external, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(str(exc))
+    with pytest.raises(AppError):
+        create_local_file({"path": "redirected/out.txt", "text": "denied"})
+    assert not (external / "out.txt").exists()
 
 
 def test_gateway_requires_agent_specific_read_grant(client, agent, folder):

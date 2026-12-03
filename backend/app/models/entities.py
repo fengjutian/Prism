@@ -59,6 +59,9 @@ class Agent(TenantScoped):
     directory_guard_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )
+    local_directory_access: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="deny", server_default="deny"
+    )
     # 资源级授权（ABAC）用的属性：归属人 + 自由标签。
     # owner_id 在创建时写成 principal.user_id（没有登录人时退化为 key_id），
     # 之后只能由平台超管改；labels 是任意字符串键值，交给 ABAC 规则匹配。

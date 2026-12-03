@@ -17,7 +17,9 @@ from app.models.entities import ToolDefinition
 
 TOOL_NAME = "local_directory.read"
 WRITE_TOOL_NAME = "local_directory.modify"
-LOCAL_DIRECTORY_TOOLS = frozenset({TOOL_NAME, WRITE_TOOL_NAME})
+CREATE_TOOL_NAME = "local_directory.create"
+LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME})
+LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
@@ -28,6 +30,7 @@ def ensure_local_directory_tool(db: Session) -> None:
     for name, description, read_only in (
         (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
         (WRITE_TOOL_NAME, "Replace the contents of an existing UTF-8 text file in the authorized local directory.", False),
+        (CREATE_TOOL_NAME, "Create a new UTF-8 text file in an existing folder inside the authorized local directory.", False),
     ):
         if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
             continue
@@ -60,9 +63,13 @@ def _windows_final_path(fd: int) -> str:
     return buf.value
 
 
-def _open_file(root: Path, parts: list[str], *, write: bool = False) -> int:
+def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> int:
     access = os.O_RDWR if write else os.O_RDONLY
     if os.name == "nt":
+        if create:
+            from app.services.tooling.windows_relative_create import create_relative_file
+
+            return create_relative_file(root.joinpath(*parts[:-1]), parts[-1])
         # Read only after the OS resolves the opened handle. Reject junctions,
         # symlinks, and aliases whose actual target differs from the expected file.
         path = root.joinpath(*parts)
@@ -84,12 +91,14 @@ def _open_file(root: Path, parts: list[str], *, write: bool = False) -> int:
             child = os.open(part, flags, dir_fd=parent)
             os.close(parent)
             parent = child
-        return os.open(parts[-1], access | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        if create:
+            access = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        return os.open(parts[-1], access | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=parent)
     finally:
         os.close(parent)
 
 
-def _access_local_file(arguments: dict, *, write: bool) -> dict:
+def _access_local_file(arguments: dict, *, write: bool, create: bool = False) -> dict:
     try:
         config = settings.local_directory_config_file
         if not config:
@@ -102,7 +111,7 @@ def _access_local_file(arguments: dict, *, write: bool) -> dict:
         relative = arguments["path"]
         parts = relative.split("/")
         if any(
-            not part or part in {".", ".."} or part.endswith((" ", "."))
+            not part or len(part.encode("utf-16-le")) > 510 or part in {".", ".."} or part.endswith((" ", "."))
             or re.search(r'[\\:\x00-\x1f<>"|?*]', part) or _WINDOWS_DEVICE.match(part)
             for part in parts
         ):
@@ -110,7 +119,11 @@ def _access_local_file(arguments: dict, *, write: bool) -> dict:
         data_to_write = arguments["text"].encode("utf-8") if write else None
         if data_to_write is not None and len(data_to_write) > MAX_BYTES:
             raise ValueError("File is too large")
-        with os.fdopen(_open_file(root, parts, write=write), "r+b" if write else "rb") as stream:
+        fd = _open_file(root, parts, write=write, create=create)
+        if create:
+            with os.fdopen(fd, "wb") as stream:
+                return {"path": relative, "bytes_written": stream.write(data_to_write)}
+        with os.fdopen(fd, "r+b" if write else "rb") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
                 raise ValueError("Unsupported file")
@@ -138,3 +151,7 @@ def read_local_file(arguments: dict) -> dict:
 
 def modify_local_file(arguments: dict) -> dict:
     return _access_local_file(arguments, write=True)
+
+
+def create_local_file(arguments: dict) -> dict:
+    return _access_local_file(arguments, write=True, create=True)

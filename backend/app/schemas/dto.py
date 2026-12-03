@@ -115,6 +115,7 @@ class AgentUpdate(BaseModel):
     quick_prompts: list[QuickPromptWrite] | None = Field(default=None, max_length=12)
     semantic_cache_enabled: bool | None = None
     directory_guard_enabled: bool | None = None
+    local_directory_access: Literal["deny", "read", "edit"] | None = None
     # 人设代号（可运行时切换）。为空 = 无人设；
     # 显式传 null 表示**清掉**人设（这一列在库里可空）。
     # 代号是否存在由服务层校验（不存在 → 422）。
@@ -135,7 +136,7 @@ class AgentUpdate(BaseModel):
         """
         for field in ("name", "system_prompt", "model", "skill_names", "secret_names",
                       "labels", "quick_prompts", "semantic_cache_enabled", "tool_names",
-                      "directory_guard_enabled"):
+                      "directory_guard_enabled", "local_directory_access"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -156,6 +157,7 @@ class AgentRead(BaseModel):
     quick_prompts: list[dict] = Field(default_factory=list)
     semantic_cache_enabled: bool = False
     directory_guard_enabled: bool = False
+    local_directory_access: Literal["deny", "read", "edit"] = "deny"
     # 当前人设代号（运行时叠加层）。为空 = 无人设。
     persona_code: str | None = None
     # 该 Agent 绑定的工具名列表。空 = 不额外限制。
