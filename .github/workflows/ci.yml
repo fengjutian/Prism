@@ -18,6 +18,11 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
+      # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts），
+      # 后端的一致性测试要读它——所以这个 job 也要有 node。
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
       - run: pip install -r requirements-dev.txt
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Rust executor
@@ -40,6 +45,14 @@ jobs:
         run: python scripts/check_docs_contract.py
       - name: Test
         run: pytest
+      # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts）。
+      # 后端的一致性测试读它，所以前端那一步必须先跑——顺序反了就是拿旧 fixture 验新代码。
+      - name: Generate canvas spec fixture
+        working-directory: frontend
+        run: npm ci && npx vitest run src/features/workflows/canvasSpecFixture.test.ts
+      - name: Re-test backend against generated canvas spec
+        working-directory: backend
+        run: pytest tests/test_workflow_canvas_spec.py
       - name: Evaluation suites
         run: python -m app.evals --suite evals/baseline.json --suite evals/tools.json --quiet
 

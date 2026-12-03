@@ -8,11 +8,11 @@
 ## spec 从哪来
 
 **不是手写的，是前端生成的。** 文件
-`frontend/.tmp-canvas-spec.json` 由前端 `workflowGraph.ts` 的用例
-（`frontend/src/features/workflows/.tmp-dump.test.ts`）生成：
+`frontend/canvas-spec.fixture.json` 由前端 `workflowGraph.ts` 的用例
+（`frontend/src/features/workflows/canvasSpecFixture.test.ts`）生成：
 
 ```bash
-cd frontend && npx vitest run src/features/workflows/.tmp-dump.test.ts
+cd frontend && npx vitest run src/features/workflows/canvasSpecFixture.test.ts
 ```
 
 手抄一份就等于让前后端各自证明自己：改了前端而忘了改后端，
@@ -32,7 +32,7 @@ import pytest
 from app.workflows import dsl
 
 REPO = Path(__file__).resolve().parents[2]
-CANVAS_SPEC_PATH = REPO / "frontend" / ".tmp-canvas-spec.json"
+CANVAS_SPEC_PATH = REPO / "frontend" / "canvas-spec.fixture.json"
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +40,7 @@ def canvas_spec() -> dict:
     if not CANVAS_SPEC_PATH.is_file():
         pytest.fail(
             f"找不到前端生成的画布 spec：{CANVAS_SPEC_PATH}；"
-            "先跑 `cd frontend && npx vitest run src/features/workflows/.tmp-dump.test.ts`"
+            "先跑 `cd frontend && npx vitest run src/features/workflows/canvasSpecFixture.test.ts`"
         )
     return json.loads(CANVAS_SPEC_PATH.read_text(encoding="utf-8"))
 
