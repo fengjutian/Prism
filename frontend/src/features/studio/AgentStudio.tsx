@@ -948,6 +948,11 @@ export function AgentStudio() {
               aria-label={t("预览消息")}
               onChange={(event)=>setPreviewInput(event.target.value)}
               onKeyDown={(event)=>{
+                // 中文输入法选词时会用 Enter 确认候选。此时 isComposing 为 true
+                // （部分浏览器给 keyCode 229），绝不能当成「发送」——否则用户
+                // 每选一次词就发一条半截消息。
+                const native=event.nativeEvent as unknown as {isComposing?:boolean};
+                if(native.isComposing||event.keyCode===229) return;
                 if(event.key==="Enter"&&!event.shiftKey) {
                   event.preventDefault();
                   void sendPreview();

@@ -7,14 +7,24 @@ import {useWorkspace} from "../../stores/workspace";
 import {useAuth} from "../../stores/auth";
 import {api} from "../../api";
 import type {Agent} from "../../types";
+import {AgentStudio} from "./AgentStudio";
 
-const streamSpy=vi.fn(async()=>{});
+/**
+ * 预览输入框的两条硬性质：
+ * 1. 点「发送」必须真的走到运行时（不是只改本地状态）；
+ * 2. 中文输入法用 Enter 确认候选时不能发送——否则每选一次词就发一条半截消息。
+ *
+ * 用真实 AgentStudio + mock 掉传输层，避免只测一个抽出来的纯函数。
+ */
+
+const {streamSpy}=vi.hoisted(()=>({
+  streamSpy:vi.fn(async (..._args:unknown[])=>{ /* 不发请求 */ }),
+}));
+
 vi.mock("../../api",async()=>{
   const actual=await vi.importActual<typeof import("../../api")>("../../api");
-  return {...actual,sendMessageStream:(...args:unknown[])=>streamSpy(...args)};
+  return {...actual,sendMessageStream:streamSpy};
 });
-
-const {AgentStudio}=await import("./AgentStudio");
 
 const agent:Agent={
   id:"agent-1",name:"写作助手",description:"",system_prompt:"p",model:"gpt-4o-mini",
@@ -25,32 +35,40 @@ const agent:Agent={
 
 const mounted:{root:Root;container:HTMLElement}[]=[];
 
-afterEach(async()=>{
-  await act(async()=>{ for(const item of mounted.splice(0)) item.root.unmount(); });
-  document.body.innerHTML="";
-  streamSpy.mockClear();
-});
+function page<T>(items:T[]):{items:T[];total:number;limit:number;offset:number} {
+  return {items,total:items.length,limit:50,offset:0};
+}
 
 beforeEach(()=>{
   localStorage.clear();
   localStorage.setItem("agent-platform.theme","light");
-  vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener:()=>undefined,removeEventListener:()=>undefined}));
+  vi.stubGlobal("matchMedia",()=>({
+    matches:false,addEventListener:()=>undefined,removeEventListener:()=>undefined,
+  }));
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
-  vi.spyOn(api,"skills").mockResolvedValue({items:[],total:0,limit:50,offset:0});
+  vi.spyOn(api,"skills").mockResolvedValue(page([]));
   vi.spyOn(api,"secrets").mockResolvedValue([]);
   vi.spyOn(api,"enabledModels").mockResolvedValue({models:["gpt-4o-mini"]});
-  vi.spyOn(api,"agentTools").mockResolvedValue({items:[],total:0,limit:50,offset:0});
-  vi.spyOn(api,"runs").mockResolvedValue({items:[],total:0,limit:50,offset:0});
+  vi.spyOn(api,"agentTools").mockResolvedValue(page([]));
+  vi.spyOn(api,"runs").mockResolvedValue(page([]));
   vi.spyOn(api,"agentVersions").mockResolvedValue([]);
   vi.spyOn(api,"agentReleases").mockResolvedValue([]);
   vi.spyOn(api,"createConversation").mockResolvedValue({id:"conv-1"} as never);
   useWorkspace.setState({agents:[agent],activeAgentId:agent.id,loading:false,loaded:true});
-  // canWrite 来自 me.permissions；没有它，textarea 与发送按钮都是 disabled。
   useAuth.setState({me:{
     key_id:"local:test",name:"test",role:"admin",
     permissions:["read","write:agents","invoke:tools"],
     auth_method:"password",platform_admin:false,system_prompt_max_chars:48000,
   } as never});
+});
+
+afterEach(async()=>{
+  await act(async()=>{
+    for(const item of mounted.splice(0)) item.root.unmount();
+  });
+  document.body.innerHTML="";
+  streamSpy.mockClear();
+  useAuth.setState({me:null});
 });
 
 function typeInto(textarea:HTMLTextAreaElement,text:string) {
@@ -75,35 +93,31 @@ async function render():Promise<HTMLElement> {
   return container;
 }
 
-/** 预览区里已经出现的用户消息气泡数量。 */
-function userBubbles(container:HTMLElement):number {
-  return container.querySelectorAll(".studio-message").length;
+function sendButton(container:HTMLElement):HTMLButtonElement|undefined {
+  return ([...container.querySelectorAll("button")] as HTMLButtonElement[])
+    .find((button)=>button.textContent?.trim()==="发送");
 }
 
 describe("预览发送路径",()=>{
-  it("对照：点击发送按钮应该真的发出请求",async()=>{
+  it("点击发送按钮会真的调用运行时",async()=>{
     const container=await render();
-    const textarea=container.querySelector("textarea") as HTMLTextAreaElement;
+    const textarea=container.querySelector(".studio-composer textarea") as HTMLTextAreaElement;
     await act(async()=>{ typeInto(textarea,"你好"); });
-
-    const buttons=[...container.querySelectorAll("button")] as HTMLButtonElement[];
-    const sendButton=buttons.find((button)=>button.textContent?.includes("发送"));
-    console.log("[button] 找到发送按钮 =",!!sendButton,"disabled =",sendButton?.disabled);
+    const button=sendButton(container);
+    expect(button?.disabled).toBe(false);
 
     await act(async()=>{
-      sendButton?.click();
+      button?.click();
       await new Promise((resolve)=>setTimeout(resolve,0));
     });
 
-    console.log("[button click] stream calls =",streamSpy.mock.calls.length);
-    console.log("[button click] bubbles =",userBubbles(container));
-    console.log("[button click] textarea.value =",JSON.stringify(textarea.value));
     expect(streamSpy).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll(".studio-message").length).toBe(1);
   });
 
-  it("IME 选词确认时按 Enter 不应该发送",async()=>{
+  it("IME 选词确认时按 Enter 不发送",async()=>{
     const container=await render();
-    const textarea=container.querySelector("textarea") as HTMLTextAreaElement;
+    const textarea=container.querySelector(".studio-composer textarea") as HTMLTextAreaElement;
     await act(async()=>{ typeInto(textarea,"你好"); });
 
     await act(async()=>{
@@ -113,9 +127,6 @@ describe("预览发送路径",()=>{
       await new Promise((resolve)=>setTimeout(resolve,0));
     });
 
-    console.log("[IME Enter] stream calls =",streamSpy.mock.calls.length);
-    console.log("[IME Enter] bubbles =",userBubbles(container));
-    console.log("[IME Enter] textarea.value =",JSON.stringify(textarea.value));
     expect(streamSpy).not.toHaveBeenCalled();
   });
 });
