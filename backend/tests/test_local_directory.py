@@ -114,5 +114,12 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert client.patch(agent_url, json={"local_directory_access": "edit"}).status_code == 200
     assert client.post(write_url, json=write_payload).json()["status"] == "succeeded"
     assert (folder / "note.txt").read_text(encoding="utf-8") == "updated"
+    other = folder.parent / "new-folder"
+    other.mkdir()
+    (other / "note.txt").write_text("not authorized", encoding="utf-8")
+    from pathlib import Path
+
+    Path(settings.local_directory_config_file).write_text(str(other), encoding="utf-8")
+    assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
     assert client.patch(agent_url, json={"local_directory_access": "deny"}).status_code == 200
     assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"

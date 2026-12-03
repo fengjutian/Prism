@@ -58,10 +58,15 @@ class PolicyEngine:
             return PolicyDecision(
                 allowed=False, reason="该操作未获得 Agent 本地目录权限", effect=DENY,
             )
-        isolation_unverified = (
-            tool.execution_type != "builtin" or tool.name not in DIRECTORY_RESTRICTED_BUILTINS
+        verified_builtin = tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS
+        isolated_executor = (
+            tool.execution_type == "executor"
+            and settings.executor_enabled
+            and settings.executor_sandbox_backend in {"docker", "gvisor"}
+            and (settings.executor_network_mode or "none").strip().lower() == "none"
+            and not (tool.config or {}).get("inputs")
         )
-        if isolation_unverified and self._directory_guard_enabled(agent_id):
+        if not (verified_builtin or isolated_executor) and self._directory_guard_enabled(agent_id):
             return PolicyDecision(
                 allowed=False,
                 reason="工具尚未接入该 Agent 的目录隔离，已拒绝执行",

@@ -1,7 +1,7 @@
 /* Settings page: desktop client status and shortcuts. */
 
 .settings-page {
-  display: block;
+  display: flex;
   /* 页面留白跟着窗口走：窄窗不挤、宽窗不空。 */
   padding: clamp(12px, 1.4vw, 20px);
 }
@@ -11,10 +11,10 @@
    不像横向 tabs 那样在窄窗里被挤成一条要横滚的标签栏。 */
 .settings-layout {
   display: grid;
+  flex: 1 1 auto;
   grid-template-columns: 216px minmax(0, 1fr);
   width: 100%;
-  max-width: 1120px;
-  min-height: 440px;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -90,6 +90,8 @@
   align-content: start;
   gap: 18px;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   padding: clamp(14px, 1.8vw, 24px);
 }
 .settings-section-head {

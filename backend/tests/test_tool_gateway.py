@@ -134,6 +134,15 @@ def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch
     tools = client.get(f"/api/v1/agents/{agent['id']}/tools").json()["items"]
     tool = next(item for item in tools if item["name"] == "run_code")
     assert tool["allowed"] is not restricted
+    if restricted:
+        monkeypatch.setattr(settings, "executor_enabled", True)
+        monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
+        monkeypatch.setattr(settings, "executor_network_mode", "none")
+        tools = client.get(f"/api/v1/agents/{agent['id']}/tools").json()["items"]
+        assert next(item for item in tools if item["name"] == "run_code")["allowed"] is True
+        monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+        tools = client.get(f"/api/v1/agents/{agent['id']}/tools").json()["items"]
+        assert next(item for item in tools if item["name"] == "run_code")["allowed"] is False
 
 
 def test_registered_tool_without_implementation_cannot_run(client, agent):
