@@ -364,8 +364,8 @@ L2 独有（P2）：
 | `gateway/src/prism_gateway/*` | **新增**：§3.2 的模块 |
 | `gateway/tests/*` | **新增**：契约、队列、切分、签名向量、边界检查 |
 | `backend/app/services/channels/adapters/*` | **删除**：逻辑迁入 `prism_gateway.channels.*`（同一 PR，不留双实现） |
-| `backend/app/services/channels/wework.py` | **删除**：AES 解密挪进 `prism_gateway.signing`（现在这个模块名叫 wework，装的却是通用 AES，名实不符） |
-| `backend/app/services/channels/delivery.py` | **收窄**：只剩平台无关的 HTTP 错误映射，或整体迁入 `prism_gateway.transports` |
+| channels 下的 `wework` 模块 | **已删除**：AES 解密挪进 `gateway/src/prism_gateway/signing.py`（原来这个模块名叫 wework，装的却是通用 AES，名实不符） |
+| channels 下的 `delivery` 模块 | **已删除**：平台无关的 HTTP 错误映射并入 `gateway/src/prism_gateway/transports.py` |
 | `backend/app/services/channels/webhook.py` | **收窄**：路由前置逻辑 + 去重 + 调 `manager`，不再自己 `BackgroundTasks` |
 | `backend/app/services/channels/runtime.py` | **新增**：组装 `ChannelManager`、processor、渠道实例缓存 |
 | `backend/app/services/channels/service.py` | 改：CRUD 用 `registry.channel_kinds()` 出表单元数据 |

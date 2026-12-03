@@ -42,3 +42,9 @@ pillow==13.0.0
 # 按需安装：pip install -r backend/requirements-onnx.txt
 # 启用：KNOWLEDGE_EMBEDDING_BACKEND=onnx（默认仍是 local-hash，行为不变）。
 # 详见 docs/features/onnx-embedding-backend.md。
+
+# ---- 本地独立包：IM 渠道网关 ----
+# 源码在 gateway/，契约与边界见 docs/features/im-gateway-package.md。
+# 相对路径按**本文件**所在目录解析（backend/ → gateway/），
+# 所以从仓库根或 backend/ 执行 pip install -r 都能装上。
+-e ../gateway

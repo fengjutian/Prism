@@ -177,6 +177,11 @@ class Settings(BaseSettings):
     channel_rate_limit_per_minute: int = 60
     # 渠道出站请求（token / 发送回复）的超时秒数。
     channel_http_timeout_seconds: float = 10.0
+    # 单条入站消息处理上限（秒）：超过就把 channel_events 记 failed，
+    # 而不是让它无声地卡在 received。
+    channel_gateway_timeout_seconds: float = 120.0
+    # 同一个渠道实例最多同时处理多少条消息；满了回 503，让平台自己重试。
+    channel_gateway_max_inflight: int = 100
     # MCP 服务器清单，形如 MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
     mcp_servers: dict[str, McpServerConfig] = Field(default_factory=dict)
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。

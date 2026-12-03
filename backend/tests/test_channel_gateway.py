@@ -8,11 +8,12 @@ import hmac
 import time
 
 import pytest
+from prism_gateway import signing as wework
+from prism_gateway import transports as delivery
 
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Channel, ChannelEvent, ChannelLink
-from app.services.channels import delivery, wework
 
 SECRETS_KEY = base64.b64encode(b"c" * 32).decode()
 DING_SECRET = "ding-app-secret"

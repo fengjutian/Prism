@@ -1,0 +1,15 @@
+# 构建上下文是仓库根（见 docker-compose.yml 的 `context: .`），
+# 因为 backend 依赖独立包 gateway/。这里把无关的大目录挡在上下文外。
+.git
+.github
+frontend/node_modules
+backend/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+Octop
+website
+.specstory
+*.db
+.tmp-*

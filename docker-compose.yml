@@ -1,6 +1,9 @@
 services:
   backend:
-    build: ./backend
+    # 上下文是仓库根：backend 依赖独立包 gateway/（见 backend/Dockerfile）。
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     # backend/.env 是可选的：缺失时用代码内默认值（Mock Provider）即可启动。
     # 需要接真实模型时：cp backend/.env.example backend/.env 并填入 MODEL_*。
     env_file:
@@ -21,7 +24,9 @@ services:
   # 独立进程（不随 backend 起停），只依赖标准库，可以单独拉起来。
   # 默认不启用——只有 EXECUTOR_NETWORK_MODE=allowlist 时才会被用到。
   egress-proxy:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     command: ["python", "-m", "app.services.egress_proxy"]
     env_file:
       - path: ./backend/.env

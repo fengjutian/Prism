@@ -157,7 +157,8 @@ contextvar 放在 `backend/app/core/request_context.py:20`（请求头来的）�
 - **`code` 不随语言变**；只有 `message` 变。
 - **只翻「面向用户的文案」**：人设档案（`backend/app/services/persona/mbti_profiles.py`）、
   工作流 DSL（`backend/app/workflows/dsl.py`）这些是**内容数据**，不是文案，不进词表。
-- **渠道文案不翻**：`backend/app/services/channels/delivery.py` 里那些是**发给平台用户**的
+- **渠道文案不翻**：`backend/app/services/channels/`（以及渠道网关包
+  `gateway/src/prism_gateway/`）里那些是**发给平台用户**的
   （钉钉 / 企业微信用户的），与界面语言是两个受众，本次一律保持中文。
 - **服务端偏好需要接线**（见 §6）：没接线之前，只有 `Accept-Language` 生效。
 

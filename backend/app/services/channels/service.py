@@ -2,6 +2,9 @@
 
 所有写操作都要求 `SECRETS_KEY`：渠道配置里一定有平台凭据，没有密钥就
 不能假装「先明文存着」。读接口只返回非敏感字段。
+
+平台元数据（表单字段、敏感字段、默认能力）来自 `prism_gateway.registry`，
+这里只做本仓特有的部分：租户、密文、审计。
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
+from prism_gateway import DeliveryError, GatewayError, build, get_channel_class
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,10 +25,24 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Channel, ChannelEvent
 from app.services.audit import AuditService
 from app.services.channels import config as config_service
-from app.services.channels.adapters import get_adapter
-from app.services.channels.types import ChannelDeliveryError
+from app.services.channels import runtime
 
 logger = logging.getLogger(__name__)
+
+
+def _channel_class(kind: str):
+    """类型不合法要变成 422，而不是让 `ConfigError` 冒到 500。"""
+    try:
+        return get_channel_class(kind)
+    except GatewayError as exc:
+        raise runtime.to_app_error(exc) from exc
+
+
+def _validate(channel_class, config: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return channel_class.validate_config(config)
+    except GatewayError as exc:
+        raise runtime.to_app_error(exc) from exc
 
 
 @dataclass(frozen=True)
@@ -74,12 +92,12 @@ def list_events(db: Session, agent_id: str, channel_id: str, *, limit: int = 50)
     )
 
 
-async def _run_probe(adapter, config: dict[str, Any]) -> ProbeOutcome:
+async def _run_probe(channel_impl) -> ProbeOutcome:  # noqa: ANN001 - prism_gateway.BaseChannel
     started = time.perf_counter()
     try:
-        detail = await adapter.probe(config)
+        detail = await channel_impl.probe()
         ok = True
-    except ChannelDeliveryError as exc:
+    except DeliveryError as exc:
         ok = False
         detail = str(exc)
     except Exception as exc:  # noqa: BLE001 - 探测失败不能把异常/URL 回给界面
@@ -87,7 +105,7 @@ async def _run_probe(adapter, config: dict[str, Any]) -> ProbeOutcome:
         detail = "连接检查失败（内部错误）"
         logger.warning(
             "channel probe crashed",
-            extra={"fields": {"kind": adapter.kind, "error_type": type(exc).__name__}},
+            extra={"fields": {"kind": channel_impl.ref.kind, "error_type": type(exc).__name__}},
         )
     latency_ms = int((time.perf_counter() - started) * 1000)
     return ProbeOutcome(ok=ok, detail=str(detail)[:300], latency_ms=latency_ms)
@@ -96,14 +114,7 @@ async def _run_probe(adapter, config: dict[str, Any]) -> ProbeOutcome:
 async def probe_channel(db: Session, agent_id: str, channel_id: str) -> tuple[Channel, ProbeOutcome]:
     """用已保存的凭据检查连接；不要求渠道处于启用状态。"""
     channel = get_channel(db, agent_id, channel_id)
-    adapter = get_adapter(channel.kind)
-    config = config_service.decrypt(
-        channel.tenant_id,
-        channel.id,
-        channel.config_json,
-        secret_fields=adapter.secret_fields,
-    )
-    return channel, await _run_probe(adapter, config)
+    return channel, await _run_probe(runtime.channel_from_row(channel))
 
 
 async def probe_config(
@@ -116,23 +127,26 @@ async def probe_config(
 ) -> ProbeOutcome:
     """保存前检查草稿配置；空白密码字段复用已保存渠道里的旧值。"""
     _agent_or_404(db, agent_id)
-    adapter = get_adapter(kind)
+    channel_class = _channel_class(kind)
     merged = dict(config)
     if channel_id:
         channel = get_channel(db, agent_id, channel_id)
-        if channel.kind != adapter.kind:
+        if channel.kind != channel_class.kind:
             raise AppError(ErrorCode.VALIDATION_ERROR, "渠道类型与已保存配置不一致", status_code=422)
         existing = config_service.decrypt(
             channel.tenant_id,
             channel.id,
             channel.config_json,
-            secret_fields=adapter.secret_fields,
+            secret_fields=channel_class.secret_fields,
         )
         merged = config_service.merge_secrets(
-            existing, {**existing, **merged}, secret_fields=adapter.secret_fields
+            existing,
+            {**existing, **merged},
+            secret_fields=channel_class.secret_fields,
         )
-    validated = adapter.validate(merged)
-    return await _run_probe(adapter, validated)
+    validated = _validate(channel_class, merged)
+    probe_impl = build(channel_class.kind, validated, channel_id=channel_id or "")
+    return await _run_probe(probe_impl)
 
 
 async def push_message(
@@ -147,14 +161,8 @@ async def push_message(
     channel = get_channel(db, agent_id, channel_id)
     if not channel.enabled:
         raise AppError(ErrorCode.CONFLICT, "渠道已停用", status_code=409)
-    adapter = get_adapter(channel.kind)
-    config = config_service.decrypt(
-        channel.tenant_id,
-        channel.id,
-        channel.config_json,
-        secret_fields=adapter.secret_fields,
-    )
-    await adapter.push(config, external_user_id, text.strip())
+    runtime.attached_channel(channel)
+    await runtime.get_manager().push(channel.id, external_user_id, text.strip())
     return channel
 
 
@@ -169,8 +177,8 @@ def create_channel(
     actor: str,
 ) -> Channel:
     _agent_or_404(db, agent_id)
-    adapter = get_adapter(kind)
-    validated = adapter.validate(config)
+    channel_class = _channel_class(kind)
+    validated = _validate(channel_class, config)
     clean_name = _name(name)
     config_service.require_key()
 
@@ -180,7 +188,7 @@ def create_channel(
     channel = Channel(
         id=str(uuid4()),
         agent_id=agent_id,
-        kind=adapter.kind,
+        kind=channel_class.kind,
         name=clean_name,
         config_json="{}",
         enabled=enabled,
@@ -190,7 +198,7 @@ def create_channel(
         current_tenant(),
         channel.id,
         validated,
-        secret_fields=adapter.secret_fields,
+        secret_fields=channel_class.secret_fields,
     )
     db.add(channel)
     try:
@@ -204,7 +212,7 @@ def create_channel(
         actor=actor,
         resource=f"channel:{channel.id}",
         decision="allow",
-        reason=f"创建{adapter.label}渠道",
+        reason=f"创建{channel_class.label}渠道",
         detail={"agent_id": agent_id, "kind": kind, "name": clean_name},
     )
     db.commit()
@@ -223,7 +231,7 @@ def update_channel(
     actor: str,
 ) -> Channel:
     channel = get_channel(db, agent_id, channel_id)
-    adapter = get_adapter(channel.kind)
+    channel_class = _channel_class(channel.kind)
 
     if name is not None:
         clean_name = _name(name)
@@ -247,16 +255,16 @@ def update_channel(
             channel.tenant_id,
             channel.id,
             channel.config_json,
-            secret_fields=adapter.secret_fields,
+            secret_fields=channel_class.secret_fields,
         )
         merged = {**existing, **config}
-        merged = config_service.merge_secrets(existing, merged, secret_fields=adapter.secret_fields)
-        validated = adapter.validate(merged)
+        merged = config_service.merge_secrets(existing, merged, secret_fields=channel_class.secret_fields)
+        validated = _validate(channel_class, merged)
         channel.config_json = config_service.protect(
             channel.tenant_id,
             channel.id,
             validated,
-            secret_fields=adapter.secret_fields,
+            secret_fields=channel_class.secret_fields,
         )
 
     AuditService(db).record(

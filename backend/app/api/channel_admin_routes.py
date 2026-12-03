@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
+from prism_gateway import DeliveryError, channel_classes, get_channel_class
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -28,8 +29,6 @@ from app.schemas.dto import ErrorEnvelope
 from app.services.audit import AuditService
 from app.services.channels import config as config_service
 from app.services.channels import service as channel_service
-from app.services.channels.adapters import all_adapters, get_adapter
-from app.services.channels.types import ChannelDeliveryError
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -45,8 +44,8 @@ router = APIRouter(prefix="/api/v1", tags=["channels"], dependencies=[Depends(ge
 
 
 def _read(channel: Channel) -> ChannelRead:
-    adapter = get_adapter(channel.kind)
-    config, secrets_set = config_service.redact(channel.config_json, secret_fields=adapter.secret_fields)
+    channel_class = get_channel_class(channel.kind)
+    config, secrets_set = config_service.redact(channel.config_json, secret_fields=channel_class.secret_fields)
     return ChannelRead(
         id=channel.id,
         agent_id=channel.agent_id,
@@ -73,9 +72,9 @@ def list_channel_kinds(
     """给配置界面用的静态元数据；密码字段只声明，不返回值。"""
     return [
         ChannelKindRead(
-            kind=adapter.kind,
-            label=adapter.label,
-            description=adapter.description,
+            kind=channel_class.kind,
+            label=channel_class.label,
+            description=channel_class.description,
             fields=[
                 {
                     "name": field.name,
@@ -85,10 +84,10 @@ def list_channel_kinds(
                     "placeholder": field.placeholder,
                     "help": field.help,
                 }
-                for field in adapter.config_fields
+                for field in channel_class.config_fields
             ],
         )
-        for adapter in all_adapters()
+        for channel_class in channel_classes()
     ]
 
 
@@ -259,7 +258,7 @@ async def push_channel_message(
             external_user_id=payload.external_user_id,
             text=payload.text,
         )
-    except ChannelDeliveryError as exc:
+    except DeliveryError as exc:
         raise AppError(ErrorCode.CHANNEL_DELIVERY_FAILED, str(exc)[:300], status_code=502) from exc
     AuditService(db).record(
         action="channel.pushed",
