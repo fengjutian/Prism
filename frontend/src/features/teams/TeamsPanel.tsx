@@ -162,13 +162,13 @@ export function TeamsPanel({agents,canManage,onError}:{
       extra={canManage
         ? <Button type="primary" onClick={openCreate}>{t("新建团队")}</Button>
         : <Tag>{t("只读")}</Tag>}>
-      <Space direction="vertical" size="middle" style={{width:"100%"}}>
+      <Space direction="vertical" size="middle" align="stretch">
         <Alert type="info" showIcon
           message={t("协调者只能把子任务派给团队成员")}
           description={t("协作复用现有子代理：每次派发是一次完整子运行（自己的会话与运行记录）。成员清单会注入协调者的系统提示词，派发边界由服务端强制。")}/>
 
         <Table<Team> rowKey="id" size="small" loading={loading} columns={columns}
-          dataSource={items} pagination={false}
+          dataSource={items} pagination={false} scroll={{x:560}}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={t("还没有团队。选一个协调者 Agent 和几个成员就能开始。")}/>}}/>
       </Space>

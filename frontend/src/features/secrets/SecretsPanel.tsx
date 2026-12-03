@@ -80,13 +80,13 @@ export function SecretsPanel({canManage,onError}:{canManage:boolean;onError:(err
       extra={canManage
         ? <Button type="primary" onClick={()=>setOpen(true)}>{t("新建 / 轮换")}</Button>
         : <Tag>{t("只读")}</Tag>}>
-      <Space direction="vertical" size="middle" style={{width:"100%"}}>
+      <Space direction="vertical" size="middle" align="stretch">
         <Alert type="info" showIcon
           message={t("凭据只写不读")}
           description={t("接口只返回名称与版本；明文仅在工具调用前由服务端解出，不会落库、不会进审计。写入需要服务端配置 SECRETS_KEY，否则返回 503。")}/>
 
         <Table<Secret> rowKey="id" size="small" loading={loading} columns={columns}
-          dataSource={items} pagination={false}
+          dataSource={items} pagination={false} scroll={{x:620}}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={t("还没有凭据。工具需要 token 时在这里创建，再到 Agent 上绑定。")}/>}}/>
 

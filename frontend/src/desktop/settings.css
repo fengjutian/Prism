@@ -7,7 +7,7 @@
 
 /* 一页四块内容改成 tabs：每栏只回答一个问题，标签栏右侧常驻连接状态。 */
 .settings-tabs {
-  max-width: 1080px;
+  max-width: 920px;
   overflow: hidden;
   border: 1px solid var(--line);
 }
@@ -27,9 +27,6 @@
   padding: 20px;
 }
 
-.settings-pane .settings-card {
-  max-width: 880px;
-}
 
 .settings-card .ui-card-body {
   padding: 18px;

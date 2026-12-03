@@ -52,7 +52,7 @@ export function SettingsPage() {
     <Tabs className="settings-tabs" activeKey={tab} onChange={changeTab}
       tabBarExtraContent={<span className="settings-status">
         <span className={`status-dot is-${server.status}`} aria-hidden="true"/>
-        {statusLabel}{server.version ? ` · v${server.version}` : ""}
+        {statusLabel}
       </span>}
       items={[
         {
