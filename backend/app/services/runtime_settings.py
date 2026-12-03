@@ -69,6 +69,10 @@ def read_tenant_values(db: Session, keys: list[str]) -> dict[str, Any]:
 
     只读当前租户：调用方必须已经处在对应的租户上下文里
     （`app/core/runtime_config.py` 的 `_read_tenant_values` 会先做一次比对）。
+
+    **类型对不上就当没有覆盖**：白名单里某个键的类型改了之后，
+    旧行里的值不能按新类型去解释（也不该悄悄换个类型生效）——
+    回落到环境变量 / 默认值才对。
     """
     if not keys:
         return {}
@@ -81,6 +85,9 @@ def read_tenant_values(db: Session, keys: list[str]) -> dict[str, Any]:
     ).all()
     values: dict[str, Any] = {}
     for row in rows:
+        spec = runtime_config.WHITELIST.get(row.key)
+        if spec is None or spec.value_type != row.value_type:
+            continue
         plaintext = decrypt_for_aad(
             row.value, aad_for(tenant_id, row.key), label=f"运行时配置 {row.key}"
         )

@@ -192,7 +192,6 @@ def test_locale_precedence_default_is_chinese():
 
 def test_preference_locale_is_read_from_the_server_side_preference():
     """偏好按「人」存：读的是 Preference["language"]。"""
-    from app.models.entities import Preference
     from app.services.api_keys import ApiKeyService
     from app.services.preferences import PreferenceService
 
@@ -380,11 +379,15 @@ def _docstring_nodes(tree: ast.AST) -> set[int]:
     """所有 docstring 所在的节点 id——文档不是文案，不该进词表。"""
     out: set[int] = set()
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             body = getattr(node, "body", None)
-            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
-                if isinstance(body[0].value.value, str):
-                    out.add(id(body[0].value))
+            if (
+                body
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            ):
+                out.add(id(body[0].value))
     return out
 
 

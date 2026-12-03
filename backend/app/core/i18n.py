@@ -198,19 +198,25 @@ def _match_template(text: str, locale: str) -> str | None:
         if matched is None:
             continue
         captured = {name: matched.group(group) for group, name in mapping}
-
-        def _fill(match: re.Match[str]) -> str:
-            body = match.group(1)
+        # 按占位符**名字**回填：英文模板里占位符换了顺序也不怕。
+        parts: list[str] = []
+        last = 0
+        filled_ok = True
+        for placeholder in _PLACEHOLDER.finditer(template):
+            body = placeholder.group(1)
             name = body.split("!", 1)[0].split(":", 1)[0].strip()
-            if name not in captured:
-                return match.group(0)
-            return captured[name]
-
-        filled = _PLACEHOLDER.sub(_fill, template)
-        if "{" in filled:
-            # 还有没回填上的占位符：译文不可信，宁可回落中文。
+            value = captured.get(name)
+            if value is None:
+                filled_ok = False
+                break
+            parts.append(template[last : placeholder.start()])
+            parts.append(value)
+            last = placeholder.end()
+        if not filled_ok:
+            # 有占位符没填上：译文不可信，宁可回落中文。
             return None
-        return filled
+        parts.append(template[last:])
+        return "".join(parts)
     return None
 
 
@@ -256,7 +262,7 @@ def translate(text: str, locale: str | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 
-def preference_locale(db: "Session", user_id: str) -> str | None:
+def preference_locale(db: Session, user_id: str) -> str | None:
     """读服务端偏好里的语言（键 `"language"`）。没有或认不出来返回 None。
 
     偏好按**人**存（`Preference` 主键是 tenant_id + user_id + key），
@@ -283,7 +289,7 @@ def preference_locale(db: "Session", user_id: str) -> str | None:
     return normalize_locale(value)
 
 
-def apply_preference_locale(db: "Session", user_id: str) -> str | None:
+def apply_preference_locale(db: Session, user_id: str) -> str | None:
     """把服务端偏好里的语言写进 contextvar（优先级高于 `Accept-Language`）。
 
     必须在**解析出「人」之后**调用——偏好按人存，人还没解析出来就读不到。

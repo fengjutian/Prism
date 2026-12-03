@@ -77,7 +77,7 @@ const backendArgs = isWindows
   ? ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "scripts", "dev.ps1"), "--backend-only"]
   : [path.join(root, "scripts", "dev.sh"), "--backend-only"];
 const backendPort = process.env.OAOS_DESKTOP_BACKEND_PORT?.trim() || "8011";
-backendArgs.push("--backend-port", backendPort);
+backendArgs.push("--backend-port", backendPort, "--no-reload");
 
 const healthUrl = `http://127.0.0.1:${backendPort}/health`;
 async function backendReady() {

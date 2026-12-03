@@ -177,7 +177,8 @@ WHITELIST: dict[str, SettingSpec] = {
             key="cron_tick_seconds",
             value_type="float",
             label="定时任务轮询间隔（秒）",
-            description="定时任务的轮询间隔。调度循环是进程级的，见 docs/features/runtime-settings.md 的边界说明。",
+            description="定时任务的轮询间隔。调度循环是进程级的，"
+            "边界说明见 docs/features/runtime-settings.md。",
             minimum=1.0,
             maximum=3_600.0,
         ),
@@ -236,7 +237,7 @@ def coerce(spec: SettingSpec, value: Any) -> Any:
             raise _type_error(spec, "整数")
         typed: Any = value
     elif spec.value_type == "float":
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, int | float):
             raise _type_error(spec, "小数")
         typed = float(value)
     elif spec.value_type == "bool":
@@ -248,7 +249,7 @@ def coerce(spec: SettingSpec, value: Any) -> Any:
             raise _type_error(spec, "字符串")
         typed = value
 
-    if isinstance(typed, (int, float)) and not isinstance(typed, bool):
+    if isinstance(typed, int | float) and not isinstance(typed, bool):
         if spec.minimum is not None and typed < spec.minimum:
             raise _range_error(spec, f"不能小于 {spec.minimum:g}")
         if spec.maximum is not None and typed > spec.maximum:
@@ -411,7 +412,7 @@ def resolve(
     db: Any = None,
 ) -> ResolvedSetting:
     """解析一个白名单键的生效值，并说明它来自哪一层。"""
-    spec = require_allowed(key)
+    require_allowed(key)
     scope = tenant_id or current_tenant()
 
     # 开关关闭：逐字节等价于直接读 Settings——不查库、不解密、不进缓存。

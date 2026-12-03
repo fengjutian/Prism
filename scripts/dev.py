@@ -343,6 +343,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--frontend-port", type=int, default=5173)
     parser.add_argument("--executor", action="store_true", help="构建并启用隔离执行器")
     parser.add_argument("--backend-only", action="store_true")
+    parser.add_argument("--no-reload", action="store_true", help="关闭后端热重载")
     parser.add_argument("--frontend-only", action="store_true")
     parser.add_argument("--no-setup", action="store_true", help="不自动创建 venv / 安装依赖")
     parser.add_argument("--install", action="store_true", help="强制重装依赖")
@@ -407,7 +408,7 @@ def main() -> int:
                     "127.0.0.1",
                     "--port",
                     str(args.backend_port),
-                    "--reload",
+                    *([] if args.no_reload else ["--reload"]),
                 ],
                 BACKEND,
                 backend_env,

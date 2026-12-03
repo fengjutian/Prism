@@ -9,7 +9,7 @@
 
 界面能切英文，报错还是中文。
 
-前端早就做了 i18n：`frontend/src/preferences/english.ts` 是一张 693 条的
+前端早就做了 i18n：`frontend/src/preferences/english.ts` 是一张 688 条的
 `[中文原文, English]` 表，`frontend/src/preferences/translator.ts:16` 用 i18next 加载它
 （`keySeparator: false`，**中文原文即 key**），`frontend/src/preferences/Preferences.tsx:12`
 把语言存到服务端偏好表的 `"language"` 键。
@@ -58,7 +58,7 @@ self.code = code          # ← 不变：客户端按 code 分支的契约
 self.message = localized
 ```
 
-`translate()` 在 `backend/app/core/i18n.py:219`：
+`translate()` 在 `backend/app/core/i18n.py:228`：
 
 - 开关关着 → 原样返回（恒等映射）；
 - 目标语言是中文 → 原样返回；
@@ -99,7 +99,7 @@ self.message = localized
 
 ### 3.4 语言从哪来：优先级
 
-`backend/app/core/i18n.py:112`：
+`backend/app/core/i18n.py:115`：
 
 ```
 服务端偏好 Preference["language"]  >  Accept-Language 头  >  默认中文
@@ -107,10 +107,10 @@ self.message = localized
 
 - **偏好**：按**人**存（`Preference` 主键是 tenant_id + user_id + key，见
   `backend/app/services/preferences.py:113`），所以同一个人换几把密钥登录看到的是同一份语言偏好。
-  读取在 `backend/app/core/i18n.py:253`，写入 contextvar 在 `backend/app/core/i18n.py:280`。
-- **请求头**：`Accept-Language` 解析在 `backend/app/core/i18n.py:80`——按 q 值从高到低取第一个
+  读取在 `backend/app/core/i18n.py:265`，写入 contextvar 在 `backend/app/core/i18n.py:292`。
+- **请求头**：`Accept-Language` 解析在 `backend/app/core/i18n.py:83`——按 q 值从高到低取第一个
   受支持的（`q=0` 跳过），`"zh-CN"` / `"zh_CN"` / `"zh"` 都归一到 `"zh"`
-  （`backend/app/core/i18n.py:63`；前端存 `"zh-CN"`、后端模板目录用 `"zh"`，两套命名并存，
+  （`backend/app/core/i18n.py:66`；前端存 `"zh-CN"`、后端模板目录用 `"zh"`，两套命名并存，
   这里统一到短码）。
 - **默认**：`zh`（`backend/app/core/i18n.py:42`）。
 
