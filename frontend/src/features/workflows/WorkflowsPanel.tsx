@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {
   Alert, Button, Card, Descriptions, Empty, Field, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip,
 } from "../../shared/ui/kit";
-import {Workflow, FilePlus, CirclePlay} from "lucide-react";
+import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {Trash2 as DeleteOutlined, CirclePlay as PlayCircleOutlined, RefreshCw as ReloadOutlined, Check, Save} from "lucide-react";
 import {api} from "../../api";
@@ -12,13 +12,17 @@ import {usePreferences} from "../../preferences/Preferences";
 import {lazy,Suspense} from "react";
 
 const WorkflowJsonEditor=lazy(()=>import("./WorkflowJsonEditor"));
+const WorkflowCanvas=lazy(()=>import("./WorkflowCanvas"));
 
 /**
  * 工作流（编排）视图。
  *
- * 本期刻意不做拖拽画布：定义用 DSL 文本编辑，图用 mermaid 只读渲染。
- * 编辑器成本集中在每节点配置表单与连线合法性，而这里的用户是开发者。
- * 设计取舍见 docs/features/workflow-dsl.md §4。
+ * **两条编辑路径，一份数据。** 「画布」页签拖拽编排，「新建工作流」页签写 JSON，
+ * 两者改的都是同一个 `spec`：画布存的是「糖」形态（next / then / else），
+ * 后端 `dsl.load()` 会展开成边表再执行。切换页签不会丢改动——
+ * 画布保存后 JSON 编辑器里就是同一份定义。
+ *
+ * 拖拽画布的取舍见 docs/features/workflow-dsl.md §7。
  */
 function sampleSpec(agentName:string):string{
   return JSON.stringify({
@@ -56,6 +60,10 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
 
   const [name,setName]=useState(t("审批后发布"));
   const [specText,setSpecText]=useState(()=>sampleSpec(agents[0]?.name ?? "writer"));
+  // 画布当前编辑的 spec。画布和 JSON 编辑器共用它，
+  // 所以从 JSON 切到画布时不需要重新解析（解析在 specToGraph 里做）。
+  const [canvasSpec,setCanvasSpec]=useState<Record<string,unknown>>(()=>JSON.parse(sampleSpec(agents[0]?.name ?? "writer")) as Record<string,unknown>);
+  const [canvasName,setCanvasName]=useState(t("审批后发布"));
 
   const current=useMemo(
     ()=>definitions.find((item)=>item.id===selected) ?? null,
@@ -91,6 +99,51 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
       const result=await api.validateWorkflowSpec(JSON.parse(specText) as Record<string,unknown>);
       setNotice(t("校验通过：{0} 个节点、{1} 条边",result.node_count,result.edge_count));
     }catch(err){onError(err);}
+  }
+
+  /** 校验画布里的定义。走的是同一个后端校验接口，规则完全一致。 */
+  async function validateCanvas(spec:Record<string,unknown>){
+    setNotice("");
+    try{
+      const result=await api.validateWorkflowSpec(spec);
+      setNotice(t("校验通过：{0} 个节点、{1} 条边",result.node_count,result.edge_count));
+    }catch(err){onError(err);}
+  }
+
+  /** 保存画布里的定义：已存在就改，新建就建。 */
+  async function saveCanvas(spec:Record<string,unknown>){
+    setBusy(true);
+    setNotice("");
+    try{
+      if(current){
+        await api.updateWorkflowDefinition(current.id,{name:canvasName.trim()||current.name,spec});
+        setNotice(t("已保存定义，版本 {0}",(current.version??1)+1));
+      }else{
+        const created=await api.createWorkflowDefinition({name:canvasName.trim()||"workflow",spec});
+        setNotice(t("已保存定义，版本 {0}",created.version));
+        await reload();
+        setSelected(created.id);
+      }
+      // 画布保存后把 JSON 编辑器也同步成同一份——两条路径看到的是同一件事。
+      setSpecText(JSON.stringify(spec,null,2));
+    }catch(err){onError(err);}
+    finally{setBusy(false);}
+  }
+
+  /** 从 JSON 编辑器切到画布：把当前 JSON 解析成画布能吃的 spec。 */
+  function openCanvasFromJson(){
+    try{
+      const parsed=JSON.parse(specText) as Record<string,unknown>;
+      setCanvasSpec(parsed);
+      setCanvasName(String(parsed.name??name));
+      setActiveTab("canvas");
+    }catch(err){onError(err);}
+  }
+
+  /** 从画布切回 JSON：把画布的 spec 序列化回文本。 */
+  function openJsonFromCanvas(){
+    setSpecText(JSON.stringify(canvasSpec,null,2));
+    setActiveTab("create");
   }
 
   async function create(){
@@ -198,6 +251,34 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           onRow={(item)=>({onClick:()=>setSelected(item.id)})}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有工作流定义。")}/>}}/>
       </div>},
+      {key:"canvas",icon:<WorkflowIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("画布"),
+        children:<div className="workspace-tabs-pane">
+        <Card size="small">
+          <div className="stack">
+            <Space wrap>
+              <Select aria-label={t("工作流定义")} placeholder={t("选一个已有定义来编辑")}
+                value={current?.id??""} onChange={(next)=>{
+                  setSelected(next);
+                  const picked=definitions.find((item)=>item.id===next);
+                  if(picked){
+                    setCanvasSpec(picked.spec);
+                    setCanvasName(picked.name);
+                  }
+                }}
+                options={definitions.map((item)=>({value:item.id,label:item.name}))}/>
+              <Button size="small" onClick={openCanvasFromJson}>{t("从 JSON 编辑器载入")}</Button>
+              <Button size="small" onClick={openJsonFromCanvas}>{t("导出成 JSON")}</Button>
+            </Space>
+            <Suspense fallback={<div className="muted small">{t("加载画布…")}</div>}>
+              <WorkflowCanvas spec={canvasSpec} busy={busy} onError={onError}
+                onSave={(spec)=>void saveCanvas(spec)}
+                onValidate={(spec)=>void validateCanvas(spec)}
+                notice={activeTab==="canvas"?notice:undefined}/>
+            </Suspense>
+          </div>
+        </Card>
+      </div>},
+
       {key:"create",icon:<FilePlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("新建工作流"),children:<Card size="small">
         <div className="stack">
           <Field label={t("名称")}>
@@ -214,6 +295,7 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           <Button icon={<Check size={18} strokeWidth={1.75}/>} onClick={()=>void validate()}>{t("只校验")}</Button>
           <Button type="primary" icon={<Save size={18} strokeWidth={1.75}/>} loading={busy}
             onClick={()=>void create()}>{t("保存定义")}</Button>
+          <Button icon={<WorkflowIcon size={18} strokeWidth={1.75}/>} onClick={openCanvasFromJson}>{t("在画布里编辑")}</Button>
         </Space>
         {notice&&<Alert style={{marginTop:12}} type="success" showIcon message={notice}/>}
       </Card>},

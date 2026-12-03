@@ -14,9 +14,9 @@
 | 后端 Python 文件 | 657 | 207 |
 | 后端代码行 | ~125,000 | 45,357 |
 | API 路由模块 | 55 | 46 个文件、45 个 router、230 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 84 个 ts/tsx、11,944 行、21 个视图 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 88 个 ts/tsx、13,048 行、21 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 113 个测试文件、1590 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 113 个测试文件、1594 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
 **结论先行**：代码量仍差约 2.8 倍（≈125,000 行 vs 45,357 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
@@ -82,7 +82,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（271 个内置角色 + 一键创建）与**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）都已落地，见 [agent-templates.md](agent-templates.md)；**市场发布**不做（依赖它的 workspace 抽象），**头像**不做（emoji 够用） |
+| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（271 个内置角色 + 一键创建）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | 🟡 有 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评；**不做运行时切换**（人设只在创建时生效，见 [persona-mbti.md](persona-mbti.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
@@ -152,7 +152,7 @@
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | 🟡 只有 HTTP + SSE；**上游路由**已做（见 [ai-gateway.md](ai-gateway.md)），没有 WS |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | ✅ 钉钉 / 企业微信 / 微信公众号文本接入（见 [multi-channel-gateway.md](multi-channel-gateway.md)）；个人微信与富媒体不做 |
 | 机器人创建器 | `gateway/bot_creators` | ❌ |
-| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；未接服务端与多渠道分发 |
+| 斜杠命令 | `gateway/slash`、`api/routers/slash` | 🟡 [聊天页支持 /help 和 /new](chat-slash-commands.md)；**服务端命令目录已做**（9 条只读命令，`GET /slash/commands` + 服务端执行，见 [slash-commands.md](slash-commands.md)）；未做的是多渠道分发与结果卡片接入新界面 |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](hitl.md)） |
 
 ## 9. 连接器与实例互联
@@ -221,11 +221,13 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 44 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送** |
-**专家目录（内容库与专家包机制均已落地：欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent；仅市场发布与头像不做）** 等 |
+| ✅ 已有 | 44 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）** 等 |
+| 🟡 部分 | 21 | 线程版本化历史、上下文占用分解（未接 token 口径）、人设运行时切换、运行上限与工具目录、提供商预设、模型能力探测、ONNX / Ollama 模型管理、WS 网关、斜杠命令多渠道分发、OAuth / LDAP 登录、用户邀请与角色、首启向导与 TLS、备份自动调度与远端镜像、环境变量管理、原文件管理、交互式终端、产物内容检索与服务端 i18n 等 |
 | ❌ 没有 | 15 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
+> 三行（✅ / 🟡 / ❌）必须齐全——缺一行会让 `--strict` 的合计比对直接跳过，
+> 那正是这份表曾经失效的原因。
 
 ## 16. 「功能一样」要分四层看
 
@@ -259,8 +261,8 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 专家目录：**已完成**——角色内容库（271 个角色 + 一键创建）与专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）都已落地，见 [agent-templates.md](agent-templates.md)；
-  **市场发布仍不做**（依赖 Octop 的 workspace 抽象，见 §16 第四层），**头像也不做**（emoji 已够用）
+- 专家目录：**已完成**——角色内容库（271 个角色 + 一键创建）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）与头像都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；
+  **市场发布仍未做**，但已从「不做」转为立项（V1.2，做的是签名包 + 安装记录的最小集合，见 [planned-backlog.md](planned-backlog.md) §5）
 - 人设 MBTI：已完成（16 型档案 + 渲染 + 按人设创建 + 测评问卷，见 [persona-mbti.md](persona-mbti.md)）
 - Git 仓库操作：已完成（状态 / 差异 / 提交记录 + 暂存与提交，见 [git-integration.md](git-integration.md)）
 - 服务端 i18n、全局搜索扩展
@@ -295,7 +297,7 @@
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
 | 安全 | 资源级授权 ABAC（[abac.md](abac.md)）/ 按工具调用配额（[tool-call-quota.md](tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](audit-anchoring.md)） | ✅ 完成 |
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
-| 计划 V1.1 | 审批超时 / 多级审批、专家头像（均 ✅ 已实现：见 [hitl.md](hitl.md)、[agent-avatars.md](agent-avatars.md)）、表达式增强 + 沙箱脚本节点 | 📋 脚本节点已立项，见 [planned-backlog.md](planned-backlog.md) |
+| 计划 V1.1 | 审批超时 / 多级审批、专家头像、表达式增强 + 沙箱脚本节点 | ✅ 全部已实现（见 [hitl.md](hitl.md)、[agent-avatars.md](agent-avatars.md)、[workflow-expressions-and-script.md](workflow-expressions-and-script.md)） |
 | 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
 
 **下一步候选**（按依赖成本排序）：
@@ -303,7 +305,6 @@
 1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
 2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
 3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
-4. 工作流拖拽画布（触发条件见 [workflow-dsl.md](workflow-dsl.md) §7）
-5. 已立项的九项（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
+4. 已立项的九项（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
    impersonation、语义缓存、Prompt 防火墙），排序与设计见
    [planned-backlog.md](planned-backlog.md)

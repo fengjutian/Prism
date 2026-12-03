@@ -3,7 +3,7 @@
 > 对标：Octop 的 `infra/agents/experts/library/multi-agent-orchestrator`（prompt 级 DAG）、
 > `infra/agents/teams`（内存态派发）；本项目 `docs/requirements.md:41` FR-Workflow
 > 状态：**已实现**（后端执行器 + 定义/执行接口 + 只读 mermaid 视图；
-> React Flow 拖拽编辑**未做**，触发条件见 §7）
+> **React Flow 拖拽画布已实现**，见 §6.2）
 
 ## 1. 要解决什么
 
@@ -160,6 +160,47 @@ output:
 前端：`frontend/src/features/workflows/WorkflowsPanel.tsx`，定义用 JSON 文本编辑、
 图用 mermaid 只读渲染、执行详情里批准/拒绝/续跑。
 
+### 6.2 拖拽画布（React Flow）
+
+**两条编辑路径，一份数据。** 画布和 JSON 编辑器改的是同一个 `spec`：
+画布存的是「糖」形态（`next` / `then` / `else`），后端 `dsl.load()` 会展开成边表再执行；
+两条路互相同步——画布保存后 JSON 里就是同一份定义，反之亦然。
+
+| 文件 | 职责 |
+|---|---|
+| `frontend/src/features/workflows/workflowGraph.ts` | **纯函数**转换层：DSL ↔ 图；无 React、无 DOM |
+| `frontend/src/features/workflows/workflowGraph.test.ts` | 转换层单测（24 条） |
+| `frontend/src/features/workflows/WorkflowCanvas.tsx` | 画布主体：节点面板、连线、配置、保存 |
+| `frontend/src/features/workflows/WorkflowNodeCard.tsx` | 节点卡片与端口 |
+| `frontend/src/features/workflows/workflowCanvas.css` | 样式（跟随主题变量，浅色/深色都可读） |
+
+**为什么转换层要抽成纯函数。** 画布最难的不是拖拽，是「图」和「DSL」两套形状的对齐。
+这段转换一旦写错，用户排的图和存进库的 spec 就是两回事——而且**校验期不一定报错**
+（糖展开后可能恰好合法，只是语义错了）。抽成纯函数才能直接单测。
+
+**端口是语义核心。** DSL 里只有 `branch` 有条件出边（端口 `true` / `false`），
+其它节点的出边没有端口。画布用 `sourceHandle` 表达端口：分支节点渲染两个出口
+（「是」/「否」），其它节点一个（id 固定 `out`，与后端 `dsl.DEFAULT_PORT` 一致）。
+后端 `dsl._validate_edges` 规定「只有 branch 能带条件端口，branch 的出边必须落在
+then / else 上」——端口画错就 422。
+
+**边还原成糖。** 画布存的是 `next` / `then` / `else`，不是展开后的边表。
+这样存进库的 spec 和手写 YAML 一样可读。
+
+**坐标不进执行语义。** 节点坐标存在节点的 `position` 字段里。后端不解释它
+（`dsl.load()` 只认 `id` / `kind` 和各 kind 的必填字段，`position` 属于
+「其余字段」原样带过），但会原样存下来——刷新后布局还在。
+后端行为由 `backend/tests/test_workflow_dsl.py` 的 `test_position_*` 四条锁住。
+
+**校验只有一份。** 画布**不自建**校验规则：后端才是权威（它查环、查引用、
+查 kind 合法性、查分支端口）。画布只拦两类「画布上立刻能看出来、且存下去必然 422」
+的错——自环、重复边、无出边的分支；其余交给「校验」按钮打后端，
+避免前后端两套规则各说各话。
+
+**边界**：不做节点模板、不做节点分组、不做子流程嵌套（`loop` 的循环体是节点内的
+`step`，不是画布上的节点）、不做画布上的版本历史。画布不做领域逻辑——
+它只改 spec，跑的还是同一个执行器。
+
 ### 6.1 不用画布怎么用：CLI 是主路径
 
 既然不为「不懂 schema 的人」做编辑器，命令行就必须顺手。`spec` 可以是 JSON 对象，
@@ -193,8 +234,10 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 
 ## 7. 边界（通用引擎待做；表达式与脚本节点已完成）
 
-1. **不做拖拽画布。** 触发条件：出现非开发者要自己编排，或单流程节点数常态超过 10 个，
-   或需要对外演示。届时先做只读图（已就绪），再谈可编辑。
+1. **画布只改 spec，不改语义。** 拖拽画布已实现（见 §6.2），但它不是「另一种工作流」：
+   画布存的就是同一份 DSL，后端执行的是同一份 spec。画布不做节点模板、不做分组、
+   不做子流程嵌套、不做画布上的版本历史。**CLI 仍是主路径**——画布解决的是
+   「看得见、改得动」，不是「更方便批量生成」。
 2. **本版不做通用流程引擎。** 节点只能调 Agent、工具、脚本；不做 HTTP 节点、人工填表。
    **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §6**：节点可插拔，
    新增 `http` / `form` / `delay` / `subflow`，仍保留确定性重放与 checkpoint。

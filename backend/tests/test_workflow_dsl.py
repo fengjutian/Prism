@@ -131,6 +131,76 @@ def test_normalized_spec_expands_sugar():
 
 
 # ---------------------------------------------------------------------------
+# 画布坐标：编辑器状态，不是执行语义
+# ---------------------------------------------------------------------------
+
+
+def test_position_survives_load_and_normalization():
+    """节点坐标是画布的编辑器状态：后端不解释它，但要原样存下来。
+
+    前端画布（`frontend/src/features/workflows/workflowGraph.ts`）把坐标放在
+    节点的 `position` 字段里。如果后端在校验期把它当成非法字段拒掉，
+    画布就存不下位置；如果在归一化时丢掉，刷新后节点会全部叠在原点。
+    """
+    spec = dsl.load({
+        "name": "带坐标",
+        "nodes": [
+            {"id": "a", "kind": "noop", "position": {"x": 120, "y": 40}},
+            {"id": "b", "kind": "noop", "position": {"x": 300, "y": 40}},
+        ],
+        "edges": [{"from": "a", "to": "b"}],
+    })
+    stored = spec.to_dict()
+    assert stored["nodes"][0]["position"] == {"x": 120, "y": 40}
+    assert stored["nodes"][1]["position"] == {"x": 300, "y": 40}
+
+
+def test_position_is_optional_and_defaults_to_nothing():
+    """没画过坐标的 spec（手写 YAML、CLI 提交的）必须照样能过。"""
+    spec = dsl.load({"name": "无坐标", "nodes": [{"id": "a", "kind": "noop"}], "edges": []})
+    assert "position" not in spec.to_dict()["nodes"][0]
+
+
+def test_definition_with_position_round_trips(client):
+    """带坐标的定义存进库再读出来，坐标还在——刷新画布不丢布局。"""
+    created = _definition(client, {
+        "name": "带坐标的定义",
+        "nodes": [
+            {"id": "a", "kind": "agent", "agent": "writer", "prompt": "写",
+             "position": {"x": 10, "y": 20}},
+        ],
+        "edges": [],
+    })
+    fetched = client.get(f"/api/v1/workflow-definitions/{created['id']}")
+    assert fetched.status_code == 200, fetched.text
+    nodes = fetched.json()["spec"]["nodes"]
+    assert nodes[0]["position"] == {"x": 10, "y": 20}
+
+
+def test_position_does_not_change_execution_semantics(client):
+    """坐标只影响画布，不影响执行：同样的图加不加坐标，跑出来的结果一样。"""
+    plain = {
+        "name": "无坐标",
+        "nodes": [{"id": "a", "kind": "noop"}, {"id": "b", "kind": "noop"}],
+        "edges": [{"from": "a", "to": "b"}],
+    }
+    positioned = {
+        "name": "带坐标",
+        "nodes": [
+            {"id": "a", "kind": "noop", "position": {"x": 1, "y": 2}},
+            {"id": "b", "kind": "noop", "position": {"x": 3, "y": 4}},
+        ],
+        "edges": [{"from": "a", "to": "b"}],
+    }
+    plain_detail = _detail(client, _run(client, _definition(client, plain)["id"])["id"])
+    positioned_detail = _detail(client, _run(client, _definition(client, positioned)["id"])["id"])
+    assert plain_detail["status"] == "succeeded", plain_detail
+    assert positioned_detail["status"] == "succeeded", positioned_detail
+    # 产出的节点集合一致：坐标没有混进执行语义
+    assert set(plain_detail["node_outputs"]) == set(positioned_detail["node_outputs"])
+
+
+# ---------------------------------------------------------------------------
 # 执行
 # ---------------------------------------------------------------------------
 

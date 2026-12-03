@@ -115,7 +115,9 @@ Chatscope，JSON 编辑继续使用 Monaco。
 ## V1.0 Platform
 - ✅ Workflow 编排（[features/workflow-dsl.md](features/workflow-dsl.md)）：
   六类节点、节点级 checkpoint 与续跑、条件出边、循环、审批挂起、mermaid 只读图 + 管理视图
-- ⏳ Agent Studio、React Flow Workflow Editor（画布留到最后，触发条件见该文档 §7）
+- ✅ **工作流拖拽画布**（React Flow，与 JSON 编辑器同一份 spec；节点坐标存在
+  `position` 字段里，不进执行语义，见 [features/workflow-dsl.md](features/workflow-dsl.md) §6.2）
+- ⏳ Agent Studio（画布已就绪，Studio 未开始）
 - ✅ Agent 版本与回滚（[features/agent-versions.md](features/agent-versions.md)）、
   **发布 / 灰度**（[features/agent-releases.md](features/agent-releases.md)）、
   **Secret 管理**（[features/secrets.md](features/secrets.md)）

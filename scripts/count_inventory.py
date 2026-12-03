@@ -71,15 +71,20 @@ def collect() -> tuple[dict[str, dict[str, int]], dict[str, int]]:
     return per_section, total
 
 
-def declared_totals() -> dict[str, int] | None:
-    """从 §15 的表格里读出「已有 / 部分 / 没有」三个数字。"""
+def declared_totals() -> dict[str, int | None]:
+    """从 §15 的表格里读出「已有 / 部分 / 没有」三个数字。
+
+    **缺失用 None 表示，不直接丢掉整个结果。** 早期实现用
+    `if len(numbers) == 3 else None`——§15 少写一行 🟡 时整个比对被跳过，
+    而 `--strict` 照样返回 0：CI 看起来在守着这张表，其实没守。
+    现在缺哪行就报哪行，由调用方决定是否判失败。
+    """
     text = DOC.read_text(encoding="utf-8")
-    numbers: dict[str, int] = {}
+    numbers: dict[str, int | None] = {}
     for mark, key in (("\u2705", "ok"), ("\U0001f7e1", "partial"), ("\u274c", "missing")):
         match = re.search(rf"^\| {mark}[^|]*\| (\d+) \|", text, re.MULTILINE)
-        if match:
-            numbers[key] = int(match.group(1))
-    return numbers if len(numbers) == 3 else None
+        numbers[key] = int(match.group(1)) if match else None
+    return numbers
 
 
 # ---------------------------------------------------------------------------
@@ -283,8 +288,15 @@ def main(argv: list[str]) -> int:
             failed = True
 
     declared = declared_totals()
-    if declared:
-        print(f"§15 声明: ok={declared['ok']}  partial={declared['partial']}  missing={declared['missing']}")
+    absent = sorted(key for key, value in declared.items() if value is None)
+    if absent:
+        # §15 的三行必须齐全。少一行不是「没声明」，是「这张表坏了」——
+        # 直接判失败，别让它安静地跳过比对。
+        print(f"§15 声明缺失：{', '.join(absent)}（✅ / 🟡 / ❌ 三行必须都有）")
+        if "--strict" in argv:
+            failed = True
+    else:
+        print("§15 声明: " + "  ".join(f"{key}={value}" for key, value in declared.items() if value is not None))
         mismatch = {key: (declared[key], total[key]) for key in total if declared[key] != total[key]}
         if mismatch:
             print(f"不一致（声明 vs 实际）: {mismatch}")

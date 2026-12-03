@@ -21,6 +21,7 @@
     "@dicebear/styles": "^11.1.0",
     "@monaco-editor/react": "4.7.0",
     "@tauri-apps/api": "^2.13.0",
+    "@xyflow/react": "13.0.3",
     "lucide-react": "1.86.0",
     "monaco-editor": "0.55.1",
     "react": "19.3.1",

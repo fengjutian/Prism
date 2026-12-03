@@ -1,0 +1,213 @@
+/*
+ * 工作流画布的样式。
+ *
+ * **只跟项目的 CSS 变量走，不写死颜色。** 项目有浅色 / 深色两套主题
+ * （`style.css` 里的 `:root` 与 `:root[data-theme="dark"]`），
+ * 画布是自己带一批 DOM 进来的（React Flow 的节点、边、控件都是它的默认样式），
+ * 不覆写就会在深色主题下变成一块白板。
+ */
+
+.wf-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wf-canvas {
+  position: relative;
+  height: clamp(420px, 60vh, 720px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+/* React Flow 自带样式与项目主题的调和 ---------------------------------- */
+
+.wf-canvas .react-flow__renderer,
+.wf-canvas .react-flow__background {
+  background: var(--surface);
+}
+
+.wf-canvas .react-flow__edge-path {
+  stroke: var(--muted);
+  stroke-width: 1.6;
+}
+
+.wf-canvas .react-flow__edge-text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.wf-canvas .react-flow__edge-textbg {
+  fill: var(--surface);
+}
+
+.wf-canvas .react-flow__controls-button {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  fill: var(--ink);
+}
+
+.wf-canvas .react-flow__controls-button:hover {
+  background: var(--subtle);
+}
+
+.wf-canvas .react-flow__controls-button svg {
+  fill: var(--ink);
+}
+
+.wf-canvas .react-flow__minimap {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.wf-canvas .react-flow__minimap-mask {
+  fill: color-mix(in srgb, var(--muted) 20%, transparent);
+}
+
+.wf-canvas .react-flow__attribution {
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.wf-canvas .react-flow__node {
+  cursor: grab;
+}
+
+.wf-canvas .react-flow__node.selected {
+  box-shadow: none;
+}
+
+/* 节点卡片 -------------------------------------------------------------- */
+
+.wf-node {
+  min-width: 168px;
+  max-width: 240px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.wf-node.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.wf-node-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.wf-node-kind {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.wf-node-agent .wf-node-kind { background: var(--accent-soft); color: var(--accent); }
+.wf-node-branch .wf-node-kind { background: var(--notice-surface); color: var(--notice-ink); }
+.wf-node-approval .wf-node-kind { background: var(--error-surface); color: var(--error-ink); }
+
+.wf-node-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+/* 端口：分支有两个（是 / 否），其它节点只有一个 --------------------------- */
+
+.wf-handle {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--surface);
+  background: var(--muted);
+}
+
+.wf-handle:hover { background: var(--accent); }
+
+.wf-handle-true { background: var(--accent); }
+.wf-handle-false { background: var(--danger); }
+
+.wf-handle-label {
+  position: absolute;
+  top: -7px;
+  left: 11px;
+  font-size: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* 画布上的浮动面板 ------------------------------------------------------ */
+
+.wf-canvas-panel {
+  margin: 10px;
+  min-width: 210px;
+}
+
+.wf-canvas-panel-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wf-kind-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wf-canvas-actions {
+  margin: 10px;
+}
+
+.wf-canvas-issues {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 70%;
+}
+
+/* 节点配置面板 ---------------------------------------------------------- */
+
+.wf-inspector {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  width: 292px;
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 900px) {
+  .wf-inspector {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 10px;
+  }
+
+  .wf-canvas {
+    height: 60vh;
+  }
+}
