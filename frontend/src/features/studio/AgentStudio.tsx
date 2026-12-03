@@ -869,7 +869,7 @@ export function AgentStudio() {
               {t("最多 20 个，运行时逐个追加到系统提示词后面；缺失或停用的技能会被跳过。")}
             </small>}>
             {skills.length
-              ? <div className="ui-checkbox-group">
+              ? <div className="ui-checkbox-group studio-skill-options">
                 {skills.map((skill)=><Checkbox key={skill.name}
                   checked={draft.skill_names.includes(skill.name)}
                   disabled={!canWrite}

@@ -2,6 +2,7 @@ import {create} from "zustand";
 import {api} from "../api";
 import type {Agent} from "../types";
 import {useUi} from "./ui";
+import {DEFAULT_SYSTEM_PROMPT} from "../shared/defaultPrompt";
 
 interface WorkspaceState {
   agents: Agent[];
@@ -56,7 +57,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       const created = await api.createAgent({
         name,
         description: "AI assistant",
-        system_prompt: "You are a helpful assistant. Answer in Chinese unless asked otherwise.",
+        system_prompt: DEFAULT_SYSTEM_PROMPT,
       });
       set((state) => ({agents: [...state.agents, created], activeAgentId: created.id}));
       return created;

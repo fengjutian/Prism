@@ -9,6 +9,7 @@ import json
 import math
 
 from app.core.config import settings
+from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
 from app.services import agent_runtime as agent_runtime_module
 from app.services.context import (
     ChatMessage,
@@ -275,8 +276,8 @@ def test_run_started_event_carries_context_breakdown(
 
     assert context["budget_chars"] == settings.context_max_chars
     assert context["system_chars"] > 0
-    # 默认 system_prompt 就是这句
-    assert context["agent_prompt_chars"] == len("You are a helpful assistant.")
+    # 默认 system_prompt 就是这段内置文本
+    assert context["agent_prompt_chars"] == len(DEFAULT_SYSTEM_PROMPT)
     assert context["kept_messages"] >= 2
     assert context["over_budget"] is False
     assert context["request_chars"] == context["used_chars"] + context["tool_spec_chars"]

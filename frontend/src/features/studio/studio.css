@@ -219,6 +219,25 @@
   scrollbar-color: color-mix(in srgb, var(--muted) 70%, transparent) transparent;
 }
 
+.studio-form {
+  container-type: inline-size;
+}
+
+@container (min-width: 480px) {
+  .studio-form .studio-skill-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+}
+
+.studio-skill-options .ui-checkbox {
+  overflow-wrap: anywhere;
+}
+
+.studio-skill-options input {
+  flex: none;
+}
+
 @supports not (scrollbar-width: thin) {
   .studio-form::-webkit-scrollbar { width: 8px; height: 8px; }
   .studio-form::-webkit-scrollbar-button { display: none; }

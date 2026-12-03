@@ -4,6 +4,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
+from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
 
 
 def test_create_agent_fills_default_model_and_prompt(client):
@@ -12,7 +13,7 @@ def test_create_agent_fills_default_model_and_prompt(client):
 
     body = response.json()
     assert body["model"] == settings.model_name
-    assert body["system_prompt"] == "You are a helpful assistant."
+    assert body["system_prompt"] == DEFAULT_SYSTEM_PROMPT
     assert body["description"] is None
     assert body["id"]
 
