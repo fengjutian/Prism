@@ -1,13 +1,14 @@
 import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
 import {useCallback,useEffect,useState} from "react";
-import {Alert, Button, Descriptions, Space, Table, Tag, Typography, Upload} from "../../shared/ui/kit";
+import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
-import {HardDriveDownload, RefreshCw, Upload as UploadIcon} from "lucide-react";
+import {Download, HardDriveDownload, RefreshCw, Upload as UploadIcon} from "lucide-react";
 import {backupApi,type BackupImportResult} from "../../api";
 import type {BackupRun,BackupSchedule} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
+import "./backup.css";
 
 const labels:Readonly<Record<string,string>>={
   agents:"Agent",
@@ -165,16 +166,10 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
     skipped:result?.skipped[category]??0,
   }));
 
-  return <section className="backup-panel" aria-label={t("备份与恢复")} aria-busy={operation!==null}>
-    <Typography.Paragraph type="secondary">
-      {t("备份当前租户的配置与内容。API Key、运行记录和审计日志不包含在备份中。")}
-    </Typography.Paragraph>
-    <Button onClick={()=>void download()} loading={operation==="download"} disabled={operation!==null}>
-      {t(operation==="download"?"正在生成备份…":"下载 JSON 备份")}
-    </Button>
-
-    <div className="backup-snapshot">
-      <Typography.Title level={5} style={{marginTop:18}}>{t("落盘备份")}</Typography.Title>
+  const snapshotCard=<Card size="small" title={t("落盘备份")}
+    extra={<Button type="primary" icon={<HardDriveDownload size={16}/>}
+      loading={operation==="snapshot"} disabled={operation!==null}
+      onClick={()=>void snapshot()}>{t("立即备份到存储")}</Button>}>
       <Typography.Paragraph type="secondary">
         {t("把备份写到服务端的存储后端（本地目录或远端 WebDAV），用于机器留存。")}
       </Typography.Paragraph>
@@ -198,26 +193,18 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
             {schedule.remote&&<Tag color="processing">{t("远端")}</Tag>}
           </Space>},
       ]}/>}
-      {schedule&&!schedule.enabled&&<Alert type="info" showIcon style={{marginTop:8}}
-        message={t("自动备份未启用。")}
-        description={t("在服务端 .env 里设置 BACKUP_SCHEDULE_ENABLED=true 后重启即可，排期由 BACKUP_SCHEDULE_CRON 控制。")}/>}
+      {schedule&&!schedule.enabled&&<details className="backup-schedule-help">
+        <summary>{t("自动备份未启用。")}</summary>
+        <p>{t("在服务端 .env 里设置 BACKUP_SCHEDULE_ENABLED=true 后重启即可，排期由 BACKUP_SCHEDULE_CRON 控制。")}</p>
+      </details>}
+    </Card>;
 
-      <Space wrap style={{marginTop:12}}>
-        <Button type="primary" icon={<HardDriveDownload size={16}/>}
-          loading={operation==="snapshot"} disabled={operation!==null}
-          onClick={()=>void snapshot()}>
-          {t("立即备份到存储")}
-        </Button>
-        <Button icon={<RefreshCw size={16}/>} disabled={operation!==null||runsLoading}
-          onClick={()=>void reloadRuns()}>{t("刷新记录")}</Button>
-      </Space>
-
-      <Typography.Title level={5} style={{marginTop:18}}>
-        {t("执行记录")}{runCount>0?` · ${number.format(runCount)}`:""}
-      </Typography.Title>
+  const historyCard=<Card size="small" title={`${t("执行记录")} · ${number.format(runCount)}`}
+    extra={<Button icon={<RefreshCw size={16}/>} disabled={operation!==null||runsLoading}
+      onClick={()=>void reloadRuns()}>{t("刷新记录")}</Button>}>
       <Table<BackupRun> rowKey="id" size="small" columns={runColumns} dataSource={runs}
         loading={runsLoading} pagination={false} scroll={{x:640}}
-        locale={{emptyText:t("还没有备份记录。")}}/>
+        locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有备份记录。")}/>}}/>
 
       {files.length>0&&<ShadCollapsible className="backup-files">
         <ShadCollapsibleTrigger>{t("存储中的备份文件")} · {number.format(files.length)}</ShadCollapsibleTrigger>
@@ -225,10 +212,21 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
           <ul>{files.map((key)=><li key={key}><Typography.Text code>{key}</Typography.Text></li>)}</ul>
         </ShadCollapsibleContent>
       </ShadCollapsible>}
-    </div>
+    </Card>;
 
-    <div className="backup-restore">
-      <label className="muted" htmlFor="backup-file">{t("选择 JSON 备份文件")}</label>
+  return <section className="backup-panel" aria-label={t("备份与恢复")} aria-busy={operation!==null}>
+    <div className="backup-transfer-grid">
+      <Card size="small" title={t("下载 JSON 备份")}>
+        <Typography.Paragraph type="secondary">
+          {t("备份当前租户的配置与内容。API Key、运行记录和审计日志不包含在备份中。")}
+        </Typography.Paragraph>
+        <Button icon={<Download size={16}/>} onClick={()=>void download()}
+          loading={operation==="download"} disabled={operation!==null}>
+          {t(operation==="download"?"正在生成备份…":"下载 JSON 备份")}
+        </Button>
+      </Card>
+      <Card size="small" title={t("恢复备份")}>
+      <Typography.Paragraph type="secondary">{t("选择 JSON 备份文件")}</Typography.Paragraph>
       <Space wrap>
         <Upload {...uploadProps}>
           <Button icon={<UploadIcon size={16}/>} disabled={operation!==null}>{t("选择文件")}</Button>
@@ -239,9 +237,7 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
           {t(operation==="restore"?"正在导入…":"恢复备份")}
         </Button>
       </Space>
-    </div>
-
-    {confirming&&file&&<Alert type="warning" showIcon style={{marginTop:12}}
+    {confirming&&file&&<Alert className="backup-confirmation" type="warning" showIcon
       message={t("确认导入备份")}
       description={t("将「{0}」合并到租户「{1}」。同名技能与工具会跳过，导入的定时任务可能在之后执行。",
         file.name,tenantId)}
@@ -253,7 +249,11 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
     {result&&<div>
       <Alert type="success" showIcon style={{marginTop:12}} message={t("备份导入完成。")}/>
       {rows.length>0&&<Table rowKey="category" size="small" style={{marginTop:12}}
-        columns={columns} dataSource={rows} pagination={false}/>}
+        columns={columns} dataSource={rows} pagination={false} scroll={{x:320}}/>}
     </div>}
+      </Card>
+    </div>
+    {snapshotCard}
+    {historyCard}
   </section>;
 }

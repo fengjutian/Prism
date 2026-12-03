@@ -1,7 +1,16 @@
-.backup-panel { margin-top: 0; padding-top: 0; }
-.backup-panel h3 { margin-top: 0; }
-.backup-restore { display: grid; gap: 8px; margin-top: 14px; max-width: 420px; }
-.backup-restore button { justify-self: start; }
+.workspace-tabs > .ui-tabs-content:has(.backup-panel) {
+  overflow: auto;
+  background: var(--subtle);
+}
+.backup-panel, .backup-transfer-grid { display: grid; gap: 16px; }
+.backup-transfer-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.backup-panel .ui-card { min-width: 0; }
+.backup-panel .ui-card-head { flex-wrap: wrap; gap: 8px; }
+.backup-panel .ui-card-body { overflow-wrap: anywhere; }
+.backup-schedule-help { margin-top: 12px; color: var(--muted); }
+.backup-schedule-help summary { cursor: pointer; width: fit-content; }
+.backup-schedule-help p { margin: 6px 0 0; }
+.backup-files { margin-top: 12px; }
 .backup-confirmation {
   margin-top: 12px;
   padding: 4px 12px 12px;
