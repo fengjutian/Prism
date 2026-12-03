@@ -432,15 +432,15 @@
 /* Agent 模板弹窗的列表内容可能很长，必须由双栏各自收缩和滚动。 */
 .agent-template-picker .ui-modal-body{overflow-x:hidden}
 .agent-template-picker-content{align-items:stretch!important;min-width:0}
-.agent-template-picker-filters,.agent-template-picker-actions{
+.agent-template-picker-filters,.agent-picker-actions{
  display:grid;align-items:center;gap:10px;
 }
 .agent-template-picker-filters{grid-template-columns:minmax(0,160px) minmax(0,1fr)}
-.agent-template-picker-actions{
+.agent-picker-actions{
  grid-template-columns:minmax(0,1fr) auto;
  padding-top:12px;border-top:1px solid var(--line);
 }
-.agent-template-picker-actions .ui-button{min-width:76px}
+.agent-picker-actions .ui-button{min-width:76px}
 .agent-template-picker-grid{
  display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:12px;
  min-width:0;min-height:320px;

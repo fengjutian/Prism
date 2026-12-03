@@ -181,7 +181,7 @@ export function AgentTemplatePicker({open,onClose,onCreated,onError}:{
         </div>
       </div>
 
-      <div className="agent-template-picker-actions">
+      <div className="agent-picker-actions">
         <Input value={name} onChange={(event)=>setName(event.target.value)}
           placeholder={t("Agent 名称（默认用模板名）")} disabled={!selected}/>
         <Button type="primary" onClick={()=>void create()}

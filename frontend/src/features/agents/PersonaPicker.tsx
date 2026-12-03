@@ -103,12 +103,12 @@ export function PersonaPicker({open,onClose,onCreated,onError}:{
         </div>
       </div>
 
-      <Space.Compact style={{width:"100%"}}>
+      <div className="agent-picker-actions">
         <Input value={name} onChange={(event)=>setName(event.target.value)}
           placeholder={t("Agent 名称")} disabled={!selected}/>
         <Button type="primary" onClick={()=>void create()}
           loading={creating} disabled={!selected}>{t("创建")}</Button>
-      </Space.Compact>
+      </div>
     </Space>
   </Modal>;
 }
