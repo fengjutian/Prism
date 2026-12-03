@@ -262,48 +262,45 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       </div>}
     </section>
     <Drawer placement="right" width="min(720px, 100vw)" className="knowledge-documents-drawer"
-        open={Boolean(selected)} title={selected?.name} onClose={()=>setSelectedId("")}>
-        {selected ? <>
-          <Typography.Title level={5}>{t("导入文档")}</Typography.Title>
-          {canWrite
-            ? <div className="stack">
+        backdropClassName="knowledge-drawer-backdrop"
+        open={Boolean(selected)} title={selected&&<span className="knowledge-drawer-title">
+          <span className="knowledge-card-icon"><Database size={17} aria-hidden="true"/></span>
+          {selected.name}
+        </span>} onClose={()=>setSelectedId("")}>
+        {selected&&<div className="knowledge-drawer-content" key={selected.id}>
+          <section className="knowledge-drawer-section">
+            <div className="knowledge-drawer-toolbar">
+              <h2>{t("文档")}</h2>
+              {canWrite&&<Upload {...uploadProps}>
+                <Button type="primary" size="small" icon={<UploadIcon size={15}/>}
+                  loading={busy}>{t("上传文件")}</Button>
+              </Upload>}
+            </div>
+            {canWrite&&<details className="knowledge-import">
+              <summary>{t("粘贴文本导入")}</summary>
+              <div className="stack">
               <Input value={documentName} onChange={(event)=>setDocumentName(event.target.value)}
                 placeholder={t("文档名称")}/>
-              <Input.TextArea rows={6} value={documentContent}
+              <Input.TextArea rows={4} value={documentContent}
                 onChange={(event)=>setDocumentContent(event.target.value)}
                 placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")}/>
-              <Button type="primary" disabled={busy||!documentName.trim()||!documentContent.trim()}
+              <Button type="primary" className="knowledge-import-submit" disabled={busy||!documentName.trim()||!documentContent.trim()}
                 onClick={()=>void addDocument()}>{t("导入文档")}</Button>
-            </div>
-            : <Typography.Text type="secondary">{t("当前角色只读，导入文档需要 developer。")}</Typography.Text>}
-
-          {canWrite&&<div className="upload-row">
-            <Upload {...uploadProps}>
-              <Button icon={<UploadIcon size={16}/>} loading={busy}>{t("上传文件")}</Button>
-            </Upload>
-            <small className="muted">
-              {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / 图片，单文件上限 5 MB")}
-            </small>
-            <small className="muted">
-              {t("文件上传后由服务端后台解析并索引，完成前状态显示「索引中」；扫描件需要服务端配置 OCR 引擎。")}
-            </small>
-          </div>}
-
-          <Typography.Title level={5} style={{marginTop:18}}>{t("文档")}</Typography.Title>
+              </div>
+            </details>}
           <Table<KnowledgeDocument> rowKey="id" size="small" columns={columns}
             dataSource={shownDocuments} loading={loading} pagination={false} scroll={{x:480}}
             rowClassName={(item)=>focusedHere?.document.id===item.id?"search-match":""}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该知识库还没有文档。")}/>}}/>
-
-          <Typography.Title level={5} style={{marginTop:18}}>{t("检索")}</Typography.Title>
+            {canWrite&&<small className="muted">{t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / 图片，单文件上限 5 MB")}</small>}
+          </section>
+          <section className="knowledge-drawer-section">
+          <h2>{t("测试检索")}</h2>
           <Input.Search value={query} allowClear
             placeholder={t("例如 预算超支怎么办")}
             enterButton={t("搜索")} loading={busy}
             onChange={(event)=>setQuery(event.target.value)}
             onSearch={()=>void runSearch()}/>
-          <Typography.Paragraph type="secondary" style={{marginTop:8}}>
-            {t("默认按词面覆盖率排序（服务端可切余弦）；命中要求至少共享一个词面特征，同义改写不一定命中。")}
-          </Typography.Paragraph>
 
           {hits.length>0&&<List size="small" className="knowledge-hits" dataSource={hits}
             header={<Typography.Text strong>{t("命中")}</Typography.Text>}
@@ -317,7 +314,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               </div>
             </List.Item>}/>}
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
-        </> : null}
+          </section>
+        </div>}
     </Drawer>
     {canWrite&&<Dialog open={createOpen} title={t(editingBase?"编辑知识库":"新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>

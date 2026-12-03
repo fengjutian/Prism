@@ -762,4 +762,8 @@ export const english = new Map<string,string>([
   ["保存","Save"],
   ["取值范围：{0} – {1}","Range: {0} – {1}"],
   ["这个键被环境变量钉死了，界面改不动。","This key is pinned by an environment variable; the UI cannot override it."],
-  ["上次修改：{0}","Last changed: {0}"],]);
+  ["上次修改：{0}","Last changed: {0}"],
+  ["对话历史","Conversation history"],
+  ["结构开销","Structure overhead"],
+  ["token（估算）","tokens (estimated)"],
+  ["token 占用（估算）","Token usage (estimated)"],]);
