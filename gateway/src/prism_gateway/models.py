@@ -97,22 +97,22 @@ class MessageEvent:
     - `completed` 正常结束
     - `error`    失败的**终止**事件
 
-    字段叫 `kind` 而不是 `type`，叫 `error_message` 而不是 `error`：
-    后者会和下面的 `error()` 构造器同名，在 dataclass 里会把默认值
-    换成 classmethod，踩过一次就不想再踩。
+    字段叫 `kind` / `content` / `error_message`，而不是 `type` / `text` / `error`：
+    后三个都会和下面的构造器同名，在 dataclass 里会把默认值
+    换成 classmethod，踩过两次就不想再踩第三次。
     """
 
     kind: EventType
-    text: str = ""
+    content: str = ""
     error_message: str = ""
 
     @classmethod
     def delta(cls, text: str) -> MessageEvent:
-        return cls("delta", text=text)
+        return cls("delta", content=text)
 
     @classmethod
     def text(cls, text: str) -> MessageEvent:
-        return cls("message", text=text)
+        return cls("message", content=text)
 
     @classmethod
     def completed(cls) -> MessageEvent:

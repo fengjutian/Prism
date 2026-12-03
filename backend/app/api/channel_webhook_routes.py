@@ -30,7 +30,12 @@ def verify_channel_url(
     db: Session = Depends(get_db),
 ):
     """按平台要求返回明文 echostr；签名不对返回 403。"""
-    challenge = verify_channel(db, channel_id, query=request.query_params)
+    challenge = verify_channel(
+        db,
+        channel_id,
+        query=request.query_params,
+        headers=request.headers,
+    )
     return PlainTextResponse(challenge.body, media_type=challenge.media_type)
 
 
@@ -49,7 +54,7 @@ async def receive_channel_message(
     body = await request.body()
     if len(body) > MAX_CALLBACK_BYTES:
         return PlainTextResponse("payload too large", status_code=413)
-    response = await ingest_webhook(
+    ack = await ingest_webhook(
         db,
         channel_id,
         headers=request.headers,
@@ -57,4 +62,4 @@ async def receive_channel_message(
         body=body,
         background_tasks=background_tasks,
     )
-    return response
+    return PlainTextResponse(ack.body, status_code=ack.status_code, media_type=ack.media_type)

@@ -38,8 +38,11 @@ pytest.log
 backend/.build/
 # sidecar 编译产物：Tauri externalBin 用的 exe（40+ MB），由 build_sidecar.py 生成
 frontend/src-tauri/binaries/
-# 一次性改文档/测试用的临时脚本（会被自动提交卷进去，用完即删）
-.tmp-*.py
+# 一次性产物（探针脚本 / 临时 PowerShell / 截图 / 浏览器 profile / 评测脚本）：
+# **一律不入库**。这条规则用前缀 `.tmp-` 兜住所有形态——
+# 之前只写了 `.tmp-*.py`，结果 `.tmp-cdp-*.ps1`、`.tmp-shots/`、
+# `.tmp-edge-profile-*/` 都被自动提交卷进了版本库（上千个浏览器 profile 文件）。
+.tmp-*
 
 Octop/
 backend/.local/
@@ -51,8 +54,3 @@ website/.astro/
 
 # TLS 证书（docker-compose.tls.yml 用）：私钥绝不入库
 certs/
-
-
-.tmp-edge-profile-runs/*
-.tmp-edge-profile-eval/*
-.tmp-edge-profile-measure/*

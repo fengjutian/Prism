@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224" viewBox="0 0 224 224" role="img" aria-labelledby="title">
+  <title id="title">Prism 三棱镜图标</title>
+  <rect width="224" height="224" rx="44" fill="#cbf3de"/>
+  <g transform="translate(-2 26)">
+    <path d="M49 128 89 43a4 4 0 0 1 7 0l40 85Z" fill="#191b24" stroke="#191b24" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m35 64 38 15 43 14" fill="none" stroke="#191b24" stroke-width="9" stroke-linecap="round"/>
+    <path d="m35 64 38 15 43 14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <path d="m116 93 78-33v14l-78 19Z" fill="#f38d52"/>
+    <path d="m116 93 78-19v14l-78 5Z" fill="#eac04a"/>
+    <path d="m116 93 78-5v14l-78-9Z" fill="#16805f"/>
+    <path d="m116 93 78 9v14l-78-23Z" fill="#479dd5"/>
+    <path d="m116 93 78 23v14l-78-37Z" fill="#8564d4"/>
+  </g>
+</svg>

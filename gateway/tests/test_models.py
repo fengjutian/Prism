@@ -37,7 +37,7 @@ def test_message_events_have_stable_constructors():
     assert failed.kind == "error"
     # 字段名必须与 `error()` 构造器错开，否则 dataclass 会把方法当默认值。
     assert failed.error_message == "boom"
-    assert failed.text == ""
+    assert failed.content == ""
 
 
 def test_inbound_message_is_immutable_and_exposes_alias():

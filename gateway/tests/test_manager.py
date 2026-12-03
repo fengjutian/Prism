@@ -41,6 +41,9 @@ class FakeChannel(BaseChannel):
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:
         self.sent.append(content.text)
 
+    async def push(self, external_user_id: str, content: OutboundContent) -> None:
+        self.sent.append(content.text)
+
     async def stop(self) -> None:
         self.stopped = True
 

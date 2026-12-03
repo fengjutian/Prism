@@ -5,15 +5,26 @@
 
 为什么先写 `channel_events` 再处理：平台重试不需要我们「猜」是不是重复，
 唯一约束会直接拒绝第二条；这是幂等，而不是尽力而为。
+
+调度（并发闸门 / 超时 / 聚合 / 切分）在 `prism_gateway` 里，这里只做
+属于宿主的部分：租户、去重、审计、会话、跑 Agent。
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import Any
-
 from fastapi import BackgroundTasks
+from prism_gateway import (
+    Admission,
+    BusyError,
+    DeliveryError,
+    GatewayError,
+    GatewayResponse,
+    InboundMessage,
+    MessageEvent,
+    VerificationChallenge,
+)
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,14 +36,8 @@ from app.db.session import SessionLocal
 from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Channel, ChannelEvent, now_utc
 from app.services.audit import AuditService
-from app.services.channels import config as config_service
-from app.services.channels.adapters import get_adapter
+from app.services.channels import runtime
 from app.services.channels.core import handle_inbound, session_channel_name
-from app.services.channels.types import (
-    ChannelDeliveryError,
-    InboundEvent,
-    VerificationChallenge,
-)
 from app.services.rate_limit import hit_limit
 
 logger = logging.getLogger(__name__)
@@ -65,19 +70,17 @@ def verify_channel(
     channel_id: str,
     *,
     query: Mapping[str, str],
+    headers: Mapping[str, str] | None = None,
 ) -> VerificationChallenge:
     channel = load_public_channel(db, channel_id)
     _enabled_or_404(channel)
     token = set_tenant(channel.tenant_id)
     try:
-        adapter = get_adapter(channel.kind)
-        config = config_service.decrypt(
-            channel.tenant_id,
-            channel.id,
-            channel.config_json,
-            secret_fields=adapter.secret_fields,
-        )
-        challenge = adapter.verify(config, query=query)
+        impl = runtime.channel_from_row(channel)
+        try:
+            challenge = impl.verify(query=query, headers=headers or {})
+        except GatewayError as exc:
+            raise runtime.to_app_error(exc) from exc
     finally:
         reset_tenant(token)
     if challenge is None:
@@ -109,28 +112,39 @@ async def ingest_webhook(
     query: Mapping[str, str],
     body: bytes,
     background_tasks: BackgroundTasks,
-) -> object:
-    """返回平台适配器的即时应答；消息处理交给 BackgroundTasks。"""
+) -> GatewayResponse:
+    """返回平台适配器的即时应答；消息处理交给后台任务。"""
     channel = load_public_channel(db, channel_id)
     _enabled_or_404(channel)
     token = set_tenant(channel.tenant_id)
+    admission = None
     try:
-        adapter = get_adapter(channel.kind)
-        config = config_service.decrypt(
-            channel.tenant_id,
-            channel.id,
-            channel.config_json,
-            secret_fields=adapter.secret_fields,
-        )
-        event = adapter.parse(config, headers=headers, query=query, body=body)
-        if event is None:
-            return adapter.ack()
+        impl = runtime.channel_from_row(channel)
+        try:
+            message = impl.parse_inbound(headers=headers, query=query, body=body)
+        except GatewayError as exc:
+            raise runtime.to_app_error(exc) from exc
+        if message is None:
+            return impl.ack()
 
         await _enforce_channel_rate_limit(channel.id)
 
+        manager = runtime.get_manager()
+        manager.attach(impl)
+        try:
+            admission = manager.admission(channel.id)
+        except BusyError as exc:
+            # 队列/在飞满了就把背压显式回给平台：它比我们先知道要重试。
+            raise AppError(
+                ErrorCode.RATE_LIMITED,
+                "渠道消息处理已满，请稍后重试",
+                status_code=503,
+                headers={"Retry-After": "1"},
+            ) from exc
+
         record = ChannelEvent(
             channel_id=channel.id,
-            event_id=event.event_id[:_MAX_EVENT_ID],
+            event_id=message.event_id[:_MAX_EVENT_ID],
             status="received",
         )
         db.add(record)
@@ -139,10 +153,17 @@ async def ingest_webhook(
         except IntegrityError:
             # 平台重试：已经收过同一条消息，直接回成功，不再跑一次 Agent。
             db.rollback()
-            return adapter.ack()
+            admission.release()
+            return impl.ack()
 
-        background_tasks.add_task(process_channel_event, channel.tenant_id, channel.id, event)
-        return adapter.ack()
+        background_tasks.add_task(
+            process_channel_event,
+            channel.tenant_id,
+            channel.id,
+            message,
+            admission,
+        )
+        return impl.ack()
     finally:
         reset_tenant(token)
 
@@ -151,7 +172,7 @@ def _safe_error(exc: BaseException) -> str:
     """只保留可安全落库的摘要：不带 URL、不带响应原文、不带消息正文。"""
     if isinstance(exc, AppError):
         return f"{exc.code}: {exc.message}"[:_ERROR_MAX_CHARS]
-    if isinstance(exc, ChannelDeliveryError):
+    if isinstance(exc, DeliveryError):
         return f"delivery: {exc}"[:_ERROR_MAX_CHARS]
     return f"{type(exc).__name__}"[:_ERROR_MAX_CHARS]
 
@@ -210,108 +231,78 @@ def _mark_event(
 async def process_channel_event(
     tenant_id: str,
     channel_id: str,
-    event: InboundEvent,
+    message: InboundMessage,
+    admission: Admission,
 ) -> None:
-    """后台任务：跑 Agent 并用平台接口主动推送回复。"""
+    """后台任务：跑 Agent（走 manager 的超时与聚合）并用平台接口主动推送回复。"""
     token = set_tenant(tenant_id)
     try:
-        conversation_id = ""
-        run_id = ""
-        reply = ""
-        adapter = None
-        config: dict[str, Any] = {}
-
+        context: dict[str, str] = {}
         with SessionLocal() as db:
             channel = db.get(Channel, channel_id)
             if channel is None or not channel.enabled:
+                admission.release()
                 _mark_event(
                     tenant_id,
                     channel_id,
-                    event.event_id,
+                    message.event_id,
                     status="failed",
                     error="渠道已停用",
                     audit=True,
                 )
                 return
-            adapter = get_adapter(channel.kind)
-            config = config_service.decrypt(
-                channel.tenant_id,
-                channel.id,
-                channel.config_json,
-                secret_fields=adapter.secret_fields,
-            )
 
-            try:
-                conversation, run_id, reply = await handle_inbound(
-                    db,
-                    agent_id=channel.agent_id,
-                    text=event.text,
-                    external_user_id=event.external_user_id,
-                    channel=session_channel_name(channel.kind, channel.id),
-                    # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
-                    channel_id=channel.id,
-                )
+            runtime.attached_channel(channel)
+            manager = runtime.get_manager()
+
+            async def processor(inbound: InboundMessage):
+                try:
+                    conversation, run_id, reply = await handle_inbound(
+                        db,
+                        agent_id=channel.agent_id,
+                        text=inbound.text,
+                        external_user_id=inbound.external_user_id,
+                        channel=session_channel_name(channel.kind, channel.id),
+                        # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
+                        channel_id=channel.id,
+                    )
+                except Exception as exc:  # noqa: BLE001 - 后台任务不能把异常抛给服务器
+                    _log_run_failure(channel.id, exc)
+                    yield MessageEvent.error(_safe_error(exc))
+                    return
                 # 先取出 id：session 关闭后 ORM 对象可能已过期/分离。
-                conversation_id = conversation.id
-            except Exception as exc:  # noqa: BLE001 - 后台任务不能把异常抛给服务器
-                if isinstance(exc, AppError):
-                    logger.warning(
-                        "channel agent run failed",
-                        extra={
-                            "fields": {
-                                "channel_id": channel.id,
-                                "code": exc.code,
-                            }
-                        },
-                    )
-                else:
-                    logger.exception(
-                        "channel agent run crashed",
-                        extra={"fields": {"channel_id": channel.id}},
-                    )
-                _mark_event(
-                    tenant_id,
-                    channel_id,
-                    event.event_id,
-                    status="failed",
-                    error=_safe_error(exc),
-                    audit=True,
-                )
-                return
+                context["conversation_id"] = conversation.id
+                context["run_id"] = run_id
+                yield MessageEvent.text(reply)
+                yield MessageEvent.completed()
 
-        assert adapter is not None
-        try:
-            await adapter.send(config, event, reply)
-        except Exception as exc:  # noqa: BLE001
-            if isinstance(exc, ChannelDeliveryError):
-                logger.warning(
-                    "channel delivery failed",
-                    extra={
-                        "fields": {
-                            "channel_id": channel_id,
-                            "error_type": type(exc).__name__,
-                            "code": exc.code,
-                        }
-                    },
-                )
-            else:
-                logger.warning(
-                    "channel delivery crashed",
-                    extra={
-                        "fields": {
-                            "channel_id": channel_id,
-                            "error_type": type(exc).__name__,
-                        }
-                    },
-                )
+            result = await manager.run(admission, message, processor)
+
+        if not result.ok:
             _mark_event(
                 tenant_id,
                 channel_id,
-                event.event_id,
+                message.event_id,
+                status="failed",
+                error=result.error,
+                conversation_id=context.get("conversation_id"),
+                run_id=context.get("run_id"),
+                audit=True,
+            )
+            return
+
+        try:
+            await manager.deliver(message, result.reply)
+        except Exception as exc:  # noqa: BLE001 - 投递失败只影响事件状态
+            _log_delivery_failure(channel_id, exc)
+            _mark_event(
+                tenant_id,
+                channel_id,
+                message.event_id,
                 status="delivery_failed",
                 error=_safe_error(exc),
-                conversation_id=conversation_id or None,
-                run_id=run_id or None,
+                conversation_id=context.get("conversation_id"),
+                run_id=context.get("run_id"),
                 audit=True,
             )
             return
@@ -319,11 +310,43 @@ async def process_channel_event(
         _mark_event(
             tenant_id,
             channel_id,
-            event.event_id,
+            message.event_id,
             status="succeeded",
-            conversation_id=conversation_id or None,
-            run_id=run_id or None,
+            conversation_id=context.get("conversation_id"),
+            run_id=context.get("run_id"),
             audit=True,
         )
     finally:
         reset_tenant(token)
+
+
+def _log_run_failure(channel_id: str, exc: BaseException) -> None:
+    if isinstance(exc, AppError):
+        logger.warning(
+            "channel agent run failed",
+            extra={"fields": {"channel_id": channel_id, "code": exc.code}},
+        )
+    else:
+        logger.exception(
+            "channel agent run crashed",
+            extra={"fields": {"channel_id": channel_id}},
+        )
+
+
+def _log_delivery_failure(channel_id: str, exc: BaseException) -> None:
+    if isinstance(exc, DeliveryError):
+        logger.warning(
+            "channel delivery failed",
+            extra={
+                "fields": {
+                    "channel_id": channel_id,
+                    "error_type": type(exc).__name__,
+                    "code": exc.code,
+                }
+            },
+        )
+    else:
+        logger.warning(
+            "channel delivery crashed",
+            extra={"fields": {"channel_id": channel_id, "error_type": type(exc).__name__}},
+        )

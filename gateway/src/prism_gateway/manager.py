@@ -138,9 +138,9 @@ class ChannelManager:
                 agen = processor(message)
                 async for event in agen:
                     if event.kind == "delta":
-                        text += event.text
+                        text += event.content
                     elif event.kind == "message":
-                        text = event.text
+                        text = event.content
                     elif event.kind == "error":
                         error = event.error_message or "处理器报告失败"
                         break

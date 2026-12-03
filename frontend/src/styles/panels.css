@@ -276,7 +276,7 @@
 
 /* 运行记录：筛选栏 + 表格 + 分页 */
 /* 卡片按内容长高，不被行高拉伸——拉伸出来的行高在表格行数变化后会留下裁切，
-   分页条正好落在被裁掉的那一截里。 */.runs-page{align-items:start}
+   分页条正好落在被裁掉的那一截里。 */.runs-page{align-items:start;grid-auto-rows:max-content}
 .run-filters{
  display:grid;gap:10px;margin-bottom:12px;
  grid-template-columns:minmax(0,1fr) minmax(0,0.8fr) minmax(0,1.4fr);
