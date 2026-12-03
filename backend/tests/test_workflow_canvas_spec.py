@@ -5,12 +5,21 @@
 后端 `dsl.load()` 展开成边表再执行。如果两边对「糖怎么展开」「端口怎么算」
 的理解不一致，症状是**保存成功、运行结果不对**——最难查的那一类。
 
-这里的 spec 是前端 `frontend/src/features/workflows/workflowGraph.ts` 的
-`graphToSpec()` 的**真实产物**（由该模块的用例生成，见同目录 `.tmp-dump`），
-不是手写的——手写一份就等于让两边各自证明自己。
+## spec 从哪来
 
-同时锁住「糖展开后语义不变」：分支的 then / else 必须落到两个不同的端口，
-且分支节点的出边不能是裸的 `next`（后端 422 的典型原因）。
+**不是手写的，是前端生成的。** 文件
+`frontend/.tmp-canvas-spec.json` 由前端 `workflowGraph.ts` 的用例
+（`frontend/src/features/workflows/.tmp-dump.test.ts`）生成：
+
+```bash
+cd frontend && npx vitest run src/features/workflows/.tmp-dump.test.ts
+```
+
+手抄一份就等于让前后端各自证明自己：改了前端而忘了改后端，
+那条测试照样绿。所以这里读文件，不读常量。
+
+如果文件不存在（没跑生成步骤），测试**失败**而不是跳过——
+「没有证据」不能当成「没问题」。
 """
 
 from __future__ import annotations
@@ -18,49 +27,22 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from app.workflows import dsl
 
-# 前端画布转换层的真实产物。改动前端 workflowGraph.ts 后要重新生成。
-CANVAS_SPEC = {
-    "name": "画布往返一致性",
-    "nodes": [
-        {
-            "id": "draft",
-            "kind": "agent",
-            "agent": "writer",
-            "prompt": "写 {{input.topic}}",
-            "position": {"x": 10, "y": 20},
-            "next": "gate",
-        },
-        {
-            "id": "gate",
-            "kind": "branch",
-            "when": "{{draft.text}} != ''",
-            "position": {"x": 0, "y": 0},
-            "then": "yes",
-            "else": "no",
-        },
-        {
-            "id": "yes",
-            "kind": "noop",
-            "position": {"x": 0, "y": 0},
-            "next": "done",
-        },
-        {
-            "id": "no",
-            "kind": "noop",
-            "position": {"x": 0, "y": 0},
-            "next": "done",
-        },
-        {
-            "id": "done",
-            "kind": "approval",
-            "ask": "发布？",
-            "position": {"x": 0, "y": 0},
-        },
-    ],
-    "output": {"body": "{{draft.text}}"},
-}
+REPO = Path(__file__).resolve().parents[2]
+CANVAS_SPEC_PATH = REPO / "frontend" / ".tmp-canvas-spec.json"
+
+
+@pytest.fixture(scope="module")
+def canvas_spec() -> dict:
+    if not CANVAS_SPEC_PATH.is_file():
+        pytest.fail(
+            f"找不到前端生成的画布 spec：{CANVAS_SPEC_PATH}；"
+            "先跑 `cd frontend && npx vitest run src/features/workflows/.tmp-dump.test.ts`"
+        )
+    return json.loads(CANVAS_SPEC_PATH.read_text(encoding="utf-8"))
 
 
 def test_canvas_spec_is_accepted_by_the_backend():

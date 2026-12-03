@@ -54,6 +54,7 @@ export function OrganizationPanel({me,onError,onRestored}:{
   me:Me|null;onError:(err:unknown)=>void;onRestored:()=>void;
 }) {
   const {t,language}=usePreferences();
+  const navigate=useNavigate();
   const [tenant,setTenant]=useState<Tenant|null>(null);
   const [members,setMembers]=useState<Membership[]>([]);
   const [subject,setSubject]=useState("");
@@ -62,20 +63,38 @@ export function OrganizationPanel({me,onError,onRestored}:{
   const [newTenantName,setNewTenantName]=useState("");
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
+  /** 首屏取数失败：就地显示并提供重试，而不是只往全局提示条扔一句就没了。 */
+  const [loadError,setLoadError]=useState<{message:string;network:boolean}|null>(null);
   const [activeTab,setActiveTab]=useState("members");
 
   const canManage=me?.permissions.includes("write:members") ?? false;
 
   const reload=useCallback(async()=>{
+    setLoading(true);
     try {
       const [current,page]=await Promise.all([api.currentTenant(),api.memberships()]);
       setTenant(current);
       setMembers(page.items);
-    } catch(err) { onError(err); }
-    finally { setLoading(false); }
-  },[onError]);
+      setLoadError(null);
+    } catch(err) {
+      setLoadError({
+        message:err instanceof Error?err.message:String(err),
+        network:err instanceof ApiError&&err.status===0,
+      });
+    } finally { setLoading(false); }
+  },[]);
 
   useEffect(()=>{ void reload(); },[reload]);
+
+  // 后端可能比窗口晚起来：探测从离线回到在线时补一次取数。
+  // 没有这一步，一次「服务端还没响应」就会把页面永久留在空表上，只能切页刷新。
+  const serverStatus=useServerStatus().status;
+  const previousStatus=useRef(serverStatus);
+  useEffect(()=>{
+    const was=previousStatus.current;
+    previousStatus.current=serverStatus;
+    if(serverStatus==="online"&&was==="offline") void reload();
+  },[serverStatus,reload]);
 
   async function addMember() {
     if(!subject.trim()) return;
@@ -133,6 +152,18 @@ export function OrganizationPanel({me,onError,onRestored}:{
   ];
 
   return <div className="workspace-page">
+    {loadError&&<Alert type="error" showIcon
+      message={t("组织数据加载失败")}
+      description={<>
+        <div>{loadError.message}</div>
+        <small className="muted">{t("连接恢复后会自动重试，也可以立即重试。")}</small>
+      </>}
+      action={<Space size="small">
+        <Button size="small" loading={loading} onClick={()=>void reload()}>{t("重试")}</Button>
+        {loadError.network&&<Button size="small" type="text"
+          onClick={()=>navigate("/settings")}>{t("服务器设置")}</Button>}
+      </Space>}/>
+    }
     <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
       tabBarExtraContent={activeTab==="tenant"
         ? <Tag>{me?.role ?? "?"}</Tag>
@@ -151,7 +182,9 @@ export function OrganizationPanel({me,onError,onRestored}:{
             {key:"status",label:t("状态"),children:<Tag color={tenant.status==="active"?"success":"error"}>
               {tenant.status}</Tag>},
           ]}/>
-          : <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>}
+          : <Typography.Text type="secondary">
+            {loadError?t("数据未加载"):t("加载中…")}
+          </Typography.Text>}
 
         <Typography.Title level={5} style={{marginTop:18}}>{t("开通新租户")}</Typography.Title>
         {canManage
