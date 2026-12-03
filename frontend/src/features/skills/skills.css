@@ -67,3 +67,30 @@
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap; margin-block: 12px;
 }
+.online-skill-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.online-skill-link:hover,
+.online-skill-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.online-skills-panel .ctl-table th:last-child,
+.online-skills-panel .ctl-table td:last-child:not([colspan]) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.online-skill-install {
+  white-space: nowrap;
+  min-width: max-content;
+}
+
+.online-skill-install svg {
+  flex: none;
+}

@@ -65,12 +65,12 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
         <thead><tr>{["技能","描述","版本","操作"].map((label)=><th key={label} scope="col">{t(label)}</th>)}</tr></thead>
         <tbody>
           {!loading&&catalog?.skills.map((item)=><tr key={`${item.slug}:${item.version}`}>
-            <td><a href={`https://www.skillhub.cn/skills/${encodeURIComponent(item.slug)}`}
+            <td><a className="online-skill-link" href={`https://www.skillhub.cn/skills/${encodeURIComponent(item.slug)}`}
               target="_blank" rel="noreferrer">{item.name}</a></td>
             <td>{item.description || "—"}</td><td>{item.version || "—"}</td>
             <td>{packages.some((pkg)=>pkg.package_source===`hub:skillhub-cn:${item.slug}:${item.version}`)
               ? t("已安装")
-              : <Button disabled={!canManage||installing||!item.version}
+              : <Button className="online-skill-install" disabled={!canManage||installing||!item.version}
                   onClick={()=>{if(item.version) void install(item.slug,item.version);}}>
                   <Download size={16} aria-hidden="true"/>{t("安装")}
                 </Button>}</td>
