@@ -1,0 +1,15 @@
+.conversation-history { display: flex; flex-direction: column; gap: 12px; }
+.conversation-history-save { display: flex; gap: 8px; }
+.conversation-history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.conversation-history-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.conversation-history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.conversation-history-meta time { color: var(--muted); font-size: 12px; }
+.conversation-history-label { color: var(--muted); font-size: 12px; }

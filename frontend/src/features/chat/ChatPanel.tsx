@@ -1,18 +1,21 @@
 import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger, Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, ChevronLeft, ChevronRight, ShieldAlert, Sparkles, Wrench} from "lucide-react";
+import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles, Wrench} from "lucide-react";
 import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
+import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
 import {ToolResultView} from "./toolRenderers";
 import {SlashResultCard} from "./SlashResultCard";
+import {ConversationHistory} from "./ConversationHistory";
 import {loadSlashCatalog} from "./slashCommands";
 import "./slash-card.css";
+import "./conversation-history.css";
 import "./streamlog.css";
 import "./chat-workspace.css";
 
@@ -67,6 +70,7 @@ export function ChatPanel({
   const messagesLoading=useChat((state)=>state.messagesLoading);
   const messagesFailed=useChat((state)=>state.messagesFailed);
   const [sessionsCollapsed,setSessionsCollapsed]=useState(false);
+  const [historyOpen,setHistoryOpen]=useState(false);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
   const slashResults=useChat((state)=>state.slashResults);
@@ -128,6 +132,10 @@ export function ChatPanel({
             <div><b>{conversation.title}</b>
               <small>{activeAgent?.name} · {activeAgent?.model}</small></div>
             <div className="chat-actions">
+              <Button size="small" icon={<History size={15}/>}
+                onClick={()=>setHistoryOpen(true)} title={t("查看会话历史版本")}>
+                {t("历史")}
+              </Button>
               <Button size="small" onClick={forkCurrent} title={t("复制整个会话到新分支")}>
                 {t("分叉")}
               </Button>
@@ -177,6 +185,8 @@ export function ChatPanel({
             <span>{t("等待人工审批")}{approvalTool&&` · ${approvalTool}`}</span>
             <Link to="/approvals">{t("审批")}</Link>
           </div>}
+          <ConversationHistory conversationId={conversation.id} open={historyOpen}
+            onOpenChange={setHistoryOpen} onRestored={openConversation} onError={(error)=>useUi.getState().handle(error)}/>
           <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
             mode={mode} changeMode={changeMode}
             supportsImages={activeAgent?.supports_image_input===true}

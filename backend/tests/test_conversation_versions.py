@@ -73,15 +73,15 @@ def test_restore_creates_a_new_conversation_and_keeps_the_original(client, conve
     body = response.json()
     assert body["message_count"] == 2
     assert body["restored_from"] == conversation["id"]
-    assert body["conversation_id"] != conversation["id"]
-    assert "恢复" in body["title"]
+    assert body["conversation"]["id"] != conversation["id"]
+    assert "恢复" in body["conversation"]["title"]
 
     with SessionLocal() as db:
         original = db.get(Conversation, conversation["id"])
         assert original is not None
         # 原会话一条消息都没少
         assert len(db.query(Message).filter_by(conversation_id=original.id).all()) == 4
-        restored = db.get(Conversation, body["conversation_id"])
+        restored = db.get(Conversation, body["conversation"]["id"])
         assert restored is not None
         contents = [
             row.content

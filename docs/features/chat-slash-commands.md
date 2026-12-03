@@ -17,9 +17,13 @@ Escape 关闭候选列表。也可以输入完整命令后按发送。
 - `/compact` 立即压缩历史（会调一次模型，要求 `write:agents`）。
 
 普通文本、带斜杠的路径和未知命令继续走现有消息流程；命令名大小写不敏感，
-`/compact` 之后的参数会被忽略（暂无参数）。
+**可以带参数**（`/mode plan`；`/compact` 之后的参数会被忽略，暂无参数）。
+模式参数不合法就不切模式，并给出用法。
 
 结果卡片：`frontend/src/features/chat/SlashResultCard.tsx`，换会话时清空。
+
+命令在 Web 界面之外（webhook / IM 通道）只支持 `action="server"` 的命令：
+客户端命令在通道里回「只能在 Web 界面使用」，写命令（`/compact`）同理。
 
 前缀与命令文本识别移植自 Octop `3935f843` 的 `dashboard/src/pages/Chat/utils/slashText.ts`，候选菜单接入本项目的中英文与主题。
 

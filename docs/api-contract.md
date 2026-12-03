@@ -1296,3 +1296,33 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 默认关闭（`TOOL_CATALOG_ENABLED=false`）时端点返回 404。
 
 详见 [docs/features/tool-catalog.md](features/tool-catalog.md)。
+
+## 模型预设与能力
+
+- `GET /models/presets`：内置的提供商预设清单（单一事实源，前端不再硬编码）。
+  `read` 权限。响应
+  `[{ "id", "name", "base_url", "kind", "protocol", "auth_style", "models": [...], "capabilities": {...}, "reasoning": {...} }]`。
+  **不含任何凭据字段**。
+- `GET /models/providers`、`PUT /models/providers/{id}`：目录库里的供应商记录，
+  响应与请求都带 `capabilities`（能力标记：vision / embedding / rerank / adapter / mode / effort）。
+  **PUT 时省略 `capabilities` = 不改能力**（否则改一次供应商就把能力清空了）。
+
+目录库里的能力**优先于**环境变量 `MODEL_CAPABILITIES`；环境变量那条路径的行为不变。
+
+## 本地模型下载（Ollama）
+
+- `GET /model-downloads`：下载任务列表（可按 `kind` / `status` 过滤）。`read` 权限。
+- `POST /model-downloads`：排一个下载任务。`write:policy` 权限。
+  body `{ "model_name", "kind": "ollama" }`；返回 **202** 与任务记录。
+- `GET /model-downloads/{job_id}`：单个任务。`read` 权限。跨租户 404。
+- `POST /model-downloads/{job_id}/retry`：重试一个失败任务。`write:policy` 权限。
+  任务不是 `failed` 状态时返回 409；重试会递增 `attempts`。
+- `GET /model-downloads/ollama/models`：本机已装的模型清单。**平台超管**权限。
+- `DELETE /model-downloads/ollama/models?name=`：删一个已装模型。**平台超管**权限。返回 204。
+
+任务状态机：`pending → running → succeeded / failed`。
+任务持久化在库里——进程重启后没做完的还在，下一轮询接着做。
+
+默认关闭（`MODEL_DOWNLOAD_WORKER_ENABLED=false`）时端点返回 404。
+
+详见 [docs/features/ollama-model-management.md](features/ollama-model-management.md)。

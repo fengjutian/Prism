@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import KnowledgeBase, KnowledgeDocument
@@ -193,6 +194,8 @@ def test_switch_off_keeps_existing_search_behaviour(
     on_content = client.get("/api/v1/search", params=content_query).json()
 
     monkeypatch.setattr(artifact_index, "INDEX_ENABLED", False)
+    # 真正的开关是 `ARTIFACT_INDEX_ENABLED`（运维可改）；模块常量只是兜底默认值。
+    monkeypatch.setattr(settings, "artifact_index_enabled", False)
     off_metadata = client.get("/api/v1/search", params=metadata_query).json()
     off_content = client.get("/api/v1/search", params=content_query).json()
 
@@ -212,6 +215,8 @@ def test_switch_off_stops_building_index(client, db_session, tmp_path, monkeypat
     before = len(db_session.scalars(select(KnowledgeDocument)).all())
 
     monkeypatch.setattr(artifact_index, "INDEX_ENABLED", False)
+    # 真正的开关是 `ARTIFACT_INDEX_ENABLED`（运维可改）；模块常量只是兜底默认值。
+    monkeypatch.setattr(settings, "artifact_index_enabled", False)
     _persist(db_session, tmp_path, "exports/second.txt", "采购上限十万元".encode("utf-8"))
 
     assert len(db_session.scalars(select(KnowledgeDocument)).all()) == before

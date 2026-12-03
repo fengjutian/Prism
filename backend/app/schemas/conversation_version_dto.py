@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from pydantic import BaseModel, Field
 
-from app.schemas.dto import UtcDatetime
+from app.schemas.dto import ConversationRead, UtcDatetime
 
 
 class ConversationVersionRead(BaseModel):
@@ -38,8 +36,8 @@ class ConversationVersionCreate(BaseModel):
 
 
 class ConversationVersionRestoreResult(BaseModel):
-    conversation_id: str
-    title: str
+    # 新会话的完整形状：前端拿它直接切过去，不必再查一次列表。
+    conversation: ConversationRead
     message_count: int
     version: int
     restored_from: str

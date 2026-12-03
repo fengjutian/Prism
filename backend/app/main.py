@@ -38,6 +38,7 @@ from app.api.mcp_routes import router as mcp_router
 from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.model_routes import router as model_router
+from app.api.model_download_routes import router as model_download_router
 from app.api.persona_routes import router as persona_router
 from app.api.plugin_market_routes import router as plugin_market_router
 from app.api.plugin_market_upload import router as plugin_market_upload_router
@@ -75,6 +76,7 @@ from app.services.backup_scheduler import scheduler_loop as backup_scheduler_loo
 from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
+from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.mcp_pool import get_mcp_pool
 from app.services.password_auth import PasswordAuthService
 from app.services.quota import reclaim_loop
@@ -197,6 +199,12 @@ async def lifespan(app: FastAPI):
     if settings.backup_schedule_enabled:
         backup_task = asyncio.create_task(backup_scheduler_loop())
 
+    # 本地模型下载任务（Ollama / ONNX）的轮询 worker。
+    # 默认关闭——它会**主动往外部拉模型**，不该在没配置时隐式发生。
+    model_download_task: asyncio.Task | None = None
+    if settings.model_download_worker_enabled:
+        model_download_task = asyncio.create_task(model_download_worker_loop())
+
     yield
 
     if scheduler_task is not None:
@@ -238,6 +246,11 @@ async def lifespan(app: FastAPI):
         backup_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await backup_task
+
+    if model_download_task is not None:
+        model_download_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await model_download_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()
@@ -346,6 +359,7 @@ app.include_router(gateway_router)
 app.include_router(git_router)
 app.include_router(search_router)
 app.include_router(model_router)
+app.include_router(model_download_router)
 app.include_router(backup_router)
 app.include_router(channel_admin_router)
 app.include_router(channel_webhook_router)

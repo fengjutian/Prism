@@ -636,3 +636,23 @@ export interface SlashExecuteResult {
   command:string; title:string; content:string;
   data:Record<string,unknown>|null;
 }
+/** 会话历史的一版快照（列表项不带正文）。 */
+export interface ConversationVersion {
+  id:string; conversation_id:string; version:number; message_count:number;
+  source:"auto"|"manual"|"fork"|string;
+  label:string|null; run_id:string|null; created_by:string|null; created_at:string;
+}
+
+/** 快照正文：恢复时按这份消息列表复制。 */
+export interface ConversationVersionMessage {
+  role:string; content:string; created_at:string|null;
+}
+
+export interface ConversationVersionDetail extends ConversationVersion {
+  snapshot:ConversationVersionMessage[];
+  summary:string|null; summary_message_count:number;
+}
+
+export interface ConversationRestoreResult {
+  conversation:Conversation; message_count:number; version:number; restored_from:string;
+}

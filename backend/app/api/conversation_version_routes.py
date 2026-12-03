@@ -20,7 +20,7 @@ from app.schemas.conversation_version_dto import (
     ConversationVersionRestoreResult,
     version_read,
 )
-from app.schemas.dto import ErrorEnvelope
+from app.schemas.dto import ConversationRead, ErrorEnvelope
 from app.services import conversation_history
 from app.services.audit import AuditService
 
@@ -147,8 +147,7 @@ def restore_conversation_version(
     )
     db.commit()
     return ConversationVersionRestoreResult(
-        conversation_id=restored.id,
-        title=restored.title,
+        conversation=ConversationRead.model_validate(restored),
         message_count=count,
         version=version,
         restored_from=conversation_id,

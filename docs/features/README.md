@@ -31,6 +31,7 @@
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | 工具目录 catalog（把工具按场景打包） | ✅ 已实现（默认关闭；前端不做） | [tool-catalog.md](tool-catalog.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
+| 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | `dd557ba` |
@@ -87,7 +88,7 @@
 | 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](binary-guard.md) | 见文档 §6 |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](octop-feature-inventory.md) | `414db2d` |
 | 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（审批与头像已完成） | [planned-backlog.md](planned-backlog.md) | — |
-| 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 🚧 进行中（W1 的 i18n / 备份调度 / 运行时配置已落地） | [gap-closing-plan.md](gap-closing-plan.md) | — |
+| 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 🚧 进行中（W1 的 i18n / 备份调度 / 运行时配置 / 会话版本 / 工具目录 / 斜杠卡片已落地） | [gap-closing-plan.md](gap-closing-plan.md) | — |
 
 ## 已实现能力（本仓）
 

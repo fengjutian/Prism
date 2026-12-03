@@ -55,6 +55,7 @@ from app.services.model_providers.model_gateway import (
     get_model_provider,
 )
 from app.services.model_providers.registry import get_registry
+from app.services.persona.loader import render_runtime_persona
 from app.services.policy import PolicyEngine
 from app.services.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
 from app.services.run_stream import get_run_hub
@@ -67,7 +68,6 @@ from app.services.runs import (
 from app.services.skills import compose_system_prompt_parts
 from app.services.summarizer import summarize_history
 from app.services.teams import context_block as team_context_block
-from app.services.persona.loader import render_runtime_persona
 from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
@@ -478,7 +478,6 @@ class AgentRuntime:
         # 人设取 **Agent 当前值**而不是发布快照：它是运行时覆盖层，
         # 不是被发布钉住的配置（与 `secret_names` 同一口径）。
         # 没有设人设的 Agent 走原路径，system prompt 逐字节不变。
-        persona_chars = 0
         persona_code = getattr(agent, "persona_code", None)
         if persona_code:
             persona_block = render_runtime_persona(
@@ -488,7 +487,6 @@ class AgentRuntime:
             )
             if persona_block:
                 system_prompt = f"{persona_block}\n\n{system_prompt}".strip()
-                persona_chars = len(persona_block)
         hint = mode_hint(resolved_mode)
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()

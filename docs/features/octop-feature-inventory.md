@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 218 |
-| 后端代码行 | ~125,000 | 49,536 |
-| API 路由模块 | 55 | 48 个文件、47 个 router、249 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 101 个 ts/tsx、16,359 行、23 个视图 |
+| 后端 Python 文件 | 657 | 233 |
+| 后端代码行 | ~125,000 | 54,308 |
+| API 路由模块 | 55 | 52 个文件、51 个 router、266 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 111 个 ts/tsx、18,087 行、23 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 17 个（artifact.read / current_time / echo / knowledge_search / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 120 个测试文件、1698 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 131 个测试文件、1871 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 2.5 倍（≈125,000 行 vs 49,536 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 2.3 倍（≈125,000 行 vs 54,308 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -83,11 +83,11 @@
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
 | 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（271 个内置角色 + 一键创建）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](agent-templates.md)、[agent-avatars.md](agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
-| 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | 🟡 有 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评；**不做运行时切换**（人设只在创建时生效，见 [persona-mbti.md](persona-mbti.md)） |
+| 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ✅ 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 + **运行时切换**（人设是叠加层，见 [persona-runtime-switch.md](persona-runtime-switch.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](team-collaboration.md)） |
 | 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | 🟡 有 `max_tool_iterations` 与运行 token 预算 `MAX_TOKENS_PER_RUN`（见 [ai-gateway.md](ai-gateway.md)） |
-| 工具目录与默认开关 | `infra/agents/settings/tool_catalog.py` | 🟡 有 registry，无 catalog 概念 |
+| 工具目录与默认开关 | `infra/agents/settings/tool_catalog.py` | ✅ registry + **工具目录 catalog**（按场景打包、应用到 Agent，见 [tool-catalog.md](tool-catalog.md)） |
 
 ## 3. 工具、插件与治理
 
@@ -139,11 +139,11 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 多提供商适配 | `infra/agents/providers`（14 文件） | ✅ 多上游路由 + 失败兜底 + 熔断（见 [ai-gateway.md](ai-gateway.md)） |
-| 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | 🟡 已支持 [OpenAI-compatible 目录探测](model-discovery.md)；未接入其他提供商或预设 |
-| 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | 🟡 已支持 [模型能力配置与三个推理适配器](model-reasoning.md)；无能力探测和界面调整 |
+| 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ✅ [OpenAI-compatible 目录探测](model-discovery.md) + 内置提供商预设清单与 Anthropic 适配器（见 [model-provider-presets.md](model-provider-presets.md)） |
+| 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | 🟡 已支持 [模型能力配置与三个推理适配器](model-reasoning.md) + 能力可存进目录库（见 [model-provider-presets.md](model-provider-presets.md)）；**界面调整未做**，也不做自动探测 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
 | 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用已实现（见 [local-model-ollama.md](local-model-ollama.md)）；ONNX 推理与模型下载管理未做 |
-| Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | 🟡 只做调用（NDJSON + 工具调用），模型下载/目录管理未做 |
+| Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | ✅ 调用（NDJSON + 工具调用）+ 模型下载/目录管理（见 [ollama-model-management.md](ollama-model-management.md)） |
 
 ## 8. 网关与多渠道
 
@@ -178,7 +178,7 @@
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | ✅ 用量报表、token 口径与 [XLSX 趋势导出](usage-xlsx-export.md) |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ✅ 已支持 [组织页手动导出与合并恢复](backup.md)；**自动调度 + 远端镜像已落地**（系统级 cron 循环 + 保留份数 + WebDAV 远端 StorageBackend + 失败可见，默认关闭，见 [backup-schedule.md](backup-schedule.md)） |
-| 自更新 | `api/routers/update`、`update_store` | ❌ |
+| 自更新 | `api/routers/update`、`update_store` | ✅ **版本信息 + 更新可用性检查**（不做「下载并替换二进制」——docker 形态下更新是拉新镜像，见 [version-and-update-check.md](version-and-update-check.md)） |
 | 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + **WebDAV 远端实现** + 可插拔注册（行为与抽象化前逐字节一致），见 [storage-backends.md](storage-backends.md) |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
 
@@ -193,7 +193,7 @@
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
 | 浏览器环境 | `infra/browser` | ❌ |
-| 搜索 | `api/routers/search` | 🟡 [工作区搜索](workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据；未接产物内容检索和全文索引 |
+| 搜索 | `api/routers/search` | ✅ [工作区搜索](workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据 + **产物内容检索与全文索引**（见 [artifact-search.md](artifact-search.md)） |
 | ACP（IDE 协议） | `api/routers/acp`、`agents/settings/acp.py` | ❌ |
 
 ## 13. 自动化与主动能力
@@ -221,9 +221,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 46 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n** 等 |
-| 🟡 部分 | 19 | 线程版本化历史、上下文占用分解（未接 token 口径）、人设运行时切换、运行上限与工具目录、提供商预设、模型能力探测、ONNX / Ollama 模型管理、WS 网关、斜杠命令多渠道分发、OAuth / LDAP 登录、用户邀请与角色、首启向导与 TLS、环境变量管理、原文件管理、交互式终端、产物内容检索 等 |
-| ❌ 没有 | 15 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
+| ✅ 已有 | 52 | 对话、会话模式、会话分叉、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n** 等 |
+| 🟡 部分 | 14 | 线程版本化历史、WS 网关、斜杠命令多渠道分发、OAuth / LDAP 登录、用户邀请与角色、首启向导与 TLS、ONNX 推理、交互式终端、模型能力界面 等 |
+| ❌ 没有 | 14 | 连接器市场、bridge、语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 > 三行（✅ / 🟡 / ❌）必须齐全——缺一行会让 `--strict` 的合计比对直接跳过，

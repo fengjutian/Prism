@@ -149,7 +149,7 @@
 
 结果卡片由 `frontend/src/features/chat/SlashResultCard.tsx` 渲染在**消息流末尾**：
 卡片带命令名、标题、正文与时间；`/compact` 显示压缩前后字符数与节省量，
-`/status` 显示运行状态/耗时/token，`/memory` 直接列记忆条目；
+`/status` 显示运行状态/耗时/token，`/memory` 把记忆列成表格；
 不认识的命令落到可折叠的 JSON。换会话时清空——上一个会话的命令结果留在
 新会话里只会让人困惑。
 
@@ -208,9 +208,10 @@
 - **不做「/compact 之外的压缩入口」**。手动压缩只此一条，且只压
   「最近 `context_summary_keep_messages` 条之外」的历史，与自动摘要共用
   `conversation.summary` / `summary_message_count` 这套状态。
-- **不做 webhook 通道的斜杠命令**。命令目录已经在服务端，通道接入是
-  下一步；但要先把「命令在通道里的语义」定下来——通道里的命令要不要
-  回消息给外部用户？失败怎么回？这些没定之前不接。
+- **通道里只做 `action="server"` 的命令**。客户端命令（新建会话、切模式、切视图）
+  要操作界面，通道里没有界面可操作，只回一条「只能在 Web 界面使用」；
+  写命令（`/compact`）要调模型、消耗配额，通道里没有权限上下文可校验，同样拒掉。
+  见 §3.4。
 - **不做改状态的斜杠命令**。新建会话、切模式这些走既有 REST 接口，
   斜杠命令只是入口，不另开写路径。
 - **不做命令的别名之外的参数解析**。`/mode` 只认一个位置参数，
@@ -229,10 +230,12 @@
 | 接口 | `backend/app/api/slash_routes.py` |
 | DTO | `backend/app/schemas/dto.py`（`SlashCommandRead` / `SlashCommandListRead` / `SlashExecuteRequest` / `SlashExecuteResult`） |
 | 路由注册 | `backend/app/main.py` |
+| 渠道侧命令 | `backend/app/services/channels/core.py`（`handle_inbound` → `_handle_slash_command`） |
 | 前端目录（服务端为主 + 内置兜底） | `frontend/src/features/chat/slashCommands.ts` |
+| 客户端命令的落地计划 | `frontend/src/features/chat/slashCommands.ts`（`planSlashCommand`） |
 | 结果卡片 | `frontend/src/features/chat/SlashResultCard.tsx` + `slash-card.css` |
-| 执行与卡片状态 | `frontend/src/stores/chat.ts`（`executeSlash`） |
-| 前端 API | `frontend/src/api.ts`（`slashCommands` / `executeSlashCommand`） |
+| 执行与卡片状态 | `frontend/src/stores/chat.ts`（`executeSlash` / `slashResults` / `clearSlashResults`） |
+| 前端 API | `frontend/src/api.ts`（`listSlashCommands` / `executeSlashCommand`） |
 
 ## 7. 测试
 
@@ -253,12 +256,25 @@
   `slash.executed` 也算进来）；
 - 租户隔离：别人的会话 → 404。
 
-前端 `frontend/src/features/chat/slashCommands.test.ts`（7 条）与
-`SlashResultCard.test.tsx`（4 条）：目录合并/别名、参数切分、卡片渲染
-（`/compact` 指标、`/memory` 列表、未知命令落到 JSON）。
+前端 `frontend/src/features/chat/slashCommands.test.ts`（7 条）、
+`slashPlan.test.ts`（7 条）与 `SlashResultCard.test.tsx`（4 条）：
+目录合并/别名、参数切分、客户端命令的落地计划（`/mode` 带参数与别名、
+参数不合法就不切、四个「切视图」命令各去各的页面、服务端命令不在浏览器里就地做）、
+卡片渲染（`/compact` 指标、`/memory` 表格、未知命令落到 JSON）。
 
 e2e（`frontend/e2e/smoke.py`）：输入 `/` 弹出菜单 → 从菜单选 `/help`
 → `/status` 返回会话概况 → `/mode plan` 真的切了模式。
+
+渠道侧 `backend/tests/test_channel_slash.py`（11 条）：
+
+- 只读的服务端命令（`/status`、`/memory`）在通道里直接执行，回复命令正文，
+  **没有 Run 记录**（不跑模型、不消耗 token）；
+- 两次命令落在同一个隐式绑定的会话上；
+- 审计写 `slash.execute`，actor 是 `channel:{channel_id}`；
+- 平台回调重复投递同一条命令**只回一次**（`ChannelEvent` 唯一约束）；
+- 客户端命令与写命令在通道里**明确拒**（「只能在 Web 界面使用」），不跑模型；
+- 不认识的斜杠文本照常发给模型；
+- 通用 webhook（无幂等键）同样执行服务端命令，普通消息不受影响。
 
 ### 负例验证
 
@@ -267,4 +283,5 @@ e2e（`frontend/e2e/smoke.py`）：输入 `/` 弹出菜单 → 从菜单选 `/he
 「`/memory` 把别的 Agent 的记忆也列出来」
 「未知命令也被认成命令」「执行命令不写审计」
 「跨租户返回 403 而不是 404」「`/compact` 不要求 write 权限」
+→「通道里的命令跑起了模型」「通道里放行了 `/compact`」
 逐个改坏一次，确认对应用例真的会红。
