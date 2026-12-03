@@ -76,7 +76,7 @@ def test_create_refuses_external_parent(folder):
     assert not (external / "out.txt").exists()
 
 
-def test_gateway_requires_agent_specific_read_grant(client, agent, folder):
+def test_gateway_enforces_directory_access_modes(client, agent, folder):
     from app.services.tooling.local_directory import TOOL_NAME
 
     (folder / "note.txt").write_text("workspace", encoding="utf-8")
@@ -91,13 +91,28 @@ def test_gateway_requires_agent_specific_read_grant(client, agent, folder):
     endpoint = f"/api/v1/agents/{agent['id']}/tools/{TOOL_NAME}/invoke"
     payload = {"arguments": {"path": "note.txt"}}
     assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
-    assert client.patch(
-        f"/api/v1/agents/{agent['id']}", json={"directory_guard_enabled": True},
-    ).status_code == 200
-    grant = client.post("/api/v1/policy-rules", json={
-        "agent_id": agent["id"], "tool_name": TOOL_NAME, "effect": "allow",
-    })
-    assert grant.status_code == 201, grant.text
+    agent_url = f"/api/v1/agents/{agent['id']}"
+    assert client.patch(agent_url, json={"local_directory_access": "read"}).status_code == 200
     outcome = client.post(endpoint, json=payload).json()
     assert outcome["status"] == "succeeded", outcome
     assert outcome["result"]["text"] == "workspace"
+
+    from app.services.tooling.local_directory import WRITE_TOOL_NAME
+
+    created = client.post("/api/v1/tools", json={
+        "name": WRITE_TOOL_NAME, "execution_type": "builtin", "read_only": False,
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"}, "text": {"type": "string"}},
+            "required": ["path", "text"], "additionalProperties": False,
+        },
+    })
+    assert created.status_code == 201, created.text
+    write_url = f"/api/v1/agents/{agent['id']}/tools/{WRITE_TOOL_NAME}/invoke"
+    write_payload = {"arguments": {"path": "note.txt", "text": "updated"}}
+    assert client.post(write_url, json=write_payload).json()["error_code"] == "policy_denied"
+    assert client.patch(agent_url, json={"local_directory_access": "edit"}).status_code == 200
+    assert client.post(write_url, json=write_payload).json()["status"] == "succeeded"
+    assert (folder / "note.txt").read_text(encoding="utf-8") == "updated"
+    assert client.patch(agent_url, json={"local_directory_access": "deny"}).status_code == 200
+    assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"

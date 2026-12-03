@@ -74,6 +74,7 @@ export interface StudioDraft {
   /** 语义缓存：按 Agent opt-in，默认关；与版本快照无关。 */
   semantic_cache_enabled:boolean;
   directory_guard_enabled:boolean;
+  local_directory_access:NonNullable<Agent["local_directory_access"]>;
 }
 
 /** 把 Agent 转成可编辑草稿；新建/切换 Agent 时都从同一处生成，避免两套默认值。 */
@@ -94,6 +95,7 @@ export function draftFromAgent(agent:Agent|null):StudioDraft {
     })),
     semantic_cache_enabled:agent?.semantic_cache_enabled ?? false,
     directory_guard_enabled:agent?.directory_guard_enabled ?? false,
+    local_directory_access:agent?.local_directory_access ?? "deny",
   };
 }
 
@@ -106,6 +108,7 @@ export function draftDiff(draft:StudioDraft, agent:Agent|null):string[] {
   if(draft.model.trim()!==agent.model) changed.push("模型");
   if(draft.system_prompt!==agent.system_prompt) changed.push("系统提示词");
   if(draft.directory_guard_enabled!==(agent.directory_guard_enabled ?? false)) changed.push("目录隔离");
+  if(draft.local_directory_access!==(agent.local_directory_access ?? "deny")) changed.push("本地目录权限");
   if(!sameSet(draft.skill_names,agent.skill_names)) changed.push("技能");
   if(!sameSet(draft.secret_names,agent.secret_names ?? [])) changed.push("凭据");
   if(draft.welcome_message.trim()!==(agent.welcome_message ?? "")) changed.push("欢迎语");
@@ -317,7 +320,7 @@ export function AgentStudio() {
       })
       .finally(()=>{ if(!stale) setToolsState((prev)=>({...prev,loading:false})); });
     return ()=>{ stale=true; };
-  },[section,selected?.id,selected?.directory_guard_enabled,toolsTick,handleError]);
+  },[section,selected?.id,selected?.directory_guard_enabled,selected?.local_directory_access,toolsTick,handleError]);
 
   // 运行记录同理：切到「最近运行」页签才查。
   useEffect(()=>{
@@ -475,6 +478,7 @@ export function AgentStudio() {
         quick_prompts:quickPrompts,
         semantic_cache_enabled:draft.semantic_cache_enabled,
         directory_guard_enabled:draft.directory_guard_enabled,
+        local_directory_access:draft.local_directory_access,
       });
       upsert(saved);
       setDraft(draftFromAgent(saved));
@@ -927,6 +931,21 @@ export function AgentStudio() {
         </>}
 
         {section==="tools"&&<>
+          <Field label={t("本地目录权限")}
+            extra={<small className="muted">{t("适用于桌面内置服务。授权后，未接入目录隔离的工具会被拦截。")}</small>}>
+            <Select value={draft.local_directory_access}
+              style={{maxWidth:280}}
+              disabled={!canWrite||!me?.permissions.includes("write:policy")}
+              aria-label={t("本地目录权限")}
+              options={[
+                {value:"deny",label:t("禁止访问")},
+                {value:"read",label:t("只读")},
+                {value:"edit",label:t("允许新建和修改")},
+              ]}
+              onChange={(value)=>{
+                if(value==="deny"||value==="read"||value==="edit") updateDraft({local_directory_access:value});
+              }}/>
+          </Field>
           <Field label={t("目录隔离")}
             extra={<small className="muted">{t("开启后，未接入目录隔离的工具会被拦截。此开关只限制作业权限。")}</small>}>
             <Switch checked={draft.directory_guard_enabled} disabled={!canWrite}

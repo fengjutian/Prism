@@ -5,7 +5,8 @@ export interface QuickPrompt { title:string; prompt:string; icon?:string; color?
  * 欢迎语与快捷提示是**呈现层**元数据（由模板带进来，不进版本快照）：
  * 老 Agent 没有这两个字段，所以都可选。
  */
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; directory_guard_enabled?:boolean; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
+export type LocalDirectoryAccess = "deny" | "read" | "edit";
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; directory_guard_enabled?:boolean; local_directory_access?:LocalDirectoryAccess; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
 
 /**
  * Agent 模板：随代码发布的角色定义（内容库，非租户数据）。

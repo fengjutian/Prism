@@ -13,7 +13,7 @@ from app.api.sse import sse_event
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
-from app.core.security import READ, WRITE_AGENTS, Principal
+from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import SessionLocal, get_db
 from app.models.entities import Agent, Conversation, KnowledgeBase, Message, RunEvent, ToolApproval
 from app.schemas.dto import (
@@ -203,6 +203,12 @@ def update_agent(
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
+    access_changed = (
+        payload.local_directory_access is not None
+        and payload.local_directory_access != item.local_directory_access
+    )
+    if access_changed and not principal.can(WRITE_POLICY):
+        raise AppError(ErrorCode.POLICY_DENIED, "修改本地目录权限需要 write:policy 权限", status_code=403)
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
     if "secret_names" in payload.model_fields_set:
@@ -222,6 +228,7 @@ def update_agent(
     # 真的没改就不存——否则一次误触的重复保存会在历史里留下一条噪声版本。
     after = agent_versions.snapshot_of(item)
     changed = agent_versions.changed_fields(before, after)
+    audit_changed = [*changed, "local_directory_access"] if access_changed else changed
     if changed:
         agent_versions.create_version(
             db,
@@ -236,7 +243,7 @@ def update_agent(
         decision="allow",
         reason="修改 Agent 配置",
         # 只记改了哪些字段，不记值：审计里不该躺着完整的 prompt 正文
-        detail={"changed_fields": changed},
+        detail={"changed_fields": audit_changed},
     )
     # 切换人设会**改变 Agent 的行为**，单独留一条审计：
     # 只记代号（那是公开的分类名），不记人设正文。
