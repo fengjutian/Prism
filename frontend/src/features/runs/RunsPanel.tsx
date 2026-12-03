@@ -26,6 +26,13 @@ const CONTEXT_SEGMENTS_TOKENS = [
 
 /** 服务端认的三种状态；列表与筛选用同一套字面量，不另造中文别名。 */
 const STATUSES = ["running","succeeded","failed"] as const;
+/**
+ * 「不限」的哨兵值。
+ *
+ * kit 的 Select 把 `value=""` 当成「没选」并显示 placeholder，
+ * 所以「全部」不能直接绑空串——那样下拉框上会一直写着「请选择」。
+ */
+const ALL = "__all__";
 const RUN_PAGE_SIZES = [10,20,50,100];
 const DEFAULT_RUN_PAGE_SIZE = 20;
 const EVENT_PAGE_SIZE = 20;
@@ -201,11 +208,13 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
         {t("刷新")}
       </Button>}>
       <div className="run-filters">
-        <Select value={agentId} onChange={changeAgent} aria-label={t("全部 Agent")}
-          options={[{value:"",label:t("全部 Agent")},
+        <Select value={agentId||ALL} aria-label={t("全部 Agent")}
+          onChange={(value)=>changeAgent(value===ALL?"":String(value))}
+          options={[{value:ALL,label:t("全部 Agent")},
             ...agents.map((item)=>({value:item.id,label:item.name}))]}/>
-        <Select value={status} onChange={changeStatus} aria-label={t("全部状态")}
-          options={[{value:"",label:t("全部状态")},
+        <Select value={status||ALL} aria-label={t("全部状态")}
+          onChange={(value)=>changeStatus(value===ALL?"":String(value))}
+          options={[{value:ALL,label:t("全部状态")},
             ...STATUSES.map((value)=>({value,label:value}))]}/>
         <Input.Search value={keyword} onChange={(event)=>setKeyword(event.target.value)}
           placeholder={t("搜索运行 ID 或会话 ID")} aria-label={t("搜索运行 ID 或会话 ID")}

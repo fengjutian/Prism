@@ -232,8 +232,8 @@ class ChannelCapabilities:
 - v1 三个平台全部 `streaming=False`：宿主只在 `completed` 时调一次 `send`，
   `delta` 由 manager 聚合，**不会**把半截文本发出去。
 - 超长切分收归 manager：适配器不再各自 `clip_reply`（现在 `MAX_REPLY_CHARS = 4000`
-  写死在 `adapters/base.py:21`，而企微是 2048 **字节**、微信是 2048 字符，
-  一刀切 4000 对企微其实是超限）。
+  写死在 `adapters/base.py:21`，而企微与微信的正文上限都是 2048 **字节**量级——
+  一刀切 4000 字符对它们其实已经超限）。
 - `typing` 三个平台都没有，接口留好，manager 每 4 秒打一次、结束即取消。
 
 ### 3.6 媒体：接口先立，实现后补
@@ -250,7 +250,7 @@ class MediaBackend(Protocol):
 默认 `FileSystemMediaBackend`：路径 `CHANNEL_MEDIA_DIR/<channel_id>/<yyyy-mm>/<ulid>`，
 **文件名不用平台给的**（路径穿越 + 重名 + 编码问题一次解决），扩展名由 `media_type` 白名单映射。
 
-v1 只落“接口 + 落盘实现”，入站图片/文件的下载解析放 P2。在此之前行为不是静默丢弃，而是
+v1 只落“接口 + 落盘实现”，入站图片/文件的下载与解析在 P1 之后单独排期。在此之前行为不是静默丢弃，而是
 `parse_inbound` 返回带 `unsupported_parts=("image",)` 的消息，宿主可以回一句
 “暂不支持图片”——这是**能解释的降级**，不是已读不回。
 
@@ -368,7 +368,7 @@ L2 独有（P2）：
 | `backend/app/services/channels/delivery.py` | **收窄**：只剩平台无关的 HTTP 错误映射，或整体迁入 `oaos_gateway.transports` |
 | `backend/app/services/channels/webhook.py` | **收窄**：路由前置逻辑 + 去重 + 调 `manager`，不再自己 `BackgroundTasks` |
 | `backend/app/services/channels/runtime.py` | **新增**：组装 `ChannelManager`、processor、渠道实例缓存 |
-| `backend/app/services/channels/service.py` | 改：CRUD 用 `registry.all_kinds()` 出表单元数据 |
+| `backend/app/services/channels/service.py` | 改：CRUD 用 `registry.channel_kinds()` 出表单元数据 |
 | `backend/app/api/channel_webhook_routes.py` | 改：不再依赖适配器细节 |
 | `backend/requirements.txt` | 加 `oaos-gateway==0.1.0`（与现有 `==` 锁定风格一致） |
 | `backend/requirements-dev.txt` | 加 `-e ../gateway` |
@@ -430,14 +430,14 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
    **默认不上 L2**，除非确有流量隔离需求。
 4. **包与后端的版本耦合**。backend 固定 `oaos-gateway==0.1.x`；改契约必须同时升 minor
    并改 backend，否则运行时才炸。CI 里 `pip install -e gateway` 能挡住“忘了升”。
-5. **切分口径不统一**。企微是字节、微信是字符，一刀切 `max_chars` 会让企微超限。
+5. **切分口径不统一**。企微与微信按**字节**、钉钉按字符，一刀切 `max_chars` 会让企微超限。
    所以能力里同时有 `max_chars` 与 `max_bytes`，实现时按平台各算各的。
 6. **移植的许可**。见 §3.10 末段。
 
 ## 10. 不做什么
 
 1. **不做 10 平台全覆盖**：先把已有 3 个搬干净，加飞书验证扩展性，其余按客户需求 PR。
-2. **不做入站媒体下载（v1）**：接口与 `unsupported_parts` 先立住，下载解析放 P2。
+2. **不做入站媒体下载（v1）**：接口与 `unsupported_parts` 先立住，下载解析在 P1 之后单独排期。
 3. **不做持久队列 / 跨副本 worker**：见风险 2。
 4. **不做渠道 CRUD 的后台**：管理面仍在 backend（租户、密文、审计都在那边），包不碰数据库。
 5. **不做被动回复**：企业微信/公众号要求 5 秒内返回，统一“先 200 再主动推送”。

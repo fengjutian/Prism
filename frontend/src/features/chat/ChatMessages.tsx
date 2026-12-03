@@ -10,6 +10,9 @@ import {AgentAvatar} from "../../shared/ui/AgentAvatar";
 import {UserAvatar} from "../../shared/ui/UserAvatar";
 import type {Agent, Message} from "../../types";
 import {Markdown} from "./markdown";
+// 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
+// 不依赖 ChatComposer 那边先被加载，顺序才是确定的。
+import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import "./markdown.css";
 import "./chat-messages.css";
 

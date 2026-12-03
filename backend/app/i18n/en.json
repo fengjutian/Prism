@@ -479,7 +479,7 @@
   "解析后没有可用文本": "No text available after parsing",
   "记忆迁移文件超过大小上限": "Memory migration file exceeds size limit",
   "设置登录密码": "Set login password",
-  "该 Agent 还没有头像": "This Agent does not have an avatar yet",
+  "还没有头像": "No avatar yet",
   "该会话不属于这个团队": "This conversation does not belong to this team",
   "该会话的 Agent 不是团队协调者": "The agent for this session is not the team coordinator",
   "该审批已被处理": "The approval has been processed",

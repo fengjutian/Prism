@@ -1,7 +1,7 @@
 # 模型提供商预设 + Anthropic 适配 + 目录库能力存储
 
-> 状态：**已实现（后端部分）**——预设清单、Anthropic 适配器、目录库能力存储与只读端点都已落地；
-> 前端仍读自己的硬编码清单（改成读接口属于前端会话的活）。
+> 状态：**已实现**——预设清单、Anthropic 适配器、目录库能力存储、只读端点与
+> 前端能力编辑区都已落地（前端预设改读 `GET /api/v1/models/presets`，读失败回落旧清单）。
 > 施工图：[gap-closing-plan.md](gap-closing-plan.md) §2.1 / §2.2
 > 起点：[model-discovery.md](model-discovery.md)、[model-reasoning.md](model-reasoning.md)
 >
@@ -138,7 +138,27 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
 
 `version` / `schema_version` 是元字段，两种模式下都先剥掉。
 
-### 3.8 未知 kind 必须失败
+### 3.9 前端：预设读接口 + 能力编辑区
+
+`frontend/src/features/organization/ModelProviders.tsx`：
+
+- **预设改读后端**：`api.modelPresets()`（`GET /api/v1/models/presets`）成为唯一事实源，
+  清单里多了 Anthropic 与本地 Ollama 两个。**读失败时回落原来的 4 条硬编码**——
+  后端不可达时预设区不能变空。
+- **能力编辑区**（新建 `ModelCapabilitiesEditor.tsx`）：供应商级默认能力
+  （`CapabilityBlock.default`）+ 按模型覆盖（`CapabilityBlock.models`）；
+  vision / embedding / rerank 三个开关，adapter 下拉（7 个合法值），
+  mode 下拉（auto / enabled / disabled），effort 输入（用预设的 `reasoning.efforts` 提示档位）。
+- **「没改就不发」**：能力草稿带 `dirty` 标记，用户没碰过能力控件时
+  **payload 里不出现 `capabilities` 键**（后端 `None` = 不改能力）。
+  否则「打开对话框又保存」会把用户没碰过的能力清掉。
+- 点预设卡片时把该预设的 `capabilities` 与 `reasoning.adapter` 带进草稿作为初值。
+- 序列化逻辑抽成纯函数（`buildCapabilityPayload` / `buildProviderSavePayload` /
+  `capabilityDraftFromProvider` / `presetCapabilityDraft`），
+  `frontend/src/features/organization/ModelCapabilities.test.ts` 有 9 条断言钉住
+  「没改就不发」与「字段名与后端一一对应」。
+
+### 3.10 未知 kind 必须失败
 
 - `backend/app/services/model_providers/registry.py:346` 的 `validate_provider_kinds()`
   在构建注册表时校验上游类型：未知 kind **启动失败**（与 `validate_routes` 同一立场）。
@@ -157,7 +177,7 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
    默认打开反而会让「没配能力的用户」直接被上游拒。
 6. **图片不下载**：只把地址交给上游（`data:` URI 由上游直接解 base64）。
 7. **供应商的 `kind` 列不在本次范围**：目录库里的供应商仍然是
-   `openai_compatible` 协议；给目录库加 `kind` 列是另一件事（见 §5.3）。
+   `openai_compatible` 协议；给目录库加 `kind` 列是另一件事（见 §5.2）。
 
 ## 5. 明确不做
 
@@ -166,13 +186,7 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
 真探测要发一次 embedding 请求（对只读检查副作用太大），名字启发式又会把
 「像 embed 的模型」当成事实。这次只提供**人工配置 + 存储**，不猜。
 
-### 5.2 不做能力写入接口与前端界面
-
-本次只落后端存储与只读的预设端点。能力写回（`PUT /providers/{id}` 的能力块）与
-「模型供应商」页上的能力编辑区属于前端会话的范围；前端那份硬编码预设改成读
-`GET /api/v1/models/presets` 也在那边。
-
-### 5.3 不做更多厂商适配器与目录库的 `kind` 列
+### 5.2 不做更多厂商适配器与目录库的 `kind` 列
 
 本次只加 Anthropic 一个适配器（协议差异最大的那个），其余厂商仍走 OpenAI 兼容层。
 目录库 `providers` 表的 `kind` 列、注册表按目录 kind 路由，也留给后续——避免与

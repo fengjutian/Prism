@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="80" viewBox="0 0 260 80" role="img" aria-labelledby="title">
+  <title id="title">Prism</title>
+  <rect width="260" height="80" rx="18" fill="#101626"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M29 56 50 20 72 56Z" fill="#233552" stroke="#c6dcf7" stroke-width="2"/>
+    <path d="M14 36h27l22 5" fill="none" stroke="#fff" stroke-width="3.5"/>
+    <g fill="none" stroke-width="3">
+      <path d="m63 41 35-7" stroke="#ff6b72"/>
+      <path d="m63 41 35 1" stroke="#ffc65b"/>
+      <path d="m63 41 35 9" stroke="#64e8ae"/>
+      <path d="m63 41 35 17" stroke="#65d1ff"/>
+      <path d="m63 41 35 25" stroke="#b998ff"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#f3f7ff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M122 55V25h11a8 8 0 0 1 0 16h-11"/>
+    <path d="M151 55V35m0 9a9 9 0 0 1 9-9"/>
+    <path d="M170 35v20"/>
+    <path d="M194 37c-2-2-5-3-8-2-6 1-6 7 0 9l3 1c7 2 6 8 0 10-3 1-7 0-10-2"/>
+    <path d="M204 55V35m0 7a7 7 0 0 1 14 0v13m0-13a7 7 0 0 1 14 0v13"/>
+  </g>
+  <circle cx="170" cy="27" r="2.6" fill="#f3f7ff"/>
+</svg>

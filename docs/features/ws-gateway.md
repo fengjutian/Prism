@@ -3,7 +3,8 @@
 > 对标：Octop 的 `infra/gateway`（WS 网关；本仓此前只有 SSE，见
 > [octop-feature-inventory.md](octop-feature-inventory.md) §8「网关与多渠道」）
 > 状态：**已实现（默认关闭）** —— 开关 `WS_ENABLED`（`backend/app/core/config.py:517`）；
-> 后端已落地，**前端尚未接入**（SSE 仍是前端的唯一通道）
+> 后端与**前端接入**都已落地：前端有 WS 客户端与传输层，**SSE 仍是主通道**
+> （WS 要服务端开关打开**且**前端手里有 token 才启用）
 > 目标版本：V0.3（半成品缺口补齐计划 W3 第 18 项，见 [gap-closing-plan.md](gap-closing-plan.md)）
 > 关联：[multi-channel-gateway.md](multi-channel-gateway.md)（多渠道主动推送）、
 > [slash-commands.md](slash-commands.md)（命令目录）
@@ -188,11 +189,39 @@ from app.api.ws_routes import router as ws_router
 app.include_router(ws_router)
 ```
 
+### 3.10 前端接入（SSE 仍是主通道）
+
+三个新文件 + 两处接线：
+
+| 文件 | 职责 |
+| --- | --- |
+| `frontend/src/features/chat/wsClient.ts` | WS 客户端：URL 构造、连接状态机、帧收发。17 条用例 |
+| `frontend/src/features/chat/wsTransport.ts` | 帧 → `StreamHandlers` 的适配层（与 SSE 一一对应） |
+| `frontend/src/features/chat/wsTransport.test.ts` | 6 条用例：映射、结束信号、异常关闭 |
+
+**启用条件（两个都要满足）**：
+
+1. 服务端 `WS_ENABLED=true` —— 前端从 `GET /api/v1/version` 的 `ws_enabled` 读
+   （部署属性，单一事实源，不用前端另配一个开关）；
+2. 前端手里**有 token**——WS 握手的凭据只能走 query，而 **cookie 会话模式下前端
+   故意不把 token 存进 sessionStorage**（那正是 cookie 会话要消掉的 XSS 窃取面）。
+
+第 2 条不满足时**自动走 SSE**，用户不需要做任何选择。
+
+**为什么不重连**：后端「断开只退订、不取消运行」，重连策略由上层决定。
+连接异常关闭 → `sendMessageOverWs` **抛错** → 上层沿用既有的 SSE 回放兜底
+（`resumeRunStream`），语义与 SSE 路径完全一致。
+
+**脏帧只丢自己**：收到非法 JSON 只忽略这一帧，不把整条连接打死。
+
 ## 4. 边界
 
 - **默认关闭**：`WS_ENABLED` 不开时，握手直接 `close(1008)`，对现有回归零影响。
 - **双通道并存**：服务端是广播语义，不会「抢事件」；重复只发生在客户端同时订阅
-  两条通道时。前端要用 store 的 `busy` 状态二选一。本仓前端目前**仍走 SSE**。
+  两条通道时。前端要用 store 的 `busy` 状态二选一。前端**一次只走一条通道**
+  （`stores/chat.ts` 的 `send` 里二选一，不同时开）。
+- **WS 与 cookie 会话模式不兼容**：握手凭据只能走 query，而 cookie 模式下前端
+  没有 token。此时自动回落 SSE（见 §3.10）。
 - **进程内事件总线**：`RunHub` 是内存里的，多副本部署时 WS 订阅到的运行可能不在
   自己这个进程里 —— 这也是本批只做「回放已落库事件」而不是「订阅任意在途运行」的
   原因。
@@ -220,8 +249,7 @@ app.include_router(ws_router)
 ## 6. 明确不做
 
 - **不做一次性票据**：query token 的泄漏面如实写在 §3.8，但票据本身留作后续。
-- **不做前端接入**：本批只做后端；前端切换到 WS 是独立一批（涉及
-  `frontend/src/api.ts` 的传输层与 store 的 `busy` 状态二选一）。
+- **不做自动重连**：断线由上层走 SSE 回放兜底，不做指数退避重连。
 - **不做 Redis pub/sub / 多副本事件总线**：`RunHub` 仍是进程内内存。
 - **不提供「订阅任意在途运行」的接口**：回放通道只服务**已存在**的 run，
   且只给已落库的事件。

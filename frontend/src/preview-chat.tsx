@@ -1,6 +1,7 @@
 /* 临时预览页：只用来肉眼检查对话消息区的排版，跑完即删。 */
 import React from "react";
 import ReactDOM from "react-dom/client";
+import {useLayoutEffect, useRef, useState} from "react";
 import {PreferencesProvider} from "./preferences/Preferences";
 import {UIApp} from "./shared/ui/kit";
 import {ChatMessages} from "./features/chat/ChatMessages";
@@ -37,6 +38,32 @@ const messages:Message[] = [
   message({id:"m3",role:"user",content:"那把风险也列一下",created_at:"2026-12-03T07:21:10Z"}),
 ];
 
+/** 临时探针：把关键盒子的坐标打印出来，方便肉眼核对排版。 */
+function LayoutProbe() {
+  const ref=useRef<HTMLDivElement>(null);
+  const [text,setText]=useState("");
+  useLayoutEffect(()=>{
+    const root=ref.current?.parentElement;
+    if(!root) return;
+    const box=(node:Element|null)=>{
+      if(!node) return "null";
+      const b=node.getBoundingClientRect();
+      return `x=${Math.round(b.x)} y=${Math.round(b.y)} w=${Math.round(b.width)} h=${Math.round(b.height)}`;
+    };
+    const rows:string[]=[];
+    root.querySelectorAll(".chat-message").forEach((el,index)=>{
+      rows.push(`#${index} ${el.className.includes("user")?"用户":"助手"}`);
+      rows.push(`  section  ${box(el)}`);
+      rows.push(`  avatar   ${box(el.querySelector(".cs-message__avatar"))}`);
+      rows.push(`  wrapper  ${box(el.querySelector(".cs-message__content-wrapper"))}`);
+      rows.push(`  header   ${box(el.querySelector(".cs-message__header"))}`);
+      rows.push(`  content  ${box(el.querySelector(".cs-message__content"))}`);
+    });
+    setText(rows.join("\n"));
+  },[]);
+  return <pre ref={ref} style={{position:"fixed",left:0,bottom:0,zIndex:99,background:"#000c",color:"#0f0",fontSize:"11px",margin:0,padding:8,maxHeight:"45vh",overflow:"auto"}}/>;
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <PreferencesProvider>
@@ -51,6 +78,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                 streamText="" streamTools={[]} streamLogs={[]}/>
             </section>
           </div>
+          <LayoutProbe/>
         </div>
       </UIApp>
     </PreferencesProvider>
