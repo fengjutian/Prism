@@ -175,6 +175,7 @@ export const english = new Map<string,string>([
   ["请填写系统提示词","Enter a system prompt"],
   ["技能指令会在运行时追加到系统提示词后面，这里只写基础人设与规则。","Skill instructions are appended at runtime; keep this to the base persona and rules."],
   ["技能绑定","Skill bindings"],
+  ["上传头像","Upload avatar"],
   ["每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。","Each Agent can bind up to 20 skills; they are appended to the system prompt at runtime."],
   ["每个 Agent 最多绑定 20 个技能。","An Agent can bind at most 20 skills."],
   ["还没有技能，可先到「技能」页导入。","No skills yet; import one from the Skills page first."],

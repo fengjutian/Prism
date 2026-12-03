@@ -422,6 +422,18 @@
 .ui-drawer-extra{margin-inline-start:auto}
 
 .ui-checkbox-group{display:grid;gap:7px;min-width:0}
+.ui-agent-avatar-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ui-agent-skill-options > label.ui-checkbox{
+  display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;
+  border:1px solid var(--border, #d8e0de);border-radius:8px;
+}
+.ui-agent-skill-options > label.ui-checkbox:hover,
+.ui-agent-skill-options > label.ui-checkbox:focus-within{border-color:var(--accent)}
+.ui-agent-skill-options > label.ui-checkbox > input{flex:none}
+.ui-agent-skill-options > label.ui-checkbox > span{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;
+}
+.ui-agent-skill-name{overflow-wrap:anywhere}
 .ui-tag-purple{background:#f1ecfb;border-color:#d9ccf2;color:#5b3f9e}
 [data-theme="dark"] .ui-tag-purple{background:#2d2740;border-color:#4d3f73;color:#c8b6f0}
 .ui-field-label{color:var(--ink)}

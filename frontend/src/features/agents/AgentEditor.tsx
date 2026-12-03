@@ -1,11 +1,11 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Field, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
-import {RefreshCw} from "lucide-react";
+import {RefreshCw,Upload} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 
 interface Values {
@@ -25,6 +25,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   onSaved:(agent:Agent)=>void;onError:(error:unknown)=>void;
 }) {
   const {t}=usePreferences();
+  const avatarInput=useRef<HTMLInputElement>(null);
   const {message}=App.useApp();
   // system prompt 的上限由服务端下发（/api/v1/me）。前端不写死：
   // 写死就会比服务端宽（存不回来）或比服务端严（白白少写）。
@@ -268,15 +269,19 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     <div className="ui-dialog-form">
       {agent && <Field label={t("头像")}
         extra={<small className="muted">{t("PNG / JPEG / WebP，不超过 256 KB")}</small>}>
-        <div style={{display:"flex",alignItems:"center",gap:12}}>
+        <div className="ui-agent-avatar-actions">
           <AgentAvatar agent={{id:agent.id,avatar_sha256:avatarSha}} size={56} shape="square"/>
-          <input type="file" accept="image/png,image/jpeg,image/webp"
+          <input ref={avatarInput} hidden type="file" accept="image/png,image/jpeg,image/webp"
             aria-label={t("上传头像")} disabled={avatarBusy}
             onChange={(event)=>{
               const file=event.target.files?.[0];
               event.target.value="";
               if(file) void uploadAvatar(file);
             }}/>
+          <UiButton disabled={avatarBusy} onClick={()=>avatarInput.current?.click()}>
+            <Upload size={16} aria-hidden="true"/>
+            {avatarBusy?t("加载中…"):t("上传头像")}
+          </UiButton>
           {avatarSha && <Button disabled={avatarBusy} onClick={()=>void removeAvatar()}>
             {t("移除")}
           </Button>}
@@ -309,12 +314,12 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
           {t("每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。")}
         </Typography.Text>}>
         {skills.length
-          ? <div className="ui-checkbox-group">
+          ? <div className="ui-checkbox-group ui-agent-skill-options" role="group" aria-label={t("技能绑定")}>
             {skills.map((skill)=><Checkbox key={skill.name}
               checked={draft.skill_names.includes(skill.name)}
               onChange={(event)=>toggleSkill(skill.name,event.target.checked)}>
-              {skill.name}
-              {!skill.enabled&&<Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>}
+              <span className="ui-agent-skill-name">{skill.name}</span>
+              {!skill.enabled&&<Tag>{t("已停用")}</Tag>}
             </Checkbox>)}
           </div>
           : <Typography.Text type="secondary">
