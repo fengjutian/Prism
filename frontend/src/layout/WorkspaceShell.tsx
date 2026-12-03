@@ -25,7 +25,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const compact=screens.lg===false;
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
-  const [agentRailCollapsed,setAgentRailCollapsed]=useState(false);
   const [expandedGroups,setExpandedGroups]=useState<string[]>(["工作区"]);
   const [serverOpen,setServerOpen]=useState(false);
   const [agentName,setAgentName]=useState<string|null>(null);
@@ -77,8 +76,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
 
   const agentList=<section className="agent-list" aria-label="Agent">
       <div className="label"><span>Agent</span><span className="rail-actions">
-        {!compact&&<Button size="small" type="text" icon={<ChevronLeft size={17}/>} aria-label={t("收起 Agent 列表")}
-          title={t("收起 Agent 列表")} onClick={()=>setAgentRailCollapsed(true)}/>} 
         <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
           aria-label={t("新建 Agent")}
           onClick={()=>{
@@ -190,13 +187,10 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
             onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
         </div>
       </header>
-      {view==="chat"?<div className="workspace-chat-body">
-        {!compact&&!agentRailCollapsed&&<aside className="workspace-agent-rail">{agentList}</aside>}
-        {!compact&&agentRailCollapsed&&<button type="button" className="agent-rail-expand"
-          aria-label={t("展开 Agent 列表")} title={t("展开 Agent 列表")}
-          onClick={()=>setAgentRailCollapsed(false)}><ChevronRight size={18}/></button>}
-        {children}
-      </div>:children}
+      {view==="chat"?<>
+        {!compact&&<div className="workspace-agent-strip">{agentList}</div>}
+        <div className="workspace-chat-body">{children}</div>
+      </>:children}
       <footer className="workspace-statusbar">
         <span className={`status-chip is-${server.status}`}>
           <span className="status-dot" aria-hidden="true"/>
