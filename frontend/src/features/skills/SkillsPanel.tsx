@@ -186,10 +186,12 @@ export function SkillsPanel({canManage,canBind,onAgentUpdated,onError}:{
         description={imported.description}/>}
     </Card>},
 
-    {key:"skills",icon:<ListIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("技能列表"),children:<Card size="small">
+    {key:"skills",icon:<ListIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("技能列表"),children:<Card size="small" className="skill-list-card">
+      <div className="skill-list-scroll" key={currentSkillPage}>
       <Table<Skill> rowKey="id" size="small" columns={columns} dataSource={visibleSkills}
         loading={loading} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有技能。")}/>}}/>
+      </div>
       {skills.length>0&&<nav className="skill-pagination" aria-label={t("技能列表分页")}>
         <Button disabled={currentSkillPage===1} onClick={()=>setSkillPage(currentSkillPage-1)}>
           {t("上一页")}

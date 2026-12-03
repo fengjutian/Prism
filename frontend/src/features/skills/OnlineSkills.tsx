@@ -2,10 +2,13 @@ import {useEffect,useRef,useState} from "react";
 import {Download, Search} from "lucide-react";
 import {api} from "../../api";
 import {Button, Input, Table} from "../../shared/ui/controls";
+import {Pagination} from "../../shared/ui/kit";
 import {usePreferences} from "../../preferences/Preferences";
 import type {SkillPackage} from "../../types";
 
 type Catalog=Awaited<ReturnType<typeof api.searchOnlineSkills>>;
+const PAGE_SIZE=20;
+const MAX_PAGE=10000;
 
 export function OnlineSkills({canManage,packages,onInstalled,onError}:{
   canManage:boolean;packages:SkillPackage[];onInstalled:()=>Promise<unknown>;onError:(error:unknown)=>void;
@@ -25,11 +28,7 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
     setFailed(false);
     if(request.page===1) setCatalog(null);
     api.searchOnlineSkills(request.query,request.page)
-      .then((result)=>{if(!stale) setCatalog((current)=>request.page===1 ? result : {
-        ...result,
-        skills:[...(current?.skills ?? []),...result.skills.filter((item)=>
-          !current?.skills.some((loaded)=>loaded.slug===item.slug&&loaded.version===item.version))],
-      });})
+      .then((result)=>{if(!stale) setCatalog(result);})
       .catch(()=>{if(!stale) setFailed(true);})
       .finally(()=>{if(!stale) setLoading(false);});
     return ()=>{stale=true;};
@@ -44,7 +43,7 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
     finally { installLock.current=false;setInstalling(false); }
   }
 
-  return <section className="knowledge-list-panel" aria-busy={loading}>
+  return <section className="knowledge-list-panel online-skills-panel" aria-busy={loading}>
     <div className="memory-toolbar">
       <form className="memory-search-form" onSubmit={(event)=>{
         event.preventDefault();
@@ -56,12 +55,16 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
       </form>
       <a href="https://www.skillhub.cn/" target="_blank" rel="noreferrer">SkillHub.cn</a>
     </div>
-    {failed&&<p role="alert">{t("无法读取 SkillHub.cn，请稍后重试")}</p>}
-    {(!failed||catalog)&&
+    {failed&&<div role="alert">
+      {t("无法读取 SkillHub.cn，请稍后重试")}{" "}
+      <Button onClick={()=>setRequest({...request})}>{t("重试")}</Button>
+    </div>}
+    <div className="online-skills-results" key={request.page}>
+    {!failed&&
       <Table aria-label="SkillHub.cn">
         <thead><tr>{["技能","描述","版本","操作"].map((label)=><th key={label} scope="col">{t(label)}</th>)}</tr></thead>
         <tbody>
-          {catalog?.skills.map((item)=><tr key={`${item.slug}:${item.version}`}>
+          {!loading&&catalog?.skills.map((item)=><tr key={`${item.slug}:${item.version}`}>
             <td><a href={`https://www.skillhub.cn/skills/${encodeURIComponent(item.slug)}`}
               target="_blank" rel="noreferrer">{item.name}</a></td>
             <td>{item.description || "—"}</td><td>{item.version || "—"}</td>
@@ -72,15 +75,14 @@ export function OnlineSkills({canManage,packages,onInstalled,onError}:{
                   <Download size={16} aria-hidden="true"/>{t("安装")}
                 </Button>}</td>
           </tr>)}
-          {(!catalog?.skills.length)&&<tr><td colSpan={4}>
+          {(loading||!catalog?.skills.length)&&<tr><td colSpan={4}>
             {t(loading?"加载中…":"市场里没有技能包。")}
           </td></tr>}
         </tbody>
       </Table>}
-    {catalog&&catalog.skills.length<catalog.total&&request.page<10000&&<div className="memory-actions" style={{marginTop:16}}>
-      <Button disabled={loading} onClick={()=>setRequest(failed ? {...request} : {...request,page:request.page+1})}>
-        {t(loading?"加载中…":failed?"重试":"加载更多")}
-      </Button>
-    </div>}
+    </div>
+    {catalog&&catalog.total>0&&<Pagination current={request.page} pageSize={PAGE_SIZE}
+      pageSizeOptions={[PAGE_SIZE]} total={Math.min(catalog.total,MAX_PAGE*PAGE_SIZE)}
+      onChange={(page)=>setRequest((current)=>page===current.page?current:{...current,page})}/>}
   </section>;
 }

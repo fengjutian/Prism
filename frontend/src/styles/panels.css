@@ -252,6 +252,14 @@
 .workspace-tabs > .ui-tabs-nav .ui-tabs-tab.is-active{color:var(--accent);font-weight:650}
 .workspace-tabs > .ui-tabs-content{background:var(--surface);flex:1 1 auto;min-height:0}
 .workspace-tabs-pane{padding:var(--workspace-padding);min-width:0}
+.workspace-tabs .ui-tabs-pane:has(> .online-skills-panel){height:100%;min-height:0}
+.online-skills-panel{
+ height:100%;min-height:0;display:flex;flex-direction:column;
+}
+.online-skills-results{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.online-skills-panel > .ui-pagination{
+ flex:none;border-top:1px solid var(--line);margin-top:8px;
+}
 .workspace-tabs-hint{max-width:52ch;text-align:right;line-height:1.45}
 /* 面板里如果再套 Card，会变成「卡中卡」；统一压平，让内容直接长在标签页上。 */
 .workspace-tabs .ui-tabs-pane > .ui-card{

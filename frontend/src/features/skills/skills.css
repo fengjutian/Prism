@@ -11,6 +11,39 @@
 .skills-layout:has(> .workspace-tabs) { align-content: stretch; }
 .skills-layout > .workspace-tabs { min-height: 0; }
 .skill-cell { display: flex; flex-direction: column; gap: 2px; }
+.workspace-tabs .ui-tabs-pane:has(> .skill-list-card) {
+  height: 100%;
+  min-height: 0;
+}
+
+.skill-list-card,
+.skill-list-card > .ui-card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.skill-list-card {
+  height: 100%;
+}
+
+.skill-list-card > .ui-card-body {
+  flex: 1;
+}
+
+.skill-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.skill-list-card .skill-pagination {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
 .skill-pagination {
   display: flex;
   flex-wrap: wrap;
