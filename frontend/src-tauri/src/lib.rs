@@ -89,21 +89,41 @@ fn stop_embedded_backend(app: &tauri::AppHandle) {
 }
 
 #[tauri::command]
-async fn choose_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    use tauri_plugin_dialog::DialogExt;
-
-    let folder = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
-        .await.map_err(|error| error.to_string())?;
-    folder.map(|folder| {
-        folder.into_path().map_err(|error| error.to_string())
-            .and_then(|path| path.into_os_string().into_string().map_err(|_| "Invalid folder path".into()))
-    }).transpose()
+fn get_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let file = app.path().app_config_dir().map_err(|error| error.to_string())?
+        .join("local-directory.txt");
+    match std::fs::read_to_string(file) {
+        Ok(path) if !path.is_empty() => Ok(Some(path)),
+        Ok(_) => Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 #[tauri::command]
-fn open_local_directory(app: tauri::AppHandle, path: String) -> Result<(), String> {
+async fn choose_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let dialog_app = app.clone();
+    let folder = tauri::async_runtime::spawn_blocking(move || dialog_app.dialog().file().blocking_pick_folder())
+        .await.map_err(|error| error.to_string())?;
+    let Some(folder) = folder else { return Ok(None) };
+    let path = folder.into_path().map_err(|error| error.to_string())?;
+    if !path.is_absolute() || !path.is_dir() {
+        return Err("Directory does not exist".into());
+    }
+    let path = path.into_os_string().into_string().map_err(|_| "Invalid folder path")?;
+    let config = app.path().app_config_dir().map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
+    std::fs::write(config.join("local-directory.txt"), &path).map_err(|error| error.to_string())?;
+    Ok(Some(path))
+}
+
+#[tauri::command]
+fn open_local_directory(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
 
+    let path = get_local_directory(app.clone())?.ok_or("No directory selected")?;
     let directory = std::path::Path::new(&path);
     if !directory.is_absolute() || !directory.is_dir() {
         return Err("Directory does not exist".into());
@@ -124,7 +144,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![client_info, choose_local_directory, open_local_directory])
+        .invoke_handler(tauri::generate_handler![client_info, get_local_directory, choose_local_directory, open_local_directory])
         .build(tauri::generate_context!())
         .expect("error while building Agent Platform Desktop");
 

@@ -112,23 +112,25 @@ export function ChatPanel({
         </div>
         : !conversation
         ? <div className="welcome">
-          <span className="chat-start-icon" aria-hidden="true"><Bot size={24} strokeWidth={1.75}/></span>
-          <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
-          {/* 专家的欢迎语与快捷提示：新工作区的默认 Agent 就是专家，
-              这两块内容随模板落库（见 expert_meta），这里只负责呈现。 */}
-          {activeAgent?.welcome_message&&
-            <p className="chat-welcome-message">{activeAgent.welcome_message}</p>}
-          {(activeAgent?.quick_prompts?.length ?? 0)>0&&
-            <div className="chat-quick-prompts" role="group" aria-label={t("快捷提示")}>
-              {activeAgent?.quick_prompts?.map((item,index)=>
-                <ShadButton key={`${item.title}-${index}`} type="button" className="chat-quick-prompt"
-                  style={item.color ? {background:item.color} : undefined}
-                  title={item.prompt}
-                  onClick={()=>setInput(item.prompt)}>
-                  <Sparkles size={13} aria-hidden="true"/>
-                  <span>{item.title}</span>
-                </ShadButton>)}
-            </div>}
+          <div className="chat-welcome-hero">
+            <span className="chat-start-icon" aria-hidden="true"><Bot size={24} strokeWidth={1.75}/></span>
+            <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
+            {/* 专家的欢迎语与快捷提示：新工作区的默认 Agent 就是专家，
+                这两块内容随模板落库（见 expert_meta），这里只负责呈现。 */}
+            {activeAgent?.welcome_message&&
+              <p className="chat-welcome-message">{activeAgent.welcome_message}</p>}
+            {(activeAgent?.quick_prompts?.length ?? 0)>0&&
+              <div className="chat-quick-prompts" role="group" aria-label={t("快捷提示")}>
+                {activeAgent?.quick_prompts?.map((item,index)=>
+                  <ShadButton key={`${item.title}-${index}`} type="button" className="chat-quick-prompt"
+                    style={item.color ? {background:item.color} : undefined}
+                    title={item.prompt}
+                    onClick={()=>setInput(item.prompt)}>
+                    <Sparkles size={13} aria-hidden="true"/>
+                    <span>{item.title}</span>
+                  </ShadButton>)}
+              </div>}
+          </div>
           {activeAgent
             ? <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
                 mode={mode} changeMode={changeMode}
