@@ -9,7 +9,7 @@
 
 import math
 
-from app.core.config import settings
+from app.core import runtime_config
 from app.services.quota import (
     CHARS_PER_TOKEN,
     estimate_input_tokens,
@@ -113,10 +113,10 @@ def test_estimate_tokens_still_adds_the_output_upper_bound():
     """`estimate_tokens` 的语义不能动：它是准入门槛的上界估计。"""
 
     messages = [{"role": "user", "content": "你好"}]
-    assert estimate_tokens(messages) == (
-        estimate_input_tokens(messages) + settings.model_max_output_tokens
-    )
+    output_bound = runtime_config.get_setting("model_max_output_tokens")
+    assert estimate_tokens(messages) == estimate_input_tokens(messages) + output_bound
 
 
 def test_estimate_tokens_of_empty_messages_is_the_output_bound():
-    assert estimate_tokens([]) == settings.model_max_output_tokens
+    output_bound = runtime_config.get_setting("model_max_output_tokens")
+    assert estimate_tokens([]) == output_bound

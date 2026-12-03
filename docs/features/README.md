@@ -53,6 +53,7 @@
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](workspace-search.md) | `4669682` |
+| 产物内容检索 + 全文索引 | ✅ 已实现（产物落盘时建索引；子串召回 + FTS5 召回并存） | [artifact-search.md](artifact-search.md) | 本次改动 |
 | 聊天附件 | ✅ 已实现 | [chat-attachments.md](chat-attachments.md) | `94d7d09` |
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](office-knowledge-import.md) | `48c7bdf` |
