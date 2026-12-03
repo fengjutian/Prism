@@ -39,6 +39,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
+from app.core.tenancy import reset_tenant, set_tenant
 from app.models.entities import Agent, ToolCatalog, ToolCatalogItem, ToolDefinition
 from app.services.audit import AuditService
 from app.services.tooling.tool_registry import ToolRegistry
@@ -191,12 +192,24 @@ def apply_catalog(
     return agent, names
 
 
-def ensure_builtin_catalogs(db: Session) -> int:
-    """播种出厂目录。已存在就跳过。
+def ensure_builtin_catalogs(db: Session, tenant_id: str | None = None) -> int:
+    """播种出厂目录到某个租户。已存在就跳过。
 
-    照 `services/agent_templates.py` 的做法：随代码发布，
+    照 `services/builtin_skills.py` 的做法：随代码发布，
     第一次用到时播种，不做 Alembic 迁移。
+
+    跨租户播种时**必须切上下文**：目录是租户作用域的行，
+    「是否已存在」的查询与写入都得落在同一个租户。
     """
+    token = set_tenant(tenant_id) if tenant_id else None
+    try:
+        return _seed_current_tenant(db)
+    finally:
+        if token is not None:
+            reset_tenant(token)
+
+
+def _seed_current_tenant(db: Session) -> int:
     existing = set(db.scalars(select(ToolCatalog.name)).all())
     created = 0
     for spec in BUILTIN_CATALOGS:

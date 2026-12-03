@@ -48,13 +48,13 @@ from app.services.model_providers.model_gateway import (
     StreamEvent,
     get_model_provider,
 )
+from app.services.model_providers.presets import PROVIDER_KINDS
 from app.services.model_providers.registry import (
     Candidate,
     ProviderRegistry,
     ProviderSpec,
     get_registry,
 )
-from app.services.model_providers.presets import PROVIDER_KINDS
 from app.services.quota import QuotaScope, estimate_tokens, release, reserve, settle
 
 logger = logging.getLogger(__name__)

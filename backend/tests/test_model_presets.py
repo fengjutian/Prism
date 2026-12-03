@@ -29,8 +29,8 @@ from app.services.model_providers.local_catalog import (
 from app.services.model_providers.model_gateway import MockProvider
 from app.services.model_providers.presets import (
     AUTH_STYLES,
-    PROVIDER_KINDS,
     PROTOCOLS,
+    PROVIDER_KINDS,
     load_provider_presets,
     preset_by_id,
 )
@@ -42,7 +42,6 @@ from app.services.model_providers.registry import (
 )
 
 PRESETS_PATH = "/api/v1/models/presets"
-
 
 # ---------------------------------------------------------------------------
 # 预设清单
@@ -150,7 +149,11 @@ def test_capabilities_round_trip(tmp_path, monkeypatch):
             models=["sample-model"],
             capabilities=CapabilityBlock(
                 default=ModelCapabilities(vision=False),
-                models={"sample-model": ModelCapabilities(vision=True, adapter="openai_reasoning_effort", mode="enabled", effort="low")},
+                models={
+                    "sample-model": ModelCapabilities(
+                        vision=True, adapter="openai_reasoning_effort", mode="enabled", effort="low"
+                    )
+                },
             ),
         ),
     )
@@ -401,9 +404,8 @@ def test_known_kinds_build_their_provider():
 
 
 def test_existing_adapters_are_unchanged():
-    assert ModelCapabilities(adapter="openai_reasoning_effort", mode="enabled", effort="low").reasoning_fields() == {
-        "reasoning_effort": "low"
-    }
+    effort = ModelCapabilities(adapter="openai_reasoning_effort", mode="enabled", effort="low")
+    assert effort.reasoning_fields() == {"reasoning_effort": "low"}
     assert ModelCapabilities(adapter="openai_reasoning_effort", mode="disabled").reasoning_fields() == {
         "reasoning_effort": "none"
     }
@@ -428,9 +430,8 @@ def test_new_adapters_map_to_their_own_fields():
         "thinking_budget": 1024,
     }
     assert ModelCapabilities(adapter="status_only", mode="enabled").reasoning_fields() == {}
-    assert ModelCapabilities(adapter="thinking_nested_effort", mode="enabled", effort="low").reasoning_fields() == {
-        "thinking": {"type": "enabled", "effort": "low"}
-    }
+    nested = ModelCapabilities(adapter="thinking_nested_effort", mode="enabled", effort="low")
+    assert nested.reasoning_fields() == {"thinking": {"type": "enabled", "effort": "low"}}
 
 
 def test_new_adapters_are_opt_in():
