@@ -11,6 +11,7 @@ target/
 
 # 工具与测试产物
 .pytest_cache/
+/.tmp-tests/
 .ruff_cache/
 .mypy_cache/
 .coverage

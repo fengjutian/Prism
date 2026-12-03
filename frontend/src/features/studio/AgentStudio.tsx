@@ -6,14 +6,14 @@ import {
 } from "../../shared/ui/kit";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
 import {api, sendMessageStream} from "../../api";
-import type {Agent, AgentRelease, AgentTool, AgentVersion, Run, RunEvent, Secret, Skill} from "../../types";
+import type {Agent, AgentRelease, AgentTool, AgentVersion, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {time} from "../../shared/format";
 import {
-  History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Wrench,
+  History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
 } from "lucide-react";
 import "./studio.css";
 
@@ -27,6 +27,8 @@ const SECTIONS = [
 ] as const;
 type SectionKey = typeof SECTIONS[number]["key"];
 
+const MAX_QUICK_PROMPTS=12;
+
 export interface StudioDraft {
   name:string;
   description:string;
@@ -34,6 +36,9 @@ export interface StudioDraft {
   system_prompt:string;
   skill_names:string[];
   secret_names:string[];
+  /** 呈现层：聊天空态的欢迎语与快捷提示，不进版本快照。 */
+  welcome_message:string;
+  quick_prompts:QuickPrompt[];
 }
 
 /** 把 Agent 转成可编辑草稿；新建/切换 Agent 时都从同一处生成，避免两套默认值。 */
@@ -45,6 +50,13 @@ export function draftFromAgent(agent:Agent|null):StudioDraft {
     system_prompt:agent?.system_prompt ?? "You are a helpful assistant.",
     skill_names:[...(agent?.skill_names ?? [])],
     secret_names:[...(agent?.secret_names ?? [])],
+    welcome_message:agent?.welcome_message ?? "",
+    quick_prompts:(agent?.quick_prompts ?? []).map((item)=>({
+      title:item.title ?? "",
+      prompt:item.prompt ?? "",
+      ...(item.icon !== undefined ? {icon:item.icon} : {}),
+      ...(item.color !== undefined ? {color:item.color} : {}),
+    })),
   };
 }
 
@@ -58,7 +70,18 @@ export function draftDiff(draft:StudioDraft, agent:Agent|null):string[] {
   if(draft.system_prompt!==agent.system_prompt) changed.push("系统提示词");
   if(!sameSet(draft.skill_names,agent.skill_names)) changed.push("技能");
   if(!sameSet(draft.secret_names,agent.secret_names ?? [])) changed.push("凭据");
+  if(draft.welcome_message.trim()!==(agent.welcome_message ?? "")) changed.push("欢迎语");
+  if(promptSignature(draft.quick_prompts)!==promptSignature(agent.quick_prompts ?? [])) {
+    changed.push("快捷提示");
+  }
   return changed;
+}
+
+/** 只比较会落库的四个字段；缺省 icon/color 与空串等价，改不改样式不算内容变化。 */
+function promptSignature(prompts:QuickPrompt[]):string {
+  return JSON.stringify(prompts.map((item)=>[
+    item.title, item.prompt, item.icon ?? "", item.color ?? "",
+  ]));
 }
 
 function sameSet(left:string[], right:string[]):boolean {
@@ -121,6 +144,8 @@ export function AgentStudio() {
   const [search,setSearch]=useState("");
   const [newName,setNewName]=useState<string|null>(null);
   const [creating,setCreating]=useState(false);
+  const [avatarBusy,setAvatarBusy]=useState(false);
+  const avatarInput=useRef<HTMLInputElement|null>(null);
 
   const [skills,setSkills]=useState<Skill[]>([]);
   const [secrets,setSecrets]=useState<Secret[]>([]);
@@ -257,6 +282,49 @@ export function AgentStudio() {
       : draft.skill_names.filter((item)=>item!==name)});
   }
 
+  function updateQuickPrompt(index:number, patch:Partial<QuickPrompt>) {
+    updateDraft({quick_prompts:draft.quick_prompts.map((item,itemIndex)=>
+      itemIndex===index ? {...item,...patch} : item)});
+  }
+
+  function addQuickPrompt() {
+    if(draft.quick_prompts.length>=MAX_QUICK_PROMPTS) return;
+    updateDraft({quick_prompts:[...draft.quick_prompts,{title:"",prompt:""}]});
+  }
+
+  function removeQuickPrompt(index:number) {
+    updateDraft({quick_prompts:draft.quick_prompts.filter((_,itemIndex)=>itemIndex!==index)});
+  }
+
+  /** 头像走独立接口（multipart），和配置保存无关；成功后直接写回 workspace。 */
+  async function uploadAvatar(file:File) {
+    if(!selected) return;
+    setAvatarBusy(true);
+    try {
+      const saved=await api.uploadAgentAvatar(selected.id,file);
+      upsert(saved);
+      message.success(t("头像已更新。"));
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function removeAvatar() {
+    if(!selected) return;
+    setAvatarBusy(true);
+    try {
+      await api.deleteAgentAvatar(selected.id);
+      upsert({...selected,avatar_sha256:null,avatar_content_type:null,avatar_updated_at:null});
+      message.success(t("头像已移除。"));
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   async function save():Promise<boolean> {
     if(!selected||!canWrite) return false;
     if(!draft.name.trim()) { setFormError(t("请填写名称")); return false; }
@@ -264,6 +332,17 @@ export function AgentStudio() {
     if(!draft.system_prompt.trim()) { setFormError(t("请填写系统提示词")); return false; }
     if(draft.skill_names.length>MAX_SKILLS) {
       setFormError(t("每个 Agent 最多绑定 20 个技能。")); return false;
+    }
+    // 只保存标题和内容都填了的快捷提示；半截行既不能展示也没法发给模型，
+    // 存进去只会让聊天空态出现一个点不动的按钮。
+    const quickPrompts=draft.quick_prompts
+      .map((item)=>({...item,title:item.title.trim(),prompt:item.prompt.trim()}))
+      .filter((item)=>item.title||item.prompt);
+    if(quickPrompts.some((item)=>!item.title||!item.prompt)) {
+      setFormError(t("快捷提示的标题和内容都要填写，或者整条删除。")); return false;
+    }
+    if(quickPrompts.length>MAX_QUICK_PROMPTS) {
+      setFormError(t("每个 Agent 最多 {0} 条快捷提示。",String(MAX_QUICK_PROMPTS))); return false;
     }
     setFormError("");
     setSaving(true);
@@ -275,6 +354,8 @@ export function AgentStudio() {
         system_prompt:draft.system_prompt,
         skill_names:draft.skill_names,
         secret_names:draft.secret_names,
+        welcome_message:draft.welcome_message.trim()||null,
+        quick_prompts:quickPrompts,
       });
       upsert(saved);
       setDraft(draftFromAgent(saved));
@@ -544,6 +625,26 @@ export function AgentStudio() {
         {formError&&<Alert type="error" showIcon message={formError}/>}
 
         {section==="identity"&&<>
+          <Field label={t("头像")}
+            extra={<small className="muted">
+              {t("PNG / JPEG / WebP，不超过 256 KB；没有头像时用 DiceBear 生成。")}
+            </small>}>
+            <div className="studio-avatar-row">
+              {selected && <AgentAvatar agent={selected} size={64} shape="square"/>}
+              <input ref={avatarInput} hidden type="file"
+                accept="image/png,image/jpeg,image/webp"
+                aria-label={t("上传头像")} disabled={!canWrite||avatarBusy}
+                onChange={(event)=>{
+                  const file=event.target.files?.[0];
+                  event.target.value="";
+                  if(file) void uploadAvatar(file);
+                }}/>
+              <Button disabled={!canWrite||avatarBusy} loading={avatarBusy}
+                onClick={()=>avatarInput.current?.click()}>{t("上传头像")}</Button>
+              {selected?.avatar_sha256&&<Button danger disabled={!canWrite||avatarBusy}
+                onClick={()=>void removeAvatar()}>{t("移除")}</Button>}
+            </div>
+          </Field>
           <Field label={t("名称")}>
             <Input maxLength={120} value={draft.name} disabled={!canWrite}
               onChange={(event)=>updateDraft({name:event.target.value})}/>
@@ -552,6 +653,38 @@ export function AgentStudio() {
             <Input.TextArea rows={3} maxLength={2000} value={draft.description}
               disabled={!canWrite}
               onChange={(event)=>updateDraft({description:event.target.value})}/>
+          </Field>
+          <Field label={t("欢迎语")}
+            extra={<small className="muted">
+              {t("聊天空态展示在 Agent 名字下面的一句话，留空则不显示。")}
+            </small>}>
+            <Input.TextArea rows={2} maxLength={4000} value={draft.welcome_message}
+              disabled={!canWrite} placeholder={t("例如：把需求丢给我，我帮你拆成可执行的任务。")}
+              onChange={(event)=>updateDraft({welcome_message:event.target.value})}/>
+          </Field>
+          <Field label={t("快捷提示")}
+            extra={<small className="muted">
+              {t("最多 {0} 条：聊天空态渲染成可点的起始问题，点击后填入输入框。",
+                String(MAX_QUICK_PROMPTS))}
+            </small>}>
+            <div className="studio-quick-list">
+              {draft.quick_prompts.map((item,index)=><div className="studio-quick-row" key={index}>
+                <Input value={item.title} maxLength={80} disabled={!canWrite}
+                  aria-label={`${t("快捷提示标题")} ${index+1}`}
+                  placeholder={t("标题，例如：拆解需求")}
+                  onChange={(event)=>updateQuickPrompt(index,{title:event.target.value})}/>
+                <Input value={item.prompt} maxLength={2000} disabled={!canWrite}
+                  aria-label={`${t("快捷提示内容")} ${index+1}`}
+                  placeholder={t("完整提示词，可含 {{变量}}")}
+                  onChange={(event)=>updateQuickPrompt(index,{prompt:event.target.value})}/>
+                <Button type="text" danger icon={<Trash2 size={15}/>}
+                  disabled={!canWrite} aria-label={`${t("删除快捷提示")} ${index+1}`}
+                  onClick={()=>removeQuickPrompt(index)}/>
+              </div>)}
+              <Button size="small" icon={<Plus size={14}/>}
+                disabled={!canWrite||draft.quick_prompts.length>=MAX_QUICK_PROMPTS}
+                onClick={addQuickPrompt}>{t("添加快捷提示")}</Button>
+            </div>
           </Field>
           <Field label={t("Agent ID")} extra={<small className="muted">
             {t("ID 用于 API、SDK 与渠道绑定，创建后不可修改。")}</small>}>
@@ -563,7 +696,7 @@ export function AgentStudio() {
             <div><span>{t("头像")}</span><b>{selected?.avatar_sha256 ? t("自定义") : t("DiceBear 回退")}</b></div>
           </div>
           <Typography.Paragraph type="secondary">
-            {t("头像、欢迎语与快捷提示属于呈现层，请到「Agent 管理」的编辑抽屉里修改。")}
+            {t("头像、欢迎语与快捷提示属于呈现层：改完保存即生效，但不进版本快照，回滚配置不会把它们带回旧状态。")}
           </Typography.Paragraph>
         </>}
 
@@ -775,6 +908,8 @@ export function AgentStudio() {
             {!previewMessages.length&&!previewBusy&&<div className="studio-preview-empty">
               <Rocket size={22} aria-hidden="true"/>
               <b>{t("用真实运行验证配置")}</b>
+              {selected?.welcome_message&&
+                <small className="studio-preview-welcome">{selected.welcome_message}</small>}
               <small>{t("发送一条消息，这次运行会和线上一样走模型、技能、工具与策略。")}</small>
               {selected?.quick_prompts?.slice(0,3).map((item,index)=>
                 <button type="button" key={`${item.title}-${index}`}

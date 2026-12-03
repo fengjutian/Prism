@@ -377,3 +377,66 @@ def test_deleting_an_agent_deletes_its_versions(client):
 
     with SessionLocal() as db:
         assert agent_versions.list_versions(db, agent["id"]) == []
+
+
+# ---------------------------------------------------------------------------
+# 呈现层：欢迎语与快捷提示
+# ---------------------------------------------------------------------------
+
+
+def test_presentation_fields_persist_without_creating_a_version(client):
+    """呈现层改动要存下来，但不进快照——回滚配置不该把用户后来改的欢迎语带走。"""
+    agent = _create_agent(client)
+
+    response = client.patch(
+        f"/api/v1/agents/{agent['id']}",
+        json={
+            "welcome_message": "把需求丢给我",
+            "quick_prompts": [
+                {"title": "拆解需求", "prompt": "拆一下 {{需求}}", "icon": "list-checks"},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["welcome_message"] == "把需求丢给我"
+    # exclude_unset 会连嵌套模型的默认值一起省略，所以没传的 color 不落库；
+    # 前端读取时按可选字段处理。
+    assert body["quick_prompts"] == [
+        {"title": "拆解需求", "prompt": "拆一下 {{需求}}", "icon": "list-checks"}
+    ]
+    # 只有创建时那一版；呈现层变化不产生噪声版本。
+    assert len(_versions(client, agent["id"])) == 1
+
+
+def test_presentation_fields_can_be_cleared(client):
+    agent = _create_agent(client)
+    client.patch(
+        f"/api/v1/agents/{agent['id']}",
+        json={"welcome_message": "hi", "quick_prompts": [{"title": "a", "prompt": "b"}]},
+    )
+
+    response = client.patch(
+        f"/api/v1/agents/{agent['id']}",
+        json={"welcome_message": None, "quick_prompts": []},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["welcome_message"] is None
+    assert response.json()["quick_prompts"] == []
+
+
+def test_quick_prompts_reject_partial_and_oversized_rows(client):
+    agent = _create_agent(client)
+    url = f"/api/v1/agents/{agent['id']}"
+
+    missing_prompt = client.patch(url, json={"quick_prompts": [{"title": "只有标题"}]})
+    assert missing_prompt.status_code == 422, missing_prompt.text
+
+    too_many = client.patch(
+        url,
+        json={"quick_prompts": [{"title": f"t{i}", "prompt": "p"} for i in range(13)]},
+    )
+    assert too_many.status_code == 422, too_many.text
+
+    explicit_null = client.patch(url, json={"quick_prompts": None})
+    assert explicit_null.status_code == 422, explicit_null.text

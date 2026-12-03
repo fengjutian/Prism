@@ -250,6 +250,47 @@
   font-size: 11px;
 }
 
+/* ---- 身份：头像、欢迎语与快捷提示 ---- */
+
+.studio-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.studio-quick-list {
+  display: grid;
+  gap: 8px;
+}
+
+.studio-quick-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.4fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+@media (max-width: 900px) {
+  .studio-quick-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .studio-quick-row > .ui-input-wrap:nth-child(1),
+  .studio-quick-row > .ui-input-wrap:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .studio-quick-row > .ui-button {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+
 .studio-meta-grid b {
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -424,6 +465,12 @@
 .studio-preview-empty small {
   max-width: 280px;
   line-height: 1.6;
+}
+
+.studio-preview-empty .studio-preview-welcome {
+  max-width: 300px;
+  color: var(--ink);
+  font-size: 12px;
 }
 
 .studio-preview-empty > svg {

@@ -17,8 +17,8 @@ const agent:Agent={
   supports_image_input:false,
   skill_names:["polite","outline"],
   secret_names:["GITHUB_TOKEN"],
-  welcome_message:null,
-  quick_prompts:[],
+  welcome_message:"欢迎来到写作台",
+  quick_prompts:[{title:"润色",prompt:"润色这段文字"}],
   avatar_sha256:null,
   avatar_content_type:null,
   avatar_updated_at:null,
@@ -89,6 +89,8 @@ describe("Studio 草稿",()=>{
       system_prompt:"You are a helpful assistant.",
       skill_names:[],
       secret_names:[],
+      welcome_message:"",
+      quick_prompts:[],
     });
   });
 
@@ -106,6 +108,20 @@ describe("Studio 草稿",()=>{
   it("新增或删除技能会被发现",()=>{
     const draft={...draftFromAgent(agent),skill_names:["polite"]};
     expect(draftDiff(draft,agent)).toContain("技能");
+  });
+
+  it("欢迎语与快捷提示的变化单独报告",()=>{
+    const welcome={...draftFromAgent(agent),welcome_message:"新欢迎语"};
+    expect(draftDiff(welcome,agent)).toEqual(["欢迎语"]);
+    const prompts={...draftFromAgent(agent),
+      quick_prompts:[{title:"润色",prompt:"换一种说法"}]};
+    expect(draftDiff(prompts,agent)).toEqual(["快捷提示"]);
+  });
+
+  it("快捷提示缺省 icon / color 与空串等价",()=>{
+    const withDefaults={...draftFromAgent(agent),
+      quick_prompts:[{title:"润色",prompt:"润色这段文字",icon:"",color:""}]};
+    expect(draftDiff(withDefaults,agent)).toEqual([]);
   });
 
   it("新建 Agent 没有基线，不报告差异",()=>{
@@ -133,5 +149,8 @@ describe("Studio 页面",()=>{
     expect(text).toContain("预览");
     expect(text).toContain("最近运行");
     expect(text).toContain("用真实运行验证配置");
+    expect(text).toContain("欢迎语");
+    expect(text).toContain("快捷提示");
+    expect(text).toContain("上传头像");
   });
 });
