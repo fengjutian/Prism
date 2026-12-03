@@ -1,0 +1,120 @@
+"""受控命令控制台：白名单、控制字符拒绝、参数引用、审计与权限。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.services import terminal
+from app.services.executor_client import ExecutorRun
+
+H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
+
+
+class _FakeClient:
+    last: dict | None = None
+
+    async def run(self, **kwargs) -> ExecutorRun:
+        _FakeClient.last = kwargs
+        return ExecutorRun(
+            status="succeeded",
+            exit_code=0,
+            stdout="file1\nfile2\n",
+            stderr="",
+            stdout_truncated=False,
+            stderr_truncated=False,
+            stdout_binary=False,
+            stderr_binary=False,
+            duration_ms=42,
+            artifacts=[],
+            workspace_dir=Path("."),
+        )
+
+
+@pytest.fixture
+def fake_executor(monkeypatch):
+    monkeypatch.setattr(terminal, "ExecutorClient", _FakeClient)
+    _FakeClient.last = None
+    return _FakeClient
+
+
+def test_catalog_lists_the_whitelist(client):
+    body = client.get("/api/v1/terminal/commands").json()
+    assert "ls" in body["allowed_commands"]
+    assert "rm" not in body["allowed_commands"]
+    assert body["max_timeout_seconds"] >= 1
+
+
+def test_exec_runs_a_whitelisted_command(client, fake_executor):
+    response = client.post("/api/v1/terminal/exec", json={"command": "ls -la /workspace"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["command"] == "ls"
+    assert body["status"] == "succeeded"
+    assert body["stdout"] == "file1\nfile2\n"
+    assert body["duration_ms"] == 42
+    # 传给执行器的是逐 token 引用后的命令，不是用户原文
+    assert fake_executor.last["command"] == "ls -la /workspace"
+    assert fake_executor.last["runtime"] == "shell"
+
+
+def test_exec_quotes_arguments(client, fake_executor):
+    response = client.post(
+        "/api/v1/terminal/exec", json={"command": 'cat "a b.txt"'}
+    )
+    assert response.status_code == 200
+    assert fake_executor.last["command"] == "cat 'a b.txt'"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -rf /",
+        "python -c 'print(1)'",
+        "ls; rm -rf /",
+        "cat /etc/passwd | grep root",
+        "echo $(whoami)",
+        "cat > /tmp/x",
+        "ls `id`",
+        "ls\nrm",
+    ],
+)
+def test_dangerous_or_unknown_commands_are_rejected(client, fake_executor, command):
+    response = client.post("/api/v1/terminal/exec", json={"command": command})
+    assert response.status_code == 422, command
+    assert fake_executor.last is None
+
+
+def test_timeout_is_clamped():
+    assert terminal.clamp_timeout(None) == terminal.DEFAULT_TIMEOUT_SECONDS
+    assert terminal.clamp_timeout(999) == terminal.MAX_TIMEOUT_SECONDS
+    assert terminal.clamp_timeout(0.1) == 0.5
+
+
+def test_viewer_cannot_execute(client, make_key, fake_executor):
+    viewer = make_key("viewer")
+    response = client.post(
+        "/api/v1/terminal/exec", json={"command": "ls"}, headers=H(viewer),
+    )
+    assert response.status_code == 403
+
+
+def test_exec_is_audited(client, fake_executor):
+    client.post("/api/v1/terminal/exec", json={"command": "ls"})
+    logs = client.get("/api/v1/audit-logs", params={"action": "terminal.exec"}).json()
+    assert logs["total"] >= 1
+    assert logs["items"][0]["decision"] == "allow"
+
+
+def test_denied_commands_leave_a_trace(client, fake_executor):
+    client.post("/api/v1/terminal/exec", json={"command": "rm -rf /"})
+    logs = client.get("/api/v1/audit-logs", params={"action": "terminal.exec"}).json()
+    assert logs["total"] >= 1
+    assert logs["items"][0]["decision"] == "deny"
+
+
+def test_executor_disabled_returns_501(client):
+    # 不替换 ExecutorClient：真实实现会因 executor_enabled=False 抛 501
+    response = client.post("/api/v1/terminal/exec", json={"command": "ls"})
+    assert response.status_code == 501

@@ -7,7 +7,7 @@ import time
 
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, require_permission
@@ -18,6 +18,7 @@ from app.core.security import READ, Principal
 from app.db.session import SessionLocal, get_db
 from app.models.entities import Run, RunEvent
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
+from app.services.audit import prefix_condition
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -51,11 +52,18 @@ def list_runs(
     agent_id: str | None = Query(default=None),
     conversation_id: str | None = Query(default=None),
     status: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
+    """运行列表：筛选 + 分页。
+
+    `q` 是**前缀**匹配，同时命中运行 id 与会话 id——界面上只有一个搜索框，
+    用户手里可能是 `run_2714…` 也可能是 `conv_…`。通配符由
+    `prefix_condition` 转义，搜 `%` 不会变成「匹配全部」。
+    """
     conditions = []
     if agent_id:
         conditions.append(Run.agent_id == agent_id)
@@ -63,6 +71,11 @@ def list_runs(
         conditions.append(Run.conversation_id == conversation_id)
     if status:
         conditions.append(Run.status == status)
+    if q and q.strip():
+        term = q.strip()
+        conditions.append(
+            or_(prefix_condition(Run.id, term), prefix_condition(Run.conversation_id, term))
+        )
 
     total = count_rows(db, Run, *conditions)
     statement = select(Run)

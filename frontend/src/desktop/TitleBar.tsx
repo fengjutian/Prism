@@ -92,7 +92,7 @@ export function TitleBar() {
           },
         }}>
           <Button type="text" className="titlebar-account" aria-label={t("账号菜单")}>
-            <UserAvatar size={20} seed={me?.name ?? undefined}/>
+            <UserAvatar size={20}/>
             <span className="titlebar-account-copy">
               <strong>{me?.name ?? t("当前用户")}</strong>
               {me?.role&&<small>{me.role}</small>}

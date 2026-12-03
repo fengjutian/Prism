@@ -1255,9 +1255,10 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 **只读**：这两个端点不做任何写操作，不下载、不替换、不落库。
 
 - `GET /version`：现在跑的这个版本。`read` 权限。
-  响应 `{ "version", "commit", "build_time", "api_version", "source" }`。
+  响应 `{ "version", "commit", "build_time", "api_version", "source", "ws_enabled" }`。
   `source` 取 `env`（构建期注入）/ `git`（源码形态读 git）/ `default`；
   取不到 commit 时是 `"unknown"`——**不是错误**（镜像里没有 `.git` 是常态）。
+  `ws_enabled` 是部署属性（WS 网关开没开），前端据此决定聊天走 WS 还是 SSE。
 - `GET /version/update`：有没有新版本。`read` 权限。
   响应 `{ "checked", "update_available", "current_version", "latest_version", "message" }`。
   `update_available` 是**三态**：`true` 有更新、`false` 已是最新、
@@ -1358,7 +1359,36 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 默认关闭（`OAUTH_LOGIN_ENABLED` / `LDAP_ENABLED`）。
 
-详见 [docs/features/oauth-ldap-login.md](features/oauth-ldap-login.md)。
+详见 [docs/features/oauth-ldap.md](features/oauth-ldap.md)。
+
+## SSO Cookie 会话 + CSRF 防护
+
+默认关闭（`COOKIE_SESSION_ENABLED=false`）。**开启后对所有端点生效**——
+凭据优先级改为 **Authorization 头 > X-API-Key 头 > Cookie**。
+
+- `POST /auth/password/login`：开关开时**额外**种下两个 cookie：
+  `session`（`HttpOnly`）与 `csrf_token`（**非 HttpOnly**）。响应体里的
+  `access_token` **照旧保留**。
+- `POST /auth/password/logout`：吊销会话并清掉两个 cookie。
+- 其余端点行为不变，只是多一条凭据来源。
+
+**CSRF 规则**：只有「凭据来自 cookie」的请求才校验，且只校验写方法
+（POST/PUT/PATCH/DELETE）：
+
+| 请求 | 结果 |
+|---|---|
+| Authorization 头 / X-API-Key 头认证 | **不校验**（SDK / CLI 不被挡住） |
+| cookie 认证 + GET/HEAD/OPTIONS/TRACE | 不校验 |
+| cookie 认证 + 写方法 + `X-CSRF-Token` 与 `csrf_token` cookie 一致 | 放行 |
+| cookie 认证 + 写方法 + 缺头 / 头不一致 | **403** |
+
+前端：所有请求带 `credentials:"include"`；写方法从 `document.cookie` 读
+`csrf_token` 放进 `X-CSRF-Token` 头（GET 不加——加了会触发 CORS 预检）。
+
+`COOKIE_SECURE` 默认 false（本地 http 调试时 Secure cookie 存不住）；
+生产走 https 反代时置 true。
+
+详见 [docs/features/cookie-session.md](features/cookie-session.md)。
 
 ## 会话历史版本化
 

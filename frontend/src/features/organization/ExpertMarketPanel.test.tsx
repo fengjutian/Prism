@@ -25,6 +25,7 @@ vi.mock("../../api", () => ({
     uninstallExpertPackage: mocks.uninstallExpertPackage,
   },
   publishExpertPackage: vi.fn(),
+  readCsrfToken: () => "",
   tokenStore: {get:()=>"",set:()=>undefined},
 }));
 

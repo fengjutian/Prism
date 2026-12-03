@@ -7,11 +7,11 @@
  *   3. 本地生成没有网络抖动，列表里几十个头像不会排队。
  *
  * 同一个 seed 永远得到同一张脸——后端换语言、换风格都不用改，
- * 因为 seed 由调用方决定（Agent 用 id，用户用名字）。
+ * 因为 seed 由调用方决定（Agent 用 id）。
  *
- * 为什么懒加载：@dicebear/core 加上两个风格定义打包后约 263KB（未压缩），
+ * 为什么懒加载：@dicebear/core 加上风格定义打包后约 200KB（未压缩），
  * 静态 import 会把它塞进首屏的公共 chunk。而头像只是列表里的小图，
- * 晚几十毫秒渲染没人看得出来，首屏却能少背这 263KB。
+ * 晚几十毫秒渲染没人看得出来，首屏却能少背这些体积。
  */
 import {useEffect, useState} from "react";
 import type {DiceAvatarKind} from "./diceAvatarCore";

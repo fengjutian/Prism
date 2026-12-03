@@ -456,9 +456,15 @@ export const api={
    {method:"POST",body:JSON.stringify({slug,version})}),
  enabledModels:()=>request<{models:string[]}>("/models/enabled"),
  localModelProviders:(signal?:AbortSignal)=>request<import("./types").LocalModelProvider[]>("/models/providers",{signal}),
- saveModelProvider:(id:string,data:{name:string;base_url:string;api_key?:string;enabled:boolean;models:string[]})=>
+ /** 提供商预设清单（只读，不含任何凭据）：填表时的建议值。 */
+ modelPresets:(signal?:AbortSignal)=>request<import("./types").ProviderPreset[]>("/models/presets",{signal}),
+ saveModelProvider:(id:string,data:{name:string;base_url:string;api_key?:string;enabled:boolean;models:string[];capabilities?:CapabilityBlock})=>
    request<import("./types").LocalModelProvider>(`/models/providers/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(data)}),
  testModelProvider:(id:string)=>request<{models:string[]}>(`/models/providers/${encodeURIComponent(id)}/test`,{method:"POST"}),
+ /** 版本信息：含 ws_enabled（部署属性），前端据此决定聊天走 WS 还是 SSE。 */
+ version:()=>request<{
+  version:string;commit:string;build_time:string;api_version:string;source:string;ws_enabled:boolean;
+ }>("/version"),
  /** 新建 Agent 的默认模型（`source` 说明它来自目录设置还是 MODEL_NAME）。 */
  defaultModel:()=>request<{model:string;source:"catalog"|"env"|"unset"}>("/models/default"),
  saveDefaultModel:(model:string)=>
@@ -571,9 +577,33 @@ export const api={
  /** 校验审计哈希链，指出首个断裂点。 */
  verifyAudit:()=>request<AuditVerifyResult>("/audit-logs/verify"),
 
- runs:(agentId?:string,limit=20)=>
-  request<Page<Run>>(`/runs?limit=${limit}${agentId?`&agent_id=${encodeURIComponent(agentId)}`:""}`),
- runEvents:(runId:string)=>request<Page<RunEvent>>(`/runs/${runId}/events?limit=100`),
+ /**
+  * 运行列表：筛选与分页都走服务端。
+  *
+  * `q` 同时按运行 id 与会话 id 做**前缀**匹配（服务端会转义 LIKE 通配符），
+  * 和 `agent_id` / `status` 是「与」的关系。`limit` 默认 20，与服务端的
+  * 分页信封一起用：`total` 是筛选后的总数，不是当前页条数。
+  */
+ runs:(query?:string|{limit?:number;offset?:number;agent_id?:string;status?:string;conversation_id?:string;q?:string})=>{
+  const params=new URLSearchParams();
+  if(typeof query==="string") { if(query) params.set("agent_id",query); }
+  else if(query){
+   if(query.limit!==undefined) params.set("limit",String(query.limit));
+   if(query.offset) params.set("offset",String(query.offset));
+   if(query.agent_id) params.set("agent_id",query.agent_id);
+   if(query.status) params.set("status",query.status);
+   if(query.conversation_id) params.set("conversation_id",query.conversation_id);
+   if(query.q?.trim()) params.set("q",query.q.trim());
+  }
+  if(!params.has("limit")) params.set("limit","20");
+  return request<Page<Run>>(`/runs?${params.toString()}`);
+ },
+ runEvents:(runId:string,query?:{limit?:number;offset?:number})=>{
+  const params=new URLSearchParams();
+  params.set("limit",String(query?.limit ?? 100));
+  if(query?.offset) params.set("offset",String(query.offset));
+  return request<Page<RunEvent>>(`/runs/${runId}/events?${params.toString()}`);
+ },
 
  currentTenant:(signal?:AbortSignal)=>request<Tenant>("/tenants/current",{signal}), createTenant:(data:{id:string;name:string})=>
   request<Tenant>("/tenants",{method:"POST",body:JSON.stringify(data)}),
@@ -582,7 +612,13 @@ export const api={
   request<Membership>("/memberships",{method:"POST",body:JSON.stringify(data)}),
  updateMembership:(id:string,role:string)=>
   request<Membership>(`/memberships/${id}`,{method:"PATCH",body:JSON.stringify({role})}),
- removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Page<Invitation>>("/invitations"), impersonationGrants:()=>request<ImpersonationGrant[]>("/impersonation/grants"), expertPackages:()=>request<ExpertPackage[]>("/expert-packages"),
+ removeMembership:(id:string)=>request<void>(`/memberships/${id}`,{method:"DELETE"}), invitations:()=>request<Page<Invitation>>("/invitations"), impersonationGrants:()=>request<ImpersonationGrant[]>("/impersonation/grants"), terminalCommands:()=>request<{commands:{name:string;description:string}[];allowed_commands:string[];
+  max_timeout_seconds:number;max_command_chars:number}>("/terminal/commands"),
+ terminalExec:(command:string,timeoutSeconds?:number)=>request<{
+  command:string;status:string;exit_code:number|null;stdout:string;stderr:string;
+  stdout_truncated:boolean;stderr_truncated:boolean;duration_ms:number;image:string;
+ }>("/terminal/exec",{method:"POST",body:JSON.stringify({
+  command,timeout_seconds:timeoutSeconds??null})}), expertPackages:()=>request<ExpertPackage[]>("/expert-packages"),
  expertPackage:(name:string)=>request<ExpertPackageDetail>(
   `/expert-packages/${encodeURIComponent(name)}`),
  installExpertPackage:(name:string,version?:string)=>request<ExpertInstallResult>(

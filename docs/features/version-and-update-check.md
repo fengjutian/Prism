@@ -48,8 +48,11 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/v1/version` | `version` / `commit` / `build_time` / `api_version` / `source` |
+| GET | `/api/v1/version` | `version` / `commit` / `build_time` / `api_version` / `source` / `ws_enabled` |
 | GET | `/api/v1/version/update` | `checked` / `update_available` / `current_version` / `latest_version` / `message` |
+
+`ws_enabled` 是**部署属性**（WebSocket 网关开没开）：前端据此决定聊天走 WS
+还是 SSE——SSE 始终是主通道，WS 只是可选通道（见 [ws-gateway.md](ws-gateway.md)）。
 
 两个端点都在 `/api/v1` 下，因此**需要鉴权**——
 版本号与 commit 属于部署信息，不该匿名可读

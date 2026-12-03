@@ -1,6 +1,24 @@
 import {create} from "zustand";
-import {api, tokenStore} from "../api";
+import {api, readCsrfToken, tokenStore} from "../api";
 import type {Me} from "../types";
+
+/**
+ * cookie 会话模式的标记。
+ *
+ * 服务端开了 cookie 会话（`COOKIE_SESSION_ENABLED`）时，登录响应会种下
+ * `csrf_token` cookie——**它不是 HttpOnly**，前端读得到，这就是「服务端开了
+ * cookie 会话」的信号。
+ *
+ * 此时**不把 access token 存进 sessionStorage**：那正是这套机制要消掉的
+ * XSS 窃取面（cookie 是 HttpOnly，JS 读不到）。
+ * 状态里的 `token` 只是一个「已登录」标记，用这个常量占位。
+ */
+export const COOKIE_SESSION_MARKER = "cookie-session";
+
+/** 当前是不是 cookie 会话模式（服务端种下了 csrf cookie）。 */
+export function cookieSessionActive(): boolean {
+  return readCsrfToken() !== "";
+}
 
 /** ApiError 带 status；这里只关心状态码，不要求必须是 Error 实例。 */
 function statusOf(error: unknown): number | undefined {
@@ -25,16 +43,19 @@ interface AuthState {
 }
 
 export const useAuth = create<AuthState>((set, get) => ({
-  token: tokenStore.get(),
+  // cookie 会话模式下 sessionStorage 里没有 token，但 cookie 还在——刷新后仍算已登录。
+  token: tokenStore.get() || (cookieSessionActive() ? COOKIE_SESSION_MARKER : ""),
   me: null,
   rejected: false,
   loadingMe: false,
   signInWithToken: async (token) => {
     const trimmed = token.trim();
     if (!trimmed) return false;
-    // 先落 token，`/me` 请求才能带上它；401 时再清掉。
-    tokenStore.set(trimmed);
-    set({token: trimmed, rejected: false, loadingMe: true});
+    // cookie 会话模式：服务端已经种下 HttpOnly 会话 cookie，
+    // 不要再把 token 存进 sessionStorage（那会让 XSS 又能偷到它）。
+    const cookieMode = cookieSessionActive();
+    if (!cookieMode) tokenStore.set(trimmed);
+    set({token: cookieMode ? COOKIE_SESSION_MARKER : trimmed, rejected: false, loadingMe: true});
     try {
       const me = await api.me();
       set({me, loadingMe: false});

@@ -79,7 +79,7 @@ def _git_head() -> str | None:
     return _git_head_cache
 
 
-def current_version() -> dict[str, str]:
+def current_version() -> dict[str, Any]:
     """现在跑的这个版本的全部信息。
 
     版本来源的优先级：
@@ -111,6 +111,9 @@ def current_version() -> dict[str, str]:
         "build_time": build_time or "unknown",
         "api_version": API_VERSION,
         "source": source,
+        # 传输能力：**部署属性**，不是租户属性（见 docs/features/version-and-update-check.md）。
+        # 前端据此决定聊天用 WS 还是 SSE——SSE 始终是主通道，WS 只是可选。
+        "ws_enabled": bool(settings.ws_enabled),
     }
 
 

@@ -29,6 +29,7 @@ from app.api.error_handlers import register_exception_handlers
 from app.api.gateway_routes import router as gateway_router
 from app.api.git_routes import router as git_router
 from app.api.governance_routes import router as governance_router
+from app.api.terminal_routes import router as terminal_router
 from app.api.expert_market_routes import router as expert_market_router
 from app.api.impersonation_routes import router as impersonation_router
 from app.api.invitation_routes import router as invitation_router
@@ -309,6 +310,7 @@ app.include_router(slash_router)
 app.include_router(invitation_router)
 app.include_router(impersonation_router)
 app.include_router(expert_market_router)
+app.include_router(terminal_router)
 app.include_router(tenant_router)
 app.include_router(persona_router)
 app.include_router(oauth_router)

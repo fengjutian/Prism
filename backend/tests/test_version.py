@@ -54,6 +54,15 @@ def test_version_endpoint_requires_authentication(client):
     assert routes, "版本端点没挂上"
 
 
+def test_version_endpoint_reports_the_ws_capability(client, monkeypatch):
+    """WS 网关开没开是**部署属性**，前端据此决定聊天走 WS 还是 SSE。"""
+    monkeypatch.setattr(version_module.settings, "ws_enabled", False)
+    assert client.get("/api/v1/version").json()["ws_enabled"] is False
+
+    monkeypatch.setattr(version_module.settings, "ws_enabled", True)
+    assert client.get("/api/v1/version").json()["ws_enabled"] is True
+
+
 def test_env_injected_version_wins(monkeypatch):
     """构建期注入的版本信息优先于 git。"""
     monkeypatch.setattr(version_module.settings, "app_version", "9.9.9")

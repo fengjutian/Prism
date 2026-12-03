@@ -4,7 +4,7 @@ import {
   MessageCircle as CommentOutlined, SlidersHorizontal as ControlOutlined, Database as DatabaseOutlined,
   Inbox as InboxOutlined, KeyRound as KeyOutlined, Lock as LockOutlined, Workflow as PartitionOutlined,
   CirclePlay as PlayCircleOutlined, Bot as RobotOutlined, Rocket as RocketOutlined, Search as SearchOutlined, Settings as SettingOutlined,
-  ShieldCheck, UserRound, Users as TeamOutlined, Zap as ThunderboltOutlined, Wrench as ToolOutlined,
+  ShieldCheck, SquareTerminal, UserRound, Users as TeamOutlined, Zap as ThunderboltOutlined, Wrench as ToolOutlined,
 } from "lucide-react";
 import type {ReactNode} from "react";
 
@@ -29,6 +29,7 @@ export const navigation: NavGroup[] = [
     {id: "memory", label: "记忆", title: "长期记忆", icon: <BulbOutlined/>},
     {id: "artifacts", label: "产物", title: "产物", icon: <InboxOutlined/>},
     {id: "git", label: "仓库", title: "代码仓库", icon: <BranchesOutlined/>},
+    {id: "terminal", label: "终端", title: "命令终端", icon: <SquareTerminal/>},
   ]},
   {label: "Agent 配置", items: [
     {id: "studio", label: "Agent Studio", title: "Agent Studio", icon: <RocketOutlined/>},

@@ -20,6 +20,7 @@ vi.mock("../../api", () => ({
     createInvitation: mocks.createInvitation,
     revokeInvitation: mocks.revokeInvitation,
   },
+  readCsrfToken: () => "",
   tokenStore: {get:()=>"",set:()=>undefined},
 }));
 

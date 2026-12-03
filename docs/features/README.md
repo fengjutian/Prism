@@ -32,7 +32,9 @@
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](ollama-model-management.md) | 本次改动 |
 | 工具目录 catalog（把工具按场景打包） | ✅ 已实现（默认关闭；前端不做） | [tool-catalog.md](tool-catalog.md) | 本次改动 |
 | 首启向导与 TLS（出厂不再带默认口令） | ✅ 已实现（前端向导不做） | [first-run-setup.md](first-run-setup.md) | 本次改动 |
-| OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap-login.md](oauth-ldap-login.md) | 本次改动 |
+| OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap.md](oauth-ldap.md) | 本次改动 |
+| SSO Cookie 会话 + CSRF 防护 | ✅ 已实现（默认关闭；cookie 与 CSRF 同一开关） | [cookie-session.md](cookie-session.md) | 本次改动 |
+| ONNX 嵌入后端（本地语义模型） | ✅ 已实现（接入层；默认关，模型文件不入库） | [onnx-embedding-backend.md](onnx-embedding-backend.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
@@ -90,6 +92,7 @@
 | 成员邀请（一次性令牌 / 按邮箱认领身份） | ✅ 已实现 | [membership-invitations.md](membership-invitations.md) | 本次改动 |
 | 跨租户 impersonation（限时 / 只读或读写 / 全审计） | ✅ 已实现（仅平台超管） | [impersonation.md](impersonation.md) | 本次改动 |
 | 专家市场发布（JSON 包 / 签名 / 安装卸载） | ✅ 已实现（租户内市场） | [expert-market.md](expert-market.md) | 本次改动 |
+| 受控命令控制台（白名单 / 独立容器 / 非状态化） | 🚧 受控版（不是任意 shell / REPL） | [terminal.md](terminal.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 绑定 | ✅ 已实现（默认关；LDAP 需可选依赖 ldap3） | [oauth-ldap.md](oauth-ldap.md) | 本次改动 |
 | WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验） | [ws-gateway.md](ws-gateway.md) | 本次改动 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |

@@ -10,6 +10,7 @@ import {useEffect,useRef,useState} from "react";
 import {ImageOff, Mail, Trash2, Upload, UserRound} from "lucide-react";
 import {api} from "../api";
 import {Alert, App, Button, Field, Input, Typography} from "../shared/ui/kit";
+import {BUILTIN_AVATAR_CATEGORIES,BUILTIN_AVATARS,BuiltinAvatar,builtinAvatarFile} from "../shared/ui/BuiltinAvatar";
 import {UserAvatar} from "../shared/ui/UserAvatar";
 import {useAuth} from "../stores/auth";
 import {useProfile} from "../stores/profile";
@@ -53,6 +54,7 @@ export function ProfilePage() {
   const [email,setEmail]=useState("");
   const [saving,setSaving]=useState(false);
   const [avatarBusy,setAvatarBusy]=useState(false);
+  const [avatarCategory,setAvatarCategory]=useState<(typeof BUILTIN_AVATAR_CATEGORIES)[number]>("机器人");
   const [error,setError]=useState("");
   const avatarInput=useRef<HTMLInputElement|null>(null);
 
@@ -118,6 +120,21 @@ export function ProfilePage() {
     }
   }
 
+  async function applyBuiltin(preset:string) {
+    if(avatarBusy) return;
+    setAvatarBusy(true);
+    setError("");
+    try{
+      // 内置头像先光栅化成 PNG，再走与上传相同的接口与校验。
+      apply(await api.uploadUserAvatar(await builtinAvatarFile(preset)));
+      message.success(t("头像已更新"));
+    }catch(reason){
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }finally{
+      setAvatarBusy(false);
+    }
+  }
+
   if(!profile){
     return <div className="workspace-page profile-page">
       <div className="profile-loading">
@@ -133,7 +150,7 @@ export function ProfilePage() {
   return <div className="workspace-page profile-page">
     <header className="profile-hero">
       <div className="profile-hero-avatar">
-        <UserAvatar size={88} seed={profile.name} title={profile.name}/>
+        <UserAvatar size={88} title={profile.name}/>
         <button type="button" className="profile-avatar-edit" disabled={avatarBusy}
           aria-label={t("更换头像")} onClick={()=>avatarInput.current?.click()}>
           <Upload size={14} aria-hidden="true"/>
@@ -200,14 +217,34 @@ export function ProfilePage() {
           </div>
         </div>
         <div className="profile-avatar-row">
-          <UserAvatar size={56} seed={profile.name} shape="square"/>
+          <UserAvatar size={56} shape="square"/>
           <div className="profile-avatar-copy">
-            <b>{profile.avatar_sha256?t("自定义头像"):t("自动生成" )}</b>
+            <b>{profile.avatar_sha256?t("自定义头像"):t("自动生成")}</b>
             <small className="muted">
               {profile.avatar_sha256
                 ? t("最近更新于 {0}",formatTime(profile.avatar_updated_at))
                 : t("按显示名生成，换名字会换一张脸。")}
             </small>
+          </div>
+        </div>
+        <div className="profile-builtin">
+          <div className="profile-builtin-head">
+            <b>{t("内置头像")}</b>
+            <small className="muted">{t("点击头像立即应用。")}</small>
+          </div>
+          <div className="profile-builtin-tabs" role="group" aria-label={t("选择内置头像")}>
+            {BUILTIN_AVATAR_CATEGORIES.map((category)=><Button key={category} size="small"
+              variant={category===avatarCategory?"primary":"default"}
+              aria-pressed={category===avatarCategory}
+              onClick={()=>setAvatarCategory(category)}>{t(category)}</Button>)}
+          </div>
+          <div key={avatarCategory} className="profile-builtin-options">
+            {BUILTIN_AVATARS[avatarCategory].map((preset,index)=><button key={preset} type="button"
+              className="profile-builtin-option" disabled={avatarBusy}
+              aria-label={avatarCategory==="机器人"?t("内置头像 {0}",index+1):preset}
+              onClick={()=>void applyBuiltin(preset)}>
+              <BuiltinAvatar preset={preset} size={40} shape="square"/>
+            </button>)}
           </div>
         </div>
         <ul className="profile-facts">

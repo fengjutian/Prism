@@ -1,18 +1,41 @@
 import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
 import {App} from "../../shared/ui/kit";
-import type {LocalModelProvider} from "../../types";
+import type {LocalModelProvider, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import {
+  buildProviderSavePayload, capabilityDraftFromProvider, emptyCapabilityDraft, ModelCapabilitiesEditor,
+  presetCapabilityDraft,
+} from "./ModelCapabilitiesEditor";
+import type {CapabilityDraft} from "./ModelCapabilitiesEditor";
 import "./model-providers.css";
 
-const presets=[
-  {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com",models:["deepseek-v4-pro","deepseek-flash"]},
-  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1",models:["MiniMax-M3.1-Flash"]},
-  {id:"kimi",name:"Kimi",base_url:"https://api.moonshot.cn/v1",models:["kimi-k2.5"]},
-  {id:"qwen",name:"Qwen",base_url:"https://dashscope.aliyuncs.com/compatible-mode/v1",models:["qwen-plus"]},
+/**
+ * 预设的兜底清单：前端原来硬编码的那 4 个。
+ *
+ * 正常情况下预设以 `GET /api/v1/models/presets` 为准（那边还有 anthropic、
+ * ollama，并且带能力与推理元数据）；后端读不到时用这份兜底，预设区不会变空。
+ */
+const fallbackPresets:ProviderPreset[]=[
+  {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com",kind:"openai_compatible",
+    protocol:"openai_chat_completions",auth_style:"bearer",models:["deepseek-v4-pro","deepseek-flash"],
+    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
+    reasoning:{adapter:null,modes:[],efforts:[]}},
+  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1",kind:"openai_compatible",
+    protocol:"openai_chat_completions",auth_style:"bearer",models:["MiniMax-M3.1-Flash"],
+    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
+    reasoning:{adapter:null,modes:[],efforts:[]}},
+  {id:"kimi",name:"Kimi",base_url:"https://api.moonshot.cn/v1",kind:"openai_compatible",
+    protocol:"openai_chat_completions",auth_style:"bearer",models:["kimi-k2.5"],
+    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
+    reasoning:{adapter:null,modes:[],efforts:[]}},
+  {id:"qwen",name:"Qwen",base_url:"https://dashscope.aliyuncs.com/compatible-mode/v1",kind:"openai_compatible",
+    protocol:"openai_chat_completions",auth_style:"bearer",models:["qwen-plus"],
+    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
+    reasoning:{adapter:"dashscope",modes:["auto","enabled","disabled"],efforts:["1024","8192"]}},
 ];
 const blank:LocalModelProvider={id:"",name:"",base_url:"",enabled:false,models:[],has_key:false};
 
@@ -22,12 +45,14 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const {t}=usePreferences();
   const {message}=App.useApp();
   const [providers,setProviders]=useState<LocalModelProvider[]>([]);
+  const [presets,setPresets]=useState<ProviderPreset[]>(fallbackPresets);
   const [loading,setLoading]=useState(true);
   const [loadError,setLoadError]=useState<string|null>(null);
   const [loadAttempt,setLoadAttempt]=useState(0);
   const [draft,setDraft]=useState<LocalModelProvider|null>(null);
   const [key,setKey]=useState("");
   const [modelText,setModelText]=useState("");
+  const [capDraft,setCapDraft]=useState<CapabilityDraft>(emptyCapabilityDraft());
   const [busy,setBusy]=useState(false);
   const [editing,setEditing]=useState(false);
   const [defaultModel,setDefaultModel]=useState("");
@@ -49,6 +74,32 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     });
     return ()=>controller.abort();
   },[loadAttempt]);
+
+  /** 预设清单以后端为准；读不到就用本地兜底清单，预设区不会变空。 */
+  useEffect(()=>{
+    const controller=new AbortController();
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]);
+    api.modelPresets(signal).then((items)=>{
+      if(controller.signal.aborted||!items.length) return;
+      setPresets(items);
+    }).catch(()=>{ /* 后端不可达：沿用兜底清单 */ });
+    return ()=>controller.abort();
+  },[]);
+
+  /** 推理档位提示：按适配器归拢预设的 `reasoning.efforts`，给 effort 输入框做 datalist。 */
+  const effortHints=useMemo(()=>{
+    const hints:Record<string,string[]>={};
+    for(const preset of presets) {
+      const adapter=preset.reasoning?.adapter;
+      if(!adapter) continue;
+      const list=hints[adapter]??[];
+      for(const effort of preset.reasoning?.efforts??[]) {
+        if(!list.includes(effort)) list.push(effort);
+      }
+      hints[adapter]=list;
+    }
+    return hints;
+  },[presets]);
 
   /** 默认模型与可选模型清单都是可选能力：拿不到只影响填写便利性，不阻塞供应商管理。 */
   useEffect(()=>{
@@ -85,6 +136,18 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     setEditing(existing);
     setKey("");
     setModelText(provider.models.join("\n"));
+    setCapDraft(capabilityDraftFromProvider(provider.capabilities));
+  }
+
+  /** 点预设卡片：填表，并把预设的能力与推理适配器带进能力配置区当初值。 */
+  function openPreset(preset:ProviderPreset) {
+    const existing=providers.find((item)=>item.id===preset.id);
+    if(existing) {
+      open(existing,true);
+      return;
+    }
+    open({...blank,id:preset.id,name:preset.name,base_url:preset.base_url,models:[...preset.models]},false);
+    setCapDraft(presetCapabilityDraft(preset));
   }
 
   async function save(test=false) {
@@ -95,13 +158,16 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     }
     setBusy(true);
     try {
-      const saved=await api.saveModelProvider(draft.id,{
+      // **能力没被改过就不发 capabilities 键**：后端收到 None 表示不动能力。
+      const payload=buildProviderSavePayload({
         name:draft.name,base_url:draft.base_url,api_key:key.trim()||undefined,
         enabled:draft.enabled,models:modelText.split(/\r?\n/).map((model)=>model.trim()).filter(Boolean),
-      });
+      },capDraft);
+      const saved=await api.saveModelProvider(draft.id,payload);
       setProviders((items)=>[...items.filter((item)=>item.id!==saved.id),saved]);
       void api.enabledModels().then((result)=>setModelOptions(result.models)).catch(()=>setModelOptions([]));
       setKey("");
+      setCapDraft(capabilityDraftFromProvider(saved.capabilities));
       if(test) {
         setDraft(saved);
         setEditing(true);
@@ -127,6 +193,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     if(busy) return;
     setDraft(null);
     setKey("");
+    setCapDraft(emptyCapabilityDraft());
   };
 
   return <>
@@ -142,7 +209,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
           const existing=providers.find((item)=>item.id===preset.id);
           return <Button key={preset.id} className="model-provider-card" disabled={loading||!!loadError}
             aria-label={`${preset.name} · ${t(existing?"编辑":"配置")}`}
-            onClick={()=>open(existing??{...blank,...preset},Boolean(existing))}>
+            onClick={()=>openPreset(preset)}>
             <Plug size={18} aria-hidden="true"/>
             <span><strong>{preset.name}</strong><small>{t(existing?"编辑":"配置")}</small></span>
           </Button>;
@@ -205,6 +272,9 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
           <ShadTextarea className="ctl-input" rows={4} value={modelText} onChange={(event)=>setModelText(event.target.value)}/>
           <small className="muted">{t("测试成功后自动填入发现的模型，点击保存生效。")}</small>
         </label>
+        <ModelCapabilitiesEditor draft={capDraft} onChange={setCapDraft}
+          models={modelText.split(/\r?\n/).map((model)=>model.trim()).filter(Boolean)}
+          effortHints={effortHints}/>
         <div>
           <label style={{display:"inline-flex",alignItems:"center"}}>
             <ShadCheckbox checked={draft.enabled} onCheckedChange={(enabled)=>setDraft({...draft,enabled})}/>

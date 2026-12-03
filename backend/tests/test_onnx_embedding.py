@@ -271,7 +271,9 @@ def test_onnx_provider_pools_with_the_attention_mask_and_normalises():
         assert abs(sum(value * value for value in vector) ** 0.5 - 1.0) < 1e-9
 
     # "c" 只有一个 token 有效（后面是 padding），池化结果必须只算它自己。
-    expected = [14.0 / 745**0.5, 15.0 / 745**0.5, 18.0 / 745**0.5]
+    # 假会话第 1 行第 0 位的值 = (batch+1)*7 + (pos+1)*3 + axis² = 14 + 3 + axis²
+    # → [17, 18, 21]；padding 位（mask=0）必须被排除在外。
+    expected = [17.0 / 1054**0.5, 18.0 / 1054**0.5, 21.0 / 1054**0.5]
     assert vectors[1] == pytest.approx(expected)
     # 两条文本的方向不同，不能被池化成同一个向量。
     assert vectors[0] != pytest.approx(vectors[1])

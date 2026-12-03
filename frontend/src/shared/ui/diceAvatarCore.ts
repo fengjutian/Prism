@@ -4,23 +4,23 @@
  * 这个模块被 DiceAvatar 动态 import，所以 @dicebear/core 的体积不会进首屏 chunk。
  */
 import {Avatar as DiceAvatarCore, Style} from "@dicebear/core";
-import initialsStyle from "@dicebear/styles/initials.json" with {type: "json"};
 import voxelBotStyle from "@dicebear/styles/voxel-bot.json" with {type: "json"};
 
 /**
  * 风格定义表。样式 JSON 是静态资源，浏览器端 import 会被 Vite 内联，
  * 不会在运行时去网络取。
  *
- * 许可：voxel-bot 与 initials 都是 CC0 1.0，可商用、无需署名。
+ * 许可：voxel-bot 是 CC0 1.0，可商用、无需署名。
  * 换风格时务必查 https://www.dicebear.com/licenses/ —— 各风格许可不同，
  * CC BY 4.0 的需要署名，artist's own terms 的（如 bottts / avataaars）
  * 商用前得读作者条款。
+ *
+ * 用户默认头像不走 DiceBear：改用 Lucide 的 UserRound 图标（见 UserAvatar），
+ * 首字母色块在成员列表里辨识度差，也容易被误认为占位符。
  */
 const STYLE_DEFINITIONS = {
   /** Agent 用：机器人形象，小尺寸（29px）下辨识度最好。 */
   agent: voxelBotStyle,
-  /** 用户用：首字母块，轻量且语义上就是"人"。 */
-  user: initialsStyle,
 } as const;
 
 export type DiceAvatarKind = keyof typeof STYLE_DEFINITIONS;

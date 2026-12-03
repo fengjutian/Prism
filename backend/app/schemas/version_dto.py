@@ -14,6 +14,9 @@ class VersionRead(BaseModel):
     api_version: str
     # env（构建期注入）/ git（源码形态读 git）/ default（都没有）
     source: str
+    # WebSocket 网关开没开（部署属性）。前端据此决定聊天走 WS 还是 SSE——
+    # SSE 始终是主通道，WS 只是可选通道。
+    ws_enabled: bool = False
 
 
 class UpdateCheckRead(BaseModel):

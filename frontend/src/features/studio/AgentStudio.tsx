@@ -6,7 +6,7 @@ import {
   Space, Spin, Switch, Tag, Typography,
 } from "../../shared/ui/kit";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
-import {DiceAvatar} from "../../shared/ui/DiceAvatar";
+import {BUILTIN_AVATAR_CATEGORIES,BUILTIN_AVATARS,BuiltinAvatar,builtinAvatarFile} from "../../shared/ui/BuiltinAvatar";
 import {api, sendMessageStream} from "../../api";
 import type {Agent, AgentRelease, AgentTool, AgentVersion, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -36,37 +36,6 @@ type SectionKey = typeof SECTIONS[number]["key"];
 const AgentCompositionGraph=lazy(()=>import("./AgentCompositionGraph")
   .then((module)=>({default:module.AgentCompositionGraph})));
 
-const AVATAR_PRESETS=Array.from({length:36},(_,index)=>`agent-avatar-preset-${index+1}`);
-const AVATAR_CATEGORIES=["机器人","小动物","卡通人物"] as const;
-const ANIMAL_AVATARS=["🐱","🐶","🐰","🦊","🐼","🐨","🐻","🐯","🦁","🐸","🐵","🐹","🐧","🦉","🐥","🦄"];
-const CHARACTER_AVATARS=["🧑‍🚀","🧑‍🔬","🧑‍🎨","🧑‍🍳","🧑‍💻","🧑‍🚒","🧑‍✈️","🧑‍🌾","👩‍🎤","👨‍🏫","🧙","🧚","🧝","🦸","🥷","🎅"];
-
-async function presetAvatarFile(preset:string, isRobot:boolean):Promise<File> {
-  const size=128;
-  const canvas=document.createElement("canvas");
-  canvas.width=size;
-  canvas.height=size;
-  const context=canvas.getContext("2d");
-  if(!context) throw new Error("Could not render avatar");
-  if(isRobot) {
-    const {diceAvatarDataUri}=await import("../../shared/ui/diceAvatarCore");
-    const image=new Image();
-    image.src=diceAvatarDataUri(preset,"agent",size);
-    await image.decode();
-    context.drawImage(image,0,0,size,size);
-  } else {
-    context.fillStyle="#e4f3ed";
-    context.fillRect(0,0,size,size);
-    context.font='84px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    context.textAlign="center";
-    context.textBaseline="middle";
-    context.fillStyle="#162321";
-    context.fillText(preset,size/2,size/2,108);
-  }
-  const blob=await new Promise<Blob|null>((resolve)=>canvas.toBlob(resolve,"image/png"));
-  if(!blob) throw new Error("Could not encode avatar");
-  return new File([blob],"agent-avatar.png",{type:"image/png"});
-}
 const WorkflowsPanel=lazy(()=>import("../workflows/WorkflowsPanel")
   .then((module)=>({default:module.WorkflowsPanel})));
 
@@ -212,9 +181,8 @@ export function AgentStudio() {
   const [creating,setCreating]=useState(false);
   const [avatarBusy,setAvatarBusy]=useState(false);
   const [avatarPickerAgentId,setAvatarPickerAgentId]=useState<string|null>(null);
-  const [avatarCategory,setAvatarCategory]=useState<(typeof AVATAR_CATEGORIES)[number]>("机器人");
-  const avatarPresets=avatarCategory==="机器人"?AVATAR_PRESETS
-    :avatarCategory==="小动物"?ANIMAL_AVATARS:CHARACTER_AVATARS;
+  const [avatarCategory,setAvatarCategory]=useState<(typeof BUILTIN_AVATAR_CATEGORIES)[number]>("机器人");
+  const avatarPresets=BUILTIN_AVATARS[avatarCategory];
   const avatarInput=useRef<HTMLInputElement|null>(null);
 
   const [skills,setSkills]=useState<Skill[]>([]);
@@ -331,7 +299,7 @@ export function AgentStudio() {
     if(previewTab!=="runs"||!selected) { setRuns([]); return; }
     let stale=false;
     setRunsLoading(true);
-    api.runs(selected.id,8)
+    api.runs({agent_id:selected.id,limit:8})
       .then((page)=>{ if(!stale) setRuns(page.items); })
       .catch((error)=>{ if(!stale) handleError(error); })
       .finally(()=>{ if(!stale) setRunsLoading(false); });
@@ -790,7 +758,7 @@ export function AgentStudio() {
               role="group" aria-label={t("选择内置头像")}>
               <small className="muted">{t("点击头像立即应用。")}</small>
               <Space wrap>
-                {AVATAR_CATEGORIES.map((category)=><Button key={category} size="small"
+                {BUILTIN_AVATAR_CATEGORIES.map((category)=><Button key={category} size="small"
                   type={category===avatarCategory?"primary":"default"}
                   aria-pressed={category===avatarCategory}
                   onClick={()=>setAvatarCategory(category)}>{t(category)}</Button>)}
@@ -799,9 +767,8 @@ export function AgentStudio() {
                 {avatarPresets.map((preset,index)=><Button key={preset} type="text"
                   className="studio-avatar-option" disabled={!canWrite||avatarBusy}
                   aria-label={avatarCategory==="机器人"?t("内置头像 {0}",index+1):preset}
-                  onClick={()=>void uploadAvatar(()=>presetAvatarFile(preset,avatarCategory==="机器人"))}>
-                  {avatarCategory==="机器人"?<DiceAvatar seed={preset} size={44} shape="square"/>
-                    :<span className="studio-avatar-emoji" aria-hidden="true">{preset}</span>}
+                  onClick={()=>void uploadAvatar(()=>builtinAvatarFile(preset))}>
+                  <BuiltinAvatar preset={preset} size={44} shape="square"/>
                 </Button>)}
               </div>
             </div>}

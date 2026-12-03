@@ -56,6 +56,10 @@ avatars/users/{tenant}/{user_id}/{sha}.{ext}    # 人
 promise 去重——同屏两个组件不会各拉一次。保存名称后顺带刷新 `useAuth().loadMe()`，
 标题栏才会立刻变。
 
+没有自定义头像时回退到 **Lucide `UserRound`**（ISC 许可，与页面其他图标同一套），
+不再用 DiceBear 首字母色块：同一批「AD」在成员列表里分不清，也容易被当成占位符。
+DiceBear 只保留给 Agent 头像（`voxel-bot`）。
+
 ## 4. 已知边界
 
 - 头像上限 256 KB、边长 4096（`AVATAR_MAX_BYTES` / `AVATAR_MAX_DIMENSION`，服务端配置）；

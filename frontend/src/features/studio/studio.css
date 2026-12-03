@@ -273,15 +273,6 @@
   height: 52px;
   padding: 4px;
 }
-.studio-avatar-emoji {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  background: #e4f3ed;
-  font: 29px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-}
 
 .studio-avatar-row {
   display: flex;

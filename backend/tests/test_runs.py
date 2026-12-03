@@ -128,6 +128,39 @@ def test_list_runs_filters(client, agent, conversation):
     assert client.get("/api/v1/runs").json()["total"] == 1
 
 
+def test_list_runs_search_covers_run_id_and_conversation_id(client, conversation):
+    run_ids = [_send(client, conversation).json()["run_id"] for _ in range(3)]
+    target = run_ids[1]
+
+    # 一个搜索框同时认运行 id 与会话 id：用户手里可能是其中任意一种。
+    by_run = client.get("/api/v1/runs", params={"q": target[:12]}).json()
+    assert by_run["total"] == 1
+    assert by_run["items"][0]["id"] == target
+
+    by_conversation = client.get(
+        "/api/v1/runs", params={"q": conversation["id"]}
+    ).json()
+    assert by_conversation["total"] == 3
+
+    # 通配符按字面量处理：搜 `%` 不该变成「匹配所有」。
+    assert client.get("/api/v1/runs", params={"q": "%"}).json()["total"] == 0
+    assert client.get("/api/v1/runs", params={"q": "  "}).json()["total"] == 3
+
+
+def test_list_runs_pages_without_overlap(client, conversation):
+    run_ids = [_send(client, conversation).json()["run_id"] for _ in range(3)]
+
+    first = client.get("/api/v1/runs", params={"limit": 2, "offset": 0}).json()
+    second = client.get("/api/v1/runs", params={"limit": 2, "offset": 2}).json()
+
+    assert first["total"] == second["total"] == 3
+    assert len(first["items"]) == 2 and len(second["items"]) == 1
+    seen = [item["id"] for item in first["items"] + second["items"]]
+    assert sorted(seen) == sorted(run_ids)
+    # 时间倒序，最新的一条在第一页最前面
+    assert first["items"][0]["id"] == run_ids[-1]
+
+
 def test_missing_run_returns_404(client):
     assert client.get("/api/v1/runs/run_does_not_exist").status_code == 404
 

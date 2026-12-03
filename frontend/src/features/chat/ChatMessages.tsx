@@ -1,0 +1,162 @@
+import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
+import {useEffect, useMemo, useRef} from "react";
+import {Wrench} from "lucide-react";
+import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
+  CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
+import {usePreferences} from "../../preferences/Preferences";
+import {decodeStreamLog} from "../../stores/chat";
+import {AgentAvatar} from "../../shared/ui/AgentAvatar";
+import {UserAvatar} from "../../shared/ui/UserAvatar";
+import type {Agent, Message} from "../../types";
+import {Markdown} from "./markdown";
+import "./markdown.css";
+import "./chat-messages.css";
+
+/** 气泡在同一方连续出现时的位置：决定圆角与头像留白。 */
+type BubblePosition="single"|"first"|"normal"|"last";
+
+export interface ChatMessagesProps{
+  messages:readonly Message[];
+  agent:Agent|null;
+  busy:boolean;
+  pendingText:string;
+  streamText:string;
+  streamTools:readonly string[];
+  streamLogs:readonly string[];
+}
+
+/** 一条待渲染的气泡：历史消息与运行中的临时气泡统一成同一种形状。 */
+interface Bubble{
+  id:string;
+  role:"user"|"assistant";
+  content:string;
+  createdAt?:string;
+  /** 运行中的临时气泡：还没落库。 */
+  live?:boolean;
+}
+
+/**
+ * 按同一方连续出现的情况算出每条气泡的位置。
+ * 连续两条同角色时：第一条 first、中间 normal、最后一条 last，只有一条时 single。
+ */
+export function bubblePositions(bubbles:readonly Bubble[]):BubblePosition[] {
+  return bubbles.map((bubble,index)=>{
+    const previous=bubbles[index-1];
+    const next=bubbles[index+1];
+    const sameBefore=previous?.role===bubble.role;
+    const sameAfter=next?.role===bubble.role;
+    if(!sameBefore&&!sameAfter) return "single";
+    if(!sameBefore) return "first";
+    if(!sameAfter) return "last";
+    return "normal";
+  });
+}
+
+/** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
+export function StreamLogBlock({logs}:{logs:string[]}) {
+  const {t}=usePreferences();
+  return <ShadCollapsible className="stream-log" defaultOpen>
+    <ShadCollapsibleTrigger>{t("执行日志")}</ShadCollapsibleTrigger>
+    <ShadCollapsibleContent className="stream-log-body">
+      {logs.map((entry,index)=>{
+        const {stream,tool,text}=decodeStreamLog(entry);
+        return <div key={index} className={`stream-log-entry ${stream==="stderr"?"stderr":"stdout"}`}>
+          {tool&&<span className="stream-log-tool">{tool}</span>}
+          <div className="stream-log-text">{text}</div>
+        </div>;
+      })}
+    </ShadCollapsibleContent>
+  </ShadCollapsible>;
+}
+
+/** 只显示时分，日期在会话列表里已经有了。 */
+function clockTime(iso:string,locale:string):string {
+  const date=new Date(iso);
+  if(Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"});
+}
+
+/**
+ * 对话消息区。
+ *
+ * 气泡用 ChatScope 的 Message / Avatar / TypingIndicator 渲染，
+ * 正文走项目自己的 Markdown 渲染器（不解析 HTML）。
+ * 滚动容器仍是项目自己的 `.messages`——ChatScope 自带的 MessageList 把内容
+ * 放在绝对定位且 overflow:hidden 的容器里，滚动行为不可控，这里不依赖它。
+ */
+export function ChatMessages({
+  messages,agent,busy,pendingText,streamText,streamTools,streamLogs,
+}:ChatMessagesProps) {
+  const {t,language}=usePreferences();
+  const scroller=useRef<HTMLDivElement>(null);
+
+  const bubbles=useMemo<Bubble[]>(()=>{
+    const list:Bubble[]=messages
+      .filter((item)=>item.role==="user"||item.role==="assistant")
+      .map((item)=>({
+        id:item.id,
+        role:item.role==="user"?"user":"assistant",
+        content:item.content,
+        createdAt:item.created_at,
+      }));
+    if(busy){
+      if(pendingText) list.push({id:"pending-user", role:"user", content:pendingText, live:true});
+      // 模型还没吐第一个字时用「正在思考」占位，不塞一个空气泡。
+      if(streamText) list.push({id:"streaming", role:"assistant", content:streamText, live:true});
+    }
+    return list;
+  },[messages,busy,pendingText,streamText]);
+
+  const positions=useMemo(()=>bubblePositions(bubbles),[bubbles]);
+
+  // 新消息与流式增量都把视图拉到底部；用户往上翻时不抢滚动位置。
+  useEffect(()=>{
+    const element=scroller.current;
+    if(!element) return;
+    const distance=element.scrollHeight-element.scrollTop-element.clientHeight;
+    if(distance>120) return;
+    element.scrollTop=element.scrollHeight;
+  },[bubbles]);
+
+  const agentName=agent?.name ?? t("Agent");
+
+  return <div className="messages chat-message-list" ref={scroller}>
+    {bubbles.map((bubble,index)=>{
+      const outgoing=bubble.role==="user";
+      const sender=outgoing?t("你"):agentName;
+      return <CsMessage key={bubble.id}
+        model={{direction:outgoing?"outgoing":"incoming", position:positions[index]}}
+        className={`chat-message chat-message-${bubble.role}${bubble.live?" is-live":""}`}>
+        <Avatar size="sm" className="chat-message-avatar">
+          {outgoing
+            ? <UserAvatar size={26}/>
+            : agent?<AgentAvatar agent={agent} size={26}/>:null}
+        </Avatar>
+        <CsMessage.Header sender={sender}
+          sentTime={bubble.createdAt?clockTime(bubble.createdAt,language):""}/>
+        <CsMessage.CustomContent>
+          {outgoing
+            ? <p className="chat-message-plain">{bubble.content}</p>
+            : <Markdown content={bubble.content}/>}
+          {!outgoing&&bubble.live&&<>
+            {streamTools.length>0&&<ul className="chat-tool-events" aria-label={t("工具调用")}>
+              {streamTools.map((event,key)=><li key={key}><Wrench size={14} aria-hidden="true"/>{event}</li>)}
+            </ul>}
+            {streamLogs.length>0&&<StreamLogBlock logs={streamLogs}/>}
+          </>}
+        </CsMessage.CustomContent>
+      </CsMessage>;
+    })}
+    {busy&&!streamText&&<CsMessage
+      model={{direction:"incoming", position:"single"}}
+      className="chat-message chat-message-assistant is-live">
+      <Avatar size="sm" className="chat-message-avatar">
+        {agent?<AgentAvatar agent={agent} size={26}/>:null}
+      </Avatar>
+      <CsMessage.Header sender={agentName} sentTime=""/>
+      <CsMessage.CustomContent>
+        <TypingIndicator content={t("正在思考…")}/>
+      </CsMessage.CustomContent>
+    </CsMessage>}
+  </div>;
+}

@@ -16,8 +16,8 @@ describe("diceAvatarDataUri", () => {
     expect(diceAvatarDataUri("agent-1")).not.toBe(diceAvatarDataUri("agent-2"));
   });
 
-  it("agent 与 user 是两种风格，结果不同", () => {
-    expect(diceAvatarDataUri("same-seed","agent")).not.toBe(diceAvatarDataUri("same-seed","user"));
+  it("默认渲染 agent 风格", () => {
+    expect(diceAvatarDataUri("same-seed")).toBe(diceAvatarDataUri("same-seed","agent"));
   });
 
   it("输出是合法的 SVG data URI", () => {
@@ -32,11 +32,6 @@ describe("diceAvatarDataUri", () => {
     const svg=decode(diceAvatarDataUri('<script>alert(1)</script>"onload="x'));
     expect(svg).not.toContain("<script");
     expect(svg).not.toContain("onload=");
-  });
-
-  it("中文 seed 能正常渲染出文字（用户姓名场景）", () => {
-    const svg=decode(diceAvatarDataUri("关山月","user"));
-    expect(svg).toContain("关山");
   });
 
   it("空 seed 也能出图，不会抛错", () => {

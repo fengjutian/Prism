@@ -21,6 +21,7 @@ vi.mock("../../api", () => ({
     createConversationVersion: mocks.createConversationVersion,
     restoreConversationVersion: mocks.restoreConversationVersion,
   },
+  readCsrfToken: () => "",
   tokenStore: {get:()=>"",set:()=>undefined},
 }));
 

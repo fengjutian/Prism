@@ -206,6 +206,9 @@
 /* DiceBear 头像是 <img>：自己带背景色，所以去掉继承来的底色，
    并压掉行内基线留白，否则 img 下沿会多出一像素的间隙。 */
 .ui-avatar-dice{display:block;background:transparent;padding:0;object-fit:cover}
+/* 默认用户头像 / 内置头像：emoji 预设直接画字，尺寸由组件内联控制。 */
+.ui-avatar-emoji{background:var(--accent-soft);line-height:1;user-select:none;
+  font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
 
 .ui-progress{display:flex;align-items:center;gap:8px;min-width:0}
 .ui-progress-track{flex:1;height:8px;border-radius:5px;background:var(--accent-soft);overflow:hidden}

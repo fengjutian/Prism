@@ -30,6 +30,7 @@ const MemoryPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({defa
 const KnowledgePage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.KnowledgePage})));
 const ArtifactsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ArtifactsPage})));
 const GitPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.GitPage})));
+const TerminalPage=lazy(()=>import("./pages/TerminalPage").then((module)=>({default:module.TerminalPage})));
 const StudioPage=lazy(()=>import("./pages/StudioPage").then((module)=>({default:module.StudioPage})));
 const AgentsPage=lazy(()=>import("./pages/AgentsPage").then((module)=>({default:module.AgentsPage})));
 const ChannelsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({default:module.ChannelsPage})));
@@ -130,6 +131,7 @@ function AppRoutes() {
           <Route path="memory" element={<MemoryPage/>}/>
           <Route path="artifacts" element={<ArtifactsPage/>}/>
           <Route path="git" element={<GitPage/>}/>
+          <Route path="terminal" element={<TerminalPage/>}/>
           <Route path="agents" element={<AgentsPage/>}/>
           <Route path="studio" element={<StudioPage/>}/>
           <Route path="channels" element={<ChannelsPage/>}/>

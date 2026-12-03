@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api", () => ({
+  readCsrfToken: () => "",
   tokenStore: { get: mocks.get, set: mocks.set },
   api: { me: mocks.me, passwordLogout: mocks.passwordLogout },
 }));

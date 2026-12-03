@@ -16,6 +16,7 @@ vi.mock("../api", () => ({
     savePreferences: mocks.savePreferences,
     me: mocks.me,
   },
+  readCsrfToken: () => "",
   tokenStore: {get: mocks.getKey, set: mocks.setKey},
 }));
 
