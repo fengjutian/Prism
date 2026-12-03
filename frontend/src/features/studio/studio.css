@@ -778,18 +778,39 @@
 
 .studio-graph-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
 .studio-graph-head h3 {
-  margin: 0 0 3px;
+  margin: 0;
   font-size: 15px;
 }
 
-.studio-graph-head small {
-  font-size: 12px;
+.studio-graph-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-graph-help {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  cursor: help;
+}
+
+.studio-graph-help:hover,
+.studio-graph-help:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .studio-graph > .composition-graph {

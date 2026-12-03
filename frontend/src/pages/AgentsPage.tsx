@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {Alert, App, Button, Card, Empty, Space, Table, Tag, Typography} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {TableColumnsType} from "../shared/ui/kit";
@@ -6,19 +6,19 @@ import {Plus} from "lucide-react";
 import {usePreferences} from "../preferences/Preferences";
 import {useAuth} from "../stores/auth";
 import {useUi} from "../stores/ui";
-import {useAgentsLoading, useWorkspace} from "../stores/workspace";
+import {useWorkspace} from "../stores/workspace";
 import {AgentEditor} from "../features/agents/AgentEditor";
 import {AgentTemplatePicker} from "../features/agents/AgentTemplatePicker";
 import {PersonaPicker} from "../features/agents/PersonaPicker";
 import type {Agent} from "../types";
 import {api} from "../api";
 
+const DEFAULT_PAGE_SIZE=10;
+
 export function AgentsPage() {
   const {t,language}=usePreferences();
   const locale=language==="en" ? "en" : "zh";
   const {message}=App.useApp();
-  const agents=useWorkspace((state)=>state.agents);
-  const loading=useAgentsLoading();
   const upsert=useWorkspace((state)=>state.upsert);
   const setActive=useWorkspace((state)=>state.setActive);
   const me=useAuth((state)=>state.me);
@@ -29,7 +29,38 @@ export function AgentsPage() {
   const [personaOpen,setPersonaOpen]=useState(false);
   const [installingDefaults,setInstallingDefaults]=useState(false);
 
+  // **服务端分页**：Agent 会越装越多（一键默认专家就 22 个），一次拉全量既慢又没必要。
+  // 页大小与页码都在查询里带上，`total` 由后端返回，前端不猜。
+  const [page,setPage]=useState(1);
+  const [pageSize,setPageSize]=useState(DEFAULT_PAGE_SIZE);
+  const [items,setItems]=useState<Agent[]>([]);
+  const [total,setTotal]=useState(0);
+  const [pageLoading,setPageLoading]=useState(true);
+  // 增删改之后让它 +1，触发当前页重新查询（不重置页码）。
+  const [reloadKey,setReloadKey]=useState(0);
+
   const canWrite=me?.permissions.includes("write:agents") ?? false;
+
+  useEffect(()=>{
+    let stale=false;
+    setPageLoading(true);
+    api.agents((page-1)*pageSize,pageSize)
+      .then((res)=>{
+        if(stale) return;
+        setItems(res.items);
+        setTotal(res.total);
+        // 当前页被装满了新数据挤到后面（例如在最后一页删/改）时，退回最后一个有效页。
+        const lastPage=Math.max(1,Math.ceil(res.total/pageSize));
+        if(page>lastPage) setPage(lastPage);
+      })
+      .catch((error)=>{
+        if(!stale) handleError(error);
+      })
+      .finally(()=>{
+        if(!stale) setPageLoading(false);
+      });
+    return ()=>{ stale=true; };
+  },[page,pageSize,reloadKey,handleError]);
 
   /**
    * 一键安装模板库里标了 default_expert 的专家（含从 Octop 搬来的整批角色）。
@@ -52,6 +83,11 @@ export function AgentsPage() {
       message.success(result.created.length
         ? t("默认专家已添加。")
         : t("默认专家已经在列表里了。"));
+      // 新装的排在最前面：回到第一页并重查。
+      if (result.created.length) {
+        setPage(1);
+        setReloadKey((value)=>value+1);
+      }
     } catch (error) {
       handleError(error);
     } finally {
@@ -90,7 +126,7 @@ export function AgentsPage() {
   return <div className="workspace-page">
     <Card size="small" title={t("Agent 管理")}
       extra={<Space>
-        <Button disabled={!canWrite||loading} loading={installingDefaults}
+        <Button disabled={!canWrite||installingDefaults} loading={installingDefaults}
           onClick={()=>void installDefaults()}>{t("添加默认专家")}</Button>
         <Button disabled={!canWrite}
           onClick={()=>{ setTemplateOpen(true); }}>{t("从模板创建")}</Button>
@@ -101,8 +137,25 @@ export function AgentsPage() {
       </Space>}>
       {!canWrite&&<Alert type="info" showIcon style={{marginBottom:12}}
         message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}/>}
-      <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={agents}
-        loading={loading} pagination={false} scroll={{x:1030}}
+      <Table<Agent> rowKey="id" size="small" columns={columns} dataSource={items}
+        loading={pageLoading} scroll={{x:1030}}
+        pagination={{
+          current:page,
+          pageSize,
+          total,
+          showSizeChanger:true,
+          pageSizeOptions:[10,20,50],
+          showTotal:(count,range)=>`${range[0]}-${range[1]} / ${count}`,
+        }}
+        onChange={(pagination)=>{
+          const nextSize=pagination.pageSize ?? pageSize;
+          if (nextSize!==pageSize) {
+            setPageSize(nextSize);
+            setPage(1);
+            return;
+          }
+          setPage(pagination.current ?? 1);
+        }}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有 Agent。")}/>}}/>
     </Card>
 
@@ -111,6 +164,7 @@ export function AgentsPage() {
       onSaved={(saved)=>{
         upsert(saved);
         setActive(saved.id);
+        setReloadKey((value)=>value+1);
       }}/>
 
     {/* 人设同理：创建完直接进编辑器接着调。 */}
@@ -121,6 +175,8 @@ export function AgentsPage() {
         setActive(saved.id);
         setEditing(saved);
         setOpen(true);
+        setPage(1);
+        setReloadKey((value)=>value+1);
       }}/>
 
     {/* 从模板创建完直接打开编辑器：模板给的是角色设定，具体怎么用还得自己调。 */}
@@ -131,6 +187,8 @@ export function AgentsPage() {
         setActive(saved.id);
         setEditing(saved);
         setOpen(true);
+        setPage(1);
+        setReloadKey((value)=>value+1);
       }}/>
   </div>;
 }

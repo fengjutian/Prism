@@ -1,6 +1,6 @@
 import {useMemo} from "react";
 import {
-  Background, Controls, Handle, Panel, Position, ReactFlow,
+  Background, Controls, Handle, MiniMap, Position, ReactFlow,
   type Edge, type Node, type NodeProps, type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -186,10 +186,10 @@ export function AgentCompositionGraph({agent,draft,tools,toolsState="ready",onOp
       }}>
       <Background gap={18}/>
       <Controls showInteractive={false}/>
-      <Panel position="top-left" className="composition-legend">
-        <strong>{t("Agent 由什么组成")}</strong>
-        <small>{t("边 = Agent 引用 / 启用这一项；点节点跳到对应分区。图读当前草稿，工具来自已保存策略。")}</small>
-      </Panel>
+      <MiniMap position="bottom-right" pannable zoomable
+        nodeColor={(node)=>node.id==="agent"?"var(--accent)":"var(--accent-soft)"}
+        nodeStrokeColor="var(--accent)" nodeStrokeWidth={2}
+        maskColor="color-mix(in srgb, var(--muted) 18%, transparent)"/>
     </ReactFlow>
   </div>;
 }

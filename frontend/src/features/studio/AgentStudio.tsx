@@ -3,7 +3,7 @@ import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 
 import {Link,useSearchParams} from "react-router-dom";
 import {
   Alert, App, AutoComplete, Button, Card, Checkbox, Empty, Field, Input, Modal, Select, Slider,
-  Space, Spin, Switch, Tag, Typography,
+  Space, Spin, Switch, Tag, Tooltip, Typography,
 } from "../../shared/ui/kit";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
 import {BUILTIN_AVATAR_CATEGORIES,BUILTIN_AVATARS,BuiltinAvatar,builtinAvatarFile} from "../../shared/ui/BuiltinAvatar";
@@ -18,7 +18,7 @@ import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
-  ArrowUp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
+  ArrowUp, CircleHelp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
 } from "lucide-react";
 import "./studio.css";
 
@@ -704,11 +704,16 @@ export function AgentStudio() {
       {section==="graph"
         ? <div className="studio-graph">
           <div className="studio-graph-head">
-            <div>
+            <div className="studio-graph-title">
               <h3>{t("Agent 组成图")}</h3>
-              <small className="muted">
-                {t("只读关系图：看清这个 Agent 引用了什么；点节点跳到对应分区修改。")}
-              </small>
+              <Tooltip title={<>
+                <div>{t("只读关系图：看清这个 Agent 引用了什么；点节点跳到对应分区修改。")}</div>
+                <div>{t("边 = Agent 引用 / 启用这一项；点节点跳到对应分区。图读当前草稿，工具来自已保存策略。")}</div>
+              </>}>
+                <button type="button" className="studio-graph-help" aria-label={t("Agent 由什么组成")}>
+                  <CircleHelp size={16} aria-hidden="true"/>
+                </button>
+              </Tooltip>
             </div>
             <Button size="small" icon={<RefreshCw size={14}/>} loading={toolsState.loading}
               onClick={()=>setToolsTick((tick)=>tick+1)}>{t("刷新工具")}</Button>

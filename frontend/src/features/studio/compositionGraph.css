@@ -110,23 +110,10 @@
   background: var(--surface) !important;
 }
 
-.composition-legend {
-  max-width: 340px;
-  display: grid;
-  gap: 3px;
-  padding: 8px 10px;
+.composition-graph .react-flow__minimap {
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(4px);
-}
-
-.composition-legend strong {
-  font-size: 12px;
-}
-
-.composition-legend small {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 22px;
 }
