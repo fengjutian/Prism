@@ -217,7 +217,8 @@ export function OrganizationPanel({me,onError,onRestored}:{
 
         <Table<Membership> rowKey="id" size="small" columns={columns} dataSource={members}
           loading={loading} pagination={false} scroll={{x:520}}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该租户还没有成员。")}/>}}/>
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={loadError?t("数据未加载"):t("该租户还没有成员。")}/>}}/>
       </div>},
       ...(me?.permissions.includes("write:keys") ? [{
         key:"models",icon:<Boxes className="workspace-tab-icon" aria-hidden="true"/>,label:t("模型目录"),

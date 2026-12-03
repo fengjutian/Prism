@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", () => ({
   ApiError: class ApiError extends Error {
     readonly status: number;
-    constructor(message: string, status: number) {
+    readonly failure: string;
+    constructor(message: string, status: number, failure = "") {
       super(message);
       this.status = status;
+      this.failure = failure;
     }
   },
 }));
@@ -56,6 +58,13 @@ describe("ui store", () => {
 
     expect(useUi.getState().errorKind).toBe("network");
     useUi.getState().clearError();
+    expect(useUi.getState().errorKind).toBe("");
+  });
+
+  it("silences aborted requests instead of blaming the server", () => {
+    useUi.getState().handle(new ApiError("请求已取消", 0, "aborted"));
+
+    expect(useUi.getState().error).toBe("");
     expect(useUi.getState().errorKind).toBe("");
   });
 

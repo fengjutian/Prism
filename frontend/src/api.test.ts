@@ -32,6 +32,21 @@ beforeEach(()=>{
   sessionStorage.setItem("agentPlatformAccessToken","key-1");
 });
 
+describe("传输层失败",()=>{
+  it("连不上时抛 status 0 且 failure=unreachable",async()=>{
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(api.me()).rejects.toMatchObject({status:0,failure:"unreachable"});
+  });
+
+  it("请求被取消时标成 failure=aborted，不冒充「后端挂了」",async()=>{
+    const aborted=Object.assign(new Error("The user aborted a request."),{name:"AbortError"});
+    fetchMock.mockRejectedValue(aborted);
+
+    await expect(api.me()).rejects.toMatchObject({status:0,failure:"aborted"});
+  });
+});
+
 describe("MCP 市场 zip 上传",()=>{
   it("POST 到 /mcp/market/upload 并带 multipart 表单",async()=>{
     fetchMock.mockResolvedValue(jsonResponse({name:"demo"}));

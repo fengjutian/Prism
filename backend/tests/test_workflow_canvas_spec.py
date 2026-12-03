@@ -45,17 +45,17 @@ def canvas_spec() -> dict:
     return json.loads(CANVAS_SPEC_PATH.read_text(encoding="utf-8"))
 
 
-def test_canvas_spec_is_accepted_by_the_backend():
+def test_canvas_spec_is_accepted_by_the_backend(canvas_spec: dict):
     """画布存的那份 spec，后端必须能原样校验通过。"""
-    spec = dsl.load(CANVAS_SPEC)
+    spec = dsl.load(canvas_spec)
     assert len(spec.nodes) == 5
     # draft→gate、gate→yes、gate→no、yes→done、no→done
     assert len(spec.edges) == 5
 
 
-def test_canvas_sugar_expands_to_the_expected_ports():
+def test_canvas_sugar_expands_to_the_expected_ports(canvas_spec: dict):
     """糖展开后：分支两条边分别落到 true / false 端口，其余是默认端口。"""
-    stored = dsl.load(CANVAS_SPEC).to_dict()
+    stored = dsl.load(canvas_spec).to_dict()
     ports = {(edge["from"], edge["to"]): edge.get("port") for edge in stored["edges"]}
     assert ports[("gate", "yes")] == "true"
     assert ports[("gate", "no")] == "false"
@@ -64,9 +64,9 @@ def test_canvas_sugar_expands_to_the_expected_ports():
     assert ports[("no", "done")] is None
 
 
-def test_canvas_spec_normalizes_without_losing_semantics():
+def test_canvas_spec_normalizes_without_losing_semantics(canvas_spec: dict):
     """归一化（存进库的那一步）不能改语义：节点、边、输出都要对得上。"""
-    stored = dsl.load(CANVAS_SPEC).to_dict()
+    stored = dsl.load(canvas_spec).to_dict()
     assert {node["id"] for node in stored["nodes"]} == {"draft", "gate", "yes", "no", "done"}
     assert stored["output"] == {"body": "{{draft.text}}"}
     # 糖字段不入库，展开成边表
@@ -74,9 +74,9 @@ def test_canvas_spec_normalizes_without_losing_semantics():
     assert all("next" not in node for node in stored["nodes"])
 
 
-def test_canvas_spec_keeps_positions_through_normalization():
+def test_canvas_spec_keeps_positions_through_normalization(canvas_spec: dict):
     """坐标是编辑器状态：归一化后必须还在，否则刷新画布布局全丢。"""
-    stored = dsl.load(CANVAS_SPEC).to_dict()
+    stored = dsl.load(canvas_spec).to_dict()
     positions = {node["id"]: node.get("position") for node in stored["nodes"]}
     assert positions["draft"] == {"x": 10, "y": 20}
     assert positions["gate"] == {"x": 0, "y": 0}
