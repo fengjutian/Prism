@@ -131,7 +131,7 @@
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/slash.py`、`api/slash_routes.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
-| Agent Studio | 单 Agent 工作台：五分区配置（含头像 / 欢迎语 / 快捷提示）+ 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + 版本/灰度发布；只扩展 `PATCH /agents`，不新增端点 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/pages/StudioPage.tsx`、`frontend/src/routes/navigation.tsx` |
+| Agent Studio | 单 Agent 工作台：七分区配置（含头像 / 欢迎语 / 快捷提示）+ 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + **只读组成图** + **嵌入按 Agent 过滤的工作流画布** + 版本/灰度发布；只扩展 `PATCH /agents`，不新增端点 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/features/studio/AgentCompositionGraph.tsx`、`frontend/src/features/workflows/WorkflowsPanel.tsx`、`frontend/src/pages/StudioPage.tsx` |
 | 前端 | 22 个视图、模式切换、窄屏适配 | `frontend/src/` |
 | 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |

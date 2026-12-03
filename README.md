@@ -1082,7 +1082,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 工具产物索引、SHA-256 校验与下载接口
 - React 界面（Base UI + 自研组件层 + react-router + Zustand）：22 个视图，含对话、技能、工具与策略、
   运行与审计、组织与成员、用量与产物、凭据、团队、编排与代码仓库
-- Agent Studio（单 Agent 工作台：配置、未保存差异、真实运行预览、运行事件与灰度发布同页；
+- Agent Studio（单 Agent 工作台：配置、未保存差异、真实运行预览、运行事件、只读组成图、
+  按 Agent 过滤并嵌入的工作流画布与灰度发布同页；
   见 [docs/features/agent-studio.md](docs/features/agent-studio.md)）
 
 ## 重要边界

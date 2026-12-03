@@ -178,6 +178,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
       setCanvasSpec(parsed);
       setCanvasName(String(parsed.name??name));
       setActiveTab("canvas");
+      setCanvasOpened(true);
     }catch(err){onError(err);}
   }
 
@@ -302,7 +303,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
       </div>},
       {key:"canvas",icon:<WorkflowIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("画布"),
         children:<div className="workspace-tabs-pane">
-        {activeTab==="canvas"&&<Card size="small">
+        {canvasOpened&&<Card size="small">
           <div className="stack">
             <Space wrap>
               <Select aria-label={t("工作流定义")} placeholder={t("选一个已有定义来编辑")}
