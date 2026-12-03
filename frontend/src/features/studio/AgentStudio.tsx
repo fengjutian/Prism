@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {
   Alert, App, AutoComplete, Button, Card, Checkbox, Empty, Field, Input, Modal, Select, Slider,
@@ -17,15 +17,22 @@ import {
 } from "lucide-react";
 import "./studio.css";
 
-/** Studio 的五个分区。顺序就是「先定是谁 → 再定怎么想 → 再定能用什么 → 最后发」。 */
+/** Studio 的分区。顺序就是「先定是谁 → 再定怎么想 → 再定能用什么 → 看结构 → 最后发」。 */
 const SECTIONS = [
   {key:"identity", label:"身份"},
   {key:"prompt", label:"模型与提示词"},
   {key:"capabilities", label:"技能与凭据"},
   {key:"tools", label:"工具与策略"},
+  {key:"graph", label:"组成图"},
+  {key:"orchestration", label:"编排"},
   {key:"publish", label:"版本与发布"},
 ] as const;
 type SectionKey = typeof SECTIONS[number]["key"];
+
+const AgentCompositionGraph=lazy(()=>import("./AgentCompositionGraph")
+  .then((module)=>({default:module.AgentCompositionGraph})));
+const WorkflowsPanel=lazy(()=>import("../workflows/WorkflowsPanel")
+  .then((module)=>({default:module.WorkflowsPanel})));
 
 const MAX_QUICK_PROMPTS=12;
 
@@ -208,10 +215,9 @@ export function AgentStudio() {
     return ()=>{ stale=true; };
   },[]);
 
-  // 工具清单按需加载：身份/提示词是最高频入口，进页面就把工具与运行一起拉
-  // 会制造一串并发请求（本机 SQLite 下尤其没必要）。
+  // 工具清单按需加载：工具分区与组成图都要用；其余入口不需要。
   useEffect(()=>{
-    if(section!=="tools"||!selected) return;
+    if((section!=="tools"&&section!=="graph")||!selected) return;
     let stale=false;
     setToolsLoading(true);
     api.agentTools(selected.id)
@@ -621,7 +627,31 @@ export function AgentStudio() {
       {!canWrite&&<Alert type="info" showIcon style={{margin:"12px 20px 0"}}
         message={t("当前角色只能查看配置，编辑需要 write:agents 权限。")}/>}
 
-      <div className="studio-form">
+      {section==="graph"
+        ? <div className="studio-graph">
+          <div className="studio-graph-head">
+            <div>
+              <h3>{t("Agent 组成图")}</h3>
+              <small className="muted">
+                {t("只读关系图：看清这个 Agent 引用了什么；点节点跳到对应分区修改。")}
+              </small>
+            </div>
+            <Button size="small" icon={<RefreshCw size={14}/>} loading={toolsLoading}
+              onClick={()=>setToolsTick((tick)=>tick+1)}>{t("刷新工具")}</Button>
+          </div>
+          <Suspense fallback={<div className="studio-loading"><Spin/></div>}>
+            {selected&&<AgentCompositionGraph agent={selected} draft={draft} tools={tools}
+              onOpenSection={(next)=>setSection(next as SectionKey)}/>}
+          </Suspense>
+        </div>
+        : section==="orchestration"
+          ? <div className="studio-embed">
+            <Suspense fallback={<div className="studio-loading"><Spin/></div>}>
+              <WorkflowsPanel key={selected?.id ?? "none"} agents={agents}
+                agentFilter={selected} embedded onError={handleError}/>
+            </Suspense>
+          </div>
+          : <div className="studio-form">
         {formError&&<Alert type="error" showIcon message={formError}/>}
 
         {section==="identity"&&<>
@@ -873,7 +903,7 @@ export function AgentStudio() {
             {t("发布之后线上以发布快照为准，而不是 agents 表的当前值；回滚只恢复名称、描述、系统提示词、模型与技能。")}
           </Typography.Paragraph>
         </>}
-      </div>
+      </div>}
     </section>
 
     <aside className={`studio-preview${previewTab==="runs"?" is-runs":""}`} aria-label={t("预览与运行")}>

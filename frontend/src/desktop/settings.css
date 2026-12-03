@@ -255,7 +255,6 @@
   min-height: 42px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
-  cursor: pointer;
 }
 
 .settings-navigation-item:last-child { border-bottom: 0; }

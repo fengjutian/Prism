@@ -689,6 +689,76 @@
   padding: 24px;
 }
 
+/* ---- 组成图与嵌入编排：两个吃满剩余高度的分区 ---- */
+
+.studio-graph,
+.studio-embed {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--subtle);
+}
+
+.studio-graph {
+  gap: 12px;
+}
+
+.studio-graph-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-graph-head h3 {
+  margin: 0 0 3px;
+  font-size: 15px;
+}
+
+.studio-graph-head small {
+  font-size: 12px;
+}
+
+.studio-graph > .composition-graph {
+  flex: 1;
+  min-height: 0;
+}
+
+.studio-embed {
+  padding: 0;
+  overflow: hidden;
+}
+
+.workflow-embedded {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px 16px;
+  overflow: auto;
+}
+
+.workflow-embedded-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--notice-line);
+  border-radius: 8px;
+  background: var(--notice-surface);
+  color: var(--notice-ink);
+  font-size: 12px;
+}
+
+.workflow-embedded .workspace-tabs {
+  flex: 1;
+  min-height: 0;
+}
+
 /* ---- 窄屏：三栏改为「Agent 条 + 配置 + 预览」三层 ---- */
 
 @media (max-width: 1180px) {

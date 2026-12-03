@@ -144,12 +144,12 @@ export function SettingsPage() {
         <h3>{t(group.label)}</h3>
         {group.items.map((item)=>{
           const visible=!hiddenNavItems.includes(item.id);
-          return <label key={item.id} className="settings-navigation-item">
+          return <div key={item.id} className="settings-navigation-item">
             <span className="settings-navigation-label"><i aria-hidden="true">{item.icon}</i>{t(item.label)}</span>
             <Switch size="small" checked={visible} onChange={(checked)=>setHiddenNavItems(
               checked ? hiddenNavItems.filter((id)=>id!==item.id) : [...hiddenNavItems,item.id],
             )}/>
-          </label>;
+          </div>;
         })}
       </section>)}
     </div>

@@ -1,0 +1,132 @@
+/* Agent 组成图：只读关系视图。颜色全部走主题变量。 */
+
+.composition-graph {
+  position: relative;
+  min-height: 440px;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.composition-graph .react-flow__renderer,
+.composition-graph .react-flow__background {
+  background: var(--surface);
+}
+
+.composition-graph .react-flow__edge-path {
+  stroke: var(--line);
+  stroke-width: 1.4;
+}
+
+.composition-graph .react-flow__controls-button {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.composition-graph .react-flow__controls-button:hover {
+  background: var(--subtle);
+}
+
+.composition-graph .react-flow__attribution {
+  background: transparent;
+  color: var(--muted);
+}
+
+.composition-node {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 250px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.composition-node:hover {
+  border-color: var(--accent);
+}
+
+.composition-node.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.composition-node.is-agent {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  width: 260px;
+}
+
+.composition-node-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--accent);
+}
+
+.composition-node.is-agent .composition-node-icon {
+  background: var(--surface);
+}
+
+.composition-node-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.composition-node-copy strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.composition-node-copy > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.composition-node-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composition-handle {
+  width: 8px !important;
+  height: 8px !important;
+  border: 1px solid var(--accent) !important;
+  background: var(--surface) !important;
+}
+
+.composition-legend {
+  max-width: 340px;
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.composition-legend strong {
+  font-size: 12px;
+}
+
+.composition-legend small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}

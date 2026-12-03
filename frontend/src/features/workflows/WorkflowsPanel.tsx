@@ -37,6 +37,28 @@ function sampleSpec(agentName:string):string{
   },null,2);
 }
 
+/**
+ * 这份定义是否引用了某个 Agent。
+ *
+ * 不只看顶层 `nodes[].agent`：loop 的 `step` 与子流程同样可能带 `agent` 字段，
+ * 所以按「任意层级的 agent 键」递归判断。名字和 id 都接受——DSL 两种写法都合法。
+ */
+export function workflowMentionsAgent(
+  spec:Record<string,unknown>, names:Set<string>, seen:WeakSet<object>=new WeakSet(),
+):boolean {
+  const visit=(value:unknown):boolean=>{
+    if(Array.isArray(value)) return value.some((item)=>visit(item));
+    if(!value||typeof value!=="object") return false;
+    if(seen.has(value as object)) return false;
+    seen.add(value as object);
+    return Object.entries(value as Record<string,unknown>).some(([key,child])=>{
+      if(key==="agent"&&typeof child==="string"&&names.has(child)) return true;
+      return visit(child);
+    });
+  };
+  return visit(spec);
+}
+
 function statusColor(status:string):string{
   if(status==="succeeded") return "success";
   if(status==="failed") return "error";
@@ -45,7 +67,13 @@ function statusColor(status:string):string{
   return "default";
 }
 
-export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)=>void}) {
+export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:{
+  agents:Agent[]; onError:(err:unknown)=>void;
+  /** 嵌入 Agent Studio 时只显示引用了这个 Agent 的定义，并用它预填新工作流。 */
+  agentFilter?:Agent|null;
+  /** 去掉页面级内边距，交给宿主容器控制高度。 */
+  embedded?:boolean;
+}) {
   const {t,language}=usePreferences();
   const [definitions,setDefinitions]=useState<WorkflowDefinition[]>([]);
   const [selected,setSelected]=useState<string>("");
@@ -60,7 +88,8 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
 
   const [name,setName]=useState(t("审批后发布"));
   // JSON 编辑器与画布共用同一份初始定义：切页签时两边看到的是同一件事。
-  const [initialSpecText]=useState(()=>sampleSpec(agents[0]?.name ?? "writer"));
+  const [initialSpecText]=useState(()=>sampleSpec(
+    agentFilter?.name ?? agents[0]?.name ?? "writer"));
   const [specText,setSpecText]=useState(initialSpecText);
   const [canvasSpec,setCanvasSpec]=useState<Record<string,unknown>>(
     ()=>JSON.parse(initialSpecText) as Record<string,unknown>);
@@ -74,11 +103,18 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
   const reload=useCallback(async()=>{
     try{
       const page=await api.workflowDefinitions();
-      setDefinitions(page.items);
-      setSelected((prev)=>prev||page.items[0]?.id||"");
+      const names=agentFilter
+        ? new Set([agentFilter.id,agentFilter.name])
+        : null;
+      const items=names
+        ? page.items.filter((item)=>workflowMentionsAgent(item.spec,names))
+        : page.items;
+      setDefinitions(items);
+      setSelected((prev)=>prev||items[0]?.id||"");
     }catch(err){onError(err);}
     finally{setLoading(false);}
-  },[onError]);
+  // 只用 id/name 做依赖：Agent 对象每次刷新会是新引用，不该因此重查。
+  },[onError,agentFilter?.id,agentFilter?.name]);
 
   useEffect(()=>{void reload();},[reload]);
 
@@ -237,7 +273,11 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
       render:(_,item)=><Button size="small" type="text" onClick={()=>void refreshDetail(item.id)}>{t("详情")}</Button>},
   ];
 
-  return <div className="workspace-page">
+  return <div className={embedded ? "workflow-embedded" : "workspace-page"}>
+    {embedded&&<div className="workflow-embedded-note" role="status">
+      <Workflow size={14} aria-hidden="true"/>
+      {t("只显示引用了 {0} 的工作流；新建时也会用这个 Agent 预填。",agentFilter?.name ?? t("当前 Agent"))}
+    </div>}
     <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
       tabBarExtraContent={activeTab==="definitions"
         ? <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
@@ -250,7 +290,10 @@ export function WorkflowsPanel({agents,onError}:{agents:Agent[];onError:(err:unk
           dataSource={definitions} loading={loading} pagination={false} scroll={{x:480}}
           rowClassName={(item)=>item.id===selected?"row-selected":""}
           onRow={(item)=>({onClick:()=>setSelected(item.id)})}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有工作流定义。")}/>}}/>
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={agentFilter
+              ? t("这个 Agent 还没有参与任何工作流。切到「新建工作流」创建一条。")
+              : t("还没有工作流定义。")}/>}}/>
       </div>},
       {key:"canvas",icon:<WorkflowIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("画布"),
         children:<div className="workspace-tabs-pane">

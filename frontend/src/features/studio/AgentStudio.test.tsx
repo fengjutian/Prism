@@ -143,7 +143,7 @@ describe("Studio 页面",()=>{
     const text=container.textContent ?? "";
     expect(text).toContain("写作助手");
     expect(text).toContain("已保存");
-    for(const label of ["身份","模型与提示词","技能与凭据","工具与策略","版本与发布"]){
+    for(const label of ["身份","模型与提示词","技能与凭据","工具与策略","组成图","编排","版本与发布"]){
       expect(text).toContain(label);
     }
     expect(text).toContain("预览");
