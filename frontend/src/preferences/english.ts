@@ -69,6 +69,8 @@ export const english = new Map<string,string>([
   ["连接","Connection"],
   ["外观","Appearance"],
   ["关于","About"],
+  ["设置分区","Settings sections"],
+  ["客户端版本、构建方式与开源依赖。","Version, build and open-source dependencies."],
   ["保存后当前登录会话会退出，客户端将使用新地址重新连接。","Saving signs out the current session and reconnects with the new address."],
   ["请输入服务器地址","Enter a server address"],
   ["仅支持 http:// 或 https:// 地址","Only http:// and https:// addresses are supported"],

@@ -5,9 +5,9 @@ import {PreferencesProvider} from "../preferences/Preferences";
 import {SettingsPage} from "./SettingsPage";
 
 /**
- * 设置页的四个分栏以前全堆在一张网格里，改完之后最容易坏的不是样式而是结构：
- * provider 少一层、tab key 拼错、URL 参数不生效，都会在真实窗口里才暴露。
- * 这里直接渲染一次，把「四个分栏都在、默认栏是连接、URL 能定位到某一栏」钉住。
+ * 设置页改成「左侧目录 + 右侧内容」之后，最容易坏的仍然不是样式而是结构：
+ * 目录少一项、选中项和内容不同步、URL 参数不生效，都只有到真实窗口里才暴露。
+ * 这里直接渲染一次，把「目录四项都在、默认是连接、只渲染选中分区」钉住。
  */
 
 function renderAt(url:string):string{
@@ -28,25 +28,35 @@ beforeEach(()=>{
   }));
 });
 
-describe("设置页的分栏",()=>{
-  it("四个分栏的内容都在同一页里，切栏不丢内容",()=>{
+describe("设置页的左侧目录",()=>{
+  it("目录里四个入口都在，点哪个才显示哪个",()=>{
     const html=renderAt("/settings");
-    for(const title of ["服务器连接","外观与语言","快捷键","Agent Platform Desktop"]){
-      expect(html).toContain(title);
+    for(const label of ["连接","外观","快捷键","关于"]){
+      expect(html).toContain(`>${label}</span>`);
     }
+    // 默认只渲染「连接」；其余分区的内容不该同时出现在 DOM 里。
+    expect(html).toContain("服务器连接");
+    expect(html).not.toContain("外观与语言");
+    expect(html).not.toContain("用键盘在桌面工作区里快速移动。");
   });
 
-  it("默认停在「连接」，不会一进来就落在空栏上",()=>{
+  it("默认停在「连接」，不会一进来就落在空内容上",()=>{
     const html=renderAt("/settings");
-    expect(html).toContain('id="tab-connection" aria-selected="true"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain("服务器连接");
   });
 
-  it("URL 里的 tab 决定初始分栏",()=>{
-    expect(renderAt("/settings?tab=appearance")).toContain('id="tab-appearance" aria-selected="true"');
-    expect(renderAt("/settings?tab=about")).toContain('id="tab-about" aria-selected="true"');
+  it("URL 的 section 决定初始分区",()=>{
+    expect(renderAt("/settings?section=appearance")).toContain("外观与语言");
+    expect(renderAt("/settings?section=shortcuts")).toContain("Ctrl / ⌘ K");
+    expect(renderAt("/settings?section=about")).toContain("Agent Platform Desktop");
   });
 
-  it("非法 tab 回落到「连接」，不渲染空面板",()=>{
-    expect(renderAt("/settings?tab=nope")).toContain('id="tab-connection" aria-selected="true"');
+  it("旧的 ?tab= 链接继续能用",()=>{
+    expect(renderAt("/settings?tab=appearance")).toContain("外观与语言");
+  });
+
+  it("非法分区回落到「连接」，不渲染空面板",()=>{
+    expect(renderAt("/settings?section=nope")).toContain("服务器连接");
   });
 });

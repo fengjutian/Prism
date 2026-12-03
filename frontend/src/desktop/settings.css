@@ -6,43 +6,97 @@
   padding: clamp(12px, 1.4vw, 20px);
 }
 
-/* 一页四块内容改成 tabs：每栏只回答一个问题，标签栏右侧常驻连接状态。
-   宽度取满可用空间、只在超宽屏上封顶，避免宽屏右侧留一大块死白。 */
-.settings-tabs {
+/* 设置页 = 左侧分区目录 + 右侧内容。
+   目录常驻、只渲染选中分区：一屏只回答一个问题，选项本身也始终可见，
+   不像横向 tabs 那样在窄窗里被挤成一条要横滚的标签栏。 */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
   width: 100%;
   max-width: 1120px;
+  min-height: 440px;
   overflow: hidden;
   border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
-.settings-status {
-  display: inline-flex;
+.settings-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 10px 12px;
+  border-inline-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
+}
+
+.settings-menu-item {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12px;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
   white-space: nowrap;
 }
 
-.settings-pane {
+.settings-menu-item:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
+.settings-menu-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.settings-menu-item svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.75;
+}
+
+/* 连接状态挂在目录底部：切到任何一栏都能一眼看到服务端在不在。 */
+.settings-menu-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: auto;
+  padding: 12px 10px 2px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.settings-menu-status span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-content {
   display: grid;
-  gap: 16px;
   align-content: start;
-  padding: clamp(12px, 1.6vw, 20px);
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(14px, 1.8vw, 24px);
 }
-
-.settings-card .ui-card-body {
-  padding: 18px;
-}
-
-.settings-card-wide {
-  grid-column: 1 / -1;
-}
-
 .settings-section-head {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
 
 .settings-section-icon {
@@ -125,7 +179,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
-  margin-top: 14px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -241,18 +294,10 @@
   font-weight: 650;
 }
 
-/* 中窄窗：状态挪回卡片里，地址与操作改成上下两行，操作按钮不再被挤成一条细缝。 */
+/* 中窄窗：地址与操作改成上下两行，按钮不再被挤成一条细缝。 */
 @media (max-width: 900px) {
   .settings-page {
     padding: 12px;
-  }
-
-  .settings-pane {
-    padding: 14px;
-  }
-
-  .settings-status {
-    display: none;
   }
 
   .settings-server-row {
@@ -271,19 +316,50 @@
   }
 }
 
-/* 窄窗：四栏标签已经由组件库收成小号，这里再让信息栅格跟着单列。 */
+/* 窄窗：左侧目录收成顶部一排可横滚的入口，状态让位给内容。 */
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .settings-menu {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    overflow-x: auto;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+
+  .settings-menu::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-menu-item {
+    width: auto;
+    padding: 8px 11px;
+  }
+
+  .settings-menu-status {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .settings-page {
     padding: 10px;
   }
 
-  .settings-tabs {
+  .settings-layout {
     border-radius: 12px;
   }
 
-  .settings-pane {
+  .settings-content {
+    gap: 14px;
     padding: 12px;
-    gap: 12px;
   }
 
   .settings-server-actions .ui-button {
@@ -293,6 +369,4 @@
   .settings-meta-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-
 }
