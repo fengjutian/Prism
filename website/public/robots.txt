@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://open-agent-os.netlify.app/sitemap-index.xml

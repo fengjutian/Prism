@@ -1,0 +1,77 @@
+---
+import { ArrowUpRight, Blocks, Box, Braces, CheckCircle2, Cloud, Code2, Cpu, Fingerprint, GitBranch, Github, KeyRound, Layers3, LockKeyhole, Network, Play, Radio, Scale, ServerCog, ShieldCheck, Sparkles, TerminalSquare } from 'lucide-react';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CopyCommand } from '../components/CopyCommand';
+import { FeatureTabs } from '../components/FeatureTabs';
+import { MobileMenu } from '../components/MobileMenu';
+import { BrainIcon, DatabaseIcon, GlobeIcon } from '../components/icons';
+---
+<BaseLayout title="Open Agent OS — 开源企业级 Agent 操作系统" description="从构建、运行到治理，在你自己的基础设施上交付可靠的 AI Agent。">
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Open Agent OS 首页"><span class="brand-mark"><Network size={20} /></span><span>Open Agent OS</span><b>OPEN SOURCE</b></a>
+    <nav class="desktop-nav" aria-label="主导航"><a href="#capabilities">能力</a><a href="#architecture">架构</a><a href="#security">安全</a><a href="#start">开始使用</a></nav>
+    <a class="github-link" href="https://github.com/fengjutian/open-agent-os"><Github size={18} /> GitHub <ArrowUpRight size={16} /></a>
+    <MobileMenu client:load />
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-grid"></div><div class="hero-glow"></div>
+      <div class="hero-content wrap">
+        <div class="hero-copy">
+          <a class="release-pill" href="https://github.com/fengjutian/open-agent-os"><span></span> 开源 · 自托管 · 面向生产 <ArrowUpRight size={15} /></a>
+          <h1>构建、运行、治理<br /><em>真正可靠的 AI Agent</em></h1>
+          <p>Open Agent OS 是开源的企业级 Agent 操作系统。统一连接模型、知识、工具与工作流，让团队在自己的基础设施上安全交付 AI 能力。</p>
+          <div class="hero-actions"><a class="button primary" href="#start"><Play size={17} fill="currentColor" /> 快速开始</a><a class="button ghost" href="https://github.com/fengjutian/open-agent-os"><Github size={18} /> 查看源码</a></div>
+          <div class="hero-proof"><span><CheckCircle2 /> Apache-2.0</span><span><CheckCircle2 /> Docker 一键启动</span><span><CheckCircle2 /> Python SDK</span></div>
+        </div>
+        <div class="hero-visual" aria-label="Agent 运行终端示意">
+          <div class="terminal-window">
+            <div class="terminal-head"><div><i></i><i></i><i></i></div><span>agent-run / live</span><span class="online"><b></b> ONLINE</span></div>
+            <div class="terminal-body">
+              <div class="run-title"><span class="agent-orb"><Sparkles size={20} /></span><div><small>AGENT</small><strong>Research operator</strong></div><span class="running">RUNNING</span></div>
+              <div class="trace"><div class="trace-line"><span class="trace-icon"><BrainIcon /></span><div><small>THINK</small><p>Planning a verifiable research workflow…</p></div><time>0.8s</time></div><div class="trace-line"><span class="trace-icon"><GlobeIcon /></span><div><small>TOOL</small><p>knowledge.search <b>12 results</b></p></div><time>1.2s</time></div><div class="trace-line active"><span class="trace-icon"><Code2 size={17} /></span><div><small>EXECUTE</small><p>Running isolated analysis</p><code>container: python-3.12 · policy: approved</code></div><span class="pulse"></span></div></div>
+              <div class="terminal-stats"><span><b>03</b><small>STEPS</small></span><span><b>2.4s</b><small>LATENCY</small></span><span><b>1,842</b><small>TOKENS</small></span><span><b class="safe">PASS</b><small>POLICY</small></span></div>
+            </div>
+          </div>
+          <div class="float-card policy-card"><ShieldCheck size={18} /><div><small>POLICY ENGINE</small><strong>Execution approved</strong></div><span>✓</span></div>
+          <div class="float-card model-card"><Cpu size={18} /><div><small>MODEL ROUTER</small><strong>Healthy · 3 providers</strong></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stack-strip"><div class="wrap"><p>为现代 Agent 团队设计，基于成熟开源技术构建</p><div><span><b>⚛</b> React</span><span><b>◆</b> FastAPI</span><span><b>R</b> Rust</span><span><b>⬡</b> PostgreSQL</span><span><b>◫</b> Docker</span><span><b>↯</b> Temporal</span></div></div></section>
+
+    <section class="section wrap" id="capabilities">
+      <div class="section-heading"><span class="kicker">ONE SYSTEM, FULL LIFECYCLE</span><h2>不只是聊天界面，<br />而是一套 Agent 生产系统</h2><p>从上下文、工具到运行与审计，把零散组件收进一个清晰、可治理的工作空间。</p></div>
+      <FeatureTabs client:load />
+    </section>
+
+    <section class="section architecture" id="architecture"><div class="wrap arch-grid">
+      <div class="arch-copy"><span class="kicker">COMPOSABLE BY DESIGN</span><h2>开放架构，<br />不锁定你的技术选择</h2><p>模型、执行器、存储与集成均可替换。先用默认配置快速启动，再按团队边界逐层扩展。</p><ul><li><GitBranch /> OpenAI-compatible 多模型网关与故障转移</li><li><Blocks /> MCP、Skill 与插件扩展体系</li><li><Box /> Docker 与 Firecracker 隔离执行后端</li><li><Radio /> SSE 事件流与断线续传</li></ul><a class="text-link" href="https://github.com/fengjutian/open-agent-os/tree/main/docs">阅读架构文档 <ArrowUpRight size={16} /></a></div>
+      <div class="arch-diagram">
+        <div class="diagram-label">OPEN AGENT OS / CONTROL PLANE</div>
+        <div class="diagram-row clients"><div><Code2 /><span>Web UI</span></div><div><TerminalSquare /><span>Python SDK</span></div><div><Braces /><span>REST API</span></div></div>
+        <div class="connector"><i></i></div>
+        <div class="core-box"><div class="core-title"><span><Network /> Agent Core</span><small>ORCHESTRATION</small></div><div class="core-modules"><span>Context</span><span>Workflow</span><span>Policy</span><span>Audit</span></div></div>
+        <div class="connector split"><i></i><i></i><i></i></div>
+        <div class="diagram-row services"><div><Sparkles /><span>Models</span><small>ROUTER</small></div><div><DatabaseIcon /><span>Knowledge</span><small>MEMORY</small></div><div><ServerCog /><span>Executor</span><small>SANDBOX</small></div></div>
+      </div>
+    </div></section>
+
+    <section class="section wrap" id="security"><div class="security-panel">
+      <div class="security-copy"><span class="kicker">SECURE BY DEFAULT</span><h2>安全不是附加项，<br />而是每次执行的前提</h2><p>权限、策略、审批和审计贯穿工具调用全过程。系统默认拒绝未授权动作，并为关键操作保留可追踪证据。</p><div class="security-grid"><div><LockKeyhole /><strong>默认拒绝</strong><span>显式策略授权后才可调用工具</span></div><div><Fingerprint /><strong>租户隔离</strong><span>RBAC、OIDC 与数据边界</span></div><div><Scale /><strong>人工审批</strong><span>高风险动作可暂停并介入</span></div><div><KeyRound /><strong>审计防篡改</strong><span>哈希链验证完整操作历史</span></div></div></div>
+      <div class="policy-flow"><div class="policy-head"><span><ShieldCheck /> TOOL INVOCATION</span><b>POLICY CHECK</b></div><div class="policy-code"><p><i>01</i><span>tool</span> <b>workspace.export</b></p><p><i>02</i><span>actor.role</span> <b>developer</b></p><p><i>03</i><span>permission</span> <b>artifact:write</b></p><p><i>04</i><span>scope</span> <b>tenant/current</b></p></div><div class="flow-result"><span><CheckCircle2 /> Schema valid</span><span><CheckCircle2 /> Policy matched</span><strong>APPROVED</strong></div></div>
+    </div></section>
+
+    <section class="section start-section" id="start"><div class="wrap start-grid"><div><span class="kicker">START IN MINUTES</span><h2>从本地启动你的<br />Agent 操作系统</h2><p>克隆仓库，一条命令启动前端、后端与默认 Mock Provider。无需模型密钥也能完成首次体验。</p><CopyCommand client:load /><div class="start-actions"><a class="button primary" href="https://github.com/fengjutian/open-agent-os#一键启动推荐"><TerminalSquare size={18} /> 查看安装指南</a><a class="button ghost dark" href="https://github.com/fengjutian/open-agent-os"><Github size={18} /> GitHub</a></div></div><div class="steps"><div><span>01</span><div><strong>克隆项目</strong><p>获取完整开源代码与文档</p></div><Code2 /></div><div><span>02</span><div><strong>一键启动</strong><p>Windows、macOS 与 Linux 均支持</p></div><Play /></div><div><span>03</span><div><strong>创建 Agent</strong><p>连接模型、知识与工具，开始运行</p></div><Sparkles /></div></div></div></section>
+  </main>
+
+  <footer><div class="wrap footer-main"><div><a class="brand footer-brand" href="#top"><span class="brand-mark"><Network size={20} /></span><span>Open Agent OS</span></a><p>为可信、可控的 Agent 应用提供开放底座。</p></div><div class="footer-links"><div><strong>项目</strong><a href="#capabilities">能力</a><a href="#architecture">架构</a><a href="#security">安全</a></div><div><strong>资源</strong><a href="https://github.com/fengjutian/open-agent-os">GitHub</a><a href="https://github.com/fengjutian/open-agent-os/tree/main/docs">文档</a><a href="https://github.com/fengjutian/open-agent-os/issues">Issues</a></div></div></div><div class="wrap footer-bottom"><span>© 2026 Open Agent OS. Open source, built in the open.</span><a href="https://github.com/fengjutian/open-agent-os"><Github size={16} /> fengjutian/open-agent-os</a></div></footer>
+</BaseLayout>
+
+<script>
+  const observer = new IntersectionObserver((entries) => entries.forEach((entry) => entry.isIntersecting && entry.target.classList.add('visible')), { threshold: .12 });
+  document.querySelectorAll('.section-heading, .arch-copy, .arch-diagram, .security-panel, .start-grid').forEach((el) => observer.observe(el));
+</script>
+

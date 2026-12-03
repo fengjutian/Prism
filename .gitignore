@@ -43,3 +43,7 @@ frontend/src-tauri/binaries/
 
 Octop/
 backend/.local/
+# Website build output
+website/node_modules/
+website/dist/
+website/.astro/
