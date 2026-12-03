@@ -177,7 +177,7 @@
 |---|---|---|
 | 可观测（trace / 日志） | `api/routers/observability`、`agents/settings/langfuse.py` | ✅（OpenTelemetry） |
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | ✅ 用量报表、token 口径与 [XLSX 趋势导出](usage-xlsx-export.md) |
-| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | 🟡 已支持 [组织页手动导出与合并恢复](backup.md)；未接自动备份与远端镜像 |
+| 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ✅ 已支持 [组织页手动导出与合并恢复](backup.md)；**自动调度 + 远端镜像已落地**（系统级 cron 循环 + 保留份数 + WebDAV 远端 StorageBackend + 失败可见，默认关闭，见 [backup-schedule.md](backup-schedule.md)） |
 | 自更新 | `api/routers/update`、`update_store` | ❌ |
 | 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + **WebDAV 远端实现** + 可插拔注册（行为与抽象化前逐字节一致），见 [storage-backends.md](storage-backends.md) |
 | 环境变量管理 | `api/routers/envs` | 🟡 只有 `.env` |
@@ -208,7 +208,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | 🟡 前端支持简体中文、英文及本地语言偏好，后端消息保持原语言 |
+| 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | ✅ 前端支持简体中文、英文及本地语言偏好；**后端错误文案也按语言翻译**（服务端偏好 > `Accept-Language` > 中文，规则引擎 + 机器翻译词表，默认关闭，见 [server-i18n.md](server-i18n.md)） |
 | CLI（repl + 命令集） | `src/octop/cli`（commands / repl / support） | ✅（见 [sdk-cli.md](sdk-cli.md)：零依赖 Python SDK + `agent-platform` 命令） |
 | OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
 | 管理员后台 | `api/routers/admin` | ✅ 平台超管跨租户控制台（概览 / 租户 / 成员 / 密钥 / 审计 / 租户启停 + 前端控制台页），见 [admin-console.md](admin-console.md) |

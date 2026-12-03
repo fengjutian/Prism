@@ -1,5 +1,7 @@
 import {useEffect,useState} from "react";
-import {Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
+import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
+import {Button, Dropdown} from "../shared/ui/kit";
+import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import {BrandMark} from "./BrandMark";
 import {useDesktopUi} from "./ui";
 import {useServerStatus} from "./useServerStatus";
@@ -14,6 +16,8 @@ import "./desktop.css";
 export function TitleBar() {
   const {t}=usePreferences();
   const token=useAuth((state)=>state.token);
+  const me=useAuth((state)=>state.me);
+  const signOut=useAuth((state)=>state.signOut);
   const openCommand=useDesktopUi((state)=>state.openCommand);
   const {status}=useServerStatus();
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -72,6 +76,25 @@ export function TitleBar() {
           <Server size={13} aria-hidden="true"/>
           <span>{serverHost()}</span>
         </button>
+        {token&&<Dropdown menu={{
+          items:[
+            {key:"server",label:t("服务器连接")},
+            {key:"signout",label:t("退出登录")},
+          ],
+          onClick:({key})=>{
+            if(key==="server") setSettingsOpen(true);
+            if(key==="signout") signOut();
+          },
+        }}>
+          <Button type="text" className="titlebar-account" aria-label={t("账号菜单")}>
+            <DiceAvatar seed={me?.name ?? "user"} kind="user" size={24}/>
+            <span className="titlebar-account-copy">
+              <strong>{me?.name ?? t("当前用户")}</strong>
+              {me?.role&&<small>{me.role}</small>}
+            </span>
+            <ChevronDown size={12} aria-hidden="true"/>
+          </Button>
+        </Dropdown>}
         {desktop && <div className="window-controls">
           <button type="button" className="window-control" aria-label={t("最小化")}
             onClick={()=>void minimizeWindow()}><Minus size={15}/></button>

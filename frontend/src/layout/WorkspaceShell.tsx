@@ -1,15 +1,13 @@
 import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Button, Drawer, Dropdown, Grid, Menu, Spin} from "../shared/ui/kit";
-import {DiceAvatar} from "../shared/ui/DiceAvatar";
+import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
-import {ChevronLeft, ChevronRight, Ellipsis, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
+import {ChevronLeft, ChevronRight, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspace";
-import {useAuth} from "../stores/auth";
 import {useChat} from "../stores/chat";
 import {BrandMark} from "../desktop/BrandMark";
 import {useDesktopUi} from "../desktop/ui";
@@ -36,8 +34,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const loadAgents=useWorkspace((state)=>state.load);
   const activeAgent=useActiveAgent();
   const setActive=useWorkspace((state)=>state.setActive);
-  const me=useAuth((state)=>state.me);
-  const signOut=useAuth((state)=>state.signOut);
   const createConversation=useChat((state)=>state.create);
 
   const view=location.pathname.split("/")[1]||"chat";
@@ -105,28 +101,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       <NavLink className="workspace-settings" to={viewPath(settingsItem.id)} onClick={closeMobile}>
         {settingsItem.icon}{t(settingsItem.label)}
       </NavLink>
-      <div className="sidebar-user">
-        {/* 用户用名字做 seed：initials 风格直接把名字首字渲染出来，
-            和原来的首字母方块语义一致，只是配色更活。 */}
-        <DiceAvatar seed={me?.name ?? "user"} kind="user" size={30}/>
-        <span className="sidebar-user-copy">
-          <strong>{me?.name ?? t("当前用户")}</strong>
-          <small>{me?.role ?? ""}</small>
-        </span>
-        <Dropdown menu={{
-          items:[
-            {key:"server",label:t("服务器连接")},
-            {key:"signout",label:t("退出登录")},
-          ],
-          onClick:({key})=>{
-            if(key==="signout") signOut();
-            if(key==="server") setServerOpen(true);
-          },
-        }}>
-          <Button type="text" className="sidebar-user-menu" aria-label={t("账号菜单")}
-            icon={<Ellipsis size={18}/>}/>
-        </Dropdown>
-      </div>
     </footer>
   </>;
 

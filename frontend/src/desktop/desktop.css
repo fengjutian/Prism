@@ -297,33 +297,33 @@ body {
   gap: 8px;
 }
 
-.sidebar-user {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  padding: 8px 7px 2px;
-  border-top: 1px solid var(--line);
+.titlebar .titlebar-account {
+  flex: none;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px;
 }
 
-.sidebar-user-copy {
-  flex: 1;
+.titlebar-account-copy {
   min-width: 0;
+  max-width: 100px;
+  text-align: start;
+  line-height: 1;
 }
 
-.sidebar-user-copy strong,
-.sidebar-user-copy small {
+.titlebar-account-copy strong,
+.titlebar-account-copy small {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sidebar-user-copy strong {
+.titlebar-account-copy strong {
   font-size: 12px;
 }
 
-.sidebar-user-copy small {
+.titlebar-account-copy small {
   margin-top: 1px;
   color: var(--muted);
   font-size: 10px;
@@ -331,12 +331,8 @@ body {
   letter-spacing: .05em;
 }
 
-.workspace .sidebar-user-menu {
-  width: 26px;
-  min-width: 26px;
-  height: 26px;
-  padding: 0;
-  color: var(--muted);
+@media (max-width: 640px) {
+  .titlebar-account-copy { display: none; }
 }
 
 .workspace-main {
