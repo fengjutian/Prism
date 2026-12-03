@@ -81,10 +81,10 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
     {(help||suggestions.length>0)&&<section className="slash-menu" id={menuId} aria-label={t("斜杠命令")}>
       <ul>{(suggestions.length ? suggestions : suggestSlashCommands("/")).map((command,index)=>
         <li key={command.name}>
-          <button type="button" className={suggestions.length&&selection===index?"selected":undefined}
+          <ShadButton type="button" className={suggestions.length&&selection===index?"selected":undefined}
             disabled={disabled} onClick={()=>void submit(command.name)}>
             <code>{command.name}</code><span>{t(command.description)}</span>
-          </button>
+          </ShadButton>
         </li>)}</ul>
     </section>}
     <div ref={inputArea} onFocus={()=>setMenuOpen(true)} onKeyDownCapture={handleKey}
@@ -111,18 +111,19 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
         <Select label={t("运行模式")} value={mode} disabled={disabled} popupClassName="composer-mode-popup"
           options={[{value:"ask",label:t("ask")},{value:"plan",label:t("plan")},{value:"craft",label:t("craft")}]}
           onChange={(value)=>{ if(value==="ask"||value==="plan"||value==="craft") changeMode(value); }}/>
-        <button type="button" className="composer-attachment-button" disabled={disabled||files.length>0}
+        <ShadButton type="button" className="composer-attachment-button" disabled={disabled||files.length>0}
           aria-label={t("斜杠命令")} aria-expanded={help||suggestions.length>0}
           aria-controls={help||suggestions.length>0?menuId:undefined}
           onClick={()=>{setHelp(!help);setMenuOpen(false);setSelection(null);}}>
           <Terminal size={16} aria-hidden="true"/>{t("斜杠命令")}
-        </button>
+        </ShadButton>
       </div>
-        <button type="button" className="primary composer-send"
+        <ShadButton type="button" className="primary composer-send"
           title={t("Enter 发送 · Shift + Enter 换行")}
           aria-label={busy?t("处理中…"):creating?t("正在创建会话…"):t("发送 ↑")}
           disabled={disabled||(!input.trim()&&!files.length)}
-          onClick={()=>void submit()}><ArrowUp size={18} strokeWidth={2} aria-hidden="true"/></button>
+          onClick={()=>void submit()}><ArrowUp size={18} strokeWidth={2} aria-hidden="true"/></ShadButton>
     </div>
   </div>;
 }
+import {Button as ShadButton} from "../../shared/ui/shadcn";

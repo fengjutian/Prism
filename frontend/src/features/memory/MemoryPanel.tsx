@@ -91,7 +91,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
     }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void add(); }}>
         <label>{t("内容")}
-          <textarea rows={4} value={content} className="ctl-input memory-content"
+          <ShadTextarea rows={4} value={content} className="ctl-input memory-content"
             placeholder={t("值得跨会话记住的事实，例如：项目统一使用深色主题")}
             onChange={(event)=>setContent(event.target.value)} required/>
         </label>
@@ -118,3 +118,4 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
     </Dialog>}
   </div>;
 }
+import {Textarea as ShadTextarea} from "../../shared/ui/shadcn";

@@ -235,10 +235,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       </div>}
       <div className="knowledge-grid" aria-label={t("知识库")} aria-busy={loading}>
           {shownBases.map((base)=><article className="knowledge-card" key={base.id}>
-            <button type="button" className="knowledge-card-title" onClick={()=>openDocuments(base)}>
+            <ShadButton type="button" className="knowledge-card-title" onClick={()=>openDocuments(base)}>
               <span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
               <strong>{base.name}</strong>
-            </button>
+            </ShadButton>
             {base.description&&<p>{base.description}</p>}
             <dl>
               <div><dt>{t("块数")}</dt><dd>{base.chunk_count}</dd></div>
@@ -277,8 +277,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                   loading={busy}>{t("上传文件")}</Button>
               </Upload>}
             </div>
-            {canWrite&&<details className="knowledge-import">
-              <summary>{t("粘贴文本导入")}</summary>
+            {canWrite&&<ShadCollapsible className="knowledge-import">
+              <ShadCollapsibleTrigger>{t("粘贴文本导入")}</ShadCollapsibleTrigger>
               <div className="stack">
               <Input value={documentName} onChange={(event)=>setDocumentName(event.target.value)}
                 placeholder={t("文档名称")}/>
@@ -288,7 +288,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <Button type="primary" className="knowledge-import-submit" disabled={busy||!documentName.trim()||!documentContent.trim()}
                 onClick={()=>void addDocument()}>{t("导入文档")}</Button>
               </div>
-            </details>}
+            </ShadCollapsible>}
           <Table<KnowledgeDocument> rowKey="id" size="small" columns={columns}
             dataSource={shownDocuments} loading={loading} pagination={false} scroll={{x:480}}
             rowClassName={(item)=>focusedHere?.document.id===item.id?"search-match":""}
@@ -367,3 +367,4 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     </Dialog>}
   </div>;
 }
+import {Button as ShadButton, Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";

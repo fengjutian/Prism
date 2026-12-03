@@ -516,6 +516,17 @@ class Settings(BaseSettings):
     # OAuth 授权码登录 / LDAP 绑定。默认关。
     oauth_login_enabled: bool = False
     ldap_enabled: bool = False
+    # ---- 版本信息与更新检查（见 docs/features/version-and-update-check.md）----
+    # 构建期注入的版本信息（镜像形态走这条；源码形态留空，会去读 git）。
+    app_version: str = ""
+    app_commit: str = ""
+    app_build_time: str = ""
+    # 更新可用性检查。默认关——它会**发外部请求**，不该在没配置时隐式发生。
+    update_check_enabled: bool = False
+    # 发布源地址：GitHub Releases 的 `latest` 接口，或任何返回
+    # {"version": "..."} / {"tag_name": "..."} 的 JSON。
+    update_check_url: str = "https://api.github.com/repos/fengjutian/open-agent-os/releases/latest"
+    update_check_timeout_seconds: float = 5.0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

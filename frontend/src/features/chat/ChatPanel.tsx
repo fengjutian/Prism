@@ -36,8 +36,8 @@ interface ChatPanelProps {
 /** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
 function StreamLogBlock({logs}:{logs:string[]}) {
   const {t}=usePreferences();
-  return <details className="stream-log" open>
-    <summary>{t("执行日志")}</summary>
+  return <ShadCollapsible className="stream-log" defaultOpen>
+    <ShadCollapsibleTrigger>{t("执行日志")}</ShadCollapsibleTrigger>
     <div className="stream-log-body">
       {logs.map((entry,index)=>{
         const {stream,tool,text}=decodeStreamLog(entry);
@@ -47,7 +47,7 @@ function StreamLogBlock({logs}:{logs:string[]}) {
         </div>;
       })}
     </div>
-  </details>;
+  </ShadCollapsible>;
 }
 
 export function ChatPanel({
@@ -79,9 +79,9 @@ export function ChatPanel({
           <Typography.Text ellipsis>{item.title}</Typography.Text>
         </List.Item>}/>
     </section>}
-    {hasHistory&&sessionsCollapsed&&<button type="button" className="sessions-expand"
+    {hasHistory&&sessionsCollapsed&&<ShadButton type="button" className="sessions-expand"
       aria-label={t("展开会话列表")} title={t("展开会话列表")}
-      onClick={()=>setSessionsCollapsed(false)}><ChevronRight size={18}/></button>}
+      onClick={()=>setSessionsCollapsed(false)}><ChevronRight size={18}/></ShadButton>}
     <section className="chat">
       {!activeAgent&&agentsLoading ? <div className="welcome"><Spin size="large"/></div>
         : !activeAgent&&agentsFailed ? <div className="welcome">
@@ -99,13 +99,13 @@ export function ChatPanel({
           {(activeAgent?.quick_prompts?.length ?? 0)>0&&
             <div className="chat-quick-prompts" role="group" aria-label={t("快捷提示")}>
               {activeAgent?.quick_prompts?.map((item,index)=>
-                <button key={`${item.title}-${index}`} type="button" className="chat-quick-prompt"
+                <ShadButton key={`${item.title}-${index}`} type="button" className="chat-quick-prompt"
                   style={item.color ? {background:item.color} : undefined}
                   title={item.prompt}
                   onClick={()=>setInput(item.prompt)}>
                   <Sparkles size={13} aria-hidden="true"/>
                   <span>{item.title}</span>
-                </button>)}
+                </ShadButton>)}
             </div>}
           {activeAgent
             ? <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
@@ -172,3 +172,4 @@ export function ChatPanel({
     </section>
   </div>;
 }
+import {Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger, Button as ShadButton} from "../../shared/ui/shadcn";

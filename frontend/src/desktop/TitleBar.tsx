@@ -64,18 +64,18 @@ export function TitleBar() {
       </div>
       <div className="titlebar-drag" data-tauri-drag-region/>
       <div className="titlebar-actions">
-        {token && <button type="button" className="titlebar-command"
+        {token && <ShadButton type="button" className="titlebar-command"
           onClick={openCommand} aria-label={t("搜索或跳转")}>
           <Search size={14} aria-hidden="true"/>
           <span>{t("搜索或跳转")}</span>
           <kbd>{isMacOS() ? "⌘" : "Ctrl"} K</kbd>
-        </button>}
-        <button type="button" className="titlebar-server" onClick={()=>setSettingsOpen(true)}
+        </ShadButton>}
+        <ShadButton type="button" className="titlebar-server" onClick={()=>setSettingsOpen(true)}
           title={t("更改服务器")}>
           <span className={`status-dot is-${status}`} aria-hidden="true"/>
           <Server size={13} aria-hidden="true"/>
           <span>{serverHost()}</span>
-        </button>
+        </ShadButton>
         {token&&<Dropdown menu={{
           items:[
             {key:"server",label:t("服务器连接")},
@@ -96,15 +96,16 @@ export function TitleBar() {
           </Button>
         </Dropdown>}
         {desktop && <div className="window-controls">
-          <button type="button" className="window-control" aria-label={t("最小化")}
-            onClick={()=>void minimizeWindow()}><Minus size={15}/></button>
-          <button type="button" className="window-control" aria-label={maximized ? t("还原") : t("最大化")}
-            onClick={()=>void toggleMaximizeWindow()}>{maximized ? <Copy size={13}/> : <Maximize2 size={13}/>}</button>
-          <button type="button" className="window-control is-close" aria-label={t("关闭")}
-            onClick={()=>void closeWindow()}><X size={16}/></button>
+          <ShadButton type="button" className="window-control" aria-label={t("最小化")}
+            onClick={()=>void minimizeWindow()}><Minus size={15}/></ShadButton>
+          <ShadButton type="button" className="window-control" aria-label={maximized ? t("还原") : t("最大化")}
+            onClick={()=>void toggleMaximizeWindow()}>{maximized ? <Copy size={13}/> : <Maximize2 size={13}/>}</ShadButton>
+          <ShadButton type="button" className="window-control is-close" aria-label={t("关闭")}
+            onClick={()=>void closeWindow()}><X size={16}/></ShadButton>
         </div>}
       </div>
     </header>
     <ServerSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen}/>
   </>;
 }
+import {Button as ShadButton} from "../shared/ui/shadcn";

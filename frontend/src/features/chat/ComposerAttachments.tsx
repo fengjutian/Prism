@@ -62,22 +62,23 @@ export function ComposerAttachments({files,disabled,supportsImages,onChange,onEr
       {files.map((file,index)=><li key={`${index}-${file.name}`}>
         {IMAGE_SUFFIXES.has(suffix(file.name))&&<ImageThumbnail file={file}/>}
         <span>{file.name} · {size.format(file.size/1024)} KiB</span>
-        <button type="button" className="composer-attachment-button" disabled={disabled}
+        <ShadButton type="button" className="composer-attachment-button" disabled={disabled}
           aria-label={t("移除附件 {0}",file.name)}
-          onClick={()=>onChange(files.filter((_,i)=>i!==index))}>×</button>
+          onClick={()=>onChange(files.filter((_,i)=>i!==index))}>×</ShadButton>
       </li>)}
     </ul>}
-    <input ref={picker} type="file" hidden multiple disabled={disabled||files.length>=MAX_FILES}
+    <ShadInput ref={picker} type="file" hidden multiple disabled={disabled||files.length>=MAX_FILES}
       accept={supportsImages?ALL_SUFFIXES:DOCUMENT_SUFFIXES} onChange={(event)=>{
         addFiles(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value="";
       }}/>
-    <button type="button" className="composer-attachment-button" disabled={disabled||files.length>=MAX_FILES}
+    <ShadButton type="button" className="composer-attachment-button" disabled={disabled||files.length>=MAX_FILES}
       onClick={()=>picker.current?.click()} aria-describedby={hintId}>
       <Paperclip size={16} aria-hidden="true"/>{t("添加附件")}
-    </button>
+    </ShadButton>
     <span className="attachment-hint muted" id={hintId}>
       {t(supportsImages?"支持文档和图片":"仅支持文档")}
     </span>
   </section>;
 }
+import {Button as ShadButton, Input as ShadInput} from "../../shared/ui/shadcn";

@@ -271,15 +271,46 @@ def _write_document(db: Session, *, artifact: ToolArtifact, text: str) -> bool:
         return False
 
 
-def _ensure_fts_table(db: Session) -> bool:
-    """确保 FTS5 虚表存在。返回 False 表示这个 SQLite 没有 FTS5。"""
-    global _fts_available
+def _fts_table_exists(db: Session) -> bool:
+    """FTS5 虚表在不在。
+
+    搜索是**读路径**：表不在就返回「没有命中」，**不建表**——
+    在读请求里写库会拿写锁，表建出来也可能随事务回滚掉。
+    """
     if _fts_available is False:
         return False
     try:
+        exists = (
+            db.connection()
+            .exec_driver_sql(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'artifact_fts' LIMIT 1"
+            )
+            .fetchone()
+        )
+    except Exception:  # noqa: BLE001 - 查不到就当没有
+        return False
+    return exists is not None
+
+
+def _ensure_fts_table(db: Session) -> bool:
+    """确保 FTS5 虚表存在（只在**写**路径调用）。返回 False 表示没有 FTS5。
+
+    先查 `sqlite_master` 而不是每次都发 DDL：`IF NOT EXISTS` 虽然不写盘，
+    也要拿 schema 读锁，而索引是热路径。
+    """
+    global _fts_available
+    if _fts_available is False:
+        return False
+    if _fts_table_exists(db):
+        _fts_available = True
+        return True
+    try:
         db.connection().exec_driver_sql(_CREATE_FTS)
     except Exception:  # noqa: BLE001 - 没编 FTS5 的 SQLite 走降级
-        logger.warning("fts5 unavailable, falling back to substring search", exc_info=True)
+        logger.warning(
+            "fts5 unavailable, artifact content index disabled", exc_info=True
+        )
         _fts_available = False
         return False
     _fts_available = True
@@ -300,7 +331,7 @@ def search_by_substring(
     和 `workspace_search` 里其它几类搜索保持一致。
     """
     text = (query or "").strip()
-    if not text or not _ensure_fts_table(db):
+    if not text or not _fts_table_exists(db):
         return []
     pattern = "%" + _escape_like(text) + "%"
     rows = (
@@ -335,7 +366,7 @@ def search_by_fts(
     子串匹配找不到，FTS5 找得到。
     """
     text = (query or "").strip()
-    if not text or not fts_enabled() or not _ensure_fts_table(db):
+    if not text or not fts_enabled() or not _fts_table_exists(db):
         return []
     expression = _fts_expression(text)
     if expression is None:

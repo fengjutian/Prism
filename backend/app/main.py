@@ -56,10 +56,12 @@ from app.api.team_routes import router as team_router
 from app.api.tenant_routes import router as tenant_router
 from app.api.tool_routes import router as tool_router
 from app.api.usage_routes import router as usage_router
+from app.api.version_routes import router as version_router
 from app.api.workflow_routes import router as workflow_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.telemetry import init_telemetry, shutdown_telemetry
+from app.core.version import API_VERSION
 from app.db.migrate import run_migrations
 from app.db.session import SessionLocal
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
@@ -245,7 +247,7 @@ class CorsFastAPI(FastAPI):
         )
 
 
-app = CorsFastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+app = CorsFastAPI(title=settings.app_name, version=API_VERSION, lifespan=lifespan)
 app.add_middleware(RequestContextMiddleware)
 register_exception_handlers(app)
 app.include_router(router)
@@ -335,8 +337,9 @@ app.include_router(backup_router)
 app.include_router(channel_admin_router)
 app.include_router(channel_webhook_router)
 app.include_router(channel_router)
+app.include_router(version_router)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.1.0"}
+    return {"status": "ok", "version": API_VERSION}

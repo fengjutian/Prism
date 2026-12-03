@@ -182,12 +182,12 @@ export function SettingsPage() {
   return <div className="workspace-page settings-page">
     <div className="settings-layout">
       <nav className="settings-menu" aria-label={t("设置分区")}>
-        {sections.map((item)=><button key={item.key} type="button"
+        {sections.map((item)=><ShadButton key={item.key} type="button"
           className={`settings-menu-item${item.key===section?" is-active":""}`}
           aria-current={item.key===section?"page":undefined}
           onClick={()=>changeSection(item.key)}>
           {item.icon}<span>{item.label}</span>
-        </button>)}
+        </ShadButton>)}
         <div className="settings-menu-status">
           <span className={`status-dot is-${server.status}`} aria-hidden="true"/>
           <span>{statusLabel}{server.version ? ` · v${server.version}` : ""}</span>
@@ -198,3 +198,4 @@ export function SettingsPage() {
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
   </div>;
 }
+import {Button as ShadButton} from "../shared/ui/shadcn";

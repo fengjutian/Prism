@@ -50,7 +50,7 @@ export function MemoryTransfer({agents,onError,onImported}:{
       }}/>
     </div>
     <div className="memory-file-picker">
-      <input ref={filePicker} hidden type="file" accept=".json,application/json"
+      <ShadInput ref={filePicker} hidden type="file" accept=".json,application/json"
         disabled={!agent||busy} onChange={(event)=>{
           setFile(event.currentTarget.files?.[0] ?? null);
           setSummary(null);
@@ -72,3 +72,4 @@ export function MemoryTransfer({agents,onError,onImported}:{
     {summary&&<p role="status">{t("已新增 {0} 条，跳过 {1} 条。",summary.created,summary.skipped)}</p>}
   </section>;
 }
+import {Input as ShadInput} from "../../shared/ui/shadcn";

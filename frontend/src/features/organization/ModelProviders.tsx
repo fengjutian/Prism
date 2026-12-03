@@ -192,7 +192,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
             placeholder={t(draft.has_key?"已配置，留空保留":"未配置")} onChange={(event)=>setKey(event.target.value)}/>
         </label>
         <label>{t("启用的模型 ID（每行一个）")}
-          <textarea className="ctl-input" rows={4} value={modelText} onChange={(event)=>setModelText(event.target.value)}/>
+          <ShadTextarea className="ctl-input" rows={4} value={modelText} onChange={(event)=>setModelText(event.target.value)}/>
           <small className="muted">{t("可先填写密钥并测试连接，再从返回的目录填入模型 ID。")}</small>
         </label>
         <div>
@@ -218,3 +218,4 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     </Dialog>}
   </>;
 }
+import {Textarea as ShadTextarea} from "../../shared/ui/shadcn";

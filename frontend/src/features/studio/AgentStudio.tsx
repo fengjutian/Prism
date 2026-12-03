@@ -678,14 +678,14 @@ export function AgentStudio() {
       <div className="studio-rail-head">
         <label className="studio-search">
           <Search size={15} aria-hidden="true"/>
-          <input value={search} onChange={(event)=>setSearch(event.target.value)}
+          <ShadInput value={search} onChange={(event)=>setSearch(event.target.value)}
             placeholder={t("搜索 Agent")} aria-label={t("搜索 Agent")}/>
         </label>
         <Button size="small" type="text" icon={<Plus size={16}/>} disabled={!canWrite}
           aria-label={t("新建 Agent")} onClick={()=>setNewName("")}/>
       </div>
       <div className="studio-agent-list">
-        {filteredAgents.map((agent)=><button type="button" key={agent.id}
+        {filteredAgents.map((agent)=><ShadButton type="button" key={agent.id}
           className={`studio-agent${selected?.id===agent.id?" is-active":""}`}
           aria-pressed={selected?.id===agent.id}
           onClick={()=>selectAgent(agent.id)}>
@@ -694,7 +694,7 @@ export function AgentStudio() {
             <strong>{agent.name}</strong>
             <small>{agent.model}</small>
           </span>
-        </button>)}
+        </ShadButton>)}
         {!filteredAgents.length&&<Typography.Text type="secondary">
           {t("没有匹配的 Agent。")}
         </Typography.Text>}
@@ -732,10 +732,10 @@ export function AgentStudio() {
       </header>
 
       <nav className="studio-sections" aria-label={t("配置分区")}>
-        {SECTIONS.map((item)=><button type="button" key={item.key}
+        {SECTIONS.map((item)=><ShadButton type="button" key={item.key}
           className={section===item.key?"is-active":""}
           aria-current={section===item.key?"page":undefined}
-          onClick={()=>setSection(item.key)}>{t(item.label)}</button>)}
+          onClick={()=>setSection(item.key)}>{t(item.label)}</ShadButton>)}
       </nav>
 
       {!canWrite&&<Alert type="info" showIcon style={{margin:"12px 20px 0"}}
@@ -777,7 +777,7 @@ export function AgentStudio() {
             </small>}>
             <div className="studio-avatar-row">
               {selected && <AgentAvatar agent={selected} size={64} shape="square"/>}
-              <input ref={avatarInput} hidden type="file"
+              <ShadInput ref={avatarInput} hidden type="file"
                 accept="image/png,image/jpeg,image/webp"
                 aria-label={t("上传头像")} disabled={!canWrite||avatarBusy}
                 onChange={(event)=>{
@@ -1068,16 +1068,16 @@ export function AgentStudio() {
     <aside className={`studio-preview${previewTab==="runs"?" is-runs":""}`} aria-label={t("预览与运行")}>
       <header className="studio-preview-head">
         <div className="studio-preview-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={previewTab==="preview"}
+          <ShadButton type="button" role="tab" aria-selected={previewTab==="preview"}
             className={previewTab==="preview"?"is-active":""}
             onClick={()=>setPreviewTab("preview")}>
             <MessageSquareText size={15} aria-hidden="true"/>{t("预览")}
-          </button>
-          <button type="button" role="tab" aria-selected={previewTab==="runs"}
+          </ShadButton>
+          <ShadButton type="button" role="tab" aria-selected={previewTab==="runs"}
             className={previewTab==="runs"?"is-active":""}
             onClick={()=>setPreviewTab("runs")}>
             <History size={15} aria-hidden="true"/>{t("最近运行")}
-          </button>
+          </ShadButton>
         </div>
         {previewTab==="preview"
           ? <Button size="small" type="text" onClick={resetPreview} disabled={previewBusy}>
@@ -1101,10 +1101,10 @@ export function AgentStudio() {
                 <small className="studio-preview-welcome">{selected.welcome_message}</small>}
               <small>{t("发送一条消息，这次运行会和线上一样走模型、技能、工具与策略。")}</small>
               {selected?.quick_prompts?.slice(0,3).map((item,index)=>
-                <button type="button" key={`${item.title}-${index}`}
+                <ShadButton type="button" key={`${item.title}-${index}`}
                   className="studio-quick-prompt" onClick={()=>setPreviewInput(item.prompt)}>
                   {item.title}
-                </button>)}
+                </ShadButton>)}
             </div>}
             {previewMessages.map((item)=><div key={item.id} className={`studio-message ${item.role}`}>
               <label>{item.role==="user"?t("你"):selected?.name}</label>
@@ -1132,7 +1132,7 @@ export function AgentStudio() {
             event.preventDefault();
             void sendPreview();
           }}>
-            <textarea value={previewInput} rows={3} disabled={previewBusy||!canWrite}
+            <ShadTextarea value={previewInput} rows={3} disabled={previewBusy||!canWrite}
               placeholder={t("输入一条消息验证这个 Agent…")}
               aria-label={t("预览消息")}
               onChange={(event)=>setPreviewInput(event.target.value)}
@@ -1160,7 +1160,7 @@ export function AgentStudio() {
             : runs.length
               ? <>
                 <div className="studio-run-list">
-                  {runs.map((run)=><button type="button" key={run.id}
+                  {runs.map((run)=><ShadButton type="button" key={run.id}
                     className={`studio-run${openRunId===run.id?" is-active":""}`}
                     onClick={()=>void openRun(run.id)}>
                     <span className="studio-run-main">
@@ -1176,7 +1176,7 @@ export function AgentStudio() {
                         {run.error_code}{run.error_message?` · ${run.error_message}`:""}
                       </small>}
                     </span>
-                  </button>)}
+                  </ShadButton>)}
                 </div>
                 {openRunId&&<div className="studio-events">
                   <h4>{t("事件流")}</h4>
@@ -1237,3 +1237,4 @@ function NewAgentDialog({name,creating,canWrite,onChange,onCancel,onSubmit}:{
     </form>
   </Modal>;
 }
+import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "../../shared/ui/shadcn";

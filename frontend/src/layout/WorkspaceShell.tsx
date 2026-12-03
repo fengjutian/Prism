@@ -58,7 +58,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       {compact&&<div className="label">Agent</div>}
       {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
       {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
-      {agents.map((agent)=><button type="button" key={agent.id}
+      {agents.map((agent)=><ShadButton type="button" key={agent.id}
         className={`agent ${activeAgent?.id===agent.id?"active":""}`}
         aria-pressed={activeAgent?.id===agent.id}
         onClick={()=>{
@@ -67,7 +67,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         }}>
         <AgentAvatar agent={agent} size={compact?29:22} shape="square"/>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
-      </button>)}
+      </ShadButton>)}
     </section>;
 
   const sidebar=<>
@@ -80,11 +80,11 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       {!compact&&<Button type="text" className="sidebar-collapse-button" icon={<ChevronLeft size={17}/>} 
         aria-label={t("收起主导航")} title={t("收起主导航")} onClick={()=>setSidebarCollapsed(true)}/>} 
     </div>
-    <button type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
+    <ShadButton type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
       <Search size={16} aria-hidden="true"/>
       <span>{t("搜索或跳转")}</span>
       <kbd>Ctrl K</kbd>
-    </button>
+    </ShadButton>
     <div className="sidebar-scroll">
       <nav className="workspace-nav" aria-label={t("工作区导航")}>
         <Menu selectedKeys={[view]} openKeys={expandedGroups}
@@ -128,11 +128,11 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           </h1>
         </div>
         <div className="workspace-actions">
-          <button type="button" className="workspace-command" onClick={openCommand}>
+          <ShadButton type="button" className="workspace-command" onClick={openCommand}>
             <Search size={15} aria-hidden="true"/>
             <span>{t("搜索")}</span>
             <kbd>Ctrl K</kbd>
-          </button>
+          </ShadButton>
           {view==="chat"&&activeAgent&&<Button type="primary"
             icon={<Plus size={16}/>}
             onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
@@ -148,9 +148,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           {server.status==="online"?t("服务已连接"):server.status==="checking"?t("正在连接…"):t("服务未连接")}
         </span>
         <span className="status-divider" aria-hidden="true">·</span>
-        <button type="button" className="status-server" onClick={()=>setServerOpen(true)}>
+        <ShadButton type="button" className="status-server" onClick={()=>setServerOpen(true)}>
           <Server size={12} aria-hidden="true"/>{server.address}
-        </button>
+        </ShadButton>
         <span className="status-spacer"/>
         <span className="status-meta">v{server.version || "0.1.0"}</span>
         <span className="status-meta status-desktop">Desktop</span>
@@ -159,3 +159,4 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
   </div>;
 }
+import {Button as ShadButton} from "../shared/ui/shadcn";

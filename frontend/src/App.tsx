@@ -145,15 +145,15 @@ function AppRoutes() {
     {notice&&<div className="notice" role="status">
       <b>{t("提示")}</b>
       <span>{notice}</span>
-      <button className="link" onClick={clearNotice} aria-label={t("关闭")}>×</button>
+      <ShadButton className="link" onClick={clearNotice} aria-label={t("关闭")}>×</ShadButton>
     </div>}
     {error&&<div className="error" role="alert">
       <b>{t("操作失败")}</b>
       <span>{error}</span>
       {/* 连不上服务端时，光报错没有用——给一条能走到「服务器设置」的路。 */}
-      {errorKind==="network"&&<button type="button" className="link error-action"
-        onClick={()=>{ clearError(); navigate("/settings"); }}>{t("服务器设置")}</button>}
-      <button type="button" className="link" onClick={clearError} aria-label={t("关闭")}>×</button>
+      {errorKind==="network"&&<ShadButton type="button" className="link error-action"
+        onClick={()=>{ clearError(); navigate("/settings"); }}>{t("服务器设置")}</ShadButton>}
+      <ShadButton type="button" className="link" onClick={clearError} aria-label={t("关闭")}>×</ShadButton>
     </div>}
   </>;
 }
@@ -169,3 +169,4 @@ export default function App() {
     </div>
   </div>;
 }
+import {Button as ShadButton} from "./shared/ui/shadcn";

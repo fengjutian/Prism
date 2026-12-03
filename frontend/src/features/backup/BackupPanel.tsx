@@ -217,10 +217,10 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
         loading={runsLoading} pagination={false} scroll={{x:640}}
         locale={{emptyText:t("还没有备份记录。")}}/>
 
-      {files.length>0&&<details className="backup-files">
-        <summary>{t("存储中的备份文件")} · {number.format(files.length)}</summary>
+      {files.length>0&&<ShadCollapsible className="backup-files">
+        <ShadCollapsibleTrigger>{t("存储中的备份文件")} · {number.format(files.length)}</ShadCollapsibleTrigger>
         <ul>{files.map((key)=><li key={key}><Typography.Text code>{key}</Typography.Text></li>)}</ul>
-      </details>}
+      </ShadCollapsible>}
     </div>
 
     <div className="backup-restore">
@@ -253,3 +253,4 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
     </div>}
   </section>;
 }
+import {Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";

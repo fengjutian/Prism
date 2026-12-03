@@ -102,7 +102,7 @@ export function CommandPalette() {
         <BaseDialog.Title className="sr-only">{t("搜索或跳转")}</BaseDialog.Title>
         <div className="command-search">
           <Search size={19} aria-hidden="true"/>
-          <input ref={inputRef} value={query} placeholder={t("搜索页面、Agent 或操作…")}
+          <ShadInput ref={inputRef} value={query} placeholder={t("搜索页面、Agent 或操作…")}
             aria-label={t("搜索或跳转")}
             onChange={(event)=>setQuery(event.target.value)}
             onKeyDown={(event)=>{
@@ -128,7 +128,7 @@ export function CommandPalette() {
             const showGroup=!previous || previous.group !== entry.group;
             return <div key={entry.id}>
               {showGroup && <div className="command-group">{entry.group}</div>}
-              <button type="button" role="option" aria-selected={index === selected}
+              <ShadButton type="button" role="option" aria-selected={index === selected}
                 data-index={index}
                 className={`command-item ${index === selected ? "is-selected" : ""}`}
                 onMouseEnter={()=>setSelected(index)}
@@ -137,7 +137,7 @@ export function CommandPalette() {
                 <span className="command-item-label">{entry.label}</span>
                 {entry.hint && <span className="command-item-hint">{entry.hint}</span>}
                 {index === selected && <CornerDownLeft size={14} className="command-enter" aria-hidden="true"/>}
-              </button>
+              </ShadButton>
             </div>;
           })}
         </div>
@@ -151,3 +151,4 @@ export function CommandPalette() {
     </BaseDialog.Portal>
   </BaseDialog.Root>;
 }
+import {Input as ShadInput, Button as ShadButton} from "../shared/ui/shadcn";

@@ -1,0 +1,79 @@
+.shadcn-button:focus-visible,
+.shadcn-input:focus-visible,
+.shadcn-textarea:focus-visible,
+[data-slot="collapsible-trigger"]:focus-visible,
+[data-slot="select-trigger"]:focus-visible,
+[data-slot="checkbox"]:focus-visible,
+[data-slot="radio-group-item"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-slot="collapsible-trigger"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+[data-slot="collapsible-trigger"][aria-expanded="true"] > svg { transform: rotate(90deg); }
+
+[data-slot="checkbox"], [data-slot="radio-group-item"] {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--input-line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--on-accent);
+}
+[data-slot="radio-group-item"] { border-radius: 50%; }
+[data-slot="checkbox"][data-checked], [data-slot="radio-group-item"][data-checked] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+[data-slot="checkbox"][data-disabled], [data-slot="radio-group-item"][data-disabled] { opacity: .5; }
+[data-slot="radio-group-indicator"] { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+[data-slot="select-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+[data-slot="select-positioner"] { z-index: 2100; }
+[data-slot="select-content"] {
+  min-width: var(--anchor-width);
+  max-height: var(--available-height);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+}
+[data-slot="select-item"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 5px;
+}
+[data-slot="select-item"][data-highlighted] { background: var(--accent-soft); color: var(--accent); }

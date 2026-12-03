@@ -43,11 +43,11 @@ function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
       {checking?t("检查中…"):t("测试连接并列出模型")}
     </UiButton>
     {models&&<Alert type="success" showIcon message={`${t("目录连接成功 ·")} ${models.length} ${t("个模型")}`}
-      description={models.length>0&&<details>
-        <summary>{t("查看模型 ID")}</summary>
+      description={models.length>0&&<ShadCollapsible>
+        <ShadCollapsibleTrigger>{t("查看模型 ID")}</ShadCollapsibleTrigger>
         <List size="small" dataSource={models}
           renderItem={(model)=><List.Item><Typography.Text code>{model}</Typography.Text></List.Item>}/>
-      </details>}/>}
+      </ShadCollapsible>}/>}
   </div>;
 }
 
@@ -263,3 +263,4 @@ export function OrganizationPanel({me,onError,onRestored}:{
     ]}/>
   </div>;
 }
+import {Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
