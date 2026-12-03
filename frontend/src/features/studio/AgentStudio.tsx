@@ -1,5 +1,5 @@
 import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
-import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {
   Alert, App, AutoComplete, Button, Card, Checkbox, Empty, Field, Input, Modal, Select, Slider,
@@ -21,6 +21,8 @@ import {
   ArrowUp, CircleHelp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
 } from "lucide-react";
 import "./studio.css";
+
+const PromptMarkdownEditor=lazy(()=>import("./PromptMarkdownEditor"));
 
 /** Studio 的分区。顺序就是「先定是谁 → 再定怎么想 → 再定能用什么 → 看结构 → 最后发」。 */
 const SECTIONS = [
@@ -249,7 +251,8 @@ export function AgentStudio() {
     setActive(id);
   }
 
-  useEffect(()=>{
+  // Keep the selected agent and its draft in sync before the toolbar is painted.
+  useLayoutEffect(()=>{
     setDraft(draftFromAgent(selected));
     setFormError("");
   },[selected?.id,selected?.updated_at]);
@@ -419,6 +422,10 @@ export function AgentStudio() {
     if(!draft.name.trim()) { setFormError(t("请填写名称")); return false; }
     if(!draft.model.trim()) { setFormError(t("请填写模型名")); return false; }
     if(!draft.system_prompt.trim()) { setFormError(t("请填写系统提示词")); return false; }
+    if(promptLimit && draft.system_prompt.length>promptLimit) {
+      setFormError(`${t("系统提示词")} · ${t("上限 {0} 字符。",String(promptLimit))}`);
+      return false;
+    }
     if(draft.skill_names.length>MAX_SKILLS) {
       setFormError(t("每个 Agent 最多绑定 20 个技能。")); return false;
     }
@@ -846,9 +853,14 @@ export function AgentStudio() {
               {t("技能指令在运行时追加在这里的内容之后。")}
               {promptLimit ? ` ${t("上限 {0} 字符。",String(promptLimit))}` : ""}
             </small>}>
-            <Input.TextArea rows={16} maxLength={promptLimit} showCount
-              value={draft.system_prompt} disabled={!canWrite}
-              onChange={(event)=>updateDraft({system_prompt:event.target.value})}/>
+            <Suspense fallback={<Spin/>}>
+              <PromptMarkdownEditor key={selected?.id}
+                value={draft.system_prompt} readOnly={!canWrite}
+                onChange={(value)=>updateDraft({system_prompt:value})}/>
+            </Suspense>
+            <small className="muted">
+              {draft.system_prompt.length}{promptLimit ? ` / ${promptLimit}` : ""}
+            </small>
           </Field>
           <Field label={t("语义缓存")}
             extra={<small className="muted">

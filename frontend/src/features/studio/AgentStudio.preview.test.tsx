@@ -95,7 +95,7 @@ async function render():Promise<HTMLElement> {
 
 function sendButton(container:HTMLElement):HTMLButtonElement|undefined {
   return ([...container.querySelectorAll("button")] as HTMLButtonElement[])
-    .find((button)=>button.textContent?.trim()==="发送");
+    .find((button)=>button.getAttribute("aria-label")==="发送");
 }
 
 describe("预览发送路径",()=>{

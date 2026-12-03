@@ -1,15 +1,8 @@
-import Editor, {loader} from "@monaco-editor/react";
-import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
+import Editor from "@monaco-editor/react";
+import "../../shared/ui/monaco";
 import "monaco-editor/esm/vs/editor/contrib/format/browser/formatActions.js";
 import "monaco-editor/esm/vs/language/json/monaco.contribution.js";
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
-import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker.js?worker";
 import {usePreferences} from "../../preferences/Preferences";
-
-self.MonacoEnvironment = {
-  getWorker: (_id, label) => label === "json" ? new JsonWorker() : new EditorWorker(),
-};
-loader.config({monaco});
 
 export default function WorkflowJsonEditor({value,onChange}:{
   value:string;onChange:(value:string)=>void;
