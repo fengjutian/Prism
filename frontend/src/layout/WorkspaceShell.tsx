@@ -4,7 +4,7 @@ import {Button, Drawer, Dropdown, Grid, Input, Menu, Modal, Spin} from "../share
 import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
-import {Ellipsis, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
+import {ChevronLeft, ChevronRight, Ellipsis, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
@@ -24,6 +24,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const screens=Grid.useBreakpoint();
   const compact=screens.lg===false;
   const [drawerOpen,setDrawerOpen]=useState(false);
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
+  const [agentRailCollapsed,setAgentRailCollapsed]=useState(false);
   const [expandedGroups,setExpandedGroups]=useState<string[]>(["工作区"]);
   const [serverOpen,setServerOpen]=useState(false);
   const [agentName,setAgentName]=useState<string|null>(null);
@@ -74,12 +76,16 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   };
 
   const agentList=<section className="agent-list" aria-label="Agent">
-      <div className="label">Agent <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
-        aria-label={t("新建 Agent")}
-        onClick={()=>{
-          closeMobile();
-          setAgentName("");
-        }}/></div>
+      <div className="label"><span>Agent</span><span className="rail-actions">
+        {!compact&&<Button size="small" type="text" icon={<ChevronLeft size={17}/>} aria-label={t("收起 Agent 列表")}
+          title={t("收起 Agent 列表")} onClick={()=>setAgentRailCollapsed(true)}/>} 
+        <Button size="small" type="text" icon={<Plus size={18} strokeWidth={1.75}/>}
+          aria-label={t("新建 Agent")}
+          onClick={()=>{
+            closeMobile();
+            setAgentName("");
+          }}/>
+      </span></div>
       {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
       {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
       {agents.map((agent)=><button type="button" key={agent.id}
@@ -101,6 +107,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         <strong>Agent Platform</strong>
         <small>{t("桌面工作区")}</small>
       </div>
+      {!compact&&<Button type="text" className="sidebar-collapse-button" icon={<ChevronLeft size={17}/>} 
+        aria-label={t("收起主导航")} title={t("收起主导航")} onClick={()=>setSidebarCollapsed(true)}/>} 
     </div>
     <button type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
       <Search size={16} aria-hidden="true"/>
@@ -149,12 +157,15 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   </>;
 
   return <div className="shell workspace">
-    {!compact&&<aside className="sidebar">{sidebar}</aside>}
+    {!compact&&!sidebarCollapsed&&<aside className="sidebar">{sidebar}</aside>}
     <Drawer placement="left" width={280} open={compact&&drawerOpen} onClose={closeMobile}>
       <div className="drawer-sidebar">{sidebar}</div>
     </Drawer>
     <main className="workspace-main" data-view={view}>
       <header className="workspace-header">
+        {!compact&&sidebarCollapsed&&<Button type="text" className="panel-expand-button"
+          icon={<ChevronRight size={18}/>} aria-label={t("展开主导航")} title={t("展开主导航")}
+          onClick={()=>setSidebarCollapsed(false)}/>} 
         {compact&&<Button type="text" className="sidebar-toggle" icon={<MenuIcon size={18} strokeWidth={1.75}/>}
           aria-label={t("打开导航")} onClick={()=>setDrawerOpen(true)}/>}
         <div className="workspace-heading">
@@ -180,7 +191,10 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         </div>
       </header>
       {view==="chat"?<div className="workspace-chat-body">
-        {!compact&&<aside className="workspace-agent-rail">{agentList}</aside>}
+        {!compact&&!agentRailCollapsed&&<aside className="workspace-agent-rail">{agentList}</aside>}
+        {!compact&&agentRailCollapsed&&<button type="button" className="agent-rail-expand"
+          aria-label={t("展开 Agent 列表")} title={t("展开 Agent 列表")}
+          onClick={()=>setAgentRailCollapsed(false)}><ChevronRight size={18}/></button>}
         {children}
       </div>:children}
       <footer className="workspace-statusbar">

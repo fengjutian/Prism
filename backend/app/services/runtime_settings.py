@@ -63,25 +63,28 @@ def decode_value(text: str, value_type: str) -> Any:
     return text
 
 
-def read_tenant_value(db: Session, spec: runtime_config.SettingSpec) -> Any:
-    """读当前租户在 `spec.key` 上的覆盖值；没有覆盖时返回 `runtime_config.MISSING`。
+def read_tenant_values(db: Session, keys: list[str]) -> dict[str, Any]:
+    """一次读完当前租户在若干键上的覆盖值；没有覆盖的键不出现。
 
     只读当前租户：调用方必须已经处在对应的租户上下文里
-    （`app/core/runtime_config.py` 的 `_tenant_value` 会先做一次比对）。
+    （`app/core/runtime_config.py` 的 `_read_tenant_values` 会先做一次比对）。
     """
+    if not keys:
+        return {}
     tenant_id = current_tenant()
-    row = db.scalars(
+    rows = db.scalars(
         select(RuntimeSetting).where(
             RuntimeSetting.tenant_id == tenant_id,
-            RuntimeSetting.key == spec.key,
+            RuntimeSetting.key.in_(list(keys)),
         )
-    ).first()
-    if row is None:
-        return runtime_config.MISSING
-    plaintext = decrypt_for_aad(
-        row.value, aad_for(tenant_id, spec.key), label=f"运行时配置 {spec.key}"
-    )
-    return decode_value(plaintext, row.value_type)
+    ).all()
+    values: dict[str, Any] = {}
+    for row in rows:
+        plaintext = decrypt_for_aad(
+            row.value, aad_for(tenant_id, row.key), label=f"运行时配置 {row.key}"
+        )
+        values[row.key] = decode_value(plaintext, row.value_type)
+    return values
 
 
 class RuntimeSettingService:

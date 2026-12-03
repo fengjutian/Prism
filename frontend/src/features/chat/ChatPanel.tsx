@@ -1,5 +1,6 @@
 import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, ShieldAlert, Sparkles, Wrench} from "lucide-react";
+import {Bot, ChevronLeft, ChevronRight, ShieldAlert, Sparkles, Wrench} from "lucide-react";
+import {useState} from "react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
@@ -60,12 +61,16 @@ export function ChatPanel({
   const loadAgents=useWorkspace((state)=>state.load);
   const messagesLoading=useChat((state)=>state.messagesLoading);
   const messagesFailed=useChat((state)=>state.messagesFailed);
+  const [sessionsCollapsed,setSessionsCollapsed]=useState(false);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
   const hasHistory=conversations.length>0;
-  return <div className={`chat-workspace${hasHistory?" has-history":""}`}>
-    {hasHistory&&<section className="sessions">
-      <Typography.Title level={5}>{t("会话")}</Typography.Title>
+  return <div className={`chat-workspace${hasHistory&&!sessionsCollapsed?" has-history":""}`}>
+    {hasHistory&&!sessionsCollapsed&&<section className="sessions">
+      <div className="sessions-head"><Typography.Title level={5}>{t("会话")}</Typography.Title>
+        <Button type="text" size="small" icon={<ChevronLeft size={17}/>} aria-label={t("收起会话列表")}
+          title={t("收起会话列表")} onClick={()=>setSessionsCollapsed(true)}/>
+      </div>
       <List dataSource={conversations} split={false}
         locale={{emptyText:<Typography.Text type="secondary">{t("还没有会话")}</Typography.Text>}}
         renderItem={(item)=><List.Item
@@ -74,6 +79,9 @@ export function ChatPanel({
           <Typography.Text ellipsis>{item.title}</Typography.Text>
         </List.Item>}/>
     </section>}
+    {hasHistory&&sessionsCollapsed&&<button type="button" className="sessions-expand"
+      aria-label={t("展开会话列表")} title={t("展开会话列表")}
+      onClick={()=>setSessionsCollapsed(false)}><ChevronRight size={18}/></button>}
     <section className="chat">
       {!activeAgent&&agentsLoading ? <div className="welcome"><Spin size="large"/></div>
         : !activeAgent&&agentsFailed ? <div className="welcome">

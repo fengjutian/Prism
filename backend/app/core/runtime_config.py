@@ -328,18 +328,35 @@ def clear_cache() -> None:
         _CACHE.clear()
 
 
-def _cached_tenant_value(tenant_id: str, key: str, loader) -> Any:
-    """读租户级覆盖值；没有覆盖时返回 `MISSING`。"""
-    cache_key = (tenant_id, key)
+def _load_tenant_values(tenant_id: str, keys: list[str], db: Any) -> dict[str, Any]:
+    """读一批键的租户级覆盖值；没有覆盖的键不出现。
+
+    一次数据库查询读回整个租户的配置行，缓存按键写入——
+    缓存里存的可能是 `MISSING`（这个租户没有覆盖），那样就不用再查一次。
+    """
     now = time.monotonic()
+    values: dict[str, Any] = {}
+    pending: list[str] = []
     with _CACHE_LOCK:
-        entry = _CACHE.get(cache_key)
-        if entry is not None and entry[1] > now:
-            return entry[0]
-    value = loader()
+        for key in keys:
+            entry = _CACHE.get((tenant_id, key))
+            if entry is not None and entry[1] > now:
+                if entry[0] is not MISSING:
+                    values[key] = entry[0]
+            else:
+                pending.append(key)
+    if not pending:
+        return values
+
+    loaded = _read_tenant_values(tenant_id, pending, db)
     with _CACHE_LOCK:
-        _CACHE[cache_key] = (value, time.monotonic() + _CACHE_TTL_SECONDS)
-    return value
+        expires = time.monotonic() + _CACHE_TTL_SECONDS
+        for key in pending:
+            value = loaded.get(key, MISSING)
+            _CACHE[(tenant_id, key)] = (value, expires)
+            if value is not MISSING:
+                values[key] = value
+    return values
 
 
 # ---------------------------------------------------------------------------
@@ -347,23 +364,23 @@ def _cached_tenant_value(tenant_id: str, key: str, loader) -> Any:
 # ---------------------------------------------------------------------------
 
 
-def _tenant_value(tenant_id: str, spec: SettingSpec, db: Any) -> Any:
-    """读某个租户在某个键上的覆盖值。
+def _read_tenant_values(tenant_id: str, keys: list[str], db: Any) -> dict[str, Any]:
+    """从库里读某个租户在若干键上的覆盖值。
 
     **跨租户一律按「没有覆盖」处理**：租户隔离是硬要求，
     读取层不提供跨租户读的能力。要读别的租户，先把租户上下文切过去。
     """
-    if tenant_id != current_tenant():
-        return MISSING
+    if tenant_id != current_tenant() or not keys:
+        return {}
     # 延迟导入：core 层不直接依赖 models / services，避免循环导入。
-    from app.services.runtime_settings import read_tenant_value
+    from app.services.runtime_settings import read_tenant_values
 
     if db is not None:
-        return read_tenant_value(db, spec)
+        return read_tenant_values(db, keys)
     from app.db.session import SessionLocal
 
     with SessionLocal() as session:
-        return read_tenant_value(session, spec)
+        return read_tenant_values(session, keys)
 
 
 def resolve(
@@ -386,9 +403,7 @@ def resolve(
         return ResolvedSetting(key=key, value=settings_value(key), source=SOURCE_ENV)
 
     # 2) 租户级覆盖（界面改的），命中即热生效。
-    stored = _cached_tenant_value(
-        scope, key, lambda: _tenant_value(scope, spec, db)
-    )
+    stored = _load_tenant_values(scope, [key], db).get(key, MISSING)
     if stored is not MISSING:
         return ResolvedSetting(key=key, value=stored, source=SOURCE_TENANT)
 
@@ -420,6 +435,38 @@ def get_settings(
     *,
     db: Any = None,
 ) -> dict[str, ResolvedSetting]:
-    """解析全部白名单键的生效值。"""
+    """解析全部白名单键的生效值（一次数据库查询读回整个租户的配置）。"""
     scope = tenant_id or current_tenant()
-    return {key: resolve(key, scope, db=db) for key in WHITELIST}
+    if not enabled():
+        # 开关关闭：逐字节等价于直接读 Settings。
+        return {
+            key: ResolvedSetting(
+                key=key,
+                value=settings_value(key),
+                source=SOURCE_ENV if env_explicit(key) else SOURCE_DEFAULT,
+            )
+            for key in WHITELIST
+        }
+
+    result: dict[str, ResolvedSetting] = {}
+    pending: list[str] = []
+    # 1) 显式环境变量优先：运维的最终控制权。
+    for key in WHITELIST:
+        if env_explicit(key):
+            result[key] = ResolvedSetting(
+                key=key, value=settings_value(key), source=SOURCE_ENV
+            )
+        else:
+            pending.append(key)
+
+    # 2) 租户级覆盖（界面改的），命中即热生效。
+    stored = _load_tenant_values(scope, pending, db)
+    for key in pending:
+        if key in stored:
+            result[key] = ResolvedSetting(key=key, value=stored[key], source=SOURCE_TENANT)
+        else:
+            # 3) Settings 的默认值。
+            result[key] = ResolvedSetting(
+                key=key, value=settings_value(key), source=SOURCE_DEFAULT
+            )
+    return result
