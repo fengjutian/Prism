@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Empty, Input, List, Space, Table, Tag, Typography, Upload,
+  Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {ArrowLeft, Database, Files, Pencil, Plus, Trash2} from "lucide-react";
+import {Database, Files, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
@@ -25,7 +25,6 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const {t,language}=usePreferences();
   const [bases,setBases]=useState<KnowledgeBase[]>([]);
   const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
-  const [activeTab,setActiveTab]=useState(initialFocus?"documents":"bases");
   const [createOpen,setCreateOpen]=useState(false);
   const [editingBase,setEditingBase]=useState<KnowledgeBase|null>(null);
   const [deletingBase,setDeletingBase]=useState<KnowledgeBase|null>(null);
@@ -75,7 +74,6 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     if(!initialFocus) return;
     setFocused(initialFocus);
     setSelectedId(initialFocus.base.id);
-    setActiveTab("documents");
   },[initialFocus]);
   useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
 
@@ -91,7 +89,6 @@ export function KnowledgePanel({me,onError,initialFocus}:{
 
   function openDocuments(base:KnowledgeBase) {
     setSelectedId(base.id);
-    setActiveTab("documents");
   }
 
   async function saveBase() {
@@ -110,7 +107,6 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       setCreateOpen(false);
       if(!editingBase) {
         setSelectedId(saved.id);
-        setActiveTab("documents");
       }
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -126,7 +122,6 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       if(focused?.base.id===base.id) setFocused(null);
       if(selectedId===base.id) {
         setSelectedId("");
-        setActiveTab("bases");
       }
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -232,7 +227,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   ];
 
   return <div className="workspace-page knowledge-page">
-    {activeTab==="bases" || !selected ? <section className="knowledge-list-panel">
+    <section className="knowledge-list-panel">
       {canWrite&&<div className="knowledge-list-toolbar">
         <UiButton variant="primary" disabled={busy} onClick={()=>openBaseForm(null)}>
           <Plus className="workspace-tab-icon" aria-hidden="true"/>{t("新建知识库")}
@@ -250,16 +245,14 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <div><dt>{t("嵌入模型")}</dt><dd>{base.embedding_model}</dd></div>
             </dl>
             <div className="knowledge-card-actions">
-              <UiButton onClick={()=>openDocuments(base)}>
+              <Button type="text" size="small" className="knowledge-open-documents" onClick={()=>openDocuments(base)}>
                 <Files size={14} aria-hidden="true"/>{t(canWrite?"管理文档":"查看文档")}
-              </UiButton>
+              </Button>
               {canWrite&&<>
-              <UiButton disabled={busy} onClick={()=>openBaseForm(base)}>
-                <Pencil size={14} aria-hidden="true"/>{t("编辑")}
-              </UiButton>
-              <UiButton variant="danger" disabled={busy} onClick={()=>setDeletingBase(base)}>
-                <Trash2 size={14} aria-hidden="true"/>{t("删除")}
-              </UiButton>
+                <Button type="text" size="small" disabled={busy} aria-label={t("编辑")} title={t("编辑")}
+                  icon={<Pencil size={15} aria-hidden="true"/>} onClick={()=>openBaseForm(base)}/>
+                <Button type="text" size="small" danger disabled={busy} aria-label={t("删除")} title={t("删除")}
+                  icon={<Trash2 size={15} aria-hidden="true"/>} onClick={()=>setDeletingBase(base)}/>
               </>}
             </div>
           </article>)}
@@ -267,13 +260,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       {!shownBases.length&&<div className="knowledge-empty" role="status">
         {t(loading?"加载中…":"还没有知识库。")}
       </div>}
-    </section> : <Card size="small"
-        title={<Space>
-          <Button type="text" aria-label={t("知识库")} icon={<ArrowLeft className="workspace-tab-icon"/>}
-            onClick={()=>setActiveTab("bases")}/>
-          {selected.name}
-        </Space>}
-        extra={<Typography.Text type="secondary">{t("检索单位是块（chunk），不是整篇文档")}</Typography.Text>}>
+    </section>
+    <Drawer placement="right" width="min(720px, 100vw)" className="knowledge-documents-drawer"
+        open={Boolean(selected)} title={selected?.name} onClose={()=>setSelectedId("")}>
         {selected ? <>
           <Typography.Title level={5}>{t("导入文档")}</Typography.Title>
           {canWrite
@@ -329,7 +318,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             </List.Item>}/>}
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
         </> : null}
-      </Card>}
+    </Drawer>
     {canWrite&&<Dialog open={createOpen} title={t(editingBase?"编辑知识库":"新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void saveBase(); }}>

@@ -1,17 +1,45 @@
 import {useCallback,useEffect,useState} from "react";
 import {Button, Card, Descriptions, Empty, List, Select, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {Agent,Run,RunEvent} from "../../types";
+import type {Agent,ContextBreakdown,Run,RunEvent} from "../../types";
 import {shortId,time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
+/** 上下文占用的字符口径分项（预算口径）。 */
 const CONTEXT_SEGMENTS = [
-  ["system","系统提示与注入"],
-  ["conversation","对话"],
-  ["tool_calls","工具调用"],
-  ["tool_results","工具结果"],
-  ["tool_definitions","工具定义"],
+  ["system_chars","系统提示与注入"],
+  ["history_chars","对话历史"],
+  ["tool_result_chars","工具结果"],
+  ["overhead_chars","结构开销"],
+  ["tool_spec_chars","工具定义"],
 ] as const;
+
+/** 同一份占用的 token 估算口径分项（与上面一一对应）。 */
+const CONTEXT_SEGMENTS_TOKENS = [
+  ["system_tokens","系统提示与注入"],
+  ["history_tokens","对话历史"],
+  ["tool_result_tokens","工具结果"],
+  ["overhead_tokens","结构开销"],
+  ["tool_spec_tokens","工具定义"],
+] as const;
+
+/** 缺字段时显示「—」，不显示 0——「不知道」不是「零」。 */
+function orDash(value:unknown):string {
+  return typeof value==="number" ? String(value) : "—";
+}
+
+/**
+ * 从运行事件里取出上下文分解。
+ *
+ * payload 来自服务端，字段可能缺（比如服务端没开启 token 估算），
+ * 所以这里只认「长得像分解」的那份，其余一律当作没有。
+ */
+function asContextBreakdown(value:unknown):ContextBreakdown|null {
+  if(!value||typeof value!=="object") return null;
+  const record=value as Partial<ContextBreakdown>;
+  if(typeof record.request_chars!=="number"||typeof record.used_chars!=="number") return null;
+  return record as ContextBreakdown;
+}
 
 function statusColor(status:string):string {
   if(status==="succeeded") return "success";
@@ -27,9 +55,12 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   const [events,setEvents]=useState<RunEvent[]>([]);
   const [loading,setLoading]=useState(true);
   const latestContext=events.filter(event=>event.type==="model.request"
-    && event.payload.context_breakdown).at(-1)?.payload.context_breakdown;
-  const context=latestContext && typeof latestContext==="object"
-    ? latestContext as Record<string,unknown> : null;
+    && event.payload.context).at(-1)?.payload.context;
+  const context=asContextBreakdown(latestContext);
+  // token 字段整组缺失＝服务端没开估算：这时不铺一张全是「—」的表。
+  const hasTokens=context
+    ? CONTEXT_SEGMENTS_TOKENS.some(([key])=>typeof context[key]==="number")
+    : false;
 
   const reload=useCallback(async()=>{
     try { setRuns((await api.runs(agentId||undefined,30)).items); }
@@ -78,16 +109,26 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
             {t("错误：")}<Typography.Text type="danger">{selected.error_code}</Typography.Text>{" "}
             {selected.error_message}
           </Typography.Paragraph>}
-          {context&&typeof context.total_chars==="number"&&<>
+          {context&&<>
             <Typography.Title level={5}>
-              {t("最近一轮上下文 ·")} {context.total_chars} {t("字符")}
+              {t("最近一轮上下文 ·")} {orDash(context.request_chars)} {t("字符")}
+              {" · "}{orDash(context.request_tokens)} {t("token（估算）")}
             </Typography.Title>
             <Descriptions size="small" column={2} bordered
               items={CONTEXT_SEGMENTS.map(([key,label])=>({
                 key,
                 label:t(label),
-                children:typeof context[key]==="number" ? String(context[key]) : "—",
+                children:orDash(context[key]),
               }))}/>
+            {hasTokens&&<>
+              <Typography.Title level={5}>{t("token 占用（估算）")}</Typography.Title>
+              <Descriptions size="small" column={2} bordered
+                items={CONTEXT_SEGMENTS_TOKENS.map(([key,label])=>({
+                  key,
+                  label:t(label),
+                  children:orDash(context[key]),
+                }))}/>
+            </>}
           </>}
           <Typography.Title level={5}>{t("事件流")}</Typography.Title>
           <List dataSource={events} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}

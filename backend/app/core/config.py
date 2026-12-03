@@ -1,3 +1,6 @@
+import logging
+from typing import Any
+
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -8,6 +11,22 @@ SYSTEM_PROMPT_CONTEXT_RESERVE = 16000
 # system prompt 上限的下限：不管预算多小都不低于这个值——
 # 上限往下掉会让已经存进去的 prompt 变成「改不动的坏数据」。
 SYSTEM_PROMPT_MIN_CHARS = 20000
+
+
+def system_prompt_limit_for(context_max_chars: int, agent_max: int) -> int:
+    """system prompt 的实际字符上限（**唯一事实源**）。
+
+    上限 = min(显式配置, 上下文预算里能给 prompt 的部分)，
+    但**不低于 SYSTEM_PROMPT_MIN_CHARS**：否则运维把上下文预算调小之后，
+    已经存进去的 prompt 会突然「改不动」（超限的 Agent 连编辑都 422）——
+    那是改配置改出来的坏数据。
+
+    单独抽成模块级函数：租户级运行时配置会**分别**覆盖
+    `context_max_chars` 与 `agent_system_prompt_max_chars`，
+    派生值必须按「两个被覆盖后的值」重新算，不能读 `Settings` 上的属性。
+    """
+    room = max(context_max_chars - SYSTEM_PROMPT_CONTEXT_RESERVE, SYSTEM_PROMPT_MIN_CHARS)
+    return min(agent_max, room)
 
 
 class McpServerConfig(BaseModel):
@@ -542,4 +561,107 @@ class Settings(BaseSettings):
         return [item.strip() for item in self.oidc_algorithms.split(",") if item.strip()]
 
 
-settings = Settings()
+class _TenantAwareSettings:
+    """`settings` 的租户感知代理。
+
+    ## 为什么需要它
+
+    `Settings` 是 **import 时加载一次**的**全局单例**，描述的是「这台机器 / 这个部署」。
+    租户级运行时配置（`runtime_settings` 表，界面上改的）是**每个租户一份**的，
+    两者语义不同。仓库里有 30 多处 `settings.<白名单键>` 的读取点，
+    逐个改成 `runtime_config.get_setting(...)` 既容易漏，又会让读点散落在各处。
+
+    这里用一个代理把「按租户取值」收在**一处**：
+    读点写 `settings.context_max_chars` 不变，代理负责在**开关打开**时
+    改从租户级覆盖里取值。
+
+    ## 默认关闭时**逐字节等价于**原来的 `Settings`
+
+    `runtime_settings_enabled` 默认关。此时代理对任何属性都直接透传给
+    底层的 `Settings` 实例：不查库、不解密、不进缓存，
+    也不会因为多一层代理而改变任何现有行为或测试。
+
+    ## 开关打开后
+
+    - 白名单内的键 → 走 `runtime_config.get_setting()`：
+      **显式环境变量 > 租户级覆盖 > `Settings` 默认值**。
+    - 白名单外的键 → 仍然读 `Settings`（凭据类键不进白名单，见 `runtime_config`）。
+    - `system_prompt_limit` 是派生值：两个输入键可能被**分别**覆盖，
+      所以按覆盖后的值重新算，而不是读 `Settings` 上的属性。
+
+    ## 为什么不是「在 `Settings` 里加字段」
+
+    跨租户隔离做不到；热生效也做不到。见 `app/core/runtime_config.py` 的模块说明。
+    """
+
+    __slots__ = ("_inner",)
+
+    def __init__(self, inner: Settings) -> None:
+        # 用 object.__setattr__：本类把 __setattr__ 转发给底层 Settings，
+        # 而 _inner 是自己的 slot，不能走转发。
+        object.__setattr__(self, "_inner", inner)
+
+    @property
+    def raw(self) -> Settings:
+        """底层那个 `Settings` 实例（**绕过**租户层）。
+
+        `runtime_config.settings_value()` 读的是「环境变量 / 默认值」这一层，
+        必须走这里：若它读代理，就会形成
+        代理 → get_setting → resolve → settings_value → 代理 的无限递归。
+        """
+        return self._inner
+
+    def _runtime_enabled(self) -> bool:
+        """运行时配置管理是否开启（默认关）。
+
+        直接读底层实例，不走 `runtime_config.enabled()`：
+        那会绕回代理自身。
+        """
+        return bool(self._inner.runtime_settings_enabled)
+
+    def __getattr__(self, name: str) -> Any:
+        # 只在常规属性查找失败时才会走到这里。
+        inner = object.__getattribute__(self, "_inner")
+        if name.startswith("_"):
+            # pydantic 内部属性（`__pydantic_fields_set__` 等）透传给底层实例：
+            # 测试要靠它记录「这个字段被显式设过」。
+            return getattr(inner, name)
+        if not self._runtime_enabled():
+            # 开关关闭：与直接读 Settings 完全一致。
+            return getattr(inner, name)
+        if name == "system_prompt_limit":
+            # 派生值：按**覆盖后**的两个输入键重算。
+            return system_prompt_limit_for(
+                self.context_max_chars,  # type: ignore[attr-defined]
+                self.agent_system_prompt_max_chars,  # type: ignore[attr-defined]
+            )
+        try:
+            from app.core import runtime_config
+        except Exception:  # noqa: BLE001 - 读取层还没就绪就用默认值
+            return getattr(inner, name)
+        get_setting = getattr(runtime_config, "get_setting", None)
+        whitelist = getattr(runtime_config, "WHITELIST", {})
+        # `get_setting` 为 None 说明读取层模块正在导入中（部分初始化），
+        # 这时它自己也正要用 settings —— 不能反过来依赖它。
+        if get_setting is None or name not in whitelist:
+            return getattr(inner, name)
+        try:
+            return get_setting(name, default=getattr(inner, name))
+        except Exception:  # noqa: BLE001 - 配置读取不能把请求带崩
+            # 读取层不可用（表还没迁移、库连不上……）时退回默认值：
+            # 配置取不到不该让整个请求 500。
+            logging.getLogger(__name__).warning(
+                "读取租户级运行时配置 %r 失败，回退到 Settings 默认值", name, exc_info=True
+            )
+            return getattr(inner, name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        # 转发到底层：测试用 monkeypatch.setattr(settings, ...) 改配置时，
+        # 改的必须是真正生效的那份。
+        setattr(self._inner, name, value)
+
+    def __dir__(self) -> list[str]:
+        return dir(self._inner)
+
+
+settings = _TenantAwareSettings(Settings())

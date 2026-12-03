@@ -7,6 +7,8 @@
 - 落盘时按「租户 / 调用 id / 相对路径」重新拼路径，并再次做包含性校验；
 - 落盘与读取走存储后端（`app/services/storage/`），默认的本地实现与抽象化
   之前逐字节一致：同样的目录布局、同样的文件字节、同样的 sha256；
+- 落盘时顺带建**内容索引**（`services/artifact_index.py`）：产物正文要能搜到，
+  而文件可能已经被写进远端存储，索引只能在落盘那一刻做；
 - 大小以宿主机重新读取的结果为准，执行器上报的清单只当索引。
 """
 
@@ -24,6 +26,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import ToolArtifact, now_utc
+from app.services import artifact_index
 from app.services.executor_client import ExecutorArtifact
 from app.services.storage.base import StorageError
 from app.services.storage.keys import safe_relative_path
@@ -156,6 +159,9 @@ class ArtifactStore:
         backend = get_storage_backend()
         total = 0
         rows: list[ToolArtifact] = []
+        # 产物正文索引的原料：落盘那一刻文件还在本机（远端存储/WebDAV 上
+        # 查询时是读不到的），所以正文必须在这里读出来。
+        sources: list[Path] = []
 
         for item in artifacts:
             if total + item.size > settings.executor_max_total_artifact_bytes:
@@ -192,11 +198,17 @@ class ArtifactStore:
             )
             self._db.add(row)
             rows.append(row)
+            sources.append(item.source)
             total += item.size
 
         if rows:
             # 让调用方拿到 id（响应里要回给模型/前端）。
             self._db.flush()
+            # 产物内容索引：**必须在落盘时建**——文件可能已经被写进远端
+            # StorageBackend / WebDAV，查询时现读拿不到正文。
+            # 索引失败不影响产物本身（内部已兜住异常）。
+            for row, source in zip(rows, sources, strict=True):
+                artifact_index.index_artifact(self._db, artifact=row, source=source)
         return rows
 
 

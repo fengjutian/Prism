@@ -580,3 +580,43 @@ export interface BackupSchedule {
   next_run_at:string|null; retention:number; tick_seconds:number;
   storage_backend:string; remote:boolean;
 }
+
+/**
+ * 一次模型请求的上下文占用分解（运行事件里的 `payload.context`）。
+ *
+ * 字符口径是**预算口径**：与裁剪历史用的预算是同一个口径，
+ * `used_chars` 能直接和 `budget_chars` 比。
+ *
+ * token 口径是**估算**（3.2 字符/token，与配额预留同一个系数）：
+ * 服务端没开启估算时整组 `*_tokens` 字段都不在——所以都是可选的，
+ * 缺了显示「—」，不能当成 0。
+ */
+export interface ContextBreakdown {
+  budget_chars:number; used_chars:number;
+  system_chars:number; agent_prompt_chars:number; skills_chars:number;
+  mode_hint_chars:number; memory_chars:number; summary_chars:number;
+  history_chars:number; tool_result_chars:number; overhead_chars:number;
+  tool_spec_chars:number;
+  kept_messages:number; dropped_messages:number; truncated_newest:boolean;
+  /** system 的内部构成能不能还原（续跑时拿不到拼装过程，为 false）。 */
+  system_parts_known:boolean;
+  /** 消息部分超出了声明的预算。 */
+  over_budget:boolean;
+  /** 一次请求真正带走的字符数（消息 + 工具定义）。 */
+  request_chars:number;
+
+  /** 预算的 token 对照（同一个预算换个单位）。 */
+  budget_tokens?:number;
+  /** 消息部分占用的 token 估算值。 */
+  used_tokens?:number;
+  system_tokens?:number; agent_prompt_tokens?:number; skills_tokens?:number;
+  mode_hint_tokens?:number; memory_tokens?:number; summary_tokens?:number;
+  history_tokens?:number; tool_result_tokens?:number; overhead_tokens?:number;
+  tool_spec_tokens?:number;
+  /** 一次请求真正带走的 token 估算值（消息 + 工具定义）。 */
+  request_tokens?:number;
+  /** 这组 token 是估算值，不是模型上报的精确用量。 */
+  token_estimated?:boolean;
+  /** 估算来源（当前是 "chars-3.2"）。 */
+  token_source?:string;
+}

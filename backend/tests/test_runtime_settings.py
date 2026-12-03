@@ -74,24 +74,28 @@ def env_override(key: str, value):
     并把 `settings` 里的值同步过去（`Settings` 是导入时加载一次的快照）。
 
     收尾时把环境变量、字段值与 `model_fields_set` 都复原。
+
+    快照与复原都走 `settings.raw`（底层那个 `Settings` 实例）：
+    这一层模拟的是**运维改全局配置**，而 `settings` 代理在开关打开后
+    读的是**当前租户**的生效值——拿它当「原始值」会把租户值写回全局。
     """
     env_name = key.upper()
-    original_value = getattr(settings, key)
-    original_fields = set(settings.__pydantic_fields_set__)
+    original_value = getattr(settings.raw, key)
+    original_fields = set(settings.raw.__pydantic_fields_set__)
     had_env = env_name in os.environ
     original_env = os.environ.get(env_name)
     try:
         os.environ[env_name] = str(value)
-        setattr(settings, key, value)
+        setattr(settings.raw, key, value)
         yield
     finally:
         if had_env:
             os.environ[env_name] = original_env  # type: ignore[assignment]
         else:
             os.environ.pop(env_name, None)
-        setattr(settings, key, original_value)
-        settings.__pydantic_fields_set__.clear()
-        settings.__pydantic_fields_set__.update(original_fields)
+        setattr(settings.raw, key, original_value)
+        settings.raw.__pydantic_fields_set__.clear()
+        settings.raw.__pydantic_fields_set__.update(original_fields)
 
 
 def _items(body: dict) -> dict:
@@ -315,7 +319,10 @@ def test_settings_are_isolated_between_tenants(client, runtime_settings_enabled,
 
     effective = client.get("/api/v1/runtime-settings/effective", headers=headers).json()
     value = _items(effective)["context_max_chars"]
-    assert value["value"] == settings.context_max_chars
+    # 别的租户看到的是**全局默认值**（`settings.raw` 那一层）。
+    # 注意不能写 `settings.context_max_chars`：开关打开后它是「当前租户的生效值」，
+    # 这里要比的恰恰是「当前租户之外的值」。
+    assert value["value"] == settings.raw.context_max_chars
 
     # 默认租户的值没被动过
     assert runtime_config.get_setting("context_max_chars") == 12345
@@ -327,7 +334,7 @@ def test_reading_another_tenant_does_not_poison_the_cache(client, runtime_settin
 
     # 用别的租户 id 读一次：读不到别的租户的值（跨租户按「没有覆盖」处理）
     assert runtime_config.get_setting("context_max_chars", "tenant-elsewhere") == (
-        settings.context_max_chars
+        settings.raw.context_max_chars
     )
     # 本租户的值仍然读得到
     assert runtime_config.get_setting("context_max_chars") == 12345
@@ -405,3 +412,59 @@ def test_reader_can_list(client, runtime_settings_enabled):
     assert response.status_code == 200, response.text
     assert response.json()["enabled"] is True
     assert len(response.json()["items"]) == len(runtime_config.WHITELIST)
+
+
+# ---------------------------------------------------------------------------
+# 7. `settings` 代理：界面改的值要真的生效
+#
+# 代理是「让 30 多处 `settings.<键>` 读点不必逐个改」的实现手段，
+# 所以它本身必须守住三条边界：
+# 开关关着时**逐字节等价于**原来的 `Settings`；
+# 开着时白名单键读**当前租户**的生效值；
+# 白名单外的键（凭据等）永远读 `Settings`。
+# ---------------------------------------------------------------------------
+
+
+def test_settings_proxy_is_transparent_when_disabled():
+    """开关默认关：`settings.X` 与 `settings.raw.X` 完全一致。"""
+    assert not settings.runtime_settings_enabled
+    for key in runtime_config.WHITELIST:
+        assert getattr(settings, key) == getattr(settings.raw, key)
+
+
+def test_settings_proxy_reads_the_tenant_override(client, runtime_settings_enabled):
+    """开着时：界面改的值直接体现在 `settings.<键>` 上（不必重启、不必改读点）。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+
+    assert settings.context_max_chars == 12345
+    # 全局那一层没被动过
+    assert settings.raw.context_max_chars != 12345
+
+
+def test_settings_proxy_keeps_non_whitelisted_keys_on_settings(client, runtime_settings_enabled):
+    """白名单外的键（凭据类）永远读 `Settings`，界面改不到也不该被代理拦。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+
+    assert settings.model_name == settings.raw.model_name
+    assert settings.secrets_key == settings.raw.secrets_key
+
+
+def test_settings_proxy_recomputes_derived_values(client, runtime_settings_enabled):
+    """派生值按**覆盖后**的输入键重算，不是读 `Settings` 上的旧属性。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 30000})
+
+    # 30000 - 16000 = 14000 < 下限 20000 → 上限取下限
+    assert settings.system_prompt_limit == 20000
+    # 而全局那一层的派生值还是按 64000 算的
+    assert settings.raw.system_prompt_limit == 48000
+
+
+def test_settings_proxy_survives_a_broken_read_layer(client, runtime_settings_enabled, monkeypatch):
+    """读取层不可用时退回默认值：配置读不到不该把请求带崩。"""
+    from app.core import runtime_config
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("db is gone")
+
+    monkeypatch.setattr(runtime_config, "get_setting", boom)
+    assert settings.context_max_chars == settings.raw.context_max_chars

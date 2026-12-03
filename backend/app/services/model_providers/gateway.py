@@ -34,6 +34,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.model_providers.circuit import CircuitBreaker, get_circuit_breaker
@@ -180,7 +181,7 @@ class Gateway(ModelProvider):
                 details={"model": model},
             )
 
-        deadline = settings.model_request_deadline_seconds or settings.model_timeout_seconds
+        deadline = settings.model_request_deadline_seconds or runtime_config.get_setting("model_timeout_seconds")
         self._deadline_at = time.monotonic() + max(1.0, deadline)
 
         est = estimate_tokens(messages)

@@ -6,6 +6,12 @@ V0.1 之前把整个会话历史原样发给模型：历史一长就会超出模
 为什么用字符而不是 token：避免引入 tiktoken 这类与具体模型绑定的依赖。
 字符预算是保守的近似，跨 provider/model 都可控；后续接真实计费时再换成
 按模型 tokenizer 计费。
+
+token 口径（可选，默认关）：`CONTEXT_TOKEN_BREAKDOWN_ENABLED` 打开后，
+占用分解会**额外**给出一组 token 估算值（3.2 字符/token，与配额预留同一个
+系数）。它是估算、不是模型报的精确用量——所以字段里带着 `token_estimated`
+与 `token_source` 标明来源，别让用户把它当精确值。开关关着时 payload
+与从前逐字节一致（一个 token 字段都不出现）。
 """
 
 from __future__ import annotations
@@ -15,6 +21,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from app.services.quota import estimate_tokens_from_chars
+
 # 每条消息的 role/分隔符等结构开销（保守估计）。
 _PER_MESSAGE_OVERHEAD = 8
 
@@ -22,7 +30,21 @@ _PER_MESSAGE_OVERHEAD = 8
 def context_breakdown(
     messages: Sequence[dict[str, Any]], tool_specs: Sequence[dict[str, Any]]
 ) -> dict[str, int]:
-    """Count input characters by segment without retaining the input itself."""
+    """按 5 段统计这次请求的输入字符数（**旧口径**）。
+
+    ⚠️ 这是与 `build_breakdown` **不同的两套口径**，不能互相比较：
+
+    - 这里按「消息长什么样」分（system / conversation / tool_calls /
+      tool_results / tool_definitions），`total_chars` 是这 5 段之和，
+      **不含**每条消息 8 字符的结构开销；
+    - `build_breakdown` 按「预算被谁吃掉」分（含开销、含 system 内部 5 项），
+      它的 `used_chars` 才能直接和预算比。
+
+    保留它是因为历史事件里有这份 payload（对外兼容）。**token 口径只挂在
+    `build_breakdown` 那套上**（`ContextBreakdown`），这份 dict 保持逐字节
+    不变——`backend/tests/test_runs.py` 会断言它的字段之和等于 `total_chars`，
+    多一个字段那条断言就废了。
+    """
     counts = dict.fromkeys(
         ("system", "conversation", "tool_calls", "tool_results", "tool_definitions"), 0
     )
@@ -59,6 +81,46 @@ def measure_used_chars(messages: Sequence[dict[str, Any]]) -> int:
 # ---------------------------------------------------------------------------
 
 
+def tokens_for_parts(parts: Mapping[str, int]) -> dict[str, int]:
+    """把各分项的字符数折算成 token（累积舍入）。
+
+    逐项 `ceil` 会在每一段边界丢掉小数：`sum(ceil(ci/3.2))` 常常比
+    `ceil(sum(ci)/3.2)` 大上几分 token。于是改成**累积舍入**：第 i 段的
+    token = `ceil(前缀字符和/3.2) - ceil(前一前缀/3.2)`，各段之和
+    **恰好**等于总字符折算出来的 token——分项加总永远等于总数。
+
+    传入的顺序就是累积顺序：第一段拿到的就是它自己的 `ceil`。
+    """
+    result: dict[str, int] = {}
+    prefix = 0
+    previous = 0
+    for name, chars in parts.items():
+        prefix += max(0, chars)
+        current = estimate_tokens_from_chars(prefix)
+        result[name] = current - previous
+        previous = current
+    return result
+
+
+# payload 里会出现的 token 字段（开关关着时一个都不出现）。
+_TOKEN_PAYLOAD_FIELDS = (
+    "budget_tokens",
+    "used_tokens",
+    "system_tokens",
+    "agent_prompt_tokens",
+    "skills_tokens",
+    "mode_hint_tokens",
+    "memory_tokens",
+    "summary_tokens",
+    "history_tokens",
+    "tool_result_tokens",
+    "overhead_tokens",
+    "tool_spec_tokens",
+    "token_estimated",
+    "token_source",
+)
+
+
 @dataclass(frozen=True)
 class ContextBreakdown:
     """一次模型请求前，预算被谁吃掉了。
@@ -79,6 +141,11 @@ class ContextBreakdown:
        累积起来能把实际请求撑到预算之外——不量出来就看不见。
     2. 工具定义根本不在消息里，但每次请求都随 body 发给模型，
        占的是模型的输入窗口，却从来不受字符预算约束。
+
+    token 侧（`*_tokens`）是**同一份占用换算过来的估算值**：字符口径是
+    预算口径，token 口径只是把它换成另一个单位（3.2 字符/token），两者
+    分项一一对应。它不是模型上报的精确用量——`token_estimated` 与
+    `token_source` 就是为了说清这一点。
     """
 
     budget_chars: int
@@ -99,6 +166,25 @@ class ContextBreakdown:
     # system 的五个分项是否可还原。从检查点续跑时拿不到原始拼装过程，
     # 此时 system_chars 仍量得出来，但分项留 0 并把这个标志置 False。
     system_parts_known: bool
+    # token 侧是否已计算。关着时整组 token 字段不进 payload
+    # （`to_dict` 会剔掉），payload 与从前逐字节一致。
+    token_breakdown_enabled: bool = False
+    budget_tokens: int = 0
+    used_tokens: int = 0
+    system_tokens: int = 0
+    agent_prompt_tokens: int = 0
+    skills_tokens: int = 0
+    mode_hint_tokens: int = 0
+    memory_tokens: int = 0
+    summary_tokens: int = 0
+    history_tokens: int = 0
+    tool_result_tokens: int = 0
+    overhead_tokens: int = 0
+    tool_spec_tokens: int = 0
+    # 这组 token 是**估算**，不是模型报的精确用量。
+    token_estimated: bool = True
+    # 估算来源（当前是 "chars-3.2"，与配额预留同一个系数）。
+    token_source: str = "chars-3.2"
 
     @property
     def over_budget(self) -> bool:
@@ -110,10 +196,23 @@ class ContextBreakdown:
         """一次请求真正带走的字符数（消息 + 工具定义）。"""
         return self.used_chars + self.tool_spec_chars
 
+    @property
+    def request_tokens(self) -> int:
+        """一次请求真正带走的 token 数（消息 + 工具定义）。"""
+        return self.used_tokens + self.tool_spec_tokens
+
     def to_dict(self) -> dict[str, object]:
         data = asdict(self)
         data["over_budget"] = self.over_budget
         data["request_chars"] = self.request_chars
+        # 内部开关标记不进 payload：前端只看字段本身在不在。
+        data.pop("token_breakdown_enabled", None)
+        if not self.token_breakdown_enabled:
+            # 开关关着时一个 token 字段都不出现——payload 与从前逐字节一致。
+            for key in _TOKEN_PAYLOAD_FIELDS:
+                data.pop(key, None)
+        else:
+            data["request_tokens"] = self.request_tokens
         return data
 
 
@@ -209,6 +308,9 @@ def build_breakdown(
     tool_spec_chars: int = 0,
     dropped_messages: int = 0,
     truncated_newest: bool = False,
+    budget_tokens: int = 0,
+    parts_tokens: Mapping[str, int] | None = None,
+    token_breakdown_enabled: bool = False,
 ) -> ContextBreakdown:
     """把「预算被谁吃掉了」算出来。
 
@@ -219,12 +321,37 @@ def build_breakdown(
 
     `used_chars` 含每条非 system 消息的固定开销估算，与 `build_messages` 的口径一致，
     所以可以直接和 `budget_chars` 比：刚装载完的上下文必然不超预算。
+
+    token 侧（`token_breakdown_enabled` 打开时才生效）：
+
+    - `budget_tokens`：预算的 token 对照（同一个预算换个单位）；
+    - `parts_tokens`：system 内部 5 项的 token 分项（与 `parts` 一一对应，
+      由调用方用 `tokens_for_parts` 从字符分项折算而来）；
+    - 消息侧（system / history / tool_result / overhead）的 token 由这里
+      直接从实测字符折算，用累积舍入保证**各分项之和 == 总 token**。
     """
     system_chars, history_chars, tool_chars = measure_messages(messages)
     overhead_chars = measure_overhead(messages)
+    used_chars = system_chars + history_chars + tool_chars + overhead_chars
+
+    if token_breakdown_enabled:
+        # 顺序即累积顺序：system 拿到的就是它自己的 ceil，后面几段分掉舍入余数。
+        top = tokens_for_parts(
+            {
+                "system": system_chars,
+                "history": history_chars,
+                "tool_result": tool_chars,
+                "overhead": overhead_chars,
+            }
+        )
+        sub = dict(parts_tokens or {})
+    else:
+        top = {}
+        sub = {}
+
     return ContextBreakdown(
         budget_chars=budget_chars,
-        used_chars=system_chars + history_chars + tool_chars + overhead_chars,
+        used_chars=used_chars,
         system_chars=system_chars,
         agent_prompt_chars=parts.get("agent", 0),
         skills_chars=parts.get("skills", 0),
@@ -239,6 +366,21 @@ def build_breakdown(
         dropped_messages=dropped_messages,
         truncated_newest=truncated_newest,
         system_parts_known=bool(parts),
+        token_breakdown_enabled=token_breakdown_enabled,
+        budget_tokens=budget_tokens if token_breakdown_enabled else 0,
+        used_tokens=sum(top.values()),
+        system_tokens=top.get("system", 0),
+        agent_prompt_tokens=sub.get("agent", 0),
+        skills_tokens=sub.get("skills", 0),
+        mode_hint_tokens=sub.get("mode", 0),
+        memory_tokens=sub.get("memory", 0),
+        summary_tokens=sub.get("summary", 0),
+        history_tokens=top.get("history", 0),
+        tool_result_tokens=top.get("tool_result", 0),
+        overhead_tokens=top.get("overhead", 0),
+        tool_spec_tokens=(
+            estimate_tokens_from_chars(tool_spec_chars) if token_breakdown_enabled else 0
+        ),
     )
 
 

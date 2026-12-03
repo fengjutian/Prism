@@ -137,6 +137,20 @@
 备份内容、导入语义**完全复用** `backend/app/services/backup.py` 里那一份，
 没有第二套导出格式——`export_tenant` 与 `import_payload` 的行为一字未改。
 
+### 3.7 界面（组织 → 备份与恢复）
+
+同一页里展示两条路径，互不替代：
+
+- **落盘备份**：`GET /api/v1/backup/schedule` 只读展示「开 / 关、cron、下次执行、
+  保留份数、存储后端（远端标记）」；`POST /api/v1/backup/snapshot` 手动触发一次；
+  `GET /api/v1/backup/runs` 列出执行记录（失败的也在）；
+  `GET /api/v1/backup/files` 列出存储里的对象 key。
+- **导出 / 导入**：沿用既有的 `/backup/export` 与 `/backup/import`。
+
+**排期参数不在界面上改**：cron 是进程级的，租户级修改会让同一台机器上的两套排期
+互相打架。要改就改 `.env`（`BACKUP_SCHEDULE_ENABLED` / `BACKUP_SCHEDULE_CRON`）
+并重启；界面只负责让运维**看见**当前排期与「下次什么时候跑」。
+
 ## 4. 边界
 
 - **默认关闭**：开关关着的时候，调度循环不启动、不产生任何 `BackupRun` 记录，
@@ -165,7 +179,7 @@
 - **不做跨实例备份编排**：不选主、不做分布式锁、不做备份仓库（backup repo）
   式的多层目录。
 - **不做备份内容差异对比**：不提供「这次备份和上次差在哪」。
-- **不做前端界面**：本轮只做后端能力与接口，界面另开一轮（前端文件不在本轮范围）。
+- **不做排期参数的界面写入**：界面只读展示 + 手动触发；cron 归环境变量（见 §3.7）。
 - **不改 `export_tenant` / `import_payload` 的行为与签名**：
   `backend/app/services/backup.py` 一个字没动。
 - **不改迁移与数据模型**：`BackupRun` 表与 `backup_schedule_*` 配置项都已存在，

@@ -10,6 +10,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.logging import log_event
@@ -37,6 +38,7 @@ from app.services.context import (
     build_breakdown,
     build_messages,
     measure_tool_specs,
+    tokens_for_parts,
     trim_to_budget,
 )
 from app.services.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
@@ -52,7 +54,7 @@ from app.services.model_providers.model_gateway import (
 )
 from app.services.model_providers.registry import get_registry
 from app.services.policy import PolicyEngine
-from app.services.quota import QuotaScope, estimate_tokens
+from app.services.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
 from app.services.run_stream import get_run_hub
 from app.services.runs import (
     STATUS_RUNNING,
@@ -255,7 +257,7 @@ class AgentRuntime:
 
     def _budget_exhausted(self, state: _RunState) -> bool:
         """这次运行是否已经烧穿 token 预算。"""
-        limit = settings.max_tokens_per_run
+        limit = runtime_config.get_setting("max_tokens_per_run")
         if limit <= 0:
             return False
         return self._budget_used_tokens(state) >= limit
@@ -453,7 +455,7 @@ class AgentRuntime:
                 db,
                 user_content,
                 agent_id=agent.id,
-                limit=settings.memory_inject_limit,
+                limit=runtime_config.get_setting("memory_inject_limit"),
             )
             if memory_block:
                 system_prompt = f"{system_prompt}\n\n{memory_block}".strip()
@@ -500,7 +502,7 @@ class AgentRuntime:
         )
         context_parts["summary"] = len(summary) if summary else 0
         context = build_messages(
-            system_prompt, history, settings.context_max_chars, summary=summary
+            system_prompt, history, runtime_config.get_setting("context_max_chars"), summary=summary
         )
         if context.dropped_messages or context.truncated_newest:
             log_event(
@@ -512,7 +514,7 @@ class AgentRuntime:
                 dropped_messages=context.dropped_messages,
                 truncated_newest=context.truncated_newest,
                 used_chars=context.used_chars,
-                max_chars=settings.context_max_chars,
+                max_chars=runtime_config.get_setting("context_max_chars"),
             )
             recorder.event(
                 "context.trimmed",
@@ -521,7 +523,7 @@ class AgentRuntime:
                 dropped_messages=context.dropped_messages,
                 truncated_newest=context.truncated_newest,
                 used_chars=context.used_chars,
-                max_chars=settings.context_max_chars,
+                max_chars=runtime_config.get_setting("context_max_chars"),
             )
 
         # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
@@ -599,14 +601,26 @@ class AgentRuntime:
         量的是**即将发给模型的消息**（`state.messages`），不是历史装载结果——
         工具循环会往里追加 assistant 工具调用消息和工具结果消息，
         这些东西从来不受 `CONTEXT_MAX_CHARS` 约束——不量出来就看不见。
+
+        token 侧（`CONTEXT_TOKEN_BREAKDOWN_ENABLED`，默认关）：把同一份占用
+        换算成 token 估算值。system 内部的 5 项（agent / skills / mode /
+        memory / summary）由 `tokens_for_parts` 从字符分项折算——与消息侧
+        同一个系数（3.2 字符/token），所以两边对得上。
         """
+        token_enabled = settings.context_token_breakdown_enabled
+        budget_chars = runtime_config.get_setting("context_max_chars")
         return build_breakdown(
-            budget_chars=settings.context_max_chars,
+            budget_chars=budget_chars,
             messages=state.messages,
             parts=state.context_parts,
             tool_spec_chars=measure_tool_specs(state.tool_specs),
             dropped_messages=state.context.dropped_messages,
             truncated_newest=state.context.truncated_newest,
+            budget_tokens=(
+                estimate_tokens_from_chars(budget_chars) if token_enabled else 0
+            ),
+            parts_tokens=tokens_for_parts(state.context_parts) if token_enabled else None,
+            token_breakdown_enabled=token_enabled,
         )
 
     def _trim_context(self, state: _RunState) -> None:
@@ -626,7 +640,7 @@ class AgentRuntime:
         """
         if not settings.context_tool_loop_trim_enabled:
             return
-        outcome = trim_to_budget(state.messages, budget_chars=settings.context_max_chars)
+        outcome = trim_to_budget(state.messages, budget_chars=runtime_config.get_setting("context_max_chars"))
         if not outcome.changed:
             return
         # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
@@ -640,7 +654,7 @@ class AgentRuntime:
             dropped_history_messages=outcome.dropped_history_messages,
             saved_chars=outcome.saved_chars,
             used_chars=outcome.used_chars,
-            max_chars=settings.context_max_chars,
+            max_chars=runtime_config.get_setting("context_max_chars"),
             still_over_budget=outcome.still_over_budget,
         )
         log_event(
@@ -652,7 +666,7 @@ class AgentRuntime:
             dropped_history_messages=outcome.dropped_history_messages,
             saved_chars=outcome.saved_chars,
             used_chars=outcome.used_chars,
-            max_chars=settings.context_max_chars,
+            max_chars=runtime_config.get_setting("context_max_chars"),
         )
         if outcome.still_over_budget:
             log_event(
@@ -661,7 +675,7 @@ class AgentRuntime:
                 level=logging.WARNING,
                 run_id=state.run_id,
                 used_chars=outcome.used_chars,
-                max_chars=settings.context_max_chars,
+                max_chars=runtime_config.get_setting("context_max_chars"),
             )
 
     def _pause_for_approval(self, db: Session, state: _RunState, exc: ApprovalRequired) -> None:
@@ -834,7 +848,7 @@ class AgentRuntime:
         if not settings.context_summary_enabled or not history:
             return conversation.summary
 
-        keep = max(0, settings.context_summary_keep_messages)
+        keep = max(0, runtime_config.get_setting("context_summary_keep_messages"))
         already = conversation.summary_message_count or 0
         pending_end = len(history) - keep
         # 还没攒够一批就不摘要：否则每轮都要多调一次模型，得不偿失
@@ -842,7 +856,9 @@ class AgentRuntime:
             return conversation.summary
 
         total = sum(len(message.content) + _PER_MESSAGE_OVERHEAD for message in history)
-        if total + len(system_prompt) <= settings.context_max_chars * settings.context_summary_trigger_ratio:
+        budget = runtime_config.get_setting("context_max_chars")
+        trigger_ratio = runtime_config.get_setting("context_summary_trigger_ratio")
+        if total + len(system_prompt) <= budget * trigger_ratio:
             return conversation.summary
 
         # 摘要压缩也是一次模型调用：必须走网关。

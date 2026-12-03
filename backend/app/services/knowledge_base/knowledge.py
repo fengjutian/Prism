@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import (
@@ -149,7 +150,7 @@ def search_chunks(
     if not query:
         return []
 
-    top_k = max(1, min(limit or settings.knowledge_top_k, 20))
+    top_k = max(1, min(limit or runtime_config.get_setting("knowledge_top_k"), 20))
     rows = db.scalars(
         select(KnowledgeChunk)
         .where(KnowledgeChunk.knowledge_base_id == knowledge_base_id)
@@ -236,6 +237,35 @@ def delete_document(db: Session, document: KnowledgeDocument) -> None:
             0, (knowledge_base.chunk_count or 0) - (document.chunk_count or 0)
         )
     db.delete(document)
+
+
+def list_visible_bases(
+    db: Session, *, limit: int = 50, offset: int = 0
+) -> tuple[list[KnowledgeBase], int]:
+    """列出**用户可见**的知识库：系统库（产物索引）不出现在列表里。
+
+    系统库装的是产物正文，不是用户上传的文档，所以不占用户的知识库列表。
+    **检索照常**——系统库里的文档照样能被搜到、照样能被模型检索。
+    """
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(KnowledgeBase)
+            .where(KnowledgeBase.is_system.is_(False))
+        )
+        or 0
+    )
+    items = (
+        db.scalars(
+            select(KnowledgeBase)
+            .where(KnowledgeBase.is_system.is_(False))
+            .order_by(KnowledgeBase.created_at.desc(), KnowledgeBase.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        .all()
+    )
+    return items, total
 
 
 def base_stats(db: Session, knowledge_base_id: str) -> tuple[int, int]:

@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import span
@@ -71,7 +72,7 @@ def should_offload(*, status: str, serialized: str | None) -> bool:
         return False
     if serialized is None:
         return False
-    return len(serialized) >= settings.tool_result_offload_chars
+    return len(serialized) >= runtime_config.get_setting("tool_result_offload_chars")
 
 
 def build_envelope(*, invocation_id: str, serialized: str) -> dict[str, Any]:
@@ -135,7 +136,8 @@ def read_slice(
 
     offset = max(0, int(offset or 0))
     # 单次上限与旁路阈值一致：避免"读回来又爆"
-    cap = max(1, min(int(limit or settings.tool_result_offload_chars), settings.tool_result_offload_chars))
+    threshold = runtime_config.get_setting("tool_result_offload_chars")
+    cap = max(1, min(int(limit or threshold), threshold))
     chunk = serialized[offset : offset + cap]
     return {
         "invocation_id": invocation.id,

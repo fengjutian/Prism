@@ -285,8 +285,14 @@ _ENV_EXPLICIT_KEYS = frozenset(settings.model_fields_set)
 
 
 def settings_value(key: str) -> Any:
-    """`Settings` 里的值（环境变量 / .env / 默认值，三者已被 pydantic 合成一个）。"""
-    return getattr(settings, key)
+    """`Settings` 里的值（环境变量 / .env / 默认值，三者已被 pydantic 合成一个）。
+
+    必须走 `settings.raw`（底层那个 `Settings` 实例）而不是代理本身：
+    代理会把这个键**再次**交给读取层解析，
+    于是形成 代理 → get_setting → resolve → settings_value → 代理 的无限递归。
+    这一层要的就是「环境变量 / 默认值」，本来就该绕过租户层。
+    """
+    return getattr(settings.raw, key)
 
 
 def env_explicit(key: str) -> bool:

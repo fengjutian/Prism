@@ -2,9 +2,9 @@
 
 > 对标对象：Octop「环境变量管理」（`api/routers/envs`；本仓功能清单里长期是
 > 🟡「只有 `.env`」——见 `docs/features/octop-feature-inventory.md`）
-> 状态：**后端已实现**（租户级覆盖 + 加密落库 + 热生效 + 审计留痕；
-> 开关 `RUNTIME_SETTINGS_ENABLED` 默认关）；**路由待注册**（见 §5.1）
-> 界面：🚧 未做（前端接线清单见 §5.3）
+> 状态：**已实现**（后端：租户级覆盖 + 加密落库 + 热生效 + 审计留痕，
+> 开关 `RUNTIME_SETTINGS_ENABLED` 默认关；前端：「组织 → 运行时配置」页）
+> 界面：✅ 已做（见 §5.3）
 > 目标版本：缺口补齐 W1（设计稿见 [gap-closing-plan.md](gap-closing-plan.md) §5.2）
 
 ## 1. 问题
@@ -175,10 +175,9 @@ ORM 层统一施加租户过滤（`backend/app/db/tenancy.py:24`）；服务层*
 - **不参与备份导出**。备份 payload 里不含运行时配置的密文。
 
 ## 5. 接线（需要集成方做的几件事）
+### 5.1 注册路由（已完成）
 
-### 5.1 注册路由
-
-`backend/app/main.py` 里加两行（import 段 + `include_router`）：
+`backend/app/main.py` 已注册（import 段 + `include_router`）：
 
 ```python
 from app.api.runtime_settings_routes import router as runtime_settings_router
@@ -186,38 +185,38 @@ from app.api.runtime_settings_routes import router as runtime_settings_router
 app.include_router(runtime_settings_router)
 ```
 
-不注册也不影响现有行为：测试里是幂等兜底注册的。
+开关关闭时路由照样注册，但每个端点先 `require_enabled()` → 404：功能没开就当没有这个接口。
 
-### 5.2 把消费方切到读取层
+### 5.2 把消费方切到读取层（已完成）
 
-白名单里的键现在还是各自读 `settings`（例如
-`backend/app/services/agent_runtime.py:503` 读 `context_max_chars`、
-`backend/app/services/agent_harness.py:314` 读 `max_tool_iterations`、
-`backend/app/services/knowledge_base/knowledge.py:152` 读 `knowledge_top_k`、
-`backend/app/services/quota.py:135` 读 `model_max_output_tokens`）。
-要让界面上的值真正生效，这些读点要改成调 `runtime_config.get_setting(key, tenant_id)`。
+白名单里的键原先各自读 `settings`（例如
+`backend/app/services/agent_runtime.py` 的 `context_max_chars`、
+`backend/app/services/agent_harness.py` 的 `max_tool_iterations`、
+`backend/app/services/knowledge_base/knowledge.py` 的 `knowledge_top_k`、
+`backend/app/services/quota.py` 的 `model_max_output_tokens`）。
+本轮已把**运行路径上**的消费者切到 `runtime_config.get_setting(key)`：
+上下文预算 / token 预算 / 记忆注入 / 摘要触发与保留条数（`agent_runtime`）、
+工具轮次（`agent_harness`）、输出 token 上界（`quota`）、`knowledge_top_k`、
+`skill_max_chars`、`tool_result_offload_chars` 与模型调用超时（`gateway`）。
 
-**这一步不做，界面上的值就只是「记下来了」而不是「生效了」**——
-读取层与接口都齐了，但消费方还在读全局 `Settings`。
+仍未覆盖的两类，刻意保留：`agent_system_prompt_max_chars` 只在 DTO 校验时读
+（校验发生在请求外，拿不到稳定的租户上下文）；`cron_tick_seconds` 是进程级后台循环，
+租户级覆盖对它没有意义。
 
-### 5.3 前端界面
+### 5.3 前端界面（已完成）
 
-前端接线清单（不在本次范围内）：
+前端已接：`frontend/src/features/organization/RuntimeSettingsPanel.tsx`
+（组织页「运行时配置」页签，`write:policy` 才显示编辑动作）：
 
-- 侧栏加「运行时配置」页：白名单表格 + 每个键一个输入框（按 `value_type` 选控件，
-  按 `minimum/maximum` 校验）；
-- 显示 `source`（租户覆盖 / 环境变量 / 默认值），`has_value` 为真时标注
-  「本租户已覆盖」；
-- 值**不回显**（列表接口没有值这个字段），要改就重新填一次。
+- 白名单表格 + 按 `value_type` 选控件（数字 / 开关 / 文本），按 `minimum/maximum` 校验；
+- 显示 `source`（租户覆盖 / 环境变量 / 默认值）与 `has_value`；
+- 被环境变量钉死的键禁用编辑；改完 / 清除后立即刷新生效值。
 
 ### 5.4 文档索引与接口契约
 
-- `docs/features/README.md` 的功能索引里加一行指向本文
-  （`scripts/check_docs_contract.py` 的「功能文档索引」检查要求每个
-  `docs/features/*.md` 都在索引里，`backend/tests/test_docs_contract.py` 会因此红）；
-- `docs/api-contract.md` 加一节列出这 5 个端点。
-  ⚠️ **必须先做 5.1**：契约检查要求「写进契约的端点真的注册在应用里」，
-  路由没注册就写契约，`check_docs_contract.py` 会报「写了但没有实现」。
+- `docs/features/README.md` 的功能索引里已有本文；
+- `docs/api-contract.md` 列出这 5 个端点；端点已在 `main.py` 注册，
+  `scripts/check_docs_contract.py` 的「写了但没有实现」检查不会命中。
 
 ## 6. 明确不做
 
@@ -230,7 +229,7 @@ app.include_router(runtime_settings_router)
 - **不做「租户级覆盖进程级参数」的承诺**。调度器、索引 worker 这类后台循环
   是进程级的，租户级覆盖对它们没有意义（见 §4）。
 - **不做跨租户读**。读取层只解析当前租户上下文的覆盖值。
-- **不做前端界面**（本次只交付后端；界面接线清单见 §5.3）。
+- 界面只做「租户级覆盖」这一层：不改环境变量、不改 `Settings`、不改进程级参数。
 
 ## 7. 验证
 

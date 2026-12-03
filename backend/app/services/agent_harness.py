@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var
@@ -107,8 +108,14 @@ class _ModelPort:
             iteration=turn,
             message_count=len(messages),
             tools=state.tool_names,
-            # `context` 是预算口径的占用分解（契约字段）；
-            # `context_breakdown` 是分项字符统计（前端运行页用）。
+            # `context` 是**预算口径**的占用分解（契约字段）：字符口径 + 可选的
+            # token 估算口径（`CONTEXT_TOKEN_BREAKDOWN_ENABLED` 打开时才有）。
+            #
+            # `context_breakdown` 是**旧口径**的 5 段字符统计（system /
+            # conversation / tool_calls / tool_results / tool_definitions）：
+            # 与上面的 `context` 是两套口径，不能互相比较。它只为兼容历史
+            # 事件而保留——token 口径不挂在它上面（多一个字段就会破坏
+            # `backend/tests/test_runs.py` 里「各字段之和 == total_chars」的断言）。
             context=self._runtime._context_breakdown(state).to_dict(),
             context_breakdown=context_breakdown(messages, state.tool_specs),
             streaming=True,
@@ -215,7 +222,7 @@ class _Hooks(Hooks):
         if not self._runtime._budget_exhausted(state):
             return None
         used = self._runtime._budget_used_tokens(state)
-        limit = settings.max_tokens_per_run
+        limit = runtime_config.get_setting("max_tokens_per_run")
         state.recorder.event(
             "run.budget_exhausted", iteration=ctx.turn, used_tokens=used, limit=limit
         )
@@ -311,7 +318,7 @@ class HarnessRun:
             ),
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
-            max_turns=settings.max_tool_iterations,
+            max_turns=runtime_config.get_setting("max_tool_iterations"),
         )
 
     def _cache_hit(self):

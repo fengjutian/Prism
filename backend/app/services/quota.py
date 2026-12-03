@@ -57,6 +57,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
@@ -150,7 +151,7 @@ def estimate_tokens(messages: list[dict[str, Any]]) -> int:
 
     这是**准入门槛**，不是计费依据：中文偏乐观、代码偏保守都不影响结算。
     """
-    return estimate_input_tokens(messages) + max(0, settings.model_max_output_tokens)
+    return estimate_input_tokens(messages) + max(0, runtime_config.get_setting("model_max_output_tokens"))
 
 
 def window_bounds(kind: str, now: datetime | None = None) -> tuple[datetime, datetime]:

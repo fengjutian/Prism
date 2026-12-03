@@ -4,7 +4,16 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Agent, Conversation, KnowledgeDocument, Memory, Message, ToolArtifact
+from app.models.entities import (
+    Agent,
+    Conversation,
+    KnowledgeBase,
+    KnowledgeDocument,
+    Memory,
+    Message,
+    ToolArtifact,
+)
+from app.services import artifact_index
 
 _LIMIT = 12
 
@@ -67,6 +76,11 @@ def search_workspace(db: Session, query: str) -> list[SearchHit]:
 
 
 def _search_artifacts(db: Session, query: str) -> list[SearchHit]:
+    """搜产物：元数据（路径 + 工具名）永远搜，正文只在建了索引时搜。
+
+    元数据这一段与加索引之前逐字节一致；正文命中来自
+    `services/artifact_index.py`：子串召回 + FTS5 全文召回，两条并存。
+    """
     rows = db.execute(
         select(ToolArtifact.id, ToolArtifact.path, ToolArtifact.tool_name)
         .where(or_(
@@ -76,10 +90,27 @@ def _search_artifacts(db: Session, query: str) -> list[SearchHit]:
         .order_by(ToolArtifact.created_at.desc(), ToolArtifact.id)
         .limit(_LIMIT)
     )
-    return [
+    hits = [
         SearchHit(kind="artifact", id=artifact_id, title=path, excerpt=tool_name)
         for artifact_id, path, tool_name in rows
     ]
+    if not artifact_index.index_enabled():
+        return hits
+
+    # 正文命中：产物里写了什么也能搜到。
+    known = {hit.id for hit in hits}
+    for content_hit in artifact_index.search_content(db, query, limit=_LIMIT):
+        if content_hit.artifact_id in known:
+            continue
+        hits.append(
+            SearchHit(
+                kind="artifact",
+                id=content_hit.artifact_id,
+                title=content_hit.path,
+                excerpt=content_hit.snippet,
+            )
+        )
+    return hits
 
 
 def _search_memory(db: Session, query: str) -> list[SearchHit]:
@@ -105,6 +136,13 @@ def _search_documents(db: Session, query: str) -> list[SearchHit]:
             KnowledgeDocument.name.icontains(query, autoescape=True),
             KnowledgeDocument.content.icontains(query, autoescape=True),
         ))
+        # 系统库（产物索引）里的文档不在这里出现：它们以「产物」命中出现，
+        # 点击直接落到产物本身；指向一个用户看不到的知识库只会是死路。
+        .where(
+            ~KnowledgeDocument.knowledge_base_id.in_(
+                select(KnowledgeBase.id).where(KnowledgeBase.is_system.is_(True))
+            )
+        )
         .order_by(KnowledgeDocument.created_at.desc(), KnowledgeDocument.id)
         .limit(_LIMIT)
     )

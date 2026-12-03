@@ -14,7 +14,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import runtime_config
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, Skill
 
@@ -87,7 +87,7 @@ def compose_system_prompt_parts(db: Session, agent: Agent) -> tuple[str, list[st
         for skill in db.scalars(select(Skill).where(Skill.name.in_(names))).all()
     }
 
-    budget = max(0, settings.skill_max_chars)
+    budget = max(0, runtime_config.get_setting("skill_max_chars"))
     sections: list[str] = []
     applied: list[str] = []
     used = 0

@@ -4,7 +4,7 @@
 
 | 类型 | 处理方式 | 说明 |
 |---|---|---|
-| `.txt` / `.md` / `.csv` / `.log` | 解码 | 依次尝试 UTF-8、GBK、Latin-1 |
+| `.txt` / `.md` / `.csv` / `.log` / `.json` | 解码 | 依次尝试 UTF-8、GBK、Latin-1 |
 | `.html` / `.htm` | 去标签 | 正则去标签 + 反转义实体，够读正文 |
 | `.pdf` | pypdf 抽取 | 扫描件抽不出文本会明确报错，而不是静默产出空文档 |
 | `.docx` / `.xlsx` | Office 文本抽取 | 带解压体积和工作表遍历限制 |
@@ -59,7 +59,9 @@ class NeedsOcrError(AppError):
         self.pages = pages
         self.page_texts = page_texts or {}
 
-_TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".log", ".rst"}
+# .json 也算纯文本：LLM 的结构化输出最常见的落盘格式，
+# 不收它的话这类产物永远搜不到内容。
+_TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".log", ".rst", ".json"}
 _HTML_SUFFIXES = {".html", ".htm"}
 _PDF_SUFFIXES = {".pdf"}
 # 图片永远没有可提取的文本层，只能靠 OCR

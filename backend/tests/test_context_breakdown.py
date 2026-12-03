@@ -6,6 +6,7 @@
 """
 
 import json
+import math
 
 from app.core.config import settings
 from app.services import agent_runtime as agent_runtime_module
@@ -16,6 +17,7 @@ from app.services.context import (
     measure_messages,
     measure_overhead,
     measure_tool_specs,
+    tokens_for_parts,
 )
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
@@ -177,6 +179,63 @@ def test_tool_specs_are_measured_outside_the_budget():
     assert measure_tool_specs(specs) == len(json.dumps(specs[0], ensure_ascii=False))
 
 
+def test_tokens_for_parts_add_up_to_the_total():
+    """分项 token 之和 == 总字符折算出来的 token（累积舍入，不多不少）。"""
+
+    parts = {"agent": 100, "skills": 3, "mode": 0, "memory": 64, "summary": 7}
+    tokens = tokens_for_parts(parts)
+
+    assert sum(tokens.values()) == math.ceil(sum(parts.values()) / 3.2)
+    # 第一段拿到的就是它自己的 ceil
+    assert tokens["agent"] == math.ceil(100 / 3.2)
+    assert tokens["mode"] == 0
+
+
+def test_breakdown_token_side_is_off_by_default():
+    """开关关着：dataclass 里 token 字段全为 0，且不进 payload。"""
+
+    breakdown = build_breakdown(
+        budget_chars=1000,
+        messages=[ChatMessage(role="user", content="hi")],
+        parts={"agent": 3},
+    )
+
+    assert breakdown.used_tokens == 0
+    assert breakdown.token_estimated is True
+    assert "used_tokens" not in breakdown.to_dict()
+
+
+def test_breakdown_token_segments_add_up():
+    """开关打开：各分项 token 之和 == 总 token。"""
+
+    breakdown = build_breakdown(
+        budget_chars=1000,
+        messages=[
+            # system 消息比它的分项构成还长一点（真实情况：还有分隔符）。
+            ChatMessage(role="system", content="sys prompt"),
+            ChatMessage(role="user", content="hi"),
+            {"role": "tool", "tool_call_id": "c1", "content": "result"},
+        ],
+        parts={"agent": 3, "skills": 5},
+        tool_spec_chars=50,
+        budget_tokens=math.ceil(1000 / 3.2),
+        parts_tokens=tokens_for_parts({"agent": 3, "skills": 5}),
+        token_breakdown_enabled=True,
+    )
+
+    assert (
+        breakdown.system_tokens
+        + breakdown.history_tokens
+        + breakdown.tool_result_tokens
+        + breakdown.overhead_tokens
+        == breakdown.used_tokens
+    )
+    assert breakdown.used_tokens == math.ceil(breakdown.used_chars / 3.2)
+    assert breakdown.request_tokens == breakdown.used_tokens + breakdown.tool_spec_tokens
+    # system 内部的分项是 system 的子集，不会超过 system
+    assert breakdown.agent_prompt_tokens + breakdown.skills_tokens <= breakdown.system_tokens
+
+
 def test_loaded_context_never_exceeds_budget():
     """不变量：刚装载完的上下文，分解口径与 build_messages 完全一致。
 
@@ -334,6 +393,26 @@ FRONTEND_BREAKDOWN_FIELDS = {
     "request_chars",
 }
 
+# token 口径的字段：只在 CONTEXT_TOKEN_BREAKDOWN_ENABLED 打开时出现。
+# 前端把它们当**可选**字段读（缺了就显示 —），所以这里也钉住两套。
+FRONTEND_BREAKDOWN_TOKEN_FIELDS = {
+    "budget_tokens",
+    "used_tokens",
+    "system_tokens",
+    "agent_prompt_tokens",
+    "skills_tokens",
+    "mode_hint_tokens",
+    "memory_tokens",
+    "summary_tokens",
+    "history_tokens",
+    "tool_result_tokens",
+    "overhead_tokens",
+    "tool_spec_tokens",
+    "token_estimated",
+    "token_source",
+    "request_tokens",
+}
+
 # frontend/src/types.ts 里 ContextTrim 接口声明的字段。
 FRONTEND_TRIM_FIELDS = {
     "stage",
@@ -346,10 +425,34 @@ FRONTEND_TRIM_FIELDS = {
     "still_over_budget",
 }
 
+# 开关关着时 payload 的键名与顺序（序列化后的字节要与从前一致）。
+EXPECTED_BREAKDOWN_KEY_ORDER = [
+    "budget_chars",
+    "used_chars",
+    "system_chars",
+    "agent_prompt_chars",
+    "skills_chars",
+    "mode_hint_chars",
+    "memory_chars",
+    "summary_chars",
+    "history_chars",
+    "tool_result_chars",
+    "overhead_chars",
+    "tool_spec_chars",
+    "kept_messages",
+    "dropped_messages",
+    "truncated_newest",
+    "system_parts_known",
+    "over_budget",
+    "request_chars",
+]
+
 
 def test_breakdown_payload_matches_the_frontend_contract(
     client, conversation, allow_echo, monkeypatch
 ):
+    """开关关着：payload 只有字符口径的字段（与从前逐字节一致）。"""
+
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)
 
@@ -357,6 +460,72 @@ def test_breakdown_payload_matches_the_frontend_contract(
 
     context = _contexts(client, body["run_id"], "run.started")[0]
     assert set(context) == FRONTEND_BREAKDOWN_FIELDS
+
+
+def test_breakdown_payload_adds_token_fields_when_enabled(
+    client, conversation, allow_echo, monkeypatch
+):
+    """开关打开：多出整组 token 字段，其余字段一个不少。"""
+
+    monkeypatch.setattr(settings, "context_token_breakdown_enabled", True)
+    provider = ScriptedProvider([ModelReply(text="好的")])
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    context = _contexts(client, body["run_id"], "run.started")[0]
+    assert set(context) == FRONTEND_BREAKDOWN_FIELDS | FRONTEND_BREAKDOWN_TOKEN_FIELDS
+    assert context["token_estimated"] is True
+    assert context["token_source"] == "chars-3.2"
+
+
+def test_breakdown_payload_is_byte_identical_when_the_switch_is_off(
+    client, conversation, allow_echo, monkeypatch
+):
+    """默认配置（开关关）下 payload 与从前逐字节一致：一个 token 字段都没有。"""
+
+    provider = ScriptedProvider([ModelReply(text="好的")])
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    context = _contexts(client, body["run_id"], "run.started")[0]
+    assert not [key for key in context if "token" in key]
+    # 键名与顺序都钉住：序列化出来的字节要与从前一致。
+    assert list(context) == EXPECTED_BREAKDOWN_KEY_ORDER
+
+
+def test_token_segments_add_up_to_the_total(
+    client, conversation, allow_echo, monkeypatch
+):
+    """各分项 token 之和 == 总 token（累积舍入，不多不少）。"""
+
+    monkeypatch.setattr(settings, "context_token_breakdown_enabled", True)
+    provider = ScriptedProvider([ModelReply(text="好的")])
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    context = _contexts(client, body["run_id"], "model.request")[0]
+    assert (
+        context["system_tokens"]
+        + context["history_tokens"]
+        + context["tool_result_tokens"]
+        + context["overhead_tokens"]
+        == context["used_tokens"]
+    )
+    assert context["request_tokens"] == context["used_tokens"] + context["tool_spec_tokens"]
+    assert context["used_tokens"] == math.ceil(context["used_chars"] / 3.2)
+    # 前端展示的那几行（含工具定义）加起来正好是请求总量
+    assert (
+        context["system_tokens"]
+        + context["history_tokens"]
+        + context["tool_result_tokens"]
+        + context["overhead_tokens"]
+        + context["tool_spec_tokens"]
+        == context["request_tokens"]
+    )
+    assert context["budget_tokens"] == math.ceil(context["budget_chars"] / 3.2)
 
 
 def test_trim_payload_matches_the_frontend_contract(
