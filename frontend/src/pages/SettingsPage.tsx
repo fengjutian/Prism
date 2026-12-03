@@ -2,12 +2,13 @@ import {Button as ShadButton} from "../shared/ui/shadcn";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {useSearchParams} from "react-router-dom";
-import {Info,Keyboard,Monitor,PanelLeft,RefreshCw,Server,ShieldCheck,Sparkles} from "lucide-react";
+import {FolderOpen,Info,Keyboard,Monitor,PanelLeft,RefreshCw,Server,ShieldCheck,Sparkles} from "lucide-react";
 import {Alert, Button, Switch, Typography} from "../shared/ui/kit";
 import {PreferenceControls} from "../preferences/PreferenceControls";
 import {usePreferences} from "../preferences/Preferences";
 import {useServerStatus} from "../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
+import {LocalDirectorySettings} from "../features/client/LocalDirectorySettings";
 import {loadClientInfo} from "../desktop/runtime";
 import type {NativeClientInfo} from "../desktop/runtime";
 import {navigation} from "../routes/navigation";
@@ -20,7 +21,7 @@ import "../desktop/settings.css";
  * 改成「左侧目录 + 右侧内容」之后，目录常驻、只有选中的分区会被渲染，
  * URL 里也能直接定位：`/settings?section=appearance`。
  */
-const SECTION_KEYS=["connection","appearance","navigation","shortcuts","about"] as const;
+const SECTION_KEYS=["connection","appearance","navigation","shortcuts","about","local-directory"] as const;
 type SettingsSection=(typeof SECTION_KEYS)[number];
 
 /** 默认分区：没带参数、或参数是脏值时都落回「连接」。 */
@@ -66,6 +67,7 @@ export function SettingsPage() {
     {key:"navigation",label:t("菜单"),icon:<PanelLeft size={17}/>},
     {key:"shortcuts",label:t("快捷键"),icon:<Keyboard size={17}/>},
     {key:"about",label:t("关于"),icon:<Info size={17}/>},
+    {key:"local-directory",label:t("本地目录"),icon:<FolderOpen size={17}/>},
   ];
 
   const connection=<>
@@ -178,6 +180,7 @@ export function SettingsPage() {
 
   const content:Record<SettingsSection,ReactNode>={
     connection,appearance,navigation:navigationSettings,shortcuts,about,
+    "local-directory":<LocalDirectorySettings/>,
   };
 
   return <div className="workspace-page settings-page">

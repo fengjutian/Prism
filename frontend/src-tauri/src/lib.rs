@@ -88,10 +88,35 @@ fn stop_embedded_backend(app: &tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+async fn choose_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let folder = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
+        .await.map_err(|error| error.to_string())?;
+    folder.map(|folder| {
+        folder.into_path().map_err(|error| error.to_string())
+            .and_then(|path| path.into_os_string().into_string().map_err(|_| "Invalid folder path".into()))
+    }).transpose()
+}
+
+#[tauri::command]
+fn open_local_directory(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let directory = std::path::Path::new(&path);
+    if !directory.is_absolute() || !directory.is_dir() {
+        return Err("Directory does not exist".into());
+    }
+    app.opener().open_path(path, None::<&str>).map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             #[cfg(not(debug_assertions))]
             if let Err(error) = start_embedded_backend(app.handle()) {
@@ -99,7 +124,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![client_info])
+        .invoke_handler(tauri::generate_handler![client_info, choose_local_directory, open_local_directory])
         .build(tauri::generate_context!())
         .expect("error while building Agent Platform Desktop");
 
