@@ -1,0 +1,243 @@
+"""Prompt 防火墙 / 内容审核（V1.2）。
+
+独立于配额与路由的 guardrail 层：在**调用模型前**检查用户输入，在**回复落地前**
+检查模型输出。命中后按策略执行 `block` / `redact` / `log` 三种动作。
+
+设计取舍
+--------
+* 规则是租户级策略（`guardrail_policies`），不是写死在代码里的黑名单；
+* 内置一组常用 PII / 密钥正则（`PRESET_RULES`），但创建策略时仍由用户显式选择；
+* 事件表只记规则名、方向、动作、内容哈希与长度，**不存原文**；
+* 没有接外部分类器：它需要额外服务与超时降级，先留接口边界，不假装做了。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.entities import GuardrailEvent, GuardrailPolicy
+from app.services.audit import AuditService
+
+logger = logging.getLogger(__name__)
+
+DIRECTIONS = {"input", "output"}
+ACTIONS = {"block", "redact", "log"}
+
+# 内置正则只作为「创建策略时的起点」；策略里存的是展开后的 JSON，
+# 运行时不依赖这份常量，避免以后改预设把历史策略的行为偷偷改掉。
+PRESET_RULES: dict[str, list[dict[str, str]]] = {
+    "pii": [
+        {"name": "手机号", "pattern": r"(?<!\d)1[3-9]\d{9}(?!\d)"},
+        {"name": "身份证号", "pattern": r"(?<!\d)\d{17}[\dXx](?!\d)"},
+        {"name": "银行卡号", "pattern": r"(?<!\d)\d{16,19}(?!\d)"},
+        {"name": "邮箱", "pattern": r"[\w.+-]+@[\w-]+\.[\w.-]+"},
+    ],
+    "secrets": [
+        {"name": "平台 API Key", "pattern": r"oak_[A-Za-z0-9_-]{8,}"},
+        {"name": "AWS Access Key", "pattern": r"AKIA[0-9A-Z]{16}"},
+        {"name": "OpenAI Key", "pattern": r"sk-[A-Za-z0-9]{20,}"},
+        {"name": "私钥块", "pattern": r"-----BEGIN [A-Z ]*PRIVATE KEY-----"},
+    ],
+}
+
+_REDACTED = "[REDACTED]"
+
+
+@dataclass(frozen=True)
+class GuardrailHit:
+    policy_id: str | None
+    policy_name: str
+    direction: str
+    action: str
+    rule: str
+
+
+@dataclass
+class GuardrailResult:
+    action: str = "pass"  # pass | log | redact | block
+    text: str = ""
+    hits: list[GuardrailHit] = field(default_factory=list)
+
+    @property
+    def blocked(self) -> bool:
+        return self.action == "block"
+
+
+def validate_rules(rules: Any) -> list[dict[str, str]]:
+    """校验并归一化规则；API 与运行时共用，避免两套口径。"""
+    if not isinstance(rules, list) or not rules:
+        raise ValueError("规则必须是非空数组")
+    if len(rules) > 50:
+        raise ValueError("单条策略最多 50 条规则")
+    normalized: list[dict[str, str]] = []
+    for item in rules:
+        if not isinstance(item, dict):
+            raise ValueError("每条规则必须是对象")
+        name = str(item.get("name", "")).strip()
+        pattern = str(item.get("pattern", "")).strip()
+        flags = str(item.get("flags", "") or "")
+        if not name or len(name) > 80:
+            raise ValueError("规则名必填且不超过 80 字")
+        if not pattern or len(pattern) > 500:
+            raise ValueError("正则必填且不超过 500 字")
+        if flags not in ("", "i", "m", "im", "mi"):
+            raise ValueError("flags 只支持 i / m / im")
+        try:
+            re.compile(pattern, _flags(flags))
+        except re.error as exc:
+            raise ValueError(f"规则「{name}」正则无效：{exc}") from exc
+        normalized.append({"name": name, "pattern": pattern, **({"flags": flags} if flags else {})})
+    return normalized
+
+
+def _flags(flags: str) -> int:
+    value = 0
+    if "i" in flags:
+        value |= re.IGNORECASE
+    if "m" in flags:
+        value |= re.MULTILINE
+    return value
+
+
+def _compile(pattern: str, flags: str) -> re.Pattern[str]:
+    return re.compile(pattern, _flags(flags))
+
+
+def has_policies(db: Session, direction: str) -> bool:
+    if not settings.guardrail_enabled:
+        return False
+    return db.scalar(
+        select(GuardrailPolicy.id)
+        .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
+        .limit(1)
+    ) is not None
+
+
+def check(
+    db: Session,
+    text: str,
+    direction: str,
+    *,
+    run_id: str | None = None,
+) -> GuardrailResult:
+    """检查一段文本。没有任何策略时是零成本 no-op。"""
+    if not settings.guardrail_enabled or not text:
+        return GuardrailResult(text=text)
+    if direction not in DIRECTIONS:
+        return GuardrailResult(text=text)
+
+    policies = db.scalars(
+        select(GuardrailPolicy)
+        .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
+        .order_by(GuardrailPolicy.created_at.asc())
+    ).all()
+    if not policies:
+        return GuardrailResult(text=text)
+
+    redacted = text
+    hits: list[GuardrailHit] = []
+    final_action = "pass"
+    try:
+        for policy in policies:
+            policy_hits: list[GuardrailHit] = []
+            for rule in _rules_of(policy):
+                regex = _compile(rule["pattern"], rule.get("flags", ""))
+                if not regex.search(redacted):
+                    continue
+                hit = GuardrailHit(
+                    policy_id=policy.id,
+                    policy_name=policy.name,
+                    direction=direction,
+                    action=policy.action,
+                    rule=rule["name"],
+                )
+                hits.append(hit)
+                policy_hits.append(hit)
+                _record_event(db, hit, text, run_id)
+                if policy.action == "block":
+                    final_action = "block"
+                elif policy.action == "redact":
+                    redacted = regex.sub(_REDACTED, redacted)
+                    if final_action != "block":
+                        final_action = "redact"
+                elif policy.action == "log" and final_action == "pass":
+                    final_action = "log"
+            if policy_hits:
+                decision = {"block": "deny", "redact": "redact"}.get(policy.action, "allow")
+                _audit(db, policy, direction, decision, policy_hits, run_id)
+    except Exception:  # noqa: BLE001 - 规则坏了不能让整次对话 500
+        logger.exception("guardrail check failed", extra={"fields": {"direction": direction}})
+        if settings.guardrail_fail_open:
+            return GuardrailResult(text=text, action="log", hits=hits)
+        hit = GuardrailHit(
+            policy_id=None, policy_name="engine", direction=direction,
+            action="block", rule="engine_error",
+        )
+        return GuardrailResult(text=text, action="block", hits=[*hits, hit])
+
+    return GuardrailResult(text=redacted, action=final_action, hits=hits)
+
+
+def _rules_of(policy: GuardrailPolicy) -> list[dict[str, str]]:
+    rules = policy.rules if isinstance(policy.rules, list) else []
+    valid: list[dict[str, str]] = []
+    for item in rules:
+        if isinstance(item, dict) and item.get("name") and item.get("pattern"):
+            valid.append(
+                {
+                    "name": str(item["name"]),
+                    "pattern": str(item["pattern"]),
+                    "flags": str(item.get("flags", "") or ""),
+                }
+            )
+    return valid
+
+
+def _record_event(
+    db: Session, hit: GuardrailHit, text: str, run_id: str | None
+) -> None:
+    db.add(
+        GuardrailEvent(
+            policy_id=hit.policy_id,
+            direction=hit.direction,
+            action=hit.action,
+            rule=hit.rule,
+            content_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            content_chars=len(text),
+            run_id=run_id,
+        )
+    )
+
+
+def _audit(
+    db: Session,
+    policy: GuardrailPolicy,
+    direction: str,
+    decision: str,
+    hits: list[GuardrailHit],
+    run_id: str | None,
+) -> None:
+    if not settings.guardrail_audit_enabled:
+        return
+    AuditService(db).record(
+        action="guardrail.hit",
+        actor="system",
+        resource=f"guardrail:{policy.id}",
+        decision=decision,
+        reason=f"{direction} 命中 {policy.name}",
+        detail={
+            "direction": direction,
+            "policy": policy.name,
+            "rules": sorted({hit.rule for hit in hits}),
+            "action": policy.action,
+        },
+        run_id=run_id,
+    )

@@ -27,6 +27,7 @@ from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
 from app.api.gateway_routes import router as gateway_router
 from app.api.git_routes import router as git_router
+from app.api.governance_routes import router as governance_router
 from app.api.knowledge_routes import router as knowledge_router
 from app.api.knowledge_upload import router as knowledge_upload_router
 from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
@@ -230,6 +231,7 @@ app.include_router(agent_template_router)
 app.include_router(secret_router)
 app.include_router(team_router)
 app.include_router(workflow_router)
+app.include_router(governance_router)
 app.include_router(slash_router)
 app.include_router(tenant_router)
 app.include_router(persona_router)

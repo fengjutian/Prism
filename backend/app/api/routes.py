@@ -496,6 +496,10 @@ async def stream_message(
                 # 增量文本不落库；其余事件逐条提交，重连方才能看到进展
                 if event.get("type") != "delta":
                     session.commit()
+        except AppError as exc:
+            # 业务错误（如 guardrail_blocked）保留稳定错误码；不要把 400 说成 500。
+            session.rollback()
+            channel.publish({"type": "error", "code": exc.code, "message": exc.message})
         except Exception:
             logger.exception("stream run failed", extra={"fields": {"run_id": run_id}})
             session.rollback()

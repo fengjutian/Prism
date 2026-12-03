@@ -50,6 +50,11 @@ class Agent(TenantScoped):
     # nullable=False + server_default="[]"：与迁移里建的列一致
     # （迁移与模型漂移会被 test_migrations 抓出来）。
     quick_prompts: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    # 语义缓存开关（按 Agent opt-in，默认关）。运行时只对「无工具、无记忆、
+    # 无附件、无图片」的确定性问答读写缓存；见 services/semantic_cache.py。
+    semantic_cache_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
     # 资源级授权（ABAC）用的属性：归属人 + 自由标签。
     # owner_id 在创建时写成 principal.user_id（没有登录人时退化为 key_id），
     # 之后只能由平台超管改；labels 是任意字符串键值，交给 ABAC 规则匹配。
@@ -1368,3 +1373,92 @@ class AuditAnchor(TenantScoped):
     actor: Mapped[str] = mapped_column(String(80), nullable=False, default="system")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+# ----------------------------------------------------------------------
+# 语义缓存（V1.2）
+# ----------------------------------------------------------------------
+
+
+class SemanticCacheEntry(TenantScoped):
+    """一次可复用的最终回答。
+
+    只存**归一化 prompt 的哈希 + 向量**，不存原始问题；回答本身是模型输出，
+    按租户隔离后保留到 TTL。`config_hash` 把模型、系统提示词、技能、模式
+    绑在一起——配置一变，旧缓存自然不命中，不需要额外失效任务。
+    """
+
+    __tablename__ = "semantic_cache_entries"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "agent_id",
+            "config_hash",
+            "prompt_hash",
+            name="uq_semantic_cache_prompt",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    model: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    # 归一化 prompt 的 sha256；同一条问题精确命中时不必算余弦。
+    prompt_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # 模型 + system 提示词 + 技能 + 模式 的指纹，配置变更即失效。
+    config_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    embedding: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    response: Mapped[str] = mapped_column(Text, nullable=False)
+    hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_hit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+
+
+# ----------------------------------------------------------------------
+# Prompt 防火墙 / 内容审核（V1.2）
+# ----------------------------------------------------------------------
+
+
+class GuardrailPolicy(TenantScoped):
+    """一组 input / output 规则。
+
+    `rules` 是 `[{"name": ..., "pattern": ...}]`；`action` 决定命中后怎么处理。
+    `direction` 只有 input / output 两值：输入在调用模型前检查，输出在回复落库前检查。
+    """
+
+    __tablename__ = "guardrail_policies"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_guardrail_policy_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    direction: Mapped[str] = mapped_column(String(10), nullable=False, default="input")
+    action: Mapped[str] = mapped_column(String(10), nullable=False, default="block")
+    rules: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class GuardrailEvent(TenantScoped):
+    """一次命中。
+
+    只记规则名、方向、动作、内容哈希与长度，**不记原文**：
+    审计能回答「谁在什么时候被哪条规则拦了」，但不能变成第二份内容库。
+    """
+
+    __tablename__ = "guardrail_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    policy_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    direction: Mapped[str] = mapped_column(String(10), nullable=False, default="input")
+    action: Mapped[str] = mapped_column(String(10), nullable=False)
+    rule: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    content_chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)

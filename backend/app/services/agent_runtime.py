@@ -27,7 +27,7 @@ from app.models.entities import (
     ToolInvocation,
     now_utc,
 )
-from app.services import agent_releases
+from app.services import agent_releases, guardrails, semantic_cache
 from app.services.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.context import (
     _PER_MESSAGE_OVERHEAD,
@@ -168,6 +168,12 @@ class _RunState:
     # 预估消耗的 token 合计。模型没上报时用它做运行预算判断——
     # 宁可早停（保险丝），也不要让一次死循环烧穿账户。
     estimated_tokens: int = 0
+    # 原始用户输入（可能已被 input guardrail 脱敏）。
+    user_content: str = ""
+    has_images: bool = False
+    memory_chars: int = 0
+    team_chars: int = 0
+    config_hash: str = ""
 
 
 def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
@@ -253,6 +259,20 @@ class AgentRuntime:
         if limit <= 0:
             return False
         return self._budget_used_tokens(state) >= limit
+
+    def _cache_eligible(self, db: Session, state: _RunState) -> bool:
+        """语义缓存是否适用：无工具、无记忆/团队、无图片/附件、Agent 显式开启。"""
+        if state.start_iteration != 1:
+            return False
+        agent = db.get(Agent, state.agent.id)
+        return semantic_cache.is_cacheable(
+            agent=agent,
+            tool_names=state.tool_names,
+            memory_chars=state.memory_chars,
+            team_chars=state.team_chars,
+            has_images=state.has_images,
+            content=state.user_content,
+        )
 
     # ------------------------------------------------------------------
     # 非流式
@@ -371,6 +391,19 @@ class AgentRuntime:
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
     ) -> _RunState:
+        # 输入审核发生在落库与建 Run 之前：被拦下的请求不该留下一条用户消息。
+        # 脱敏则改写 content，后续历史里保留的是脱敏版本。
+        guard = guardrails.check(db, user_content, "input")
+        if guard.blocked:
+            # 拦截发生在建 Run 之前；命中事件要单独提交，否则异常处理回滚会把它一起丢掉。
+            db.commit()
+            raise AppError(
+                ErrorCode.GUARDRAIL_BLOCKED,
+                "输入被内容审核拦截",
+                status_code=400,
+                details={"rules": sorted({hit.rule for hit in guard.hits})},
+            )
+        user_content = guard.text
         agent = db.get(Agent, conversation.agent_id)
         if agent is None:
             raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
@@ -538,6 +571,11 @@ class AgentRuntime:
             tool_names=tool_names,
             messages=messages,
             context_parts=context_parts,
+            user_content=user_content,
+            has_images=bool(image_urls),
+            memory_chars=memory_chars,
+            team_chars=team_chars,
+            config_hash=semantic_cache.config_fingerprint(effective.model, system_prompt),
         )
 
         # run.started 放在上下文建好之后记录，这样它能带上占用分解；

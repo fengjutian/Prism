@@ -81,6 +81,8 @@ class AgentCreate(BaseModel):
     secret_names: list[str] = Field(default_factory=list, max_length=20)
     # 资源级授权属性（ABAC）。owner_id 由服务端按当前身份写入，这里不可指定。
     labels: dict[str, Any] = Field(default_factory=dict)
+    # 语义缓存：按 Agent opt-in，默认关。
+    semantic_cache_enabled: bool = False
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
@@ -110,6 +112,7 @@ class AgentUpdate(BaseModel):
     # 呈现层：聊天空态的欢迎语与快捷提示。不进版本快照，理由见 Agent 模型注释。
     welcome_message: str | None = Field(default=None, max_length=4000)
     quick_prompts: list[QuickPromptWrite] | None = Field(default=None, max_length=12)
+    semantic_cache_enabled: bool | None = None
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 
@@ -121,7 +124,7 @@ class AgentUpdate(BaseModel):
         description / welcome_message 列可空，显式传 null 用以清空，故不在此列。
         """
         for field in ("name", "system_prompt", "model", "skill_names", "secret_names",
-                      "labels", "quick_prompts"):
+                      "labels", "quick_prompts", "semantic_cache_enabled"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -140,6 +143,7 @@ class AgentRead(BaseModel):
     # 没有就是 null / 空列表——普通手建的 Agent 不带这些。
     welcome_message: str | None = None
     quick_prompts: list[dict] = Field(default_factory=list)
+    semantic_cache_enabled: bool = False
     # 资源级授权属性：归属人与自由标签
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)
@@ -1805,3 +1809,52 @@ class StorageBackendRead(BaseModel):
     kind: str
     root: str = ""
     supports_materialize: bool = False
+
+
+# ------------------------------------------------------------ 语义缓存 / Prompt 防火墙
+
+
+class SemanticCacheStatsRead(BaseModel):
+    entries: int = 0
+    hits: int = 0
+
+
+class GuardrailPolicyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    direction: Literal["input", "output"] = "input"
+    action: Literal["block", "redact", "log"] = "block"
+    rules: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    enabled: bool = True
+
+
+class GuardrailPolicyUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    direction: Literal["input", "output"] | None = None
+    action: Literal["block", "redact", "log"] | None = None
+    rules: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
+    enabled: bool | None = None
+
+
+class GuardrailPolicyRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    direction: str
+    action: str
+    rules: list[dict[str, Any]]
+    enabled: bool
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class GuardrailEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    policy_id: str | None
+    direction: str
+    action: str
+    rule: str
+    content_sha256: str
+    content_chars: int
+    run_id: str | None
+    created_at: UtcDatetime

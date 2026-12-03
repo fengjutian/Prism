@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var
 from app.core.telemetry import span
 from app.harness import (
@@ -54,6 +55,7 @@ from app.services.agent_runtime import (
 )
 from app.services.approvals import ApprovalRequired
 from app.services.context import context_breakdown
+from app.services import guardrails, semantic_cache
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
     ModelReply,
@@ -84,12 +86,15 @@ class _ModelPort:
     """模型端口：**永远走流式**，非流式由 `run_loop` 把流收干。"""
 
     def __init__(
-        self, gateway: Gateway, runtime: AgentRuntime, ctx: RunContext, state: _RunState
+        self, gateway: Gateway, runtime: AgentRuntime, ctx: RunContext, state: _RunState,
+        db: Session, *, check_output: bool = False,
     ) -> None:
         self._gateway = gateway
         self._runtime = runtime
         self._ctx = ctx
         self._state = state
+        self._db = db
+        self._check_output = check_output
 
     def stream(self, *, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None):
         return self._stream(messages=messages, tools=tools)
@@ -109,14 +114,48 @@ class _ModelPort:
             streaming=True,
         )
         reply = ModelReply()
+        buffered: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
             async for event in self._gateway.stream(
                 model=state.agent.model, messages=messages, tools=tools
             ):
                 if isinstance(event, TextDelta):
-                    yield ModelDelta(event.text)
+                    if self._check_output:
+                        # 输出审核必须先收全再发给客户端：否则违规内容已经流到屏幕上，
+                        # 事后再报错只能算「事后通知」。只有存在 output 策略时才缓冲。
+                        buffered.append(event.text)
+                    else:
+                        yield ModelDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
+                    if self._check_output and not reply.tool_calls:
+                        result = guardrails.check(
+                            self._db, reply.text, "output", run_id=state.run_id
+                        )
+                        if result.blocked:
+                            state.recorder.event(
+                                "guardrail.blocked",
+                                direction="output",
+                                action="block",
+                                rules=sorted({hit.rule for hit in result.hits}),
+                            )
+                            raise AppError(
+                                ErrorCode.GUARDRAIL_BLOCKED,
+                                "回复被内容审核拦截",
+                                status_code=400,
+                                details={
+                                    "rules": sorted({hit.rule for hit in result.hits})
+                                },
+                            )
+                        if result.text != reply.text:
+                            reply.text = result.text
+                            yield ModelDelta(reply.text)
+                        else:
+                            for chunk in buffered:
+                                yield ModelDelta(chunk)
+                    else:
+                        for chunk in buffered:
+                            yield ModelDelta(chunk)
                     model_span.set_attribute("reply.text_chars", len(reply.text))
                     model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
                     _accumulate_usage(state, reply)
@@ -208,6 +247,29 @@ class _Hooks(Hooks):
             iterations=result.turns,
             tool_calls=result.tool_calls,
         )
+        # 只缓存「本轮无工具调用、回答来自模型」的确定性结果。
+        # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
+        if result.tool_calls == 0 and self._runtime._cache_eligible(self._db, self._state):
+            try:
+                semantic_cache.store(
+                    self._db,
+                    agent_id=self._state.agent.id,
+                    model=self._state.agent.model,
+                    config_hash=self._state.config_hash,
+                    prompt=self._state.user_content,
+                    response=result.answer,
+                )
+                self._state.recorder.event(
+                    "cache.store", model=self._state.agent.model,
+                    answer_chars=len(result.answer),
+                )
+                self._db.commit()
+            except Exception:  # noqa: BLE001 - 缓存是增强，失败只记日志
+                logger.exception(
+                    "semantic cache store failed",
+                    extra={"fields": {"run_id": self._state.run_id}},
+                )
+                self._db.rollback()
 
 
 class HarnessRun:
@@ -237,10 +299,42 @@ class HarnessRun:
             key_id=principal_key_id_var.get(),
         )
         return LoopConfig(
-            model=_ModelPort(gateway, self._runtime, self._ctx, state),
+            model=_ModelPort(
+                gateway, self._runtime, self._ctx, state, self._db,
+                check_output=(
+                    settings.guardrail_enabled
+                    and guardrails.has_policies(self._db, "output")
+                ),
+            ),
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
             max_turns=settings.max_tool_iterations,
+        )
+
+    def _cache_hit(self):
+        if not self._runtime._cache_eligible(self._db, self._state):
+            return None
+        return semantic_cache.lookup(
+            self._db,
+            agent_id=self._state.agent.id,
+            model=self._state.agent.model,
+            config_hash=self._state.config_hash,
+            prompt=self._state.user_content,
+        )
+
+    def _finish_cache(self, hit:Any) -> tuple[Message, Message]:
+        self._state.recorder.event(
+            "cache.hit",
+            entry_id=hit.entry_id,
+            score=round(hit.score, 4),
+            answer_chars=len(hit.response),
+        )
+        return self._runtime._finish(
+            self._db,
+            self._state,
+            answer=hit.response,
+            iterations=0,
+            tool_calls=0,
         )
 
     # ------------------------------------------------------------------
@@ -248,6 +342,9 @@ class HarnessRun:
     # ------------------------------------------------------------------
 
     async def run(self) -> tuple[Message, Message]:
+        hit = self._cache_hit()
+        if hit is not None:
+            return self._finish_cache(hit)
         try:
             async for _ in agent_loop(self._ctx, self._config()):
                 pass
@@ -264,6 +361,18 @@ class HarnessRun:
     # ------------------------------------------------------------------
 
     async def stream(self) -> AsyncIterator[dict[str, Any]]:
+        hit = self._cache_hit()
+        if hit is not None:
+            user_message, assistant_message = self._finish_cache(hit)
+            yield {"type": "run.started", "run_id": self._state.run_id}
+            yield {"type": "delta", "text": hit.response}
+            yield {
+                "type": "completed",
+                "run_id": self._state.run_id,
+                "user_message": MessageRead.model_validate(user_message).model_dump(mode="json"),
+                "assistant_message": MessageRead.model_validate(assistant_message).model_dump(mode="json"),
+            }
+            return
         try:
             async for event in agent_loop(self._ctx, self._config()):
                 frame = self._frame(event)

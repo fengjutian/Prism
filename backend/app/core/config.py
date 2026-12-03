@@ -261,6 +261,24 @@ class Settings(BaseSettings):
     # admin 默认不受 ABAC 约束，避免「写了一条规则把自己锁在外面」。
     # 需要连 admin 一起管时把它设为 false（此后只有平台超管能兜底）。
     abac_admin_bypass: bool = True
+    # ---- 语义缓存（V1.2）----
+    # 总开关；Agent 还需在自己的配置里显式开启。默认关，升级不改变现有行为。
+    semantic_cache_enabled: bool = False
+    # 余弦相似度阈值：越高越保守（0.97 ≈ 几乎同一句话）。
+    semantic_cache_threshold: float = 0.97
+    # 缓存存活时间（秒）；到期不命中，由清理任务删除。
+    semantic_cache_ttl_seconds: int = 86400
+    # 同一 Agent 最多保留多少条；按最近创建排序，超出淘汰最旧。
+    semantic_cache_max_entries: int = 200
+    semantic_cache_sweep_enabled: bool = True
+    semantic_cache_sweep_tick_seconds: float = 600.0
+    # ---- Prompt 防火墙 / 内容审核（V1.2）----
+    # 总开关；默认关。开启后按租户策略检查输入与输出。
+    guardrail_enabled: bool = False
+    # 规则引擎内部错误时的默认动作：true=放行并记事件，false=拒绝。
+    guardrail_fail_open: bool = True
+    # 命中后是否额外写审计（事件表始终写；审计用于跨系统追溯）。
+    guardrail_audit_enabled: bool = True
     # ---- 审计哈希链的外部锚定 ----
     # 默认关闭：锚定会写外部介质，不应在开发/测试里隐式发生。
     audit_anchor_enabled: bool = False
