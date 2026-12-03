@@ -20,6 +20,8 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const {t}=usePreferences();
   const [providers,setProviders]=useState<LocalModelProvider[]>([]);
   const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState<string|null>(null);
+  const [loadAttempt,setLoadAttempt]=useState(0);
   const [draft,setDraft]=useState<LocalModelProvider|null>(null);
   const [key,setKey]=useState("");
   const [modelText,setModelText]=useState("");
@@ -32,12 +34,19 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   const [modelOptions,setModelOptions]=useState<string[]>([]);
 
   useEffect(()=>{
-    let stale=false;
-    api.localModelProviders().then((items)=>{if(!stale) setProviders(items);})
-      .catch((error)=>{if(!stale) onError(error);})
-      .finally(()=>{if(!stale) setLoading(false);});
-    return ()=>{stale=true;};
-  },[onError]);
+    const controller=new AbortController();
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]);
+    setLoading(true);
+    setLoadError(null);
+    api.localModelProviders(signal).then((items)=>{
+      if(!controller.signal.aborted) setProviders(items);
+    }).catch((error)=>{
+      if(!controller.signal.aborted) setLoadError(error instanceof Error?error.message:String(error));
+    }).finally(()=>{
+      if(!controller.signal.aborted) setLoading(false);
+    });
+    return ()=>controller.abort();
+  },[loadAttempt]);
 
   /** 默认模型与可选模型清单都是可选能力：拿不到只影响填写便利性，不阻塞供应商管理。 */
   useEffect(()=>{
@@ -106,14 +115,14 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
       <div className="model-provider-heading">
         <h3>{t("模型供应商")}</h3>
-        <Button disabled={loading} onClick={()=>open(blank)}>
+        <Button disabled={loading||!!loadError} onClick={()=>open(blank)}>
           <Plus size={16} aria-hidden="true"/>{t("自定义供应商")}
         </Button>
       </div>
       <div className="model-provider-grid">
         {presets.map((preset)=>{
           const existing=providers.find((item)=>item.id===preset.id);
-          return <Button key={preset.id} className="model-provider-card" disabled={loading}
+          return <Button key={preset.id} className="model-provider-card" disabled={loading||!!loadError}
             aria-label={`${preset.name} · ${t(existing?"编辑":"配置")}`}
             onClick={()=>open(existing??{...blank,...preset},Boolean(existing))}>
             <Plug size={18} aria-hidden="true"/>
@@ -148,7 +157,11 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
             <td>{item.models.length}</td>
             <td><Button variant="link" onClick={()=>open(item,true)}>{t("编辑")}</Button></td>
           </tr>)}
-          {!providers.length&&<tr><td colSpan={6}>{t(loading?"加载中…":"还没有模型供应商。")}</td></tr>}
+          {loadError&&<tr><td colSpan={6}>
+            <span role="alert">{t("模型供应商")} · {t("数据未加载")} · {loadError}</span>{" "}
+            <Button onClick={()=>setLoadAttempt(attempt=>attempt+1)}>{t("重试")}</Button>
+          </td></tr>}
+          {!providers.length&&!loadError&&<tr><td colSpan={6}>{t(loading?"加载中…":"还没有模型供应商。")}</td></tr>}
         </tbody>
       </Table>
     </section>

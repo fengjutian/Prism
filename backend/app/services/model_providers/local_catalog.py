@@ -41,10 +41,10 @@ def database_path() -> Path:
     return Path(settings.local_model_catalog_path)
 
 
-def _connect():
+def _connect(*, timeout: float = 5.0):
     path = database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, timeout=timeout)
     db.row_factory = sqlite3.Row
     return db
 
@@ -64,12 +64,22 @@ def _cipher(*, create: bool = False) -> Fernet:
 
 
 def records() -> list[sqlite3.Row]:
-    if not database_path().is_file():
-        return []
-    with closing(_connect()) as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'providers'").fetchone():
+    try:
+        if not database_path().is_file():
             return []
-        return db.execute("SELECT * FROM providers ORDER BY id").fetchall()
+        with closing(_connect(timeout=2.0)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'providers'").fetchone():
+                return []
+            return db.execute("SELECT * FROM providers ORDER BY id").fetchall()
+    except (OSError, sqlite3.Error) as exc:
+        sqlite_code = getattr(exc, "sqlite_errorcode", 0) & 0xFF
+        if sqlite_code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR, "本机模型目录正在被占用，请稍后重试。", status_code=503,
+            ) from exc
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR, "无法读取本机模型目录，请检查目录文件及其访问权限。", status_code=503,
+        ) from exc
 
 
 def public_record(row: sqlite3.Row) -> ProviderRead:

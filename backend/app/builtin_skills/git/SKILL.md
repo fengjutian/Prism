@@ -1,6 +1,6 @@
 ---
 name: git
-description: 通过对话查看与操作代码仓库：状态、改动差异、提交记录，以及暂存与提交。平台只开放运维划定范围内的仓库。Must use for conversational Git operations on platform-managed repositories: status, diff, log, stage, commit.
+description: "通过对话查看与操作代码仓库：状态、改动差异、提交记录，以及暂存与提交。平台只开放运维划定范围内的仓库。Must use for conversational Git operations on platform-managed repositories: status, diff, log, stage, commit."
 ---
 
 # Git

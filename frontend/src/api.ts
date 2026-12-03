@@ -328,7 +328,7 @@ export const api={
  installOnlineSkill:(slug:string,version:string)=>request<SkillPackage>("/skillhub-online/install",
    {method:"POST",body:JSON.stringify({slug,version})}),
  enabledModels:()=>request<{models:string[]}>("/models/enabled"),
- localModelProviders:()=>request<import("./types").LocalModelProvider[]>("/models/providers"),
+ localModelProviders:(signal?:AbortSignal)=>request<import("./types").LocalModelProvider[]>("/models/providers",{signal}),
  saveModelProvider:(id:string,data:{name:string;base_url:string;api_key?:string;enabled:boolean;models:string[]})=>
    request<import("./types").LocalModelProvider>(`/models/providers/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(data)}),
  testModelProvider:(id:string)=>request<{models:string[]}>(`/models/providers/${encodeURIComponent(id)}/test`,{method:"POST"}),
