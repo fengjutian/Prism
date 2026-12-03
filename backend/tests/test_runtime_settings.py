@@ -1,0 +1,366 @@
+"""租户级运行时配置管理。
+
+守住六条边界：
+
+1. **默认关闭**：所有 `Settings` 读取逐字节不变（不查库、不解密）；
+2. **改完立即生效**：界面改一个白名单键，读取层立刻拿到新值，不必重启；
+3. **加密落库 + 列表不返回明文**：密文里找不到明文，接口响应里也找不到；
+4. **环境变量优先于界面值**：运维的最终控制权；
+5. **非白名单键被拒**（422）：凭据类键走这条路一律拒；
+6. **租户隔离 + 审计留痕**：A 租户改不动 B 租户，改了必有审计。
+"""
+
+from __future__ import annotations
+
+import base64
+from contextlib import contextmanager
+
+import pytest
+from sqlalchemy import select
+
+from app.api.runtime_settings_routes import router as runtime_settings_router
+from app.core import runtime_config
+from app.core.config import Settings, settings
+from app.core.errors import ErrorCode
+from app.db.session import SessionLocal
+from app.main import app
+from app.models.entities import AuditLog, RuntimeSetting
+from app.services.runtime_settings import aad_for, decode_value
+from app.services.secrets import decrypt_for_aad
+
+KEY = base64.b64encode(b"r" * 32).decode()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _register_runtime_setting_routes(client):
+    """把运行时配置路由挂到 app 上。
+
+    `main.py` 由集成方统一注册路由，这里做个**幂等**兜底：
+    已经挂过就跳过，免得同一个路由挂两次。
+    """
+    if not any(
+        getattr(route, "path", None) == "/api/v1/runtime-settings" for route in app.routes
+    ):
+        app.include_router(runtime_settings_router)
+
+
+@pytest.fixture(autouse=True)
+def _clean_runtime_cache():
+    """缓存是进程级的：每个用例前后都清干净。
+
+    `conftest.py` 的 `clean_tables` 会清空业务表，但缓存不会跟着清——
+    不清的话，上一个用例写的值会漏进下一个用例。
+    """
+    runtime_config.clear_cache()
+    yield
+    runtime_config.clear_cache()
+
+
+@pytest.fixture
+def runtime_settings_enabled(monkeypatch):
+    """打开开关并配好加密密钥。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    monkeypatch.setattr(settings, "secrets_key", KEY)
+    runtime_config.clear_cache()
+
+
+@contextmanager
+def env_override(key: str, value):
+    """模拟运维**显式**设置环境变量。
+
+    pydantic 会把被赋值的字段名记进 `model_fields_set`——
+    那正是「运维显式设置过」的判据。收尾时把值与集合都复原，
+    免得后面的用例误以为这个键被环境变量覆盖了。
+    """
+    original_value = getattr(settings, key)
+    original_fields = set(settings.__pydantic_fields_set__)
+    try:
+        setattr(settings, key, value)
+        yield
+    finally:
+        setattr(settings, key, original_value)
+        settings.__pydantic_fields_set__.clear()
+        settings.__pydantic_fields_set__.update(original_fields)
+
+
+def _items(body: dict) -> dict:
+    return {item["key"]: item for item in body["items"]}
+
+
+# ---------------------------------------------------------------------------
+# 1. 默认关闭：行为逐字节不变
+# ---------------------------------------------------------------------------
+
+
+def test_disabled_by_default_keeps_settings_reads_unchanged(client):
+    """开关默认关：读到的就是 `Settings` 的值，一个字节都不多。"""
+    assert settings.runtime_settings_enabled is False
+    for key in runtime_config.WHITELIST:
+        assert runtime_config.get_setting(key) == getattr(settings, key)
+        assert runtime_config.resolve(key).source == runtime_config.SOURCE_DEFAULT
+
+
+def test_disabled_endpoints_do_not_exist(client):
+    """功能没开就当没有这个接口（404），不是 5xx。"""
+    assert client.get("/api/v1/runtime-settings").status_code == 404
+    assert client.get("/api/v1/runtime-settings/effective").status_code == 404
+    response = client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 1})
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# 2. 改完立即生效
+# ---------------------------------------------------------------------------
+
+
+def test_enabled_change_takes_effect_immediately(client, runtime_settings_enabled):
+    """界面改一个白名单键 → 读取层立刻拿到新值（不必重启）。"""
+    response = client.put(
+        "/api/v1/runtime-settings/context_max_chars", json={"value": 12345}
+    )
+    assert response.status_code == 200, response.text
+
+    assert runtime_config.get_setting("context_max_chars") == 12345
+    resolved = runtime_config.resolve("context_max_chars")
+    assert resolved.source == runtime_config.SOURCE_TENANT
+
+    effective = client.get("/api/v1/runtime-settings/effective").json()
+    value = _items(effective)["context_max_chars"]
+    assert value["value"] == 12345
+    assert value["source"] == runtime_config.SOURCE_TENANT
+
+
+def test_delete_falls_back_to_the_environment(client, runtime_settings_enabled):
+    """删掉租户级覆盖 → 回到环境变量 / 默认值。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+    assert runtime_config.get_setting("context_max_chars") == 12345
+
+    response = client.delete("/api/v1/runtime-settings/context_max_chars")
+    assert response.status_code == 204, response.text
+    assert runtime_config.get_setting("context_max_chars") == settings.context_max_chars
+
+
+# ---------------------------------------------------------------------------
+# 3. 加密落库 + 列表接口不返回明文
+# ---------------------------------------------------------------------------
+
+
+def test_value_is_encrypted_at_rest(client, runtime_settings_enabled):
+    """落库的是密文：明文既不在库里，也不在接口响应里。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+
+    with SessionLocal() as db:
+        row = db.scalars(
+            select(RuntimeSetting).where(RuntimeSetting.key == "context_max_chars")
+        ).first()
+        assert row is not None
+        assert row.value != "12345"
+        assert "12345" not in row.value
+        # 但它确实能解回原值
+        plaintext = decrypt_for_aad(row.value, aad_for("default", "context_max_chars"))
+        assert decode_value(plaintext, row.value_type) == 12345
+
+    listing = client.get("/api/v1/runtime-settings")
+    assert listing.status_code == 200, listing.text
+    assert "12345" not in listing.text
+    item = _items(listing.json())["context_max_chars"]
+    assert item["has_value"] is True
+    # 列表里根本没有「值」这个字段
+    assert "value" not in item
+
+
+def test_writing_without_a_secrets_key_is_refused(client, monkeypatch):
+    """没配密钥就不许写（503），绝不降级成明文。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    monkeypatch.setattr(settings, "secrets_key", "")
+    response = client.put(
+        "/api/v1/runtime-settings/context_max_chars", json={"value": 12345}
+    )
+    assert response.status_code == 503, response.text
+    assert "SECRETS_KEY" in response.json()["error"]["message"]
+    with SessionLocal() as db:
+        assert db.scalars(select(RuntimeSetting)).all() == []
+
+
+# ---------------------------------------------------------------------------
+# 4. 环境变量优先于界面值
+# ---------------------------------------------------------------------------
+
+
+def test_env_var_overrides_the_ui_value(client, runtime_settings_enabled):
+    """运维显式设过的环境变量盖过界面上的值。"""
+    with env_override("context_max_chars", 99999):
+        response = client.put(
+            "/api/v1/runtime-settings/context_max_chars", json={"value": 12345}
+        )
+        assert response.status_code == 200, response.text
+
+        assert runtime_config.get_setting("context_max_chars") == 99999
+        assert runtime_config.resolve("context_max_chars").source == runtime_config.SOURCE_ENV
+
+        effective = client.get("/api/v1/runtime-settings/effective").json()
+        value = _items(effective)["context_max_chars"]
+        assert value["value"] == 99999
+        assert value["source"] == runtime_config.SOURCE_ENV
+
+
+def test_ui_value_applies_when_env_is_not_explicit(client, runtime_settings_enabled):
+    """没有显式环境变量时，界面上的值就该生效（默认值的字段不算「显式」）。"""
+    assert "context_max_chars" not in settings.model_fields_set
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+    assert runtime_config.get_setting("context_max_chars") == 12345
+
+
+# ---------------------------------------------------------------------------
+# 5. 白名单
+# ---------------------------------------------------------------------------
+
+
+def test_non_whitelisted_key_is_rejected(client, runtime_settings_enabled):
+    """凭据类键不走这条路：422，且不落库。"""
+    response = client.put(
+        "/api/v1/runtime-settings/model_api_key", json={"value": "sk-not-allowed"}
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == ErrorCode.VALIDATION_ERROR
+    with SessionLocal() as db:
+        assert db.scalars(select(RuntimeSetting)).all() == []
+
+
+def test_credential_keys_are_not_in_the_whitelist():
+    """白名单里不该出现任何凭据类键。"""
+    for key in ("model_api_key", "secrets_key", "database_url", "bootstrap_admin_api_key"):
+        assert key not in runtime_config.WHITELIST
+
+
+def test_every_whitelisted_key_exists_in_settings():
+    """白名单里的键必须在 `Settings` 里有同名字段，否则没有「环境变量 / 默认值」这一层。"""
+    assert set(runtime_config.WHITELIST) <= set(Settings.model_fields)
+
+
+def test_value_type_is_enforced(client, runtime_settings_enabled):
+    """类型必须与白名单声明的一致：整数字段不接受字符串。"""
+    response = client.put(
+        "/api/v1/runtime-settings/context_max_chars", json={"value": "64000"}
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_out_of_range_value_is_rejected(client, runtime_settings_enabled):
+    """越界的值一律 422。"""
+    response = client.put(
+        "/api/v1/runtime-settings/max_tool_iterations", json={"value": 100000}
+    )
+    assert response.status_code == 422, response.text
+
+
+# ---------------------------------------------------------------------------
+# 6. 租户隔离与审计
+# ---------------------------------------------------------------------------
+
+
+def test_settings_are_isolated_between_tenants(client, runtime_settings_enabled, tenant_key):
+    """A 租户改的值不影响 B 租户，B 租户也看不到 A 的行。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+
+    other = tenant_key("tenant-runtime")
+    headers = {"Authorization": f"Bearer {other}"}
+
+    listing = client.get("/api/v1/runtime-settings", headers=headers)
+    assert listing.status_code == 200, listing.text
+    item = _items(listing.json())["context_max_chars"]
+    assert item["has_value"] is False
+    assert item["source"] == runtime_config.SOURCE_DEFAULT
+
+    effective = client.get("/api/v1/runtime-settings/effective", headers=headers).json()
+    value = _items(effective)["context_max_chars"]
+    assert value["value"] == settings.context_max_chars
+
+    # 默认租户的值没被动过
+    assert runtime_config.get_setting("context_max_chars") == 12345
+
+
+def test_reading_another_tenant_does_not_poison_the_cache(client, runtime_settings_enabled):
+    """按别的租户读一次，不能把「它没有覆盖」缓存下来挡住它自己的值。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+
+    # 用别的租户 id 读一次：读不到别的租户的值（跨租户按「没有覆盖」处理）
+    assert runtime_config.get_setting("context_max_chars", "tenant-elsewhere") == (
+        settings.context_max_chars
+    )
+    # 本租户的值仍然读得到
+    assert runtime_config.get_setting("context_max_chars") == 12345
+
+
+def test_another_tenant_cannot_write_over_this_tenant(client, runtime_settings_enabled, tenant_key):
+    """B 租户写自己的行，不会碰到 A 租户的行。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+    other = tenant_key("tenant-runtime-2")
+    headers = {"Authorization": f"Bearer {other}"}
+
+    response = client.put(
+        "/api/v1/runtime-settings/context_max_chars",
+        json={"value": 2000},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+
+    with SessionLocal() as db:
+        # 跨租户看一眼：两个租户各有一行，谁也没覆盖谁。
+        rows = db.scalars(
+            select(RuntimeSetting).execution_options(include_all_tenants=True)
+        ).all()
+        assert {(row.tenant_id, row.key) for row in rows} == {
+            ("default", "context_max_chars"),
+            ("tenant-runtime-2", "context_max_chars"),
+        }
+
+    assert runtime_config.get_setting("context_max_chars") == 12345
+
+
+def test_update_is_audited(client, runtime_settings_enabled):
+    """改运行时配置是敏感操作：审计留痕，且不记值。"""
+    client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
+
+    with SessionLocal() as db:
+        logs = db.scalars(
+            select(AuditLog).where(AuditLog.action == "runtime_settings.update")
+        ).all()
+        assert len(logs) == 1
+        entry = logs[0]
+        assert entry.resource == "runtime-setting:context_max_chars"
+        assert entry.detail["key"] == "context_max_chars"
+        assert entry.actor.startswith("key:")
+        # 审计里只有键与类型，没有值
+        assert "12345" not in str(entry.detail)
+
+
+def test_rejected_write_is_audited(client, runtime_settings_enabled):
+    """被拒的写入也要留痕：谁试图把凭据写进这条路，本身就是需要记的事。"""
+    client.put("/api/v1/runtime-settings/model_api_key", json={"value": "sk-nope"})
+
+    with SessionLocal() as db:
+        logs = db.scalars(
+            select(AuditLog).where(AuditLog.action == "runtime_settings.update")
+        ).all()
+        assert len(logs) == 1
+        assert logs[0].decision == "deny"
+
+
+def test_viewer_cannot_write(client, runtime_settings_enabled, make_key):
+    """写租户级运行时配置要 `write:policy`（admin 才有）。"""
+    viewer = make_key("viewer")
+    response = client.put(
+        "/api/v1/runtime-settings/context_max_chars",
+        json={"value": 12345},
+        headers={"Authorization": f"Bearer {viewer}"},
+    )
+    assert response.status_code == 403, response.text
+
+
+def test_reader_can_list(client, runtime_settings_enabled):
+    """只读角色能看配置状态（但看不到值）。"""
+    response = client.get("/api/v1/runtime-settings")
+    assert response.status_code == 200, response.text
+    assert response.json()["enabled"] is True
+    assert len(response.json()["items"]) == len(runtime_config.WHITELIST)

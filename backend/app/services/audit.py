@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
+from app.core.i18n import translate
 from app.core.request_context import request_id_var, run_id_var
 from app.core.tenancy import current_tenant
 from app.models.entities import AuditLog, now_utc
@@ -44,7 +45,10 @@ class AuditService:
             action=action,
             resource=resource,
             decision=decision,
-            reason=reason,
+            # reason 是给人看的文案，按当前请求语言翻译；查不到就原样保留中文。
+            # ⚠️ reason 进了审计哈希链（见 audit_chain.py），所以**同类操作在不同语言下
+            # 哈希不同**——这是预期行为：审计记录本身也是语言的一部分。
+            reason=translate(reason) if reason else reason,
             detail=detail,
             created_at=now_utc(),
         )

@@ -16,7 +16,14 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.error_handlers import error_response
 from app.core.errors import ErrorCode
-from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
+from app.core.i18n import parse_accept_language
+from app.core.request_context import (
+    locale_var,
+    preference_locale_var,
+    principal_key_id_var,
+    request_id_var,
+    run_id_var,
+)
 from app.core.telemetry import span
 from app.core.tenancy import reset_tenant, set_tenant
 
@@ -38,6 +45,10 @@ class RequestContextMiddleware:
         principal_token = principal_key_id_var.set(None)
         # 每个请求从默认租户开始：即使上一次请求残留了上下文，也不会串租户。
         tenant_token = set_tenant(None)
+        # 界面语言：先按 Accept-Language 头解析。服务端偏好里的语言优先级更高，
+        # 由鉴权依赖解析出「人」之后写入（见 app/core/i18n.py 的 apply_preference_locale）。
+        locale_token = locale_var.set(parse_accept_language(self._header(scope, b"accept-language")))
+        preference_token = preference_locale_var.set(None)
 
         started = time.perf_counter()
         state: dict[str, object] = {"status": 500, "started": False}
@@ -95,6 +106,9 @@ class RequestContextMiddleware:
                 run_id_var.reset(run_token)
                 reset_tenant(tenant_token)
                 request_id_var.reset(request_token)
+                # 语言也必须成对 reset：不 reset 会把上一个请求的语言带给下一个。
+                preference_locale_var.reset(preference_token)
+                locale_var.reset(locale_token)
 
             current.set_attribute("http.status_code", int(state["status"]))
 

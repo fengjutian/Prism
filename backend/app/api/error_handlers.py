@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.errors import AppError, ErrorCode
+from app.core.i18n import translate
 from app.core.request_context import request_id_var
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,10 @@ def error_response(
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     request_id = request_id_var.get()
+    # 兜底文案与 HTTPException 的 detail 也走一遍翻译。
+    # AppError 的 message 在构造时已经翻过，这里再翻一次是幂等的
+    # （译文是英文，不是词表里的中文键，查不到就原样返回）。
+    message = translate(message)
     error: dict[str, Any] = {"code": code, "message": message, "request_id": request_id}
     if details is not None:
         error["details"] = details

@@ -24,7 +24,7 @@ from app.services.backup_scheduler import (
     TRIGGER_MANUAL,
     perform_backup,
 )
-from app.services.backup_store import list_backup_keys
+from app.services.backup_store import as_utc, list_backup_keys
 from app.services.storage import get_storage_backend
 
 _ERRORS = {
@@ -58,8 +58,6 @@ def _iso(value) -> str | None:
     """
     if value is None:
         return None
-    from app.services.backup_store import as_utc
-
     return as_utc(value).isoformat()
 
 

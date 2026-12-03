@@ -14,10 +14,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
+
+# 复用现成的假 WebDAV 服务器（与 test_storage_webdav.py 同一份实现，不重复造一个）。
+from test_storage_webdav import _FakeWebDavHandler, _FakeWebDavServer
 
 from app.core.config import settings
 from app.core.tenancy import current_tenant
@@ -34,10 +38,21 @@ from app.services.backup_scheduler import (
 from app.services.backup_store import list_backup_keys, read_backup
 from app.services.storage import get_storage_backend
 
-# 复用现成的假 WebDAV 服务器（与 test_storage_webdav.py 同一份实现）。
-from test_storage_webdav import webdav_server  # noqa: F401
-
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
+
+
+@pytest.fixture
+def fake_webdav():
+    """起一个假 WebDAV 服务器（实现复用 test_storage_webdav.py 那一份）。"""
+    server = _FakeWebDavServer(("127.0.0.1", 0), _FakeWebDavHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
 
 
 def _at(text: str) -> datetime:
@@ -107,10 +122,10 @@ def test_manual_snapshot_is_written_and_can_be_imported_again(
 
 
 def test_snapshot_is_mirrored_to_the_remote_webdav(
-    client, agent, webdav_server, tmp_path, monkeypatch
+    client, agent, fake_webdav, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(settings, "storage_backend", "webdav")
-    monkeypatch.setattr(settings, "storage_webdav_url", webdav_server.base_url)
+    monkeypatch.setattr(settings, "storage_webdav_url", fake_webdav.base_url)
     monkeypatch.setattr(settings, "storage_webdav_username", "user")
     monkeypatch.setattr(settings, "storage_webdav_password", "secret")
     monkeypatch.setattr(settings, "storage_webdav_cache_dir", str(tmp_path / "cache"))
@@ -120,7 +135,7 @@ def test_snapshot_is_mirrored_to_the_remote_webdav(
     key = response.json()["storage_key"]
 
     # 远端确实收到了这个对象
-    puts = [path for method, path in webdav_server.calls if method == "PUT"]
+    puts = [path for method, path in fake_webdav.calls if method == "PUT"]
     assert any(path.endswith(key.rsplit("/", 1)[-1]) for path in puts)
 
     backend = get_storage_backend()
@@ -217,7 +232,12 @@ def test_failed_backup_is_audited_and_does_not_stop_other_tenants(
     assert attempted == ["aaa-fail", "default"]
 
     with SessionLocal() as db:
-        rows = db.scalars(select(BackupRun).where(BackupRun.tenant_id == "aaa-fail")).all()
+        # 显式跨租户读：ORM 的租户过滤默认只看得到当前租户。
+        rows = db.scalars(
+            select(BackupRun)
+            .where(BackupRun.tenant_id == "aaa-fail")
+            .execution_options(include_all_tenants=True)
+        ).all()
     assert len(rows) == 1
     assert rows[0].status == STATUS_FAILED
     assert "模拟导出失败" in rows[0].error

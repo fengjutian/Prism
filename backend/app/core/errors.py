@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.core.i18n import translate
+
 
 class ErrorCode:
     """对外契约中的错误码（客户端可按它分支，不要按 message 文案分支）。"""
@@ -67,9 +69,14 @@ class AppError(Exception):
         details: Any = None,
         headers: dict[str, str] | None = None,
     ) -> None:
-        super().__init__(message)
+        # 面向用户的文案按当前请求的语言翻译；查不到就原样返回中文。
+        # **这是服务端 i18n 的唯一落点**：80 多个文件里的几百处 AppError
+        # 一处都不用改，翻译集中在这里发生（见 docs/features/server-i18n.md）。
+        # code 保持不变——客户端按 code 分支的契约不能破。
+        localized = translate(message)
+        super().__init__(localized)
         self.code = code
-        self.message = message
+        self.message = localized
         self.status_code = status_code
         self.details = details
         # 例如 429 的 Retry-After

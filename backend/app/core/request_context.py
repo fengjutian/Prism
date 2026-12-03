@@ -14,3 +14,11 @@ run_id_var: ContextVar[str | None] = ContextVar("run_id", default=None)
 
 # 当前请求的操作主体（API Key id）。由鉴权依赖写入，供 Run/审计使用。
 principal_key_id_var: ContextVar[str | None] = ContextVar("principal_key_id", default=None)
+
+# 当前请求的界面语言（"zh" / "en"）。由 RequestContextMiddleware 从 Accept-Language
+# 解析后写入，请求结束时成对 reset——不 reset 会串到下一个请求。
+locale_var: ContextVar[str | None] = ContextVar("locale", default=None)
+
+# 服务端偏好里的语言（Preference["language"]）：优先级高于 Accept-Language 头。
+# 由鉴权依赖解析出「人」之后写入（见 app/core/i18n.py 的 apply_preference_locale）。
+preference_locale_var: ContextVar[str | None] = ContextVar("preference_locale", default=None)

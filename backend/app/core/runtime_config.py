@@ -334,6 +334,10 @@ def _load_tenant_values(tenant_id: str, keys: list[str], db: Any) -> dict[str, A
     一次数据库查询读回整个租户的配置行，缓存按键写入——
     缓存里存的可能是 `MISSING`（这个租户没有覆盖），那样就不用再查一次。
     """
+    # 跨租户不读也不缓存：否则「别的租户没有覆盖」会被缓存下来，
+    # 等上下文切到那个租户时，它真正的值就被挡住了。
+    if tenant_id != current_tenant() or not keys:
+        return {}
     now = time.monotonic()
     values: dict[str, Any] = {}
     pending: list[str] = []

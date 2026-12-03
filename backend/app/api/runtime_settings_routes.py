@@ -86,7 +86,7 @@ def list_runtime_settings(
     service = RuntimeSettingService(db)
     rows = {row.key: row for row in service.list_rows()}
     return RuntimeSettingsRead(
-        enabled=True,
+        enabled=runtime_config.enabled(),
         items=[
             _item(spec, rows.get(spec.key))
             for spec in runtime_config.WHITELIST.values()
@@ -150,16 +150,18 @@ def write_runtime_setting(
 
     值**加密落库**；列表接口只给 `has_value`，不返回明文。
     改完立即生效——读取层按租户失效缓存，不必重启。
+
+    白名单与取值校验在服务层做（那里会为被拒的写入留审计）。
     """
     require_enabled()
-    spec = runtime_config.require_allowed(key)
-    RuntimeSettingService(db).upsert(
+    service = RuntimeSettingService(db)
+    service.upsert(
         key=key,
         value=payload.value,
         actor=principal_actor(principal),
     )
-    row = RuntimeSettingService(db).get_row(key)
-    return _item(spec, row)
+    spec = runtime_config.require_allowed(key)
+    return _item(spec, service.get_row(key))
 
 
 @router.delete(
@@ -174,6 +176,5 @@ def delete_runtime_setting(
 ):
     """删除一个租户级覆盖，回到环境变量 / 默认值。不存在也算成功（幂等）。"""
     require_enabled()
-    runtime_config.require_allowed(key)
     RuntimeSettingService(db).delete(key=key, actor=principal_actor(principal))
     return None

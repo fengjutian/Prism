@@ -14,6 +14,7 @@
  */
 import {spawn, spawnSync} from "node:child_process";
 import {existsSync} from "node:fs";
+import {setTimeout as delay} from "node:timers/promises";
 import path from "node:path";
 import process from "node:process";
 import {fileURLToPath} from "node:url";
@@ -35,6 +36,10 @@ function start(command, args, options) {
   });
   children.add(child);
   child.once("exit", () => children.delete(child));
+  child.once("error", (error) => {
+    console.error(`[desktop] Could not launch ${command}: ${error.message}`);
+    shutdown(1);
+  });
   return child;
 }
 
@@ -74,36 +79,65 @@ const backendArgs = isWindows
 const backendPort = process.env.OAOS_DESKTOP_BACKEND_PORT?.trim() || "8011";
 backendArgs.push("--backend-port", backendPort);
 
-console.log("[desktop] starting Agent Core…");
-const backend = start(backendCommand, backendArgs, {
-  cwd: root,
-  env: process.env,
-});
+const healthUrl = `http://127.0.0.1:${backendPort}/health`;
+async function backendReady() {
+  try {
+    const response = await fetch(healthUrl, {signal: AbortSignal.timeout(1000)});
+    return response.ok && (await response.json()).status === "ok";
+  } catch {
+    return false;
+  }
+}
 
 const viteBin = path.join(frontend, "node_modules", "vite", "bin", "vite.js");
 if (!existsSync(viteBin)) {
   console.error("[desktop] Vite is not installed. Run `npm ci` in frontend first.");
-  shutdown(1);
   process.exit(1);
 }
 
-console.log("[desktop] starting Vite dev server on http://localhost:5174 …");
-const viteEnv = {...process.env};
-const apiBase = process.env.OAOS_DESKTOP_API_BASE?.trim()
-  || `http://127.0.0.1:${backendPort}/api/v1`;
-viteEnv.VITE_API_BASE_URL = apiBase;
-const vite = start(process.execPath, [viteBin, "--port", "5174", "--strictPort"], {
-  cwd: frontend,
-  env: viteEnv,
-});
+let ready = false;
+if (await backendReady()) {
+  ready = true;
+  console.log(`[desktop] Reusing Agent Core at ${healthUrl}.`);
+} else {
+  if (shuttingDown) process.exit(0);
+  console.log("[desktop] starting Agent Core…");
+  const backend = start(backendCommand, backendArgs, {
+    cwd: root,
+    env: process.env,
+  });
 
-vite.once("exit", (code) => {
-  if (shuttingDown) return;
-  console.log(`[desktop] Vite exited (${code ?? 0}); stopping Agent Core.`);
-  shutdown(code ?? 0);
-});
+  backend.once("exit", (code) => {
+    if (shuttingDown) return;
+    console.error(`[desktop] Agent Core exited (${code ?? "unknown"}). See the backend output above.`);
+    if (!ready) shutdown(1);
+  });
+  const deadline = Date.now() + 180_000;
+  while (!shuttingDown && !(await backendReady())) {
+    if (Date.now() >= deadline) {
+      console.error(`[desktop] Agent Core did not become ready at ${healthUrl} within 180 seconds.`);
+      shutdown(1);
+      break;
+    }
+    await delay(250);
+  }
+  ready = !shuttingDown;
+}
 
-backend.once("exit", (code) => {
-  if (shuttingDown) return;
-  console.warn(`[desktop] Agent Core exited (${code ?? 0}); the client will show as offline.`);
-});
+if (shuttingDown) await delay(350);
+else {
+  console.log("[desktop] starting Vite dev server on http://localhost:5174 …");
+  const viteEnv = {...process.env};
+  viteEnv.VITE_API_BASE_URL = process.env.OAOS_DESKTOP_API_BASE?.trim()
+    || `http://127.0.0.1:${backendPort}/api/v1`;
+  const vite = start(process.execPath, [viteBin, "--port", "5174", "--strictPort"], {
+    cwd: frontend,
+    env: viteEnv,
+  });
+
+  vite.once("exit", (code) => {
+    if (shuttingDown) return;
+    console.log(`[desktop] Vite exited (${code ?? 0}); stopping Agent Core.`);
+    shutdown(code ?? 0);
+  });
+}

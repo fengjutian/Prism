@@ -124,8 +124,8 @@ class RuntimeSettingService:
         白名单外的键、类型不对、越界的值一律 422，并且**留一条 deny 审计**——
         「谁试图把凭据写进这条路」本身就是需要留痕的事。
         """
+        spec = self._require_allowed_audited(key, actor)
         try:
-            spec = runtime_config.require_allowed(key)
             typed = runtime_config.coerce(spec, value)
         except AppError as exc:
             self._audit(
@@ -134,7 +134,7 @@ class RuntimeSettingService:
                 key=key,
                 decision="deny",
                 reason=exc.message,
-                detail={"key": key[:120], "value_type": None},
+                detail={"key": key[:120], "value_type": spec.value_type},
             )
             raise
 
@@ -177,7 +177,7 @@ class RuntimeSettingService:
 
     def delete(self, *, key: str, actor: str) -> None:
         """删除一个租户级覆盖（回到环境变量 / 默认值）。不存在也算成功（幂等）。"""
-        runtime_config.require_allowed(key)
+        self._require_allowed_audited(key, actor, action=ACTION_DELETE)
         tenant_id = current_tenant()
         self._audit(
             ACTION_DELETE,
@@ -194,6 +194,27 @@ class RuntimeSettingService:
         runtime_config.invalidate_tenant(tenant_id)
 
     # -- 内部 -------------------------------------------------------------
+
+    def _require_allowed_audited(
+        self,
+        key: str,
+        actor: str,
+        *,
+        action: str = ACTION_UPDATE,
+    ) -> runtime_config.SettingSpec:
+        """白名单校验；被拒时留一条 deny 审计再抛 422。"""
+        try:
+            return runtime_config.require_allowed(key)
+        except AppError as exc:
+            self._audit(
+                action,
+                actor=actor,
+                key=key,
+                decision="deny",
+                reason=exc.message,
+                detail={"key": key[:120], "value_type": None},
+            )
+            raise
 
     def _audit(
         self,
