@@ -174,7 +174,8 @@ ORM 层统一施加租户过滤（`backend/app/db/tenancy.py:24`）；服务层*
 - **换 `SECRETS_KEY` 会让已有密文解不开**——与 Secret 一样，密钥即数据。
 - **不参与备份导出**。备份 payload 里不含运行时配置的密文。
 
-## 5. 接线（需要集成方做的几件事）
+## 5. 接线（已完成）
+
 ### 5.1 注册路由（已完成）
 
 `backend/app/main.py` 已注册（import 段 + `include_router`）：
@@ -198,6 +199,9 @@ app.include_router(runtime_settings_router)
 上下文预算 / token 预算 / 记忆注入 / 摘要触发与保留条数（`agent_runtime`）、
 工具轮次（`agent_harness`）、输出 token 上界（`quota`）、`knowledge_top_k`、
 `skill_max_chars`、`tool_result_offload_chars` 与模型调用超时（`gateway`）。
+
+其余仍在读 `settings.<键>` 的代码不必逐个改：`app.core.config.settings` 是**租户感知代理**，
+开关打开后白名单键统一走读取层（读失败时回退到默认值，不让请求 500）。
 
 仍未覆盖的两类，刻意保留：`agent_system_prompt_max_chars` 只在 DTO 校验时读
 （校验发生在请求外，拿不到稳定的租户上下文）；`cron_tick_seconds` 是进程级后台循环，
