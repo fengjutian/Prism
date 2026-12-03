@@ -102,12 +102,14 @@ export function AgentsPage() {
         <AgentAvatar agent={agent} size={38} shape="square"
           className="agent-identity-avatar"/>
         <div className="agent-identity-text">
-          <Typography.Text strong>{value}</Typography.Text>
-          {agent.description&&<Typography.Text type="secondary">{agent.description}</Typography.Text>}
+          <Typography.Text strong ellipsis={{tooltip:value}}>{value}</Typography.Text>
+          {agent.description&&<Typography.Text type="secondary" ellipsis={{tooltip:agent.description}}>
+            {agent.description}
+          </Typography.Text>}
         </div>
       </div>},
     {title:t("模型"),dataIndex:"model",key:"model",width:180,
-      render:(value:string)=><Typography.Text code>{value}</Typography.Text>},
+      render:(value:string)=><Typography.Text code ellipsis={{tooltip:value}}>{value}</Typography.Text>},
     {title:t("技能"),dataIndex:"skill_names",key:"skill_names",width:200,
       render:(names:string[])=>names.length
         ? <Space size={4} wrap>{names.map((name)=><Tag key={name}>{name}</Tag>)}</Space>
