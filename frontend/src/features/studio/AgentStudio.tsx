@@ -183,8 +183,10 @@ export function AgentStudio() {
     return ()=>{ stale=true; };
   },[]);
 
+  // 工具清单按需加载：身份/提示词是最高频入口，进页面就把工具与运行一起拉
+  // 会制造一串并发请求（本机 SQLite 下尤其没必要）。
   useEffect(()=>{
-    if(!selected) return;
+    if(section!=="tools"||!selected) return;
     let stale=false;
     setToolsLoading(true);
     api.agentTools(selected.id)
@@ -192,10 +194,11 @@ export function AgentStudio() {
       .catch((error)=>{ if(!stale) handleError(error); })
       .finally(()=>{ if(!stale) setToolsLoading(false); });
     return ()=>{ stale=true; };
-  },[selected?.id,toolsTick,handleError]);
+  },[section,selected?.id,toolsTick,handleError]);
 
+  // 运行记录同理：切到「最近运行」页签才查。
   useEffect(()=>{
-    if(!selected) { setRuns([]); return; }
+    if(previewTab!=="runs"||!selected) { setRuns([]); return; }
     let stale=false;
     setRunsLoading(true);
     api.runs(selected.id,8)
@@ -203,7 +206,7 @@ export function AgentStudio() {
       .catch((error)=>{ if(!stale) handleError(error); })
       .finally(()=>{ if(!stale) setRunsLoading(false); });
     return ()=>{ stale=true; };
-  },[selected?.id,runsTick,handleError]);
+  },[previewTab,selected?.id,runsTick,handleError]);
 
   const refreshReleases=useCallback(async(agentId:string)=>{
     const [versionList,releaseList]=await Promise.all([

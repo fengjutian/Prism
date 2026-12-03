@@ -112,7 +112,14 @@ class PasswordAuthService:
         if user is None or not user.password_hash:
             return None
         session.last_used_at = now
-        self._db.flush()
+        # 认证阶段就把这次「最后使用时间」提交掉，而不是只 flush。
+        #
+        # SQLite 下 flush 会把写锁一直握到请求结束：工作区一进页面就并发发几个
+        # 请求（技能 / 凭据 / 模型 / 工具 / 运行），每个请求都在认证时升级成写
+        # 事务，后到的会撞上 `database is locked`。ApiKeyService.authenticate
+        # 早就用 commit 释放了锁，这里与它保持一致——认证时还没有别的待写数据，
+        # 提前提交不会破坏调用方的业务事务。
+        self._db.commit()
         return user, session
 
     def revoke(self, raw: str) -> bool:
