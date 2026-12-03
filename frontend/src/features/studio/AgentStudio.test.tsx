@@ -7,6 +7,7 @@ import {useWorkspace} from "../../stores/workspace";
 import {api} from "../../api";
 import type {Agent} from "../../types";
 import {AgentStudio,draftDiff,draftFromAgent} from "./AgentStudio";
+import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 
 const agent:Agent={
   id:"agent-1",
@@ -87,7 +88,7 @@ describe("Studio 草稿",()=>{
       name:"",
       description:"",
       model:"",
-      system_prompt:"You are a helpful assistant.",
+      system_prompt:DEFAULT_SYSTEM_PROMPT,
       skill_names:[],
       secret_names:[],
       welcome_message:"",
