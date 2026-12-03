@@ -60,7 +60,8 @@
   读回来时走 `materialize` 拿宿主机真实路径再 `json.load`，同样不先攒 bytes。
 - **保留策略**（`backend/app/services/backup_store.py:150`）：按时间戳保留最近
   N 份（N = `BACKUP_RETENTION`），旧的删掉。`N <= 0` 表示**不淘汰**——
-  「不限份数」比「删光」安全。
+  「不限份数」比「删光」安全。手动与自动两种触发**一视同仁**：它们落在同一个
+  `backups/<租户>/` 前缀下，混用两套淘汰规则只会让人猜不到哪个文件会被删。
 
 ### 3.2 调度：`backup_scheduler` 层
 
