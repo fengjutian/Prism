@@ -36,6 +36,7 @@ const GuardrailsPage=lazy(()=>import("./pages/WorkspacePages").then((module)=>({
 const ApiKeysPage=lazy(()=>import("./pages/ApiKeysPage").then((module)=>({default:module.ApiKeysPage})));
 const AdminPage=lazy(()=>import("./pages/AdminPage").then((module)=>({default:module.AdminPage})));
 const SettingsPage=lazy(()=>import("./pages/SettingsPage").then((module)=>({default:module.SettingsPage})));
+const ProfilePage=lazy(()=>import("./pages/ProfilePage").then((module)=>({default:module.ProfilePage})));
 const OidcCallbackPage=lazy(()=>import("./pages/OidcCallbackPage").then((module)=>({default:module.OidcCallbackPage})));
 const InvitePage=lazy(()=>import("./pages/InvitePage").then((module)=>({default:module.InvitePage})));
 const OAuthCallbackPage=lazy(()=>import("./pages/OAuthCallbackPage").then((module)=>({default:module.OAuthCallbackPage})));
@@ -134,6 +135,7 @@ function AppRoutes() {
           <Route path="keys" element={<ApiKeysPage/>}/>
           <Route path="admin" element={<AdminPage/>}/>
           <Route path="settings" element={<SettingsPage/>}/>
+          <Route path="profile" element={<ProfilePage/>}/>
           <Route path="tools" element={<ToolsPage/>}/>
           <Route path="runs" element={<RunsPage/>}/>
           <Route path="cron" element={<CronPage/>}/>
@@ -164,13 +166,15 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return <div className="app-frame">
-    <TitleBar/>
-    <div className="app-content">
-      <BrowserRouter>
+  // Router is hoisted: the title bar lives outside .app-content, so the account
+  // menu can navigate to /profile instead of doing a full page reload.
+  return <BrowserRouter>
+    <div className="app-frame">
+      <TitleBar/>
+      <div className="app-content">
         <AppRoutes/>
         <CommandPalette/>
-      </BrowserRouter>
+      </div>
     </div>
-  </div>;
+  </BrowserRouter>;
 }

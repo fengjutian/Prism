@@ -1,0 +1,240 @@
+/* 个人资料页：头像 + 基本资料 + 账号事实。
+   页面外框（padding / 栅格间距）继承 .workspace-page，这里只管本页的块。 */
+
+.profile-page {
+  gap: 16px;
+  max-width: 1080px;
+}
+
+/* ---------------- 头部：大头像 + 名字 + 身份标签 ---------------- */
+
+.profile-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.profile-hero-avatar {
+  position: relative;
+  flex: none;
+}
+
+.profile-hero-avatar .ui-avatar {
+  box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(22, 52, 43, .08);
+}
+
+.profile-avatar-edit {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  transition: color .15s, border-color .15s;
+}
+
+.profile-avatar-edit:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.profile-avatar-edit:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.profile-hero-meta {
+  min-width: 0;
+}
+
+.profile-hero-meta h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.profile-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.profile-tag.is-role {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.profile-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ---------------- 两张卡片 ---------------- */
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.profile-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.profile-card-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.profile-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.profile-card-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.profile-card-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.profile-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 头像一览：方块预览 + 说明 */
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--subtle);
+}
+
+.profile-avatar-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.profile-avatar-copy b {
+  font-size: 13px;
+  font-weight: 620;
+}
+
+/* 只读的账号事实 */
+.profile-facts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-facts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.profile-facts li:last-child {
+  border-bottom: 0;
+}
+
+.profile-facts span {
+  color: var(--muted);
+}
+
+.profile-facts b,
+.profile-facts code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.profile-facts code {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.profile-loading {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+}
+
+@media (max-width: 900px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .profile-hero-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
