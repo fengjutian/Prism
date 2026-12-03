@@ -229,6 +229,8 @@ def update_agent(
     before_persona = item.persona_code
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
+    if item.local_directory_access in {"read", "edit"}:
+        item.directory_guard_enabled = True
     db.flush()
     # 保存**之后**存一版：这样最后一版就是当前状态，回滚目标就是"第 N 版"。
     # 真的没改就不存——否则一次误触的重复保存会在历史里留下一条噪声版本。

@@ -948,7 +948,8 @@ export function AgentStudio() {
           </Field>
           <Field label={t("目录隔离")}
             extra={<small className="muted">{t("开启后，未接入目录隔离的工具会被拦截。此开关只限制作业权限。")}</small>}>
-            <Switch checked={draft.directory_guard_enabled} disabled={!canWrite}
+            <Switch checked={draft.directory_guard_enabled||draft.local_directory_access!=="deny"}
+              disabled={!canWrite||draft.local_directory_access!=="deny"}
               aria-label={t("目录隔离")}
               onChange={(checked)=>updateDraft({directory_guard_enabled:checked})}/>
           </Field>

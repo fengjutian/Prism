@@ -256,19 +256,68 @@ fn stop_embedded_backend(app: &tauri::AppHandle) {
     }
 }
 
-#[tauri::command]
-fn get_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+fn prepare_default_directory(path: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(path)?;
+    let metadata = std::fs::symlink_metadata(path)?;
+    if !metadata.file_type().is_dir() {
+        return Err(std::io::Error::other("Default local path is not a regular directory"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            return Err(std::io::Error::other("Default local directory is redirected"));
+        }
+    }
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let probe = path.join(format!(".prism-write-check-{}-{timestamp}", std::process::id()));
+    let file = std::fs::OpenOptions::new().write(true).create_new(true).open(&probe)?;
+    drop(file);
+    std::fs::remove_file(probe)
+}
+
+fn local_directory(app: &tauri::AppHandle) -> Result<String, String> {
     let file = app
         .path()
         .app_config_dir()
         .map_err(|error| error.to_string())?
         .join("local-directory.txt");
-    match std::fs::read_to_string(file) {
-        Ok(path) if !path.is_empty() => Ok(Some(path)),
-        Ok(_) => Ok(None),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+    match std::fs::read_to_string(&file) {
+        Ok(path) if !path.is_empty() => return Ok(path),
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
     }
+    let home = || app.path().home_dir().map(|path| path.join(".prism")).map_err(|error| error.to_string());
+    #[cfg(windows)]
+    let default = {
+        let preferred = std::path::PathBuf::from(r"C:\.prism");
+        if prepare_default_directory(&preferred).is_ok() { preferred } else {
+            let fallback = home()?;
+            prepare_default_directory(&fallback).map_err(|error| error.to_string())?;
+            fallback
+        }
+    };
+    #[cfg(not(windows))]
+    let default = {
+        let path = home()?;
+        prepare_default_directory(&path).map_err(|error| error.to_string())?;
+        path
+    };
+    let path = default.into_os_string().into_string().map_err(|_| "Invalid folder path")?;
+    if let Some(config) = file.parent() {
+        std::fs::create_dir_all(config).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(file, &path).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+#[tauri::command]
+fn get_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    local_directory(&app).map(Some)
 }
 
 #[tauri::command]
@@ -322,6 +371,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|_app| {
+            if let Err(error) = local_directory(_app.handle()) {
+                eprintln!("failed to initialize the Prism local folder: {error}");
+            }
             #[cfg(not(debug_assertions))]
             if let Err(error) = start_embedded_backend(_app.handle()) {
                 eprintln!("failed to start embedded Agent Core: {error}");
