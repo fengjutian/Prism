@@ -67,7 +67,7 @@ def list_commands(
     response_model=SlashExecuteResult,
     responses=_ERRORS,
 )
-def execute_command(
+async def execute_command(
     payload: SlashExecuteRequest,
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),

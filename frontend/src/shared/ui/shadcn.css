@@ -1,3 +1,6 @@
+[data-slot="collapsible-content"][hidden],
+.shadcn-input[hidden] { display: none; }
+
 .shadcn-button:focus-visible,
 .shadcn-input:focus-visible,
 .shadcn-textarea:focus-visible,

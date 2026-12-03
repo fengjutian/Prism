@@ -1,10 +1,11 @@
 import { Menu, X } from 'lucide-react';
+import { Button } from './ui/button';
 import { useState } from 'react';
 
 export function MobileMenu() {
   const [open, setOpen] = useState(false);
   return <div className="mobile-menu">
-    <button className="menu-toggle" type="button" aria-label="打开导航" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
+    <Button className="menu-toggle" type="button" aria-label="打开导航" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button>
     {open && <div className="mobile-links">
       <a href="#capabilities" onClick={() => setOpen(false)}>能力</a>
       <a href="#architecture" onClick={() => setOpen(false)}>架构</a>

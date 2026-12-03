@@ -1,4 +1,5 @@
 import { Check, Copy } from 'lucide-react';
+import { Button } from './ui/button';
 import { useState } from 'react';
 
 export function CopyCommand() {
@@ -15,9 +16,9 @@ export function CopyCommand() {
     <div className="command-bar">
       <span className="prompt">$</span>
       <code>{command}</code>
-      <button type="button" onClick={copy} aria-label={copied ? '已复制' : '复制命令'}>
+      <Button type="button" onClick={copy} aria-label={copied ? '已复制' : '复制命令'}>
         {copied ? <Check size={18} /> : <Copy size={18} />}
-      </button>
+      </Button>
     </div>
   );
 }

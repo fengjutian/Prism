@@ -127,7 +127,7 @@ def schema_version_of(payload: Mapping[str, Any]) -> int | None:
 def parse_capabilities(payload: Any, *, strict: bool = True) -> ModelCapabilities | None:
     """读一份能力配置。
 
-    **两种行为都要有测试钉住**（能力模型是 `extra="forbid"`，遇���未知字段
+    **两种行为都要有测试钉住**（能力模型是 `extra="forbid"`，遇到未知字段
     整条记录就读不出来——这是有意的，但读路径需要容错）：
 
     - `strict=True`：**照实读**。未知字段、非法类型一律报错

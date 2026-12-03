@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from './ui/button';
 import { Bot, BrainCircuit, CalendarClock, Database, Network, ShieldCheck } from 'lucide-react';
 
 const features = [
@@ -17,7 +18,7 @@ export function FeatureTabs() {
       <div className="feature-tabs" role="tablist" aria-label="产品能力">
         {features.map((item) => {
           const Icon = item.icon;
-          return <button key={item.id} role="tab" aria-selected={active === item.id} onClick={() => setActive(item.id)}><Icon size={18} />{item.label}</button>;
+          return <Button key={item.id} role="tab" aria-selected={active === item.id} onClick={() => setActive(item.id)}><Icon size={18} />{item.label}</Button>;
         })}
       </div>
       <div className="feature-stage" role="tabpanel">
