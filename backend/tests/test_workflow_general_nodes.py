@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from app.core.config import settings
-from app.workflows import graph
+from app.workflows import dsl, graph
 from app.workflows.dsl import WorkflowSpecError, load
 from app.workflows.http_node import HttpPolicyError, fetch_http
 
@@ -51,6 +51,10 @@ def test_new_node_kinds_are_validated():
         }],
     })
     load({"nodes": [{"id": "a", "kind": "subflow", "workflow": "child"}]})
+    assert "form" in dsl.to_mermaid(load({
+        "nodes": [{"id": "a", "kind": "form", "ask": "x",
+                   "fields": [{"name": "x"}]}],
+    }))
 
     with pytest.raises(WorkflowSpecError):
         load({"nodes": [{"id": "a", "kind": "http", "url": "ftp://example.com"}]})

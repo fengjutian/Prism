@@ -793,6 +793,11 @@ def to_mermaid(spec: WorkflowSpec) -> str:
         "branch": ('{"', '"}'),
         "loop": ('[["', '"]]'),
         "approval": ('(["', '"])'),
+        "script": ('[["', '"]]'),
+        "http": ('["', '"]'),
+        "form": ('(["', '"])'),
+        "delay": ('["', '"]'),
+        "subflow": ('[["', '"]]'),
         "noop": ('("', '")'),
     }
     for node in spec.nodes:

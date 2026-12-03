@@ -68,6 +68,15 @@ class Agent(TenantScoped):
     avatar_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # MBTI 人设代码（V1.2 补齐）：创建 Agent 时人设被**烘进 system_prompt**，
+    # 运行中就改不了了。这里存「当前人设代码」，运行时按它叠加渲染——
+    # **不改写 system_prompt 本身**（那是用户手写的提示词，人设是叠加层）。
+    # 为空 = 无人设（绝大多数 Agent），此时运行时行为与从前逐字节一致。
+    persona_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # 该 Agent 绑定的工具名列表（工具目录 catalog 应用后的结果）。
+    # 与 skill_names 同构：按名称引用、缺失即跳过，**刻意不用外键**，
+    # 避免删工具就把老 Agent 卡死。与 skill_names 一样不进版本快照。
+    tool_names: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(
@@ -314,6 +323,10 @@ class KnowledgeBase(TenantScoped):
     # 同 Agent：资源级授权用的归属人与标签。
     owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    # 系统库标记：产物内容索引用的那个「每租户一个」的知识库不能出现在
+    # 用户的知识库列表里（它装的是产物，不是用户上传的文档）。
+    # 标了 is_system 的库在列表接口里被过滤掉，但检索照常走。
+    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -838,6 +851,9 @@ class User(TenantScoped):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # 平台超管标记：密码登录的引导管理员需要它才能进跨租户控制台。
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 邮箱（可空）。目前只用于**邀请**：管理员邀请时填邮箱，
+    # 被邀人接受邀请后按邮箱对上号。没有邮箱的用户不能被邀请流程匹配到。
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -1462,3 +1478,248 @@ class GuardrailEvent(TenantScoped):
     content_chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+
+
+# ---------------------------------------------------------------------------
+# 以下是「半成品缺口补齐」批次新增的表（见 docs/features/gap-closing-plan.md §7.1）。
+# 集中放在这里、并且**只由一处落迁移**：迁移链是线性单链，
+# 多个分支各写一个迁移必然分叉（见 gap-closing-plan.md §0 的「关键前置」）。
+# ---------------------------------------------------------------------------
+
+
+class ConversationVersion(TenantScoped):
+    """会话在某一时刻的完整消息快照。
+
+    消息表本身没有版本维度，所以「回到第 N 轮时的会话长什么样」无处可查。
+    这里存全量快照（`snapshot` 是 JSON 数组），配合 `version` 单调递增，
+    就能回答「这个会话在某刻有哪些消息」。
+
+    **恢复不覆写原消息表**——覆写会破坏「历史即真相」与审计哈希链；
+    恢复的实现是拿快照复制出一个**新会话**（复用 conversation_fork 的复制路径）。
+
+    `summary` / `summary_message_count` 一起存：会话的摘要状态与消息列表
+    必须一致，否则会出现「分支凭空多出它没有的对话」。
+    """
+
+    __tablename__ = "conversation_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "conversation_id", "version", name="uq_conversation_versions_conversation_version"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    # 快照：[{"role": str, "content": str, "created_at": str}]，按 (created_at, id) 排序。
+    snapshot: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    message_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # 摘要状态：与消息列表同版本，不一致会导致恢复出来的会话「多出对话」。
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_message_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # auto（每轮响应后自动）/ manual（用户手动存档）/ fork（分叉时留的）
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="auto", server_default="auto")
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+
+
+class MembershipInvitation(TenantScoped):
+    """加入租户的邀请。
+
+    现状 `POST /memberships` 要求管理员**事先知道对方的 IdP subject**
+    （如 `oidc:github|12345`）——但对方还没登录过，管理员根本不知道那个 sub。
+    邀请把这一步变成「先发一次性令牌，接受时再绑定身份」。
+
+    `token_hash` 只存 SHA-256（与 `ApiKey.key_hash`、`PasswordSession.token_hash` 一致），
+    明文**只在创建时返回一次**。
+    """
+
+    __tablename__ = "membership_invitations"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "token_hash", name="uq_membership_invitations_tenant_token"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 被邀人标识。**不存 subject**——对方还没登录，sub 未知。
+    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    # oidc / local / ldap：接受时用哪条路径拿身份
+    provider: Mapped[str] = mapped_column(String(20), nullable=False, default="oidc", server_default="oidc")
+    # 接受后授予的租户内角色
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="viewer", server_default="viewer")
+    invited_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class UserIdentity(TenantScoped):
+    """外部身份绑定。
+
+    `User.subject` 是**单值**（租户内唯一），一个人只能有一个身份字符串。
+    一个人同时有 OIDC 与 LDAP 账号（或两个 IdP 的账号）时，
+    需要一张映射表把「(provider, external_id)」指到同一个 `User`。
+    """
+
+    __tablename__ = "user_identities"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "provider", "external_id", name="uq_user_identities_tenant_provider_subject"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # oidc / ldap
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    # IdP 侧的用户标识（OIDC 的 sub / LDAP 的 DN）
+    external_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OidcProvider(TenantScoped):
+    """一个可登录的 OIDC 身份源。
+
+    `core/config.py` 的 `oidc_issuer` 只能配**一个** issuer，
+    与「一个 issuer 一套 client」的授权码模式冲突，所以落表。
+    `client_secret` 用 AES-256-GCM 加密（复用 `services/secrets.py` 的基建），
+    **列表接口不返回明文**。
+    """
+
+    __tablename__ = "oidc_providers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    issuer: Mapped[str] = mapped_column(String(300), nullable=False)
+    client_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    # 加密后的 client_secret（AES-256-GCM，密文含 nonce）
+    client_secret: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    redirect_uri: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class ModelDownloadJob(TenantScoped):
+    """本地模型下载任务（Ollama / ONNX 通用）。
+
+    照 `IndexJob` 的形状：**任务持久化在库里**，进程重启后没做完的还在，
+    下一次轮询接着做。Octop 的同类实现是内存态（进程重启任务全丢），
+    那是这里刻意不照抄的地方。
+
+    `kind` 区分 ollama / onnx —— 两种下载的协议不同，但任务状态机一样。
+    """
+
+    __tablename__ = "model_download_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="ollama", server_default="ollama")
+    model_name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    # pending / running / succeeded / failed
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="pending", server_default="pending", index=True
+    )
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # 0..100；拉取进度回写要节流（SQLite 写锁竞争）
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RuntimeSetting(TenantScoped):
+    """租户级运行时配置（界面可改，不必重启即生效）。
+
+    与 `core/config.py` 的 `Settings` 分层：
+    `Settings`（环境变量，运维的底线）→ 这里的租户级覆盖 → 读取优先级
+    **租户级 > 环境变量 > 默认值**，即环境变量永远能覆盖界面值。
+
+    `value` 是**加密**的（复用 `services/secrets.py` 的 AES-256-GCM）——
+    运行时配置里会有 API Key 这类凭据。列表接口只返回 `has_value` 布尔。
+    """
+
+    __tablename__ = "runtime_settings"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "key", name="uq_runtime_settings_tenant_key"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    key: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    # 加密后的值（AES-256-GCM，密文含 nonce）
+    value: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # str / int / float / bool —— 决定解密后怎么转型
+    value_type: Mapped[str] = mapped_column(String(16), nullable=False, default="str", server_default="str")
+    updated_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ToolCatalog(TenantScoped):
+    """工具目录：按场景把工具名打包。
+
+    目录只是**工具名的有序集合 + 一句描述**，不引入执行语义、不改治理链——
+    执行时仍然是「Agent 绑了哪些工具 → 工具网关校验 → 审计 → 执行」这条路。
+    """
+
+    __tablename__ = "tool_catalogs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # 内置出厂目录随代码发布（agent_templates 的做法）；自定义目录由租户建。
+    is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ToolCatalogItem(TenantScoped):
+    """目录里的一项：一个工具名 + 顺序。"""
+
+    __tablename__ = "tool_catalog_items"
+    __table_args__ = (
+        UniqueConstraint("catalog_id", "tool_name", name="uq_tool_catalog_items_catalog_tool"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    catalog_id: Mapped[str] = mapped_column(
+        ForeignKey("tool_catalogs.id", ondelete="CASCADE"), index=True
+    )
+    tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class BackupRun(TenantScoped):
+    """一次备份的执行记录。
+
+    备份失败要**可见**：不能只写一行日志。状态机照 `IndexJob` 的形状，
+    失败时 `error` 里放原因，审计里也有一次 `backup.failed`。
+    """
+
+    __tablename__ = "backup_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # manual（界面手动导出）/ scheduled（自动调度）
+    trigger: Mapped[str] = mapped_column(String(16), nullable=False, default="manual", server_default="manual")
+    # pending / running / succeeded / failed
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="pending", server_default="pending", index=True
+    )
+    # 落到 StorageBackend 的对象 key（成功后可据此取回）
+    storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
