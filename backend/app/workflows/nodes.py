@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -53,6 +54,32 @@ class ApprovalSuspend(Exception):
         self.ask = ask
 
 
+class FormSuspend(Exception):
+    """表单节点：挂起运行，等人工提交 JSON。"""
+
+    def __init__(self, *, ask: str, fields: list[dict[str, Any]]) -> None:
+        super().__init__(ask)
+        self.ask = ask
+        self.fields = fields
+
+
+class DelaySuspend(Exception):
+    """延时节点：记录 resume_at，定时器到点后续跑。"""
+
+    def __init__(self, *, resume_at: datetime) -> None:
+        super().__init__(resume_at.isoformat())
+        self.resume_at = resume_at
+
+
+class SubflowSuspend(Exception):
+    """子流程节点：父执行挂起，等子执行跑完再合并输出。"""
+
+    def __init__(self, *, workflow: str, payload_input: dict[str, Any]) -> None:
+        super().__init__(workflow)
+        self.workflow = workflow
+        self.input = payload_input
+
+
 @dataclass(frozen=True)
 class NodeResult:
     output: dict[str, Any]
@@ -81,7 +108,75 @@ class NodeExecutor:
             return await self._run_script(node, scope)
         if node.kind == "loop":
             return await self._run_loop(node, scope)
+        if node.kind == "http":
+            return await self._run_http(node, scope)
+        if node.kind == "form":
+            raise FormSuspend(
+                ask=str(dsl.resolve(node.get("ask"), scope)),
+                fields=list(node.get("fields") or []),
+            )
+        if node.kind == "delay":
+            raise DelaySuspend(resume_at=self._delay_resume_at(node, scope))
+        if node.kind == "subflow":
+            payload_input = dsl.resolve(node.get("input") or {}, scope)
+            if not isinstance(payload_input, dict):
+                raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 input 必须是对象")
+            raise SubflowSuspend(
+                workflow=str(node.get("workflow") or ""),
+                payload_input=payload_input,
+            )
         return NodeResult(output=dsl.resolve(node.get("input") or {}, scope))
+
+    def _delay_resume_at(self, node: dsl.Node, scope: dict[str, Any]) -> datetime:
+        now = datetime.now(UTC)
+        if node.get("seconds") is not None:
+            seconds = int(node.get("seconds") or 0)
+            limit = max(0, settings.workflow_delay_max_seconds)
+            if seconds > limit:
+                raise NodeFailure(
+                    "delay_too_long", f"节点 {node.id} 的延时超过上限 {limit} 秒"
+                )
+            return now + timedelta(seconds=seconds)
+        raw = dsl.resolve(node.get("until"), scope)
+        try:
+            parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise NodeFailure(
+                "delay_time_invalid", f"节点 {node.id} 的 until 不是合法 ISO 时间"
+            ) from exc
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        return max(now, parsed.astimezone(UTC))
+
+    async def _run_http(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
+        """HTTP 节点：URL / headers / body 都过一遍模板，然后交给 SSRF 防护层。"""
+        from app.workflows.http_node import HttpPolicyError, fetch_http
+
+        method = str(node.get("method") or "GET").upper()
+        url = dsl.resolve(node.get("url"), scope)
+        if not isinstance(url, str) or not url.strip():
+            raise NodeFailure("http_url_invalid", f"节点 {node.id} 的 url 解析后为空")
+        headers = dsl.resolve(node.get("headers") or {}, scope)
+        if not isinstance(headers, dict):
+            raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 headers 必须是对象")
+        body = dsl.resolve(node.get("body"), scope) if node.get("body") is not None else None
+        timeout = float(
+            node.get("timeout_seconds") or settings.workflow_http_timeout_seconds
+        )
+        max_bytes = int(node.get("max_response_bytes") or 0)
+        try:
+            return NodeResult(
+                output=await fetch_http(
+                    url=url,
+                    method=method,
+                    headers={str(key): str(value) for key, value in headers.items()},
+                    body=body,
+                    timeout_seconds=timeout,
+                    max_response_bytes=max_bytes,
+                )
+            )
+        except HttpPolicyError as exc:
+            raise NodeFailure(exc.code, exc.message) from exc
 
     # ------------------------------------------------------------------
     # agent

@@ -76,6 +76,7 @@ from app.services.run_stream import get_run_hub
 from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.tenants import bootstrap_default_tenant
 from app.services.tooling.tool_offload import ensure_artifact_read_tool
+from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,11 @@ async def lifespan(app: FastAPI):
     if settings.semantic_cache_sweep_enabled:
         cache_task = asyncio.create_task(semantic_cache_sweep_loop())
 
+    # 工作流 delay / 子流程唤醒：有挂起执行时才会写库。
+    workflow_task: asyncio.Task | None = None
+    if settings.workflow_delay_sweep_enabled:
+        workflow_task = asyncio.create_task(workflow_maintenance_loop())
+
     yield
 
     if scheduler_task is not None:
@@ -200,6 +206,11 @@ async def lifespan(app: FastAPI):
         cache_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await cache_task
+
+    if workflow_task is not None:
+        workflow_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await workflow_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()

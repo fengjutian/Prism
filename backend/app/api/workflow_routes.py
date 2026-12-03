@@ -36,6 +36,7 @@ from app.schemas.dto import (
     WorkflowDiagramRead,
     WorkflowExecutionDetailRead,
     WorkflowExecutionRead,
+    WorkflowFormCreate,
     WorkflowRunCreate,
     WorkflowSpecValidateRead,
     WorkflowSpecValidateRequest,
@@ -405,6 +406,9 @@ def _detail(db: Session, item: WorkflowExecution) -> WorkflowExecutionDetailRead
         finished_at=item.finished_at,
         node_outputs=item.node_outputs or None,
         approval=payload.get("approval"),
+        form=payload.get("form"),
+        delay=payload.get("delay"),
+        subflow=payload.get("subflow"),
         input=payload.get("input"),
     )
 
@@ -522,4 +526,40 @@ def approve_execution_node(
         detail={"status": result["status"], "node": result.get("node")},
     )
     db.commit()
+    return _detail(db, item)
+
+
+@router.post(
+    "/workflow-executions/{execution_id}/form",
+    response_model=WorkflowExecutionDetailRead,
+    responses=_ERRORS,
+    summary="提交 form 节点的表单并续跑",
+)
+def submit_execution_form(
+    execution_id: str,
+    payload: WorkflowFormCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    if item.kind != graph.KIND_WORKFLOW_RUN:
+        raise AppError(ErrorCode.CONFLICT, "该执行不是节点图工作流", status_code=409)
+    result = graph.submit_form(
+        execution_id,
+        payload.values,
+        actor=principal_actor(principal),
+        token=payload.token,
+    )
+    db.expire_all()
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    AuditService(db).record(
+        action="workflow.form_submitted",
+        actor=principal_actor(principal),
+        resource=f"workflow:{execution_id}",
+        decision="allow",
+        reason="提交工作流表单",
+        detail={"status": result["status"], "fields": sorted(payload.values)},
+    )
+    db.commit()
+    db.refresh(item)
     return _detail(db, item)

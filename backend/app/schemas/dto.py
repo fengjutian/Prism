@@ -404,6 +404,9 @@ class WorkflowExecutionDetailRead(WorkflowExecutionRead):
 
     node_outputs: dict[str, Any] | None = None
     approval: dict[str, Any] | None = None
+    form: dict[str, Any] | None = None
+    delay: dict[str, Any] | None = None
+    subflow: dict[str, Any] | None = None
     input: dict[str, Any] | None = None
 
 
@@ -463,6 +466,11 @@ class WorkflowRunCreate(BaseModel):
 class WorkflowApprovalCreate(BaseModel):
     approved: bool
     reason: str | None = Field(default=None, max_length=500)
+    token: str | None = Field(default=None, max_length=120)
+
+
+class WorkflowFormCreate(BaseModel):
+    values: dict[str, Any]
     token: str | None = Field(default=None, max_length=120)
 
 

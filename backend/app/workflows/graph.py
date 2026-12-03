@@ -31,7 +31,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Workflow, WorkflowExecution, now_utc
 from app.workflows import dsl, nodes
 from app.workflows.execution import (
@@ -48,6 +50,15 @@ logger = logging.getLogger(__name__)
 
 KIND_WORKFLOW_RUN = "workflow_run"
 STATUS_WAITING_APPROVAL = "waiting_approval"
+STATUS_WAITING_FORM = "waiting_form"
+STATUS_WAITING_DELAY = "waiting_delay"
+STATUS_WAITING_SUBFLOW = "waiting_subflow"
+SUSPENDED = (
+    STATUS_WAITING_APPROVAL,
+    STATUS_WAITING_FORM,
+    STATUS_WAITING_DELAY,
+    STATUS_WAITING_SUBFLOW,
+)
 
 # 这些失败重试没有意义：重试只会重复花钱或重复报同一个错
 _NO_RETRY_CODES = frozenset(
@@ -61,6 +72,13 @@ _NO_RETRY_CODES = frozenset(
         "script_input_too_large",
         "script_output_invalid",
         "script_output_too_large",
+        "delay_too_long",
+        "delay_time_invalid",
+        "subflow_not_found",
+        "subflow_cycle",
+        "subflow_too_deep",
+        "http_blocked",
+        "http_unresolvable",
     }
 )
 
@@ -84,6 +102,9 @@ def start(db: Session, workflow: Workflow, *, payload_input: dict[str, Any] | No
             "spec_version": workflow.version,
             "node_state": {},
             "skipped": [],
+            # 子流程：链用于环路检测，depth 用于嵌套上限。
+            "subflow_chain": [workflow.id],
+            "subflow_depth": 0,
         },
         node_outputs={},
         attempts=0,
@@ -98,7 +119,7 @@ def advance(execution_id: str) -> dict[str, Any]:
     """推进一个节点并提交，返回 `{status, step, node}`。"""
     with _session() as session:
         execution = _load(session, execution_id)
-        if execution.status in TERMINAL or execution.status == STATUS_WAITING_APPROVAL:
+        if execution.status in TERMINAL or execution.status in SUSPENDED:
             return _result(execution)
 
         execution.attempts = (execution.attempts or 0) + 1
@@ -155,6 +176,15 @@ def _advance_once(session: Session, execution: WorkflowExecution) -> bool:
             result = _run_with_retry(session, execution, spec, node, scope)
         except nodes.ApprovalSuspend as suspend:
             _suspend(execution, node, suspend)
+            return True
+        except nodes.FormSuspend as suspend:
+            _suspend_form(execution, node, suspend)
+            return True
+        except nodes.DelaySuspend as suspend:
+            _suspend_delay(execution, node, suspend)
+            return True
+        except nodes.SubflowSuspend as suspend:
+            _suspend_subflow(execution, node, suspend)
             return True
         except nodes.NodeFailure as failure:
             state[node.id] = {"status": "failed", "port": "out", "error": failure.code}
@@ -267,6 +297,52 @@ def _suspend(execution: WorkflowExecution, node: dsl.Node, suspend: nodes.Approv
     execution.started_at = execution.started_at or now_utc()
 
 
+def _suspend_form(
+    execution: WorkflowExecution, node: dsl.Node, suspend: nodes.FormSuspend
+) -> None:
+    payload = dict(execution.payload or {})
+    payload["form"] = {
+        "node_id": node.id,
+        "ask": suspend.ask,
+        "fields": suspend.fields,
+        "token": secrets.token_urlsafe(12),
+        "requested_at": datetime.now(UTC).isoformat(),
+    }
+    execution.payload = payload
+    execution.status = STATUS_WAITING_FORM
+    execution.started_at = execution.started_at or now_utc()
+
+
+def _suspend_delay(
+    execution: WorkflowExecution, node: dsl.Node, suspend: nodes.DelaySuspend
+) -> None:
+    payload = dict(execution.payload or {})
+    payload["delay"] = {
+        "node_id": node.id,
+        "resume_at": suspend.resume_at.isoformat(),
+        "token": secrets.token_urlsafe(12),
+    }
+    execution.payload = payload
+    execution.status = STATUS_WAITING_DELAY
+    execution.started_at = execution.started_at or now_utc()
+
+
+def _suspend_subflow(
+    execution: WorkflowExecution, node: dsl.Node, suspend: nodes.SubflowSuspend
+) -> None:
+    payload = dict(execution.payload or {})
+    payload["subflow"] = {
+        "node_id": node.id,
+        "workflow": suspend.workflow,
+        "input": suspend.input,
+        "child_execution_id": None,
+        "token": secrets.token_urlsafe(12),
+    }
+    execution.payload = payload
+    execution.status = STATUS_WAITING_SUBFLOW
+    execution.started_at = execution.started_at or now_utc()
+
+
 def approve(
     execution_id: str,
     *,
@@ -335,11 +411,318 @@ def approve(
     return run_to_completion(execution_id)
 
 
+def _complete_node(
+    execution: WorkflowExecution, node_id: str, output: dict[str, Any]
+) -> None:
+    state = _node_state(execution)
+    state[node_id] = {"status": "succeeded", "port": "out"}
+    execution.node_outputs = {**(execution.node_outputs or {}), node_id: output}
+    execution.current_node = None
+    _store_state(execution, state)
+    _bump_step(execution, state)
+    execution.status = STATUS_RUNNING
+
+
+def _coerce_form_value(field: dict[str, Any], value: Any) -> Any:
+    kind = str(field.get("type") or "text")
+    if kind == "number":
+        if isinstance(value, bool):
+            raise ValueError("期望数字")
+        return float(value)
+    if kind == "boolean":
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.lower() in ("true", "false"):
+            return value.lower() == "true"
+        raise ValueError("期望布尔值")
+    if kind == "select":
+        options = [str(item) for item in field.get("options") or []]
+        if str(value) not in options:
+            raise ValueError(f"必须是 {options} 之一")
+        return str(value)
+    return str(value)
+
+
+def submit_form(
+    execution_id: str,
+    values: dict[str, Any],
+    *,
+    actor: str,
+    token: str | None = None,
+) -> dict[str, Any]:
+    """提交表单节点；校验字段后把节点标成功并续跑。"""
+    with _session() as session:
+        execution = _load(session, execution_id)
+        if execution.status != STATUS_WAITING_FORM:
+            raise AppError(
+                ErrorCode.CONFLICT,
+                f"执行当前状态是 {execution.status}，没有待提交的表单",
+                status_code=409,
+            )
+        form = dict((execution.payload or {}).get("form") or {})
+        if token and form.get("token") != token:
+            raise AppError(ErrorCode.CONFLICT, "表单令牌不匹配", status_code=409)
+        node_id = str(form.get("node_id") or "")
+        fields = list(form.get("fields") or [])
+        if not node_id:
+            raise AppError(ErrorCode.INTERNAL_ERROR, "执行记录里没有待提交表单", status_code=500)
+
+        known = {str(field.get("name")) for field in fields}
+        unknown = set(values) - known
+        if unknown:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"未知表单字段：{', '.join(sorted(unknown))}",
+                status_code=422,
+            )
+        typed: dict[str, Any] = {}
+        for field in fields:
+            name = str(field.get("name"))
+            raw = values.get(name)
+            required = bool(field.get("required"))
+            if raw in (None, ""):
+                if required:
+                    raise AppError(
+                        ErrorCode.VALIDATION_ERROR, f"字段 {name} 必填", status_code=422
+                    )
+                continue
+            try:
+                typed[name] = _coerce_form_value(field, raw)
+            except (TypeError, ValueError) as exc:
+                raise AppError(
+                    ErrorCode.VALIDATION_ERROR, f"字段 {name} 无效：{exc}", status_code=422
+                ) from exc
+
+        payload = dict(execution.payload or {})
+        payload.pop("form", None)
+        execution.payload = payload
+        _complete_node(execution, node_id, {"values": typed, "submitted_by": actor})
+        session.commit()
+
+    _notify_parent(execution_id)
+    result = run_to_completion(execution_id)
+    _notify_parent(execution_id)
+    return result
+
+
+def resume_due_delays(now: datetime | None = None) -> int:
+    """把所有到期的 delay 节点续跑；返回处理数量。"""
+    moment = now or datetime.now(UTC)
+    with _session() as session:
+        ids = list(
+            session.scalars(
+                select(WorkflowExecution.id).where(
+                    WorkflowExecution.status == STATUS_WAITING_DELAY
+                ).execution_options(**{INCLUDE_ALL_TENANTS: True})
+            ).all()
+        )
+    resumed = 0
+    for execution_id in ids:
+        with _session() as session:
+            execution = _load(session, execution_id)
+            delay = dict((execution.payload or {}).get("delay") or {})
+            try:
+                resume_at = datetime.fromisoformat(str(delay.get("resume_at")))
+            except ValueError:
+                continue
+            if resume_at.tzinfo is None:
+                resume_at = resume_at.replace(tzinfo=UTC)
+            if resume_at > moment:
+                continue
+            node_id = str(delay.get("node_id") or "")
+            if not node_id:
+                continue
+            payload = dict(execution.payload or {})
+            payload.pop("delay", None)
+            execution.payload = payload
+            _complete_node(
+                execution,
+                node_id,
+                {"resumed_at": moment.isoformat(), "requested_at": delay.get("resume_at")},
+            )
+            session.commit()
+        resumed += 1
+        _notify_parent(execution_id)
+        run_to_completion(execution_id)
+    return resumed
+
+
+def resume_waiting_subflows() -> int:
+    """后台循环：重试等待子流程的父执行（子执行可能已结束或仍在等人工）。"""
+    with _session() as session:
+        ids = list(
+            session.scalars(
+                select(WorkflowExecution.id).where(
+                    WorkflowExecution.status == STATUS_WAITING_SUBFLOW
+                ).execution_options(**{INCLUDE_ALL_TENANTS: True})
+            ).all()
+        )
+    for execution_id in ids:
+        try:
+            drive_subflow(execution_id)
+        except Exception:  # noqa: BLE001 - 单个父执行失败不能拖垮循环
+            logger.exception(
+                "resume waiting subflow failed",
+                extra={"fields": {"execution_id": execution_id}},
+            )
+    return len(ids)
+
+
+async def maintenance_loop() -> None:
+    """到期 delay + 等待子流程的周期回收。"""
+    import asyncio
+
+    from app.core.config import settings
+
+    interval = max(1.0, settings.workflow_delay_sweep_tick_seconds)
+    while True:
+        try:
+            await asyncio.sleep(interval)
+            resume_due_delays()
+            resume_waiting_subflows()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 回收失败不能拖垮进程
+            logger.exception("workflow maintenance tick failed")
+
+
+def _resolve_subflow(db: Session, reference: str) -> Workflow:
+    workflow = db.get(Workflow, reference)
+    if workflow is None:
+        workflow = db.scalar(select(Workflow).where(Workflow.name == reference))
+    if workflow is None:
+        raise nodes.NodeFailure("subflow_not_found", f"子流程不存在：{reference}")
+    if not workflow.enabled:
+        raise nodes.NodeFailure("subflow_disabled", f"子流程已停用：{workflow.name}")
+    return workflow
+
+
+def drive_subflow(execution_id: str) -> dict[str, Any]:
+    """推进一个 waiting_subflow 的父执行：创建/检查子执行并合并输出。"""
+    from app.workflows import execution as execution_mod
+
+    with _session() as session:
+        parent = _load(session, execution_id)
+        if parent.status != STATUS_WAITING_SUBFLOW:
+            return _result(parent)
+        info = dict((parent.payload or {}).get("subflow") or {})
+        node_id = str(info.get("node_id") or "")
+        reference = str(info.get("workflow") or "")
+        child_id = info.get("child_execution_id")
+
+        if not child_id:
+            try:
+                workflow = _resolve_subflow(session, reference)
+            except nodes.NodeFailure as failure:
+                _fail(parent, failure.code, failure.message)
+                session.commit()
+                return _result(parent)
+            chain = list((parent.payload or {}).get("subflow_chain") or [])
+            if not chain and parent.workflow_id:
+                chain = [parent.workflow_id]
+            depth = int((parent.payload or {}).get("subflow_depth") or 0) + 1
+            if depth > settings.workflow_subflow_max_depth:
+                _fail(
+                    parent,
+                    "subflow_too_deep",
+                    f"子流程嵌套超过上限 {settings.workflow_subflow_max_depth}",
+                )
+                session.commit()
+                return _result(parent)
+            if workflow.id in chain:
+                _fail(parent, "subflow_cycle", f"子流程出现环：{workflow.name}")
+                session.commit()
+                return _result(parent)
+
+            child = start(session, workflow, payload_input=dict(info.get("input") or {}))
+            child.payload = {
+                **(child.payload or {}),
+                "parent_execution_id": parent.id,
+                "subflow_depth": depth,
+                "subflow_chain": [*chain, workflow.id],
+            }
+            parent.payload = {
+                **(parent.payload or {}),
+                "subflow": {**info, "child_execution_id": child.id},
+            }
+            session.commit()
+            child_id = child.id
+
+        child = session.get(WorkflowExecution, str(child_id))
+        if child is None:
+            _fail(parent, "subflow_child_missing", "子流程执行记录不存在")
+            session.commit()
+            return _result(parent)
+        child_status = child.status
+
+    # 子执行可能还在 pending/running：交给它自己的推进器。
+    if child_status not in TERMINAL:
+        execution_mod.run_to_completion(str(child_id))
+        with _session() as session:
+            child = _load(session, str(child_id))
+            child_status = child.status
+
+    with _session() as session:
+        parent = _load(session, execution_id)
+        if parent.status != STATUS_WAITING_SUBFLOW:
+            return _result(parent)
+        info = dict((parent.payload or {}).get("subflow") or {})
+        node_id = str(info.get("node_id") or "")
+        child = session.get(WorkflowExecution, str(info.get("child_execution_id") or ""))
+        if child is None:
+            _fail(parent, "subflow_child_missing", "子流程执行记录不存在")
+            session.commit()
+            return _result(parent)
+        if child.status == "failed":
+            _fail(
+                parent,
+                "subflow_failed",
+                f"子流程 {child.id} 失败：{child.error_code or ''} {child.error_message or ''}".strip(),
+            )
+            session.commit()
+            return _result(parent)
+        if child.status != STATUS_SUCCEEDED:
+            # 子流程还在等表单/审批/延时，父执行继续等待。
+            return _result(parent)
+        payload = dict(parent.payload or {})
+        payload.pop("subflow", None)
+        parent.payload = payload
+        _complete_node(parent, node_id, {"execution_id": child.id, "output": child.output})
+        session.commit()
+
+    _notify_parent(execution_id)
+    result = run_to_completion(execution_id)
+    _notify_parent(execution_id)
+    return result
+
+
+def _notify_parent(execution_id: str) -> None:
+    """子执行结束后唤醒等待它的父执行；失败只记日志，不改变子执行结果。"""
+    try:
+        with _session() as session:
+            execution = _load(session, execution_id)
+            parent_id = (execution.payload or {}).get("parent_execution_id")
+            if not parent_id or execution.status not in TERMINAL:
+                return
+        drive_subflow(str(parent_id))
+    except Exception:  # noqa: BLE001 - 父执行唤醒失败不能影响子执行
+        logger.exception("notify parent workflow failed", extra={"fields": {"execution_id": execution_id}})
+
+
 def run_to_completion(execution_id: str, *, max_steps: int = 200) -> dict[str, Any]:
     result: dict[str, Any] = {"status": STATUS_PENDING, "step": 0, "node": None}
     for _ in range(max_steps):
         result = advance(execution_id)
-        if result["status"] in TERMINAL or result["status"] == STATUS_WAITING_APPROVAL:
+        if result["status"] in TERMINAL:
+            break
+        if result["status"] == STATUS_WAITING_SUBFLOW:
+            result = drive_subflow(execution_id)
+            if result["status"] in SUSPENDED:
+                break
+            if result["status"] in TERMINAL:
+                break
+            continue
+        if result["status"] in SUSPENDED:
             break
     return result
 
@@ -347,7 +730,7 @@ def run_to_completion(execution_id: str, *, max_steps: int = 200) -> dict[str, A
 def resume(execution_id: str) -> dict[str, Any]:
     with _session() as session:
         execution = _load(session, execution_id)
-        if execution.status in TERMINAL or execution.status == STATUS_WAITING_APPROVAL:
+        if execution.status in TERMINAL or execution.status in SUSPENDED:
             return _result(execution)
     return run_to_completion(execution_id)
 

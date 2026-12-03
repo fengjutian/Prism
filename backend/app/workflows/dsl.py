@@ -36,13 +36,20 @@ from typing import Any
 
 from app.core.errors import AppError, ErrorCode
 
-NODE_KINDS = ("agent", "tool", "branch", "loop", "approval", "noop", "script")
+NODE_KINDS = (
+    "agent", "tool", "branch", "loop", "approval", "noop", "script",
+    "http", "form", "delay", "subflow",
+)
 # 这些节点跑完只有一条默认出边
 DEFAULT_PORT = "out"
 MAX_NODES = 50
 MAX_LOOP_ITERATIONS = 50
 MAX_SCRIPT_CODE_CHARS = 20_000
 MAX_SCRIPT_TIMEOUT_SECONDS = 60.0
+MAX_FORM_FIELDS = 20
+MAX_HTTP_URL_CHARS = 2048
+HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")
+FORM_FIELD_TYPES = ("text", "textarea", "number", "boolean", "select")
 
 _VAR_FULL = re.compile(r"^\{\{\s*(.+?)\s*\}\}$")
 _VAR_ANY = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
@@ -287,6 +294,103 @@ def _validate_node(node: Node) -> None:
             )
         if node.get("input") is not None and not isinstance(node.get("input"), dict):
             raise WorkflowSpecError(f"脚本节点 {node.id} 的 input 必须是对象")
+    elif node.kind == "http":
+        _validate_http_node(node)
+    elif node.kind == "form":
+        _validate_form_node(node)
+    elif node.kind == "delay":
+        _validate_delay_node(node)
+    elif node.kind == "subflow":
+        if not isinstance(node.get("workflow"), str) or not node.get("workflow", "").strip():
+            raise WorkflowSpecError(f"子流程节点 {node.id} 缺少 workflow（名称或 id）")
+        if node.get("input") is not None and not isinstance(node.get("input"), dict):
+            raise WorkflowSpecError(f"子流程节点 {node.id} 的 input 必须是对象")
+
+
+def _validate_http_node(node: Node) -> None:
+    method = str(node.get("method") or "GET").upper()
+    if method not in HTTP_METHODS:
+        raise WorkflowSpecError(
+            f"HTTP 节点 {node.id} 的 method 必须是 {' / '.join(HTTP_METHODS)}"
+        )
+    url = node.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 缺少 url")
+    if len(url) > MAX_HTTP_URL_CHARS:
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 url 不能超过 {MAX_HTTP_URL_CHARS} 字符")
+    # 不含模板时就能判断协议：只允许 http / https。
+    if "{{" not in url and not url.startswith(("http://", "https://")):
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 url 只允许 http / https")
+    headers = node.get("headers")
+    if headers is not None:
+        if not isinstance(headers, dict) or any(
+            not isinstance(key, str) or not isinstance(value, str)
+            for key, value in headers.items()
+        ):
+            raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 headers 必须是字符串键值对")
+        if len(headers) > 30:
+            raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 headers 不能超过 30 项")
+    body = node.get("body")
+    if body is not None and not isinstance(body, dict | list | str):
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 body 必须是对象 / 数组 / 字符串")
+    timeout = node.get("timeout_seconds", 10.0)
+    if (
+        not isinstance(timeout, int | float)
+        or isinstance(timeout, bool)
+        or timeout <= 0
+        or timeout > 30
+    ):
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 timeout_seconds 必须在 (0, 30]")
+    max_bytes = node.get("max_response_bytes", 0)
+    if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 0:
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 max_response_bytes 必须是非负整数")
+
+
+def _validate_form_node(node: Node) -> None:
+    if not isinstance(node.get("ask"), str) or not node.get("ask", "").strip():
+        raise WorkflowSpecError(f"表单节点 {node.id} 缺少 ask（表单说明）")
+    fields = node.get("fields")
+    if not isinstance(fields, list) or not fields:
+        raise WorkflowSpecError(f"表单节点 {node.id} 缺少 fields")
+    if len(fields) > MAX_FORM_FIELDS:
+        raise WorkflowSpecError(f"表单节点 {node.id} 的字段不能超过 {MAX_FORM_FIELDS} 个")
+    seen: set[str] = set()
+    for field in fields:
+        if not isinstance(field, dict):
+            raise WorkflowSpecError(f"表单节点 {node.id} 的字段必须是对象")
+        name = field.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise WorkflowSpecError(f"表单节点 {node.id} 的字段缺少 name")
+        if name in seen:
+            raise WorkflowSpecError(f"表单节点 {node.id} 的字段名重复：{name}")
+        seen.add(name)
+        kind = field.get("type", "text")
+        if kind not in FORM_FIELD_TYPES:
+            raise WorkflowSpecError(
+                f"表单节点 {node.id} 的字段 {name} 类型必须是 {' / '.join(FORM_FIELD_TYPES)}"
+            )
+        if kind == "select":
+            options = field.get("options")
+            if not isinstance(options, list) or not options:
+                raise WorkflowSpecError(f"表单节点 {node.id} 的下拉字段 {name} 需要 options")
+
+
+def _validate_delay_node(node: Node) -> None:
+    has_seconds = node.get("seconds") is not None
+    has_until = node.get("until") is not None
+    if has_seconds == has_until:
+        raise WorkflowSpecError(f"延时节点 {node.id} 必须且只能写 seconds 或 until 之一")
+    if has_seconds:
+        seconds = node.get("seconds")
+        if (
+            not isinstance(seconds, int)
+            or isinstance(seconds, bool)
+            or seconds < 0
+            or seconds > 86400
+        ):
+            raise WorkflowSpecError(f"延时节点 {node.id} 的 seconds 必须在 0..86400")
+    if has_until and (not isinstance(node.get("until"), str) or not node.get("until", "").strip()):
+        raise WorkflowSpecError(f"延时节点 {node.id} 的 until 必须是非空字符串（ISO 时间）")
 
 
 def _as_list(value: Any, *, node_id: str, key: str) -> list[str]:

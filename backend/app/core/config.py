@@ -279,6 +279,20 @@ class Settings(BaseSettings):
     guardrail_fail_open: bool = True
     # 命中后是否额外写审计（事件表始终写；审计用于跨系统追溯）。
     guardrail_audit_enabled: bool = True
+    # ---- 通用流程节点（V1.2：http / form / delay / subflow）----
+    # HTTP 节点：超时、响应截断、主机白名单；默认禁止私网/环回/元数据地址。
+    workflow_http_timeout_seconds: float = 10.0
+    workflow_http_max_response_bytes: int = 256 * 1024
+    # 逗号分隔；为空表示「允许所有公网主机」。设了就只允许这些后缀。
+    workflow_http_allowed_hosts: str = ""
+    # 测试 / 内网自托管需要访问私网时显式打开；生产不要开。
+    workflow_http_allow_private: bool = False
+    # 子流程最大嵌套深度（A 调 B 为 1 层）。
+    workflow_subflow_max_depth: int = 5
+    # delay 节点最大等待秒数与回收循环。
+    workflow_delay_max_seconds: int = 86400
+    workflow_delay_sweep_enabled: bool = True
+    workflow_delay_sweep_tick_seconds: float = 5.0
     # ---- 审计哈希链的外部锚定 ----
     # 默认关闭：锚定会写外部介质，不应在开发/测试里隐式发生。
     audit_anchor_enabled: bool = False
