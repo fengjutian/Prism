@@ -19,6 +19,8 @@ export interface AgentTemplate {
   quick_prompts?:QuickPrompt[];
   bundled_skills?:string[];
   bundled_subagents?:string[];
+  /** 默认专家：会出现在「添加默认专家」的一键安装里。 */
+  default_expert?:boolean;
 }
 
 /** 模板分类（目录）。 */
@@ -63,6 +65,9 @@ export interface AgentTemplateInstantiateResult { agent:Agent; truncated:boolean
   /** 代操作：非空表示当前请求正代表这个平台超管；tenant_id 是目标租户。 */
   impersonator?:string
   impersonation_mode?:string }
+
+/** 一键安装默认专家的结果：created 是新建的，skipped 是同名已存在的。 */
+export interface AgentTemplateDefaultsResult { created:Agent[]; skipped:string[]; truncated?:boolean }
 
 /**
  * Agent 的一次配置快照。

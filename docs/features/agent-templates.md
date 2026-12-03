@@ -219,6 +219,19 @@ Octop 的子代理是工作区里的 `agents/*.md`，运行时现找。我们把
 - **默认 Agent 不连带建捆绑子代理**：用户没主动创建专家，凭空多出两个子 Agent
   是惊吓而不是便利。
 
+### 一键安装默认专家
+
+「Agent 管理 → 添加默认专家」把模板库里标了 `default_expert` 的模板一次装进当前租户
+（当前 22 个，见 [从 Octop 搬来的默认专家](#从-octop-搬来的默认专家)）。
+
+- **名单只在数据里**：哪些算默认专家由 `experts.json` 的 `default_expert` 决定，
+  接口（`POST /agent-templates/install-defaults`）和前端都不维护第二份清单。
+- **幂等**：按 Agent 名字跳过已存在的，所以重复点是「补齐」，不会造出 `运维工程师 Ops-2`；
+  已存在的同名 Agent 一律不动——用户可能改过它。
+- **不连带建捆绑子代理**：一次装 22 个专家已经够多，再给每个塞几个子 Agent 会把工作区淹掉。
+- 每个新建的 Agent 都存 v1、写审计，与单个模板创建走同一条路径。
+
+
 ## 从 Octop 搬来的默认专家
 
 Octop 的默认专家库在 `src/octop/infra/agents/experts/library/`。**本仓库里的 `Octop/` 副本只有
@@ -233,8 +246,9 @@ Octop 的默认专家库在 `src/octop/infra/agents/experts/library/`。**本仓
 | 5 个专项角色：`technology-research`、`english-expert`、`novel-writing-expert`、`historical-fiction-novelist`、`publishing-fiction-proofreader` | 同上 | 同上 |
 | `biology-genetics-expert`（学术）、`visio-expert`（设计） | 同上 | 同上 |
 
-在「Agent 管理 → 从模板创建」里的分类：工程 13 个进「工程」，专项 5 个进「专项」，
-遗传学进「学术」，Visio 进「设计」。后端把模板目录缓存在进程内，**换上新模板要重启后端**才会出现。
+在「Agent 管理」里有两个入口：**添加默认专家**一次装齐这 22 个（幂等，已装过的跳过）；
+**从模板创建**按分类单选——工程 13 个进「工程」，专项 5 个进「专项」，遗传学进「学术」，Visio 进「设计」。
+后端把模板目录缓存在进程内，**换上新模板要重启后端**才会出现。
 
 前两个的正文**按本平台改写**，不是逐字照抄：
 
@@ -299,7 +313,8 @@ Octop 的默认专家库在 `src/octop/infra/agents/experts/library/`。**本仓
   捆绑子代理连带创建与**名字去重**（两次建同名模板不撞名）、
   捆绑技能存在则绑定 / 不存在则跳过且不阻塞创建、
   默认 Agent 的按需创建（空租户建一个、已有 Agent 不建、不重复建、
-  建失败不阻塞列表接口）、从 Octop 搬来的两个专家模板与元数据齐备、
+  建失败不阻塞列表接口）、**一键安装默认专家**（装齐全部 22 个、再点一次不重复装）、
+  从 Octop 搬来的 22 个模板与元数据齐备、
   它们捆绑的技能在内置技能目录里真实存在，以及 `experts.json` 里引用的 slug 都真实存在。
 
 ## 许可

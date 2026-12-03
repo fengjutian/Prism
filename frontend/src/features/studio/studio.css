@@ -210,7 +210,6 @@
   scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
   padding: 20px;
   width: 100%;
-  max-width: 860px;
   display: grid;
   gap: 16px;
   align-content: start;
@@ -578,22 +577,33 @@
 }
 
 .studio-composer {
-  display: grid;
-  gap: 8px;
+  flex: none;
   padding: 12px;
-  border-top: 1px solid var(--line);
   background: var(--surface);
+}
+
+.studio-composer-card {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.studio-composer-card:focus-within {
+  border-color: var(--accent);
 }
 
 .studio-composer textarea {
   width: 100%;
   box-sizing: border-box;
-  resize: vertical;
-  min-height: 68px;
-  padding: 9px 10px;
-  border: 1px solid var(--input-line);
-  border-radius: 9px;
-  background: var(--surface);
+  resize: none;
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: 13px;
@@ -602,7 +612,7 @@
 
 .studio-composer textarea:focus {
   outline: none;
-  border-color: var(--accent);
+  box-shadow: none;
 }
 
 .studio-composer-actions {
@@ -614,6 +624,14 @@
 
 .studio-composer-actions small {
   font-size: 11px;
+}
+
+.studio-composer-actions .ui-button {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
 }
 
 /* ---- 运行列表与事件 ---- */

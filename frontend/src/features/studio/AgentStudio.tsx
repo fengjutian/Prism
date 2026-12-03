@@ -17,7 +17,7 @@ import {time} from "../../shared/format";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
-  History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
+  ArrowUp, History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
 } from "lucide-react";
 import "./studio.css";
 
@@ -1090,7 +1090,8 @@ export function AgentStudio() {
             event.preventDefault();
             void sendPreview();
           }}>
-            <ShadTextarea value={previewInput} rows={3} disabled={previewBusy||!canWrite}
+            <div className="studio-composer-card">
+            <ShadTextarea value={previewInput} rows={2} disabled={previewBusy||!canWrite}
               placeholder={t("输入一条消息验证这个 Agent…")}
               aria-label={t("预览消息")}
               onChange={(event)=>setPreviewInput(event.target.value)}
@@ -1108,7 +1109,9 @@ export function AgentStudio() {
             <div className="studio-composer-actions">
               <small className="muted">{t("Enter 发送，Shift+Enter 换行")}</small>
               <Button type="primary" disabled={previewBusy||!canWrite||!previewInput.trim()}
-                loading={previewBusy} onClick={()=>void sendPreview()}>{t("发送")}</Button>
+                loading={previewBusy} aria-label={t("发送")} title={t("发送")}
+                onClick={()=>void sendPreview()}><ArrowUp size={18} aria-hidden="true"/></Button>
+            </div>
             </div>
           </form>
         </>

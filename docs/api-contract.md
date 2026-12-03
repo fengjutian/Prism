@@ -380,6 +380,12 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 创建走的是**普通 Agent 的创建路径**：存 v1、写审计（`agent.create`，detail 里带 `template`）。
 引用不存在的技能或 secret 返回 422。
 
+- `POST /agent-templates/install-defaults`：一键安装默认专家（模板库里标了
+  `default_expert` 的那批），body `{ "locale"?: "zh" }`，需要 `write:agents`。
+  返回 `{ "created": [agent...], "skipped": [name...], "truncated": bool }`：
+  同名 Agent 已存在就进 `skipped`，所以重复调用是幂等的补齐动作。
+  每个新建的 Agent 都存 v1 并写审计（`agent.create`，reason `安装默认专家`）。
+
 ### Agent 人设（MBTI）
 
 16 型人设档案，渲染成一段正文作为 Agent 的 system prompt。
