@@ -1,11 +1,11 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
+import {Link} from "react-router-dom";
 import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Field, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
-import {AgentAvatar} from "../../shared/ui/AgentAvatar";
-import {RefreshCw,Upload} from "lucide-react";
+import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 
 interface Values {
@@ -25,7 +25,6 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   onSaved:(agent:Agent)=>void;onError:(error:unknown)=>void;
 }) {
   const {t}=usePreferences();
-  const avatarInput=useRef<HTMLInputElement>(null);
   const {message}=App.useApp();
   // system prompt 的上限由服务端下发（/api/v1/me）。前端不写死：
   // 写死就会比服务端宽（存不回来）或比服务端严（白白少写）。
@@ -47,9 +46,6 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       : draft.skill_names.filter((item)=>item!==name)});
   }
   const [saving,setSaving]=useState(false);
-  const [avatarBusy,setAvatarBusy]=useState(false);
-  const [avatarSha,setAvatarSha]=useState<string|null>(agent?.avatar_sha256 ?? null);
-  useEffect(()=>{ setAvatarSha(agent?.avatar_sha256 ?? null); },[agent?.id,agent?.avatar_sha256]);
   const [models,setModels]=useState<string[]>([]);
   const [loadingModels,setLoadingModels]=useState(false);
   const [modelDirectoryFailed,setModelDirectoryFailed]=useState(false);
@@ -108,31 +104,6 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     } finally {
       setLoadingModels(false);
     }
-  }
-
-  /** 头像上传/删除：走独立接口，成功后同步本地预览与父列表。 */
-  async function uploadAvatar(file:File) {
-    if(!agent) return;
-    setAvatarBusy(true);
-    try {
-      const saved=await api.uploadAgentAvatar(agent.id,file);
-      setAvatarSha(saved.avatar_sha256 ?? null);
-      message.success(t("头像已更新。"));
-      onSaved(saved);
-    } catch(error) { onError(error); }
-    finally { setAvatarBusy(false); }
-  }
-
-  async function removeAvatar() {
-    if(!agent) return;
-    setAvatarBusy(true);
-    try {
-      await api.deleteAgentAvatar(agent.id);
-      setAvatarSha(null);
-      message.success(t("头像已移除。"));
-      onSaved({...agent,avatar_sha256:null,avatar_content_type:null,avatar_updated_at:null});
-    } catch(error) { onError(error); }
-    finally { setAvatarBusy(false); }
   }
 
   async function save() {
@@ -267,26 +238,10 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       <Button type="primary" loading={saving} onClick={()=>void save()}>{t("保存")}</Button>
     </Space>}>
     <div className="ui-dialog-form">
-      {agent && <Field label={t("头像")}
-        extra={<small className="muted">{t("PNG / JPEG / WebP，不超过 256 KB")}</small>}>
-        <div className="ui-agent-avatar-actions">
-          <AgentAvatar agent={{id:agent.id,avatar_sha256:avatarSha}} size={56} shape="square"/>
-          <input ref={avatarInput} hidden type="file" accept="image/png,image/jpeg,image/webp"
-            aria-label={t("上传头像")} disabled={avatarBusy}
-            onChange={(event)=>{
-              const file=event.target.files?.[0];
-              event.target.value="";
-              if(file) void uploadAvatar(file);
-            }}/>
-          <UiButton disabled={avatarBusy} onClick={()=>avatarInput.current?.click()}>
-            <Upload size={16} aria-hidden="true"/>
-            {avatarBusy?t("加载中…"):t("上传头像")}
-          </UiButton>
-          {avatarSha && <Button disabled={avatarBusy} onClick={()=>void removeAvatar()}>
-            {t("移除")}
-          </Button>}
-        </div>
-      </Field>}
+      {agent && <Typography.Paragraph type="secondary">
+        {t("头像、欢迎语与快捷提示在")} <Link to={`/studio?agent=${agent.id}`}
+          onClick={onClose}>{t("Agent Studio")}</Link> {t("里编辑。")}
+      </Typography.Paragraph>}
       <Field label={t("名称")} error={formError||undefined}>
         <Input maxLength={120} placeholder="my-agent" value={draft.name}
           onChange={(event)=>updateDraft({name:event.target.value})}/>

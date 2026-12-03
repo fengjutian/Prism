@@ -136,6 +136,9 @@ Agent 配置不是自由存储，未知字段会被 Pydantic 拒绝。
 不会产生自动版本；`agent_versions.snapshot_of` 也不包含这些字段。
 测试 `test_presentation_fields_persist_without_creating_a_version` 钉住这条性质。
 
+「Agent 管理」的编辑抽屉不再重复渲染头像上传控件，只保留一个跳到
+`/studio?agent=<id>` 的链接——同一字段只有 Studio 一个编辑入口。
+
 ## 4. 边界（明确不做）
 
 - **不是节点画布**：Studio 不承载多节点 DAG。多节点编排是另一个对象（`Workflow`），
@@ -156,6 +159,8 @@ Agent 配置不是自由存储，未知字段会被 Pydantic 拒绝。
 - `frontend/src/features/studio/AgentStudio.test.tsx`：草稿默认值、字段差异、
   集合比较、欢迎语/快捷提示差异、新建无基线；空态入口；有 Agent 时五个分区、
   预览/运行页签与呈现层控件都在。
+- `frontend/src/features/studio/AgentStudio.preview.test.tsx`：点「发送」真的调用
+  `sendMessageStream`；中文输入法 `isComposing` 时按 Enter 不发送。
 - `npm run build`（`tsc -b && vite build`）通过；全量 `vitest` 通过。
 - `backend/tests/test_agent_versions.py` 新增：呈现层字段持久化但不产生版本、
   可清空、快捷提示的半截行 / 超量 / 显式 null 被 422 拒绝。
