@@ -273,6 +273,17 @@
   gap: 8px;
 }
 
+.studio-cache-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-cache-row .muted {
+  font-size: 12px;
+}
+
 .studio-quick-row {
   display: grid;
   grid-template-columns: minmax(120px, 0.4fr) minmax(0, 1fr) auto;

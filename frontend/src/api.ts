@@ -1,4 +1,4 @@
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
@@ -223,7 +223,7 @@ export const api={
       method:"POST",body:JSON.stringify(data),
     }),
  createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"model"> & {skill_names?:string[];secret_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
- updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];secret_names?:string[];welcome_message?:string|null;quick_prompts?:QuickPrompt[]})=>
+ updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];secret_names?:string[];welcome_message?:string|null;quick_prompts?:QuickPrompt[];semantic_cache_enabled?:boolean})=>
   request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${encodeURIComponent(id)}/versions`),
  createAgentVersion:(id:string,label:string|null)=>
@@ -257,6 +257,20 @@ export const api={
   request<Secret>("/secrets",{method:"POST",body:JSON.stringify(data)}),
  deleteSecret:(id:string)=>
   request<void>(`/secrets/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ semanticCacheStats:(agentId:string)=>
+  request<SemanticCacheStats>(`/agents/${encodeURIComponent(agentId)}/semantic-cache`),
+ clearSemanticCache:(agentId:string)=>
+  request<void>(`/agents/${encodeURIComponent(agentId)}/semantic-cache`,{method:"DELETE"}),
+ guardrailPolicies:()=>request<GuardrailPolicy[]>("/guardrails/policies"),
+ createGuardrailPolicy:(data:{name:string;direction:string;action:string;rules:unknown[];enabled?:boolean})=>
+  request<GuardrailPolicy>("/guardrails/policies",{method:"POST",body:JSON.stringify(data)}),
+ updateGuardrailPolicy:(id:string,data:{name?:string;direction?:string;action?:string;rules?:unknown[];enabled?:boolean})=>
+  request<GuardrailPolicy>(`/guardrails/policies/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
+ deleteGuardrailPolicy:(id:string)=>
+  request<void>(`/guardrails/policies/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ guardrailEvents:(limit=50,direction?:string)=>request<{items:GuardrailEvent[]}>(
+  `/guardrails/events?limit=${limit}${direction?`&direction=${direction}`:""}`),
+ guardrailPresets:()=>request<{presets:Record<string,{name:string;pattern:string}[]>}>("/guardrails/presets"),
  channelKinds:()=>request<ChannelKind[]>("/channel-kinds"),
  channels:(agentId:string)=>
   request<Channel[]>(`/agents/${encodeURIComponent(agentId)}/channels`),

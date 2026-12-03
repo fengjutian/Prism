@@ -16,6 +16,7 @@ import {OrganizationPanel} from "../features/organization/OrganizationPanel";
 import {SecretsPanel} from "../features/secrets/SecretsPanel";
 import {ChannelsPanel} from "../features/channels/ChannelsPanel";
 import {TeamsPanel} from "../features/teams/TeamsPanel";
+import {GuardrailsPanel} from "../features/guardrails/GuardrailsPanel";
 import {api} from "../api";
 import type {Artifact,Memory} from "../types";
 import {useAuth} from "../stores/auth";
@@ -169,5 +170,14 @@ export function ChannelsPage() {
   const handleError=useUi((state)=>state.handle);
   return <ChannelsPanel agents={agents}
     canManage={me?.permissions.includes("write:agents") ?? false}
+    onError={handleError}/>;
+}
+
+/** 内容审核：策略与命中事件。编辑需要 write:policy。 */
+export function GuardrailsPage() {
+  const me=useAuth((state)=>state.me);
+  const handleError=useUi((state)=>state.handle);
+  return <GuardrailsPanel
+    canManage={me?.permissions.includes("write:policy") ?? false}
     onError={handleError}/>;
 }

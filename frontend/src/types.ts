@@ -5,7 +5,7 @@ export interface QuickPrompt { title:string; prompt:string; icon?:string; color?
  * 欢迎语与快捷提示是**呈现层**元数据（由模板带进来，不进版本快照）：
  * 老 Agent 没有这两个字段，所以都可选。
  */
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
 
 /**
  * Agent 模板：随代码发布的角色定义（内容库，非租户数据）。
@@ -513,3 +513,19 @@ export interface GitDiff { repo:string; path:string; diff:string; truncated:bool
 
 /** 一条 git 提交记录。 */
 export interface GitCommit { hash:string; short:string; author:string; date:string; subject:string }
+
+/** 内容审核策略：input 在调用模型前检查，output 在回复落库前检查。 */
+export interface GuardrailRule { name:string; pattern:string; flags?:string }
+export interface GuardrailPolicy {
+  id:string; name:string; direction:"input"|"output"|string;
+  action:"block"|"redact"|"log"|string;
+  rules:GuardrailRule[]; enabled:boolean; created_at:string; updated_at:string;
+}
+
+/** 命中事件：只有哈希与长度，没有原文。 */
+export interface GuardrailEvent {
+  id:string; policy_id:string|null; direction:string; action:string; rule:string;
+  content_sha256:string; content_chars:number; run_id:string|null; created_at:string;
+}
+
+export interface SemanticCacheStats { entries:number; hits:number }

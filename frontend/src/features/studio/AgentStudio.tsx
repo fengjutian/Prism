@@ -2,7 +2,7 @@ import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 
 import {Link,useSearchParams} from "react-router-dom";
 import {
   Alert, App, AutoComplete, Button, Card, Checkbox, Empty, Field, Input, Modal, Select, Slider,
-  Space, Spin, Tag, Typography,
+  Space, Spin, Switch, Tag, Typography,
 } from "../../shared/ui/kit";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
 import {api, sendMessageStream} from "../../api";
@@ -46,6 +46,8 @@ export interface StudioDraft {
   /** 呈现层：聊天空态的欢迎语与快捷提示，不进版本快照。 */
   welcome_message:string;
   quick_prompts:QuickPrompt[];
+  /** 语义缓存：按 Agent opt-in，默认关；与版本快照无关。 */
+  semantic_cache_enabled:boolean;
 }
 
 /** 把 Agent 转成可编辑草稿；新建/切换 Agent 时都从同一处生成，避免两套默认值。 */
@@ -64,6 +66,7 @@ export function draftFromAgent(agent:Agent|null):StudioDraft {
       ...(item.icon !== undefined ? {icon:item.icon} : {}),
       ...(item.color !== undefined ? {color:item.color} : {}),
     })),
+    semantic_cache_enabled:agent?.semantic_cache_enabled ?? false,
   };
 }
 
@@ -80,6 +83,9 @@ export function draftDiff(draft:StudioDraft, agent:Agent|null):string[] {
   if(draft.welcome_message.trim()!==(agent.welcome_message ?? "")) changed.push("欢迎语");
   if(promptSignature(draft.quick_prompts)!==promptSignature(agent.quick_prompts ?? [])) {
     changed.push("快捷提示");
+  }
+  if(draft.semantic_cache_enabled !== (agent.semantic_cache_enabled ?? false)) {
+    changed.push("语义缓存");
   }
   return changed;
 }
@@ -157,6 +163,9 @@ export function AgentStudio() {
   const [skills,setSkills]=useState<Skill[]>([]);
   const [secrets,setSecrets]=useState<Secret[]>([]);
   const [models,setModels]=useState<string[]>([]);
+  const [cacheStats,setCacheStats]=useState<{entries:number;hits:number}|null>(null);
+  const [cacheBusy,setCacheBusy]=useState(false);
+  const [cacheTick,setCacheTick]=useState(0);
 
   const [tools,setTools]=useState<AgentTool[]>([]);
   const [toolsLoading,setToolsLoading]=useState(false);
@@ -214,6 +223,16 @@ export function AgentStudio() {
     api.enabledModels().then((result)=>{ if(!stale) setModels(result.models); }).catch(()=>undefined);
     return ()=>{ stale=true; };
   },[]);
+
+  // 缓存统计只在「模型与提示词」分区取；清空或保存后刷新。
+  useEffect(()=>{
+    if(section!=="prompt"||!selected) return;
+    let stale=false;
+    api.semanticCacheStats(selected.id)
+      .then((stats)=>{ if(!stale) setCacheStats(stats); })
+      .catch(()=>{ /* 缓存统计是可选能力，失败不阻塞编辑 */ });
+    return ()=>{ stale=true; };
+  },[section,selected?.id,selected?.updated_at,cacheTick]);
 
   // 工具清单按需加载：工具分区与组成图都要用；其余入口不需要。
   useEffect(()=>{
@@ -331,6 +350,20 @@ export function AgentStudio() {
     }
   }
 
+  async function clearCache() {
+    if(!selected) return;
+    setCacheBusy(true);
+    try {
+      await api.clearSemanticCache(selected.id);
+      message.success(t("语义缓存已清空。"));
+      setCacheTick((tick)=>tick+1);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setCacheBusy(false);
+    }
+  }
+
   async function save():Promise<boolean> {
     if(!selected||!canWrite) return false;
     if(!draft.name.trim()) { setFormError(t("请填写名称")); return false; }
@@ -362,6 +395,7 @@ export function AgentStudio() {
         secret_names:draft.secret_names,
         welcome_message:draft.welcome_message.trim()||null,
         quick_prompts:quickPrompts,
+        semantic_cache_enabled:draft.semantic_cache_enabled,
       });
       upsert(saved);
       setDraft(draftFromAgent(saved));
@@ -745,6 +779,22 @@ export function AgentStudio() {
             <Input.TextArea rows={16} maxLength={promptLimit} showCount
               value={draft.system_prompt} disabled={!canWrite}
               onChange={(event)=>updateDraft({system_prompt:event.target.value})}/>
+          </Field>
+          <Field label={t("语义缓存")}
+            extra={<small className="muted">
+              {t("只缓存无工具、无记忆、无附件的确定性问答；命中时直接用旧回答，不再调模型。默认关闭。")}
+            </small>}>
+            <div className="studio-cache-row">
+              <Switch checked={draft.semantic_cache_enabled} disabled={!canWrite}
+                checkedChildren={t("开")} unCheckedChildren={t("关")}
+                onChange={(checked)=>updateDraft({semantic_cache_enabled:checked})}/>
+              {cacheStats&&<span className="muted">
+                {t("缓存 {0} 条 · 命中 {1} 次",cacheStats.entries,cacheStats.hits)}
+              </span>}
+              {cacheStats&&cacheStats.entries>0&&<Button size="small" danger
+                loading={cacheBusy} disabled={!canWrite}
+                onClick={()=>void clearCache()}>{t("清空缓存")}</Button>}
+            </div>
           </Field>
         </>}
 

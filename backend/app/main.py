@@ -71,9 +71,9 @@ from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.mcp_pool import get_mcp_pool
 from app.services.password_auth import PasswordAuthService
-from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.quota import reclaim_loop
 from app.services.run_stream import get_run_hub
+from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.tenants import bootstrap_default_tenant
 from app.services.tooling.tool_offload import ensure_artifact_read_tool
 
@@ -195,6 +195,11 @@ async def lifespan(app: FastAPI):
         approval_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await approval_task
+
+    if cache_task is not None:
+        cache_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await cache_task
 
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()

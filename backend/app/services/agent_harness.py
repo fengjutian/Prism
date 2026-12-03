@@ -46,6 +46,7 @@ from app.harness import (
 )
 from app.models.entities import Message
 from app.schemas.dto import MessageRead
+from app.services import guardrails, semantic_cache
 from app.services.agent_runtime import (
     AgentRuntime,
     _accumulate_usage,
@@ -55,7 +56,6 @@ from app.services.agent_runtime import (
 )
 from app.services.approvals import ApprovalRequired
 from app.services.context import context_breakdown
-from app.services import guardrails, semantic_cache
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
     ModelReply,
