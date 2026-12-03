@@ -85,6 +85,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
   const [canvasOpened,setCanvasOpened]=useState(false);
   const [executions,setExecutions]=useState<WorkflowExecutionDetail[]>([]);
   const [detail,setDetail]=useState<WorkflowExecutionDetail|null>(null);
+  const [formValues,setFormValues]=useState<Record<string,unknown>>({});
   const [mermaid,setMermaid]=useState("");
   const [runInput,setRunInput]=useState("{}");
   const [notice,setNotice]=useState("");
@@ -122,6 +123,15 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
   },[onError,agentFilter?.id,agentFilter?.name]);
 
   useEffect(()=>{void reload();},[reload]);
+
+  useEffect(()=>{
+    if(!detail?.form) return;
+    const initial:Record<string,unknown>={};
+    for(const field of detail.form.fields){
+      if(field.type==="boolean") initial[field.name]=false;
+    }
+    setFormValues(initial);
+  },[detail?.id,detail?.form?.node_id]);
 
   useEffect(()=>{
     if(!current) { setMermaid(""); setExecutions([]); return; }
@@ -243,6 +253,19 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
     setBusy(true);
     try{
       setDetail(await api.resumeWorkflowExecution(id));
+      if(current) setExecutions((await api.workflowExecutions(current.id)).items);
+    }catch(err){onError(err);}
+    finally{setBusy(false);}
+  }
+
+  async function submitForm(){
+    if(!detail?.form) return;
+    setBusy(true);
+    try{
+      setDetail(await api.submitWorkflowForm(detail.id,{
+        values:formValues, token:detail.form.token,
+      }));
+      setFormValues({});
       if(current) setExecutions((await api.workflowExecutions(current.id)).items);
     }catch(err){onError(err);}
     finally{setBusy(false);}
@@ -386,6 +409,35 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
             <Button size="small" type="primary" disabled={busy} onClick={()=>void decide(true)}>{t("批准")}</Button>
             <Button size="small" danger disabled={busy} onClick={()=>void decide(false)}>{t("拒绝")}</Button>
           </Space>}/>}
+        {detail.form&&<Card size="small" title={t("等待填写表单")}>
+          <div className="ui-dialog-form">
+            <Typography.Paragraph>{detail.form.ask}</Typography.Paragraph>
+            {detail.form.fields.map((field)=><Field key={field.name}
+              label={<>{field.label||field.name}{field.required?" *":""}</>}>
+              {field.type==="boolean"
+                ? <Switch checked={Boolean(formValues[field.name])}
+                  onChange={(checked)=>setFormValues((current)=>({...current,[field.name]:checked}))}/>
+                : field.type==="textarea"
+                  ? <Input.TextArea rows={3} value={String(formValues[field.name] ?? "")}
+                    onChange={(event)=>setFormValues((current)=>({...current,[field.name]:event.target.value}))}/>
+                  : field.type==="select"
+                    ? <Select value={String(formValues[field.name] ?? "")}
+                      onChange={(value)=>setFormValues((current)=>({...current,[field.name]:value}))}
+                      options={(field.options??[]).map((option)=>({value:option,label:option}))}/>
+                    : <Input type={field.type==="number"?"number":"text"}
+                      value={String(formValues[field.name] ?? "")}
+                      onChange={(event)=>setFormValues((current)=>({...current,[field.name]:event.target.value}))}/>}
+            </Field>)}
+            <Button type="primary" loading={busy} onClick={()=>void submitForm()}>
+              {t("提交并继续")}
+            </Button>
+          </div>
+        </Card>}
+        {detail.delay&&<Alert type="warning" showIcon message={t("等待延时结束")}
+          description={t("将在 {0} 之后自动续跑。",new Date(detail.delay.resume_at).toLocaleString())}/>}
+        {detail.subflow&&<Alert type="warning" showIcon message={t("等待子流程完成")}
+          description={t("子流程：{0} · 执行 {1}",detail.subflow.workflow,
+            detail.subflow.child_execution_id ?? "—")}/>}
         <Space>
           <Button size="small" disabled={busy||detail.status!=="running"} onClick={()=>void resume(detail.id)}>
             {t("续跑")}

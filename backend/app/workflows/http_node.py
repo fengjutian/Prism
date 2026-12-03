@@ -119,21 +119,23 @@ async def fetch_http(
             payload["content"] = str(body)
 
     try:
-        async with httpx.AsyncClient(
-            timeout=timeout_seconds, follow_redirects=False, transport=transport
-        ) as client:
-            async with client.stream(method, url, headers=request_headers, **payload) as response:
-                chunks: list[bytes] = []
-                total = 0
-                async for chunk in response.aiter_bytes():
-                    remaining = limit + 1 - total
-                    if remaining <= 0:
-                        break
-                    chunks.append(chunk[:remaining])
-                    total += min(len(chunk), remaining)
-                    if total > limit:
-                        break
-                raw = b"".join(chunks)
+        async with (
+            httpx.AsyncClient(
+                timeout=timeout_seconds, follow_redirects=False, transport=transport
+            ) as client,
+            client.stream(method, url, headers=request_headers, **payload) as response,
+        ):
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in response.aiter_bytes():
+                remaining = limit + 1 - total
+                if remaining <= 0:
+                    break
+                chunks.append(chunk[:remaining])
+                total += min(len(chunk), remaining)
+                if total > limit:
+                    break
+            raw = b"".join(chunks)
     except httpx.TimeoutException as exc:
         raise HttpPolicyError("http_timeout", f"HTTP 请求超时（{timeout_seconds}s）") from exc
     except httpx.HTTPError as exc:

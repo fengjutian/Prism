@@ -355,22 +355,22 @@ def _validate_form_node(node: Node) -> None:
     if len(fields) > MAX_FORM_FIELDS:
         raise WorkflowSpecError(f"表单节点 {node.id} 的字段不能超过 {MAX_FORM_FIELDS} 个")
     seen: set[str] = set()
-    for field in fields:
-        if not isinstance(field, dict):
+    for item in fields:
+        if not isinstance(item, dict):
             raise WorkflowSpecError(f"表单节点 {node.id} 的字段必须是对象")
-        name = field.get("name")
+        name = item.get("name")
         if not isinstance(name, str) or not name.strip():
             raise WorkflowSpecError(f"表单节点 {node.id} 的字段缺少 name")
         if name in seen:
             raise WorkflowSpecError(f"表单节点 {node.id} 的字段名重复：{name}")
         seen.add(name)
-        kind = field.get("type", "text")
+        kind = item.get("type", "text")
         if kind not in FORM_FIELD_TYPES:
             raise WorkflowSpecError(
                 f"表单节点 {node.id} 的字段 {name} 类型必须是 {' / '.join(FORM_FIELD_TYPES)}"
             )
         if kind == "select":
-            options = field.get("options")
+            options = item.get("options")
             if not isinstance(options, list) or not options:
                 raise WorkflowSpecError(f"表单节点 {node.id} 的下拉字段 {name} 需要 options")
 

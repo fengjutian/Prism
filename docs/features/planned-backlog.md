@@ -16,7 +16,7 @@
 | 3 | 专家头像 | V1.1 ✅ 已实现 | 存储后端（已有） | 低 |
 | 4 | 表达式能力增强 + 沙箱脚本节点 | V1.1 ✅ 已实现 | 隔离执行器（已有） | 中高 |
 | 5 | 专家市场发布 | V1.2 | 技能包 / 插件市场（已有）、签名体系（新） | 中 |
-| 6 | 通用流程引擎（画布之外） | V1.2 | #4、工作流 DSL | 高 |
+| 6 | 通用流程引擎（画布之外） | V1.2 ✅ 已实现 | #4、工作流 DSL | 高 |
 | 7 | 跨租户 impersonation | V1.2 | 平台超管（已有）、审计锚定（已有） | 高 |
 | 8 | 语义缓存 | V1.2 ✅ 已实现 | embedding 能力（本地哈希向量已有） | 中高 |
 | 9 | Prompt 防火墙 / 内容审核 | V1.2 ✅ 已实现 | 无（规则引擎，分类器未接） | 中 |
@@ -172,7 +172,12 @@ Agent 和工具」。这挡住了真实流程里的数据整形、条件聚合�
 **验收**：打包→发布→另一租户安装→Agent 可用；篡改包被校验和/签名拒绝；
 升级不覆盖用户改过的 Agent；卸载只删「未被用户改过」的资源。
 
-## 6. 通用流程引擎（画布之外）
+## 6. 通用流程引擎（✅ 已实现）
+
+> 实现说明见 [workflow-general-nodes.md](workflow-general-nodes.md)。新增
+> `http` / `form` / `delay` / `subflow` 四类节点，仍走同一个 `advance()` 与
+> checkpoint；HTTP 默认拒绝私网、不跟随跳转；form/delay/subflow 复用
+> 挂起-续跑模型。测试：`test_workflow_general_nodes.py`。
 
 **现状**：工作流 DSL 只有六类节点（agent / tool / branch / loop / approval / noop），
 [workflow-dsl.md](workflow-dsl.md) 明确不做 HTTP / 脚本 / 人工填表节点。

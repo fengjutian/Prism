@@ -106,7 +106,8 @@ output:
 | 文件 | 职责 |
 |---|---|
 | `dsl.py` | 解析、校验（kind/引用/环）、糖展开、`{{path}}` 解析、条件求值、mermaid |
-| `nodes.py` | 六种节点的执行器（只做事，不管重试与调度） |
+| `nodes.py` | 十一种节点的执行器（只做事，不管重试与调度） |
+| `http_node.py` | HTTP 节点：SSRF 防护、超时、响应截断 |
 | `graph.py` | 就绪判定、跳过传播、重试、审批挂起、提交与续跑 |
 | `execution.py` | 线性（`agent_run`）与节点图（`workflow_run`）共用一个 `advance()` 入口 |
 | `backends.py` | 进程内 / Temporal，两者都只会「反复调 advance」 |
@@ -236,17 +237,16 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 
 1. **画布只改 spec，不改语义。** 拖拽画布已实现（见 §6.2），但它不是「另一种工作流」：
    画布存的就是同一份 DSL，后端执行的是同一份 spec。画布不做节点模板、不做分组、
-   不做子流程嵌套、不做画布上的版本历史。**CLI 仍是主路径**——画布解决的是
+   不做子流程的画布内嵌套（`subflow` 节点引用另一条工作流，而不是把子图铺开）、
+   不做画布上的版本历史。**CLI 仍是主路径**——画布解决的是
    「看得见、改得动」，不是「更方便批量生成」。
-2. **本版不做通用流程引擎。** 节点只能调 Agent、工具、脚本；不做 HTTP 节点、人工填表。
-   **已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §6**：节点可插拔，
-   新增 `http` / `form` / `delay` / `subflow`，仍保留确定性重放与 checkpoint。
-   （`script` 节点已落地，见
-   [workflow-expressions-and-script.md](workflow-expressions-and-script.md)。）
+2. **通用节点已落地。** `http` / `form` / `delay` / `subflow` 与脚本节点共用同一个
+   checkpoint/续跑模型，见 [workflow-general-nodes.md](workflow-general-nodes.md)。
+   它们不是「任意插件」：节点类型仍是代码里的静态集合，第三方不能热加载新 kind。
 3. **不做分布式调度。** 单进程 + DB checkpoint 已覆盖「重启续跑」；Temporal 适配层复用
    同一个 `advance()`，属于部署选项而不是新语义。
-4. **不引入新抽象层。** 本版没有「引擎」「运行时」「节点插件」；七个节点、一个 executor、
-   一个分发表。通用引擎立项后会先抽 `NodeExecutor` 协议再扩节点。
+4. **节点分发表是静态的。** 十一种节点、一个 executor、一个分发表；没有运行时
+   `register(kind)` 热插拔。要加节点仍然要改代码、测试与文档。
 5. **表达式仍不做图灵完备。** 已扩成「可判定、必定停机」的表达式（白名单函数 /
    下标 / 三元），但**没有循环、递归、赋值**；真正的图灵完备走隔离执行器里的
    `script` 节点（超时 + 资源上限 + 默认审批），见

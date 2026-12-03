@@ -139,7 +139,7 @@
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
 | 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/workflow_routes.py` |
-| 工作流编排 | 六类节点（agent / tool / branch / loop / approval / noop）、节点级 checkpoint 与续跑、条件出边、循环、审批挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
+| 工作流编排 | 十一类节点（agent / tool / branch / loop / approval / noop / script / **http / form / delay / subflow**）、节点级 checkpoint 与续跑、条件出边、循环、审批/表单/延时/子流程挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`workflows/http_node.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
 | 存储后端 | 产物与技能资源落盘收口到 `StorageBackend` 协议后面；本地实现 + **WebDAV 远端实现**（本地缓存 materialize）+ 可插拔注册（行为与抽象化前逐字节一致） | `services/storage/`、`services/artifacts.py`、`services/skill_package.py` |
 | MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场 + **zip 包上传**、安装/卸载（平台超管）、**stdio / streamable-http 双传输**、子进程环境隔离、连接池配置指纹 | `services/mcp_servers.py`、`services/mcp_market.py`、`services/mcp_client.py`、`services/mcp_pool.py`、`api/mcp_routes.py`、`api/mcp_market_upload.py` |
 | 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/admin.py`、`api/admin_routes.py`、`frontend/src/features/admin/AdminPanel.tsx` |
@@ -165,7 +165,7 @@
 | V1.1 | 专家头像 | 存储后端（已有） | ✅ 已实现，见 [agent-avatars.md](agent-avatars.md) |
 | V1.1 | 表达式能力增强 + 沙箱脚本节点 | 隔离执行器（已有） | ✅ 已实现，见 [workflow-expressions-and-script.md](workflow-expressions-and-script.md) |
 | V1.2 | 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载） | 技能包与插件市场（已有）+ 签名体系 | 📋 已立项，见 §5 |
-| V1.2 | 通用流程引擎（HTTP / script / form / delay / subflow） | #4 + 工作流 DSL | 📋 已立项，见 §6 |
+| V1.2 | 通用流程引擎（HTTP / form / delay / subflow） | #4 + 工作流 DSL | ✅ 已实现，见 [workflow-general-nodes.md](workflow-general-nodes.md) |
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
 | V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现，见 [semantic-cache.md](semantic-cache.md) |
 | V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎；外部分类器未接），见 [guardrails.md](guardrails.md) |

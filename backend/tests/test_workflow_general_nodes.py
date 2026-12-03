@@ -10,8 +10,8 @@ import pytest
 
 from app.core.config import settings
 from app.workflows import graph
-from app.workflows.http_node import HttpPolicyError, fetch_http
 from app.workflows.dsl import WorkflowSpecError, load
+from app.workflows.http_node import HttpPolicyError, fetch_http
 
 
 def _definition(client, name: str, spec: dict) -> dict:

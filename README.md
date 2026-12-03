@@ -1089,6 +1089,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
   见 [docs/features/semantic-cache.md](docs/features/semantic-cache.md)）
 - Prompt 防火墙（租户级 input/output 策略：block / redact / log；输出流式先缓冲；
   事件只存哈希；见 [docs/features/guardrails.md](docs/features/guardrails.md)）
+- 通用流程节点（HTTP / 人工表单 / 延时 / 子流程，共用同一套 checkpoint 与挂起续跑；
+  HTTP 默认拒绝私网且不跟随跳转；见 [docs/features/workflow-general-nodes.md](docs/features/workflow-general-nodes.md)）
 
 ## 重要边界
 
