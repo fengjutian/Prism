@@ -1,3 +1,12 @@
+/* 组成图与编排需要整块宽度：这两页收起预览栏，避免画布被挤成一条。 */
+.studio.is-wide {
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+
+.studio.is-wide .studio-preview {
+  display: none;
+}
+
 /* Agent Studio：左侧选择、中间配置、右侧用真实运行验证。
    三栏都自己滚动，页面本身不再出现第二条滚动条。 */
 
@@ -759,12 +768,20 @@
   min-height: 0;
 }
 
+.workflow-embedded .wf-canvas {
+  height: clamp(360px, 56vh, 640px);
+}
+
 /* ---- 窄屏：三栏改为「Agent 条 + 配置 + 预览」三层 ---- */
 
 @media (max-width: 1180px) {
   .studio {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(320px, 1fr) minmax(280px, 40vh);
+  }
+
+  .studio.is-wide {
+    grid-template-rows: auto minmax(320px, 1fr);
   }
 
   .studio-rail {

@@ -1,6 +1,6 @@
 import {Dialog as BaseDialog} from "@base-ui/react/dialog";
 import {Select as BaseSelect} from "@base-ui/react/select";
-import {Check, ChevronDown} from "lucide-react";
+import {Check, ChevronDown, X} from "lucide-react";
 import type {ComponentProps, ReactNode} from "react";
 import "./controls.css";
 
@@ -42,14 +42,20 @@ export function Table(props:ComponentProps<"table">) {
   return <div className="ctl-table-scroll"><table {...props} className="ctl-table"/></div>;
 }
 
-export function Dialog({open,onOpenChange,title,children,wide=false}:{
+export function Dialog({open,onOpenChange,title,children,wide=false,closeLabel="关闭",closeDisabled=false}:{
   open:boolean;onOpenChange:(open:boolean)=>void;title:string;children:ReactNode;wide?:boolean;
+  closeLabel?:string;closeDisabled?:boolean;
 }) {
   return <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
     <BaseDialog.Portal>
       <BaseDialog.Backdrop className="ctl-dialog-backdrop"/>
       <BaseDialog.Popup className={wide?"ctl-dialog-popup ctl-dialog-popup-wide":"ctl-dialog-popup"}>
-        <BaseDialog.Title>{title}</BaseDialog.Title>
+        <header className="ctl-dialog-header">
+          <BaseDialog.Title>{title}</BaseDialog.Title>
+          <BaseDialog.Close type="button" className="ctl-dialog-close" aria-label={closeLabel} disabled={closeDisabled}>
+            <X size={18} aria-hidden="true"/>
+          </BaseDialog.Close>
+        </header>
         {children}
       </BaseDialog.Popup>
     </BaseDialog.Portal>

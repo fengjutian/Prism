@@ -86,7 +86,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
         </tbody>
       </Table>
     </section>
-    <Dialog open={dialog==="create"} title={t("记一条")} onOpenChange={(open)=>{
+    <Dialog open={dialog==="create"} title={t("记一条")} closeLabel={t("关闭")} closeDisabled={busy} onOpenChange={(open)=>{
       if(!open&&!busy) setDialog(null);
     }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void add(); }}>
@@ -112,7 +112,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
       </form>
     </Dialog>
     {me?.permissions.includes("write:agents")&&<Dialog open={dialog==="transfer"}
-      title={t("Agent 记忆迁移")} onOpenChange={(open)=>{ if(!open) setDialog(null); }}>
+      title={t("Agent 记忆迁移")} closeLabel={t("关闭")} onOpenChange={(open)=>{ if(!open) setDialog(null); }}>
       <MemoryTransfer agents={agents} onError={onError} onImported={()=>void reload(query||undefined)}/>
       <div className="ui-dialog-actions"><Button onClick={()=>setDialog(null)}>{t("关闭")}</Button></div>
     </Dialog>}

@@ -109,7 +109,7 @@ export function buildCompositionGraph(
 
   const root:CompositionNodeData={
     role:"agent", title:agent.name, value:draft.model||agent.model,
-    detail:draft.welcome_message.trim()?draft.welcome_message.trim():agent.id,
+    detail:firstLine(agent.description ?? "")||agent.id,
   };
 
   const nodes:Node[]=[

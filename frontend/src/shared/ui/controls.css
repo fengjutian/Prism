@@ -27,7 +27,14 @@
   color:var(--ink); padding:20px; box-shadow:var(--shadow);
 }
 .ctl-dialog-popup-wide { width:min(640px,calc(100% - 40px)); }
-.ctl-dialog-popup h2 { margin:0 0 20px; font-size:20px; }
+.ctl-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.ctl-dialog-header h2 { margin:0; font-size:20px; overflow-wrap:anywhere; }
+.ctl-dialog-close {
+  display:grid; place-items:center; flex:none; width:36px; height:36px;
+  border:0; border-radius:8px; background:transparent; color:var(--muted);
+}
+.ctl-dialog-close:hover:not(:disabled) { background:var(--subtle); color:var(--ink); }
+.ctl-dialog-close:disabled { opacity:.5; }
 .ui-dialog-form { display:grid; gap:14px; }
 .ui-dialog-form label { display:grid; gap:6px; }
 .ui-dialog-actions { display:flex; justify-content:flex-end; gap:10px; }

@@ -114,6 +114,12 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     finally { setBusy(false); }
   }
 
+  const closeDraft=()=>{
+    if(busy) return;
+    setDraft(null);
+    setKey("");
+  };
+
   return <>
     <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
       <div className="model-provider-heading">
@@ -168,7 +174,8 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </tbody>
       </Table>
     </section>
-    {draft&&<Dialog open wide title={draft.name||t("自定义供应商")} onOpenChange={(open)=>{if(!open&&!busy){setDraft(null);setKey("");}}}>
+    {draft&&<Dialog open wide title={draft.name||t("自定义供应商")} closeLabel={t("关闭")} closeDisabled={busy}
+      onOpenChange={(open)=>{if(!open) closeDraft();}}>
       <form className="ui-dialog-form" onSubmit={(event)=>{event.preventDefault();void save();}}>
         {draftError&&<div className="model-provider-form-error" role="alert">{draftError}</div>}
         <label>{t("供应商 ID")}
@@ -203,6 +210,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
           )).slice(0,200).join("\n"))}>{t("填入发现的模型")}</Button>}
         </section>}
         <div className="memory-actions">
+          <Button type="button" disabled={busy} onClick={closeDraft}>{t("取消")}</Button>
           <Button disabled={busy} onClick={(event)=>{
             if(event.currentTarget.form?.reportValidity()) void save(true);
           }}>{t("保存并测试连接")}</Button>

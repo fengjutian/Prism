@@ -559,7 +559,7 @@ export function AgentStudio() {
     </div>;
   }
 
-  return <div className="studio">
+  return <div className={`studio${section==="graph"||section==="orchestration"?" is-wide":""}`}>
     <aside className="studio-rail" aria-label={t("Agent 列表")}>
       <div className="studio-rail-head">
         <label className="studio-search">

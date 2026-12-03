@@ -284,7 +284,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
         </> : null}
       </Card>}
-    {canWrite&&<Dialog open={createOpen} title={t("新建知识库")}
+    {canWrite&&<Dialog open={createOpen} title={t("新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void createBase(); }}>
         <label>{t("知识库名称")}

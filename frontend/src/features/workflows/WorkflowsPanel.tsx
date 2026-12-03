@@ -28,9 +28,10 @@ function sampleSpec(agentName:string):string{
   return JSON.stringify({
     name:"审批后发布",
     nodes:[
-      {id:"draft",kind:"agent",agent:agentName,prompt:"为 {{input.topic}} 写一段不超过 100 字的摘要"},
-      {id:"confirm",kind:"approval",ask:"确认发布：{{draft.text}}"},
-      {id:"publish",kind:"noop",input:{published:true}},
+      {id:"draft",kind:"agent",agent:agentName,prompt:"为 {{input.topic}} 写一段不超过 100 字的摘要",
+        position:{x:0,y:120}},
+      {id:"confirm",kind:"approval",ask:"确认发布：{{draft.text}}",position:{x:320,y:120}},
+      {id:"publish",kind:"noop",input:{published:true},position:{x:640,y:120}},
     ],
     edges:[{from:"draft",to:"confirm"},{from:"confirm",to:"publish"}],
     output:{body:"{{draft.text}}"},
@@ -78,6 +79,9 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
   const [definitions,setDefinitions]=useState<WorkflowDefinition[]>([]);
   const [selected,setSelected]=useState<string>("");
   const [activeTab,setActiveTab]=useState("definitions");
+  // 画布第一次打开时才挂载（隐藏容器里测不到尺寸，fitView 会把节点叠到 0,0）；
+  // 之后保持挂载，切页签不丢未保存的拖动。
+  const [canvasOpened,setCanvasOpened]=useState(false);
   const [executions,setExecutions]=useState<WorkflowExecutionDetail[]>([]);
   const [detail,setDetail]=useState<WorkflowExecutionDetail|null>(null);
   const [mermaid,setMermaid]=useState("");
@@ -278,7 +282,8 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
       <Workflow size={14} aria-hidden="true"/>
       {t("只显示引用了 {0} 的工作流；新建时也会用这个 Agent 预填。",agentFilter?.name ?? t("当前 Agent"))}
     </div>}
-    <Tabs className="workspace-tabs" activeKey={activeTab} onChange={setActiveTab}
+    <Tabs className="workspace-tabs" activeKey={activeTab}
+      onChange={(key)=>{setActiveTab(key); if(key==="canvas") setCanvasOpened(true);}}
       tabBarExtraContent={activeTab==="definitions"
         ? <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
           onClick={()=>void reload()}/>
@@ -297,7 +302,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
       </div>},
       {key:"canvas",icon:<WorkflowIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("画布"),
         children:<div className="workspace-tabs-pane">
-        <Card size="small">
+        {activeTab==="canvas"&&<Card size="small">
           <div className="stack">
             <Space wrap>
               <Select aria-label={t("工作流定义")} placeholder={t("选一个已有定义来编辑")}
@@ -320,7 +325,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
                 notice={activeTab==="canvas"?notice:undefined}/>
             </Suspense>
           </div>
-        </Card>
+        </Card>}
       </div>},
 
       {key:"create",icon:<FilePlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("新建工作流"),children:<Card size="small">
