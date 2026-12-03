@@ -1,11 +1,12 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Empty, List, Progress, Select, Table, Tag, Typography,
+  Button, Card, Empty, Progress, Select, Table, Typography,
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api,downloadUsage} from "../../api";
 import type {QuotaStatus,UsageBreakdown,UsageBucket,UsageOverview} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import "./usage.css";
 
 const USAGE_DIMENSIONS=[
   {value:"agent",label:"按 Agent"},
@@ -84,33 +85,36 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
       render:(value:number)=><Typography.Text type="secondary">{(value/1000).toFixed(1)}s</Typography.Text>},
   ];
 
-  return <div className="workspace-page">
-    <div className="workspace-page-split">
-      <Card size="small" title={t("统计窗口")}
-        extra={<Button onClick={()=>void reload()} disabled={busy}>{t("刷新")}</Button>}>
-        <div className="stack">
+  return <div className="workspace-page usage-page" aria-busy={busy}>
+      <Card size="small">
+        <div className="usage-filters">
+          <div className="usage-filter">
           <label className="muted" htmlFor="usage-days">{t("时间范围")}</label>
           <Select id="usage-days" value={days} style={{width:"100%"}}
             onChange={(value)=>setDays(Number(value))}
             options={[7,30,90,365].map((value)=>({value,label:t("最近 {0} 天",value)}))}/>
+          </div>
+          <div className="usage-filter">
           <label className="muted" htmlFor="usage-bucket">{t("时间粒度")}</label>
           <Select id="usage-bucket" value={bucket} style={{width:"100%"}} onChange={setBucket}
             options={USAGE_BUCKETS.map((item)=>({value:item.value,label:t(item.label)}))}/>
+          </div>
+          <div className="usage-filter">
           <label className="muted" htmlFor="usage-dimension">{t("分解维度")}</label>
           <Select id="usage-dimension" value={dimension} style={{width:"100%"}} onChange={setDimension}
             options={USAGE_DIMENSIONS.map((item)=>({value:item.value,label:t(item.label)}))}/>
+          </div>
+          <div className="usage-actions">
+          <Button onClick={()=>void reload()} disabled={busy}>{t("刷新")}</Button>
           <Button loading={exporting} onClick={()=>void exportTimeline()}>
             {exporting?t("导出中…"):t("导出用量趋势 XLSX")}
           </Button>
+          </div>
         </div>
-        <Typography.Paragraph type="secondary" style={{marginTop:12,marginBottom:0}}>
-          {t("金额只统计 token 已上报、且价格表里有这个模型的运行；覆盖率低于 100% 时，金额是下限而不是全部花费。价格表由 MODEL_PRICES 配置。")}
-        </Typography.Paragraph>
       </Card>
 
-      <Card size="small" title={t("用量")}
-        extra={<Tag>{t("最近")} {days} {t("天")}</Tag>}>
         {overview ? <>
+        <Card size="small" title={t("用量概览")}>
           <div className="stat-grid">
             <div className="stat"><b>{overview.runs}</b><small>{t("运行次数")}</small></div>
             <div className="stat"><b>{overview.succeeded}</b><small>{t("成功")}</small></div>
@@ -121,9 +125,9 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
             <div className="stat"><b>{money(overview.cost_micros)}</b><small>{t("金额")}</small></div>
             <div className="stat"><b>{Math.round(overview.cost_coverage*100)}%</b><small>{t("计费覆盖")}</small></div>
           </div>
-          <Typography.Text type="secondary">
+          <div className="usage-tokens"><Typography.Text type="secondary">
             {t("输入 token")} {overview.prompt_tokens} · {t("输出 token")} {overview.completion_tokens} · {t("token 覆盖")} {Math.round(overview.usage_coverage*100)}% · {t("日配额")} {overview.daily_run_quota || t("不限")} {t("次")}
-          </Typography.Text>
+          </Typography.Text></div>
 
           {quota ? <div style={{marginTop:10}}>
             <Typography.Text type="secondary">
@@ -135,24 +139,31 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
               size="small" status={quota.used_tokens>=quota.limit_tokens?"exception":"normal"}/>
           </div> : null}
 
-          <Typography.Title level={5} style={{marginTop:18}}>{t("时间序列")}</Typography.Title>
-          <List size="small" className="usage-timeline" loading={loading}
-            dataSource={visible.some((item)=>item.runs>0) ? visible : []}
-            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有运行记录。")}/>}}
-            renderItem={(item)=><List.Item>
-              <div className="bar-row">
-                <span className="bar-label">{item.key}</span>
-                <Progress percent={Math.round(item.runs/maxRuns*100)} showInfo={false} size="small"/>
-                <span className="bar-value">{item.runs}</span>
-              </div>
-            </List.Item>}/>
+          <details className="usage-billing-note">
+            <summary>{t("计费说明")}</summary>
+            {t("金额只统计 token 已上报、且价格表里有这个模型的运行；覆盖率低于 100% 时，金额是下限而不是全部花费。价格表由 MODEL_PRICES 配置。")}
+          </details>
+        </Card>
 
-          <Typography.Title level={5} style={{marginTop:18}}>{t(dimensionLabel)}</Typography.Title>
+        <Card size="small" title={t("运行趋势")}
+          extra={<span className="muted">{visible.length>0&&`${visible[0].key} — ${visible[visible.length-1].key}`}</span>}>
+          {visible.some((item)=>item.runs>0) ? <ul className="usage-chart">
+            {visible.map((item)=>{
+              const label=`${item.key} · ${t("运行次数")} ${item.runs}`;
+              return <li key={item.key} title={label} aria-label={label}>
+                <span className="usage-chart-bar" data-empty={item.runs===0}
+                  style={{height:`${item.runs/maxRuns*100}%`}}/>
+              </li>;
+            })}
+          </ul> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有运行记录。")}/>}
+        </Card>
+
+        <Card size="small" title={t(dimensionLabel)}>
           <Table<UsageBreakdown> rowKey="key" size="small" columns={columns}
             dataSource={breakdown} loading={loading} pagination={false} scroll={{x:560}}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有可分解的记录。")}/>}}/>
-        </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有用量数据。")}/>}
-      </Card>
-    </div>
+        </Card>
+        </> : <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t(loading?"加载中…":"没有用量数据。")}/></Card>}
   </div>;
 }

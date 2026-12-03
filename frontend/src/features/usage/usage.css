@@ -1,0 +1,22 @@
+.usage-page { display: grid; gap: 16px; align-content: start; }
+.usage-page > * { min-width: 0; }
+.usage-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.usage-filter { display: grid; gap: 5px; flex: 1 1 135px; min-width: 0; }
+.usage-filter label { font-size: 12px; }
+.usage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.usage-tokens { margin-top: 10px; }
+.usage-billing-note { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.usage-billing-note summary { cursor: pointer; width: fit-content; }
+.usage-chart {
+  display: flex;
+  gap: clamp(1px, .4vw, 6px);
+  height: 132px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%);
+}
+.usage-chart li { flex: 1; min-width: 0; display: flex; align-items: end; justify-content: center; }
+.usage-chart-bar { width: 100%; max-width: 42px; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.usage-chart-bar[data-empty="true"] { background: var(--line); }
