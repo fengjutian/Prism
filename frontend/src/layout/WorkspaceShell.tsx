@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Button, Drawer, Dropdown, Grid, Input, Menu, Modal} from "../shared/ui/kit";
+import {Button, Drawer, Dropdown, Grid, Input, Menu, Modal, Spin} from "../shared/ui/kit";
 import {DiceAvatar} from "../shared/ui/DiceAvatar";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
@@ -8,7 +8,7 @@ import {Ellipsis, Menu as MenuIcon, Plus, Search, Server} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
-import {useActiveAgent, useWorkspace} from "../stores/workspace";
+import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspace";
 import {useAuth} from "../stores/auth";
 import {useChat} from "../stores/chat";
 import {BrandMark} from "../desktop/BrandMark";
@@ -32,6 +32,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const server=useServerStatus();
 
   const agents=useWorkspace((state)=>state.agents);
+  const agentsLoading=useAgentsLoading();
+  const agentsFailed=useWorkspace((state)=>state.loadFailed);
+  const loadAgents=useWorkspace((state)=>state.load);
   const activeAgent=useActiveAgent();
   const setActive=useWorkspace((state)=>state.setActive);
   const me=useAuth((state)=>state.me);
@@ -75,6 +78,8 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
           closeMobile();
           setAgentName("");
         }}/></div>
+      {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
+      {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
       {agents.map((agent)=><button type="button" key={agent.id}
         className={`agent ${activeAgent?.id===agent.id?"active":""}`}
         aria-pressed={activeAgent?.id===agent.id}

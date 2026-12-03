@@ -412,6 +412,7 @@ export const english = new Map<string,string>([
   ["组织数据加载失败","Could not load organization data"],
   ["连接恢复后会自动重试，也可以立即重试。","It retries automatically when the connection recovers, or retry now."],
   ["重试","Retry"],
+  ["Agent 加载失败","Could not load agents"],
   ["数据未加载","Not loaded"],
   ["请求已取消（页面已切换或连接超时）","Request cancelled (page changed or connection timed out)"],
   ["系统提示与注入","System prompt and injected context"],

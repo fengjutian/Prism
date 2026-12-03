@@ -1,0 +1,907 @@
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {Link,useSearchParams} from "react-router-dom";
+import {
+  Alert, App, AutoComplete, Button, Card, Checkbox, Empty, Field, Input, Modal, Select, Slider,
+  Space, Spin, Tag, Typography,
+} from "../../shared/ui/kit";
+import {AgentAvatar} from "../../shared/ui/AgentAvatar";
+import {api, sendMessageStream} from "../../api";
+import type {Agent, AgentRelease, AgentTool, AgentVersion, Run, RunEvent, Secret, Skill} from "../../types";
+import {usePreferences} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
+import {useUi} from "../../stores/ui";
+import {useWorkspace} from "../../stores/workspace";
+import {time} from "../../shared/format";
+import {
+  History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Wrench,
+} from "lucide-react";
+import "./studio.css";
+
+/** Studio 的五个分区。顺序就是「先定是谁 → 再定怎么想 → 再定能用什么 → 最后发」。 */
+const SECTIONS = [
+  {key:"identity", label:"身份"},
+  {key:"prompt", label:"模型与提示词"},
+  {key:"capabilities", label:"技能与凭据"},
+  {key:"tools", label:"工具与策略"},
+  {key:"publish", label:"版本与发布"},
+] as const;
+type SectionKey = typeof SECTIONS[number]["key"];
+
+export interface StudioDraft {
+  name:string;
+  description:string;
+  model:string;
+  system_prompt:string;
+  skill_names:string[];
+  secret_names:string[];
+}
+
+/** 把 Agent 转成可编辑草稿；新建/切换 Agent 时都从同一处生成，避免两套默认值。 */
+export function draftFromAgent(agent:Agent|null):StudioDraft {
+  return {
+    name:agent?.name ?? "",
+    description:agent?.description ?? "",
+    model:agent?.model ?? "",
+    system_prompt:agent?.system_prompt ?? "You are a helpful assistant.",
+    skill_names:[...(agent?.skill_names ?? [])],
+    secret_names:[...(agent?.secret_names ?? [])],
+  };
+}
+
+/** 草稿与已保存配置的差异字段（中文标签），用于「未保存」提示与体积很小的测试。 */
+export function draftDiff(draft:StudioDraft, agent:Agent|null):string[] {
+  if(!agent) return [];
+  const changed:string[]=[];
+  if(draft.name.trim()!==agent.name) changed.push("名称");
+  if(draft.description.trim()!==(agent.description ?? "")) changed.push("描述");
+  if(draft.model.trim()!==agent.model) changed.push("模型");
+  if(draft.system_prompt!==agent.system_prompt) changed.push("系统提示词");
+  if(!sameSet(draft.skill_names,agent.skill_names)) changed.push("技能");
+  if(!sameSet(draft.secret_names,agent.secret_names ?? [])) changed.push("凭据");
+  return changed;
+}
+
+function sameSet(left:string[], right:string[]):boolean {
+  if(left.length!==right.length) return false;
+  const set=new Set(right);
+  return left.every((item)=>set.has(item));
+}
+
+interface PreviewMessage {
+  id:string;
+  role:"user"|"assistant";
+  content:string;
+  tools?:string[];
+}
+
+const MAX_SKILLS=20;
+
+function statusTag(status:string) {
+  const color=status==="succeeded" ? "success"
+    : status==="failed" ? "error"
+      : status==="running" ? "processing"
+        : status==="waiting_approval" ? "warning" : "default";
+  return <Tag color={color}>{status}</Tag>;
+}
+
+/**
+ * Agent Studio：单个 Agent 的一站式工作台。
+ *
+ * 与「Agent 管理」列表 + 抽屉编辑的分工：
+ * - 列表页负责批量浏览、模板/人设创建与快速编辑；
+ * - Studio 负责坐下来把一个 Agent 调好：左侧切 Agent，中间改配置，右侧用**真实运行**
+ *   验证，最后在同一页存版本、发布灰度。
+ *
+ * 预览刻意走已保存配置：请求由后端按 `agents` 当前行（或发布快照）组装，
+ * 前端草稿不会凭空进入模型上下文。有未保存改动时明确提示先保存，避免「改了却没生效」
+ * 的误判。
+ */
+export function AgentStudio() {
+  const {t,language}=usePreferences();
+  const {message}=App.useApp();
+  const [params,setParams]=useSearchParams();
+  const handleError=useUi((state)=>state.handle);
+  const me=useAuth((state)=>state.me);
+  const agents=useWorkspace((state)=>state.agents);
+  const activeAgentId=useWorkspace((state)=>state.activeAgentId);
+  const setActive=useWorkspace((state)=>state.setActive);
+  const upsert=useWorkspace((state)=>state.upsert);
+
+  const canWrite=me?.permissions.includes("write:agents") ?? false;
+  const requested=params.get("agent");
+  const selected=agents.find((agent)=>agent.id===requested)
+    ?? agents.find((agent)=>agent.id===activeAgentId)
+    ?? agents[0]
+    ?? null;
+
+  const [section,setSection]=useState<SectionKey>("identity");
+  const [draft,setDraft]=useState<StudioDraft>(()=>draftFromAgent(selected));
+  const [formError,setFormError]=useState("");
+  const [saving,setSaving]=useState(false);
+  const [search,setSearch]=useState("");
+  const [newName,setNewName]=useState<string|null>(null);
+  const [creating,setCreating]=useState(false);
+
+  const [skills,setSkills]=useState<Skill[]>([]);
+  const [secrets,setSecrets]=useState<Secret[]>([]);
+  const [models,setModels]=useState<string[]>([]);
+
+  const [tools,setTools]=useState<AgentTool[]>([]);
+  const [toolsLoading,setToolsLoading]=useState(false);
+  const [toolsTick,setToolsTick]=useState(0);
+
+  const [runs,setRuns]=useState<Run[]>([]);
+  const [runsLoading,setRunsLoading]=useState(false);
+  const [runsTick,setRunsTick]=useState(0);
+  const [openRunId,setOpenRunId]=useState<string|null>(null);
+  const [events,setEvents]=useState<RunEvent[]>([]);
+  const [eventsLoading,setEventsLoading]=useState(false);
+
+  const [versions,setVersions]=useState<AgentVersion[]>([]);
+  const [releases,setReleases]=useState<AgentRelease[]>([]);
+  const [publishLoading,setPublishLoading]=useState(false);
+  const [versionLabel,setVersionLabel]=useState("");
+  const [busyKey,setBusyKey]=useState("");
+
+  const [previewMessages,setPreviewMessages]=useState<PreviewMessage[]>([]);
+  const [previewInput,setPreviewInput]=useState("");
+  const [previewText,setPreviewText]=useState("");
+  const [previewTools,setPreviewTools]=useState<string[]>([]);
+  const [previewBusy,setPreviewBusy]=useState(false);
+  const [previewError,setPreviewError]=useState("");
+  const [previewTab,setPreviewTab]=useState<"preview"|"runs">("preview");
+  const previewConversation=useRef<string|null>(null);
+  const previewToolsRef=useRef<string[]>([]);
+  const previewScroll=useRef<HTMLDivElement|null>(null);
+
+  const dirtyFields=useMemo(()=>draftDiff(draft,selected),[draft,selected]);
+  const dirty=dirtyFields.length>0;
+  const promptLimit=me?.system_prompt_max_chars;
+  const filteredAgents=useMemo(()=>{
+    const needle=search.trim().toLowerCase();
+    if(!needle) return agents;
+    return agents.filter((agent)=>agent.name.toLowerCase().includes(needle)
+      || agent.model.toLowerCase().includes(needle));
+  },[agents,search]);
+
+  /** 切换 Agent 的唯一入口：URL 参数与全局 activeAgent 一起改，聊天页/侧栏保持一致。 */
+  function selectAgent(id:string) {
+    setParams({agent:id},{replace:true});
+    setActive(id);
+  }
+
+  useEffect(()=>{
+    setDraft(draftFromAgent(selected));
+    setFormError("");
+  },[selected?.id,selected?.updated_at]);
+
+  useEffect(()=>{
+    let stale=false;
+    api.skills(0,200).then((page)=>{ if(!stale) setSkills(page.items); }).catch(()=>undefined);
+    api.secrets().then((items)=>{ if(!stale) setSecrets(items); }).catch(()=>undefined);
+    api.enabledModels().then((result)=>{ if(!stale) setModels(result.models); }).catch(()=>undefined);
+    return ()=>{ stale=true; };
+  },[]);
+
+  useEffect(()=>{
+    if(!selected) return;
+    let stale=false;
+    setToolsLoading(true);
+    api.agentTools(selected.id)
+      .then((page)=>{ if(!stale) setTools(page.items); })
+      .catch((error)=>{ if(!stale) handleError(error); })
+      .finally(()=>{ if(!stale) setToolsLoading(false); });
+    return ()=>{ stale=true; };
+  },[selected?.id,toolsTick,handleError]);
+
+  useEffect(()=>{
+    if(!selected) { setRuns([]); return; }
+    let stale=false;
+    setRunsLoading(true);
+    api.runs(selected.id,8)
+      .then((page)=>{ if(!stale) setRuns(page.items); })
+      .catch((error)=>{ if(!stale) handleError(error); })
+      .finally(()=>{ if(!stale) setRunsLoading(false); });
+    return ()=>{ stale=true; };
+  },[selected?.id,runsTick,handleError]);
+
+  const refreshReleases=useCallback(async(agentId:string)=>{
+    const [versionList,releaseList]=await Promise.all([
+      api.agentVersions(agentId),
+      api.agentReleases(agentId,true),
+    ]);
+    setVersions(versionList);
+    setReleases(releaseList);
+  },[setVersions,setReleases]);
+
+  useEffect(()=>{
+    if(section!=="publish"||!selected) return;
+    let stale=false;
+    setPublishLoading(true);
+    refreshReleases(selected.id)
+      .catch((error)=>{ if(!stale) handleError(error); })
+      .finally(()=>{ if(!stale) setPublishLoading(false); });
+    return ()=>{ stale=true; };
+  },[section,selected?.id,refreshReleases,handleError]);
+
+  // 切换 Agent 时预览与运行详情都失效：旧对话属于旧 Agent，留着只会误读。
+  useEffect(()=>{
+    previewConversation.current=null;
+    previewToolsRef.current=[];
+    setPreviewMessages([]);
+    setPreviewInput("");
+    setPreviewText("");
+    setPreviewTools([]);
+    setPreviewError("");
+    setOpenRunId(null);
+    setEvents([]);
+    setVersionLabel("");
+  },[selected?.id]);
+
+  useEffect(()=>{
+    const node=previewScroll.current;
+    if(node) node.scrollTop=node.scrollHeight;
+  },[previewMessages,previewText]);
+
+  function updateDraft(patch:Partial<StudioDraft>) {
+    setFormError("");
+    setDraft((current)=>({...current,...patch}));
+  }
+
+  function toggleSkill(name:string, checked:boolean) {
+    updateDraft({skill_names:checked
+      ? [...draft.skill_names,name]
+      : draft.skill_names.filter((item)=>item!==name)});
+  }
+
+  async function save():Promise<boolean> {
+    if(!selected||!canWrite) return false;
+    if(!draft.name.trim()) { setFormError(t("请填写名称")); return false; }
+    if(!draft.model.trim()) { setFormError(t("请填写模型名")); return false; }
+    if(!draft.system_prompt.trim()) { setFormError(t("请填写系统提示词")); return false; }
+    if(draft.skill_names.length>MAX_SKILLS) {
+      setFormError(t("每个 Agent 最多绑定 20 个技能。")); return false;
+    }
+    setFormError("");
+    setSaving(true);
+    try {
+      const saved=await api.updateAgent(selected.id,{
+        name:draft.name.trim(),
+        description:draft.description.trim()||null,
+        model:draft.model.trim(),
+        system_prompt:draft.system_prompt,
+        skill_names:draft.skill_names,
+        secret_names:draft.secret_names,
+      });
+      upsert(saved);
+      setDraft(draftFromAgent(saved));
+      message.success(t("配置已保存，右侧预览从现在起使用新配置。"));
+      return true;
+    } catch(error) {
+      handleError(error);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function createAgent() {
+    const name=newName?.trim();
+    if(!name||creating) return;
+    setCreating(true);
+    try {
+      const created=await useWorkspace.getState().create(name);
+      if(created) {
+        setNewName(null);
+        selectAgent(created.id);
+        setSection("identity");
+      }
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  function resetPreview() {
+    previewConversation.current=null;
+    previewToolsRef.current=[];
+    setPreviewMessages([]);
+    setPreviewText("");
+    setPreviewTools([]);
+    setPreviewError("");
+  }
+
+  async function sendPreview() {
+    const content=previewInput.trim();
+    if(!content||!selected||previewBusy) return;
+    if(dirty) { setPreviewError(t("有未保存改动：预览会使用已保存的配置。")); }
+    else setPreviewError("");
+    const userMessage:PreviewMessage={id:`local-user-${Date.now()}`,role:"user",content};
+    setPreviewMessages((items)=>[...items,userMessage]);
+    setPreviewInput("");
+    setPreviewText("");
+    setPreviewTools([]);
+    previewToolsRef.current=[];
+    setPreviewBusy(true);
+    try {
+      if(!previewConversation.current) {
+        const conversation=await api.createConversation(selected.id,"craft");
+        previewConversation.current=conversation.id;
+      }
+      await sendMessageStream(previewConversation.current,content,{
+        onDelta:(text)=>setPreviewText((current)=>current+text),
+        onToolCall:(tool)=>{
+          previewToolsRef.current=[...previewToolsRef.current,tool];
+          setPreviewTools(previewToolsRef.current);
+        },
+        onToolResult:(tool,status)=>{
+          previewToolsRef.current=[...previewToolsRef.current,`${tool}:${status}`];
+          setPreviewTools(previewToolsRef.current);
+        },
+        onCompleted:(payload)=>{
+          setPreviewMessages((items)=>[...items,{
+            id:payload.assistant_message.id,
+            role:"assistant",
+            content:payload.assistant_message.content,
+            tools:previewToolsRef.current.length ? [...previewToolsRef.current] : undefined,
+          }]);
+          setRunsTick((tick)=>tick+1);
+        },
+        onApprovalRequired:(_approvalId,tool)=>{
+          setPreviewError(t("工具 {0} 需要人工审批，可在「审批」页处理后继续。",tool));
+        },
+        onError:(code,detail)=>{
+          setPreviewError(`${code}: ${detail}`);
+        },
+      });
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setPreviewBusy(false);
+      setPreviewText("");
+    }
+  }
+
+  async function openRun(runId:string) {
+    setOpenRunId(runId);
+    setEvents([]);
+    setEventsLoading(true);
+    try {
+      const page=await api.runEvents(runId);
+      setEvents(page.items);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setEventsLoading(false);
+    }
+  }
+
+  async function snapshot() {
+    if(!selected) return;
+    setBusyKey("snapshot");
+    try {
+      const created=await api.createAgentVersion(selected.id,versionLabel.trim()||null);
+      setVersionLabel("");
+      message.success(t("已存为 v{0}。",created.version));
+      await refreshReleases(selected.id);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  async function publish(version:AgentVersion,channel:"stable"|"canary") {
+    if(!selected) return;
+    setBusyKey(`publish-${channel}-${version.id}`);
+    try {
+      await api.publishAgentRelease(selected.id,{
+        version_id:version.id,channel,traffic_percent:channel==="canary"?10:0,
+      });
+      message.success(channel==="stable"
+        ? t("已发布 v{0} 为稳定版。",version.version)
+        : t("已创建 v{0} 的灰度（10%）。",version.version));
+      await refreshReleases(selected.id);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  async function setTraffic(release:AgentRelease, percent:number) {
+    if(!selected) return;
+    setBusyKey(`traffic-${release.id}`);
+    try {
+      await api.updateAgentReleaseTraffic(selected.id,release.id,percent);
+      message.success(t("灰度比例已调整为 {0}%。",percent));
+      await refreshReleases(selected.id);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  async function promote(release:AgentRelease) {
+    if(!selected) return;
+    setBusyKey(`promote-${release.id}`);
+    try {
+      await api.promoteAgentRelease(selected.id,release.id);
+      message.success(t("v{0} 已转正，全量生效。",release.version));
+      await refreshReleases(selected.id);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  async function archive(release:AgentRelease) {
+    if(!selected) return;
+    setBusyKey(`archive-${release.id}`);
+    try {
+      await api.archiveAgentRelease(selected.id,release.id);
+      message.success(t("已撤回 v{0} 的灰度。",release.version));
+      await refreshReleases(selected.id);
+    } catch(error) {
+      handleError(error);
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  const activeStable=releases.find((item)=>item.channel==="stable"&&item.status==="active");
+  const activeCanary=releases.find((item)=>item.channel==="canary"&&item.status==="active");
+
+  if(!agents.length) {
+    return <div className="workspace-page">
+      <Card title={t("Agent Studio")}>
+        <Empty description={t("还没有 Agent。先创建一个，再进 Studio 调配置。")}/>
+        <Space style={{marginTop:16}}>
+          <Button type="primary" disabled={!canWrite} onClick={()=>setNewName("")}>
+            {t("新建 Agent")}
+          </Button>
+          <Link to="/agents"><Button>{t("从模板创建")}</Button></Link>
+        </Space>
+      </Card>
+      <NewAgentDialog name={newName} creating={creating} canWrite={canWrite}
+        onChange={setNewName} onCancel={()=>setNewName(null)} onSubmit={()=>void createAgent()}/>
+    </div>;
+  }
+
+  return <div className="studio">
+    <aside className="studio-rail" aria-label={t("Agent 列表")}>
+      <div className="studio-rail-head">
+        <label className="studio-search">
+          <Search size={15} aria-hidden="true"/>
+          <input value={search} onChange={(event)=>setSearch(event.target.value)}
+            placeholder={t("搜索 Agent")} aria-label={t("搜索 Agent")}/>
+        </label>
+        <Button size="small" type="text" icon={<Plus size={16}/>} disabled={!canWrite}
+          aria-label={t("新建 Agent")} onClick={()=>setNewName("")}/>
+      </div>
+      <div className="studio-agent-list">
+        {filteredAgents.map((agent)=><button type="button" key={agent.id}
+          className={`studio-agent${selected?.id===agent.id?" is-active":""}`}
+          aria-pressed={selected?.id===agent.id}
+          onClick={()=>selectAgent(agent.id)}>
+          <AgentAvatar agent={agent} size={32} shape="square"/>
+          <span className="studio-agent-copy">
+            <strong>{agent.name}</strong>
+            <small>{agent.model}</small>
+          </span>
+        </button>)}
+        {!filteredAgents.length&&<Typography.Text type="secondary">
+          {t("没有匹配的 Agent。")}
+        </Typography.Text>}
+      </div>
+      <div className="studio-rail-foot">
+        <Link to="/agents" className="studio-link">{t("Agent 管理")}</Link>
+        <Link to="/tools" className="studio-link">{t("工具与策略")}</Link>
+      </div>
+    </aside>
+
+    <section className="studio-editor" aria-label={t("配置")}>
+      <header className="studio-editor-head">
+        <div className="studio-identity">
+          {selected && <AgentAvatar agent={selected} size={44} shape="square"/>}
+          <div className="studio-identity-copy">
+            <div className="studio-title-row">
+              <h2>{selected?.name}</h2>
+              {dirty
+                ? <Tag color="warning">{t("未保存：{0}",dirtyFields.join("、"))}</Tag>
+                : <Tag color="success">{t("已保存")}</Tag>}
+            </div>
+            <small>{selected?.model}</small>
+          </div>
+        </div>
+        <Space>
+          <Button icon={<RefreshCw size={15}/>} disabled={!canWrite||!dirty||saving}
+            onClick={()=>{ setDraft(draftFromAgent(selected)); setFormError(""); }}>
+            {t("还原")}
+          </Button>
+          <Button type="primary" icon={<Save size={15}/>} loading={saving}
+            disabled={!canWrite||!dirty} onClick={()=>void save()}>
+            {t("保存")}
+          </Button>
+        </Space>
+      </header>
+
+      <nav className="studio-sections" aria-label={t("配置分区")}>
+        {SECTIONS.map((item)=><button type="button" key={item.key}
+          className={section===item.key?"is-active":""}
+          aria-current={section===item.key?"page":undefined}
+          onClick={()=>setSection(item.key)}>{t(item.label)}</button>)}
+      </nav>
+
+      {!canWrite&&<Alert type="info" showIcon style={{margin:"12px 20px 0"}}
+        message={t("当前角色只能查看配置，编辑需要 write:agents 权限。")}/>}
+
+      <div className="studio-form">
+        {formError&&<Alert type="error" showIcon message={formError}/>}
+
+        {section==="identity"&&<>
+          <Field label={t("名称")}>
+            <Input maxLength={120} value={draft.name} disabled={!canWrite}
+              onChange={(event)=>updateDraft({name:event.target.value})}/>
+          </Field>
+          <Field label={t("描述")}>
+            <Input.TextArea rows={3} maxLength={2000} value={draft.description}
+              disabled={!canWrite}
+              onChange={(event)=>updateDraft({description:event.target.value})}/>
+          </Field>
+          <Field label={t("Agent ID")} extra={<small className="muted">
+            {t("ID 用于 API、SDK 与渠道绑定，创建后不可修改。")}</small>}>
+            <Input value={selected?.id ?? ""} readOnly/>
+          </Field>
+          <div className="studio-meta-grid">
+            <div><span>{t("归属人")}</span><b>{selected?.owner_id ?? "—"}</b></div>
+            <div><span>{t("更新时间")}</span><b>{selected ? time(selected.updated_at,language) : "—"}</b></div>
+            <div><span>{t("头像")}</span><b>{selected?.avatar_sha256 ? t("自定义") : t("DiceBear 回退")}</b></div>
+          </div>
+          <Typography.Paragraph type="secondary">
+            {t("头像、欢迎语与快捷提示属于呈现层，请到「Agent 管理」的编辑抽屉里修改。")}
+          </Typography.Paragraph>
+        </>}
+
+        {section==="prompt"&&<>
+          <Field label={t("模型")} extra={<small className="muted">
+            {t("列表来自组织模型目录；也可以直接输入模型 id。")}</small>}>
+            <AutoComplete options={models.map((model)=>({value:model}))}
+              value={draft.model} onChange={(value)=>updateDraft({model:value})}
+              disabled={!canWrite} placeholder={t("选择模型或直接输入")}/>
+          </Field>
+          <Field label={t("系统提示词")}
+            extra={<small className="muted">
+              {t("技能指令在运行时追加在这里的内容之后。")}
+              {promptLimit ? ` ${t("上限 {0} 字符。",String(promptLimit))}` : ""}
+            </small>}>
+            <Input.TextArea rows={16} maxLength={promptLimit} showCount
+              value={draft.system_prompt} disabled={!canWrite}
+              onChange={(event)=>updateDraft({system_prompt:event.target.value})}/>
+          </Field>
+        </>}
+
+        {section==="capabilities"&&<>
+          <Field label={t("技能绑定")}
+            extra={<small className="muted">
+              {t("最多 20 个，运行时逐个追加到系统提示词后面；缺失或停用的技能会被跳过。")}
+            </small>}>
+            {skills.length
+              ? <div className="ui-checkbox-group">
+                {skills.map((skill)=><Checkbox key={skill.name}
+                  checked={draft.skill_names.includes(skill.name)}
+                  disabled={!canWrite}
+                  onChange={(event)=>toggleSkill(skill.name,event.target.checked)}>
+                  {skill.name}
+                  {!skill.enabled&&<Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>}
+                </Checkbox>)}
+              </div>
+              : <Typography.Text type="secondary">{t("还没有技能，可先到「技能」页导入。")}</Typography.Text>}
+          </Field>
+          <Field label={t("凭据绑定")}
+            extra={<small className="muted">
+              {t("只有绑定过的凭据才能在工具参数里用 {{secret:名称}} 引用。")}
+            </small>}>
+            <Select mode="multiple" allowClear placeholder={t("选择凭据（可空）")}
+              value={draft.secret_names} disabled={!canWrite}
+              onChange={(value)=>updateDraft({secret_names:(value as string[]) ?? []})}
+              options={secrets.map((secret)=>({
+                value:secret.name,label:`${secret.name} · v${secret.key_version}`,
+              }))}/>
+          </Field>
+          <Alert type="info" showIcon
+            message={t("凭据本身在「凭据」页维护；这里只决定这个 Agent 能引用哪些。")}/>
+        </>}
+
+        {section==="tools"&&<>
+          <div className="studio-tools-head">
+            <div>
+              <h3>{t("当前可用的工具")}</h3>
+              <small className="muted">
+                {t("平台默认拒绝：这里的「已放行」来自策略规则；新增授权请到「工具与策略」。")}
+              </small>
+            </div>
+            <Button size="small" icon={<RefreshCw size={14}/>} onClick={()=>setToolsTick((tick)=>tick+1)}>
+              {t("刷新")}
+            </Button>
+          </div>
+          {toolsLoading
+            ? <div className="studio-loading"><Spin/></div>
+            : tools.length
+              ? <div className="studio-tool-list">
+                {tools.map((tool)=><div key={tool.name} className="studio-tool">
+                  <div className="studio-tool-copy">
+                    <b>{tool.name}</b>
+                    <small>{tool.description}</small>
+                  </div>
+                  <Space size={4}>
+                    <Tag>{tool.execution_type}</Tag>
+                    {tool.allowed
+                      ? <Tag color="success">{t("已放行")}</Tag>
+                      : <Tag color="warning">{t("未放行")}</Tag>}
+                    {!tool.enabled&&<Tag>{t("已停用")}</Tag>}
+                  </Space>
+                </div>)}
+              </div>
+              : <Empty description={t("这个 Agent 还没有可用的工具。")}/>}
+          <Typography.Paragraph type="secondary">
+            {t("模型只能提出调用请求：只有已放行的工具才会出现在它的工具清单里。")}
+          </Typography.Paragraph>
+        </>}
+
+        {section==="publish"&&<>
+          <Card size="small" title={t("存一版")}
+            extra={<small className="muted">{t("保存后会自动存版；这里是主动存里程碑。")}</small>}>
+            <Space.Compact style={{width:"100%"}}>
+              <Input value={versionLabel} maxLength={120} disabled={!canWrite}
+                onChange={(event)=>setVersionLabel(event.target.value)}
+                placeholder={t("里程碑说明（可选），例如「上线前」")}/>
+              <Button type="primary" loading={busyKey==="snapshot"} disabled={!canWrite}
+                onClick={()=>void snapshot()}>{t("存一版")}</Button>
+            </Space.Compact>
+          </Card>
+
+          <Card size="small" title={t("生效中的发布")} loading={publishLoading}>
+            {releases.length
+              ? <div className="studio-release-list">
+                {releases.map((release)=><div key={release.id} className="studio-release">
+                  <div className="studio-release-main">
+                    <Space>
+                      <Tag color={release.channel==="stable"?"success":"warning"}>
+                        {release.channel==="stable"?t("稳定版"):t("灰度")}
+                      </Tag>
+                      <b>v{release.version}</b>
+                      {release.label&&<span className="muted">{release.label}</span>}
+                      {release.status!=="active"&&<Tag>{t("已归档")}</Tag>}
+                    </Space>
+                    {release.channel==="canary"&&release.status==="active"
+                      ? <div className="studio-traffic">
+                        <Slider min={0} max={99} defaultValue={release.traffic_percent}
+                          key={`${release.id}-${release.traffic_percent}`}
+                          disabled={!canWrite||busyKey===`traffic-${release.id}`}
+                          onAfterChange={(value)=>void setTraffic(release,value)}/>
+                        <small className="muted">
+                          {t("灰度 {0}% · 同一会话按 conversation_id 稳定分流",release.traffic_percent)}
+                        </small>
+                      </div>
+                      : <small className="muted">{t("全量流量")}</small>}
+                  </div>
+                  {release.channel==="canary"&&release.status==="active"&&
+                    <Space>
+                      <Button size="small" type="primary" disabled={!canWrite}
+                        loading={busyKey===`promote-${release.id}`}
+                        onClick={()=>void promote(release)}>{t("转正")}</Button>
+                      <Button size="small" danger disabled={!canWrite}
+                        loading={busyKey===`archive-${release.id}`}
+                        onClick={()=>void archive(release)}>{t("撤回")}</Button>
+                    </Space>}
+                </div>)}
+              </div>
+              : <Typography.Text type="secondary">
+                {t("还没有发布。先存一版，再把某一版发布为稳定版。")}
+              </Typography.Text>}
+          </Card>
+
+          <Card size="small" title={t("版本历史")} loading={publishLoading}>
+            {versions.length
+              ? <div className="studio-version-list">
+                {versions.map((version)=><div key={version.id} className="studio-version">
+                  <div>
+                    <Space>
+                      <b>v{version.version}</b>
+                      <Tag color={version.source==="manual"?"blue":"default"}>
+                        {version.source==="manual"?t("手动存档"):t("自动存档")}
+                      </Tag>
+                      {version.is_current&&<Tag color="success">{t("生效中")}</Tag>}
+                      {version.label&&<span>{version.label}</span>}
+                    </Space>
+                    <small className="muted">
+                      {time(version.created_at,language)}
+                      {version.changed.length>0&&` · ${t("改动：{0}",version.changed.join(", "))}`}
+                    </small>
+                  </div>
+                  <Space>
+                    <Button size="small" disabled={!canWrite}
+                      loading={busyKey===`publish-stable-${version.id}`}
+                      onClick={()=>void publish(version,"stable")}>{t("发布")}</Button>
+                    <Button size="small" disabled={!canWrite||!activeStable}
+                      loading={busyKey===`publish-canary-${version.id}`}
+                      onClick={()=>void publish(version,"canary")}>{t("灰度")}</Button>
+                  </Space>
+                </div>)}
+              </div>
+              : <Typography.Text type="secondary">{t("还没有版本记录。")}</Typography.Text>}
+          </Card>
+          <Typography.Paragraph type="secondary">
+            {t("发布之后线上以发布快照为准，而不是 agents 表的当前值；回滚只恢复名称、描述、系统提示词、模型与技能。")}
+          </Typography.Paragraph>
+        </>}
+      </div>
+    </section>
+
+    <aside className={`studio-preview${previewTab==="runs"?" is-runs":""}`} aria-label={t("预览与运行")}>
+      <header className="studio-preview-head">
+        <div className="studio-preview-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={previewTab==="preview"}
+            className={previewTab==="preview"?"is-active":""}
+            onClick={()=>setPreviewTab("preview")}>
+            <MessageSquareText size={15} aria-hidden="true"/>{t("预览")}
+          </button>
+          <button type="button" role="tab" aria-selected={previewTab==="runs"}
+            className={previewTab==="runs"?"is-active":""}
+            onClick={()=>setPreviewTab("runs")}>
+            <History size={15} aria-hidden="true"/>{t("最近运行")}
+          </button>
+        </div>
+        {previewTab==="preview"
+          ? <Button size="small" type="text" onClick={resetPreview} disabled={previewBusy}>
+            {t("新会话")}
+          </Button>
+          : <Button size="small" type="text" icon={<RefreshCw size={14}/>}
+            onClick={()=>setRunsTick((tick)=>tick+1)}>{t("刷新")}</Button>}
+      </header>
+
+      {previewTab==="preview"
+        ? <>
+          <div className="studio-preview-body" ref={previewScroll}>
+            {dirty&&<div className="studio-preview-warning" role="status">
+              <Alert type="warning" showIcon
+                message={t("配置未保存：预览仍使用已保存的配置。")}/>
+            </div>}
+            {!previewMessages.length&&!previewBusy&&<div className="studio-preview-empty">
+              <Rocket size={22} aria-hidden="true"/>
+              <b>{t("用真实运行验证配置")}</b>
+              <small>{t("发送一条消息，这次运行会和线上一样走模型、技能、工具与策略。")}</small>
+              {selected?.quick_prompts?.slice(0,3).map((item,index)=>
+                <button type="button" key={`${item.title}-${index}`}
+                  className="studio-quick-prompt" onClick={()=>setPreviewInput(item.prompt)}>
+                  {item.title}
+                </button>)}
+            </div>}
+            {previewMessages.map((item)=><div key={item.id} className={`studio-message ${item.role}`}>
+              <label>{item.role==="user"?t("你"):selected?.name}</label>
+              <p>{item.content}</p>
+              {item.tools?.length
+                ? <ul className="studio-message-tools">
+                  {item.tools.map((tool,index)=><li key={`${tool}-${index}`}>
+                    <Wrench size={12} aria-hidden="true"/>{tool}
+                  </li>)}
+                </ul>
+                : null}
+            </div>)}
+            {previewBusy&&<div className="studio-message assistant is-streaming">
+              <label>{selected?.name}</label>
+              <p>{previewText||"…"}</p>
+              {previewTools.length>0&&<ul className="studio-message-tools">
+                {previewTools.map((tool,index)=><li key={`${tool}-${index}`}>
+                  <Wrench size={12} aria-hidden="true"/>{tool}
+                </li>)}
+              </ul>}
+            </div>}
+            {previewError&&<Alert type="warning" showIcon message={previewError}/>}
+          </div>
+          <form className="studio-composer" onSubmit={(event)=>{
+            event.preventDefault();
+            void sendPreview();
+          }}>
+            <textarea value={previewInput} rows={3} disabled={previewBusy||!canWrite}
+              placeholder={t("输入一条消息验证这个 Agent…")}
+              aria-label={t("预览消息")}
+              onChange={(event)=>setPreviewInput(event.target.value)}
+              onKeyDown={(event)=>{
+                if(event.key==="Enter"&&!event.shiftKey) {
+                  event.preventDefault();
+                  void sendPreview();
+                }
+              }}/>
+            <div className="studio-composer-actions">
+              <small className="muted">{t("Enter 发送，Shift+Enter 换行")}</small>
+              <Button type="primary" disabled={previewBusy||!canWrite||!previewInput.trim()}
+                loading={previewBusy}>{t("发送")}</Button>
+            </div>
+          </form>
+        </>
+        : <div className="studio-runs">
+          {runsLoading
+            ? <div className="studio-loading"><Spin/></div>
+            : runs.length
+              ? <>
+                <div className="studio-run-list">
+                  {runs.map((run)=><button type="button" key={run.id}
+                    className={`studio-run${openRunId===run.id?" is-active":""}`}
+                    onClick={()=>void openRun(run.id)}>
+                    <span className="studio-run-main">
+                      <span className="studio-run-title">
+                        {statusTag(run.status)}
+                        <b>{short(run.id)}</b>
+                      </span>
+                      <small className="muted">
+                        {time(run.started_at,language)} · {t("工具 {0} 次",run.tool_calls)}
+                        {" · "}{run.prompt_chars}→{run.answer_chars} {t("字符")}
+                      </small>
+                      {run.error_code&&<small className="studio-run-error">
+                        {run.error_code}{run.error_message?` · ${run.error_message}`:""}
+                      </small>}
+                    </span>
+                  </button>)}
+                </div>
+                {openRunId&&<div className="studio-events">
+                  <h4>{t("事件流")}</h4>
+                  {eventsLoading
+                    ? <div className="studio-loading"><Spin/></div>
+                    : events.length
+                      ? <ol>
+                        {events.map((event)=><li key={event.id}>
+                          <span className="studio-event-seq">#{event.seq}</span>
+                          <b>{event.type}</b>
+                          <small className="muted">{summary(event.payload)}</small>
+                        </li>)}
+                      </ol>
+                      : <Empty description={t("这次运行没有事件。")}/>}
+                </div>}
+              </>
+              : <Empty description={t("还没有运行。先在左侧预览里发一条消息。")}/>}
+        </div>}
+    </aside>
+
+    <NewAgentDialog name={newName} creating={creating} canWrite={canWrite}
+      onChange={setNewName} onCancel={()=>setNewName(null)} onSubmit={()=>void createAgent()}/>
+  </div>;
+}
+
+function short(id:string):string {
+  return id.length>12 ? id.slice(0,12) : id;
+}
+
+/** 事件详情只取短字段，避免把大 payload（工具结果）塞进侧栏。 */
+function summary(payload:Record<string,unknown>):string {
+  const entries=Object.entries(payload)
+    .filter(([,value])=>typeof value==="string"||typeof value==="number"||typeof value==="boolean")
+    .slice(0,3);
+  if(!entries.length) return "";
+  return entries.map(([key,value])=>{
+    const text=String(value);
+    return `${key}=${text.length>48?`${text.slice(0,48)}…`:text}`;
+  }).join(" · ");
+}
+
+function NewAgentDialog({name,creating,canWrite,onChange,onCancel,onSubmit}:{
+  name:string|null; creating:boolean; canWrite:boolean;
+  onChange:(value:string)=>void; onCancel:()=>void; onSubmit:()=>void;
+}) {
+  const {t}=usePreferences();
+  return <Modal open={name!==null} title={t("新建 Agent")} width={400}
+    onCancel={onCancel} maskClosable={!creating} closable={!creating}
+    footer={<>
+      <Button onClick={onCancel} disabled={creating}>{t("取消")}</Button>
+      <Button type="primary" loading={creating} disabled={!canWrite||!name?.trim()}
+        onClick={onSubmit}>{t("创建并进入 Studio")}</Button>
+    </>}>
+    <form onSubmit={(event)=>{ event.preventDefault(); onSubmit(); }}>
+      <label htmlFor="studio-new-agent">{t("Agent 名称")}</label>
+      <Input id="studio-new-agent" autoFocus value={name ?? ""} disabled={creating}
+        onChange={(event)=>onChange(event.target.value)}/>
+    </form>
+  </Modal>;
+}

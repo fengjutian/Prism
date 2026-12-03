@@ -20,7 +20,7 @@ export function ChannelsPanel({agents,canManage,onError}:{
   const [kinds,setKinds]=useState<ChannelKind[]>([]);
   const [agentId,setAgentId]=useState(agents[0]?.id ?? "");
   const [items,setItems]=useState<Channel[]>([]);
-  const [loading,setLoading]=useState(false);
+  const [loading,setLoading]=useState(true);
   const [open,setOpen]=useState(false);
   const [editing,setEditing]=useState<Channel|null>(null);
   const [kind,setKind]=useState("dingtalk");

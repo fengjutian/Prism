@@ -1,8 +1,9 @@
-import {Button, Collapse, Empty, List, Typography} from "../../shared/ui/kit";
+import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
 import {Bot, ShieldAlert, Sparkles, Wrench} from "lucide-react";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../stores/chat";
+import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
 import {ToolResultView} from "./toolRenderers";
@@ -54,6 +55,11 @@ export function ChatPanel({
   preparing,mode,approvalTool,
 }:ChatPanelProps) {
   const {t}=usePreferences();
+  const agentsLoading=useAgentsLoading();
+  const agentsFailed=useWorkspace((state)=>state.loadFailed);
+  const loadAgents=useWorkspace((state)=>state.load);
+  const messagesLoading=useChat((state)=>state.messagesLoading);
+  const messagesFailed=useChat((state)=>state.messagesFailed);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
   const hasHistory=conversations.length>0;
@@ -69,7 +75,12 @@ export function ChatPanel({
         </List.Item>}/>
     </section>}
     <section className="chat">
-      {!conversation
+      {!activeAgent&&agentsLoading ? <div className="welcome"><Spin size="large"/></div>
+        : !activeAgent&&agentsFailed ? <div className="welcome">
+          <p>{t("Agent 加载失败")}</p>
+          <Button onClick={()=>void loadAgents()}>{t("重试")}</Button>
+        </div>
+        : !conversation
         ? <div className="welcome">
           <span className="chat-start-icon" aria-hidden="true"><Bot size={24} strokeWidth={1.75}/></span>
           <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
@@ -133,7 +144,11 @@ export function ChatPanel({
                   result={entry.result} renderer={entry.renderer}/>,
               }))}/>
             </div>}
-            {!messages.length&&!busy&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            {messagesLoading&&<div className="ui-card-loading"><Spin/></div>}
+            {messagesFailed&&<div className="ui-card-loading">
+              <Button onClick={()=>openConversation(conversation)}>{t("重试")}</Button>
+            </div>}
+            {!messages.length&&!busy&&!messagesLoading&&!messagesFailed&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
               description={t("输入第一条任务开始对话。")}/>}
           </div>
           {approvalTool!==null&&<div className="chat-approval-note" role="status">

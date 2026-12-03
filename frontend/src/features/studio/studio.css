@@ -1,0 +1,734 @@
+/* Agent Studio：左侧选择、中间配置、右侧用真实运行验证。
+   三栏都自己滚动，页面本身不再出现第二条滚动条。 */
+
+.studio {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr) minmax(330px, 400px);
+  background: var(--surface);
+}
+
+/* ---- 左栏：Agent 选择 ---- */
+
+.studio-rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-inline-end: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.studio-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.studio-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--muted);
+}
+
+.studio-search:focus-within {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.studio-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.studio-agent-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.studio-agent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.studio-agent:hover {
+  background: var(--subtle);
+}
+
+.studio-agent.is-active {
+  border-color: var(--line);
+  background: var(--accent-soft);
+}
+
+.studio-agent-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.studio-agent-copy strong,
+.studio-agent-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-agent-copy strong {
+  font-size: 13px;
+}
+
+.studio-agent-copy small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.studio-rail-foot {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.studio-link {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.studio-link:hover {
+  color: var(--accent);
+}
+
+/* ---- 中栏：配置 ---- */
+
+.studio-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--subtle);
+}
+
+.studio-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.studio-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.studio-identity-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.studio-identity-copy small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.studio-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-title-row h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+.studio-sections {
+  display: flex;
+  gap: 2px;
+  padding: 0 16px;
+  overflow-x: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.studio-sections button {
+  flex: none;
+  padding: 11px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.studio-sections button:hover {
+  color: var(--ink);
+}
+
+.studio-sections button.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.studio-form {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  width: 100%;
+  max-width: 860px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.studio-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.studio-meta-grid > div {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.studio-meta-grid span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.studio-meta-grid b {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 工具列表 ---- */
+
+.studio-tools-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-tools-head h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.studio-tool-list {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--line);
+}
+
+.studio-tool {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.studio-tool-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.studio-tool-copy b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.studio-tool-copy small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 发布 ---- */
+
+.studio-release-list,
+.studio-version-list {
+  display: grid;
+  gap: 10px;
+}
+
+.studio-release,
+.studio-version {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.studio-release-main,
+.studio-version > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.studio-version .muted,
+.studio-release .muted {
+  font-size: 11px;
+}
+
+.studio-traffic {
+  min-width: 220px;
+  max-width: 340px;
+}
+
+/* ---- 右栏：预览 / 运行 ---- */
+
+.studio-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.studio-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.studio-preview-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.studio-preview-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.studio-preview-tabs button:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
+.studio-preview-tabs button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.studio-preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.studio-preview-warning {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.studio-preview-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.studio-preview-empty b {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.studio-preview-empty small {
+  max-width: 280px;
+  line-height: 1.6;
+}
+
+.studio-preview-empty > svg {
+  color: var(--accent);
+}
+
+.studio-quick-prompt {
+  margin-top: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.studio-quick-prompt:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.studio-message {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.studio-message label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.studio-message p {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--subtle);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.studio-message.user p {
+  background: var(--accent-soft);
+}
+
+.studio-message.is-streaming p {
+  border: 1px dashed var(--line);
+}
+
+.studio-message-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-message-tools li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.studio-composer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.studio-composer textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 68px;
+  padding: 9px 10px;
+  border: 1px solid var(--input-line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.studio-composer textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.studio-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-composer-actions small {
+  font-size: 11px;
+}
+
+/* ---- 运行列表与事件 ---- */
+
+.studio-runs {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.studio-run-list {
+  display: grid;
+  gap: 6px;
+}
+
+.studio-run {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.studio-run:hover {
+  border-color: var(--accent);
+}
+
+.studio-run.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.studio-run-main {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.studio-run-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-run-title b {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.studio-run-error {
+  color: var(--danger);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.studio-events h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.studio-events ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-events li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+  min-width: 0;
+}
+
+.studio-event-seq {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.studio-events b {
+  font-size: 12px;
+}
+
+.studio-events small {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.studio-loading {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+/* ---- 窄屏：三栏改为「Agent 条 + 配置 + 预览」三层 ---- */
+
+@media (max-width: 1180px) {
+  .studio {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(320px, 1fr) minmax(280px, 40vh);
+  }
+
+  .studio-rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .studio-rail-head {
+    flex: 0 0 220px;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .studio-agent-list {
+    flex: 1;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0;
+  }
+
+  .studio-agent {
+    flex: 0 0 auto;
+    min-width: 160px;
+  }
+
+  .studio-rail-foot {
+    display: none;
+  }
+
+  .studio-preview {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .studio-form {
+    max-width: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .studio {
+    grid-template-rows: auto minmax(300px, 1fr) minmax(260px, 46vh);
+  }
+
+  .studio-rail-head {
+    flex-basis: 150px;
+  }
+
+  .studio-agent {
+    min-width: 132px;
+  }
+
+  .studio-agent-copy small {
+    display: none;
+  }
+
+  .studio-editor-head {
+    padding: 10px 12px;
+  }
+
+  .studio-form {
+    padding: 12px;
+  }
+
+  .studio-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-release,
+  .studio-version,
+  .studio-tool {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .studio-traffic {
+    min-width: 0;
+  }
+}

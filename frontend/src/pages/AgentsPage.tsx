@@ -6,7 +6,7 @@ import {Plus} from "lucide-react";
 import {usePreferences} from "../preferences/Preferences";
 import {useAuth} from "../stores/auth";
 import {useUi} from "../stores/ui";
-import {useWorkspace} from "../stores/workspace";
+import {useAgentsLoading, useWorkspace} from "../stores/workspace";
 import {AgentEditor} from "../features/agents/AgentEditor";
 import {AgentTemplatePicker} from "../features/agents/AgentTemplatePicker";
 import {PersonaPicker} from "../features/agents/PersonaPicker";
@@ -22,7 +22,7 @@ const sampleAgents = [
 export function AgentsPage() {
   const {t}=usePreferences();
   const agents=useWorkspace((state)=>state.agents);
-  const loading=useWorkspace((state)=>state.loading);
+  const loading=useAgentsLoading();
   const upsert=useWorkspace((state)=>state.upsert);
   const setActive=useWorkspace((state)=>state.setActive);
   const me=useAuth((state)=>state.me);

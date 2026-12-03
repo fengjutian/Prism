@@ -502,7 +502,8 @@ export function Table<T extends object>({
         <tbody>
           {dataSource.length===0
             ? <tr className="ui-table-empty-row"><td colSpan={Math.max(1,columns.length)}>
-              {locale?.emptyText ?? <Empty description="暂无数据"/>}
+              {loading ? <div className="ui-card-loading"><Spin/></div>
+                : locale?.emptyText ?? <Empty description="暂无数据"/>}
             </td></tr>
             : dataSource.map((record,index)=>{
               const row=onRow?.(record,index) ?? {};
@@ -521,7 +522,7 @@ export function Table<T extends object>({
         </tbody>
       </table>
     </div>
-    {loading&&<div className="ui-table-loading"><Spin/></div>}
+    {loading&&dataSource.length>0&&<div className="ui-table-loading"><Spin/></div>}
   </div>;
 }
 
@@ -571,9 +572,9 @@ type ListProps<T> = {
 function ListRoot<T>({dataSource=[],renderItem,loading,size="middle",locale,split=true,className,style,children,header}:ListProps<T>) {
   return <div className={cx("ui-list",`ui-list-${size}`,!split&&"no-split",className)} style={style}>
     {header&&<div className="ui-list-header">{header}</div>}
-    {loading&&<div className="ui-list-loading"><Spin/></div>}
+    {loading&&dataSource.length>0&&<div className="ui-list-loading"><Spin/></div>}
     {dataSource.length===0
-      ? (locale?.emptyText ?? (children ?? null))
+      ? (loading ? <div className="ui-card-loading"><Spin/></div> : locale?.emptyText ?? children)
       : <ul className="ui-list-items">{dataSource.map((item,index)=><FragmentRow key={index}>
         {renderItem?.(item,index)}
       </FragmentRow>)}</ul>}

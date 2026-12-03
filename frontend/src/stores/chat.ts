@@ -76,6 +76,8 @@ interface ChatState {
   conversations: Conversation[];
   conversation: Conversation | null;
   messages: Message[];
+  messagesLoading: boolean;
+  messagesFailed: boolean;
   input: string;
   busy: boolean;
   pendingText: string;
@@ -99,6 +101,8 @@ export const useChat = create<ChatState>((set, get) => ({
   conversations: [],
   conversation: null,
   messages: [],
+  messagesLoading: false,
+  messagesFailed: false,
   input: "",
   busy: false,
   pendingText: "",
@@ -110,7 +114,8 @@ export const useChat = create<ChatState>((set, get) => ({
 
   load: async (agentId, focus = null) => {
     const token = ++messageLoad;
-    set({loadedAgentId: agentId, conversations: focus ? [focus] : [], conversation: null, messages: []});
+    set({loadedAgentId: agentId, conversations: focus ? [focus] : [], conversation: null,
+      messages: [], messagesLoading: Boolean(focus), messagesFailed: false});
     if (focus) {
       set({conversation: focus});
     }
@@ -126,18 +131,26 @@ export const useChat = create<ChatState>((set, get) => ({
         await get().open(focus);
       }
     } catch (error) {
-      useUi.getState().handle(error);
+      if (token === messageLoad) {
+        set({messagesLoading: false, messagesFailed: Boolean(focus)});
+        useUi.getState().handle(error);
+      }
     }
   },
 
   open: async (target) => {
     const token = ++messageLoad;
-    set({conversation: target, messages: []});
+    set({conversation: target, messages: [], messagesLoading: true, messagesFailed: false});
     try {
       const page = await api.messages(target.id);
       if (token === messageLoad) set({messages: page.items});
     } catch (error) {
-      if (token === messageLoad) useUi.getState().handle(error);
+      if (token === messageLoad) {
+        set({messagesFailed: true});
+        useUi.getState().handle(error);
+      }
+    } finally {
+      if (token === messageLoad) set({messagesLoading: false});
     }
   },
 
@@ -265,17 +278,22 @@ export const useChat = create<ChatState>((set, get) => ({
 
   setInput: (value) => set({input: value}),
 
-  reset: () => set({
-    conversations: [],
-    conversation: null,
-    messages: [],
-    input: "",
-    busy: false,
-    pendingText: "",
-    streamText: "",
-    streamTools: [],
-    streamToolResults: [],
-    streamLogs: [],
-    loadedAgentId: null,
-  }),
+  reset: () => {
+    ++messageLoad;
+    set({
+      conversations: [],
+      conversation: null,
+      messages: [],
+      messagesLoading: false,
+      messagesFailed: false,
+      input: "",
+      busy: false,
+      pendingText: "",
+      streamText: "",
+      streamTools: [],
+      streamToolResults: [],
+      streamLogs: [],
+      loadedAgentId: null,
+    });
+  },
 }));
