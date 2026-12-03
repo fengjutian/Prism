@@ -8,6 +8,9 @@ export function ChatPage() {
   const navigate=useNavigate();
   const starting=useRef(false);
   const [draftMode,setDraftMode]=useState<"ask"|"plan"|"craft">("craft");
+  // 还没有会话时在输入框上选的模型/知识库：随第一条消息一起落到新建的会话上。
+  const [draftModel,setDraftModel]=useState("");
+  const [draftKnowledgeBases,setDraftKnowledgeBases]=useState<string[]>([]);
   const [preparing,setPreparing]=useState(false);
   const [approval,setApproval]=useState<{conversationId:string;tool:string}|null>(null);
   const activeAgent=useActiveAgent();
@@ -50,7 +53,7 @@ export function ChatPage() {
     streamText={streamText}
     streamTools={streamTools}
     streamLogs={streamLogs}
-    addConversation={()=>create(draftMode)}
+    addConversation={()=>create(draftMode,{model:draftModel,knowledge_base_ids:draftKnowledgeBases})}
     deleteConversation={remove}
     openConversation={(target)=>void open(target)}
     forkCurrent={()=>void fork()}
@@ -65,13 +68,17 @@ export function ChatPage() {
     setInput={setInput}
     changeModel={changeModel}
     changeKnowledgeBases={changeKnowledgeBases}
+    draftModel={draftModel}
+    changeDraftModel={setDraftModel}
+    draftKnowledgeBaseIds={draftKnowledgeBases}
+    changeDraftKnowledgeBases={setDraftKnowledgeBases}
     send={async (files,artifactIds)=>{
       if(starting.current || !activeAgent) return false;
       try {
         if(!useChat.getState().conversation) {
           starting.current=true;
           setPreparing(true);
-          await create(draftMode);
+          await create(draftMode,{model:draftModel,knowledge_base_ids:draftKnowledgeBases});
         }
         if(useWorkspace.getState().activeAgentId!==activeAgent.id ||
           useChat.getState().conversation?.agent_id!==activeAgent.id) return false;

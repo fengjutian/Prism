@@ -13,6 +13,11 @@
   gap: 10px;
 }
 
+/* 画布需要完整使用页签内容区，不保留通用面板的外层内边距。 */
+.workflow-canvas-pane {
+  padding: 0;
+}
+
 .wf-canvas {
   position: relative;
   height: clamp(420px, 60vh, 720px);

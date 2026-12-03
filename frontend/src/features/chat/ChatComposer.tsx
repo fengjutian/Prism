@@ -57,6 +57,12 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
   const suggestions=menuOpen&&!disabled&&!hasAttachments ? suggestSlashCommands(input) : [];
   const selectedBases=knowledgeBaseIds.filter(id=>bases.some(base=>base.id===id));
   const baseName=(id:string)=>bases.find(base=>base.id===id)?.name ?? id;
+  // 勾选要基于「最新一次提交的值」而不是上一次渲染的 props：连续点两个库时，
+  // 第一个 PATCH 还没回来，用 props 计算会把前一次的选择丢掉。
+  const latestBases=useRef<string[]>(knowledgeBaseIds);
+  useEffect(()=>{
+    latestBases.current=knowledgeBaseIds;
+  },[knowledgeBaseIds.join("|")]);
 
   // 模型目录只在有模型入口时拉；它来自「模型供应商」里启用的模型。
   useEffect(()=>{
@@ -82,9 +88,11 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
 
   function toggleBase(id:string,checked:boolean) {
     if(!changeKnowledgeBases) return;
+    const current=latestBases.current;
     const next=checked
-      ? [...selectedBases,id].filter((value,index,list)=>list.indexOf(value)===index).slice(0,MAX_KNOWLEDGE_BASES)
-      : selectedBases.filter(value=>value!==id);
+      ? [...current,id].filter((value,index,list)=>list.indexOf(value)===index).slice(0,MAX_KNOWLEDGE_BASES)
+      : current.filter(value=>value!==id);
+    latestBases.current=next;
     changeKnowledgeBases(next);
   }
 

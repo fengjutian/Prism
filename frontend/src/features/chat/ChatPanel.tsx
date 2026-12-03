@@ -43,6 +43,11 @@ interface ChatPanelProps {
   changeModel:(model:string)=>void;
   /** 本会话绑定的知识库。 */
   changeKnowledgeBases:(ids:string[])=>void;
+  /** 新建会话草稿上的模型/知识库（还没有会话时先存在这里）。 */
+  draftModel:string;
+  changeDraftModel:(model:string)=>void;
+  draftKnowledgeBaseIds:string[];
+  changeDraftKnowledgeBases:(ids:string[])=>void;
   setInput:(value:string)=>void;
   send:(files?:readonly File[],artifactIds?:readonly string[])=>Promise<boolean>;
 }
@@ -51,7 +56,8 @@ interface ChatPanelProps {
 export function ChatPanel({
   activeAgent,conversations,conversation,messages,input,busy,pendingText,streamText,
   streamTools,streamLogs,addConversation,deleteConversation,openConversation,forkCurrent,changeMode,setInput,send,
-  changeModel,changeKnowledgeBases,preparing,mode,approvalTool,
+  changeModel,changeKnowledgeBases,draftModel,changeDraftModel,draftKnowledgeBaseIds,changeDraftKnowledgeBases,
+  preparing,mode,approvalTool,
 }:ChatPanelProps) {
   const {t}=usePreferences();
   const agentsLoading=useAgentsLoading();
@@ -126,6 +132,11 @@ export function ChatPanel({
           {activeAgent
             ? <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
                 mode={mode} changeMode={changeMode}
+                // 还没有会话：这里的模型/知识库先留在草稿里，建会话时一起提交
+                model={draftModel} agentModel={activeAgent.model}
+                changeModel={changeDraftModel}
+                knowledgeBaseIds={draftKnowledgeBaseIds}
+                changeKnowledgeBases={changeDraftKnowledgeBases}
                 supportsImages={activeAgent.supports_image_input===true}
                 send={send} addConversation={addConversation}/>
             : <Link className="primary chat-start-link" to="/agents">{t("Agent 管理")}</Link>}

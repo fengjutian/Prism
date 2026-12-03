@@ -429,7 +429,14 @@ export const api={
   method:"PATCH",body:JSON.stringify({skill_names}),
  }),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
- createConversation:(id:string,mode?:"ask"|"plan"|"craft")=>request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({title:"New conversation",mode})}),
+ createConversation:(id:string,mode?:"ask"|"plan"|"craft",options?:{model?:string;knowledge_base_ids?:string[]})=>
+  request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({
+    title:"New conversation",
+    mode,
+    // 新建会话时就把模型/知识库带上，省掉「创建后再 PATCH」的两次往返
+    ...(options?.model ? {model:options.model} : {}),
+    ...(options?.knowledge_base_ids?.length ? {knowledge_base_ids:options.knowledge_base_ids} : {}),
+  })}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
  conversationVersions:(id:string)=>request<{items:ConversationVersion[]}>(
   `/conversations/${encodeURIComponent(id)}/versions`),

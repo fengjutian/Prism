@@ -29,9 +29,9 @@ beforeEach(()=>{
   vi.spyOn(api,"enabledModels").mockResolvedValue({models:["gpt-4o-mini","local:minimax:MiniMax-M3.1-Flash"]});
   vi.spyOn(api,"knowledgeBases").mockResolvedValue(page<KnowledgeBase>([
     {id:"kb-1",name:"运维手册",description:"",embedding_model:"local-hash-v1",allowed_agent_ids:[],
-      chunk_count:12,is_system:false,created_at:"2026-01-01T00:00:00Z"},
+      chunk_count:12,created_at:"2026-01-01T00:00:00Z"},
     {id:"kb-2",name:"会议纪要",description:"",embedding_model:"local-hash-v1",allowed_agent_ids:[],
-      chunk_count:3,is_system:false,created_at:"2026-01-01T00:00:00Z"},
+      chunk_count:3,created_at:"2026-01-01T00:00:00Z"},
   ]));
 });
 

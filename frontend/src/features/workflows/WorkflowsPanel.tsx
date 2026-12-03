@@ -326,7 +326,7 @@ export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:
               : t("还没有工作流定义。")}/>}}/>
       </div>},
       {key:"canvas",icon:<WorkflowIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("画布"),
-        children:<div className="workspace-tabs-pane">
+        children:<div className="workspace-tabs-pane workflow-canvas-pane">
         {canvasOpened&&<Card size="small">
           <div className="stack">
             <Space wrap>

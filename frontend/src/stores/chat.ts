@@ -145,7 +145,7 @@ interface ChatState {
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
-  create: (mode?:"ask"|"plan"|"craft") => Promise<void>;
+  create: (mode?:"ask"|"plan"|"craft", options?:{model?:string;knowledge_base_ids?:string[]}) => Promise<void>;
   remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
@@ -225,12 +225,12 @@ export const useChat = create<ChatState>((set, get) => ({
     }
   },
 
-  create: async (mode) => {
+  create: async (mode, options) => {
     const agent = useWorkspace.getState();
     const id = agent.activeAgentId;
     if (!id) return;
     try {
-      const created = mode ? await api.createConversation(id,mode) : await api.createConversation(id);
+      const created = await api.createConversation(id, mode, options);
       if (useWorkspace.getState().activeAgentId !== id) return;
       set((state) => ({conversations: [created, ...state.conversations]}));
       await get().open(created);
