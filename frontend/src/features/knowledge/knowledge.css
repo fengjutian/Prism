@@ -1,0 +1,67 @@
+.workspace-main > .knowledge-page {
+  flex: 1;
+  align-content: stretch;
+  grid-template-rows: minmax(min-content, 1fr);
+}
+
+.knowledge-page > .knowledge-list-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.knowledge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+
+.knowledge-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 0;
+  text-align: start;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.knowledge-card-title:hover { color: var(--accent); }
+.knowledge-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.knowledge-card p { margin: 0; color: var(--muted); white-space: pre-wrap; }
+.knowledge-card dl { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: auto 0 0; }
+.knowledge-card dt { color: var(--muted); font-size: .85em; }
+.knowledge-card dd { margin: 2px 0 0; }
+.knowledge-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.knowledge-empty { display: grid; flex: 1; place-items: center; color: var(--muted); }

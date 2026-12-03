@@ -529,6 +529,8 @@ export const api={
  knowledgeBases:()=>request<Page<KnowledgeBase>>("/knowledge-bases"), knowledgeBase:(id:string)=>request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
  createKnowledgeBase:(data:{name:string;description?:string})=>
   request<KnowledgeBase>("/knowledge-bases",{method:"POST",body:JSON.stringify(data)}),
+ updateKnowledgeBase:(id:string,data:{name:string;description:string})=>
+  request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
  knowledgeDocuments:(baseId:string)=>request<Page<KnowledgeDocument>>(`/knowledge-bases/${baseId}/documents`),
  knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(

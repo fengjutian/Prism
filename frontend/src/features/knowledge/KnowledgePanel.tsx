@@ -4,12 +4,13 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {ArrowLeft, Plus} from "lucide-react";
+import {ArrowLeft, Database, Pencil, Plus, Trash2} from "lucide-react";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton, Dialog, Input as UiInput, Table as UiTable} from "../../shared/ui/controls";
+import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
+import "./knowledge.css";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -25,6 +26,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
   const [activeTab,setActiveTab]=useState(initialFocus?"documents":"bases");
   const [createOpen,setCreateOpen]=useState(false);
+  const [editingBase,setEditingBase]=useState<KnowledgeBase|null>(null);
+  const [deletingBase,setDeletingBase]=useState<KnowledgeBase|null>(null);
   const [focused,setFocused]=useState(initialFocus);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
@@ -69,30 +72,46 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   },[initialFocus]);
   useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
 
-  async function createBase() {
+  function openBaseForm(base:KnowledgeBase|null) {
+    setEditingBase(base);
+    setBaseName(base?.name ?? "");
+    setBaseDescription(base?.description ?? "");
+    setCreateOpen(true);
+  }
+
+  async function saveBase() {
     if(!canWrite||busy||!baseName.trim()) return;
     setBusy(true);
     try {
-      const created=await api.createKnowledgeBase({name:baseName.trim(),description:baseDescription.trim()});
-      setBaseName(""); setBaseDescription("");
+      const data={name:baseName.trim(),description:baseDescription.trim()};
+      const saved=editingBase
+        ? await api.updateKnowledgeBase(editingBase.id,data)
+        : await api.createKnowledgeBase(data);
+      setBases((items)=>editingBase
+        ? items.map((item)=>item.id===saved.id?saved:item)
+        : [saved,...items]);
+      setFocused((current)=>current?.base.id===saved.id?{...current,base:saved}:current);
       setCreateOpen(false);
-      await reloadBases();
-      setSelectedId(created.id);
-      setActiveTab("documents");
+      if(!editingBase) {
+        setSelectedId(saved.id);
+        setActiveTab("documents");
+      }
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
 
   async function removeBase(base:KnowledgeBase) {
+    if(!canWrite||busy) return;
     setBusy(true);
     try {
       await api.deleteKnowledgeBase(base.id);
+      setDeletingBase(null);
+      setBases((items)=>items.filter((item)=>item.id!==base.id));
       if(focused?.base.id===base.id) setFocused(null);
       if(selectedId===base.id) {
         setSelectedId("");
         setActiveTab("bases");
       }
-      await reloadBases();
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -196,31 +215,39 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       </Space>},
   ];
 
-  return <div className="workspace-page">
+  return <div className="workspace-page knowledge-page">
     {activeTab==="bases" || !selected ? <section className="knowledge-list-panel">
       {canWrite&&<div className="knowledge-list-toolbar">
-        <UiButton variant="primary" onClick={()=>setCreateOpen(true)}>
+        <UiButton variant="primary" disabled={busy} onClick={()=>openBaseForm(null)}>
           <Plus className="workspace-tab-icon" aria-hidden="true"/>{t("新建知识库")}
         </UiButton>
       </div>}
-      <UiTable aria-label={t("知识库")} aria-busy={loading}>
-        <thead><tr>{["知识库名称","描述（可选）","块数","嵌入模型","操作"].map((label)=>
-          <th key={label} scope="col">{t(label)}</th>)}</tr></thead>
-        <tbody>
-          {shownBases.map((base)=><tr key={base.id}>
-            <td><UiButton variant="link" onClick={()=>{
+      <div className="knowledge-grid" aria-label={t("知识库")} aria-busy={loading}>
+          {shownBases.map((base)=><article className="knowledge-card" key={base.id}>
+            <button type="button" className="knowledge-card-title" onClick={()=>{
               setSelectedId(base.id);
               setActiveTab("documents");
-            }}>{base.name}</UiButton></td>
-            <td>{base.description || "—"}</td>
-            <td>{base.chunk_count}</td>
-            <td>{base.embedding_model}</td>
-            <td><UiButton variant="danger" disabled={!canWrite||busy}
-              onClick={()=>void removeBase(base)}>{t("删除")}</UiButton></td>
-          </tr>)}
-          {!shownBases.length&&<tr><td colSpan={5}>{t(loading?"加载中…":"还没有知识库。")}</td></tr>}
-        </tbody>
-      </UiTable>
+            }}><span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
+              <strong>{base.name}</strong>
+            </button>
+            {base.description&&<p>{base.description}</p>}
+            <dl>
+              <div><dt>{t("块数")}</dt><dd>{base.chunk_count}</dd></div>
+              <div><dt>{t("嵌入模型")}</dt><dd>{base.embedding_model}</dd></div>
+            </dl>
+            {canWrite&&<div className="knowledge-card-actions">
+              <UiButton disabled={busy} onClick={()=>openBaseForm(base)}>
+                <Pencil size={14} aria-hidden="true"/>{t("编辑")}
+              </UiButton>
+              <UiButton variant="danger" disabled={busy} onClick={()=>setDeletingBase(base)}>
+                <Trash2 size={14} aria-hidden="true"/>{t("删除")}
+              </UiButton>
+            </div>}
+          </article>)}
+      </div>
+      {!shownBases.length&&<div className="knowledge-empty" role="status">
+        {t(loading?"加载中…":"还没有知识库。")}
+      </div>}
     </section> : <Card size="small"
         title={<Space>
           <Button type="text" aria-label={t("知识库")} icon={<ArrowLeft className="workspace-tab-icon"/>}
@@ -284,23 +311,32 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
         </> : null}
       </Card>}
-    {canWrite&&<Dialog open={createOpen} title={t("新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
+    {canWrite&&<Dialog open={createOpen} title={t(editingBase?"编辑知识库":"新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
-      <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void createBase(); }}>
+      <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void saveBase(); }}>
         <label>{t("知识库名称")}
           <UiInput value={baseName} onChange={(event)=>setBaseName(event.target.value)}
-            placeholder={t("知识库名称，例如 运维手册")} required/>
+            placeholder={t("知识库名称，例如 运维手册")} maxLength={120} required/>
         </label>
         <label>{t("描述（可选）")}
-          <UiInput value={baseDescription} onChange={(event)=>setBaseDescription(event.target.value)}/>
+          <UiInput value={baseDescription} maxLength={1000} onChange={(event)=>setBaseDescription(event.target.value)}/>
         </label>
         <div className="ui-dialog-actions">
           <UiButton disabled={busy} onClick={()=>setCreateOpen(false)}>{t("取消")}</UiButton>
           <UiButton type="submit" variant="primary" disabled={busy||!baseName.trim()}>
-            {t("创建知识库")}
+            {t(editingBase?"保存":"创建知识库")}
           </UiButton>
         </div>
       </form>
+    </Dialog>}
+    {canWrite&&<Dialog open={deletingBase!==null} title={t("删除知识库")} closeLabel={t("关闭")}
+      closeDisabled={busy} onOpenChange={(open)=>{if(!open&&!busy) setDeletingBase(null);}}>
+      <p>{t("删除「{0}」将同时删除其中的文档，且无法撤销。",deletingBase?.name ?? "")}</p>
+      <div className="ui-dialog-actions">
+        <UiButton disabled={busy} onClick={()=>setDeletingBase(null)}>{t("取消")}</UiButton>
+        <UiButton variant="danger" disabled={busy||!deletingBase}
+          onClick={()=>{if(deletingBase) void removeBase(deletingBase);}}>{t("删除")}</UiButton>
+      </div>
     </Dialog>}
   </div>;
 }
