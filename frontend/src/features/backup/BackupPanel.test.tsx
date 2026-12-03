@@ -41,6 +41,7 @@ describe("备份与恢复面板",()=>{
     expect(html).toContain("落盘备份");
     expect(html).toContain("立即备份到存储");
     expect(html).toContain("执行记录");
-    expect(html).toContain("还没有备份记录。");
+    // 首帧还在取记录，表头是稳定契约（记录为空时表体显示加载态）。
+    expect(html).toContain("位置 / 错误");
   });
 });
