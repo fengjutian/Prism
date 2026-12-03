@@ -1,5 +1,6 @@
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
 import {useEffect, useMemo, useRef} from "react";
+import type {ReactNode} from "react";
 import {Wrench} from "lucide-react";
 import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
@@ -23,6 +24,8 @@ export interface ChatMessagesProps{
   streamText:string;
   streamTools:readonly string[];
   streamLogs:readonly string[];
+  /** 消息区尾部的内容：命令结果卡片、工具结果、空态等。 */
+  children?:ReactNode;
 }
 
 /** 一条待渲染的气泡：历史消息与运行中的临时气泡统一成同一种形状。 */
@@ -53,7 +56,7 @@ export function bubblePositions(bubbles:readonly Bubble[]):BubblePosition[] {
 }
 
 /** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
-export function StreamLogBlock({logs}:{logs:string[]}) {
+export function StreamLogBlock({logs}:{logs:readonly string[]}) {
   const {t}=usePreferences();
   return <ShadCollapsible className="stream-log" defaultOpen>
     <ShadCollapsibleTrigger>{t("执行日志")}</ShadCollapsibleTrigger>
@@ -85,7 +88,7 @@ function clockTime(iso:string,locale:string):string {
  * 放在绝对定位且 overflow:hidden 的容器里，滚动行为不可控，这里不依赖它。
  */
 export function ChatMessages({
-  messages,agent,busy,pendingText,streamText,streamTools,streamLogs,
+  messages,agent,busy,pendingText,streamText,streamTools,streamLogs,children,
 }:ChatMessagesProps) {
   const {t,language}=usePreferences();
   const scroller=useRef<HTMLDivElement>(null);
@@ -158,5 +161,6 @@ export function ChatMessages({
         <TypingIndicator content={t("正在思考…")}/>
       </CsMessage.CustomContent>
     </CsMessage>}
+    {children}
   </div>;
 }

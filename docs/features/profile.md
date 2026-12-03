@@ -56,9 +56,11 @@ avatars/users/{tenant}/{user_id}/{sha}.{ext}    # 人
 promise 去重——同屏两个组件不会各拉一次。保存名称后顺带刷新 `useAuth().loadMe()`，
 标题栏才会立刻变。
 
-没有自定义头像时回退到 **Lucide `UserRound`**（ISC 许可，与页面其他图标同一套），
-不再用 DiceBear 首字母色块：同一批「AD」在成员列表里分不清，也容易被当成占位符。
-DiceBear 只保留给 Agent 头像（`voxel-bot`）。
+没有自定义头像时回退到**内置头像**：按显示名从 DiceBear `voxel-bot`（CC0）
+的 36 个预设里确定性地挑一个，不再用首字母色块（同一批「AD」分不清，也容易
+被当成占位符）。资料页的「内置头像」选择器与 Agent Studio 共用同一套预设，
+覆盖机器人 / 小动物 / 卡通人物三组；点选后光栅化成 PNG，走与上传相同的
+`PUT /me/avatar` 校验与存储路径。
 
 ## 4. 已知边界
 

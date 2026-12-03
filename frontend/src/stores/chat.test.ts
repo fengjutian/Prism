@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   forkConversation: vi.fn(),
   sendMessageStream: vi.fn(),
   resumeRunStream: vi.fn(),
+  sendMessageOverWs: vi.fn(),
+  version: vi.fn(),
+  token: "",
 }));
 
 vi.mock("../api", () => ({
@@ -17,9 +20,16 @@ vi.mock("../api", () => ({
     createConversation: mocks.createConversation,
     updateConversation: mocks.updateConversation,
     forkConversation: mocks.forkConversation,
+    version: mocks.version,
   },
   sendMessageStream: mocks.sendMessageStream,
   resumeRunStream: mocks.resumeRunStream,
+  // cookie 会话模式下前端不存 token；这里给一个假的 tokenStore，
+  // 让「有 token → 可能走 WS」这条分支可以被测到。
+  tokenStore: {
+    get: () => mocks.token,
+    set: () => {},
+  },
   ApiError: class ApiError extends Error {
     readonly status: number;
     constructor(message: string, status: number) {
@@ -29,8 +39,12 @@ vi.mock("../api", () => ({
   },
 }));
 
+vi.mock("../features/chat/wsTransport", () => ({
+  sendMessageOverWs: mocks.sendMessageOverWs,
+}));
+
 import type { Conversation, Message } from "../types";
-import { useChat } from "./chat";
+import { resetWsTransportCache, useChat } from "./chat";
 
 const conversation: Conversation = {
   id: "c1",
@@ -60,6 +74,11 @@ const assistantMessage: Message = {
 describe("chat store", () => {
   beforeEach(() => {
     useChat.getState().reset();
+    // WS 通道的部署属性缓存：每个用例都要重来，否则「开」与「关」互相污染。
+    resetWsTransportCache();
+    mocks.token = "";
+    mocks.version.mockResolvedValue({ ws_enabled: false });
+    mocks.sendMessageOverWs.mockResolvedValue(undefined);
   });
 
   it("loads conversations for an agent and opens the focused one", async () => {
@@ -134,5 +153,41 @@ describe("chat store", () => {
 
     expect(ok).toBe(false);
     expect(mocks.sendMessageStream).not.toHaveBeenCalled();
+  });
+
+  it("默认走 SSE：SSE 始终是主通道", async () => {
+    useChat.setState({ conversation, input: "hi" });
+    mocks.token = "tok-1";
+    mocks.version.mockResolvedValue({ ws_enabled: false });
+    mocks.sendMessageStream.mockResolvedValue(undefined);
+
+    await useChat.getState().send();
+
+    expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
+    expect(mocks.sendMessageOverWs).not.toHaveBeenCalled();
+  });
+
+  it("服务端开了 WS 且手里有 token 时改走 WS 通道", async () => {
+    useChat.setState({ conversation, input: "hi" });
+    mocks.token = "tok-1";
+    mocks.version.mockResolvedValue({ ws_enabled: true });
+    mocks.sendMessageOverWs.mockResolvedValue(undefined);
+
+    await useChat.getState().send();
+
+    expect(mocks.sendMessageOverWs).toHaveBeenCalledTimes(1);
+    expect(mocks.sendMessageStream).not.toHaveBeenCalled();
+  });
+
+  it("cookie 会话模式（没有 token）时仍走 SSE——WS 握手无凭据可用", async () => {
+    useChat.setState({ conversation, input: "hi" });
+    mocks.token = "";
+    mocks.version.mockResolvedValue({ ws_enabled: true });
+    mocks.sendMessageStream.mockResolvedValue(undefined);
+
+    await useChat.getState().send();
+
+    expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
+    expect(mocks.sendMessageOverWs).not.toHaveBeenCalled();
   });
 });

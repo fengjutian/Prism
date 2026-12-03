@@ -1,13 +1,53 @@
 import {create} from "zustand";
-import {ApiError, api, resumeRunStream, sendMessageStream} from "../api";
+import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
+import type {StreamHandlers} from "../api";
 import type {Conversation, Message, SlashCommandSpec, ToolResultEntry} from "../types";
 import {matchSlashCommand,slashCommandArgs} from "../features/chat/slashCommands";
+import {sendMessageOverWs} from "../features/chat/wsTransport";
 import {tr} from "../preferences/translator";
 import {useUi} from "./ui";
 import {useWorkspace} from "./workspace";
 
 /** 只保留最后一次消息加载，避免快速切换会话时旧响应覆盖新状态。 */
 let messageLoad = 0;
+
+/**
+ * WS 通道是否可用。
+ *
+ * 两个条件都要满足：
+ * 1. 服务端开了 `WS_ENABLED`（部署属性，从 `GET /version` 的 `ws_enabled` 读）；
+ * 2. 前端手里**有 token**——WS 握手的凭据只能走 query，
+ *    而 cookie 会话模式下前端**故意不把 token 存进 sessionStorage**
+ *    （那正是 cookie 会话要消掉的 XSS 窃取面）。
+ *
+ * 结果进程内缓存一次：这是部署属性，运行期不会变。
+ */
+let wsTransport: boolean | null = null;
+async function wsTransportAvailable(): Promise<boolean> {
+  if (wsTransport !== null) return wsTransport;
+  try {
+    // cookie 会话模式下前端**故意不存 token**，握手无凭据可用 → 直接走 SSE。
+    if (!tokenStore.get()) {
+      wsTransport = false;
+      return false;
+    }
+    // 服务端开了 WS 才用；读不到部署信息就按「没有 WS」处理，不影响聊天。
+    wsTransport = (await api.version()).ws_enabled;
+  } catch {
+    wsTransport = false;
+  }
+  return wsTransport;
+}
+
+/**
+ * 测试用：清掉 WS 通道的缓存。
+ *
+ * 部署属性在运行期不会变，所以正常路径不需要这个；
+ * 但测试里要能分别验证「开」与「关」两条分支。
+ */
+export function resetWsTransportCache(): void {
+  wsTransport = null;
+}
 
 interface SendOptions {
   onApprovalRequired?: (tool: string) => void;
@@ -225,31 +265,41 @@ export const useChat = create<ChatState>((set, get) => ({
       set((current) => ({messages: [...current.messages, payload.user_message, payload.assistant_message]}));
     };
 
+    const handlers: StreamHandlers = {
+      onStarted: (id) => { runId = id; },
+      onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
+      onToolCall: (tool) => set((current) => ({streamTools: [...current.streamTools, tool]})),
+      onToolResult: (tool, status, result, renderer) => {
+        set((current) => ({
+          streamTools: [...current.streamTools, `${tool}:${status}`],
+          streamToolResults: [...current.streamToolResults, {tool, status, result, renderer: renderer ?? ""}],
+        }));
+      },
+      onToolLog: (tool, stream, text) =>
+        set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
+      onCompleted: applyCompleted,
+      onApprovalRequired: (_approvalId, tool) => {
+        if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
+        options?.onApprovalRequired?.(tool);
+      },
+      onError: (code, message) => {
+        settled = true;
+        failed = true;
+        ui.setError(`${code}: ${message}`);
+        set({input: text});
+      },
+    };
+
     try {
-      await sendMessageStream(conversationId, text, {
-        onStarted: (id) => { runId = id; },
-        onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
-        onToolCall: (tool) => set((current) => ({streamTools: [...current.streamTools, tool]})),
-        onToolResult: (tool, status, result, renderer) => {
-          set((current) => ({
-            streamTools: [...current.streamTools, `${tool}:${status}`],
-            streamToolResults: [...current.streamToolResults, {tool, status, result, renderer: renderer ?? ""}],
-          }));
-        },
-        onToolLog: (tool, stream, text) =>
-          set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
-        onCompleted: applyCompleted,
-        onApprovalRequired: (_approvalId, tool) => {
-          if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
-          options?.onApprovalRequired?.(tool);
-        },
-        onError: (code, message) => {
-          settled = true;
-          failed = true;
-          ui.setError(`${code}: ${message}`);
-          set({input: text});
-        },
-      }, files);
+      // 传输通道：**SSE 始终是主通道**。WS 要服务端开了 WS_ENABLED、
+      // 且前端手里有 token（cookie 会话模式下故意不存 token）才用。
+      if (await wsTransportAvailable()) {
+        await sendMessageOverWs({
+          conversationId, content: text, token: tokenStore.get(), handlers, files,
+        });
+      } else {
+        await sendMessageStream(conversationId, text, handlers, files);
+      }
       return !failed;
     } catch (error) {
       // 网络中断：服务端会把这次运行跑完，用回放接口把最终结果取回来。

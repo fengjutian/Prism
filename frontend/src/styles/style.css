@@ -127,21 +127,7 @@ main { flex: 1; min-width: 0; }
   overflow: auto;
   max-height: 62vh;
 }
-.message {
-  max-width: min(88%, 78ch);
-  align-self: flex-start;
-  background: var(--subtle);
-  border: 1px solid var(--line);
-  border-radius: 12px 12px 12px 3px;
-  padding: 12px 15px;
-}
-.message.user {
-  align-self: flex-end;
-  background: var(--accent-soft);
-  border-radius: 12px 12px 3px 12px;
-}
-.message label { font-size: 11px; color: var(--accent); font-weight: 700; }
-.message p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; margin: 5px 0 0; }
+/* 消息气泡本身由 ChatScope 的 .cs-message 渲染，样式见 features/chat/chat-messages.css。 */
 .composer {
   margin: 0 18px 18px;
   padding: 12px;

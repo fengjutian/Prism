@@ -21,6 +21,9 @@ import type {ReactNode} from "react";
 
 export type MarkdownListItem = {text:string; children:MarkdownListItem[]};
 
+/** 表格列对齐方式。 */
+export type MarkdownAlign="left"|"center"|"right";
+
 export type MarkdownBlock =
   | {kind:"heading"; level:number; text:string}
   | {kind:"paragraph"; text:string}
@@ -28,7 +31,7 @@ export type MarkdownBlock =
   | {kind:"list"; ordered:boolean; start:number; items:MarkdownListItem[]}
   | {kind:"quote"; children:MarkdownBlock[]}
   | {kind:"rule"}
-  | {kind:"table"; head:string[]; align:(string|null)[]; rows:string[][]};
+  | {kind:"table"; head:string[]; align:(MarkdownAlign|null)[]; rows:string[][]};
 
 /** 列表项前缀：`- ` / `* ` / `1. `，带缩进层级。 */
 const LIST_MARKER=/^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+(.*)$/;
@@ -64,7 +67,7 @@ function splitTableRow(line:string):string[] {
 }
 
 /** 读表格对齐方式：left / center / right / null（默认）。 */
-function readAlign(cell:string):string|null {
+function readAlign(cell:string):MarkdownAlign|null {
   const value=cell.trim();
   if(!/^:?-{1,}:?$/.test(value)) return null;
   const left=value.startsWith(":");

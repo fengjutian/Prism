@@ -1135,9 +1135,11 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 - `GET /me`：当前身份（`key_id`、`name`、`role`、`permissions`），供前端决定显示哪些操作。
   另外带 `system_prompt_max_chars`——系统提示词的字符上限。
   前端输入框按它设 `maxLength`，免得出现「能写进去却存不回来」。
-- `GET /runs`：运行列表（分页），可按 `agent_id`、`conversation_id`、`status` 过滤。
+- `GET /runs`：运行列表（`limit` / `offset` 分页，返回统一分页信封），可按 `agent_id`、
+  `conversation_id`、`status` 过滤。`q` 是**前缀**匹配，同时命中运行 id 与会话 id
+  （界面只有一个搜索框）；`%` / `_` 按字面量处理，不会变成通配符。
 - `GET /runs/{run_id}`：单次运行详情。
-- `GET /runs/{run_id}/events`：事件流（按 `seq` 升序）。
+- `GET /runs/{run_id}/events`：事件流（按 `seq` 升序，`limit` / `offset` 分页）。
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
 `tool.log.summary`、`tool.result`、`run.completed`、`run.failed`、

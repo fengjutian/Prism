@@ -123,7 +123,7 @@ describe("运行列表的筛选与分页",()=>{
 
     await api.runs({limit:20,offset:40,agent_id:"agent-1",status:"failed",q:"  run_abc  "});
 
-    const params=new URL(lastCall()[0]).searchParams;
+    const params=new URL(lastCall()[0],"http://localhost").searchParams;
     expect(params.get("limit")).toBe("20");
     expect(params.get("offset")).toBe("40");
     expect(params.get("agent_id")).toBe("agent-1");
@@ -136,7 +136,7 @@ describe("运行列表的筛选与分页",()=>{
 
     await api.runs();
 
-    const params=new URL(lastCall()[0]).searchParams;
+    const params=new URL(lastCall()[0],"http://localhost").searchParams;
     expect([...params.keys()]).toEqual(["limit"]);
     expect(params.get("limit")).toBe("20");
   });
@@ -148,7 +148,7 @@ describe("运行列表的筛选与分页",()=>{
 
     const url=lastCall()[0];
     expect(url).toContain("/api/v1/runs/run_1/events");
-    const params=new URL(url).searchParams;
+    const params=new URL(url,"http://localhost").searchParams;
     expect(params.get("limit")).toBe("20");
     expect(params.has("offset")).toBe(false);
   });

@@ -51,3 +51,7 @@ website/.astro/
 
 # TLS 证书（docker-compose.tls.yml 用）：私钥绝不入库
 certs/
+
+
+.tmp-edge-profile-runs/*
+.tmp-edge-profile-eval/*
