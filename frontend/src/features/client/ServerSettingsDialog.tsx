@@ -53,9 +53,26 @@ export function ServerSettingsDialog({open,onOpenChange}:Props) {
         });
         const body = res.ok ? (await res.json().catch(() => ({}))) as {version?: string} : {};
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setProbe({
+        // /health 只证明进程活着：真正的接口还要过预检与来源白名单。
+        // 再打一个免登录接口，拿到任何 HTTP 响应都算通（401 只是没带凭据），
+        // 只有「浏览器拿不到响应」才是 CORS / 网关把请求挡了——
+        // 这正是「状态显示已连接、一操作就报连不上」的来源。
+        let apiReachable = true;
+        try {
+          await fetch(`${base}/me`, {cache: "no-store", signal: controller.signal});
+        } catch (reason) {
+          if (reason instanceof Error && reason.name === "AbortError") throw reason;
+          apiReachable = false;
+        }
+        setProbe(apiReachable ? {
           ok: true,
           message: body.version ? t("连接成功 · 服务端版本 {0}", body.version) : t("连接成功"),
+        } : {
+          ok: false,
+          message: t(
+            "服务端可达，但接口请求被拦截（{0}）：请把它加入后端 CORS_ORIGINS，并让代理放行 OPTIONS 预检。",
+            window.location.origin,
+          ),
         });
       } finally {
         window.clearTimeout(timer);

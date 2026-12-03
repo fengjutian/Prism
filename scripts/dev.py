@@ -377,8 +377,13 @@ def main() -> int:
     # 让后端日志按 UTF-8 输出，Windows 控制台也不会因编码把 JSON 拆坏。
     backend_env["PYTHONUTF8"] = "1"
     backend_env["PYTHONIOENCODING"] = "utf-8"
+    # 前端端口可由 --frontend-port 改，所以这里显式写死来源；
+    # 但要保留 Tauri 的来源：打包客户端（http://tauri.localhost）与
+    # macOS/Linux 的 tauri://localhost 也常连这个开发后端，
+    # 只留 localhost:5173 会让它们「健康检查能过、接口全被 CORS 拦」。
     backend_env["CORS_ORIGINS"] = (
-        f"http://localhost:{args.frontend_port},http://127.0.0.1:{args.frontend_port}"
+        f"http://localhost:{args.frontend_port},http://127.0.0.1:{args.frontend_port},"
+        "http://tauri.localhost,https://tauri.localhost,tauri://localhost"
     )
 
     if args.executor:

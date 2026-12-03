@@ -1,4 +1,4 @@
-import {lazy,Suspense,useEffect} from "react";
+import {lazy,Suspense,useEffect,useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
 import {Spin} from "./shared/ui/kit";
 import {usePreferences} from "./preferences/Preferences";
@@ -43,15 +43,20 @@ function ProtectedLayout() {
   const loaded=useWorkspace((state)=>state.loaded);
   const load=useWorkspace((state)=>state.load);
   const handleError=useUi((state)=>state.handle);
-  // 服务端从离线恢复到在线时重试加载 Agent 列表。
-  // 否则一次「后端还没起来」就会把工作区永久停在空列表上，
-  // 用户只能刷新窗口——这正是当初那条「无法连接服务端」最难受的地方。
+  // 服务端从离线恢复到在线时重试取身份。
+  // 否则一次「后端还没起来」就会让壳永远停在转圈上，用户只能刷新窗口。
   const serverStatus=useServerStatus().status;
+  // 同一次失败不能因为 loadingMe 的翻转反复重发请求：只允许一个在途的 /me。
+  const meInFlight=useRef(false);
 
   useEffect(()=>{
     if(!token||me) return;
-    loadMe().catch(handleError);
-  },[token,me,loadMe,handleError]);
+    // 已知离线时先不打：等 health 探测回来再重试，避免在登录壳里来回弹同一条报错。
+    if(serverStatus==="offline") return;
+    if(meInFlight.current) return;
+    meInFlight.current=true;
+    loadMe().catch(handleError).finally(()=>{ meInFlight.current=false; });
+  },[serverStatus,token,me,loadMe,handleError]);
 
   useEffect(()=>{
     if(!token||!me||loaded) return;
@@ -80,6 +85,15 @@ function AppRoutes() {
   const notice=useUi((state)=>state.notice);
   const clearError=useUi((state)=>state.clearError);
   const clearNotice=useUi((state)=>state.clearNotice);
+  const serverStatus=useServerStatus().status;
+
+  // 服务端已经恢复却还挂着「无法连接服务端」最误导人：状态条说已连接、提示条说连不上。
+  // 只清传输层失败（network），接口返回的业务错误留给用户自己关。
+  useEffect(()=>{
+    if(serverStatus!=="online") return;
+    const ui=useUi.getState();
+    if(ui.errorKind==="network") ui.clearError();
+  },[serverStatus]);
 
   useEffect(()=>{
     useUi.getState().setUnauthorizedHandler(()=>useAuth.getState().expire());

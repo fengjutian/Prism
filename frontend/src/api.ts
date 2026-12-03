@@ -70,6 +70,38 @@ async function describeError(res:Response):Promise<string>{
  return text || `HTTP ${res.status}`;
 }
 
+/**
+ * 只在真有请求体时才带 Content-Type。
+ *
+ * 无体的 GET/DELETE 一旦带上这个头就不再是「简单请求」，浏览器会先发 OPTIONS 预检。
+ * 桌面客户端的 health 探测是简单请求，所以预检被网关/代理挡掉时会出现
+ * 「状态显示已连接、所有接口却都报连不上」——正是这条差异最容易误导人。
+ */
+function requestHeaders(init:RequestInit|undefined, key:string):Record<string,string>{
+ return {
+  ...(init?.body!=null ? {"Content-Type":"application/json"} : {}),
+  ...(key ? {Authorization:`Bearer ${key}`} : {}),
+  ...(init?.headers as Record<string,string>|undefined),
+ };
+}
+
+/**
+ * fetch 抛错时浏览器不区分「连不上」与「被 CORS 拦下」，两者都是 TypeError。
+ * 用一次 /health 探测把两种情况分开：健康检查通说明进程活着，
+ * 那问题在来源白名单/预检上，提示就该指向 CORS，而不是让人去重启后端。
+ */
+async function describeTransportFailure(base:string):Promise<string>{
+ if(base.startsWith("/")) return `无法连接服务端（${base}）。`;
+ try {
+  const res = await fetch(`${new URL(base).origin}/health`,{cache:"no-store"});
+  if(res.ok){
+   const origin = typeof window!=="undefined" ? window.location.origin : "";
+   return `服务端可达，但接口请求没有拿到响应（${base}）。通常是 CORS 拦截：请把 ${origin} 加进后端 CORS_ORIGINS，并确认反向代理放行 OPTIONS 预检。`;
+  }
+ } catch { /* 探测也失败：确实连不上，走下面那句 */ }
+ return `无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`;
+}
+
 async function request<T>(path:string, init?:RequestInit):Promise<T>{
  const key = tokenStore.get();
  const base=getApiBase();
@@ -77,11 +109,7 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
  try {
   res = await fetch(`${base}${path}`,{
   ...init,
-  headers:{
-   "Content-Type":"application/json",
-   ...(key ? {Authorization:`Bearer ${key}`} : {}),
-   ...init?.headers,
-  },
+  headers:requestHeaders(init,key),
  });
  } catch (error) {
   // 主动取消不是「后端挂了」，两句文案不能共用：
@@ -89,7 +117,7 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
   if(isAbortError(error)){
    throw new ApiError("请求已取消（页面已切换或连接超时）",0,"aborted");
   }
-  throw new ApiError(`无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`,0,"unreachable");
+  throw new ApiError(await describeTransportFailure(base),0,"unreachable");
  }
  if(!res.ok) throw new ApiError(await describeError(res), res.status);
  if(res.status===204) return undefined as T;
