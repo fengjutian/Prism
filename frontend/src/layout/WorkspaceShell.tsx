@@ -12,8 +12,6 @@ import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspac
 import {useChat} from "../stores/chat";
 import {useAuth} from "../stores/auth";
 import {api} from "../api";
-import {useAuth} from "../stores/auth";
-import {api} from "../api";
 import {BrandMark} from "../desktop/BrandMark";
 import {useDesktopUi} from "../desktop/ui";
 import {useServerStatus} from "../desktop/useServerStatus";
@@ -32,19 +30,6 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const [serverOpen,setServerOpen]=useState(false);
   const openCommand=useDesktopUi((state)=>state.openCommand);
   const server=useServerStatus();
-  const me=useAuth((state)=>state.me);
-  const expire=useAuth((state)=>state.expire);
-  const [endingImpersonation,setEndingImpersonation]=useState(false);
-
-  async function endImpersonation() {
-    setEndingImpersonation(true);
-    try { await api.endImpersonation(); }
-    catch { /* 令牌可能已失效：照样退出 */ }
-    finally {
-      setEndingImpersonation(false);
-      expire();
-    }
-  }
   const me=useAuth((state)=>state.me);
   const expire=useAuth((state)=>state.expire);
   const [endingImpersonation,setEndingImpersonation]=useState(false);

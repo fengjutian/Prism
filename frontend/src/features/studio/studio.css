@@ -1,41 +1,43 @@
 /* 组成图与编排需要整块宽度：这两页收起预览栏，避免画布被挤成一条。 */
 .studio.is-wide {
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .studio.is-wide .studio-preview {
   display: none;
 }
 
-/* Agent Studio：左侧选择、中间配置、右侧用真实运行验证。
-   三栏都自己滚动，页面本身不再出现第二条滚动条。 */
+/* Agent Studio：顶部选择 Agent，下方配置并用真实运行验证。 */
 
 .studio {
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) minmax(330px, 400px);
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 400px);
+  grid-template-rows: auto minmax(0, 1fr);
   background: var(--surface);
 }
 
-/* ---- 左栏：Agent 选择 ---- */
+/* ---- 顶栏：Agent 选择 ---- */
 
 .studio-rail {
+  grid-column: 1 / -1;
   display: flex;
-  flex-direction: column;
-  min-height: 0;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  border-inline-end: 1px solid var(--line);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
 
 .studio-rail-head {
+  order: 2;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 12px;
-  border-bottom: 1px solid var(--line);
+  flex: 0 0 220px;
 }
 
 .studio-search {
@@ -69,21 +71,24 @@
 }
 
 .studio-agent-list {
+  order: 1;
   flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .studio-agent {
   display: flex;
   align-items: center;
   gap: 9px;
-  width: 100%;
-  padding: 8px;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 220px;
+  padding: 6px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
@@ -125,10 +130,7 @@
 }
 
 .studio-rail-foot {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--line);
+  display: none;
 }
 
 .studio-link {

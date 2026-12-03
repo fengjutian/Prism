@@ -87,6 +87,7 @@
 | MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + **zip 包上传** + 安装/卸载 + **stdio / streamable-http 双传输** + 环境隔离） | [mcp-servers.md](mcp-servers.md) | 见文档 §6 |
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](admin-console.md) | 见文档 §6 |
 | 成员邀请（一次性令牌 / 按邮箱认领身份） | ✅ 已实现 | [membership-invitations.md](membership-invitations.md) | 本次改动 |
+| 跨租户 impersonation（限时 / 只读或读写 / 全审计） | ✅ 已实现（仅平台超管） | [impersonation.md](impersonation.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 绑定 | ✅ 已实现（默认关；LDAP 需可选依赖 ldap3） | [oauth-ldap.md](oauth-ldap.md) | 本次改动 |
 | WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验） | [ws-gateway.md](ws-gateway.md) | 本次改动 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](preferences.md) | 见文档 §6 |

@@ -59,7 +59,10 @@ export interface AgentTemplateDetail extends AgentTemplate { content:string; loc
 /** 从模板创建的结果。truncated 表示模板正文超出 system prompt 上限被截断。 */
 export interface AgentTemplateInstantiateResult { agent:Agent; truncated:boolean;
   /** 这次用的上限值：界面把「截断到多少字符」直接说清楚。 */
-  system_prompt_max_chars?:number }
+  system_prompt_max_chars?:number
+  /** 代操作：非空表示当前请求正代表这个平台超管；tenant_id 是目标租户。 */
+  impersonator?:string
+  impersonation_mode?:string }
 
 /**
  * Agent 的一次配置快照。
@@ -139,11 +142,22 @@ export interface Team {
  members:TeamMember[]; created_at:string; updated_at:string;
 }
 
+/** 当前登录人的个人资料（自助接口 `/me/profile`），比 `Me` 多出可编辑字段。 */
+export interface Profile {
+  id:string; name:string; email:string;
+  /** 身份事实，只读展示 */
+  role:string; auth_method:string; auth_source:string; platform_admin:boolean; tenant_id:string;
+  avatar_sha256:string|null; avatar_updated_at:string|null; created_at:string|null;
+}
+
 /** 当前身份：用于决定界面显示哪些操作（真正的校验仍在服务端）。 */
 export interface Me { key_id:string; name:string; role:string; permissions:string[]; platform_admin?:boolean;
   /** system prompt 的字符上限：输入框按它设 maxLength。
    * **由服务端下发**，前端不写死——写死就会和运维改配置后的真实上限对不上。 */
-  system_prompt_max_chars?:number }
+  system_prompt_max_chars?:number
+  /** 代操作：非空表示当前请求正代表这个平台超管；tenant_id 是目标租户。 */
+  impersonator?:string
+  impersonation_mode?:string }
 
 export interface Tool {
  id:string; name:string; description:string;

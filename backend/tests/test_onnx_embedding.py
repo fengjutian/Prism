@@ -144,7 +144,7 @@ class _FakeSession:
             if self.pooled:
                 hidden.append(
                     [
-                        float((batch_index + 1) * (axis + 1) + axis * axis)
+                        float((batch_index + 1) * 7 + (axis + 1) * 3 + axis * axis)
                         for axis in range(self.dimension)
                     ]
                 )
@@ -153,7 +153,7 @@ class _FakeSession:
             for position in range(width):
                 row.append(
                     [
-                        float((batch_index + 1) * (position + 1) + axis * axis)
+                        float((batch_index + 1) * 7 + (position + 1) * 3 + axis * axis)
                         for axis in range(self.dimension)
                     ]
                 )
@@ -271,7 +271,7 @@ def test_onnx_provider_pools_with_the_attention_mask_and_normalises():
         assert abs(sum(value * value for value in vector) ** 0.5 - 1.0) < 1e-9
 
     # "c" 只有一个 token 有效（后面是 padding），池化结果必须只算它自己。
-    expected = [1.0 / 30**0.5, 2.0 / 30**0.5, 5.0 / 30**0.5]
+    expected = [14.0 / 745**0.5, 15.0 / 745**0.5, 18.0 / 745**0.5]
     assert vectors[1] == pytest.approx(expected)
     # 两条文本的方向不同，不能被池化成同一个向量。
     assert vectors[0] != pytest.approx(vectors[1])

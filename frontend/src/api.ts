@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow} from "./types";
 import {getApiBase} from "./client/config";
@@ -150,6 +150,21 @@ async function fetchAgentAvatar(agentId:string, sha:string):Promise<string|null>
  return url;
 }
 
+/** 个人头像：同样走鉴权接口，先 fetch 成 blob URL；按内容 sha 缓存。 */
+async function fetchUserAvatar(sha:string):Promise<string|null>{
+ const key = `me:${sha}`;
+ const cached = avatarCache.get(key);
+ if(cached) return cached;
+ const token = tokenStore.get();
+ const res = await fetch(`${getApiBase()}/me/avatar`,{
+  headers:token ? {Authorization:`Bearer ${token}`} : {},
+ });
+ if(!res.ok) return null;
+ const url = URL.createObjectURL(await res.blob());
+ avatarCache.set(key,url);
+ return url;
+}
+
 export const api={
  /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
  passwordLogin:(data:{username:string;password:string})=>request<{
@@ -212,6 +227,24 @@ export const api={
   return res.json() as Promise<Agent>;
  },
  deleteAgentAvatar:(id:string)=>request<void>(`/agents/${encodeURIComponent(id)}/avatar`,{method:"DELETE"}),
+ /** 个人资料：只作用于当前登录人（`/me`），任何角色都能改自己的。 */
+ profile:()=>request<Profile>("/me/profile"),
+ updateProfile:(data:{name?:string;email?:string})=>
+  request<Profile>("/me/profile",{method:"PATCH",body:JSON.stringify(data)}),
+ userAvatarUrl:(sha:string)=>fetchUserAvatar(sha),
+ uploadUserAvatar:async(file:File)=>{
+  const key = tokenStore.get();
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${getApiBase()}/me/avatar`,{
+   method:"PUT",
+   headers:key ? {Authorization:`Bearer ${key}`} : {},
+   body,
+  });
+  if(!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<Profile>;
+ },
+ deleteUserAvatar:()=>request<void>("/me/avatar",{method:"DELETE"}),
   /** Agent 模板目录：随代码发布的角色定义。 */
   personas:()=>request<PersonaList>("/personas"),
  personaPreview:(code:string)=>

@@ -1,11 +1,11 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Alert, Button, Card, Empty, Select, Space, Statistic, Table, Tabs, Tag, Typography,
+  Alert, Button, Card, Empty, Field, Input, Select, Space, Statistic, Table, Tabs, Tag, Typography,
 } from "../../shared/ui/kit";
-import {LayoutDashboard, Building2, FileText} from "lucide-react";
+import {LayoutDashboard, Building2, FileText, UserCog} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Me} from "../../types";
+import type {AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,ImpersonationGrant,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -27,8 +27,45 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
   const [users,setUsers]=useState<AdminUserRow[]>([]);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
+  const [grants,setGrants]=useState<ImpersonationGrant[]>([]);
+  const [impTenant,setImpTenant]=useState("");
+  const [impReason,setImpReason]=useState("");
+  const [impMode,setImpMode]=useState("read_only");
+  const [impTtl,setImpTtl]=useState("30");
+  const [impToken,setImpToken]=useState("");
 
   const isPlatformAdmin=me?.platform_admin ?? false;
+
+  const reloadGrants=useCallback(async()=>{
+    try { setGrants(await api.impersonationGrants()); }
+    catch(err) { onError(err); }
+  },[onError]);
+
+  useEffect(()=>{
+    if(activeTab==="impersonation") void reloadGrants();
+  },[activeTab,reloadGrants]);
+
+  async function createGrant() {
+    if(!impTenant.trim()||impReason.trim().length<5) return;
+    setBusy(true);
+    try {
+      const created=await api.createImpersonationGrant({
+        tenant_id:impTenant.trim(),reason:impReason.trim(),
+        mode:impMode,ttl_minutes:Number(impTtl)||30,
+      });
+      setImpToken(created.token);
+      setImpReason("");
+      await reloadGrants();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function revokeGrant(id:string) {
+    setBusy(true);
+    try { await api.revokeImpersonationGrant(id); setImpToken(""); await reloadGrants(); }
+    catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
 
   const reload=useCallback(async()=>{
     try {
@@ -177,6 +214,39 @@ export function AdminPanel({me,onError}:{me:Me|null;onError:(err:unknown)=>void}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有任何租户。")}/>}}/>
       </Card>},
 
+      {key:"impersonation",icon:<UserCog className="workspace-tab-icon" aria-hidden="true"/>,label:t("代操作"),children:<Card size="small">
+        <Typography.Paragraph type="secondary">
+          {t("以目标租户身份排查问题：必须填原因、限时、只读写与否可调；写操作全部留审计。")}
+        </Typography.Paragraph>
+        <div className="stack">
+          <Field label={t("目标租户")}><Input value={impTenant}
+            onChange={(event)=>setImpTenant(event.target.value)} placeholder="acme"/></Field>
+          <Field label={t("原因（至少 5 字）")}><Input value={impReason}
+            onChange={(event)=>setImpReason(event.target.value)}/></Field>
+          <Space wrap>
+            <Select value={impMode} onChange={(value)=>setImpMode(value)}
+              options={[{value:"read_only",label:t("只读")},{value:"read_write",label:t("读写")}]}/>
+            <Input value={impTtl} onChange={(event)=>setImpTtl(event.target.value)}
+              inputMode="numeric" style={{width:120}}/>
+            <Button type="primary" loading={busy}
+              disabled={!impTenant.trim()||impReason.trim().length<5}
+              onClick={()=>void createGrant()}>{t("创建代操作令牌")}</Button>
+          </Space>
+          {impToken&&<Alert type="warning" showIcon message={t("令牌只显示一次")}
+            description={<Typography.Text code>{impToken}</Typography.Text>}/>}
+          <Table<ImpersonationGrant> rowKey="id" size="small" pagination={false}
+            dataSource={grants} columns={[
+              {title:t("租户"),dataIndex:"tenant_id",key:"tenant_id"},
+              {title:t("原因"),dataIndex:"reason",key:"reason"},
+              {title:t("模式"),dataIndex:"mode",key:"mode",width:100},
+              {title:t("过期"),dataIndex:"expires_at",key:"expires_at",width:170,
+                render:(value:string)=>time(value,language)},
+              {title:"",key:"actions",width:90,align:"right",render:(_,row)=>
+                <Button size="small" danger disabled={busy||!!row.revoked_at}
+                  onClick={()=>void revokeGrant(row.id)}>{t("撤销")}</Button>},
+            ]}/>
+        </div>
+      </Card>},
       {key:"detail",icon:<FileText className="workspace-tab-icon" aria-hidden="true"/>,label:t("租户详情"),disabled:!selected,children:<Card size="small">
         {selected
           ? <>

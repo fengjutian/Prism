@@ -37,15 +37,19 @@ def _login(client, username: str = "cookieuser", password: str = "sup3rsecret"):
             "password": password,
         },
     )
-    assert created.status_code in (200, 201), created.text
+    # 409 = 这个用例已经建过（同一个库跨用例复用）
+    assert created.status_code in (200, 201, 409), created.text
+    # 给这个用户一个 admin 成员关系：默认是 viewer，写不了 Agent。
+    client.post(
+        "/api/v1/memberships",
+        json={"subject": f"local:{username}", "role": "admin"},
+    )
     response = client.post(
         "/api/v1/auth/password/login",
         json={"username": username, "password": password},
     )
     assert response.status_code == 200, response.text
-    csrf = ""
-    for item in response.cookies.get_list(CSRF_COOKIE_NAME):
-        csrf = item.value
+    csrf = response.cookies.get(CSRF_COOKIE_NAME) or ""
     return response, csrf
 
 
