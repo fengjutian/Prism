@@ -1777,3 +1777,66 @@ class ImpersonationSession(TenantScoped):
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+class ExpertPackage(TenantScoped):
+    """专家包（逻辑包）：一组 Agent + Skill 的可发布单元。
+
+    包内**不含可执行代码**：只有提示词、技能文本与元数据。要执行代码走插件/执行器。
+    """
+
+    __tablename__ = "expert_packages"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_expert_packages_tenant_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    author: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class ExpertPackageVersion(TenantScoped):
+    """包的一个版本：manifest 原文 + 内容摘要 + 存储位置。"""
+
+    __tablename__ = "expert_package_versions"
+    __table_args__ = (
+        UniqueConstraint("package_id", "version", name="uq_expert_package_versions_pkg_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    package_id: Mapped[str] = mapped_column(
+        ForeignKey("expert_packages.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[str] = mapped_column(String(40), nullable=False)
+    manifest: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    storage_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    # 可选签名（HMAC-SHA256，十六进制）。为空表示未签名。
+    signature: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    signed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class ExpertInstallation(TenantScoped):
+    """某个租户装了哪个版本，以及它创建了哪些资源（卸载时只删没改过的）。"""
+
+    __tablename__ = "expert_installations"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "package_id", name="uq_expert_installations_tenant_package"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    package_id: Mapped[str] = mapped_column(
+        ForeignKey("expert_packages.id", ondelete="CASCADE"), index=True
+    )
+    version_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    version: Mapped[str] = mapped_column(String(40), nullable=False)
+    # {"agents":[{"id","name","system_prompt"}], "skills":[{"id","name","instructions"}]}
+    resources: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    installed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)

@@ -7,6 +7,7 @@ import {useAuth} from "./stores/auth";
 import {useUi} from "./stores/ui";
 import {useWorkspace} from "./stores/workspace";
 import {useChat} from "./stores/chat";
+import {useProfile} from "./stores/profile";
 import {WorkspaceShell} from "./layout/WorkspaceShell";
 import {TitleBar} from "./desktop/TitleBar";
 import {CommandPalette} from "./desktop/CommandPalette";
@@ -110,6 +111,7 @@ function AppRoutes() {
     if(token) return;
     useChat.getState().reset();
     useWorkspace.getState().reset();
+    useProfile.getState().reset();
   },[token]);
 
   return <>

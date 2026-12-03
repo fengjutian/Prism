@@ -158,52 +158,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
   flex-wrap: wrap;
-  padding: 14px 20px;
+  padding: 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
-.studio-identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.studio-save-actions {
+  margin-inline-start: auto;
   min-width: 0;
-}
-
-.studio-identity-copy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.studio-identity-copy small {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.studio-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.studio-title-row h2 {
-  margin: 0;
-  font-size: 19px;
-  letter-spacing: -.02em;
-  overflow-wrap: anywhere;
+  max-width: 100%;
+  padding-block: 4px;
 }
 
 .studio-sections {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   gap: 2px;
-  padding: 0 16px;
   overflow-x: auto;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
 }
 
 .studio-sections button {
@@ -904,7 +878,7 @@
   }
 
   .studio-editor-head {
-    padding: 10px 12px;
+    padding: 0 12px;
   }
 
   .studio-form {

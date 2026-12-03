@@ -708,36 +708,26 @@ export function AgentStudio() {
 
     <section className="studio-editor" aria-label={t("配置")}>
       <header className="studio-editor-head">
-        <div className="studio-identity">
-          {selected && <AgentAvatar agent={selected} size={44} shape="square"/>}
-          <div className="studio-identity-copy">
-            <div className="studio-title-row">
-              <h2>{selected?.name}</h2>
-              {dirty
-                ? <Tag color="warning">{t("未保存：{0}",dirtyFields.join("、"))}</Tag>
-                : <Tag color="success">{t("已保存")}</Tag>}
-            </div>
-            <small>{selected?.model}</small>
-          </div>
-        </div>
-        <Space>
-          <Button icon={<RefreshCw size={15}/>} disabled={!canWrite||!dirty||saving}
+        <nav className="studio-sections" aria-label={t("配置分区")}>
+          {SECTIONS.map((item)=><ShadButton type="button" key={item.key}
+            className={section===item.key?"is-active":""}
+            aria-current={section===item.key?"page":undefined}
+            onClick={()=>setSection(item.key)}>{t(item.label)}</ShadButton>)}
+        </nav>
+        <Space className="studio-save-actions" wrap>
+          {dirty
+            ? <Tag color="warning">{t("未保存：{0}",dirtyFields.join("、"))}</Tag>
+            : <Tag color="success">{t("已保存")}</Tag>}
+          <Button size="small" icon={<RefreshCw size={15}/>} disabled={!canWrite||!dirty||saving}
             onClick={()=>{ setDraft(draftFromAgent(selected)); setFormError(""); }}>
             {t("还原")}
           </Button>
-          <Button type="primary" icon={<Save size={15}/>} loading={saving}
+          <Button size="small" type="primary" icon={<Save size={15}/>} loading={saving}
             disabled={!canWrite||!dirty} onClick={()=>void save()}>
             {t("保存")}
           </Button>
         </Space>
       </header>
-
-      <nav className="studio-sections" aria-label={t("配置分区")}>
-        {SECTIONS.map((item)=><ShadButton type="button" key={item.key}
-          className={section===item.key?"is-active":""}
-          aria-current={section===item.key?"page":undefined}
-          onClick={()=>setSection(item.key)}>{t(item.label)}</ShadButton>)}
-      </nav>
 
       {!canWrite&&<Alert type="info" showIcon style={{margin:"12px 20px 0"}}
         message={t("当前角色只能查看配置，编辑需要 write:agents 权限。")}/>}
