@@ -681,4 +681,5 @@ export const english = new Map<string,string>([
   ["生效中：来自模型目录设置。","Active: set in the model catalog."],
   ["当前取自环境变量 MODEL_NAME；保存后以这里为准。","Currently taken from MODEL_NAME; once saved, this setting wins."],
   ["未设置默认模型，新建 Agent 时需要手动填写。","No default model is set; a model must be entered when creating an agent."],
+  ["工具清单加载失败：{0}","Failed to load the tool list: {0}"],
 ]);

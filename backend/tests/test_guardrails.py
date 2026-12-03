@@ -100,6 +100,8 @@ def test_output_block_returns_stable_code(client, monkeypatch):
     )
     assert response.status_code == 400, response.text
     assert response.json()["error"]["code"] == "guardrail_blocked"
+    events = client.get("/api/v1/guardrails/events?direction=output").json()["items"]
+    assert events and events[0]["action"] == "block"
 
 
 def test_output_block_streams_no_delta(client, monkeypatch):

@@ -72,10 +72,29 @@ function iconFor(role:CompositionNodeData["role"]) {
   }
 }
 
+/**
+ * 工具清单在图里的状态。
+ *
+ * 工具来自**已保存的策略**（`GET /agents/{id}/tools`），是异步拿到的：
+ * 没拿到时如果照常按 0 个渲染，图上就会写下一句假话——「这个 Agent 没有工具」，
+ * 而真实情况可能是「还没查到」或「查失败了」。所以这里把三种状态都画出来。
+ */
+export type CompositionToolsState="ready"|"loading"|"error";
+
 export function buildCompositionGraph(
   agent:Agent, draft:CompositionDraft, tools:AgentTool[],
+  toolsState:CompositionToolsState="ready",
 ):{nodes:Node[];edges:Edge[]} {
   const allowedTools=tools.filter((tool)=>tool.allowed&&tool.enabled);
+  const toolsNode:CompositionNodeData=toolsState==="loading"
+    ? {role:"tools",title:"工具",section:"tools",value:"加载中"}
+    : toolsState==="error"
+      ? {role:"tools",title:"工具",section:"tools",value:"加载失败"}
+      : {
+        role:"tools",title:"工具",section:"tools",count:allowedTools.length,
+        value:`${allowedTools.length} 个已放行`,
+        detail:allowedTools.slice(0,3).map((tool)=>tool.name).join("、")||"没有已放行工具",
+      };
   const categories:CompositionNodeData[]=[
     {
       role:"model", title:"模型", value:draft.model||"未设置", section:"prompt",
@@ -90,11 +109,7 @@ export function buildCompositionGraph(
       value:`${draft.skill_names.length} 个`,
       detail:draft.skill_names.slice(0,3).join("、")||"未绑定",
     },
-    {
-      role:"tools", title:"工具", section:"tools", count:allowedTools.length,
-      value:`${allowedTools.length} 个已放行`,
-      detail:allowedTools.slice(0,3).map((tool)=>tool.name).join("、")||"没有已放行工具",
-    },
+    toolsNode,
     {
       role:"secrets", title:"凭据", section:"capabilities", count:draft.secret_names.length,
       value:`${draft.secret_names.length} 个`,
@@ -141,12 +156,16 @@ function firstLine(text:string):string {
   return line.length>42?`${line.slice(0,42)}…`:line;
 }
 
-export function AgentCompositionGraph({agent,draft,tools,onOpenSection}:{
+export function AgentCompositionGraph({agent,draft,tools,toolsState="ready",onOpenSection}:{
   agent:Agent; draft:CompositionDraft; tools:AgentTool[];
+  toolsState?:CompositionToolsState;
   onOpenSection?:(section:string)=>void;
 }) {
   const {t}=usePreferences();
-  const graph=useMemo(()=>buildCompositionGraph(agent,draft,tools),[agent,draft,tools]);
+  const graph=useMemo(
+    ()=>buildCompositionGraph(agent,draft,tools,toolsState),
+    [agent,draft,tools,toolsState],
+  );
 
   return <div className="composition-graph">
     <ReactFlow

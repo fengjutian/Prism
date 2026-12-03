@@ -169,7 +169,9 @@ Chatscope，JSON 编辑继续使用 Monaco。
   - 通用流程引擎（HTTP / script / form / delay / subflow 节点，保留确定性重放）
   - 跨租户 impersonation（限时、只读/读写、全程审计、UI 横幅）
   - 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值）
+    —— ✅ 已实现，见 [features/semantic-cache.md](features/semantic-cache.md)
   - Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器）
+    —— ✅ 已实现（规则引擎；外部分类器未接），见 [features/guardrails.md](features/guardrails.md)
 
 统一约束：默认关闭、先审计后生效、租户隔离不例外、迁移可回滚。
 完成一项时更新 [features/planned-backlog.md](features/planned-backlog.md) 的状态与

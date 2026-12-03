@@ -32,6 +32,8 @@ os.environ["MODEL_API_KEY"] = ""
 os.environ["LOG_LEVEL"] = "WARNING"
 # 产物落盘到临时目录，避免测试往仓库里写文件
 os.environ["ARTIFACT_DIR"] = (_TMP_DIR / "artifacts").as_posix()
+# 本地模型目录也隔离：否则开发者本机配置过供应商后，网关测试会读到它而失败。
+os.environ["LOCAL_MODEL_CATALOG_PATH"] = (_TMP_DIR / "model-catalog.sqlite3").as_posix()
 # 测试里不启后台调度循环：cron 用例直接调用 run_due_jobs()，避免时间相关的不稳定
 os.environ["CRON_ENABLED"] = "false"
 # 同样关掉索引 worker：它会抢走测试手动驱动的队列任务，

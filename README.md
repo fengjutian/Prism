@@ -379,11 +379,11 @@ python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json 
 
 ## 前端界面
 
-单页应用，侧栏 22 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
+单页应用，侧栏 23 个视图，按当前角色的权限自动禁用无权操作（服务端仍然会再次校验）：
 
 - **工作区**：对话、搜索、知识库、技能、记忆、产物、代码仓库。
 - **管理**：Agent Studio、Agent 管理、工具、运行、定时、审批、编排、用量、组织、凭据、
-  团队、API 密钥、平台管理、设置。
+  团队、内容审核、API 密钥、平台管理、设置。
 
 技术栈（全部开源）：
 
@@ -1080,11 +1080,15 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 技能系统（可复用指令包 + 运行时注入）
 - 隔离执行器（Docker / gVisor / Firecracker：超时取消、CPU/内存/PID 限制、输出截断、产物收集）
 - 工具产物索引、SHA-256 校验与下载接口
-- React 界面（Base UI + 自研组件层 + react-router + Zustand）：22 个视图，含对话、技能、工具与策略、
+- React 界面（Base UI + 自研组件层 + react-router + Zustand）：23 个视图，含对话、技能、工具与策略、
   运行与审计、组织与成员、用量与产物、凭据、团队、编排与代码仓库
 - Agent Studio（单 Agent 工作台：配置、未保存差异、真实运行预览、运行事件、只读组成图、
   按 Agent 过滤并嵌入的工作流画布与灰度发布同页；
   见 [docs/features/agent-studio.md](docs/features/agent-studio.md)）
+- 语义缓存（按 Agent 开启，只缓存确定性问答；配置指纹 + TTL + 命中统计；
+  见 [docs/features/semantic-cache.md](docs/features/semantic-cache.md)）
+- Prompt 防火墙（租户级 input/output 策略：block / redact / log；输出流式先缓冲；
+  事件只存哈希；见 [docs/features/guardrails.md](docs/features/guardrails.md)）
 
 ## 重要边界
 

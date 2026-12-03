@@ -63,4 +63,21 @@ describe("Agent 组成图",()=>{
     expect(dataOf(nodes,"tools").section).toBe("tools");
     expect(dataOf(nodes,"quick").section).toBe("identity");
   });
+
+  it("工具清单没到手时不谎报「0 个已放行」",()=>{
+    const loading=buildCompositionGraph(agent,draft,[],"loading");
+    expect(dataOf(loading.nodes,"tools").value).toBe("加载中");
+    expect(dataOf(loading.nodes,"tools").count).toBeUndefined();
+
+    const failed=buildCompositionGraph(agent,draft,[],"error");
+    expect(dataOf(failed.nodes,"tools").value).toBe("加载失败");
+    expect(dataOf(failed.nodes,"tools").count).toBeUndefined();
+  });
+
+  it("工具清单加载失败时也不画上一个 Agent 的工具名",()=>{
+    const {nodes}=buildCompositionGraph(agent,draft,tools,"error");
+    const toolsNode=dataOf(nodes,"tools");
+    expect(toolsNode.value).toBe("加载失败");
+    expect(toolsNode.detail).toBeUndefined();
+  });
 });

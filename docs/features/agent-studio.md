@@ -177,6 +177,11 @@ Agent ──> 模型
   执行顺序仍然只由工作流画布表达。
 - **读当前草稿**：模型、提示词、技能、凭据、快捷提示都读 `StudioDraft`，
   改了没保存也能先看到结构变化；工具来自 `GET /agents/{id}/tools`（已保存的策略）。
+- **工具节点据实显示**：工具清单是异步拿到的，而 Agent 可以随时切换。
+  清单没到手时节点写「加载中」、查失败时写「加载失败」，**不写「0 个已放行」**——
+  那会被读成「这个 Agent 没有工具」。同理，切换 Agent 后到新清单回来之前，
+  图上不保留上一个 Agent 的清单（清单在状态里带着 `agentId`，
+  只有属于当前 Agent 时才拿去渲染）。
 - **可导航**：点节点跳到对应分区（模型/提示词 → 「模型与提示词」，
   技能/凭据 → 「技能与凭据」，工具 → 「工具与策略」，快捷提示 → 「身份」）。
 - **只读**：不支持拖拽改结构、连线或删除；这些动作必须在真正的表单/策略页完成，
@@ -205,7 +210,11 @@ Agent ──> 模型
 - `frontend/src/features/studio/AgentStudio.preview.test.tsx`：点「发送」真的调用
   `sendMessageStream`；中文输入法 `isComposing` 时按 Enter 不发送。
 - `frontend/src/features/studio/AgentCompositionGraph.test.ts`：根节点 + 六类配置、
-  只统计已放行且启用的工具、提示词字符数、节点跳转目标。
+  只统计已放行且启用的工具、提示词字符数、节点跳转目标；工具清单未到 / 失败时
+  节点显示「加载中」「加载失败」而不是「0 个已放行」。
+- `frontend/src/features/studio/AgentStudio.tools.test.tsx`：切换 Agent 时，
+  组成图拿到的是**当前** Agent 的工具清单——新清单未返回或加载失败都不保留
+  上一个 Agent 的工具名。
 - `frontend/src/features/workflows/workflowFilter.test.ts`：按名称/id 匹配、loop
   step 递归、字符串不算引用、循环引用不死循环。
 - `npm run build`（`tsc -b && vite build`）通过；全量 `vitest` 通过。

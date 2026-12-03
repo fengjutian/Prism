@@ -12,6 +12,8 @@ import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {time} from "../../shared/format";
+// 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
+import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
   History, MessageSquareText, Plus, RefreshCw, Rocket, Save, Search, Trash2, Wrench,
 } from "lucide-react";
@@ -35,6 +37,23 @@ const WorkflowsPanel=lazy(()=>import("../workflows/WorkflowsPanel")
   .then((module)=>({default:module.WorkflowsPanel})));
 
 const MAX_QUICK_PROMPTS=12;
+
+/**
+ * 一份工具清单，以及**它属于哪个 Agent**。
+ *
+ * 工具来自异步接口（`GET /agents/{id}/tools`），而 Agent 可以随时切换：
+ * 切换后到新数据回来之前，手上那份清单属于**上一个** Agent。带着归属一起存，
+ * 渲染时就能判断「这份数据是不是当前 Agent 的」，不会把别人的工具画到当前
+ * Agent 的组成图上——那会让看图的人按错误的授权做判断。
+ */
+export interface ToolsSnapshot {
+  /** 这份清单属于哪个 Agent；null = 还没有任何 Agent 的数据。 */
+  agentId:string|null;
+  items:AgentTool[];
+  loading:boolean;
+  /** 最近一次加载失败的原因；空串表示没失败过。 */
+  error:string;
+}
 
 export interface StudioDraft {
   name:string;
@@ -167,8 +186,9 @@ export function AgentStudio() {
   const [cacheBusy,setCacheBusy]=useState(false);
   const [cacheTick,setCacheTick]=useState(0);
 
-  const [tools,setTools]=useState<AgentTool[]>([]);
-  const [toolsLoading,setToolsLoading]=useState(false);
+  const [toolsState,setToolsState]=useState<ToolsSnapshot>({
+    agentId:null,items:[],loading:false,error:"",
+  });
   const [toolsTick,setToolsTick]=useState(0);
 
   const [runs,setRuns]=useState<Run[]>([]);
@@ -198,6 +218,17 @@ export function AgentStudio() {
   const dirtyFields=useMemo(()=>draftDiff(draft,selected),[draft,selected]);
   const dirty=dirtyFields.length>0;
   const promptLimit=me?.system_prompt_max_chars;
+
+  /**
+   * 手里的工具清单是不是**当前 Agent** 的？
+   *
+   * 不是的话（还在查、或查的是上一个 Agent）就不能拿去渲染：图上的「N 个已放行」
+   * 会被读成当前 Agent 的授权。查失败也要说出来，而不是画成 0 个。
+   */
+  const toolsBelongToSelected=!!selected&&toolsState.agentId===selected.id;
+  const toolsGraphState:CompositionToolsState=!toolsBelongToSelected
+    ? "loading"
+    : toolsState.error?"error":"ready";
   const filteredAgents=useMemo(()=>{
     const needle=search.trim().toLowerCase();
     if(!needle) return agents;
@@ -238,11 +269,22 @@ export function AgentStudio() {
   useEffect(()=>{
     if((section!=="tools"&&section!=="graph")||!selected) return;
     let stale=false;
-    setToolsLoading(true);
-    api.agentTools(selected.id)
-      .then((page)=>{ if(!stale) setTools(page.items); })
-      .catch((error)=>{ if(!stale) handleError(error); })
-      .finally(()=>{ if(!stale) setToolsLoading(false); });
+    const agentId=selected.id;
+    setToolsState((prev)=>({...prev,loading:true,error:""}));
+    api.agentTools(agentId)
+      .then((page)=>{
+        if(stale) return;
+        setToolsState({agentId,items:page.items,loading:false,error:""});
+      })
+      .catch((error)=>{
+        if(stale) return;
+        setToolsState({
+          agentId,items:[],loading:false,
+          error:error instanceof Error?error.message:String(error),
+        });
+        handleError(error);
+      })
+      .finally(()=>{ if(!stale) setToolsState((prev)=>({...prev,loading:false})); });
     return ()=>{ stale=true; };
   },[section,selected?.id,toolsTick,handleError]);
 
@@ -670,11 +712,13 @@ export function AgentStudio() {
                 {t("只读关系图：看清这个 Agent 引用了什么；点节点跳到对应分区修改。")}
               </small>
             </div>
-            <Button size="small" icon={<RefreshCw size={14}/>} loading={toolsLoading}
+            <Button size="small" icon={<RefreshCw size={14}/>} loading={toolsState.loading}
               onClick={()=>setToolsTick((tick)=>tick+1)}>{t("刷新工具")}</Button>
           </div>
           <Suspense fallback={<div className="studio-loading"><Spin/></div>}>
-            {selected&&<AgentCompositionGraph agent={selected} draft={draft} tools={tools}
+            {selected&&<AgentCompositionGraph agent={selected} draft={draft}
+              tools={toolsBelongToSelected?toolsState.items:[]}
+              toolsState={toolsGraphState}
               onOpenSection={(next)=>setSection(next as SectionKey)}/>}
           </Suspense>
         </div>
@@ -842,25 +886,28 @@ export function AgentStudio() {
               {t("刷新")}
             </Button>
           </div>
-          {toolsLoading
+          {!toolsBelongToSelected
             ? <div className="studio-loading"><Spin/></div>
-            : tools.length
-              ? <div className="studio-tool-list">
-                {tools.map((tool)=><div key={tool.name} className="studio-tool">
-                  <div className="studio-tool-copy">
-                    <b>{tool.name}</b>
-                    <small>{tool.description}</small>
-                  </div>
-                  <Space size={4}>
-                    <Tag>{tool.execution_type}</Tag>
-                    {tool.allowed
-                      ? <Tag color="success">{t("已放行")}</Tag>
-                      : <Tag color="warning">{t("未放行")}</Tag>}
-                    {!tool.enabled&&<Tag>{t("已停用")}</Tag>}
-                  </Space>
-                </div>)}
-              </div>
-              : <Empty description={t("这个 Agent 还没有可用的工具。")}/>}
+            : toolsState.error
+              ? <Alert type="error" showIcon
+                message={t("工具清单加载失败：{0}",toolsState.error)}/>
+              : toolsState.items.length
+                ? <div className="studio-tool-list">
+                  {toolsState.items.map((tool)=><div key={tool.name} className="studio-tool">
+                    <div className="studio-tool-copy">
+                      <b>{tool.name}</b>
+                      <small>{tool.description}</small>
+                    </div>
+                    <Space size={4}>
+                      <Tag>{tool.execution_type}</Tag>
+                      {tool.allowed
+                        ? <Tag color="success">{t("已放行")}</Tag>
+                        : <Tag color="warning">{t("未放行")}</Tag>}
+                      {!tool.enabled&&<Tag>{t("已停用")}</Tag>}
+                    </Space>
+                  </div>)}
+                </div>
+                : <Empty description={t("这个 Agent 还没有可用的工具。")}/>}
           <Typography.Paragraph type="secondary">
             {t("模型只能提出调用请求：只有已放行的工具才会出现在它的工具清单里。")}
           </Typography.Paragraph>

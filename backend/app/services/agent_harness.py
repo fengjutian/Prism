@@ -139,6 +139,9 @@ class _ModelPort:
                                 action="block",
                                 rules=sorted({hit.rule for hit in result.hits}),
                             )
+                            # `_fail` 会 rollback 未提交的写入；命中事件必须先落库，
+                            # 否则「为什么被拦」在事件表里查不到。
+                            self._db.commit()
                             raise AppError(
                                 ErrorCode.GUARDRAIL_BLOCKED,
                                 "回复被内容审核拦截",

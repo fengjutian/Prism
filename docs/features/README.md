@@ -132,7 +132,9 @@
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
 | Agent Studio | 单 Agent 工作台：七分区配置（含头像 / 欢迎语 / 快捷提示）+ 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + **只读组成图** + **嵌入按 Agent 过滤的工作流画布** + 版本/灰度发布；只扩展 `PATCH /agents`，不新增端点 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/features/studio/AgentCompositionGraph.tsx`、`frontend/src/features/workflows/WorkflowsPanel.tsx`、`frontend/src/pages/StudioPage.tsx` |
-| 前端 | 22 个视图、模式切换、窄屏适配 | `frontend/src/` |
+| 语义缓存 | 按 Agent opt-in + 全局开关；无工具/无记忆/无附件/无图片才缓存；配置指纹 + TTL + 后台清理；命中事件与统计 | `services/semantic_cache.py`、`api/governance_routes.py`、`frontend/src/features/studio/AgentStudio.tsx` |
+| 内容审核 | 租户级 input/output 策略（block / redact / log）；正则 + PII/密钥预设；输出流式先缓冲再检查；事件只存哈希与长度 | `services/guardrails.py`、`api/governance_routes.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx` |
+| 前端 | 23 个视图、模式切换、窄屏适配 | `frontend/src/` |
 | 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/teams.py`、`api/team_routes.py`、`tooling/tool_gateway.py` |
@@ -165,8 +167,8 @@
 | V1.2 | 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载） | 技能包与插件市场（已有）+ 签名体系 | 📋 已立项，见 §5 |
 | V1.2 | 通用流程引擎（HTTP / script / form / delay / subflow） | #4 + 工作流 DSL | 📋 已立项，见 §6 |
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
-| V1.2 | 语义缓存 | embedding 能力 | 📋 已立项，见 §8 |
-| V1.2 | Prompt 防火墙 / 内容审核 | 可插拔分类器 | 📋 已立项，见 §9 |
+| V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现，见 [semantic-cache.md](semantic-cache.md) |
+| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎；外部分类器未接），见 [guardrails.md](guardrails.md) |
 
 完整差距清单见 [octop-feature-inventory.md](octop-feature-inventory.md)。
 

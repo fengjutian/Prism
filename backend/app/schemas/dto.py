@@ -1834,6 +1834,13 @@ class GuardrailPolicyUpdate(BaseModel):
     rules: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
     enabled: bool | None = None
 
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self) -> "GuardrailPolicyUpdate":
+        for field in ("name", "direction", "action", "rules", "enabled"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} 不可为 null")
+        return self
+
 
 class GuardrailPolicyRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
