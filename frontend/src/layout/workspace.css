@@ -106,10 +106,9 @@
 }
 .workspace-agent-strip > .agent-list {
   display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
-  border-top: 0; padding: 2px; scrollbar-width: none;
+  border-top: 0; padding: 2px; scrollbar-width: thin;
   scrollbar-color: var(--input-line) transparent;
 }
-.workspace-agent-strip > .agent-list::-webkit-scrollbar { display: none; }
 .workspace-agent-strip .agent {
   flex: 0 0 auto; width: auto; max-width: 220px; min-height: 36px; padding: 5px 10px;
   gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer;

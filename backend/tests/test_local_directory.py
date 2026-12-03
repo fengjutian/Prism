@@ -36,3 +36,30 @@ def test_rejects_hard_link_to_external_file(folder):
     os.link(external, folder / "alias.txt")
     with pytest.raises(AppError):
         read_local_file({"path": "alias.txt"})
+
+
+def test_gateway_requires_agent_specific_read_grant(client, agent, folder):
+    from app.services.tooling.local_directory import TOOL_NAME
+
+    (folder / "note.txt").write_text("workspace", encoding="utf-8")
+    created = client.post("/api/v1/tools", json={
+        "name": TOOL_NAME, "execution_type": "builtin", "read_only": True,
+        "input_schema": {
+            "type": "object", "properties": {"path": {"type": "string"}},
+            "required": ["path"], "additionalProperties": False,
+        },
+    })
+    assert created.status_code == 201, created.text
+    endpoint = f"/api/v1/agents/{agent['id']}/tools/{TOOL_NAME}/invoke"
+    payload = {"arguments": {"path": "note.txt"}}
+    assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
+    assert client.patch(
+        f"/api/v1/agents/{agent['id']}", json={"directory_guard_enabled": True},
+    ).status_code == 200
+    grant = client.post("/api/v1/policy-rules", json={
+        "agent_id": agent["id"], "tool_name": TOOL_NAME, "effect": "allow",
+    })
+    assert grant.status_code == 201, grant.text
+    outcome = client.post(endpoint, json=payload).json()
+    assert outcome["status"] == "succeeded", outcome
+    assert outcome["result"]["text"] == "workspace"

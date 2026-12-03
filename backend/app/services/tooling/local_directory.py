@@ -17,7 +17,7 @@ from app.models.entities import ToolDefinition
 
 TOOL_NAME = "local_directory.read"
 MAX_BYTES = 128 * 1024
-_WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
+_WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
 
 def ensure_local_directory_tool(db: Session) -> None:

@@ -1,5 +1,5 @@
 import {Button as ShadButton} from "../shared/ui/shadcn";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
@@ -53,6 +53,23 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   const createConversation=useChat((state)=>state.create);
 
   const view=location.pathname.split("/")[1]||"chat";
+  const agentStripRef=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const strip=agentStripRef.current;
+    if(!strip) return;
+
+    function scrollWithWheel(event:WheelEvent) {
+      if(!strip || event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+      const maxScroll=strip.scrollWidth-strip.clientWidth;
+      if(maxScroll<=0 || (event.deltaY<0 ? strip.scrollLeft<=0 : strip.scrollLeft>=maxScroll)) return;
+      const unit=event.deltaMode===1 ? 16 : event.deltaMode===2 ? strip.clientWidth : 1;
+      event.preventDefault();
+      strip.scrollLeft+=event.deltaY*unit;
+    }
+
+    strip.addEventListener("wheel",scrollWithWheel,{passive:false});
+    return ()=>strip.removeEventListener("wheel",scrollWithWheel);
+  },[compact,view]);
   const title=view==="chat" ? activeAgent?.name ?? titleFor(location.pathname) : titleFor(location.pathname);
   // 个人资料不在侧边导航里（入口在账号菜单），但它确实属于「账号」这一类。
   const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label
@@ -72,7 +89,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   })).filter((group)=>group.children.length>0);
 
   const closeMobile=()=>setDrawerOpen(false);
-  const agentList=<section className="agent-list" aria-label="Agent">
+  const agentList=<section className="agent-list" aria-label="Agent" ref={compact?undefined:agentStripRef}>
       {compact&&<div className="label">Agent</div>}
       {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
       {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
