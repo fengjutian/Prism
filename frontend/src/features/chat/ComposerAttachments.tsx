@@ -1,3 +1,4 @@
+import {Button as ShadButton, Input as ShadInput} from "../../shared/ui/shadcn";
 import {useEffect,useId,useRef,useState} from "react";
 import {Paperclip} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
@@ -81,4 +82,3 @@ export function ComposerAttachments({files,disabled,supportsImages,onChange,onEr
     </span>
   </section>;
 }
-import {Button as ShadButton, Input as ShadInput} from "../../shared/ui/shadcn";

@@ -1,3 +1,4 @@
+import {Button as ShadButton} from "../shared/ui/shadcn";
 import {useEffect,useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
@@ -159,4 +160,3 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
   </div>;
 }
-import {Button as ShadButton} from "../shared/ui/shadcn";

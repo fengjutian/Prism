@@ -1,3 +1,4 @@
+import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {useId,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
@@ -126,4 +127,3 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
     </div>
   </div>;
 }
-import {Button as ShadButton} from "../../shared/ui/shadcn";

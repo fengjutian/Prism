@@ -202,6 +202,36 @@ def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
     state.completion_tokens = (state.completion_tokens or 0) + reply.completion_tokens
 
 
+def build_run_gateway(
+    db: Session,
+    *,
+    run_id: str,
+    agent_id: str | None,
+    key_id: str | None,
+    provider: ModelProvider | None = None,
+) -> Gateway:
+    """构造一次运行/一次模型调用用的网关。
+
+    选路（上游）、韧性（重试/熔断/兜底）与配额（按 key/agent/tenant 预留）
+    在这里汇合。斜杠命令 `/compact` 也要走这里——否则它就是一条绕过配额的暗路。
+
+    `db` 传给网关是为了让配额读写**共用调用方的事务**：另开连接会跟调用方
+    抢 SQLite 的写锁（见 services/quota.py 的「事务边界」）。
+    """
+    scope = QuotaScope(
+        key_id=key_id,
+        agent_id=agent_id,
+        tenant_id=current_tenant(),
+    )
+    return Gateway(
+        scope=scope,
+        run_id=run_id,
+        provider_override=provider,
+        default_provider_factory=lambda: get_model_provider(),
+        db=db,
+    )
+
+
 class AgentRuntime:
     """Agent Loop 的唯一编排点：拼上下文 → 调模型 → 治理工具 → 落库。
 
@@ -219,31 +249,14 @@ class AgentRuntime:
         agent_id: str | None,
         key_id: str | None,
     ) -> Gateway:
-        """构造本次运行用的网关。
-
-        三件事在这里汇合：**选路**（哪个上游）、**韧性**（重试/熔断/兜底）、
-        **配额**（按 key/agent/tenant 预留额度）。
-
-        `default_provider_factory` 指向模块级的 `get_model_provider`：
-        它既是「没配多上游时的等价单上游」，也是**测试注入点**
-        （既有测试替换 `agent_runtime.get_model_provider`）——这个钩子不能丢。
-
-        `db` 传给网关是为了让配额读写**共用调用方的事务**：
-        另开连接会跟调用方抢 SQLite 的写锁（见 services/quota.py 的「事务边界」）。
-        """
-        scope = QuotaScope(
-            key_id=key_id,
-            agent_id=agent_id,
-            tenant_id=current_tenant(),
-        )
-        return Gateway(
-            scope=scope,
+        """本次运行用的网关（委托给模块级 `build_run_gateway`）。"""
+        return build_run_gateway(
+            db,
             run_id=run_id,
-            provider_override=self._provider,
-            default_provider_factory=lambda: get_model_provider(),
-            db=db,
+            agent_id=agent_id,
+            key_id=key_id,
+            provider=self._provider,
         )
-
     @staticmethod
     def _budget_used_tokens(state: _RunState) -> int:
         """这次运行已经消耗了多少 token（能算准就算准，算不准用预估）。

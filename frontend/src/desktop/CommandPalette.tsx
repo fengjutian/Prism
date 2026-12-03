@@ -1,3 +1,4 @@
+import {Input as ShadInput, Button as ShadButton} from "../shared/ui/shadcn";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {useNavigate} from "react-router-dom";
@@ -151,4 +152,3 @@ export function CommandPalette() {
     </BaseDialog.Portal>
   </BaseDialog.Root>;
 }
-import {Input as ShadInput, Button as ShadButton} from "../shared/ui/shadcn";

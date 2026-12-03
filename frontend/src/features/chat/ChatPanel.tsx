@@ -1,3 +1,5 @@
+import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
+  CollapsibleTrigger as ShadCollapsibleTrigger, Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, List, Spin, Typography} from "../../shared/ui/kit";
 import {Bot, ChevronLeft, ChevronRight, ShieldAlert, Sparkles, Wrench} from "lucide-react";
 import {useState} from "react";
@@ -38,7 +40,7 @@ function StreamLogBlock({logs}:{logs:string[]}) {
   const {t}=usePreferences();
   return <ShadCollapsible className="stream-log" defaultOpen>
     <ShadCollapsibleTrigger>{t("执行日志")}</ShadCollapsibleTrigger>
-    <div className="stream-log-body">
+    <ShadCollapsibleContent className="stream-log-body">
       {logs.map((entry,index)=>{
         const {stream,tool,text}=decodeStreamLog(entry);
         return <div key={index} className={`stream-log-entry ${stream==="stderr"?"stderr":"stdout"}`}>
@@ -46,7 +48,7 @@ function StreamLogBlock({logs}:{logs:string[]}) {
           <div className="stream-log-text">{text}</div>
         </div>;
       })}
-    </div>
+    </ShadCollapsibleContent>
   </ShadCollapsible>;
 }
 
@@ -172,4 +174,3 @@ export function ChatPanel({
     </section>
   </div>;
 }
-import {Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger, Button as ShadButton} from "../../shared/ui/shadcn";

@@ -1,7 +1,7 @@
 /* 容器执行的实时输出：折叠块 + 独立滚动区，避免把消息列表撑变形 */
 .stream-log { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.stream-log > summary { cursor: pointer; padding: 6px 10px; font-size: 12px; color: var(--muted); user-select: none; }
-.stream-log > summary:hover { color: var(--ink); }
+.stream-log > [data-slot="collapsible-trigger"] { cursor: pointer; padding: 6px 10px; font-size: 12px; color: var(--muted); user-select: none; }
+.stream-log > [data-slot="collapsible-trigger"]:hover { color: var(--ink); }
 .stream-log-body {
   max-height: 220px;
   overflow: auto;

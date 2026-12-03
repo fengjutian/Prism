@@ -1,3 +1,4 @@
+import {Textarea as ShadTextarea} from "../../shared/ui/shadcn";
 import {useCallback,useEffect,useState} from "react";
 import {ArrowLeftRight, Plus, Save} from "lucide-react";
 import {Button, Dialog, Input, Select, Table} from "../../shared/ui/controls";
@@ -118,4 +119,3 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
     </Dialog>}
   </div>;
 }
-import {Textarea as ShadTextarea} from "../../shared/ui/shadcn";

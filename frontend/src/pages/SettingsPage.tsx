@@ -1,3 +1,4 @@
+import {Button as ShadButton} from "../shared/ui/shadcn";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {useSearchParams} from "react-router-dom";
@@ -198,4 +199,3 @@ export function SettingsPage() {
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
   </div>;
 }
-import {Button as ShadButton} from "../shared/ui/shadcn";

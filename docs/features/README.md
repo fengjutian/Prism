@@ -25,6 +25,7 @@
 | 备份自动调度 + 远端镜像（StorageBackend / WebDAV） | ✅ 已实现（默认关闭） | [backup-schedule.md](backup-schedule.md) | 本次改动 |
 | 运行时配置管理（租户级覆盖、加密落库、热生效） | ✅ 已实现（默认关闭） | [runtime-settings.md](runtime-settings.md) | 本次改动 |
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](server-i18n.md) | 本次改动 |
+| 版本信息与更新可用性检查（不做自更新） | ✅ 已实现（更新检查默认关闭） | [version-and-update-check.md](version-and-update-check.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversation-fork.md) | `8aa6553` |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |

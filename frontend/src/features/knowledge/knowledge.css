@@ -101,7 +101,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.knowledge-import summary { color: var(--accent); cursor: pointer; }
+.knowledge-import [data-slot="collapsible-trigger"] { color: var(--accent); }
 .knowledge-import .stack { margin-top: 10px; }
 .knowledge-import-submit { justify-self: start; align-self: flex-start; }
 .knowledge-empty { display: grid; flex: 1; place-items: center; color: var(--muted); }
@@ -117,7 +117,7 @@
 }
 .knowledge-access legend { padding-inline: 4px; }
 .ui-dialog-form .knowledge-access label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
-.knowledge-access input { accent-color: var(--accent); }
+.knowledge-access [data-slot="radio-group"] { display: grid; gap: 8px; }
 .knowledge-agent-options {
   display: grid;
   gap: 8px;

@@ -1,3 +1,4 @@
+import {Button as ShadButton} from "../shared/ui/shadcn";
 import {useEffect,useState} from "react";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
 import {Button, Dropdown} from "../shared/ui/kit";
@@ -108,4 +109,3 @@ export function TitleBar() {
     <ServerSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen}/>
   </>;
 }
-import {Button as ShadButton} from "../shared/ui/shadcn";

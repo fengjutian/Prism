@@ -1,3 +1,4 @@
+import {Button as ShadButton} from "./shared/ui/shadcn";
 import {lazy,Suspense,useEffect,useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
 import {Spin} from "./shared/ui/kit";
@@ -169,4 +170,3 @@ export default function App() {
     </div>
   </div>;
 }
-import {Button as ShadButton} from "./shared/ui/shadcn";

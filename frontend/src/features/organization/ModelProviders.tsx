@@ -1,3 +1,4 @@
+import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
 import {useEffect,useState} from "react";
 import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
@@ -197,7 +198,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </label>
         <div>
           <label style={{display:"inline-flex",alignItems:"center"}}>
-            <input type="checkbox" checked={draft.enabled} onChange={(event)=>setDraft({...draft,enabled:event.target.checked})}/>
+            <ShadCheckbox checked={draft.enabled} onCheckedChange={(enabled)=>setDraft({...draft,enabled})}/>
             {t("启用供应商")}
           </label>
         </div>
@@ -218,4 +219,3 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
     </Dialog>}
   </>;
 }
-import {Textarea as ShadTextarea} from "../../shared/ui/shadcn";

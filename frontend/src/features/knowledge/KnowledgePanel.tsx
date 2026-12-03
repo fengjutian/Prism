@@ -1,3 +1,6 @@
+import {Button as ShadButton, Checkbox as ShadCheckbox, Collapsible as ShadCollapsible,
+  CollapsibleContent as ShadCollapsibleContent, CollapsibleTrigger as ShadCollapsibleTrigger,
+  RadioGroup, RadioGroupItem} from "../../shared/ui/shadcn";
 import {useCallback,useEffect,useState} from "react";
 import {
   Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload,
@@ -279,7 +282,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             </div>
             {canWrite&&<ShadCollapsible className="knowledge-import">
               <ShadCollapsibleTrigger>{t("粘贴文本导入")}</ShadCollapsibleTrigger>
-              <div className="stack">
+              <ShadCollapsibleContent className="stack">
               <Input value={documentName} onChange={(event)=>setDocumentName(event.target.value)}
                 placeholder={t("文档名称")}/>
               <Input.TextArea rows={4} value={documentContent}
@@ -287,7 +290,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")}/>
               <Button type="primary" className="knowledge-import-submit" disabled={busy||!documentName.trim()||!documentContent.trim()}
                 onClick={()=>void addDocument()}>{t("导入文档")}</Button>
-              </div>
+              </ShadCollapsibleContent>
             </ShadCollapsible>}
           <Table<KnowledgeDocument> rowKey="id" size="small" columns={columns}
             dataSource={shownDocuments} loading={loading} pagination={false} scroll={{x:480}}
@@ -330,16 +333,17 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         </label>
         <fieldset className="knowledge-access" disabled={busy}>
           <legend>{t("可检索的 Agent")}</legend>
-          <label><input type="radio" name="knowledge-access" checked={!restrictAgents}
-            onChange={()=>setRestrictAgents(false)}/>{t("所有 Agent")}</label>
-          <label><input type="radio" name="knowledge-access" checked={restrictAgents}
-            onChange={()=>setRestrictAgents(true)}/>{t("仅指定 Agent")}</label>
+          <RadioGroup aria-label={t("可检索的 Agent")} disabled={busy}
+            value={restrictAgents?"restricted":"all"} onValueChange={(value)=>setRestrictAgents(value==="restricted")}>
+            <label><RadioGroupItem value="all"/>{t("所有 Agent")}</label>
+            <label><RadioGroupItem value="restricted"/>{t("仅指定 Agent")}</label>
+          </RadioGroup>
           {restrictAgents&&<div className="knowledge-agent-options">
             {agentOptions.map(({id,name})=>{
               const checked=allowedAgentIds.includes(id);
               return <label key={id}>
-                <input type="checkbox" checked={checked} disabled={!checked&&allowedAgentIds.length>=50}
-                  onChange={()=>setAllowedAgentIds((ids)=>checked?ids.filter((item)=>item!==id):[...ids,id])}/>
+                <ShadCheckbox checked={checked} disabled={busy||(!checked&&allowedAgentIds.length>=50)}
+                  onCheckedChange={(next)=>setAllowedAgentIds((ids)=>next?[...ids,id]:ids.filter((item)=>item!==id))}/>
                 {name}
               </label>;
             })}
@@ -367,4 +371,3 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     </Dialog>}
   </div>;
 }
-import {Button as ShadButton, Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";

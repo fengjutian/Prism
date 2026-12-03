@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.errors import AppError, ErrorCode
-from app.core.security import READ, Principal
+from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.schemas.dto import (
     ErrorEnvelope,
@@ -74,8 +74,8 @@ def execute_command(
 ):
     """执行一条**服务端**斜杠命令。
 
-    只读命令不调模型，因此不产生 token 消耗。客户端命令（新建会话、
-    切模式等）不在这里执行——它们走各自的 REST 接口。
+    `/compact` 会调用一次模型，因此要求 `write:agents`；其余只读命令不调模型。
+    客户端命令（新建会话、切模式等）不在这里执行——它们走各自的 REST 接口。
     """
     spec = slash_service.spec_for(payload.command)
     if spec is None:
@@ -86,7 +86,15 @@ def execute_command(
             details={"command": payload.command},
         )
 
-    title, content, data = slash_service.execute_server_command(
+    if spec.write and not principal.can(WRITE_AGENTS):
+        raise AppError(
+            ErrorCode.FORBIDDEN,
+            f"命令 {spec.command} 需要 write:agents 权限（会写数据或调用模型）",
+            status_code=403,
+            details={"command": spec.name},
+        )
+
+    title, content, data = await slash_service.execute_server_command(
         db,
         spec,
         conversation_id=payload.conversation_id,

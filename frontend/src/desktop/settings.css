@@ -214,7 +214,7 @@
   margin-bottom: 14px;
 }
 
-.settings-preferences .preference-controls select {
+.settings-preferences .preference-controls [data-slot="select-trigger"] {
   min-width: 130px;
   padding: 7px 9px;
   font-size: 12px;

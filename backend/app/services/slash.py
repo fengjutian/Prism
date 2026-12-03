@@ -16,8 +16,10 @@
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -39,6 +41,8 @@ class SlashCommand:
     # client 侧的动作名（前端按它分发）；server 侧的处理函数名。
     handler: str
     aliases: tuple[str, ...] = ()
+    # 会写数据或花钱的命令要求 write:agents（例如 /compact 会调一次模型）。
+    write: bool = False
 
     @property
     def command(self) -> str:
@@ -120,6 +124,15 @@ CATALOG: tuple[SlashCommand, ...] = (
         category="system",
         action="server",
         handler="status",
+    ),
+    SlashCommand(
+        name="compact",
+        usage="/compact",
+        description="立即压缩当前会话历史（会调用一次模型）",
+        category="system",
+        action="server",
+        handler="compact",
+        write=True,
     ),
 )
 
@@ -296,13 +309,99 @@ def _execute_status(db: Session, conversation: Conversation) -> tuple[str, str, 
     return "会话状态", "\n".join(lines), data
 
 
+async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str, str, dict]:
+    """手动压缩：把「最近 keep 条之外」的历史整体压成摘要。
+
+    与自动摘要的区别只有触发方式：这里不看预算比例，用户打命令就要压。
+    仍然走网关（配额、熔断、兜底都生效），不会绕开计量。
+    """
+    from app.core import runtime_config
+    from app.core.config import settings
+    from app.core.request_context import principal_key_id_var
+    from app.services.agent_runtime import build_run_gateway
+    from app.services.summarizer import summarize_history
+
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is None:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            "会话所属的 Agent 已删除，无法压缩",
+            status_code=404,
+        )
+    rows = db.scalars(
+        select(Message)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at, Message.id)
+    ).all()
+    keep = max(0, runtime_config.get_setting("context_summary_keep_messages"))
+    already = conversation.summary_message_count or 0
+    cut = max(0, len(rows) - keep)
+    before = sum(len(row.content or "") for row in rows)
+    summary = conversation.summary or ""
+
+    if cut <= already:
+        return (
+            "会话压缩",
+            "没有新的历史可以压缩。",
+            {
+                "compressed": False,
+                "before_chars": before,
+                "after_chars": before,
+                "saved_chars": 0,
+                "covered_messages": already,
+                "remaining_messages": max(0, len(rows) - already),
+                "summary_chars": len(summary),
+                "model": agent.model,
+            },
+        )
+
+    history = [ChatMessage(role=row.role, content=row.content or "") for row in rows]
+    gateway = build_run_gateway(
+        db,
+        run_id=f"slash-compact-{uuid4().hex}",
+        agent_id=agent.id,
+        key_id=principal_key_id_var.get(),
+    )
+    summary = await summarize_history(
+        gateway,
+        model=agent.model,
+        messages=history[already:cut],
+        previous_summary=conversation.summary,
+        max_chars=settings.context_summary_max_chars,
+    )
+    conversation.summary = summary
+    conversation.summary_message_count = cut
+    db.flush()
+
+    after = len(summary) + sum(len(row.content or "") for row in rows[cut:])
+    saved = max(0, before - after)
+    content = (
+        f"已压缩 {cut - already} 条历史（累计覆盖 {cut}/{len(rows)} 条）。\n"
+        f"摘要 {len(summary)} 字符，估算占用 {before} → {after} 字符（省 {saved}）。"
+    )
+    return (
+        "会话压缩",
+        content,
+        {
+            "compressed": True,
+            "before_chars": before,
+            "after_chars": after,
+            "saved_chars": saved,
+            "covered_messages": cut,
+            "remaining_messages": len(rows) - cut,
+            "summary_chars": len(summary),
+            "model": agent.model,
+        },
+    )
+
 _SERVER_HANDLERS = {
     "memory": _execute_memory,
     "status": _execute_status,
+    "compact": _execute_compact,
 }
 
 
-def execute_server_command(
+async def execute_server_command(
     db: Session,
     spec: SlashCommand,
     *,
@@ -346,5 +445,8 @@ def execute_server_command(
             status_code=404,
         )
 
-    title, content, data = handler(db, conversation)
+    result = handler(db, conversation)
+    if inspect.isawaitable(result):
+        result = await result
+    title, content, data = result
     return title, content, data

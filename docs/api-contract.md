@@ -1246,3 +1246,24 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 后续增加幂等键、任务取消；人工审批与按工具调用配额已落地
 （[hitl.md](features/hitl.md)、[tool-call-quota.md](features/tool-call-quota.md)）。
+
+## 版本信息与更新检查
+
+**只读**：这两个端点不做任何写操作，不下载、不替换、不落库。
+
+- `GET /version`：现在跑的这个版本。`read` 权限。
+  响应 `{ "version", "commit", "build_time", "api_version", "source" }`。
+  `source` 取 `env`（构建期注入）/ `git`（源码形态读 git）/ `default`；
+  取不到 commit 时是 `"unknown"`——**不是错误**（镜像里没有 `.git` 是常态）。
+- `GET /version/update`：有没有新版本。`read` 权限。
+  响应 `{ "checked", "update_available", "current_version", "latest_version", "message" }`。
+  `update_available` 是**三态**：`true` 有更新、`false` 已是最新、
+  `null` **没查成**（未启用 / 没配地址 / 外网不通 / 发布源没给版本号）。
+  「没查成」与「查了确实没有更新」是两回事，混成布尔会在断网时骗人。
+
+更新检查**默认关闭**（`UPDATE_CHECK_ENABLED=false`），关着时一次外部请求都不发；
+开启后结果按小时缓存。检查失败一律降级成「无法检查」，不报错。
+
+**不做「下载并替换二进制」**：docker 形态下的更新方式是拉新镜像。
+
+详见 [docs/features/version-and-update-check.md](features/version-and-update-check.md)。

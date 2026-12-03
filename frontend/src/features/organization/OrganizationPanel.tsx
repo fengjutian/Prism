@@ -1,3 +1,5 @@
+import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
+  CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -45,8 +47,10 @@ function ModelDiscoveryPanel({onError}:{onError:(err:unknown)=>void}) {
     {models&&<Alert type="success" showIcon message={`${t("目录连接成功 ·")} ${models.length} ${t("个模型")}`}
       description={models.length>0&&<ShadCollapsible>
         <ShadCollapsibleTrigger>{t("查看模型 ID")}</ShadCollapsibleTrigger>
-        <List size="small" dataSource={models}
-          renderItem={(model)=><List.Item><Typography.Text code>{model}</Typography.Text></List.Item>}/>
+        <ShadCollapsibleContent>
+          <List size="small" dataSource={models}
+            renderItem={(model)=><List.Item><Typography.Text code>{model}</Typography.Text></List.Item>}/>
+        </ShadCollapsibleContent>
       </ShadCollapsible>}/>}
   </div>;
 }
@@ -263,4 +267,3 @@ export function OrganizationPanel({me,onError,onRestored}:{
     ]}/>
   </div>;
 }
-import {Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";

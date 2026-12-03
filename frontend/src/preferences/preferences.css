@@ -1,5 +1,5 @@
 .preference-controls { display: flex; flex-wrap: wrap; gap: 6px; }
-.preference-controls select {
+.preference-controls [data-slot="select-trigger"] {
   min-width: 0;
   background: var(--surface);
   color: var(--ink);

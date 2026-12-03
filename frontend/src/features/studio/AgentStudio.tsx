@@ -1,3 +1,4 @@
+import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {
@@ -1237,4 +1238,3 @@ function NewAgentDialog({name,creating,canWrite,onChange,onCancel,onSubmit}:{
     </form>
   </Modal>;
 }
-import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "../../shared/ui/shadcn";

@@ -1,3 +1,4 @@
+import {Button as ShadButton} from "../shared/ui/shadcn";
 import {useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
@@ -152,4 +153,3 @@ export function DesktopLoginPage() {
     <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
   </div>;
 }
-import {Button as ShadButton} from "../shared/ui/shadcn";

@@ -1,3 +1,5 @@
+import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
+  CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
 import {useCallback,useEffect,useState} from "react";
 import {Alert, Button, Descriptions, Space, Table, Tag, Typography, Upload} from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
@@ -219,7 +221,9 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
 
       {files.length>0&&<ShadCollapsible className="backup-files">
         <ShadCollapsibleTrigger>{t("存储中的备份文件")} · {number.format(files.length)}</ShadCollapsibleTrigger>
-        <ul>{files.map((key)=><li key={key}><Typography.Text code>{key}</Typography.Text></li>)}</ul>
+        <ShadCollapsibleContent>
+          <ul>{files.map((key)=><li key={key}><Typography.Text code>{key}</Typography.Text></li>)}</ul>
+        </ShadCollapsibleContent>
       </ShadCollapsible>}
     </div>
 
@@ -253,4 +257,3 @@ export function BackupPanel({tenantId,onError,onRestored}:Props) {
     </div>}
   </section>;
 }
-import {Collapsible as ShadCollapsible, CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
