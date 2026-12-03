@@ -217,6 +217,8 @@ export const english = new Map<string,string>([
   ["API Key 无效或已停用，请重新输入。","The API key is invalid or disabled. Enter another key."],
   ["已分叉出「{0}」，复制了 {1} 条消息","Forked “{0}” and copied {1} messages"],
   ["Agent 名称","Agent name"],
+  ["配置","Configure"],
+  ["自定义供应商","Custom provider"],
   ["工具 {0} 需要人工审批，已转到「审批」视图","The tool {0} requires approval. Opened Approvals."],
   ["连接中断，正在恢复本次运行的结果…","Connection lost. Recovering the run…"],
   ["本次运行未完成：{0}{1}","Run did not complete: {0}{1}"],

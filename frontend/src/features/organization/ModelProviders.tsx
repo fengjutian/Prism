@@ -4,10 +4,13 @@ import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
 import type {LocalModelProvider} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import "./model-providers.css";
 
 const presets=[
-  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1",models:["MiniMax-M3.1-Flash"]},
   {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com",models:["deepseek-v4-pro","deepseek-flash"]},
+  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1",models:["MiniMax-M3.1-Flash"]},
+  {id:"kimi",name:"Kimi",base_url:"https://api.moonshot.cn/v1",models:["kimi-k2.5"]},
+  {id:"qwen",name:"Qwen",base_url:"https://dashscope.aliyuncs.com/compatible-mode/v1",models:["qwen-plus"]},
 ];
 const blank:LocalModelProvider={id:"",name:"",base_url:"",enabled:false,models:[],has_key:false};
 
@@ -88,6 +91,7 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         enabled:draft.enabled,models:modelText.split(/\r?\n/).map((model)=>model.trim()).filter(Boolean),
       });
       setProviders((items)=>[...items.filter((item)=>item.id!==saved.id),saved]);
+      void api.enabledModels().then((result)=>setModelOptions(result.models)).catch(()=>setModelOptions([]));
       setKey("");
       if(test) {
         setDraft(saved);
@@ -99,6 +103,25 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   }
 
   return <>
+    <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
+      <div className="model-provider-heading">
+        <h3>{t("模型供应商")}</h3>
+        <Button disabled={loading} onClick={()=>open(blank)}>
+          <Plus size={16} aria-hidden="true"/>{t("自定义供应商")}
+        </Button>
+      </div>
+      <div className="model-provider-grid">
+        {presets.map((preset)=>{
+          const existing=providers.find((item)=>item.id===preset.id);
+          return <Button key={preset.id} className="model-provider-card" disabled={loading}
+            aria-label={`${preset.name} · ${t(existing?"编辑":"配置")}`}
+            onClick={()=>open(existing??{...blank,...preset},Boolean(existing))}>
+            <Plug size={18} aria-hidden="true"/>
+            <span><strong>{preset.name}</strong><small>{t(existing?"编辑":"配置")}</small></span>
+          </Button>;
+        })}
+      </div>
+    </section>
     <section className="knowledge-list-panel default-model-panel">
       <div className="knowledge-list-toolbar">
         <Input list="default-model-options" value={defaultModel} maxLength={120}
@@ -115,11 +138,6 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
       <p className="muted" role="status">{defaultModelHint()}</p>
     </section>
     <section className="knowledge-list-panel" aria-busy={loading}>
-      <div className="knowledge-list-toolbar">
-        <Button variant="primary" disabled={loading} onClick={()=>open(blank)}>
-          <Plus size={16} aria-hidden="true"/>{t("新增供应商")}
-        </Button>
-      </div>
       <Table aria-label={t("模型供应商")}>
         <thead><tr>{["名称","API 地址","密钥","状态","模型","操作"].map((label)=><th key={label} scope="col">{t(label)}</th>)}</tr></thead>
         <tbody>
@@ -134,18 +152,8 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         </tbody>
       </Table>
     </section>
-    {draft&&<Dialog open title={t("模型供应商")} onOpenChange={(open)=>{if(!open&&!busy){setDraft(null);setKey("");}}}>
+    {draft&&<Dialog open title={draft.name||t("自定义供应商")} onOpenChange={(open)=>{if(!open&&!busy){setDraft(null);setKey("");}}}>
       <form className="ui-dialog-form" onSubmit={(event)=>{event.preventDefault();void save();}}>
-        {!editing&&<fieldset className="model-provider-templates">
-          <legend>{t("供应商预设")}</legend>
-          <div className="memory-actions">
-            {presets.map((preset)=><Button key={preset.id}
-              disabled={busy||providers.some((item)=>item.id===preset.id)}
-              onClick={()=>open({...blank,...preset})}>
-              <Plug size={16} aria-hidden="true"/>{preset.name}
-            </Button>)}
-          </div>
-        </fieldset>}
         <label>{t("供应商 ID")}
           <Input required pattern="[a-z][a-z0-9-]{0,39}" readOnly={editing} value={draft.id}
             onChange={(event)=>setDraft({...draft,id:event.target.value})}/>
