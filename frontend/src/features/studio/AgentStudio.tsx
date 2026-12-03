@@ -35,7 +35,7 @@ type SectionKey = typeof SECTIONS[number]["key"];
 const AgentCompositionGraph=lazy(()=>import("./AgentCompositionGraph")
   .then((module)=>({default:module.AgentCompositionGraph})));
 
-const AVATAR_PRESETS=Array.from({length:12},(_,index)=>`agent-avatar-preset-${index+1}`);
+const AVATAR_PRESETS=Array.from({length:36},(_,index)=>`agent-avatar-preset-${index+1}`);
 
 async function presetAvatarFile(seed:string):Promise<File> {
   const {diceAvatarDataUri}=await import("../../shared/ui/diceAvatarCore");

@@ -270,6 +270,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: 174px;
+  overflow-y: auto;
+  padding: 3px;
+  scrollbar-width: thin;
 }
 .studio-avatar-options .studio-avatar-option {
   width: 52px;
