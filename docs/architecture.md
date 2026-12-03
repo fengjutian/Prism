@@ -1,4 +1,4 @@
-# 架构设计
+# Prism 架构设计
 
 > **本文描述的是目标架构，不是当前实现的完整清单。** 已落地：REST API、Agent Runtime、
 > Tool Registry / Policy Engine / MCP / Skill、SSE 与断线续传、Run/RunEvent、评测、

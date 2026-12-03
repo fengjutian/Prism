@@ -1,6 +1,6 @@
 # IM 渠道网关独立包（prism-gateway）
 
-> 状态：**设计稿**（未实现，P0 起按 §7 分期落地）
+> 状态：**P0 已实现**（`gateway/` 独立包 + 三个平台迁移 + backend 接线；P1–P3 见 §8）
 > 对标：[octop-gateway](https://github.com/TencentCloud/octop-gateway)（TencentCloud，MIT）——
 > 它把 10 个 IM 平台收敛成 `BaseChannel` + `ChannelManager` + 统一 `InboundMessage` / `MessageEvent`
 > 的**独立 pip 包**，宿主只写一个 async processor。
@@ -360,28 +360,41 @@ L2 独有（P2）：
 
 | 位置 | 改动 |
 |---|---|
-| `gateway/pyproject.toml` | **新增**：`prism-gateway`，src layout，extras `[server]` / `[dev]` |
-| `gateway/src/prism_gateway/*` | **新增**：§3.2 的模块 |
-| `gateway/tests/*` | **新增**：契约、队列、切分、签名向量、边界检查 |
-| `backend/app/services/channels/adapters/*` | **删除**：逻辑迁入 `prism_gateway.channels.*`（同一 PR，不留双实现） |
-| channels 下的 `wework` 模块 | **已删除**：AES 解密挪进 `gateway/src/prism_gateway/signing.py`（原来这个模块名叫 wework，装的却是通用 AES，名实不符） |
-| channels 下的 `delivery` 模块 | **已删除**：平台无关的 HTTP 错误映射并入 `gateway/src/prism_gateway/transports.py` |
-| `backend/app/services/channels/webhook.py` | **收窄**：路由前置逻辑 + 去重 + 调 `manager`，不再自己 `BackgroundTasks` |
-| `backend/app/services/channels/runtime.py` | **新增**：组装 `ChannelManager`、processor、渠道实例缓存 |
-| `backend/app/services/channels/service.py` | 改：CRUD 用 `registry.channel_kinds()` 出表单元数据 |
-| `backend/app/api/channel_webhook_routes.py` | 改：不再依赖适配器细节 |
-| `backend/requirements.txt` | 加 `prism-gateway==0.1.0`（与现有 `==` 锁定风格一致） |
-| `backend/requirements-dev.txt` | 加 `-e ../gateway` |
-| `backend/tests/test_channel_gateway.py` | 31 个用例**断言不改**，只可能改 import 与 patch 路径 |
-| `.github/workflows/ci.yml` | 加一步：`pip install -e gateway && pytest gateway/tests` |
+| `gateway/pyproject.toml` | **新增**：`prism-gateway` 0.1.0，src layout，setuptools，extras `[dev]` |
+| `gateway/src/prism_gateway/models.py` | **新增**：`ChannelRef` / `Subject` / `ContentPart` / `InboundMessage` / `MessageEvent` / `OutboundContent` / `ChannelCapabilities` / `GatewayResponse` |
+| `gateway/src/prism_gateway/channel.py` | **新增**：`BaseChannel`（`validate_config` / `verify` / `parse_inbound` / `ack` / `send` / `push` / `probe` / `start` / `stop`）与 `ConfigField` |
+| `gateway/src/prism_gateway/registry.py` | **新增**：`register` / `get_channel_class` / `channel_classes` / `channel_kinds` / `build` |
+| `gateway/src/prism_gateway/manager.py` | **新增**：`ChannelManager` + `Admission` + `ProcessResult`（超时、闸门、聚合、切分） |
+| `gateway/src/prism_gateway/constraints.py` | **新增**：`ConcurrencyGate` 与 `split_text`（字符 / 字节两种口径） |
+| `gateway/src/prism_gateway/signing.py` | **新增**：微信签名与 AES-256-CBC（原 `channels/wework.py`，名实不符，一并正名） |
+| `gateway/src/prism_gateway/transports.py` | **新增**：出站 HTTP 与 access_token 缓存（原 `channels/delivery.py`） |
+| `gateway/src/prism_gateway/media.py` | **新增**：`MediaBackend` 协议 + `FileSystemMediaBackend`（接口与落盘已在，P1 才接线） |
+| `gateway/src/prism_gateway/channels/*` | **新增**：钉钉 / 企业微信 / 微信公众号三个适配器，按新契约重写 |
+| `gateway/tests/*` | **新增**：42 个用例（契约、调度、切分、签名向量、适配器解析、包边界） |
+| `backend/app/services/channels/adapters/*` | **删除**：逻辑迁入 `prism_gateway.channels.*`（同一 PR 删干净，不留双实现） |
+| `channels/wework.py`（已删除） | AES 与签名进 `signing.py` |
+| `channels/delivery.py`（已删除） | HTTP 与 token 缓存进 `transports.py` |
+| `channels/types.py`（已删除） | `InboundEvent` 由 `InboundMessage` 取代，`ChannelDeliveryError` 由 `DeliveryError` 取代 |
+| `backend/app/services/channels/runtime.py` | **新增**：manager 单例、`channel_from_row`、`GatewayError → AppError` 翻译 |
+| `backend/app/services/channels/webhook.py` | 改：验签 → 去重 → 闸门 → 后台任务；调度交给 manager |
+| `backend/app/services/channels/service.py` | 改：元数据与校验改用 `prism_gateway` 注册表 |
+| `backend/app/api/channel_webhook_routes.py` | 改：把 `GatewayResponse` 翻成 `PlainTextResponse` |
+| `backend/app/api/channel_admin_routes.py` | 改：类型清单来自 `channel_classes()`，推送失败捕 `DeliveryError` |
+| `backend/app/core/config.py` | 加 `CHANNEL_GATEWAY_TIMEOUT_SECONDS` / `CHANNEL_GATEWAY_MAX_INFLIGHT` |
+| `backend/requirements.txt` | 加 `-e ../gateway`（相对该文件解析，dev 与 Docker 都适用） |
+| `backend/Dockerfile` | 改：构建上下文改仓库根，先 `COPY gateway /gateway` 再装依赖 |
+| `docker-compose.yml` | 改：backend 与 egress-proxy 的 `context: .` + `dockerfile: backend/Dockerfile` |
+| `.dockerignore` | **新增**：上下文变大后挡住 `Octop/`、`node_modules`、`.venv` 等 |
+| `backend/tests/test_channel_gateway.py` | 31 个用例**断言不改**，只改 import（`delivery`/`wework` 指向包） |
+| `backend/tests/test_channel_slash.py` | 同上 |
+| `.github/workflows/ci.yml` | 加一步：`cd gateway && ruff check . && pytest` |
 | `docs/features/README.md` | 索引加一行 |
-| `docs/features/multi-channel-gateway.md` | 加一节“实现已迁至独立包”，指向本文 |
-
+| `docs/features/multi-channel-gateway.md` | 加一段指向本文 |
 ## 6. 验收
 
 | 期 | 内容 | 验收（可执行） |
 |---|---|---|
-| **P0** 抽取 | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/test_channel_gateway.py` 31/31 通过且断言未改；`pip install -e gateway` 后 `pytest gateway/tests` 通过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy |
+| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/test_channel_gateway.py` 31/31 通过且断言未改；`pip install -e gateway` 后 `pytest gateway/tests` 通过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy |
 | **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | 新增用例覆盖：超长切分按 `max_bytes`、`unsupported_parts` 透出、路径穿越被拒 |
 | **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | compose 起两个容器，真实回调 → 网关 → 后端 → 主动回复闭环；签名错/超时/后端 5xx 三种失败路径都有用例 |
 | **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 飞书真实应用联调通过；`register_channel_kind` 可注册第三方渠道且冲突抛 `ValueError` |
@@ -394,17 +407,18 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 **包内（`gateway/tests/`，无网络、无 DB）**
 
 - 契约：`MessageEvent` 四种构造；`ChannelCapabilities` 默认值；`InboundMessage` 不可变；
-- 调度：队列满 → `BusyError`；单条超时 → `ERROR` 且 `finally` 清理被执行；`stop()` 排空；
+- 调度：闸门满 → `BusyError`；单条超时 → 失败且 `finally` 清理被执行；`stop()` 停掉长连接渠道；
 - 切分：按 `max_chars` 与 `max_bytes`（UTF-8 中文 3 字节）各一组边界；
 - 签名：钉钉 HMAC-SHA256、企微/公众号 SHA1 排序、AES-CBC 解密，**各留一组固定向量**；
-- 媒体：路径穿越（`../`、绝对路径、符号链接）拒绝；
+- 媒体：路径逃逸（`..`、绝对路径）拒绝（符号链接的用例待 P1 接线后补）；
 - 边界：AST 扫描禁止 `fastapi` / `sqlalchemy` / `app.`。
 
 **宿主（`backend/tests/`）**
 
-- `test_channel_gateway.py`：31 个用例原样；
-- 新增：队列满返回 503 且带 `Retry-After`；超时把 `channel_events.status` 写 `failed`；
-  同一事件并发到达只跑一次 Agent（数据库唯一约束）。
+- `test_channel_gateway.py`：31 个用例**断言原样**，只把 `delivery` / `wework` 的 import 指向包；
+- `test_channel_slash.py`：11 个用例同样只改 import；
+- **还没补**：闸门满返回 503 + `Retry-After`、超时把 `channel_events.status` 写 `failed`
+  这两条宿主侧用例——它们要等 P1 把配置接进测试夹具，先记在这里而不是假装已覆盖。
 
 **不做的事**：平台侧真实联调（可信 IP、公众号权限、真实凭据）仍需人工，和今天一致——
 出站 HTTP 继续用 monkeypatch 模拟，不为测试引入真实账号。
@@ -444,3 +458,23 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 6. **不做个人微信逆向**：没有官方机器人协议（沿用现有判断）。
 7. **不做“网关自己调模型”**：模型选路、配额、重试都在 AI 网关，IM 网关只调宿主。
 8. **不在包里做命令系统与群聊历史缓冲**：见 §3.7 / §3.8。
+## 11. 与初稿的出入（实现时定的）
+
+| 项 | 初稿 | 实现 | 为什么 |
+|---|---|---|---|
+| 调度模型 | `ChannelManager` 内有界队列 + worker 池 | **闸门**（`ConcurrencyGate`）：满了在 `ingest_webhook` 阶段就回 503 | 每条 IM 回调本身就是一次 HTTP 请求，已经是一个天然队列；进程内队列只会让背压变不可见（要么丢、要么静默延迟）。队列留给 P2 的独立进程形态 |
+| 渠道限流 | 包内 `constraints.TokenBucket`（60/min） | **留在宿主**，复用现有 `rate_limit`（memory / redis 两种后端） | 包内再做一份就是双限流，而且 Redis 后端是宿主才有的能力 |
+| `ack()` | 返回框架的 `PlainTextResponse` | 返回 `GatewayResponse`（status / body / media_type） | 包不能 import FastAPI；翻译放在 `channel_webhook_routes.py` |
+| `types.py` | 未提 | **删除**：`InboundEvent` → `InboundMessage`，`ChannelDeliveryError` → `DeliveryError` | 一个类型只该有一个名字，留着旧名等于两套词汇 |
+| 媒体 | P1 落「接口 + 落盘」 | 接口与 `FileSystemMediaBackend` 已实现并有测试，但**未接后端**；`CHANNEL_MEDIA_*` 配置也没加 | 没接线的配置项是死配置，读的人会以为已经生效 |
+| `server/` | §3.2 目录里列了 | **未创建**（P2） | 独立进程模式要配套内部 API 与服务签名，半成品比没有更危险 |
+| 镜像 | 未提 | `backend/Dockerfile` 的构建上下文改成仓库根，compose 两个服务同步改 | 包在 `gateway/`，原上下文 `./backend` 根本看不到它；不改的话镜像起来了也会 `ImportError` |
+| 名字 | `oaos-gateway` | `prism-gateway` / `prism_gateway` | 项目改名，包名跟随 |
+
+补两件初稿没写、但不做功能就不完整的事：
+
+1. **`GatewayError → AppError` 的翻译层**（`backend/app/services/channels/runtime.py`）。
+   没有它，`ConfigError` 会以 500 冒出来——`test_invalid_config_is_rejected_without_echoing_secret`
+   抓到的就是这个。
+2. **`_channel_class()` / `_validate()` 两个包装**（`service.py`）。类型不认识、配置不合法
+   都必须是 422，而不是未捕获异常。

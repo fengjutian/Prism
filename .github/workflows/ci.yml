@@ -45,6 +45,12 @@ jobs:
         run: python scripts/check_docs_contract.py
       - name: Test
         run: pytest
+      # 独立包有自己的契约测试与「不许 import FastAPI/SQLAlchemy」的边界检查。
+      - name: Gateway package (lint + tests)
+        working-directory: gateway
+        run: |
+          ruff check .
+          pytest
       # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts）。
       # 后端的一致性测试读它，所以前端那一步必须先跑——顺序反了就是拿旧 fixture 验新代码。
       - name: Generate canvas spec fixture

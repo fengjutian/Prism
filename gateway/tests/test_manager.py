@@ -13,6 +13,7 @@ from prism_gateway import (
     ChannelCapabilities,
     ChannelManager,
     ChannelRef,
+    ConfigError,
     InboundMessage,
     MessageEvent,
     OutboundContent,
@@ -230,7 +231,7 @@ def test_shutdown_stops_channels():
 def test_unknown_channel_raises_config_error():
     async def scenario():
         manager = ChannelManager()
-        with pytest.raises(Exception):
+        with pytest.raises(ConfigError, match="没有挂到 manager"):
             await manager.deliver(_message("missing"), "x")
 
     asyncio.run(scenario())

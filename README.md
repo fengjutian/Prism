@@ -1,4 +1,6 @@
-# Enterprise Agent Platform
+# Prism
+
+Prism 是一个开源、自托管的企业级 Agent 平台，提供 Agent 开发、运行和治理能力。
 
 V0.1 起步，当前已到 V0.2 Harness + V0.3 执行器竖切面：React + TypeScript 前端、Python + FastAPI Agent Core、Rust Executor（Docker 隔离执行）。
 

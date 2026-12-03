@@ -1,4 +1,4 @@
-# 桌面客户端（Tauri）
+# Prism 桌面客户端（Tauri）
 
 本文说明当前桌面客户端的运行方式、前后端关系，以及尚未完成的
 Sidecar（内置后端）方案。**当前正式可用的是开发模式和“连接远程服务端”
@@ -9,7 +9,7 @@ Sidecar（内置后端）方案。**当前正式可用的是开发模式和“�
 | 层 | 技术 | 作用 |
 | --- | --- | --- |
 | 桌面壳 | Tauri 2 / Rust | 原生窗口、标题栏、窗口控制、进程管理 |
-| 界面 | React 19 + TypeScript + Vite | 现有 Agent Platform 工作区 |
+| 界面 | React 19 + TypeScript + Vite | Prism 工作区 |
 | 后端 | Python 3.12 + FastAPI | Agent Core、数据库、技能、知识库、运行审计 |
 | UI 组件 | Base UI | 对话框、下拉选择等无样式 primitives |
 | 图标 | Lucide | 所有导航和操作图标 |

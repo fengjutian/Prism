@@ -115,7 +115,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
   const [events,setEvents]=useState<RunEvent[]>([]);
   const [eventTotal,setEventTotal]=useState(0);
   const [eventOffset,setEventOffset]=useState(0);
-  // 刷新时连事件一起重拉：列表刷新了、右侧还停在旧事件流会很怪。
+  // 刷新时连事件一起重拉：列表刷新了、下面还停在旧事件流会很怪。
   const [tick,setTick]=useState(0);
 
   const latestContext=events.filter(event=>event.type==="model.request"

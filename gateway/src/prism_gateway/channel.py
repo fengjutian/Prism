@@ -82,7 +82,12 @@ class BaseChannel:
 
     # ---- 入站 ---------------------------------------------------------
 
-    def verify(self, *, query: Mapping[str, str], headers: Mapping[str, str] | None = None) -> VerificationChallenge | None:
+    def verify(
+        self,
+        *,
+        query: Mapping[str, str],
+        headers: Mapping[str, str] | None = None,
+    ) -> VerificationChallenge | None:
         """URL 验证（企业微信 / 公众号的 GET）。钉钉没有这一步。"""
         return None
 

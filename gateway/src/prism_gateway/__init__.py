@@ -25,10 +25,8 @@ manager.attach(channel)
 
 from __future__ import annotations
 
-from prism_gateway import channel, constraints, errors, manager, media, models, registry, signing, transports
-
-# 触发内置渠道注册（顺序：先 transports，后 channels）。
-from prism_gateway import channels  # noqa: F401  isort: skip
+# 触发内置渠道注册（import 即注册，见 channels/__init__.py）。
+from prism_gateway import channels  # noqa: F401
 from prism_gateway.channel import BaseChannel, ConfigField, clip, clip_bytes
 from prism_gateway.errors import (
     BadRequest,
@@ -39,7 +37,7 @@ from prism_gateway.errors import (
     GatewayError,
     Unauthorized,
 )
-from prism_gateway.manager import Admission, ChannelManager, ProcessResult, Processor
+from prism_gateway.manager import Admission, ChannelManager, Processor, ProcessResult
 from prism_gateway.media import FileSystemMediaBackend, MediaBackend, StoredMedia
 from prism_gateway.models import (
     ChannelCapabilities,

@@ -4,8 +4,8 @@
 > 对标：Octop `infra/gateway`（channel 配置与运行时）+ `api/routers/channels`
 > 测试：`backend/tests/test_channel_gateway.py`（31 个用例）
 >
-> **后续**：本文描述的实现将从 backend 抽成独立包 `oaos-gateway`（协议与调度进包，
-> 租户 / 去重 / 审计 / 配额留宿主），见 [im-gateway-package.md](im-gateway-package.md)（设计稿）。
+> 本文描述的渠道协议与调度已抽到独立包 `prism-gateway`。租户、去重、审计和配额留在宿主，
+> 详见 [网关拆分设计](im-gateway-package.md)。
 
 ## 1. 问题
 

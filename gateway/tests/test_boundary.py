@@ -53,9 +53,8 @@ def test_package_does_not_read_environment():
     for path in _python_files():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute | ast.Name):
-                if _dedotted(node) in FORBIDDEN_CALLS:
-                    offenders.append(f"{path.relative_to(SRC)}:{node.lineno}")
+            if isinstance(node, ast.Attribute | ast.Name) and _dedotted(node) in FORBIDDEN_CALLS:
+                offenders.append(f"{path.relative_to(SRC)}:{node.lineno}")
     assert offenders == []
 
 

@@ -1,7 +1,7 @@
-# Agent Platform Desktop
+# Prism Desktop
 
 Tauri 2 desktop shell for the existing React + TypeScript web client. It keeps
-the full Agent Platform workspace (chat, agents, skills, knowledge, runs,
+the full Prism workspace (chat, agents, skills, knowledge, runs,
 approvals, organization) and adds native window chrome, a command palette, a
 server switcher, and a client-focused sign-in screen.
 
@@ -51,7 +51,7 @@ npm run desktop:build   # NSIS installer in src-tauri/target/release/bundle
 
 The app icon set lives in `src-tauri/icons/` and is generated from
 `src-tauri/icons/app-icon.svg`. The vector mark uses the open-source Lucide
-`bot` geometry (ISC); the surrounding Agent Platform badge is original.
+`bot` geometry (ISC). The surrounding desktop badge is original.
 
 ## Connecting to a server
 

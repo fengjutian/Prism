@@ -1,4 +1,4 @@
-# 功能文档索引
+# Prism 功能文档索引
 
 本目录存放**功能级**文档：设计稿、对标清单、实现说明。总体架构与接口契约在上一层
 （`architecture.md` / `api-contract.md` / `data-model.md` / `security.md`）。
@@ -39,7 +39,7 @@
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](multi-channel-gateway.md) | 本次改动 |
-| IM 渠道网关独立包 `prism-gateway` | 🟡 设计稿（未实现；P0 起抽取） | [im-gateway-package.md](im-gateway-package.md) | 本次改动 |
+| IM 渠道网关独立包 `prism-gateway` | ✅ P0 已实现（三个平台迁出 backend；独立进程模式待 P2） | [im-gateway-package.md](im-gateway-package.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（含市场与 UI 渲染宿主） | [plugin-protocol.md](plugin-protocol.md) | `ebeba18` |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](local-skill-import.md) | `face629` |

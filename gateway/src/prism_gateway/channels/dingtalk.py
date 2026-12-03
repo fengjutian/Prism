@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from prism_gateway import transports
 from prism_gateway.channel import BaseChannel, ConfigField, clip, require_text
 from prism_gateway.errors import BadRequest, DeliveryError, Unauthorized
 from prism_gateway.models import (
@@ -35,7 +36,6 @@ from prism_gateway.models import (
     OutboundContent,
     Subject,
 )
-from prism_gateway import transports
 
 _MAX_CLOCK_SKEW_SECONDS = 3600
 _TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
