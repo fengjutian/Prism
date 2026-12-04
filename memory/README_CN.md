@@ -1,0 +1,303 @@
+<p align="center">
+  <img src="assets/images/banner.jpeg" alt="Prism Memory — 帮你珍藏记忆的小章鱼" width="880" />
+</p>
+
+<p align="center">
+  <strong>让 Agent 记住重要的事。</strong><br />
+  本地优先、可审计、可迁移的 LLM Agent 记忆引擎 —— 让 Claude Code、Cursor、Codex、OpenClaw、Hermes 与自有 Python 应用共享同一份长期记忆。
+</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/prism-memory/"><img alt="PyPI" src="https://img.shields.io/pypi/v/prism-memory?color=3776AB" /></a>
+  <a href="pyproject.toml"><img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-E85D75" /></a>
+  <a href="pyproject.toml"><img alt="Core dependencies: 0" src="https://img.shields.io/badge/Core_dependencies-0-E85D75" /></a>
+  <a href="#可选依赖"><img alt="Storage: SQLite and PostgreSQL" src="https://img.shields.io/badge/Storage-SQLite_%7C_PostgreSQL-4169E1" /></a>
+  <a href="https://github.com/TencentCloud/prism-memory/discussions"><img alt="GitHub Discussions" src="https://img.shields.io/github/discussions/TencentCloud/prism-memory?color=6e40c9" /></a>
+  <a href="https://discord.gg/QnWdhJxq9h"><img alt="Discord" src="https://img.shields.io/badge/Discord-%E5%8A%A0%E5%85%A5-5865F2?logo=discord&amp;logoColor=white" /></a>
+</p>
+
+<p align="center">
+  <a href="#highlights">亮点</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#多终端共享记忆-mcp">MCP 接入</a> ·
+  <a href="#cli">CLI</a> ·
+  <a href="#代码架构">架构</a> ·
+  <a href="#社区与共建">社区与共建</a> ·
+  <a href="CONTRIBUTING.md">参与贡献</a> ·
+  <a href="https://github.com/TencentCloud/prism-memory/wiki">Wiki 指南</a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <b>中文</b>
+</p>
+
+---
+
+**Prism Memory** 是面向 LLM Agent 的持久化、可审计、可迁移记忆系统。它不是把历史对话一股脑塞进向量库的黑盒 RAG，而是将原始证据（`RawEvent`）、待审核候选（`Candidate`）、正式原子事实（`AtomCard`）和冲突替代日志（`Journal`）清晰分层——让 Agent 记住偏好与项目决策、有序更新过时结论，并且每条记忆都能追溯回原话依据。
+
+核心**零第三方依赖**（Python 标准库 + SQLite/FTS5），既可直接嵌入 Python 应用，也可运行 `prism-memory serve` 通过 **HTTP MCP** 让多个编码终端共享同一份记忆空间，或按需扩展到 **PostgreSQL** 和模型辅助提炼。
+
+它为 [**Octop 生态**](https://github.com/TencentCloud/Octop) 提供记忆底座，也可独立作为 Python 库、CLI、独立 HTTP MCP 服务或 JSON-RPC bridge 使用。宿主负责 Agent 执行与模型调度，Prism Memory 负责捕获、提炼、召回、存储与迁移。
+
+> **值得记住的事，留得住，经得起查证，也带得走。**
+
+<a id="highlights"></a>
+
+## ✨ 亮点
+
+| | 亮点 | 带来的价值 |
+|---|---|---|
+| 🔌 | **多终端共享记忆（HTTP MCP）** | 运行 `prism-memory serve` 为每个客户端签发独立 token，把 **Claude Code、Codex、Cursor、Kiro、DSH** 接入同一份记忆空间。 |
+| 🪶 | **轻装上手，按需扩展** | 核心零依赖，仅 Python 标准库 + SQLite/FTS5；手工存储与全文召回无需配置任何模型即可跑通。 |
+| 🧠 | **可审计的经验治理** | 模型辅助抽取与 promotion 将原始事件提炼为带证据引用的 `AtomCard`，新旧冲突有序替代并通过 `Journal` 全程留痕。 |
+| 🔍 | **克制、精准的上下文召回** | 自动预取只注入经治理的正式 `AtomCard`（不回退灌入聊天原文），配合排序、去重与 token/时间预算；细节交由主动搜索工具按需下钻。 |
+| 🧳 | **记忆跟着你走** | 支持 JSONL 导入导出与 `.hmpkg` 便携包，在 **OpenClaw**、**Hermes** 等已适配宿主之间无痛迁移记忆。 |
+| 💾 | **从本地到服务端** | SQLite 适合本地单文件起步，PostgreSQL 支持服务端多命名空间隔离部署与有界连接池。 |
+| 🌳 | **让记忆有条理** | `AtomCard`、`EntityPage` 实体页、`Episode` 经历记录与 `root → branch → leaf` 记忆树帮助结构化浏览。 |
+| 🔖 | **让会话可以继续** | 可选 LangGraph checkpoint 保存执行状态，与长期记忆并存，同时支持 SQLite 与 PostgreSQL。 |
+
+需要 **Python 3.12+**。自动抽取、promotion 检查和页面生成使用注入的 `LLMClient`；安装包本身不会自动配置模型。宿主配置见[集成指南](docs/integrations_CN.md)，pre-1.0 已有安装升级前请先阅读[更名迁移说明](docs/integrations_CN.md#更名与已有安装迁移)。
+
+<a id="快速开始"></a>
+
+## 🚀 快速开始
+
+当前版本：**1.0.8**。更新内容见[中文更新日志](CHANGELOG_CN.md)。
+
+### 方式一：嵌入 Python 应用（核心零依赖）
+
+```bash
+pip install prism-memory
+```
+
+```python
+from prism_memory import Memory, MemoryService
+
+memory = Memory(
+    namespace="demo",
+    backend_config={"db_path": "./demo.sqlite"},
+)
+memory.store("User prefers Python for backend services", topic="preferences")
+
+# 1.0.4 起：显式保存支持 kind="Fact" | "Preference" | "Decision" | "Task"
+service = MemoryService(memory)
+service.save("本地默认 SQLite，预发环境使用 PostgreSQL", kind="Decision")
+
+# 基础事实检索返回 MemoryNode leaf 投影。
+for node in memory.recall("Python"):
+    print(node.content)
+
+# prompt 召回增加来源选择、排序、去重与预算控制。
+result = service.recall("Python")
+print(result.rendered)
+```
+
+示例会创建本地 SQLite 数据库；最小 FTS 验证请使用原文中出现的词。`Memory.search()` 检索归档对话消息，与事实召回是不同入口。
+
+<a id="多终端共享记忆-mcp"></a>
+
+### 方式二：让 Claude Code / Cursor / Codex 共享本地记忆（HTTP MCP）
+
+启动独立记忆服务，并为每个接入端签发独立 token：
+
+```bash
+pip install "prism-memory[server]"
+
+prism-memory space create my-project --backend sqlite
+prism-memory token create --space my-project --name claude-code --scope read,write
+prism-memory serve --host 127.0.0.1 --port 8790
+```
+
+一行命令安装 **Claude Code / Codex / Cursor / Kiro / DSH** 的自动召回与会话上报 hooks：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
+  | sh -s -- --url http://127.0.0.1:8790/mcp/ --token omcp_…
+```
+
+或直接在任意支持 Streamable HTTP MCP 的客户端中配置：
+
+```json
+{
+  "mcpServers": {
+    "prism-memory": {
+      "type": "http",
+      "url": "http://127.0.0.1:8790/mcp/",
+      "headers": { "Authorization": "Bearer omcp_…" }
+    }
+  }
+}
+```
+
+空间配置、token 轮换/撤销与管理 API 见[独立服务指南](SERVER.md)；终端 hook 选项与 Windows PowerShell 安装见 [`plugins/harness/README.md`](plugins/harness/README.md)。
+
+### 可选依赖
+
+| 安装命令 | 用途 |
+|---|---|
+| `pip install "prism-memory[cli]"` | CLI 与 OpenClaw 配置命令 |
+| `pip install "prism-memory[server]"` | 独立 HTTP MCP 记忆服务（`prism-memory serve`） |
+| `pip install "prism-memory[postgres]"` | PostgreSQL 记忆存储后端 |
+| `pip install "prism-memory[langgraph]"` | SQLite LangGraph checkpointer |
+| `pip install "prism-memory[langgraph-postgres]"` | PostgreSQL LangGraph checkpointer |
+
+<details>
+<summary>PostgreSQL 连接池、显式保存分类与可选向量索引说明</summary>
+
+- **显式保存分类（1.0.4 起）：** `Memory.store(kind=...)` / `MemoryService.save(kind=...)` 支持 `"Fact"`、`"Preference"`、`"Decision"`、`"Task"`，由调用方直接指定，不增加模型调用（省略默认 `Fact`）。类别与主题、实体类型相互独立，不会重分类历史事实；保存 `Task` 不代表创建提醒。v1.0.3 及更早版本不支持该参数。
+- **PostgreSQL 后端：**
+  ```python
+  memory = Memory(
+      namespace="demo",
+      backend="postgres",
+      backend_config={"dsn": "postgresql://user:pass@localhost/prism_memory"},
+  )
+  ```
+  实际凭据从部署配置注入。SQLite 使用 namespace 表名前缀；PostgreSQL 在共享 `prism_memory` schema 中使用 namespace-first key/index 隔离。同一进程、相同连接配置的 PostgreSQL 实例共享业务池（最多 8 条连接）及 checkpoint/维护池（最多 4 条），不随 agent 数量增加。每池最多等待 30 秒、最多排队 64 个请求；池满超时或队列已满会明确报错。空闲池可收缩到 0，关闭一个实例不影响其它实例。多进程、不同连接配置及宿主自身数据库连接需另计容量。
+- **可选向量检索（实验性接口）：** 代码已有向量检索接口和 Chroma/Qdrant 适配实现，但当前测试使用 fake/mock，尚缺真实 Chroma/Qdrant 集成验证。向量检索默认不启用，暂不作为已完整支持的安装选项。使用时需初始化索引并将 `vector_index` 与 `embedding_provider` 注入 `Memory`；仅安装依赖不会启用。关系存储 `backend` 仍是 `sqlite` 或 `postgres`。
+
+</details>
+
+## CLI
+
+先安装 `[cli]`（独立服务子命令需 `[server]`）。全局参数放在子命令前，示例显式指定 database 和 namespace。
+
+```bash
+prism-memory --db ./demo.sqlite --namespace demo memory store --content "User prefers Python"
+prism-memory --db ./demo.sqlite --namespace demo recall "Python"
+prism-memory --db ./demo.sqlite --namespace demo memory tree
+prism-memory --help
+```
+
+| 命令 | 用途 |
+|---|---|
+| `serve`、`space`、`token`、`auth` | 独立 HTTP MCP 记忆服务与令牌管理 |
+| `raw`、`candidate`、`atom`、`entity`、`page` | 查看和维护各记忆层 |
+| `episode`、`digest`、`journal` | 事件摘要与决策审计记录 |
+| `memory`、`recall`、`thread` | 记忆树、prompt 召回与 thread state |
+| `export`、`import`、`migrate`、`portable` | 备份与跨宿主迁移 |
+| `db`、`gc`、`consolidate` | 存储维护与生命周期治理 |
+| `config`、`openclaw`、`backfill` | 配置、宿主接入与历史抽取 |
+
+参数以 `<command> --help` 为准。`db slim FILE` 默认只读预览 SQLite checkpoint 去重；添加 `--apply --offline` 后先备份再执行，不删除历史。迁移或降级 reader 前请阅读 [checkpoint 兼容性与维护](CONTRIBUTING.md#checkpoint-maintenance)。
+
+> 说明：本地 dashboard 当前仅供源码 checkout 配合 `[dashboard]` 依赖运行，其模块未打入 wheel；仅从 PyPI 安装 `prism-memory[dashboard]` 不会获得 dashboard 命令。
+
+<a id="外部-agent-适配"></a>
+
+## 🔌 外部 Agent 适配
+
+`plugins/<host>/` 将外部 Agent 的 hook、工具调用和配置映射到共享 Python runtime 或 MCP 服务。
+
+| 接入方式 | 适用场景 | 入口 |
+|---|---|---|
+| 独立 HTTP MCP 服务 | 多个客户端/终端共享同一记忆空间 | `prism-memory serve`（[SERVER.md](SERVER.md)） |
+| 终端客户端 hooks | Claude Code、Codex、Cursor、Kiro、DSH 接入记忆 MCP | `plugins/harness`（包名 `prism-memory-harness`） |
+| 宿主插件 | 对接指定 Agent 的生命周期与工具接口 | `plugins/<host>/`；已有 OpenClaw、Hermes |
+| Python 进程内 | 自有 Agent / Python 应用 | `MemoryService.capture_turn()` / `recall()` / `search()` / `get()` / `extract()` |
+| JSON-RPC bridge | 跨语言或独立进程 | stdio `prismmemory-bridge` |
+
+安装、配置、profile、排错和新增适配边界统一见[集成指南](docs/integrations_CN.md)。跨宿主迁移使用 `prism-memory portable list-sources / pack / adopt / doctor`（导出的 `.hmpkg` 包含记忆数据，请勿提交到源码仓库）。
+
+<a id="代码架构"></a>
+
+## 🧱 代码架构
+
+```text
+src/prism_memory/
+├── core.py / types.py     # Memory 公共存储 API、数据结构
+├── service.py            # MemoryService：Python 宿主入口
+├── server/               # 独立 HTTP MCP 服务与管理 API
+├── application/          # MemoryRuntime、配置、宿主文件和路径投影
+├── pipeline/             # 抽取、promotion、召回、页面、事件和生命周期
+├── storage/              # SQLite / PostgreSQL、checkpoint、向量索引
+├── ports/                # LLM 等外部能力接口
+├── domain/               # alias、时间等跨层规则
+├── adapters/             # JSON-RPC bridge、CLI、源码 dashboard
+└── operations/           # 导入导出、迁移、portable package
+plugins/                  # 外部 Agent 适配（harness、openclaw、hermes）
+examples/                 # 公共 API 示例
+tests/ / evals/           # 行为测试 / 合成召回评测
+docs/agent/               # 项目地图、架构决策、测试矩阵与交接文档
+```
+
+### 宿主调用链
+
+```text
+Python host → MemoryService ─────────┐
+Hermes → in-process Bridge ──────────┤
+OpenClaw → JSON-RPC bridge ───────────┼→ MemoryRuntime → pipelines → Memory
+MCP 客户端 → prism-memory serve ──────┤                  ├→ SQLite / PostgreSQL
+CLI → application / operations ──────┘                  └→ optional vector index
+```
+
+### 长期记忆数据流
+
+```text
+RawEvent ──抽取──→ Candidate ──promotion──→ AtomCard ──dirty / regeneration──→ EntityPage
+    └────事件提炼────→ Episode                └────atom_id 引用────→ tree leaf
+```
+
+Candidate 不代表每条都需要人工审批：promotion 会按价值、证据、实体归属、重复和冲突检查自动晋升、合并、丢弃或挂起待审。事实规范存储在 `AtomCard`，tree leaf 仅引用 atom 而不额外复制事实。`Memory.store()` 手工写入无需模型，直接建立 `RawEvent`/`Candidate`/`AtomCard` 与 leaf 引用。
+
+<details>
+<summary>治理边界、召回策略、运行报错过滤与手动文档对齐契约（展开查看）</summary>
+
+- **模块依赖边界：** 依赖由 `adapters` 向 `application` 和 `pipeline`/`core`/`storage` 流动。`MemoryService` 与 `Bridge` 复用 `MemoryRuntime`；pipeline/storage 不反向依赖 adapter，backend-specific SQL 留在 `storage`（源码 dashboard 的直接 SQLite 访问为现有例外）。Hermes 当前在进程内调用 `Bridge`，OpenClaw 使用 bridge 子进程；`MemoryService.recall()` 也会直接调用 recall pipeline。
+- **自动召回仅取 Atom：** 自动 prompt 召回只使用 `atom` 事实，可选向量检索也只返回 Atom；无匹配时返回空，不再回退注入原始对话或页面摘要。主动 `MemoryService.search()` / `memory_search` 保留多源检索及可配置 raw 策略；底层调用方可用 `recall_for_prompt(..., atom_only=False)` 显式启用，仍排除当前会话 raw。
+- **实体消歧与字段值检索：** 查询点名实体时同时检索该实体和全库主题，他方事实正文明确提及目标时亦可召回；姓名存在歧义时自动召回留空。可运行 `prism-memory entity dream --limit 20` 后台复核历史归属，并用 `prism-memory journal list --action entity_review` 查看依据。针对电话、附件上限、日志保留期等常见字段查询，词法召回会展开近义表达并核验事实是否提供对应值；提炼器可在原调用中额外索引最多 3 个近义检索短语，注入提示词的仍是原始事实。
+- **系统运行报错隔离：** 系统生成的运行报错不自动进入长期记忆，也不通过历史 raw 兜底召回。`octop-harness` / Octop 将模型异常保留为 checkpoint 失败任务并单独显示；团队自动失败通知排除采集。仍生成合成报错的宿主须标记 `payload.octop_runtime_error=true`，在线链路仅按结构化来源排除，不依赖“记住”等关键词例外。Agent 自行调用 `memory_save`，手工保存与人工批准由来源记录保护。`operations.retention.audit_runtime_errors(memory)` 默认预览，`apply=True` 仅软停用全部证据均标为错误的自动 Atom；旧格式与混合/缺失证据留在待审清单。
+- **手动文档优先（ADR-042）：** `MemoryService.reconcile_manual_documents({"USER.md": text, "MEMORY.md": text})` 及对应 Bridge 方法赋予用户手动文档最高优先级：明确冲突的旧 Atom 软停用，替代事实转为待审 Candidate 并保留来源与 Journal；通过 `recall(..., manual_context=实际会话快照)` 避免重复注入。`save`、提炼和晋升不同步触发核对，宿主在后台 worker 调用 `MemoryService.review_new_memory(max_atoms=20)` 配合 `manual_documents_provider`；显式核对每次最多 100 条新事实、文档总长最多 100,000 字符。失败批次推迟，连续 3 次记为 uncertain 不擅自停用；完整文档只存对账元数据，不导入 Atom 或索引。
+
+</details>
+
+<a id="社区与共建"></a>
+
+## 💬 社区与共建
+
+Prism Memory 正在开源演进中——无论是提交记忆 Bad Case Report、给新 Agent 写适配插件，还是参与 Roadmap 投票，都非常欢迎你加入：
+
+- **💡 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)** — 问答交流、未确认 Bad Case 讨论与调优、公开 Roadmap 投票、宿主玩法分享，以及加入 **「Octop 记忆官」** 共建计划。
+- **🧪 [提交 Bad Case Report](https://github.com/TencentCloud/prism-memory/issues/new?template=bad_case_report.yml)** — 遇到可复现的漏召回、噪音注入、冲突未更新或提炼偏差？提交脱敏的 Bad Case Report（`bad-case` 标签），采纳进官方评测回归集（`eval-adopted`）后将在 [CHANGELOG.md](CHANGELOG.md) 与 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) 中署名致谢！
+- **🎯 [新手友好任务（Good First Issues）](https://github.com/TencentCloud/prism-memory/labels/good%20first%20issue)** — 适合首次参与开源贡献的小步任务。
+- **💬 [Discord 社区](https://discord.gg/QnWdhJxq9h)** — 加入 Octop 生态 Discord 与开发者实时交流。
+- **📱 客户企业微信交流群** — 扫码入群，与维护者和记忆官们直接交流：
+
+<p align="center">
+  <img src="assets/images/community-qr.png" alt="Octop 社区企业微信交流群二维码" width="200" />
+</p>
+
+### 相关项目
+
+| 项目 | 描述 |
+|---|---|
+| [Octop](https://github.com/TencentCloud/Octop) | 多用户、多 Agent 自托管 AI 助手（由 Prism Memory 提供记忆底座） |
+| [Octop Harness](https://github.com/TencentCloud/octop-harness) | Agent 运行时 —— 模型路由、工具、Skill 与检查点 |
+| [Octop Gateway](https://github.com/TencentCloud/octop-gateway) | 多平台 IM 通道桥接 |
+| [Octop Browser](https://github.com/TencentCloud/octop-browser) | CDP 浏览器自动化，支持持久化 profile |
+
+## 🤝 开发与贡献
+
+首次参与外部贡献？可以直接看 [CONTRIBUTING.md 的 5 分钟快速贡献路径](CONTRIBUTING.md#quick-path-for-external-contributors)——首个 PR **不需要**手动维护内部 `docs/agent/*` 和双语 Wiki，维护者会在评审时协助同步。架构详情见 [项目地图](docs/agent/PROJECT_MAP.md)，AI 协作规则见 [AGENTS.md](AGENTS.md)，完整文档索引见 [docs/README.md](docs/README.md)。
+
+```bash
+make install          # uv sync --group dev
+make install-hooks    # 每个 clone 执行一次
+make all              # format + lint + strict mypy + tests
+uv build              # Python wheel + sdist
+```
+
+PostgreSQL 行为测试需通过 `TEST_POSTGRES_DSN` 连接真实测试服务；PG case skip 不代表通过。OpenClaw 在 `plugins/openclaw/prismmemory/` 单独运行 `npm ci`、`npm test`、`npm run build`。
+
+### 贡献者与致谢
+
+感谢所有通过 PR、Issue 反馈、设计讨论和 Bad Case Report 参与共建 Prism Memory 的开发者！完整致谢名单（含提 Issue 与非代码贡献者）见 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)，各版本逐条致谢见 [CHANGELOG.md](CHANGELOG.md)。
+
+<a href="https://github.com/TencentCloud/prism-memory/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=TencentCloud/prism-memory" alt="Prism Memory contributors" />
+</a>
+
+## 📄 许可证
+
+[MIT](LICENSE)。社区交流请遵守 [行为准则](CODE_OF_CONDUCT.md)，安全漏洞请通过 [SECURITY.md](SECURITY.md) 中的私密渠道报告。
