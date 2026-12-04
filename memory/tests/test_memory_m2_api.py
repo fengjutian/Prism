@@ -160,7 +160,7 @@ class TestEntityAndAliasPublicAPI:
         ent = Entity(
             id="e1",
             entity_type="Project",
-            canonical_name="Prism Memory",
+            canonical_name="Octop Memory",
             aliases=["LCM"],
             atom_count=0,
             created_at=_now(),

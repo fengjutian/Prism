@@ -27,7 +27,7 @@ def _seed_page(db_path: Path, *, entity_id: str = "ent-001", dirty: bool = True)
         Entity(
             id=entity_id,
             entity_type="Project",
-            canonical_name="Prism Memory",
+            canonical_name="Octop Memory",
             aliases=[],
             atom_count=0,
             created_at=_now(),
@@ -74,7 +74,7 @@ class TestShow:
         _seed_page(db)
         result = _invoke(["page", "show", "ent-001"], db)
         assert result.exit_code == 0
-        assert "Prism Memory" in result.output
+        assert "Octop Memory" in result.output
         assert "hot summary" in result.output
         assert "## My Notes" in result.output
 

@@ -22,11 +22,11 @@ def _make_candidate_dict(**overrides: object) -> dict[str, object]:
         "candidate_id": "",
         "candidate_type": "Decision",
         "status": "pending",
-        "title": "Prism Memory mode",
+        "title": "Octop Memory mode",
         "assertion": "decided to use Augment mode first, NOT replace",
         "verbatim_quote": "decided to use Augment mode first, NOT replace",
         "quote_event_id": "raw-1",
-        "subject": {"name": "Prism Memory", "entity_type": "Project", "entity_id_hint": ""},
+        "subject": {"name": "Octop Memory", "entity_type": "Project", "entity_id_hint": ""},
         "target_entities": [],
         "source_refs": ["raw-1"],
         "confidence": "high",
@@ -172,7 +172,7 @@ class TestAntiDilutionWarnings:
             _make_candidate_dict(
                 importance="high",
                 assertion="we decided to use Augment first, NOT replace",  # paraphrased
-                verbatim_quote="Prism Memory 这个项目，我决定先做 Augment 模式，不做 Replace",
+                verbatim_quote="Octop Memory 这个项目，我决定先做 Augment 模式，不做 Replace",
             )
         )
         result = parse_extractor_output(payload, session_id="s", raw_event_ids={"raw-1"})

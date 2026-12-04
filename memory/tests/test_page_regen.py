@@ -43,7 +43,7 @@ def memory(tmp_path: Path) -> Memory:
     return Memory(namespace="m3", backend=backend)
 
 
-def _seed_entity_with_atoms(memory: Memory, *, name: str = "Prism Memory") -> str:
+def _seed_entity_with_atoms(memory: Memory, *, name: str = "Octop Memory") -> str:
     """Helper: create entity + a couple of atoms + dirty page row.
 
     Returns the entity_id.
@@ -145,12 +145,12 @@ class TestDirtyTrigger:
 class TestRegenHappyPath:
     def test_success_writes_summary_and_clears_dirty(self, memory: Memory) -> None:
         eid = _seed_entity_with_atoms(memory)
-        llm = MockLLMClient(default_response=_good_response("Prism Memory notes"))
+        llm = MockLLMClient(default_response=_good_response("Octop Memory notes"))
 
         result = regenerate_page(memory, eid, llm=llm)
 
         assert result.success is True
-        assert result.headline == "Prism Memory notes"
+        assert result.headline == "Octop Memory notes"
         assert "Summary" in result.summary_markdown
         page = memory.get_entity_page(eid)
         assert page is not None
@@ -158,7 +158,7 @@ class TestRegenHappyPath:
         assert page.regen_attempt_count == 0
         assert page.summary_version == 1
         assert page.last_regen_at is not None
-        assert page.headline == "Prism Memory notes"
+        assert page.headline == "Octop Memory notes"
 
     def test_strips_markdown_fences(self, memory: Memory) -> None:
         eid = _seed_entity_with_atoms(memory)

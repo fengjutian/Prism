@@ -161,13 +161,13 @@ class TestCheckEntity:
             Entity(
                 id="ent-2",
                 entity_type="Project",
-                canonical_name="Prism Memory",
+                canonical_name="Octop Memory",
                 aliases=[],
                 atom_count=0,
                 created_at=_now(),
             )
         )
-        c = _make_candidate(subject_name="Prism Memory", subject_entity_type="Project")
+        c = _make_candidate(subject_name="Octop Memory", subject_entity_type="Project")
         out = check_entity(c, resolver=memory)
         assert out.entity_id == "ent-2"
 

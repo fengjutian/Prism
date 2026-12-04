@@ -1023,7 +1023,7 @@ def _make_candidate(**overrides: Any) -> Candidate:
         "assertion": "ship augment mode before replace mode",
         "verbatim_quote": "ship augment mode before replace mode",
         "quote_event_id": "raw-1",
-        "subject_name": "Prism Memory",
+        "subject_name": "Octop Memory",
         "subject_entity_type": "Project",
         "target_entity_id": None,
         "confidence": "high",
@@ -1061,7 +1061,7 @@ def _make_entity(**overrides: Any) -> Entity:
     base: dict[str, Any] = {
         "id": "ent-1",
         "entity_type": "Project",
-        "canonical_name": "Prism Memory",
+        "canonical_name": "Octop Memory",
         "aliases": ["LCM"],
         "atom_count": 0,
         "created_at": _now(),
@@ -1074,7 +1074,7 @@ def _make_page(**overrides: Any) -> EntityPage:
     base: dict[str, Any] = {
         "id": "page-1",
         "entity_id": "ent-1",
-        "summary_markdown": "# Prism Memory\n\nA memory plugin.",
+        "summary_markdown": "# Octop Memory\n\nA memory plugin.",
         "headline": "memory plugin",
         "topics": ["memory"],
         "dirty": True,
@@ -1357,7 +1357,7 @@ class TestCandidateParity:
 
     def test_find_duplicate_with_no_raw_ids_is_false(self, backend: Any) -> None:
         backend.save_candidate(_make_candidate(status="promoted"))
-        assert backend.find_duplicate_candidate("ship augment mode before replace mode", [], "Prism Memory") is False
+        assert backend.find_duplicate_candidate("ship augment mode before replace mode", [], "Octop Memory") is False
 
 
 # ---------------------------------------------------------------------------
@@ -1481,7 +1481,7 @@ class TestEntityParity:
         backend.save_entity(_make_entity())
         loaded = backend.get_entity("ent-1")
         assert loaded is not None
-        assert loaded.canonical_name == "Prism Memory"
+        assert loaded.canonical_name == "Octop Memory"
         assert loaded.aliases == ["LCM"]
         assert loaded.atom_count == 0
         assert loaded.last_promoted_at is None
@@ -1524,10 +1524,10 @@ class TestEntityParity:
 
     def test_rename_canonical_name(self, backend: Any) -> None:
         backend.save_entity(_make_entity())
-        assert backend.update_entity_canonical_name("ent-1", "Prism Memory Core") is True
+        assert backend.update_entity_canonical_name("ent-1", "Octop Memory Core") is True
         loaded = backend.get_entity("ent-1")
         assert loaded is not None
-        assert loaded.canonical_name == "Prism Memory Core"
+        assert loaded.canonical_name == "Octop Memory Core"
         assert backend.update_entity_canonical_name("ghost", "X") is False
 
 
@@ -1816,7 +1816,7 @@ class TestEntityPageParity:
         assert page is not None
         assert page.dirty is True
         assert page.regen_attempt_count == 1
-        assert page.summary_markdown.startswith("# Prism Memory")
+        assert page.summary_markdown.startswith("# Octop Memory")
         assert page.summary_version == 1
 
     def test_user_edit_bumps_version_without_dirtying(self, backend: Any) -> None:

@@ -36,11 +36,11 @@ def _make_candidate(**overrides: object) -> Candidate:
         "raw_event_ids": ["raw-1"],
         "candidate_type": "Decision",
         "status": "pending",
-        "title": "Prism Memory mode",
+        "title": "Octop Memory mode",
         "assertion": "先做 Augment 模式，不做 Replace",
         "verbatim_quote": "先做 Augment 模式，不做 Replace",
         "quote_event_id": "raw-1",
-        "subject_name": "Prism Memory",
+        "subject_name": "Octop Memory",
         "subject_entity_type": "Project",
         "target_entity_id": None,
         "confidence": "high",
@@ -78,7 +78,7 @@ def _make_entity(**overrides: object) -> Entity:
     base = {
         "id": "ent-1",
         "entity_type": "Project",
-        "canonical_name": "Prism Memory",
+        "canonical_name": "Octop Memory",
         "aliases": ["LCM"],
         "atom_count": 0,
         "created_at": _now(),
@@ -298,12 +298,12 @@ class TestEntities:
 
         loaded = backend.get_entity("ent-1")
         assert loaded is not None
-        assert loaded.canonical_name == "Prism Memory"
+        assert loaded.canonical_name == "Octop Memory"
         assert loaded.aliases == ["LCM"]
         assert loaded.atom_count == 0
 
     def test_find_by_name_case_insensitive(self, backend: SqliteMemoryBackend) -> None:
-        backend.save_entity(_make_entity(canonical_name="Prism Memory"))
+        backend.save_entity(_make_entity(canonical_name="Octop Memory"))
         # COLLATE NOCASE should match regardless of casing.
         hit = backend.find_entity_by_name("octop memory")
         assert hit is not None

@@ -73,7 +73,7 @@ def test_legacy_store_signature_creates_leaf(memory: Memory) -> None:
 
 
 def test_store_root(memory: Memory) -> None:
-    node = memory.store("Prism Memory", level="root")
+    node = memory.store("Octop Memory", level="root")
     assert node.level == "root"
     assert node.parent_id is None
 

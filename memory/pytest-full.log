@@ -26,4 +26,559 @@ ssssssssssssssssssssssssssssssssssssssssssssssssssssss.ssssssssssss..... [ 79%]
 ........................................................................ [ 87%]
 ........................................................................ [ 91%]
 ...................................s...s..s.F.....F.....F..s....s.s.sFs. [ 95%]
-..s.........................s....................
+..s.........................s............................ssss........... [ 99%]
+...                                                                      [100%]
+================================== FAILURES ===================================
+________________ test_public_doc_local_links_exist[README.md0] ________________
+
+path = WindowsPath('D:/github/open-agent-os/memory/README.md')
+
+    @pytest.mark.parametrize("path", PUBLIC_FILES, ids=lambda path: path.name)
+    def test_public_doc_local_links_exist(path: Path) -> None:
+        text = path.read_text(encoding="utf-8")
+        text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+        targets = re.findall(r"\]\(([^)]+)\)", text)
+        targets += re.findall(r"""(?:src|href)=["']([^"']+)["']""", text)
+        for target in targets:
+            parsed = urlsplit(target)
+            repository_prefix = "/TencentCloud/prism-memory/blob/main/"
+            if parsed.netloc == "github.com" and parsed.path.startswith(repository_prefix):
+                destination = ROOT / unquote(parsed.path.removeprefix(repository_prefix))
+            elif parsed.scheme or parsed.netloc or not parsed.path:
+                continue
+            else:
+                destination = path.parent / unquote(parsed.path)
+            destination = destination.resolve()
+            assert destination.is_relative_to(ROOT), f"{path.relative_to(ROOT)}: link outside repository"
+>           assert destination.exists(), f"{path.relative_to(ROOT)}: broken local link {target}"
+E           AssertionError: README.md: broken local link SERVER.md
+E           assert False
+E            +  where False = exists()
+E            +    where exists = WindowsPath('D:/github/open-agent-os/memory/SERVER.md').exists
+
+tests\test_agent_docs.py:108: AssertionError
+_______________ test_public_doc_local_links_exist[README_CN.md] _______________
+
+path = WindowsPath('D:/github/open-agent-os/memory/README_CN.md')
+
+    @pytest.mark.parametrize("path", PUBLIC_FILES, ids=lambda path: path.name)
+    def test_public_doc_local_links_exist(path: Path) -> None:
+        text = path.read_text(encoding="utf-8")
+        text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+        targets = re.findall(r"\]\(([^)]+)\)", text)
+        targets += re.findall(r"""(?:src|href)=["']([^"']+)["']""", text)
+        for target in targets:
+            parsed = urlsplit(target)
+            repository_prefix = "/TencentCloud/prism-memory/blob/main/"
+            if parsed.netloc == "github.com" and parsed.path.startswith(repository_prefix):
+                destination = ROOT / unquote(parsed.path.removeprefix(repository_prefix))
+            elif parsed.scheme or parsed.netloc or not parsed.path:
+                continue
+            else:
+                destination = path.parent / unquote(parsed.path)
+            destination = destination.resolve()
+            assert destination.is_relative_to(ROOT), f"{path.relative_to(ROOT)}: link outside repository"
+>           assert destination.exists(), f"{path.relative_to(ROOT)}: broken local link {target}"
+E           AssertionError: README_CN.md: broken local link SERVER.md
+E           assert False
+E            +  where False = exists()
+E            +    where exists = WindowsPath('D:/github/open-agent-os/memory/SERVER.md').exists
+
+tests\test_agent_docs.py:108: AssertionError
+________ test_capture_receipts_bootstrap_legacy_and_roll_back[sqlite] _________
+
+backend = <prism_memory.storage.backends.sqlite.SqliteMemoryBackend object at 0x000002488B392360>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002488B26B9E0>
+
+    def test_capture_receipts_bootstrap_legacy_and_roll_back(backend: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        from dataclasses import replace
+    
+        memory = Memory(namespace=backend._ns, backend=backend)
+        legacy = memory.add_raw(
+            "An existing source message.",
+            event_type="user_message",
+            host="codex",
+            session_id="s",
+            user="client",
+            payload={"octop_event_key": "src:first"},
+        )
+        # More than one bootstrap page, including an already-duplicated legacy key.
+        backend.save_raw_batch([replace(legacy, id=f"legacy-{i}", payload={"src_key": str(i)}) for i in range(205)])
+        backend.save_raw(replace(legacy, id="legacy-copy"))
+        new = replace(legacy, id="new", content="A new source message.")
+        original = backend.save_raw_batch
+    
+        def interrupt(events: list[RawEvent]) -> None:
+            original(events)
+            raise RuntimeError("simulated failed commit")
+    
+        with monkeypatch.context() as mp:
+            mp.setattr(backend, "save_raw_batch", interrupt)
+            with pytest.raises(RuntimeError, match="failed commit"):
+                memory.capture_raw_batch("client", "s", [new], ["src:new"])
+        assert backend.get_raw("new") is None
+        accepted, rows = memory.capture_raw_batch("client", "s", [legacy, new], ["src:first", "src:new"])
+        assert accepted == 1
+        assert rows[0].id in {legacy.id, "legacy-copy"} and rows[1].id == "new"
+        accepted, rows = memory.capture_raw_batch("client", "s", [replace(new, id="retry")], ["src:204"])
+        assert accepted == 0 and rows[0].id == "legacy-204"
+        assert backend.get_raw(legacy.id) and backend.get_raw("legacy-copy")
+>       backend.delete_raw_before(datetime.now(UTC) + timedelta(days=1))
+
+tests\test_backend_parity.py:884: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\prism_memory\storage\backends\sqlite.py:74: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <prism_memory.storage.backends.sqlite.SqliteMemoryBackend object at 0x000002488B392360>
+before = datetime.datetime(2026, 12, 5, 15, 37, 38, 541192, tzinfo=datetime.timezone.utc)
+
+    @locked_sqlite_operation
+    def delete_raw_before(self, before: datetime) -> int:
+        """GC: delete events with ``timestamp < before``. Returns rows deleted."""
+        ns = self._ns
+>       cur = self._conn.execute(
+            f"DELETE FROM {ns}_raw_events WHERE timestamp < ?",
+            (before.isoformat(),),
+        )
+E       sqlite3.OperationalError: unable to open database file
+
+src\prism_memory\storage\backends\sqlite.py:1125: OperationalError
+_______ TestEntityParity.test_find_by_name_is_case_insensitive[sqlite] ________
+
+self = <test_backend_parity.TestEntityParity object at 0x00000248882EE750>
+backend = <prism_memory.storage.backends.sqlite.SqliteMemoryBackend object at 0x000002488B3DA9C0>
+
+    def test_find_by_name_is_case_insensitive(self, backend: Any) -> None:
+        backend.save_entity(_make_entity())
+        hit = backend.find_entity_by_name("octop memory")
+>       assert hit is not None
+E       assert None is not None
+
+tests\test_backend_parity.py:1492: AssertionError
+_______________ TestEntities.test_find_by_name_case_insensitive _______________
+
+self = <test_candidate_backend.TestEntities object at 0x000002488855DC40>
+backend = <prism_memory.storage.backends.sqlite.SqliteMemoryBackend object at 0x000002488B4F2270>
+
+    def test_find_by_name_case_insensitive(self, backend: SqliteMemoryBackend) -> None:
+        backend.save_entity(_make_entity(canonical_name="Prism Memory"))
+        # COLLATE NOCASE should match regardless of casing.
+        hit = backend.find_entity_by_name("octop memory")
+>       assert hit is not None
+E       assert None is not None
+
+tests\test_candidate_backend.py:309: AssertionError
+__________________________ TestMigrateCmd.test_apply __________________________
+
+self = <test_cli_migration_gc.TestMigrateCmd object at 0x0000024888FE8080>
+tmp_path = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_apply0')
+
+    def test_apply(self, tmp_path: Path) -> None:
+        db = tmp_path / "src.sqlite"
+        _seed(db, "oc")._backend.close()
+        result = _invoke(
+            ["migrate", "--db", str(db), "--from-namespace", "oc", "--to-namespace", "hermes"],
+            db,
+            namespace="oc",
+        )
+>       assert result.exit_code == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = <Result OperationalError('unable to open database file')>.exit_code
+
+tests\test_cli_migration_gc.py:160: AssertionError
+____________________ TestConnect.test_connect_db_not_found ____________________
+
+self = <test_dashboard_api.TestConnect object at 0x00000248894ED2B0>
+client = <starlette.testclient.TestClient object at 0x000002488B6FC500>
+
+    def test_connect_db_not_found(self, client: TestClient) -> None:
+        res = client.get(
+            "/api/connect",
+            params={
+                "db_path": "/nonexistent/path/memory.sqlite",
+                "namespace": "test",
+            },
+        )
+        assert res.status_code == 404
+        # The server returns a user-facing Chinese message; assert on the
+        # stable path fragment rather than the wording.
+>       assert "/nonexistent/path/memory.sqlite" in res.json()["detail"]
+E       AssertionError: assert '/nonexistent/path/memory.sqlite' in '数据库文件不存在: D:\\nonexistent\\path\\memory.sqlite。请先与 AI 进行对话以生成记忆数据。'
+
+tests\test_dashboard_api.py:248: AssertionError
+______ TestEntityAndAliasPublicAPI.test_entity_lookup_by_name_and_alias _______
+
+self = <test_memory_m2_api.TestEntityAndAliasPublicAPI object at 0x00000248897061B0>
+memory = <prism_memory.core.Memory object at 0x000002488CF3D430>
+
+    def test_entity_lookup_by_name_and_alias(self, memory: Memory) -> None:
+        ent = Entity(
+            id="e1",
+            entity_type="Project",
+            canonical_name="Prism Memory",
+            aliases=["LCM"],
+            atom_count=0,
+            created_at=_now(),
+        )
+        memory.add_entity(ent)
+        memory.add_alias(
+            Alias(
+                alias="lcm",
+                entity_id="e1",
+                entity_type="Project",
+                created_by="rule",
+                created_at=_now(),
+            )
+        )
+    
+        by_name = memory.find_entity_by_name("octop memory")
+>       assert by_name is not None
+E       assert None is not None
+
+tests\test_memory_m2_api.py:180: AssertionError
+____________ TestApplyRename.test_data_visible_under_new_namespace ____________
+
+self = <test_migration_rename_preview.TestApplyRename object at 0x0000024889749D60>
+db = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_data_visible_under_new_na0/src.sqlite')
+
+    def test_data_visible_under_new_namespace(self, db: Path) -> None:
+        plan = plan_rename(db, src_namespace="oc", dst_namespace="hermes")
+>       apply_rename(plan)
+
+tests\test_migration_rename_preview.py:139: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+plan = RenamePlan(db_path=WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_data_visible_under...c_thread_active_entities', dst_table='hermes_thread_active_entities', row_count=0, is_fts_shadow=False)], conflicts=[])
+allow_overwrite = False
+
+    def apply_rename(plan: RenamePlan, *, allow_overwrite: bool = False) -> int:
+        """Execute the plan. Returns number of tables affected.
+    
+        Atomic: wraps the entire operation in a single SQLite transaction.
+        On any error all renames roll back.
+    
+        After the rename, FTS5 virtual tables and AFTER INSERT/UPDATE/DELETE
+        triggers are dropped and rebuilt from the renamed base tables.
+        SQLite's ``ALTER TABLE RENAME TO`` rewrites trigger BODIES that
+        reference the renamed table, but it can't fix:
+    
+        1. FTS5 ``content=...`` virtual-table parameters (which still
+           point at the OLD base table name).
+        2. FTS5 magic "delete" sentinel column in AFTER DELETE triggers
+           (the column NAME is the FTS table itself; rename leaves it stale).
+    
+        So we drop every FTS / trigger pair under the source namespace,
+        let the next ``Memory(namespace=dst)`` open re-create them via
+        ``_init_schema``, then repopulate FTS via ``INSERT INTO fts(rowid,
+        ...) SELECT rowid, ... FROM base``.
+    
+        Args:
+            plan: result of :func:`plan_rename`. Pass directly; do not
+                mutate.
+            allow_overwrite: if ``True``, drops conflicting destination
+                tables before renaming. Required when ``plan.has_conflicts``.
+        """
+        if not plan.steps:
+            return 0
+        if plan.has_conflicts and not allow_overwrite:
+            raise ValueError(
+                f"destination tables already exist: {plan.conflicts!r}; pass allow_overwrite=True to drop them first"
+            )
+    
+        conn = sqlite3.connect(str(plan.db_path))
+        committed = False
+        try:
+            # Disable autocommit; we manage the txn manually so partial
+            # rename never leaves the DB half-renamed.
+            conn.execute("BEGIN IMMEDIATE")
+    
+            if allow_overwrite:
+                for conflict in plan.conflicts:
+                    conn.execute(f'DROP TABLE IF EXISTS "{conflict}"')
+    
+            if plan.mode == "rename":
+                # Phase 1: drop ALL FTS virtual tables + triggers under the
+                # source namespace BEFORE renaming the base tables. We'll
+                # rebuild them under the destination namespace at the end.
+                fts_tables = _collect_fts_tables(conn, plan.src_namespace)
+                triggers = _collect_triggers(conn, plan.src_namespace)
+                for trig in triggers:
+                    conn.execute(f'DROP TRIGGER IF EXISTS "{trig}"')
+                for fts in fts_tables:
+>                   conn.execute(f'DROP TABLE IF EXISTS "{fts}"')
+E                   sqlite3.OperationalError: unable to open database file
+
+src\prism_memory\operations\migration\rename.py:251: OperationalError
+___________________ TestApplyRename.test_old_namespace_gone ___________________
+
+self = <test_migration_rename_preview.TestApplyRename object at 0x000002488974A030>
+db = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_old_namespace_gone0/src.sqlite')
+
+    def test_old_namespace_gone(self, db: Path) -> None:
+        plan = plan_rename(db, src_namespace="oc", dst_namespace="hermes")
+>       apply_rename(plan)
+
+tests\test_migration_rename_preview.py:152: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+plan = RenamePlan(db_path=WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_old_namespace_gone...c_thread_active_entities', dst_table='hermes_thread_active_entities', row_count=0, is_fts_shadow=False)], conflicts=[])
+allow_overwrite = False
+
+    def apply_rename(plan: RenamePlan, *, allow_overwrite: bool = False) -> int:
+        """Execute the plan. Returns number of tables affected.
+    
+        Atomic: wraps the entire operation in a single SQLite transaction.
+        On any error all renames roll back.
+    
+        After the rename, FTS5 virtual tables and AFTER INSERT/UPDATE/DELETE
+        triggers are dropped and rebuilt from the renamed base tables.
+        SQLite's ``ALTER TABLE RENAME TO`` rewrites trigger BODIES that
+        reference the renamed table, but it can't fix:
+    
+        1. FTS5 ``content=...`` virtual-table parameters (which still
+           point at the OLD base table name).
+        2. FTS5 magic "delete" sentinel column in AFTER DELETE triggers
+           (the column NAME is the FTS table itself; rename leaves it stale).
+    
+        So we drop every FTS / trigger pair under the source namespace,
+        let the next ``Memory(namespace=dst)`` open re-create them via
+        ``_init_schema``, then repopulate FTS via ``INSERT INTO fts(rowid,
+        ...) SELECT rowid, ... FROM base``.
+    
+        Args:
+            plan: result of :func:`plan_rename`. Pass directly; do not
+                mutate.
+            allow_overwrite: if ``True``, drops conflicting destination
+                tables before renaming. Required when ``plan.has_conflicts``.
+        """
+        if not plan.steps:
+            return 0
+        if plan.has_conflicts and not allow_overwrite:
+            raise ValueError(
+                f"destination tables already exist: {plan.conflicts!r}; pass allow_overwrite=True to drop them first"
+            )
+    
+        conn = sqlite3.connect(str(plan.db_path))
+        committed = False
+        try:
+            # Disable autocommit; we manage the txn manually so partial
+            # rename never leaves the DB half-renamed.
+            conn.execute("BEGIN IMMEDIATE")
+    
+            if allow_overwrite:
+                for conflict in plan.conflicts:
+                    conn.execute(f'DROP TABLE IF EXISTS "{conflict}"')
+    
+            if plan.mode == "rename":
+                # Phase 1: drop ALL FTS virtual tables + triggers under the
+                # source namespace BEFORE renaming the base tables. We'll
+                # rebuild them under the destination namespace at the end.
+                fts_tables = _collect_fts_tables(conn, plan.src_namespace)
+                triggers = _collect_triggers(conn, plan.src_namespace)
+                for trig in triggers:
+                    conn.execute(f'DROP TRIGGER IF EXISTS "{trig}"')
+                for fts in fts_tables:
+>                   conn.execute(f'DROP TABLE IF EXISTS "{fts}"')
+E                   sqlite3.OperationalError: unable to open database file
+
+src\prism_memory\operations\migration\rename.py:251: OperationalError
+____________ TestApplyRename.test_allow_overwrite_drops_conflicts _____________
+
+self = <test_migration_rename_preview.TestApplyRename object at 0x000002488974A8A0>
+tmp_path = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_allow_overwrite_drops_con0')
+
+    def test_allow_overwrite_drops_conflicts(self, tmp_path: Path) -> None:
+        db_path = tmp_path / "x.sqlite"
+        m_src = Memory(namespace="oc", backend=SqliteMemoryBackend(namespace="oc", db_path=db_path))
+        _seed(m_src)
+        m_src._backend.close()
+        m_dst = Memory(namespace="hermes", backend=SqliteMemoryBackend(namespace="hermes", db_path=db_path))
+        m_dst._backend.close()
+    
+        plan = plan_rename(db_path, src_namespace="oc", dst_namespace="hermes")
+>       affected = apply_rename(plan, allow_overwrite=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_migration_rename_preview.py:191: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+plan = RenamePlan(db_path=WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_allow_overwrite_dr...ermes_meta', 'hermes_raw_capture_keys', 'hermes_raw_events', 'hermes_raw_events_fts', 'hermes_thread_active_entities'])
+allow_overwrite = True
+
+    def apply_rename(plan: RenamePlan, *, allow_overwrite: bool = False) -> int:
+        """Execute the plan. Returns number of tables affected.
+    
+        Atomic: wraps the entire operation in a single SQLite transaction.
+        On any error all renames roll back.
+    
+        After the rename, FTS5 virtual tables and AFTER INSERT/UPDATE/DELETE
+        triggers are dropped and rebuilt from the renamed base tables.
+        SQLite's ``ALTER TABLE RENAME TO`` rewrites trigger BODIES that
+        reference the renamed table, but it can't fix:
+    
+        1. FTS5 ``content=...`` virtual-table parameters (which still
+           point at the OLD base table name).
+        2. FTS5 magic "delete" sentinel column in AFTER DELETE triggers
+           (the column NAME is the FTS table itself; rename leaves it stale).
+    
+        So we drop every FTS / trigger pair under the source namespace,
+        let the next ``Memory(namespace=dst)`` open re-create them via
+        ``_init_schema``, then repopulate FTS via ``INSERT INTO fts(rowid,
+        ...) SELECT rowid, ... FROM base``.
+    
+        Args:
+            plan: result of :func:`plan_rename`. Pass directly; do not
+                mutate.
+            allow_overwrite: if ``True``, drops conflicting destination
+                tables before renaming. Required when ``plan.has_conflicts``.
+        """
+        if not plan.steps:
+            return 0
+        if plan.has_conflicts and not allow_overwrite:
+            raise ValueError(
+                f"destination tables already exist: {plan.conflicts!r}; pass allow_overwrite=True to drop them first"
+            )
+    
+        conn = sqlite3.connect(str(plan.db_path))
+        committed = False
+        try:
+            # Disable autocommit; we manage the txn manually so partial
+            # rename never leaves the DB half-renamed.
+            conn.execute("BEGIN IMMEDIATE")
+    
+            if allow_overwrite:
+                for conflict in plan.conflicts:
+>                   conn.execute(f'DROP TABLE IF EXISTS "{conflict}"')
+E                   sqlite3.OperationalError: unable to open database file
+
+src\prism_memory\operations\migration\rename.py:240: OperationalError
+_____________ test_sqlite_conflict_compares_actual_file[symlink] ______________
+
+control = <prism_memory.server.control.ControlStore object at 0x000002488D454260>
+tmp_path = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_sqlite_conflict_compares_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002488D455BB0>
+alias = 'symlink'
+
+    @pytest.mark.parametrize("alias", ["relative", "symlink", "hardlink"])
+    def test_sqlite_conflict_compares_actual_file(control, tmp_path, monkeypatch, alias):
+        monkeypatch.chdir(tmp_path)
+        db = tmp_path / "original.db"
+        db.touch()
+        other = Path("original.db")
+        if alias == "symlink":
+            other = tmp_path / "link.db"
+>           other.symlink_to(db)
+
+D:\github\open-agent-os\memory\tests\test_server.py:440: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_sqlite_conflict_compares_1/link.db')
+target = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_sqlite_conflict_compares_1/original.db')
+target_is_directory = False
+
+    def symlink_to(self, target, target_is_directory=False):
+        """
+        Make this path a symlink pointing to the target path.
+        Note the order of arguments (link, target) is the reverse of os.symlink.
+        """
+        if not hasattr(os, "symlink"):
+            raise NotImplementedError("os.symlink() not available on this system")
+>       os.symlink(target, self, target_is_directory)
+E       OSError: [WinError 1314] 客户端没有所需的特权。: 'D:\\github\\open-agent-os\\memory\\pytest-of-charles.feng\\pytest-0\\test_sqlite_conflict_compares_1\\original.db' -> 'D:\\github\\open-agent-os\\memory\\pytest-of-charles.feng\\pytest-0\\test_sqlite_conflict_compares_1\\link.db'
+
+C:\Users\Charles.feng\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\pathlib.py:1386: OSError
+__________________ test_sqlite_default_and_private_databases __________________
+
+control = <prism_memory.server.control.ControlStore object at 0x000002488D457B30>
+tmp_path = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_sqlite_default_and_privat0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002488D46ED80>
+
+    def test_sqlite_default_and_private_databases(control, tmp_path, monkeypatch):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        control.create_space("team-blue", "First", "sqlite")
+        # Older registrations with no explicit path use the storage backend's default file.
+        with control.write_transaction():
+            control._conn.execute("UPDATE memory_spaces SET backend_config='{}' WHERE space_id='team-blue'")
+        default_db = tmp_path / ".prism-memory/session.sqlite"
+>       with pytest.raises(SpaceConflictError, match="SQLite table prefix"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE SpaceConflictError
+
+tests\test_server.py:512: Failed
+_________________ test_space_config_picks_sqlite_or_postgres __________________
+
+tmp_path = WindowsPath('D:/github/open-agent-os/memory/pytest-of-charles.feng/pytest-0/test_space_config_picks_sqlite0')
+
+    def test_space_config_picks_sqlite_or_postgres(tmp_path):
+        cfg = {
+            "backend": "sqlite",
+            "sqlite": {"db_path": str(tmp_path / "memory.db")},
+            "postgres": {"dsn": "postgresql://localhost/prism_memory"},
+            "spaces": {"pg": {"backend": "postgres", "postgres": {"dsn": "postgresql://h/pg"}}},
+        }
+        sqlite_space = resolve_space(cfg, "alpha")
+        assert sqlite_space.backend == "sqlite"
+>       assert sqlite_space.backend_config["db_path"].endswith("spaces/alpha.db")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x000002488D465A70>('spaces/alpha.db')
+E        +    where <built-in method endswith of str object at 0x000002488D465A70> = 'D:\\github\\open-agent-os\\memory\\pytest-of-charles.feng\\pytest-0\\test_space_config_picks_sqlite0\\spaces\\alpha.db'.endswith
+
+tests\test_server.py:603: AssertionError
+______________ test_capture_retry_after_5000_and_restart[sqlite] ______________
+
+capture_space = ('capture_8a8e088ae5', 'omcp_ZoOLyuv25D8824YCIS7NTG9KupDnAV11mfRAjlq-qI0', {'control': {'sqlite': {'db_path': 'D:\\github\\open-agent-os\\memory\\pytest-of-charles.feng\\pytest-0\\test_capture_retry_after_5000_0\\control.db'}}})
+control = <prism_memory.server.control.ControlStore object at 0x000002488CC4E300>
+
+    def test_capture_retry_after_5000_and_restart(capture_space, control):
+        space, token, config = capture_space
+        first = {
+            "event_type": "user_message",
+            "content": "A retained source for a durable decision.",
+            "payload": {"src_key": "first", "turn_id": "initial"},
+        }
+        args = {"session_id": "long", "source": "codex", "extract": False}
+        with TestClient(build_app(config)) as client:
+            result = _mcp_call(client, token, "memory_capture", **args, events=[first], evidence_for_turn="initial")
+            [raw_id] = result["user_event_ids"]
+            for start in range(0, 5001, 200):
+                batch = [{**first, "payload": {"src_key": f"later-{i}"}} for i in range(start, min(start + 200, 5001))]
+>               assert _mcp_call(client, token, "memory_capture", **args, events=batch)["accepted"] == len(batch)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_server.py:926: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = <starlette.testclient.TestClient object at 0x000002488CC4C800>
+token = 'omcp_ZoOLyuv25D8824YCIS7NTG9KupDnAV11mfRAjlq-qI0'
+name = 'memory_capture'
+arguments = {'session_id': 'long', 'source': 'codex', 'extract': False, 'events': [{'event_type': 'user_message', 'content': 'A re...e': 'user_message', 'content': 'A retained source for a durable decision.', 'payload': {'src_key': 'later-405'}}, ...]}
+
+    def _mcp_call(client, token, name, **arguments):
+        result = _mcp_result(client, token, name, **arguments)
+>       assert not result.get("isError"), result
+E       AssertionError: {'content': [{'type': 'text', 'text': 'Error executing tool memory_capture: unable to open database file'}], 'isError': True}
+E       assert not True
+E        +  where True = <built-in method get of dict object at 0x000002488D50E8C0>('isError')
+E        +    where <built-in method get of dict object at 0x000002488D50E8C0> = {'content': [{'type': 'text', 'text': 'Error executing tool memory_capture: unable to open database file'}], 'isError': True}.get
+
+tests\test_server.py:55: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_agent_docs.py::test_public_doc_local_links_exist[README.md0]
+FAILED tests/test_agent_docs.py::test_public_doc_local_links_exist[README_CN.md]
+FAILED tests/test_backend_parity.py::test_capture_receipts_bootstrap_legacy_and_roll_back[sqlite]
+FAILED tests/test_backend_parity.py::TestEntityParity::test_find_by_name_is_case_insensitive[sqlite]
+FAILED tests/test_candidate_backend.py::TestEntities::test_find_by_name_case_insensitive
+FAILED tests/test_cli_migration_gc.py::TestMigrateCmd::test_apply - Assertion...
+FAILED tests/test_dashboard_api.py::TestConnect::test_connect_db_not_found - ...
+FAILED tests/test_memory_m2_api.py::TestEntityAndAliasPublicAPI::test_entity_lookup_by_name_and_alias
+FAILED tests/test_migration_rename_preview.py::TestApplyRename::test_data_visible_under_new_namespace
+FAILED tests/test_migration_rename_preview.py::TestApplyRename::test_old_namespace_gone
+FAILED tests/test_migration_rename_preview.py::TestApplyRename::test_allow_overwrite_drops_conflicts
+FAILED tests/test_server.py::test_sqlite_conflict_compares_actual_file[symlink]
+FAILED tests/test_server.py::test_sqlite_default_and_private_databases - Fail...
+FAILED tests/test_server.py::test_space_config_picks_sqlite_or_postgres - Ass...
+FAILED tests/test_server.py::test_capture_retry_after_5000_and_restart[sqlite]
+15 failed, 1499 passed, 289 skipped in 731.87s (0:12:11)
