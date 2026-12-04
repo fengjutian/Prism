@@ -3,7 +3,7 @@
 所有端点都要求**平台超管**——`is_platform_admin` 标记 **且** 角色为 admin。
 这道门统一走 `app/api/deps.py` 的 `require_platform_admin`，不在每个端点各写一遍。
 
-跨租户读的具体做法见 `app/services/admin.py` 的模块说明：
+跨租户读的具体做法见 `app/services/operations/admin.py` 的模块说明：
 `Tenant` 天然跨租户，其余 TenantScoped 表必须显式带
 `.execution_options(**{INCLUDE_ALL_TENANTS: True})`。
 """
@@ -30,7 +30,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
     Page,
 )
-from app.services.admin import STATUS_DISABLED, AdminService, TenantSummary
+from app.services.operations.admin import STATUS_DISABLED, AdminService, TenantSummary
 from app.services.identity.api_keys import ApiKeyService
 from app.services.audit.service import AuditService
 from app.services.identity.users import UserService

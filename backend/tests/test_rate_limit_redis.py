@@ -7,8 +7,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services import rate_limit
-from app.services.rate_limit import RedisLimiter
+from app.services.governance import rate_limit
+from app.services.governance.rate_limit import RedisLimiter
 
 
 def run(coro):

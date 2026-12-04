@@ -52,7 +52,7 @@ class Agent(TenantScoped):
     # （迁移与模型漂移会被 test_migrations 抓出来）。
     quick_prompts: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     # 语义缓存开关（按 Agent opt-in，默认关）。运行时只对「无工具、无记忆、
-    # 无附件、无图片」的确定性问答读写缓存；见 services/semantic_cache.py。
+    # 无附件、无图片」的确定性问答读写缓存；见 services/agents/semantic_cache.py。
     semantic_cache_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )

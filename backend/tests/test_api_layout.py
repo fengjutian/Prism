@@ -12,7 +12,6 @@ V1 = API / "v1"
 _ROUTE_METHODS = frozenset({"get", "post", "put", "patch", "delete", "websocket"})
 
 
-
 def _python_files(base: Path) -> list[Path]:
     return sorted(p for p in base.rglob("*.py") if "__pycache__" not in p.parts)
 
@@ -53,8 +52,6 @@ def test_no_new_flat_endpoint_modules() -> None:
         if _defines_endpoints(path)
     ]
     assert not offenders, f"新端点请放到 app/api/v1/<域>/ 下，这些文件是平铺的：{offenders}"
-
-
 
 
 def test_god_modules_stay_split() -> None:

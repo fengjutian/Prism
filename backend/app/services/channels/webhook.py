@@ -39,7 +39,7 @@ from app.models.entities import Channel, ChannelEvent, now_utc
 from app.services.audit.service import AuditService
 from app.services.channels import runtime
 from app.services.channels.core import handle_inbound, session_channel_name
-from app.services.rate_limit import hit_limit
+from app.services.governance.rate_limit import hit_limit
 
 logger = logging.getLogger(__name__)
 

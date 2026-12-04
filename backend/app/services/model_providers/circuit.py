@@ -14,7 +14,7 @@
 ## 状态是进程内的
 
 多 worker 部署时每个进程各自判断，因此熔断是「近似」的。
-要跨副本共享得换成 Redis 计数器（与 `services/rate_limit.py` 的后端抽象同构）。
+要跨副本共享得换成 Redis 计数器（与 `services/governance/rate_limit.py` 的后端抽象同构）。
 这一版不做，但接口按 `CircuitBreaker` 协议写，换实现不影响调用方。
 """
 

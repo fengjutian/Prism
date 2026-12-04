@@ -134,7 +134,7 @@
 | 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/tool_executor.py`、`services/artifacts/service.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | MCP | stdio 客户端、连接池、串行化、空闲回收 | `services/integrations/mcp_client.py`、`mcp_pool.py` |
 | 运行 | 运行记录、事件流、SSE、断线续传 | `api/v1/execution/run.py`、`services/execution/run_stream.py` |
-| 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/v1/execution/cron.py` |
+| 定时任务 | cron 表达式、进程内调度、执行记录 | `services/scheduling/cron.py`、`cron_scheduler.py`、`api/v1/execution/cron.py` |
 | 人工审批 | 工具挂起、批准/拒绝、检查点续跑 | `services/governance/approvals.py`、`tool_gateway.py`、`api/v1/governance/approval.py` |
 | 上下文压缩 | 历史摘要替代整条丢弃、增量摘要 | `services/conversations/summarizer.py`、`agent_runtime.py`、`context.py` |
 | 上下文占用分解 | 分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记 | `services/conversations/context.py` `build_breakdown` |
@@ -165,7 +165,7 @@
 | 插件协议 | 插件目录发现、子进程执行、租户级注册、治理链复用 | `services/integrations/plugins.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/identity/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/identity/tenants.py` |
-| 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |
+| 限流 | 每分钟限流、日配额（内存 / Redis） | `services/governance/rate_limit.py` |
 | 审计 | 只追加 + 哈希链 + **外部锚定**（db / file / http，能检出尾部删除） | `services/audit/chain.py`、`services/audit/anchor.py`、`api/tool_routes.py` |
 | 资源级授权 | ABAC 规则（主体/资源属性等值匹配、deny 优先、按资源类型显式开启）、`owner_id` + `labels`、`/abac/check` | `services/governance/abac.py`、`api/v1/governance/abac.py`、`models/entities.py` `AbacRule` |
 | 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/tool_gateway.py`、`api/v1/integrations/gateway.py` |
@@ -174,7 +174,7 @@
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
 | Agent Studio | 单 Agent 工作台：七分区配置（含头像 / 欢迎语 / 快捷提示）+ 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + **只读组成图** + **嵌入按 Agent 过滤的工作流画布** + 版本/灰度发布；只扩展 `PATCH /agents`，不新增端点 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/features/studio/AgentCompositionGraph.tsx`、`frontend/src/features/workflows/WorkflowsPanel.tsx`、`frontend/src/pages/agents/StudioPage.tsx` |
-| 语义缓存 | 按 Agent opt-in + 全局开关；无工具/无记忆/无附件/无图片才缓存；配置指纹 + TTL + 后台清理；命中事件与统计 | `services/semantic_cache.py`、`api/v1/governance/governance.py`、`frontend/src/features/studio/AgentStudio.tsx` |
+| 语义缓存 | 按 Agent opt-in + 全局开关；无工具/无记忆/无附件/无图片才缓存；配置指纹 + TTL + 后台清理；命中事件与统计 | `services/agents/semantic_cache.py`、`api/v1/governance/governance.py`、`frontend/src/features/studio/AgentStudio.tsx` |
 | 内容审核 | 租户级 input/output 策略（block / redact / log）；正则 + PII/密钥预设；输出流式先缓冲再检查；事件只存哈希与长度 | `services/governance/guardrails.py`、`api/v1/governance/governance.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx` |
 | 前端 | 23 个视图、模式切换、窄屏适配 | `frontend/src/` |
 | 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
@@ -184,9 +184,9 @@
 | 工作流编排 | 十一类节点（agent / tool / branch / loop / approval / noop / script / **http / form / delay / subflow**）、节点级 checkpoint 与续跑、条件出边、循环、审批/表单/延时/子流程挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`workflows/http_node.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
 | 存储后端 | 产物与技能资源落盘收口到 `StorageBackend` 协议后面；本地实现 + **WebDAV 远端实现**（本地缓存 materialize）+ 可插拔注册（行为与抽象化前逐字节一致） | `services/storage/`、`services/artifacts/service.py`、`services/skills_catalog/skill_package.py` |
 | MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场 + **zip 包上传**、安装/卸载（平台超管）、**stdio / streamable-http 双传输**、子进程环境隔离、连接池配置指纹 | `services/integrations/mcp_servers.py`、`services/integrations/mcp_market.py`、`services/integrations/mcp_client.py`、`services/integrations/mcp_pool.py`、`api/v1/tools/mcp.py`、`api/v1/tools/mcp_market_upload.py` |
-| 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/admin.py`、`api/v1/operations/admin.py`、`frontend/src/features/admin/AdminPanel.tsx` |
+| 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/operations/admin.py`、`api/v1/operations/admin.py`、`frontend/src/features/admin/AdminPanel.tsx` |
 | 偏好设置 | 个人偏好按「租户 + **人**」存服务端；密钥通过 `user_id` 绑定到人，同一个人多把密钥共享偏好；前端远端同步 + 本地兜底 + 设置页 | `services/identity/users.py`、`services/identity/preferences.py`、`api/v1/identity/preference.py`、`frontend/src/preferences/Preferences.tsx` |
-| 二进制守卫 / 图片中间件 | 字节入口守卫（魔数 + NUL 启发式，文本路径逐字节不变）+ **执行器 stdout/stderr 守卫**（严格 UTF-8 校验 + 协议二进制标记位）；工具产出的图片回灌给视觉模型 | `services/binary_guard.py`、`services/execution/executor_client.py`、`services/artifacts/workspace_image.py`、`services/agents/agent_runtime.py`、`rust-executor/src/` |
+| 二进制守卫 / 图片中间件 | 字节入口守卫（魔数 + NUL 启发式，文本路径逐字节不变）+ **执行器 stdout/stderr 守卫**（严格 UTF-8 校验 + 协议二进制标记位）；工具产出的图片回灌给视觉模型 | `services/storage/binary_guard.py`、`services/execution/executor_client.py`、`services/artifacts/workspace_image.py`、`services/agents/agent_runtime.py`、`rust-executor/src/` |
 
 ## 待办（按不依赖外部服务优先）
 

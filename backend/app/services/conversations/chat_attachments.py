@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Run, ToolArtifact
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
-from app.services.binary_guard import assert_text_readable
+from app.services.storage.binary_guard import assert_text_readable
 from app.services.knowledge_base.parsing import extract_text
 
 _MAX_ATTACHMENT_CHARS = 12000

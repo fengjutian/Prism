@@ -54,7 +54,7 @@ def require_platform_admin(principal: Principal = Depends(get_principal)) -> Pri
 
 `backend/app/db/tenancy.py` 的 `do_orm_execute` 钩子给所有 SELECT 注入 `with_loader_criteria(TenantScoped, ...)`，但它留了一条白名单：`execution_options` 里带 `include_all_tenants` 就直接 return。
 
-`backend/app/services/admin.py` 把所有跨租户读集中在这里，六处显式声明：
+`backend/app/services/operations/admin.py` 把所有跨租户读集中在这里，六处显式声明：
 
 ```python
 select(Membership).where(...).execution_options(**{INCLUDE_ALL_TENANTS: True})
@@ -110,7 +110,7 @@ select(Membership).where(...).execution_options(**{INCLUDE_ALL_TENANTS: True})
 | 位置 | 内容 |
 |---|---|
 | `backend/app/api/deps.py` | `require_platform_admin` |
-| `backend/app/services/admin.py` | `AdminService`：全部跨租户查询集中在这里 |
+| `backend/app/services/operations/admin.py` | `AdminService`：全部跨租户查询集中在这里 |
 | `backend/app/api/v1/operations/admin.py` | 6 个管理端点 |
 | `backend/app/core/security.py` | `Principal.platform_admin` 字段（早已存在） |
 | `frontend/src/features/admin/AdminPanel.tsx` | 控制台界面 |

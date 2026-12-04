@@ -48,7 +48,7 @@ from app.harness import (
 from app.models.entities import Message
 from app.schemas.dto import MessageRead
 from app.services.governance import guardrails
-from app.services import semantic_cache
+from app.services.agents import semantic_cache
 from app.services.agents.agent_runtime import (
     AgentRuntime,
     _accumulate_usage,

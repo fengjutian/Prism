@@ -28,7 +28,7 @@ import logging
 import re
 
 from app.core.errors import AppError, ErrorCode
-from app.services.binary_guard import assert_text_readable
+from app.services.storage.binary_guard import assert_text_readable
 from app.services.knowledge_base.office_parsing import OfficeSizeLimitExceeded, extract_office
 
 logger = logging.getLogger(__name__)

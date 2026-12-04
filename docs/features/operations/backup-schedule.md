@@ -28,7 +28,7 @@
   **内存里的一个 dict**；`backend/app/services/backup/service.py:218` 的
   `import_payload(db, payload)` 从 dict 导入。中间**没有「落盘」这个概念**——
   没有对象、没有 key、没有存放位置，导出完就散在 HTTP 响应体里。
-- 平台里**唯一**的调度器是租户级的：`backend/app/services/cron_scheduler.py:87`
+- 平台里**唯一**的调度器是租户级的：`backend/app/services/scheduling/scheduler.py:87`
   的 `run_due_jobs()` 按 `tenant_id` 取任务，而每条 `CronJob` 都带
   `agent_id` / `conversation_id`——它跑的是「租户自己排的 Agent 提示词」。
   系统级备份**没有 Agent、没有提示词**，塞进去要么造一条假 Agent，要么给
@@ -69,7 +69,7 @@
 不碰租户级 cron 表：
 
 - **到点判定**（`backend/app/services/backup/scheduler.py:63`）：复用
-  `backend/app/services/cron.py:158` 的 `next_run_expression()` **反查**——
+  `backend/app/services/scheduling/cron.py:158` 的 `next_run_expression()` **反查**——
   把当前这一分钟往前挪一分钟，问「下一个触发点是不是就是当前这一分钟」。
   不另写一套表达式语义，也不需要额外状态表；进程重启后立刻对齐排期。
 - **同一分钟不重复**（`backend/app/services/backup/scheduler.py:179`）：判据是
@@ -155,7 +155,7 @@
 
 - **默认关闭**：开关关着的时候，调度循环不启动、不产生任何 `BackupRun` 记录，
   既有的导出 / 导入行为**逐字节不变**（`backend/tests/test_backup.py` 全绿）。
-- **进程内轮询**：和 `backend/app/services/cron_scheduler.py:122` 一样是
+- **进程内轮询**：和 `backend/app/services/scheduling/scheduler.py:122` 一样是
   单实例够用的进程内循环。**多实例部署会重复备份**——多出来的那些只是把同一个
   key 重写一遍（幂等），但仍需要外部分布式锁才能保证「只跑一份」。这一点写在
   这里，不假装支持。

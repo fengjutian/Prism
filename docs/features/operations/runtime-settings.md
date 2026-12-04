@@ -165,7 +165,7 @@ ORM 层统一施加租户过滤（`backend/app/db/tenancy.py:24`）；服务层*
 - **只对白名单开放**。白名单之外的行为参数要改，得先加进 `WHITELIST`——
   这是刻意的摩擦：白名单是「哪些参数允许界面控制」的公开承诺。
 - **后台循环类参数不热生效**。`cron_tick_seconds` 在白名单里，但调度循环
-  （`backend/app/services/cron_scheduler.py:135`）是**进程级**的，它读的是全局值，
+  （`backend/app/services/scheduling/scheduler.py:135`）是**进程级**的，它读的是全局值，
   改租户级覆盖对它没有效果。这类参数要改，改的是进程配置（环境变量），
   不是租户级覆盖。
 - **不提供明文读回**。落库的是密文，列表接口只给 `has_value`；

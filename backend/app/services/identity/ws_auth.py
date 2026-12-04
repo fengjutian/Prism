@@ -39,7 +39,7 @@ from app.core.i18n import apply_preference_locale
 from app.core.request_context import principal_key_id_var
 from app.core.security import Principal
 from app.core.tenancy import set_tenant
-from app.services.rate_limit import enforce_rate_limit
+from app.services.governance.rate_limit import enforce_rate_limit
 from app.services.identity.tenants import assert_tenant_active, resolve_membership
 from app.services.identity.users import resolve_principal_user
 

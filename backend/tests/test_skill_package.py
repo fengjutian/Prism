@@ -673,7 +673,7 @@ def test_other_tenant_installs_into_its_own_directory(client, resources, tenant_
 
 def test_hub_root_defaults_to_repo_path(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("SKILL_HUB_DIR", raising=False)
-    expected = Path(skill_package_service.__file__).resolve().parents[2] / "hub" / "skills"
+    expected = Path(__file__).resolve().parents[1] / "hub" / "skills"
     assert skill_package_service.hub_root() == expected
 
 

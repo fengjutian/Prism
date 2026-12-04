@@ -52,7 +52,7 @@ Octop 的 `workspace_image.py` 在构造模型请求的那一刻展开 `workspac
 
 ### 3.1 判定顺序
 
-`backend/app/services/binary_guard.py`：
+`backend/app/services/storage/binary_guard.py`：
 
 1. **魔数（magic bytes）—— 主判据。** 文件头是确定的，比扩展名可靠。识别 PNG / JPEG / GIF / WEBP / BMP / TIFF / ICO / PDF / ZIP / GZIP / 7z / RAR / ELF / PE / OGG / FLAC / MP4 / WAV / AVI / HEIF-AVIF。
 2. **NUL 字节启发式 —— 兜底。** 前 8 KiB 内出现 `b"\x00"` ⇒ 判二进制。这条能抓到魔数表以外的格式（私有格式、编译产物、部分序列化数据）。
@@ -161,7 +161,7 @@ Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图�
 
 | 位置 | 内容 |
 |---|---|
-| `backend/app/services/binary_guard.py` | `detect_binary` / `is_image` / `assert_text_readable` / `describe_binary` / `image_media_type` |
+| `backend/app/services/storage/binary_guard.py` | `detect_binary` / `is_image` / `assert_text_readable` / `describe_binary` / `image_media_type` |
 | `backend/app/services/artifacts/workspace_image.py` | `WorkspaceImage` / `collect_workspace_images` / `fit_image` / `to_image_url` |
 | `backend/app/services/knowledge_base/parsing.py` | 解码前的守卫 |
 | `backend/app/services/conversations/chat_attachments.py` | 附件文本分支的守卫 |

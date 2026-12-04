@@ -14,8 +14,8 @@ from app.db.session import get_db
 from app.models.entities import Agent, Conversation, CronJob, now_utc
 from app.schemas.dto import CronJobCreate, CronJobRead, CronJobUpdate, ErrorEnvelope, Page
 from app.services.audit.service import AuditService
-from app.services.cron import CronError, next_run, parse_schedule
-from app.services.cron_scheduler import run_job
+from app.services.scheduling.cron import CronError, next_run, parse_schedule
+from app.services.scheduling.scheduler import run_job
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

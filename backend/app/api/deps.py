@@ -19,7 +19,7 @@ from app.db.session import get_db
 from app.services.identity import impersonation
 from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.password_auth import PasswordAuthService
-from app.services.rate_limit import enforce_rate_limit
+from app.services.governance.rate_limit import enforce_rate_limit
 from app.services.identity.tenants import assert_tenant_active, resolve_membership
 from app.services.identity.users import resolve_principal_user
 

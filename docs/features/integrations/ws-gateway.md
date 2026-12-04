@@ -109,13 +109,13 @@ SSE 是**单向**的：服务端 → 客户端。要发一条消息，客户端�
 
 ### 3.4 租户、request_id、访问日志：自己写
 
-`backend/app/api/v1/integrations/ws.py:87` 的 `_ws_context()` 是 WS 自己的请求上下文：
+`backend/app/api/v1/integrations/ws_observability.py` 的 `_ws_context()` 是 WS 自己的请求上下文：
 
 - 起一个 `req_<hex>` 的 request_id，写进 `request_id_var`；
 - `set_tenant(None)` 起手、`reset_tenant()` 收尾 —— **必须成对**；
 - `principal_key_id_var` / `run_id_var` 一并起收。
 
-访问日志也自己写（`backend/app/api/v1/integrations/ws.py:109` 的 `_log_connection`）：
+访问日志由同一模块的 `_log_connection()` 写入：
 中间件不覆盖 WS，结构化日志里的 `request_id` 由日志格式化器从 contextvar 取，
 所以只要 contextvar 在位，日志就能和 HTTP 的日志对上。
 

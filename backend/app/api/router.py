@@ -42,6 +42,7 @@ from app.api.v1.execution.git import router as git_router
 from app.api.v1.governance.governance import router as governance_router
 from app.api.v1.identity.impersonation import router as impersonation_router
 from app.api.v1.identity.invitation import router as invitation_router
+from app.api.v1.knowledge.indexing import router as knowledge_indexing_router
 from app.api.v1.knowledge.knowledge import router as knowledge_router
 from app.api.v1.knowledge.knowledge_upload import router as knowledge_upload_router
 from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledge_upload_unavailable
@@ -145,6 +146,7 @@ def register_routers(app: FastAPI) -> None:
 
     # ── 知识库 ─────────────────────────────────────────────────────────────
     app.include_router(knowledge_router)
+    app.include_router(knowledge_indexing_router)
 
     # ── 上传端点：依赖 python-multipart，缺失时只降级该端点 ─────────────────
     include_upload_router(

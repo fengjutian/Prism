@@ -32,7 +32,7 @@ from app.schemas.runtime_settings_dto import (
     RuntimeSettingsRead,
     RuntimeSettingUpdate,
 )
-from app.services.runtime_settings import RuntimeSettingService, require_enabled
+from app.services.operations.runtime_settings import RuntimeSettingService, require_enabled
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

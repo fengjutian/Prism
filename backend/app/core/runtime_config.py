@@ -401,7 +401,7 @@ def _read_tenant_values(tenant_id: str, keys: list[str], db: Any) -> dict[str, A
     if tenant_id != current_tenant() or not keys:
         return {}
     # 延迟导入：core 层不直接依赖 models / services，避免循环导入。
-    from app.services.runtime_settings import read_tenant_values
+    from app.services.operations.runtime_settings import read_tenant_values
 
     if db is not None:
         return read_tenant_values(db, keys)

@@ -1,7 +1,7 @@
 """治理能力：语义缓存管理 + Prompt 防火墙策略。
 
 两条能力都默认关闭；这里的接口只负责「开/关、配置、看命中」。
-真正的读写发生在运行时（`services/semantic_cache.py` / `services/governance/guardrails.py`）。
+真正的读写发生在运行时（`services/agents/semantic_cache.py` / `services/governance/guardrails.py`）。
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from app.schemas.dto import (
     SemanticCacheStatsRead,
 )
 from app.services.governance import guardrails
-from app.services import semantic_cache
+from app.services.agents import semantic_cache
 from app.services.audit.service import AuditService
 
 router = APIRouter(prefix="/api/v1", tags=["governance"])

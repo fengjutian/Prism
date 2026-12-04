@@ -26,7 +26,7 @@ from app.core.errors import ErrorCode
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import AuditLog, RuntimeSetting
-from app.services.runtime_settings import aad_for, decode_value
+from app.services.operations.runtime_settings import aad_for, decode_value
 from app.services.governance.secrets import decrypt_for_aad
 
 KEY = base64.b64encode(b"r" * 32).decode()

@@ -15,7 +15,7 @@ from app.db.session import get_db
 from app.schemas.dto import ChannelInboundMessage, ChannelInboundResult, ErrorEnvelope
 from app.services.audit.service import AuditService
 from app.services.channels import handle_inbound
-from app.services.rate_limit import enforce_run_quota
+from app.services.governance.rate_limit import enforce_run_quota
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

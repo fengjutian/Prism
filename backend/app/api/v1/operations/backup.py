@@ -25,7 +25,7 @@ from app.services.backup.scheduler import (
     perform_backup,
 )
 from app.services.backup.store import as_utc, list_backup_keys
-from app.services.cron import CronError, next_run_expression
+from app.services.scheduling.cron import CronError, next_run_expression
 from app.services.storage import get_storage_backend
 
 _ERRORS = {

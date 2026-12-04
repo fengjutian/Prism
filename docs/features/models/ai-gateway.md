@@ -24,7 +24,7 @@
 | 重试 | 只有 `stream_options` 被 400 时的一次内部重试 | `model_gateway.py:265-284` |
 | 超时 | 一个全局 `MODEL_TIMEOUT_SECONDS` | `core/config.py:35` |
 | 熔断 / 降级 | 无 | — |
-| 配额 | 24 小时内"运行次数"，按 API Key | `services/rate_limit.py:181` |
+| 配额 | 24 小时内"运行次数"，按 API Key | `services/governance/rate_limit.py:181` |
 | 用量 | 事后从 `runs` 表聚合 token | `services/usage_reporting/usage.py` |
 
 它作为**适配层**是合格的（协议差异处理得比多数项目细），但作为**网关**缺三件事：多上游、失败韧性、事前配额。

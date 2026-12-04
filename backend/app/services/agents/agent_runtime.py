@@ -33,7 +33,7 @@ from app.models.entities import (
 from app.services.agents import agent_releases
 from app.services.conversations import conversation_history
 from app.services.governance import guardrails
-from app.services import semantic_cache
+from app.services.agents import semantic_cache
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.conversations.context import (
     _PER_MESSAGE_OVERHEAD,

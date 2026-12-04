@@ -26,7 +26,7 @@
   同一批 `tool_calls` 全部补齐结果，流程恢复只需要知道哪个节点已完成。
 - **没有定义表。** `WorkflowExecution` 最初只是执行记录，`payload` / `output` 是无
   schema 的 JSON，装不下「节点图 + 变量引用 + 边条件」。
-- **编排能力是散的。** cron 只做单 Agent 定时（`backend/app/services/cron_scheduler.py`），
+- **编排能力是散的。** cron 只做单 Agent 定时（`backend/app/services/scheduling/scheduler.py`），
   subagents 只做一次派生，teams 只做 coordinator→member 派发。三者都不会把节点
   聚合进同一个 DAG，也没有共同的进度视图。
 

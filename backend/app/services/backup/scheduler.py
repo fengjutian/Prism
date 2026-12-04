@@ -1,6 +1,6 @@
 """自动备份调度（系统级循环）。
 
-**为什么不塞进租户级 cron 表。** `services/cron_scheduler.py` 跑的是
+**为什么不塞进租户级 cron 表。** `services/scheduling/scheduler.py` 跑的是
 「租户自己排的 Agent 提示词」，每条任务都带 agent_id / conversation_id。
 系统级备份不是这种任务：它没有 Agent、没有提示词，跑的是平台自己的导出流程。
 硬塞进去要么造一条假 Agent，要么给 `CronJob` 加一堆可空字段——都会污染既有模型。
@@ -35,7 +35,7 @@ from app.models.entities import BackupRun, Tenant, now_utc
 from app.services.audit.service import AuditService
 from app.services.backup.service import export_tenant
 from app.services.backup.store import as_utc, backup_key, prune_backups, write_backup
-from app.services.cron import CronError, next_run_expression
+from app.services.scheduling.cron import CronError, next_run_expression
 from app.services.storage import StorageBackend, get_storage_backend
 from app.services.identity.tenants import STATUS_ACTIVE
 
@@ -225,7 +225,7 @@ async def run_due_backups(*, now: datetime | None = None) -> list[str]:
 async def scheduler_loop() -> None:
     """后台轮询。由 lifespan 启动，退出时取消。
 
-    形态照 `services/cron_scheduler.py` 的 `scheduler_loop`：一轮失败不影响下一轮，
+    形态照 `services/scheduling/scheduler.py` 的 `scheduler_loop`：一轮失败不影响下一轮，
     取消（进程退出）立刻抛出。
     """
     logger.info(

@@ -27,7 +27,7 @@ from app.db.session import SessionLocal
 from app.models.entities import ToolArtifact
 from app.schemas.dto import MessageAttachment, MessageCreate
 from app.services.agents.agent_runtime import AgentRuntime
-from app.services.binary_guard import (
+from app.services.storage.binary_guard import (
     assert_text_readable,
     describe_binary,
     detect_binary,

@@ -41,28 +41,22 @@ import contextlib
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
 from typing import Any
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.api.v1.integrations.ws_observability import _log_connection, _ws_context
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
 from app.core.security import READ, WRITE_AGENTS
-from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Run
 from app.schemas.dto import MessageCreate
 from app.services.conversations.chat_attachments import prepare_message_content
-from app.services.model_providers.model_connection import require_vision_model
-from app.services.rate_limit import enforce_run_quota
 from app.services.execution.run_stream import new_run_id, replay_run_events, start_run_stream
 from app.services.identity.ws_auth import (
-    WS_CLOSE_FORBIDDEN,
     WS_CLOSE_NOT_FOUND,
     WS_CLOSE_POLICY,
     authenticate_ws,
@@ -70,6 +64,8 @@ from app.services.identity.ws_auth import (
     origin_allowed,
     require_ws_permission,
 )
+from app.services.model_providers.model_connection import require_vision_model
+from app.services.governance.rate_limit import enforce_run_quota
 
 logger = logging.getLogger(__name__)
 
@@ -81,44 +77,6 @@ _REASON_BAD_ORIGIN = "origin not allowed"
 _REASON_UNAUTHORIZED = "unauthorized"
 _REASON_FORBIDDEN = "forbidden"
 _REASON_NOT_FOUND = "not found"
-
-
-@contextlib.asynccontextmanager
-async def _ws_context() -> AsyncIterator[str]:
-    """WS 连接自己的请求上下文。
-
-    中间件只处理 http scope，WS 的 request_id 与租户必须自己起、自己收。
-    **租户 contextvar 必须成对 reset**：不 reset 会把这条连接的租户
-    带给后面的连接，ORM 租户过滤就会串租户。
-    """
-    request_id = f"req_{uuid4().hex}"
-    request_token = request_id_var.set(request_id)
-    run_token = run_id_var.set(None)
-    principal_token = principal_key_id_var.set(None)
-    # 每个连接从默认租户开始：即使上一条连接残留了上下文，也不会串租户。
-    tenant_token = set_tenant(None)
-    try:
-        yield request_id
-    finally:
-        principal_key_id_var.reset(principal_token)
-        run_id_var.reset(run_token)
-        reset_tenant(tenant_token)
-        request_id_var.reset(request_token)
-
-
-def _log_connection(path: str, status: str, started: float) -> None:
-    """WS 的访问日志（中间件不覆盖 WS，只能自己写）。"""
-    logger.info(
-        "ws connection",
-        extra={
-            "fields": {
-                "method": "WEBSOCKET",
-                "path": path,
-                "status": status,
-                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
-            }
-        },
-    )
 
 
 class _FrameWriter:

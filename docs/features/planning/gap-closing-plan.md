@@ -767,7 +767,7 @@
   实现 `local.py` 与 **`webdav.py`**（远端已有！）。
   → **远端镜像可以直接复用 StorageBackend**，不必新写远端客户端。
 - 调度：`services/ccron.py` 只有表达式解析（`parse_schedule:96`、`next_run:136`、`next_run_expression:158`）；
-  `services/cron_scheduler.py`：`run_job(job_id, *, tenant_id)`（`:31`）、
+  `services/scheduling/scheduler.py`：`run_job(job_id, *, tenant_id)`（`:31`）、
   `run_due_jobs(*, now, limit)`（`:87`）、`scheduler_loop()`（`:122`）。
   开关 `core/config.py:354-357`（`cron_enabled`、`cron_tick_seconds` 30s、`cron_max_due_per_tick` 20）。
 - ⚠️ **cron 是租户级的**（`run_due_jobs` 按 tenant_id 取）→ 自动备份调度要复用它，

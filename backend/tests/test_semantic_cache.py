@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Agent
-from app.services import semantic_cache
+from app.services.agents import semantic_cache
 
 
 def _enable(monkeypatch):
