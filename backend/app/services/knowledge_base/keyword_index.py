@@ -6,6 +6,7 @@ from itertools import batched
 from sqlalchemy import Select, delete, func, insert, select
 from sqlalchemy.orm import Session
 
+from app.core.tenancy import current_tenant
 from app.models.entities import KnowledgeChunk, KnowledgeChunkTerm
 from app.services.knowledge_base.hybrid import indexed_terms
 
@@ -21,15 +22,22 @@ def index_chunk_terms(db: Session, chunks: Sequence[KnowledgeChunk]) -> None:
 
 
 def delete_document_terms(db: Session, document_id: str) -> None:
-    chunk_ids = select(KnowledgeChunk.id).where(KnowledgeChunk.document_id == document_id)
+    tenant_id = current_tenant()
+    chunk_ids = select(KnowledgeChunk.id).where(
+        KnowledgeChunk.document_id == document_id, KnowledgeChunk.tenant_id == tenant_id
+    )
     db.execute(
-        delete(KnowledgeChunkTerm).where(KnowledgeChunkTerm.chunk_id.in_(chunk_ids))
+        delete(KnowledgeChunkTerm).where(
+            KnowledgeChunkTerm.tenant_id == tenant_id, KnowledgeChunkTerm.chunk_id.in_(chunk_ids)
+        )
         .execution_options(synchronize_session=False)
     )
 
 
 def delete_chunk_terms(db: Session, chunk_id: str) -> None:
-    db.execute(delete(KnowledgeChunkTerm).where(KnowledgeChunkTerm.chunk_id == chunk_id))
+    db.execute(delete(KnowledgeChunkTerm).where(
+        KnowledgeChunkTerm.tenant_id == current_tenant(), KnowledgeChunkTerm.chunk_id == chunk_id
+    ))
 
 
 def keyword_candidates(
@@ -41,7 +49,11 @@ def keyword_candidates(
     matching_ids = db.scalars(
         statement.with_only_columns(KnowledgeChunk.id)
         .join(postings, postings.chunk_id == KnowledgeChunk.id)
-        .where(postings.knowledge_base_id == base_id, postings.term.in_(terms))
+        .where(
+            postings.tenant_id == current_tenant(),
+            postings.knowledge_base_id == base_id,
+            postings.term.in_(terms),
+        )
         .group_by(KnowledgeChunk.id)
         .order_by(func.count().desc(), KnowledgeChunk.id)
         .limit(limit)

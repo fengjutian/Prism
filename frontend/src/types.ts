@@ -409,6 +409,7 @@ export interface KnowledgeChunk extends KnowledgePassage {
 export interface KnowledgeSearchDiagnostics {
  mode:"lexical"|"vector"|"hybrid";
  scanned_chunks:number; scan_truncated:boolean; candidates:number;
+ indexed_candidates?:number;
  scan_ms:number; embedding_ms:number; ranking_ms:number;
  rerank_ms?:number; rerank_status?:"disabled"|"skipped"|"applied"|"fallback";
  keyword_candidates?:number; semantic_candidates?:number;

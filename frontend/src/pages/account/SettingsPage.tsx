@@ -4,7 +4,7 @@ import type {ReactNode} from "react";
 import {useSearchParams} from "react-router-dom";
 import {FolderOpen,Info,Keyboard,Monitor,PanelLeft,RefreshCw,Server,ShieldCheck,Sparkles} from "lucide-react";
 import {Alert, Button, Switch, Typography} from "../../shared/ui/kit";
-import {PreferenceControls} from "../../preferences/PreferenceControls";
+import {AppearancePreferences} from "../../preferences/AppearancePreferences";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
@@ -110,7 +110,7 @@ export function SettingsPage() {
         <p>{t("偏好会保存到服务端，换设备登录也会跟着走。")}</p>
       </div>
     </div>
-    <div className="settings-preferences"><PreferenceControls/></div>
+    <AppearancePreferences/>
     <Alert type={synced?"success":"info"} showIcon
       message={synced?t("已同步到服务端"):t("当前只保存在这台设备的浏览器里")}/>
   </>;

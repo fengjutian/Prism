@@ -156,9 +156,14 @@ def test_sqlite_upgrade_preserves_existing_knowledge_index(tmp_path):
         jobs = connection.execute(
             "SELECT id FROM index_jobs WHERE document_id = 'doc1'"
         ).fetchall()
+        postings = connection.execute(
+            "SELECT term, knowledge_base_id, tenant_id FROM knowledge_chunk_terms "
+            "WHERE chunk_id = 'chunk1' ORDER BY term"
+        ).fetchall()
         violations = connection.execute("PRAGMA foreign_key_check").fetchall()
 
     assert document == ("old text", 1, "tenant-a", "ready", "")
     assert chunk == ("doc1", "old text", "[1.0]", "tenant-a")
     assert jobs == []
+    assert postings == [("old", "kb1", "tenant-a"), ("text", "kb1", "tenant-a")]
     assert violations == []

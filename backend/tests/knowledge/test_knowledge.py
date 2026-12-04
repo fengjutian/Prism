@@ -106,6 +106,44 @@ def test_search_returns_relevant_chunk_first(client):
     assert "预算" in body["hits"][0]["text"]
 
 
+def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, monkeypatch):
+    from app.core.config import settings
+    from app.db.session import SessionLocal
+    from app.models.entities import KnowledgeChunkTerm
+
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    docs = [
+        (_add_doc(client, base["id"], content=content), content)
+        for content in ("接入手册", "部署说明")
+    ]
+    target, keyword = max(docs, key=lambda item: item[0]["id"])
+    path = f"{root}/documents/{target['id']}"
+    chunk_id = client.get(path + "/chunks").json()["items"][0]["id"]
+    monkeypatch.setattr(settings, "knowledge_max_scan_chunks", 1)
+
+    def search(query, **extra):
+        response = client.post(root + "/search", json={"query": query, "include_diagnostics": True, **extra})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    result = search(keyword)
+    assert result["diagnostics"]["scan_truncated"] is True
+    assert result["diagnostics"]["scanned_chunks"] == 1
+    assert result["diagnostics"]["indexed_candidates"] == 1
+    assert result["hits"][0]["document_id"] == target["id"]
+    assert search(keyword, filters={"category": "excluded"})["hits"] == []
+
+    corrected = client.patch(f"{path}/chunks/{chunk_id}", json={"text": "联络电话"})
+    assert corrected.status_code == 200, corrected.text
+    new_id = corrected.json()["id"]
+    assert search(keyword)["hits"] == []
+    assert search("联络")["hits"][0]["document_id"] == target["id"]
+    assert client.delete(path).status_code == 204
+    with SessionLocal() as db:
+        assert db.query(KnowledgeChunkTerm).filter(KnowledgeChunkTerm.chunk_id.in_([chunk_id, new_id])).count() == 0
+
+
 def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client, monkeypatch):
     from app.core.config import settings
 

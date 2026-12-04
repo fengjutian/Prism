@@ -1012,6 +1012,7 @@ class KnowledgeSearchHitDiagnostics(BaseModel):
 class KnowledgeSearchDiagnostics(BaseModel):
     mode: Literal["lexical", "vector", "hybrid"]
     scanned_chunks: int
+    indexed_candidates: int = 0
     scan_truncated: bool
     scan_ms: float
     embedding_ms: float = 0
