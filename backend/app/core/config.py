@@ -370,6 +370,7 @@ class Settings(BaseSettings):
     knowledge_index_max_jobs_per_tick: int = 5
     # 原件暂存目录；留空则挂在 artifact 目录下
     knowledge_index_staging_dir: str = ""
+    knowledge_retain_originals: bool = False
     # OCR 引擎：auto（默认，优先用本地引擎）/ local / pytesseract / disabled。
     # 选了 local 但没装依赖时，扫描件会带着「怎么装」的提示失败，而不是静默跳过。
     knowledge_ocr_provider: str = "auto"

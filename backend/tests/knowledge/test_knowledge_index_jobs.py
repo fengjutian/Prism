@@ -378,6 +378,35 @@ def test_replacement_keeps_published_chunks_until_success_and_retries_same_file(
     assert client.get(old_source, params={"chunk_id": chunk_id}).status_code == 404
 
 
+def test_retained_original_tracks_successful_document_version(client, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_retain_originals", True)
+    base = _create_base(client)
+    old = b"Original warranty text."
+    doc = _upload(client, base["id"], "original.txt", old).json()
+    path = f"/api/v1/knowledge-bases/{base['id']}/documents/{doc['id']}"
+    original_url = path + "/original"
+    assert client.get(original_url).status_code == 404
+    _drain()
+    assert client.get(original_url).content == old
+
+    assert client.post(path + "/replace", files={"file": ("bad.xlsx", b"invalid")}).status_code == 202
+    _drain()
+    assert client.get(original_url).content == old
+
+    new = b"Updated warranty text."
+    assert client.post(path + "/replace", files={"file": ("updated.txt", new)}).status_code == 202
+    _drain()
+    assert client.get(original_url).content == new
+    assert client.post(path + "/reindex").status_code == 202
+    _drain()
+    response = client.get(original_url)
+    assert response.content == new
+    assert "updated.txt" in response.headers["content-disposition"]
+
+    assert client.delete(path).status_code == 204
+    assert client.get(original_url).status_code == 404
+
+
 def test_reindex_does_not_duplicate_chunks(client):
     """重新索引必须先删旧块——否则同一句话会被召回两次。"""
     base = _create_base(client)

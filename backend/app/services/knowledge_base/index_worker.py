@@ -142,7 +142,19 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 job.error = ""
                 job.chunk_count = chunk_count
                 job.finished_at = now_utc()
-                job.source_path = ""
+                retain_source = bool(source_path and settings.knowledge_retain_originals)
+                if source_path:
+                    db.execute(
+                        update(IndexJob)
+                        .where(
+                            IndexJob.document_id == document_id,
+                            IndexJob.id != job_id,
+                            IndexJob.status == JOB_SUCCEEDED,
+                        )
+                        .values(source_path="")
+                    )
+                if not retain_source:
+                    job.source_path = ""
                 db.commit()
             except TimeoutError:
                 db.rollback()
@@ -169,7 +181,8 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 return {"status": "failed", "error": str(exc)[:_MAX_ERROR_LENGTH]}
 
         # 成功了才删原件——失败时留着，好让重试能接着用。
-        discard_source(source_path)
+        if not retain_source:
+            discard_source(source_path)
         return {"status": "succeeded", "chunks": chunk_count}
     finally:
         reset_tenant(token)

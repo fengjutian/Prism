@@ -287,6 +287,6 @@ def requeue_document(db: Session, document: KnowledgeDocument) -> IndexJob:
     return enqueue_index_job(
         db,
         document=document,
-        filename=document.name,
+        filename=job.filename if job is not None and source_path else document.name,
         source_path=source_path,
     )

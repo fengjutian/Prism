@@ -92,7 +92,7 @@ backend/app/services/knowledge_base/index_jobs.py:107  resolve_source  取回（
 backend/app/services/knowledge_base/index_jobs.py:118  discard_source  删
 ```
 
-- **成功后立刻删**：库里只留文本；
+- **默认成功后清理**。设置 `KNOWLEDGE_RETAIN_ORIGINALS=true` 后保留成功索引的上传原件，可通过 `GET /api/v1/knowledge-bases/{base_id}/documents/{document_id}/original` 下载，权限与读取文档一致。重建时可重新解析原件，替换成功后原件与索引一起切换；
 - **失败后保留**：用户可能装好 OCR 引擎后重试同一份文件，不该让他重新上传；
 - **没人引用的残骸定期清掉**（`index_jobs.py:136` `cleanup_orphan_sources`）：
   进程被杀掉会留下孤儿原件，但**还在队列里等重试的任务，它的原件必须留着**。
@@ -159,7 +159,7 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 - **文件损坏只能在后台才发现**：请求当场只能判断大小和扩展名。
 - **失败信息留在库里，但重试成功后 `error` 会清空**（`attempts` 保留失败次数）。
 - **worker 是单进程的**：多实例部署需要外部分布式锁，这里没有。
-- **原件暂存不做加密、不做病毒扫描**：它只活到索引完成。
+- **原件目录沿用现有暂存路径**。启用保留时，请在部署中持久挂载该目录。删除文档或成功替换后，失去引用的旧文件由定期清理移除。
 - **不保证幂等的跨实例执行**：同一个任务被两个实例同时处理会写两次块
   （`replace_document_chunks` 保证块不重复，但任务状态可能竞争）。
 
@@ -171,6 +171,7 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 | `KNOWLEDGE_INDEX_TICK_SECONDS` | `2.0` | 轮询间隔（秒） |
 | `KNOWLEDGE_INDEX_MAX_JOBS_PER_TICK` | `5` | 单轮最多处理多少任务 |
 | `KNOWLEDGE_INDEX_STAGING_DIR` | 空（挂在 artifact 目录下） | 原件暂存目录 |
+| `KNOWLEDGE_RETAIN_ORIGINALS` | `false` | 保留成功索引的上传原件 |
 | `KNOWLEDGE_OCR_PROVIDER` | `disabled` | `disabled` / `pytesseract` |
 | `KNOWLEDGE_OCR_LANGUAGES` | `chi_sim+eng` | tesseract 识别语言 |
 

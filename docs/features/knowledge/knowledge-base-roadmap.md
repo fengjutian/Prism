@@ -36,6 +36,15 @@
 
 参考 [RAGFlow](https://ragflow.io/docs)、[Kotaemon](https://github.com/Cinnamon/kotaemon) 和 [Open WebUI Knowledge](https://docs.openwebui.com/features/workspace/knowledge/)。
 
+## Octop 对标需求与开发顺序
+
+1. **原件保留、预览和重解析**。先交付可选的原件保留、按权限下载及从原件重建索引，再把原件预览接到引用详情。验收覆盖旧文档无原件、替换失败继续读取旧原件、替换成功后切到新原件，以及删除后不可访问。参考 [Octop 文件服务](D:/github/HomeMind/src/octop/infra/knowledge/files.py)。
+2. **远程 Embedding**。沿用 P0 的模型切换和重建索引要求，补齐供应商就绪检查、分批请求和失败提示。参考 [Octop Embedding](D:/github/HomeMind/src/octop/infra/knowledge/embed.py)。
+3. **默认挂库与回合目录**。合并默认库和显式选择，去重并重新校验权限。工具说明只包含该回合获准访问的库名与描述。验收覆盖禁用默认库、重复挂载与权限撤销。参考 [Octop 默认库合并](D:/github/HomeMind/src/octop/infra/knowledge/default_open.py) 和 [工具提示](D:/github/HomeMind/src/octop/infra/knowledge/hint.py)。
+4. **库内目录与文档维护**。保留导入目录层级，支持建文件夹、文档重命名及文本文档创建和编辑。验收覆盖重名、非法路径、移动后引用稳定、编辑后索引刷新。参考 [Octop 文档服务](D:/github/HomeMind/src/octop/infra/knowledge/service.py)。
+
+Office 兼容补项包括旧版 `.xls` 和 DOCX 嵌入式 `altChunk`。验收覆盖工作表顺序、嵌入内容顺序、损坏文件和解压限制。参考 [Octop 解析器](D:/github/HomeMind/src/octop/infra/knowledge/parse.py)。
+
 ## 后续评估 · GraphRAG
 
 积累需要跨文档关联实体或做全局归纳的真实问题后，用独立实验比较基础混合检索与 GraphRAG 的答题质量、引用可追溯性、索引成本与查询延迟，再决定是否纳入交付计划。[Microsoft GraphRAG](https://github.com/microsoft/graphrag)

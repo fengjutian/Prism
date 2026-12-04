@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -11,7 +12,7 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import KnowledgeBase, KnowledgeChunk, KnowledgeDocument
+from app.models.entities import IndexJob, KnowledgeBase, KnowledgeChunk, KnowledgeDocument
 from app.schemas.dto import (
     ErrorEnvelope,
     KnowledgeBaseCreate,
@@ -25,6 +26,7 @@ from app.schemas.dto import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
+from app.services.knowledge_base.index_jobs import JOB_SUCCEEDED, resolve_source
 from app.services.knowledge_base.knowledge import (
     add_document,
     delete_document,
@@ -303,6 +305,37 @@ def get_document(
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
     return document
+
+
+@router.get("/knowledge-bases/{base_id}/documents/{document_id}/original", responses=_ERRORS)
+def download_original(
+    base_id: str,
+    document_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    document = get_document(base_id, document_id, principal, db)
+    job = db.scalars(
+        select(IndexJob).where(
+            IndexJob.knowledge_base_id == base_id,
+            IndexJob.document_id == document.id,
+            IndexJob.status == JOB_SUCCEEDED,
+            IndexJob.source_path != "",
+        ).order_by(IndexJob.finished_at.desc()).limit(1)
+    ).first()
+    if job is not None:
+        try:
+            path = resolve_source(job.source_path)
+        except ValueError:
+            path = None
+        if path is not None and path.is_file():
+            return FileResponse(
+                path,
+                filename=job.filename,
+                media_type="application/octet-stream",
+                headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+            )
+    raise AppError(ErrorCode.NOT_FOUND, "Knowledge document original not available", status_code=404)
 
 
 @router.get(
