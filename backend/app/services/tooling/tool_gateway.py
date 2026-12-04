@@ -43,6 +43,7 @@ from app.services.governance.secrets import resolve_arguments as resolve_secret_
 from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.integrations.plugin_config import resolve_config as resolve_plugin_config
+from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
@@ -292,6 +293,18 @@ class ToolGateway:
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 
+        # ---- 第 4.55 步：before_tool 钩子 ----
+        # 放在 secret 解析**之前**：钩子是第三方代码，不该看到明文 secret。
+        # 钩子可以拒绝（变成 policy_denied）或改写参数；改写后要重新过一遍
+        # Schema——否则「钩子」就成了绕过参数校验的后门。
+        try:
+            arguments = await apply_before_tool(
+                self._db, agent_id=agent_id, tool_name=tool_name, arguments=arguments
+            )
+            registry.validate_arguments(tool, arguments)
+        except AppError as exc:
+            return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
+
         # ---- 第 4.6 步：解析 secret 占位符 ----
         # 放在审批之后、执行之前：
         # - 审批人看到的是「用到哪个 secret」而不是明文；
@@ -463,6 +476,16 @@ class ToolGateway:
                 error_code=exc.code,
                 error_message=exc.message,
             )
+
+        # ---- 第 6 步：after_tool 钩子 ----
+        # 失败一律放行（见 plugin_hooks 的模块说明）：工具已经成功了，
+        # 不能让「后处理挂了」把它变成失败。
+        try:
+            result = await apply_after_tool(
+                self._db, agent_id=agent_id, tool_name=tool_name, result=result
+            )
+        except Exception:  # noqa: BLE001 - 钩子是附加检查，不能拖垮工具结果
+            logger.warning("after_tool hook failed, ignored", exc_info=True)
 
         invocation.status = STATUS_SUCCEEDED
         invocation.result = result

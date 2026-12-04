@@ -52,9 +52,12 @@ DEFAULT_TIMEOUT_SECONDS = 10.0
 MAX_ERROR_CHARS = 400
 
 # 扩展点种类。`tool` 注册工具；`skill` 把插件里的 SKILL.md 导进技能库；
-# `hook` 声明自己在运行时事件上被调用（协议见 docs/features/tools/plugin-hooks.md）。
+# `hook` 在运行时事件上被调用（协议见 docs/features/tools/plugin-hooks.md）。
 PLUGIN_KINDS = ("tool", "skill", "hook")
 DEFAULT_KIND = "tool"
+
+# kind=hook 能订阅的事件。清单里用 `hooks` 声明，缺省两个都要。
+HOOK_EVENTS = ("before_tool", "after_tool")
 
 # 版本号：只接受 X.Y.Z。不引 semver 库——比较三元组就是全部需求，
 # 而「宽松接受 1.2」会带来「1.2 vs 1.2.0 相等吗」这种没有答案的问题。
@@ -157,6 +160,8 @@ class PluginSpec:
     entry: str = ""
     # kind=skill 时，插件 skills/ 目录下的技能名（每个子目录一份 SKILL.md）
     skill_names: tuple[str, ...] = field(default_factory=tuple)
+    # kind=hook 时订阅的事件
+    hook_events: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
         """给前端看的描述。不含命令行——那是运维配置，不必暴露给界面。"""
@@ -179,6 +184,7 @@ class PluginSpec:
             "requires_approval": self.requires_approval,
             "config_fields": [item.to_dict() for item in self.config_fields],
             "skills": list(self.skill_names),
+            "hooks": list(self.hook_events),
             "ui": ui,
         }
 
@@ -344,6 +350,28 @@ def _read_skill_names(directory: Path, kind: str) -> tuple[str, ...]:
     return tuple(names)
 
 
+def _read_hook_events(data: dict[str, Any], kind: str) -> tuple[str, ...]:
+    """读 ``hooks`` 数组；只有 kind=hook 才有意义。缺省订阅全部事件。"""
+    if kind != "hook":
+        return ()
+    raw = data.get("hooks")
+    if raw is None:
+        return HOOK_EVENTS
+    if not isinstance(raw, list) or not raw:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 hooks 必须是非空数组")
+    events: list[str] = []
+    for item in raw:
+        name = str(item or "").strip()
+        if name not in HOOK_EVENTS:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件清单的 hooks 只能是 {'/'.join(HOOK_EVENTS)}：{name!r}",
+            )
+        if name not in events:
+            events.append(name)
+    return tuple(events)
+
+
 def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
     """把清单原始数据校验成 PluginSpec，不合法就抛 AppError。"""
     if "env" in data:
@@ -469,6 +497,7 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
         ui_entry=ui_entry,
         entry=entry,
         skill_names=_read_skill_names(directory, kind),
+        hook_events=_read_hook_events(data, kind),
     )
 
 
@@ -654,6 +683,11 @@ def _envelope(
     if agent_id:
         payload["agent_id"] = agent_id
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
+def plugin_process_env() -> dict[str, str]:
+    """插件子进程的环境变量。钩子运行时复用同一套白名单，别另开一条路。"""
+    return _plugin_env()
 
 
 async def _kill(process: asyncio.subprocess.Process) -> None:

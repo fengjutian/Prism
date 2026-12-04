@@ -81,6 +81,7 @@ from app.api.v1.tools.mcp_market_upload import router as mcp_market_upload_route
 from app.api.v1.tools.mcp_market_upload import unavailable_router as mcp_market_upload_unavailable
 from app.api.v1.tools.mcp_servers import router as mcp_router
 from app.api.v1.tools.plugin_config import router as plugin_config_router
+from app.api.v1.tools.plugin_hooks import router as plugin_hooks_router
 from app.api.v1.tools.plugin_market import router as plugin_market_router
 from app.api.v1.tools.plugin_market_upload import router as plugin_market_upload_router
 from app.api.v1.tools.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
@@ -104,6 +105,7 @@ def register_routers(app: FastAPI) -> None:
     # /mcp/servers/{server_name}/sync。
     app.include_router(plugin_market_router)
     app.include_router(plugin_config_router)
+    app.include_router(plugin_hooks_router)
     app.include_router(plugin_ui_router)
     app.include_router(mcp_router)
 

@@ -1159,6 +1159,33 @@ class AgentToolConfig(TenantScoped):
     )
 
 
+class PluginHookBinding(TenantScoped):
+    """一个租户对某个钩子插件的启用记录。
+
+    钩子是**宿主级代码**（装插件是平台超管），但「让它在我的租户里干预工具调用」
+    是租户自己的决定——所以启用状态按租户存，没有记录就是不启用。
+
+    `events` 是这个租户订阅的事件子集（``before_tool`` / ``after_tool``），
+    与插件清单的交集才生效：插件能做哪些事件由清单声明，租户只决定要不要。
+    """
+
+    __tablename__ = "plugin_hook_bindings"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "plugin_name", name="uq_plugin_hook_bindings_scope"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    plugin_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    events: Mapped[list] = mapped_column(JSON, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
 class PolicyRule(TenantScoped):
     """服务端策略规则。
 

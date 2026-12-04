@@ -855,6 +855,27 @@ class PluginSkillImportRead(BaseModel):
     imported: list[str] = Field(default_factory=list)
 
 
+class PluginHookBindingRead(BaseModel):
+    """本租户对某个钩子插件的启用记录。"""
+
+    plugin_name: str
+    events: list[str] = Field(default_factory=list)
+    enabled: bool = True
+
+
+class PluginHookListRead(BaseModel):
+    """钩子视图：已启用的 + 宿主上可用的。"""
+
+    bindings: list[PluginHookBindingRead] = Field(default_factory=list)
+    available: list[str] = Field(default_factory=list)
+
+
+class PluginHookBind(BaseModel):
+    """启用钩子时订阅的事件；为空表示按插件清单的声明全订。"""
+
+    events: list[str] | None = None
+
+
 class PolicyRuleCreate(BaseModel):
     # 为空表示全局规则
     agent_id: str | None = None
