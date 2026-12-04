@@ -1,6 +1,6 @@
 import {useId} from "react";
-import {Tabs} from "@base-ui/react/tabs";
 import {Check} from "lucide-react";
+import {Tabs} from "../shared/ui/kit";
 import {usePreferences} from "./Preferences";
 
 function PreferenceCards<Value extends string>({label,value,options,onChange}:{
@@ -41,12 +41,7 @@ export function AppearancePreferences() {
         {value:"noto-sans-sc",label:t("思源黑体")},
       ]}/>},
   ];
-  return <Tabs.Root defaultValue="language" className="settings-preferences">
-    <Tabs.List className="appearance-tabs" aria-label={t("外观与语言")}>
-      {sections.map(({key,label})=><Tabs.Tab key={key} value={key}>{label}</Tabs.Tab>)}
-    </Tabs.List>
-    {sections.map(({key,content})=><Tabs.Panel key={key} value={key} keepMounted>
-      {content}
-    </Tabs.Panel>)}
-  </Tabs.Root>;
+  return <Tabs className="settings-preferences" items={sections.map(({key,label,content})=>({
+    key:`appearance-${key}`,label,children:content,
+  }))}/>;
 }
