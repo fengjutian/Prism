@@ -745,6 +745,12 @@ export const api={
  },
  knowledgeFolders:(baseId:string,folder:string)=>request<import("./types").KnowledgeFolder[]>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/folders?folder=${encodeURIComponent(folder)}`),
+ createKnowledgeFolder:(baseId:string,folderPath:string)=>request<import("./types").KnowledgeFolder>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/folders`,
+  {method:"POST",body:JSON.stringify({folder_path:folderPath})}),
+ moveKnowledgeDocument:(baseId:string,id:string,folderPath:string)=>request<KnowledgeDocument>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/folder`,
+  {method:"PATCH",body:JSON.stringify({folder_path:folderPath})}),
  renameKnowledgeDocument:(baseId:string,id:string,name:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/name`,
   {method:"PATCH",body:JSON.stringify({name})}),

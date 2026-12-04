@@ -39,6 +39,7 @@ from app.services.knowledge_base.knowledge import (
     correct_document_chunk,
     delete_document,
     list_visible_bases,
+    lock_knowledge_base,
 )
 
 _ORIGINAL_PREVIEW_TYPES = {
@@ -214,6 +215,7 @@ def delete_knowledge_base(
     abac.enforce(
         db, principal, action="write", resource_type="knowledge_base", resource=base
     )
+    lock_knowledge_base(db, base.id)
     AuditService(db).record(
         action="knowledge.delete",
         actor=principal_actor(principal),
@@ -358,6 +360,7 @@ def create_folder(
     path = validate_folder_path(payload.folder_path)
     if not path:
         raise AppError(ErrorCode.VALIDATION_ERROR, "请填写新的文件夹路径", status_code=422)
+    lock_knowledge_base(db, base.id)
     if ensure_knowledge_folder(db, base.id, path):
         AuditService(db).record(
             action="knowledge.folder.create", actor=principal_actor(principal),
@@ -382,10 +385,11 @@ def move_document(
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    path = validate_folder_path(payload.folder_path)
+    lock_knowledge_base(db, base.id)
     document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
     if document.knowledge_base_id != base.id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
-    path = validate_folder_path(payload.folder_path)
     if document.folder_path != path:
         previous = document.folder_path
         ensure_knowledge_folder(db, base.id, previous)

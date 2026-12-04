@@ -8,7 +8,7 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {ClipboardPaste, Database, Files, FolderOpen, ListTree, Pencil, Plus, Trash2} from "lucide-react";
+import {ClipboardPaste, Database, Files, FolderInput, FolderOpen, FolderPlus, ListTree, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
@@ -62,6 +62,11 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [documentOffset,setDocumentOffset]=useState(0);
   const [documentTotal,setDocumentTotal]=useState(0);
   const [renameDraft,setRenameDraft]=useState<{document:KnowledgeDocument;name:string}|null>(null);
+  const [folderDraft,setFolderDraft]=useState<
+    {kind:"create";baseId:string;parent:string;path:string}
+    | {kind:"move";document:KnowledgeDocument;path:string}
+    | null
+  >(null);
   const documentRequest=useRef(0);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
   const [diagnostics,setDiagnostics]=useState<KnowledgeSearchDiagnostics>();
@@ -109,7 +114,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     ??chatAgents[0];
   const focusedHere=focused?.base.id===selectedId ? focused : null;
   const currentDocuments=documents.filter(item=>item.knowledge_base_id===selectedId);
-  const allDocuments=focusedHere&&!currentDocuments.some(item=>item.id===focusedHere.document.id)
+  const allDocuments=focusedHere&&(folder===null||folder===(focusedHere.document.folder_path??""))
+    &&!currentDocuments.some(item=>item.id===focusedHere.document.id)
     ? [focusedHere.document,...currentDocuments]
     : currentDocuments;
   const shownDocuments=failedOnly
@@ -155,7 +161,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   useEffect(()=>{
     selection.current=selectedId;
     setQuery(""); setHits([]); setDiagnostics(undefined); setSearched(false); setPassage(null);
-    setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null); setRenameDraft(null);
+    setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null); setRenameDraft(null); setFolderDraft(null);
   },[selectedId]);
   useEffect(()=>{
     documentView.current={folder,documentOffset,failedOnly};
@@ -402,6 +408,27 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
+  async function saveFolderDraft() {
+    if(!folderDraft||busy) return;
+    const path=folderDraft.path.trim();
+    if(folderDraft.kind==="create"&&!path) return;
+    setBusy(true);
+    try {
+      if(folderDraft.kind==="create") {
+        const {baseId,parent}=folderDraft;
+        await api.createKnowledgeFolder(baseId,parent?`${parent}/${path}`:path);
+        await reloadDocuments(baseId);
+      } else {
+        const {document}=folderDraft;
+        const updated=await api.moveKnowledgeDocument(document.knowledge_base_id,document.id,path);
+        setFocused(current=>current?.document.id===updated.id?{...current,document:updated}:current);
+        await reloadDocuments(document.knowledge_base_id);
+      }
+      setFolderDraft(null);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
   async function openPassage(hit:KnowledgeSearchHit) {
     setBusy(true);
     try {
@@ -467,6 +494,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         {canWrite&&<Button type="text" size="small" disabled={busy}
           icon={<Pencil size={14} aria-hidden="true"/>}
           onClick={()=>setRenameDraft({document:item,name:item.name})}>{t("重命名")}</Button>}
+        {canWrite&&<Button type="text" size="small" disabled={busy}
+          icon={<FolderInput size={14} aria-hidden="true"/>}
+          onClick={()=>setFolderDraft({kind:"move",document:item,path:item.folder_path??""})}>{t("移动到目录")}</Button>}
         {(item.index_status==="failed"||item.update_status==="failed")&&<Button type="text" size="small"
           disabled={!canWrite||busy}
           onClick={()=>void reindexDocument(item)}>{t("重试")}</Button>}
@@ -555,6 +585,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 onClick={()=>void reindexBase(selected.id)}>{t("重建整库向量")}</Button>}
               {!!selected.document_counts?.ready&&<Button size="small"
                 onClick={()=>searchSection.current?.scrollIntoView({block:"start"})}>{t("检索测试")}</Button>}
+              {canWrite&&!failedOnly&&<Button size="small" icon={<FolderPlus size={15} aria-hidden="true"/>} disabled={busy}
+                onClick={()=>setFolderDraft({kind:"create",baseId:selected.id,parent:folder??"",path:""})}>
+                {t("新建文件夹")}
+              </Button>}
               {canWrite&&isTauri()&&<Button size="small" icon={<FolderOpen size={15}/>} disabled={busy}
                 onClick={()=>{setBusy(true);void importDirectory(selected.id).catch(onError).finally(()=>setBusy(false));}}>
                 {t("导入文件夹")}
@@ -694,6 +728,23 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
+    <Dialog open={folderDraft!==null} title={t(folderDraft?.kind==="move"?"移动到目录":"新建文件夹")}
+      closeLabel={t("关闭")} closeDisabled={busy}
+      onOpenChange={open=>{if(!open&&!busy) setFolderDraft(null);}}>
+      {folderDraft&&<form className="ui-dialog-form" onSubmit={event=>{event.preventDefault();void saveFolderDraft();}}>
+        {folderDraft.kind==="create"
+          ? <small className="muted">{t("所在目录")} · {folderDraft.parent||t("根目录")}</small>
+          : <small className="muted">{folderDraft.document.name}</small>}
+        <label>{t(folderDraft.kind==="create"?"文件夹名称":"目标目录")}
+          <UiInput value={folderDraft.path} maxLength={1024} disabled={busy}
+            placeholder={folderDraft.kind==="move"?t("留空表示根目录"):undefined}
+            onChange={event=>setFolderDraft({...folderDraft,path:event.target.value})}/>
+        </label>
+        {folderDraft.kind==="move"&&<small className="muted">{t("使用 / 分隔层级，目标目录不存在时会创建。")}</small>}
+        <UiButton type="submit" variant="primary" disabled={busy||(folderDraft.kind==="create"
+          ? !folderDraft.path.trim() : folderDraft.path.trim()===(folderDraft.document.folder_path??""))}>{t("保存")}</UiButton>
+      </form>}
+    </Dialog>
     <Dialog open={renameDraft!==null} title={t("重命名文档")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={open=>{if(!open&&!busy) setRenameDraft(null);}}>
       {renameDraft&&<form className="ui-dialog-form" onSubmit={event=>{event.preventDefault();void renameDocument();}}>

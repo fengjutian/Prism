@@ -13,7 +13,7 @@ def upgrade():
     op.create_table(
         "knowledge_folders",
         sa.Column("id", sa.String(64), primary_key=True),
-        sa.Column("tenant_id", sa.String(64), nullable=False),
+        sa.Column("tenant_id", sa.String(36), nullable=False),
         sa.Column("knowledge_base_id", sa.String(36), sa.ForeignKey("knowledge_bases.id", ondelete="CASCADE"), nullable=False),
         sa.Column("path", sa.String(1024), nullable=False),
     )

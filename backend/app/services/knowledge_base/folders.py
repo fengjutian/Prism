@@ -3,7 +3,6 @@
 from hashlib import sha256
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
@@ -29,11 +28,6 @@ def ensure_knowledge_folder(db: Session, base_id: str, path: str) -> bool:
     statement = select(KnowledgeFolder.id).where(KnowledgeFolder.id == key)
     if db.scalar(statement) is not None:
         return False
-    try:
-        with db.begin_nested():
-            db.add(KnowledgeFolder(id=key, knowledge_base_id=base_id, path=path))
-    except IntegrityError:
-        if db.scalar(statement) is None:
-            raise
-        return False
+    db.add(KnowledgeFolder(id=key, knowledge_base_id=base_id, path=path))
+    db.flush()
     return True

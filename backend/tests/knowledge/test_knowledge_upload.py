@@ -173,6 +173,23 @@ def test_folder_import_browsing_and_rename_keep_index_and_original(client, monke
     assert original.content == content
     assert "readme.txt" in original.headers["content-disposition"]
 
+    for _ in range(2):
+        created = client.post(root + "/folders", json={"folder_path": "Guides/Empty"})
+        assert created.status_code == 201, created.text
+    assert client.get(root + "/folders", params={"folder": "Guides"}).json() == [
+        {"name": "Empty", "path": "Guides/Empty"}, {"name": "Setup", "path": "Guides/Setup"},
+    ]
+    assert client.get(root + "/documents", params={"folder": "Guides/Empty"}).json()["total"] == 0
+    moved = client.patch(path + "/folder", json={"folder_path": "Guides/Empty"})
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["folder_path"] == "Guides/Empty"
+    assert client.get(root + "/documents", params={"folder": "Guides/Setup"}).json()["total"] == 0
+    assert client.get(path + "/chunks").json()["items"] == chunks
+    assert client.get(path + "/original").content == content
+    assert client.patch(path + "/folder", json={"folder_path": "../outside"}).status_code == 422
+    assert client.patch(path + "/folder", json={"folder_path": ""}).json()["folder_path"] == ""
+    assert len(client.get(root + "/folders", params={"folder": "Guides"}).json()) == 2
+
 
 def test_upload_returns_pending_and_indexes_in_background(client):
     """上传成功 ≠ 可检索。返回时是 pending，worker 跑完才是 ready。"""

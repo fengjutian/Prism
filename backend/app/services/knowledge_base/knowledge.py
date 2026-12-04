@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 KNOWLEDGE_TOOL_NAME = "knowledge_search"
 
 
-def _lock_base_index(db: Session, base_id: str) -> None:
+def lock_knowledge_base(db: Session, base_id: str) -> None:
     # A write lock also serializes index changes on SQLite.
     result = db.execute(
         update(KnowledgeBase).where(KnowledgeBase.id == base_id)
@@ -64,7 +64,7 @@ def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str |
     db.rollback()
     vectors = provider.embed([row.text for row in snapshot])
 
-    _lock_base_index(db, base_id)
+    lock_knowledge_base(db, base_id)
     if base.embedding_model != previous_model or db.execute(statement).all() != snapshot:
         raise AppError(ErrorCode.CONFLICT, "知识库索引已变化，请重新发起整库重建", status_code=409)
     for row, vector in zip(snapshot, vectors, strict=True):
@@ -99,7 +99,7 @@ def correct_document_chunk(
     # Avoid holding a database transaction open during an online embedding request.
     db.rollback()
     (vector,) = provider.embed([text])
-    _lock_base_index(db, base_id)
+    lock_knowledge_base(db, base_id)
     _assert_same_embedding(db, base_id, provider)
     chunk = db.scalar(statement)
     document = db.get(KnowledgeDocument, document_id)
@@ -168,7 +168,7 @@ def replace_document_chunks(
 
     provider = get_embedding_provider()
     vectors = provider.embed([chunk for _, chunk in chunks])
-    _lock_base_index(db, document.knowledge_base_id)
+    lock_knowledge_base(db, document.knowledge_base_id)
     old_count = (
         db.scalar(
             select(func.count())
@@ -430,7 +430,7 @@ def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:
 
 
 def delete_document(db: Session, document: KnowledgeDocument) -> None:
-    _lock_base_index(db, document.knowledge_base_id)
+    lock_knowledge_base(db, document.knowledge_base_id)
     db.query(KnowledgeChunk).filter(
         KnowledgeChunk.document_id == document.id
     ).delete(synchronize_session=False)
