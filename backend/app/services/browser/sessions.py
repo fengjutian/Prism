@@ -27,6 +27,7 @@ Octop 自己也直接读它。那是**私有符号**，1.0.x 改内部结构就�
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from dataclasses import dataclass
@@ -124,9 +125,7 @@ async def _create(profile: str) -> Any:
 async def _alive(session: Any) -> bool:
     """一次便宜的 CDP 往返：能列标签页就说明连接还活着。"""
     try:
-        result = await asyncio.wait_for(
-            session.list_tabs(), timeout=PROBE_TIMEOUT_SECONDS
-        )
+        result = await asyncio.wait_for(session.list_tabs(), timeout=PROBE_TIMEOUT_SECONDS)
     except Exception:  # noqa: BLE001 - 任何异常都按「会话已死」处理
         return False
     return bool(getattr(result, "success", False))
@@ -137,9 +136,7 @@ async def _close(session: Any, profile: str) -> None:
     try:
         await asyncio.wait_for(session.close(kill=True), timeout=CLOSE_TIMEOUT_SECONDS)
     except Exception:  # noqa: BLE001 - 关不掉的会话不能拖垮回收流程
-        logger.warning(
-            "关闭浏览器会话失败", extra={"fields": {"profile": profile}}, exc_info=True
-        )
+        logger.warning("关闭浏览器会话失败", extra={"fields": {"profile": profile}}, exc_info=True)
     finally:
         _LEASES.pop(profile, None)
 
@@ -177,9 +174,7 @@ async def get_session(profile: str) -> Any:
             await _evict_oldest()
 
         session = await _create(profile)
-        _LEASES[profile] = Lease(
-            session=session, profile=profile, last_used=time.monotonic()
-        )
+        _LEASES[profile] = Lease(session=session, profile=profile, last_used=time.monotonic())
         _ensure_reaper()
         return session
 
@@ -230,10 +225,8 @@ async def close_all() -> None:
     global _REAPER
     if _REAPER is not None and not _REAPER.done():
         _REAPER.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError, Exception):
             await _REAPER
-        except (asyncio.CancelledError, Exception):  # noqa: BLE001
-            pass
     _REAPER = None
     async with _lock():
         for profile, lease in list(_LEASES.items()):

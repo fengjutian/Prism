@@ -153,9 +153,7 @@ def ensure_browser_tools(db: Session) -> list[str]:
     try:
         import octop_browser  # noqa: F401, PLC0415
     except ImportError:
-        logger.warning(
-            "BROWSER_ENABLED=true 但 octop-browser 未安装，已跳过浏览器工具注册"
-        )
+        logger.warning("BROWSER_ENABLED=true 但 octop-browser 未安装，已跳过浏览器工具注册")
         return []
 
     created: list[str] = []
@@ -206,6 +204,14 @@ async def run_browser_tool(
             status_code=500,
         )
     _require_dependency()
+    # 执行期再查一次开关：注册过的工具行可能还在库里，光靠「播种时没注册」
+    # 挡不住已经注册过的那一批——关掉开关必须**立即**停用，而不是等重启。
+    if not browser_enabled():
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "浏览器工具未启用（BROWSER_ENABLED=false）",
+            status_code=403,
+        )
 
     profile = profile_name(tenant_id=current_tenant(), agent_id=agent_id)
 
@@ -322,9 +328,7 @@ async def _persist_screenshot(
         return []
     source = Path(raw)
     if not source.is_file():
-        logger.warning(
-            "浏览器截图文件不存在", extra={"fields": {"path": str(source)}}
-        )
+        logger.warning("浏览器截图文件不存在", extra={"fields": {"path": str(source)}})
         return []
 
     entry: dict[str, Any] = {
@@ -356,10 +360,7 @@ async def _persist_screenshot(
             status_code=500,
         ) from exc
 
-    persisted = [
-        {"path": row.path, "size": row.size_bytes, "artifact_id": row.id}
-        for row in rows
-    ]
+    persisted = [{"path": row.path, "size": row.size_bytes, "artifact_id": row.id} for row in rows]
     if persisted:
         # 字节已经进存储后端，临时 PNG 不必留着（profile 目录只该有登录态）。
         try:

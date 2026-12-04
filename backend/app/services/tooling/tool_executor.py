@@ -84,9 +84,9 @@ AsyncBuiltinImplementation = Callable[..., Awaitable[dict[str, Any]]]
 # 为什么不复用上面那份：同步实现会被 `asyncio.to_thread` 丢进线程池，而浏览器
 # 必须留在当前事件循环里——CDP 的 WebSocket 连接绑定在创建它的循环上，
 # 换一个循环复用会直接报 `attached to a different loop`。
-BUILTIN_ASYNC_IMPLEMENTATIONS: dict[str, AsyncBuiltinImplementation] = {
-    name: run_browser_tool for name in BROWSER_TOOL_NAMES
-}
+BUILTIN_ASYNC_IMPLEMENTATIONS: dict[str, AsyncBuiltinImplementation] = dict.fromkeys(
+    BROWSER_TOOL_NAMES, run_browser_tool
+)
 
 
 async def execute_tool(
@@ -305,9 +305,7 @@ async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[
     ) as current:
         try:
             async with pool.session(server_name, server, timeout=timeout) as client:
-                result = await asyncio.wait_for(
-                    client.call_tool(remote_tool, arguments), timeout=timeout
-                )
+                result = await asyncio.wait_for(client.call_tool(remote_tool, arguments), timeout=timeout)
         except TimeoutError as exc:
             # 响应可能还在路上，连接不能复用
             await pool.reset(server_name)
@@ -478,9 +476,5 @@ def _failure_message(run: ExecutorRun) -> str:
     detail = run.stderr.strip()
     if len(detail) > 800:
         detail = "…" + detail[-800:]
-    prefix = (
-        f"命令执行失败（exit code {run.exit_code}）"
-        if run.exit_code is not None
-        else "命令执行失败"
-    )
+    prefix = f"命令执行失败（exit code {run.exit_code}）" if run.exit_code is not None else "命令执行失败"
     return f"{prefix}：{detail}" if detail else prefix

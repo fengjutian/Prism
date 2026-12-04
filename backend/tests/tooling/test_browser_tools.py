@@ -90,10 +90,7 @@ def test_browser_tools_are_not_default_allowed():
 def test_registration_is_off_by_default(client):
     with SessionLocal() as db:
         assert ensure_browser_tools(db) == []
-        assert (
-            db.scalar(select(ToolDefinition).where(ToolDefinition.name == BROWSER_NAVIGATE_TOOL))
-            is None
-        )
+        assert db.scalar(select(ToolDefinition).where(ToolDefinition.name == BROWSER_NAVIGATE_TOOL)) is None
 
 
 def test_registration_when_enabled_is_idempotent(client, monkeypatch):
@@ -106,9 +103,7 @@ def test_registration_when_enabled_is_idempotent(client, monkeypatch):
 
         rows = {
             row.name: row
-            for row in db.scalars(
-                select(ToolDefinition).where(ToolDefinition.name.in_(BROWSER_TOOL_NAMES))
-            )
+            for row in db.scalars(select(ToolDefinition).where(ToolDefinition.name.in_(BROWSER_TOOL_NAMES)))
         }
         assert set(rows) == set(BROWSER_TOOL_NAMES)
         assert all(row.execution_type == "builtin" for row in rows.values())
@@ -160,9 +155,7 @@ def test_allowed_hosts_matches_subdomains_only(monkeypatch):
 
 def test_policy_denies_browser_tool_without_rule(client):
     with SessionLocal() as db:
-        decision = PolicyEngine(db).evaluate_tool(
-            agent_id=None, tool=_tool_def(BROWSER_NAVIGATE_TOOL)
-        )
+        decision = PolicyEngine(db).evaluate_tool(agent_id=None, tool=_tool_def(BROWSER_NAVIGATE_TOOL))
     assert decision.allowed is False
     assert "默认拒绝" in decision.reason
 
@@ -172,15 +165,9 @@ def test_policy_allows_browser_tool_only_with_explicit_rule(client, monkeypatch)
 
     monkeypatch.setattr(settings, "browser_enabled", True)
     with SessionLocal() as db:
-        db.add(
-            PolicyRule(
-                agent_id=None, tool_name=BROWSER_NAVIGATE_TOOL, effect="allow", priority=100
-            )
-        )
+        db.add(PolicyRule(agent_id=None, tool_name=BROWSER_NAVIGATE_TOOL, effect="allow", priority=100))
         db.commit()
-        decision = PolicyEngine(db).evaluate_tool(
-            agent_id=None, tool=_tool_def(BROWSER_NAVIGATE_TOOL)
-        )
+        decision = PolicyEngine(db).evaluate_tool(agent_id=None, tool=_tool_def(BROWSER_NAVIGATE_TOOL))
     assert decision.allowed is True
 
 
@@ -189,28 +176,39 @@ def test_policy_allows_browser_tool_only_with_explicit_rule(client, monkeypatch)
 # ---------------------------------------------------------------------------
 
 
-def test_navigate_rejects_non_http_scheme():
+def test_tools_refuse_to_run_when_disabled(monkeypatch):
+    """开关关掉后，库里残留的工具行也不能执行。"""
+    monkeypatch.setattr(settings, "browser_enabled", False)
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": "https://example.com"}))
+    assert exc.value.status_code == 403
+    assert "BROWSER_ENABLED" in exc.value.message
+
+
+def test_navigate_rejects_non_http_scheme(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
     with pytest.raises(AppError) as exc:
         asyncio.run(run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": "file:///etc/passwd"}))
     assert exc.value.status_code == 422
 
 
-def test_navigate_rejects_missing_url():
+def test_navigate_rejects_missing_url(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
     with pytest.raises(AppError) as exc:
         asyncio.run(run_browser_tool(BROWSER_NAVIGATE_TOOL, {}))
     assert exc.value.status_code == 422
 
 
 def test_navigate_rejects_host_outside_allowlist(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
     monkeypatch.setattr(settings, "browser_allowed_hosts", "example.com")
     with pytest.raises(AppError) as exc:
-        asyncio.run(
-            run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": "https://evil.test/login"})
-        )
+        asyncio.run(run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": "https://evil.test/login"}))
     assert exc.value.status_code == 403
 
 
-def test_dom_tree_rejects_unknown_level():
+def test_dom_tree_rejects_unknown_level(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
     with pytest.raises(AppError) as exc:
         asyncio.run(run_browser_tool(BROWSER_DOM_TOOL, {"level": "everything"}))
     assert exc.value.status_code == 422
@@ -230,9 +228,7 @@ def test_executor_dispatches_async_builtin(monkeypatch):
         return {"echo": arguments.get("text")}
 
     monkeypatch.setitem(tool_executor.BUILTIN_ASYNC_IMPLEMENTATIONS, "test.async", fake)
-    result = asyncio.run(
-        tool_executor.execute_tool(_tool_def("test.async"), {"text": "hi"}, agent_id="agent-1")
-    )
+    result = asyncio.run(tool_executor.execute_tool(_tool_def("test.async"), {"text": "hi"}, agent_id="agent-1"))
 
     assert result == {"echo": "hi"}
     assert seen["tool"] == "test.async"
@@ -364,15 +360,11 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
             )
             assert nav["success"] is True, nav
 
-            dom = await run_browser_tool(
-                BROWSER_DOM_TOOL, {"level": "minimal"}, agent_id="agent-smoke"
-            )
+            dom = await run_browser_tool(BROWSER_DOM_TOOL, {"level": "minimal"}, agent_id="agent-smoke")
             assert dom["success"] is True, dom
             assert "example" in str(dom["content"]).lower()
 
-            shot = await run_browser_tool(
-                BROWSER_SCREENSHOT_TOOL, {}, agent_id="agent-smoke"
-            )
+            shot = await run_browser_tool(BROWSER_SCREENSHOT_TOOL, {}, agent_id="agent-smoke")
             assert shot["success"] is True, shot
             # 没有运行上下文时只回路径，不登记产物（产物需要 invocation / run）
             assert shot["artifacts"][0]["path"].endswith(".png")

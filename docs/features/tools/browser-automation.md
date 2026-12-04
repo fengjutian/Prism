@@ -1,6 +1,7 @@
 # 浏览器自动化：装 octop-browser 这个库，不搬 Octop 的胶水
 
-> 状态：**设计稿**（未开工）
+> 状态：**P0 已实现**（默认关闭：需 `BROWSER_ENABLED=true` + 一条 allow 规则）；
+> P1（交互动作）/ P2（会话管理 API 与前端）/ P3（record-replay、eval_js）待做
 > 对标：[octop-browser](https://github.com/TencentCloud/octop-browser) v1.0.1（TencentCloud，MIT）
 > 同构先例：[git-integration.md](git-integration.md)（默认关闭的 builtin 工具集）、
 > [memory-library.md](../knowledge/memory-library.md)（整包 vendor，**本文件不走这条路**，理由见 §4）
@@ -92,43 +93,54 @@ SSE 投屏、控制权移交绑在一起——那部分**不是可复制的模�
 `mcp_client` 只认文本这条限制吃掉**。C 保留为降级方案：如果只是想先验证「模型会不会用浏览器」，
 把 `python -m octop_browser.mcp_server` 注册成一个 MCP 服务器就能试，一行代码不用写。
 
-## 5. 落点
+## 5. 落点（P0 已全部落地）
 
-| 文件 | 动作 | 规模 |
+| 文件 | 动作 | 状态 |
 |---|---|---|
-| `backend/requirements.txt` | 加 `octop-browser==1.0.1`（固定版本，不写 `>=`） | 1 行 |
-| `backend/app/core/config.py` | 加 `browser_enabled` / `browser_chrome_bin` / `browser_profiles_dir` / `browser_headless` / `browser_idle_timeout_minutes` / `browser_allowed_hosts`，写法照 `git_repository_roots`（`config.py:432`） | ~10 行 |
-| `backend/app/services/browser/`（新增包） | 三个文件：`profiles.py`（profile 名按 `tenant-{tenant_id}-agent-{agent_id}` 派生，目录落 `DATA_DIR/browser/profiles`，不用 `~/.octop-browser`）、`sessions.py`（租约表 + CDP 探活 + 空闲回收 + `asyncio.Lock` 防重复启动）、`tools.py`（`BROWSER_TOOLS` 规格 + `ensure_browser_tools` + async 的 `run_browser_tool`，写法照 `git_tools.py:208`） | ~360 行 |
-| `backend/app/services/tooling/tool_executor.py` | builtin 增加 async 实现分支（见 §6.1） | ~15 行 |
-| `backend/app/services/artifacts/service.py` | 截图登记成 `ToolArtifact` | 复用，不改 |
-| 测试 | `backend/tests/browser/`：策略拦截、profile 隔离、截图落产物、空闲回收（`e2e` 标记，默认跳过） | ~200 行 |
+| `backend/requirements.txt` | 固定 `octop-browser==1.0.1`（不写 `>=`） | ✅ |
+| `backend/app/core/config.py` | `browser_enabled` / `browser_chrome_bin` / `browser_profiles_dir` / `browser_headless` / `browser_idle_timeout_minutes` / `browser_allowed_hosts` / `browser_max_sessions`，写法照 `git_repository_roots`（`config.py:432`） | ✅ |
+| `backend/app/services/browser/profiles.py` | profile 名 `t-<租户>-a-<Agent>` 派生 + 目录（不用 `~/.octop-browser`） | ✅ |
+| `backend/app/services/browser/sessions.py` | 租约表 + CDP 探活 + 后台空闲回收 + 会话上限 | ✅ |
+| `backend/app/services/browser/tools.py` | `BROWSER_TOOLS` 规格 + `ensure_browser_tools` + async `run_browser_tool`，写法照 `git_tools.py:208` | ✅ |
+| `backend/app/services/tooling/tool_executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS` + `_execute_builtin` 的异步分支（见 §6.1） | ✅ |
+| `backend/app/services/skills_catalog/builtin_skills.py` | 播种链里调 `ensure_browser_tools`，与 git 工具同一处 | ✅ |
+| `backend/app/services/artifacts/service.py` | 截图登记成 `ToolArtifact` | 复用，未改 |
+| `backend/tests/tooling/test_browser_tools.py` | 23 个用例：规格/注册/隔离/策略/参数闸/异步分派/回收/上限 | ✅ |
 
 不做新的 `execution_type`。浏览器工具就是 `execution_type="builtin"`——它走的是同一套
 「注册 → schema → 策略 → 审批 → 审计 → 执行」链路，只是实现是 async 的。
 
 ## 6. 四个真正的坑
 
-### 6.1 builtin 目前只支持同步实现，这是硬阻塞
+### 6.1 builtin 原本只支持同步实现（已解决）
 
 `tool_executor.py:55` 把 `BuiltinImplementation` 定义成 `Callable[[dict], dict]`，
 `:143` 用 `asyncio.to_thread(implementation, …)` 跑。而 `browser_tool` / `BrowserSession.*`
 **全是 async**，且必须活在**同一个事件循环**里才有意义（CDP WebSocket 连接不能跨循环复用）。
 
 两种写法：在 `_execute_builtin` 里加一条「先查 async 注册表、命中就 `await`」的分支；
-或者给工具加 `execution_type="browser"` 走全新分支。**选前者**，因为后者要在
+或者给工具加 `execution_type="browser"` 走全新分支。**选了前者**，因为后者要在
 `policy.py` 的 `verified_builtin`（`:66`）、`tool_offload`、审计文案、前端工具页各开一个洞，
 而 async builtin 的改动只落在执行器一处：
 
 ```python
-BUILTIN_ASYNC_IMPLEMENTATIONS: dict[str, AsyncBuiltinImplementation] = {…}
+BUILTIN_ASYNC_IMPLEMENTATIONS: dict[str, AsyncBuiltinImplementation] = dict.fromkeys(
+    BROWSER_TOOL_NAMES, run_browser_tool
+)
 
-async def _execute_builtin(tool, arguments, *, directory_grant_key):
+async def _execute_builtin(tool, arguments, *, directory_grant_key, artifact_store=None, …):
     async_impl = BUILTIN_ASYNC_IMPLEMENTATIONS.get(tool.name)
     if async_impl is not None:
-        return await asyncio.wait_for(async_impl(arguments), timeout=tool.timeout_seconds)
+        return await asyncio.wait_for(
+            async_impl(tool.name, arguments, artifact_store=…, invocation_id=…, run_id=…, agent_id=…),
+            timeout=tool.timeout_seconds,
+        )
     implementation = BUILTIN_IMPLEMENTATIONS.get(tool.name)
     …
 ```
+
+异步实现的统一签名是 `(tool_name, arguments, *, artifact_store, invocation_id, run_id, agent_id)`：
+浏览器要登记截图产物，就必须拿到运行上下文，而同步内建实现（echo / 本地目录）不需要。
 
 注意超时语义会变：现在是「线程里的同步函数被 `wait_for` 掐掉」，浏览器是
 「协程被取消」——Chrome 进程不会因为协程取消而退出，所以**取消后必须显式
@@ -253,3 +265,65 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
 | `infra/control/browser/setup.py`（profile 准备、display 解析） | 只在 `profiles.py` 里取「按租户派生目录」这一条 |
 | `infra/utils/browser_media.py`（`user_browser_profile`、截图目录） | 重写为 `profiles.py` + 产物登记 |
 | `dashboard` 的浏览器面板 | 不做（P2 只做会话列表） |
+
+## 13. 实现记录（P0）
+
+### 13.1 落地了什么
+
+| 能力 | 落点 | 行为 |
+|---|---|---|
+| 依赖 | `backend/requirements.txt` | `octop-browser==1.0.1`，固定版本 |
+| 开关 | `BROWSER_ENABLED` | 默认 `false`；关着时 `ensure_browser_tools` 直接返回空，**连工具行都不建** |
+| 三个只读工具 | `backend/app/services/browser/tools.py` | `browser.navigate` / `browser.dom_tree` / `browser.screenshot`，`execution_type=builtin`，`read_only=True`，超时 120s |
+| 异步执行 | `backend/app/services/tooling/tool_executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS`，命中就先走 `await`，不进线程池 |
+| 播种 | `builtin_skills.py` 的 `ensure_builtin_capabilities` | 与 git / office 工具同一处；改开关后**要重启**才生效（与 git 一致） |
+| 状态隔离 | `backend/app/services/browser/sessions.py` | 每个 profile 至多一个 `BrowserSession`；复用前用 `list_tabs` 探活，失败就丢 |
+| 空闲回收 | 同上 | 后台 asyncio 任务每 30s 扫一次，超过 `BROWSER_IDLE_TIMEOUT_MINUTES` 关会话并 `kill=True` |
+| 会话上限 | 同上 | 超过 `BROWSER_MAX_SESSIONS` 先关最久未用的那个 |
+| 截图产物 | `tools.py` 的 `_persist_screenshot` | 写进存储后端 + 登记 `ToolArtifact`，结果里 `artifacts[*].artifact_id`，形状与执行器产物一致（`agent_runtime._artifact_ids_of` 认它） |
+| 登录态隔离 | `backend/app/services/browser/profiles.py` | 名字 `t-<租户>-a-<Agent>`，字符白名单化；目录 `ARTIFACT_DIR/browser/profiles`，**不复用** `~/.octop-browser` |
+
+### 13.2 与设计稿的偏差（都以代码为准）
+
+1. **空闲回收由我们做，上游那套关掉**：`OctopSettings(idle_timeout_minutes=0)`。两套计时器
+   同时跑会互相踩（上游只关 Chrome、不关会话，我们的租约表就会留着死连接）。
+2. **测试放在 `tests/tooling/`**，不是设计稿里写的 `tests/browser/`：它测的是工具接线，
+   跟 tooling 其它用例同目录比新开一层更合理。
+3. **SSRF 只做到主机名白名单**（`BROWSER_ALLOWED_HOSTS`，按后缀匹配）+ 拒绝非 http(s)。
+   没有做 DNS 解析后的 IP 段校验，解析到 `127.0.0.1` 的公网域名仍能穿过——
+   真正的出口管控要靠在 Chrome 前面挂代理（见 §11.3，P3）。
+4. **没有运行上下文时不登记产物**：手工调用 / 测试里 `invocation_id`/`run_id` 为空，
+   只回 PNG 路径并保留 `artifact_id: null`，不凭空造一个挂在不存在关系上的产物。
+
+### 13.3 验证
+
+| 验证 | 命令 | 结果 |
+|---|---|---|
+| 浏览器接线单测 | `pytest tests/tooling/test_browser_tools.py -q` | 22 passed / 1 skipped（真实 Chrome 用例默认跳过） |
+| 真实浏览器冒烟 | `BROWSER_E2E=1 pytest tests/tooling/test_browser_tools.py -k real_browser` | 通过：导航 `example.com` → `dom_tree(minimal)` → 截图落出 PNG（Windows + 本机 Chrome） |
+| 进程回收 | 冒烟后 `Get-Process chrome` | 0 个：`close_all()` 真的把 Chrome 杀了，没有泄漏 |
+| 回归 | `pytest tests/tooling tests/governance tests/skills -q` | 全绿 |
+| 风格 | `ruff check` / `ruff format --check` | 无问题 |
+
+**没有验证到的**：容器内的 headless 起浏览器（`--no-sandbox` 由上游按内核能力自动加）、
+PostgreSQL、多 worker 部署。前两项要在 CI/镜像里跑一遍才算数。
+
+### 13.4 运维怎么开
+
+```bash
+# 1) 装依赖（镜像里已进 requirements.txt）
+pip install -r backend/requirements.txt
+
+# 2) 打开开关，重启后端（播种发生在启动时）
+BROWSER_ENABLED=true
+# 可选：指定 Chromium 路径、限制可访问域名
+BROWSER_CHROME_BIN=/usr/bin/chromium
+BROWSER_ALLOWED_HOSTS=example.com,corp.internal
+
+# 3) 给需要浏览器的 Agent 加一条 allow 规则（否则 deny-by-default 拦掉）
+#    POST /api/v1/governance/policies  {"tool_name":"browser.navigate","effect":"allow","priority":100}
+```
+
+回滚：把 `BROWSER_ENABLED` 改回 `false` 并重启即可；已注册的工具行留在库里，但策略与
+候选列表都不再放行，`ensure_browser_tools` 也不会再补建。
+
