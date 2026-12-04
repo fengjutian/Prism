@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Agent, Run, RunEvent, ToolInvocation
+from app.models.entities import Agent, Conversation, Run, RunEvent, ToolInvocation
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
 from app.services.audit.service import AuditService, prefix_condition
 from app.services.governance import abac
@@ -43,8 +43,21 @@ _ERRORS = {
 router = APIRouter(prefix="/api/v1", tags=["runs"], dependencies=[Depends(get_principal)])
 
 
-def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
+def _read_run(db: Session, principal: Principal, run_id: str) -> Run:
     run = get_or_404(db, Run, run_id, "Run")
+    if run.conversation_id is not None:
+        conversation = db.get(Conversation, run.conversation_id)
+        if conversation is not None:
+            abac.enforce(
+                db, principal, action="read", resource_type="conversation", resource=conversation
+            )
+        elif abac.conversation_read_filter(db, principal, Run.conversation_id):
+            raise AppError(ErrorCode.NOT_FOUND, "Conversation not found", status_code=404)
+    return run
+
+
+def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
+    run = _read_run(db, principal, run_id)
     agent = get_or_404(db, Agent, run.agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     invocations = list(db.scalars(
@@ -195,7 +208,8 @@ def list_runs(
     用户手里可能是 `run_2714…` 也可能是 `conv_…`。通配符由
     `prefix_condition` 转义，搜 `%` 不会变成「匹配全部」。
     """
-    conditions = []
+    conversation_filter = abac.conversation_read_filter(db, _principal, Run.conversation_id)
+    conditions = [or_(Run.conversation_id.is_(None), *conversation_filter)] if conversation_filter else []
     if agent_id:
         conditions.append(Run.agent_id == agent_id)
     if conversation_id:
@@ -224,7 +238,7 @@ def get_run(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, Run, run_id, "Run")
+    return _read_run(db, _principal, run_id)
 
 
 @router.get(
@@ -252,7 +266,7 @@ async def stream_run_events(
     注意：**增量文本不落库**，重连能拿到生命周期事件与最终消息，
     但拿不回断流前已经流出的那段文字。
     """
-    get_or_404(db, Run, run_id, "Run")
+    _read_run(db, _principal, run_id)
 
     cursor = after
     if cursor is None:
@@ -317,7 +331,7 @@ def list_run_events(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, Run, run_id, "Run")
+    _read_run(db, _principal, run_id)
     total = count_rows(db, RunEvent, RunEvent.run_id == run_id)
     items = db.scalars(
         select(RunEvent)

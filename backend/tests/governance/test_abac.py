@@ -127,6 +127,36 @@ def test_tool_invocation_results_follow_agent_read_rules(client, make_key, echo_
     assert client.get(artifacts_url, headers=owner).status_code == 200
 
 
+def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allow_echo):
+    base = f"/api/v1/agents/{agent['id']}"
+    reader = _dev_headers(make_key("developer"))
+    allowed, denied = [
+        client.post(f"{base}/conversations", json={"title": title}).json()["id"]
+        for title in ("scoped visible", "scoped hidden")
+    ]
+    calls = [
+        client.post(f"{base}/tools/echo/invoke", json={
+            "conversation_id": ident, "arguments": {"text": ident},
+        }).json()
+        for ident in (allowed, denied)
+    ]
+    assert all(call["status"] == "succeeded" for call in calls)
+    _create_rule(client, resource_type="conversation", match={"id": allowed})
+    assert client.get(f"/api/v1/conversations/{allowed}", headers=reader).status_code == 200
+    assert client.get(f"/api/v1/conversations/{denied}/messages", headers=reader).status_code == 403
+
+    for url, key, expected in (
+        (f"{base}/conversations", "id", allowed),
+        ("/api/v1/tool-invocations", "conversation_id", allowed),
+    ):
+        response = client.get(url, headers=reader, params={"limit": 1})
+        assert response.status_code == 200, response.text
+        assert response.json()["total"] == 1
+        assert [item[key] for item in response.json()["items"]] == [expected]
+    results = client.get("/api/v1/search", headers=reader, params={"q": "scoped"}).json()
+    assert [hit["id"] for hit in results if hit["kind"] == "conversation"] == [allowed]
+
+
 def test_deny_rule_wins_over_allow(client, make_key):
     dev1 = make_key("developer")
     agent = _create_agent(client, _dev_headers(dev1), "deny-me")
