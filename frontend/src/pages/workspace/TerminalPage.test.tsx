@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => ({
   terminalSessionFiles: vi.fn(async () => ({session_id:"term_1",files:[]})),
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
   ApiError: class extends Error { status=0; failure=""; },
   api: {
     terminalCommands: mocks.terminalCommands,
@@ -52,7 +52,7 @@ vi.mock("../api", () => ({
   tokenStore: {get:()=>"",set:()=>undefined},
 }));
 
-import {PreferencesProvider} from "../preferences/Preferences";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import {TerminalPage} from "./TerminalPage";
 
 const roots:Root[]=[];

@@ -1,11 +1,11 @@
 import {useNavigate} from "react-router-dom";
-import {SearchPanel} from "../features/search/SearchPanel";
-import type {SearchHit} from "../api";
-import {usePreferences} from "../preferences/Preferences";
-import {useChat} from "../stores/chat";
-import {useUi} from "../stores/ui";
-import {useWorkspace} from "../stores/workspace";
-import {api} from "../api";
+import {SearchPanel} from "../../features/search/SearchPanel";
+import type {SearchHit} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {useChat} from "../../stores/chat";
+import {useUi} from "../../stores/ui";
+import {useWorkspace} from "../../stores/workspace";
+import {api} from "../../api";
 
 export function SearchPage() {
   const {t}=usePreferences();

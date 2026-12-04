@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {Alert, Button, Input, Select, Space, Switch, Tag, Typography} from "../shared/ui/kit";
+import {Alert, Button, Input, Select, Space, Switch, Tag, Typography} from "../../shared/ui/kit";
 import {TerminalSquare} from "lucide-react";
-import {api,ApiError} from "../api";
-import {usePreferences} from "../preferences/Preferences";
-import {useUi} from "../stores/ui";
-import type {TerminalSession} from "../types";
+import {api,ApiError} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {useUi} from "../../stores/ui";
+import type {TerminalSession} from "../../types";
 import "./terminal.css";
 
 interface Entry {

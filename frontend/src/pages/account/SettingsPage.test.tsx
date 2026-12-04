@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {MemoryRouter} from "react-router-dom";
-import {PreferencesProvider} from "../preferences/Preferences";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import {SettingsPage} from "./SettingsPage";
 
 /**

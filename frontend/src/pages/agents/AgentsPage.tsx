@@ -1,17 +1,17 @@
 import {useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "../shared/ui/kit";
-import {AgentAvatar} from "../shared/ui/AgentAvatar";
-import type {TableColumnsType} from "../shared/ui/kit";
+import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "../../shared/ui/kit";
+import {AgentAvatar} from "../../shared/ui/AgentAvatar";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {Plus} from "lucide-react";
-import {usePreferences} from "../preferences/Preferences";
-import {useAuth} from "../stores/auth";
-import {useUi} from "../stores/ui";
-import {useWorkspace} from "../stores/workspace";
-import {AgentEditor} from "../features/agents/AgentEditor";
-import {AgentTemplatePicker} from "../features/agents/AgentTemplatePicker";
-import {PersonaPicker} from "../features/agents/PersonaPicker";
-import type {Agent} from "../types";
-import {api} from "../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
+import {useUi} from "../../stores/ui";
+import {useWorkspace} from "../../stores/workspace";
+import {AgentEditor} from "../../features/agents/AgentEditor";
+import {AgentTemplatePicker} from "../../features/agents/AgentTemplatePicker";
+import {PersonaPicker} from "../../features/agents/PersonaPicker";
+import type {Agent} from "../../types";
+import {api} from "../../api";
 
 const DEFAULT_PAGE_SIZE=10;
 

@@ -2,15 +2,15 @@ import {useCallback,useEffect,useState} from "react";
 import {
   Alert, App, Button, Card, Empty, Field, Input, Modal, Popconfirm, Select, Switch, Table, Tag,
   Typography,
-} from "../shared/ui/kit";
-import type {TableColumnsType} from "../shared/ui/kit";
+} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
 import {KeyRound, Plus} from "lucide-react";
-import {api} from "../api";
-import type {ApiKeyRow} from "../types";
-import {time} from "../shared/format";
-import {usePreferences} from "../preferences/Preferences";
-import {useAuth} from "../stores/auth";
-import {useUi} from "../stores/ui";
+import {api} from "../../api";
+import type {ApiKeyRow} from "../../types";
+import {time} from "../../shared/format";
+import {usePreferences} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
+import {useUi} from "../../stores/ui";
 
 const ROLES=["admin","developer","viewer"] as const;
 

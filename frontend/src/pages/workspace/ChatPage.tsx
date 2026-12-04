@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {ChatPanel} from "../features/chat/ChatPanel";
-import {useActiveAgent, useWorkspace} from "../stores/workspace";
-import {useChat} from "../stores/chat";
+import {ChatPanel} from "../../features/chat/ChatPanel";
+import {useActiveAgent, useWorkspace} from "../../stores/workspace";
+import {useChat} from "../../stores/chat";
 
 export function ChatPage() {
   const navigate=useNavigate();

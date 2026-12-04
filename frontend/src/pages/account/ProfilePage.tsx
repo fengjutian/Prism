@@ -8,14 +8,14 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {ImageOff, Mail, Trash2, Upload, UserRound} from "lucide-react";
-import {api} from "../api";
-import {Alert, App, Button, Field, Input, Typography} from "../shared/ui/kit";
-import {BUILTIN_AVATAR_CATEGORIES,BUILTIN_AVATARS,BuiltinAvatar,builtinAvatarFile} from "../shared/ui/BuiltinAvatar";
-import {UserAvatar} from "../shared/ui/UserAvatar";
-import {useAuth} from "../stores/auth";
-import {useProfile} from "../stores/profile";
-import {usePreferences} from "../preferences/Preferences";
-import "../features/profile/profile.css";
+import {api} from "../../api";
+import {Alert, App, Button, Field, Input, Typography} from "../../shared/ui/kit";
+import {BUILTIN_AVATAR_CATEGORIES,BUILTIN_AVATARS,BuiltinAvatar,builtinAvatarFile} from "../../shared/ui/BuiltinAvatar";
+import {UserAvatar} from "../../shared/ui/UserAvatar";
+import {useAuth} from "../../stores/auth";
+import {useProfile} from "../../stores/profile";
+import {usePreferences} from "../../preferences/Preferences";
+import "../../features/profile/profile.css";
 
 const AUTH_METHOD_LABELS:Record<string,string>={
   password:"账号密码",

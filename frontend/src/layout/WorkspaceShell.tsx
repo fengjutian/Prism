@@ -185,7 +185,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
       </>:children}
       <footer className="workspace-statusbar">
         <span className={`status-chip is-${server.status}`}>
-          <span className="status-dot" aria-hidden="true"/>
+          <span className={`status-dot is-${server.status}`} aria-hidden="true"/>
           {server.status==="online"?t("服务已连接"):server.status==="checking"?t("正在连接…"):t("服务未连接")}
         </span>
         <span className="status-divider" aria-hidden="true">·</span>

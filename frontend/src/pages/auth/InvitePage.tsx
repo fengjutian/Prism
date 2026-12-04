@@ -1,9 +1,9 @@
 import {useEffect,useState} from "react";
 import {Link,useNavigate,useSearchParams} from "react-router-dom";
-import {Alert, Button, Card} from "../shared/ui/kit";
-import {api} from "../api";
-import {useAuth} from "../stores/auth";
-import {usePreferences} from "../preferences/Preferences";
+import {Alert, Button, Card} from "../../shared/ui/kit";
+import {api} from "../../api";
+import {useAuth} from "../../stores/auth";
+import {usePreferences} from "../../preferences/Preferences";
 
 /** 登录后要回到邀请页：令牌先存 sessionStorage，登录页读到它再跳回来。 */
 export const PENDING_INVITE_KEY="agent-platform.pendingInvite";

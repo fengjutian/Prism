@@ -1,18 +1,18 @@
-import {Button as ShadButton} from "../shared/ui/shadcn";
+import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {useSearchParams} from "react-router-dom";
 import {FolderOpen,Info,Keyboard,Monitor,PanelLeft,RefreshCw,Server,ShieldCheck,Sparkles} from "lucide-react";
-import {Alert, Button, Switch, Typography} from "../shared/ui/kit";
-import {PreferenceControls} from "../preferences/PreferenceControls";
-import {usePreferences} from "../preferences/Preferences";
-import {useServerStatus} from "../desktop/useServerStatus";
-import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
-import {LocalDirectorySettings} from "../features/client/LocalDirectorySettings";
-import {loadClientInfo} from "../desktop/runtime";
-import type {NativeClientInfo} from "../desktop/runtime";
-import {navigation} from "../routes/navigation";
-import "../desktop/settings.css";
+import {Alert, Button, Switch, Typography} from "../../shared/ui/kit";
+import {PreferenceControls} from "../../preferences/PreferenceControls";
+import {usePreferences} from "../../preferences/Preferences";
+import {useServerStatus} from "../../desktop/useServerStatus";
+import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
+import {LocalDirectorySettings} from "../../features/client/LocalDirectorySettings";
+import {loadClientInfo} from "../../desktop/runtime";
+import type {NativeClientInfo} from "../../desktop/runtime";
+import {navigation} from "../../routes/navigation";
+import "../../desktop/settings.css";
 
 /**
  * 设置页的分区键。

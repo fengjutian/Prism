@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Alert, Button, Card, Spin, Typography} from "../shared/ui/kit";
-import {usePreferences} from "../preferences/Preferences";
-import {finishOidcLogin, startOidcLogin} from "../auth/oidc";
-import type {OidcLoginResult} from "../auth/oidc";
-import {useAuth} from "../stores/auth";
+import {Alert, Button, Card, Spin, Typography} from "../../shared/ui/kit";
+import {usePreferences} from "../../preferences/Preferences";
+import {finishOidcLogin, startOidcLogin} from "../../auth/oidc";
+import type {OidcLoginResult} from "../../auth/oidc";
+import {useAuth} from "../../stores/auth";
 
 /** React StrictMode 会重复执行 effect，而授权码只能兑换一次：按 code 复用同一个 Promise。 */
 const exchanges=new Map<string,Promise<OidcLoginResult>>();

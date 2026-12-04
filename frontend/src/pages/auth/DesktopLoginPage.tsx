@@ -1,19 +1,19 @@
-import {Button as ShadButton} from "../shared/ui/shadcn";
+import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {
   ArrowRight, Database, LogIn, Server, ShieldCheck, Sparkles, Workflow,
 } from "lucide-react";
-import {Alert, Button, Field, Input} from "../shared/ui/kit";
-import {PreferenceControls} from "../preferences/PreferenceControls";
-import {usePreferences} from "../preferences/Preferences";
-import {getOidcConfig, startOidcLogin} from "../auth/oidc";
-import {api} from "../api";
-import {useAuth} from "../stores/auth";
-import {BrandMark} from "../desktop/BrandMark";
-import {useServerStatus} from "../desktop/useServerStatus";
-import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
+import {Alert, Button, Field, Input} from "../../shared/ui/kit";
+import {PreferenceControls} from "../../preferences/PreferenceControls";
+import {usePreferences} from "../../preferences/Preferences";
+import {getOidcConfig, startOidcLogin} from "../../auth/oidc";
+import {api} from "../../api";
+import {useAuth} from "../../stores/auth";
+import {BrandMark} from "../../desktop/BrandMark";
+import {useServerStatus} from "../../desktop/useServerStatus";
+import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 
 /**
  * Client-first sign-in screen. Kept separate from the legacy LoginPage so the
