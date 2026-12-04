@@ -406,16 +406,18 @@ async def run_browser_tool(
             status_code=403,
         )
 
-    profile = profile_name(tenant_id=current_tenant(), agent_id=agent_id)
+    tenant = current_tenant()
+    profile = profile_name(tenant_id=tenant, agent_id=agent_id)
     # 参数校验必须在拉起 Chrome **之前**：一个错参数不该让服务端白开一个浏览器。
     kwargs = _action_kwargs(tool_name, arguments)
-    session = await sessions.get_session(profile)
+    session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
     result = await getattr(session, _METHOD_NAME.get(tool_name, tool_name.removeprefix("browser.")))(**kwargs)
 
     payload = _payload(result)
     if payload["success"]:
-        # 动作之后的跳转守卫：JS 跳转 / target=_blank / 重定向都逃不过这一关。
-        await _enforce_allowed_hosts(session, profile)
+        # 动作之后：记会话状态（面板要看）+ 跳转守卫
+        # （JS 跳转 / target=_blank / 重定向都逃不过这一关）。
+        await _after_action(session, profile, tool_name)
     if tool_name == BROWSER_SCREENSHOT_TOOL and payload["success"]:
         payload["artifacts"] = await _persist_screenshot(
             result,
@@ -423,6 +425,10 @@ async def run_browser_tool(
             invocation_id=invocation_id,
             run_id=run_id,
         )
+        if payload["artifacts"] and payload["artifacts"][0].get("artifact_id"):
+            await sessions.record_action(
+                profile, action=tool_name, screenshot=payload["artifacts"][0]
+            )
     return payload
 
 
@@ -592,18 +598,25 @@ def _checked_timeout_ms(arguments: dict[str, Any]) -> int:
 # ---------------------------------------------------------------------------
 
 
-def _tab_urls(list_result: Any) -> list[str]:
+def _tabs_of(list_result: Any) -> tuple[list[str], str | None]:
+    """从 `list_tabs` 的元数据里取「所有 URL」与「活动标签页 URL」。"""
     metadata = getattr(list_result, "metadata", None) or {}
     tabs = metadata.get("tabs") if isinstance(metadata, dict) else None
     if not isinstance(tabs, list):
-        return []
+        return [], None
     urls: list[str] = []
+    active: str | None = None
     for tab in tabs:
-        if isinstance(tab, dict):
-            url = str(tab.get("url") or "")
-            if url:
-                urls.append(url)
-    return urls
+        if not isinstance(tab, dict):
+            continue
+        url = str(tab.get("url") or "")
+        if url:
+            urls.append(url)
+        if tab.get("active") and url:
+            active = url
+    if active is None and urls:
+        active = urls[0]
+    return urls, active
 
 
 def _tab_url_allowed(url: str, hosts: tuple[str, ...]) -> bool:
@@ -617,17 +630,26 @@ def _tab_url_allowed(url: str, hosts: tuple[str, ...]) -> bool:
     return bool(host) and _host_allowed(host, hosts)
 
 
-async def _enforce_allowed_hosts(session: Any, profile: str) -> None:
-    """动作之后复查所有标签页；越界就关会话并报策略拒绝。"""
-    hosts = allowed_hosts()
-    if not hosts:
-        return
+async def _after_action(session: Any, profile: str, tool_name: str) -> None:
+    """动作之后：更新会话状态（面板可见），并复查所有标签页是否越界。
+
+    查标签页是一次本地 HTTP 调用（Chrome 的 `/json`），毫秒级；即使没配白名单
+    也照查，因为 `last_url` 是会话面板唯一的信息来源。
+    """
     try:
         tabs = await session.list_tabs()
     except Exception:  # noqa: BLE001 - 查不到标签页不该让动作本身失败
         logger.warning("浏览器标签页复查失败，跳过跳转守卫", exc_info=True)
+        await sessions.record_action(profile, action=tool_name)
         return
-    violations = [url for url in _tab_urls(tabs) if not _tab_url_allowed(url, hosts)]
+
+    urls, active = _tabs_of(tabs)
+    await sessions.record_action(profile, action=tool_name, url=active)
+
+    hosts = allowed_hosts()
+    if not hosts:
+        return
+    violations = [url for url in urls if not _tab_url_allowed(url, hosts)]
     if not violations:
         return
     logger.warning(

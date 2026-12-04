@@ -52,7 +52,17 @@ class Lease:
 
     session: Any
     profile: str
+    # 归属：面板按租户过滤、按租户鉴权关闭，都靠这两个字段，
+    # 不去解析 profile 字符串（名字是人给的，字段才是事实）。
+    tenant_id: str
+    agent_id: str | None
+    # 墙钟时间：面板要显示「已运行多久」，单调时钟不能直接给人看。
+    started_at: float
     last_used: float
+    last_action: str | None = None
+    last_url: str | None = None
+    # 最近一次截图的产物（artifact_id / path），面板用它连到产物中心。
+    last_screenshot: dict[str, Any] | None = None
 
 
 _LEASES: dict[str, Lease] = {}
@@ -152,7 +162,12 @@ async def _evict_oldest() -> None:
     await _close(lease.session, profile)
 
 
-async def get_session(profile: str) -> Any:
+async def get_session(
+    profile: str,
+    *,
+    tenant_id: str | None = None,
+    agent_id: str | None = None,
+) -> Any:
     """取得（必要时启动）某个 profile 的会话。
 
     调用方只传宿主派生的 profile 名，不传用户输入。
@@ -174,9 +189,70 @@ async def get_session(profile: str) -> Any:
             await _evict_oldest()
 
         session = await _create(profile)
-        _LEASES[profile] = Lease(session=session, profile=profile, last_used=time.monotonic())
+        now = time.monotonic()
+        _LEASES[profile] = Lease(
+            session=session,
+            profile=profile,
+            tenant_id=str(tenant_id or ""),
+            agent_id=agent_id,
+            started_at=time.time(),
+            last_used=now,
+        )
         _ensure_reaper()
         return session
+
+
+async def record_action(
+    profile: str,
+    *,
+    action: str,
+    url: str | None = None,
+    screenshot: dict[str, Any] | None = None,
+) -> None:
+    """记下会话最近做了什么（面板展示用）。会话不在就静默忽略。"""
+    async with _lock():
+        lease = _LEASES.get(profile)
+        if lease is None:
+            return
+        lease.last_used = time.monotonic()
+        lease.last_action = action
+        if url:
+            lease.last_url = url
+        if screenshot is not None:
+            lease.last_screenshot = screenshot
+
+
+def snapshot(tenant_id: str) -> list[dict[str, Any]]:
+    """列出某租户当前的会话快照（按最近使用排序）。
+
+    只返回进程内活着的会话：这是**运维视角**，不是历史记录。
+    """
+    now_mono = time.monotonic()
+    now_wall = time.time()
+    rows: list[dict[str, Any]] = []
+    for lease in _LEASES.values():
+        if lease.tenant_id != str(tenant_id):
+            continue
+        rows.append(
+            {
+                "profile": lease.profile,
+                "agent_id": lease.agent_id,
+                "started_at": lease.started_at,
+                "uptime_seconds": max(0, int(now_wall - lease.started_at)),
+                "idle_seconds": max(0, int(now_mono - lease.last_used)),
+                "last_action": lease.last_action,
+                "last_url": lease.last_url,
+                "last_screenshot": lease.last_screenshot,
+            }
+        )
+    rows.sort(key=lambda row: row["idle_seconds"])
+    return rows
+
+
+def owns(tenant_id: str, profile: str) -> bool:
+    """这个 profile 是否属于该租户（关闭会话前的鉴权）。"""
+    lease = _LEASES.get(profile)
+    return lease is not None and lease.tenant_id == str(tenant_id)
 
 
 async def reap_idle(*, now: float | None = None) -> list[str]:

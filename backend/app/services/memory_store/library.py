@@ -105,6 +105,13 @@ def _norm_level(value: str | None) -> str:
     return sensitivity.normalize_or(value, sensitivity.LOWEST)
 
 
+def _as_utc(value: datetime | None) -> datetime:
+    """库返回的时间可能是 naive（SQLite），统一成带时区的 UTC 再比较/序列化。"""
+    if value is None:
+        return datetime.now(UTC)
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 class LibraryStore:
     """一个租户的记忆读写门面；``db`` 只用于标注表。"""
 
@@ -133,7 +140,7 @@ class LibraryStore:
             tags=list(annotation.tags or []) if annotation else [],
             sensitivity=_norm_level(annotation.sensitivity if annotation else None),
             source_conversation_id=annotation.source_conversation_id if annotation else None,
-            created_at=annotation.created_at if annotation else atom.created_at,
+            created_at=_as_utc(annotation.created_at if annotation else atom.created_at),
         )
 
     def _annotate(
@@ -179,7 +186,7 @@ class LibraryStore:
             )
             atom_id = node.atom_id or node.id
             atom = memory.get_atom(atom_id)
-        created_at = atom.created_at if atom else datetime.now(UTC)
+        created_at = _as_utc(atom.created_at if atom else None)
         item = MemoryItem(
             id=atom_id,
             content=atom.assertion if atom else content.strip(),
