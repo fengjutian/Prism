@@ -57,3 +57,4 @@ octop-browser==1.0.1
 # scripts/dev.py 都是这么做的）；镜像里 WORKDIR /app，gateway 复制到
 # /gateway，`../gateway` 正好命中。
 -e ../gateway
+-e ../memory

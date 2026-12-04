@@ -1,4 +1,8 @@
-"""长期记忆：增删查与按需提炼。"""
+"""长期记忆：增删查、强记忆审阅、按需提炼。
+
+事实与召回在独立包 ``prism_memory``；本层负责 HTTP、权限、审计与产品字段
+（密级 / 标签 / 来源会话）。存储适配见 ``app.services.memory_store.library``。
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -17,11 +21,12 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, Conversation, Memory, Message
+from app.models.entities import Agent, Conversation, Message
 from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
 from app.services.audit.service import AuditService
 from app.services.governance import abac, sensitivity
-from app.services.memory_store.memory import distill_conversation, memory_review_candidates
+from app.services.memory_store.library import LibraryStore, MemoryItem
+from app.services.memory_store.memory import distill_conversation
 from app.services.memory_store.memory_portability import (
     MemoryArchive,
     MemoryImportResult,
@@ -54,6 +59,19 @@ class MemoryPolicyUpdate(BaseModel):
     reviewed_ids: list[str] = Field(default_factory=list, max_length=200)
 
 
+def _read(item: MemoryItem) -> MemoryRead:
+    return MemoryRead(
+        id=item.id,
+        agent_id=item.agent_id,
+        content=item.content,
+        tags=item.tags,
+        source_conversation_id=item.source_conversation_id,
+        sensitivity=sensitivity.normalize_or(item.sensitivity, sensitivity.LOWEST),  # type: ignore[arg-type]
+        created_at=item.created_at,
+        updated_at=item.created_at,
+    )
+
+
 @router.get("/agents/{agent_id}/memory-policy")
 def read_memory_policy(
     agent_id: str,
@@ -63,15 +81,14 @@ def read_memory_policy(
     agent = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     policy = MemoryPolicyUpdate.model_validate(agent.memory_policy or {})
-    candidates = memory_review_candidates(db, agent_id, policy.model_dump())
-    decided = db.scalars(select(Memory).where(
-        Memory.id.in_(policy.suppressed_ids + policy.reviewed_ids),
-        or_(Memory.agent_id == agent_id, Memory.agent_id.is_(None)),
-    ).order_by(Memory.created_at, Memory.id))
+    store = LibraryStore(db, agent.tenant_id)
+    candidates = store.review_candidates(agent_id, policy.model_dump())
+    decided_ids = list(dict.fromkeys(policy.suppressed_ids + policy.reviewed_ids))
+    decided = [item for item in (store.get(memory_id) for memory_id in decided_ids) if item]
     return {
         "policy": policy,
-        "pending": [MemoryRead.model_validate(row) for row in candidates],
-        "decided": [MemoryRead.model_validate(row) for row in decided],
+        "pending": [_read(item) for item in candidates],
+        "decided": [_read(item) for item in decided],
     }
 
 
@@ -164,32 +181,30 @@ def create_memory(
     if payload.agent_id is not None:
         get_or_404(db, Agent, payload.agent_id, "Agent")
 
-    memory = Memory(
+    store = LibraryStore(db, principal.tenant_id)
+    item = store.save(
+        payload.content,
         agent_id=payload.agent_id,
-        content=payload.content.strip(),
         tags=payload.tags,
-        source_conversation_id=payload.source_conversation_id,
         # 显式指定优先，否则按租户默认级别。记忆会被注入后续上下文，
         # 不能因为「人工新增」就默认当成公开数据。
-        sensitivity=(
+        level=(
             sensitivity.normalize(payload.sensitivity)
             if payload.sensitivity
             else sensitivity.default_level()
         ),
+        source_conversation_id=payload.source_conversation_id,
     )
-    db.add(memory)
-    db.flush()
     AuditService(db).record(
         action="memory.create",
         actor=principal_actor(principal),
-        resource=f"memory:{memory.id}",
+        resource=f"memory:{item.id}",
         decision="allow",
         reason="写入长期记忆",
-        detail={"agent_id": memory.agent_id, "tags": memory.tags},
+        detail={"agent_id": item.agent_id, "tags": item.tags},
     )
     db.commit()
-    db.refresh(memory)
-    return memory
+    return _read(item)
 
 
 @router.get("/memories", response_model=Page[MemoryRead], responses=_ERRORS)
@@ -198,35 +213,28 @@ def list_memories(
     agent_id: str | None = Query(default=None),
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    """列出记忆。`q` 是简单的包含匹配（检索打分在运行时里做）。"""
-    statement = select(Memory)
-    counter = select(func.count()).select_from(Memory)
-    if agent_id:
-        condition = or_(Memory.agent_id == agent_id, Memory.agent_id.is_(None))
-        statement = statement.where(condition)
-        counter = counter.where(condition)
-    if q:
-        condition = Memory.content.contains(q)
-        statement = statement.where(condition)
-        counter = counter.where(condition)
-
-    total = db.scalar(counter) or 0
-    items = db.scalars(
-        statement.order_by(Memory.created_at.desc(), Memory.id).limit(limit).offset(offset)
-    ).all()
-    return Page[MemoryRead](items=items, total=total, limit=limit, offset=offset)
+    """列出记忆。`q` 走库的全文索引（FTS5），不是 `LIKE`。"""
+    store = LibraryStore(db, principal.tenant_id)
+    items, total = store.list(agent_id=agent_id, query=q, limit=limit, offset=offset)
+    return Page[MemoryRead](
+        items=[_read(item) for item in items], total=total, limit=limit, offset=offset
+    )
 
 
 @router.get("/memories/{memory_id}", response_model=MemoryRead, responses=_ERRORS)
 def get_memory(
     memory_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, Memory, memory_id, "Memory")
+    store = LibraryStore(db, principal.tenant_id)
+    item = store.get(memory_id)
+    if item is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Memory not found", status_code=404)
+    return _read(item)
 
 
 @router.delete("/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS)
@@ -235,16 +243,18 @@ def delete_memory(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    memory = get_or_404(db, Memory, memory_id, "Memory")
+    store = LibraryStore(db, principal.tenant_id)
+    item = store.get(memory_id)
+    if item is None or not store.delete(memory_id):
+        raise AppError(ErrorCode.NOT_FOUND, "Memory not found", status_code=404)
     AuditService(db).record(
         action="memory.delete",
         actor=principal_actor(principal),
-        resource=f"memory:{memory.id}",
+        resource=f"memory:{memory_id}",
         decision="allow",
         reason="删除长期记忆",
-        detail={"agent_id": memory.agent_id},
+        detail={"agent_id": item.agent_id},
     )
-    db.delete(memory)
     db.commit()
     return None
 
@@ -302,20 +312,20 @@ async def distill(
         logger.exception("memory distill failed")
         raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "提炼记忆失败", status_code=502) from exc
 
-    created: list[Memory] = []
+    store = LibraryStore(db, principal.tenant_id)
+    created: list[MemoryItem] = []
     for item in extracted:
-        memory = Memory(
-            agent_id=conversation.agent_id,
-            content=item["content"],
-            tags=item.get("tags") or [],
-            source_conversation_id=conversation.id,
-            # 从会话提炼出来的记忆继承会话级别：源数据是 L3，提炼结果不会自动变成 L1。
-            sensitivity=conversation.sensitivity,
+        created.append(
+            store.save(
+                item["content"],
+                agent_id=conversation.agent_id,
+                tags=item.get("tags") or [],
+                # 从会话提炼出来的记忆继承会话级别：源数据是 L3，提炼结果不会自动变成 L1。
+                level=conversation.sensitivity,
+                source_conversation_id=conversation.id,
+            )
         )
-        db.add(memory)
-        created.append(memory)
 
-    db.flush()
     AuditService(db).record(
         action="memory.distill",
         actor=principal_actor(principal),
@@ -325,6 +335,4 @@ async def distill(
         detail={"created": len(created)},
     )
     db.commit()
-    for memory in created:
-        db.refresh(memory)
-    return created
+    return [_read(item) for item in created]

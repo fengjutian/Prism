@@ -33,7 +33,6 @@ from app.models.entities import (
     CronJob,
     KnowledgeBase,
     KnowledgeDocument,
-    Memory,
     Message,
     PolicyRule,
     Skill,
@@ -41,6 +40,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.knowledge_base.knowledge import add_document
+from app.services.memory_store.library import LibraryStore
 from app.services.scheduling.cron import CronError, next_run, parse_schedule
 
 logger = logging.getLogger(__name__)
@@ -77,7 +77,7 @@ def export_tenant(db: Session) -> dict[str, Any]:
     rules = db.scalars(select(PolicyRule)).all()
     conversations = db.scalars(select(Conversation)).all()
     messages = db.scalars(select(Message)).all()
-    memories = db.scalars(select(Memory)).all()
+    memories = LibraryStore(db, current_tenant()).list(agent_id=None, limit=5000)[0]
     bases = db.scalars(select(KnowledgeBase)).all()
     documents = db.scalars(select(KnowledgeDocument)).all()
     jobs = db.scalars(select(CronJob)).all()
@@ -160,7 +160,8 @@ def export_tenant(db: Session) -> dict[str, Any]:
                 "id": item.id,
                 "agent_id": item.agent_id,
                 "content": item.content,
-                "tags": list(item.tags or []),
+                "tags": list(item.tags),
+                "sensitivity": item.sensitivity,
             }
             for item in memories
         ],
@@ -390,18 +391,18 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         created["messages"] += 1
 
     # ---- 长期记忆 ----
+    memory_store = LibraryStore(db, current_tenant())
     for item in _require_list(data, "memories"):
         old_agent = item.get("agent_id")
         new_agent = agent_ids.get(str(old_agent)) if old_agent else None
         if old_agent and new_agent is None:
             skipped["memories"] += 1
             continue
-        db.add(
-            Memory(
-                agent_id=new_agent,
-                content=str(item.get("content") or "")[:1000],
-                tags=[str(tag) for tag in (item.get("tags") or [])][:10],
-            )
+        memory_store.save(
+            str(item.get("content") or "")[:1000],
+            agent_id=new_agent,
+            tags=[str(tag) for tag in (item.get("tags") or [])][:10],
+            level=str(item.get("sensitivity") or "") or None,
         )
         created["memories"] += 1
 

@@ -25,7 +25,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import Agent, Conversation, Memory, Message, Run
+from app.models.entities import Agent, Conversation, Message, Run
+from app.services.memory_store.library import LibraryStore
 
 
 @dataclass(frozen=True)
@@ -193,32 +194,32 @@ def _execute_memory(db: Session, conversation: Conversation) -> tuple[str, str, 
     范围与运行时注入一致：**Agent 级 + 租户级**（`agent_id` 为空）。
     少列租户级记忆会让人以为「模型根本没记住这条」。
     """
-    rows = db.scalars(
-        select(Memory)
-        .where((Memory.agent_id == conversation.agent_id) | (Memory.agent_id.is_(None)))
-        .order_by(Memory.created_at.desc())
-        .limit(20)
-    ).all()
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is None:
+        return "长期记忆", "这个 Agent 现在没有长期记忆。", {"memories": []}
+    items = LibraryStore(db, agent.tenant_id).list(
+        agent_id=conversation.agent_id, limit=20
+    )[0]
 
-    if not rows:
+    if not items:
         return "长期记忆", "这个 Agent 现在没有长期记忆。", {"memories": []}
 
-    lines = [f"共 {len(rows)} 条（最多列 20 条）："]
-    items = []
-    for row in rows:
-        scope = "租户" if row.agent_id is None else "Agent"
-        tags = "、".join(row.tags) if row.tags else ""
-        lines.append(f"· [{scope}] {row.content}" + (f"　（{tags}）" if tags else ""))
-        items.append(
+    lines = [f"共 {len(items)} 条（最多列 20 条）："]
+    payload = []
+    for item in items:
+        scope = "租户" if item.agent_id is None else "Agent"
+        tags = "、".join(item.tags) if item.tags else ""
+        lines.append(f"· [{scope}] {item.content}" + (f"　（{tags}）" if tags else ""))
+        payload.append(
             {
-                "id": row.id,
-                "content": row.content,
+                "id": item.id,
+                "content": item.content,
                 "scope": scope,
-                "tags": list(row.tags or []),
-                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "tags": list(item.tags),
+                "created_at": item.created_at.isoformat() if item.created_at else None,
             }
         )
-    return "长期记忆", "\n".join(lines), {"memories": items}
+    return "长期记忆", "\n".join(lines), {"memories": payload}
 
 
 def _execute_status(db: Session, conversation: Conversation) -> tuple[str, str, dict]:

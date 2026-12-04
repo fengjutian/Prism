@@ -10,13 +10,13 @@ from app.models.entities import (
     Conversation,
     KnowledgeBase,
     KnowledgeDocument,
-    Memory,
     Message,
     ToolArtifact,
 )
 from app.services.artifacts import index as artifact_index
 from app.services.artifacts.service import artifact_conversation_filter
 from app.services.governance import abac
+from app.services.memory_store.library import LibraryStore
 
 _LIMIT = 12
 
@@ -73,7 +73,7 @@ def search_workspace(db: Session, query: str, principal: Principal) -> list[Sear
         )
         for mid, content, cid, aid, title in messages
     )
-    hits.extend(_search_memory(db, query))
+    hits.extend(_search_memory(db, query, principal.tenant_id))
     hits.extend(_search_documents(db, query))
     hits.extend(_search_artifacts(db, query, principal))
     return hits
@@ -131,16 +131,16 @@ def _search_artifacts(db: Session, query: str, principal: Principal) -> list[Sea
     return hits
 
 
-def _search_memory(db: Session, query: str) -> list[SearchHit]:
-    rows = db.execute(
-        select(Memory.id, Memory.agent_id, Memory.content)
-        .where(Memory.content.icontains(query, autoescape=True))
-        .order_by(Memory.created_at.desc(), Memory.id)
-        .limit(_LIMIT)
-    )
+def _search_memory(db: Session, query: str, tenant_id: str) -> list[SearchHit]:
+    items = LibraryStore(db, tenant_id).list(query=query, limit=_LIMIT)[0]
     return [
-        SearchHit(kind="memory", id=mid, agent_id=aid, excerpt=_excerpt(content, query))
-        for mid, aid, content in rows
+        SearchHit(
+            kind="memory",
+            id=item.id,
+            agent_id=item.agent_id,
+            excerpt=_excerpt(item.content, query),
+        )
+        for item in items
     ]
 
 

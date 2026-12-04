@@ -238,6 +238,10 @@ class Settings(BaseSettings):
     memory_min_score: float = 0.12
     # 单个会话最多提炼多少条记忆
     memory_distill_limit: int = 5
+    # 独立记忆库（prism-memory）：sqlite / postgres；空 = 跟随 DATABASE_URL
+    memory_backend: str = ""
+    # 记忆库落盘目录；空 = 与控制面 SQLite 同目录的 memory/ 子目录
+    memory_dir: str = ""
     # 本地模型（Ollama）：MODEL_PROVIDER=ollama 时使用
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"

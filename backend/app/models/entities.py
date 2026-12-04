@@ -614,6 +614,29 @@ class Memory(TenantScoped):
     )
 
 
+class MemoryAnnotation(TenantScoped):
+    """记忆的宿主标注：事实本身在 prism_memory 的 AtomCard 里。
+
+    只放本产品才关心的字段（密级 / 标签 / 来源会话 / 归属 Agent）。
+    主键就是 AtomCard.id，所以「一条记忆」在两个库里是同一个 id。
+    """
+
+    __tablename__ = "memory_annotations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L1", server_default="L1"
+    )
+    source_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, index=True
+    )
+
+
 class CronJob(TenantScoped):
     """定时任务：按 cron 表达式周期性让某个 Agent 跑一次提示词。
 
