@@ -1,11 +1,11 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Checkbox, Empty, Input, List, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
+  Button, Card, Checkbox, Empty, Input, List, Modal, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,Tool} from "../../types";
+import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,PluginConfigField,Tool} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -54,6 +54,12 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [activeTab,setActiveTab]=useState("registered");
+  // 每 Agent 配置：字段来自插件清单，值按 Agent 存。
+  const [configOpen,setConfigOpen]=useState(false);
+  const [configPlugin,setConfigPlugin]=useState<Plugin|null>(null);
+  const [configFields,setConfigFields]=useState<PluginConfigField[]>([]);
+  const [configValues,setConfigValues]=useState<Record<string,unknown>>({});
+  const [configLoading,setConfigLoading]=useState(false);
 
   const canWriteTools=me?.permissions.includes("write:tools") ?? false;
   const canWritePolicy=me?.permissions.includes("write:policy") ?? false;
@@ -223,6 +229,94 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
     finally { setBusy(false); }
   }
 
+  /** 已经导入过技能的插件（只用于界面反馈，真实状态在技能库里）。 */
+  const [importedSkills,setImportedSkills]=useState<Record<string,string[]>>({});
+
+  async function importSkills(plugin:Plugin) {
+    setBusy(true);
+    try {
+      const result=await api.importPluginSkills(plugin.name);
+      setImportedSkills((prev)=>({...prev,[plugin.name]:result.imported}));
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function upgradePlugin(item:MarketPlugin) {
+    setBusy(true);
+    try {
+      await api.upgradeMarketPlugin(item.id);
+      await Promise.all([reloadMarket(marketQuery||undefined),reload()]);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  /**
+   * 读某个 Agent 在某个插件上的配置。
+   * 换 Agent 时复用同一个函数——配置本来就是 (Agent, 插件) 的笛卡尔积。
+   */
+  const loadPluginConfig=useCallback(async(plugin:Plugin,forAgent:string)=>{
+    if(!forAgent) return;
+    setConfigLoading(true);
+    try {
+      const result=await api.pluginConfig(plugin.name,forAgent);
+      setConfigFields(result.fields);
+      setConfigValues(result.config);
+    } catch(err) { onError(err); }
+    finally { setConfigLoading(false); }
+  },[onError]);
+
+  function openPluginConfig(plugin:Plugin) {
+    setConfigPlugin(plugin);
+    setConfigFields(plugin.config_fields??[]);
+    setConfigValues({});
+    setConfigOpen(true);
+    void loadPluginConfig(plugin,agentId);
+  }
+
+  async function savePluginConfigForm() {
+    if(!configPlugin||!agentId) return;
+    setBusy(true);
+    try {
+      const result=await api.savePluginConfig(configPlugin.name,agentId,configValues);
+      setConfigValues(result.config);
+      setConfigOpen(false);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function resetPluginConfigForm() {
+    if(!configPlugin||!agentId) return;
+    setBusy(true);
+    try {
+      await api.resetPluginConfig(configPlugin.name,agentId);
+      await loadPluginConfig(configPlugin,agentId);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  /** 配置表单的控件按字段类型生成；类型只有四种，不做自由 JSON。 */
+  function renderConfigField(field:PluginConfigField) {
+    const raw=configValues[field.name];
+    if(field.type==="boolean"){
+      return <Switch checked={raw===true}
+        onChange={(value)=>setConfigValues((prev)=>({...prev,[field.name]:value}))}/>;
+    }
+    if(field.type==="select"){
+      return <Select style={{width:"100%"}} value={typeof raw==="string"?raw:undefined}
+        onChange={(value)=>setConfigValues((prev)=>({...prev,[field.name]:value}))}
+        options={field.options.map((option)=>({value:option,label:option}))}/>;
+    }
+    if(field.type==="number"){
+      return <Input type="number" value={raw===undefined||raw===null?"":String(raw)}
+        onChange={(event)=>{
+          const text=event.target.value;
+          setConfigValues((prev)=>({...prev,[field.name]:text===""?undefined:Number(text)}));
+        }}/>;
+    }
+    return <Input value={typeof raw==="string"?raw:""} maxLength={field.max_length}
+      onChange={(event)=>setConfigValues((prev)=>({...prev,[field.name]:event.target.value}))}/>;
+  }
+
   async function decide(toolName:string,effect:"allow"|"deny") {
     if(!agentId) return;
     setBusy(true);
@@ -313,20 +407,40 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         </Typography.Paragraph>
         <List size="small" loading={loading} dataSource={plugins}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("插件目录里没有可用插件。")}/>}}
-          renderItem={(plugin)=><List.Item actions={[
-            <Button key="install" size="small" disabled={!canWriteTools||busy||plugin.installed}
-              onClick={()=>void installPlugin(plugin)}>
-              {plugin.installed ? t("已装上") : t("装上")}
-            </Button>,
-          ]}>
-            <List.Item.Meta title={plugin.name}
+          renderItem={(plugin)=>{
+            const kindLabel=plugin.kind==="skill"?t("技能"):plugin.kind==="hook"?t("钩子"):"";
+            const imported=importedSkills[plugin.name];
+            return <List.Item actions={[
+              plugin.kind==="skill"
+                ? <Button key="skills" size="small" disabled={!canWriteTools||busy}
+                    onClick={()=>void importSkills(plugin)}>{t("导入技能")}</Button>
+                : <Button key="install" size="small"
+                    disabled={!canWriteTools||busy||plugin.installed||plugin.kind!=="tool"}
+                    onClick={()=>void installPlugin(plugin)}>
+                    {plugin.kind!=="tool" ? t("不可注册") : plugin.installed ? t("已装上") : t("装上")}
+                  </Button>,
+              plugin.config_fields.length>0
+                ? <Button key="config" size="small" disabled={!canWriteTools||busy||!agentId}
+                    onClick={()=>openPluginConfig(plugin)}>{t("配置")}</Button>
+                : null,
+            ].filter(Boolean)}>
+            <List.Item.Meta
+              title={<Space size={6} wrap>
+                <span>{plugin.icon?`${plugin.icon} `:""}{plugin.name}</span>
+                <Tag>v{plugin.version}</Tag>
+                {kindLabel&&<Tag color="blue">{kindLabel}</Tag>}
+                {plugin.ui?.entry&&<Tag color="purple">{t("自带界面")}</Tag>}
+                {imported&&<Tag color="success">{t("已导入 {0} 个技能",imported.length)}</Tag>}
+              </Space>}
               description={<>
                 {plugin.description||t("（无描述）")}
+                {plugin.skills.length?` · ${t("{0} 个技能",plugin.skills.length)}`:""}
+                {plugin.config_fields.length?` · ${t("{0} 项可配置",plugin.config_fields.length)}`:""}
                 {plugin.permissions.length?` · ${plugin.permissions.join("、")}`:""}
                 {plugin.requires_approval?t(" · 需人工审批"):""}
                 {plugin.read_only?t(" · 只读"):""}
               </>}/>
-          </List.Item>}/>
+          </List.Item>;}}
 
         <Typography.Title level={5} style={{marginTop:20}}>{t("插件市场")}</Typography.Title>
         <Typography.Paragraph type="secondary">

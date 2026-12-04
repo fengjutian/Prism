@@ -491,6 +491,12 @@ def _read_ui(ui: Any, directory: Path, kind: str) -> tuple[str, str]:
         safe_entry = _safe_relative_path(ui.get("entry"))
         if safe_entry is None:
             raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 ui.entry 不是合法的相对路径")
+        # 静态资源只从插件目录的 `ui/` 子树出（见 api/v1/tools/plugin_ui.py）。
+        # 允许清单指向别处等于让「有界面」变成「整个插件目录可下载」。
+        if not safe_entry.startswith("ui/"):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "插件清单的 ui.entry 必须放在 ui/ 目录下"
+            )
         if not (directory / safe_entry).is_file():
             raise AppError(
                 ErrorCode.VALIDATION_ERROR, f"插件清单的 ui.entry 指向的文件不存在：{safe_entry}"
