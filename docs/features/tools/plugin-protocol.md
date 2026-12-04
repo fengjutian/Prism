@@ -1,7 +1,8 @@
 # 插件化工具协议（本地插件目录）
 
 > 对标对象：Octop `infra/agents/plugins`（33 文件）+ `bundled/`（26 个内置插件）
-> 状态：**已实现**（协议 + 发现 + 执行 + 市场 + UI 渲染宿主）
+> 状态：**已实现**（协议 v2 + 发现 + 执行 + 市场 + 版本升级 + 每 Agent 配置
+> + 主题渲染宿主）；`kind=hook` 只有清单校验与契约，执行未做（见 §4）。
 
 ## 1. 问题
 
@@ -53,23 +54,30 @@ backend/plugins/
     main.py
 ```
 
-清单字段：
+清单字段（v2；`name` 是 v1 的叫法，保留兼容，与 `id` 同时出现时必须一致）：
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `name` | ✅ | 工具名，须匹配 `^[a-z][a-z0-9_.-]{1,63}$`（与 `dto.py` 的 `TOOL_NAME_PATTERN` 一致） |
+| `id` / `name` | ✅ | 工具名，须匹配 `^[a-z][a-z0-9_.-]{1,63}$`（与 `dto.py` 的 `TOOL_NAME_PATTERN` 一致） |
+| `kind` | | `tool`（默认）/ `skill` / `hook`，见 §3.9 |
 | `description` | | 给模型看的说明，≤2000 字 |
-| `version` | | 插件版本，仅用于展示 |
-| `input_schema` | ✅ | JSON Schema；注册后作为工具契约 |
+| `version` | | `X.Y.Z`；缺省 `0.0.0`。只接受三段数字——宽松解析会带来「1.2 与 1.2.0 相等吗」这种没有答案的问题 |
+| `input_schema` | `kind=tool` 必填 | JSON Schema；注册后作为工具契约 |
 | `permissions` | | 权限标签，如 `["read:text"]` |
 | `timeout_seconds` | | 默认 10，上限 60（与 `ToolCreate` 一致） |
 | `read_only` | | 只读工具在 ask / plan 模式下也可见 |
 | `requires_approval` | | 每次调用前需人工确认（HITL） |
-| `command` | ✅ | argv 列表，不经 shell；相对路径相对于插件目录解析 |
-| `ui.renderer` | | 前端渲染器名，白名单：`json` / `table` / `keyvalue` / `text`（见 §3.7） |
+| `command` | `kind=tool` 必填 | argv 列表，不经 shell；相对路径相对于插件目录解析 |
+| `entry` | `kind=hook` 必填 | 相对插件目录的 Python 入口；文件必须存在 |
+| `config_fields` | | **每 Agent 配置**的字段声明，见 §3.10 |
+| `icon` | | 展示用图标（emoji 或单字符），≤2048 字 |
+| `group` | | 展示用分组 slug：小写字母/数字/`-`，≤64 字 |
+| `ui.renderer` | | 前端内置渲染器名，白名单：`json` / `table` / `keyvalue` / `text` |
+| `ui.entry` | | 插件自带前端的入口（相对路径，文件必须存在）；与 `renderer` 二选一，写了它 `renderer` 不再后端校验 |
 | `market` | | **市场元数据**（`title` / `author` / `category` / `tags` / `icon` / `summary`），只用于市场展示 |
 
-清单里**不允许**声明 `env`（见 §3.3）。
+清单里**不允许**声明 `env`（见 §3.3）。路径类字段（`entry`、`ui.entry`）统一按
+`_safe_relative_path` 校验：拒绝绝对路径、盘符与 `..`，否则读写会跑出插件目录。
 
 ### 3.2 调用协议
 
@@ -77,7 +85,8 @@ backend/plugins/
 
 ```json
 // 写入插件 stdin
-{"arguments": {"text": "你好"}}
+{"arguments": {"text": "你好"}, "config": {"count_cjk_as_words": true},
+ "plugin": "word_count", "version": "1.1.0", "agent_id": "agt_..."}
 ```
 
 ```json
@@ -86,6 +95,10 @@ backend/plugins/
 ```
 
 失败时 `{"ok": false, "error": "..."}`，平台转成 `tool_execution_failed`。
+
+`arguments` 是**模型给的**调用参数，过 `input_schema` 校验；`config` 是**人填的**
+每 Agent 配置（§3.10），不经过 Schema，模型看不到也改不了。两者放在同一个信封里，
+但语义不能混用。老插件只读 `arguments`，多出来的键不影响它。
 
 ### 3.3 安全边界（最重要的一条）
 

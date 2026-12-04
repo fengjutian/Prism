@@ -1,4 +1,4 @@
-"""kind=skill 插件：把插件里的技能导进租户技能库。
+﻿"""kind=skill 插件：把插件里的技能导进租户技能库。
 
 守两件事：
 
@@ -58,7 +58,7 @@ def test_import_creates_disabled_skills(client, plugin_dir):
     assert response.status_code == 201, response.text
     assert sorted(response.json()["imported"]) == ["alpha", "beta"]
 
-    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()}
+    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()["items"]}
     assert set(skills) == {"alpha", "beta"}
     # 技能会进 system prompt，没人读过内容前不该默认生效
     assert skills["alpha"]["enabled"] is False
@@ -73,7 +73,7 @@ def test_reimport_updates_the_same_plugin_skills(client, plugin_dir):
     )
     assert _import(client).status_code == 201
 
-    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()}
+    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()["items"]}
     assert skills["alpha"]["description"] == "甲技能 v2"
     assert "新的做法" in skills["alpha"]["instructions"]
 
@@ -88,7 +88,7 @@ def test_import_refuses_to_overwrite_foreign_skill(client, plugin_dir):
 
     response = _import(client)
     assert response.status_code == 409, response.text
-    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()}
+    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()["items"]}
     assert skills["alpha"]["description"] == "手工技能"
 
 
@@ -116,3 +116,4 @@ def test_register_rejects_skill_plugin(client, plugin_dir):
     response = client.post("/api/v1/tools/plugins/skiller/register")
     assert response.status_code == 422, response.text
     assert client.get("/api/v1/tools").json()["total"] == 0
+

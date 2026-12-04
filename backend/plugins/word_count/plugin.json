@@ -1,7 +1,10 @@
 {
-  "name": "word_count",
+  "id": "word_count",
+  "version": "1.1.0",
+  "kind": "tool",
   "description": "统计一段文本的字符数、行数与词数",
-  "version": "1.0.0",
+  "icon": "🔤",
+  "group": "tools",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -17,5 +20,14 @@
   "timeout_seconds": 10,
   "read_only": true,
   "requires_approval": false,
+  "config_fields": [
+    {
+      "name": "count_cjk_as_words",
+      "type": "boolean",
+      "label": "把单个汉字也算成一个词",
+      "default": false
+    }
+  ],
+  "ui": {"renderer": "keyvalue"},
   "command": ["python", "main.py"]
 }
