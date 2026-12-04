@@ -1,0 +1,1 @@
+Billing topic keeps renewal policy notes.

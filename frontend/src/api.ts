@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PluginConfig,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
@@ -519,6 +519,13 @@ export const api={
   request<void>(
    `/tools/plugins/${encodeURIComponent(name)}/config?agent_id=${encodeURIComponent(agentId)}`,
    {method:"DELETE"}),
+ /** 钩子插件：本租户启用了哪些、宿主上有哪些可用。 */
+ pluginHooks:()=>request<PluginHookList>("/tools/plugins/hooks"),
+ bindPluginHook:(name:string,events?:string[])=>
+  request<PluginHookBinding>(`/tools/plugins/${encodeURIComponent(name)}/hook`,
+   {method:"PUT",body:JSON.stringify({events})}),
+ unbindPluginHook:(name:string)=>
+  request<void>(`/tools/plugins/${encodeURIComponent(name)}/hook`,{method:"DELETE"}),
  /** 插件市场：浏览是只读的，安装/上传只有平台超管能做。 */
  marketPlugins:(query?:string)=>
   request<MarketPlugin[]>(`/tools/plugins/market${query?`?q=${encodeURIComponent(query)}`:""}`),

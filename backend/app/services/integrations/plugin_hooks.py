@@ -139,7 +139,7 @@ async def _invoke(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-    except OSError as exc:
+    except OSError:
         logger.warning("hook process failed to start", extra={"fields": {"plugin": spec.name}})
         return None
 

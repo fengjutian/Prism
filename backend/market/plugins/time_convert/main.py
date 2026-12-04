@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 
 def main() -> int:
@@ -23,11 +23,11 @@ def main() -> int:
         if raw.isdigit() or (raw.startswith("-") and raw[1:].isdigit()):
             number = int(raw)
             seconds = number / 1000 if number > 10**11 else number
-            moment = datetime.fromtimestamp(seconds, tz=timezone.utc)
+            moment = datetime.fromtimestamp(seconds, tz=UTC)
         else:
             moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
             if moment.tzinfo is None:
-                moment = moment.replace(tzinfo=timezone.utc)
+                moment = moment.replace(tzinfo=UTC)
     except (ValueError, OverflowError, OSError) as exc:
         print(json.dumps({"ok": False, "error": f"时间解析失败：{exc}"}, ensure_ascii=False))
         return 0
@@ -38,7 +38,7 @@ def main() -> int:
             "ok": True,
             "result": {
                 "unix": int(moment.timestamp()),
-                "utc": moment.astimezone(timezone.utc).isoformat(),
+                "utc": moment.astimezone(UTC).isoformat(),
                 "local": local.isoformat(),
                 "offset_hours": offset,
             },

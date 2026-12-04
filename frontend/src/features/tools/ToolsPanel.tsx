@@ -5,7 +5,7 @@ import {
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,PluginConfigField,Tool} from "../../types";
+import type {Agent,AgentTool,AuditLog,AuditVerifyResult,MarketPlugin,Me,McpMarketEntry,McpServer,Plugin,PluginConfigField,PluginHookList,Tool} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -31,6 +31,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const {t,language}=usePreferences();
   const [tools,setTools]=useState<Tool[]>([]);
   const [plugins,setPlugins]=useState<Plugin[]>([]);
+  const [hooks,setHooks]=useState<PluginHookList>({bindings:[],available:[]});
   const [market,setMarket]=useState<MarketPlugin[]>([]);
   const [mcpServers,setMcpServers]=useState<McpServer[]>([]);
   const [mcpMarket,setMcpMarket]=useState<McpMarketEntry[]>([]);
@@ -69,17 +70,20 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   const reload=useCallback(async()=>{
     try {
-      const [toolPage,auditPage,pluginList,actionList]=await Promise.all([
+      const [toolPage,auditPage,pluginList,hookList,actionList]=await Promise.all([
         api.tools(),
         api.auditLogs(20),
         // 插件端点不可用时降级为空列表，不让整个工具面板挂掉。
         api.plugins().catch(()=>[] as Plugin[]),
+        // 钩子视图同样降级：拿不到就当「一个都没启用」。
+        api.pluginHooks().catch(()=>({bindings:[],available:[]}) as PluginHookList),
         // 动作清单同样按需拉取：拿不到就退回手填前缀。
         api.auditActions().catch(()=>[] as string[]),
       ]);
       setTools(toolPage.items);
       setAudits(auditPage.items);
       setPlugins(pluginList);
+      setHooks(hookList);
       setAuditActions(actionList);
     } catch(err) { onError(err); }
     finally { setLoading(false); }
@@ -237,6 +241,17 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
     try {
       const result=await api.importPluginSkills(plugin.name);
       setImportedSkills((prev)=>({...prev,[plugin.name]:result.imported}));
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  /** 钩子是租户级开关：启用后它才会在工具调用前后被调用。 */
+  async function toggleHook(plugin:Plugin, enabled:boolean) {
+    setBusy(true);
+    try {
+      if(enabled) await api.bindPluginHook(plugin.name);
+      else await api.unbindPluginHook(plugin.name);
+      await reload();
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -410,15 +425,22 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           renderItem={(plugin)=>{
             const kindLabel=plugin.kind==="skill"?t("技能"):plugin.kind==="hook"?t("钩子"):"";
             const imported=importedSkills[plugin.name];
+            const hookEnabled=hooks.bindings.some(
+              (binding)=>binding.plugin_name===plugin.name&&binding.enabled);
             return <List.Item actions={[
-              plugin.kind==="skill"
-                ? <Button key="skills" size="small" disabled={!canWriteTools||busy}
-                    onClick={()=>void importSkills(plugin)}>{t("导入技能")}</Button>
-                : <Button key="install" size="small"
-                    disabled={!canWriteTools||busy||plugin.installed||plugin.kind!=="tool"}
-                    onClick={()=>void installPlugin(plugin)}>
-                    {plugin.kind!=="tool" ? t("不可注册") : plugin.installed ? t("已装上") : t("装上")}
-                  </Button>,
+              plugin.kind==="hook"
+                ? <Switch key="hook" size="small" checked={hookEnabled}
+                    disabled={!canWriteTools||busy}
+                    checkedChildren={t("启用")} unCheckedChildren={t("停用")}
+                    onChange={(value)=>void toggleHook(plugin,value)}/>
+                : plugin.kind==="skill"
+                  ? <Button key="skills" size="small" disabled={!canWriteTools||busy}
+                      onClick={()=>void importSkills(plugin)}>{t("导入技能")}</Button>
+                  : <Button key="install" size="small"
+                      disabled={!canWriteTools||busy||plugin.installed}
+                      onClick={()=>void installPlugin(plugin)}>
+                      {plugin.installed ? t("已装上") : t("装上")}
+                    </Button>,
               plugin.config_fields.length>0
                 ? <Button key="config" size="small" disabled={!canWriteTools||busy||!agentId}
                     onClick={()=>openPluginConfig(plugin)}>{t("配置")}</Button>

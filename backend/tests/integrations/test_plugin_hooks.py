@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -141,16 +140,14 @@ def test_bind_rejects_tool_plugin(plugin_dir):
     )
     assert plugins.find_plugin("plain") is not None
 
-    with SessionLocal() as db:
-        with pytest.raises(AppError) as excinfo:
-            _bind(db, "plain")
+    with SessionLocal() as db, pytest.raises(AppError) as excinfo:
+        _bind(db, "plain")
     assert excinfo.value.status_code == 422
 
 
 def test_bind_requires_the_plugin_to_exist(plugin_dir):
-    with SessionLocal() as db:
-        with pytest.raises(AppError):
-            _bind(db, "ghost")
+    with SessionLocal() as db, pytest.raises(AppError):
+        _bind(db, "ghost")
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+{
+  "backend": "sqlite",
+  "namespace": "default",
+  "sqlite": {
+    "db_path": "~/.prism-memory/memory.db"
+  },
+  "postgres": {
+    "dsn": "postgresql://myhost/mydb"
+  },
+  "qdrant": {
+    "url": "http://localhost:6333"
+  }
+}

@@ -28,7 +28,6 @@ from app.api.v1.agents.agent_release import router as agent_release_router
 from app.api.v1.agents.agent_template import router as agent_template_router
 from app.api.v1.agents.agent_version import router as agent_version_router
 from app.api.v1.agents.avatar import router as avatar_router
-from app.api.v1.governance.confidentiality import router as confidentiality_router
 from app.api.v1.agents.avatar_upload import router as avatar_upload_router
 from app.api.v1.agents.avatar_upload import unavailable_router as avatar_upload_unavailable
 from app.api.v1.agents.expert_market import router as expert_market_router
@@ -46,6 +45,7 @@ from app.api.v1.execution.workflow_executions import router as workflow_executio
 from app.api.v1.governance.abac import router as abac_router
 from app.api.v1.governance.approval import router as approval_router
 from app.api.v1.governance.approval_flow import router as approval_flow_router
+from app.api.v1.governance.confidentiality import router as confidentiality_router
 from app.api.v1.governance.governance import router as governance_router
 from app.api.v1.governance.secret import router as secret_router
 from app.api.v1.identity.auth import router as auth_router

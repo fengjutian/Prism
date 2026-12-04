@@ -20,7 +20,7 @@ def main() -> int:
 
     limit = int(config.get("max_rows") or 100)
     reader = csv.reader(io.StringIO(text))
-    rows = [row for row in reader]
+    rows = list(reader)
     if not rows:
         print(json.dumps({"ok": True, "result": {"columns": [], "rows": []}}, ensure_ascii=False))
         return 0

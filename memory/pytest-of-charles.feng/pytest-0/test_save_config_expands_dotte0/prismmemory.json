@@ -1,0 +1,32 @@
+{
+  "profile": "privacy",
+  "namespace": "hermes__custom",
+  "recall": {
+    "raw_policy": "never",
+    "default_max_results": 3,
+    "default_corpus": "memory",
+    "layer_order": [
+      "atom",
+      "page",
+      "raw"
+    ]
+  },
+  "capture": {
+    "include_roles": [
+      "user",
+      "tool"
+    ],
+    "min_message_chars": 25,
+    "include_tool_results": true,
+    "skip_memory_echo": false
+  },
+  "privacy": {
+    "redact_secrets": false,
+    "redact_patterns": [
+      "internal-[A-Z]+",
+      "secret-[0-9]+"
+    ],
+    "store_raw_content": false,
+    "store_tool_payloads": true
+  }
+}

@@ -1,0 +1,1 @@
+{"plugins": {"entries": {"prismmemory": {"enabled": true, "config": {"namespace": "openclaw__live", "db_path": "D:\\github\\open-agent-os\\memory\\pytest-of-charles.feng\\pytest-0\\test_doctor_uses_configured_db0\\openclaw_home\\memory.sqlite"}}}}}

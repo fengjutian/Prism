@@ -258,6 +258,19 @@ export interface PluginConfig {
  config:Record<string,unknown>;
 }
 
+/** 本租户对某个钩子插件的启用记录。 */
+export interface PluginHookBinding {
+ plugin_name:string;
+ events:string[];
+ enabled:boolean;
+}
+
+/** 钩子视图：已启用的 + 宿主上可用的。 */
+export interface PluginHookList {
+ bindings:PluginHookBinding[];
+ available:string[];
+}
+
 /** 插件目录里已发现的一个插件。 */
 export interface Plugin {
  name:string; description:string; version:string;
