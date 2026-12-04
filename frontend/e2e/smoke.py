@@ -1,4 +1,4 @@
-﻿"""用 headless Chromium 真实走一遍前端。
+"""用 headless Chromium 真实走一遍前端。
 
 覆盖：登录页 → 建 Agent → 建会话 → 流式发消息 → 各视图 →
 窄屏与手机宽度布局，并保存截图。
@@ -45,7 +45,9 @@ def main() -> int:
 
     with sync_playwright() as p:
         browser = launch(p)
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        # 断言用的是中文文案，而 CI 浏览器的 Accept-Language 是 en-US：服务端 i18n
+        # 会据此回英文，所有中文选择器都会落空。语境固定成 zh-CN，与用例口径一致。
+        page = browser.new_page(locale="zh-CN", viewport={"width": 1280, "height": 900})
         page.goto(BASE, wait_until="networkidle")
 
         # ---- 1. 登录 ----
