@@ -159,10 +159,15 @@ Tool Registry → JSON Schema → Policy Engine（默认拒绝）→ Audit → E
 | 接口 | 权限 | 说明 |
 |---|---|---|
 | `GET /api/v1/tools/plugins` | `read:tools` | 列出已发现的插件，标注是否已在本租户注册 |
-| `POST /api/v1/tools/plugins/{name}/register` | `write:tools` | 把插件注册进**当前租户**的工具表 |
+| `POST /api/v1/tools/plugins/{name}/register` | `write:tools` | 把插件注册进**当前租户**的工具表（仅 `kind=tool`） |
+| `POST /api/v1/tools/plugins/{name}/skills/import` | `write:tools` | 把 `kind=skill` 插件的技能导进当前租户技能库 |
+| `GET /api/v1/tools/plugins/{name}/config` | `read:tools` | 读某个 Agent 在这个插件上的配置（`agent_id` 必填） |
+| `PUT /api/v1/tools/plugins/{name}/config` | `write:tools` | 覆盖某个 Agent 在这个插件上的配置 |
+| `DELETE /api/v1/tools/plugins/{name}/config` | `write:tools` | 删掉配置，回到清单默认值 |
 | `GET /api/v1/tools/plugins/market` | `read:tools` | 浏览插件市场（支持 `q` 关键词、`category` 分类） |
-| `GET /api/v1/tools/plugins/market/{id}` | `read:tools` | 市场条目详情 |
+| `GET /api/v1/tools/plugins/market/{id}` | `read:tools` | 市场条目详情（含 `installed_version` / `upgrade_available`） |
 | `POST /api/v1/tools/plugins/market/{id}/install` | **平台超管** | 把市场条目装进插件目录 |
+| `POST /api/v1/tools/plugins/market/{id}/upgrade` | **平台超管** | 换成市场版本（`allow_downgrade` 显式开降级） |
 | `DELETE /api/v1/tools/plugins/market/{id}` | **平台超管** | 从插件目录卸载 |
 | `POST /api/v1/tools/plugins/market/upload` | **平台超管** | 上传 zip 插件包到市场 |
 
@@ -186,6 +191,7 @@ Tool Registry → JSON Schema → Policy Engine（默认拒绝）→ Audit → E
   → POST /tools/plugins/market/{id}/install 复制进插件目录
   → POST /tools/plugins/{name}/register 注册进租户工具表
   → 加 allow 规则后即可调用
+  → 之后市场有了新版本：POST /tools/plugins/market/{id}/upgrade
 ```
 
 安装是**复制**而不是软链：插件目录是执行目录，软链会让「条目被删了但工具还注册着」
@@ -211,12 +217,94 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 运行时随工具结果一起发到前端（`tool.result` 事件的 `renderer` 字段）。
 存它不削弱 §3.3 的边界——它既不是路径也不是命令。
 
+### 3.9 扩展点种类（`kind`）
+
+一个插件可以贡献三种东西之一。清单里写 `kind`，缺省 `tool`：
+
+| `kind` | 插件提供什么 | 落到哪里 | 状态 |
+|---|---|---|---|
+| `tool` | 一个可调用工具（`command` + `input_schema`） | 租户工具表（注册后） | ✅ |
+| `skill` | `skills/<name>/SKILL.md` | 租户技能库（导入后） | ✅ |
+| `hook` | `entry` 指定的 Python 入口，在运行时事件上被调用 | —— | 📋 契约已定，执行未做 |
+
+**`skill` 为什么是「导入」而不是「安装」**：装插件是**宿主动作**（平台超管），
+技能是**租户内容**。平台超管把一个插件放到宿主上，不等于每个租户都愿意接受
+它带来的提示词。所以流程是：
+
+```text
+平台超管安装插件 → 租户管理员 POST /tools/plugins/{name}/skills/import
+  → 每个 SKILL.md 变成一行 Skill（enabled=false，来源 plugin:<name>）
+  → 和手工建的技能完全一样：可编辑、可停用、可挂到 Agent 上
+```
+
+导入默认停用：技能会进 system prompt，没人读过内容之前不该改变 Agent 行为。
+同一个插件重复导入会**覆盖自己上次导入的那份**（插件升级后技能跟着更新）；
+同名技能来自别处（手工建的、别的插件）则 409，不覆盖别人的内容。
+
+**`hook` 为什么还没接**：我们的插件是**子进程**，一个事件一次调用就是一次进程启动。
+在把「哪些事件值得付这个代价」「事件能不能改payload / 能不能否决」定清楚之前，
+先只把清单与校验做出来（`kind: hook` + `entry` 必须存在），不做半生效的运行时。
+这是有意的取舍，不是遗漏。
+
+### 3.10 每 Agent 配置（`config_fields`）
+
+插件可以声明「每个 Agent 各自填什么」。值存在 `agent_tool_configs` 表里，
+**不是**工具调用参数：模型看不到、`input_schema` 也不校验它。
+
+```json
+"config_fields": [
+  {"name": "count_cjk_as_words", "type": "boolean", "label": "把单个汉字也算成一个词",
+   "default": false},
+  {"name": "tone", "type": "select", "options": ["plain", "formal"], "default": "plain"},
+  {"name": "prefix", "type": "text", "max_length": 20},
+  {"name": "limit", "type": "number", "default": 10}
+]
+```
+
+| 字段 | 说明 |
+|---|---|
+| `name` | `^[A-Za-z][A-Za-z0-9_-]{0,31}$`，一个插件内不重复 |
+| `type` | `text` / `number` / `boolean` / `select`，只有这四种 |
+| `label` | 表单标签，≤120 字 |
+| `required` | 必填项缺失时保存直接 422 |
+| `default` | 缺省值；`select` 的默认值必须在 `options` 里 |
+| `options` | 仅 `select`：非空字符串数组，≤50 个 |
+| `max_length` | 仅 `text`：1–2000，默认 2000 |
+
+为什么不做自由 JSON：配置会随**每次**调用发给一个子进程，形状不固定就没有
+「这个值能不能写进数据库」的判断，最后变成插件自己解析、自己报错。
+
+校验规则：未知字段 422（多半是前端缓存了旧表单，悄悄丢掉会让人以为值生效了）、
+必填缺失 422、类型不符 422。读取时把清单默认值合并进来——插件升级后新增带默认值的
+字段，老配置不会因为少一个键就让插件拿到 `undefined`。
+
+接口见 §3.6；值随调用下发见 §3.2 的信封 `config`。
+
+### 3.11 版本与升级
+
+`version` 是 `X.Y.Z`，比较用三元组而不是字符串：字符串比较会把 `1.10.0` 判成
+比 `1.9.0` 旧。
+
+市场条目会带上 `installed_version` 与 `upgrade_available`；升级走
+`POST /tools/plugins/market/{id}/upgrade`（平台超管）：
+
+- 没装过 → 404（升级不是安装）；
+- 市场版本 == 已装版本 → 409，别让「点了一下没反应」变成常态；
+- 市场版本更旧 → 409，只有显式 `allow_downgrade=true` 才换——自动降级会把
+  「运维回滚了市场」变成「所有实例静默变旧」；
+- 换的时候先复制到同目录的临时目录、再整体换位，中途失败旧版本还在。
+
+升级**不改**各租户已注册的 `ToolDefinition`：工具行只记插件名与展示用
+`renderer` / `ui_entry`，插件内部换版本对租户是透明的。反过来说，插件改了
+`input_schema` 或描述，已注册的那行不会自动更新——要更新得重新注册。
+这是刻意的：工具契约变更应该是一次显式动作。
+
 ## 4. 边界与已知限制
 
 **不做什么**
 
-- **不做签名校验、在线商店、版本升级**——市场是运维自己维护的目录，
-  没有第三方来源，也就没有供应链问题；
+- **不做签名校验、在线商店、远程目录**——市场是运维自己维护的目录，
+  没有第三方来源，也就没有供应链问题（版本与升级已在本地目录内做，见 §3.11）；
 - **不做租户级插件隔离**：插件目录是全局的，区别只在哪个租户注册了它；
 - **不做热重载**：插件的发现是**每次调用现扫目录**，改了插件文件下一次调用就生效，
   但**已注册的 `ToolDefinition` 不会自动更新**——改了清单要重新注册；
@@ -224,8 +312,10 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
   这是有意的：少一个状态来源，少一类"上次调用污染这次"的 bug；
 - **不做插件之间的依赖、编排、组合**；
 - **不做容器级隔离**（要隔离用 `executor`）；
-- **不做自带前端代码的插件**：渲染器只能是白名单里的四个内置实现，
-  没有 iframe / sandbox。
+- **`kind=hook` 只有清单与校验，没有运行时**（见 §3.9）；
+- **插件自带前端只到「清单 + 下发」**：`ui.entry` 会校验、会存进
+  `ToolDefinition.config` 发给前端，但前端还没有加载器（iframe 或宿主内 ESM）。
+  在那之前渲染器仍然是 §3.8 的四个内置实现。
 
 **已知限制**
 
@@ -244,9 +334,12 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 | 关注点 | 位置 |
 |---|---|
 | 发现 / 清单校验 / 子进程执行 | `backend/app/services/integrations/plugins.py` |
-| 市场（浏览 / 安装 / 卸载 / 上传） | `backend/app/services/integrations/plugin_market.py` |
+| 市场（浏览 / 安装 / 升级 / 卸载 / 上传） | `backend/app/services/integrations/plugin_market.py` |
+| 每 Agent 配置（校验 / 落库 / 合并默认值） | `backend/app/services/integrations/plugin_config.py` |
+| `kind=skill`：把 SKILL.md 导进技能库 | `backend/app/services/integrations/plugin_skills.py` |
 | 执行分支 | `backend/app/services/tooling/tool_executor.py`（`execution_type == "plugin"`） |
-| 接口 | `backend/app/api/v1/tools/plugins.py`、`backend/app/api/v1/tools/plugin_market.py` |
+| 配置表 | `backend/app/models/entities.py`（`AgentToolConfig`）、`backend/alembic/versions/c4a71f9d3e28_add_agent_tool_configs.py` |
+| 接口 | `backend/app/api/v1/tools/plugins.py`、`backend/app/api/v1/tools/plugin_config.py`、`backend/app/api/v1/tools/plugin_market.py` |
 | 包上传（multipart，依赖缺失时降级 501） | `backend/app/api/v1/tools/plugin_market_upload.py` |
 | 示例插件 | `backend/plugins/word_count/` |
 | 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（工具面板的「插件」分区） |
@@ -255,16 +348,30 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 ## 6. 测试
 
 - 清单校验：缺 `name` / 非法工具名 / `input_schema` 不合法 / `command` 不是列表 → 拒绝该插件；
+- 清单 v2：`id`/`name` 同时出现且不一致 → 拒绝；版本不是 `X.Y.Z` → 拒绝；
+  `config_fields` 非法（重名 / 类型不认识 / `select` 没 options / 默认值不在 options 里 /
+  `max_length=0`）→ 拒绝；`ui.entry` 指向不存在的文件或 `..` → 拒绝；
+  `kind=skill` 没有 `skills/` → 拒绝；`kind=hook` 没有 `entry` → 拒绝
+  （`backend/tests/integrations/test_plugin_manifest_v2.py`）；
+- 版本比较：`1.10.0` 新于 `1.9.0`（数值比较，不是字符串比较）；
 - 发现：目录不存在返回空列表；坏插件被跳过且不影响好插件；
 - 执行：正常返回；插件返回 `ok:false` → `tool_execution_failed`；插件超时 → `tool_timeout`；
   插件吐非 JSON → `tool_execution_failed`；
 - 治理链：插件工具**默认被策略拒绝**（和内建工具一样）；
   参数不合 schema → 422；`requires_approval` → 挂起等待人工批准；
 - 注册：`POST /tools/plugins/{name}/register` 在当前租户建出工具；
-  重复注册 → 409；未注册时列表里 `installed=false`；
+  重复注册 → 409；未注册时列表里 `installed=false`；`kind=skill` 注册 → 422；
 - 越权：viewer 注册插件 → 403；跨租户看不到对方的注册；
 - 渲染器：清单里写未知 `ui.renderer` → 插件仍可用，渲染器降级为默认；
 - 市场：目录里放条目 → 能浏览、按关键词/分类过滤；租户管理员安装 → 403；
   平台超管安装 → 装上并能被插件目录发现；重复安装 → 409；卸载后目录消失；
-  上传 zip → 进市场；zip-slip（`../../evil.txt`）→ 422 且目录外没有文件被写出来。
+  上传 zip → 进市场；zip-slip（`../../evil.txt`）→ 422 且目录外没有文件被写出来；
+- 版本升级：市场版本更新后 `upgrade_available=true`；升级替换目录内容；
+  同版本 409；降级默认 409、带 `allow_downgrade` 才换；未安装 404；非平台超管 403；
+- 每 Agent 配置：默认值来自清单；未知字段 / 必填缺失 / 类型不符 → 422；
+  删除后回到默认值；viewer 写配置 → 403；配置**确实**进了插件进程的信封
+  （`backend/tests/integrations/test_plugin_config.py`）；
+- 技能导入：导入后技能默认 `enabled=false`、来源是 `plugin:<name>`；
+  同插件重复导入覆盖自己那份；撞上手工技能 → 409 且不覆盖
+  （`backend/tests/integrations/test_plugin_skills_import.py`）。
 

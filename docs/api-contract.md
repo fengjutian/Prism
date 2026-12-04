@@ -1018,14 +1018,28 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 插件目录里的 `command` 是任意进程启动，所以**只有平台超管**能装插件进来。
 
 - `GET /tools/plugins`：列出已发现的插件。
-  响应 `[{ name, description, version, input_schema, permissions, timeout_seconds,
-  read_only, requires_approval, installed, ui }]`，`installed` 表示本租户是否已注册，
-  `ui.renderer` 是前端渲染器名（空串 = 默认渲染器）。需要 `read:tools`。
+  响应 `[{ name, description, version, kind, icon, group, input_schema, permissions,
+  timeout_seconds, read_only, requires_approval, config_fields, skills, installed, ui }]`，
+  `installed` 表示本租户是否已注册，`ui.renderer` 是前端渲染器名（空串 = 默认渲染器），
+  `ui.entry` 是插件自带前端入口（相对路径，前端加载器尚未接）。需要 `read:tools`。
 - `POST /tools/plugins/{name}/register`：把插件注册进**当前租户**的工具表，
-  返回 `Tool`。插件不在目录里 → 404；同名工具已存在 → 409。需要 `write:tools`（admin）。
-- 注册后的工具 `execution_type=plugin`，`config={"plugin": "<名字>"}`——
+  返回 `Tool`。插件不在目录里 → 404；同名工具已存在 → 409；
+  `kind` 不是 `tool` → 422（技能插件走下面的导入接口）。需要 `write:tools`（admin）。
+- `POST /tools/plugins/{name}/skills/import`：把 `kind=skill` 插件的
+  `skills/*/SKILL.md` 导进当前租户技能库，返回 `{ plugin, imported }`。
+  导入的技能 `enabled=false`、`package_source=plugin:<name>`；
+  同名技能来自别处 → 409。需要 `write:tools`。
+- `GET /tools/plugins/{name}/config?agent_id=…`：读某个 Agent 的插件配置，
+  响应 `{ tool_name, agent_id, fields, config }`，`config` 已合并清单默认值。
+  需要 `read:tools`。
+- `PUT /tools/plugins/{name}/config?agent_id=…`：整体覆盖配置，body `{ config }`。
+  未知字段 / 必填缺失 / 类型不符 → 422。需要 `write:tools`。
+- `DELETE /tools/plugins/{name}/config?agent_id=…`：删掉配置（回到默认值），204。
+  需要 `write:tools`。
+- 注册后的工具 `execution_type=plugin`，`config={"plugin": "<名字>", "version": "<版本>"}`——
   **只存插件名**，插件的位置与命令行不在数据库里。
-  插件声明了渲染器时额外带 `renderer`（展示提示，不是路径也不是命令）。
+  插件声明了渲染器时额外带 `renderer`，声明了自带前端时带 `ui_entry`
+  （都是展示提示，不是路径也不是命令）。
 - 也可以用 `POST /tools` 直接建 `execution_type=plugin` 的工具，
   但 `config.plugin` 必须指向已发现的插件，否则 422。
 - 插件工具与其它工具走**同一条治理链**：Schema 校验 → 策略（默认拒绝）→ 审计 → 执行。
@@ -1037,11 +1051,15 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 每个子目录是一个条目（`plugin.json` + 实现，目录名必须等于清单里的 `name`）。
 
 - `GET /tools/plugins/market`：浏览市场。支持 `q`（关键词）与 `category`。
-  响应 `[{ id, name, title, description, summary, version, author, category,
-  tags, icon, permissions, read_only, renderer, installed }]`。需要 `read:tools`。
+  响应 `[{ id, name, title, description, summary, version, kind, author, category,
+  group, tags, icon, permissions, read_only, renderer, ui_entry, config_fields, skills,
+  installed, installed_version, upgrade_available }]`。需要 `read:tools`。
 - `GET /tools/plugins/market/{id}`：条目详情。找不到 → 404。
 - `POST /tools/plugins/market/{id}/install`：把条目复制进插件目录。
   已装过 → 409；条目不存在 → 404。**需要平台超管**（`is_platform_admin`），否则 403。
+- `POST /tools/plugins/market/{id}/upgrade`：把已装插件换成市场版本。
+  未装 → 404；同版本 → 409；市场版本更旧 → 409，带 `allow_downgrade=true` 才换。
+  **需要平台超管**。
 - `DELETE /tools/plugins/market/{id}`：从插件目录卸载。**需要平台超管**。
 - `POST /tools/plugins/market/upload`：上传 zip 插件包（multipart，字段 `file`）。
   不是合法 zip / 没有 `plugin.json` / 路径逃逸 → 422；体积超限 → 413。
