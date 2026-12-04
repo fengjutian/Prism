@@ -78,6 +78,8 @@ def test_checkpoint_rewind_refuses_later_edit(folder):
 def test_checkpoint_api_preview_and_rewind(client, agent, folder):
     target = folder / "note.md"
     target.write_bytes(b"after\n")
+    created = folder / "created.md"
+    created.write_bytes(b"new\n")
     run_id = f"run_{uuid4().hex}"
     grant = local_directory_grant_key()
     with SessionLocal() as db:
@@ -93,13 +95,23 @@ def test_checkpoint_api_preview_and_rewind(client, agent, folder):
             tool_name="local_directory.modify", status="succeeded",
             file_checkpoint={"grant_key": grant, "path": "note.md", "before": "before\n", "after": "after\n"},
         ))
+        db.add(ToolInvocation(
+            run_id=run_id, agent_id=agent["id"], tenant_id="default",
+            tool_name="local_directory.create", status="succeeded",
+            file_checkpoint={"grant_key": grant, "path": "created.md", "before": None, "after": "new\n"},
+        ))
         db.commit()
     url = f"/api/v1/runs/{run_id}/file-checkpoints"
     preview = client.get(url).json()
     assert preview["can_rewind"]
-    assert "-before\n+after\n" in preview["files"][0]["diff"]
+    assert any("-before\n+after\n" in file["diff"] for file in preview["files"])
+    created.write_bytes(b"user edit\n")
+    assert client.post(f"{url}/rewind").status_code == 409
+    assert target.read_bytes() == b"after\n"
+    created.write_bytes(b"new\n")
     assert client.post(f"{url}/rewind").status_code == 200
     assert target.read_bytes() == b"before\n"
+    assert not created.exists()
     assert client.post(f"{url}/rewind").status_code == 409
 
 

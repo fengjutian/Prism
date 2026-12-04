@@ -6,6 +6,7 @@ import {api} from "../../api";
 import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
 import {MemoryTransfer} from "./MemoryTransfer";
+import {MemoryPolicy} from "./MemoryPolicy";
 import {usePreferences} from "../../preferences/Preferences";
 
 export function MemoryPanel({agents,me,onError,initialFocus}:{
@@ -86,6 +87,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
           {!shown.length&&<tr><td colSpan={4}>{t(loading?"加载中…":"还没有记忆。")}</td></tr>}
         </tbody>
       </Table>
+      {me?.permissions.includes("write:agents")&&<MemoryPolicy agents={agents}/>}
     </section>
     <Dialog open={dialog==="create"} title={t("记一条")} closeLabel={t("关闭")} closeDisabled={busy} onOpenChange={(open)=>{
       if(!open&&!busy) setDialog(null);

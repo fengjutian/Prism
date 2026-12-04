@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from difflib import unified_diff
 
@@ -22,7 +23,13 @@ from app.models.entities import Agent, Run, RunEvent, ToolInvocation
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
 from app.services.audit.service import AuditService, prefix_condition
 from app.services.governance import abac
-from app.services.tooling.local_directory import LOCAL_DIRECTORY_WRITE_TOOLS, modify_local_file, read_local_file
+from app.services.tooling.local_directory import (
+    LOCAL_DIRECTORY_WRITE_TOOLS,
+    create_local_file,
+    modify_local_file,
+    read_local_file,
+    remove_checkpoint_file,
+)
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -50,6 +57,53 @@ def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
     return agent, invocations, run.finished_at is not None and run.checkpoint is None
 
 
+def _checkpoint_plan(agent, invocations, finished):
+    reason = None if finished else "Run is still active or waiting for approval"
+    groups = {}
+    for invocation in invocations:
+        checkpoint = invocation.file_checkpoint
+        if not checkpoint:
+            if invocation.status in {"succeeded", "running"}:
+                reason = "A file write has no checkpoint"
+            continue
+        path = checkpoint["path"]
+        key = os.path.normcase(path)
+        previous = groups.get(key)
+        if previous is not None and (
+            previous["after"] != checkpoint["before"] or previous["grant_key"] != checkpoint["grant_key"]
+        ):
+            reason = "File contents changed between writes"
+        groups[key] = {**checkpoint, "before": previous["before"] if previous else checkpoint["before"]}
+    files = []
+    for checkpoint in groups.values():
+        path = checkpoint["path"]
+        conflict = None
+        if checkpoint.get("rewound"):
+            reason = "Already rewound"
+        elif agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
+            raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
+        else:
+            try:
+                current = read_local_file({"path": path}, grant_key=checkpoint["grant_key"])["text"]
+                if current != checkpoint["after"]:
+                    conflict = "File contents changed after the run"
+            except AppError:
+                conflict = "File is missing, unreadable, or outside the current grant"
+            if conflict:
+                reason = "Resolve file conflicts before rewinding"
+        files.append({
+            "path": path, "conflict": conflict is not None, "reason": conflict,
+            "rewound": bool(checkpoint.get("rewound")),
+            "diff": "".join(unified_diff(
+                (checkpoint["before"] or "").splitlines(keepends=True),
+                checkpoint["after"].splitlines(keepends=True),
+                fromfile="/dev/null" if checkpoint["before"] is None else f"a/{path}",
+                tofile=f"b/{path}",
+            )),
+        })
+    return list(groups.values()), {"files": files, "reason": reason, "can_rewind": bool(files) and reason is None}
+
+
 @router.get("/runs/{run_id}/file-checkpoints")
 def preview_file_checkpoints(
     run_id: str,
@@ -57,28 +111,8 @@ def preview_file_checkpoints(
     db: Session = Depends(get_db),
 ):
     agent, invocations, finished = _run_file_checkpoints(db, principal, run_id)
-    files = []
-    for invocation in invocations:
-        checkpoint = invocation.file_checkpoint
-        if not checkpoint:
-            continue
-        path = checkpoint["path"]
-        if agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
-            raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
-        current = read_local_file({"path": path}, grant_key=checkpoint["grant_key"])["text"]
-        diff = "".join(unified_diff(
-            checkpoint["before"].splitlines(keepends=True),
-            checkpoint["after"].splitlines(keepends=True),
-            fromfile=f"a/{path}", tofile=f"b/{path}",
-        ))
-        files.append({
-            "path": path, "diff": diff, "conflict": current != checkpoint["after"],
-            "rewound": bool(checkpoint.get("rewound")),
-        })
-    return {"files": files, "can_rewind": (
-        finished and len(invocations) == len(files) == 1
-        and not files[0]["conflict"] and not files[0]["rewound"]
-    )}
+    _, preview = _checkpoint_plan(agent, invocations, finished)
+    return preview
 
 
 @router.post("/runs/{run_id}/file-checkpoints/rewind")
@@ -88,28 +122,45 @@ def rewind_file_checkpoint(
     db: Session = Depends(get_db),
 ):
     agent, invocations, finished = _run_file_checkpoints(db, principal, run_id)
-    if not finished or len(invocations) != 1 or not invocations[0].file_checkpoint:
+    checkpoints, preview = _checkpoint_plan(agent, invocations, finished)
+    if not preview["can_rewind"]:
         raise AppError(
-            ErrorCode.VALIDATION_ERROR, "Rewind requires one checkpoint in a finished run", status_code=409,
+            ErrorCode.VALIDATION_ERROR, preview["reason"] or "No file checkpoints", status_code=409,
         )
-    invocation = invocations[0]
-    checkpoint = invocation.file_checkpoint
-    if checkpoint.get("rewound"):
-        raise AppError(ErrorCode.VALIDATION_ERROR, "Checkpoint already rewound", status_code=409)
-    if agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
-        raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
-    result = modify_local_file(
-        {"path": checkpoint["path"], "text": checkpoint["before"]},
-        grant_key=checkpoint["grant_key"], expected_text=checkpoint["after"],
-    )
-    invocation.file_checkpoint = {**checkpoint, "rewound": True}
+    applied = []
+    try:
+        for checkpoint in checkpoints:
+            path, before, after = checkpoint["path"], checkpoint["before"], checkpoint["after"]
+            grant = checkpoint["grant_key"]
+            if before is None:
+                remove_checkpoint_file(path, grant_key=grant, expected_text=after)
+            else:
+                modify_local_file({"path": path, "text": before}, grant_key=grant, expected_text=after)
+            applied.append(checkpoint)
+    except (AppError, OSError, ValueError) as exc:
+        failed = []
+        for checkpoint in reversed(applied):
+            path, before = checkpoint["path"], checkpoint["before"]
+            arguments = {"path": path, "text": checkpoint["after"]}
+            try:
+                if before is None:
+                    create_local_file(arguments, grant_key=checkpoint["grant_key"])
+                else:
+                    modify_local_file(arguments, grant_key=checkpoint["grant_key"], expected_text=before)
+            except AppError:
+                failed.append(path)
+        message = ("Could not restore: " + ", ".join(failed)) if failed else "File rewind failed"
+        raise AppError(ErrorCode.VALIDATION_ERROR, message, status_code=409) from exc
+    for invocation in invocations:
+        if invocation.file_checkpoint:
+            invocation.file_checkpoint = {**invocation.file_checkpoint, "rewound": True}
     AuditService(db).record(
         action="run.file_checkpoint.rewind", actor=f"key:{principal.key_id}",
         resource=f"run:{run_id}", decision="allow", reason="Restored pre-write file content",
-        detail={"invocation_id": invocation.id},
+        detail={"paths": [checkpoint["path"] for checkpoint in checkpoints]},
     )
     db.commit()
-    return result
+    return {"paths": [checkpoint["path"] for checkpoint in checkpoints]}
 
 
 @router.get("/me", response_model=MeRead)

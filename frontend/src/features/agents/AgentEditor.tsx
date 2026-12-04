@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Field, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
+import {AgentMcpSettings} from "./AgentMcpSettings";
 import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
@@ -302,6 +303,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
           value={draft.system_prompt}
           onChange={(event)=>updateDraft({system_prompt:event.target.value})}/>
       </Field>
+      {open&&agent&&<AgentMcpSettings key={agent.id} agentId={agent.id}/>}
     </div>
 
     <Modal title={t("版本历史")} open={versionsOpen} width={680}

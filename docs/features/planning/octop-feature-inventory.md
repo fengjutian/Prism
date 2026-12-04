@@ -305,9 +305,9 @@
 
 下表以仓库内 Octop 副本为参照，不计入 §15 的原基线统计。前三项已接入后端 API，当前交付范围如下。
 
-- 文件检查点：`GET /api/v1/runs/{run_id}/file-checkpoints` 查看差异和冲突，`POST /api/v1/runs/{run_id}/file-checkpoints/rewind` 执行回退。首版仅支持已结束且只有一次本地文本修改的运行，写回前核对文件内容和当前目录授权。
-- Agent MCP：`PUT /api/v1/agents/{agent_id}/mcp` 接收 `{"enabled": true}`。原生客户端携平台凭据向 `POST /api/v1/mcp/agents` 发送 MCP 请求。每次调用建立独立会话，沿用消息入口的权限、配额和审批。
-- 强记忆：`GET/PUT /api/v1/agents/{agent_id}/memory-policy` 管理 `profile`、`instructions`、`reviewed_ids`（审阅后允许召回）和 `suppressed_ids`（暂停召回）。自动记忆的候选按词汇重合识别，待审期间暂停自动召回。配置从下一次构造模型上下文时生效。
+- 文件检查点：运行详情提供差异、冲突原因和回退入口。已结束运行中的本地文本修改和新建可一起回退，修改恢复原内容，新建文件移除。先检查全部文件，执行中失败时尝试恢复之前已操作的文件。
+- Agent MCP：Agent 编辑页可发布工具、复制连接配置和使用 Ask 模式测试。原生客户端携平台凭据向 `POST /api/v1/mcp/agents` 发送 MCP 请求。每次调用建立独立会话，沿用消息入口的权限、配额和审批。
+- 强记忆：记忆页面可编辑手工资料，并逐条保留、暂停或恢复自动召回。候选按词汇重合识别，待审期间暂停自动召回。配置从下一次构造模型上下文时生效。
 
 | 优先级 | 缺口 | 本仓基础与首版验收 | Octop 参考（`api/routers/`） |
 |---|---|---|---|

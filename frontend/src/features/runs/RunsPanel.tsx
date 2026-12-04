@@ -2,6 +2,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Button, Card, Descriptions, Empty, Input, Select, Table, Tag, Typography} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
+import {FileCheckpoints} from "./FileCheckpoints";
 import type {Agent,ContextBreakdown,Run,RunEvent} from "../../types";
 import {shortId,time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
@@ -238,6 +239,7 @@ export function RunsPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
         {t("{0} · {1} 轮 · {2} 次工具调用", selected.status, selected.iterations, selected.tool_calls)}
       </Tag>}>
       {selected ? <>
+        <FileCheckpoints key={selected.id} runId={selected.id} status={selected.status}/>
         <Typography.Paragraph type="secondary">
           {t("会话")}{" "}
           {selected.conversation_id ? shortId(selected.conversation_id) : "—"}

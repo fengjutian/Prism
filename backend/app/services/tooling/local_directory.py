@@ -89,6 +89,20 @@ def _windows_final_path(fd: int) -> str:
     return buf.value
 
 
+def _open_parent(root: Path, parts: list[str]) -> int:
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+    parent = os.open(root.anchor, flags)
+    try:
+        for part in [*root.parts[1:], *parts[:-1]]:
+            child = os.open(part, flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        return parent
+    except BaseException:
+        os.close(parent)
+        raise
+
+
 def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> int:
     access = os.O_RDWR if write else os.O_RDONLY
     if os.name == "nt":
@@ -110,13 +124,8 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         except BaseException:
             os.close(fd)
             raise
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
-    parent = os.open(root.anchor, flags)
+    parent = _open_parent(root, parts)
     try:
-        for part in [*root.parts[1:], *parts[:-1]]:
-            child = os.open(part, flags, dir_fd=parent)
-            os.close(parent)
-            parent = child
         if create:
             access = os.O_WRONLY | os.O_CREAT | os.O_EXCL
         return os.open(parts[-1], access | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=parent)
@@ -124,28 +133,35 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         os.close(parent)
 
 
+def _file_parts(relative: str) -> list[str]:
+    parts = relative.split("/")
+    if any(
+        not part or len(part.encode("utf-16-le")) > 510 or part in {".", ".."} or part.endswith((" ", "."))
+        or re.search(r'[\\:\x00-\x1f<>"|?*]', part) or _WINDOWS_DEVICE.match(part)
+        for part in parts
+    ):
+        raise ValueError("Invalid relative path")
+    return parts
+
+
 def _access_local_file(
     arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None,
-    before_write: Callable[[str, str], None] | None = None, expected_text: str | None = None,
+    before_write: Callable[[str | None, str], None] | None = None, expected_text: str | None = None,
 ) -> dict:
     try:
         root, current_key = _directory_snapshot()
         if grant_key is not None and grant_key != current_key:
             raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
-        parts = relative.split("/")
-        if any(
-            not part or len(part.encode("utf-16-le")) > 510 or part in {".", ".."} or part.endswith((" ", "."))
-            or re.search(r'[\\:\x00-\x1f<>"|?*]', part) or _WINDOWS_DEVICE.match(part)
-            for part in parts
-        ):
-            raise ValueError("Invalid relative path")
+        parts = _file_parts(relative)
         data_to_write = arguments["text"].encode("utf-8") if write else None
         if data_to_write is not None and len(data_to_write) > MAX_BYTES:
             raise ValueError("File is too large")
         fd = _open_file(root, parts, write=write, create=create)
         if create:
             with os.fdopen(fd, "wb") as stream:
+                if before_write is not None:
+                    before_write(None, arguments["text"])
                 return {"path": relative, "bytes_written": stream.write(data_to_write)}
         with os.fdopen(fd, "r+b" if write else "rb") as stream:
             info = os.fstat(stream.fileno())
@@ -179,12 +195,49 @@ def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
 
 def modify_local_file(
     arguments: dict, *, grant_key: str | None = None,
-    before_write: Callable[[str, str], None] | None = None, expected_text: str | None = None,
+    before_write: Callable[[str | None, str], None] | None = None, expected_text: str | None = None,
 ) -> dict:
     return _access_local_file(
         arguments, write=True, grant_key=grant_key, before_write=before_write, expected_text=expected_text,
     )
 
 
-def create_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
-    return _access_local_file(arguments, write=True, create=True, grant_key=grant_key)
+def create_local_file(
+    arguments: dict, *, grant_key: str | None = None,
+    before_write: Callable[[str | None, str], None] | None = None,
+) -> dict:
+    return _access_local_file(arguments, write=True, create=True, grant_key=grant_key, before_write=before_write)
+
+
+def remove_checkpoint_file(path: str, *, grant_key: str, expected_text: str) -> None:
+    """Remove a checkpoint-created file only if its contents still match."""
+    root, current_key = _directory_snapshot()
+    if grant_key != current_key:
+        raise OSError("Directory authorization has changed")
+    parts = _file_parts(path)
+
+    def verify(stream):
+        info = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or stream.read(MAX_BYTES + 1) != expected_text.encode("utf-8")
+        ):
+            raise OSError("File changed since checkpoint")
+        return info
+
+    if os.name == "nt":
+        from app.services.tooling.windows_relative_create import delete_verified_file
+
+        delete_verified_file(root.joinpath(*parts), verify)
+        return
+    parent = _open_parent(root, parts)
+    try:
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            info = verify(stream)
+            current = os.stat(parts[-1], dir_fd=parent, follow_symlinks=False)
+            if not os.path.samestat(info, current):
+                raise OSError("File changed since checkpoint")
+            os.unlink(parts[-1], dir_fd=parent)
+    finally:
+        os.close(parent)

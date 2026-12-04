@@ -17,6 +17,10 @@ def test_agent_mcp_publication_and_tenant_isolation(client, agent, make_key, ten
     assert all(tool["name"] != tool_name for tool in rpc("tools/list")["result"]["tools"])
     assert client.put(f"/api/v1/agents/{agent['id']}/mcp", json={"enabled": True}, headers=headers).status_code == 200
     assert any(tool["name"] == tool_name for tool in rpc("tools/list")["result"]["tools"])
+    assert client.get(f"/api/v1/agents/{agent['id']}/mcp", headers=headers).json() == {"enabled": True}
+    test = client.post(f"/api/v1/agents/{agent['id']}/mcp/test", json={"content": "Hello"}, headers=headers)
+    assert test.status_code == 200
+    assert test.json()["assistant_message"]["content"]
     args = {"name": tool_name, "arguments": {"prompt": "Hello"}}
     assert "error" in rpc("tools/call", args, other_headers)
     assert "isError" not in rpc("tools/call", args)["result"]

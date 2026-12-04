@@ -152,7 +152,7 @@ async function describeTransportFailure(base:string):Promise<string>{
  return `无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`;
 }
 
-async function request<T>(path:string, init?:RequestInit):Promise<T>{
+export async function request<T>(path:string, init?:RequestInit):Promise<T>{
  const key = tokenStore.get();
  const base=getApiBase();
  let res:Response;

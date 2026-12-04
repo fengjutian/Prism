@@ -24,6 +24,35 @@ class McpPublication(BaseModel):
     enabled: bool
 
 
+@router.get("/agents/{agent_id}/mcp", response_model=McpPublication)
+def get_publication(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    return McpPublication(enabled=agent.mcp_enabled)
+
+
+async def _call_agent(agent: Agent, payload: MessageCreate, principal: Principal, db: Session):
+    conversation = create_conversation(agent.id, ConversationCreate(title="MCP"), principal=principal, db=db)
+    return await send_message(conversation.id, payload, Response(), principal=principal, db=db)
+
+
+@router.post("/agents/{agent_id}/mcp/test")
+async def test_publication(
+    agent_id: str, payload: MessageCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    if not agent.mcp_enabled:
+        return Response(status_code=409)
+    return await _call_agent(agent, MessageCreate(content=payload.content, mode="ask"), principal, db)
+
+
 @router.put("/agents/{agent_id}/mcp")
 def publish_agent(
     agent_id: str, payload: McpPublication,
@@ -88,10 +117,7 @@ async def agent_mcp(
             return {**envelope, "error": {"code": -32602, "message": "Unknown tool"}}
         try:
             payload = MessageCreate(content=arguments.get("prompt") if isinstance(arguments, dict) else None)
-            conversation = create_conversation(
-                agent.id, ConversationCreate(title="MCP"), principal=principal, db=db,
-            )
-            reply = await send_message(conversation.id, payload, Response(), principal=principal, db=db)
+            reply = await _call_agent(agent, payload, principal, db)
             if isinstance(reply, SendMessageResponse):
                 result = {"content": [{"type": "text", "text": reply.assistant_message.content}]}
             else:

@@ -7,6 +7,39 @@ from ctypes import wintypes
 from pathlib import Path
 
 
+def delete_verified_file(path: Path, verify) -> None:
+    from app.services.tooling.local_directory import _windows_final_path
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    open_file.restype = wintypes.HANDLE
+    expected = "\\\\?\\" + str(path)
+    # GENERIC_READ | DELETE, exclusive handle, OPEN_EXISTING.
+    handle = open_file(expected, 0x80010000, 0, None, 3, 0x80, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel.CloseHandle(handle)
+        raise
+    with os.fdopen(fd, "rb") as stream:
+        if os.path.normcase(_windows_final_path(fd)) != os.path.normcase(expected):
+            raise OSError("File is redirected")
+        verify(stream)
+        disposition = kernel.SetFileInformationByHandle
+        disposition.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        disposition.restype = wintypes.BOOL
+        delete = wintypes.BOOL(True)
+        if not disposition(handle, 4, ctypes.byref(delete), ctypes.sizeof(delete)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+
 class UnicodeString(ctypes.Structure):
     _fields_ = [
         ("length", wintypes.USHORT), ("maximum_length", wintypes.USHORT),

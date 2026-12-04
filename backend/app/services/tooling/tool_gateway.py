@@ -43,7 +43,9 @@ from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
-from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, WRITE_TOOL_NAME, modify_local_file
+from app.services.tooling.local_directory import (
+    CREATE_TOOL_NAME, LOCAL_DIRECTORY_TOOLS, LOCAL_DIRECTORY_WRITE_TOOLS, create_local_file, modify_local_file,
+)
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
@@ -371,19 +373,20 @@ class ToolGateway:
                 # git 工具：在本机跑 git 子进程，同样丢线程池。
                 result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
             elif (
-                tool.execution_type == "builtin" and tool.name == WRITE_TOOL_NAME
+                tool.execution_type == "builtin" and tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
                 and agent_id and agent is not None and agent.local_directory_grant_key
             ):
                 grant_key = agent.local_directory_grant_key
 
-                def record_checkpoint(before: str, after: str) -> None:
+                def record_checkpoint(before: str | None, after: str) -> None:
                     invocation.file_checkpoint = {
                         "grant_key": grant_key, "path": arguments["path"],
                         "before": before, "after": after,
                     }
                     self._db.commit()
 
-                result = modify_local_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
+                write_file = create_local_file if tool.name == CREATE_TOOL_NAME else modify_local_file
+                result = write_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
             else:
                 result = await execute_tool(
                     tool,

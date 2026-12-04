@@ -64,9 +64,14 @@ def read_memory_policy(
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     policy = MemoryPolicyUpdate.model_validate(agent.memory_policy or {})
     candidates = memory_review_candidates(db, agent_id, policy.model_dump())
+    decided = db.scalars(select(Memory).where(
+        Memory.id.in_(policy.suppressed_ids + policy.reviewed_ids),
+        or_(Memory.agent_id == agent_id, Memory.agent_id.is_(None)),
+    ).order_by(Memory.created_at, Memory.id))
     return {
         "policy": policy,
         "pending": [MemoryRead.model_validate(row) for row in candidates],
+        "decided": [MemoryRead.model_validate(row) for row in decided],
     }
 
 
