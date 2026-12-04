@@ -58,6 +58,9 @@ def score(query_tokens: set[str], content: str) -> float:
     return hit / len(query_tokens)
 
 
+MEMORY_REVIEW_THRESHOLD = 0.12
+
+
 def memory_review_candidates(db: Session, agent_id: str, policy: dict) -> list[Memory]:
     manual_tokens = tokens(policy.get("profile", "") + "\n" + policy.get("instructions", ""))
     if not manual_tokens:
@@ -67,7 +70,10 @@ def memory_review_candidates(db: Session, agent_id: str, policy: dict) -> list[M
         (Memory.agent_id == agent_id) | Memory.agent_id.is_(None),
         Memory.source_conversation_id.is_not(None),
     ).order_by(Memory.created_at, Memory.id))
-    return [row for row in rows if row.id not in resolved and score(manual_tokens, row.content) >= 0.12]
+    return [
+        row for row in rows
+        if row.id not in resolved and score(manual_tokens, row.content) >= MEMORY_REVIEW_THRESHOLD
+    ]
 
 
 def search_memories(

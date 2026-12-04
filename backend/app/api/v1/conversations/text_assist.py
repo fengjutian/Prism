@@ -74,11 +74,9 @@ async def suggest_text(
         ],
         tools=None,
     )
+    db.commit()
     text = (reply.text or "").strip()
-    if payload.kind == "title":
-        text = " ".join(text.split())[:200].strip()
-    else:
-        text = text[:16000].rstrip()
+    text = " ".join(text.split())[:200].strip() if payload.kind == "title" else text[:16000].rstrip()
     if not text:
         raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "Model returned an empty suggestion", status_code=502)
     return TextSuggestion(text=text)

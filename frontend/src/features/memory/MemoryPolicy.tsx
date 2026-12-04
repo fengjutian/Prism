@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button,Card,Field,Input} from "../../shared/ui/kit";
+import {Button,Card,Field,Input,Select} from "../../shared/ui/kit";
 import type {Agent,Memory} from "../../types";
 
 type Policy={profile:string;instructions:string;suppressed_ids:string[];reviewed_ids:string[]};
@@ -11,12 +11,9 @@ export function MemoryPolicy({agents}:{agents:Agent[]}){
   const {t}=usePreferences();
   const [agentId,setAgentId]=useState("");
   return <Card size="small" title={t("强记忆与审阅")}>
-    <label>{t("选择 Agent")}{" "}
-      <select value={agentId} onChange={event=>setAgentId(event.target.value)}>
-        <option value="">{t("请选择")}</option>
-        {agents.map(agent=><option key={agent.id} value={agent.id}>{agent.name}</option>)}
-      </select>
-    </label>
+    <Select label={t("选择 Agent")} placeholder={t("请选择")} value={agentId}
+      disabled={!agents.length} options={agents.map(agent=>({value:agent.id,label:agent.name}))}
+      onChange={value=>setAgentId(String(value))}/>
     {agentId&&<Editor key={agentId} agentId={agentId}/>}
   </Card>;
 }
