@@ -127,7 +127,7 @@ def test_sqlite_upgrade_preserves_existing_knowledge_index(tmp_path):
         connection.execute(
             "INSERT INTO knowledge_bases "
             "(id, name, description, embedding_model, chunk_count, created_at, tenant_id) "
-            "VALUES ('kb1', 'legacy', '', 'local-hash-v1', 1, CURRENT_TIMESTAMP, 'tenant-a')"
+            "VALUES ('kb1', 'legacy', '', 'remote:legacy', 1, CURRENT_TIMESTAMP, 'tenant-a')"
         )
         connection.execute(
             "INSERT INTO knowledge_documents "
@@ -160,10 +160,16 @@ def test_sqlite_upgrade_preserves_existing_knowledge_index(tmp_path):
             "SELECT term, knowledge_base_id, tenant_id FROM knowledge_chunk_terms "
             "WHERE chunk_id = 'chunk1' ORDER BY term"
         ).fetchall()
+        vector_buckets = connection.execute(
+            "SELECT knowledge_base_id, tenant_id, COUNT(DISTINCT bucket) "
+            "FROM knowledge_chunk_vector_buckets WHERE chunk_id = 'chunk1' "
+            "GROUP BY knowledge_base_id, tenant_id"
+        ).fetchall()
         violations = connection.execute("PRAGMA foreign_key_check").fetchall()
 
     assert document == ("old text", 1, "tenant-a", "ready", "")
     assert chunk == ("doc1", "old text", "[1.0]", "tenant-a")
     assert jobs == []
     assert postings == [("old", "kb1", "tenant-a"), ("text", "kb1", "tenant-a")]
+    assert vector_buckets == [("kb1", "tenant-a", 6)]
     assert violations == []

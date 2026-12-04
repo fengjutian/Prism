@@ -453,6 +453,19 @@ class KnowledgeChunkTerm(TenantScoped):
     knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
 
 
+class KnowledgeChunkVectorBucket(TenantScoped):
+    __tablename__ = "knowledge_chunk_vector_buckets"
+    __table_args__ = (
+        Index("ix_knowledge_chunk_vector_buckets_lookup", "tenant_id", "knowledge_base_id", "bucket"),
+    )
+
+    chunk_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True
+    )
+    bucket: Mapped[int] = mapped_column(Integer, primary_key=True)
+    knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
+
+
 class ChannelLink(TenantScoped):
     """外部用户与会话的绑定：同一个人在同一个渠道里始终落在同一个会话。
 

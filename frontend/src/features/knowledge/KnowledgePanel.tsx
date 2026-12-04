@@ -695,6 +695,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             <summary>{t("检索诊断")}</summary>
             <p>{t("扫描 {0} 个片段，召回 {1} 个候选",diagnostics.scanned_chunks,diagnostics.candidates)}</p>
             {!!diagnostics.indexed_candidates&&<p>{t("关键词索引额外召回 {0} 个片段",diagnostics.indexed_candidates)}</p>}
+            {!!diagnostics.vector_indexed_candidates&&<p>{t("向量索引额外召回 {0} 个片段",diagnostics.vector_indexed_candidates)}</p>}
             {diagnostics.scan_truncated&&<p role="status">{t("基础扫描已到上限，仍可能遗漏未召回的片段。")}</p>}
             {diagnostics.mode==="hybrid"&&<p>{t("关键词候选 {0}，向量候选 {1}",
               diagnostics.keyword_candidates??0,diagnostics.semantic_candidates??0)}</p>}

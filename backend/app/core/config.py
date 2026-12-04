@@ -368,6 +368,7 @@ class Settings(BaseSettings):
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
     knowledge_ranking: str = "lexical"
     knowledge_keyword_candidate_limit: int = 100
+    knowledge_vector_candidate_limit: int = 100
     knowledge_rerank_enabled: bool = False
     knowledge_rerank_base_url: str = ""
     knowledge_rerank_api_key: str = ""

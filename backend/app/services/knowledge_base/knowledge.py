@@ -1,8 +1,7 @@
 """知识库：建库、导入文档、切块入库、检索。
 
-检索是**全量扫描 + 余弦相似度**（仅限当前库，且受 `knowledge_max_scan_chunks`
-限制）。这在小规模知识库上完全够用；要上规模就得换成向量索引（pgvector 或独立
-向量库），届时只要替换 `search_chunks` 的实现，接口与工具不变。
+检索结合有界扫描、关键词倒排索引和语义向量分桶索引。向量候选使用原向量的
+余弦相似度排序，支持多库候选合并与可选重排。
 """
 
 from __future__ import annotations
@@ -41,6 +40,8 @@ from app.services.knowledge_base.keyword_index import (
     keyword_candidates,
 )
 from app.services.knowledge_base.rerank import rerank_chunks
+from app.services.knowledge_base.vector_buckets import supports_vector_index, vector_bucket_keys
+from app.services.knowledge_base.vector_index import delete_vector_buckets, index_vectors, vector_candidates
 
 logger = logging.getLogger(__name__)
 
@@ -73,12 +74,15 @@ def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str |
     lock_knowledge_base(db, base_id)
     if base.embedding_model != previous_model or db.execute(statement).all() != snapshot:
         raise AppError(ErrorCode.CONFLICT, "知识库索引已变化，请重新发起整库重建", status_code=409)
+    delete_vector_buckets(db, base_id=base_id)
     for row, vector in zip(snapshot, vectors, strict=True):
         db.execute(
             update(KnowledgeChunk).where(
                 KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.id == row.id
             ).values(embedding=vector)
         )
+    if supports_vector_index(provider.name):
+        index_vectors(db, base_id, ((row.id, vector) for row, vector in zip(snapshot, vectors, strict=True)))
     base.embedding_model = provider.name
     return {"embedding_model": provider.name, "chunk_count": len(snapshot)}
 
@@ -120,10 +124,13 @@ def correct_document_chunk(
         embedding=vector,
     )
     delete_chunk_terms(db, chunk.id)
+    delete_vector_buckets(db, base_id=base_id, chunk_id=chunk.id)
     db.delete(chunk)
     db.flush()
     db.add(corrected)
     index_chunk_terms(db, [corrected])
+    if supports_vector_index(provider.name):
+        index_vectors(db, base_id, [(corrected.id, vector)])
     return corrected
 
 
@@ -196,6 +203,7 @@ def replace_document_chunks(
             _assert_same_embedding(db, document.knowledge_base_id, provider)
     if old_count:
         delete_document_terms(db, document.id)
+        delete_vector_buckets(db, base_id=document.knowledge_base_id, document_id=document.id)
         db.query(KnowledgeChunk).filter(
             KnowledgeChunk.document_id == document.id
         ).delete(synchronize_session=False)
@@ -213,6 +221,8 @@ def replace_document_chunks(
     ]
     db.add_all(pending_chunks)
     index_chunk_terms(db, pending_chunks)
+    if supports_vector_index(provider.name):
+        index_vectors(db, document.knowledge_base_id, ((chunk.id, chunk.embedding) for chunk in pending_chunks))
 
     if knowledge_base is not None:
         knowledge_base.embedding_model = provider.name
@@ -271,17 +281,24 @@ def search_chunks(
     top_k = max(1, min(limit or runtime_config.get_setting("knowledge_top_k"), 20))
     provider = get_embedding_provider()
     remote = provider.name.startswith("remote:")
+    semantic_provider = supports_vector_index(provider.name)
     hybrid = settings.knowledge_ranking == "hybrid"
     use_vectors = remote or hybrid or settings.knowledge_ranking == "vector"
+    semantic_ranking = use_vectors and semantic_provider
     scan_started = perf_counter()
     # 换过嵌入实现的老库必须先说清楚，而不是静默算出一个「全空」的结果。
     rows: list[KnowledgeChunk] = []
     truncated = False
     scanned_count = 0
     indexed_count = 0
+    vector_indexed_count = 0
     scan_limit = settings.knowledge_max_scan_chunks
     keyword_limit = max(0, min(settings.knowledge_keyword_candidate_limit, 500))
+    vector_limit = max(0, min(settings.knowledge_vector_candidate_limit, 500))
     query_terms = sorted(indexed_terms(query), key=lambda term: (-len(term), term))[:128]
+    query_vector: list[float] | None = None
+    bucket_keys: list[int] = []
+    embedding_seconds = 0.0
     category, source = category.strip(), source.strip()
     for base_id in dict.fromkeys((knowledge_base_id, *additional_base_ids)):
         try:
@@ -302,6 +319,14 @@ def search_chunks(
                 keyword_candidates(db, statement, base_id, query_terms, keyword_limit)
                 if keyword_limit and (hybrid or not use_vectors) else []
             )
+            approximate = []
+            if semantic_ranking and vector_limit and batch:
+                if query_vector is None:
+                    started = perf_counter()
+                    query_vector = provider.embed([query])[0]
+                    embedding_seconds = perf_counter() - started
+                    bucket_keys = vector_bucket_keys(query_vector)
+                approximate = vector_candidates(db, statement, base_id, bucket_keys, vector_limit)
             _assert_same_embedding(db, base_id, provider)
         except AppError as exc:
             if not skip_incompatible or exc.status_code != 409:
@@ -311,25 +336,33 @@ def search_chunks(
         scanned = batch[:scan_limit]
         seen_ids = {row.id for row in scanned}
         supplemental = [row for row in indexed if row.id not in seen_ids]
+        seen_ids.update(row.id for row in supplemental)
+        semantic_supplement = [row for row in approximate if row.id not in seen_ids]
         scanned_count += len(scanned)
         indexed_count += len(supplemental)
+        vector_indexed_count += len(semantic_supplement)
         rows.extend(scanned)
         rows.extend(supplemental)
+        rows.extend(semantic_supplement)
     if diagnostics is not None:
         diagnostics.update(
             mode="hybrid" if hybrid else "vector" if use_vectors else "lexical",
             scanned_chunks=scanned_count,
             indexed_candidates=indexed_count,
+            vector_indexed_candidates=vector_indexed_count,
             scan_truncated=truncated,
-            scan_ms=round((perf_counter() - scan_started) * 1000, 2),
+            scan_ms=round(max(0, perf_counter() - scan_started - embedding_seconds) * 1000, 2),
         )
     if not rows:
         return []
 
-    embedding_started = perf_counter()
-    query_vector = provider.embed([query])[0] if use_vectors else []
+    if query_vector is None:
+        started = perf_counter()
+        query_vector = provider.embed([query])[0] if use_vectors else []
+        if use_vectors:
+            embedding_seconds = perf_counter() - started
     ranking_started = perf_counter()
-    minimum_score = settings.knowledge_remote_embedding_min_score if remote else 0.0
+    minimum_score = settings.knowledge_remote_embedding_min_score if remote else (0.3 if semantic_ranking else 0.0)
     if hybrid:
         keyword = bm25_scores(query, [row.text for row in rows])
         vector_minimum = minimum_score if remote else 0.3
@@ -345,8 +378,8 @@ def search_chunks(
         query_features = lexical_features(query)
         ranked = []
         for index, row in enumerate(rows):
-            overlap = len(query_features & lexical_features(row.text)) if not remote else 0
-            if not remote and not overlap and (not use_vectors or query_features):
+            overlap = len(query_features & lexical_features(row.text)) if not semantic_ranking else 0
+            if not semantic_ranking and not overlap and (not use_vectors or query_features):
                 continue
             score = (
                 cosine(query_vector, list(row.embedding or []))
@@ -383,7 +416,7 @@ def search_chunks(
 
     if diagnostics is not None:
         diagnostics.update(
-            embedding_ms=round((ranking_started - embedding_started) * 1000, 2) if use_vectors else 0,
+            embedding_ms=round(embedding_seconds * 1000, 2),
             ranking_ms=ranking_ms,
             candidates=candidate_count,
             rerank_status=rerank_status,
@@ -458,6 +491,7 @@ def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:
 def delete_document(db: Session, document: KnowledgeDocument) -> None:
     lock_knowledge_base(db, document.knowledge_base_id)
     delete_document_terms(db, document.id)
+    delete_vector_buckets(db, base_id=document.knowledge_base_id, document_id=document.id)
     db.query(KnowledgeChunk).filter(
         KnowledgeChunk.document_id == document.id
     ).delete(synchronize_session=False)

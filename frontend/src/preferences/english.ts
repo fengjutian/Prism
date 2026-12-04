@@ -110,6 +110,7 @@ export const english = new Map<string,string>([
   ["知识库文档","Knowledge documents"],
   ["检索诊断","Retrieval diagnostics"],
   ["关键词索引额外召回 {0} 个片段","The keyword index retrieved {0} additional chunks"],
+  ["向量索引额外召回 {0} 个片段","The vector index retrieved {0} additional chunks"],
   ["基础扫描已到上限，仍可能遗漏未召回的片段。","The base scan reached its limit. Some chunks may still be missed."],
   ["编辑元数据","Edit metadata"],
   ["知识库目录","Knowledge base folders"],

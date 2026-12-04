@@ -106,6 +106,67 @@ def test_search_returns_relevant_chunk_first(client):
     assert "预算" in body["hits"][0]["text"]
 
 
+def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeypatch):
+    from app.core.config import settings
+    from app.db.session import SessionLocal
+    from app.models.entities import KnowledgeChunkVectorBucket
+    from app.services.knowledge_base import knowledge
+
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    docs = [
+        (_add_doc(client, base["id"], content=text), text)
+        for text in ("出差报销手册", "服务器部署指南")
+    ]
+    target, target_text = max(docs, key=lambda item: item[0]["id"])
+    query = "怎么核销费用"
+    calls = []
+
+    class SemanticProvider:
+        name = "remote:test-vector-index"
+        dimension = 2
+
+        def embed(self, texts):
+            calls.append(texts)
+            return [[1.0, 0.0] if text in {query, target_text} else [-1.0, 0.0] for text in texts]
+
+    monkeypatch.setattr(knowledge, "get_embedding_provider", SemanticProvider)
+    monkeypatch.setattr(settings, "knowledge_max_scan_chunks", 1)
+    monkeypatch.setattr(settings, "knowledge_ranking", "hybrid")
+    rebuilt = client.post(root + "/reindex")
+    assert rebuilt.status_code == 200, rebuilt.text
+    calls.clear()
+
+    def search(**extra):
+        response = client.post(
+            root + "/search", json={"query": query, "include_diagnostics": True, **extra}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    result = search()
+    assert calls == [[query]]
+    assert result["diagnostics"]["scanned_chunks"] == 1
+    assert result["diagnostics"]["indexed_candidates"] == 0
+    assert result["diagnostics"]["vector_indexed_candidates"] == 1
+    assert [hit["document_id"] for hit in result["hits"]] == [target["id"]]
+
+    monkeypatch.setattr(settings, "knowledge_vector_candidate_limit", 0)
+    assert search()["hits"] == []
+    monkeypatch.setattr(settings, "knowledge_vector_candidate_limit", 100)
+    assert search(filters={"source": "excluded"})["hits"] == []
+    path = f"{root}/documents/{target['id']}"
+    chunk_id = client.get(path + "/chunks").json()["items"][0]["id"]
+    corrected = client.patch(f"{path}/chunks/{chunk_id}", json={"text": "无关资料"})
+    assert corrected.status_code == 200, corrected.text
+    assert search()["hits"] == []
+    assert client.delete(path).status_code == 204
+    with SessionLocal() as db:
+        assert db.query(KnowledgeChunkVectorBucket).filter(
+            KnowledgeChunkVectorBucket.chunk_id.in_([chunk_id, corrected.json()["id"]])
+        ).count() == 0
+
+
 def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, monkeypatch):
     from app.core.config import settings
     from app.db.session import SessionLocal
