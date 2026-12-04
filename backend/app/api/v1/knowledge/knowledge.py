@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
+
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, or_, select, union
@@ -15,6 +17,7 @@ from app.db.session import get_db
 from app.models.entities import IndexJob, KnowledgeBase, KnowledgeChunk, KnowledgeDocument, KnowledgeFolder
 from app.schemas.dto import (
     ErrorEnvelope,
+    IndexJobRead,
     KnowledgeBaseCreate,
     KnowledgeBaseRead,
     KnowledgeBaseUpdate,
@@ -25,6 +28,8 @@ from app.schemas.dto import (
     KnowledgeDocumentMetadata,
     KnowledgeDocumentRead,
     KnowledgeDocumentRename,
+    KnowledgeDocumentTextRead,
+    KnowledgeDocumentTextUpdate,
     KnowledgeFolderPath,
     KnowledgeFolderRead,
     KnowledgePassage,
@@ -33,7 +38,17 @@ from app.schemas.dto import (
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.knowledge_base.folders import ensure_knowledge_folder, validate_folder_path
-from app.services.knowledge_base.index_jobs import JOB_SUCCEEDED, resolve_source
+from app.services.knowledge_base.index_jobs import (
+    JOB_FAILED,
+    JOB_PENDING,
+    JOB_RUNNING,
+    JOB_SUCCEEDED,
+    begin_document_update,
+    busy_document,
+    enqueue_index_job,
+    latest_job_for_document,
+    resolve_source,
+)
 from app.services.knowledge_base.knowledge import (
     add_document,
     correct_document_chunk,
@@ -423,6 +438,86 @@ def get_document(
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
     return document
+
+
+def _text_document(db: Session, principal: Principal, base_id: str, document_id: str) -> KnowledgeDocument:
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
+    if document.knowledge_base_id != base.id:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+    if base.is_system or not document.editable_text:
+        raise AppError(ErrorCode.CONFLICT, "此文档不支持在线编辑正文", status_code=409)
+    return document
+
+
+def _text_revision(content: str) -> str:
+    return sha256(content.encode()).hexdigest()
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/documents/{document_id}/text",
+    response_model=KnowledgeDocumentTextRead,
+    responses=_ERRORS,
+)
+def read_document_text(
+    base_id: str,
+    document_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    document = _text_document(db, principal, base_id, document_id)
+    latest = latest_job_for_document(db, document.id)
+    return KnowledgeDocumentTextRead(
+        content=document.content,
+        revision=_text_revision(document.content),
+        draft_content=latest.pending_text if latest is not None and latest.status == JOB_FAILED else None,
+    )
+
+
+@router.put(
+    "/knowledge-bases/{base_id}/documents/{document_id}/text",
+    response_model=IndexJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_ERRORS,
+)
+def queue_document_text_update(
+    base_id: str,
+    document_id: str,
+    payload: KnowledgeDocumentTextUpdate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    document = _text_document(db, principal, base_id, document_id)
+    if not payload.content.strip():
+        raise AppError(ErrorCode.VALIDATION_ERROR, "文档正文不能为空", status_code=422)
+    begin_document_update(db, document)
+    db.refresh(document)
+    if not document.editable_text or _text_revision(document.content) != payload.revision:
+        raise AppError(ErrorCode.CONFLICT, "文档正文已变化，请重新打开编辑器", status_code=409)
+    if document.content == payload.content:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "文档正文没有变化", status_code=422)
+    previous = latest_job_for_document(db, document.id)
+    if previous is not None:
+        if previous.status in {JOB_PENDING, JOB_RUNNING}:
+            raise busy_document()
+        if previous.status == JOB_FAILED:
+            previous.pending_text = None
+            previous.source_path = ""
+    job = enqueue_index_job(
+        db, document=document, filename=document.name, pending_text=payload.content,
+    )
+    AuditService(db).record(
+        action="knowledge.document.text.update",
+        actor=principal_actor(principal),
+        resource=f"knowledge_document:{document.id}",
+        decision="allow",
+        reason="提交正文更新",
+        detail={"knowledge_base_id": base_id, "index_job_id": job.id},
+    )
+    db.commit()
+    db.refresh(job)
+    return job
 
 
 @router.patch(

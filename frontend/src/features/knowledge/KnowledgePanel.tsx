@@ -8,7 +8,7 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {ClipboardPaste, Database, Files, FolderInput, FolderOpen, FolderPlus, ListTree, Pencil, Plus, Trash2} from "lucide-react";
+import {ClipboardPaste, Database, FilePenLine, Files, FolderInput, FolderOpen, FolderPlus, ListTree, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
@@ -22,6 +22,7 @@ import {chooseKnowledgeDirectory,localKnowledgeDestination,readLocalKnowledgeFil
 import type {LocalKnowledgeDirectory} from "./localDirectory";
 import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
+import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
 
 const acceptedKnowledgeFiles=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
 const documentPageSize=50;
@@ -56,6 +57,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [deletingBase,setDeletingBase]=useState<KnowledgeBase|null>(null);
   const [focused,setFocused]=useState(initialFocus);
   const [chunkDocument,setChunkDocument]=useState<KnowledgeDocument|null>(null);
+  const [textDocument,setTextDocument]=useState<KnowledgeDocument|null>(null);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [folders,setFolders]=useState<KnowledgeFolder[]>([]);
   const [folder,setFolder]=useState<string|null>(null);
@@ -162,6 +164,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     selection.current=selectedId;
     setQuery(""); setHits([]); setDiagnostics(undefined); setSearched(false); setPassage(null);
     setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null); setRenameDraft(null); setFolderDraft(null);
+    setTextDocument(null);
   },[selectedId]);
   useEffect(()=>{
     documentView.current={folder,documentOffset,failedOnly};
@@ -484,6 +487,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
     {title:"",key:"actions",width:210,align:"right",
       render:(_,item)=><Space size={0} wrap>
+        {canWrite&&item.editable_text&&item.index_status==="ready"&&<Button type="text" size="small"
+          disabled={busy||item.update_status==="pending"} icon={<FilePenLine size={14} aria-hidden="true"/>}
+          onClick={()=>setTextDocument(item)}>{t("编辑正文")}</Button>}
         {item.chunk_count>0&&<Button type="text" size="small" disabled={busy}
           icon={<ListTree size={14} aria-hidden="true"/>}
           onClick={()=>setChunkDocument(item)}>{t("查看分块")}</Button>}
@@ -728,6 +734,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
+    {textDocument&&<KnowledgeTextEditor key={textDocument.id} document={textDocument}
+      onClose={()=>setTextDocument(null)} onQueued={()=>{
+        setTextDocument(null);
+        void reloadDocuments(textDocument.knowledge_base_id);
+        void reloadBases();
+      }}/>}
     <Dialog open={folderDraft!==null} title={t(folderDraft?.kind==="move"?"移动到目录":"新建文件夹")}
       closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={open=>{if(!open&&!busy) setFolderDraft(null);}}>

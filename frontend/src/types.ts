@@ -356,6 +356,7 @@ export interface KnowledgeBase {
 export interface KnowledgeDocument {
  id:string; knowledge_base_id:string; name:string;
  folder_path?:string;
+ editable_text?:boolean;
  category?:string; source?:string;
  chunk_count:number; created_at:string;
  /** 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。 */
@@ -364,6 +365,12 @@ export interface KnowledgeDocument {
  index_error?:string;
  update_status?:string;
  update_error?:string;
+}
+
+export interface KnowledgeDocumentText {
+ content:string;
+ revision:string;
+ draft_content?:string|null;
 }
 
 export interface KnowledgeFolder {

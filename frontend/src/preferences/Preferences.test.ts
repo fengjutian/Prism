@@ -123,6 +123,18 @@ describe("偏好远端同步",()=>{
     expect(mocks.savePreferences).toHaveBeenCalledWith({hidden_nav_items:["skills","usage"]});
   });
 
+  it("字体会立即应用，并保存到本地和服务端",async()=>{
+    useAuth.setState({token:"token-1", me:null});
+    const probe=await renderProbe();
+
+    await act(async()=>{ probe.current.setFontFamily("noto-sans-sc"); });
+
+    expect(probe.current.fontFamily).toBe("noto-sans-sc");
+    expect(document.documentElement.dataset.font).toBe("noto-sans-sc");
+    expect(localStorage.getItem("agent-platform.font-family")).toBe("noto-sans-sc");
+    expect(mocks.savePreferences).toHaveBeenCalledWith({font_family:"noto-sans-sc"});
+  });
+
   it("服务端不可用时静默降级，本地偏好仍然生效",async()=>{
     useAuth.setState({token:"token-1", me:null});
     mocks.preferences.mockRejectedValueOnce(new Error("network down"));

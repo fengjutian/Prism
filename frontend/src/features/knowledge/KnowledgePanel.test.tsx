@@ -6,6 +6,39 @@ import {api} from "../../api";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import type {KnowledgeBase,KnowledgeDocument,Me} from "../../types";
 import {KnowledgePanel} from "./KnowledgePanel";
+import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
+
+it("recovers a failed text draft and queues it with the published revision",async()=>{
+  vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener(){},removeEventListener(){}}));
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const container=document.createElement("div");
+  document.body.appendChild(container);
+  const root=createRoot(container);
+  const queued=vi.fn();
+  const doc:KnowledgeDocument={id:"doc",knowledge_base_id:"kb",name:"Policy",chunk_count:1,
+    created_at:"2026-01-01T00:00:00Z",editable_text:true};
+  vi.spyOn(api,"knowledgeDocumentText").mockResolvedValue({
+    content:"Published text",revision:"revision",draft_content:"Recovered draft",
+  });
+  const update=vi.spyOn(api,"updateKnowledgeDocumentText").mockResolvedValue({} as Awaited<
+    ReturnType<typeof api.updateKnowledgeDocumentText>
+  >);
+  try {
+    await act(async()=>root.render(<PreferencesProvider>
+      <KnowledgeTextEditor document={doc} onClose={vi.fn()} onQueued={queued}/>
+    </PreferencesProvider>));
+    expect(document.querySelector("textarea")?.value).toBe("Recovered draft");
+    const submit=document.querySelector<HTMLButtonElement>("button[type=submit]");
+    await act(async()=>{submit?.click();});
+    expect(update).toHaveBeenCalledWith("kb","doc","Recovered draft","revision");
+    expect(queued).toHaveBeenCalledOnce();
+  } finally {
+    await act(async()=>root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("previews imports and retries only the files that did not submit",async()=>{
   vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener(){},removeEventListener(){}}));

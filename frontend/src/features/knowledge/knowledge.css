@@ -230,3 +230,4 @@
   line-height: 1.55;
 }
 .knowledge-chunk-form { display: grid; gap: 8px; }
+.knowledge-text-editor-name { overflow-wrap: anywhere; }

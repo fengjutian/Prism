@@ -754,6 +754,11 @@ export const api={
  renameKnowledgeDocument:(baseId:string,id:string,name:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/name`,
   {method:"PATCH",body:JSON.stringify({name})}),
+ knowledgeDocumentText:(baseId:string,id:string,signal?:AbortSignal)=>request<import("./types").KnowledgeDocumentText>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/text`,{signal}),
+ updateKnowledgeDocumentText:(baseId:string,id:string,content:string,revision:string)=>request<IndexJob>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/text`,
+  {method:"PUT",body:JSON.stringify({content,revision})}),
  knowledgePassages:(baseId:string,documentId:string,seq:number,chunkId?:string)=>
   request<import("./types").KnowledgePassage[]>(
     `/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}${chunkId?`?chunk_id=${encodeURIComponent(chunkId)}`:""}`),

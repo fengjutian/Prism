@@ -324,6 +324,56 @@ def test_retry_keeps_attempt_count(client, monkeypatch):
     assert max(job["attempts"] for job in failed_jobs) >= 2
 
 
+def test_text_update_keeps_published_index_and_recovers_failed_draft(client, monkeypatch):
+    from app.services.knowledge_base import index_worker
+
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    old = "Alphaold budget policy."
+    new = "Betanew warranty policy."
+    document = client.post(root + "/documents", json={"name": "Policy", "content": old}).json()
+    assert document["editable_text"] is True
+    path = f"{root}/documents/{document['id']}"
+    current = client.get(path + "/text").json()
+    assert current["content"] == old
+    payload = {"revision": current["revision"], "content": new}
+    original_chunks = client.get(path + "/chunks").json()["items"]
+
+    queued = client.put(path + "/text", json=payload)
+    assert queued.status_code == 202, queued.text
+    assert client.put(path + "/text", json=payload).status_code == 409
+    assert client.get(path + "/text").json()["content"] == old
+    assert client.get(path + "/chunks").json()["items"] == original_chunks
+
+    replace = index_worker.replace_document_chunks
+
+    def fail_after_write(*args, **kwargs):
+        replace(*args, **kwargs)
+        raise RuntimeError("simulated indexing failure")
+
+    monkeypatch.setattr(index_worker, "replace_document_chunks", fail_after_write)
+    _drain()
+    failed = client.get(path + "/text").json()
+    assert failed["content"] == old and failed["draft_content"] == new
+    assert client.get(path + "/chunks").json()["items"] == original_chunks
+    assert client.get(path).json()["update_status"] == "failed"
+
+    monkeypatch.setattr(index_worker, "replace_document_chunks", replace)
+    retry = client.post(path + "/reindex")
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["id"] == queued.json()["id"]
+    _drain()
+    published = client.get(path + "/text").json()
+    assert published["content"] == new and published["draft_content"] is None
+    assert client.get(path + "/chunks").json()["items"][0]["id"] != original_chunks[0]["id"]
+    assert client.post(root + "/search", json={"query": "Betanew"}).json()["count"] == 1
+    assert client.post(root + "/search", json={"query": "Alphaold"}).json()["count"] == 0
+    assert client.put(path + "/text", json=payload).status_code == 409
+
+    uploaded = _upload(client, base["id"], "external.txt", b"Uploaded file").json()
+    assert client.get(f"{root}/documents/{uploaded['id']}/text").status_code == 409
+
+
 def test_replacement_keeps_published_chunks_until_success_and_retries_same_file(client, monkeypatch):
     from app.services.knowledge_base import index_worker
 

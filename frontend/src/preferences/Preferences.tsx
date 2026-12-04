@@ -3,14 +3,16 @@ import type {ReactNode} from "react";
 import {api} from "../api";
 import {useAuth} from "../stores/auth";
 import {setTranslator,translatorFor} from "./translator";
-import type {Language,Theme,Translate} from "./translator";
+import type {FontFamily,Language,Theme,Translate} from "./translator";
 const LANGUAGE_KEY = "agent-platform.language";
 const THEME_KEY = "agent-platform.theme";
+const FONT_FAMILY_KEY = "agent-platform.font-family";
 const HIDDEN_NAV_ITEMS_KEY = "agent-platform.hidden-nav-items";
 const SYSTEM_THEME = "(prefers-color-scheme: dark)";
 /** 服务端偏好表里的键名：按身份存，键名限长 120。 */
 const REMOTE_LANGUAGE = "language";
 const REMOTE_THEME = "theme";
+const REMOTE_FONT_FAMILY = "font_family";
 const REMOTE_HIDDEN_NAV_ITEMS = "hidden_nav_items";
 
 function readPreference(key: string): string | null {
@@ -30,6 +32,14 @@ function initialTheme(): Theme {
   return theme==="light" || theme==="dark" ? theme : "system";
 }
 
+function parseFontFamily(value: unknown): FontFamily {
+  return value==="inter" || value==="noto-sans-sc" ? value : "system";
+}
+
+function initialFontFamily(): FontFamily {
+  return parseFontFamily(readPreference(FONT_FAMILY_KEY));
+}
+
 function parseHiddenNavItems(value: unknown): string[] {
   if(!Array.isArray(value)) return [];
   return [...new Set(value.filter((item):item is string=>typeof item==="string"))];
@@ -44,6 +54,7 @@ function initialHiddenNavItems(): string[] {
 const PreferencesContext = createContext<{
   language: Language;
   theme: Theme;
+  fontFamily: FontFamily;
   hiddenNavItems: string[];
   /** 解析后的实际主题，供需要具体明暗值的组件使用。 */
   resolvedTheme: "light" | "dark";
@@ -52,6 +63,7 @@ const PreferencesContext = createContext<{
   t: Translate;
   setLanguage: (language: Language) => void;
   setTheme: (theme: Theme) => void;
+  setFontFamily: (fontFamily: FontFamily) => void;
   setHiddenNavItems: (items: string[]) => void;
 } | null>(null);
 
@@ -63,6 +75,7 @@ function resolveTheme(theme: Theme): "light" | "dark" {
 export function PreferencesProvider({children}:{children:ReactNode}) {
   const [language,setLanguageState]=useState(initialLanguage);
   const [theme,setThemeState]=useState(initialTheme);
+  const [fontFamily,setFontFamilyState]=useState(initialFontFamily);
   const [hiddenNavItems,setHiddenNavItemsState]=useState(initialHiddenNavItems);
   const [resolvedTheme,setResolvedTheme]=useState(()=>resolveTheme(initialTheme()));
   const [synced,setSynced]=useState(false);
@@ -89,6 +102,11 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
     void persist({[REMOTE_THEME]:next});
   },[persist]);
 
+  const setFontFamily=useCallback((next:FontFamily)=>{
+    setFontFamilyState(next);
+    void persist({[REMOTE_FONT_FAMILY]:next});
+  },[persist]);
+
   const setHiddenNavItems=useCallback((items:string[])=>{
     const next=parseHiddenNavItems(items);
     setHiddenNavItemsState(next);
@@ -113,8 +131,13 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
     return ()=>media.removeEventListener("change",apply);
   },[theme]);
 
+  useLayoutEffect(()=>{
+    document.documentElement.dataset.font=fontFamily;
+  },[fontFamily]);
+
   useEffect(()=>savePreference(LANGUAGE_KEY,language),[language]);
   useEffect(()=>savePreference(THEME_KEY,theme),[theme]);
+  useEffect(()=>savePreference(FONT_FAMILY_KEY,fontFamily),[fontFamily]);
   useEffect(()=>savePreference(HIDDEN_NAV_ITEMS_KEY,JSON.stringify(hiddenNavItems)),[hiddenNavItems]);
 
   // 登录后从服务端拉一次偏好：服务端那份才是「跨设备」的那一份。
@@ -127,16 +150,20 @@ export function PreferencesProvider({children}:{children:ReactNode}) {
       const remote=data.preferences ?? {};
       const nextLanguage=remote[REMOTE_LANGUAGE];
       const nextTheme=remote[REMOTE_THEME];
+      const nextFontFamily=remote[REMOTE_FONT_FAMILY];
       const nextHiddenNavItems=remote[REMOTE_HIDDEN_NAV_ITEMS];
       if(nextLanguage==="en" || nextLanguage==="zh-CN") setLanguageState(nextLanguage);
       if(nextTheme==="light" || nextTheme==="dark" || nextTheme==="system") setThemeState(nextTheme);
+      if(nextFontFamily==="system" || nextFontFamily==="inter" || nextFontFamily==="noto-sans-sc") {
+        setFontFamilyState(parseFontFamily(nextFontFamily));
+      }
       if(Array.isArray(nextHiddenNavItems)) setHiddenNavItemsState(parseHiddenNavItems(nextHiddenNavItems));
       setSynced(true);
     }).catch(()=>{ /* 拉不到就用本地那份 */ });
     return ()=>{ stale=true; };
   },[token]);
 
-  return <PreferencesContext.Provider value={{language,theme,hiddenNavItems,resolvedTheme,synced,t:translatorFor(language),setLanguage,setTheme,setHiddenNavItems}}>
+  return <PreferencesContext.Provider value={{language,theme,fontFamily,hiddenNavItems,resolvedTheme,synced,t:translatorFor(language),setLanguage,setTheme,setFontFamily,setHiddenNavItems}}>
     {children}</PreferencesContext.Provider>;
 }
 

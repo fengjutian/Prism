@@ -3,6 +3,7 @@ import {english} from "./english";
 
 export type Language = "zh-CN" | "en";
 export type Theme = "light" | "dark" | "system";
+export type FontFamily = "system" | "inter" | "noto-sans-sc";
 export type Translate = (text: string, ...values: unknown[]) => string;
 
 // 内置词表同步初始化，供 React 组件和 store 在首次调用时使用。
