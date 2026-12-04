@@ -19,5 +19,11 @@
   background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%);
 }
 .usage-chart li { flex: 1; min-width: 0; display: flex; align-items: end; justify-content: center; }
-.usage-chart-bar { width: 100%; max-width: 42px; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.usage-chart-bar { display: flex; align-items: end; width: 100%; max-width: 42px; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; overflow: hidden; }
 .usage-chart-bar[data-empty="true"] { background: var(--line); }
+.usage-chart-failed { display: block; width: 100%; background: var(--danger); }
+.usage-chart-rest { background: var(--accent); }
+.usage-trend-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 16px 8px; color: var(--muted); }
+.usage-trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.usage-trend-legend i { width: 10px; height: 10px; border-radius: 2px; }
+.usage-period-heading { margin: 20px 0 8px; font-size: 14px; }

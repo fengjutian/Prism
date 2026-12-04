@@ -50,12 +50,17 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
 
   useEffect(()=>{ void reload(); },[reload]);
 
-  const maxRuns=Math.max(1,...timeline.map(item=>item.runs));
   // 金额在接口里是整数微单位（1e-6 币种单位），展示时换成两位小数
   const currency=overview?.currency ?? "USD";
   const money=(micros:number,unit:string=currency)=>`${(micros/1_000_000).toFixed(2)} ${unit}`;
   // 一年按天分桶会有三百多行，界面只画最近的一段
   const visible=timeline.length>60 ? timeline.slice(-60) : timeline;
+  const maxRuns=Math.max(1,...visible.map(item=>item.runs));
+  const peak=timeline.reduce<UsageBucket|undefined>(
+    (highest,item)=>!highest||item.runs>highest.runs ? item : highest,undefined,
+  );
+  const periods=[...timeline].reverse();
+  const successRate=overview?.runs ? `${(overview.succeeded/overview.runs*100).toFixed(1)}%` : "—";
   const dimensionLabel=USAGE_DIMENSIONS.find(item=>item.value===dimension)?.label ?? t("分解");
 
   async function exportTimeline() {
@@ -145,17 +150,48 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
           </details>
         </Card>},
 
-        {key:"usage-trends",label:t("运行趋势"),children:<Card size="small"
-          extra={<span className="muted">{visible.length>0&&`${visible[0].key} — ${visible[visible.length-1].key}`}</span>}>
+        {key:"usage-trends",label:t("运行趋势"),children:<Card size="small">
+          <div className="stat-grid">
+            <div className="stat"><b>{overview.runs}</b><small>{t("运行次数")}</small></div>
+            <div className="stat"><b>{successRate}</b><small>{t("成功率（占全部运行）")}</small></div>
+            <div className="stat"><b>{overview.failed}</b><small>{t("失败")}</small></div>
+            <div className="stat"><b>{peak?.runs ?? 0}</b><small>
+              {t("单期峰值")}{peak&&peak.runs>0&&` · ${peak.key}`}
+            </small></div>
+          </div>
+          <div className="usage-trend-legend">
+            <span>{t("运行次数")}</span>
+            <span><i className="usage-chart-failed"/>{t("失败")}</span>
+            <span><i className="usage-chart-rest"/>{t("其余运行")}</span>
+            {visible.length>0&&<span>{visible[0].key} — {visible[visible.length-1].key}</span>}
+          </div>
           {visible.some((item)=>item.runs>0) ? <ul className="usage-chart">
             {visible.map((item)=>{
-              const label=`${item.key} · ${t("运行次数")} ${item.runs}`;
+              const label=`${item.key} · ${t("运行次数")} ${item.runs} · ${t("成功")} ${item.succeeded} · ${t("失败")} ${item.failed}`;
               return <li key={item.key} title={label} aria-label={label}>
                 <span className="usage-chart-bar" data-empty={item.runs===0}
-                  style={{height:`${item.runs/maxRuns*100}%`}}/>
+                  style={{height:`${item.runs/maxRuns*100}%`}}>
+                  {item.failed>0&&<span className="usage-chart-failed"
+                    style={{height:`${item.failed/Math.max(1,item.runs)*100}%`}}/>}
+                </span>
               </li>;
             })}
           </ul> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有运行记录。")}/>}
+          <h3 className="usage-period-heading">{t("逐期统计")}</h3>
+          <Table<UsageBucket> rowKey="key" size="small" dataSource={periods} pagination={false} scroll={{x:760}}
+            columns={[
+              {title:t("统计周期"),dataIndex:"key"},
+              {title:t("运行次数"),dataIndex:"runs"},
+              {title:t("成功"),dataIndex:"succeeded"},
+              {title:t("失败"),dataIndex:"failed"},
+              {title:t("工具调用"),dataIndex:"tool_calls"},
+              {title:t("输入 token"),dataIndex:"prompt_tokens"},
+              {title:t("输出 token"),dataIndex:"completion_tokens"},
+              {title:t("金额"),dataIndex:"cost_micros",render:(value:number,item:UsageBucket)=>
+                item.runs_with_cost>0 ? money(value,item.currency) : "—"},
+              {title:t("平均耗时"),dataIndex:"avg_duration_ms",render:(value:number,item:UsageBucket)=>
+                item.runs>0 ? `${(value/1000).toFixed(1)}s` : "—"},
+            ]}/>
         </Card>},
 
         {key:"usage-breakdown",label:t("分解"),children:<Card size="small" title={t(dimensionLabel)}>
