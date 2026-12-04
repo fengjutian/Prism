@@ -835,6 +835,13 @@ mod tests {
     fn write_fake_docker(name: &str, body: &str) -> PathBuf {
         let path = std::env::temp_dir().join(name);
         std::fs::write(&path, body).unwrap();
+        // Unix 上直接 spawn 需要可执行位；少了这一步 spawn 会 EACCES，
+        // 结果被记成 rejected，测试在 CI 上必挂。
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
         path
     }
 

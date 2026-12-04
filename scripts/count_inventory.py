@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "docs" / "features" / "octop-feature-inventory.md"
+DOC = ROOT / "docs" / "features" / "planning" / "octop-feature-inventory.md"
 
 STATUS = (("\u2705", "ok"), ("\U0001f7e1", "partial"), ("\u274c", "missing"))
 SKIP_SECTIONS = ("0.", "15.", "16.", "17.", "18.")

@@ -256,6 +256,13 @@ def test_trimming_never_breaks_the_sequence():
 def test_tool_loop_trims_and_records_the_event(
     client, conversation, allow_echo, monkeypatch
 ):
+    # 系统提示词固定成短文本。默认提示词 500+ 字符，会把 1500 的预算撑成
+    # 「连一组工具结果都装不下」——那样测的就不再是「裁掉旧的一组」，
+    # 而是「怎么裁都超」，本用例的前提就没了。
+    client.patch(
+        f"/api/v1/agents/{conversation['agent_id']}",
+        json={"system_prompt": "sys"},
+    )
     # 预算给到「两组工具调用装不下、裁掉一组正好装下」的量级
     monkeypatch.setattr(settings, "context_max_chars", 1500)
     provider = ScriptedProvider(
@@ -292,6 +299,12 @@ def test_tool_loop_trims_and_records_the_event(
 def test_trimmed_request_is_not_over_budget(
     client, conversation, allow_echo, monkeypatch
 ):
+    # 同 test_tool_loop_trims_and_records_the_event：默认提示词太大，
+    # 换成短文本后 1500 的预算才对应「一组工具结果装得下」。
+    client.patch(
+        f"/api/v1/agents/{conversation['agent_id']}",
+        json={"system_prompt": "sys"},
+    )
     monkeypatch.setattr(settings, "context_max_chars", 1500)
     provider = ScriptedProvider(
         [

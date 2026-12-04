@@ -21,6 +21,9 @@ def upgrade():
     )
     op.create_index("ix_knowledge_chunk_vector_buckets_lookup", buckets.name, ["tenant_id", "knowledge_base_id", "bucket"])
     op.create_index("ix_knowledge_chunk_vector_buckets_tenant_id", buckets.name, ["tenant_id"])
+    if op.get_context().as_sql:
+        # 离线（`--sql`）模式只渲染 DDL；桶回填需要在真实连接上读 embedding。
+        return
     connection = op.get_bind()
     chunks = sa.table(
         "knowledge_chunks", sa.column("id"), sa.column("embedding", sa.JSON()),

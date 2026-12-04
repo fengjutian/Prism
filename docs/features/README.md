@@ -103,6 +103,7 @@
 | 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge/knowledge-index-queue.md) | `6c61a3b` |
+| 知识库优化需求（检索质量 / 文档治理 / 原件与 Agent 体验） | 📋 已立项（P0/P1/P2 分批交付，多数已落地） | [knowledge-base-roadmap.md](knowledge/knowledge-base-roadmap.md) | `ee47d74` |
 | 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](operations/storage-backends.md) | 见文档 §6 |
 | MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + **zip 包上传** + 安装/卸载 + **stdio / streamable-http 双传输** + 环境隔离） | [mcp-servers.md](tools/mcp-servers.md) | 见文档 §6 |
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](governance/admin-console.md) | 见文档 §6 |

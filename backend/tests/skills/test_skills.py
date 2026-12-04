@@ -210,6 +210,9 @@ def test_disabled_skill_is_skipped(client, conversation, monkeypatch):
 
 
 def test_skill_content_is_truncated_to_budget(client, conversation, monkeypatch):
+    # 默认系统提示词 500+ 字符，会把这句「整体 < 500」顶穿；用短提示词
+    # 让断言只盯技能块本身。
+    client.patch(f"/api/v1/agents/{conversation['agent_id']}", json={"system_prompt": "sys"})
     monkeypatch.setattr(settings, "skill_max_chars", 120)
     _skill(client, name="long", instructions="x" * 500)
     client.patch(f"/api/v1/agents/{conversation['agent_id']}", json={"skill_names": ["long"]})

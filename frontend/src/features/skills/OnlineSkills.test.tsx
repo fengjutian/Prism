@@ -34,30 +34,31 @@ afterEach(async()=>{
 });
 
 describe("OnlineSkills",()=>{
-  it("追加下一页技能而不替换已加载的技能",async()=>{
+  it("翻页时按页请求服务端并替换当前列表",async()=>{
     mocks.searchOnlineSkills
       .mockResolvedValueOnce({skills:[
         {slug:"first",name:"First",description:null,version:"1.0.0"},
         {slug:"second",name:"Second",description:null,version:"1.0.0"},
-      ],total:3})
+      ],total:25})
       .mockResolvedValueOnce({skills:[
         {slug:"third",name:"Third",description:null,version:"1.0.0"},
-      ],total:3});
+      ],total:25});
 
     await act(async()=>{
       root.render(<OnlineSkills canManage packages={[]} onInstalled={async()=>{}} onError={()=>{}}/>);
     });
 
     expect(container.textContent).toContain("First");
-    const loadMore=[...container.querySelectorAll("button")]
-      .find((button)=>button.textContent?.includes("加载更多"));
-    expect(loadMore).toBeTruthy();
+    const nextPage=container.querySelector("button[aria-label='下一页']");
+    expect(nextPage).toBeTruthy();
 
-    await act(async()=>loadMore?.click());
+    await act(async()=>{
+      (nextPage as HTMLButtonElement).click();
+    });
 
     expect(mocks.searchOnlineSkills).toHaveBeenLastCalledWith("",2);
-    expect(container.textContent).toContain("First");
     expect(container.textContent).toContain("Third");
-    expect(container.textContent).not.toContain("加载更多");
+    // 服务端分页：新的一页替换旧的一页，不是无限追加
+    expect(container.textContent).not.toContain("First");
   });
 });

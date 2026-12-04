@@ -94,6 +94,8 @@ describe("Studio 草稿",()=>{
       welcome_message:"",
       quick_prompts:[],
       semantic_cache_enabled:false,
+      directory_guard_enabled:false,
+      local_directory_access:"deny",
     });
   });
 

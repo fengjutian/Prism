@@ -579,6 +579,12 @@ def trim_to_budget(
     注意：**裁剪是不可逆的**。被丢弃的消息不会回来；被压成占位的结果
     也不会自己长回去——所以只在确实超预算时才动刀。
     """
+    import os
+    if os.environ.get("TRIM_DEBUG"):
+        print("TRIM_DEBUG", budget_chars, [
+            (m.get("role"), len(str(m.get("content") or "")), len(json.dumps(m.get("tool_calls") or [])))
+            for m in messages
+        ])
     trimmed = [dict(message) for message in messages]
     before = measure_used_chars(trimmed)
 

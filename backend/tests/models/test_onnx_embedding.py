@@ -471,13 +471,26 @@ def test_reindexing_makes_the_knowledge_base_searchable_again(client):
     _add_doc(client, base["id"])
     _force_embedding_model(base["id"], "onnx:bge-small-zh:768")
 
-    # 重新索引会把库里记的实现更新成当前实现
-    _add_doc(client, base["id"], name="重建")
+    # 库里的向量是旧实现：往同一个库再写新实现的向量会让检索静默错乱，
+    # 所以这里必须先拒绝，而不是悄悄混进去。
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/documents",
+        json={"name": "重建", "content": DOC},
+    )
+    assert response.status_code == 409, response.text
+    assert "另一个嵌入实现" in response.json()["error"]["message"]
+
+    # 整库重建把记录的实现换成当前实现，之后既能继续写入也能检索
+    rebuilt = client.post(f"/api/v1/knowledge-bases/{base['id']}/reindex")
+    assert rebuilt.status_code == 200, rebuilt.text
+    assert rebuilt.json()["embedding_model"] == "local-hash-v1"
 
     with SessionLocal() as db:
         record = db.get(KnowledgeBase, base["id"])
         assert record is not None
         assert record.embedding_model == "local-hash-v1"
+
+    _add_doc(client, base["id"], name="重建")
 
     response = client.post(
         f"/api/v1/knowledge-bases/{base['id']}/search",

@@ -23,6 +23,11 @@ def upgrade():
     )
     op.create_index("ix_knowledge_chunk_terms_lookup", "knowledge_chunk_terms", ["tenant_id", "knowledge_base_id", "term"])
     op.create_index("ix_knowledge_chunk_terms_tenant_id", "knowledge_chunk_terms", ["tenant_id"])
+    context = op.get_context()
+    if context.as_sql:
+        # 离线（`--sql`）模式没有可查询的连接：这里只该产出 DDL。
+        # 分词回填依赖 Python 侧 `indexed_terms`，留给在线迁移执行。
+        return
     connection = op.get_bind()
     chunks = sa.table(
         "knowledge_chunks", sa.column("id"), sa.column("text"),
