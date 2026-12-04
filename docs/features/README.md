@@ -103,7 +103,7 @@
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](governance/abac.md) | 本次改动 |
 | 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |
-| 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 📋 需求草案（未实施，P0 目标 V0.5） | [information-confidentiality.md](governance/information-confidentiality.md) | — |
+| 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 🚧 P0 已实现（默认关闭；P1/P2 待做） | [information-confidentiality.md](governance/information-confidentiality.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge/knowledge-index-queue.md) | `6c61a3b` |
 | 知识库优化需求（检索质量 / 文档治理 / 原件与 Agent 体验） | 📋 已立项（P0/P1/P2 分批交付，多数已落地） | [knowledge-base-roadmap.md](knowledge/knowledge-base-roadmap.md) | `ee47d74` |
 | 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](operations/storage-backends.md) | 见文档 §6 |

@@ -7,7 +7,7 @@
 
 > 数据分级、外发矩阵、内容检查扩展、导出管控与留存删除的完整需求与验收口径，见
 > [features/governance/information-confidentiality.md](features/governance/information-confidentiality.md)
-> （需求草案，未实施）。本节保持为"基线 + 差距"，不重复需求细节。
+> （P0 已落地、默认关闭；P1/P2 仍为需求）。本节保持为"基线 + 差距"，不重复需求细节。
 
 | 数据 | 主要流向 | 需要控制的边界 |
 | --- | --- | --- |
