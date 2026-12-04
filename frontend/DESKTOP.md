@@ -50,8 +50,8 @@ npm run desktop:build   # NSIS installer in src-tauri/target/release/bundle
 ```
 
 The app icon set lives in `src-tauri/icons/` and is generated from
-`src-tauri/icons/app-icon.svg`. The vector mark uses the open-source Lucide
-`bot` geometry (ISC). The surrounding desktop badge is original.
+`src-tauri/icons/app-icon.svg`. The desktop icon uses the same Prism mark as
+the application's title bar and sidebar.
 
 ## Connecting to a server
 

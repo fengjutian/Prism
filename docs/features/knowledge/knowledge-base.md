@@ -1,5 +1,7 @@
 # 知识库（RAG）
 
+演进计划与验收标准见 [知识库优化需求](knowledge-base-roadmap.md)。
+
 > 对标：Octop 的 `infra/knowledge`（parse / chunk / embed / index / retrieve / citations / gate）
 > 状态：**已实现（本地 OCR 引擎 + 索引队列；向量为本地实现）**
 
