@@ -84,7 +84,14 @@ async def execute_tool(
     on_log: Callable[[ExecutorLogLine], None] | None = None,
     directory_grant_key: str | None = None,
     directory_restricted: bool = False,
+    tool_config: dict[str, Any] | None = None,
+    agent_id: str | None = None,
 ) -> dict[str, Any]:
+    """执行一次工具调用。
+
+    ``tool_config`` 是**每 Agent 配置**（只有插件用得到，见 `plugin_config.py`），
+    由调用方（工具网关）从数据库读好传进来——执行层不碰会话，也不碰租户。
+    """
     if tool.execution_type == "builtin":
         return await _execute_builtin(tool, arguments, directory_grant_key=directory_grant_key)
     if tool.execution_type == "mcp":
@@ -100,7 +107,13 @@ async def execute_tool(
             directory_restricted=directory_restricted,
         )
     if tool.execution_type == "plugin":
-        return await _execute_plugin(tool, arguments, directory_restricted=directory_restricted)
+        return await _execute_plugin(
+            tool,
+            arguments,
+            directory_restricted=directory_restricted,
+            tool_config=tool_config,
+            agent_id=agent_id,
+        )
 
     raise AppError(
         ErrorCode.EXECUTOR_NOT_AVAILABLE,
@@ -145,7 +158,12 @@ async def _execute_builtin(
 
 
 async def _execute_plugin(
-    tool: ToolDefinition, arguments: dict[str, Any], *, directory_restricted: bool = False,
+    tool: ToolDefinition,
+    arguments: dict[str, Any],
+    *,
+    directory_restricted: bool = False,
+    tool_config: dict[str, Any] | None = None,
+    agent_id: str | None = None,
 ) -> dict[str, Any]:
     """执行本地插件目录里的插件。
 
@@ -169,12 +187,29 @@ async def _execute_plugin(
             f"插件 {plugin_name} 不在插件目录里（插件只能由运维放置）",
             status_code=500,
         )
+    if spec.kind != "tool":
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            f"插件 {plugin_name} 的 kind 是 {spec.kind}，不能当作工具执行",
+            status_code=500,
+        )
 
     timeout = min(float(tool.timeout_seconds or spec.timeout_seconds), spec.timeout_seconds)
 
     with span("plugin.run", **{"plugin.name": plugin_name}) as current:
-        runner = run_isolated_plugin if directory_restricted else run_plugin
-        result = await runner(spec, arguments, timeout=timeout)
+        if directory_restricted:
+            # 隔离执行器只认「单文件 Python 插件」，也不传配置——
+            # 那一层是禁网沙箱，配置要进沙箱还得先定义文件分发规则，
+            # 在没定义清楚之前，宁可让配置显式不生效也不要半生效。
+            result = await run_isolated_plugin(spec, arguments, timeout=timeout)
+        else:
+            result = await run_plugin(
+                spec,
+                arguments,
+                timeout=timeout,
+                config=tool_config,
+                agent_id=agent_id,
+            )
         current.set_attribute("plugin.name", plugin_name)
     return result
 

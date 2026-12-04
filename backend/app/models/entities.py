@@ -1096,6 +1096,36 @@ class ToolDefinition(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class AgentToolConfig(TenantScoped):
+    """某个 Agent 对某个插件工具的配置值。
+
+    和 `agents.tool_names`（用不用这个工具）是**正交**的两件事：这里放的是
+    「用的时候按什么参数用」。字段由插件清单的 ``config_fields`` 声明，
+    值只在这个表里，模型既看不到也改不了——它不是工具调用参数。
+
+    不给 ``tool_definitions`` 建外键：工具行可能被删掉再重注册（比如换版本），
+    而配置值仍然属于这个 Agent。执行时按名字查，查不到就当成空配置。
+    """
+
+    __tablename__ = "agent_tool_configs"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "agent_id", "tool_name", name="uq_agent_tool_configs_scope"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tool_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
 class PolicyRule(TenantScoped):
     """服务端策略规则。
 

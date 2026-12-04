@@ -324,7 +324,7 @@ def test_register_plugin_creates_tool_in_current_tenant(client, echo_plugin):
     body = response.json()
     assert body["name"] == "demo"
     assert body["execution_type"] == "plugin"
-    assert body["config"] == {"plugin": "demo"}
+    assert body["config"] == {"plugin": "demo", "version": "0.0.0"}
     assert body["read_only"] is True
 
 

@@ -1,17 +1,27 @@
 """插件化工具协议：本地插件目录里的可发现工具。
 
 一个插件是插件目录下的一个子目录，里面放一份 `plugin.json` 清单和它的实现。
-平台**只负责发现与执行**，不负责安装、上传与市场——插件目录只能由运维放东西。
+平台负责发现、安装与执行；插件目录与市场目录都是**宿主目录**，装进来就是
+任意进程启动，所以安装只给平台超管（见 `plugin_market.py` 的信任模型）。
 
 安全边界（与 MCP 同一套立场，见 docs/features/tools/plugin-protocol.md）：
 
 - 插件清单里的 ``command`` 属于运维配置，数据库里**只存插件名**；
-- 平台没有"安装插件"的 API，管理员不能通过接口指定要跑的命令；
 - 插件子进程**拿不到主进程的环境变量**——不传 ``os.environ``，
-  只给 PATH 等少数几个，数据库连接串与模型密钥不会漏给插件。
+  只给 PATH 等少数几个，数据库连接串与模型密钥不会漏给插件；
+- 清单里不允许 ``env``，也不允许用依赖安装去改宿主环境。
 
 隔离级别是**进程隔离**：插件崩了不影响主进程，但它仍以宿主用户身份运行、
 能读文件、能联网。需要容器级隔离的场景用 ``execution_type=executor``。
+
+清单 v2 的四个扩展维度：
+
+- ``kind``：``tool`` / ``skill`` / ``hook``——一个插件可以贡献工具、技能，
+  或者声明自己在运行时事件上被调用；
+- ``version``：``X.Y.Z``，市场按它判断能不能升级（见 `plugin_market.py`）；
+- ``config_fields``：声明「每个 Agent 各自填什么」，值由
+  `plugin_config.py` 校验后随调用一起发给插件；
+- ``ui``：``renderer``（内置渲染器白名单）或 ``entry``（插件自带前端入口）。
 """
 
 from __future__ import annotations
@@ -21,7 +31,7 @@ import json
 import logging
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -41,14 +51,87 @@ DEFAULT_TIMEOUT_SECONDS = 10.0
 # 错误信息里回显插件自己的报错，最多这么多字符
 MAX_ERROR_CHARS = 400
 
-# 前端渲染宿主支持的内置渲染器。**白名单式**：插件只能声明这几种之一，
-# 不能自带前端代码——那需要 iframe + sandbox，而本项目前端还没有那套设施
-# （见 docs/features/tools/plugin-protocol.md §「UI 渲染宿主」）。
-#
-# 只用 antd + 原生标签能画出来的东西，不引新的前端依赖：
-# json（默认）/ table（表格）/ keyvalue（键值表）/ text（纯文本）。
+# 扩展点种类。`tool` 注册工具；`skill` 把插件里的 SKILL.md 导进技能库；
+# `hook` 声明自己在运行时事件上被调用（协议见 docs/features/tools/plugin-hooks.md）。
+PLUGIN_KINDS = ("tool", "skill", "hook")
+DEFAULT_KIND = "tool"
+
+# 版本号：只接受 X.Y.Z。不引 semver 库——比较三元组就是全部需求，
+# 而「宽松接受 1.2」会带来「1.2 vs 1.2.0 相等吗」这种没有答案的问题。
+VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
+DEFAULT_VERSION = "0.0.0"
+
+# 前端渲染宿主支持的内置渲染器。**白名单式**：插件可以声明这几种之一，
+# 或者用 `ui.entry` 自带前端（走 iframe 之外的宿主内 ESM，见 plugin-ui.md）。
 PLUGIN_RENDERERS = ("json", "table", "keyvalue", "text")
 DEFAULT_RENDERER = "json"
+
+# 每 Agent 配置字段。字段值随调用一起发给插件，不属于模型可见的工具参数。
+CONFIG_FIELD_TYPES = ("text", "number", "boolean", "select")
+MAX_CONFIG_FIELDS = 20
+MAX_CONFIG_TEXT = 2000
+MAX_SELECT_OPTIONS = 50
+CONFIG_FIELD_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+
+# 图标与分组：只用于界面展示，不参与执行。
+MAX_ICON_CHARS = 2048
+GROUP_PATTERN = re.compile(r"^[a-z0-9-]{1,64}$")
+
+# 目录里的最大清单大小——清单是配置，不是数据。
+MAX_MANIFEST_BYTES = 256 * 1024
+
+
+def parse_version(text: str) -> tuple[int, int, int] | None:
+    """把 ``X.Y.Z`` 解成三元组；格式不对返回 None。"""
+    raw = (text or "").strip()
+    if not VERSION_PATTERN.match(raw):
+        return None
+    major, minor, patch = raw.split(".")
+    return int(major), int(minor), int(patch)
+
+
+def compare_versions(left: str, right: str) -> int:
+    """比较两个版本号，返回 -1 / 0 / 1。
+
+    空版本按 ``0.0.0`` 处理：老清单没有版本字段，它比任何真实版本都旧，
+    但不该因此被判定成「更不了」——所以升级判断用的是 ``>`` 而不是 ``!=``。
+    """
+    a = parse_version(left) or (0, 0, 0)
+    b = parse_version(right) or (0, 0, 0)
+    return (a > b) - (a < b)
+
+
+def is_newer(candidate: str, installed: str) -> bool:
+    """candidate 是否严格新于 installed。"""
+    return compare_versions(candidate, installed) > 0
+
+
+@dataclass(frozen=True)
+class ConfigField:
+    """一个「每 Agent 配置」字段的声明。
+
+    只允许四种类型：文本、数字、布尔、单选。**不做自由 JSON**——
+    插件的配置会进数据库并随每次调用发送，形状不固定就没有校验可言。
+    """
+
+    name: str
+    type: str
+    label: str
+    required: bool
+    default: Any
+    options: tuple[str, ...]
+    max_length: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "type": self.type,
+            "label": self.label,
+            "required": self.required,
+            "default": self.default,
+            "options": list(self.options),
+            "max_length": self.max_length,
+        }
 
 
 @dataclass(frozen=True)
@@ -66,19 +149,45 @@ class PluginSpec:
     command: list[str]
     directory: Path
     renderer: str = ""
+    kind: str = DEFAULT_KIND
+    icon: str = ""
+    group: str = ""
+    config_fields: tuple[ConfigField, ...] = field(default_factory=tuple)
+    ui_entry: str = ""
+    entry: str = ""
+    # kind=skill 时，插件 skills/ 目录下的技能名（每个子目录一份 SKILL.md）
+    skill_names: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
         """给前端看的描述。不含命令行——那是运维配置，不必暴露给界面。"""
+        ui: dict[str, Any] = {}
+        if self.renderer:
+            ui["renderer"] = self.renderer
+        if self.ui_entry:
+            ui["entry"] = self.ui_entry
         return {
             "name": self.name,
             "description": self.description,
             "version": self.version,
+            "kind": self.kind,
+            "icon": self.icon,
+            "group": self.group,
             "input_schema": self.input_schema,
             "permissions": self.permissions,
             "timeout_seconds": self.timeout_seconds,
             "read_only": self.read_only,
             "requires_approval": self.requires_approval,
-            "ui": {"renderer": self.renderer} if self.renderer else {},
+            "config_fields": [item.to_dict() for item in self.config_fields],
+            "skills": list(self.skill_names),
+            "ui": ui,
+        }
+
+    def default_config(self) -> dict[str, Any]:
+        """按字段默认值拼一份初始配置。没有默认值的字段不出现。"""
+        return {
+            item.name: item.default
+            for item in self.config_fields
+            if item.default is not None
         }
 
 
@@ -88,6 +197,151 @@ def plugin_root() -> Path:
     if configured:
         return Path(configured).expanduser()
     return Path(__file__).resolve().parents[3] / "plugins"
+
+
+def _safe_relative_path(value: Any) -> str | None:
+    """校验一个相对路径，返回 posix 形式；不合法返回 None。
+
+    清单里的入口文件、UI 入口、技能目录都要过这里：``..``、绝对路径、
+    Windows 盘符都可以把读写带出插件目录。
+    """
+    raw = str(value or "").strip().replace("\\", "/")
+    if not raw:
+        return None
+    if raw.startswith("/") or ":" in raw:
+        return None
+    parts = [part for part in raw.split("/") if part not in ("", ".")]
+    if not parts or any(part == ".." for part in parts):
+        return None
+    return "/".join(parts)
+
+
+def _read_config_fields(raw: Any) -> tuple[ConfigField, ...]:
+    """校验 ``config_fields`` 数组；不合法就抛 AppError。"""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 config_fields 必须是数组")
+    if len(raw) > MAX_CONFIG_FIELDS:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件清单的 config_fields 最多 {MAX_CONFIG_FIELDS} 项",
+        )
+
+    fields: list[ConfigField] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "config_fields 的每一项必须是对象")
+        name = str(item.get("name") or "").strip()
+        if not CONFIG_FIELD_NAME.match(name):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"config_fields 的字段名不合法（{CONFIG_FIELD_NAME.pattern}）：{name!r}",
+            )
+        if name in seen:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"config_fields 字段名重复：{name}")
+        seen.add(name)
+
+        kind = str(item.get("type") or "text").strip()
+        if kind not in CONFIG_FIELD_TYPES:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"config_fields.{name} 的 type 必须是 {'/'.join(CONFIG_FIELD_TYPES)} 之一",
+            )
+
+        options: tuple[str, ...] = ()
+        if kind == "select":
+            raw_options = item.get("options")
+            if not isinstance(raw_options, list) or not raw_options:
+                raise AppError(
+                    ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 是单选但没有 options"
+                )
+            options = tuple(str(option).strip() for option in raw_options)
+            if any(not option for option in options) or len(options) > MAX_SELECT_OPTIONS:
+                raise AppError(
+                    ErrorCode.VALIDATION_ERROR,
+                    f"config_fields.{name} 的 options 必须是非空字符串，最多 {MAX_SELECT_OPTIONS} 个",
+                )
+
+        raw_max = item.get("max_length")
+        try:
+            # 0 与「没写」必须分开：``or`` 会把 0 悄悄变成默认值，
+            # 于是 max_length=0 这种明显写错的清单反而能装进来。
+            max_length = MAX_CONFIG_TEXT if raw_max is None else int(raw_max)
+        except (TypeError, ValueError) as exc:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的 max_length 不是整数"
+            ) from exc
+        if not 0 < max_length <= MAX_CONFIG_TEXT:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"config_fields.{name} 的 max_length 必须在 (0, {MAX_CONFIG_TEXT}] 之间",
+            )
+
+        default = item.get("default")
+        if kind == "select" and default is not None and str(default) not in options:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"config_fields.{name} 的默认值不在 options 里",
+            )
+        if kind == "number" and default is not None and not isinstance(default, (int, float)):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是数字"
+            )
+        if kind == "boolean" and default is not None and not isinstance(default, bool):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是布尔"
+            )
+
+        fields.append(
+            ConfigField(
+                name=name,
+                type=kind,
+                label=str(item.get("label") or name)[:120],
+                required=bool(item.get("required") or False),
+                default=default,
+                options=options,
+                max_length=max_length,
+            )
+        )
+    return tuple(fields)
+
+
+def _read_kind(raw: Any) -> str:
+    kind = str(raw or DEFAULT_KIND).strip().lower()
+    if kind not in PLUGIN_KINDS:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件的 kind 必须是 {'/'.join(PLUGIN_KINDS)} 之一：{kind!r}",
+        )
+    return kind
+
+
+def _read_skill_names(directory: Path, kind: str) -> tuple[str, ...]:
+    """kind=skill 时，列出 ``skills/<name>/SKILL.md``。
+
+    技能目录不存在或一份 SKILL.md 都没有，就是清单写错了——插件装进来
+    却贡献不了任何东西，比报错更难查。
+    """
+    if kind != "skill":
+        return ()
+    root = directory / "skills"
+    if not root.is_dir():
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "kind=skill 的插件必须带 skills/<name>/SKILL.md",
+        )
+    names: list[str] = []
+    for child in sorted(root.iterdir()):
+        if child.is_dir() and (child / "SKILL.md").is_file():
+            names.append(child.name)
+    if not names:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "kind=skill 的插件在 skills/ 下没有任何 SKILL.md",
+        )
+    return tuple(names)
 
 
 def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
@@ -100,18 +354,41 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
             "插件清单不允许声明 env：插件进程拿不到主进程的环境变量",
         )
 
-    name = str(data.get("name") or "").strip()
+    # `id` 是 v2 的叫法，`name` 保留兼容。两个都写就必须一致——
+    # 不一致时没有"以谁为准"的正确答案，只能拒绝。
+    raw_id = str(data.get("id") or "").strip()
+    raw_name = str(data.get("name") or "").strip()
+    if raw_id and raw_name and raw_id != raw_name:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件清单的 id 与 name 不一致：{raw_id!r} != {raw_name!r}",
+        )
+    name = raw_id or raw_name
     if not PLUGIN_NAME_PATTERN.match(name):
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             f"插件名不合法（{PLUGIN_NAME_PATTERN.pattern}）：{name!r}",
         )
 
+    kind = _read_kind(data.get("kind"))
+
+    raw_version = str(data.get("version") or "").strip()
+    if raw_version and not VERSION_PATTERN.match(raw_version):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件版本必须是 X.Y.Z：{raw_version!r}",
+        )
+    version = raw_version or DEFAULT_VERSION
+
     description = str(data.get("description") or "")[:MAX_DESCRIPTION]
 
     schema = data.get("input_schema")
-    if not isinstance(schema, dict):
+    if schema is None and kind == "tool":
         raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单缺少 input_schema")
+    if schema is None:
+        schema = {"type": "object", "additionalProperties": False}
+    if not isinstance(schema, dict):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 input_schema 必须是对象")
     assert_valid_schema(schema)
 
     permissions = data.get("permissions") or []
@@ -129,58 +406,118 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
         )
 
     command = data.get("command")
-    if (
-        not isinstance(command, list)
-        or not command
-        or not all(isinstance(part, str) and part.strip() for part in command)
-    ):
-        raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 command 必须是非空字符串数组")
+    if kind == "tool":
+        if (
+            not isinstance(command, list)
+            or not command
+            or not all(isinstance(part, str) and part.strip() for part in command)
+        ):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "插件清单的 command 必须是非空字符串数组"
+            )
+        command = [part.strip() for part in command]
+    else:
+        # 技能/钩子插件不执行 command。写了也忽略，而不是报错——
+        # 一个插件从 tool 改成 skill 时删漏一行不该让整份清单作废。
+        command = []
 
-    renderer = _read_renderer(data.get("ui"))
+    entry = ""
+    if data.get("entry") is not None:
+        safe_entry = _safe_relative_path(data.get("entry"))
+        if safe_entry is None:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 entry 不是合法的相对路径")
+        if not (directory / safe_entry).is_file():
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, f"插件清单的 entry 指向的文件不存在：{safe_entry}"
+            )
+        entry = safe_entry
+    elif kind == "hook":
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, "kind=hook 的插件必须在清单里用 entry 指定入口文件"
+        )
+
+    ui_entry, renderer = _read_ui(data.get("ui"), directory, kind)
+
+    config_fields = _read_config_fields(data.get("config_fields"))
+
+    icon = str(data.get("icon") or "").strip()[:MAX_ICON_CHARS]
+    group = str(data.get("group") or "").strip().lower().replace("_", "-")
+    if group and not GROUP_PATTERN.match(group):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, f"插件清单的 group 不合法（{GROUP_PATTERN.pattern}）"
+        )
+    if kind == "tool" and ui_entry:
+        # 自带前端的工具插件，返回值的 renderer 由前端包注册，后端不再白名单校验。
+        renderer = ""
 
     return PluginSpec(
         name=name,
         description=description,
-        version=str(data.get("version") or ""),
+        version=version,
         input_schema=schema,
         permissions=[str(item) for item in permissions],
         timeout_seconds=timeout,
         read_only=bool(data.get("read_only") or False),
         requires_approval=bool(data.get("requires_approval") or False),
-        command=[part.strip() for part in command],
+        command=command,
         directory=directory,
         renderer=renderer,
+        kind=kind,
+        icon=icon,
+        group=group,
+        config_fields=config_fields,
+        ui_entry=ui_entry,
+        entry=entry,
+        skill_names=_read_skill_names(directory, kind),
     )
 
 
-def _read_renderer(ui: Any) -> str:
-    """读清单里的 ``ui.renderer``，返回白名单内的渲染器名。
+def _read_ui(ui: Any, directory: Path, kind: str) -> tuple[str, str]:
+    """读清单里的 ``ui`` 段，返回 (自带前端入口, 内置渲染器)。
 
     写错的渲染器名**不废掉整个插件**——渲染器是展示层的事，
     工具能执行比画得好看重要。降级成默认渲染器并记一条日志，
-    前端就会按 JSON 展示结果。
+    前端就会按 JSON 展示结果。``ui.entry`` 指错文件则是硬错误：
+    那是插件自己声称「我有界面」，装上了却打不开，比没有界面更糟。
     """
     if ui is None:
-        return ""
+        return "", ""
     if not isinstance(ui, dict):
         logger.warning("插件清单的 ui 必须是对象，已忽略")
-        return ""
+        return "", ""
+
+    ui_entry = ""
+    if ui.get("entry") is not None:
+        safe_entry = _safe_relative_path(ui.get("entry"))
+        if safe_entry is None:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 ui.entry 不是合法的相对路径")
+        if not (directory / safe_entry).is_file():
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, f"插件清单的 ui.entry 指向的文件不存在：{safe_entry}"
+            )
+        if kind != "tool":
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "只有 kind=tool 的插件可以自带前端界面"
+            )
+        ui_entry = safe_entry
+
     renderer = str(ui.get("renderer") or "").strip()
-    if not renderer:
-        return ""
-    if renderer not in PLUGIN_RENDERERS:
+    if renderer and renderer not in PLUGIN_RENDERERS:
         logger.warning(
             "插件声明了未知的 ui.renderer，已降级为默认渲染器",
             extra={"fields": {"renderer": renderer, "supported": list(PLUGIN_RENDERERS)}},
         )
-        return ""
-    return renderer
+        renderer = ""
+    return ui_entry, renderer
 
 
 def _load_manifest(directory: Path) -> PluginSpec | None:
     """读一个插件目录的清单。坏插件返回 None——一个坏插件不该拖垮整个目录。"""
     manifest_path = directory / MANIFEST_FILENAME
     try:
+        if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
+            logger.warning("plugin manifest too large: %s", manifest_path)
+            return None
         raw = manifest_path.read_text(encoding="utf-8")
     except OSError as exc:
         logger.warning("plugin manifest unreadable: %s (%s)", manifest_path, exc.strerror)
@@ -289,6 +626,30 @@ def _plugin_env() -> dict[str, str]:
     return env
 
 
+def _envelope(
+    spec: PluginSpec,
+    arguments: dict[str, Any],
+    *,
+    config: dict[str, Any] | None,
+    agent_id: str | None,
+) -> bytes:
+    """一次调用写给插件 stdin 的 JSON。
+
+    ``config`` 是**每 Agent 配置**（见 `plugin_config.py`），和模型可见的
+    ``arguments`` 是两回事：配置由人在界面上填，模型看不到也改不了。
+    老插件只读 ``arguments``，多出来的字段不影响它。
+    """
+    payload: dict[str, Any] = {
+        "arguments": arguments,
+        "config": dict(config or {}),
+        "plugin": spec.name,
+        "version": spec.version,
+    }
+    if agent_id:
+        payload["agent_id"] = agent_id
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
 async def _kill(process: asyncio.subprocess.Process) -> None:
     """超时后收掉插件进程，不留孤儿。"""
     try:
@@ -306,11 +667,14 @@ async def run_plugin(
     arguments: dict[str, Any],
     *,
     timeout: float,
+    config: dict[str, Any] | None = None,
+    agent_id: str | None = None,
 ) -> dict[str, Any]:
     """执行一次插件调用，返回插件给出的结果对象。
 
-    协议：stdin 收一行 JSON（``{"arguments": {...}}``），stdout 回一行 JSON
-    （``{"ok": true, "result": {...}}`` 或 ``{"ok": false, "error": "..."}``）。
+    协议：stdin 收一行 JSON（``{"arguments": {...}, "config": {...}}``），
+    stdout 回一行 JSON（``{"ok": true, "result": {...}}`` 或
+    ``{"ok": false, "error": "..."}``）。
     """
     argv = _resolve_argv(spec)
     try:
@@ -329,7 +693,7 @@ async def run_plugin(
             status_code=500,
         ) from exc
 
-    payload = json.dumps({"arguments": arguments}, ensure_ascii=False).encode("utf-8")
+    payload = _envelope(spec, arguments, config=config, agent_id=agent_id)
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(payload), timeout=timeout)
     except TimeoutError as exc:

@@ -37,7 +37,9 @@ from app.services.artifacts.service import safe_relative_path
 from app.services.integrations.plugins import (
     MANIFEST_FILENAME,
     PLUGIN_NAME_PATTERN,
+    compare_versions,
     discover_plugins,
+    is_newer,
     load_plugin_spec,
     plugin_root,
 )
@@ -62,14 +64,21 @@ class MarketPlugin:
     description: str
     summary: str
     version: str
+    kind: str
     author: str
     category: str
+    group: str
     tags: list[str]
     icon: str
     permissions: list[str]
     read_only: bool
     renderer: str
-    installed: bool
+    ui_entry: str
+    config_fields: list[dict[str, Any]]
+    skills: list[str]
+    # 已安装的版本（没装就是空串），以及「市场这个版本算不算升级」
+    installed_version: str
+    upgrade_available: bool
     # 条目所在目录。**不进 to_dict**——那是给前端的，路径不该外泄。
     directory: Path
 
@@ -81,14 +90,21 @@ class MarketPlugin:
             "description": self.description,
             "summary": self.summary,
             "version": self.version,
+            "kind": self.kind,
             "author": self.author,
             "category": self.category,
+            "group": self.group,
             "tags": list(self.tags),
             "icon": self.icon,
             "permissions": list(self.permissions),
             "read_only": self.read_only,
             "renderer": self.renderer,
-            "installed": self.installed,
+            "ui_entry": self.ui_entry,
+            "config_fields": list(self.config_fields),
+            "skills": list(self.skills),
+            "installed": bool(self.installed_version),
+            "installed_version": self.installed_version,
+            "upgrade_available": self.upgrade_available,
         }
 
 
@@ -119,10 +135,11 @@ def _market_meta(directory: Path) -> dict[str, Any]:
     return meta if isinstance(meta, dict) else {}
 
 
-def _build_entry(directory: Path, spec, installed: set[str]) -> MarketPlugin:
+def _build_entry(directory: Path, spec, installed: dict[str, str]) -> MarketPlugin:
     meta = _market_meta(directory)
     tags = meta.get("tags")
     tag_list = [str(tag).strip() for tag in tags] if isinstance(tags, list) else []
+    installed_version = installed.get(spec.name, "")
     return MarketPlugin(
         id=directory.name,
         name=spec.name,
@@ -130,14 +147,20 @@ def _build_entry(directory: Path, spec, installed: set[str]) -> MarketPlugin:
         description=spec.description,
         summary=_clip(meta.get("summary")),
         version=spec.version,
+        kind=spec.kind,
         author=_clip(meta.get("author")),
         category=_clip(meta.get("category")),
+        group=spec.group,
         tags=[tag for tag in tag_list if tag],
-        icon=_clip(meta.get("icon")),
+        icon=spec.icon or _clip(meta.get("icon")),
         permissions=list(spec.permissions),
         read_only=spec.read_only,
         renderer=spec.renderer,
-        installed=spec.name in installed,
+        ui_entry=spec.ui_entry,
+        config_fields=[item.to_dict() for item in spec.config_fields],
+        skills=list(spec.skill_names),
+        installed_version=installed_version,
+        upgrade_available=bool(installed_version) and is_newer(spec.version, installed_version),
         directory=directory,
     )
 
@@ -152,7 +175,7 @@ def discover_market(*, query: str = "", category: str = "") -> list[MarketPlugin
     if not root.is_dir():
         return []
 
-    installed = {spec.name for spec in discover_plugins()}
+    installed = {spec.name: spec.version for spec in discover_plugins()}
     entries: list[MarketPlugin] = []
     for directory in sorted(root.iterdir()):
         if not directory.is_dir():
@@ -226,6 +249,9 @@ def install_market_plugin(plugin_id: str) -> MarketPlugin:
 
     复制而不是软链：插件目录是**执行**目录，软链会让「条目被删了但工具
     还注册着」这种状态变得无法察觉。
+
+    已装过同一插件时返回 409——升级走 `upgrade_market_plugin`，
+    两者的语义不同（装 vs 换），混在一起会让「我到底装了没有」变得含糊。
     """
     _validate_plugin_id(plugin_id)
     entry = find_market_plugin(plugin_id)
@@ -242,7 +268,84 @@ def install_market_plugin(plugin_id: str) -> MarketPlugin:
 
     shutil.copytree(entry.directory, target)
     logger.info("已从市场安装插件", extra={"fields": {"plugin": plugin_id}})
-    return entry
+    return find_market_plugin(plugin_id) or entry
+
+
+def upgrade_market_plugin(plugin_id: str, *, allow_downgrade: bool = False) -> MarketPlugin:
+    """把已安装的插件换成市场里的版本。
+
+    规则：
+
+    - 没装过 → 404（升级不是安装）；
+    - 市场版本 == 已装版本 → 409，别让「点了一下没反应」变成常态；
+    - 市场版本更旧 → 默认 409，只有显式 ``allow_downgrade`` 才换——
+      自动降级会把「运维回滚了市场」变成「所有实例静默变旧」；
+    - 换的时候**先落到同目录的临时目录，再整体换位**：中途失败时旧版本还在，
+      不会留下一个半新半旧的插件目录。
+
+    版本比较用 `compare_versions`（X.Y.Z 三元组），不是字符串比较：
+    字符串比较会把 ``1.10.0`` 判成比 ``1.9.0`` 旧。
+    """
+    _validate_plugin_id(plugin_id)
+    entry = find_market_plugin(plugin_id)
+    if entry is None:
+        raise AppError(ErrorCode.NOT_FOUND, f"市场里没有插件 {plugin_id}", status_code=404)
+
+    root = plugin_root()
+    target = _resolve_inside(root, plugin_id)
+    if not target.exists():
+        raise AppError(
+            ErrorCode.NOT_FOUND, f"插件 {plugin_id} 还没有安装", status_code=404
+        )
+
+    current = load_plugin_spec(target)
+    current_version = current.version if current is not None else "0.0.0"
+    if compare_versions(entry.version, current_version) == 0:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            f"插件 {plugin_id} 已经是 {current_version}",
+            status_code=409,
+        )
+    if compare_versions(entry.version, current_version) < 0 and not allow_downgrade:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            f"市场版本 {entry.version} 低于已装版本 {current_version}；"
+            "确实要回滚请显式允许降级",
+            status_code=409,
+        )
+
+    _replace_directory(entry.directory, target)
+    logger.info(
+        "已升级插件",
+        extra={
+            "fields": {
+                "plugin": plugin_id,
+                "from": current_version,
+                "to": entry.version,
+            }
+        },
+    )
+    return find_market_plugin(plugin_id) or entry
+
+
+def _replace_directory(source: Path, target: Path) -> None:
+    """用 source 替换 target：先复制到旁路目录，再换位，失败可回滚。"""
+    parent = target.parent
+    staging = Path(tempfile.mkdtemp(prefix=f".{target.name}-new-", dir=parent))
+    backup = parent / f".{target.name}-old"
+    try:
+        shutil.copytree(source, staging / "pkg")
+        if backup.exists():
+            shutil.rmtree(backup)
+        target.rename(backup)
+        try:
+            (staging / "pkg").rename(target)
+        except OSError:
+            backup.rename(target)
+            raise
+        shutil.rmtree(backup, ignore_errors=True)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def uninstall_market_plugin(plugin_id: str) -> None:

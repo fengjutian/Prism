@@ -18,8 +18,9 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
-from app.schemas.dto import PluginRead, ToolRead
+from app.schemas.dto import PluginRead, PluginSkillImportRead, ToolRead
 from app.services.audit.service import AuditService
+from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
 from app.services.tooling.tool_registry import ToolRegistry
 
@@ -74,6 +75,14 @@ def register_plugin(
             f"插件 {name} 不在插件目录里（插件只能由运维放置）",
             status_code=404,
         )
+    if spec.kind != "tool":
+        # 技能/钩子插件不产生工具行。把它们当成工具注册，会让工具表里出现
+        # 一个「名字有、永远调不通」的条目——不如指回它真正的入口。
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件 {name} 的 kind 是 {spec.kind}，不能注册成工具",
+            status_code=422,
+        )
 
     registry = ToolRegistry(db)
     if registry.get_by_name(spec.name) is not None:
@@ -83,9 +92,11 @@ def register_plugin(
     # renderer 是**展示提示**（前端内置渲染器名），不是路径也不是命令，
     # 存它不削弱上面那条安全边界；存下来是为了运行时能把渲染器
     # 随工具结果一起发给前端，而不用再回查插件目录。
-    plugin_config: dict[str, object] = {"plugin": spec.name}
+    plugin_config: dict[str, object] = {"plugin": spec.name, "version": spec.version}
     if spec.renderer:
         plugin_config["renderer"] = spec.renderer
+    if spec.ui_entry:
+        plugin_config["ui_entry"] = spec.ui_entry
 
     tool = ToolDefinition(
         name=spec.name,
@@ -115,3 +126,31 @@ def register_plugin(
     db.commit()
     db.refresh(tool)
     return tool
+
+
+@router.post(
+    "/tools/plugins/{name}/skills/import",
+    response_model=PluginSkillImportRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_plugin_skills_endpoint(
+    name: str,
+    principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    """把 kind=skill 插件里的技能导进当前租户的技能库。
+
+    导入是一个**租户动作**，不是安装动作：安装插件是平台超管的事，
+    而技能属于租户内容，应该由租户管理员决定要不要。
+    """
+    imported = import_plugin_skills(db, name)
+    AuditService(db).record(
+        action="plugin.skills.import",
+        actor=principal_actor(principal),
+        resource=f"plugin:{name}",
+        decision="allow",
+        reason="从插件导入技能",
+        detail={"plugin": name, "skills": imported},
+    )
+    return PluginSkillImportRead(plugin=name, imported=imported)
+

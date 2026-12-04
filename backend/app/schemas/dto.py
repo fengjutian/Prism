@@ -751,9 +751,26 @@ class McpSyncResult(BaseModel):
 
 
 class PluginUi(BaseModel):
-    """插件的界面声明。`renderer` 指向前端内置渲染器之一。"""
+    """插件的界面声明。
+
+    `renderer` 指向前端内置渲染器之一；`entry` 是插件自带的预构建前端入口
+    （相对插件目录，由后端按路径白名单解析后下发给前端加载）。
+    """
 
     renderer: str = ""
+    entry: str = ""
+
+
+class PluginConfigFieldRead(BaseModel):
+    """插件声明的一个「每 Agent 配置」字段。"""
+
+    name: str
+    type: str
+    label: str
+    required: bool = False
+    default: Any = None
+    options: list[str] = Field(default_factory=list)
+    max_length: int = 2000
 
 
 class MarketPluginRead(BaseModel):
@@ -765,15 +782,23 @@ class MarketPluginRead(BaseModel):
     description: str
     summary: str
     version: str
+    kind: str = "tool"
     author: str
     category: str
+    group: str = ""
     tags: list[str] = Field(default_factory=list)
     icon: str
     permissions: list[str] = Field(default_factory=list)
     read_only: bool = False
     renderer: str = ""
+    ui_entry: str = ""
+    config_fields: list[PluginConfigFieldRead] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
     # 是否已经装进插件目录
     installed: bool = False
+    # 已安装的版本（没装就是空串）与「市场版本算不算升级」
+    installed_version: str = ""
+    upgrade_available: bool = False
 
 
 class PluginRead(BaseModel):
@@ -782,13 +807,40 @@ class PluginRead(BaseModel):
     name: str
     description: str
     version: str
+    kind: str = "tool"
+    icon: str = ""
+    group: str = ""
     input_schema: dict[str, Any]
     permissions: list[str]
     timeout_seconds: float
     read_only: bool
     requires_approval: bool
+    config_fields: list[PluginConfigFieldRead] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
     installed: bool = False
     ui: PluginUi = Field(default_factory=PluginUi)
+
+
+class PluginConfigRead(BaseModel):
+    """某个 Agent 对某个插件工具的配置。`fields` 是插件声明，`config` 是值。"""
+
+    tool_name: str
+    agent_id: str
+    fields: list[PluginConfigFieldRead] = Field(default_factory=list)
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+class PluginConfigWrite(BaseModel):
+    """提交一份配置值。字段集合必须与插件清单的 config_fields 对得上。"""
+
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+class PluginSkillImportRead(BaseModel):
+    """从 kind=skill 插件导入技能的结果。"""
+
+    plugin: str
+    imported: list[str] = Field(default_factory=list)
 
 
 class PolicyRuleCreate(BaseModel):

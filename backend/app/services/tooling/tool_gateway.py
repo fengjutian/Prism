@@ -42,6 +42,7 @@ from app.services.governance.policy import PolicyEngine
 from app.services.governance.secrets import resolve_arguments as resolve_secret_arguments
 from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.identity.teams import member_agent_ids as team_member_ids
+from app.services.integrations.plugin_config import resolve_config as resolve_plugin_config
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
@@ -430,6 +431,14 @@ class ToolGateway:
                         agent.local_directory_grant_key
                         if tool_name in LOCAL_DIRECTORY_TOOLS and agent_id and agent is not None else None
                     ),
+                    tool_config=(
+                        resolve_plugin_config(
+                            self._db, agent_id=agent_id, tool_name=tool_name
+                        )
+                        if tool.execution_type == "plugin" and agent_id
+                        else None
+                    ),
+                    agent_id=agent_id,
                 )
         except AppError as exc:
             invocation.status = STATUS_FAILED

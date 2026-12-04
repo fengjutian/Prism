@@ -89,6 +89,37 @@ def install_market_plugin(
     return MarketPluginRead(**entry.to_dict())
 
 
+@router.post("/tools/plugins/market/{plugin_id}/upgrade", response_model=MarketPluginRead)
+def upgrade_market_plugin(
+    plugin_id: str,
+    allow_downgrade: bool = Query(False, description="市场版本更旧时是否允许回滚"),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """把已安装插件换成市场里的版本。**平台超管专用。**
+
+    默认拒绝降级：运维把市场回滚一版，不该让所有实例跟着静默变旧。
+    """
+    _require_platform_admin(principal)
+    entry = plugin_market.upgrade_market_plugin(
+        plugin_id, allow_downgrade=allow_downgrade
+    )
+    AuditService(db).record(
+        action="plugin.market.upgrade",
+        actor=principal_actor(principal),
+        resource=f"plugin:{plugin_id}",
+        decision="allow",
+        reason="升级插件到市场版本",
+        detail={
+            "plugin": plugin_id,
+            "version": entry.version,
+            "installed_version": entry.installed_version,
+            "allow_downgrade": allow_downgrade,
+        },
+    )
+    return MarketPluginRead(**entry.to_dict())
+
+
 @router.delete("/tools/plugins/market/{plugin_id}", status_code=204)
 def uninstall_market_plugin(
     plugin_id: str,

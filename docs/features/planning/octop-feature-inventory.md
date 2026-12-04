@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 309 |
-| 后端代码行 | ~125,000 | 63,011 |
-| API 路由模块 | 55 | 91 个文件、55 个 router、330 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 169 个 ts/tsx、25,380 行、25 个视图 |
+| 后端 Python 文件 | 657 | 314 |
+| 后端代码行 | ~125,000 | 63,988 |
+| API 路由模块 | 55 | 95 个文件、57 个 router、334 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 169 个 ts/tsx、25,383 行、25 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 19 个（artifact.read / current_time / echo / knowledge_search / local_directory.create / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
 | 测试 | 未见统计 | 147 个测试文件、2099 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 2.0 倍（≈125,000 行 vs 63,011 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 2.0 倍（≈125,000 行 vs 63,988 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 

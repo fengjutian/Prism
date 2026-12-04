@@ -257,3 +257,102 @@ def test_install_rejects_unknown_plugin(client, market_dirs, platform_admin_key)
     response = client.post("/api/v1/tools/plugins/market/nope/install")
     assert response.status_code == 404, response.text
 
+
+# ---------------------------------------------------------------------------
+# 版本与升级
+# ---------------------------------------------------------------------------
+
+
+def _set_version(directory: Path, version: str) -> None:
+    """改写一个插件目录清单里的版本号。"""
+    path = directory / "plugin.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["version"] = version
+    path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+
+def test_market_entry_reports_installed_version(client, market_dirs, platform_admin_key):
+    market, _plugins = market_dirs
+    _write_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    client.post("/api/v1/tools/plugins/market/market_demo/install")
+
+    entry = client.get("/api/v1/tools/plugins/market/market_demo").json()
+    assert entry["installed"] is True
+    assert entry["installed_version"] == "1.0.0"
+    assert entry["upgrade_available"] is False
+
+
+def test_market_entry_marks_upgrade_available(client, market_dirs, platform_admin_key):
+    market, _plugins = market_dirs
+    _write_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    client.post("/api/v1/tools/plugins/market/market_demo/install")
+
+    _set_version(market / "market_demo", "1.2.0")
+    entry = client.get("/api/v1/tools/plugins/market/market_demo").json()
+    assert entry["installed_version"] == "1.0.0"
+    assert entry["upgrade_available"] is True
+
+
+def test_upgrade_replaces_installed_plugin(client, market_dirs, platform_admin_key):
+    market, plugins = market_dirs
+    _write_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    client.post("/api/v1/tools/plugins/market/market_demo/install")
+
+    # 1.10.0 > 1.9.0 只在数值比较下成立，字符串比较会判反
+    _set_version(market / "market_demo", "1.10.0")
+    (market / "market_demo" / "main.py").write_text("print('v2')\n", encoding="utf-8")
+
+    response = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
+    assert response.status_code == 200, response.text
+    assert response.json()["installed_version"] == "1.10.0"
+    assert (plugins / "market_demo" / "main.py").read_text(encoding="utf-8") == "print('v2')\n"
+
+
+def test_upgrade_to_same_version_conflicts(client, market_dirs, platform_admin_key):
+    market, _plugins = market_dirs
+    _write_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    client.post("/api/v1/tools/plugins/market/market_demo/install")
+
+    response = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
+    assert response.status_code == 409, response.text
+
+
+def test_upgrade_refuses_downgrade_without_flag(client, market_dirs, platform_admin_key):
+    market, plugins = market_dirs
+    _write_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    client.post("/api/v1/tools/plugins/market/market_demo/install")
+
+    _set_version(market / "market_demo", "0.9.0")
+    refused = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
+    assert refused.status_code == 409, refused.text
+    assert (plugins / "market_demo" / "plugin.json").is_file()
+
+    allowed = client.post(
+        "/api/v1/tools/plugins/market/market_demo/upgrade",
+        params={"allow_downgrade": True},
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["installed_version"] == "0.9.0"
+
+
+def test_upgrade_requires_install_first(client, market_dirs, platform_admin_key):
+    market, _plugins = market_dirs
+    _write_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+
+    response = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
+    assert response.status_code == 404, response.text
+
+
+def test_upgrade_requires_platform_admin(client, market_dirs):
+    market, _plugins = market_dirs
+    _write_entry(market)
+
+    response = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
+    assert response.status_code == 403, response.text
+
