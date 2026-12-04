@@ -27,7 +27,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
-from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
+from app.models.entities import Agent, Conversation, Run, ToolApproval, ToolInvocation, now_utc
 from app.services.agents.subagents import SPAWN_TOOL_NAME, run_subagent
 from app.services.artifacts.service import ArtifactStore
 from app.services.audit.service import AuditService, agent_actor
@@ -346,8 +346,18 @@ class ToolGateway:
                         abac.enforce(
                             self._db, principal, action="read", resource_type="knowledge_base", resource=base
                         )
+                    run = self._db.scalar(select(Run).where(Run.id == run_id))
+                    filters = run.knowledge_filters if run is not None else {}
+                    if run is None and conversation_id:
+                        conversation = self._db.scalar(
+                            select(Conversation).where(Conversation.id == conversation_id)
+                        )
+                        if conversation is not None:
+                            filters = conversation.knowledge_filters
                     hits = search_chunks(
-                        self._db, knowledge_base_id=base_id, query=query
+                        self._db, knowledge_base_id=base_id, query=query,
+                        category=(filters or {}).get("category", ""),
+                        source=(filters or {}).get("source", ""),
                     )
                     result = {
                         "count": len(hits),

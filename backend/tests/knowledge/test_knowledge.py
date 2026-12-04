@@ -278,7 +278,16 @@ def test_unknown_base_returns_404(client):
 
 def test_knowledge_search_tool(client, agent, monkeypatch):
     base = _create_base(client)
-    _add_doc(client, base["id"])
+    documents = [
+        (_add_doc(client, base["id"], "Finance handbook", "预算制度甲：先冻结非必要支出。"), "财务", "手册"),
+        (_add_doc(client, base["id"], "Operations handbook", "预算制度乙：联系项目部门。"), "运营", "手册"),
+        (_add_doc(client, base["id"], "Finance memo", "预算制度丙：联系财务主管。"), "财务", "通知"),
+    ]
+    for document, category, source in documents:
+        assert client.patch(
+            f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/metadata",
+            json={"category": category, "source": source},
+        ).status_code == 200
 
     client.post(
         "/api/v1/tools",
@@ -302,8 +311,13 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
     )
 
     conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
+        f"/api/v1/agents/{agent['id']}/conversations",
+        json={
+            "knowledge_base_ids": [base["id"]],
+            "knowledge_filters": {"category": " 财务 ", "source": "手册"},
+        },
     ).json()
+    assert conversation["knowledge_filters"] == {"category": "财务", "source": "手册"}
 
     from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -347,7 +361,19 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
 
     tool_message = provider.calls[-1][-1]
     assert tool_message["role"] == "tool"
-    assert "预算" in tool_message["content"]
+    assert "预算制度甲" in tool_message["content"]
+    assert "预算制度乙" not in tool_message["content"]
+    assert "预算制度丙" not in tool_message["content"]
+    assert "预算制度甲" in provider.calls[0][0]["content"]
+    assert "预算制度乙" not in provider.calls[0][0]["content"]
+    assert "预算制度丙" not in provider.calls[0][0]["content"]
+    path = f"/api/v1/conversations/{conversation['id']}"
+    fork = client.post(path + "/fork", json={})
+    assert fork.status_code == 201, fork.text
+    assert fork.json()["conversation"]["knowledge_filters"] == conversation["knowledge_filters"]
+    cleared = client.patch(path, json={"knowledge_filters": {}})
+    assert cleared.status_code == 200
+    assert cleared.json()["knowledge_filters"] == {"category": "", "source": ""}
 
 
 @pytest.mark.parametrize("query", ["x"])

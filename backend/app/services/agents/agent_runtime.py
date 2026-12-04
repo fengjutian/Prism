@@ -302,7 +302,7 @@ class AgentRuntime:
 
     def _cache_eligible(self, db: Session, state: _RunState) -> bool:
         """语义缓存是否适用：无工具、无记忆/团队、无图片/附件、Agent 显式开启。"""
-        if state.start_iteration != 1 or state.run.knowledge_citations:
+        if state.start_iteration != 1 or state.run.knowledge_citations or state.run.knowledge_filters:
             return False
         agent = db.get(Agent, state.agent.id)
         return semantic_cache.is_cacheable(
@@ -468,7 +468,10 @@ class AgentRuntime:
             "release_id": effective.release_id,
         }
 
-        run = Run(id=run_id, status=STATUS_RUNNING, started_at=now_utc(), **fallback)
+        run = Run(
+            id=run_id, status=STATUS_RUNNING, started_at=now_utc(),
+            knowledge_filters=dict(conversation.knowledge_filters or {}), **fallback,
+        )
         db.add(run)
         db.flush()
 
@@ -535,8 +538,13 @@ class AgentRuntime:
             agent_id=agent.id,
             query=user_content,
             default_knowledge_base_ids=agent.default_knowledge_base_ids,
+            filters=run.knowledge_filters,
         )
-        knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, knowledge.text) if part)
+        filter_hint = (
+            "本轮知识库检索受用户设置的文档筛选条件限制。"
+            if run.knowledge_filters else ""
+        )
+        knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, filter_hint, knowledge.text) if part)
         if knowledge_prompt:
             system_prompt = f"{system_prompt}\n\n{knowledge_prompt}".strip()
             knowledge_chars = len(knowledge_prompt)

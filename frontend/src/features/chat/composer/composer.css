@@ -75,6 +75,16 @@
 .composer-kb-item small { flex:none; color:var(--muted); font-size:11px; }
 .composer-kb-item input { flex:none; accent-color:var(--accent); }
 .composer-kb-clear { margin-top:8px; width:100%; }
+.composer-kb-filter-active { display:inline-flex; color:var(--accent); }
+.composer-kb-filters {
+  display:grid; gap:8px; min-width:0; margin:12px 0 0; padding:8px;
+  border:1px solid var(--line); border-radius:8px; color:var(--ink);
+}
+.composer-kb-filters legend { padding-inline:4px; color:var(--ink); font-size:12px; font-weight:600; }
+.composer-kb-filters legend svg { margin-inline-end:5px; vertical-align:middle; color:var(--accent); }
+.composer-kb-filters label { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+.composer-kb-filters input { min-width:0; min-height:32px; }
+.composer-kb-filter-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
 .composer:focus-within { border-color: var(--line); box-shadow: var(--shadow); }
 .composer .cs-message-input { padding:0; border:0; background:transparent; font-size:1rem; line-height:1.5; }
 .composer .cs-message-input__content-editor-wrapper,

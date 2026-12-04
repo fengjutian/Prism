@@ -24,6 +24,7 @@ from app.services.conversations.conversation_modes import normalize_mode
 from app.services.conversations.conversation_settings import (
     normalize_conversation_model,
     normalize_knowledge_base_ids,
+    normalize_knowledge_filters,
 )
 
 router = APIRouter()
@@ -48,6 +49,7 @@ def create_conversation(
         mode=normalize_mode(payload.mode, default=settings.default_conversation_mode),
         model=normalize_conversation_model(payload.model),
         knowledge_base_ids=normalize_knowledge_base_ids(db, payload.knowledge_base_ids),
+        knowledge_filters=normalize_knowledge_filters(payload.knowledge_filters),
     )
     db.add(item)
     db.commit()

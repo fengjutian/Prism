@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import KnowledgeBase
+from app.schemas.dto import KnowledgeDocumentMetadata
 from app.services.conversations.conversation_knowledge import MAX_BOUND_BASES
 
 
@@ -21,6 +22,10 @@ def normalize_conversation_model(raw: str | None) -> str | None:
     """会话级模型：空串视为「不覆盖」，交给 Agent（含发布快照）决定。"""
     value = (raw or "").strip()
     return value or None
+
+
+def normalize_knowledge_filters(filters: KnowledgeDocumentMetadata) -> dict[str, str]:
+    return {field: value.strip() for field, value in filters.model_dump().items() if value.strip()}
 
 
 def normalize_knowledge_base_ids(db: Session, values: list[str]) -> list[str]:

@@ -17,6 +17,11 @@
 API 使用 `PATCH /api/v1/knowledge-bases/{base_id}/documents/{document_id}/metadata` 更新字段，
 使用搜索请求的 `filters.category` 和 `filters.source` 限定检索范围。
 
+聊天输入框的「知识库 → 文档筛选」可为会话设置相同的条件。手选库与 Agent 默认库都受筛选，
+Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、分叉和恢复会话会保留各自的
+筛选设置，在运行期间修改会话只影响后续回合。会话 API 使用 `knowledge_filters` 整体更新条件，
+传 `{}` 可清除筛选。
+
 文档列表的「查看分块」按顺序分页展示索引正文及 PDF 页码。有写权限的成员可修正单个片段，
 服务只重算该片段的向量，并保留其位置和页码。修正产生新的片段 ID，旧版引用会提示不可用。
 修正只写入当前索引。替换文档或重新解析会覆盖修正，整库重建向量会保留修正后的正文。

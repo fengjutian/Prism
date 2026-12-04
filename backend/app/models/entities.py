@@ -204,6 +204,9 @@ class Conversation(TenantScoped):
     # 会话绑定的知识库。每轮按用户输入检索一次并注入 system prompt（见
     # services/conversations/conversation_knowledge.py）；不绑定时这里是空列表，注入逻辑整体跳过。
     knowledge_base_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    knowledge_filters: Mapped[dict[str, str]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default="{}"
+    )
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary_message_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -735,6 +738,9 @@ class Run(TenantScoped):
 
     __tablename__ = "runs"
     knowledge_citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    knowledge_filters: Mapped[dict[str, str]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default="{}"
+    )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

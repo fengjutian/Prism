@@ -442,13 +442,14 @@ export const api={
   method:"PATCH",body:JSON.stringify({skill_names}),
  }),
  conversations:(id:string)=>request<Page<Conversation>>(`/agents/${id}/conversations`),
- createConversation:(id:string,mode?:"ask"|"plan"|"craft",options?:{model?:string;knowledge_base_ids?:string[]})=>
+ createConversation:(id:string,mode?:"ask"|"plan"|"craft",options?:{model?:string;knowledge_base_ids?:string[];knowledge_filters?:import("./types").KnowledgeDocumentMetadata})=>
   request<Conversation>(`/agents/${id}/conversations`,{method:"POST",body:JSON.stringify({
     title:"New conversation",
     mode,
     // 新建会话时就把模型/知识库带上，省掉「创建后再 PATCH」的两次往返
     ...(options?.model ? {model:options.model} : {}),
     ...(options?.knowledge_base_ids?.length ? {knowledge_base_ids:options.knowledge_base_ids} : {}),
+    ...(options?.knowledge_filters ? {knowledge_filters:options.knowledge_filters} : {}),
   })}),
  messages:(id:string)=>request<Page<Message>>(`/conversations/${id}/messages`),
  conversationVersions:(id:string)=>request<{items:ConversationVersion[]}>(
@@ -463,7 +464,7 @@ export const api={
   request<{conversation:Conversation;messages:number}>(`/conversations/${id}/fork`,{
    method:"POST", body:JSON.stringify(upToMessageId ? {up_to_message_id:upToMessageId} : {}),
   }),
- updateConversation:(id:string, patch:{title?:string;mode?:string;model?:string;knowledge_base_ids?:string[]})=>
+ updateConversation:(id:string, patch:{title?:string;mode?:string;model?:string;knowledge_base_ids?:string[];knowledge_filters?:import("./types").KnowledgeDocumentMetadata})=>
   request<Conversation>(`/conversations/${id}`,{method:"PATCH",body:JSON.stringify(patch)}),
  deleteConversation:(id:string)=>request<void>(`/conversations/${id}`,{method:"DELETE"}),
  sendMessage:(id:string,content:string)=>request<SendMessageResponse>(`/conversations/${id}/messages`,{method:"POST",body:JSON.stringify({content})}),

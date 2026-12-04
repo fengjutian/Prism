@@ -1,7 +1,7 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
 import type {StreamHandlers} from "../api";
-import type {Conversation, Message, SlashCommandSpec, ToolResultEntry} from "../types";
+import type {Conversation, KnowledgeDocumentMetadata, Message, SlashCommandSpec, ToolResultEntry} from "../types";
 import {matchSlashCommand,slashCommandArgs} from "../features/chat/slash/slashCommands";
 import {sendMessageOverWs} from "../features/chat/transport/wsTransport";
 import {tr} from "../preferences/translator";
@@ -145,7 +145,7 @@ interface ChatState {
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
-  create: (mode?:"ask"|"plan"|"craft", options?:{model?:string;knowledge_base_ids?:string[]}) => Promise<void>;
+  create: (mode?:"ask"|"plan"|"craft", options?:{model?:string;knowledge_base_ids?:string[];knowledge_filters?:KnowledgeDocumentMetadata}) => Promise<void>;
   remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
@@ -161,6 +161,7 @@ interface ChatState {
   renameConversation: (id: string, title: string) => Promise<void>;
   /** 覆盖本会话绑定的知识库列表。 */
   changeKnowledgeBases: (ids: string[]) => Promise<void>;
+  changeKnowledgeFilters: (filters: KnowledgeDocumentMetadata) => Promise<void>;
   setInput: (value: string) => void;
   reset: () => void;
 }
@@ -466,6 +467,20 @@ export const useChat = create<ChatState>((set, get) => ({
     if (current.length === ids.length && current.every((id, index) => id === ids[index])) return;
     try {
       const updated = await api.updateConversation(conversation.id, {knowledge_base_ids: ids});
+      set((state) => ({
+        conversation: state.conversation?.id === updated.id ? updated : state.conversation,
+        conversations: state.conversations.map((item) => (item.id === updated.id ? updated : item)),
+      }));
+    } catch (error) {
+      useUi.getState().handle(error);
+    }
+  },
+
+  changeKnowledgeFilters: async (filters) => {
+    const conversation = get().conversation;
+    if (!conversation) return;
+    try {
+      const updated = await api.updateConversation(conversation.id, {knowledge_filters: filters});
       set((state) => ({
         conversation: state.conversation?.id === updated.id ? updated : state.conversation,
         conversations: state.conversations.map((item) => (item.id === updated.id ? updated : item)),

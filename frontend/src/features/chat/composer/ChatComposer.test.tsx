@@ -102,6 +102,24 @@ describe("ChatComposer 的会话工具栏",()=>{
     expect(changeKnowledgeBases).toHaveBeenLastCalledWith(["kb-2"]);
   });
 
+  it("显示当前文档筛选并可清除",async()=>{
+    const changeKnowledgeFilters=vi.fn();
+    const {container}=await renderComposer({
+      knowledgeFilters:{category:"财务",source:"手册"},changeKnowledgeFilters,
+    });
+    expect(container.querySelector('[title="已启用文档筛选"]')).not.toBeNull();
+    const trigger=container.querySelector('button[aria-label="知识库"]') as HTMLElement;
+    await act(async()=>{trigger.click();});
+    const filters=document.querySelector(".composer-kb-filters");
+    const inputs=filters?.querySelectorAll("input");
+    expect(inputs?.[0].value).toBe("财务");
+    expect(inputs?.[1].value).toBe("手册");
+    const clear=Array.from(filters?.querySelectorAll("button")??[])
+      .find(button=>button.textContent==="清除筛选");
+    await act(async()=>{clear?.click();});
+    expect(changeKnowledgeFilters).toHaveBeenCalledWith({});
+  });
+
   it("已挂载的库以标签展示，可以移除",async()=>{
     const {container,changeKnowledgeBases}=await renderComposer({knowledgeBaseIds:["kb-1"]});
     const chips=container.querySelector(".composer-kb-chips");

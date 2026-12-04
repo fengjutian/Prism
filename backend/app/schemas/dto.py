@@ -516,6 +516,11 @@ class WorkflowDiagramRead(BaseModel):
     mermaid: str
 
 
+class KnowledgeDocumentMetadata(BaseModel):
+    category: str = Field(default="", max_length=120)
+    source: str = Field(default="", max_length=500)
+
+
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）
@@ -524,6 +529,7 @@ class ConversationCreate(BaseModel):
     model: str | None = Field(default=None, max_length=120)
     # 会话绑定的知识库；最多 5 个，服务端会校验它们属于当前租户
     knowledge_base_ids: list[str] = Field(default_factory=list, max_length=5)
+    knowledge_filters: KnowledgeDocumentMetadata = Field(default_factory=KnowledgeDocumentMetadata)
 
 
 class ConversationUpdate(BaseModel):
@@ -537,10 +543,11 @@ class ConversationUpdate(BaseModel):
     mode: str | None = Field(default=None, pattern="^(ask|plan|craft)$")
     model: str | None = Field(default=None, max_length=120)
     knowledge_base_ids: list[str] | None = Field(default=None, max_length=5)
+    knowledge_filters: KnowledgeDocumentMetadata | None = None
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self):
-        for name in ("title", "mode", "model", "knowledge_base_ids"):
+        for name in ("title", "mode", "model", "knowledge_base_ids", "knowledge_filters"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} 不能显式设为 null")
         return self
@@ -583,6 +590,7 @@ class ConversationRead(BaseModel):
     model: str | None = None
     # 会话绑定的知识库 id（已按租户校验）
     knowledge_base_ids: list[str] = Field(default_factory=list)
+    knowledge_filters: KnowledgeDocumentMetadata = Field(default_factory=KnowledgeDocumentMetadata)
     # 团队会话：非空表示这个会话由某个团队协调（见 docs/features/agents/team-collaboration.md）
     team_id: str | None = None
     created_at: UtcDatetime
@@ -913,11 +921,6 @@ class KnowledgeDocumentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     # 先只支持纯文本导入；文件解析（PDF/OCR）是后续的事
     content: str = Field(min_length=1, max_length=500_000)
-
-
-class KnowledgeDocumentMetadata(BaseModel):
-    category: str = Field(default="", max_length=120)
-    source: str = Field(default="", max_length=500)
 
 
 class KnowledgeDocumentRead(KnowledgeDocumentMetadata):

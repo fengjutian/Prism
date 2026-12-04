@@ -54,6 +54,7 @@ def build_knowledge_block(
     agent_id: str,
     query: str,
     default_knowledge_base_ids: list[str] | None = None,
+    filters: dict[str, str] | None = None,
 ) -> KnowledgeBlock:
     """按本轮用户输入检索会话绑定的知识库，拼成一段可注入的上下文。
 
@@ -100,6 +101,8 @@ def build_knowledge_block(
         hits = search_chunks(
             db, knowledge_base_id=first, additional_base_ids=tuple(others),
             query=query, limit=MAX_INJECTED_HITS, skip_incompatible=True,
+            category=(filters or {}).get("category", ""),
+            source=(filters or {}).get("source", ""),
         )
     except AppError as exc:
         logger.warning("conversation knowledge search failed", extra={"fields": {"error": exc.message}})

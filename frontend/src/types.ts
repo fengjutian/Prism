@@ -130,6 +130,7 @@ export interface Conversation {
   model?:string|null;
   /** 会话绑定的知识库；每轮检索后注入上下文 */
   knowledge_base_ids?:string[];
+  knowledge_filters?:KnowledgeDocumentMetadata;
   created_at:string; updated_at:string;
 }
 export interface MessageCitation {

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
-from app.models.entities import Agent, Conversation
+from app.models.entities import Agent, Conversation, Run
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +66,11 @@ async def run_subagent(
     if agent is None:
         raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
 
+    parent = db.get(Run, parent_run_id)
     conversation = Conversation(
         agent_id=agent.id,
         title=f"子任务：{task[:40]}",
+        knowledge_filters=dict(parent.knowledge_filters or {}) if parent is not None else {},
     )
     db.add(conversation)
     db.flush()

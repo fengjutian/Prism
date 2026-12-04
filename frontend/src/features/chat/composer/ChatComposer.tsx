@@ -4,16 +4,16 @@ import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp, Database, Terminal} from "lucide-react";
+import {ArrowUp, Database, Filter, Terminal} from "lucide-react";
 import {Popover} from "@base-ui/react/popover";
-import {Select} from "../../../shared/ui/controls";
+import {Input,Select} from "../../../shared/ui/controls";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useUi} from "../../../stores/ui";
 import {api} from "../../../api";
 import {matchSlashCommand,planSlashCommand,suggestSlashCommands} from "../slash/slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
 import "./composer.css";
-import type {Artifact,KnowledgeBase} from "../../../types";
+import type {Artifact,KnowledgeBase,KnowledgeDocumentMetadata} from "../../../types";
 
 interface Props {
   input:string;
@@ -32,19 +32,26 @@ interface Props {
   changeModel?:(model:string)=>void;
   knowledgeBaseIds?:string[];
   changeKnowledgeBases?:(ids:string[])=>void;
+  knowledgeFilters?:KnowledgeDocumentMetadata;
+  changeKnowledgeFilters?:(filters:KnowledgeDocumentMetadata)=>void|Promise<void>;
 }
 
 /** 一个会话最多挂几个知识库——与服务端的校验保持一致。 */
 const MAX_KNOWLEDGE_BASES = 5;
 
 export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation,
-  artifacts=[],removeArtifact,model="",agentModel="",changeModel,knowledgeBaseIds=[],changeKnowledgeBases}:Props) {
+  artifacts=[],removeArtifact,model="",agentModel="",changeModel,knowledgeBaseIds=[],changeKnowledgeBases,
+  knowledgeFilters,changeKnowledgeFilters}:Props) {
   const {t}=usePreferences();
   const navigate=useNavigate();
   const menuId=useId();
   const inputArea=useRef<HTMLDivElement>(null);
   const [menuOpen,setMenuOpen]=useState(false);
   const [selection,setSelection]=useState<number|null>(null);
+  const [filterDraft,setFilterDraft]=useState<KnowledgeDocumentMetadata>({});
+  const activeFilters=Boolean(knowledgeFilters?.category||knowledgeFilters?.source);
+  const filterChanged=(filterDraft.category?.trim()??"")!==(knowledgeFilters?.category??"")
+    ||(filterDraft.source?.trim()??"")!==(knowledgeFilters?.source??"");
   const selectedCommand=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     if(selection!==null) selectedCommand.current?.scrollIntoView?.({block:"nearest"});
@@ -210,10 +217,13 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
         setSelection(null);
         setAttachmentError("");
         }} onError={setAttachmentError}/>
-        {changeKnowledgeBases&&<Popover.Root>
+        {changeKnowledgeBases&&<Popover.Root onOpenChange={open=>{if(open) setFilterDraft(knowledgeFilters??{});}}>
           <Popover.Trigger className="composer-attachment-button composer-kb-trigger" aria-label={t("知识库")}>
             <Database size={16} aria-hidden="true"/>{t("知识库")}
             {selectedBases.length>0&&<span className="composer-kb-count">{selectedBases.length}</span>}
+            {activeFilters&&<span className="composer-kb-filter-active" title={t("已启用文档筛选")}>
+              <Filter size={13} aria-hidden="true"/>
+            </span>}
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner side="top" align="start" sideOffset={8} className="composer-kb-positioner">
@@ -240,6 +250,25 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
                       </ul>}
                 {selectedBases.length>0&&<ShadButton type="button" className="composer-kb-clear"
                   disabled={disabled} onClick={()=>changeKnowledgeBases([])}>{t("清空")}</ShadButton>}
+                {changeKnowledgeFilters&&<fieldset className="composer-kb-filters" disabled={disabled}>
+                  <legend><Filter size={14} aria-hidden="true"/>{t("文档筛选")}</legend>
+                  <label>{t("分类")}
+                    <Input value={filterDraft.category??""} maxLength={120}
+                      onChange={event=>setFilterDraft({...filterDraft,category:event.target.value})}/>
+                  </label>
+                  <label>{t("来源")}
+                    <Input value={filterDraft.source??""} maxLength={500}
+                      onChange={event=>setFilterDraft({...filterDraft,source:event.target.value})}/>
+                  </label>
+                  <div className="composer-kb-filter-actions">
+                    <ShadButton type="button" disabled={disabled||!activeFilters}
+                      onClick={()=>{setFilterDraft({});void changeKnowledgeFilters({});}}>{t("清除筛选")}</ShadButton>
+                    <ShadButton type="button" disabled={disabled||!filterChanged}
+                      onClick={()=>void changeKnowledgeFilters({
+                        category:filterDraft.category?.trim()??"",source:filterDraft.source?.trim()??"",
+                      })}>{t("应用筛选")}</ShadButton>
+                  </div>
+                </fieldset>}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>

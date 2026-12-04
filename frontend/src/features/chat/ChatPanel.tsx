@@ -7,7 +7,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
-import type {Agent,Artifact,Conversation,Message} from "../../types";
+import type {Agent,Artifact,Conversation,KnowledgeDocumentMetadata,Message} from "../../types";
 import {ChatComposer} from "./composer/ChatComposer";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
@@ -44,11 +44,14 @@ interface ChatPanelProps {
   changeModel:(model:string)=>void;
   /** 本会话绑定的知识库。 */
   changeKnowledgeBases:(ids:string[])=>void;
+  changeKnowledgeFilters?:(filters:KnowledgeDocumentMetadata)=>void|Promise<void>;
   /** 新建会话草稿上的模型/知识库（还没有会话时先存在这里）。 */
   draftModel:string;
   changeDraftModel:(model:string)=>void;
   draftKnowledgeBaseIds:string[];
   changeDraftKnowledgeBases:(ids:string[])=>void;
+  draftKnowledgeFilters?:KnowledgeDocumentMetadata;
+  changeDraftKnowledgeFilters?:(filters:KnowledgeDocumentMetadata)=>void;
   setInput:(value:string)=>void;
   send:(files?:readonly File[],artifactIds?:readonly string[])=>Promise<boolean>;
 }
@@ -58,6 +61,7 @@ export function ChatPanel({
   activeAgent,conversations,conversation,messages,input,busy,pendingText,streamText,
   streamTools,streamLogs,addConversation,deleteConversation,openConversation,forkCurrent,changeMode,setInput,send,
   changeModel,changeKnowledgeBases,draftModel,changeDraftModel,draftKnowledgeBaseIds,changeDraftKnowledgeBases,
+  changeKnowledgeFilters,draftKnowledgeFilters,changeDraftKnowledgeFilters,
   preparing,mode,approvalTool,
 }:ChatPanelProps) {
   const {t}=usePreferences();
@@ -143,6 +147,8 @@ export function ChatPanel({
                 changeModel={changeDraftModel}
                 knowledgeBaseIds={draftKnowledgeBaseIds}
                 changeKnowledgeBases={changeDraftKnowledgeBases}
+                knowledgeFilters={draftKnowledgeFilters}
+                changeKnowledgeFilters={changeDraftKnowledgeFilters}
                 supportsImages={activeAgent.supports_image_input===true}
                 send={send} addConversation={addConversation}/></>
             : <Link className="primary chat-start-link" to="/agents">{t("Agent 管理")}</Link>}
@@ -214,6 +220,8 @@ export function ChatPanel({
             changeModel={changeModel}
             knowledgeBaseIds={conversation.knowledge_base_ids ?? []}
             changeKnowledgeBases={changeKnowledgeBases}
+            knowledgeFilters={conversation.knowledge_filters}
+            changeKnowledgeFilters={changeKnowledgeFilters}
             supportsImages={activeAgent?.supports_image_input===true}
             artifacts={selected} removeArtifact={(id)=>setSelection({
               conversationId:conversation.id,items:selected.filter(item=>item.id!==id),

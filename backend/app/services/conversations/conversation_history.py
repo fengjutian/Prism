@@ -223,6 +223,7 @@ def restore_version(
         # 版本快照只存消息；模型与知识库是会话级设置，跟随当前会话带走
         model=conversation.model,
         knowledge_base_ids=list(conversation.knowledge_base_ids or []),
+        knowledge_filters=dict(conversation.knowledge_filters or {}),
         summary=row.summary,
         summary_message_count=row.summary_message_count or 0,
         updated_at=now_utc(),
