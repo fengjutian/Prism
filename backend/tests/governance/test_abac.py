@@ -86,6 +86,47 @@ def test_owner_only_rule_denies_other_developer(client, make_key):
     assert audits.json()["total"] >= 1
 
 
+def test_tool_invocation_results_follow_agent_read_rules(client, make_key, echo_tool):
+    owner = _dev_headers(make_key("developer"))
+    reader = _dev_headers(make_key("developer"))
+    calls = []
+    for headers, name in ((reader, "reader-agent"), (owner, "private-agent")):
+        agent = _create_agent(client, headers, name)
+        conversation = client.post(
+            f"/api/v1/agents/{agent['id']}/conversations", json={}, headers=headers,
+        )
+        assert conversation.status_code == 201, conversation.text
+        policy = client.post("/api/v1/policy-rules", json={
+            "agent_id": agent["id"], "tool_name": "echo", "effect": "allow",
+        })
+        assert policy.status_code == 201, policy.text
+        invocation = client.post(f"/api/v1/agents/{agent['id']}/tools/echo/invoke", json={
+            "conversation_id": conversation.json()["id"], "arguments": {"text": name},
+        }, headers=headers)
+        assert invocation.json()["status"] == "succeeded", invocation.text
+        calls.append(invocation.json())
+    own_call, private_call = calls
+    _create_rule(client)
+
+    listing = client.get(
+        "/api/v1/tool-invocations", params={"limit": 1, "tool_name": "echo"}, headers=reader,
+    )
+    assert listing.status_code == 200, listing.text
+    page = listing.json()
+    assert page["total"] == 1
+    assert [item["id"] for item in page["items"]] == [own_call["invocation_id"]]
+    assert page["items"][0]["result"] == {"text": "reader-agent"}
+    lookup = client.get(
+        "/api/v1/tool-invocations", params={"run_id": private_call["run_id"]}, headers=reader,
+    )
+    assert lookup.status_code == 200, lookup.text
+    assert lookup.json()["total"] == 0
+    assert lookup.json()["items"] == []
+    artifacts_url = f"/api/v1/tool-invocations/{private_call['invocation_id']}/artifacts"
+    assert client.get(artifacts_url, headers=reader).status_code == 404
+    assert client.get(artifacts_url, headers=owner).status_code == 200
+
+
 def test_deny_rule_wins_over_allow(client, make_key):
     dev1 = make_key("developer")
     agent = _create_agent(client, _dev_headers(dev1), "deny-me")

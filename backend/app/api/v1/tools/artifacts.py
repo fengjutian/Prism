@@ -11,17 +11,18 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.db.session import get_db
-from app.models.entities import Run, ToolArtifact, ToolInvocation
+from app.models.entities import Agent, Conversation, Run, ToolArtifact, ToolInvocation
 from app.schemas.dto import (
     ArtifactPreviewRead,
     ErrorEnvelope,
@@ -58,6 +59,34 @@ def _read_artifact(db: Session, principal: Principal, artifact_id: str) -> ToolA
     return artifact
 
 
+def _invocation_visibility(db: Session, principal: Principal):
+    if (
+        not settings.abac_enabled or principal.platform_admin
+        or (principal.role == "admin" and settings.abac_admin_bypass)
+    ):
+        return ()
+
+    rules = abac.load_rules(db, resource_type="agent", action="read")
+    if not rules:
+        return ()
+
+    visible_agent_ids = [
+        agent.id for agent in db.scalars(select(Agent))
+        if abac.decide(
+            db, principal, action="read", resource_type="agent", resource=agent, rules=rules
+        ).allowed
+    ]
+    visible_conversation = select(Conversation.id).where(
+        Conversation.id == ToolInvocation.conversation_id,
+        Conversation.tenant_id == ToolInvocation.tenant_id,
+        Conversation.agent_id == ToolInvocation.agent_id,
+    ).exists()
+    return (
+        ToolInvocation.agent_id.in_(visible_agent_ids),
+        or_(ToolInvocation.conversation_id.is_(None), visible_conversation),
+    )
+
+
 @router.get("/tool-invocations", response_model=Page[ToolInvocationRead])
 def list_tool_invocations(
     run_id: str | None = Query(default=None),
@@ -66,7 +95,7 @@ def list_tool_invocations(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    conditions = []
+    conditions = list(_invocation_visibility(db, _principal))
     if run_id:
         conditions.append(ToolInvocation.run_id == run_id)
     if tool_name:
@@ -96,7 +125,12 @@ def list_tool_artifacts(
     db: Session = Depends(get_db),
 ):
     """列出一次调用的产物索引（不返回文件内容）。"""
-    get_or_404(db, ToolInvocation, invocation_id, "ToolInvocation")
+    invocation = db.scalar(select(ToolInvocation.id).where(
+        ToolInvocation.id == invocation_id,
+        *_invocation_visibility(db, _principal),
+    ))
+    if invocation is None:
+        raise AppError(ErrorCode.NOT_FOUND, "ToolInvocation not found", status_code=404)
 
     conditions = [ToolArtifact.invocation_id == invocation_id]
     return _artifact_page(db, _principal, page, conditions, (ToolArtifact.path, ToolArtifact.id))
