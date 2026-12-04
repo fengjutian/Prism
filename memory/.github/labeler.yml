@@ -1,34 +1,34 @@
 "area:storage":
   - changed-files:
       - any-glob-to-any-file:
-          - "src/octop_memory/storage/**"
-          - "src/octop_memory/operations/**"
+          - "src/prism_memory/storage/**"
+          - "src/prism_memory/operations/**"
 
 "area:recall":
   - changed-files:
       - any-glob-to-any-file:
-          - "src/octop_memory/pipeline/recall/**"
-          - "src/octop_memory/domain/**"
+          - "src/prism_memory/pipeline/recall/**"
+          - "src/prism_memory/domain/**"
           - "evals/**"
 
 "area:extraction":
   - changed-files:
       - any-glob-to-any-file:
-          - "src/octop_memory/pipeline/extractor/**"
-          - "src/octop_memory/pipeline/promotion/**"
-          - "src/octop_memory/pipeline/page/**"
-          - "src/octop_memory/pipeline/episode/**"
+          - "src/prism_memory/pipeline/extractor/**"
+          - "src/prism_memory/pipeline/promotion/**"
+          - "src/prism_memory/pipeline/page/**"
+          - "src/prism_memory/pipeline/episode/**"
 
 "area:mcp-server":
   - changed-files:
       - any-glob-to-any-file:
-          - "src/octop_memory/server/**"
+          - "src/prism_memory/server/**"
           - "SERVER.md"
 
 "area:cli":
   - changed-files:
       - any-glob-to-any-file:
-          - "src/octop_memory/adapters/cli/**"
+          - "src/prism_memory/adapters/cli/**"
 
 "plugin:harness":
   - changed-files:

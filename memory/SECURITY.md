@@ -11,7 +11,7 @@
 
 **Please do not open a public GitHub issue for security vulnerabilities.**
 
-- **GitHub Security Advisory:** [Create advisory](https://github.com/TencentCloud/octop-memory/security/advisories/new)
+- **GitHub Security Advisory:** [Create advisory](https://github.com/TencentCloud/prism-memory/security/advisories/new)
 - **Email:** jubaoliang@gmail.com
 
 Include:
@@ -25,4 +25,4 @@ We aim to acknowledge reports within **3 business days** and provide a fix timel
 
 ## Scope
 
-This policy covers the octop-memory Python package, official adapters (OpenClaw / Hermes), and examples. Operators remain responsible for protecting stored memory content and database credentials.
+This policy covers the prism-memory Python package, official adapters (OpenClaw / Hermes), and examples. Operators remain responsible for protecting stored memory content and database credentials.

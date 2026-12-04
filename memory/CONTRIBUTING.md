@@ -9,7 +9,7 @@ are maintained in the [integration guide](docs/integrations.md) ([Chinese](docs/
 
 If you are making your first contribution, you do **not** need to learn every internal engineering document upfront:
 
-1. **Pick a task** from [`good first issue`](https://github.com/TencentCloud/octop-memory/labels/good%20first%20issue) or [`help wanted`](https://github.com/TencentCloud/octop-memory/labels/help%20wanted), or discuss larger changes in [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions) first.
+1. **Pick a task** from [`good first issue`](https://github.com/TencentCloud/prism-memory/labels/good%20first%20issue) or [`help wanted`](https://github.com/TencentCloud/prism-memory/labels/help%20wanted), or discuss larger changes in [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions) first.
 2. **Fork and branch from `develop`**: `git checkout -b fix/short-topic origin/develop` (or `feature/...`).
 3. **Implement with a synthetic test**: reproduce the bug or cover the new behavior using synthetic data and a temporary database.
 4. **Run the local gate**: `make install && make all`.
@@ -24,8 +24,8 @@ If you are making your first contribution, you do **not** need to learn every in
 Use Python 3.12+, SQLite with FTS5, and uv.
 
 ```bash
-git clone https://github.com/TencentCloud/octop-memory.git
-cd octop-memory
+git clone https://github.com/TencentCloud/prism-memory.git
+cd prism-memory
 make install
 make install-hooks
 make all
@@ -85,11 +85,11 @@ Independent readers use `CheckpointSerializer.with_connection(conn)` for their o
 
 ```bash
 # Read-only preview by default.
-octop-memory db slim /path/to/memory.sqlite
+prism-memory db slim /path/to/memory.sqlite
 # After stopping all database users: back up, deduplicate, and VACUUM without deleting history.
-octop-memory db slim /path/to/memory.sqlite --apply --offline
+prism-memory db slim /path/to/memory.sqlite --apply --offline
 # Before downgrading a reader, expand the legacy representation. The backup path must not exist.
-octop-memory --db /path/to/memory.sqlite db checkpoints \
+prism-memory --db /path/to/memory.sqlite db checkpoints \
   --apply --offline --backup /path/to/new-backup.sqlite --expand
 ```
 
@@ -127,7 +127,7 @@ Describe the problem, resulting behavior, validation, and remaining limits. Add 
 Unreleased in `CHANGELOG.md`. For nontrivial code work, update the existing HANDOFF and affected map, decisions,
 tests, risks, glossary, and README audit. Do not append dated activity logs.
 Use English PR titles by default. When `docs/` updates issues, status, risks, or plans, synchronize the affected
-[GitHub Wiki](https://github.com/TencentCloud/octop-memory/wiki) pages in the same work session, including both
+[GitHub Wiki](https://github.com/TencentCloud/prism-memory/wiki) pages in the same work session, including both
 language versions where present. Cite the source Issue/PR/revision and distinguish proposed, merged, and released states.
 
 ### Branching and releases

@@ -1,5 +1,5 @@
 name: Bug report / 缺陷反馈
-description: Report a defect or unexpected behavior in octop-memory / 反馈 Bug 或不符合预期的行为
+description: Report a defect or unexpected behavior in prism-memory / 反馈 Bug 或不符合预期的行为
 title: "[bug] "
 labels: ["bug", "needs-triage"]
 body:
@@ -7,9 +7,9 @@ body:
     attributes:
       value: |
         Thanks for reporting a bug! Please sanitize logs, credentials, and personal paths before submitting.
-        For general usage questions, please use [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions).
+        For general usage questions, please use [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions).
 
-        感谢反馈问题！提交前请先脱敏日志、密钥与个人路径；日常使用咨询欢迎前往 [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions)。
+        感谢反馈问题！提交前请先脱敏日志、密钥与个人路径；日常使用咨询欢迎前往 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)。
   - type: textarea
     id: what-happened
     attributes:
@@ -34,7 +34,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: octop-memory version / 版本号
+      label: prism-memory version / 版本号
       placeholder: e.g. 1.0.7 or commit SHA / 例如 1.0.7 或提交哈希
     validations:
       required: true
@@ -55,9 +55,9 @@ body:
       label: Integration surface / 接入方式
       options:
         - Python API (Memory / MemoryService)
-        - Standalone HTTP MCP server (octop-memory serve)
+        - Standalone HTTP MCP server (prism-memory serve)
         - Terminal hooks (Claude Code / Codex / Cursor / Kiro / DSH)
-        - CLI (octop-memory)
+        - CLI (prism-memory)
         - OpenClaw plugin
         - Hermes plugin
         - JSON-RPC bridge
