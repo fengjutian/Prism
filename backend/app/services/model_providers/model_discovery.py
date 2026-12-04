@@ -17,6 +17,11 @@ class _ModelCatalog(BaseModel):
 
 
 async def discover_models(transport: httpx.AsyncBaseTransport | None = None) -> list[str]:
+    if settings.model_provider == "mock":
+        # mock 模式没有可探测的上游目录，但界面仍要能选到模型：
+        # 它实际能应答的就是 MODEL_NAME 这一个 id。以前这里会 424，
+        # 于是「MODEL_PROVIDER=mock」的部署在网页端根本发不出消息。
+        return [settings.model_name]
     if settings.model_provider != "openai_compatible":
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
