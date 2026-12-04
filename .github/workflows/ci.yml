@@ -80,7 +80,10 @@ jobs:
       - run: npm run build
 
   e2e:
-    runs-on: ubuntu-latest
+    # Playwright 的 Chromium 还没有 ubuntu-26.04 的构建（`ubuntu-latest` 已切到
+    # 26.04 后会直接报 "does not support chromium on ubuntu26.04-x64"）。
+    # 浏览器冒烟只需要一个能装 Chromium 的发行版，钉在 24.04 即可。
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
