@@ -32,6 +32,7 @@ from app.services.knowledge_base.embeddings import (
     lexical_features,
 )
 from app.services.knowledge_base.index_jobs import DOC_READY
+from app.services.knowledge_base.hybrid import bm25_scores, fuse_scores
 
 logger = logging.getLogger(__name__)
 
@@ -218,56 +219,47 @@ def search_chunks(
         return []
 
     remote = provider.name.startswith("remote:")
-    use_vectors = remote or settings.knowledge_ranking == "vector"
+    hybrid = settings.knowledge_ranking == "hybrid"
+    use_vectors = remote or hybrid or settings.knowledge_ranking == "vector"
     query_vector = provider.embed([query])[0] if use_vectors else []
-    query_features = lexical_features(query)
-    document_names = _document_names(db, {row.document_id for row in rows})
-
-    scored: list[RetrievalHit] = []
-    for row in rows:
-        chunk_features = lexical_features(row.text)
-
-        if use_vectors:
-            # 语义/向量排序：仍要求至少共享一个词面特征，避免哈希噪声硬凑
-            if not remote and query_features and not query_features & chunk_features:
-                continue
-            value = cosine(query_vector, list(row.embedding or []))
-        else:
-            # 词面覆盖率排序：命中比例越高越相关，可解释、不受向量维度噪声影响。
-            # 这是默认值——本地哈希向量本质上就是词面特征，直接算覆盖率更准。
-            if not chunk_features:
-                continue
-            overlap = len(query_features & chunk_features)
-            if overlap == 0:
-                continue
-            value = overlap / max(1, len(query_features))
-
-        scored.append(
-            RetrievalHit(
-                chunk_id=row.id,
-                document_id=row.document_id,
-                document_name=document_names.get(row.document_id, "未命名文档"),
-                seq=row.seq,
-                text=row.text,
-                score=value,
-            )
-        )
-    scored.sort(key=lambda hit: hit.score, reverse=True)
-    # 分数为 0 说明一个字面特征都没命中，返回它们只是噪音
     minimum_score = settings.knowledge_remote_embedding_min_score if remote else 0.0
-    kept = [hit for hit in scored[:top_k] if hit.score > 0 and hit.score >= minimum_score]
-    # 编号在排序之后才分配：citation 表达的是"这次结果里的第 n 条"
+    if hybrid:
+        keyword = bm25_scores(query, [row.text for row in rows])
+        vector_minimum = minimum_score if remote else 0.3
+        semantic = []
+        for index, row in enumerate(rows):
+            score = cosine(query_vector, list(row.embedding or []))
+            has_signal = provider.name != "local-hash-v1" or keyword[index] > 0
+            semantic.append(score if has_signal and score >= vector_minimum else 0.0)
+        ranked = fuse_scores(keyword, semantic)
+    else:
+        query_features = lexical_features(query)
+        ranked = []
+        for index, row in enumerate(rows):
+            overlap = len(query_features & lexical_features(row.text)) if not remote else 0
+            if not remote and not overlap and (not use_vectors or query_features):
+                continue
+            score = (
+                cosine(query_vector, list(row.embedding or []))
+                if use_vectors else overlap / max(1, len(query_features))
+            )
+            if score > 0 and score >= minimum_score:
+                ranked.append((index, score))
+        ranked.sort(key=lambda item: item[1], reverse=True)
+
+    kept = [(rows[index], score) for index, score in ranked[:top_k]]
+    document_names = _document_names(db, {row.document_id for row, _ in kept})
     return [
         RetrievalHit(
-            chunk_id=hit.chunk_id,
-            document_id=hit.document_id,
-            document_name=hit.document_name,
-            seq=hit.seq,
-            text=hit.text,
-            score=hit.score,
+            chunk_id=row.id,
+            document_id=row.document_id,
+            document_name=document_names.get(row.document_id, "未命名文档"),
+            seq=row.seq,
+            text=row.text,
+            score=score,
             citation=f"[{index + 1}]",
         )
-        for index, hit in enumerate(kept)
+        for index, (row, score) in enumerate(kept)
     ]
 
 

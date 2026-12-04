@@ -2,6 +2,13 @@
 
 演进计划与验收标准见 [知识库优化需求](knowledge-base-roadmap.md)。
 
+## 混合检索
+
+设置 `KNOWLEDGE_RANKING=hybrid` 可启用混合检索。它将 BM25 与向量候选按排名融合，
+保留只命中一路的结果。BM25 使用中文二元组、英文词和带分隔符的编号。
+远程向量仍使用配置的最低相关度，本地 ONNX 向量使用 0.3。哈希向量分支仅对关键词候选评分。
+混合模式显示的是融合分数，召回范围仍受当前库的扫描上限约束。
+
 ## 在线 Embedding 配置
 
 在后端环境中设置 `KNOWLEDGE_EMBEDDING_BACKEND=remote`，并配置
@@ -19,7 +26,7 @@
 此次重建不会提交。旧索引在切换完成前与新模型不匹配，检索会返回冲突提示。
 
 > 对标：Octop 的 `infra/knowledge`（parse / chunk / embed / index / retrieve / citations / gate）
-> 状态：**已实现（本地 OCR 引擎 + 索引队列；向量为本地实现）**
+> 状态：**已实现（本地 OCR、索引队列、本地和在线 Embedding、可选混合检索）**
 
 ## 1. 要解决什么
 

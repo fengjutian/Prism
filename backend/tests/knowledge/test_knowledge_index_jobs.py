@@ -472,7 +472,8 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
             return httpx.Response(503)
         requests.extend(body["input"])
         return httpx.Response(200, json={"data": [
-            {"index": i, "embedding": [3, 4]} for i in range(len(body["input"]))
+            {"index": i, "embedding": [-4, 3] if value == "OPS-2026" else [3, 4]}
+            for i, value in enumerate(body["input"])
         ]})
 
     real_client = httpx.Client
@@ -492,7 +493,8 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
             chunk_id: [0.6, 0.8] for chunk_id in originals
         }
     requests.clear()
-    text = "差旅报销流程"
+    monkeypatch.setattr(settings, "knowledge_ranking", "hybrid")
+    text = "差旅报销流程 OPS-2026"
     assert _upload(client, base["id"], "policy.txt", text.encode()).status_code == 201
     _drain()
     query = "费用核销步骤"
@@ -500,6 +502,9 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
     assert result.status_code == 200, result.text
     assert text in {hit["text"] for hit in result.json()["hits"]}
     assert requests == [text, query]
+    exact = client.post(root + "/search", json={"query": "OPS-2026"})
+    assert exact.status_code == 200, exact.text
+    assert [hit["text"] for hit in exact.json()["hits"]] == [text]
 
 
 def test_reindex_does_not_duplicate_chunks(client):
