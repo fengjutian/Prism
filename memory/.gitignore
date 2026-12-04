@@ -1,4 +1,4 @@
-.venv/
+﻿.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -11,3 +11,5 @@ dist/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+.tmp/
+pytest-of-*/

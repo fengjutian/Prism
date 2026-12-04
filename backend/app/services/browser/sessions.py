@@ -1,0 +1,245 @@
+"""浏览器会话租约：一个进程内，每个 profile 至多一个 `BrowserSession`。
+
+## 为什么要自己管租约，而不是直接用 `browser_tool()`
+
+上游的 `browser_tool()` 内部维护一个模块级私有字典 `_registry`（按 profile 名去重），
+Octop 自己也直接读它。那是**私有符号**，1.0.x 改内部结构就会断；同时它不接受
+自定义 `OctopSettings`，没法把 profile / 截图目录指到我们的数据目录。
+
+所以我们只用公共 API：`BrowserSession.create(profile=…, settings=…)`，租约表自己存，
+键是宿主派生的 profile 名（见 `profiles.py`）。
+
+## 三件事
+
+1. **探活**：缓存里的会话可能是死的（Chrome 崩了、OOM 被杀了），复用前先做一次
+   便宜的 CDP 往返（`list_tabs`），失败就丢掉重建；
+2. **回收**：上游的 `idle_timeout_minutes` 默认 0（不回收），服务端不能沿用，
+   否则每来一个 Agent 就多一个常驻 Chrome。回收由后台任务做，超时用
+   `BROWSER_IDLE_TIMEOUT_MINUTES`；
+3. **上限**：`BROWSER_MAX_SESSIONS` 满了先踢最久未用的那个。
+
+## 单 worker 假设
+
+租约表在进程内存里。`uvicorn --workers N` 会让每个 worker 各起一份 Chrome、
+抢同一个 user-data-dir 锁；多实例部署前必须把租约挪到进程外。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from app.core.config import settings
+from app.services.browser.profiles import profiles_root, screenshots_root
+
+logger = logging.getLogger(__name__)
+
+# 后台回收周期；比最短的回收阈值小就够了，具体阈值看配置。
+REAP_INTERVAL_SECONDS = 30.0
+# 探活给多少秒；正常 CDP 往返是毫秒级，卡住就按死会话处理。
+PROBE_TIMEOUT_SECONDS = 3.0
+# 关会话（含 kill Chrome）的上限，避免关一个卡死的浏览器把回收任务拖住。
+CLOSE_TIMEOUT_SECONDS = 10.0
+
+
+@dataclass
+class Lease:
+    """一个活着的会话，以及它上次被用到的时间（单调时钟）。"""
+
+    session: Any
+    profile: str
+    last_used: float
+
+
+_LEASES: dict[str, Lease] = {}
+_LOCK: asyncio.Lock | None = None
+_LOOP: asyncio.AbstractEventLoop | None = None
+_REAPER: asyncio.Task[None] | None = None
+
+
+def _lock() -> asyncio.Lock:
+    """取当前事件循环上的锁。
+
+    CDP 的 WebSocket 连接绑定在创建它的事件循环上，不能跨循环复用。
+    测试里每个 `asyncio.run` 都是新循环，所以循环一变就丢掉旧租约——
+    真实服务只有一个循环，这段只在测试与热重载时生效。
+    """
+    global _LOCK, _LOOP, _REAPER
+    loop = asyncio.get_running_loop()
+    if _LOCK is None or _LOOP is not loop:
+        if _LEASES:
+            logger.info(
+                "浏览器会话租约跨事件循环作废",
+                extra={"fields": {"profiles": sorted(_LEASES)}},
+            )
+            _LEASES.clear()
+        if _REAPER is not None and not _REAPER.done():
+            _REAPER.cancel()
+        _REAPER = None
+        _LOCK = asyncio.Lock()
+        _LOOP = loop
+    return _LOCK
+
+
+def _require_octop_browser() -> None:
+    try:
+        import octop_browser  # noqa: F401, PLC0415
+    except ImportError as exc:  # pragma: no cover - 依赖缺失时装不出来
+        raise RuntimeError("octop-browser 未安装，无法启动浏览器会话") from exc
+
+
+def _settings_for(profile: str) -> Any:
+    """按我们的目录与开关构造上游设置对象。
+
+    `idle_timeout_minutes` 显式置 0：回收由本模块做，两套计时器同时跑会互相踩。
+    """
+    from octop_browser import OctopSettings  # noqa: PLC0415
+
+    shots = screenshots_root() / profile
+    shots.mkdir(parents=True, exist_ok=True)
+    profiles_root().mkdir(parents=True, exist_ok=True)
+    return OctopSettings(
+        profiles_dir=profiles_root(),
+        screenshots_dir=shots,
+        chrome_bin=(settings.browser_chrome_bin or None),
+        idle_timeout_minutes=0.0,
+        browser_mode="headless" if settings.browser_headless else "headed",
+    )
+
+
+async def _create(profile: str) -> Any:
+    from octop_browser import BrowserSession  # noqa: PLC0415
+
+    cfg = _settings_for(profile)
+    logger.info(
+        "启动浏览器会话",
+        extra={"fields": {"profile": profile, "mode": cfg.browser_mode}},
+    )
+    return await BrowserSession.create(profile=profile, settings=cfg)
+
+
+async def _alive(session: Any) -> bool:
+    """一次便宜的 CDP 往返：能列标签页就说明连接还活着。"""
+    try:
+        result = await asyncio.wait_for(
+            session.list_tabs(), timeout=PROBE_TIMEOUT_SECONDS
+        )
+    except Exception:  # noqa: BLE001 - 任何异常都按「会话已死」处理
+        return False
+    return bool(getattr(result, "success", False))
+
+
+async def _close(session: Any, profile: str) -> None:
+    """关连接并杀掉 Chrome；失败只记日志，不影响调用方。"""
+    try:
+        await asyncio.wait_for(session.close(kill=True), timeout=CLOSE_TIMEOUT_SECONDS)
+    except Exception:  # noqa: BLE001 - 关不掉的会话不能拖垮回收流程
+        logger.warning(
+            "关闭浏览器会话失败", extra={"fields": {"profile": profile}}, exc_info=True
+        )
+    finally:
+        _LEASES.pop(profile, None)
+
+
+async def _evict_oldest() -> None:
+    if not _LEASES:
+        return
+    profile, lease = min(_LEASES.items(), key=lambda item: item[1].last_used)
+    logger.info(
+        "浏览器会话数达到上限，回收最久未用的会话",
+        extra={"fields": {"profile": profile, "limit": settings.browser_max_sessions}},
+    )
+    await _close(lease.session, profile)
+
+
+async def get_session(profile: str) -> Any:
+    """取得（必要时启动）某个 profile 的会话。
+
+    调用方只传宿主派生的 profile 名，不传用户输入。
+    """
+    _require_octop_browser()
+    async with _lock():
+        lease = _LEASES.get(profile)
+        if lease is not None:
+            if await _alive(lease.session):
+                lease.last_used = time.monotonic()
+                return lease.session
+            logger.warning(
+                "浏览器会话已失活，重建",
+                extra={"fields": {"profile": profile}},
+            )
+            await _close(lease.session, profile)
+
+        if len(_LEASES) >= max(1, int(settings.browser_max_sessions)):
+            await _evict_oldest()
+
+        session = await _create(profile)
+        _LEASES[profile] = Lease(
+            session=session, profile=profile, last_used=time.monotonic()
+        )
+        _ensure_reaper()
+        return session
+
+
+async def reap_idle(*, now: float | None = None) -> list[str]:
+    """回收空闲超时的会话，返回被关掉的 profile 名。
+
+    `now` 只给测试用：传一个「未来」的单调时钟就能立刻触发回收，
+    不需要真的等十分钟。
+    """
+    timeout = float(settings.browser_idle_timeout_minutes) * 60.0
+    if timeout <= 0:
+        return []
+    moment = time.monotonic() if now is None else now
+    closed: list[str] = []
+    async with _lock():
+        for profile, lease in list(_LEASES.items()):
+            if moment - lease.last_used >= timeout:
+                logger.info(
+                    "回收空闲浏览器会话",
+                    extra={"fields": {"profile": profile, "idle_seconds": round(moment - lease.last_used)}},
+                )
+                await _close(lease.session, profile)
+                closed.append(profile)
+    return closed
+
+
+async def _reaper_loop() -> None:
+    while True:
+        await asyncio.sleep(REAP_INTERVAL_SECONDS)
+        try:
+            await reap_idle()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 回收任务不能因为一次失败就停
+            logger.exception("浏览器会话回收失败")
+
+
+def _ensure_reaper() -> None:
+    global _REAPER
+    if _REAPER is not None and not _REAPER.done():
+        return
+    _REAPER = asyncio.create_task(_reaper_loop())
+
+
+async def close_all() -> None:
+    """关掉所有会话与回收任务；服务端停机和测试收尾用。"""
+    global _REAPER
+    if _REAPER is not None and not _REAPER.done():
+        _REAPER.cancel()
+        try:
+            await _REAPER
+        except (asyncio.CancelledError, Exception):  # noqa: BLE001
+            pass
+    _REAPER = None
+    async with _lock():
+        for profile, lease in list(_LEASES.items()):
+            await _close(lease.session, profile)
+
+
+def lease_profiles() -> list[str]:
+    """当前持有租约的 profile（只读快照，给测试与诊断用）。"""
+    return sorted(_LEASES)

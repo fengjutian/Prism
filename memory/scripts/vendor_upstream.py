@@ -41,7 +41,6 @@ RENAMES = [
     ("octop_memory", "prism_memory"),
     ("octop-memory", "prism-memory"),
     ("octopmemory", "prismmemory"),
-    ("Octop Memory", "Prism Memory"),
 ]
 
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".html", ".typed", ".txt", ".json", ".yml", ".yaml", ".sh"}

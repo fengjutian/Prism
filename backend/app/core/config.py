@@ -430,6 +430,25 @@ class Settings(BaseSettings):
     # （stage / commit / discard）会真的改动别人的仓库，必须由运维
     # 先划定范围。根目录之外的路径一律拒绝。
     git_repository_roots: str = ""
+    # 是否注册内置的浏览器工具（browser.*）。**默认关闭**：这组工具会拉起一个
+    # 真实 Chromium 并让它访问任意站点，属于执行能力，该由运维显式打开。
+    # 见 docs/features/tools/browser-automation.md。
+    browser_enabled: bool = False
+    # Chromium / Chrome 可执行文件；留空交给 octop-browser 自己探测。
+    browser_chrome_bin: str = ""
+    # 登录态（Chrome user-data-dir）根目录；留空 = ARTIFACT_DIR/browser/profiles。
+    # **不要**指到 ~/.octop-browser：那是上游 CLI 的单机默认路径，没有租户隔离。
+    browser_profiles_dir: str = ""
+    # 服务端默认无头；有界面的开发机上可以置 false 观察动作。
+    browser_headless: bool = True
+    # 会话空闲多久后回收并杀掉 Chrome（分钟）。上游默认 0（不回收），
+    # 服务端不能沿用：不回收就会一直攒进程。
+    browser_idle_timeout_minutes: float = 10.0
+    # 允许访问的主机名（逗号分隔，按后缀匹配）。**留空 = 不限制**，仅开发用；
+    # 非空时 navigate 只放行命中清单的主机。注意浏览器流量不经过执行器的出口代理。
+    browser_allowed_hosts: str = ""
+    # 进程内并存的浏览器会话上限，超出时先回收最久未用的一个。
+    browser_max_sessions: int = 4
     # 是否注册内置的技能管理工具（skill.*）。**默认关闭**：
     # 这一组工具能往外网取东西、能往数据库写技能，属于执行能力，
     # 该由运维显式打开，而不是随平台一起默认开启。

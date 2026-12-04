@@ -10,8 +10,12 @@
 把 octop-memory 1.0.8 的源码**整包搬进本仓**，成为与 `gateway/` 平级的独立包
 `memory/`（发行名 `prism-memory`，导入名 `prism_memory`）。只做两件改造：
 
-1. **改名**：`octop_memory` → `prism_memory`，`OCTOP_MEMORY_*` → `PRISM_MEMORY_*`；
+1. **改名**：`octop_memory` → `prism_memory`，`octop-memory` → `prism-memory`，
+   `octopmemory` → `prismmemory`（Docker/CLI/插件标识随之）；
 2. **换宿主接线**：backend 不再自己算记忆，而是调 `MemoryService`。
+
+`OCTOP_MEMORY_*` 环境变量与 `~/.octop*` 默认路径在 M0 **暂不改名**：宿主总是显式传
+存储位置与配置，这块留到 M1 单独做（见 §10 的 `PRISM_MEMORY_*` 别名计划）。
 
 不做“按形状重写”，也不做“降级简化”。验收标准是**上游测试断言零改动通过**——
 和 gateway 搬迁时那条“31 个用例断言一字未改”同一条标准。

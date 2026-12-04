@@ -23,7 +23,6 @@ schema, defaults, and tests stay identical to the tag above.
 octop_memory   -> prism_memory
 octop-memory   -> prism-memory
 octopmemory    -> prismmemory
-Octop Memory   -> Prism Memory
 ```
 
 Rewritten by `scripts/vendor_upstream.py`, which also copies the tree and renames the
