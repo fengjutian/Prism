@@ -1,1 +1,0 @@
-User prefers dark mode and Pacific timezone.

@@ -1,1 +1,0 @@
-second version mentions Beta only

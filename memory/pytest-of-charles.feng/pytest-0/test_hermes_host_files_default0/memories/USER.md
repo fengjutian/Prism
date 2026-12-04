@@ -1,1 +1,0 @@
-User profile says Hermes prefers concise status updates.

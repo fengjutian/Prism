@@ -1,0 +1,119 @@
+{
+  "mode": "rename",
+  "db_path": "D:\\github\\open-agent-os\\memory\\pytest-of-charles.feng\\pytest-3\\test_report_json0\\src.sqlite",
+  "src_namespace": "oc",
+  "dst_namespace": "hermes",
+  "total_rows": 7,
+  "has_conflicts": false,
+  "conflicts": [],
+  "steps": [
+    {
+      "src_table": "oc_aliases",
+      "dst_table": "hermes_aliases",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_atoms",
+      "dst_table": "hermes_atoms",
+      "row_count": 1,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_atoms_fts",
+      "dst_table": "hermes_atoms_fts",
+      "row_count": -1,
+      "is_fts_shadow": true
+    },
+    {
+      "src_table": "oc_candidates",
+      "dst_table": "hermes_candidates",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_candidates_fts",
+      "dst_table": "hermes_candidates_fts",
+      "row_count": -1,
+      "is_fts_shadow": true
+    },
+    {
+      "src_table": "oc_digests",
+      "dst_table": "hermes_digests",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_entities",
+      "dst_table": "hermes_entities",
+      "row_count": 1,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_entity_pages",
+      "dst_table": "hermes_entity_pages",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_episodes",
+      "dst_table": "hermes_episodes",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_episodes_fts",
+      "dst_table": "hermes_episodes_fts",
+      "row_count": -1,
+      "is_fts_shadow": true
+    },
+    {
+      "src_table": "oc_journal",
+      "dst_table": "hermes_journal",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_memory_fts",
+      "dst_table": "hermes_memory_fts",
+      "row_count": -1,
+      "is_fts_shadow": true
+    },
+    {
+      "src_table": "oc_memory_nodes",
+      "dst_table": "hermes_memory_nodes",
+      "row_count": 1,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_meta",
+      "dst_table": "hermes_meta",
+      "row_count": 3,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_raw_capture_keys",
+      "dst_table": "hermes_raw_capture_keys",
+      "row_count": 0,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_raw_events",
+      "dst_table": "hermes_raw_events",
+      "row_count": 1,
+      "is_fts_shadow": false
+    },
+    {
+      "src_table": "oc_raw_events_fts",
+      "dst_table": "hermes_raw_events_fts",
+      "row_count": -1,
+      "is_fts_shadow": true
+    },
+    {
+      "src_table": "oc_thread_active_entities",
+      "dst_table": "hermes_thread_active_entities",
+      "row_count": 0,
+      "is_fts_shadow": false
+    }
+  ]
+}

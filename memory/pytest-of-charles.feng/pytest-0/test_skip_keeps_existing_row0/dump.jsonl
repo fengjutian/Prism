@@ -1,2 +1,0 @@
-{"v": 1, "table": "__header__", "data": {"namespace": "ns", "exported_at": "2026-12-04T15:43:18.956559+00:00"}}
-{"v": 1, "table": "raw_events", "data": {"id": "raw-skip-test", "host": "t", "session_id": null, "thread_id": null, "user": null, "timestamp": "2026-12-04T15:43:18.956559+00:00", "event_type": "user_message", "content": "\u51b2\u7a81\u6d4b\u8bd5\u5185\u5bb9", "payload": {}}}
