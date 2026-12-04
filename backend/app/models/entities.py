@@ -100,7 +100,7 @@ class AgentVersion(TenantScoped):
 
     **快照只装「回滚会改的字段」**：name / description / system_prompt /
     model / skill_names。工具授权不在里面——回滚不该去动别人后来新建的
-    策略规则（见 docs/features/agent-versions.md §2.1）。
+    策略规则（见 docs/features/agents/agent-versions.md §2.1）。
 
     `version` 在单个 Agent 内单调递增。`source` 区分自动存档（每次保存后）
     与手动存档（用户主动存的里程碑）。`changed` 记这一版相对上一版改了哪些
@@ -191,13 +191,13 @@ class Conversation(TenantScoped):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
-    # ask / plan / craft：控制该会话里模型能看到哪些工具（见 services/conversation_modes.py）
+    # ask / plan / craft：控制该会话里模型能看到哪些工具（见 services/conversations/conversation_modes.py）
     mode: Mapped[str] = mapped_column(String(16), default="craft", server_default="craft")
     # 会话级模型覆盖：空表示跟随 Agent（含发布快照）的模型。
     # 只在**发送时**读取，不改 Agent 本身——一次切换不该影响同 Agent 的其他会话。
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     # 会话绑定的知识库。每轮按用户输入检索一次并注入 system prompt（见
-    # services/conversation_knowledge.py）；不绑定时这里是空列表，注入逻辑整体跳过。
+    # services/conversations/conversation_knowledge.py）；不绑定时这里是空列表，注入逻辑整体跳过。
     knowledge_base_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -971,7 +971,7 @@ class RunCost(TenantScoped):
     - 价格表里没有这个模型时也要留痕（`priced = False`），
       否则「没算钱」和「没消耗」会被混为一谈。
 
-    金额用整数微单位（1e-6 币种单位）表示，见 `services/pricing.py`。
+    金额用整数微单位（1e-6 币种单位）表示，见 `services/usage_reporting/pricing.py`。
     """
 
     __tablename__ = "run_costs"
@@ -1026,7 +1026,7 @@ class ToolDefinition(TenantScoped):
     config: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # 由人显式声明该工具没有副作用。ask / plan 模式下只有 read_only 工具可见
-    # （内建只读工具另见 services/conversation_modes.py 的白名单）。
+    # （内建只读工具另见 services/conversations/conversation_modes.py 的白名单）。
     read_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # 该工具每次执行前都需要人工审批（HITL）。运行会在调用前暂停并落检查点。
     requires_approval: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
@@ -1272,7 +1272,7 @@ class AbacRule(TenantScoped):
     subject_user_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     # 资源属性等值匹配；空对象 = 匹配该类型/动作下的全部资源
     match: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
-    # 数字小的先评估；deny 最终优先于 allow（见 services/abac.py）
+    # 数字小的先评估；deny 最终优先于 allow（见 services/governance/abac.py）
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
@@ -1504,7 +1504,7 @@ class GuardrailEvent(TenantScoped):
 
 
 # ---------------------------------------------------------------------------
-# 以下是「半成品缺口补齐」批次新增的表（见 docs/features/gap-closing-plan.md §7.1）。
+# 以下是「半成品缺口补齐」批次新增的表（见 docs/features/planning/gap-closing-plan.md §7.1）。
 # 集中放在这里、并且**只由一处落迁移**：迁移链是线性单链，
 # 多个分支各写一个迁移必然分叉（见 gap-closing-plan.md §0 的「关键前置」）。
 # ---------------------------------------------------------------------------
@@ -1612,7 +1612,7 @@ class OidcProvider(TenantScoped):
 
     `core/config.py` 的 `oidc_issuer` 只能配**一个** issuer，
     与「一个 issuer 一套 client」的授权码模式冲突，所以落表。
-    `client_secret` 用 AES-256-GCM 加密（复用 `services/secrets.py` 的基建），
+    `client_secret` 用 AES-256-GCM 加密（复用 `services/governance/secrets.py` 的基建），
     **列表接口不返回明文**。
     """
 
@@ -1664,7 +1664,7 @@ class RuntimeSetting(TenantScoped):
     `Settings`（环境变量，运维的底线）→ 这里的租户级覆盖 → 读取优先级
     **租户级 > 环境变量 > 默认值**，即环境变量永远能覆盖界面值。
 
-    `value` 是**加密**的（复用 `services/secrets.py` 的 AES-256-GCM）——
+    `value` 是**加密**的（复用 `services/governance/secrets.py` 的 AES-256-GCM）——
     运行时配置里会有 API Key 这类凭据。列表接口只返回 `has_value` 布尔。
     """
 

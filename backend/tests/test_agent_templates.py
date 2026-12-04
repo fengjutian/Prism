@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.config import settings
-from app.services import agent_templates
+from app.services.agents import agent_templates
 
 # ---------------------------------------------------------------------------
 # 目录内容

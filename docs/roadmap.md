@@ -11,7 +11,7 @@
 - [x] 在页面设置新 Agent 的默认模型：组织 → 模型目录顶部输入框 +「保存默认模型」，
   `GET /api/v1/models/default`（读 `read`，写平台超管），存本地目录库的 `catalog_settings`，
   未设置时回落 `MODEL_NAME`；新建 Agent（含模板、人设两条路径）与编辑页预填都读它，
-  见 [features/model-discovery.md](features/model-discovery.md)
+  见 [features/models/model-discovery.md](features/models/model-discovery.md)
 - [ ] 验收：全新本地环境无需 Docker 即可启动，在界面配置两家供应商、测试连接、为 Agent 选择模型，并验证重启后配置保留。
 
 ## 前端组件迁移：移除 Ant Design
@@ -43,20 +43,20 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - ✅ Mock / OpenAI-compatible Provider
 - ✅ React 管理和聊天界面
 - ✅ 文档解析（txt/md/csv/html/pdf/**docx/xlsx**，docx/xlsx 走 python-docx / openpyxl，见
-  [features/office-knowledge-import.md](features/office-knowledge-import.md)）
+  [features/knowledge/office-knowledge-import.md](features/knowledge/office-knowledge-import.md)）
 - ✅ 知识库索引队列（文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子，见
-  [features/knowledge-index-queue.md](features/knowledge-index-queue.md)）
+  [features/knowledge/knowledge-index-queue.md](features/knowledge/knowledge-index-queue.md)）
 - ✅ 知识库 OCR 引擎（扫描版 PDF / 图片识别；本地 **rapidocr + pymupdf** 纯 wheel 方案，
   模型随包落地不联网下载，逐页回退 + 页数上限 + 超时，见
-  [features/knowledge-base.md](features/knowledge-base.md)）
+  [features/knowledge/knowledge-base.md](features/knowledge/knowledge-base.md)）
 - ✅ 聊天附件（上传解析成文本 → 注入上下文 → 落在会话历史里，见
-  [features/chat-attachments.md](features/chat-attachments.md)）
+  [features/conversations/chat-attachments.md](features/conversations/chat-attachments.md)）
 - ✅ 工作区搜索（跨 Agent/会话/消息/记忆/知识库文档/产物元数据，子串匹配非语义，见
-  [features/workspace-search.md](features/workspace-search.md)）
+  [features/knowledge/workspace-search.md](features/knowledge/workspace-search.md)）
 - ✅ 用量报表 xlsx 导出（openpyxl 单表时间序列，口径与屏幕一致，见
-  [features/usage-xlsx-export.md](features/usage-xlsx-export.md)）
+  [features/operations/usage-xlsx-export.md](features/operations/usage-xlsx-export.md)）
 - ✅ 审计视图（哈希链校验 + 前缀筛选 + 分页；Agent 增删改也写审计，见
-  [features/audit-view.md](features/audit-view.md)）
+  [features/governance/audit-view.md](features/governance/audit-view.md)）
 - ✅ SSE、测试与统一错误契约
 
 ## V0.2 Harness
@@ -64,9 +64,9 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - ✅ Tool Call Loop（轮次上限 4）、审计事件与工具调用记录
 - ✅ Context Compaction（按字符预算丢弃最旧历史）
 - ✅ 上下文占用分解（分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记，见
-  [features/context-breakdown.md](features/context-breakdown.md)）
+  [features/conversations/context-breakdown.md](features/conversations/context-breakdown.md)）
 - ✅ 上下文超预算裁剪（工具循环请求前裁回预算内，工具调用与结果成对处理，见
-  [features/context-trim.md](features/context-trim.md)）
+  [features/conversations/context-trim.md](features/conversations/context-trim.md)）
 - ✅ Run / RunEvent 持久化 + 事件流查询
 - ✅ 限流与每日运行配额
 - ✅ SSE 流式输出
@@ -80,100 +80,100 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - ✅ `execution_type=executor` 打通治理链（注册校验 → Schema → Policy → Audit → Docker）
 - ✅ 产物收集、SHA-256 校验、索引与下载接口、租户级产物列表与前端「产物」视图
 - ✅ 输入文件挂载（只读挂载本租户产物，见
-  [features/executor-input-mounts.md](features/executor-input-mounts.md)）
+  [features/execution/executor-input-mounts.md](features/execution/executor-input-mounts.md)）
 - ✅ 网络白名单（平台级白名单 + 工具挑一个 + `host` 永禁，见
-  [features/executor-network.md](features/executor-network.md)）
+  [features/execution/executor-network.md](features/execution/executor-network.md)）
 - ✅ 执行中流式日志（容器输出边跑边进事件流，见
-  [features/executor-streaming-logs.md](features/executor-streaming-logs.md)）
+  [features/execution/executor-streaming-logs.md](features/execution/executor-streaming-logs.md)）
 - ✅ Sandbox backend trait（trait + docker/gVisor 后端已落地，见
   `rust-executor/src/sandbox.rs`；**Firecracker microVM 后端已实现**，
   走 vsock 控制通道，需要 Linux + KVM；端到端未在真实 KVM 上验证，见
-  [features/executor-firecracker.md](features/executor-firecracker.md)）
+  [features/execution/executor-firecracker.md](features/execution/executor-firecracker.md)）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
-  [features/tool-result-offload.md](features/tool-result-offload.md)）
+  [features/tools/tool-result-offload.md](features/tools/tool-result-offload.md)）
 
 ## V0.4 Enterprise
 - ✅ OIDC、组织与多租户、RBAC、**ABAC 资源级授权**
   （已落地：API Key + OIDC/JWT 认证、三角色 RBAC、数据层多租户隔离、
   租户生命周期与成员关系、资源归属/标签与 ABAC 规则，见
-  [features/abac.md](features/abac.md)；**平台超管视图已落地**，见
-  [features/cost-accounting.md](features/cost-accounting.md)）
+  [features/governance/abac.md](features/governance/abac.md)；**平台超管视图已落地**，见
+  [features/operations/cost-accounting.md](features/operations/cost-accounting.md)）
 - ✅ SQLite 为主数据库：默认部署使用 SQLite，新功能优先验证 SQLite 上的数据迁移与回归，CI 以 SQLite 为主。
 - PostgreSQL 保留语法与迁移兼容，真实 PostgreSQL 回归列为后续可选验证。
 - ✅ Redis 已支持作为可选限流后端。
 - ✅ 持久化工作流：进程内后端（每步提交、幂等续跑）已落地；Temporal 适配层已写，
-  待真实 Temporal 服务验证，见 [features/durable-workflows.md](features/durable-workflows.md)
+  待真实 Temporal 服务验证，见 [features/workflows/durable-workflows.md](features/workflows/durable-workflows.md)
 - ✅ 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改 +
   **外部锚定**（文件 / HTTP，能检出尾部删除，见
-  [features/audit-anchoring.md](features/audit-anchoring.md)）；
+  [features/governance/audit-anchoring.md](features/governance/audit-anchoring.md)）；
   **按工具调用次数配额**已落地，见
-  [features/tool-call-quota.md](features/tool-call-quota.md)；
+  [features/governance/tool-call-quota.md](features/governance/tool-call-quota.md)；
   用量报表与 xlsx 导出已落地，**金额口径也已落地**：价格表 + 运行级 `RunCost`
-  快照 + 覆盖率，见 [features/cost-accounting.md](features/cost-accounting.md)）
+  快照 + 覆盖率，见 [features/operations/cost-accounting.md](features/operations/cost-accounting.md)）
 - OpenTelemetry（已落地：链路、3 个指标、日志 trace 关联；默认关闭）
 
 ## V1.0 Platform
-- ✅ Workflow 编排（[features/workflow-dsl.md](features/workflow-dsl.md)）：
+- ✅ Workflow 编排（[features/workflows/workflow-dsl.md](features/workflows/workflow-dsl.md)）：
   六类节点、节点级 checkpoint 与续跑、条件出边、循环、审批挂起、mermaid 只读图 + 管理视图
 - ✅ **工作流拖拽画布**（React Flow，与 JSON 编辑器同一份 spec；节点坐标存在
-  `position` 字段里，不进执行语义，见 [features/workflow-dsl.md](features/workflow-dsl.md) §6.2）
+  `position` 字段里，不进执行语义，见 [features/workflows/workflow-dsl.md](features/workflows/workflow-dsl.md) §6.2）
 - ✅ Agent Studio（单 Agent 工作台：配置 / 真实运行预览 / 版本发布同页，见
-  [features/agent-studio.md](features/agent-studio.md)）
-- ✅ Agent 版本与回滚（[features/agent-versions.md](features/agent-versions.md)）、
-  **发布 / 灰度**（[features/agent-releases.md](features/agent-releases.md)）、
-  **Secret 管理**（[features/secrets.md](features/secrets.md)）
+  [features/agents/agent-studio.md](features/agents/agent-studio.md)）
+- ✅ Agent 版本与回滚（[features/agents/agent-versions.md](features/agents/agent-versions.md)）、
+  **发布 / 灰度**（[features/agents/agent-releases.md](features/agents/agent-releases.md)）、
+  **Secret 管理**（[features/governance/secrets.md](features/governance/secrets.md)）
   —— 三项均含管理界面
 - ✅ 多 Agent 协作（团队 / 任务分发，见
-  [features/team-collaboration.md](features/team-collaboration.md)）
+  [features/agents/team-collaboration.md](features/agents/team-collaboration.md)）
 - ✅ SDK / CLI（零依赖 Python SDK + `agent-platform` 命令，见
-  [features/sdk-cli.md](features/sdk-cli.md)）；Webhook（平台无关层，见
-  [features/webhook-channel.md](features/webhook-channel.md)）已实现；**私有化部署待做**
+  [features/integrations/sdk-cli.md](features/integrations/sdk-cli.md)）；Webhook（平台无关层，见
+  [features/integrations/webhook-channel.md](features/integrations/webhook-channel.md)）已实现；**私有化部署待做**
 - ✅ **AI 网关**：多上游路由（逻辑模型 id → 上游）、请求韧性（重试 / 熔断 / fallback）、
-  事前 token 配额（预留 → 结算），见 [features/ai-gateway.md](features/ai-gateway.md)。
+  事前 token 配额（预留 → 结算），见 [features/models/ai-gateway.md](features/models/ai-gateway.md)。
   上游配置为空时行为与改造前一致，现有部署零改动
 - ✅ **插件生态**：插件市场（本地目录 + 平台超管安装/上传）+ 前端 UI 渲染宿主
-  （白名单渲染器），见 [features/plugin-protocol.md](features/plugin-protocol.md)
+  （白名单渲染器），见 [features/tools/plugin-protocol.md](features/tools/plugin-protocol.md)
 - ✅ **技能包与 SkillHub**：整包资源安装/卸载 + 本地目录市场，见
-  [features/skill-packages.md](features/skill-packages.md)
+  [features/tools/skill-packages.md](features/tools/skill-packages.md)
 - ✅ **内置成品技能**：随代码发布的内置技能 + 内置执行器工具 + Office 能力镜像
   （Word/Excel/PowerPoint 生成与页面预览；配 `EXECUTOR_OFFICE_IMAGE` 才启用，默认不开），见
-  [features/office-documents-skill.md](features/office-documents-skill.md)
+  [features/tools/office-documents-skill.md](features/tools/office-documents-skill.md)
 - ✅ **平台化面**：管理员后台（平台超管跨租户控制台）+ 偏好设置（服务端持久化）+
   **MCP 服务器管理 / 市场**（本地目录市场 + 平台超管安装 + 子进程环境隔离）+
   **存储后端抽象**（`StorageBackend` 协议 + 本地实现，行为与抽象化前逐字节不变）+
   **二进制读取守卫 + 图片工作区中间件**（字节入口守卫 + 产物图片回灌视觉模型），见
-  [features/admin-console.md](features/admin-console.md)、
-  [features/preferences.md](features/preferences.md)、
-  [features/mcp-servers.md](features/mcp-servers.md)、
-  [features/storage-backends.md](features/storage-backends.md)、
-  [features/binary-guard.md](features/binary-guard.md)
+  [features/governance/admin-console.md](features/governance/admin-console.md)、
+  [features/client/preferences.md](features/client/preferences.md)、
+  [features/tools/mcp-servers.md](features/tools/mcp-servers.md)、
+  [features/operations/storage-backends.md](features/operations/storage-backends.md)、
+  [features/execution/binary-guard.md](features/execution/binary-guard.md)
 - ✅ **Agent 模板目录**：293 个内置角色定义（agency-agents 271 个 + 从 Octop 搬来的 22 个默认专家，均 MIT）+ 目录浏览 +
-  按模板一键创建 Agent，见 [features/agent-templates.md](features/agent-templates.md)
+  按模板一键创建 Agent，见 [features/agents/agent-templates.md](features/agents/agent-templates.md)
 
 ## V1.1 / V1.2 已立项（部分已实现）
 
 以下能力此前列为「明确不做」，现按产品决定转为「要做」。目标、设计取舍与验收口径
-统一写在 [features/planned-backlog.md](features/planned-backlog.md)。
+统一写在 [features/planning/planned-backlog.md](features/planning/planned-backlog.md)。
 
 - **V1.1**
   - ✅ 审批超时自动拒绝（待审批 TTL + 后台回收，见
-    [features/hitl.md](features/hitl.md) §3.5）
+    [features/workflows/hitl.md](features/workflows/hitl.md) §3.5）
   - ✅ 多级审批（串行审批链，全部通过才执行，见
-    [features/hitl.md](features/hitl.md) §3.5）
+    [features/workflows/hitl.md](features/workflows/hitl.md) §3.5）
   - 专家头像（PNG/JPEG/WebP，存储后端 + 无头像回退 emoji）
-    —— ✅ 已实现，见 [features/agent-avatars.md](features/agent-avatars.md)
+    —— ✅ 已实现，见 [features/agents/agent-avatars.md](features/agents/agent-avatars.md)
   - 表达式能力增强 + 沙箱脚本节点（进程内保持可判定；图灵完备的脚本关进隔离执行器）
-    —— ✅ 已实现，见 [features/workflow-expressions-and-script.md](features/workflow-expressions-and-script.md)
+    —— ✅ 已实现，见 [features/workflows/workflow-expressions-and-script.md](features/workflows/workflow-expressions-and-script.md)
 - **V1.2**
   - 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载，包内无可执行代码）
   - 通用流程引擎（HTTP / script / form / delay / subflow 节点，保留确定性重放）
-    —— ✅ 已实现，见 [features/workflow-general-nodes.md](features/workflow-general-nodes.md)
+    —— ✅ 已实现，见 [features/workflows/workflow-general-nodes.md](features/workflows/workflow-general-nodes.md)
   - 跨租户 impersonation（限时、只读/读写、全程审计、UI 横幅）
   - 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值）
-    —— ✅ 已实现，见 [features/semantic-cache.md](features/semantic-cache.md)
+    —— ✅ 已实现，见 [features/models/semantic-cache.md](features/models/semantic-cache.md)
   - Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器）
-    —— ✅ 已实现（规则引擎；外部分类器未接），见 [features/guardrails.md](features/guardrails.md)
+    —— ✅ 已实现（规则引擎；外部分类器未接），见 [features/governance/guardrails.md](features/governance/guardrails.md)
 
 统一约束：默认关闭、先审计后生效、租户隔离不例外、迁移可回滚。
-完成一项时更新 [features/planned-backlog.md](features/planned-backlog.md) 的状态与
+完成一项时更新 [features/planning/planned-backlog.md](features/planning/planned-backlog.md) 的状态与
 对应功能文档的「明确不做」段落。

@@ -33,7 +33,7 @@ from app.services.model_providers.circuit import InProcessCircuitBreaker
 from app.services.model_providers.gateway import Gateway, _backoff_seconds
 from app.services.model_providers.model_gateway import StreamDone, TextDelta
 from app.services.model_providers.registry import build_registry, get_registry, reset_registry
-from app.services.quota import (
+from app.services.usage_reporting.quota import (
     QuotaScope,
     drain_expired_reservations,
     release,

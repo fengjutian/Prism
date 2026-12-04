@@ -7,7 +7,7 @@ server switcher, and a client-focused sign-in screen.
 
 The Chinese documentation, including the experimental embedded-backend
 (Sidecar) design and its current limitations, is at
-[`docs/features/desktop-client.md`](../docs/features/desktop-client.md).
+[`docs/features/client/desktop-client.md`](../docs/features/client/desktop-client.md).
 
 ## Requirements
 

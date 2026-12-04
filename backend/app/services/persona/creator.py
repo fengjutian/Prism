@@ -1,6 +1,6 @@
 """按人设创建 Agent。
 
-与「Agent 模板」那条路（`app/services/agent_templates.py`）是**并列**的两条
+与「Agent 模板」那条路（`app/services/agents/agent_templates.py`）是**并列**的两条
 创建入口，不是替代关系：
 
 - 模板给人设之外的**职能**（后端架构师、GIS 分析师……），正文来自磁盘；
@@ -24,8 +24,8 @@ from app.models.entities import Agent
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import PersonaLoader
 from app.services.persona.mbti_profiles import MBTIProfile
-from app.services.secrets import assert_secrets_exist
-from app.services.skills import assert_skills_exist
+from app.services.governance.secrets import assert_secrets_exist
+from app.services.skills_catalog.skills import assert_skills_exist
 
 # 截断标记。中文，且说清楚被截断的是什么。
 TRUNCATION_MARKER = "\n…（人设正文过长，已截断）\n"

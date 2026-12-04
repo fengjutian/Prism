@@ -18,12 +18,12 @@ from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
-from app.services.builtin_skills import (
+from app.services.skills_catalog.builtin_skills import (
     discover_builtin_skills,
     ensure_builtin_capabilities,
     ensure_builtin_skills,
 )
-from app.services.skill_import import parse_skill_markdown
+from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.tooling.office_exec import (
     OFFICE_EXEC_TOOL_NAME,
     OFFICE_RENDER_SCRIPT,

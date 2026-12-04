@@ -4,7 +4,7 @@
 所以「删技能」这件事天然带一个歧义：引用还挂着的时候怎么办？
 
 这里选的语义是**拒绝删除**（409），而不是替用户把引用摘掉。
-理由见 docs/features/skills-ui.md §2.2。
+理由见 docs/features/tools/skills-ui.md §2.2。
 """
 
 

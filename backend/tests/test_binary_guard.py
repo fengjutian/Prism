@@ -26,7 +26,7 @@ from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import ToolArtifact
 from app.schemas.dto import MessageAttachment, MessageCreate
-from app.services.agent_runtime import AgentRuntime
+from app.services.agents.agent_runtime import AgentRuntime
 from app.services.binary_guard import (
     assert_text_readable,
     describe_binary,
@@ -34,10 +34,10 @@ from app.services.binary_guard import (
     image_media_type,
     is_image,
 )
-from app.services.chat_attachments import prepare_message_content
+from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.knowledge_base import parsing
 from app.services.tooling.tool_gateway import ToolCallOutcome
-from app.services.workspace_image import (
+from app.services.artifacts.workspace_image import (
     WorkspaceImage,
     collect_workspace_images,
     fit_image,

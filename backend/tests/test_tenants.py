@@ -7,7 +7,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import principal_for
 from app.db.session import SessionLocal
 from app.models.entities import Tenant
-from app.services.tenants import create_membership, ensure_tenant_exists, resolve_membership
+from app.services.identity.tenants import create_membership, ensure_tenant_exists, resolve_membership
 
 
 def _h_raw(raw: str) -> dict[str, str]:

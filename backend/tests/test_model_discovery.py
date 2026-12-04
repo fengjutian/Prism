@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.api import model_routes
+from app.api.v1.integrations import model_routes
 from app.core.config import settings
 from app.services.model_providers.model_discovery import discover_models
 

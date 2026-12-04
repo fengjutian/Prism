@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import terminal_sessions
-from app.services.executor_client import ExecutorRun
+from app.services.execution import terminal_sessions
+from app.services.execution.executor_client import ExecutorRun
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 

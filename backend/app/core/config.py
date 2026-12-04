@@ -191,7 +191,7 @@ class Settings(BaseSettings):
     # 已安装的 MCP 服务器目录：平台超管从市场装进来的服务器落在这里。
     # 空表示用内置默认路径（backend/mcp/servers）。
     # 与 plugin_dir 同信任级别——一条 command 就是一次任意进程启动，
-    # 所以只有平台超管能通过 API 写入，见 docs/features/mcp-servers.md。
+    # 所以只有平台超管能通过 API 写入，见 docs/features/tools/mcp-servers.md。
     mcp_server_dir: str = ""
     # MCP 市场目录：运维投放 MCP 服务器包的地方。空表示用内置默认路径
     # （backend/market/mcp）。市场里的条目**只读可浏览**，安装需要平台超管。
@@ -204,11 +204,11 @@ class Settings(BaseSettings):
     mcp_http_timeout_seconds: float = 30.0
     # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
-    # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/plugin-protocol.md。
+    # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/tools/plugin-protocol.md。
     plugin_dir: str = ""
     # 插件市场目录：运维投放插件包的地方。空表示用内置默认路径
     # （backend/market/plugins）。市场里的条目**只读可浏览**，
-    # 安装/上传需要平台超管——见 docs/features/plugin-protocol.md。
+    # 安装/上传需要平台超管——见 docs/features/tools/plugin-protocol.md。
     plugin_market_dir: str = ""
     # 单个插件允许返回的最大字节数
     plugin_max_output_bytes: int = 65536
@@ -387,7 +387,7 @@ class Settings(BaseSettings):
     tool_result_preview_chars: int = 400
     # 子代理：允许的最大嵌套层数（A 派 B 为 1 层）
     subagent_max_depth: int = 2
-    # 会话模式默认值：ask / plan / craft（见 services/conversation_modes.py）
+    # 会话模式默认值：ask / plan / craft（见 services/conversations/conversation_modes.py）
     default_conversation_mode: str = "craft"
     # 定时任务：是否启动后台调度循环，以及轮询间隔（秒）
     cron_enabled: bool = True
@@ -424,7 +424,7 @@ class Settings(BaseSettings):
     executor_image: str = "python:3.12-slim"
     # 内置 Office 能力镜像（docx/xlsx/pptx + LibreOffice + Poppler + 预览脚本）。
     # **留空 = 不开启**：配了它才会注册内置的 office.exec 工具与 office-documents 技能。
-    # 镜像由 docker/executor-office/Dockerfile 构建，见 docs/features/office-documents-skill.md。
+    # 镜像由 docker/executor-office/Dockerfile 构建，见 docs/features/tools/office-documents-skill.md。
     executor_office_image: str = ""
     # 要求镜像固定到 @sha256: 摘要；EXECUTOR_IMAGE_ALLOWLIST 非空时只允许清单内镜像
     executor_require_image_digest: bool = False
@@ -525,7 +525,7 @@ class Settings(BaseSettings):
     otel_sample_ratio: float = 1.0
     log_level: str = "INFO"
 
-    # ---- 缺口补齐批次的新开关（见 docs/features/gap-closing-plan.md）----
+    # ---- 缺口补齐批次的新开关（见 docs/features/planning/gap-closing-plan.md）----
     # 服务端 i18n：把错误文案按 Accept-Language 翻译。默认关——
     # 关着时错误响应体与从前逐字节不变（只有"文案不变"这一条被保证）。
     server_i18n_enabled: bool = False
@@ -579,7 +579,7 @@ class Settings(BaseSettings):
     ldap_timeout_seconds: float = 5.0
     ldap_email_attribute: str = "mail"
     ldap_name_attribute: str = "cn"
-    # ---- 版本信息与更新检查（见 docs/features/version-and-update-check.md）----
+    # ---- 版本信息与更新检查（见 docs/features/operations/version-and-update-check.md）----
     # 构建期注入的版本信息（镜像形态走这条；源码形态留空，会去读 git）。
     app_version: str = ""
     app_commit: str = ""
@@ -590,7 +590,7 @@ class Settings(BaseSettings):
     # {"version": "..."} / {"tag_name": "..."} 的 JSON。
     update_check_url: str = "https://api.github.com/repos/fengjutian/open-agent-os/releases/latest"
     update_check_timeout_seconds: float = 5.0
-    # ---- 产物内容索引（见 docs/features/artifact-search.md）----
+    # ---- 产物内容索引（见 docs/features/execution/artifact-search.md）----
     # 落盘时把可解析的文本类产物解析成正文并建索引。
     # **默认开**：这个能力是**纯增量**的——它只让搜索多出正文命中，
     # 不改变任何既有命中与响应形状（关掉时搜索行为与加索引前逐字节一致）。

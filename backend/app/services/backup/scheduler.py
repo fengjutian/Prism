@@ -37,7 +37,7 @@ from app.services.backup.service import export_tenant
 from app.services.backup.store import as_utc, backup_key, prune_backups, write_backup
 from app.services.cron import CronError, next_run_expression
 from app.services.storage import StorageBackend, get_storage_backend
-from app.services.tenants import STATUS_ACTIVE
+from app.services.identity.tenants import STATUS_ACTIVE
 
 logger = logging.getLogger(__name__)
 

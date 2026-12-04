@@ -260,7 +260,7 @@ def test_api_key_still_works_when_oidc_enabled(client, oidc_env):
 def test_membership_overrides_oidc_claimed_role(oidc_env, private_pem):
     """IdP 说 admin，但平台按成员关系把它降成 viewer。"""
     from app.db.session import SessionLocal
-    from app.services.tenants import create_membership
+    from app.services.identity.tenants import create_membership
 
     with SessionLocal() as db:
         create_membership(db, subject="oidc:user-1", role="viewer")
@@ -317,7 +317,7 @@ def test_membership_does_not_strip_the_user(oidc_env, private_pem):
     丢了 user_id，偏好就会落到空 user 上——同一个人的两把「视角」就对不上了。
     """
     from app.db.session import SessionLocal
-    from app.services.tenants import create_membership
+    from app.services.identity.tenants import create_membership
 
     with SessionLocal() as db:
         create_membership(db, subject="oidc:user-1", role="viewer")

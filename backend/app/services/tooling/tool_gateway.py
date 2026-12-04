@@ -27,7 +27,7 @@ from app.core.request_context import principal_key_id_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
-from app.services.approvals import (
+from app.services.governance.approvals import (
     APPROVAL_PENDING,
     default_steps,
     expiry_from_now,
@@ -35,14 +35,14 @@ from app.services.approvals import (
 )
 from app.services.artifacts.service import ArtifactStore
 from app.services.audit.service import AuditService, agent_actor
-from app.services.executor_client import ExecutorLogLine
+from app.services.execution.executor_client import ExecutorLogLine
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
-from app.services.policy import PolicyEngine
-from app.services.quota import QuotaScope
-from app.services.secrets import resolve_arguments as resolve_secret_arguments
-from app.services.subagents import SPAWN_TOOL_NAME, run_subagent
-from app.services.teams import member_agent_ids as team_member_ids
-from app.services.tool_quota import charge as charge_tool_quota
+from app.services.governance.policy import PolicyEngine
+from app.services.usage_reporting.quota import QuotaScope
+from app.services.governance.secrets import resolve_arguments as resolve_secret_arguments
+from app.services.agents.subagents import SPAWN_TOOL_NAME, run_subagent
+from app.services.identity.teams import member_agent_ids as team_member_ids
+from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool

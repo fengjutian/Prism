@@ -1,6 +1,6 @@
 """Workbook formatting adapted from Octop 3935f843.
 
-Copyright (c) 2026 Octop. See docs/features/usage-xlsx-export.md for the MIT license.
+Copyright (c) 2026 Octop. See docs/features/operations/usage-xlsx-export.md for the MIT license.
 """
 
 from collections.abc import Sequence

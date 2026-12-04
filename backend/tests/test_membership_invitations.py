@@ -1,6 +1,6 @@
 """成员邀请：创建 / 接受 / 撤销 / 过期 / 幂等 / 跨租户 / 审计。
 
-外加「移除最后一个 admin 成员」的拦截（改在 api/tenant_routes.py 里）。
+外加「移除最后一个 admin 成员」的拦截（改在 api/v1/identity/tenant_routes.py 里）。
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from app.core.security import hash_password
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Membership, MembershipInvitation, User
-from app.services.membership_invitations import hash_token
+from app.services.identity.membership_invitations import hash_token
 
 
 def _create_local_user(client, *, username: str, email: str, password: str = "correct-horse-1"):
@@ -360,7 +360,7 @@ def test_oidc_login_records_the_email_for_invitation_matching(client):
     token = set_tenant(DEFAULT_TENANT)
     try:
         with SessionLocal() as db:
-            from app.services.users import resolve_principal_user
+            from app.services.identity.users import resolve_principal_user
 
             resolved = resolve_principal_user(db, principal)
             db.commit()

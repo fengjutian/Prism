@@ -1,6 +1,6 @@
 """Office extraction adapted from Octop 3935f843.
 
-Copyright (c) 2026 Octop. See docs/features/office-knowledge-import.md
+Copyright (c) 2026 Octop. See docs/features/knowledge/office-knowledge-import.md
 for the MIT license.
 """
 

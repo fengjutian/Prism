@@ -15,7 +15,7 @@ import asyncio
 from typing import Any
 
 from app.core.config import settings
-from app.services.executor_client import BINARY_OUTPUT_NOTICE, ExecutorClient
+from app.services.execution.executor_client import BINARY_OUTPUT_NOTICE, ExecutorClient
 
 
 def _body(**overrides: Any) -> dict[str, Any]:

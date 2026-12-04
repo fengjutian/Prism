@@ -29,7 +29,7 @@ from app.schemas.dto import (
     ToolArtifactRead,
     ToolInvocationRead,
 )
-from app.services import doc_edit
+from app.services.artifacts import doc_edit
 from app.services.artifacts.service import stored_path
 
 router = APIRouter()

@@ -2,7 +2,7 @@
 
 ## 三条不变量
 
-1. **值加密落库**：复用 `services/secrets.py` 的 AES-256-GCM 基建（密钥是
+1. **值加密落库**：复用 `services/governance/secrets.py` 的 AES-256-GCM 基建（密钥是
    `settings.secrets_key`），AAD 绑定「租户 + 键」——把 A 租户的密文搬到
    B 租户的同名条目下会解密失败，而不是悄悄生效。
 2. **列表接口不给明文**：只给 `has_value` 布尔（照
@@ -30,7 +30,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import RuntimeSetting, now_utc
 from app.services.audit.service import AuditService
-from app.services.secrets import decrypt_for_aad, encrypt_for_aad
+from app.services.governance.secrets import decrypt_for_aad, encrypt_for_aad
 
 # 审计动作名
 ACTION_UPDATE = "runtime_settings.update"

@@ -7,7 +7,7 @@
 创建出来之后它就是一个普通 Agent——可编辑、可绑技能、可存版本。
 运行时切换人设是另一回事，不在这版里。
 
-数据与渲染移植自 Octop（MIT），见 docs/features/persona-mbti.md。
+数据与渲染移植自 Octop（MIT），见 docs/features/agents/persona-mbti.md。
 """
 
 from __future__ import annotations

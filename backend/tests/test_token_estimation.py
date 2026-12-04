@@ -10,7 +10,7 @@
 import math
 
 from app.core import runtime_config
-from app.services.quota import (
+from app.services.usage_reporting.quota import (
     CHARS_PER_TOKEN,
     estimate_input_tokens,
     estimate_tokens,

@@ -23,13 +23,13 @@ from pathlib import Path
 
 import pytest
 
-from app.api.skill_package_routes import router as skill_package_router
-from app.api.skill_package_upload import router as skill_package_upload_router
+from app.api.v1.tools.skill_package_routes import router as skill_package_router
+from app.api.v1.tools.skill_package_upload import router as skill_package_upload_router
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import Skill
-from app.services import skill_package as skill_package_service
+from app.services.skills_catalog import skill_package as skill_package_service
 
 # ---------------------------------------------------------------------------
 # 路由注册（main.py 由别的分支维护，这里保证测试能打到真实路由）
@@ -45,7 +45,7 @@ def _register_routers() -> None:
         if importlib.util.find_spec("multipart") is not None:
             app.include_router(skill_package_upload_router)
         else:  # pragma: no cover - 依赖缺失时的降级路径
-            from app.api.skill_package_upload import unavailable_router
+            from app.api.v1.tools.skill_package_upload import unavailable_router
 
             app.include_router(unavailable_router)
 
@@ -152,7 +152,7 @@ def _install(client, entry_id: str):
 
 
 def test_online_install_reuses_zip_validation(client, resources, monkeypatch):
-    from app.services import skillhub_online
+    from app.services.skills_catalog import skillhub_online
 
     async def download(slug, version):
         assert (slug, version) == ("report-writer", "1.0.0")
@@ -167,7 +167,7 @@ def test_online_install_reuses_zip_validation(client, resources, monkeypatch):
 
 
 def test_online_install_rejects_executable_files(client, resources, monkeypatch):
-    from app.services import skillhub_online
+    from app.services.skills_catalog import skillhub_online
 
     async def download(*_args):
         return _package_zip({"scripts/launch.sh": "echo test"})

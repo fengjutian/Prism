@@ -46,7 +46,7 @@ Rust Executor 管理隔离环境生命周期、资源限制和产物收集。隔
 > V0.3 已落地 Docker / gVisor / Firecracker 三个后端（超时取消、CPU/内存/PID 限制、
 > 输出截断、产物收集），输入文件挂载与网络白名单也已做（白名单仅容器后端）。
 > Firecracker 的端到端尚未在真实 KVM 上验证，见
-> [features/executor-firecracker.md](features/executor-firecracker.md)。
+> [features/execution/executor-firecracker.md](features/execution/executor-firecracker.md)。
 
 ### FR-Observability
 统一 run_id、trace_id、事件、耗时、错误、重试、Token 和成本；敏感信息脱敏。

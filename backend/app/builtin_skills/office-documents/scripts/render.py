@@ -2,7 +2,7 @@
 
 Ported from Octop 3935f843 (`src/octop/infra/agents/builtin_skills/office-documents/scripts/render.py`).
 
-Copyright (c) 2026 Octop. See docs/features/office-documents-skill.md for the MIT license.
+Copyright (c) 2026 Octop. See docs/features/tools/office-documents-skill.md for the MIT license.
 """
 
 from __future__ import annotations

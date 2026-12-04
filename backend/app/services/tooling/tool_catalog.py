@@ -14,7 +14,7 @@
 ## 为什么 `tool_names` 为空 = 不限制
 
 现有 Agent（绝大多数）没有绑定任何工具，但它们**照常能用全部已启用工具**——
-工具的放行与否由 `PolicyEngine` 按策略决定（`services/policy.py`）。
+工具的放行与否由 `PolicyEngine` 按策略决定（`services/governance/policy.py`）。
 
 所以 `tool_names` 为空必须解释成「**不额外限制**」，
 而不是「一个工具都不能用」——否则给老 Agent 加一列就把它们全打瞎了。
@@ -28,7 +28,7 @@
 ## 出厂目录
 
 内置几个随代码发布的目录（研发 / 数据 / 办公 / 通用），
-照 `services/agent_templates.py` 的做法：随代码发布、首次使用时播种。
+照 `services/agents/agent_templates.py` 的做法：随代码发布、首次使用时播种。
 """
 
 from __future__ import annotations
@@ -195,7 +195,7 @@ def apply_catalog(
 def ensure_builtin_catalogs(db: Session, tenant_id: str | None = None) -> int:
     """播种出厂目录到某个租户。已存在就跳过。
 
-    照 `services/builtin_skills.py` 的做法：随代码发布，
+    照 `services/skills_catalog/builtin_skills.py` 的做法：随代码发布，
     第一次用到时播种，不做 Alembic 迁移。
 
     跨租户播种时**必须切上下文**：目录是租户作用域的行，

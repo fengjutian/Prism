@@ -15,13 +15,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from app.api.admin_routes import router as admin_router
+from app.api.v1.operations.admin_routes import router as admin_router
 from app.core.security import hash_api_key
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import ApiKey, Membership, Tenant
-from app.services.api_keys import ApiKeyService
-from app.services.tenants import ensure_tenant_exists
+from app.services.identity.api_keys import ApiKeyService
+from app.services.identity.tenants import ensure_tenant_exists
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -193,7 +193,7 @@ def test_membership_does_not_strip_platform_admin_flag(client, platform_admin_ke
     """有 membership 的超管仍然能进管理员后台。
 
     `resolve_membership` 只覆盖**角色**，必须把 platform_admin 标记原样带过去——
-    丢了管理员后台就进不去（见 app/services/tenants.py）。
+    丢了管理员后台就进不去（见 app/services/identity/tenants.py）。
     """
     raw, key_id = platform_admin_key()
     _add_member(key_id, "default", role="admin")

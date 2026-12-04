@@ -13,7 +13,7 @@ from app.core.config import settings
 
 # main.py 的 `include_router(ws_router)` 由主线接入；这里先兜底挂上，
 # 否则本文件的用例全部 404。已挂上时不重复注册。
-from app.api.ws_routes import router as ws_router
+from app.api.v1.integrations.ws_routes import router as ws_router
 from app.main import app
 
 if not any(getattr(route, "path", "").startswith("/api/v1/ws/") for route in app.routes):

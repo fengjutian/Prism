@@ -16,10 +16,10 @@ import json
 from typing import Any
 
 from app.core.errors import AppError, ErrorCode
-from app.services.secrets import (
+from app.services.governance.secrets import (
     configured as secrets_configured,
 )
-from app.services.secrets import (
+from app.services.governance.secrets import (
     decrypt_for_aad,
     encrypt_for_aad,
 )

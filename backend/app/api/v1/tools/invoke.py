@@ -28,7 +28,7 @@ from app.schemas.dto import (
     ToolInvokeRequest,
     ToolInvokeResponse,
 )
-from app.services.policy import PolicyEngine
+from app.services.governance.policy import PolicyEngine
 from app.services.tooling.tool_gateway import ToolGateway
 
 router = APIRouter()

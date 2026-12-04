@@ -122,7 +122,7 @@ pub struct ExecutionRequest {
 ///
 /// 默认 `none` —— 与 V0.3 之前的行为一致（`--network none`，完全断网）。
 /// `allowlist` 表示允许出网，但**只允许访问白名单里的目标**：实现方式是
-/// 让容器经过一个受控的出口代理（见 `docs/features/executor-network-allowlist.md`），
+/// 让容器经过一个受控的出口代理（见 `docs/features/execution/executor-network-allowlist.md`），
 /// Docker 参数本身不做域名过滤——它没那个能力。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -146,7 +146,7 @@ pub struct SandboxSpec {
     ///
     /// `firecracker` 是 **microVM**，不是容器运行时：它没有 docker 参数可拼，
     /// 执行走 `firecracker.rs` 自己的驱动。详见
-    /// `docs/features/executor-firecracker.md`。
+    /// `docs/features/execution/executor-firecracker.md`。
     #[serde(default = "default_sandbox_backend")]
     pub backend: String,
 }

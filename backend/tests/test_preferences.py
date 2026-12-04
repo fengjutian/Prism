@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.preference_routes import router as preference_router
+from app.api.v1.identity.preference_routes import router as preference_router
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.main import app
-from app.services.preferences import PreferenceService
+from app.services.identity.preferences import PreferenceService
 
 
 @pytest.fixture(scope="session", autouse=True)

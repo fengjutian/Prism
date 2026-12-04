@@ -13,7 +13,7 @@ Octop 的专家目录（`src/octop/infra/agents/experts/library/`）在这一仓
 | `zh/academic/biology-genetics-expert`、`zh/design/visio-expert` | 同上 | 同上 |
 
 元数据在 `library/experts.json`：欢迎语、快捷提示、任务范例均取自对应 `manifest.json` 的
-`zh` 字段；中英模板共用同一份（机制如此，见 `app/services/expert_meta.py`）。
+`zh` 字段；中英模板共用同一份（机制如此，见 `app/services/agents/expert_meta.py`）。
 
 这 22 个里只有前两个有英文正文（本仓库自己写的），其余来自中文库，**英文界面看不到**
 ——和已有的 54 个中文独有角色是同一套约定：没有对应语言就不回落。

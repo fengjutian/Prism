@@ -58,7 +58,7 @@ def test_run_events_are_ordered_and_meaningful(client, conversation):
 
 
 def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_echo, monkeypatch):
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelReply, ToolCall
 
     class Scripted:

@@ -11,7 +11,7 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
-from app.services.api_keys import ApiKeyService
+from app.services.identity.api_keys import ApiKeyService
 from app.services.model_providers.local_catalog import (
     configured_default_model,
     default_model_source,

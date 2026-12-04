@@ -7,7 +7,7 @@ temporal server start-dev
 WORKFLOW_BACKEND=temporal python -m app.workflows.temporal_worker
 ```
 
-本仓没有在真实 Temporal 上验证过这条路径（见 docs/features/durable-workflows.md）。
+本仓没有在真实 Temporal 上验证过这条路径（见 docs/features/workflows/durable-workflows.md）。
 """
 
 from __future__ import annotations

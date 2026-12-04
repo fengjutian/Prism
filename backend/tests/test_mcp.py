@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import McpServerConfig, settings
-from app.services.mcp_client import McpError, McpStdioClient
+from app.services.integrations.mcp_client import McpError, McpStdioClient
 
 FIXTURE = Path(__file__).parent / "fixtures" / "mcp_echo_server.py"
 

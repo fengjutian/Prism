@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services import terminal
-from app.services.executor_client import ExecutorRun
+from app.services.execution import terminal
+from app.services.execution.executor_client import ExecutorRun
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 

@@ -16,12 +16,12 @@ from app.core.request_context import principal_key_id_var
 from app.core.security import ANONYMOUS_ADMIN, Principal, looks_like_session_token, principal_for
 from app.core.tenancy import set_tenant
 from app.db.session import get_db
-from app.services import impersonation
-from app.services.api_keys import ApiKeyService
-from app.services.password_auth import PasswordAuthService
+from app.services.identity import impersonation
+from app.services.identity.api_keys import ApiKeyService
+from app.services.identity.password_auth import PasswordAuthService
 from app.services.rate_limit import enforce_rate_limit
-from app.services.tenants import assert_tenant_active, resolve_membership
-from app.services.users import resolve_principal_user
+from app.services.identity.tenants import assert_tenant_active, resolve_membership
+from app.services.identity.users import resolve_principal_user
 
 
 def _extract_key(
@@ -51,7 +51,7 @@ def _extract_key(
 async def authenticate_credentials(raw: str | None, db: Session) -> Principal:
     """凭据 → 身份。
 
-    HTTP 路由（`get_principal`）与 WebSocket 握手（`app/services/ws_auth.py`）
+    HTTP 路由（`get_principal`）与 WebSocket 握手（`app/services/identity/ws_auth.py`）
     共用这一份：凭据有三路分流（session token / JWT / API Key），
     写两遍迟早漂移。
 
@@ -148,7 +148,7 @@ async def get_principal(
     # 必须在 set_tenant 之后——查人、查密钥都受租户过滤保护。
     principal = resolve_principal_user(db, principal)
     # 服务端语言偏好 > 请求头 > 默认中文。
-    # 必须在解析出「人」之后——偏好按人存（services/preferences.py）。
+    # 必须在解析出「人」之后——偏好按人存（services/identity/preferences.py）。
     apply_preference_locale(db, principal.user_id)
     # 成员关系可以覆盖凭据里的角色（平台按租户授权）。
     principal = resolve_membership(db, principal)

@@ -151,7 +151,7 @@ def _assistant_message_after(db: Session, conversation_id: str, since) -> Messag
 
 def _step_respond(db: Session, execution: WorkflowExecution) -> None:
     """调一次 Agent 运行。幂等：Run 已存在时不再重复执行。"""
-    from app.services.agent_runtime import AgentRuntime
+    from app.services.agents.agent_runtime import AgentRuntime
 
     conversation_id = str(execution.payload.get("conversation_id") or "")
     content = str(execution.payload.get("content") or "")

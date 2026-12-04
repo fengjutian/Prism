@@ -207,7 +207,7 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
         f"/api/v1/agents/{agent['id']}/conversations", json={}
     ).json()
 
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     class Scripted(ModelProvider):
@@ -276,7 +276,7 @@ def test_knowledge_tool_without_base_returns_zero_hits(client, agent, monkeypatc
     )
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
 
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     class Scripted(ModelProvider):
@@ -385,7 +385,7 @@ def test_patch_gate(client, agent):
 
 def _tool_can_search(client, agent, base_id: str, monkeypatch) -> bool:
     """跑一次工具调用，返回模型是否拿到了知识库内容。"""
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     client.post(

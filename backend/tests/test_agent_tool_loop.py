@@ -3,8 +3,8 @@
 import json
 
 from app.core.config import settings
-from app.services import agent_runtime as agent_runtime_module
-from app.services.agent_runtime import max_iterations_message
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.agent_runtime import max_iterations_message
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 

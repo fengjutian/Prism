@@ -4,7 +4,7 @@ import time
 
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, now_utc
-from app.services.conversation_knowledge import build_knowledge_block
+from app.services.conversations.conversation_knowledge import build_knowledge_block
 
 # 时间戳精度在 Windows 上约 15ms，留出余量再比较先后。
 _STEP = 0.05

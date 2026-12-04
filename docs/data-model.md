@@ -123,12 +123,12 @@ memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `def
 | `AuditAnchor` | 审计哈希链的外部锚定记录（自身也是一条 `prev_anchor_hash` 链） |
 
 `agents` / `knowledge_bases` 还增加了 `owner_id` 与 `labels` 两列，作为 ABAC
-的资源属性；见 [features/abac.md](features/abac.md)。
+的资源属性；见 [features/governance/abac.md](features/governance/abac.md)。
 
 仍未实现：审计锚点的增量校验（现在仍是全量重算）。
 
 另外注意：模型供应商清单与新建 Agent 的默认模型**不在这个库里**，
 它们属于机器本地配置，存在 `.local/model-catalog.sqlite3`（见
-[features/model-discovery.md](features/model-discovery.md)）。
+[features/models/model-discovery.md](features/models/model-discovery.md)）。
 
 多租户表应引入 tenant_id，并通过服务端鉴权与数据库约束双重隔离。PostgreSQL RLS 可作为纵深防御，不能只信任前端传来的 tenant_id。

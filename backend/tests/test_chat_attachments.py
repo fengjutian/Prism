@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, ToolArtifact
-from app.services import agent_runtime
+from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import OpenAICompatibleProvider
 
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="

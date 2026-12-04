@@ -10,9 +10,9 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.executor_client import ExecutorClient
-from app.services.executor_policy import validate_image
-from app.services.plugins import PluginSpec, parse_plugin_result
+from app.services.execution.executor_client import ExecutorClient
+from app.services.execution.executor_policy import validate_image
+from app.services.integrations.plugins import PluginSpec, parse_plugin_result
 
 _SCRIPT = re.compile(r"[A-Za-z0-9_-]+\.py")
 _MAX_SOURCE_BYTES = 256 * 1024

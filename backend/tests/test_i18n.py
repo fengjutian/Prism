@@ -195,8 +195,8 @@ def test_locale_precedence_default_is_chinese():
 
 def test_preference_locale_is_read_from_the_server_side_preference():
     """偏好按「人」存：读的是 Preference["language"]。"""
-    from app.services.api_keys import ApiKeyService
-    from app.services.preferences import PreferenceService
+    from app.services.identity.api_keys import ApiKeyService
+    from app.services.identity.preferences import PreferenceService
 
     with SessionLocal() as db:
         record, _raw = ApiKeyService(db).create(name="i18n-pref", role="viewer")
@@ -553,7 +553,7 @@ def _preference_wiring_present() -> bool:
     """服务端偏好接线是否已落到鉴权依赖里。
 
     接线要在解析出「人」之后调 `apply_preference_locale(db, principal.user_id)`
-    （见 docs/features/server-i18n.md 的「接线说明」）。没接之前，端到端的
+    （见 docs/features/operations/server-i18n.md 的「接线说明」）。没接之前，端到端的
     「偏好 > 头」优先级还建立不起来，用例先跳过并说明。
     """
     import app.api.deps as deps
@@ -563,15 +563,15 @@ def _preference_wiring_present() -> bool:
 
 @pytest.mark.skipif(
     not _preference_wiring_present(),
-    reason="服务端偏好还没接到 api/deps.py（见 docs/features/server-i18n.md 的接线说明）",
+    reason="服务端偏好还没接到 api/deps.py（见 docs/features/operations/server-i18n.md 的接线说明）",
 )
 def test_server_preference_wins_over_accept_language(client, i18n_enabled):
     """服务端偏好里的语言优先于 Accept-Language 头。
 
     故意用一个非法的偏好键名，触发一条**模板**中文文案（偏好键名非法：…）。
     """
-    from app.services.api_keys import ApiKeyService
-    from app.services.preferences import PreferenceService
+    from app.services.identity.api_keys import ApiKeyService
+    from app.services.identity.preferences import PreferenceService
 
     with SessionLocal() as db:
         record, raw = ApiKeyService(db).create(name="i18n-e2e", role="viewer")

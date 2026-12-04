@@ -6,8 +6,8 @@ from datetime import timedelta
 
 from app.db.session import SessionLocal
 from app.models.entities import Run, ToolApproval, ToolInvocation, now_utc
-from app.services import agent_runtime as agent_runtime_module
-from app.services.approvals import expire_overdue
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.governance.approvals import expire_overdue
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 ECHO_SCHEMA = {

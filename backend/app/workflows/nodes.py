@@ -27,7 +27,7 @@ from app.core.errors import AppError
 from app.core.request_context import run_id_var
 from app.core.tenancy import set_tenant
 from app.models.entities import Agent, Conversation, Run, WorkflowExecution, now_utc
-from app.services.executor_client import ExecutorClient
+from app.services.execution.executor_client import ExecutorClient
 from app.workflows import dsl
 
 logger = logging.getLogger(__name__)
@@ -226,7 +226,7 @@ class NodeExecutor:
         self._db.flush()
 
     async def _run_agent(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
-        from app.services.agent_runtime import AgentRuntime
+        from app.services.agents.agent_runtime import AgentRuntime
 
         agent = self._resolve_agent(node.get("agent"))
         prompt = dsl.resolve(node.get("prompt"), scope)

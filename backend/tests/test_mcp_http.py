@@ -29,9 +29,9 @@ import pytest
 from app.core.config import McpServerConfig, settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition
-from app.services.mcp_client import McpError, McpHttpClient
-from app.services.mcp_pool import McpPool
-from app.services.mcp_servers import list_mcp_servers, resolve_mcp_server
+from app.services.integrations.mcp_client import McpError, McpHttpClient
+from app.services.integrations.mcp_pool import McpPool
+from app.services.integrations.mcp_servers import list_mcp_servers, resolve_mcp_server
 from app.services.tooling.tool_executor import execute_tool
 
 MCP_TOOL_SCHEMA = {

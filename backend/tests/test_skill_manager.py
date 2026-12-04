@@ -12,9 +12,9 @@ from app.core.errors import AppError
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
-from app.services import skill_source
-from app.services.builtin_skills import ensure_builtin_capabilities
-from app.services.policy import PolicyEngine
+from app.services.skills_catalog import skill_source
+from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
+from app.services.governance.policy import PolicyEngine
 from app.services.tooling import skill_tools
 
 SKILL_MD = """---
@@ -320,7 +320,7 @@ def test_unknown_tool_name_is_rejected(client, db_session):
 
 
 def test_skill_manager_builtin_is_discoverable():
-    from app.services.builtin_skills import discover_builtin_skills
+    from app.services.skills_catalog.builtin_skills import discover_builtin_skills
 
     names = {item.name for item in discover_builtin_skills()}
     assert "skill-manager" in names

@@ -18,7 +18,7 @@ SQLite 的写锁会被反复抢（`services/model_providers/gateway.py` 里
 
 **租户隔离。** 任务表是 `TenantScoped`：A 租户的任务 B 租户读不到。
 但**已装模型目录是机器级的**——Ollama 跑在这台机器上，模型是全租户共享的，
-所以「看目录 / 删模型」只给平台超管（见 `api/model_download_routes.py`）。
+所以「看目录 / 删模型」只给平台超管（见 `api/v1/integrations/model_download_routes.py`）。
 
 **谁在跑。** 进程内轮询（和索引 worker 一个模式）：单实例够用，多实例会
 重复处理——这一点在文档里明说，不假装支持。
@@ -203,7 +203,7 @@ def _write_progress(db: Session, job_id: str, percent: int) -> None:
     **用 worker 自己的会话，不另开连接。** 这里的「调用方」是后台 worker
     本身——HTTP 请求早已返回并提交，不存在一个正攥着写事务的调用方。
     每次写完立刻 commit，**不留未提交事务**：SQLite 的写锁只有一把，
-    拖着事务不放会挡住别的写者（同一个道理见 `services/quota.py`
+    拖着事务不放会挡住别的写者（同一个道理见 `services/usage_reporting/quota.py`
     的「事务边界」）。
     """
     db.execute(

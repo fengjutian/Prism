@@ -53,7 +53,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.password_auth import PasswordAuthService
+from app.services.identity.password_auth import PasswordAuthService
 
 # 会话 cookie 的名字
 SESSION_COOKIE_NAME = "session"

@@ -1,6 +1,6 @@
 """上下文窗口管理（纯函数）单元测试。"""
 
-from app.services.context import ChatMessage, build_messages
+from app.services.conversations.context import ChatMessage, build_messages
 
 
 def _history(count: int, size: int = 10) -> list[ChatMessage]:

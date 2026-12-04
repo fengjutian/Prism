@@ -55,7 +55,7 @@ from app.services.model_providers.registry import (
     ProviderSpec,
     get_registry,
 )
-from app.services.quota import QuotaScope, estimate_tokens, release, reserve, settle
+from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, release, reserve, settle
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +148,7 @@ class Gateway(ModelProvider):
     """模型调用的唯一入口。
 
     它本身就是一个 `ModelProvider`，所以任何接受 provider 的地方
-    （包括 `services/summarizer.py`）都能直接换成网关，不改调用签名。
+    （包括 `services/conversations/summarizer.py`）都能直接换成网关，不改调用签名。
     """
 
     def __init__(
@@ -173,7 +173,7 @@ class Gateway(ModelProvider):
         # 兼容路径的 provider 由外部注入：既有测试替换
         # `agent_runtime.get_model_provider`，这个钩子必须还在。
         self._default_provider_factory = default_provider_factory
-        # 配额读写用的会话。**与调用方共用**（见 services/quota.py 的「事务边界」）：
+        # 配额读写用的会话。**与调用方共用**（见 services/usage_reporting/quota.py 的「事务边界」）：
         # 另开连接会跟调用方抢 SQLite 的写锁。
         self._db = db
         # HTTP 传输层注入点：测试用 MockTransport 拦截，不真正联网。

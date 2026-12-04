@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from app.core.tenancy import DEFAULT_TENANT
 from app.db.session import SessionLocal
 from app.models.entities import ImpersonationGrant
-from app.services.api_keys import ApiKeyService
+from app.services.identity.api_keys import ApiKeyService
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 

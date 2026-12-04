@@ -27,7 +27,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    command: ["python", "-m", "app.services.egress_proxy"]
+    command: ["python", "-m", "app.services.execution.egress_proxy"]
     env_file:
       - path: ./backend/.env
         required: false

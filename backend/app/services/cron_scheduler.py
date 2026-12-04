@@ -22,7 +22,7 @@ from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Conversation, CronJob, now_utc
-from app.services.agent_runtime import AgentRuntime
+from app.services.agents.agent_runtime import AgentRuntime
 from app.services.cron import CronError, next_run, parse_schedule
 
 logger = logging.getLogger(__name__)

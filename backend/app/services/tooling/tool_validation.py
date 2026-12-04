@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ApprovalFlow
 from app.services.artifacts.service import MAX_INPUTS, safe_input_target
-from app.services.executor_policy import validate_network
-from app.services.mcp_servers import resolve_mcp_server
-from app.services.plugins import find_plugin
+from app.services.execution.executor_policy import validate_network
+from app.services.integrations.mcp_servers import resolve_mcp_server
+from app.services.integrations.plugins import find_plugin
 
 _EXECUTOR_RUNTIMES = frozenset({"shell", "python"})
 _IMAGE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,199}$")

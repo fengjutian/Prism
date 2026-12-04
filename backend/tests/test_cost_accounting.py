@@ -19,10 +19,10 @@ from openpyxl import load_workbook
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services import agent_runtime as agent_runtime_module
-from app.services.api_keys import ApiKeyService
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.identity.api_keys import ApiKeyService
 from app.services.model_providers.model_gateway import ModelReply
-from app.services.pricing import parse_price_table
+from app.services.usage_reporting.pricing import parse_price_table
 
 PRICES = json.dumps(
     {"gpt-4o-mini": {"input": 2.0, "output": 8.0}},

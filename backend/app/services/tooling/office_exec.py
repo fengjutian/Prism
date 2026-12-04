@@ -12,7 +12,7 @@
 - `python-docx` / `openpyxl` / `python-pptx`：读写 Word、Excel、PowerPoint；
 - LibreOffice（`soffice`）+ Poppler（`pdftoppm`）：页面预览；
 - 预览脚本 `/opt/oaos/office-documents/render.py`（移植自 Octop，见
-  `docs/features/office-documents-skill.md`）。
+  `docs/features/tools/office-documents-skill.md`）。
 
 技能正文（`backend/app/builtin_skills/office-documents/SKILL.md`）引用的就是这个路径。
 """

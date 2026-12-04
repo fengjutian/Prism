@@ -72,12 +72,12 @@ npm run dev
 默认 Mock Provider，不需要模型密钥。配置 backend/.env 的 MODEL_PROVIDER、MODEL_BASE_URL、MODEL_API_KEY 可切换到 OpenAI-compatible API；
 MODEL_NAME 是创建 Agent 时未显式指定模型所使用的默认模型——平台超管也可以在
 「组织 → 模型目录」页直接设置它（优先级高于 MODEL_NAME，见
-[docs/features/model-discovery.md](docs/features/model-discovery.md)）。
+[docs/features/models/model-discovery.md](docs/features/models/model-discovery.md)）。
 
 **多上游**（AI 网关）：配置 `MODEL_PROVIDERS`（上游清单）与 `MODEL_ROUTES`（路由规则）后，
 `Agent.model` 里的逻辑模型 id 会按规则落到具体上游；上游挂了会自动重试、走 fallback、熔断，
 并按 key / 租户预留 token 额度。**不配这两项时行为与单上游完全一致**。详见
-[docs/features/ai-gateway.md](docs/features/ai-gateway.md)。
+[docs/features/models/ai-gateway.md](docs/features/models/ai-gateway.md)。
 
 ## 认证与权限
 
@@ -284,7 +284,7 @@ curl -X POST -H "Authorization: Bearer $API_KEY" \
 - 插件发现是**每次现扫目录**，改了插件文件下一次调用就生效；
   但已注册的工具不会自动更新，改了清单要重新注册。
 
-完整说明见 [docs/features/plugin-protocol.md](docs/features/plugin-protocol.md)。
+完整说明见 [docs/features/tools/plugin-protocol.md](docs/features/tools/plugin-protocol.md)。
 
 ## 运行记录与事件流
 
@@ -697,7 +697,7 @@ http.server
 有活动 span 时，JSON 日志里会自动带上 `trace_id` / `span_id`，可以直接从日志跳到链路：
 
 ```json
-{"level":"INFO","logger":"app.services.agent_runtime","message":"agent run started",
+{"level":"INFO","logger":"app.services.agents.agent_runtime","message":"agent run started",
  "request_id":"req_...","run_id":"run_...","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736"}
 ```
 
@@ -745,7 +745,7 @@ curl -H "Authorization: Bearer $API_KEY" localhost:8000/api/v1/audit-logs/verify
 写入 `audit_anchors`，并可选追加到文件（`AUDIT_ANCHOR_BACKEND=file`）或外部
 透明日志（`http`）。校验端点会额外检查「当前最大 seq 是否小于已锚定 seq」，
 从而发现锚点之后的尾部删除。要真正不可变，仍需把文件指到 WORM/对象锁介质。
-见 [docs/features/audit-anchoring.md](docs/features/audit-anchoring.md)。
+见 [docs/features/governance/audit-anchoring.md](docs/features/governance/audit-anchoring.md)。
 
 ## 计费与成本（V0.4）
 
@@ -765,7 +765,7 @@ MODEL_PRICE_CURRENCY=USD
   该标记不能通过 API 授予（首个 bootstrap admin 自动获得，其余需运维改库）。
 - XLSX 导出同步包含 `输入 token` / `输出 token` / `金额` / `计费覆盖率` 四列。
 
-完整口径与边界见 [docs/features/cost-accounting.md](docs/features/cost-accounting.md)。
+完整口径与边界见 [docs/features/operations/cost-accounting.md](docs/features/operations/cost-accounting.md)。
 
 ## Agent 发布、灰度与 Secret（V0.4）
 
@@ -799,7 +799,7 @@ curl -X PATCH .../agents/$ID -d '{"secret_names":["GITHUB_TOKEN"]}'
 **落库的是模板**（invocation / 审批 / 审计都不会出现明文）。
 未配置 `SECRETS_KEY` 时写入返回 503，不会降级成明文存储。
 
-详见 [agent-releases.md](docs/features/agent-releases.md) 与 [secrets.md](docs/features/secrets.md)。
+详见 [agent-releases.md](docs/features/agents/agent-releases.md) 与 [secrets.md](docs/features/governance/secrets.md)。
 
 ## Python SDK 与 CLI（V0.4）
 
@@ -825,7 +825,7 @@ client.list_agents()
 ```
 
 错误映射成 `ApiError(status, message, code, request_id, details)`；
-传输层可注入，测试不需要网络。详见 [docs/features/sdk-cli.md](docs/features/sdk-cli.md)。
+传输层可注入，测试不需要网络。详见 [docs/features/integrations/sdk-cli.md](docs/features/integrations/sdk-cli.md)。
 
 ## 多 Agent 协作（团队，V0.4）
 
@@ -847,7 +847,7 @@ curl -X POST .../teams/<team_id>/runs -d '{"message":"写一篇关于灰度发�
 - 前端「团队」页可建团队、发起协作并看协调者回复。
 
 前提：`spawn_subagent` 工具要注册并给协调者放行（平台是 deny-by-default）。
-详见 [docs/features/team-collaboration.md](docs/features/team-collaboration.md)。
+详见 [docs/features/agents/team-collaboration.md](docs/features/agents/team-collaboration.md)。
 
 ## 持久化工作流（V0.4）
 
@@ -869,7 +869,7 @@ curl .../workflows/<execution_id>
   （`backend_unavailable`），调用方可查。
 
 完整设计、边界与"未在真实 Temporal 上验证"的说明见
-[docs/features/durable-workflows.md](docs/features/durable-workflows.md)。
+[docs/features/workflows/durable-workflows.md](docs/features/workflows/durable-workflows.md)。
 
 ## 数据库与限流后端
 
@@ -1010,7 +1010,7 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 | `EXECUTOR_ENABLED` | `false` | 总开关；关闭时执行器工具返回 `executor_not_available` |
 | `EXECUTOR_COMMAND` | `agent-executor` | 可执行文件，允许带参数（POSIX 引号规则） |
 | `EXECUTOR_IMAGE` | `python:3.12-slim` | 默认镜像 |
-| `EXECUTOR_OFFICE_IMAGE` | 空 | 内置 Office 能力镜像（Word/Excel/PPT 生成与页面预览）。**留空 = 不开启**：配了才注册内置 `office.exec` 工具与 `office-documents` 技能，见 [features/office-documents-skill.md](features/office-documents-skill.md) |
+| `EXECUTOR_OFFICE_IMAGE` | 空 | 内置 Office 能力镜像（Word/Excel/PPT 生成与页面预览）。**留空 = 不开启**：配了才注册内置 `office.exec` 工具与 `office-documents` 技能，见 [features/tools/office-documents-skill.md](features/tools/office-documents-skill.md) |
 | `EXECUTOR_USER` | 后端进程 uid:gid | 容器内用户；Windows 为 0:0 |
 | `EXECUTOR_TIMEOUT_SECONDS` | `30` | 硬超时；工具自身 timeout 只能更小 |
 | `EXECUTOR_MEMORY_MB` / `EXECUTOR_CPUS` | `512` / `1.0` | 资源上限 |
@@ -1029,13 +1029,13 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 | `AGENT_EXECUTOR_FC_BIN` | `firecracker` | Firecracker 二进制（可带参数） |
 
 > Firecracker 的完整部署步骤见
-> [docs/features/executor-firecracker.md](docs/features/executor-firecracker.md)。
+> [docs/features/execution/executor-firecracker.md](docs/features/execution/executor-firecracker.md)。
 
 ### 已知边界
 
 - 容器后端 `docker` / `gvisor` 已接入；microVM 后端 `firecracker` 已实现，
   但需要 Linux + `/dev/kvm` + 内核镜像 + initramfs，见
-  [docs/features/executor-firecracker.md](docs/features/executor-firecracker.md)。
+  [docs/features/execution/executor-firecracker.md](docs/features/execution/executor-firecracker.md)。
 - 镜像预热/快照、Firecracker 的网络白名单与持久盘都还没有；输入文件挂载、
   网络白名单（容器后端）与执行中流式日志已落地。
 - 单机同步调用：没有队列与跨进程调度；后端进程崩溃时容器可能残留，
@@ -1060,8 +1060,8 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 多租户隔离（数据层强制过滤，跨租户 404）
 - 组织与成员（租户生命周期、成员关系覆盖 IdP 角色）
 - 审计哈希链（只追加 + 篡改可检出 + **外部锚定**：文件 / HTTP 后端，能检出尾部删除）
-- 资源级授权 ABAC（owner / labels + 规则，按资源类型显式开启；见 docs/features/abac.md）
-- 按工具调用次数配额（key / agent / tenant / global × 工具 × 窗口；见 docs/features/tool-call-quota.md）
+- 资源级授权 ABAC（owner / labels + 规则，按资源类型显式开启；见 docs/features/governance/abac.md）
+- 按工具调用次数配额（key / agent / tenant / global × 工具 × 窗口；见 docs/features/governance/tool-call-quota.md）
 - 上下文摘要、长期记忆、子代理（派生运行）
 - OpenTelemetry 链路 / 指标 / 日志关联（默认关闭，可接 OTLP）
 - Run / RunEvent 持久化与事件流查询
@@ -1086,13 +1086,13 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
   运行与审计、组织与成员、用量与产物、凭据、团队、编排与代码仓库
 - Agent Studio（单 Agent 工作台：配置、未保存差异、真实运行预览、运行事件、只读组成图、
   按 Agent 过滤并嵌入的工作流画布与灰度发布同页；
-  见 [docs/features/agent-studio.md](docs/features/agent-studio.md)）
+  见 [docs/features/agents/agent-studio.md](docs/features/agents/agent-studio.md)）
 - 语义缓存（按 Agent 开启，只缓存确定性问答；配置指纹 + TTL + 命中统计；
-  见 [docs/features/semantic-cache.md](docs/features/semantic-cache.md)）
+  见 [docs/features/models/semantic-cache.md](docs/features/models/semantic-cache.md)）
 - Prompt 防火墙（租户级 input/output 策略：block / redact / log；输出流式先缓冲；
-  事件只存哈希；见 [docs/features/guardrails.md](docs/features/guardrails.md)）
+  事件只存哈希；见 [docs/features/governance/guardrails.md](docs/features/governance/guardrails.md)）
 - 通用流程节点（HTTP / 人工表单 / 延时 / 子流程，共用同一套 checkpoint 与挂起续跑；
-  HTTP 默认拒绝私网且不跟随跳转；见 [docs/features/workflow-general-nodes.md](docs/features/workflow-general-nodes.md)）
+  HTTP 默认拒绝私网且不跟随跳转；见 [docs/features/workflows/workflow-general-nodes.md](docs/features/workflows/workflow-general-nodes.md)）
 
 ## 重要边界
 
@@ -1111,4 +1111,4 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - 生产环境仍需补充：组织级鉴权细化、成本控制、任务恢复与更强的执行隔离。
 - **已立项、尚未实现**：专家市场发布、通用流程引擎（HTTP/form/delay/subflow）、
   跨租户 impersonation、语义缓存、Prompt 防火墙。目标、设计与验收见
-  [docs/features/planned-backlog.md](docs/features/planned-backlog.md)。
+  [docs/features/planning/planned-backlog.md](docs/features/planning/planned-backlog.md)。

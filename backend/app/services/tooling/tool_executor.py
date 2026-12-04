@@ -32,12 +32,12 @@ from app.services.artifacts.service import (
     collect_from_workspace,
     resolve_input_mounts,
 )
-from app.services.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
-from app.services.executor_policy import validate_image
-from app.services.mcp_client import McpError
-from app.services.mcp_pool import get_mcp_pool
-from app.services.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
-from app.services.plugins import find_plugin, run_plugin
+from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
+from app.services.execution.executor_policy import validate_image
+from app.services.integrations.mcp_client import McpError
+from app.services.integrations.mcp_pool import get_mcp_pool
+from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
+from app.services.integrations.plugins import find_plugin, run_plugin
 from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL

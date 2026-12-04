@@ -23,7 +23,7 @@ const WorkflowCanvas=lazy(()=>import("./WorkflowCanvas"));
  * 后端 `dsl.load()` 会展开成边表再执行。切换页签不会丢改动——
  * 画布保存后 JSON 编辑器里就是同一份定义。
  *
- * 拖拽画布的取舍见 docs/features/workflow-dsl.md §7。
+ * 拖拽画布的取舍见 docs/features/workflows/workflow-dsl.md §7。
  */
 function sampleSpec(agentName:string):string{
   return JSON.stringify({

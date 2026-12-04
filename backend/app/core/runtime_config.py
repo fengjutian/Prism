@@ -13,7 +13,7 @@
 ## 为什么不是「把 os.environ 变成可写的」
 
 仓库里那十来处 `os.environ` / `os.getenv` 是**子进程隔离的安全边界**
-（`services/plugins.py`、`services/mcp_client.py` 让插件与 MCP 子进程拿不到宿主的
+（`services/integrations/plugins.py`、`services/integrations/mcp_client.py` 让插件与 MCP 子进程拿不到宿主的
 数据库连接串与模型密钥），不是配置读点。真正的配置读点是 pydantic 的 `Settings`。
 把隔离边界改成可写的，等于把宿主凭据交给第三方进程。
 
@@ -178,7 +178,7 @@ WHITELIST: dict[str, SettingSpec] = {
             value_type="float",
             label="定时任务轮询间隔（秒）",
             description="定时任务的轮询间隔。调度循环是进程级的，"
-            "边界说明见 docs/features/runtime-settings.md。",
+            "边界说明见 docs/features/operations/runtime-settings.md。",
             minimum=1.0,
             maximum=3_600.0,
         ),

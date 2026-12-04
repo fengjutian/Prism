@@ -56,7 +56,7 @@
 
 **边界**：Docker 容器共享宿主机内核，隔离强度取决于 Docker 与内核配置，不是
 microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（见
-[features/executor-firecracker.md](features/executor-firecracker.md)）。执行器进程被攻破时，
+[features/execution/executor-firecracker.md](features/execution/executor-firecracker.md)）。执行器进程被攻破时，
 攻击面是运行它的宿主机账号与 Docker 权限，因此不要让它与不可信负载共享宿主机。
 
 ### 输入文件挂载（V0.3）
@@ -67,7 +67,7 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
   别人的 id 在当前会话里查不到；找不到与「属于别的租户」措辞完全一致，
   不泄露该 id 是否存在。
 - **一律只读**（`:ro`）：容器里跑的是模型给的命令，可写就等于可改宿主机源文件。
-- **目标路径两侧各校验一次**：Python 侧（`services/artifacts.py` `safe_input_target`）
+- **目标路径两侧各校验一次**：Python 侧（`services/artifacts/service.py` `safe_input_target`）
   与 Rust 侧（`rust-executor/src/protocol.rs` `check_input_target`）规则一致——
   拒绝绝对路径、`..`、盘符与空片段；一边被绕过时另一边仍拦得住。
 - **拒绝目录与符号链接**：Rust 侧用 `symlink_metadata` 要求来源是普通文件。
@@ -89,9 +89,9 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
   也可以用 deny 规则显式禁掉（默认放行只发生在"没有任何规则命中"时）。
 
 ### 尚未实现
-（原先列的三项已落地：工具调用配额见 [features/tool-call-quota.md](features/tool-call-quota.md)，
-审计外部锚定见 [features/audit-anchoring.md](features/audit-anchoring.md)；
-执行器网络策略见 [features/executor-network.md](features/executor-network.md)。）
+（原先列的三项已落地：工具调用配额见 [features/governance/tool-call-quota.md](features/governance/tool-call-quota.md)，
+审计外部锚定见 [features/governance/audit-anchoring.md](features/governance/audit-anchoring.md)；
+执行器网络策略见 [features/execution/executor-network.md](features/execution/executor-network.md)。）
 
 ### 限流与配额（已实现）
 - 每密钥每分钟请求数（`RATE_LIMIT_PER_MINUTE`）与每 24 小时运行数（`DAILY_RUN_QUOTA`）。
@@ -130,7 +130,7 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
   避免规则本身变成执行面。
 - 拒绝会写 `abac.deny` 审计（规则名、动作、资源 id），但不记录资源内容。
 - `ABAC_ADMIN_BYPASS=true`（默认）让 admin 不受资源规则约束，避免自锁；
-  设为 false 后只有平台超管能兜底。细节见 [features/abac.md](features/abac.md)。
+  设为 false 后只有平台超管能兜底。细节见 [features/governance/abac.md](features/governance/abac.md)。
 
 ### 审计外部锚定（V0.4 已实现）
 
@@ -138,7 +138,7 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
   文件 / HTTP 透明日志；锚点表自身也是 `prev_anchor_hash` 链。
 - 校验时额外检查「当前最大 seq 是否小于已锚定 seq」，从而发现**尾部删除**。
 - 边界：本地文件仍可能被删；要真正不可变，把 `AUDIT_ANCHOR_PATH` 指到
-  WORM/append-only 介质，或用 `http` 后端。见 [features/audit-anchoring.md](features/audit-anchoring.md)。
+  WORM/append-only 介质，或用 `http` 后端。见 [features/governance/audit-anchoring.md](features/governance/audit-anchoring.md)。
 
 ### 多租户隔离（V0.2 已实现）
 - 所有业务表带 `tenant_id`；租户来自 API Key 的归属或 OIDC 的 tenant claim。
@@ -170,7 +170,7 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - **边界**：没有外部锚定时，删除尾部记录检测不到（剩余链仍自洽）；拥有数据库
   完整写权限的人也可以重算整条链。现在已提供**外部锚定**（`audit_anchors` +
   file/http 后端），删除已锚定的记录或回退链头会被 `anchors_valid=false` 检出；
-  锚点之后的未锚定尾部仍在保护范围外。见 [features/audit-anchoring.md](features/audit-anchoring.md)。
+  锚点之后的未锚定尾部仍在保护范围外。见 [features/governance/audit-anchoring.md](features/governance/audit-anchoring.md)。
 
 ### 流式与断线续传（V0.2）
 - 运行在独立任务中执行，客户端断开不会终止它（避免半途状态与"重连即重跑"）。
@@ -181,9 +181,9 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 
 ### 仍未实现
 （原列的跨租户管理员视图与计费已落地，见
-[features/admin-console.md](features/admin-console.md) 与
-[features/cost-accounting.md](features/cost-accounting.md)；
-人工审批见 [features/hitl.md](features/hitl.md)。）
+[features/governance/admin-console.md](features/governance/admin-console.md) 与
+[features/operations/cost-accounting.md](features/operations/cost-accounting.md)；
+人工审批见 [features/workflows/hitl.md](features/workflows/hitl.md)。）
 
 ### OIDC / JWT（V0.2 已实现）
 - 与 API Key 并存；凭据含两个点按 JWT 校验，否则按 API Key 查库。

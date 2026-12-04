@@ -13,8 +13,8 @@ import socket
 
 import pytest
 
-from app.services import egress_proxy
-from app.services.egress_proxy import (
+from app.services.execution import egress_proxy
+from app.services.execution.egress_proxy import (
     EgressProxy,
     ProxyConfig,
     evaluate_target,

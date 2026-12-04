@@ -17,7 +17,7 @@
 - **开关**：`settings.server_i18n_enabled` 默认关。关着时 `translate()` 原样返回，
   错误响应体与从前逐字节一致。
 
-详细说明见 `docs/features/server-i18n.md`。
+详细说明见 `docs/features/operations/server-i18n.md`。
 """
 
 from __future__ import annotations

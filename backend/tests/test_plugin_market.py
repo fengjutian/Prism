@@ -21,7 +21,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import ApiKey
-from app.services.api_keys import ApiKeyService
+from app.services.identity.api_keys import ApiKeyService
 
 MANIFEST = {
     "name": "market_demo",

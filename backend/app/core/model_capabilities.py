@@ -1,6 +1,6 @@
 """Capability flags and request mapping adapted from Octop 3935f843.
 
-Copyright (c) 2026 Octop. See docs/features/model-reasoning.md for the MIT license.
+Copyright (c) 2026 Octop. See docs/features/models/model-reasoning.md for the MIT license.
 """
 
 from collections.abc import Mapping
@@ -22,7 +22,7 @@ METADATA_FIELDS = frozenset({"version", "schema_version"})
 
 # 推理适配器。新增的都是 opt-in：默认 `adapter=None`，不配置就一个字段都不发。
 Adapter = Literal[
-    # 已有的三种（行为逐字节不变，见 docs/features/model-reasoning.md）
+    # 已有的三种（行为逐字节不变，见 docs/features/models/model-reasoning.md）
     "openai_reasoning_effort",
     "thinking",
     "openrouter",

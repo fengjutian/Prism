@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, ChannelLink, Conversation
-from app.services import slash as slash_service
-from app.services.agent_runtime import AgentRuntime
+from app.services.conversations import slash as slash_service
+from app.services.agents.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 
 logger = logging.getLogger(__name__)

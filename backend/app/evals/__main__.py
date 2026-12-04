@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     from app.db.session import SessionLocal
     from app.evals.runner import load_suite, run_suite
     from app.main import app
-    from app.services.api_keys import ApiKeyService
+    from app.services.identity.api_keys import ApiKeyService
 
     suites = [load_suite(path) for path in args.suite]
 

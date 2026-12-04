@@ -15,8 +15,8 @@ import io
 
 import pytest
 
-from app.services import doc_edit
-from app.services.doc_edit import (
+from app.services.artifacts import doc_edit
+from app.services.artifacts.doc_edit import (
     DocConversionError,
     get_doc_converter,
     markdown_to_document,

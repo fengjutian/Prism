@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Skill
-from app.services import agent_versions
+from app.services.agents import agent_versions
 
 
 def _versions(client, agent_id: str) -> list[dict]:

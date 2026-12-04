@@ -1,7 +1,7 @@
 """add gap-closing schema: versions, invitations, identities, runtime settings, catalogs
 
 一次落完「半成品缺口补齐」批次需要的全部表与列（见
-`docs/features/gap-closing-plan.md` §7.1）。
+`docs/features/planning/gap-closing-plan.md` §7.1）。
 
 **为什么只有一个迁移**：Alembic 的迁移链是**线性单链**，两个并行分支各写一个
 迁移必然分叉（`down_revision` 指向同一个 head）。所以这张表集中落一次，

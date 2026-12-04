@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from app.services import agent_runtime as agent_runtime_module
-from app.services.memory import format_memory_block, score, tokens
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.memory_store.memory import format_memory_block, score, tokens
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 
 
@@ -35,7 +35,7 @@ def _use(monkeypatch, provider) -> None:
 
 def _use_for_distill(monkeypatch, provider) -> None:
     """提炼走的是 memory_routes 里导入的 provider，需要单独打桩。"""
-    import app.api.memory_routes as memory_routes_module
+    import app.api.v1.knowledge.memory_routes as memory_routes_module
 
     monkeypatch.setattr(memory_routes_module, "get_model_provider", lambda: provider)
 

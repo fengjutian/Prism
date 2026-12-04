@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from app.core.config import settings
-from app.services.executor_client import ExecutorRun
+from app.services.execution.executor_client import ExecutorRun
 from app.workflows import nodes as workflow_nodes
 
 

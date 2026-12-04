@@ -1,6 +1,6 @@
 """word_count 插件：读一行 JSON，返回一行 JSON。
 
-插件协议（见 docs/features/plugin-protocol.md）：
+插件协议（见 docs/features/tools/plugin-protocol.md）：
 - stdin 收一行 ``{"arguments": {...}}``；
 - stdout 回一行 ``{"ok": true, "result": {...}}``；
 - 失败回 ``{"ok": false, "error": "..."}``。

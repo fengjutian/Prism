@@ -13,7 +13,7 @@ from __future__ import annotations
 import base64
 
 from app.core.config import settings
-from app.services import agent_runtime as agent_runtime_module
+from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
 
 KEY = base64.b64encode(b"k" * 32).decode()

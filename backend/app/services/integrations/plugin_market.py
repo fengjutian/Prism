@@ -1,0 +1,374 @@
+"""插件市场：运维投放的插件包目录，加上搜索、安装、卸载、上传。
+
+**信任模型是本模块唯一需要认真读的部分。**
+
+一条 ``plugin.json`` 里的 ``command`` 就是**一次任意进程启动**——把插件装进
+插件目录，等于把任意代码放到宿主上跑。所以这里把权限拆成两半：
+
+- **浏览市场**（搜索、详情）是只读的，任何有 ``read:tools`` 的人都能看。
+  市场里放什么、谁写的，不影响看的人能不能执行它。
+- **安装 / 卸载 / 上传**只给**平台超管**（``principal.platform_admin``），
+  不是给租户管理员。租户管理员有 ``write:tools``，但那是「注册工具」的
+  权限，不该顺带变成宿主级代码执行。
+
+这与 ``docs/features/tools/plugin-protocol.md`` §3.3 是同一条论证，只是把信任
+级别从「没有安装 API」抬到「安装 API 只给平台超管」——平台超管本来就是
+能改代码、能部署的人。
+
+市场本身是**目录**而不是数据库：市场的真相是「运维放了哪些插件包」，
+放在文件系统里最省心，也让「市场条目 == 插件目录里的一个子目录」这件事
+一眼可见。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import tempfile
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.services.artifacts.service import safe_relative_path
+from app.services.integrations.plugins import (
+    MANIFEST_FILENAME,
+    PLUGIN_NAME_PATTERN,
+    discover_plugins,
+    load_plugin_spec,
+    plugin_root,
+)
+
+logger = logging.getLogger(__name__)
+
+# 上传的市场包体积上限。插件包是代码 + 可能的静态资源，不该是几百兆。
+MAX_MARKET_PACKAGE_BYTES = 32 * 1024 * 1024
+# 单个包里最多多少个文件——防「解压炸弹」（几万个空文件）。
+MAX_MARKET_PACKAGE_FILES = 500
+# 市场条目里的 `market` 段是**元数据**，不是执行配置。
+MAX_MARKET_TEXT = 200
+
+
+@dataclass(frozen=True)
+class MarketPlugin:
+    """市场里的一个插件条目。"""
+
+    id: str
+    name: str
+    title: str
+    description: str
+    summary: str
+    version: str
+    author: str
+    category: str
+    tags: list[str]
+    icon: str
+    permissions: list[str]
+    read_only: bool
+    renderer: str
+    installed: bool
+    # 条目所在目录。**不进 to_dict**——那是给前端的，路径不该外泄。
+    directory: Path
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "title": self.title,
+            "description": self.description,
+            "summary": self.summary,
+            "version": self.version,
+            "author": self.author,
+            "category": self.category,
+            "tags": list(self.tags),
+            "icon": self.icon,
+            "permissions": list(self.permissions),
+            "read_only": self.read_only,
+            "renderer": self.renderer,
+            "installed": self.installed,
+        }
+
+
+def market_root() -> Path:
+    """市场根目录。配置为空时用仓库内置的 ``backend/market/plugins``。"""
+    configured = (settings.plugin_market_dir or "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    return Path(__file__).resolve().parents[3] / "market" / "plugins"
+
+
+def _clip(value: Any) -> str:
+    return str(value or "").strip()[:MAX_MARKET_TEXT]
+
+
+def _read_manifest_raw(directory: Path) -> dict[str, Any]:
+    """读清单里的原始 JSON（只要 ``market`` 那一段，执行配置另有校验）。"""
+    path = directory / MANIFEST_FILENAME
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _market_meta(directory: Path) -> dict[str, Any]:
+    meta = _read_manifest_raw(directory).get("market")
+    return meta if isinstance(meta, dict) else {}
+
+
+def _build_entry(directory: Path, spec, installed: set[str]) -> MarketPlugin:
+    meta = _market_meta(directory)
+    tags = meta.get("tags")
+    tag_list = [str(tag).strip() for tag in tags] if isinstance(tags, list) else []
+    return MarketPlugin(
+        id=directory.name,
+        name=spec.name,
+        title=_clip(meta.get("title")) or spec.name,
+        description=spec.description,
+        summary=_clip(meta.get("summary")),
+        version=spec.version,
+        author=_clip(meta.get("author")),
+        category=_clip(meta.get("category")),
+        tags=[tag for tag in tag_list if tag],
+        icon=_clip(meta.get("icon")),
+        permissions=list(spec.permissions),
+        read_only=spec.read_only,
+        renderer=spec.renderer,
+        installed=spec.name in installed,
+        directory=directory,
+    )
+
+
+def discover_market(*, query: str = "", category: str = "") -> list[MarketPlugin]:
+    """列出市场条目，可按关键词与分类过滤。
+
+    坏条目（清单非法、目录名与插件名不一致）直接跳过——市场里放错一个
+    不该让整个市场打不开。
+    """
+    root = market_root()
+    if not root.is_dir():
+        return []
+
+    installed = {spec.name for spec in discover_plugins()}
+    entries: list[MarketPlugin] = []
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        spec = load_plugin_spec(directory)
+        if spec is None:
+            continue
+        # 目录名必须与清单里的插件名一致：安装时目录名就是工具名，
+        # 两者不一致会让「市场里叫 A、装上叫 B」这种错位发生。
+        if directory.name != spec.name:
+            logger.warning(
+                "市场条目的目录名与清单里的插件名不一致，已跳过",
+                extra={"fields": {"directory": directory.name, "name": spec.name}},
+            )
+            continue
+        entries.append(_build_entry(directory, spec, installed))
+
+    if category:
+        entries = [entry for entry in entries if entry.category == category]
+    keyword = (query or "").strip().lower()
+    if keyword:
+        entries = [entry for entry in entries if _matches(entry, keyword)]
+    return entries
+
+
+def _matches(entry: MarketPlugin, keyword: str) -> bool:
+    haystack = " ".join(
+        [
+            entry.id,
+            entry.name,
+            entry.title,
+            entry.description,
+            entry.summary,
+            entry.author,
+            entry.category,
+            " ".join(entry.tags),
+        ]
+    ).lower()
+    return keyword in haystack
+
+
+def find_market_plugin(plugin_id: str) -> MarketPlugin | None:
+    """按 id 找一个市场条目。"""
+    for entry in discover_market():
+        if entry.id == plugin_id:
+            return entry
+    return None
+
+
+def _validate_plugin_id(plugin_id: str) -> str:
+    """条目 id 必须是合法的插件名——它同时是目录名，不能带路径分隔符。"""
+    if not PLUGIN_NAME_PATTERN.match(plugin_id):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件 id 不合法（{PLUGIN_NAME_PATTERN.pattern}）：{plugin_id!r}",
+        )
+    return plugin_id
+
+
+def _resolve_inside(root: Path, plugin_id: str) -> Path:
+    """算出 root 下的插件目录，并确认它没有跑出 root。"""
+    target = (root / plugin_id).resolve()
+    base = root.resolve()
+    if base != target.parent:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "插件 id 不合法")
+    return target
+
+
+def install_market_plugin(plugin_id: str) -> MarketPlugin:
+    """把市场条目复制进插件目录。
+
+    复制而不是软链：插件目录是**执行**目录，软链会让「条目被删了但工具
+    还注册着」这种状态变得无法察觉。
+    """
+    _validate_plugin_id(plugin_id)
+    entry = find_market_plugin(plugin_id)
+    if entry is None:
+        raise AppError(ErrorCode.NOT_FOUND, f"市场里没有插件 {plugin_id}", status_code=404)
+
+    root = plugin_root()
+    root.mkdir(parents=True, exist_ok=True)
+    target = _resolve_inside(root, plugin_id)
+    if target.exists():
+        raise AppError(
+            ErrorCode.CONFLICT, f"插件 {plugin_id} 已经装在插件目录里", status_code=409
+        )
+
+    shutil.copytree(entry.directory, target)
+    logger.info("已从市场安装插件", extra={"fields": {"plugin": plugin_id}})
+    return entry
+
+
+def uninstall_market_plugin(plugin_id: str) -> None:
+    """从插件目录移除一个已安装的插件。"""
+    _validate_plugin_id(plugin_id)
+    root = plugin_root()
+    target = _resolve_inside(root, plugin_id)
+    if not target.exists():
+        raise AppError(
+            ErrorCode.NOT_FOUND, f"插件 {plugin_id} 不在插件目录里", status_code=404
+        )
+    shutil.rmtree(target)
+    logger.info("已卸载插件", extra={"fields": {"plugin": plugin_id}})
+
+
+def publish_package(data: bytes, filename: str = "") -> MarketPlugin:
+    """把一个 zip 插件包放进市场目录。
+
+    只接受 zip，且逐个成员校验路径——``zipfile.extractall`` 的 zip-slip
+    漏洞会把 ``../../`` 写到市场目录外面去。
+    """
+    if not data:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "插件包为空", status_code=422)
+    if len(data) > MAX_MARKET_PACKAGE_BYTES:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件包超过体积上限（{MAX_MARKET_PACKAGE_BYTES // (1024 * 1024)} MB）",
+            status_code=413,
+        )
+
+    with tempfile.TemporaryDirectory(prefix="plugin-market-") as tmp:
+        staging = Path(tmp)
+        try:
+            with zipfile.ZipFile(_as_stream(data)) as archive:
+                _extract_members(archive, staging)
+        except zipfile.BadZipFile as exc:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "插件包不是合法的 zip 文件", status_code=422
+            ) from exc
+
+        entry_dir = _locate_entry(staging)
+        spec = load_plugin_spec(entry_dir)
+        if spec is None:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "插件包里没有合法的 plugin.json",
+                status_code=422,
+            )
+        plugin_id = _validate_plugin_id(spec.name)
+
+        root = market_root()
+        root.mkdir(parents=True, exist_ok=True)
+        target = _resolve_inside(root, plugin_id)
+        if target.exists():
+            raise AppError(
+                ErrorCode.CONFLICT, f"市场里已经有插件 {plugin_id}", status_code=409
+            )
+        shutil.copytree(entry_dir, target)
+
+    logger.info(
+        "已发布市场插件包",
+        extra={"fields": {"plugin": plugin_id, "filename": filename}},
+    )
+    entry = find_market_plugin(plugin_id)
+    if entry is None:  # pragma: no cover - 刚发布却找不到，说明有并发删除
+        raise AppError(ErrorCode.NOT_FOUND, f"市场里没有插件 {plugin_id}", status_code=404)
+    return entry
+
+
+def _as_stream(data: bytes):
+    import io
+
+    return io.BytesIO(data)
+
+
+def _extract_members(archive: zipfile.ZipFile, destination: Path) -> None:
+    """把 zip 成员解到 destination，逐个校验路径与体积。"""
+    members = archive.infolist()
+    if len(members) > MAX_MARKET_PACKAGE_FILES:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件包里的文件数超过上限（{MAX_MARKET_PACKAGE_FILES}）",
+            status_code=413,
+        )
+
+    total = 0
+    for member in members:
+        if member.is_dir():
+            continue
+        relative = safe_relative_path(member.filename)
+        if relative is None:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件包里包含非法路径：{member.filename}",
+                status_code=422,
+            )
+        # 符号链接在 zip 里是「内容是路径的普通文件」，解出来就是个链接，
+        # 指向市场目录之外——直接拒绝。
+        if member.create_system == 3 and (member.external_attr >> 16) & 0o170000 == 0o120000:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件包里不允许符号链接：{member.filename}",
+                status_code=422,
+            )
+        total += member.file_size
+        if total > MAX_MARKET_PACKAGE_BYTES:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件包解压后超过体积上限（{MAX_MARKET_PACKAGE_BYTES // (1024 * 1024)} MB）",
+                status_code=413,
+            )
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with archive.open(member) as source, target.open("wb") as sink:
+            shutil.copyfileobj(source, sink)
+
+
+def _locate_entry(staging: Path) -> Path:
+    """找到包里装着 plugin.json 的那一层目录。"""
+    if (staging / MANIFEST_FILENAME).is_file():
+        return staging
+    for directory in sorted(staging.iterdir()):
+        if directory.is_dir() and (directory / MANIFEST_FILENAME).is_file():
+            return directory
+    raise AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "插件包里没有 plugin.json（包根目录或它的一层子目录里应当有）",
+        status_code=422,
+    )

@@ -1,6 +1,6 @@
 """大 payload 旁路：结果剥离、artifact.read 取回、租户隔离。
 
-见 docs/features/tool-result-offload.md。
+见 docs/features/tools/tool-result-offload.md。
 """
 
 import json
@@ -49,7 +49,7 @@ def _last_tool_message(messages):
 
 def _run_with_big_result(client, agent, monkeypatch):
     """跑一次会产出大结果的运行，返回 (provider 请求记录, invocation_id)。"""
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     _allow_echo(client, agent)
@@ -135,7 +135,7 @@ def test_envelope_is_small_and_serializable():
 
 
 def test_tool_result_message_keeps_small_results_untouched():
-    from app.services.agent_runtime import AgentRuntime
+    from app.services.agents.agent_runtime import AgentRuntime
     from app.services.model_providers.model_gateway import ToolCall
     from app.services.tooling.tool_gateway import ToolCallOutcome
 
@@ -156,7 +156,7 @@ def test_tool_result_message_keeps_small_results_untouched():
 
 
 def test_tool_result_message_replaces_large_results_with_envelope():
-    from app.services.agent_runtime import AgentRuntime
+    from app.services.agents.agent_runtime import AgentRuntime
     from app.services.model_providers.model_gateway import ToolCall
     from app.services.tooling.tool_gateway import ToolCallOutcome
 
@@ -219,7 +219,7 @@ def test_offloaded_result_is_still_stored_and_marked(client, agent, monkeypatch)
 
 def test_model_can_read_the_offloaded_result_back(client, agent, monkeypatch):
     """模型拿到信封后能用 artifact.read 把细节读回来。"""
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     _allow_echo(client, agent)
@@ -328,7 +328,7 @@ def test_artifact_read_audit_has_no_result_content(client, agent, monkeypatch):
 
 def test_offload_does_not_change_small_results(client, agent, monkeypatch):
     """小结果照旧原样回灌——既有行为不能被旁路改掉。"""
-    from app.services import agent_runtime as agent_runtime_module
+    from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     _allow_echo(client, agent)

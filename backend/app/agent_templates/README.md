@@ -50,4 +50,4 @@ slug 是否在中英文之间保持配对、分类目录与 `divisions.json` 是
 
 模板本身不产生执行能力：用户要在「Agent 管理 → 从模板创建」里挑一个，
 平台才会用它创建一个**真正的 Agent**（`agents` 表的一行），之后它跟手建的 Agent 完全一样。
-详见 [docs/features/agent-templates.md](../../../docs/features/agent-templates.md)。
+详见 [docs/features/agents/agent-templates.md](../../../docs/features/agents/agent-templates.md)。

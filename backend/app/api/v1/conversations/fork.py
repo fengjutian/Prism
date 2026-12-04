@@ -13,7 +13,7 @@ from app.db.session import get_db
 from app.models.entities import Conversation
 from app.schemas.dto import ConversationForkRequest, ConversationForkResult
 from app.services.audit.service import AuditService
-from app.services.conversation_fork import fork_conversation
+from app.services.conversations.conversation_fork import fork_conversation
 
 router = APIRouter()
 

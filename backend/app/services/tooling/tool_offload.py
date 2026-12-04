@@ -8,7 +8,7 @@
 （状态 + 摘要 + 引用）分开。模型看到的是一个信封，不含数据本体；完整结果本来
 就在 `ToolInvocation.result` 里，没有丢——模型可以用 `artifact.read` 按需取回。
 
-设计稿见 `docs/features/tool-result-offload.md`。
+设计稿见 `docs/features/tools/tool-result-offload.md`。
 """
 
 from __future__ import annotations

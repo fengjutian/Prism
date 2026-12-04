@@ -1,7 +1,7 @@
 """持久化工作流（V0.4）：进程内后端、幂等续跑、失败语义。
 
 Temporal 后端需要真实服务，这里只验证「没配置/没装依赖时给出可读错误」；
-真实 Temporal 路径见 docs/features/durable-workflows.md 的未验证说明。
+真实 Temporal 路径见 docs/features/workflows/durable-workflows.md 的未验证说明。
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Run, WorkflowExecution
-from app.services import agent_runtime as agent_runtime_module
+from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone
 
 

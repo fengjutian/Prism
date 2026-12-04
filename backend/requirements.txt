@@ -41,10 +41,10 @@ pillow==13.0.0
 # （HF 的 Rust 实现，纯 wheel、无需编译）。清单单独放在 requirements-onnx.txt，
 # 按需安装：pip install -r backend/requirements-onnx.txt
 # 启用：KNOWLEDGE_EMBEDDING_BACKEND=onnx（默认仍是 local-hash，行为不变）。
-# 详见 docs/features/onnx-embedding-backend.md。
+# 详见 docs/features/models/onnx-embedding-backend.md。
 
 # ---- 本地独立包：IM 渠道网关 ----
-# 源码在 gateway/，契约与边界见 docs/features/im-gateway-package.md。
+# 源码在 gateway/，契约与边界见 docs/features/integrations/im-gateway-package.md。
 # 注意：pip 的 -e 路径按**当前工作目录**解析，不是按本文件所在目录。
 # 所以要在 backend/ 下执行 `pip install -r requirements.txt`（CI 与
 # scripts/dev.py 都是这么做的）；镜像里 WORKDIR /app，gateway 复制到

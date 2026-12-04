@@ -17,13 +17,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from app.api.model_download_routes import router as model_download_router
+from app.api.v1.integrations.model_download_routes import router as model_download_router
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import ModelDownloadJob
-from app.services.api_keys import ApiKeyService
+from app.services.identity.api_keys import ApiKeyService
 from app.services.model_providers import download_jobs, ollama_manager
 from app.services.model_providers.download_jobs import (
     JOB_FAILED,

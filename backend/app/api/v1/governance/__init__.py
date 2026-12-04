@@ -1,7 +1,6 @@
 """治理域：策略规则 + 审计。
 
-后续可并入同名平级模块（`api/policy` 相关的 `governance_routes.py`、`abac_routes.py`、
-`approval_routes.py`、`approval_flow_routes.py`）——那时这个包才名副其实。
+同包的 ABAC、审批和策略管理路由由 `app.api.router` 单独注册，以保留全局注册顺序。
 """
 
 from __future__ import annotations

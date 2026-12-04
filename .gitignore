@@ -22,6 +22,7 @@ pytest-*.xml
 
 # 隔离执行器产物（默认 ARTIFACT_DIR）
 artifacts/
+!/backend/app/services/artifacts/
 e2e-artifacts/
 
 # SQLite WAL 边车文件

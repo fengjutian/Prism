@@ -279,7 +279,7 @@ def test_unavailable_router_returns_501():
 
     import pytest
 
-    from app.api.knowledge_upload import upload_document_file_unavailable
+    from app.api.v1.knowledge.knowledge_upload import upload_document_file_unavailable
     from app.core.errors import AppError
 
     with pytest.raises(AppError) as excinfo:

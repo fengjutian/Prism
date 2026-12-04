@@ -15,7 +15,7 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Membership, User
-from app.services import ldap_auth, oauth_login
+from app.services.identity import ldap_auth, oauth_login
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 

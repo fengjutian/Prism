@@ -1,0 +1,273 @@
+"""长期记忆：增删查与按需提炼。"""
+
+from __future__ import annotations
+
+import logging
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import Response
+from pydantic import ValidationError
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_principal, principal_actor, require_permission
+from app.api.helpers import get_or_404
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, WRITE_AGENTS, Principal
+from app.db.session import get_db
+from app.models.entities import Agent, Conversation, Memory, Message
+from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
+from app.services.audit.service import AuditService
+from app.services.memory_store.memory import distill_conversation
+from app.services.memory_store.memory_portability import (
+    MemoryArchive,
+    MemoryImportResult,
+    export_memories,
+    import_memories,
+)
+from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.model_gateway import get_model_provider
+from app.services.usage_reporting.quota import QuotaScope
+
+DEFAULT_PAGE_SIZE = 50
+MAX_PAGE_SIZE = 200
+
+_ERRORS = {
+    401: {"model": ErrorEnvelope, "description": "未认证"},
+    403: {"model": ErrorEnvelope, "description": "无权限"},
+    404: {"model": ErrorEnvelope, "description": "资源不存在"},
+    502: {"model": ErrorEnvelope, "description": "模型调用失败"},
+}
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1", tags=["memory"], dependencies=[Depends(get_principal)])
+
+
+def _archive_size_error() -> AppError:
+    return AppError(ErrorCode.VALIDATION_ERROR, "记忆迁移文件超过大小上限", status_code=413)
+
+
+@router.get("/agents/{agent_id}/memories/export", responses=_ERRORS)
+def export_agent_memories(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    archive = export_memories(db, agent.id)
+    data = archive.model_dump_json().encode("utf-8")
+    if len(data) > settings.backup_max_bytes:
+        raise _archive_size_error()
+    AuditService(db).record(
+        action="memory.export",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent.id}",
+        decision="allow",
+        reason="导出 Agent 记忆",
+        detail={"count": len(archive.memories)},
+    )
+    db.commit()
+    return Response(
+        data,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="agent-memories.json"'},
+    )
+
+
+@router.post("/agents/{agent_id}/memories/import", response_model=MemoryImportResult, responses=_ERRORS)
+async def import_agent_memories(
+    agent_id: str,
+    request: Request,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > settings.backup_max_bytes:
+            raise _archive_size_error()
+        data.extend(chunk)
+    try:
+        archive = MemoryArchive.model_validate_json(data)
+    except ValidationError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "不支持的记忆迁移文件或版本", status_code=422) from exc
+
+    result = import_memories(db, agent.id, archive)
+    AuditService(db).record(
+        action="memory.import",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent.id}",
+        decision="allow",
+        reason="导入 Agent 记忆",
+        detail=result.model_dump(),
+    )
+    db.commit()
+    return result
+
+
+@router.post("/memories", response_model=MemoryRead, status_code=status.HTTP_201_CREATED, responses=_ERRORS)
+def create_memory(
+    payload: MemoryCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    if payload.agent_id is not None:
+        get_or_404(db, Agent, payload.agent_id, "Agent")
+
+    memory = Memory(
+        agent_id=payload.agent_id,
+        content=payload.content.strip(),
+        tags=payload.tags,
+        source_conversation_id=payload.source_conversation_id,
+    )
+    db.add(memory)
+    db.flush()
+    AuditService(db).record(
+        action="memory.create",
+        actor=principal_actor(principal),
+        resource=f"memory:{memory.id}",
+        decision="allow",
+        reason="写入长期记忆",
+        detail={"agent_id": memory.agent_id, "tags": memory.tags},
+    )
+    db.commit()
+    db.refresh(memory)
+    return memory
+
+
+@router.get("/memories", response_model=Page[MemoryRead], responses=_ERRORS)
+def list_memories(
+    q: str | None = Query(default=None, max_length=200),
+    agent_id: str | None = Query(default=None),
+    limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """列出记忆。`q` 是简单的包含匹配（检索打分在运行时里做）。"""
+    statement = select(Memory)
+    counter = select(func.count()).select_from(Memory)
+    if agent_id:
+        condition = or_(Memory.agent_id == agent_id, Memory.agent_id.is_(None))
+        statement = statement.where(condition)
+        counter = counter.where(condition)
+    if q:
+        condition = Memory.content.contains(q)
+        statement = statement.where(condition)
+        counter = counter.where(condition)
+
+    total = db.scalar(counter) or 0
+    items = db.scalars(
+        statement.order_by(Memory.created_at.desc(), Memory.id).limit(limit).offset(offset)
+    ).all()
+    return Page[MemoryRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/memories/{memory_id}", response_model=MemoryRead, responses=_ERRORS)
+def get_memory(
+    memory_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, Memory, memory_id, "Memory")
+
+
+@router.delete("/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS)
+def delete_memory(
+    memory_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    memory = get_or_404(db, Memory, memory_id, "Memory")
+    AuditService(db).record(
+        action="memory.delete",
+        actor=principal_actor(principal),
+        resource=f"memory:{memory.id}",
+        decision="allow",
+        reason="删除长期记忆",
+        detail={"agent_id": memory.agent_id},
+    )
+    db.delete(memory)
+    db.commit()
+    return None
+
+
+@router.post(
+    "/conversations/{conversation_id}/memories/distill",
+    response_model=list[MemoryRead],
+    responses=_ERRORS,
+)
+async def distill(
+    conversation_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """把一段会话提炼成长期记忆。显式触发，不自动跑——避免每轮多一次模型调用。"""
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
+
+    messages = db.scalars(
+        select(Message)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at)
+        .limit(60)
+    ).all()
+    if len(messages) < 2:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "会话内容太少，无法提炼", status_code=422)
+
+    transcript = "\n".join(f"{item.role}：{item.content}" for item in messages)
+    # 提炼也是一次模型调用，必须走网关：
+    # 否则它就是一条绕过配额的暗路（既不产生 Run，也不在用量报表里）。
+    # 它没有 Run，所以用一次性的 run_id；网关会在调用结束时立即结算。
+    gateway = Gateway(
+        scope=QuotaScope(
+            key_id=principal.key_id,
+            agent_id=agent.id,
+            tenant_id=principal.tenant_id,
+        ),
+        run_id=f"distill_{uuid4().hex}",
+        default_provider_factory=lambda: get_model_provider(),
+        db=db,
+    )
+    try:
+        extracted = await distill_conversation(
+            gateway,
+            model=agent.model,
+            transcript=transcript,
+            limit=settings.memory_distill_limit,
+        )
+    except AppError as exc:
+        raise AppError(exc.code, exc.message, status_code=502) from exc
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("memory distill failed")
+        raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "提炼记忆失败", status_code=502) from exc
+
+    created: list[Memory] = []
+    for item in extracted:
+        memory = Memory(
+            agent_id=conversation.agent_id,
+            content=item["content"],
+            tags=item.get("tags") or [],
+            source_conversation_id=conversation.id,
+        )
+        db.add(memory)
+        created.append(memory)
+
+    db.flush()
+    AuditService(db).record(
+        action="memory.distill",
+        actor=principal_actor(principal),
+        resource=f"conversation:{conversation.id}",
+        decision="allow",
+        reason="从会话提炼记忆",
+        detail={"created": len(created)},
+    )
+    db.commit()
+    for memory in created:
+        db.refresh(memory)
+    return created

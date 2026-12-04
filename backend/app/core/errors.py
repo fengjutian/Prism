@@ -71,7 +71,7 @@ class AppError(Exception):
     ) -> None:
         # 面向用户的文案按当前请求的语言翻译；查不到就原样返回中文。
         # **这是服务端 i18n 的唯一落点**：80 多个文件里的几百处 AppError
-        # 一处都不用改，翻译集中在这里发生（见 docs/features/server-i18n.md）。
+        # 一处都不用改，翻译集中在这里发生（见 docs/features/operations/server-i18n.md）。
         # code 保持不变——客户端按 code 分支的契约不能破。
         localized = translate(message)
         super().__init__(localized)

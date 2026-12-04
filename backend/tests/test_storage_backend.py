@@ -23,7 +23,7 @@ from app.services.artifacts.service import (
     safe_relative_path,
     stored_path,
 )
-from app.services.skill_package import installed_resource_files, remove_package_files
+from app.services.skills_catalog.skill_package import installed_resource_files, remove_package_files
 from app.services.storage import (
     LocalStorageBackend,
     StorageBackend,

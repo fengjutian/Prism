@@ -44,9 +44,9 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Skill, ToolDefinition
-from app.services import skill_package
-from app.services import skills as skill_service
-from app.services.skill_source import SkillSourceError, collect_candidates
+from app.services.skills_catalog import skill_package
+from app.services.skills_catalog import skills as skill_service
+from app.services.skills_catalog.skill_source import SkillSourceError, collect_candidates
 
 logger = logging.getLogger(__name__)
 

@@ -36,7 +36,7 @@ echo '{
 
 > v1 → v2 是**破坏性变更**：输出从「单个 JSON」变成「NDJSON 流」，
 > 请求多了 `network` / `sandbox` 两个字段。Python 侧必须同步升级。
-> 见 `docs/features/executor-streaming-logs.md`。
+> 见 `docs/features/execution/executor-streaming-logs.md`。
 
 请求：
 
@@ -80,7 +80,7 @@ echo '{
 Docker 本身没有域名级放行能力，所以「白名单」实际由**出口代理**执行：
 执行器只负责把容器的 HTTP(S) 流量指向代理，并且**不把白名单明文注入容器**
 （容器里能看到的东西就等于模型能看到的东西）。见
-`docs/features/executor-network-allowlist.md`。
+`docs/features/execution/executor-network-allowlist.md`。
 
 ### 沙箱后端（`sandbox`）
 
@@ -163,7 +163,7 @@ docker run --rm --init --name agent-exec-<uuid>
 
 **不要**在普通 Rust 子进程里执行不可信代码并称之为 Sandbox。容器共享宿主机内核，
 真正需要独立内核时用 `sandbox.backend = "firecracker"`（microVM，见
-`docs/features/executor-firecracker.md`）。
+`docs/features/execution/executor-firecracker.md`）。
 
 ## 开发与测试
 

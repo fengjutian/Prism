@@ -53,9 +53,9 @@ from app.core.config import settings  # noqa: E402
 from app.core.telemetry import init_telemetry  # noqa: E402
 from app.db.session import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.services.api_keys import ApiKeyService  # noqa: E402
+from app.services.identity.api_keys import ApiKeyService  # noqa: E402
 from app.services.rate_limit import reset_rate_limiter  # noqa: E402
-from app.services.tenants import ensure_tenant_exists  # noqa: E402
+from app.services.identity.tenants import ensure_tenant_exists  # noqa: E402
 
 SPAN_EXPORTER = InMemorySpanExporter()
 METRIC_READER = InMemoryMetricReader()

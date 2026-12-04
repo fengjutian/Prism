@@ -8,8 +8,8 @@ assistant 声明了 N 个 tool_calls，就必须有 N 个 tool 结果跟着，
 import json
 
 from app.core.config import settings
-from app.services import agent_runtime as agent_runtime_module
-from app.services.context import build_breakdown, trim_to_budget
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.conversations.context import build_breakdown, trim_to_budget
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 

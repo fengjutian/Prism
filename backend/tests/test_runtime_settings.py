@@ -19,7 +19,7 @@ from contextlib import contextmanager
 import pytest
 from sqlalchemy import select
 
-from app.api.runtime_settings_routes import router as runtime_settings_router
+from app.api.v1.operations.runtime_settings_routes import router as runtime_settings_router
 from app.core import runtime_config
 from app.core.config import Settings, settings
 from app.core.errors import ErrorCode
@@ -27,7 +27,7 @@ from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import AuditLog, RuntimeSetting
 from app.services.runtime_settings import aad_for, decode_value
-from app.services.secrets import decrypt_for_aad
+from app.services.governance.secrets import decrypt_for_aad
 
 KEY = base64.b64encode(b"r" * 32).decode()
 

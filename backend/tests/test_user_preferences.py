@@ -27,10 +27,10 @@ from app.core.security import hash_api_key
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import ApiKey, Preference, User
-from app.services.api_keys import ApiKeyService
-from app.services.preferences import PreferenceService
-from app.services.tenants import ensure_tenant_exists
-from app.services.users import UserService
+from app.services.identity.api_keys import ApiKeyService
+from app.services.identity.preferences import PreferenceService
+from app.services.identity.tenants import ensure_tenant_exists
+from app.services.identity.users import UserService
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 OLD_HEAD = "c8e5b1d7a394"

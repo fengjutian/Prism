@@ -9,7 +9,7 @@
 1. **坏链接**：`docs/**/*.md` 里的相对 md 链接必须指向真实文件。
 2. **契约端点**：`docs/api-contract.md` 写出的 `METHOD /path` 必须真的注册在应用里。
 3. **事件类型**：契约列出的事件类型必须真的被发出。
-4. **文档索引**：`docs/features/*.md` 必须都在功能索引里，索引里的链接必须存在。
+4. **文档索引**：`docs/features/**/*.md` 必须都在功能索引里，索引里的链接必须存在。
 5. **代码引用**：文档里以 `path/to/file.ext` 形式引用的代码位置必须真的存在。
 
 用法：
@@ -38,7 +38,7 @@ CODE_BASES = (ROOT, BACKEND, BACKEND / "app", ROOT / "rust-executor", ROOT / "fr
 
 # 只检查**能确定是本仓路径**的引用：带仓库根目录前缀的（`backend/...`）。
 # 排除的是：对标对象（Octop）的路径（`infra/...`、`api/routers/...`）、
-# 裸形式（`services/context.py`，仓库里没有这个目录）与示例文件名
+# 裸形式（`services/conversations/context.py`，仓库里没有这个目录）与示例文件名
 # （`plugin.json`、`SKILL.md`）——它们要么指向外部仓库，要么没有唯一解，
 # 硬查只会制造噪音。
 CODE_REF_PREFIXES = (
@@ -181,7 +181,9 @@ def check_index() -> list[str]:
             problems.append(f"features/README.md: 索引指向不存在的文档 {name}")
 
     on_disk = {
-        path.name for path in (DOCS / "features").glob("*.md") if path.name != "README.md"
+        path.relative_to(FEATURES_INDEX.parent).as_posix()
+        for path in FEATURES_INDEX.parent.rglob("*.md")
+        if path != FEATURES_INDEX
     }
     for name in sorted(on_disk):
         if name not in listed:

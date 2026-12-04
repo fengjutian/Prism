@@ -56,7 +56,7 @@ Authorization: Bearer oak_xxxxxxxx
 有规则时默认拒绝，`deny` 优先于 `allow`；没有规则时完全沿用 RBAC。
 `match` 支持 `id` / `name` / `owner_id` / `labels.<key>`，值可以是
 `$subject.user_id` / `$subject.key_id` / `$subject.role`。详见
-[features/abac.md](features/abac.md)。
+[features/governance/abac.md](features/governance/abac.md)。
 
 ### 知识库
 
@@ -111,7 +111,7 @@ Authorization: Bearer oak_xxxxxxxx
   `channel_delivery_failed`。
 - 公开回调（无 API Key，靠平台签名/解密）：`GET|POST /channels/{channel_id}/webhook`。
   钉钉 / 企业微信 / 微信公众号的验签、去重、后台运行与主动推送见
-  [multi-channel-gateway.md](features/multi-channel-gateway.md)。
+  [multi-channel-gateway.md](features/integrations/multi-channel-gateway.md)。
 ### 备份与恢复
 
 - `GET /backup/export`：导出租户数据，返回 JSON 附件（含 `agents` / `skills` /
@@ -134,7 +134,7 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /usage/breakdown?days=30&dimension=agent`：按维度分解，
   `dimension` 为 `agent` / `model` / `tool` / `provider`，按用量降序返回。
   `provider` 维度按 `runs.provider_id` 拆——即**实际服务这次运行的上游**
-  （逻辑模型 id 与上游是分开的，见 [features/ai-gateway.md](features/ai-gateway.md)）；
+  （逻辑模型 id 与上游是分开的，见 [features/models/ai-gateway.md](features/models/ai-gateway.md)）；
   改路由之前的历史运行没有上游记录，归入 `(未知上游)`。
 - `GET /usage/export?days=30&bucket=day`：把当前窗口的用量时间序列导出成 xlsx 附件。
   返回 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，
@@ -155,7 +155,7 @@ Authorization: Bearer oak_xxxxxxxx
 （1e-6 币种单位），只有「token 已上报 + 价格表里有这个模型」的运行才计入，
 `cost_coverage` 的分母是 `runs_with_usage`；覆盖率不满时金额也是**下限**。
 价格表由 `MODEL_PRICES` 注入，仓库里不含价格。详见
-[features/cost-accounting.md](features/cost-accounting.md)。
+[features/operations/cost-accounting.md](features/operations/cost-accounting.md)。
 
 各维度的字段含义略有差别：`agent` / `model` 的运行数与字符数都来自运行记录；
 `tool` 维度的「运行」是用过该工具的运行数，「工具调用」是该工具的调用次数，
@@ -235,7 +235,7 @@ Authorization: Bearer oak_xxxxxxxx
 - `POST /cron/{job_id}/run-now`：立即执行一次，不改动排期，返回更新后的任务。
 
 调度由服务端进程内循环驱动（`CRON_ENABLED` 控制，默认每 `CRON_TICK_SECONDS` 秒一轮）。
-**多实例部署会重复执行**，需要外部分布式锁；这条限制写在 `docs/features/cron.md`。
+**多实例部署会重复执行**，需要外部分布式锁；这条限制写在 `docs/features/workflows/cron.md`。
 ### 租户
 
 所有资源都属于某个租户。租户由凭据决定（API Key 的归属 / OIDC 的 `tenant` claim），
@@ -407,9 +407,9 @@ Agent 的创建与更新会**自动存一版**（没真改就不存）。回滚*
 - `POST /personas/test/score`：body `{ "answers": {"1": "A", ...} }`，
   响应 `{ "code", "profile", "dimensions" }`。答案不全或题号非法返回 422。
 
-详见 [docs/features/persona-mbti.md](features/persona-mbti.md)。
+详见 [docs/features/agents/persona-mbti.md](features/agents/persona-mbti.md)。
 
-详见 [features/agent-templates.md](features/agent-templates.md)。
+详见 [features/agents/agent-templates.md](features/agents/agent-templates.md)。
 
 ### Secret
 
@@ -484,8 +484,8 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
 
 节点（`agent` / `tool` / `branch` / `loop` / `approval` / `script` / `noop`）、
 表达式白名单函数与 script 节点契约见
-[features/workflow-dsl.md](features/workflow-dsl.md) 与
-[features/workflow-expressions-and-script.md](features/workflow-expressions-and-script.md)。
+[features/workflows/workflow-dsl.md](features/workflows/workflow-dsl.md) 与
+[features/workflows/workflow-expressions-and-script.md](features/workflows/workflow-expressions-and-script.md)。
 - `POST /agents/{agent_id}/conversations`：创建会话，body `{ "title": "New conversation", "mode": "craft" }`。
   `mode` 可选，取值 `ask` / `plan` / `craft`，缺省用服务端默认值。
 - `GET /agents/{agent_id}/conversations`：会话列表（分页），按最近活动倒序，含 `mode`。
@@ -515,7 +515,7 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
   - 只搜本租户的数据（ORM 层强制）。
 
 **关键词是子串匹配，不是语义检索**：搜「报错」找不到「exception」。
-详见 [workspace-search.md](features/workspace-search.md)。
+详见 [workspace-search.md](features/knowledge/workspace-search.md)。
 
 ### 聊天附件
 
@@ -537,7 +537,7 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
   - 文件类型不支持 → 415（`.doc` / `.xls` / `.ppt` 会提示另存为新格式）。
 
 附件解析失败会让**整条消息失败**（422），不会静默丢掉附件内容。
-详见 [chat-attachments.md](features/chat-attachments.md)。
+详见 [chat-attachments.md](features/conversations/chat-attachments.md)。
 
 ### 会话模式
 
@@ -675,7 +675,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `tool_invocations.offloaded` / `result_chars` 两列记录哪些结果被旁路过；
 - **SSE 的 `tool.result` 事件仍带全量结果**——帧不占上下文预算，旁路只影响"给模型看什么"。
 
-详见 [features/tool-result-offload.md](features/tool-result-offload.md)。
+详见 [features/tools/tool-result-offload.md](features/tools/tool-result-offload.md)。
 
 ### 隔离执行器（executor）
 
@@ -715,7 +715,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 白名单在**注册时**与**执行时**各校验一次：运维收紧白名单后，
 已经注册的老工具立刻失效。
 
-详见 [features/executor-network.md](features/executor-network.md)。
+详见 [features/execution/executor-network.md](features/execution/executor-network.md)。
 
 调用：`{"arguments": {"command": "print(1+1)"}}`。成功响应节选：
 
@@ -781,7 +781,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 挂载一律只读（`:ro`），不区分「产物不存在」与「属于别的租户」——
 两种情形都是 `status=failed` + `error_code=tool_arguments_invalid`。
 
-详见 [features/executor-input-mounts.md](features/executor-input-mounts.md)。
+详见 [features/execution/executor-input-mounts.md](features/execution/executor-input-mounts.md)。
 
 产物接口：
 
@@ -795,11 +795,11 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   返回 `{ "artifact_id", "filename", "format", "markdown" }`。
   目前只支持 Word（`.docx`）；格式不支持、文档损坏或服务端缺 `python-docx`
   都返回 422（缺依赖不是 500——「装个依赖就好了」不该以崩溃的形式出现）。
-  详见 [features/doc-preview.md](features/doc-preview.md)。
+  详见 [features/execution/doc-preview.md](features/execution/doc-preview.md)。
 - 只收集 `/workspace/output` 下的普通文件；不跟随符号链接，拒绝 `../` 与绝对路径；
   大小与 SHA-256 以宿主机重新读取为准。
 
-详见 [features/artifact-center.md](features/artifact-center.md)。
+详见 [features/execution/artifact-center.md](features/execution/artifact-center.md)。
 
 > 隔离由 Docker 提供：`--network none`、`--read-only`、`--cap-drop ALL`、
 > `--pids-limit` / `--memory` / `--cpus`、默认非 root（Windows 例外）。
@@ -838,7 +838,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 `legacy` 是引入哈希链之前写入的行数（未链接，不影响结论）。
 配置了外部锚定后，删除「已锚定」的记录会被 `anchors_valid=false` 检出；
 锚点之后的未锚定尾部仍不在保护范围内（见 security.md 与
-[features/audit-anchoring.md](features/audit-anchoring.md)）。
+[features/governance/audit-anchoring.md](features/governance/audit-anchoring.md)）。
 
 ### Agent Loop 中的工具调用
 
@@ -936,7 +936,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
   包不合法（含 zip-slip 路径、符号链接成员、缺清单）返回 422。
   写审计（`mcp.market.publish`）。
 
-详见 [docs/features/mcp-servers.md](features/mcp-servers.md)。
+详见 [docs/features/tools/mcp-servers.md](features/tools/mcp-servers.md)。
 
 ### 斜杠命令
 
@@ -965,7 +965,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 
 **不认识 `/` 开头的输入就当普通消息**——命令不能吃掉用户输入。
 
-详见 [docs/features/slash-commands.md](features/slash-commands.md)。
+详见 [docs/features/conversations/slash-commands.md](features/conversations/slash-commands.md)。
 
 ### 技能
 
@@ -1002,7 +1002,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 - `DELETE /skill-packages/{skill_name}`：卸载已安装的技能包，204。
   被 Agent 引用 → 409，`details.referenced_by` 列出引用者。
 
-详见 [docs/features/skill-packages.md](features/skill-packages.md)。
+详见 [docs/features/tools/skill-packages.md](features/tools/skill-packages.md)。
   需要 `write:skills`。
 - `GET /skills/{id}/references`：引用者清单，`{ skill, agents: [{ id, name }] }`。
   只读权限即可——用户要在**删除之前**看见「还有谁在用」。
@@ -1050,7 +1050,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 安装**不等于**启用：装完还要 `POST /tools/plugins/{name}/register` 注册进租户，
 再加 allow 规则才能调用。
 
-详见 [features/plugin-protocol.md](features/plugin-protocol.md)。
+详见 [features/tools/plugin-protocol.md](features/tools/plugin-protocol.md)。
 
 ## 偏好设置
 
@@ -1067,7 +1067,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 - `DELETE /preferences/{key}`：删一个偏好（幂等）。`write:preferences` 权限。
   返回剩余的完整偏好表。
 
-详见 [docs/features/preferences.md](features/preferences.md)。
+详见 [docs/features/client/preferences.md](features/client/preferences.md)。
 
 ## 运行时配置管理
 
@@ -1090,7 +1090,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 写入**先审计后执行**，审计只记键名不记值；被拒的写入也留审计（`decision="deny"`）。
 默认关闭（`RUNTIME_SETTINGS_ENABLED=false`）时端点返回 404。
 
-详见 [docs/features/runtime-settings.md](features/runtime-settings.md)。
+详见 [docs/features/operations/runtime-settings.md](features/operations/runtime-settings.md)。
 
 ## 备份自动调度
 
@@ -1109,7 +1109,7 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
 备份失败写一条 `backup.failed` 审计并把执行记录标成 `failed`，**不影响其它租户**。
 自动调度默认关闭（`BACKUP_SCHEDULE_ENABLED=false`）。
 
-详见 [docs/features/backup-schedule.md](features/backup-schedule.md)。
+详见 [docs/features/operations/backup-schedule.md](features/operations/backup-schedule.md)。
 
 ## 管理员后台（平台超管）
 
@@ -1136,7 +1136,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 - `GET /admin/audit-logs`：跨租户审计日志，`limit`（≤200）/ `offset` 分页，时间倒序。
   响应是仓库统一的分页信封 `{ "items", "total", "limit", "offset" }`。
 
-详见 [docs/features/admin-console.md](features/admin-console.md)。
+详见 [docs/features/governance/admin-console.md](features/governance/admin-console.md)。
 
 ## 运行记录与限额
 
@@ -1158,7 +1158,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 **运行事件**里只留一条 `tool.log.summary`（`{ iteration, tool, chars }`）——
 增量文本不落库（一次执行可能有几十万行，全存会把库撑爆），
 重连方知道「有过这些输出」，但拿不回全文。
-详见 [executor-streaming-logs.md](features/executor-streaming-logs.md)。
+详见 [executor-streaming-logs.md](features/execution/executor-streaming-logs.md)。
 
 `run.started` 与每次 `model.request` 的 payload 里带一个 `context` 字段，
 是**上下文占用分解**（字符口径）：
@@ -1214,8 +1214,8 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 `still_over_budget=true` 表示裁到底仍然超预算（如实上报，不假装压进去了）。
 裁剪保证 assistant 的工具调用消息与它的 tool 结果**成对**处理，不会拆散成非法序列。
 
-详见 [features/context-breakdown.md](features/context-breakdown.md)、
-[features/context-trim.md](features/context-trim.md)。
+详见 [features/conversations/context-breakdown.md](features/conversations/context-breakdown.md)、
+[features/conversations/context-trim.md](features/conversations/context-trim.md)。
 
 ### 限流与配额
 
@@ -1253,12 +1253,12 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 写操作要 `invoke:tools`：它们会真的改动别人的仓库，权限档位和「调用工具」一致。
 
-详见 [docs/features/git-integration.md](features/git-integration.md)。
+详见 [docs/features/tools/git-integration.md](features/tools/git-integration.md)。
 
 ## 后续版本
 
 后续增加幂等键、任务取消；人工审批与按工具调用配额已落地
-（[hitl.md](features/hitl.md)、[tool-call-quota.md](features/tool-call-quota.md)）。
+（[hitl.md](features/workflows/hitl.md)、[tool-call-quota.md](features/governance/tool-call-quota.md)）。
 
 ## 版本信息与更新检查
 
@@ -1280,7 +1280,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 **不做「下载并替换二进制」**：docker 形态下的更新方式是拉新镜像。
 
-详见 [docs/features/version-and-update-check.md](features/version-and-update-check.md)。
+详见 [docs/features/operations/version-and-update-check.md](features/operations/version-and-update-check.md)。
 
 ## 工具目录（catalog）
 
@@ -1306,7 +1306,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 默认关闭（`TOOL_CATALOG_ENABLED=false`）时端点返回 404。
 
-详见 [docs/features/tool-catalog.md](features/tool-catalog.md)。
+详见 [docs/features/tools/tool-catalog.md](features/tools/tool-catalog.md)。
 
 ## 模型预设与能力
 
@@ -1336,7 +1336,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 默认关闭（`MODEL_DOWNLOAD_WORKER_ENABLED=false`）时端点返回 404。
 
-详见 [docs/features/ollama-model-management.md](features/ollama-model-management.md)。
+详见 [docs/features/models/ollama-model-management.md](features/models/ollama-model-management.md)。
 
 ## 首启向导
 
@@ -1352,7 +1352,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 所以「仅当未初始化时可调用」这条判定就是它们的全部防线，
 少判一次就是未授权提权。
 
-详见 [docs/features/first-run-setup.md](features/first-run-setup.md)。
+详见 [docs/features/operations/first-run-setup.md](features/operations/first-run-setup.md)。
 
 ## OAuth 授权码登录 / LDAP 登录
 
@@ -1369,7 +1369,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 默认关闭（`OAUTH_LOGIN_ENABLED` / `LDAP_ENABLED`）。
 
-详见 [docs/features/oauth-ldap.md](features/oauth-ldap.md)。
+详见 [docs/features/governance/oauth-ldap.md](features/governance/oauth-ldap.md)。
 
 ## SSO Cookie 会话 + CSRF 防护
 
@@ -1398,7 +1398,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 `COOKIE_SECURE` 默认 false（本地 http 调试时 Secure cookie 存不住）；
 生产走 https 反代时置 true。
 
-详见 [docs/features/cookie-session.md](features/cookie-session.md)。
+详见 [docs/features/governance/cookie-session.md](features/governance/cookie-session.md)。
 
 ## 会话历史版本化
 
@@ -1422,7 +1422,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 审计：`conversation.version.created` / `conversation.version.restored`（先审计后执行）。
 
-详见 [docs/features/conversation-versions.md](features/conversation-versions.md)。
+详见 [docs/features/conversations/conversation-versions.md](features/conversations/conversation-versions.md)。
 
 ## 成员邀请
 
@@ -1442,7 +1442,7 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 ⚠️ 邀请只能加入**发起邀请的那个租户**，不能借邀请跨租户。
 审计：`membership.invite` / `membership.invite_accept`。
 
-详见 [docs/features/membership-invitations.md](features/membership-invitations.md)。
+详见 [docs/features/governance/membership-invitations.md](features/governance/membership-invitations.md)。
 
 ## WebSocket 网关
 
@@ -1470,7 +1470,7 @@ query 里的 token 会进 access log 与浏览器历史——**生产建议走�
 
 默认关闭（`WS_ENABLED=false`），关闭时握手直接 `close(1008)`。
 
-详见 [docs/features/ws-gateway.md](features/ws-gateway.md)。
+详见 [docs/features/integrations/ws-gateway.md](features/integrations/ws-gateway.md)。
 
 ## 受控命令控制台（终端）
 
@@ -1513,4 +1513,4 @@ query 里的 token 会进 access log 与浏览器历史——**生产建议走�
 审计：`terminal.exec` / `terminal.session.create` / `terminal.session.exec` /
 `terminal.session.close`，allow 与 deny 都记。
 
-详见 [docs/features/terminal.md](features/terminal.md)。
+详见 [docs/features/tools/terminal.md](features/tools/terminal.md)。

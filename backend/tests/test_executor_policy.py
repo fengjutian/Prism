@@ -3,7 +3,7 @@
 import pytest
 
 from app.core.errors import AppError, ErrorCode
-from app.services.executor_policy import is_digest_pinned, validate_image
+from app.services.execution.executor_policy import is_digest_pinned, validate_image
 
 DIGEST = "sha256:" + "a" * 64
 PINNED = f"python@3.12-slim@{DIGEST}".replace("@3.12-slim", ":3.12-slim")

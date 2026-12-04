@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.runs import runs_in_last_24h
+from app.services.execution.runs import runs_in_last_24h
 
 WINDOW_SECONDS = 60
 REDIS_KEY_PREFIX = "agent-os:ratelimit:"

@@ -41,7 +41,7 @@ function shortTime(value:string|null):string {
  * 其余落到可折叠的 JSON——新增命令不用改前端也不会丢信息。
  *
  * 它**不是会话消息**：不写进 `messages` 表，也不出现在下一轮的上下文里
- * （见 docs/features/slash-commands.md §3.2）。
+ * （见 docs/features/conversations/slash-commands.md §3.2）。
  */
 export function SlashResultCard({card,onRemove}:{card:SlashResult;onRemove?:(id:string)=>void}) {
   const {t,language}=usePreferences();

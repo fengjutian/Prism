@@ -2,7 +2,7 @@
 
 from app.db.session import SessionLocal
 from app.models.entities import PolicyRule
-from app.services.policy import PolicyEngine
+from app.services.governance.policy import PolicyEngine
 
 
 def _add_rule(db, **fields) -> PolicyRule:

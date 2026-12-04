@@ -16,7 +16,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.executor_client import ExecutorClient, parse_log_line
+from app.services.execution.executor_client import ExecutorClient, parse_log_line
 
 FIXTURE = Path(__file__).parent / "fixtures" / "fake_executor.py"
 EXECUTOR_COMMAND = f'"{Path(sys.executable).as_posix()}" "{FIXTURE.as_posix()}"'

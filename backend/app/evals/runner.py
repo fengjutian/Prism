@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from app.evals.schema import EvalCase, EvalSuite
-from app.services import agent_runtime
+from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 

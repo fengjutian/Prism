@@ -32,7 +32,7 @@ Starlette 把同步路由放到线程池里跑 → **HTTP 请求不会占住事�
 但后台异步任务里有两处是 async 函数里的**同步调用**：
 `index_worker.py` 里的 `replace_document_chunks(...)`、
 `agent_harness.py` 里的语义缓存读写——ONNX 后端下它们会占住事件循环。
-这两处属于「推理层」批次，见 `docs/features/onnx-embedding-backend.md`。
+这两处属于「推理层」批次，见 `docs/features/models/onnx-embedding-backend.md`。
 """
 
 from __future__ import annotations
