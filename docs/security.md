@@ -24,6 +24,14 @@
 
 ### P0：控制模型与工具外发
 
+当前部署可用 `DATA_EGRESS_ENABLED=true` 开启租户级目的地白名单。通过
+`DATA_EGRESS_ALLOWLIST` 设置 JSON 对象，例如
+`{"default":["model:https://api.example.com/v1/chat/completions","mcp:office:https://mcp.example.com/rpc"]}`。
+模型条目匹配完整请求 URL，HTTP MCP 条目匹配服务器名与 URL，stdio MCP 条目匹配服务器名。
+开启后，未列出的租户或目的地会在请求发出前被拒绝。结构化日志记录策略结果与目的地摘要。
+这层检查覆盖 OpenAI 兼容、Anthropic、Ollama 的模型请求与工具网关 MCP 调用。
+内容分级与按类别授权仍待实现，当前白名单对发送到同一目的地的所有负载统一生效。
+
 - 在实际发送请求前由服务端执行外发策略。第一批覆盖[模型网关](../backend/app/services/model_providers/)
   和外部 MCP，按租户管理批准的供应商、端点和允许发送的数据类别。检查最终请求中的会话、
   检索片段、记忆、附件和工具结果。敏感数据只允许发送到批准接收该类别的目的地。

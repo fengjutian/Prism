@@ -184,6 +184,8 @@ class Settings(BaseSettings):
     channel_gateway_max_inflight: int = 100
     # MCP 服务器清单，形如 MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
     mcp_servers: dict[str, McpServerConfig] = Field(default_factory=dict)
+    data_egress_enabled: bool = False
+    data_egress_allowlist: dict[str, list[str]] = Field(default_factory=dict)
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连

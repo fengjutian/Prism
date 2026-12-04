@@ -20,6 +20,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.governance.data_egress import check_destination
 from app.services.model_providers import ollama_manager
 from app.services.model_providers.model_gateway import (
     ModelProvider,
@@ -77,12 +78,14 @@ class OllamaProvider(ModelProvider):
             self._timeout if self._timeout is not None else settings.model_timeout_seconds,
             connect=10.0,
         )
+        destination = f"{base_url}/api/chat"
+        check_destination("model", destination)
         async with httpx.AsyncClient(
             transport=self._transport, timeout=timeout
         ) as client:
             try:
                 async with client.stream(
-                    "POST", f"{base_url}/api/chat", json=payload
+                    "POST", destination, json=payload
                 ) as response:
                     if response.status_code >= 400:
                         body = (await response.aread()).decode("utf-8", "replace")[:500]

@@ -377,6 +377,10 @@ export interface KnowledgeFolder {
  name:string; path:string;
 }
 
+export interface KnowledgeFolderSyncEntry {
+ id:string; sync_relative_path:string; sync_digest:string; index_status:string; update_status:string;
+}
+
 export interface KnowledgeDocumentMetadata {
  category?:string; source?:string;
 }

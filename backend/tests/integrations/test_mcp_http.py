@@ -514,6 +514,19 @@ def test_executor_runs_http_tool_over_the_governance_chain(client, agent, http_s
     assert body["result"]["text"] == "hello"
 
 
+def test_egress_denial_precedes_connection_pool(http_server_declared, monkeypatch):
+    monkeypatch.setattr(settings, "data_egress_enabled", True)
+    monkeypatch.setattr(settings, "data_egress_allowlist", {})
+
+    def unexpected_pool():
+        pytest.fail("Denied MCP request reached the connection pool")
+
+    monkeypatch.setattr("app.services.tooling.tool_executor.get_mcp_pool", unexpected_pool)
+    with pytest.raises(AppError) as denied:
+        asyncio.run(execute_tool(_mcp_tool("remote", "echo"), {"text": "test payload"}))
+    assert denied.value.code == ErrorCode.POLICY_DENIED
+
+
 def test_remote_is_error_maps_to_502(http_server_declared, local_pool):
     """远端 isError ⇒ 502（治理链不变）。"""
     tool = _mcp_tool("remote", "boom")

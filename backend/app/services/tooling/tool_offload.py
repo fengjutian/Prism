@@ -101,6 +101,8 @@ def read_slice(
     db: Session,
     *,
     invocation_id: str,
+    agent_id: str | None,
+    conversation_id: str | None,
     offset: int = 0,
     limit: int | None = None,
 ) -> dict[str, Any]:
@@ -117,12 +119,17 @@ def read_slice(
         )
 
     invocation = db.scalar(
-        select(ToolInvocation).where(ToolInvocation.id == invocation_id)
+        select(ToolInvocation).where(
+            ToolInvocation.id == invocation_id,
+            ToolInvocation.agent_id == agent_id,
+            ToolInvocation.conversation_id == conversation_id,
+            ToolInvocation.offloaded.is_(True),
+        )
     )
-    if invocation is None:
+    if invocation is None or agent_id is None:
         raise AppError(
             ErrorCode.TOOL_NOT_FOUND,
-            f"调用记录 {invocation_id} 不存在",
+            "调用记录不存在",
             status_code=404,
         )
 

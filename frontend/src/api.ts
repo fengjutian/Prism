@@ -214,10 +214,10 @@ async function fetchUserAvatar(sha:string):Promise<string|null>{
  return url;
 }
 
-async function uploadKnowledgeFile<T>(path:string,file:File,folderPath?:string):Promise<T>{
+async function uploadKnowledgeFile<T>(path:string,file:File,fields?:Record<string,string>):Promise<T>{
  const body=new FormData();
  body.append("file",file);
- if(folderPath) body.append("folder_path",folderPath);
+ for(const [key,value] of Object.entries(fields??{})) body.append(key,value);
  const res=await fetch(`${getApiBase()}${path}`,authedInit({method:"POST",body},tokenStore.get()));
  if(!res.ok) throw new ApiError(await describeError(res),res.status);
  return res.json() as Promise<T>;
@@ -745,6 +745,15 @@ export const api={
  },
  knowledgeFolders:(baseId:string,folder:string)=>request<import("./types").KnowledgeFolder[]>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/folders?folder=${encodeURIComponent(folder)}`),
+ knowledgeFolderSyncEntries:(baseId:string,sourceKey:string,offset:number)=>request<Page<import("./types").KnowledgeFolderSyncEntry>>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}?offset=${offset}`),
+ syncKnowledgeFolderFile:(baseId:string,sourceKey:string,relativePath:string,parentFolder:string,file:File)=>
+  uploadKnowledgeFile<{document_id:string;status:"queued"|"unchanged"}>(
+   `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}/files`,
+   file,{relative_path:relativePath,parent_folder:parentFolder}),
+ removeKnowledgeFolderSyncFile:(baseId:string,sourceKey:string,entry:import("./types").KnowledgeFolderSyncEntry)=>
+  request<void>(`/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}/files/${encodeURIComponent(entry.id)}?digest=${encodeURIComponent(entry.sync_digest)}`,
+   {method:"DELETE"}),
  createKnowledgeFolder:(baseId:string,folderPath:string)=>request<import("./types").KnowledgeFolder>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/folders`,
   {method:"POST",body:JSON.stringify({folder_path:folderPath})}),
@@ -773,7 +782,8 @@ export const api={
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),
  uploadKnowledgeDocument:(baseId:string,file:File,folderPath?:string)=>
-  uploadKnowledgeFile<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents/upload`,file,folderPath),
+  uploadKnowledgeFile<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents/upload`,file,
+   folderPath?{folder_path:folderPath}:undefined),
  replaceKnowledgeDocument:(baseId:string,id:string,file:File)=>
   uploadKnowledgeFile<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/replace`,file),
 

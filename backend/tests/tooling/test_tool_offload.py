@@ -89,7 +89,7 @@ def _run_with_big_result(client, agent, monkeypatch):
     assert response.status_code == 200, response.text
 
     envelope = json.loads(_last_tool_message(seen[1]["messages"])["content"])
-    return seen, envelope["artifact"]["invocation_id"]
+    return seen, envelope["artifact"]["invocation_id"], conversation["id"]
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ def test_tool_result_message_replaces_large_results_with_envelope():
 
 
 def test_large_tool_result_is_offloaded_from_model_context(client, agent, monkeypatch):
-    seen, invocation_id = _run_with_big_result(client, agent, monkeypatch)
+    seen, invocation_id, _ = _run_with_big_result(client, agent, monkeypatch)
 
     # 第二次请求里，工具消息必须已经被瘦身
     message = _last_tool_message(seen[1]["messages"])
@@ -205,7 +205,7 @@ def test_large_tool_result_is_offloaded_from_model_context(client, agent, monkey
 def test_offloaded_result_is_still_stored_and_marked(client, agent, monkeypatch):
     from app.db.session import SessionLocal
 
-    _seen, invocation_id = _run_with_big_result(client, agent, monkeypatch)
+    _seen, invocation_id, _ = _run_with_big_result(client, agent, monkeypatch)
 
     with SessionLocal() as db:
         invocation = db.get(ToolInvocation, invocation_id)
@@ -282,7 +282,7 @@ def test_model_can_read_the_offloaded_result_back(client, agent, monkeypatch):
 
 def test_artifact_read_is_tenant_scoped(client, agent, monkeypatch, tenant_key):
     """别的租户拿不到本租户的 invocation_id。"""
-    _seen, invocation_id = _run_with_big_result(client, agent, monkeypatch)
+    _seen, invocation_id, _ = _run_with_big_result(client, agent, monkeypatch)
 
     other = tenant_key("tenant-offload-b")
     headers = {"Authorization": f"Bearer {other}"}
@@ -302,14 +302,29 @@ def test_artifact_read_is_tenant_scoped(client, agent, monkeypatch, tenant_key):
 
 def test_artifact_read_audit_has_no_result_content(client, agent, monkeypatch):
     """审计记了 artifact.read，但不记 invocation_id 的值，也不记结果内容。"""
-    _seen, invocation_id = _run_with_big_result(client, agent, monkeypatch)
+    _seen, invocation_id, conversation_id = _run_with_big_result(client, agent, monkeypatch)
 
     # 触发一次 artifact.read 调用（会留下审计）
     response = client.post(
         f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_READ_TOOL_NAME}/invoke",
-        json={"arguments": {"invocation_id": invocation_id, "offset": 0, "limit": 10}},
+        json={
+            "conversation_id": conversation_id,
+            "arguments": {"invocation_id": invocation_id, "offset": 0, "limit": 10},
+        },
     )
     assert response.json()["status"] == "succeeded", response.text
+
+    other_conversation = client.post(
+        f"/api/v1/agents/{agent['id']}/conversations", json={}
+    ).json()
+    denied = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_READ_TOOL_NAME}/invoke",
+        json={
+            "conversation_id": other_conversation["id"],
+            "arguments": {"invocation_id": invocation_id},
+        },
+    )
+    assert denied.json()["error_code"] == "tool_not_found"
 
     logs = client.get("/api/v1/audit-logs", params={"limit": 200}).json()["items"]
     entries = [
@@ -318,7 +333,7 @@ def test_artifact_read_audit_has_no_result_content(client, agent, monkeypatch):
         if entry["resource"] == f"tool:{ARTIFACT_READ_TOOL_NAME}"
     ]
     assert entries, "artifact.read 的调用应当留下审计"
-    detail = json.dumps(entries[0]["detail"], ensure_ascii=False)
+    detail = json.dumps([entry["detail"] for entry in entries], ensure_ascii=False)
     # 只记参数键名
     assert "argument_keys" in detail
     # 不记 invocation_id 的值，也不记结果内容

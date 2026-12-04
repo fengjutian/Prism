@@ -18,6 +18,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.governance.data_egress import check_destination
 from app.services.model_providers.model_connection import (
     ModelConnection,
     openai_connection,
@@ -326,6 +327,8 @@ class OpenAICompatibleProvider(ModelProvider):
         self, *, model: str, payload: dict[str, Any]
     ) -> AsyncIterator[StreamEvent]:
         connection = self._connection or openai_connection()
+        destination = connection.url("chat/completions")
+        check_destination("model", destination)
         try:
             async with (
                 httpx.AsyncClient(
@@ -334,7 +337,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 ) as client,
                 client.stream(
                     "POST",
-                    connection.url("chat/completions"),
+                    destination,
                     headers=connection.headers,
                     json=payload,
                 ) as response,

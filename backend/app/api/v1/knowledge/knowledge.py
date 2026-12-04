@@ -42,6 +42,7 @@ from app.services.knowledge_base.folders import ensure_knowledge_folder, validat
 from app.services.knowledge_base.index_jobs import (
     JOB_FAILED,
     JOB_PENDING,
+    JOB_PENDING,
     JOB_RUNNING,
     JOB_SUCCEEDED,
     begin_document_update,

@@ -28,8 +28,10 @@ from app.schemas.dto import (
     ToolInvokeRequest,
     ToolInvokeResponse,
 )
+from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.tool_gateway import ToolGateway
+from app.services.tooling.tool_offload import ARTIFACT_READ_TOOL_NAME
 
 router = APIRouter()
 
@@ -93,7 +95,9 @@ async def invoke_agent_tool(
     _principal: Principal = Depends(require_permission(INVOKE_TOOLS)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, Agent, agent_id, "Agent")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    if tool_name == ARTIFACT_READ_TOOL_NAME:
+        abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
     if payload.conversation_id is not None:
         get_or_404(db, Conversation, payload.conversation_id, "Conversation")
 

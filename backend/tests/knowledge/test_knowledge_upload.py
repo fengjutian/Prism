@@ -124,6 +124,64 @@ def test_extract_pdf_without_text_raises(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
+def test_folder_sync_reuses_document_and_removes_only_matching_source_entries(client, monkeypatch):
+    from app.services.knowledge_base import index_worker
+
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    source = root + "/folder-sync/" + "a" * 64
+    other = root + "/folder-sync/" + "b" * 64
+
+    def upload(content, path="manual/readme.txt"):
+        return client.post(
+            source + "/files",
+            data={"relative_path": path, "parent_folder": "Team"},
+            files={"file": ("readme.txt", content, "text/plain")},
+        )
+
+    assert upload(b"A", "../escape.txt").status_code == 422
+    first = upload(b"First handbook")
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "queued"
+    doc_id = first.json()["document_id"]
+    path = f"{root}/documents/{doc_id}"
+    assert client.get(path).json()["folder_path"] == "Team/manual"
+    original_entry = client.get(source).json()["items"][0]
+    original_digest = original_entry["sync_digest"]
+    remove = f"{source}/files/{doc_id}"
+    assert client.delete(remove, params={"digest": original_digest}).status_code == 409
+    assert upload(b"First handbook").json()["status"] == "unchanged"
+    assert client.get(root + "/index-jobs").json()["total"] == 1
+    _drain()
+    old_chunks = client.get(path + "/chunks").json()["items"]
+
+    updated = upload(b"Second handbook")
+    assert updated.json() == {"document_id": doc_id, "status": "queued"}
+    assert client.get(path + "/chunks").json()["items"] == old_chunks
+    replace = index_worker.replace_document_chunks
+
+    def fail(*_args):
+        raise RuntimeError("failed update")
+
+    monkeypatch.setattr(index_worker, "replace_document_chunks", fail)
+    _drain()
+    assert client.get(path).json()["update_status"] == "failed"
+    assert client.get(path + "/chunks").json()["items"] == old_chunks
+    monkeypatch.setattr(index_worker, "replace_document_chunks", replace)
+    assert upload(b"Second handbook").json()["status"] == "queued"
+    _drain()
+    assert client.get(path + "/chunks").json()["items"][0]["text"] == "Second handbook"
+    digest = client.get(source).json()["items"][0]["sync_digest"]
+    assert digest != original_digest
+    manual = _upload(client, base["id"], "manual.txt", b"Manual").json()
+    assert client.delete(f"{source}/files/{manual['id']}", params={"digest": ""}).status_code == 404
+    assert client.delete(f"{other}/files/{doc_id}", params={"digest": digest}).status_code == 404
+    assert client.delete(remove, params={"digest": original_digest}).status_code == 409
+    assert client.delete(remove, params={"digest": digest}).status_code == 204
+    assert client.get(source).json()["total"] == 0
+    assert client.get(f"{root}/documents/{manual['id']}").status_code == 200
+
+
 def test_folder_import_browsing_and_rename_keep_index_and_original(client, monkeypatch):
     from app.core.config import settings
 

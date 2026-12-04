@@ -8,7 +8,7 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {ClipboardPaste, Database, FilePenLine, Files, FolderInput, FolderOpen, FolderPlus, ListTree, Pencil, Plus, Trash2} from "lucide-react";
+import {ClipboardPaste, Database, FilePenLine, Files, FolderInput, FolderOpen, FolderPlus, ListTree, Pencil, Plus, RefreshCw, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
@@ -23,6 +23,7 @@ import type {LocalKnowledgeDirectory} from "./localDirectory";
 import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
 import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
+import {KnowledgeFolderSync} from "./KnowledgeFolderSync";
 
 const acceptedKnowledgeFiles=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
 const documentPageSize=50;
@@ -58,6 +59,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [focused,setFocused]=useState(initialFocus);
   const [chunkDocument,setChunkDocument]=useState<KnowledgeDocument|null>(null);
   const [textDocument,setTextDocument]=useState<KnowledgeDocument|null>(null);
+  const [syncTarget,setSyncTarget]=useState<{baseId:string;parent:string}|null>(null);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [folders,setFolders]=useState<KnowledgeFolder[]>([]);
   const [folder,setFolder]=useState<string|null>(null);
@@ -165,6 +167,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     setQuery(""); setHits([]); setDiagnostics(undefined); setSearched(false); setPassage(null);
     setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null); setRenameDraft(null); setFolderDraft(null);
     setTextDocument(null);
+    setSyncTarget(null);
   },[selectedId]);
   useEffect(()=>{
     documentView.current={folder,documentOffset,failedOnly};
@@ -599,6 +602,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 onClick={()=>{setBusy(true);void importDirectory(selected.id).catch(onError).finally(()=>setBusy(false));}}>
                 {t("导入文件夹")}
               </Button>}
+              {canWrite&&isTauri()&&!failedOnly&&<Button size="small" disabled={busy}
+                icon={<RefreshCw size={15} aria-hidden="true"/>}
+                onClick={()=>setSyncTarget({baseId:selected.id,parent:folder??""})}>{t("同步本地文件夹")}</Button>}
               {canWrite&&<Upload {...uploadProps}>
                 <Button type="primary" size="small" icon={<UploadIcon size={15}/>}
                   loading={busy}>{t("上传文件")}</Button>
@@ -736,6 +742,11 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
+    {syncTarget&&<KnowledgeFolderSync baseId={syncTarget.baseId} parent={syncTarget.parent}
+      onClose={()=>setSyncTarget(null)} onSynced={()=>{
+        void reloadDocuments(syncTarget.baseId);
+        void reloadBases();
+      }}/>}
     {textDocument&&<KnowledgeTextEditor key={textDocument.id} document={textDocument}
       onClose={()=>setTextDocument(null)} onQueued={()=>{
         setTextDocument(null);

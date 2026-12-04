@@ -33,6 +33,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.governance.data_egress import check_destination
 from app.services.model_providers.model_connection import (
     AUTH_STYLE_X_API_KEY,
     ModelConnection,
@@ -296,6 +297,8 @@ class AnthropicProvider(ModelProvider):
             require_vision_model(model)
 
         connection = self._resolve_connection()
+        destination = connection.url(MESSAGES_PATH)
+        check_destination("model", destination)
         timeout = httpx.Timeout(connection.timeout, connect=10.0)
         async with httpx.AsyncClient(
             transport=self._transport, timeout=timeout
@@ -303,7 +306,7 @@ class AnthropicProvider(ModelProvider):
             try:
                 async with client.stream(
                     "POST",
-                    connection.url(MESSAGES_PATH),
+                    destination,
                     headers=connection.headers,
                     json=payload,
                 ) as response:

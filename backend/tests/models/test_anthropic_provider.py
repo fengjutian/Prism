@@ -3,6 +3,7 @@
 全部用 `httpx.MockTransport` 打桩：不连网，也不装 Anthropic SDK。
 """
 
+import asyncio
 import json
 
 import httpx
@@ -10,10 +11,35 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.services.model_providers.anthropic_provider import AnthropicProvider
 from app.services.model_providers.model_gateway import StreamDone, TextDelta
 
 MODEL = "claude-sonnet-4-5"
+
+
+def test_egress_gate_blocks_before_transport_and_is_tenant_scoped(monkeypatch):
+    received = []
+
+    def handler(request):
+        received.append(request)
+        return httpx.Response(403, json={"error": "test response"})
+
+    monkeypatch.setattr(settings, "data_egress_enabled", True)
+    monkeypatch.setattr(settings, "data_egress_allowlist", {
+        current_tenant(): ["model:https://api.anthropic.test/v1/messages"],
+    })
+    token = set_tenant("egress-denied")
+    try:
+        with pytest.raises(AppError) as denied:
+            asyncio.run(_collect(_provider(handler)))
+        assert denied.value.status_code == 403
+        assert received == []
+    finally:
+        reset_tenant(token)
+    with pytest.raises(AppError):
+        asyncio.run(_collect(_provider(handler)))
+    assert len(received) == 1
 
 
 def _provider(handler, **kwargs) -> AnthropicProvider:

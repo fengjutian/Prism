@@ -34,6 +34,7 @@ from app.services.artifacts.service import (
 )
 from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
 from app.services.execution.executor_policy import validate_image
+from app.services.governance.data_egress import check_destination
 from app.services.integrations.mcp_client import McpError
 from app.services.integrations.mcp_pool import get_mcp_pool
 from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
@@ -195,6 +196,8 @@ async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[
             status_code=500,
         )
 
+    destination = f"{server_name}:{server.url}" if server.transport == TRANSPORT_HTTP else server_name
+    check_destination("mcp", destination)
     timeout = min(tool.timeout_seconds or settings.mcp_timeout_seconds, settings.mcp_timeout_seconds)
     if server.transport == TRANSPORT_HTTP:
         # streamable-http 的单请求另有一道上限：比整体预算更紧时以它为准。

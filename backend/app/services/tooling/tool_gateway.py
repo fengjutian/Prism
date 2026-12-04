@@ -374,6 +374,8 @@ class ToolGateway:
                 result = read_slice(
                     self._db,
                     invocation_id=str(arguments.get("invocation_id") or ""),
+                    agent_id=agent_id,
+                    conversation_id=conversation_id,
                     offset=int(arguments.get("offset") or 0),
                     limit=arguments.get("limit"),
                 )

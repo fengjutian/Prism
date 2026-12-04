@@ -231,3 +231,8 @@
 }
 .knowledge-chunk-form { display: grid; gap: 8px; }
 .knowledge-text-editor-name { overflow-wrap: anywhere; }
+.knowledge-folder-sync { display: grid; justify-items: start; gap: 10px; }
+.knowledge-folder-sync p { margin: 0; }
+.knowledge-folder-sync small { overflow-wrap: anywhere; }
+.knowledge-sync-remove { display: flex; gap: 8px; align-items: center; }
+.knowledge-sync-remove input { accent-color: var(--accent); }
