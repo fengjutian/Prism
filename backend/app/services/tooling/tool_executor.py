@@ -3,7 +3,7 @@
 关键安全性质：**注册一个 ToolDefinition 不会产生任何执行能力**。
 只有下面三条路径之一能真正执行，其余一律显式失败，绝不「悄悄降级」：
 
-1. `builtin` —— 名字命中内建白名单（echo、current_time）；
+1. `builtin` —— 名字命中内建白名单（echo、current_time，以及浏览器那三个异步实现）；
 2. `mcp` —— 转发给**运维声明或平台超管装好**的 MCP 服务器（环境变量
    `MCP_SERVERS` 或受管目录），数据库里只保存服务器名，不能携带命令行；
 3. `executor` —— 交给 Rust Executor，在 Docker 容器里执行（V0.3）；
@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import shutil
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.core.config import settings
@@ -32,6 +32,7 @@ from app.services.artifacts.service import (
     collect_from_workspace,
     resolve_input_mounts,
 )
+from app.services.browser.tools import BROWSER_TOOL_NAMES, run_browser_tool
 from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
 from app.services.execution.executor_policy import validate_image
 from app.services.governance.data_egress import check_destination
@@ -74,6 +75,20 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
 }
 
 
+AsyncBuiltinImplementation = Callable[..., Awaitable[dict[str, Any]]]
+
+# 异步内建实现的唯一白名单。统一签名：
+#
+#     async def impl(tool_name, arguments, *, artifact_store, invocation_id, run_id, agent_id)
+#
+# 为什么不复用上面那份：同步实现会被 `asyncio.to_thread` 丢进线程池，而浏览器
+# 必须留在当前事件循环里——CDP 的 WebSocket 连接绑定在创建它的循环上，
+# 换一个循环复用会直接报 `attached to a different loop`。
+BUILTIN_ASYNC_IMPLEMENTATIONS: dict[str, AsyncBuiltinImplementation] = {
+    name: run_browser_tool for name in BROWSER_TOOL_NAMES
+}
+
+
 async def execute_tool(
     tool: ToolDefinition,
     arguments: dict[str, Any],
@@ -93,7 +108,15 @@ async def execute_tool(
     由调用方（工具网关）从数据库读好传进来——执行层不碰会话，也不碰租户。
     """
     if tool.execution_type == "builtin":
-        return await _execute_builtin(tool, arguments, directory_grant_key=directory_grant_key)
+        return await _execute_builtin(
+            tool,
+            arguments,
+            directory_grant_key=directory_grant_key,
+            artifact_store=artifact_store,
+            invocation_id=invocation_id,
+            run_id=run_id,
+            agent_id=agent_id,
+        )
     if tool.execution_type == "mcp":
         return await _execute_mcp(tool, arguments)
     if tool.execution_type == "executor":
@@ -123,8 +146,37 @@ async def execute_tool(
 
 
 async def _execute_builtin(
-    tool: ToolDefinition, arguments: dict[str, Any], *, directory_grant_key: str | None,
+    tool: ToolDefinition,
+    arguments: dict[str, Any],
+    *,
+    directory_grant_key: str | None,
+    artifact_store: ArtifactStore | None = None,
+    invocation_id: str | None = None,
+    run_id: str | None = None,
+    agent_id: str | None = None,
 ) -> dict[str, Any]:
+    # 异步实现先查：它要的是当前事件循环，不能进线程池。
+    async_impl = BUILTIN_ASYNC_IMPLEMENTATIONS.get(tool.name)
+    if async_impl is not None:
+        try:
+            return await asyncio.wait_for(
+                async_impl(
+                    tool.name,
+                    arguments,
+                    artifact_store=artifact_store,
+                    invocation_id=invocation_id,
+                    run_id=run_id,
+                    agent_id=agent_id,
+                ),
+                timeout=tool.timeout_seconds,
+            )
+        except TimeoutError as exc:
+            raise AppError(
+                ErrorCode.TOOL_TIMEOUT,
+                f"工具执行超时（{tool.timeout_seconds}s）",
+                status_code=504,
+            ) from exc
+
     implementation = BUILTIN_IMPLEMENTATIONS.get(tool.name)
     if implementation is None:
         raise AppError(

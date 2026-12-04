@@ -5,4 +5,5 @@ The event loop scope for asynchronous fixtures will default to the fixture scope
 .....................................................................sss [  3%]
 s....ssss.s.s.s.s.s.s..ss.sssssssss..ss..ss.s.s.s..ss.s...sss.s.......ss [  7%]
 sssss.s.s.s.s.s.s.s..ss.s.s.s.s.s.....sssss.s.s.s.s.s.s.s.s.s.s.s.s.s.s. [ 11%]
-s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s
+s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s....ssss..ss..ss. [ 15%]
+s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s

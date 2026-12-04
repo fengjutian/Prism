@@ -43,6 +43,13 @@ pillow==13.0.0
 # 启用：KNOWLEDGE_EMBEDDING_BACKEND=onnx（默认仍是 local-hash，行为不变）。
 # 详见 docs/features/models/onnx-embedding-backend.md。
 
+# ---- 浏览器自动化（第三方库，不搬运源码）----
+# 只管 CDP / DOM / 动作集；profile、会话生命周期、截图产物由
+# backend/app/services/browser/ 负责。MIT，见
+# docs/features/tools/browser-automation.md。
+# 固定版本：上游把 tool_interface 的内部注册表当私有符号用，1.0.x 之间也可能挪动。
+octop-browser==1.0.1
+
 # ---- 本地独立包：IM 渠道网关 ----
 # 源码在 gateway/，契约与边界见 docs/features/integrations/im-gateway-package.md。
 # 注意：pip 的 -e 路径按**当前工作目录**解析，不是按本文件所在目录。
