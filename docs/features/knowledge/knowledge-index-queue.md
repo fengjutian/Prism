@@ -172,6 +172,8 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 | `KNOWLEDGE_INDEX_MAX_JOBS_PER_TICK` | `5` | 单轮最多处理多少任务 |
 | `KNOWLEDGE_INDEX_STAGING_DIR` | 空（挂在 artifact 目录下） | 原件暂存目录 |
 | `KNOWLEDGE_RETAIN_ORIGINALS` | `false` | 保留成功索引的上传原件 |
+
+引用详情和检索测试的片段上下文提供「查看原件」。常见图片在对话框内预览，PDF 使用浏览器查看器打开，其余格式可下载。旧文档如已清理原件，需开启保留后重新上传。
 | `KNOWLEDGE_OCR_PROVIDER` | `disabled` | `disabled` / `pytesseract` |
 | `KNOWLEDGE_OCR_LANGUAGES` | `chi_sim+eng` | tesseract 识别语言 |
 

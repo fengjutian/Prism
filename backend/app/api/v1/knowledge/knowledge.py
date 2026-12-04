@@ -33,6 +33,14 @@ from app.services.knowledge_base.knowledge import (
     list_visible_bases,
 )
 
+_ORIGINAL_PREVIEW_TYPES = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".bmp": "image/bmp",
+}
+
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 
@@ -311,6 +319,7 @@ def get_document(
 def download_original(
     base_id: str,
     document_id: str,
+    preview: bool = Query(False),
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -332,7 +341,10 @@ def download_original(
             return FileResponse(
                 path,
                 filename=job.filename,
-                media_type="application/octet-stream",
+                media_type=(
+                    _ORIGINAL_PREVIEW_TYPES.get(path.suffix.lower(), "application/octet-stream")
+                    if preview else "application/octet-stream"
+                ),
                 headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
             )
     raise AppError(ErrorCode.NOT_FOUND, "Knowledge document original not available", status_code=404)

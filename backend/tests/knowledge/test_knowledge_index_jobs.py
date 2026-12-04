@@ -407,6 +407,22 @@ def test_retained_original_tracks_successful_document_version(client, monkeypatc
     assert client.get(original_url).status_code == 404
 
 
+def test_pdf_original_preview_preserves_attachment_and_mime_type(client, monkeypatch):
+    from app.services.knowledge_base import index_worker
+
+    monkeypatch.setattr(settings, "knowledge_retain_originals", True)
+    monkeypatch.setattr(index_worker, "_extract_job_text", lambda *_: "Extracted PDF text.")
+    base = _create_base(client)
+    document = _upload(client, base["id"], "policy.pdf", b"%PDF-1.4 example").json()
+    _drain()
+    url = f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/original"
+    assert client.get(url).headers["content-type"] == "application/octet-stream"
+    preview = client.get(url, params={"preview": "true"})
+    assert preview.headers["content-type"] == "application/pdf"
+    assert preview.headers["content-disposition"].startswith("attachment")
+    assert preview.content == b"%PDF-1.4 example"
+
+
 def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monkeypatch):
     import httpx
     from app.services.knowledge_base import remote_embedding

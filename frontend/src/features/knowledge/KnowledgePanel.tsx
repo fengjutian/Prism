@@ -20,6 +20,7 @@ import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory,localKnowledgeFilename,readLocalKnowledgeFile} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
+import {KnowledgeOriginal} from "./KnowledgeOriginal";
 
 const acceptedKnowledgeFiles=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
 
@@ -453,6 +454,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 {item.seq===focusedHere.source?.seq&&t("· 引用")}</Typography.Text>
               <pre className="payload">{item.text}</pre>
             </div>)}
+            <KnowledgeOriginal key={focusedHere.document.id} baseId={selected.id}
+              id={focusedHere.document.id} name={focusedHere.document.name}/>
           </section>}
           <section className="knowledge-drawer-section">
             <div className="knowledge-drawer-toolbar">
@@ -539,6 +542,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                     <pre className="payload">{item.text}</pre>
                   </div>)}
                   <Button size="small" onClick={()=>setPassage(null)}>{t("收起上下文")}</Button>
+                  <KnowledgeOriginal baseId={selected.id} id={hit.document_id} name={hit.document}/>
                 </div>}
               </div>
             </List.Item>}/>}

@@ -754,6 +754,16 @@ export const api={
   request<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`,{method:"POST"}),
  reindexKnowledgeBase:(baseId:string)=>
   request<{embedding_model:string;chunk_count:number}>(`/knowledge-bases/${encodeURIComponent(baseId)}/reindex`,{method:"POST"}),
+ knowledgeOriginal:async (baseId:string,id:string,filename:string,signal:AbortSignal)=>{
+  const path=`/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/original?preview=true`;
+  const res=await fetch(`${getApiBase()}${path}`,authedInit({signal},tokenStore.get()));
+  if(res.status===404) return null;
+  if(!res.ok) throw new ApiError(await describeError(res),res.status);
+  const disposition=res.headers.get("Content-Disposition")??"";
+  const encoded=/filename\*=utf-8''([^;]+)/i.exec(disposition)?.[1];
+  const quoted=/filename="([^"]+)"/i.exec(disposition)?.[1];
+  return {blob:await res.blob(),filename:encoded?decodeURIComponent(encoded):quoted??filename};
+ },
  knowledgeIndexJobs:(baseId:string)=>
   request<Page<IndexJob>>(`/knowledge-bases/${baseId}/index-jobs`),
  ocrStatus:()=>request<OcrStatus>("/knowledge-ocr-status"),
