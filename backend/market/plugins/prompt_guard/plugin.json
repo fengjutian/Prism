@@ -1,0 +1,12 @@
+{
+  "id": "prompt_guard",
+  "version": "1.0.0",
+  "kind": "hook",
+  "description": "在工具执行前拦截危险命令（示例钩子插件）",
+  "icon": "🛡️",
+  "group": "ops",
+  "entry": "hook.py",
+  "hooks": ["before_tool"],
+  "timeout_seconds": 3,
+  "market": {"title": "危险命令守卫", "author": "平台内置", "category": "ops", "tags": ["hook", "security"], "summary": "执行前拦截高危命令"}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "writing_coach",
+  "version": "1.0.0",
+  "kind": "skill",
+  "description": "把「写得更清楚」沉淀成一条可复用的技能（示例技能插件）",
+  "icon": "✍️",
+  "group": "lifestyle",
+  "market": {"title": "写作教练", "author": "平台内置", "category": "lifestyle", "tags": ["skill", "writing"], "summary": "可导入技能库的写作检查清单"}
+}

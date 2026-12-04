@@ -105,7 +105,7 @@ Community PRs and adopted issue reports are credited inline per release and coll
 
 ### Changed
 
-- The Hermes installation instructions in `docs/integrations.md` and the provider README now use `hermes plugins install TencentCloud/prism-memory/plugins/hermes/prismmemory --ref <full 40-character SHA>` to install directly from this repository, and `hermes --print-runtime-command` to find the gateway interpreter. The standalone `prism-memory-hermes` plugin package is unpublished on PyPI, where the old command returned 404. `installer.py` is an in-repository end-to-end test tool (#10, #16, reported by @AceJY and fixed by @fengyue-xve).
+- The Hermes installation instructions in `docs/integrations.md` and the provider README now use `hermes plugins install TencentCloud/octop-memory/plugins/hermes/prismmemory --ref <full 40-character SHA>` to install directly from this repository, and `hermes --print-runtime-command` to find the gateway interpreter. The standalone `prism-memory-hermes` plugin package is unpublished on PyPI, where the old command returned 404. `installer.py` is an in-repository end-to-end test tool (#10, #16, reported by @AceJY and fixed by @fengyue-xve).
 
 ## [1.0.2] - 2026-10-16
 
@@ -309,5 +309,5 @@ New command groups: `raw`, `candidate`, `atom`, `entity`, `journal`, `page`, `re
 - Namespace isolation: multiple agents share one database safely.
 - Backend factory: resolve `"sqlite"` / `"postgres"` / `"qdrant"` strings to implementations.
 
-[Unreleased]: https://github.com/TencentCloud/prism-memory/compare/v1.0.8...HEAD
-[0.2.0]: https://github.com/TencentCloud/prism-memory/compare/v0.1.3...v0.2.0
+[Unreleased]: https://github.com/TencentCloud/octop-memory/compare/v1.0.8...HEAD
+[0.2.0]: https://github.com/TencentCloud/octop-memory/compare/v0.1.3...v0.2.0

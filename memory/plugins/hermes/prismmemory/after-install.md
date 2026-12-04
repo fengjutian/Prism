@@ -6,4 +6,4 @@ Verify loading with `hermes memory status` and search a phrase from a test conve
 
 If dependencies fail to install, install `prism-memory[cli]` into Hermes' actual Python interpreter.
 The native plugin does not include `prismmemory.installer`.
-See the [shared integration guide](https://github.com/TencentCloud/prism-memory/blob/main/docs/integrations.md#hermes).
+See the [shared integration guide](https://github.com/TencentCloud/octop-memory/blob/main/docs/integrations.md#hermes).

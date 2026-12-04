@@ -100,14 +100,14 @@ The one-line installers use the published `main` branch. Use a local checkout to
 macOS / Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.sh \
   | sh -s -- --url https://<memory-host>/mcp/ --token "$OCTOP_TOKEN"
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
+irm https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
 .\install.ps1 -Url https://<memory-host>/mcp/ -Token $env:OCTOP_TOKEN
 ```
 
@@ -214,7 +214,7 @@ Legacy `recall.limit`/`total_chars` remain compatible; new configuration uses `d
 Hermes' installer accepts `owner/repo/path/to/plugin`, so the provider can be installed directly from this repository:
 
 ```bash
-hermes plugins install TencentCloud/prism-memory/plugins/hermes/prismmemory \
+hermes plugins install TencentCloud/octop-memory/plugins/hermes/prismmemory \
   --ref <full-40-character-commit-SHA>
 hermes memory setup
 hermes gateway restart

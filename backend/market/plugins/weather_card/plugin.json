@@ -1,0 +1,25 @@
+{
+  "id": "weather_card",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "查询城市的天气概要（演示插件自带界面的写法）",
+  "icon": "🌤️",
+  "group": "lifestyle",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "city": {"type": "string", "description": "城市名"}
+    },
+    "required": ["city"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [
+    {"name": "unit", "type": "select", "label": "温度单位", "options": ["celsius", "fahrenheit"], "default": "celsius"}
+  ],
+  "ui": {"entry": "ui/dist/index.js"},
+  "market": {"title": "天气卡片", "author": "平台内置", "category": "lifestyle", "tags": ["weather", "ui"], "summary": "自带界面的插件示例"},
+  "command": ["python", "main.py"]
+}

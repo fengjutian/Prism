@@ -7,9 +7,9 @@ body:
     attributes:
       value: |
         Have an idea or want to connect a new agent host? Share the use case below.
-        For open-ended architecture brainstorming, start a thread in [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions).
+        For open-ended architecture brainstorming, start a thread in [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions).
 
-        有新点子或想接入新 Agent 宿主？欢迎在下方描述你的场景；开放式架构探讨欢迎直接发到 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)。
+        有新点子或想接入新 Agent 宿主？欢迎在下方描述你的场景；开放式架构探讨欢迎直接发到 [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions)。
   - type: textarea
     id: problem
     attributes:

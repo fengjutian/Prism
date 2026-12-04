@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="assets/images/banner.jpeg" alt="Prism Memory — 帮你珍藏记忆的小章鱼" width="880" />
-</p>
+> **这是 [octop-memory](https://github.com/TencentCloud/octop-memory) v1.0.8（MIT）的搬运副本。**
+> 只改了包名，见 [UPSTREAM.md](UPSTREAM.md) 与 [NOTICE](NOTICE)。
+> Prism 侧的宿主接线（存储布局、召回注入、捕获、管理接口）在 Prism 仓库：
+> `docs/features/knowledge/memory-library.md`。
+> 下面的上游文档说明了这个库的完整能力。
 
 <p align="center">
   <strong>让 Agent 记住重要的事。</strong><br />
@@ -13,7 +15,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-E85D75" /></a>
   <a href="pyproject.toml"><img alt="Core dependencies: 0" src="https://img.shields.io/badge/Core_dependencies-0-E85D75" /></a>
   <a href="#可选依赖"><img alt="Storage: SQLite and PostgreSQL" src="https://img.shields.io/badge/Storage-SQLite_%7C_PostgreSQL-4169E1" /></a>
-  <a href="https://github.com/TencentCloud/prism-memory/discussions"><img alt="GitHub Discussions" src="https://img.shields.io/github/discussions/TencentCloud/prism-memory?color=6e40c9" /></a>
+  <a href="https://github.com/TencentCloud/octop-memory/discussions"><img alt="GitHub Discussions" src="https://img.shields.io/github/discussions/TencentCloud/octop-memory?color=6e40c9" /></a>
   <a href="https://discord.gg/QnWdhJxq9h"><img alt="Discord" src="https://img.shields.io/badge/Discord-%E5%8A%A0%E5%85%A5-5865F2?logo=discord&amp;logoColor=white" /></a>
 </p>
 
@@ -25,7 +27,7 @@
   <a href="#代码架构">架构</a> ·
   <a href="#社区与共建">社区与共建</a> ·
   <a href="CONTRIBUTING.md">参与贡献</a> ·
-  <a href="https://github.com/TencentCloud/prism-memory/wiki">Wiki 指南</a>
+  <a href="https://github.com/TencentCloud/octop-memory/wiki">Wiki 指南</a>
 </p>
 
 <p align="center">
@@ -112,7 +114,7 @@ prism-memory serve --host 127.0.0.1 --port 8790
 一行命令安装 **Claude Code / Codex / Cursor / Kiro / DSH** 的自动召回与会话上报 hooks：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.sh \
   | sh -s -- --url http://127.0.0.1:8790/mcp/ --token omcp_…
 ```
 
@@ -258,9 +260,9 @@ Candidate 不代表每条都需要人工审批：promotion 会按价值、证据
 
 Prism Memory 正在开源演进中——无论是提交记忆 Bad Case Report、给新 Agent 写适配插件，还是参与 Roadmap 投票，都非常欢迎你加入：
 
-- **💡 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)** — 问答交流、未确认 Bad Case 讨论与调优、公开 Roadmap 投票、宿主玩法分享，以及加入 **「Octop 记忆官」** 共建计划。
-- **🧪 [提交 Bad Case Report](https://github.com/TencentCloud/prism-memory/issues/new?template=bad_case_report.yml)** — 遇到可复现的漏召回、噪音注入、冲突未更新或提炼偏差？提交脱敏的 Bad Case Report（`bad-case` 标签），采纳进官方评测回归集（`eval-adopted`）后将在 [CHANGELOG.md](CHANGELOG.md) 与 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) 中署名致谢！
-- **🎯 [新手友好任务（Good First Issues）](https://github.com/TencentCloud/prism-memory/labels/good%20first%20issue)** — 适合首次参与开源贡献的小步任务。
+- **💡 [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions)** — 问答交流、未确认 Bad Case 讨论与调优、公开 Roadmap 投票、宿主玩法分享，以及加入 **「Octop 记忆官」** 共建计划。
+- **🧪 [提交 Bad Case Report](https://github.com/TencentCloud/octop-memory/issues/new?template=bad_case_report.yml)** — 遇到可复现的漏召回、噪音注入、冲突未更新或提炼偏差？提交脱敏的 Bad Case Report（`bad-case` 标签），采纳进官方评测回归集（`eval-adopted`）后将在 [CHANGELOG.md](CHANGELOG.md) 与 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) 中署名致谢！
+- **🎯 [新手友好任务（Good First Issues）](https://github.com/TencentCloud/octop-memory/labels/good%20first%20issue)** — 适合首次参与开源贡献的小步任务。
 - **💬 [Discord 社区](https://discord.gg/QnWdhJxq9h)** — 加入 Octop 生态 Discord 与开发者实时交流。
 - **📱 客户企业微信交流群** — 扫码入群，与维护者和记忆官们直接交流：
 
@@ -294,8 +296,8 @@ PostgreSQL 行为测试需通过 `TEST_POSTGRES_DSN` 连接真实测试服务；
 
 感谢所有通过 PR、Issue 反馈、设计讨论和 Bad Case Report 参与共建 Prism Memory 的开发者！完整致谢名单（含提 Issue 与非代码贡献者）见 [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)，各版本逐条致谢见 [CHANGELOG.md](CHANGELOG.md)。
 
-<a href="https://github.com/TencentCloud/prism-memory/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=TencentCloud/prism-memory" alt="Prism Memory contributors" />
+<a href="https://github.com/TencentCloud/octop-memory/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=TencentCloud/octop-memory" alt="Prism Memory contributors" />
 </a>
 
 ## 📄 许可证

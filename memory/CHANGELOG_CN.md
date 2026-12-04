@@ -100,7 +100,7 @@
 
 ### 变更
 
-- **修正 Hermes 安装文档**：`docs/integrations.md` 与 provider README 收敛为一条可用路径——用 `hermes plugins install TencentCloud/prism-memory/plugins/hermes/prismmemory --ref <完整 40 位 SHA>` 从本仓子目录直接安装，无需独立插件仓库；并补充用 `hermes --print-runtime-command` 获取网关实际解释器。同时写明仓库未向 PyPI 发布独立的 `prism-memory-hermes` 插件包（按旧命令执行会 404），`installer.py` 仅为仓库内 E2E 工具（#10，#16，感谢 @AceJY 反馈、@fengyue-xve 修复）。
+- **修正 Hermes 安装文档**：`docs/integrations.md` 与 provider README 收敛为一条可用路径——用 `hermes plugins install TencentCloud/octop-memory/plugins/hermes/prismmemory --ref <完整 40 位 SHA>` 从本仓子目录直接安装，无需独立插件仓库；并补充用 `hermes --print-runtime-command` 获取网关实际解释器。同时写明仓库未向 PyPI 发布独立的 `prism-memory-hermes` 插件包（按旧命令执行会 404），`installer.py` 仅为仓库内 E2E 工具（#10，#16，感谢 @AceJY 反馈、@fengyue-xve 修复）。
 
 ## [1.0.2] - 2026-10-16
 
@@ -291,5 +291,5 @@
 - 命名空间隔离允许多个智能体安全共用一个数据库。
 - 后端工厂将 `"sqlite"`、`"postgres"` 和 `"qdrant"` 字符串解析为相应实现。
 
-[Unreleased]: https://github.com/TencentCloud/prism-memory/compare/v1.0.8...HEAD
-[0.2.0]: https://github.com/TencentCloud/prism-memory/compare/v0.1.3...v0.2.0
+[Unreleased]: https://github.com/TencentCloud/octop-memory/compare/v1.0.8...HEAD
+[0.2.0]: https://github.com/TencentCloud/octop-memory/compare/v0.1.3...v0.2.0

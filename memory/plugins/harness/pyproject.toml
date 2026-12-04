@@ -24,9 +24,9 @@ dependencies = ["prism-memory>=0.9.2"]
 prism-memory-harness = "prismmemory_harness.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/TencentCloud/prism-memory"
-Repository = "https://github.com/TencentCloud/prism-memory"
-Issues = "https://github.com/TencentCloud/prism-memory/issues"
+Homepage = "https://github.com/TencentCloud/octop-memory"
+Repository = "https://github.com/TencentCloud/octop-memory"
+Issues = "https://github.com/TencentCloud/octop-memory/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["prismmemory_harness"]

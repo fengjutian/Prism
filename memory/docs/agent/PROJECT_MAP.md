@@ -155,7 +155,7 @@ the memory service. See the [Codex integration guide](../integrations.md) and [i
 
 ## Repository integration map
 
-The repositories are [prism-memory](https://github.com/TencentCloud/prism-memory),
+The repositories are [prism-memory](https://github.com/TencentCloud/octop-memory),
 [octop-harness](https://github.com/TencentCloud/octop-harness), and [Octop](https://github.com/TencentCloud/Octop).
 Checkout directory names are not an interface; paths below belong to their named repository,
 without requiring fixed adjacent clone locations. This library offers runtime APIs, CLI, and bridge;

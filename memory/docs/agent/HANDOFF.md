@@ -12,10 +12,10 @@ PostgreSQL, real hosts, or release artifacts.
 
 | Merged work | History | Durable knowledge and follow-up boundaries |
 |---|---|---|
-| Batched extraction, restart-persistent cursor, atomic candidate/cursor commit | [#25](https://github.com/TencentCloud/prism-memory/issues/25), [PR #29](https://github.com/TencentCloud/prism-memory/pull/29) | [Extraction and durable progress](PROJECT_MAP.md#extraction-and-durable-progress); rollback, retry, and restart checks in [TEST_MATRIX](TEST_MATRIX.md) |
-| Background manual-document review, public entry point, conservative legacy-audit upgrade | [PR #31](https://github.com/TencentCloud/prism-memory/pull/31), [PR #32](https://github.com/TencentCloud/prism-memory/pull/32), [PR #33](https://github.com/TencentCloud/prism-memory/pull/33) | [Manual document governance](PROJECT_MAP.md#manual-document-governance), ADR-042; hosts still register a scheduler/provider and need a version exposing public background review |
-| EntityPage conditional writeback and concurrent revision migration | [PR #24](https://github.com/TencentCloud/prism-memory/pull/24) | ADR-043, [page regeneration](PROJECT_MAP.md#page-regeneration); every writer and custom backend must maintain revision semantics |
-| Windows host globs, Hermes model configuration, installation instructions | [PR #26](https://github.com/TencentCloud/prism-memory/pull/26), [PR #15](https://github.com/TencentCloud/prism-memory/pull/15), [PR #16](https://github.com/TencentCloud/prism-memory/pull/16) | [Host files](PROJECT_MAP.md#host-files-and-migration), [integration guide](../integrations.md); real-host installation/lifecycle need separate checks |
+| Batched extraction, restart-persistent cursor, atomic candidate/cursor commit | [#25](https://github.com/TencentCloud/octop-memory/issues/25), [PR #29](https://github.com/TencentCloud/octop-memory/pull/29) | [Extraction and durable progress](PROJECT_MAP.md#extraction-and-durable-progress); rollback, retry, and restart checks in [TEST_MATRIX](TEST_MATRIX.md) |
+| Background manual-document review, public entry point, conservative legacy-audit upgrade | [PR #31](https://github.com/TencentCloud/octop-memory/pull/31), [PR #32](https://github.com/TencentCloud/octop-memory/pull/32), [PR #33](https://github.com/TencentCloud/octop-memory/pull/33) | [Manual document governance](PROJECT_MAP.md#manual-document-governance), ADR-042; hosts still register a scheduler/provider and need a version exposing public background review |
+| EntityPage conditional writeback and concurrent revision migration | [PR #24](https://github.com/TencentCloud/octop-memory/pull/24) | ADR-043, [page regeneration](PROJECT_MAP.md#page-regeneration); every writer and custom backend must maintain revision semantics |
+| Windows host globs, Hermes model configuration, installation instructions | [PR #26](https://github.com/TencentCloud/octop-memory/pull/26), [PR #15](https://github.com/TencentCloud/octop-memory/pull/15), [PR #16](https://github.com/TencentCloud/octop-memory/pull/16) | [Host files](PROJECT_MAP.md#host-files-and-migration), [integration guide](../integrations.md); real-host installation/lifecycle need separate checks |
 
 Earlier connection-capacity fixes, structured-error isolation, manual-document priority, and naming cleanup
 are part of the current implementation. See [PROJECT_MAP](PROJECT_MAP.md), ADR-037 through ADR-042, and
@@ -41,12 +41,12 @@ The changes are local pending review and release. Roll all writers for a space f
 - **Scope and acceptance:** Add bounded retention methods (`delete_rejected_candidates`, `delete_deprecated_atoms`, `delete_orphan_raw_events`) to `MemoryBackend`, `SqliteMemoryBackend`, `PostgresMemoryBackend`, and `Memory`, matching `delete_journal`. Route `run_gc()` through those methods while preserving safe no-op behavior for partial/custom backends without them. Issues #70 and #71 define the follow-up tree and Episode retention behavior below.
 - **Approach and key files:** `storage/backends/__init__.py`, `storage/backends/sqlite.py`, `storage/backends/postgres.py`, `core.py`, `pipeline/lifecycle/gc.py`. SQL filtering orders eligible rows ascending by timestamp with `LIMIT` to eliminate starvation and avoid hydrating full rows. `delete_orphan_raw_events` runs a `LIMIT 1` index probe on `raw_events` before scanning references, avoiding SQLite full-table reference scans and PostgreSQL CTE JIT compilation overhead (~284 ms down to ~0.04 ms on a 50k-atom/50k-raw empty-expiration benchmark with default `jit=on`). PostgreSQL reference exclusion and deletion are strictly scoped by `namespace`.
 - **Validation:** Verified against SQLite and dedicated PostgreSQL 16 via `TEST_POSTGRES_DSN=... make all RUN=".venv/bin/python -m"` (ruff, strict mypy, full pytest including `TestLifecycleGcParity` and `test_postgres_gc_isolates_namespaces`). Optional external-host suites (`octop_harness` middleware and `HERMES_SOURCE` E2E) skipped without those checkouts.
-- [PR #69](https://github.com/TencentCloud/prism-memory/pull/69) supplies the shared lifecycle implementation.
+- [PR #69](https://github.com/TencentCloud/octop-memory/pull/69) supplies the shared lifecycle implementation.
 
 ### Episode evidence and deprecated tree leaves
 
-⚠️ Recall/write path change. [#70](https://github.com/TencentCloud/prism-memory/issues/70) and
-[#71](https://github.com/TencentCloud/prism-memory/issues/71) are implemented locally on the dual-backend GC from #69.
+⚠️ Recall/write path change. [#70](https://github.com/TencentCloud/octop-memory/issues/70) and
+[#71](https://github.com/TencentCloud/octop-memory/issues/71) are implemented locally on the dual-backend GC from #69.
 Expired raw events referenced only by an Episode were deleted. Archived atoms left visible or empty leaves.
 Both SQL backends must retain the two forms of Episode evidence, unlink leaves on deprecation, and repair
 legacy dangling leaves within the GC limit. See [the storage contract](PROJECT_MAP.md#data-and-writes).
@@ -95,7 +95,7 @@ published revision after storing it. See [terminal setup](../../plugins/harness/
 
 ### Standalone memory space isolation
 
-- Local follow-up to [Memory PR #59](https://github.com/TencentCloud/prism-memory/pull/59), based on `c32e45a`.
+- Local follow-up to [Memory PR #59](https://github.com/TencentCloud/octop-memory/pull/59), based on `c32e45a`.
 - **⚠️ Recall/write path change** — The standalone server checks token scope changes in the control-store transaction and requires a registered space before MCP access. Registration and opening reject a shared SQLite table prefix in the same physical file, including file aliases and older configurations. PostgreSQL namespaces remain unique across the control store.
 - Space registration resolves the configured database for both CLI and API callers. Repeating the same binding confirms it. A different target returns HTTP 409 and keeps the original registration. The paired [Octop PR](https://github.com/TencentCloud/Octop/pull/2887) still needs to stop token issuance on conflict.
 - **⚠️ Recall/write path change** — Standalone MCP search defaults to durable atoms. Explicit `raw` uses the existing event search and returns readable paths. `memory_get` supports `start` and returns the excerpt as `content` for existing clients.
@@ -107,7 +107,7 @@ published revision after storing it. See [terminal setup](../../plugins/harness/
 
 ### Raw image search
 
-- **Status** — Under review in [Memory PR #54](https://github.com/TencentCloud/prism-memory/pull/54) for [Octop #2989](https://github.com/TencentCloud/Octop/issues/2989).
+- **Status** — Under review in [Memory PR #54](https://github.com/TencentCloud/octop-memory/pull/54) for [Octop #2989](https://github.com/TencentCloud/Octop/issues/2989).
 - **⚠️ Recall/write path change** — Index and rank captions from raw events. Skip serialized image blocks and image-only placeholders before applying the result limit. Keep original records and virtual-path reads for evidence. Fresh stores initialize empty indexes. Existing stores require `db upgrade-index` during the deployment window.
   Raw recall returns an actionable pending status while capture, evidence reads, and automatic atom recall continue.
 - **Validation** — `make all` with disposable PostgreSQL 16, the SQLite namespace-copy regression, and both GIN variants. On old stores created by `c66e353`, the actual Harness tool returned the upgrade hint with and without atom hits. Capture and original reads stayed available, and a live reader found old and pending-period captions after the CLI ran. The Harness tool, service and recall-boundary suites passed 101 cases against the proposed Memory source.
@@ -181,7 +181,7 @@ and 17 skips. Its PG approval tests exercise both scheduled deferral and explici
 
 ### Atom-only automatic recall
 
-- **Status:** [PR #41](https://github.com/TencentCloud/prism-memory/pull/41) merged into develop as e43ca72; not in released v1.0.3. Publishing is outside this delivery. Historical validation below belongs to that PR.
+- **Status:** [PR #41](https://github.com/TencentCloud/octop-memory/pull/41) merged into develop as e43ca72; not in released v1.0.3. Publishing is outside this delivery. Historical validation below belongs to that PR.
 - **Problem:** Raw-only matches can inject ordinary conversation; page summaries also bypass canonical-atom selection.
 - **Scope and acceptance:** Automatic Service/pipeline/Hermes/OpenClaw prefetch uses canonical atoms only, including optional vector atom hits. No matching atoms returns empty. Explicit tools retain multi-source/raw access; no model calls, schema changes, extraction changes, or historical deletion.
 - **Recall/write path change:** Source selection for automatic prompt injection changes; existing promoted facts and writes are unchanged. Cache separates source modes.
@@ -192,7 +192,7 @@ and 17 skips. Its PG approval tests exercise both scheduled deferral and explici
 
 ### Recall token-coverage admission floor
 
-[PR #56](https://github.com/TencentCloud/prism-memory/pull/56) adds an opt-in lexical admission threshold. A matching word or phrase can admit a candidate whose remaining content is irrelevant. Increasing the threshold can also drop a useful paraphrase.
+[PR #56](https://github.com/TencentCloud/octop-memory/pull/56) adds an opt-in lexical admission threshold. A matching word or phrase can admit a candidate whose remaining content is irrelevant. Increasing the threshold can also drop a useful paraphrase.
 
 - **⚠️ Recall/write path change** — The follow-up checks coverage in `pipeline/recall/multi_source.py` before evidence deduplication, raw fallback, entity caps, and near-duplicate suppression. A single resolved owner satisfies the project name, and literal numbers count toward coverage. The default is zero. Thread cache keys include the requested result limit and the effective threshold.
 - **Verification** — The server test sends authenticated atom searches with the threshold disabled and enabled. Cached calls are compared with fresh calls in both directions and between positive thresholds. The lexical parity suite exercises actual SQLite and PostgreSQL reads independently of scheduling latency. Production per-source deadlines have separate tests.
@@ -202,7 +202,7 @@ and 17 skips. Its PG approval tests exercise both scheduled deferral and explici
 
 ### Pre-1.0 PostgreSQL schema recovery
 
-- **Status:** [PR #48](https://github.com/TencentCloud/prism-memory/pull/48) merged into develop as `50127ac`.
+- **Status:** [PR #48](https://github.com/TencentCloud/octop-memory/pull/48) merged into develop as `50127ac`.
 - **Problem:** 0.9.6 to 0.9.11 stored shared tables in PG schema `harness_memory`; 1.0.0 switched to `prism_memory` without moving rows, so upgraded PG users lost long-term memory (checkpoints on `public` are unaffected).
 - **Scope and acceptance:** Empty namespaces copy automatically on open, in an explicit transaction, with a marker; non-empty ones are reported by `Memory.legacy_schema_status()` and merged only through `Memory.merge_legacy_schema()` (dry run by default, one transaction, key conflicts skipped; an exact preview with `blocked` nodes stops it; deferrable unique constraints make it `unsupported`). Every purge records a `purged` marker so old rows never return, even if the role could not see them. Markers are read before the legacy tables. `harness_memory` is never modified. Per-namespace advisory lock; the automatic copy bounds every lock wait to 5 s and retries on the next open, while a host-called merge keeps the caller's lock_timeout. Namespaces named `harness_memory`/`prism_memory` migrate like any other. SQLite reports unsupported and rejects merge.
 - **⚠️ Recall/write path change:** Opening a PG namespace can add rows to all eleven namespace tables and its `{ns}:` meta keys, which then participate in recall and extraction cursors. Startup DDL now creates only missing indexes, so uncommitted writes elsewhere no longer stall other agents' startup.

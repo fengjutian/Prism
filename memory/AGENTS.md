@@ -101,7 +101,7 @@ The following requirements apply according to actual impact, not file count or w
    [GLOSSARY](docs/agent/GLOSSARY.md) for terms; and check [README_AUDIT](docs/agent/README_AUDIT.md)
    when public behavior changes.
 5. **Sync GitHub Wiki:** whenever `docs/` changes issue descriptions, status, known risks, or development plans,
-   update the corresponding pages in this repository's [GitHub Wiki](https://github.com/TencentCloud/prism-memory/wiki)
+   update the corresponding pages in this repository's [GitHub Wiki](https://github.com/TencentCloud/octop-memory/wiki)
    in the same work session. Keep affected English/Chinese pages aligned, cite the source Issue/PR/revision,
    and distinguish proposed, merged, and released behavior. Check the actual PR state before publishing;
    a validated PR is not a released fix. If Wiki access prevents synchronization, report the exact pending pages.

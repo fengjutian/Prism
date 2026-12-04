@@ -12,4 +12,4 @@ prism-memory openclaw doctor
 
 Requires Python 3.12+ with SQLite FTS5 and a host version compatible with `package.json`.
 Installation, configuration, profiles, troubleshooting and adapter development share one
-[OpenClaw / Hermes guide](https://github.com/TencentCloud/prism-memory/blob/main/docs/integrations.md#openclaw).
+[OpenClaw / Hermes guide](https://github.com/TencentCloud/octop-memory/blob/main/docs/integrations.md#openclaw).

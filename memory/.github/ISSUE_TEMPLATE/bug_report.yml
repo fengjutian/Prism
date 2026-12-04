@@ -7,9 +7,9 @@ body:
     attributes:
       value: |
         Thanks for reporting a bug! Please sanitize logs, credentials, and personal paths before submitting.
-        For general usage questions, please use [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions).
+        For general usage questions, please use [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions).
 
-        感谢反馈问题！提交前请先脱敏日志、密钥与个人路径；日常使用咨询欢迎前往 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)。
+        感谢反馈问题！提交前请先脱敏日志、密钥与个人路径；日常使用咨询欢迎前往 [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions)。
   - type: textarea
     id: what-happened
     attributes:

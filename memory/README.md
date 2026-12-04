@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="assets/images/banner.jpeg" alt="Prism Memory — a little octopus keeping memories safe" width="880" />
-</p>
+> **Vendored copy of [octop-memory](https://github.com/TencentCloud/octop-memory) v1.0.8 (MIT).**
+> Only package names were changed — see [UPSTREAM.md](UPSTREAM.md) and [NOTICE](NOTICE).
+> Prism's host wiring (storage layout, recall injection, capture, admin API) lives in the Prism
+> repository: `docs/features/knowledge/memory-library.md`.
+> The upstream text below documents the library's full capability set.
 
 <p align="center">
   <strong>Help your agent remember what matters.</strong><br />
@@ -13,7 +15,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-E85D75" /></a>
   <a href="pyproject.toml"><img alt="Core dependencies: 0" src="https://img.shields.io/badge/Core_dependencies-0-E85D75" /></a>
   <a href="#optional-dependencies"><img alt="Storage: SQLite and PostgreSQL" src="https://img.shields.io/badge/Storage-SQLite_%7C_PostgreSQL-4169E1" /></a>
-  <a href="https://github.com/TencentCloud/prism-memory/discussions"><img alt="GitHub Discussions" src="https://img.shields.io/github/discussions/TencentCloud/prism-memory?color=6e40c9" /></a>
+  <a href="https://github.com/TencentCloud/octop-memory/discussions"><img alt="GitHub Discussions" src="https://img.shields.io/github/discussions/TencentCloud/octop-memory?color=6e40c9" /></a>
   <a href="https://discord.gg/QnWdhJxq9h"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&amp;logoColor=white" /></a>
 </p>
 
@@ -25,7 +27,7 @@
   <a href="#code-architecture">Architecture</a> ·
   <a href="#community">Community</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="https://github.com/TencentCloud/prism-memory/wiki">Wiki</a>
+  <a href="https://github.com/TencentCloud/octop-memory/wiki">Wiki</a>
 </p>
 
 <p align="center">
@@ -112,7 +114,7 @@ prism-memory serve --host 127.0.0.1 --port 8790
 Then either install automatic recall + turn-capture hooks for **Claude Code, Codex, Cursor, Kiro, or DSH** in one command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.sh \
   | sh -s -- --url http://127.0.0.1:8790/mcp/ --token omcp_…
 ```
 
@@ -258,9 +260,9 @@ Candidates do not all require human approval: promotion checks value, evidence, 
 
 We are building Prism Memory in the open — whether you want to submit a reproducible bad case report, connect a new agent host, or vote on the roadmap, you are very welcome here:
 
-- **💡 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)** — Ask questions, discuss unconfirmed bad cases & tuning ideas, vote on the public roadmap, share integrations/presets, or join the **Prism Memory Officers (记忆官)** program.
-- **🧪 [Submit a Bad Case Report](https://github.com/TencentCloud/prism-memory/issues/new?template=bad_case_report.yml)** — Have a reproducible missed recall, noisy injection, stale conflict, or extraction error? Submit a sanitized Bad Case Report (`bad-case` label) — accepted cases (`eval-adopted`) enter our official regression suite with credit in [CHANGELOG.md](CHANGELOG.md) and [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)!
-- **🎯 [Good First Issues](https://github.com/TencentCloud/prism-memory/labels/good%20first%20issue)** — Bite-sized tasks for first-time contributors.
+- **💡 [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions)** — Ask questions, discuss unconfirmed bad cases & tuning ideas, vote on the public roadmap, share integrations/presets, or join the **Prism Memory Officers (记忆官)** program.
+- **🧪 [Submit a Bad Case Report](https://github.com/TencentCloud/octop-memory/issues/new?template=bad_case_report.yml)** — Have a reproducible missed recall, noisy injection, stale conflict, or extraction error? Submit a sanitized Bad Case Report (`bad-case` label) — accepted cases (`eval-adopted`) enter our official regression suite with credit in [CHANGELOG.md](CHANGELOG.md) and [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md)!
+- **🎯 [Good First Issues](https://github.com/TencentCloud/octop-memory/labels/good%20first%20issue)** — Bite-sized tasks for first-time contributors.
 - **💬 [Discord Community](https://discord.gg/QnWdhJxq9h)** — Join the Octop ecosystem Discord for real-time discussion.
 - **📱 WeCom User Group (企业微信交流群)** — Scan the QR code below to connect with maintainers and fellow builders:
 
@@ -295,8 +297,8 @@ Run PostgreSQL behavior tests against a real test server with `TEST_POSTGRES_DSN
 
 Thanks to everyone who has contributed PRs, bug reports, design feedback, and bad case reports to Prism Memory! See [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) for the full list including issue reporters and non-code contributors, and [CHANGELOG.md](CHANGELOG.md) for per-release credits.
 
-<a href="https://github.com/TencentCloud/prism-memory/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=TencentCloud/prism-memory" alt="Prism Memory contributors" />
+<a href="https://github.com/TencentCloud/octop-memory/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=TencentCloud/octop-memory" alt="Prism Memory contributors" />
 </a>
 
 ## 📄 License

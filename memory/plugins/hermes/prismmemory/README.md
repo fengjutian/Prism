@@ -7,7 +7,7 @@ Install it as a native plugin straight from this monorepo — the Hermes install
 `owner/repo/path/to/plugin` subdirectory specs, so no separate plugin repository is needed:
 
 ```bash
-hermes plugins install TencentCloud/prism-memory/plugins/hermes/prismmemory \
+hermes plugins install TencentCloud/octop-memory/plugins/hermes/prismmemory \
   --ref <full-40-character-commit-sha>
 hermes memory setup     # select prismmemory; the host installs pip_dependencies from plugin.yaml
 hermes gateway restart
@@ -19,4 +19,4 @@ recorded in `~/.hermes/plugins/.install-metadata.json`. This artifact does not c
 `prismmemory.installer`, and the `prism-memory-hermes` installer package is not published to PyPI.
 
 Installation, configuration, troubleshooting and adapter development share one
-[OpenClaw / Hermes guide](https://github.com/TencentCloud/prism-memory/blob/main/docs/integrations.md#hermes).
+[OpenClaw / Hermes guide](https://github.com/TencentCloud/octop-memory/blob/main/docs/integrations.md#hermes).

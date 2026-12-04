@@ -91,12 +91,12 @@ prism-memory = "prism_memory.adapters.cli:main"
 prismmemory-bridge = "prism_memory.adapters.bridge.server:main"
 
 [project.urls]
-Homepage = "https://github.com/TencentCloud/prism-memory"
-Repository = "https://github.com/TencentCloud/prism-memory"
-Documentation = "https://github.com/TencentCloud/prism-memory/wiki"
-Discussions = "https://github.com/TencentCloud/prism-memory/discussions"
-Issues = "https://github.com/TencentCloud/prism-memory/issues"
-Changelog = "https://github.com/TencentCloud/prism-memory/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/TencentCloud/octop-memory"
+Repository = "https://github.com/TencentCloud/octop-memory"
+Documentation = "https://github.com/TencentCloud/octop-memory/wiki"
+Discussions = "https://github.com/TencentCloud/octop-memory/discussions"
+Issues = "https://github.com/TencentCloud/octop-memory/issues"
+Changelog = "https://github.com/TencentCloud/octop-memory/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/prism_memory"]
@@ -124,7 +124,8 @@ include = [
     "/docs/integrations.md",
     "/docs/integrations_CN.md",
     "/docs/agent/*.md",
-    "/assets/images/banner.jpeg",
+    "/NOTICE",
+    "/UPSTREAM.md",
 ]
 
 [tool.pytest.ini_options]

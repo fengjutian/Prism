@@ -96,7 +96,7 @@ def test_public_doc_local_links_exist(path: Path) -> None:
     targets += re.findall(r"""(?:src|href)=["']([^"']+)["']""", text)
     for target in targets:
         parsed = urlsplit(target)
-        repository_prefix = "/TencentCloud/prism-memory/blob/main/"
+        repository_prefix = "/TencentCloud/octop-memory/blob/main/"
         if parsed.netloc == "github.com" and parsed.path.startswith(repository_prefix):
             destination = ROOT / unquote(parsed.path.removeprefix(repository_prefix))
         elif parsed.scheme or parsed.netloc or not parsed.path:

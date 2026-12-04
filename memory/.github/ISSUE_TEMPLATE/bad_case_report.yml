@@ -9,9 +9,9 @@ body:
         Welcome to **Prism Memory Bad Case Reports** (Prism Memory Officers / 记忆官)!
         Use this form for **reproducible** memory quality issues — missed recall, noisy injection, stale conflict, or wrong extraction.
         Accepted sanitized cases are added to our official regression/evaluation suite (`evals/`) with credit in `CHANGELOG.md` and `ACKNOWLEDGMENTS.md`.
-        Not sure whether it's a bad case or a configuration/tuning question? Start a thread in [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions) first — maintainers can convert confirmed cases into tracked issues with one click.
+        Not sure whether it's a bad case or a configuration/tuning question? Start a thread in [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions) first — maintainers can convert confirmed cases into tracked issues with one click.
 
-        欢迎参与 **Prism Memory Bad Case 反馈（记忆官共建）**！请用此表单提交**可复现**的记忆质量问题（存了搜不到、误注入噪音、决策冲突未更新、提炼丢失限定条件等）。采纳的脱敏案例将收录进官方评测/回归测试集（`evals/`），并在 `CHANGELOG.md` 与 `ACKNOWLEDGMENTS.md` 中署名致谢。如不确定是 Bad Case 还是配置调优问题，欢迎先发到 [GitHub Discussions](https://github.com/TencentCloud/prism-memory/discussions)，确认后维护者可一键转为跟踪 Issue。
+        欢迎参与 **Prism Memory Bad Case 反馈（记忆官共建）**！请用此表单提交**可复现**的记忆质量问题（存了搜不到、误注入噪音、决策冲突未更新、提炼丢失限定条件等）。采纳的脱敏案例将收录进官方评测/回归测试集（`evals/`），并在 `CHANGELOG.md` 与 `ACKNOWLEDGMENTS.md` 中署名致谢。如不确定是 Bad Case 还是配置调优问题，欢迎先发到 [GitHub Discussions](https://github.com/TencentCloud/octop-memory/discussions)，确认后维护者可一键转为跟踪 Issue。
   - type: dropdown
     id: failure-type
     attributes:
