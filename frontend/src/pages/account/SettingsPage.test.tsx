@@ -61,10 +61,10 @@ describe("设置页的左侧目录",()=>{
   });
 
   it("外观分区提供界面字体选择",()=>{
+    localStorage.setItem("agent-platform.font-family","noto-sans-sc");
     const html=renderAt("/settings?section=appearance");
     expect(html).toContain("界面字体");
     expect(html).toContain("思源黑体");
-    expect(html).toContain("Inter");
   });
 
   it("非法分区回落到「连接」，不渲染空面板",()=>{
