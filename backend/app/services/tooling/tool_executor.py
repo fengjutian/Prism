@@ -92,6 +92,7 @@ async def execute_tool(
             run_id=run_id,
             artifact_store=artifact_store,
             on_log=on_log,
+            directory_restricted=directory_restricted,
         )
     if tool.execution_type == "plugin":
         return await _execute_plugin(tool, arguments, directory_restricted=directory_restricted)
@@ -252,6 +253,7 @@ async def _execute_executor(
     run_id: str | None,
     artifact_store: ArtifactStore | None,
     on_log: Callable[[ExecutorLogLine], None] | None = None,
+    directory_restricted: bool = False,
 ) -> dict[str, Any]:
     """在 Docker 容器里执行命令，并把产物登记下来。
 
@@ -292,6 +294,7 @@ async def _execute_executor(
             timeout_seconds=timeout,
             inputs=inputs,
             on_log=on_log,
+            require_offline=directory_restricted,
         )
         current.set_attribute("executor.status", run.status)
         if run.exit_code is not None:

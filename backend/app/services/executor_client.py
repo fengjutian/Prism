@@ -260,6 +260,7 @@ class ExecutorClient:
         inputs: list[dict[str, str]] | None = None,
         on_log: Callable[[ExecutorLogLine], None] | None = None,
         workspace_dir: Path | None = None,
+        require_offline: bool = False,
     ) -> ExecutorRun:
         """执行一次调用。
 
@@ -277,6 +278,10 @@ class ExecutorClient:
                 status_code=501,
             )
 
+        network = network_policy()
+        backend = settings.executor_sandbox_backend
+        if require_offline and (network["mode"] != "none" or backend not in {"docker", "gvisor"} or inputs):
+            raise AppError(ErrorCode.POLICY_DENIED, "目录隔离要求禁网且无额外宿主机挂载", status_code=403)
         owns_workspace = workspace_dir is None
         if owns_workspace:
             workspace = Path(
@@ -302,8 +307,8 @@ class ExecutorClient:
                 # 只读输入挂载：来源与目标都已由 Python 侧校验过
                 "inputs": inputs or [],
                 # 网络策略与沙箱后端：都由服务端配置决定，调用方不能自带
-                "network": network_policy(),
-                "sandbox": {"backend": settings.executor_sandbox_backend},
+                "network": network,
+                "sandbox": {"backend": backend},
             }
             # 显式指定容器用户：与 workspace 的属主保持一致，避免放宽目录权限。
             payload["user"] = settings.executor_user or _default_user()

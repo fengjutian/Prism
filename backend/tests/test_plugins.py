@@ -407,6 +407,48 @@ def test_plugin_tool_is_denied_by_default(client, agent, echo_plugin):
     assert body["error_code"] == "policy_denied"
 
 
+def test_restricted_agent_runs_compatible_plugin_only_in_executor(client, agent, plugin_root, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services.executor_client import ExecutorClient
+    from app.services.tooling import tool_executor
+
+    _write_plugin(plugin_root, "demo", ECHO_PLUGIN, {"command": ["python", "main.py"]})
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
+    monkeypatch.setattr(settings, "executor_network_mode", "none")
+    workspaces = []
+
+    async def run_in_sandbox(self, **kwargs):
+        workspace = kwargs["workspace_dir"]
+        workspaces.append(workspace)
+        assert (workspace / "plugin.py").read_text(encoding="utf-8") == ECHO_PLUGIN
+        assert json.loads((workspace / "request.json").read_text(encoding="utf-8")) == {
+            "arguments": {"text": "hi"},
+        }
+        assert not kwargs.get("inputs")
+        assert kwargs["require_offline"] is True
+        return SimpleNamespace(status="succeeded", exit_code=0, stdout_binary=False,
+                               stdout_truncated=False, stdout='{"ok":true,"result":{"text":"hi"}}', stderr="")
+
+    async def no_host_execution(*args, **kwargs):
+        pytest.fail("Restricted plugin was dispatched to the host")
+
+    monkeypatch.setattr(ExecutorClient, "run", run_in_sandbox)
+    monkeypatch.setattr(tool_executor, "run_plugin", no_host_execution)
+    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"directory_guard_enabled": True}).status_code == 200
+    assert client.post("/api/v1/tools/plugins/demo/register").status_code == 201
+    assert client.post("/api/v1/policy-rules", json={
+        "agent_id": agent["id"], "tool_name": "demo", "effect": "allow",
+    }).status_code == 201
+
+    assert _invoke(client, agent, "demo", {"text": "hi"}).json()["result"] == {"text": "hi"}
+    assert len(workspaces) == 1 and not workspaces[0].exists()
+
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    assert _invoke(client, agent, "demo", {"text": "hi"}).json()["error_code"] == "policy_denied"
+
+
 def test_plugin_tool_runs_after_allow_rule(client, agent, echo_plugin):
     client.post("/api/v1/tools/plugins/demo/register")
     client.post(

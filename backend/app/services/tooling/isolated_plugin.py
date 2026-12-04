@@ -68,7 +68,7 @@ async def run_isolated_plugin(
         run = await ExecutorClient().run(
             tool_name=spec.name, runtime="python", command=_BOOTSTRAP,
             image=validate_image(settings.executor_image), timeout_seconds=timeout,
-            workspace_dir=workspace,
+            workspace_dir=workspace, require_offline=True,
         )
         if run.status != "succeeded" or run.exit_code != 0:
             raise AppError(ErrorCode.PLUGIN_ERROR, "隔离插件执行失败", status_code=502)
