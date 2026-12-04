@@ -8,7 +8,7 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
-import {Database, Files, FolderOpen, Pencil, Plus, Trash2} from "lucide-react";
+import {ClipboardPaste, Database, Files, FolderOpen, ListTree, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
@@ -21,6 +21,7 @@ import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory,localKnowledgeFilename,readLocalKnowledgeFile} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
 import {KnowledgeOriginal} from "./KnowledgeOriginal";
+import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
 
 const acceptedKnowledgeFiles=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
 
@@ -53,6 +54,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [editingBase,setEditingBase]=useState<KnowledgeBase|null>(null);
   const [deletingBase,setDeletingBase]=useState<KnowledgeBase|null>(null);
   const [focused,setFocused]=useState(initialFocus);
+  const [chunkDocument,setChunkDocument]=useState<KnowledgeDocument|null>(null);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
   const [diagnostics,setDiagnostics]=useState<KnowledgeSearchDiagnostics>();
@@ -401,6 +403,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
     {title:"",key:"actions",width:210,align:"right",
       render:(_,item)=><Space size={0} wrap>
+        {item.chunk_count>0&&<Button type="text" size="small" disabled={busy}
+          icon={<ListTree size={14} aria-hidden="true"/>}
+          onClick={()=>setChunkDocument(item)}>{t("查看分块")}</Button>}
         {canWrite&&<Button type="text" size="small" disabled={busy}
           onClick={()=>setMetadataDraft({document:item,category:item.category??"",source:item.source??""})}>
           {t("编辑元数据")}
@@ -606,6 +611,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
+    {chunkDocument&&<KnowledgeChunksDialog key={chunkDocument.id} document={chunkDocument}
+      canWrite={canWrite&&chunkDocument.index_status!=="pending"&&chunkDocument.update_status!=="pending"}
+      onClose={()=>setChunkDocument(null)}/>}
     <Dialog open={metadataDraft!==null} title={t("编辑元数据")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={open=>{if(!open&&!busy) setMetadataDraft(null);}}>
       {metadataDraft&&<form className="ui-dialog-form" onSubmit={event=>{event.preventDefault();void saveDocumentMetadata();}}>
@@ -633,15 +641,16 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         </label>
         {!editingBase&&<fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
           <legend>{t("添加资料（可选）")}</legend>
-          <Space wrap>
+          <Space wrap className="knowledge-source-actions">
             <Upload accept={acceptedKnowledgeFiles} multiple disabled={busy} showUploadList={false}
               beforeUpload={file=>{setCreateFiles(items=>[...items,file]);return false;}}>
-              <Button size="small" icon={<UploadIcon size={15}/>}>{t("选择文件")}</Button>
+              <Button size="small" icon={<UploadIcon size={15} aria-hidden="true"/>}>{t("选择文件")}</Button>
             </Upload>
-            {isTauri()&&<Button size="small" icon={<FolderOpen size={15}/>} onClick={()=>void selectLocalDirectory()}>
+            {isTauri()&&<Button size="small" icon={<FolderOpen size={15} aria-hidden="true"/>} onClick={()=>void selectLocalDirectory()}>
               {t("选择目录")}
             </Button>}
-            <Button size="small" onClick={()=>setCreateTextOpen(true)}>{t("粘贴文本")}</Button>
+            <Button size="small" icon={<ClipboardPaste size={15} aria-hidden="true"/>}
+              onClick={()=>setCreateTextOpen(true)}>{t("粘贴文本")}</Button>
           </Space>
           {!!importTotal&&<small className="muted">{t("待导入 {0} 项",importTotal)}</small>}
           {(createFiles.length>0||!!localDirectory?.files.length)&&<ul className="knowledge-source-preview"

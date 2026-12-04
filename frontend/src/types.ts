@@ -389,6 +389,10 @@ export interface KnowledgePassage {
  page_number?:number|null;
 }
 
+export interface KnowledgeChunk extends KnowledgePassage {
+ id:string;
+}
+
 export interface KnowledgeSearchDiagnostics {
  mode:"lexical"|"vector"|"hybrid";
  scanned_chunks:number; scan_truncated:boolean; candidates:number;

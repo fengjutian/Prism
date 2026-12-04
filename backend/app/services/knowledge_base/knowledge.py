@@ -77,6 +77,49 @@ def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str |
     return {"embedding_model": provider.name, "chunk_count": len(snapshot)}
 
 
+def correct_document_chunk(
+    db: Session, *, base_id: str, document_id: str, chunk_id: str, text: str
+) -> KnowledgeChunk:
+    statement = select(KnowledgeChunk).where(
+        KnowledgeChunk.id == chunk_id,
+        KnowledgeChunk.knowledge_base_id == base_id,
+        KnowledgeChunk.document_id == document_id,
+    )
+    chunk = db.scalar(statement)
+    if chunk is None:
+        raise AppError(ErrorCode.NOT_FOUND, "片段已不存在，请刷新文档片段", status_code=404)
+    document = db.get(KnowledgeDocument, document_id)
+    if document is None or document.index_status != DOC_READY or document.update_status == "pending":
+        raise AppError(ErrorCode.CONFLICT, "文档正在更新，请稍后重试", status_code=409)
+    if text == chunk.text:
+        return chunk
+
+    provider = get_embedding_provider()
+    _assert_same_embedding(db, base_id, provider)
+    # Avoid holding a database transaction open during an online embedding request.
+    db.rollback()
+    (vector,) = provider.embed([text])
+    _lock_base_index(db, base_id)
+    _assert_same_embedding(db, base_id, provider)
+    chunk = db.scalar(statement)
+    document = db.get(KnowledgeDocument, document_id)
+    if chunk is None or document is None or document.index_status != DOC_READY or document.update_status == "pending":
+        raise AppError(ErrorCode.CONFLICT, "文档正在更新或片段已变化，请刷新后重试", status_code=409)
+    corrected = KnowledgeChunk(
+        knowledge_base_id=base_id,
+        document_id=document_id,
+        seq=chunk.seq,
+        page_number=chunk.page_number,
+        text=text,
+        embedding=vector,
+    )
+    db.delete(chunk)
+    db.flush()
+    db.add(corrected)
+    db.flush()
+    return corrected
+
+
 @dataclass(frozen=True)
 class RetrievalHit:
     chunk_id: str

@@ -739,6 +739,13 @@ export const api={
  knowledgePassages:(baseId:string,documentId:string,seq:number,chunkId?:string)=>
   request<import("./types").KnowledgePassage[]>(
     `/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}${chunkId?`?chunk_id=${encodeURIComponent(chunkId)}`:""}`),
+ knowledgeDocumentChunks:(baseId:string,documentId:string,offset:number,limit:number,signal?:AbortSignal)=>
+  request<Page<import("./types").KnowledgeChunk>>(
+   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(documentId)}/chunks?offset=${offset}&limit=${limit}`,{signal}),
+ correctKnowledgeChunk:(baseId:string,documentId:string,chunkId:string,text:string)=>
+  request<import("./types").KnowledgeChunk>(
+   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`,
+   {method:"PATCH",body:JSON.stringify({text})}),
  knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),

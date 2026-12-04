@@ -140,6 +140,52 @@ def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client,
     }).json()["count"] == 0
 
 
+def test_chunk_preview_and_correction_reembed_only_the_changed_chunk(client, monkeypatch):
+    from app.core.errors import AppError, ErrorCode
+
+    base = _create_base(client)
+    other = _create_base(client, name="Other")
+    document = _add_doc(client, base["id"], content="Original budget recommendation.\n\n" * 55)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    path = f"{root}/documents/{document['id']}"
+    first_page = client.get(path + "/chunks", params={"limit": 1}).json()
+    assert first_page["total"] > 1
+    first = first_page["items"][0]
+    second = client.get(path + "/chunks", params={"limit": 1, "offset": 1}).json()["items"][0]
+    assert first["seq"] == 0 and second["seq"] == 1
+    original_items = client.get(path + "/chunks").json()["items"]
+
+    embed = LocalHashEmbedding.embed
+    calls = []
+    fail = True
+
+    def capture(self, texts):
+        calls.append(texts)
+        if fail:
+            raise AppError(ErrorCode.INTERNAL_ERROR, "provider unavailable", status_code=502)
+        return embed(self, texts)
+
+    monkeypatch.setattr(LocalHashEmbedding, "embed", capture)
+    corrected_text = "Corrected audit protocol."
+    endpoint = f"{path}/chunks/{first['id']}"
+    wrong_base = f"/api/v1/knowledge-bases/{other['id']}/documents/{document['id']}/chunks/{first['id']}"
+    assert client.patch(wrong_base, json={"text": corrected_text}).status_code == 404
+    assert client.patch(endpoint, json={"text": " "}).status_code == 422
+    assert client.patch(endpoint, json={"text": corrected_text}).status_code == 502
+    assert client.get(path + "/chunks").json()["items"] == original_items
+    fail = False
+    response = client.patch(endpoint, json={"text": corrected_text})
+    assert response.status_code == 200, response.text
+    corrected = response.json()
+    assert corrected["id"] != first["id"]
+    assert corrected["seq"] == first["seq"]
+    assert corrected["text"] == corrected_text
+    assert calls == [[corrected_text], [corrected_text]]
+    assert client.get(path + "/chunks").json()["items"] == [corrected, *original_items[1:]]
+    assert client.get(f"{path}/passages/0", params={"chunk_id": first["id"]}).status_code == 404
+    assert client.post(root + "/search", json={"query": "audit protocol"}).json()["hits"][0]["text"] == corrected_text
+
+
 def test_knowledge_counts_and_passage_context(client, tenant_key):
     base = _create_base(client)
     path = f"/api/v1/knowledge-bases/{base['id']}"

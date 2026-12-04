@@ -6,6 +6,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StringConstraints,
     computed_field,
     field_validator,
     model_validator,
@@ -1004,6 +1005,14 @@ class KnowledgePassage(BaseModel):
     seq: int
     text: str
     page_number: int | None = None
+
+
+class KnowledgeChunkRead(KnowledgePassage):
+    id: str
+
+
+class KnowledgeChunkCorrection(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16000)]
 
 
 class MemoryCreate(BaseModel):

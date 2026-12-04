@@ -17,6 +17,12 @@
 API 使用 `PATCH /api/v1/knowledge-bases/{base_id}/documents/{document_id}/metadata` 更新字段，
 使用搜索请求的 `filters.category` 和 `filters.source` 限定检索范围。
 
+文档列表的「查看分块」按顺序分页展示索引正文及 PDF 页码。有写权限的成员可修正单个片段，
+服务只重算该片段的向量，并保留其位置和页码。修正产生新的片段 ID，旧版引用会提示不可用。
+修正只写入当前索引。替换文档或重新解析会覆盖修正，整库重建向量会保留修正后的正文。
+接口为 `GET /knowledge-bases/{base_id}/documents/{document_id}/chunks`
+和 `PATCH /knowledge-bases/{base_id}/documents/{document_id}/chunks/{chunk_id}`，均位于 `/api/v1`。
+
 ## 跨库检索与默认库
 
 在 Agent 编辑页配置「默认知识库」。每轮优先合并会话手选库，再追加 Agent 默认库，去重后最多

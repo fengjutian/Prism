@@ -18,6 +18,8 @@ from app.schemas.dto import (
     KnowledgeBaseCreate,
     KnowledgeBaseRead,
     KnowledgeBaseUpdate,
+    KnowledgeChunkCorrection,
+    KnowledgeChunkRead,
     KnowledgeDocumentCounts,
     KnowledgeDocumentCreate,
     KnowledgeDocumentMetadata,
@@ -30,6 +32,7 @@ from app.services.governance import abac
 from app.services.knowledge_base.index_jobs import JOB_SUCCEEDED, resolve_source
 from app.services.knowledge_base.knowledge import (
     add_document,
+    correct_document_chunk,
     delete_document,
     list_visible_bases,
 )
@@ -408,6 +411,61 @@ def get_passage_context(
         raise AppError(ErrorCode.NOT_FOUND, "Passage not found", status_code=404)
     return passages
 
+
+@router.get(
+    "/knowledge-bases/{base_id}/documents/{document_id}/chunks",
+    response_model=Page[KnowledgeChunkRead],
+    responses=_ERRORS,
+)
+def list_document_chunks(
+    base_id: str,
+    document_id: str,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    document = get_document(base_id, document_id, principal, db)
+    chunks = list(db.scalars(
+        select(KnowledgeChunk).where(
+            KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.document_id == document.id
+        ).order_by(KnowledgeChunk.seq, KnowledgeChunk.id).offset(offset).limit(limit)
+    ))
+    return Page[KnowledgeChunkRead](
+        items=[KnowledgeChunkRead.model_validate(chunk) for chunk in chunks],
+        total=document.chunk_count, limit=limit, offset=offset,
+    )
+
+
+@router.patch(
+    "/knowledge-bases/{base_id}/documents/{document_id}/chunks/{chunk_id}",
+    response_model=KnowledgeChunkRead,
+    responses=_ERRORS,
+)
+def correct_chunk(
+    base_id: str,
+    document_id: str,
+    chunk_id: str,
+    payload: KnowledgeChunkCorrection,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    chunk = correct_document_chunk(
+        db, base_id=base_id, document_id=document_id, chunk_id=chunk_id, text=payload.text,
+    )
+    if chunk.id != chunk_id:
+        AuditService(db).record(
+            action="knowledge.document.chunk.correct",
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document_id}",
+            decision="allow",
+            reason="修正知识库片段",
+            detail={"old_chunk_id": chunk_id, "chunk_id": chunk.id, "seq": chunk.seq},
+        )
+    db.commit()
+    return chunk
 
 @router.delete(
     "/knowledge-bases/{base_id}/documents/{document_id}",
