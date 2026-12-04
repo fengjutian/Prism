@@ -949,6 +949,10 @@ class KnowledgeFolderRead(BaseModel):
     path: str
 
 
+class KnowledgeFolderPath(BaseModel):
+    folder_path: str = Field(max_length=1024)
+
+
 class IndexJobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

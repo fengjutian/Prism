@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import FileResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, union
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -12,7 +12,7 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import IndexJob, KnowledgeBase, KnowledgeChunk, KnowledgeDocument
+from app.models.entities import IndexJob, KnowledgeBase, KnowledgeChunk, KnowledgeDocument, KnowledgeFolder
 from app.schemas.dto import (
     ErrorEnvelope,
     KnowledgeBaseCreate,
@@ -25,13 +25,14 @@ from app.schemas.dto import (
     KnowledgeDocumentMetadata,
     KnowledgeDocumentRead,
     KnowledgeDocumentRename,
+    KnowledgeFolderPath,
     KnowledgeFolderRead,
     KnowledgePassage,
     Page,
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
-from app.services.knowledge_base.folders import validate_folder_path
+from app.services.knowledge_base.folders import ensure_knowledge_folder, validate_folder_path
 from app.services.knowledge_base.index_jobs import JOB_SUCCEEDED, resolve_source
 from app.services.knowledge_base.knowledge import (
     add_document,
@@ -226,6 +227,7 @@ def delete_knowledge_base(
         select(KnowledgeDocument).where(KnowledgeDocument.knowledge_base_id == base.id)
     ).all():
         delete_document(db, document)
+    db.execute(delete(KnowledgeFolder).where(KnowledgeFolder.knowledge_base_id == base.id))
     db.delete(base)
     db.commit()
     return None
@@ -323,15 +325,79 @@ def list_folders(
     folder = validate_folder_path(folder)
     prefix = f"{folder}/" if folder else ""
     column = KnowledgeDocument.folder_path
-    paths = db.scalars(select(column).where(
+    document_paths = select(column).where(
         KnowledgeDocument.knowledge_base_id == base.id, column != "",
         column.startswith(prefix, autoescape=True),
-    ).distinct())
+    )
+    explicit_paths = select(KnowledgeFolder.path).where(
+        KnowledgeFolder.knowledge_base_id == base.id,
+        KnowledgeFolder.path.startswith(prefix, autoescape=True),
+    )
+    paths = db.scalars(union(document_paths, explicit_paths))
     children = sorted({
         path[len(prefix):].partition("/")[0]
         for path in paths if len(path) > len(prefix) and path.startswith(prefix)
     })
     return [KnowledgeFolderRead(name=name, path=prefix + name) for name in children]
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/folders",
+    response_model=KnowledgeFolderRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=_ERRORS,
+)
+def create_folder(
+    base_id: str,
+    payload: KnowledgeFolderPath,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    path = validate_folder_path(payload.folder_path)
+    if not path:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请填写新的文件夹路径", status_code=422)
+    if ensure_knowledge_folder(db, base.id, path):
+        AuditService(db).record(
+            action="knowledge.folder.create", actor=principal_actor(principal),
+            resource=f"knowledge_base:{base.id}", decision="allow",
+            reason="创建知识库文件夹", detail={"folder_path": path},
+        )
+    db.commit()
+    return KnowledgeFolderRead(name=path.rsplit("/", 1)[-1], path=path)
+
+
+@router.patch(
+    "/knowledge-bases/{base_id}/documents/{document_id}/folder",
+    response_model=KnowledgeDocumentRead,
+    responses=_ERRORS,
+)
+def move_document(
+    base_id: str,
+    document_id: str,
+    payload: KnowledgeFolderPath,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
+    if document.knowledge_base_id != base.id:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+    path = validate_folder_path(payload.folder_path)
+    if document.folder_path != path:
+        previous = document.folder_path
+        ensure_knowledge_folder(db, base.id, previous)
+        ensure_knowledge_folder(db, base.id, path)
+        document.folder_path = path
+        AuditService(db).record(
+            action="knowledge.document.move", actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}", decision="allow",
+            reason="移动知识库文档", detail={"from_folder": previous, "to_folder": path},
+        )
+    db.commit()
+    return document
 
 
 @router.get(

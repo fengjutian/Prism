@@ -352,6 +352,16 @@ class KnowledgeBase(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
+class KnowledgeFolder(TenantScoped):
+    __tablename__ = "knowledge_folders"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    path: Mapped[str] = mapped_column(String(1024), nullable=False)
+
+
 class KnowledgeDocument(TenantScoped):
     __tablename__ = "knowledge_documents"
 
