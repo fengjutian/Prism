@@ -194,7 +194,8 @@
 /* 页签面板是页面唯一主体时撑满剩余高度，内容少也不会露出整片页面底色。 */
 .workspace-page:has(> .workspace-tabs){align-content:stretch}
 .workspace-page > .workspace-tabs{min-height:0}
-.workspace-page.memory-page,.workspace-page.artifacts-page{
+.workspace-page.memory-page,.workspace-page.artifacts-page,
+.workspace-page.channels-page,.workspace-page.cron-page{
  align-content:stretch;
  grid-template-rows:minmax(min-content,1fr);
 }

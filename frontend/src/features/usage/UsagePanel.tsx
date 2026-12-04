@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Empty, Progress, Select, Table, Typography,
+  Button, Card, Empty, Progress, Select, Table, Tabs, Typography,
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api,downloadUsage} from "../../api";
@@ -113,8 +113,8 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
         </div>
       </Card>
 
-        {overview ? <>
-        <Card size="small" title={t("用量概览")}>
+      {overview ? <Tabs className="workspace-tabs usage-tabs" items={[
+        {key:"usage-overview",label:t("用量概览"),children:<Card size="small">
           <div className="stat-grid">
             <div className="stat"><b>{overview.runs}</b><small>{t("运行次数")}</small></div>
             <div className="stat"><b>{overview.succeeded}</b><small>{t("成功")}</small></div>
@@ -143,9 +143,9 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
             <summary>{t("计费说明")}</summary>
             {t("金额只统计 token 已上报、且价格表里有这个模型的运行；覆盖率低于 100% 时，金额是下限而不是全部花费。价格表由 MODEL_PRICES 配置。")}
           </details>
-        </Card>
+        </Card>},
 
-        <Card size="small" title={t("运行趋势")}
+        {key:"usage-trends",label:t("运行趋势"),children:<Card size="small"
           extra={<span className="muted">{visible.length>0&&`${visible[0].key} — ${visible[visible.length-1].key}`}</span>}>
           {visible.some((item)=>item.runs>0) ? <ul className="usage-chart">
             {visible.map((item)=>{
@@ -156,14 +156,14 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
               </li>;
             })}
           </ul> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有运行记录。")}/>}
-        </Card>
+        </Card>},
 
-        <Card size="small" title={t(dimensionLabel)}>
+        {key:"usage-breakdown",label:t("分解"),children:<Card size="small" title={t(dimensionLabel)}>
           <Table<UsageBreakdown> rowKey="key" size="small" columns={columns}
             dataSource={breakdown} loading={loading} pagination={false} scroll={{x:560}}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有可分解的记录。")}/>}}/>
-        </Card>
-        </> : <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+        </Card>},
+      ]}/> : <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={t(loading?"加载中…":"没有用量数据。")}/></Card>}
   </div>;
 }

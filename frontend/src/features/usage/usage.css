@@ -1,5 +1,6 @@
-.usage-page { display: grid; gap: 16px; align-content: start; }
+.usage-page { display: grid; gap: 16px; grid-template-rows: auto minmax(160px, 1fr); }
 .usage-page > * { min-width: 0; }
+.usage-tabs > .ui-tabs-content { overflow: auto; }
 .usage-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .usage-filter { display: grid; gap: 5px; flex: 1 1 135px; min-width: 0; }
 .usage-filter label { font-size: 12px; }

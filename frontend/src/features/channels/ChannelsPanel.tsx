@@ -225,7 +225,7 @@ export function ChannelsPanel({agents,canManage,onError}:{
         : <Typography.Text type="secondary">{t("只读")}</Typography.Text>},
   ];
 
-  return <div className="workspace-page">
+  return <div className="workspace-page channels-page">
     <Card size="small" title={t("渠道（钉钉 / 企业微信 / 微信公众号）")}
       extra={<Space>
         <Select value={agentId} onChange={(value)=>setAgentId(String(value))}

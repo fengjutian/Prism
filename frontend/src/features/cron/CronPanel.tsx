@@ -96,7 +96,7 @@ export function CronPanel({agents,onError}:{agents:Agent[];onError:(err:unknown)
       </Space>},
   ];
 
-  return <div className="workspace-page">
+  return <div className="workspace-page cron-page">
       <Card size="small" title={t("定时任务")}
         extra={<Button type="primary" disabled={!agentId||busy}
           onClick={()=>setCreateOpen(true)}>{t("新建定时任务")}</Button>}>
