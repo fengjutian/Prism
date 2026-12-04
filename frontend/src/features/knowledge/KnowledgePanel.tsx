@@ -21,6 +21,15 @@ import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory,localKnowledgeFilename,readLocalKnowledgeFile} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
 
+const acceptedKnowledgeFiles=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
+
+type ImportSource =
+  | {kind:"file";name:string;file:File}
+  | {kind:"directory";name:string;root:string;relativePath:string}
+  | {kind:"text";name:string;content:string};
+type ImportFailure={source:ImportSource;reason:string};
+type ImportSummary={baseId:string;submitted:number;failed:ImportFailure[]};
+
 export interface DocumentFocus {
   base: KnowledgeBase;
   document: KnowledgeDocument;
@@ -50,6 +59,11 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [allowedAgentIds,setAllowedAgentIds]=useState<string[]>([]);
   const [restrictAgents,setRestrictAgents]=useState(false);
   const [localDirectory,setLocalDirectory]=useState<LocalKnowledgeDirectory|null>(null);
+  const [createFiles,setCreateFiles]=useState<File[]>([]);
+  const [createTextOpen,setCreateTextOpen]=useState(false);
+  const [createTextName,setCreateTextName]=useState("");
+  const [createText,setCreateText]=useState("");
+  const [importSummary,setImportSummary]=useState<ImportSummary|null>(null);
   const agents=useWorkspace((state)=>state.agents);
   const agentOptions=[...agents.map(({id,name})=>({id,name})),
     ...allowedAgentIds.filter((id)=>!agents.some((agent)=>agent.id===id))
@@ -70,6 +84,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const shownBases=focused && !bases.some(base=>base.id===focused.base.id)
     ? [focused.base,...bases] : bases;
   const selected=shownBases.find(item=>item.id===selectedId) ?? null;
+  const summary=importSummary?.baseId===selectedId?importSummary:null;
+  const textIncomplete=Boolean(createTextName.trim())!==Boolean(createText.trim());
+  const importTotal=createFiles.length+(localDirectory?.files.length??0)+(createText.trim()&&!textIncomplete?1:0);
   const chatAgents=agents.filter(agent=>!selected?.allowed_agent_ids?.length
     ||selected.allowed_agent_ids.includes(agent.id));
   const chatAgent=chatAgents.find(agent=>agent.id===chatAgentId)
@@ -119,6 +136,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     setAllowedAgentIds(ids);
     setRestrictAgents(ids.length>0);
     setLocalDirectory(null);
+    setCreateFiles([]);
+    setCreateTextOpen(false);
+    setCreateTextName("");
+    setCreateText("");
     setCreateOpen(true);
   }
 
@@ -163,8 +184,30 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     if(failed) onError(new Error(t("本地目录中有 {0} 个文件导入失败。",failed)));
   }
 
+  async function submitSources(baseId:string,sources:ImportSource[],submitted=0) {
+    const failed:ImportFailure[]=[];
+    for(const source of sources) {
+      try {
+        if(source.kind==="text") {
+          await api.addKnowledgeDocument(baseId,{name:source.name,content:source.content});
+        } else {
+          const file=source.kind==="file"?source.file:new File(
+            [await readLocalKnowledgeFile(source.root,source.relativePath)],localKnowledgeFilename(source.relativePath),
+          );
+          await api.uploadKnowledgeDocument(baseId,file);
+        }
+        submitted+=1;
+      } catch(err) {
+        failed.push({source,reason:err instanceof Error?err.message:String(err)});
+      }
+    }
+    setImportSummary({baseId,submitted,failed});
+    await reloadDocuments(baseId);
+    await reloadBases();
+  }
+
   async function saveBase() {
-    if(!canWrite||busy||!baseName.trim()||(restrictAgents&&!allowedAgentIds.length)) return;
+    if(!canWrite||busy||!baseName.trim()||(restrictAgents&&!allowedAgentIds.length)||(!editingBase&&textIncomplete)) return;
     setBusy(true);
     try {
       const data={name:baseName.trim(),description:baseDescription.trim(),
@@ -180,7 +223,14 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       if(!editingBase) {
         setFailedOnly(false);
         setSelectedId(saved.id);
-        if(localDirectory) await importDirectory(saved.id,localDirectory);
+        const sources:ImportSource[]=createFiles.map(file=>({kind:"file",name:file.name,file}));
+        if(localDirectory) {
+          for(const item of localDirectory.files) sources.push({
+            kind:"directory",name:item.relativePath,root:localDirectory.path,relativePath:item.relativePath,
+          });
+        }
+        if(createText.trim()) sources.push({kind:"text",name:createTextName.trim(),content:createText});
+        if(sources.length) await submitSources(saved.id,sources);
       }
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -281,7 +331,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   }
 
   const uploadProps:UploadProps={
-    accept:".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp",
+    accept:acceptedKnowledgeFiles,
     multiple:false, showUploadList:false, disabled:!canWrite||busy||!selectedId,
     beforeUpload:(file)=>{ void uploadFile(file as File); return false; },
   };
@@ -416,6 +466,19 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               </Space>
             </div>
             <small className="muted">{t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}</small>
+            {summary&&<div role="status" className="knowledge-import-summary">
+              <strong>{t("已提交 {0} 项，提交失败 {1} 项",summary.submitted,summary.failed.length)}</strong>
+              <small className="muted">{t("文档是否可检索，请查看下方索引状态。")}</small>
+              {summary.failed.length>0&&<>
+                <ul>{summary.failed.map(({source,reason},index)=><li key={index}>{source.name} · {reason}</li>)}</ul>
+                <Button size="small" disabled={busy} onClick={()=>{
+                  setBusy(true);
+                  void submitSources(summary.baseId,summary.failed.map(item=>item.source),summary.submitted)
+                    .finally(()=>setBusy(false));
+                }}>{t("重试失败项")}</Button>
+              </>}
+              <Button size="small" disabled={busy} onClick={()=>setImportSummary(null)}>{t("关闭导入结果")}</Button>
+            </div>}
             {canWrite&&!!selected.document_counts?.ready&&chatAgent&&<Space wrap>
               <label>{t("Agent")}{" "}
                 <select value={chatAgent.id} onChange={event=>setChatAgentId(event.target.value)}>
@@ -486,25 +549,58 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         <label>{t("描述（可选）")}
           <UiInput value={baseDescription} maxLength={1000} onChange={(event)=>setBaseDescription(event.target.value)}/>
         </label>
-        {!editingBase&&<div className="knowledge-directory-field">
-          <span>{t("本地目录（可选）")}</span>
-          {isTauri()?<>
-            <div className="knowledge-directory-picker">
-              <UiInput value={localDirectory?.path ?? ""} readOnly
-                placeholder={t("选择后将递归导入目录中的支持文件")}/>
-              <UiButton disabled={busy} onClick={()=>void selectLocalDirectory()}>
-                <FolderOpen size={16} aria-hidden="true"/>{t("选择目录")}
-              </UiButton>
-            </div>
-            {localDirectory&&<small className="muted">
-              {t("将导入 {0} 个文件",localDirectory.files.length)}
-              {localDirectory.skippedFiles>0&&t("，跳过 {0} 个不支持或超过 5 MB 的文件",localDirectory.skippedFiles)}
-              {localDirectory.truncated&&t("；最多导入前 500 个文件")}
-            </small>}
-          </>:<small className="muted">{t("指定本地目录仅在桌面客户端可用。")}</small>}
-        </div>}
+        {!editingBase&&<fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
+          <legend>{t("添加资料（可选）")}</legend>
+          <Space wrap>
+            <Upload accept={acceptedKnowledgeFiles} multiple disabled={busy} showUploadList={false}
+              beforeUpload={file=>{setCreateFiles(items=>[...items,file]);return false;}}>
+              <Button size="small" icon={<UploadIcon size={15}/>}>{t("选择文件")}</Button>
+            </Upload>
+            {isTauri()&&<Button size="small" icon={<FolderOpen size={15}/>} onClick={()=>void selectLocalDirectory()}>
+              {t("选择目录")}
+            </Button>}
+            <Button size="small" onClick={()=>setCreateTextOpen(true)}>{t("粘贴文本")}</Button>
+          </Space>
+          {!!importTotal&&<small className="muted">{t("待导入 {0} 项",importTotal)}</small>}
+          {(createFiles.length>0||!!localDirectory?.files.length)&&<ul className="knowledge-source-preview"
+            aria-label={t("待导入文件")}>
+            {createFiles.map((file,index)=><li key={`file-${index}`}>
+              <span>{file.name}</span>
+              <Button size="small" type="text" onClick={()=>setCreateFiles(items=>items.filter((_,i)=>i!==index))}>
+                {t("移除")}
+              </Button>
+            </li>)}
+            {localDirectory?.files.map(file=><li key={file.relativePath}>
+              <span>{file.relativePath}</span>
+              <Button size="small" type="text" onClick={()=>setLocalDirectory(current=>current&&({
+                ...current,files:current.files.filter(item=>item.relativePath!==file.relativePath),
+              }))}>{t("移除")}</Button>
+            </li>)}
+          </ul>}
+          {(localDirectory?.skippedFiles??0)>0&&<details>
+            <summary>{t("已跳过 {0} 项",localDirectory?.skippedFiles??0)}</summary>
+            <ul className="knowledge-source-preview">{localDirectory?.skippedEntries?.map(item=><li key={item.relativePath}>
+              {item.relativePath} · {t({
+                symlink:"符号链接",unsupported:"不支持的类型",too_large:"超过 5 MB",file_limit:"超过目录导入数量上限",
+              }[item.reason])}
+            </li>)}</ul>
+            {(localDirectory?.skippedEntries?.length??0)<(localDirectory?.skippedFiles??0)&&
+              <small className="muted">{t("部分跳过项未列出。")}</small>}
+          </details>}
+          {createTextOpen&&<div className="stack">
+            <label>{t("文档名称")}<UiInput value={createTextName} maxLength={200}
+              onChange={event=>setCreateTextName(event.target.value)}/></label>
+            <label>{t("文本内容")}<Input.TextArea value={createText} rows={3} maxLength={500000}
+              onChange={event=>setCreateText(event.target.value)}/></label>
+            {textIncomplete&&<small className="muted">{t("请同时填写文档名称和正文。")}</small>}
+            <Button size="small" type="text" onClick={()=>{
+              setCreateTextOpen(false);setCreateTextName("");setCreateText("");
+            }}>{t("移除文本")}</Button>
+          </div>}
+        </fieldset>}
         <fieldset className="knowledge-access" disabled={busy}>
           <legend>{t("可检索的 Agent")}</legend>
+          <small className="muted">{t("这里控制哪些 Agent 可检索此库。成员能否查看文档由知识库访问权限决定。")}</small>
           <RadioGroup aria-label={t("可检索的 Agent")} disabled={busy}
             value={restrictAgents?"restricted":"all"} onValueChange={(value)=>setRestrictAgents(value==="restricted")}>
             <label><RadioGroupItem value="all"/>{t("所有 Agent")}</label>
@@ -526,8 +622,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         <div className="ui-dialog-actions">
           <UiButton disabled={busy} onClick={()=>setCreateOpen(false)}>{t("取消")}</UiButton>
           <UiButton type="submit" variant="primary"
-            disabled={busy||!baseName.trim()||(restrictAgents&&!allowedAgentIds.length)}>
-            {t(editingBase?"保存":"创建知识库")}
+            disabled={busy||!baseName.trim()||(restrictAgents&&!allowedAgentIds.length)||(!editingBase&&textIncomplete)}>
+            {t(editingBase?"保存":importTotal?"创建并导入":"创建知识库")}
           </UiButton>
         </div>
       </form>

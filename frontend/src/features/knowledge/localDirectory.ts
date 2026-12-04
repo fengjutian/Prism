@@ -9,6 +9,7 @@ export interface LocalKnowledgeDirectory {
   path:string;
   files:LocalKnowledgeFile[];
   skippedFiles:number;
+  skippedEntries?:{relativePath:string;reason:"symlink"|"unsupported"|"too_large"|"file_limit"}[];
   truncated:boolean;
 }
 

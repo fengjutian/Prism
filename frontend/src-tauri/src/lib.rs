@@ -29,10 +29,18 @@ struct LocalKnowledgeFile {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct SkippedKnowledgeFile {
+    relative_path: String,
+    reason: &'static str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct LocalKnowledgeDirectory {
     path: String,
     files: Vec<LocalKnowledgeFile>,
     skipped_files: usize,
+    skipped_entries: Vec<SkippedKnowledgeFile>,
     truncated: bool,
 }
 
@@ -74,38 +82,45 @@ fn collect_knowledge_files(
     directory: &std::path::Path,
     files: &mut Vec<LocalKnowledgeFile>,
     skipped: &mut usize,
+    skipped_entries: &mut Vec<SkippedKnowledgeFile>,
     truncated: &mut bool,
 ) -> Result<(), String> {
     let entries = std::fs::read_dir(directory).map_err(|error| error.to_string())?;
     for entry in entries {
         let entry = entry.map_err(|error| error.to_string())?;
         let file_type = entry.file_type().map_err(|error| error.to_string())?;
-        if file_type.is_symlink() {
-            *skipped += 1;
-            continue;
-        }
         let path = entry.path();
         if file_type.is_dir() {
-            collect_knowledge_files(root, &path, files, skipped, truncated)?;
-        } else if file_type.is_file() {
+            collect_knowledge_files(root, &path, files, skipped, skipped_entries, truncated)?;
+            continue;
+        }
+        let relative_path = path
+            .strip_prefix(root)
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let reason = if file_type.is_symlink() {
+            "symlink"
+        } else if !file_type.is_file() || !supported_knowledge_file(&path) {
+            "unsupported"
+        } else {
             let size = entry.metadata().map_err(|error| error.to_string())?.len();
-            if !supported_knowledge_file(&path) || size > KNOWLEDGE_FILE_MAX_BYTES {
-                *skipped += 1;
-                continue;
-            }
-            if files.len() >= KNOWLEDGE_DIRECTORY_MAX_FILES {
+            if size > KNOWLEDGE_FILE_MAX_BYTES {
+                "too_large"
+            } else if files.len() >= KNOWLEDGE_DIRECTORY_MAX_FILES {
                 *truncated = true;
+                "file_limit"
+            } else {
+                files.push(LocalKnowledgeFile {
+                    relative_path,
+                    size,
+                });
                 continue;
             }
-            let relative = path
-                .strip_prefix(root)
-                .map_err(|error| error.to_string())?
-                .to_string_lossy()
-                .replace('\\', "/");
-            files.push(LocalKnowledgeFile {
-                relative_path: relative,
-                size,
-            });
+        };
+        *skipped += 1;
+        if skipped_entries.len() < KNOWLEDGE_DIRECTORY_MAX_FILES {
+            skipped_entries.push(SkippedKnowledgeFile { relative_path, reason });
         }
     }
     Ok(())
@@ -136,13 +151,15 @@ async fn choose_knowledge_directory(
     }
     let mut files = Vec::new();
     let mut skipped_files = 0;
+    let mut skipped_entries = Vec::new();
     let mut truncated = false;
-    collect_knowledge_files(&path, &path, &mut files, &mut skipped_files, &mut truncated)?;
+    collect_knowledge_files(&path, &path, &mut files, &mut skipped_files, &mut skipped_entries, &mut truncated)?;
     files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(Some(LocalKnowledgeDirectory {
         path: path.to_string_lossy().to_string(),
         files,
         skipped_files,
+        skipped_entries,
         truncated,
     }))
 }
