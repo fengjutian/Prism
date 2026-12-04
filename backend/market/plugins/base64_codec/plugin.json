@@ -1,0 +1,23 @@
+{
+  "id": "base64_codec",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "Base64 编码 / 解码（UTF-8 文本）",
+  "icon": "🔐",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "text": {"type": "string"},
+      "mode": {"type": "string", "enum": ["encode", "decode"], "default": "encode"}
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "ui": {"renderer": "text"},
+  "market": {"title": "Base64", "author": "平台内置", "category": "developer", "tags": ["base64", "codec"], "summary": "文本与 Base64 互转"},
+  "command": ["python", "main.py"]
+}

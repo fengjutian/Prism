@@ -1,9 +1,9 @@
 """Bootstrap a local terminal so it talks to this memory service.
 
-This module renders the installer scripts; the ``octop-memory-harness`` CLI runs them
+This module renders the installer scripts; the ``prism-memory-harness`` CLI runs them
 locally, so the credential is an MCP token issued for this installation passed in by the person running it, never fetched::
 
-    octop-memory-harness install --url https://<memory-host>/mcp/ --token omcp_…
+    prism-memory-harness install --url https://<memory-host>/mcp/ --token omcp_…
     #   → 检测到：1) Claude Code  2) Kiro  3) DSH  4) Codex  5) Cursor
     #   → 要配置哪些？   MCP token: ****（不回显）
 
@@ -14,10 +14,10 @@ Both accept ``?project=<dir>`` to register into one project instead of the user 
 It only *pre-fills* the interactive prompt; non-interactive runs read
 ``OCTOP_PROJECT_DIR`` (an explicitly empty value means "global").
 
-``octop-memory-harness uninstall`` is the counterpart — removes hooks / MCP entries / the
+``prism-memory-harness uninstall`` is the counterpart — removes hooks / MCP entries / the
 DSH native plugin this installer wrote (does not delete server-side memory)::
 
-    octop-memory-harness uninstall --terminals cursor
+    prism-memory-harness uninstall --terminals cursor
 
 Nothing is assumed about where an installer runs. The script detects which terminals
 exist, asks which one to configure, prompts for its MCP token (reading
@@ -30,12 +30,12 @@ terminal                   hook scripts / plugin                      config
 =========================  =========================================  =============================
 Claude Code                ``~/.claude/hooks-events/``                ``~/.claude/settings.json``
 Kiro                       ``~/.kiro/hooks/``                         ``~/.kiro/hooks/*.json``
-DSH                        ``~/.dsh/bundles/dsh-octop-memory/``    ``~/.dsh/profiles/<name>/``
+DSH                        ``~/.dsh/bundles/dsh-prism-memory/``    ``~/.dsh/profiles/<name>/``
 Codex                      ``~/.codex/hooks/``                        ``~/.codex/config.toml``
 Cursor                     ``~/.cursor/hooks/``                       ``~/.cursor/hooks.json``
 =========================  =========================================  =============================
 
-DSH is wired through the **native plugin** ``dsh-octop-memory`` (recall/report run
+DSH is wired through the **native plugin** ``dsh-prism-memory`` (recall/report run
 in the DSH process), not through hook bridging: the installer copies the vendored
 plugin, links it into the selected profile's ``node_modules``, registers the
 ``dependencies`` entry + ``dsh.profile.bundles`` name, and writes the
@@ -57,7 +57,7 @@ from pathlib import Path
 
 _HOOKS_SRC = Path(__file__).with_name("hook_scripts")
 # Every host gets the host-agnostic transport module next to its own entry scripts.
-_LIB_FILES = ("lib/octop-memory-client.mjs", "lib/octop_ingest.py", "lib/transcript.py")
+_LIB_FILES = ("lib/prism-memory-client.mjs", "lib/octop_ingest.py", "lib/transcript.py")
 
 HOST_FILES: dict[str, tuple[str, ...]] = {
     "claude-code": ("claude-code/stop-capture.mjs", "claude-code/user-prompt-recall.mjs"),
@@ -72,10 +72,10 @@ shared file is the host-agnostic transport module.
 DSH is deliberately absent: it goes through the native plugin below, so it needs no
 hook scripts and no hook config."""
 
-_DSH_NATIVE_PACKAGE = "dsh-octop-memory@^0.1.7"
-"""DSH 原生插件按包安装（独立仓库 ArvinQi/dsh-octop-memory），不再随安装器 vendored。"""
+_DSH_NATIVE_PACKAGE = "dsh-prism-memory@^0.1.7"
+"""DSH 原生插件按包安装（独立仓库 ArvinQi/dsh-prism-memory），不再随安装器 vendored。"""
 
-_DSH_NATIVE_NAME = "dsh-octop-memory"
+_DSH_NATIVE_NAME = "dsh-prism-memory"
 """插件目录名、package.json 包名、cordis.patch.yml 行 id、dsh.profile.bundles 名（同一个）。"""
 
 TERMINALS: tuple[str, ...] = ("claude-code", "kiro", "dsh", "codex", "cursor")
@@ -366,13 +366,13 @@ def _entry(transport=None):
 
 def _octop_servers(servers):
     """配置里已有的 octop memory 服务名——``local`` / ``prod`` / ``test`` 这类后缀都算。"""
-    return [name for name in servers if str(name).replace("_", "-").startswith("octop-memory")]
+    return [name for name in servers if str(name).replace("_", "-").startswith("prism-memory")]
 
 
 def _merge_mcp(path, transport=None):
     """登记 MCP 服务：端点一致就复用已有条目，已有别的 octop 条目就不重复添加。
 
-    服务名由客户端的配置说了算（同一个 ``octop-memory`` 可以带不同环境后缀、也可以被改名），
+    服务名由客户端的配置说了算（同一个 ``prism-memory`` 可以带不同环境后缀、也可以被改名），
     这里只按端点判断；召回/上报 hook 调的地址来自 ``config.json``，与名字无关。
     """
     entry = _entry(transport)
@@ -447,7 +447,7 @@ _OUR_MCP_TOOLS = ("memory_search", "memory_capture")
 def _is_our_handler(handler):
     """认我们自己留下的 hook：command 形态按脚本名，旧版 mcp_tool 按工具名。
 
-    同一个 ``octop-memory`` 条目可以带不同环境后缀、也可能被用户改名，所以不能拿服务名
+    同一个 ``prism-memory`` 条目可以带不同环境后缀、也可能被用户改名，所以不能拿服务名
     当判据；工具名才是这段接入的契约。
     """
     handler = handler or {}
@@ -492,7 +492,7 @@ def _hooks_target(host):
         return {"claude-code": CC_DIR, "kiro": KIRO_DIR, "codex": CODEX_DIR, "cursor": CURSOR_DIR}[host]
     key = hashlib.sha1(os.path.realpath(PROJECT).encode("utf-8")).hexdigest()[:16]
     base = {"claude-code": CC_DIR, "kiro": KIRO_DIR, "codex": CODEX_DIR, "cursor": CURSOR_DIR}[host]
-    return base.parent / "octop-memory-projects" / key
+    return base.parent / "prism-memory-projects" / key
 
 
 def do_claude_code():
@@ -647,7 +647,7 @@ def _codex_update_mcp(text, scripts_dir, client_extraction):
     name = next((name for name, block in servers.items() if _codex_mcp_managed(block, scripts_dir)), None)
     if name is None:
         for existing_name, block in servers.items():
-            if not existing_name.startswith("octop-memory"):
+            if not existing_name.startswith("prism-memory"):
                 continue
             # The endpoint alone does not identify a space. Adopt only a legacy
             # helper already paired with this install's local credential.
@@ -661,10 +661,10 @@ def _codex_update_mcp(text, scripts_dir, client_extraction):
                 break
 
     if name is None:
-        name = "octop-memory"
+        name = "prism-memory"
         index = 2
         while name in servers:
-            name = f"octop-memory-{index}"
+            name = f"prism-memory-{index}"
             index += 1
 
     helper = hook_command(scripts_dir / "codex" / "mcp-headers.mjs")
@@ -873,7 +873,7 @@ def _dsh_native_patch_block(config):
     按 id 找到已有行、整块替换 config，同 id 已存在时不会重复追加。
     """
     lines = [
-        "# >>> dsh-octop-memory (octop 安装器写入，整块覆盖) >>>",
+        "# >>> dsh-prism-memory (octop 安装器写入，整块覆盖) >>>",
         "# 召回/上报在 DSH 进程内完成，不依赖 ~/.dsh/hooks 的 hook 桥接。",
         f"# 回滚：删掉本块，并从该 profile package.json 的 dsh.profile.bundles 移除 {NATIVE_NAME}。",
         f"- id: {NATIVE_NAME}",
@@ -902,7 +902,7 @@ def _patch_entry_bounds(lines, row_id):
     """顶层 ``- id: <row_id>`` 条目的 ``[start, end)``，含紧贴其上的注释与结尾 ``# <<< id <<<``。
 
     注释只在「整段提到本插件」或「紧贴且提到本插件」时算进块里——别人的注释块（通常写在
-    自己条目上方）原样保留。结尾标记兼容早期安装器写的 ``# <<< dsh-octop-memory <<<``。
+    自己条目上方）原样保留。结尾标记兼容早期安装器写的 ``# <<< dsh-prism-memory <<<``。
     """
     entry = None
     for index, line in enumerate(lines):
@@ -1073,7 +1073,7 @@ def _link_dsh_native_module(profile_dir, bundle):
 def _install_dsh_native_files():
     """Install the published plugin package into ~/.dsh/bundles/<name>.
 
-    The plugin lives in its own repository (ArvinQi/dsh-octop-memory) and is published
+    The plugin lives in its own repository (ArvinQi/dsh-prism-memory) and is published
     to npm; nothing is vendored here any more. Fall back to the GitHub tag when the
     registry is unreachable (or the first publish is still staged).
     """
@@ -1357,7 +1357,7 @@ def _sh_hook_command(mjs):
     if os.environ.get("OCTOP_USE_SYSTEM_CA") == "1":
         lines.append('export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--use-system-ca"')
     run = f"{shlex.quote(str(NODE))} {shlex.quote(str(mjs))}"
-    failure = 'echo "octop-memory: hook 执行失败（node 路径不对或脚本报错）" >&2'
+    failure = 'echo "prism-memory: hook 执行失败（node 路径不对或脚本报错）" >&2'
     lines.append(f"{run} || {failure}")
     wrapper.parent.mkdir(parents=True, exist_ok=True)
     wrapper.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
@@ -1389,7 +1389,7 @@ def _cmd_hook_command(mjs):
             ")",
         ]
     lines.append(f'"{NODE}" "{mjs}"')
-    lines.append("if errorlevel 1 echo octop-memory: hook failed (node path or script error) 1>&2")
+    lines.append("if errorlevel 1 echo prism-memory: hook failed (node path or script error) 1>&2")
     wrapper.parent.mkdir(parents=True, exist_ok=True)
     wrapper.write_text("\\r\\n".join(lines) + "\\r\\n", encoding=_wrapper_encoding())
     return '"' + str(wrapper) + '"'
@@ -1409,10 +1409,10 @@ HOOK_FILES = {
     host: json.loads(os.environ["OCTOP_FILES_" + host.upper().replace("-", "_")])
     for host in ("claude-code", "kiro", "codex", "cursor")
 }
-# 原生插件（dsh-octop-memory）按包安装：独立仓库发版，安装器不再 vendored 源码。
-NATIVE_NAME = "dsh-octop-memory"
-NATIVE_PACKAGE = "dsh-octop-memory@^0.1.7"
-NATIVE_GITHUB = "github:ArvinQi/dsh-octop-memory#v0.1.7"
+# 原生插件（dsh-prism-memory）按包安装：独立仓库发版，安装器不再 vendored 源码。
+NATIVE_NAME = "dsh-prism-memory"
+NATIVE_PACKAGE = "dsh-prism-memory@^0.1.7"
+NATIVE_GITHUB = "github:ArvinQi/dsh-prism-memory#v0.1.7"
 
 terminal = os.environ["OCTOP_TERMINALS"].strip()
 print(f"· {terminal}")
@@ -1427,7 +1427,7 @@ print(f"· {terminal}")
 print("  · hook 角色：用户提交时召回（CC / Codex 的 UserPromptSubmit，Cursor 的 beforeSubmitPrompt）；")
 print("    回合结束时上报会话 transcript（Stop / Cursor 的 stop）")
 print(f"  · hooks 直连 {HOOK_URL}；客户端 MCP 条目 {ENTRY_URL}（只用 Authorization: Bearer <MCP token>）")
-print("  · DSH 用原生插件 dsh-octop-memory 在进程内召回/上报（不装 hooks 桥接）")
+print("  · DSH 用原生插件 dsh-prism-memory 在进程内召回/上报（不装 hooks 桥接）")
 print("  · octop memory 接入完成（可重复执行，不会影响其它 MCP/hook 条目）")
 '''.strip()
 
@@ -1444,9 +1444,9 @@ def _host_manifest(host: str) -> str:
 
 
 def _server_name(mcp_url: str) -> str:
-    """``octop-memory-local`` for a loopback endpoint, ``octop-memory`` otherwise."""
+    """``prism-memory-local`` for a loopback endpoint, ``prism-memory`` otherwise."""
     host = mcp_url.split("//", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower()
-    return "octop-memory-local" if host in ("127.0.0.1", "localhost", "::1") else "octop-memory"
+    return "prism-memory-local" if host in ("127.0.0.1", "localhost", "::1") else "prism-memory"
 
 
 def _sh_single_quote(value: str) -> str:
@@ -1556,7 +1556,7 @@ echo "octop memory 接入 → {mcp_url}"
 echo "检测到："
 [ "$have_claude" = 1 ] && echo "  1) Claude Code　（hook 装到 ~/.claude/hooks-events）"
 [ "$have_kiro" = 1 ] && echo "  2) Kiro　　　　（hook 装到 ~/.kiro/hooks）"
-[ "$have_dsh" = 1 ] && echo "  3) DSH　　　　（装原生插件 dsh-octop-memory，进程内召回/上报）"
+[ "$have_dsh" = 1 ] && echo "  3) DSH　　　　（装原生插件 dsh-prism-memory，进程内召回/上报）"
 [ "$have_codex" = 1 ] && echo "  4) Codex　　　（hook 装到 ~/.codex/hooks，配置写 ~/.codex/config.toml）"
 [ "$have_cursor" = 1 ] && echo "  5) Cursor　　　（hook 装到 ~/.cursor/hooks，配置写 ~/.cursor/hooks.json）"
 
@@ -1768,7 +1768,7 @@ def _hooks_target(host):
     if not IN_PROJECT:
         return base
     key = hashlib.sha1(os.path.realpath(PROJECT).encode("utf-8")).hexdigest()[:16]
-    return base.parent / "octop-memory-projects" / key
+    return base.parent / "prism-memory-projects" / key
 
 
 def _remove_owned(target, host, label):
@@ -1862,7 +1862,7 @@ def _dump(path, data, private=False):
 
 
 def _octop_servers(servers):
-    return [name for name in servers if str(name).replace("_", "-").startswith("octop-memory")]
+    return [name for name in servers if str(name).replace("_", "-").startswith("prism-memory")]
 
 
 def _strings(value):
@@ -1940,7 +1940,7 @@ def _strip_mcp(path):
     servers = cfg.get("mcpServers") or {}
     ours = _octop_servers(servers)
     if not ours:
-        print(f"  · {path} 无 octop-memory* MCP 条目")
+        print(f"  · {path} 无 prism-memory* MCP 条目")
         return
     for name in ours:
         servers.pop(name, None)
@@ -1991,11 +1991,11 @@ def _strip_mcp_local():
     bucket = projects.get(key)
     servers = bucket.get("mcpServers") if isinstance(bucket, dict) else None
     if not isinstance(servers, dict):
-        print(f"  · {path} 的项目 {key} 无 octop-memory* MCP 条目")
+        print(f"  · {path} 的项目 {key} 无 prism-memory* MCP 条目")
         return
     ours = _octop_servers(servers)
     if not ours:
-        print(f"  · {path} 的项目 {key} 无 octop-memory* MCP 条目")
+        print(f"  · {path} 的项目 {key} 无 prism-memory* MCP 条目")
         return
     for name in ours:
         servers.pop(name, None)
@@ -2035,12 +2035,12 @@ def undo_kiro():
     _remove_owned(_hooks_target("kiro"), "kiro", "Kiro hooks 目录")
 
 
-_DSH_NATIVE_NAME = "dsh-octop-memory"
+_DSH_NATIVE_NAME = "dsh-prism-memory"
 _DSH_LEGACY_BUNDLES = ("dsh-memory-share", "octop-dsh-memory-share")
 
 
 def _dsh_patch_entry(line):
-    """这一行是不是顶层 ``- id: dsh-octop-memory``（缩进的 insert 行不算）。"""
+    """这一行是不是顶层 ``- id: dsh-prism-memory``（缩进的 insert 行不算）。"""
     if not line.startswith("-"):
         return False
     rest = line[1:].strip()
@@ -2105,16 +2105,16 @@ def _strip_dsh_patch(profile_dir):
     lines = patch.read_text(encoding="utf-8").splitlines(keepends=True)
     bounds = _dsh_patch_bounds(lines)
     if bounds is None:
-        print(f"  · {patch} 里没有 dsh-octop-memory 配置块")
+        print(f"  · {patch} 里没有 dsh-prism-memory 配置块")
         return
     start, end = bounds
     updated = "".join(lines[:start]) + "".join(lines[end:])
     if updated.strip():
         patch.write_text(updated.rstrip("\n") + "\n", encoding="utf-8")
-        print(f"  ✓ 已从 {patch} 去掉 dsh-octop-memory 配置块（其余内容保留）")
+        print(f"  ✓ 已从 {patch} 去掉 dsh-prism-memory 配置块（其余内容保留）")
     else:
         patch.unlink()
-        print(f"  ✓ 已删除只含 dsh-octop-memory 配置块的 {patch}")
+        print(f"  ✓ 已删除只含 dsh-prism-memory 配置块的 {patch}")
 
 
 def _strip_dsh_profile(profile_dir):
@@ -2272,7 +2272,7 @@ def undo_cursor():
     _remove_owned(_hooks_target("cursor"), "cursor", "Cursor hooks 目录")
     if IN_PROJECT:
         return
-    # setup 不为 Cursor 写 MCP，但检索常靠 ~/.cursor/mcp.json 里的 octop-memory*
+    # setup 不为 Cursor 写 MCP，但检索常靠 ~/.cursor/mcp.json 里的 prism-memory*
     _strip_mcp(home / ".cursor" / "mcp.json")
 
 
@@ -2339,7 +2339,7 @@ echo "检测到："
 [ "$have_kiro" = 1 ] && echo "  2) Kiro　　　　（清 ~/.kiro/hooks + MCP）"
 [ "$have_dsh" = 1 ] && echo "  3) DSH　　　　（清原生插件 + profile 登记 + ~/.dsh/hooks 桥接/preset）"
 [ "$have_codex" = 1 ] && echo "  4) Codex　　　（清 ~/.codex/hooks + config.toml 中的 octop hooks）"
-[ "$have_cursor" = 1 ] && echo "  5) Cursor　　　（清 ~/.cursor/hooks + hooks.json；顺带去掉 mcp.json 里的 octop-memory*）"
+[ "$have_cursor" = 1 ] && echo "  5) Cursor　　　（清 ~/.cursor/hooks + hooks.json；顺带去掉 mcp.json 里的 prism-memory*）"
 
 HAS_TTY=0
 if (true </dev/tty) 2>/dev/null; then HAS_TTY=1; fi
@@ -2533,7 +2533,7 @@ if ($PSVersionTable.PSVersion.Major -lt 5) { throw '需要 PowerShell 5.1 或更
   $slotHint = @{
     1 = 'Claude Code　（hook 装到 ~/.claude/hooks-events）'
     2 = 'Kiro　（hook 装到 ~/.kiro/hooks）'
-    3 = 'DSH　（装原生插件 dsh-octop-memory，进程内召回/上报）'
+    3 = 'DSH　（装原生插件 dsh-prism-memory，进程内召回/上报）'
     4 = 'Codex　（hook 装到 ~/.codex/hooks，配置写 ~/.codex/config.toml）'
     5 = 'Cursor　（hook 装到 ~/.cursor/hooks，配置写 ~/.cursor/hooks.json）'
   }

@@ -1,0 +1,26 @@
+{
+  "id": "csv_to_json",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "把 CSV 文本解析成行，供表格渲染或继续处理",
+  "icon": "📊",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "csv": {"type": "string"},
+      "has_header": {"type": "boolean", "default": true}
+    },
+    "required": ["csv"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [
+    {"name": "max_rows", "type": "number", "label": "最多返回多少行", "default": 100}
+  ],
+  "ui": {"renderer": "table"},
+  "market": {"title": "CSV 解析", "author": "平台内置", "category": "developer", "tags": ["csv", "table"], "summary": "CSV 转表格行"},
+  "command": ["python", "main.py"]
+}

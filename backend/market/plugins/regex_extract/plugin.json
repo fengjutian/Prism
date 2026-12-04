@@ -1,0 +1,26 @@
+{
+  "id": "regex_extract",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "用正则从文本里抽取匹配片段与分组",
+  "icon": "🔎",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "text": {"type": "string"},
+      "pattern": {"type": "string", "description": "Python re 语法"}
+    },
+    "required": ["text", "pattern"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [
+    {"name": "max_matches", "type": "number", "label": "最多返回多少条", "default": 20}
+  ],
+  "ui": {"renderer": "table"},
+  "market": {"title": "正则抽取", "author": "平台内置", "category": "developer", "tags": ["regex", "text"], "summary": "按正则抽取片段与分组"},
+  "command": ["python", "main.py"]
+}

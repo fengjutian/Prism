@@ -15,7 +15,7 @@ import pytest
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
 
-from octopmemory_harness import installer  # noqa: E402
+from prismmemory_harness import installer  # noqa: E402
 
 URL = "https://memory.example.test/mcp/"
 TOKEN = "omcp_test_credential"
@@ -31,7 +31,7 @@ def codex_install(tmp_path, monkeypatch):
     environment = {
         "OCTOP_URL": URL,
         "OCTOP_TOKEN": TOKEN,
-        "OCTOP_SERVER_NAME": "octop-memory",
+        "OCTOP_SERVER_NAME": "prism-memory",
         "OCTOP_NODE": shutil.which("node") or "node",
         "OCTOP_PROJECT_DIR": "",
         "OCTOP_TERMINALS": "codex",
@@ -58,7 +58,7 @@ def test_reinstall_keeps_hook_order_and_adopts_existing_mcp(codex_install):
     helper = f"local reader of {codex / 'hooks' / 'config.json'}"
     config.write_text(
         f"""
-[mcp_servers."octop-memory"]
+[mcp_servers."prism-memory"]
 url = {json.dumps(URL)}
 http_headers_helper = {json.dumps(helper)}
 enabled_tools = [
@@ -87,8 +87,8 @@ enabled = false
 
     assert after["hooks"]["Stop"] == before["hooks"]["Stop"]
     assert after["hooks"]["state"] == before["hooks"]["state"]
-    assert list(after["mcp_servers"]) == ["octop-memory"]
-    server = after["mcp_servers"]["octop-memory"]
+    assert list(after["mcp_servers"]) == ["prism-memory"]
+    server = after["mcp_servers"]["prism-memory"]
     assert server["enabled_tools"] == ["memory_get", "memory_save"]
     assert server["tool_timeout_sec"] == 45
     assert "mcp-headers." in server["http_headers_helper"]
@@ -109,7 +109,7 @@ def test_existing_hooks_json_read_only_install_and_uninstall(codex_install, monk
 
     config = _read_toml(codex)
     assert "hooks" not in config
-    assert config["mcp_servers"]["octop-memory"]["enabled_tools"] == ["memory_get"]
+    assert config["mcp_servers"]["prism-memory"]["enabled_tools"] == ["memory_get"]
     hooks = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
     assert hooks["Stop"][:1] == existing["hooks"]["Stop"]
     assert len(hooks["Stop"]) == 2 and len(hooks["UserPromptSubmit"]) == 1
@@ -142,19 +142,19 @@ def test_escaped_windows_path_remains_installer_owned(codex_install):
     exec(installer._MERGE_PY, scope)
     scripts = PureWindowsPath(r"C:\Users\me\.codex\hooks")
     helper = scripts / "codex" / "mcp-headers.cmd"
-    lines = ["[mcp_servers.octop-memory]\n", f"http_headers_helper = {json.dumps(str(helper))}\n"]
+    lines = ["[mcp_servers.prism-memory]\n", f"http_headers_helper = {json.dumps(str(helper))}\n"]
     assert scope["_codex_mcp_managed"](lines, scripts)
 
 
 def test_client_extraction_only_exposes_proposals_on_the_selected_writable_server(codex_install, monkeypatch):
     codex = codex_install
-    (codex / "config.toml").write_text('[mcp_servers.octop-memory]\nurl="https://other.test/mcp/"\n')
+    (codex / "config.toml").write_text('[mcp_servers.prism-memory]\nurl="https://other.test/mcp/"\n')
     monkeypatch.setenv("OCTOP_CODEX_EXTRACTION", "codex")
     exec(installer._MERGE_PY, {})
     monkeypatch.delenv("OCTOP_CODEX_EXTRACTION")
     exec(installer._MERGE_PY, {})
     config = json.loads((codex / "hooks/config.json").read_text())
-    assert config["mcpServer"] == "octop-memory-2" and config["codexExtraction"] == "codex"
+    assert config["mcpServer"] == "prism-memory-2" and config["codexExtraction"] == "codex"
     assert "memory_propose" in _read_toml(codex)["mcp_servers"][config["mcpServer"]]["enabled_tools"]
     monkeypatch.setenv("OCTOP_CODEX_READ_ONLY", "1")
     exec(installer._MERGE_PY, {})
@@ -205,14 +205,14 @@ def test_same_url_with_independent_credentials_keeps_both_spaces(codex_install):
     codex = codex_install
     config = codex / "config.toml"
     config.write_text(
-        f'[mcp_servers.octop-memory]\nurl = {json.dumps(URL)}\nbearer_token_env_var = "OTHER_SPACE_TOKEN"\n',
+        f'[mcp_servers.prism-memory]\nurl = {json.dumps(URL)}\nbearer_token_env_var = "OTHER_SPACE_TOKEN"\n',
         encoding="utf-8",
     )
-    previous = _read_toml(codex)["mcp_servers"]["octop-memory"]
+    previous = _read_toml(codex)["mcp_servers"]["prism-memory"]
     exec(installer._MERGE_PY, {})
     servers = _read_toml(codex)["mcp_servers"]
-    assert servers["octop-memory"] == previous
-    assert servers["octop-memory-2"]["enabled_tools"] == ["memory_get", "memory_save"]
+    assert servers["prism-memory"] == previous
+    assert servers["prism-memory-2"]["enabled_tools"] == ["memory_get", "memory_save"]
 
 
 def test_project_mcp_keeps_credentials_in_the_user_directory(codex_install, tmp_path, monkeypatch):
@@ -222,10 +222,10 @@ def test_project_mcp_keeps_credentials_in_the_user_directory(codex_install, tmp_
     exec(installer._MERGE_PY, {})
     project_config = project / ".codex" / "config.toml"
     text = project_config.read_text(encoding="utf-8")
-    helper = tomllib.loads(text)["mcp_servers"]["octop-memory"]["http_headers_helper"]
-    assert (codex / "octop-memory-projects").as_posix() in helper.replace("\\", "/")
+    helper = tomllib.loads(text)["mcp_servers"]["prism-memory"]["http_headers_helper"]
+    assert (codex / "prism-memory-projects").as_posix() in helper.replace("\\", "/")
     assert TOKEN not in text
-    assert len(list((codex / "octop-memory-projects").glob("*/config.json"))) == 1
+    assert len(list((codex / "prism-memory-projects").glob("*/config.json"))) == 1
 
 
 def test_delegate_review_uses_explicit_octop_endpoint_and_resets_on_switch(codex_install, monkeypatch):

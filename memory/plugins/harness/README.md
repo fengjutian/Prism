@@ -1,6 +1,6 @@
-# octop-memory-harness
+# prism-memory-harness
 
-把本机终端接到 octop-memory MCP 的**客户端侧**安装器与 hooks。独立记忆服务提供
+把本机终端接到 prism-memory MCP 的**客户端侧**安装器与 hooks。独立记忆服务提供
 MCP 接口和 token；这个包负责在 Claude Code / Codex / Cursor / Kiro / DSH 里自动召回、
 会话上报和 MCP 条目注册。
 
@@ -9,18 +9,18 @@ MCP 接口和 token；这个包负责在 Claude Code / Codex / Cursor / Kiro / D
 macOS / Linux：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.sh \
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
   | sh -s -- --url https://<memory-host>/mcp/ --token omcp_…
 ```
 
 Windows PowerShell：
 
 ```powershell
-irm https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
+irm https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
 .\install.ps1 -Url https://<memory-host>/mcp/ -Token omcp_…
 ```
 
-脚本优先用 `uvx`/`pipx`，都没有时用 `python3 -m venv` 建临时环境安装 `octop-memory-harness`，
+脚本优先用 `uvx`/`pipx`，都没有时用 `python3 -m venv` 建临时环境安装 `prism-memory-harness`，
 token 只在运行时传递，不写进仓库。
 
 要交给本机 Codex 安装，复制 [一次性接入提示词](./AI-SETUP.md#codex-一次性接入提示词)，再通过本机提供凭据。其他终端的助手接入说明也在同一页。
@@ -28,21 +28,21 @@ token 只在运行时传递，不写进仓库。
 ## 手动安装
 
 ```bash
-pip install octop-memory-harness
+pip install prism-memory-harness
 # 或在本仓库里：pip install ./plugins/harness
 ```
 
 然后：
 
 ```bash
-octop-memory-harness install \
+prism-memory-harness install \
   --url https://<memory-host>/mcp/ \
   --token omcp_…                     # 为该接入端签发的空间 token
 ```
 
 - `--terminals codex`：选择一个终端。每个终端使用自己的 token，分别安装
 - `--project /path/to/repo`：只注册到这个项目（hook 脚本和含 token 的 `config.json` 仍留在用户目录）
-- 卸载：`octop-memory-harness uninstall [--terminals …] [--project …]`
+- 卸载：`prism-memory-harness uninstall [--terminals …] [--project …]`
 
 安装器不内置任何凭据：token 由你在运行时传入，写进各终端 hook 目录下权限 `0600` 的
 `config.json`，不会出现在仓库或命令行历史之外的地方。
@@ -53,11 +53,11 @@ octop-memory-harness install \
 |------|-----------|---------|------|
 | Claude Code | `~/.claude/hooks-events/` | `~/.claude/settings.json` | UserPromptSubmit 召回 + Stop 上报 |
 | Kiro | `~/.kiro/hooks/` | `~/.kiro/hooks/*.json` | 同上 |
-| DSH | — | `~/.dsh/bundles/dsh-octop-memory/` + profile | 原生插件 `dsh-octop-memory`（npm 安装，进程内召回/上报），不装 hook 桥接 |
+| DSH | — | `~/.dsh/bundles/dsh-prism-memory/` + profile | 原生插件 `dsh-prism-memory`（npm 安装，进程内召回/上报），不装 hook 桥接 |
 | Codex | `~/.codex/hooks/` | `~/.codex/config.toml`，hooks 可沿用现有 `hooks.json` | UserPromptSubmit 召回 + Stop 上报，MCP 开放 `memory_get` 和 `memory_save` |
 | Cursor | `~/.cursor/hooks/` | `~/.cursor/hooks.json` | 同上 |
 
-DSH 原生插件在独立仓库发布：<https://github.com/ArvinQi/dsh-octop-memory>。
+DSH 原生插件在独立仓库发布：<https://github.com/ArvinQi/dsh-prism-memory>。
 
 ## Codex MCP
 
@@ -71,7 +71,7 @@ Codex 自提取会先调用 `memory_codex_related`；Octop 代提取从同一服
 
 ## DSH 版本兼容
 
-DSH 原生插件 `dsh-octop-memory` 在 `package.json` 声明 `dsh.engines.dsh` / `peerDependencies`
+DSH 原生插件 `dsh-prism-memory` 在 `package.json` 声明 `dsh.engines.dsh` / `peerDependencies`
 （当前 `>= 0.2.0`，已在 `0.2.2-rc.1` 验证）。安装器拉取的版本会带上这个约束，DSH 版本过低时
 插件不会加载，安装日志会提示。
 
@@ -85,7 +85,7 @@ DSH 原生插件 `dsh-octop-memory` 在 `package.json` 声明 `dsh.engines.dsh` 
   回声保护、长度限制统一生效
 - 增量 offset 存在 hook 目录的 `octop-transcript-state.json`，只在 2xx 后推进
 - 支持 Claude Code / Kiro / Codex / Cursor 四种 JSONL 格式（解析器在
-  `octopmemory_harness/transcript.py`）
+  `prismmemory_harness/transcript.py`）
 
 ## 配置
 

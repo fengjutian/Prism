@@ -5,7 +5,7 @@ The MCP server no longer parses transcripts: the client does it and sends the
 already-typed events, so redaction / echo protection / role filters run once on the
 server through ``MemoryRuntime.capture``.
 
-Called by the hook transport (``octop-memory-client.mjs``) for every host; reads the
+Called by the hook transport (``prism-memory-client.mjs``) for every host; reads the
 hook's ``config.json`` for endpoint and token and prints one JSON line on stdout.
 """
 
@@ -66,7 +66,7 @@ SKIP_MARKERS = (
     "[octop memory ",
     "## Memory Recall",
     "[memory] Earlier in this workspace",
-    "[octop-memory hook]",
+    "[prism-memory hook]",
 )
 
 

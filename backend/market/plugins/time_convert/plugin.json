@@ -1,0 +1,26 @@
+{
+  "id": "time_convert",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "在 Unix 时间戳与 ISO 8601 之间转换，可指定时区偏移",
+  "icon": "🕰️",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "value": {"type": "string", "description": "时间戳（秒或毫秒）或 ISO 8601 时间"},
+      "offset_hours": {"type": "number", "minimum": -12, "maximum": 14, "default": 8}
+    },
+    "required": ["value"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [
+    {"name": "default_offset", "type": "number", "label": "默认时区偏移（小时）", "default": 8}
+  ],
+  "ui": {"renderer": "keyvalue"},
+  "market": {"title": "时间转换", "author": "平台内置", "category": "tools", "tags": ["time", "timezone"], "summary": "时间戳与 ISO 互转"},
+  "command": ["python", "main.py"]
+}

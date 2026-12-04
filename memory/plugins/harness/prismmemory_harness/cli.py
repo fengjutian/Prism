@@ -1,4 +1,4 @@
-"""``octop-memory-harness`` — run the terminal installer locally.
+"""``prism-memory-harness`` — run the terminal installer locally.
 
 The scripts the Octop server used to stream at ``/mcp/memory/setup`` are rendered here
 instead, so the client experience no longer depends on the server serving client code.
@@ -17,7 +17,7 @@ from . import installer
 
 
 def _run_script(script: str, *, suffix: str, env: dict[str, str]) -> int:
-    fd, raw_path = tempfile.mkstemp(prefix="octop-memory-harness-", suffix=suffix)
+    fd, raw_path = tempfile.mkstemp(prefix="prism-memory-harness-", suffix=suffix)
     path = Path(raw_path)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -40,8 +40,8 @@ def _run_script(script: str, *, suffix: str, env: dict[str, str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="octop-memory-harness",
-        description="把本机终端（Claude Code / Codex / Cursor / Kiro / DSH）接到 octop-memory MCP。",
+        prog="prism-memory-harness",
+        description="把本机终端（Claude Code / Codex / Cursor / Kiro / DSH）接到 prism-memory MCP。",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

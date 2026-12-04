@@ -8,7 +8,7 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
 
-from octopmemory_harness import installer  # noqa: E402
+from prismmemory_harness import installer  # noqa: E402
 
 
 def test_rendered_posix_script_has_no_embedded_token() -> None:
@@ -26,6 +26,6 @@ def test_rendered_powershell_script_has_no_embedded_token() -> None:
 
 
 def test_cli_exposes_install_and_uninstall() -> None:
-    from octopmemory_harness import cli
+    from prismmemory_harness import cli
 
     assert callable(cli.main)

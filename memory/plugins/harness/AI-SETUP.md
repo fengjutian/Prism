@@ -2,9 +2,9 @@
 
 ## Codex 一次性接入提示词
 
-把下面的提示词发给本机 Codex，并填上 Octop Memory 的 MCP 地址。凭据通过本机交给安装器。
+把下面的提示词发给本机 Codex，并填上 Prism Memory 的 MCP 地址。凭据通过本机交给安装器。
 
-> 请在本机为 Codex 接入 Octop Memory。MCP 地址是 `<MCP 地址>`。请使用 TencentCloud/octop-memory 仓库 `main` 分支的 `plugins/harness/install.sh`，Windows 用 `plugins/harness/install.ps1`。将该地址传给 `--url` 或 `-Url`，并通过 `--terminals codex` 或 `-Terminals codex` 选择 Codex。
+> 请在本机为 Codex 接入 Prism Memory。MCP 地址是 `<MCP 地址>`。请使用 TencentCloud/prism-memory 仓库 `main` 分支的 `plugins/harness/install.sh`，Windows 用 `plugins/harness/install.ps1`。将该地址传给 `--url` 或 `-Url`，并通过 `--terminals codex` 或 `-Terminals codex` 选择 Codex。
 > 优先使用为本次接入提供的 `OCTOP_MEMORY_TOKEN`。在我确认记忆空间一致时，可以复用本机 Codex 的接入凭据。需要新凭据时，请让我在本机终端隐藏输入一次。
 > 使用读写 Token 时，这次用当前 Codex 模型提取记忆，安装前设置 `OCTOP_CODEX_EXTRACTION=codex`。如果我选择服务端提取，设置 `OCTOP_CODEX_EXTRACTION=server`。只读接入设置 `OCTOP_CODEX_READ_ONLY=1`。
 > 装完就在发起安装的当前 Codex 对话中检查本次注册的 MCP 服务（包括按需加载的工具）。只读接入检查 `memory_get`，读写接入也检查 `memory_save`；选择当前 Codex 模型提取时，还要找到可调用的 `memory_codex_related` 和 `memory_propose`。只有本对话发现工具后才报告已加载。验证只需发现工具，避免为验证新增记忆或候选。
@@ -13,14 +13,14 @@
 macOS / Linux：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.sh \
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
   | sh -s -- --url "$OCTOP_URL" --terminals codex
 ```
 
 Windows PowerShell：
 
 ```powershell
-irm https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
+irm https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
 .\install.ps1 -Url $env:OCTOP_URL -Terminals codex
 ```
 
@@ -36,7 +36,7 @@ Codex 自提取会先调用 `memory_codex_related`；Octop 代提取从同一服
 
 ## 其他终端
 
-你要做的是：把用户这台机器上的编码终端接到 octop-memory。**只需要两个输入**：
+你要做的是：把用户这台机器上的编码终端接到 prism-memory。**只需要两个输入**：
 
 - `OCTOP_URL`：MCP 地址，形如 `https://<memory-host>/mcp/`（本地实例是 `http://127.0.0.1:8790/mcp/`）
 - `OCTOP_TOKEN`：该接入端的空间 token，形如 `omcp_…`（由空间管理员为该终端单独签发）
@@ -51,7 +51,7 @@ Codex 自提取会先调用 `memory_codex_related`；Octop 代提取从同一服
 ## macOS / Linux
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.sh \
+curl -fsSL https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.sh \
   | sh -s -- --url "$OCTOP_URL" --token "$OCTOP_TOKEN"
 ```
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plug
 ## Windows
 
 ```powershell
-irm https://raw.githubusercontent.com/TencentCloud/octop-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
+irm https://raw.githubusercontent.com/TencentCloud/prism-memory/main/plugins/harness/install.ps1 -OutFile install.ps1
 .\install.ps1 -Url $env:OCTOP_URL -Token $env:OCTOP_TOKEN
 ```
 

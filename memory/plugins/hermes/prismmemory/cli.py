@@ -1,7 +1,7 @@
 """Optional Hermes CLI hooks for the OctopMemory provider.
 
 Hermes exposes these commands only when ``memory.provider`` is set to
-``octopmemory``. Commands are intentionally small diagnostics around the
+``prismmemory``. Commands are intentionally small diagnostics around the
 same ``memory_search`` / ``memory_get`` contract exposed to the model.
 """
 
@@ -22,8 +22,8 @@ except ImportError:  # pragma: no cover - local tests run outside Hermes
     _get_hermes_home = None
 
 
-def _octopmemory_command(args) -> None:  # pragma: no cover - exercised in Hermes
-    sub = getattr(args, "octopmemory_command", None)
+def _prismmemory_command(args) -> None:  # pragma: no cover - exercised in Hermes
+    sub = getattr(args, "prismmemory_command", None)
     if sub == "status":
         provider = _new_provider(args)
         try:
@@ -77,12 +77,12 @@ def _octopmemory_command(args) -> None:  # pragma: no cover - exercised in Herme
         finally:
             provider.shutdown()
     else:
-        print("Usage: hermes octopmemory <status|search|show>")
+        print("Usage: hermes prismmemory <status|search|show>")
 
 
 def register_cli(subparser) -> None:  # pragma: no cover - exercised in Hermes
     subparser.add_argument("--hermes-home", help="Hermes home directory; defaults to active Hermes profile home")
-    subs = subparser.add_subparsers(dest="octopmemory_command")
+    subs = subparser.add_subparsers(dest="prismmemory_command")
     subs.add_parser("status", help="Show OctopMemory provider status")
 
     search = subs.add_parser("search", help="Search OctopMemory via memory_search")
@@ -96,13 +96,13 @@ def register_cli(subparser) -> None:  # pragma: no cover - exercised in Hermes
     show.add_argument("--lines", default=None, help="Number of lines to return")
     show.add_argument("--corpus", default="all", choices=["all", "memory", "wiki"])
 
-    subparser.set_defaults(func=_octopmemory_command)
+    subparser.set_defaults(func=_prismmemory_command)
 
 
 def _new_provider(args):
     cls = _load_provider_class()
     provider = cls()
-    provider.initialize("octopmemory-cli", hermes_home=str(_resolve_hermes_home(args)), platform="cli")
+    provider.initialize("prismmemory-cli", hermes_home=str(_resolve_hermes_home(args)), platform="cli")
     return provider
 
 
@@ -120,7 +120,7 @@ def _resolve_hermes_home(args) -> Path:
 
 def _load_provider_class():
     init_path = Path(__file__).with_name("__init__.py")
-    spec = importlib.util.spec_from_file_location("_octopmemory_provider_for_cli", init_path)
+    spec = importlib.util.spec_from_file_location("_prismmemory_provider_for_cli", init_path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load OctopMemory provider from {init_path}")
     module = importlib.util.module_from_spec(spec)

@@ -1,5 +1,5 @@
 {
-  "id": "octopmemory",
+  "id": "prismmemory",
   "name": "OctopMemory",
   "description": "Pluggable hierarchical memory for OpenClaw — raw events, atom cards, entity pages with FTS5-backed recall.",
   "version": "0.9.0",
@@ -12,15 +12,15 @@
   },
   "commandAliases": [
     {
-      "name": "octopmemory",
-      "cliCommand": "octopmemory"
+      "name": "prismmemory",
+      "cliCommand": "prismmemory"
     }
   ],
   "uiHints": {
     "bridge.python": {
       "label": "Python interpreter",
       "placeholder": "python3",
-      "help": "Python ≥3.12 used to spawn the octopmemory-bridge subprocess. Defaults to the octop-memory installed in the same environment."
+      "help": "Python ≥3.12 used to spawn the prismmemory-bridge subprocess. Defaults to the prism-memory installed in the same environment."
     },
     "profile": {
       "label": "Memory scenario profile",
@@ -61,7 +61,7 @@
       },
       "db_path": {
         "type": "string",
-        "description": "SQLite db path. setup always writes it explicitly (default: ~/.openclaw/octopmemory/<namespace>/memory.sqlite — under the OpenClaw home so sandboxed deployments can see it). When unset the bridge falls back to ~/.octopmemory/<namespace>/memory.sqlite, which is invisible inside openclaw-security sandboxes."
+        "description": "SQLite db path. setup always writes it explicitly (default: ~/.openclaw/prismmemory/<namespace>/memory.sqlite — under the OpenClaw home so sandboxed deployments can see it). When unset the bridge falls back to ~/.prismmemory/<namespace>/memory.sqlite, which is invisible inside openclaw-security sandboxes."
       },
       "namespace": {
         "type": "string",
@@ -82,7 +82,7 @@
         "properties": {
           "command": {
             "type": "string",
-            "description": "Explicit octopmemory-bridge console-script path (preferred). Set by `setup` from the resolved uv/pipx tool env. When present it is spawned directly and `python` is ignored."
+            "description": "Explicit prismmemory-bridge console-script path (preferred). Set by `setup` from the resolved uv/pipx tool env. When present it is spawned directly and `python` is ignored."
           },
           "python": {
             "type": "string",

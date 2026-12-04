@@ -1,8 +1,8 @@
-name: octopmemory
+name: prismmemory
 version: 0.3.0
 description: "OctopMemory provider for Hermes — SQLite + FTS5 atom/tree/raw recall."
 pip_dependencies:
-  - "octop-memory[cli]>=0.9.2"
+  - "prism-memory[cli]>=0.9.2"
 hooks:
   - system_prompt_block
   - prefetch

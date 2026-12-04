@@ -1,7 +1,7 @@
 {
-  "name": "@octop-memory/openclaw",
+  "name": "@prism-memory/openclaw",
   "version": "0.9.0",
-  "description": "OpenClaw native memory plugin backed by octop-memory (SQLite + FTS5, atom/tree/raw recall).",
+  "description": "OpenClaw native memory plugin backed by prism-memory (SQLite + FTS5, atom/tree/raw recall).",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",

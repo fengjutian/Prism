@@ -10,7 +10,7 @@ import pytest
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
 
-from octopmemory_harness import cli  # noqa: E402
+from prismmemory_harness import cli  # noqa: E402
 
 
 def _fake_run(monkeypatch):

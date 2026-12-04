@@ -6,19 +6,19 @@ import shutil
 from pathlib import Path
 
 import click
-from octopmemory.install_lib import (
+from prismmemory.install_lib import (
     DEFAULT_HERMES_HOME,
     PLUGIN_ID,
     REQUIRED_PLUGIN_FILES,
     activate_provider,
     hermes_venv_python,
     missing_plugin_files,
-    python_can_import_octop_memory,
+    python_can_import_prism_memory,
     python_site_packages,
     read_memory_provider,
 )
 
-import octop_memory
+import prism_memory
 
 
 @click.group()
@@ -46,12 +46,12 @@ def main() -> None:
     default=None,
     help="This provider's source directory. Defaults to the directory installer.py lives in.",
 )
-@click.option("--force", is_flag=True, default=False, help="Replace an existing octopmemory provider directory.")
+@click.option("--force", is_flag=True, default=False, help="Replace an existing prismmemory provider directory.")
 @click.option(
     "--write-pth/--no-write-pth",
     default=True,
     show_default=True,
-    help="Best-effort: add the installed octop_memory package location to Hermes venv via a .pth file.",
+    help="Best-effort: add the installed prism_memory package location to Hermes venv via a .pth file.",
 )
 def install_cmd(
     hermes_home: Path,
@@ -88,10 +88,10 @@ def install_cmd(
     click.echo(f"set memory.provider = {PLUGIN_ID}")
 
     if write_pth:
-        _write_octop_memory_path_hint(hermes_source)
+        _write_prism_memory_path_hint(hermes_source)
 
     click.echo("")
-    click.echo(f"Verify: octop-memory-hermes doctor --hermes-home {hermes_home} --hermes-source {hermes_source}")
+    click.echo(f"Verify: prism-memory-hermes doctor --hermes-home {hermes_home} --hermes-source {hermes_source}")
 
 
 @main.command(name="doctor")
@@ -133,7 +133,7 @@ def doctor_cmd(hermes_home: Path, hermes_source: Path | None) -> None:
         if provider == PLUGIN_ID:
             ok(f"memory.provider = {PLUGIN_ID}")
         elif provider is None:
-            fail("memory.provider is unset (run `octop-memory-hermes install`)")
+            fail("memory.provider is unset (run `prism-memory-hermes install`)")
         else:
             fail(f"memory.provider = {provider!r}, not {PLUGIN_ID!r}")
 
@@ -153,10 +153,10 @@ def doctor_cmd(hermes_home: Path, hermes_source: Path | None) -> None:
     hermes_python = hermes_venv_python(hermes_source)
     if not hermes_python.exists():
         warn(f"Hermes venv python not found: {hermes_python}")
-    elif python_can_import_octop_memory(hermes_python):
-        ok("Hermes Python can import octop_memory")
+    elif python_can_import_prism_memory(hermes_python):
+        ok("Hermes Python can import prism_memory")
     else:
-        fail(f"Hermes Python cannot import octop_memory: {hermes_python}")
+        fail(f"Hermes Python cannot import prism_memory: {hermes_python}")
 
     click.echo("")
     if failed:
@@ -172,15 +172,15 @@ def _validate_source_dir(source_dir: Path) -> None:
         raise click.UsageError(f"invalid OctopMemory Hermes provider source {source_dir}; missing: {missing_text}")
 
 
-def _write_octop_memory_path_hint(hermes_source: Path) -> None:
+def _write_prism_memory_path_hint(hermes_source: Path) -> None:
     hermes_python = hermes_venv_python(hermes_source)
     if not hermes_python.exists():
         return
-    package_root = Path(octop_memory.__file__).resolve().parents[1]
+    package_root = Path(prism_memory.__file__).resolve().parents[1]
     site_packages = python_site_packages(hermes_python)
     if site_packages is None:
         return
-    pth = site_packages / "octopmemory-octop-memory.pth"
+    pth = site_packages / "prismmemory-prism-memory.pth"
     pth.write_text(str(package_root) + "\n", encoding="utf-8")
     click.echo(f"added {package_root} to Hermes Python path ({pth})")
 

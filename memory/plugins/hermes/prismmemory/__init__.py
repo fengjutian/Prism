@@ -23,11 +23,11 @@ except ImportError:  # pragma: no cover - local test fallback
         pass
 
 
-from octop_memory.adapters.bridge.handlers import Bridge
-from octop_memory.application.config import MemoryRuntimeConfig
-from octop_memory.application.host_files import DEFAULT_HOST_FILE_GLOBS, HostFilesIndex
-from octop_memory.core import Memory
-from octop_memory.pipeline.recall import recall_for_prompt
+from prism_memory.adapters.bridge.handlers import Bridge
+from prism_memory.application.config import MemoryRuntimeConfig
+from prism_memory.application.host_files import DEFAULT_HOST_FILE_GLOBS, HostFilesIndex
+from prism_memory.core import Memory
+from prism_memory.pipeline.recall import recall_for_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ MEMORY_GET_SCHEMA: dict[str, Any] = {
 
 
 class OctopMemoryProvider(MemoryProvider):
-    """Hermes MemoryProvider backed by octop-memory."""
+    """Hermes MemoryProvider backed by prism-memory."""
 
     def __init__(self) -> None:
         self._session_id = ""
@@ -80,7 +80,7 @@ class OctopMemoryProvider(MemoryProvider):
 
     @property
     def name(self) -> str:
-        return "octopmemory"
+        return "prismmemory"
 
     def is_available(self) -> bool:
         return True
@@ -91,7 +91,7 @@ class OctopMemoryProvider(MemoryProvider):
         if not isinstance(hermes_home, str) or not hermes_home:
             raise ValueError("OctopMemoryProvider.initialize requires hermes_home")
         self._hermes_home = Path(hermes_home).expanduser().resolve()
-        self._data_dir = self._hermes_home / "octopmemory"
+        self._data_dir = self._hermes_home / "prismmemory"
         self._data_dir.mkdir(parents=True, exist_ok=True)
         self._config = self._load_config()
 
@@ -121,7 +121,7 @@ class OctopMemoryProvider(MemoryProvider):
             },
             {
                 "key": "db_path",
-                "description": "SQLite db path; leave empty for $HERMES_HOME/octopmemory/memory.sqlite",
+                "description": "SQLite db path; leave empty for $HERMES_HOME/prismmemory/memory.sqlite",
                 "default": "",
             },
             {
@@ -218,7 +218,7 @@ class OctopMemoryProvider(MemoryProvider):
         ]
 
     def save_config(self, values: dict[str, Any], hermes_home: str) -> None:
-        path = Path(hermes_home).expanduser().resolve() / "octopmemory.json"
+        path = Path(hermes_home).expanduser().resolve() / "prismmemory.json"
         existing = _read_json_object(path)
         merged = _deep_merge(existing, _normalize_config_values(values))
         path.write_text(json.dumps(merged, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -371,7 +371,7 @@ class OctopMemoryProvider(MemoryProvider):
 
     def _load_config(self) -> dict[str, Any]:
         assert self._hermes_home is not None
-        path = self._hermes_home / "octopmemory.json"
+        path = self._hermes_home / "prismmemory.json"
         if not path.exists():
             return {"profile": "balanced", "namespace": "hermes__default"}
         try:

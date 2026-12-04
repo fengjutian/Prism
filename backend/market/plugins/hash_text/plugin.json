@@ -1,0 +1,23 @@
+{
+  "id": "hash_text",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "计算文本的 SHA-256 / SHA-1 / MD5 摘要",
+  "icon": "#️⃣",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "text": {"type": "string"},
+      "algorithm": {"type": "string", "enum": ["sha256", "sha1", "md5"], "default": "sha256"}
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "ui": {"renderer": "keyvalue"},
+  "market": {"title": "文本摘要", "author": "平台内置", "category": "developer", "tags": ["hash", "sha256"], "summary": "计算文本摘要"},
+  "command": ["python", "main.py"]
+}

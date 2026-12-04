@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-LIB = PLUGIN_ROOT / "octopmemory_harness" / "hook_scripts" / "lib"
+LIB = PLUGIN_ROOT / "prismmemory_harness" / "hook_scripts" / "lib"
 sys.path.insert(0, str(LIB))
 
 import octop_ingest  # noqa: E402
@@ -109,7 +109,7 @@ def test_codex_parser_classifies_native_tool_outputs():
     )
     events = octop_ingest._PARSERS["codex"](transcript).events
     assert [(e.event_type, e.payload["role"]) for e in events] == [("tool_result", "tool")] * len(kinds)
-    assert (LIB / "transcript.py").read_bytes() == (PLUGIN_ROOT / "octopmemory_harness" / "transcript.py").read_bytes()
+    assert (LIB / "transcript.py").read_bytes() == (PLUGIN_ROOT / "prismmemory_harness" / "transcript.py").read_bytes()
 
 
 def test_codex_only_requests_evidence_for_the_hook_turn(monkeypatch, tmp_path, capsys):

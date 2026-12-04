@@ -1,9 +1,9 @@
 # Activate OctopMemory
 
-Run `hermes memory setup` and select `octopmemory`, then `hermes gateway restart`.
+Run `hermes memory setup` and select `prismmemory`, then `hermes gateway restart`.
 Verify loading with `hermes memory status` and search a phrase from a test conversation using
-`hermes octopmemory search "Python" -n 5 --corpus all`.
+`hermes prismmemory search "Python" -n 5 --corpus all`.
 
-If dependencies fail to install, install `octop-memory[cli]` into Hermes' actual Python interpreter.
-The native plugin does not include `octopmemory.installer`.
-See the [shared integration guide](https://github.com/TencentCloud/octop-memory/blob/main/docs/integrations.md#hermes).
+If dependencies fail to install, install `prism-memory[cli]` into Hermes' actual Python interpreter.
+The native plugin does not include `prismmemory.installer`.
+See the [shared integration guide](https://github.com/TencentCloud/prism-memory/blob/main/docs/integrations.md#hermes).

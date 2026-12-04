@@ -1,0 +1,24 @@
+{
+  "id": "uuid_gen",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "批量生成 UUID v4",
+  "icon": "🎲",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "count": {"type": "integer", "minimum": 1, "maximum": 100, "default": 5}
+    },
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [
+    {"name": "hyphenated", "type": "boolean", "label": "保留连字符", "default": true}
+  ],
+  "ui": {"renderer": "table"},
+  "market": {"title": "UUID 生成", "author": "平台内置", "category": "tools", "tags": ["uuid"], "summary": "批量生成 UUID"},
+  "command": ["python", "main.py"]
+}

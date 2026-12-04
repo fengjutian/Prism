@@ -12,7 +12,7 @@ import os
 import subprocess
 from pathlib import Path
 
-PLUGIN_ID = "octopmemory"
+PLUGIN_ID = "prismmemory"
 REQUIRED_PLUGIN_FILES = ("__init__.py", "cli.py", "plugin.yaml", "README.md")
 DEFAULT_HERMES_HOME = Path(os.environ.get("HERMES_HOME", "~/.hermes")).expanduser()
 
@@ -30,13 +30,13 @@ def missing_plugin_files(source_dir: Path) -> list[str]:
 def activate_provider(config_path: Path, provider: str = PLUGIN_ID) -> Path | None:
     """Set ``memory.provider`` in ``config.yaml``, backing up any existing file.
 
-    Returns the backup path (``<config>.pre-octopmemory``) when an existing
+    Returns the backup path (``<config>.pre-prismmemory``) when an existing
     config was backed up, else ``None``.
     """
     existing = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
     backup_path: Path | None = None
     if config_path.exists():
-        backup_path = config_path.with_name(config_path.name + ".pre-octopmemory")
+        backup_path = config_path.with_name(config_path.name + ".pre-prismmemory")
         backup_path.write_text(existing, encoding="utf-8")
     updated = set_memory_provider(existing, provider)
     config_path.write_text(updated, encoding="utf-8")
@@ -46,7 +46,7 @@ def activate_provider(config_path: Path, provider: str = PLUGIN_ID) -> Path | No
 def set_memory_provider(config_text: str, provider: str) -> str:
     """Return ``config_text`` with ``memory.provider`` set to ``provider``.
 
-    Line-based on purpose: octop-memory avoids a yaml dependency for config
+    Line-based on purpose: prism-memory avoids a yaml dependency for config
     mutation. Handles missing file, missing ``memory:`` block, existing
     ``provider:`` (in-place replace preserving indent), and no trailing
     newline.
@@ -123,14 +123,14 @@ def python_site_packages(python: Path) -> Path | None:
     return None
 
 
-def python_can_import_octop_memory(python: Path) -> bool:
-    """True if ``python`` can ``import octop_memory``."""
+def python_can_import_prism_memory(python: Path) -> bool:
+    """True if ``python`` can ``import prism_memory``."""
     python = python.resolve()
     if not python.is_file():
         return False
     try:
         proc = subprocess.run(
-            [str(python), "-c", "import octop_memory"],
+            [str(python), "-c", "import prism_memory"],
             check=False,
             capture_output=True,
             text=True,
@@ -149,7 +149,7 @@ __all__ = [
     "activate_provider",
     "hermes_venv_python",
     "missing_plugin_files",
-    "python_can_import_octop_memory",
+    "python_can_import_prism_memory",
     "python_site_packages",
     "read_memory_provider",
     "set_memory_provider",

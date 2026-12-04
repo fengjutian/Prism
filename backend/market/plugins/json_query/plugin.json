@@ -1,0 +1,27 @@
+{
+  "id": "json_query",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "从一段 JSON 里按点路径取值，例如 items.0.name",
+  "icon": "🧭",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "json": {"type": "string", "description": "JSON 文本"},
+      "path": {"type": "string", "description": "点路径；数组用数字下标"}
+    },
+    "required": ["json", "path"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "requires_approval": false,
+  "config_fields": [
+    {"name": "missing_as_null", "type": "boolean", "label": "取不到时返回 null 而不是报错", "default": true}
+  ],
+  "ui": {"renderer": "keyvalue"},
+  "market": {"title": "JSON 取值", "author": "平台内置", "category": "developer", "tags": ["json", "query"], "summary": "按点路径取 JSON 里的一个值"},
+  "command": ["python", "main.py"]
+}

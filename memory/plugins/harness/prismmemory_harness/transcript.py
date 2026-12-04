@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from octop_memory.types import RawEventType
+    from prism_memory.types import RawEventType
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +117,7 @@ transcripts recorded by earlier installs still get filtered.
 def _is_own_read_tool(tool_name: str) -> bool:
     """True for our read tools under any client naming.
 
-    The MCP entry may be called ``octop-memory-local`` / ``-prod`` / ``-oauth`` or
+    The MCP entry may be called ``prism-memory-local`` / ``-prod`` / ``-oauth`` or
     anything the user renamed it to, so only the tool name decides: the bare
     ``memory_search``, Claude Code's ``mcp__<server>__memory_search`` and Kiro's
     ``mcp_<server>_memory_search``.
@@ -931,7 +931,7 @@ def _persist(
     Accounting: ``parsed = imported + skipped_existing + skipped_echo + skipped_tools``
     plus the ``skipped_own_results`` the parser already dropped.
     """
-    from octop_memory.types import RawEvent  # noqa: PLC0415
+    from prism_memory.types import RawEvent  # noqa: PLC0415
 
     resolved_session = session_id or f"{session_prefix}{parsed.session_id or fallback_session}"
     stats = ImportStats(
