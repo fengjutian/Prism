@@ -2,7 +2,7 @@ import {
   Network as ApartmentOutlined, ClipboardCheck as AuditOutlined, ChartNoAxesColumn as BarChartOutlined,
   GitBranch as BranchesOutlined, Lightbulb as BulbOutlined, Clock as ClockCircleOutlined,
   MessageCircle as CommentOutlined, SlidersHorizontal as ControlOutlined, Database as DatabaseOutlined,
-  Inbox as InboxOutlined, KeyRound as KeyOutlined, Lock as LockOutlined, Workflow as PartitionOutlined,
+  Inbox as InboxOutlined, KeyRound as KeyOutlined, Layers as LayersOutlined, Lock as LockOutlined, Workflow as PartitionOutlined,
   CirclePlay as PlayCircleOutlined, Bot as RobotOutlined, Rocket as RocketOutlined, Search as SearchOutlined, Settings as SettingOutlined,
   ShieldCheck, SquareTerminal, UserRound, Users as TeamOutlined, Zap as ThunderboltOutlined, Wrench as ToolOutlined,
 } from "lucide-react";
@@ -50,6 +50,7 @@ export const navigation: NavGroup[] = [
     {id: "secrets", label: "凭据", title: "凭据（Secret）", icon: <LockOutlined/>},
     {id: "teams", label: "团队", title: "团队（多 Agent 协作）", icon: <ApartmentOutlined/>},
     {id: "guardrails", label: "内容审核", title: "内容审核（Prompt 防火墙）", icon: <ShieldCheck/>},
+    {id: "confidentiality", label: "数据分级", title: "数据分级与保密", icon: <LayersOutlined/>},
     {id: "keys", label: "API 密钥", title: "API 密钥", icon: <KeyOutlined/>},
     {id: "admin", label: "平台管理", title: "平台管理（超管）", icon: <ControlOutlined/>},
   ]},

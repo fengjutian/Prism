@@ -401,21 +401,33 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 | 需求 | 落地位置 | 说明 |
 |---|---|---|
 | FR-1 分级打标 | `services/governance/sensitivity.py`；`knowledge_bases` / `knowledge_documents` / `conversations` / `memories` / `tool_artifacts` 的 `sensitivity` 列 | 非法级别 422，不静默降级；降级写 `sensitivity.downgrade` 审计 |
-| FR-2 继承 | `knowledge_base/knowledge.py` 的 `add_document`、上传与目录同步、产物索引 | 文档继承库级别并记 `sensitivity_source`；产物继承运行级别 |
+| FR-2 继承 | `knowledge_base/knowledge.py` 的 `add_document`、上传与目录同步、产物索引、`memory_store/memory.py` | 文档继承库级别并记 `sensitivity_source`；产物继承运行级别；记忆注入带级别 |
 | FR-3 分级授权 | `abac.py` 的 `member_sensitivity_limit` / `decide` / `visible` | `memberships.max_sensitivity` 限制成员可读上限，列表先按级别过滤再走规则 |
 | FR-4 外发矩阵 | `data_egress.py` | 目的地条目支持 `{target, max_sensitivity}`；旧字符串条目等价不限级别；拒绝写 `egress.deny` |
 | FR-8 审计 | 事件 `sensitivity.set` / `sensitivity.downgrade` / `egress.deny` / `egress.allow` | 只记元数据，不记正文与负载 |
 | 配置接口 | `api/v1/governance/confidentiality.py` | `GET/PUT /api/v1/confidentiality/settings`；写入依赖 `RUNTIME_SETTINGS_ENABLED` |
-| 测试 | `tests/governance/test_sensitivity.py`（18 条） | 含旧格式白名单兼容、跨租户不回落的回归 |
+| 配置界面 | `features/confidentiality/ConfidentialityPanel.tsx`（侧栏「组织与权限 → 数据分级」） | 开关、默认级别、级别定义、外发矩阵（只读）；显示每个键的生效来源 |
+| 打标界面 | `KnowledgePanel` 的库级级别选择器与卡片徽标 | 文档级目前走 API；批量打标脚本待做 |
+| 测试 | `tests/governance/test_sensitivity.py`（21 条）、`ConfidentialityPanel.test.tsx`（3 条） | 含旧格式白名单兼容、跨租户不回落、记忆级别传递 |
 
 **与本文档的偏差（有意为之，需在下一轮确认）**：
 
 1. 级别取**固定四级枚举**（§11 第 1 问的默认答案），因为比较与跨资源排序需要稳定序；
 2. 外发矩阵按**目的地 URL**（§11 第 3 问的默认答案），与既有白名单键完全一致；
 3. `sensitivity` 不写入 `labels`，而是独立列（理由见 §4.2 注释）；
-4. 记忆的级别已在模型与接口上落地，但**运行时注入尚未把记忆级别并入本次运行级别**——
-   下一步补 `retrieve_block` 的返回值或在注入处单独取一次 max；
-5. 前端尚未提供级别徽标与筛选（P1 的 FR-9）。
+4. 记忆级别已并入运行级别（`retrieve_block` 返回 `MemoryBlock{text, sensitivity}`），
+   提炼记忆继承会话级别，导入按「档案级别与租户默认取严」；
+5. 前端已有配置页与知识库库级打标；**Agent 能力上限、文档级打标、按级别筛选**仍走 API。
 
 **已知代价**：ABAC 列表过滤在分级开启后需要额外一次成员记录查询；
 若某个租户的知识库/Agent 数量级很大，再考虑把 `max_sensitivity` 放进 Principal 缓存。
+
+## 13. 下一步（P1）
+
+按价值排序：
+
+1. **导出与下载管控**（FR-6）：L3 下载审计、L4 默认禁下载、批量导出走审批；
+2. **留存与级联删除**（FR-7）：`retention_policies` + 删除时同步清索引/缓存；
+3. **内容检查扩展到工具结果与知识库片段**（FR-5）；
+4. **数据流向报表**（FR-8 的聚合视图）；
+5. 前端补齐：Agent 能力上限、文档级打标、产物级别筛选。

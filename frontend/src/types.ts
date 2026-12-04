@@ -6,7 +6,7 @@ export interface QuickPrompt { title:string; prompt:string; icon?:string; color?
  * 老 Agent 没有这两个字段，所以都可选。
  */
 export type LocalDirectoryAccess = "deny" | "read" | "edit";
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; default_knowledge_base_ids?:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; directory_guard_enabled?:boolean; local_directory_access?:LocalDirectoryAccess; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; default_knowledge_base_ids?:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; directory_guard_enabled?:boolean; local_directory_access?:LocalDirectoryAccess; /** 可处理的数据级别上限（V0.5）；缺省 L4（不限制）。 */ sensitivity_cap?:SensitivityLevel; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
 
 /**
  * Agent 模板：随代码发布的角色定义（内容库，非租户数据）。
@@ -131,6 +131,8 @@ export interface Conversation {
   /** 会话绑定的知识库；每轮检索后注入上下文 */
   knowledge_base_ids?:string[];
   knowledge_filters?:KnowledgeDocumentMetadata;
+  /** 会话累积的数据级别（V0.5）：只升不降，决定外发上限。 */
+  sensitivity?:SensitivityLevel;
   created_at:string; updated_at:string;
 }
 export interface MessageCitation {
@@ -360,12 +362,18 @@ export interface Tenant {
 }
 
 export interface Membership {
- id:string; subject:string; role:"admin"|"developer"|"viewer"|string; created_at:string;
+ id:string; subject:string; role:"admin"|"developer"|"viewer"|string;
+ /** 可读的数据级别上限（V0.5）；缺省 L4（不限制）。 */
+ max_sensitivity?:SensitivityLevel;
+ created_at:string;
 }
 
 export interface Memory {
  id:string; agent_id:string|null; content:string; tags:string[];
- source_conversation_id:string|null; created_at:string;
+ source_conversation_id:string|null;
+ /** 记忆级别（V0.5）：从会话提炼时继承会话级别。 */
+ sensitivity?:SensitivityLevel;
+ created_at:string;
 }
 
 export interface Approval {
@@ -400,6 +408,8 @@ export interface KnowledgeBase {
  id:string; name:string; description:string;
  allowed_agent_ids?:string[];
  embedding_model:string; chunk_count:number; created_at:string;
+ /** 库级数据级别（V0.5）：其下未显式打标的文档继承它。 */
+ sensitivity?:SensitivityLevel;
  document_counts?:{total:number;ready:number;pending:number;failed:number;updating?:number;update_failed?:number};
 }
 
@@ -409,6 +419,9 @@ export interface KnowledgeDocument {
  folder_path?:string;
  editable_text?:boolean;
  category?:string; source?:string;
+ /** 文档级数据级别（V0.5）与它的来源：manual / inherited / policy。 */
+ sensitivity?:SensitivityLevel;
+ sensitivity_source?:string;
  chunk_count:number; created_at:string;
  /** 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。 */
  index_status?:string;
@@ -556,7 +569,10 @@ export interface ArtifactPreview {
 
 export interface Artifact {
  id:string; invocation_id:string; run_id:string; tool_name:string;
- path:string; size_bytes:number; sha256:string; created_at:string;
+ path:string; size_bytes:number; sha256:string;
+ /** 产物级别（V0.5）：继承本次运行的级别。 */
+ sensitivity?:SensitivityLevel;
+ created_at:string;
 }
 
 /** 工作流定义（V1.0）：spec 是归一化后的节点图 DSL。 */
@@ -892,4 +908,34 @@ export interface TerminalSessionDetail extends TerminalSession {
 
 export interface TerminalSessionFile {
   path:string; size:number; is_dir:boolean;
+}
+
+/* ---------------------------------------------------------------------------
+ * 数据分级（V0.5）
+ *
+ * 级别是**固定四级有序枚举**：L1 公开 < L2 内部 < L3 机密 < L4 绝密。
+ * 后端只给名称，不允许租户增删——比较与排序需要稳定序。
+ * ------------------------------------------------------------------------- */
+
+export type SensitivityLevel = "L1"|"L2"|"L3"|"L4";
+
+export interface SensitivityLevelInfo {
+  code:SensitivityLevel;
+  name:string;
+  rank:number;
+}
+
+/** 一条外发规则：目的地 + 允许接收的最严级别。 */
+export interface EgressDestination {
+  target:string;
+  max_sensitivity:SensitivityLevel;
+}
+
+export interface ConfidentialitySettings {
+  enabled:boolean;
+  default_sensitivity:SensitivityLevel;
+  /** 每个键的生效来源：env（运维钉死）/ tenant（界面改的）/ default。 */
+  sources:Record<string,string>;
+  levels:SensitivityLevelInfo[];
+  egress:EgressDestination[];
 }

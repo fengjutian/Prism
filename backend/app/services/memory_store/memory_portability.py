@@ -1,13 +1,22 @@
-"""Portable memory data scoped to one agent."""
+"""Portable memory data scoped to one agent.
+
+文件格式是产品自己的契约；数据落在独立记忆库里（``prism_memory``）。
+导出只带 Agent 专属记忆，导入按「正文 + 标签」去重，级别取档案与租户默认的较严者。
+"""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Memory
+from app.models.entities import Agent
 from app.services.governance import sensitivity
+from app.services.memory_store.library import (
+    ARCHIVE_FORMAT,
+    ARCHIVE_VERSION,
+    export_agent_memories,
+    import_agent_memories,
+)
 
 
 class PortableMemory(BaseModel):
@@ -31,42 +40,33 @@ class MemoryImportResult(BaseModel):
     skipped: int
 
 
-def _agent_memories(db: Session, agent_id: str):
-    return db.scalars(
-        select(Memory).where(Memory.agent_id == agent_id).order_by(Memory.created_at, Memory.id)
-    )
+def _tenant_of(db: Session, agent_id: str) -> str:
+    agent = db.get(Agent, agent_id)
+    return agent.tenant_id if agent else ""
 
 
 def export_memories(db: Session, agent_id: str) -> MemoryArchive:
-    return MemoryArchive(
-        format="open-agent-os.agent-memories",
-        version=1,
-        memories=[
-            PortableMemory(
-                content=item.content,
-                tags=item.tags or [],
-                sensitivity=sensitivity.normalize_or(item.sensitivity, sensitivity.LOWEST),
-            )
-            for item in _agent_memories(db, agent_id)
-            if item.content.strip()
-        ],
-    )
+    payload = export_agent_memories(db, _tenant_of(db, agent_id), agent_id)
+    return MemoryArchive.model_validate(payload)
 
 
 def import_memories(db: Session, agent_id: str, archive: MemoryArchive) -> MemoryImportResult:
-    seen = {(item.content.strip(), tuple(item.tags or [])) for item in _agent_memories(db, agent_id)}
-    created = 0
-    for item in archive.memories:
-        key = (item.content, tuple(item.tags))
-        if key in seen:
-            continue
-        seen.add(key)
-        db.add(Memory(
-            agent_id=agent_id,
-            content=item.content,
-            tags=item.tags,
-            # 导入的级别不低于租户默认：外部档案标 L1 不代表内容就是公开的。
-            sensitivity=sensitivity.max_level(item.sensitivity, sensitivity.default_level()),
-        ))
-        created += 1
-    return MemoryImportResult(created=created, skipped=len(archive.memories) - created)
+    created, skipped = import_agent_memories(
+        db,
+        _tenant_of(db, agent_id),
+        agent_id,
+        archive.model_dump(),
+    )
+    return MemoryImportResult(created=created, skipped=skipped)
+
+
+__all__ = [
+    "ARCHIVE_FORMAT",
+    "ARCHIVE_VERSION",
+    "MemoryArchive",
+    "MemoryImportResult",
+    "PortableMemory",
+    "export_memories",
+    "import_memories",
+    "sensitivity",
+]

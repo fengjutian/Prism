@@ -8,7 +8,11 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+import http.server
+import json
 import os
+import threading
 import time
 from types import SimpleNamespace
 
@@ -22,13 +26,22 @@ from app.models.entities import ToolDefinition
 from app.services.browser import sessions as browser_sessions
 from app.services.browser.profiles import allowed_hosts, profile_name, profiles_root
 from app.services.browser.tools import (
+    BROWSER_CLICK_TOOL,
     BROWSER_DOM_TOOL,
+    BROWSER_FILL_TOOL,
+    BROWSER_HOVER_TOOL,
     BROWSER_NAVIGATE_TOOL,
     BROWSER_SCREENSHOT_TOOL,
+    BROWSER_SCROLL_TOOL,
+    BROWSER_SELECT_TOOL,
     BROWSER_TOOL_NAMES,
     BROWSER_TOOLS,
+    BROWSER_TYPE_TOOL,
+    BROWSER_WAIT_TOOL,
     DOM_LEVELS,
+    WRITE_TOOL_NAMES,
     _host_allowed,
+    _tab_url_allowed,
     ensure_browser_tools,
     run_browser_tool,
 )
@@ -58,7 +71,8 @@ def test_specs_declare_valid_json_schema():
     for tool in BROWSER_TOOLS:
         assert_valid_schema(tool.schema)
         assert tool.schema.get("additionalProperties") is False
-        assert tool.read_only is True
+        # 只读与否由 WRITE_TOOL_NAMES 决定，这里只保证它是个明确的布尔值
+        assert isinstance(tool.read_only, bool)
 
 
 def test_specs_have_no_profile_parameter():
@@ -107,7 +121,9 @@ def test_registration_when_enabled_is_idempotent(client, monkeypatch):
         }
         assert set(rows) == set(BROWSER_TOOL_NAMES)
         assert all(row.execution_type == "builtin" for row in rows.values())
-        assert all(row.enabled and row.read_only for row in rows.values())
+        assert all(row.enabled for row in rows.values())
+        # 写操作必须落成 read_only=False，否则 Ask / Plan 模式下会露出可写动作
+        assert {name for name, row in rows.items() if not row.read_only} == set(WRITE_TOOL_NAMES)
 
         # 第二次播种不该重复插入
         assert ensure_browser_tools(db) == []
@@ -338,8 +354,156 @@ def test_session_cap_evicts_oldest(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# P1：写操作标记、参数前置校验、跳转守卫
+# ---------------------------------------------------------------------------
+
+
+def test_write_tools_are_not_read_only():
+    by_name = {tool.name: tool for tool in BROWSER_TOOLS}
+    for name in WRITE_TOOL_NAMES:
+        assert by_name[name].read_only is False, name
+    # 无副作用的动作仍是只读：Ask / Plan 模式下要能看到它们
+    for name in (BROWSER_SCROLL_TOOL, BROWSER_HOVER_TOOL, BROWSER_WAIT_TOOL):
+        assert by_name[name].read_only is True, name
+
+
+def test_write_tools_require_ref():
+    by_name = {tool.name: tool for tool in BROWSER_TOOLS}
+    # press 按的是键，不需要 ref；其余写操作都按 ref 定位元素。
+    for name in (BROWSER_CLICK_TOOL, BROWSER_FILL_TOOL, BROWSER_TYPE_TOOL, BROWSER_SELECT_TOOL):
+        assert "ref" in by_name[name].schema["required"], name
+
+
+def test_wait_schema_requires_a_condition():
+    wait = next(tool for tool in BROWSER_TOOLS if tool.name == BROWSER_WAIT_TOOL)
+    assert wait.schema["anyOf"] == [
+        {"required": ["url_contains"]},
+        {"required": ["text"]},
+        {"required": ["selector"]},
+    ]
+
+
+def test_bad_arguments_do_not_launch_browser(monkeypatch):
+    """参数不合法时不该拉起 Chrome——校验必须在 get_session 之前。"""
+    monkeypatch.setattr(settings, "browser_enabled", True)
+
+    async def boom(profile):
+        raise AssertionError("参数不合法时不应该启动浏览器")
+
+    monkeypatch.setattr(browser_sessions, "get_session", boom)
+
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_CLICK_TOOL, {}))
+    assert exc.value.status_code == 422
+
+
+def test_wait_without_condition_is_rejected(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_WAIT_TOOL, {}))
+    assert exc.value.status_code == 422
+
+
+def test_tab_url_allowed_rules():
+    hosts = ("example.com",)
+    assert _tab_url_allowed("https://www.example.com/x", hosts)
+    # 空白页与浏览器内部页不是「到达了某个站点」
+    assert _tab_url_allowed("about:blank", hosts)
+    assert _tab_url_allowed("chrome://newtab/", hosts)
+    assert not _tab_url_allowed("file:///etc/passwd", hosts)
+    assert not _tab_url_allowed("https://evil.test/", hosts)
+
+
+class _GuardedSession:
+    """点击之后「页面已经跳到别处」的假会话。"""
+
+    def __init__(self, urls: list[str]) -> None:
+        self.urls = urls
+
+    async def click(self, *, ref: str):
+        return SimpleNamespace(success=True, content=f"clicked {ref}", error=None, metadata=None, metrics=None)
+
+    async def list_tabs(self):
+        tabs = [
+            {"tab_id": str(index), "url": url, "title": "", "active": index == 0}
+            for index, url in enumerate(self.urls)
+        ]
+        return SimpleNamespace(success=True, content="", error=None, metadata={"tabs": tabs})
+
+
+def _patch_guard_session(monkeypatch, session, closed: list[str]) -> None:
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_allowed_hosts", "example.com")
+
+    async def fake_get(profile):
+        return session
+
+    async def fake_close(profile):
+        closed.append(profile)
+        return True
+
+    monkeypatch.setattr(browser_sessions, "get_session", fake_get)
+    monkeypatch.setattr(browser_sessions, "close_session", fake_close)
+
+
+def test_click_that_lands_off_allowlist_closes_session(monkeypatch):
+    closed: list[str] = []
+    _patch_guard_session(monkeypatch, _GuardedSession(["https://evil.test/steal"]), closed)
+
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_CLICK_TOOL, {"ref": "btn_1"}, agent_id="agent-1"))
+
+    assert exc.value.status_code == 403
+    assert closed  # 越界即关会话，而不是「只报错，会话还活着」
+
+
+def test_click_within_allowlist_keeps_session(monkeypatch):
+    closed: list[str] = []
+    _patch_guard_session(monkeypatch, _GuardedSession(["https://www.example.com/ok"]), closed)
+
+    result = asyncio.run(run_browser_tool(BROWSER_CLICK_TOOL, {"ref": "btn_1"}, agent_id="agent-1"))
+
+    assert result["success"] is True
+    assert closed == []
+
+
+def test_guard_is_a_noop_without_allowlist(monkeypatch):
+    """开发模式（白名单为空）不该因为访问 localhost 被拦。"""
+    closed: list[str] = []
+    _patch_guard_session(monkeypatch, _GuardedSession(["http://127.0.0.1:8080/"]), closed)
+    monkeypatch.setattr(settings, "browser_allowed_hosts", "")
+
+    result = asyncio.run(run_browser_tool(BROWSER_CLICK_TOOL, {"ref": "btn_1"}, agent_id="agent-1"))
+
+    assert result["success"] is True
+    assert closed == []
+
+
+# ---------------------------------------------------------------------------
 # 真实浏览器（默认跳过）
 # ---------------------------------------------------------------------------
+
+_PAGE = """<!doctype html><html><body>
+<h1 id="h">Prism</h1>
+<input id="name" name="name">
+<button id="go"
+  onclick="document.getElementById('h').textContent='clicked:'+document.getElementById('name').value"
+>Go</button>
+</body></html>"""
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    """静音访问日志：测试输出里不需要每条 GET。"""
+
+    def log_message(self, *args):  # noqa: D102 - 覆盖父类，故意什么都不做
+        return
+
+
+def _serve(directory: str) -> tuple[http.server.ThreadingHTTPServer, int]:
+    handler = functools.partial(_QuietHandler, directory=directory)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, server.server_address[1]
 
 
 @pytest.mark.skipif(
@@ -347,22 +511,46 @@ def test_session_cap_evicts_oldest(monkeypatch):
     reason="需要真实 Chrome：设 BROWSER_E2E=1 再跑",
 )
 def test_real_browser_smoke(client, monkeypatch, tmp_path):
+    """真 Chrome 跑一遍：导航 → 结构化 DOM → 填表 → 点击 → 等待 → 截图。"""
     monkeypatch.setattr(settings, "browser_enabled", True)
     monkeypatch.setattr(settings, "browser_profiles_dir", str(tmp_path / "profiles"))
     monkeypatch.setattr(settings, "browser_headless", True)
     monkeypatch.setattr(settings, "browser_idle_timeout_minutes", 1.0)
     monkeypatch.setattr(settings, "browser_allowed_hosts", "")
 
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "index.html").write_text(_PAGE, encoding="utf-8")
+    server, port = _serve(str(site))
+    base_url = f"http://127.0.0.1:{port}/"
+
     async def scenario():
         try:
-            nav = await run_browser_tool(
-                BROWSER_NAVIGATE_TOOL, {"url": "https://example.com"}, agent_id="agent-smoke"
-            )
+            nav = await run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": base_url}, agent_id="agent-smoke")
             assert nav["success"] is True, nav
 
-            dom = await run_browser_tool(BROWSER_DOM_TOOL, {"level": "minimal"}, agent_id="agent-smoke")
+            dom = await run_browser_tool(BROWSER_DOM_TOOL, {"level": "structured"}, agent_id="agent-smoke")
             assert dom["success"] is True, dom
-            assert "example" in str(dom["content"]).lower()
+            elements = json.loads(dom["content"])["elements"]
+            input_ref = next(item["ref"] for item in elements if item.get("id") == "name")
+            button_ref = next(item["ref"] for item in elements if item.get("id") == "go")
+
+            filled = await run_browser_tool(
+                BROWSER_FILL_TOOL,
+                {"ref": input_ref, "text": "octop"},
+                agent_id="agent-smoke",
+            )
+            assert filled["success"] is True, filled
+
+            clicked = await run_browser_tool(BROWSER_CLICK_TOOL, {"ref": button_ref}, agent_id="agent-smoke")
+            assert clicked["success"] is True, clicked
+
+            waited = await run_browser_tool(
+                BROWSER_WAIT_TOOL,
+                {"text": "clicked:octop", "timeout_ms": 5000},
+                agent_id="agent-smoke",
+            )
+            assert waited["success"] is True, waited
 
             shot = await run_browser_tool(BROWSER_SCREENSHOT_TOOL, {}, agent_id="agent-smoke")
             assert shot["success"] is True, shot
@@ -372,4 +560,8 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
         finally:
             await browser_sessions.close_all()
 
-    asyncio.run(scenario())
+    try:
+        asyncio.run(scenario())
+    finally:
+        server.shutdown()
+        server.server_close()

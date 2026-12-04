@@ -233,6 +233,19 @@ async def close_all() -> None:
             await _close(lease.session, profile)
 
 
+async def close_session(profile: str) -> bool:
+    """按 profile 关掉一个会话（策略违规、显式断开时用）。
+
+    返回是否真的关了一个会话；没有租约时返回 `False`，调用方不必区分。
+    """
+    async with _lock():
+        lease = _LEASES.get(profile)
+        if lease is None:
+            return False
+        await _close(lease.session, profile)
+        return True
+
+
 def lease_profiles() -> list[str]:
     """当前持有租约的 profile（只读快照，给测试与诊断用）。"""
     return sorted(_LEASES)

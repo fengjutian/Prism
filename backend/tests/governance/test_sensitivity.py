@@ -236,6 +236,22 @@ def test_knowledge_block_reports_strictest_level(client):
     assert block.sensitivity == "L3"
 
 
+def test_memory_block_carries_level(client, agent):
+    """长期记忆会被注入每一次运行，级别必须跟着一起回来。"""
+    from app.services.memory_store.memory import retrieve_block
+
+    response = client.post(
+        "/api/v1/memories",
+        json={"content": "并购项目代号是蓝鲸", "agent_id": agent["id"], "sensitivity": "L3"},
+    )
+    assert response.status_code == 201, response.text
+
+    with SessionLocal() as db:
+        block = retrieve_block(db, "蓝鲸", agent_id=agent["id"], limit=5)
+    assert "蓝鲸" in block.text
+    assert block.sensitivity == "L3"
+
+
 def test_agent_cap_blocks_stricter_data(strict_mode):
     sensitivity.ensure_agent_cap("L4", "L4")
     with pytest.raises(AppError) as excinfo:

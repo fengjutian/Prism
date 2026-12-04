@@ -108,11 +108,11 @@ USER.md/MEMORY.md 怎么做会话快照”放在 **octop-harness** 里。这三�
 
 | 约束 | 检查方式 |
 |---|---|
-| `prism_memory` 不得导入 `fastapi` / `sqlalchemy` / `app.*` / `prisma.*` | 包内 `tests/test_boundary.py`（上游就有 `test_architecture_boundaries.py`，扩一条） |
-| 核心安装不引入任何第三方依赖 | `pip install -e memory` 后 `pip show prism-memory` 的 Requires 为空 |
+| `prism_memory` 不得导入 `fastapi` / `sqlalchemy` / `app.*` / `prisma.*` | 包内 `tests/test_prism_boundary.py`（AST 扫全部源码）+ 上游 `test_architecture_boundaries.py` |
+| 核心安装不引入任何第三方依赖 | `importlib.metadata.requires("prism-memory")` 里只剩 `extra == ...` 的条件依赖 |
 | 包不读宿主配置、不建连接 | 连接、DSN、LLM 全部由宿主构造后注入 |
 | 包不做鉴权 / 租户 / 审计 | 这些留在 backend，命名空间由宿主决定 |
-| `py.typed` + `mypy --strict` | 与上游一致，CI 跑 `mypy src` |
+| `py.typed` + `mypy --strict` | 与上游一致，CI 跑 `mypy` |
 | 保留 MIT 头 | 每个搬运文件的版权头不改；仓库根加 `memory/NOTICE` |
 
 ## 5. 目录
@@ -120,17 +120,25 @@ USER.md/MEMORY.md 怎么做会话快照”放在 **octop-harness** 里。这三�
 ```text
 memory/                          # 与 gateway/ 平级的独立包
   pyproject.toml                 # name = "prism-memory"，src layout，hatchling（沿用上游）
-  README.md                      # 安装 + 最小示例（照上游 README 结构，改导入名）
-  NOTICE                         # 上游项目、版本、tag、commit、MIT 声明、本地改动清单
-  UPSTREAM.md                    # 同步策略：从哪个 tag 拉、改名脚本、允许的本地 diff
-  src/prism_memory/              # 上游 131 个文件原样搬运（仅改 import 与常量前缀）
-  tests/                         # 上游 94 个测试文件
+  uv.lock                        # 与上游一致的锁定结果，CI 用 --locked
+  README.md / README_CN.md       # 上游文档 + 顶部“搬运副本”横幅
+  NOTICE                         # 上游项目、版本、tag、commit、MIT 声明、改动范围
+  UPSTREAM.md                    # 同步策略、改名表、实测基线
+  Makefile                       # 上游的 format / lint / typecheck / test
+  src/prism_memory/              # 上游 131 个文件原样搬运（仅改 import 与包名）
+  tests/                         # 上游 94 个测试文件 + test_prism_boundary.py
   docs/                          # 上游 docs/agent/*（PROJECT_MAP / DECISIONS / KNOWN_RISKS）
+  plugins/                       # openclaw / hermes / harness 适配器（上游测试会读）
+  scripts/                       # 上游脚本 + vendor_upstream.py（本仓新增）
+  assets/                        # README 引用的图，缺了文档契约测试会红
+  evals/ examples/               # 上游示例与检索评估
 ```
 
-不搬：`.github/`、`.cursor/`、`.codebuddy/`、`.githooks/`、`assets/`、`examples/`、
-`evals/`、`plugins/`、`scripts/`、`uv.lock`、`Makefile`。`CHANGELOG*.md` 保留，
-同步时用来判断上游改了什么。
+为什么连 `.github/` 和 `plugins/` 都搬：上游 `tests/test_agent_docs.py` 会把
+`AGENTS.md`、`CONTRIBUTING.md`、`docs/agent/*`、`.github/ISSUE_TEMPLATE/*`、
+`plugins/*/README.md` 全部当作“公共文档契约”来校验存在性与链接。少搬一个目录，
+测试就红——这本身就是“整包搬运”的证据。唯一没搬的是 `.cursor/`、`.codebuddy/`、
+`.githooks/`（本地工具配置，与库行为无关）。
 
 ## 6. 宿主接线（backend）
 
@@ -291,6 +299,22 @@ unavailable / stale / too_large，直接沿用上游状态机），候选列表�
 
 M0 的核心验收是“**上游测试断言零改动**”。一旦要改断言，就说明这是重写而不是搬运，
 必须在本文里写清楚改了什么、为什么。
+
+### M0 实测（本地，Python 3.12.13 / Windows / 无 PostgreSQL）
+
+| 项 | 结果 |
+|---|---|
+| 源码与测试 | 131 个源文件（33,621 行）、95 个测试文件（24,069 行），与上游 v1.0.8 逐文件一致（除改名） |
+| ruff | `check` 与 `format --check` 均通过（225 个文件） |
+| mypy | strict 通过（131 个源文件，零 issue） |
+| pytest | **1510 passed / 289 skipped / 4 failed**；skip 全是未配 `TEST_POSTGRES_DSN` 的 PG 用例 |
+| 包边界 | `tests/test_prism_boundary.py` 2 条：禁止 `app/backend/gateway` 导入；裸 import 不拉起 fastapi/sqlalchemy |
+| 4 个失败 | 均为上游测试里的 POSIX/Windows 平台假设，未改断言；其中 3 条在未改名的上游检出上同样失败。逐条原因见 `memory/UPSTREAM.md` |
+
+一个环境注意点：这台机器在仓库目录下运行时写用户 `%TEMP%` 会被拒绝，pytest 的
+`basetemp` 会回落到仓库内，SQLite 随后报 `unable to open database file`。
+跑包内测试时把 `TMPDIR/TEMP/TMP` 指到 `memory/.tmp/` 并加 `--basetemp=.tmp/pytest`。
+这不是包的问题，CI（Linux）不需要这一步。
 
 ## 12. 分期
 

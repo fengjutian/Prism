@@ -3,20 +3,32 @@
 移植自 [octop-browser](https://github.com/TencentCloud/octop-browser) 1.0.1（MIT），
 宿主接线是自写的：上游只提供 CDP 与动作集，profile / 生命周期 / 产物归我们。
 
-## P0 只有只读三件套
+## 工具集
 
-`browser.navigate` / `browser.dom_tree` / `browser.screenshot`。交互类
-（click / type / fill / press / select / scroll / hover）在 P1 才开，因为它们是
-写操作，要挂审批链；`eval_js` 不在 P0 里——它等于给模型一个能读 cookie 的
-任意 JS 执行入口。
+- **只读**：`navigate` / `dom_tree` / `screenshot` / `scroll` / `hover` / `wait`；
+- **写操作**（`read_only=False`，在 Ask / Plan 模式下自动不可见）：
+  `click` / `fill` / `type` / `press` / `select`。
+
+`eval_js` 不在任何一期里——它等于给模型一个能读 cookie 的任意 JS 执行入口，
+要开必须单独设计审批与范围。
 
 ## 治理姿态
 
-- **默认不注册**：`BROWSER_ENABLED=true` 才注册（同 git 工具的门控）；
+- **默认不注册**：`BROWSER_ENABLED=true` 才注册（同 git 工具的门控），执行期还会再查一次；
 - **不进 `DEFAULT_ALLOWED_TOOLS`**：没有策略规则命中时按 deny-by-default 被拒；
+- **不逐次审批**：一次登录要十几次点击，逐次 HITL 等于不可用。放行边界是「哪些 Agent
+  能调哪些 browser.*」（策略规则）；真需要人工确认的站点，把 `requires_approval` 或
+  策略规则的 `approval_flow_id` 打开即可（工具行支持这两者，本模块不写死）；
 - **不开目录隔离 Agent**：它们会被 `PolicyEngine.directory_guard_enabled` 那条拦下，
   这是有意的——浏览器不是文件系统通道，接进去要单独论证；
 - **profile 由宿主派生**：工具 schema 里没有 `profile` 参数，模型给不了。
+
+## 跳转守卫
+
+`navigate` 的白名单检查发生在**打开之前**，但页面可能被 JS 或点击带到别处
+（重定向、`target=_blank`、`location.href = ...`）。所以每次动作之后再查一遍
+所有标签页的 URL：只要有一个落到白名单外，就**关掉整个会话**并报策略拒绝。
+白名单为空时这段是空转（开发模式）。
 
 ## 截图 = 产物
 
@@ -54,18 +66,48 @@ logger = logging.getLogger(__name__)
 BROWSER_NAVIGATE_TOOL = "browser.navigate"
 BROWSER_DOM_TOOL = "browser.dom_tree"
 BROWSER_SCREENSHOT_TOOL = "browser.screenshot"
+BROWSER_CLICK_TOOL = "browser.click"
+BROWSER_FILL_TOOL = "browser.fill"
+BROWSER_TYPE_TOOL = "browser.type"
+BROWSER_PRESS_TOOL = "browser.press"
+BROWSER_SELECT_TOOL = "browser.select"
+BROWSER_SCROLL_TOOL = "browser.scroll"
+BROWSER_HOVER_TOOL = "browser.hover"
+BROWSER_WAIT_TOOL = "browser.wait"
+
+# 会改动页面状态或提交数据的工具：read_only=False，Ask / Plan 模式自动不可见。
+WRITE_TOOL_NAMES = (
+    BROWSER_CLICK_TOOL,
+    BROWSER_FILL_TOOL,
+    BROWSER_TYPE_TOOL,
+    BROWSER_PRESS_TOOL,
+    BROWSER_SELECT_TOOL,
+)
 
 BROWSER_TOOL_NAMES = (
     BROWSER_NAVIGATE_TOOL,
     BROWSER_DOM_TOOL,
     BROWSER_SCREENSHOT_TOOL,
+    BROWSER_CLICK_TOOL,
+    BROWSER_FILL_TOOL,
+    BROWSER_TYPE_TOOL,
+    BROWSER_PRESS_TOOL,
+    BROWSER_SELECT_TOOL,
+    BROWSER_SCROLL_TOOL,
+    BROWSER_HOVER_TOOL,
+    BROWSER_WAIT_TOOL,
 )
 
 # 上游 dom_tree 的四档；档位越高 token 越多（minimal ~50，full 1k~3k）。
 DOM_LEVELS = ("minimal", "interactive", "full", "structured")
+SCROLL_DIRECTIONS = ("up", "down", "left", "right")
 
 # 单次动作的超时：首屏导航要把 Chrome 拉起来，给得比普通内置工具宽。
 TOOL_TIMEOUT_SECONDS = 120.0
+
+_REF_DESCRIPTION = (
+    "元素 ref，来自最近一次 browser.dom_tree 的输出（形如 btn_1 / inp_2）。**不要**自己编 ref，也不要凭坐标点击。"
+)
 
 
 @dataclass(frozen=True)
@@ -128,6 +170,157 @@ BROWSER_TOOLS: tuple[BrowserTool, ...] = (
         schema={
             "type": "object",
             "properties": {},
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    BrowserTool(
+        name=BROWSER_CLICK_TOOL,
+        description=(
+            "点击一个元素（按 dom_tree 给出的 ref）。会改变页面状态；点击链接会跳转。"
+            "点完如果页面变了，重新 dom_tree 再继续。"
+        ),
+        schema={
+            "type": "object",
+            "properties": {"ref": {"type": "string", "description": _REF_DESCRIPTION}},
+            "required": ["ref"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    BrowserTool(
+        name=BROWSER_FILL_TOOL,
+        description=(
+            "把输入框的值**整体替换**成给定文本（比 type 快，适合填表）。"
+            "不触发逐字符输入，需要模拟真实打字时才用 browser.type。"
+        ),
+        schema={
+            "type": "object",
+            "properties": {
+                "ref": {"type": "string", "description": _REF_DESCRIPTION},
+                "text": {"type": "string", "description": "要填入的文本。"},
+            },
+            "required": ["ref", "text"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    BrowserTool(
+        name=BROWSER_TYPE_TOOL,
+        description="像人一样逐字符输入（追加到当前光标位置），适合需要触发输入事件的场景。",
+        schema={
+            "type": "object",
+            "properties": {
+                "ref": {"type": "string", "description": _REF_DESCRIPTION},
+                "text": {"type": "string", "description": "要输入的文本。"},
+            },
+            "required": ["ref", "text"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    BrowserTool(
+        name=BROWSER_PRESS_TOOL,
+        description=(
+            "按一个键（Enter / Tab / Escape / ArrowDown 等）。"
+            "注意 Enter 可能在表单里提交——提交前先确认填的是对的。"
+        ),
+        schema={
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "description": "键名，例如 Enter、Tab、Escape、Backspace、ArrowDown。",
+                }
+            },
+            "required": ["key"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    BrowserTool(
+        name=BROWSER_SELECT_TOOL,
+        description="在 <select> 下拉框里选中一个选项（按选项 value）。",
+        schema={
+            "type": "object",
+            "properties": {
+                "ref": {"type": "string", "description": _REF_DESCRIPTION},
+                "value": {"type": "string", "description": "选项的 value 属性。"},
+            },
+            "required": ["ref", "value"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    BrowserTool(
+        name=BROWSER_SCROLL_TOOL,
+        description=(
+            "滚动页面（或某个容器）。页面很长、目标元素在可视区外时，先滚一段再 dom_tree，比整页 full 更省 token。"
+        ),
+        schema={
+            "type": "object",
+            "properties": {
+                "direction": {
+                    "type": "string",
+                    "enum": list(SCROLL_DIRECTIONS),
+                    "description": "方向，默认 down。",
+                },
+                "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000,
+                    "description": "滚动像素，默认 300。",
+                },
+                "ref": {
+                    "type": "string",
+                    "description": "可选：只滚动这个元素所在的容器。",
+                },
+            },
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    BrowserTool(
+        name=BROWSER_HOVER_TOOL,
+        description="把鼠标移到某个元素上（触发 hover 才出现的菜单/提示）。",
+        schema={
+            "type": "object",
+            "properties": {"ref": {"type": "string", "description": _REF_DESCRIPTION}},
+            "required": ["ref"],
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    BrowserTool(
+        name=BROWSER_WAIT_TOOL,
+        description=(
+            "等到页面满足某个条件：URL 含某段、出现某段文本、或某个选择器出现。"
+            "三个条件至少给一个；等待超时返回 success=false，不要死循环重试。"
+        ),
+        schema={
+            "type": "object",
+            "properties": {
+                "url_contains": {
+                    "type": "string",
+                    "description": "URL 里应包含的子串。",
+                },
+                "text": {"type": "string", "description": "页面里应出现的文本。"},
+                "selector": {
+                    "type": "string",
+                    "description": "应出现的 CSS 选择器。",
+                },
+                "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 60000,
+                    "description": "最长等待毫秒数，默认 10000。",
+                },
+            },
+            "anyOf": [
+                {"required": ["url_contains"]},
+                {"required": ["text"]},
+                {"required": ["selector"]},
+            ],
             "additionalProperties": False,
         },
         read_only=True,
@@ -214,20 +407,15 @@ async def run_browser_tool(
         )
 
     profile = profile_name(tenant_id=current_tenant(), agent_id=agent_id)
-
-    if tool_name == BROWSER_NAVIGATE_TOOL:
-        url = _checked_url(arguments)
-        session = await sessions.get_session(profile)
-        result = await session.navigate(url)
-    elif tool_name == BROWSER_DOM_TOOL:
-        level = _checked_level(arguments)
-        session = await sessions.get_session(profile)
-        result = await session.dom_tree(level=level)
-    else:
-        session = await sessions.get_session(profile)
-        result = await session.screenshot()
+    # 参数校验必须在拉起 Chrome **之前**：一个错参数不该让服务端白开一个浏览器。
+    kwargs = _action_kwargs(tool_name, arguments)
+    session = await sessions.get_session(profile)
+    result = await getattr(session, _METHOD_NAME.get(tool_name, tool_name.removeprefix("browser.")))(**kwargs)
 
     payload = _payload(result)
+    if payload["success"]:
+        # 动作之后的跳转守卫：JS 跳转 / target=_blank / 重定向都逃不过这一关。
+        await _enforce_allowed_hosts(session, profile)
     if tool_name == BROWSER_SCREENSHOT_TOOL and payload["success"]:
         payload["artifacts"] = await _persist_screenshot(
             result,
@@ -249,15 +437,78 @@ def _require_dependency() -> None:
         ) from exc
 
 
+# 工具名 → 上游 Session 方法名（只有 dom_tree 与工具名不同）。
+_METHOD_NAME = {BROWSER_DOM_TOOL: "dom_tree"}
+
+
+def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """校验模型给的参数，并翻译成上游 Session 方法的关键字参数。"""
+    if tool_name == BROWSER_NAVIGATE_TOOL:
+        return {"url": _checked_url(arguments)}
+    if tool_name == BROWSER_DOM_TOOL:
+        return {"level": _checked_level(arguments)}
+    if tool_name == BROWSER_SCREENSHOT_TOOL:
+        return {}
+    if tool_name == BROWSER_CLICK_TOOL:
+        return {"ref": _required_str(arguments, "ref")}
+    if tool_name in {BROWSER_FILL_TOOL, BROWSER_TYPE_TOOL}:
+        return {
+            "ref": _required_str(arguments, "ref"),
+            "text": _required_str(arguments, "text"),
+        }
+    if tool_name == BROWSER_PRESS_TOOL:
+        return {"key": _required_str(arguments, "key")}
+    if tool_name == BROWSER_SELECT_TOOL:
+        return {
+            "ref": _required_str(arguments, "ref"),
+            "value": _required_str(arguments, "value"),
+        }
+    if tool_name == BROWSER_SCROLL_TOOL:
+        scroll: dict[str, Any] = {
+            "direction": _checked_direction(arguments),
+            "amount": _checked_amount(arguments),
+        }
+        ref = _optional_str(arguments, "ref")
+        if ref:
+            scroll["ref"] = ref
+        return scroll
+    if tool_name == BROWSER_HOVER_TOOL:
+        return {"ref": _required_str(arguments, "ref")}
+    return {
+        "url_contains": _optional_str(arguments, "url_contains"),
+        "text": _optional_str(arguments, "text"),
+        "selector": _optional_str(arguments, "selector"),
+        "timeout_ms": _checked_timeout_ms(arguments),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 参数校验
+# ---------------------------------------------------------------------------
+
+
+def _required_str(arguments: dict[str, Any], key: str) -> str:
+    value = str(arguments.get(key) or "").strip()
+    if not value:
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"{key} 不能为空", status_code=422)
+    return value
+
+
+def _optional_str(arguments: dict[str, Any], key: str) -> str | None:
+    value = arguments.get(key)
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
 def _checked_url(arguments: dict[str, Any]) -> str:
     """只放行 http/https，并在配了白名单时按主机名过滤。
 
     注意：这是**主机名**级别的检查，不做 DNS 解析后的 IP 校验。一个解析到
     `127.0.0.1` 的公网域名仍能穿过这里——真正的出口管控要靠在 Chrome 前面挂代理。
     """
-    url = str(arguments.get("url") or "").strip()
-    if not url:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "url 不能为空", status_code=422)
+    url = _required_str(arguments, "url")
     parts = urlsplit(url)
     if parts.scheme not in {"http", "https"}:
         raise AppError(
@@ -294,6 +545,107 @@ def _checked_level(arguments: dict[str, Any]) -> str:
             details={"level": level},
         )
     return level
+
+
+def _checked_direction(arguments: dict[str, Any]) -> str:
+    direction = str(arguments.get("direction") or "down").strip().lower()
+    if direction not in SCROLL_DIRECTIONS:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"direction 只能是 {'/'.join(SCROLL_DIRECTIONS)}",
+            status_code=422,
+            details={"direction": direction},
+        )
+    return direction
+
+
+def _checked_amount(arguments: dict[str, Any]) -> int:
+    raw = arguments.get("amount", 300)
+    try:
+        amount = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "amount 必须是整数", status_code=422) from exc
+    if amount < 1 or amount > 5000:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "amount 必须在 1..5000", status_code=422)
+    return amount
+
+
+def _checked_timeout_ms(arguments: dict[str, Any]) -> int:
+    if not any(arguments.get(key) for key in ("url_contains", "text", "selector")):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "wait 至少要给 url_contains / text / selector 之一",
+            status_code=422,
+        )
+    raw = arguments.get("timeout_ms", 10000)
+    try:
+        timeout_ms = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "timeout_ms 必须是整数", status_code=422) from exc
+    if timeout_ms < 100 or timeout_ms > 60000:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "timeout_ms 必须在 100..60000", status_code=422)
+    return timeout_ms
+
+
+# ---------------------------------------------------------------------------
+# 跳转守卫
+# ---------------------------------------------------------------------------
+
+
+def _tab_urls(list_result: Any) -> list[str]:
+    metadata = getattr(list_result, "metadata", None) or {}
+    tabs = metadata.get("tabs") if isinstance(metadata, dict) else None
+    if not isinstance(tabs, list):
+        return []
+    urls: list[str] = []
+    for tab in tabs:
+        if isinstance(tab, dict):
+            url = str(tab.get("url") or "")
+            if url:
+                urls.append(url)
+    return urls
+
+
+def _tab_url_allowed(url: str, hosts: tuple[str, ...]) -> bool:
+    parts = urlsplit(url)
+    if parts.scheme in {"about", "chrome"}:
+        # 空白页 / 浏览器内部页不是「到达了某个站点」，不该拦。
+        return True
+    if parts.scheme not in {"http", "https"}:
+        return False
+    host = (parts.hostname or "").lower().rstrip(".")
+    return bool(host) and _host_allowed(host, hosts)
+
+
+async def _enforce_allowed_hosts(session: Any, profile: str) -> None:
+    """动作之后复查所有标签页；越界就关会话并报策略拒绝。"""
+    hosts = allowed_hosts()
+    if not hosts:
+        return
+    try:
+        tabs = await session.list_tabs()
+    except Exception:  # noqa: BLE001 - 查不到标签页不该让动作本身失败
+        logger.warning("浏览器标签页复查失败，跳过跳转守卫", exc_info=True)
+        return
+    violations = [url for url in _tab_urls(tabs) if not _tab_url_allowed(url, hosts)]
+    if not violations:
+        return
+    logger.warning(
+        "浏览器跳转到白名单外，关闭会话",
+        extra={"fields": {"profile": profile, "urls": violations[:5]}},
+    )
+    await sessions.close_session(profile)
+    raise AppError(
+        ErrorCode.POLICY_DENIED,
+        f"页面跳转到了白名单外的主机，已关闭浏览器会话：{violations[0]}",
+        status_code=403,
+        details={"urls": violations[:5]},
+    )
+
+
+# ---------------------------------------------------------------------------
+# 结果与产物
+# ---------------------------------------------------------------------------
 
 
 def _payload(result: Any) -> dict[str, Any]:
@@ -372,12 +724,22 @@ async def _persist_screenshot(
 
 
 __all__ = [
+    "BROWSER_CLICK_TOOL",
     "BROWSER_DOM_TOOL",
+    "BROWSER_FILL_TOOL",
+    "BROWSER_HOVER_TOOL",
     "BROWSER_NAVIGATE_TOOL",
+    "BROWSER_PRESS_TOOL",
     "BROWSER_SCREENSHOT_TOOL",
+    "BROWSER_SCROLL_TOOL",
+    "BROWSER_SELECT_TOOL",
     "BROWSER_TOOLS",
     "BROWSER_TOOL_NAMES",
+    "BROWSER_TYPE_TOOL",
+    "BROWSER_WAIT_TOOL",
     "DOM_LEVELS",
+    "SCROLL_DIRECTIONS",
+    "WRITE_TOOL_NAMES",
     "ensure_browser_tools",
     "run_browser_tool",
 ]

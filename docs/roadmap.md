@@ -183,7 +183,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 把 octop-memory 1.0.8（MIT）整包搬进本仓，成为与 `gateway/` 平级的独立包，取代现有的
 单表 + 词法召回实现。设计、迁移与验收见 [features/knowledge/memory-library.md](features/knowledge/memory-library.md)。
 
-- [ ] M0 搬运：`memory/prism_memory` 源码 + 测试 + 改名 + 包边界；上游测试断言零改动通过。
+- [x] M0 搬运：`memory/prism_memory` 源码 + 测试 + 改名 + 包边界；上游测试断言零改动通过
+      （本地实测 1510 passed / 289 skipped / 4 个 Windows 平台断言失败，见 `memory/UPSTREAM.md`）。
 - [ ] M1 读路径：backend 召回/保存/检索改调 `MemoryService`；旧 `memories` 表数据迁移后删除。
 - [ ] M2 捕获与提炼：对话结束落 RawEvent，后台 worker 增量提炼，候选晋升 + journal。
 - [ ] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选。

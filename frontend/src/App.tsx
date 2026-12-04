@@ -35,6 +35,7 @@ const StudioPage=lazy(()=>import("./pages/agents/StudioPage").then((module)=>({d
 const AgentsPage=lazy(()=>import("./pages/agents/AgentsPage").then((module)=>({default:module.AgentsPage})));
 const ChannelsPage=lazy(()=>import("./pages/administration/ChannelsPage").then((module)=>({default:module.ChannelsPage})));
 const GuardrailsPage=lazy(()=>import("./pages/administration/GuardrailsPage").then((module)=>({default:module.GuardrailsPage})));
+const ConfidentialityPage=lazy(()=>import("./pages/administration/ConfidentialityPage").then((module)=>({default:module.ConfidentialityPage})));
 const ApiKeysPage=lazy(()=>import("./pages/account/ApiKeysPage").then((module)=>({default:module.ApiKeysPage})));
 const AdminPage=lazy(()=>import("./pages/administration/AdminPage").then((module)=>({default:module.AdminPage})));
 const SettingsPage=lazy(()=>import("./pages/account/SettingsPage").then((module)=>({default:module.SettingsPage})));
@@ -136,6 +137,7 @@ function AppRoutes() {
           <Route path="studio" element={<StudioPage/>}/>
           <Route path="channels" element={<ChannelsPage/>}/>
           <Route path="guardrails" element={<GuardrailsPage/>}/>
+          <Route path="confidentiality" element={<ConfidentialityPage/>}/>
           <Route path="keys" element={<ApiKeysPage/>}/>
           <Route path="admin" element={<AdminPage/>}/>
           <Route path="settings" element={<SettingsPage/>}/>

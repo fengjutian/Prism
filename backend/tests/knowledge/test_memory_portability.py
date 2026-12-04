@@ -18,7 +18,9 @@ def test_memory_archive_round_trip_is_scoped_and_skips_duplicates(client, agent)
     assert response.status_code == 200
     assert "attachment" in response.headers["content-disposition"]
     archive = response.json()
-    assert archive["memories"] == [{"content": "private", "tags": ["tag"]}]
+    assert archive["memories"] == [
+        {"content": "private", "tags": ["tag"], "sensitivity": "L1"}
+    ]
 
     path = f"/api/v1/agents/{target['id']}/memories/import"
     assert client.post(path, json=archive).json() == {"created": 1, "skipped": 0}

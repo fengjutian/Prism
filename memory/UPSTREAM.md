@@ -63,5 +63,30 @@ Deliberately **not** renamed in this import:
 
 Upstream CI runs `ruff check src tests`, `ruff format --check src tests`,
 `mypy --strict src/prism_memory`, and `pytest tests` on Python 3.12/3.13.
-The vendored copy must reproduce the same pass/skip counts. PostgreSQL cases skip without
-`TEST_POSTGRES_DSN`; that is expected, not a pass.
+The vendored copy must reproduce the same pass/skip counts.
+
+Measured on the vendored copy (Python 3.12.13, Windows, no PostgreSQL):
+
+```text
+ruff check src tests ......... pass (225 files)
+ruff format --check .......... pass (225 files)
+mypy (strict) ................ pass (131 source files)
+pytest ....................... 1510 passed, 289 skipped, 4 failed
+```
+
+The 289 skips are PostgreSQL cases without `TEST_POSTGRES_DSN` — expected, not a pass.
+
+The 4 failures are platform assumptions in the upstream tests, not porting defects:
+
+| Test | Cause |
+|---|---|
+| `test_dashboard_api.py::TestConnect::test_connect_db_not_found` | asserts a POSIX path (`/nonexistent/path/...`) appears in the message; Windows renders `D:\nonexistent\...` |
+| `test_server.py::test_sqlite_default_and_private_databases` | sets `HOME` and expects `Path.home()` to follow it; Windows uses `USERPROFILE` |
+| `test_server.py::test_space_config_picks_sqlite_or_postgres` | `endswith("spaces/alpha.db")`, fails against `spaces\alpha.db` |
+| `test_server.py::test_sqlite_conflict_compares_actual_file[symlink]` | `os.symlink` needs `SeCreateSymbolicLinkPrivilege`; the sandboxed process does not hold it |
+
+The first three fail identically on an untouched upstream checkout on this machine, which is
+the evidence that the port did not change behavior. They pass on the Linux CI runner.
+Do not "fix" them here — patches to upstream tests break the zero-diff rule. If a future
+Windows CI leg is added, skip them there and record it in this table instead.
+

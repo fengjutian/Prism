@@ -12,7 +12,7 @@ import {ClipboardPaste, Database, FilePenLine, Files, FolderInput, FolderOpen, F
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
-import type {KnowledgeBase,KnowledgeDocument,KnowledgeFolder,KnowledgePassage,KnowledgeSearchDiagnostics,KnowledgeSearchHit,Me} from "../../types";
+import type {KnowledgeBase,KnowledgeDocument,KnowledgeFolder,KnowledgePassage,KnowledgeSearchDiagnostics,KnowledgeSearchHit,Me,SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
@@ -78,6 +78,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [baseDescription,setBaseDescription]=useState("");
   const [allowedAgentIds,setAllowedAgentIds]=useState<string[]>([]);
   const [restrictAgents,setRestrictAgents]=useState(false);
+  const [baseSensitivity,setBaseSensitivity]=useState<SensitivityLevel>("L1");
   const [localDirectory,setLocalDirectory]=useState<LocalKnowledgeDirectory|null>(null);
   const [createFiles,setCreateFiles]=useState<File[]>([]);
   const [createTextOpen,setCreateTextOpen]=useState(false);
@@ -181,6 +182,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     const ids=base?.allowed_agent_ids ?? [];
     setAllowedAgentIds(ids);
     setRestrictAgents(ids.length>0);
+    setBaseSensitivity(base?.sensitivity ?? "L1");
     setLocalDirectory(null);
     setCreateFiles([]);
     setCreateTextOpen(false);
@@ -265,7 +267,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     setBusy(true);
     try {
       const data={name:baseName.trim(),description:baseDescription.trim(),
-        allowed_agent_ids:restrictAgents?allowedAgentIds:[]};
+        allowed_agent_ids:restrictAgents?allowedAgentIds:[],sensitivity:baseSensitivity};
       const saved=editingBase
         ? await api.updateKnowledgeBase(editingBase.id,data)
         : await api.createKnowledgeBase(data);
@@ -538,6 +540,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
               <strong>{base.name}</strong>
             </ShadButton>
+            {base.sensitivity&&base.sensitivity!=="L1"&&<Tag color={base.sensitivity==="L4"?"error":"warning"}>{base.sensitivity}</Tag>}
             {base.description&&<p>{base.description}</p>}
             {empty ? <p>{t("暂无资料")}</p> : counts&&<dl>
               <div><dt>{t("文档")}</dt><dd>{counts.total}</dd></div>
@@ -810,7 +813,16 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           <UiInput value={baseDescription} disabled={busy} maxLength={1000}
             onChange={(event)=>setBaseDescription(event.target.value)}/>
         </label>
-        {!editingBase&&<fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
+        <label>{t("数据级别")}
+          <select value={baseSensitivity} disabled={busy}
+            onChange={(event)=>setBaseSensitivity(event.target.value as SensitivityLevel)}>
+            {(["L1","L2","L3","L4"] as SensitivityLevel[]).map((level)=>
+              <option key={level} value={level}>{level} · {t(({
+                L1:"公开",L2:"内部",L3:"机密",L4:"绝密",
+              } as Record<SensitivityLevel,string>)[level])}</option>)}
+          </select>
+          <small className="muted">{t("其下文档默认继承这个级别；级别参与外发与授权判定。")}</small>
+        </label>        {!editingBase&&<fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
           <legend>{t("添加资料（可选）")}</legend>
           <Space wrap className="knowledge-source-actions">
             <Upload accept={acceptedKnowledgeFiles} multiple disabled={busy} showUploadList={false}
