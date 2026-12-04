@@ -172,7 +172,7 @@ def test_bound_knowledge_base_is_retrieved_for_the_turn(client, conversation):
             query="北极项目决定了什么？",
         )
     assert "冻结非必要支出" in block.text
-    assert "[1]" in block.text
+    assert "[K1]" in block.text
     assert block.bases_used == 1
 
 

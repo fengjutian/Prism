@@ -69,6 +69,7 @@ def snapshot_messages(
         {
             "role": row.role,
             "content": row.content,
+            **({"citations": row.citations} if row.citations else {}),
             "created_at": _as_utc(row.created_at).isoformat() if row.created_at else None,
         }
         for row in items
@@ -90,6 +91,7 @@ def write_messages(db: Session, conversation_id: str, messages: list[dict]) -> i
                 # role 原样复制（含空串）：分叉路径要求复制结果逐字节不变。
                 role="user" if role is None else str(role),
                 content=str(item.get("content") or ""),
+                citations=item.get("citations") or [],
                 created_at=created_at,
             )
         )

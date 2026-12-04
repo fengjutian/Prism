@@ -642,6 +642,7 @@ class AgentRuntime:
             hidden_tools=len(all_specs) - len(tool_specs),
         )
 
+        run.knowledge_citations = list(knowledge.citations)
         state = _RunState(
             agent=effective,
             run=run,
@@ -999,6 +1000,8 @@ class AgentRuntime:
             conversation_id=state.run.conversation_id,
             role="assistant",
             content=answer,
+            citations=[citation for citation in state.run.knowledge_citations or []
+                       if f"[{citation['label']}]" in answer],
             created_at=assistant_created_at,
         )
         db.add(assistant_message)

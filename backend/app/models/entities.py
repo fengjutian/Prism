@@ -685,6 +685,7 @@ class ToolApprovalDecision(TenantScoped):
 
 class Message(TenantScoped):
     __tablename__ = "messages"
+    citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -725,6 +726,7 @@ class Run(TenantScoped):
     """
 
     __tablename__ = "runs"
+    knowledge_citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

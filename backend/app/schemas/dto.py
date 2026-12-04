@@ -642,12 +642,22 @@ class SearchResponse(BaseModel):
         return self
 
 
+class MessageCitation(BaseModel):
+    label: str
+    base_id: str
+    document_id: str
+    document: str
+    chunk_id: str
+    seq: int
+
+
 class MessageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     conversation_id: str
     role: str
     content: str
+    citations: list[MessageCitation] = Field(default_factory=list)
     created_at: UtcDatetime
 
 

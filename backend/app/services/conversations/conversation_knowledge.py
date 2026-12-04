@@ -39,6 +39,7 @@ class KnowledgeBlock:
     text: str
     bases_used: int
     hits: int
+    citations: tuple[dict, ...] = ()
 
 
 def _describe_base(db: Session, base_id: str) -> KnowledgeBase | None:
@@ -61,7 +62,7 @@ def build_knowledge_block(
     if not ids:
         return KnowledgeBlock(text="", bases_used=0, hits=0)
 
-    collected: list[tuple[str, RetrievalHit]] = []
+    collected: list[tuple[KnowledgeBase, RetrievalHit]] = []
     bases_used = 0
     for base_id in ids:
         base = _describe_base(db, base_id)
@@ -88,7 +89,7 @@ def build_knowledge_block(
             continue
         if hits:
             bases_used += 1
-        collected.extend((base.name, hit) for hit in hits)
+        collected.extend((base, hit) for hit in hits)
 
     if not collected:
         return KnowledgeBlock(text="", bases_used=0, hits=0)
@@ -97,18 +98,20 @@ def build_knowledge_block(
     lines = [
         "## 会话绑定的知识库检索结果",
         "下面是按本轮问题从会话绑定的知识库中检索到的片段。回答时优先采用它们，"
-        "并用 [n] 标注来源；没有命中时直接说明，不要编造。",
+        "并使用每个片段前的编号（例如 [K1]）标注来源；没有命中时直接说明，不要编造。",
     ]
     seen: set[str] = set()
-    index = 0
-    for base_name, hit in collected:
+    citations = []
+    for base, hit in collected:
         if hit.chunk_id in seen:
             continue
         seen.add(hit.chunk_id)
-        index += 1
-        if index > MAX_INJECTED_HITS:
+        if len(citations) >= MAX_INJECTED_HITS:
             break
-        lines.append(f"[{index}]（{base_name} · {hit.document_name}）{hit.text}")
-    if index == 0:
-        return KnowledgeBlock(text="", bases_used=0, hits=0)
-    return KnowledgeBlock(text="\n".join(lines), bases_used=bases_used, hits=index)
+        label = f"K{len(citations) + 1}"
+        citations.append({
+            "label": label, "base_id": base.id, "document_id": hit.document_id,
+            "document": hit.document_name, "chunk_id": hit.chunk_id, "seq": hit.seq,
+        })
+        lines.append(f"[{label}]（{base.name} · {hit.document_name}）{hit.text}")
+    return KnowledgeBlock(text="\n".join(lines), bases_used=bases_used, hits=len(citations), citations=tuple(citations))
