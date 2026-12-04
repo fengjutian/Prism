@@ -70,15 +70,19 @@ def list_conversations(
 ):
     agent = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    conditions = (
+        Conversation.agent_id == agent_id,
+        *abac.conversation_read_filter(db, principal, Conversation.id),
+    )
     total = (
         db.scalar(
-            select(func.count()).select_from(Conversation).where(Conversation.agent_id == agent_id)
+            select(func.count()).select_from(Conversation).where(*conditions)
         )
         or 0
     )
     items = db.scalars(
         select(Conversation)
-        .where(Conversation.agent_id == agent_id)
+        .where(*conditions)
         .order_by(Conversation.updated_at.desc(), Conversation.id)
         .limit(page.limit)
         .offset(page.offset)

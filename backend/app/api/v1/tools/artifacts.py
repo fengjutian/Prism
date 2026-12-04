@@ -67,8 +67,8 @@ def _invocation_visibility(db: Session, principal: Principal):
         return ()
 
     rules = abac.load_rules(db, resource_type="agent", action="read")
-    conversation_rules = abac.load_rules(db, resource_type="conversation", action="read")
-    if not rules and not conversation_rules:
+    conversation_filter = abac.conversation_read_filter(db, principal, Conversation.id)
+    if not rules and not conversation_filter:
         return ()
 
     conditions = []
@@ -84,16 +84,8 @@ def _invocation_visibility(db: Session, principal: Principal):
         Conversation.id == ToolInvocation.conversation_id,
         Conversation.tenant_id == ToolInvocation.tenant_id,
         Conversation.agent_id == ToolInvocation.agent_id,
+        *conversation_filter,
     )
-    if conversation_rules:
-        visible_ids = [
-            conversation.id for conversation in db.scalars(select(Conversation))
-            if abac.decide(
-                db, principal, action="read", resource_type="conversation",
-                resource=conversation, rules=conversation_rules,
-            ).allowed
-        ]
-        visible_conversation = visible_conversation.where(Conversation.id.in_(visible_ids))
     conditions.append(or_(ToolInvocation.conversation_id.is_(None), visible_conversation.exists()))
     return conditions
 

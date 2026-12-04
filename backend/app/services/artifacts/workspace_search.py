@@ -37,6 +37,7 @@ def _excerpt(content: str, query: str) -> str:
 
 
 def search_workspace(db: Session, query: str, principal: Principal) -> list[SearchHit]:
+    conversation_filter = abac.conversation_read_filter(db, principal, Conversation.id)
     agents = db.execute(
         select(Agent.id, Agent.name)
         .where(Agent.name.icontains(query, autoescape=True))
@@ -49,7 +50,7 @@ def search_workspace(db: Session, query: str, principal: Principal) -> list[Sear
     ]
     conversations = db.execute(
         select(Conversation.id, Conversation.agent_id, Conversation.title)
-        .where(Conversation.title.icontains(query, autoescape=True))
+        .where(Conversation.title.icontains(query, autoescape=True), *conversation_filter)
         .order_by(Conversation.updated_at.desc(), Conversation.id)
         .limit(_LIMIT)
     )
@@ -60,7 +61,7 @@ def search_workspace(db: Session, query: str, principal: Principal) -> list[Sear
     messages = db.execute(
         select(Message.id, Message.content, Conversation.id, Conversation.agent_id, Conversation.title)
         .join(Conversation, Message.conversation_id == Conversation.id)
-        .where(Message.content.icontains(query, autoescape=True))
+        .where(Message.content.icontains(query, autoescape=True), *conversation_filter)
         .order_by(Message.created_at.desc(), Message.id)
         .limit(_LIMIT)
     )

@@ -53,7 +53,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
-from app.models.entities import AbacRule
+from app.models.entities import AbacRule, Conversation
 from app.services.audit.service import AuditService
 
 logger = logging.getLogger(__name__)
@@ -303,3 +303,23 @@ def has_rules(db: Session, *, resource_type: str) -> bool:
 def owner_of(principal: Principal) -> str:
     """创建资源时的归属人：优先登录人，其次凭据。"""
     return principal.user_id or principal.key_id
+
+
+def conversation_read_filter(db: Session, principal: Principal, column):
+    """Return SQL predicates so derived lists can filter before pagination."""
+    if (
+        not settings.abac_enabled or principal.platform_admin
+        or (principal.role == "admin" and settings.abac_admin_bypass)
+    ):
+        return ()
+    rules = load_rules(db, resource_type="conversation", action="read")
+    if not rules:
+        return ()
+    ids = [
+        row.id for row in db.scalars(select(Conversation))
+        if decide(
+            db, principal, resource_type="conversation", action="read",
+            resource=row, rules=rules,
+        ).allowed
+    ]
+    return (column.in_(ids),)
