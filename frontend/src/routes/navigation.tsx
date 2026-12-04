@@ -1,6 +1,6 @@
 import {
   Network as ApartmentOutlined, ClipboardCheck as AuditOutlined, ChartNoAxesColumn as BarChartOutlined,
-  GitBranch as BranchesOutlined, Lightbulb as BulbOutlined, Clock as ClockCircleOutlined,
+  GitBranch as BranchesOutlined, Lightbulb as BulbOutlined, Clock as ClockCircleOutlined, Globe as GlobeOutlined,
   MessageCircle as CommentOutlined, SlidersHorizontal as ControlOutlined, Database as DatabaseOutlined,
   Inbox as InboxOutlined, KeyRound as KeyOutlined, Layers as LayersOutlined, Lock as LockOutlined, Workflow as PartitionOutlined,
   CirclePlay as PlayCircleOutlined, Bot as RobotOutlined, Rocket as RocketOutlined, Search as SearchOutlined, Settings as SettingOutlined,
@@ -44,6 +44,7 @@ export const navigation: NavGroup[] = [
     {id: "cron", label: "定时", title: "定时任务", icon: <ClockCircleOutlined/>},
     {id: "approvals", label: "审批", title: "人工审批", icon: <AuditOutlined/>},
     {id: "usage", label: "用量", title: "用量", icon: <BarChartOutlined/>},
+    {id: "browser", label: "浏览器", title: "浏览器会话", icon: <GlobeOutlined/>},
   ]},
   {label: "组织与权限", items: [
     {id: "org", label: "组织", title: "组织与成员", icon: <TeamOutlined/>},

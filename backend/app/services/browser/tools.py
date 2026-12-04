@@ -426,9 +426,7 @@ async def run_browser_tool(
             run_id=run_id,
         )
         if payload["artifacts"] and payload["artifacts"][0].get("artifact_id"):
-            await sessions.record_action(
-                profile, action=tool_name, screenshot=payload["artifacts"][0]
-            )
+            await sessions.record_action(profile, action=tool_name, screenshot=payload["artifacts"][0])
     return payload
 
 

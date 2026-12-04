@@ -55,6 +55,10 @@ def score(query_tokens: set[str], content: str) -> float:
     return hit / len(query_tokens)
 
 
+# 强记忆候选的判定阈值：与人工资料的词法重合度。
+MEMORY_REVIEW_THRESHOLD = 0.12
+
+
 def format_memory_block(items: list[MemoryItem]) -> str:
     if not items:
         return ""

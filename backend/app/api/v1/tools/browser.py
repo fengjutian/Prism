@@ -19,6 +19,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.api.deps import principal_actor, require_permission
 from app.core.errors import AppError, ErrorCode
@@ -28,8 +29,6 @@ from app.db.session import get_db
 from app.services.audit.service import AuditService
 from app.services.browser import sessions
 from app.services.browser.profiles import browser_enabled
-
-from sqlalchemy.orm import Session
 
 router = APIRouter()
 
@@ -60,8 +59,7 @@ class BrowserSessionRead(BaseModel):
     response_model=list[BrowserSessionRead],
     summary="列出当前进程里活着的浏览器会话",
     description=(
-        "只返回**当前租户**的会话；这是运维视角的进程内状态，不是历史记录。"
-        "浏览器功能未启用时返回空列表。"
+        "只返回**当前租户**的会话；这是运维视角的进程内状态，不是历史记录。浏览器功能未启用时返回空列表。"
     ),
 )
 def list_browser_sessions(

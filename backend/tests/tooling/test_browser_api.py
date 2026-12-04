@@ -1,0 +1,176 @@
+"""浏览器会话运维接口：列会话、断开、跨租户隔离。
+
+会话租约在进程内存里，所以这里直接往 `_LEASES` 铺场景——不启动 Chrome，
+也不需要真跑一次模型。真实会话的生命周期在 `test_browser_tools.py` 里测。
+"""
+
+from __future__ import annotations
+
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from app.core.config import settings
+from app.services.browser import sessions as browser_sessions
+
+
+def _seed(
+    profile: str,
+    *,
+    tenant: str = "default",
+    agent: str | None = "agent-1",
+    idle_seconds: float = 0.0,
+) -> SimpleNamespace:
+    session = SimpleNamespace()
+    browser_sessions._LEASES[profile] = browser_sessions.Lease(
+        session=session,
+        profile=profile,
+        tenant_id=tenant,
+        agent_id=agent,
+        started_at=time.time() - 30,
+        last_used=time.monotonic() - idle_seconds,
+        last_action="browser.navigate",
+        last_url="https://example.com/",
+    )
+    return session
+
+
+@pytest.fixture(autouse=True)
+def _clear_leases():
+    browser_sessions._LEASES.clear()
+    yield
+    browser_sessions._LEASES.clear()
+
+
+# ---------------------------------------------------------------------------
+# 列表
+# ---------------------------------------------------------------------------
+
+
+def test_list_sessions_returns_empty_list_when_nothing_is_running(client):
+    response = client.get("/api/v1/browser/sessions")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_sessions_returns_current_tenant_only(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    _seed("t-default-a-agent-1")
+    _seed("t-other-a-agent-1", tenant="other")
+
+    response = client.get("/api/v1/browser/sessions")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["profile"] for row in rows] == ["t-default-a-agent-1"]
+    assert rows[0]["agent_id"] == "agent-1"
+    assert rows[0]["last_url"] == "https://example.com/"
+    assert rows[0]["last_action"] == "browser.navigate"
+    assert rows[0]["uptime_seconds"] >= 30
+
+
+def test_list_sessions_returns_empty_when_browser_disabled(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", False)
+    _seed("t-default-a-agent-1")
+
+    response = client.get("/api/v1/browser/sessions")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_sessions_includes_last_screenshot(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    _seed("t-default-a-agent-1")
+    browser_sessions._LEASES["t-default-a-agent-1"].last_screenshot = {
+        "artifact_id": "artifact-1",
+        "path": "screenshots/page.png",
+        "size": 1234,
+    }
+
+    row = client.get("/api/v1/browser/sessions").json()[0]
+
+    assert row["last_screenshot"]["artifact_id"] == "artifact-1"
+    assert row["last_screenshot"]["path"] == "screenshots/page.png"
+
+
+# ---------------------------------------------------------------------------
+# 断开
+# ---------------------------------------------------------------------------
+
+
+def test_close_unknown_session_returns_404(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+
+    response = client.delete("/api/v1/browser/sessions/t-default-a-nobody")
+
+    assert response.status_code == 404
+
+
+def test_close_other_tenant_session_returns_404_and_keeps_it(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    _seed("t-other-a-agent-1", tenant="other")
+
+    response = client.delete("/api/v1/browser/sessions/t-other-a-agent-1")
+
+    assert response.status_code == 404
+    # 404 之后租约必须还在：不能因为「探测失败」顺手把人家的会话关了
+    assert "t-other-a-agent-1" in browser_sessions._LEASES
+
+
+def test_close_own_session_closes_and_returns_payload(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    _seed("t-default-a-agent-1")
+    closed: list[str] = []
+
+    async def fake_close(profile: str) -> bool:
+        closed.append(profile)
+        return True
+
+    monkeypatch.setattr(browser_sessions, "close_session", fake_close)
+
+    response = client.delete("/api/v1/browser/sessions/t-default-a-agent-1")
+
+    assert response.status_code == 200
+    assert response.json() == {"closed": True, "profile": "t-default-a-agent-1"}
+    assert closed == ["t-default-a-agent-1"]
+
+
+def test_close_returns_404_when_close_reports_nothing_to_close(client, monkeypatch):
+    """竞态：鉴权时还在，等锁的时候被回收了。不能报成功。"""
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    _seed("t-default-a-agent-1")
+
+    async def fake_close(profile: str) -> bool:
+        return False
+
+    monkeypatch.setattr(browser_sessions, "close_session", fake_close)
+
+    response = client.delete("/api/v1/browser/sessions/t-default-a-agent-1")
+
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# 快照本身
+# ---------------------------------------------------------------------------
+
+
+def test_snapshot_sorts_by_idle_and_hides_other_tenants(client):
+    _seed("t-default-a-old", idle_seconds=120)
+    _seed("t-default-a-new", idle_seconds=1)
+    _seed("t-other-a-x", tenant="other")
+
+    rows = browser_sessions.snapshot("default")
+
+    assert [row["profile"] for row in rows] == ["t-default-a-new", "t-default-a-old"]
+
+
+def test_owns_checks_tenant():
+    _seed("t-default-a-agent-1")
+
+    assert browser_sessions.owns("default", "t-default-a-agent-1") is True
+    assert browser_sessions.owns("other", "t-default-a-agent-1") is False
+    assert browser_sessions.owns("default", "t-default-a-missing") is False

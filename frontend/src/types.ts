@@ -713,6 +713,17 @@ export interface GitDiff { repo:string; path:string; diff:string; truncated:bool
 /** 一条 git 提交记录。 */
 export interface GitCommit { hash:string; short:string; author:string; date:string; subject:string }
 
+/** 最近一次截图对应的产物（浏览器会话面板用）。 */
+export interface BrowserScreenshot { artifact_id:string|null; path:string|null; size:number|null }
+
+/** 一个活着的浏览器会话：后端进程内状态，不是历史记录。 */
+export interface BrowserSession {
+  profile:string; agent_id:string|null;
+  started_at:number; uptime_seconds:number; idle_seconds:number;
+  last_action:string|null; last_url:string|null;
+  last_screenshot:BrowserScreenshot|null;
+}
+
 /** 内容审核策略：input 在调用模型前检查，output 在回复落库前检查。 */
 export interface GuardrailRule { name:string; pattern:string; flags?:string }
 export interface GuardrailPolicy {

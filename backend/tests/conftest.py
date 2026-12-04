@@ -113,6 +113,9 @@ def clean_tables(client):
                 "WHERE NOT EXISTS (SELECT 1 FROM tenants WHERE id = 'default')"
             )
         )
+    # 独立记忆库落在 SQLite 旁边的 memory/ 目录，不在业务表里，得单独清。
+    # 不清的话同一个测试进程里的用例会互相看到对方的记忆（session 级临时目录）。
+    shutil.rmtree(_TMP_DIR / "memory", ignore_errors=True)
     yield
 
 

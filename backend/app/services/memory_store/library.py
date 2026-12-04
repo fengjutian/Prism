@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.entities import Agent, MemoryAnnotation
 from app.services.governance import sensitivity
-from prism_memory import Memory
+from prism_memory import Memory, MemoryService
 from prism_memory.types import AtomCard
 
 logger = logging.getLogger(__name__)
@@ -231,20 +231,40 @@ class LibraryStore:
         return [*self._agent_ids(), None]
 
     def recall(self, query: str, *, agent_id: str | None, limit: int) -> list[MemoryItem]:
-        """按查询召回；Agent 级在前、租户级在后，按断言去重。"""
+        """按查询召回；Agent 级在前、租户级在后，按断言去重。
+
+        注入走库的 prompt 召回（``MemoryService.recall``）而不是 ``search_atoms``：
+        后者是给「关键词检索」用的，整句自然语言（"我们用的主题是什么？"）不会命中；
+        前者会做查询解析、打分与预算，这才是运行时该用的入口。
+        """
         seen: set[str] = set()
         items: list[MemoryItem] = []
         for scope in self._scopes(agent_id):
             with open_memory(self.tenant_id, scope) as memory:
-                atoms = memory.search_atoms(query, limit=max(limit * 2, 8))
-            for atom in atoms:
-                key = atom.assertion.strip()
-                if key in seen:
-                    continue
-                seen.add(key)
-                items.append(self._item(atom, scope))
-                if len(items) >= limit:
-                    return items
+                result = MemoryService(memory).recall(query, limit=max(limit * 2, 8))
+                snippets = [s for s in result.snippets if getattr(s, "layer", "atom") == "atom"]
+                annotations = self._annotations([s.source_id for s in snippets])
+                for snippet in snippets:
+                    key = snippet.text.strip()
+                    if not key or key in seen:
+                        continue
+                    seen.add(key)
+                    annotation = annotations.get(snippet.source_id)
+                    items.append(
+                        MemoryItem(
+                            id=snippet.source_id,
+                            content=key,
+                            agent_id=annotation.agent_id if annotation else scope,
+                            tags=list(annotation.tags or []) if annotation else [],
+                            sensitivity=_norm_level(annotation.sensitivity if annotation else None),
+                            source_conversation_id=(
+                                annotation.source_conversation_id if annotation else None
+                            ),
+                            created_at=_as_utc(annotation.created_at if annotation else None),
+                        )
+                    )
+                    if len(items) >= limit:
+                        return items
         return items
 
     def list(
@@ -286,7 +306,7 @@ class LibraryStore:
         判定用宿主自己的分词/打分（``memory.py``），因为「该不该拦住」是产品规则，
         不是库的召回算法。
         """
-        from app.services.memory_store.memory import score, tokens
+        from app.services.memory_store.memory import MEMORY_REVIEW_THRESHOLD, score, tokens
 
         manual = tokens(str(policy.get("profile") or "") + "\n" + str(policy.get("instructions") or ""))
         if not manual:
@@ -297,7 +317,7 @@ class LibraryStore:
             for item in self.all_for_agent(agent_id)
             if item.source_conversation_id and item.id not in resolved
         ]
-        return [item for item in items if score(manual, item.content) >= 0.12]
+        return [item for item in items if score(manual, item.content) >= MEMORY_REVIEW_THRESHOLD]
 
 
 def export_agent_memories(db: Session, tenant_id: str, agent_id: str) -> dict[str, Any]:

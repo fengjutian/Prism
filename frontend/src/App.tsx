@@ -23,6 +23,7 @@ const CronPage=lazy(()=>import("./pages/operations/CronPage").then((module)=>({d
 const WorkflowsPage=lazy(()=>import("./pages/agents/WorkflowsPage").then((module)=>({default:module.WorkflowsPage})));
 const ApprovalsPage=lazy(()=>import("./pages/operations/ApprovalsPage").then((module)=>({default:module.ApprovalsPage})));
 const UsagePage=lazy(()=>import("./pages/operations/UsagePage").then((module)=>({default:module.UsagePage})));
+const BrowserPage=lazy(()=>import("./pages/operations/BrowserPage").then((module)=>({default:module.BrowserPage})));
 const OrgPage=lazy(()=>import("./pages/administration/OrgPage").then((module)=>({default:module.OrgPage})));
 const SecretsPage=lazy(()=>import("./pages/administration/SecretsPage").then((module)=>({default:module.SecretsPage})));
 const TeamsPage=lazy(()=>import("./pages/administration/TeamsPage").then((module)=>({default:module.TeamsPage})));
@@ -148,6 +149,7 @@ function AppRoutes() {
           <Route path="workflows" element={<WorkflowsPage/>}/>
           <Route path="approvals" element={<ApprovalsPage/>}/>
           <Route path="usage" element={<UsagePage/>}/>
+          <Route path="browser" element={<BrowserPage/>}/>
           <Route path="org" element={<OrgPage/>}/>
           <Route path="secrets" element={<SecretsPage/>}/>
           <Route path="teams" element={<TeamsPage/>}/>
