@@ -1,0 +1,1 @@
+Hermes adapter uses the MemoryProvider abstract class.

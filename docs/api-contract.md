@@ -1029,6 +1029,16 @@ command / args / env**——一条 `command` 就是一次任意进程启动。
   `skills/*/SKILL.md` 导进当前租户技能库，返回 `{ plugin, imported }`。
   导入的技能 `enabled=false`、`package_source=plugin:<name>`；
   同名技能来自别处 → 409。需要 `write:tools`。
+- `GET /tools/plugins/hooks`：列出本租户已启用的钩子与宿主上可用的钩子插件，
+  返回 `{ bindings: [{ plugin_name, events, enabled }], available: [name] }`。需要 `read:tools`。
+- `PUT /tools/plugins/{name}/hook`：在本租户启用钩子插件，
+  body `{ "events": ["before_tool"] }`（省略表示按清单声明全订）。
+  不是 hook 的插件 → 422；插件不存在 → 404。需要 `write:tools`。
+- `DELETE /tools/plugins/{name}/hook`：停用钩子，204。没启用过 → 404。需要 `write:tools`。
+- `GET /tools/plugins/{name}/ui/{path}`：取插件自带前端的一个文件。
+  只出插件目录下的 `ui/` 子树，只出白名单类型
+  （`.js/.mjs/.css/.json/.map/.svg/.png/.jpg/.webp/.gif/.woff2`），
+  越界、未知扩展名、没有自带界面 → 404。需要 `read:tools`。
 - `GET /tools/plugins/{name}/config?agent_id=…`：读某个 Agent 的插件配置，
   响应 `{ tool_name, agent_id, fields, config }`，`config` 已合并清单默认值。
   需要 `read:tools`。

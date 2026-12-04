@@ -1,0 +1,1 @@
+Slugged variant.

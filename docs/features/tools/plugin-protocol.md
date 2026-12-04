@@ -1,8 +1,8 @@
 # 插件化工具协议（本地插件目录）
 
 > 对标对象：Octop `infra/agents/plugins`（33 文件）+ `bundled/`（26 个内置插件）
-> 状态：**已实现**（协议 v2 + 发现 + 执行 + 市场 + 版本升级 + 每 Agent 配置
-> + 主题渲染宿主）；`kind=hook` 只有清单校验与契约，执行未做（见 §4）。
+> 状态：**已实现**（协议 v2 + 三种 kind + 市场与版本升级 + 每 Agent 配置
+> + 插件自带前端 + 钩子运行时；内置供给 10 个）
 
 ## 1. 问题
 
@@ -161,6 +161,10 @@ Tool Registry → JSON Schema → Policy Engine（默认拒绝）→ Audit → E
 | `GET /api/v1/tools/plugins` | `read:tools` | 列出已发现的插件，标注是否已在本租户注册 |
 | `POST /api/v1/tools/plugins/{name}/register` | `write:tools` | 把插件注册进**当前租户**的工具表（仅 `kind=tool`） |
 | `POST /api/v1/tools/plugins/{name}/skills/import` | `write:tools` | 把 `kind=skill` 插件的技能导进当前租户技能库 |
+| `GET /api/v1/tools/plugins/hooks` | `read:tools` | 已启用的钩子 + 宿主上可用的钩子插件 |
+| `PUT /api/v1/tools/plugins/{name}/hook` | `write:tools` | 启用钩子（可按事件订阅） |
+| `DELETE /api/v1/tools/plugins/{name}/hook` | `write:tools` | 停用钩子 |
+| `GET /api/v1/tools/plugins/{name}/ui/{path}` | `read:tools` | 取插件自带前端的一个文件（只出 `ui/` 子树） |
 | `GET /api/v1/tools/plugins/{name}/config` | `read:tools` | 读某个 Agent 在这个插件上的配置（`agent_id` 必填） |
 | `PUT /api/v1/tools/plugins/{name}/config` | `write:tools` | 覆盖某个 Agent 在这个插件上的配置 |
 | `DELETE /api/v1/tools/plugins/{name}/config` | `write:tools` | 删掉配置，回到清单默认值 |
@@ -202,20 +206,56 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 
 ### 3.8 UI 渲染宿主
 
-插件的返回值可以声明用哪种内置渲染器画出来：
+插件有两种画法，按能力从低到高：
+
+**（a）内置渲染器**——返回值声明用哪种内置渲染器画：
 
 ```json
 { "name": "word_count", "ui": { "renderer": "table" } }
 ```
 
-白名单只有四个：`json`（默认）、`table`、`keyvalue`、`text`。
-**白名单式**是刻意的：插件自带前端代码需要 iframe + sandbox，而本项目前端
-还没有那套设施（见 §4）。写了白名单外的渲染器名**不废掉这个插件**——
-渲染器是展示层的事，工具能执行比画得好看重要；降级成默认渲染器并记一条日志。
+白名单只有四个：`json`（默认）、`table`、`keyvalue`、`text`。写了白名单外的
+名字**不废掉这个插件**——渲染器是展示层的事，工具能执行比画得好看重要；
+降级成默认渲染器并记一条日志。
 
 渲染器名在**注册**时写进 `ToolDefinition.config`（`{"plugin": ..., "renderer": ...}`），
 运行时随工具结果一起发到前端（`tool.result` 事件的 `renderer` 字段）。
 存它不削弱 §3.3 的边界——它既不是路径也不是命令。
+
+**（b）插件自带前端**——清单里给 `ui.entry`（必须在 `ui/` 子树下）：
+
+```json
+{ "name": "weather_card", "ui": { "entry": "ui/dist/index.js" } }
+```
+
+前端按下面的链路加载它：
+
+```text
+GET /api/v1/tools/plugins/{name}/ui/ui/dist/index.js   （read:tools，带 token 的 fetch）
+  → 取回源码 → 以 blob 形式 import()
+  → 模块默认导出 setup(host)，在 setup 里 host.registerRenderer(name, Component)
+  → 工具结果的 renderer 命中这个名字时，用插件组件画；抛错由 error boundary 退回 JSON
+```
+
+`setup(host)` 拿到的 `host`：
+
+| 字段 | 说明 |
+|---|---|
+| `React` / `ReactDOM` / `jsx` / `jsxs` / `Fragment` | 宿主提供的 React，插件不要自带副本 |
+| `registerRenderer(name, component)` | 注册渲染器；名字按插件命名空间隔离，两个插件可以重名 |
+| `plugin` / `version` | 当前插件标识 |
+
+同样的对象也挂在全局：`window.__OAOS_REACT__`、`__OAOS_REACT_DOM__`、`__OAOS_JSX__`。
+
+**这个模型是「宿主内 ESM」，不是沙箱。** 插件 JS 与仪表盘同源同进程、共用 React 树，
+能读到页面里的一切。装插件本来就是平台超管把任意代码放到宿主上（§3.3），
+所以这里不假装隔离；能守的是三件事：
+
+- 资源只从 `ui/` 子树出，且只出白名单类型（`.js/.mjs/.css/.json/.map/.svg/图片/woff2`），
+  `main.py` 与清单不会被当成静态文件下载；
+- 模块必须是**单文件 ESM**：blob 没有基址，相对 `import` 会直接失败；
+  样式请内联，或在组件里用 `style`；
+- 渲染失败只影响那一个结果块（`PluginUiBoundary` 退回 JSON），不会白屏整段对话。
 
 ### 3.9 扩展点种类（`kind`）
 
@@ -225,7 +265,7 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 |---|---|---|---|
 | `tool` | 一个可调用工具（`command` + `input_schema`） | 租户工具表（注册后） | ✅ |
 | `skill` | `skills/<name>/SKILL.md` | 租户技能库（导入后） | ✅ |
-| `hook` | `entry` 指定的 Python 入口，在运行时事件上被调用 | —— | 📋 契约已定，执行未做 |
+| `hook` | `entry` 指定的 Python 入口，在工具调用前后被调用 | 租户级启用记录 | ✅（见 [plugin-hooks.md](plugin-hooks.md)） |
 
 **`skill` 为什么是「导入」而不是「安装」**：装插件是**宿主动作**（平台超管），
 技能是**租户内容**。平台超管把一个插件放到宿主上，不等于每个租户都愿意接受
@@ -299,6 +339,28 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 `input_schema` 或描述，已注册的那行不会自动更新——要更新得重新注册。
 这是刻意的：工具契约变更应该是一次显式动作。
 
+### 3.12 内置供给
+
+市场目录里随代码发布 10 个插件，覆盖三种 kind 与两种画法：
+
+| 插件 | kind | 画法 | 说明 |
+|---|---|---|---|
+| `json_query` | tool | keyvalue | 点路径取 JSON 值，配置项：缺失时返回 null |
+| `regex_extract` | tool | table | 正则抽取，配置项：最多返回条数 |
+| `base64_codec` | tool | text | Base64 编解码 |
+| `hash_text` | tool | keyvalue | SHA-256 / SHA-1 / MD5 |
+| `uuid_gen` | tool | table | 批量 UUID，配置项：是否保留连字符 |
+| `time_convert` | tool | keyvalue | 时间戳 / ISO 互转，配置项：默认时区偏移 |
+| `csv_to_json` | tool | table | CSV → 表格行，配置项：最多行数 |
+| `weather_card` | tool | **自带 ESM 界面** | 有界面的插件示例（`ui/dist/index.js`） |
+| `prompt_guard` | hook | —— | 执行前拦高危命令（`before_tool`） |
+| `writing_coach` | skill | —— | 可导入技能库的写作检查清单 |
+
+它们是**内容**而不是平台能力，但也不能没有：接口与加载器有没有做对，
+只有装上真插件才看得出来。回归检查见
+`backend/tests/integrations/test_builtin_plugins.py`（清单合法、脚本能跑、
+UI 是单文件 ESM、技能头能解析）。
+
 ## 4. 边界与已知限制
 
 **不做什么**
@@ -312,10 +374,10 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
   这是有意的：少一个状态来源，少一类"上次调用污染这次"的 bug；
 - **不做插件之间的依赖、编排、组合**；
 - **不做容器级隔离**（要隔离用 `executor`）；
-- **`kind=hook` 只有清单与校验，没有运行时**（见 §3.9）；
-- **插件自带前端只到「清单 + 下发」**：`ui.entry` 会校验、会存进
-  `ToolDefinition.config` 发给前端，但前端还没有加载器（iframe 或宿主内 ESM）。
-  在那之前渲染器仍然是 §3.8 的四个内置实现。
+- **插件自带前端不做沙箱**：同源 ESM、共用 React 树，能力等于页面内的脚本；
+  只出 `ui/` 子树的静态资源是最小代价的约束，不是隔离；
+- **钩子只覆盖工具调用**（`before_tool` / `after_tool`），没有模型调用前后的事件：
+  那需要能改消息与工具定义，协议还没定清楚，先不开口子。
 
 **已知限制**
 
@@ -337,13 +399,19 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 | 市场（浏览 / 安装 / 升级 / 卸载 / 上传） | `backend/app/services/integrations/plugin_market.py` |
 | 每 Agent 配置（校验 / 落库 / 合并默认值） | `backend/app/services/integrations/plugin_config.py` |
 | `kind=skill`：把 SKILL.md 导进技能库 | `backend/app/services/integrations/plugin_skills.py` |
+| `kind=hook`：事件循环与失败放行 | `backend/app/services/integrations/plugin_hooks.py` |
+| 插件前端静态资源 | `backend/app/api/v1/tools/plugin_ui.py` |
 | 执行分支 | `backend/app/services/tooling/tool_executor.py`（`execution_type == "plugin"`） |
+| 钩子调用点 | `backend/app/services/tooling/tool_gateway.py` |
 | 配置表 | `backend/app/models/entities.py`（`AgentToolConfig`）、`backend/alembic/versions/c4a71f9d3e28_add_agent_tool_configs.py` |
-| 接口 | `backend/app/api/v1/tools/plugins.py`、`backend/app/api/v1/tools/plugin_config.py`、`backend/app/api/v1/tools/plugin_market.py` |
+| 钩子启用表 | `backend/app/models/entities.py`（`PluginHookBinding`）、`backend/alembic/versions/e6b2c7d41f05_add_plugin_hook_bindings.py` |
+| 接口 | `backend/app/api/v1/tools/plugins.py`、`plugin_config.py`、`plugin_hooks.py`、`plugin_ui.py`、`plugin_market.py` |
 | 包上传（multipart，依赖缺失时降级 501） | `backend/app/api/v1/tools/plugin_market_upload.py` |
+| 内置供给（市场目录） | `backend/market/plugins/`（10 个：8 工具 + 1 钩子 + 1 技能） |
 | 示例插件 | `backend/plugins/word_count/` |
-| 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（工具面板的「插件」分区） |
+| 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（插件分区：版本 / 升级 / 配置） |
 | 前端渲染宿主 | `frontend/src/features/chat/messages/toolRenderers.tsx` |
+| 插件前端加载器 / 注册表 / 错误边界 | `frontend/src/features/chat/messages/pluginUi.ts`、`PluginUiBoundary.tsx` |
 
 ## 6. 测试
 
@@ -373,5 +441,17 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
   （`backend/tests/integrations/test_plugin_config.py`）；
 - 技能导入：导入后技能默认 `enabled=false`、来源是 `plugin:<name>`；
   同插件重复导入覆盖自己那份；撞上手工技能 → 409 且不覆盖
-  （`backend/tests/integrations/test_plugin_skills_import.py`）。
+  （`backend/tests/integrations/test_plugin_skills_import.py`）；
+- 插件前端资源：只出 `ui/` 子树、只出白名单类型、`..` 与符号链接越界 → 404，
+  `ui.entry` 指到 `ui/` 之外 → 清单直接不合法
+  （`backend/tests/integrations/test_plugin_ui.py`）；
+- 前端加载器：渲染器按插件命名空间隔离、同一入口只取一次源码、
+  没有 `setup` / `renderers` → 报错、组件抛错 → error boundary 退回 fallback
+  （`frontend/src/features/chat/messages/pluginUi.test.ts`）；
+- 钩子：清单事件校验、租户级启用、拒绝 / 改写参数 / 改写结果、
+  崩溃与非法输出放行、未订阅事件不触发、viewer 不能启用
+  （`backend/tests/integrations/test_plugin_hooks.py`）；
+- 内置供给：至少 8 个条目、三种 kind 齐全、工具插件能真跑一次、
+  UI 入口是单文件 ESM、技能头能解析
+  （`backend/tests/integrations/test_builtin_plugins.py`）。
 
