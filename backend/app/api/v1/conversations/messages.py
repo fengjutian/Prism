@@ -1,0 +1,218 @@
+"""会话消息：同步发送与 SSE 流式发送。
+
+两者的鉴权、配额、会话存在性都在**建立响应之前**校验——失败仍然是正常的
+HTTP 错误码；一旦开始推送，就只能用 `error` 事件告知客户端。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Response, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.contracts import MODEL_ERRORS, NOT_FOUND_ERRORS
+from app.api.deps import require_permission
+from app.api.helpers import get_or_404
+from app.api.sse import sse_event
+from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
+from app.core.security import WRITE_AGENTS, Principal
+from app.db.session import SessionLocal, get_db
+from app.models.entities import Agent, Conversation, RunEvent, ToolApproval
+from app.schemas.dto import (
+    ApprovalPending,
+    MessageCreate,
+    SendMessageResponse,
+)
+from app.services import abac
+from app.services.agent_runtime import AgentRuntime
+from app.services.approvals import ApprovalRequired, pending_info
+from app.services.chat_attachments import prepare_message_content
+from app.services.model_providers.model_connection import require_vision_model
+from app.services.rate_limit import enforce_run_quota
+from app.services.run_stream import get_run_hub
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+@router.post(
+    "/conversations/{conversation_id}/messages",
+    response_model=SendMessageResponse | ApprovalPending,
+    responses={
+        **MODEL_ERRORS,
+        202: {"model": ApprovalPending, "description": "等待人工审批"},
+    },
+)
+async def send_message(
+    conversation_id: str,
+    payload: MessageCreate,
+    response: Response,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
+    enforce_run_quota(db, principal.key_id)
+    prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
+    if prepared.image_urls:
+        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
+
+    run_id = f"run_{uuid4().hex}"
+    token = run_id_var.set(run_id)
+    try:
+        user_message, assistant_message = await AgentRuntime().respond(
+            db, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
+        )
+    except ApprovalRequired as exc:
+        # 不是失败：用户消息、待审批记录与检查点都已落库，返回 202 让客户端去审批
+        db.commit()
+        response.status_code = status.HTTP_202_ACCEPTED
+        approval = db.get(ToolApproval, exc.approval_id)
+        if approval is not None:
+            return ApprovalPending(
+                run_id=exc.run_id,
+                approval_id=exc.approval_id,
+                tool=exc.tool_name,
+                **pending_info(approval),
+            )
+        return ApprovalPending(
+            run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name
+        )
+    except AppError:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        logger.exception("agent run failed")
+        raise AppError(ErrorCode.INTERNAL_ERROR, "Agent 执行失败", status_code=500) from exc
+    finally:
+        run_id_var.reset(token)
+
+    return SendMessageResponse(
+        run_id=run_id,
+        user_message=user_message,
+        assistant_message=assistant_message,
+    )
+
+
+@router.post(
+    "/conversations/{conversation_id}/messages/stream",
+    responses={
+        **MODEL_ERRORS,
+        200: {
+            "description": "SSE 事件流：run.started / delta / tool.call / tool.result / completed / error",
+            "content": {"text/event-stream": {}},
+        },
+    },
+)
+async def stream_message(
+    conversation_id: str,
+    payload: MessageCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """以 SSE 流式返回本次运行。
+
+    鉴权、配额、会话存在性在**建立流之前**校验，这样失败仍然是正常的 HTTP 错误码；
+    一旦开始推送，就只能用 `error` 事件告知客户端。
+
+    运行本身跑在独立任务里：客户端断开只退订，运行会继续跑完并落库，
+    之后可以用 `/runs/{id}/events/stream` 回放结果。
+    """
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    enforce_run_quota(db, principal.key_id)
+    prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
+    if prepared.image_urls:
+        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
+
+    run_id = f"run_{uuid4().hex}"
+    request_id = request_id_var.get()
+    hub = get_run_hub()
+    channel = hub.create(run_id)
+
+    async def run_and_publish() -> None:
+        run_token = run_id_var.set(run_id)
+        principal_token = principal_key_id_var.set(principal.key_id)
+        session = SessionLocal()
+        try:
+            conversation = session.get(Conversation, conversation_id)
+            if conversation is None:
+                channel.publish(
+                    {"type": "error", "code": ErrorCode.NOT_FOUND, "message": "Conversation not found"}
+                )
+                return
+
+            async for event in AgentRuntime().respond_stream(
+                session, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
+            ):
+                if event.get("type") == "completed":
+                    _persist_completed_event(session, run_id, event)
+                channel.publish(event)
+                # 增量文本不落库；其余事件逐条提交，重连方才能看到进展
+                if event.get("type") != "delta":
+                    session.commit()
+        except AppError as exc:
+            # 业务错误（如 guardrail_blocked）保留稳定错误码；不要把 400 说成 500。
+            session.rollback()
+            channel.publish({"type": "error", "code": exc.code, "message": exc.message})
+        except Exception:
+            logger.exception("stream run failed", extra={"fields": {"run_id": run_id}})
+            session.rollback()
+            channel.publish(
+                {"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"}
+            )
+        finally:
+            session.close()
+            channel.close()
+            hub.discard(run_id)
+            principal_key_id_var.reset(principal_token)
+            run_id_var.reset(run_token)
+
+    # 必须先订阅再启动任务：Mock provider 可能在 StreamingResponse 开始迭代前
+    # 就跑完，届时事件会被发进「还不存在的订阅者」而丢失。队列本身是缓冲。
+    queue = channel.subscribe()
+    channel.task = asyncio.create_task(run_and_publish())
+
+    async def event_stream():
+        try:
+            while True:
+                event = await queue.get()
+                if event is None:
+                    break
+                yield sse_event(event)
+        finally:
+            # 客户端断开只会退订，不会取消运行任务
+            channel.unsubscribe(queue)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            # 关掉 nginx 等反向代理的响应缓冲，否则会攒够一批才吐给客户端。
+            "X-Accel-Buffering": "no",
+            "X-Request-ID": request_id,
+        },
+    )
+
+
+def _persist_completed_event(session: Session, run_id: str, event: dict) -> None:
+    """把「完成」事件落库，重连方靠它拿到最终消息。"""
+    # 必须先 flush：session 是 autoflush=False 的，否则 max(seq) 看不到
+    # 本次运行刚追加、还没写盘的事件，新事件会复用同一个 seq。
+    session.flush()
+    next_seq = (
+        session.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0
+    ) + 1
+    session.add(RunEvent(run_id=run_id, seq=next_seq, type="completed", payload=event))

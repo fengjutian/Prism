@@ -1,0 +1,133 @@
+"""会话本体：读 / 改 / 删 / 消息历史。
+
+授权跟着 **Agent** 走，不跟着会话走：会话是 Agent 的下级资源，
+`abac.enforce` 判的是 Agent 的可见性与可写性。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.contracts import NOT_FOUND_ERRORS
+from app.api.deps import principal_actor, require_permission
+from app.api.helpers import get_or_404
+from app.api.pagination import PageParams
+from app.core.security import READ, WRITE_AGENTS, Principal
+from app.db.session import get_db
+from app.models.entities import Agent, Conversation, Message
+from app.schemas.dto import (
+    ConversationRead,
+    ConversationUpdate,
+    ErrorEnvelope,
+    MessageRead,
+    Page,
+)
+from app.services import abac
+from app.services.audit import AuditService
+from app.services.conversation_modes import normalize_mode
+from app.services.conversation_settings import (
+    normalize_conversation_model,
+    normalize_knowledge_base_ids,
+)
+
+router = APIRouter()
+
+
+@router.get("/conversations/{conversation_id}", response_model=ConversationRead, responses=NOT_FOUND_ERRORS)
+def get_conversation(
+    conversation_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, item.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    return item
+
+
+@router.patch(
+    "/conversations/{conversation_id}",
+    response_model=ConversationRead,
+    responses={**NOT_FOUND_ERRORS, 422: {"model": ErrorEnvelope}},
+)
+def update_conversation(
+    conversation_id: str,
+    payload: ConversationUpdate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, item.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    if payload.title is not None:
+        item.title = payload.title
+    if payload.mode is not None:
+        item.mode = normalize_mode(payload.mode)
+    if payload.model is not None:
+        item.model = normalize_conversation_model(payload.model)
+    if payload.knowledge_base_ids is not None:
+        item.knowledge_base_ids = normalize_knowledge_base_ids(db, payload.knowledge_base_ids)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=NOT_FOUND_ERRORS,
+)
+def delete_conversation(
+    conversation_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, item.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    AuditService(db).record(
+        action="conversation.delete",
+        actor=principal_actor(principal),
+        resource=f"conversation:{conversation_id}",
+        decision="allow",
+        reason="删除会话",
+        detail={"title": item.title, "agent_id": item.agent_id},
+    )
+    db.delete(item)
+    db.commit()
+
+
+@router.get(
+    "/conversations/{conversation_id}/messages",
+    response_model=Page[MessageRead],
+    responses=NOT_FOUND_ERRORS,
+)
+def list_messages(
+    conversation_id: str,
+    page: PageParams = Depends(),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is not None:
+        abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    total = (
+        db.scalar(
+            select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id)
+        )
+        or 0
+    )
+    items = db.scalars(
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.asc(), Message.id)
+        .limit(page.limit)
+        .offset(page.offset)
+    ).all()
+    return Page[MessageRead](items=items, total=total, limit=page.limit, offset=page.offset)

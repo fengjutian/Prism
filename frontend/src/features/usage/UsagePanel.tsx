@@ -72,21 +72,21 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
 
   const columns:TableColumnsType<UsageBreakdown>=[
     {title:t("名称"),dataIndex:"label",key:"label",
-      render:(value:string,item)=><span>{value}
-        {dimension==="agent"&&<Typography.Text type="secondary"> · {item.key.slice(0,8)}</Typography.Text>}
+      render:(value:string,item)=><span className="usage-breakdown-name"><strong>{value}</strong>
+        {dimension==="agent"&&<Typography.Text type="secondary">{item.key.slice(0,8)}</Typography.Text>}
       </span>},
-    {title:t("运行"),dataIndex:"runs",key:"runs",width:80},
-    {title:t("工具调用"),dataIndex:"tool_calls",key:"tool_calls",width:100},
-    {title:t("金额"),dataIndex:"cost_micros",key:"cost_micros",width:120,
+    {title:t("运行"),dataIndex:"runs",key:"runs",width:100,align:"right"},
+    {title:t("工具调用"),dataIndex:"tool_calls",key:"tool_calls",width:120,align:"right"},
+    {title:t("金额"),dataIndex:"cost_micros",key:"cost_micros",width:150,align:"right",
       render:(value:number,item:UsageBreakdown)=>
         value>0
           ? <span>{money(value,item.currency)}</span>
           : <Typography.Text type="secondary">{t("未定价")}</Typography.Text>},
-    {title:t("错误"),dataIndex:"errors",key:"errors",width:80,
+    {title:t("错误"),dataIndex:"errors",key:"errors",width:100,align:"right",
       render:(value:number)=>value
         ? <Typography.Text type="danger">{value}</Typography.Text>
         : <Typography.Text type="secondary">0</Typography.Text>},
-    {title:t("平均耗时"),dataIndex:"avg_duration_ms",key:"avg_duration_ms",width:100,
+    {title:t("平均耗时"),dataIndex:"avg_duration_ms",key:"avg_duration_ms",width:120,align:"right",
       render:(value:number)=><Typography.Text type="secondary">{(value/1000).toFixed(1)}s</Typography.Text>},
   ];
 
@@ -194,9 +194,10 @@ export function UsagePanel({onError}:{onError:(err:unknown)=>void}) {
             ]}/>
         </Card>},
 
-        {key:"usage-breakdown",label:t("分解"),children:<Card size="small" title={t(dimensionLabel)}>
+        {key:"usage-breakdown",label:t("分解"),children:<Card size="small" className="usage-breakdown">
+          <h3 className="usage-breakdown-heading">{t(dimensionLabel)}</h3>
           <Table<UsageBreakdown> rowKey="key" size="small" columns={columns}
-            dataSource={breakdown} loading={loading} pagination={false} scroll={{x:560}}
+            dataSource={breakdown} loading={loading} pagination={false} scroll={{x:820}}
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("窗口内没有可分解的记录。")}/>}}/>
         </Card>},
       ]}/> : <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}

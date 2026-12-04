@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import importlib.util
 import logging
 from contextlib import asynccontextmanager
 
@@ -8,67 +7,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
-from app.api.abac_routes import router as abac_router
-from app.api.admin_routes import router as admin_router
-from app.api.agent_release_routes import router as agent_release_router
-from app.api.agent_template_routes import router as agent_template_router
-from app.api.agent_version_routes import router as agent_version_router
-from app.api.approval_flow_routes import router as approval_flow_router
-from app.api.approval_routes import router as approval_router
-from app.api.auth_routes import router as auth_router
-from app.api.avatar_routes import router as avatar_router
-from app.api.avatar_upload import router as avatar_upload_router
-from app.api.avatar_upload import unavailable_router as avatar_upload_unavailable
-from app.api.backup_routes import router as backup_router
-from app.api.channel_admin_routes import router as channel_admin_router
-from app.api.channel_routes import router as channel_router
-from app.api.channel_webhook_routes import router as channel_webhook_router
-from app.api.conversation_version_routes import router as conversation_version_router
-from app.api.cron_routes import router as cron_router
 from app.api.error_handlers import register_exception_handlers
-from app.api.gateway_routes import router as gateway_router
-from app.api.git_routes import router as git_router
-from app.api.governance_routes import router as governance_router
-from app.api.terminal_routes import router as terminal_router
-from app.api.expert_market_routes import router as expert_market_router
-from app.api.impersonation_routes import router as impersonation_router
-from app.api.invitation_routes import router as invitation_router
-from app.api.knowledge_routes import router as knowledge_router
-from app.api.knowledge_upload import router as knowledge_upload_router
-from app.api.knowledge_upload import unavailable_router as knowledge_upload_unavailable
-from app.api.mcp_market_upload import router as mcp_market_upload_router
-from app.api.mcp_market_upload import unavailable_router as mcp_market_upload_unavailable
-from app.api.mcp_routes import router as mcp_router
-from app.api.memory_routes import router as memory_router
 from app.api.middleware import RequestContextMiddleware
-from app.api.model_routes import router as model_router
-from app.api.model_download_routes import router as model_download_router
-from app.api.oauth_routes import router as oauth_router
-from app.api.persona_routes import router as persona_router
-from app.api.plugin_market_routes import router as plugin_market_router
-from app.api.plugin_market_upload import router as plugin_market_upload_router
-from app.api.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
-from app.api.preference_routes import router as preference_router
-from app.api.profile_routes import router as profile_router
-from app.api.routes import router
-from app.api.run_routes import router as run_router
-from app.api.runtime_settings_routes import router as runtime_settings_router
-from app.api.search_routes import router as search_router
-from app.api.secret_routes import router as secret_router
-from app.api.setup_routes import router as setup_router
-from app.api.skill_package_routes import router as skill_package_router
-from app.api.skill_package_upload import router as skill_package_upload_router
-from app.api.skill_package_upload import unavailable_router as skill_package_upload_unavailable
-from app.api.skill_routes import router as skill_router
-from app.api.slash_routes import router as slash_router
-from app.api.team_routes import router as team_router
-from app.api.tenant_routes import router as tenant_router
-from app.api.tool_routes import router as tool_router
-from app.api.tool_catalog_routes import router as tool_catalog_router
-from app.api.usage_routes import router as usage_router
-from app.api.version_routes import router as version_router
-from app.api.workflow_routes import router as workflow_router
-from app.api.ws_routes import router as ws_router
+from app.api.router import register_routers
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.telemetry import init_telemetry, shutdown_telemetry
@@ -294,111 +235,11 @@ class CorsFastAPI(FastAPI):
 app = CorsFastAPI(title=settings.app_name, version=API_VERSION, lifespan=lifespan)
 app.add_middleware(RequestContextMiddleware)
 register_exception_handlers(app)
-app.include_router(router)
-# 插件市场必须排在 tool_router **前面**：FastAPI 按注册顺序匹配路由，
-# 否则 /tools/plugins/market 会被 /tools/{tool_id} 抢先接走。
-app.include_router(plugin_market_router)
-# MCP 服务器管理同样排在 tool_router 前面：更具体的路径要先注册，
-# 否则 /mcp/servers/{name}/install 这类路径会被 tool_router 的
-# /mcp/servers/{server_name}/sync 抢先接走。
-app.include_router(mcp_router)
-app.include_router(tool_router)
-app.include_router(tool_catalog_router)
-app.include_router(auth_router)
-# 首启向导：这两个端点**免认证**（首启时系统里还没有凭据），
-# 鉴权由端点自己严格条件化（见 api/setup_routes.py 的模块说明）。
-app.include_router(setup_router)
-app.include_router(run_router)
-app.include_router(skill_router)
-app.include_router(skill_package_router)
-app.include_router(agent_version_router)
-app.include_router(agent_release_router)
-app.include_router(agent_template_router)
-app.include_router(secret_router)
-app.include_router(team_router)
-app.include_router(workflow_router)
-app.include_router(governance_router)
-app.include_router(slash_router)
-app.include_router(invitation_router)
-app.include_router(impersonation_router)
-app.include_router(expert_market_router)
-app.include_router(terminal_router)
-app.include_router(tenant_router)
-app.include_router(persona_router)
-app.include_router(oauth_router)
-app.include_router(preference_router)
-app.include_router(admin_router)
-app.include_router(abac_router)
-app.include_router(conversation_version_router)
-app.include_router(cron_router)
-app.include_router(approval_router)
-app.include_router(approval_flow_router)
-app.include_router(memory_router)
-app.include_router(knowledge_router)
-app.include_router(runtime_settings_router)
-# 上传依赖 python-multipart：缺失时只降级这一个端点，而不是让整个应用起不来
-if importlib.util.find_spec("multipart") is not None:
-    app.include_router(knowledge_upload_router)
-else:
-    logger.warning(
-        "python-multipart 未安装：文件上传端点降级为 501（pip install -r requirements.txt 修复）",
-        extra={"fields": {"feature": "knowledge_upload"}},
-    )
-    app.include_router(knowledge_upload_unavailable)
-# 技能包上传同样依赖 python-multipart
-if importlib.util.find_spec("multipart") is not None:
-    app.include_router(skill_package_upload_router)
-else:
-    logger.warning(
-        "python-multipart 未安装：技能包上传端点降级为 501（pip install -r requirements.txt 修复）",
-        extra={"fields": {"feature": "skill_package_upload"}},
-    )
-    app.include_router(skill_package_upload_unavailable)
-# 插件包上传同样依赖 python-multipart
-if importlib.util.find_spec("multipart") is not None:
-    app.include_router(plugin_market_upload_router)
-else:
-    logger.warning(
-        "python-multipart 未安装：插件包上传端点降级为 501（pip install -r requirements.txt 修复）",
-        extra={"fields": {"feature": "plugin_market_upload"}},
-    )
-    app.include_router(plugin_market_upload_unavailable)
-# MCP 服务器包上传同样依赖 python-multipart
-if importlib.util.find_spec("multipart") is not None:
-    app.include_router(mcp_market_upload_router)
-else:
-    logger.warning(
-        "python-multipart 未安装：MCP 服务器包上传端点降级为 501（pip install -r requirements.txt 修复）",
-        extra={"fields": {"feature": "mcp_market_upload"}},
-    )
-    app.include_router(mcp_market_upload_unavailable)
-app.include_router(avatar_router)
-app.include_router(profile_router)
-# 头像上传依赖 python-multipart：缺失时只降级这个端点
-if importlib.util.find_spec("multipart") is not None:
-    app.include_router(avatar_upload_router)
-else:
-    logger.warning(
-        "python-multipart 未安装：头像上传端点降级为 501（pip install -r requirements.txt 修复）",
-        extra={"fields": {"feature": "avatar_upload"}},
-    )
-    app.include_router(avatar_upload_unavailable)
-app.include_router(usage_router)
-app.include_router(gateway_router)
-app.include_router(git_router)
-app.include_router(search_router)
-app.include_router(model_router)
-app.include_router(model_download_router)
-app.include_router(backup_router)
-# WebSocket 网关：关闭时（WS_ENABLED=false）端点会直接 close(1008)，
-# 不影响 HTTP 路由。WS 路由不进 OpenAPI。
-app.include_router(ws_router)
-app.include_router(channel_admin_router)
-app.include_router(channel_webhook_router)
-app.include_router(channel_router)
-app.include_router(version_router)
+# 路由装配在 `app/api/router.py`：那里同时记录了「谁必须先于谁注册」的原因。
+register_routers(app)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "version": API_VERSION}
+

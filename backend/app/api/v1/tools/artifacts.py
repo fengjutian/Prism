@@ -1,0 +1,223 @@
+"""工具调用记录与产物：索引查询、下载、在线预览。
+
+产物文件不在库里，只在 `ARTIFACT_DIR` 下有落地文件。所有返回都走
+`application/octet-stream` + attachment，避免把用户可控内容当 HTML 在同一
+origin 下渲染。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.contracts import NOT_FOUND_ERRORS
+from app.api.deps import require_permission
+from app.api.helpers import count_rows, get_or_404
+from app.api.pagination import PageParams
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, Principal
+from app.db.session import get_db
+from app.models.entities import Run, ToolArtifact, ToolInvocation
+from app.schemas.dto import (
+    ArtifactPreviewRead,
+    ErrorEnvelope,
+    Page,
+    ToolArtifactRead,
+    ToolInvocationRead,
+)
+from app.services import doc_edit
+from app.services.artifacts import stored_path
+
+router = APIRouter()
+
+
+@router.get("/tool-invocations", response_model=Page[ToolInvocationRead])
+def list_tool_invocations(
+    run_id: str | None = Query(default=None),
+    tool_name: str | None = Query(default=None),
+    page: PageParams = Depends(),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    conditions = []
+    if run_id:
+        conditions.append(ToolInvocation.run_id == run_id)
+    if tool_name:
+        conditions.append(ToolInvocation.tool_name == tool_name)
+
+    total = count_rows(db, ToolInvocation, *conditions)
+    statement = select(ToolInvocation)
+    if conditions:
+        statement = statement.where(*conditions)
+    items = db.scalars(
+        statement.order_by(ToolInvocation.started_at.desc(), ToolInvocation.id)
+        .limit(page.limit)
+        .offset(page.offset)
+    ).all()
+    return Page[ToolInvocationRead](items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+@router.get(
+    "/tool-invocations/{invocation_id}/artifacts",
+    response_model=Page[ToolArtifactRead],
+    responses=NOT_FOUND_ERRORS,
+)
+def list_tool_artifacts(
+    invocation_id: str,
+    page: PageParams = Depends(),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """列出一次调用的产物索引（不返回文件内容）。"""
+    get_or_404(db, ToolInvocation, invocation_id, "ToolInvocation")
+
+    conditions = [ToolArtifact.invocation_id == invocation_id]
+    total = count_rows(db, ToolArtifact, *conditions)
+    items = db.scalars(
+        select(ToolArtifact)
+        .where(*conditions)
+        .order_by(ToolArtifact.path)
+        .limit(page.limit)
+        .offset(page.offset)
+    ).all()
+    return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+@router.get(
+    "/artifacts",
+    response_model=Page[ToolArtifactRead],
+    responses=NOT_FOUND_ERRORS,
+)
+def list_artifacts(
+    run_id: str | None = Query(default=None),
+    conversation_id: str | None = Query(default=None),
+    tool_name: str | None = Query(default=None),
+    page: PageParams = Depends(),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """列出本租户的产物索引（不返回文件内容）。
+
+    租户隔离由 ORM 强制过滤（`ToolArtifact` 是 `TenantScoped`），
+    所以这个接口天然看不到别人的产物。
+    """
+    conditions = []
+    if run_id:
+        conditions.append(ToolArtifact.run_id == run_id)
+    if conversation_id:
+        conditions.append(ToolArtifact.run_id.in_(
+            select(Run.id).where(
+                Run.conversation_id == conversation_id,
+                Run.tenant_id == ToolArtifact.tenant_id,
+            )
+        ))
+    if tool_name:
+        conditions.append(ToolArtifact.tool_name == tool_name)
+    total = count_rows(db, ToolArtifact, *conditions)
+    items = db.scalars(
+        select(ToolArtifact)
+        .where(*conditions)
+        .order_by(ToolArtifact.created_at.desc(), ToolArtifact.id)
+        .limit(page.limit)
+        .offset(page.offset)
+    ).all()
+    return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+@router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=NOT_FOUND_ERRORS)
+def get_artifact(
+    artifact_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+
+
+@router.get(
+    "/artifacts/{artifact_id}/download",
+    response_class=FileResponse,
+    responses={404: {"model": ErrorEnvelope, "description": "产物不存在"}},
+)
+def download_artifact(
+    artifact_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """下载产物文件。
+
+    始终以 `application/octet-stream` + attachment 返回，避免把用户可控内容
+    当 HTML 在同一 origin 下渲染。
+    """
+    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    path = stored_path(artifact)
+    if path is None:
+        raise AppError(
+            ErrorCode.ARTIFACT_NOT_FOUND,
+            "产物文件不存在或已被清理",
+            status_code=404,
+        )
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        filename=Path(artifact.path).name,
+    )
+
+
+@router.get(
+    "/artifacts/{artifact_id}/preview",
+    response_model=ArtifactPreviewRead,
+    responses={404: {"model": ErrorEnvelope, "description": "产物不存在"}},
+)
+def preview_artifact(
+    artifact_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """把产物转成 Markdown，给界面做在线预览。
+
+    当前只支持 Word（.docx）。服务端没装 python-docx 时返回 422 而不是 500——
+    「装个依赖就好了」不该以崩溃的形式出现。
+    """
+    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    path = stored_path(artifact)
+    if path is None:
+        raise AppError(
+            ErrorCode.ARTIFACT_NOT_FOUND,
+            "产物文件不存在或已被清理",
+            status_code=404,
+        )
+    filename = Path(artifact.path).name
+    if not doc_edit.is_previewable(filename):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"暂不支持预览 {filename}（目前支持 Word 文档 .docx）",
+            status_code=422,
+        )
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise AppError(
+            ErrorCode.ARTIFACT_NOT_FOUND, "产物文件读不出来", status_code=404
+        ) from exc
+    try:
+        markdown = doc_edit.preview_markdown(data, filename)
+    except doc_edit.DocConversionError as exc:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, f"文档转换失败：{exc}", status_code=422
+        ) from exc
+    if markdown is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "服务端缺少 python-docx，无法预览 Word 文档",
+            status_code=422,
+        )
+    return ArtifactPreviewRead(
+        artifact_id=artifact.id,
+        filename=filename,
+        format=Path(filename).suffix.lstrip(".").lower(),
+        markdown=markdown,
+    )

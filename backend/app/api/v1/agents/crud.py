@@ -1,0 +1,221 @@
+"""Agent 资源本体：增删改查。
+
+校验、授权、审计各归各的位置：`assert_*_exist` 是服务层的「引用完整性」校验，
+`abac.enforce` 是资源级授权，审计只记**改了哪些字段**（不记值）。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.contracts import NOT_FOUND_ERRORS
+from app.api.deps import principal_actor, require_permission
+from app.api.helpers import get_or_404
+from app.api.pagination import PageParams
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
+from app.db.session import get_db
+from app.models.entities import Agent
+from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page
+from app.services import abac, agent_versions
+from app.services.audit import AuditService
+from app.services.default_agent import ensure_default_agent
+from app.services.model_providers.local_catalog import effective_default_model
+from app.services.persona.loader import validate_persona_code
+from app.services.secrets import assert_secrets_exist
+from app.services.skills import assert_skills_exist
+from app.services.tooling.local_directory import local_directory_grant_key
+from app.services.tooling.tool_catalog import assert_tools_exist
+
+router = APIRouter()
+
+
+@router.post("/agents", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
+def create_agent(
+    payload: AgentCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    assert_skills_exist(db, payload.skill_names)
+    assert_secrets_exist(db, payload.secret_names)
+    data = payload.model_dump()
+    data["model"] = data["model"] or effective_default_model()
+    # 资源级授权的归属人：登录人优先，没有登录人时用凭据。
+    data["owner_id"] = abac.owner_of(principal)
+    item = Agent(**data)
+    db.add(item)
+    db.flush()
+    # 建完就存 v1：版本列表要是一条完整的状态序列，第一版就是初始状态。
+    agent_versions.create_version(
+        db,
+        item,
+        source=agent_versions.SOURCE_AUTO,
+        actor=principal_actor(principal),
+    )
+    AuditService(db).record(
+        action="agent.create",
+        actor=principal_actor(principal),
+        resource=f"agent:{item.id}",
+        decision="allow",
+        reason="创建 Agent",
+        detail={"name": item.name, "model": item.model},
+    )
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/agents", response_model=Page[AgentRead])
+def list_agents(
+    page: PageParams = Depends(),
+    ensure_default: bool = Query(
+        False,
+        description="该租户还没有任何 Agent 时，按需建一个默认 Agent",
+    ),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    # 空租户按需建一个默认 Agent——空列表对新用户是死路。
+    #
+    # **必须显式传参才建**，不能无条件建：
+    # ① GET 不该隐式创建资源（列表接口的语义是「列出有什么」）；
+    # ② 「这个租户一个 Agent 都没有」是租户隔离测试要断言的事实，
+    #    无条件建会把空租户变成非空，破坏隔离语义。
+    # 建不出来也不报错（见 ensure_default_agent）：进工作区不该被默认 Agent 卡住。
+    if ensure_default:
+        ensure_default_agent(db)
+    total = db.scalar(select(func.count()).select_from(Agent)) or 0
+    items = db.scalars(
+        # 用 id 兜底排序，保证分页边界稳定（created_at 可能相同）。
+        select(Agent).order_by(Agent.created_at.desc(), Agent.id).limit(page.limit).offset(page.offset)
+    ).all()
+    if abac.has_rules(db, resource_type="agent"):
+        # 规则可以匹配任意资源属性，只能在应用层逐行判定。
+        # 代价是「先取全量再分页」；Agent 数量在这个量级下可接受。
+        all_items = db.scalars(
+            select(Agent).order_by(Agent.created_at.desc(), Agent.id)
+        ).all()
+        allowed = abac.visible(
+            db, _principal, action="read", resource_type="agent", items=all_items
+        )
+        total = len(allowed)
+        items = allowed[page.offset : page.offset + page.limit]
+    return Page[AgentRead](items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+@router.get("/agents/{agent_id}", response_model=AgentRead, responses=NOT_FOUND_ERRORS)
+def get_agent(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(
+        db, principal, action="read", resource_type="agent", resource=item
+    )
+    return item
+
+
+@router.patch("/agents/{agent_id}", response_model=AgentRead, responses=NOT_FOUND_ERRORS)
+def update_agent(
+    agent_id: str,
+    payload: AgentUpdate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
+    access_changed = (
+        payload.local_directory_access is not None
+        and payload.local_directory_access != item.local_directory_access
+    )
+    if access_changed and not principal.can(WRITE_POLICY):
+        raise AppError(ErrorCode.POLICY_DENIED, "修改本地目录权限需要 write:policy 权限", status_code=403)
+    if access_changed:
+        grant_key = None if payload.local_directory_access == "deny" else local_directory_grant_key()
+        if payload.local_directory_access != "deny" and grant_key is None:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "请先在桌面偏好设置中选择可用的本地目录", status_code=422)
+        item.local_directory_grant_key = grant_key
+    if "skill_names" in payload.model_fields_set:
+        assert_skills_exist(db, payload.skill_names)
+    if "secret_names" in payload.model_fields_set:
+        assert_secrets_exist(db, payload.secret_names)
+    if "tool_names" in payload.model_fields_set:
+        assert_tools_exist(db, payload.tool_names)
+    # 人设代号：写了就必须是**存在**的人设（否则 422），显式 null 表示清掉人设。
+    # 校验在写入前做——不存在的代号不该先进库再报错。
+    if "persona_code" in payload.model_fields_set and payload.persona_code is not None:
+        payload.persona_code = validate_persona_code(payload.persona_code)
+    before = agent_versions.snapshot_of(item)
+    before_persona = item.persona_code
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(item, key, value)
+    if item.local_directory_access in {"read", "edit"}:
+        item.directory_guard_enabled = True
+    db.flush()
+    # 保存**之后**存一版：这样最后一版就是当前状态，回滚目标就是"第 N 版"。
+    # 真的没改就不存——否则一次误触的重复保存会在历史里留下一条噪声版本。
+    after = agent_versions.snapshot_of(item)
+    changed = agent_versions.changed_fields(before, after)
+    audit_changed = [*changed, "local_directory_access"] if access_changed else changed
+    if changed:
+        agent_versions.create_version(
+            db,
+            item,
+            source=agent_versions.SOURCE_AUTO,
+            actor=principal_actor(principal),
+        )
+    AuditService(db).record(
+        action="agent.update",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision="allow",
+        reason="修改 Agent 配置",
+        # 只记改了哪些字段，不记值：审计里不该躺着完整的 prompt 正文
+        detail={"changed_fields": audit_changed},
+    )
+    # 切换人设会**改变 Agent 的行为**，单独留一条审计：
+    # 只记代号（那是公开的分类名），不记人设正文。
+    if item.persona_code != before_persona:
+        AuditService(db).record(
+            action="agent.persona.changed",
+            actor=principal_actor(principal),
+            resource=f"agent:{agent_id}",
+            decision="allow",
+            reason="切换 Agent 人设",
+            detail={
+                "from": before_persona or "",
+                "to": item.persona_code or "",
+                # 人设只影响**之后**的消息，历史里的旧人设产物不动。
+                "scope": "future-messages-only",
+            },
+        )
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete(
+    "/agents/{agent_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=NOT_FOUND_ERRORS,
+)
+def delete_agent(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
+    AuditService(db).record(
+        action="agent.delete",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision="allow",
+        reason="删除 Agent",
+        detail={"name": item.name},
+    )
+    db.delete(item)
+    db.commit()

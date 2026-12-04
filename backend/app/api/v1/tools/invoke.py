@@ -1,0 +1,131 @@
+"""Agent 视角的可用工具与受控调用。
+
+两个端点都按 **Agent** 授权：`list` 走 `read` 权限，`invoke` 走 `invoke:tools`。
+真正执行在 `ToolGateway` 里（策略裁决 → 审批 → 执行 → 审计），这里只负责把
+HTTP 请求翻译成一次调用，并把产物索引一起返回。
+"""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.contracts import CONFLICT_ERRORS, INVOKE_ERRORS
+from app.api.deps import require_permission
+from app.api.helpers import count_rows, get_or_404
+from app.api.pagination import PageParams
+from app.core.request_context import run_id_var
+from app.core.security import INVOKE_TOOLS, READ, Principal
+from app.db.session import get_db
+from app.models.entities import Agent, Conversation, ToolArtifact, ToolDefinition
+from app.schemas.dto import (
+    AgentToolRead,
+    Page,
+    ToolArtifactRead,
+    ToolInvokeRequest,
+    ToolInvokeResponse,
+)
+from app.services.policy import PolicyEngine
+from app.services.tooling.tool_gateway import ToolGateway
+
+router = APIRouter()
+
+
+@router.get(
+    "/agents/{agent_id}/tools",
+    response_model=Page[AgentToolRead],
+    responses=CONFLICT_ERRORS,
+)
+def list_agent_tools(
+    agent_id: str,
+    page: PageParams = Depends(),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    get_or_404(db, Agent, agent_id, "Agent")
+
+    total = count_rows(db, ToolDefinition)
+    tools = db.scalars(
+        select(ToolDefinition).order_by(ToolDefinition.name).limit(page.limit).offset(page.offset)
+    ).all()
+
+    engine = PolicyEngine(db)
+    items = []
+    for tool in tools:
+        if not tool.enabled:
+            items.append(
+                AgentToolRead(
+                    name=tool.name,
+                    description=tool.description,
+                    execution_type=tool.execution_type,
+                    enabled=False,
+                    allowed=False,
+                    reason="工具已停用",
+                )
+            )
+            continue
+        decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
+        items.append(
+            AgentToolRead(
+                name=tool.name,
+                description=tool.description,
+                execution_type=tool.execution_type,
+                enabled=True,
+                allowed=decision.allowed,
+                reason=decision.reason,
+            )
+        )
+    return Page[AgentToolRead](items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+@router.post(
+    "/agents/{agent_id}/tools/{tool_name}/invoke",
+    response_model=ToolInvokeResponse,
+    responses=INVOKE_ERRORS,
+)
+async def invoke_agent_tool(
+    agent_id: str,
+    tool_name: str,
+    payload: ToolInvokeRequest,
+    _principal: Principal = Depends(require_permission(INVOKE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    get_or_404(db, Agent, agent_id, "Agent")
+    if payload.conversation_id is not None:
+        get_or_404(db, Conversation, payload.conversation_id, "Conversation")
+
+    run_id = f"run_{uuid4().hex}"
+    token = run_id_var.set(run_id)
+    try:
+        outcome = await ToolGateway(db).invoke(
+            run_id=run_id,
+            tool_name=tool_name,
+            arguments=payload.arguments,
+            agent_id=agent_id,
+            conversation_id=payload.conversation_id,
+        )
+    finally:
+        run_id_var.reset(token)
+
+    stored_artifacts = db.scalars(
+        select(ToolArtifact)
+        .where(ToolArtifact.invocation_id == outcome.invocation_id)
+        .order_by(ToolArtifact.path)
+    ).all()
+
+    return ToolInvokeResponse(
+        run_id=run_id,
+        invocation_id=outcome.invocation_id,
+        tool_name=outcome.tool_name,
+        status=outcome.status,
+        allowed=outcome.allowed,
+        reason=outcome.reason,
+        result=outcome.result,
+        error_code=outcome.error_code,
+        error_message=outcome.error_message,
+        approval_id=outcome.approval_id,
+        artifacts=[ToolArtifactRead.model_validate(item) for item in stored_artifacts],
+    )

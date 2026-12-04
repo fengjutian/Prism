@@ -27,3 +27,11 @@
 .usage-trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .usage-trend-legend i { width: 10px; height: 10px; border-radius: 2px; }
 .usage-period-heading { margin: 20px 0 8px; font-size: 14px; }
+.usage-breakdown-heading { margin: 0 0 16px; font-size: 16px; font-weight: 650; line-height: 1.5; }
+.usage-breakdown .ui-table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.usage-breakdown .ui-table th { color: var(--muted); font-weight: 550; white-space: nowrap; }
+.usage-breakdown .ui-table td { padding-block: 16px; font-variant-numeric: tabular-nums; }
+.usage-breakdown .ui-table tbody tr:hover { background: var(--subtle); }
+.usage-breakdown-name { display: grid; gap: 4px; min-width: 160px; overflow-wrap: anywhere; }
+.usage-breakdown-name strong { font-weight: 550; }
+.usage-breakdown-name .ui-text { font-size: 12px; }

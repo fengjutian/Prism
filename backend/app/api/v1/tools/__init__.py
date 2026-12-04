@@ -1,0 +1,26 @@
+"""工具域：注册表 / 本地插件 / 受控调用 / 产物 / MCP 同步。
+
+⚠️ 注册顺序有语义：`plugins` 里是 `/tools/plugins*` 这类**字面路径**，
+必须排在 `registry` 的 `/tools/{tool_id}` 之前，否则会被当成 `tool_id`。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+
+from app.api.contracts import COMMON_ERRORS
+from app.api.deps import get_principal
+from app.api.v1.tools import artifacts, invoke, mcp, plugins, registry
+
+router = APIRouter(
+    prefix="/api/v1",
+    responses=COMMON_ERRORS,
+    dependencies=[Depends(get_principal)],
+)
+
+# 字面路径先于路径参数——顺序不能改。
+router.include_router(plugins.router)
+router.include_router(registry.router)
+router.include_router(invoke.router)
+router.include_router(artifacts.router)
+router.include_router(mcp.router)
