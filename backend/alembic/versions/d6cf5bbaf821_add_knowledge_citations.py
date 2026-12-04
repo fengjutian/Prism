@@ -1,7 +1,7 @@
 """Persist conversation knowledge references."""
 
-import sqlalchemy as sa
 from alembic import op
+import sqlalchemy as sa
 
 revision = "d6cf5bbaf821"
 down_revision = "a61c4c765b20"

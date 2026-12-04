@@ -302,7 +302,7 @@ class AgentRuntime:
 
     def _cache_eligible(self, db: Session, state: _RunState) -> bool:
         """语义缓存是否适用：无工具、无记忆/团队、无图片/附件、Agent 显式开启。"""
-        if state.start_iteration != 1:
+        if state.start_iteration != 1 or state.run.knowledge_citations:
             return False
         agent = db.get(Agent, state.agent.id)
         return semantic_cache.is_cacheable(

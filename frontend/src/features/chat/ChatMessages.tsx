@@ -2,13 +2,14 @@ import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-
 import {useEffect, useMemo, useRef} from "react";
 import type {ReactNode} from "react";
 import {Wrench} from "lucide-react";
+import {Link} from "react-router-dom";
 import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
 import {usePreferences} from "../../preferences/Preferences";
 import {decodeStreamLog} from "../../stores/chat";
 import {AgentAvatar} from "../../shared/ui/AgentAvatar";
 import {UserAvatar} from "../../shared/ui/UserAvatar";
-import type {Agent, Message} from "../../types";
+import type {Agent, Message, MessageCitation} from "../../types";
 import {Markdown} from "./markdown";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
 // 不依赖 ChatComposer 那边先被加载，顺序才是确定的。
@@ -37,6 +38,7 @@ interface Bubble{
   role:"user"|"assistant";
   content:string;
   createdAt?:string;
+  citations?:MessageCitation[];
   /** 运行中的临时气泡：还没落库。 */
   live?:boolean;
 }
@@ -104,6 +106,7 @@ export function ChatMessages({
         role:item.role==="user"?"user":"assistant",
         content:item.content,
         createdAt:item.created_at,
+        citations:item.citations,
       }));
     if(busy){
       if(pendingText) list.push({id:"pending-user", role:"user", content:pendingText, live:true});
@@ -144,6 +147,13 @@ export function ChatMessages({
           {outgoing
             ? <p className="chat-message-plain">{bubble.content}</p>
             : <Markdown content={bubble.content}/>}
+          {!outgoing&&!!bubble.citations?.length&&<ul className="chat-tool-events" aria-label={t("引用来源")}>
+            {bubble.citations.map(citation=><li key={citation.label}>
+              <Link to={`/knowledge?${new URLSearchParams({
+                base:citation.base_id,doc:citation.document_id,seq:String(citation.seq),chunk:citation.chunk_id,
+              })}`}>[{citation.label}] {citation.document}</Link>
+            </li>)}
+          </ul>}
           {!outgoing&&bubble.live&&<>
             {streamTools.length>0&&<ul className="chat-tool-events" aria-label={t("工具调用")}>
               {streamTools.map((event,key)=><li key={key}><Wrench size={14} aria-hidden="true"/>{event}</li>)}

@@ -2,6 +2,7 @@ import {Button as ShadButton, Checkbox as ShadCheckbox, Collapsible as ShadColla
   CollapsibleContent as ShadCollapsibleContent, CollapsibleTrigger as ShadCollapsibleTrigger,
   RadioGroup, RadioGroupItem} from "../../shared/ui/shadcn";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {useNavigate} from "react-router-dom";
 import {
   Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
@@ -9,6 +10,7 @@ import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
 import {Database, Files, FolderOpen, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
+import {useChat} from "../../stores/chat";
 import {api} from "../../api";
 import type {KnowledgeBase,KnowledgeDocument,KnowledgePassage,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
@@ -23,12 +25,18 @@ export interface DocumentFocus {
   base: KnowledgeBase;
   document: KnowledgeDocument;
   excerpt: string;
+  source?:{seq:number;items:KnowledgePassage[]};
+  sourceUnavailable?:boolean;
 }
 
 export function KnowledgePanel({me,onError,initialFocus}:{
   me:Me|null;onError:(err:unknown)=>void;initialFocus:DocumentFocus|null;
 }) {
   const {t,language}=usePreferences();
+  const navigate=useNavigate();
+  const activeAgentId=useWorkspace((state)=>state.activeAgentId);
+  const chatBusy=useChat((state)=>state.busy);
+  const [chatAgentId,setChatAgentId]=useState("");
   const [bases,setBases]=useState<KnowledgeBase[]>([]);
   const [selectedId,setSelectedId]=useState(initialFocus?.base.id ?? "");
   const [createOpen,setCreateOpen]=useState(false);
@@ -62,6 +70,11 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const shownBases=focused && !bases.some(base=>base.id===focused.base.id)
     ? [focused.base,...bases] : bases;
   const selected=shownBases.find(item=>item.id===selectedId) ?? null;
+  const chatAgents=agents.filter(agent=>!selected?.allowed_agent_ids?.length
+    ||selected.allowed_agent_ids.includes(agent.id));
+  const chatAgent=chatAgents.find(agent=>agent.id===chatAgentId)
+    ??chatAgents.find(agent=>agent.id===activeAgentId)
+    ??chatAgents[0];
   const focusedHere=focused?.base.id===selectedId ? focused : null;
   const currentDocuments=documents.filter(item=>item.knowledge_base_id===selectedId);
   const allDocuments=focusedHere&&!currentDocuments.some(item=>item.id===focusedHere.document.id)
@@ -119,6 +132,19 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   function openDocuments(base:KnowledgeBase, failed=false) {
     setFailedOnly(failed);
     setSelectedId(base.id);
+  }
+
+  async function chatWithBase(baseId:string,agentId:string) {
+    if(busy||useChat.getState().busy) return;
+    setBusy(true);
+    try {
+      const conversation=await api.createConversation(agentId,undefined,{knowledge_base_ids:[baseId]});
+      useWorkspace.getState().setActive(agentId);
+      useChat.getState().setInput("");
+      void useChat.getState().load(agentId,conversation);
+      navigate("/chat");
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
   }
 
   async function importDirectory(baseId:string, directory?:LocalKnowledgeDirectory) {
@@ -339,6 +365,15 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           {selected.name}
         </span>} onClose={()=>setSelectedId("")}>
         {selected&&<div className="knowledge-drawer-content" key={selected.id}>
+          {(focusedHere?.source||focusedHere?.sourceUnavailable)&&<section className="knowledge-drawer-section">
+            <h2>{focusedHere.document.name}</h2>
+            {focusedHere.sourceUnavailable&&<p role="status">{t("引用片段已不可用，可能已被重新索引。")}</p>}
+            {focusedHere.source?.items.map(item=><div key={item.seq}>
+              <Typography.Text strong>{t("片段 {0}",item.seq)}
+                {item.seq===focusedHere.source?.seq&&t("· 引用")}</Typography.Text>
+              <pre className="payload">{item.text}</pre>
+            </div>)}
+          </section>}
           <section className="knowledge-drawer-section">
             <div className="knowledge-drawer-toolbar">
               <h2>{t("文档")}</h2>
@@ -356,6 +391,15 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               </Space>
             </div>
             <small className="muted">{t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}</small>
+            {canWrite&&!!selected.document_counts?.ready&&chatAgent&&<Space wrap>
+              <label>{t("Agent")}{" "}
+                <select value={chatAgent.id} onChange={event=>setChatAgentId(event.target.value)}>
+                  {chatAgents.map(agent=><option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                </select>
+              </label>
+              <Button size="small" disabled={busy||chatBusy}
+                onClick={()=>void chatWithBase(selected.id,chatAgent.id)}>{t("用此库对话")}</Button>
+            </Space>}
             {failedOnly&&<Button size="small" onClick={()=>setFailedOnly(false)}>{t("查看全部文档")}</Button>}
             {canWrite&&<ShadCollapsible className="knowledge-import">
               <ShadCollapsibleTrigger>{t("粘贴文本导入")}</ShadCollapsibleTrigger>

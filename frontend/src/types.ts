@@ -132,7 +132,13 @@ export interface Conversation {
   knowledge_base_ids?:string[];
   created_at:string; updated_at:string;
 }
-export interface Message { id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string }
+export interface MessageCitation {
+ label:string; base_id:string; document_id:string; document:string; chunk_id:string; seq:number;
+}
+export interface Message {
+ id:string; conversation_id:string; role:"system"|"user"|"assistant"; content:string; created_at:string;
+ citations?:MessageCitation[];
+}
 
 /** 列表接口的统一分页信封。 */
 export interface Page<T> { items:T[]; total:number; limit:number; offset:number }

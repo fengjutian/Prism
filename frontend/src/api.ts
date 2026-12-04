@@ -728,8 +728,9 @@ export const api={
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
  knowledgeDocuments:(baseId:string,failedOnly=false)=>request<Page<KnowledgeDocument>>(
   `/knowledge-bases/${baseId}/documents${failedOnly?"?failed_only=true":""}`),
- knowledgePassages:(baseId:string,documentId:string,seq:number)=>
-  request<import("./types").KnowledgePassage[]>(`/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}`),
+ knowledgePassages:(baseId:string,documentId:string,seq:number,chunkId?:string)=>
+  request<import("./types").KnowledgePassage[]>(
+    `/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}${chunkId?`?chunk_id=${encodeURIComponent(chunkId)}`:""}`),
  knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),

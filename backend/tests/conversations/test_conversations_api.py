@@ -194,6 +194,32 @@ def test_bound_knowledge_base_without_hits_injects_nothing(client, conversation)
     assert block.text == ""
 
 
+def test_bound_knowledge_citation_survives_reload_and_opens_original_chunk(client, agent, monkeypatch):
+    from app.services.model_providers.model_gateway import ModelReply
+    from tests.knowledge.test_memory import CapturingProvider, _use
+
+    _use(monkeypatch, CapturingProvider([ModelReply(text="北极项目冻结支出 [K1]。")]))
+    base = client.post("/api/v1/knowledge-bases", json={"name": "会议纪要"}).json()
+    path = f"/api/v1/knowledge-bases/{base['id']}"
+    document = client.post(path + "/documents", json={
+        "name": "会议", "content": "北极项目决定冻结非必要支出。",
+    }).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={
+        "knowledge_base_ids": [base["id"]],
+    }).json()
+    messages = f"/api/v1/conversations/{conversation['id']}/messages"
+    response = client.post(messages, json={"content": "北极项目冻结什么？"})
+    assert response.status_code == 200, response.text
+    citation, = response.json()["assistant_message"]["citations"]
+    assert citation["label"] == "K1"
+    assert citation["document_id"] == document["id"]
+    persisted = client.get(messages).json()["items"][-1]["citations"]
+    assert persisted == [citation]
+    source = f"{path}/documents/{document['id']}/passages/{citation['seq']}"
+    assert client.get(source, params={"chunk_id": citation["chunk_id"]}).status_code == 200
+    assert client.get(source, params={"chunk_id": "stale-chunk"}).status_code == 404
+
+
 def test_fork_keeps_conversation_model_and_knowledge_bases(client, agent):
     base = client.post("/api/v1/knowledge-bases", json={"name": "分叉库"}).json()
     created = client.post(

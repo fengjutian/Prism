@@ -307,6 +307,7 @@ def get_passage_context(
     base_id: str,
     document_id: str,
     seq: int,
+    chunk_id: str | None = Query(None, max_length=64),
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -316,7 +317,7 @@ def get_passage_context(
         KnowledgeChunk.document_id == document.id,
         KnowledgeChunk.seq.between(seq - 1, seq + 1),
     ).order_by(KnowledgeChunk.seq)))
-    if not any(passage.seq == seq for passage in passages):
+    if not any(passage.seq == seq and (chunk_id is None or passage.id == chunk_id) for passage in passages):
         raise AppError(ErrorCode.NOT_FOUND, "Passage not found", status_code=404)
     return passages
 

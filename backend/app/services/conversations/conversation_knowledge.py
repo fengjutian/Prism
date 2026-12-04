@@ -114,4 +114,6 @@ def build_knowledge_block(
             "document": hit.document_name, "chunk_id": hit.chunk_id, "seq": hit.seq,
         })
         lines.append(f"[{label}]（{base.name} · {hit.document_name}）{hit.text}")
-    return KnowledgeBlock(text="\n".join(lines), bases_used=bases_used, hits=len(citations), citations=tuple(citations))
+    return KnowledgeBlock(
+        text="\n".join(lines), bases_used=bases_used, hits=len(citations), citations=tuple(citations),
+    )
