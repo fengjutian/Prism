@@ -25,16 +25,16 @@ from app.services.backup_scheduler import scheduler_loop as backup_scheduler_loo
 from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
-from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.mcp_pool import get_mcp_pool
+from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.password_auth import PasswordAuthService
 from app.services.quota import reclaim_loop
 from app.services.run_stream import get_run_hub
 from app.services.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.tenants import bootstrap_default_tenant
 from app.services.terminal_sessions import terminal_session_sweep_loop
-from app.services.tooling.tool_offload import ensure_artifact_read_tool
 from app.services.tooling.tool_catalog import ensure_builtin_catalogs
+from app.services.tooling.tool_offload import ensure_artifact_read_tool
 from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
 
 logger = logging.getLogger(__name__)

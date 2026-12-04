@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.contracts import MODEL_ERRORS, NOT_FOUND_ERRORS
+from app.api.contracts import MODEL_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import get_or_404
 from app.api.sse import sse_event
