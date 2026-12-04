@@ -32,7 +32,7 @@ from app.schemas.dto import (
 )
 from app.services.artifacts import doc_edit
 from app.services.artifacts.service import artifact_conversation_filter, stored_path
-from app.services.governance import abac
+from app.services.governance import abac, sensitivity
 
 router = APIRouter()
 
@@ -40,7 +40,8 @@ router = APIRouter()
 def _artifact_page(db: Session, principal: Principal, page: PageParams, conditions, order_by):
     conditions = [*conditions, *artifact_conversation_filter(db, principal)]
     statement = select(ToolArtifact).where(*conditions).order_by(*order_by)
-    if abac.has_rules(db, resource_type="artifact"):
+    # 分级开启时也要全量过滤：产物带级别，先分页再过滤会漏出高敏文件。
+    if sensitivity.enabled() or abac.has_rules(db, resource_type="artifact"):
         visible = abac.visible(
             db, principal, action="read", resource_type="artifact",
             items=db.scalars(statement),

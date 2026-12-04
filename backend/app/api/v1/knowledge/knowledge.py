@@ -111,7 +111,9 @@ def list_knowledge_bases(
         .limit(limit)
         .offset(offset)
     ).all()
-    if abac.has_rules(db, resource_type="knowledge_base"):
+    # 分级开启时也要走全量过滤：级别是逐行的，先分页再过滤会让
+    # 「第 2 页全是 L3」这种结果漏出去，total 也会虚高。
+    if sensitivity.enabled() or abac.has_rules(db, resource_type="knowledge_base"):
         all_items = db.scalars(
             select(KnowledgeBase).order_by(KnowledgeBase.created_at.desc(), KnowledgeBase.id)
         ).all()

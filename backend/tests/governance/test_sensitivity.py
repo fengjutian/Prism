@@ -269,3 +269,40 @@ def test_settings_write_requires_runtime_settings(client, monkeypatch):
         "/api/v1/confidentiality/settings", json={"enabled": True}
     )
     assert response.status_code == 404, response.text
+
+
+def _capped_member_key(level: str) -> str:
+    """建一把 developer 密钥，并把它的可读上限压到 `level`。"""
+    from app.services.identity.api_keys import ApiKeyService
+    from app.services.identity.tenants import create_membership
+
+    with SessionLocal() as db:
+        record, raw = ApiKeyService(db).create(name="capped", role="developer")
+        create_membership(db, subject=record.id, role="developer", max_sensitivity=level)
+        db.commit()
+    return raw
+
+
+def test_member_cap_hides_high_level_knowledge_base(client, strict_mode):
+    """上限 L2 的成员：列表里看不到 L3 库，详情直接 403。"""
+    base = _create_base(client, "L3")
+    raw = _capped_member_key("L2")
+    headers = {"Authorization": f"Bearer {raw}"}
+
+    listing = client.get("/api/v1/knowledge-bases", headers=headers)
+    assert listing.status_code == 200, listing.text
+    assert all(item["id"] != base["id"] for item in listing.json()["items"])
+
+    detail = client.get(f"/api/v1/knowledge-bases/{base['id']}", headers=headers)
+    assert detail.status_code == 403, detail.text
+    assert "上限" in detail.json()["error"]["message"]
+
+
+def test_member_cap_does_not_hide_low_level(client, strict_mode):
+    base = _create_base(client, "L1")
+    raw = _capped_member_key("L2")
+    detail = client.get(
+        f"/api/v1/knowledge-bases/{base['id']}",
+        headers={"Authorization": f"Bearer {raw}"},
+    )
+    assert detail.status_code == 200, detail.text

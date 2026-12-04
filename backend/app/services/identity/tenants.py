@@ -97,13 +97,21 @@ def resolve_membership(db: Session, principal: Principal) -> Principal:
     return principal
 
 
-def create_membership(db: Session, *, subject: str, role: str) -> Membership:
+def create_membership(
+    db: Session, *, subject: str, role: str, max_sensitivity: str | None = None
+) -> Membership:
     if role not in ROLES:
         raise AppError(ErrorCode.VALIDATION_ERROR, f"未知角色 {role}", status_code=422)
     if db.scalar(select(Membership).where(Membership.subject == subject)) is not None:
         raise AppError(ErrorCode.CONFLICT, f"成员 {subject} 已存在", status_code=409)
 
-    membership = Membership(subject=subject, role=role, tenant_id=current_tenant())
+    membership = Membership(
+        subject=subject,
+        role=role,
+        tenant_id=current_tenant(),
+        # 可读级别上限（V0.5）：不传就是不限制（L4）。
+        max_sensitivity=max_sensitivity or "L4",
+    )
     db.add(membership)
     db.flush()
     return membership

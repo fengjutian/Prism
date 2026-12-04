@@ -151,14 +151,19 @@ def add_membership(
     principal: Principal = Depends(require_permission(WRITE_MEMBERS)),
     db: Session = Depends(get_db),
 ):
-    membership = create_membership(db, subject=payload.subject, role=payload.role)
+    membership = create_membership(
+        db,
+        subject=payload.subject,
+        role=payload.role,
+        max_sensitivity=payload.max_sensitivity,
+    )
     AuditService(db).record(
         action="membership.create",
         actor=principal_actor(principal),
         resource=f"membership:{payload.subject}",
         decision="allow",
         reason=f"加入租户，角色 {payload.role}",
-        detail={"role": payload.role},
+        detail={"role": payload.role, "max_sensitivity": membership.max_sensitivity},
     )
     db.commit()
     db.refresh(membership)
