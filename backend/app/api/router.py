@@ -11,8 +11,8 @@
 3. **上传端点的降级只在这里发生。** 依赖 `python-multipart` 的五个入口统一走
    `app/api/uploads.py`，不再每处抄一遍 `find_spec` 判断。
 
-新增端点时的落点：`v1/<域>/` 下起模块，由该域 `__init__.py` 组装，
-最后在本文件按需加一行 `app.include_router(...)`。
+新增端点放在 `v1/<域>/` 下。已聚合的路由通过域包挂载；
+需要单独控制匹配顺序或上传降级的路由在这里注册。
 """
 
 from __future__ import annotations
