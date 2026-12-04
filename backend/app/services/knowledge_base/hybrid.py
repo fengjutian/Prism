@@ -19,6 +19,11 @@ def _terms(text: str) -> Counter[str]:
     return terms
 
 
+def indexed_terms(text: str) -> list[str]:
+    """Stable keyword index vocabulary, including CJK bigrams and full identifiers."""
+    return sorted(term for term in _terms(text) if len(term) <= 64)
+
+
 def bm25_scores(query: str, texts: Sequence[str]) -> list[float]:
     query_terms = _terms(query)
     documents = [_terms(text) for text in texts]

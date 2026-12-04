@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
@@ -438,6 +438,19 @@ class KnowledgeChunk(TenantScoped):
     embedding: Mapped[list] = mapped_column(JSON, default=list)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class KnowledgeChunkTerm(TenantScoped):
+    __tablename__ = "knowledge_chunk_terms"
+    __table_args__ = (
+        Index("ix_knowledge_chunk_terms_lookup", "tenant_id", "knowledge_base_id", "term"),
+    )
+
+    chunk_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True
+    )
+    term: Mapped[str] = mapped_column(String(64), primary_key=True)
+    knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
 
 
 class ChannelLink(TenantScoped):
