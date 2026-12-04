@@ -872,6 +872,13 @@ class KnowledgeBaseUpdate(BaseModel):
     labels: dict[str, Any] | None = None
 
 
+class KnowledgeDocumentCounts(BaseModel):
+    total: int = 0
+    ready: int = 0
+    pending: int = 0
+    failed: int = 0
+
+
 class KnowledgeBaseRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -879,6 +886,7 @@ class KnowledgeBaseRead(BaseModel):
     description: str
     embedding_model: str
     chunk_count: int
+    document_counts: KnowledgeDocumentCounts = Field(default_factory=KnowledgeDocumentCounts)
     allowed_agent_ids: list[str] = Field(default_factory=list)
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)
@@ -935,6 +943,7 @@ class KnowledgeSearchHit(BaseModel):
     # 本次结果内的引用编号（如 "[1]"），回答里用它标注来源
     citation: str = ""
     document: str
+    document_id: str
     seq: int
     score: float
     text: str
@@ -943,6 +952,12 @@ class KnowledgeSearchHit(BaseModel):
 class KnowledgeSearchResponse(BaseModel):
     hits: list[KnowledgeSearchHit]
     count: int
+
+
+class KnowledgePassage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    seq: int
+    text: str
 
 
 class MemoryCreate(BaseModel):

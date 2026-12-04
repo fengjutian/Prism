@@ -104,6 +104,7 @@ def test_upload_queues_the_document(client):
 
     body = response.json()
     assert body["index_status"] == "pending"
+    assert client.get(f"/api/v1/knowledge-bases/{base['id']}").json()["document_counts"]["pending"] == 1
 
     jobs = client.get(f"/api/v1/knowledge-bases/{base['id']}/index-jobs").json()
     assert jobs["total"] == 1
@@ -251,6 +252,10 @@ def test_failure_is_visible_on_the_document(client):
     ).json()
     assert refreshed["index_status"] == "failed"
     assert refreshed["index_error"]
+    path = f"/api/v1/knowledge-bases/{base['id']}"
+    assert client.get(path).json()["document_counts"]["failed"] == 1
+    failed_page = client.get(path + "/documents?failed_only=true").json()
+    assert [item["id"] for item in failed_page["items"]] == [document["id"]]
 
     jobs = client.get(f"/api/v1/knowledge-bases/{base['id']}/index-jobs").json()
     assert jobs["items"][0]["status"] == "failed"

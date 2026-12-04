@@ -106,6 +106,24 @@ def test_search_returns_relevant_chunk_first(client):
     assert "预算" in body["hits"][0]["text"]
 
 
+def test_knowledge_counts_and_passage_context(client, tenant_key):
+    base = _create_base(client)
+    path = f"/api/v1/knowledge-bases/{base['id']}"
+    assert base["document_counts"]["total"] == 0
+    document = _add_doc(client, base["id"], content="预算管理审批流程与支出核对。")
+    base_page = client.get("/api/v1/knowledge-bases").json()
+    assert base_page["items"][0]["document_counts"] == {
+        "total": 1, "ready": 1, "pending": 0, "failed": 0,
+    }
+    assert client.get(path + "/documents?failed_only=true").json()["total"] == 0
+    hit = client.post(path + "/search", json={"query": "预算管理"}).json()["hits"][0]
+    assert hit["document_id"] == document["id"]
+    passage_path = f"{path}/documents/{document['id']}/passages/{hit['seq']}"
+    assert {"seq": hit["seq"], "text": hit["text"]} in client.get(passage_path).json()
+    other_headers = {"Authorization": f"Bearer {tenant_key('other-passages')}"}
+    assert client.get(passage_path, headers=other_headers).status_code == 404
+
+
 def test_search_with_no_hits_returns_empty(client):
     base = _create_base(client)
     _add_doc(client, base["id"], content="服务器部署在杭州机房。")

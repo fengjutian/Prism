@@ -11,14 +11,16 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import KnowledgeBase, KnowledgeDocument
+from app.models.entities import KnowledgeBase, KnowledgeChunk, KnowledgeDocument
 from app.schemas.dto import (
     ErrorEnvelope,
     KnowledgeBaseCreate,
     KnowledgeBaseRead,
     KnowledgeBaseUpdate,
+    KnowledgeDocumentCounts,
     KnowledgeDocumentCreate,
     KnowledgeDocumentRead,
+    KnowledgePassage,
     Page,
 )
 from app.services.audit.service import AuditService
@@ -40,6 +42,26 @@ _ERRORS = {
 }
 
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
+
+
+def _base_reads(db: Session, bases: list[KnowledgeBase]) -> list[KnowledgeBaseRead]:
+    counts = {base.id: KnowledgeDocumentCounts() for base in bases}
+    if not counts:
+        return []
+    rows = db.execute(select(
+        KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status, func.count(),
+    ).where(KnowledgeDocument.knowledge_base_id.in_(counts)).group_by(
+        KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status,
+    ))
+    for base_id, state, total in rows:
+        item = counts[base_id]
+        item.total += total
+        if state in {"ready", "pending", "failed"}:
+            setattr(item, state, total)
+    return [
+        KnowledgeBaseRead.model_validate(base).model_copy(update={"document_counts": counts[base.id]})
+        for base in bases
+    ]
 
 
 @router.post(
@@ -108,7 +130,7 @@ def list_knowledge_bases(
         visible, visible_total = list_visible_bases(db, limit=limit, offset=offset)
         items = visible
         total = visible_total
-    return Page[KnowledgeBaseRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[KnowledgeBaseRead](items=_base_reads(db, list(items)), total=total, limit=limit, offset=offset)
 
 
 @router.get("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
@@ -121,7 +143,7 @@ def get_knowledge_base(
     abac.enforce(
         db, principal, action="read", resource_type="knowledge_base", resource=base
     )
-    return base
+    return _base_reads(db, [base])[0]
 
 
 @router.patch("/knowledge-bases/{base_id}", response_model=KnowledgeBaseRead, responses=_ERRORS)
@@ -154,7 +176,7 @@ def update_knowledge_base(
     )
     db.commit()
     db.refresh(base)
-    return base
+    return _base_reads(db, [base])[0]
 
 
 @router.delete(
@@ -226,6 +248,7 @@ def list_documents(
     base_id: str,
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
+    failed_only: bool = False,
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -233,17 +256,20 @@ def list_documents(
     abac.enforce(
         db, principal, action="read", resource_type="knowledge_base", resource=base
     )
+    conditions = [KnowledgeDocument.knowledge_base_id == base_id]
+    if failed_only:
+        conditions.append(KnowledgeDocument.index_status == "failed")
     total = (
         db.scalar(
             select(func.count())
             .select_from(KnowledgeDocument)
-            .where(KnowledgeDocument.knowledge_base_id == base_id)
+            .where(*conditions)
         )
         or 0
     )
     items = db.scalars(
         select(KnowledgeDocument)
-        .where(KnowledgeDocument.knowledge_base_id == base_id)
+        .where(*conditions)
         .order_by(KnowledgeDocument.created_at.desc(), KnowledgeDocument.id)
         .limit(limit)
         .offset(offset)
@@ -270,6 +296,29 @@ def get_document(
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
     return document
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/documents/{document_id}/passages/{seq}",
+    response_model=list[KnowledgePassage],
+    responses=_ERRORS,
+)
+def get_passage_context(
+    base_id: str,
+    document_id: str,
+    seq: int,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    document = get_document(base_id, document_id, principal, db)
+    passages = list(db.scalars(select(KnowledgeChunk).where(
+        KnowledgeChunk.knowledge_base_id == base_id,
+        KnowledgeChunk.document_id == document.id,
+        KnowledgeChunk.seq.between(seq - 1, seq + 1),
+    ).order_by(KnowledgeChunk.seq)))
+    if not any(passage.seq == seq for passage in passages):
+        raise AppError(ErrorCode.NOT_FOUND, "Passage not found", status_code=404)
+    return passages
 
 
 @router.delete(

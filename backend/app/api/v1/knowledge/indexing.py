@@ -143,6 +143,6 @@ def search(
         limit=min(payload.limit, settings.knowledge_top_k * 4),
     )
     return KnowledgeSearchResponse(
-        hits=[KnowledgeSearchHit(**hit.to_dict()) for hit in hits],
+        hits=[KnowledgeSearchHit(document_id=hit.document_id, **hit.to_dict()) for hit in hits],
         count=len(hits),
     )

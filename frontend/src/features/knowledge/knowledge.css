@@ -63,6 +63,15 @@
 .knowledge-card dl { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: auto 0 0; }
 .knowledge-card dt { color: var(--muted); font-size: .85em; }
 .knowledge-card dd { margin: 2px 0 0; }
+.knowledge-count-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .knowledge-card-actions {
   display: flex;
   align-items: center;

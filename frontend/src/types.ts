@@ -342,6 +342,7 @@ export interface KnowledgeBase {
  id:string; name:string; description:string;
  allowed_agent_ids?:string[];
  embedding_model:string; chunk_count:number; created_at:string;
+ document_counts?:{total:number;ready:number;pending:number;failed:number};
 }
 
 /** 文档元信息；原文不随列表返回，避免一次拉回全部正文。 */
@@ -367,7 +368,11 @@ export interface OcrStatus {
 }
 
 export interface KnowledgeSearchHit {
- document:string; seq:number; score:number; text:string;
+ document:string; document_id:string; seq:number; score:number; text:string;
+}
+
+export interface KnowledgePassage {
+ seq:number; text:string;
 }
 
 export interface KnowledgeSearchResponse {

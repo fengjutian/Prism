@@ -1,7 +1,7 @@
 import {Button as ShadButton, Checkbox as ShadCheckbox, Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent, CollapsibleTrigger as ShadCollapsibleTrigger,
   RadioGroup, RadioGroupItem} from "../../shared/ui/shadcn";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {
   Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
@@ -10,7 +10,7 @@ import {Upload as UploadIcon} from "lucide-react";
 import {Database, Files, FolderOpen, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {api} from "../../api";
-import type {KnowledgeBase,KnowledgeDocument,KnowledgeSearchHit,Me} from "../../types";
+import type {KnowledgeBase,KnowledgeDocument,KnowledgePassage,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
@@ -50,6 +50,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [documentContent,setDocumentContent]=useState("");
   const [query,setQuery]=useState("");
   const [searched,setSearched]=useState(false);
+  const [passage,setPassage]=useState<{hit:KnowledgeSearchHit;items:KnowledgePassage[]}|null>(null);
+  const [failedOnly,setFailedOnly]=useState(false);
+  const selection=useRef(selectedId);
+  const searchSection=useRef<HTMLElement>(null);
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
 
@@ -60,9 +64,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const selected=shownBases.find(item=>item.id===selectedId) ?? null;
   const focusedHere=focused?.base.id===selectedId ? focused : null;
   const currentDocuments=documents.filter(item=>item.knowledge_base_id===selectedId);
-  const shownDocuments=focusedHere
-    ? [focusedHere.document,...currentDocuments.filter(item=>item.id!==focusedHere.document.id)]
+  const allDocuments=focusedHere&&!currentDocuments.some(item=>item.id===focusedHere.document.id)
+    ? [focusedHere.document,...currentDocuments]
     : currentDocuments;
+  const shownDocuments=failedOnly ? allDocuments.filter(item=>item.index_status==="failed") : allDocuments;
 
   const reloadBases=useCallback(async()=>{
     try { setBases((await api.knowledgeBases()).items); }
@@ -72,17 +77,25 @@ export function KnowledgePanel({me,onError,initialFocus}:{
 
   const reloadDocuments=useCallback(async (baseId:string)=>{
     if(!baseId) { setDocuments([]); return; }
-    try { setDocuments((await api.knowledgeDocuments(baseId)).items); }
+    try {
+      const page=await api.knowledgeDocuments(baseId,failedOnly);
+      if(selection.current===baseId) setDocuments(page.items);
+    }
     catch(err) { onError(err); }
-  },[onError]);
+  },[onError,failedOnly]);
 
   useEffect(()=>{ void reloadBases(); },[reloadBases]);
   useEffect(()=>{
     if(!initialFocus) return;
     setFocused(initialFocus);
+    setFailedOnly(false);
     setSelectedId(initialFocus.base.id);
   },[initialFocus]);
-  useEffect(()=>{ void reloadDocuments(selectedId); setHits([]); setSearched(false); },[selectedId,reloadDocuments]);
+  useEffect(()=>{
+    selection.current=selectedId;
+    void reloadDocuments(selectedId);
+    setQuery(""); setHits([]); setSearched(false); setPassage(null);
+  },[selectedId,reloadDocuments]);
 
   function openBaseForm(base:KnowledgeBase|null) {
     setEditingBase(base);
@@ -103,8 +116,24 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     } catch(err) { onError(err); }
   }
 
-  function openDocuments(base:KnowledgeBase) {
+  function openDocuments(base:KnowledgeBase, failed=false) {
+    setFailedOnly(failed);
     setSelectedId(base.id);
+  }
+
+  async function importDirectory(baseId:string, directory?:LocalKnowledgeDirectory) {
+    let failed=0;
+    const chosen=directory??await chooseKnowledgeDirectory();
+    if(!chosen) return;
+    for(const item of chosen.files) {
+      try {
+        const bytes=await readLocalKnowledgeFile(chosen.path,item.relativePath);
+        await api.uploadKnowledgeDocument(baseId,new File([bytes],localKnowledgeFilename(item.relativePath)));
+      } catch { failed+=1; }
+    }
+    await reloadDocuments(baseId);
+    await reloadBases();
+    if(failed) onError(new Error(t("本地目录中有 {0} 个文件导入失败。",failed)));
   }
 
   async function saveBase() {
@@ -122,20 +151,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       setFocused((current)=>current?.base.id===saved.id?{...current,base:saved}:current);
       setCreateOpen(false);
       if(!editingBase) {
+        setFailedOnly(false);
         setSelectedId(saved.id);
-        if(localDirectory) {
-          let failed=0;
-          for(const item of localDirectory.files) {
-            try {
-              const bytes=await readLocalKnowledgeFile(localDirectory.path,item.relativePath);
-              const filename=localKnowledgeFilename(item.relativePath);
-              await api.uploadKnowledgeDocument(saved.id,new File([bytes],filename));
-            } catch { failed+=1; }
-          }
-          await reloadDocuments(saved.id);
-          await reloadBases();
-          if(failed) onError(new Error(t("本地目录中有 {0} 个文件导入失败。",failed)));
-        }
+        if(localDirectory) await importDirectory(saved.id,localDirectory);
       }
     } catch(err) { onError(err); }
     finally { setBusy(false); }
@@ -197,6 +215,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     try {
       await api.reindexKnowledgeDocument(selectedId,document.id);
       await reloadDocuments(selectedId);
+      await reloadBases();
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -206,8 +225,19 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     setBusy(true);
     try {
       const result=await api.searchKnowledge(selectedId,query.trim());
+      if(selection.current!==selectedId) return;
       setHits(result.hits);
       setSearched(true);
+      setPassage(null);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function openPassage(hit:KnowledgeSearchHit) {
+    setBusy(true);
+    try {
+      const items=await api.knowledgePassages(selectedId,hit.document_id,hit.seq);
+      if(selection.current===selectedId) setPassage({hit,items});
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -219,12 +249,16 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   };
 
   // 有文档还在排队时轮询刷新——后台索引完成前，状态列得自己更新。
-  const hasPending=shownDocuments.some(item=>item.index_status==="pending");
+  const hasPending=shownBases.some(item=>(item.document_counts?.pending??0)>0)
+    || allDocuments.some(item=>item.index_status==="pending");
   useEffect(()=>{
-    if(!selectedId||!hasPending) return;
-    const timer=setInterval(()=>{ void reloadDocuments(selectedId); },2000);
+    if(!hasPending) return;
+    const timer=setInterval(()=>{
+      void reloadBases();
+      if(selectedId) void reloadDocuments(selectedId);
+    },2000);
     return ()=>clearInterval(timer);
-  },[selectedId,hasPending,reloadDocuments]);
+  },[selectedId,hasPending,reloadDocuments,reloadBases]);
 
   const columns:TableColumnsType<KnowledgeDocument>=[
     {title:t("名称"),dataIndex:"name",key:"name",
@@ -263,20 +297,27 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         </UiButton>
       </div>}
       <div className="knowledge-grid" aria-label={t("知识库")} aria-busy={loading}>
-          {shownBases.map((base)=><article className="knowledge-card" key={base.id}>
+          {shownBases.map((base)=>{
+            const counts=base.document_counts;
+            const empty=counts?.total===0;
+            return <article className="knowledge-card" key={base.id}>
             <ShadButton type="button" className="knowledge-card-title" onClick={()=>openDocuments(base)}>
               <span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
               <strong>{base.name}</strong>
             </ShadButton>
             {base.description&&<p>{base.description}</p>}
-            <dl>
-              <div><dt>{t("块数")}</dt><dd>{base.chunk_count}</dd></div>
-              <div><dt>{t("嵌入模型")}</dt><dd>{base.embedding_model}</dd></div>
-            </dl>
+            {empty ? <p>{t("暂无资料")}</p> : counts&&<dl>
+              <div><dt>{t("文档")}</dt><dd>{counts.total}</dd></div>
+              <div><dt>{t("可检索")}</dt><dd>{counts.ready}</dd></div>
+              {counts.pending>0&&<div><dt>{t("索引中")}</dt><dd>{counts.pending}</dd></div>}
+              {counts.failed>0&&<div><dt>{t("索引失败")}</dt>
+                <dd><button type="button" className="knowledge-count-link"
+                  onClick={()=>openDocuments(base,true)}>{counts.failed}</button></dd></div>}
+            </dl>}
             <div className="knowledge-card-actions">
               <Button type="text" size="small" className="knowledge-open-documents"
                 icon={<Files size={15} aria-hidden="true"/>} onClick={()=>openDocuments(base)}>
-                {t(canWrite?"管理文档":"查看文档")}
+                {t(canWrite?(empty?"添加资料":"管理文档"):"查看文档")}
               </Button>
               {canWrite&&<>
                 <Button type="text" size="small" disabled={busy} aria-label={t("编辑")} title={t("编辑")}
@@ -285,7 +326,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                   icon={<Trash2 size={15} aria-hidden="true"/>} onClick={()=>setDeletingBase(base)}/>
               </>}
             </div>
-          </article>)}
+          </article>;})}
       </div>
       {!shownBases.length&&<div className="knowledge-empty" role="status">
         {t(loading?"加载中…":"还没有知识库。")}
@@ -301,11 +342,21 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           <section className="knowledge-drawer-section">
             <div className="knowledge-drawer-toolbar">
               <h2>{t("文档")}</h2>
+              <Space wrap>
+              {!!selected.document_counts?.ready&&<Button size="small"
+                onClick={()=>searchSection.current?.scrollIntoView({block:"start"})}>{t("检索测试")}</Button>}
+              {canWrite&&isTauri()&&<Button size="small" icon={<FolderOpen size={15}/>} disabled={busy}
+                onClick={()=>{setBusy(true);void importDirectory(selected.id).catch(onError).finally(()=>setBusy(false));}}>
+                {t("导入文件夹")}
+              </Button>}
               {canWrite&&<Upload {...uploadProps}>
                 <Button type="primary" size="small" icon={<UploadIcon size={15}/>}
                   loading={busy}>{t("上传文件")}</Button>
               </Upload>}
+              </Space>
             </div>
+            <small className="muted">{t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}</small>
+            {failedOnly&&<Button size="small" onClick={()=>setFailedOnly(false)}>{t("查看全部文档")}</Button>}
             {canWrite&&<ShadCollapsible className="knowledge-import">
               <ShadCollapsibleTrigger>{t("粘贴文本导入")}</ShadCollapsibleTrigger>
               <ShadCollapsibleContent className="stack">
@@ -324,26 +375,35 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该知识库还没有文档。")}/>}}/>
             {canWrite&&<small className="muted">{t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / 图片，单文件上限 5 MB")}</small>}
           </section>
-          <section className="knowledge-drawer-section">
-          <h2>{t("测试检索")}</h2>
+          <section className="knowledge-drawer-section" ref={searchSection}>
+          <h2>{t("检索测试")}</h2>
           <Input.Search value={query} allowClear
             placeholder={t("例如 预算超支怎么办")}
-            enterButton={t("搜索")} loading={busy}
+            enterButton={t("测试")} loading={busy}
             onChange={(event)=>setQuery(event.target.value)}
             onSearch={()=>void runSearch()}/>
 
           {hits.length>0&&<List size="small" className="knowledge-hits" dataSource={hits}
             header={<Typography.Text strong>{t("命中")}</Typography.Text>}
-            renderItem={(hit,index)=><List.Item key={`${hit.document}-${hit.seq}-${index}`}>
+            renderItem={(hit,index)=><List.Item key={`${hit.document_id}-${hit.seq}`}>
               <div>
                 <Space size={8}>
-                  <Typography.Text code>{hit.document} #{hit.seq}</Typography.Text>
-                  <Typography.Text type="secondary">score {hit.score}</Typography.Text>
+                  <Typography.Text strong>#{index+1} · {hit.document}</Typography.Text>
+                  <Typography.Text type="secondary">{t("相关度")} {hit.score}</Typography.Text>
+                  <Button size="small" disabled={busy} onClick={()=>void openPassage(hit)}>{t("查看上下文")}</Button>
                 </Space>
                 <pre className="payload">{hit.text}</pre>
+                {passage?.hit===hit&&<div aria-label={t("文档上下文")}>
+                  {passage.items.map(item=><div key={item.seq}>
+                    <Typography.Text strong>{t("片段 {0}",item.seq)} {item.seq===hit.seq&&t("· 命中")}</Typography.Text>
+                    <pre className="payload">{item.text}</pre>
+                  </div>)}
+                  <Button size="small" onClick={()=>setPassage(null)}>{t("收起上下文")}</Button>
+                </div>}
               </div>
             </List.Item>}/>}
-          {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有命中任何块。")}/>}
+          {searched&&!hits.length&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t("未找到相关片段。请检查文档是否可检索，或尝试原文关键词。")}/>}
           </section>
         </div>}
     </Drawer>

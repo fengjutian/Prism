@@ -726,7 +726,10 @@ export const api={
  updateKnowledgeBase:(id:string,data:{name:string;description:string;allowed_agent_ids?:string[]})=>
   request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
- knowledgeDocuments:(baseId:string)=>request<Page<KnowledgeDocument>>(`/knowledge-bases/${baseId}/documents`),
+ knowledgeDocuments:(baseId:string,failedOnly=false)=>request<Page<KnowledgeDocument>>(
+  `/knowledge-bases/${baseId}/documents${failedOnly?"?failed_only=true":""}`),
+ knowledgePassages:(baseId:string,documentId:string,seq:number)=>
+  request<import("./types").KnowledgePassage[]>(`/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}`),
  knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),
