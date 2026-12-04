@@ -148,7 +148,7 @@ export function GitPanel({onError}:{onError:(err:unknown)=>void}) {
   ];
 
   if(closed){
-    return <div className="workspace-page">
+    return <div className="workspace-page git-page git-page-empty">
       <Card size="small">
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={t("平台没有开放 git 能力（未配置 git_repository_roots）。")}/>
@@ -156,7 +156,7 @@ export function GitPanel({onError}:{onError:(err:unknown)=>void}) {
     </div>;
   }
 
-  return <div className="workspace-page">
+  return <div className="workspace-page git-page">
     <div className="workspace-page-split">
       <Card size="small" title={t("仓库")}>
         <div className="stack">

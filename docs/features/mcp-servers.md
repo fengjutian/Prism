@@ -187,7 +187,7 @@ MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 | `backend/app/services/mcp_client.py` | 子进程环境隔离 + `McpHttpClient`（JSON / SSE）+ `build_client` |
 | `backend/app/services/mcp_pool.py` | 配置指纹（含 url / headers）+ 按传输建客户端 |
 | `backend/app/services/tooling/tool_executor.py` | 执行时改走 `resolve_mcp_server` |
-| `backend/app/api/tool_routes.py` | `sync` 端点按传输选客户端 |
+| `backend/app/api/v1/tools/mcp.py` | `sync` 端点按传输选客户端 |
 | `backend/app/core/config.py` | `mcp_server_dir` / `mcp_market_dir` / `mcp_inherit_env` / `mcp_http_timeout_seconds` |
 | `backend/tests/test_mcp_servers.py` | 清单合并、市场装卸、路径安全、权限、环境隔离、池指纹 |
 | `backend/tests/test_mcp_http.py` | http 传输（本地假服务器，JSON / SSE 轮流回帧） |

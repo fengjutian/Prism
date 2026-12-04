@@ -94,7 +94,7 @@ Markdown 往返保留：标题、粗体/斜体/行内代码、无序与有序列
 | 内容 | 位置 |
 | --- | --- |
 | 转换器与注册表 | `backend/app/services/doc_edit.py` |
-| 预览接口 | `backend/app/api/tool_routes.py`（`preview_artifact`） |
+| 预览接口 | `backend/app/api/v1/tools/artifacts.py`（`preview_artifact`） |
 | 响应模型 | `backend/app/schemas/dto.py`（`ArtifactPreviewRead`） |
 
 ## 6. 测试

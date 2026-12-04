@@ -135,7 +135,7 @@ WS 路由没有 `Depends(require_permission)`，权限点要自己判
 ### 3.6 编排抽成一份，SSE 与 WS 共用
 
 `backend/app/services/run_stream.py:139` 的 `start_run_stream(...)` 把原先长在
-`backend/app/api/routes.py:478` 的 SSE 路由里那套编排搬了出来：
+`backend/app/api/v1/conversations/messages.py` 的 SSE 路由里那套编排搬了出来：
 
 ```
 hub.create(run_id) → subscribe() → create_task() → publish() → close() → discard()
@@ -253,8 +253,8 @@ app.include_router(ws_router)
 - **不做 Redis pub/sub / 多副本事件总线**：`RunHub` 仍是进程内内存。
 - **不提供「订阅任意在途运行」的接口**：回放通道只服务**已存在**的 run，
   且只给已落库的事件。
-- **不改 `backend/app/api/routes.py` 的 SSE 路由**：它改用 `start_run_stream(...)`
-  是主线的一处改动；本批只把共用逻辑抽出来，不动那个文件。
+- **不改 SSE 路由**（现在是 `backend/app/api/v1/conversations/messages.py`）：它改用
+  `start_run_stream(...)` 是主线的一处改动；本批只把共用逻辑抽出来，不动那个文件。
 - **不碰 `docs/api-contract.md`**：FastAPI 的 WebSocket 路由不进 OpenAPI，
   接口契约里没有 WS 端点。
 - **不做二进制帧**：只接受文本帧（二进制帧回 `validation_error`）。

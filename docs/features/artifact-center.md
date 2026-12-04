@@ -42,7 +42,7 @@ GET /tool-invocations/{invocation_id}/artifacts
 
 ### 3.1 后端：租户级列表接口
 
-`GET /api/v1/artifacts`（`backend/app/api/tool_routes.py` `list_artifacts`）：
+`GET /api/v1/artifacts`（`backend/app/api/v1/tools/artifacts.py` `list_artifacts`）：
 
 - 可选过滤：`run_id`、`tool_name`；
 - 分页：`limit` / `offset`，与仓库其它列表接口一致；

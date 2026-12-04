@@ -33,7 +33,8 @@ Octop 的 `plan` 模式允许模型写 `plans/<slug>.md`（它有文件工具）
 - `backend/app/models/entities.py`：`Conversation.mode`、`ToolDefinition.read_only`；
 - `backend/app/services/agent_runtime.py`：`_start()` 解析模式 → 过滤工具 → 注入提示词，
   并把 `mode` 写进 `run.started` 事件；
-- `backend/app/api/routes.py`：创建会话带 `mode`、`PATCH /conversations/{id}`、
+- `backend/app/api/v1/agents/conversations.py`、`backend/app/api/v1/conversations/crud.py`：
+  创建会话带 `mode`、`PATCH /conversations/{id}`、
   发送消息时的单轮覆盖；
 - `frontend/src/App.tsx`：会话头部三档切换（写入服务端，刷新后保持）。
 

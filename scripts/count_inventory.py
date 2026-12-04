@@ -159,12 +159,15 @@ def measure() -> dict[str, object]:
         ))
 
     api_dir = ROOT / "backend/app/api"
-    api_files = sorted(api_dir.glob("*.py")) if api_dir.is_dir() else []
+    # 递归统计：端点层拆进了 `api/v1/<域>/` 子包，非递归的 glob 会在重构后
+    # 悄悄数成 0 个文件、0 个端点，而 `--strict` 照样通过——正是要防的那种漂移。
+    api_files = _py_files(api_dir)
     api_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in api_files)
     endpoints = len(re.findall(r"@\w+\.(?:get|post|put|patch|delete)\(", api_text))
-    main_py = ROOT / "backend/app/main.py"
-    routers = len(re.findall(r"include_router\(", main_py.read_text(encoding="utf-8"))) \
-        if main_py.is_file() else 0
+    # 挂到应用上的 router 数：注册点唯一，在 `app/api/router.py`。
+    registry_py = api_dir / "router.py"
+    routers = len(re.findall(r"\.include_router\(", registry_py.read_text(encoding="utf-8"))) \
+        if registry_py.is_file() else 0
 
     fe_files = [
         p for p in (ROOT / "frontend/src").rglob("*")

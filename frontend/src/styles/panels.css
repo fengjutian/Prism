@@ -199,6 +199,19 @@
  align-content:stretch;
  grid-template-rows:minmax(min-content,1fr);
 }
+.workspace-page.git-page-empty{
+ align-content:stretch;
+ grid-template-rows:minmax(0,1fr);
+}
+.git-page-empty>.ui-card,
+.git-page-empty>.ui-card>.ui-card-body{
+ min-height:0;
+ height:100%;
+}
+.git-page-empty>.ui-card>.ui-card-body{
+ display:grid;
+ place-items:center;
+}
 .workspace-page-split{
  display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start;
 }

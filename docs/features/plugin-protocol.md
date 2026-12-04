@@ -233,7 +233,7 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 | 发现 / 清单校验 / 子进程执行 | `backend/app/services/plugins.py` |
 | 市场（浏览 / 安装 / 卸载 / 上传） | `backend/app/services/plugin_market.py` |
 | 执行分支 | `backend/app/services/tooling/tool_executor.py`（`execution_type == "plugin"`） |
-| 接口 | `backend/app/api/tool_routes.py`、`backend/app/api/plugin_market_routes.py` |
+| 接口 | `backend/app/api/v1/tools/plugins.py`、`backend/app/api/plugin_market_routes.py` |
 | 包上传（multipart，依赖缺失时降级 501） | `backend/app/api/plugin_market_upload.py` |
 | 示例插件 | `backend/plugins/word_count/` |
 | 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（工具面板的「插件」分区） |

@@ -1083,7 +1083,7 @@ Octop 也没有（它只有 `tool_catalog.py` 的按类分组）。
 | 归属 | 文件 |
 |---|---|
 | **单一负责人（不并行）** | `backend/app/models/entities.py`、`backend/alembic/versions/*`、`backend/app/core/config.py`、`backend/app/main.py`、`backend/app/schemas/dto.py`、`frontend/src/api.ts`、`frontend/src/types.ts` |
-| **按域并行** | `backend/app/services/<domain>*.py`、`backend/app/api/<domain>_routes.py`、`backend/app/schemas/<domain>_dto.py`、`backend/tests/test_<domain>*.py`、`frontend/src/features/<domain>/**` |
+| **按域并行** | `backend/app/services/<domain>*.py`、`backend/app/api/v1/<domain>/**`、`backend/app/schemas/<domain>_dto.py`、`backend/tests/test_<domain>*.py`、`frontend/src/features/<domain>/**` |
 
 > `frontend/src/preferences/english.ts`（682 条词表）由服务端 i18n 那条线维护。
 

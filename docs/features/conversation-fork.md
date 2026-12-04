@@ -57,7 +57,7 @@ curl -X POST ... -d '{"up_to_message_id": "<message_id>", "title": "另一条路
 | 关注点 | 位置 |
 |---|---|
 | 分叉逻辑 | `backend/app/services/conversation_fork.py` |
-| 接口 | `backend/app/api/routes.py`（`POST /conversations/{id}/fork`） |
+| 接口 | `backend/app/api/v1/conversations/fork.py`（`POST /conversations/{id}/fork`） |
 | 前端 | `frontend/src/App.tsx` 会话头部「分叉」按钮 |
 
 ## 7. 测试

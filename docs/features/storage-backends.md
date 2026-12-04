@@ -52,7 +52,7 @@ class StorageBackend(Protocol):
 
 **为什么有 `materialize` 这个「不干净」的出口。** 有两个消费方必须要**宿主机上的真实路径**，协议本身满足不了：
 
-- 产物下载：`backend/app/api/tool_routes.py` 把路径交给 `FileResponse`；
+- 产物下载：`backend/app/api/v1/tools/artifacts.py` 把路径交给 `FileResponse`；
 - 输入挂载：`backend/app/services/artifacts.py` 的 `resolve_input_mounts()` 把路径交给 Rust 执行器去挂载容器。
 
 所以协议必须留这个出口。拿不到真实路径的实现（远端对象存储）**诚实地返回 `None`**，而不是编一个假的出来——假装能 materialize 的后端会在下载时给出「文件不存在」这种没法排查的错。

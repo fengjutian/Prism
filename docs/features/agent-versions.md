@@ -228,7 +228,7 @@ Agent 的"配置"看起来包含两摊东西：
 | 模型 | `backend/app/models/entities.py`（`AgentVersion`） |
 | 服务 | `backend/app/services/agent_versions.py` |
 | 接口 | `backend/app/api/agent_version_routes.py` |
-| 自动存版的挂载点 | `backend/app/api/routes.py`（`create_agent` / `update_agent`） |
+| 自动存版的挂载点 | `backend/app/api/v1/agents/crud.py`（`create_agent` / `update_agent`） |
 | DTO | `backend/app/schemas/dto.py`（`AgentVersionSummary` / `AgentVersionRead` / `AgentRestoreResult`） |
 | 前端 | `frontend/src/features/agents/AgentEditor.tsx`（版本历史抽屉）、`frontend/src/api.ts`、`frontend/src/types.ts` |
 
