@@ -4,12 +4,12 @@ import type {ReactNode} from "react";
 import {Wrench} from "lucide-react";
 import {Link} from "react-router-dom";
 import {Collapsible as ShadCollapsible, CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger} from "../../shared/ui/shadcn";
-import {usePreferences} from "../../preferences/Preferences";
-import {decodeStreamLog} from "../../stores/chat";
-import {AgentAvatar} from "../../shared/ui/AgentAvatar";
-import {UserAvatar} from "../../shared/ui/UserAvatar";
-import type {Agent, Message, MessageCitation} from "../../types";
+  CollapsibleTrigger as ShadCollapsibleTrigger} from "../../../shared/ui/shadcn";
+import {usePreferences} from "../../../preferences/Preferences";
+import {decodeStreamLog} from "../../../stores/chat";
+import {AgentAvatar} from "../../../shared/ui/AgentAvatar";
+import {UserAvatar} from "../../../shared/ui/UserAvatar";
+import type {Agent, Message, MessageCitation} from "../../../types";
 import {Markdown} from "./markdown";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
 // 不依赖 ChatComposer 那边先被加载，顺序才是确定的。

@@ -1,4 +1,4 @@
-import {getApiBase} from "../../client/config";
+import {getApiBase} from "../../../client/config";
 
 /**
  * WebSocket 网关的前端客户端。

@@ -1,12 +1,12 @@
 import {useCallback,useEffect,useState} from "react";
 import {
   Alert, Button, Drawer, Empty, Input, Popconfirm, Space, Tag, Typography,
-} from "../../shared/ui/kit";
+} from "../../../shared/ui/kit";
 import {History, RotateCcw, Save} from "lucide-react";
-import {api} from "../../api";
-import type {Conversation,ConversationVersion} from "../../types";
-import {usePreferences} from "../../preferences/Preferences";
-import {time} from "../../shared/format";
+import {api} from "../../../api";
+import type {Conversation,ConversationVersion} from "../../../types";
+import {usePreferences} from "../../../preferences/Preferences";
+import {time} from "../../../shared/format";
 
 const SOURCE_LABEL:Record<string,string>={auto:"自动",manual:"手动",fork:"分叉"};
 

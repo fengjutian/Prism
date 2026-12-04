@@ -41,7 +41,7 @@ vi.mock("../api", () => ({
   },
 }));
 
-vi.mock("../features/chat/wsTransport", () => ({
+vi.mock("../features/chat/transport/wsTransport", () => ({
   sendMessageOverWs: mocks.sendMessageOverWs,
 }));
 

@@ -1,8 +1,8 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
-import {PreferencesProvider} from "../../preferences/Preferences";
+import {PreferencesProvider} from "../../../preferences/Preferences";
 import {SlashResultCard} from "./SlashResultCard";
-import type {SlashResult} from "../../stores/chat";
+import type {SlashResult} from "../../../stores/chat";
 
 function render(card:SlashResult):string {
   return renderToStaticMarkup(

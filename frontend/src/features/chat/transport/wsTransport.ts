@@ -1,5 +1,5 @@
-import {encodeAttachment} from "../../api";
-import type {StreamHandlers} from "../../api";
+import {encodeAttachment} from "../../../api";
+import type {StreamHandlers} from "../../../api";
 import {openWsStream} from "./wsClient";
 import type {WsAttachment, WsEvent, WsSocketFactory, WsStreamHandle} from "./wsClient";
 

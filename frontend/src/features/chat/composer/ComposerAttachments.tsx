@@ -1,7 +1,7 @@
-import {Button as ShadButton, Input as ShadInput} from "../../shared/ui/shadcn";
+import {Button as ShadButton, Input as ShadInput} from "../../../shared/ui/shadcn";
 import {useEffect,useId,useRef,useState} from "react";
 import {Paperclip} from "lucide-react";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../preferences/Preferences";
 
 const IMAGE_SUFFIXES=new Set([".png",".jpg",".jpeg",".webp"]);
 const DOCUMENT_SUFFIXES=".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";

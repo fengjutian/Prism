@@ -152,7 +152,7 @@ channel.publish({
   保留尾部；单条超限则截断它的正文、保留尾部；
 - `frontend/src/features/chat/ChatPanel.tsx:28` 的 `StreamLogBlock`
   用原生 `<details>`（默认展开），stdout/stderr 分色，等宽字体；
-- `frontend/src/features/chat/streamlog.css` 里 `max-height:220px; overflow:auto`。
+- `frontend/src/features/chat/messages/streamlog.css` 里 `max-height:220px; overflow:auto`。
 
 > **上限为什么在 20000 字符**：执行器输出可以是几 MB 的日志，
 > 全塞进 SSE 会把浏览器撑爆。丢最旧的、保留尾部，是因为

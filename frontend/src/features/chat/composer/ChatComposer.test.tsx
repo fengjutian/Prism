@@ -2,9 +2,9 @@ import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {MemoryRouter} from "react-router-dom";
-import {PreferencesProvider} from "../../preferences/Preferences";
-import {api} from "../../api";
-import type {KnowledgeBase} from "../../types";
+import {PreferencesProvider} from "../../../preferences/Preferences";
+import {api} from "../../../api";
+import type {KnowledgeBase} from "../../../types";
 import {ChatComposer} from "./ChatComposer";
 
 /** 会话工具栏：模型下拉与知识库多选。 */

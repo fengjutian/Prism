@@ -1,7 +1,7 @@
-import {usePreferences} from "../../preferences/Preferences";
-import {Card, Table} from "../../shared/ui/kit";
+import {usePreferences} from "../../../preferences/Preferences";
+import {Card, Table} from "../../../shared/ui/kit";
 import {Terminal} from "lucide-react";
-import type {SlashResult} from "../../stores/chat";
+import type {SlashResult} from "../../../stores/chat";
 
 function numberField(data:Record<string,unknown>|null,key:string):number|null {
   const value=data?.[key];

@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it} from "vitest";
 import {planSlashCommand,setSlashCatalog} from "./slashCommands";
-import type {SlashCommandSpec} from "../../types";
+import type {SlashCommandSpec} from "../../../types";
 
 /**
  * 客户端命令的落地计划。

@@ -1,9 +1,9 @@
 import {useEffect,useState} from "react";
-import {api,downloadArtifact} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {Button,Modal,Space,Spin} from "../../shared/ui/kit";
-import {useUi} from "../../stores/ui";
-import type {Artifact,ArtifactPreview,Page} from "../../types";
+import {api,downloadArtifact} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {Button,Modal,Space,Spin} from "../../../shared/ui/kit";
+import {useUi} from "../../../stores/ui";
+import type {Artifact,ArtifactPreview,Page} from "../../../types";
 
 const pageSize=20;
 

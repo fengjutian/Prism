@@ -1,5 +1,5 @@
-import {api} from "../../api";
-import type {SlashCommandSpec} from "../../types";
+import {api} from "../../../api";
+import type {SlashCommandSpec} from "../../../types";
 import {isSlashCommandText,isSlashNamePrefix} from "./slashText";
 
 /**

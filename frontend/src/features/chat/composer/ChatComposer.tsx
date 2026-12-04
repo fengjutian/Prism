@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "../../shared/ui/shadcn";
+import {Button as ShadButton} from "../../../shared/ui/shadcn";
 import {useEffect,useId,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent} from "react";
@@ -6,14 +6,14 @@ import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {ArrowUp, Database, Terminal} from "lucide-react";
 import {Popover} from "@base-ui/react/popover";
-import {Select} from "../../shared/ui/controls";
-import {usePreferences} from "../../preferences/Preferences";
-import {useUi} from "../../stores/ui";
-import {api} from "../../api";
-import {matchSlashCommand,planSlashCommand,suggestSlashCommands} from "./slashCommands";
+import {Select} from "../../../shared/ui/controls";
+import {usePreferences} from "../../../preferences/Preferences";
+import {useUi} from "../../../stores/ui";
+import {api} from "../../../api";
+import {matchSlashCommand,planSlashCommand,suggestSlashCommands} from "../slash/slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
 import "./composer.css";
-import type {Artifact,KnowledgeBase} from "../../types";
+import type {Artifact,KnowledgeBase} from "../../../types";
 
 interface Props {
   input:string;

@@ -1,7 +1,7 @@
 import {useState} from "react";
-import {request} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {Button,Input,Modal} from "../../shared/ui/kit";
+import {request} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {Button,Input,Modal} from "../../../shared/ui/kit";
 
 export function TextAssist({agentId,conversationId,kind,source,disabled,onApply}:{
   agentId:string;

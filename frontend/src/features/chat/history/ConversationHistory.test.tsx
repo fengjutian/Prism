@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   restoreConversationVersion: vi.fn(async () => ({conversation:{id:"c2"},message_count:2,version:1})),
 }));
 
-vi.mock("../../api", () => ({
+vi.mock("../../../api", () => ({
   ApiError: class extends Error { status=0; },
   api: {
     conversationVersions: mocks.conversationVersions,
@@ -25,7 +25,7 @@ vi.mock("../../api", () => ({
   tokenStore: {get:()=>"",set:()=>undefined},
 }));
 
-import {PreferencesProvider} from "../../preferences/Preferences";
+import {PreferencesProvider} from "../../../preferences/Preferences";
 import {ConversationHistory} from "./ConversationHistory";
 
 const roots:Root[]=[];

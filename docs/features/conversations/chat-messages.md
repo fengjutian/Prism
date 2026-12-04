@@ -1,8 +1,8 @@
 # 对话消息区（气泡 + Markdown 渲染）
 
-> 实现说明。前端文件：`frontend/src/features/chat/ChatMessages.tsx`（气泡）、
-> `frontend/src/features/chat/markdown.tsx`（Markdown 渲染器）、
-> `frontend/src/features/chat/chat-messages.css`（主题覆盖）。
+> 实现说明。前端文件：`frontend/src/features/chat/messages/ChatMessages.tsx`（气泡）、
+> `frontend/src/features/chat/messages/markdown.tsx`（Markdown 渲染器）、
+> `frontend/src/features/chat/messages/chat-messages.css`（主题覆盖）。
 
 ## 现状（改造前）
 

@@ -1,7 +1,7 @@
-import {Descriptions, Table, Typography} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import {Descriptions, Table, Typography} from "../../../shared/ui/kit";
+import type {TableColumnsType} from "../../../shared/ui/kit";
 import type {JSX} from "react";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../preferences/Preferences";
 
 export type ToolRendererName = "json"|"table"|"keyvalue"|"text";
 

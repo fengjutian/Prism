@@ -511,7 +511,7 @@
   客户端命令报 422 `:317-323`、缺会话 422 `:333-339`、会话不存在 404 `:341-347`）。
 - 接口 `api/v1/conversations/slash.py`：`GET /slash/commands`（`:38`，READ）、`POST /slash/execute`（`:65`，READ，
   写审计 `slash.execute` `:96-103`）。DTO `schemas/dto.py:1300-1337`。
-- 前端**几乎没接**：`frontend/src/features/chat/slashCommands.ts:3-6` **自己写死 2 条**
+- 前端**几乎没接**：`frontend/src/features/chat/slash/slashCommands.ts:3-6` **自己写死 2 条**
   （`/help`、`/new`），与服务端目录**完全脱钩**；
   `matchSlashCommand`（`:8`）要求**精确匹配** → `/mode plan`、`/status` 都不会被拦截；
   `frontend/src/api.ts` 里 grep `slash` **零命中** → 前端**从未调用**服务端目录。
@@ -536,7 +536,7 @@
 - **A 前端接目录**：`api.ts` 加 `listSlashCommands()` / `executeSlashCommand()`；
   `slashCommands.ts` 改成「服务端目录为准」，`matchSlashCommand` 放宽成「带参数也能匹配 + 按 action 分流」；
   `/mode`/`/agent`/`/skills`/`/audit`/`/usage` 的客户端 handler 要真正实现。
-- **B 结果卡片**：新建 「frontend/src/features/chat/SlashResultCard.tsx」（计划新建）
+- **B 结果卡片**：新建 「frontend/src/features/chat/slash/SlashResultCard.tsx」（计划新建）
   （用 `frontend/src/shared/ui/kit.tsx:426` 的 `Card`），展示 `command` + `title` + `content` +
   可选的 `data` 表格（`/memory` 的 `data.memories` 是结构化数组 `slash.py:199-207`）；
   `stores/chat.ts` 加 `slashResults` + `clearSlashResults()`；

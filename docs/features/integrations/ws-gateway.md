@@ -195,9 +195,9 @@ app.include_router(ws_router)
 
 | 文件 | 职责 |
 | --- | --- |
-| `frontend/src/features/chat/wsClient.ts` | WS 客户端：URL 构造、连接状态机、帧收发。17 条用例 |
-| `frontend/src/features/chat/wsTransport.ts` | 帧 → `StreamHandlers` 的适配层（与 SSE 一一对应） |
-| `frontend/src/features/chat/wsTransport.test.ts` | 6 条用例：映射、结束信号、异常关闭 |
+| `frontend/src/features/chat/transport/wsClient.ts` | WS 客户端：URL 构造、连接状态机、帧收发。17 条用例 |
+| `frontend/src/features/chat/transport/wsTransport.ts` | 帧 → `StreamHandlers` 的适配层（与 SSE 一一对应） |
+| `frontend/src/features/chat/transport/wsTransport.test.ts` | 6 条用例：映射、结束信号、异常关闭 |
 
 **启用条件（两个都要满足）**：
 

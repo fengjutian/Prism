@@ -125,7 +125,7 @@
 ### 3.2 前端：输入框里的命令菜单
 
 > 合并上游重写后，新前端已接回服务端目录与结果卡片：
-> `frontend/src/features/chat/slashCommands.ts` 负责目录（服务端为主、内置两条兜底），
+> `frontend/src/features/chat/slash/slashCommands.ts` 负责目录（服务端为主、内置两条兜底），
 > `ChatPanel` 负责渲染卡片。命令面板与分发见 [chat-slash-commands.md](chat-slash-commands.md)。
 
 在对话输入框里：
@@ -147,7 +147,7 @@
 
 ### 3.3 前端：命令结果卡片
 
-结果卡片由 `frontend/src/features/chat/SlashResultCard.tsx` 渲染在**消息流末尾**：
+结果卡片由 `frontend/src/features/chat/slash/SlashResultCard.tsx` 渲染在**消息流末尾**：
 卡片带命令名、标题、正文与时间；`/compact` 显示压缩前后字符数与节省量，
 `/status` 显示运行状态/耗时/token，`/memory` 把记忆列成表格；
 不认识的命令落到可折叠的 JSON。换会话时清空——上一个会话的命令结果留在
@@ -231,9 +231,9 @@
 | DTO | `backend/app/schemas/dto.py`（`SlashCommandRead` / `SlashCommandListRead` / `SlashExecuteRequest` / `SlashExecuteResult`） |
 | 路由注册 | `backend/app/main.py` |
 | 渠道侧命令 | `backend/app/services/channels/core.py`（`handle_inbound` → `_handle_slash_command`） |
-| 前端目录（服务端为主 + 内置兜底） | `frontend/src/features/chat/slashCommands.ts` |
-| 客户端命令的落地计划 | `frontend/src/features/chat/slashCommands.ts`（`planSlashCommand`） |
-| 结果卡片 | `frontend/src/features/chat/SlashResultCard.tsx` + `slash-card.css` |
+| 前端目录（服务端为主 + 内置兜底） | `frontend/src/features/chat/slash/slashCommands.ts` |
+| 客户端命令的落地计划 | `frontend/src/features/chat/slash/slashCommands.ts`（`planSlashCommand`） |
+| 结果卡片 | `frontend/src/features/chat/slash/SlashResultCard.tsx` + `slash-card.css` |
 | 执行与卡片状态 | `frontend/src/stores/chat.ts`（`executeSlash` / `slashResults` / `clearSlashResults`） |
 | 前端 API | `frontend/src/api.ts`（`listSlashCommands` / `executeSlashCommand`） |
 
@@ -256,7 +256,7 @@
   `slash.executed` 也算进来）；
 - 租户隔离：别人的会话 → 404。
 
-前端 `frontend/src/features/chat/slashCommands.test.ts`（7 条）、
+前端 `frontend/src/features/chat/slash/slashCommands.test.ts`（7 条）、
 `slashPlan.test.ts`（7 条）与 `SlashResultCard.test.tsx`（4 条）：
 目录合并/别名、参数切分、客户端命令的落地计划（`/mode` 带参数与别名、
 参数不合法就不切、四个「切视图」命令各去各的页面、服务端命令不在浏览器里就地做）、

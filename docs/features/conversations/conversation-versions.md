@@ -81,8 +81,8 @@
 
 ### 3.5 前端
 
-会话头部「历史」按钮打开抽屉（`frontend/src/features/chat/ConversationHistory.tsx`，
-样式 `frontend/src/features/chat/conversation-history.css`）：
+会话头部「历史」按钮打开抽屉（`frontend/src/features/chat/history/ConversationHistory.tsx`，
+样式 `frontend/src/features/chat/history/conversation-history.css`）：
 列表显示版本号、来源、备注、时间与消息数；可手动存版、按版本恢复。
 恢复成功后直接切到新会话，抽屉关闭。
 
@@ -118,7 +118,7 @@
 | 表定义 | `backend/app/models/entities.py`（`ConversationVersion`） |
 | 自动存版挂接 | `backend/app/services/agents/agent_runtime.py`（一轮对话 commit 之后） |
 | 配置 | `CONVERSATION_VERSION_RETENTION`（默认 20） |
-| 前端 | `frontend/src/features/chat/ConversationHistory.tsx` + `conversation-history.css` |
+| 前端 | `frontend/src/features/chat/history/ConversationHistory.tsx` + `conversation-history.css` |
 
 ## 7. 测试
 
@@ -133,5 +133,5 @@
 
 `backend/tests/conversations/test_fork.py`（14 条）守着分叉的原有行为。
 
-前端 `frontend/src/features/chat/ConversationHistory.test.tsx`（1 条）：
+前端 `frontend/src/features/chat/history/ConversationHistory.test.tsx`（1 条）：
 抽屉列出服务端返回的版本、来源与备注。

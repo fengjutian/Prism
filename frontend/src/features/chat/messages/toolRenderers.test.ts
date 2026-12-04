@@ -1,7 +1,7 @@
 import {afterEach, beforeAll, describe, expect, it} from "vitest";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
-import {PreferencesProvider} from "../../preferences/Preferences";
+import {PreferencesProvider} from "../../../preferences/Preferences";
 import {resolveToolRenderer, ToolResultView} from "./toolRenderers";
 
 interface ViewProps{

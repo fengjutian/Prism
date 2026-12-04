@@ -127,7 +127,7 @@ main { flex: 1; min-width: 0; }
   overflow: auto;
   max-height: 62vh;
 }
-/* 消息气泡本身由 ChatScope 的 .cs-message 渲染，样式见 features/chat/chat-messages.css。 */
+/* 消息气泡本身由 ChatScope 的 .cs-message 渲染，样式见 features/chat/messages/chat-messages.css。 */
 .composer {
   margin: 0 18px 18px;
   padding: 12px;

@@ -8,17 +8,17 @@ import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent,Artifact,Conversation,Message} from "../../types";
-import {ChatComposer} from "./ChatComposer";
-import {TextAssist} from "./TextAssist";
-import {ChatArtifacts} from "./ChatArtifacts";
-import {ChatMessages} from "./ChatMessages";
-import {ToolResultView} from "./toolRenderers";
-import {SlashResultCard} from "./SlashResultCard";
-import {ConversationHistory} from "./ConversationHistory";
-import {loadSlashCatalog} from "./slashCommands";
-import "./slash-card.css";
-import "./conversation-history.css";
-import "./streamlog.css";
+import {ChatComposer} from "./composer/ChatComposer";
+import {TextAssist} from "./composer/TextAssist";
+import {ChatArtifacts} from "./composer/ChatArtifacts";
+import {ChatMessages} from "./messages/ChatMessages";
+import {ToolResultView} from "./messages/toolRenderers";
+import {SlashResultCard} from "./slash/SlashResultCard";
+import {ConversationHistory} from "./history/ConversationHistory";
+import {loadSlashCatalog} from "./slash/slashCommands";
+import "./slash/slash-card.css";
+import "./history/conversation-history.css";
+import "./messages/streamlog.css";
 import "./chat-workspace.css";
 
 interface ChatPanelProps {

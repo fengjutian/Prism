@@ -1,9 +1,9 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import type {ComponentProps} from "react";
-import {PreferencesProvider} from "../../preferences/Preferences";
+import {PreferencesProvider} from "../../../preferences/Preferences";
 import {bubblePositions, ChatMessages} from "./ChatMessages";
-import type {Agent, Message} from "../../types";
+import type {Agent, Message} from "../../../types";
 
 const agent:Agent = {
   id:"a1",name:"会议纪要助手",description:null,system_prompt:"",model:"local:minimax",

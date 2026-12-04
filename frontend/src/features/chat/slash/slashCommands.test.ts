@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it} from "vitest";
 import {
   matchSlashCommand, setSlashCatalog, slashCommandArgs, suggestSlashCommands,
 } from "./slashCommands";
-import type {SlashCommandSpec} from "../../types";
+import type {SlashCommandSpec} from "../../../types";
 
 const FALLBACK:SlashCommandSpec[]=[
   {name:"help",command:"/help",aliases:[],usage:"/help",description:"查看可用命令",

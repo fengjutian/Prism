@@ -237,7 +237,7 @@ zip-slip 漏洞会把 `../../` 写到市场目录外面去；符号链接一律�
 | 包上传（multipart，依赖缺失时降级 501） | `backend/app/api/v1/tools/plugin_market_upload.py` |
 | 示例插件 | `backend/plugins/word_count/` |
 | 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（工具面板的「插件」分区） |
-| 前端渲染宿主 | `frontend/src/features/chat/toolRenderers.tsx` |
+| 前端渲染宿主 | `frontend/src/features/chat/messages/toolRenderers.tsx` |
 
 ## 6. 测试
 
