@@ -43,6 +43,7 @@ def get_conversation(
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=item)
     agent = db.get(Agent, item.agent_id)
     if agent is not None:
         abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
@@ -61,6 +62,7 @@ def update_conversation(
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=item)
     agent = db.get(Agent, item.agent_id)
     if agent is not None:
         abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
@@ -90,6 +92,7 @@ def delete_conversation(
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=item)
     agent = db.get(Agent, item.agent_id)
     if agent is not None:
         abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
@@ -117,6 +120,7 @@ def list_messages(
     db: Session = Depends(get_db),
 ):
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     agent = db.get(Agent, conversation.agent_id)
     if agent is not None:
         abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)

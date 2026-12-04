@@ -1743,7 +1743,7 @@ class AbacRuleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     effect: Literal["allow", "deny"] = "allow"
-    resource_type: Literal["agent", "knowledge_base", "artifact", "*"]
+    resource_type: Literal["agent", "knowledge_base", "artifact", "conversation", "*"]
     action: Literal["read", "write", "*"] = "*"
     subject_roles: list[str] = Field(default_factory=list, max_length=10)
     subject_user_ids: list[str] = Field(default_factory=list, max_length=100)
@@ -1756,7 +1756,7 @@ class AbacRuleUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     effect: Literal["allow", "deny"] | None = None
-    resource_type: Literal["agent", "knowledge_base", "artifact", "*"] | None = None
+    resource_type: Literal["agent", "knowledge_base", "artifact", "conversation", "*"] | None = None
     action: Literal["read", "write", "*"] | None = None
     subject_roles: list[str] | None = Field(default=None, max_length=10)
     subject_user_ids: list[str] | None = Field(default=None, max_length=100)
@@ -1767,7 +1767,7 @@ class AbacRuleUpdate(BaseModel):
 
 class AbacCheckRequest(BaseModel):
     action: Literal["read", "write"]
-    resource_type: Literal["agent", "knowledge_base", "artifact"]
+    resource_type: Literal["agent", "knowledge_base", "artifact", "conversation"]
     resource_id: str
 
 

@@ -99,7 +99,8 @@ async def invoke_agent_tool(
     if tool_name == ARTIFACT_READ_TOOL_NAME:
         abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
     if payload.conversation_id is not None:
-        get_or_404(db, Conversation, payload.conversation_id, "Conversation")
+        conversation = get_or_404(db, Conversation, payload.conversation_id, "Conversation")
+        abac.enforce(db, _principal, action="read", resource_type="conversation", resource=conversation)
 
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)

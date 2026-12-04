@@ -58,6 +58,7 @@ async def send_message(
     db: Session = Depends(get_db),
 ):
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     agent = db.get(Agent, conversation.agent_id)
     if agent is not None:
         abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
@@ -130,6 +131,7 @@ async def stream_message(
     之后可以用 `/runs/{id}/events/stream` 回放结果。
     """
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
     if prepared.image_urls:

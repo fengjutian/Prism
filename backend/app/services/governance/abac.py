@@ -62,7 +62,7 @@ EFFECT_ALLOW = "allow"
 EFFECT_DENY = "deny"
 
 # 目前纳入资源级授权的资源类型。新增类型时同步这里的白名单与路由接入点。
-RESOURCE_TYPES = ("agent", "knowledge_base", "artifact")
+RESOURCE_TYPES = ("agent", "knowledge_base", "artifact", "conversation")
 ACTIONS = ("read", "write")
 
 _SUBJECT_REFS = {

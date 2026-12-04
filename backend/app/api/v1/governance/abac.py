@@ -17,7 +17,7 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
-from app.models.entities import AbacRule, Agent, KnowledgeBase, ToolArtifact, now_utc
+from app.models.entities import AbacRule, Agent, Conversation, KnowledgeBase, ToolArtifact, now_utc
 from app.schemas.dto import (
     AbacCheckRequest,
     AbacCheckResult,
@@ -162,9 +162,10 @@ def check_abac(
 
     只读：不会写审计，也不改变任何状态。
     """
-    model = {"agent": Agent, "knowledge_base": KnowledgeBase, "artifact": ToolArtifact}[
-        payload.resource_type
-    ]
+    model = {
+        "agent": Agent, "knowledge_base": KnowledgeBase,
+        "artifact": ToolArtifact, "conversation": Conversation,
+    }[payload.resource_type]
     resource = db.get(model, payload.resource_id)
     if resource is None:
         raise AppError(ErrorCode.NOT_FOUND, "资源不存在", status_code=404)

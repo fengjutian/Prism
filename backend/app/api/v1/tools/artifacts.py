@@ -67,24 +67,35 @@ def _invocation_visibility(db: Session, principal: Principal):
         return ()
 
     rules = abac.load_rules(db, resource_type="agent", action="read")
-    if not rules:
+    conversation_rules = abac.load_rules(db, resource_type="conversation", action="read")
+    if not rules and not conversation_rules:
         return ()
 
-    visible_agent_ids = [
-        agent.id for agent in db.scalars(select(Agent))
-        if abac.decide(
-            db, principal, action="read", resource_type="agent", resource=agent, rules=rules
-        ).allowed
-    ]
+    conditions = []
+    if rules:
+        visible_agent_ids = [
+            agent.id for agent in db.scalars(select(Agent))
+            if abac.decide(
+                db, principal, action="read", resource_type="agent", resource=agent, rules=rules
+            ).allowed
+        ]
+        conditions.append(ToolInvocation.agent_id.in_(visible_agent_ids))
     visible_conversation = select(Conversation.id).where(
         Conversation.id == ToolInvocation.conversation_id,
         Conversation.tenant_id == ToolInvocation.tenant_id,
         Conversation.agent_id == ToolInvocation.agent_id,
-    ).exists()
-    return (
-        ToolInvocation.agent_id.in_(visible_agent_ids),
-        or_(ToolInvocation.conversation_id.is_(None), visible_conversation),
     )
+    if conversation_rules:
+        visible_ids = [
+            conversation.id for conversation in db.scalars(select(Conversation))
+            if abac.decide(
+                db, principal, action="read", resource_type="conversation",
+                resource=conversation, rules=conversation_rules,
+            ).allowed
+        ]
+        visible_conversation = visible_conversation.where(Conversation.id.in_(visible_ids))
+    conditions.append(or_(ToolInvocation.conversation_id.is_(None), visible_conversation.exists()))
+    return conditions
 
 
 @router.get("/tool-invocations", response_model=Page[ToolInvocationRead])
