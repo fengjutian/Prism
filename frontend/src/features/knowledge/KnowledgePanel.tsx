@@ -28,7 +28,7 @@ type ImportSource =
   | {kind:"directory";name:string;root:string;relativePath:string}
   | {kind:"text";name:string;content:string};
 type ImportFailure={source:ImportSource;reason:string};
-type ImportSummary={baseId:string;submitted:number;failed:ImportFailure[]};
+type ImportSummary={baseId:string;submitted:number;failed:ImportFailure[];remaining:number};
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -169,23 +169,18 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
-  async function importDirectory(baseId:string, directory?:LocalKnowledgeDirectory) {
-    let failed=0;
-    const chosen=directory??await chooseKnowledgeDirectory();
+  async function importDirectory(baseId:string) {
+    const chosen=await chooseKnowledgeDirectory();
     if(!chosen) return;
-    for(const item of chosen.files) {
-      try {
-        const bytes=await readLocalKnowledgeFile(chosen.path,item.relativePath);
-        await api.uploadKnowledgeDocument(baseId,new File([bytes],localKnowledgeFilename(item.relativePath)));
-      } catch { failed+=1; }
-    }
-    await reloadDocuments(baseId);
-    await reloadBases();
-    if(failed) onError(new Error(t("本地目录中有 {0} 个文件导入失败。",failed)));
+    await submitSources(baseId,chosen.files.map(item=>({
+      kind:"directory",name:item.relativePath,root:chosen.path,relativePath:item.relativePath,
+    })));
   }
 
   async function submitSources(baseId:string,sources:ImportSource[],submitted=0) {
     const failed:ImportFailure[]=[];
+    let remaining=sources.length;
+    setImportSummary({baseId,submitted,failed:[],remaining});
     for(const source of sources) {
       try {
         if(source.kind==="text") {
@@ -200,8 +195,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       } catch(err) {
         failed.push({source,reason:err instanceof Error?err.message:String(err)});
       }
+      remaining-=1;
+      setImportSummary({baseId,submitted,failed:[...failed],remaining});
     }
-    setImportSummary({baseId,submitted,failed});
     await reloadDocuments(baseId);
     await reloadBases();
   }
@@ -468,6 +464,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             <small className="muted">{t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}</small>
             {summary&&<div role="status" className="knowledge-import-summary">
               <strong>{t("已提交 {0} 项，提交失败 {1} 项",summary.submitted,summary.failed.length)}</strong>
+              {summary.remaining>0&&<small className="muted">{t("还有 {0} 项正在提交",summary.remaining)}</small>}
               <small className="muted">{t("文档是否可检索，请查看下方索引状态。")}</small>
               {summary.failed.length>0&&<>
                 <ul>{summary.failed.map(({source,reason},index)=><li key={index}>{source.name} · {reason}</li>)}</ul>
@@ -543,11 +540,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void saveBase(); }}>
         <label>{t("知识库名称")}
-          <UiInput value={baseName} onChange={(event)=>setBaseName(event.target.value)}
+          <UiInput value={baseName} disabled={busy} onChange={(event)=>setBaseName(event.target.value)}
             placeholder={t("知识库名称，例如 运维手册")} maxLength={120} required/>
         </label>
         <label>{t("描述（可选）")}
-          <UiInput value={baseDescription} maxLength={1000} onChange={(event)=>setBaseDescription(event.target.value)}/>
+          <UiInput value={baseDescription} disabled={busy} maxLength={1000}
+            onChange={(event)=>setBaseDescription(event.target.value)}/>
         </label>
         {!editingBase&&<fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
           <legend>{t("添加资料（可选）")}</legend>

@@ -1,0 +1,66 @@
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {MemoryRouter} from "react-router-dom";
+import {expect,it,vi} from "vitest";
+import {api} from "../../api";
+import {PreferencesProvider} from "../../preferences/Preferences";
+import type {KnowledgeBase,KnowledgeDocument,Me} from "../../types";
+import {KnowledgePanel} from "./KnowledgePanel";
+
+it("previews imports and retries only the files that did not submit",async()=>{
+  vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener(){},removeEventListener(){}}));
+  vi.stubGlobal("ResizeObserver",class {observe(){} unobserve(){} disconnect(){}});
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const container=document.createElement("div");
+  document.body.appendChild(container);
+  const root=createRoot(container);
+  const base:KnowledgeBase={id:"kb",name:"运维",description:"",embedding_model:"local-hash-v1",
+    chunk_count:0,created_at:"2026-01-01T00:00:00Z"};
+  const doc:KnowledgeDocument={id:"doc",knowledge_base_id:"kb",name:"a.txt",chunk_count:0,
+    created_at:base.created_at,index_status:"pending"};
+  const basePage=vi.spyOn(api,"knowledgeBases").mockResolvedValue({items:[],total:0,limit:50,offset:0});
+  vi.spyOn(api,"knowledgeDocuments").mockResolvedValue({items:[],total:0,limit:50,offset:0});
+  const create=vi.spyOn(api,"createKnowledgeBase").mockImplementation(async()=>{
+    basePage.mockResolvedValue({items:[base],total:1,limit:50,offset:0});
+    return base;
+  });
+  const upload=vi.spyOn(api,"uploadKnowledgeDocument")
+    .mockResolvedValueOnce(doc).mockRejectedValueOnce(new Error("上传失败")).mockResolvedValueOnce(doc);
+  const button=(label:string)=>[...document.querySelectorAll("button")]
+    .find(item=>item.textContent?.trim()===label)!;
+  try {
+    await act(async()=>root.render(<MemoryRouter><PreferencesProvider>
+      <KnowledgePanel me={{permissions:["write:agents"]} as Me} onError={vi.fn()} initialFocus={null}/>
+    </PreferencesProvider></MemoryRouter>));
+    await act(async()=>{button("新建知识库").click();});
+    const name=document.querySelector<HTMLInputElement>('.ui-dialog-form input[required]')!;
+    const chooser=document.querySelector<HTMLInputElement>('.ui-dialog-form input[type="file"]')!;
+    const first=new File(["a"],"a.txt");
+    const second=new File(["b"],"b.txt");
+    const removed=new File(["c"],"c.txt");
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(name,"运维");
+      name.dispatchEvent(new Event("input",{bubbles:true}));
+      Object.defineProperty(chooser,"files",{value:[first,second,removed]});
+      chooser.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    expect(document.querySelector(".knowledge-source-preview")?.textContent).toContain("c.txt");
+    await act(async()=>{
+      const row=[...document.querySelectorAll(".knowledge-source-preview li")]
+        .find(item=>item.textContent?.includes("c.txt"));
+      row?.querySelector("button")?.click();
+    });
+    await act(async()=>{button("创建并导入").click();});
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls.map(([,file])=>file.name)).toEqual(["a.txt","b.txt"]);
+    expect(document.querySelector(".knowledge-import-summary")?.textContent).toContain("b.txt");
+    await act(async()=>{button("重试失败项").click();});
+    expect(upload.mock.calls.map(([,file])=>file.name)).toEqual(["a.txt","b.txt","b.txt"]);
+    expect(create).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async()=>root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
