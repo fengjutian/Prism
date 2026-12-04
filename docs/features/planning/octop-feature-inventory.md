@@ -192,7 +192,7 @@
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
-| 浏览器环境 | `infra/browser` | 📝 设计稿：[浏览器自动化](../tools/browser-automation.md)（装 `octop-browser` 独立库，不搬 Octop 的 1262 行路由胶水） |
+| 浏览器环境 | `infra/browser` | 🟡 [浏览器自动化](../tools/browser-automation.md)：装 `octop-browser==1.0.1` 独立库（不搬 Octop 的 1262 行路由胶水），P0 三个只读工具已落地，默认关闭 |
 | 搜索 | `api/routers/search` | ✅ [工作区搜索](../knowledge/workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据 + **产物内容检索与全文索引**（见 [artifact-search.md](../execution/artifact-search.md)） |
 | ACP（IDE 协议） | `api/routers/acp`、`agents/settings/acp.py` | ❌ |
 

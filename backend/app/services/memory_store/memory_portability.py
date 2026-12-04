@@ -7,12 +7,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Memory
+from app.services.governance import sensitivity
 
 
 class PortableMemory(BaseModel):
     model_config = ConfigDict(extra="forbid")
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     tags: list[str] = Field(default_factory=list)
+    # 数据级别随档案走（V0.5）：导出再导入不该把 L3 记忆洗成 L1。
+    # 旧档案没有这个字段，按 L1 解析；导入时再与租户默认级别取较严者。
+    sensitivity: Literal["L1", "L2", "L3", "L4"] = "L1"
 
 
 class MemoryArchive(BaseModel):
@@ -38,7 +42,11 @@ def export_memories(db: Session, agent_id: str) -> MemoryArchive:
         format="open-agent-os.agent-memories",
         version=1,
         memories=[
-            PortableMemory(content=item.content, tags=item.tags or [])
+            PortableMemory(
+                content=item.content,
+                tags=item.tags or [],
+                sensitivity=sensitivity.normalize_or(item.sensitivity, sensitivity.LOWEST),
+            )
             for item in _agent_memories(db, agent_id)
             if item.content.strip()
         ],
@@ -53,6 +61,12 @@ def import_memories(db: Session, agent_id: str, archive: MemoryArchive) -> Memor
         if key in seen:
             continue
         seen.add(key)
-        db.add(Memory(agent_id=agent_id, content=item.content, tags=item.tags))
+        db.add(Memory(
+            agent_id=agent_id,
+            content=item.content,
+            tags=item.tags,
+            # 导入的级别不低于租户默认：外部档案标 L1 不代表内容就是公开的。
+            sensitivity=sensitivity.max_level(item.sensitivity, sensitivity.default_level()),
+        ))
         created += 1
     return MemoryImportResult(created=created, skipped=len(archive.memories) - created)

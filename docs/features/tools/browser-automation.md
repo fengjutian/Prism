@@ -105,7 +105,7 @@ SSE 投屏、控制权移交绑在一起——那部分**不是可复制的模�
 | `backend/app/services/tooling/tool_executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS` + `_execute_builtin` 的异步分支（见 §6.1） | ✅ |
 | `backend/app/services/skills_catalog/builtin_skills.py` | 播种链里调 `ensure_browser_tools`，与 git 工具同一处 | ✅ |
 | `backend/app/services/artifacts/service.py` | 截图登记成 `ToolArtifact` | 复用，未改 |
-| `backend/tests/tooling/test_browser_tools.py` | 23 个用例：规格/注册/隔离/策略/参数闸/异步分派/回收/上限 | ✅ |
+| `backend/tests/tooling/test_browser_tools.py` | 24 个用例：规格/注册/隔离/策略/参数闸/开关/异步分派/回收/上限 | ✅ |
 
 不做新的 `execution_type`。浏览器工具就是 `execution_type="builtin"`——它走的是同一套
 「注册 → schema → 策略 → 审批 → 审计 → 执行」链路，只是实现是 async 的。
@@ -185,7 +185,7 @@ Octop 是在宿主层用 `user-<id>` 前缀硬编码保证的（`Octop/src/octop
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `BROWSER_ENABLED` | `false` | 总开关；关闭时 `ensure_browser_tools` 不注册任何工具（同 `git_enabled()`） |
+| `BROWSER_ENABLED` | `false` | 总开关；关闭时 `ensure_browser_tools` 不注册任何工具（同 `git_enabled()`），**执行期还会再查一次**，所以改回 `false` 立即失效 |
 | `BROWSER_CHROME_BIN` | 空 | 空则交给上游自动探测；容器里建议显式指向系统 Chromium |
 | `BROWSER_PROFILES_DIR` | `DATA_DIR/browser/profiles` | 按租户再分一层子目录 |
 | `BROWSER_HEADLESS` | `true` | 服务端默认无头；`auto` 交上游判 `DISPLAY` |
@@ -299,7 +299,7 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
 
 | 验证 | 命令 | 结果 |
 |---|---|---|
-| 浏览器接线单测 | `pytest tests/tooling/test_browser_tools.py -q` | 22 passed / 1 skipped（真实 Chrome 用例默认跳过） |
+| 浏览器接线单测 | `pytest tests/tooling/test_browser_tools.py -q` | 23 passed / 1 skipped（真实 Chrome 用例默认跳过） |
 | 真实浏览器冒烟 | `BROWSER_E2E=1 pytest tests/tooling/test_browser_tools.py -k real_browser` | 通过：导航 `example.com` → `dom_tree(minimal)` → 截图落出 PNG（Windows + 本机 Chrome） |
 | 进程回收 | 冒烟后 `Get-Process chrome` | 0 个：`close_all()` 真的把 Chrome 杀了，没有泄漏 |
 | 回归 | `pytest tests/tooling tests/governance tests/skills -q` | 全绿 |
@@ -321,9 +321,11 @@ BROWSER_CHROME_BIN=/usr/bin/chromium
 BROWSER_ALLOWED_HOSTS=example.com,corp.internal
 
 # 3) 给需要浏览器的 Agent 加一条 allow 规则（否则 deny-by-default 拦掉）
-#    POST /api/v1/governance/policies  {"tool_name":"browser.navigate","effect":"allow","priority":100}
+#    POST /api/v1/policy-rules
+#    {"tool_name":"browser.navigate","effect":"allow","priority":100}
+#    按 Agent 收窄就再加 {"agent_id":"<agent>"}；三个工具各要一条规则。
 ```
 
-回滚：把 `BROWSER_ENABLED` 改回 `false` 并重启即可；已注册的工具行留在库里，但策略与
-候选列表都不再放行，`ensure_browser_tools` 也不会再补建。
+回滚：把 `BROWSER_ENABLED` 改回 `false`。执行期会再查一次开关，所以**不用重启也立即失效**；
+已注册的工具行留在库里，下次播种也不会再补建。
 

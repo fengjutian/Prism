@@ -512,6 +512,7 @@ class AgentRuntime:
 
         # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
         memory_chars = 0
+        memory_level = None
         if settings.memory_enabled:
             memory_block = retrieve_block(
                 db,
@@ -519,14 +520,15 @@ class AgentRuntime:
                 agent_id=agent.id,
                 limit=runtime_config.get_setting("memory_inject_limit"),
             )
-            if memory_block:
-                system_prompt = f"{system_prompt}\n\n{memory_block}".strip()
-                memory_chars = len(memory_block)
+            memory_level = memory_block.sensitivity
+            if memory_block.text:
+                system_prompt = f"{system_prompt}\n\n{memory_block.text}".strip()
+                memory_chars = len(memory_block.text)
                 log_event(
                     logger,
                     "memory injected",
                     conversation_id=conversation.id,
-                    memory_chars=len(memory_block),
+                    memory_chars=len(memory_block.text),
                 )
 
         # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
@@ -560,7 +562,9 @@ class AgentRuntime:
         # 会话**只升不降**：一旦碰过 L3，后续轮次也不能再发给只允许 L2 的供应商。
         # 级别随后被外发检查（services/governance/data_egress.py）读取，
         # 所以必须在任何模型调用之前设置。
-        run_level = sensitivity.max_level(conversation.sensitivity, knowledge.sensitivity)
+        run_level = sensitivity.max_level(
+            conversation.sensitivity, knowledge.sensitivity, memory_level
+        )
         sensitivity.ensure_agent_cap(agent.sensitivity_cap, run_level)
         if sensitivity.rank(run_level) > sensitivity.rank(conversation.sensitivity or sensitivity.LOWEST):
             conversation.sensitivity = run_level

@@ -171,7 +171,11 @@ def create_memory(
         source_conversation_id=payload.source_conversation_id,
         # 显式指定优先，否则按租户默认级别。记忆会被注入后续上下文，
         # 不能因为「人工新增」就默认当成公开数据。
-        sensitivity=sensitivity.normalize(payload.sensitivity) if payload.sensitivity else sensitivity.default_level(),
+        sensitivity=(
+            sensitivity.normalize(payload.sensitivity)
+            if payload.sensitivity
+            else sensitivity.default_level()
+        ),
     )
     db.add(memory)
     db.flush()
@@ -305,6 +309,8 @@ async def distill(
             content=item["content"],
             tags=item.get("tags") or [],
             source_conversation_id=conversation.id,
+            # 从会话提炼出来的记忆继承会话级别：源数据是 L3，提炼结果不会自动变成 L1。
+            sensitivity=conversation.sensitivity,
         )
         db.add(memory)
         created.append(memory)

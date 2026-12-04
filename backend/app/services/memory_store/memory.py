@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Agent, Memory
+from app.services.governance import sensitivity
 from app.services.model_providers.model_gateway import ModelProvider
 
 logger = logging.getLogger(__name__)
@@ -111,13 +113,26 @@ def format_memory_block(memories: list[Memory]) -> str:
     return "[相关记忆]\n" + "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class MemoryBlock:
+    """注入结果：文本 + 这段文本里最严的数据级别。
+
+    级别跟着文本一起返回，而不是让调用方再查一次库：
+    「注入到上下文的东西是什么级别」必须和「注入了什么」同时确定，
+    否则中间任何一次重构都可能让级别悄悄掉回 L1。
+    """
+
+    text: str
+    sensitivity: str = "L1"
+
+
 def retrieve_block(
     db: Session,
     query: str,
     *,
     agent_id: str | None,
     limit: int,
-) -> str:
+) -> MemoryBlock:
     """给运行用的便捷入口：召回 + 格式化，失败一律降级为"没有记忆"。"""
     try:
         agent = db.get(Agent, agent_id) if agent_id else None
@@ -128,12 +143,21 @@ def retrieve_block(
         memories = search_memories(db, query, agent_id=agent_id, limit=limit, excluded_ids=excluded)
     except Exception:  # noqa: BLE001 - 记忆检索失败不该拖垮对话
         logger.warning("memory retrieval failed", exc_info=True)
-        return ""
+        return MemoryBlock(text="")
     manual = "\n".join(text for text in (policy.get("profile"), policy.get("instructions")) if text)
     recalled = format_memory_block(memories)
+    # 人工维护的 profile / instructions 没有级别字段，按租户默认级别算：
+    # 「没标」不等于「公开」，尤其它会被注入每一次运行。
+    level = sensitivity.max_level(
+        sensitivity.default_level() if manual else None,
+        *(getattr(item, "sensitivity", None) for item in memories),
+    )
     if manual:
-        return f"[User-maintained memory takes precedence over recalled memories]\n{manual}\n\n{recalled}"
-    return recalled
+        return MemoryBlock(
+            text=f"[User-maintained memory takes precedence over recalled memories]\n{manual}\n\n{recalled}",
+            sensitivity=level,
+        )
+    return MemoryBlock(text=recalled, sensitivity=level)
 
 
 async def distill_conversation(

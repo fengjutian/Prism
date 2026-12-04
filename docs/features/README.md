@@ -95,7 +95,7 @@
 | 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](execution/doc-preview.md) | 本次改动 |
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](agents/persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](tools/git-integration.md) | 本次改动 |
-| 浏览器自动化（octop-browser 独立库） | 📝 设计稿（未开工；依赖 `octop-browser==1.0.1`，不搬 Octop 路由） | [browser-automation.md](tools/browser-automation.md) | 未开工 |
+| 浏览器自动化（octop-browser 独立库） | ✅ P0 已实现（默认关闭，需 `BROWSER_ENABLED` + 策略放行；三个只读工具） | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](knowledge/memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](models/model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](models/model-reasoning.md) | `1e779f5` |
