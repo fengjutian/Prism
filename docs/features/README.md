@@ -126,66 +126,66 @@
 |---|---|---|
 | 对话 | 会话/消息、会话模式三档 | `api/routes.py`、`services/conversations/conversation_modes.py` |
 | Agent | CRUD、技能绑定 | `api/routes.py`、`services/skills_catalog/skills.py` |
-| Agent 配置版本 | 保存后自动存版、手动里程碑、回滚（只改快照字段） | `services/agents/agent_versions.py`、`api/v1/agents/agent_version_routes.py`、`frontend/src/features/agents/AgentEditor.tsx` |
-| Agent 发布 / 灰度 | 发布快照、stable/canary 两通道、按会话粘性分流、转正与撤回 | `services/agents/agent_releases.py`、`api/v1/agents/agent_release_routes.py`、`agent_runtime.py` |
-| Secret | AES-256-GCM 存储、Agent 级绑定、`{{secret:NAME}}` 参数替换、只记名称的审计 | `services/governance/secrets.py`、`api/v1/governance/secret_routes.py`、`tooling/tool_gateway.py` |
+| Agent 配置版本 | 保存后自动存版、手动里程碑、回滚（只改快照字段） | `services/agents/agent_versions.py`、`api/v1/agents/agent_version.py`、`frontend/src/features/agents/AgentEditor.tsx` |
+| Agent 发布 / 灰度 | 发布快照、stable/canary 两通道、按会话粘性分流、转正与撤回 | `services/agents/agent_releases.py`、`api/v1/agents/agent_release.py`、`agent_runtime.py` |
+| Secret | AES-256-GCM 存储、Agent 级绑定、`{{secret:NAME}}` 参数替换、只记名称的审计 | `services/governance/secrets.py`、`api/v1/governance/secret.py`、`tooling/tool_gateway.py` |
 | 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tooling/tool_gateway.py`、`tool_executor.py` |
 | 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tooling/tool_offload.py`、`agent_runtime.py` |
 | 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/tool_executor.py`、`services/artifacts/service.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | MCP | stdio 客户端、连接池、串行化、空闲回收 | `services/integrations/mcp_client.py`、`mcp_pool.py` |
-| 运行 | 运行记录、事件流、SSE、断线续传 | `api/v1/execution/run_routes.py`、`services/execution/run_stream.py` |
-| 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/v1/execution/cron_routes.py` |
-| 人工审批 | 工具挂起、批准/拒绝、检查点续跑 | `services/governance/approvals.py`、`tool_gateway.py`、`api/v1/governance/approval_routes.py` |
+| 运行 | 运行记录、事件流、SSE、断线续传 | `api/v1/execution/run.py`、`services/execution/run_stream.py` |
+| 定时任务 | cron 表达式、进程内调度、执行记录 | `services/cron.py`、`cron_scheduler.py`、`api/v1/execution/cron.py` |
+| 人工审批 | 工具挂起、批准/拒绝、检查点续跑 | `services/governance/approvals.py`、`tool_gateway.py`、`api/v1/governance/approval.py` |
 | 上下文压缩 | 历史摘要替代整条丢弃、增量摘要 | `services/conversations/summarizer.py`、`agent_runtime.py`、`context.py` |
 | 上下文占用分解 | 分项占用视图 + 工具结果/工具定义单独计量 + 超预算标记 | `services/conversations/context.py` `build_breakdown` |
 | 上下文超预算裁剪 | 工具循环请求前裁回预算内，工具调用与结果成对处理 | `services/conversations/context.py` `trim_to_budget`、`agent_runtime.py` `_trim_context` |
-| 长期记忆 | 词法召回、按需注入、会话提炼 | `services/memory_store/memory.py`、`api/v1/knowledge/memory_routes.py` |
+| 长期记忆 | 词法召回、按需注入、会话提炼 | `services/memory_store/memory.py`、`api/v1/knowledge/memory.py` |
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/agents/subagents.py`、`tool_gateway.py` |
-| 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge_base/knowledge.py`、`embeddings.py`、`api/v1/knowledge/knowledge_routes.py`、`frontend/src/features/knowledge/KnowledgePanel.tsx` |
-| 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖率、前端界面 | `services/usage_reporting/usage.py`、`api/v1/operations/usage_routes.py` |
-| 计费与成本 | 运维配置的价格表、运行级成本快照、金额与覆盖率、平台超管跨租户视图 | `services/usage_reporting/pricing.py`、`services/usage_reporting/costing.py`、`api/v1/operations/usage_routes.py` |
+| 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge_base/knowledge.py`、`embeddings.py`、`api/v1/knowledge/knowledge.py`、`frontend/src/features/knowledge/KnowledgePanel.tsx` |
+| 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖率、前端界面 | `services/usage_reporting/usage.py`、`api/v1/operations/usage.py` |
+| 计费与成本 | 运维配置的价格表、运行级成本快照、金额与覆盖率、平台超管跨租户视图 | `services/usage_reporting/pricing.py`、`services/usage_reporting/costing.py`、`api/v1/operations/usage.py` |
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
-| 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/artifacts/workspace_search.py`、`api/v1/knowledge/search_routes.py` |
+| 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/artifacts/workspace_search.py`、`api/v1/knowledge/search.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
 | 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`docker/executor-office/` |
-| Agent 模板 | 内置角色库（293 个角色）+ 目录浏览 + 按模板一键创建 Agent | `services/agents/agent_templates.py`、`api/v1/agents/agent_template_routes.py`、`app/agent_templates/`、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
+| Agent 模板 | 内置角色库（293 个角色）+ 目录浏览 + 按模板一键创建 Agent | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/artifacts/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
-| Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona_routes.py`、`frontend/src/features/agents/PersonaPicker.tsx` |
-| 代码仓库 | 状态 / 差异 / 提交记录 + 暂存与提交；范围由 `GIT_REPOSITORY_ROOTS` 划定，留空即不开放 | `services/git/`、`services/tooling/git_tools.py`、`api/v1/execution/git_routes.py`、`frontend/src/features/git/GitPanel.tsx` |
-| 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/v1/knowledge/knowledge_routes.py` |
+| Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona.py`、`frontend/src/features/agents/PersonaPicker.tsx` |
+| 代码仓库 | 状态 / 差异 / 提交记录 + 暂存与提交；范围由 `GIT_REPOSITORY_ROOTS` 划定，留空即不开放 | `services/git/`、`services/tooling/git_tools.py`、`api/v1/execution/git.py`、`frontend/src/features/git/GitPanel.tsx` |
+| 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/v1/knowledge/knowledge.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/conversations/chat_attachments.py`、`api/routes.py` |
 | 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |
 | AI 网关 | 多上游路由（逻辑模型 id → 上游）、失败兜底、熔断、事前 token 配额 | `services/model_providers/gateway.py`、`registry.py`、`circuit.py`、`services/usage_reporting/quota.py` |
-| 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup/service.py`、`api/v1/operations/backup_routes.py` |
+| 备份与恢复 | 导出/导入租户数据（merge、重算排期） | `services/backup/service.py`、`api/v1/operations/backup.py` |
 | 会话分叉 | 整段/按消息复制分支、摘要边界 | `services/conversations/conversation_fork.py` |
-| webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels/core.py`、`api/v1/integrations/channel_routes.py` |
-| 多渠道网关 | 钉钉/企业微信/公众号验签解密、事件去重、后台运行与主动推送、渠道配置加密 | `services/channels/`、`api/v1/integrations/channel_admin_routes.py`、`api/v1/integrations/channel_webhook_routes.py`、`frontend/src/features/channels/ChannelsPanel.tsx` |
+| webhook 通道 | 入站消息、外部用户↔会话绑定 | `services/channels/core.py`、`api/v1/integrations/channel.py` |
+| 多渠道网关 | 钉钉/企业微信/公众号验签解密、事件去重、后台运行与主动推送、渠道配置加密 | `services/channels/`、`api/v1/integrations/channel_admin.py`、`api/v1/integrations/channel_webhook.py`、`frontend/src/features/channels/ChannelsPanel.tsx` |
 | 本地模型 | Ollama NDJSON 流与工具调用 | `services/model_providers/ollama_provider.py` |
 | 插件协议 | 插件目录发现、子进程执行、租户级注册、治理链复用 | `services/integrations/plugins.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 认证 | API Key、OIDC/JWT、三角色 RBAC | `services/identity/api_keys.py`、`core/security.py` |
 | 多租户 | 数据层强制隔离、组织与成员、成员覆盖 IdP 角色 | `db/tenancy.py`、`services/identity/tenants.py` |
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/rate_limit.py` |
 | 审计 | 只追加 + 哈希链 + **外部锚定**（db / file / http，能检出尾部删除） | `services/audit/chain.py`、`services/audit/anchor.py`、`api/tool_routes.py` |
-| 资源级授权 | ABAC 规则（主体/资源属性等值匹配、deny 优先、按资源类型显式开启）、`owner_id` + `labels`、`/abac/check` | `services/governance/abac.py`、`api/v1/governance/abac_routes.py`、`models/entities.py` `AbacRule` |
-| 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/tool_gateway.py`、`api/v1/integrations/gateway_routes.py` |
+| 资源级授权 | ABAC 规则（主体/资源属性等值匹配、deny 优先、按资源类型显式开启）、`owner_id` + `labels`、`/abac/check` | `services/governance/abac.py`、`api/v1/governance/abac.py`、`models/entities.py` `AbacRule` |
+| 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/tool_gateway.py`、`api/v1/integrations/gateway.py` |
 | 审计视图 | 前缀筛选（通配符转义）、动作清单、哈希链校验 | `services/audit/service.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
-| 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/conversations/slash.py`、`api/v1/conversations/slash_routes.py` |
+| 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/conversations/slash.py`、`api/v1/conversations/slash.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |
 | 评测 | 评测 runner 与套件 | `evals/` |
 | Agent Studio | 单 Agent 工作台：七分区配置（含头像 / 欢迎语 / 快捷提示）+ 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + **只读组成图** + **嵌入按 Agent 过滤的工作流画布** + 版本/灰度发布；只扩展 `PATCH /agents`，不新增端点 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/features/studio/AgentCompositionGraph.tsx`、`frontend/src/features/workflows/WorkflowsPanel.tsx`、`frontend/src/pages/agents/StudioPage.tsx` |
-| 语义缓存 | 按 Agent opt-in + 全局开关；无工具/无记忆/无附件/无图片才缓存；配置指纹 + TTL + 后台清理；命中事件与统计 | `services/semantic_cache.py`、`api/v1/governance/governance_routes.py`、`frontend/src/features/studio/AgentStudio.tsx` |
-| 内容审核 | 租户级 input/output 策略（block / redact / log）；正则 + PII/密钥预设；输出流式先缓冲再检查；事件只存哈希与长度 | `services/governance/guardrails.py`、`api/v1/governance/governance_routes.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx` |
+| 语义缓存 | 按 Agent opt-in + 全局开关；无工具/无记忆/无附件/无图片才缓存；配置指纹 + TTL + 后台清理；命中事件与统计 | `services/semantic_cache.py`、`api/v1/governance/governance.py`、`frontend/src/features/studio/AgentStudio.tsx` |
+| 内容审核 | 租户级 input/output 策略（block / redact / log）；正则 + PII/密钥预设；输出流式先缓冲再检查；事件只存哈希与长度 | `services/governance/guardrails.py`、`api/v1/governance/governance.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx` |
 | 前端 | 23 个视图、模式切换、窄屏适配 | `frontend/src/` |
 | 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |
-| 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/identity/teams.py`、`api/v1/identity/team_routes.py`、`tooling/tool_gateway.py` |
-| 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/v1/execution/workflow_routes.py` |
+| 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/identity/teams.py`、`api/v1/identity/team.py`、`tooling/tool_gateway.py` |
+| 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/v1/execution/workflow_agent_runs.py` |
 | 工作流编排 | 十一类节点（agent / tool / branch / loop / approval / noop / script / **http / form / delay / subflow**）、节点级 checkpoint 与续跑、条件出边、循环、审批/表单/延时/子流程挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`workflows/http_node.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
 | 存储后端 | 产物与技能资源落盘收口到 `StorageBackend` 协议后面；本地实现 + **WebDAV 远端实现**（本地缓存 materialize）+ 可插拔注册（行为与抽象化前逐字节一致） | `services/storage/`、`services/artifacts/service.py`、`services/skills_catalog/skill_package.py` |
-| MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场 + **zip 包上传**、安装/卸载（平台超管）、**stdio / streamable-http 双传输**、子进程环境隔离、连接池配置指纹 | `services/integrations/mcp_servers.py`、`services/integrations/mcp_market.py`、`services/integrations/mcp_client.py`、`services/integrations/mcp_pool.py`、`api/v1/tools/mcp_routes.py`、`api/v1/tools/mcp_market_upload.py` |
-| 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/admin.py`、`api/v1/operations/admin_routes.py`、`frontend/src/features/admin/AdminPanel.tsx` |
-| 偏好设置 | 个人偏好按「租户 + **人**」存服务端；密钥通过 `user_id` 绑定到人，同一个人多把密钥共享偏好；前端远端同步 + 本地兜底 + 设置页 | `services/identity/users.py`、`services/identity/preferences.py`、`api/v1/identity/preference_routes.py`、`frontend/src/preferences/Preferences.tsx` |
+| MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场 + **zip 包上传**、安装/卸载（平台超管）、**stdio / streamable-http 双传输**、子进程环境隔离、连接池配置指纹 | `services/integrations/mcp_servers.py`、`services/integrations/mcp_market.py`、`services/integrations/mcp_client.py`、`services/integrations/mcp_pool.py`、`api/v1/tools/mcp.py`、`api/v1/tools/mcp_market_upload.py` |
+| 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/admin.py`、`api/v1/operations/admin.py`、`frontend/src/features/admin/AdminPanel.tsx` |
+| 偏好设置 | 个人偏好按「租户 + **人**」存服务端；密钥通过 `user_id` 绑定到人，同一个人多把密钥共享偏好；前端远端同步 + 本地兜底 + 设置页 | `services/identity/users.py`、`services/identity/preferences.py`、`api/v1/identity/preference.py`、`frontend/src/preferences/Preferences.tsx` |
 | 二进制守卫 / 图片中间件 | 字节入口守卫（魔数 + NUL 启发式，文本路径逐字节不变）+ **执行器 stdout/stderr 守卫**（严格 UTF-8 校验 + 协议二进制标记位）；工具产出的图片回灌给视觉模型 | `services/binary_guard.py`、`services/execution/executor_client.py`、`services/artifacts/workspace_image.py`、`services/agents/agent_runtime.py`、`rust-executor/src/` |
 
 ## 待办（按不依赖外部服务优先）

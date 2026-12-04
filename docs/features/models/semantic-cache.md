@@ -1,7 +1,7 @@
 # 语义缓存
 
 > 状态：**已实现**（V1.2）。代码：`backend/app/services/semantic_cache.py`、
-> `backend/app/api/v1/governance/governance_routes.py`、`frontend/src/features/studio/AgentStudio.tsx`。
+> `backend/app/api/v1/governance/governance.py`、`frontend/src/features/studio/AgentStudio.tsx`。
 > 迁移：`c1f4a9b7d2e5_add_semantic_cache_and_guardrails.py`。
 
 ## 1. 问题

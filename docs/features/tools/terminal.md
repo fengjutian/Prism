@@ -133,7 +133,7 @@ find . -exec touch pwned +
 ### 4.4 多租户
 
 会话注册表以 **(tenant_id, session_id)** 为键——**跨租户拿不到别人的会话**，
-不用在每个入口再写一遍租户比较（`backend/app/api/v1/execution/terminal_routes.py:90`）。
+不用在每个入口再写一遍租户比较（`backend/app/api/v1/execution/terminal.py:90`）。
 
 ## 5. 前端
 

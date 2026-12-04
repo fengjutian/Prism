@@ -379,8 +379,8 @@ L2 独有（P2）：
 | `backend/app/services/channels/runtime.py` | **新增**：manager 单例、`channel_from_row`、`GatewayError → AppError` 翻译 |
 | `backend/app/services/channels/webhook.py` | 改：验签 → 去重 → 闸门 → 后台任务；调度交给 manager |
 | `backend/app/services/channels/service.py` | 改：元数据与校验改用 `prism_gateway` 注册表 |
-| `backend/app/api/v1/integrations/channel_webhook_routes.py` | 改：把 `GatewayResponse` 翻成 `PlainTextResponse` |
-| `backend/app/api/v1/integrations/channel_admin_routes.py` | 改：类型清单来自 `channel_classes()`，推送失败捕 `DeliveryError` |
+| `backend/app/api/v1/integrations/channel_webhook.py` | 改：把 `GatewayResponse` 翻成 `PlainTextResponse` |
+| `backend/app/api/v1/integrations/channel_admin.py` | 改：类型清单来自 `channel_classes()`，推送失败捕 `DeliveryError` |
 | `backend/app/core/config.py` | 加 `CHANNEL_GATEWAY_TIMEOUT_SECONDS` / `CHANNEL_GATEWAY_MAX_INFLIGHT` |
 | `backend/requirements.txt` | 加 `-e ../gateway`（pip 按**当前目录**解析，所以要在 `backend/` 下执行；镜像里 `/app` → `/gateway` 正好命中） |
 | `backend/Dockerfile` | 改：构建上下文改仓库根，先 `COPY gateway /gateway` 再装依赖 |

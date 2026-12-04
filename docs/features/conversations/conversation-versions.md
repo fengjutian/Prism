@@ -113,7 +113,7 @@
 |---|---|
 | 快照 / 复制服务 | `backend/app/services/conversations/conversation_history.py` |
 | 分叉（共用复制路径） | `backend/app/services/conversations/conversation_fork.py` |
-| 接口 | `backend/app/api/v1/conversations/conversation_version_routes.py` |
+| 接口 | `backend/app/api/v1/conversations/conversation_version.py` |
 | DTO | `backend/app/schemas/conversation_version_dto.py` |
 | 表定义 | `backend/app/models/entities.py`（`ConversationVersion`） |
 | 自动存版挂接 | `backend/app/services/agents/agent_runtime.py`（一轮对话 commit 之后） |

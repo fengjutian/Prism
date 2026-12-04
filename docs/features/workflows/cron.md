@@ -43,7 +43,7 @@
 | 表达式解析与下次时间计算 | `backend/app/services/cron.py` |
 | 执行、状态回写、调度循环 | `backend/app/services/cron_scheduler.py` |
 | 模型 | `backend/app/models/entities.py` `CronJob` |
-| 接口 | `backend/app/api/v1/execution/cron_routes.py` |
+| 接口 | `backend/app/api/v1/execution/cron.py` |
 | 调度循环的启停 | `backend/app/main.py` lifespan（受 `CRON_ENABLED` 控制） |
 | 前端 | `frontend/src/features/cron/CronPanel.tsx` `CronPanel`、`App.tsx` 的「定时」视图 |
 

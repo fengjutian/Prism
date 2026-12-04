@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.v1.knowledge.search_routes import MAX_QUERY_LENGTH, MIN_QUERY_LENGTH
+from app.api.v1.knowledge.search import MAX_QUERY_LENGTH, MIN_QUERY_LENGTH
 
 
 def _search(client, query: str, headers: dict | None = None):

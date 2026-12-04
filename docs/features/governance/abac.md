@@ -1,7 +1,7 @@
 # 资源级授权（ABAC）
 
 > 状态：已实现。对标 Octop 时列为「ABAC 未做」的那一项。
-> 相关代码：`services/governance/abac.py`、`api/v1/governance/abac_routes.py`、`models/entities.py` 的 `AbacRule`。
+> 相关代码：`services/governance/abac.py`、`api/v1/governance/abac.py`、`models/entities.py` 的 `AbacRule`。
 
 ## 1. 问题
 

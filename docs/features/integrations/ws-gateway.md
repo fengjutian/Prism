@@ -59,7 +59,7 @@ SSE 是**单向**的：服务端 → 客户端。要发一条消息，客户端�
 | `WS /api/v1/ws/stream?token=<凭据>&conversation_id=<id>` | 发消息 + 收事件的主通道 | `write:agents` |
 | `WS /api/v1/ws/runs/{run_id}/events?token=<凭据>&after=<游标>` | 订阅**已存在**的运行 | `read` |
 
-实现分别在 `backend/app/api/v1/integrations/ws_routes.py:164` 与 `backend/app/api/v1/integrations/ws_routes.py:319`。
+实现分别在 `backend/app/api/v1/integrations/ws.py:164` 与 `backend/app/api/v1/integrations/ws.py:319`。
 
 ### 3.2 帧格式：平铺，与 SSE 事件字典一致
 
@@ -109,13 +109,13 @@ SSE 是**单向**的：服务端 → 客户端。要发一条消息，客户端�
 
 ### 3.4 租户、request_id、访问日志：自己写
 
-`backend/app/api/v1/integrations/ws_routes.py:87` 的 `_ws_context()` 是 WS 自己的请求上下文：
+`backend/app/api/v1/integrations/ws.py:87` 的 `_ws_context()` 是 WS 自己的请求上下文：
 
 - 起一个 `req_<hex>` 的 request_id，写进 `request_id_var`；
 - `set_tenant(None)` 起手、`reset_tenant()` 收尾 —— **必须成对**；
 - `principal_key_id_var` / `run_id_var` 一并起收。
 
-访问日志也自己写（`backend/app/api/v1/integrations/ws_routes.py:109` 的 `_log_connection`）：
+访问日志也自己写（`backend/app/api/v1/integrations/ws.py:109` 的 `_log_connection`）：
 中间件不覆盖 WS，结构化日志里的 `request_id` 由日志格式化器从 contextvar 取，
 所以只要 contextvar 在位，日志就能和 HTTP 的日志对上。
 
@@ -145,7 +145,7 @@ hub.create(run_id) → subscribe() → create_task() → publish() → close() �
 响应开始迭代前就跑完，届时事件会被发进「还不存在的订阅者」而丢失。
 
 回放侧对应 `backend/app/services/execution/run_stream.py:223` 的 `replay_run_events(...)`，
-与 `backend/app/api/v1/execution/run_routes.py:94` 的 SSE 回放同一套口径（游标、轮询间隔
+与 `backend/app/api/v1/execution/run.py:94` 的 SSE 回放同一套口径（游标、轮询间隔
 `run_stream_poll_seconds`、最长跟随 `run_stream_max_seconds`）。
 
 ### 3.7 断开只退订，不取消运行
@@ -185,7 +185,7 @@ hub.create(run_id) → subscribe() → create_task() → publish() → close() �
 `backend/tests/test_openapi.py` 不受影响）：
 
 ```python
-from app.api.v1.integrations.ws_routes import router as ws_router
+from app.api.v1.integrations.ws import router as ws_router
 app.include_router(ws_router)
 ```
 

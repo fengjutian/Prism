@@ -75,7 +75,7 @@ curl -X POST -H "Authorization: Bearer $API_KEY" \
 | 关注点 | 位置 |
 |---|---|
 | 导出/导入逻辑 | `backend/app/services/backup/service.py` |
-| 接口 | `backend/app/api/v1/operations/backup_routes.py` |
+| 接口 | `backend/app/api/v1/operations/backup.py` |
 | 上限配置 | `BACKUP_MAX_BYTES` |
 
 ## 7. 测试

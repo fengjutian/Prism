@@ -123,8 +123,8 @@ runtime_config.resolve("context_max_chars", tenant_id)       # 值 + 来源
 | PUT | `/api/v1/runtime-settings/{key}` | `write:policy` | 写入 / 覆盖租户级值 |
 | DELETE | `/api/v1/runtime-settings/{key}` | `write:policy` | 删除覆盖，回到环境变量 |
 
-路由在 `backend/app/api/v1/operations/runtime_settings_routes.py`，写法照
-`backend/app/api/v1/identity/preference_routes.py:26`（`APIRouter(prefix="/api/v1")` +
+路由在 `backend/app/api/v1/operations/runtime_settings.py`，写法照
+`backend/app/api/v1/identity/preference.py:26`（`APIRouter(prefix="/api/v1")` +
 `backend/app/api/deps.py:89` 的 `require_permission`）。
 写权限用 `write:policy`（`backend/app/core/security.py:27`，只有 admin 有）：
 改租户级行为参数是管理员的活，developer 与 viewer 不该碰。
@@ -181,7 +181,7 @@ ORM 层统一施加租户过滤（`backend/app/db/tenancy.py:24`）；服务层*
 `backend/app/main.py` 已注册（import 段 + `include_router`）：
 
 ```python
-from app.api.v1.operations.runtime_settings_routes import router as runtime_settings_router
+from app.api.v1.operations.runtime_settings import router as runtime_settings_router
 # ...
 app.include_router(runtime_settings_router)
 ```

@@ -98,7 +98,7 @@
 
 ### 3.4 接口
 
-在 `backend/app/api/v1/operations/backup_routes.py` **新增**（既有的 `/backup/export`、
+在 `backend/app/api/v1/operations/backup.py` **新增**（既有的 `/backup/export`、
 `/backup/import` 一字未改）：
 
 | 端点 | 权限 | 说明 |

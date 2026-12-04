@@ -1,18 +1,8 @@
-"""`app/api` 的目录约定，用测试守住。
-
-这些规则在重构方案里只是几句话，落地后很容易被下一个人（或下一次赶工）破坏：
-新端点直接扔回 `app/api/` 平铺、在业务模块里再顺手 `include_router`。等文件又
-散成一地，才发现约定早就没了。
-
-其中 `LEGACY_FLAT_MODULES` 是一份**只减不增**的名单：它是还没迁进 `v1/<域>/`
-的历史模块，等于一张公开的待办清单。迁移完一个就从名单里删掉一个；名单里
-留着已经不存在的文件会直接失败，所以它不会烂在仓库里。
-"""
+"""检查 API 的目录和路由注册约定。"""
 
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 
 API = Path(__file__).resolve().parents[1] / "app" / "api"
@@ -21,63 +11,6 @@ V1 = API / "v1"
 #: FastAPI 的 HTTP 方法装饰器。
 _ROUTE_METHODS = frozenset({"get", "post", "put", "patch", "delete", "websocket"})
 
-#: 尚未迁入 `v1/<域>/` 的平铺路由模块。**只能删，不能加。**
-LEGACY_FLAT_MODULES = frozenset(
-    {
-        "abac_routes.py",
-        "admin_routes.py",
-        "agent_release_routes.py",
-        "agent_template_routes.py",
-        "agent_version_routes.py",
-        "approval_flow_routes.py",
-        "approval_routes.py",
-        "auth_routes.py",
-        "avatar_routes.py",
-        "avatar_upload.py",
-        "backup_routes.py",
-        "channel_admin_routes.py",
-        "channel_routes.py",
-        "channel_webhook_routes.py",
-        "conversation_version_routes.py",
-        "cron_routes.py",
-        "expert_market_routes.py",
-        "gateway_routes.py",
-        "git_routes.py",
-        "governance_routes.py",
-        "impersonation_routes.py",
-        "invitation_routes.py",
-        "knowledge_routes.py",
-        "knowledge_upload.py",
-        "mcp_market_upload.py",
-        "mcp_routes.py",
-        "memory_routes.py",
-        "model_download_routes.py",
-        "model_routes.py",
-        "oauth_routes.py",
-        "persona_routes.py",
-        "plugin_market_routes.py",
-        "plugin_market_upload.py",
-        "preference_routes.py",
-        "profile_routes.py",
-        "run_routes.py",
-        "runtime_settings_routes.py",
-        "search_routes.py",
-        "secret_routes.py",
-        "setup_routes.py",
-        "skill_package_routes.py",
-        "skill_package_upload.py",
-        "skill_routes.py",
-        "slash_routes.py",
-        "team_routes.py",
-        "tenant_routes.py",
-        "terminal_routes.py",
-        "tool_catalog_routes.py",
-        "usage_routes.py",
-        "version_routes.py",
-        "workflow_routes.py",
-        "ws_routes.py",
-    }
-)
 
 
 def _python_files(base: Path) -> list[Path]:
@@ -117,19 +50,11 @@ def test_no_new_flat_endpoint_modules() -> None:
     offenders = [
         path.name
         for path in API.glob("*.py")
-        if path.name not in LEGACY_FLAT_MODULES and _defines_endpoints(path)
+        if _defines_endpoints(path)
     ]
     assert not offenders, f"新端点请放到 app/api/v1/<域>/ 下，这些文件是平铺的：{offenders}"
 
 
-def test_legacy_allowlist_has_no_stale_entries() -> None:
-    """名单里留着已经不存在的文件 → 失败。
-
-    迁移完一个模块就该把它从 `LEGACY_FLAT_MODULES` 删掉；忘了删会让这份名单
-    慢慢失去意义，最后没人知道还有多少没迁。
-    """
-    stale = sorted(name for name in LEGACY_FLAT_MODULES if not (API / name).exists())
-    assert not stale, f"这些模块已经不存在了，请从 LEGACY_FLAT_MODULES 里删掉：{stale}"
 
 
 def test_god_modules_stay_split() -> None:
@@ -163,15 +88,22 @@ def test_include_router_only_in_registry_or_package_init() -> None:
     assert not offenders, f"include_router 只该出现在 api/router.py 或域包 __init__.py：{offenders}"
 
 
-def test_every_v1_package_exposes_a_router() -> None:
-    """每个域包都对外暴露 `router`，注册表只认这个名字。"""
-    packages = [p for p in V1.iterdir() if p.is_dir() and (p / "__init__.py").is_file()]
+def test_every_v1_endpoint_module_is_registered() -> None:
+    """域可以聚合路由，也可以由全局注册表按匹配顺序逐个挂载。"""
+    from app.main import app
+
+    mounted = {
+        route.endpoint.__module__
+        for route in app.routes
+        if hasattr(route, "endpoint")
+    }
     missing = [
-        p.name
-        for p in packages
-        if not re.search(r"^router = APIRouter\(", (p / "__init__.py").read_text(encoding="utf-8"), re.MULTILINE)
+        path.relative_to(V1).as_posix()
+        for path in _python_files(V1)
+        if _defines_endpoints(path)
+        and "app.api.v1." + ".".join(path.relative_to(V1).with_suffix("").parts) not in mounted
     ]
-    assert not missing, f"这些域包的 __init__.py 没有定义 router：{missing}"
+    assert not missing, f"这些端点模块未注册：{missing}"
 
 
 def test_endpoint_modules_stay_small() -> None:

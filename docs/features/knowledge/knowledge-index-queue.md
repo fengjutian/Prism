@@ -186,7 +186,7 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 | 「需要 OCR」信号 | `backend/app/services/knowledge_base/parsing.py:31` `NeedsOcrError` |
 | 幂等切块 | `backend/app/services/knowledge_base/knowledge.py:60` `replace_document_chunks` |
 | 上传入口 | `backend/app/api/v1/knowledge/knowledge_upload.py:59` |
-| 任务接口 | `backend/app/api/v1/knowledge/knowledge_routes.py:281`、`:306`、`:265` |
+| 任务接口 | `backend/app/api/v1/knowledge/knowledge.py:281`、`:306`、`:265` |
 | worker 启停 | `backend/app/main.py:79` `lifespan` |
 | 前端状态列与重试 | `frontend/src/features/knowledge/KnowledgePanel.tsx` |
 

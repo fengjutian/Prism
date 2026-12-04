@@ -46,7 +46,7 @@ def _mount_mcp_router() -> None:
     集成时 ``app/main.py`` 会统一注册这个 router；在那之前测试也得能打到
     这些端点，所以在测试模块里挂一次。已经挂过就跳过，避免重复注册。
     """
-    from app.api.v1.tools.mcp_routes import router as mcp_router
+    from app.api.v1.tools.mcp_servers import router as mcp_router
     from app.main import app as fastapi_app
 
     paths = {getattr(route, "path", "") for route in fastapi_app.routes}

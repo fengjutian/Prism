@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.v1.agents.persona_routes import router as persona_router
+from app.api.v1.agents.persona import router as persona_router
 from app.core.config import settings
 from app.main import app
 from app.services.persona import loader, mbti_profiles

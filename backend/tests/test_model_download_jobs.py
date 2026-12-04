@@ -17,7 +17,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from app.api.v1.integrations.model_download_routes import router as model_download_router
+from app.api.v1.integrations.model_download import router as model_download_router
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal

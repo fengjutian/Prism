@@ -227,7 +227,7 @@
 | 关注点 | 位置 |
 |---|---|
 | 命令目录与执行 | `backend/app/services/conversations/slash.py` |
-| 接口 | `backend/app/api/v1/conversations/slash_routes.py` |
+| 接口 | `backend/app/api/v1/conversations/slash.py` |
 | DTO | `backend/app/schemas/dto.py`（`SlashCommandRead` / `SlashCommandListRead` / `SlashExecuteRequest` / `SlashExecuteResult`） |
 | 路由注册 | `backend/app/main.py` |
 | 渠道侧命令 | `backend/app/services/channels/core.py`（`handle_inbound` → `_handle_slash_command`） |

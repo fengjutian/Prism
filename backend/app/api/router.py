@@ -19,68 +19,70 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.api.v1.governance.abac_routes import router as abac_router
-from app.api.v1.operations.admin_routes import router as admin_router
-from app.api.v1.agents.agent_release_routes import router as agent_release_router
-from app.api.v1.agents.agent_template_routes import router as agent_template_router
-from app.api.v1.agents.agent_version_routes import router as agent_version_router
-from app.api.v1.governance.approval_flow_routes import router as approval_flow_router
-from app.api.v1.governance.approval_routes import router as approval_router
-from app.api.v1.identity.auth_routes import router as auth_router
-from app.api.v1.agents.avatar_routes import router as avatar_router
+from app.api.v1.governance.abac import router as abac_router
+from app.api.v1.operations.admin import router as admin_router
+from app.api.v1.agents.agent_release import router as agent_release_router
+from app.api.v1.agents.agent_template import router as agent_template_router
+from app.api.v1.agents.agent_version import router as agent_version_router
+from app.api.v1.governance.approval_flow import router as approval_flow_router
+from app.api.v1.governance.approval import router as approval_router
+from app.api.v1.identity.auth import router as auth_router
+from app.api.v1.agents.avatar import router as avatar_router
 from app.api.v1.agents.avatar_upload import router as avatar_upload_router
 from app.api.v1.agents.avatar_upload import unavailable_router as avatar_upload_unavailable
-from app.api.v1.operations.backup_routes import router as backup_router
-from app.api.v1.integrations.channel_admin_routes import router as channel_admin_router
-from app.api.v1.integrations.channel_routes import router as channel_router
-from app.api.v1.integrations.channel_webhook_routes import router as channel_webhook_router
-from app.api.v1.conversations.conversation_version_routes import router as conversation_version_router
-from app.api.v1.execution.cron_routes import router as cron_router
-from app.api.v1.agents.expert_market_routes import router as expert_market_router
-from app.api.v1.integrations.gateway_routes import router as gateway_router
-from app.api.v1.execution.git_routes import router as git_router
-from app.api.v1.governance.governance_routes import router as governance_router
-from app.api.v1.identity.impersonation_routes import router as impersonation_router
-from app.api.v1.identity.invitation_routes import router as invitation_router
-from app.api.v1.knowledge.knowledge_routes import router as knowledge_router
+from app.api.v1.operations.backup import router as backup_router
+from app.api.v1.integrations.channel_admin import router as channel_admin_router
+from app.api.v1.integrations.channel import router as channel_router
+from app.api.v1.integrations.channel_webhook import router as channel_webhook_router
+from app.api.v1.conversations.conversation_version import router as conversation_version_router
+from app.api.v1.execution.cron import router as cron_router
+from app.api.v1.agents.expert_market import router as expert_market_router
+from app.api.v1.integrations.gateway import router as gateway_router
+from app.api.v1.execution.git import router as git_router
+from app.api.v1.governance.governance import router as governance_router
+from app.api.v1.identity.impersonation import router as impersonation_router
+from app.api.v1.identity.invitation import router as invitation_router
+from app.api.v1.knowledge.knowledge import router as knowledge_router
 from app.api.v1.knowledge.knowledge_upload import router as knowledge_upload_router
 from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.v1.tools.mcp_market_upload import router as mcp_market_upload_router
 from app.api.v1.tools.mcp_market_upload import unavailable_router as mcp_market_upload_unavailable
-from app.api.v1.tools.mcp_routes import router as mcp_router
-from app.api.v1.knowledge.memory_routes import router as memory_router
-from app.api.v1.integrations.model_download_routes import router as model_download_router
-from app.api.v1.integrations.model_routes import router as model_router
-from app.api.v1.identity.oauth_routes import router as oauth_router
-from app.api.v1.agents.persona_routes import router as persona_router
-from app.api.v1.tools.plugin_market_routes import router as plugin_market_router
+from app.api.v1.tools.mcp_servers import router as mcp_router
+from app.api.v1.knowledge.memory import router as memory_router
+from app.api.v1.integrations.model_download import router as model_download_router
+from app.api.v1.integrations.model import router as model_router
+from app.api.v1.identity.oauth import router as oauth_router
+from app.api.v1.agents.persona import router as persona_router
+from app.api.v1.tools.plugin_market import router as plugin_market_router
 from app.api.v1.tools.plugin_market_upload import router as plugin_market_upload_router
 from app.api.v1.tools.plugin_market_upload import unavailable_router as plugin_market_upload_unavailable
-from app.api.v1.identity.preference_routes import router as preference_router
-from app.api.v1.identity.profile_routes import router as profile_router
-from app.api.v1.execution.run_routes import router as run_router
-from app.api.v1.operations.runtime_settings_routes import router as runtime_settings_router
-from app.api.v1.knowledge.search_routes import router as search_router
-from app.api.v1.governance.secret_routes import router as secret_router
-from app.api.v1.operations.setup_routes import router as setup_router
-from app.api.v1.tools.skill_package_routes import router as skill_package_router
+from app.api.v1.identity.preference import router as preference_router
+from app.api.v1.identity.profile import router as profile_router
+from app.api.v1.execution.run import router as run_router
+from app.api.v1.operations.runtime_settings import router as runtime_settings_router
+from app.api.v1.knowledge.search import router as search_router
+from app.api.v1.governance.secret import router as secret_router
+from app.api.v1.operations.setup import router as setup_router
+from app.api.v1.tools.skill_package import router as skill_package_router
 from app.api.v1.tools.skill_package_upload import router as skill_package_upload_router
 from app.api.v1.tools.skill_package_upload import unavailable_router as skill_package_upload_unavailable
-from app.api.v1.tools.skill_routes import router as skill_router
-from app.api.v1.conversations.slash_routes import router as slash_router
-from app.api.v1.identity.team_routes import router as team_router
-from app.api.v1.identity.tenant_routes import router as tenant_router
-from app.api.v1.execution.terminal_routes import router as terminal_router
-from app.api.v1.tools.tool_catalog_routes import router as tool_catalog_router
+from app.api.v1.tools.skill import router as skill_router
+from app.api.v1.conversations.slash import router as slash_router
+from app.api.v1.identity.team import router as team_router
+from app.api.v1.identity.tenant import router as tenant_router
+from app.api.v1.execution.terminal import router as terminal_router
+from app.api.v1.tools.tool_catalog import router as tool_catalog_router
 from app.api.uploads import include_upload_router
-from app.api.v1.operations.usage_routes import router as usage_router
+from app.api.v1.operations.usage import router as usage_router
 from app.api.v1 import agents as v1_agents
 from app.api.v1 import conversations as v1_conversations
 from app.api.v1 import governance as v1_governance
 from app.api.v1 import tools as v1_tools
-from app.api.v1.operations.version_routes import router as version_router
-from app.api.v1.execution.workflow_routes import router as workflow_router
-from app.api.v1.integrations.ws_routes import router as ws_router
+from app.api.v1.operations.version import router as version_router
+from app.api.v1.execution.workflow_agent_runs import router as workflow_agent_runs_router
+from app.api.v1.execution.workflow_definitions import router as workflow_definitions_router
+from app.api.v1.execution.workflow_executions import router as workflow_executions_router
+from app.api.v1.integrations.ws import router as ws_router
 
 
 def register_routers(app: FastAPI) -> None:
@@ -103,7 +105,7 @@ def register_routers(app: FastAPI) -> None:
     # ── 身份与组织 ─────────────────────────────────────────────────────────
     app.include_router(auth_router)
     # 首启向导：这两个端点**免认证**（首启时系统里还没有凭据），
-    # 鉴权由端点自己严格条件化（见 api/v1/operations/setup_routes.py 的模块说明）。
+    # 鉴权由端点自己严格条件化（见 api/v1/operations/setup.py 的模块说明）。
     app.include_router(setup_router)
     app.include_router(team_router)
     app.include_router(invitation_router)
@@ -114,7 +116,9 @@ def register_routers(app: FastAPI) -> None:
 
     # ── 执行与编排 ─────────────────────────────────────────────────────────
     app.include_router(run_router)
-    app.include_router(workflow_router)
+    app.include_router(workflow_agent_runs_router)
+    app.include_router(workflow_definitions_router)
+    app.include_router(workflow_executions_router)
     app.include_router(cron_router)
     app.include_router(slash_router)
     app.include_router(terminal_router)

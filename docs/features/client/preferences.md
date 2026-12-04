@@ -98,7 +98,7 @@
 
 ### 3.4 接口
 
-`backend/app/api/v1/identity/preference_routes.py`，身份一律取 `Principal.user_id`：
+`backend/app/api/v1/identity/preference.py`，身份一律取 `Principal.user_id`：
 
 | 端点 | 权限 | 说明 |
 |---|---|---|
@@ -173,9 +173,9 @@
 | `backend/alembic/versions/a7d3f9c15e82_add_users_and_user_preferences.py` | 迁移（建表 + 回填 + 改主键） |
 | `backend/app/services/identity/users.py` | `UserService`：取或建人、密钥绑定、列表、改绑、`resolve_principal_user` |
 | `backend/app/services/identity/preferences.py` | `PreferenceService`：按 `user_id` 读 / 合并 / 删 + 校验 |
-| `backend/app/api/v1/identity/preference_routes.py` | 3 个端点（身份取 `Principal.user_id`） |
-| `backend/app/api/v1/identity/auth_routes.py` | `GET /api/v1/users`、`POST /api/v1/users`；建密钥可带 `user_id` |
-| `backend/app/api/v1/operations/admin_routes.py` | 租户里的人、改绑密钥到人 |
+| `backend/app/api/v1/identity/preference.py` | 3 个端点（身份取 `Principal.user_id`） |
+| `backend/app/api/v1/identity/auth.py` | `GET /api/v1/users`、`POST /api/v1/users`；建密钥可带 `user_id` |
+| `backend/app/api/v1/operations/admin.py` | 租户里的人、改绑密钥到人 |
 | `backend/app/api/deps.py` | `resolve_principal_user` 的调用点（`set_tenant` 之后） |
 | `backend/app/core/security.py` | `Principal.user_id`；`write:preferences` 权限点（所有角色都有） |
 | `backend/app/schemas/dto.py` | `PreferenceRead` / `PreferenceUpdate` / `UserRead` / `UserCreate` |

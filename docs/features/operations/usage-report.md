@@ -81,7 +81,7 @@
 | 关注点 | 位置 |
 |---|---|
 | 聚合逻辑 | `backend/app/services/usage_reporting/usage.py` |
-| 接口 | `backend/app/api/v1/operations/usage_routes.py` |
+| 接口 | `backend/app/api/v1/operations/usage.py` |
 | DTO | `backend/app/schemas/dto.py`（`UsageOverviewRead` 等） |
 | 前端 | `frontend/src/features/usage/UsagePanel.tsx` `UsagePanel`、`frontend/src/App.tsx` 的「用量」视图 |
 

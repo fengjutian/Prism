@@ -15,7 +15,7 @@
 「已安装目录」来源：插件市场装完落在插件目录，MCP 装完落在受管目录。
 
 本模块只做「把两处来源合并成一份清单」，不做权限判定——权限在
-`app/api/v1/tools/mcp_routes.py` 与 `app/api/deps.py` 里。
+`app/api/v1/tools/mcp_servers.py` 与 `app/api/deps.py` 里。
 
 **两种传输**：stdio（本地子进程，填 ``command``）与 streamable-http
 （填 ``url`` + ``headers``）。**url 非空即走 http**，否则走 stdio；

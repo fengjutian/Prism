@@ -244,7 +244,7 @@ def test_every_api_route_requires_authentication():
     # 登录/登出天然不能要求已登录（OAuth / LDAP 同样在登录前调用）；渠道 webhook 靠平台签名自证身份，
     # 也不走 API Key（见 services/channels/webhook.py）；首启向导的两个端点
     # 必须在「系统里还没有任何凭据」时也能走通——它们的鉴权由端点自己
-    # 严格条件化（已初始化 → 409），见 api/v1/operations/setup_routes.py。
+    # 严格条件化（已初始化 → 409），见 api/v1/operations/setup.py。
     # 接受成员邀请靠**一次性令牌**自证身份（见 services/identity/membership_invitations.py）。
     # 除此之外所有 /api/v1 路由都必须鉴权。
     public = {

@@ -4,7 +4,7 @@
 MCP 服务器本身只能由运维在 `MCP_SERVERS` 里声明，或由平台超管从 MCP 市场
 装进受管目录。
 
-⚠️ `app/api/v1/tools/mcp_routes.py` 必须在本包**之前**注册（见 `app/api/router.py`）：
+⚠️ `app/api/v1/tools/mcp_servers.py` 必须在本包**之前**注册（见 `app/api/router.py`）：
 `/mcp/servers/{name}/install` 与这里的 `/mcp/servers/{server_name}/sync`
 同属一层，顺序反了会被对方的路径参数吃掉。
 """

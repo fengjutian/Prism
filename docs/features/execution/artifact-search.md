@@ -122,7 +122,7 @@ FTS5 索引不在 ORM 里，**每条查询都自己带 `tenant_id` 条件**，
 
 ### 4.3 需要接线的一处
 
-`GET /api/v1/knowledge-bases`（`backend/app/api/v1/knowledge/knowledge_routes.py:89`）目前直接
+`GET /api/v1/knowledge-bases`（`backend/app/api/v1/knowledge/knowledge.py:89`）目前直接
 `select(KnowledgeBase)`，系统库会出现在列表里。接线方式见交付报告。
 
 ### 4.4 开关

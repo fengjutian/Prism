@@ -15,7 +15,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from app.api.v1.operations.admin_routes import router as admin_router
+from app.api.v1.operations.admin import router as admin_router
 from app.core.security import hash_api_key
 from app.db.session import SessionLocal
 from app.main import app

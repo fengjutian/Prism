@@ -1,0 +1,249 @@
+"""工作流执行、审批和表单接口。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_principal, principal_actor, require_permission
+from app.api.helpers import count_rows, get_or_404
+from app.api.v1.execution.workflow_common import WORKFLOW_ERRORS
+from app.api.v1.execution.workflow_definitions import _definition
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, WRITE_AGENTS, Principal
+from app.db.session import get_db
+from app.models.entities import WorkflowExecution
+from app.schemas.dto import (
+    Page,
+    WorkflowApprovalCreate,
+    WorkflowExecutionDetailRead,
+    WorkflowExecutionRead,
+    WorkflowFormCreate,
+    WorkflowRunCreate,
+)
+from app.services.audit.service import AuditService
+from app.workflows import execution, graph
+from app.workflows.backends import get_backend, start_safely
+
+_PAGE_SIZE = 50
+_MAX_PAGE_SIZE = 200
+
+router = APIRouter(prefix="/api/v1", tags=["workflows"], dependencies=[Depends(get_principal)])
+
+
+@router.post(
+    "/workflow-definitions/{workflow_id}/runs",
+    response_model=WorkflowExecutionRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=WORKFLOW_ERRORS,
+    summary="按定义跑一次（202 + 轮询执行状态）",
+)
+def start_definition_run(
+    workflow_id: str,
+    payload: WorkflowRunCreate,
+    background: BackgroundTasks,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = _definition(db, workflow_id)
+    if not item.enabled:
+        raise AppError(ErrorCode.CONFLICT, "该工作流已停用，不能发起运行", status_code=409)
+    # 先校验后端配置（无副作用），配置写错时不留孤儿执行记录
+    get_backend()
+
+    execution_item = graph.start(db, item, payload_input=payload.input)
+    AuditService(db).record(
+        action="workflow.run_started",
+        actor=principal_actor(principal),
+        resource=f"workflow-definition:{item.id}",
+        decision="allow",
+        reason="按定义运行",
+        detail={
+            "execution_id": execution_item.id,
+            "version": item.version,
+            "input_keys": sorted(payload.input),
+        },
+    )
+    db.commit()
+    db.refresh(execution_item)
+
+    background.add_task(start_safely, execution_item.id)
+    return execution_item
+
+
+def _detail(db: Session, item: WorkflowExecution) -> WorkflowExecutionDetailRead:
+    payload = item.payload or {}
+    return WorkflowExecutionDetailRead(
+        id=item.id,
+        kind=item.kind,
+        status=item.status,
+        step=item.step,
+        workflow_id=item.workflow_id,
+        current_node=item.current_node,
+        output=item.output,
+        error_code=item.error_code,
+        error_message=item.error_message,
+        attempts=item.attempts,
+        created_at=item.created_at,
+        started_at=item.started_at,
+        finished_at=item.finished_at,
+        node_outputs=item.node_outputs or None,
+        approval=payload.get("approval"),
+        form=payload.get("form"),
+        delay=payload.get("delay"),
+        subflow=payload.get("subflow"),
+        input=payload.get("input"),
+    )
+
+
+@router.get(
+    "/workflow-executions",
+    response_model=Page[WorkflowExecutionRead],
+    responses=WORKFLOW_ERRORS,
+    summary="执行列表",
+)
+def list_executions(
+    workflow_id: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(_PAGE_SIZE, ge=1, le=_MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    conditions = []
+    if workflow_id:
+        conditions.append(WorkflowExecution.workflow_id == workflow_id)
+    if status_filter:
+        conditions.append(WorkflowExecution.status == status_filter)
+    total = count_rows(db, WorkflowExecution, *conditions)
+    statement = select(WorkflowExecution)
+    if conditions:
+        statement = statement.where(*conditions)
+    items = db.scalars(
+        statement.order_by(WorkflowExecution.created_at.desc(), WorkflowExecution.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return Page[WorkflowExecutionRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/workflow-executions/{execution_id}",
+    response_model=WorkflowExecutionDetailRead,
+    responses=WORKFLOW_ERRORS,
+    summary="执行详情（含每个节点产出与待审批信息）",
+)
+def get_execution_detail(
+    execution_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    return _detail(db, get_or_404(db, WorkflowExecution, execution_id, "工作流执行"))
+
+
+@router.post(
+    "/workflow-executions/{execution_id}/resume",
+    response_model=WorkflowExecutionDetailRead,
+    responses=WORKFLOW_ERRORS,
+    summary="续跑节点图执行",
+)
+def resume_definition_run(
+    execution_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    if item.kind != graph.KIND_WORKFLOW_RUN:
+        raise AppError(ErrorCode.CONFLICT, "该执行不是节点图工作流", status_code=409)
+    if item.status == execution.STATUS_FAILED:
+        raise AppError(ErrorCode.CONFLICT, "执行已失败，不自动重试；请新建一次运行", status_code=409)
+    if item.status == graph.STATUS_WAITING_APPROVAL:
+        raise AppError(ErrorCode.CONFLICT, "该执行在等人工审批，请走 approve", status_code=409)
+
+    graph.resume(execution_id)
+    db.expire_all()
+    result = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    AuditService(db).record(
+        action="workflow.resumed",
+        actor=principal_actor(principal),
+        resource=f"workflow:{execution_id}",
+        decision="allow",
+        reason="手动续跑",
+        detail={"status": result.status, "step": result.step},
+    )
+    db.commit()
+    return _detail(db, result)
+
+
+@router.post(
+    "/workflow-executions/{execution_id}/approve",
+    response_model=WorkflowExecutionDetailRead,
+    responses=WORKFLOW_ERRORS,
+    summary="批准 / 拒绝挂起的审批节点",
+)
+def approve_execution_node(
+    execution_id: str,
+    payload: WorkflowApprovalCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    if item.kind != graph.KIND_WORKFLOW_RUN:
+        raise AppError(ErrorCode.CONFLICT, "该执行不是节点图工作流", status_code=409)
+
+    result = graph.approve(
+        execution_id,
+        approved=payload.approved,
+        actor=principal_actor(principal),
+        reason=payload.reason,
+        token=payload.token,
+    )
+    db.expire_all()
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    AuditService(db).record(
+        action="workflow.approved" if payload.approved else "workflow.rejected",
+        actor=principal_actor(principal),
+        resource=f"workflow:{execution_id}",
+        decision="allow" if payload.approved else "deny",
+        reason=payload.reason or ("批准" if payload.approved else "拒绝"),
+        detail={"status": result["status"], "node": result.get("node")},
+    )
+    db.commit()
+    return _detail(db, item)
+
+
+@router.post(
+    "/workflow-executions/{execution_id}/form",
+    response_model=WorkflowExecutionDetailRead,
+    responses=WORKFLOW_ERRORS,
+    summary="提交 form 节点的表单并续跑",
+)
+def submit_execution_form(
+    execution_id: str,
+    payload: WorkflowFormCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    if item.kind != graph.KIND_WORKFLOW_RUN:
+        raise AppError(ErrorCode.CONFLICT, "该执行不是节点图工作流", status_code=409)
+    result = graph.submit_form(
+        execution_id,
+        payload.values,
+        actor=principal_actor(principal),
+        token=payload.token,
+    )
+    db.expire_all()
+    item = get_or_404(db, WorkflowExecution, execution_id, "工作流执行")
+    AuditService(db).record(
+        action="workflow.form_submitted",
+        actor=principal_actor(principal),
+        resource=f"workflow:{execution_id}",
+        decision="allow",
+        reason="提交工作流表单",
+        detail={"status": result["status"], "fields": sorted(payload.values)},
+    )
+    db.commit()
+    db.refresh(item)
+    return _detail(db, item)

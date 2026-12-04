@@ -182,7 +182,7 @@ MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 |---|---|
 | `backend/app/services/integrations/mcp_servers.py` | `McpServerSpec`（含 `url` / `headers` / `transport`）、两个来源的合并、`resolve_mcp_server`、`resolve_transport` |
 | `backend/app/services/integrations/mcp_market.py` | 市场发现、安装、卸载、**zip 包上传**、路径安全 |
-| `backend/app/api/v1/tools/mcp_routes.py` | 清单 / 市场 / 安装 / 卸载 / 工具预览 |
+| `backend/app/api/v1/tools/mcp.py` | 清单 / 市场 / 安装 / 卸载 / 工具预览 |
 | `backend/app/api/v1/tools/mcp_market_upload.py` | 市场包上传端点（按 `python-multipart` 降级为 501） |
 | `backend/app/services/integrations/mcp_client.py` | 子进程环境隔离 + `McpHttpClient`（JSON / SSE）+ `build_client` |
 | `backend/app/services/integrations/mcp_pool.py` | 配置指纹（含 url / headers）+ 按传输建客户端 |

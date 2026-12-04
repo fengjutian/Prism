@@ -88,7 +88,7 @@ Agent 编辑框里的自由文本字段，本质上让用户**手输一个外键
 
 ### 3.1 后端
 
-新增两个端点（`backend/app/api/v1/tools/skill_routes.py`）：
+新增两个端点（`backend/app/api/v1/tools/skill.py`）：
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
@@ -181,7 +181,7 @@ Agent 编辑框里的自由文本换成**复选框列表**：
 | 关注点 | 位置 |
 |---|---|
 | 引用扫描 | `backend/app/services/skills_catalog/skills.py`（`find_referencing_agents`） |
-| 接口 | `backend/app/api/v1/tools/skill_routes.py` |
+| 接口 | `backend/app/api/v1/tools/skill.py` |
 | DTO | `backend/app/schemas/dto.py`（`AgentRef` / `SkillReferencesRead`） |
 | 前端面板 | `frontend/src/features/skills/SkillsPanel.tsx`（`AgentsPanel` 的技能选择器在 `frontend/src/features/skills/SkillBindings.tsx`） |
 | 前端 API | `frontend/src/api.ts`（`skills` / `createSkill` / `updateSkill` / `deleteSkill` / `skillReferences`） |

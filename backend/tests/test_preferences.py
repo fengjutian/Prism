@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.v1.identity.preference_routes import router as preference_router
+from app.api.v1.identity.preference import router as preference_router
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.main import app

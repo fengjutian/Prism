@@ -48,7 +48,7 @@ def require_platform_admin(principal: Principal = Depends(get_principal)) -> Pri
 - `platform_admin` 标记——**只能由引导流程或运维直接改库授予，仓库里没有任何 API 能写它**；
 - 租户内角色是 admin。
 
-原先这个判定散在两处（`api/v1/operations/usage_routes.py` 与 `api/v1/tools/plugin_market_routes.py` 的 `_require_platform_admin`），现在收成一处依赖。
+原先这个判定散在两处（`api/v1/operations/usage.py` 与 `api/v1/tools/plugin_market.py` 的 `_require_platform_admin`），现在收成一处依赖。
 
 ### 3.2 跨租户读怎么绕过 ORM 租户过滤
 
@@ -111,7 +111,7 @@ select(Membership).where(...).execution_options(**{INCLUDE_ALL_TENANTS: True})
 |---|---|
 | `backend/app/api/deps.py` | `require_platform_admin` |
 | `backend/app/services/admin.py` | `AdminService`：全部跨租户查询集中在这里 |
-| `backend/app/api/v1/operations/admin_routes.py` | 6 个管理端点 |
+| `backend/app/api/v1/operations/admin.py` | 6 个管理端点 |
 | `backend/app/core/security.py` | `Principal.platform_admin` 字段（早已存在） |
 | `frontend/src/features/admin/AdminPanel.tsx` | 控制台界面 |
 | `backend/tests/test_admin_routes.py` | 权限、跨租户可见性、租户启停、审计 |

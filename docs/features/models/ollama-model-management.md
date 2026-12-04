@@ -148,7 +148,7 @@ HTTP 请求早已返回并提交，不存在一个正攥着写事务的调用方
 
 ### 3.6 接口
 
-路由在 `backend/app/api/v1/integrations/model_download_routes.py`（**独立路由文件**）。
+路由在 `backend/app/api/v1/integrations/model_download.py`（**独立路由文件**）。
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
@@ -190,7 +190,7 @@ HTTP 请求早已返回并提交，不存在一个正攥着写事务的调用方
 
 ```python
 # backend/app/main.py
-from app.api.v1.integrations.model_download_routes import router as model_download_router
+from app.api.v1.integrations.model_download import router as model_download_router
 # ...
 app.include_router(model_download_router)
 ```
@@ -221,7 +221,7 @@ worker 入口是 `async def model_download_worker_loop()`（无参数），
 
 `backend/app/services/model_providers/ollama_provider.py:170` 提供了
 `list_installed_models()`（返回模型名列表）。主会话可以把它接进
-`GET /api/v1/models/enabled`（`backend/app/api/v1/integrations/model_routes.py:78`），
+`GET /api/v1/models/enabled`（`backend/app/api/v1/integrations/model.py:78`），
 让「已装模型」成为可用模型的一个来源。
 
 ### 5.4 文档索引与接口契约

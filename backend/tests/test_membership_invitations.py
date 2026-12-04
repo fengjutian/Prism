@@ -1,6 +1,6 @@
 """成员邀请：创建 / 接受 / 撤销 / 过期 / 幂等 / 跨租户 / 审计。
 
-外加「移除最后一个 admin 成员」的拦截（改在 api/v1/identity/tenant_routes.py 里）。
+外加「移除最后一个 admin 成员」的拦截（改在 api/v1/identity/tenant.py 里）。
 """
 
 from __future__ import annotations

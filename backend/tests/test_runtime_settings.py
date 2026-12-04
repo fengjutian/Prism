@@ -19,7 +19,7 @@ from contextlib import contextmanager
 import pytest
 from sqlalchemy import select
 
-from app.api.v1.operations.runtime_settings_routes import router as runtime_settings_router
+from app.api.v1.operations.runtime_settings import router as runtime_settings_router
 from app.core import runtime_config
 from app.core.config import Settings, settings
 from app.core.errors import ErrorCode

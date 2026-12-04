@@ -11,7 +11,7 @@ WebSocket 握手**不经过** HTTP 那套中间件与依赖注入：
   必须自己校验 `Origin`，否则任意站点都能对本机 WS 发起连接。
 
 所以本模块只做两件事：**校验来源**、**解析身份**。
-租户落地、访问日志与 contextvar 的收尾由调用方（`app/api/v1/integrations/ws_routes.py`）
+租户落地、访问日志与 contextvar 的收尾由调用方（`app/api/v1/integrations/ws.py`）
 按连接的完整生命周期负责。
 
 ## 关闭码

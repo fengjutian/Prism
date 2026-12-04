@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from app.api.v1.tools.skill_package_routes import router as skill_package_router
+from app.api.v1.tools.skill_package import router as skill_package_router
 from app.api.v1.tools.skill_package_upload import router as skill_package_upload_router
 from app.core.config import settings
 from app.db.session import SessionLocal

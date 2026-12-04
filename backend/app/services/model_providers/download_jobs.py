@@ -18,7 +18,7 @@ SQLite 的写锁会被反复抢（`services/model_providers/gateway.py` 里
 
 **租户隔离。** 任务表是 `TenantScoped`：A 租户的任务 B 租户读不到。
 但**已装模型目录是机器级的**——Ollama 跑在这台机器上，模型是全租户共享的，
-所以「看目录 / 删模型」只给平台超管（见 `api/v1/integrations/model_download_routes.py`）。
+所以「看目录 / 删模型」只给平台超管（见 `api/v1/integrations/model_download.py`）。
 
 **谁在跑。** 进程内轮询（和索引 worker 一个模式）：单实例够用，多实例会
 重复处理——这一点在文档里明说，不假装支持。

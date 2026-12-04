@@ -50,9 +50,9 @@
 
 - OIDC 登录时记下 `email` claim（`backend/app/core/oidc.py` → `backend/app/core/security.py`
   的 `Principal.email` → `backend/app/services/identity/users.py:134` 的 `get_or_create`）；
-- 管理员手工建人时可以登记邮箱（`backend/app/api/v1/identity/auth_routes.py` 的 `POST /users`）。
+- 管理员手工建人时可以登记邮箱（`backend/app/api/v1/identity/auth.py` 的 `POST /users`）。
 
-### 3.3 接口（`backend/app/api/v1/identity/invitation_routes.py`）
+### 3.3 接口（`backend/app/api/v1/identity/invitation.py`）
 
 | 端点 | 权限 | 说明 |
 |---|---|---|
@@ -86,7 +86,7 @@
 
 原来只防了「停用最后一把 admin **密钥**」（`backend/app/services/identity/api_keys.py:193`），
 **没有防「删掉/降级最后一个 admin 成员**」——邀请功能一落地，这个洞就很明显。
-现在 `backend/app/api/v1/identity/tenant_routes.py:41` 的 `_ensure_not_last_admin` 拦住了两种操作
+现在 `backend/app/api/v1/identity/tenant.py:41` 的 `_ensure_not_last_admin` 拦住了两种操作
 （删除、降级），一律 **409**，并写一条 `decision="deny"` 的审计。
 
 ## 4. 边界
@@ -111,9 +111,9 @@
 | 关注点 | 位置 |
 |---|---|
 | 服务 | `backend/app/services/identity/membership_invitations.py` |
-| 接口 | `backend/app/api/v1/identity/invitation_routes.py` |
+| 接口 | `backend/app/api/v1/identity/invitation.py` |
 | DTO | `backend/app/schemas/invitation_dto.py` |
-| 最后一个 admin 拦截 | `backend/app/api/v1/identity/tenant_routes.py` |
+| 最后一个 admin 拦截 | `backend/app/api/v1/identity/tenant.py` |
 | 邮箱认领所需的最小改动 | `backend/app/services/identity/users.py`、`backend/app/core/security.py`、`backend/app/core/oidc.py`、`backend/app/schemas/dto.py` |
 
 ## 7. 测试

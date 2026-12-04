@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
-from app.api.v1.tools.plugin_market_routes import _require_platform_admin
+from app.api.v1.tools.plugin_market import _require_platform_admin
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.db.session import get_db

@@ -104,7 +104,7 @@ FastAPI 在**注册路由时**就要求 `python-multipart`，缺依赖会让整�
 | 关注点 | 位置 |
 |---|---|
 | 包解析 / 校验 / 安装 / 卸载 / hub 目录 | `backend/app/services/skills_catalog/skill_package.py` |
-| 接口 | `backend/app/api/v1/tools/skill_package_routes.py` |
+| 接口 | `backend/app/api/v1/tools/skill_package.py` |
 | 包上传（multipart，依赖缺失时降级 501） | `backend/app/api/v1/tools/skill_package_upload.py` |
 | frontmatter 解析（复用） | `backend/app/services/skills_catalog/skill_import.py` |
 | 引用者查询（复用） | `backend/app/services/skills_catalog/skills.py` |

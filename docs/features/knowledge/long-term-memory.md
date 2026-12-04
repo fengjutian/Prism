@@ -44,7 +44,7 @@
 |---|---|
 | 分词、打分、召回、提炼 | `backend/app/services/memory_store/memory.py` |
 | 注入 | `backend/app/services/agents/agent_runtime.py` `_start` |
-| 接口 | `backend/app/api/v1/knowledge/memory_routes.py` |
+| 接口 | `backend/app/api/v1/knowledge/memory.py` |
 | 模型 | `backend/app/models/entities.py` `Memory` |
 | 前端 | `panels.tsx` `MemoryPanel`、`App.tsx` 的「记忆」视图 |
 

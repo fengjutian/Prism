@@ -2,7 +2,7 @@
 
 > 状态：已实现。对标清单里「按工具调用配额」那一项。
 > 相关代码：`services/governance/tool_quota.py`、`services/tooling/tool_gateway.py`、
-> `api/v1/integrations/gateway_routes.py`。
+> `api/v1/integrations/gateway.py`。
 
 ## 1. 问题
 

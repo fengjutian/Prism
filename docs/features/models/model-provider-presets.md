@@ -11,7 +11,7 @@
 > `backend/app/services/model_providers/local_catalog.py`（能力存储）、
 > `backend/app/services/model_providers/model_connection.py`（鉴权方式）、
 > `backend/app/core/model_capabilities.py`（能力模型）、
-> `backend/app/api/v1/integrations/model_routes.py`（只读端点）。
+> `backend/app/api/v1/integrations/model.py`（只读端点）。
 >
 > **测试**：`backend/tests/test_model_presets.py`、`backend/tests/test_anthropic_provider.py`
 > （全部用 `httpx.MockTransport` 打桩，不联网、不装 Anthropic SDK）。
@@ -60,7 +60,7 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
 
 ### 3.2 只读端点
 
-`GET /api/v1/models/presets`（`backend/app/api/v1/integrations/model_routes.py:89`），
+`GET /api/v1/models/presets`（`backend/app/api/v1/integrations/model.py:89`），
 权限 `read`（预设里只有公开地址与模型 id，没有任何凭据）。
 
 ### 3.3 鉴权方式

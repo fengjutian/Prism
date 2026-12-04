@@ -263,13 +263,13 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 | `backend/app/services/model_providers/ollama_provider.py` | 支持按 binding 指定 base_url 与超时；上游状态码透出 |
 | `backend/app/services/agents/agent_runtime.py` | 三处 `get_model_provider()` 改为走 `Gateway`；工具循环里插入 L1 预算检查；`runs.provider_id` / `runs.usage_source` 落库 |
 | `backend/app/services/usage_reporting/quota.py` | **新增**：`reserve` / `settle` / `release` / `expire_stale` / `current_status` |
-| `backend/app/api/v1/knowledge/memory_routes.py` | 记忆提炼改走 Gateway（原来是一条绕过配额的暗路） |
+| `backend/app/api/v1/knowledge/memory.py` | 记忆提炼改走 Gateway（原来是一条绕过配额的暗路） |
 | `backend/app/services/conversations/summarizer.py` | 不改签名——网关本身就是 `ModelProvider`，直接传进去 |
 | `backend/app/models/entities.py` | 3 张配额表；`runs` 加 `provider_id`、`usage_source`（可空，不回填） |
 | `backend/alembic/versions/c7d2e8b3a415_add_gateway_quota.py` | **新增**：建表 + 加列 + 索引 |
 | `backend/app/services/usage_reporting/usage.py` | `DIMENSIONS` 增加 `provider`；分解按 `runs.provider_id` |
-| `backend/app/api/v1/operations/usage_routes.py` | 新增 `GET /api/v1/usage/quota`：当前窗口 used/limit/resets_at |
-| `backend/app/api/v1/integrations/gateway_routes.py` | **新增**：`GET /api/v1/gateway/providers`（密钥打码、熔断状态、命中规则）、配额上限的增删查，`write:tools` 权限 |
+| `backend/app/api/v1/operations/usage.py` | 新增 `GET /api/v1/usage/quota`：当前窗口 used/limit/resets_at |
+| `backend/app/api/v1/integrations/gateway.py` | **新增**：`GET /api/v1/gateway/providers`（密钥打码、熔断状态、命中规则）、配额上限的增删查，`write:tools` 权限 |
 | `backend/app/core/errors.py` | 新增 `MODEL_UNAVAILABLE`(503) |
 | `backend/app/main.py` | 注册网关路由；启动配额回收循环 |
 | `frontend/src/features/usage/UsagePanel.tsx` | 配额进度条 + provider 维度 |

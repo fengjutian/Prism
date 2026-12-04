@@ -147,7 +147,7 @@ OCR 出来的页与文本层的页**按页序拼回去**。整篇级判断会把
 | 文件解析（按扩展名分发） | `backend/app/services/knowledge_base/parsing.py` |
 | OCR 引擎（local / pytesseract / disabled） | `backend/app/services/knowledge_base/ocr.py` |
 | 索引队列与后台 worker | `backend/app/services/knowledge_base/index_jobs.py`、`index_worker.py` |
-| 接口 | `backend/app/api/v1/knowledge/knowledge_routes.py`、`knowledge_upload.py` |
+| 接口 | `backend/app/api/v1/knowledge/knowledge.py`、`knowledge_upload.py` |
 | 工具接入 | `backend/app/services/tooling/tool_gateway.py`（`knowledge_search` 分支） |
 | 模型 | `KnowledgeBase` / `KnowledgeDocument` / `KnowledgeChunk` |
 | 前端 | `frontend/src/features/knowledge/KnowledgePanel.tsx` `KnowledgePanel`、`frontend/src/App.tsx` 的「知识库」视图 |

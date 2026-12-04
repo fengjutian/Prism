@@ -281,7 +281,7 @@
 1. 新增 「backend/app/services/model_providers/presets.py」（计划新建）：预设清单
    （id/name/base_url/protocol/models/默认能力/推理档位）+ `load_provider_presets()`。
    把 `ModelProviders.tsx:10-15` 的硬编码搬进来做**单一事实源**，前端改成从接口读。
-2. 新增 `GET /api/v1/models/presets`（`api/v1/integrations/model_routes.py`，只读）。
+2. 新增 `GET /api/v1/models/presets`（`api/v1/integrations/model.py`，只读）。
 3. `model_connection.py` 加 `auth_style`（`bearer` / `x-api-key` / `none`），
    `headers` 改为按 auth_style 生成，不再写死 Bearer。
 4. 新增 `anthropic_provider.py`：`AnthropicProvider(ModelProvider)`。
@@ -450,7 +450,7 @@
   —— `hub.create(run_id)` `:475` → `respond_stream` `:490` → `channel.publish` `:495` →
   **先 `subscribe()` 再 `create_task()`**（`:518-519`，注释说明不先订阅 Mock provider 会丢事件）→
   `finally` 里 `hub.discard(run_id)` `:512`；
-  `api/v1/execution/run_routes.py:84-163` `GET /runs/{run_id}/events/stream`（**DB 回放/续传**，
+  `api/v1/execution/run.py:84-163` `GET /runs/{run_id}/events/stream`（**DB 回放/续传**，
   游标 `after` 或 `Last-Event-ID`，轮询 `run_stream_poll_seconds` 0.2s，超时 `run_stream_max_seconds` 120s）。
 - 事件总线 `services/execution/run_stream.py`：`RunChannel`（`:28`，`subscribe/unsubscribe/publish/close`，
   `publish` 是**广播**给所有订阅者 `:53`）、`RunHub`（`:65`）、`get_run_hub()` 单例（`:103`）。
@@ -476,7 +476,7 @@
 2. 浏览器 `WebSocket` API **不能自定义请求头** → 只剩 query token 或子协议。
    query token 会进 access log / 浏览器历史。**两者都接受**，但文档要写清泄漏面；
    生产建议走一次性票据。
-3. 新建 「backend/app/api/v1/integrations/ws_routes.py」（计划新建，`prefix="/api/v1"`）。
+3. 新建 「backend/app/api/v1/integrations/ws.py」（计划新建，`prefix="/api/v1"`）。
    FastAPI 的 WebSocket 路由**不进 OpenAPI**，`tests/test_openapi.py` 不受影响。
 4. **WS handler 必须自己 `set_tenant` / `reset_tenant`**，并自己写 request_id 与访问日志
    ——中间件不覆盖 WS。
@@ -509,7 +509,7 @@
   7 条 `action="client"`（help/new/mode/agent/skills/audit/usage）+ 2 条 `action="server"`（memory/status）。
   `_SERVER_HANDLERS`（`:299-302`）、`execute_server_command()`（`:305-350`，
   客户端命令报 422 `:317-323`、缺会话 422 `:333-339`、会话不存在 404 `:341-347`）。
-- 接口 `api/v1/conversations/slash_routes.py`：`GET /slash/commands`（`:38`，READ）、`POST /slash/execute`（`:65`，READ，
+- 接口 `api/v1/conversations/slash.py`：`GET /slash/commands`（`:38`，READ）、`POST /slash/execute`（`:65`，READ，
   写审计 `slash.execute` `:96-103`）。DTO `schemas/dto.py:1300-1337`。
 - 前端**几乎没接**：`frontend/src/features/chat/slashCommands.ts:3-6` **自己写死 2 条**
   （`/help`、`/new`），与服务端目录**完全脱钩**；
@@ -521,9 +521,9 @@
 - 渠道层**不走 slash**：`services/channels/core.py:64-92` `handle_inbound()` 在 `:90`
   直接 `await AgentRuntime().respond(...)` —— **完全没有命令解析**。
   → 用户在钉钉发 `/help`，当前**会被当作普通消息发给模型**。
-- 两条入站路径：平台回调 `api/v1/integrations/channel_webhook_routes.py:37`（无 API Key，靠验签，
+- 两条入站路径：平台回调 `api/v1/integrations/channel_webhook.py:37`（无 API Key，靠验签，
   **有 `ChannelEvent` 唯一约束做幂等** `services/channels/webhook.py:131-142`）；
-  通用 webhook `api/v1/integrations/channel_routes.py:38`（要 API Key + `WRITE_AGENTS`，**没有幂等键**）。
+  通用 webhook `api/v1/integrations/channel.py:38`（要 API Key + `WRITE_AGENTS`，**没有幂等键**）。
 - `/compact` 现状：`services/conversations/summarizer.py:34` `summarize_history()` 是干净的纯函数；
   `services/conversations/context.py:414` `trim_to_budget()` 是**不可逆**的丢消息（另一件事）；
   自动摘要 `services/agents/agent_runtime.py:819` `_ensure_summary()` **只在超 80% 预算时触发**
@@ -626,7 +626,7 @@
 **现状（已核实）**
 - `Membership(TenantScoped)`（`entities.py:792-807`）：`subject`（`:804`，长度 200）、
   `role`（`:805`，默认 viewer），唯一约束 `(tenant_id, subject)`。
-- 成员增删改在 `api/v1/identity/tenant_routes.py`：`POST /memberships`（`:105-127`，body `{subject, role}`）、
+- 成员增删改在 `api/v1/identity/tenant.py`：`POST /memberships`（`:105-127`，body `{subject, role}`）、
   `GET /memberships`（`:91`）、`PATCH /memberships/{id}`（`:130`）、`DELETE`（`:153`）；
   审计 `membership.create`（`:117-124`）。
 - 前端：组织面板 `frontend/src/features/organization/OrganizationPanel.tsx:120/130/139` 有增删改；
@@ -683,7 +683,7 @@
    与 `password_auth.py:180-191` 的 bootstrap 判定保持一致。
 2. ⚠️ **免认证端点必须严格条件化**：`GET /api/v1/setup/status` 与 `POST /api/v1/setup/admin`
    **不能**走 `get_principal`（`deps.py:32` 要求凭据）→ 单独挂 router。
-   注意有些 router 是**router 级**挂依赖的（`api/v1/execution/run_routes.py:31` `dependencies=[Depends(get_principal)]`），
+   注意有些 router 是**router 级**挂依赖的（`api/v1/execution/run.py:31` `dependencies=[Depends(get_principal)]`），
    新 router 别复制这个模式。
    端点必须「仅当未初始化时可调用」，否则就是未授权提权。
 3. 改掉 `admin/admin` 默认口令（`config.py:129`）：至少在 `/setup/status` 暴露
@@ -761,7 +761,7 @@
 **现状（已核实）**
 - `services/backup/service.py`：`export_tenant(db) -> dict`（`:73`）返回**内存里的 dict payload**，
   `import_payload(db, payload)`（`:218`）导入；`_require_list`（`:211`）。
-  → **没有文件落盘、没有调度、没有远端**。接口 `api/v1/operations/backup_routes.py` 是手动导出/导入。
+  → **没有文件落盘、没有调度、没有远端**。接口 `api/v1/operations/backup.py` 是手动导出/导入。
 - 存储抽象 `services/storage/base.py`：`StorageBackend` Protocol（`:32`）有
   `write_bytes/write_from/read_bytes/exists/delete/list_keys/delete_prefix/materialize/root_path`；
   实现 `local.py` 与 **`webdav.py`**（远端已有！）。
@@ -880,7 +880,7 @@
   `PersonaLoader:106`、`require_profile:154`、`score_answers:173`）、
   `creator.py`（`system_prompt_limit:34`、`truncate_prompt:39`、`instantiate_agent:48`）、
   `mbti_profiles.py`（16 型档案 `:68`、28 题 `:596`）。
-- `api/v1/agents/persona_routes.py` 存在，DTO 在 `schemas/persona_dto.py`。
+- `api/v1/agents/persona.py` 存在，DTO 在 `schemas/persona_dto.py`。
 
 **缺口本质**：人设是「一次性烘焙」，运行中改不了。要能切，必须：
 ① Agent 上存「当前人设代码」；② 运行时注入 system prompt 时按人设渲染；③ 切换后旧历史怎么办（这是设计决策）。
@@ -895,7 +895,7 @@
    (a) **只影响之后的消息**（改动小，语义清楚，但同一会话里人设会「漂移」）；
    (b) **切换即分叉出新会话**（语义干净，但要自动建会话）。
    **建议 (a)**，并在 UI 上提示「只影响后续消息」。
-4. `api/v1/agents/persona_routes.py` 加 `PATCH /agents/{id}/persona`（写 `persona_code`），
+4. `api/v1/agents/persona.py` 加 `PATCH /agents/{id}/persona`（写 `persona_code`），
    或复用 `PATCH /agents`（`AgentStudio` 已在用）—— **倾向复用后者**，不新增端点。
 5. 切换要**写审计**（改变行为 → 敏感）。
 

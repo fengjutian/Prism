@@ -229,7 +229,7 @@ async def replay_run_events(
 ) -> AsyncIterator[dict[str, Any]]:
     """回放某次运行**已落库**的事件，并跟随到终态。
 
-    与 SSE 端点 `api/v1/execution/run_routes.py` 的回放同一套口径：游标 `after` 之后的
+    与 SSE 端点 `api/v1/execution/run.py` 的回放同一套口径：游标 `after` 之后的
     `RunEvent` 逐条吐出；运行仍在进行时持续轮询跟随，终态或超时后以
     `stream.end` 收尾。
 

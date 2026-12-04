@@ -1,7 +1,7 @@
 # Agent 自定义头像
 
 > 状态：已实现。对标清单「专家头像」那一项。
-> 代码：`services/agents/avatars.py`、`api/v1/agents/avatar_routes.py`、`api/v1/agents/avatar_upload.py`。
+> 代码：`services/agents/avatars.py`、`api/v1/agents/avatar.py`、`api/v1/agents/avatar_upload.py`。
 
 ## 1. 问题
 
