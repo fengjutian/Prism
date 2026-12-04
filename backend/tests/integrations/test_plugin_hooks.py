@@ -217,7 +217,8 @@ def test_garbage_hook_output_is_skipped(plugin_dir):
 
 
 def test_only_subscribed_events_fire(plugin_dir):
-    _write_hook(plugin_dir, "denier", DENIER, hooks=["before_tool"])
+    # 插件声明两个事件都能处理，但租户只订阅 after_tool
+    _write_hook(plugin_dir, "denier", DENIER)
     token = set_tenant("default")
     try:
         with SessionLocal() as db:

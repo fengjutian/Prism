@@ -69,6 +69,9 @@ def bind_plugin_hook(
         reason="启用钩子插件",
         detail={"plugin": name, "events": list(row.events or [])},
     )
+    # bind_hook 已经提交过绑定行，审计行必须再提交一次——
+    # 否则它跟着请求结束一起回滚，留下「操作成功但没有审计」的记录。
+    db.commit()
     return PluginHookBindingRead(
         plugin_name=row.plugin_name,
         events=list(row.events or []),
@@ -92,3 +95,4 @@ def unbind_plugin_hook(
         reason="停用钩子插件",
         detail={"plugin": name},
     )
+    db.commit()

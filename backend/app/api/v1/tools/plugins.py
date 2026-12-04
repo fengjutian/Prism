@@ -152,5 +152,7 @@ def import_plugin_skills_endpoint(
         reason="从插件导入技能",
         detail={"plugin": name, "skills": imported},
     )
+    # 导入函数自己提交过技能行；审计行要跟着再提交一次，否则会被回滚掉。
+    db.commit()
     return PluginSkillImportRead(plugin=name, imported=imported)
 
