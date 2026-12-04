@@ -21,7 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
-from app.models.entities import Memory, MemoryAnnotation
+from app.models.entities import Memory
 from app.services.memory_store.library import LibraryStore
 
 

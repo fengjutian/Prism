@@ -435,7 +435,7 @@ def _patch_guard_session(monkeypatch, session, closed: list[str]) -> None:
     monkeypatch.setattr(settings, "browser_enabled", True)
     monkeypatch.setattr(settings, "browser_allowed_hosts", "example.com")
 
-    async def fake_get(profile):
+    async def fake_get(profile, **kwargs):
         return session
 
     async def fake_close(profile):

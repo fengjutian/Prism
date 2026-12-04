@@ -1,7 +1,7 @@
 # 浏览器自动化：装 octop-browser 这个库，不搬 Octop 的胶水
 
-> 状态：**P0 / P1 已实现**（默认关闭：需 `BROWSER_ENABLED=true` + allow 规则）；
-> P2（会话管理 API 与前端）/ P3（record-replay、eval_js）待做
+> 状态：**P0 / P1 / P2 已实现**（默认关闭：需 `BROWSER_ENABLED=true` + allow 规则）；
+> P3（record-replay、eval_js、代理出口）待做
 > 对标：[octop-browser](https://github.com/TencentCloud/octop-browser) v1.0.1（TencentCloud，MIT）
 > 同构先例：[git-integration.md](git-integration.md)（默认关闭的 builtin 工具集）、
 > [memory-library.md](../knowledge/memory-library.md)（整包 vendor，**本文件不走这条路**，理由见 §4）
@@ -105,7 +105,10 @@ SSE 投屏、控制权移交绑在一起——那部分**不是可复制的模�
 | `backend/app/services/tooling/tool_executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS` + `_execute_builtin` 的异步分支（见 §6.1） | ✅ |
 | `backend/app/services/skills_catalog/builtin_skills.py` | 播种链里调 `ensure_browser_tools`，与 git 工具同一处 | ✅ |
 | `backend/app/services/artifacts/service.py` | 截图登记成 `ToolArtifact` | 复用，未改 |
+| `backend/app/api/v1/tools/browser.py` | `GET /browser/sessions`、`DELETE /browser/sessions/{profile}`（跨租户 404、写操作审计） | ✅ |
+| `frontend/src/features/browser/BrowserSessionsPanel.tsx` | 会话面板：5 秒轮询、断开、最近动作/页面/截图 | ✅ |
 | `backend/tests/tooling/test_browser_tools.py` | 33 个用例：规格/注册/隔离/策略/参数闸/开关/异步分派/回收/上限/写操作标记/跳转守卫 | ✅ |
+| `backend/tests/tooling/test_browser_api.py` | 10 个用例：列表、租户隔离、开关关闭、断开、跨租户 404、快照排序 | ✅ |
 
 不做新的 `execution_type`。浏览器工具就是 `execution_type="builtin"`——它走的是同一套
 「注册 → schema → 策略 → 审批 → 审计 → 执行」链路，只是实现是 async 的。
@@ -220,6 +223,7 @@ Octop 是在宿主层用 `user-<id>` 前缀硬编码保证的（`Octop/src/octop
 | **M3** 生命周期 | `BROWSER_IDLE_TIMEOUT_MINUTES=1` 后静置 90 秒，`ps` 里该 profile 的 Chrome 进程归零；并发 5 个 `navigate` 时会话数不超过 `BROWSER_MAX_SESSIONS` |
 | **M4** 容器 | `docker compose` 里 headless 起得来（`--no-sandbox` 由上游按内核能力自动加），容器内截图正常 |
 | **M5** 交互 | 本地静态页：`fill` 输入 → `click` 按钮 → `wait(text=…)` 命中；写操作在 Ask / Plan 模式下不可见；配了白名单时点击跳到站外 → 403 且会话被关 |
+| **M6** 会话面板 | `GET /browser/sessions` 只返回本租户的会话；`DELETE` 关掉后列表里消失；跨租户或不存在一律 404；面板每 5 秒自动刷新 |
 
 M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=false` 是默认值，注册即不生效。
 
@@ -229,7 +233,7 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
 |---|---|---|---|
 | **P0** | 依赖 + `navigate` / `dom_tree` / `screenshot` 三个**只读**工具 + 策略拦截 + 截图落产物 | 无 | ✅ |
 | **P1** | 交互工具（`click` / `fill` / `type` / `press` / `select` / `scroll` / `hover` / `wait`）+ 动作后跳转守卫；审批做成**按工具可配**（`requires_approval` / `approval_flow_id`），不逐次审批 | P0 | ✅ |
-| **P2** | 会话管理 API（列会话 / 断开 / 看最后截图）+ 前端面板 | P1 | 待做 |
+| **P2** | 会话管理 API（列表 / 断开 / 最近截图状态）+ 前端「运行监控 → 浏览器」面板 | P1 | ✅ |
 | **P3** | record / replay、`eval_js`、目录隔离 Agent 的接入评估、Chrome 挂代理做出口管控 | P2，按需求 | 待做 |
 
 ## 11. 风险
@@ -267,7 +271,7 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
 | `infra/utils/browser_media.py`（`user_browser_profile`、截图目录） | 重写为 `profiles.py` + 产物登记 |
 | `dashboard` 的浏览器面板 | 不做（P2 只做会话列表） |
 
-## 13. 实现记录（P0 / P1）
+## 13. 实现记录（P0 / P1 / P2）
 
 ### 13.1 落地了什么
 
@@ -282,7 +286,9 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
 | 状态隔离 | `backend/app/services/browser/sessions.py` | 每个 profile 至多一个 `BrowserSession`；复用前用 `list_tabs` 探活，失败就丢 |
 | 空闲回收 | 同上 | 后台 asyncio 任务每 30s 扫一次，超过 `BROWSER_IDLE_TIMEOUT_MINUTES` 关会话并 `kill=True` |
 | 会话上限 | 同上 | 超过 `BROWSER_MAX_SESSIONS` 先关最久未用的那个 |
-| 跳转守卫 | `tools.py` 的 `_enforce_allowed_hosts` | 每次动作成功后复查**所有标签页** URL；越界就关整个会话并 403（JS 跳转 / `target=_blank` / 重定向都拦得住） |
+| 跳转守卫 | `tools.py` 的 `_after_action` | 每次动作成功后复查**所有标签页** URL；越界就关整个会话并 403（JS 跳转 / `target=_blank` / 重定向都拦得住），同时记下 `last_url` / `last_action` |
+| 会话面板 API | `backend/app/api/v1/tools/browser.py` | `GET /browser/sessions`（按租户过滤、功能关闭返回空）、`DELETE /browser/sessions/{profile}`（`write:tools`，跨租户 404，写审计 `browser.session.close`） |
+| 会话面板 UI | `frontend/src/features/browser/BrowserSessionsPanel.tsx` | 「运行监控 → 浏览器」：5 秒轮询、已运行/空闲时长、最近动作/页面/截图、断开按钮 |
 | 截图产物 | `tools.py` 的 `_persist_screenshot` | 写进存储后端 + 登记 `ToolArtifact`，结果里 `artifacts[*].artifact_id`，形状与执行器产物一致（`agent_runtime._artifact_ids_of` 认它） |
 | 登录态隔离 | `backend/app/services/browser/profiles.py` | 名字 `t-<租户>-a-<Agent>`，字符白名单化；目录 `ARTIFACT_DIR/browser/profiles`，**不复用** `~/.octop-browser` |
 
@@ -303,19 +309,25 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
    `approval_flow_id` 打开即可——代码不写死，交给管理员配。
 6. **参数校验前移到启动浏览器之前**：`run_browser_tool` 先算好 `kwargs` 再 `get_session`，
    一个错 ref 不会让服务端白开一个 Chrome。有专门的用例钉住这条。
+7. **面板只展示截图产物，不内嵌图片**：`last_screenshot` 回 `artifact_id` / `path`，
+   图片本身走已有的 `/artifacts/{id}/download`（要鉴权，不能直接 `<img src>`）。
+   等产物中心支持内嵌预览时再换成缩略图，避免面板自己再造一套取字节的通道。
 
 ### 13.3 验证
 
 | 验证 | 命令 | 结果 |
 |---|---|---|
 | 浏览器接线单测 | `pytest tests/tooling/test_browser_tools.py -q` | 33 passed / 1 skipped（真实 Chrome 用例默认跳过） |
+| 会话接口单测 | `pytest tests/tooling/test_browser_api.py -q` | 10 passed：租户隔离、开关关闭、跨租户 404、快照排序 |
 | 真实浏览器冒烟 | `BROWSER_E2E=1 pytest tests/tooling/test_browser_tools.py -k real_browser` | 通过：本地静态站上 导航 → 结构化 DOM 取 ref → `fill` → `click` → `wait(text=…)` → 截图落 PNG（Windows + 本机 Chrome） |
 | 进程回收 | 冒烟后 `Get-Process chrome` | 0 个：`close_all()` 真的把 Chrome 杀了，没有泄漏 |
-| 回归 | `pytest tests/tooling tests/governance tests/skills -q` | 全绿 |
+| 回归 | `pytest tests/tooling -q` | 全绿 |
+| 前端类型 | `npx tsc -b`（frontend/） | 通过 |
 | 风格 | `ruff check` / `ruff format --check` | 无问题 |
 
 **没有验证到的**：容器内的 headless 起浏览器（`--no-sandbox` 由上游按内核能力自动加）、
-PostgreSQL、多 worker 部署。前两项要在 CI/镜像里跑一遍才算数。
+PostgreSQL、多 worker 部署。前两项要在 CI/镜像里跑一遍才算数；面板只做了类型检查与
+本地联调思路的验证，没有跑真实浏览器里的点击（前端 e2e 套件没覆盖这个页面）。
 
 ### 13.4 运维怎么开
 
@@ -335,6 +347,9 @@ BROWSER_ALLOWED_HOSTS=example.com,corp.internal
 #    只读与写操作都要单独放行；按 Agent 收窄就再加 {"agent_id":"<agent>"}。
 #    建议先只放只读三个，确认站点范围后再放 click / fill / type / press / select。
 ```
+
+开起来之后在「运行监控 → 浏览器」（`/browser`）看当前会话：最近动作、当前页面、
+最近截图、空闲时长，以及「断开」。断开只关 Chrome，不删登录态。
 
 回滚：把 `BROWSER_ENABLED` 改回 `false`。执行期会再查一次开关，所以**不用重启也立即失效**；
 已注册的工具行留在库里，下次播种也不会再补建。

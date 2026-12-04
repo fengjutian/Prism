@@ -94,7 +94,8 @@ def read_memory_policy(
 
 @router.put("/agents/{agent_id}/memory-policy")
 def update_memory_policy(
-    agent_id: str, payload: MemoryPolicyUpdate,
+    agent_id: str,
+    payload: MemoryPolicyUpdate,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
@@ -102,8 +103,11 @@ def update_memory_policy(
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     agent.memory_policy = payload.model_dump()
     AuditService(db).record(
-        action="memory.policy.update", actor=principal_actor(principal),
-        resource=f"agent:{agent_id}", decision="allow", reason="Updated memory policy",
+        action="memory.policy.update",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision="allow",
+        reason="Updated memory policy",
         detail={"suppressed_count": len(payload.suppressed_ids), "reviewed_count": len(payload.reviewed_ids)},
     )
     db.commit()
@@ -188,11 +192,7 @@ def create_memory(
         tags=payload.tags,
         # 显式指定优先，否则按租户默认级别。记忆会被注入后续上下文，
         # 不能因为「人工新增」就默认当成公开数据。
-        level=(
-            sensitivity.normalize(payload.sensitivity)
-            if payload.sensitivity
-            else sensitivity.default_level()
-        ),
+        level=(sensitivity.normalize(payload.sensitivity) if payload.sensitivity else sensitivity.default_level()),
         source_conversation_id=payload.source_conversation_id,
     )
     AuditService(db).record(
@@ -219,9 +219,7 @@ def list_memories(
     """列出记忆。`q` 走库的全文索引（FTS5），不是 `LIKE`。"""
     store = LibraryStore(db, principal.tenant_id)
     items, total = store.list(agent_id=agent_id, query=q, limit=limit, offset=offset)
-    return Page[MemoryRead](
-        items=[_read(item) for item in items], total=total, limit=limit, offset=offset
-    )
+    return Page[MemoryRead](items=[_read(item) for item in items], total=total, limit=limit, offset=offset)
 
 
 @router.get("/memories/{memory_id}", response_model=MemoryRead, responses=_ERRORS)
@@ -277,10 +275,7 @@ async def distill(
         raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
 
     messages = db.scalars(
-        select(Message)
-        .where(Message.conversation_id == conversation.id)
-        .order_by(Message.created_at)
-        .limit(60)
+        select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at).limit(60)
     ).all()
     if len(messages) < 2:
         raise AppError(ErrorCode.VALIDATION_ERROR, "会话内容太少，无法提炼", status_code=422)

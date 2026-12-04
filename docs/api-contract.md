@@ -593,6 +593,19 @@ Agent 的 `secret_names` 引用已存在的 secret 名；引用不存在的名�
 裁决顺序：**priority 大者优先 → agent 专属优先于全局 → 同层 deny 优先于 allow**；
 没有任何 allow 命中即拒绝（deny-by-default）。
 
+### 浏览器会话（`browser.*`）
+
+`browser.*` 工具默认不注册（`BROWSER_ENABLED=false`），注册后也按上面的策略裁决。
+会话是**进程内**状态：这里看到的是「此刻这台后端活着几个 Chrome」，不是历史记录。
+详见 [browser-automation.md](features/tools/browser-automation.md)。
+
+- `GET /browser/sessions`：当前租户活着的会话列表（`profile` / `agent_id` /
+  `uptime_seconds` / `idle_seconds` / `last_action` / `last_url` / `last_screenshot`）。
+  功能未启用时返回空列表。需要 `read`。
+- `DELETE /browser/sessions/{profile}`：断开一个会话（关连接并杀掉 Chrome，登录态留在
+  profile 目录）。跨租户或不存在一律 404——不返回 403，避免探测别的租户。
+  需要 `write:tools`。
+
 ### 受控调用
 
 `POST /agents/{agent_id}/tools/{tool_name}/invoke`

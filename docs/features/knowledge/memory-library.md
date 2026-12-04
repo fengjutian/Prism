@@ -316,6 +316,44 @@ M0 的核心验收是“**上游测试断言零改动**”。一旦要改断言�
 跑包内测试时把 `TMPDIR/TEMP/TMP` 指到 `memory/.tmp/` 并加 `--basetemp=.tmp/pytest`。
 这不是包的问题，CI（Linux）不需要这一步。
 
+### M1 实测（backend 读路径已切到独立库）
+
+实现与初稿的出入，都是落地时才看清的：
+
+| 初稿 | 实现 | 为什么 |
+|---|---|---|
+| 密级 / 标签 / 来源会话存在 AtomCard 上 | 新增宿主表 `memory_annotations`（主键 = atom_id，带 tenant_id / agent_id / tags / sensitivity / source_conversation_id） | 库的 AtomCard 只有事实与证据，没有产品字段；改库结构就破坏了「搬运」。宿主标注表是治理层，符合上游「产品语义留在宿主」的分工 |
+| 注入调 `search_atoms` 或 `recall_for_prompt` | 注入调 `MemoryService.recall`（prompt 召回） | `search_atoms` 只吃关键词：整句「我们用的主题是什么？」直接 0 命中；`recall` 会做查询解析与打分。列表页的关键词过滤仍用 `search_atoms` |
+| 命名空间 `tenant:{id}` | `t_<租户hex>` / `t_<租户hex>_a_<agenthex>` | 命名空间会被拼进表名，UUID 的 `-` 不是合法标识符，必须去掉 |
+| 旧表在同一 PR 删除 | 旧 `memories` 表保留到迁移脚本 `--drop-old` 执行；应用代码已不再读写它（只有迁移脚本读） | 删表前必须先跑数据迁移；部署顺序是「先迁移、后删表」，不能靠 Alembic 抢跑 |
+
+改动的消费方（全部改成走 `LibraryStore`，不再碰 `memories` 表）：
+
+| 位置 | 以前 | 现在 |
+|---|---|---|
+| `agent_runtime` 注入 | 自建词法打分 | `LibraryStore.recall` → `MemoryService.recall`，合并 Agent + 租户两个命名空间并去重 |
+| `/api/v1/memories*` | SQLAlchemy 直查 | `LibraryStore.list / save / get / delete` |
+| `/memory` 斜杠命令 | 直查 `memories` | `LibraryStore.list` |
+| 工作区搜索的记忆命中 | `content.icontains` | 库的 FTS5 |
+| 备份导出/导入 | 表导表 | 库的 `list` / `save`（带密级与标签） |
+| 会话提炼 | 写 `Memory` 行 | `LibraryStore.save(level=会话级别)` |
+| 强记忆候选 | 词法打分 `memories` 行 | 词法打分库里的 atom（判定规则不变，仍是宿主语义） |
+
+验收结果（backend 本地）：
+
+```text
+tests/knowledge/test_memory.py .................. 17 passed
+test_memory_portability / memory_review_eval / workspace_search / search_api /
+slash / backup ................................ 72 passed, 2 skipped
+```
+
+测试隔离补了一条：记忆库落在 SQLite 旁边的 `memory/` 目录，不在业务表里，
+所以 `tests/conftest.py` 的 `clean_tables` 需要额外删掉这个目录——否则同一个
+session 级临时目录会让用例互相看到对方的记忆。
+
+数据迁移：`python -m scripts.migrate_memories --dry-run` 先看条数，`--apply` 写入，
+`--drop-old` 删旧表；标注表非空时拒绝重跑（要重跑加 `--force`）。
+
 ## 12. 分期
 
 | 期 | 范围 | 依赖 |

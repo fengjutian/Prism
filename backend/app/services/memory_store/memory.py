@@ -80,9 +80,7 @@ class MemoryBlock:
 
 
 def _manual_text(policy: dict[str, Any]) -> str:
-    return "\n".join(
-        str(text) for text in (policy.get("profile"), policy.get("instructions")) if text
-    )
+    return "\n".join(str(text) for text in (policy.get("profile"), policy.get("instructions")) if text)
 
 
 def retrieve_block(

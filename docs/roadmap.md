@@ -185,7 +185,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 
 - [x] M0 搬运：`memory/prism_memory` 源码 + 测试 + 改名 + 包边界；上游测试断言零改动通过
       （本地实测 1510 passed / 289 skipped / 4 个 Windows 平台断言失败，见 `memory/UPSTREAM.md`）。
-- [ ] M1 读路径：backend 召回/保存/检索改调 `MemoryService`；旧 `memories` 表数据迁移后删除。
+- [x] M1 读路径：backend 召回/保存/检索改调 `MemoryService`；旧 `memories` 表数据迁移后删除
+      （迁移脚本 `backend/scripts/migrate_memories.py`；旧表待 `--drop-old`）。
 - [ ] M2 捕获与提炼：对话结束落 RawEvent，后台 worker 增量提炼，候选晋升 + journal。
 - [ ] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选。
 - [ ] M4 迁移与运维：JSONL / hmpkg 导入导出、统计、备份接线。

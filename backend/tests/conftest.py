@@ -155,9 +155,7 @@ def tenant_key():
     def _make(tenant: str, role: str = "admin") -> str:
         with SessionLocal() as db:
             ensure_tenant_exists(db, tenant, name=tenant)
-            _, raw = ApiKeyService(db).create(
-                name=f"k-{tenant}-{uuid4().hex[:8]}", role=role, tenant_id=tenant
-            )
+            _, raw = ApiKeyService(db).create(name=f"k-{tenant}-{uuid4().hex[:8]}", role=role, tenant_id=tenant)
         return raw
 
     return _make

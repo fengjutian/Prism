@@ -22,14 +22,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prism_memory import Memory, MemoryService
+from prism_memory.types import AtomCard
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import Agent, MemoryAnnotation
 from app.services.governance import sensitivity
-from prism_memory import Memory, MemoryService
-from prism_memory.types import AtomCard
 
 logger = logging.getLogger(__name__)
 
@@ -126,9 +126,7 @@ class LibraryStore:
     def _annotations(self, atom_ids: list[str]) -> dict[str, MemoryAnnotation]:
         if not atom_ids:
             return {}
-        rows = self.db.scalars(
-            select(MemoryAnnotation).where(MemoryAnnotation.id.in_(atom_ids))
-        ).all()
+        rows = self.db.scalars(select(MemoryAnnotation).where(MemoryAnnotation.id.in_(atom_ids))).all()
         return {row.id: row for row in rows}
 
     def _item(self, atom: AtomCard, agent_id: str | None) -> MemoryItem:
@@ -220,9 +218,7 @@ class LibraryStore:
     # ------------------------------------------------------------------
 
     def _agent_ids(self) -> list[str]:
-        return list(
-            self.db.scalars(select(Agent.id).where(Agent.tenant_id == self.tenant_id)).all()
-        )
+        return list(self.db.scalars(select(Agent.id).where(Agent.tenant_id == self.tenant_id)).all())
 
     def _scopes(self, agent_id: str | None) -> list[str | None]:
         """召回/列表要覆盖的命名空间：Agent 级优先，再租户级。"""
@@ -257,9 +253,7 @@ class LibraryStore:
                             agent_id=annotation.agent_id if annotation else scope,
                             tags=list(annotation.tags or []) if annotation else [],
                             sensitivity=_norm_level(annotation.sensitivity if annotation else None),
-                            source_conversation_id=(
-                                annotation.source_conversation_id if annotation else None
-                            ),
+                            source_conversation_id=(annotation.source_conversation_id if annotation else None),
                             created_at=_as_utc(annotation.created_at if annotation else None),
                         )
                     )
@@ -278,11 +272,7 @@ class LibraryStore:
         collected: list[MemoryItem] = []
         for scope in self._scopes(agent_id):
             with open_memory(self.tenant_id, scope) as memory:
-                atoms = (
-                    memory.search_atoms(query, limit=200)
-                    if query
-                    else memory.list_atoms(limit=200)
-                )
+                atoms = memory.search_atoms(query, limit=200) if query else memory.list_atoms(limit=200)
             collected.extend(self._item(atom, scope) for atom in atoms)
         collected.sort(key=lambda item: item.created_at, reverse=True)
         return collected[offset : offset + limit], len(collected)
@@ -337,9 +327,7 @@ def export_agent_memories(db: Session, tenant_id: str, agent_id: str) -> dict[st
     }
 
 
-def import_agent_memories(
-    db: Session, tenant_id: str, agent_id: str, archive: dict[str, Any]
-) -> tuple[int, int]:
+def import_agent_memories(db: Session, tenant_id: str, agent_id: str, archive: dict[str, Any]) -> tuple[int, int]:
     store = LibraryStore(db, tenant_id)
     existing = {(item.content.strip(), tuple(item.tags)) for item in store.all_for_agent(agent_id)}
     created = 0
