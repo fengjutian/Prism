@@ -13,7 +13,7 @@ from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.schemas.dto import ChannelInboundMessage, ChannelInboundResult, ErrorEnvelope
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.channels import handle_inbound
 from app.services.rate_limit import enforce_run_quota
 

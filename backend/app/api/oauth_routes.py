@@ -22,7 +22,7 @@ from app.schemas.auth_ext_dto import (
 )
 from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
 from app.services import ldap_auth, oauth_login
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "凭据无效"},

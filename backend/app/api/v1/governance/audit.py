@@ -19,8 +19,8 @@ from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import AuditAnchor, AuditLog
 from app.schemas.dto import AuditAnchorRead, AuditLogRead, AuditVerifyResult, Page
-from app.services.audit import prefix_condition
-from app.services.audit_anchor import anchor_once, verify_with_anchors
+from app.services.audit.service import prefix_condition
+from app.services.audit.anchor import anchor_once, verify_with_anchors
 
 router = APIRouter()
 

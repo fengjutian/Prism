@@ -20,8 +20,8 @@ from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
 from app.services.api_keys import ApiKeyService
 from app.services.approvals import approval_sweep_loop
-from app.services.audit_anchor import anchor_loop
-from app.services.backup_scheduler import scheduler_loop as backup_scheduler_loop
+from app.services.audit.anchor import anchor_loop
+from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
 from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.cron_scheduler import scheduler_loop
 from app.services.knowledge_base.index_worker import index_worker_loop

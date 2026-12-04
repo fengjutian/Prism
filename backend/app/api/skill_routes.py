@@ -23,7 +23,7 @@ from app.schemas.dto import (
     SkillUpdate,
 )
 from app.services import skills as skill_service
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.builtin_skills import BUILTIN_REQUIREMENTS, builtin_requirement_met
 from app.services.skill_import import parse_skill_markdown
 

@@ -38,7 +38,7 @@ from app.services.approvals import (
     pending_info,
     reject_approval,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.runs import STATUS_WAITING_APPROVAL
 from app.services.tooling.tool_gateway import ToolGateway
 

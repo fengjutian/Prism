@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import GuardrailEvent, GuardrailPolicy
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 logger = logging.getLogger(__name__)
 

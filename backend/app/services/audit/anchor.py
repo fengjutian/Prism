@@ -42,7 +42,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.tenancy import current_tenant
 from app.models.entities import AuditAnchor, AuditLog, now_utc
-from app.services.audit_chain import VerifyReport, verify_chain
+from app.services.audit.chain import VerifyReport, verify_chain
 
 logger = logging.getLogger(__name__)
 
@@ -243,7 +243,7 @@ def anchor_once(db: Session, *, actor: str = "system") -> AuditAnchor | None:
         _publish(anchor)
 
     # 锚定本身也留审计痕迹。它会让链头前进一步，下一次锚定覆盖它。
-    from app.services.audit import AuditService
+    from app.services.audit.service import AuditService
 
     AuditService(db).record(
         action="audit.anchor",

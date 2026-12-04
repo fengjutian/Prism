@@ -38,7 +38,7 @@ from app.schemas.dto import (
     McpServerListRead,
     McpServerRead,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.mcp_client import McpError, build_client
 from app.services.mcp_market import discover_market, install, uninstall
 from app.services.mcp_pool import get_mcp_pool

@@ -18,7 +18,7 @@ from app.core.security import READ, Principal
 from app.db.session import SessionLocal, get_db
 from app.models.entities import Run, RunEvent
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
-from app.services.audit import prefix_condition
+from app.services.audit.service import prefix_condition
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

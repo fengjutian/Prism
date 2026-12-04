@@ -33,7 +33,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.artifacts import safe_relative_path
+from app.services.artifacts.service import safe_relative_path
 from app.services.plugins import (
     MANIFEST_FILENAME,
     PLUGIN_NAME_PATTERN,

@@ -54,7 +54,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
 from app.models.entities import AbacRule
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 logger = logging.getLogger(__name__)
 

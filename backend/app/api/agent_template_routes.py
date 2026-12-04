@@ -27,7 +27,7 @@ from app.schemas.dto import (
     QuickPromptRead,
 )
 from app.services import agent_templates, agent_versions
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

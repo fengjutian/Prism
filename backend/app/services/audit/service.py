@@ -1,7 +1,7 @@
 """审计服务。
 
 审计记录不挂外键、不随业务数据级联删除，目的是「发生了什么」可追溯。
-每条记录都会被链进哈希链（见 app/services/audit_chain.py），因此改写或删除会被发现。
+每条记录都会被链进哈希链（见 app/services/audit/chain.py），因此改写或删除会被发现。
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from app.core.i18n import translate
 from app.core.request_context import request_id_var, run_id_var
 from app.core.tenancy import current_tenant
 from app.models.entities import AuditLog, now_utc
-from app.services.audit_chain import link_entry
+from app.services.audit.chain import link_entry
 
 
 class AuditService:

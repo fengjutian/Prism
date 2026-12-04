@@ -21,7 +21,7 @@ from app.schemas.dto import (
     TenantCreate,
     TenantRead,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.builtin_skills import ensure_builtin_capabilities
 from app.services.tenants import STATUS_ACTIVE, create_membership, get_tenant
 

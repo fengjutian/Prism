@@ -19,7 +19,7 @@ from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Memory, Message
 from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.memory import distill_conversation
 from app.services.memory_portability import (
     MemoryArchive,

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.artifacts import safe_relative_path
+from app.services.artifacts.service import safe_relative_path
 
 
 @pytest.mark.parametrize(

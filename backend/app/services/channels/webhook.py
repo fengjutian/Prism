@@ -36,7 +36,7 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Channel, ChannelEvent, now_utc
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.channels import runtime
 from app.services.channels.core import handle_inbound, session_channel_name
 from app.services.rate_limit import hit_limit

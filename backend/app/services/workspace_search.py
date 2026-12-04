@@ -13,7 +13,7 @@ from app.models.entities import (
     Message,
     ToolArtifact,
 )
-from app.services import artifact_index
+from app.services.artifacts import index as artifact_index
 
 _LIMIT = 12
 

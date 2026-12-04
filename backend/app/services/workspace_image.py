@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import ToolArtifact
-from app.services.artifacts import stored_path
+from app.services.artifacts.service import stored_path
 from app.services.binary_guard import image_media_type, is_image
 
 logger = logging.getLogger(__name__)

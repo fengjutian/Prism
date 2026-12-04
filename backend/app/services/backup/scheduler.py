@@ -32,9 +32,9 @@ from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import BackupRun, Tenant, now_utc
-from app.services.audit import AuditService
-from app.services.backup import export_tenant
-from app.services.backup_store import as_utc, backup_key, prune_backups, write_backup
+from app.services.audit.service import AuditService
+from app.services.backup.service import export_tenant
+from app.services.backup.store import as_utc, backup_key, prune_backups, write_backup
 from app.services.cron import CronError, next_run_expression
 from app.services.storage import StorageBackend, get_storage_backend
 from app.services.tenants import STATUS_ACTIVE

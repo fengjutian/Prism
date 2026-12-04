@@ -33,7 +33,7 @@ from app.core.security import ROLES
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Membership, MembershipInvitation, User, now_utc
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.tenants import assert_tenant_active, create_membership
 from app.services.users import UserService
 

@@ -25,7 +25,7 @@ from app.schemas.dto import (
     Page,
 )
 from app.services import abac
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.conversation_modes import normalize_mode
 from app.services.conversation_settings import (
     normalize_conversation_model,

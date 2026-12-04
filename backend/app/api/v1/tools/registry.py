@@ -20,7 +20,7 @@ from app.core.security import READ, WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
 from app.schemas.dto import Page, ToolCreate, ToolRead, ToolUpdate
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
 from app.services.tooling.tool_validation import assert_approval_flow, assert_tool_config
 

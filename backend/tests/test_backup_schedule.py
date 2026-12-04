@@ -27,15 +27,15 @@ from app.core.config import settings
 from app.core.tenancy import current_tenant
 from app.db.session import SessionLocal
 from app.models.entities import BackupRun
-from app.services import backup_scheduler
-from app.services.backup_scheduler import (
+from app.services.backup import scheduler as backup_scheduler
+from app.services.backup.scheduler import (
     STATUS_FAILED,
     STATUS_SUCCEEDED,
     TRIGGER_SCHEDULED,
     perform_backup,
     run_due_backups,
 )
-from app.services.backup_store import list_backup_keys, read_backup
+from app.services.backup.store import list_backup_keys, read_backup
 from app.services.storage import get_storage_backend
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731

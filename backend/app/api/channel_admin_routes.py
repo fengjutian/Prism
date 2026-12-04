@@ -26,7 +26,7 @@ from app.schemas.channel_dto import (
     ChannelUpdate,
 )
 from app.schemas.dto import ErrorEnvelope
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.channels import config as config_service
 from app.services.channels import service as channel_service
 

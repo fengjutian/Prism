@@ -18,7 +18,7 @@ from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, PolicyRule
 from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.tooling.tool_validation import assert_approval_flow
 
 router = APIRouter()

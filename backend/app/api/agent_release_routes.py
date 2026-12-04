@@ -25,7 +25,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
 )
 from app.services import abac, agent_releases
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

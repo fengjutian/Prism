@@ -22,7 +22,7 @@ from app.core.security import WRITE_SKILLS, Principal
 from app.db.session import get_db
 from app.schemas.dto import ErrorEnvelope, SkillHubEntryRead
 from app.services import skill_package as skill_package_service
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

@@ -37,7 +37,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.models.entities import ModelDownloadJob
 from app.schemas.dto import ErrorEnvelope
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.model_providers import ollama_manager
 from app.services.model_providers.download_jobs import (
     JOB_FAILED,

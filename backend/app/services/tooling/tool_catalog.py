@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import reset_tenant, set_tenant
 from app.models.entities import Agent, ToolCatalog, ToolCatalogItem, ToolDefinition
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.tooling.tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)

@@ -684,7 +684,7 @@ def test_hub_root_reads_environment_variable(monkeypatch: pytest.MonkeyPatch, tm
 
 def test_resource_dir_is_tenant_scoped(artifact_dir: Path):
     """资源目录按租户分层：卸载一个租户的技能不会碰到另一个租户。"""
-    from app.services.artifacts import artifact_root
+    from app.services.artifacts.service import artifact_root
 
     relative = skill_package_service._relative_resource_dir("tenant-a", "report-writer")
     assert relative == "skills/tenant-a/report-writer"

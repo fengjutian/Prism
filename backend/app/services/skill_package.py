@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Skill
-from app.services.artifacts import artifact_root, safe_relative_path
+from app.services.artifacts.service import artifact_root, safe_relative_path
 from app.services.skill_import import parse_skill_markdown
 from app.services.storage.base import StorageKeyError
 from app.services.storage.registry import get_storage_backend

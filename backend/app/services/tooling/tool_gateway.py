@@ -33,8 +33,8 @@ from app.services.approvals import (
     expiry_from_now,
     snapshot_steps,
 )
-from app.services.artifacts import ArtifactStore
-from app.services.audit import AuditService, agent_actor
+from app.services.artifacts.service import ArtifactStore
+from app.services.audit.service import AuditService, agent_actor
 from app.services.executor_client import ExecutorLogLine
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.policy import PolicyEngine

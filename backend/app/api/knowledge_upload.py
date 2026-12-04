@@ -23,7 +23,7 @@ from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import ErrorEnvelope, KnowledgeDocumentRead
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.knowledge_base.index_jobs import (
     DOC_PENDING,
     enqueue_index_job,

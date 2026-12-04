@@ -26,7 +26,7 @@ from app.models.entities import (
     Tenant,
     now_utc,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.tenants import STATUS_ACTIVE
 
 TOKEN_PREFIX = "imp_"

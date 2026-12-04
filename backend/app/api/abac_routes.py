@@ -27,7 +27,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
 )
 from app.services import abac
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 logger = logging.getLogger(__name__)
 

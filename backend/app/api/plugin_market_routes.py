@@ -21,7 +21,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.schemas.dto import MarketPluginRead
 from app.services import plugin_market
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 router = APIRouter(
     prefix="/api/v1",

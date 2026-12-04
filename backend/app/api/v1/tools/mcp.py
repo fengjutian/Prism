@@ -26,7 +26,7 @@ from app.core.security import WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
 from app.schemas.dto import McpSyncResult, ToolRead
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.mcp_client import McpError, build_client
 from app.services.mcp_servers import TRANSPORT_HTTP, resolve_mcp_server
 from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema

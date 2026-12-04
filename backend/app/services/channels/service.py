@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Channel, ChannelEvent
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.channels import config as config_service
 from app.services.channels import runtime
 

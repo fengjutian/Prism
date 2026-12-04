@@ -36,7 +36,7 @@ from app.models.entities import (
     ToolApprovalDecision,
     now_utc,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.runs import STATUS_FAILED, STATUS_WAITING_APPROVAL
 
 logger = logging.getLogger(__name__)

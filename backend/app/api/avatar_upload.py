@@ -20,7 +20,7 @@ from app.db.session import get_db
 from app.models.entities import Agent
 from app.schemas.dto import AgentRead, ErrorEnvelope
 from app.services import abac, avatars, profile
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

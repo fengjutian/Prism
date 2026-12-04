@@ -22,7 +22,7 @@ from app.schemas.conversation_version_dto import (
 )
 from app.schemas.dto import ConversationRead, ErrorEnvelope
 from app.services import conversation_history
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

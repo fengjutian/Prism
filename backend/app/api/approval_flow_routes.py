@@ -33,7 +33,7 @@ from app.schemas.dto import (
     ApprovalFlowUpdate,
     ErrorEnvelope,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 logger = logging.getLogger(__name__)
 

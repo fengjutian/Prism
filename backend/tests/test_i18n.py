@@ -330,7 +330,7 @@ def test_locale_does_not_leak_into_the_next_request(client, i18n_enabled):
 
 
 def test_audit_reason_is_translated(i18n_enabled):
-    from app.services.audit import AuditService
+    from app.services.audit.service import AuditService
 
     reason = "密码登录"
     table = load_table("en")
@@ -346,7 +346,7 @@ def test_audit_reason_is_translated(i18n_enabled):
 
 
 def test_audit_reason_stays_chinese_when_the_switch_is_off():
-    from app.services.audit import AuditService
+    from app.services.audit.service import AuditService
 
     with SessionLocal() as db:
         entry = AuditService(db).record(
@@ -362,7 +362,7 @@ def test_audit_hash_depends_on_the_reason_language(i18n_enabled):
     这里固定 id / seq / 时间戳，只让 reason 不同，才能说明差异**确实**来自文案。
     """
     from app.models.entities import AuditLog, now_utc
-    from app.services.audit_chain import compute_entry_hash
+    from app.services.audit.chain import compute_entry_hash
 
     reason = "密码登录"
     table = load_table("en")

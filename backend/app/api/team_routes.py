@@ -32,7 +32,7 @@ from app.schemas.dto import (
 from app.services import teams
 from app.services.agent_runtime import AgentRuntime
 from app.services.approvals import ApprovalRequired, pending_info
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.chat_attachments import prepare_message_content
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.rate_limit import enforce_run_quota

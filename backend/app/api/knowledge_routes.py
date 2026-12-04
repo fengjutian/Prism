@@ -28,7 +28,7 @@ from app.schemas.dto import (
     Page,
 )
 from app.services import abac
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import (
     add_document,

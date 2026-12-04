@@ -58,7 +58,7 @@ def get_storage_backend() -> StorageBackend:
 def _local_storage_backend() -> StorageBackend:
     """本地后端：根目录跟着 `settings.artifact_dir` 走。
 
-    根目录的算法与 `app.services.artifacts.artifact_root()` 一致
+    根目录的算法与 `app.services.artifacts.service.artifact_root()` 一致
     （`expanduser().resolve()`）——两处必须指向同一个目录，否则技能资源的
     越界校验和实际落盘位置会对不上。
     """

@@ -31,7 +31,7 @@ from app.schemas.invitation_dto import (
     InvitationCreate,
     InvitationRead,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.membership_invitations import (
     ACTION_INVITE,
     ACTION_INVITE_REVOKE,

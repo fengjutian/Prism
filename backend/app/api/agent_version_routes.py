@@ -25,7 +25,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
 )
 from app.services import abac, agent_versions
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.skills import assert_skills_exist
 
 _ERRORS = {

@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolArtifact
-from app.services.artifacts import (
+from app.services.artifacts.service import (
     ArtifactStore,
     CollectedArtifact,
     artifact_root,

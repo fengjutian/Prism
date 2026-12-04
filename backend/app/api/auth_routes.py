@@ -25,7 +25,7 @@ from app.schemas.dto import (
     UserRead,
 )
 from app.services.api_keys import ApiKeyService
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.password_auth import PasswordAuthService
 from app.services.users import UserService
 

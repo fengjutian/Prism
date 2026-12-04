@@ -23,7 +23,7 @@ from app.schemas.expert_market_dto import (
     ExpertVersionRead,
 )
 from app.services import expert_market
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

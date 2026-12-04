@@ -41,7 +41,7 @@ from app.schemas.dto import (
     WorkflowSpecValidateRead,
     WorkflowSpecValidateRequest,
 )
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.workflows import dsl, execution, graph
 from app.workflows.backends import get_backend, start_safely
 

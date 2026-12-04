@@ -29,7 +29,7 @@ from app.core import runtime_config
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import RuntimeSetting, now_utc
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.secrets import decrypt_for_aad, encrypt_for_aad
 
 # 审计动作名

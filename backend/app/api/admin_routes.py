@@ -32,7 +32,7 @@ from app.schemas.dto import (
 )
 from app.services.admin import STATUS_DISABLED, AdminService, TenantSummary
 from app.services.api_keys import ApiKeyService
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.users import UserService
 
 _ERRORS = {

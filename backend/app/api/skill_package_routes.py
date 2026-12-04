@@ -40,7 +40,7 @@ from app.schemas.dto import (
 from app.services import skill_package as skill_package_service
 from app.services import skills as skill_service
 from app.services import skillhub_online
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

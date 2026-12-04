@@ -20,7 +20,7 @@ from app.db.session import get_db
 from app.models.entities import Agent
 from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page
 from app.services import abac, agent_versions
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.default_agent import ensure_default_agent
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import validate_persona_code

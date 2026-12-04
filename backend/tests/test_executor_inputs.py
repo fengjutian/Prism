@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services.artifacts import safe_input_target
+from app.services.artifacts.service import safe_input_target
 
 FIXTURE = Path(__file__).parent / "fixtures" / "fake_executor.py"
 EXECUTOR_COMMAND = f'"{Path(sys.executable).as_posix()}" "{FIXTURE.as_posix()}"'

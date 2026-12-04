@@ -8,7 +8,7 @@ key 的校验规则必须和协议待在一起——否则每个后端实现都�
 
 **规则逐字保留。** 这里的 `safe_relative_path` 与搬家之前**完全一致**（函数体
 逐字搬运），包括那条「`.` 归一化之后 parts 是空的」的修复。调用方
-`from app.services.artifacts import safe_relative_path` 仍然可用（那边做了再导出）。
+`from app.services.artifacts.service import safe_relative_path` 仍然可用（那边做了再导出）。
 
 `normalize_key` 在它之上只多一条前置规则：key 必须是**相对**路径。
 """

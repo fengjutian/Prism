@@ -24,7 +24,7 @@ from app.schemas.dto import (
     SemanticCacheStatsRead,
 )
 from app.services import guardrails, semantic_cache
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 router = APIRouter(prefix="/api/v1", tags=["governance"])
 

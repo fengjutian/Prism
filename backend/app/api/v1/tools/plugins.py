@@ -19,7 +19,7 @@ from app.core.security import READ, WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
 from app.schemas.dto import PluginRead, ToolRead
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.plugins import discover_plugins, find_plugin
 from app.services.tooling.tool_registry import ToolRegistry
 

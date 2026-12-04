@@ -23,7 +23,7 @@ from app.core.security import READ, Principal
 from app.db.session import get_db
 from app.schemas.dto import ErrorEnvelope, MarketPluginRead
 from app.services import plugin_market
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

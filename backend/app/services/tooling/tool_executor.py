@@ -27,7 +27,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import span
 from app.models.entities import ToolDefinition, now_utc
-from app.services.artifacts import (
+from app.services.artifacts.service import (
     ArtifactStore,
     collect_from_workspace,
     resolve_input_mounts,

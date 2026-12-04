@@ -42,7 +42,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
-from app.services.audit import AuditService
+from app.services.audit.service import AuditService
 from app.services.password_auth import PasswordAuthService
 
 _ERRORS = {
