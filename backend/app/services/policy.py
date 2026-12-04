@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
+from app.services.plugins import find_plugin
+from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
 from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, LOCAL_DIRECTORY_WRITE_TOOLS
 from app.services.tooling.local_directory import local_directory_grant_key
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
@@ -61,12 +63,14 @@ class PolicyEngine:
         verified_builtin = tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS
         isolated_executor = (
             tool.execution_type == "executor"
-            and settings.executor_enabled
-            and settings.executor_sandbox_backend in {"docker", "gvisor"}
-            and (settings.executor_network_mode or "none").strip().lower() == "none"
+            and offline_executor_available()
             and not (tool.config or {}).get("inputs")
         )
-        if not (verified_builtin or isolated_executor) and self._directory_guard_enabled(agent_id):
+        if not (verified_builtin or isolated_executor) and self.directory_guard_enabled(agent_id):
+            if tool.execution_type == "plugin":
+                plugin = find_plugin(str((tool.config or {}).get("plugin") or "").strip())
+                if plugin is not None and isolated_plugin_entry(plugin) is not None:
+                    return self.evaluate(agent_id=agent_id, tool_name=tool.name)
             return PolicyDecision(
                 allowed=False,
                 reason="工具尚未接入该 Agent 的目录隔离，已拒绝执行",
@@ -74,7 +78,7 @@ class PolicyEngine:
             )
         return self.evaluate(agent_id=agent_id, tool_name=tool.name)
 
-    def _directory_guard_enabled(self, agent_id: str | None) -> bool:
+    def directory_guard_enabled(self, agent_id: str | None) -> bool:
         if agent_id is None:
             return False
         if agent_id in settings.local_directory_restricted_agents:

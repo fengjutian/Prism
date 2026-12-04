@@ -378,6 +378,9 @@ class ToolGateway:
                     run_id=run_id,
                     artifact_store=ArtifactStore(self._db),
                     on_log=on_log,
+                    directory_restricted=(
+                        tool.execution_type == "plugin" and PolicyEngine(self._db).directory_guard_enabled(agent_id)
+                    ),
                     directory_grant_key=(
                         agent.local_directory_grant_key
                         if tool_name in LOCAL_DIRECTORY_TOOLS and agent_id and agent is not None else None

@@ -349,6 +349,10 @@ async def run_plugin(
             status_code=502,
         )
 
+    return parse_plugin_result(stdout, stderr_text)
+
+
+def parse_plugin_result(stdout: bytes, stderr_text: str) -> dict[str, Any]:
     limit = settings.plugin_max_output_bytes
     if len(stdout) > limit:
         raise AppError(

@@ -70,6 +70,7 @@ from app.api.skill_routes import router as skill_router
 from app.api.slash_routes import router as slash_router
 from app.api.team_routes import router as team_router
 from app.api.tenant_routes import router as tenant_router
+from app.api.terminal_routes import router as terminal_router
 from app.api.tool_catalog_routes import router as tool_catalog_router
 from app.api.uploads import include_upload_router
 from app.api.usage_routes import router as usage_router

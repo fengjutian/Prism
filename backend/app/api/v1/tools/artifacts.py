@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.contracts import NOT_FOUND_ERRORS
+from app.api.contracts import CONFLICT_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
@@ -64,7 +64,7 @@ def list_tool_invocations(
 @router.get(
     "/tool-invocations/{invocation_id}/artifacts",
     response_model=Page[ToolArtifactRead],
-    responses=NOT_FOUND_ERRORS,
+    responses=CONFLICT_ERRORS,
 )
 def list_tool_artifacts(
     invocation_id: str,
@@ -90,7 +90,7 @@ def list_tool_artifacts(
 @router.get(
     "/artifacts",
     response_model=Page[ToolArtifactRead],
-    responses=NOT_FOUND_ERRORS,
+    responses=CONFLICT_ERRORS,
 )
 def list_artifacts(
     run_id: str | None = Query(default=None),
@@ -128,7 +128,7 @@ def list_artifacts(
     return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
 
 
-@router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=NOT_FOUND_ERRORS)
+@router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=CONFLICT_ERRORS)
 def get_artifact(
     artifact_id: str,
     _principal: Principal = Depends(require_permission(READ)),

@@ -38,6 +38,7 @@ from app.services.mcp_client import McpError
 from app.services.mcp_pool import get_mcp_pool
 from app.services.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.plugins import find_plugin, run_plugin
+from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import WRITE_TOOL_NAME as LOCAL_WRITE_TOOL
@@ -77,6 +78,7 @@ async def execute_tool(
     artifact_store: ArtifactStore | None = None,
     on_log: Callable[[ExecutorLogLine], None] | None = None,
     directory_grant_key: str | None = None,
+    directory_restricted: bool = False,
 ) -> dict[str, Any]:
     if tool.execution_type == "builtin":
         return await _execute_builtin(tool, arguments, directory_grant_key=directory_grant_key)
@@ -92,7 +94,7 @@ async def execute_tool(
             on_log=on_log,
         )
     if tool.execution_type == "plugin":
-        return await _execute_plugin(tool, arguments)
+        return await _execute_plugin(tool, arguments, directory_restricted=directory_restricted)
 
     raise AppError(
         ErrorCode.EXECUTOR_NOT_AVAILABLE,
@@ -136,7 +138,9 @@ async def _execute_builtin(
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "工具执行失败", status_code=500) from exc
 
 
-async def _execute_plugin(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[str, Any]:
+async def _execute_plugin(
+    tool: ToolDefinition, arguments: dict[str, Any], *, directory_restricted: bool = False,
+) -> dict[str, Any]:
     """执行本地插件目录里的插件。
 
     插件的**位置与命令行属于运维配置**：数据库里只有 `config.plugin`（插件名），
@@ -163,7 +167,8 @@ async def _execute_plugin(tool: ToolDefinition, arguments: dict[str, Any]) -> di
     timeout = min(float(tool.timeout_seconds or spec.timeout_seconds), spec.timeout_seconds)
 
     with span("plugin.run", **{"plugin.name": plugin_name}) as current:
-        result = await run_plugin(spec, arguments, timeout=timeout)
+        runner = run_isolated_plugin if directory_restricted else run_plugin
+        result = await runner(spec, arguments, timeout=timeout)
         current.set_attribute("plugin.name", plugin_name)
     return result
 

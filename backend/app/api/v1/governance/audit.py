@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -49,6 +49,7 @@ def verify_audit_logs(
 @router.post(
     "/audit-logs/anchor",
     response_model=AuditAnchorRead,
+    status_code=status.HTTP_201_CREATED,
     responses=CONFLICT_ERRORS,
 )
 def anchor_audit_logs(
