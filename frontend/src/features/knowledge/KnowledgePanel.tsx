@@ -73,6 +73,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [documentName,setDocumentName]=useState("");
   const [documentContent,setDocumentContent]=useState("");
   const [query,setQuery]=useState("");
+  const [categoryFilter,setCategoryFilter]=useState("");
+  const [sourceFilter,setSourceFilter]=useState("");
+  const [metadataDraft,setMetadataDraft]=useState<{document:KnowledgeDocument;category:string;source:string}|null>(null);
   const [searched,setSearched]=useState(false);
   const [passage,setPassage]=useState<{hit:KnowledgeSearchHit;items:KnowledgePassage[]}|null>(null);
   const [failedOnly,setFailedOnly]=useState(false);
@@ -128,6 +131,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     selection.current=selectedId;
     void reloadDocuments(selectedId);
     setQuery(""); setHits([]); setDiagnostics(undefined); setSearched(false); setPassage(null);
+    setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null);
   },[selectedId,reloadDocuments]);
 
   function openBaseForm(base:KnowledgeBase|null) {
@@ -319,12 +323,26 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     if(!selectedId||!query.trim()) return;
     setBusy(true);
     try {
-      const result=await api.searchKnowledge(selectedId,query.trim(),4,true);
+      const result=await api.searchKnowledge(selectedId,query.trim(),4,true,{
+        category:categoryFilter.trim(),source:sourceFilter.trim(),
+      });
       if(selection.current!==selectedId) return;
       setHits(result.hits);
       setDiagnostics(result.diagnostics);
       setSearched(true);
       setPassage(null);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
+  async function saveDocumentMetadata() {
+    if(!metadataDraft||busy) return;
+    const {document,category,source}=metadataDraft;
+    setBusy(true);
+    try {
+      await api.updateKnowledgeDocumentMetadata(document.knowledge_base_id,document.id,{category,source});
+      setMetadataDraft(null);
+      await reloadDocuments(document.knowledge_base_id);
     } catch(err) { onError(err); }
     finally { setBusy(false); }
   }
@@ -360,6 +378,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     {title:t("名称"),dataIndex:"name",key:"name",
       render:(value:string,item)=><div className="skill-cell">
         <Typography.Text>{value}</Typography.Text>
+        {item.category&&<Typography.Text type="secondary">{t("分类")} · {item.category}</Typography.Text>}
+        {item.source&&<Typography.Text type="secondary">{t("来源")} · {item.source}</Typography.Text>}
         {focusedHere?.document.id===item.id&&
           <Typography.Text type="secondary">{t("搜索命中")} · {focusedHere.excerpt}</Typography.Text>}
         {item.index_status==="failed"&&item.index_error&&
@@ -381,6 +401,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
     {title:"",key:"actions",width:210,align:"right",
       render:(_,item)=><Space size={0} wrap>
+        {canWrite&&<Button type="text" size="small" disabled={busy}
+          onClick={()=>setMetadataDraft({document:item,category:item.category??"",source:item.source??""})}>
+          {t("编辑元数据")}
+        </Button>}
         {(item.index_status==="failed"||item.update_status==="failed")&&<Button type="text" size="small"
           disabled={!canWrite||busy}
           onClick={()=>void reindexDocument(item)}>{t("重试")}</Button>}
@@ -524,6 +548,15 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
           <section className="knowledge-drawer-section" ref={searchSection}>
           <h2>{t("检索测试")}</h2>
+          <details>
+            <summary>{t("按文档元数据筛选")}</summary>
+            <Space wrap>
+              <Input aria-label={t("分类")} placeholder={t("分类")} value={categoryFilter}
+                maxLength={120} onChange={event=>setCategoryFilter(event.target.value)}/>
+              <Input aria-label={t("来源")} placeholder={t("来源")} value={sourceFilter}
+                maxLength={500} onChange={event=>setSourceFilter(event.target.value)}/>
+            </Space>
+          </details>
           <Input.Search value={query} allowClear
             placeholder={t("例如 预算超支怎么办")}
             enterButton={t("测试")} loading={busy}
@@ -573,6 +606,20 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
+    <Dialog open={metadataDraft!==null} title={t("编辑元数据")} closeLabel={t("关闭")} closeDisabled={busy}
+      onOpenChange={open=>{if(!open&&!busy) setMetadataDraft(null);}}>
+      {metadataDraft&&<form className="ui-dialog-form" onSubmit={event=>{event.preventDefault();void saveDocumentMetadata();}}>
+        <label>{t("分类")}
+          <UiInput value={metadataDraft.category} maxLength={120} disabled={busy}
+            onChange={event=>setMetadataDraft({...metadataDraft,category:event.target.value})}/>
+        </label>
+        <label>{t("来源")}
+          <UiInput value={metadataDraft.source} maxLength={500} disabled={busy}
+            onChange={event=>setMetadataDraft({...metadataDraft,source:event.target.value})}/>
+        </label>
+        <UiButton type="submit" variant="primary" disabled={busy}>{t("保存")}</UiButton>
+      </form>}
+    </Dialog>
     {canWrite&&<Dialog open={createOpen} wide title={t(editingBase?"编辑知识库":"新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void saveBase(); }}>

@@ -205,6 +205,8 @@ def search_chunks(
     diagnostics: dict[str, Any] | None = None,
     additional_base_ids: tuple[str, ...] = (),
     skip_incompatible: bool = False,
+    category: str = "",
+    source: str = "",
 ) -> list[RetrievalHit]:
     query = (query or "").strip()
     if not query:
@@ -220,13 +222,20 @@ def search_chunks(
     rows: list[KnowledgeChunk] = []
     truncated = False
     scan_limit = settings.knowledge_max_scan_chunks
+    category, source = category.strip(), source.strip()
     for base_id in dict.fromkeys((knowledge_base_id, *additional_base_ids)):
         try:
             _assert_same_embedding(db, base_id, provider)
+            statement = select(KnowledgeChunk).where(KnowledgeChunk.knowledge_base_id == base_id)
+            if category or source:
+                documents = select(KnowledgeDocument.id).where(KnowledgeDocument.knowledge_base_id == base_id)
+                if category:
+                    documents = documents.where(KnowledgeDocument.category == category)
+                if source:
+                    documents = documents.where(KnowledgeDocument.source == source)
+                statement = statement.where(KnowledgeChunk.document_id.in_(documents))
             batch = db.scalars(
-                select(KnowledgeChunk)
-                .where(KnowledgeChunk.knowledge_base_id == base_id)
-                .order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
+                statement.order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
                 .limit(scan_limit + (1 if diagnostics is not None else 0))
             ).all()
             _assert_same_embedding(db, base_id, provider)

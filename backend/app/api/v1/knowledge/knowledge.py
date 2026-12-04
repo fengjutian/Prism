@@ -20,6 +20,7 @@ from app.schemas.dto import (
     KnowledgeBaseUpdate,
     KnowledgeDocumentCounts,
     KnowledgeDocumentCreate,
+    KnowledgeDocumentMetadata,
     KnowledgeDocumentRead,
     KnowledgePassage,
     Page,
@@ -312,6 +313,39 @@ def get_document(
     document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+    return document
+
+
+@router.patch(
+    "/knowledge-bases/{base_id}/documents/{document_id}/metadata",
+    response_model=KnowledgeDocumentRead,
+    responses=_ERRORS,
+)
+def update_document_metadata(
+    base_id: str,
+    document_id: str,
+    payload: KnowledgeDocumentMetadata,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
+    if document.knowledge_base_id != base.id:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+    fields = payload.model_dump(exclude_unset=True)
+    for field, value in fields.items():
+        setattr(document, field, value.strip())
+    if fields:
+        AuditService(db).record(
+            action="knowledge.document.metadata.update",
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}",
+            decision="allow",
+            reason="更新文档元数据",
+            detail={"fields": sorted(fields)},
+        )
+    db.commit()
     return document
 
 

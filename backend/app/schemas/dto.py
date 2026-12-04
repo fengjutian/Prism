@@ -914,7 +914,12 @@ class KnowledgeDocumentCreate(BaseModel):
     content: str = Field(min_length=1, max_length=500_000)
 
 
-class KnowledgeDocumentRead(BaseModel):
+class KnowledgeDocumentMetadata(BaseModel):
+    category: str = Field(default="", max_length=120)
+    source: str = Field(default="", max_length=500)
+
+
+class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
     model_config = ConfigDict(from_attributes=True)
     id: str
     knowledge_base_id: str
@@ -955,6 +960,7 @@ class KnowledgeSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(default=4, ge=1, le=20)
     include_diagnostics: bool = False
+    filters: KnowledgeDocumentMetadata | None = None
 
 
 class KnowledgeSearchHit(BaseModel):

@@ -354,6 +354,7 @@ export interface KnowledgeBase {
 /** 文档元信息；原文不随列表返回，避免一次拉回全部正文。 */
 export interface KnowledgeDocument {
  id:string; knowledge_base_id:string; name:string;
+ category?:string; source?:string;
  chunk_count:number; created_at:string;
  /** 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。 */
  index_status?:string;
@@ -361,6 +362,10 @@ export interface KnowledgeDocument {
  index_error?:string;
  update_status?:string;
  update_error?:string;
+}
+
+export interface KnowledgeDocumentMetadata {
+ category?:string; source?:string;
 }
 
 /** 索引任务：文件上传后排队的解析/OCR/切块任务。 */

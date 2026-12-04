@@ -357,6 +357,8 @@ class KnowledgeDocument(TenantScoped):
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    source: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     content: Mapped[str] = mapped_column(Text, nullable=False)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。

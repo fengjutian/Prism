@@ -106,6 +106,40 @@ def test_search_returns_relevant_chunk_first(client):
     assert "预算" in body["hits"][0]["text"]
 
 
+def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client, monkeypatch):
+    from app.core.config import settings
+
+    base = _create_base(client)
+    other = _create_base(client, name="Other base")
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    documents = sorted(
+        [_add_doc(client, base["id"], content="Budget approval policy") for _ in range(2)],
+        key=lambda document: document["id"],
+    )
+    target = documents[-1]
+    path = f"{root}/documents/{target['id']}"
+    assert client.patch(
+        f"/api/v1/knowledge-bases/{other['id']}/documents/{target['id']}/metadata",
+        json={"category": "Finance"},
+    ).status_code == 404
+    changed = client.patch(path + "/metadata", json={"category": " Finance ", "source": "Handbook"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["category"] == "Finance"
+    assert changed.json()["chunk_count"] == target["chunk_count"]
+
+    monkeypatch.setattr(settings, "knowledge_max_scan_chunks", 1)
+    baseline = client.post(root + "/search", json={"query": "Budget"}).json()
+    assert baseline["hits"][0]["document_id"] == documents[0]["id"]
+    filtered = client.post(root + "/search", json={
+        "query": "Budget", "filters": {"category": "Finance", "source": "Handbook"},
+    }).json()
+    assert [hit["document_id"] for hit in filtered["hits"]] == [target["id"]]
+    assert client.patch(path + "/metadata", json={"category": ""}).json()["source"] == "Handbook"
+    assert client.post(root + "/search", json={
+        "query": "Budget", "filters": {"category": "Finance"},
+    }).json()["count"] == 0
+
+
 def test_knowledge_counts_and_passage_context(client, tenant_key):
     base = _create_base(client)
     path = f"/api/v1/knowledge-bases/{base['id']}"

@@ -12,6 +12,11 @@
 「检索测试」显示每条命中在关键词与向量分支的排名。展开「检索诊断」可查看扫描量、是否截断、
 各路候选数，以及扫描、向量化和排序耗时。API 调用可通过 `include_diagnostics: true` 请求这些信息。
 
+可在知识库文档列表中编辑「分类」和「来源」，保存后无需重建索引。「检索测试」可按这两项精确
+匹配，两个条件同时填写时取交集。过滤发生在候选扫描、向量排序和重排之前。
+API 使用 `PATCH /api/v1/knowledge-bases/{base_id}/documents/{document_id}/metadata` 更新字段，
+使用搜索请求的 `filters.category` 和 `filters.source` 限定检索范围。
+
 ## 跨库检索与默认库
 
 在 Agent 编辑页配置「默认知识库」。每轮优先合并会话手选库，再追加 Agent 默认库，去重后最多

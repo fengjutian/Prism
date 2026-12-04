@@ -167,6 +167,8 @@ def search(
         query=payload.query,
         limit=min(payload.limit, settings.knowledge_top_k * 4),
         diagnostics=diagnostics,
+        category=payload.filters.category if payload.filters else "",
+        source=payload.filters.source if payload.filters else "",
     )
     return KnowledgeSearchResponse(
         hits=[KnowledgeSearchHit(document_id=hit.document_id, **hit.to_dict()) for hit in hits],
