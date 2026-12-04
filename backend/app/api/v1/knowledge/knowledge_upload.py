@@ -12,7 +12,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile, status
+from hashlib import sha256
+
+from fastapi import APIRouter, Depends, File, Form, Path, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -22,7 +25,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import KnowledgeBase, KnowledgeDocument
-from app.schemas.dto import ErrorEnvelope, IndexJobRead, KnowledgeDocumentRead
+from app.schemas.dto import ErrorEnvelope, IndexJobRead, KnowledgeDocumentRead, KnowledgeFolderSyncResult
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.knowledge_base.folders import validate_folder_path
@@ -41,6 +44,7 @@ from app.services.knowledge_base.index_jobs import (
     stage_source,
 )
 from app.services.knowledge_base.parsing import ensure_supported_filename
+from app.services.knowledge_base.knowledge import lock_knowledge_base
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -164,6 +168,7 @@ async def replace_document_file(
     source_path = stage_source(filename, data)
     try:
         job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
+        document.sync_digest = ""
         AuditService(db).record(
             action="knowledge.document.replace", actor=principal_actor(principal),
             resource=f"knowledge_document:{document.id}", decision="allow",
@@ -180,6 +185,79 @@ async def replace_document_file(
     return job
 
 
+@router.post(
+    "/knowledge-bases/{base_id}/folder-sync/{source_key}/files",
+    response_model=KnowledgeFolderSyncResult,
+    responses=_ERRORS,
+)
+async def sync_folder_file(
+    base_id: str,
+    source_key: str = Path(pattern=r"^[0-9a-f]{64}$"),
+    file: UploadFile = File(...),
+    relative_path: str = Form(..., min_length=1, max_length=1024),
+    parent_folder: str = Form("", max_length=1024),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    relative_path = validate_folder_path(relative_path)
+    parent_folder = validate_folder_path(parent_folder)
+    folder_path = validate_folder_path("/".join(part for part in (parent_folder, relative_path.rpartition("/")[0]) if part))
+    filename, data = await _validated_upload(file)
+    digest = sha256(data).hexdigest()
+    lock_knowledge_base(db, base_id)
+    document = db.scalar(select(KnowledgeDocument).where(
+        KnowledgeDocument.knowledge_base_id == base_id,
+        KnowledgeDocument.sync_source_key == source_key,
+        KnowledgeDocument.sync_relative_path == relative_path,
+    ))
+    obsolete_source = ""
+    if document is None:
+        document = KnowledgeDocument(
+            knowledge_base_id=base_id, name=filename, folder_path=folder_path, content="",
+            index_status=DOC_PENDING, sync_source_key=source_key, sync_relative_path=relative_path,
+        )
+        db.add(document)
+        db.flush()
+    else:
+        if document.sync_digest == digest and document.index_status != JOB_FAILED and document.update_status != JOB_FAILED:
+            return KnowledgeFolderSyncResult(document_id=document.id, status="unchanged")
+        previous = latest_job_for_document(db, document.id)
+        if previous is not None and previous.status in {JOB_PENDING, JOB_RUNNING}:
+            raise busy_document()
+        if document.index_status == DOC_READY:
+            begin_document_update(db, document)
+        else:
+            document.index_status = DOC_PENDING
+            document.index_error = ""
+        if previous is not None and previous.status == JOB_FAILED:
+            obsolete_source = previous.source_path
+            previous.source_path = ""
+    source_path = stage_source(filename, data)
+    try:
+        document.sync_digest = digest
+        job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
+        AuditService(db).record(
+            action="knowledge.folder_sync.queue", actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}", decision="allow",
+            reason="提交本地目录同步", detail={"index_job_id": job.id},
+        )
+        document_id = document.id
+        db.commit()
+    except Exception:
+        db.rollback()
+        discard_source(source_path)
+        raise
+    discard_source(obsolete_source)
+    return KnowledgeFolderSyncResult(document_id=document_id, status="queued")
+
+
+@unavailable_router.post(
+    "/knowledge-bases/{base_id}/folder-sync/{source_key}/files",
+    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    responses=_ERRORS,
+)
 @unavailable_router.post(
     "/knowledge-bases/{base_id}/documents/upload",
     status_code=status.HTTP_501_NOT_IMPLEMENTED,

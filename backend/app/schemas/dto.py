@@ -965,6 +965,20 @@ class KnowledgeFolderPath(BaseModel):
     folder_path: str = Field(max_length=1024)
 
 
+class KnowledgeFolderSyncEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    sync_relative_path: str
+    sync_digest: str
+    index_status: str
+    update_status: str
+
+
+class KnowledgeFolderSyncResult(BaseModel):
+    document_id: str
+    status: Literal["queued", "unchanged"]
+
+
 class IndexJobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

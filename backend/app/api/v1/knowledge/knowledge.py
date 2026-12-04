@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, or_, select, union
 from sqlalchemy.orm import Session
@@ -32,6 +32,7 @@ from app.schemas.dto import (
     KnowledgeDocumentTextUpdate,
     KnowledgeFolderPath,
     KnowledgeFolderRead,
+    KnowledgeFolderSyncEntry,
     KnowledgePassage,
     Page,
 )
@@ -356,6 +357,72 @@ def list_folders(
         for path in paths if len(path) > len(prefix) and path.startswith(prefix)
     })
     return [KnowledgeFolderRead(name=name, path=prefix + name) for name in children]
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/folder-sync/{source_key}",
+    response_model=Page[KnowledgeFolderSyncEntry],
+    responses=_ERRORS,
+)
+def list_folder_sync_entries(
+    base_id: str,
+    source_key: str = Path(pattern=r"^[0-9a-f]{64}$"),
+    limit: int = Query(200, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    conditions = (
+        KnowledgeDocument.knowledge_base_id == base_id,
+        KnowledgeDocument.sync_source_key == source_key,
+        KnowledgeDocument.sync_relative_path.is_not(None),
+    )
+    total = db.scalar(select(func.count()).select_from(KnowledgeDocument).where(*conditions)) or 0
+    items = db.scalars(
+        select(KnowledgeDocument).where(*conditions)
+        .order_by(KnowledgeDocument.sync_relative_path, KnowledgeDocument.id).offset(offset).limit(limit)
+    ).all()
+    return Page[KnowledgeFolderSyncEntry](
+        items=[KnowledgeFolderSyncEntry.model_validate(item) for item in items],
+        total=total, limit=limit, offset=offset,
+    )
+
+
+@router.delete(
+    "/knowledge-bases/{base_id}/folder-sync/{source_key}/files/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+)
+def remove_folder_sync_document(
+    base_id: str,
+    document_id: str,
+    source_key: str = Path(pattern=r"^[0-9a-f]{64}$"),
+    digest: str = Query(pattern=r"^(?:[0-9a-f]{64})?$"),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    lock_knowledge_base(db, base_id)
+    document = db.scalar(select(KnowledgeDocument).where(
+        KnowledgeDocument.id == document_id,
+        KnowledgeDocument.knowledge_base_id == base_id,
+        KnowledgeDocument.sync_source_key == source_key,
+    ))
+    if document is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Folder sync document not found", status_code=404)
+    if document.sync_digest != digest or JOB_PENDING in (document.index_status, document.update_status):
+        raise AppError(ErrorCode.CONFLICT, "同步文档已变化或正在索引，请重新预览", status_code=409)
+    delete_document(db, document)
+    AuditService(db).record(
+        action="knowledge.folder_sync.remove", actor=principal_actor(principal),
+        resource=f"knowledge_document:{document_id}", decision="allow",
+        reason="移除本地目录已不存在的同步文档", detail={"knowledge_base_id": base_id},
+    )
+    db.commit()
+    return None
 
 
 @router.post(

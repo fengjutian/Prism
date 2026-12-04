@@ -375,6 +375,9 @@ class KnowledgeDocument(TenantScoped):
     source: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     content: Mapped[str] = mapped_column(Text, nullable=False)
     editable_text: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    sync_source_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    sync_relative_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    sync_digest: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。
     # 文档先建、索引后补，所以「已入库」和「可检索」是两件事。
