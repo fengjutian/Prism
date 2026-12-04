@@ -1,6 +1,6 @@
 # 企业信息保密需求文档（PRD）
 
-> 状态：**草案（需求阶段，未实施）**
+> 状态：**P0 已实现（默认关闭）**；P1/P2 仍为需求
 > 目标版本：P0 进 V0.5，P1 进 V0.6，P2 待排期
 > 关联文档：[安全基线](../../security.md)、[ABAC](abac.md)、[Secret 管理](secrets.md)、
 > [内容审核](guardrails.md)、[审计外部锚定](audit-anchoring.md)、[子代理与团队](../agents/subagents.md)
@@ -392,3 +392,29 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 2. L4 是否允许"完全不出平台"的部署形态（即只允许本地模型），还是保留例外通道？
 3. 外发矩阵的配置粒度是"目的地 URL"还是"供应商"（同一供应商多端点时前者更准、运维更烦）？
 4. 存量数据默认级别取 L1 还是 L3（影响存量客户升级体验）？
+
+## 12. P0 实现进展
+
+已落地（默认关闭，开关与默认级别都是运行时配置白名单键，支持租户级覆盖与热生效）：
+
+| 需求 | 落地位置 | 说明 |
+|---|---|---|
+| FR-1 分级打标 | `services/governance/sensitivity.py`；`knowledge_bases` / `knowledge_documents` / `conversations` / `memories` / `tool_artifacts` 的 `sensitivity` 列 | 非法级别 422，不静默降级；降级写 `sensitivity.downgrade` 审计 |
+| FR-2 继承 | `knowledge_base/knowledge.py` 的 `add_document`、上传与目录同步、产物索引 | 文档继承库级别并记 `sensitivity_source`；产物继承运行级别 |
+| FR-3 分级授权 | `abac.py` 的 `member_sensitivity_limit` / `decide` / `visible` | `memberships.max_sensitivity` 限制成员可读上限，列表先按级别过滤再走规则 |
+| FR-4 外发矩阵 | `data_egress.py` | 目的地条目支持 `{target, max_sensitivity}`；旧字符串条目等价不限级别；拒绝写 `egress.deny` |
+| FR-8 审计 | 事件 `sensitivity.set` / `sensitivity.downgrade` / `egress.deny` / `egress.allow` | 只记元数据，不记正文与负载 |
+| 配置接口 | `api/v1/governance/confidentiality.py` | `GET/PUT /api/v1/confidentiality/settings`；写入依赖 `RUNTIME_SETTINGS_ENABLED` |
+| 测试 | `tests/governance/test_sensitivity.py`（18 条） | 含旧格式白名单兼容、跨租户不回落的回归 |
+
+**与本文档的偏差（有意为之，需在下一轮确认）**：
+
+1. 级别取**固定四级枚举**（§11 第 1 问的默认答案），因为比较与跨资源排序需要稳定序；
+2. 外发矩阵按**目的地 URL**（§11 第 3 问的默认答案），与既有白名单键完全一致；
+3. `sensitivity` 不写入 `labels`，而是独立列（理由见 §4.2 注释）；
+4. 记忆的级别已在模型与接口上落地，但**运行时注入尚未把记忆级别并入本次运行级别**——
+   下一步补 `retrieve_block` 的返回值或在注入处单独取一次 max；
+5. 前端尚未提供级别徽标与筛选（P1 的 FR-9）。
+
+**已知代价**：ABAC 列表过滤在分级开启后需要额外一次成员记录查询；
+若某个租户的知识库/Agent 数量级很大，再考虑把 `max_sensitivity` 放进 Principal 缓存。

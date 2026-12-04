@@ -215,3 +215,57 @@ def test_egress_unknown_destination_still_denied(monkeypatch):
 
     with pytest.raises(AppError):
         data_egress.check_destination("model", "https://evil.example.com/v1", "L1")
+
+
+# ---------------------------------------------------------------------------
+# 上下文注入与运行级别
+# ---------------------------------------------------------------------------
+
+
+def test_knowledge_block_reports_strictest_level(client):
+    """会话注入的知识片段要带上级别，否则运行级别永远是 L1。"""
+    from app.services.conversations.conversation_knowledge import build_knowledge_block
+
+    base = _create_base(client, "L3")
+    _add_document(client, base["id"], name="预算说明")
+
+    with SessionLocal() as db:
+        block = build_knowledge_block(
+            db, knowledge_base_ids=[base["id"]], agent_id="any-agent", query="预算说明"
+        )
+    assert block.sensitivity == "L3"
+
+
+def test_agent_cap_blocks_stricter_data(strict_mode):
+    sensitivity.ensure_agent_cap("L4", "L4")
+    with pytest.raises(AppError) as excinfo:
+        sensitivity.ensure_agent_cap("L1", "L3")
+    assert excinfo.value.status_code == 403
+
+
+def test_cap_check_is_noop_when_disabled(monkeypatch):
+    monkeypatch.setattr(settings, "sensitivity_enabled", False)
+    sensitivity.ensure_agent_cap("L1", "L4")  # 不抛
+
+
+# ---------------------------------------------------------------------------
+# 配置接口
+# ---------------------------------------------------------------------------
+
+
+def test_settings_endpoint_lists_levels(client):
+    response = client.get("/api/v1/confidentiality/settings")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [item["code"] for item in body["levels"]] == ["L1", "L2", "L3", "L4"]
+    assert body["default_sensitivity"] == "L1"
+    assert body["sources"]["sensitivity_enabled"] in {"env", "tenant", "default"}
+
+
+def test_settings_write_requires_runtime_settings(client, monkeypatch):
+    """运行时配置没开时明确 404，而不是写进去却不生效。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", False)
+    response = client.put(
+        "/api/v1/confidentiality/settings", json={"enabled": True}
+    )
+    assert response.status_code == 404, response.text

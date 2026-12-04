@@ -895,6 +895,13 @@ class AgentRuntime:
         被批准的那个用传入的 outcome，其余重新走网关（可能再次触发审批）。
         """
         state = self._resume_state(db, run)
+        # 续跑发生在一个新的请求/任务里：上下文变量不会跟着审批请求带过来。
+        # 不在这里恢复，一次 L3 运行在审批通过后就会被当成 L1 放行出去。
+        conversation = (
+            db.get(Conversation, run.conversation_id) if run.conversation_id else None
+        )
+        if conversation is not None:
+            sensitivity.set_run_level(conversation.sensitivity)
         pending = state.messages[-1] if state.messages else {}
         calls = [
             ToolCall(

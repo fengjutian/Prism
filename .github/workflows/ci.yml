@@ -63,6 +63,30 @@ jobs:
       - name: Evaluation suites
         run: python -m app.evals --suite evals/baseline.json --suite evals/tools.json --quiet
 
+  memory:
+    # vendored octop-memory：包自己的 ruff / strict mypy / pytest。
+    # 用 uv 是因为 pyproject 用的是 PEP 735 dependency-groups，pip 不认。
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: memory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: memory/pyproject.toml
+      - run: uv sync --locked
+      - name: Lint and format check
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+      - name: Typecheck
+        run: uv run mypy
+      - name: Test
+        run: uv run pytest -q
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

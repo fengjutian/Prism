@@ -106,3 +106,33 @@ def test_tool_plugin_scripts_start_listen_on_stdin(entries):
         source = (entry.directory / spec.command[-1]).read_text(encoding="utf-8")
         assert "sys.stdin.readline" in source, entry.id
         assert sys.version_info >= (3, 12)
+
+
+# 每个工具插件的最小可用参数：不是覆盖率测试，是「装上去点一下不会炸」。
+SMOKE_ARGS = {
+    "json_query": {"json": '{"a": {"b": [10, 20]}}', "path": "a.b.1"},
+    "regex_extract": {"text": "订单 A1 与 B2", "pattern": r"[A-Z]\d"},
+    "base64_codec": {"text": "你好", "mode": "encode"},
+    "hash_text": {"text": "你好", "algorithm": "sha256"},
+    "uuid_gen": {"count": 2},
+    "time_convert": {"value": "1700000000"},
+    "csv_to_json": {"csv": "name,value\na,1\nb,2\n"},
+    "weather_card": {"city": "北京"},
+}
+
+
+def test_tool_plugins_run_end_to_end(entries):
+    import asyncio
+    import dataclasses
+
+    for entry in entries:
+        if entry.kind != "tool":
+            continue
+        spec = plugins.load_plugin_spec(entry.directory)
+        assert spec is not None, entry.id
+        assert entry.id in SMOKE_ARGS, f"{entry.id} 没写冒烟参数"
+        # 测试环境里 `python` 不保证在 PATH 上，换成当前解释器
+        argv = [sys.executable, *spec.command[1:]] if spec.command[0] == "python" else spec.command
+        runnable = dataclasses.replace(spec, command=argv)
+        result = asyncio.run(plugins.run_plugin(runnable, SMOKE_ARGS[entry.id], timeout=20))
+        assert isinstance(result, dict) and result, entry.id
