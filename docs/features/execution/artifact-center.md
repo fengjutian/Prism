@@ -83,7 +83,7 @@ GET /tool-invocations/{invocation_id}/artifacts
 
 ## 5. 验证
 
-- `backend/tests/test_executor.py` 新增 5 条：跨调用列出、两种过滤条件命中与不命中、
+- `backend/tests/execution/test_executor.py` 新增 5 条：跨调用列出、两种过滤条件命中与不命中、
   分页边界（`limit=0` / `offset=-1` 返回 422）、**跨租户不可见**、下载头是 attachment。
 - `frontend/e2e/smoke.py` 新增一步：切到「产物」视图，断言表头或空态出现。
   （本机没有 Docker，产物列表为空是正常的——这一步验证的是视图接线与接口联通。）

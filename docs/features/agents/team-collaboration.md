@@ -109,7 +109,7 @@ curl -X POST .../policy-rules -d '{"agent_id":"<supervisor>","tool_name":"spawn_
 
 ## 4. 验证
 
-`backend/tests/test_teams.py`（11 条）：
+`backend/tests/agents/test_teams.py`（11 条）：
 
 - 创建 / 读取 / 列表；名称租户内唯一（409）；
 - 校验：协调者当成员、成员重复、成员不存在、空成员列表都 422；

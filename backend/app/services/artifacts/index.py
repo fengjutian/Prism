@@ -113,7 +113,7 @@ def fts_db_path() -> Path:
 
     **为什么不在主库里**：FTS5 会连带建 4~6 张影子表
     （`artifact_fts_content` / `_data` / `_idx` / `_docsize` / `_config`），
-    而迁移漂移检查（`backend/tests/test_migrations.py`）要求主库的表结构与
+    而迁移漂移检查（`backend/tests/platform/test_migrations.py`）要求主库的表结构与
     ORM 模型**完全一致**，多出来的表会被判成漂移；下一次
     `alembic revision --autogenerate` 还会顺手把它们 DROP 掉。
 

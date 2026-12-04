@@ -106,7 +106,7 @@ OAuth 与 LDAP 成功后签发的是**与密码登录相同的 `sess_` 令牌**�
 | `POST /api/v1/auth/ldap/login` | 公开 | `{username,password}` → 会话令牌 |
 
 审计：`auth.oauth_login` / `auth.ldap_login`（只记会话与用户 id，不记密码/token）。
-登录端点属于「登录前」调用，必须在公开路由白名单里（`tests/test_auth.py`）。
+登录端点属于「登录前」调用，必须在公开路由白名单里（`tests/identity/test_auth.py`）。
 
 ## 5. 前端
 
@@ -124,7 +124,7 @@ OAuth 与 LDAP 成功后签发的是**与密码登录相同的 `sess_` 令牌**�
   字段名用 `oauth_subject_field` / `oauth_email_field` / `oauth_name_field` 映射；
 - **LDAP 不做组到角色的映射**：认到什么身份就给什么角色
   （`ldap_default_role`，默认 viewer）；
-- **免认证端点必须在 `tests/test_auth.py` 的 `public` 集合里显式登记**——
+- **免认证端点必须在 `tests/identity/test_auth.py` 的 `public` 集合里显式登记**——
   「免认证」是显式登记的事，不是默认就没人管。
 
 **明确不做**
@@ -142,7 +142,7 @@ OAuth 与 LDAP 成功后签发的是**与密码登录相同的 `sess_` 令牌**�
 
 ## 7. 测试
 
-`backend/tests/test_oauth_ldap.py`（12 条，全程不联网）：
+`backend/tests/identity/test_oauth_ldap.py`（12 条，全程不联网）：
 
 - OAuth：start 生成签名 state + PKCE；MockTransport 完成兑换/拉 userinfo，
   建 `oauth:<sub>` 用户与 viewer 成员并签发会话；篡改 state 422；

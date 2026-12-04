@@ -107,7 +107,7 @@ python -m app.workflows.temporal_worker   # 另起一个 worker 进程
 
 ## 4. 验证
 
-`backend/tests/test_workflows.py`（10 条，全部基于进程内后端）：
+`backend/tests/workflows/test_workflows.py`（10 条，全部基于进程内后端）：
 
 - 正常路径：执行 → succeeded、step=3、output 有 run_id 与 answer、会话里两条消息；
 - 未知会话 404、viewer 403、跨租户 404；

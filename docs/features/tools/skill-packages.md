@@ -113,7 +113,7 @@ FastAPI 在**注册路由时**就要求 `python-multipart`，缺依赖会让整�
 
 ## 7. 测试
 
-`backend/tests/test_skill_package.py` 覆盖：安装后技能入库、资源落盘；
+`backend/tests/skills/test_skill_package.py` 覆盖：安装后技能入库、资源落盘；
 含可执行后缀的包被拒且**没有文件落盘**；zip-slip 被拒且目标目录之外没有文件
 被写出来；同名重复安装 409；卸载被引用的技能 409（带 `referenced_by`）；
 卸载未被引用的 204 且资源目录被删；hub 搜索命中与落空；viewer 403；

@@ -158,7 +158,7 @@ find . -exec touch pwned +
 
 ## 7. 测试
 
-`backend/tests/test_terminal.py`（31 条）：
+`backend/tests/execution/test_terminal.py`（31 条）：
 
 - 目录列出白名单；白名单命令成功执行（假执行器捕获实际命令串）；
 - 参数逐 token 引用（`cat "a b.txt"` → `cat 'a b.txt'`）；
@@ -168,7 +168,7 @@ find . -exec touch pwned +
 - 危险选项匹配的三种写法单测；`sessions_enabled` 出现在目录响应里；
 - 超时夹取；viewer 403；执行与拒绝都写审计；执行器未启用 501。
 
-`backend/tests/test_terminal_sessions.py`（21 条）：
+`backend/tests/execution/test_terminal_sessions.py`（21 条）：
 
 - 默认关闭时端点 404；创建 / 列表 / 详情 / 关闭；
 - 关闭会话会删掉工作区目录；

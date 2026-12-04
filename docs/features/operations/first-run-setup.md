@@ -53,7 +53,7 @@ TLS 那边则是**形态问题**：本仓是「nginx 对外 + 后端内网明文
 - 端点**仅当未初始化时可调用**，已初始化 → **409**；
 - 本 router **不挂** `dependencies=[Depends(get_principal)]`
   （有些 router 是 router 级挂依赖的，新 router 别复制那个模式）；
-- `backend/tests/test_auth.py` 的 `public` 集合里显式列了这两个路径——
+- `backend/tests/identity/test_auth.py` 的 `public` 集合里显式列了这两个路径——
   「免认证」必须是**显式登记**的事，不是默认就没人管。
 
 ### 3.3 出厂不再带默认口令

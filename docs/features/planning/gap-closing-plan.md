@@ -34,7 +34,7 @@
 >
 > **共通工程约束**（来自仓库既有约定，改动时不得违反）：
 > 1. 多租户强制 `tenant_id`：除 `Tenant` 外所有新表必须继承 `TenantScoped`
->    （`backend/app/models/entities.py:15`），否则 `tests/test_tenancy_orm.py` 会红；
+>    （`backend/app/models/entities.py:15`），否则 `tests/identity/test_tenancy_orm.py` 会红；
 > 2. 敏感操作**先审计后执行**，失败也要留痕；
 > 3. 新能力**默认关闭**（opt-in），关闭时对现有回归零影响；
 > 4. 新表/新列走 Alembic 迁移（`backend/alembic/versions/`），迁移链是**线性单链**；
@@ -109,7 +109,7 @@
 - 前端：`frontend/src/features/runs/RunsPanel.tsx:8-14` `CONTEXT_SEGMENTS`（5 段），
   `:29-32` 从 `model.request` 事件的 `payload.context_breakdown` 取值，
   **断言成 `Record<string,unknown>`**（`frontend/src/types.ts:222-225` 只有 `RunEvent.payload`）。
-- ⚠️ **契约漂移**：`backend/tests/test_context_breakdown.py:314` 注释声称
+- ⚠️ **契约漂移**：`backend/tests/conversations/test_context_breakdown.py:314` 注释声称
   `frontend/src/types.ts` 里有 `ContextBreakdown` 接口，实际零命中。
 
 **缺口本质**：不是「把字符换成 token」，而是四件事：
@@ -178,7 +178,7 @@
 3. 抽公共函数到新文件 「backend/app/services/conversations/conversation_history.py」（计划新建）：
    `snapshot_messages(db, conversation_id)` 与 `write_messages(db, conversation_id, messages)`；
    `conversation_fork.py` 改为调用它们，**行为必须逐字节不变**
-   （`backend/tests/test_fork.py` 有 6.8KB 现存测试护着）。
+   （`backend/tests/conversations/test_fork.py` 有 6.8KB 现存测试护着）。
 4. 写入挂接点：`agent_runtime.py:900-911` 助手消息落库之后。
    排序口径与既有代码一致：`(created_at, id)`。
 5. **恢复语义 = 用快照新建一个会话**（复用 fork 的复制路径），**不覆写原消息表**——
@@ -194,7 +194,7 @@
 - 版本号单调递增；快照内容与当时消息列表一致；
 - restore 后新会话内容 == 快照，原会话**不被修改**；
 - 跨租户 404；viewer 403；审计留痕；
-- 新表过 `tests/test_tenancy_orm.py` 的 ORM 租户过滤；
+- 新表过 `tests/identity/test_tenancy_orm.py` 的 ORM 租户过滤；
 - `test_fork.py` 全绿（抽公共函数后行为不变）。
 
 ---
@@ -477,7 +477,7 @@
    query token 会进 access log / 浏览器历史。**两者都接受**，但文档要写清泄漏面；
    生产建议走一次性票据。
 3. 新建 「backend/app/api/v1/integrations/ws.py」（计划新建，`prefix="/api/v1"`）。
-   FastAPI 的 WebSocket 路由**不进 OpenAPI**，`tests/test_openapi.py` 不受影响。
+   FastAPI 的 WebSocket 路由**不进 OpenAPI**，`tests/platform/test_openapi.py` 不受影响。
 4. **WS handler 必须自己 `set_tenant` / `reset_tenant`**，并自己写 request_id 与访问日志
    ——中间件不覆盖 WS。
 5. **Origin 校验**：握手时用 `settings.cors_origins` / `cors_origin_regex` 校验
@@ -495,10 +495,10 @@
 **验收**
 - 无 token 握手被拒；带 token 握手成功并收到 `run.started`；
 - 发消息后依次收到 `delta` / `completed`；
-- **断开后运行仍跑完**（照 `backend/tests/test_sse_resume.py:73` 的口径查 run status）；
+- **断开后运行仍跑完**（照 `backend/tests/conversations/test_sse_resume.py:73` 的口径查 run status）；
 - `subscribe` + `after` 游标能拿到已落库事件；
 - viewer 角色被拒；跨租户会话 404（不是 403）；
-- 新增 「backend/tests/test_run_stream.py」（计划新建；当前**没有**针对 `run_stream.py` 的单测文件）。
+- 新增 「backend/tests/conversations/test_run_stream.py」（计划新建；当前**没有**针对 `run_stream.py` 的单测文件）。
 
 ---
 
@@ -613,7 +613,7 @@
 8. 开关 `oauth_login_enabled=False` / `ldap_enabled=False`（默认关）。
 
 **验收**
-- 复用 `backend/tests/test_oidc.py:26-104` 的**现成假 IdP**（本地 RSA 密钥对 + `httpx.MockTransport` 假 JWKS
+- 复用 `backend/tests/identity/test_oidc.py:26-104` 的**现成假 IdP**（本地 RSA 密钥对 + `httpx.MockTransport` 假 JWKS
   + `oidc.set_jwks_transport()` 注入点），只需把假 IdP 扩出 `token_endpoint`（返回自签 id_token），
   **不需要真 IdP**；
 - code 交换成功/失败、state 校验、id_token 验签失败、绑定到已有 user、identity 冲突；
@@ -750,7 +750,7 @@
 - 写操作缺 CSRF 头 → 403；带正确 CSRF 头 → 通过；
 - logout 后 cookie 被删且 token 失效；
 - **Authorization 头优先级高于 cookie**；
-- `backend/tests/test_password_auth.py` 现有测试仍通过（响应体仍有 `access_token`）。
+- `backend/tests/identity/test_password_auth.py` 现有测试仍通过（响应体仍有 `access_token`）。
 
 ---
 

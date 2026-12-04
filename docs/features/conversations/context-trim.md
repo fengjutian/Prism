@@ -88,7 +88,7 @@ backend/app/services/agents/agent_runtime.py:541   AgentRuntime._context_breakdo
 
 ## 7. 测试
 
-`backend/tests/test_context_trim.py`：
+`backend/tests/conversations/test_context_trim.py`：
 
 - 成对处理：裁剪后 assistant 的 tool_calls 与 tool 结果数量仍然相等；
 - 裁剪阶梯：先丢整组工具调用组，再丢历史消息，最后才压占位；
@@ -96,7 +96,7 @@ backend/app/services/agents/agent_runtime.py:541   AgentRuntime._context_breakdo
 - 裁到底仍超预算时 `still_over_budget` 为真；
 - 关闭开关后保持旧行为。
 
-`backend/tests/test_context_breakdown.py`：
+`backend/tests/conversations/test_context_breakdown.py`：
 
 - 分解口径与 `build_messages` 一致（刚装载完必然不超预算）；
 - `run.started` / `model.request` 事件带分解；

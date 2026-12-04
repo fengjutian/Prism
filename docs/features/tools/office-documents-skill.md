@@ -87,7 +87,7 @@ EXECUTOR_TIMEOUT_SECONDS=300
 
 ## 验证
 
-- `backend/tests/test_builtin_skills.py`：14 条，覆盖
+- `backend/tests/skills/test_builtin_skills.py`：14 条，覆盖
   没配镜像时什么都不播种、配了镜像时技能与工具的字段（默认停用、`package_source`、
   `config.image`/`runtime`/`inputs`、config 里不许出现命令字段）、播种幂等且不覆盖用户改动、
   管理员停用的工具不会被重新建回来、新租户拿到能力、跨租户播种落在目标租户，

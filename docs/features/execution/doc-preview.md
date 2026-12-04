@@ -99,7 +99,7 @@ Markdown 往返保留：标题、粗体/斜体/行内代码、无序与有序列
 
 ## 6. 测试
 
-`backend/tests/test_doc_edit.py`：注册表行为（按扩展名找、大小写不敏感、未知扩展名返回 None）、
+`backend/tests/storage/test_doc_edit.py`：注册表行为（按扩展名找、大小写不敏感、未知扩展名返回 None）、
 依赖缺失时的降级路径、docx → Markdown → docx 往返（标题/列表/表格/代码块还在）。
 
 ## 7. Octop 许可

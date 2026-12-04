@@ -140,7 +140,7 @@ alembic downgrade -1                                  # 回滚一步
 ```
 
 数据库 URL 来自 `app.core.config.settings`（即 .env / 环境变量），`alembic.ini` 里不再重复配置，
-避免两处配置漂移。`tests/test_migrations.py` 会校验「迁移后的结构」与「ORM 模型」完全一致。
+避免两处配置漂移。`tests/platform/test_migrations.py` 会校验「迁移后的结构」与「ORM 模型」完全一致。
 
 ## 测试与构建
 
@@ -704,7 +704,7 @@ http.server
 ### 本地验证
 
 不需要部署 Jaeger：测试用 `InMemorySpanExporter` / `InMemoryMetricReader` 断言整棵
-span 树、父子关系、属性与指标（`tests/test_telemetry.py`）。
+span 树、父子关系、属性与指标（`tests/operations/test_telemetry.py`）。
 真实导出（Collector / Jaeger）需要你启动一个 OTLP 后端——本机 Docker 未启动，未实测。
 
 ## 审计防篡改
@@ -883,7 +883,7 @@ alembic upgrade head
 ```
 
 驱动的方言差异（`TIMESTAMP WITH TIME ZONE`、索引语法等）由 Alembic 处理；
-`render_as_batch` 只对 SQLite 开启。`tests/test_postgres_dialect.py` 会用离线模式
+`render_as_batch` 只对 SQLite 开启。`tests/platform/test_postgres_dialect.py` 会用离线模式
 （`alembic upgrade head --sql`）校验迁移能为 PG 渲染出合法 SQL——不需要真实 PG 实例。
 
 ### 限流后端

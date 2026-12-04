@@ -9,7 +9,7 @@
 * **事件是唯一出口**：想观察运行过程就订阅事件，而不是改循环。
 
 因此它是可以整体搬走的：把目录挪到任何仓库，加一个 pyproject 就是一个
-独立分发包；`tests/test_harness_purity.py` 会守住「不 import app」这条线。
+独立分发包；`tests/agents/test_harness.py` 会检查 Harness 不导入 `app`。
 """
 
 from __future__ import annotations

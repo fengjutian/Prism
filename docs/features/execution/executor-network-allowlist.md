@@ -188,10 +188,10 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
 
 ## 5. 验证
 
-- `backend/tests/test_egress_proxy.py`：32 条。纯函数单测（规则解析、
+- `backend/tests/execution/test_egress_proxy.py`：32 条。纯函数单测（规则解析、
   内部地址判定、端口匹配、fail-closed 行为）+ 本地假上游的端到端
   （HTTP 与 CONNECT 两条路径都跑通）。
-- `backend/tests/test_executor_v03.py`：13 条。默认禁网、缺白名单报错、
+- `backend/tests/execution/test_executor_v03.py`：13 条。默认禁网、缺白名单报错、
   缺代理报错、未知 mode 报错、归一化、CIDR/端口透传、
   **请求里确实带上了 network 与 sandbox**。
 - `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、

@@ -254,7 +254,7 @@ SDK 不可 mock，用它的测试就必须真的装一个 Ollama 才跑得动—
 
 ## 7. 验证
 
-`backend/tests/test_ollama_manager.py`（29 条，全部 MockTransport，不碰真实 Ollama）：
+`backend/tests/models/test_ollama_manager.py`（29 条，全部 MockTransport，不碰真实 Ollama）：
 
 - `/api/tags` 解析（字段缺失就少给，不报错）、HTTP 错误、连接错误、
   非 JSON 响应体；
@@ -263,7 +263,7 @@ SDK 不可 mock，用它的测试就必须真的装一个 Ollama 才跑得动—
 - `/api/delete` 发出的请求体、方法与路径；HTTP 错误映射；
 - 模型名校验（拒绝 `..`、空白、超长、非法字符）。
 
-`backend/tests/test_model_download_jobs.py`（24 条）：
+`backend/tests/models/test_model_download_jobs.py`（24 条）：
 
 - 状态机：enqueue → worker 消费 → succeeded / failed（错误进 `error` 列）；
 - 任务只能被认领一次（两个 worker 只有一个能改成功）；

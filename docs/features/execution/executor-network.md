@@ -66,7 +66,7 @@ rust-executor/src/protocol.rs           协议：network 策略字段（none / a
 
 - Rust 侧（`rust-executor/src/docker.rs`）：`none` 模式必须带 `--network none`；
   `allowlist` 模式**不得**再带 `--network none`，且白名单不下发到容器环境变量。
-- Python 侧（`backend/tests/test_executor_policy.py`）：模式解析、白名单解析、
+- Python 侧（`backend/tests/execution/test_executor_policy.py`）：模式解析、白名单解析、
   内网地址判定、`host` 永禁。
 
 ## 7. 明确不做

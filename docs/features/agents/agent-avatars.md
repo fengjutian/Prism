@@ -63,7 +63,7 @@ Agent 列表与聊天侧栏现在用 DiceBear 按 `agent.id` 生成确定性头�
 
 ## 4. 验证
 
-`backend/tests/test_agent_avatar.py`：
+`backend/tests/agents/test_agent_avatar.py`：
 
 - 上传 → 读取字节一致、ETag/304 生效；
 - 换头像只留一个新文件；

@@ -1,6 +1,6 @@
 """v1 端点层：一个子包 = 一个限界上下文。
 
-约定（`tests/test_api_layout.py` 会检查）：
+约定（`tests/platform/test_api_layout.py` 会检查）：
 
 - 包内 `__init__.py` 只做路由组装，不写端点；
 - 端点模块只做四件事：校验、授权、调 `app/services/`、返回 DTO；

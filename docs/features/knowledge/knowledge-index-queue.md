@@ -192,7 +192,7 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 
 ## 7. 测试
 
-`backend/tests/test_knowledge_index_jobs.py`（18 条）：
+`backend/tests/knowledge/test_knowledge_index_jobs.py`（18 条）：
 
 - 上传后进队列（pending）、worker 跑完变 ready；
 - 任务作为库里的行存在，attempts 从 0 开始；

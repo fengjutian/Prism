@@ -43,7 +43,7 @@ git clone https://github.com/msitarzewski/agency-agents /tmp/agency-agents
 # 保留本目录的 LICENSE 与 README
 ```
 
-同步后要跑 `backend/tests/test_agent_templates.py`——它会检查每个文件的文件头是否合法、
+同步后要跑 `backend/tests/agents/test_agent_templates.py`——它会检查每个文件的文件头是否合法、
 slug 是否在中英文之间保持配对、分类目录与 `divisions.json` 是否一致。
 
 ## 怎么被用

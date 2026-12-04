@@ -111,7 +111,7 @@ effective = agent_releases.effective_agent(agent, release)   # 快照 + 当前 s
 
 ## 5. 验证
 
-`backend/tests/test_agent_releases.py`（11 条）：
+`backend/tests/agents/test_agent_releases.py`（11 条）：
 
 - 首发必须是 stable、canary 需要先有 stable、100% 被拒、未知版本 404；
 - **发布后改 Agent 不影响线上**（这一条是整个功能的立身之本）；

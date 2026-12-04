@@ -143,7 +143,7 @@
 
 ## 6. 测试
 
-单元（`backend/tests/test_tool_offload.py`）：
+单元（`backend/tests/tooling/test_tool_offload.py`）：
 
 - 剥离判定：阈值边界（≥4000 剥离、3999 不剥离）、失败与被拒不剥离、
   不可序列化不剥离、开关关闭不剥离；

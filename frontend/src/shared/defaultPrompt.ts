@@ -2,7 +2,7 @@
  *
  * 后端的同名常量在 `backend/app/services/prompt_defaults.py`，两边必须保持一致：
  * 前端预填、后端 DTO/ORM 默认值、以及不传 system_prompt 的 API 调用都落到这段文本。
- * 改这里时同步改后端，并跑 `backend/tests/test_agents_api.py`。
+ * 改这里时同步改后端，并跑 `backend/tests/agents/test_agents_api.py`。
  *
  * 写法约定：只写人设与规则（技能指令运行时会追加在后面），
  * 所以这里不写具体业务 SOP，只写「怎么想、怎么答、什么不做」。

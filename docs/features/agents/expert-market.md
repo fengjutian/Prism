@@ -83,7 +83,7 @@
 
 ## 7. 测试
 
-`backend/tests/test_expert_market.py`（13 条）：发布/幂等/版本冲突、安装建 Agent+Skill、
+`backend/tests/agents/test_expert_market.py`（13 条）：发布/幂等/版本冲突、安装建 Agent+Skill、
 重复安装 409、同名技能 409、卸载删除、修改过的资源被跳过、签名校验（正确/错误）、
 非法 manifest 四种、developer 403、租户隔离、审计。
 

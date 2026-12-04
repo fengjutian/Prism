@@ -237,7 +237,7 @@ app.include_router(runtime_settings_router)
 
 ## 7. 验证
 
-`backend/tests/test_runtime_settings.py`（21 条）：
+`backend/tests/operations/test_runtime_settings.py`（21 条）：
 
 - 默认关闭时所有 `Settings` 读取逐字节不变，接口 404；
 - 开启后改白名单键**立即生效**（读取层立刻拿到新值），删除后回到环境变量；

@@ -124,7 +124,7 @@ WORKFLOW_DELAY_SWEEP_TICK_SECONDS=5
 
 ## 6. 验证
 
-`backend/tests/test_workflow_general_nodes.py`：
+`backend/tests/workflows/test_workflow_general_nodes.py`：
 
 - DSL 校验：四种节点的必填字段、非法协议、delay 二选一；
 - HTTP：MockTransport 正常响应/截断/不跟随 302/拒绝私网/拒绝 userinfo；

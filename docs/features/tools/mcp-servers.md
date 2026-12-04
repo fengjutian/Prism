@@ -189,13 +189,13 @@ MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 | `backend/app/services/tooling/tool_executor.py` | 执行时改走 `resolve_mcp_server` |
 | `backend/app/api/v1/tools/mcp.py` | `sync` 端点按传输选客户端 |
 | `backend/app/core/config.py` | `mcp_server_dir` / `mcp_market_dir` / `mcp_inherit_env` / `mcp_http_timeout_seconds` |
-| `backend/tests/test_mcp_servers.py` | 清单合并、市场装卸、路径安全、权限、环境隔离、池指纹 |
-| `backend/tests/test_mcp_http.py` | http 传输（本地假服务器，JSON / SSE 轮流回帧） |
-| `backend/tests/test_mcp_market_upload.py` | 市场 zip 上传（权限、zip-slip、体积、文件数、回滚） |
+| `backend/tests/integrations/test_mcp_servers.py` | 清单合并、市场装卸、路径安全、权限、环境隔离、池指纹 |
+| `backend/tests/integrations/test_mcp_http.py` | http 传输（本地假服务器，JSON / SSE 轮流回帧） |
+| `backend/tests/integrations/test_mcp_market_upload.py` | 市场 zip 上传（权限、zip-slip、体积、文件数、回滚） |
 
 ## 6. 测试
 
-`backend/tests/test_mcp_servers.py` 覆盖：
+`backend/tests/integrations/test_mcp_servers.py` 覆盖：
 
 1. 清单合并：`env` + `installed` 同在；同名时 installed 优先；坏清单被跳过且不影响其它条目；
 2. 市场安装/卸载：装完能 `resolve` 到、文件落在受管目录、目录名与清单 name 一致；重复安装 409；卸载后再查 404；**卸载 `env` 来源的服务器要拒绝**；
@@ -204,9 +204,9 @@ MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 5. 环境隔离：父进程里的敏感变量子进程看不到；`PATH` 在；服务器自己声明的 `env` 在；`mcp_inherit_env` 点名的在；
 6. 池指纹：同名但 command 改了 ⇒ 不是同一条连接。
 
-`backend/tests/test_mcp_http.py`（**19 条**）用本地假 MCP HTTP 服务器覆盖：JSON 与 SSE 两种响应、`Mcp-Session-Id` 往返、非 2xx 与超时、`command` / `url` 二选一的判定、指纹含 url / headers。
+`backend/tests/integrations/test_mcp_http.py`（**19 条**）用本地假 MCP HTTP 服务器覆盖：JSON 与 SSE 两种响应、`Mcp-Session-Id` 往返、非 2xx 与超时、`command` / `url` 二选一的判定、指纹含 url / headers。
 
-`backend/tests/test_mcp_market_upload.py`（**16 条**）覆盖上传的权限边界（租户 admin / viewer ⇒ 403）、zip-slip、符号链接成员、非 zip、空包、缺清单、清单不合法回滚、非法服务器名、同名 409、体积上限 413、文件数上限 413。
+`backend/tests/integrations/test_mcp_market_upload.py`（**16 条**）覆盖上传的权限边界（租户 admin / viewer ⇒ 403）、zip-slip、符号链接成员、非 zip、空包、缺清单、清单不合法回滚、非法服务器名、同名 409、体积上限 413、文件数上限 413。
 
-改造前就有的测试（**不许修改，必须全绿**）：`backend/tests/test_mcp.py`、`backend/tests/test_mcp_pool.py`。
+改造前就有的测试（**不许修改，必须全绿**）：`backend/tests/integrations/test_mcp.py`、`backend/tests/integrations/test_mcp_pool.py`。
 

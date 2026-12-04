@@ -1,7 +1,7 @@
 """个人偏好：按**租户 + 人**存储的界面设置（语言、主题、界面密度……）。
 
 `Preference` 继承 `TenantScoped`（仓库的结构性不变量：除 `Tenant` 外所有表都要
-被 ORM 的租户过滤管到，见 `tests/test_tenancy_orm.py`），并且每处读写**另外**
+被 ORM 的租户过滤管到，见 `tests/identity/test_tenancy_orm.py`），并且每处读写**另外**
 显式带 `user_id == ...` 条件——租户过滤管「哪个租户」，`user_id` 管「租户内的
 哪个人」，漏一条就是同租户内跨身份读偏好。
 

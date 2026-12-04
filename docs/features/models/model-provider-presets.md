@@ -13,7 +13,7 @@
 > `backend/app/core/model_capabilities.py`（能力模型）、
 > `backend/app/api/v1/integrations/model.py`（只读端点）。
 >
-> **测试**：`backend/tests/test_model_presets.py`、`backend/tests/test_anthropic_provider.py`
+> **测试**：`backend/tests/models/test_model_presets.py`、`backend/tests/models/test_anthropic_provider.py`
 > （全部用 `httpx.MockTransport` 打桩，不联网、不装 Anthropic SDK）。
 
 ## 1. 问题

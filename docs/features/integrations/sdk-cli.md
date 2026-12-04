@@ -96,7 +96,7 @@ pip install -e sdk/python
 
 ## 4. 验证
 
-`backend/tests/test_sdk_cli.py`（11 条）：
+`backend/tests/platform/test_sdk_cli.py`（11 条）：
 
 - 请求带 Bearer 头、URL 拼接正确、JSON 解析；
 - 错误信封映射成 `ApiError`（code / request_id / details）；

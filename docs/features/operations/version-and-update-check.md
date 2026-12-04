@@ -56,7 +56,7 @@
 
 两个端点都在 `/api/v1` 下，因此**需要鉴权**——
 版本号与 commit 属于部署信息，不该匿名可读
-（`backend/tests/test_auth.py` 的结构性防呆会把没鉴权的 `/api/v1` 路由判为红）。
+（`backend/tests/identity/test_auth.py` 的结构性防呆会把没鉴权的 `/api/v1` 路由判为红）。
 
 ### 3.3 更新检查的三种结果
 

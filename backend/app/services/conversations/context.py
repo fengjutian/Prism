@@ -42,7 +42,7 @@ def context_breakdown(
 
     保留它是因为历史事件里有这份 payload（对外兼容）。**token 口径只挂在
     `build_breakdown` 那套上**（`ContextBreakdown`），这份 dict 保持逐字节
-    不变——`backend/tests/test_runs.py` 会断言它的字段之和等于 `total_chars`，
+    不变——`backend/tests/execution/test_runs.py` 会断言它的字段之和等于 `total_chars`，
     多一个字段那条断言就废了。
     """
     counts = dict.fromkeys(

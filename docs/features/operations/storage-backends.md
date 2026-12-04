@@ -176,12 +176,12 @@ get_storage_backend() -> StorageBackend    # 按 settings.storage_backend 取
 | `backend/app/services/artifacts/service.py` | 产物落盘 / 读取收口到协议 |
 | `backend/app/services/skills_catalog/skill_package.py` | 技能资源目录收口到协议 |
 | `backend/app/core/config.py` | `storage_backend`（默认 `local`）、`storage_webdav_*` |
-| `backend/tests/test_storage_backend.py` | 协议自洽、key 安全、注册表、逐字节不变 |
-| `backend/tests/test_storage_webdav.py` | WebDAV 全链路（本地假服务器） |
+| `backend/tests/storage/test_storage_backend.py` | 协议自洽、key 安全、注册表、逐字节不变 |
+| `backend/tests/storage/test_storage_webdav.py` | WebDAV 全链路（本地假服务器） |
 
 ## 6. 测试
 
-`backend/tests/test_storage_backend.py` 覆盖：
+`backend/tests/storage/test_storage_backend.py` 覆盖：
 
 1. 本地后端协议自洽：写 → 读 → 字节相同；`exists`；`delete`；`list_keys` 递归；`delete_prefix`；
 2. key 安全：绝对路径、`..`、Windows 盘符、空串、超长（>400 字符）全部被拒；
@@ -189,7 +189,7 @@ get_storage_backend() -> StorageBackend    # 按 settings.storage_backend 取
 4. **逐字节不变**：后端写出来的文件与直接 `shutil.copyfile` 写到同一路径的产物，字节完全一致、sha256 一致、路径一致；
 5. 产物链路回归：`ArtifactStore.persist()` 之后文件落在 `<artifact_dir>/<tenant>/<invocation>/<relative>`，`stored_path()` 返回同一个真实路径。
 
-`backend/tests/test_storage_webdav.py`（**39 条**）用一个本地假 WebDAV 服务器（`http.server` + 线程，实现 `PUT`/`GET`/`DELETE`/`HEAD`/`PROPFIND`/`MKCOL`）覆盖：
+`backend/tests/storage/test_storage_webdav.py`（**39 条**）用一个本地假 WebDAV 服务器（`http.server` + 线程，实现 `PUT`/`GET`/`DELETE`/`HEAD`/`PROPFIND`/`MKCOL`）覆盖：
 
 1. 往返：写 → 读，字节相同；`exists`；幂等删；
 2. `write_from` 只复制内容；父目录逐级 `MKCOL`（已存在不报错）；
@@ -202,10 +202,10 @@ get_storage_backend() -> StorageBackend    # 按 settings.storage_backend 取
 改造前就有的测试（**不许修改，必须全绿**）：
 
 ```
-backend/tests/test_artifacts_paths.py
-backend/tests/test_executor.py
-backend/tests/test_executor_inputs.py
-backend/tests/test_knowledge_index_jobs.py
-backend/tests/test_skill_package.py
-backend/tests/test_tool_offload.py
+backend/tests/storage/test_artifacts_paths.py
+backend/tests/execution/test_executor.py
+backend/tests/execution/test_executor_inputs.py
+backend/tests/knowledge/test_knowledge_index_jobs.py
+backend/tests/skills/test_skill_package.py
+backend/tests/tooling/test_tool_offload.py
 ```

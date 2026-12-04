@@ -107,7 +107,7 @@ OIDC/OAuth 回调是**跨站导航**（302 落地）。`SameSite=Strict` 会让 
 
 ## 6. 测试
 
-`backend/tests/test_cookie_session.py`（13 条）：
+`backend/tests/identity/test_cookie_session.py`（13 条）：
 
 - 默认关闭：开关默认 false；关闭时登录不种 cookie；
 - 登录种 cookie：`session` 是 HttpOnly、`SameSite=Lax`；`csrf_token` **不是** HttpOnly；

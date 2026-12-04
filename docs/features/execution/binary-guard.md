@@ -171,12 +171,12 @@ Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图�
 | `rust-executor/src/docker.rs` | `read_capped()` 严格解码、`StreamDecoder`（UTF-8 边界拼接） |
 | `rust-executor/src/guest.rs` / `firecracker.rs` | guest 原始字节回传（`GuestFrame::LogBytes`） |
 | `backend/requirements.txt` | `pillow`（缩放的硬依赖） |
-| `backend/tests/test_binary_guard.py` | 44 条用例 |
-| `backend/tests/test_executor_binary_guard.py` | 7 条用例（执行器输出侧） |
+| `backend/tests/execution/test_binary_guard.py` | 44 条用例 |
+| `backend/tests/execution/test_executor_binary_guard.py` | 7 条用例（执行器输出侧） |
 
 ## 6. 测试
 
-`backend/tests/test_binary_guard.py` 覆盖：
+`backend/tests/execution/test_binary_guard.py` 覆盖：
 
 1. **真二进制夹具**：字节手工构造的 PNG / PDF / ZIP / ELF / PE / GIF / 含 NUL 的随机字节 —— 全部判为二进制；
 2. **伪装**：把 PNG 字节命名成 `a.txt` → 仍然判二进制（证明不是靠扩展名）；
@@ -185,7 +185,7 @@ Pillow 缺失时降级为「只按字节上限判断、不缩放」，超限图�
 5. **图片守卫不误伤**：`chat_attachments` 的图片附件仍然走视觉分支，不被 415 拦下；
 6. **图片中间件**：图片识别、数量上限、字节上限、`fit_image` 超限返回 `None`、运行时回灌、文本模型安静跳过。
 
-`backend/tests/test_executor_binary_guard.py`（**7 条**）覆盖执行器输出侧：新执行器返回 `stdout_binary: true` ⇒ 原始二进制字节**不带出来**、`stdout_binary is True`；旧执行器返回含 U+FFFD 的 stdout ⇒ 同样判定并清洗；旧执行器返回正常文本 ⇒ stdout **逐字节不变**；末尾被截断的半个 UTF-8 字符 ⇒ 按 `valid_up_to` 截断，**不被误判为二进制**。
+`backend/tests/execution/test_executor_binary_guard.py`（**7 条**）覆盖执行器输出侧：新执行器返回 `stdout_binary: true` ⇒ 原始二进制字节**不带出来**、`stdout_binary is True`；旧执行器返回含 U+FFFD 的 stdout ⇒ 同样判定并清洗；旧执行器返回正常文本 ⇒ stdout **逐字节不变**；末尾被截断的半个 UTF-8 字符 ⇒ 按 `valid_up_to` 截断，**不被误判为二进制**。
 
 Rust 侧单测 **12 条**（`docker.rs` 6 + `protocol.rs` 6），`cargo test` 共 **73 条全绿**。
 

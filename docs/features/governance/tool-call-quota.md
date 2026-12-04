@@ -102,6 +102,6 @@ POST 是 upsert：唯一键 `(scope_type, scope_id, tool_name, window_kind)`，
 
 ## 5. 验证
 
-`backend/tests/test_tool_quota.py` 覆盖：第二次调用被拒、具体工具覆盖通配、
+`backend/tests/governance/test_tool_quota.py` 覆盖：第二次调用被拒、具体工具覆盖通配、
 agent 作用域优先于 global、小时窗与天窗独立、状态接口、限额 CRUD、
 策略拒绝不消耗额度。

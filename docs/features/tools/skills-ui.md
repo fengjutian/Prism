@@ -190,7 +190,7 @@ Agent 编辑框里的自由文本换成**复选框列表**：
 
 ## 7. 测试
 
-后端 `backend/tests/test_skill_delete.py`：
+后端 `backend/tests/skills/test_skill_delete.py`：
 
 - 删除未被引用的技能 → 204，之后 GET 404；
 - 删除被引用的技能 → 409，`details.referenced_by` 列出引用者，技能还在；
@@ -203,7 +203,7 @@ Agent 编辑框里的自由文本换成**复选框列表**：
 - 跨租户：删除别人租户的技能 → 404，且对方的技能还在；
 - 跨租户：同名技能各有一份时，引用清单不串。
 
-同时修了一处**既有测试的假覆盖**：`backend/tests/test_backup.py` 里
+同时修了一处**既有测试的假覆盖**：`backend/tests/operations/test_backup.py` 里
 调了 `DELETE /skills/{id}` 却不看状态码，而那时根本没有 DELETE 端点——
 请求一直静默走 405。那条用例的注释写着「清空一个技能后重新导入」，
 其实什么都没清掉。现在端点存在了，用例改成先摘引用再删，并**断言 204**。

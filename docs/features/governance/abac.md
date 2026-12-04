@@ -116,7 +116,7 @@ SQL 里无法安全下推。Agent/知识库的量级下这个代价可接受；�
 
 ## 5. 验证
 
-`backend/tests/test_abac.py` 覆盖：
+`backend/tests/governance/test_abac.py` 覆盖：
 
 - 无规则时行为与 RBAC 一致；
 - owner-only 规则：归属人可读、其他 developer 403、列表过滤；

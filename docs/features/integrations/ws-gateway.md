@@ -182,7 +182,7 @@ hub.create(run_id) → subscribe() → create_task() → publish() → close() �
 ### 3.9 接线
 
 `backend/app/main.py` 里加一行即可（FastAPI 的 WebSocket 路由**不进 OpenAPI**，
-`backend/tests/test_openapi.py` 不受影响）：
+`backend/tests/platform/test_openapi.py` 不受影响）：
 
 ```python
 from app.api.v1.integrations.ws import router as ws_router
@@ -234,7 +234,7 @@ app.include_router(ws_router)
 
 ## 5. 测试
 
-`backend/tests/test_ws_gateway.py`（17 个用例）覆盖：
+`backend/tests/integrations/test_ws_gateway.py`（17 个用例）覆盖：
 
 - 无 token / 无效 token 握手被拒；开关关闭时被拒；
 - Origin 校验：陌生站点被拒、白名单站点放行；
@@ -242,7 +242,7 @@ app.include_router(ws_router)
 - 发消息后依次收到 `delta` / `completed`，`seq` 逐帧自增；
 - 非法帧回 `validation_error` 且连接保持可用；
 - **断开后运行仍跑完**（查 run 最终状态，口径同
-  `backend/tests/test_sse_resume.py:73`）；
+  `backend/tests/conversations/test_sse_resume.py:73`）；
 - viewer 被拒（`4403`）；跨租户会话 `4404`；
 - 回放通道：已落库事件回放、`after` 游标生效、未知 run `4404`。
 

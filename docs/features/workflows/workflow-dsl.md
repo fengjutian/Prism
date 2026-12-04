@@ -191,7 +191,7 @@ then / else 上」——端口画错就 422。
 **坐标不进执行语义。** 节点坐标存在节点的 `position` 字段里。后端不解释它
 （`dsl.load()` 只认 `id` / `kind` 和各 kind 的必填字段，`position` 属于
 「其余字段」原样带过），但会原样存下来——刷新后布局还在。
-后端行为由 `backend/tests/test_workflow_dsl.py` 的 `test_position_*` 四条锁住。
+后端行为由 `backend/tests/workflows/test_workflow_dsl.py` 的 `test_position_*` 四条锁住。
 
 **校验只有一份。** 画布**不自建**校验规则：后端才是权威（它查环、查引用、
 查 kind 合法性、查分支端口）。画布只拦两类「画布上立刻能看出来、且存下去必然 422」
@@ -252,7 +252,7 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
    `script` 节点（超时 + 资源上限 + 默认审批），见
    [workflow-expressions-and-script.md](workflow-expressions-and-script.md)。
 
-## 8. 验收（`backend/tests/test_workflow_dsl.py` + `test_workflow_canvas_spec.py` + `test_sdk_cli.py` 里 9 条工作流用例）
+## 8. 验收（`backend/tests/workflows/test_workflow_dsl.py` + `test_workflow_canvas_spec.py` + `test_sdk_cli.py` 里 9 条工作流用例）
 
 - 分支：走 `then` 时 `else` 支被记为跳过，下游汇聚照常跑（真值/假值各一条）；
 - 并行：一出两进，两支都完成后汇聚节点才跑；
@@ -269,7 +269,7 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
   `diagram` 的输出与参数传递；`--input` 不是合法 JSON 时退出码 2。
 
 **画布部分**（`frontend/src/features/workflows/workflowGraph.test.ts` 26 条 +
-`backend/tests/test_workflow_canvas_spec.py` 5 条）：
+`backend/tests/workflows/test_workflow_canvas_spec.py` 5 条）：
 
 - 转换：DSL → 图 → DSL 语义不变；往返两次结果稳定（幂等）；糖（`next` / `then` / `else`）
   正确展开成边、又正确还原成糖；

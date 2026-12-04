@@ -1,7 +1,7 @@
 /**
  * 生成画布转换层的**真实产物**，供后端一致性测试使用。
  *
- * **为什么要生成而不是手抄。** 后端 `backend/tests/test_workflow_canvas_spec.py`
+ * **为什么要生成而不是手抄。** 后端 `backend/tests/workflows/test_workflow_canvas_spec.py`
  * 验的是「后端对同一份定义的理解」和前端一致。手抄一份就等于让前后端各自
  * 证明自己：改了前端而忘了改后端，那条测试照样绿。
  *

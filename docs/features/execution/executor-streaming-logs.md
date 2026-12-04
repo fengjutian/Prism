@@ -175,7 +175,7 @@ channel.publish({
 
 - `rust-executor/src/docker.rs` 单测：假 docker 端到端流式——
   断言日志帧**先于**结果帧到达、内容按行切分、stderr 单独成流。
-- `backend/tests/test_executor_v03.py` 12 条，其中 5 条覆盖流式：
+- `backend/tests/execution/test_executor_v03.py` 12 条，其中 5 条覆盖流式：
   日志帧先于结果、可选回调不影响主流程、
   **只有日志没有结果要报错**、SSE 端到端出 `tool.log` 事件、
   `tool.log.summary` 落库。

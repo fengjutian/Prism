@@ -19,7 +19,7 @@ Octop 的专家目录（`src/octop/infra/agents/experts/library/`）在这一仓
 ——和已有的 54 个中文独有角色是同一套约定：没有对应语言就不回落。
 
 **同步注意**：这些 slug 不在上游 agency-agents 里。刷新模板库时不要用整目录覆盖，
-否则会把它们删掉；`backend/tests/test_expert_meta.py::test_octop_default_experts_are_ported`
+否则会把它们删掉；`backend/tests/agents/test_expert_meta.py::test_octop_default_experts_are_ported`
 会在缺失时报错。
 
 ## 没有搬的

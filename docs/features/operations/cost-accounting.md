@@ -122,7 +122,7 @@ XLSX 导出新增 `输入 token` / `输出 token` / `金额（币种）` / `计�
 
 ## 5. 验证
 
-`backend/tests/test_cost_accounting.py`（13 条）：
+`backend/tests/usage/test_cost_accounting.py`（13 条）：
 
 - 价格表换算（100 万输入 + 100 万输出 = 10 个币种单位）、版本后缀匹配、`default` 兜底；
 - 未知模型返回 `None` 而不是 0；坏 JSON 不抛异常；

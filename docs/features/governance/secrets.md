@@ -98,7 +98,7 @@
 
 ## 5. 验证
 
-`backend/tests/test_secrets.py`（11 条）：
+`backend/tests/governance/test_secrets.py`（11 条）：
 
 - 未配置 `SECRETS_KEY` 写入 503；
 - 返回体与列表里都没有明文/密文；同名写入是轮换且 `key_version` 递增；

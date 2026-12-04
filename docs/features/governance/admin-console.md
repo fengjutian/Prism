@@ -114,11 +114,11 @@ select(Membership).where(...).execution_options(**{INCLUDE_ALL_TENANTS: True})
 | `backend/app/api/v1/operations/admin.py` | 6 个管理端点 |
 | `backend/app/core/security.py` | `Principal.platform_admin` 字段（早已存在） |
 | `frontend/src/features/admin/AdminPanel.tsx` | 控制台界面 |
-| `backend/tests/test_admin_routes.py` | 权限、跨租户可见性、租户启停、审计 |
+| `backend/tests/operations/test_admin_routes.py` | 权限、跨租户可见性、租户启停、审计 |
 
 ## 6. 测试
 
-`backend/tests/test_admin_routes.py`（18 条）覆盖：
+`backend/tests/operations/test_admin_routes.py`（18 条）覆盖：
 
 1. 非平台超管 ⇒ 403（普通租户 admin、有 membership 的 admin 都要试）；
 2. 平台超管能跨租户看到：建两个租户、各自加成员与密钥，超管列表里都能看到，计数正确；

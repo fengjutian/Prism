@@ -107,7 +107,7 @@ Octop 的工作区是「当前会话绑定的那一个目录」，我们是多�
 
 ## 8. 测试
 
-`backend/tests/test_git_service.py`：在临时目录里**建真仓库**（真的 `git init`、
+`backend/tests/execution/test_git_service.py`：在临时目录里**建真仓库**（真的 `git init`、
 真的提交），覆盖状态、差异、提交记录、暂存与提交、路径越界拦截，
 以及范围划定（留空不开放、范围外拒绝、子目录向上找仓库根）。
 

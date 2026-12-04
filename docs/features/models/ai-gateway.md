@@ -287,7 +287,7 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 ## 8. 测试
 
 单元（`httpx.MockTransport`，不需要真上游），见
-`backend/tests/test_gateway.py`：
+`backend/tests/integrations/test_gateway.py`：
 
 - 规则：精确 > 前缀 > `*`；未知模型落兜底；非法 `provider` 构建即失败；
   `MODEL_PROVIDERS` 为空时合成兼容上游；

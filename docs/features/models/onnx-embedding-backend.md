@@ -36,7 +36,7 @@
 | `KNOWLEDGE_ONNX_TIMEOUT_SECONDS` | `10.0` | 每批推理的等待上限 |
 
 **默认路径逐字节不变**：不 opt-in 就还是 `local-hash`，同样的稳定哈希、
-同样的 L2 归一化、同样的 1024 维——`tests/test_onnx_embedding.py` 里用
+同样的 L2 归一化、同样的 1024 维——`tests/models/test_onnx_embedding.py` 里用
 三个 golden digest 把这件事钉死。
 
 ### 3.2 懒加载：默认路径不碰可选依赖
@@ -107,7 +107,7 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
 
 ## 6. 测试
 
-`backend/tests/test_onnx_embedding.py`（27 条 + 1 条 skip）：
+`backend/tests/models/test_onnx_embedding.py`（27 条 + 1 条 skip）：
 
 - 默认路径：三个 golden digest 逐字节不变；默认 import 不拉可选依赖；
 - 后端切换：按配置选中 onnx provider；未知后端名明确报错；

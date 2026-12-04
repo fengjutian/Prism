@@ -59,7 +59,7 @@
 FTS5 虚表建在主库旁边的 `artifact_fts.db`，**不在主库里**：
 
 - FTS5 会连带建 4~6 张影子表（`artifact_fts_content` / `_data` / `_idx` /
-  `_docsize` / `_config`），而迁移漂移检查（`backend/tests/test_migrations.py`）
+  `_docsize` / `_config`），而迁移漂移检查（`backend/tests/platform/test_migrations.py`）
   要求主库的表结构与 ORM 模型**完全一致**，多出来的表会被判成漂移，
   下一次 `alembic revision --autogenerate` 还会顺手把它们 DROP 掉；
 - 索引是**派生数据**：删掉这个文件就等于清空索引，主库结构一点不脏。
@@ -92,7 +92,7 @@ FTS5 虚表建在主库旁边的 `artifact_fts.db`，**不在主库里**：
 一个 token，搜「采购上限」命中不了；子串匹配能。反过来，正文里
 「quarterly … revenue」中间隔着一堆词，子串匹配命中不了，FTS5 能。
 合并入口是 `artifact_index.search_content`（`backend/app/services/artifacts/index.py:412`），
-差异由 `backend/tests/test_artifact_search.py` 钉住。
+差异由 `backend/tests/storage/test_artifact_search.py` 钉住。
 
 ### 3.5 命中长什么样
 

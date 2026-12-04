@@ -63,7 +63,7 @@
 
 接受端点公开，是因为它**靠一次性令牌自证身份**——这正是邀请存在的意义：
 管理员事先不知道对方的 sub，对方也不必先有账号。其余三个端点各自挂
-`require_permission(...)`，`backend/tests/test_auth.py` 的结构性防呆用例
+`require_permission(...)`，`backend/tests/identity/test_auth.py` 的结构性防呆用例
 （`test_every_api_route_requires_authentication`）把接受端点列入 `public` 白名单。
 
 ### 3.4 审计与冲突口径
@@ -118,7 +118,7 @@
 
 ## 7. 测试
 
-`backend/tests/test_membership_invitations.py`：创建（明文只出现一次、库里只有摘要）、
+`backend/tests/identity/test_membership_invitations.py`：创建（明文只出现一次、库里只有摘要）、
 列表（不含令牌）、公开接受、接受后登录角色生效、一次性、过期、未知令牌、
 撤销、已是成员不覆盖角色、跨租户归属、审计与失败留痕、
 以及「最后一个 admin 成员」删除/降级被拒（409）与有第二个 admin 时可删。

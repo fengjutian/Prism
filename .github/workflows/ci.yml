@@ -59,7 +59,7 @@ jobs:
         run: npm ci && npx vitest run src/features/workflows/canvasSpecFixture.test.ts
       - name: Re-test backend against generated canvas spec
         working-directory: backend
-        run: pytest tests/test_workflow_canvas_spec.py
+        run: pytest tests/workflows/test_workflow_canvas_spec.py
       - name: Evaluation suites
         run: python -m app.evals --suite evals/baseline.json --suite evals/tools.json --quiet
 

@@ -80,7 +80,7 @@ Agent Studio 的「模型与提示词」分区有开关、条数/命中数与「
 
 ## 4. 验证
 
-- `backend/tests/test_semantic_cache.py`：默认关闭、同义（标点）命中、配置变更失效、
+- `backend/tests/agents/test_semantic_cache.py`：默认关闭、同义（标点）命中、配置变更失效、
   清空、阈值拒绝、`config_hash` 不匹配不命中。
 - 运行时由 `HarnessRun` 在读缓存前判定 eligibility；命中时不会创建模型调用。
-- 迁移与模型一致性由 `tests/test_migrations.py` 覆盖。
+- 迁移与模型一致性由 `tests/platform/test_migrations.py` 覆盖。

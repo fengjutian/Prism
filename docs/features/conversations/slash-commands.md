@@ -239,7 +239,7 @@
 
 ## 7. 测试
 
-后端 `backend/tests/test_slash.py`（31 条）：
+后端 `backend/tests/conversations/test_slash.py`（31 条）：
 
 - 目录：列出命令；每条都说清用法、说明、分类与执行位置；别名不重复；
 - 解析：空串、普通文本、`/usr/bin/env`、拼错的 `/hepl` 都**不是**命令；
@@ -265,7 +265,7 @@
 e2e（`frontend/e2e/smoke.py`）：输入 `/` 弹出菜单 → 从菜单选 `/help`
 → `/status` 返回会话概况 → `/mode plan` 真的切了模式。
 
-渠道侧 `backend/tests/test_channel_slash.py`（11 条）：
+渠道侧 `backend/tests/integrations/test_channel_slash.py`（11 条）：
 
 - 只读的服务端命令（`/status`、`/memory`）在通道里直接执行，回复命令正文，
   **没有 Run 记录**（不跑模型、不消耗 token）；

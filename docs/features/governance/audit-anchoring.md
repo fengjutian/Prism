@@ -91,7 +91,7 @@
 
 ## 5. 验证
 
-`backend/tests/test_audit_anchor.py` 覆盖：
+`backend/tests/governance/test_audit_anchor.py` 覆盖：
 
 - 文件后端写出可解析的 JSON 行；
 - 校验结果带锚点元数据；

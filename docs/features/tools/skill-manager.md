@@ -106,7 +106,7 @@ python "{{OCTOP_BUILTIN_SKILLS}}/skill-manager/scripts/manage_skills.py" install
 
 ## 7. 测试
 
-`backend/tests/test_skill_manager.py` 覆盖：
+`backend/tests/skills/test_skill_manager.py` 覆盖：
 
 - SSRF 防护：回环 / 私网 / 云元数据地址 / 带凭证的地址 / 非 http 协议全部被拒；
   公网 IP 放行；显式开关能放开内网；

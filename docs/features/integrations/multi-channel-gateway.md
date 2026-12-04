@@ -2,7 +2,7 @@
 
 > 状态：**已实现（文本消息）**
 > 对标：Octop `infra/gateway`（channel 配置与运行时）+ `api/routers/channels`
-> 测试：`backend/tests/test_channel_gateway.py`（31 个用例）
+> 测试：`backend/tests/integrations/test_channel_gateway.py`（31 个用例）
 >
 > 本文描述的渠道协议与调度已抽到独立包 `prism-gateway`。租户、去重、审计和配额留在宿主，
 > 详见 [网关拆分设计](im-gateway-package.md)。
@@ -271,7 +271,7 @@ POST /api/v1/channels/{channel_id}/webhook   # 消息回调
 
 ## 8. 测试
 
-`backend/tests/test_channel_gateway.py`（31 个用例）：
+`backend/tests/integrations/test_channel_gateway.py`（31 个用例）：
 
 - 渠道 CRUD：密文落库、响应不含明文、密码字段留空保持原值、重名 409、删除；
 - 未配置 `SECRETS_KEY` → 503；配置不合法 → 422 且不回显提交的 secret；

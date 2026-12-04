@@ -174,7 +174,7 @@ cargo build   # Python 侧的端到端测试会使用 target/debug/agent-executo
 
 Python 侧用 `backend/tests/fixtures/fake_docker.py` 模拟 docker CLI，所以 CI 不需要
 容器运行时也能验证「超时 → 杀容器 → 返回 timeout」这条链路（见
-`backend/tests/test_executor.py`）。协议 v2 的假执行器在
+`backend/tests/execution/test_executor.py`）。协议 v2 的假执行器在
 `backend/tests/fixtures/fake_executor.py`（带 `streaming` 模式，可回放日志帧）。
 
 ## 后续

@@ -68,7 +68,7 @@
 
 ## 7. 测试
 
-`backend/tests/test_impersonation.py`（8 条）：
+`backend/tests/identity/test_impersonation.py`（8 条）：
 
 - 创建返回一次性 `imp_` 令牌，列表不回传令牌；
 - read_only：能读目标租户数据、写请求 403 且审计 `decision=deny`；

@@ -3,7 +3,7 @@
 个人偏好（语言、主题、界面密度……）按「租户 + 身份」存。
 
 为什么带 tenant_id：仓库有条结构性不变量——除 `Tenant` 外所有表都必须继承
-`TenantScoped`，否则 ORM 的租户过滤管不到它（`tests/test_tenancy_orm.py`）。
+`TenantScoped`，否则 ORM 的租户过滤管不到它（`tests/identity/test_tenancy_orm.py`）。
 `owner_key` 与 `Principal.key_id` 对齐：API Key 模式下是密钥 id，
 OIDC 模式下是 `oidc:<sub>`。
 

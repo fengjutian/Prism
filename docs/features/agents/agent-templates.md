@@ -300,14 +300,14 @@ Octop 的默认专家库在 `src/octop/infra/agents/experts/library/`。**本仓
 
 ## 验证
 
-- `backend/tests/test_agent_templates.py`：24 条，覆盖
+- `backend/tests/agents/test_agent_templates.py`：24 条，覆盖
   目录加载（293 个 slug / 中文 293 / 英文 219）、语言不回落、中英 slug 配对、
   分类元数据与磁盘目录一致、文件头解析（坏文件显式报错）、截断策略、
   列表与筛选接口、详情接口、创建 Agent（落库 + 存 v1 + 写审计 + 权限）、
   超限截断的显式上报、默认上限下**没有模板需要截断**。
 - 模板库自带的一致性检查也在同一文件里：每个模板都有名字、简介和正文，
   磁盘上的分类目录必须在 `divisions.json` 里有名字。
-- `backend/tests/test_expert_meta.py`：覆盖专家机制——
+- `backend/tests/agents/test_expert_meta.py`：覆盖专家机制——
   元数据解析（缺文件 / 坏文件 / 缺半边的快捷提示 / 全空条目丢弃 / 数量上限）、
   元数据跨语言共用、创建时欢迎语与快捷提示落库、
   捆绑子代理连带创建与**名字去重**（两次建同名模板不撞名）、

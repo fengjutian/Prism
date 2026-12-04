@@ -143,7 +143,7 @@ return column.like(f"{escaped}%", escape="\\")
 
 ## 7. 测试
 
-### 后端（19 条，`backend/tests/test_audit_view.py`）
+### 后端（19 条，`backend/tests/governance/test_audit_view.py`）
 
 - 动作按前缀匹配，且不混入别的动作；
 - 给全名时行为不变（向后兼容）；

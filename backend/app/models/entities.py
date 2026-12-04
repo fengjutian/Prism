@@ -848,7 +848,7 @@ class User(TenantScoped):
     - 管理员手工建人 → `local:<任意>`。
 
     为什么继承 `TenantScoped`：仓库有条结构性不变量——除 `Tenant` 外所有表都要
-    被 ORM 的租户过滤管到（`tests/test_tenancy_orm.py`）。同一个人在两个租户里
+    被 ORM 的租户过滤管到（`tests/identity/test_tenancy_orm.py`）。同一个人在两个租户里
     是两条独立记录（租户内唯一，不是全局唯一）。
     """
 
@@ -934,7 +934,7 @@ class Preference(TenantScoped):
 
     为什么是**租户作用域**：仓库有条结构性不变量——除 `Tenant` 外所有表都要
     继承 `TenantScoped`，否则 ORM 的租户过滤管不到它
-    （`tests/test_tenancy_orm.py` 会失败）。偏好在租户内也是个人数据：
+    （`tests/identity/test_tenancy_orm.py` 会失败）。偏好在租户内也是个人数据：
     不同租户可以有各自的默认语言与主题。
 
     归属键是 `user_id`（`users.id`）而不是密钥 id：**同一个人用两把密钥登录

@@ -122,7 +122,7 @@
 
 ## 7. 测试
 
-`backend/tests/test_conversation_versions.py`（8 条）：
+`backend/tests/conversations/test_conversation_versions.py`（8 条）：
 
 - 手动存版 → 列表/详情拿得到快照；版本号从 1 单调递增；
 - 一轮对话后自动产生一版（`source=auto`，2 条消息）；
@@ -131,7 +131,7 @@
   （抽公共函数后行为不变）；
 - viewer 恢复 403；跨租户列表 404；不存在的版本 404。
 
-`backend/tests/test_fork.py`（14 条）守着分叉的原有行为。
+`backend/tests/conversations/test_fork.py`（14 条）守着分叉的原有行为。
 
 前端 `frontend/src/features/chat/ConversationHistory.test.tsx`（1 条）：
 抽屉列出服务端返回的版本、来源与备注。

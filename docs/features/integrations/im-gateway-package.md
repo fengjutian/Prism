@@ -386,8 +386,8 @@ L2 独有（P2）：
 | `backend/Dockerfile` | 改：构建上下文改仓库根，先 `COPY gateway /gateway` 再装依赖 |
 | `docker-compose.yml` | 改：backend 与 egress-proxy 的 `context: .` + `dockerfile: backend/Dockerfile` |
 | `.dockerignore` | **新增**：上下文变大后挡住 `Octop/`、`node_modules`、`.venv` 等 |
-| `backend/tests/test_channel_gateway.py` | 31 条原断言**不改**（只改 import），另补 2 条调度用例 |
-| `backend/tests/test_channel_slash.py` | 同上 |
+| `backend/tests/integrations/test_channel_gateway.py` | 31 条原断言**不改**（只改 import），另补 2 条调度用例 |
+| `backend/tests/integrations/test_channel_slash.py` | 同上 |
 | `.github/workflows/ci.yml` | 加一步：`cd gateway && ruff check . && mypy && pytest` |
 | `docs/features/README.md` | 索引加一行 |
 | `docs/features/integrations/multi-channel-gateway.md` | 加一段指向本文 |
@@ -397,7 +397,7 @@ L2 独有（P2）：
 
 | 期 | 内容 | 验收（可执行） |
 |---|---|---|
-| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/test_channel_gateway.py` 33/33（原 31 条断言未改 + 2 条新增）；`pytest gateway/tests` 42/42；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy |
+| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 33/33（原 31 条断言未改 + 2 条新增）；`pytest gateway/tests` 42/42；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy |
 | **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | 新增用例覆盖：超长切分按 `max_bytes`、`unsupported_parts` 透出、路径穿越被拒 |
 | **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | compose 起两个容器，真实回调 → 网关 → 后端 → 主动回复闭环；签名错/超时/后端 5xx 三种失败路径都有用例 |
 | **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 飞书真实应用联调通过；`register_channel_kind` 可注册第三方渠道且冲突抛 `ValueError` |

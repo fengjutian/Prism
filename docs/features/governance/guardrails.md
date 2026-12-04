@@ -91,7 +91,7 @@ GUARDRAIL_AUDIT_ENABLED=true
 
 ## 4. 验证
 
-- `backend/tests/test_guardrails.py`：非法正则 422、输入 block 不产生消息、
+- `backend/tests/governance/test_guardrails.py`：非法正则 422、输入 block 不产生消息、
   输入 redact 落库为脱敏文本、输出 block 返回 `guardrail_blocked` 且事件可查、
   流式拦截一帧 delta 都不发、事件哈希与长度正确、停用策略后放行。
 - 输出拦截前先 `commit` 事件，失败运行的 `finalize_failure` 回滚不会吞掉命中记录。

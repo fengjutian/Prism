@@ -131,18 +131,18 @@ frontend/src/features/runs/RunsPanel.tsx:18   CONTEXT_SEGMENTS_TOKENS（token �
 
 ## 5. 测试
 
-`backend/tests/test_token_estimation.py`：
+`backend/tests/models/test_token_estimation.py`：
 
 - 空消息 / `content=None` 不计字符；
 - 纯中文、纯代码都按字符折算；
 - 多模态 `content` 片段列表只数 `text` 片段；
 - `estimate_tokens == estimate_input_tokens + model_max_output_tokens`（向后兼容）。
 
-`backend/tests/test_context_breakdown.py`：
+`backend/tests/conversations/test_context_breakdown.py`：
 
 - 开关关着：payload 的键名与顺序与从前一致，且没有任何 token 字段
-  （`backend/tests/test_context_breakdown.py:375` 钉住字符字段集）；
-- 开关打开：多出整组 token 字段（`backend/tests/test_context_breakdown.py:398`）；
+  （`backend/tests/conversations/test_context_breakdown.py:375` 钉住字符字段集）；
+- 开关打开：多出整组 token 字段（`backend/tests/conversations/test_context_breakdown.py:398`）；
 - 各分项 token 之和 == 总 token；`used_tokens == ceil(used_chars/3.2)`。
 
 `frontend/src/features/runs/RunsPanel.test.tsx`：
@@ -160,7 +160,7 @@ frontend/src/features/runs/RunsPanel.tsx:18   CONTEXT_SEGMENTS_TOKENS（token �
   看起来像真的。
 - **不给旧的 5 段口径（`payload.context_breakdown`）加 token 字段**：两套口径不能互相
   比较，token 侧只挂一套；而且那个 dict 的字段之和被
-  `backend/tests/test_runs.py` 断言等于 `total_chars`，多一个字段就废。
+  `backend/tests/execution/test_runs.py` 断言等于 `total_chars`，多一个字段就废。
 - **不做 token 预算**：仍然只有字符预算，token 只是同一份占用的另一种单位。
 - **不做「按 token 排序 / 按 token 裁剪」**：裁剪策略见 [context-trim.md](context-trim.md)，
   换单位不改策略。

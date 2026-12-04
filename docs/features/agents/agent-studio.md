@@ -218,9 +218,9 @@ Agent ──> 模型
 - `frontend/src/features/workflows/workflowFilter.test.ts`：按名称/id 匹配、loop
   step 递归、字符串不算引用、循环引用不死循环。
 - `npm run build`（`tsc -b && vite build`）通过；全量 `vitest` 通过。
-- `backend/tests/test_agent_versions.py` 新增：呈现层字段持久化但不产生版本、
+- `backend/tests/agents/test_agent_versions.py` 新增：呈现层字段持久化但不产生版本、
   可清空、快捷提示的半截行 / 超量 / 显式 null 被 422 拒绝。
-- `backend/tests/test_auth.py` 在认证 `commit` 改动后全绿。
+- `backend/tests/identity/test_auth.py` 在认证 `commit` 改动后全绿。
 
 浏览器实测（mock 后端 + 真实前端，Playwright）：
 

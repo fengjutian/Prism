@@ -113,4 +113,4 @@
 - 重复决定 409、未知审批 404、viewer 无权限 403、跨租户不可见（404）；
 - 流式：收到 `run.waiting_approval` 事件且 run 状态正确。
 
-见 `backend/tests/test_hitl.py` 与 `backend/tests/test_approval_flows.py`。
+见 `backend/tests/governance/test_hitl.py` 与 `backend/tests/governance/test_approval_flows.py`。

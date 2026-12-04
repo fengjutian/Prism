@@ -116,7 +116,7 @@ class _ModelPort:
             # conversation / tool_calls / tool_results / tool_definitions）：
             # 与上面的 `context` 是两套口径，不能互相比较。它只为兼容历史
             # 事件而保留——token 口径不挂在它上面（多一个字段就会破坏
-            # `backend/tests/test_runs.py` 里「各字段之和 == total_chars」的断言）。
+            # `backend/tests/execution/test_runs.py` 里「各字段之和 == total_chars」的断言）。
             context=self._runtime._context_breakdown(state).to_dict(),
             context_breakdown=context_breakdown(messages, state.tool_specs),
             streaming=True,

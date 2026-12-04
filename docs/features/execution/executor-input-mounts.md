@@ -148,7 +148,7 @@ Rust 侧 `build_args`（`rust-executor/src/docker.rs:100`）在 workspace 挂载
 
 ## 5. 验证
 
-- `backend/tests/test_executor_inputs.py`：35 条，覆盖目标路径校验（纯函数）、
+- `backend/tests/execution/test_executor_inputs.py`：35 条，覆盖目标路径校验（纯函数）、
   注册期 6 类拒绝、端到端挂载（断言执行器收到的 `source`/`target`、
   来源确实是产物目录里的那个文件）、必填缺失、未知产物、
   **跨租户产物挂不上且措辞与"不存在"完全一致**。

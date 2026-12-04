@@ -154,7 +154,7 @@
 ## 4. 边界
 
 - **默认关闭**：开关关着的时候，调度循环不启动、不产生任何 `BackupRun` 记录，
-  既有的导出 / 导入行为**逐字节不变**（`backend/tests/test_backup.py` 全绿）。
+  既有的导出 / 导入行为**逐字节不变**（`backend/tests/operations/test_backup.py` 全绿）。
 - **进程内轮询**：和 `backend/app/services/scheduling/scheduler.py:122` 一样是
   单实例够用的进程内循环。**多实例部署会重复备份**——多出来的那些只是把同一个
   key 重写一遍（幂等），但仍需要外部分布式锁才能保证「只跑一份」。这一点写在
@@ -187,10 +187,10 @@
 
 ## 6. 测试
 
-`backend/tests/test_backup_schedule.py`（16 个用例）：
+`backend/tests/operations/test_backup_schedule.py`（16 个用例）：
 
 - 手动落盘 → 写进本地 `StorageBackend` → 读回来再导入，数据一致；
-- 远端 WebDAV 镜像**可写可读**（复用 `backend/tests/test_storage_webdav.py`
+- 远端 WebDAV 镜像**可写可读**（复用 `backend/tests/storage/test_storage_webdav.py`
   里那个假 WebDAV 服务器，不重复造一个）；
 - 按 cron 表达式触发，且**同一分钟不重复**；
 - 保留份数生效（保留 2 份 / `RETENTION=0` 不淘汰）；

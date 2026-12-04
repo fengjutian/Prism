@@ -92,7 +92,7 @@ self.message = localized
 
 > ⚠️ 英文是**机器翻译**的产物，个别地方会直译得有点生（比如「隔离执行器」被译成
 > quarantine executor）。词表是纯数据文件，直接改 `backend/app/i18n/en.json` 里的值即可，
-> 改完不用动任何代码；`backend/tests/test_i18n.py` 的完整性检查只管「键还在不在」，
+> 改完不用动任何代码；`backend/tests/platform/test_i18n.py` 的完整性检查只管「键还在不在」，
 > 不管译文好不好。
 
 ### 3.3 f-string 模板（205 条）
@@ -132,7 +132,7 @@ contextvar 放在 `backend/app/core/request_context.py:20`（请求头来的）�
 
 `backend/app/core/config.py:475` 的 `server_i18n_enabled`（默认 **False**）。
 
-关着时 `translate()` 是恒等映射：错误响应体与从前**逐字节**相同（`backend/tests/test_i18n.py`
+关着时 `translate()` 是恒等映射：错误响应体与从前**逐字节**相同（`backend/tests/platform/test_i18n.py`
 用精确字节比对钉住这一点）。
 
 ### 3.6 审计 reason
@@ -146,7 +146,7 @@ contextvar 放在 `backend/app/core/request_context.py:20`（请求头来的）�
 
 ### 3.7 词表完整性（防漂移）
 
-`backend/tests/test_i18n.py` 用 AST 扫后端源码，断言**词表里的每个 key 都真的存在于源码**，
+`backend/tests/platform/test_i18n.py` 用 AST 扫后端源码，断言**词表里的每个 key 都真的存在于源码**，
 方向是「词表 → 源码」：源码改了文案而词表没跟上，测试就红。
 
 ## 4. 边界
@@ -188,7 +188,7 @@ principal = resolve_principal_user(db, principal)
 apply_preference_locale(db, principal.user_id)
 ```
 
-接上之后，`backend/tests/test_i18n.py` 里那条
+接上之后，`backend/tests/platform/test_i18n.py` 里那条
 `test_server_preference_wins_over_accept_language` 会自动从「跳过」变成「断言」。
 
 另外两处**共享文件**也需要统一接线：

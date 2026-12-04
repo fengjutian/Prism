@@ -54,7 +54,7 @@
 | 密钥自动建档 | `api_key:<key_id>` |
 | 管理员手工建人 | `local:<任意>` |
 
-**为什么也继承 `TenantScoped`（而不是全局表）。** 仓库有条结构性不变量——**除 `Tenant` 外所有映射类都必须继承 `TenantScoped`**，否则 ORM 的租户过滤管不到它（`backend/tests/test_tenancy_orm.py` 会失败）。这条不变量**不开后门**：`User` 也继承它，于是「同一个人在两个租户里」是**两条独立记录**（租户内唯一，不是全局唯一）——在多租户企业平台里这通常是期望行为，不是缺陷。
+**为什么也继承 `TenantScoped`（而不是全局表）。** 仓库有条结构性不变量——**除 `Tenant` 外所有映射类都必须继承 `TenantScoped`**，否则 ORM 的租户过滤管不到它（`backend/tests/identity/test_tenancy_orm.py` 会失败）。这条不变量**不开后门**：`User` 也继承它，于是「同一个人在两个租户里」是**两条独立记录**（租户内唯一，不是全局唯一）——在多租户企业平台里这通常是期望行为，不是缺陷。
 
 ### 3.2 密钥绑到人
 
@@ -181,12 +181,12 @@
 | `backend/app/schemas/dto.py` | `PreferenceRead` / `PreferenceUpdate` / `UserRead` / `UserCreate` |
 | `frontend/src/preferences/Preferences.tsx` | 远端同步 + 本地兜底 |
 | `frontend/src/pages/account/SettingsPage.tsx` | 设置页 |
-| `backend/tests/test_user_preferences.py` | 按人存储：多把密钥共享偏好、跨租户隔离、迁移回填 |
-| `backend/tests/test_preferences.py` | 读写、删除、校验、隔离、权限 |
+| `backend/tests/identity/test_user_preferences.py` | 按人存储：多把密钥共享偏好、跨租户隔离、迁移回填 |
+| `backend/tests/identity/test_preferences.py` | 读写、删除、校验、隔离、权限 |
 
 ## 6. 测试
 
-`backend/tests/test_preferences.py`（22 条）覆盖：
+`backend/tests/identity/test_preferences.py`（22 条）覆盖：
 
 1. 写 → 读回，值相等；多次写不同键互不影响；
 2. 值为 `null` ⇒ 删除该键；
@@ -196,7 +196,7 @@
 6. 权限：viewer 也能 PUT（`write:preferences` 所有角色都有）；无凭据 ⇒ 401；
 7. 非 JSON 的值原样存取（嵌套 dict、列表、中文）。
 
-`backend/tests/test_user_preferences.py`（27 条）覆盖「按人」：
+`backend/tests/identity/test_user_preferences.py`（27 条）覆盖「按人」：
 
 1. 同一个人用**两把绑定到同一 user 的密钥**登录 → 看到的偏好完全一致（写一把、用另一把读）；
 2. 两把绑定到**不同 user** 的密钥 → 偏好互相看不到；

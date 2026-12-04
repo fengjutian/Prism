@@ -36,7 +36,7 @@ app/services/agents/agent_harness.py ← 适配器：ORM → RunContext，
 ```
 
 **依赖方向是单向的**：平台可以 import harness，harness 不知道平台存在。
-`tests/test_harness.py` 里有一条测试专门守着这条线（扫源码里有没有 `from app.`）。
+`tests/agents/test_harness.py` 里有一条测试专门守着这条线（扫源码里有没有 `from app.`）。
 
 ## 3. 两个入口，一条循环
 
@@ -92,13 +92,13 @@ git mv backend/app/harness packages/agent-harness/agent_harness
 # 加一个 pyproject.toml（setuptools，零依赖），把 import 改成 agent_harness
 ```
 
-`tests/test_harness.py` 只依赖标准库与这个包，可以直接跟着搬。
+`tests/agents/test_harness.py` 只依赖标准库与这个包，可以直接跟着搬。
 这也是为什么它现在敢放在 `backend/app/` 里面：**位置在 backend，依赖不在 backend**。
 
 ## 7. 验证
 
 ```bash
 cd backend
-.venv/Scripts/python.exe -m pytest tests/test_harness.py -q   # 18 条，纯内存
+.venv/Scripts/python.exe -m pytest tests/agents/test_harness.py -q   # 18 条，纯内存
 .venv/Scripts/python.exe -m pytest -q                         # 全量回归
 ```

@@ -177,7 +177,7 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
   （含未知后端返回 `None`）、gVisor 加 `--runtime=runsc` 且排在 image 之前、
   gVisor 保留全部 Docker 隔离参数、Docker 后端不带 `--runtime`。
 - `rust-executor/src/protocol.rs` 单测：未知后端被拒。
-- `backend/tests/test_executor_v03.py`：请求里确实带上了 `sandbox` 字段。
+- `backend/tests/execution/test_executor_v03.py`：请求里确实带上了 `sandbox` 字段。
 
 > **本机没有 Docker 引擎，也没有装 gVisor**。以上都是参数层面的验证，
 > 没有跑过真实的 gVisor 容器。
