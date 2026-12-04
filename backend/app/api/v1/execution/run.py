@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from difflib import unified_diff
 
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
@@ -14,11 +15,14 @@ from app.api.deps import get_principal, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.sse import sse_event
 from app.core.config import settings
-from app.core.security import READ, Principal
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Run, RunEvent
+from app.models.entities import Agent, Run, RunEvent, ToolInvocation
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
 from app.services.audit.service import prefix_condition
+from app.services.governance import abac
+from app.services.tooling.local_directory import modify_local_file, read_local_file
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -30,6 +34,57 @@ _ERRORS = {
 }
 
 router = APIRouter(prefix="/api/v1", tags=["runs"], dependencies=[Depends(get_principal)])
+
+
+def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
+    run = get_or_404(db, Run, run_id, "Run")
+    agent = get_or_404(db, Agent, run.agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    invocations = db.scalars(
+        select(ToolInvocation).where(ToolInvocation.run_id == run_id)
+        .order_by(ToolInvocation.started_at, ToolInvocation.id)
+    )
+    return agent, [row.file_checkpoint for row in invocations if row.file_checkpoint]
+
+
+@router.get("/runs/{run_id}/file-checkpoints")
+def preview_file_checkpoints(
+    run_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent, checkpoints = _run_file_checkpoints(db, principal, run_id)
+    files = []
+    for checkpoint in checkpoints:
+        path = checkpoint["path"]
+        if agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
+            raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
+        current = read_local_file({"path": path}, grant_key=checkpoint["grant_key"])["text"]
+        diff = "".join(unified_diff(
+            checkpoint["before"].splitlines(keepends=True),
+            checkpoint["after"].splitlines(keepends=True),
+            fromfile=f"a/{path}", tofile=f"b/{path}",
+        ))
+        files.append({"path": path, "diff": diff, "conflict": current != checkpoint["after"]})
+    return {"files": files, "can_rewind": len(files) == 1 and not files[0]["conflict"]}
+
+
+@router.post("/runs/{run_id}/file-checkpoints/rewind")
+def rewind_file_checkpoint(
+    run_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent, checkpoints = _run_file_checkpoints(db, principal, run_id)
+    if len(checkpoints) != 1:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "Rewind requires exactly one checkpoint", status_code=409)
+    checkpoint = checkpoints[0]
+    if agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
+        raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
+    return modify_local_file(
+        {"path": checkpoint["path"], "text": checkpoint["before"]},
+        grant_key=checkpoint["grant_key"], expected_text=checkpoint["after"],
+    )
 
 
 @router.get("/me", response_model=MeRead)

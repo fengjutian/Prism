@@ -123,7 +123,7 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         os.close(parent)
 
 
-def _access_local_file(arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None) -> dict:
+def _access_local_file(arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None, before_write=None, expected_text: str | None = None) -> dict:
     try:
         root, current_key = _directory_snapshot()
         if grant_key is not None and grant_key != current_key:
@@ -153,6 +153,10 @@ def _access_local_file(arguments: dict, *, write: bool, create: bool = False, gr
             text = data.decode("utf-8")
             if data_to_write is None:
                 return {"path": relative, "text": text}
+            if before_write is not None:
+                before_write(text, arguments["text"])
+            if expected_text is not None and text != expected_text:
+                raise AppError(ErrorCode.VALIDATION_ERROR, "File changed since checkpoint", status_code=409)
             stream.seek(0)
             stream.write(data_to_write)
             stream.truncate()
@@ -169,8 +173,8 @@ def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
     return _access_local_file(arguments, write=False, grant_key=grant_key)
 
 
-def modify_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
-    return _access_local_file(arguments, write=True, grant_key=grant_key)
+def modify_local_file(arguments: dict, *, grant_key: str | None = None, before_write=None, expected_text: str | None = None) -> dict:
+    return _access_local_file(arguments, write=True, grant_key=grant_key, before_write=before_write, expected_text=expected_text)
 
 
 def create_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:

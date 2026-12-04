@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,8 @@ from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Memory, Message
 from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
 from app.services.audit.service import AuditService
-from app.services.memory_store.memory import distill_conversation
+from app.services.governance import abac
+from app.services.memory_store.memory import distill_conversation, memory_review_candidates
 from app.services.memory_store.memory_portability import (
     MemoryArchive,
     MemoryImportResult,
@@ -44,6 +45,46 @@ _ERRORS = {
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["memory"], dependencies=[Depends(get_principal)])
+
+
+class MemoryPolicyUpdate(BaseModel):
+    profile: str = Field(default="", max_length=4000)
+    instructions: str = Field(default="", max_length=4000)
+    suppressed_ids: list[str] = Field(default_factory=list, max_length=200)
+    reviewed_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+@router.get("/agents/{agent_id}/memory-policy")
+def read_memory_policy(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    policy = MemoryPolicyUpdate.model_validate(agent.memory_policy or {})
+    return {
+        "policy": policy,
+        "pending": [MemoryRead.model_validate(row) for row in memory_review_candidates(db, agent_id, policy.model_dump())],
+    }
+
+
+@router.put("/agents/{agent_id}/memory-policy")
+def update_memory_policy(
+    agent_id: str, payload: MemoryPolicyUpdate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    agent.memory_policy = payload.model_dump()
+    AuditService(db).record(
+        action="memory.policy.update", actor=principal_actor(principal),
+        resource=f"agent:{agent_id}", decision="allow", reason="Updated memory policy",
+        detail={"suppressed_count": len(payload.suppressed_ids), "reviewed_count": len(payload.reviewed_ids)},
+    )
+    db.commit()
+    return payload
 
 
 def _archive_size_error() -> AppError:

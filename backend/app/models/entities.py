@@ -29,6 +29,8 @@ class TenantScoped(Base):
 
 class Agent(TenantScoped):
     __tablename__ = "agents"
+    mcp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    memory_policy: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -1067,6 +1069,8 @@ class ToolInvocation(TenantScoped):
     """
 
     __tablename__ = "tool_invocations"
+
+    file_checkpoint: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     run_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)

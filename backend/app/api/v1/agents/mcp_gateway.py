@@ -1,0 +1,98 @@
+"""Stateless MCP transport for explicitly published agents."""
+
+from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_permission
+from app.api.helpers import get_or_404
+from app.api.v1.agents.conversations import create_conversation
+from app.api.v1.conversations.messages import send_message
+from app.core.errors import AppError
+from app.core.security import WRITE_AGENTS, Principal
+from app.db.session import get_db
+from app.models.entities import Agent
+from app.schemas.dto import ConversationCreate, MessageCreate, SendMessageResponse
+from app.services.governance import abac
+
+router = APIRouter(prefix="/api/v1", tags=["agent-mcp"])
+PROTOCOLS = {"2025-03-26", "2025-06-18", "2025-11-25"}
+
+
+class McpPublication(BaseModel):
+    enabled: bool
+
+
+@router.put("/agents/{agent_id}/mcp")
+def publish_agent(
+    agent_id: str, payload: McpPublication,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    agent.mcp_enabled = payload.enabled
+    db.commit()
+    return payload
+
+
+@router.post("/mcp/agents")
+async def agent_mcp(
+    body: dict,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    envelope = {"jsonrpc": "2.0", "id": body.get("id")}
+    method = body.get("method")
+    params = body.get("params", {})
+    if body.get("jsonrpc") != "2.0" or not isinstance(method, str):
+        return {**envelope, "error": {"code": -32600, "message": "Invalid request"}}
+    if "id" not in body:
+        return Response(status_code=202)
+    if not isinstance(params, dict):
+        return {**envelope, "error": {"code": -32602, "message": "Invalid params"}}
+    if method == "initialize":
+        version = params.get("protocolVersion")
+        result = {
+            "protocolVersion": version if isinstance(version, str) and version in PROTOCOLS else "2025-03-26",
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "open-agent-os", "version": "1.0"},
+        }
+    elif method == "ping":
+        result = {}
+    elif method == "tools/list":
+        agents = db.scalars(select(Agent).where(Agent.mcp_enabled.is_(True)).order_by(Agent.id))
+        result = {"tools": [
+            {
+                "name": f"agent_{agent.id}",
+                "description": agent.description or agent.name,
+                "inputSchema": {
+                    "type": "object", "properties": {"prompt": {"type": "string"}},
+                    "required": ["prompt"], "additionalProperties": False,
+                },
+            }
+            for agent in agents
+            if abac.decide(db, principal, action="write", resource_type="agent", resource=agent).allowed
+        ]}
+    elif method == "tools/call":
+        name = params.get("name")
+        arguments = params.get("arguments")
+        agent = db.get(Agent, name[6:]) if isinstance(name, str) and name.startswith("agent_") else None
+        if agent is None or not agent.mcp_enabled:
+            return {**envelope, "error": {"code": -32602, "message": "Unknown tool"}}
+        try:
+            payload = MessageCreate(content=arguments.get("prompt") if isinstance(arguments, dict) else None)
+            conversation = create_conversation(
+                agent.id, ConversationCreate(title="MCP"), principal=principal, db=db,
+            )
+            reply = await send_message(conversation.id, payload, Response(), principal=principal, db=db)
+            if isinstance(reply, SendMessageResponse):
+                result = {"content": [{"type": "text", "text": reply.assistant_message.content}]}
+            else:
+                result = {"content": [{"type": "text", "text": reply.model_dump_json()}], "isError": True}
+        except (ValidationError, AppError):
+            result = {"content": [{"type": "text", "text": "Agent call failed"}], "isError": True}
+    else:
+        return {**envelope, "error": {"code": -32601, "message": "Method not found"}}
+    return {**envelope, "result": result}

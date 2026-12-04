@@ -58,6 +58,18 @@ def score(query_tokens: set[str], content: str) -> float:
     return hit / len(query_tokens)
 
 
+def memory_review_candidates(db: Session, agent_id: str, policy: dict) -> list[Memory]:
+    manual_tokens = tokens(policy.get("profile", "") + "\n" + policy.get("instructions", ""))
+    if not manual_tokens:
+        return []
+    resolved = set(policy.get("reviewed_ids", [])) | set(policy.get("suppressed_ids", []))
+    rows = db.scalars(select(Memory).where(
+        (Memory.agent_id == agent_id) | Memory.agent_id.is_(None),
+        Memory.source_conversation_id.is_not(None),
+    ).order_by(Memory.created_at, Memory.id))
+    return [row for row in rows if row.id not in resolved and score(manual_tokens, row.content) >= 0.12]
+
+
 def search_memories(
     db: Session,
     query: str,
@@ -65,6 +77,7 @@ def search_memories(
     agent_id: str | None = None,
     limit: int = 5,
     min_score: float = 0.12,
+    excluded_ids: set[str] | None = None,
 ) -> list[Memory]:
     """按词法相关度召回。agent 级记忆与租户级记忆都参与。"""
     query_tokens = tokens(query)
@@ -77,7 +90,7 @@ def search_memories(
         statement = statement.where((Memory.agent_id == agent_id) | (Memory.agent_id.is_(None)))
     rows = db.scalars(statement).all()
 
-    scored = [(score(query_tokens, row.content), row) for row in rows]
+    scored = [(score(query_tokens, row.content), row) for row in rows if row.id not in (excluded_ids or ())]
     ranked = sorted(
         ((value, row) for value, row in scored if value >= min_score),
         key=lambda item: (-item[0], item[1].created_at),
@@ -101,11 +114,22 @@ def retrieve_block(
 ) -> str:
     """给运行用的便捷入口：召回 + 格式化，失败一律降级为"没有记忆"。"""
     try:
-        memories = search_memories(db, query, agent_id=agent_id, limit=limit)
+        from app.models.entities import Agent
+
+        agent = db.get(Agent, agent_id) if agent_id else None
+        policy = (agent.memory_policy or {}) if agent else {}
+        excluded = set(policy.get("suppressed_ids", []))
+        if agent_id and policy:
+            excluded.update(row.id for row in memory_review_candidates(db, agent_id, policy))
+        memories = search_memories(db, query, agent_id=agent_id, limit=limit, excluded_ids=excluded)
     except Exception:  # noqa: BLE001 - 记忆检索失败不该拖垮对话
         logger.warning("memory retrieval failed", exc_info=True)
         return ""
-    return format_memory_block(memories)
+    manual = "\n".join(text for text in (policy.get("profile"), policy.get("instructions")) if text)
+    recalled = format_memory_block(memories)
+    if manual:
+        return f"[User-maintained memory takes precedence over recalled memories]\n{manual}\n\n{recalled}"
+    return recalled
 
 
 async def distill_conversation(

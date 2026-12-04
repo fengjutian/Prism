@@ -49,6 +49,7 @@ from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledg
 from app.api.v1.tools.mcp_market_upload import router as mcp_market_upload_router
 from app.api.v1.tools.mcp_market_upload import unavailable_router as mcp_market_upload_unavailable
 from app.api.v1.tools.mcp_servers import router as mcp_router
+from app.api.v1.agents.mcp_gateway import router as agent_mcp_router
 from app.api.v1.knowledge.memory import router as memory_router
 from app.api.v1.integrations.model_download import router as model_download_router
 from app.api.v1.integrations.model import router as model_router
@@ -134,6 +135,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(persona_router)
     app.include_router(secret_router)
     app.include_router(memory_router)
+    app.include_router(agent_mcp_router)
     app.include_router(conversation_version_router)
 
     # ── 治理与配置 ─────────────────────────────────────────────────────────

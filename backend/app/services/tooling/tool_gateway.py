@@ -46,7 +46,7 @@ from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
-from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS
+from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, WRITE_TOOL_NAME, modify_local_file
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     ensure_artifact_read_tool,
@@ -370,6 +370,17 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name in GIT_TOOL_NAMES:
                 # git 工具：在本机跑 git 子进程，同样丢线程池。
                 result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
+            elif tool.execution_type == "builtin" and tool.name == WRITE_TOOL_NAME and agent_id and agent is not None and agent.local_directory_grant_key:
+                grant_key = agent.local_directory_grant_key
+
+                def record_checkpoint(before: str, after: str) -> None:
+                    invocation.file_checkpoint = {
+                        "grant_key": grant_key, "path": arguments["path"],
+                        "before": before, "after": after,
+                    }
+                    self._db.commit()
+
+                result = modify_local_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
             else:
                 result = await execute_tool(
                     tool,
