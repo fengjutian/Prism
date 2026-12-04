@@ -13,7 +13,7 @@
 
 ```json
 {
-  "default": [
+  "<tenant-id>": [
     "model:https://legacy.example.com/v1/chat/completions",
     {"target": "model:https://api.example.com/v1/chat/completions", "max_sensitivity": "L2"},
     {"target": "mcp:office:https://mcp.example.com/rpc", "max_sensitivity": "L3"}
@@ -75,9 +75,14 @@ def _parse_entry(entry: Any) -> DestinationRule | None:
 
 
 def rules_for(tenant_id: str) -> tuple[DestinationRule, ...]:
-    """某个租户的规则。租户键缺省时回落到 `default`，与旧配置的语义一致。"""
+    """某个租户的规则。
+
+    **不做跨租户回落**：按租户 id 精确取值，没有配置就是空列表（等于全部拒绝）。
+    「没配置就继承 default」听起来方便，实际是把 A 租户批准的目的地
+    默认发给 B 租户——租户级控制最不该有的就是隐式共享。
+    """
     raw = settings.data_egress_allowlist or {}
-    entries = raw.get(tenant_id) or raw.get("default") or ()
+    entries = raw.get(tenant_id) or ()
     parsed = (_parse_entry(item) for item in entries)
     return tuple(rule for rule in parsed if rule is not None)
 

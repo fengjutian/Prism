@@ -59,7 +59,8 @@ def test_serves_the_entry_as_javascript(client, plugin_dir):
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("text/javascript")
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert response.text == BUNDLE
+    # 写文件时 Windows 会把换行转成 CRLF，这里只比内容不比换行
+    assert response.text.strip() == BUNDLE.strip()
 
 
 def test_serves_css_and_json(client, plugin_dir):

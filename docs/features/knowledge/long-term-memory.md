@@ -1,7 +1,9 @@
 # 长期记忆
 
 > 对标：Octop 的 `infra/agents/memory`（backend / slim / slim_control）
-> 状态：**已实现**
+> 状态：**已实现**，但**已被 [memory-library.md](memory-library.md) 取代**：
+> 本文件描述的是自建的扁平版（单表 + 词法召回），新方案改为整包搬运 octop-memory 独立库。
+> 本文保留作历史与迁移对照。
 
 ## 1. 要解决什么
 

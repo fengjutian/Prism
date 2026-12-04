@@ -2,6 +2,8 @@ import {Descriptions, Table, Typography} from "../../../shared/ui/kit";
 import type {TableColumnsType} from "../../../shared/ui/kit";
 import type {JSX} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
+import {PluginUiBoundary} from "./PluginUiBoundary";
+import {usePluginRenderer, usePluginUiMeta} from "./pluginUi";
 
 export type ToolRendererName = "json"|"table"|"keyvalue"|"text";
 
@@ -114,13 +116,31 @@ export interface ToolResultViewProps{
 
 /**
  * 工具结果的展示宿主。
- * 渲染器由插件声明，载荷形状对不上就退回 json——
- * 任何情况下都不解析 HTML，工具返回值只能当纯文本显示。
+ *
+ * 三条优先级：
+ *
+ * 1. **插件自带前端**：插件清单声明了 `ui.entry` 且模块里注册了这个渲染器名
+ *    → 用插件自己的组件画。它抛错时由 error boundary 退回 JSON。
+ * 2. **内置渲染器**：json / table / keyvalue / text。
+ * 3. **退回 JSON**：名字认不出、载荷形状对不上，都以 JSON 收场——
+ *    任何情况下都不解析 HTML，工具返回值只能当纯文本显示。
  */
 export function ToolResultView({tool,status,result,renderer}:ToolResultViewProps):JSX.Element{
   const {t}=usePreferences();
+  const meta=usePluginUiMeta(tool);
+  const PluginView=usePluginRenderer(tool,meta,renderer);
   const name=resolveToolRenderer(renderer);
   const failed=status==="failed"||status==="denied";
+
+  if(PluginView){
+    return <div className="tool-result">
+      {failed&&<Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）",tool,status)}</Typography.Text>}
+      <PluginUiBoundary fallback={<JsonView result={result}/>}>
+        <PluginView result={result} tool={tool} status={status}/>
+      </PluginUiBoundary>
+    </div>;
+  }
+
   return <div className="tool-result">
     {failed&&<Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）",tool,status)}</Typography.Text>}
     {name==="json"&&<JsonView result={result}/>}

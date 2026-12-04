@@ -240,16 +240,45 @@ export interface AgentTool {
  enabled:boolean; allowed:boolean; reason:string;
 }
 
+/** 插件声明的一个「每 Agent 配置」字段。 */
+export interface PluginConfigField {
+ name:string;
+ type:"text"|"number"|"boolean"|"select";
+ label:string;
+ required:boolean;
+ default:unknown;
+ options:string[];
+ max_length:number;
+}
+
+/** 某个 Agent 在一个插件上的配置（值已合并清单默认值）。 */
+export interface PluginConfig {
+ tool_name:string; agent_id:string;
+ fields:PluginConfigField[];
+ config:Record<string,unknown>;
+}
+
 /** 插件目录里已发现的一个插件。 */
 export interface Plugin {
  name:string; description:string; version:string;
+ /** tool / skill / hook —— 决定这个插件能贡献什么。 */
+ kind:"tool"|"skill"|"hook";
+ icon:string; group:string;
  input_schema:Record<string,unknown>;
  permissions:string[]; timeout_seconds:number;
  read_only:boolean; requires_approval:boolean;
+ /** 每 Agent 配置的字段声明；空数组表示这个插件没有可配置项。 */
+ config_fields:PluginConfigField[];
+ /** kind=skill 时，插件带来的技能名。 */
+ skills:string[];
  /** 本租户是否已经把它注册成工具。 */
  installed:boolean;
-  /** 插件声明的前端渲染方式；renderer 为空串表示用默认渲染器。 */
-  ui?:{renderer?:string};
+ /**
+  * 插件声明的界面：
+  * - `renderer`：内置渲染器名（空串＝默认渲染器）；
+  * - `entry`：插件自带前端入口（相对路径），存在时走宿主内 ESM 加载。
+  */
+ ui?:{renderer?:string;entry?:string};
 }
 
 /**
@@ -263,10 +292,19 @@ export interface Plugin {
  */
 export interface MarketPlugin {
     id:string; name:string; title:string; description:string; summary:string;
-    version:string; author:string; category:string; tags:string[];
+    version:string; kind:"tool"|"skill"|"hook"; group:string;
+    author:string; category:string; tags:string[];
     icon:string; permissions:string[]; read_only:boolean; renderer:string;
+    /** 插件自带前端入口（相对路径，空串表示没有界面）。 */
+    ui_entry:string;
+    config_fields:PluginConfigField[];
+    skills:string[];
     /** 是否已经装进服务端插件目录。 */
     installed:boolean;
+    /** 已安装的版本（空串＝没装）。 */
+    installed_version:string;
+    /** 市场版本是否比已装版本新。 */
+    upgrade_available:boolean;
 }
 
 export type ToolResultEntry = { tool:string; status:string; result:unknown; renderer:string }

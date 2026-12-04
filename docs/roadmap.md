@@ -177,3 +177,15 @@ Chatscope，JSON 编辑继续使用 Monaco。
 统一约束：默认关闭、先审计后生效、租户隔离不例外、迁移可回滚。
 完成一项时更新 [features/planning/planned-backlog.md](features/planning/planned-backlog.md) 的状态与
 对应功能文档的「明确不做」段落。
+
+## 独立记忆库（prism-memory）
+
+把 octop-memory 1.0.8（MIT）整包搬进本仓，成为与 `gateway/` 平级的独立包，取代现有的
+单表 + 词法召回实现。设计、迁移与验收见 [features/knowledge/memory-library.md](features/knowledge/memory-library.md)。
+
+- [ ] M0 搬运：`memory/prism_memory` 源码 + 测试 + 改名 + 包边界；上游测试断言零改动通过。
+- [ ] M1 读路径：backend 召回/保存/检索改调 `MemoryService`；旧 `memories` 表数据迁移后删除。
+- [ ] M2 捕获与提炼：对话结束落 RawEvent，后台 worker 增量提炼，候选晋升 + journal。
+- [ ] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选。
+- [ ] M4 迁移与运维：JSONL / hmpkg 导入导出、统计、备份接线。
+- [ ] M5 可选：向量索引、独立 MCP 服务（多终端共享记忆）。

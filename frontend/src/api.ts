@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PluginConfig,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
@@ -503,11 +503,32 @@ export const api={
  plugins:()=>request<Plugin[]>("/tools/plugins"),
  registerPlugin:(name:string)=>
   request<Tool>(`/tools/plugins/${encodeURIComponent(name)}/register`,{method:"POST"}),
+ /** kind=skill 的插件：把它的 SKILL.md 导进当前租户的技能库。 */
+ importPluginSkills:(name:string)=>
+  request<{plugin:string;imported:string[]}>(
+   `/tools/plugins/${encodeURIComponent(name)}/skills/import`,{method:"POST"}),
+ /** 某个 Agent 在一个插件上的配置（含清单默认值）。 */
+ pluginConfig:(name:string,agentId:string)=>
+  request<PluginConfig>(
+   `/tools/plugins/${encodeURIComponent(name)}/config?agent_id=${encodeURIComponent(agentId)}`),
+ savePluginConfig:(name:string,agentId:string,config:Record<string,unknown>)=>
+  request<PluginConfig>(
+   `/tools/plugins/${encodeURIComponent(name)}/config?agent_id=${encodeURIComponent(agentId)}`,
+   {method:"PUT",body:JSON.stringify({config})}),
+ resetPluginConfig:(name:string,agentId:string)=>
+  request<void>(
+   `/tools/plugins/${encodeURIComponent(name)}/config?agent_id=${encodeURIComponent(agentId)}`,
+   {method:"DELETE"}),
  /** 插件市场：浏览是只读的，安装/上传只有平台超管能做。 */
  marketPlugins:(query?:string)=>
   request<MarketPlugin[]>(`/tools/plugins/market${query?`?q=${encodeURIComponent(query)}`:""}`),
  installMarketPlugin:(id:string)=>
   request<MarketPlugin>(`/tools/plugins/market/${encodeURIComponent(id)}/install`,{method:"POST"}),
+ /** 升级到市场版本；降级必须显式 allowDowngrade=true。 */
+ upgradeMarketPlugin:(id:string,allowDowngrade=false)=>
+  request<MarketPlugin>(
+   `/tools/plugins/market/${encodeURIComponent(id)}/upgrade?allow_downgrade=${allowDowngrade?"true":"false"}`,
+   {method:"POST"}),
  uninstallMarketPlugin:(id:string)=>
   request<void>(`/tools/plugins/market/${encodeURIComponent(id)}`,{method:"DELETE"}),
  uploadMarketPackage:async(file:File)=>{

@@ -1,0 +1,330 @@
+# 独立记忆库（prism-memory）：直接搬运 octop-memory
+
+> 状态：**设计稿**（未开工）
+> 对标：[octop-memory](https://github.com/TencentCloud/octop-memory) v1.0.8（TencentCloud，MIT）
+> 取代：[long-term-memory.md](long-term-memory.md)（自建的扁平版，保留作历史记录）
+> 同构先例：[im-gateway-package.md](../integrations/im-gateway-package.md)（`prism-gateway` 独立包）
+
+## 0. 结论
+
+把 octop-memory 1.0.8 的源码**整包搬进本仓**，成为与 `gateway/` 平级的独立包
+`memory/`（发行名 `prism-memory`，导入名 `prism_memory`）。只做两件改造：
+
+1. **改名**：`octop_memory` → `prism_memory`，`OCTOP_MEMORY_*` → `PRISM_MEMORY_*`；
+2. **换宿主接线**：backend 不再自己算记忆，而是调 `MemoryService`。
+
+不做“按形状重写”，也不做“降级简化”。验收标准是**上游测试断言零改动通过**——
+和 gateway 搬迁时那条“31 个用例断言一字未改”同一条标准。
+
+## 1. 问题：现在的实现是自建的扁平版
+
+当前 `记忆` 页面背后是一张 `memories` 表加一个词法打分函数：
+
+| 现状 | 位置 | 能力 |
+|---|---|---|
+| 单表 `Memory`（content / tags / agent_id / source_conversation_id） | `backend/app/models/entities.py:593` | 一条记忆就是一行文本 |
+| 中文二元组 + 英文词、命中比例打分、阈值 0.12 | `backend/app/services/memory_store/memory.py:41` | 词法召回，同义改写召回不到 |
+| 每次运行召回 top-5 拼进 system prompt | `backend/app/services/agents/agent_runtime.py:513` | 只有“注入”，没有“治理” |
+| 手工资料 + 词法重合候选 + 暂停/恢复 | `agent.memory_policy` JSON 字段 | 冲突判断靠字符重合，误拦率不可控 |
+| 按需提炼（`/conversations/{id}/memories/distill`） | `backend/app/api/v1/knowledge/memory.py:245` | 有接口没入口，前端从未调用 |
+| 导入导出 | `backend/app/services/memory_store/memory_portability.py` | 自制 JSON，只能带走“一行文本” |
+
+对比 octop-memory 的分层（L0–L4）：
+
+```text
+capture → RawEvent(L0) → extraction → Candidate(L1) → promotion → AtomCard(L2)
+              └──event extraction──→ Episode(L2.5)          └────→ Entity/EntityPage(L3) → journal(L4)
+```
+
+差距不是“少几个字段”，而是**没有证据链、没有冲突裁决、没有可重建的检索索引**。
+这也是为什么它只能做关键词召回：没有 RawEvent 就没有可追溯的原文，没有 AtomCard
+就没有“同一事实的新旧版本”，没有 Entity 就没有跨会话聚合。
+
+## 2. 决定：搬运，不是重写
+
+上游是一个干净的六边形架构库，搬运成本远低于重写：
+
+| 事实 | 数值 |
+|---|---|
+| 许可证 | MIT（`Octop/LICENSE` 同族），允许搬运，需保留版权与许可声明 |
+| Python | `>=3.12`（backend 镜像就是 3.12） |
+| 核心依赖 | **0**（纯标准库 + SQLite/FTS5；Postgres、向量、LangGraph、MCP 全是 extra） |
+| 源码 | `src/octop_memory/` 131 个文件、约 33.6k 行 |
+| 测试 | `tests/` 94 个文件、约 24k 行，自带架构边界测试 |
+| 公共 API | `Memory`（存储原语）+ `MemoryService`（宿主 API：capture / extract / recall / save / search / get） |
+
+“零核心依赖”这点决定了它是**库**而不是服务：直接 `import`，不需要额外容器、不需要
+embedding 服务、不需要向量库。这正是我们之前拿“自托管成本”当理由降级的那部分，
+现在证明是不必要的。
+
+### 2.1 搬运边界：库 vs 宿主
+
+必须说清楚，否则验收会落空：**octop-memory 是引擎，不是 Agent 集成层**。上游把
+“什么时候捕获一轮对话、召回结果怎么拼进 prompt、模型看到哪些记忆工具、
+USER.md/MEMORY.md 怎么做会话快照”放在 **octop-harness** 里。这三件事我们仍然要自己写，
+但那是**宿主适配层**（数百行），不是重写记忆算法——Octop 自己也是这么分的。
+
+| 关注点 | 归属 | 我们的落点 |
+|---|---|---|
+| 捕获过滤、提炼、候选、晋升、页面、召回排序 | prism_memory（搬） | 直接调库 |
+| 一轮对话结束触发 capture、prompt 注入、记忆工具 | 宿主 | 新增 `backend/app/services/memory_store/runtime.py`（薄） |
+| USER.md / MEMORY.md 的文件读写与快照 | 宿主 | 复用现有工作区文件能力 |
+
+## 3. 搬什么：上游能力与模块
+
+整包搬，包括暂时不启用的部分（CLI / bridge / server / dashboard 都是 optional extra，
+不装就不生效，但保留下来未来同步成本最低）。
+
+| 模块 | 职责 | 我们用不用 |
+|---|---|---|
+| `types.py`、`domain/` | 数据结构、UTC、provenance 规则 | ✅ |
+| `core.py` | `Memory`：节点树、raw / candidate / atom / entity / episode / journal、后端工厂、可选 LangGraph saver | ✅ |
+| `service.py`、`application/runtime.py` | `MemoryService`：capture / extract / recall / save / search / get 编排 | ✅ |
+| `application/runtime.py` 的 manual documents | USER.md/MEMORY.md 语义核对、软失效、候选 | ✅（取代 memory_policy） |
+| `pipeline/extractor/` | LLM 提炼 + 分批 + 游标（`extracted_ids/v1`） | ✅ |
+| `pipeline/promotion/` | 候选 → 原子：晋升 / 合并 / 冲突 / 丢弃 | ✅ |
+| `pipeline/recall/` | 主流水线：cache → parse → route → gather → rerank → diversify → suppress → budget → render | ✅ |
+| `pipeline/page/`、`pipeline/episode/`、`pipeline/lifecycle/` | 实体页再生成、情景、dreaming/GC | ✅ |
+| `storage/backends/sqlite.py` | 13 张业务表 + 5 张 FTS5 + meta，命名空间用表前缀隔离 | ✅ 默认 |
+| `storage/backends/postgres.py` | 共享 schema + namespace 键 + GIN 索引 + 连接池 | ✅ 与 DATABASE_URL 同选 |
+| `storage/vector/` | Chroma / Qdrant 可选索引 | ⏸ extra，默认关 |
+| `operations/migration/portable/` | JSONL / `.hmpkg` 迁移 | ✅ 取代自制导出 |
+| `operations/retention.py` | 运行时错误隔离、人工文档对账审计 | ✅ |
+| `application/checkpoint_maintenance.py` | LangGraph checkpoint 去重/压缩 | ⏸ 我们没接 LangGraph，先不启用 |
+| `adapters/cli`、`adapters/bridge`、`server/`、`adapters/dashboard` | CLI / JSON-RPC / MCP 服务 / 上游自带诊断面板 | ⏸ extra，后续按需 |
+
+### 3.1 数据模型（搬过来就是这些表）
+
+`memory_nodes`（root→branch→leaf 组织树）、`raw_events`、`raw_capture_keys`（捕获幂等）、
+`candidates`、`atoms`、`entities`、`aliases`、`entity_pages`、`thread_active_entities`、
+`episodes`、`digests`、`journal`，加 5 张 FTS5 虚表（memory / raw / candidates / atoms / episodes）
+与一张 `meta`。SQLite 用表名前缀做命名空间，Postgres 用 `namespace` 列。
+
+## 4. 包的硬约束（CI 卡住，不靠自觉）
+
+| 约束 | 检查方式 |
+|---|---|
+| `prism_memory` 不得导入 `fastapi` / `sqlalchemy` / `app.*` / `prisma.*` | 包内 `tests/test_boundary.py`（上游就有 `test_architecture_boundaries.py`，扩一条） |
+| 核心安装不引入任何第三方依赖 | `pip install -e memory` 后 `pip show prism-memory` 的 Requires 为空 |
+| 包不读宿主配置、不建连接 | 连接、DSN、LLM 全部由宿主构造后注入 |
+| 包不做鉴权 / 租户 / 审计 | 这些留在 backend，命名空间由宿主决定 |
+| `py.typed` + `mypy --strict` | 与上游一致，CI 跑 `mypy src` |
+| 保留 MIT 头 | 每个搬运文件的版权头不改；仓库根加 `memory/NOTICE` |
+
+## 5. 目录
+
+```text
+memory/                          # 与 gateway/ 平级的独立包
+  pyproject.toml                 # name = "prism-memory"，src layout，hatchling（沿用上游）
+  README.md                      # 安装 + 最小示例（照上游 README 结构，改导入名）
+  NOTICE                         # 上游项目、版本、tag、commit、MIT 声明、本地改动清单
+  UPSTREAM.md                    # 同步策略：从哪个 tag 拉、改名脚本、允许的本地 diff
+  src/prism_memory/              # 上游 131 个文件原样搬运（仅改 import 与常量前缀）
+  tests/                         # 上游 94 个测试文件
+  docs/                          # 上游 docs/agent/*（PROJECT_MAP / DECISIONS / KNOWN_RISKS）
+```
+
+不搬：`.github/`、`.cursor/`、`.codebuddy/`、`.githooks/`、`assets/`、`examples/`、
+`evals/`、`plugins/`、`scripts/`、`uv.lock`、`Makefile`。`CHANGELOG*.md` 保留，
+同步时用来判断上游改了什么。
+
+## 6. 宿主接线（backend）
+
+### 6.1 存储与命名空间
+
+| 维度 | 方案 |
+|---|---|
+| SQLite（默认，与 `DATABASE_URL=sqlite:///…` 一致） | 每租户一个文件 `DATA_DIR/memory/tenant-{tenant_id}.sqlite`；文件内按命名空间分表 |
+| PostgreSQL | 复用同一个 DSN，`octop_memory` 同构 schema + namespace 前缀（上游已实现，直接用） |
+| 命名空间（对应现在的“范围”） | `tenant:{tenant_id}` = 租户级（所有 Agent 可见）；`agent:{agent_id}` = Agent 专属 |
+| 召回 | 两次召回（租户 + 当前 Agent）后合并，按 `atom_id` 去重；保持“别的 Agent 的记忆不注入” |
+
+选“两次召回”而不是“给 atom 加 owner 列”，是因为命名空间是上游的一等概念，
+改 owner 语义会动到晋升与实体聚合；两次召回只在宿主层做合并，库不用改。
+
+### 6.2 召回注入
+
+替换 `agent_runtime.py` 里现有的 `retrieve_block()`：
+
+```python
+block = memory_service.recall_for_prompt(
+    query=user_input,
+    namespace=f"agent:{agent.id}",
+    max_results=settings.memory_inject_limit,   # 默认 5，沿用现有配置
+)
+# block.snippets / block.rendered；只注入经治理的 AtomCard，不回灌聊天原文
+```
+
+失败仍降级为“没有记忆”，与现在一致。原有的 `[User-maintained memory takes precedence]`
+由库的手工文档优先级取代：命中人工文档时，冲突的自动原子被抑制（`manual_documents/recall/v1`）。
+
+### 6.3 捕获与提炼
+
+| 时机 | 调用 |
+|---|---|
+| 一轮对话结束（`agent_runtime` 的收尾） | `service.capture_turn(...)`：按角色/长度/脱敏策略过滤后落 RawEvent，幂等键 `raw_capture_keys` |
+| 后台 worker（新增，可关） | `service.extract(...)`：LLM 提炼候选 → 晋升 → 页面再生成；游标持久化，失败不推进 |
+| 手工保存 | `service.save(kind=...)`，kind 取 `Fact` / `Preference` / `Decision` / `Task`：不调 LLM，直接生成 RawEvent + Candidate + AtomCard |
+
+**不再“每轮多一次模型调用”**：提炼是异步后台任务，按游标增量跑，和上游一致；
+对话本身只做捕获（纯 SQLite 写入，微秒级）。
+
+### 6.4 LLM 适配
+
+库只认 `LLMClient` 协议（`call_llm(prompt, ...) -> str`）。宿主实现一个
+`backend/app/services/memory_store/llm.py`，把调用转给现有 AI 网关：
+
+- 复用 `Gateway`（选路、重试、熔断、token 配额、用量记账）；
+- 模型取 Agent 配置的模型，可单独覆盖 `MEMORY_EXTRACT_MODEL`；
+- 网关失败抛 `LLMClientError`，库侧按 `failure_reason` 降级（不硬失败）。
+
+这样记忆提炼也进用量报表，不会成为一条绕过配额的暗路。
+
+### 6.5 强记忆：从 JSON 字段改成真正的文件
+
+现状是 `agent.memory_policy` 里两段文本 + 词法碰撞。搬运后：
+
+| 旧 | 新 |
+|---|---|
+| `policy.profile` | Agent 工作区的 `USER.md` |
+| `policy.instructions` | Agent 工作区的 `MEMORY.md` |
+| 词法重合 ≥ 0.12 → 待审 | `reconcile_manual_documents()`：LLM 判定“同一主体/范围、互斥、有原文引用”才软失效旧原子并生成替换候选 |
+| `suppressed_ids` / `reviewed_ids` | `manual_documents/v1` + `manual_documents/recall/v1` 抑制清单 |
+| 保存后立即生效 | 保存落文件 + 后台对账，下一次构造上下文生效（语义一致，实现更准） |
+
+界面上“强记忆与审阅”改成两个文件编辑框 + 对账状态（complete / partial / uncertain /
+unavailable / stale / too_large，直接沿用上游状态机），候选列表显示来源原话。
+
+### 6.6 管理 API
+
+`/api/v1/memories*` 全部改由库的 `application/dashboard_data.py` 支撑。旧接口保形：
+
+| 旧接口 | 新实现 |
+|---|---|
+| `GET /memories?q=` | `Memory.search()` / `list_atoms()`（FTS5，不是 `contains`） |
+| `POST /memories` | `Memory.store()`（写入手工证据） |
+| `DELETE /memories/{id}` | `Memory.deprecate_atom()`（软失效 + journal，不物理删） |
+| `POST /conversations/{id}/memories/distill` | `service.extract()`（终于有前端入口） |
+| `GET/POST /agents/{id}/memories/export`、`.../import` | `operations/migration/portable/`（JSONL / hmpkg） |
+| `GET/PUT /agents/{id}/memory-policy` | 改文件 + `reconcile_manual_documents()` |
+
+新增只读接口（前端要用）：`/memories/atoms`、`/candidates`、`/episodes`、`/journal`、
+`/raw-events`、`/entities`、`/stats`、`/storage`。
+
+### 6.7 `/memory` 斜杠命令
+
+`backend/app/services/conversations/slash.py:191` 的处理器改成调
+`service.search(corpus="atom")`，输出带路径与时间的结构化列表；顺带补上
+`/memory save <文本>`（模型可见工具之外的人工入口）。
+
+## 7. 数据迁移（旧 `memories` 表 → 新库）
+
+一次性脚本 `backend/scripts/migrate_memories.py`，幂等，可重跑：
+
+| 旧字段 | 新落点 |
+|---|---|
+| `content` | `AtomCard.assertion` + `verbatim_quote`（原文即引用） |
+| `agent_id` | 命名空间 `agent:{id}`；为空则 `tenant:{tenant_id}` |
+| `tags` | 话题分支（`root → branch`）的节点名；无标签落 `未分类` |
+| `source_conversation_id` | 合成一条 `RawEvent`，`payload` 记会话 id，保留 provenance |
+| `created_at` | `occurred_at` / `created_at`（UTC） |
+| `memory_policy.profile` / `instructions` | 写入 `USER.md` / `MEMORY.md`（若文件已存在则追加分隔段） |
+| `memory_policy.suppressed_ids` | 迁移期按 id 映射写入抑制清单；映射不到的丢弃并记日志 |
+
+迁移脚本产出 `迁移报告.json`（条数、跳过、失败 id）。Alembic 里只做**删表**，不做双写：
+旧表在迁移确认后同一版本删除，代码里不留 fallback（同 gateway 的“不留双实现”原则）。
+
+## 8. 删除清单（同一个 PR 内删干净）
+
+| 删除 | 原因 |
+|---|---|
+| `backend/app/services/memory_store/memory.py` | 被 `prism_memory` 取代 |
+| `backend/app/services/memory_store/memory_portability.py` | 被 `operations/migration/portable` 取代 |
+| `backend/app/models/entities.py` 的 `Memory` 模型 | 表已删 |
+| `backend/app/api/v1/knowledge/memory.py` 的 CRUD 实现 | 改薄为调用库 |
+| `frontend/src/features/memory/MemoryPolicy.tsx` 的词法候选逻辑 | 改调后端对账状态 |
+| `docs/features/knowledge/long-term-memory.md` 的“明确不做” | 已被本文件取代，保留为历史 |
+
+## 9. 前端
+
+记忆页面按上游信息架构重建，不再是一张表：
+
+| 区块 | 内容 |
+|---|---|
+| 概览 | 原子/实体/情景/候选数量、最近提炼状态、增长曲线 |
+| 原子 | 断言、主体、置信度、重要度、来源原话、时间；可编辑（生成后继并失效旧原子） |
+| 候选 | 待审列表，支持晋升 / 合并 / 冲突 / 丢弃，显示证据引用 |
+| 情景 / 日志 | Episode 时间线；journal 记录决策与人工修改 |
+| 原始事件 | 只读证据，支持按会话过滤（默认脱敏） |
+| 强记忆 | USER.md / MEMORY.md 编辑器 + 对账状态 + 待审冲突 |
+| 存储 / 迁移 | 库大小、备份、按 Agent 导出导入、JSONL / hmpkg |
+
+前端只调后端 HTTP，不直连 SQLite（上游自带的 dashboard 是诊断工具，不搬进产品）。
+
+## 10. 配置（宿主侧，包不读环境变量）
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `MEMORY_BACKEND` | `sqlite` | `sqlite` / `postgres`，默认跟随 `DATABASE_URL` |
+| `MEMORY_DIR` | `DATA_DIR/memory` | SQLite 落盘目录 |
+| `MEMORY_INJECT_LIMIT` | `5` | 每次注入条数（沿用现有 `MEMORY_INJECT_LIMIT`） |
+| `MEMORY_CAPTURE_ENABLED` | `true` | 是否捕获对话 |
+| `MEMORY_EXTRACT_ENABLED` | `false` | 后台提炼；默认关，灰度再开 |
+| `MEMORY_EXTRACT_MODEL` | 空 | 空则用 Agent 模型 |
+| `MEMORY_EXTRACT_INTERVAL_SECONDS` | `300` | 后台 worker 周期 |
+| `MEMORY_RECALL_MIN_COVERAGE` | `0.0` | 上游 `min_token_coverage` 默认值，先不收紧 |
+| `MEMORY_VECTOR_BACKEND` | 空 | `chroma` / `qdrant`，需要装 extra |
+
+## 11. 验收
+
+| 期 | 验收（可执行） |
+|---|---|
+| **M0** 搬运 | `cd memory && mypy --strict src && ruff check src tests && pytest` 与上游同版本 CI 结果一致（同 pass / skip 数）；`pip show prism-memory` 的 Requires 为空；边界测试通过 |
+| **M1** 读路径 | `pytest backend/tests/knowledge/test_memory.py`（改写后）覆盖：保存→召回→注入、命名空间隔离、租户+Agent 合并去重、失败降级；旧 `memories` 数据迁移后召回结果与迁移前人工对照一致 |
+| **M2** 捕获提炼 | 一轮对话产生 RawEvent；重复捕获幂等；提炼失败不推进游标；候选晋升生成 AtomCard + journal；用量报表出现提炼调用 |
+| **M3** 强记忆 | USER.md 冲突事实软失效旧原子并生成替换候选；不确定时不失效；对账状态机六种状态可展示 |
+| **M4** 迁移与运维 | 导出→另一租户导入→条数与断言一致；备份/恢复覆盖记忆库；删表后旧代码无残留引用（`grep` 为零） |
+
+M0 的核心验收是“**上游测试断言零改动**”。一旦要改断言，就说明这是重写而不是搬运，
+必须在本文里写清楚改了什么、为什么。
+
+## 12. 分期
+
+| 期 | 范围 | 依赖 |
+|---|---|---|
+| **M0** | 搬运 + 改名 + 包边界 + CI | 无 |
+| **M1** | backend 读路径（recall / save / list / search）+ 旧数据迁移 | M0 |
+| **M2** | capture + extract worker + 候选/晋升 API + 前端候选页 | M1 |
+| **M3** | USER.md / MEMORY.md + 对账 + 前端强记忆页 | M1（可与 M2 并行） |
+| **M4** | 迁移（JSONL / hmpkg）、统计、存储维护、备份接线 | M2/M3 |
+| **M5** | 可选向量索引、独立 MCP 服务（`[server]` extra） | M4，按需求 |
+
+## 13. 风险
+
+1. **上游演进速度快**（1.0.x 迭代密集）。缓解：`memory/UPSTREAM.md` 记录 tag + commit，
+   本地改动只允许“改名”一类；每次同步跑改名脚本 + 上游测试，冲突时以上游为准。
+2. **测试依赖比运行时重**。上游 94 个测试需要 `langgraph`、`mcp`、`fastapi`、`psycopg`
+   等 dev 依赖；CI 要多装一组 dev extra，构建时间上升。缓解：把 checkpoint/CLI/server
+   相关测试标 extra，核心套件用零依赖跑。
+3. **两套存储并存期的备份语义**。记忆库从 PostgreSQL 表变成“SQLite 文件或 PG 独立 schema”，
+   现有 `backup` 服务按表导出会漏。缓解：M4 把记忆库纳入备份清单，迁移脚本产出报告。
+4. **捕获把敏感内容写进证据库**。上游默认 `redact_secrets=true`、`store_raw_content=true`，
+   与我们的密级（`sensitivity`）模型还没有对齐。缓解：M1 只开“手工保存”，
+   M2 捕获默认关，先把脱敏与保留策略定下来再开。
+5. **Postgres 路径默认没人跑**。缓解：CI 起一个 PG 服务跑 `test_backend_parity.py`，
+   不通就红。
+6. **许可与归属**。MIT 允许搬运，但必须在 `NOTICE` 与文件头保留版权；对外文档注明
+   来源与版本，不能只写“自研”。
+
+## 14. 不做什么
+
+1. **不做“上游能力裁剪版”**：不删模块、不改算法参数、不把 FTS5 换成 `LIKE`。
+   用不到的能力靠 extra 不安装，而不是删代码。
+2. **不接 LangGraph checkpoint**：我们的运行时不是 LangGraph，`checkpoint_maintenance`
+   与 saver 相关代码保持未启用，等真需要再说。
+3. **不搬上游 dashboard**：它是诊断工具，产品前端按 §9 自己做。
+4. **不做双写 / 灰度开关**：旧表迁移后删除，不回退。
+5. **不把记忆做成独立服务**（M5 之前）：L1 进程内形态足够，独立进程只在需要
+   多终端共享（MCP）时再上。
+6. **不承诺“语义检索默认开启”**：向量是可选 extra，默认仍是 FTS5 + 排序去重，
+   开了向量也要跑同一套 recall 流水线。

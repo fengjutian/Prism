@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Checkbox, Empty, Input, List, Modal, Select, Space, Switch, Table, Tabs, Tag, Typography, Upload,
+  Button, Card, Checkbox, Empty, Input, List, Modal, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
@@ -440,7 +440,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                 {plugin.requires_approval?t(" · 需人工审批"):""}
                 {plugin.read_only?t(" · 只读"):""}
               </>}/>
-          </List.Item>;}}
+          </List.Item>;}}/>
 
         <Typography.Title level={5} style={{marginTop:20}}>{t("插件市场")}</Typography.Title>
         <Typography.Paragraph type="secondary">
@@ -466,13 +466,25 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
                   onClick={()=>void uninstallMarket(item)}>{t("卸载")}</Button>
               : <Button key="install" size="small" disabled={!canManageMarket||busy}
                   onClick={()=>void installMarket(item)}>{t("装上")}</Button>,
-          ]}>
-            <List.Item.Meta title={<>{item.icon} {item.title}</>} description={<>
-              {item.summary||item.description||t("（无描述）")}
-              {item.author?` · ${item.author}`:""}
-              {item.version?` · v${item.version}`:""}
-              {item.tags.length?` · ${item.tags.join("、")}`:""}
-            </>}/>
+            item.installed&&item.upgrade_available
+              ? <Button key="upgrade" type="primary" size="small" disabled={!canManageMarket||busy}
+                  onClick={()=>void upgradePlugin(item)}>{t("升级")}</Button>
+              : null,
+          ].filter(Boolean)}>
+            <List.Item.Meta
+              title={<Space size={6} wrap>
+                <span>{item.icon} {item.title}</span>
+                <Tag>v{item.version}</Tag>
+                {item.installed&&<Tag color="success">{t("已装 v{0}",item.installed_version)}</Tag>}
+                {item.installed&&item.upgrade_available&&<Tag color="orange">{t("有新版本")}</Tag>}
+                {item.kind!=="tool"&&<Tag color="blue">{item.kind==="skill"?t("技能"):t("钩子")}</Tag>}
+              </Space>}
+              description={<>
+                {item.summary||item.description||t("（无描述）")}
+                {item.author?` · ${item.author}`:""}
+                {item.config_fields.length?` · ${t("{0} 项可配置",item.config_fields.length)}`:""}
+                {item.tags.length?` · ${item.tags.join("、")}`:""}
+              </>}/>
           </List.Item>}/>
 
       </Card>},
@@ -566,5 +578,35 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           </List.Item>}/>
       </div>},
     ]}/>
+
+    {/* 每 Agent 配置：字段与类型全部来自插件清单，界面不猜任何结构。 */}
+    <Modal open={configOpen}
+      title={`${configPlugin?.icon?`${configPlugin.icon} `:""}${configPlugin?.name??""} · ${t("每 Agent 配置")}`}
+      onCancel={()=>setConfigOpen(false)} onOk={()=>void savePluginConfigForm()}
+      okText={t("保存")} cancelText={t("取消")} confirmLoading={busy}>
+      <Space direction="vertical" size={10} style={{width:"100%"}}>
+        <div>
+          <label className="muted" htmlFor="plugin-config-agent">Agent</label>
+          <Select id="plugin-config-agent" value={agentId} style={{width:"100%"}}
+            aria-label="Agent" options={agents.map((item)=>({value:item.id,label:item.name}))}
+            onChange={(value)=>{
+              setAgentId(value);
+              if(configPlugin) void loadPluginConfig(configPlugin,value);
+            }}/>
+        </div>
+        {configLoading
+          ? <Spin/>
+          : configFields.length===0
+            ? <Typography.Text type="secondary">{t("这个插件没有可配置项。")}</Typography.Text>
+            : configFields.map((field)=><div key={field.name}>
+                <label className="muted" htmlFor={`cfg-${field.name}`}>
+                  {field.label}{field.required?" *":""}
+                </label>
+                {renderConfigField(field)}
+              </div>)}
+        <Button size="small" disabled={busy||!agentId}
+          onClick={()=>void resetPluginConfigForm()}>{t("恢复默认")}</Button>
+      </Space>
+    </Modal>
   </div>;
 }
