@@ -158,6 +158,7 @@ interface ChatState {
   changeMode: (mode: "ask" | "plan" | "craft") => Promise<void>;
   /** 切换本会话的模型；空串表示回到跟随 Agent。 */
   changeModel: (model: string) => Promise<void>;
+  renameConversation: (id: string, title: string) => Promise<void>;
   /** 覆盖本会话绑定的知识库列表。 */
   changeKnowledgeBases: (ids: string[]) => Promise<void>;
   setInput: (value: string) => void;
@@ -433,6 +434,14 @@ export const useChat = create<ChatState>((set, get) => ({
     } catch (error) {
       useUi.getState().handle(error);
     }
+  },
+
+  renameConversation: async (id, title) => {
+    const updated = await api.updateConversation(id, {title});
+    set((state) => ({
+      conversation: state.conversation?.id === id ? {...state.conversation,title:updated.title} : state.conversation,
+      conversations: state.conversations.map((item) => item.id === id ? {...item,title:updated.title} : item),
+    }));
   },
 
   changeModel: async (model) => {

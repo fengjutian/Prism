@@ -9,6 +9,7 @@ import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent,Artifact,Conversation,Message} from "../../types";
 import {ChatComposer} from "./ChatComposer";
+import {TextAssist} from "./TextAssist";
 import {ChatArtifacts} from "./ChatArtifacts";
 import {ChatMessages} from "./ChatMessages";
 import {ToolResultView} from "./toolRenderers";
@@ -64,6 +65,7 @@ export function ChatPanel({
   const agentsFailed=useWorkspace((state)=>state.loadFailed);
   const loadAgents=useWorkspace((state)=>state.load);
   const messagesLoading=useChat((state)=>state.messagesLoading);
+  const renameConversation=useChat((state)=>state.renameConversation);
   const messagesFailed=useChat((state)=>state.messagesFailed);
   const [sessionsCollapsed,setSessionsCollapsed]=useState(true);
   const [historyOpen,setHistoryOpen]=useState(false);
@@ -132,7 +134,9 @@ export function ChatPanel({
               </div>}
           </div>
           {activeAgent
-            ? <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
+            ? <><TextAssist key={activeAgent.id} agentId={activeAgent.id} kind="draft"
+                source={input} disabled={busy||preparing} onApply={setInput}/>
+              <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
                 mode={mode} changeMode={changeMode}
                 // 还没有会话：这里的模型/知识库先留在草稿里，建会话时一起提交
                 model={draftModel} agentModel={activeAgent.model}
@@ -140,7 +144,7 @@ export function ChatPanel({
                 knowledgeBaseIds={draftKnowledgeBaseIds}
                 changeKnowledgeBases={changeDraftKnowledgeBases}
                 supportsImages={activeAgent.supports_image_input===true}
-                send={send} addConversation={addConversation}/>
+                send={send} addConversation={addConversation}/></>
             : <Link className="primary chat-start-link" to="/agents">{t("Agent 管理")}</Link>}
         </div>
         : <>
@@ -148,6 +152,10 @@ export function ChatPanel({
             <div><b>{conversation.title==="New conversation"?t("新会话"):conversation.title}</b>
               <small>{activeAgent?.name} · {conversation.model ?? activeAgent?.model}</small></div>
             <div className="chat-actions">
+              {activeAgent&&<TextAssist key={`title-${conversation.id}`} agentId={activeAgent.id}
+                conversationId={conversation.id} kind="title" source={conversation.title}
+                disabled={busy||preparing||!messages.some(message=>message.role==="user")}
+                onApply={title=>renameConversation(conversation.id,title)}/>}
               <ChatArtifacts key={conversation.id} conversationId={conversation.id}
                 busy={busy||preparing||selected.length>=5} onReference={(artifact)=>{
                   if(!selected.some(item=>item.id===artifact.id))
@@ -198,6 +206,8 @@ export function ChatPanel({
           </div>}
           <ConversationHistory conversationId={conversation.id} open={historyOpen}
             onOpenChange={setHistoryOpen} onRestored={openConversation} onError={(error)=>useUi.getState().handle(error)}/>
+          {activeAgent&&<TextAssist key={`draft-${conversation.id}`} agentId={activeAgent.id}
+            conversationId={conversation.id} kind="draft" source={input} disabled={busy||preparing} onApply={setInput}/>}
           <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
             mode={mode} changeMode={changeMode}
             model={conversation.model ?? ""} agentModel={activeAgent?.model ?? ""}
