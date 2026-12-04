@@ -23,9 +23,9 @@ from app.schemas.dto import (
     GuardrailPolicyUpdate,
     SemanticCacheStatsRead,
 )
-from app.services.governance import guardrails
 from app.services.agents import semantic_cache
 from app.services.audit.service import AuditService
+from app.services.governance import guardrails
 
 router = APIRouter(prefix="/api/v1", tags=["governance"])
 

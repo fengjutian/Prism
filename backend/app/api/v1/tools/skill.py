@@ -22,8 +22,8 @@ from app.schemas.dto import (
     SkillReferencesRead,
     SkillUpdate,
 )
-from app.services.skills_catalog import skills as skill_service
 from app.services.audit.service import AuditService
+from app.services.skills_catalog import skills as skill_service
 from app.services.skills_catalog.builtin_skills import BUILTIN_REQUIREMENTS, builtin_requirement_met
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 

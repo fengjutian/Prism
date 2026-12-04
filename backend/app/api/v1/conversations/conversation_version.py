@@ -21,8 +21,8 @@ from app.schemas.conversation_version_dto import (
     version_read,
 )
 from app.schemas.dto import ConversationRead, ErrorEnvelope
-from app.services.conversations import conversation_history
 from app.services.audit.service import AuditService
+from app.services.conversations import conversation_history
 from app.services.governance import abac
 
 _ERRORS = {

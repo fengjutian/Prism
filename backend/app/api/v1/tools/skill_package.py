@@ -37,10 +37,10 @@ from app.schemas.dto import (
     SkillHubEntryRead,
     SkillPackageRead,
 )
-from app.services.skills_catalog import skill_package as skill_package_service
-from app.services.skills_catalog import skills as skill_service
-from app.services.skills_catalog import skillhub_online
 from app.services.audit.service import AuditService
+from app.services.skills_catalog import skill_package as skill_package_service
+from app.services.skills_catalog import skillhub_online
+from app.services.skills_catalog import skills as skill_service
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

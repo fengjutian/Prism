@@ -21,8 +21,8 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_SKILLS, Principal
 from app.db.session import get_db
 from app.schemas.dto import ErrorEnvelope, SkillHubEntryRead
-from app.services.skills_catalog import skill_package as skill_package_service
 from app.services.audit.service import AuditService
+from app.services.skills_catalog import skill_package as skill_package_service
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

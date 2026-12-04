@@ -493,6 +493,7 @@ def test_pdf_original_preview_preserves_attachment_and_mime_type(client, monkeyp
 
 def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monkeypatch):
     import httpx
+
     from app.services.knowledge_base import remote_embedding
 
     base = _create_base(client)

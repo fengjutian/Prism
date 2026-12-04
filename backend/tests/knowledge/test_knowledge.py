@@ -202,7 +202,10 @@ def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, 
     assert search("联络")["hits"][0]["document_id"] == target["id"]
     assert client.delete(path).status_code == 204
     with SessionLocal() as db:
-        assert db.query(KnowledgeChunkTerm).filter(KnowledgeChunkTerm.chunk_id.in_([chunk_id, new_id])).count() == 0
+        stale_terms = db.query(KnowledgeChunkTerm).filter(
+            KnowledgeChunkTerm.chunk_id.in_([chunk_id, new_id])
+        )
+        assert stale_terms.count() == 0
 
 
 def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client, monkeypatch):
@@ -282,7 +285,8 @@ def test_chunk_preview_and_correction_reembed_only_the_changed_chunk(client, mon
     assert calls == [[corrected_text], [corrected_text]]
     assert client.get(path + "/chunks").json()["items"] == [corrected, *original_items[1:]]
     assert client.get(f"{path}/passages/0", params={"chunk_id": first["id"]}).status_code == 404
-    assert client.post(root + "/search", json={"query": "audit protocol"}).json()["hits"][0]["text"] == corrected_text
+    hits = client.post(root + "/search", json={"query": "audit protocol"}).json()["hits"]
+    assert hits[0]["text"] == corrected_text
 
 
 def test_knowledge_counts_and_passage_context(client, tenant_key):

@@ -22,8 +22,8 @@ from app.schemas.dto import (
     TenantRead,
 )
 from app.services.audit.service import AuditService
-from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 from app.services.identity.tenants import STATUS_ACTIVE, create_membership, get_tenant
+from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

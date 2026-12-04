@@ -21,10 +21,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import Agent
+from app.services.governance.secrets import assert_secrets_exist
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import PersonaLoader
 from app.services.persona.mbti_profiles import MBTIProfile
-from app.services.governance.secrets import assert_secrets_exist
 from app.services.skills_catalog.skills import assert_skills_exist
 
 # 截断标记。中文，且说清楚被截断的是什么。

@@ -22,8 +22,8 @@ from app.schemas.dto import (
     UsageBucketRead,
     UsageOverviewRead,
 )
-from app.services.usage_reporting.quota import QuotaScope, current_status
 from app.services.usage_reporting import usage
+from app.services.usage_reporting.quota import QuotaScope, current_status
 from app.services.usage_reporting.usage import BUCKETS, DIMENSIONS, MAX_DAYS
 from app.services.usage_reporting.usage_xlsx import XLSX_MEDIA_TYPE, build_usage_xlsx
 

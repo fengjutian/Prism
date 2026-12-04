@@ -14,7 +14,12 @@ from app.services.knowledge_base.hybrid import indexed_terms
 def index_chunk_terms(db: Session, chunks: Sequence[KnowledgeChunk]) -> None:
     db.flush()
     values = (
-        {"chunk_id": chunk.id, "knowledge_base_id": chunk.knowledge_base_id, "tenant_id": chunk.tenant_id, "term": term}
+        {
+            "chunk_id": chunk.id,
+            "knowledge_base_id": chunk.knowledge_base_id,
+            "tenant_id": chunk.tenant_id,
+            "term": term,
+        }
         for chunk in chunks for term in indexed_terms(chunk.text)
     )
     for batch in batched(values, 1000):

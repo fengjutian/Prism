@@ -30,11 +30,9 @@ from app.models.entities import (
     User,
     now_utc,
 )
-from app.services.agents import agent_releases
+from app.services.agents import agent_releases, semantic_cache
+from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
 from app.services.conversations import conversation_history
-from app.services.governance import guardrails
-from app.services.agents import semantic_cache
-from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.conversations.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
@@ -46,9 +44,21 @@ from app.services.conversations.context import (
     tokens_for_parts,
     trim_to_budget,
 )
-from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.conversations.conversation_knowledge import build_knowledge_block
+from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
+from app.services.conversations.summarizer import summarize_history
 from app.services.execution.executor_client import ExecutorLogLine
+from app.services.execution.run_stream import get_run_hub
+from app.services.execution.runs import (
+    STATUS_RUNNING,
+    STATUS_WAITING_APPROVAL,
+    RunRecorder,
+    finalize_failure,
+)
+from app.services.governance import guardrails
+from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
+from app.services.governance.policy import PolicyEngine
+from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_model
@@ -60,18 +70,7 @@ from app.services.model_providers.model_gateway import (
 )
 from app.services.model_providers.registry import get_registry
 from app.services.persona.loader import render_runtime_persona
-from app.services.governance.policy import PolicyEngine
-from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
-from app.services.execution.run_stream import get_run_hub
-from app.services.execution.runs import (
-    STATUS_RUNNING,
-    STATUS_WAITING_APPROVAL,
-    RunRecorder,
-    finalize_failure,
-)
 from app.services.skills_catalog.skills import compose_system_prompt_parts
-from app.services.conversations.summarizer import summarize_history
-from app.services.identity.teams import context_block as team_context_block
 from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
@@ -82,7 +81,7 @@ from app.services.tooling.tool_offload import (
     should_offload,
 )
 from app.services.tooling.tool_registry import ToolRegistry
-from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
+from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
 
 logger = logging.getLogger(__name__)
 

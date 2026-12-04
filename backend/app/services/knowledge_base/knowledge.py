@@ -113,7 +113,12 @@ def correct_document_chunk(
     _assert_same_embedding(db, base_id, provider)
     chunk = db.scalar(statement)
     document = db.get(KnowledgeDocument, document_id)
-    if chunk is None or document is None or document.index_status != DOC_READY or document.update_status == "pending":
+    if (
+        chunk is None
+        or document is None
+        or document.index_status != DOC_READY
+        or document.update_status == "pending"
+    ):
         raise AppError(ErrorCode.CONFLICT, "文档正在更新或片段已变化，请刷新后重试", status_code=409)
     corrected = KnowledgeChunk(
         knowledge_base_id=base_id,

@@ -32,10 +32,10 @@ from app.schemas.dto import (
     ToolQuotaLimitRead,
     ToolQuotaStatusRead,
 )
+from app.services.governance.tool_quota import current_status as tool_quota_status
 from app.services.model_providers.circuit import get_circuit_breaker
 from app.services.model_providers.registry import get_registry
 from app.services.usage_reporting.quota import QuotaScope, current_status
-from app.services.governance.tool_quota import current_status as tool_quota_status
 
 logger = logging.getLogger(__name__)
 

@@ -20,8 +20,8 @@ from app.api.deps import get_db, get_principal, principal_actor, require_permiss
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.schemas.dto import MarketPluginRead
-from app.services.integrations import plugin_market
 from app.services.audit.service import AuditService
+from app.services.integrations import plugin_market
 
 router = APIRouter(
     prefix="/api/v1",

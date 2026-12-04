@@ -24,9 +24,7 @@ from app.services.storage import (
     available_storage_backends,
     get_storage_backend,
 )
-
 from tests.fixtures.webdav import FakeWebDavServer, serve_fake_webdav
-
 
 # ---------------------------------------------------------------------------
 # fixture

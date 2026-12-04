@@ -27,6 +27,14 @@ from app.db.session import SessionLocal
 from app.models.entities import ToolArtifact
 from app.schemas.dto import MessageAttachment, MessageCreate
 from app.services.agents.agent_runtime import AgentRuntime
+from app.services.artifacts.workspace_image import (
+    WorkspaceImage,
+    collect_workspace_images,
+    fit_image,
+    to_image_url,
+)
+from app.services.conversations.chat_attachments import prepare_message_content
+from app.services.knowledge_base import parsing
 from app.services.storage.binary_guard import (
     assert_text_readable,
     describe_binary,
@@ -34,15 +42,7 @@ from app.services.storage.binary_guard import (
     image_media_type,
     is_image,
 )
-from app.services.conversations.chat_attachments import prepare_message_content
-from app.services.knowledge_base import parsing
 from app.services.tooling.tool_gateway import ToolCallOutcome
-from app.services.artifacts.workspace_image import (
-    WorkspaceImage,
-    collect_workspace_images,
-    fit_image,
-    to_image_url,
-)
 
 # ---- 真二进制夹具：手工构造，不依赖任何外部文件 -----------------------------
 

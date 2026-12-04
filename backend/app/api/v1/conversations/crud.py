@@ -24,7 +24,6 @@ from app.schemas.dto import (
     MessageRead,
     Page,
 )
-from app.services.governance import abac
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_modes import normalize_mode
 from app.services.conversations.conversation_settings import (
@@ -32,6 +31,7 @@ from app.services.conversations.conversation_settings import (
     normalize_knowledge_base_ids,
     normalize_knowledge_filters,
 )
+from app.services.governance import abac
 
 router = APIRouter()
 

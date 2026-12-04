@@ -16,8 +16,11 @@ from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.integrations.plugins import find_plugin
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
-from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, LOCAL_DIRECTORY_WRITE_TOOLS
-from app.services.tooling.local_directory import local_directory_grant_key
+from app.services.tooling.local_directory import (
+    LOCAL_DIRECTORY_TOOLS,
+    LOCAL_DIRECTORY_WRITE_TOOLS,
+    local_directory_grant_key,
+)
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"

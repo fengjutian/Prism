@@ -67,9 +67,7 @@ def origin_allowed(origin: str | None) -> bool:
     if origin in settings.cors_origin_list:
         return True
     pattern = settings.cors_origin_regex
-    if pattern and re.fullmatch(pattern, origin):
-        return True
-    return False
+    return bool(pattern and re.fullmatch(pattern, origin))
 
 
 def close_code_for(error: AppError) -> int:

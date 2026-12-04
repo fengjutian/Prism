@@ -22,8 +22,8 @@ from app.schemas.dto import (
     SlashExecuteRequest,
     SlashExecuteResult,
 )
-from app.services.conversations import slash as slash_service
 from app.services.audit.service import AuditService
+from app.services.conversations import slash as slash_service
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

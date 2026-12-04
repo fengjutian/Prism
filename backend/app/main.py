@@ -18,23 +18,23 @@ from app.db.migrate import run_migrations
 from app.db.session import SessionLocal
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
-from app.services.identity.api_keys import ApiKeyService
-from app.services.governance.approvals import approval_sweep_loop
+from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.audit.anchor import anchor_loop
 from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
-from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
-from app.services.scheduling.scheduler import scheduler_loop
-from app.services.knowledge_base.index_worker import index_worker_loop
-from app.services.integrations.mcp_pool import get_mcp_pool
-from app.services.model_providers.download_jobs import model_download_worker_loop
-from app.services.identity.password_auth import PasswordAuthService
-from app.services.usage_reporting.quota import reclaim_loop
 from app.services.execution.run_stream import get_run_hub
-from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
-from app.services.identity.tenants import bootstrap_default_tenant
 from app.services.execution.terminal_sessions import terminal_session_sweep_loop
+from app.services.governance.approvals import approval_sweep_loop
+from app.services.identity.api_keys import ApiKeyService
+from app.services.identity.password_auth import PasswordAuthService
+from app.services.identity.tenants import bootstrap_default_tenant
+from app.services.integrations.mcp_pool import get_mcp_pool
+from app.services.knowledge_base.index_worker import index_worker_loop
+from app.services.model_providers.download_jobs import model_download_worker_loop
+from app.services.scheduling.scheduler import scheduler_loop
+from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 from app.services.tooling.tool_catalog import ensure_builtin_catalogs
 from app.services.tooling.tool_offload import ensure_artifact_read_tool
+from app.services.usage_reporting.quota import reclaim_loop
 from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
 
 logger = logging.getLogger(__name__)

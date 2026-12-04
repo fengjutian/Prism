@@ -195,10 +195,12 @@ def test_bound_knowledge_base_without_hits_injects_nothing(client, conversation)
 
 
 def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client, agent, monkeypatch):
+    import json
+
+    import httpx
+
     from app.core.config import settings
     from app.services.knowledge_base import rerank
-    import httpx
-    import json
 
     def create_base(name, **extra):
         response = client.post("/api/v1/knowledge-bases", json={"name": name, **extra})

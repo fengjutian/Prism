@@ -188,7 +188,7 @@ def test_folder_import_browsing_and_rename_keep_index_and_original(client, monke
     monkeypatch.setattr(settings, "knowledge_retain_originals", True)
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
-    content = "Budget handbook.".encode()
+    content = b"Budget handbook."
 
     def upload(folder):
         response = client.post(

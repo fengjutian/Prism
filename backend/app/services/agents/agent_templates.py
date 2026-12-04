@@ -44,8 +44,8 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Skill
 from app.services.agents.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
-from app.services.model_providers.local_catalog import effective_default_model
 from app.services.governance.secrets import assert_secrets_exist
+from app.services.model_providers.local_catalog import effective_default_model
 from app.services.skills_catalog.skills import assert_skills_exist
 
 logger = logging.getLogger(__name__)
@@ -418,10 +418,7 @@ def instantiate_agent(
     # **显式指定的名字不改**：用户叫「我的历史学家」就是「我的历史学家」，
     # 悄悄变成「我的历史学家-2」会让用户以为自己建错了。
     # 只有模板默认名撞车时才自动避让。
-    if name:
-        final_name = agent_name[:120]
-    else:
-        final_name = _unique_agent_name(db, agent_name)
+    final_name = agent_name[:120] if name else _unique_agent_name(db, agent_name)
     agent = Agent(
         name=final_name,
         description=(description if description is not None else template.description)[:2000],

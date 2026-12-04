@@ -31,6 +31,8 @@ from app.schemas.dto import (
     ToolApprovalRead,
 )
 from app.services.agents.agent_runtime import AgentRuntime
+from app.services.audit.service import AuditService
+from app.services.execution.runs import STATUS_WAITING_APPROVAL
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
     ApprovalRequired,
@@ -38,8 +40,6 @@ from app.services.governance.approvals import (
     pending_info,
     reject_approval,
 )
-from app.services.audit.service import AuditService
-from app.services.execution.runs import STATUS_WAITING_APPROVAL
 from app.services.tooling.tool_gateway import ToolGateway
 
 DEFAULT_PAGE_SIZE = 50

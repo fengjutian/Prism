@@ -45,7 +45,11 @@ from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
-    CREATE_TOOL_NAME, LOCAL_DIRECTORY_TOOLS, LOCAL_DIRECTORY_WRITE_TOOLS, create_local_file, modify_local_file,
+    CREATE_TOOL_NAME,
+    LOCAL_DIRECTORY_TOOLS,
+    LOCAL_DIRECTORY_WRITE_TOOLS,
+    create_local_file,
+    modify_local_file,
 )
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
@@ -327,7 +331,10 @@ class ToolGateway:
                 base_id = str(arguments.get("knowledge_base_id") or "")
                 query = str(arguments.get("query") or "")
 
-                base = self._db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id)) if base_id else None
+                base = (
+                    self._db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id))
+                    if base_id else None
+                )
                 if base is None:
                     result = {"count": 0, "hits": [], "hint": "知识库不存在或不属于当前租户"}
                 elif not agent_allowed(base, agent_id):

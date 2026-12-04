@@ -85,7 +85,7 @@ def test_artifact_content_is_searchable(client, db_session, tmp_path):
         db_session,
         tmp_path,
         "exports/summary.txt",
-        "本季度营收创历史新高，采购上限十万元。".encode("utf-8"),
+        "本季度营收创历史新高，采购上限十万元。".encode(),
     )
     assert "采购上限" not in artifact.path
     assert "采购上限" not in artifact.tool_name
@@ -101,7 +101,7 @@ def test_json_artifact_content_is_searchable(client, db_session, tmp_path):
         db_session,
         tmp_path,
         "exports/result.json",
-        '{"model": "gpt-4o", "note": "采购上限"}'.encode("utf-8"),
+        '{"model": "gpt-4o", "note": "采购上限"}'.encode(),
     )
     hits = client.get("/api/v1/search", params={"q": "采购上限"}).json()
     assert [hit["id"] for hit in _artifact_hits(hits)] == [artifact.id]
@@ -110,7 +110,7 @@ def test_json_artifact_content_is_searchable(client, db_session, tmp_path):
 def test_artifact_content_hit_carries_the_artifact_id(client, db_session, tmp_path):
     """命中要指向**产物**本身（前端据此跳到产物页），不是某个内部文档 id。"""
     artifact = _persist(
-        db_session, tmp_path, "exports/summary.txt", "内部代号蓝鲸".encode("utf-8")
+        db_session, tmp_path, "exports/summary.txt", "内部代号蓝鲸".encode()
     )
     hits = client.get("/api/v1/search", params={"q": "蓝鲸"}).json()
     hit = _artifact_hits(hits)[0]
@@ -126,13 +126,13 @@ def test_artifact_content_hit_carries_the_artifact_id(client, db_session, tmp_pa
 
 def test_artifact_content_search_is_tenant_scoped(client, db_session, tmp_path, tenant_key):
     """搜不到别人的产物：正文也一样搜不到。"""
-    _persist(db_session, tmp_path, "exports/default.txt", "内部代号蓝鲸".encode("utf-8"))
+    _persist(db_session, tmp_path, "exports/default.txt", "内部代号蓝鲸".encode())
 
     token = set_tenant("other-tenant")
     try:
         with SessionLocal() as db:
             other = _persist(
-                db, tmp_path, "exports/other.txt", "内部代号白鲨".encode("utf-8")
+                db, tmp_path, "exports/other.txt", "内部代号白鲨".encode()
             )
             other_id = other.id
     finally:
@@ -185,7 +185,7 @@ def test_switch_off_keeps_existing_search_behaviour(
 ):
     """关掉开关后，搜索结果与加索引之前逐字节一致。"""
     artifact = _persist(
-        db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode("utf-8")
+        db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode()
     )
     metadata_query = {"q": "summary"}
     content_query = {"q": "采购上限"}
@@ -211,13 +211,13 @@ def test_switch_off_keeps_existing_search_behaviour(
 
 def test_switch_off_stops_building_index(client, db_session, tmp_path, monkeypatch):
     """关掉开关后新产物不再建索引（系统库文档数不变）。"""
-    _persist(db_session, tmp_path, "exports/first.txt", "采购上限十万元".encode("utf-8"))
+    _persist(db_session, tmp_path, "exports/first.txt", "采购上限十万元".encode())
     before = len(db_session.scalars(select(KnowledgeDocument)).all())
 
     monkeypatch.setattr(artifact_index, "INDEX_ENABLED", False)
     # 真正的开关是 `ARTIFACT_INDEX_ENABLED`（运维可改）；模块常量只是兜底默认值。
     monkeypatch.setattr(settings, "artifact_index_enabled", False)
-    _persist(db_session, tmp_path, "exports/second.txt", "采购上限十万元".encode("utf-8"))
+    _persist(db_session, tmp_path, "exports/second.txt", "采购上限十万元".encode())
 
     assert len(db_session.scalars(select(KnowledgeDocument)).all()) == before
 
@@ -230,13 +230,13 @@ def test_switch_off_stops_building_index(client, db_session, tmp_path, monkeypat
 def test_substring_and_fts_recall_differently(db_session, tmp_path):
     """两条召回刻意并存：各自的强项不一样，测试把它们钉住。"""
     cjk = _persist(
-        db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode("utf-8")
+        db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode()
     )
     spread = _persist(
         db_session,
         tmp_path,
         "exports/spread.txt",
-        "quarterly revenue for the asia region".encode("utf-8"),
+        b"quarterly revenue for the asia region",
     )
 
     # 中文：子串能命中；FTS5 的分词器把整段中文当成一个 token，命中不了
@@ -255,13 +255,13 @@ def test_substring_and_fts_recall_differently(db_session, tmp_path):
 def test_merged_search_uses_both_recall_paths(client, db_session, tmp_path):
     """合并后的检索 = 子串 ∪ FTS5：两种查询都能搜到。"""
     cjk = _persist(
-        db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode("utf-8")
+        db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode()
     )
     spread = _persist(
         db_session,
         tmp_path,
         "exports/spread.txt",
-        "quarterly revenue for the asia region".encode("utf-8"),
+        b"quarterly revenue for the asia region",
     )
 
     hits = client.get("/api/v1/search", params={"q": "采购上限"}).json()
@@ -279,7 +279,7 @@ def test_merged_search_uses_both_recall_paths(client, db_session, tmp_path):
 def test_system_knowledge_base_holds_artifact_content(db_session, tmp_path):
     """产物正文以知识库文档的身份入库存（切块、向量都复用现成机制）。"""
     artifact = _persist(
-        db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode("utf-8")
+        db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode()
     )
     bases = db_session.scalars(
         select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))
@@ -298,7 +298,7 @@ def test_system_knowledge_base_holds_artifact_content(db_session, tmp_path):
 
 def test_system_knowledge_base_is_hidden_from_the_base_list(db_session, tmp_path):
     """系统库装的是产物，不是用户上传的文档：不出现在用户的知识库列表里。"""
-    _persist(db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode("utf-8"))
+    _persist(db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode())
     items, total = list_visible_bases(db_session)
     assert total == 0
     assert items == []
@@ -306,11 +306,11 @@ def test_system_knowledge_base_is_hidden_from_the_base_list(db_session, tmp_path
 
 def test_each_tenant_gets_its_own_system_base(db_session, tmp_path):
     """系统库是每租户一个，不是全局共用。"""
-    _persist(db_session, tmp_path, "exports/default.txt", "采购上限十万元".encode("utf-8"))
+    _persist(db_session, tmp_path, "exports/default.txt", "采购上限十万元".encode())
     token = set_tenant("other-tenant")
     try:
         with SessionLocal() as db:
-            _persist(db, tmp_path, "exports/other.txt", "采购上限十万元".encode("utf-8"))
+            _persist(db, tmp_path, "exports/other.txt", "采购上限十万元".encode())
             other_bases = db.scalars(
                 select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))
             ).all()

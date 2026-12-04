@@ -12,9 +12,9 @@ from app.core.errors import AppError
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
+from app.services.governance.policy import PolicyEngine
 from app.services.skills_catalog import skill_source
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
-from app.services.governance.policy import PolicyEngine
 from app.services.tooling import skill_tools
 
 SKILL_MD = """---

@@ -19,14 +19,14 @@ from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, KnowledgeBase
 from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page
-from app.services.governance import abac
 from app.services.agents import agent_versions
+from app.services.agents.default_agent import ensure_default_agent
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_settings import normalize_knowledge_base_ids
-from app.services.agents.default_agent import ensure_default_agent
+from app.services.governance import abac
+from app.services.governance.secrets import assert_secrets_exist
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import validate_persona_code
-from app.services.governance.secrets import assert_secrets_exist
 from app.services.skills_catalog.skills import assert_skills_exist
 from app.services.tooling.local_directory import local_directory_grant_key
 from app.services.tooling.tool_catalog import assert_tools_exist
@@ -168,7 +168,9 @@ def update_agent(
         and payload.default_knowledge_base_ids != (item.default_knowledge_base_ids or [])
     )
     if knowledge_changed:
-        payload.default_knowledge_base_ids = _default_knowledge_ids(db, principal, payload.default_knowledge_base_ids or [])
+        payload.default_knowledge_base_ids = _default_knowledge_ids(
+            db, principal, payload.default_knowledge_base_ids or []
+        )
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
     if item.local_directory_access in {"read", "edit"}:

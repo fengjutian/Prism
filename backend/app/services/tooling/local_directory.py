@@ -55,8 +55,16 @@ def ensure_local_directory_tool(db: Session) -> None:
         return
     for name, description, read_only in (
         (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
-        (WRITE_TOOL_NAME, "Replace the contents of an existing UTF-8 text file in the authorized local directory.", False),
-        (CREATE_TOOL_NAME, "Create a new UTF-8 text file in an existing folder inside the authorized local directory.", False),
+        (
+            WRITE_TOOL_NAME,
+            "Replace the contents of an existing UTF-8 text file in the authorized local directory.",
+            False,
+        ),
+        (
+            CREATE_TOOL_NAME,
+            "Create a new UTF-8 text file in an existing folder inside the authorized local directory.",
+            False,
+        ),
     ):
         if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
             continue

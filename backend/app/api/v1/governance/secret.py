@@ -17,8 +17,8 @@ from app.core.security import READ, WRITE_SECRETS, Principal
 from app.db.session import get_db
 from app.models.entities import Secret
 from app.schemas.dto import ErrorEnvelope, SecretCreate, SecretRead
-from app.services.governance import secrets as secret_service
 from app.services.audit.service import AuditService
+from app.services.governance import secrets as secret_service
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

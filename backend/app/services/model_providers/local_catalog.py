@@ -147,7 +147,11 @@ def validate_endpoint(value: str) -> str:
                 or not (parts.scheme == "https" or (parts.scheme == "http" and loopback))):
             raise ValueError
     except ValueError:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "API 地址必须使用 HTTPS，本机回环地址可使用 HTTP", status_code=422) from None
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "API 地址必须使用 HTTPS，本机回环地址可使用 HTTP",
+            status_code=422,
+        ) from None
     return url
 
 

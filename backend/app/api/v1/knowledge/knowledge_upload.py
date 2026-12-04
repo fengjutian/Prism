@@ -43,8 +43,8 @@ from app.services.knowledge_base.index_jobs import (
     safe_display_filename,
     stage_source,
 )
-from app.services.knowledge_base.parsing import ensure_supported_filename
 from app.services.knowledge_base.knowledge import lock_knowledge_base
+from app.services.knowledge_base.parsing import ensure_supported_filename
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -203,7 +203,9 @@ async def sync_folder_file(
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     relative_path = validate_folder_path(relative_path)
     parent_folder = validate_folder_path(parent_folder)
-    folder_path = validate_folder_path("/".join(part for part in (parent_folder, relative_path.rpartition("/")[0]) if part))
+    folder_path = validate_folder_path(
+        "/".join(part for part in (parent_folder, relative_path.rpartition("/")[0]) if part)
+    )
     filename, data = await _validated_upload(file)
     digest = sha256(data).hexdigest()
     lock_knowledge_base(db, base_id)
@@ -221,7 +223,11 @@ async def sync_folder_file(
         db.add(document)
         db.flush()
     else:
-        if document.sync_digest == digest and document.index_status != JOB_FAILED and document.update_status != JOB_FAILED:
+        if (
+            document.sync_digest == digest
+            and document.index_status != JOB_FAILED
+            and document.update_status != JOB_FAILED
+        ):
             return KnowledgeFolderSyncResult(document_id=document.id, status="unchanged")
         previous = latest_job_for_document(db, document.id)
         if previous is not None and previous.status in {JOB_PENDING, JOB_RUNNING}:

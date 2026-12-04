@@ -47,7 +47,6 @@ from app.harness import (
 )
 from app.models.entities import Message
 from app.schemas.dto import MessageRead
-from app.services.governance import guardrails
 from app.services.agents import semantic_cache
 from app.services.agents.agent_runtime import (
     AgentRuntime,
@@ -56,8 +55,9 @@ from app.services.agents.agent_runtime import (
     budget_exhausted_message,
     max_iterations_message,
 )
-from app.services.governance.approvals import ApprovalRequired
 from app.services.conversations.context import context_breakdown
+from app.services.governance import guardrails
+from app.services.governance.approvals import ApprovalRequired
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
     ModelReply,

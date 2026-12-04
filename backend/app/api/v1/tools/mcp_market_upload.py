@@ -24,8 +24,8 @@ from app.api.deps import get_db, get_principal, principal_actor, require_platfor
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
 from app.schemas.dto import ErrorEnvelope, McpMarketEntryRead
-from app.services.integrations import mcp_market
 from app.services.audit.service import AuditService
+from app.services.integrations import mcp_market
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

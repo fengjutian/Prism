@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.errors import AppError, ErrorCode
-from app.services.knowledge_base.embeddings import EmbeddingProvider, normalize
+from app.services.knowledge_base.embeddings import normalize
 
 logger = logging.getLogger(__name__)
 

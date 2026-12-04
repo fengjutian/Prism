@@ -96,7 +96,9 @@ def create_relative_file(parent: Path, name: str) -> int:
         create.restype = wintypes.LONG
         encoded_length = len(name.encode("utf-16-le"))
         leaf = UnicodeString(encoded_length, encoded_length + 2, name)
-        attrs = ObjectAttributes(ctypes.sizeof(ObjectAttributes), directory, ctypes.pointer(leaf), 0x1040, None, None)
+        attrs = ObjectAttributes(
+            ctypes.sizeof(ObjectAttributes), directory, ctypes.pointer(leaf), 0x1040, None, None,
+        )
         result = wintypes.HANDLE()
         status_block = IoStatusBlock()
         # GENERIC_WRITE | SYNCHRONIZE, FILE_ATTRIBUTE_NORMAL, FILE_CREATE,

@@ -102,7 +102,11 @@ def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch
 
     monkeypatch.setattr(settings, "executor_enabled", False)
     restricted = source != "off"
-    monkeypatch.setattr(settings, "local_directory_restricted_agents", [agent["id"]] if source == "deployment" else [])
+    monkeypatch.setattr(
+        settings,
+        "local_directory_restricted_agents",
+        [agent["id"]] if source == "deployment" else [],
+    )
     if source == "agent":
         response = client.patch(f"/api/v1/agents/{agent['id']}", json={"directory_guard_enabled": True})
         assert response.status_code == 200

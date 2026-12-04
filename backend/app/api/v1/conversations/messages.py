@@ -29,13 +29,13 @@ from app.schemas.dto import (
     MessageCreate,
     SendMessageResponse,
 )
-from app.services.governance import abac
 from app.services.agents.agent_runtime import AgentRuntime
-from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.conversations.chat_attachments import prepare_message_content
-from app.services.model_providers.model_connection import require_vision_model
-from app.services.governance.rate_limit import enforce_run_quota
 from app.services.execution.run_stream import get_run_hub
+from app.services.governance import abac
+from app.services.governance.approvals import ApprovalRequired, pending_info
+from app.services.governance.rate_limit import enforce_run_quota
+from app.services.model_providers.model_connection import require_vision_model
 
 logger = logging.getLogger(__name__)
 

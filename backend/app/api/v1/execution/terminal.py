@@ -32,8 +32,8 @@ from app.schemas.terminal_dto import (
     TerminalSessionList,
     TerminalSessionRead,
 )
-from app.services.execution import terminal, terminal_sessions
 from app.services.audit.service import AuditService
+from app.services.execution import terminal, terminal_sessions
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

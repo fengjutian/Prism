@@ -25,8 +25,8 @@ from app.db.session import get_db
 from app.models.entities import User
 from app.schemas.dto import ErrorEnvelope
 from app.services.agents import avatars
-from app.services.identity import profile
 from app.services.audit.service import AuditService
+from app.services.identity import profile
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

@@ -9,11 +9,10 @@ import time
 import pytest
 from fastapi import WebSocketDisconnect
 
-from app.core.config import settings
-
 # main.py 的 `include_router(ws_router)` 由主线接入；这里先兜底挂上，
 # 否则本文件的用例全部 404。已挂上时不重复注册。
 from app.api.v1.integrations.ws import router as ws_router
+from app.core.config import settings
 from app.main import app
 
 if not any(getattr(route, "path", "").startswith("/api/v1/ws/") for route in app.routes):
@@ -69,9 +68,11 @@ def drain(ws, *, stop_on=("completed", "error")) -> list[dict]:
 def test_disabled_gateway_rejects_handshake(client, conversation, make_key):
     """开关关闭时直接关连接，不抛异常。"""
     token = make_key("admin")
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(stream_url(token, conversation["id"])) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(stream_url(token, conversation["id"])),
+    ):
+        pass
     assert exc.value.code == 1008
 
 
@@ -86,34 +87,42 @@ def test_conversation_rule_denies_stream_and_run_replay(client, conversation, ws
     assert rule.status_code == 201, rule.text
     token = make_key("developer")
     for url in (stream_url(token, conversation_id), events_url(token, reply.json()["run_id"])):
-        with pytest.raises(WebSocketDisconnect) as exc:
-            with client.websocket_connect(url):
-                pytest.fail("Unauthorized WebSocket connection was accepted")
+        with (
+            pytest.raises(WebSocketDisconnect) as exc,
+            client.websocket_connect(url),
+        ):
+            pytest.fail("Unauthorized WebSocket connection was accepted")
         assert exc.value.code == 4403
 
 
 def test_handshake_without_token_is_rejected(client, conversation, ws_enabled):
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(stream_url(None, conversation["id"])) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(stream_url(None, conversation["id"])),
+    ):
+        pass
     assert exc.value.code == 1008
 
 
 def test_handshake_with_invalid_token_is_rejected(client, conversation, ws_enabled):
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(stream_url("oak_not_a_real_key", conversation["id"])) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(stream_url("oak_not_a_real_key", conversation["id"])),
+    ):
+        pass
     assert exc.value.code == 1008
 
 
 def test_handshake_rejects_foreign_origin(client, conversation, make_key, ws_enabled):
     """任意站点不能对本机 WS 发起连接。"""
     token = make_key("admin")
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(
             stream_url(token, conversation["id"]), headers={"origin": "http://evil.example.com"}
-        ) as ws:
-            pass
+        ),
+    ):
+        pass
     assert exc.value.code == 1008
 
 
@@ -129,18 +138,22 @@ def test_handshake_accepts_allowed_origin(client, conversation, make_key, ws_ena
 def test_viewer_role_is_rejected(client, conversation, make_key, ws_enabled):
     """viewer 没有 write:agents，连主通道都进不去。"""
     token = make_key("viewer")
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(stream_url(token, conversation["id"])) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(stream_url(token, conversation["id"])),
+    ):
+        pass
     assert exc.value.code == 4403
 
 
 def test_cross_tenant_conversation_is_not_found(client, conversation, tenant_key, ws_enabled):
     """跨租户会话按「不存在」处理，不泄露存在性。"""
     token = tenant_key("other-tenant", "admin")
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(stream_url(token, conversation["id"])) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(stream_url(token, conversation["id"])),
+    ):
+        pass
     assert exc.value.code == 4404
 
 
@@ -266,14 +279,18 @@ def test_run_events_endpoint_honours_after_cursor(client, conversation, make_key
 
 def test_run_events_endpoint_rejects_unknown_run(client, make_key, ws_enabled):
     token = make_key("admin")
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(events_url(token, "run_missing")) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(events_url(token, "run_missing")),
+    ):
+        pass
     assert exc.value.code == 4404
 
 
 def test_run_events_endpoint_requires_authentication(client, make_key, ws_enabled):
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect(events_url(None, "run_missing")) as ws:
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        client.websocket_connect(events_url(None, "run_missing")),
+    ):
+        pass
     assert exc.value.code == 1008

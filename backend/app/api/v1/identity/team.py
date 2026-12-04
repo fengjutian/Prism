@@ -29,13 +29,13 @@ from app.schemas.dto import (
     TeamRun,
     TeamUpdate,
 )
-from app.services.identity import teams
 from app.services.agents.agent_runtime import AgentRuntime
-from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.audit.service import AuditService
 from app.services.conversations.chat_attachments import prepare_message_content
-from app.services.model_providers.model_connection import require_vision_model
+from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
+from app.services.identity import teams
+from app.services.model_providers.model_connection import require_vision_model
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

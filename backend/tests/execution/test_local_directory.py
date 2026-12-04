@@ -31,7 +31,10 @@ def test_reads_text_from_selected_directory(folder):
     assert read_local_file({"path": "docs/note.md"})["text"] == "你好"
 
 
-@pytest.mark.parametrize("path", ["../outside.txt", r"..\outside.txt", "/outside.txt", "C:/outside.txt", "file.txt:stream", "NUL.txt"])
+@pytest.mark.parametrize(
+    "path",
+    ["../outside.txt", r"..\outside.txt", "/outside.txt", "C:/outside.txt", "file.txt:stream", "NUL.txt"],
+)
 def test_rejects_paths_outside_directory(folder, path):
     (folder.parent / "outside.txt").write_text("secret", encoding="utf-8")
     with pytest.raises(AppError):

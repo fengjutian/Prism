@@ -30,10 +30,10 @@ from app.schemas.dto import (
     ErrorEnvelope,
     Page,
 )
-from app.services.operations.admin import STATUS_DISABLED, AdminService, TenantSummary
-from app.services.identity.api_keys import ApiKeyService
 from app.services.audit.service import AuditService
+from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.users import UserService
+from app.services.operations.admin import STATUS_DISABLED, AdminService, TenantSummary
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

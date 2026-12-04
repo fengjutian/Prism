@@ -27,7 +27,10 @@ async def discover_models(transport: httpx.AsyncBaseTransport | None = None) -> 
     return await discover_connection(openai_connection(), transport)
 
 
-async def discover_connection(connection: ModelConnection, transport: httpx.AsyncBaseTransport | None = None) -> list[str]:
+async def discover_connection(
+    connection: ModelConnection,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> list[str]:
     try:
         async with httpx.AsyncClient(timeout=connection.timeout, transport=transport) as client:
             response = await client.get(connection.url("models"), headers=connection.headers)

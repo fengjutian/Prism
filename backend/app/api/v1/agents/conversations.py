@@ -19,13 +19,13 @@ from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation
 from app.schemas.dto import ConversationCreate, ConversationRead, Page
-from app.services.governance import abac
 from app.services.conversations.conversation_modes import normalize_mode
 from app.services.conversations.conversation_settings import (
     normalize_conversation_model,
     normalize_knowledge_base_ids,
     normalize_knowledge_filters,
 )
+from app.services.governance import abac
 
 router = APIRouter()
 

@@ -56,6 +56,8 @@ from app.models.entities import Agent, Conversation, Run
 from app.schemas.dto import MessageCreate
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.execution.run_stream import new_run_id, replay_run_events, start_run_stream
+from app.services.governance import abac
+from app.services.governance.rate_limit import enforce_run_quota
 from app.services.identity.ws_auth import (
     WS_CLOSE_NOT_FOUND,
     WS_CLOSE_POLICY,
@@ -65,8 +67,6 @@ from app.services.identity.ws_auth import (
     require_ws_permission,
 )
 from app.services.model_providers.model_connection import require_vision_model
-from app.services.governance.rate_limit import enforce_run_quota
-from app.services.governance import abac
 
 logger = logging.getLogger(__name__)
 

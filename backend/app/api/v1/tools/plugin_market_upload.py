@@ -22,8 +22,8 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.db.session import get_db
 from app.schemas.dto import ErrorEnvelope, MarketPluginRead
-from app.services.integrations import plugin_market
 from app.services.audit.service import AuditService
+from app.services.integrations import plugin_market
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
