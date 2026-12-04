@@ -5,6 +5,10 @@
 本节描述待实施的控制与验收标准。现有的 RBAC、ORM 租户过滤、ABAC、工具策略、
 凭据加密和审计锚定是改造基础。上线前应按实际部署验证策略覆盖和恢复能力。
 
+> 数据分级、外发矩阵、内容检查扩展、导出管控与留存删除的完整需求与验收口径，见
+> [features/governance/information-confidentiality.md](features/governance/information-confidentiality.md)
+> （需求草案，未实施）。本节保持为"基线 + 差距"，不重复需求细节。
+
 | 数据 | 主要流向 | 需要控制的边界 |
 | --- | --- | --- |
 | 会话、运行事件与工具结果 | API、运行记录、模型上下文 | 租户与资源权限、外发、留存 |
