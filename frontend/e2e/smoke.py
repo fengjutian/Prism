@@ -18,6 +18,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("E2E_FRONTEND_URL", "http://localhost:5173")
+API_BASE = os.environ.get("E2E_BACKEND_URL", "http://127.0.0.1:8000")
 USERNAME = os.environ.get("E2E_USERNAME", "admin")
 PASSWORD = os.environ.get("E2E_PASSWORD", "e2e-password-123")
 
@@ -59,6 +60,12 @@ def main() -> int:
         # 断言用的是中文文案，而 CI 浏览器的 Accept-Language 是 en-US：服务端 i18n
         # 会据此回英文，所有中文选择器都会落空。语境固定成 zh-CN，与用例口径一致。
         page = browser.new_page(locale="zh-CN", viewport={"width": 1280, "height": 900})
+        # 浏览器构建默认走同源 `/api`（交给 Vite/nginx 反代）。冒烟里前端是
+        # `python -m http.server` 起的，没有代理，所以进页面前把服务端地址写进
+        # localStorage——应用每次请求都读它，不必为了测试重新构建。
+        page.add_init_script(
+            f'localStorage.setItem("agent-platform.api-base", "{API_BASE}/api/v1");'
+        )
         page.goto(BASE, wait_until="networkidle")
 
         # ---- 1. 登录 ----
