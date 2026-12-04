@@ -301,6 +301,23 @@
 | V1.0 | Agent Studio（单 Agent 工作台：配置 / 真实预览 / 发布） | ✅ 已实现，见 [agent-studio.md](../agents/agent-studio.md) |
 | 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
 
+### 补充盘点：Octop 1fad0751
+
+状态：缺口候选，待立项。下表以仓库内 Octop 副本为参照，优先级为建议，不计入 §15 的原基线统计。
+
+| 优先级 | 缺口 | 本仓基础与首版验收 | Octop 参考（`api/routers/`） |
+|---|---|---|---|
+| P0 | 按轮次回退文件 | 基于现有执行与 Git 能力，先覆盖平台可追踪的工作区写入。按轮展示变更和 diff，预览后恢复。若文件在该轮后被修改，拒绝整次回退并指出冲突文件。 | `file_checkpoints.py` |
+| P0 | Agent 作为 MCP 服务 | 在现有 MCP 客户端能力之外，允许外部客户端发现和调用显式开放的 Agent。复用运行、配额和审计，验证跨租户不可发现或调用。 | `agent_mcp.py` |
+| P0 | 手工记忆优先与冲突治理 | 扩展现有长期记忆。用户编辑的资料在新会话生效，冲突的自动记忆进入待审并暂停自动召回，原记录可查看。 | `agent_files.py`、`memory_defaults.py` |
+| P1 | 文案辅助 | 复用模型网关，先支持聊天草稿润色和标题建议。结果作为预览，用户确认后才写入。 | `text_assist.py` |
+| P1 | 用户组与资源共享 | 复用现有租户权限模型，先支持按组授权使用 Agent。验证移出组后相应授权失效。 | `user_groups.py` |
+| P2 | 设备凭据 | 有桌面端或 CLI 登录需求时引入。登录后登记设备，凭设备凭据换短期令牌，吊销后无法再次换取。 | `auth_device.py` |
+| P2 | 记忆空间共享 | 先定义记忆可见范围与同步冲突规则，再试点同一用户的两个客户端。验证客户端令牌可独立轮换和吊销。 | `memory_sharing.py`、`codex_memory_review.py` |
+| P2 | 单 Agent 记忆维护 | 从现有备份恢复扩展到按 Agent 查看存储、备份和恢复。验证恢复范围及其他 Agent 的数据隔离。 | `memory_storage.py` |
+
+按产品需求评估的候选还包括本地账号 MFA、托管 ACP Agent、独立决策模型路由，以及 §12 已列的语音、媒体生成、浏览器和远程桌面。
+
 **下一步候选**（按依赖成本排序）：
 
 1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](../operations/storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
