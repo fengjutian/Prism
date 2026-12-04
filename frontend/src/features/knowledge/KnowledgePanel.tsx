@@ -451,11 +451,13 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             {focusedHere.sourceUnavailable&&<p role="status">{t("引用片段已不可用，可能已被重新索引。")}</p>}
             {focusedHere.source?.items.map(item=><div key={item.seq}>
               <Typography.Text strong>{t("片段 {0}",item.seq)}
+                {item.page_number&&` · ${t("第 {0} 页",item.page_number)}`}
                 {item.seq===focusedHere.source?.seq&&t("· 引用")}</Typography.Text>
               <pre className="payload">{item.text}</pre>
             </div>)}
             <KnowledgeOriginal key={focusedHere.document.id} baseId={selected.id}
-              id={focusedHere.document.id} name={focusedHere.document.name}/>
+              id={focusedHere.document.id} name={focusedHere.document.name}
+              pageNumber={focusedHere.source?.items.find(item=>item.seq===focusedHere.source?.seq)?.page_number}/>
           </section>}
           <section className="knowledge-drawer-section">
             <div className="knowledge-drawer-toolbar">
@@ -538,11 +540,14 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 <pre className="payload">{hit.text}</pre>
                 {passage?.hit===hit&&<div aria-label={t("文档上下文")}>
                   {passage.items.map(item=><div key={item.seq}>
-                    <Typography.Text strong>{t("片段 {0}",item.seq)} {item.seq===hit.seq&&t("· 命中")}</Typography.Text>
+                    <Typography.Text strong>{t("片段 {0}",item.seq)}
+                      {item.page_number&&` · ${t("第 {0} 页",item.page_number)}`}
+                      {item.seq===hit.seq&&t(" · 命中")}</Typography.Text>
                     <pre className="payload">{item.text}</pre>
                   </div>)}
                   <Button size="small" onClick={()=>setPassage(null)}>{t("收起上下文")}</Button>
-                  <KnowledgeOriginal baseId={selected.id} id={hit.document_id} name={hit.document}/>
+                  <KnowledgeOriginal baseId={selected.id} id={hit.document_id} name={hit.document}
+                    pageNumber={passage.items.find(item=>item.seq===hit.seq)?.page_number}/>
                 </div>}
               </div>
             </List.Item>}/>}

@@ -381,6 +381,7 @@ export interface KnowledgeSearchHit {
 
 export interface KnowledgePassage {
  seq:number; text:string;
+ page_number?:number|null;
 }
 
 export interface KnowledgeSearchResponse {

@@ -110,6 +110,8 @@ export const english = new Map<string,string>([
   ["原件加载失败","Could not load the original"],
   ["原件不可用，可重新上传文件。","The original is unavailable. You can upload the file again."],
   ["打开 PDF","Open PDF"],
+  ["打开 PDF 第 {0} 页","Open PDF at page {0}"],
+  ["第 {0} 页","Page {0}"],
   ["下载原件","Download original"],
   ["重建整库向量","Rebuild knowledge base embeddings"],
   ["搜索命中","Search match"],

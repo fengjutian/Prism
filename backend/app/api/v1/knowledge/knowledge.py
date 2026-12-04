@@ -353,6 +353,7 @@ def download_original(
 @router.get(
     "/knowledge-bases/{base_id}/documents/{document_id}/passages/{seq}",
     response_model=list[KnowledgePassage],
+    response_model_exclude_none=True,
     responses=_ERRORS,
 )
 def get_passage_context(

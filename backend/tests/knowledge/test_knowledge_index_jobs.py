@@ -407,6 +407,24 @@ def test_retained_original_tracks_successful_document_version(client, monkeypatc
     assert client.get(original_url).status_code == 404
 
 
+def test_pdf_passages_preserve_page_numbers_after_ocr(client, monkeypatch):
+    from app.services.knowledge_base import index_worker, parsing
+
+    def extract(_data):
+        raise parsing.NeedsOcrError("missing text", pages=[1, 2], page_texts={0: "Cover text"})
+
+    monkeypatch.setattr(index_worker, "extract_pdf_pages", extract)
+    monkeypatch.setattr(index_worker, "get_ocr_provider", lambda: FakeOcr())
+    base = _create_base(client)
+    document = _upload(client, base["id"], "mixed.pdf", b"%PDF-1.4 example").json()
+    _drain()
+    url = f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/passages/1"
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    assert [row["page_number"] for row in response.json()] == [1, 2, 3]
+    assert response.json()[0]["text"] == "Cover text"
+
+
 def test_pdf_original_preview_preserves_attachment_and_mime_type(client, monkeypatch):
     from app.services.knowledge_base import index_worker
 

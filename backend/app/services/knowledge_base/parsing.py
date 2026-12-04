@@ -104,7 +104,7 @@ def _strip_html(text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def _extract_pdf(data: bytes) -> str:
+def extract_pdf_pages(data: bytes) -> dict[int, str]:
     try:
         from pypdf import PdfReader
     except ImportError as exc:  # pragma: no cover - 依赖缺失时给出可读错误
@@ -134,7 +134,7 @@ def _extract_pdf(data: bytes) -> str:
     page_texts = {index: text.strip() for index, text in enumerate(pages) if text.strip()}
     missing = [index for index in range(len(pages)) if index not in page_texts]
     if not missing:
-        return "\n\n".join(page_texts.values())
+        return page_texts
 
     if len(page_texts) == 0:
         message = "PDF 没有可提取的文本（可能是扫描件，需要 OCR）"
@@ -190,7 +190,7 @@ def extract_text(filename: str, data: bytes) -> str:
     elif suffix in _HTML_SUFFIXES:
         text = _strip_html(_decode(data, filename))
     elif suffix in _PDF_SUFFIXES:
-        text = _extract_pdf(data)
+        text = "\n\n".join(extract_pdf_pages(data).values())
     elif suffix in _OFFICE_SUFFIXES:
         try:
             text = extract_office(suffix, data)

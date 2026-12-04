@@ -174,6 +174,8 @@ worker 捕获它转去调 OCR 引擎。引擎没配时，报错**要说清楚怎
 | `KNOWLEDGE_RETAIN_ORIGINALS` | `false` | 保留成功索引的上传原件 |
 
 引用详情和检索测试的片段上下文提供「查看原件」。常见图片在对话框内预览，PDF 使用浏览器查看器打开，其余格式可下载。旧文档如已清理原件，需开启保留后重新上传。
+
+PDF 索引按原始页边界切块，文本页和 OCR 页都保留从 1 开始的物理页码。引用详情显示命中页，查看原件时使用浏览器 PDF 查看器的页码链接。已有 PDF 可用保留的原件重建单文档索引以补充页码。仅有提取文本的文档需要重新上传 PDF。
 | `KNOWLEDGE_OCR_PROVIDER` | `disabled` | `disabled` / `pytesseract` |
 | `KNOWLEDGE_OCR_LANGUAGES` | `chi_sim+eng` | tesseract 识别语言 |
 

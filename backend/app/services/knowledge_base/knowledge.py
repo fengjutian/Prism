@@ -99,6 +99,8 @@ def replace_document_chunks(
     db: Session,
     document: KnowledgeDocument,
     text: str,
+    *,
+    pages: list[tuple[int, str]] | None = None,
 ) -> int:
     """把文档的检索块换成按 `text` 切出来的新块，返回块数。
 
@@ -106,16 +108,19 @@ def replace_document_chunks(
     换了 OCR 引擎再来一次）走的就是这条路径——不先删就会留下两份块，
     检索时同一个句子被召回两次，知识库的 chunk_count 也会越滚越大。
     """
-    chunks = chunk_text(
-        text,
-        size=settings.knowledge_chunk_size,
-        overlap=settings.knowledge_chunk_overlap,
-    )
+    sections = pages if pages is not None else [(None, text)]
+    chunks = [
+        (page_index + 1 if page_index is not None else None, chunk)
+        for page_index, section in sections
+        for chunk in chunk_text(
+            section, size=settings.knowledge_chunk_size, overlap=settings.knowledge_chunk_overlap
+        )
+    ]
     if not chunks:
         raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
 
     provider = get_embedding_provider()
-    vectors = provider.embed(chunks)
+    vectors = provider.embed([chunk for _, chunk in chunks])
     _lock_base_index(db, document.knowledge_base_id)
     old_count = (
         db.scalar(
@@ -140,13 +145,14 @@ def replace_document_chunks(
             KnowledgeChunk.document_id == document.id
         ).delete(synchronize_session=False)
 
-    for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
+    for index, ((page_number, chunk), vector) in enumerate(zip(chunks, vectors, strict=True)):
         db.add(
             KnowledgeChunk(
                 knowledge_base_id=document.knowledge_base_id,
                 document_id=document.id,
                 seq=index,
                 text=chunk,
+                page_number=page_number,
                 embedding=vector,
             )
         )

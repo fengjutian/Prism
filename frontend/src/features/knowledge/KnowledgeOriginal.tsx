@@ -4,8 +4,8 @@ import {usePreferences} from "../../preferences/Preferences";
 import {Button, Dialog} from "../../shared/ui/controls";
 import {Button as KitButton} from "../../shared/ui/kit";
 
-export function KnowledgeOriginal({baseId,id,name}:{
-  baseId:string;id:string;name:string;
+export function KnowledgeOriginal({baseId,id,name,pageNumber}:{
+  baseId:string;id:string;name:string;pageNumber?:number|null;
 }) {
   const {t}=usePreferences();
   const [open,setOpen]=useState(false);
@@ -44,7 +44,10 @@ export function KnowledgeOriginal({baseId,id,name}:{
           <img src={file.url} alt={file.filename} className="knowledge-original-image"/>}
         <div className="knowledge-original-actions">
           {file.type==="application/pdf"&&
-            <a href={file.url} target="_blank" rel="noopener noreferrer">{t("打开 PDF")}</a>}
+            <a href={pageNumber?`${file.url}#page=${pageNumber}`:file.url}
+              target="_blank" rel="noopener noreferrer">
+              {pageNumber?t("打开 PDF 第 {0} 页",pageNumber):t("打开 PDF")}
+            </a>}
           <a href={file.url} download={file.filename}>{t("下载原件")}</a>
           <Button onClick={()=>setOpen(false)}>{t("关闭")}</Button>
         </div>

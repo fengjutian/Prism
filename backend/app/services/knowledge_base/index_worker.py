@@ -44,14 +44,16 @@ from app.services.knowledge_base.index_jobs import (
 )
 from app.services.knowledge_base.knowledge import replace_document_chunks
 from app.services.knowledge_base.ocr import OcrFailed, get_ocr_provider
-from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
+from app.services.knowledge_base.parsing import NeedsOcrError, extract_pdf_pages, extract_text
 
 logger = logging.getLogger(__name__)
 
 _MAX_ERROR_LENGTH = 500
 
 
-def _extract_job_text(source_path: str | None, filename: str, content: str) -> str:
+def _extract_job_text(
+    source_path: str | None, filename: str, content: str
+) -> str | dict[int, str]:
     """把原件变成纯文本。文本层抽不出来就交给 OCR。
 
     这个函数是**同步且阻塞**的（解析库、OCR 引擎都是同步 API），
@@ -67,7 +69,10 @@ def _extract_job_text(source_path: str | None, filename: str, content: str) -> s
         raise FileNotFoundError("暂存的原始文件已不存在，请重新上传该文档")
     data = path.read_bytes()
 
+    is_pdf = path.suffix.lower() == ".pdf"
     try:
+        if is_pdf:
+            return extract_pdf_pages(data)
         return extract_text(filename, data)
     except NeedsOcrError as exc:
         # 没有文本层——可能是扫描版 PDF，也可能就是一张图片。
@@ -79,6 +84,8 @@ def _extract_job_text(source_path: str | None, filename: str, content: str) -> s
         merged.update({index: text for index, text in rendered.items() if text.strip()})
         if not merged:
             raise OcrFailed("OCR 没有识别出任何文字") from exc
+        if is_pdf:
+            return merged
         return "\n\n".join(merged[index] for index in sorted(merged))
 
 
@@ -126,13 +133,19 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 # 解析与 OCR 都是阻塞调用——放到线程里跑，事件循环不能被占住。
                 # 超时是必要的护栏：OCR 卡在一张病态图片上时，
                 # 没有超时整个队列会永久停在这一页。
-                text = await asyncio.wait_for(
+                extracted = await asyncio.wait_for(
                     asyncio.to_thread(
                         _extract_job_text, source_path, filename, document.content
                     ),
                     timeout=settings.knowledge_index_extract_timeout_seconds,
                 )
-                chunk_count = replace_document_chunks(db, document, text)
+                if isinstance(extracted, dict):
+                    pages = sorted(extracted.items())
+                    text = "\n\n".join(page_text for _, page_text in pages)
+                    chunk_count = replace_document_chunks(db, document, text, pages=pages)
+                else:
+                    text = extracted
+                    chunk_count = replace_document_chunks(db, document, text)
                 document.content = text
                 document.index_status = DOC_READY
                 document.index_error = ""

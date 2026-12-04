@@ -972,6 +972,7 @@ class KnowledgePassage(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     seq: int
     text: str
+    page_number: int | None = None
 
 
 class MemoryCreate(BaseModel):
