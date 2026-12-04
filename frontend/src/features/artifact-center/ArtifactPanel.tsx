@@ -97,8 +97,8 @@ export function ArtifactPanel({onError,initialFocus}:{
       </Space>},
   ];
 
-  return <div className="workspace-page">
-    <Card size="small">
+  return <div className="workspace-page artifacts-page">
+    <Card size="small" className="artifacts-page-card">
       <div className="artifact-toolbar">
         <Input aria-label={t("工具名")} value={toolName} placeholder={t("工具名")} allowClear
             onChange={(event)=>{ setFocused(null); setToolName(event.target.value); }}/>

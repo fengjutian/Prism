@@ -176,7 +176,9 @@
 .artifact-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 .artifact-toolbar .ui-input-wrap{width:min(100%,240px)}
 .artifact-toolbar .artifact-total{margin-inline-start:auto;margin-inline-end:0}
-.workspace-page .artifact-empty{padding-block:20px;color:var(--accent)}
+.artifacts-page-card,.artifacts-page-card>.ui-card-body{display:flex;flex-direction:column}
+.artifacts-page-card>.ui-card-body{flex:1}
+.workspace-page .artifact-empty{flex:1;padding-block:20px;color:var(--accent)}
 .artifact-empty .ui-empty-image{height:36px}
 
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
@@ -192,6 +194,10 @@
 /* 页签面板是页面唯一主体时撑满剩余高度，内容少也不会露出整片页面底色。 */
 .workspace-page:has(> .workspace-tabs){align-content:stretch}
 .workspace-page > .workspace-tabs{min-height:0}
+.workspace-page.memory-page,.workspace-page.artifacts-page{
+ align-content:stretch;
+ grid-template-rows:minmax(min-content,1fr);
+}
 .workspace-page-split{
  display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start;
 }

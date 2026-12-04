@@ -347,7 +347,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
-    {canWrite&&<Dialog open={createOpen} title={t(editingBase?"编辑知识库":"新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
+    {canWrite&&<Dialog open={createOpen} wide title={t(editingBase?"编辑知识库":"新建知识库")} closeLabel={t("关闭")} closeDisabled={busy}
       onOpenChange={(open)=>{ if(!busy) setCreateOpen(open); }}>
       <form className="ui-dialog-form" onSubmit={(event)=>{ event.preventDefault(); void saveBase(); }}>
         <label>{t("知识库名称")}

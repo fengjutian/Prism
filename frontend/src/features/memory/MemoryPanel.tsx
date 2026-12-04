@@ -52,7 +52,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
     finally{setBusy(false);}
   }
 
-  return <div className="workspace-page">
+  return <div className="workspace-page memory-page">
     <section className="knowledge-list-panel" aria-label={t("长期记忆")}>
       <div className="memory-toolbar">
         <form className="memory-search-form" onSubmit={(event)=>{
