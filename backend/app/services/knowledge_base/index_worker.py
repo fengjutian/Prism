@@ -133,6 +133,17 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                     timeout=settings.knowledge_index_extract_timeout_seconds,
                 )
                 chunk_count = replace_document_chunks(db, document, text)
+                document.content = text
+                document.index_status = DOC_READY
+                document.index_error = ""
+                document.update_status = ""
+                document.update_error = ""
+                job.status = JOB_SUCCEEDED
+                job.error = ""
+                job.chunk_count = chunk_count
+                job.finished_at = now_utc()
+                job.source_path = ""
+                db.commit()
             except TimeoutError:
                 db.rollback()
                 limit = settings.knowledge_index_extract_timeout_seconds
@@ -157,15 +168,6 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 # **原件留着**：用户可能装了 OCR 引擎后重试同一份文件。
                 return {"status": "failed", "error": str(exc)[:_MAX_ERROR_LENGTH]}
 
-            document.content = text
-            document.index_status = DOC_READY
-            document.index_error = ""
-            job.status = JOB_SUCCEEDED
-            job.error = ""
-            job.chunk_count = chunk_count
-            job.finished_at = now_utc()
-            db.commit()
-
         # 成功了才删原件——失败时留着，好让重试能接着用。
         discard_source(source_path)
         return {"status": "succeeded", "chunks": chunk_count}
@@ -187,8 +189,12 @@ def _mark_failed(job_id: str, document_id: str, exc: Exception) -> None:
             job.finished_at = now_utc()
         document = db.get(KnowledgeDocument, document_id)
         if document is not None:
-            document.index_status = DOC_FAILED
-            document.index_error = message
+            if document.index_status == DOC_READY:
+                document.update_status = JOB_FAILED
+                document.update_error = message
+            else:
+                document.index_status = DOC_FAILED
+                document.index_error = message
         db.commit()
 
 

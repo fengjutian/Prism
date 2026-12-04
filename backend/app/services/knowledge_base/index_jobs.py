@@ -24,10 +24,11 @@ import logging
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.models.entities import IndexJob, KnowledgeDocument, now_utc
 
 logger = logging.getLogger(__name__)
@@ -230,11 +231,28 @@ def retry_job(db: Session, job: IndexJob) -> IndexJob:
     重新排队而不是原地重置 attempts——**重试次数要留着**：
     连着失败三次的任务和第一次就失败的任务，性质不同。
     """
-    job.status = JOB_PENDING
-    job.error = ""
-    job.finished_at = None
+    result = db.execute(update(IndexJob).where(
+        IndexJob.id == job.id, IndexJob.status == JOB_FAILED,
+    ).values(status=JOB_PENDING, error="", finished_at=None))
+    if result.rowcount != 1:
+        raise busy_document()
     db.flush()
     return job
+
+
+def busy_document() -> AppError:
+    return AppError(ErrorCode.CONFLICT, "此文档已有索引任务正在处理", status_code=409)
+
+
+def begin_document_update(db: Session, document: KnowledgeDocument) -> None:
+    """Reserve the update slot while leaving the published index available."""
+    result = db.execute(update(KnowledgeDocument).where(
+        KnowledgeDocument.id == document.id,
+        KnowledgeDocument.index_status == DOC_READY,
+        KnowledgeDocument.update_status != JOB_PENDING,
+    ).values(update_status=JOB_PENDING, update_error=""))
+    if result.rowcount != 1:
+        raise busy_document()
 
 
 def requeue_document(db: Session, document: KnowledgeDocument) -> IndexJob:
@@ -248,8 +266,15 @@ def requeue_document(db: Session, document: KnowledgeDocument) -> IndexJob:
       现有的文本重新切块。
     - 从来没有任务（纯文本导入）→ 同样排一个新任务，重新切块。
     """
+    if document.index_status == DOC_READY:
+        begin_document_update(db, document)
     job = latest_job_for_document(db, document.id)
+    if job is not None and job.status in {JOB_PENDING, JOB_RUNNING}:
+        raise busy_document()
     if job is not None and job.status == JOB_FAILED:
+        if document.index_status != DOC_READY:
+            document.index_status = DOC_PENDING
+            document.index_error = ""
         return retry_job(db, job)
 
     source_path = job.source_path if job is not None else ""

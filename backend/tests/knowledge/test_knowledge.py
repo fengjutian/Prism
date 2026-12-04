@@ -113,7 +113,7 @@ def test_knowledge_counts_and_passage_context(client, tenant_key):
     document = _add_doc(client, base["id"], content="预算管理审批流程与支出核对。")
     base_page = client.get("/api/v1/knowledge-bases").json()
     assert base_page["items"][0]["document_counts"] == {
-        "total": 1, "ready": 1, "pending": 0, "failed": 0,
+        "total": 1, "ready": 1, "pending": 0, "failed": 0, "updating": 0, "update_failed": 0,
     }
     assert client.get(path + "/documents?failed_only=true").json()["total"] == 0
     hit = client.post(path + "/search", json={"query": "预算管理"}).json()["hits"][0]

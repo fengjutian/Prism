@@ -887,6 +887,8 @@ class KnowledgeDocumentCounts(BaseModel):
     ready: int = 0
     pending: int = 0
     failed: int = 0
+    updating: int = 0
+    update_failed: int = 0
 
 
 class KnowledgeBaseRead(BaseModel):
@@ -919,6 +921,8 @@ class KnowledgeDocumentRead(BaseModel):
     # 「已入库」不等于「可检索」——文件上传走后台队列，解析完才能搜。
     index_status: str = "ready"
     index_error: str = ""
+    update_status: str = ""
+    update_error: str = ""
     created_at: UtcDatetime
 
 

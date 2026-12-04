@@ -86,14 +86,23 @@ def replace_document_chunks(
         )
         or 0
     )
+    provider = get_embedding_provider()
+    knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
+    if old_count and knowledge_base is not None and knowledge_base.embedding_model != provider.name:
+        other_chunk = db.scalar(select(KnowledgeChunk.id).where(
+            KnowledgeChunk.knowledge_base_id == document.knowledge_base_id,
+            KnowledgeChunk.document_id != document.id,
+        ).limit(1))
+        if other_chunk is not None:
+            _assert_same_embedding(db, document.knowledge_base_id, provider)
+    vectors = provider.embed(chunks)
+
     if old_count:
         db.query(KnowledgeChunk).filter(
             KnowledgeChunk.document_id == document.id
         ).delete(synchronize_session=False)
 
-    provider = get_embedding_provider()
-    vectors = provider.embed(chunks)
-    for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=False)):
+    for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
         db.add(
             KnowledgeChunk(
                 knowledge_base_id=document.knowledge_base_id,
@@ -104,7 +113,6 @@ def replace_document_chunks(
             )
         )
 
-    knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
     if knowledge_base is not None:
         knowledge_base.embedding_model = provider.name
         knowledge_base.chunk_count = max(

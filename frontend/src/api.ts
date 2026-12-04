@@ -214,6 +214,14 @@ async function fetchUserAvatar(sha:string):Promise<string|null>{
  return url;
 }
 
+async function uploadKnowledgeFile<T>(path:string,file:File):Promise<T>{
+ const body=new FormData();
+ body.append("file",file);
+ const res=await fetch(`${getApiBase()}${path}`,authedInit({method:"POST",body},tokenStore.get()));
+ if(!res.ok) throw new ApiError(await describeError(res),res.status);
+ return res.json() as Promise<T>;
+}
+
 export const api={
  /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
  passwordLogin:(data:{username:string;password:string})=>request<{
@@ -734,17 +742,10 @@ export const api={
  knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),
- uploadKnowledgeDocument:async (baseId:string,file:File)=>{
-  const key = tokenStore.get();
-  const body = new FormData();
-  body.append("file", file);
-  const res = await fetch(`${getApiBase()}/knowledge-bases/${baseId}/documents/upload`,authedInit({
-   method:"POST",
-   body,
-  },key));
-  if(!res.ok) throw new ApiError(await describeError(res), res.status);
-  return res.json() as Promise<KnowledgeDocument>;
- },
+ uploadKnowledgeDocument:(baseId:string,file:File)=>
+  uploadKnowledgeFile<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents/upload`,file),
+ replaceKnowledgeDocument:(baseId:string,id:string,file:File)=>
+  uploadKnowledgeFile<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/replace`,file),
 
  addKnowledgeDocument:(baseId:string,data:{name:string;content:string})=>
   request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`,{method:"POST",body:JSON.stringify(data)}),

@@ -348,7 +348,7 @@ export interface KnowledgeBase {
  id:string; name:string; description:string;
  allowed_agent_ids?:string[];
  embedding_model:string; chunk_count:number; created_at:string;
- document_counts?:{total:number;ready:number;pending:number;failed:number};
+ document_counts?:{total:number;ready:number;pending:number;failed:number;updating?:number;update_failed?:number};
 }
 
 /** 文档元信息；原文不随列表返回，避免一次拉回全部正文。 */
@@ -359,6 +359,8 @@ export interface KnowledgeDocument {
  index_status?:string;
  /** 索引失败的原因；成功时为空串。 */
  index_error?:string;
+ update_status?:string;
+ update_error?:string;
 }
 
 /** 索引任务：文件上传后排队的解析/OCR/切块任务。 */

@@ -18,6 +18,8 @@ import asyncio
 import pytest
 
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import KnowledgeChunk
 from app.services.knowledge_base import index_jobs
 from app.services.knowledge_base.index_worker import drain_index_jobs, index_worker_loop
 from app.services.knowledge_base.ocr import OcrProvider
@@ -320,6 +322,60 @@ def test_retry_keeps_attempt_count(client, monkeypatch):
     failed_jobs = [job for job in jobs["items"] if job["status"] == "failed"]
     assert failed_jobs
     assert max(job["attempts"] for job in failed_jobs) >= 2
+
+
+def test_replacement_keeps_published_chunks_until_success_and_retries_same_file(client, monkeypatch):
+    from app.services.knowledge_base import index_worker
+
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    document = client.post(root + "/documents", json={
+        "name": "Policy", "content": "Alphaold retention period is twelve months.",
+    }).json()
+    path = f"{root}/documents/{document['id']}"
+
+    def search(query):
+        return client.post(root + "/search", json={"query": query}).json()["hits"]
+
+    old = search("Alphaold")[0]
+    old_source = f"{path}/passages/{old['seq']}"
+    with SessionLocal() as old_chunk:
+        chunk_id = old_chunk.query(KnowledgeChunk.id).filter_by(document_id=document["id"]).scalar()
+    upload = {"files": {"file": ("updated.txt", b"Betanew warranty lasts three years.", "text/plain")}}
+    queued = client.post(path + "/replace", **upload)
+    assert queued.status_code == 202, queued.text
+    assert client.post(path + "/replace", **upload).status_code == 409
+    assert client.get(path).json()["update_status"] == "pending"
+    assert client.get(root).json()["document_counts"]["updating"] == 1
+    assert search("Alphaold")[0]["text"] == old["text"]
+    assert client.get(old_source, params={"chunk_id": chunk_id}).status_code == 200
+
+    original = index_worker.replace_document_chunks
+
+    def fail_after_write(*args, **kwargs):
+        original(*args, **kwargs)
+        raise RuntimeError("simulated late indexing failure")
+
+    monkeypatch.setattr(index_worker, "replace_document_chunks", fail_after_write)
+    _drain()
+    status = client.get(path).json()
+    assert status["index_status"] == "ready"
+    assert status["update_status"] == "failed"
+    assert client.get(root).json()["document_counts"]["update_failed"] == 1
+    assert client.get(root + "/documents?failed_only=true").json()["total"] == 1
+    assert search("Alphaold")[0]["text"] == old["text"]
+    assert client.get(old_source, params={"chunk_id": chunk_id}).status_code == 200
+
+    monkeypatch.setattr(index_worker, "replace_document_chunks", original)
+    retry = client.post(path + "/reindex")
+    assert retry.status_code == 202
+    assert retry.json()["id"] == queued.json()["id"]
+    _drain()
+    status = client.get(path).json()
+    assert status["index_status"] == "ready"
+    assert status["update_status"] == ""
+    assert "Betanew" in search("Betanew")[0]["text"]
+    assert client.get(old_source, params={"chunk_id": chunk_id}).status_code == 404
 
 
 def test_reindex_does_not_duplicate_chunks(client):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -49,15 +49,20 @@ def _base_reads(db: Session, bases: list[KnowledgeBase]) -> list[KnowledgeBaseRe
     if not counts:
         return []
     rows = db.execute(select(
-        KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status, func.count(),
-    ).where(KnowledgeDocument.knowledge_base_id.in_(counts)).group_by(
         KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status,
+        KnowledgeDocument.update_status, func.count(),
+    ).where(KnowledgeDocument.knowledge_base_id.in_(counts)).group_by(
+        KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status, KnowledgeDocument.update_status,
     ))
-    for base_id, state, total in rows:
+    for base_id, state, update_state, total in rows:
         item = counts[base_id]
         item.total += total
         if state in {"ready", "pending", "failed"}:
-            setattr(item, state, total)
+            setattr(item, state, getattr(item, state) + total)
+        if update_state == "pending":
+            item.updating += total
+        elif update_state == "failed":
+            item.update_failed += total
     return [
         KnowledgeBaseRead.model_validate(base).model_copy(update={"document_counts": counts[base.id]})
         for base in bases
@@ -258,7 +263,9 @@ def list_documents(
     )
     conditions = [KnowledgeDocument.knowledge_base_id == base_id]
     if failed_only:
-        conditions.append(KnowledgeDocument.index_status == "failed")
+        conditions.append(or_(
+            KnowledgeDocument.index_status == "failed", KnowledgeDocument.update_status == "failed",
+        ))
     total = (
         db.scalar(
             select(func.count())
@@ -340,6 +347,8 @@ def remove_document(
     document = get_or_404(db, KnowledgeDocument, document_id, "Document")
     if document.knowledge_base_id != base_id:
         get_or_404(db, KnowledgeDocument, "missing", "Document")
+    if document.update_status == "pending":
+        raise AppError(ErrorCode.CONFLICT, "文档正在更新，请在索引完成后删除", status_code=409)
     delete_document(db, document)
     AuditService(db).record(
         action="knowledge.document.delete",

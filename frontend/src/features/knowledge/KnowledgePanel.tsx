@@ -80,7 +80,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const allDocuments=focusedHere&&!currentDocuments.some(item=>item.id===focusedHere.document.id)
     ? [focusedHere.document,...currentDocuments]
     : currentDocuments;
-  const shownDocuments=failedOnly ? allDocuments.filter(item=>item.index_status==="failed") : allDocuments;
+  const shownDocuments=failedOnly
+    ? allDocuments.filter(item=>item.index_status==="failed"||item.update_status==="failed") : allDocuments;
 
   const reloadBases=useCallback(async()=>{
     try { setBases((await api.knowledgeBases()).items); }
@@ -246,6 +247,17 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
+  async function replaceDocument(document:KnowledgeDocument,file:File) {
+    if(!selectedId||busy) return;
+    setBusy(true);
+    try {
+      await api.replaceKnowledgeDocument(selectedId,document.id,file);
+      await reloadDocuments(selectedId);
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
   async function runSearch() {
     if(!selectedId||!query.trim()) return;
     setBusy(true);
@@ -275,8 +287,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   };
 
   // 有文档还在排队时轮询刷新——后台索引完成前，状态列得自己更新。
-  const hasPending=shownBases.some(item=>(item.document_counts?.pending??0)>0)
-    || allDocuments.some(item=>item.index_status==="pending");
+  const hasPending=shownBases.some(item=>(item.document_counts?.pending??0)>0||(item.document_counts?.updating??0)>0)
+    || allDocuments.some(item=>item.index_status==="pending"||item.update_status==="pending");
   useEffect(()=>{
     if(!hasPending) return;
     const timer=setInterval(()=>{
@@ -294,23 +306,34 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           <Typography.Text type="secondary">{t("搜索命中")} · {focusedHere.excerpt}</Typography.Text>}
         {item.index_status==="failed"&&item.index_error&&
           <Typography.Text type="danger" style={{fontSize:12}}>{item.index_error}</Typography.Text>}
+        {item.update_status==="failed"&&item.update_error&&
+          <Typography.Text type="danger" style={{fontSize:12}}>{item.update_error}</Typography.Text>}
       </div>},
     {title:t("状态"),key:"index_status",width:96,
       render:(_,item)=>{
         const status=item.index_status ?? "ready";
         if(status==="pending") return <Tag color="processing">{t("索引中")}</Tag>;
         if(status==="failed") return <Tag color="error">{t("索引失败")}</Tag>;
+        if(item.update_status==="pending") return <Tag color="processing">{t("更新中，旧版可检索")}</Tag>;
+        if(item.update_status==="failed") return <Tag color="error">{t("更新失败，旧版可检索")}</Tag>;
         return <Tag color="success">{t("可检索")}</Tag>;
       }},
     {title:t("块数"),dataIndex:"chunk_count",key:"chunk_count",width:80},
     {title:t("时间"),dataIndex:"created_at",key:"created_at",width:170,
       render:(value:string)=><Typography.Text type="secondary">{time(value,language)}</Typography.Text>},
-    {title:"",key:"actions",width:140,align:"right",
-      render:(_,item)=><Space size={0}>
-        {item.index_status==="failed"&&<Button type="text" size="small"
+    {title:"",key:"actions",width:210,align:"right",
+      render:(_,item)=><Space size={0} wrap>
+        {(item.index_status==="failed"||item.update_status==="failed")&&<Button type="text" size="small"
           disabled={!canWrite||busy}
           onClick={()=>void reindexDocument(item)}>{t("重试")}</Button>}
-        <Button type="text" danger size="small" disabled={!canWrite||busy}
+        {canWrite&&item.index_status==="ready"&&item.update_status!=="pending"&&<>
+          <Upload {...uploadProps} beforeUpload={file=>{void replaceDocument(item,file);return false;}}>
+            <Button type="text" size="small" disabled={busy}>{t("替换文档")}</Button>
+          </Upload>
+          {!item.update_status&&<Button type="text" size="small" disabled={busy}
+            onClick={()=>void reindexDocument(item)}>{t("重建索引")}</Button>}
+        </>}
+        <Button type="text" danger size="small" disabled={!canWrite||busy||item.update_status==="pending"}
           onClick={()=>void removeDocument(item)}>{t("删除")}</Button>
       </Space>},
   ];
@@ -326,6 +349,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           {shownBases.map((base)=>{
             const counts=base.document_counts;
             const empty=counts?.total===0;
+            const failures=(counts?.failed??0)+(counts?.update_failed??0);
             return <article className="knowledge-card" key={base.id}>
             <ShadButton type="button" className="knowledge-card-title" onClick={()=>openDocuments(base)}>
               <span className="knowledge-card-icon"><Database size={18} aria-hidden="true"/></span>
@@ -336,9 +360,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               <div><dt>{t("文档")}</dt><dd>{counts.total}</dd></div>
               <div><dt>{t("可检索")}</dt><dd>{counts.ready}</dd></div>
               {counts.pending>0&&<div><dt>{t("索引中")}</dt><dd>{counts.pending}</dd></div>}
-              {counts.failed>0&&<div><dt>{t("索引失败")}</dt>
+              {!!counts.updating&&<div><dt>{t("更新中")}</dt><dd>{counts.updating}</dd></div>}
+              {failures>0&&<div><dt>{t("索引失败")}</dt>
                 <dd><button type="button" className="knowledge-count-link"
-                  onClick={()=>openDocuments(base,true)}>{counts.failed}</button></dd></div>}
+                  onClick={()=>openDocuments(base,true)}>{failures}</button></dd></div>}
             </dl>}
             <div className="knowledge-card-actions">
               <Button type="text" size="small" className="knowledge-open-documents"

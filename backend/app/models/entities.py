@@ -362,6 +362,8 @@ class KnowledgeDocument(TenantScoped):
         String(20), default="pending", server_default="pending", nullable=False
     )
     index_error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    update_status: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    update_error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
