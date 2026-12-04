@@ -951,6 +951,7 @@ class OcrStatusRead(BaseModel):
 class KnowledgeSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(default=4, ge=1, le=20)
+    include_diagnostics: bool = False
 
 
 class KnowledgeSearchHit(BaseModel):
@@ -963,9 +964,28 @@ class KnowledgeSearchHit(BaseModel):
     text: str
 
 
+class KnowledgeSearchHitDiagnostics(BaseModel):
+    keyword_rank: int | None = None
+    semantic_rank: int | None = None
+
+
+class KnowledgeSearchDiagnostics(BaseModel):
+    mode: Literal["lexical", "vector", "hybrid"]
+    scanned_chunks: int
+    scan_truncated: bool
+    scan_ms: float
+    embedding_ms: float = 0
+    ranking_ms: float = 0
+    candidates: int = 0
+    keyword_candidates: int | None = None
+    semantic_candidates: int | None = None
+    hits: list[KnowledgeSearchHitDiagnostics] | None = None
+
+
 class KnowledgeSearchResponse(BaseModel):
     hits: list[KnowledgeSearchHit]
     count: int
+    diagnostics: KnowledgeSearchDiagnostics | None = None
 
 
 class KnowledgePassage(BaseModel):

@@ -12,7 +12,7 @@ import {Database, Files, FolderOpen, Pencil, Plus, Trash2} from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
-import type {KnowledgeBase,KnowledgeDocument,KnowledgePassage,KnowledgeSearchHit,Me} from "../../types";
+import type {KnowledgeBase,KnowledgeDocument,KnowledgePassage,KnowledgeSearchDiagnostics,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
@@ -55,6 +55,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [focused,setFocused]=useState(initialFocus);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
+  const [diagnostics,setDiagnostics]=useState<KnowledgeSearchDiagnostics>();
   const [baseName,setBaseName]=useState("");
   const [baseDescription,setBaseDescription]=useState("");
   const [allowedAgentIds,setAllowedAgentIds]=useState<string[]>([]);
@@ -126,7 +127,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   useEffect(()=>{
     selection.current=selectedId;
     void reloadDocuments(selectedId);
-    setQuery(""); setHits([]); setSearched(false); setPassage(null);
+    setQuery(""); setHits([]); setDiagnostics(undefined); setSearched(false); setPassage(null);
   },[selectedId,reloadDocuments]);
 
   function openBaseForm(base:KnowledgeBase|null) {
@@ -318,9 +319,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     if(!selectedId||!query.trim()) return;
     setBusy(true);
     try {
-      const result=await api.searchKnowledge(selectedId,query.trim());
+      const result=await api.searchKnowledge(selectedId,query.trim(),4,true);
       if(selection.current!==selectedId) return;
       setHits(result.hits);
+      setDiagnostics(result.diagnostics);
       setSearched(true);
       setPassage(null);
     } catch(err) { onError(err); }
@@ -528,6 +530,15 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             onChange={(event)=>setQuery(event.target.value)}
             onSearch={()=>void runSearch()}/>
 
+          {diagnostics&&<details>
+            <summary>{t("检索诊断")}</summary>
+            <p>{t("扫描 {0} 个片段，召回 {1} 个候选",diagnostics.scanned_chunks,diagnostics.candidates)}</p>
+            {diagnostics.scan_truncated&&<p role="status">{t("已达到扫描上限，部分片段未参与检索。")}</p>}
+            {diagnostics.mode==="hybrid"&&<p>{t("关键词候选 {0}，向量候选 {1}",
+              diagnostics.keyword_candidates??0,diagnostics.semantic_candidates??0)}</p>}
+            <p>{t("扫描 {0} ms，向量化 {1} ms，排序 {2} ms",
+              diagnostics.scan_ms,diagnostics.embedding_ms,diagnostics.ranking_ms)}</p>
+          </details>}
           {hits.length>0&&<List size="small" className="knowledge-hits" dataSource={hits}
             header={<Typography.Text strong>{t("命中")}</Typography.Text>}
             renderItem={(hit,index)=><List.Item key={`${hit.document_id}-${hit.seq}`}>
@@ -535,6 +546,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 <Space size={8}>
                   <Typography.Text strong>#{index+1} · {hit.document}</Typography.Text>
                   <Typography.Text type="secondary">{t("相关度")} {hit.score}</Typography.Text>
+                  {diagnostics?.hits?.[index]?.keyword_rank&&
+                    <Typography.Text type="secondary">{t("关键词排名 {0}",diagnostics.hits[index].keyword_rank)}</Typography.Text>}
+                  {diagnostics?.hits?.[index]?.semantic_rank&&
+                    <Typography.Text type="secondary">{t("向量排名 {0}",diagnostics.hits[index].semantic_rank)}</Typography.Text>}
                   <Button size="small" disabled={busy} onClick={()=>void openPassage(hit)}>{t("查看上下文")}</Button>
                 </Space>
                 <pre className="payload">{hit.text}</pre>

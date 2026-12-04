@@ -44,14 +44,20 @@ def bm25_scores(query: str, texts: Sequence[str]) -> list[float]:
     ]
 
 
-def fuse_scores(keyword: Sequence[float], semantic: Sequence[float]) -> list[tuple[int, float]]:
+def positive_ranks(scores: Sequence[float]) -> dict[int, int]:
+    ordered = sorted(
+        (index for index, score in enumerate(scores) if score > 0),
+        key=lambda index: (-scores[index], index),
+    )
+    return {index: rank for rank, index in enumerate(ordered, start=1)}
+
+
+def fuse_scores(
+    keyword: Sequence[float], keyword_ranks: dict[int, int], semantic_ranks: dict[int, int]
+) -> list[tuple[int, float]]:
     scores: dict[int, float] = defaultdict(float)
     rank_constant = 60
-    for channel in (keyword, semantic):
-        ranked = sorted(
-            (index for index, score in enumerate(channel) if score > 0),
-            key=lambda index: (-channel[index], index),
-        )
-        for rank, index in enumerate(ranked, start=1):
+    for ranks in (keyword_ranks, semantic_ranks):
+        for index, rank in ranks.items():
             scores[index] += (rank_constant + 1) / (2 * (rank_constant + rank))
     return sorted(scores.items(), key=lambda item: (-item[1], -keyword[item[0]], item[0]))

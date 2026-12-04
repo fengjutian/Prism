@@ -502,9 +502,19 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
     assert result.status_code == 200, result.text
     assert text in {hit["text"] for hit in result.json()["hits"]}
     assert requests == [text, query]
-    exact = client.post(root + "/search", json={"query": "OPS-2026"})
+    assert "diagnostics" not in result.json()
+    exact = client.post(root + "/search", json={"query": "OPS-2026", "include_diagnostics": True})
     assert exact.status_code == 200, exact.text
     assert [hit["text"] for hit in exact.json()["hits"]] == [text]
+    diag = exact.json()["diagnostics"]
+    assert diag["hits"] == [{"keyword_rank": 1}]
+    assert (diag["scanned_chunks"], diag["keyword_candidates"], diag["semantic_candidates"]) == (3, 1, 0)
+    assert diag["scan_truncated"] is False
+
+    monkeypatch.setattr(settings, "knowledge_max_scan_chunks", 1)
+    capped = client.post(root + "/search", json={"query": query, "include_diagnostics": True}).json()
+    assert capped["diagnostics"]["scanned_chunks"] == 1
+    assert capped["diagnostics"]["scan_truncated"] is True
 
 
 def test_reindex_does_not_duplicate_chunks(client):

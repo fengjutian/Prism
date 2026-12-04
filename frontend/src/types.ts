@@ -384,8 +384,17 @@ export interface KnowledgePassage {
  page_number?:number|null;
 }
 
+export interface KnowledgeSearchDiagnostics {
+ mode:"lexical"|"vector"|"hybrid";
+ scanned_chunks:number; scan_truncated:boolean; candidates:number;
+ scan_ms:number; embedding_ms:number; ranking_ms:number;
+ keyword_candidates?:number; semantic_candidates?:number;
+ hits?:{keyword_rank?:number;semantic_rank?:number}[];
+}
+
 export interface KnowledgeSearchResponse {
  hits:KnowledgeSearchHit[]; count:number;
+ diagnostics?:KnowledgeSearchDiagnostics;
 }
 
 /** 用量报表：窗口内的总量指标。 */

@@ -15,6 +15,7 @@ from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import (
     ErrorEnvelope,
     IndexJobRead,
+    KnowledgeSearchDiagnostics,
     KnowledgeSearchHit,
     KnowledgeSearchRequest,
     KnowledgeSearchResponse,
@@ -146,6 +147,7 @@ def reindex_document(
 @router.post(
     "/knowledge-bases/{base_id}/search",
     response_model=KnowledgeSearchResponse,
+    response_model_exclude_none=True,
     responses=_ERRORS,
 )
 def search(
@@ -158,13 +160,16 @@ def search(
     abac.enforce(
         db, principal, action="read", resource_type="knowledge_base", resource=base
     )
+    diagnostics = {} if payload.include_diagnostics else None
     hits = search_chunks(
         db,
         knowledge_base_id=base_id,
         query=payload.query,
         limit=min(payload.limit, settings.knowledge_top_k * 4),
+        diagnostics=diagnostics,
     )
     return KnowledgeSearchResponse(
         hits=[KnowledgeSearchHit(document_id=hit.document_id, **hit.to_dict()) for hit in hits],
         count=len(hits),
+        diagnostics=KnowledgeSearchDiagnostics.model_validate(diagnostics) if diagnostics else None,
     )

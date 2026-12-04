@@ -769,8 +769,10 @@ export const api={
  ocrStatus:()=>request<OcrStatus>("/knowledge-ocr-status"),
  deleteKnowledgeDocument:(baseId:string,id:string)=>
   request<void>(`/knowledge-bases/${baseId}/documents/${id}`,{method:"DELETE"}),
- searchKnowledge:(baseId:string,query:string,limit=4)=>
-  request<KnowledgeSearchResponse>(`/knowledge-bases/${baseId}/search`,{method:"POST",body:JSON.stringify({query,limit})}),
+ searchKnowledge:(baseId:string,query:string,limit=4,includeDiagnostics=false)=>
+  request<KnowledgeSearchResponse>(`/knowledge-bases/${baseId}/search`,{
+   method:"POST",body:JSON.stringify({query,limit,include_diagnostics:includeDiagnostics}),
+  }),
 
  usageOverview:(days=30)=>request<UsageOverview>(`/usage/overview?days=${days}`),
  usageTimeline:(days=30,bucket="day")=>request<UsageBucket[]>(`/usage/timeline?days=${days}&bucket=${bucket}`),
