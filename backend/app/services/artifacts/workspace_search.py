@@ -15,6 +15,7 @@ from app.models.entities import (
     ToolArtifact,
 )
 from app.services.artifacts import index as artifact_index
+from app.services.artifacts.service import artifact_conversation_filter
 from app.services.governance import abac
 
 _LIMIT = 12
@@ -84,12 +85,14 @@ def _search_artifacts(db: Session, query: str, principal: Principal) -> list[Sea
     元数据这一段与加索引之前逐字节一致；正文命中来自
     `services/artifact_index.py`：子串召回 + FTS5 全文召回，两条并存。
     """
+    conversation_filter = artifact_conversation_filter(db, principal)
     statement = (
         select(ToolArtifact)
         .where(or_(
             ToolArtifact.path.icontains(query, autoescape=True),
             ToolArtifact.tool_name.icontains(query, autoescape=True),
         ))
+        .where(*conversation_filter)
         .order_by(ToolArtifact.created_at.desc(), ToolArtifact.id)
     )
     rules = abac.load_rules(db, resource_type="artifact", action="read")
@@ -110,7 +113,9 @@ def _search_artifacts(db: Session, query: str, principal: Principal) -> list[Sea
     for content_hit in artifact_index.search_content(db, query, limit=_LIMIT):
         if content_hit.artifact_id in known:
             continue
-        artifact = db.get(ToolArtifact, content_hit.artifact_id)
+        artifact = db.scalar(select(ToolArtifact).where(
+            ToolArtifact.id == content_hit.artifact_id, *conversation_filter,
+        ))
         if artifact is None or not abac.decide(
             db, principal, action="read", resource_type="artifact", resource=artifact, rules=rules
         ).allowed:

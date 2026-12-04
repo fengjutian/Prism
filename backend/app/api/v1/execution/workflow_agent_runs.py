@@ -30,6 +30,7 @@ from app.schemas.dto import (
     WorkflowExecutionRead,
 )
 from app.services.audit.service import AuditService
+from app.services.governance import abac
 from app.workflows import execution
 from app.workflows.backends import get_backend, start_safely
 
@@ -58,6 +59,7 @@ async def start_agent_run(
     客户端用 `GET /workflows/{id}` 轮询状态。
     """
     conversation = get_or_404(db, Conversation, payload.conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     # 先校验后端配置（无副作用），再落执行记录：配置写错时不留孤儿记录。
     get_backend()
     item = execution.create_execution(

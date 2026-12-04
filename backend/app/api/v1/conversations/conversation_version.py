@@ -23,6 +23,7 @@ from app.schemas.conversation_version_dto import (
 from app.schemas.dto import ConversationRead, ErrorEnvelope
 from app.services.conversations import conversation_history
 from app.services.audit.service import AuditService
+from app.services.governance import abac
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -34,10 +35,11 @@ _ERRORS = {
 router = APIRouter(prefix="/api/v1", tags=["conversation-versions"], dependencies=[Depends(get_principal)])
 
 
-def _conversation(db: Session, conversation_id: str) -> Conversation:
+def _conversation(db: Session, conversation_id: str, principal: Principal) -> Conversation:
     row = db.get(Conversation, conversation_id)
     if row is None:
         raise AppError(ErrorCode.NOT_FOUND, "会话不存在", status_code=404)
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=row)
     return row
 
 
@@ -52,7 +54,7 @@ def list_conversation_versions(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    _conversation(db, conversation_id)
+    _conversation(db, conversation_id, _principal)
     rows = conversation_history.list_versions(db, conversation_id, limit=limit)
     return ConversationVersionList(items=[version_read(row) for row in rows])
 
@@ -70,7 +72,7 @@ def create_conversation_version(
     db: Session = Depends(get_db),
 ):
     """手动存一版快照（自动存版在每轮对话后由运行时触发）。"""
-    conversation = _conversation(db, conversation_id)
+    conversation = _conversation(db, conversation_id, principal)
     row = conversation_history.create_version(
         db,
         conversation,
@@ -107,7 +109,7 @@ def read_conversation_version(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    _conversation(db, conversation_id)
+    _conversation(db, conversation_id, _principal)
     row = conversation_history.get_version(db, conversation_id, version)
     return ConversationVersionDetail(
         **version_read(row).model_dump(),
@@ -129,7 +131,7 @@ def restore_conversation_version(
     db: Session = Depends(get_db),
 ):
     """按快照新建一个会话；原会话保持不动。"""
-    conversation = _conversation(db, conversation_id)
+    conversation = _conversation(db, conversation_id, principal)
     row = conversation_history.get_version(db, conversation_id, version)
 
     restored, count = conversation_history.restore_version(db, conversation, row)

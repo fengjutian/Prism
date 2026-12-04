@@ -46,6 +46,7 @@ async def suggest_text(
     conversation = None
     if payload.conversation_id:
         conversation = get_or_404(db, Conversation, payload.conversation_id, "Conversation")
+        abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
         if conversation.agent_id != agent.id:
             raise AppError(ErrorCode.NOT_FOUND, "Conversation not found", status_code=404)
     if payload.kind == "title":

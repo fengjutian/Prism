@@ -66,6 +66,7 @@ from app.services.identity.ws_auth import (
 )
 from app.services.model_providers.model_connection import require_vision_model
 from app.services.governance.rate_limit import enforce_run_quota
+from app.services.governance import abac
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +165,14 @@ async def ws_stream(
             await _reject(websocket, WS_CLOSE_NOT_FOUND, _REASON_NOT_FOUND)
             _log_connection("/api/v1/ws/stream", "not_found", started)
             return
+        try:
+            abac.enforce(
+                db, principal, action="read", resource_type="conversation", resource=conversation,
+            )
+        except AppError as exc:
+            await _reject(websocket, close_code_for(exc), _REASON_FORBIDDEN)
+            _log_connection("/api/v1/ws/stream", "forbidden", started)
+            return
 
         await websocket.accept()
         writer = _FrameWriter(websocket)
@@ -230,6 +239,10 @@ async def ws_stream(
                     continue
 
                 try:
+                    abac.enforce(
+                        db, principal, action="read",
+                        resource_type="conversation", resource=conversation,
+                    )
                     enforce_run_quota(db, principal.key_id)
                 except AppError as exc:
                     if not await writer.send(
@@ -325,10 +338,27 @@ async def ws_run_events(
             return
 
         # 跨租户的运行同样按「不存在」处理。
-        if db.get(Run, run_id) is None:
+        run = db.get(Run, run_id)
+        if run is None:
             await _reject(websocket, WS_CLOSE_NOT_FOUND, _REASON_NOT_FOUND)
             _log_connection(path, "not_found", started)
             return
+        if run.conversation_id is not None:
+            conversation = db.get(Conversation, run.conversation_id)
+            try:
+                if conversation is not None:
+                    abac.enforce(
+                        db, principal, action="read",
+                        resource_type="conversation", resource=conversation,
+                    )
+                elif abac.conversation_read_filter(db, principal, Run.conversation_id):
+                    await _reject(websocket, WS_CLOSE_NOT_FOUND, _REASON_NOT_FOUND)
+                    _log_connection(path, "not_found", started)
+                    return
+            except AppError as exc:
+                await _reject(websocket, close_code_for(exc), _REASON_FORBIDDEN)
+                _log_connection(path, "forbidden", started)
+                return
 
         await websocket.accept()
         writer = _FrameWriter(websocket, use_event_seq=True)

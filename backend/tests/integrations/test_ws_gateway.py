@@ -75,6 +75,23 @@ def test_disabled_gateway_rejects_handshake(client, conversation, make_key):
     assert exc.value.code == 1008
 
 
+def test_conversation_rule_denies_stream_and_run_replay(client, conversation, ws_enabled, make_key):
+    conversation_id = conversation["id"]
+    reply = client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": "hello"})
+    assert reply.status_code == 200, reply.text
+    rule = client.post("/api/v1/abac/rules", json={
+        "name": "deny conversation access", "resource_type": "conversation",
+        "action": "read", "effect": "deny", "match": {"id": conversation_id},
+    })
+    assert rule.status_code == 201, rule.text
+    token = make_key("developer")
+    for url in (stream_url(token, conversation_id), events_url(token, reply.json()["run_id"])):
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with client.websocket_connect(url):
+                pytest.fail("Unauthorized WebSocket connection was accepted")
+        assert exc.value.code == 4403
+
+
 def test_handshake_without_token_is_rejected(client, conversation, ws_enabled):
     with pytest.raises(WebSocketDisconnect) as exc:
         with client.websocket_connect(stream_url(None, conversation["id"])) as ws:

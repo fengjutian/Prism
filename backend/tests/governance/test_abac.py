@@ -128,6 +128,9 @@ def test_tool_invocation_results_follow_agent_read_rules(client, make_key, echo_
 
 
 def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allow_echo):
+    from app.db.session import SessionLocal
+    from app.models.entities import ToolArtifact
+
     base = f"/api/v1/agents/{agent['id']}"
     reader = _dev_headers(make_key("developer"))
     allowed, denied = [
@@ -141,13 +144,41 @@ def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allo
         for ident in (allowed, denied)
     ]
     assert all(call["status"] == "succeeded" for call in calls)
+    with SessionLocal() as db:
+        artifacts = [
+            ToolArtifact(
+                invocation_id=call["invocation_id"], run_id=call["run_id"],
+                path=f"scoped-{index}.txt", tool_name="echo", sha256="0" * 64, size_bytes=1,
+            )
+            for index, call in enumerate(calls)
+        ]
+        db.add_all(artifacts)
+        db.flush()
+        public_artifact, private_artifact = [row.id for row in artifacts]
+        db.commit()
     _create_rule(client, resource_type="conversation", match={"id": allowed})
     assert client.get(f"/api/v1/conversations/{allowed}", headers=reader).status_code == 200
     assert client.get(f"/api/v1/conversations/{denied}/messages", headers=reader).status_code == 403
+    private_url = f"/api/v1/conversations/{denied}"
+    for method, suffix in (
+        ("get", "/versions"),
+        ("get", "/versions/1"),
+        ("post", "/fork"),
+        ("post", "/versions"),
+        ("post", "/versions/1/restore"),
+    ):
+        response = getattr(client, method)(
+            f"{private_url}{suffix}", headers=reader, **({"json": {}} if method == "post" else {}),
+        )
+        assert response.status_code == 403, response.text
+    for suffix in ("", "/preview", "/download"):
+        response = client.get(f"/api/v1/artifacts/{private_artifact}{suffix}", headers=reader)
+        assert response.status_code == 404, response.text
 
     for url, key, expected in (
         (f"{base}/conversations", "id", allowed),
         ("/api/v1/tool-invocations", "conversation_id", allowed),
+        ("/api/v1/artifacts", "id", public_artifact),
     ):
         response = client.get(url, headers=reader, params={"limit": 1})
         assert response.status_code == 200, response.text
@@ -155,6 +186,7 @@ def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allo
         assert [item[key] for item in response.json()["items"]] == [expected]
     results = client.get("/api/v1/search", headers=reader, params={"q": "scoped"}).json()
     assert [hit["id"] for hit in results if hit["kind"] == "conversation"] == [allowed]
+    assert [hit["id"] for hit in results if hit["kind"] == "artifact"] == [public_artifact]
 
 
 def test_deny_rule_wins_over_allow(client, make_key):

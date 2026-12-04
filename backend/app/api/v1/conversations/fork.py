@@ -14,6 +14,7 @@ from app.models.entities import Conversation
 from app.schemas.dto import ConversationForkRequest, ConversationForkResult
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_fork import fork_conversation
+from app.services.governance import abac
 
 router = APIRouter()
 
@@ -32,6 +33,7 @@ def fork_conversation_route(
 ):
     """把会话复制成分支：可从某条消息处切开，试另一条走法而不破坏原会话。"""
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     fork, count = fork_conversation(
         db,
         conversation,

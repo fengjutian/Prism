@@ -20,13 +20,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var
+from app.core.security import Principal
 from app.core.tenancy import current_tenant
-from app.models.entities import ToolArtifact, now_utc
+from app.models.entities import Conversation, Run, ToolArtifact, ToolInvocation, now_utc
 from app.services.artifacts import index as artifact_index
 from app.services.execution.executor_client import ExecutorArtifact
 from app.services.governance import abac
@@ -35,8 +37,39 @@ from app.services.storage.keys import safe_relative_path
 from app.services.storage.registry import get_storage_backend
 
 
+def artifact_conversation_filter(db: Session, principal: Principal | None):
+    visible = abac.conversation_read_filter(db, principal, Conversation.id)
+    if not visible:
+        return ()
+    run = select(Run.id).where(
+        Run.id == ToolArtifact.run_id, Run.tenant_id == ToolArtifact.tenant_id,
+    )
+    invocation = select(ToolInvocation.id).where(
+        ToolInvocation.id == ToolArtifact.invocation_id,
+        ToolInvocation.tenant_id == ToolArtifact.tenant_id,
+    )
+    visible_ids = select(Conversation.id).where(
+        Conversation.tenant_id == ToolArtifact.tenant_id, *visible,
+    ).correlate(ToolArtifact)
+    # Both records may carry a conversation reference. Require authorization
+    # for each available source, and hide artifacts with no remaining lineage.
+    return (
+        or_(run.exists(), invocation.exists()),
+        ~run.where(Run.conversation_id.is_not(None), Run.conversation_id.not_in(visible_ids)).exists(),
+        ~invocation.where(
+            ToolInvocation.conversation_id.is_not(None),
+            ToolInvocation.conversation_id.not_in(visible_ids),
+        ).exists(),
+    )
+
+
 def can_read_artifact(db: Session, artifact: ToolArtifact) -> bool:
     principal = principal_var.get()
+    conditions = artifact_conversation_filter(db, principal)
+    if conditions and db.scalar(
+        select(ToolArtifact.id).where(ToolArtifact.id == artifact.id, *conditions)
+    ) is None:
+        return False
     if principal is None:
         return not settings.abac_enabled or not abac.load_rules(
             db, resource_type="artifact", action="read"

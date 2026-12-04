@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
 from app.api.deps import require_permission
-from app.api.helpers import count_rows, get_or_404
+from app.api.helpers import count_rows
 from app.api.pagination import PageParams
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -31,13 +31,14 @@ from app.schemas.dto import (
     ToolInvocationRead,
 )
 from app.services.artifacts import doc_edit
-from app.services.artifacts.service import stored_path
+from app.services.artifacts.service import artifact_conversation_filter, stored_path
 from app.services.governance import abac
 
 router = APIRouter()
 
 
 def _artifact_page(db: Session, principal: Principal, page: PageParams, conditions, order_by):
+    conditions = [*conditions, *artifact_conversation_filter(db, principal)]
     statement = select(ToolArtifact).where(*conditions).order_by(*order_by)
     if abac.has_rules(db, resource_type="artifact"):
         visible = abac.visible(
@@ -54,7 +55,11 @@ def _artifact_page(db: Session, principal: Principal, page: PageParams, conditio
 
 
 def _read_artifact(db: Session, principal: Principal, artifact_id: str) -> ToolArtifact:
-    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    artifact = db.scalar(select(ToolArtifact).where(
+        ToolArtifact.id == artifact_id, *artifact_conversation_filter(db, principal),
+    ))
+    if artifact is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Artifact not found", status_code=404)
     abac.enforce(db, principal, action="read", resource_type="artifact", resource=artifact)
     return artifact
 

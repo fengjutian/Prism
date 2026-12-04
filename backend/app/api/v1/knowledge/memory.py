@@ -254,6 +254,7 @@ async def distill(
 ):
     """把一段会话提炼成长期记忆。显式触发，不自动跑——避免每轮多一次模型调用。"""
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     agent = db.get(Agent, conversation.agent_id)
     if agent is None:
         raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)

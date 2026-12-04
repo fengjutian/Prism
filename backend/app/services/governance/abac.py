@@ -305,16 +305,19 @@ def owner_of(principal: Principal) -> str:
     return principal.user_id or principal.key_id
 
 
-def conversation_read_filter(db: Session, principal: Principal, column):
+def conversation_read_filter(db: Session, principal: Principal | None, column):
     """Return SQL predicates so derived lists can filter before pagination."""
     if (
-        not settings.abac_enabled or principal.platform_admin
-        or (principal.role == "admin" and settings.abac_admin_bypass)
+        not settings.abac_enabled or (principal is not None and (
+            principal.platform_admin or (principal.role == "admin" and settings.abac_admin_bypass)
+        ))
     ):
         return ()
     rules = load_rules(db, resource_type="conversation", action="read")
     if not rules:
         return ()
+    if principal is None:
+        return (column.in_([]),)
     ids = [
         row.id for row in db.scalars(select(Conversation))
         if decide(
