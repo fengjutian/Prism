@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -25,6 +25,7 @@ from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import ErrorEnvelope, IndexJobRead, KnowledgeDocumentRead
 from app.services.audit.service import AuditService
 from app.services.governance import abac
+from app.services.knowledge_base.folders import validate_folder_path
 from app.services.knowledge_base.index_jobs import (
     DOC_PENDING,
     DOC_READY,
@@ -80,6 +81,7 @@ async def _validated_upload(file: UploadFile) -> tuple[str, bytes]:
 async def upload_document_file(
     base_id: str,
     file: UploadFile = File(...),
+    folder_path: str = Form("", max_length=1024),
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
@@ -94,6 +96,7 @@ async def upload_document_file(
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
 
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    folder_path = validate_folder_path(folder_path)
     filename, data = await _validated_upload(file)
 
     # 原件先落暂存目录：worker 要读它，OCR 更需要。
@@ -102,6 +105,7 @@ async def upload_document_file(
     document = KnowledgeDocument(
         knowledge_base_id=base.id,
         name=filename,
+        folder_path=folder_path,
         content="",
         index_status=DOC_PENDING,
     )

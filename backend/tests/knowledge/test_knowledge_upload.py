@@ -124,6 +124,56 @@ def test_extract_pdf_without_text_raises(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
+def test_folder_import_browsing_and_rename_keep_index_and_original(client, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "knowledge_retain_originals", True)
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    content = "Budget handbook.".encode()
+
+    def upload(folder):
+        response = client.post(
+            root + "/documents/upload",
+            data={"folder_path": folder},
+            files={"file": ("readme.txt", content, "text/plain")},
+        )
+        return response
+
+    first = upload("Guides/Setup")
+    assert first.status_code == 201, first.text
+    first = first.json()
+    assert first["name"] == "readme.txt" and first["folder_path"] == "Guides/Setup"
+    assert upload("guides/Legacy").status_code == 201
+    assert upload("").status_code == 201
+    assert upload("../outside").status_code == 422
+    assert upload("C:\\absolute").status_code == 422
+    assert client.get(root + "/folders").json() == [
+        {"name": "Guides", "path": "Guides"}, {"name": "guides", "path": "guides"},
+    ]
+    assert client.get(root + "/folders", params={"folder": "Guides"}).json() == [
+        {"name": "Setup", "path": "Guides/Setup"},
+    ]
+    assert client.get(root + "/documents", params={"folder": ""}).json()["total"] == 1
+    assert client.get(root + "/documents", params={"folder": "Guides"}).json()["total"] == 0
+    matches = client.get(root + "/documents", params={"folder": "Guides/Setup"}).json()["items"]
+    assert [item["id"] for item in matches] == [first["id"]]
+    _drain()
+
+    path = f"{root}/documents/{first['id']}"
+    chunks = client.get(path + "/chunks").json()["items"]
+    assert chunks
+    assert client.patch(path + "/name", json={"name": "folder/file"}).status_code == 422
+    renamed = client.patch(path + "/name", json={"name": " Installation Guide "})
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["id"] == first["id"]
+    assert renamed.json()["name"] == "Installation Guide"
+    assert client.get(path + "/chunks").json()["items"] == chunks
+    original = client.get(path + "/original")
+    assert original.content == content
+    assert "readme.txt" in original.headers["content-disposition"]
+
+
 def test_upload_returns_pending_and_indexes_in_background(client):
     """上传成功 ≠ 可检索。返回时是 pending，worker 跑完才是 ready。"""
     base = _create_base(client)

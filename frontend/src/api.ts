@@ -214,9 +214,10 @@ async function fetchUserAvatar(sha:string):Promise<string|null>{
  return url;
 }
 
-async function uploadKnowledgeFile<T>(path:string,file:File):Promise<T>{
+async function uploadKnowledgeFile<T>(path:string,file:File,folderPath?:string):Promise<T>{
  const body=new FormData();
  body.append("file",file);
+ if(folderPath) body.append("folder_path",folderPath);
  const res=await fetch(`${getApiBase()}${path}`,authedInit({method:"POST",body},tokenStore.get()));
  if(!res.ok) throw new ApiError(await describeError(res),res.status);
  return res.json() as Promise<T>;
@@ -735,8 +736,18 @@ export const api={
  updateKnowledgeBase:(id:string,data:{name:string;description:string;allowed_agent_ids?:string[]})=>
   request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  deleteKnowledgeBase:(id:string)=>request<void>(`/knowledge-bases/${id}`,{method:"DELETE"}),
- knowledgeDocuments:(baseId:string,failedOnly=false)=>request<Page<KnowledgeDocument>>(
-  `/knowledge-bases/${baseId}/documents${failedOnly?"?failed_only=true":""}`),
+ knowledgeDocuments:(baseId:string,failedOnly=false,folder?:string,offset=0)=>{
+  const params=new URLSearchParams();
+  if(failedOnly) params.set("failed_only","true");
+  if(folder!==undefined) params.set("folder",folder);
+  if(offset) params.set("offset",String(offset));
+  return request<Page<KnowledgeDocument>>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents${params.size?`?${params}`:""}`);
+ },
+ knowledgeFolders:(baseId:string,folder:string)=>request<import("./types").KnowledgeFolder[]>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/folders?folder=${encodeURIComponent(folder)}`),
+ renameKnowledgeDocument:(baseId:string,id:string,name:string)=>request<KnowledgeDocument>(
+  `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/name`,
+  {method:"PATCH",body:JSON.stringify({name})}),
  knowledgePassages:(baseId:string,documentId:string,seq:number,chunkId?:string)=>
   request<import("./types").KnowledgePassage[]>(
     `/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}${chunkId?`?chunk_id=${encodeURIComponent(chunkId)}`:""}`),
@@ -750,12 +761,12 @@ export const api={
  knowledgeDocument:(baseId:string,id:string)=>request<KnowledgeDocument>(
   `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
  ),
- uploadKnowledgeDocument:(baseId:string,file:File)=>
-  uploadKnowledgeFile<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents/upload`,file),
+ uploadKnowledgeDocument:(baseId:string,file:File,folderPath?:string)=>
+  uploadKnowledgeFile<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents/upload`,file,folderPath),
  replaceKnowledgeDocument:(baseId:string,id:string,file:File)=>
   uploadKnowledgeFile<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/replace`,file),
 
- addKnowledgeDocument:(baseId:string,data:{name:string;content:string})=>
+ addKnowledgeDocument:(baseId:string,data:{name:string;content:string;folder_path?:string})=>
   request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`,{method:"POST",body:JSON.stringify(data)}),
  /** 重新排队索引：失败的任务用同一份原件重试，已成功的用现有文本重新切块。 */
  reindexKnowledgeDocument:(baseId:string,id:string)=>

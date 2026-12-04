@@ -219,6 +219,7 @@ def add_document(
     knowledge_base: KnowledgeBase,
     name: str,
     content: str,
+    folder_path: str = "",
 ) -> KnowledgeDocument:
     """导入纯文本文档：建文档 + 切块入库，一次完成。
 
@@ -229,6 +230,7 @@ def add_document(
     document = KnowledgeDocument(
         knowledge_base_id=knowledge_base.id,
         name=name,
+        folder_path=folder_path,
         content=content,
         index_status=DOC_READY,
     )

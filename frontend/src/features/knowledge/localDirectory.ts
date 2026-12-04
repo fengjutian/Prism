@@ -25,11 +25,12 @@ export async function readLocalKnowledgeFile(root:string,relativePath:string):Pr
   return Uint8Array.from(bytes).buffer;
 }
 
-/** Keep the relative path visible without letting the server's 200-character cap remove the extension. */
-export function localKnowledgeFilename(relativePath:string):string {
-  const flattened=relativePath.replaceAll("/","__");
-  if(flattened.length<=200) return flattened;
-  const dot=flattened.lastIndexOf(".");
-  const extension=dot>=0?flattened.slice(dot):"";
-  return `${flattened.slice(0,200-extension.length)}${extension}`;
+export function localKnowledgeDestination(relativePath:string,parentFolder=""):{filename:string;folderPath:string} {
+  const parts=relativePath.split("/");
+  const name=parts.pop()??"";
+  const folderPath=[parentFolder,...parts].filter(Boolean).join("/");
+  if(name.length<=200) return {filename:name,folderPath};
+  const dot=name.lastIndexOf(".");
+  const extension=dot<0?"":name.slice(dot);
+  return {filename:`${name.slice(0,200-extension.length)}${extension}`,folderPath};
 }

@@ -20,6 +20,7 @@ it("previews imports and retries only the files that did not submit",async()=>{
     created_at:base.created_at,index_status:"pending"};
   const basePage=vi.spyOn(api,"knowledgeBases").mockResolvedValue({items:[],total:0,limit:50,offset:0});
   vi.spyOn(api,"knowledgeDocuments").mockResolvedValue({items:[],total:0,limit:50,offset:0});
+  vi.spyOn(api,"knowledgeFolders").mockResolvedValue([]);
   const create=vi.spyOn(api,"createKnowledgeBase").mockImplementation(async()=>{
     basePage.mockResolvedValue({items:[base],total:1,limit:50,offset:0});
     return base;

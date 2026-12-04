@@ -24,11 +24,14 @@ from app.schemas.dto import (
     KnowledgeDocumentCreate,
     KnowledgeDocumentMetadata,
     KnowledgeDocumentRead,
+    KnowledgeDocumentRename,
+    KnowledgeFolderRead,
     KnowledgePassage,
     Page,
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
+from app.services.knowledge_base.folders import validate_folder_path
 from app.services.knowledge_base.index_jobs import JOB_SUCCEEDED, resolve_source
 from app.services.knowledge_base.knowledge import (
     add_document,
@@ -243,7 +246,10 @@ def upload_document(
     abac.enforce(
         db, principal, action="write", resource_type="knowledge_base", resource=base
     )
-    document = add_document(db, knowledge_base=base, name=payload.name, content=payload.content)
+    document = add_document(
+        db, knowledge_base=base, name=payload.name, content=payload.content,
+        folder_path=validate_folder_path(payload.folder_path),
+    )
     AuditService(db).record(
         action="knowledge.document.add",
         actor=principal_actor(principal),
@@ -268,6 +274,7 @@ def list_documents(
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
     failed_only: bool = False,
+    folder: str | None = Query(None, max_length=1024),
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -276,6 +283,8 @@ def list_documents(
         db, principal, action="read", resource_type="knowledge_base", resource=base
     )
     conditions = [KnowledgeDocument.knowledge_base_id == base_id]
+    if folder is not None:
+        conditions.append(KnowledgeDocument.folder_path == validate_folder_path(folder))
     if failed_only:
         conditions.append(or_(
             KnowledgeDocument.index_status == "failed", KnowledgeDocument.update_status == "failed",
@@ -296,6 +305,33 @@ def list_documents(
         .offset(offset)
     ).all()
     return Page[KnowledgeDocumentRead](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/folders",
+    response_model=list[KnowledgeFolderRead],
+    responses=_ERRORS,
+)
+def list_folders(
+    base_id: str,
+    folder: str = Query("", max_length=1024),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
+    folder = validate_folder_path(folder)
+    prefix = f"{folder}/" if folder else ""
+    column = KnowledgeDocument.folder_path
+    paths = db.scalars(select(column).where(
+        KnowledgeDocument.knowledge_base_id == base.id, column != "",
+        column.startswith(prefix, autoescape=True),
+    ).distinct())
+    children = sorted({
+        path[len(prefix):].partition("/")[0]
+        for path in paths if len(path) > len(prefix) and path.startswith(prefix)
+    })
+    return [KnowledgeFolderRead(name=name, path=prefix + name) for name in children]
 
 
 @router.get(
@@ -347,6 +383,39 @@ def update_document_metadata(
             decision="allow",
             reason="更新文档元数据",
             detail={"fields": sorted(fields)},
+        )
+    db.commit()
+    return document
+
+
+@router.patch(
+    "/knowledge-bases/{base_id}/documents/{document_id}/name",
+    response_model=KnowledgeDocumentRead,
+    responses=_ERRORS,
+)
+def rename_document(
+    base_id: str,
+    document_id: str,
+    payload: KnowledgeDocumentRename,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
+    if document.knowledge_base_id != base.id:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
+    if any(char in payload.name for char in "/\\") or any(ord(char) < 32 for char in payload.name):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "文档名称不能包含路径分隔符或控制字符", status_code=422)
+    if document.name != payload.name:
+        document.name = payload.name
+        AuditService(db).record(
+            action="knowledge.document.rename",
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}",
+            decision="allow",
+            reason="重命名知识库文档",
+            detail={"knowledge_base_id": base.id},
         )
     db.commit()
     return document

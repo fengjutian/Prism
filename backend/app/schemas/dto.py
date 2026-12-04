@@ -919,6 +919,7 @@ class KnowledgeBaseRead(BaseModel):
 
 class KnowledgeDocumentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+    folder_path: str = Field(default="", max_length=1024)
     # 先只支持纯文本导入；文件解析（PDF/OCR）是后续的事
     content: str = Field(min_length=1, max_length=500_000)
 
@@ -928,6 +929,7 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
     id: str
     knowledge_base_id: str
     name: str
+    folder_path: str = ""
     chunk_count: int
     # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。
     # 「已入库」不等于「可检索」——文件上传走后台队列，解析完才能搜。
@@ -936,6 +938,15 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
     update_status: str = ""
     update_error: str = ""
     created_at: UtcDatetime
+
+
+class KnowledgeDocumentRename(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class KnowledgeFolderRead(BaseModel):
+    name: str
+    path: str
 
 
 class IndexJobRead(BaseModel):

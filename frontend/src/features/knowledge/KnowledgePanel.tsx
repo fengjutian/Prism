@@ -12,22 +12,23 @@ import {ClipboardPaste, Database, Files, FolderOpen, ListTree, Pencil, Plus, Tra
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
-import type {KnowledgeBase,KnowledgeDocument,KnowledgePassage,KnowledgeSearchDiagnostics,KnowledgeSearchHit,Me} from "../../types";
+import type {KnowledgeBase,KnowledgeDocument,KnowledgeFolder,KnowledgePassage,KnowledgeSearchDiagnostics,KnowledgeSearchHit,Me} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
-import {chooseKnowledgeDirectory,localKnowledgeFilename,readLocalKnowledgeFile} from "./localDirectory";
+import {chooseKnowledgeDirectory,localKnowledgeDestination,readLocalKnowledgeFile} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
 import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
 
 const acceptedKnowledgeFiles=".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
+const documentPageSize=50;
 
 type ImportSource =
   | {kind:"file";name:string;file:File}
-  | {kind:"directory";name:string;root:string;relativePath:string}
+  | {kind:"directory";name:string;root:string;relativePath:string;parentFolder?:string}
   | {kind:"text";name:string;content:string};
 type ImportFailure={source:ImportSource;reason:string};
 type ImportSummary={baseId:string;submitted:number;failed:ImportFailure[];remaining:number};
@@ -56,6 +57,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [focused,setFocused]=useState(initialFocus);
   const [chunkDocument,setChunkDocument]=useState<KnowledgeDocument|null>(null);
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
+  const [folders,setFolders]=useState<KnowledgeFolder[]>([]);
+  const [folder,setFolder]=useState<string|null>(null);
+  const [documentOffset,setDocumentOffset]=useState(0);
+  const [documentTotal,setDocumentTotal]=useState(0);
+  const [renameDraft,setRenameDraft]=useState<{document:KnowledgeDocument;name:string}|null>(null);
+  const documentRequest=useRef(0);
   const [hits,setHits]=useState<KnowledgeSearchHit[]>([]);
   const [diagnostics,setDiagnostics]=useState<KnowledgeSearchDiagnostics>();
   const [baseName,setBaseName]=useState("");
@@ -81,6 +88,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [searched,setSearched]=useState(false);
   const [passage,setPassage]=useState<{hit:KnowledgeSearchHit;items:KnowledgePassage[]}|null>(null);
   const [failedOnly,setFailedOnly]=useState(false);
+  const documentView=useRef({folder,documentOffset,failedOnly});
   const selection=useRef(selectedId);
   const searchSection=useRef<HTMLElement>(null);
   const [busy,setBusy]=useState(false);
@@ -106,6 +114,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     : currentDocuments;
   const shownDocuments=failedOnly
     ? allDocuments.filter(item=>item.index_status==="failed"||item.update_status==="failed") : allDocuments;
+  const folderParts=folder?folder.split("/"):[];
 
   const reloadBases=useCallback(async()=>{
     try { setBases((await api.knowledgeBases()).items); }
@@ -114,27 +123,44 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   },[onError]);
 
   const reloadDocuments=useCallback(async (baseId:string)=>{
-    if(!baseId) { setDocuments([]); return; }
+    const requestId=++documentRequest.current;
+    if(!baseId) { setDocuments([]); setFolders([]); setDocumentTotal(0); return; }
+    const {folder,documentOffset,failedOnly}=documentView.current;
     try {
-      const page=await api.knowledgeDocuments(baseId,failedOnly);
-      if(selection.current===baseId) setDocuments(page.items);
+      const [page,children]=await Promise.all([
+        api.knowledgeDocuments(baseId,failedOnly,folder??undefined,documentOffset),
+        failedOnly ? [] : api.knowledgeFolders(baseId,folder??""),
+      ]);
+      if(selection.current!==baseId||requestId!==documentRequest.current) return;
+      if(documentOffset>0&&!page.items.length) {
+        setDocumentOffset(Math.max(0,documentOffset-documentPageSize));
+        return;
+      }
+      setDocuments(page.items);
+      setFolders(children);
+      setDocumentTotal(page.total);
     }
-    catch(err) { onError(err); }
-  },[onError,failedOnly]);
+    catch(err) { if(requestId===documentRequest.current) onError(err); }
+  },[onError]);
 
   useEffect(()=>{ void reloadBases(); },[reloadBases]);
   useEffect(()=>{
     if(!initialFocus) return;
     setFocused(initialFocus);
     setFailedOnly(false);
+    setFolder(null);
+    setDocumentOffset(0);
     setSelectedId(initialFocus.base.id);
   },[initialFocus]);
   useEffect(()=>{
     selection.current=selectedId;
-    void reloadDocuments(selectedId);
     setQuery(""); setHits([]); setDiagnostics(undefined); setSearched(false); setPassage(null);
-    setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null);
-  },[selectedId,reloadDocuments]);
+    setCategoryFilter(""); setSourceFilter(""); setMetadataDraft(null); setRenameDraft(null);
+  },[selectedId]);
+  useEffect(()=>{
+    documentView.current={folder,documentOffset,failedOnly};
+    void reloadDocuments(selectedId);
+  },[selectedId,folder,documentOffset,failedOnly,reloadDocuments]);
 
   function openBaseForm(base:KnowledgeBase|null) {
     setEditingBase(base);
@@ -161,7 +187,18 @@ export function KnowledgePanel({me,onError,initialFocus}:{
 
   function openDocuments(base:KnowledgeBase, failed=false) {
     setFailedOnly(failed);
+    setFolder(null);
+    setDocumentOffset(0);
     setSelectedId(base.id);
+  }
+
+  function browseFolder(path:string|null) {
+    if(folder===path&&!documentOffset) return;
+    setFocused(null);
+    setFolder(path);
+    setDocumentOffset(0);
+    setDocuments([]);
+    setFolders([]);
   }
 
   async function chatWithBase(baseId:string,agentId:string) {
@@ -181,7 +218,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     const chosen=await chooseKnowledgeDirectory();
     if(!chosen) return;
     await submitSources(baseId,chosen.files.map(item=>({
-      kind:"directory",name:item.relativePath,root:chosen.path,relativePath:item.relativePath,
+      kind:"directory",name:item.relativePath,root:chosen.path,relativePath:item.relativePath,parentFolder:folder??"",
     })));
   }
 
@@ -193,11 +230,12 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       try {
         if(source.kind==="text") {
           await api.addKnowledgeDocument(baseId,{name:source.name,content:source.content});
+        } else if(source.kind==="directory") {
+          const target=localKnowledgeDestination(source.relativePath,source.parentFolder);
+          const file=new File([await readLocalKnowledgeFile(source.root,source.relativePath)],target.filename);
+          await api.uploadKnowledgeDocument(baseId,file,target.folderPath);
         } else {
-          const file=source.kind==="file"?source.file:new File(
-            [await readLocalKnowledgeFile(source.root,source.relativePath)],localKnowledgeFilename(source.relativePath),
-          );
-          await api.uploadKnowledgeDocument(baseId,file);
+          await api.uploadKnowledgeDocument(baseId,source.file);
         }
         submitted+=1;
       } catch(err) {
@@ -226,7 +264,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
       setCreateOpen(false);
       if(!editingBase) {
         setFailedOnly(false);
-        setSelectedId(saved.id);
+        openDocuments(saved);
         const sources:ImportSource[]=createFiles.map(file=>({kind:"file",name:file.name,file}));
         if(localDirectory) {
           for(const item of localDirectory.files) sources.push({
@@ -259,7 +297,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     if(!selectedId) return;
     setBusy(true);
     try {
-      await api.uploadKnowledgeDocument(selectedId,file);
+      await api.uploadKnowledgeDocument(selectedId,file,folder??undefined);
       await reloadDocuments(selectedId);
       await reloadBases();
     } catch(err) { onError(err); }
@@ -270,7 +308,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     if(!selectedId||!documentName.trim()||!documentContent.trim()) return;
     setBusy(true);
     try {
-      await api.addKnowledgeDocument(selectedId,{name:documentName.trim(),content:documentContent});
+      await api.addKnowledgeDocument(selectedId,{
+        name:documentName.trim(),content:documentContent,folder_path:folder??undefined,
+      });
       setDocumentName(""); setDocumentContent("");
       await reloadDocuments(selectedId);
       await reloadBases();
@@ -349,6 +389,19 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
+  async function renameDocument() {
+    if(!renameDraft||!renameDraft.name.trim()||busy) return;
+    setBusy(true);
+    const {document,name}=renameDraft;
+    try {
+      const updated=await api.renameKnowledgeDocument(document.knowledge_base_id,document.id,name.trim());
+      setFocused(current=>current?.document.id===updated.id?{...current,document:updated}:current);
+      setRenameDraft(null);
+      await reloadDocuments(document.knowledge_base_id);
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
   async function openPassage(hit:KnowledgeSearchHit) {
     setBusy(true);
     try {
@@ -380,6 +433,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     {title:t("名称"),dataIndex:"name",key:"name",
       render:(value:string,item)=><div className="skill-cell">
         <Typography.Text>{value}</Typography.Text>
+        {folder===null&&item.folder_path&&<Typography.Text type="secondary">{item.folder_path}</Typography.Text>}
         {item.category&&<Typography.Text type="secondary">{t("分类")} · {item.category}</Typography.Text>}
         {item.source&&<Typography.Text type="secondary">{t("来源")} · {item.source}</Typography.Text>}
         {focusedHere?.document.id===item.id&&
@@ -410,6 +464,9 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           onClick={()=>setMetadataDraft({document:item,category:item.category??"",source:item.source??""})}>
           {t("编辑元数据")}
         </Button>}
+        {canWrite&&<Button type="text" size="small" disabled={busy}
+          icon={<Pencil size={14} aria-hidden="true"/>}
+          onClick={()=>setRenameDraft({document:item,name:item.name})}>{t("重命名")}</Button>}
         {(item.index_status==="failed"||item.update_status==="failed")&&<Button type="text" size="small"
           disabled={!canWrite||busy}
           onClick={()=>void reindexDocument(item)}>{t("重试")}</Button>}
@@ -545,10 +602,36 @@ export function KnowledgePanel({me,onError,initialFocus}:{
                 onClick={()=>void addDocument()}>{t("导入文档")}</Button>
               </ShadCollapsibleContent>
             </ShadCollapsible>}
+          {!failedOnly&&(folders.length>0||folder!==null)&&<div className="knowledge-folder-browser">
+            <nav aria-label={t("知识库目录")}>
+              <Button type="text" size="small" aria-current={folder===null?"page":undefined}
+                onClick={()=>browseFolder(null)}>{t("全部文档")}</Button>
+              <Button type="text" size="small" aria-current={folder===""?"page":undefined}
+                onClick={()=>browseFolder("")}>{t("根目录")}</Button>
+              {folderParts.map((part,index)=>{
+                const path=folderParts.slice(0,index+1).join("/");
+                return <Button key={path} type="text" size="small" aria-current={folder===path?"page":undefined}
+                  onClick={()=>browseFolder(path)}>{part}</Button>;
+              })}
+            </nav>
+            {!!folders.length&&<div className="knowledge-folder-children">
+              {folders.map(child=><Button key={child.path} size="small" disabled={busy}
+                icon={<FolderOpen size={15} aria-hidden="true"/>} onClick={()=>browseFolder(child.path)}>
+                {child.name}
+              </Button>)}
+            </div>}
+          </div>}
           <Table<KnowledgeDocument> rowKey="id" size="small" columns={columns}
             dataSource={shownDocuments} loading={loading} pagination={false} scroll={{x:480}}
             rowClassName={(item)=>focusedHere?.document.id===item.id?"search-match":""}
-            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该知识库还没有文档。")}/>}}/>
+            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={t(folder!==null?"该目录没有直接包含的文档。":"该知识库还没有文档。")}/>}}/>
+          {(documentOffset>0||documentTotal>documentPageSize)&&<div className="knowledge-document-pagination">
+            <Button size="small" disabled={!documentOffset||busy}
+              onClick={()=>setDocumentOffset(Math.max(0,documentOffset-documentPageSize))}>{t("上一页")}</Button>
+            <Button size="small" disabled={documentOffset+documentPageSize>=documentTotal||busy}
+              onClick={()=>setDocumentOffset(documentOffset+documentPageSize)}>{t("下一页")}</Button>
+          </div>}
             {canWrite&&<small className="muted">{t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / 图片，单文件上限 5 MB")}</small>}
           </section>
           <section className="knowledge-drawer-section" ref={searchSection}>
@@ -611,6 +694,18 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           </section>
         </div>}
     </Drawer>
+    <Dialog open={renameDraft!==null} title={t("重命名文档")} closeLabel={t("关闭")} closeDisabled={busy}
+      onOpenChange={open=>{if(!open&&!busy) setRenameDraft(null);}}>
+      {renameDraft&&<form className="ui-dialog-form" onSubmit={event=>{event.preventDefault();void renameDocument();}}>
+        <label>{t("文档名称")}
+          <UiInput required value={renameDraft.name} maxLength={200} disabled={busy}
+            onChange={event=>setRenameDraft({...renameDraft,name:event.target.value})}/>
+        </label>
+        <UiButton type="submit" variant="primary" disabled={busy||!renameDraft.name.trim()||renameDraft.name.trim()===renameDraft.document.name}>
+          {t("保存")}
+        </UiButton>
+      </form>}
+    </Dialog>
     {chunkDocument&&<KnowledgeChunksDialog key={chunkDocument.id} document={chunkDocument}
       canWrite={canWrite&&chunkDocument.index_status!=="pending"&&chunkDocument.update_status!=="pending"}
       onClose={()=>setChunkDocument(null)}/>}

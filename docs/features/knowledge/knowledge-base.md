@@ -28,6 +28,11 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 接口为 `GET /knowledge-bases/{base_id}/documents/{document_id}/chunks`
 和 `PATCH /knowledge-bases/{base_id}/documents/{document_id}/chunks/{chunk_id}`，均位于 `/api/v1`。
 
+桌面端「导入文件夹」保留相对目录和文件名，不同目录可存放同名文件。文档面板可切换全部文档、
+根目录或子目录，并按页浏览。处于子目录时上传的文件和粘贴的新文档会加入当前目录。
+「重命名」只更新文档显示名称，保留文档及片段 ID、索引和原件。历史文档沿用根目录。
+目录由文档路径派生，空目录不显示。
+
 ## 跨库检索与默认库
 
 在 Agent 编辑页配置「默认知识库」。每轮优先合并会话手选库，再追加 Agent 默认库，去重后最多

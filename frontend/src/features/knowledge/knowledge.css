@@ -104,6 +104,15 @@
   background: var(--surface);
 }
 .knowledge-drawer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.knowledge-folder-browser { display: grid; gap: 8px; }
+.knowledge-folder-browser nav,.knowledge-folder-children,.knowledge-document-pagination {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.knowledge-folder-browser [aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+.knowledge-folder-children button { max-width: 100%; }
+.knowledge-folder-children button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knowledge-folder-children svg { flex: none; color: var(--accent); }
+.knowledge-document-pagination { justify-content: flex-end; }
 .knowledge-drawer-section h2 { margin: 0; font-size: 15px; }
 .knowledge-import {
   padding: 8px 12px;
