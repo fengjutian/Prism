@@ -367,6 +367,12 @@ class Settings(BaseSettings):
     knowledge_onnx_timeout_seconds: float = 10.0
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
     knowledge_ranking: str = "lexical"
+    knowledge_rerank_enabled: bool = False
+    knowledge_rerank_base_url: str = ""
+    knowledge_rerank_api_key: str = ""
+    knowledge_rerank_model: str = ""
+    knowledge_rerank_candidates: int = 24
+    knowledge_rerank_timeout_seconds: float = 5.0
     # 单个上传文件的大小上限（字节），默认 5 MB
     knowledge_max_upload_bytes: int = 5 * 1024 * 1024
     # ---- 索引队列（文件上传的慢路径）----

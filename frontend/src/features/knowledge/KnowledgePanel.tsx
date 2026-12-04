@@ -538,6 +538,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
               diagnostics.keyword_candidates??0,diagnostics.semantic_candidates??0)}</p>}
             <p>{t("扫描 {0} ms，向量化 {1} ms，排序 {2} ms",
               diagnostics.scan_ms,diagnostics.embedding_ms,diagnostics.ranking_ms)}</p>
+            {diagnostics.rerank_status==="applied"&&<p>{t("重排 {0} ms",diagnostics.rerank_ms??0)}</p>}
+            {diagnostics.rerank_status==="fallback"&&<p>{t("重排不可用，已使用初始排名。")}</p>}
           </details>}
           {hits.length>0&&<List size="small" className="knowledge-hits" dataSource={hits}
             header={<Typography.Text strong>{t("命中")}</Typography.Text>}

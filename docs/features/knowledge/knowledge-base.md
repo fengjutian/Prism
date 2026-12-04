@@ -12,6 +12,24 @@
 「检索测试」显示每条命中在关键词与向量分支的排名。展开「检索诊断」可查看扫描量、是否截断、
 各路候选数，以及扫描、向量化和排序耗时。API 调用可通过 `include_diagnostics: true` 请求这些信息。
 
+## 跨库检索与默认库
+
+在 Agent 编辑页配置「默认知识库」。每轮优先合并会话手选库，再追加 Agent 默认库，去重后最多
+使用 5 个可读库。目录会把当前可读库的 ID、名称和描述提供给 Agent，供 `knowledge_search` 选库。
+自动检索共用一次查询向量，在各库扫描所得片段上统一进行关键词和向量排名，去掉相同正文后取前
+6 条注入。切换过 Embedding 但尚未重建的库会被跳过。
+
+## 在线 Rerank
+
+开启 `KNOWLEDGE_RERANK_ENABLED=true`，配置 `KNOWLEDGE_RERANK_BASE_URL`（HTTPS API 前缀）、
+`KNOWLEDGE_RERANK_API_KEY` 和 `KNOWLEDGE_RERANK_MODEL`。服务须接受
+`POST /rerank` 的 `model`、`query`、`documents`、`top_n`，并返回
+`results`，每项含原候选的零基 `index` 和 `relevance_score`。
+查询和已授权的候选片段会发送到该服务。默认候选预算为 24 条，超时 5 秒，可通过
+`KNOWLEDGE_RERANK_CANDIDATES` 和 `KNOWLEDGE_RERANK_TIMEOUT_SECONDS` 调整。
+重排只调整顺序，检索测试仍显示初始召回分数和分支排名。服务报错或响应无效时保留初始排名，
+检索诊断会注明降级。
+
 ## 在线 Embedding 配置
 
 在后端环境中设置 `KNOWLEDGE_EMBEDDING_BACKEND=remote`，并配置

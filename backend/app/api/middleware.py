@@ -21,6 +21,7 @@ from app.core.request_context import (
     locale_var,
     preference_locale_var,
     principal_key_id_var,
+    principal_var,
     request_id_var,
     run_id_var,
 )
@@ -43,6 +44,7 @@ class RequestContextMiddleware:
         request_token = request_id_var.set(request_id)
         run_token = run_id_var.set(None)
         principal_token = principal_key_id_var.set(None)
+        actor_token = principal_var.set(None)
         # 每个请求从默认租户开始：即使上一次请求残留了上下文，也不会串租户。
         tenant_token = set_tenant(None)
         # 界面语言：先按 Accept-Language 头解析。服务端偏好里的语言优先级更高，
@@ -103,6 +105,7 @@ class RequestContextMiddleware:
                 )
             finally:
                 principal_key_id_var.reset(principal_token)
+                principal_var.reset(actor_token)
                 run_id_var.reset(run_token)
                 reset_tenant(tenant_token)
                 request_id_var.reset(request_token)

@@ -3,7 +3,7 @@ import {Link} from "react-router-dom";
 import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Field, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import {AgentMcpSettings} from "./AgentMcpSettings";
-import type {Agent,AgentRelease,AgentVersion,Secret,Skill} from "../../types";
+import type {Agent,AgentRelease,AgentVersion,KnowledgeBase,Secret,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {RefreshCw} from "lucide-react";
@@ -17,6 +17,7 @@ interface Values {
   system_prompt:string;
   skill_names:string[];
   secret_names:string[];
+  default_knowledge_base_ids:string[];
 }
 
 const MAX_SKILLS=20;
@@ -33,7 +34,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const promptLimit=useAuth((state)=>state.me)?.system_prompt_max_chars;
   const [draft,setDraft]=useState<Values>({
     name:"",description:"",model:"",system_prompt:DEFAULT_SYSTEM_PROMPT,
-    skill_names:[],secret_names:[],
+    skill_names:[],secret_names:[],default_knowledge_base_ids:[],
   });
   const [formError,setFormError]=useState("");
 
@@ -52,6 +53,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const [loadingModels,setLoadingModels]=useState(false);
   const [modelDirectoryFailed,setModelDirectoryFailed]=useState(false);
   const [skills,setSkills]=useState<Skill[]>([]);
+  const [knowledgeBases,setKnowledgeBases]=useState<KnowledgeBase[]>([]);
   const [versionsOpen,setVersionsOpen]=useState(false);
   const [versions,setVersions]=useState<AgentVersion[]>([]);
   const [loadingVersions,setLoadingVersions]=useState(false);
@@ -72,6 +74,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       system_prompt:agent?.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
       skill_names:agent?.skill_names ?? [],
       secret_names:agent?.secret_names ?? [],
+      default_knowledge_base_ids:agent?.default_knowledge_base_ids ?? [],
     });
     if(agent) return;
     // 新建时用平台设置的默认模型预填；拿不到就留空，让人手动填。
@@ -91,6 +94,8 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     // 凭据元数据是可选能力：拿不到也不阻塞保存（没写 SECRETS_KEY 时列表就是空的）
     api.secrets().then((items)=>{ if(!stale) setSecrets(items); })
       .catch(()=>{ /* 无读权限时忽略 */ });
+    api.knowledgeBases().then((page)=>{ if(!stale) setKnowledgeBases(page.items); })
+      .catch(()=>{ if(!stale) setKnowledgeBases([]); });
     return ()=>{ stale=true; };
   },[open]);
 
@@ -113,17 +118,19 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     if(!draft.model.trim()) { setFormError(t("请填写模型名")); return; }
     if(!draft.system_prompt.trim()) { setFormError(t("请填写系统提示词")); return; }
     if(draft.skill_names.length>MAX_SKILLS) { setFormError(t("每个 Agent 最多绑定 20 个技能。")); return; }
+    if(draft.default_knowledge_base_ids.length>5) { setFormError(t("每个 Agent 最多绑定 5 个默认知识库。")); return; }
     setFormError("");
     const values=draft;
     setSaving(true);
     try {
       const payload={name:values.name.trim(),description:values.description?.trim()||null,
         model:values.model.trim(),system_prompt:values.system_prompt,
-        skill_names:values.skill_names ?? [],secret_names:values.secret_names ?? []};
+        skill_names:values.skill_names ?? [],secret_names:values.secret_names ?? [],
+        default_knowledge_base_ids:values.default_knowledge_base_ids};
       const saved=agent
         ? await api.updateAgent(agent.id,{name:payload.name,description:payload.description,
           model:payload.model,system_prompt:payload.system_prompt,skill_names:payload.skill_names,
-          secret_names:payload.secret_names})
+          secret_names:payload.secret_names,default_knowledge_base_ids:payload.default_knowledge_base_ids})
         : await api.createAgent({...payload,description:payload.description ?? ""});
       message.success(t("Agent 已保存。"));
       onSaved(saved);
@@ -282,6 +289,19 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
           : <Typography.Text type="secondary">
             {t("还没有技能，可先到「技能」页导入。")}
           </Typography.Text>}
+      </Field>
+      <Field label={t("默认知识库")}
+        extra={t("会话手选的知识库优先，每轮最多检索 5 个可读库。")}>
+        <Select mode="multiple" allowClear value={draft.default_knowledge_base_ids}
+          onChange={(value)=>updateDraft({default_knowledge_base_ids:(value as string[]) ?? []})}
+          options={[
+            ...knowledgeBases.filter(base=>!base.allowed_agent_ids?.length
+              || !!agent&&base.allowed_agent_ids.includes(agent.id)
+              || draft.default_knowledge_base_ids.includes(base.id))
+              .map(base=>({value:base.id,label:base.name})),
+            ...draft.default_knowledge_base_ids.filter(id=>!knowledgeBases.some(base=>base.id===id))
+              .map(id=>({value:id,label:id})),
+          ]}/>
       </Field>
       <Field label={t("凭据绑定")}
         extra={<Typography.Text type="secondary">

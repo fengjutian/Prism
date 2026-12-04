@@ -194,6 +194,98 @@ def test_bound_knowledge_base_without_hits_injects_nothing(client, conversation)
     assert block.text == ""
 
 
+def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client, agent, monkeypatch):
+    from app.core.config import settings
+    from app.services.knowledge_base import rerank
+    import httpx
+    import json
+
+    def create_base(name, **extra):
+        response = client.post("/api/v1/knowledge-bases", json={"name": name, **extra})
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    explicit = create_base("Explicit")
+    default = create_base("Default")
+    blocked = create_base("Restricted", allowed_agent_ids=["different-agent"])
+    for base, names in [
+        (explicit, ["Shared", "Alpha"]),
+        (default, ["Shared", "Beta", "Gamma", "Delta"]),
+        (blocked, ["Restricted"]),
+    ]:
+        for name in names:
+            response = client.post(
+                f"/api/v1/knowledge-bases/{base}/documents",
+                json={"name": name, "content": f"Budget {name}"},
+            )
+            assert response.status_code == 201, response.text
+    response = client.patch(
+        f"/api/v1/agents/{agent['id']}",
+        json={"default_knowledge_base_ids": [explicit, default, blocked]},
+    )
+    assert response.status_code == 200, response.text
+    defaults = response.json()["default_knowledge_base_ids"]
+    assert defaults == [explicit, default, blocked]
+    invalid = client.patch(
+        f"/api/v1/agents/{agent['id']}", json={"default_knowledge_base_ids": ["missing"]}
+    )
+    assert invalid.status_code == 422
+
+    monkeypatch.setattr(settings, "knowledge_rerank_enabled", True)
+    monkeypatch.setattr(settings, "knowledge_rerank_base_url", "https://rank.example/v1")
+    monkeypatch.setattr(settings, "knowledge_rerank_api_key", "test-key")
+    monkeypatch.setattr(settings, "knowledge_rerank_model", "test-model")
+    sent = []
+    fail = False
+
+    def respond(request):
+        assert request.url.path == "/v1/rerank"
+        body = json.loads(request.content)
+        sent.append(body["documents"])
+        if fail:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"results": [
+            {"index": index, "relevance_score": 1.0 if text == "Budget Delta" else 0.0}
+            for index, text in enumerate(body["documents"])
+        ]})
+
+    client_class = httpx.Client
+    monkeypatch.setattr(
+        rerank.httpx, "Client",
+        lambda **kwargs: client_class(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    with SessionLocal() as db:
+        block = build_knowledge_block(
+            db, knowledge_base_ids=[explicit], default_knowledge_base_ids=defaults,
+            agent_id=agent["id"], query="Budget",
+        )
+    assert len(sent) == 1
+    assert sorted(sent[0]) == ["Budget Alpha", "Budget Beta", "Budget Delta", "Budget Gamma", "Budget Shared"]
+    assert block.citations[0]["document"] == "Delta"
+    assert block.citations[0]["base_id"] == default
+    assert block.directory.count(explicit) == 1
+    assert blocked not in block.directory and "Restricted" not in block.text
+
+    from tests.knowledge.test_memory import CapturingProvider, _use
+
+    provider = CapturingProvider()
+    _use(monkeypatch, provider)
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+    turn = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "Budget"})
+    assert turn.status_code == 200, turn.text
+    assert default in provider.system_prompt and "[K1]" in provider.system_prompt
+    assert blocked not in provider.system_prompt
+
+    fail = True
+    result = client.post(
+        f"/api/v1/knowledge-bases/{explicit}/search",
+        json={"query": "Budget", "include_diagnostics": True},
+    )
+    assert result.status_code == 200
+    assert result.json()["diagnostics"]["rerank_status"] == "fallback"
+    assert result.json()["count"] == 2
+
+
 def test_bound_knowledge_citation_survives_reload_and_opens_original_chunk(client, agent, monkeypatch):
     from app.services.model_providers.model_gateway import ModelReply
     from tests.knowledge.test_memory import CapturingProvider, _use

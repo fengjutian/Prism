@@ -36,7 +36,7 @@ from app.api.deps import authenticate_credentials
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.i18n import apply_preference_locale
-from app.core.request_context import principal_key_id_var
+from app.core.request_context import principal_key_id_var, principal_var
 from app.core.security import Principal
 from app.core.tenancy import set_tenant
 from app.services.governance.rate_limit import enforce_rate_limit
@@ -105,7 +105,9 @@ async def authenticate_ws(raw: str | None, db: Session) -> Principal:
     # 服务端语言偏好 > 请求头 > 默认中文。
     apply_preference_locale(db, principal.user_id)
     # 成员关系可以覆盖凭据里的角色（平台按租户授权）。
-    return resolve_membership(db, principal)
+    principal = resolve_membership(db, principal)
+    principal_var.set(principal)
+    return principal
 
 
 def require_ws_permission(principal: Principal, permission: str) -> None:

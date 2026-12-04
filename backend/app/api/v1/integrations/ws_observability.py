@@ -6,7 +6,7 @@ import time
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
-from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
+from app.core.request_context import principal_key_id_var, principal_var, request_id_var, run_id_var
 from app.core.tenancy import reset_tenant, set_tenant
 
 logger = logging.getLogger("app.api.v1.integrations.ws")
@@ -24,12 +24,14 @@ async def _ws_context() -> AsyncIterator[str]:
     request_token = request_id_var.set(request_id)
     run_token = run_id_var.set(None)
     principal_token = principal_key_id_var.set(None)
+    actor_token = principal_var.set(None)
     # 每个连接从默认租户开始：即使上一条连接残留了上下文，也不会串租户。
     tenant_token = set_tenant(None)
     try:
         yield request_id
     finally:
         principal_key_id_var.reset(principal_token)
+        principal_var.reset(actor_token)
         run_id_var.reset(run_token)
         reset_tenant(tenant_token)
         request_id_var.reset(request_token)

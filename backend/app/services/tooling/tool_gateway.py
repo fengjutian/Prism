@@ -20,10 +20,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.core.request_context import principal_key_id_var
+from app.core.request_context import principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
@@ -326,7 +327,7 @@ class ToolGateway:
                 base_id = str(arguments.get("knowledge_base_id") or "")
                 query = str(arguments.get("query") or "")
 
-                base = self._db.get(KnowledgeBase, base_id) if base_id else None
+                base = self._db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id)) if base_id else None
                 if base is None:
                     result = {"count": 0, "hits": [], "hint": "知识库不存在或不属于当前租户"}
                 elif not agent_allowed(base, agent_id):
@@ -338,6 +339,13 @@ class ToolGateway:
                         details={"knowledge_base_id": base_id},
                     )
                 else:
+                    principal = principal_var.get()
+                    if principal is not None:
+                        from app.services.governance import abac
+
+                        abac.enforce(
+                            self._db, principal, action="read", resource_type="knowledge_base", resource=base
+                        )
                     hits = search_chunks(
                         self._db, knowledge_base_id=base_id, query=query
                     )

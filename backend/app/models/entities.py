@@ -40,6 +40,9 @@ class Agent(TenantScoped):
     # 运行时按名称解析、缺失或停用就跳过，避免改了技能就把历史 Agent 卡住。
     # 代价是重命名技能会断引用，因此创建/更新时会校验名称必须存在。
     skill_names: Mapped[list] = mapped_column(JSON, default=list)
+    default_knowledge_base_ids: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
     # 该 Agent 允许引用的 Secret 名称（V0.4）。
     # 刻意**不进版本快照**：凭据授权和工具授权一样，回滚不该把它带回旧状态。
     secret_names: Mapped[list] = mapped_column(JSON, default=list)

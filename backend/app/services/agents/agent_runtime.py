@@ -527,18 +527,19 @@ class AgentRuntime:
                     memory_chars=len(memory_block),
                 )
 
-        # 会话绑定的知识库：按本轮输入做一次确定性检索并注入。
-        # 与 memory 的区别是它只在用户显式挂库时生效，且片段带引用编号。
+        # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
         knowledge_chars = 0
         knowledge = build_knowledge_block(
             db,
             knowledge_base_ids=list(conversation.knowledge_base_ids or []),
             agent_id=agent.id,
             query=user_content,
+            default_knowledge_base_ids=agent.default_knowledge_base_ids,
         )
-        if knowledge.text:
-            system_prompt = f"{system_prompt}\n\n{knowledge.text}".strip()
-            knowledge_chars = len(knowledge.text)
+        knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, knowledge.text) if part)
+        if knowledge_prompt:
+            system_prompt = f"{system_prompt}\n\n{knowledge_prompt}".strip()
+            knowledge_chars = len(knowledge_prompt)
             log_event(
                 logger,
                 "knowledge injected",

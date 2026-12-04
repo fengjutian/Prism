@@ -5,6 +5,10 @@
 """
 
 from contextvars import ContextVar
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.core.security import Principal
 
 # 每个 HTTP 请求一个；也接受客户端通过 X-Request-ID 传入，便于链路串联。
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
@@ -14,6 +18,7 @@ run_id_var: ContextVar[str | None] = ContextVar("run_id", default=None)
 
 # 当前请求的操作主体（API Key id）。由鉴权依赖写入，供 Run/审计使用。
 principal_key_id_var: ContextVar[str | None] = ContextVar("principal_key_id", default=None)
+principal_var: ContextVar["Principal | None"] = ContextVar("principal", default=None)
 
 # 当前请求的界面语言（"zh" / "en"）。由 RequestContextMiddleware 从 Accept-Language
 # 解析后写入，请求结束时成对 reset——不 reset 会串到下一个请求。

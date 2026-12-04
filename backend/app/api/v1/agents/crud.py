@@ -17,11 +17,12 @@ from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
-from app.models.entities import Agent
+from app.models.entities import Agent, KnowledgeBase
 from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page
 from app.services.governance import abac
 from app.services.agents import agent_versions
 from app.services.audit.service import AuditService
+from app.services.conversations.conversation_settings import normalize_knowledge_base_ids
 from app.services.agents.default_agent import ensure_default_agent
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import validate_persona_code
@@ -33,6 +34,16 @@ from app.services.tooling.tool_catalog import assert_tools_exist
 router = APIRouter()
 
 
+def _default_knowledge_ids(db: Session, principal: Principal, values: list[str]) -> list[str]:
+    ids = normalize_knowledge_base_ids(db, values)
+    for base_id in ids:
+        base = db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id))
+        if base is None or base.is_system:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "不可设置该默认知识库", status_code=422)
+        abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
+    return ids
+
+
 @router.post("/agents", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
 def create_agent(
     payload: AgentCreate,
@@ -42,6 +53,7 @@ def create_agent(
     assert_skills_exist(db, payload.skill_names)
     assert_secrets_exist(db, payload.secret_names)
     data = payload.model_dump()
+    data["default_knowledge_base_ids"] = _default_knowledge_ids(db, principal, payload.default_knowledge_base_ids)
     data["model"] = data["model"] or effective_default_model()
     # 资源级授权的归属人：登录人优先，没有登录人时用凭据。
     data["owner_id"] = abac.owner_of(principal)
@@ -151,6 +163,12 @@ def update_agent(
         payload.persona_code = validate_persona_code(payload.persona_code)
     before = agent_versions.snapshot_of(item)
     before_persona = item.persona_code
+    knowledge_changed = (
+        payload.default_knowledge_base_ids is not None
+        and payload.default_knowledge_base_ids != (item.default_knowledge_base_ids or [])
+    )
+    if knowledge_changed:
+        payload.default_knowledge_base_ids = _default_knowledge_ids(db, principal, payload.default_knowledge_base_ids or [])
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
     if item.local_directory_access in {"read", "edit"}:
@@ -161,6 +179,8 @@ def update_agent(
     after = agent_versions.snapshot_of(item)
     changed = agent_versions.changed_fields(before, after)
     audit_changed = [*changed, "local_directory_access"] if access_changed else changed
+    if knowledge_changed:
+        audit_changed = [*audit_changed, "default_knowledge_base_ids"]
     if changed:
         agent_versions.create_version(
             db,

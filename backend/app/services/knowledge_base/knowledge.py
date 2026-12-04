@@ -33,6 +33,7 @@ from app.services.knowledge_base.embeddings import (
     lexical_features,
 )
 from app.services.knowledge_base.index_jobs import DOC_READY
+from app.services.knowledge_base.rerank import rerank_chunks
 from app.services.knowledge_base.hybrid import bm25_scores, fuse_scores, positive_ranks
 
 logger = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ class RetrievalHit:
     score: float
     # 本次检索内的引用编号（如 "[1]"）。只在同一次结果里有意义，用于让模型标注来源。
     citation: str = ""
+    knowledge_base_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -201,6 +203,8 @@ def search_chunks(
     query: str,
     limit: int | None = None,
     diagnostics: dict[str, Any] | None = None,
+    additional_base_ids: tuple[str, ...] = (),
+    skip_incompatible: bool = False,
 ) -> list[RetrievalHit]:
     query = (query or "").strip()
     if not query:
@@ -213,17 +217,26 @@ def search_chunks(
     use_vectors = remote or hybrid or settings.knowledge_ranking == "vector"
     scan_started = perf_counter()
     # 换过嵌入实现的老库必须先说清楚，而不是静默算出一个「全空」的结果。
-    _assert_same_embedding(db, knowledge_base_id, provider)
-    rows = db.scalars(
-        select(KnowledgeChunk)
-        .where(KnowledgeChunk.knowledge_base_id == knowledge_base_id)
-        .order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
-        .limit(settings.knowledge_max_scan_chunks + (1 if diagnostics is not None else 0))
-    ).all()
-    _assert_same_embedding(db, knowledge_base_id, provider)
+    rows: list[KnowledgeChunk] = []
+    truncated = False
+    scan_limit = settings.knowledge_max_scan_chunks
+    for base_id in dict.fromkeys((knowledge_base_id, *additional_base_ids)):
+        try:
+            _assert_same_embedding(db, base_id, provider)
+            batch = db.scalars(
+                select(KnowledgeChunk)
+                .where(KnowledgeChunk.knowledge_base_id == base_id)
+                .order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
+                .limit(scan_limit + (1 if diagnostics is not None else 0))
+            ).all()
+            _assert_same_embedding(db, base_id, provider)
+        except AppError as exc:
+            if not skip_incompatible or exc.status_code != 409:
+                raise
+            continue
+        truncated |= len(batch) > scan_limit
+        rows.extend(batch[:scan_limit])
     if diagnostics is not None:
-        truncated = len(rows) > settings.knowledge_max_scan_chunks
-        rows = rows[:settings.knowledge_max_scan_chunks]
         diagnostics.update(
             mode="hybrid" if hybrid else "vector" if use_vectors else "lexical",
             scanned_chunks=len(rows),
@@ -263,11 +276,38 @@ def search_chunks(
                 ranked.append((index, score))
         ranked.sort(key=lambda item: item[1], reverse=True)
 
+    if additional_base_ids:
+        seen: set[str] = set()
+        unique = []
+        for index, score in ranked:
+            text = rows[index].text.strip()
+            if text not in seen:
+                seen.add(text)
+                unique.append((index, score))
+        ranked = unique
+
+    ranking_ms = round((perf_counter() - ranking_started) * 1000, 2)
+    candidate_count = len(ranked)
+    rerank_status = "disabled"
+    rerank_ms = 0.0
+    if settings.knowledge_rerank_enabled and len(ranked) > 1:
+        candidates = ranked[:max(top_k, min(settings.knowledge_rerank_candidates, 50))]
+        started = perf_counter()
+        order = rerank_chunks(query, [rows[index].text for index, _ in candidates])
+        rerank_ms = round((perf_counter() - started) * 1000, 2)
+        rerank_status = "applied" if order is not None else "fallback"
+        if order is not None:
+            ranked = [candidates[index] for index in order]
+    elif settings.knowledge_rerank_enabled:
+        rerank_status = "skipped"
+
     if diagnostics is not None:
         diagnostics.update(
             embedding_ms=round((ranking_started - embedding_started) * 1000, 2) if use_vectors else 0,
-            ranking_ms=round((perf_counter() - ranking_started) * 1000, 2),
-            candidates=len(ranked),
+            ranking_ms=ranking_ms,
+            candidates=candidate_count,
+            rerank_status=rerank_status,
+            rerank_ms=rerank_ms,
         )
         if hybrid:
             diagnostics.update(
@@ -292,6 +332,7 @@ def search_chunks(
             text=row.text,
             score=score,
             citation=f"[{index + 1}]",
+            knowledge_base_id=row.knowledge_base_id,
         )
         for index, (row, score) in enumerate(kept)
     ]

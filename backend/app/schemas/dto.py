@@ -78,6 +78,7 @@ class AgentCreate(BaseModel):
     model: str | None = Field(default=None, max_length=120)
     # 引用的技能名，必须已存在
     skill_names: list[str] = Field(default_factory=list, max_length=20)
+    default_knowledge_base_ids: list[str] = Field(default_factory=list, max_length=5)
     # 允许引用的 secret 名；必须是已存在的 secret
     secret_names: list[str] = Field(default_factory=list, max_length=20)
     # 资源级授权属性（ABAC）。owner_id 由服务端按当前身份写入，这里不可指定。
@@ -108,6 +109,7 @@ class AgentUpdate(BaseModel):
     system_prompt: str | None = Field(default=None)
     model: str | None = Field(default=None, max_length=120)
     skill_names: list[str] | None = Field(default=None, max_length=20)
+    default_knowledge_base_ids: list[str] | None = Field(default=None, max_length=5)
     secret_names: list[str] | None = Field(default=None, max_length=20)
     labels: dict[str, Any] | None = None
     # 呈现层：聊天空态的欢迎语与快捷提示。不进版本快照，理由见 Agent 模型注释。
@@ -136,7 +138,7 @@ class AgentUpdate(BaseModel):
         """
         for field in ("name", "system_prompt", "model", "skill_names", "secret_names",
                       "labels", "quick_prompts", "semantic_cache_enabled", "tool_names",
-                      "directory_guard_enabled", "local_directory_access"):
+                      "directory_guard_enabled", "local_directory_access", "default_knowledge_base_ids"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -150,6 +152,7 @@ class AgentRead(BaseModel):
     system_prompt: str
     model: str
     skill_names: list[str]
+    default_knowledge_base_ids: list[str] = Field(default_factory=list)
     secret_names: list[str]
     # 专家元数据（呈现层）：欢迎语与快捷提示。
     # 没有就是 null / 空列表——普通手建的 Agent 不带这些。
@@ -976,6 +979,8 @@ class KnowledgeSearchDiagnostics(BaseModel):
     scan_ms: float
     embedding_ms: float = 0
     ranking_ms: float = 0
+    rerank_ms: float = 0
+    rerank_status: Literal["disabled", "skipped", "applied", "fallback"] = "disabled"
     candidates: int = 0
     keyword_candidates: int | None = None
     semantic_candidates: int | None = None

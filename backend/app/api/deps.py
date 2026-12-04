@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.i18n import apply_preference_locale
 from app.core.oidc import looks_like_jwt, principal_from_token
-from app.core.request_context import principal_key_id_var
+from app.core.request_context import principal_key_id_var, principal_var
 from app.core.security import ANONYMOUS_ADMIN, Principal, looks_like_session_token, principal_for
 from app.core.tenancy import set_tenant
 from app.db.session import get_db
@@ -143,6 +143,7 @@ async def get_principal(
                     "只读代操作不能执行写请求",
                     status_code=403,
                 )
+        principal_var.set(principal)
         return principal
     # 身份解析到「人」：偏好这类个人数据按人存，不按凭据存。
     # 必须在 set_tenant 之后——查人、查密钥都受租户过滤保护。
@@ -152,6 +153,7 @@ async def get_principal(
     apply_preference_locale(db, principal.user_id)
     # 成员关系可以覆盖凭据里的角色（平台按租户授权）。
     principal = resolve_membership(db, principal)
+    principal_var.set(principal)
     return principal
 
 
