@@ -45,7 +45,7 @@ def _validate_value(item: ConfigField, value: Any) -> Any:
         return value
 
     if item.type == "number":
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, int | float):
             raise AppError(
                 ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是数字", status_code=422
             )

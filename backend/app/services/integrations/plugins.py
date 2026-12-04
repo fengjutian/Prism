@@ -285,7 +285,7 @@ def _read_config_fields(raw: Any) -> tuple[ConfigField, ...]:
                 ErrorCode.VALIDATION_ERROR,
                 f"config_fields.{name} 的默认值不在 options 里",
             )
-        if kind == "number" and default is not None and not isinstance(default, (int, float)):
+        if kind == "number" and default is not None and not isinstance(default, int | float):
             raise AppError(
                 ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是数字"
             )

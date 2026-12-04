@@ -20,7 +20,7 @@ from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Memory, Message
 from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
 from app.services.audit.service import AuditService
-from app.services.governance import abac
+from app.services.governance import abac, sensitivity
 from app.services.memory_store.memory import distill_conversation, memory_review_candidates
 from app.services.memory_store.memory_portability import (
     MemoryArchive,
@@ -169,6 +169,9 @@ def create_memory(
         content=payload.content.strip(),
         tags=payload.tags,
         source_conversation_id=payload.source_conversation_id,
+        # 显式指定优先，否则按租户默认级别。记忆会被注入后续上下文，
+        # 不能因为「人工新增」就默认当成公开数据。
+        sensitivity=sensitivity.normalize(payload.sensitivity) if payload.sensitivity else sensitivity.default_level(),
     )
     db.add(memory)
     db.flush()

@@ -26,7 +26,7 @@ from app.schemas.dto import (
     Page,
 )
 from app.services.audit.service import AuditService
-from app.services.governance import abac
+from app.services.governance import abac, sensitivity
 from app.services.knowledge_base.folders import validate_folder_path
 from app.services.knowledge_base.knowledge import (
     add_document,
@@ -79,6 +79,7 @@ def create_knowledge_base(
         description=payload.description,
         allowed_agent_ids=payload.allowed_agent_ids,
         labels=payload.labels,
+        sensitivity=payload.sensitivity,
         owner_id=abac.owner_of(principal),
     )
     db.add(base)
@@ -165,6 +166,17 @@ def update_knowledge_base(
         base.allowed_agent_ids = payload.allowed_agent_ids
     if payload.labels is not None:
         base.labels = payload.labels
+    if payload.sensitivity is not None and payload.sensitivity != base.sensitivity:
+        # 降级需要写策略权限（WRITE_POLICY 由路由层保证），并且单独留一条审计：
+        # 「谁把机密降成公开」是这套机制最该被追问的动作。
+        sensitivity.record_change(
+            db,
+            resource_type="knowledge_base",
+            resource_id=base.id,
+            old=base.sensitivity,
+            new=payload.sensitivity,
+        )
+        base.sensitivity = payload.sensitivity
     AuditService(db).record(
         action="knowledge.update",
         actor=principal_actor(principal),
@@ -229,6 +241,7 @@ def upload_document(
     document = add_document(
         db, knowledge_base=base, name=payload.name, content=payload.content,
         folder_path=validate_folder_path(payload.folder_path),
+        sensitivity_level=payload.sensitivity,
     )
     AuditService(db).record(
         action="knowledge.document.add",

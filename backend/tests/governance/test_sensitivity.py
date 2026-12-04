@@ -1,0 +1,217 @@
+"""数据分级（L1–L4）的语义与落地位置。
+
+覆盖三件事：
+
+1. **级别原语**：非法值不静默降级、取严不取松、开关关闭时等价于现状；
+2. **继承**：知识库 → 文档（含上传路径与产物索引路径）；
+3. **判定**：成员可读上限过滤列表、外发矩阵按「目的地 × 级别」拒绝。
+"""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.core.errors import AppError
+from app.core.security import Principal
+from app.db.session import SessionLocal
+from app.models.entities import AuditLog
+from app.services.governance import abac, data_egress, sensitivity
+
+
+@pytest.fixture
+def strict_mode(monkeypatch):
+    """打开分级总开关（默认关，关闭时一切按 L1 处理）。"""
+    monkeypatch.setattr(settings, "sensitivity_enabled", True)
+    return True
+
+
+# ---------------------------------------------------------------------------
+# 级别原语
+# ---------------------------------------------------------------------------
+
+
+def test_unknown_level_is_rejected_not_downgraded():
+    with pytest.raises(AppError):
+        sensitivity.normalize("L9")
+    with pytest.raises(AppError):
+        sensitivity.normalize("secret")
+
+
+def test_max_level_takes_strictest():
+    assert sensitivity.max_level("L1", "L3", "L2") == "L3"
+    assert sensitivity.max_level(None, "", "L4") == "L4"
+    assert sensitivity.max_level() == "L1"
+
+
+def test_switch_off_means_everything_is_l1(monkeypatch):
+    monkeypatch.setattr(settings, "sensitivity_enabled", False)
+    assert sensitivity.effective("L4") == "L1"
+    assert sensitivity.exceeds("L4", "L1") is False  # 关闭时上限不生效
+    sensitivity.require_within("L4", "L1")  # 不抛
+
+
+def test_switch_on_enforces_ceiling(strict_mode):
+    assert sensitivity.exceeds("L3", "L2") is True
+    with pytest.raises(AppError) as excinfo:
+        sensitivity.require_within("L3", "L2")
+    assert excinfo.value.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# 继承
+# ---------------------------------------------------------------------------
+
+
+def _create_base(client, level: str, name: str = "机密库") -> dict:
+    response = client.post(
+        "/api/v1/knowledge-bases", json={"name": name, "sensitivity": level}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _add_document(client, base_id: str, name: str = "文档", **extra) -> dict:
+    payload = {"name": name, "content": f"{name}的正文内容，用于切块。", **extra}
+    response = client.post(f"/api/v1/knowledge-bases/{base_id}/documents", json=payload)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_document_inherits_knowledge_base_level(client):
+    base = _create_base(client, "L3")
+    assert base["sensitivity"] == "L3"
+
+    document = _add_document(client, base["id"])
+    assert document["sensitivity"] == "L3"
+    assert document["sensitivity_source"] == "inherited"
+
+
+def test_document_explicit_level_is_marked_manual(client):
+    base = _create_base(client, "L3")
+    document = _add_document(client, base["id"], sensitivity="L4")
+    assert document["sensitivity"] == "L4"
+    assert document["sensitivity_source"] == "manual"
+
+
+def test_invalid_level_is_422(client):
+    response = client.post(
+        "/api/v1/knowledge-bases", json={"name": "x", "sensitivity": "L9"}
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_downgrade_writes_audit_with_reason(client):
+    base = _create_base(client, "L3")
+    response = client.patch(
+        f"/api/v1/knowledge-bases/{base['id']}", json={"sensitivity": "L1"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["sensitivity"] == "L1"
+
+    with SessionLocal() as db:
+        entry = db.scalar(
+            select(AuditLog).where(AuditLog.action == "sensitivity.downgrade")
+        )
+    assert entry is not None
+    assert entry.detail["from"] == "L3"
+    assert entry.detail["to"] == "L1"
+
+
+def test_agent_cap_persists(client):
+    response = client.post(
+        "/api/v1/agents", json={"name": "受限 Agent", "sensitivity_cap": "L2"}
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["sensitivity_cap"] == "L2"
+
+
+# ---------------------------------------------------------------------------
+# 判定：成员上限与外发矩阵
+# ---------------------------------------------------------------------------
+
+
+class _Resource:
+    """只带判定需要的属性，避免为一条规则造一整个 ORM 对象。"""
+
+    def __init__(self, level: str, resource_id: str = "r1") -> None:
+        self.id = resource_id
+        self.sensitivity = level
+        self.owner_id = "someone"
+        self.labels: dict = {}
+
+
+def test_member_cap_filters_list(strict_mode, monkeypatch):
+    principal = Principal(key_id="key-1", name="dev", role="developer")
+    monkeypatch.setattr(abac, "member_sensitivity_limit", lambda db, p: "L2")
+
+    with SessionLocal() as db:
+        visible = abac.visible(
+            db,
+            principal,
+            action="read",
+            resource_type="artifact",
+            items=[_Resource("L1", "a"), _Resource("L3", "b"), _Resource("L4", "c")],
+        )
+    assert [item.id for item in visible] == ["a"]
+
+
+def test_member_cap_denies_single_resource(strict_mode, monkeypatch):
+    principal = Principal(key_id="key-1", name="dev", role="developer")
+    monkeypatch.setattr(abac, "member_sensitivity_limit", lambda db, p: "L2")
+
+    decision = abac.decide(
+        None, principal, action="read", resource_type="artifact",
+        resource=_Resource("L3"),
+    )
+    assert decision.allowed is False
+    assert "上限" in decision.reason
+
+
+def test_egress_matrix_denies_by_level(monkeypatch):
+    monkeypatch.setattr(settings, "data_egress_enabled", True)
+    monkeypatch.setattr(settings, "sensitivity_enabled", True)
+    monkeypatch.setattr(
+        settings,
+        "data_egress_allowlist",
+        {
+            "default": [
+                # 旧格式：等价于「不限级别」，升级不能把存量配置变成全量拒绝。
+                "model:https://legacy.example.com/v1/chat/completions",
+                {
+                    "target": "model:https://api.example.com/v1/chat/completions",
+                    "max_sensitivity": "L2",
+                },
+            ]
+        },
+    )
+
+    data_egress.check_destination(
+        "model", "https://legacy.example.com/v1/chat/completions", "L4"
+    )
+    data_egress.check_destination(
+        "model", "https://api.example.com/v1/chat/completions", "L2"
+    )
+
+    with pytest.raises(AppError) as excinfo:
+        data_egress.check_destination(
+            "model", "https://api.example.com/v1/chat/completions", "L3"
+        )
+    assert excinfo.value.status_code == 403
+    # 错误信息里只有级别，没有负载内容。
+    assert "L3" in excinfo.value.message
+
+    with SessionLocal() as db:
+        entry = db.scalar(select(AuditLog).where(AuditLog.action == "egress.deny"))
+    assert entry is not None
+    assert entry.detail["sensitivity"] == "L3"
+
+
+def test_egress_unknown_destination_still_denied(monkeypatch):
+    """分级不能放松原有的目的地白名单：未列出的目的地照样拒绝。"""
+    monkeypatch.setattr(settings, "data_egress_enabled", True)
+    monkeypatch.setattr(settings, "data_egress_allowlist", {"default": []})
+
+    with pytest.raises(AppError):
+        data_egress.check_destination("model", "https://evil.example.com/v1", "L1")

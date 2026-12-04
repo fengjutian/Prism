@@ -180,13 +180,17 @@ def update_membership(
             db, membership, principal=principal, action="membership.update"
         )
     membership.role = payload.role
+    if payload.max_sensitivity is not None:
+        # 可读级别上限（V0.5）。与角色放在同一条更新里：
+        # 「把一个人降成只看 L2」通常是一次动作，拆两次容易漏。
+        membership.max_sensitivity = payload.max_sensitivity
     AuditService(db).record(
         action="membership.update",
         actor=principal_actor(principal),
         resource=f"membership:{membership.subject}",
         decision="allow",
         reason=f"角色 {previous} → {payload.role}",
-        detail={"from": previous, "to": payload.role},
+        detail={"from": previous, "to": payload.role, "max_sensitivity": membership.max_sensitivity},
     )
     db.commit()
     db.refresh(membership)

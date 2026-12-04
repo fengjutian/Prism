@@ -27,7 +27,7 @@ from app.db.session import get_db
 from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import ErrorEnvelope, IndexJobRead, KnowledgeDocumentRead, KnowledgeFolderSyncResult
 from app.services.audit.service import AuditService
-from app.services.governance import abac
+from app.services.governance import abac, sensitivity
 from app.services.knowledge_base.folders import validate_folder_path
 from app.services.knowledge_base.index_jobs import (
     DOC_PENDING,
@@ -112,6 +112,8 @@ async def upload_document_file(
         folder_path=folder_path,
         content="",
         index_status=DOC_PENDING,
+        sensitivity=sensitivity.normalize_or(base.sensitivity, sensitivity.default_level()),
+        sensitivity_source="inherited",
     )
     db.add(document)
     db.flush()
@@ -219,6 +221,8 @@ async def sync_folder_file(
         document = KnowledgeDocument(
             knowledge_base_id=base_id, name=filename, folder_path=folder_path, content="",
             index_status=DOC_PENDING, sync_source_key=source_key, sync_relative_path=relative_path,
+            sensitivity=sensitivity.normalize_or(base.sensitivity, sensitivity.default_level()),
+            sensitivity_source="inherited",
         )
         db.add(document)
         db.flush()

@@ -186,6 +186,13 @@ class Settings(BaseSettings):
     mcp_servers: dict[str, McpServerConfig] = Field(default_factory=dict)
     data_egress_enabled: bool = False
     data_egress_allowlist: dict[str, list[str]] = Field(default_factory=dict)
+    # ---- 数据分级（sensitivity，V0.5）----
+    # 总开关，默认关：关闭时全链路按 L1 处理，行为与引入分级之前逐字节一致。
+    # 打开后，未显式打标的资源按 default_sensitivity 处理（不是"不限制"）。
+    # 两项都在运行时配置白名单里，支持租户级覆盖与热生效。
+    sensitivity_enabled: bool = False
+    # 租户默认级别：L1 / L2 / L3 / L4，默认 L1（不额外限制）。
+    default_sensitivity: str = "L1"
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连

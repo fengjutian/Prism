@@ -53,8 +53,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
-from app.models.entities import AbacRule, Conversation
+from app.models.entities import AbacRule, Conversation, Membership
 from app.services.audit.service import AuditService
+from app.services.governance import sensitivity
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,9 @@ _SUBJECT_REFS = {
     "$subject.user_id": "user_id",
     "$subject.key_id": "key_id",
     "$subject.role": "role",
+    # 成员可读的数据级别上限（V0.5）：规则可以写成
+    # {"sensitivity": "$subject.max_sensitivity"}，语义是「不超过我能看的级别」。
+    "$subject.max_sensitivity": "max_sensitivity",
 }
 
 
@@ -89,9 +93,14 @@ def _flatten_labels(labels: Any) -> dict[str, Any]:
 
 
 def resource_attributes(resource: Any) -> dict[str, Any]:
-    """把资源对象拍平成可匹配的属性字典。"""
+    """把资源对象拍平成可匹配的属性字典。
+
+    `sensitivity` / `sensitivity_cap` 是 V0.5 加的第一类属性：
+    它们**不进 `labels`**——级别要能比较、要能被外发与留存复用，
+    塞进自由标签会退化成"可选备注"（见 docs/features/governance/information-confidentiality.md §4.2）。
+    """
     attrs: dict[str, Any] = {}
-    for name in ("id", "name", "owner_id", "tenant_id"):
+    for name in ("id", "name", "owner_id", "tenant_id", "sensitivity", "sensitivity_cap"):
         value = getattr(resource, name, None)
         if value is not None:
             attrs[name] = value
@@ -99,11 +108,33 @@ def resource_attributes(resource: Any) -> dict[str, Any]:
     return attrs
 
 
-def _subject_attributes(principal: Principal) -> dict[str, Any]:
+def member_sensitivity_limit(db: Session, principal: Principal) -> str:
+    """成员的可读级别上限；没有会员记录或分级关闭时是 L4（不限制）。
+
+    对象存储的是 `principal.key_id`（与 OIDC 的 subject 对齐，见 identity/tenants.py），
+    不是 user_id：`Membership.subject` 的唯一键就是它。
+    """
+    if not sensitivity.enabled():
+        return sensitivity.HIGHEST
+    if principal.platform_admin:
+        return sensitivity.HIGHEST
+    if principal.role == "admin" and settings.abac_admin_bypass:
+        return sensitivity.HIGHEST
+    subject = principal.key_id or principal.user_id
+    if not subject:
+        return sensitivity.default_level()
+    row = db.scalar(select(Membership).where(Membership.subject == subject))
+    if row is None:
+        return sensitivity.HIGHEST
+    return sensitivity.normalize_or(getattr(row, "max_sensitivity", None), sensitivity.HIGHEST)
+
+
+def _subject_attributes(db: Session, principal: Principal) -> dict[str, Any]:
     return {
         "user_id": principal.user_id or principal.key_id,
         "key_id": principal.key_id,
         "role": principal.role,
+        "max_sensitivity": member_sensitivity_limit(db, principal),
     }
 
 
@@ -119,8 +150,7 @@ def _matches_subject(rule: AbacRule, principal: Principal) -> bool:
     return True
 
 
-def _matches_resource(rule: AbacRule, principal: Principal, attrs: dict[str, Any]) -> bool:
-    subject = _subject_attributes(principal)
+def _matches_resource(rule: AbacRule, subject: dict[str, Any], attrs: dict[str, Any]) -> bool:
     for key, expected in (rule.match or {}).items():
         if isinstance(expected, str) and expected in _SUBJECT_REFS:
             expected = subject[_SUBJECT_REFS[expected]]
@@ -156,7 +186,27 @@ def decide(
     resource: Any,
     rules: Sequence[AbacRule] | None = None,
 ) -> AbacDecision:
-    """对单个资源做授权判定。"""
+    """对单个资源做授权判定。
+
+    判定顺序：**分级上限 → ABAC 开关 → 平台超管 → admin 绕过 → 规则**。
+    分级上限排在最前面，是因为它回答的是「这个人能不能看这个级别的数据」，
+    而不是「要不要走资源规则」——把机密文档给一个上限 L2 的成员，
+    就算他命中了 owner 放行规则也不该放行。
+    """
+    subject: dict[str, Any] | None = None
+    if sensitivity.enabled():
+        subject = _subject_attributes(db, principal)
+        level = getattr(resource, "sensitivity", None)
+        if level is not None and sensitivity.exceeds(level, subject["max_sensitivity"]):
+            return AbacDecision(
+                False,
+                f"数据级别 {sensitivity.describe(level)} 超过可读上限 "
+                f"{sensitivity.describe(subject['max_sensitivity'])}",
+                None,
+                None,
+                True,
+            )
+
     if not settings.abac_enabled:
         return AbacDecision(True, "ABAC 已关闭，沿用角色授权")
     if resource_type not in RESOURCE_TYPES:
@@ -172,13 +222,14 @@ def decide(
     if not candidates:
         return AbacDecision(True, "该资源类型未配置 ABAC 规则，沿用角色授权")
 
+    subject = subject or _subject_attributes(db, principal)
     attrs = resource_attributes(resource)
     denies: list[AbacRule] = []
     allows: list[AbacRule] = []
     for rule in candidates:
         if not _matches_subject(rule, principal):
             continue
-        if not _matches_resource(rule, principal, attrs):
+        if not _matches_resource(rule, subject, attrs):
             continue
         if rule.effect == EFFECT_DENY:
             denies.append(rule)
@@ -261,9 +312,19 @@ def visible(
 ) -> list[Any]:
     """过滤列表：只保留当前身份可访问的资源。
 
+    分级上限**先于**规则生效：列表里混着 L1 和 L4 时，上限 L2 的成员连
+    「这条记录存在」都不该看到，所以先按级别筛一遍，再看规则。
     没有规则（或 admin 绕过）时原样返回，避免无谓的逐行判定。
     """
     materialized = list(items)
+    if sensitivity.enabled():
+        cap = member_sensitivity_limit(db, principal)
+        materialized = [
+            item
+            for item in materialized
+            if getattr(item, "sensitivity", None) is None
+            or not sensitivity.exceeds(item.sensitivity, cap)
+        ]
     if not settings.abac_enabled or principal.platform_admin:
         return materialized
     if principal.role == "admin" and settings.abac_admin_bypass:

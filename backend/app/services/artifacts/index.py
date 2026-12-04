@@ -344,6 +344,9 @@ def _write_document(db: Session, *, artifact: ToolArtifact, text: str) -> bool:
                 name=artifact.path[:200],
                 content=text,
                 index_status=DOC_READY,
+                # 索引文档继承产物级别：产物正文被检索到，也仍然是同一个级别。
+                sensitivity=artifact.sensitivity,
+                sensitivity_source="inherited",
             )
             db.add(document)
             db.flush()

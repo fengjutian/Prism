@@ -69,6 +69,9 @@ class SettingSpec:
     description: str
     minimum: float | None = None
     maximum: float | None = None
+    # 字符串枚举的闭集：非空时只接受列出的值（数据分级这类有序枚举需要它，
+    # 否则一个手滑的 "L9" 会存进去，之后所有判定都悄悄回落到默认值）。
+    choices: tuple[str, ...] | None = None
 
 
 # 白名单：只开放明确列出的键。
@@ -182,6 +185,20 @@ WHITELIST: dict[str, SettingSpec] = {
             minimum=1.0,
             maximum=3_600.0,
         ),
+        SettingSpec(
+            key="sensitivity_enabled",
+            value_type="bool",
+            label="数据分级管控",
+            description="开启后，资源的数据级别参与外发、授权与审计判定；"
+            "关闭时按 L1 处理，行为与未引入分级一致。",
+        ),
+        SettingSpec(
+            key="default_sensitivity",
+            value_type="str",
+            label="默认数据级别",
+            description="没有显式打标的资源按这个级别处理。",
+            choices=("L1", "L2", "L3", "L4"),
+        ),
     )
 }
 
@@ -248,6 +265,12 @@ def coerce(spec: SettingSpec, value: Any) -> Any:
         if not isinstance(value, str):
             raise _type_error(spec, "字符串")
         typed = value
+        if spec.choices is not None and typed not in spec.choices:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"运行时配置 {spec.key} 只接受 {' / '.join(spec.choices)}",
+                status_code=422,
+            )
 
     if isinstance(typed, int | float) and not isinstance(typed, bool):
         if spec.minimum is not None and typed < spec.minimum:

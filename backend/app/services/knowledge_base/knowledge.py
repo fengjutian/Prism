@@ -23,6 +23,7 @@ from app.models.entities import (
     KnowledgeChunk,
     KnowledgeDocument,
 )
+from app.services.governance import sensitivity
 from app.services.knowledge_base.chunking import chunk_text
 from app.services.knowledge_base.embeddings import (
     EmbeddingProvider,
@@ -245,13 +246,26 @@ def add_document(
     name: str,
     content: str,
     folder_path: str = "",
+    sensitivity_level: str | None = None,
 ) -> KnowledgeDocument:
     """导入纯文本文档：建文档 + 切块入库，一次完成。
 
     纯文本没有「慢的那一步」——内容已经在手里，切块和向量化都是本地
     毫秒级操作。入队只会让用户多等一轮轮询，没有任何收益，所以这条
     路径保持同步。**文件上传**才是慢路径，走索引队列。
+
+    级别继承：显式给了就用显式值（`source=manual`），否则继承知识库
+    （`source=inherited`）。继承发生在**建文档时**而不是检索时，
+    这样文档离开所在库（移动、导出）也不会掉级别。
     """
+    if sensitivity_level is not None:
+        level = sensitivity.normalize(sensitivity_level)
+        level_source = "manual"
+    else:
+        level = sensitivity.normalize_or(
+            getattr(knowledge_base, "sensitivity", None), sensitivity.default_level()
+        )
+        level_source = "inherited"
     document = KnowledgeDocument(
         knowledge_base_id=knowledge_base.id,
         name=name,
@@ -259,6 +273,8 @@ def add_document(
         content=content,
         editable_text=True,
         index_status=DOC_READY,
+        sensitivity=level,
+        sensitivity_source=level_source,
     )
     db.add(document)
     db.flush()

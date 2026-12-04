@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.request_context import principal_var
-from app.models.entities import KnowledgeBase
-from app.services.governance import abac
+from app.models.entities import KnowledgeBase, KnowledgeDocument
+from app.services.governance import abac, sensitivity
 from app.services.knowledge_base.knowledge import (
     agent_allowed,
     search_chunks,
@@ -41,6 +41,9 @@ class KnowledgeBlock:
     hits: int
     citations: tuple[dict, ...] = ()
     directory: str = ""
+    # 本轮注入片段里最严的数据级别（V0.5）：会话据此升级，
+    # 外发检查再按会话级别判断能不能发给这个供应商。
+    sensitivity: str = "L1"
 
 
 def _describe_base(db: Session, base_id: str) -> KnowledgeBase | None:
@@ -86,6 +89,10 @@ def build_knowledge_block(
     if not bases:
         return KnowledgeBlock(text="", bases_used=0, hits=0)
 
+    # 库级级别先算出来：即使没有命中片段，目录里也带着库名与描述，
+    # 那同样是数据——不能被「没命中」当成「没接触」。
+    base_level = sensitivity.max_level(*(getattr(base, "sensitivity", None) for base in bases.values()))
+
     directory = (
         "## 本轮可用知识库目录\n"
         "以下 JSON 是知识库元数据。使用 knowledge_search 时可将 id 作为 knowledge_base_id。"
@@ -108,7 +115,9 @@ def build_knowledge_block(
         logger.warning("conversation knowledge search failed", extra={"fields": {"error": exc.message}})
         hits = []
     if not hits:
-        return KnowledgeBlock(text="", bases_used=0, hits=0, directory=directory)
+        return KnowledgeBlock(
+            text="", bases_used=0, hits=0, directory=directory, sensitivity=base_level
+        )
 
     lines = [
         "## 会话绑定的知识库检索结果",
@@ -124,7 +133,18 @@ def build_knowledge_block(
             "document": hit.document_name, "chunk_id": hit.chunk_id, "seq": hit.seq,
         })
         lines.append(f"[{label}]（{base.name} · {hit.document_name}）{hit.text}")
+    # 只有真正注入的文档才算进本轮级别：库级是上限，文档可以更严。
+    # 一次查询取回，避免按片段逐条查（命中最多 6 条，但 N+1 没有意义）。
+    doc_ids = {hit.document_id for hit in hits}
+    doc_levels = (
+        list(db.scalars(select(KnowledgeDocument.sensitivity).where(KnowledgeDocument.id.in_(doc_ids))))
+        if doc_ids
+        else []
+    )
+    level = sensitivity.max_level(base_level, *doc_levels)
+
     return KnowledgeBlock(
         text="\n".join(lines), bases_used=len({hit.knowledge_base_id for hit in hits}),
         hits=len(citations), citations=tuple(citations), directory=directory,
+        sensitivity=level,
     )

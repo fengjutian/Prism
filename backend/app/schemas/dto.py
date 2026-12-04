@@ -29,6 +29,11 @@ def _assume_utc(value: object) -> object:
 
 UtcDatetime = Annotated[datetime, BeforeValidator(_assume_utc)]
 
+# 数据级别（V0.5）。固定四级有序枚举，跨接口复用同一个类型：
+# 前端据此渲染徽标，后端据此做 422 校验（非法值不进库）。
+# 见 docs/features/governance/information-confidentiality.md §4。
+SensitivityLevel = Literal["L1", "L2", "L3", "L4"]
+
 
 class Page[T](BaseModel):
     """列表接口的统一分页信封。"""
@@ -84,6 +89,8 @@ class AgentCreate(BaseModel):
     secret_names: list[str] = Field(default_factory=list, max_length=20)
     # 资源级授权属性（ABAC）。owner_id 由服务端按当前身份写入，这里不可指定。
     labels: dict[str, Any] = Field(default_factory=dict)
+    # 数据分级上限（V0.5）：超过该级别的数据不允许进入这个 Agent 的上下文。
+    sensitivity_cap: SensitivityLevel = "L4"
     # 语义缓存：按 Agent opt-in，默认关。
     semantic_cache_enabled: bool = False
 
@@ -113,6 +120,7 @@ class AgentUpdate(BaseModel):
     default_knowledge_base_ids: list[str] | None = Field(default=None, max_length=5)
     secret_names: list[str] | None = Field(default=None, max_length=20)
     labels: dict[str, Any] | None = None
+    sensitivity_cap: SensitivityLevel | None = None
     # 呈现层：聊天空态的欢迎语与快捷提示。不进版本快照，理由见 Agent 模型注释。
     welcome_message: str | None = Field(default=None, max_length=4000)
     quick_prompts: list[QuickPromptWrite] | None = Field(default=None, max_length=12)
@@ -162,6 +170,8 @@ class AgentRead(BaseModel):
     semantic_cache_enabled: bool = False
     directory_guard_enabled: bool = False
     local_directory_access: Literal["deny", "read", "edit"] = "deny"
+    # 数据分级上限（V0.5）
+    sensitivity_cap: SensitivityLevel = "L4"
     # 当前人设代号（运行时叠加层）。为空 = 无人设。
     persona_code: str | None = None
     # 该 Agent 绑定的工具名列表。空 = 不额外限制。
@@ -593,6 +603,8 @@ class ConversationRead(BaseModel):
     knowledge_filters: KnowledgeDocumentMetadata = Field(default_factory=KnowledgeDocumentMetadata)
     # 团队会话：非空表示这个会话由某个团队协调（见 docs/features/agents/team-collaboration.md）
     team_id: str | None = None
+    # 会话累积的数据级别（V0.5）：只升不降，决定后续轮次的外发上限。
+    sensitivity: SensitivityLevel = "L1"
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -895,6 +907,7 @@ class ToolArtifactRead(BaseModel):
     path: str
     size_bytes: int
     sha256: str
+    sensitivity: SensitivityLevel = "L1"
     created_at: UtcDatetime
 
 
@@ -937,6 +950,8 @@ class KnowledgeBaseCreate(BaseModel):
     allowed_agent_ids: list[str] = Field(default_factory=list, max_length=50)
     # 资源级授权属性（owner_id 由服务端写入）
     labels: dict[str, Any] = Field(default_factory=dict)
+    # 库级数据级别（V0.5）：其下未显式打标的文档继承它。
+    sensitivity: SensitivityLevel = "L1"
 
 
 class KnowledgeBaseUpdate(BaseModel):
@@ -944,6 +959,7 @@ class KnowledgeBaseUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     allowed_agent_ids: list[str] | None = Field(default=None, max_length=50)
     labels: dict[str, Any] | None = None
+    sensitivity: SensitivityLevel | None = None
 
 
 class KnowledgeDocumentCounts(BaseModel):
@@ -966,6 +982,7 @@ class KnowledgeBaseRead(BaseModel):
     allowed_agent_ids: list[str] = Field(default_factory=list)
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)
+    sensitivity: SensitivityLevel = "L1"
     created_at: UtcDatetime
 
 
@@ -974,6 +991,8 @@ class KnowledgeDocumentCreate(BaseModel):
     folder_path: str = Field(default="", max_length=1024)
     # 先只支持纯文本导入；文件解析（PDF/OCR）是后续的事
     content: str = Field(min_length=1, max_length=500_000)
+    # 不传则继承知识库级别（V0.5）。
+    sensitivity: SensitivityLevel | None = None
 
 
 class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
@@ -990,6 +1009,8 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
     index_error: str = ""
     update_status: str = ""
     update_error: str = ""
+    sensitivity: SensitivityLevel = "L1"
+    sensitivity_source: str = "inherited"
     created_at: UtcDatetime
 
 
@@ -1119,6 +1140,7 @@ class MemoryCreate(BaseModel):
     agent_id: str | None = None
     tags: list[str] = Field(default_factory=list, max_length=10)
     source_conversation_id: str | None = None
+    sensitivity: SensitivityLevel | None = None
 
 
 class MemoryRead(BaseModel):
@@ -1128,6 +1150,7 @@ class MemoryRead(BaseModel):
     content: str
     tags: list[str] = Field(default_factory=list)
     source_conversation_id: str | None = None
+    sensitivity: SensitivityLevel = "L1"
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -1583,10 +1606,13 @@ class MembershipCreate(BaseModel):
     # 与 Principal.key_id 对齐，例如 oidc:user-1
     subject: str = Field(min_length=1, max_length=200)
     role: Literal["admin", "developer", "viewer"] = "viewer"
+    # 成员可读的数据级别上限（V0.5）。默认 L4（不限制）。
+    max_sensitivity: SensitivityLevel = "L4"
 
 
 class MembershipUpdate(BaseModel):
     role: Literal["admin", "developer", "viewer"]
+    max_sensitivity: SensitivityLevel | None = None
 
 
 class MembershipRead(BaseModel):
@@ -1594,6 +1620,7 @@ class MembershipRead(BaseModel):
     id: str
     subject: str
     role: str
+    max_sensitivity: SensitivityLevel = "L4"
     created_at: UtcDatetime
 
 
@@ -2098,3 +2125,59 @@ class GuardrailEventRead(BaseModel):
     content_chars: int
     run_id: str | None
     created_at: UtcDatetime
+
+
+# ---------------------------------------------------------------------------
+# 数据分级（V0.5）
+# ---------------------------------------------------------------------------
+
+
+class SensitivityLevelRead(BaseModel):
+    """一个级别的展示信息。级别本身是固定枚举，这里只给名称，不给增删。"""
+
+    code: SensitivityLevel
+    name: str
+    rank: int
+
+
+class EgressDestinationRead(BaseModel):
+    """一条外发目的地规则：目标 + 允许接收的最严级别。"""
+
+    target: str
+    max_sensitivity: SensitivityLevel
+
+
+class ConfidentialitySettingsRead(BaseModel):
+    """生效中的分级配置。
+
+    `sources` 说明每个键的生效来源（env / tenant / default）——
+    「界面改了为什么不生效」几乎总是因为环境变量把值钉死了，
+    把来源直接返回给前端比写一段文档更有效。
+    """
+
+    enabled: bool
+    default_sensitivity: SensitivityLevel
+    sources: dict[str, str] = Field(default_factory=dict)
+    levels: list[SensitivityLevelRead] = Field(default_factory=list)
+    egress: list[EgressDestinationRead] = Field(default_factory=list)
+
+
+class ConfidentialitySettingsUpdate(BaseModel):
+    """改租户级开关与默认级别。
+
+    只接受显式传的字段（PATCH 语义）；两项都在运行时配置白名单内，
+    写进去之后热生效，不需要重启。环境变量显式设置时，写仍会成功但不会生效——
+    `ConfidentialitySettingsRead.sources` 会把这件事说清楚。
+    """
+
+    enabled: bool | None = None
+    default_sensitivity: SensitivityLevel | None = None
+
+    @model_validator(mode="after")
+    def reject_empty(self):
+        if not self.model_fields_set:
+            raise ValueError("至少提供一个字段")
+        for name in self.model_fields_set:
+            if getattr(self, name) is None:
+                raise ValueError(f"{name} 不能显式设为 null")
+        return self

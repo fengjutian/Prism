@@ -28,6 +28,7 @@ from app.api.v1.agents.agent_release import router as agent_release_router
 from app.api.v1.agents.agent_template import router as agent_template_router
 from app.api.v1.agents.agent_version import router as agent_version_router
 from app.api.v1.agents.avatar import router as avatar_router
+from app.api.v1.governance.confidentiality import router as confidentiality_router
 from app.api.v1.agents.avatar_upload import router as avatar_upload_router
 from app.api.v1.agents.avatar_upload import unavailable_router as avatar_upload_unavailable
 from app.api.v1.agents.expert_market import router as expert_market_router
@@ -148,6 +149,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(approval_router)
     app.include_router(approval_flow_router)
     app.include_router(runtime_settings_router)
+    app.include_router(confidentiality_router)
     app.include_router(preference_router)
 
     # ── 知识库 ─────────────────────────────────────────────────────────────

@@ -31,7 +31,7 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Conversation, Run, ToolArtifact, ToolInvocation, now_utc
 from app.services.artifacts import index as artifact_index
 from app.services.execution.executor_client import ExecutorArtifact
-from app.services.governance import abac
+from app.services.governance import abac, sensitivity
 from app.services.storage.base import StorageError
 from app.services.storage.keys import safe_relative_path
 from app.services.storage.registry import get_storage_backend
@@ -240,6 +240,9 @@ class ArtifactStore:
                 path=item.relative_path,
                 size_bytes=item.size,
                 sha256=item.sha256,
+                # 产物继承本次运行的级别：运行读过 L3 文档，它产出的文件同样是 L3。
+                # 取 run 上下文而不是工具参数，避免「工具忘了声明」变成降级通道。
+                sensitivity=sensitivity.effective(sensitivity.run_level()),
                 created_at=now_utc(),
             )
             self._db.add(row)

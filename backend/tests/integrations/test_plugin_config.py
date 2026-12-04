@@ -1,4 +1,4 @@
-"""插件的「每 Agent 配置」：校验、落库、随调用下发。
+﻿"""插件的「每 Agent 配置」：校验、落库、随调用下发。
 
 两条性质值得单独守：
 
@@ -11,11 +11,11 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from pathlib import Path
 
 import pytest
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.models.entities import ToolDefinition
 from app.services.integrations import plugin_config, plugins
 from app.services.tooling import tool_executor
@@ -92,15 +92,15 @@ def test_defaults_come_from_manifest(plugin_dir):
 def test_validate_rejects_unknown_field(plugin_dir):
     spec = plugins.find_plugin("greeter")
     assert spec is not None
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(AppError) as excinfo:
         plugin_config.validate_config(spec, {"nope": "x"})
-    assert excinfo.value.status_code == 422  # type: ignore[attr-defined]
+    assert excinfo.value.status_code == 422
 
 
 def test_validate_requires_missing_required_field(plugin_dir):
     spec = plugins.find_plugin("greeter")
     assert spec is not None
-    with pytest.raises(Exception):
+    with pytest.raises(AppError):
         plugin_config.validate_config(spec, {"prefix": "hi"})
     ok = plugin_config.validate_config(spec, {"token": "t"})
     assert ok["token"] == "t"
@@ -118,7 +118,7 @@ def test_validate_requires_missing_required_field(plugin_dir):
 def test_validate_rejects_wrong_types(plugin_dir, values):
     spec = plugins.find_plugin("greeter")
     assert spec is not None
-    with pytest.raises(Exception):
+    with pytest.raises(AppError):
         plugin_config.validate_config(spec, values)
 
 
@@ -238,3 +238,4 @@ def test_plugin_without_config_gets_empty_envelope(plugin_dir):
     )
     result = asyncio.run(tool_executor.execute_tool(tool, {"text": "hi"}))
     assert result["config"] == {}
+

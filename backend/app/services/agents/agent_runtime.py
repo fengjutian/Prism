@@ -55,7 +55,7 @@ from app.services.execution.runs import (
     RunRecorder,
     finalize_failure,
 )
-from app.services.governance import guardrails
+from app.services.governance import guardrails, sensitivity
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.governance.policy import PolicyEngine
 from app.services.identity.teams import context_block as team_context_block
@@ -554,6 +554,17 @@ class AgentRuntime:
                 knowledge_bases=knowledge.bases_used,
                 knowledge_hits=knowledge.hits,
             )
+
+        # ---- 数据分级（V0.5）----
+        # 本次运行的级别 = 会话已累积级别 与 本轮注入的知识片段级别 的较严者。
+        # 会话**只升不降**：一旦碰过 L3，后续轮次也不能再发给只允许 L2 的供应商。
+        # 级别随后被外发检查（services/governance/data_egress.py）读取，
+        # 所以必须在任何模型调用之前设置。
+        run_level = sensitivity.max_level(conversation.sensitivity, knowledge.sensitivity)
+        sensitivity.ensure_agent_cap(agent.sensitivity_cap, run_level)
+        if sensitivity.rank(run_level) > sensitivity.rank(conversation.sensitivity or sensitivity.LOWEST):
+            conversation.sensitivity = run_level
+        sensitivity.set_run_level(run_level)
 
         # system 提示词的构成——占用分解要能回答「空间被谁吃了」
         context_parts: dict[str, int] = {

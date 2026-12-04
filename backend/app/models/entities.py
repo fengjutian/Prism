@@ -73,6 +73,12 @@ class Agent(TenantScoped):
     # 之后只能由平台超管改；labels 是任意字符串键值，交给 ABAC 规则匹配。
     owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    # 数据分级上限（V0.5）：该 Agent 允许处理的最严级别，超过即拒绝本次运行。
+    # 默认 L4（不限制）——分级是叠加维度，不配置就不改变现有行为。
+    # 见 services/governance/sensitivity.py 与 docs/features/governance/information-confidentiality.md。
+    sensitivity_cap: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L4", server_default="L4"
+    )
     # 自定义头像：文件在 StorageBackend 里，库里只存 key 与内容指纹。
     # 没有头像时前端回退到按 agent.id 生成的 DiceBear 图。
     avatar_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
@@ -213,6 +219,11 @@ class Conversation(TenantScoped):
     # 团队会话（V0.4）：非空表示这个会话由某个团队协调，运行时注入成员清单，
     # 且 spawn_subagent 只能派给该团队成员。
     team_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # 会话的数据级别（V0.5）：取历史消息附件与本轮检索片段的最严者，**只升不降**。
+    # 它决定这次运行的外发上限：会话一旦碰过 L3，后续请求就不能再发给只允许 L2 的供应商。
+    sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L1", server_default="L1"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     agent: Mapped[Agent] = relationship(back_populates="conversations")
@@ -349,6 +360,10 @@ class KnowledgeBase(TenantScoped):
     # 用户的知识库列表里（它装的是产物，不是用户上传的文档）。
     # 标了 is_system 的库在列表接口里被过滤掉，但检索照常走。
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # 库级默认级别（V0.5）：其下未显式打标的文档继承它（见 services/governance/sensitivity.py）。
+    sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L1", server_default="L1"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -387,6 +402,15 @@ class KnowledgeDocument(TenantScoped):
     index_error: Mapped[str] = mapped_column(Text, default="", server_default="")
     update_status: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     update_error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # 文档级数据级别（V0.5）。source 记录它是怎么来的：
+    # manual（人工标注）/ inherited（继承知识库）/ policy（按租户默认）。
+    # 检索与注入按 max(文档级别, 知识库级别) 判定，避免「库里先标 L3、文档后标 L1」漏判。
+    sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L1", server_default="L1"
+    )
+    sensitivity_source: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="inherited", server_default="inherited"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -579,6 +603,10 @@ class Memory(TenantScoped):
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
     tags: Mapped[list] = mapped_column(JSON, default=list)
+    # 记忆级别（V0.5）：从来源会话提炼时继承会话级别，人工新增按默认级别。
+    sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L1", server_default="L1"
+    )
     source_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     updated_at: Mapped[datetime] = mapped_column(
@@ -890,6 +918,11 @@ class Membership(TenantScoped):
     # 与 Principal.key_id 对齐，例如 oidc:user-1
     subject: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="viewer")
+    # 成员可读的数据级别上限（V0.5）。默认 L4（不限制）；
+    # 下调到 L2 表示"这个人看不到 L3/L4 的数据"，即使他有所在资源的 ABAC 权限。
+    max_sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L4", server_default="L4"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -1200,6 +1233,10 @@ class ToolArtifact(TenantScoped):
     path: Mapped[str] = mapped_column(String(400), nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 产物级别（V0.5）：取「输入挂载产物级别」与「工具声明的 max_sensitivity」的较严者。
+    sensitivity: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="L1", server_default="L1"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
