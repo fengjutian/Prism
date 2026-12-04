@@ -352,6 +352,13 @@ class Settings(BaseSettings):
     # **默认 local-hash**：换实现会改变向量空间，老知识库必须重新索引，
     # 所以默认路径逐字节不变是硬要求。
     knowledge_embedding_backend: str = "local-hash"
+    knowledge_remote_embedding_base_url: str = ""
+    knowledge_remote_embedding_api_key: str = ""
+    knowledge_remote_embedding_model: str = ""
+    knowledge_remote_embedding_dimension: int = 0
+    knowledge_remote_embedding_batch_size: int = 16
+    knowledge_remote_embedding_timeout_seconds: float = 20.0
+    knowledge_remote_embedding_min_score: float = 0.3
     # ONNX 后端的模型与 tokenizer 路径（留空 = 不可用）。
     knowledge_onnx_model_path: str = ""
     knowledge_onnx_tokenizer_path: str = ""

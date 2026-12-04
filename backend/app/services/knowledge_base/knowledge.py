@@ -88,7 +88,7 @@ def replace_document_chunks(
     )
     provider = get_embedding_provider()
     knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
-    if old_count and knowledge_base is not None and knowledge_base.embedding_model != provider.name:
+    if knowledge_base is not None and knowledge_base.embedding_model != provider.name:
         other_chunk = db.scalar(select(KnowledgeChunk.id).where(
             KnowledgeChunk.knowledge_base_id == document.knowledge_base_id,
             KnowledgeChunk.document_id != document.id,
@@ -172,7 +172,9 @@ def search_chunks(
     if not rows:
         return []
 
-    query_vector = provider.embed([query])[0]
+    remote = provider.name.startswith("remote:")
+    use_vectors = remote or settings.knowledge_ranking == "vector"
+    query_vector = provider.embed([query])[0] if use_vectors else []
     query_features = lexical_features(query)
     document_names = _document_names(db, {row.document_id for row in rows})
 
@@ -180,9 +182,9 @@ def search_chunks(
     for row in rows:
         chunk_features = lexical_features(row.text)
 
-        if settings.knowledge_ranking == "vector":
+        if use_vectors:
             # 语义/向量排序：仍要求至少共享一个词面特征，避免哈希噪声硬凑
-            if query_features and not query_features & chunk_features:
+            if not remote and query_features and not query_features & chunk_features:
                 continue
             value = cosine(query_vector, list(row.embedding or []))
         else:
@@ -207,7 +209,8 @@ def search_chunks(
         )
     scored.sort(key=lambda hit: hit.score, reverse=True)
     # 分数为 0 说明一个字面特征都没命中，返回它们只是噪音
-    kept = [hit for hit in scored[:top_k] if hit.score > 0]
+    minimum_score = settings.knowledge_remote_embedding_min_score if remote else 0.0
+    kept = [hit for hit in scored[:top_k] if hit.score > 0 and hit.score >= minimum_score]
     # 编号在排序之后才分配：citation 表达的是"这次结果里的第 n 条"
     return [
         RetrievalHit(

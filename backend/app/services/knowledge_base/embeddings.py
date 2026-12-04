@@ -154,6 +154,10 @@ def get_embedding_provider() -> EmbeddingProvider:
     默认路径既不 import `onnxruntime`，也不 import `tokenizers`。
     """
     backend = configured_backend()
+    if backend == "remote":
+        from app.services.knowledge_base.remote_embedding import RemoteEmbedding
+
+        return RemoteEmbedding()
     if backend in _LOCAL_HASH_ALIASES:
         return LocalHashEmbedding()
     if backend == "onnx":
@@ -168,7 +172,7 @@ def get_embedding_provider() -> EmbeddingProvider:
         )
     raise AppError(
         ErrorCode.INTERNAL_ERROR,
-        f"未知的嵌入后端：{backend}（可用：local-hash / onnx）",
+        f"未知的嵌入后端：{backend}（可用：local-hash / onnx / remote）",
         status_code=500,
     )
 

@@ -407,6 +407,46 @@ def test_retained_original_tracks_successful_document_version(client, monkeypatc
     assert client.get(original_url).status_code == 404
 
 
+def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monkeypatch):
+    import httpx
+    from app.services.knowledge_base import remote_embedding
+
+    monkeypatch.setattr(settings, "knowledge_embedding_backend", "remote")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_base_url", "https://embedding.example/v1")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_api_key", "test-key")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_model", "test-model")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_dimension", 2)
+
+    requests = []
+
+    def respond(request):
+        import json
+
+        assert request.url.path == "/v1/embeddings"
+        assert request.headers["Authorization"] == "Bearer test-key"
+        body = json.loads(request.content)
+        assert body["model"] == "test-model"
+        requests.extend(body["input"])
+        return httpx.Response(200, json={"data": [
+            {"index": i, "embedding": [3, 4]} for i in range(len(body["input"]))
+        ]})
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        remote_embedding.httpx, "Client",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    base = _create_base(client)
+    text = "差旅报销流程"
+    assert _upload(client, base["id"], "policy.txt", text.encode()).status_code == 201
+    _drain()
+    query = "费用核销步骤"
+    result = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": query})
+    assert result.status_code == 200, result.text
+    assert result.json()["hits"][0]["text"] == text
+    assert requests == [text, query]
+
+
 def test_reindex_does_not_duplicate_chunks(client):
     """重新索引必须先删旧块——否则同一句话会被召回两次。"""
     base = _create_base(client)

@@ -2,6 +2,21 @@
 
 演进计划与验收标准见 [知识库优化需求](knowledge-base-roadmap.md)。
 
+## 在线 Embedding 配置
+
+在后端环境中设置 `KNOWLEDGE_EMBEDDING_BACKEND=remote`，并配置
+`KNOWLEDGE_REMOTE_EMBEDDING_BASE_URL`（供应商的 HTTPS API 前缀，例如
+`https://api.openai.com/v1`）、`KNOWLEDGE_REMOTE_EMBEDDING_API_KEY`、
+`KNOWLEDGE_REMOTE_EMBEDDING_MODEL`（Embedding 模型 ID）和
+`KNOWLEDGE_REMOTE_EMBEDDING_DIMENSION`（供应商实际返回的维度）。
+后端向该前缀下的 `/embeddings` 分批发送文档片段和检索问题。
+查询按余弦相似度排序，可通过 `KNOWLEDGE_REMOTE_EMBEDDING_MIN_SCORE`
+调整最低相关度，默认 0.3。密钥请通过部署环境注入。
+
+切换后建议新建知识库重新导入。单文档库可用现有重建索引入口切换；
+包含多个已索引文档的库需要整库重建能力才能原地切换。
+模型标识、API 前缀或维度变化后，旧索引会返回冲突提示以防混用向量。
+
 > 对标：Octop 的 `infra/knowledge`（parse / chunk / embed / index / retrieve / citations / gate）
 > 状态：**已实现（本地 OCR 引擎 + 索引队列；向量为本地实现）**
 
