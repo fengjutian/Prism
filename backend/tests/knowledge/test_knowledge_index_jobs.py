@@ -411,6 +411,13 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
     import httpx
     from app.services.knowledge_base import remote_embedding
 
+    base = _create_base(client)
+    root = f"/api/v1/knowledge-bases/{base['id']}"
+    for name, content in [("first", "旧版运维手册"), ("second", "另一份制度")]:
+        assert client.post(root + "/documents", json={"name": name, "content": content}).status_code == 201
+    with SessionLocal() as session:
+        originals = dict(session.query(KnowledgeChunk.id, KnowledgeChunk.embedding).all())
+
     monkeypatch.setattr(settings, "knowledge_embedding_backend", "remote")
     monkeypatch.setattr(settings, "knowledge_remote_embedding_base_url", "https://embedding.example/v1")
     monkeypatch.setattr(settings, "knowledge_remote_embedding_api_key", "test-key")
@@ -418,6 +425,7 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
     monkeypatch.setattr(settings, "knowledge_remote_embedding_dimension", 2)
 
     requests = []
+    fail = True
 
     def respond(request):
         import json
@@ -426,6 +434,8 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
         assert request.headers["Authorization"] == "Bearer test-key"
         body = json.loads(request.content)
         assert body["model"] == "test-model"
+        if fail:
+            return httpx.Response(503)
         requests.extend(body["input"])
         return httpx.Response(200, json={"data": [
             {"index": i, "embedding": [3, 4]} for i in range(len(body["input"]))
@@ -436,14 +446,25 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
         remote_embedding.httpx, "Client",
         lambda **kwargs: real_client(transport=httpx.MockTransport(respond), **kwargs),
     )
-    base = _create_base(client)
+    assert client.post(root + "/reindex").status_code == 502
+    with SessionLocal() as session:
+        assert dict(session.query(KnowledgeChunk.id, KnowledgeChunk.embedding).all()) == originals
+    fail = False
+    rebuilt = client.post(root + "/reindex")
+    assert rebuilt.status_code == 200, rebuilt.text
+    assert rebuilt.json()["chunk_count"] == 2
+    with SessionLocal() as session:
+        assert dict(session.query(KnowledgeChunk.id, KnowledgeChunk.embedding).all()) == {
+            chunk_id: [0.6, 0.8] for chunk_id in originals
+        }
+    requests.clear()
     text = "差旅报销流程"
     assert _upload(client, base["id"], "policy.txt", text.encode()).status_code == 201
     _drain()
     query = "费用核销步骤"
     result = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": query})
     assert result.status_code == 200, result.text
-    assert result.json()["hits"][0]["text"] == text
+    assert text in {hit["text"] for hit in result.json()["hits"]}
     assert requests == [text, query]
 
 

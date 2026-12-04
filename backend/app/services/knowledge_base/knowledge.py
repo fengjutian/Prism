@@ -11,7 +11,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
@@ -36,6 +36,42 @@ from app.services.knowledge_base.index_jobs import DOC_READY
 logger = logging.getLogger(__name__)
 
 KNOWLEDGE_TOOL_NAME = "knowledge_search"
+
+
+def _lock_base_index(db: Session, base_id: str) -> None:
+    # A write lock also serializes index changes on SQLite.
+    result = db.execute(
+        update(KnowledgeBase).where(KnowledgeBase.id == base_id)
+        .values(chunk_count=KnowledgeBase.chunk_count)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        raise AppError(ErrorCode.NOT_FOUND, "Knowledge base not found", status_code=404)
+
+
+def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str | int]:
+    provider = get_embedding_provider()
+    base_id = base.id
+    previous_model = base.embedding_model
+    statement = select(KnowledgeChunk.id, KnowledgeChunk.text).where(
+        KnowledgeChunk.knowledge_base_id == base_id
+    ).order_by(KnowledgeChunk.id)
+    snapshot = db.execute(statement).all()
+    # Release the read transaction before contacting the embedding service.
+    db.rollback()
+    vectors = provider.embed([row.text for row in snapshot])
+
+    _lock_base_index(db, base_id)
+    if base.embedding_model != previous_model or db.execute(statement).all() != snapshot:
+        raise AppError(ErrorCode.CONFLICT, "知识库索引已变化，请重新发起整库重建", status_code=409)
+    for row, vector in zip(snapshot, vectors, strict=True):
+        db.execute(
+            update(KnowledgeChunk).where(
+                KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.id == row.id
+            ).values(embedding=vector)
+        )
+    base.embedding_model = provider.name
+    return {"embedding_model": provider.name, "chunk_count": len(snapshot)}
 
 
 @dataclass(frozen=True)
@@ -78,6 +114,9 @@ def replace_document_chunks(
     if not chunks:
         raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
 
+    provider = get_embedding_provider()
+    vectors = provider.embed(chunks)
+    _lock_base_index(db, document.knowledge_base_id)
     old_count = (
         db.scalar(
             select(func.count())
@@ -86,8 +125,9 @@ def replace_document_chunks(
         )
         or 0
     )
-    provider = get_embedding_provider()
     knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
+    if knowledge_base is not None:
+        db.refresh(knowledge_base)
     if knowledge_base is not None and knowledge_base.embedding_model != provider.name:
         other_chunk = db.scalar(select(KnowledgeChunk.id).where(
             KnowledgeChunk.knowledge_base_id == document.knowledge_base_id,
@@ -95,8 +135,6 @@ def replace_document_chunks(
         ).limit(1))
         if other_chunk is not None:
             _assert_same_embedding(db, document.knowledge_base_id, provider)
-    vectors = provider.embed(chunks)
-
     if old_count:
         db.query(KnowledgeChunk).filter(
             KnowledgeChunk.document_id == document.id
@@ -169,6 +207,7 @@ def search_chunks(
         .order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
         .limit(settings.knowledge_max_scan_chunks)
     ).all()
+    _assert_same_embedding(db, knowledge_base_id, provider)
     if not rows:
         return []
 
@@ -240,10 +279,8 @@ def _assert_same_embedding(
     库里记的是建库时用的实现（`knowledge_bases.embedding_model`），
     重新索引文档会把它更新成当前实现。
     """
-    base = db.get(KnowledgeBase, knowledge_base_id)
-    if base is None:
-        return
-    recorded = (base.embedding_model or "").strip()
+    model = db.scalar(select(KnowledgeBase.embedding_model).where(KnowledgeBase.id == knowledge_base_id))
+    recorded = (model or "").strip()
     if not recorded or recorded == provider.name:
         return
     raise AppError(
@@ -266,6 +303,7 @@ def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:
 
 
 def delete_document(db: Session, document: KnowledgeDocument) -> None:
+    _lock_base_index(db, document.knowledge_base_id)
     db.query(KnowledgeChunk).filter(
         KnowledgeChunk.document_id == document.id
     ).delete(synchronize_session=False)

@@ -304,6 +304,15 @@ export function KnowledgePanel({me,onError,initialFocus}:{
     finally { setBusy(false); }
   }
 
+  async function reindexBase(baseId:string) {
+    setBusy(true);
+    try {
+      await api.reindexKnowledgeBase(baseId);
+      await reloadBases();
+    } catch(err) { onError(err); }
+    finally { setBusy(false); }
+  }
+
   async function runSearch() {
     if(!selectedId||!query.trim()) return;
     setBusy(true);
@@ -449,6 +458,8 @@ export function KnowledgePanel({me,onError,initialFocus}:{
             <div className="knowledge-drawer-toolbar">
               <h2>{t("文档")}</h2>
               <Space wrap>
+              {canWrite&&selected.chunk_count>0&&<Button size="small" disabled={busy}
+                onClick={()=>void reindexBase(selected.id)}>{t("重建整库向量")}</Button>}
               {!!selected.document_counts?.ready&&<Button size="small"
                 onClick={()=>searchSection.current?.scrollIntoView({block:"start"})}>{t("检索测试")}</Button>}
               {canWrite&&isTauri()&&<Button size="small" icon={<FolderOpen size={15}/>} disabled={busy}

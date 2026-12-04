@@ -25,6 +25,7 @@ from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import (
+    rebuild_base_embeddings,
     search_chunks,
 )
 from app.services.knowledge_base.ocr import ocr_status
@@ -79,6 +80,27 @@ def list_index_jobs(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post("/knowledge-bases/{base_id}/reindex", responses=_ERRORS)
+def reindex_base(
+    base_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+) -> dict[str, str | int]:
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    result = rebuild_base_embeddings(db, base)
+    AuditService(db).record(
+        action="knowledge.reindex",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base_id}",
+        decision="allow",
+        reason="整库重建向量",
+        detail=result,
+    )
+    db.commit()
+    return result
 
 
 @router.post(

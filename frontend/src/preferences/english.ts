@@ -105,6 +105,7 @@ export const english = new Map<string,string>([
   ["文档与检索","Documents & search"],
   ["搜索 Agent、会话、消息、记忆、文档和产物","Search agents, conversations, messages, memories, documents and artifacts"],
   ["知识库文档","Knowledge documents"],
+  ["重建整库向量","Rebuild knowledge base embeddings"],
   ["搜索命中","Search match"],
   ["输入至少 2 个字符","Enter at least 2 characters"],
   ["搜索中…","Searching…"],
