@@ -63,9 +63,10 @@ def read_memory_policy(
     agent = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     policy = MemoryPolicyUpdate.model_validate(agent.memory_policy or {})
+    candidates = memory_review_candidates(db, agent_id, policy.model_dump())
     return {
         "policy": policy,
-        "pending": [MemoryRead.model_validate(row) for row in memory_review_candidates(db, agent_id, policy.model_dump())],
+        "pending": [MemoryRead.model_validate(row) for row in candidates],
     }
 
 

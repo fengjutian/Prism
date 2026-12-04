@@ -27,32 +27,32 @@ from app.core.request_context import principal_key_id_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, ToolApproval, ToolInvocation, now_utc
+from app.services.agents.subagents import SPAWN_TOOL_NAME, run_subagent
+from app.services.artifacts.service import ArtifactStore
+from app.services.audit.service import AuditService, agent_actor
+from app.services.execution.executor_client import ExecutorLogLine
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
     default_steps,
     expiry_from_now,
     snapshot_steps,
 )
-from app.services.artifacts.service import ArtifactStore
-from app.services.audit.service import AuditService, agent_actor
-from app.services.execution.executor_client import ExecutorLogLine
-from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.governance.policy import PolicyEngine
-from app.services.usage_reporting.quota import QuotaScope
 from app.services.governance.secrets import resolve_arguments as resolve_secret_arguments
-from app.services.agents.subagents import SPAWN_TOOL_NAME, run_subagent
-from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.governance.tool_quota import charge as charge_tool_quota
+from app.services.identity.teams import member_agent_ids as team_member_ids
+from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
+from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, WRITE_TOOL_NAME, modify_local_file
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.tool_executor import execute_tool
-from app.services.tooling.local_directory import LOCAL_DIRECTORY_TOOLS, WRITE_TOOL_NAME, modify_local_file
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     ensure_artifact_read_tool,
     read_slice,
 )
 from app.services.tooling.tool_registry import ToolRegistry
+from app.services.usage_reporting.quota import QuotaScope
 
 logger = logging.getLogger(__name__)
 
@@ -370,7 +370,10 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name in GIT_TOOL_NAMES:
                 # git 工具：在本机跑 git 子进程，同样丢线程池。
                 result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
-            elif tool.execution_type == "builtin" and tool.name == WRITE_TOOL_NAME and agent_id and agent is not None and agent.local_directory_grant_key:
+            elif (
+                tool.execution_type == "builtin" and tool.name == WRITE_TOOL_NAME
+                and agent_id and agent is not None and agent.local_directory_grant_key
+            ):
                 grant_key = agent.local_directory_grant_key
 
                 def record_checkpoint(before: str, after: str) -> None:

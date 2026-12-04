@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Memory
+from app.models.entities import Agent, Memory
 from app.services.model_providers.model_gateway import ModelProvider
 
 logger = logging.getLogger(__name__)
@@ -114,8 +114,6 @@ def retrieve_block(
 ) -> str:
     """给运行用的便捷入口：召回 + 格式化，失败一律降级为"没有记忆"。"""
     try:
-        from app.models.entities import Agent
-
         agent = db.get(Agent, agent_id) if agent_id else None
         policy = (agent.memory_policy or {}) if agent else {}
         excluded = set(policy.get("suppressed_ids", []))

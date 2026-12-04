@@ -46,6 +46,24 @@ def _add_memory(client, content: str, **extra) -> dict:
     return response.json()
 
 
+def test_manual_memory_pauses_candidate_recall(client, agent, conversation, monkeypatch):
+    provider = CapturingProvider()
+    _use(monkeypatch, provider)
+    memory = _add_memory(
+        client, "editor theme dark", agent_id=agent["id"],
+        source_conversation_id=conversation["id"],
+    )
+    url = f"/api/v1/agents/{agent['id']}/memory-policy"
+    assert client.put(url, json={"profile": "editor theme light"}).status_code == 200
+    assert memory["id"] in {item["id"] for item in client.get(url).json()["pending"]}
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "editor theme"},
+    )
+    assert response.status_code == 200, response.text
+    assert "editor theme light" in provider.system_prompt
+    assert "editor theme dark" not in provider.system_prompt
+
+
 # ---------------------------------------------------------------------------
 # 词法打分
 # ---------------------------------------------------------------------------

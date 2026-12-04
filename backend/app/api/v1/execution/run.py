@@ -20,9 +20,9 @@ from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
 from app.models.entities import Agent, Run, RunEvent, ToolInvocation
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
-from app.services.audit.service import prefix_condition
+from app.services.audit.service import AuditService, prefix_condition
 from app.services.governance import abac
-from app.services.tooling.local_directory import modify_local_file, read_local_file
+from app.services.tooling.local_directory import LOCAL_DIRECTORY_WRITE_TOOLS, modify_local_file, read_local_file
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -40,11 +40,14 @@ def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
     run = get_or_404(db, Run, run_id, "Run")
     agent = get_or_404(db, Agent, run.agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
-    invocations = db.scalars(
-        select(ToolInvocation).where(ToolInvocation.run_id == run_id)
+    invocations = list(db.scalars(
+        select(ToolInvocation).where(
+            ToolInvocation.run_id == run_id,
+            ToolInvocation.tool_name.in_(LOCAL_DIRECTORY_WRITE_TOOLS),
+        )
         .order_by(ToolInvocation.started_at, ToolInvocation.id)
-    )
-    return agent, [row.file_checkpoint for row in invocations if row.file_checkpoint]
+    ))
+    return agent, invocations, run.finished_at is not None and run.checkpoint is None
 
 
 @router.get("/runs/{run_id}/file-checkpoints")
@@ -53,9 +56,12 @@ def preview_file_checkpoints(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    agent, checkpoints = _run_file_checkpoints(db, principal, run_id)
+    agent, invocations, finished = _run_file_checkpoints(db, principal, run_id)
     files = []
-    for checkpoint in checkpoints:
+    for invocation in invocations:
+        checkpoint = invocation.file_checkpoint
+        if not checkpoint:
+            continue
         path = checkpoint["path"]
         if agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
             raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
@@ -65,8 +71,14 @@ def preview_file_checkpoints(
             checkpoint["after"].splitlines(keepends=True),
             fromfile=f"a/{path}", tofile=f"b/{path}",
         ))
-        files.append({"path": path, "diff": diff, "conflict": current != checkpoint["after"]})
-    return {"files": files, "can_rewind": len(files) == 1 and not files[0]["conflict"]}
+        files.append({
+            "path": path, "diff": diff, "conflict": current != checkpoint["after"],
+            "rewound": bool(checkpoint.get("rewound")),
+        })
+    return {"files": files, "can_rewind": (
+        finished and len(invocations) == len(files) == 1
+        and not files[0]["conflict"] and not files[0]["rewound"]
+    )}
 
 
 @router.post("/runs/{run_id}/file-checkpoints/rewind")
@@ -75,16 +87,29 @@ def rewind_file_checkpoint(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    agent, checkpoints = _run_file_checkpoints(db, principal, run_id)
-    if len(checkpoints) != 1:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "Rewind requires exactly one checkpoint", status_code=409)
-    checkpoint = checkpoints[0]
+    agent, invocations, finished = _run_file_checkpoints(db, principal, run_id)
+    if not finished or len(invocations) != 1 or not invocations[0].file_checkpoint:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, "Rewind requires one checkpoint in a finished run", status_code=409,
+        )
+    invocation = invocations[0]
+    checkpoint = invocation.file_checkpoint
+    if checkpoint.get("rewound"):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "Checkpoint already rewound", status_code=409)
     if agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
         raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
-    return modify_local_file(
+    result = modify_local_file(
         {"path": checkpoint["path"], "text": checkpoint["before"]},
         grant_key=checkpoint["grant_key"], expected_text=checkpoint["after"],
     )
+    invocation.file_checkpoint = {**checkpoint, "rewound": True}
+    AuditService(db).record(
+        action="run.file_checkpoint.rewind", actor=f"key:{principal.key_id}",
+        resource=f"run:{run_id}", decision="allow", reason="Restored pre-write file content",
+        detail={"invocation_id": invocation.id},
+    )
+    db.commit()
+    return result
 
 
 @router.get("/me", response_model=MeRead)

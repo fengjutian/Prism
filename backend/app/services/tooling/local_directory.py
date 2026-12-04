@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
 
@@ -123,7 +124,10 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         os.close(parent)
 
 
-def _access_local_file(arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None, before_write=None, expected_text: str | None = None) -> dict:
+def _access_local_file(
+    arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None,
+    before_write: Callable[[str, str], None] | None = None, expected_text: str | None = None,
+) -> dict:
     try:
         root, current_key = _directory_snapshot()
         if grant_key is not None and grant_key != current_key:
@@ -173,8 +177,13 @@ def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
     return _access_local_file(arguments, write=False, grant_key=grant_key)
 
 
-def modify_local_file(arguments: dict, *, grant_key: str | None = None, before_write=None, expected_text: str | None = None) -> dict:
-    return _access_local_file(arguments, write=True, grant_key=grant_key, before_write=before_write, expected_text=expected_text)
+def modify_local_file(
+    arguments: dict, *, grant_key: str | None = None,
+    before_write: Callable[[str, str], None] | None = None, expected_text: str | None = None,
+) -> dict:
+    return _access_local_file(
+        arguments, write=True, grant_key=grant_key, before_write=before_write, expected_text=expected_text,
+    )
 
 
 def create_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:

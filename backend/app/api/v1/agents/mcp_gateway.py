@@ -1,6 +1,6 @@
 """Stateless MCP transport for explicitly published agents."""
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,9 +40,12 @@ def publish_agent(
 @router.post("/mcp/agents")
 async def agent_mcp(
     body: dict,
+    request: Request,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
+    if request.headers.get("origin") or principal.is_anonymous:
+        return Response(status_code=403)
     envelope = {"jsonrpc": "2.0", "id": body.get("id")}
     method = body.get("method")
     params = body.get("params", {})
@@ -62,7 +65,9 @@ async def agent_mcp(
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        agents = db.scalars(select(Agent).where(Agent.mcp_enabled.is_(True)).order_by(Agent.id))
+        agents = db.scalars(select(Agent).where(
+            Agent.tenant_id == principal.tenant_id, Agent.mcp_enabled.is_(True),
+        ).order_by(Agent.id))
         result = {"tools": [
             {
                 "name": f"agent_{agent.id}",
@@ -79,7 +84,7 @@ async def agent_mcp(
         name = params.get("name")
         arguments = params.get("arguments")
         agent = db.get(Agent, name[6:]) if isinstance(name, str) and name.startswith("agent_") else None
-        if agent is None or not agent.mcp_enabled:
+        if agent is None or agent.tenant_id != principal.tenant_id or not agent.mcp_enabled:
             return {**envelope, "error": {"code": -32602, "message": "Unknown tool"}}
         try:
             payload = MessageCreate(content=arguments.get("prompt") if isinstance(arguments, dict) else None)

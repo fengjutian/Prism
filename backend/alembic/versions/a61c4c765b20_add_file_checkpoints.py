@@ -1,7 +1,8 @@
 """Persist local file modification checkpoints."""
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "a61c4c765b20"
 down_revision = "d4e81c6a25b3"

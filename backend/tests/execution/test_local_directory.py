@@ -1,10 +1,18 @@
 import os
+from uuid import uuid4
 
 import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.tooling.local_directory import create_local_file, modify_local_file, read_local_file
+from app.db.session import SessionLocal
+from app.models.entities import Agent, Run, ToolInvocation, now_utc
+from app.services.tooling.local_directory import (
+    create_local_file,
+    local_directory_grant_key,
+    modify_local_file,
+    read_local_file,
+)
 
 
 @pytest.fixture
@@ -46,6 +54,53 @@ def test_modify_existing_text_file(folder):
     target.write_text("original text", encoding="utf-8")
     assert modify_local_file({"path": "note.md", "text": "更新"})["bytes_written"] == 6
     assert target.read_text(encoding="utf-8") == "更新"
+
+
+def test_checkpoint_rewind_refuses_later_edit(folder):
+    target = folder / "note.md"
+    target.write_bytes(b"before\r\n")
+    snapshots = []
+    modify_local_file(
+        {"path": "note.md", "text": "after\n"},
+        before_write=lambda before, after: snapshots.append((before, after)),
+    )
+    before, after = snapshots[0]
+    target.write_bytes(b"later")
+    with pytest.raises(AppError) as error:
+        modify_local_file({"path": "note.md", "text": before}, expected_text=after)
+    assert error.value.status_code == 409
+    assert target.read_bytes() == b"later"
+    target.write_bytes(after.encode())
+    modify_local_file({"path": "note.md", "text": before}, expected_text=after)
+    assert target.read_bytes() == b"before\r\n"
+
+
+def test_checkpoint_api_preview_and_rewind(client, agent, folder):
+    target = folder / "note.md"
+    target.write_bytes(b"after\n")
+    run_id = f"run_{uuid4().hex}"
+    grant = local_directory_grant_key()
+    with SessionLocal() as db:
+        db.query(Agent).filter(Agent.id == agent["id"]).update({
+            Agent.local_directory_access: "edit", Agent.local_directory_grant_key: grant,
+        })
+        db.add(Run(
+            id=run_id, agent_id=agent["id"], tenant_id="default",
+            status="succeeded", finished_at=now_utc(),
+        ))
+        db.add(ToolInvocation(
+            run_id=run_id, agent_id=agent["id"], tenant_id="default",
+            tool_name="local_directory.modify", status="succeeded",
+            file_checkpoint={"grant_key": grant, "path": "note.md", "before": "before\n", "after": "after\n"},
+        ))
+        db.commit()
+    url = f"/api/v1/runs/{run_id}/file-checkpoints"
+    preview = client.get(url).json()
+    assert preview["can_rewind"]
+    assert "-before\n+after\n" in preview["files"][0]["diff"]
+    assert client.post(f"{url}/rewind").status_code == 200
+    assert target.read_bytes() == b"before\n"
+    assert client.post(f"{url}/rewind").status_code == 409
 
 
 def test_modify_does_not_create_file(folder):
