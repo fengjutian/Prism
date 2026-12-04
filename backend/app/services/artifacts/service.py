@@ -24,13 +24,26 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_var
 from app.core.tenancy import current_tenant
 from app.models.entities import ToolArtifact, now_utc
 from app.services.artifacts import index as artifact_index
 from app.services.execution.executor_client import ExecutorArtifact
+from app.services.governance import abac
 from app.services.storage.base import StorageError
 from app.services.storage.keys import safe_relative_path
 from app.services.storage.registry import get_storage_backend
+
+
+def can_read_artifact(db: Session, artifact: ToolArtifact) -> bool:
+    principal = principal_var.get()
+    if principal is None:
+        return not settings.abac_enabled or not abac.load_rules(
+            db, resource_type="artifact", action="read"
+        )
+    return abac.decide(
+        db, principal, action="read", resource_type="artifact", resource=artifact
+    ).allowed
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +153,7 @@ class ArtifactStore:
         因此输入挂载不可能拿到别人的文件。
         """
         artifact = self._db.get(ToolArtifact, artifact_id)
-        if artifact is None:
+        if artifact is None or not can_read_artifact(self._db, artifact):
             return None
         return stored_path(artifact)
 

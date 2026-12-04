@@ -135,7 +135,8 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 # 没有超时整个队列会永久停在这一页。
                 extracted = await asyncio.wait_for(
                     asyncio.to_thread(
-                        _extract_job_text, source_path, filename, document.content
+                        _extract_job_text, source_path, filename,
+                        document.content if job.pending_text is None else job.pending_text,
                     ),
                     timeout=settings.knowledge_index_extract_timeout_seconds,
                 )
@@ -147,12 +148,15 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                     text = extracted
                     chunk_count = replace_document_chunks(db, document, text)
                 document.content = text
+                if source_path:
+                    document.editable_text = False
                 document.index_status = DOC_READY
                 document.index_error = ""
                 document.update_status = ""
                 document.update_error = ""
                 job.status = JOB_SUCCEEDED
                 job.error = ""
+                job.pending_text = None
                 job.chunk_count = chunk_count
                 job.finished_at = now_utc()
                 retain_source = bool(source_path and settings.knowledge_retain_originals)

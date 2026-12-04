@@ -930,6 +930,7 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
     knowledge_base_id: str
     name: str
     folder_path: str = ""
+    editable_text: bool = False
     chunk_count: int
     # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。
     # 「已入库」不等于「可检索」——文件上传走后台队列，解析完才能搜。
@@ -942,6 +943,17 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
 
 class KnowledgeDocumentRename(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class KnowledgeDocumentTextRead(BaseModel):
+    content: str
+    revision: str
+    draft_content: str | None = None
+
+
+class KnowledgeDocumentTextUpdate(BaseModel):
+    content: str = Field(min_length=1, max_length=500_000)
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class KnowledgeFolderRead(BaseModel):
@@ -1715,7 +1727,7 @@ class AbacRuleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     effect: Literal["allow", "deny"] = "allow"
-    resource_type: Literal["agent", "knowledge_base", "*"]
+    resource_type: Literal["agent", "knowledge_base", "artifact", "*"]
     action: Literal["read", "write", "*"] = "*"
     subject_roles: list[str] = Field(default_factory=list, max_length=10)
     subject_user_ids: list[str] = Field(default_factory=list, max_length=100)
@@ -1728,7 +1740,7 @@ class AbacRuleUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     effect: Literal["allow", "deny"] | None = None
-    resource_type: Literal["agent", "knowledge_base", "*"] | None = None
+    resource_type: Literal["agent", "knowledge_base", "artifact", "*"] | None = None
     action: Literal["read", "write", "*"] | None = None
     subject_roles: list[str] | None = Field(default=None, max_length=10)
     subject_user_ids: list[str] | None = Field(default=None, max_length=100)
@@ -1739,7 +1751,7 @@ class AbacRuleUpdate(BaseModel):
 
 class AbacCheckRequest(BaseModel):
     action: Literal["read", "write"]
-    resource_type: Literal["agent", "knowledge_base"]
+    resource_type: Literal["agent", "knowledge_base", "artifact"]
     resource_id: str
 
 

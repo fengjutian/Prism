@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import ToolArtifact
-from app.services.artifacts.service import stored_path
+from app.services.artifacts.service import can_read_artifact, stored_path
 from app.services.storage.binary_guard import image_media_type, is_image
 
 logger = logging.getLogger(__name__)
@@ -163,7 +163,7 @@ def collect_workspace_images(
         if len(images) >= count_limit:
             break
         artifact = db.get(ToolArtifact, artifact_id)
-        if artifact is None:
+        if artifact is None or not can_read_artifact(db, artifact):
             continue
         host_path = stored_path(artifact)
         if host_path is None:

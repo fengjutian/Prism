@@ -190,6 +190,7 @@ def enqueue_index_job(
     document: KnowledgeDocument,
     filename: str,
     source_path: str = "",
+    pending_text: str | None = None,
 ) -> IndexJob:
     """给文档排一个索引任务。"""
     job = IndexJob(
@@ -198,6 +199,7 @@ def enqueue_index_job(
         filename=filename,
         status=JOB_PENDING,
         source_path=source_path,
+        pending_text=pending_text,
     )
     db.add(job)
     db.flush()

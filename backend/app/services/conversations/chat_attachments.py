@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Run, ToolArtifact
+from app.services.artifacts.service import can_read_artifact
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
 from app.services.storage.binary_guard import assert_text_readable
 from app.services.knowledge_base.parsing import extract_text
@@ -49,7 +50,9 @@ async def prepare_message_content(
                 Run, (Run.id == ToolArtifact.run_id) & (Run.tenant_id == ToolArtifact.tenant_id)
             ).where(Run.conversation_id == conversation_id, ToolArtifact.id.in_(ids))
         )}
-        if len(artifacts) != len(ids):
+        if len(artifacts) != len(ids) or any(
+            not can_read_artifact(db, artifact) for artifact in artifacts.values()
+        ):
             raise AppError(ErrorCode.ARTIFACT_NOT_FOUND, "会话产物不存在", status_code=404)
         references = [{"artifact_id": item_id, "path": artifacts[item_id].path} for item_id in ids]
     prepared = (

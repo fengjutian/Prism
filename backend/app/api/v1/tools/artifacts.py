@@ -31,8 +31,31 @@ from app.schemas.dto import (
 )
 from app.services.artifacts import doc_edit
 from app.services.artifacts.service import stored_path
+from app.services.governance import abac
 
 router = APIRouter()
+
+
+def _artifact_page(db: Session, principal: Principal, page: PageParams, conditions, order_by):
+    statement = select(ToolArtifact).where(*conditions).order_by(*order_by)
+    if abac.has_rules(db, resource_type="artifact"):
+        visible = abac.visible(
+            db, principal, action="read", resource_type="artifact",
+            items=db.scalars(statement),
+        )
+        return Page[ToolArtifactRead](
+            items=visible[page.offset:page.offset + page.limit],
+            total=len(visible), limit=page.limit, offset=page.offset,
+        )
+    total = count_rows(db, ToolArtifact, *conditions)
+    items = db.scalars(statement.limit(page.limit).offset(page.offset)).all()
+    return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+def _read_artifact(db: Session, principal: Principal, artifact_id: str) -> ToolArtifact:
+    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    abac.enforce(db, principal, action="read", resource_type="artifact", resource=artifact)
+    return artifact
 
 
 @router.get("/tool-invocations", response_model=Page[ToolInvocationRead])
@@ -76,15 +99,7 @@ def list_tool_artifacts(
     get_or_404(db, ToolInvocation, invocation_id, "ToolInvocation")
 
     conditions = [ToolArtifact.invocation_id == invocation_id]
-    total = count_rows(db, ToolArtifact, *conditions)
-    items = db.scalars(
-        select(ToolArtifact)
-        .where(*conditions)
-        .order_by(ToolArtifact.path)
-        .limit(page.limit)
-        .offset(page.offset)
-    ).all()
-    return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return _artifact_page(db, _principal, page, conditions, (ToolArtifact.path, ToolArtifact.id))
 
 
 @router.get(
@@ -117,15 +132,9 @@ def list_artifacts(
         ))
     if tool_name:
         conditions.append(ToolArtifact.tool_name == tool_name)
-    total = count_rows(db, ToolArtifact, *conditions)
-    items = db.scalars(
-        select(ToolArtifact)
-        .where(*conditions)
-        .order_by(ToolArtifact.created_at.desc(), ToolArtifact.id)
-        .limit(page.limit)
-        .offset(page.offset)
-    ).all()
-    return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return _artifact_page(
+        db, _principal, page, conditions, (ToolArtifact.created_at.desc(), ToolArtifact.id)
+    )
 
 
 @router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=CONFLICT_ERRORS)
@@ -134,7 +143,7 @@ def get_artifact(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    return _read_artifact(db, _principal, artifact_id)
 
 
 @router.get(
@@ -152,7 +161,7 @@ def download_artifact(
     始终以 `application/octet-stream` + attachment 返回，避免把用户可控内容
     当 HTML 在同一 origin 下渲染。
     """
-    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    artifact = _read_artifact(db, _principal, artifact_id)
     path = stored_path(artifact)
     if path is None:
         raise AppError(
@@ -182,7 +191,7 @@ def preview_artifact(
     当前只支持 Word（.docx）。服务端没装 python-docx 时返回 422 而不是 500——
     「装个依赖就好了」不该以崩溃的形式出现。
     """
-    artifact = get_or_404(db, ToolArtifact, artifact_id, "Artifact")
+    artifact = _read_artifact(db, _principal, artifact_id)
     path = stored_path(artifact)
     if path is None:
         raise AppError(

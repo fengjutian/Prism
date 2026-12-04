@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
+from app.core.security import Principal
 
 from app.models.entities import (
     Agent,
@@ -14,6 +15,7 @@ from app.models.entities import (
     ToolArtifact,
 )
 from app.services.artifacts import index as artifact_index
+from app.services.governance import abac
 
 _LIMIT = 12
 
@@ -34,7 +36,7 @@ def _excerpt(content: str, query: str) -> str:
     return ("…" if start else "") + content[start:end] + ("…" if end < len(content) else "")
 
 
-def search_workspace(db: Session, query: str) -> list[SearchHit]:
+def search_workspace(db: Session, query: str, principal: Principal) -> list[SearchHit]:
     agents = db.execute(
         select(Agent.id, Agent.name)
         .where(Agent.name.icontains(query, autoescape=True))
@@ -71,28 +73,33 @@ def search_workspace(db: Session, query: str) -> list[SearchHit]:
     )
     hits.extend(_search_memory(db, query))
     hits.extend(_search_documents(db, query))
-    hits.extend(_search_artifacts(db, query))
+    hits.extend(_search_artifacts(db, query, principal))
     return hits
 
 
-def _search_artifacts(db: Session, query: str) -> list[SearchHit]:
+def _search_artifacts(db: Session, query: str, principal: Principal) -> list[SearchHit]:
     """搜产物：元数据（路径 + 工具名）永远搜，正文只在建了索引时搜。
 
     元数据这一段与加索引之前逐字节一致；正文命中来自
     `services/artifact_index.py`：子串召回 + FTS5 全文召回，两条并存。
     """
-    rows = db.execute(
-        select(ToolArtifact.id, ToolArtifact.path, ToolArtifact.tool_name)
+    statement = (
+        select(ToolArtifact)
         .where(or_(
             ToolArtifact.path.icontains(query, autoescape=True),
             ToolArtifact.tool_name.icontains(query, autoescape=True),
         ))
         .order_by(ToolArtifact.created_at.desc(), ToolArtifact.id)
-        .limit(_LIMIT)
+    )
+    rules = abac.load_rules(db, resource_type="artifact", action="read")
+    rows = (
+        abac.visible(db, principal, action="read", resource_type="artifact",
+                     items=db.scalars(statement))[:_LIMIT]
+        if rules else db.scalars(statement.limit(_LIMIT))
     )
     hits = [
-        SearchHit(kind="artifact", id=artifact_id, title=path, excerpt=tool_name)
-        for artifact_id, path, tool_name in rows
+        SearchHit(kind="artifact", id=row.id, title=row.path, excerpt=row.tool_name)
+        for row in rows
     ]
     if not artifact_index.index_enabled():
         return hits
@@ -101,6 +108,11 @@ def _search_artifacts(db: Session, query: str) -> list[SearchHit]:
     known = {hit.id for hit in hits}
     for content_hit in artifact_index.search_content(db, query, limit=_LIMIT):
         if content_hit.artifact_id in known:
+            continue
+        artifact = db.get(ToolArtifact, content_hit.artifact_id)
+        if artifact is None or not abac.decide(
+            db, principal, action="read", resource_type="artifact", resource=artifact, rules=rules
+        ).allowed:
             continue
         hits.append(
             SearchHit(

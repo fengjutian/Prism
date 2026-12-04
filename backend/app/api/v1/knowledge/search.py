@@ -30,4 +30,4 @@ def search(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return search_workspace(db, q)
+    return search_workspace(db, q, _principal)

@@ -232,6 +232,7 @@ def add_document(
         name=name,
         folder_path=folder_path,
         content=content,
+        editable_text=True,
         index_status=DOC_READY,
     )
     db.add(document)

@@ -374,6 +374,7 @@ class KnowledgeDocument(TenantScoped):
     category: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     source: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    editable_text: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。
     # 文档先建、索引后补，所以「已入库」和「可检索」是两件事。
@@ -414,6 +415,7 @@ class IndexJob(TenantScoped):
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 暂存的原始文件路径（相对暂存根目录）；纯文本导入时为空
     source_path: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    pending_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
