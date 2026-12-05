@@ -903,7 +903,7 @@ export interface KnowledgeSearchDiagnostics {
   rerank_status?: "disabled" | "skipped" | "applied" | "fallback";
   keyword_candidates?: number;
   semantic_candidates?: number;
-  hits?: {keyword_rank?: number; semantic_rank?: number}[];
+  hits?: {keyword_rank?: number | null; semantic_rank?: number | null}[];
 }
 
 export interface KnowledgeSearchResponse {
