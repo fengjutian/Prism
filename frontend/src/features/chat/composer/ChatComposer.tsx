@@ -1,7 +1,7 @@
 import {Button as ShadButton} from "../../../shared/ui/shadcn";
 import {useEffect,useId,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
-import type {KeyboardEvent} from "react";
+import type {KeyboardEvent,ReactNode} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {ArrowUp, Database, Filter, Terminal} from "lucide-react";
@@ -34,6 +34,8 @@ interface Props {
   changeKnowledgeBases?:(ids:string[])=>void;
   knowledgeFilters?:KnowledgeDocumentMetadata;
   changeKnowledgeFilters?:(filters:KnowledgeDocumentMetadata)=>void|Promise<void>;
+  /** 输入框工具带里的额外入口（当前是「润色草稿」）；是否出现由调用方决定。 */
+  assist?:ReactNode;
 }
 
 /** 一个会话最多挂几个知识库——与服务端的校验保持一致。 */
@@ -41,7 +43,7 @@ const MAX_KNOWLEDGE_BASES = 5;
 
 export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput,send,addConversation,
   artifacts=[],removeArtifact,model="",agentModel="",changeModel,knowledgeBaseIds=[],changeKnowledgeBases,
-  knowledgeFilters,changeKnowledgeFilters}:Props) {
+  knowledgeFilters,changeKnowledgeFilters,assist}:Props) {
   const {t}=usePreferences();
   const navigate=useNavigate();
   const menuId=useId();
@@ -273,6 +275,7 @@ export function ChatComposer({input,busy,mode,changeMode,supportsImages,setInput
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>}
+        {assist}
       </div>
       <div className="composer-actions">
       <div className="composer-tools">

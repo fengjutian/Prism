@@ -152,6 +152,9 @@ def test_new_deployment_capabilities_are_registered():
         "artifact.doc_preview",
         "artifact.fulltext_index",
         "tools.git",
+        "identity.oauth",
+        "identity.oidc",
+        "governance.rate_limit",
         "identity.ldap",
         "observability.otlp",
     } <= ids
@@ -377,3 +380,99 @@ def test_artifact_fts_with_sqlite_support_is_available(client, monkeypatch):
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["artifact.fulltext_index"]
     assert item["status"] == "available"
+
+
+# ---------------------------------------------------------------------------
+# 7. 登录方式与限流：配了一半比没配更坏
+# ---------------------------------------------------------------------------
+
+
+def test_oauth_disabled_by_default_is_not_a_fault(client, monkeypatch):
+    monkeypatch.setattr(settings, "oauth_login_enabled", False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oauth"]
+    assert item["status"] == "disabled"
+
+
+def test_oauth_enabled_without_config_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "oauth_login_enabled", True)
+    for field in (
+        "oauth_authorize_url",
+        "oauth_token_url",
+        "oauth_userinfo_url",
+        "oauth_client_id",
+        "oauth_client_secret",
+    ):
+        monkeypatch.setattr(settings, field, "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oauth"]
+    assert item["status"] == "degraded"
+    assert "OAUTH_CLIENT_SECRET" in item["reason"]
+    assert "503" in item["reason"]
+
+
+def test_oauth_fully_configured_is_available(client, monkeypatch):
+    monkeypatch.setattr(settings, "oauth_login_enabled", True)
+    monkeypatch.setattr(settings, "oauth_authorize_url", "https://idp.example.com/authorize")
+    monkeypatch.setattr(settings, "oauth_token_url", "https://idp.example.com/token")
+    monkeypatch.setattr(settings, "oauth_userinfo_url", "https://idp.example.com/userinfo")
+    monkeypatch.setattr(settings, "oauth_client_id", "client")
+    monkeypatch.setattr(settings, "oauth_client_secret", "secret")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oauth"]
+    assert item["status"] == "available"
+
+
+def test_oidc_unconfigured_is_disabled(client, monkeypatch):
+    for field in ("oidc_issuer", "oidc_audience", "oidc_jwks_url"):
+        monkeypatch.setattr(settings, field, "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oidc"]
+    assert item["status"] == "disabled"
+
+
+def test_oidc_partially_configured_is_degraded(client, monkeypatch):
+    """只配了 issuer、忘了 JWKS：JWT 登录会 401，比完全没配更难排查。"""
+    monkeypatch.setattr(settings, "oidc_issuer", "https://idp.example.com")
+    monkeypatch.setattr(settings, "oidc_audience", "agent-platform")
+    monkeypatch.setattr(settings, "oidc_jwks_url", "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oidc"]
+    assert item["status"] == "degraded"
+    assert "OIDC_JWKS_URL" in item["reason"]
+    assert "401" in item["reason"]
+
+
+def test_oidc_fully_configured_is_available(client, monkeypatch):
+    monkeypatch.setattr(settings, "oidc_issuer", "https://idp.example.com")
+    monkeypatch.setattr(settings, "oidc_audience", "agent-platform")
+    monkeypatch.setattr(settings, "oidc_jwks_url", "https://idp.example.com/.well-known/jwks.json")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oidc"]
+    assert item["status"] == "available"
+
+
+def test_in_memory_rate_limit_is_available(client, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_backend", "memory")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["governance.rate_limit"]
+    assert item["status"] == "available"
+
+
+def test_redis_rate_limit_without_url_is_degraded(client, monkeypatch):
+    """配了 redis 却没给地址：每个请求都会 500，这不是「降级运行」。"""
+    monkeypatch.setattr(settings, "rate_limit_backend", "redis")
+    monkeypatch.setattr(settings, "redis_url", "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["governance.rate_limit"]
+    assert item["status"] == "degraded"
+    assert "REDIS_URL" in item["reason"]
+    assert "500" in item["reason"]
+
+
+def test_unknown_rate_limit_backend_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_backend", "memcached")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["governance.rate_limit"]
+    assert item["status"] == "degraded"
+    assert "memcached" in item["reason"]

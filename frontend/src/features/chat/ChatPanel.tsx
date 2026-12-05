@@ -155,12 +155,11 @@ export function ChatPanel({
               </div>}
           </div>
           {activeAgent
-            ? <><div className="chat-assist">
-              <TextAssist key={activeAgent.id} agentId={activeAgent.id} kind="draft"
-                source={input} disabled={busy||preparing} onApply={setInput}/>
-            </div>
-              <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
+            ? <><ChatComposer input={input} busy={busy||preparing} setInput={setInput}
                 mode={mode} changeMode={changeMode}
+                assist={<TextAssist key={activeAgent.id} agentId={activeAgent.id} kind="draft"
+                  source={input} disabled={busy||preparing} onApply={setInput}
+                  variant="text" className="composer-assist" icon={<Sparkles size={14} aria-hidden="true"/>}/>}
                 // 还没有会话：这里的模型/知识库先留在草稿里，建会话时一起提交
                 model={draftModel} agentModel={activeAgent.model}
                 changeModel={changeDraftModel}
@@ -237,12 +236,11 @@ export function ChatPanel({
           </div>}
           <ConversationHistory conversationId={conversation.id} open={historyOpen}
             onOpenChange={setHistoryOpen} onRestored={openConversation} onError={(error)=>useUi.getState().handle(error)}/>
-          {activeAgent&&<div className="chat-assist">
-            <TextAssist key={`draft-${conversation.id}`} agentId={activeAgent.id}
-              conversationId={conversation.id} kind="draft" source={input} disabled={busy||preparing} onApply={setInput}/>
-          </div>}
           <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
             mode={mode} changeMode={changeMode}
+            assist={activeAgent ? <TextAssist key={`draft-${conversation.id}`} agentId={activeAgent.id}
+              conversationId={conversation.id} kind="draft" source={input} disabled={busy||preparing} onApply={setInput}
+              variant="text" className="composer-assist" icon={<Sparkles size={14} aria-hidden="true"/>}/> : null}
             model={conversation.model ?? ""} agentModel={activeAgent?.model ?? ""}
             changeModel={changeModel}
             knowledgeBaseIds={conversation.knowledge_base_ids ?? []}

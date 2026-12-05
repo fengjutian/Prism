@@ -3,7 +3,8 @@
 ## 为什么要有它
 
 降级散落在上传、OCR、嵌入后端、PDF / Office 解析、文档预览、头像、浏览器、
-git 工作区、LDAP、密钥、OTLP 导出这些模块里，每处都只发一条日志。
+git 工作区、LDAP / OAuth / OIDC 登录、限流、密钥、OTLP 导出这些模块里，
+每处都只发一条日志。
 日志能回答「刚才发生了什么」，但回答不了「现在整体处于什么状态」——
 运维装完依赖后想知道「还有哪些功能是残的」，只能一个个去点。
 
@@ -306,6 +307,64 @@ def _probe_otlp() -> ProbeResult:
     return ProbeResult(AVAILABLE)
 
 
+def _probe_oauth() -> ProbeResult:
+    from app.services.identity import oauth_login  # noqa: PLC0415
+
+    if not oauth_login.enabled():
+        return ProbeResult(DISABLED, "OAUTH_LOGIN_ENABLED=false（默认关闭，不是故障）")
+    missing = [
+        name
+        for name, value in (
+            ("OAUTH_AUTHORIZE_URL", settings.oauth_authorize_url),
+            ("OAUTH_TOKEN_URL", settings.oauth_token_url),
+            ("OAUTH_USERINFO_URL", settings.oauth_userinfo_url),
+            ("OAUTH_CLIENT_ID", settings.oauth_client_id),
+            ("OAUTH_CLIENT_SECRET", settings.oauth_client_secret),
+        )
+        if not (value or "").strip()
+    ]
+    if missing:
+        return ProbeResult(
+            DEGRADED,
+            f"已启用 OAuth 登录但缺少 {', '.join(missing)}：登录回 503",
+        )
+    return ProbeResult(AVAILABLE)
+
+
+def _probe_oidc() -> ProbeResult:
+    pairs = (
+        ("OIDC_ISSUER", settings.oidc_issuer),
+        ("OIDC_AUDIENCE", settings.oidc_audience),
+        ("OIDC_JWKS_URL", settings.oidc_jwks_url),
+    )
+    missing = [name for name, value in pairs if not (value or "").strip()]
+    if len(missing) == len(pairs):
+        return ProbeResult(DISABLED, "未配置 OIDC（API Key / 密码登录照常）")
+    if missing:
+        return ProbeResult(
+            DEGRADED,
+            f"OIDC 配置不完整，缺 {', '.join(missing)}：JWT 登录回 401",
+        )
+    return ProbeResult(AVAILABLE, "不探测 IdP 连通性")
+
+
+def _probe_rate_limit() -> ProbeResult:
+    backend = (settings.rate_limit_backend or "").strip().lower()
+    if backend == "memory":
+        return ProbeResult(AVAILABLE, "memory（进程内；多副本各算各的）")
+    if backend == "redis":
+        if not (settings.redis_url or "").strip():
+            return ProbeResult(
+                DEGRADED,
+                "RATE_LIMIT_BACKEND=redis 但未配置 REDIS_URL：所有请求回 500",
+            )
+        return ProbeResult(AVAILABLE, "redis（不探测连通性）")
+    return ProbeResult(
+        DEGRADED,
+        f"未知的 RATE_LIMIT_BACKEND：{settings.rate_limit_backend}（请求回 500）",
+    )
+
+
 def _probe_pillow() -> ProbeResult:
     if _module_available("PIL"):
         return ProbeResult(AVAILABLE)
@@ -441,6 +500,30 @@ CAPABILITIES: tuple[Capability, ...] = (
         location="backend/app/services/identity/ldap_auth.py",
         fix="pip install 'ldap3>=2.9' 并配置 LDAP_ENABLED / LDAP_URL / LDAP_USER_DN_TEMPLATE",
         probe=_probe_ldap,
+    ),
+    Capability(
+        id="identity.oauth",
+        area="身份",
+        label="OAuth 授权码登录",
+        location="backend/app/services/identity/oauth_login.py",
+        fix="设置 OAUTH_LOGIN_ENABLED=true 并配齐 authorize / token / userinfo 三个端点与 client id、secret",
+        probe=_probe_oauth,
+    ),
+    Capability(
+        id="identity.oidc",
+        area="身份",
+        label="OIDC / JWT 登录",
+        location="backend/app/core/oidc.py",
+        fix="OIDC_ISSUER / OIDC_AUDIENCE / OIDC_JWKS_URL 三项必须同时配置（只配一部分会让 JWT 登录 401）",
+        probe=_probe_oidc,
+    ),
+    Capability(
+        id="governance.rate_limit",
+        area="治理",
+        label="请求限流后端",
+        location="backend/app/services/governance/rate_limit.py",
+        fix="RATE_LIMIT_BACKEND=redis 时配好 REDIS_URL；只跑单副本可用 memory",
+        probe=_probe_rate_limit,
     ),
     Capability(
         id="observability.otlp",

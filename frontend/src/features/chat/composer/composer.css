@@ -102,6 +102,18 @@
 }
 .composer-attachment-button:hover:not(:disabled) { background:var(--subtle); }
 .composer-attachment-button:disabled { opacity:.5; }
+/* 「润色草稿」：和「添加附件 / 知识库」同一条工具带，用无边框幽灵按钮，
+   高度对齐左侧入口，不再单独占一条横贯整行的动作条。 */
+.composer-assist.ui-button {
+  height: 30px; padding: 0 8px; border-color: transparent; background: transparent;
+  color: var(--muted); font-size: .875rem; font-weight: 500;
+}
+.composer-assist.ui-button:hover:not(:disabled) {
+  border-color: transparent; background: var(--subtle); color: var(--accent);
+}
+.composer-assist.ui-button svg { color: currentColor; }
+/* 建议弹窗底部：重新生成 / 取消 / 应用建议 三个动作靠右排一行。 */
+.text-assist-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .composer-attachments ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; }
 .composer-attachments li {
   display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 6px;
