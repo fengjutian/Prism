@@ -96,11 +96,11 @@
   padding: 12px 14px;
   vertical-align: middle;
 }
-.memory-table-wrap .ctl-table tbody tr:hover td {
-  background: var(--subtle);
-}
 .memory-table-wrap .memory-match td {
   background: var(--accent-soft);
+}
+.memory-table-wrap .ctl-table tbody tr:hover td {
+  background: var(--subtle);
 }
 .memory-col-scope {
   width: 136px;

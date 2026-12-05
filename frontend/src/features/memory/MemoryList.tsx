@@ -78,6 +78,7 @@ export function MemoryList({
   );
 
   // 范围、关键词、外部刷新都会回到第一页。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是外部刷新信号，effect 里不直接读
   useEffect(() => {
     void reload(applied, 0);
   }, [reload, applied, reloadKey]);
@@ -234,9 +235,16 @@ export function MemoryList({
       </div>
       <div className="memory-pager">
         <span className="memory-count">
-          {t("第 {0} / {1} 页", Math.floor(offset / PAGE_SIZE) + 1, Math.max(1, Math.ceil(total / PAGE_SIZE)))}
+          {t(
+            "第 {0} / {1} 页",
+            Math.floor(offset / PAGE_SIZE) + 1,
+            Math.max(1, Math.ceil(total / PAGE_SIZE)),
+          )}
         </span>
-        <Button disabled={offset <= 0 || loading} onClick={() => void reload(applied, Math.max(0, offset - PAGE_SIZE))}>
+        <Button
+          disabled={offset <= 0 || loading}
+          onClick={() => void reload(applied, Math.max(0, offset - PAGE_SIZE))}
+        >
           {t("上一页")}
         </Button>
         <Button

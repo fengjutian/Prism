@@ -57,8 +57,12 @@ def parse_interfaces(text: str) -> dict[str, list[str]]:
 
         chunks: list[str] = []
         buf: list[str] = []
+        # 注释里可能带 `:` / `;`，先剥掉：否则「带 JSDoc 的字段」会被漏读，
+        # 既会把已有字段误报成缺失，也会漏掉真正的「前端多出字段」。
+        plain = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+        plain = re.sub(r"//[^\n]*", "", plain)
         depth = 0
-        for ch in body:
+        for ch in plain:
             if ch == "{":
                 depth += 1
             elif ch == "}":

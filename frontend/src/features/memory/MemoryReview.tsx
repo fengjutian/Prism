@@ -105,9 +105,7 @@ export function MemoryReview({
     <div className="memory-review">
       <div className="memory-review-head">
         <h3>{t("待审")}</h3>
-        <span className="memory-count">
-          {t("共 {0} 条", pending)}
-        </span>
+        <span className="memory-count">{t("共 {0} 条", pending)}</span>
       </div>
       <p className="muted">{t("晋升后成为正式记忆；暂停后的召回不会再进入上下文。")}</p>
       {error && <p role="alert">{error}</p>}
