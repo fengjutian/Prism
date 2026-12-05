@@ -419,10 +419,10 @@ def test_presentation_fields_persist_without_creating_a_version(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["welcome_message"] == "把需求丢给我"
-    # exclude_unset 会连嵌套模型的默认值一起省略，所以没传的 color 不落库；
-    # 前端读取时按可选字段处理。
+    # 写库时 exclude_unset 仍然不落默认值；但读取模型是 QuickPromptRead，
+    # 会把 icon/color 补齐成完整形状（前端按可选字段渲染，多出的默认值无影响）。
     assert body["quick_prompts"] == [
-        {"title": "拆解需求", "prompt": "拆一下 {{需求}}", "icon": "list-checks"}
+        {"title": "拆解需求", "prompt": "拆一下 {{需求}}", "icon": "list-checks", "color": ""}
     ]
     # 只有创建时那一版；呈现层变化不产生噪声版本。
     assert len(_versions(client, agent["id"])) == 1
