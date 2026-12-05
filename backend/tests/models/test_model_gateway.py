@@ -210,6 +210,24 @@ def test_upstream_error_status_maps_to_provider_error(monkeypatch):
     assert "boom" not in excinfo.value.message
 
 
+def test_context_overflow_is_flagged_in_error_details(monkeypatch):
+    """超窗要在 details 里单独标出来：摘要降级靠它区分「输入太长」与「限流」。"""
+    monkeypatch.setattr(settings, "model_api_key", "sk-test")
+    provider = _provider(
+        lambda request: httpx.Response(
+            400, json={"error": {"code": "context_length_exceeded", "message": "too long"}}
+        )
+    )
+
+    with pytest.raises(AppError) as excinfo:
+        run(provider.generate(model="m", messages=MESSAGES))
+
+    assert excinfo.value.details["provider_status"] == 400
+    assert excinfo.value.details["context_overflow"] is True
+    # 错误码不变：客户端按 code 分支的契约不因这件事改变
+    assert excinfo.value.code == ErrorCode.MODEL_PROVIDER_ERROR
+
+
 def test_timeout_maps_to_504(monkeypatch):
     monkeypatch.setattr(settings, "model_api_key", "sk-test")
 

@@ -2,8 +2,8 @@
 
 .settings-page {
   display: flex;
-  /* 页面留白跟着窗口走：窄窗不挤、宽窗不空。 */
-  padding: clamp(12px, 1.4vw, 20px);
+  /* 和其它页面一致：页面本身不留内边距，两栏直接吃满主区域。 */
+  padding: 0;
 }
 
 /* 设置页 = 左侧分区目录 + 右侧内容。
@@ -16,8 +16,8 @@
   width: 100%;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  border: 0;
+  border-radius: 0;
   background: var(--surface);
 }
 
@@ -407,7 +407,7 @@
 /* 中窄窗：地址与操作改成上下两行，按钮不再被挤成一条细缝。 */
 @media (max-width: 900px) {
   .settings-page {
-    padding: 12px;
+    padding: 0;
   }
 
   .settings-server-row {
@@ -460,11 +460,11 @@
 
 @media (max-width: 640px) {
   .settings-page {
-    padding: 10px;
+    padding: 0;
   }
 
   .settings-layout {
-    border-radius: 12px;
+    border-radius: 0;
   }
 
   .settings-content {

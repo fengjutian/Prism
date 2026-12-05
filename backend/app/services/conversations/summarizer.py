@@ -15,9 +15,12 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
+from app.core.errors import AppError
 from app.services.conversations.context import ChatMessage
 from app.services.model_providers.model_gateway import ModelProvider
+from app.services.usage_reporting.quota import estimate_input_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -64,3 +67,96 @@ async def summarize_history(
     if not text:
         raise ValueError("摘要模型返回了空内容")
     return text[:max_chars]
+
+
+# 占位摘要：输入怎么裁都超窗时写这个，替代「整条丢弃」。
+# 措辞刻意写清楚「不是摘要」，免得模型把这段当成对话内容来引用。
+PLACEHOLDER_SUMMARY = (
+    "更早的对话过长，无法压缩成摘要。请以最近的消息为准继续；不要重复已经完成的工具调用。"
+)
+
+
+def is_context_overflow(exc: BaseException) -> bool:
+    """厂商是否明确表示「输入超过上下文窗口」。
+
+    只有这一类错误值得降级重试；限流 / 网络 / 鉴权都不该改会话状态。
+    """
+    return isinstance(exc, AppError) and bool((exc.details or {}).get("context_overflow"))
+
+
+def fit_history(messages: list[ChatMessage], max_tokens: int) -> list[ChatMessage]:
+    """从**最老的**开始丢，直到估算输入不超过 ``max_tokens``；至少留一条。
+
+    按整条消息丢而不是截断字符串：截断会把一条消息切成半句，摘要模型容易据此编造。
+    """
+    kept = list(messages)
+    while len(kept) > 1:
+        tokens = estimate_input_tokens(
+            [{"role": message.role, "content": message.content} for message in kept]
+        )
+        if tokens <= max_tokens:
+            break
+        kept.pop(0)
+    return kept
+
+
+@dataclass(frozen=True)
+class SummaryOutcome:
+    """一次摘要的结果。
+
+    ``degraded`` 只在打开 ``CONTEXT_SUMMARY_LIMITS_ENABLED`` 时可能出现：
+
+    - ``"retry"``：第一次超窗，用更小的输入重试成功；
+    - ``"placeholder"``：重试仍超窗，写的是占位摘要（调用方要把覆盖范围往前推）。
+    """
+
+    text: str
+    degraded: str | None = None
+
+
+async def summarize_with_limits(
+    provider: ModelProvider,
+    *,
+    model: str,
+    messages: list[ChatMessage],
+    previous_summary: str | None,
+    max_chars: int,
+    primary_tokens: int,
+    retry_tokens: int,
+) -> SummaryOutcome:
+    """摘要的降级阶梯：正常 → 更小的输入重试 → 占位。
+
+    非「超窗」错误一律原样抛出：调用方保持既有行为（记日志、沿用旧摘要、不动状态）。
+    """
+    primary = fit_history(messages, primary_tokens)
+    try:
+        text = await summarize_history(
+            provider,
+            model=model,
+            messages=primary,
+            previous_summary=previous_summary,
+            max_chars=max_chars,
+        )
+        return SummaryOutcome(text=text)
+    except AppError as exc:
+        if not is_context_overflow(exc):
+            raise
+
+    retried = fit_history(messages, retry_tokens)
+    # 已经裁到最小了，再试一次只会再失败一次
+    if [message.content for message in retried] == [message.content for message in primary]:
+        return SummaryOutcome(text=PLACEHOLDER_SUMMARY, degraded="placeholder")
+
+    try:
+        text = await summarize_history(
+            provider,
+            model=model,
+            messages=retried,
+            previous_summary=previous_summary,
+            max_chars=max_chars,
+        )
+        return SummaryOutcome(text=text, degraded="retry")
+    except AppError as exc:
+        if not is_context_overflow(exc):
+            raise
+    return SummaryOutcome(text=PLACEHOLDER_SUMMARY, degraded="placeholder")

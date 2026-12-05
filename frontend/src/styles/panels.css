@@ -416,15 +416,24 @@
   max-width: 100%;
 }
 
-/* 页面骨架：替代旧的两栏 .panel-layout */
+/* 页面骨架：替代旧的两栏 .panel-layout。
+   页面本身不再留内边距：内容面直接铺满主区域，留白交给各面板/卡片自己的 padding。 */
 .workspace-page {
-  padding: var(--workspace-padding);
+  padding: 0;
   width: 100%;
   display: grid;
   gap: 20px;
   align-content: start;
   flex: 1 1 auto;
   min-height: 0;
+}
+/* 贴边以后，页面级外框再画边框和圆角会在四角露出灰底，统一压平。 */
+.workspace-page > .workspace-tabs,
+.workspace-page > .ui-card,
+.skills-layout > .workspace-tabs {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 /* 页签面板是页面唯一主体时撑满剩余高度，内容少也不会露出整片页面底色。 */
 .workspace-page:has(> .workspace-tabs) {

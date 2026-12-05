@@ -265,6 +265,16 @@ class Settings(BaseSettings):
     context_summary_trigger_ratio: float = 0.8
     context_summary_keep_messages: int = 6
     context_summary_max_chars: int = 2000
+    # 摘要请求的输入上限（P0 开关）。默认关：关闭时行为与之前完全一致。
+    # 打开后按 token 两档裁剪输入，只有厂商明确报「上下文超窗」才降级。
+    # 见 docs/features/conversations/summarization-limits.md。
+    context_summary_limits_enabled: bool = False
+    # 正常摘要请求的输入上限（token，按 chars/3.2 估）
+    context_summary_input_token_limit: int = 8000
+    # 超窗后重试的输入上限（token）
+    context_summary_input_retry_token_limit: int = 4000
+    # 仍然超窗时写占位摘要，并只保留最近这么多条（其余视为已覆盖）
+    context_summary_placeholder_keep_messages: int = 20
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
     conversation_version_retention: int = 20
     # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。

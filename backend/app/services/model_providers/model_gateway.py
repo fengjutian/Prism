@@ -96,6 +96,26 @@ def _retry_after_seconds(response: httpx.Response) -> int | None:
     return value if value >= 0 else None
 
 
+# 各家对「输入超上下文窗口」的措辞不一样，这里只认最稳定的几个片段。
+# 命中就标 details["context_overflow"]，让摘要能降级重试；**不影响**错误码本身。
+_CONTEXT_OVERFLOW_MARKERS = (
+    "context_length_exceeded",
+    "maximum context length",
+    "context window",
+    "too many tokens",
+    "prompt is too long",
+    "input is too long",
+)
+
+
+def _looks_like_context_overflow(body: bytes) -> bool:
+    try:
+        text = body.decode("utf-8", errors="replace")[:4000].lower()
+    except Exception:  # noqa: BLE001 - 分类失败就当普通错误
+        return False
+    return any(marker in text for marker in _CONTEXT_OVERFLOW_MARKERS)
+
+
 def _usage_fields(usage: dict[str, Any] | None) -> dict[str, int | None]:
     """把 provider 上报的 usage 规整成 ModelReply 的两个字段。
 
@@ -355,6 +375,10 @@ class OpenAICompatibleProvider(ModelProvider):
                     retry_after = _retry_after_seconds(response)
                     if retry_after is not None:
                         details["retry_after"] = retry_after
+                    if _looks_like_context_overflow(response.content):
+                        # 单独标出来：摘要降级要靠它区分「输入太长」与「限流」。
+                        # 不新增 ErrorCode——客户端按 code 分支的契约不因这件事改变。
+                        details["context_overflow"] = True
                     raise AppError(
                         ErrorCode.MODEL_PROVIDER_ERROR,
                         f"模型服务返回错误状态 {response.status_code}",

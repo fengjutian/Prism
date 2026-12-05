@@ -46,7 +46,11 @@ from app.services.conversations.context import (
 )
 from app.services.conversations.conversation_knowledge import build_knowledge_block
 from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
-from app.services.conversations.summarizer import summarize_history
+from app.services.conversations.summarizer import (
+    SummaryOutcome,
+    summarize_history,
+    summarize_with_limits,
+)
 from app.services.conversations.todos import normalize_todos, todos_block
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
@@ -996,13 +1000,26 @@ class AgentRuntime:
             key_id=principal_key_id_var.get(),
         )
         try:
-            summary = await summarize_history(
-                gateway,
-                model=agent.model,
-                messages=history[already:pending_end],
-                previous_summary=conversation.summary,
-                max_chars=settings.context_summary_max_chars,
-            )
+            if settings.context_summary_limits_enabled:
+                outcome = await summarize_with_limits(
+                    gateway,
+                    model=agent.model,
+                    messages=history[already:pending_end],
+                    previous_summary=conversation.summary,
+                    max_chars=settings.context_summary_max_chars,
+                    primary_tokens=settings.context_summary_input_token_limit,
+                    retry_tokens=settings.context_summary_input_retry_token_limit,
+                )
+            else:
+                outcome = SummaryOutcome(
+                    text=await summarize_history(
+                        gateway,
+                        model=agent.model,
+                        messages=history[already:pending_end],
+                        previous_summary=conversation.summary,
+                        max_chars=settings.context_summary_max_chars,
+                    )
+                )
         except Exception:
             logger.warning(
                 "summarize failed, falling back to truncation",
@@ -1011,17 +1028,24 @@ class AgentRuntime:
             )
             return conversation.summary
 
-        conversation.summary = summary
-        conversation.summary_message_count = pending_end
+        conversation.summary = outcome.text
+        if outcome.degraded == "placeholder":
+            # 占位摘要也要往前推进覆盖范围：否则下一轮会拿同一段超长历史再试一次，
+            # 变成「每轮都失败一次模型调用」。
+            keep = max(0, settings.context_summary_placeholder_keep_messages)
+            conversation.summary_message_count = max(already, len(history) - keep)
+        else:
+            conversation.summary_message_count = pending_end
         db.flush()
         log_event(
             logger,
             "history summarized",
             conversation_id=conversation.id,
             summarized_messages=pending_end - already,
-            summary_chars=len(summary),
+            summary_chars=len(outcome.text),
+            degraded=outcome.degraded or "",
         )
-        return summary
+        return conversation.summary
 
     def _finish(
         self,
