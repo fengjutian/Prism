@@ -4,7 +4,7 @@ import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
-import {ChevronLeft, ChevronRight, FlaskConical, Menu as MenuIcon, Plus, Search, Server, ShieldAlert} from "lucide-react";
+import {FlaskConical, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, ShieldAlert} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
@@ -128,7 +128,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         <strong>Prism</strong>
         <small>{t("桌面工作区")}</small>
       </div>
-      {!compact&&<Button type="text" className="sidebar-collapse-button" icon={<ChevronLeft size={17}/>} 
+      {!compact&&<Button type="text" className="sidebar-collapse-button" icon={<PanelLeftClose size={17} strokeWidth={1.75}/>} 
         aria-label={t("收起主导航")} title={t("收起主导航")} onClick={()=>setSidebarCollapsed(true)}/>} 
     </div>
     <ShadButton type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
@@ -163,7 +163,7 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
     <main className="workspace-main" data-view={view}>
       <header className="workspace-header">
         {!compact&&sidebarCollapsed&&<Button type="text" className="panel-expand-button"
-          icon={<ChevronRight size={18}/>} aria-label={t("展开主导航")} title={t("展开主导航")}
+          icon={<PanelLeftOpen size={18} strokeWidth={1.75}/>} aria-label={t("展开主导航")} title={t("展开主导航")}
           onClick={()=>setSidebarCollapsed(false)}/>} 
         {compact&&<Button type="text" className="sidebar-toggle" icon={<MenuIcon size={18} strokeWidth={1.75}/>}
           aria-label={t("打开导航")} onClick={()=>setDrawerOpen(true)}/>}

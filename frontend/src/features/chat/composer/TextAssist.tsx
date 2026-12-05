@@ -1,15 +1,20 @@
 import {useState} from "react";
+import type {ReactNode} from "react";
 import {request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Button,Input,Modal} from "../../../shared/ui/kit";
 
-export function TextAssist({agentId,conversationId,kind,source,disabled,onApply}:{
+export function TextAssist({agentId,conversationId,kind,source,disabled,onApply,icon,className,variant}:{
   agentId:string;
   conversationId?:string;
   kind:"draft"|"title";
   source:string;
   disabled?:boolean;
   onApply:(text:string)=>void|Promise<void>;
+  /** 触发器可以按所在位置换样式：标题栏用默认小按钮，输入框工具带用无边框幽灵按钮。 */
+  icon?:ReactNode;
+  className?:string;
+  variant?:"default"|"text";
 }){
   const {t}=usePreferences();
   const [open,setOpen]=useState(false);
@@ -42,7 +47,8 @@ export function TextAssist({agentId,conversationId,kind,source,disabled,onApply}
     finally{setBusy(false);}
   }
   return <>
-    <Button size="small" disabled={disabled||busy||(kind==="draft"&&!source.trim())}
+    <Button size="small" variant={variant} className={className} icon={icon}
+      disabled={disabled||busy||(kind==="draft"&&!source.trim())}
       onClick={()=>void generate()}>{label}</Button>
     <Modal title={label} open={open} onCancel={()=>setOpen(false)} footer={null}>
       {busy&&<p role="status">{t("处理中")}</p>}

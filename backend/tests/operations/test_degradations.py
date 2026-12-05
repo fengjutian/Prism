@@ -150,6 +150,7 @@ def test_new_deployment_capabilities_are_registered():
         "knowledge.office_parse",
         "knowledge.embedding",
         "artifact.doc_preview",
+        "artifact.fulltext_index",
         "tools.git",
         "identity.ldap",
         "observability.otlp",
@@ -349,3 +350,30 @@ def test_remote_embedding_missing_key_is_degraded(client, monkeypatch):
     item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.embedding"]
     assert item["status"] == "degraded"
     assert "API_KEY" in item["reason"]
+
+
+def test_artifact_fts_disabled_by_config_is_not_a_fault(client, monkeypatch):
+    monkeypatch.setattr(settings, "artifact_index_enabled", False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["artifact.fulltext_index"]
+    assert item["status"] == "disabled"
+    assert "ARTIFACT_INDEX_ENABLED" in item["reason"]
+
+
+def test_artifact_fts_without_sqlite_support_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "artifact_index_enabled", True)
+    monkeypatch.setattr(settings, "artifact_fts_enabled", True)
+    monkeypatch.setattr(degradations, "_sqlite_has_fts5", lambda: False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["artifact.fulltext_index"]
+    assert item["status"] == "degraded"
+    assert "FTS5" in item["reason"]
+
+
+def test_artifact_fts_with_sqlite_support_is_available(client, monkeypatch):
+    monkeypatch.setattr(settings, "artifact_index_enabled", True)
+    monkeypatch.setattr(settings, "artifact_fts_enabled", True)
+    monkeypatch.setattr(degradations, "_sqlite_has_fts5", lambda: True)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["artifact.fulltext_index"]
+    assert item["status"] == "available"

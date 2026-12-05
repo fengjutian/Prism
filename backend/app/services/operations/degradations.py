@@ -198,6 +198,33 @@ def _probe_git() -> ProbeResult:
     )
 
 
+def _sqlite_has_fts5() -> bool:
+    """当前 Python 的 sqlite3 有没有编 FTS5。用内存库试建一张虚表，不落盘。"""
+    import sqlite3  # noqa: PLC0415 - 只有探测时才需要
+
+    try:
+        with sqlite3.connect(":memory:") as connection:
+            connection.execute("CREATE VIRTUAL TABLE probe_fts USING fts5(x)")
+    except sqlite3.Error:
+        return False
+    return True
+
+
+def _probe_artifact_fts() -> ProbeResult:
+    from app.services.artifacts import index  # noqa: PLC0415
+
+    if not index.index_enabled():
+        return ProbeResult(DISABLED, "ARTIFACT_INDEX_ENABLED=false（产物内容索引整体关闭）")
+    if not index.fts_enabled():
+        return ProbeResult(DISABLED, "ARTIFACT_FTS_ENABLED=false（退回子串召回，不是故障）")
+    if _sqlite_has_fts5():
+        return ProbeResult(AVAILABLE)
+    return ProbeResult(
+        DEGRADED,
+        "当前 SQLite 未编译 FTS5：产物全文索引禁用，子串召回照常",
+    )
+
+
 def _probe_pdf_parse() -> ProbeResult:
     if _module_available("pypdf"):
         return ProbeResult(AVAILABLE)
@@ -374,6 +401,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         location="backend/app/services/artifacts/workspace_image.py",
         fix="pip install pillow 后重启（降级期间不缩放，超字节上限直接不放）",
         probe=_probe_pillow,
+    ),
+    Capability(
+        id="artifact.fulltext_index",
+        area="产物",
+        label="产物内容全文索引（FTS5）",
+        location="backend/app/services/artifacts/index.py",
+        fix="换用带 FTS5 的 SQLite（官方 Python 发行版自带）后重启；期间子串召回照常",
+        probe=_probe_artifact_fts,
     ),
     Capability(
         id="tools.browser",

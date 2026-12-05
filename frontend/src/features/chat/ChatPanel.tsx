@@ -1,6 +1,6 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, List, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles, Trash2} from "lucide-react";
+import {Bot, History, PanelLeftClose, PanelLeftOpen, ShieldAlert, Sparkles, Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
 import {api} from "../../api";
 import {Link} from "react-router-dom";
@@ -103,7 +103,7 @@ export function ChatPanel({
   return <div className={`chat-workspace${hasHistory&&!sessionsCollapsed?" has-history":""}`}>
     {hasHistory&&!sessionsCollapsed&&<section className="sessions">
       <div className="sessions-head"><Typography.Title level={5}>{t("会话")}</Typography.Title>
-        <Button type="text" size="small" icon={<ChevronLeft size={17}/>} aria-label={t("收起会话列表")}
+        <Button type="text" size="small" icon={<PanelLeftClose size={17} strokeWidth={1.75}/>} aria-label={t("收起会话列表")}
           title={t("收起会话列表")} onClick={()=>setSessionsCollapsed(true)}/>
       </div>
       <div className="session-list">
@@ -126,7 +126,7 @@ export function ChatPanel({
     </section>}
     {hasHistory&&sessionsCollapsed&&<ShadButton type="button" className="sessions-expand"
       aria-label={t("展开会话列表")} title={t("展开会话列表")}
-      onClick={()=>setSessionsCollapsed(false)}><ChevronRight size={18}/></ShadButton>}
+      onClick={()=>setSessionsCollapsed(false)}><PanelLeftOpen size={18} strokeWidth={1.75}/></ShadButton>}
     <section className="chat">
       {!activeAgent&&agentsLoading ? <div className="welcome"><Spin size="large"/></div>
         : !activeAgent&&agentsFailed ? <div className="welcome">
@@ -155,8 +155,10 @@ export function ChatPanel({
               </div>}
           </div>
           {activeAgent
-            ? <><TextAssist key={activeAgent.id} agentId={activeAgent.id} kind="draft"
+            ? <><div className="chat-assist">
+              <TextAssist key={activeAgent.id} agentId={activeAgent.id} kind="draft"
                 source={input} disabled={busy||preparing} onApply={setInput}/>
+            </div>
               <ChatComposer input={input} busy={busy||preparing} setInput={setInput}
                 mode={mode} changeMode={changeMode}
                 // 还没有会话：这里的模型/知识库先留在草稿里，建会话时一起提交
@@ -235,8 +237,10 @@ export function ChatPanel({
           </div>}
           <ConversationHistory conversationId={conversation.id} open={historyOpen}
             onOpenChange={setHistoryOpen} onRestored={openConversation} onError={(error)=>useUi.getState().handle(error)}/>
-          {activeAgent&&<TextAssist key={`draft-${conversation.id}`} agentId={activeAgent.id}
-            conversationId={conversation.id} kind="draft" source={input} disabled={busy||preparing} onApply={setInput}/>}
+          {activeAgent&&<div className="chat-assist">
+            <TextAssist key={`draft-${conversation.id}`} agentId={activeAgent.id}
+              conversationId={conversation.id} kind="draft" source={input} disabled={busy||preparing} onApply={setInput}/>
+          </div>}
           <ChatComposer key={conversation.id} input={input} busy={busy||preparing} setInput={setInput}
             mode={mode} changeMode={changeMode}
             model={conversation.model ?? ""} agentModel={activeAgent?.model ?? ""}

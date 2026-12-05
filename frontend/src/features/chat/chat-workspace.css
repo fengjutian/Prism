@@ -94,6 +94,17 @@
 }
 .chat-approval-note a { margin-inline-start:auto; color:var(--accent); }
 .chat-workspace .messages + .composer { margin-top: auto; }
+/* 「润色草稿」动作条：.chat 是纵向 flex，直接放一个 Button 会被 align-items:stretch
+   拉成整行宽条（像一条分隔带）。这里自己收成右对齐的小按钮，宽度与输入框同列。 */
+.chat-assist {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
+  margin: 0 auto 8px;
+}
+.chat-assist .ui-button { flex: 0 0 auto; height: 28px; padding: 0 10px; font-size: 12px; }
+.chat-workspace .welcome .chat-assist { width: 100%; margin: 0 0 8px; }
 .chat-workspace .chat:has(> .welcome) {
   background: var(--subtle);
   border-color: transparent;
