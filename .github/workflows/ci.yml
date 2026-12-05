@@ -43,6 +43,11 @@ jobs:
       - name: Docs match implementation
         working-directory: .
         run: python scripts/check_docs_contract.py
+      # 前端 types.ts 不能声明后端不返回的字段：TypeScript 不会报，
+      # 运行时只会拿到 undefined。反向（后端多字段）是允许的。
+      - name: Frontend types match backend contract
+        working-directory: .
+        run: python scripts/check_api_types.py
       - name: Test
         run: pytest
       # 独立包有自己的契约测试与「不许 import FastAPI/SQLAlchemy」的边界检查。
