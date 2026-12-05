@@ -47,6 +47,7 @@ from app.services.conversations.context import (
 from app.services.conversations.conversation_knowledge import build_knowledge_block
 from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.conversations.summarizer import summarize_history
+from app.services.conversations.todos import normalize_todos, todos_block
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import (
@@ -531,6 +532,14 @@ class AgentRuntime:
                     memory_chars=len(memory_block.text),
                 )
 
+        # 会话级待办：工具结果会被裁剪，计划本身必须每轮重新注入，
+        # 否则长任务做到一半就会「忘了自己做到哪」。
+        todos_chars = 0
+        todo_block = todos_block(normalize_todos(conversation.todos))
+        if todo_block:
+            system_prompt = f"{system_prompt}\n\n{todo_block}".strip()
+            todos_chars = len(todo_block)
+
         # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
         knowledge_chars = 0
         knowledge = build_knowledge_block(
@@ -586,6 +595,8 @@ class AgentRuntime:
             "skills": skills_chars,
             "mode": len(hint) if hint else 0,
             "memory": memory_chars,
+            # 会话级待办清单（write_todos）
+            "todos": todos_chars,
             # 会话绑定的知识库片段
             "knowledge": knowledge_chars,
             # 团队清单也占 system 预算；不单列分项，但要让它可解释

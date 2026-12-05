@@ -232,6 +232,12 @@ class Conversation(TenantScoped):
     knowledge_filters: Mapped[dict[str, str]] = mapped_column(
         JSON, nullable=False, default=dict, server_default=text("('{}')")
     )
+    # 会话级待办清单（V0.6）：`write_todos` 写入，每轮注入 system prompt。
+    # 放在会话而不是 Run 上：长任务常常跨多次运行（审批续跑、用户追问），
+    # 挂在单次运行上会在续跑时丢掉计划。
+    todos: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("('[]')")
+    )
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary_message_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -672,6 +678,54 @@ class MemoryToken(TenantScoped):
     read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ConnectorInstance(TenantScoped):
+    """一条具体的连接器连接（用户在控制台点「连接」之后落下的那一行）。
+
+    两种作用域（见 docs/features/integrations/connectors.md §4.2）：
+
+    - ``scope="personal"``：凭证归 ``owner_user_id`` 一个人，cron / 团队运行
+      按 Agent 所有者解析；
+    - ``scope="tenant"``：管理员代表公司授权，全租户可用。
+
+    凭证**只存密文**（AES-256-GCM，AAD 绑 ``tenant_id + instance id``），
+    与 ``Secret`` 是两套东西：Secret 会以 ``{{secret:NAME}}`` 进模型可见的工具参数，
+    连接器凭证是传输层凭据，永远不进模型上下文。
+    """
+
+    __tablename__ = "connector_instances"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_connector_instances_tenant_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # personal / tenant
+    scope: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="personal", server_default="personal"
+    )
+    # scope=personal 时必填：凭证归属人
+    owner_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # 谁建的（tenant 共享实例里等于「谁授权了公司账号」）
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False, default="")
+    # 目录里的 kind，如 "github"
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # oauth2 / api_key / personal_token
+    auth_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    # connected / needs_auth / expired / error
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="connected", server_default="connected"
+    )
+    # AES-256-GCM 密文（base64），见 services/connectors/crypto.py
+    credentials_ct: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    scopes: Mapped[list] = mapped_column(JSON, default=list)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
 
 
 class CronJob(TenantScoped):

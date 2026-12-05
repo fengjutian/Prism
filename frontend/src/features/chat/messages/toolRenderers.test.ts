@@ -154,3 +154,56 @@ describe("ToolResultView", () => {
     expect(container.textContent).toContain("failed");
   });
 });
+
+describe("core tool views", () => {
+  it("renders write_todos as a checklist with progress", async () => {
+    const container = await renderView({
+      tool: "write_todos",
+      status: "succeeded",
+      result: {
+        todos: [
+          {content: "探索原站", status: "completed"},
+          {content: "实现首页", status: "in_progress"},
+          {content: "视觉校准", status: "pending"},
+        ],
+        counts: {pending: 1, in_progress: 1, completed: 1},
+      },
+    });
+
+    expect(container.querySelectorAll(".tool-todo")).toHaveLength(3);
+    expect(container.textContent).toContain("探索原站");
+    expect(container.textContent).toContain("进行中");
+    expect(container.querySelectorAll(".tool-todo-completed")).toHaveLength(1);
+  });
+
+  it("falls back to JSON when the todo payload is malformed", async () => {
+    const container = await renderView({
+      tool: "write_todos",
+      status: "succeeded",
+      result: {todos: ["not-an-object"]},
+    });
+
+    expect(container.querySelector(".tool-todo")).toBeNull();
+    expect(container.textContent).toContain('"todos"');
+  });
+
+  it("renders send_file_to_user as a download card", async () => {
+    const container = await renderView({
+      tool: "send_file_to_user",
+      status: "succeeded",
+      result: {
+        type: "image",
+        artifact_id: "art-1",
+        filename: "chart.png",
+        size: 2048,
+        note: "首页截图",
+        download_url: "/api/v1/artifacts/art-1/download",
+      },
+    });
+
+    expect(container.textContent).toContain("chart.png");
+    expect(container.textContent).toContain("2.0 KB");
+    expect(container.textContent).toContain("首页截图");
+    expect(container.querySelector("button")).not.toBeNull();
+  });
+});

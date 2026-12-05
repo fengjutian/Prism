@@ -99,6 +99,23 @@ connector_instances
 2. 没有（cron、团队派发、子代理）→ 用 **Agent 所有者**（`Agent.owner_id`）的 personal 实例；
 3. 还没有 → 工具调用返回明确错误「该连接器需要授权」，**不静默跳过、不回落成匿名调用**。
 
+**解析优先级（定死）**：`personal → tenant → 报错`。个人连接是更具体、更可归因的身份，
+共享实例是兜底；某用户连了自己的 GitHub 之后，他的调用就从共享实例切走，不需要改任何配置。
+解析结果（实际用了哪个 `instance_id`）必须写进工具调用的审计 `detail`，否则排查时说不清是谁的 token 生效。
+
+**两种作用域的权限**：
+
+| scope | 谁能建 | 谁能改 / 删 | 谁能用 |
+|---|---|---|---|
+| `personal` | 任何 developer | 只有 owner | owner，以及以 owner 身份跑的 cron / 团队运行 |
+| `tenant` | 租户管理员 / 平台超管 | 创建者或租户管理员 | 该租户下所有 Agent |
+
+建 `scope=tenant` 必须**显式二次确认**（文案写清「所有 Agent 都将以这个账号操作第三方系统」），
+并记审计 `connector.shared_granted`——这是唯一能防"手滑把高权限账号发给全租户"的闸门。
+
+**已知限制（写进文档，不假装不存在）**：共享实例在第三方系统侧只有一个身份，
+厂商那边的操作日志区分不出是哪个用户；**我们这侧的审计（actor = 真人）是唯一可归因来源**。
+
 ### 4.3 接口
 
 | 方法 | 路径 | 权限 | 说明 |
@@ -112,6 +129,8 @@ connector_instances
 | GET | `/api/v1/connectors/{kind}/oauth/start?instance_id=` | WRITE_TOOLS | 302 到厂商授权页 |
 | GET | `/api/v1/connectors/oauth/callback` | 免认证（靠 state 校验） | 换 token、加密落库、302 回前端 |
 | POST | `/api/v1/connector-instances/{id}/sync-tools` | WRITE_TOOLS | 把工具同步进 `tool_definitions`（**复用** `api/v1/tools/mcp.py:51` 的既有逻辑） |
+
+> 上表的 `WRITE_TOOLS` 是粗粒度；建 / 改 / 删 `scope=tenant` 的实例额外要求租户管理员，见 §4.7。
 
 **OAuth state 复用登录那套**：`make_state()` 是 `base64(payload).hmac` 的无状态令牌，payload 里放
 `instance_id + kind + ts + code_verifier`。好处是多副本不用存 session 表；`read_state()` 已经带
@@ -156,15 +175,19 @@ connector_instances ┘（新增）
 
 ### 4.6 前端
 
-- 「连接器」页：卡片（图标 / 名称 / 分类 / 状态徽标 / 连接或断开），网格 `minmax(320px, 1fr)`；
+- 「连接器」页两个 tab：**我的连接**（personal）/ **租户共享**（tenant，`新建` 按钮只对管理员可见）；
+- 卡片：图标 / 名称 / 分类 / 状态徽标 / 来源标记（个人·共享）/ 连接或断开，网格 `minmax(320px, 1fr)`；
+- 建共享实例走**二次确认弹窗**（文案见 §4.2），确认后才会跳到授权页；
 - 授权回跳：`/connectors/callback` 路由只负责提示「已连接，可关闭」，成功后回到连接器页并刷新状态；
 - 凭证表单：由目录里的 `credential_fields` 驱动（`key / label / type / required / placeholder`），
-  不手写每个连接器的表单。
+  不手写每个连接器的表单；
+- 失效操作分开：个人连接显示「重新授权」，共享连接只有管理员能重连（普通用户看到「请联系管理员」）。
 
 ### 4.7 开关与权限
 
 - `CONNECTORS_ENABLED` 默认 **false**（仓库约定：新能力默认关，关闭时既有路径零影响）；
-- 读：viewer 只能看**自己的**实例；写：developer 及以上；
+- 读：viewer 能看**自己的 personal** + 本租户的 **tenant**；
+- 写：`personal` 需要 developer；`tenant` 需要租户管理员 / 平台超管（非管理员提交 `scope=tenant` 返回 403）；
 - 目录里的 `kind` 必须在代码白名单里（防止目录 JSON 被替换后指向任意 URL）。
 
 ### 4.8 计量：计入工具调用配额（已定）
@@ -198,8 +221,11 @@ connector_instances ┘（新增）
 - 断开 → 工具从 Agent 可用列表消失，历史 `tool_invocations` 保留可查；
 - 审计三条：`connector.created` / `connector.oauth.completed` / `connector.deleted`，
   含 actor 与 instance id，**不含 token**；
-- **作用域**：两个用户各连一份 GitHub，各自调用只用自己的 token（在厂商侧看是两个身份）；
+- **作用域（personal）**：两个用户各连一份 GitHub，各自调用只用自己的 token（在厂商侧看是两个身份）；
   cron 触发时用 **Agent 所有者** 的连接；所有者没连过 → 工具调用报「需要授权」，不静默跳过；
+- **作用域（tenant）**：管理员建一个共享 GitHub，用户 A 没连个人连接 → 调用走共享实例；
+  A 之后连了自己的 → **同一工具调用改走个人**，审计 `detail.instance` 能区分；A 断开个人 → 回落共享；
+  非管理员提交 `scope=tenant` → **403**；建共享实例写审计 `connector.shared_granted`；
 - **配额**：给 `conn:*` 配日配额 3 次，第 4 次返回 **429**，且厂商侧确认**没有**收到请求；
 - `CONNECTORS_ENABLED=false` 时：`/connectors/*` 404，既有 `MCP_SERVERS` 路径全绿。
 
@@ -207,23 +233,22 @@ connector_instances ┘（新增）
 
 | 期 | 内容 | 前置 |
 |---|---|---|
-| P0 | 目录 JSON（先 10 个）+ 实例 CRUD（`scope=personal`）+ 加密凭证 + remote MCP + `sync-tools` + 状态 | 无 |
-| P1 | OAuth start/callback + 刷新 + 前端连接器页 + `scope=tenant`（租户共享实例） | P0 |
+| P0 | 目录 JSON（先 10 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 |
+| P1 | OAuth start/callback + 刷新 + 前端连接器页（两个 tab + 共享实例二次确认） | P0 |
 | P2 | 连接器级工具白名单（`allowed_tools`，Octop 有）、按 Agent 授权、CLI | P1 |
 
 ## 8. 决策记录
 
 | # | 问题 | 结论 |
 |---|---|---|
-| 1 | 凭证按人还是按租户共享 | **两种都支持**，用 `scope` 区分（见 §4.2）：P0 只开 `personal`，`tenant` 放 P1 |
+| 1 | 凭证按人还是按租户共享 | **两种都支持，P0 同时交付**（`scope` 从第一版就有，见 §4.2） |
 | 2 | OAuth 应用由谁注册 | **平台超管统一注册**；`client_id` 进 catalog，`client_secret` 走平台级配置（见 §4.3） |
 | 3 | 连接器调用是否计入工具配额 | **计入**，按 `conn:{instance}:{tool}` 作为 `tool_name` 维度（见 §4.8） |
+| 4 | 共享实例要不要二次确认 | **要**，建 `scope=tenant` 必须确认 + 审计 `connector.shared_granted`（见 §4.2） |
 
 仍然开放（不阻塞 P0）：
 
-1. **租户共享实例要不要二次确认？** 管理员建一个 `scope=tenant` 的连接，等于把公司账号权限交给
-   全租户的 Agent——建议 P1 时加一个「确认授权」弹窗 + 审计 `connector.shared_granted`。
-2. **连接器是否允许按 Agent 限定？** 现在工具是租户级注册、Agent 用 `tool_names` 勾选；
+1. **连接器是否允许按 Agent 限定？** 现在工具是租户级注册、Agent 用 `tool_names` 勾选；
    如果客户要求「这个连接器只给运维 Agent 用」，需要在 P2 加 `allowed_agent_ids`（知识库已有同款字段）。
-3. **个人连接的用户离职怎么办？** `owner_user_id` 指向的用户被停用后，cron 走「Agent 所有者」
+2. **个人连接的用户离职怎么办？** `owner_user_id` 指向的用户被停用后，cron 走「Agent 所有者」
    解析会失败——需要一个「转交连接」的操作，P2。

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.contracts import COMMON_ERRORS
 from app.api.deps import get_principal
-from app.api.v1.tools import artifacts, browser, invoke, mcp, plugins, registry
+from app.api.v1.tools import artifacts, browser, connectors, invoke, mcp, plugins, registry
 
 router = APIRouter(
     prefix="/api/v1",
@@ -24,5 +24,6 @@ router.include_router(registry.router)
 router.include_router(invoke.router)
 router.include_router(artifacts.router)
 router.include_router(mcp.router)
+router.include_router(connectors.router)
 # /browser/sessions 与 /tools* 不冲突，放最后即可。
 router.include_router(browser.router)

@@ -2356,3 +2356,80 @@ class RetentionPoliciesRead(BaseModel):
 class RetentionPolicyUpdate(BaseModel):
     days: int = Field(ge=0, le=3650)
     enabled: bool = True
+
+# ---------------------------------------------------------------------------
+# 连接器（Connector）
+# ---------------------------------------------------------------------------
+
+
+class ConnectorCredentialFieldRead(BaseModel):
+    key: str
+    label: str
+    field_type: str = "password"
+    required: bool = True
+    placeholder: str = ""
+
+
+class ConnectorRead(BaseModel):
+    """目录里的一条连接器元数据（不含任何凭据）。"""
+
+    kind: str
+    name: str
+    description: str = ""
+    category: str = "other"
+    auth_kind: str
+    doc_url: str = ""
+    icon: str = "plug"
+    credential_fields: list[ConnectorCredentialFieldRead] = Field(default_factory=list)
+
+
+class ConnectorListRead(BaseModel):
+    connectors: list[ConnectorRead] = Field(default_factory=list)
+
+
+class ConnectorInstanceRead(BaseModel):
+    """一条已建立的连接。``credentials`` 永不出现在这里。"""
+
+    id: str
+    kind: str
+    name: str
+    scope: str
+    auth_kind: str
+    status: str
+    owner_user_id: str | None = None
+    created_by: str = ""
+    server_name: str = ""
+    expires_at: UtcDatetime | None = None
+    last_checked_at: UtcDatetime | None = None
+    created_at: UtcDatetime
+
+
+class ConnectorInstanceListRead(BaseModel):
+    instances: list[ConnectorInstanceRead] = Field(default_factory=list)
+
+
+class ConnectorInstanceCreate(BaseModel):
+    kind: str
+    name: str = ""
+    # personal（默认）/ tenant；tenant 需要租户管理员
+    scope: str = "personal"
+    credentials: dict[str, str] = Field(default_factory=dict)
+
+
+class ConnectorInstanceUpdate(BaseModel):
+    name: str | None = None
+    credentials: dict[str, str] | None = None
+
+
+class ConnectorTestRead(BaseModel):
+    ok: bool
+    status: str
+    tool_count: int = 0
+    error: str = ""
+
+
+class ConnectorSyncRead(BaseModel):
+    instance_id: str
+    server: str
+    registered: list[ToolRead] = Field(default_factory=list)
+    skipped: list[str] = Field(default_factory=list)

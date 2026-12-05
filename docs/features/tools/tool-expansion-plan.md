@@ -104,16 +104,22 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 
 `memory_search` 只回摘要，需要原文时用它；查不到返回 `{"error": "未找到"}` 而不是异常。
 
-### 5.2 `write_todos`（已实现，v1 不落库）
+### 5.2 `write_todos`（已实现：会话级持久化 + 每轮注入）
 
 ```jsonc
 {"todos": [{"content": "探索原站", "status": "in_progress"}, {"content": "实现首页", "status": "pending"}]}
-// → {"todos": [...], "counts": {"pending": 1, "in_progress": 1, "completed": 0}, "hint": "..."}
+// → {"todos": [...], "counts": {"pending": 1, "in_progress": 1, "completed": 0}, "persisted": true, "hint": "..."}
 ```
 
-**已知限制**：平台没有会话级待办表，v1 只做「校验 + 规范化 + 回显」，
-模型靠工具结果（在上下文里）维持计划。真正的持久化 + 前端待办面板要等到
-「会话状态」这一层建好；在那之前不假装它能跨轮恢复。
+清单落在 `conversations.todos`（JSON 列，迁移 `e8a1c2d3f4b5`），而不是 Run 上：
+长任务会跨多次运行（审批续跑、用户追问），挂在 Run 上续跑就丢。
+
+**每轮注入**：构建 system prompt 时把清单渲染成「## 当前待办」追加进去，
+并计入上下文占用的 `todos` 分项（见 `services/conversations/todos.py`）。
+这一步是必需的——工具结果会随历史一起被裁掉，只落库不注入等于没存。
+
+没有会话可写的场景（定时任务、子运行）返回 `persisted=false`，
+并在 hint 里明确「本次不会跨轮保留」，不让模型误以为下一轮还记得。
 
 ## 6. P1/P2：写操作与人工交互
 
@@ -149,9 +155,10 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 发不了截图和 docx；而产物中心里的文件已经带租户隔离、级别继承与存储后端，
 不需要再造一套路径沙箱。`path` 变体要等「二进制安全的本地读」，本轮不做。
 
-**交付形态**：模型把 `download_url` 写成 Markdown 链接，用户点开即下载——
-不需要前端改动。聊天里的原生媒体块（缩略图 / 播放器）是后续项，需要新增一种
-工具结果渲染器，并在 SSE 的 `tool.result` 里带上媒体块。
+**交付形态**：模型把 `download_url` 写成 Markdown 链接，用户点开即下载。
+聊天里另有专用卡片（文件名 / 大小 / 备注 / 下载按钮），按钮走带鉴权的
+`downloadArtifact`，不是裸链接。真正的内联媒体块（缩略图 / 播放器）仍需在
+SSE 的 `tool.result` 里带媒体块，作为后续项。
 
 ### 6.3 `ask_user_question`（待设计）
 

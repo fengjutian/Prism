@@ -1,6 +1,7 @@
-import {Descriptions, Table, Typography} from "../../../shared/ui/kit";
+import {Button, Descriptions, Space, Table, Tag, Typography} from "../../../shared/ui/kit";
 import type {TableColumnsType} from "../../../shared/ui/kit";
 import type {JSX} from "react";
+import {downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {PluginUiBoundary} from "./PluginUiBoundary";
 import {usePluginRenderer, usePluginUiMeta} from "./pluginUi";
@@ -138,6 +139,121 @@ export interface ToolResultViewProps {
   renderer?: string;
 }
 
+const TODO_STATUS_LABEL: Record<string, string> = {
+  pending: "待办",
+  in_progress: "进行中",
+  completed: "已完成",
+};
+
+const TODO_STATUS_MARK: Record<string, string> = {
+  pending: "○",
+  in_progress: "▸",
+  completed: "✓",
+};
+
+/**
+ * 识别 `write_todos` 的载荷：{ todos: [{content, status}] }。
+ * 形状不对返回 null，退回 JSON——猜一个清单比显示原始 JSON 更糟。
+ */
+function readTodos(result: unknown): {content: string; status: string}[] | null {
+  if (!isPlainObject(result) || !Array.isArray(result.todos)) return null;
+  const todos: {content: string; status: string}[] = [];
+  for (const item of result.todos) {
+    if (!isPlainObject(item) || typeof item.content !== "string") return null;
+    todos.push({content: item.content, status: String(item.status ?? "pending")});
+  }
+  return todos;
+}
+
+/**
+ * 待办清单视图。
+ *
+ * 为什么值得单独画：模型自己写的计划原本埋在 JSON 里，用户只能看到一团文本；
+ * 画成勾选清单之后，「做到哪一步了」一眼可见——这也是这个工具存在的意义。
+ */
+function TodosView({result}: {result: unknown}) {
+  const {t} = usePreferences();
+  const todos = readTodos(result);
+  if (!todos) return <JsonView result={result} />;
+  const done = todos.filter((item) => item.status === "completed").length;
+  // 同一条内容可能出现多次（模型经常先写两条一样的），用出现序号做 key，
+  // 不用数组下标：下标在重排时会让 React 复用错节点。
+  const seen = new Map<string, number>();
+  const rows = todos.map((item) => {
+    const occurrence = (seen.get(item.content) ?? 0) + 1;
+    seen.set(item.content, occurrence);
+    return {...item, key: `${item.content}#${occurrence}`};
+  });
+  return (
+    <div className="tool-todos">
+      <div className="tool-todos-head">
+        <Typography.Text strong>{t("待办清单")}</Typography.Text>
+        <Typography.Text type="secondary">
+          {t("{0}/{1} 已完成", String(done), String(todos.length))}
+        </Typography.Text>
+      </div>
+      <ul className="tool-todos-list">
+        {rows.map((item) => (
+          <li className={`tool-todo tool-todo-${item.status}`} key={item.key}>
+            <span aria-hidden className="tool-todo-mark">
+              {TODO_STATUS_MARK[item.status] ?? "○"}
+            </span>
+            <span className="tool-todo-text">{item.content}</span>
+            <span className="tool-todo-status">{t(TODO_STATUS_LABEL[item.status] ?? "待办")}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function formatSize(value: unknown): string {
+  if (typeof value !== "number" || value <= 0) return "";
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * 交付卡片：`send_file_to_user` 的返回值。
+ *
+ * 下载走 `downloadArtifact`（带鉴权头的 blob 下载），**不能用裸 `<a href>`**：
+ * 下载接口要 Authorization，直接点链接只会得到 401。
+ */
+function DeliveryView({result}: {result: unknown}) {
+  const {t} = usePreferences();
+  if (!isPlainObject(result) || typeof result.filename !== "string") {
+    return <JsonView result={result} />;
+  }
+  const artifactId = typeof result.artifact_id === "string" ? result.artifact_id : "";
+  const note = typeof result.note === "string" ? result.note : "";
+  const size = formatSize(result.size);
+  return (
+    <div className="tool-delivery">
+      <Space size={8} wrap>
+        <Tag>{String(result.type ?? "file")}</Tag>
+        <Typography.Text strong>{result.filename}</Typography.Text>
+        {size && <Typography.Text type="secondary">{size}</Typography.Text>}
+      </Space>
+      {note && <Typography.Paragraph type="secondary">{note}</Typography.Paragraph>}
+      {artifactId && (
+        <Button size="small" onClick={() => void downloadArtifact(artifactId, result.filename as string)}>
+          {t("下载文件")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 核心工具自带视图：按**工具名**匹配，优先于插件渲染器与通用渲染器。
+ * 只放平台内建工具；插件仍然走自己的 `ui.entry`。
+ */
+const CORE_RENDERERS: Record<string, (result: unknown) => JSX.Element | null> = {
+  write_todos: (result) => <TodosView result={result} />,
+  send_file_to_user: (result) => <DeliveryView result={result} />,
+};
+
 /**
  * 工具结果的展示宿主。
  *
@@ -155,6 +271,18 @@ export function ToolResultView({tool, status, result, renderer}: ToolResultViewP
   const PluginView = usePluginRenderer(tool, meta, renderer);
   const name = resolveToolRenderer(renderer);
   const failed = status === "failed" || status === "denied";
+  const core = CORE_RENDERERS[tool];
+
+  if (core) {
+    return (
+      <div className="tool-result">
+        {failed && (
+          <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
+        )}
+        {core(result)}
+      </div>
+    );
+  }
 
   if (PluginView) {
     return (

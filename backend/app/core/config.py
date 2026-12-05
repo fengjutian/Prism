@@ -221,6 +221,13 @@ class Settings(BaseSettings):
     mcp_inherit_env: str = ""
     # streamable-http 传输的单次请求超时（秒）
     mcp_http_timeout_seconds: float = 30.0
+    # 连接器（Connector）：用户在控制台自己授权的第三方 MCP 接入。
+    # **默认关闭**——它把「MCP 服务器只能由运维声明」这条信任边界扩到用户授权，
+    # 关闭时 /connectors/* 一律 404，既有 MCP 路径逐字节不变。
+    # 见 docs/features/integrations/connectors.md。
+    connectors_enabled: bool = False
+    # 连接器目录 JSON 的路径；空表示用内置 backend/app/connector_catalog.json
+    connector_catalog_path: str = ""
     # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
     # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/tools/plugin-protocol.md。

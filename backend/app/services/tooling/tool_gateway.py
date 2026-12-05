@@ -31,6 +31,7 @@ from app.models.entities import Agent, Conversation, Run, ToolApproval, ToolInvo
 from app.services.agents.subagents import SPAWN_TOOL_NAME, run_subagent
 from app.services.artifacts.service import ArtifactStore
 from app.services.audit.service import AuditService, agent_actor
+from app.services.connectors.instances import resolve_connector_server
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
@@ -389,6 +390,13 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == AGENT_LIST_TOOL:
                 # 列 Agent 要读 agents 表（按租户过滤），同样走网关分支。
                 result = run_agent_list(self._db, arguments, current_agent_id=agent_id)
+            elif tool.execution_type == "builtin" and tool.name == TODO_TOOL:
+                # 待办落到会话上（跨运行保留），所以需要 db + conversation_id。
+                from app.services.tooling.todos import run_write_todos
+
+                result = run_write_todos(
+                    arguments, db=self._db, conversation_id=conversation_id
+                )
             elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
                 from app.models.entities import KnowledgeBase
@@ -497,6 +505,19 @@ class ToolGateway:
                         arguments, grant_key=grant_key, before_write=record_checkpoint
                     )
             else:
+                # 连接器工具：服务器地址与凭证在数据库里，执行层拿不到会话，
+                # 所以由网关解析好后传下去（见 services/connectors/instances.py）。
+                # 非连接器工具传 None，执行层的解析路径逐字节不变。
+                mcp_server = None
+                if tool.execution_type == "mcp" and (tool.config or {}).get(
+                    "connector_instance_id"
+                ):
+                    resolved = resolve_connector_server(
+                        self._db,
+                        str((tool.config or {}).get("server") or ""),
+                        agent_id=agent_id,
+                    )
+                    mcp_server = resolved.spec if resolved is not None else None
                 result = await execute_tool(
                     tool,
                     arguments,
@@ -520,6 +541,7 @@ class ToolGateway:
                         else None
                     ),
                     agent_id=agent_id,
+                    mcp_server=mcp_server,
                 )
         except AppError as exc:
             invocation.status = STATUS_FAILED

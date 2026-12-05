@@ -197,3 +197,76 @@
   margin: auto;
   width: 100%;
 }
+
+/* ---- 核心工具自带视图（write_todos / send_file_to_user）---- */
+
+.tool-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 240px;
+}
+.tool-todos-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tool-todos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tool-todo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.tool-todo-mark {
+  flex: none;
+  width: 1em;
+  color: var(--muted);
+}
+.tool-todo-text {
+  flex: 1;
+  color: var(--ink);
+}
+.tool-todo-status {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tool-todo-completed .tool-todo-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tool-todo-completed .tool-todo-mark {
+  color: var(--accent);
+}
+.tool-todo-in_progress {
+  border-color: var(--accent);
+}
+.tool-todo-in_progress .tool-todo-mark,
+.tool-todo-in_progress .tool-todo-status {
+  color: var(--accent);
+}
+
+.tool-delivery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}

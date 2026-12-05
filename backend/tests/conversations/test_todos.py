@@ -1,0 +1,96 @@
+"""会话级待办：持久化 + 每轮注入。
+
+两个断言分别对应两个失败模式：
+1. 工具不落库 → 续跑/压缩后计划丢失；
+2. 落库了但不注入 → 模型看不见，等于没存。
+"""
+
+from __future__ import annotations
+
+from app.db.session import SessionLocal
+from app.models.entities import Conversation
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.conversations.todos import normalize_todos, todos_block
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
+
+
+def test_write_todos_persists_to_conversation(client, conversation):
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={
+            "content": (
+                'CALL:write_todos {"todos": '
+                '[{"content": "探索原站", "status": "in_progress"}, '
+                '{"content": "实现首页", "status": "pending"}]}'
+            )
+        },
+    )
+    assert response.status_code == 200, response.text
+
+    with SessionLocal() as db:
+        row = db.get(Conversation, conversation["id"])
+        assert [todo["content"] for todo in row.todos] == ["探索原站", "实现首页"]
+        assert row.todos[0]["status"] == "in_progress"
+
+
+def test_normalize_drops_bad_entries():
+    todos = normalize_todos(
+        [
+            {"content": "A", "status": "in_progress"},
+            {"content": "  "},
+            {"content": "B", "status": "nope"},
+            "not-a-dict",
+        ]
+    )
+
+    assert todos == [
+        {"content": "A", "status": "in_progress"},
+        {"content": "B", "status": "pending"},
+    ]
+
+
+def test_todos_block_renders_statuses():
+    block = todos_block(
+        [
+            {"content": "探索原站", "status": "completed"},
+            {"content": "实现首页", "status": "in_progress"},
+        ]
+    )
+
+    assert "## 当前待办" in block
+    assert "[已完成] 探索原站" in block
+    assert "[进行中] 实现首页" in block
+    assert todos_block([]) == ""
+
+
+def test_next_turn_injects_todos_into_system_prompt(client, conversation, monkeypatch):
+    with SessionLocal() as db:
+        row = db.get(Conversation, conversation["id"])
+        row.todos = [{"content": "复刻首页", "status": "in_progress"}]
+        db.commit()
+
+    class Capture(ModelProvider):
+        def __init__(self) -> None:
+            self.calls: list[list[dict]] = []
+
+        async def generate(self, *, model, messages, tools=None):
+            self.calls.append(list(messages))
+            return ModelReply(text="好的")
+
+        async def stream(self, *, model, messages, tools=None):
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+    provider = Capture()
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "继续"},
+    )
+    assert response.status_code == 200, response.text
+
+    system_prompt = next(
+        message["content"] for message in provider.calls[0] if message["role"] == "system"
+    )
+    assert "## 当前待办" in system_prompt
+    assert "复刻首页" in system_prompt

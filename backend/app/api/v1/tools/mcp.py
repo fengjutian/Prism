@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import re
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -24,23 +23,15 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_TOOLS, Principal
 from app.db.session import get_db
-from app.models.entities import ToolDefinition
-from app.schemas.dto import McpSyncResult, ToolRead
-from app.services.audit.service import AuditService
+from app.schemas.dto import McpSyncResult
 from app.services.integrations.mcp_client import McpError, build_client
 from app.services.integrations.mcp_servers import TRANSPORT_HTTP, resolve_mcp_server
-from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
+from app.services.integrations.mcp_sync import mcp_tool_name, sync_server_tools
 
 router = APIRouter()
 
-
-def mcp_tool_name(server_name: str, remote_name: str) -> str:
-    """把「服务器名 + 远程工具名」压成合法的本地工具名。"""
-    raw = f"{server_name}.{remote_name}".lower()
-    cleaned = re.sub(r"[^a-z0-9_.-]", "-", raw).strip("-.")
-    if not cleaned or not cleaned[0].isalpha():
-        cleaned = f"mcp-{cleaned}"
-    return cleaned[:64]
+# 供既有调用方/测试继续按老路径引用（实现在 services/integrations/mcp_sync.py）
+__all__ = ["mcp_tool_name", "router", "sync_mcp_server"]
 
 
 @router.post(
@@ -78,39 +69,9 @@ async def sync_mcp_server(
         with contextlib.suppress(Exception):
             await asyncio.shield(client.close())
 
-    registry = ToolRegistry(db)
-    audit = AuditService(db)
-    result = McpSyncResult(server=server_name)
-    pending: list[ToolDefinition] = []
-
-    for remote in remote_tools:
-        name = mcp_tool_name(server_name, remote.name)
-        try:
-            assert_valid_schema(remote.input_schema)
-        except AppError as exc:
-            result.skipped.append(f"{remote.name}: {exc.message}")
-            continue
-
-        tool = registry.get_by_name(name)
-        action = "tool.update" if tool is not None else "tool.register"
-        if tool is None:
-            tool = ToolDefinition(name=name)
-            db.add(tool)
-
-        tool.description = remote.description
-        tool.input_schema = remote.input_schema
-        tool.execution_type = "mcp"
-        tool.config = {"server": server_name, "tool": remote.name}
-        audit.record(
-            action=action,
-            actor=principal_actor(principal),
-            resource=f"tool:{name}",
-            decision="allow",
-            reason=f"同步 MCP 服务器 {server_name}",
-            detail={"server": server_name, "remote_tool": remote.name},
-        )
-        pending.append(tool)
-
-    db.commit()
-    result.registered = [ToolRead.model_validate(tool) for tool in pending]
-    return result
+    return sync_server_tools(
+        db,
+        server_name=server_name,
+        remote_tools=remote_tools,
+        actor=principal_actor(principal),
+    )

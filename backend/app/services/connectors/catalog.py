@@ -1,0 +1,239 @@
+"""连接器目录：随代码发布的 JSON，**不放数据库**。
+
+两个理由：
+
+1. 目录是**内容**，跟版本走。放库里意味着每次发版都要跑迁移，改错了还回滚不了；
+2. 目录里的 ``mcp_url`` 决定「这个连接器把工具调到哪台服务器」。它必须和代码一起
+   被评审，不能被运维在界面上改成一个任意地址。
+
+目录只描述「有什么」，能不能用取决于实例（见 ``instances.py``）。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+
+# 内置目录：backend/app/connector_catalog.json（本文件在 services/connectors/ 下）
+DEFAULT_PATH = Path(__file__).resolve().parents[2] / "connector_catalog.json"
+
+# 授权方式。oauth2 在 P1 才实现，P0 建实例时会被明确拒绝（不静默降级）。
+AUTH_OAUTH2 = "oauth2"
+AUTH_API_KEY = "api_key"
+AUTH_PERSONAL_TOKEN = "personal_token"
+AUTH_NONE = "none"
+AUTH_KINDS = frozenset({AUTH_OAUTH2, AUTH_API_KEY, AUTH_PERSONAL_TOKEN, AUTH_NONE})
+
+_KIND_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
+
+
+@dataclass(frozen=True)
+class CredentialField:
+    """前端凭证表单的字段描述（由目录驱动，不手写每个连接器的表单）。"""
+
+    key: str
+    label_zh: str
+    label_en: str
+    field_type: str = "password"
+    required: bool = True
+    placeholder_zh: str = ""
+    placeholder_en: str = ""
+
+
+@dataclass(frozen=True)
+class ConnectorEntry:
+    """目录里的一条连接器元数据。"""
+
+    kind: str
+    name_zh: str
+    name_en: str
+    description_zh: str
+    description_en: str
+    category: str
+    auth_kind: str
+    mcp_url: str
+    doc_url: str
+    icon: str
+    # 凭证怎么变成请求头：`header_name: header_prefix + 凭证`
+    header_name: str = ""
+    header_prefix: str = ""
+    credential_fields: tuple[CredentialField, ...] = field(default_factory=tuple)
+
+    def display_name(self, locale: str = "zh") -> str:
+        return self.name_en if locale.startswith("en") else self.name_zh
+
+    def to_read(self, locale: str = "zh") -> dict[str, Any]:
+        """给 DTO 用的字典。
+
+        **不回传 header_name / header_prefix 之外的任何凭据**；目录本身没有密文。
+        """
+        english = locale.startswith("en")
+        return {
+            "kind": self.kind,
+            "name": self.display_name(locale),
+            "description": self.description_en if english else self.description_zh,
+            "category": self.category,
+            "auth_kind": self.auth_kind,
+            "doc_url": self.doc_url,
+            "icon": self.icon,
+            "credential_fields": [
+                {
+                    "key": item.key,
+                    "label": item.label_en if english else item.label_zh,
+                    "field_type": item.field_type,
+                    "required": item.required,
+                    "placeholder": item.placeholder_en if english else item.placeholder_zh,
+                }
+                for item in self.credential_fields
+            ],
+        }
+
+
+def catalog_path() -> Path:
+    raw = (settings.connector_catalog_path or "").strip()
+    return Path(raw) if raw else DEFAULT_PATH
+
+
+def _require_text(item: dict[str, Any], key: str, *, where: str) -> str:
+    value = item.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器目录 {where} 缺少字段 {key}",
+            status_code=500,
+        )
+    return value.strip()
+
+
+def _parse_credentials(item: dict[str, Any], *, where: str) -> tuple[CredentialField, ...]:
+    raw = item.get("credential_fields") or []
+    if not isinstance(raw, list):
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 credential_fields 不是数组"
+        )
+    fields: list[CredentialField] = []
+    for spec in raw:
+        if not isinstance(spec, dict):
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 credential_fields 项不是对象"
+            )
+        fields.append(
+            CredentialField(
+                key=_require_text(spec, "key", where=where),
+                label_zh=_require_text(spec, "label_zh", where=where),
+                label_en=_require_text(spec, "label_en", where=where),
+                field_type=str(spec.get("field_type") or "password"),
+                required=bool(spec.get("required", True)),
+                placeholder_zh=str(spec.get("placeholder_zh") or ""),
+                placeholder_en=str(spec.get("placeholder_en") or ""),
+            )
+        )
+    return tuple(fields)
+
+
+def _parse_entry(item: Any) -> ConnectorEntry:
+    if not isinstance(item, dict):
+        raise AppError(ErrorCode.INTERNAL_ERROR, "连接器目录里有一条不是对象")
+    kind = _require_text(item, "kind", where="某条")
+    if not _KIND_PATTERN.match(kind):
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器目录 kind={kind!r} 不合法（要求 ^[a-z][a-z0-9-]{{1,40}}$）",
+        )
+    auth_kind = _require_text(item, "auth_kind", where=kind)
+    if auth_kind not in AUTH_KINDS:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 auth_kind={auth_kind!r} 不在 {sorted(AUTH_KINDS)} 里",
+        )
+    mcp_url = _require_text(item, "mcp_url", where=kind)
+    parsed = urlparse(mcp_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 mcp_url 必须是 http(s) 绝对地址（当前 {mcp_url!r}）",
+        )
+    header_name = str(item.get("header_name") or "").strip()
+    if auth_kind in {AUTH_API_KEY, AUTH_PERSONAL_TOKEN} and not header_name:
+        # 非 OAuth 的授权方式必须说明「凭证放进哪个请求头」，否则凭证无处安放。
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 auth_kind={auth_kind} 但没有 header_name",
+        )
+    return ConnectorEntry(
+        kind=kind,
+        name_zh=_require_text(item, "name_zh", where=kind),
+        name_en=_require_text(item, "name_en", where=kind),
+        description_zh=str(item.get("description_zh") or ""),
+        description_en=str(item.get("description_en") or ""),
+        category=str(item.get("category") or "other"),
+        auth_kind=auth_kind,
+        mcp_url=mcp_url,
+        doc_url=str(item.get("doc_url") or ""),
+        icon=str(item.get("icon") or "plug"),
+        header_name=header_name,
+        header_prefix=str(item.get("header_prefix") or ""),
+        credential_fields=_parse_credentials(item, where=kind),
+    )
+
+
+@lru_cache(maxsize=8)
+def _load(path_str: str) -> tuple[ConnectorEntry, ...]:
+    path = Path(path_str)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR, f"连接器目录不存在：{path}", status_code=500
+        ) from exc
+    except json.JSONDecodeError as exc:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR, f"连接器目录不是合法 JSON：{exc}", status_code=500
+        ) from exc
+    items = raw.get("connectors") if isinstance(raw, dict) else None
+    if not isinstance(items, list) or not items:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR, f"连接器目录 {path} 里没有 connectors 数组"
+        )
+    entries: list[ConnectorEntry] = []
+    seen: set[str] = set()
+    for item in items:
+        entry = _parse_entry(item)
+        if entry.kind in seen:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR, f"连接器目录里 kind={entry.kind!r} 重复"
+            )
+        seen.add(entry.kind)
+        entries.append(entry)
+    return tuple(entries)
+
+
+def load_catalog() -> tuple[ConnectorEntry, ...]:
+    """读目录（按路径缓存；改文件后调 ``clear_catalog_cache()``）。"""
+    return _load(str(catalog_path()))
+
+
+def clear_catalog_cache() -> None:
+    _load.cache_clear()
+
+
+def get_entry(kind: str) -> ConnectorEntry | None:
+    for entry in load_catalog():
+        if entry.kind == kind:
+            return entry
+    return None
+
+
+def require_entry(kind: str) -> ConnectorEntry:
+    entry = get_entry(kind)
+    if entry is None:
+        raise AppError(ErrorCode.NOT_FOUND, f"未知的连接器类型 {kind}", status_code=404)
+    return entry

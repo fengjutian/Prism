@@ -134,11 +134,13 @@
 
 | 工具 | 作用 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|
-| `write_todos` | 维护任务待办清单（传完整清单，返回各状态计数与下一步提示；v1 不落库） | ❌ | ✅ | 自动 | `services/tooling/todos.py` |
+| `write_todos` | 维护任务待办清单（完整清单 → 计数与下一步提示；落 `conversations.todos`，每轮注入） | ❌ | ✅ | 自动 | `services/tooling/todos.py` |
 | `send_file_to_user` | 把一份产物交付给用户，返回可下载链接 | ❌ | ✅ | 自动 | `services/tooling/delivery.py` |
 
-> 两者都移植自 octop-harness。`write_todos` 的持久化要等「会话状态」这一层；
-> `send_file_to_user` 目前是「链接交付」，聊天里的原生媒体块待前端配合。
+> 两者都移植自 octop-harness。`write_todos` 已落会话级存储并每轮注入
+> （`services/conversations/todos.py`）；`send_file_to_user` 目前是「链接交付」。
+> 聊天里都已有专用视图（清单勾选 / 下载卡片），见
+> `frontend/src/features/chat/messages/toolRenderers.tsx`。
 
 ## 2. 需要手工注册的内置实现
 

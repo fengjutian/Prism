@@ -58,7 +58,6 @@ from app.services.tooling.local_directory_tree import (
     grep_local_directory,
     list_local_directory,
 )
-from app.services.tooling.todos import TODO_TOOL, run_write_todos
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +85,6 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LIST_TOOL_NAME: list_local_directory,
     GLOB_TOOL_NAME: glob_local_directory,
     GREP_TOOL_NAME: grep_local_directory,
-    # 待办清单：只做校验与回显（v1 不落库，见 services/tooling/todos.py）。
-    TODO_TOOL: run_write_todos,
     "echo": _echo,
     "current_time": _current_time,
 }
@@ -119,11 +116,13 @@ async def execute_tool(
     directory_restricted: bool = False,
     tool_config: dict[str, Any] | None = None,
     agent_id: str | None = None,
+    mcp_server: Any | None = None,
 ) -> dict[str, Any]:
     """执行一次工具调用。
 
     ``tool_config`` 是**每 Agent 配置**（只有插件用得到，见 `plugin_config.py`），
     由调用方（工具网关）从数据库读好传进来——执行层不碰会话，也不碰租户。
+    ``mcp_server`` 同理：连接器的服务器配置（地址 + 请求头）由网关解析好后传进来。
     """
     if tool.execution_type == "builtin":
         return await _execute_builtin(
@@ -136,7 +135,7 @@ async def execute_tool(
             agent_id=agent_id,
         )
     if tool.execution_type == "mcp":
-        return await _execute_mcp(tool, arguments)
+        return await _execute_mcp(tool, arguments, server_override=mcp_server)
     if tool.execution_type == "executor":
         return await _execute_executor(
             tool,
@@ -284,7 +283,12 @@ async def _execute_plugin(
     return result
 
 
-async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[str, Any]:
+async def _execute_mcp(
+    tool: ToolDefinition,
+    arguments: dict[str, Any],
+    *,
+    server_override: Any | None = None,
+) -> dict[str, Any]:
     config = tool.config or {}
     server_name = str(config.get("server") or "")
     remote_tool = str(config.get("tool") or tool.name)
@@ -296,7 +300,9 @@ async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[
             status_code=500,
         )
 
-    server = resolve_mcp_server(server_name)
+    # 连接器（conn:{id}:{kind}）的配置由调用方解析好传进来：它的服务器地址与
+    # 凭证来自数据库，执行层拿不到会话，也不该去碰租户（分层约束）。
+    server = server_override if server_override is not None else resolve_mcp_server(server_name)
     if server is None:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
@@ -315,7 +321,9 @@ async def _execute_mcp(tool: ToolDefinition, arguments: dict[str, Any]) -> dict[
         timeout = min(timeout, settings.mcp_http_timeout_seconds)
     pool = get_mcp_pool()
     # 清单里已经没有的服务器，池里那条连接一并关掉。
-    await pool.reconcile(known_server_names())
+    # 连接器不在环境清单里，跳过 reconcile，否则每次调用都会把池里的连接关掉。
+    if server_override is None:
+        await pool.reconcile(known_server_names())
 
     with span(
         "mcp.call",
