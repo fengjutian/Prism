@@ -2427,6 +2427,9 @@ class ConnectorInstanceRead(BaseModel):
     owner_user_id: str | None = None
     created_by: str = ""
     server_name: str = ""
+    # 连接器级白名单；空列表 = 不限制
+    allowed_tools: list[str] = Field(default_factory=list)
+    allowed_agent_ids: list[str] = Field(default_factory=list)
     expires_at: UtcDatetime | None = None
     last_checked_at: UtcDatetime | None = None
     created_at: UtcDatetime
@@ -2442,11 +2445,17 @@ class ConnectorInstanceCreate(BaseModel):
     # personal（默认）/ tenant；tenant 需要租户管理员
     scope: str = "personal"
     credentials: dict[str, str] = Field(default_factory=dict)
+    # 远程工具名白名单；空 = 全放行
+    allowed_tools: list[str] = Field(default_factory=list)
+    # 只允许这些 Agent 使用；空 = 不限
+    allowed_agent_ids: list[str] = Field(default_factory=list)
 
 
 class ConnectorInstanceUpdate(BaseModel):
     name: str | None = None
     credentials: dict[str, str] | None = None
+    allowed_tools: list[str] | None = None
+    allowed_agent_ids: list[str] | None = None
 
 
 class ConnectorTestRead(BaseModel):

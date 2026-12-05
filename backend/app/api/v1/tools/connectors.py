@@ -67,6 +67,8 @@ def _read(instance) -> ConnectorInstanceRead:
         owner_user_id=instance.owner_user_id,
         created_by=instance.created_by,
         server_name=server_name(instance.id, instance.kind),
+        allowed_tools=list(instance.allowed_tools or []),
+        allowed_agent_ids=list(instance.allowed_agent_ids or []),
         expires_at=instance.expires_at,
         last_checked_at=instance.last_checked_at,
         created_at=instance.created_at,
@@ -137,6 +139,8 @@ def create_instance(
         name=payload.name,
         scope=payload.scope,
         credentials=payload.credentials,
+        allowed_tools=payload.allowed_tools,
+        allowed_agent_ids=payload.allowed_agent_ids,
     )
     AuditService(db).record(
         action="connector.created",
@@ -264,10 +268,13 @@ async def sync_instance_tools(
         with contextlib.suppress(Exception):
             await asyncio.shield(client.close())
 
+    from app.services.connectors.instances import filter_tools
+
+    listed = filter_tools(instance, remote_tools)
     result = sync_server_tools(
         db,
         server_name=server_name(instance.id, instance.kind),
-        remote_tools=remote_tools,
+        remote_tools=listed,
         actor=principal_actor(principal),
         extra_config={"connector_instance_id": instance.id},
     )

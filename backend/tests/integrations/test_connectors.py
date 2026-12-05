@@ -425,3 +425,89 @@ def test_missing_refresh_token_marks_needs_auth(monkeypatch):
             asyncio.run(instances_mod.resolve_connector_server(db, name))
         assert denied.value.status_code == 401
         assert instance.status == "needs_auth"
+
+
+# ---------------------------------------------------------------------------
+# 白名单（P2）
+# ---------------------------------------------------------------------------
+
+
+def test_create_with_allowlists(client, enabled):
+    response = _create(
+        client,
+        allowed_tools=["create_issue", "create_issue", " "],
+        allowed_agent_ids=["agent-1"],
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["allowed_tools"] == ["create_issue"]
+    assert body["allowed_agent_ids"] == ["agent-1"]
+
+
+def test_update_allowlists(client, enabled):
+    created = _create(client)
+    instance_id = created.json()["id"]
+    patched = client.patch(
+        f"{BASE}/{instance_id}", json={"allowed_tools": ["search_code"]}
+    )
+    assert patched.status_code == 200
+    assert patched.json()["allowed_tools"] == ["search_code"]
+
+
+def test_allowed_tools_filter_sync():
+    class _Tool:
+        def __init__(self, name: str) -> None:
+            self.name = name
+            self.description = name
+            self.input_schema = {"type": "object", "properties": {}}
+
+    with SessionLocal() as db:
+        service = instances_mod.ConnectorService(db)
+        instance = service.create(
+            _principal(role="admin"),
+            kind="github",
+            name="filtered",
+            scope="tenant",
+            credentials={"token": "t"},
+            allowed_tools=["create_issue"],
+        )
+        tools = [_Tool("create_issue"), _Tool("search_code")]
+        assert [tool.name for tool in instances_mod.filter_tools(instance, tools)] == [
+            "create_issue"
+        ]
+
+        unrestricted = service.create(
+            _principal(role="admin"),
+            kind="github",
+            name="all",
+            scope="tenant",
+            credentials={"token": "t"},
+        )
+        assert len(instances_mod.filter_tools(unrestricted, tools)) == 2
+
+
+def test_agent_allowlist_denies_other_agents(client, enabled):
+    import asyncio
+
+    with SessionLocal() as db:
+        service = instances_mod.ConnectorService(db)
+        instance = service.create(
+            _principal(role="admin"),
+            kind="github",
+            name="ops-only",
+            scope="tenant",
+            credentials={"token": "t"},
+            allowed_agent_ids=["agent-ops"],
+        )
+        name = instances_mod.server_name(instance.id, instance.kind)
+
+        allowed = asyncio.run(
+            instances_mod.resolve_connector_server(db, name, agent_id="agent-ops")
+        )
+        assert allowed is not None
+
+        with pytest.raises(AppError) as denied:
+            asyncio.run(
+                instances_mod.resolve_connector_server(db, name, agent_id="agent-other")
+            )
+        assert denied.value.status_code == 403
