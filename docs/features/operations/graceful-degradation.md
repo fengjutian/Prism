@@ -2,7 +2,7 @@
 
 > 对标：Spring Boot Actuator 的 health indicator 分级、Kubernetes 的 `Ready` / `Available`
 > conditions——借的是「状态分四态、不糊成布尔」，不引入任何依赖。
-> 状态：**已实现**（v1：14 项部署级能力探测 + 只读接口 + 运行时设置页展示；
+> 状态：**已实现**（v1：16 项部署级能力探测 + 只读接口 + 运行时设置页展示；
 > 请求级降级仍走日志与运行事件）
 
 配套：[版本与更新检查](version-and-update-check.md)、[AI 网关](../models/ai-gateway.md)、
@@ -207,6 +207,8 @@ class Capability:
 | `tools.git` | 工作区仓库操作（`git.*`） | `git_available()`（`shutil.which("git")`） |
 | `governance.secrets` | Secret / 渠道凭据加密 | `secrets.configured()` |
 | `identity.ldap` | LDAP 登录 | `LDAP_ENABLED` + 必填配置 + `ldap3` |
+| `identity.oauth` | OAuth 授权码登录 | `OAUTH_LOGIN_ENABLED` + 五个必填配置 |
+| `identity.oidc` | OIDC / JWT 登录 | issuer / audience / JWKS 三项配齐；只配一部分 = `degraded` |
 | `observability.otlp` | OTLP trace / 指标导出 | `OTEL_ENABLED` + endpoint + exporter 包 |
 
 ## 7. 接口
@@ -216,7 +218,7 @@ class Capability:
 ```json
 {
   "generated_at": "2026-12-05T05:00:00Z",
-  "summary": {"total": 14, "available": 10, "degraded": 3, "disabled": 1, "unknown": 0},
+  "summary": {"total": 16, "available": 10, "degraded": 3, "disabled": 3, "unknown": 0},
   "capabilities": [
     {
       "id": "upload.multipart",
@@ -250,6 +252,8 @@ class Capability:
 - **不登记请求级降级**（见 §2），也不做「历史降级次数」统计——那是日志/指标的事；
 - **不跨进程汇总**：每个 worker 各报各的。多副本下部署形态一致，差异只会来自
   热更新，这一版不为此引入中心存储；
+- **不登记「会拖垮本接口」的故障**：比如 `RATE_LIMIT_BACKEND` 配错会让**每个**
+  认证请求 500，包括这个看板自己——它属于启动自检 / 健康检查，不是降级快照；
 - **不新开导航项**：前端嵌在运行时设置页底部，不为一个只读列表加一级菜单。
 
 ## 9. 测试
@@ -265,6 +269,9 @@ class Capability:
 - 缺 `python-docx` → `.docx` 预览 `degraded`，理由里带 422；
 - `pytesseract` 在但缺 `pypdfium2`（或 `PIL` / 系统 `tesseract`）→ OCR `degraded`（只认图片不算「正常」）；
 - `LDAP_ENABLED=false` → `disabled`；启用但缺配置 / 缺 `ldap3` → `degraded`；
+- `OAUTH_LOGIN_ENABLED=false` → `disabled`；启用但缺端点 / client id / secret → `degraded`（登录 503）；
+- OIDC 三项全空 → `disabled`；**只配了一部分** → `degraded`（JWT 登录 401，比完全没配更难排查）；
+  三项齐全 → `available`（不探测 IdP 连通性）；
 - `OTEL_ENABLED=false` → `disabled`；开着但没 endpoint / 没 exporter → `degraded`；
 - `KNOWLEDGE_EMBEDDING_BACKEND` 为默认 `local-hash` → `available`；切到 `onnx` 但缺依赖 / 模型文件、
   或切到 `remote` 但缺配置 → `degraded`；未知后端名 → `degraded`（检索会 500）；
@@ -286,6 +293,6 @@ class Capability:
 4. ~~重排降级透出到聊天路径~~（已完成：`knowledge.rerank.fallback`，见 §4.2）；
 5. ~~登记项随新依赖增加~~（已完成：补 `knowledge.pdf_parse`、`knowledge.office_parse`、
    `knowledge.embedding`、`artifact.doc_preview`、`artifact.fulltext_index`、`tools.git`、
-   `identity.ldap`、`observability.otlp` 八项）；
+   `identity.ldap`、`identity.oauth`、`identity.oidc`、`observability.otlp` 十项）；
 6. Temporal 适配层、执行器、终端未启用属 §4.8 的**显式拒绝**（503 / 501），
    不进本登记表——它们不是「降级运行」，而是「这个后端根本没被选中」。

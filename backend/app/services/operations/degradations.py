@@ -348,23 +348,6 @@ def _probe_oidc() -> ProbeResult:
     return ProbeResult(AVAILABLE, "不探测 IdP 连通性")
 
 
-def _probe_rate_limit() -> ProbeResult:
-    backend = (settings.rate_limit_backend or "").strip().lower()
-    if backend == "memory":
-        return ProbeResult(AVAILABLE, "memory（进程内；多副本各算各的）")
-    if backend == "redis":
-        if not (settings.redis_url or "").strip():
-            return ProbeResult(
-                DEGRADED,
-                "RATE_LIMIT_BACKEND=redis 但未配置 REDIS_URL：所有请求回 500",
-            )
-        return ProbeResult(AVAILABLE, "redis（不探测连通性）")
-    return ProbeResult(
-        DEGRADED,
-        f"未知的 RATE_LIMIT_BACKEND：{settings.rate_limit_backend}（请求回 500）",
-    )
-
-
 def _probe_pillow() -> ProbeResult:
     if _module_available("PIL"):
         return ProbeResult(AVAILABLE)
@@ -516,14 +499,6 @@ CAPABILITIES: tuple[Capability, ...] = (
         location="backend/app/core/oidc.py",
         fix="OIDC_ISSUER / OIDC_AUDIENCE / OIDC_JWKS_URL 三项必须同时配置（只配一部分会让 JWT 登录 401）",
         probe=_probe_oidc,
-    ),
-    Capability(
-        id="governance.rate_limit",
-        area="治理",
-        label="请求限流后端",
-        location="backend/app/services/governance/rate_limit.py",
-        fix="RATE_LIMIT_BACKEND=redis 时配好 REDIS_URL；只跑单副本可用 memory",
-        probe=_probe_rate_limit,
     ),
     Capability(
         id="observability.otlp",

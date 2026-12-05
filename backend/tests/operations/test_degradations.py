@@ -154,7 +154,6 @@ def test_new_deployment_capabilities_are_registered():
         "tools.git",
         "identity.oauth",
         "identity.oidc",
-        "governance.rate_limit",
         "identity.ldap",
         "observability.otlp",
     } <= ids
@@ -450,29 +449,3 @@ def test_oidc_fully_configured_is_available(client, monkeypatch):
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.oidc"]
     assert item["status"] == "available"
-
-
-def test_in_memory_rate_limit_is_available(client, monkeypatch):
-    monkeypatch.setattr(settings, "rate_limit_backend", "memory")
-
-    item = _by_id(client.get("/api/v1/operations/degradations").json())["governance.rate_limit"]
-    assert item["status"] == "available"
-
-
-def test_redis_rate_limit_without_url_is_degraded(client, monkeypatch):
-    """配了 redis 却没给地址：每个请求都会 500，这不是「降级运行」。"""
-    monkeypatch.setattr(settings, "rate_limit_backend", "redis")
-    monkeypatch.setattr(settings, "redis_url", "")
-
-    item = _by_id(client.get("/api/v1/operations/degradations").json())["governance.rate_limit"]
-    assert item["status"] == "degraded"
-    assert "REDIS_URL" in item["reason"]
-    assert "500" in item["reason"]
-
-
-def test_unknown_rate_limit_backend_is_degraded(client, monkeypatch):
-    monkeypatch.setattr(settings, "rate_limit_backend", "memcached")
-
-    item = _by_id(client.get("/api/v1/operations/degradations").json())["governance.rate_limit"]
-    assert item["status"] == "degraded"
-    assert "memcached" in item["reason"]
