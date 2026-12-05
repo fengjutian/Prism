@@ -1,0 +1,8 @@
+# 让 git blame 跳过纯格式化提交，避免每行都指向 Biome 重排。
+#
+# 本地启用（一次性）：
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub 与 VS Code GitLens 会自动识别仓库根目录的这个文件。
+
+# chore(frontend): adopt biome and apply formatting repo-wide (whitespace only)
+b321bdd6a9e9f5f44c48d8cbec7efab146d71753
