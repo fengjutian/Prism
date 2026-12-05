@@ -128,6 +128,9 @@
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](planning/octop-feature-inventory.md) | `414db2d` |
 | 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（审批与头像已完成） | [planned-backlog.md](planning/planned-backlog.md) | — |
 | 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 🚧 进行中（W1 的 i18n / 备份调度 / 运行时配置 / 会话版本 / 工具目录 / 斜杠卡片已落地） | [gap-closing-plan.md](planning/gap-closing-plan.md) | — |
+| 连接器（目录 + 用户级 OAuth + MCP 装配） | 📋 设计稿（未动工，目标 V1.3） | [connectors.md](integrations/connectors.md) | — |
+| 实例互联 Bridge（跨实例使用对端 Agent） | 📋 设计稿（未动工，目标 V1.4） | [instance-bridge.md](integrations/instance-bridge.md) | — |
+| 私有化部署（Helm Chart 与多副本） | 📋 设计稿（未动工，目标 V1.5） | [private-deployment.md](operations/private-deployment.md) | — |
 
 ## 已实现能力（本仓）
 
@@ -213,7 +216,7 @@
 | V1.0 | **AI 网关**（多上游路由 / 熔断 / 硬配额） | 无 | ✅ 已实现（见 [ai-gateway.md](models/ai-gateway.md)） |
 | V1.0 | Agent 发布（灰度/回滚到发布点）、`Secret` | 无 | ✅ 已实现（含界面，见 [agent-releases.md](agents/agent-releases.md)、[secrets.md](governance/secrets.md)） |
 | V1.0 | 多 Agent 协作（团队、任务分发） | 无 | ✅ 已实现（见 [team-collaboration.md](agents/team-collaboration.md)） |
-| V1.0 | SDK / CLI（✅ [sdk-cli.md](integrations/sdk-cli.md)）、Webhook（✅ 平台无关层 [webhook-channel.md](integrations/webhook-channel.md)）、私有化部署 | 无 | 部分完成：SDK / CLI 与 webhook 已实现；私有化部署未做（仓库无 Helm / 私有化部署脚本，`docker-compose.yml` 只有 backend + frontend + egress-proxy 三个开发态服务） |
+| V1.0 | SDK / CLI（✅ [sdk-cli.md](integrations/sdk-cli.md)）、Webhook（✅ 平台无关层 [webhook-channel.md](integrations/webhook-channel.md)）、私有化部署 | 无 | 部分完成：SDK / CLI 与 webhook 已实现；私有化部署未做（仓库无 Helm / 私有化部署脚本，`docker-compose.yml` 只有 backend + frontend + egress-proxy 三个开发态服务）；📋 设计稿见 [private-deployment.md](operations/private-deployment.md) |
 | V1.1 | 审批超时自动拒绝 / 多级审批 | 无 | ✅ 已实现，见 [hitl.md](workflows/hitl.md) §3.5 |
 | V1.1 | 专家头像 | 存储后端（已有） | ✅ 已实现，见 [agent-avatars.md](agents/agent-avatars.md) |
 | V1.1 | 表达式能力增强 + 沙箱脚本节点 | 隔离执行器（已有） | ✅ 已实现，见 [workflow-expressions-and-script.md](workflows/workflow-expressions-and-script.md) |

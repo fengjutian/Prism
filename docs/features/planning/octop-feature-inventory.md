@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 339 |
-| 后端代码行 | ~125,000 | 70,049 |
-| API 路由模块 | 55 | 106 个文件、68 个 router、359 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 182 个 ts/tsx、27,659 行、27 个视图 |
-| 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 34 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 168 个测试文件、2326 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 后端 Python 文件 | 657 | 348 |
+| 后端代码行 | ~125,000 | 72,443 |
+| API 路由模块 | 55 | 108 个文件、70 个 router、366 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 191 个 ts/tsx、76,923 行、26 个视图 |
+| 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 37 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
+| 测试 | 未见统计 | 175 个测试文件、2423 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.8 倍（≈125,000 行 vs 70,049 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.7 倍（≈125,000 行 vs 72,443 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -159,8 +159,8 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | ❌ |
-| 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ❌ |
+| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | ❌ 未做（📋 设计稿：[connectors.md](../integrations/connectors.md)） |
+| 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ❌ 未做（📋 设计稿：[instance-bridge.md](../integrations/instance-bridge.md)） |
 
 ## 10. 认证、用户与权限
 
@@ -255,8 +255,8 @@
 - 本地模型 ONNX / Ollama（需要模型下载与运行时）
 - 对象存储 / 自更新（需要外部存储与发布通道）
 - 远程桌面 / Android / 浏览器（需要目标设备与网络）
-- 连接器市场 / OAuth 集成（需要各家开发者凭据）
-- 实例互联 bridge（需要双实例与隧道）
+- 连接器市场 / OAuth 集成（需要各家开发者凭据）：📋 已立项，设计稿见 [connectors.md](../integrations/connectors.md)
+- 实例互联 bridge（需要双实例与隧道）：📋 已立项，设计稿见 [instance-bridge.md](../integrations/instance-bridge.md)
 - ACP（IDE 协议，需要 IDE 客户端）
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
