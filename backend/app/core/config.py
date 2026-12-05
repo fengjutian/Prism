@@ -275,6 +275,13 @@ class Settings(BaseSettings):
     context_summary_input_retry_token_limit: int = 4000
     # 仍然超窗时写占位摘要，并只保留最近这么多条（其余视为已覆盖）
     context_summary_placeholder_keep_messages: int = 20
+    # 渐进式工具加载（默认关）：工具数/字符超阈值时，只把一部分工具给完整 schema，
+    # 其余只给「名字 + 一句话」，由 tool_search 按需加载。
+    # 见 docs/features/tools/progressive-tool-loading.md。
+    tool_search_enabled: bool = False
+    tool_search_min_tools: int = 24
+    tool_search_min_chars: int = 24000
+    tool_search_top_k: int = 5
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
     conversation_version_retention: int = 20
     # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。

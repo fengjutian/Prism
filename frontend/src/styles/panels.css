@@ -416,10 +416,9 @@
   max-width: 100%;
 }
 
-/* 页面骨架：替代旧的两栏 .panel-layout。
-   页面本身不再留内边距：内容面直接铺满主区域，留白交给各面板/卡片自己的 padding。 */
+/* 页面骨架：替代旧的两栏 .panel-layout。 */
 .workspace-page {
-  padding: 0;
+  padding: var(--workspace-padding);
   width: 100%;
   display: grid;
   gap: 20px;
@@ -427,9 +426,16 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+/* 页面本身就是一整块面板（页签 / 卡片）时，页面不再额外留一圈内边距：
+   面板直接铺满主区域，留白交给面板自己的 padding，避免「灰边 + 白卡片」两层留白。
+   工具栏 / 提示条开头的页面仍保留页面内边距，否则按钮和文字会直接贴到窗口边。 */
+.workspace-page:has(> .workspace-tabs:first-child),
+.workspace-page:has(> .ui-card:first-child) {
+  padding: 0;
+}
 /* 贴边以后，页面级外框再画边框和圆角会在四角露出灰底，统一压平。 */
-.workspace-page > .workspace-tabs,
-.workspace-page > .ui-card,
+.workspace-page:has(> .workspace-tabs:first-child) > .workspace-tabs,
+.workspace-page:has(> .ui-card:first-child) > .ui-card,
 .skills-layout > .workspace-tabs {
   border: 0;
   border-radius: 0;

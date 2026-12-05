@@ -76,7 +76,11 @@ from app.services.model_providers.model_gateway import (
 from app.services.model_providers.registry import get_registry
 from app.services.persona.loader import render_runtime_persona
 from app.services.skills_catalog.skills import compose_system_prompt_parts
-from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
+from app.services.tooling.tool_gateway import (
+    STATUS_SUCCEEDED,
+    ToolCallOutcome,
+    ToolGateway,
+)
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
     artifact_read_spec,
@@ -86,6 +90,17 @@ from app.services.tooling.tool_offload import (
     should_offload,
 )
 from app.services.tooling.tool_registry import ToolRegistry
+from app.services.tooling.tool_search import (
+    TOOL_SEARCH_NAME,
+    deferred_reference,
+    spec_name,
+    split_specs,
+    tool_search_spec,
+    total_chars,
+)
+from app.services.tooling.tool_search import (
+    search as search_tools,
+)
 from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
 
 logger = logging.getLogger(__name__)
@@ -199,6 +214,9 @@ class _RunState:
     memory_chars: int = 0
     team_chars: int = 0
     config_hash: str = ""
+    # 渐进式工具加载：只给了「名字 + 一句话」的那批工具的**完整** spec。
+    # 空列表 = 没启用（或没超阈值），一次 tool_search 都不会发生。
+    deferred_specs: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
@@ -688,6 +706,11 @@ class AgentRuntime:
             hidden_tools=len(all_specs) - len(tool_specs),
         )
 
+        # 渐进式工具加载：超阈值才把长尾工具降级成「名字 + 一句话」。
+        tool_specs, tool_names, deferred_specs = self._apply_tool_search(
+            specs=tool_specs, bound_names=set(agent.tool_names or [])
+        )
+
         run.knowledge_citations = list(knowledge.citations)
         state = _RunState(
             agent=effective,
@@ -700,6 +723,7 @@ class AgentRuntime:
             context=context,
             tool_specs=tool_specs,
             tool_names=tool_names,
+            deferred_specs=deferred_specs,
             messages=messages,
             context_parts=context_parts,
             user_content=user_content,
@@ -867,6 +891,10 @@ class AgentRuntime:
         release = db.get(AgentRelease, run.release_id) if run.release_id else None
         effective = agent_releases.effective_agent(agent, release)
 
+        tool_specs, tool_names, deferred_specs = self._apply_tool_search(
+            specs=tool_specs, bound_names=set(agent.tool_names or [])
+        )
+
         return _RunState(
             agent=effective,
             run=run,
@@ -887,7 +915,8 @@ class AgentRuntime:
                 truncated_newest=False,
             ),
             tool_specs=tool_specs,
-            tool_names=[spec["function"]["name"] for spec in tool_specs],
+            tool_names=tool_names,
+            deferred_specs=deferred_specs,
             messages=messages,
             start_iteration=(run.checkpoint_iteration or 0) + 1,
             # 续跑要接着之前那几轮的 token 累计——暂停前已经记在 Run 行上了。
@@ -1173,6 +1202,10 @@ class AgentRuntime:
         iteration: int,
     ) -> tuple[ToolCallOutcome, str | None]:
         """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。"""
+        if call.name == TOOL_SEARCH_NAME and state.deferred_specs:
+            # tool_search 是**运行内**的动作：只改本轮工具列表，不落库、不过治理链。
+            # 被它加载出来的工具下一次调用照常走网关（policy / 配额 / 审批全都不变）。
+            return await self._run_tool_search(state, call, iteration), None
         outcome = await ToolGateway(db).invoke(
             run_id=state.run_id,
             tool_name=call.name,
@@ -1338,6 +1371,88 @@ class AgentRuntime:
             invocation_id=outcome.invocation_id,
         )
         return serialized
+
+    @staticmethod
+    def _apply_tool_search(
+        *,
+        specs: list[dict[str, Any]],
+        bound_names: set[str],
+    ) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
+        """按阈值决定是否把长尾工具降级成引用。
+
+        返回 ``(给模型的 specs, 工具名, deferred 的完整 specs)``；
+        不启用 / 没超阈值时原样返回（``deferred`` 为空）。
+        """
+        names = [spec_name(spec) for spec in specs]
+        if not settings.tool_search_enabled:
+            return specs, names, []
+        core, deferred = split_specs(
+            specs,
+            bound_names=bound_names,
+            min_tools=settings.tool_search_min_tools,
+            min_chars=settings.tool_search_min_chars,
+        )
+        if not deferred:
+            return core, [spec_name(spec) for spec in core], []
+        head = [*core, tool_search_spec(settings.tool_search_top_k)]
+        head.extend(deferred_reference(spec) for spec in deferred)
+        log_event(
+            logger,
+            "tools deferred",
+            core_tools=len(core),
+            deferred_tools=len(deferred),
+            chars_before=total_chars(specs),
+            chars_after=total_chars(head),
+        )
+        return head, [spec_name(spec) for spec in head], deferred
+
+    @staticmethod
+    def _load_deferred(state: _RunState, names: list[str]) -> list[str]:
+        """把命中的工具从「引用」换成完整 spec，本轮后续请求即可调用。"""
+        wanted = [name for name in names if name]
+        if not wanted or not state.deferred_specs:
+            return []
+        by_name = {spec_name(spec): spec for spec in state.deferred_specs}
+        loaded = [by_name[name] for name in wanted if name in by_name]
+        if not loaded:
+            return []
+        loaded_names = {spec_name(spec) for spec in loaded}
+        state.tool_specs = [
+            by_name.get(spec_name(spec), spec) if spec_name(spec) in loaded_names else spec
+            for spec in state.tool_specs
+        ]
+        state.deferred_specs = [spec for spec in state.deferred_specs if spec_name(spec) not in loaded_names]
+        state.tool_names = [spec_name(spec) for spec in state.tool_specs]
+        return [spec_name(spec) for spec in loaded]
+
+    async def _run_tool_search(self, state: _RunState, call: ToolCall, iteration: int) -> ToolCallOutcome:
+        query = str(call.arguments.get("query") or "")
+        try:
+            limit = int(call.arguments.get("limit") or settings.tool_search_top_k)
+        except (TypeError, ValueError):
+            limit = settings.tool_search_top_k
+        limit = max(1, min(limit, 10))
+        matches, matched = search_tools(state.deferred_specs, query, limit=limit)
+        loaded = self._load_deferred(state, [spec_name(spec) for spec in matches])
+        state.recorder.event(
+            "tools.loaded",
+            iteration=iteration,
+            query=query[:200],
+            matched=matched,
+            loaded=len(loaded),
+        )
+        return ToolCallOutcome(
+            invocation_id="",
+            tool_name=TOOL_SEARCH_NAME,
+            status=STATUS_SUCCEEDED,
+            allowed=True,
+            reason="",
+            result={
+                "matched": matched,
+                "loaded": loaded,
+                "tools": [spec.get("function") or {} for spec in matches],
+            },
+        )
 
     @staticmethod
     def _expose_artifact_read(state: _RunState) -> None:

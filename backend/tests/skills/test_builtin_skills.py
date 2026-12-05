@@ -72,6 +72,7 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
             "debug",
             "deploy-checklist",
             "documentation",
+            "fastmcp",
             "incident-response",
             "standup",
             "system-design",

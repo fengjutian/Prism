@@ -3,7 +3,9 @@
 > 对标：octop-harness 1.0.14 的 `middleware/tool_search.py`（391 行）、
 > `middleware/decision.py`（1561 行）、`decision/`（391 行）。Octop 的 `pyproject.toml`
 > 锁 `octop-harness>=1.0.14`。
-> 状态：**📋 设计稿（未动工）** —— 目标版本 V1.4
+> 状态：**🚧 P0 已实现（默认关闭）** —— 开关 `TOOL_SEARCH_ENABLED`；
+> 词法检索 + deferred 引用 + 运行内加载都已落地；决策模型打分与 embedding 在 P1/P2。
+> 目标版本 V1.4
 > 关联：[tool-catalog.md](tool-catalog.md)（按场景打包工具）、
 > [mcp-servers.md](mcp-servers.md)、[connectors.md](../integrations/connectors.md)、
 > [../models/ai-gateway.md](../models/ai-gateway.md)（P1 的决策模型复用同一批上游）
@@ -105,11 +107,12 @@ deferred **不放宽任何权限**：它只是「模型暂时看不到 schema」
 - 本轮动态内容（记忆、技能提示、知识块）不进 system prompt，走「用户消息之后」的位置
   ——这一条独立于本方案，但对缓存命中同样重要。
 
-### 4.7 观测
+### 4.7 观测（P0 已落地口径）
 
-- 运行事件 `tools.deferred`：`{core, deferred, chars_before, chars_after}`；
-- 日志字段沿用 `available_tools` / `hidden_tools` 口径，新增 `deferred_tools`；
-- `tool_search` 的每次调用写审计（action=`tool.search`，只记 query 与命中名，不记 schema）。
+- 结构化日志 `tools deferred`：`{core_tools, deferred_tools, chars_before, chars_after}`；
+- 运行事件 `tools.loaded`：`{iteration, query, matched, loaded}`（query 截到 200 字符）；
+- `tool_search` **不写审计**：它只改本轮工具列表，不碰外部系统、不花 token 配额；
+  真正要审计的是被加载工具之后的调用，那一条照常走网关。P1 若要补，加在 `tools.loaded` 上即可。
 
 ### 4.8 开关
 
@@ -133,8 +136,24 @@ deferred **不放宽任何权限**：它只是「模型暂时看不到 schema」
 
 ## 7. 分期
 
-| 期 | 内容 | 前置 |
-|---|---|---|
-| P0 | 词法打分 + deferred 列表 + `tool_search` + 开关 + 观测 | 无 |
-| P1 | 决策模型打分（复用 AI 网关上游，超时 5s、失败回退词法） | P0 + 网关可用 |
-| P2 | embedding 检索、按会话缓存已加载集合 | P1 |
+| 期 | 内容 | 前置 | 状态 |
+|---|---|---|---|
+| P0 | 词法打分 + deferred 列表 + `tool_search` + 开关 + 观测 | 无 | ✅ 已实现（默认关） |
+| P1 | 决策模型打分（复用 AI 网关上游，超时 5s、失败回退词法） | P0 + 网关可用 | 📋 |
+| P2 | embedding 检索、按会话缓存已加载集合 | P1 | 📋 |
+
+## 8. 实现位置
+
+| 关注点 | 位置 |
+|---|---|
+| 分词 / 打分 / 分层 / 检索（纯函数） | `backend/app/services/tooling/tool_search.py` |
+| 运行前分流与运行内加载 | `backend/app/services/agents/agent_runtime.py`（`_apply_tool_search` / `_load_deferred` / `_run_tool_search`） |
+| 开关与阈值 | `backend/app/core/config.py`（`tool_search_*`） |
+| 测试 | `backend/tests/tooling/test_tool_search.py` |
+
+两个实现细节：
+
+1. **`tool_search` 不走工具网关**：它在 `_run_tool` 里被直接拦截，只改 `state.tool_specs`；
+   被它加载出来的工具下一次调用照常过网关（policy / 配额 / 审批一个都不少）。
+2. **显式绑定的工具优先留在 core**：`agent.tool_names` 是用户明确选的工具，
+   每次都要先 `tool_search` 一次很反直觉；不够 `min_tools` 再按注册表顺序补。

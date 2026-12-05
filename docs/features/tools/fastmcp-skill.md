@@ -2,7 +2,8 @@
 
 > 对标：octop-harness 1.0.14 的 `builtin/skills/en/fastmcp/`
 > （`scaffold_fastmcp.py` + `templates/api_wrapper.py` + `templates/file_processor.py`）。
-> 状态：**📋 设计稿（未动工）** —— 目标版本 V1.5
+> 状态：**🚧 P0 已实现** —— 内置技能已落地（`fastmcp`，默认停用）；
+> 写操作、分页约定与市场打包在 P1/P2。目标版本 V1.5
 > 关联：[connectors.md](../integrations/connectors.md)（连接器）、
 > [mcp-servers.md](mcp-servers.md)（MCP 服务器信任模型）、
 > [skill-packages.md](skill-packages.md)（技能包）、
@@ -65,12 +66,12 @@
 
 ```text
 backend/app/builtin_skills/fastmcp/
-  SKILL.md                     触发条件 + 六步流程 + 明确不做
-  references/openapi-to-tools.md   端点筛选规则（只读优先、跳过文件上传、分页约定）
-  templates/server.py          FastMCP 骨架（工具注册 + httpx 转发 + 错误映射）
-  templates/Dockerfile
-  templates/README.md          含「接到 Prism」的两段说明
+  SKILL.md     触发条件 + 六步流程 + server.py 模板 + Dockerfile + 两条接入路径 + 硬边界
 ```
+
+**模板内联在 SKILL.md 里，不放 `templates/` 目录**：内置技能的资源文件不复制、不进数据库，
+按仓库既有约定只能由执行器镜像提供（见 `services/skills_catalog/builtin_skills.py:1`）。
+一个「生成代码」的技能没有理由依赖镜像，把模板写进正文反而让模型一次就能拿到全部上下文。
 
 SKILL.md 的流程：
 
@@ -111,8 +112,19 @@ SKILL.md 的流程：
 
 ## 7. 分期
 
-| 期 | 内容 | 前置 |
-|---|---|---|
-| P0 | SKILL.md + server 模板 + Dockerfile + README；只读端点；两条落地路径的说明 | 连接器 P1（已完成） |
-| P1 | 写操作（显式确认）、分页与限流约定、openapi 子集裁剪 | P0 |
-| P2 | 从生成物一键打成市场 zip；生成 `mcp.json` 供受管目录使用 | P1 |
+| 期 | 内容 | 前置 | 状态 |
+|---|---|---|---|
+| P0 | SKILL.md（含 server 模板 / Dockerfile / 两条落地路径）；只读端点 | 连接器 P1（已完成） | ✅ 已实现（默认停用） |
+| P1 | 写操作（显式确认）、分页与限流约定、OpenAPI 子集裁剪 | P0 | 📋 |
+| P2 | 从生成物一键打成市场 zip；生成 `mcp.json` 供受管目录使用 | P1 | 📋 |
+
+## 8. 实现位置
+
+| 关注点 | 位置 |
+|---|---|
+| 技能正文（六步流程 + 模板 + 接入说明 + 硬边界） | `backend/app/builtin_skills/fastmcp/SKILL.md` |
+| 播种与发现 | `backend/app/services/skills_catalog/builtin_skills.py`（目录扫描，无需注册表） |
+| 测试 | `backend/tests/skills/test_builtin_skills.py`（内置技能集合断言） |
+
+启用方式与其它内置技能一致：**默认停用**，管理员在「技能」页启用后再绑到 Agent。
+

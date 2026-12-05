@@ -1,0 +1,171 @@
+"""按需加载工具 schema：把「工具目录」和「工具正文」分开。
+
+背景与设计见 docs/features/tools/progressive-tool-loading.md。三条不变量：
+
+1. **默认不启用**：工具数低于阈值时调用方根本不会走到这里，payload 逐字节不变；
+2. **不放宽权限**：deferred 只是「模型暂时看不到 schema」，能不能调仍由工具网关判；
+3. **纯函数**：不碰数据库、不碰会话，方便单独测。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+TOOL_SEARCH_NAME = "tool_search"
+
+# 模型看到的占位描述：告诉它「这个工具存在，但要先 tool_search」。
+DEFERRED_SUFFIX = "\n\n[Deferred reference: call tool_search before use.]"
+
+# 拉丁词按整词、CJK 按单字——与 octop-harness 的 decision/select.py 同口径。
+# 下划线 / 点 / 连字符都当分隔符：`conn-github.create_issue` 要能被 `create issue` 命中。
+_TOKEN_RE = re.compile(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+")
+_NAME_WEIGHT = 3
+_DESCRIPTION_WEIGHT = 1
+
+
+def _function(spec: dict[str, Any]) -> dict[str, Any]:
+    function = spec.get("function")
+    return function if isinstance(function, dict) else {}
+
+
+def spec_name(spec: dict[str, Any]) -> str:
+    return str(_function(spec).get("name") or "")
+
+
+def spec_chars(spec: dict[str, Any]) -> int:
+    """一条 spec 在请求里大约占多少字符（名字 + 描述 + 参数 schema）。"""
+    function = _function(spec)
+    return (
+        len(str(function.get("name") or ""))
+        + len(str(function.get("description") or ""))
+        + len(json.dumps(function.get("parameters") or {}, ensure_ascii=False))
+    )
+
+
+def total_chars(specs: list[dict[str, Any]]) -> int:
+    return sum(spec_chars(spec) for spec in specs)
+
+
+def should_defer(specs: list[dict[str, Any]], *, min_tools: int, min_chars: int) -> bool:
+    """工具数或总字符超过阈值才启用分层。"""
+    if min_tools <= 0 and min_chars <= 0:
+        return False
+    return len(specs) > min_tools or total_chars(specs) > min_chars
+
+
+def split_specs(
+    specs: list[dict[str, Any]],
+    *,
+    bound_names: set[str],
+    min_tools: int,
+    min_chars: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """返回 ``(core, deferred)``。
+
+    - 不超阈值：``(specs, [])``，调用方应当完全走旧路径；
+    - 超阈值：**显式绑定**给这个 Agent 的工具优先留在 core（用户明确选了它，
+      每次都要去 tool_search 一次很反直觉），不够 ``min_tools`` 再按注册表顺序补；
+    - 剩下的进 deferred，保持原有相对顺序（prompt 前缀更稳定）。
+    """
+    if not should_defer(specs, min_tools=min_tools, min_chars=min_chars):
+        return list(specs), []
+
+    core: list[dict[str, Any]] = [spec for spec in specs if spec_name(spec) in bound_names]
+    core_names = {spec_name(spec) for spec in core}
+    if len(core) < min_tools:
+        for spec in specs:
+            if len(core) >= min_tools:
+                break
+            name = spec_name(spec)
+            if name in core_names:
+                continue
+            core.append(spec)
+            core_names.add(name)
+    deferred = [spec for spec in specs if spec_name(spec) not in core_names]
+    return core, deferred
+
+
+def deferred_reference(spec: dict[str, Any]) -> dict[str, Any]:
+    """把一条完整 spec 压成「只有名字和一句话」的引用。
+
+    参数 schema 给空对象：模型不会拿它去调用，只会看到这个工具**存在**。
+    """
+    function = _function(spec)
+    description = str(function.get("description") or "")
+    return {
+        "type": "function",
+        "function": {
+            "name": spec_name(spec),
+            "description": f"{description}{DEFERRED_SUFFIX}".strip(),
+            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    }
+
+
+def tool_search_spec(top_k: int = 5) -> dict[str, Any]:
+    """`tool_search` 自身的 schema：固定不变，免得每轮都刷新前缀。"""
+    return {
+        "type": "function",
+        "function": {
+            "name": TOOL_SEARCH_NAME,
+            "description": (
+                "按关键词检索尚未加载的工具，返回它们的完整参数 schema。"
+                "工具列表里带 [Deferred reference] 的工具必须先调用它才能使用。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "要做什么，用自然语言，比如「创建 issue」"},
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10,
+                        "default": top_k,
+                    },
+                },
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
+def _tokens(text: str) -> set[str]:
+    found: set[str] = set()
+    for token in _TOKEN_RE.findall(text or ""):
+        if "\u4e00" <= token[0] <= "\u9fff":
+            found.update(ch for ch in token if "\u4e00" <= ch <= "\u9fff")
+        elif len(token) >= 2:
+            found.add(token.lower())
+    return found
+
+
+def score(query: str, spec: dict[str, Any]) -> int:
+    """名字命中权重 3、描述命中权重 1。"""
+    wanted = _tokens(query)
+    if not wanted:
+        return 0
+    function = _function(spec)
+    name_hits = len(wanted & _tokens(str(function.get("name") or "")))
+    description_hits = len(wanted & _tokens(str(function.get("description") or "")))
+    return name_hits * _NAME_WEIGHT + description_hits * _DESCRIPTION_WEIGHT
+
+
+def search(catalog: list[dict[str, Any]], query: str, *, limit: int = 5) -> tuple[list[dict[str, Any]], bool]:
+    """在 deferred 目录里检索。返回 ``(matches, matched)``。
+
+    ``matched=False`` 表示没有任何命中、返回的是「目录前几条」——
+    让模型至少知道大概有哪些能力，而不是拿到空结果后反复重试同一个词。
+    """
+    if not catalog or limit <= 0:
+        return [], False
+    ranked = sorted(
+        ((score(query, spec), index, spec) for index, spec in enumerate(catalog)),
+        key=lambda item: (-item[0], item[1]),
+    )
+    hits = [item for item in ranked if item[0] > 0][:limit]
+    if hits:
+        return [spec for _score, _index, spec in hits], True
+    return catalog[:limit], False
