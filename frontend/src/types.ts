@@ -238,6 +238,8 @@ export interface Tool {
  input_schema:Record<string,unknown>;
  permissions:string[]; timeout_seconds:number;
  execution_type:"builtin"|"executor"|string; enabled:boolean;
+ /** 平台内建且没有规则命中时默认放行（策略表派生，不落库）。 */
+ default_allowed?:boolean;
  config?:Record<string,unknown>|null;
  created_at:string; updated_at:string;
 }

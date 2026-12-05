@@ -428,7 +428,10 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
               disabled={!canWriteTools} onChange={()=>void toggle(tool)}
               checkedChildren={t("启用")} unCheckedChildren={t("停用")}/>,
           ]}>
-            <List.Item.Meta title={tool.name}
+            <List.Item.Meta title={<>{tool.name}
+              {tool.default_allowed&&<Tag color="success" style={{marginInlineStart:8}}>
+                {t("平台内建 · 默认放行")}
+              </Tag>}</>}
               description={`${tool.execution_type}${tool.enabled?"":t(" · 已停用")}`}/>
           </List.Item>}/>
 

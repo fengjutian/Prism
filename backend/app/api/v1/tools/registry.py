@@ -21,6 +21,7 @@ from app.db.session import get_db
 from app.models.entities import ToolDefinition
 from app.schemas.dto import Page, ToolCreate, ToolRead, ToolUpdate
 from app.services.audit.service import AuditService
+from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
 from app.services.tooling.tool_validation import assert_approval_flow, assert_tool_config
 
@@ -66,6 +67,13 @@ def create_tool(
     return tool
 
 
+def _tool_read(tool: ToolDefinition) -> ToolRead:
+    """补上「默认放行」这个派生字段：它由策略表决定，不落库。"""
+    data = ToolRead.model_validate(tool)
+    data.default_allowed = tool.execution_type == "builtin" and tool.name in DEFAULT_ALLOWED_TOOLS
+    return data
+
+
 @router.get("/tools", response_model=Page[ToolRead])
 def list_tools(
     page: PageParams = Depends(),
@@ -76,7 +84,12 @@ def list_tools(
     items = db.scalars(
         select(ToolDefinition).order_by(ToolDefinition.name).limit(page.limit).offset(page.offset)
     ).all()
-    return Page[ToolRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[ToolRead](
+        items=[_tool_read(item) for item in items],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
 
 
 @router.get("/tools/{tool_id}", response_model=ToolRead, responses=CONFLICT_ERRORS)
@@ -85,7 +98,7 @@ def get_tool(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return get_or_404(db, ToolDefinition, tool_id, "Tool")
+    return _tool_read(get_or_404(db, ToolDefinition, tool_id, "Tool"))
 
 
 @router.patch("/tools/{tool_id}", response_model=ToolRead, responses=CONFLICT_ERRORS)

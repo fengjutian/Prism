@@ -203,6 +203,7 @@ export const english = new Map<string,string>([
   ["提炼记忆","Distill memory"],
   ["原子","Facts"],
   ["待审","Pending"],
+  ["平台内建 · 默认放行","Built-in · allowed by default"],
   ["暂无待审项。","Nothing to review."],
   ["事实候选","Fact candidates"],
   ["晋升后成为正式记忆；丢弃只保留证据。","Promoting makes it a fact; discarding keeps only the evidence."],

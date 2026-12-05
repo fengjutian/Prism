@@ -462,6 +462,32 @@ session 级临时目录会让用例互相看到对方的记忆。
 **仍未做**：去重压缩（上游的 slim 针对 LangGraph checkpoint，不适用于原子表）、
 PG 下的 `.hmpkg` 与快照（PG 用 pg_dump）。
 
+### M5 实测（模型可见的记忆工具）
+
+自动注入解决「记过的能进上下文」，但模型不能主动查、也不能主动记。补两个内建工具：
+
+| 工具 | 参数 | 行为 |
+|---|---|---|
+| `memory_search` | `query`、`limit`（1–20） | 走库的 FTS，返回 id / 正文 / 标签；只读 |
+| `memory_save` | `content`（≤1000）、`tags`（≤10） | 写入当前 Agent 命名空间；写 `memory.tool.save` 审计 |
+
+实现要点：
+
+- 注册：启动时按租户播种（`ensure_builtin_capabilities` → `ensure_memory_tools`），
+  网关再按需兜底注册一次，和 `artifact.read` 同一套路；管理员停用后不会被重建。
+- 执行：走网关分支（需要 db + agent_id），不是匿名内置函数；因此继承策略、审计、超时。
+- 策略：两个工具都进 `DEFAULT_ALLOWED_TOOLS`。理由是**作用域被锁死**——只读写当前
+  Agent 的命名空间 + 租户共享，不碰文件系统与网络；写操作有审计。若某租户要收紧，
+  显式 deny 规则仍然优先生效。
+
+验收：`tests/knowledge/test_memory_tools.py` 3 条——模型用 `CALL:memory_save` 真的落一条
+记忆并产生审计；`memory_search` 能召回刚写的断言；工具列表把两个工具标成
+`default_allowed`。
+
+**可见性**：`GET /tools` 的 `ToolRead` 增加派生字段 `default_allowed`（由策略表决定，
+不落库）。工具页在名字后面显示「平台内建 · 默认放行」，管理员不用猜为什么这些工具
+没写规则也能用；要收紧仍然是在策略页写显式 deny。
+
 ## 12. 分期
 
 | 期 | 范围 | 依赖 |

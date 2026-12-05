@@ -34,3 +34,13 @@ def test_search_tool_returns_hits(client, agent):
         )
     assert result["count"] >= 1
     assert any("深色主题" in item["content"] for item in result["items"])
+
+
+def test_memory_tools_are_flagged_default_allowed(client, agent, conversation):
+    client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": 'CALL:memory_save {"content": "默认放行标记"}'},
+    )
+    flags = {tool["name"]: tool["default_allowed"] for tool in client.get("/api/v1/tools").json()["items"]}
+    assert flags.get("memory_search") is True
+    assert flags.get("memory_save") is True

@@ -753,6 +753,8 @@ class ToolRead(BaseModel):
     read_only: bool = False
     requires_approval: bool = False
     approval_flow_id: str | None = None
+    # 平台内建且没有规则命中时默认放行（见 policy.DEFAULT_ALLOWED_TOOLS）
+    default_allowed: bool = False
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
