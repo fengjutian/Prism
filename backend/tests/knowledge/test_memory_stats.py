@@ -33,9 +33,7 @@ def test_episodes_and_journal_endpoints(client, agent):
     episodes = client.get("/api/v1/memories/episodes", params={"agent_id": agent["id"]}).json()
     assert episodes["items"] == []
 
-    created = client.post(
-        "/api/v1/memories", json={"content": "日志测试", "agent_id": agent["id"]}
-    ).json()
+    created = client.post("/api/v1/memories", json={"content": "日志测试", "agent_id": agent["id"]}).json()
     client.delete(f"/api/v1/memories/{created['id']}")
     journal = client.get("/api/v1/memories/journal", params={"agent_id": agent["id"]}).json()
     assert journal["items"], "删除后应留下 journal 记录"

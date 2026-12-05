@@ -91,9 +91,7 @@ def _write_plugin(root: Path, name: str, source: str, manifest: dict | None = No
     }
     if manifest:
         payload.update(manifest)
-    (directory / "plugin.json").write_text(
-        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-    )
+    (directory / "plugin.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     return directory
 
 
@@ -428,8 +426,14 @@ def test_restricted_agent_runs_compatible_plugin_only_in_executor(client, agent,
         }
         assert not kwargs.get("inputs")
         assert kwargs["require_offline"] is True
-        return SimpleNamespace(status="succeeded", exit_code=0, stdout_binary=False,
-                               stdout_truncated=False, stdout='{"ok":true,"result":{"text":"hi"}}', stderr="")
+        return SimpleNamespace(
+            status="succeeded",
+            exit_code=0,
+            stdout_binary=False,
+            stdout_truncated=False,
+            stdout='{"ok":true,"result":{"text":"hi"}}',
+            stderr="",
+        )
 
     async def no_host_execution(*args, **kwargs):
         pytest.fail("Restricted plugin was dispatched to the host")
@@ -438,9 +442,17 @@ def test_restricted_agent_runs_compatible_plugin_only_in_executor(client, agent,
     monkeypatch.setattr(tool_executor, "run_plugin", no_host_execution)
     assert client.patch(f"/api/v1/agents/{agent['id']}", json={"directory_guard_enabled": True}).status_code == 200
     assert client.post("/api/v1/tools/plugins/demo/register").status_code == 201
-    assert client.post("/api/v1/policy-rules", json={
-        "agent_id": agent["id"], "tool_name": "demo", "effect": "allow",
-    }).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/policy-rules",
+            json={
+                "agent_id": agent["id"],
+                "tool_name": "demo",
+                "effect": "allow",
+            },
+        ).status_code
+        == 201
+    )
 
     assert _invoke(client, agent, "demo", {"text": "hi"}).json()["result"] == {"text": "hi"}
     assert len(workspaces) == 1 and not workspaces[0].exists()
@@ -485,9 +497,7 @@ def test_plugin_tool_invocation_is_recorded(client, agent, echo_plugin):
     )
 
     body = _invoke(client, agent, "demo", {"text": "hi"}).json()
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": body["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["total"] == 1
     assert invocations["items"][0]["tool_name"] == "demo"
     assert invocations["items"][0]["status"] == "succeeded"

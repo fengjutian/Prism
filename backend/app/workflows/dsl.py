@@ -37,8 +37,17 @@ from typing import Any
 from app.core.errors import AppError, ErrorCode
 
 NODE_KINDS = (
-    "agent", "tool", "branch", "loop", "approval", "noop", "script",
-    "http", "form", "delay", "subflow",
+    "agent",
+    "tool",
+    "branch",
+    "loop",
+    "approval",
+    "noop",
+    "script",
+    "http",
+    "form",
+    "delay",
+    "subflow",
 )
 # 这些节点跑完只有一条默认出边
 DEFAULT_PORT = "out"
@@ -54,9 +63,7 @@ FORM_FIELD_TYPES = ("text", "textarea", "number", "boolean", "select")
 _VAR_FULL = re.compile(r"^\{\{\s*(.+?)\s*\}\}$")
 _VAR_ANY = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 # 纯路径（不含函数调用）；`items[0]`、`obj["k"]` 都算
-_PATH_FULL = re.compile(
-    r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\.\d+|\[\s*(?:-?\d+|'[^']*'|\"[^\"]*\")\s*\])*$"
-)
+_PATH_FULL = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\.\d+|\[\s*(?:-?\d+|'[^']*'|\"[^\"]*\")\s*\])*$")
 _PATH_PART = re.compile(r"^([A-Za-z_]\w*)((?:\[[^\]]*\])*)$")
 _BRACKET = re.compile(r"\[([^\]]*)\]")
 
@@ -130,11 +137,11 @@ class WorkflowSpec:
         payload: dict[str, Any] = {
             "name": self.name,
             "nodes": [
-                {"id": node.id, "kind": node.kind, **{
-                    key: value
-                    for key, value in node.spec.items()
-                    if key not in ("next", "then", "else")
-                }}
+                {
+                    "id": node.id,
+                    "kind": node.kind,
+                    **{key: value for key, value in node.spec.items() if key not in ("next", "then", "else")},
+                }
                 for node in self.nodes
             ],
             "edges": [edge.as_dict() for edge in self.edges],
@@ -176,9 +183,7 @@ def load(spec: dict[str, Any] | str) -> WorkflowSpec:
         seen.add(node_id)
         kind = raw.get("kind")
         if kind not in NODE_KINDS:
-            raise WorkflowSpecError(
-                f"节点 {node_id} 的 kind 未知：{kind}（支持 {' / '.join(NODE_KINDS)}）"
-            )
+            raise WorkflowSpecError(f"节点 {node_id} 的 kind 未知：{kind}（支持 {' / '.join(NODE_KINDS)}）")
         rest = {key: value for key, value in raw.items() if key not in ("id", "kind")}
         node = Node(id=node_id, kind=kind, spec=rest)
         _validate_node(node)
@@ -233,8 +238,7 @@ def _validate_node(node: Node) -> None:
         session = node.get("session", "own")
         if session not in ("own", "shared"):
             raise WorkflowSpecError(
-                f"节点 {node.id} 的 session 只能是 own（默认，独立会话）"
-                "或 shared（同一次执行内共用会话）"
+                f"节点 {node.id} 的 session 只能是 own（默认，独立会话）或 shared（同一次执行内共用会话）"
             )
     elif node.kind == "tool":
         if not node.get("tool"):
@@ -257,31 +261,23 @@ def _validate_node(node: Node) -> None:
             raise WorkflowSpecError(f"循环节点 {node.id} 缺少内联 step（每轮做什么）")
         step_kind = step.get("kind")
         if step_kind not in ("agent", "tool", "noop"):
-            raise WorkflowSpecError(
-                f"循环节点 {node.id} 的 step.kind 只支持 agent / tool / noop，不支持嵌套循环"
-            )
+            raise WorkflowSpecError(f"循环节点 {node.id} 的 step.kind 只支持 agent / tool / noop，不支持嵌套循环")
         _validate_node(Node(id=f"{node.id}.step", kind=step_kind, spec=step))
         limit = node.get("max")
         if limit is not None:
             if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
                 raise WorkflowSpecError(f"循环节点 {node.id} 的 max 必须是正整数")
             if limit > MAX_LOOP_ITERATIONS:
-                raise WorkflowSpecError(
-                    f"循环节点 {node.id} 的 max 不能超过 {MAX_LOOP_ITERATIONS}"
-                )
+                raise WorkflowSpecError(f"循环节点 {node.id} 的 max 不能超过 {MAX_LOOP_ITERATIONS}")
     elif node.kind == "script":
         code = node.get("code")
         if not isinstance(code, str) or not code.strip():
             raise WorkflowSpecError(f"脚本节点 {node.id} 缺少 code")
         if len(code) > MAX_SCRIPT_CODE_CHARS:
-            raise WorkflowSpecError(
-                f"脚本节点 {node.id} 的 code 不能超过 {MAX_SCRIPT_CODE_CHARS} 字符"
-            )
+            raise WorkflowSpecError(f"脚本节点 {node.id} 的 code 不能超过 {MAX_SCRIPT_CODE_CHARS} 字符")
         runtime = node.get("runtime", "python")
         if runtime not in ("python",):
-            raise WorkflowSpecError(
-                f"脚本节点 {node.id} 的 runtime 只支持 python（当前 {runtime}）"
-            )
+            raise WorkflowSpecError(f"脚本节点 {node.id} 的 runtime 只支持 python（当前 {runtime}）")
         timeout = node.get("timeout_seconds", 10.0)
         if (
             not isinstance(timeout, int | float)
@@ -310,9 +306,7 @@ def _validate_node(node: Node) -> None:
 def _validate_http_node(node: Node) -> None:
     method = str(node.get("method") or "GET").upper()
     if method not in HTTP_METHODS:
-        raise WorkflowSpecError(
-            f"HTTP 节点 {node.id} 的 method 必须是 {' / '.join(HTTP_METHODS)}"
-        )
+        raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 method 必须是 {' / '.join(HTTP_METHODS)}")
     url = node.get("url")
     if not isinstance(url, str) or not url.strip():
         raise WorkflowSpecError(f"HTTP 节点 {node.id} 缺少 url")
@@ -324,8 +318,7 @@ def _validate_http_node(node: Node) -> None:
     headers = node.get("headers")
     if headers is not None:
         if not isinstance(headers, dict) or any(
-            not isinstance(key, str) or not isinstance(value, str)
-            for key, value in headers.items()
+            not isinstance(key, str) or not isinstance(value, str) for key, value in headers.items()
         ):
             raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 headers 必须是字符串键值对")
         if len(headers) > 30:
@@ -334,12 +327,7 @@ def _validate_http_node(node: Node) -> None:
     if body is not None and not isinstance(body, dict | list | str):
         raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 body 必须是对象 / 数组 / 字符串")
     timeout = node.get("timeout_seconds", 10.0)
-    if (
-        not isinstance(timeout, int | float)
-        or isinstance(timeout, bool)
-        or timeout <= 0
-        or timeout > 30
-    ):
+    if not isinstance(timeout, int | float) or isinstance(timeout, bool) or timeout <= 0 or timeout > 30:
         raise WorkflowSpecError(f"HTTP 节点 {node.id} 的 timeout_seconds 必须在 (0, 30]")
     max_bytes = node.get("max_response_bytes", 0)
     if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 0:
@@ -366,9 +354,7 @@ def _validate_form_node(node: Node) -> None:
         seen.add(name)
         kind = item.get("type", "text")
         if kind not in FORM_FIELD_TYPES:
-            raise WorkflowSpecError(
-                f"表单节点 {node.id} 的字段 {name} 类型必须是 {' / '.join(FORM_FIELD_TYPES)}"
-            )
+            raise WorkflowSpecError(f"表单节点 {node.id} 的字段 {name} 类型必须是 {' / '.join(FORM_FIELD_TYPES)}")
         if kind == "select":
             options = item.get("options")
             if not isinstance(options, list) or not options:
@@ -382,12 +368,7 @@ def _validate_delay_node(node: Node) -> None:
         raise WorkflowSpecError(f"延时节点 {node.id} 必须且只能写 seconds 或 until 之一")
     if has_seconds:
         seconds = node.get("seconds")
-        if (
-            not isinstance(seconds, int)
-            or isinstance(seconds, bool)
-            or seconds < 0
-            or seconds > 86400
-        ):
+        if not isinstance(seconds, int) or isinstance(seconds, bool) or seconds < 0 or seconds > 86400:
             raise WorkflowSpecError(f"延时节点 {node.id} 的 seconds 必须在 0..86400")
     if has_until and (not isinstance(node.get("until"), str) or not node.get("until", "").strip()):
         raise WorkflowSpecError(f"延时节点 {node.id} 的 until 必须是非空字符串（ISO 时间）")
@@ -439,13 +420,9 @@ def _validate_edges(nodes: list[Node], edges: list[Edge]) -> None:
             if endpoint not in ids:
                 raise WorkflowSpecError(f"边引用了不存在的节点：{endpoint}")
         if edge.port is not None and kinds[edge.source] != "branch":
-            raise WorkflowSpecError(
-                f"只有分支节点能有条件出边：{edge.source} 不是 branch"
-            )
+            raise WorkflowSpecError(f"只有分支节点能有条件出边：{edge.source} 不是 branch")
         if edge.port is None and kinds[edge.source] == "branch":
-            raise WorkflowSpecError(
-                f"分支节点 {edge.source} 的出边必须写在 then / else 里"
-            )
+            raise WorkflowSpecError(f"分支节点 {edge.source} 的出边必须写在 then / else 里")
     for node_id, kind in kinds.items():
         if kind == "branch" and not any(edge.source == node_id for edge in edges):
             raise WorkflowSpecError(f"分支节点 {node_id} 至少要有一条 then / else 出边")
@@ -662,9 +639,7 @@ def evaluate_value(expression: str, scope: dict[str, Any]) -> Any:
         raise WorkflowSpecError(f"表达式不合法：{expression}") from exc
     for node in ast.walk(tree):
         if not isinstance(node, _ALLOWED_NODES + _ALLOWED_OPS):
-            raise WorkflowSpecError(
-                f"表达式不支持 {type(node).__name__}：{expression}"
-            )
+            raise WorkflowSpecError(f"表达式不支持 {type(node).__name__}：{expression}")
     try:
         return _eval_node(tree.body, scope)
     except WorkflowSpecError:
@@ -695,9 +670,7 @@ def _eval_node(node: ast.AST, scope: dict[str, Any]) -> Any:
         if isinstance(base, dict) and node.attr in base:
             # 对象字段访问：对 JSON 数据等价于取键
             return base[node.attr]
-        raise WorkflowSpecError(
-            f"不支持的属性访问：.{node.attr}（对象字段请用下标或先取值）"
-        )
+        raise WorkflowSpecError(f"不支持的属性访问：.{node.attr}（对象字段请用下标或先取值）")
     if isinstance(node, ast.Subscript):
         base = _eval_node(node.value, scope)
         key = _eval_node(node.slice, scope)
@@ -803,7 +776,7 @@ def to_mermaid(spec: WorkflowSpec) -> str:
     for node in spec.nodes:
         left, right = shapes[node.kind]
         text = node.label().replace('"', "'")
-        lines.append(f'    n_{node.id}{left}{node.id}: {text}{right}')
+        lines.append(f"    n_{node.id}{left}{node.id}: {text}{right}")
     for edge in spec.edges:
         label = f'|"{edge.port}"|' if edge.port else ""
         lines.append(f"    n_{edge.source} -->{label} n_{edge.target}")

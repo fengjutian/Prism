@@ -20,9 +20,7 @@ _EMPTY_OBJECT_SCHEMA: dict[str, Any] = {"type": "object", "additionalProperties"
 
 def build_validator(schema: dict[str, Any]) -> jsonschema.protocols.Validator:
     """按 schema 里声明的 $schema 选择校验器，默认 Draft 2020-12。"""
-    validator_cls = jsonschema.validators.validator_for(
-        schema, default=jsonschema.Draft202012Validator
-    )
+    validator_cls = jsonschema.validators.validator_for(schema, default=jsonschema.Draft202012Validator)
     validator_cls.check_schema(schema)
     return validator_cls(schema)
 
@@ -60,9 +58,7 @@ class ToolRegistry:
     def list_enabled(self) -> list[ToolDefinition]:
         return list(
             self._db.scalars(
-                select(ToolDefinition)
-                .where(ToolDefinition.enabled.is_(True))
-                .order_by(ToolDefinition.name)
+                select(ToolDefinition).where(ToolDefinition.enabled.is_(True)).order_by(ToolDefinition.name)
             ).all()
         )
 

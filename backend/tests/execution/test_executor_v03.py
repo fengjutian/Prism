@@ -111,9 +111,7 @@ def test_network_allowlist_requires_proxy(monkeypatch):
 
 def test_network_allowlist_normalizes_entries(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
-    monkeypatch.setattr(
-        settings, "executor_egress_allowlist", "API.Example.com, .example.org ,"
-    )
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "API.Example.com, .example.org ,")
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
     policy = network_policy()
     assert policy["mode"] == "allowlist"

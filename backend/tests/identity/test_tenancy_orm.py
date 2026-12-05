@@ -57,9 +57,7 @@ def test_bypass_option_is_visible_and_works():
     try:
         with SessionLocal() as db:
             scoped = db.scalars(select(Agent)).all()
-            all_tenants = db.scalars(
-                select(Agent).execution_options(include_all_tenants=True)
-            ).all()
+            all_tenants = db.scalars(select(Agent).execution_options(include_all_tenants=True)).all()
     finally:
         reset_tenant(token)
 

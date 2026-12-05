@@ -28,9 +28,7 @@ def test_search_tool_returns_hits(client, agent):
     )
     with SessionLocal() as db:
         result = __import__("asyncio").run(
-            run_memory_tool(
-                MEMORY_SEARCH_TOOL, {"query": "深色主题"}, db=db, agent_id=agent["id"]
-            )
+            run_memory_tool(MEMORY_SEARCH_TOOL, {"query": "深色主题"}, db=db, agent_id=agent["id"])
         )
     assert result["count"] >= 1
     assert any("深色主题" in item["content"] for item in result["items"])

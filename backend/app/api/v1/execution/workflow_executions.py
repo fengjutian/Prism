@@ -121,9 +121,7 @@ def list_executions(
     if conditions:
         statement = statement.where(*conditions)
     items = db.scalars(
-        statement.order_by(WorkflowExecution.created_at.desc(), WorkflowExecution.id)
-        .limit(limit)
-        .offset(offset)
+        statement.order_by(WorkflowExecution.created_at.desc(), WorkflowExecution.id).limit(limit).offset(offset)
     ).all()
     return Page[WorkflowExecutionRead](items=items, total=total, limit=limit, offset=offset)
 

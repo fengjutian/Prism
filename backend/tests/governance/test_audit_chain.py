@@ -19,9 +19,7 @@ def _make_audits(client, count: int = 3) -> None:
 
 def _audit_ids() -> list[str]:
     with SessionLocal() as db:
-        rows = db.execute(
-            text("SELECT id FROM audit_logs ORDER BY seq")
-        ).fetchall()
+        rows = db.execute(text("SELECT id FROM audit_logs ORDER BY seq")).fetchall()
     return [row[0] for row in rows]
 
 
@@ -50,9 +48,7 @@ def test_chain_is_per_tenant(client, tenant_key):
     _make_audits(client, 2)
 
     other = tenant_key("tenant-b")
-    report = client.get(
-        "/api/v1/audit-logs/verify", headers={"Authorization": f"Bearer {other}"}
-    ).json()
+    report = client.get("/api/v1/audit-logs/verify", headers={"Authorization": f"Bearer {other}"}).json()
 
     # 别的租户看不到当前租户的审计，也就验证不到任何行
     assert report["valid"] is True

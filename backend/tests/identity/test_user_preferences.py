@@ -44,9 +44,7 @@ OLD_HEAD = "c8e5b1d7a394"
 def _create_key(*, role: str = "developer", user_id: str | None = None) -> tuple[str, str]:
     """建一把密钥，返回 (明文, 绑定的 user_id)。"""
     with SessionLocal() as db:
-        record, raw = ApiKeyService(db).create(
-            name=f"up-{uuid4().hex[:8]}", role=role, user_id=user_id
-        )
+        record, raw = ApiKeyService(db).create(name=f"up-{uuid4().hex[:8]}", role=role, user_id=user_id)
         return raw, record.user_id or ""
 
 
@@ -234,9 +232,7 @@ def test_same_subject_in_two_tenants_is_two_independent_users():
     token = set_tenant("tenant-a")
     try:
         with SessionLocal() as db:
-            user_a = UserService(db).get_or_create(
-                subject="oidc:alice", display_name="Alice", auth_source="oidc"
-            )
+            user_a = UserService(db).get_or_create(subject="oidc:alice", display_name="Alice", auth_source="oidc")
             db.commit()
             user_a_id = user_a.id
             PreferenceService(db).merge(user_a_id, {"theme": "dark"})
@@ -246,9 +242,7 @@ def test_same_subject_in_two_tenants_is_two_independent_users():
     token = set_tenant("tenant-b")
     try:
         with SessionLocal() as db:
-            user_b = UserService(db).get_or_create(
-                subject="oidc:alice", display_name="Alice", auth_source="oidc"
-            )
+            user_b = UserService(db).get_or_create(subject="oidc:alice", display_name="Alice", auth_source="oidc")
             db.commit()
             user_b_id = user_b.id
 
@@ -342,9 +336,7 @@ def test_admin_can_rebind_key_cross_tenant(client, platform_admin_key, tenant_ke
     assert keys.status_code == 200, keys.text
     key_id = keys.json()[0]["id"]
 
-    response = client.patch(
-        f"/api/v1/admin/tenants/tenant-x/api-keys/{key_id}", json={"user_id": user_id}
-    )
+    response = client.patch(f"/api/v1/admin/tenants/tenant-x/api-keys/{key_id}", json={"user_id": user_id})
     assert response.status_code == 200, response.text
     assert response.json()["user_id"] == user_id
     assert tenant_raw  # 租户密钥仍然是那个租户的
@@ -367,8 +359,7 @@ def test_user_model_is_tenant_scoped():
     missing = [
         mapper.class_.__name__
         for mapper in Base.registry.mappers
-        if mapper.class_ not in global_models
-        and "tenant_id" not in mapper.class_.__table__.columns
+        if mapper.class_ not in global_models and "tenant_id" not in mapper.class_.__table__.columns
     ]
     assert missing == []
 
@@ -405,9 +396,7 @@ def test_migration_upgrade_on_an_empty_database(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
     with sqlite3.connect(db_path) as conn:
-        tables = {
-            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        }
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"users", "api_keys", "preferences"} <= tables
         assert _pk_columns(conn, "preferences") == ["tenant_id", "user_id", "key"]
         columns = {row[1] for row in conn.execute("PRAGMA table_info(api_keys)")}
@@ -456,9 +445,7 @@ def test_migration_upgrade_backfills_existing_rows(tmp_path):
     with sqlite3.connect(db_path) as conn:
         users = {
             row[0]: row
-            for row in conn.execute(
-                "SELECT subject, id, tenant_id, display_name, auth_source FROM users"
-            )
+            for row in conn.execute("SELECT subject, id, tenant_id, display_name, auth_source FROM users")
         }
         # 两把密钥各建一个人；OIDC 身份另建一个
         assert set(users) == {"api_key:key-1", "api_key:key-2", "oidc:alice"}
@@ -468,16 +455,12 @@ def test_migration_upgrade_backfills_existing_rows(tmp_path):
         assert users["oidc:alice"][2] == "default"
 
         # api_keys.user_id 全部回填，且指向对应的人
-        key_users = dict(
-            conn.execute("SELECT id, user_id FROM api_keys").fetchall()
-        )
+        key_users = dict(conn.execute("SELECT id, user_id FROM api_keys").fetchall())
         assert key_users["key-1"] == users["api_key:key-1"][1]
         assert key_users["key-2"] == users["api_key:key-2"][1]
 
         # 偏好全部回填，且按 owner_key 落到正确的人
-        prefs = conn.execute(
-            "SELECT tenant_id, user_id, key, value_json FROM preferences"
-        ).fetchall()
+        prefs = conn.execute("SELECT tenant_id, user_id, key, value_json FROM preferences").fetchall()
         assert len(prefs) == 3
         by_key = {(row[0], row[2]): row for row in prefs}
         assert by_key[("default", "theme")][1] == users["api_key:key-1"][1]
@@ -502,9 +485,7 @@ def test_migration_downgrade_reverts_the_schema(tmp_path):
     assert down.returncode == 0, down.stdout + down.stderr
 
     with sqlite3.connect(db_path) as conn:
-        tables = {
-            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        }
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "users" not in tables
         columns = {row[1] for row in conn.execute("PRAGMA table_info(api_keys)")}
         assert "user_id" not in columns
@@ -525,7 +506,5 @@ def test_migration_is_idempotent_on_repeated_upgrade(tmp_path):
         from alembic.config import Config
         from alembic.script import ScriptDirectory
 
-        script = ScriptDirectory.from_config(
-            Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-        )
+        script = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[2] / "alembic.ini")))
         assert version in script.get_heads()

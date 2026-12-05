@@ -162,9 +162,7 @@ def _matches_resource(rule: AbacRule, subject: dict[str, Any], attrs: dict[str, 
     return True
 
 
-def load_rules(
-    db: Session, *, resource_type: str, action: str
-) -> Sequence[AbacRule]:
+def load_rules(db: Session, *, resource_type: str, action: str) -> Sequence[AbacRule]:
     """取出该资源类型 + 动作下所有启用规则（含通配）。"""
     return db.scalars(
         select(AbacRule)
@@ -216,9 +214,7 @@ def decide(
     if principal.role == "admin" and settings.abac_admin_bypass:
         return AbacDecision(True, "admin 默认绕过资源级授权（ABAC_ADMIN_BYPASS）")
 
-    candidates = rules if rules is not None else load_rules(
-        db, resource_type=resource_type, action=action
-    )
+    candidates = rules if rules is not None else load_rules(db, resource_type=resource_type, action=action)
     if not candidates:
         return AbacDecision(True, "该资源类型未配置 ABAC 规则，沿用角色授权")
 
@@ -322,8 +318,7 @@ def visible(
         materialized = [
             item
             for item in materialized
-            if getattr(item, "sensitivity", None) is None
-            or not sensitivity.exceeds(item.sensitivity, cap)
+            if getattr(item, "sensitivity", None) is None or not sensitivity.exceeds(item.sensitivity, cap)
         ]
     if not settings.abac_enabled or principal.platform_admin:
         return materialized
@@ -368,10 +363,9 @@ def owner_of(principal: Principal) -> str:
 
 def conversation_read_filter(db: Session, principal: Principal | None, column):
     """Return SQL predicates so derived lists can filter before pagination."""
-    if (
-        not settings.abac_enabled or (principal is not None and (
-            principal.platform_admin or (principal.role == "admin" and settings.abac_admin_bypass)
-        ))
+    if not settings.abac_enabled or (
+        principal is not None
+        and (principal.platform_admin or (principal.role == "admin" and settings.abac_admin_bypass))
     ):
         return ()
     rules = load_rules(db, resource_type="conversation", action="read")
@@ -380,10 +374,15 @@ def conversation_read_filter(db: Session, principal: Principal | None, column):
     if principal is None:
         return (column.in_([]),)
     ids = [
-        row.id for row in db.scalars(select(Conversation))
+        row.id
+        for row in db.scalars(select(Conversation))
         if decide(
-            db, principal, resource_type="conversation", action="read",
-            resource=row, rules=rules,
+            db,
+            principal,
+            resource_type="conversation",
+            action="read",
+            resource=row,
+            rules=rules,
         ).allowed
     ]
     return (column.in_(ids),)

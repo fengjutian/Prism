@@ -24,9 +24,7 @@ from app.services.artifacts.doc_edit import (
     supported_extensions,
 )
 
-requires_docx = pytest.mark.skipif(
-    not doc_edit.docx_available(), reason="python-docx 未安装，跳过真实转换用例"
-)
+requires_docx = pytest.mark.skipif(not doc_edit.docx_available(), reason="python-docx 未安装，跳过真实转换用例")
 
 
 @pytest.fixture

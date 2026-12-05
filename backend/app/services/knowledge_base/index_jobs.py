@@ -61,7 +61,7 @@ def staging_root() -> Path:
     configured = (settings.knowledge_index_staging_dir or "").strip()
     if configured:
         return Path(configured).expanduser().resolve()
-    return (Path(settings.artifact_dir).expanduser().resolve() / "knowledge-index")
+    return Path(settings.artifact_dir).expanduser().resolve() / "knowledge-index"
 
 
 def _safe_stored_name(source_path: str) -> str:
@@ -233,9 +233,14 @@ def retry_job(db: Session, job: IndexJob) -> IndexJob:
     重新排队而不是原地重置 attempts——**重试次数要留着**：
     连着失败三次的任务和第一次就失败的任务，性质不同。
     """
-    result = db.execute(update(IndexJob).where(
-        IndexJob.id == job.id, IndexJob.status == JOB_FAILED,
-    ).values(status=JOB_PENDING, error="", finished_at=None))
+    result = db.execute(
+        update(IndexJob)
+        .where(
+            IndexJob.id == job.id,
+            IndexJob.status == JOB_FAILED,
+        )
+        .values(status=JOB_PENDING, error="", finished_at=None)
+    )
     if result.rowcount != 1:
         raise busy_document()
     db.flush()
@@ -248,11 +253,15 @@ def busy_document() -> AppError:
 
 def begin_document_update(db: Session, document: KnowledgeDocument) -> None:
     """Reserve the update slot while leaving the published index available."""
-    result = db.execute(update(KnowledgeDocument).where(
-        KnowledgeDocument.id == document.id,
-        KnowledgeDocument.index_status == DOC_READY,
-        KnowledgeDocument.update_status != JOB_PENDING,
-    ).values(update_status=JOB_PENDING, update_error=""))
+    result = db.execute(
+        update(KnowledgeDocument)
+        .where(
+            KnowledgeDocument.id == document.id,
+            KnowledgeDocument.index_status == DOC_READY,
+            KnowledgeDocument.update_status != JOB_PENDING,
+        )
+        .values(update_status=JOB_PENDING, update_error="")
+    )
     if result.rowcount != 1:
         raise busy_document()
 

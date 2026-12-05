@@ -46,11 +46,7 @@ def test_no_new_flat_endpoint_modules() -> None:
     `app/api/` 顶层是基座（`deps.py`、`sse.py`、`contracts.py`、`router.py`）；
     端点混进去之后，看目录就分不出谁是基础设施了。
     """
-    offenders = [
-        path.name
-        for path in API.glob("*.py")
-        if _defines_endpoints(path)
-    ]
+    offenders = [path.name for path in API.glob("*.py") if _defines_endpoints(path)]
     assert not offenders, f"新端点请放到 app/api/v1/<域>/ 下，这些文件是平铺的：{offenders}"
 
 
@@ -89,11 +85,7 @@ def test_every_v1_endpoint_module_is_registered() -> None:
     """域可以聚合路由，也可以由全局注册表按匹配顺序逐个挂载。"""
     from app.main import app
 
-    mounted = {
-        route.endpoint.__module__
-        for route in app.routes
-        if hasattr(route, "endpoint")
-    }
+    mounted = {route.endpoint.__module__ for route in app.routes if hasattr(route, "endpoint")}
     missing = [
         path.relative_to(V1).as_posix()
         for path in _python_files(V1)
@@ -109,15 +101,11 @@ def test_endpoint_modules_stay_small() -> None:
     `routes.py` / `tool_routes.py` 当初就是这样长出来的：每加一个端点往里塞一段，
     最后没人愿意动它。
     """
-    oversized = [
-        (p.relative_to(API).as_posix(), _lines(p)) for p in _python_files(V1) if _lines(p) > 400
-    ]
+    oversized = [(p.relative_to(API).as_posix(), _lines(p)) for p in _python_files(V1) if _lines(p) > 400]
     assert not oversized, f"端点模块超过 400 行，该按资源拆开：{oversized}"
 
 
 def test_no_module_in_api_exceeds_god_file_scale() -> None:
     """`app/api` 下任何文件都不该再接近 700 行——那是「该拆成包」的硬信号。"""
-    oversized = [
-        (p.relative_to(API).as_posix(), _lines(p)) for p in _python_files(API) if _lines(p) > 700
-    ]
+    oversized = [(p.relative_to(API).as_posix(), _lines(p)) for p in _python_files(API) if _lines(p) > 700]
     assert not oversized, f"这些文件已经接近巨型模块，请按资源拆分：{oversized}"

@@ -89,9 +89,7 @@ def test_close_removes_the_workspace_directory(client):
 
 def test_exec_runs_in_the_session_workspace(client, fake_executor):
     session = _create(client)
-    response = client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls -la"}
-    )
+    response = client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls -la"})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["command"] == "ls"
@@ -110,9 +108,7 @@ def test_exec_runs_in_the_session_workspace(client, fake_executor):
 def test_commands_share_one_workspace(client, fake_executor):
     session = _create(client)
     for _ in range(3):
-        client.post(
-            f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"}
-        )
+        client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"})
     workspaces = {call["workspace_dir"] for call in fake_executor.calls}
     assert len(workspaces) == 1
 
@@ -124,9 +120,7 @@ def test_commands_share_one_workspace(client, fake_executor):
 
 def test_cd_changes_the_session_directory(client, fake_executor):
     session = _create(client)
-    response = client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "cd sub"}
-    )
+    response = client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "cd sub"})
     assert response.status_code == 422, response.text  # sub 目录还不存在
 
 
@@ -135,9 +129,7 @@ def test_cd_into_an_existing_directory(client, fake_executor):
     workspace = terminal_sessions.get_registry().get("default", session["id"]).workspace_dir
     (workspace / "sub").mkdir()
 
-    response = client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "cd sub"}
-    )
+    response = client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "cd sub"})
     assert response.status_code == 200, response.text
     assert response.json()["cwd"] == "sub"
 
@@ -149,9 +141,7 @@ def test_cd_into_an_existing_directory(client, fake_executor):
 @pytest.mark.parametrize("command", ["cd ..", "cd /etc", "cd /workspace/../.."])
 def test_cd_cannot_leave_the_session_workspace(client, fake_executor, command):
     session = _create(client)
-    response = client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": command}
-    )
+    response = client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": command})
     assert response.status_code == 422, command
 
 
@@ -167,9 +157,7 @@ def test_session_exec_rejects_dangerous_commands(client, fake_executor):
 
 def test_audit_trails_for_session_lifecycle(client, fake_executor):
     session = _create(client)
-    client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"}
-    )
+    client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"})
     client.post(
         f"/api/v1/terminal/sessions/{session['id']}/exec",
         json={"command": "find . -exec touch x +"},
@@ -179,9 +167,7 @@ def test_audit_trails_for_session_lifecycle(client, fake_executor):
     logs = client.get("/api/v1/audit-logs", params={"action": "terminal.session.create"}).json()
     assert logs["total"] >= 1
 
-    exec_logs = client.get(
-        "/api/v1/audit-logs", params={"action": "terminal.session.exec"}
-    ).json()
+    exec_logs = client.get("/api/v1/audit-logs", params={"action": "terminal.session.exec"}).json()
     decisions = [item["decision"] for item in exec_logs["items"]]
     assert "allow" in decisions
     assert "deny" in decisions
@@ -200,16 +186,12 @@ def test_audit_is_written_before_the_command_runs(client, monkeypatch):
             from app.models.entities import AuditLog
 
             with SessionLocal() as db:
-                rows = db.scalars(
-                    select(AuditLog).where(AuditLog.action == "terminal.session.exec")
-                ).all()
+                rows = db.scalars(select(AuditLog).where(AuditLog.action == "terminal.session.exec")).all()
             seen["decisions"] = [row.decision for row in rows]
             return await _FakeClient.run(self, **kwargs)
 
     monkeypatch.setattr(terminal_sessions, "ExecutorClient", _CheckingClient)
-    response = client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"}
-    )
+    response = client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"})
     assert response.status_code == 200, response.text
     assert seen["decisions"] == ["allow"]
 
@@ -221,18 +203,14 @@ def test_rejected_command_leaves_only_a_deny_trail(client, fake_executor):
         json={"command": "find . -exec touch x +"},
     )
     assert response.status_code == 422
-    logs = client.get(
-        "/api/v1/audit-logs", params={"action": "terminal.session.exec"}
-    ).json()
+    logs = client.get("/api/v1/audit-logs", params={"action": "terminal.session.exec"}).json()
     assert [item["decision"] for item in logs["items"]] == ["deny"]
 
 
 def test_sessions_are_isolated_between_tenants(client, tenant_key, fake_executor):
     session = _create(client)
     other = tenant_key("tenant-b", "admin")
-    response = client.get(
-        f"/api/v1/terminal/sessions/{session['id']}", headers=H(other)
-    )
+    response = client.get(f"/api/v1/terminal/sessions/{session['id']}", headers=H(other))
     assert response.status_code == 404
     listed = client.get("/api/v1/terminal/sessions", headers=H(other)).json()
     assert listed["sessions"] == []
@@ -266,14 +244,10 @@ def test_session_command_limit(client, fake_executor, monkeypatch):
     session = _create(client)
     for _ in range(2):
         assert (
-            client.post(
-                f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"}
-            ).status_code
+            client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"}).status_code
             == 200
         )
-    response = client.post(
-        f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"}
-    )
+    response = client.post(f"/api/v1/terminal/sessions/{session['id']}/exec", json={"command": "ls"})
     assert response.status_code == 409
 
 

@@ -50,9 +50,7 @@ def _write_entry(directory: Path, name: str = "market_demo") -> Path:
     entry.mkdir(parents=True, exist_ok=True)
     manifest = dict(MANIFEST)
     manifest["name"] = name
-    (entry / "plugin.json").write_text(
-        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
-    )
+    (entry / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     (entry / "main.py").write_text("print('{}')\n", encoding="utf-8")
     return entry
 
@@ -134,9 +132,7 @@ def test_market_search_filters_by_keyword(client, market_dirs):
     manifest["market"] = dict(MANIFEST["market"])
     manifest["market"]["title"] = "别的插件"
     manifest["market"]["tags"] = ["别的"]
-    (other / "plugin.json").write_text(
-        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
-    )
+    (other / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
 
     hits = client.get("/api/v1/tools/plugins/market", params={"q": "示例"}).json()
     assert [item["id"] for item in hits] == ["market_demo"]
@@ -355,4 +351,3 @@ def test_upgrade_requires_platform_admin(client, market_dirs):
 
     response = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
     assert response.status_code == 403, response.text
-

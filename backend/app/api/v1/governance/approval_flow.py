@@ -50,9 +50,7 @@ router = APIRouter(prefix="/api/v1", tags=["approval-flows"])
 
 def _read(db: Session, flow: ApprovalFlow) -> ApprovalFlowRead:
     steps = db.scalars(
-        select(ApprovalFlowStep)
-        .where(ApprovalFlowStep.flow_id == flow.id)
-        .order_by(ApprovalFlowStep.seq)
+        select(ApprovalFlowStep).where(ApprovalFlowStep.flow_id == flow.id).order_by(ApprovalFlowStep.seq)
     ).all()
     return ApprovalFlowRead(
         id=flow.id,
@@ -93,9 +91,7 @@ def _validate_steps(db: Session, steps) -> None:
 
 
 def _replace_steps(db: Session, flow: ApprovalFlow, steps) -> None:
-    for row in db.scalars(
-        select(ApprovalFlowStep).where(ApprovalFlowStep.flow_id == flow.id)
-    ).all():
+    for row in db.scalars(select(ApprovalFlowStep).where(ApprovalFlowStep.flow_id == flow.id)).all():
         db.delete(row)
     db.flush()
     for index, step in enumerate(steps, start=1):
@@ -116,9 +112,7 @@ def list_approval_flows(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    flows = db.scalars(
-        select(ApprovalFlow).order_by(ApprovalFlow.name, ApprovalFlow.id)
-    ).all()
+    flows = db.scalars(select(ApprovalFlow).order_by(ApprovalFlow.name, ApprovalFlow.id)).all()
     return [_read(db, flow) for flow in flows]
 
 
@@ -167,9 +161,7 @@ def create_approval_flow(
     return _read(db, flow)
 
 
-@router.patch(
-    "/approval-flows/{flow_id}", response_model=ApprovalFlowRead, responses=_ERRORS
-)
+@router.patch("/approval-flows/{flow_id}", response_model=ApprovalFlowRead, responses=_ERRORS)
 def update_approval_flow(
     flow_id: str,
     payload: ApprovalFlowUpdate,
@@ -213,12 +205,8 @@ def delete_approval_flow(
     db: Session = Depends(get_db),
 ):
     flow = get_or_404(db, ApprovalFlow, flow_id, "审批链")
-    used_by_tool = db.scalar(
-        select(ToolDefinition.id).where(ToolDefinition.approval_flow_id == flow_id).limit(1)
-    )
-    used_by_rule = db.scalar(
-        select(PolicyRule.id).where(PolicyRule.approval_flow_id == flow_id).limit(1)
-    )
+    used_by_tool = db.scalar(select(ToolDefinition.id).where(ToolDefinition.approval_flow_id == flow_id).limit(1))
+    used_by_rule = db.scalar(select(PolicyRule.id).where(PolicyRule.approval_flow_id == flow_id).limit(1))
     if used_by_tool is not None or used_by_rule is not None:
         raise AppError(
             ErrorCode.CONFLICT,
@@ -233,9 +221,7 @@ def delete_approval_flow(
         reason="删除审批链",
         detail={"name": flow.name},
     )
-    for row in db.scalars(
-        select(ApprovalFlowStep).where(ApprovalFlowStep.flow_id == flow.id)
-    ).all():
+    for row in db.scalars(select(ApprovalFlowStep).where(ApprovalFlowStep.flow_id == flow.id)).all():
         db.delete(row)
     db.delete(flow)
     db.commit()

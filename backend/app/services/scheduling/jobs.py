@@ -46,7 +46,9 @@ def next_run_at(schedule: str) -> datetime:
 def _validate_conversation(db: Session, conversation_id: str) -> None:
     if db.get(Conversation, conversation_id) is None:
         raise AppError(
-            ErrorCode.NOT_FOUND, "Conversation 不存在", status_code=404,
+            ErrorCode.NOT_FOUND,
+            "Conversation 不存在",
+            status_code=404,
             details={"id": conversation_id},
         )
 
@@ -54,19 +56,12 @@ def _validate_conversation(db: Session, conversation_id: str) -> None:
 def get_job(db: Session, job_id: str) -> CronJob:
     job = db.get(CronJob, job_id)
     if job is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, "定时任务不存在", status_code=404, details={"id": job_id}
-        )
+        raise AppError(ErrorCode.NOT_FOUND, "定时任务不存在", status_code=404, details={"id": job_id})
     return job
 
 
-def list_jobs(
-    db: Session, *, agent_id: str, limit: int, offset: int
-) -> tuple[list[CronJob], int]:
-    total = (
-        db.scalar(select(func.count()).select_from(CronJob).where(CronJob.agent_id == agent_id))
-        or 0
-    )
+def list_jobs(db: Session, *, agent_id: str, limit: int, offset: int) -> tuple[list[CronJob], int]:
+    total = db.scalar(select(func.count()).select_from(CronJob).where(CronJob.agent_id == agent_id)) or 0
     items = list(
         db.scalars(
             select(CronJob)

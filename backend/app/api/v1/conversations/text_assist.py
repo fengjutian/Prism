@@ -52,9 +52,15 @@ async def suggest_text(
     if payload.kind == "title":
         if conversation is None:
             raise AppError(ErrorCode.VALIDATION_ERROR, "A conversation is required", status_code=422)
-        row = db.scalar(select(Message).where(
-            Message.conversation_id == conversation.id, Message.role == "user",
-        ).order_by(Message.created_at, Message.id).limit(1))
+        row = db.scalar(
+            select(Message)
+            .where(
+                Message.conversation_id == conversation.id,
+                Message.role == "user",
+            )
+            .order_by(Message.created_at, Message.id)
+            .limit(1)
+        )
         source = row.content[:4000] if row else ""
         task = "Write a concise conversation title in the same language. Return only the title on one line."
     else:
@@ -65,7 +71,9 @@ async def suggest_text(
     enforce_run_quota(db, principal.key_id)
     gateway = Gateway(
         scope=QuotaScope(key_id=principal.key_id, agent_id=agent.id, tenant_id=principal.tenant_id),
-        run_id=f"assist_{uuid4().hex}", default_provider_factory=get_model_provider, db=db,
+        run_id=f"assist_{uuid4().hex}",
+        default_provider_factory=get_model_provider,
+        db=db,
     )
     reply = await gateway.generate(
         model=(conversation.model if conversation else None) or agent.model,

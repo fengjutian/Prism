@@ -1,13 +1,10 @@
 """会话分叉：整段复制、按消息切分、边界。"""
 
 
-
 def _seed(client, conversation) -> list[dict]:
     """造 4 条消息（2 轮），返回消息列表。"""
     for text in ("第一问", "再问一句"):
-        response = client.post(
-            f"/api/v1/conversations/{conversation['id']}/messages", json={"content": text}
-        )
+        response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": text})
         assert response.status_code == 200, response.text
     return client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]
 
@@ -55,9 +52,7 @@ def test_fork_accepts_custom_title(client, conversation):
 def test_fork_of_empty_conversation(client, conversation):
     body = _fork(client, conversation["id"]).json()
     assert body["messages"] == 0
-    assert client.get(
-        f"/api/v1/conversations/{body['conversation']['id']}/messages"
-    ).json()["total"] == 0
+    assert client.get(f"/api/v1/conversations/{body['conversation']['id']}/messages").json()["total"] == 0
 
 
 # ---------------------------------------------------------------------------
@@ -83,9 +78,7 @@ def test_fork_up_to_middle_message(client, conversation):
     assert body["messages"] == 3
 
     copied = client.get(f"/api/v1/conversations/{body['conversation']['id']}/messages").json()
-    assert [item["content"] for item in copied["items"]] == [
-        item["content"] for item in messages[:3]
-    ]
+    assert [item["content"] for item in copied["items"]] == [item["content"] for item in messages[:3]]
 
 
 def test_partial_fork_drops_summary(client, conversation):
@@ -137,9 +130,7 @@ def test_fork_with_message_from_other_conversation(client, agent, conversation):
     other = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     other_messages = _seed(client, other)
 
-    response = _fork(
-        client, conversation["id"], up_to_message_id=other_messages[0]["id"]
-    )
+    response = _fork(client, conversation["id"], up_to_message_id=other_messages[0]["id"])
     assert response.status_code == 404
 
 

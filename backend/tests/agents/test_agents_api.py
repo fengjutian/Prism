@@ -31,13 +31,9 @@ def test_create_agent_rejects_invalid_name(client, name):
 def test_system_prompt_limit_is_enforced(client, monkeypatch):
     """上限是运行时算出来的（配置 + 上下文预算派生），不是写死的 20000。"""
     monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 1000)
-    ok = client.post(
-        "/api/v1/agents", json={"name": "a", "system_prompt": "x" * 1000}
-    )
+    ok = client.post("/api/v1/agents", json={"name": "a", "system_prompt": "x" * 1000})
     assert ok.status_code == 201, ok.text
-    too_long = client.post(
-        "/api/v1/agents", json={"name": "a", "system_prompt": "x" * 1001}
-    )
+    too_long = client.post("/api/v1/agents", json={"name": "a", "system_prompt": "x" * 1001})
     assert too_long.status_code == 422
     assert too_long.json()["error"]["code"] == "validation_error"
 
@@ -67,10 +63,14 @@ def test_get_agent(client, agent):
 
 def test_agent_reports_current_vision_capability(client, monkeypatch):
     monkeypatch.setattr(settings, "model_provider", "openai_compatible")
-    monkeypatch.setattr(settings, "model_capabilities", {
-        "vision-model": ModelCapabilities(vision=True),
-        "embedding-model": ModelCapabilities(vision=True, embedding=True),
-    })
+    monkeypatch.setattr(
+        settings,
+        "model_capabilities",
+        {
+            "vision-model": ModelCapabilities(vision=True),
+            "embedding-model": ModelCapabilities(vision=True, embedding=True),
+        },
+    )
     response = client.post("/api/v1/agents", json={"name": "Vision", "model": "vision-model"})
     assert response.status_code == 201
     assert response.json()["supports_image_input"] is True

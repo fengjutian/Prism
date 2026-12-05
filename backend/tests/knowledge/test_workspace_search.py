@@ -23,7 +23,9 @@ def test_workspace_search_finds_agents_conversations_and_messages(client, agent,
 
 
 def test_workspace_search_is_scoped_and_treats_wildcards_literally(
-    client, conversation, tenant_key,
+    client,
+    conversation,
+    tenant_key,
 ):
     base = f"/api/v1/conversations/{conversation['id']}"
     client.patch(base, json={"title": "Private plan"})
@@ -52,16 +54,15 @@ def test_workspace_search_finds_memory_and_document_text(client, tenant_key):
 
     hits = client.get("/api/v1/search", params={"q": "采购上限"}).json()
     assert {hit["kind"]: hit["id"] for hit in hits} == {
-        "memory": memory["id"], "document": document["id"],
+        "memory": memory["id"],
+        "document": document["id"],
     }
     assert all("采购上限" in hit["excerpt"] for hit in hits)
     assert client.get("/api/v1/search", params={"q": "policy"}).json()[0]["id"] == document["id"]
     assert client.get(root).json()["name"] == "Finance"
     assert client.get(document_path).json()["name"] == "Policy.pdf"
     assert client.get(memory_path).json()["id"] == memory["id"]
-    assert client.get(
-        f"/api/v1/knowledge-bases/{other_base['id']}/documents/{document['id']}"
-    ).status_code == 404
+    assert client.get(f"/api/v1/knowledge-bases/{other_base['id']}/documents/{document['id']}").status_code == 404
     headers = {"Authorization": f"Bearer {tenant_key('search-documents-other')}"}
     assert client.get("/api/v1/search", params={"q": "采购上限"}, headers=headers).json() == []
     for path in (root, document_path, memory_path):

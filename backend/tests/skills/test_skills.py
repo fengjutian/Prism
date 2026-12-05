@@ -60,19 +60,20 @@ def test_import_skill_with_bom_crlf_and_comment(client):
     data = response.json()
     assert data["description"] == "Keep it brief"
     assert data["instructions"] == "Summarize the text.\n---more"
-    assert client.post(
-        "/api/v1/agents", json={"name": "a", "skill_names": ["summarize"]}
-    ).status_code == 201
+    assert client.post("/api/v1/agents", json={"name": "a", "skill_names": ["summarize"]}).status_code == 201
     assert client.post("/api/v1/skills/import", json={"markdown": markdown}).status_code == 409
 
 
-@pytest.mark.parametrize("markdown", [
-    "No YAML header",
-    "---\nname: [\n---\nInstructions",
-    "---\nname: summarize\n---\n",
-    "---\nname: 不合法\n---\nInstructions",
-    "---\nname: !!python/object:example {}\n---\nInstructions",
-])
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "No YAML header",
+        "---\nname: [\n---\nInstructions",
+        "---\nname: summarize\n---\n",
+        "---\nname: 不合法\n---\nInstructions",
+        "---\nname: !!python/object:example {}\n---\nInstructions",
+    ],
+)
 def test_import_skill_rejects_invalid_document(client, markdown):
     response = client.post("/api/v1/skills/import", json={"markdown": markdown})
     assert response.status_code == 422
@@ -172,9 +173,7 @@ def test_skill_instructions_are_injected(client, conversation, monkeypatch):
     provider = RecordingProvider()
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
 
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"})
     assert response.status_code == 200
 
     system_message = provider.calls[0][0]
@@ -188,9 +187,9 @@ def test_applied_skills_are_recorded_in_run_events(client, conversation, monkeyp
     client.patch(f"/api/v1/agents/{conversation['agent_id']}", json={"skill_names": ["polite"]})
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", RecordingProvider)
-    run_id = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
-    ).json()["run_id"]
+    run_id = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}).json()[
+        "run_id"
+    ]
 
     events = client.get(f"/api/v1/runs/{run_id}/events").json()["items"]
     started = next(event for event in events if event["type"] == "run.started")

@@ -132,20 +132,14 @@ def test_promote_makes_canary_the_full_release(client, agent, conversation, monk
     client.patch(f"/api/v1/agents/{agent['id']}", json={"model": "canary-model"})
     versions = client.get(f"/api/v1/agents/{agent['id']}/versions").json()
     canary_version = versions[0]
-    canary = _publish(
-        client, agent["id"], canary_version["id"], channel="canary", traffic_percent=10
-    ).json()
+    canary = _publish(client, agent["id"], canary_version["id"], channel="canary", traffic_percent=10).json()
 
-    promoted = client.post(
-        f"/api/v1/agents/{agent['id']}/releases/{canary['id']}/promote"
-    ).json()
+    promoted = client.post(f"/api/v1/agents/{agent['id']}/releases/{canary['id']}/promote").json()
     assert promoted["channel"] == "stable"
     assert promoted["traffic_percent"] == 0
 
     # 旧稳定版被归档
-    archived = client.get(
-        f"/api/v1/agents/{agent['id']}/releases", params={"include_archived": True}
-    ).json()
+    archived = client.get(f"/api/v1/agents/{agent['id']}/releases", params={"include_archived": True}).json()
     statuses = {item["id"]: item["status"] for item in archived}
     assert statuses[stable["id"]] == "archived"
     assert statuses[canary["id"]] == "active"
@@ -163,9 +157,7 @@ def test_canary_traffic_is_sticky_per_conversation(client, agent, monkeypatch):
     stable = _publish(client, agent["id"], v1["id"]).json()
     client.patch(f"/api/v1/agents/{agent['id']}", json={"model": "canary-model"})
     version = client.get(f"/api/v1/agents/{agent['id']}/versions").json()[0]
-    canary = _publish(
-        client, agent["id"], version["id"], channel="canary", traffic_percent=50
-    ).json()
+    canary = _publish(client, agent["id"], version["id"], channel="canary", traffic_percent=50).json()
 
     in_canary = None
     in_stable = None
@@ -204,9 +196,7 @@ def test_archiving_canary_returns_traffic_to_stable(client, agent, conversation,
     stable = _publish(client, agent["id"], v1["id"]).json()
     client.patch(f"/api/v1/agents/{agent['id']}", json={"model": "canary-model"})
     version = client.get(f"/api/v1/agents/{agent['id']}/versions").json()[0]
-    canary = _publish(
-        client, agent["id"], version["id"], channel="canary", traffic_percent=50
-    ).json()
+    canary = _publish(client, agent["id"], version["id"], channel="canary", traffic_percent=50).json()
 
     response = client.delete(f"/api/v1/agents/{agent['id']}/releases/{canary['id']}")
     assert response.status_code == 204

@@ -38,9 +38,7 @@ def platform_admin_key(admin_auth):
 
     def _factory() -> str:
         with SessionLocal() as db:
-            record, raw = ApiKeyService(db).create(
-                name=f"platform-{uuid4().hex[:8]}", role="admin"
-            )
+            record, raw = ApiKeyService(db).create(name=f"platform-{uuid4().hex[:8]}", role="admin")
             record.is_platform_admin = True
             db.commit()
             return raw
@@ -121,9 +119,7 @@ def test_invalid_model_is_rejected_by_the_api(client, catalog, platform_admin_ke
     assert response.json()["error"]["code"] == "validation_error"
 
 
-def test_platform_admin_sets_default_model_and_new_agent_uses_it(
-    client, catalog, platform_admin_key
-):
+def test_platform_admin_sets_default_model_and_new_agent_uses_it(client, catalog, platform_admin_key):
     client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
 
     saved = client.put("/api/v1/models/default", json={"model": "dir-model"})
@@ -138,9 +134,7 @@ def test_platform_admin_sets_default_model_and_new_agent_uses_it(
 def test_explicit_model_still_wins(client, catalog):
     save_default_model("dir-model")
 
-    created = client.post(
-        "/api/v1/agents", json={"name": "显式模型", "model": "explicit-model"}
-    )
+    created = client.post("/api/v1/agents", json={"name": "显式模型", "model": "explicit-model"})
 
     assert created.status_code == 201, created.text
     assert created.json()["model"] == "explicit-model"

@@ -322,6 +322,7 @@ def test_compact_requires_write_permission(client, conversation, make_key):
     )
     assert response.status_code == 403
 
+
 def test_compact_runs_through_the_gateway(client, conversation, monkeypatch):
     """不替换摘要器：真实走网关（配额/熔断/兜底），确认整条链路能跑通。"""
     monkeypatch.setattr(settings, "context_summary_keep_messages", 1)

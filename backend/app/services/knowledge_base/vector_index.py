@@ -15,7 +15,8 @@ def index_vectors(db: Session, base_id: str, vectors: Iterable[tuple[str, list[f
     tenant_id = current_tenant()
     values = (
         {"chunk_id": chunk_id, "knowledge_base_id": base_id, "tenant_id": tenant_id, "bucket": bucket}
-        for chunk_id, vector in vectors for bucket in vector_bucket_keys(vector)
+        for chunk_id, vector in vectors
+        for bucket in vector_bucket_keys(vector)
     )
     for batch in batched(values, 1000):
         db.execute(insert(KnowledgeChunkVectorBucket), list(batch))
@@ -28,11 +29,13 @@ def delete_vector_buckets(
     tenant_id = current_tenant()
     statement = delete(buckets).where(buckets.tenant_id == tenant_id, buckets.knowledge_base_id == base_id)
     if document_id is not None:
-        statement = statement.where(buckets.chunk_id.in_(
-            select(KnowledgeChunk.id).where(
-                KnowledgeChunk.document_id == document_id, KnowledgeChunk.tenant_id == tenant_id
+        statement = statement.where(
+            buckets.chunk_id.in_(
+                select(KnowledgeChunk.id).where(
+                    KnowledgeChunk.document_id == document_id, KnowledgeChunk.tenant_id == tenant_id
+                )
             )
-        ))
+        )
     if chunk_id is not None:
         statement = statement.where(buckets.chunk_id == chunk_id)
     db.execute(statement.execution_options(synchronize_session=False))
@@ -48,7 +51,8 @@ def vector_candidates(
         statement.with_only_columns(KnowledgeChunk.id)
         .join(buckets, buckets.chunk_id == KnowledgeChunk.id)
         .where(
-            buckets.tenant_id == current_tenant(), buckets.knowledge_base_id == base_id,
+            buckets.tenant_id == current_tenant(),
+            buckets.knowledge_base_id == base_id,
             buckets.bucket.in_([*keys, *adjacent_buckets(keys)]),
         )
         .group_by(KnowledgeChunk.id)

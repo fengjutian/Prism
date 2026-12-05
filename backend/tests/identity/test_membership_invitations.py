@@ -86,13 +86,9 @@ def test_create_invitation_returns_the_plaintext_token_once(client):
 
 def test_invitation_rejects_a_bad_email_or_role(client):
     assert client.post("/api/v1/invitations", json={"email": "not-an-email"}).status_code == 422
+    assert client.post("/api/v1/invitations", json={"email": "x@example.com", "role": "root"}).status_code == 422
     assert (
-        client.post("/api/v1/invitations", json={"email": "x@example.com", "role": "root"}).status_code
-        == 422
-    )
-    assert (
-        client.post("/api/v1/invitations", json={"email": "x@example.com", "provider": "sso"}).status_code
-        == 422
+        client.post("/api/v1/invitations", json={"email": "x@example.com", "provider": "sso"}).status_code == 422
     )
 
 

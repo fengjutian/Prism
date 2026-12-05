@@ -18,10 +18,7 @@ def supports_vector_index(model: str | None) -> bool:
 @lru_cache(maxsize=4)
 def _planes(dimension: int) -> tuple[tuple[float, ...], ...]:
     random_source = random.Random(601837 + dimension)
-    return tuple(
-        tuple(random_source.gauss(0, 1) for _ in range(dimension))
-        for _ in range(_BANDS * _BITS)
-    )
+    return tuple(tuple(random_source.gauss(0, 1) for _ in range(dimension)) for _ in range(_BANDS * _BITS))
 
 
 def vector_bucket_keys(vector: Sequence[float]) -> list[int]:

@@ -104,7 +104,7 @@ def test_symlink_in_zip_is_rejected(tmp_path):
     archive = tmp_path / "bad.zip"
     with zipfile.ZipFile(archive, "w") as zf:
         info = zipfile.ZipInfo("link")
-        info.external_attr = (0o120777 << 16)
+        info.external_attr = 0o120777 << 16
         zf.writestr(info, "/etc/passwd")
     with pytest.raises(skill_source.SkillSourceError):
         skill_source._extract_zip(archive, tmp_path / "out")
@@ -152,9 +152,7 @@ def test_zip_url_source_yields_candidate(tmp_path, monkeypatch):
         _zip_with_skill(target)
 
     monkeypatch.setattr(skill_source, "_download", fake_download)
-    candidates = skill_source.collect_candidates(
-        "https://example.com/demo.zip", workdir=tmp_path / "work"
-    )
+    candidates = skill_source.collect_candidates("https://example.com/demo.zip", workdir=tmp_path / "work")
     assert len(candidates) == 1
     assert candidates[0].name == "demo-skill"
     assert candidates[0].description == "一个用来测试的技能。"
@@ -273,9 +271,7 @@ def test_remove_tool_refuses_when_referenced(client, db_session, agent):
     )
     client.patch(f"/api/v1/agents/{agent['id']}", json={"skill_names": ["polite"]})
     with pytest.raises(AppError) as excinfo:
-        skill_tools.run_skill_tool(
-            db_session, skill_tools.SKILL_REMOVE_TOOL, {"name": "polite"}
-        )
+        skill_tools.run_skill_tool(db_session, skill_tools.SKILL_REMOVE_TOOL, {"name": "polite"})
     assert getattr(excinfo.value, "status_code", None) == 409
 
 
@@ -284,9 +280,7 @@ def test_remove_tool_deletes_unreferenced_skill(client, db_session):
         "/api/v1/skills",
         json={"name": "polite", "description": "客气", "instructions": "说人话"},
     )
-    result = skill_tools.run_skill_tool(
-        db_session, skill_tools.SKILL_REMOVE_TOOL, {"name": "polite"}
-    )
+    result = skill_tools.run_skill_tool(db_session, skill_tools.SKILL_REMOVE_TOOL, {"name": "polite"})
     assert result["removed"] == "polite"
     assert db_session.query(Skill).filter(Skill.name == "polite").count() == 0
 

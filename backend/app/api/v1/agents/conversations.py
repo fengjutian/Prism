@@ -74,12 +74,7 @@ def list_conversations(
         Conversation.agent_id == agent_id,
         *abac.conversation_read_filter(db, principal, Conversation.id),
     )
-    total = (
-        db.scalar(
-            select(func.count()).select_from(Conversation).where(*conditions)
-        )
-        or 0
-    )
+    total = db.scalar(select(func.count()).select_from(Conversation).where(*conditions)) or 0
     items = db.scalars(
         select(Conversation)
         .where(*conditions)

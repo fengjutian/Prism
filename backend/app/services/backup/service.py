@@ -294,9 +294,7 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
             description=item.get("description"),
             system_prompt=prompt,
             model=str(item.get("model") or "gpt-4o-mini"),
-            skill_names=[
-                str(name) for name in (item.get("skill_names") or []) if str(name) in existing_skills
-            ],
+            skill_names=[str(name) for name in (item.get("skill_names") or []) if str(name) in existing_skills],
         )
         db.add(agent)
         db.flush()
@@ -456,9 +454,7 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         db.add(
             CronJob(
                 agent_id=new_agent,
-                conversation_id=conversation_ids.get(str(old_conversation))
-                if old_conversation
-                else None,
+                conversation_id=conversation_ids.get(str(old_conversation)) if old_conversation else None,
                 name=str(item.get("name") or "imported job")[:120],
                 prompt=str(item.get("prompt") or ""),
                 schedule=schedule,

@@ -92,14 +92,8 @@ async def fetch_http(
     if parsed.username or parsed.password:
         raise HttpPolicyError("http_blocked", "URL 不允许包含用户名/密码")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    raw_allowed = (
-        settings.workflow_http_allowed_hosts if allowed_hosts is None else allowed_hosts
-    )
-    allowed = [
-        item.strip().lower().rstrip(".")
-        for item in raw_allowed.split(",")
-        if item.strip()
-    ]
+    raw_allowed = settings.workflow_http_allowed_hosts if allowed_hosts is None else allowed_hosts
+    allowed = [item.strip().lower().rstrip(".") for item in raw_allowed.split(",") if item.strip()]
     if not _allowed_host(parsed.hostname, allowed):
         raise HttpPolicyError("http_blocked", f"主机不在白名单：{parsed.hostname}")
 
@@ -110,9 +104,7 @@ async def fetch_http(
                 raise HttpPolicyError("http_blocked", "目标解析到私网/环回地址，已拒绝")
 
     request_headers = {
-        key: value
-        for key, value in (headers or {}).items()
-        if key.lower() not in _BLOCKED_REQUEST_HEADERS
+        key: value for key, value in (headers or {}).items() if key.lower() not in _BLOCKED_REQUEST_HEADERS
     }
     request_headers.setdefault("User-Agent", "agent-platform-workflow/1.0")
     limit = max_response_bytes or settings.workflow_http_max_response_bytes
@@ -126,9 +118,7 @@ async def fetch_http(
 
     try:
         async with (
-            httpx.AsyncClient(
-                timeout=timeout_seconds, follow_redirects=False, transport=transport
-            ) as client,
+            httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False, transport=transport) as client,
             client.stream(method, url, headers=request_headers, **payload) as response,
         ):
             chunks: list[bytes] = []

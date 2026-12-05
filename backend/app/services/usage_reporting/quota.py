@@ -185,9 +185,7 @@ def _env_default(scope_type: str, window_kind: str) -> int:
     }.get(scope_type, 0)
 
 
-def resolve_quota(
-    db: Session, scope: QuotaScope, window_kind: str = "day"
-) -> EffectiveQuota | None:
+def resolve_quota(db: Session, scope: QuotaScope, window_kind: str = "day") -> EffectiveQuota | None:
     """找出这次请求实际适用的配额。
 
     逐级回退：key → agent → tenant → global。**先命中先用**——
@@ -224,9 +222,7 @@ def resolve_quota(
     return None
 
 
-def _get_or_create_ledger(
-    db: Session, quota: EffectiveQuota, window_start: datetime
-) -> QuotaLedger:
+def _get_or_create_ledger(db: Session, quota: EffectiveQuota, window_start: datetime) -> QuotaLedger:
     ledger = db.scalar(
         select(QuotaLedger).where(
             QuotaLedger.scope_type == quota.scope_type,
@@ -310,14 +306,10 @@ def reserve(
         QuotaLedger.id == ledger.id,
         # 租户过滤只作用于 SELECT，批量 UPDATE 必须自己带上条件。
         QuotaLedger.tenant_id == current_tenant(),
-        QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens + est_tokens
-        <= quota.limit_tokens,
+        QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens + est_tokens <= quota.limit_tokens,
     ]
     if quota.limit_runs is not None:
-        conditions.append(
-            QuotaLedger.consumed_runs + QuotaLedger.reserved_runs + run_inc
-            <= quota.limit_runs
-        )
+        conditions.append(QuotaLedger.consumed_runs + QuotaLedger.reserved_runs + run_inc <= quota.limit_runs)
 
     result = db.execute(
         update(QuotaLedger)
@@ -361,9 +353,7 @@ def reserve(
 
 def _read_usage(db: Session, ledger: QuotaLedger) -> int:
     row = db.execute(
-        select(
-            QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens
-        ).where(QuotaLedger.id == ledger.id)
+        select(QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens).where(QuotaLedger.id == ledger.id)
     ).scalar()
     return int(row or 0)
 
@@ -452,9 +442,7 @@ def _drain(db: Session) -> int:
     for reservation in stale:
         ledger = db.get(QuotaLedger, reservation.ledger_id)
         if ledger is not None:
-            ledger.reserved_tokens = max(
-                0, ledger.reserved_tokens - reservation.reserved_tokens
-            )
+            ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
             if reservation.run_counted:
                 ledger.consumed_runs += 1
                 ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
@@ -465,9 +453,7 @@ def _drain(db: Session) -> int:
     return len(stale)
 
 
-def current_status(
-    db: Session, scope: QuotaScope, window_kind: str = "day"
-) -> dict[str, Any] | None:
+def current_status(db: Session, scope: QuotaScope, window_kind: str = "day") -> dict[str, Any] | None:
     """当前窗口的配额状态（给只读接口用）。"""
     quota = resolve_quota(db, scope, window_kind)
     if quota is None:

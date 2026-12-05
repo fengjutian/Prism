@@ -104,10 +104,7 @@ def test_viewer_cannot_manage_tools_or_policy(client, make_key, as_role):
     as_role(make_key("viewer"))
 
     assert client.post("/api/v1/tools", json={"name": "echo"}).status_code == 403
-    assert (
-        client.post("/api/v1/policy-rules", json={"tool_name": "echo", "effect": "allow"}).status_code
-        == 403
-    )
+    assert client.post("/api/v1/policy-rules", json={"tool_name": "echo", "effect": "allow"}).status_code == 403
     assert client.post("/api/v1/api-keys", json={"name": "x"}).status_code == 403
 
 
@@ -120,10 +117,7 @@ def test_developer_cannot_register_tools_or_policy(client, make_key, as_role):
     as_role(make_key("developer"))
 
     assert client.post("/api/v1/tools", json={"name": "echo"}).status_code == 403
-    assert (
-        client.post("/api/v1/policy-rules", json={"tool_name": "echo", "effect": "allow"}).status_code
-        == 403
-    )
+    assert client.post("/api/v1/policy-rules", json={"tool_name": "echo", "effect": "allow"}).status_code == 403
 
 
 def test_developer_can_invoke_allowed_tool(client, agent, allow_echo, make_key, as_role):
@@ -140,10 +134,7 @@ def test_developer_can_invoke_allowed_tool(client, agent, allow_echo, make_key, 
 
 def test_admin_can_manage_everything(client):
     assert client.post("/api/v1/tools", json={"name": "echo"}).status_code == 201
-    assert (
-        client.post("/api/v1/policy-rules", json={"tool_name": "echo", "effect": "allow"}).status_code
-        == 201
-    )
+    assert client.post("/api/v1/policy-rules", json={"tool_name": "echo", "effect": "allow"}).status_code == 201
     assert client.post("/api/v1/api-keys", json={"name": "another"}).status_code == 201
 
 

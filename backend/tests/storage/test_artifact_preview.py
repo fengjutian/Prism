@@ -57,13 +57,16 @@ def _make_artifact(db, filename: str, data: bytes) -> ToolArtifact:
 def test_artifact_read_rule_filters_before_pagination(client, db_session, make_key):
     allowed = _make_artifact(db_session, "abac-visible.txt", b"visible")
     denied = _make_artifact(db_session, "abac-hidden.txt", b"hidden")
-    rule = client.post("/api/v1/abac/rules", json={
-        "name": "Allow one artifact",
-        "resource_type": "artifact",
-        "action": "read",
-        "effect": "allow",
-        "match": {"id": allowed.id},
-    })
+    rule = client.post(
+        "/api/v1/abac/rules",
+        json={
+            "name": "Allow one artifact",
+            "resource_type": "artifact",
+            "action": "read",
+            "effect": "allow",
+            "match": {"id": allowed.id},
+        },
+    )
     assert rule.status_code == 201, rule.text
     headers = {"Authorization": f"Bearer {make_key('viewer')}"}
     listing = client.get("/api/v1/artifacts", params={"limit": 1}, headers=headers)
@@ -71,9 +74,7 @@ def test_artifact_read_rule_filters_before_pagination(client, db_session, make_k
     assert listing.json()["total"] == 1
     assert [item["id"] for item in listing.json()["items"]] == [allowed.id]
     for suffix in ("", "/download", "/preview"):
-        assert client.get(
-            f"/api/v1/artifacts/{denied.id}{suffix}", headers=headers
-        ).status_code == 403
+        assert client.get(f"/api/v1/artifacts/{denied.id}{suffix}", headers=headers).status_code == 403
     search = client.get("/api/v1/search", params={"q": "abac-"}, headers=headers)
     assert search.status_code == 200, search.text
     assert [item["id"] for item in search.json() if item["kind"] == "artifact"] == [allowed.id]

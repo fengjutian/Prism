@@ -189,9 +189,7 @@ def test_credential_rotation(client, enabled):
     created = _create(client)
     instance_id = created.json()["id"]
 
-    patched = client.patch(
-        f"{BASE}/{instance_id}", json={"credentials": {"token": "t0ken-2"}}
-    )
+    patched = client.patch(f"{BASE}/{instance_id}", json={"credentials": {"token": "t0ken-2"}})
     assert patched.status_code == 200
     with SessionLocal() as db:
         row = db.scalars(select(ConnectorInstance)).one()
@@ -232,9 +230,7 @@ def test_resolve_personal_requires_the_owner():
     owner = _principal("k-owner")
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
-        instance = service.create(
-            owner, kind="github", name="mine", credentials={"token": "abc"}
-        )
+        instance = service.create(owner, kind="github", name="mine", credentials={"token": "abc"})
         name = instances_mod.server_name(instance.id, instance.kind)
 
         with pytest.raises(AppError) as denied:
@@ -280,9 +276,7 @@ def test_unknown_server_name_is_not_a_connector():
 def test_ciphertext_is_bound_to_tenant():
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
-        instance = service.create(
-            _principal(), kind="github", name="bound", credentials={"token": "abc"}
-        )
+        instance = service.create(_principal(), kind="github", name="bound", credentials={"token": "abc"})
         token = set_tenant("acme")
         try:
             with pytest.raises(AppError):

@@ -148,9 +148,7 @@ def decrypt_credentials(instance: ConnectorInstance) -> dict[str, str]:
             status_code=500,
         ) from exc
     if not isinstance(parsed, dict):
-        raise AppError(
-            ErrorCode.INTERNAL_ERROR, f"连接器 {instance.name} 的凭证格式已损坏", status_code=500
-        )
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器 {instance.name} 的凭证格式已损坏", status_code=500)
     return {str(key): str(value) for key, value in parsed.items()}
 
 
@@ -235,9 +233,7 @@ class ConnectorService:
     ) -> ConnectorInstance:
         entry = require_entry(kind)
         if scope not in SCOPES:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"scope 只能是 {sorted(SCOPES)}", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"scope 只能是 {sorted(SCOPES)}", status_code=422)
         if scope == SCOPE_TENANT and not _is_admin(principal):
             raise AppError(
                 ErrorCode.PERMISSION_DENIED,
@@ -247,9 +243,7 @@ class ConnectorService:
 
         cleaned_name = (name or "").strip() or entry.kind
         if len(cleaned_name) > MAX_NAME:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"名称最长 {MAX_NAME} 个字符", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"名称最长 {MAX_NAME} 个字符", status_code=422)
 
         instance = ConnectorInstance(
             scope=scope,
@@ -293,9 +287,7 @@ class ConnectorService:
             if not cleaned:
                 raise AppError(ErrorCode.VALIDATION_ERROR, "名称不能为空", status_code=422)
             if len(cleaned) > MAX_NAME:
-                raise AppError(
-                    ErrorCode.VALIDATION_ERROR, f"名称最长 {MAX_NAME} 个字符", status_code=422
-                )
+                raise AppError(ErrorCode.VALIDATION_ERROR, f"名称最长 {MAX_NAME} 个字符", status_code=422)
             instance.name = cleaned
         if credentials is not None:
             entry = require_entry(instance.kind)

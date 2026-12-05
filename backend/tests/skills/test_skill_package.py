@@ -100,6 +100,8 @@ def staging_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def resources(hub_dir: Path, artifact_dir: Path, staging_dir: Path):
     """三个目录夹具一起用：保证测试跑在隔离的目录里。"""
     return hub_dir, artifact_dir, staging_dir
+
+
 # ---------------------------------------------------------------------------
 # 造包
 # ---------------------------------------------------------------------------
@@ -159,9 +161,13 @@ def test_online_install_reuses_zip_validation(client, resources, monkeypatch):
         return _package_zip()
 
     monkeypatch.setattr(skillhub_online, "download", download)
-    response = client.post("/api/v1/skillhub-online/install", json={
-        "slug": "report-writer", "version": "1.0.0",
-    })
+    response = client.post(
+        "/api/v1/skillhub-online/install",
+        json={
+            "slug": "report-writer",
+            "version": "1.0.0",
+        },
+    )
     assert response.status_code == 201, response.text
     assert response.json()["package_source"] == "hub:skillhub-cn:report-writer:1.0.0"
 
@@ -173,9 +179,13 @@ def test_online_install_rejects_executable_files(client, resources, monkeypatch)
         return _package_zip({"scripts/launch.sh": "echo test"})
 
     monkeypatch.setattr(skillhub_online, "download", download)
-    response = client.post("/api/v1/skillhub-online/install", json={
-        "slug": "report-writer", "version": "1.0.0",
-    })
+    response = client.post(
+        "/api/v1/skillhub-online/install",
+        json={
+            "slug": "report-writer",
+            "version": "1.0.0",
+        },
+    )
     assert response.status_code == 422, response.text
 
 
@@ -422,9 +432,7 @@ def test_uninstall_referenced_skill_conflicts(client, resources):
     _publish(client, _package_zip({"templates/outline.md": "# 提纲\n"}))
     assert _install(client, "report-writer").status_code == 201
 
-    agent = client.post(
-        "/api/v1/agents", json={"name": "写周报的 Agent", "skill_names": ["report-writer"]}
-    )
+    agent = client.post("/api/v1/agents", json={"name": "写周报的 Agent", "skill_names": ["report-writer"]})
     assert agent.status_code == 201, agent.text
 
     response = client.delete("/api/v1/skill-packages/report-writer")

@@ -114,10 +114,7 @@ class ProgressThrottle:
             self._last_percent = value
             self._last_at = current
             return True
-        if (
-            value - self._last_percent >= self._min_delta
-            or current - self._last_at >= self._min_interval
-        ):
+        if value - self._last_percent >= self._min_delta or current - self._last_at >= self._min_interval:
             self._last_percent = value
             self._last_at = current
             return True
@@ -163,9 +160,7 @@ def list_download_jobs(
     租户过滤由 ORM 层统一施加（`app/db/tenancy.py`）：别的租户的任务
     在这里根本查不出来，不需要（也不应该）在这里再手写一遍 where。
     """
-    statement = select(ModelDownloadJob).order_by(
-        ModelDownloadJob.created_at.desc(), ModelDownloadJob.id
-    )
+    statement = select(ModelDownloadJob).order_by(ModelDownloadJob.created_at.desc(), ModelDownloadJob.id)
     if kind:
         statement = statement.where(ModelDownloadJob.kind == kind)
     if status:

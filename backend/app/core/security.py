@@ -163,9 +163,7 @@ _SCRYPT_P = 1
 def hash_password(password: str) -> str:
     """scrypt 慢哈希；格式自带参数，未来调参不需要迁移数据。"""
     salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P
-    )
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P)
     return "scrypt${}${}${}${}${}".format(
         _SCRYPT_N,
         _SCRYPT_R,

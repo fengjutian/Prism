@@ -98,9 +98,7 @@ class PreferenceService:
         查询同时受两道过滤保护：ORM 的租户过滤（`Preference` 是 TenantScoped）
         与这里**显式**的 `user_id` 条件。少任何一道都可能读到别人的偏好。
         """
-        rows = self._db.scalars(
-            select(Preference).where(Preference.user_id == user_id)
-        ).all()
+        rows = self._db.scalars(select(Preference).where(Preference.user_id == user_id)).all()
         result: dict[str, Any] = {}
         for row in rows:
             value = _decode(row.value_json)
@@ -136,9 +134,7 @@ class PreferenceService:
             # 否则同一个人在不同租户写同一个键会撞主键。
             record = self._db.get(Preference, (tenant_id, user_id, key))
             if record is None:
-                self._db.add(
-                    Preference(user_id=user_id, key=key, value_json=payload)
-                )
+                self._db.add(Preference(user_id=user_id, key=key, value_json=payload))
             else:
                 record.value_json = payload
         self._db.commit()

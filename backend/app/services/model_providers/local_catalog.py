@@ -102,17 +102,25 @@ def records() -> list[sqlite3.Row]:
         sqlite_code = getattr(exc, "sqlite_errorcode", 0) & 0xFF
         if sqlite_code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
             raise AppError(
-                ErrorCode.INTERNAL_ERROR, "本机模型目录正在被占用，请稍后重试。", status_code=503,
+                ErrorCode.INTERNAL_ERROR,
+                "本机模型目录正在被占用，请稍后重试。",
+                status_code=503,
             ) from exc
         raise AppError(
-            ErrorCode.INTERNAL_ERROR, "无法读取本机模型目录，请检查目录文件及其访问权限。", status_code=503,
+            ErrorCode.INTERNAL_ERROR,
+            "无法读取本机模型目录，请检查目录文件及其访问权限。",
+            status_code=503,
         ) from exc
 
 
 def public_record(row: sqlite3.Row) -> ProviderRead:
     return ProviderRead(
-        id=row["id"], name=row["name"], base_url=row["base_url"],
-        enabled=bool(row["enabled"]), models=json.loads(row["models"]), has_key=bool(row["secret"]),
+        id=row["id"],
+        name=row["name"],
+        base_url=row["base_url"],
+        enabled=bool(row["enabled"]),
+        models=json.loads(row["models"]),
+        has_key=bool(row["secret"]),
         capabilities=_row_capabilities(row),
     )
 
@@ -142,9 +150,16 @@ def validate_endpoint(value: str) -> str:
     try:
         parts = urlsplit(url)
         loopback = parts.hostname in {"localhost", "127.0.0.1", "::1"}
-        if (not parts.hostname or parts.username is not None or parts.password is not None
-                or parts.query or parts.fragment or "\\" in url or any(char.isspace() for char in url)
-                or not (parts.scheme == "https" or (parts.scheme == "http" and loopback))):
+        if (
+            not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.query
+            or parts.fragment
+            or "\\" in url
+            or any(char.isspace() for char in url)
+            or not (parts.scheme == "https" or (parts.scheme == "http" and loopback))
+        ):
             raise ValueError
     except ValueError:
         raise AppError(
@@ -163,17 +178,13 @@ def _ensure_provider_columns(db) -> None:
     """
     columns = {row["name"] for row in db.execute("PRAGMA table_info(providers)")}
     if "capabilities" not in columns:
-        db.execute(
-            "ALTER TABLE providers ADD COLUMN capabilities TEXT NOT NULL DEFAULT '{}'"
-        )
+        db.execute("ALTER TABLE providers ADD COLUMN capabilities TEXT NOT NULL DEFAULT '{}'")
 
 
 def _dump_capabilities(block: CapabilityBlock | None) -> str:
     if block is None:
         return "{}"
-    return json.dumps(
-        block.model_dump(exclude_none=True, mode="json"), ensure_ascii=False, sort_keys=True
-    )
+    return json.dumps(block.model_dump(exclude_none=True, mode="json"), ensure_ascii=False, sort_keys=True)
 
 
 def save_provider(provider_id: str, payload: ProviderInput) -> ProviderRead:
@@ -203,26 +214,28 @@ def save_provider(provider_id: str, payload: ProviderInput) -> ProviderRead:
             if payload.capabilities is not None
             else json.dumps(_row_capabilities(old) if old else {}, ensure_ascii=False, sort_keys=True)
         )
-        secret = _cipher(create=True).encrypt(key.encode()).decode() if key else (
-            old["secret"] if old and old["base_url"] == url else ""
+        secret = (
+            _cipher(create=True).encrypt(key.encode()).decode()
+            if key
+            else (old["secret"] if old and old["base_url"] == url else "")
         )
         if old and old["secret"] and old["base_url"] != url and not key:
             raise AppError(ErrorCode.VALIDATION_ERROR, "更改 API 地址时需要重新填写密钥", status_code=422)
         if payload.enabled and (not models or not secret):
             raise AppError(ErrorCode.VALIDATION_ERROR, "启用供应商前请填写密钥和模型 ID", status_code=422)
-        db.execute("""INSERT INTO providers
+        db.execute(
+            """INSERT INTO providers
             (id, name, base_url, enabled, models, secret, capabilities)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET name=excluded.name, base_url=excluded.base_url,
             enabled=excluded.enabled, models=excluded.models, secret=excluded.secret,
             capabilities=excluded.capabilities""",
-            (provider_id, name, url, int(payload.enabled), json.dumps(models), secret, capabilities))
+            (provider_id, name, url, int(payload.enabled), json.dumps(models), secret, capabilities),
+        )
         return public_record(db.execute("SELECT * FROM providers WHERE id = ?", (provider_id,)).fetchone())
 
 
-def catalog_capabilities(
-    provider_id: str, model: str, *, strict: bool = False
-) -> ModelCapabilities | None:
+def catalog_capabilities(provider_id: str, model: str, *, strict: bool = False) -> ModelCapabilities | None:
     """目录库里配的「这个供应商的这个模型」的能力。
 
     没配返回 None（调用方回落到环境变量）。
@@ -237,9 +250,7 @@ def catalog_capabilities(
     - `strict=True`：照实读。未知字段 / 读不懂的版本直接报错，
       用来在保存前校验一份配置。
     """
-    catalog_id = (
-        provider_id[len(LOCAL_PREFIX):] if provider_id.startswith(LOCAL_PREFIX) else provider_id
-    )
+    catalog_id = provider_id[len(LOCAL_PREFIX) :] if provider_id.startswith(LOCAL_PREFIX) else provider_id
     row = next((row for row in records() if row["id"] == catalog_id), None)
     if row is None:
         return None
@@ -249,9 +260,7 @@ def catalog_capabilities(
     version = schema_version_of(block)
     if version is not None and version > CAPABILITIES_SCHEMA_VERSION:
         if strict:
-            raise ValueError(
-                f"能力配置版本过新：{version} > {CAPABILITIES_SCHEMA_VERSION}"
-            )
+            raise ValueError(f"能力配置版本过新：{version} > {CAPABILITIES_SCHEMA_VERSION}")
         return None
     models = block.get("models")
     entry: dict[str, Any] | None = None
@@ -297,9 +306,7 @@ def configured_default_model() -> str:
     with closing(_connect()) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'catalog_settings'").fetchone():
             return ""
-        row = db.execute(
-            "SELECT value FROM catalog_settings WHERE key = ?", (DEFAULT_MODEL_KEY,)
-        ).fetchone()
+        row = db.execute("SELECT value FROM catalog_settings WHERE key = ?", (DEFAULT_MODEL_KEY,)).fetchone()
         return str(row["value"]).strip() if row else ""
 
 
@@ -320,14 +327,10 @@ def normalize_default_model(value: str) -> str:
 def save_default_model(value: str) -> str:
     model = normalize_default_model(value)
     with closing(_connect()) as db, db:
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS catalog_settings ("
-            "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-        )
+        db.execute("CREATE TABLE IF NOT EXISTS catalog_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         if model:
             db.execute(
-                "INSERT INTO catalog_settings VALUES (?, ?) "
-                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                "INSERT INTO catalog_settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (DEFAULT_MODEL_KEY, model),
             )
         else:

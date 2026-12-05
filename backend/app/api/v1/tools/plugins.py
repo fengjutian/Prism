@@ -42,14 +42,9 @@ def list_plugins(
     # 插件时，前端会显示已安装，点注册却拿到 409。
     registered = {
         (row.config or {}).get("plugin")
-        for row in db.scalars(
-            select(ToolDefinition).where(ToolDefinition.execution_type == "plugin")
-        ).all()
+        for row in db.scalars(select(ToolDefinition).where(ToolDefinition.execution_type == "plugin")).all()
     }
-    return [
-        PluginRead(**spec.to_dict(), installed=spec.name in registered)
-        for spec in discover_plugins()
-    ]
+    return [PluginRead(**spec.to_dict(), installed=spec.name in registered) for spec in discover_plugins()]
 
 
 @router.post(
@@ -155,4 +150,3 @@ def import_plugin_skills_endpoint(
     # 导入函数自己提交过技能行；审计行要跟着再提交一次，否则会被回滚掉。
     db.commit()
     return PluginSkillImportRead(plugin=name, imported=imported)
-

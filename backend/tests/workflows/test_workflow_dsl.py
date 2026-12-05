@@ -44,8 +44,7 @@ BRANCH_SPEC = {
     "name": "分支与汇聚",
     "nodes": [
         {"id": "start", "kind": "noop", "input": {"week": "{{input.week}}"}},
-        {"id": "gate", "kind": "branch", "when": "{{input.count}} > 0",
-         "then": ["work"], "else": ["empty"]},
+        {"id": "gate", "kind": "branch", "when": "{{input.count}} > 0", "then": ["work"], "else": ["empty"]},
         {"id": "work", "kind": "noop", "input": {"note": "有数据"}},
         {"id": "empty", "kind": "noop", "input": {"note": "没数据"}},
         {"id": "after", "kind": "noop"},
@@ -142,14 +141,16 @@ def test_position_survives_load_and_normalization():
     节点的 `position` 字段里。如果后端在校验期把它当成非法字段拒掉，
     画布就存不下位置；如果在归一化时丢掉，刷新后节点会全部叠在原点。
     """
-    spec = dsl.load({
-        "name": "带坐标",
-        "nodes": [
-            {"id": "a", "kind": "noop", "position": {"x": 120, "y": 40}},
-            {"id": "b", "kind": "noop", "position": {"x": 300, "y": 40}},
-        ],
-        "edges": [{"from": "a", "to": "b"}],
-    })
+    spec = dsl.load(
+        {
+            "name": "带坐标",
+            "nodes": [
+                {"id": "a", "kind": "noop", "position": {"x": 120, "y": 40}},
+                {"id": "b", "kind": "noop", "position": {"x": 300, "y": 40}},
+            ],
+            "edges": [{"from": "a", "to": "b"}],
+        }
+    )
     stored = spec.to_dict()
     assert stored["nodes"][0]["position"] == {"x": 120, "y": 40}
     assert stored["nodes"][1]["position"] == {"x": 300, "y": 40}
@@ -163,14 +164,16 @@ def test_position_is_optional_and_defaults_to_nothing():
 
 def test_definition_with_position_round_trips(client):
     """带坐标的定义存进库再读出来，坐标还在——刷新画布不丢布局。"""
-    created = _definition(client, {
-        "name": "带坐标的定义",
-        "nodes": [
-            {"id": "a", "kind": "agent", "agent": "writer", "prompt": "写",
-             "position": {"x": 10, "y": 20}},
-        ],
-        "edges": [],
-    })
+    created = _definition(
+        client,
+        {
+            "name": "带坐标的定义",
+            "nodes": [
+                {"id": "a", "kind": "agent", "agent": "writer", "prompt": "写", "position": {"x": 10, "y": 20}},
+            ],
+            "edges": [],
+        },
+    )
     fetched = client.get(f"/api/v1/workflow-definitions/{created['id']}")
     assert fetched.status_code == 200, fetched.text
     nodes = fetched.json()["spec"]["nodes"]
@@ -307,9 +310,7 @@ def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
 
     spec = {
-        "nodes": [
-            {"id": "draft", "kind": "agent", "agent": agent["id"], "prompt": "写一句 {{input.topic}}"}
-        ],
+        "nodes": [{"id": "draft", "kind": "agent", "agent": agent["id"], "prompt": "写一句 {{input.topic}}"}],
         "output": {"text": "{{draft.text}}"},
     }
     workflow = _definition(client, spec)
@@ -347,10 +348,20 @@ def test_agent_nodes_can_share_one_conversation(client, agent, monkeypatch):
 
     spec = {
         "nodes": [
-            {"id": "draft", "kind": "agent", "agent": agent["id"], "session": "shared",
-             "prompt": "写一句关于 {{input.topic}} 的话"},
-            {"id": "revise", "kind": "agent", "agent": agent["id"], "session": "shared",
-             "prompt": "把你刚才那句改得更正式"},
+            {
+                "id": "draft",
+                "kind": "agent",
+                "agent": agent["id"],
+                "session": "shared",
+                "prompt": "写一句关于 {{input.topic}} 的话",
+            },
+            {
+                "id": "revise",
+                "kind": "agent",
+                "agent": agent["id"],
+                "session": "shared",
+                "prompt": "把你刚才那句改得更正式",
+            },
         ],
         "edges": [{"from": "draft", "to": "revise"}],
         "output": {"text": "{{revise.text}}"},
@@ -389,13 +400,7 @@ def test_agent_nodes_use_separate_conversations_by_default(client, agent, monkey
 
 def test_agent_session_value_is_validated():
     with pytest.raises(dsl.WorkflowSpecError, match="session"):
-        dsl.load(
-            {
-                "nodes": [
-                    {"id": "a", "kind": "agent", "agent": "x", "prompt": "p", "session": "global"}
-                ]
-            }
-        )
+        dsl.load({"nodes": [{"id": "a", "kind": "agent", "agent": "x", "prompt": "p", "session": "global"}]})
 
 
 def test_loop_node_iterates_over_the_input_list(client):
@@ -445,11 +450,7 @@ def test_retry_is_bounded_and_reported(client, monkeypatch):
         raise nodes.NodeFailure("tool_execution_failed", "一直失败")
 
     monkeypatch.setattr(nodes.NodeExecutor, "run", boom)
-    spec = {
-        "nodes": [
-            {"id": "flaky", "kind": "noop", "retry": {"max": 3, "backoff": "none"}}
-        ]
-    }
+    spec = {"nodes": [{"id": "flaky", "kind": "noop", "retry": {"max": 3, "backoff": "none"}}]}
     workflow = _definition(client, spec)
     detail = _detail(client, _run(client, workflow["id"])["id"])
     assert detail["status"] == "failed"
@@ -626,9 +627,7 @@ def test_definition_version_bumps_on_spec_change(client):
     assert patched.json()["version"] == 2
 
     # 只改名字不算新版本：版本号的语义是「跑的图变了」
-    renamed = client.patch(
-        f"/api/v1/workflow-definitions/{workflow['id']}", json={"name": "新名字"}
-    )
+    renamed = client.patch(f"/api/v1/workflow-definitions/{workflow['id']}", json={"name": "新名字"})
     assert renamed.json()["version"] == 2
 
 
@@ -641,9 +640,7 @@ def test_diagram_endpoint(client):
 
 def test_disabled_definition_cannot_be_run(client):
     workflow = _definition(client, BRANCH_SPEC, enabled=False)
-    response = client.post(
-        f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}}
-    )
+    response = client.post(f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}})
     assert response.status_code == 409
 
 
@@ -685,9 +682,7 @@ def test_unknown_workflow_backend_does_not_leave_orphan_executions(client, monke
 
     workflow = _definition(client, BRANCH_SPEC)
     monkeypatch.setattr(settings, "workflow_backend", "nope")
-    response = client.post(
-        f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}}
-    )
+    response = client.post(f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}})
     assert response.status_code == 503
     assert client.get("/api/v1/workflow-executions").json()["total"] == 0
 

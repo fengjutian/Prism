@@ -210,8 +210,7 @@ WHITELIST: dict[str, SettingSpec] = {
             key="sensitivity_enabled",
             value_type="bool",
             label="数据分级管控",
-            description="开启后，资源的数据级别参与外发、授权与审计判定；"
-            "关闭时按 L1 处理，行为与未引入分级一致。",
+            description="开启后，资源的数据级别参与外发、授权与审计判定；关闭时按 L1 处理，行为与未引入分级一致。",
         ),
         SettingSpec(
             key="default_sensitivity",
@@ -531,9 +530,7 @@ def get_settings(
     # 1) 显式环境变量优先：运维的最终控制权。
     for key in WHITELIST:
         if env_explicit(key):
-            result[key] = ResolvedSetting(
-                key=key, value=settings_value(key), source=SOURCE_ENV
-            )
+            result[key] = ResolvedSetting(key=key, value=settings_value(key), source=SOURCE_ENV)
         else:
             pending.append(key)
 
@@ -544,7 +541,5 @@ def get_settings(
             result[key] = ResolvedSetting(key=key, value=stored[key], source=SOURCE_TENANT)
         else:
             # 3) Settings 的默认值。
-            result[key] = ResolvedSetting(
-                key=key, value=settings_value(key), source=SOURCE_DEFAULT
-            )
+            result[key] = ResolvedSetting(key=key, value=settings_value(key), source=SOURCE_DEFAULT)
     return result

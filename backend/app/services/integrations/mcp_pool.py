@@ -113,13 +113,10 @@ class McpPool:
         entry = await self._entry(key)
 
         async with entry.lock:
-            stale = (
-                entry.client is not None
-                and (
-                    not self._is_alive(entry.client)
-                    # 用 >= 让 idle_seconds=0 表达「不保留空闲连接」
-                    or time.monotonic() - entry.last_used >= self._idle_seconds
-                )
+            stale = entry.client is not None and (
+                not self._is_alive(entry.client)
+                # 用 >= 让 idle_seconds=0 表达「不保留空闲连接」
+                or time.monotonic() - entry.last_used >= self._idle_seconds
             )
             if stale:
                 logger.info("mcp connection recycled", extra={"fields": {"server": server_name}})
@@ -166,9 +163,7 @@ class McpPool:
     async def _entries_of(self, server_name: str) -> list[_Entry]:
         """取某个服务器名下的全部连接条目。"""
         async with self._guard:
-            return [
-                entry for key, entry in self._entries.items() if server_of_key(key) == server_name
-            ]
+            return [entry for key, entry in self._entries.items() if server_of_key(key) == server_name]
 
     async def _drop_other_fingerprints(self, server_name: str, *, keep_key: str) -> None:
         """关掉同一个服务器**其它指纹**的连接。

@@ -38,16 +38,12 @@ def test_chinese_text_is_measured_by_characters():
     """中文按字符算——系数对中文偏乐观，所以这里只钉住「按字符」这件事。"""
 
     text = "你好，世界"
-    assert estimate_input_tokens([{"role": "user", "content": text}]) == math.ceil(
-        len(text) / CHARS_PER_TOKEN
-    )
+    assert estimate_input_tokens([{"role": "user", "content": text}]) == math.ceil(len(text) / CHARS_PER_TOKEN)
 
 
 def test_code_text_is_measured_by_characters():
     code = "def f():\n    return 1\n"
-    assert estimate_input_tokens([{"role": "user", "content": code}]) == math.ceil(
-        len(code) / CHARS_PER_TOKEN
-    )
+    assert estimate_input_tokens([{"role": "user", "content": code}]) == math.ceil(len(code) / CHARS_PER_TOKEN)
 
 
 def test_multimodal_content_list_only_counts_text_parts():

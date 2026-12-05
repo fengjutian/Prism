@@ -50,8 +50,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.quiet:
                 continue
             print(
-                f"\n[{report.suite}] {report.passed}/{len(report.results)} 通过，"
-                f"耗时 {report.duration_ms:.0f}ms"
+                f"\n[{report.suite}] {report.passed}/{len(report.results)} 通过，耗时 {report.duration_ms:.0f}ms"
             )
             for result in report.results:
                 print(f"  {'PASS' if result.passed else 'FAIL'}  {result.name}  ({result.duration_ms:.0f}ms)")

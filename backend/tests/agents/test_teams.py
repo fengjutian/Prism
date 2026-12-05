@@ -50,8 +50,7 @@ def _agent(client, name: str) -> dict:
 
 def _members(*pairs: tuple[dict, str]) -> list[dict]:
     return [
-        {"agent_id": agent["id"], "role": role, "description": f"{agent['name']} 的说明"}
-        for agent, role in pairs
+        {"agent_id": agent["id"], "role": role, "description": f"{agent['name']} 的说明"} for agent, role in pairs
     ]
 
 
@@ -90,9 +89,7 @@ def _allow_spawn(client, agent_id: str) -> None:
 def _delegate(agent_id: str, task: str = "写一首诗", call_id: str = "call_1") -> ModelReply:
     return ModelReply(
         text="",
-        tool_calls=(
-            ToolCall(id=call_id, name="spawn_subagent", arguments={"agent_id": agent_id, "task": task}),
-        ),
+        tool_calls=(ToolCall(id=call_id, name="spawn_subagent", arguments={"agent_id": agent_id, "task": task}),),
     )
 
 
@@ -173,9 +170,7 @@ def test_team_is_tenant_scoped(client, agent, tenant_key):
     writer = _agent(client, "写手")
     team = _team(client, agent, _members((writer, "写"))).json()
     other = tenant_key("tenant-b")
-    response = client.get(
-        f"/api/v1/teams/{team['id']}", headers={"Authorization": f"Bearer {other}"}
-    )
+    response = client.get(f"/api/v1/teams/{team['id']}", headers={"Authorization": f"Bearer {other}"})
     assert response.status_code == 404
 
 

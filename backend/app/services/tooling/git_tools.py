@@ -91,10 +91,7 @@ GIT_TOOLS: tuple[GitTool, ...] = (
     ),
     GitTool(
         name=GIT_DIFF_TOOL,
-        description=(
-            "查看一个文件的差异内容。"
-            "默认看工作区相对暂存区的改动；staged=true 时看已暂存的改动。"
-        ),
+        description=("查看一个文件的差异内容。默认看工作区相对暂存区的改动；staged=true 时看已暂存的改动。"),
         schema={
             "type": "object",
             "properties": {
@@ -306,9 +303,7 @@ def run_git_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         )
         result["repo"] = str(target.root)
         return result
-    raise AppError(
-        ErrorCode.VALIDATION_ERROR, f"未知的 git 工具：{tool_name}", status_code=422
-    )
+    raise AppError(ErrorCode.VALIDATION_ERROR, f"未知的 git 工具：{tool_name}", status_code=422)
 
 
 __all__ = [

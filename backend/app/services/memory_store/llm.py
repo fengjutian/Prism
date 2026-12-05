@@ -67,9 +67,7 @@ class GatewayLLMClient:
             db=self._db,
         )
         try:
-            reply = asyncio.run(
-                gateway.generate(model=self._model, messages=messages, tools=None)
-            )
+            reply = asyncio.run(gateway.generate(model=self._model, messages=messages, tools=None))
         except Exception as exc:
             raise LLMClientError(str(exc)) from exc
         return (reply.text or "").strip()

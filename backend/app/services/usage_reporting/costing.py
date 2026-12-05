@@ -17,9 +17,7 @@ from app.models.entities import Run, RunCost
 from app.services.usage_reporting.pricing import PriceTable, current_price_table
 
 
-def record_run_cost(
-    db: Session, run: Run, *, table: PriceTable | None = None
-) -> RunCost | None:
+def record_run_cost(db: Session, run: Run, *, table: PriceTable | None = None) -> RunCost | None:
     """按运行上已结算的 token 写（或更新）一条 `RunCost`。
 
     返回 `None` 表示这次运行连 token 都没有，无法计费。

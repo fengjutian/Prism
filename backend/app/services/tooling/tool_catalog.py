@@ -106,9 +106,7 @@ def catalog_tool_names(db: Session, catalog_id: str) -> list[str]:
 
 
 def list_catalogs(db: Session) -> list[ToolCatalog]:
-    return list(
-        db.scalars(select(ToolCatalog).order_by(ToolCatalog.is_builtin.desc(), ToolCatalog.name)).all()
-    )
+    return list(db.scalars(select(ToolCatalog).order_by(ToolCatalog.is_builtin.desc(), ToolCatalog.name)).all())
 
 
 def get_catalog(db: Session, catalog_id: str) -> ToolCatalog:

@@ -138,10 +138,7 @@ def test_breakdown_totals_add_up():
     )
 
     assert breakdown.used_chars == (
-        breakdown.system_chars
-        + breakdown.history_chars
-        + breakdown.tool_result_chars
-        + breakdown.overhead_chars
+        breakdown.system_chars + breakdown.history_chars + breakdown.tool_result_chars + breakdown.overhead_chars
     )
     assert breakdown.request_chars == breakdown.used_chars + 50
     assert breakdown.kept_messages == 3
@@ -262,9 +259,7 @@ def test_loaded_context_never_exceeds_budget():
 # ---------------------------------------------------------------------------
 
 
-def test_run_started_event_carries_context_breakdown(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_run_started_event_carries_context_breakdown(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)
 
@@ -283,9 +278,7 @@ def test_run_started_event_carries_context_breakdown(
     assert context["request_chars"] == context["used_chars"] + context["tool_spec_chars"]
 
 
-def test_model_request_event_carries_context_breakdown(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_model_request_event_carries_context_breakdown(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)
 
@@ -297,9 +290,7 @@ def test_model_request_event_carries_context_breakdown(
     assert contexts[0]["tool_spec_chars"] > 0, "工具定义要单独量出来"
 
 
-def test_tool_results_accumulate_and_can_exceed_the_budget(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_tool_results_accumulate_and_can_exceed_the_budget(client, conversation, allow_echo, monkeypatch):
     """工具循环里累积的工具结果不受预算约束——分解要能把它标出来。"""
 
     monkeypatch.setattr(settings, "context_max_chars", 300)
@@ -320,9 +311,7 @@ def test_tool_results_accumulate_and_can_exceed_the_budget(
     assert second["over_budget"] is True
 
 
-def test_resumed_run_reports_system_composition_as_unknown(
-    client, agent, conversation, monkeypatch
-):
+def test_resumed_run_reports_system_composition_as_unknown(client, agent, conversation, monkeypatch):
     """从检查点续跑：拿不到 system 的拼装过程，不能编一个分项出来。"""
 
     tool = client.post(
@@ -449,9 +438,7 @@ EXPECTED_BREAKDOWN_KEY_ORDER = [
 ]
 
 
-def test_breakdown_payload_matches_the_frontend_contract(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_breakdown_payload_matches_the_frontend_contract(client, conversation, allow_echo, monkeypatch):
     """开关关着：payload 只有字符口径的字段（与从前逐字节一致）。"""
 
     provider = ScriptedProvider([ModelReply(text="好的")])
@@ -463,9 +450,7 @@ def test_breakdown_payload_matches_the_frontend_contract(
     assert set(context) == FRONTEND_BREAKDOWN_FIELDS
 
 
-def test_breakdown_payload_adds_token_fields_when_enabled(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_breakdown_payload_adds_token_fields_when_enabled(client, conversation, allow_echo, monkeypatch):
     """开关打开：多出整组 token 字段，其余字段一个不少。"""
 
     monkeypatch.setattr(settings, "context_token_breakdown_enabled", True)
@@ -480,9 +465,7 @@ def test_breakdown_payload_adds_token_fields_when_enabled(
     assert context["token_source"] == "chars-3.2"
 
 
-def test_breakdown_payload_is_byte_identical_when_the_switch_is_off(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_breakdown_payload_is_byte_identical_when_the_switch_is_off(client, conversation, allow_echo, monkeypatch):
     """默认配置（开关关）下 payload 与从前逐字节一致：一个 token 字段都没有。"""
 
     provider = ScriptedProvider([ModelReply(text="好的")])
@@ -496,9 +479,7 @@ def test_breakdown_payload_is_byte_identical_when_the_switch_is_off(
     assert list(context) == EXPECTED_BREAKDOWN_KEY_ORDER
 
 
-def test_token_segments_add_up_to_the_total(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_token_segments_add_up_to_the_total(client, conversation, allow_echo, monkeypatch):
     """各分项 token 之和 == 总 token（累积舍入，不多不少）。"""
 
     monkeypatch.setattr(settings, "context_token_breakdown_enabled", True)
@@ -529,9 +510,7 @@ def test_token_segments_add_up_to_the_total(
     assert context["budget_tokens"] == math.ceil(context["budget_chars"] / 3.2)
 
 
-def test_trim_payload_matches_the_frontend_contract(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_trim_payload_matches_the_frontend_contract(client, conversation, allow_echo, monkeypatch):
     monkeypatch.setattr(settings, "context_max_chars", 1500)
     provider = ScriptedProvider(
         [
@@ -547,8 +526,7 @@ def test_trim_payload_matches_the_frontend_contract(
     trimmed = [
         event["payload"]
         for event in _events(client, body["run_id"])
-        if event["type"] == "context.trimmed"
-        and event["payload"].get("stage") == "tool_loop"
+        if event["type"] == "context.trimmed" and event["payload"].get("stage") == "tool_loop"
     ]
     assert trimmed, "要裁出一次才能验契约"
     # stage 之外就是 ContextTrim 声明的那些字段

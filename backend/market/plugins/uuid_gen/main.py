@@ -23,10 +23,12 @@ def main() -> int:
 
     hyphenated = bool(config.get("hyphenated", True))
     values = [str(uuid.uuid4()) if hyphenated else uuid.uuid4().hex for _ in range(count)]
-    print(json.dumps(
-        {"ok": True, "result": {"columns": ["uuid"], "rows": [[value] for value in values]}},
-        ensure_ascii=False,
-    ))
+    print(
+        json.dumps(
+            {"ok": True, "result": {"columns": ["uuid"], "rows": [[value] for value in values]}},
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

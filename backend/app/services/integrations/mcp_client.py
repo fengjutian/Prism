@@ -453,9 +453,7 @@ class McpHttpClient:
             raise McpError("MCP 连接未建立")
 
         try:
-            async with client.stream(
-                "POST", self._url, headers=self._request_headers(), json=payload
-            ) as response:
+            async with client.stream("POST", self._url, headers=self._request_headers(), json=payload) as response:
                 self._remember_session(response)
                 if response.status_code >= 400:
                     body = await response.aread()

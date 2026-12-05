@@ -12,9 +12,7 @@ from scripts.tag_sensitivity import Rule, apply_rules, parse_rule, target_level
 
 
 def _create(client, name: str, level: str = "L1", docs: tuple[str, ...] = ()) -> dict:
-    base = client.post(
-        "/api/v1/knowledge-bases", json={"name": name, "sensitivity": level}
-    ).json()
+    base = client.post("/api/v1/knowledge-bases", json={"name": name, "sensitivity": level}).json()
     for doc in docs:
         response = client.post(
             f"/api/v1/knowledge-bases/{base['id']}/documents",
@@ -26,19 +24,19 @@ def _create(client, name: str, level: str = "L1", docs: tuple[str, ...] = ()) ->
 
 def test_target_level_takes_strictest_match():
     rules = [Rule("财务库/*合同*", "L3"), Rule("财务库/*", "L4")]
-    level = target_level(
-        knowledge_base="财务库", folder_path="", name="合同A", rules=rules, default=None
-    )
+    level = target_level(knowledge_base="财务库", folder_path="", name="合同A", rules=rules, default=None)
     assert level == "L4"
 
 
 def test_target_level_returns_default_when_no_match():
-    assert target_level(
-        knowledge_base="库", folder_path="", name="x", rules=[Rule("合同*", "L3")], default="L2"
-    ) == "L2"
-    assert target_level(
-        knowledge_base="库", folder_path="", name="x", rules=[Rule("合同*", "L3")], default=None
-    ) is None
+    assert (
+        target_level(knowledge_base="库", folder_path="", name="x", rules=[Rule("合同*", "L3")], default="L2")
+        == "L2"
+    )
+    assert (
+        target_level(knowledge_base="库", folder_path="", name="x", rules=[Rule("合同*", "L3")], default=None)
+        is None
+    )
 
 
 def test_parse_rule_rejects_invalid():

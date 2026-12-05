@@ -1,4 +1,4 @@
-﻿"""kind=skill 插件：把插件里的技能导进租户技能库。
+"""kind=skill 插件：把插件里的技能导进租户技能库。
 
 守两件事：
 
@@ -116,4 +116,3 @@ def test_register_rejects_skill_plugin(client, plugin_dir):
     response = client.post("/api/v1/tools/plugins/skiller/register")
     assert response.status_code == 422, response.text
     assert client.get("/api/v1/tools").json()["total"] == 0
-

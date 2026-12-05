@@ -45,9 +45,7 @@ def _agent_or_422(db: Session, agent_id: str, label: str) -> Agent:
 
 def _validate_members(db: Session, supervisor_id: str, members: list[dict[str, Any]]) -> None:
     if len(members) > MAX_MEMBERS:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"团队成员最多 {MAX_MEMBERS} 个", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"团队成员最多 {MAX_MEMBERS} 个", status_code=422)
     if not members:
         raise AppError(ErrorCode.VALIDATION_ERROR, "团队至少需要一个成员", status_code=422)
 
@@ -91,9 +89,7 @@ def members_of(db: Session, team_id: str) -> list[TeamMember]:
 
 
 def member_agent_ids(db: Session, team_id: str) -> set[str]:
-    return set(
-        db.scalars(select(TeamMember.agent_id).where(TeamMember.team_id == team_id)).all()
-    )
+    return set(db.scalars(select(TeamMember.agent_id).where(TeamMember.team_id == team_id)).all())
 
 
 def member_agents(db: Session, team_id: str) -> list[tuple[TeamMember, Agent]]:

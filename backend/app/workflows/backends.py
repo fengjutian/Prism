@@ -63,9 +63,7 @@ class TemporalBackend:
             ) from exc
 
         try:
-            client = await Client.connect(
-                settings.temporal_host, namespace=settings.temporal_namespace
-            )
+            client = await Client.connect(settings.temporal_host, namespace=settings.temporal_namespace)
             await client.start_workflow(
                 "AgentRunWorkflow",
                 execution_id,

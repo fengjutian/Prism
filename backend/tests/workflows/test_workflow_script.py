@@ -45,9 +45,7 @@ def _spec(code: str = "print(json.dumps({'ok': True}))", **extra) -> dict:
 
 
 def _definition(client, spec: dict) -> dict:
-    response = client.post(
-        "/api/v1/workflow-definitions", json={"name": "脚本流程", "spec": spec}
-    )
+    response = client.post("/api/v1/workflow-definitions", json={"name": "脚本流程", "spec": spec})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -184,17 +182,7 @@ def test_definition_validates_script_fields(client):
     assert response.status_code == 422
 
     no_code = {"name": "x", "nodes": [{"id": "s", "kind": "script"}]}
-    assert (
-        client.post(
-            "/api/v1/workflow-definitions", json={"name": "bad", "spec": no_code}
-        ).status_code
-        == 422
-    )
+    assert client.post("/api/v1/workflow-definitions", json={"name": "bad", "spec": no_code}).status_code == 422
 
     too_long = _spec(timeout_seconds=999)
-    assert (
-        client.post(
-            "/api/v1/workflow-definitions", json={"name": "bad", "spec": too_long}
-        ).status_code
-        == 422
-    )
+    assert client.post("/api/v1/workflow-definitions", json={"name": "bad", "spec": too_long}).status_code == 422

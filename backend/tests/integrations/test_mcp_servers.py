@@ -116,9 +116,7 @@ def _write_entry(directory: Path, name: str, **overrides) -> Path:
         "timeout_seconds": 20.0,
     }
     manifest.update(overrides)
-    (entry / "mcp.json").write_text(
-        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
-    )
+    (entry / "mcp.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     return entry
 
 
@@ -182,9 +180,7 @@ def test_broken_manifests_are_skipped(mcp_dirs):
 
     mismatched = managed / "dir_name"
     mismatched.mkdir()
-    (mismatched / "mcp.json").write_text(
-        json.dumps({"name": "other_name", "command": "python"}), encoding="utf-8"
-    )
+    (mismatched / "mcp.json").write_text(json.dumps({"name": "other_name", "command": "python"}), encoding="utf-8")
 
     broken_json = managed / "broken_json"
     broken_json.mkdir()
@@ -192,9 +188,7 @@ def test_broken_manifests_are_skipped(mcp_dirs):
 
     good = managed / "good"
     good.mkdir()
-    (good / "mcp.json").write_text(
-        json.dumps({"name": "good", "command": "python"}), encoding="utf-8"
-    )
+    (good / "mcp.json").write_text(json.dumps({"name": "good", "command": "python"}), encoding="utf-8")
 
     assert [spec.name for spec in list_mcp_servers()] == ["good"]
 
@@ -244,9 +238,7 @@ def test_uninstall_removes_the_entry(mcp_dirs):
 
 def test_uninstall_rejects_env_declared_server(mcp_dirs, monkeypatch):
     """环境变量声明的服务器不可卸载：删受管目录对它没有意义。"""
-    monkeypatch.setattr(
-        settings, "mcp_servers", {"echo": McpServerConfig(command="python")}
-    )
+    monkeypatch.setattr(settings, "mcp_servers", {"echo": McpServerConfig(command="python")})
 
     with pytest.raises(AppError) as excinfo:
         uninstall("echo")
@@ -278,9 +270,7 @@ def test_market_directory_with_dots_is_not_an_entry(mcp_dirs):
     _managed, market = mcp_dirs
     entry = market / "..evil"
     entry.mkdir()
-    (entry / "mcp.json").write_text(
-        json.dumps({"name": "..evil", "command": "python"}), encoding="utf-8"
-    )
+    (entry / "mcp.json").write_text(json.dumps({"name": "..evil", "command": "python"}), encoding="utf-8")
 
     assert find_market_entry("..evil") is None
     assert [item.name for item in discover_market()] == []
@@ -394,11 +384,7 @@ def test_server_listing_hides_env_values(client, mcp_dirs, monkeypatch):
     monkeypatch.setattr(
         settings,
         "mcp_servers",
-        {
-            "echo": McpServerConfig(
-                command="python", env={"MCP_SECRET_TOKEN": "super-secret-value"}
-            )
-        },
+        {"echo": McpServerConfig(command="python", env={"MCP_SECRET_TOKEN": "super-secret-value"})},
     )
 
     response = client.get("/api/v1/mcp/servers")
@@ -439,9 +425,7 @@ def test_preview_lists_tools_without_registering(client, mcp_dirs, platform_admi
     assert "echo.echo" not in registered
 
 
-def test_installed_server_can_be_synced_by_tenant_admin(
-    client, mcp_dirs, platform_admin_key, make_key
-):
+def test_installed_server_can_be_synced_by_tenant_admin(client, mcp_dirs, platform_admin_key, make_key):
     """装了的新服务器，租户管理员也能 sync（引用，不是写命令行）。"""
     _managed, market = mcp_dirs
     _write_entry(market, "echo")
@@ -564,12 +548,11 @@ def test_pool_reuses_connection_for_same_config():
 
 def test_pool_reconnects_when_config_changes():
     """同名服务器改了命令行 ⇒ 不是同一条连接，必须重连。"""
+
     async def scenario():
         pool = McpPool(idle_seconds=60)
         first = McpServerConfig(command=sys.executable, args=[str(FIXTURE)], timeout_seconds=20)
-        second = McpServerConfig(
-            command=sys.executable, args=[str(FIXTURE), "--changed"], timeout_seconds=20
-        )
+        second = McpServerConfig(command=sys.executable, args=[str(FIXTURE), "--changed"], timeout_seconds=20)
         try:
             async with pool.session("echo", first, timeout=10) as client:
                 await client.call_tool("echo", {"text": "a"})
@@ -587,12 +570,11 @@ def test_pool_reconnects_when_config_changes():
 
 def test_pool_reset_clears_every_fingerprint_of_a_server():
     """reset 按服务器名匹配：该服务器在池里的所有指纹都要清掉。"""
+
     async def scenario():
         pool = McpPool(idle_seconds=60)
         first = McpServerConfig(command=sys.executable, args=[str(FIXTURE)], timeout_seconds=20)
-        second = McpServerConfig(
-            command=sys.executable, args=[str(FIXTURE), "--changed"], timeout_seconds=20
-        )
+        second = McpServerConfig(command=sys.executable, args=[str(FIXTURE), "--changed"], timeout_seconds=20)
         try:
             async with pool.session("echo", first, timeout=10) as client:
                 await client.call_tool("echo", {"text": "a"})
@@ -610,6 +592,7 @@ def test_pool_reset_clears_every_fingerprint_of_a_server():
 
 def test_pool_reconcile_closes_connections_of_removed_servers():
     """服务器从清单里消失 ⇒ 池里那条连接关掉。"""
+
     async def scenario():
         pool = McpPool(idle_seconds=60)
         config = McpServerConfig(command=sys.executable, args=[str(FIXTURE)], timeout_seconds=20)
@@ -640,9 +623,7 @@ def test_host_environment_is_not_passed_whole(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_command_line_is_only_visible_to_platform_admin(
-    client, mcp_dirs, make_key, platform_admin_key
-):
+def test_command_line_is_only_visible_to_platform_admin(client, mcp_dirs, make_key, platform_admin_key):
     """命令行是宿主机的可执行文件与路径，只给平台超管看。
 
     口径与插件目录一致（`PluginRead` 里压根没有 `command` 字段）。

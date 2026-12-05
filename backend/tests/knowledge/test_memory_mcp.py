@@ -1,7 +1,6 @@
 """M5：记忆的 MCP 传输（多终端共享同一份记忆）。"""
 
 
-
 def _rpc(client, method: str, params=None, request_id: int = 1, headers=None):
     return client.post(
         "/api/v1/mcp/memory",
@@ -68,7 +67,5 @@ def test_unknown_method_is_rejected(client):
 
 
 def test_notification_gets_202(client):
-    response = client.post(
-        "/api/v1/mcp/memory", json={"jsonrpc": "2.0", "method": "tools/list"}
-    )
+    response = client.post("/api/v1/mcp/memory", json={"jsonrpc": "2.0", "method": "tools/list"})
     assert response.status_code == 202

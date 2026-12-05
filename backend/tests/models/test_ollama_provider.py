@@ -42,9 +42,7 @@ def test_streams_ndjson_text(monkeypatch):
             {"message": {"role": "assistant", "content": "，世界"}, "done": False},
             {"message": {"role": "assistant", "content": ""}, "done": True},
         ]
-        return httpx.Response(
-            200, content="\n".join(json.dumps(line) for line in lines).encode()
-        )
+        return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
 
     import asyncio
 
@@ -61,9 +59,7 @@ def test_parses_tool_calls_with_object_arguments(monkeypatch):
             "message": {
                 "role": "assistant",
                 "content": "",
-                "tool_calls": [
-                    {"function": {"name": "echo", "arguments": {"text": "hi"}}}
-                ],
+                "tool_calls": [{"function": {"name": "echo", "arguments": {"text": "hi"}}}],
             },
             "done": True,
         }

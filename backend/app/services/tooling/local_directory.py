@@ -72,38 +72,48 @@ def ensure_local_directory_tool(db: Session) -> None:
         properties = {"path": {"type": "string", "minLength": 1, "maxLength": 1024}}
         if not read_only:
             properties["text"] = {"type": "string", "maxLength": MAX_BYTES}
-        db.add(ToolDefinition(
-            name=name, description=description + " Use a relative path.",
-            execution_type="builtin", enabled=True, read_only=read_only, timeout_seconds=10.0,
-            input_schema={
-                "type": "object", "properties": properties,
-                "required": list(properties), "additionalProperties": False,
-            },
-        ))
-    if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == EDIT_TOOL_NAME)):
-        db.add(ToolDefinition(
-            name=EDIT_TOOL_NAME,
-            description=(
-                "Replace one unique text snippet in an existing UTF-8 file, or every "
-                "occurrence with all=true. Prefer this over rewriting the whole file. "
-                "Use a relative path."
-            ),
-            execution_type="builtin",
-            enabled=True,
-            read_only=False,
-            timeout_seconds=10.0,
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string", "minLength": 1, "maxLength": 1024},
-                    "old": {"type": "string", "minLength": 1, "maxLength": MAX_BYTES},
-                    "new": {"type": "string", "maxLength": MAX_BYTES},
-                    "all": {"type": "boolean", "default": False},
+        db.add(
+            ToolDefinition(
+                name=name,
+                description=description + " Use a relative path.",
+                execution_type="builtin",
+                enabled=True,
+                read_only=read_only,
+                timeout_seconds=10.0,
+                input_schema={
+                    "type": "object",
+                    "properties": properties,
+                    "required": list(properties),
+                    "additionalProperties": False,
                 },
-                "required": ["path", "old", "new"],
-                "additionalProperties": False,
-            },
-        ))
+            )
+        )
+    if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == EDIT_TOOL_NAME)):
+        db.add(
+            ToolDefinition(
+                name=EDIT_TOOL_NAME,
+                description=(
+                    "Replace one unique text snippet in an existing UTF-8 file, or every "
+                    "occurrence with all=true. Prefer this over rewriting the whole file. "
+                    "Use a relative path."
+                ),
+                execution_type="builtin",
+                enabled=True,
+                read_only=False,
+                timeout_seconds=10.0,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+                        "old": {"type": "string", "minLength": 1, "maxLength": MAX_BYTES},
+                        "new": {"type": "string", "maxLength": MAX_BYTES},
+                        "all": {"type": "boolean", "default": False},
+                    },
+                    "required": ["path", "old", "new"],
+                    "additionalProperties": False,
+                },
+            )
+        )
     db.flush()
 
 
@@ -169,8 +179,12 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
 def _file_parts(relative: str) -> list[str]:
     parts = relative.split("/")
     if any(
-        not part or len(part.encode("utf-16-le")) > 510 or part in {".", ".."} or part.endswith((" ", "."))
-        or re.search(r'[\\:\x00-\x1f<>"|?*]', part) or _WINDOWS_DEVICE.match(part)
+        not part
+        or len(part.encode("utf-16-le")) > 510
+        or part in {".", ".."}
+        or part.endswith((" ", "."))
+        or re.search(r'[\\:\x00-\x1f<>"|?*]', part)
+        or _WINDOWS_DEVICE.match(part)
         for part in parts
     ):
         raise ValueError("Invalid relative path")
@@ -178,8 +192,13 @@ def _file_parts(relative: str) -> list[str]:
 
 
 def _access_local_file(
-    arguments: dict, *, write: bool, create: bool = False, grant_key: str | None = None,
-    before_write: Callable[[str | None, str], None] | None = None, expected_text: str | None = None,
+    arguments: dict,
+    *,
+    write: bool,
+    create: bool = False,
+    grant_key: str | None = None,
+    before_write: Callable[[str | None, str], None] | None = None,
+    expected_text: str | None = None,
 ) -> dict:
     try:
         root, current_key = _directory_snapshot()
@@ -227,16 +246,25 @@ def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
 
 
 def modify_local_file(
-    arguments: dict, *, grant_key: str | None = None,
-    before_write: Callable[[str | None, str], None] | None = None, expected_text: str | None = None,
+    arguments: dict,
+    *,
+    grant_key: str | None = None,
+    before_write: Callable[[str | None, str], None] | None = None,
+    expected_text: str | None = None,
 ) -> dict:
     return _access_local_file(
-        arguments, write=True, grant_key=grant_key, before_write=before_write, expected_text=expected_text,
+        arguments,
+        write=True,
+        grant_key=grant_key,
+        before_write=before_write,
+        expected_text=expected_text,
     )
 
 
 def create_local_file(
-    arguments: dict, *, grant_key: str | None = None,
+    arguments: dict,
+    *,
+    grant_key: str | None = None,
     before_write: Callable[[str | None, str], None] | None = None,
 ) -> dict:
     return _access_local_file(arguments, write=True, create=True, grant_key=grant_key, before_write=before_write)
@@ -302,7 +330,8 @@ def remove_checkpoint_file(path: str, *, grant_key: str, expected_text: str) -> 
     def verify(stream):
         info = os.fstat(stream.fileno())
         if (
-            not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
             or stream.read(MAX_BYTES + 1) != expected_text.encode("utf-8")
         ):
             raise OSError("File changed since checkpoint")

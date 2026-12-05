@@ -85,8 +85,7 @@ class DisabledOcrProvider:
 
     def __init__(self, reason: str = "") -> None:
         self.reason = reason or (
-            "服务端未配置 OCR 引擎（设置 KNOWLEDGE_OCR_PROVIDER=local 并"
-            "安装 rapidocr 与 pymupdf 后重启）"
+            "服务端未配置 OCR 引擎（设置 KNOWLEDGE_OCR_PROVIDER=local 并安装 rapidocr 与 pymupdf 后重启）"
         )
 
     def ocr(self, filename: str, data: bytes, pages: list[int] | None = None) -> dict[int, str]:
@@ -142,8 +141,7 @@ class PytesseractOcrProvider:
             import pypdfium2
         except ImportError as exc:
             raise OcrUnavailable(
-                "PDF 识别需要 pypdfium2 渲染页面（pip install pypdfium2）；"
-                "不装它则只能识别图片"
+                "PDF 识别需要 pypdfium2 渲染页面（pip install pypdfium2）；不装它则只能识别图片"
             ) from exc
 
         try:
@@ -159,9 +157,7 @@ class PytesseractOcrProvider:
                 bitmap = page.render(scale=_RENDER_DPI / 72)
                 image = bitmap.to_pil()
                 try:
-                    rendered[page_index] = pytesseract.image_to_string(
-                        image, lang=self.languages
-                    ).strip()
+                    rendered[page_index] = pytesseract.image_to_string(image, lang=self.languages).strip()
                 finally:
                     image.close()
         except OcrUnavailable:
@@ -177,10 +173,7 @@ class PytesseractOcrProvider:
     def _target_pages(self, total: int, pages: list[int] | None) -> list[int]:
         targets = list(range(total)) if pages is None else [p for p in pages if 0 <= p < total]
         if len(targets) > self.max_pages:
-            raise OcrFailed(
-                f"需要 OCR 的页数（{len(targets)}）超过上限（{self.max_pages}），"
-                "请拆分文件后重试"
-            )
+            raise OcrFailed(f"需要 OCR 的页数（{len(targets)}）超过上限（{self.max_pages}），请拆分文件后重试")
         return targets
 
 
@@ -233,9 +226,7 @@ class LocalOcrProvider:
         try:
             import pymupdf
         except ImportError as exc:
-            raise OcrUnavailable(
-                "PDF 识别需要 pymupdf 渲染页面（pip install pymupdf）"
-            ) from exc
+            raise OcrUnavailable("PDF 识别需要 pymupdf 渲染页面（pip install pymupdf）") from exc
 
         try:
             document = pymupdf.open(stream=data, filetype="pdf")
@@ -266,10 +257,7 @@ class LocalOcrProvider:
     def _target_pages(self, total: int, pages: list[int] | None) -> list[int]:
         targets = list(range(total)) if pages is None else [p for p in pages if 0 <= p < total]
         if len(targets) > self.max_pages:
-            raise OcrFailed(
-                f"需要 OCR 的页数（{len(targets)}）超过上限（{self.max_pages}），"
-                "请拆分文件后重试"
-            )
+            raise OcrFailed(f"需要 OCR 的页数（{len(targets)}）超过上限（{self.max_pages}），请拆分文件后重试")
         return targets
 
 
@@ -296,15 +284,11 @@ def get_ocr_provider() -> OcrProvider:
     if name in {"", "auto"}:
         if local_ocr_available():
             return LocalOcrProvider(max_pages=max_pages)
-        return DisabledOcrProvider(
-            "本地 OCR 引擎不可用（缺少 rapidocr 或 pymupdf，"
-            "安装后重启即可启用扫描件识别）"
-        )
+        return DisabledOcrProvider("本地 OCR 引擎不可用（缺少 rapidocr 或 pymupdf，安装后重启即可启用扫描件识别）")
     if name == "local":
         if not local_ocr_available():
             return DisabledOcrProvider(
-                "配置了 local OCR，但服务端未安装 rapidocr 与 pymupdf"
-                "（pip install rapidocr pymupdf）"
+                "配置了 local OCR，但服务端未安装 rapidocr 与 pymupdf（pip install rapidocr pymupdf）"
             )
         return LocalOcrProvider(max_pages=max_pages)
     if name == "pytesseract":
@@ -314,14 +298,10 @@ def get_ocr_provider() -> OcrProvider:
             return DisabledOcrProvider(
                 "配置了 pytesseract OCR，但服务端未安装 pytesseract（pip install pytesseract）"
             )
-        return PytesseractOcrProvider(
-            languages=settings.knowledge_ocr_languages, max_pages=max_pages
-        )
+        return PytesseractOcrProvider(languages=settings.knowledge_ocr_languages, max_pages=max_pages)
     if name in {"disabled", "none", "off"}:
         return DisabledOcrProvider()
-    return DisabledOcrProvider(
-        f"未知的 OCR 引擎：{name}（可用值：auto、local、pytesseract、disabled）"
-    )
+    return DisabledOcrProvider(f"未知的 OCR 引擎：{name}（可用值：auto、local、pytesseract、disabled）")
 
 
 def ocr_status() -> dict[str, str | bool]:

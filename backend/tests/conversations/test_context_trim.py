@@ -114,9 +114,7 @@ def _assert_legal(messages: list[dict], *, allow_incomplete_last: bool = False) 
         if len(following) != len(calls):
             if allow_incomplete_last and cursor >= total:
                 return
-            raise AssertionError(
-                f"工具调用与结果不成对：声明 {len(calls)} 个，实际 {len(following)} 个"
-            )
+            raise AssertionError(f"工具调用与结果不成对：声明 {len(calls)} 个，实际 {len(following)} 个")
         assert {m["tool_call_id"] for m in following} == {c["id"] for c in calls}
         index = cursor
 
@@ -253,9 +251,7 @@ def test_trimming_never_breaks_the_sequence():
 # ---------------------------------------------------------------------------
 
 
-def test_tool_loop_trims_and_records_the_event(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_tool_loop_trims_and_records_the_event(client, conversation, allow_echo, monkeypatch):
     # 系统提示词固定成短文本。默认提示词 500+ 字符，会把 1500 的预算撑成
     # 「连一组工具结果都装不下」——那样测的就不再是「裁掉旧的一组」，
     # 而是「怎么裁都超」，本用例的前提就没了。
@@ -279,8 +275,7 @@ def test_tool_loop_trims_and_records_the_event(
     trimmed = [
         event
         for event in _events(client, body["run_id"])
-        if event["type"] == "context.trimmed"
-        and event["payload"].get("stage") == "tool_loop"
+        if event["type"] == "context.trimmed" and event["payload"].get("stage") == "tool_loop"
     ]
     assert trimmed, "工具循环超预算时必须记裁剪事件"
     payload = trimmed[-1]["payload"]
@@ -296,9 +291,7 @@ def test_tool_loop_trims_and_records_the_event(
     _assert_legal(sent)
 
 
-def test_trimmed_request_is_not_over_budget(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_trimmed_request_is_not_over_budget(client, conversation, allow_echo, monkeypatch):
     # 同 test_tool_loop_trims_and_records_the_event：默认提示词太大，
     # 换成短文本后 1500 的预算才对应「一组工具结果装得下」。
     client.patch(
@@ -326,9 +319,7 @@ def test_trimmed_request_is_not_over_budget(
     assert contexts[-1]["used_chars"] <= 1500
 
 
-def test_runtime_reports_still_over_budget_when_it_cannot_fit(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_runtime_reports_still_over_budget_when_it_cannot_fit(client, conversation, allow_echo, monkeypatch):
     """预算小到连最新一组工具结果都装不下：如实报，不假装压进去了。"""
 
     monkeypatch.setattr(settings, "context_max_chars", 100)
@@ -346,8 +337,7 @@ def test_runtime_reports_still_over_budget_when_it_cannot_fit(
     trimmed = [
         event
         for event in _events(client, body["run_id"])
-        if event["type"] == "context.trimmed"
-        and event["payload"].get("stage") == "tool_loop"
+        if event["type"] == "context.trimmed" and event["payload"].get("stage") == "tool_loop"
     ]
     assert trimmed
     assert trimmed[-1]["payload"]["still_over_budget"] is True
@@ -372,8 +362,7 @@ def test_trim_can_be_turned_off(client, conversation, allow_echo, monkeypatch):
     trimmed = [
         event
         for event in _events(client, body["run_id"])
-        if event["type"] == "context.trimmed"
-        and event["payload"].get("stage") == "tool_loop"
+        if event["type"] == "context.trimmed" and event["payload"].get("stage") == "tool_loop"
     ]
     assert not trimmed, "开关关掉就不该裁"
     # 一条都没裁：旧的那组还在消息里

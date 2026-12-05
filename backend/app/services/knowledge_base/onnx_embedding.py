@@ -234,9 +234,7 @@ class OnnxEmbedding:
         self._max_length = max(1, int(max_length))
         # session / tokenizer 可以直接注入：测试用假实现，不碰真模型文件。
         self._session = session if session is not None else _load_session(model_path)
-        self._tokenizer = (
-            tokenizer if tokenizer is not None else _load_tokenizer(tokenizer_path)
-        )
+        self._tokenizer = tokenizer if tokenizer is not None else _load_tokenizer(tokenizer_path)
         self._dimension, self._pooled = _session_shape(self._session)
         self.dimension: int = self._dimension
         self.name: str = _provider_name(_model_id(model_path), self._dimension)

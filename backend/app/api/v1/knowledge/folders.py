@@ -46,7 +46,8 @@ def list_folders(
     prefix = f"{folder}/" if folder else ""
     column = KnowledgeDocument.folder_path
     document_paths = select(column).where(
-        KnowledgeDocument.knowledge_base_id == base.id, column != "",
+        KnowledgeDocument.knowledge_base_id == base.id,
+        column != "",
         column.startswith(prefix, autoescape=True),
     )
     explicit_paths = select(KnowledgeFolder.path).where(
@@ -54,10 +55,13 @@ def list_folders(
         KnowledgeFolder.path.startswith(prefix, autoescape=True),
     )
     paths = db.scalars(union(document_paths, explicit_paths))
-    children = sorted({
-        path[len(prefix):].partition("/")[0]
-        for path in paths if len(path) > len(prefix) and path.startswith(prefix)
-    })
+    children = sorted(
+        {
+            path[len(prefix) :].partition("/")[0]
+            for path in paths
+            if len(path) > len(prefix) and path.startswith(prefix)
+        }
+    )
     return [KnowledgeFolderRead(name=name, path=prefix + name) for name in children]
 
 
@@ -83,12 +87,17 @@ def list_folder_sync_entries(
     )
     total = db.scalar(select(func.count()).select_from(KnowledgeDocument).where(*conditions)) or 0
     items = db.scalars(
-        select(KnowledgeDocument).where(*conditions)
-        .order_by(KnowledgeDocument.sync_relative_path, KnowledgeDocument.id).offset(offset).limit(limit)
+        select(KnowledgeDocument)
+        .where(*conditions)
+        .order_by(KnowledgeDocument.sync_relative_path, KnowledgeDocument.id)
+        .offset(offset)
+        .limit(limit)
     ).all()
     return Page[KnowledgeFolderSyncEntry](
         items=[KnowledgeFolderSyncEntry.model_validate(item) for item in items],
-        total=total, limit=limit, offset=offset,
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -108,20 +117,25 @@ def remove_folder_sync_document(
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     lock_knowledge_base(db, base_id)
-    document = db.scalar(select(KnowledgeDocument).where(
-        KnowledgeDocument.id == document_id,
-        KnowledgeDocument.knowledge_base_id == base_id,
-        KnowledgeDocument.sync_source_key == source_key,
-    ))
+    document = db.scalar(
+        select(KnowledgeDocument).where(
+            KnowledgeDocument.id == document_id,
+            KnowledgeDocument.knowledge_base_id == base_id,
+            KnowledgeDocument.sync_source_key == source_key,
+        )
+    )
     if document is None:
         raise AppError(ErrorCode.NOT_FOUND, "Folder sync document not found", status_code=404)
     if document.sync_digest != digest or JOB_PENDING in (document.index_status, document.update_status):
         raise AppError(ErrorCode.CONFLICT, "同步文档已变化或正在索引，请重新预览", status_code=409)
     delete_document(db, document)
     AuditService(db).record(
-        action="knowledge.folder_sync.remove", actor=principal_actor(principal),
-        resource=f"knowledge_document:{document_id}", decision="allow",
-        reason="移除本地目录已不存在的同步文档", detail={"knowledge_base_id": base_id},
+        action="knowledge.folder_sync.remove",
+        actor=principal_actor(principal),
+        resource=f"knowledge_document:{document_id}",
+        decision="allow",
+        reason="移除本地目录已不存在的同步文档",
+        detail={"knowledge_base_id": base_id},
     )
     db.commit()
     return None
@@ -147,9 +161,12 @@ def create_folder(
     lock_knowledge_base(db, base.id)
     if ensure_knowledge_folder(db, base.id, path):
         AuditService(db).record(
-            action="knowledge.folder.create", actor=principal_actor(principal),
-            resource=f"knowledge_base:{base.id}", decision="allow",
-            reason="创建知识库文件夹", detail={"folder_path": path},
+            action="knowledge.folder.create",
+            actor=principal_actor(principal),
+            resource=f"knowledge_base:{base.id}",
+            decision="allow",
+            reason="创建知识库文件夹",
+            detail={"folder_path": path},
         )
     db.commit()
     return KnowledgeFolderRead(name=path.rsplit("/", 1)[-1], path=path)
@@ -180,9 +197,12 @@ def move_document(
         ensure_knowledge_folder(db, base.id, path)
         document.folder_path = path
         AuditService(db).record(
-            action="knowledge.document.move", actor=principal_actor(principal),
-            resource=f"knowledge_document:{document.id}", decision="allow",
-            reason="移动知识库文档", detail={"from_folder": previous, "to_folder": path},
+            action="knowledge.document.move",
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}",
+            decision="allow",
+            reason="移动知识库文档",
+            detail={"from_folder": previous, "to_folder": path},
         )
     db.commit()
     return document

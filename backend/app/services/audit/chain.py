@@ -79,12 +79,7 @@ def link_entry(db: Session, entry: AuditLog) -> None:
     必须在 `db.add()` **之前**调用：一旦加入 session，查询会触发 autoflush，
     而那时 seq 还是 NULL 会直接违反非空约束。
     """
-    last = db.scalar(
-        select(AuditLog)
-        .where(AuditLog.seq.is_not(None))
-        .order_by(AuditLog.seq.desc())
-        .limit(1)
-    )
+    last = db.scalar(select(AuditLog).where(AuditLog.seq.is_not(None)).order_by(AuditLog.seq.desc()).limit(1))
     entry.seq = (last.seq if last is not None and last.seq is not None else 0) + 1
     entry.prev_hash = last.entry_hash if last is not None else None
     entry.entry_hash = compute_entry_hash(entry.prev_hash, entry)
@@ -102,9 +97,7 @@ class VerifyReport:
 def verify_chain(db: Session) -> VerifyReport:
     """校验当前租户的哈希链。历史未链接行单独计数，不影响结论。"""
     both = db.scalars(select(AuditLog).order_by(AuditLog.created_at, AuditLog.id)).all()
-    chained = sorted(
-        (row for row in both if row.seq is not None), key=lambda row: row.seq or 0
-    )
+    chained = sorted((row for row in both if row.seq is not None), key=lambda row: row.seq or 0)
     legacy = len(both) - len(chained)
 
     prev_hash: str | None = None

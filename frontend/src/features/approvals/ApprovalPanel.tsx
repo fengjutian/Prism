@@ -1,9 +1,146 @@
 import {useEffect, useState} from "react";
-import {Button, Card, Empty, List, Space, Tabs, Tag, Typography} from "../../shared/ui/kit";
+import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Approval} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+
+const ASK_USER_TOOL = "ask_user_question";
+
+interface AskOption {
+  label: string;
+  description?: string;
+}
+
+interface AskQuestion {
+  question: string;
+  header?: string;
+  options: AskOption[];
+  multi_select: boolean;
+}
+
+/** 从审批参数里读出问题；形状不对返回 null，退回普通审批界面。 */
+function readQuestions(arguments_: Record<string, unknown>): AskQuestion[] | null {
+  const raw = arguments_.questions;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const questions: AskQuestion[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") return null;
+    const record = entry as Record<string, unknown>;
+    if (typeof record.question !== "string") return null;
+    const options: AskOption[] = [];
+    if (Array.isArray(record.options)) {
+      for (const option of record.options) {
+        if (!option || typeof option !== "object") continue;
+        const item = option as Record<string, unknown>;
+        if (typeof item.label !== "string") continue;
+        options.push({
+          label: item.label,
+          description: typeof item.description === "string" ? item.description : undefined,
+        });
+      }
+    }
+    questions.push({
+      question: record.question,
+      header: typeof record.header === "string" ? record.header : undefined,
+      options,
+      multi_select: record.multi_select === true,
+    });
+  }
+  return questions;
+}
+
+/**
+ * `ask_user_question` 的回答表单。
+ *
+ * 和普通审批共用「待处理」列表，但提交走 `/answer`：答案作为那次工具调用的
+ * 结果回灌给模型，而不是执行工具本体。
+ */
+function AskUserForm({
+  item,
+  busy,
+  onError,
+  onAnswered,
+}: {
+  item: Approval;
+  busy: boolean;
+  onError: (err: unknown) => void;
+  onAnswered: () => void;
+}) {
+  const {t} = usePreferences();
+  const questions = readQuestions(item.arguments ?? {});
+  const [values, setValues] = useState<Record<number, string>>({});
+  const [sending, setSending] = useState(false);
+  if (!questions) return null;
+
+  function pick(index: number, option: AskOption, multiSelect: boolean) {
+    setValues((current) => {
+      if (!multiSelect) return {...current, [index]: option.label};
+      const selected = (current[index] ?? "")
+        .split(", ")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const next = selected.includes(option.label)
+        ? selected.filter((value) => value !== option.label)
+        : [...selected, option.label];
+      return {...current, [index]: next.join(", ")};
+    });
+  }
+
+  const submit = async () => {
+    setSending(true);
+    try {
+      await api.answerApproval(
+        item.id,
+        questions.map((question, index) => ({
+          question: question.question,
+          answer: values[index] ?? "",
+        })),
+      );
+      onAnswered();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="approval-ask">
+      {questions.map((question, index) => (
+        <div className="approval-ask-item" key={`${index}-${question.question}`}>
+          <Typography.Text strong>
+            {question.header ? `${question.header} · ` : ""}
+            {question.question}
+          </Typography.Text>
+          {question.options.length > 0 && (
+            <Space wrap>
+              {question.options.map((option) => (
+                <Button
+                  key={option.label}
+                  size="small"
+                  type={(values[index] ?? "").split(", ").includes(option.label) ? "primary" : "default"}
+                  title={option.description}
+                  onClick={() => pick(index, option, question.multi_select)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </Space>
+          )}
+          <Input
+            value={values[index] ?? ""}
+            placeholder={question.options.length > 0 ? t("也可以补充说明") : t("输入回答")}
+            onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
+          />
+        </div>
+      ))}
+      <Button type="primary" disabled={busy || sending} onClick={() => void submit()}>
+        {t("提交回答")}
+      </Button>
+    </div>
+  );
+}
 
 const approvalTabs = [
   {key: "pending", label: "待审批"},
@@ -129,8 +266,20 @@ export function ApprovalPanel({
                           </Tag>
                         )}
                       </Space>
-                      <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>
-                      {activeTab === "pending" ? (
+                      {activeTab === "pending" && item.tool_name === ASK_USER_TOOL ? (
+                        <AskUserForm
+                          item={item}
+                          busy={busy || loading}
+                          onError={onError}
+                          onAnswered={() => {
+                            reload();
+                            onChanged?.();
+                          }}
+                        />
+                      ) : (
+                        <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>
+                      )}
+                      {activeTab === "pending" && item.tool_name !== ASK_USER_TOOL ? (
                         <Space wrap>
                           <Button
                             type="primary"
@@ -145,7 +294,8 @@ export function ApprovalPanel({
                             {t("拒绝")}
                           </Button>
                         </Space>
-                      ) : (
+                      ) : null}
+                      {activeTab !== "pending" ? (
                         <Space wrap>
                           {item.decided_at && (
                             <Typography.Text type="secondary">
@@ -155,7 +305,7 @@ export function ApprovalPanel({
                           {item.decided_by && <Typography.Text>{item.decided_by}</Typography.Text>}
                           {item.reason && <Typography.Text>{item.reason}</Typography.Text>}
                         </Space>
-                      )}
+                      ) : null}
                     </Card>
                   )}
                 />

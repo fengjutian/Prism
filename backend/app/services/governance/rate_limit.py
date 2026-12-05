@@ -162,9 +162,7 @@ def reset_rate_limiter() -> None:
 
 async def enforce_rate_limit(key_id: str) -> None:
     backend = _build_backend()
-    retry_after = await backend.hit(
-        key_id, limit=settings.rate_limit_per_minute, window_seconds=WINDOW_SECONDS
-    )
+    retry_after = await backend.hit(key_id, limit=settings.rate_limit_per_minute, window_seconds=WINDOW_SECONDS)
     if retry_after is None:
         return
 
@@ -178,9 +176,7 @@ async def enforce_rate_limit(key_id: str) -> None:
     )
 
 
-async def hit_limit(
-    key: str, *, limit: int, window_seconds: int = WINDOW_SECONDS
-) -> float | None:
+async def hit_limit(key: str, *, limit: int, window_seconds: int = WINDOW_SECONDS) -> float | None:
     """按自定义键与上限记一次请求；超限返回建议等待秒数。
 
     渠道回调没有 API Key，不能复用 `enforce_rate_limit` 的按密钥限流，

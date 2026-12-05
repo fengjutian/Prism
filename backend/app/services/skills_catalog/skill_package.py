@@ -64,6 +64,7 @@ def _safe_relative_path(raw: str) -> str | None:
         logger.warning("非法路径已拒绝", extra={"fields": {"path": raw[:200]}})
         return None
 
+
 # 包定义文件名。放在包根目录或它的一层子目录里。
 SKILL_FILE_NAME = "SKILL.md"
 
@@ -218,9 +219,7 @@ def _extract_zip(data: bytes, destination: Path) -> None:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "技能包不是合法的 zip 文件", status_code=422
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, "技能包不是合法的 zip 文件", status_code=422) from exc
 
     with archive:
         members = [member for member in archive.infolist() if not member.is_dir()]
@@ -274,9 +273,7 @@ def _extract_zip(data: bytes, destination: Path) -> None:
                 with archive.open(member) as source, target.open("wb") as sink:
                     shutil.copyfileobj(source, sink)
             except RuntimeError as exc:  # 加密包
-                raise AppError(
-                    ErrorCode.VALIDATION_ERROR, "技能包是加密的，无法安装", status_code=422
-                ) from exc
+                raise AppError(ErrorCode.VALIDATION_ERROR, "技能包是加密的，无法安装", status_code=422) from exc
 
 
 def _locate_package_dir(root: Path) -> Path:
@@ -299,9 +296,7 @@ def _parse_skill_md(package_dir: Path):
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"{SKILL_FILE_NAME} 读不出来", status_code=422
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"{SKILL_FILE_NAME} 读不出来", status_code=422) from exc
     return parse_skill_markdown(text)
 
 
@@ -408,9 +403,7 @@ def list_hub_entries(query: str = "") -> list[HubEntry]:
 
 
 def _matches(entry: HubEntry, keyword: str) -> bool:
-    haystack = " ".join(
-        [entry.id, entry.name, entry.description, " ".join(entry.resource_files)]
-    ).lower()
+    haystack = " ".join([entry.id, entry.name, entry.description, " ".join(entry.resource_files)]).lower()
     return keyword in haystack
 
 
@@ -452,9 +445,7 @@ def publish_package(data: bytes, filename: str = "") -> HubEntry:
         root.mkdir(parents=True, exist_ok=True)
         target = root / entry_id
         if target.exists():
-            raise AppError(
-                ErrorCode.CONFLICT, f"市场里已经有技能包 {entry_id}", status_code=409
-            )
+            raise AppError(ErrorCode.CONFLICT, f"市场里已经有技能包 {entry_id}", status_code=409)
         shutil.copytree(package_dir, target)
 
     logger.info("已发布技能包", extra={"fields": {"entry": entry_id, "filename": filename}})
@@ -494,9 +485,7 @@ def install_package(db: Session, entry: HubEntry) -> Skill:
 
     existing = db.scalar(select(Skill).where(Skill.name == create.name))
     if existing is not None:
-        raise AppError(
-            ErrorCode.CONFLICT, f"技能 {create.name} 已存在", status_code=409
-        )
+        raise AppError(ErrorCode.CONFLICT, f"技能 {create.name} 已存在", status_code=409)
 
     relative_dir = ""
     if resources:
@@ -547,9 +536,7 @@ def install_from_directory(db: Session, package_dir: Path, *, source_label: str)
 
     existing = db.scalar(select(Skill).where(Skill.name == create.name))
     if existing is not None:
-        raise AppError(
-            ErrorCode.CONFLICT, f"技能 {create.name} 已存在", status_code=409
-        )
+        raise AppError(ErrorCode.CONFLICT, f"技能 {create.name} 已存在", status_code=409)
 
     relative_dir = ""
     if resources:
@@ -605,9 +592,7 @@ def remove_package_files(relative_dir: str) -> None:
     try:
         get_storage_backend().delete_prefix(relative)
     except StorageKeyError:
-        logger.warning(
-            "资源目录越界，已跳过删除", extra={"fields": {"package_dir": relative_dir}}
-        )
+        logger.warning("资源目录越界，已跳过删除", extra={"fields": {"package_dir": relative_dir}})
 
 
 def installed_resource_files(skill: Skill) -> list[str]:

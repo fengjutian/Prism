@@ -30,28 +30,20 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 def test_next_run_every_five_minutes():
-    assert next_run(parse_schedule("*/5 * * * *"), at("2026-01-01 10:02")) == at(
-        "2026-01-01 10:05"
-    )
+    assert next_run(parse_schedule("*/5 * * * *"), at("2026-01-01 10:02")) == at("2026-01-01 10:05")
 
 
 def test_next_run_daily_rolls_to_tomorrow():
-    assert next_run(parse_schedule("0 9 * * *"), at("2026-01-01 10:00")) == at(
-        "2026-01-02 09:00"
-    )
+    assert next_run(parse_schedule("0 9 * * *"), at("2026-01-01 10:00")) == at("2026-01-02 09:00")
 
 
 def test_next_run_monthly_rolls_to_next_month():
-    assert next_run(parse_schedule("0 0 1 * *"), at("2026-01-15 12:00")) == at(
-        "2026-02-01 00:00"
-    )
+    assert next_run(parse_schedule("0 0 1 * *"), at("2026-01-15 12:00")) == at("2026-02-01 00:00")
 
 
 def test_next_run_weekday_semantics():
     # 2026-01-01 是周四；cron 里 1 = 周一
-    assert next_run(parse_schedule("30 8 * * 1"), at("2026-01-01 09:00")) == at(
-        "2026-01-05 08:30"
-    )
+    assert next_run(parse_schedule("30 8 * * 1"), at("2026-01-01 09:00")) == at("2026-01-05 08:30")
 
 
 def test_next_run_day_of_month_or_weekday():
@@ -61,9 +53,7 @@ def test_next_run_day_of_month_or_weekday():
 
 
 def test_alias_daily():
-    assert next_run(parse_schedule("@daily"), at("2026-01-01 10:00")) == at(
-        "2026-01-02 00:00"
-    )
+    assert next_run(parse_schedule("@daily"), at("2026-01-01 10:00")) == at("2026-01-02 00:00")
 
 
 @pytest.mark.parametrize(
@@ -200,9 +190,7 @@ def test_run_now_creates_conversation_when_missing(client, agent):
     body = client.post(f"/api/v1/cron/{job['id']}/run-now").json()
     assert body["conversation_id"]
     # 后续执行复用同一个会话
-    assert client.post(f"/api/v1/cron/{job['id']}/run-now").json()["conversation_id"] == body[
-        "conversation_id"
-    ]
+    assert client.post(f"/api/v1/cron/{job['id']}/run-now").json()["conversation_id"] == body["conversation_id"]
 
 
 def _make_due(job_id: str, when: datetime | None = None) -> None:
@@ -262,9 +250,7 @@ def test_due_jobs_are_tenant_scoped(client, agent, conversation, tenant_key):
     other_agent = client.post(
         "/api/v1/agents", json={"name": "b-agent", "model": "gpt-4o-mini"}, headers=H(other)
     ).json()
-    other_conv = client.post(
-        f"/api/v1/agents/{other_agent['id']}/conversations", json={}, headers=H(other)
-    ).json()
+    other_conv = client.post(f"/api/v1/agents/{other_agent['id']}/conversations", json={}, headers=H(other)).json()
 
     job = client.post(
         f"/api/v1/agents/{other_agent['id']}/cron",
@@ -281,9 +267,7 @@ def test_due_jobs_are_tenant_scoped(client, agent, conversation, tenant_key):
     asyncio.run(run_due_jobs(now=now_utc()))
 
     # B 租户自己的会话里出现了消息
-    messages = client.get(
-        f"/api/v1/conversations/{other_conv['id']}/messages", headers=H(other)
-    ).json()
+    messages = client.get(f"/api/v1/conversations/{other_conv['id']}/messages", headers=H(other)).json()
     assert messages["total"] == 2
 
     # 默认租户看不到这个任务，也看不到它的消息

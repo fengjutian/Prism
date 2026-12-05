@@ -27,10 +27,11 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 10 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
-`write_todos`、`send_file_to_user`、`agent_list`、`web_search`、`web_fetch`、`current_time`。
+目前只有 11 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
+`write_todos`、`send_file_to_user`、`agent_list`、`cronjob.list`、`web_search`、
+`web_fetch`、`current_time`。
 
-## 1. 全量清单（47 个内置名字）
+## 1. 全量清单（51 个内置名字）
 
 ### 1.1 基础
 
@@ -142,6 +143,20 @@
 > 聊天里都已有专用视图（清单勾选 / 下载卡片），见
 > `frontend/src/features/chat/messages/toolRenderers.tsx`。
 
+### 1.12 定时任务
+
+| 工具 | 作用 | 只读 | 默认放行 | 实现 |
+|---|---|---|---|---|
+| `cronjob.list` | 列这个 Agent 的定时任务 | ✅ | ✅ | `services/tooling/cron_tools.py` |
+| `cronjob.create` | 建任务：按 cron 周期性跑一段提示词 | ❌ | ❌ | 同上 |
+| `cronjob.update` | 改名称 / 提示词 / cron / 启用状态 | ❌ | ❌ | 同上 |
+| `cronjob.delete` | 删除任务 | ❌ | ❌ | 同上 |
+
+> 作用域硬编码为「当前 Agent 自己的任务」，模型没有 `agent_id` 参数；
+> 别人的任务按「不存在」处理。**不做 `run_now`**：它会在一次工具调用里派生
+> 一整次运行（递归、计费、审批），该由人点。
+> 领域逻辑与 REST 路由共用 `services/scheduling/jobs.py`。
+
 ## 2. 需要手工注册的内置实现
 
 以下三个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
@@ -211,7 +226,7 @@ Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 
 | 结构化提问 | `ask_user_question` | **P2**。要把「阻塞」变成可交互暂停，需改审批语义 |
 | 交付文件 | `send_file_to_user` | ✅ 已补（产物 → 下载链接；原生媒体块待前端） |
 | Agent 管理与派活 | `agent_list` `ask_agent` | `agent_list` ✅；`ask_agent` 由 `spawn_subagent` 覆盖 |
-| 定时任务 | `cronjob_*`（6 个） | **P2**。现在只有 REST API，模型不可见 |
+| 定时任务 | `cronjob_*`（6 个） | ✅ 已补 list/create/update/delete（`run_now` 刻意不做） |
 | 媒体生成 | `generate_image` / `generate_video` / `generate_3d` | 需求驱动 |
 | 移动端 adb | `mobile_*`（6 个） | 不抄（与桌面 / Web 定位不符） |
 | 环境文件 | `read_env_file` / `write_env_file` | 不抄（绕过 Secret 治理） |

@@ -59,6 +59,7 @@ class NeedsOcrError(AppError):
         self.pages = pages
         self.page_texts = page_texts or {}
 
+
 # .json 也算纯文本：LLM 的结构化输出最常见的落盘格式，
 # 不收它的话这类产物永远搜不到内容。
 _TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".log", ".rst", ".json"}
@@ -71,9 +72,7 @@ _OFFICE_SUFFIXES = {".docx", ".xlsx"}
 
 # 支持的类型只有一个来源——上传接口的快筛和解析层的判断必须一致，
 # 否则会出现「接口放行、解析层拒绝」这种自相矛盾的行为。
-SUPPORTED_SUFFIXES = (
-    _TEXT_SUFFIXES | _HTML_SUFFIXES | _PDF_SUFFIXES | _IMAGE_SUFFIXES | _OFFICE_SUFFIXES
-)
+SUPPORTED_SUFFIXES = _TEXT_SUFFIXES | _HTML_SUFFIXES | _PDF_SUFFIXES | _IMAGE_SUFFIXES | _OFFICE_SUFFIXES
 
 _TAG = re.compile(r"<[^>]+>")
 _SCRIPT = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
@@ -139,9 +138,7 @@ def extract_pdf_pages(data: bytes) -> dict[int, str]:
     if len(page_texts) == 0:
         message = "PDF 没有可提取的文本（可能是扫描件，需要 OCR）"
     else:
-        message = (
-            f"PDF 有 {len(missing)} 页没有文本层（可能是扫描件，需要 OCR）"
-        )
+        message = f"PDF 有 {len(missing)} 页没有文本层（可能是扫描件，需要 OCR）"
     raise NeedsOcrError(message, pages=missing, page_texts=page_texts)
 
 
@@ -162,8 +159,7 @@ def unsupported_type_error(filename: str) -> AppError:
     suffix = suffix_of(filename)
     return AppError(
         ErrorCode.VALIDATION_ERROR,
-        f"不支持的文件类型：{suffix or '无扩展名'}"
-        f"（支持 {', '.join(sorted(SUPPORTED_SUFFIXES))}）",
+        f"不支持的文件类型：{suffix or '无扩展名'}（支持 {', '.join(sorted(SUPPORTED_SUFFIXES))}）",
         status_code=415,
     )
 
@@ -195,13 +191,9 @@ def extract_text(filename: str, data: bytes) -> str:
         try:
             text = extract_office(suffix, data)
         except OfficeSizeLimitExceeded as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "Office 文件解压后超过体积上限", status_code=413
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "Office 文件解压后超过体积上限", status_code=413) from exc
         except ImportError as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "服务端缺少 Office 解析依赖", status_code=501
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "服务端缺少 Office 解析依赖", status_code=501) from exc
         except Exception as exc:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,

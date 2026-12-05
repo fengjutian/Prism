@@ -77,9 +77,7 @@ def _text(value: str, *, error: bool = False) -> dict[str, Any]:
     return payload
 
 
-def _call_tool(
-    name: str, arguments: dict[str, Any], *, principal: Principal, db: Session
-) -> dict[str, Any]:
+def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db: Session) -> dict[str, Any]:
     store = LibraryStore(db, principal.tenant_id)
 
     if name == "memory_search":
@@ -97,9 +95,7 @@ def _call_tool(
         if detail is None:
             return _text("没有这条记忆", error=True)
         evidence = "\n".join(f"> {event['content']}" for event in detail["evidence"])
-        return _text(
-            f"{detail['content']}\n\n来源原话：{detail['quote'] or '—'}\n{evidence}".strip()
-        )
+        return _text(f"{detail['content']}\n\n来源原话：{detail['quote'] or '—'}\n{evidence}".strip())
 
     if name == "memory_save":
         if "write:agents" not in principal.permissions:

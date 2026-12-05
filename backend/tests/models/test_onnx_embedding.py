@@ -143,10 +143,7 @@ class _FakeSession:
         for batch_index in range(batch):
             if self.pooled:
                 hidden.append(
-                    [
-                        float((batch_index + 1) * 7 + (axis + 1) * 3 + axis * axis)
-                        for axis in range(self.dimension)
-                    ]
+                    [float((batch_index + 1) * 7 + (axis + 1) * 3 + axis * axis) for axis in range(self.dimension)]
                 )
                 continue
             row = []
@@ -378,9 +375,7 @@ def test_missing_tokenizer_file_is_reported(tmp_path):
     assert "不存在" in excinfo.value.message
 
 
-@pytest.mark.skipif(
-    _installed("tokenizers"), reason="装了 tokenizers 就走真实加载分支了"
-)
+@pytest.mark.skipif(_installed("tokenizers"), reason="装了 tokenizers 就走真实加载分支了")
 def test_missing_tokenizer_dependency_is_reported(tmp_path):
     fake = tmp_path / "tokenizer.json"
     fake.write_text("{}", encoding="utf-8")
@@ -390,9 +385,7 @@ def test_missing_tokenizer_dependency_is_reported(tmp_path):
     assert "tokenizers" in excinfo.value.message
 
 
-@pytest.mark.skipif(
-    _installed("onnxruntime"), reason="装了 onnxruntime 就走真实加载分支了"
-)
+@pytest.mark.skipif(_installed("onnxruntime"), reason="装了 onnxruntime 就走真实加载分支了")
 def test_missing_onnxruntime_dependency_is_reported(tmp_path):
     fake = tmp_path / "model.onnx"
     fake.write_bytes(b"not-a-real-model")

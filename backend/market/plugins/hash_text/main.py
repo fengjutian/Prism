@@ -20,10 +20,12 @@ def main() -> int:
         return 0
 
     digest = hashlib.new(algorithm, text.encode("utf-8")).hexdigest()
-    print(json.dumps(
-        {"ok": True, "result": {"algorithm": algorithm, "digest": digest, "chars": len(text)}},
-        ensure_ascii=False,
-    ))
+    print(
+        json.dumps(
+            {"ok": True, "result": {"algorithm": algorithm, "digest": digest, "chars": len(text)}},
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

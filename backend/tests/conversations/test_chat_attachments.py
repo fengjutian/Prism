@@ -13,6 +13,7 @@ from app.services.model_providers.model_gateway import OpenAICompatibleProvider
 
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="
 
+
 def _attachment(name, content):
     return {"filename": name, "data_base64": base64.b64encode(content).decode("ascii")}
 
@@ -25,10 +26,18 @@ def test_chat_artifacts_are_validated_against_conversation(client, conversation,
         for label, source in [("selected", conversation_id), ("other", "another-conversation")]:
             run_id = f"run_{label}"
             db.add(Run(id=run_id, tenant_id=tenant_id, conversation_id=source))
-            db.add(ToolArtifact(
-                id=label, tenant_id=tenant_id, invocation_id=label, run_id=run_id,
-                tool_name="office.exec", path="report.txt", size_bytes=0, sha256="0" * 64,
-            ))
+            db.add(
+                ToolArtifact(
+                    id=label,
+                    tenant_id=tenant_id,
+                    invocation_id=label,
+                    run_id=run_id,
+                    tool_name="office.exec",
+                    path="report.txt",
+                    size_bytes=0,
+                    sha256="0" * 64,
+                )
+            )
         db.commit()
     path = f"/api/v1/conversations/{conversation_id}/messages"
     rejected = client.post(path + suffix, json={"content": "", "artifact_ids": ["other"]})
@@ -54,11 +63,14 @@ def test_attachment_only_is_processed_and_persisted(client, conversation, suffix
     assert "Budget" in items[1]["content"]
 
 
-@pytest.mark.parametrize(("attachment", "status"), [
-    ({"filename": "notes.txt", "data_base64": "!!"}, 422),
-    (_attachment("image.png", b"image"), 415),
-    (_attachment("long.txt", b"x" * 12001), 422),
-])
+@pytest.mark.parametrize(
+    ("attachment", "status"),
+    [
+        ({"filename": "notes.txt", "data_base64": "!!"}, 422),
+        (_attachment("image.png", b"image"), 415),
+        (_attachment("long.txt", b"x" * 12001), 422),
+    ],
+)
 def test_attachment_errors_precede_stream_and_persistence(client, conversation, attachment, status):
     path = f"/api/v1/conversations/{conversation['id']}/messages"
     response = client.post(f"{path}/stream", json={"content": "hi", "attachments": [attachment]})
@@ -81,15 +93,23 @@ def test_image_reaches_vision_provider_without_persisting_bytes(client, conversa
     provider = OpenAICompatibleProvider(transport=httpx.MockTransport(upstream))
     monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: provider)
     path = f"/api/v1/conversations/{conversation['id']}/messages"
-    response = client.post(path + suffix, json={
-        "content": "Describe this",
-        "attachments": [{"filename": "pixel.png", "data_base64": PNG}],
-    })
+    response = client.post(
+        path + suffix,
+        json={
+            "content": "Describe this",
+            "attachments": [{"filename": "pixel.png", "data_base64": PNG}],
+        },
+    )
     assert response.is_success, response.text
-    assert captured == [{"role": "user", "content": [
-        {"type": "text", "text": "[Image: pixel.png]\n\nDescribe this"},
-        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{PNG}"}},
-    ]}]
+    assert captured == [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "[Image: pixel.png]\n\nDescribe this"},
+                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{PNG}"}},
+            ],
+        }
+    ]
     items = client.get(path).json()["items"]
     assert items[0]["content"] == "[Image: pixel.png]\n\nDescribe this"
     assert items[1]["content"] == "A pixel."
@@ -97,8 +117,12 @@ def test_image_reaches_vision_provider_without_persisting_bytes(client, conversa
 
 def test_image_on_text_only_model_is_rejected_before_sse(client, conversation):
     path = f"/api/v1/conversations/{conversation['id']}/messages"
-    response = client.post(path + "/stream", json={
-        "content": "", "attachments": [{"filename": "pixel.png", "data_base64": PNG}],
-    })
+    response = client.post(
+        path + "/stream",
+        json={
+            "content": "",
+            "attachments": [{"filename": "pixel.png", "data_base64": PNG}],
+        },
+    )
     assert response.status_code == 422
     assert client.get(path).json()["total"] == 0

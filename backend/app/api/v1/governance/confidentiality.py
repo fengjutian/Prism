@@ -70,9 +70,7 @@ def _read_settings(db: Session) -> ConfidentialitySettingsRead:
     rules = data_egress.rules_for(current_tenant())
     return ConfidentialitySettingsRead(
         enabled=bool(resolved["sensitivity_enabled"].value),
-        default_sensitivity=sensitivity.normalize_or(
-            resolved["default_sensitivity"].value, sensitivity.LOWEST
-        ),
+        default_sensitivity=sensitivity.normalize_or(resolved["default_sensitivity"].value, sensitivity.LOWEST),
         l4_download_enabled=bool(resolved["sensitivity_l4_download"].value),
         sources={key: item.source for key, item in resolved.items()},
         levels=[
@@ -80,10 +78,7 @@ def _read_settings(db: Session) -> ConfidentialitySettingsRead:
             for rank, level in enumerate(sensitivity.LEVELS)
         ],
         # 只暴露结构化结果，不暴露原始 JSON：矩阵里可能还有别的租户的条目。
-        egress=[
-            EgressDestinationRead(target=rule.target, max_sensitivity=rule.max_sensitivity)
-            for rule in rules
-        ],
+        egress=[EgressDestinationRead(target=rule.target, max_sensitivity=rule.max_sensitivity) for rule in rules],
     )
 
 
@@ -192,8 +187,7 @@ def read_flow_report(
 
     # 用**当前**白名单做映射：历史上批准过、后来被撤掉的目的地会落进「已移除」。
     targets = {
-        sha256(rule.target.encode()).hexdigest(): rule.target
-        for rule in data_egress.rules_for(current_tenant())
+        sha256(rule.target.encode()).hexdigest(): rule.target for rule in data_egress.rules_for(current_tenant())
     }
 
     return FlowReportRead(

@@ -300,8 +300,7 @@ def test_end_to_end_non_allowlisted_target_is_forbidden():
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (
-                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
-                f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n"
             ).encode()
             return await _proxy_request(proxy_port, request)
         finally:
@@ -319,15 +318,12 @@ def test_end_to_end_port_not_in_allowed_ports_is_forbidden():
     async def scenario() -> bytes:
         upstream, upstream_port = await _fake_http_upstream()
         # CIDR 放行 127.0.0.0/8，但端口不在允许列表里
-        proxy = EgressProxy(
-            _proxy_config("127.0.0.0/8", upstream_port, allowed_ports={443})
-        )
+        proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port, allowed_ports={443}))
         server = await proxy.start()
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (
-                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
-                f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n"
             ).encode()
             return await _proxy_request(proxy_port, request)
         finally:
@@ -416,8 +412,7 @@ def test_end_to_end_loopback_is_rejected_without_explicit_cidr_rule():
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (
-                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
-                f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n"
             ).encode()
             return await _proxy_request(proxy_port, request)
         finally:

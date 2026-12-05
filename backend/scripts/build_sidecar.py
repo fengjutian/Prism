@@ -26,9 +26,7 @@ NAME = "agent-platform-backend"
 
 
 def target_triple() -> str:
-    output = subprocess.run(
-        ["rustc", "-vV"], capture_output=True, text=True, check=True
-    ).stdout
+    output = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True).stdout
     for line in output.splitlines():
         if line.startswith("host: "):
             return line.removeprefix("host: ").strip()

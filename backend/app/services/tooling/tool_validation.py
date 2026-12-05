@@ -51,8 +51,7 @@ def assert_mcp_config(execution_type: str, config: dict[str, Any] | None) -> Non
     if resolve_mcp_server(server_name) is None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
-            f"MCP 服务器 {server_name} 未声明"
-            "（既不在 MCP_SERVERS 里，也不在已安装的 MCP 服务器目录里）",
+            f"MCP 服务器 {server_name} 未声明（既不在 MCP_SERVERS 里，也不在已安装的 MCP 服务器目录里）",
             status_code=422,
         )
 
@@ -215,9 +214,7 @@ def _assert_executor_inputs(config: dict[str, Any], schema: dict[str, Any]) -> N
 
         # 承载产物的参数必须在 schema 里声明为 string，否则模型传不了 id
         property_schema = properties.get(argument)
-        if not isinstance(property_schema, dict) or not _is_string_type(
-            property_schema.get("type")
-        ):
+        if not isinstance(property_schema, dict) or not _is_string_type(property_schema.get("type")):
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
                 f"executor 工具的 input_schema 必须把 {argument} 声明为 string",

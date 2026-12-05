@@ -29,9 +29,7 @@ def _conversation(client, agent_id: str) -> dict:
 
 
 def _send(client, conversation_id: str, content: str):
-    return client.post(
-        f"/api/v1/conversations/{conversation_id}/messages", json={"content": content}
-    )
+    return client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": content})
 
 
 def test_default_is_off(client):
@@ -98,12 +96,19 @@ def test_lookup_requires_similarity_threshold(client, monkeypatch):
     with SessionLocal() as db:
         record = db.get(Agent, agent["id"])
         semantic_cache.store(
-            db, agent_id=record.id, model=record.model, config_hash="cfg",
-            prompt="预算超支了怎么办", response="先冻结非必要开支。",
+            db,
+            agent_id=record.id,
+            model=record.model,
+            config_hash="cfg",
+            prompt="预算超支了怎么办",
+            response="先冻结非必要开支。",
         )
         db.commit()
         hit = semantic_cache.lookup(
-            db, agent_id=record.id, model=record.model, config_hash="cfg",
+            db,
+            agent_id=record.id,
+            model=record.model,
+            config_hash="cfg",
             prompt="今天天气怎么样",
         )
         assert hit is None
@@ -115,10 +120,15 @@ def test_wrong_config_hash_never_hits(client, monkeypatch):
     with SessionLocal() as db:
         record = db.get(Agent, agent["id"])
         semantic_cache.store(
-            db, agent_id=record.id, model=record.model, config_hash="cfg-a",
-            prompt="你好", response="你好呀。",
+            db,
+            agent_id=record.id,
+            model=record.model,
+            config_hash="cfg-a",
+            prompt="你好",
+            response="你好呀。",
         )
         db.commit()
-        assert semantic_cache.lookup(
-            db, agent_id=record.id, model=record.model, config_hash="cfg-b", prompt="你好"
-        ) is None
+        assert (
+            semantic_cache.lookup(db, agent_id=record.id, model=record.model, config_hash="cfg-b", prompt="你好")
+            is None
+        )

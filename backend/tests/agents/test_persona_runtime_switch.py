@@ -62,9 +62,7 @@ def _system_text(provider: ScriptedProvider, index: int = 0) -> str:
 
 def test_persona_is_injected_into_the_system_prompt(client, agent, conversation, monkeypatch):
     """设了人设的 Agent，运行时 system prompt 含人设内容。"""
-    response = client.patch(
-        f"/api/v1/agents/{agent['id']}", json={"persona_code": "INTJ"}
-    )
+    response = client.patch(f"/api/v1/agents/{agent['id']}", json={"persona_code": "INTJ"})
     assert response.status_code == 200, response.text
     assert response.json()["persona_code"] == "INTJ"
 
@@ -156,17 +154,13 @@ def test_clearing_persona_removes_the_overlay(client, agent, conversation, monke
 
 def test_unknown_persona_code_is_rejected(client, agent):
     """不存在的代号 → 422，不该先进库再报错。"""
-    response = client.patch(
-        f"/api/v1/agents/{agent['id']}", json={"persona_code": "ZZZZ"}
-    )
+    response = client.patch(f"/api/v1/agents/{agent['id']}", json={"persona_code": "ZZZZ"})
     assert response.status_code == 422, response.text
 
 
 def test_persona_code_is_normalized(client, agent):
     """代号大小写不敏感，统一存大写。"""
-    response = client.patch(
-        f"/api/v1/agents/{agent['id']}", json={"persona_code": "intj"}
-    )
+    response = client.patch(f"/api/v1/agents/{agent['id']}", json={"persona_code": "intj"})
     assert response.status_code == 200, response.text
     assert response.json()["persona_code"] == "INTJ"
 
@@ -180,9 +174,7 @@ def test_switching_persona_is_audited(client, agent):
     """切换人设改变 Agent 的行为：必须留审计。"""
     client.patch(f"/api/v1/agents/{agent['id']}", json={"persona_code": "INTJ"})
 
-    logs = client.get(
-        "/api/v1/audit-logs", params={"action": "agent.persona.changed"}
-    ).json()
+    logs = client.get("/api/v1/audit-logs", params={"action": "agent.persona.changed"}).json()
     assert logs["total"] == 1
     detail = logs["items"][0]["detail"]
     assert detail["from"] == ""
@@ -195,7 +187,5 @@ def test_unchanged_persona_does_not_write_an_extra_audit(client, agent):
     client.patch(f"/api/v1/agents/{agent['id']}", json={"persona_code": "INTJ"})
     client.patch(f"/api/v1/agents/{agent['id']}", json={"persona_code": "INTJ"})
 
-    logs = client.get(
-        "/api/v1/audit-logs", params={"action": "agent.persona.changed"}
-    ).json()
+    logs = client.get("/api/v1/audit-logs", params={"action": "agent.persona.changed"}).json()
     assert logs["total"] == 1

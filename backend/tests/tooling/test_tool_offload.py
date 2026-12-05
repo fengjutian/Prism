@@ -53,9 +53,7 @@ def _run_with_big_result(client, agent, monkeypatch):
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     _allow_echo(client, agent)
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
 
     seen: list = []
 
@@ -64,9 +62,7 @@ def _run_with_big_result(client, agent, monkeypatch):
             self.replies = [
                 ModelReply(
                     text="",
-                    tool_calls=(
-                        ToolCall(id="c1", name="echo", arguments={"text": BIG_TEXT}),
-                    ),
+                    tool_calls=(ToolCall(id="c1", name="echo", arguments={"text": BIG_TEXT}),),
                 ),
                 ModelReply(text="好的。"),
             ]
@@ -76,9 +72,7 @@ def _run_with_big_result(client, agent, monkeypatch):
             return self.replies.pop(0)
 
         async def stream(self, *, model, messages, tools=None):
-            yield StreamDone(
-                reply=await self.generate(model=model, messages=messages, tools=tools)
-            )
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: Scripted())
 
@@ -147,9 +141,7 @@ def test_tool_result_message_keeps_small_results_untouched():
         reason="ok",
         result={"text": "短"},
     )
-    message = AgentRuntime._tool_result_message(
-        ToolCall(id="c1", name="echo", arguments={}), outcome
-    )
+    message = AgentRuntime._tool_result_message(ToolCall(id="c1", name="echo", arguments={}), outcome)
     payload = json.loads(message["content"])
     assert payload["result"] == {"text": "短"}
     assert "result_omitted" not in payload
@@ -170,9 +162,7 @@ def test_tool_result_message_replaces_large_results_with_envelope():
         result=result,
     )
     serialized = serialize_result(result)
-    message = AgentRuntime._tool_result_message(
-        ToolCall(id="c1", name="echo", arguments={}), outcome, serialized
-    )
+    message = AgentRuntime._tool_result_message(ToolCall(id="c1", name="echo", arguments={}), outcome, serialized)
     payload = json.loads(message["content"])
     assert payload["result_omitted"] is True
     assert payload["artifact"]["invocation_id"] == "inv-2"
@@ -223,9 +213,7 @@ def test_model_can_read_the_offloaded_result_back(client, agent, monkeypatch):
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     _allow_echo(client, agent)
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
 
     requests: list = []
 
@@ -235,9 +223,7 @@ def test_model_can_read_the_offloaded_result_back(client, agent, monkeypatch):
             if len(requests) == 1:
                 return ModelReply(
                     text="",
-                    tool_calls=(
-                        ToolCall(id="c1", name="echo", arguments={"text": BIG_TEXT}),
-                    ),
+                    tool_calls=(ToolCall(id="c1", name="echo", arguments={"text": BIG_TEXT}),),
                 )
             if len(requests) == 2:
                 # 从信封里取出 invocation_id——模型看到的就是这些
@@ -259,9 +245,7 @@ def test_model_can_read_the_offloaded_result_back(client, agent, monkeypatch):
             return ModelReply(text="读完了。")
 
         async def stream(self, *, model, messages, tools=None):
-            yield StreamDone(
-                reply=await self.generate(model=model, messages=messages, tools=tools)
-            )
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: ReadBack())
 
@@ -286,9 +270,7 @@ def test_artifact_read_is_tenant_scoped(client, agent, monkeypatch, tenant_key):
 
     other = tenant_key("tenant-offload-b")
     headers = {"Authorization": f"Bearer {other}"}
-    other_agent = client.post(
-        "/api/v1/agents", json={"name": "别的租户"}, headers=headers
-    ).json()
+    other_agent = client.post("/api/v1/agents", json={"name": "别的租户"}, headers=headers).json()
 
     response = client.post(
         f"/api/v1/agents/{other_agent['id']}/tools/{ARTIFACT_READ_TOOL_NAME}/invoke",
@@ -314,9 +296,7 @@ def test_artifact_read_audit_has_no_result_content(client, agent, monkeypatch):
     )
     assert response.json()["status"] == "succeeded", response.text
 
-    other_conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    other_conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     denied = client.post(
         f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_READ_TOOL_NAME}/invoke",
         json={
@@ -327,11 +307,7 @@ def test_artifact_read_audit_has_no_result_content(client, agent, monkeypatch):
     assert denied.json()["error_code"] == "tool_not_found"
 
     logs = client.get("/api/v1/audit-logs", params={"limit": 200}).json()["items"]
-    entries = [
-        entry
-        for entry in logs
-        if entry["resource"] == f"tool:{ARTIFACT_READ_TOOL_NAME}"
-    ]
+    entries = [entry for entry in logs if entry["resource"] == f"tool:{ARTIFACT_READ_TOOL_NAME}"]
     assert entries, "artifact.read 的调用应当留下审计"
     detail = json.dumps([entry["detail"] for entry in entries], ensure_ascii=False)
     # 只记参数键名
@@ -347,9 +323,7 @@ def test_offload_does_not_change_small_results(client, agent, monkeypatch):
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     _allow_echo(client, agent)
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
 
     requests: list = []
 
@@ -359,21 +333,15 @@ def test_offload_does_not_change_small_results(client, agent, monkeypatch):
             if len(requests) == 1:
                 return ModelReply(
                     text="",
-                    tool_calls=(
-                        ToolCall(id="c1", name="echo", arguments={"text": "很短"}),
-                    ),
+                    tool_calls=(ToolCall(id="c1", name="echo", arguments={"text": "很短"}),),
                 )
             return ModelReply(text="好的。")
 
         async def stream(self, *, model, messages, tools=None):
-            yield StreamDone(
-                reply=await self.generate(model=model, messages=messages, tools=tools)
-            )
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: Small())
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "嗨"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "嗨"})
     assert response.status_code == 200, response.text
 
     payload = json.loads(_last_tool_message(requests[1]["messages"])["content"])

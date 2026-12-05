@@ -102,9 +102,7 @@ class _FrameWriter:
             self._seq += 1
             frame = {**event, "seq": self._seq}
         try:
-            await self._websocket.send_text(
-                json.dumps(frame, ensure_ascii=False, default=str)
-            )
+            await self._websocket.send_text(json.dumps(frame, ensure_ascii=False, default=str))
         except Exception:
             # 客户端断开时各服务器抛的异常不一样：WebSocketDisconnect、
             # RuntimeError、anyio 的 BrokenResourceError……这里一律按断开处理。
@@ -167,7 +165,11 @@ async def ws_stream(
             return
         try:
             abac.enforce(
-                db, principal, action="read", resource_type="conversation", resource=conversation,
+                db,
+                principal,
+                action="read",
+                resource_type="conversation",
+                resource=conversation,
             )
         except AppError as exc:
             await _reject(websocket, close_code_for(exc), _REASON_FORBIDDEN)
@@ -240,14 +242,15 @@ async def ws_stream(
 
                 try:
                     abac.enforce(
-                        db, principal, action="read",
-                        resource_type="conversation", resource=conversation,
+                        db,
+                        principal,
+                        action="read",
+                        resource_type="conversation",
+                        resource=conversation,
                     )
                     enforce_run_quota(db, principal.key_id)
                 except AppError as exc:
-                    if not await writer.send(
-                        {"type": "error", "code": exc.code, "message": exc.message}
-                    ):
+                    if not await writer.send({"type": "error", "code": exc.code, "message": exc.message}):
                         break
                     continue
 
@@ -261,9 +264,7 @@ async def ws_stream(
                 except AppError as exc:
                     # 附件不合法、模型不支持图片……都是这一条消息的问题，
                     # 不该把整条连接打死。
-                    if not await writer.send(
-                        {"type": "error", "code": exc.code, "message": exc.message}
-                    ):
+                    if not await writer.send({"type": "error", "code": exc.code, "message": exc.message}):
                         break
                     continue
 
@@ -348,8 +349,11 @@ async def ws_run_events(
             try:
                 if conversation is not None:
                     abac.enforce(
-                        db, principal, action="read",
-                        resource_type="conversation", resource=conversation,
+                        db,
+                        principal,
+                        action="read",
+                        resource_type="conversation",
+                        resource=conversation,
                     )
                 elif abac.conversation_read_filter(db, principal, Run.conversation_id):
                     await _reject(websocket, WS_CLOSE_NOT_FOUND, _REASON_NOT_FOUND)

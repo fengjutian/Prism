@@ -33,18 +33,20 @@ def main() -> int:
         return 0
 
     local = moment.astimezone(zone)
-    print(json.dumps(
-        {
-            "ok": True,
-            "result": {
-                "unix": int(moment.timestamp()),
-                "utc": moment.astimezone(UTC).isoformat(),
-                "local": local.isoformat(),
-                "offset_hours": offset,
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "result": {
+                    "unix": int(moment.timestamp()),
+                    "utc": moment.astimezone(UTC).isoformat(),
+                    "local": local.isoformat(),
+                    "offset_hours": offset,
+                },
             },
-        },
-        ensure_ascii=False,
-    ))
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

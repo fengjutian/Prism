@@ -91,9 +91,7 @@ def apply_rules(
     """在当前租户上下文里执行批量打标。调用方负责设置租户并提交。"""
     summary = Summary()
     statement = select(KnowledgeDocument).where(
-        KnowledgeDocument.knowledge_base_id.in_(
-            select(KnowledgeBase.id).where(KnowledgeBase.is_system.is_(False))
-        )
+        KnowledgeDocument.knowledge_base_id.in_(select(KnowledgeBase.id).where(KnowledgeBase.is_system.is_(False)))
     )
     if knowledge_base_ids:
         statement = statement.where(KnowledgeDocument.knowledge_base_id.in_(knowledge_base_ids))
@@ -145,14 +143,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tenant", required=True, help="租户 id")
     parser.add_argument(
-        "--rule", action="append", default=[], metavar="PATTERN=LEVEL",
+        "--rule",
+        action="append",
+        default=[],
+        metavar="PATTERN=LEVEL",
         help="例如 '合同*=L3'；可重复，多个命中取较严者",
     )
     parser.add_argument("--default", help="没有规则命中时使用的级别（不传则跳过）")
     parser.add_argument("--kb", action="append", default=[], help="只处理这些知识库 id")
     parser.add_argument("--dry-run", action="store_true", help="只报告，不落库")
     parser.add_argument(
-        "--allow-downgrade", action="store_true",
+        "--allow-downgrade",
+        action="store_true",
         help="允许把已有级别调低（默认跳过，防止批量误降）",
     )
     args = parser.parse_args()
@@ -185,9 +187,11 @@ def main() -> int:
     finally:
         tenant_id_var.reset(token)
 
-    print(f"租户 {args.tenant}：扫描 {summary.scanned}，"
-          f"{'将改' if args.dry_run else '已改'} {summary.changed}，"
-          f"跳过降级 {summary.skipped_downgrade}，未变 {summary.unchanged}")
+    print(
+        f"租户 {args.tenant}：扫描 {summary.scanned}，"
+        f"{'将改' if args.dry_run else '已改'} {summary.changed}，"
+        f"跳过降级 {summary.skipped_downgrade}，未变 {summary.unchanged}"
+    )
     for line in summary.samples:
         print(f"  {line}")
     return 0

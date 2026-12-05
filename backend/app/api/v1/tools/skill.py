@@ -95,9 +95,7 @@ def list_skills(
     db: Session = Depends(get_db),
 ):
     total = count_rows(db, Skill)
-    items = db.scalars(
-        select(Skill).order_by(Skill.name).limit(limit).offset(offset)
-    ).all()
+    items = db.scalars(select(Skill).order_by(Skill.name).limit(limit).offset(offset)).all()
     return Page[SkillRead](items=items, total=total, limit=limit, offset=offset)
 
 
@@ -191,9 +189,7 @@ def delete_skill(
             status_code=409,
             details={
                 "skill": skill.name,
-                "referenced_by": [
-                    {"id": agent.id, "name": agent.name} for agent in referencing
-                ],
+                "referenced_by": [{"id": agent.id, "name": agent.name} for agent in referencing],
             },
         )
 

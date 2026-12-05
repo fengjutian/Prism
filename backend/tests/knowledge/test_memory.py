@@ -50,14 +50,17 @@ def test_manual_memory_pauses_candidate_recall(client, agent, conversation, monk
     provider = CapturingProvider()
     _use(monkeypatch, provider)
     memory = _add_memory(
-        client, "editor theme dark", agent_id=agent["id"],
+        client,
+        "editor theme dark",
+        agent_id=agent["id"],
         source_conversation_id=conversation["id"],
     )
     url = f"/api/v1/agents/{agent['id']}/memory-policy"
     assert client.put(url, json={"profile": "editor theme light"}).status_code == 200
     assert memory["id"] in {item["id"] for item in client.get(url).json()["pending"]}
     response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "editor theme"},
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "editor theme"},
     )
     assert response.status_code == 200, response.text
     assert "editor theme light" in provider.system_prompt
@@ -176,12 +179,8 @@ def test_unrelated_memory_is_not_injected(client, agent, conversation, monkeypat
 
 
 def test_memory_of_other_agent_is_not_injected(client, agent):
-    other_agent = client.post(
-        "/api/v1/agents", json={"name": "另一个", "model": "gpt-4o-mini"}
-    ).json()
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    other_agent = client.post("/api/v1/agents", json={"name": "另一个", "model": "gpt-4o-mini"}).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     _add_memory(client, "这条属于另一个 Agent", agent_id=other_agent["id"])
 
     provider = CapturingProvider()
@@ -205,12 +204,8 @@ _ORIGINAL = agent_runtime_module.get_model_provider
 
 
 def test_distill_creates_memories(client, agent, conversation, monkeypatch):
-    client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "我们用深色主题"}
-    )
-    payload = json.dumps(
-        [{"content": "项目统一使用深色主题", "tags": ["偏好"]}], ensure_ascii=False
-    )
+    client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "我们用深色主题"})
+    payload = json.dumps([{"content": "项目统一使用深色主题", "tags": ["偏好"]}], ensure_ascii=False)
     provider = CapturingProvider([ModelReply(text=payload)])
     _use_for_distill(monkeypatch, provider)
 
@@ -227,9 +222,7 @@ def test_distill_creates_memories(client, agent, conversation, monkeypatch):
 
 
 def test_distill_tolerates_non_json(client, agent, conversation, monkeypatch):
-    client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "随便聊聊"}
-    )
+    client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "随便聊聊"})
     provider = CapturingProvider([ModelReply(text="我觉得没什么好记的")])
     _use_for_distill(monkeypatch, provider)
 
@@ -247,9 +240,7 @@ def test_distill_requires_enough_content(client, agent):
 
 @pytest.mark.parametrize("limit", [1])
 def test_distill_respects_limit(client, agent, conversation, monkeypatch, limit):
-    client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "聊点东西"}
-    )
+    client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "聊点东西"})
     payload = json.dumps([{"content": f"记忆{i}", "tags": []} for i in range(5)], ensure_ascii=False)
     provider = CapturingProvider([ModelReply(text=payload)])
     _use_for_distill(monkeypatch, provider)

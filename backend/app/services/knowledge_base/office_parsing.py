@@ -69,9 +69,7 @@ def _parse_docx(stream: BytesIO) -> str:
                 cells: list[str] = []
                 for cell in row.iterchildren(qn("w:tc")):
                     cell_text = "\n".join(
-                        text
-                        for text in (_paragraph_text(p) for p in cell.iterchildren(qn("w:p")))
-                        if text
+                        text for text in (_paragraph_text(p) for p in cell.iterchildren(qn("w:p"))) if text
                     )
                     cells.append(cell_text.replace("\n", " "))
                 if any(cells):

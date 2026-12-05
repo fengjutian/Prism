@@ -27,21 +27,13 @@ def _clean_setup_state():
     但测试库里可能残留别的用例建出来的 admin membership。
     """
     with SessionLocal() as db:
-        db.query(Membership).filter(Membership.role == "admin").delete(
-            synchronize_session=False
-        )
-        db.query(User).filter(User.subject.like("local:%")).delete(
-            synchronize_session=False
-        )
+        db.query(Membership).filter(Membership.role == "admin").delete(synchronize_session=False)
+        db.query(User).filter(User.subject.like("local:%")).delete(synchronize_session=False)
         db.commit()
     yield
     with SessionLocal() as db:
-        db.query(Membership).filter(Membership.role == "admin").delete(
-            synchronize_session=False
-        )
-        db.query(User).filter(User.subject.like("local:%")).delete(
-            synchronize_session=False
-        )
+        db.query(Membership).filter(Membership.role == "admin").delete(synchronize_session=False)
+        db.query(User).filter(User.subject.like("local:%")).delete(synchronize_session=False)
         db.commit()
 
 
@@ -78,9 +70,7 @@ def test_status_flags_the_default_password(client, monkeypatch):
 
 
 def test_creating_the_initial_admin_returns_a_usable_session(client):
-    response = client.post(
-        "/api/v1/setup/admin", json={"username": "admin", "password": "sup3rsecret"}
-    )
+    response = client.post("/api/v1/setup/admin", json={"username": "admin", "password": "sup3rsecret"})
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["access_token"].startswith("sess_")
@@ -92,37 +82,27 @@ def test_creating_the_initial_admin_returns_a_usable_session(client):
 
 def test_creating_the_initial_admin_twice_is_refused(client):
     """⚠️ 免认证端点：初始化之后必须拒绝，否则是未授权提权。"""
-    first = client.post(
-        "/api/v1/setup/admin", json={"username": "admin", "password": "sup3rsecret"}
-    )
+    first = client.post("/api/v1/setup/admin", json={"username": "admin", "password": "sup3rsecret"})
     assert first.status_code == 201, first.text
 
-    second = client.post(
-        "/api/v1/setup/admin", json={"username": "attacker", "password": "sup3rsecret"}
-    )
+    second = client.post("/api/v1/setup/admin", json={"username": "attacker", "password": "sup3rsecret"})
     assert second.status_code == 409, second.text
 
 
 def test_weak_password_is_rejected(client):
-    response = client.post(
-        "/api/v1/setup/admin", json={"username": "admin", "password": "short"}
-    )
+    response = client.post("/api/v1/setup/admin", json={"username": "admin", "password": "short"})
     assert response.status_code == 422, response.text
 
 
 def test_empty_username_is_rejected(client):
-    response = client.post(
-        "/api/v1/setup/admin", json={"username": "   ", "password": "sup3rsecret"}
-    )
+    response = client.post("/api/v1/setup/admin", json={"username": "   ", "password": "sup3rsecret"})
     assert response.status_code == 422, response.text
 
 
 def test_creating_the_initial_admin_is_audited(client):
     client.post("/api/v1/setup/admin", json={"username": "admin", "password": "sup3rsecret"})
     with SessionLocal() as db:
-        logs = db.scalars(
-            select(AuditLog).where(AuditLog.action == "setup.admin_created")
-        ).all()
+        logs = db.scalars(select(AuditLog).where(AuditLog.action == "setup.admin_created")).all()
         assert len(logs) == 1
         assert logs[0].decision == "allow"
 

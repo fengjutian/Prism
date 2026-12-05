@@ -61,18 +61,14 @@ MAX_HOOK_OUTPUT_BYTES = 128 * 1024
 
 
 def _binding(db: Session, name: str) -> PluginHookBinding | None:
-    return db.scalar(
-        select(PluginHookBinding).where(PluginHookBinding.plugin_name == name)
-    )
+    return db.scalar(select(PluginHookBinding).where(PluginHookBinding.plugin_name == name))
 
 
 def bind_hook(db: Session, name: str, events: list[str] | None = None) -> PluginHookBinding:
     """启用一个钩子插件（只在本租户内）。"""
     spec = find_plugin(name)
     if spec is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
     if spec.kind != "hook":
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
@@ -112,9 +108,7 @@ def bind_hook(db: Session, name: str, events: list[str] | None = None) -> Plugin
 def unbind_hook(db: Session, name: str) -> None:
     row = _binding(db, name)
     if row is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"钩子 {name} 没有在本租户启用", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"钩子 {name} 没有在本租户启用", status_code=404)
     db.delete(row)
     db.commit()
 
@@ -123,9 +117,7 @@ def list_bindings(db: Session) -> list[PluginHookBinding]:
     return list(db.scalars(select(PluginHookBinding).order_by(PluginHookBinding.plugin_name)).all())
 
 
-async def _invoke(
-    spec: PluginSpec, payload: dict[str, Any], timeout: float
-) -> dict[str, Any] | None:
+async def _invoke(spec: PluginSpec, payload: dict[str, Any], timeout: float) -> dict[str, Any] | None:
     """跑一次钩子。任何失败都返回 None（fail-open），只记日志。"""
     if not spec.entry:
         return None

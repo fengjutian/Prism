@@ -116,9 +116,7 @@ async def invoke_agent_tool(
         run_id_var.reset(token)
 
     stored_artifacts = db.scalars(
-        select(ToolArtifact)
-        .where(ToolArtifact.invocation_id == outcome.invocation_id)
-        .order_by(ToolArtifact.path)
+        select(ToolArtifact).where(ToolArtifact.invocation_id == outcome.invocation_id).order_by(ToolArtifact.path)
     ).all()
 
     return ToolInvokeResponse(

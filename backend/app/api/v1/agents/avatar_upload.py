@@ -136,8 +136,7 @@ async def upload_avatar_unavailable(
 ):
     raise AppError(
         ErrorCode.VALIDATION_ERROR,
-        "服务端未安装 python-multipart，暂不支持头像上传；"
-        "请执行 pip install -r backend/requirements.txt 后重启",
+        "服务端未安装 python-multipart，暂不支持头像上传；请执行 pip install -r backend/requirements.txt 后重启",
         status_code=501,
     )
 
@@ -152,7 +151,6 @@ async def upload_my_avatar_unavailable(
 ):
     raise AppError(
         ErrorCode.VALIDATION_ERROR,
-        "服务端未安装 python-multipart，暂不支持头像上传；"
-        "请执行 pip install -r backend/requirements.txt 后重启",
+        "服务端未安装 python-multipart，暂不支持头像上传；请执行 pip install -r backend/requirements.txt 后重启",
         status_code=501,
     )

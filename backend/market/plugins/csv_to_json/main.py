@@ -29,18 +29,20 @@ def main() -> int:
     columns = rows[0] if has_header else [f"col{i + 1}" for i in range(len(rows[0]))]
     body = rows[1:] if has_header else rows
     truncated = len(body) > limit
-    print(json.dumps(
-        {
-            "ok": True,
-            "result": {
-                "columns": columns,
-                "rows": body[:limit],
-                "truncated": truncated,
-                "total_rows": len(body),
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "result": {
+                    "columns": columns,
+                    "rows": body[:limit],
+                    "truncated": truncated,
+                    "total_rows": len(body),
+                },
             },
-        },
-        ensure_ascii=False,
-    ))
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

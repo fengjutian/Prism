@@ -48,10 +48,7 @@ from app.services.usage_reporting.quota import (
 
 def _sse(text: str, usage: dict | None = None) -> bytes:
     """构造一段 OpenAI 兼容的 SSE 响应体。"""
-    chunks = [
-        {"choices": [{"delta": {"content": text[start : start + 8]}}]}
-        for start in range(0, len(text), 8)
-    ]
+    chunks = [{"choices": [{"delta": {"content": text[start : start + 8]}}]} for start in range(0, len(text), 8)]
     tail: dict = {"choices": [{"delta": {}}]}
     if usage:
         tail["usage"] = usage
@@ -117,9 +114,7 @@ def _broken_after_first_chunk() -> httpx.Response:
 
 
 def _provider(base_url: str) -> ProviderConfig:
-    return ProviderConfig(
-        kind="openai_compatible", base_url=base_url, api_key="sk-test-key-123456"
-    )
+    return ProviderConfig(kind="openai_compatible", base_url=base_url, api_key="sk-test-key-123456")
 
 
 def _configure(monkeypatch, providers, routes) -> None:
@@ -130,9 +125,7 @@ def _configure(monkeypatch, providers, routes) -> None:
 
 async def _collect(gateway: Gateway, model: str = "m-1"):
     events = []
-    async for event in gateway.stream(
-        model=model, messages=[{"role": "user", "content": "hi"}]
-    ):
+    async for event in gateway.stream(model=model, messages=[{"role": "user", "content": "hi"}]):
         events.append(event)
     return events
 
@@ -268,9 +261,7 @@ def test_retries_before_the_first_token_and_the_client_sees_one_copy(monkeypatch
         {"a": _provider("https://a.example/v1")},
         [RouteConfig(match="*", provider="a")],
     )
-    recorder = Recorder(
-        lambda request, index: _status(503) if index == 0 else _ok("hello")
-    )
+    recorder = Recorder(lambda request, index: _status(503) if index == 0 else _ok("hello"))
     gateway = Gateway(transport=recorder.transport())
     events = asyncio.run(_collect(gateway))
     assert _text_of(events) == "hello"
@@ -341,11 +332,7 @@ def test_rate_limited_request_retries_after_backoff(monkeypatch):
         {"a": _provider("https://a.example/v1")},
         [RouteConfig(match="*", provider="a")],
     )
-    recorder = Recorder(
-        lambda request, index: _status(429, {"retry-after": "0"})
-        if index == 0
-        else _ok("ok now")
-    )
+    recorder = Recorder(lambda request, index: _status(429, {"retry-after": "0"}) if index == 0 else _ok("ok now"))
     gateway = Gateway(transport=recorder.transport())
     events = asyncio.run(_collect(gateway))
     assert _text_of(events) == "ok now"
@@ -367,11 +354,7 @@ def test_falls_back_to_the_next_candidate(monkeypatch):
             )
         ],
     )
-    recorder = Recorder(
-        lambda request, index: _status(500)
-        if "a.example" in str(request.url)
-        else _ok("from b")
-    )
+    recorder = Recorder(lambda request, index: _status(500) if "a.example" in str(request.url) else _ok("from b"))
     gateway = Gateway(transport=recorder.transport())
     events = asyncio.run(_collect(gateway))
     assert _text_of(events) == "from b"
@@ -397,14 +380,8 @@ def test_circuit_opens_and_then_skips_the_candidate(monkeypatch):
             )
         ],
     )
-    breaker = InProcessCircuitBreaker(
-        window_seconds=30, min_samples=2, error_rate=0.5, cooldown_seconds=60
-    )
-    recorder = Recorder(
-        lambda request, index: _status(503)
-        if "a.example" in str(request.url)
-        else _ok("from b")
-    )
+    breaker = InProcessCircuitBreaker(window_seconds=30, min_samples=2, error_rate=0.5, cooldown_seconds=60)
+    recorder = Recorder(lambda request, index: _status(503) if "a.example" in str(request.url) else _ok("from b"))
     gateway = Gateway(transport=recorder.transport(), breaker=breaker)
 
     # 第一次：主上游失败（重试一次），累计 2 次失败 → 熔断打开
@@ -424,9 +401,7 @@ def test_all_candidates_open_returns_503(monkeypatch):
         {"a": _provider("https://a.example/v1")},
         [RouteConfig(match="*", provider="a")],
     )
-    breaker = InProcessCircuitBreaker(
-        window_seconds=30, min_samples=1, error_rate=0.5, cooldown_seconds=60
-    )
+    breaker = InProcessCircuitBreaker(window_seconds=30, min_samples=1, error_rate=0.5, cooldown_seconds=60)
     recorder = Recorder(lambda request, index: _status(503))
     gateway = Gateway(transport=recorder.transport(), breaker=breaker)
 
@@ -712,9 +687,7 @@ def test_quota_limits_can_be_managed_through_the_api(client):
 
     deleted = client.delete(f"/api/v1/gateway/quota/limits/{limit_id}")
     assert deleted.status_code == 204
-    assert not any(
-        item["id"] == limit_id for item in client.get("/api/v1/gateway/quota/limits").json()
-    )
+    assert not any(item["id"] == limit_id for item in client.get("/api/v1/gateway/quota/limits").json())
 
 
 def test_usage_breakdown_can_split_by_provider(client, conversation):

@@ -2,7 +2,8 @@
 
 > 状态：**分批实施中**。P0 已实现（`ls` / `glob` / `grep` / `memory_get`），
 > P1 已实现（`write_todos` / `send_file_to_user`，后者为链接交付），
-> 追加实现 `local_directory.edit` 与 `agent_list`；P2 待设计（`ask_user_question`）。
+> 追加实现 `local_directory.edit`、`agent_list`、`cronjob.*`；
+> P2 待设计（`ask_user_question`）。
 > 关联：[tool-inventory.md](tool-inventory.md)（现有工具全量清单）、
 > [web-search.md](web-search.md)、[browser-automation.md](browser-automation.md)
 
@@ -120,6 +121,22 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 
 没有会话可写的场景（定时任务、子运行）返回 `persisted=false`，
 并在 hint 里明确「本次不会跨轮保留」，不让模型误以为下一轮还记得。
+
+### 5.3 `cronjob.*`（已实现：list / create / update / delete）
+
+```jsonc
+{"prompt": "检查站点是否可访问", "schedule": "0 9 * * *", "name": "每日巡检"}
+// → {"job": {"id": "...", "schedule": "0 9 * * *", "enabled": true, "next_run_at": "..."}, "hint": "..."}
+```
+
+- **作用域硬编码**：只能看/改当前 Agent 的任务，模型没有 `agent_id` 参数；
+  别人的任务按「不存在」返回 404，不泄露存在性；
+- **不做 `run_now`**：一次工具调用派生出整次运行（递归 + 计费 + 审批），
+  属于人该点的按钮；
+- **默认放行只到 `cronjob.list`**：创建/修改/删除会持续产生运行成本，
+  必须管理员显式放行；
+- 领域逻辑抽到 `services/scheduling/jobs.py`，与 REST 路由**共用一份**，
+  避免「模型建的」和「人建的」出现两套校验与审计文案。
 
 ## 6. P1/P2：写操作与人工交互
 

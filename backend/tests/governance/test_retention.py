@@ -68,24 +68,18 @@ def test_update_policy_is_audited(client):
     assert body["enabled"] is True
 
     with SessionLocal() as db:
-        entry = db.scalar(
-            select(AuditLog).where(AuditLog.action == "retention.policy.update")
-        )
+        entry = db.scalar(select(AuditLog).where(AuditLog.action == "retention.policy.update"))
     assert entry is not None
     assert entry.detail == {"data_class": "document", "days": 30, "enabled": True}
 
 
 def test_unknown_class_is_422(client):
-    response = client.put(
-        "/api/v1/retention/policies/unknown", json={"days": 30, "enabled": True}
-    )
+    response = client.put("/api/v1/retention/policies/unknown", json={"days": 30, "enabled": True})
     assert response.status_code == 422
 
 
 def test_negative_days_rejected(client):
-    response = client.put(
-        "/api/v1/retention/policies/document", json={"days": -1, "enabled": True}
-    )
+    response = client.put("/api/v1/retention/policies/document", json={"days": -1, "enabled": True})
     assert response.status_code == 422
 
 
@@ -154,9 +148,7 @@ def test_purge_respects_batch_limit(client, monkeypatch):
 
 
 def test_policy_rejects_excessive_days(client):
-    response = client.put(
-        "/api/v1/retention/policies/document", json={"days": 9999, "enabled": True}
-    )
+    response = client.put("/api/v1/retention/policies/document", json={"days": 9999, "enabled": True})
     assert response.status_code == 422
 
 

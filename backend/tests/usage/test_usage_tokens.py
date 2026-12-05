@@ -227,13 +227,9 @@ def test_ollama_counts_are_captured(monkeypatch):
                 "eval_count": 5,
             },
         ]
-        return httpx.Response(
-            200, content="\n".join(json.dumps(line) for line in lines).encode()
-        )
+        return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
 
-    reply = run(OllamaProvider(transport=httpx.MockTransport(handler)).generate(
-        model="qwen", messages=MESSAGES
-    ))
+    reply = run(OllamaProvider(transport=httpx.MockTransport(handler)).generate(model="qwen", messages=MESSAGES))
     assert reply.prompt_tokens == 21
     assert reply.completion_tokens == 5
 
@@ -245,9 +241,7 @@ def test_ollama_without_counts_is_none(monkeypatch):
         lines = [{"message": {"role": "assistant", "content": "你好"}, "done": True}]
         return httpx.Response(200, content=json.dumps(lines[0]).encode())
 
-    reply = run(OllamaProvider(transport=httpx.MockTransport(handler)).generate(
-        model="qwen", messages=MESSAGES
-    ))
+    reply = run(OllamaProvider(transport=httpx.MockTransport(handler)).generate(model="qwen", messages=MESSAGES))
     assert reply.prompt_tokens is None
     assert reply.completion_tokens is None
 

@@ -256,9 +256,31 @@ class _TextExtractor(HTMLParser):
 
     _SKIP_TAGS = {"script", "style", "noscript", "svg", "template", "head"}
     _BLOCK_TAGS = {
-        "p", "div", "br", "li", "tr", "td", "th", "section", "article",
-        "header", "footer", "main", "nav", "h1", "h2", "h3", "h4", "h5",
-        "h6", "pre", "blockquote", "table", "ul", "ol", "form",
+        "p",
+        "div",
+        "br",
+        "li",
+        "tr",
+        "td",
+        "th",
+        "section",
+        "article",
+        "header",
+        "footer",
+        "main",
+        "nav",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "pre",
+        "blockquote",
+        "table",
+        "ul",
+        "ol",
+        "form",
     }
 
     def __init__(self) -> None:
@@ -365,9 +387,7 @@ async def _search(query: str, limit: int, *, transport: Any = None) -> dict[str,
         )
     data = _json_or_none(response["text"])
     if data is None:
-        raise AppError(
-            ErrorCode.TOOL_EXECUTION_FAILED, "搜索服务返回的不是 JSON", status_code=502
-        )
+        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "搜索服务返回的不是 JSON", status_code=502)
 
     provider = _provider()
     hits = provider.parse(data) if provider is not None else []

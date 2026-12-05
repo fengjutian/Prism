@@ -172,9 +172,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
             "/api/v1/policy-rules",
             json={"agent_id": agent["id"], "tool_name": tool_name, "effect": "allow", "priority": 100},
         )
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={"title": case.name}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": case.name}).json()
 
     provider = _provider_for(case)
     original = agent_runtime.get_model_provider
@@ -204,9 +202,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     body = response.json()
     answer = body["assistant_message"]["content"]
     run = client.get(f"/api/v1/runs/{body['run_id']}").json()
-    failures = _evaluate(
-        case, answer=answer, run=run, duration_ms=send_duration_ms
-    )
+    failures = _evaluate(case, answer=answer, run=run, duration_ms=send_duration_ms)
     return CaseResult(
         name=case.name,
         passed=not failures,

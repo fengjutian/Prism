@@ -210,20 +210,13 @@ def test_usage_is_tenant_scoped(client, tenant_key):
     other = tenant_key("tenant-usage-b")
     headers = {"Authorization": f"Bearer {other}"}
     assert client.get("/api/v1/usage/overview", headers=headers).json()["runs"] == 0
-    assert (
-        client.get(
-            "/api/v1/usage/breakdown", params={"dimension": "agent"}, headers=headers
-        ).json()
-        == []
-    )
+    assert client.get("/api/v1/usage/breakdown", params={"dimension": "agent"}, headers=headers).json() == []
 
 
 def test_usage_is_readable_by_viewer(client, make_key):
     """用量报表是只读数据，viewer 角色也能看。"""
     viewer = make_key("viewer")
-    response = client.get(
-        "/api/v1/usage/overview", headers={"Authorization": f"Bearer {viewer}"}
-    )
+    response = client.get("/api/v1/usage/overview", headers={"Authorization": f"Bearer {viewer}"})
     assert response.status_code == 200
 
 

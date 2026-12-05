@@ -41,7 +41,9 @@ def test_policy_crud_validates_regex(client):
     bad = client.post(
         "/api/v1/guardrails/policies",
         json={
-            "name": "坏正则", "direction": "input", "action": "block",
+            "name": "坏正则",
+            "direction": "input",
+            "action": "block",
             "rules": [{"name": "x", "pattern": "(["}],
         },
     )

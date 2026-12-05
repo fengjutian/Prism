@@ -42,7 +42,8 @@ async def _call_agent(agent: Agent, payload: MessageCreate, principal: Principal
 
 @router.post("/agents/{agent_id}/mcp/test")
 async def test_publication(
-    agent_id: str, payload: MessageCreate,
+    agent_id: str,
+    payload: MessageCreate,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
@@ -55,7 +56,8 @@ async def test_publication(
 
 @router.put("/agents/{agent_id}/mcp")
 def publish_agent(
-    agent_id: str, payload: McpPublication,
+    agent_id: str,
+    payload: McpPublication,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
@@ -94,21 +96,30 @@ async def agent_mcp(
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        agents = db.scalars(select(Agent).where(
-            Agent.tenant_id == principal.tenant_id, Agent.mcp_enabled.is_(True),
-        ).order_by(Agent.id))
-        result = {"tools": [
-            {
-                "name": f"agent_{agent.id}",
-                "description": agent.description or agent.name,
-                "inputSchema": {
-                    "type": "object", "properties": {"prompt": {"type": "string"}},
-                    "required": ["prompt"], "additionalProperties": False,
-                },
-            }
-            for agent in agents
-            if abac.decide(db, principal, action="write", resource_type="agent", resource=agent).allowed
-        ]}
+        agents = db.scalars(
+            select(Agent)
+            .where(
+                Agent.tenant_id == principal.tenant_id,
+                Agent.mcp_enabled.is_(True),
+            )
+            .order_by(Agent.id)
+        )
+        result = {
+            "tools": [
+                {
+                    "name": f"agent_{agent.id}",
+                    "description": agent.description or agent.name,
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {"prompt": {"type": "string"}},
+                        "required": ["prompt"],
+                        "additionalProperties": False,
+                    },
+                }
+                for agent in agents
+                if abac.decide(db, principal, action="write", resource_type="agent", resource=agent).allowed
+            ]
+        }
     elif method == "tools/call":
         name = params.get("name")
         arguments = params.get("arguments")

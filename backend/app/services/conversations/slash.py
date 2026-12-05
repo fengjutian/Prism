@@ -197,9 +197,7 @@ def _execute_memory(db: Session, conversation: Conversation) -> tuple[str, str, 
     agent = db.get(Agent, conversation.agent_id)
     if agent is None:
         return "长期记忆", "这个 Agent 现在没有长期记忆。", {"memories": []}
-    items = LibraryStore(db, agent.tenant_id).list(
-        agent_id=conversation.agent_id, limit=20
-    )[0]
+    items = LibraryStore(db, agent.tenant_id).list(agent_id=conversation.agent_id, limit=20)[0]
 
     if not items:
         return "长期记忆", "这个 Agent 现在没有长期记忆。", {"memories": []}
@@ -230,25 +228,13 @@ def _execute_status(db: Session, conversation: Conversation) -> tuple[str, str, 
     """
     agent = db.get(Agent, conversation.agent_id)
     message_count = (
-        db.scalar(
-            select(func.count())
-            .select_from(Message)
-            .where(Message.conversation_id == conversation.id)
-        )
-        or 0
+        db.scalar(select(func.count()).select_from(Message).where(Message.conversation_id == conversation.id)) or 0
     )
     last_run = db.scalars(
-        select(Run)
-        .where(Run.conversation_id == conversation.id)
-        .order_by(Run.started_at.desc())
-        .limit(1)
+        select(Run).where(Run.conversation_id == conversation.id).order_by(Run.started_at.desc()).limit(1)
     ).first()
 
-    summary_text = (
-        f"有（{conversation.summary_message_count or 0} 条已被覆盖）"
-        if conversation.summary
-        else "无"
-    )
+    summary_text = f"有（{conversation.summary_message_count or 0} 条已被覆盖）" if conversation.summary else "无"
     # 会话级模型覆盖优先：/status 要回答的是「这个会话现在用的谁」
     model = conversation.model or (agent.model if agent else None)
     lines = [
@@ -333,9 +319,7 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
             status_code=404,
         )
     rows = db.scalars(
-        select(Message)
-        .where(Message.conversation_id == conversation.id)
-        .order_by(Message.created_at, Message.id)
+        select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at, Message.id)
     ).all()
     keep = max(0, runtime_config.get_setting("context_summary_keep_messages"))
     already = conversation.summary_message_count or 0
@@ -397,6 +381,7 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
             "model": conversation.model or agent.model,
         },
     )
+
 
 _SERVER_HANDLERS = {
     "memory": _execute_memory,

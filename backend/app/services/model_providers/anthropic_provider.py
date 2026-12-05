@@ -177,9 +177,7 @@ class AnthropicProvider(ModelProvider):
                 status_code=424,
             )
         timeout = self._timeout if self._timeout is not None else settings.model_timeout_seconds
-        return ModelConnection(
-            base_url, self._api_key, timeout, auth_style=AUTH_STYLE_X_API_KEY
-        )
+        return ModelConnection(base_url, self._api_key, timeout, auth_style=AUTH_STYLE_X_API_KEY)
 
     def _build_payload(
         self,
@@ -201,9 +199,7 @@ class AnthropicProvider(ModelProvider):
             """
             if not pending_tool_results:
                 return
-            request_messages.append(
-                {"role": "user", "content": list(pending_tool_results)}
-            )
+            request_messages.append({"role": "user", "content": list(pending_tool_results)})
             pending_tool_results.clear()
 
         for message in messages:
@@ -300,9 +296,7 @@ class AnthropicProvider(ModelProvider):
         destination = connection.url(MESSAGES_PATH)
         check_destination("model", destination)
         timeout = httpx.Timeout(connection.timeout, connect=10.0)
-        async with httpx.AsyncClient(
-            transport=self._transport, timeout=timeout
-        ) as client:
+        async with httpx.AsyncClient(transport=self._transport, timeout=timeout) as client:
             try:
                 async with client.stream(
                     "POST",
@@ -420,12 +414,8 @@ class AnthropicProvider(ModelProvider):
             if event_type == "message_start":
                 message = event.get("message") or {}
                 usage = message.get("usage") if isinstance(message, dict) else None
-                input_tokens = _int_or_none(
-                    usage.get("input_tokens") if isinstance(usage, dict) else None
-                )
-                output_tokens = _int_or_none(
-                    usage.get("output_tokens") if isinstance(usage, dict) else None
-                )
+                input_tokens = _int_or_none(usage.get("input_tokens") if isinstance(usage, dict) else None)
+                output_tokens = _int_or_none(usage.get("output_tokens") if isinstance(usage, dict) else None)
                 continue
 
             if event_type == "content_block_start":
@@ -558,9 +548,7 @@ class AnthropicProvider(ModelProvider):
 
         usage = payload.get("usage")
         prompt_tokens = _int_or_none(usage.get("input_tokens") if isinstance(usage, dict) else None)
-        completion_tokens = _int_or_none(
-            usage.get("output_tokens") if isinstance(usage, dict) else None
-        )
+        completion_tokens = _int_or_none(usage.get("output_tokens") if isinstance(usage, dict) else None)
         text = "".join(text_parts)
         if not text and not tool_calls:
             raise AppError(

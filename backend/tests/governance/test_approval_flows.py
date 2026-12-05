@@ -36,9 +36,7 @@ def _use(monkeypatch, provider) -> None:
 
 
 def _tool_call(text: str = "hi") -> ModelReply:
-    return ModelReply(
-        text="", tool_calls=(ToolCall(id="call_1", name="echo", arguments={"text": text}),)
-    )
+    return ModelReply(text="", tool_calls=(ToolCall(id="call_1", name="echo", arguments={"text": text}),))
 
 
 def _flow(client, *, steps: list[dict], name: str = "two-step") -> dict:
@@ -71,18 +69,14 @@ def _tool(client, agent, *, flow_id: str | None = None, requires_approval: bool 
 
 
 def _send(client, conversation_id: str):
-    return client.post(
-        f"/api/v1/conversations/{conversation_id}/messages", json={"content": "帮我回显"}
-    )
+    return client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": "帮我回显"})
 
 
 def _headers(raw: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {raw}"}
 
 
-def test_flow_runs_every_step_in_order(
-    client, agent, conversation, monkeypatch, make_key
-):
+def test_flow_runs_every_step_in_order(client, agent, conversation, monkeypatch, make_key):
     developer = make_key("developer")
     flow = _flow(
         client,
@@ -153,9 +147,7 @@ def test_wrong_role_cannot_approve_step(client, agent, conversation, monkeypatch
         assert db.get(Run, created["run_id"]).status == "waiting_approval"
 
 
-def test_reject_at_second_step_stops_everything(
-    client, agent, conversation, monkeypatch, make_key
-):
+def test_reject_at_second_step_stops_everything(client, agent, conversation, monkeypatch, make_key):
     developer = make_key("developer")
     flow = _flow(
         client,
@@ -169,10 +161,7 @@ def test_reject_at_second_step_stops_everything(
     _use(monkeypatch, provider)
 
     created = _send(client, conversation["id"]).json()
-    assert (
-        client.post(f"/api/v1/approvals/{created['approval_id']}/approve", json={}).status_code
-        == 202
-    )
+    assert client.post(f"/api/v1/approvals/{created['approval_id']}/approve", json={}).status_code == 202
     rejected = client.post(
         f"/api/v1/approvals/{created['approval_id']}/reject",
         json={"reason": "第二步不同意"},

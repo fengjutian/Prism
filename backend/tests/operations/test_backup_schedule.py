@@ -68,9 +68,7 @@ def _seed(client) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_manual_snapshot_is_written_and_can_be_imported_again(
-    client, agent, tmp_path, monkeypatch
-):
+def test_manual_snapshot_is_written_and_can_be_imported_again(client, agent, tmp_path, monkeypatch):
     _use_local_storage(tmp_path, monkeypatch)
     _seed(client)
 
@@ -110,9 +108,7 @@ def test_manual_snapshot_is_written_and_can_be_imported_again(
 # ---------------------------------------------------------------------------
 
 
-def test_snapshot_is_mirrored_to_the_remote_webdav(
-    client, agent, fake_webdav, tmp_path, monkeypatch
-):
+def test_snapshot_is_mirrored_to_the_remote_webdav(client, agent, fake_webdav, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "storage_backend", "webdav")
     monkeypatch.setattr(settings, "storage_webdav_url", fake_webdav.base_url)
     monkeypatch.setattr(settings, "storage_webdav_username", "user")
@@ -223,9 +219,7 @@ def test_failed_backup_is_audited_and_does_not_stop_other_tenants(
     with SessionLocal() as db:
         # 显式跨租户读：ORM 的租户过滤默认只看得到当前租户。
         rows = db.scalars(
-            select(BackupRun)
-            .where(BackupRun.tenant_id == "aaa-fail")
-            .execution_options(include_all_tenants=True)
+            select(BackupRun).where(BackupRun.tenant_id == "aaa-fail").execution_options(include_all_tenants=True)
         ).all()
     assert len(rows) == 1
     assert rows[0].status == STATUS_FAILED
@@ -326,9 +320,7 @@ def test_unknown_run_id_is_404(client, agent):
 
 
 @pytest.mark.parametrize("expression", ["", "不是 cron"])
-def test_invalid_cron_expression_does_not_crash_the_tick(
-    client, agent, tmp_path, monkeypatch, expression
-):
+def test_invalid_cron_expression_does_not_crash_the_tick(client, agent, tmp_path, monkeypatch, expression):
     _use_local_storage(tmp_path, monkeypatch)
     monkeypatch.setattr(settings, "backup_schedule_enabled", True)
     monkeypatch.setattr(settings, "backup_schedule_cron", expression)

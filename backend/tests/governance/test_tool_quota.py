@@ -97,9 +97,7 @@ def test_limit_crud(client):
     assert deleted.status_code == 204
 
     # 删除后不再受限
-    assert (
-        client.get("/api/v1/gateway/tool-quota/limits").json() == []
-    )
+    assert client.get("/api/v1/gateway/tool-quota/limits").json() == []
 
 
 def test_denied_call_does_not_consume_quota(client, agent, allow_echo):

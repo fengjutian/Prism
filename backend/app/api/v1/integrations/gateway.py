@@ -79,10 +79,7 @@ def providers(
             match=route.match,
             provider=route.provider,
             model=route.model,
-            fallbacks=[
-                GatewayFallbackRead(provider=fb.provider, model=fb.model)
-                for fb in route.fallbacks
-            ],
+            fallbacks=[GatewayFallbackRead(provider=fb.provider, model=fb.model) for fb in route.fallbacks],
         )
         for route in registry.routes()
     ]
@@ -117,9 +114,7 @@ def list_quota_limits(
 ):
     """本租户的配额上限清单。"""
     rows = db.scalars(
-        select(QuotaLimit).order_by(
-            QuotaLimit.scope_type, QuotaLimit.scope_id, QuotaLimit.window_kind
-        )
+        select(QuotaLimit).order_by(QuotaLimit.scope_type, QuotaLimit.scope_id, QuotaLimit.window_kind)
     ).all()
     return [
         QuotaLimitRead(

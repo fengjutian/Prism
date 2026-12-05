@@ -50,9 +50,7 @@ def list_messages(db: Session, conversation_id: str) -> list[Message]:
     )
 
 
-def snapshot_messages(
-    db: Session, conversation_id: str, *, rows: list[Message] | None = None
-) -> list[dict]:
+def snapshot_messages(db: Session, conversation_id: str, *, rows: list[Message] | None = None) -> list[dict]:
     """把当前消息序列化成可落库的 JSON 列表。
 
     `rows` 允许调用方传入已经取好的消息行（分叉路径本来就要查一次），
@@ -101,9 +99,7 @@ def write_messages(db: Session, conversation_id: str, messages: list[dict]) -> i
 
 def _next_version(db: Session, conversation_id: str) -> int:
     current = db.scalar(
-        select(func.max(ConversationVersion.version)).where(
-            ConversationVersion.conversation_id == conversation_id
-        )
+        select(func.max(ConversationVersion.version)).where(ConversationVersion.conversation_id == conversation_id)
     )
     return int(current or 0) + 1
 
@@ -113,9 +109,7 @@ def _prune(db: Session, conversation_id: str, retention: int) -> None:
     if retention <= 0:
         return
     latest = db.scalar(
-        select(func.max(ConversationVersion.version)).where(
-            ConversationVersion.conversation_id == conversation_id
-        )
+        select(func.max(ConversationVersion.version)).where(ConversationVersion.conversation_id == conversation_id)
     )
     if latest is None:
         return

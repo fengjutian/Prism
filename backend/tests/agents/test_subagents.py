@@ -40,9 +40,7 @@ def _use(monkeypatch, provider) -> None:
 
 
 def _spawn_agent(client, name: str) -> dict:
-    response = client.post(
-        "/api/v1/agents", json={"name": name, "model": "gpt-4o-mini"}
-    )
+    response = client.post("/api/v1/agents", json={"name": name, "model": "gpt-4o-mini"})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -82,9 +80,7 @@ def _delegate_call(agent_id: str, task: str, call_id: str = "call_1") -> ModelRe
 
 
 def _send(client, conversation_id: str, text: str = "安排一下"):
-    return client.post(
-        f"/api/v1/conversations/{conversation_id}/messages", json={"content": text}
-    )
+    return client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": text})
 
 
 # ---------------------------------------------------------------------------
@@ -92,9 +88,7 @@ def _send(client, conversation_id: str, text: str = "安排一下"):
 # ---------------------------------------------------------------------------
 
 
-def test_subagent_runs_child_and_returns_answer(
-    client, agent, conversation, monkeypatch
-):
+def test_subagent_runs_child_and_returns_answer(client, agent, conversation, monkeypatch):
     child = _spawn_agent(client, "子代理")
     _register_spawn_tool(client)
     _allow(client, agent["id"])
@@ -123,9 +117,7 @@ def test_subagent_runs_child_and_returns_answer(
         assert len({run.id for run in runs}) == 2, "父子运行不能共用 run_id"
 
 
-def test_subagent_result_is_fed_back_to_main_model(
-    client, agent, conversation, monkeypatch
-):
+def test_subagent_result_is_fed_back_to_main_model(client, agent, conversation, monkeypatch):
     child = _spawn_agent(client, "子代理")
     _register_spawn_tool(client)
     _allow(client, agent["id"])
@@ -155,9 +147,7 @@ def test_subagent_result_is_fed_back_to_main_model(
 # ---------------------------------------------------------------------------
 
 
-def test_missing_target_agent_returns_failed_outcome(
-    client, agent, conversation, monkeypatch
-):
+def test_missing_target_agent_returns_failed_outcome(client, agent, conversation, monkeypatch):
     _register_spawn_tool(client)
     _allow(client, agent["id"])
 
@@ -179,9 +169,7 @@ def test_empty_task_is_rejected(client, agent, conversation, monkeypatch):
     _register_spawn_tool(client)
     _allow(client, agent["id"])
 
-    provider = ScriptedProvider(
-        [_delegate_call(child["id"], "   "), ModelReply(text="任务为空")]
-    )
+    provider = ScriptedProvider([_delegate_call(child["id"], "   "), ModelReply(text="任务为空")])
     _use(monkeypatch, provider)
 
     assert _send(client, conversation["id"]).status_code == 200
@@ -206,9 +194,7 @@ def test_depth_limit_stops_recursion(client, agent, monkeypatch):
     )
     _use(monkeypatch, provider)
 
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     response = _send(client, conversation["id"])
     assert response.status_code == 200, response.text
 
@@ -237,7 +223,5 @@ def test_configurable_depth(client, agent, monkeypatch, depth):
     )
     _use(monkeypatch, provider)
 
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     assert _send(client, conversation["id"]).status_code == 200

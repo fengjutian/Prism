@@ -43,12 +43,17 @@ def _artifact_page(db: Session, principal: Principal, page: PageParams, conditio
     # 分级开启时也要全量过滤：产物带级别，先分页再过滤会漏出高敏文件。
     if sensitivity.enabled() or abac.has_rules(db, resource_type="artifact"):
         visible = abac.visible(
-            db, principal, action="read", resource_type="artifact",
+            db,
+            principal,
+            action="read",
+            resource_type="artifact",
             items=db.scalars(statement),
         )
         return Page[ToolArtifactRead](
-            items=visible[page.offset:page.offset + page.limit],
-            total=len(visible), limit=page.limit, offset=page.offset,
+            items=visible[page.offset : page.offset + page.limit],
+            total=len(visible),
+            limit=page.limit,
+            offset=page.offset,
         )
     total = count_rows(db, ToolArtifact, *conditions)
     items = db.scalars(statement.limit(page.limit).offset(page.offset)).all()
@@ -56,9 +61,12 @@ def _artifact_page(db: Session, principal: Principal, page: PageParams, conditio
 
 
 def _read_artifact(db: Session, principal: Principal, artifact_id: str) -> ToolArtifact:
-    artifact = db.scalar(select(ToolArtifact).where(
-        ToolArtifact.id == artifact_id, *artifact_conversation_filter(db, principal),
-    ))
+    artifact = db.scalar(
+        select(ToolArtifact).where(
+            ToolArtifact.id == artifact_id,
+            *artifact_conversation_filter(db, principal),
+        )
+    )
     if artifact is None:
         raise AppError(ErrorCode.NOT_FOUND, "Artifact not found", status_code=404)
     abac.enforce(db, principal, action="read", resource_type="artifact", resource=artifact)
@@ -67,7 +75,8 @@ def _read_artifact(db: Session, principal: Principal, artifact_id: str) -> ToolA
 
 def _invocation_visibility(db: Session, principal: Principal):
     if (
-        not settings.abac_enabled or principal.platform_admin
+        not settings.abac_enabled
+        or principal.platform_admin
         or (principal.role == "admin" and settings.abac_admin_bypass)
     ):
         return ()
@@ -80,7 +89,8 @@ def _invocation_visibility(db: Session, principal: Principal):
     conditions = []
     if rules:
         visible_agent_ids = [
-            agent.id for agent in db.scalars(select(Agent))
+            agent.id
+            for agent in db.scalars(select(Agent))
             if abac.decide(
                 db, principal, action="read", resource_type="agent", resource=agent, rules=rules
             ).allowed
@@ -134,10 +144,12 @@ def list_tool_artifacts(
     db: Session = Depends(get_db),
 ):
     """列出一次调用的产物索引（不返回文件内容）。"""
-    invocation = db.scalar(select(ToolInvocation.id).where(
-        ToolInvocation.id == invocation_id,
-        *_invocation_visibility(db, _principal),
-    ))
+    invocation = db.scalar(
+        select(ToolInvocation.id).where(
+            ToolInvocation.id == invocation_id,
+            *_invocation_visibility(db, _principal),
+        )
+    )
     if invocation is None:
         raise AppError(ErrorCode.NOT_FOUND, "ToolInvocation not found", status_code=404)
 
@@ -167,17 +179,17 @@ def list_artifacts(
     if run_id:
         conditions.append(ToolArtifact.run_id == run_id)
     if conversation_id:
-        conditions.append(ToolArtifact.run_id.in_(
-            select(Run.id).where(
-                Run.conversation_id == conversation_id,
-                Run.tenant_id == ToolArtifact.tenant_id,
+        conditions.append(
+            ToolArtifact.run_id.in_(
+                select(Run.id).where(
+                    Run.conversation_id == conversation_id,
+                    Run.tenant_id == ToolArtifact.tenant_id,
+                )
             )
-        ))
+        )
     if tool_name:
         conditions.append(ToolArtifact.tool_name == tool_name)
-    return _artifact_page(
-        db, _principal, page, conditions, (ToolArtifact.created_at.desc(), ToolArtifact.id)
-    )
+    return _artifact_page(db, _principal, page, conditions, (ToolArtifact.created_at.desc(), ToolArtifact.id))
 
 
 @router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=CONFLICT_ERRORS)
@@ -267,15 +279,11 @@ def preview_artifact(
     try:
         data = path.read_bytes()
     except OSError as exc:
-        raise AppError(
-            ErrorCode.ARTIFACT_NOT_FOUND, "产物文件读不出来", status_code=404
-        ) from exc
+        raise AppError(ErrorCode.ARTIFACT_NOT_FOUND, "产物文件读不出来", status_code=404) from exc
     try:
         markdown = doc_edit.preview_markdown(data, filename)
     except doc_edit.DocConversionError as exc:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"文档转换失败：{exc}", status_code=422
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"文档转换失败：{exc}", status_code=422) from exc
     if markdown is None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,

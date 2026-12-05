@@ -43,14 +43,11 @@ class CircuitBreaker(Protocol):
         """这个候选现在可以试吗？"""
         ...
 
-    def record_success(self, key: str) -> None:
-        ...
+    def record_success(self, key: str) -> None: ...
 
-    def record_failure(self, key: str) -> None:
-        ...
+    def record_failure(self, key: str) -> None: ...
 
-    def state(self, key: str) -> str:
-        ...
+    def state(self, key: str) -> str: ...
 
     def snapshot(self) -> dict[str, dict[str, object]]:
         """给只读接口看的状态快照。"""
@@ -134,10 +131,7 @@ class InProcessCircuitBreaker:
                 bucket.opened_at = now
                 bucket.probe_in_flight = False
                 return
-            if (
-                len(bucket.samples) >= self._min_samples
-                and bucket.error_rate() > self._error_rate
-            ):
+            if len(bucket.samples) >= self._min_samples and bucket.error_rate() > self._error_rate:
                 bucket.opened_at = now
                 bucket.probe_in_flight = False
                 logger.warning(

@@ -35,9 +35,7 @@ _ERRORS = {
 
 router = APIRouter(prefix="/api/v1", tags=["tools"], dependencies=[Depends(get_principal)])
 
-unavailable_router = APIRouter(
-    prefix="/api/v1", tags=["tools"], dependencies=[Depends(get_principal)]
-)
+unavailable_router = APIRouter(prefix="/api/v1", tags=["tools"], dependencies=[Depends(get_principal)])
 
 
 @router.post(

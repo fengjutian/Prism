@@ -71,9 +71,7 @@ def _parts(raw: Any) -> list[str]:
     if text in {"", "."}:
         return []
     if text.startswith("/") or (len(text) > 1 and text[1] == ":"):
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "路径必须是相对路径", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "路径必须是相对路径", status_code=422)
     cleaned = "/".join(part for part in text.split("/") if part not in {"", "."})
     if not cleaned:
         return []
@@ -169,9 +167,7 @@ def glob_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
             status_code=422,
         )
     if pattern.startswith("/") or ".." in pattern.split("/"):
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "pattern 必须是相对模式，且不能包含 ..", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "pattern 必须是相对模式，且不能包含 ..", status_code=422)
     limit = _int_arg(arguments.get("limit"), MAX_GLOB_MATCHES, low=1, high=MAX_GLOB_MATCHES)
 
     matches: list[str] = []
@@ -188,9 +184,7 @@ def glob_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
                 truncated = True
                 break
     except (ValueError, OSError) as exc:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"pattern 无法解析：{exc}", status_code=422
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"pattern 无法解析：{exc}", status_code=422) from exc
 
     return {
         "pattern": pattern,
@@ -201,9 +195,7 @@ def glob_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _walk_files(
-    root: Path, base_parts: list[str], file_glob: str | None
-) -> Iterator[str]:
+def _walk_files(root: Path, base_parts: list[str], file_glob: str | None) -> Iterator[str]:
     """遍历目录下的普通文件，跳过符号链接；只产出相对路径。"""
     base = root.joinpath(*base_parts)
     if base.is_symlink() or not base.is_dir():
@@ -213,11 +205,7 @@ def _walk_files(
             status_code=422,
         )
     for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-        dirnames[:] = [
-            name
-            for name in dirnames
-            if not os.path.islink(os.path.join(dirpath, name))
-        ]
+        dirnames[:] = [name for name in dirnames if not os.path.islink(os.path.join(dirpath, name))]
         for name in filenames:
             full = Path(dirpath) / name
             if full.is_symlink():
@@ -246,9 +234,7 @@ def grep_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
     try:
         regex = re.compile(raw, flags)
     except re.error as exc:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"正则不合法：{exc}", status_code=422
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"正则不合法：{exc}", status_code=422) from exc
 
     parts = _parts(arguments.get("path"))
     file_glob = str(arguments.get("glob") or "").strip() or None
@@ -302,8 +288,7 @@ def ensure_local_directory_tree_tools(db: Session) -> list[str]:
     definitions: tuple[tuple[str, str, dict[str, Any], float], ...] = (
         (
             LIST_TOOL_NAME,
-            "列出授权目录里的文件与子目录（相对路径、最多 4 层）。"
-            "开始任务时先看目录结构，不要猜文件名。",
+            "列出授权目录里的文件与子目录（相对路径、最多 4 层）。开始任务时先看目录结构，不要猜文件名。",
             {
                 "type": "object",
                 "properties": {
@@ -335,8 +320,7 @@ def ensure_local_directory_tree_tools(db: Session) -> list[str]:
         ),
         (
             GREP_TOOL_NAME,
-            "在授权目录里按正则搜索文件内容，返回 路径 / 行号 / 该行文本。"
-            "适合找「这个颜色/路由/类名出现在哪」。",
+            "在授权目录里按正则搜索文件内容，返回 路径 / 行号 / 该行文本。适合找「这个颜色/路由/类名出现在哪」。",
             {
                 "type": "object",
                 "properties": {

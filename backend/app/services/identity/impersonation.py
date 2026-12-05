@@ -52,8 +52,16 @@ def generate_token() -> str:
     return TOKEN_PREFIX + secrets.token_urlsafe(32)
 
 
-def _audit(db: Session, *, action: str, actor: str, tenant_id: str, reason: str,
-           detail: dict | None = None, decision: str = "allow") -> None:
+def _audit(
+    db: Session,
+    *,
+    action: str,
+    actor: str,
+    tenant_id: str,
+    reason: str,
+    detail: dict | None = None,
+    decision: str = "allow",
+) -> None:
     """审计行必须落在**目标租户**里：调用方需要已经切好租户上下文。"""
     AuditService(db).record(
         action=action,
@@ -80,7 +88,8 @@ def create_grant(
     reason = (reason or "").strip()
     if len(reason) < MIN_REASON_CHARS:
         raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"代操作必须填写原因（至少 {MIN_REASON_CHARS} 个字符）",
+            ErrorCode.VALIDATION_ERROR,
+            f"代操作必须填写原因（至少 {MIN_REASON_CHARS} 个字符）",
             status_code=422,
         )
     if mode not in MODES:
@@ -112,10 +121,14 @@ def create_grant(
         )
         db.add(session)
         db.flush()
-        _audit(db, action="impersonation.grant.created", actor=grantor, tenant_id=tenant_id,
-               reason="创建代操作授权",
-               detail={"grant_id": grant.id, "mode": mode, "ttl_minutes": ttl,
-                       "target_user": target_user})
+        _audit(
+            db,
+            action="impersonation.grant.created",
+            actor=grantor,
+            tenant_id=tenant_id,
+            reason="创建代操作授权",
+            detail={"grant_id": grant.id, "mode": mode, "ttl_minutes": ttl, "target_user": target_user},
+        )
         return grant, session, raw
     finally:
         reset_tenant(token)
@@ -153,9 +166,14 @@ def revoke_grant(db: Session, grant_id: str, *, actor: str) -> ImpersonationGran
             )
             .values(ended_at=now_utc())
         )
-        _audit(db, action="impersonation.grant.revoked", actor=actor,
-               tenant_id=grant.tenant_id, reason="撤销代操作授权",
-               detail={"grant_id": grant.id})
+        _audit(
+            db,
+            action="impersonation.grant.revoked",
+            actor=actor,
+            tenant_id=grant.tenant_id,
+            reason="撤销代操作授权",
+            detail={"grant_id": grant.id},
+        )
         db.flush()
         return grant
     finally:
@@ -194,24 +212,34 @@ def end_session(db: Session, raw: str, *, actor: str) -> ImpersonationSession:
     token = set_tenant(session.tenant_id)
     try:
         session.ended_at = now_utc()
-        _audit(db, action="impersonation.session.ended", actor=actor,
-               tenant_id=session.tenant_id, reason="结束代操作会话",
-               detail={"grant_id": grant.id, "session_id": session.id})
+        _audit(
+            db,
+            action="impersonation.session.ended",
+            actor=actor,
+            tenant_id=session.tenant_id,
+            reason="结束代操作会话",
+            detail={"grant_id": grant.id, "session_id": session.id},
+        )
         db.flush()
         return session
     finally:
         reset_tenant(token)
 
 
-def log_write(db: Session, *, grant: ImpersonationGrant, actor: str,
-              path: str, method: str, allowed: bool) -> None:
+def log_write(
+    db: Session, *, grant: ImpersonationGrant, actor: str, path: str, method: str, allowed: bool
+) -> None:
     token = set_tenant(grant.tenant_id)
     try:
-        _audit(db, action="impersonation.write", actor=actor, tenant_id=grant.tenant_id,
-               reason="代操作下的写请求" if allowed else "只读模式拒绝了写请求",
-               decision="allow" if allowed else "deny",
-               detail={"grant_id": grant.id, "path": path, "method": method,
-                       "mode": grant.mode})
+        _audit(
+            db,
+            action="impersonation.write",
+            actor=actor,
+            tenant_id=grant.tenant_id,
+            reason="代操作下的写请求" if allowed else "只读模式拒绝了写请求",
+            decision="allow" if allowed else "deny",
+            detail={"grant_id": grant.id, "path": path, "method": method, "mode": grant.mode},
+        )
         db.commit()
     finally:
         reset_tenant(token)

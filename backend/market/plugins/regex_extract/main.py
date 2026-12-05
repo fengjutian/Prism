@@ -28,10 +28,12 @@ def main() -> int:
             break
 
     columns = ["match"] + [f"group{i}" for i in range(1, (regex.groups or 0) + 1)]
-    print(json.dumps(
-        {"ok": True, "result": {"columns": columns, "rows": rows, "total": len(rows)}},
-        ensure_ascii=False,
-    ))
+    print(
+        json.dumps(
+            {"ok": True, "result": {"columns": columns, "rows": rows, "total": len(rows)}},
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 

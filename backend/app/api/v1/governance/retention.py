@@ -46,10 +46,7 @@ def list_retention_policies(
 ):
     """列出全部类别的生效策略。没有配置行的类别按「关闭、0 天」返回。"""
     return RetentionPoliciesRead(
-        items=[
-            RetentionPolicyRead(**item)
-            for item in retention.effective_policies(db).values()
-        ]
+        items=[RetentionPolicyRead(**item) for item in retention.effective_policies(db).values()]
     )
 
 

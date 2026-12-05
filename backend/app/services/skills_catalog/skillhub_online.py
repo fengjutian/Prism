@@ -37,10 +37,16 @@ def unavailable() -> AppError:
 async def search(keyword: str, page: int) -> Catalog:
     try:
         async with httpx.AsyncClient(timeout=12, follow_redirects=False) as client:
-            response = await client.get(f"{BASE}/api/skills", params={
-                "keyword": keyword, "page": page, "pageSize": 20,
-                "sortBy": "score" if keyword else "downloads", "order": "desc",
-            })
+            response = await client.get(
+                f"{BASE}/api/skills",
+                params={
+                    "keyword": keyword,
+                    "page": page,
+                    "pageSize": 20,
+                    "sortBy": "score" if keyword else "downloads",
+                    "order": "desc",
+                },
+            )
             response.raise_for_status()
             catalog = CatalogResponse.model_validate(response.json())
     except (httpx.HTTPError, ValueError, ValidationError):
@@ -53,14 +59,18 @@ async def search(keyword: str, page: int) -> Catalog:
 async def download(slug: str, version: str) -> bytes:
     try:
         async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
-            async with client.stream("GET", f"{BASE}/api/v1/download", params={
-                "slug": slug, "version": version,
-            }) as redirect:
+            async with client.stream(
+                "GET",
+                f"{BASE}/api/v1/download",
+                params={
+                    "slug": slug,
+                    "version": version,
+                },
+            ) as redirect:
                 if redirect.status_code != 302 or "location" not in redirect.headers:
                     raise unavailable()
                 url = httpx.URL(redirect.headers["location"])
-            if (url.scheme != "https" or url.host not in ZIP_HOSTS
-                    or url.userinfo or url.port not in (None, 443)):
+            if url.scheme != "https" or url.host not in ZIP_HOSTS or url.userinfo or url.port not in (None, 443):
                 raise unavailable()
             async with client.stream("GET", url) as response:
                 response.raise_for_status()

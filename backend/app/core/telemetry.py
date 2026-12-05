@@ -75,9 +75,7 @@ def _build_otlp_metric_reader() -> MetricReader | None:
     except ImportError:  # pragma: no cover - 依赖缺失时降级
         logger.warning("OTLP metric exporter not installed, metrics will be dropped")
         return None
-    return PeriodicExportingMetricReader(
-        OTLPMetricExporter(endpoint=f"{endpoint.rstrip('/')}/v1/metrics")
-    )
+    return PeriodicExportingMetricReader(OTLPMetricExporter(endpoint=f"{endpoint.rstrip('/')}/v1/metrics"))
 
 
 def init_telemetry(
@@ -111,18 +109,12 @@ def init_telemetry(
     exporter = span_exporter or _build_otlp_span_exporter()
     if exporter is not None:
         # 注入的导出器用于测试，用同步处理器保证断言时数据已就绪
-        processor = (
-            SimpleSpanProcessor(exporter)
-            if span_exporter is not None
-            else BatchSpanProcessor(exporter)
-        )
+        processor = SimpleSpanProcessor(exporter) if span_exporter is not None else BatchSpanProcessor(exporter)
         provider.add_span_processor(processor)
     trace.set_tracer_provider(provider)
 
     reader = metric_reader or _build_otlp_metric_reader()
-    metrics.set_meter_provider(
-        MeterProvider(resource=resource, metric_readers=[reader] if reader else [])
-    )
+    metrics.set_meter_provider(MeterProvider(resource=resource, metric_readers=[reader] if reader else []))
 
     _initialized = True
     _injected_provider = injected
@@ -188,15 +180,9 @@ def _instruments():
     global _runs_counter, _run_duration, _tool_counter
     if _runs_counter is None:
         meter = metrics.get_meter(_TRACER_NAME)
-        _runs_counter = meter.create_counter(
-            "agent.runs", description="Agent 运行次数"
-        )
-        _run_duration = meter.create_histogram(
-            "agent.run.duration_ms", unit="ms", description="Agent 运行耗时"
-        )
-        _tool_counter = meter.create_counter(
-            "tool.invocations", description="工具调用次数（按状态）"
-        )
+        _runs_counter = meter.create_counter("agent.runs", description="Agent 运行次数")
+        _run_duration = meter.create_histogram("agent.run.duration_ms", unit="ms", description="Agent 运行耗时")
+        _tool_counter = meter.create_counter("tool.invocations", description="工具调用次数（按状态）")
     return _runs_counter, _run_duration, _tool_counter
 
 

@@ -238,9 +238,7 @@ def score_answers(answers: dict[str, str]) -> tuple[str, dict[str, tuple[str, in
     题号不存在或选项不是 A/B 时报 422——写错的题号不该被静默丢掉，
     那样用户会以为自己答了 28 题。
     """
-    counts: dict[str, dict[str, int]] = {
-        dim: dict.fromkeys(DIMENSION_POLES[dim], 0) for dim in DIMENSION_POLES
-    }
+    counts: dict[str, dict[str, int]] = {dim: dict.fromkeys(DIMENSION_POLES[dim], 0) for dim in DIMENSION_POLES}
 
     valid_ids = question_ids()
     for raw_id, choice in answers.items():
@@ -294,9 +292,7 @@ def score_answers(answers: dict[str, str]) -> tuple[str, dict[str, tuple[str, in
         if total == 0:
             percent = MIN_PERCENT
         else:
-            percent = round(
-                MIN_PERCENT + dominant_count / total * (MAX_PERCENT - MIN_PERCENT)
-            )
+            percent = round(MIN_PERCENT + dominant_count / total * (MAX_PERCENT - MIN_PERCENT))
             percent = max(MIN_PERCENT, min(MAX_PERCENT, percent))
         code += dominant
         details[dim] = (dominant, percent)

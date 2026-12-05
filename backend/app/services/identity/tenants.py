@@ -59,9 +59,7 @@ def resolve_membership(db: Session, principal: Principal) -> Principal:
     - 有 membership → 以 membership 的角色为准（平台可以覆盖 IdP 的判断）；
     - 没有 membership → 默认沿用凭据里的角色；若开启强制成员制则拒绝。
     """
-    membership = db.scalar(
-        select(Membership).where(Membership.subject == principal.key_id)
-    )
+    membership = db.scalar(select(Membership).where(Membership.subject == principal.key_id))
     if membership is not None:
         if membership.role != principal.role:
             logger.info(
@@ -97,9 +95,7 @@ def resolve_membership(db: Session, principal: Principal) -> Principal:
     return principal
 
 
-def create_membership(
-    db: Session, *, subject: str, role: str, max_sensitivity: str | None = None
-) -> Membership:
+def create_membership(db: Session, *, subject: str, role: str, max_sensitivity: str | None = None) -> Membership:
     if role not in ROLES:
         raise AppError(ErrorCode.VALIDATION_ERROR, f"未知角色 {role}", status_code=422)
     if db.scalar(select(Membership).where(Membership.subject == subject)) is not None:

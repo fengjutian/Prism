@@ -55,11 +55,7 @@ def _has_agents(db: Session) -> bool:
     `v1/agents/crud.py` 的 `include_eval`），只跑过评测的租户进工作区仍然
     是空列表，得给他一个默认 Agent。
     """
-    count = db.scalar(
-        select(func.count())
-        .select_from(Agent)
-        .where(~Agent.name.startswith(EVAL_AGENT_PREFIX))
-    )
+    count = db.scalar(select(func.count()).select_from(Agent).where(~Agent.name.startswith(EVAL_AGENT_PREFIX)))
     return (count or 0) > 0
 
 
@@ -95,9 +91,7 @@ def ensure_default_agent(
     try:
         # with_subagents=False：默认 Agent 不连带建捆绑子代理。
         # 用户没主动创建专家，凭空多出两个子 Agent 是惊吓而不是便利。
-        agent, truncated = instantiate_agent(
-            db, template, name=DEFAULT_AGENT_NAME, with_subagents=False
-        )
+        agent, truncated = instantiate_agent(db, template, name=DEFAULT_AGENT_NAME, with_subagents=False)
     except Exception:
         logger.exception("创建默认 Agent 失败")
         return None

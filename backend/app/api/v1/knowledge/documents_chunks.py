@@ -54,11 +54,17 @@ def get_passage_context(
     db: Session = Depends(get_db),
 ):
     document = get_document(base_id, document_id, principal, db)
-    passages = list(db.scalars(select(KnowledgeChunk).where(
-        KnowledgeChunk.knowledge_base_id == base_id,
-        KnowledgeChunk.document_id == document.id,
-        KnowledgeChunk.seq.between(seq - 1, seq + 1),
-    ).order_by(KnowledgeChunk.seq)))
+    passages = list(
+        db.scalars(
+            select(KnowledgeChunk)
+            .where(
+                KnowledgeChunk.knowledge_base_id == base_id,
+                KnowledgeChunk.document_id == document.id,
+                KnowledgeChunk.seq.between(seq - 1, seq + 1),
+            )
+            .order_by(KnowledgeChunk.seq)
+        )
+    )
     if not any(passage.seq == seq and (chunk_id is None or passage.id == chunk_id) for passage in passages):
         raise AppError(ErrorCode.NOT_FOUND, "Passage not found", status_code=404)
     return passages
@@ -78,14 +84,20 @@ def list_document_chunks(
     db: Session = Depends(get_db),
 ):
     document = get_document(base_id, document_id, principal, db)
-    chunks = list(db.scalars(
-        select(KnowledgeChunk).where(
-            KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.document_id == document.id
-        ).order_by(KnowledgeChunk.seq, KnowledgeChunk.id).offset(offset).limit(limit)
-    ))
+    chunks = list(
+        db.scalars(
+            select(KnowledgeChunk)
+            .where(KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.document_id == document.id)
+            .order_by(KnowledgeChunk.seq, KnowledgeChunk.id)
+            .offset(offset)
+            .limit(limit)
+        )
+    )
     return Page[KnowledgeChunkRead](
         items=[KnowledgeChunkRead.model_validate(chunk) for chunk in chunks],
-        total=document.chunk_count, limit=limit, offset=offset,
+        total=document.chunk_count,
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -105,7 +117,11 @@ def correct_chunk(
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     chunk = correct_document_chunk(
-        db, base_id=base_id, document_id=document_id, chunk_id=chunk_id, text=payload.text,
+        db,
+        base_id=base_id,
+        document_id=document_id,
+        chunk_id=chunk_id,
+        text=payload.text,
     )
     if chunk.id != chunk_id:
         AuditService(db).record(
@@ -132,9 +148,7 @@ def remove_document(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="write", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     document = get_or_404(db, KnowledgeDocument, document_id, "Document")
     if document.knowledge_base_id != base_id:
         get_or_404(db, KnowledgeDocument, "missing", "Document")

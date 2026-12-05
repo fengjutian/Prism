@@ -42,12 +42,20 @@ def _base_reads(db: Session, bases: list[KnowledgeBase]) -> list[KnowledgeBaseRe
     counts = {base.id: KnowledgeDocumentCounts() for base in bases}
     if not counts:
         return []
-    rows = db.execute(select(
-        KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status,
-        KnowledgeDocument.update_status, func.count(),
-    ).where(KnowledgeDocument.knowledge_base_id.in_(counts)).group_by(
-        KnowledgeDocument.knowledge_base_id, KnowledgeDocument.index_status, KnowledgeDocument.update_status,
-    ))
+    rows = db.execute(
+        select(
+            KnowledgeDocument.knowledge_base_id,
+            KnowledgeDocument.index_status,
+            KnowledgeDocument.update_status,
+            func.count(),
+        )
+        .where(KnowledgeDocument.knowledge_base_id.in_(counts))
+        .group_by(
+            KnowledgeDocument.knowledge_base_id,
+            KnowledgeDocument.index_status,
+            KnowledgeDocument.update_status,
+        )
+    )
     for base_id, state, update_state, total in rows:
         item = counts[base_id]
         item.total += total
@@ -142,9 +150,7 @@ def get_knowledge_base(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="read", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     return _base_reads(db, [base])[0]
 
 
@@ -157,9 +163,7 @@ def update_knowledge_base(
 ):
     """改名称/描述，或调整读取门（哪些 Agent 能通过工具检索）。"""
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="write", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     if payload.name is not None:
         base.name = payload.name
     if payload.description is not None:
@@ -192,18 +196,14 @@ def update_knowledge_base(
     return _base_reads(db, [base])[0]
 
 
-@router.delete(
-    "/knowledge-bases/{base_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS
-)
+@router.delete("/knowledge-bases/{base_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS)
 def delete_knowledge_base(
     base_id: str,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="write", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     lock_knowledge_base(db, base.id)
     AuditService(db).record(
         action="knowledge.delete",
@@ -237,11 +237,12 @@ def upload_document(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="write", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     document = add_document(
-        db, knowledge_base=base, name=payload.name, content=payload.content,
+        db,
+        knowledge_base=base,
+        name=payload.name,
+        content=payload.content,
         folder_path=validate_folder_path(payload.folder_path),
         sensitivity_level=payload.sensitivity,
     )
@@ -273,24 +274,18 @@ def list_documents(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="read", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     conditions = [KnowledgeDocument.knowledge_base_id == base_id]
     if folder is not None:
         conditions.append(KnowledgeDocument.folder_path == validate_folder_path(folder))
     if failed_only:
-        conditions.append(or_(
-            KnowledgeDocument.index_status == "failed", KnowledgeDocument.update_status == "failed",
-        ))
-    total = (
-        db.scalar(
-            select(func.count())
-            .select_from(KnowledgeDocument)
-            .where(*conditions)
+        conditions.append(
+            or_(
+                KnowledgeDocument.index_status == "failed",
+                KnowledgeDocument.update_status == "failed",
+            )
         )
-        or 0
-    )
+    total = db.scalar(select(func.count()).select_from(KnowledgeDocument).where(*conditions)) or 0
     items = db.scalars(
         select(KnowledgeDocument)
         .where(*conditions)

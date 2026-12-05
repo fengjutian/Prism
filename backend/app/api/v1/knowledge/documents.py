@@ -64,9 +64,7 @@ def get_document(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="read", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     document = get_or_404(db, KnowledgeDocument, document_id, "Knowledge document")
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
@@ -138,7 +136,10 @@ def queue_document_text_update(
             previous.pending_text = None
             previous.source_path = ""
     job = enqueue_index_job(
-        db, document=document, filename=document.name, pending_text=payload.content,
+        db,
+        document=document,
+        filename=document.name,
+        pending_text=payload.content,
     )
     AuditService(db).record(
         action="knowledge.document.text.update",
@@ -260,12 +261,15 @@ def download_original(
         "X-Content-Sensitivity": level,
     }
     job = db.scalars(
-        select(IndexJob).where(
+        select(IndexJob)
+        .where(
             IndexJob.knowledge_base_id == base_id,
             IndexJob.document_id == document.id,
             IndexJob.status == JOB_SUCCEEDED,
             IndexJob.source_path != "",
-        ).order_by(IndexJob.finished_at.desc()).limit(1)
+        )
+        .order_by(IndexJob.finished_at.desc())
+        .limit(1)
     ).first()
     if job is not None:
         try:
@@ -278,7 +282,8 @@ def download_original(
                 filename=job.filename,
                 media_type=(
                     _ORIGINAL_PREVIEW_TYPES.get(path.suffix.lower(), "application/octet-stream")
-                    if preview else "application/octet-stream"
+                    if preview
+                    else "application/octet-stream"
                 ),
                 headers=headers,
             )

@@ -143,8 +143,12 @@ async def get_principal(
         if method not in {"GET", "HEAD", "OPTIONS"} and request.url.path != "/api/v1/impersonation/end":
             allowed = grant.mode == impersonation.MODE_READ_WRITE
             impersonation.log_write(
-                db, grant=grant, actor=grant.grantor,
-                path=request.url.path, method=method, allowed=allowed,
+                db,
+                grant=grant,
+                actor=grant.grantor,
+                path=request.url.path,
+                method=method,
+                allowed=allowed,
             )
             if not allowed:
                 raise AppError(

@@ -52,9 +52,7 @@ class ApiKeyService:
         # name 是全局唯一约束，因此查重也必须跨租户，否则会漏判并撞库变成 500
         if (
             self._db.scalar(
-                select(ApiKey)
-                .where(ApiKey.name == name)
-                .execution_options(**{INCLUDE_ALL_TENANTS: True})
+                select(ApiKey).where(ApiKey.name == name).execution_options(**{INCLUDE_ALL_TENANTS: True})
             )
             is not None
         ):
@@ -228,16 +226,12 @@ class ApiKeyService:
                 self._db.commit()
             return None
 
-        has_admin = self._db.scalar(
-            select(ApiKey).where(ApiKey.role == "admin", ApiKey.enabled.is_(True))
-        )
+        has_admin = self._db.scalar(select(ApiKey).where(ApiKey.role == "admin", ApiKey.enabled.is_(True)))
         if has_admin is not None:
             return None
 
         raw = generate_api_key()
-        self._db.add(
-            self._bootstrap_key_record(name=f"bootstrap-admin-{key_prefix(raw)}", raw=raw)
-        )
+        self._db.add(self._bootstrap_key_record(name=f"bootstrap-admin-{key_prefix(raw)}", raw=raw))
         self._db.commit()
         return raw
 

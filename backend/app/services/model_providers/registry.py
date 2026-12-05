@@ -163,7 +163,8 @@ class ProviderRegistry:
     def route_for(self, logical_model: str) -> ModelRoute | None:
         """命中的路由规则；一条都没命中时返回 None。"""
         matches = [
-            route for route in self._routes
+            route
+            for route in self._routes
             if route.matches(logical_model)
             and (not logical_model.startswith(LOCAL_PREFIX) or route.match == logical_model)
         ]
@@ -191,9 +192,7 @@ class ProviderRegistry:
                 chain.append(candidate)
         return tuple(chain)
 
-    def _candidate(
-        self, provider_id: str, model: str, logical_model: str
-    ) -> Candidate | None:
+    def _candidate(self, provider_id: str, model: str, logical_model: str) -> Candidate | None:
         spec = self._providers.get(provider_id)
         if spec is None:
             # 启动期校验过，运行期走到这里说明配置被热改了——跳过而不是崩。
@@ -206,9 +205,7 @@ class ProviderRegistry:
     # 能力标记
     # ------------------------------------------------------------------
 
-    def capabilities_for(
-        self, logical_model: str, provider_id: str | None = None
-    ) -> ModelCapabilities | None:
+    def capabilities_for(self, logical_model: str, provider_id: str | None = None) -> ModelCapabilities | None:
         """按 "目录库 → provider/model → model" 的顺序查能力标记。
 
         同一个逻辑 id 出现在两个上游时，光看 model id 分不清是哪一个的能力，
@@ -253,9 +250,7 @@ def _spec_from_config(provider_id: str, config: ProviderConfig) -> ProviderSpec:
         base_url=config.base_url,
         api_key=config.api_key,
         timeout_seconds=(
-            config.timeout_seconds
-            if config.timeout_seconds is not None
-            else settings.model_timeout_seconds
+            config.timeout_seconds if config.timeout_seconds is not None else settings.model_timeout_seconds
         ),
         default_model=config.model,
     )
@@ -301,14 +296,10 @@ def _legacy_spec() -> ProviderSpec:
     )
 
 
-def _routes_from_config(
-    configs: list[RouteConfig], providers: dict[str, ProviderSpec]
-) -> tuple[ModelRoute, ...]:
+def _routes_from_config(configs: list[RouteConfig], providers: dict[str, ProviderSpec]) -> tuple[ModelRoute, ...]:
     routes: list[ModelRoute] = []
     for item in configs:
-        fallbacks = tuple(
-            FallbackSpec(provider=fb.provider, model=fb.model) for fb in item.fallbacks
-        )
+        fallbacks = tuple(FallbackSpec(provider=fb.provider, model=fb.model) for fb in item.fallbacks)
         routes.append(
             ModelRoute(
                 match=item.match,
@@ -320,9 +311,7 @@ def _routes_from_config(
     return tuple(routes)
 
 
-def validate_routes(
-    routes: tuple[ModelRoute, ...], providers: dict[str, ProviderSpec]
-) -> None:
+def validate_routes(routes: tuple[ModelRoute, ...], providers: dict[str, ProviderSpec]) -> None:
     """启动期校验：路由引用的上游必须存在。
 
     **写错直接启动失败**——路由写错等到运行时才发现，症状是「某个模型
@@ -350,11 +339,7 @@ def validate_provider_kinds(providers: dict[str, ProviderSpec]) -> None:
     一句话都不说」，与「上游类型写错了」之间没有任何线索，排查成本远高于
     启动报错（与 `validate_routes` 同一个立场）。
     """
-    unknown = {
-        provider_id: spec.kind
-        for provider_id, spec in providers.items()
-        if not is_known_kind(spec.kind)
-    }
+    unknown = {provider_id: spec.kind for provider_id, spec in providers.items() if not is_known_kind(spec.kind)}
     if not unknown:
         return
     raise AppError(
@@ -371,9 +356,7 @@ def build_registry(
     route_configs: list[RouteConfig] | None = None,
 ) -> ProviderRegistry:
     """按配置构造注册表并校验。"""
-    provider_configs = (
-        provider_configs if provider_configs is not None else settings.model_providers
-    )
+    provider_configs = provider_configs if provider_configs is not None else settings.model_providers
     route_configs = route_configs if route_configs is not None else settings.model_routes
 
     if not provider_configs:
@@ -384,8 +367,7 @@ def build_registry(
         return ProviderRegistry(providers, routes)
 
     providers = {
-        provider_id: _spec_from_config(provider_id, config)
-        for provider_id, config in provider_configs.items()
+        provider_id: _spec_from_config(provider_id, config) for provider_id, config in provider_configs.items()
     }
     validate_provider_kinds(providers)
     routes = _routes_from_config(route_configs, providers)
@@ -449,8 +431,11 @@ def get_registry() -> ProviderRegistry:
             provider = public_record(row)
             provider_id = LOCAL_PREFIX + provider.id
             specs[provider_id] = ProviderSpec(
-                id=provider_id, kind="openai_compatible", base_url=provider.base_url,
-                api_key=provider_key(row), timeout_seconds=settings.model_timeout_seconds,
+                id=provider_id,
+                kind="openai_compatible",
+                base_url=provider.base_url,
+                api_key=provider_key(row),
+                timeout_seconds=settings.model_timeout_seconds,
             )
             routes[:0] = [
                 ModelRoute(match=model_alias(provider.id, model), provider=provider_id, model=model)

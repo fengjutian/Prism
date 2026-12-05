@@ -147,10 +147,7 @@ SKILL_TOOLS: tuple[SkillTool, ...] = (
     ),
     SkillTool(
         name=SKILL_REMOVE_TOOL,
-        description=(
-            "删除当前租户的一个技能（按名称）。"
-            "仍被 Agent 引用的技能删不掉——先在那些 Agent 里移除它。"
-        ),
+        description=("删除当前租户的一个技能（按名称）。仍被 Agent 引用的技能删不掉——先在那些 Agent 里移除它。"),
         schema={
             "type": "object",
             "properties": {
@@ -240,7 +237,7 @@ def _search_market(query: str) -> dict[str, Any]:
     return {
         "count": len(entries),
         "entries": [entry.to_dict() for entry in entries],
-        "hint": "安装市场条目：skill.install(source=\"skillhub:<id>\")。",
+        "hint": '安装市场条目：skill.install(source="skillhub:<id>")。',
     }
 
 
@@ -306,9 +303,7 @@ def _remove_skill(db: Session, name: str, *, agent_id: str | None) -> dict[str, 
             status_code=409,
             details={
                 "skill": skill.name,
-                "referenced_by": [
-                    {"id": agent.id, "name": agent.name} for agent in referencing
-                ],
+                "referenced_by": [{"id": agent.id, "name": agent.name} for agent in referencing],
             },
         )
     skill_package.remove_package_files(skill.package_dir or "")
@@ -335,9 +330,7 @@ def run_skill_tool(
         return _search_market(str(arguments.get("query") or ""))
     if tool_name == SKILL_INSPECT_TOOL:
         try:
-            return _inspect_source(
-                str(arguments.get("source") or ""), str(arguments.get("subpath") or "")
-            )
+            return _inspect_source(str(arguments.get("source") or ""), str(arguments.get("subpath") or ""))
         except SkillSourceError as exc:
             raise AppError(exc.code, exc.message, status_code=exc.status_code) from exc
     if tool_name == SKILL_INSTALL_TOOL:
@@ -349,6 +342,4 @@ def run_skill_tool(
             raise AppError(exc.code, exc.message, status_code=exc.status_code) from exc
     if tool_name == SKILL_REMOVE_TOOL:
         return _remove_skill(db, str(arguments.get("name") or ""), agent_id=agent_id)
-    raise AppError(
-        ErrorCode.VALIDATION_ERROR, f"未知的技能管理工具：{tool_name}", status_code=422
-    )
+    raise AppError(ErrorCode.VALIDATION_ERROR, f"未知的技能管理工具：{tool_name}", status_code=422)

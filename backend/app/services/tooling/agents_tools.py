@@ -37,8 +37,7 @@ AGENT_LIST_SCHEMA: dict[str, Any] = {
 }
 
 AGENT_LIST_DESCRIPTION = (
-    "列出当前租户里的 Agent（id / 名字 / 描述 / 模型），用于决定把任务派给谁。"
-    "派活时把 id 传给 spawn_subagent。"
+    "列出当前租户里的 Agent（id / 名字 / 描述 / 模型），用于决定把任务派给谁。派活时把 id 传给 spawn_subagent。"
 )
 
 
@@ -55,9 +54,7 @@ def run_agent_list(
     rows = list(db.scalars(select(Agent).order_by(Agent.name)).all())
     if needle:
         rows = [
-            row
-            for row in rows
-            if needle in (row.name or "").lower() or needle in (row.description or "").lower()
+            row for row in rows if needle in (row.name or "").lower() or needle in (row.description or "").lower()
         ]
     truncated = len(rows) > limit
     items = [

@@ -133,12 +133,7 @@ def forbidden_option(name: str, argv: list[str]) -> str | None:
             if token == rule or head == rule:
                 return rule
             # 短选项允许把值连写在后面（sort -oFILE）。
-            if (
-                not rule.startswith("--")
-                and len(rule) == 2
-                and token.startswith(rule)
-                and len(token) > 2
-            ):
+            if not rule.startswith("--") and len(rule) == 2 and token.startswith(rule) and len(token) > 2:
                 return rule
     return None
 

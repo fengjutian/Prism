@@ -193,9 +193,7 @@ def password_login(
     前端要读它放进 `X-CSRF-Token` 头）。响应体里的 `access_token` **照旧保留**——
     现有前端测试与外部脚本不破。
     """
-    raw, session, user = PasswordAuthService(db).login(
-        username=payload.username, password=payload.password
-    )
+    raw, session, user = PasswordAuthService(db).login(username=payload.username, password=payload.password)
     tenant_token = set_tenant(user.tenant_id)
     try:
         AuditService(db).record(
@@ -210,12 +208,8 @@ def password_login(
     finally:
         reset_tenant(tenant_token)
     if cookie_session.cookie_enabled():
-        cookie_session.set_session_cookies(
-            response, session_token=raw, csrf_token=cookie_session.new_csrf_token()
-        )
-    return PasswordLoginResult(
-        access_token=raw, token_type="bearer", expires_at=session.expires_at
-    )
+        cookie_session.set_session_cookies(response, session_token=raw, csrf_token=cookie_session.new_csrf_token())
+    return PasswordLoginResult(access_token=raw, token_type="bearer", expires_at=session.expires_at)
 
 
 @router.post("/auth/password/logout", status_code=status.HTTP_204_NO_CONTENT)

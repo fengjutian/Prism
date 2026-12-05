@@ -50,8 +50,10 @@ class PolicyEngine:
             agent = self._db.get(Agent, agent_id) if agent_id else None
             is_write = tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
             if (
-                settings.local_directory_config_file and current_tenant() == DEFAULT_TENANT
-                and agent and tool.execution_type == "builtin"
+                settings.local_directory_config_file
+                and current_tenant() == DEFAULT_TENANT
+                and agent
+                and tool.execution_type == "builtin"
                 and agent.local_directory_access in {"read", "edit"}
                 and agent.local_directory_grant_key
                 and agent.local_directory_grant_key == local_directory_grant_key()
@@ -62,7 +64,9 @@ class PolicyEngine:
                     return decision
                 return PolicyDecision(allowed=True, reason="Agent 本地目录权限已授权", effect=ALLOW)
             return PolicyDecision(
-                allowed=False, reason="该操作未获得 Agent 本地目录权限", effect=DENY,
+                allowed=False,
+                reason="该操作未获得 Agent 本地目录权限",
+                effect=DENY,
             )
         verified_builtin = tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS
         isolated_executor = (
@@ -88,9 +92,7 @@ class PolicyEngine:
         if agent_id in settings.local_directory_restricted_agents:
             return True
         agent = self._db.get(Agent, agent_id)
-        return bool(agent and (
-            agent.directory_guard_enabled or agent.local_directory_access in {"read", "edit"}
-        ))
+        return bool(agent and (agent.directory_guard_enabled or agent.local_directory_access in {"read", "edit"}))
 
     def evaluate(self, *, agent_id: str | None, tool_name: str) -> PolicyDecision:
         """按「优先级 → 适用范围 → deny 优先」的顺序选出生效规则。"""

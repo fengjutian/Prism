@@ -1225,6 +1225,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({reason}),
     }),
+  /** 回答 ask_user_question：答案作为那次工具调用的结果回灌，不执行工具本体。 */
+  answerApproval: (id: string, answers: {question: string; answer: string}[]) =>
+    request<SendMessageResponse | {status: string}>(`/approvals/${id}/answer`, {
+      method: "POST",
+      body: JSON.stringify({answers}),
+    }),
   approvalFlows: () => request<ApprovalFlow[]>("/approval-flows"),
   createApprovalFlow: (data: {
     name: string;

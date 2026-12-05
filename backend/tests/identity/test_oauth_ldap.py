@@ -38,9 +38,14 @@ def _patch_oauth_transport(monkeypatch, *, token_status: int = 200) -> None:
             return httpx.Response(200, json={"access_token": "at-1", "token_type": "bearer"})
         if request.url.path.endswith("/userinfo"):
             assert request.headers["authorization"] == "Bearer at-1"
-            return httpx.Response(200, json={
-                "sub": "u-1", "email": "user@example.com", "name": "OAuth User",
-            })
+            return httpx.Response(
+                200,
+                json={
+                    "sub": "u-1",
+                    "email": "user@example.com",
+                    "name": "OAuth User",
+                },
+            )
         return httpx.Response(404)
 
     real_client = httpx.AsyncClient
@@ -108,7 +113,8 @@ def test_oauth_callback_rejects_a_tampered_state(client, monkeypatch):
     state = httpx.URL(_start(client)["authorize_url"]).params["state"]
     tampered = state[:-1] + ("A" if state[-1] != "A" else "B")
     response = client.post(
-        "/api/v1/auth/oauth/callback", json={"code": "code-1", "state": tampered},
+        "/api/v1/auth/oauth/callback",
+        json={"code": "code-1", "state": tampered},
     )
     assert response.status_code == 422
 
@@ -124,9 +130,13 @@ def test_oauth_callback_reports_a_failed_code_exchange(client, monkeypatch):
 def test_oauth_disabled_returns_404(client, monkeypatch):
     monkeypatch.setattr(settings, "oauth_login_enabled", False)
     assert client.get("/api/v1/auth/oauth/start").status_code == 404
-    assert client.post(
-        "/api/v1/auth/oauth/callback", json={"code": "c", "state": "s"},
-    ).status_code == 404
+    assert (
+        client.post(
+            "/api/v1/auth/oauth/callback",
+            json={"code": "c", "state": "s"},
+        ).status_code
+        == 404
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -138,9 +148,11 @@ class _FakeConnection:
     def __init__(self, server, *, user, password, receive_timeout, auto_bind):
         if password != "ldap-secret":
             raise RuntimeError("invalid credentials")
-        self.response = [{
-            "attributes": {"mail": ["alice@example.com"], "cn": ["Alice"]},
-        }]
+        self.response = [
+            {
+                "attributes": {"mail": ["alice@example.com"], "cn": ["Alice"]},
+            }
+        ]
 
     def search(self, *args, **kwargs):
         return True
@@ -166,7 +178,9 @@ def _fake_ldap(monkeypatch) -> None:
     monkeypatch.setattr(settings, "ldap_enabled", True)
     monkeypatch.setattr(settings, "ldap_url", "ldap://ldap.example.com:389")
     monkeypatch.setattr(
-        settings, "ldap_user_dn_template", "uid={username},ou=people,dc=example,dc=com",
+        settings,
+        "ldap_user_dn_template",
+        "uid={username},ou=people,dc=example,dc=com",
     )
 
 
@@ -203,7 +217,8 @@ def test_ldap_rejects_wrong_password(client, monkeypatch):
 def test_ldap_disabled_returns_404(client, monkeypatch):
     monkeypatch.setattr(settings, "ldap_enabled", False)
     response = client.post(
-        "/api/v1/auth/ldap/login", json={"username": "a", "password": "b"},
+        "/api/v1/auth/ldap/login",
+        json={"username": "a", "password": "b"},
     )
     assert response.status_code == 404
 
@@ -213,7 +228,8 @@ def test_ldap_missing_template_returns_503(client, monkeypatch):
     monkeypatch.setattr(settings, "ldap_url", "ldap://ldap.example.com")
     monkeypatch.setattr(settings, "ldap_user_dn_template", "")
     response = client.post(
-        "/api/v1/auth/ldap/login", json={"username": "a", "password": "b"},
+        "/api/v1/auth/ldap/login",
+        json={"username": "a", "password": "b"},
     )
     assert response.status_code == 503
 

@@ -59,9 +59,7 @@ _ERRORS = {
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
 # 占位路由：依赖缺失时注册，明确告诉调用方"服务端没装依赖"
-unavailable_router = APIRouter(
-    prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)]
-)
+unavailable_router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
 
 async def _validated_upload(file: UploadFile) -> tuple[str, bytes]:
@@ -69,7 +67,9 @@ async def _validated_upload(file: UploadFile) -> tuple[str, bytes]:
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"文件超过上限（{limit // 1024 // 1024} MB）", status_code=413,
+            ErrorCode.VALIDATION_ERROR,
+            f"文件超过上限（{limit // 1024 // 1024} MB）",
+            status_code=413,
         )
     filename = safe_display_filename(file.filename or "upload.txt")
     ensure_supported_filename(filename)
@@ -117,9 +117,7 @@ async def upload_document_file(
     )
     db.add(document)
     db.flush()
-    job = enqueue_index_job(
-        db, document=document, filename=filename, source_path=source_path
-    )
+    job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
     AuditService(db).record(
         action="knowledge.document.upload",
         actor=principal_actor(principal),
@@ -172,8 +170,10 @@ async def replace_document_file(
         job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
         document.sync_digest = ""
         AuditService(db).record(
-            action="knowledge.document.replace", actor=principal_actor(principal),
-            resource=f"knowledge_document:{document.id}", decision="allow",
+            action="knowledge.document.replace",
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}",
+            decision="allow",
             reason="上传新版文件并保留已发布索引",
             detail={"knowledge_base_id": base.id, "filename": filename, "index_job_id": job.id},
         )
@@ -211,16 +211,23 @@ async def sync_folder_file(
     filename, data = await _validated_upload(file)
     digest = sha256(data).hexdigest()
     lock_knowledge_base(db, base_id)
-    document = db.scalar(select(KnowledgeDocument).where(
-        KnowledgeDocument.knowledge_base_id == base_id,
-        KnowledgeDocument.sync_source_key == source_key,
-        KnowledgeDocument.sync_relative_path == relative_path,
-    ))
+    document = db.scalar(
+        select(KnowledgeDocument).where(
+            KnowledgeDocument.knowledge_base_id == base_id,
+            KnowledgeDocument.sync_source_key == source_key,
+            KnowledgeDocument.sync_relative_path == relative_path,
+        )
+    )
     obsolete_source = ""
     if document is None:
         document = KnowledgeDocument(
-            knowledge_base_id=base_id, name=filename, folder_path=folder_path, content="",
-            index_status=DOC_PENDING, sync_source_key=source_key, sync_relative_path=relative_path,
+            knowledge_base_id=base_id,
+            name=filename,
+            folder_path=folder_path,
+            content="",
+            index_status=DOC_PENDING,
+            sync_source_key=source_key,
+            sync_relative_path=relative_path,
             sensitivity=sensitivity.normalize_or(base.sensitivity, sensitivity.default_level()),
             sensitivity_source="inherited",
         )
@@ -249,9 +256,12 @@ async def sync_folder_file(
         document.sync_digest = digest
         job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
         AuditService(db).record(
-            action="knowledge.folder_sync.queue", actor=principal_actor(principal),
-            resource=f"knowledge_document:{document.id}", decision="allow",
-            reason="提交本地目录同步", detail={"index_job_id": job.id},
+            action="knowledge.folder_sync.queue",
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}",
+            decision="allow",
+            reason="提交本地目录同步",
+            detail={"index_job_id": job.id},
         )
         document_id = document.id
         db.commit()
@@ -284,7 +294,6 @@ async def upload_document_file_unavailable(
 ):
     raise AppError(
         ErrorCode.VALIDATION_ERROR,
-        "服务端未安装 python-multipart，暂不支持文件上传；"
-        "请执行 pip install -r backend/requirements.txt 后重启",
+        "服务端未安装 python-multipart，暂不支持文件上传；请执行 pip install -r backend/requirements.txt 后重启",
         status_code=501,
     )

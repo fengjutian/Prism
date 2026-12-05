@@ -184,9 +184,7 @@ def test_packages_are_tenant_scoped(client, tenant_key):
     _publish(client, _manifest())
     other = tenant_key("tenant-b")
     assert client.get("/api/v1/expert-packages", headers=H(other)).json() == []
-    assert (
-        client.get("/api/v1/expert-packages/ops-pack", headers=H(other)).status_code == 404
-    )
+    assert client.get("/api/v1/expert-packages/ops-pack", headers=H(other)).status_code == 404
 
 
 def test_market_actions_are_audited(client):
@@ -194,8 +192,6 @@ def test_market_actions_are_audited(client):
     client.post("/api/v1/expert-packages/ops-pack/install", json={})
     client.post("/api/v1/expert-packages/ops-pack/uninstall")
 
-    logs = client.get(
-        "/api/v1/audit-logs", params={"action": "expert."}
-    ).json()
+    logs = client.get("/api/v1/audit-logs", params={"action": "expert."}).json()
     actions = {item["action"] for item in logs["items"]}
     assert {"expert.publish", "expert.install", "expert.uninstall"} <= actions

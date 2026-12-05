@@ -85,9 +85,12 @@ async def install_online_skill(
     entry_id = f"skillhub-cn:{payload.slug}:{payload.version}"
     skill = skill_package_service.install_online_zip(db, archive, entry_id)
     AuditService(db).record(
-        action="skill.package.install", actor=principal_actor(principal),
-        resource=f"skill:{skill.name}", decision="allow",
-        reason="从 SkillHub.cn 安装技能包", detail={"entry": entry_id},
+        action="skill.package.install",
+        actor=principal_actor(principal),
+        resource=f"skill:{skill.name}",
+        decision="allow",
+        reason="从 SkillHub.cn 安装技能包",
+        detail={"entry": entry_id},
     )
     db.commit()
     db.refresh(skill)
@@ -229,11 +232,7 @@ def list_skill_packages(
     """
     total = count_rows(db, Skill, Skill.package_source.like("hub:%"))
     items = db.scalars(
-        select(Skill)
-        .where(Skill.package_source.like("hub:%"))
-        .order_by(Skill.name)
-        .limit(limit)
-        .offset(offset)
+        select(Skill).where(Skill.package_source.like("hub:%")).order_by(Skill.name).limit(limit).offset(offset)
     ).all()
     return Page[SkillPackageRead](
         items=[_package_read(skill) for skill in items],
@@ -280,9 +279,7 @@ def uninstall_skill_package(
             status_code=409,
             details={
                 "skill": skill.name,
-                "referenced_by": [
-                    {"id": agent.id, "name": agent.name} for agent in referencing
-                ],
+                "referenced_by": [{"id": agent.id, "name": agent.name} for agent in referencing],
             },
         )
 

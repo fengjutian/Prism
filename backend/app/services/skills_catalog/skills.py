@@ -47,9 +47,7 @@ def inactive_skills(db: Session, names: list[str] | None) -> list[str]:
     """
     if not names:
         return []
-    rows = db.execute(
-        select(Skill.name, Skill.enabled).where(Skill.name.in_(names))
-    ).all()
+    rows = db.execute(select(Skill.name, Skill.enabled).where(Skill.name.in_(names))).all()
     disabled = {name for name, enabled in rows if not enabled}
     return [name for name in names if name in disabled]
 
@@ -97,10 +95,7 @@ def compose_system_prompt_parts(db: Session, agent: Agent) -> tuple[str, list[st
     if not names:
         return base, [], 0
 
-    skills = {
-        skill.name: skill
-        for skill in db.scalars(select(Skill).where(Skill.name.in_(names))).all()
-    }
+    skills = {skill.name: skill for skill in db.scalars(select(Skill).where(Skill.name.in_(names))).all()}
 
     budget = max(0, runtime_config.get_setting("skill_max_chars"))
     sections: list[str] = []

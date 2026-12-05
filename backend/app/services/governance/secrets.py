@@ -180,9 +180,7 @@ def assert_secrets_exist(db: Session, names: list[str]) -> None:
     unique = sorted({name for name in names if name})
     if not unique:
         return
-    found = set(
-        db.scalars(select(Secret.name).where(Secret.name.in_(unique))).all()
-    )
+    found = set(db.scalars(select(Secret.name).where(Secret.name.in_(unique))).all())
     missing = [name for name in unique if name not in found]
     if missing:
         raise AppError(
@@ -203,9 +201,7 @@ def _substitute(text: str, resolver) -> tuple[str, list[str]]:
     return PLACEHOLDER.sub(replace, text), used
 
 
-def resolve_arguments(
-    db: Session, agent: Agent, arguments: dict[str, Any]
-) -> tuple[dict[str, Any], list[str]]:
+def resolve_arguments(db: Session, agent: Agent, arguments: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """把参数里的占位符换成明文，返回 (新参数, 用到的 secret 名)。
 
     失败一律抛 `secret_forbidden`：不区分「名称不存在」与「未授权」，

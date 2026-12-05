@@ -88,9 +88,7 @@ def read_tenant_values(db: Session, keys: list[str]) -> dict[str, Any]:
         spec = runtime_config.WHITELIST.get(row.key)
         if spec is None or spec.value_type != row.value_type:
             continue
-        plaintext = decrypt_for_aad(
-            row.value, aad_for(tenant_id, row.key), label=f"运行时配置 {row.key}"
-        )
+        plaintext = decrypt_for_aad(row.value, aad_for(tenant_id, row.key), label=f"运行时配置 {row.key}")
         values[row.key] = decode_value(plaintext, row.value_type)
     return values
 
@@ -108,9 +106,7 @@ class RuntimeSettingService:
         tenant_id = current_tenant()
         return list(
             self._db.scalars(
-                select(RuntimeSetting)
-                .where(RuntimeSetting.tenant_id == tenant_id)
-                .order_by(RuntimeSetting.key)
+                select(RuntimeSetting).where(RuntimeSetting.tenant_id == tenant_id).order_by(RuntimeSetting.key)
             ).all()
         )
 
@@ -157,9 +153,7 @@ class RuntimeSettingService:
             detail={"key": key, "value_type": spec.value_type},
         )
 
-        ciphertext = encrypt_for_aad(
-            encode_value(typed, spec.value_type), aad_for(tenant_id, key)
-        )
+        ciphertext = encrypt_for_aad(encode_value(typed, spec.value_type), aad_for(tenant_id, key))
         row = self.get_row(key)
         if row is None:
             row = RuntimeSetting(
@@ -183,9 +177,7 @@ class RuntimeSettingService:
         except IntegrityError as exc:
             # 并发写同一个键：(tenant_id, key) 唯一约束兜底。
             self._db.rollback()
-            raise AppError(
-                ErrorCode.CONFLICT, "该租户的同名运行时配置已存在", status_code=409
-            ) from exc
+            raise AppError(ErrorCode.CONFLICT, "该租户的同名运行时配置已存在", status_code=409) from exc
         # 立刻失效缓存：改完就要生效，不必重启，也不必等缓存过期。
         runtime_config.invalidate_tenant(tenant_id)
         return row

@@ -159,11 +159,9 @@ def test_safe_relative_path_behavior_is_unchanged():
 class _DummyBackend:
     """只满足协议形状的后端，用来验证注册表确实按名字取。"""
 
-    def write_bytes(self, key: str, data: bytes) -> None:
-        ...
+    def write_bytes(self, key: str, data: bytes) -> None: ...
 
-    def write_from(self, key: str, source: Path) -> None:
-        ...
+    def write_from(self, key: str, source: Path) -> None: ...
 
     def read_bytes(self, key: str) -> bytes:
         return b""
@@ -171,14 +169,12 @@ class _DummyBackend:
     def exists(self, key: str) -> bool:
         return False
 
-    def delete(self, key: str) -> None:
-        ...
+    def delete(self, key: str) -> None: ...
 
     def list_keys(self, prefix: str = "") -> list[str]:
         return []
 
-    def delete_prefix(self, prefix: str) -> None:
-        ...
+    def delete_prefix(self, prefix: str) -> None: ...
 
     def materialize(self, key: str) -> Path:
         return Path(key)
@@ -317,17 +313,13 @@ def test_persist_keeps_the_old_path_layout(monkeypatch: pytest.MonkeyPatch, tmp_
         assert stored_path(row) == expected.resolve()
 
 
-def test_skill_resources_go_through_the_backend(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-):
+def test_skill_resources_go_through_the_backend(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     artifact_dir = tmp_path / "artifacts"
     monkeypatch.setattr(settings, "storage_backend", "local")
     monkeypatch.setattr(settings, "artifact_dir", str(artifact_dir))
 
     relative = "skills/default/report-writer"
-    get_storage_backend().write_bytes(
-        f"{relative}/templates/outline.md", "# 提纲\n".encode()
-    )
+    get_storage_backend().write_bytes(f"{relative}/templates/outline.md", "# 提纲\n".encode())
 
     skill = Skill(name="report-writer", package_dir=relative)
     assert installed_resource_files(skill) == ["templates/outline.md"]

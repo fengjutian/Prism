@@ -88,10 +88,7 @@ def list_runtime_settings(
     rows = {row.key: row for row in service.list_rows()}
     return RuntimeSettingsRead(
         enabled=runtime_config.enabled(),
-        items=[
-            _item(spec, rows.get(spec.key))
-            for spec in runtime_config.WHITELIST.values()
-        ],
+        items=[_item(spec, rows.get(spec.key)) for spec in runtime_config.WHITELIST.values()],
     )
 
 

@@ -151,9 +151,7 @@ def admin_tenant_api_keys(
     只返回摘要与前缀：**明文不存在**，库里只有 SHA-256 摘要，DTO 里也没有摘要字段。
     """
     keys = AdminService(db).api_keys(tenant_id)
-    users = {
-        user.id: user for user in UserService(db).list_for_tenant(tenant_id, cross_tenant=True)
-    }
+    users = {user.id: user for user in UserService(db).list_for_tenant(tenant_id, cross_tenant=True)}
     return [_api_key_read(key, users) for key in keys]
 
 
@@ -209,9 +207,7 @@ def admin_rebind_api_key_user(
     只能绑到**同一个租户**里的人——跨租户搬数据是不允许的。
     """
     record = ApiKeyService(db).rebind_user(key_id, payload.user_id, tenant_id=tenant_id)
-    users = {
-        user.id: user for user in UserService(db).list_for_tenant(tenant_id, cross_tenant=True)
-    }
+    users = {user.id: user for user in UserService(db).list_for_tenant(tenant_id, cross_tenant=True)}
     AuditService(db).record(
         action="apikey.rebind_user",
         actor=principal_actor(principal),

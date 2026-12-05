@@ -48,9 +48,7 @@ def _read_run(db: Session, principal: Principal, run_id: str) -> Run:
     if run.conversation_id is not None:
         conversation = db.get(Conversation, run.conversation_id)
         if conversation is not None:
-            abac.enforce(
-                db, principal, action="read", resource_type="conversation", resource=conversation
-            )
+            abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
         elif abac.conversation_read_filter(db, principal, Run.conversation_id):
             raise AppError(ErrorCode.NOT_FOUND, "Conversation not found", status_code=404)
     return run
@@ -60,13 +58,16 @@ def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
     run = _read_run(db, principal, run_id)
     agent = get_or_404(db, Agent, run.agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
-    invocations = list(db.scalars(
-        select(ToolInvocation).where(
-            ToolInvocation.run_id == run_id,
-            ToolInvocation.tool_name.in_(LOCAL_DIRECTORY_WRITE_TOOLS),
+    invocations = list(
+        db.scalars(
+            select(ToolInvocation)
+            .where(
+                ToolInvocation.run_id == run_id,
+                ToolInvocation.tool_name.in_(LOCAL_DIRECTORY_WRITE_TOOLS),
+            )
+            .order_by(ToolInvocation.started_at, ToolInvocation.id)
         )
-        .order_by(ToolInvocation.started_at, ToolInvocation.id)
-    ))
+    )
     return agent, invocations, run.finished_at is not None and run.checkpoint is None
 
 
@@ -104,16 +105,22 @@ def _checkpoint_plan(agent, invocations, finished):
                 conflict = "File is missing, unreadable, or outside the current grant"
             if conflict:
                 reason = "Resolve file conflicts before rewinding"
-        files.append({
-            "path": path, "conflict": conflict is not None, "reason": conflict,
-            "rewound": bool(checkpoint.get("rewound")),
-            "diff": "".join(unified_diff(
-                (checkpoint["before"] or "").splitlines(keepends=True),
-                checkpoint["after"].splitlines(keepends=True),
-                fromfile="/dev/null" if checkpoint["before"] is None else f"a/{path}",
-                tofile=f"b/{path}",
-            )),
-        })
+        files.append(
+            {
+                "path": path,
+                "conflict": conflict is not None,
+                "reason": conflict,
+                "rewound": bool(checkpoint.get("rewound")),
+                "diff": "".join(
+                    unified_diff(
+                        (checkpoint["before"] or "").splitlines(keepends=True),
+                        checkpoint["after"].splitlines(keepends=True),
+                        fromfile="/dev/null" if checkpoint["before"] is None else f"a/{path}",
+                        tofile=f"b/{path}",
+                    )
+                ),
+            }
+        )
     return list(groups.values()), {"files": files, "reason": reason, "can_rewind": bool(files) and reason is None}
 
 
@@ -138,7 +145,9 @@ def rewind_file_checkpoint(
     checkpoints, preview = _checkpoint_plan(agent, invocations, finished)
     if not preview["can_rewind"]:
         raise AppError(
-            ErrorCode.VALIDATION_ERROR, preview["reason"] or "No file checkpoints", status_code=409,
+            ErrorCode.VALIDATION_ERROR,
+            preview["reason"] or "No file checkpoints",
+            status_code=409,
         )
     applied = []
     try:
@@ -168,8 +177,11 @@ def rewind_file_checkpoint(
         if invocation.file_checkpoint:
             invocation.file_checkpoint = {**invocation.file_checkpoint, "rewound": True}
     AuditService(db).record(
-        action="run.file_checkpoint.rewind", actor=f"key:{principal.key_id}",
-        resource=f"run:{run_id}", decision="allow", reason="Restored pre-write file content",
+        action="run.file_checkpoint.rewind",
+        actor=f"key:{principal.key_id}",
+        resource=f"run:{run_id}",
+        decision="allow",
+        reason="Restored pre-write file content",
         detail={"paths": [checkpoint["path"] for checkpoint in checkpoints]},
     )
     db.commit()
@@ -218,17 +230,13 @@ def list_runs(
         conditions.append(Run.status == status)
     if q and q.strip():
         term = q.strip()
-        conditions.append(
-            or_(prefix_condition(Run.id, term), prefix_condition(Run.conversation_id, term))
-        )
+        conditions.append(or_(prefix_condition(Run.id, term), prefix_condition(Run.conversation_id, term)))
 
     total = count_rows(db, Run, *conditions)
     statement = select(Run)
     if conditions:
         statement = statement.where(*conditions)
-    items = db.scalars(
-        statement.order_by(Run.started_at.desc(), Run.id).limit(limit).offset(offset)
-    ).all()
+    items = db.scalars(statement.order_by(Run.started_at.desc(), Run.id).limit(limit).offset(offset)).all()
     return Page[RunRead](items=items, total=total, limit=limit, offset=offset)
 
 
@@ -334,10 +342,6 @@ def list_run_events(
     _read_run(db, _principal, run_id)
     total = count_rows(db, RunEvent, RunEvent.run_id == run_id)
     items = db.scalars(
-        select(RunEvent)
-        .where(RunEvent.run_id == run_id)
-        .order_by(RunEvent.seq)
-        .limit(limit)
-        .offset(offset)
+        select(RunEvent).where(RunEvent.run_id == run_id).order_by(RunEvent.seq).limit(limit).offset(offset)
     ).all()
     return Page[RunEventRead](items=items, total=total, limit=limit, offset=offset)

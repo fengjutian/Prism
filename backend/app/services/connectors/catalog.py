@@ -116,15 +116,11 @@ def _require_text(item: dict[str, Any], key: str, *, where: str) -> str:
 def _parse_credentials(item: dict[str, Any], *, where: str) -> tuple[CredentialField, ...]:
     raw = item.get("credential_fields") or []
     if not isinstance(raw, list):
-        raise AppError(
-            ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 credential_fields 不是数组"
-        )
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 credential_fields 不是数组")
     fields: list[CredentialField] = []
     for spec in raw:
         if not isinstance(spec, dict):
-            raise AppError(
-                ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 credential_fields 项不是对象"
-            )
+            raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 credential_fields 项不是对象")
         fields.append(
             CredentialField(
                 key=_require_text(spec, "key", where=where),
@@ -191,26 +187,18 @@ def _load(path_str: str) -> tuple[ConnectorEntry, ...]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
-        raise AppError(
-            ErrorCode.INTERNAL_ERROR, f"连接器目录不存在：{path}", status_code=500
-        ) from exc
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录不存在：{path}", status_code=500) from exc
     except json.JSONDecodeError as exc:
-        raise AppError(
-            ErrorCode.INTERNAL_ERROR, f"连接器目录不是合法 JSON：{exc}", status_code=500
-        ) from exc
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录不是合法 JSON：{exc}", status_code=500) from exc
     items = raw.get("connectors") if isinstance(raw, dict) else None
     if not isinstance(items, list) or not items:
-        raise AppError(
-            ErrorCode.INTERNAL_ERROR, f"连接器目录 {path} 里没有 connectors 数组"
-        )
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {path} 里没有 connectors 数组")
     entries: list[ConnectorEntry] = []
     seen: set[str] = set()
     for item in items:
         entry = _parse_entry(item)
         if entry.kind in seen:
-            raise AppError(
-                ErrorCode.INTERNAL_ERROR, f"连接器目录里 kind={entry.kind!r} 重复"
-            )
+            raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录里 kind={entry.kind!r} 重复")
         seen.add(entry.kind)
         entries.append(entry)
     return tuple(entries)

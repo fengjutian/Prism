@@ -81,11 +81,7 @@ def _schedule_matches(moment: datetime) -> bool:
 
 def _active_tenant_ids(db: Session) -> list[str]:
     """要备份的租户：全部**启用中**的租户（停用的租户不备份）。"""
-    return list(
-        db.scalars(
-            select(Tenant.id).where(Tenant.status == STATUS_ACTIVE).order_by(Tenant.id)
-        ).all()
-    )
+    return list(db.scalars(select(Tenant.id).where(Tenant.status == STATUS_ACTIVE).order_by(Tenant.id)).all())
 
 
 def perform_backup(

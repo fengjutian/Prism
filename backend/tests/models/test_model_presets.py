@@ -237,9 +237,7 @@ def test_old_database_without_capabilities_column(tmp_path, monkeypatch):
         "CREATE TABLE providers (id TEXT PRIMARY KEY, name TEXT NOT NULL, "
         "base_url TEXT NOT NULL, enabled INTEGER NOT NULL, models TEXT NOT NULL, secret TEXT NOT NULL)"
     )
-    db.execute(
-        "INSERT INTO providers VALUES ('old', 'Old', 'https://example.com/v1', 0, '[\"m\"]', '')"
-    )
+    db.execute("INSERT INTO providers VALUES ('old', 'Old', 'https://example.com/v1', 0, '[\"m\"]', '')")
     db.commit()
     db.close()
     monkeypatch.setattr(settings, "local_model_catalog_path", str(path))
@@ -249,9 +247,7 @@ def test_old_database_without_capabilities_column(tmp_path, monkeypatch):
     row = records()[0]
     assert public_record(row).capabilities == {}
 
-    saved = save_provider(
-        "old", ProviderInput(name="Old2", base_url="https://example.com/v1", models=["m"])
-    )
+    saved = save_provider("old", ProviderInput(name="Old2", base_url="https://example.com/v1", models=["m"]))
     assert saved.capabilities == {}
     columns = {row[1] for row in sqlite3.connect(path).execute("PRAGMA table_info(providers)")}
     assert "capabilities" in columns
@@ -326,9 +322,7 @@ def test_parse_capabilities_strict_and_tolerant():
 
 def test_catalog_capabilities_win_over_env(tmp_path, monkeypatch):
     _catalog(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        settings, "model_capabilities", {"sample-model": ModelCapabilities(vision=True)}
-    )
+    monkeypatch.setattr(settings, "model_capabilities", {"sample-model": ModelCapabilities(vision=True)})
     save_provider(
         "sample",
         ProviderInput(
@@ -353,9 +347,7 @@ def test_catalog_capabilities_win_over_env(tmp_path, monkeypatch):
 
 def test_env_path_is_untouched_without_catalog_entry(tmp_path, monkeypatch):
     _catalog(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        settings, "model_capabilities", {"sample-model": ModelCapabilities(vision=True)}
-    )
+    monkeypatch.setattr(settings, "model_capabilities", {"sample-model": ModelCapabilities(vision=True)})
     save_provider(
         "sample",
         ProviderInput(name="Example", base_url="https://example.com/v1", models=["sample-model"]),
@@ -364,8 +356,8 @@ def test_env_path_is_untouched_without_catalog_entry(tmp_path, monkeypatch):
     registry = get_registry()
 
     # 目录里没配能力 → 回落环境变量，行为与改动前一致。
-    assert registry.capabilities_for("sample-model", "local:sample") is (
-        settings.model_capabilities["sample-model"]
+    assert (
+        registry.capabilities_for("sample-model", "local:sample") is (settings.model_capabilities["sample-model"])
     )
     # 按 "上游/模型" 精确配置的旧路径也没变。
     scoped = ModelCapabilities(vision=False)

@@ -20,7 +20,8 @@ def index_chunk_terms(db: Session, chunks: Sequence[KnowledgeChunk]) -> None:
             "tenant_id": chunk.tenant_id,
             "term": term,
         }
-        for chunk in chunks for term in indexed_terms(chunk.text)
+        for chunk in chunks
+        for term in indexed_terms(chunk.text)
     )
     for batch in batched(values, 1000):
         db.execute(insert(KnowledgeChunkTerm), list(batch))
@@ -32,17 +33,18 @@ def delete_document_terms(db: Session, document_id: str) -> None:
         KnowledgeChunk.document_id == document_id, KnowledgeChunk.tenant_id == tenant_id
     )
     db.execute(
-        delete(KnowledgeChunkTerm).where(
-            KnowledgeChunkTerm.tenant_id == tenant_id, KnowledgeChunkTerm.chunk_id.in_(chunk_ids)
-        )
+        delete(KnowledgeChunkTerm)
+        .where(KnowledgeChunkTerm.tenant_id == tenant_id, KnowledgeChunkTerm.chunk_id.in_(chunk_ids))
         .execution_options(synchronize_session=False)
     )
 
 
 def delete_chunk_terms(db: Session, chunk_id: str) -> None:
-    db.execute(delete(KnowledgeChunkTerm).where(
-        KnowledgeChunkTerm.tenant_id == current_tenant(), KnowledgeChunkTerm.chunk_id == chunk_id
-    ))
+    db.execute(
+        delete(KnowledgeChunkTerm).where(
+            KnowledgeChunkTerm.tenant_id == current_tenant(), KnowledgeChunkTerm.chunk_id == chunk_id
+        )
+    )
 
 
 def keyword_candidates(

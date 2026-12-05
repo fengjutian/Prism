@@ -62,9 +62,7 @@ async def sync_mcp_server(
     except TimeoutError as exc:
         raise AppError(ErrorCode.TOOL_TIMEOUT, "列举 MCP 工具超时", status_code=504) from exc
     except McpError as exc:
-        raise AppError(
-            ErrorCode.MCP_ERROR, f"连接 MCP 服务器失败：{exc.message}", status_code=502
-        ) from exc
+        raise AppError(ErrorCode.MCP_ERROR, f"连接 MCP 服务器失败：{exc.message}", status_code=502) from exc
     finally:
         with contextlib.suppress(Exception):
             await asyncio.shield(client.close())

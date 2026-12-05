@@ -254,7 +254,6 @@ def assert_text_readable(data: bytes, filename: str = "") -> None:
     name = filename or "未命名文件"
     raise AppError(
         ErrorCode.VALIDATION_ERROR,
-        f"文件「{name}」是{describe_binary(detection.kind)}，不能按文本读取"
-        f"（判定依据：{detection.basis}）",
+        f"文件「{name}」是{describe_binary(detection.kind)}，不能按文本读取（判定依据：{detection.basis}）",
         status_code=415,
     )

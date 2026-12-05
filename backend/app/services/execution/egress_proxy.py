@@ -241,13 +241,7 @@ def is_internal_ip(ip: str) -> bool:
         return True
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         return is_internal_ip(str(addr.ipv4_mapped))
-    return bool(
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-    )
+    return bool(addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_multicast or addr.is_reserved)
 
 
 def resolve_target_ip(host: str) -> list[str]:
@@ -355,11 +349,7 @@ def evaluate_target(
     parsed_rules = _coerce_rules(rules)
     ports = _coerce_ports(allowed_ports)
 
-    ips = (
-        ([normalized] if _is_ip_literal(normalized) else [])
-        if resolved_ips is None
-        else list(resolved_ips)
-    )
+    ips = ([normalized] if _is_ip_literal(normalized) else []) if resolved_ips is None else list(resolved_ips)
     if resolved_ips is not None and not ips:
         # 调用方明确给了「解析结果为空」→ 解析失败，拒绝
         return Decision(False, "no-resolved-ip")
@@ -373,10 +363,7 @@ def evaluate_target(
             public_ips.append(ip)
             continue
         # 内部 IP 只有被「端口也匹配」的 CIDR 规则显式覆盖时才可用
-        if any(
-            _ip_in_network(ip, rule.network) and _rule_port_ok(rule, port, ports)
-            for rule in cidr_rules
-        ):
+        if any(_ip_in_network(ip, rule.network) and _rule_port_ok(rule, port, ports) for rule in cidr_rules):
             permitted.append(ip)
     if ips and not permitted:
         return Decision(False, "internal-address")
@@ -592,6 +579,7 @@ async def _relay(
     客户端方向先发 ``initial``（请求头之后已经读到的残余字节）。上游结束后关闭
     客户端连接，客户端方向自然结束则对上游做半关闭。
     """
+
     async def client_to_upstream() -> None:
         if initial:
             upstream_writer.write(initial)
@@ -792,9 +780,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ProxyConfig:
             if parsed_timeout > 0:
                 timeout = parsed_timeout
             else:
-                logger.warning(
-                    "%s 必须大于 0，回退到默认值 %s", ENV_CONNECT_TIMEOUT, DEFAULT_CONNECT_TIMEOUT
-                )
+                logger.warning("%s 必须大于 0，回退到默认值 %s", ENV_CONNECT_TIMEOUT, DEFAULT_CONNECT_TIMEOUT)
 
     level = (source.get(ENV_LOG_LEVEL) or "").strip().upper() or DEFAULT_LOG_LEVEL
     if level not in logging.getLevelNamesMapping():
@@ -826,9 +812,7 @@ async def _serve(config: ProxyConfig) -> None:
         logger.info("出口代理已停止")
 
 
-def _install_signal_handler(
-    loop: asyncio.AbstractEventLoop, sig: signal.Signals, stop: asyncio.Event
-) -> None:
+def _install_signal_handler(loop: asyncio.AbstractEventLoop, sig: signal.Signals, stop: asyncio.Event) -> None:
     """注册退出信号；Windows 上 ``add_signal_handler`` 不可用时退回 signal.signal。"""
     try:
         loop.add_signal_handler(sig, stop.set)

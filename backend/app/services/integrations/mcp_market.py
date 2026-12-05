@@ -190,9 +190,7 @@ def install(name: str) -> McpServerSpec:
     if not is_inside(root, target):
         raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器名不合法", status_code=422)
     if target.exists() or target.is_symlink():
-        raise AppError(
-            ErrorCode.CONFLICT, f"MCP 服务器 {name} 已经装在受管目录里", status_code=409
-        )
+        raise AppError(ErrorCode.CONFLICT, f"MCP 服务器 {name} 已经装在受管目录里", status_code=409)
 
     source = entry.directory
     if source is None:  # pragma: no cover - discover_market 一定会填目录
@@ -228,9 +226,7 @@ def uninstall(name: str) -> None:
                 f"MCP 服务器 {name} 由 MCP_SERVERS 环境变量声明，不在受管目录里，不可卸载",
                 status_code=409,
             )
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"MCP 服务器 {name} 不在受管目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"MCP 服务器 {name} 不在受管目录里", status_code=404)
 
     if not is_inside(root, target):
         raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器名不合法", status_code=422)
@@ -272,9 +268,7 @@ def publish_package(data: bytes, filename: str = "") -> McpMarketEntry:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 _extract_members(archive, staging)
         except zipfile.BadZipFile as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "MCP 服务器包不是合法的 zip 文件", status_code=422
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器包不是合法的 zip 文件", status_code=422) from exc
 
         entry_dir = _locate_entry(staging)
         # 目录名以清单里的 name 为准：包里的目录名可以随便起，
@@ -287,9 +281,7 @@ def publish_package(data: bytes, filename: str = "") -> McpMarketEntry:
         if not is_inside(root, target):
             raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器名不合法", status_code=422)
         if target.exists() or target.is_symlink():
-            raise AppError(
-                ErrorCode.CONFLICT, f"市场里已经有 MCP 服务器 {name}", status_code=409
-            )
+            raise AppError(ErrorCode.CONFLICT, f"市场里已经有 MCP 服务器 {name}", status_code=409)
         shutil.copytree(entry_dir, target)
 
     # 装进市场之后再按「受管目录」的规则读一遍：读不出来说明清单本身有问题，
@@ -319,9 +311,7 @@ def _manifest_name(entry_dir: Path) -> str:
     try:
         raw = manifest_path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "MCP 服务器包里的 mcp.json 读不出来", status_code=422
-        ) from exc
+        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器包里的 mcp.json 读不出来", status_code=422) from exc
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
@@ -331,9 +321,7 @@ def _manifest_name(entry_dir: Path) -> str:
             status_code=422,
         ) from exc
     if not isinstance(data, dict):
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "MCP 服务器包里的 mcp.json 必须是 JSON 对象", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "MCP 服务器包里的 mcp.json 必须是 JSON 对象", status_code=422)
     return _validate_name(str(data.get("name") or "").strip())
 
 

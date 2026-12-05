@@ -123,12 +123,8 @@ def list_agents(
     if abac.has_rules(db, resource_type="agent"):
         # 规则可以匹配任意资源属性，只能在应用层逐行判定。
         # 代价是「先取全量再分页」；Agent 数量在这个量级下可接受。
-        all_items = db.scalars(
-            select(Agent).where(*conditions).order_by(Agent.created_at.desc(), Agent.id)
-        ).all()
-        allowed = abac.visible(
-            db, _principal, action="read", resource_type="agent", items=all_items
-        )
+        all_items = db.scalars(select(Agent).where(*conditions).order_by(Agent.created_at.desc(), Agent.id)).all()
+        allowed = abac.visible(db, _principal, action="read", resource_type="agent", items=all_items)
         total = len(allowed)
         items = allowed[page.offset : page.offset + page.limit]
     return Page[AgentRead](items=items, total=total, limit=page.limit, offset=page.offset)
@@ -141,9 +137,7 @@ def get_agent(
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
-    abac.enforce(
-        db, principal, action="read", resource_type="agent", resource=item
-    )
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=item)
     return item
 
 
@@ -179,9 +173,8 @@ def update_agent(
         payload.persona_code = validate_persona_code(payload.persona_code)
     before = agent_versions.snapshot_of(item)
     before_persona = item.persona_code
-    knowledge_changed = (
-        payload.default_knowledge_base_ids is not None
-        and payload.default_knowledge_base_ids != (item.default_knowledge_base_ids or [])
+    knowledge_changed = payload.default_knowledge_base_ids is not None and payload.default_knowledge_base_ids != (
+        item.default_knowledge_base_ids or []
     )
     if knowledge_changed:
         payload.default_knowledge_base_ids = _default_knowledge_ids(

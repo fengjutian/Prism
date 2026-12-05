@@ -30,20 +30,18 @@ def parse_skill_markdown(markdown: str) -> SkillCreate:
     opening, _, remaining = text.partition("\n")
     closing = _CLOSING_FENCE.search(remaining)
     if opening.rstrip() != "---" or closing is None:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "技能文件缺少 YAML 文件头", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "技能文件缺少 YAML 文件头", status_code=422)
     if closing.start() > _MAX_HEADER_CHARS:
         raise AppError(ErrorCode.VALIDATION_ERROR, "技能文件头过长", status_code=422)
 
     try:
-        metadata = yaml.safe_load(remaining[:closing.start()])
+        metadata = yaml.safe_load(remaining[: closing.start()])
         if not isinstance(metadata, dict):
             raise ValueError("Expected a YAML mapping")
         return SkillCreate(
             name=metadata.get("name"),
             description=metadata.get("description", ""),
-            instructions=remaining[closing.end():].strip(),
+            instructions=remaining[closing.end() :].strip(),
         )
     except (yaml.YAMLError, ValidationError, ValueError, RecursionError) as exc:
         raise AppError(

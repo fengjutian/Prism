@@ -46,11 +46,7 @@ def test_version_endpoint_requires_authentication(client):
 
     from app.main import app
 
-    routes = [
-        route
-        for route in app.routes
-        if isinstance(route, APIRoute) and route.path == "/api/v1/version"
-    ]
+    routes = [route for route in app.routes if isinstance(route, APIRoute) and route.path == "/api/v1/version"]
     assert routes, "版本端点没挂上"
 
 

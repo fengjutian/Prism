@@ -140,9 +140,7 @@ def test_instantiate_creates_bundled_subagents(client):
     parent_id = response.json()["agent"]["id"]
 
     with SessionLocal() as db:
-        children = db.scalars(
-            select(Agent).where(Agent.name.like("智能体指挥家-%"))
-        ).all()
+        children = db.scalars(select(Agent).where(Agent.name.like("智能体指挥家-%"))).all()
     assert len(children) == 2, "捆绑子代理应各创建一行 Agent"
     for child in children:
         assert child.id != parent_id
@@ -172,11 +170,7 @@ def test_bundled_skill_is_bound_when_it_exists(client):
     # 找一个配了捆绑技能、且该技能在本租户存在的模板。
     with SessionLocal() as db:
         existing = {row.name for row in db.scalars(select(Skill.name)).all()}
-    candidates = [
-        slug
-        for slug, meta in catalog.experts.items()
-        if meta.skills and set(meta.skills) <= existing
-    ]
+    candidates = [slug for slug, meta in catalog.experts.items() if meta.skills and set(meta.skills) <= existing]
     if not candidates:
         pytest.skip("当前环境没有模板配的捆绑技能，跳过")
 

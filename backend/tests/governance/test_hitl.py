@@ -40,9 +40,7 @@ def _use(monkeypatch, provider) -> None:
 
 
 def _tool_call(text: str = "hi") -> ModelReply:
-    return ModelReply(
-        text="", tool_calls=(ToolCall(id="call_1", name="echo", arguments={"text": text}),)
-    )
+    return ModelReply(text="", tool_calls=(ToolCall(id="call_1", name="echo", arguments={"text": text}),))
 
 
 def _allow(client, agent, tool_name="echo"):
@@ -124,9 +122,7 @@ def test_approval_is_listed(client, agent, conversation, approval_tool, monkeypa
 # ---------------------------------------------------------------------------
 
 
-def test_approve_executes_tool_and_resumes_run(
-    client, agent, conversation, approval_tool, monkeypatch
-):
+def test_approve_executes_tool_and_resumes_run(client, agent, conversation, approval_tool, monkeypatch):
     provider = ScriptedProvider([_tool_call(), ModelReply(text="完成")])
     _use(monkeypatch, provider)
     created = _send(client, conversation["id"]).json()
@@ -156,9 +152,7 @@ def test_approve_executes_tool_and_resumes_run(
     assert logs["total"] == 1
 
 
-def test_approval_cannot_be_decided_twice(
-    client, agent, conversation, approval_tool, monkeypatch
-):
+def test_approval_cannot_be_decided_twice(client, agent, conversation, approval_tool, monkeypatch):
     _use(monkeypatch, ScriptedProvider([_tool_call(), ModelReply(text="完成")]))
     created = _send(client, conversation["id"]).json()
 
@@ -176,16 +170,12 @@ def test_unknown_approval_returns_404(client):
 # ---------------------------------------------------------------------------
 
 
-def test_reject_skips_tool_and_lets_model_finish(
-    client, agent, conversation, approval_tool, monkeypatch
-):
+def test_reject_skips_tool_and_lets_model_finish(client, agent, conversation, approval_tool, monkeypatch):
     provider = ScriptedProvider([_tool_call(), ModelReply(text="好的，不调用工具")])
     _use(monkeypatch, provider)
     created = _send(client, conversation["id"]).json()
 
-    response = client.post(
-        f"/api/v1/approvals/{created['approval_id']}/reject", json={"reason": "这次不要调用"}
-    )
+    response = client.post(f"/api/v1/approvals/{created['approval_id']}/reject", json={"reason": "这次不要调用"})
     assert response.status_code == 200, response.text
     assert response.json()["assistant_message"]["content"] == "好的，不调用工具"
 
@@ -206,15 +196,10 @@ def test_reject_skips_tool_and_lets_model_finish(
     assert "这次不要调用" in tool_message["content"]
 
 
-def test_reject_requires_reason_only_optionally(
-    client, agent, conversation, approval_tool, monkeypatch
-):
+def test_reject_requires_reason_only_optionally(client, agent, conversation, approval_tool, monkeypatch):
     _use(monkeypatch, ScriptedProvider([_tool_call(), ModelReply(text="ok")]))
     created = _send(client, conversation["id"]).json()
-    assert (
-        client.post(f"/api/v1/approvals/{created['approval_id']}/reject", json={}).status_code
-        == 200
-    )
+    assert client.post(f"/api/v1/approvals/{created['approval_id']}/reject", json={}).status_code == 200
 
 
 # ---------------------------------------------------------------------------
@@ -252,9 +237,7 @@ def test_stream_pauses_with_event(client, agent, conversation, approval_tool, mo
 # ---------------------------------------------------------------------------
 
 
-def test_approve_requires_write_permission(
-    client, agent, conversation, approval_tool, monkeypatch, make_key
-):
+def test_approve_requires_write_permission(client, agent, conversation, approval_tool, monkeypatch, make_key):
     _use(monkeypatch, ScriptedProvider([_tool_call(), ModelReply(text="完成")]))
     created = _send(client, conversation["id"]).json()
 
@@ -267,19 +250,12 @@ def test_approve_requires_write_permission(
     assert response.status_code == 403
 
 
-def test_approvals_are_tenant_scoped(
-    client, agent, conversation, approval_tool, monkeypatch, tenant_key
-):
+def test_approvals_are_tenant_scoped(client, agent, conversation, approval_tool, monkeypatch, tenant_key):
     _use(monkeypatch, ScriptedProvider([_tool_call(), ModelReply(text="完成")]))
     created = _send(client, conversation["id"]).json()
 
     other = tenant_key("tenant-b")
-    assert (
-        client.get(
-            "/api/v1/approvals", headers={"Authorization": f"Bearer {other}"}
-        ).json()["total"]
-        == 0
-    )
+    assert client.get("/api/v1/approvals", headers={"Authorization": f"Bearer {other}"}).json()["total"] == 0
     assert (
         client.post(
             f"/api/v1/approvals/{created['approval_id']}/approve",

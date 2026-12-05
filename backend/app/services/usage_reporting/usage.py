@@ -187,9 +187,7 @@ def _collect_runs(db: Session, since: datetime):
     ).all()
 
 
-def _cost_lookup(
-    db: Session, run_ids: list[str], *, all_tenants: bool = False
-) -> dict[str, tuple[int, bool]]:
+def _cost_lookup(db: Session, run_ids: list[str], *, all_tenants: bool = False) -> dict[str, tuple[int, bool]]:
     """run_id → (金额微单位, 是否定价成功)。
 
     单独查一张表、在 Python 里按 run_id 合并，而不是 LEFT JOIN：
@@ -361,34 +359,18 @@ def agent_labels(db: Session, agent_ids: set[str]) -> dict[str, str]:
     """Agent id → 名称，给前端展示用。"""
     if not agent_ids:
         return {}
-    rows = db.execute(
-        select(Agent.id, Agent.name).where(Agent.id.in_(agent_ids))
-    ).all()
+    rows = db.execute(select(Agent.id, Agent.name).where(Agent.id.in_(agent_ids))).all()
     return {row[0]: row[1] for row in rows}
 
 
 def active_dimensions(db: Session, *, days: int) -> tuple[int, int, int]:
     """窗口内用到的 Agent 数、模型数、工具数。"""
     since = now_utc() - timedelta(days=days)
-    agents = (
-        db.scalar(
-            select(func.count(func.distinct(Run.agent_id))).where(
-                Run.started_at >= since
-            )
-        )
-        or 0
-    )
-    models = (
-        db.scalar(
-            select(func.count(func.distinct(Run.model))).where(Run.started_at >= since)
-        )
-        or 0
-    )
+    agents = db.scalar(select(func.count(func.distinct(Run.agent_id))).where(Run.started_at >= since)) or 0
+    models = db.scalar(select(func.count(func.distinct(Run.model))).where(Run.started_at >= since)) or 0
     tools = (
         db.scalar(
-            select(func.count(func.distinct(ToolInvocation.tool_name))).where(
-                ToolInvocation.started_at >= since
-            )
+            select(func.count(func.distinct(ToolInvocation.tool_name))).where(ToolInvocation.started_at >= since)
         )
         or 0
     )
@@ -434,9 +416,7 @@ def tenant_names(db: Session, tenant_ids: set[str]) -> dict[str, str]:
     """租户 id → 名称。Tenant 不是租户作用域表，不需要绕过过滤。"""
     if not tenant_ids:
         return {}
-    rows = db.execute(
-        select(Tenant.id, Tenant.name).where(Tenant.id.in_(tenant_ids))
-    ).all()
+    rows = db.execute(select(Tenant.id, Tenant.name).where(Tenant.id.in_(tenant_ids))).all()
     return {row[0]: row[1] for row in rows}
 
 

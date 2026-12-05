@@ -133,17 +133,13 @@ class NodeExecutor:
             seconds = int(node.get("seconds") or 0)
             limit = max(0, settings.workflow_delay_max_seconds)
             if seconds > limit:
-                raise NodeFailure(
-                    "delay_too_long", f"节点 {node.id} 的延时超过上限 {limit} 秒"
-                )
+                raise NodeFailure("delay_too_long", f"节点 {node.id} 的延时超过上限 {limit} 秒")
             return now + timedelta(seconds=seconds)
         raw = dsl.resolve(node.get("until"), scope)
         try:
             parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
         except ValueError as exc:
-            raise NodeFailure(
-                "delay_time_invalid", f"节点 {node.id} 的 until 不是合法 ISO 时间"
-            ) from exc
+            raise NodeFailure("delay_time_invalid", f"节点 {node.id} 的 until 不是合法 ISO 时间") from exc
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=UTC)
         return max(now, parsed.astimezone(UTC))
@@ -160,9 +156,7 @@ class NodeExecutor:
         if not isinstance(headers, dict):
             raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 headers 必须是对象")
         body = dsl.resolve(node.get("body"), scope) if node.get("body") is not None else None
-        timeout = float(
-            node.get("timeout_seconds") or settings.workflow_http_timeout_seconds
-        )
+        timeout = float(node.get("timeout_seconds") or settings.workflow_http_timeout_seconds)
         max_bytes = int(node.get("max_response_bytes") or 0)
         try:
             return NodeResult(
@@ -357,9 +351,7 @@ class NodeExecutor:
             "data = _data['input']\n"
             "scope = _data['scope']\n"
         )
-        timeout = float(
-            node.get("timeout_seconds") or settings.workflow_script_timeout_seconds
-        )
+        timeout = float(node.get("timeout_seconds") or settings.workflow_script_timeout_seconds)
         try:
             run = await ExecutorClient().run(
                 tool_name=f"workflow-script:{node.id}",
@@ -378,9 +370,7 @@ class NodeExecutor:
                 f"脚本执行状态 {run.status}（exit {run.exit_code}）：{detail}",
             )
         if run.stdout_truncated:
-            raise NodeFailure(
-                "script_output_too_large", "脚本输出被截断，请只 print 一个 JSON 对象"
-            )
+            raise NodeFailure("script_output_too_large", "脚本输出被截断，请只 print 一个 JSON 对象")
 
         text = (run.stdout or "").strip()
         if not text:
@@ -388,9 +378,7 @@ class NodeExecutor:
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise NodeFailure(
-                "script_output_invalid", f"脚本 stdout 必须是 JSON：{exc}"
-            ) from exc
+            raise NodeFailure("script_output_invalid", f"脚本 stdout 必须是 JSON：{exc}") from exc
         if isinstance(parsed, dict):
             return NodeResult(output=parsed)
         return NodeResult(output={"result": parsed})
@@ -412,9 +400,7 @@ class NodeExecutor:
             result = await self.run(step, iteration_scope)
             collected.append(result.output)
 
-        return NodeResult(
-            output={"items": collected, "count": len(collected), "truncated": len(items) > limit}
-        )
+        return NodeResult(output={"items": collected, "count": len(collected), "truncated": len(items) > limit})
 
     def _loop_items(self, node: dsl.Node, scope: dict[str, Any]) -> list[Any]:
         if node.get("over") is not None:

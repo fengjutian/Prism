@@ -109,9 +109,7 @@ def test_json_artifact_content_is_searchable(client, db_session, tmp_path):
 
 def test_artifact_content_hit_carries_the_artifact_id(client, db_session, tmp_path):
     """命中要指向**产物**本身（前端据此跳到产物页），不是某个内部文档 id。"""
-    artifact = _persist(
-        db_session, tmp_path, "exports/summary.txt", "内部代号蓝鲸".encode()
-    )
+    artifact = _persist(db_session, tmp_path, "exports/summary.txt", "内部代号蓝鲸".encode())
     hits = client.get("/api/v1/search", params={"q": "蓝鲸"}).json()
     hit = _artifact_hits(hits)[0]
     assert hit["id"] == artifact.id
@@ -131,9 +129,7 @@ def test_artifact_content_search_is_tenant_scoped(client, db_session, tmp_path, 
     token = set_tenant("other-tenant")
     try:
         with SessionLocal() as db:
-            other = _persist(
-                db, tmp_path, "exports/other.txt", "内部代号白鲨".encode()
-            )
+            other = _persist(db, tmp_path, "exports/other.txt", "内部代号白鲨".encode())
             other_id = other.id
     finally:
         reset_tenant(token)
@@ -155,9 +151,7 @@ def test_artifact_content_search_is_tenant_scoped(client, db_session, tmp_path, 
 
 def test_binary_artifact_is_skipped_without_error(client, db_session, tmp_path):
     """压缩包没有解析器：跳过，不报错，产物照常登记。"""
-    artifact = _persist(
-        db_session, tmp_path, "exports/bundle.zip", b"PK\x03\x04" + b"\x00" * 64
-    )
+    artifact = _persist(db_session, tmp_path, "exports/bundle.zip", b"PK\x03\x04" + b"\x00" * 64)
     assert artifact.id
     # 搜它不会炸
     assert client.get("/api/v1/search", params={"q": "bundle"}).status_code == 200
@@ -180,13 +174,9 @@ def test_image_artifact_is_skipped_without_error(client, db_session, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_switch_off_keeps_existing_search_behaviour(
-    client, db_session, tmp_path, monkeypatch
-):
+def test_switch_off_keeps_existing_search_behaviour(client, db_session, tmp_path, monkeypatch):
     """关掉开关后，搜索结果与加索引之前逐字节一致。"""
-    artifact = _persist(
-        db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode()
-    )
+    artifact = _persist(db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode())
     metadata_query = {"q": "summary"}
     content_query = {"q": "采购上限"}
 
@@ -229,9 +219,7 @@ def test_switch_off_stops_building_index(client, db_session, tmp_path, monkeypat
 
 def test_substring_and_fts_recall_differently(db_session, tmp_path):
     """两条召回刻意并存：各自的强项不一样，测试把它们钉住。"""
-    cjk = _persist(
-        db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode()
-    )
+    cjk = _persist(db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode())
     spread = _persist(
         db_session,
         tmp_path,
@@ -240,23 +228,17 @@ def test_substring_and_fts_recall_differently(db_session, tmp_path):
     )
 
     # 中文：子串能命中；FTS5 的分词器把整段中文当成一个 token，命中不了
-    assert [
-        hit.artifact_id for hit in artifact_index.search_by_substring(db_session, "采购上限")
-    ] == [cjk.id]
+    assert [hit.artifact_id for hit in artifact_index.search_by_substring(db_session, "采购上限")] == [cjk.id]
     assert artifact_index.search_by_fts(db_session, "采购上限") == []
 
     # 多词不相邻：FTS5 能命中；子串匹配找不到
-    assert [
-        hit.artifact_id for hit in artifact_index.search_by_fts(db_session, "quarterly asia")
-    ] == [spread.id]
+    assert [hit.artifact_id for hit in artifact_index.search_by_fts(db_session, "quarterly asia")] == [spread.id]
     assert artifact_index.search_by_substring(db_session, "quarterly asia") == []
 
 
 def test_merged_search_uses_both_recall_paths(client, db_session, tmp_path):
     """合并后的检索 = 子串 ∪ FTS5：两种查询都能搜到。"""
-    cjk = _persist(
-        db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode()
-    )
+    cjk = _persist(db_session, tmp_path, "exports/cjk.txt", "采购上限是十万元".encode())
     spread = _persist(
         db_session,
         tmp_path,
@@ -278,12 +260,8 @@ def test_merged_search_uses_both_recall_paths(client, db_session, tmp_path):
 
 def test_system_knowledge_base_holds_artifact_content(db_session, tmp_path):
     """产物正文以知识库文档的身份入库存（切块、向量都复用现成机制）。"""
-    artifact = _persist(
-        db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode()
-    )
-    bases = db_session.scalars(
-        select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))
-    ).all()
+    artifact = _persist(db_session, tmp_path, "exports/summary.txt", "采购上限十万元".encode())
+    bases = db_session.scalars(select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))).all()
     assert len(bases) == 1
     base = bases[0]
 
@@ -311,16 +289,12 @@ def test_each_tenant_gets_its_own_system_base(db_session, tmp_path):
     try:
         with SessionLocal() as db:
             _persist(db, tmp_path, "exports/other.txt", "采购上限十万元".encode())
-            other_bases = db.scalars(
-                select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))
-            ).all()
+            other_bases = db.scalars(select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))).all()
             assert len(other_bases) == 1
             assert other_bases[0].tenant_id == "other-tenant"
     finally:
         reset_tenant(token)
 
-    default_bases = db_session.scalars(
-        select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))
-    ).all()
+    default_bases = db_session.scalars(select(KnowledgeBase).where(KnowledgeBase.is_system.is_(True))).all()
     assert len(default_bases) == 1
     assert default_bases[0].tenant_id == "default"

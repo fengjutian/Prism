@@ -55,9 +55,7 @@ def test_list_messages_pagination(client, conversation):
             json={"content": f"m{index}"},
         )
 
-    page = client.get(
-        f"/api/v1/conversations/{conversation['id']}/messages", params={"limit": 2}
-    ).json()
+    page = client.get(f"/api/v1/conversations/{conversation['id']}/messages", params={"limit": 2}).json()
     assert page["total"] == 6
     assert len(page["items"]) == 2
 
@@ -69,9 +67,7 @@ def test_list_messages_pagination(client, conversation):
     assert tail["items"][-1]["role"] == "assistant"
 
 
-def test_model_not_configured_maps_to_424_without_leaking_secrets(
-    client, conversation, monkeypatch
-):
+def test_model_not_configured_maps_to_424_without_leaking_secrets(client, conversation, monkeypatch):
     monkeypatch.setattr(settings, "model_provider", "openai_compatible")
     monkeypatch.setattr(settings, "model_api_key", "")
 

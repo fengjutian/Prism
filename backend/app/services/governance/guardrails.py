@@ -118,11 +118,14 @@ def _compile(pattern: str, flags: str) -> re.Pattern[str]:
 def has_policies(db: Session, direction: str) -> bool:
     if not settings.guardrail_enabled:
         return False
-    return db.scalar(
-        select(GuardrailPolicy.id)
-        .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
-        .limit(1)
-    ) is not None
+    return (
+        db.scalar(
+            select(GuardrailPolicy.id)
+            .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def check(
@@ -196,8 +199,11 @@ def check(
         if settings.guardrail_fail_open and not fail_closed:
             return GuardrailResult(text=text, action="log", hits=hits)
         hit = GuardrailHit(
-            policy_id=None, policy_name="engine", direction=direction,
-            action="block", rule="engine_error",
+            policy_id=None,
+            policy_name="engine",
+            direction=direction,
+            action="block",
+            rule="engine_error",
         )
         return GuardrailResult(text=text, action="block", hits=[*hits, hit])
 
@@ -219,9 +225,7 @@ def _rules_of(policy: GuardrailPolicy) -> list[dict[str, str]]:
     return valid
 
 
-def _record_event(
-    db: Session, hit: GuardrailHit, text: str, run_id: str | None
-) -> None:
+def _record_event(db: Session, hit: GuardrailHit, text: str, run_id: str | None) -> None:
     db.add(
         GuardrailEvent(
             policy_id=hit.policy_id,

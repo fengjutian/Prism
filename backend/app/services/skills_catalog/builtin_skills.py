@@ -36,8 +36,9 @@ from app.services.git.repositories import git_enabled
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.tooling.agents_tools import ensure_agent_list_tool
-from app.services.tooling.current_time import ensure_current_time_tool
+from app.services.tooling.ask_user import ensure_ask_user_tool
 from app.services.tooling.cron_tools import ensure_cron_tools
+from app.services.tooling.current_time import ensure_current_time_tool
 from app.services.tooling.delivery import ensure_deliver_tool
 from app.services.tooling.git_tools import ensure_git_tools
 from app.services.tooling.local_directory import ensure_local_directory_tool
@@ -189,6 +190,8 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         ensure_agent_list_tool(db)
         # 定时任务工具：list 默认放行；写操作需要管理员显式授权。
         ensure_cron_tools(db)
+        # 提问工具：每次调用都会暂停等人工回答（requires_approval）。
+        ensure_ask_user_tool(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

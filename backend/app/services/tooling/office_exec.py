@@ -101,9 +101,7 @@ def ensure_office_exec_tool(db: Session) -> None:
     if not image:
         return
 
-    existing = db.scalar(
-        select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
-    )
+    existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME))
     if existing is not None:
         return
 

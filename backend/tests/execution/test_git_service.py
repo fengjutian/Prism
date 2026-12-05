@@ -284,9 +284,7 @@ def test_roots_are_parsed_from_a_comma_separated_list(monkeypatch, tmp_path: Pat
     second = tmp_path / "two"
     first.mkdir()
     second.mkdir()
-    monkeypatch.setattr(
-        settings, "git_repository_roots", f"{first}, {second}"
-    )
+    monkeypatch.setattr(settings, "git_repository_roots", f"{first}, {second}")
 
     roots = repositories.allowed_roots()
 
@@ -303,9 +301,7 @@ def test_target_resolves_by_repository_name(monkeypatch, repo: Path):
     assert target.is_repo() is True
 
 
-def test_target_resolves_to_the_repo_root_from_a_subdirectory(
-    monkeypatch, repo: Path
-):
+def test_target_resolves_to_the_repo_root_from_a_subdirectory(monkeypatch, repo: Path):
     (repo / "pkg").mkdir()
     monkeypatch.setattr(settings, "git_repository_roots", str(repo))
 

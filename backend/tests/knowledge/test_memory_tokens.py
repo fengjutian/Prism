@@ -2,9 +2,7 @@
 
 
 def _create(client, *, label="cursor", read_only=True) -> dict:
-    response = client.post(
-        "/api/v1/memories/tokens", json={"label": label, "read_only": read_only}
-    )
+    response = client.post("/api/v1/memories/tokens", json={"label": label, "read_only": read_only})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -33,9 +31,7 @@ def test_read_only_token_can_search_but_not_save(client):
     token = created["token"]
 
     assert _rpc(client, token, "initialize").status_code == 200
-    search = _rpc(
-        client, token, "tools/call", {"name": "memory_search", "arguments": {"query": "任意"}}
-    ).json()
+    search = _rpc(client, token, "tools/call", {"name": "memory_search", "arguments": {"query": "任意"}}).json()
     assert not search["result"].get("isError")
 
     save = _rpc(

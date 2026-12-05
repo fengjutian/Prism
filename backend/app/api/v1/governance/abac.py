@@ -47,9 +47,7 @@ def list_abac_rules(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    rows = db.scalars(
-        select(AbacRule).order_by(AbacRule.resource_type, AbacRule.priority, AbacRule.name)
-    ).all()
+    rows = db.scalars(select(AbacRule).order_by(AbacRule.resource_type, AbacRule.priority, AbacRule.name)).all()
     return rows
 
 
@@ -109,9 +107,7 @@ def update_abac_rule(
     rule = get_or_404(db, AbacRule, rule_id, "ABAC 规则")
     changes = payload.model_dump(exclude_unset=True)
     if "name" in changes and changes["name"] != rule.name:
-        duplicate = db.scalar(
-            select(AbacRule.id).where(AbacRule.name == changes["name"])
-        )
+        duplicate = db.scalar(select(AbacRule.id).where(AbacRule.name == changes["name"]))
         if duplicate is not None:
             raise AppError(ErrorCode.CONFLICT, "同名 ABAC 规则已存在", status_code=409)
     for key, value in changes.items():
@@ -130,9 +126,7 @@ def update_abac_rule(
     return rule
 
 
-@router.delete(
-    "/abac/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS
-)
+@router.delete("/abac/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS)
 def delete_abac_rule(
     rule_id: str,
     principal: Principal = Depends(require_permission(WRITE_POLICY)),
@@ -163,8 +157,10 @@ def check_abac(
     只读：不会写审计，也不改变任何状态。
     """
     model = {
-        "agent": Agent, "knowledge_base": KnowledgeBase,
-        "artifact": ToolArtifact, "conversation": Conversation,
+        "agent": Agent,
+        "knowledge_base": KnowledgeBase,
+        "artifact": ToolArtifact,
+        "conversation": Conversation,
     }[payload.resource_type]
     resource = db.get(model, payload.resource_id)
     if resource is None:

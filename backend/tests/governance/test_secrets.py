@@ -158,9 +158,7 @@ def test_placeholder_is_resolved_at_execution_but_templates_are_stored(
     )
     assert response.status_code == 200, response.text
 
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": response.json()["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": response.json()["run_id"]}).json()
     record = invocations["items"][0]
     # 工具拿到的是明文
     assert record["result"] == {"text": "Bearer ghp_example"}
@@ -180,9 +178,7 @@ def test_unbound_secret_is_denied(client, conversation, allow_echo, monkeypatch)
     )
     assert response.status_code == 200
 
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": response.json()["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": response.json()["run_id"]}).json()
     record = invocations["items"][0]
     assert record["status"] == "denied"
     assert record["error_code"] == "secret_forbidden"
@@ -200,16 +196,12 @@ def test_missing_bound_secret_is_denied_not_leaked(client, conversation, allow_e
         f"/api/v1/conversations/{conversation['id']}/messages",
         json={"content": "调用一次"},
     )
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": response.json()["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": response.json()["run_id"]}).json()
     record = invocations["items"][0]
     assert record["error_code"] == "secret_forbidden"
 
 
-def test_audit_records_secret_use_without_values(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_audit_records_secret_use_without_values(client, conversation, allow_echo, monkeypatch):
     _configure(monkeypatch)
     _create(client, "TOKEN", "ghp_example")
     _bind(client, conversation["agent_id"], ["TOKEN"])

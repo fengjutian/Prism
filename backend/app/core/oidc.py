@@ -104,9 +104,7 @@ async def principal_from_token(token: str) -> Principal:
 
     algorithm = str(header.get("alg") or "")
     if algorithm not in algorithms:
-        raise AppError(
-            ErrorCode.UNAUTHORIZED, f"不支持的签名算法：{algorithm or '(none)'}", status_code=401
-        )
+        raise AppError(ErrorCode.UNAUTHORIZED, f"不支持的签名算法：{algorithm or '(none)'}", status_code=401)
 
     kid = header.get("kid")
     key = _select_key(await _fetch_jwks(), kid=kid, algorithm=algorithm)
@@ -151,9 +149,7 @@ def _principal_from_claims(claims: dict[str, Any]) -> Principal:
         )
         role = settings.oidc_default_role if settings.oidc_default_role in ROLES else "viewer"
 
-    name = str(
-        claims.get("preferred_username") or claims.get("email") or claims.get("name") or subject
-    )
+    name = str(claims.get("preferred_username") or claims.get("email") or claims.get("name") or subject)
     tenant = str(claims.get(settings.oidc_tenant_claim) or DEFAULT_TENANT)
     return principal_for(
         key_id=f"oidc:{subject}",

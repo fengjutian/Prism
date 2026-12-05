@@ -95,9 +95,7 @@ def snapshot_steps(db: Session, flow_id: str | None) -> list[dict]:
         logger.warning("approval flow missing or disabled, falling back to single step")
         return default_steps()
     rows = db.scalars(
-        select(ApprovalFlowStep)
-        .where(ApprovalFlowStep.flow_id == flow_id)
-        .order_by(ApprovalFlowStep.seq)
+        select(ApprovalFlowStep).where(ApprovalFlowStep.flow_id == flow_id).order_by(ApprovalFlowStep.seq)
     ).all()
     if not rows:
         return default_steps()
@@ -345,12 +343,7 @@ def expire_overdue(db: Session, limit: int = 50) -> int:
             run.error_code = "approval_expired"
             run.error_message = "审批超时，运行已终止"
             run.finished_at = now
-            next_seq = (
-                db.scalar(
-                    select(func.max(RunEvent.seq)).where(RunEvent.run_id == run.id)
-                )
-                or 0
-            ) + 1
+            next_seq = (db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run.id)) or 0) + 1
             db.add(
                 RunEvent(
                     run_id=run.id,

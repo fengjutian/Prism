@@ -44,14 +44,10 @@ def _agent_or_404(db: Session, agent_id: str) -> Agent:
     return agent
 
 
-def _read_payload(
-    db: Session, *, name: str, agent_id: str
-) -> PluginConfigRead:
+def _read_payload(db: Session, *, name: str, agent_id: str) -> PluginConfigRead:
     spec = find_plugin(name)
     if spec is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
     return PluginConfigRead(
         tool_name=name,
         agent_id=agent_id,
@@ -86,9 +82,7 @@ def put_plugin_config(
     变成一件做不到的事。必填项缺失会 422，不会悄悄用默认值填上。
     """
     _agent_or_404(db, agent_id)
-    saved = plugin_config.save_config(
-        db, agent_id=agent_id, tool_name=name, values=body.config
-    )
+    saved = plugin_config.save_config(db, agent_id=agent_id, tool_name=name, values=body.config)
     AuditService(db).record(
         action="plugin.config.update",
         actor=principal_actor(principal),

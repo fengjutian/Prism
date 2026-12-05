@@ -30,9 +30,7 @@ def _client(config: McpServerConfig, *, timeout: float = 20.0) -> McpStdioClient
     return McpStdioClient(command=config.command, args=config.args, timeout=timeout)
 
 
-def _register_mcp_tool(
-    client, *, name: str = "mcp_echo", server: str = "echo", remote: str = "echo", **extra
-):
+def _register_mcp_tool(client, *, name: str = "mcp_echo", server: str = "echo", remote: str = "echo", **extra):
     return client.post(
         "/api/v1/tools",
         json={
@@ -161,9 +159,7 @@ def test_mcp_server_error_surfaces_as_failure(client, agent, mcp_server):
     _register_mcp_tool(client, name="mcp_boom", remote="boom", input_schema={"type": "object"})
     _allow(client, agent["id"], "mcp_boom")
 
-    body = client.post(
-        f"/api/v1/agents/{agent['id']}/tools/mcp_boom/invoke", json={"arguments": {}}
-    ).json()
+    body = client.post(f"/api/v1/agents/{agent['id']}/tools/mcp_boom/invoke", json={"arguments": {}}).json()
 
     assert body["status"] == "failed"
     assert body["error_code"] == "tool_execution_failed"
@@ -243,9 +239,7 @@ def test_sync_is_idempotent(client, mcp_server):
     first = client.post("/api/v1/mcp/servers/echo/sync").json()
     second = client.post("/api/v1/mcp/servers/echo/sync").json()
 
-    assert {tool["id"] for tool in first["registered"]} == {
-        tool["id"] for tool in second["registered"]
-    }
+    assert {tool["id"] for tool in first["registered"]} == {tool["id"] for tool in second["registered"]}
     assert client.get("/api/v1/tools").json()["total"] == len(first["registered"])
 
 

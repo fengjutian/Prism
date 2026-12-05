@@ -44,9 +44,7 @@ def _seed(client, agent) -> dict:
         "/api/v1/policy-rules",
         json={"agent_id": agent["id"], "tool_name": "echo", "effect": "allow"},
     )
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={"title": "备份会话"}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": "备份会话"}).json()
     client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "你好"})
     client.post("/api/v1/memories", json={"content": "用户偏好深色主题", "agent_id": agent["id"]})
 
@@ -196,9 +194,7 @@ def test_import_recomputes_cron_schedule(client, agent):
     assert jobs["total"] == 1
 
     # 新 Agent 的任务排期应该在未来（按导入时间重算）
-    new_agent = next(
-        item for item in client.get("/api/v1/agents").json()["items"] if item["id"] != agent["id"]
-    )
+    new_agent = next(item for item in client.get("/api/v1/agents").json()["items"] if item["id"] != agent["id"])
     new_jobs = client.get(f"/api/v1/agents/{new_agent['id']}/cron").json()
     assert new_jobs["total"] == 1
     assert new_jobs["items"][0]["next_run_at"] > jobs["items"][0]["created_at"]
@@ -226,9 +222,7 @@ def test_import_rejects_bad_json(client):
 
 
 def test_import_rejects_empty_body(client):
-    response = client.post(
-        "/api/v1/backup/import", content=b"", headers={"Content-Type": "application/json"}
-    )
+    response = client.post("/api/v1/backup/import", content=b"", headers={"Content-Type": "application/json"})
     assert response.status_code == 422
 
 
@@ -257,10 +251,7 @@ def test_import_requires_permission(client, make_key):
 
 def test_export_requires_permission(client, make_key):
     viewer = make_key("viewer")
-    assert (
-        client.get("/api/v1/backup/export", headers={"Authorization": f"Bearer {viewer}"}).status_code
-        == 403
-    )
+    assert client.get("/api/v1/backup/export", headers={"Authorization": f"Bearer {viewer}"}).status_code == 403
 
 
 def test_import_is_tenant_scoped(client, agent, tenant_key):
@@ -277,9 +268,7 @@ def test_import_is_tenant_scoped(client, agent, tenant_key):
 
     # 导入落在 B 租户：B 自己有数据，默认租户数量不变
     assert client.get("/api/v1/agents").json()["total"] == 1
-    b_agents = client.get(
-        "/api/v1/agents", headers={"Authorization": f"Bearer {other}"}
-    ).json()
+    b_agents = client.get("/api/v1/agents", headers={"Authorization": f"Bearer {other}"}).json()
     assert b_agents["total"] == 1
 
 

@@ -116,10 +116,7 @@ async def run_memory_tool(
         items, _ = store.list(agent_id=agent_id, query=query, limit=limit)
         result: dict[str, Any] = {
             "count": len(items),
-            "items": [
-                {"id": item.id, "content": item.content, "tags": list(item.tags)}
-                for item in items
-            ],
+            "items": [{"id": item.id, "content": item.content, "tags": list(item.tags)} for item in items],
         }
         # 0 命中是最容易被模型误读成「再搜一次就有了」的结果：
         # 它会在同一通道反复重试，把轮次烧光。把「换通道」写进结果里，

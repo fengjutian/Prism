@@ -215,9 +215,7 @@ def test_verify_reports_a_broken_chain(client):
     """界面上必须能看出"记录被改过"，而且要指出断在第几条。"""
     _make_tools(client, 3)
     with SessionLocal() as db:
-        row = db.execute(
-            text("SELECT id FROM audit_logs WHERE tenant_id='default' ORDER BY seq")
-        ).fetchall()[1]
+        row = db.execute(text("SELECT id FROM audit_logs WHERE tenant_id='default' ORDER BY seq")).fetchall()[1]
 
     # 绕过 ORM 直接改内容（模拟有人动了数据库）
     with engine.begin() as connection:

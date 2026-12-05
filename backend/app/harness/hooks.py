@@ -48,9 +48,7 @@ class Hooks:
         """工具执行前的拦截点。返回 outcome 表示**拦下**（不调用端口）。"""
         return None
 
-    async def after_tool_call(
-        self, ctx: RunContext, call: ToolCall, outcome: ToolOutcome
-    ) -> ToolOutcome:
+    async def after_tool_call(self, ctx: RunContext, call: ToolCall, outcome: ToolOutcome) -> ToolOutcome:
         """工具结果的改写点（旁路剥离、脱敏、补渲染器名……）。"""
         return outcome
 

@@ -126,9 +126,7 @@ def test_implemented_endpoint_is_not_reported(fake_docs: Path, monkeypatch):
 
 def test_documented_but_unemitted_event_is_reported(fake_docs: Path, monkeypatch):
     monkeypatch.setattr(checker, "actual_events", lambda: {"run.started"})
-    (fake_docs / "api-contract.md").write_text(
-        "事件类型：`run.started`、`run.exploded`。\n", encoding="utf-8"
-    )
+    (fake_docs / "api-contract.md").write_text("事件类型：`run.started`、`run.exploded`。\n", encoding="utf-8")
 
     problems = checker.check_events()
     assert problems, "契约里写了但没人发的事件必须报出来"

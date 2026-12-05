@@ -72,9 +72,7 @@ if activity is not None:  # pragma: no cover - 需要真实服务
 async def main() -> None:  # pragma: no cover - 需要真实服务
     _require_temporal()
     configure_logging()
-    client = await Client.connect(
-        settings.temporal_host, namespace=settings.temporal_namespace
-    )
+    client = await Client.connect(settings.temporal_host, namespace=settings.temporal_namespace)
     worker = Worker(
         client,
         task_queue=settings.temporal_task_queue,

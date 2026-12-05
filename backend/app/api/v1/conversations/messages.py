@@ -86,9 +86,7 @@ async def send_message(
                 tool=exc.tool_name,
                 **pending_info(approval),
             )
-        return ApprovalPending(
-            run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name
-        )
+        return ApprovalPending(run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name)
     except AppError:
         db.rollback()
         raise
@@ -170,9 +168,7 @@ async def stream_message(
         except Exception:
             logger.exception("stream run failed", extra={"fields": {"run_id": run_id}})
             session.rollback()
-            channel.publish(
-                {"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"}
-            )
+            channel.publish({"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"})
         finally:
             session.close()
             channel.close()
@@ -214,7 +210,5 @@ def _persist_completed_event(session: Session, run_id: str, event: dict) -> None
     # 必须先 flush：session 是 autoflush=False 的，否则 max(seq) 看不到
     # 本次运行刚追加、还没写盘的事件，新事件会复用同一个 seq。
     session.flush()
-    next_seq = (
-        session.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0
-    ) + 1
+    next_seq = (session.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0) + 1
     session.add(RunEvent(run_id=run_id, seq=next_seq, type="completed", payload=event))

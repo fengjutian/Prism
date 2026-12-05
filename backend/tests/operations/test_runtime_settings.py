@@ -39,9 +39,7 @@ def _register_runtime_setting_routes(client):
     `main.py` 由集成方统一注册路由，这里做个**幂等**兜底：
     已经挂过就跳过，免得同一个路由挂两次。
     """
-    if not any(
-        getattr(route, "path", None) == "/api/v1/runtime-settings" for route in app.routes
-    ):
+    if not any(getattr(route, "path", None) == "/api/v1/runtime-settings" for route in app.routes):
         app.include_router(runtime_settings_router)
 
 
@@ -113,11 +111,7 @@ def test_disabled_by_default_keeps_settings_reads_unchanged(client):
     for key in runtime_config.WHITELIST:
         # 值与直接读 `Settings` 完全一致（不查库、不解密、不进缓存）
         assert runtime_config.get_setting(key) == getattr(settings, key)
-        expected = (
-            runtime_config.SOURCE_ENV
-            if runtime_config.env_explicit(key)
-            else runtime_config.SOURCE_DEFAULT
-        )
+        expected = runtime_config.SOURCE_ENV if runtime_config.env_explicit(key) else runtime_config.SOURCE_DEFAULT
         assert runtime_config.resolve(key).source == expected
 
 
@@ -136,9 +130,7 @@ def test_disabled_endpoints_do_not_exist(client):
 
 def test_enabled_change_takes_effect_immediately(client, runtime_settings_enabled):
     """界面改一个白名单键 → 读取层立刻拿到新值（不必重启）。"""
-    response = client.put(
-        "/api/v1/runtime-settings/context_max_chars", json={"value": 12345}
-    )
+    response = client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
     assert response.status_code == 200, response.text
 
     assert runtime_config.get_setting("context_max_chars") == 12345
@@ -171,9 +163,7 @@ def test_value_is_encrypted_at_rest(client, runtime_settings_enabled):
     client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
 
     with SessionLocal() as db:
-        row = db.scalars(
-            select(RuntimeSetting).where(RuntimeSetting.key == "context_max_chars")
-        ).first()
+        row = db.scalars(select(RuntimeSetting).where(RuntimeSetting.key == "context_max_chars")).first()
         assert row is not None
         assert row.value != "12345"
         assert "12345" not in row.value
@@ -194,9 +184,7 @@ def test_writing_without_a_secrets_key_is_refused(client, monkeypatch):
     """没配密钥就不许写（503），绝不降级成明文。"""
     monkeypatch.setattr(settings, "runtime_settings_enabled", True)
     monkeypatch.setattr(settings, "secrets_key", "")
-    response = client.put(
-        "/api/v1/runtime-settings/context_max_chars", json={"value": 12345}
-    )
+    response = client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
     assert response.status_code == 503, response.text
     assert "SECRETS_KEY" in response.json()["error"]["message"]
     with SessionLocal() as db:
@@ -211,9 +199,7 @@ def test_writing_without_a_secrets_key_is_refused(client, monkeypatch):
 def test_env_var_overrides_the_ui_value(client, runtime_settings_enabled):
     """运维显式设过的环境变量盖过界面上的值。"""
     with env_override("context_max_chars", 99999):
-        response = client.put(
-            "/api/v1/runtime-settings/context_max_chars", json={"value": 12345}
-        )
+        response = client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
         assert response.status_code == 200, response.text
 
         assert runtime_config.get_setting("context_max_chars") == 99999
@@ -263,9 +249,7 @@ def test_runtime_assignment_is_not_an_explicit_env_setting(client, runtime_setti
 
 def test_non_whitelisted_key_is_rejected(client, runtime_settings_enabled):
     """凭据类键不走这条路：422，且不落库。"""
-    response = client.put(
-        "/api/v1/runtime-settings/model_api_key", json={"value": "sk-not-allowed"}
-    )
+    response = client.put("/api/v1/runtime-settings/model_api_key", json={"value": "sk-not-allowed"})
     assert response.status_code == 422, response.text
     assert response.json()["error"]["code"] == ErrorCode.VALIDATION_ERROR
     with SessionLocal() as db:
@@ -285,17 +269,13 @@ def test_every_whitelisted_key_exists_in_settings():
 
 def test_value_type_is_enforced(client, runtime_settings_enabled):
     """类型必须与白名单声明的一致：整数字段不接受字符串。"""
-    response = client.put(
-        "/api/v1/runtime-settings/context_max_chars", json={"value": "64000"}
-    )
+    response = client.put("/api/v1/runtime-settings/context_max_chars", json={"value": "64000"})
     assert response.status_code == 422, response.text
 
 
 def test_out_of_range_value_is_rejected(client, runtime_settings_enabled):
     """越界的值一律 422。"""
-    response = client.put(
-        "/api/v1/runtime-settings/max_tool_iterations", json={"value": 100000}
-    )
+    response = client.put("/api/v1/runtime-settings/max_tool_iterations", json={"value": 100000})
     assert response.status_code == 422, response.text
 
 
@@ -333,9 +313,7 @@ def test_reading_another_tenant_does_not_poison_the_cache(client, runtime_settin
     client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
 
     # 用别的租户 id 读一次：读不到别的租户的值（跨租户按「没有覆盖」处理）
-    assert runtime_config.get_setting("context_max_chars", "tenant-elsewhere") == (
-        settings.raw.context_max_chars
-    )
+    assert runtime_config.get_setting("context_max_chars", "tenant-elsewhere") == (settings.raw.context_max_chars)
     # 本租户的值仍然读得到
     assert runtime_config.get_setting("context_max_chars") == 12345
 
@@ -355,9 +333,7 @@ def test_another_tenant_cannot_write_over_this_tenant(client, runtime_settings_e
 
     with SessionLocal() as db:
         # 跨租户看一眼：两个租户各有一行，谁也没覆盖谁。
-        rows = db.scalars(
-            select(RuntimeSetting).execution_options(include_all_tenants=True)
-        ).all()
+        rows = db.scalars(select(RuntimeSetting).execution_options(include_all_tenants=True)).all()
         assert {(row.tenant_id, row.key) for row in rows} == {
             ("default", "context_max_chars"),
             ("tenant-runtime-2", "context_max_chars"),
@@ -371,9 +347,7 @@ def test_update_is_audited(client, runtime_settings_enabled):
     client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 12345})
 
     with SessionLocal() as db:
-        logs = db.scalars(
-            select(AuditLog).where(AuditLog.action == "runtime_settings.update")
-        ).all()
+        logs = db.scalars(select(AuditLog).where(AuditLog.action == "runtime_settings.update")).all()
         assert len(logs) == 1
         entry = logs[0]
         assert entry.resource == "runtime-setting:context_max_chars"
@@ -388,9 +362,7 @@ def test_rejected_write_is_audited(client, runtime_settings_enabled):
     client.put("/api/v1/runtime-settings/model_api_key", json={"value": "sk-nope"})
 
     with SessionLocal() as db:
-        logs = db.scalars(
-            select(AuditLog).where(AuditLog.action == "runtime_settings.update")
-        ).all()
+        logs = db.scalars(select(AuditLog).where(AuditLog.action == "runtime_settings.update")).all()
         assert len(logs) == 1
         assert logs[0].decision == "deny"
 

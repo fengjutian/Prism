@@ -172,19 +172,12 @@ def test_conversation_defaults_to_craft(client, agent):
 
 
 def test_invalid_mode_is_rejected(client, agent, conversation):
-    assert (
-        client.post(
-            f"/api/v1/agents/{agent['id']}/conversations", json={"mode": "turbo"}
-        ).status_code
-        == 422
-    )
+    assert client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"mode": "turbo"}).status_code == 422
     assert client.patch(f"/api/v1/conversations/{conversation['id']}", json={"mode": "turbo"}).status_code == 422
 
 
 def test_patch_conversation_mode(client, conversation):
-    response = client.patch(
-        f"/api/v1/conversations/{conversation['id']}", json={"mode": "ask"}
-    )
+    response = client.patch(f"/api/v1/conversations/{conversation['id']}", json={"mode": "ask"})
     assert response.status_code == 200
     assert response.json()["mode"] == "ask"
 

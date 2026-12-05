@@ -15,7 +15,7 @@ def _terms(text: str) -> Counter[str]:
     terms = Counter(_WORD.findall(lowered))
     terms.update(_IDENTIFIER.findall(lowered))
     for run in _CJK_RUN.findall(lowered):
-        terms.update(run[i:i + 2] for i in range(max(1, len(run) - 1)))
+        terms.update(run[i : i + 2] for i in range(max(1, len(run) - 1)))
     return terms
 
 
@@ -41,8 +41,7 @@ def bm25_scores(query: str, texts: Sequence[str]) -> list[float]:
     k1, b = 1.2, 0.75
     return [
         sum(
-            idf[term] * terms[term] * (k1 + 1)
-            / (terms[term] + k1 * (1 - b + b * length / average_length))
+            idf[term] * terms[term] * (k1 + 1) / (terms[term] + k1 * (1 - b + b * length / average_length))
             for term in sorted(query_terms.keys() & terms.keys())
         )
         for terms, length in zip(documents, lengths, strict=True)

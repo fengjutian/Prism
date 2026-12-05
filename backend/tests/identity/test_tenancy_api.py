@@ -17,10 +17,7 @@ def test_agents_are_isolated(client, tenant_key):
     # B 看不到
     assert client.get("/api/v1/agents", headers=_h(key_b)).json()["total"] == 0
     assert client.get(f"/api/v1/agents/{agent_id}", headers=_h(key_b)).status_code == 404
-    assert (
-        client.patch(f"/api/v1/agents/{agent_id}", json={"name": "x"}, headers=_h(key_b)).status_code
-        == 404
-    )
+    assert client.patch(f"/api/v1/agents/{agent_id}", json={"name": "x"}, headers=_h(key_b)).status_code == 404
     assert client.delete(f"/api/v1/agents/{agent_id}", headers=_h(key_b)).status_code == 404
 
     # A 仍然能看到
@@ -34,9 +31,7 @@ def test_conversations_and_messages_are_isolated(client, tenant_key):
     conv = client.post(
         f"/api/v1/agents/{agent['id']}/conversations", json={"title": "a"}, headers=_h(key_a)
     ).json()
-    client.post(
-        f"/api/v1/conversations/{conv['id']}/messages", json={"content": "hi"}, headers=_h(key_a)
-    )
+    client.post(f"/api/v1/conversations/{conv['id']}/messages", json={"content": "hi"}, headers=_h(key_a))
 
     # B 既进不去会话，也看不到消息
     assert client.get(f"/api/v1/conversations/{conv['id']}/messages", headers=_h(key_b)).status_code == 404
@@ -48,10 +43,7 @@ def test_conversations_and_messages_are_isolated(client, tenant_key):
         ).status_code
         == 404
     )
-    assert (
-        client.get(f"/api/v1/agents/{agent['id']}/conversations", headers=_h(key_b)).status_code
-        == 404
-    )
+    assert client.get(f"/api/v1/agents/{agent['id']}/conversations", headers=_h(key_b)).status_code == 404
 
 
 def test_tool_names_are_unique_per_tenant(client, tenant_key):
@@ -93,17 +85,13 @@ def test_skills_are_isolated(client, tenant_key):
     assert client.get(f"/api/v1/skills/{created.json()['id']}", headers=_h(key_b)).status_code == 404
 
     # B 引用 A 的技能必须失败（在 B 的视图里它不存在）
-    response = client.post(
-        "/api/v1/agents", json={"name": "b", "skill_names": ["polite"]}, headers=_h(key_b)
-    )
+    response = client.post("/api/v1/agents", json={"name": "b", "skill_names": ["polite"]}, headers=_h(key_b))
     assert response.status_code == 422
     assert response.json()["error"]["details"]["missing"] == ["polite"]
 
     # B 可以建自己的同名技能
     assert (
-        client.post(
-            "/api/v1/skills", json={"name": "polite", "instructions": "b"}, headers=_h(key_b)
-        ).status_code
+        client.post("/api/v1/skills", json={"name": "polite", "instructions": "b"}, headers=_h(key_b)).status_code
         == 201
     )
 
@@ -188,9 +176,7 @@ def test_admin_can_provision_key_for_another_tenant(client, tenant_key):
     key_a = tenant_key("tenant-a")
 
     # 新租户必须先开通
-    created = client.post(
-        "/api/v1/tenants", json={"id": "tenant-c", "name": "Tenant C"}, headers=_h(key_a)
-    )
+    created = client.post("/api/v1/tenants", json={"id": "tenant-c", "name": "Tenant C"}, headers=_h(key_a))
     assert created.status_code == 201, created.text
 
     response = client.post(

@@ -39,9 +39,7 @@ def import_plugin_skills(db: Session, plugin_name: str) -> list[str]:
     """
     spec = find_plugin(plugin_name)
     if spec is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {plugin_name} 不在插件目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {plugin_name} 不在插件目录里", status_code=404)
     if spec.kind != "skill":
         raise AppError(
             ErrorCode.VALIDATION_ERROR,

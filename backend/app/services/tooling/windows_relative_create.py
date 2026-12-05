@@ -13,8 +13,13 @@ def delete_verified_file(path: Path, verify) -> None:
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     open_file = kernel.CreateFileW
     open_file.argtypes = [
-        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
     ]
     open_file.restype = wintypes.HANDLE
     expected = "\\\\?\\" + str(path)
@@ -42,16 +47,20 @@ def delete_verified_file(path: Path, verify) -> None:
 
 class UnicodeString(ctypes.Structure):
     _fields_ = [
-        ("length", wintypes.USHORT), ("maximum_length", wintypes.USHORT),
+        ("length", wintypes.USHORT),
+        ("maximum_length", wintypes.USHORT),
         ("buffer", wintypes.LPWSTR),
     ]
 
 
 class ObjectAttributes(ctypes.Structure):
     _fields_ = [
-        ("length", wintypes.ULONG), ("root", wintypes.HANDLE),
-        ("name", ctypes.POINTER(UnicodeString)), ("attributes", wintypes.ULONG),
-        ("security_descriptor", ctypes.c_void_p), ("security_qos", ctypes.c_void_p),
+        ("length", wintypes.ULONG),
+        ("root", wintypes.HANDLE),
+        ("name", ctypes.POINTER(UnicodeString)),
+        ("attributes", wintypes.ULONG),
+        ("security_descriptor", ctypes.c_void_p),
+        ("security_qos", ctypes.c_void_p),
     ]
 
 
@@ -64,8 +73,13 @@ def create_relative_file(parent: Path, name: str) -> int:
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     open_dir = kernel.CreateFileW
     open_dir.argtypes = [
-        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
     ]
     open_dir.restype = wintypes.HANDLE
     close = kernel.CloseHandle
@@ -89,24 +103,48 @@ def create_relative_file(parent: Path, name: str) -> int:
 
         create = ctypes.WinDLL("ntdll").NtCreateFile
         create.argtypes = [
-            ctypes.POINTER(wintypes.HANDLE), wintypes.ULONG, ctypes.POINTER(ObjectAttributes),
-            ctypes.POINTER(IoStatusBlock), ctypes.c_void_p, wintypes.ULONG, wintypes.ULONG,
-            wintypes.ULONG, wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
+            ctypes.POINTER(wintypes.HANDLE),
+            wintypes.ULONG,
+            ctypes.POINTER(ObjectAttributes),
+            ctypes.POINTER(IoStatusBlock),
+            ctypes.c_void_p,
+            wintypes.ULONG,
+            wintypes.ULONG,
+            wintypes.ULONG,
+            wintypes.ULONG,
+            ctypes.c_void_p,
+            wintypes.ULONG,
         ]
         create.restype = wintypes.LONG
         encoded_length = len(name.encode("utf-16-le"))
         leaf = UnicodeString(encoded_length, encoded_length + 2, name)
         attrs = ObjectAttributes(
-            ctypes.sizeof(ObjectAttributes), directory, ctypes.pointer(leaf), 0x1040, None, None,
+            ctypes.sizeof(ObjectAttributes),
+            directory,
+            ctypes.pointer(leaf),
+            0x1040,
+            None,
+            None,
         )
         result = wintypes.HANDLE()
         status_block = IoStatusBlock()
         # GENERIC_WRITE | SYNCHRONIZE, FILE_ATTRIBUTE_NORMAL, FILE_CREATE,
         # FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT.
-        status = create(ctypes.byref(result), 0x40100000, ctypes.byref(attrs),
-                        ctypes.byref(status_block), None, 0x80, 0, 2, 0x60, None, 0)
+        status = create(
+            ctypes.byref(result),
+            0x40100000,
+            ctypes.byref(attrs),
+            ctypes.byref(status_block),
+            None,
+            0x80,
+            0,
+            2,
+            0x60,
+            None,
+            0,
+        )
         if status < 0:
-            raise OSError(f"Exclusive file creation failed: {status & 0xffffffff:#x}")
+            raise OSError(f"Exclusive file creation failed: {status & 0xFFFFFFFF:#x}")
         try:
             return msvcrt.open_osfhandle(result.value, os.O_WRONLY | os.O_BINARY)
         except BaseException:

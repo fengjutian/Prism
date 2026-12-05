@@ -155,9 +155,20 @@ class AgentUpdate(BaseModel):
         否则 setattr 会把 None 写进 NOT NULL 列，触发 IntegrityError 的裸 500。
         description / welcome_message 列可空，显式传 null 用以清空，故不在此列。
         """
-        for field in ("name", "system_prompt", "model", "skill_names", "secret_names",
-                      "labels", "quick_prompts", "semantic_cache_enabled", "tool_names",
-                      "directory_guard_enabled", "local_directory_access", "default_knowledge_base_ids"):
+        for field in (
+            "name",
+            "system_prompt",
+            "model",
+            "skill_names",
+            "secret_names",
+            "labels",
+            "quick_prompts",
+            "semantic_cache_enabled",
+            "tool_names",
+            "directory_guard_enabled",
+            "local_directory_access",
+            "default_knowledge_base_ids",
+        ):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -1323,6 +1334,20 @@ class ApprovalDecision(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class ApprovalAnswerItem(BaseModel):
+    """一个问题的回答。question 原样回显给模型，answer 是用户的输入。"""
+
+    question: str = Field(min_length=1, max_length=500)
+    answer: str = Field(default="", max_length=4000)
+
+
+class ApprovalAnswer(BaseModel):
+    """回答 `ask_user_question`：答案会作为那次工具调用的结果回灌给模型。"""
+
+    answers: list[ApprovalAnswerItem] = Field(min_length=1, max_length=8)
+    reason: str | None = Field(default=None, max_length=500)
+
+
 # ---------------------------------------------------------------- 审批链
 
 
@@ -2195,6 +2220,7 @@ class SemanticCacheStatsRead(BaseModel):
 # 内容审核的作用面：input/output 是对话两侧，其余三个是数据面（FR-5）。
 GuardrailDirection = Literal["input", "output", "tool_result", "knowledge", "attachment"]
 
+
 class GuardrailPolicyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     direction: GuardrailDirection = "input"
@@ -2339,6 +2365,7 @@ class FlowReportRead(BaseModel):
     by_action: list[FlowReportAction] = Field(default_factory=list)
     by_destination: list[FlowReportDestination] = Field(default_factory=list)
 
+
 class RetentionPolicyRead(BaseModel):
     """一类数据的留存策略。`days = 0` 或 `enabled = False` 表示不清理。"""
 
@@ -2356,6 +2383,7 @@ class RetentionPoliciesRead(BaseModel):
 class RetentionPolicyUpdate(BaseModel):
     days: int = Field(ge=0, le=3650)
     enabled: bool = True
+
 
 # ---------------------------------------------------------------------------
 # 连接器（Connector）

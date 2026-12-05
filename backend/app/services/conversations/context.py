@@ -27,9 +27,7 @@ from app.services.usage_reporting.quota import estimate_tokens_from_chars
 _PER_MESSAGE_OVERHEAD = 8
 
 
-def context_breakdown(
-    messages: Sequence[dict[str, Any]], tool_specs: Sequence[dict[str, Any]]
-) -> dict[str, int]:
+def context_breakdown(messages: Sequence[dict[str, Any]], tool_specs: Sequence[dict[str, Any]]) -> dict[str, int]:
     """按 5 段统计这次请求的输入字符数（**旧口径**）。
 
     ⚠️ 这是与 `build_breakdown` **不同的两套口径**，不能互相比较：
@@ -45,9 +43,7 @@ def context_breakdown(
     不变——`backend/tests/execution/test_runs.py` 会断言它的字段之和等于 `total_chars`，
     多一个字段那条断言就废了。
     """
-    counts = dict.fromkeys(
-        ("system", "conversation", "tool_calls", "tool_results", "tool_definitions"), 0
-    )
+    counts = dict.fromkeys(("system", "conversation", "tool_calls", "tool_results", "tool_definitions"), 0)
     roles = {"system": "system", "tool": "tool_results"}
     for message in messages:
         segment = roles.get(message.get("role"), "conversation")
@@ -55,9 +51,7 @@ def context_breakdown(
         if calls := message.get("tool_calls"):
             counts["tool_calls"] += len(json.dumps(calls, ensure_ascii=False, separators=(",", ":")))
     if tool_specs:
-        counts["tool_definitions"] = len(
-            json.dumps(tool_specs, ensure_ascii=False, separators=(",", ":"))
-        )
+        counts["tool_definitions"] = len(json.dumps(tool_specs, ensure_ascii=False, separators=(",", ":")))
     return {**counts, "total_chars": sum(counts.values())}
 
 
@@ -378,9 +372,7 @@ def build_breakdown(
         history_tokens=top.get("history", 0),
         tool_result_tokens=top.get("tool_result", 0),
         overhead_tokens=top.get("overhead", 0),
-        tool_spec_tokens=(
-            estimate_tokens_from_chars(tool_spec_chars) if token_breakdown_enabled else 0
-        ),
+        tool_spec_tokens=(estimate_tokens_from_chars(tool_spec_chars) if token_breakdown_enabled else 0),
     )
 
 
@@ -478,11 +470,7 @@ class TrimOutcome:
 
     @property
     def changed(self) -> bool:
-        return bool(
-            self.dropped_tool_groups
-            or self.truncated_tool_results
-            or self.dropped_history_messages
-        )
+        return bool(self.dropped_tool_groups or self.truncated_tool_results or self.dropped_history_messages)
 
 
 def _is_tool_call_message(message: dict[str, Any]) -> bool:

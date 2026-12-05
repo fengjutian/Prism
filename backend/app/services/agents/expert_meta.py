@@ -211,13 +211,7 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
         default_expert=raw.get("default_expert") is True,
     )
     # 全空的专家没有意义，直接跳过——省得在目录里留一堆空壳。
-    if not (
-        meta.welcome_message
-        or meta.quick_prompts
-        or meta.task_examples
-        or meta.skills
-        or meta.subagents
-    ):
+    if not (meta.welcome_message or meta.quick_prompts or meta.task_examples or meta.skills or meta.subagents):
         return None
     return meta
 

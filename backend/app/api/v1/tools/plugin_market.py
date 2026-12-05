@@ -63,9 +63,7 @@ def get_market_plugin(
     """市场条目详情。"""
     entry = plugin_market.find_market_plugin(plugin_id)
     if entry is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"市场里没有插件 {plugin_id}", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"市场里没有插件 {plugin_id}", status_code=404)
     return MarketPluginRead(**entry.to_dict())
 
 
@@ -101,9 +99,7 @@ def upgrade_market_plugin(
     默认拒绝降级：运维把市场回滚一版，不该让所有实例跟着静默变旧。
     """
     _require_platform_admin(principal)
-    entry = plugin_market.upgrade_market_plugin(
-        plugin_id, allow_downgrade=allow_downgrade
-    )
+    entry = plugin_market.upgrade_market_plugin(plugin_id, allow_downgrade=allow_downgrade)
     AuditService(db).record(
         action="plugin.market.upgrade",
         actor=principal_actor(principal),

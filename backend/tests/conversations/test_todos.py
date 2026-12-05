@@ -89,8 +89,6 @@ def test_next_turn_injects_todos_into_system_prompt(client, conversation, monkey
     )
     assert response.status_code == 200, response.text
 
-    system_prompt = next(
-        message["content"] for message in provider.calls[0] if message["role"] == "system"
-    )
+    system_prompt = next(message["content"] for message in provider.calls[0] if message["role"] == "system")
     assert "## 当前待办" in system_prompt
     assert "复刻首页" in system_prompt

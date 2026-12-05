@@ -71,8 +71,6 @@ def list_policy_rules(
     if conditions:
         statement = statement.where(*conditions)
     items = db.scalars(
-        statement.order_by(PolicyRule.priority.desc(), PolicyRule.id)
-        .limit(page.limit)
-        .offset(page.offset)
+        statement.order_by(PolicyRule.priority.desc(), PolicyRule.id).limit(page.limit).offset(page.offset)
     ).all()
     return Page[PolicyRuleRead](items=items, total=total, limit=page.limit, offset=page.offset)

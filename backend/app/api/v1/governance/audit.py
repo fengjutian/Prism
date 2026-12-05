@@ -79,9 +79,7 @@ def list_audit_anchors(
 ):
     """最近的锚定记录（新的在前）。"""
     return db.scalars(
-        select(AuditAnchor)
-        .order_by(AuditAnchor.created_at.desc(), AuditAnchor.id)
-        .limit(limit)
+        select(AuditAnchor).order_by(AuditAnchor.created_at.desc(), AuditAnchor.id).limit(limit)
     ).all()
 
 
@@ -130,8 +128,6 @@ def list_audit_logs(
     if conditions:
         statement = statement.where(*conditions)
     items = db.scalars(
-        statement.order_by(AuditLog.created_at.desc(), AuditLog.id)
-        .limit(page.limit)
-        .offset(page.offset)
+        statement.order_by(AuditLog.created_at.desc(), AuditLog.id).limit(page.limit).offset(page.offset)
     ).all()
     return Page[AuditLogRead](items=items, total=total, limit=page.limit, offset=page.offset)

@@ -51,9 +51,7 @@ logger = logging.getLogger(__name__)
 _MAX_ERROR_LENGTH = 500
 
 
-def _extract_job_text(
-    source_path: str | None, filename: str, content: str
-) -> str | dict[int, str]:
+def _extract_job_text(source_path: str | None, filename: str, content: str) -> str | dict[int, str]:
     """把原件变成纯文本。文本层抽不出来就交给 OCR。
 
     这个函数是**同步且阻塞**的（解析库、OCR 引擎都是同步 API），
@@ -135,7 +133,9 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 # 没有超时整个队列会永久停在这一页。
                 extracted = await asyncio.wait_for(
                     asyncio.to_thread(
-                        _extract_job_text, source_path, filename,
+                        _extract_job_text,
+                        source_path,
+                        filename,
                         document.content if job.pending_text is None else job.pending_text,
                     ),
                     timeout=settings.knowledge_index_extract_timeout_seconds,

@@ -44,9 +44,7 @@ def test_without_rules_rbac_unchanged(client, make_key):
     dev2 = make_key("developer")
     agent = _create_agent(client, _dev_headers(dev1), "owner-agent")
 
-    response = client.get(
-        f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev2)
-    )
+    response = client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev2))
     assert response.status_code == 200
     assert agent["owner_id"] is not None
 
@@ -58,10 +56,7 @@ def test_owner_only_rule_denies_other_developer(client, make_key):
     _create_rule(client)
 
     # 归属人自己可以读
-    assert (
-        client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev1)).status_code
-        == 200
-    )
+    assert client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev1)).status_code == 200
     # 另一个 developer 被默认拒绝
     denied = client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev2))
     assert denied.status_code == 403
@@ -73,12 +68,7 @@ def test_owner_only_rule_denies_other_developer(client, make_key):
     assert listed.json()["total"] == 0
 
     # 版本历史含完整 prompt，必须跟 Agent 本身同一道门
-    assert (
-        client.get(
-            f"/api/v1/agents/{agent['id']}/versions", headers=_dev_headers(dev2)
-        ).status_code
-        == 403
-    )
+    assert client.get(f"/api/v1/agents/{agent['id']}/versions", headers=_dev_headers(dev2)).status_code == 403
 
     # 拒绝要留痕：403 不能让审计记录跟着会话回滚
     audits = client.get("/api/v1/audit-logs", params={"action": "abac.deny"})
@@ -93,23 +83,37 @@ def test_tool_invocation_results_follow_agent_read_rules(client, make_key, echo_
     for headers, name in ((reader, "reader-agent"), (owner, "private-agent")):
         agent = _create_agent(client, headers, name)
         conversation = client.post(
-            f"/api/v1/agents/{agent['id']}/conversations", json={}, headers=headers,
+            f"/api/v1/agents/{agent['id']}/conversations",
+            json={},
+            headers=headers,
         )
         assert conversation.status_code == 201, conversation.text
-        policy = client.post("/api/v1/policy-rules", json={
-            "agent_id": agent["id"], "tool_name": "echo", "effect": "allow",
-        })
+        policy = client.post(
+            "/api/v1/policy-rules",
+            json={
+                "agent_id": agent["id"],
+                "tool_name": "echo",
+                "effect": "allow",
+            },
+        )
         assert policy.status_code == 201, policy.text
-        invocation = client.post(f"/api/v1/agents/{agent['id']}/tools/echo/invoke", json={
-            "conversation_id": conversation.json()["id"], "arguments": {"text": name},
-        }, headers=headers)
+        invocation = client.post(
+            f"/api/v1/agents/{agent['id']}/tools/echo/invoke",
+            json={
+                "conversation_id": conversation.json()["id"],
+                "arguments": {"text": name},
+            },
+            headers=headers,
+        )
         assert invocation.json()["status"] == "succeeded", invocation.text
         calls.append(invocation.json())
     own_call, private_call = calls
     _create_rule(client)
 
     listing = client.get(
-        "/api/v1/tool-invocations", params={"limit": 1, "tool_name": "echo"}, headers=reader,
+        "/api/v1/tool-invocations",
+        params={"limit": 1, "tool_name": "echo"},
+        headers=reader,
     )
     assert listing.status_code == 200, listing.text
     page = listing.json()
@@ -117,7 +121,9 @@ def test_tool_invocation_results_follow_agent_read_rules(client, make_key, echo_
     assert [item["id"] for item in page["items"]] == [own_call["invocation_id"]]
     assert page["items"][0]["result"] == {"text": "reader-agent"}
     lookup = client.get(
-        "/api/v1/tool-invocations", params={"run_id": private_call["run_id"]}, headers=reader,
+        "/api/v1/tool-invocations",
+        params={"run_id": private_call["run_id"]},
+        headers=reader,
     )
     assert lookup.status_code == 200, lookup.text
     assert lookup.json()["total"] == 0
@@ -138,17 +144,25 @@ def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allo
         for title in ("scoped visible", "scoped hidden")
     ]
     calls = [
-        client.post(f"{base}/tools/echo/invoke", json={
-            "conversation_id": ident, "arguments": {"text": ident},
-        }).json()
+        client.post(
+            f"{base}/tools/echo/invoke",
+            json={
+                "conversation_id": ident,
+                "arguments": {"text": ident},
+            },
+        ).json()
         for ident in (allowed, denied)
     ]
     assert all(call["status"] == "succeeded" for call in calls)
     with SessionLocal() as db:
         artifacts = [
             ToolArtifact(
-                invocation_id=call["invocation_id"], run_id=call["run_id"],
-                path=f"scoped-{index}.txt", tool_name="echo", sha256="0" * 64, size_bytes=1,
+                invocation_id=call["invocation_id"],
+                run_id=call["run_id"],
+                path=f"scoped-{index}.txt",
+                tool_name="echo",
+                sha256="0" * 64,
+                size_bytes=1,
             )
             for index, call in enumerate(calls)
         ]
@@ -168,7 +182,9 @@ def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allo
         ("post", "/versions/1/restore"),
     ):
         response = getattr(client, method)(
-            f"{private_url}{suffix}", headers=reader, **({"json": {}} if method == "post" else {}),
+            f"{private_url}{suffix}",
+            headers=reader,
+            **({"json": {}} if method == "post" else {}),
         )
         assert response.status_code == 403, response.text
     for suffix in ("", "/preview", "/download"):
@@ -261,10 +277,7 @@ def test_admin_bypass_allows_recovery(client, make_key):
     # 全局 client 用的是 admin 凭据
     assert client.get(f"/api/v1/agents/{agent['id']}").status_code == 200
     # developer 被挡
-    assert (
-        client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev)).status_code
-        == 403
-    )
+    assert client.get(f"/api/v1/agents/{agent['id']}", headers=_dev_headers(dev)).status_code == 403
 
 
 def test_knowledge_base_owner_isolation(client, make_key):
@@ -286,18 +299,8 @@ def test_knowledge_base_owner_isolation(client, make_key):
         match={"owner_id": "$subject.user_id"},
     )
 
-    assert (
-        client.get(
-            f"/api/v1/knowledge-bases/{base['id']}", headers=_dev_headers(dev1)
-        ).status_code
-        == 200
-    )
-    assert (
-        client.get(
-            f"/api/v1/knowledge-bases/{base['id']}", headers=_dev_headers(dev2)
-        ).status_code
-        == 403
-    )
+    assert client.get(f"/api/v1/knowledge-bases/{base['id']}", headers=_dev_headers(dev1)).status_code == 200
+    assert client.get(f"/api/v1/knowledge-bases/{base['id']}", headers=_dev_headers(dev2)).status_code == 403
 
 
 def test_rule_update_and_delete(client):

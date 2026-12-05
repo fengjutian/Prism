@@ -70,9 +70,7 @@ def list_index_jobs(
 ):
     """知识库下的索引任务，新的在前。"""
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="read", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     items = list_jobs(db, base_id)
     total = len(items)
     return Page[IndexJobRead](
@@ -123,9 +121,7 @@ def reindex_document(
     状态看 `GET /knowledge-bases/{base_id}/index-jobs`。
     """
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="write", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     document = get_or_404(db, KnowledgeDocument, document_id, "Document")
     if document.knowledge_base_id != base_id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
@@ -157,9 +153,7 @@ def search(
     db: Session = Depends(get_db),
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
-    abac.enforce(
-        db, principal, action="read", resource_type="knowledge_base", resource=base
-    )
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     diagnostics = {} if payload.include_diagnostics else None
     hits = search_chunks(
         db,

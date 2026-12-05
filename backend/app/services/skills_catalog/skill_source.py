@@ -169,9 +169,7 @@ def _download(url: str, target: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "open-agent-os-skill-source/1.0"})
     total = 0
     try:
-        with _opener().open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response, target.open(
-            "wb"
-        ) as output:
+        with _opener().open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response, target.open("wb") as output:
             while chunk := response.read(1024 * 1024):
                 total += len(chunk)
                 if total > MAX_DOWNLOAD_BYTES:

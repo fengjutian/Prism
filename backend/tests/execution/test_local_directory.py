@@ -87,23 +87,41 @@ def test_checkpoint_api_preview_and_rewind(client, agent, folder):
     run_id = f"run_{uuid4().hex}"
     grant = local_directory_grant_key()
     with SessionLocal() as db:
-        db.query(Agent).filter(Agent.id == agent["id"]).update({
-            Agent.local_directory_access: "edit", Agent.local_directory_grant_key: grant,
-        })
-        db.add(Run(
-            id=run_id, agent_id=agent["id"], tenant_id="default",
-            status="succeeded", finished_at=now_utc(),
-        ))
-        db.add(ToolInvocation(
-            run_id=run_id, agent_id=agent["id"], tenant_id="default",
-            tool_name="local_directory.modify", status="succeeded",
-            file_checkpoint={"grant_key": grant, "path": "note.md", "before": "before\n", "after": "after\n"},
-        ))
-        db.add(ToolInvocation(
-            run_id=run_id, agent_id=agent["id"], tenant_id="default",
-            tool_name="local_directory.create", status="succeeded",
-            file_checkpoint={"grant_key": grant, "path": "created.md", "before": None, "after": "new\n"},
-        ))
+        db.query(Agent).filter(Agent.id == agent["id"]).update(
+            {
+                Agent.local_directory_access: "edit",
+                Agent.local_directory_grant_key: grant,
+            }
+        )
+        db.add(
+            Run(
+                id=run_id,
+                agent_id=agent["id"],
+                tenant_id="default",
+                status="succeeded",
+                finished_at=now_utc(),
+            )
+        )
+        db.add(
+            ToolInvocation(
+                run_id=run_id,
+                agent_id=agent["id"],
+                tenant_id="default",
+                tool_name="local_directory.modify",
+                status="succeeded",
+                file_checkpoint={"grant_key": grant, "path": "note.md", "before": "before\n", "after": "after\n"},
+            )
+        )
+        db.add(
+            ToolInvocation(
+                run_id=run_id,
+                agent_id=agent["id"],
+                tenant_id="default",
+                tool_name="local_directory.create",
+                status="succeeded",
+                file_checkpoint={"grant_key": grant, "path": "created.md", "before": None, "after": "new\n"},
+            )
+        )
         db.commit()
     url = f"/api/v1/runs/{run_id}/file-checkpoints"
     preview = client.get(url).json()
@@ -151,13 +169,20 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     from app.services.tooling.local_directory import TOOL_NAME
 
     (folder / "note.txt").write_text("workspace", encoding="utf-8")
-    created = client.post("/api/v1/tools", json={
-        "name": TOOL_NAME, "execution_type": "builtin", "read_only": True,
-        "input_schema": {
-            "type": "object", "properties": {"path": {"type": "string"}},
-            "required": ["path"], "additionalProperties": False,
+    created = client.post(
+        "/api/v1/tools",
+        json={
+            "name": TOOL_NAME,
+            "execution_type": "builtin",
+            "read_only": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+                "additionalProperties": False,
+            },
         },
-    })
+    )
     assert created.status_code == 201, created.text
     endpoint = f"/api/v1/agents/{agent['id']}/tools/{TOOL_NAME}/invoke"
     payload = {"arguments": {"path": "note.txt"}}
@@ -170,14 +195,20 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
 
     from app.services.tooling.local_directory import WRITE_TOOL_NAME
 
-    created = client.post("/api/v1/tools", json={
-        "name": WRITE_TOOL_NAME, "execution_type": "builtin", "read_only": False,
-        "input_schema": {
-            "type": "object",
-            "properties": {"path": {"type": "string"}, "text": {"type": "string"}},
-            "required": ["path", "text"], "additionalProperties": False,
+    created = client.post(
+        "/api/v1/tools",
+        json={
+            "name": WRITE_TOOL_NAME,
+            "execution_type": "builtin",
+            "read_only": False,
+            "input_schema": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}, "text": {"type": "string"}},
+                "required": ["path", "text"],
+                "additionalProperties": False,
+            },
         },
-    })
+    )
     assert created.status_code == 201, created.text
     write_url = f"/api/v1/agents/{agent['id']}/tools/{WRITE_TOOL_NAME}/invoke"
     write_payload = {"arguments": {"path": "note.txt", "text": "updated"}}

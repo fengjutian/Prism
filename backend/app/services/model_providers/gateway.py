@@ -106,9 +106,7 @@ def build_provider(spec, transport: Any | None = None) -> ModelProvider:
     """按上游连接信息造一个 provider。"""
     if spec.kind == "openai_compatible":
         return OpenAICompatibleProvider(
-            connection=ModelConnection(
-                spec.base_url, spec.api_key, spec.timeout_seconds
-            ),
+            connection=ModelConnection(spec.base_url, spec.api_key, spec.timeout_seconds),
             transport=transport,
             # 视觉能力由网关按**该上游**判断过了（能力标记可以按 "上游/模型" 配置），
             # provider 内部再按全局配置查一遍会误杀。
@@ -117,9 +115,7 @@ def build_provider(spec, transport: Any | None = None) -> ModelProvider:
     if spec.kind == "ollama":
         from app.services.model_providers.ollama_provider import OllamaProvider
 
-        return OllamaProvider(
-            base_url=spec.base_url, timeout=spec.timeout_seconds, transport=transport
-        )
+        return OllamaProvider(base_url=spec.base_url, timeout=spec.timeout_seconds, transport=transport)
     if spec.kind == "anthropic":
         from app.services.model_providers.anthropic_provider import AnthropicProvider
 
@@ -345,9 +341,7 @@ class Gateway(ModelProvider):
         self._providers[spec.id] = provider
         return provider
 
-    def _check_vision(
-        self, candidate: Candidate, messages: list[dict[str, Any]]
-    ) -> None:
+    def _check_vision(self, candidate: Candidate, messages: list[dict[str, Any]]) -> None:
         """带图片的请求必须落到支持图片的上游。"""
         if self._provider_override is not None:
             # 注入的 provider 自己知道怎么处理图片（测试替身），不在这里拦。
@@ -356,9 +350,7 @@ class Gateway(ModelProvider):
             return
         if candidate.spec.supports_vision:
             return
-        capability = self._registry.capabilities_for(
-            candidate.upstream_model, candidate.provider_id
-        )
+        capability = self._registry.capabilities_for(candidate.upstream_model, candidate.provider_id)
         if capability is not None and capability.vision and capability.chat_eligible:
             return
         raise AppError(
@@ -383,15 +375,11 @@ class Gateway(ModelProvider):
         # 这里必须绕开，否则注入的假件会因为没有 stream() 而炸。
         stream_fn = getattr(provider, "stream", None)
         if stream_fn is None:
-            reply = await provider.generate(
-                model=candidate.upstream_model, messages=messages, tools=tools
-            )
+            reply = await provider.generate(model=candidate.upstream_model, messages=messages, tools=tools)
             yield StreamDone(reply=reply)
             return
 
-        stream = stream_fn(
-            model=candidate.upstream_model, messages=messages, tools=tools
-        )
+        stream = stream_fn(model=candidate.upstream_model, messages=messages, tools=tools)
         if remaining is None:
             async for event in stream:
                 yield event
@@ -439,11 +427,7 @@ class Gateway(ModelProvider):
         if reservation_id is None or self._db is None:
             return
         actual: int | None = None
-        if (
-            reply is not None
-            and reply.prompt_tokens is not None
-            and reply.completion_tokens is not None
-        ):
+        if reply is not None and reply.prompt_tokens is not None and reply.completion_tokens is not None:
             actual = reply.prompt_tokens + reply.completion_tokens
         try:
             settle(self._db, reservation_id, actual_tokens=actual)

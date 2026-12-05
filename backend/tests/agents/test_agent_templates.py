@@ -65,10 +65,7 @@ def test_filter_by_division_and_query():
 
     hits = catalog.list_templates(locale="zh", query="架构")
     assert hits
-    assert all(
-        "架构" in item.name or "架构" in item.description or "架构" in item.slug
-        for item in hits
-    )
+    assert all("架构" in item.name or "架构" in item.description or "架构" in item.slug for item in hits)
 
 
 def test_normalize_locale_folds_variants():
@@ -163,9 +160,7 @@ def test_list_templates_endpoint(client):
 
 
 def test_list_templates_filters(client):
-    response = client.get(
-        "/api/v1/agent-templates", params={"locale": "en", "division": "engineering"}
-    )
+    response = client.get("/api/v1/agent-templates", params={"locale": "en", "division": "engineering"})
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == len(body["templates"])
@@ -224,12 +219,8 @@ def test_instantiate_reports_truncation(client, monkeypatch):
     # 默认上限下这批模板都装得下；调小上限才能走到截断那条路径。
     monkeypatch.setattr(settings, "agent_system_prompt_max_chars", 1000)
     catalog = agent_templates.load_catalog()
-    oversized = next(
-        item for item in catalog.list_templates(locale="en") if len(item.content) > 1000
-    )
-    response = client.post(
-        f"/api/v1/agent-templates/{oversized.slug}/instantiate", json={"locale": "en"}
-    )
+    oversized = next(item for item in catalog.list_templates(locale="en") if len(item.content) > 1000)
+    response = client.post(f"/api/v1/agent-templates/{oversized.slug}/instantiate", json={"locale": "en"})
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["truncated"] is True

@@ -26,9 +26,7 @@ def test_allowed_invocation_succeeds(client, agent, allow_echo):
 
 
 def test_invocation_records_conversation(client, agent, conversation, allow_echo):
-    response = _invoke(
-        client, agent, "echo", {"text": "hi"}, conversation_id=conversation["id"]
-    )
+    response = _invoke(client, agent, "echo", {"text": "hi"}, conversation_id=conversation["id"])
     run_id = response.json()["run_id"]
 
     invocations = client.get("/api/v1/tool-invocations", params={"run_id": run_id}).json()
@@ -220,9 +218,7 @@ def test_failed_execution_adds_second_audit_event(client, agent):
 
 
 def test_invoke_for_missing_agent_returns_404(client):
-    response = client.post(
-        "/api/v1/agents/nope/tools/echo/invoke", json={"arguments": {"text": "hi"}}
-    )
+    response = client.post("/api/v1/agents/nope/tools/echo/invoke", json={"arguments": {"text": "hi"}})
     assert response.status_code == 404
 
 

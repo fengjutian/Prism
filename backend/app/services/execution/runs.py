@@ -29,15 +29,11 @@ class RunRecorder:
         self._db = db
         self.run = run
         # 续跑时要接着已有的 seq 往下写，否则会与历史事件撞号
-        self._seq = (
-            db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run.id)) or 0
-        )
+        self._seq = db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run.id)) or 0
 
     def event(self, event_type: str, **payload: Any) -> None:
         self._seq += 1
-        self._db.add(
-            RunEvent(run_id=self.run.id, seq=self._seq, type=event_type, payload=payload)
-        )
+        self._db.add(RunEvent(run_id=self.run.id, seq=self._seq, type=event_type, payload=payload))
 
     def succeed(
         self,
@@ -96,9 +92,7 @@ def finalize_failure(
     run.error_message = error_message
     run.finished_at = now_utc()
 
-    next_seq = (
-        db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0
-    ) + 1
+    next_seq = (db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0) + 1
     db.add(
         RunEvent(
             run_id=run_id,
@@ -115,8 +109,5 @@ def runs_in_last_24h(db: Session, *, key_id: str | None) -> int:
         return 0
     since = now_utc() - timedelta(days=1)
     return (
-        db.scalar(
-            select(func.count()).select_from(Run).where(Run.key_id == key_id, Run.started_at >= since)
-        )
-        or 0
+        db.scalar(select(func.count()).select_from(Run).where(Run.key_id == key_id, Run.started_at >= since)) or 0
     )

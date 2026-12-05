@@ -99,9 +99,7 @@ class WebDavStorageBackend:
         # 缓存目录：显式给的用它，没给就落在 <artifact_dir>/.webdav-cache。
         # 必须是受控目录——缓存里的文件会被执行器当输入挂载。
         if cache_dir is None:
-            self._cache_dir = (
-                Path(settings.artifact_dir).expanduser().resolve() / ".webdav-cache"
-            )
+            self._cache_dir = Path(settings.artifact_dir).expanduser().resolve() / ".webdav-cache"
         else:
             self._cache_dir = Path(cache_dir).expanduser().resolve()
 
@@ -375,8 +373,7 @@ def _normalize_base_url(raw: str) -> str:
         )
     if parsed.username or parsed.password:
         raise StorageError(
-            "WebDAV 根 URL 里不能带用户名密码：请用 STORAGE_WEBDAV_USERNAME / "
-            "STORAGE_WEBDAV_PASSWORD 配置凭据",
+            "WebDAV 根 URL 里不能带用户名密码：请用 STORAGE_WEBDAV_USERNAME / STORAGE_WEBDAV_PASSWORD 配置凭据",
             code=ErrorCode.VALIDATION_ERROR,
             status_code=422,
         )
@@ -403,9 +400,7 @@ def _parse_multistatus(xml_text: str) -> list[tuple[str, bool]]:
         resourcetype = node.find("D:propstat/D:prop/D:resourcetype", _DAV_NS)
         if resourcetype is None:
             resourcetype = node.find(".//D:resourcetype", _DAV_NS)
-        is_collection = resourcetype is not None and (
-            resourcetype.find("D:collection", _DAV_NS) is not None
-        )
+        is_collection = resourcetype is not None and (resourcetype.find("D:collection", _DAV_NS) is not None)
         if not is_collection:
             # 有些服务器不给 resourcetype，只在 href 末尾留一个 "/"。
             is_collection = href.endswith("/")

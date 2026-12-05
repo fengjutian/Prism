@@ -93,7 +93,7 @@ def test_ui_plugin_entry_is_single_file_esm(entries):
         for line in source.splitlines():
             stripped = line.strip()
             assert not stripped.startswith("import "), f"{entry.id} 有相对 import：{stripped}"
-            assert " from \"./" not in stripped and " from './" not in stripped, entry.id
+            assert ' from "./' not in stripped and " from './" not in stripped, entry.id
 
 
 def test_tool_plugin_scripts_start_listen_on_stdin(entries):

@@ -37,9 +37,7 @@ _ERRORS = {
 
 router = APIRouter(prefix="/api/v1/mcp", tags=["mcp"], dependencies=[Depends(get_principal)])
 
-unavailable_router = APIRouter(
-    prefix="/api/v1/mcp", tags=["mcp"], dependencies=[Depends(get_principal)]
-)
+unavailable_router = APIRouter(prefix="/api/v1/mcp", tags=["mcp"], dependencies=[Depends(get_principal)])
 
 
 @router.post(

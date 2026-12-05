@@ -214,24 +214,21 @@ def _trim(db: Session, agent_id: str) -> None:
 
 
 def clear(db: Session, agent_id: str) -> int:
-    result = db.execute(
-        delete(SemanticCacheEntry).where(SemanticCacheEntry.agent_id == agent_id)
-    )
+    result = db.execute(delete(SemanticCacheEntry).where(SemanticCacheEntry.agent_id == agent_id))
     return int(result.rowcount or 0)
 
 
 def sweep(db: Session) -> int:
     """删除过期条目；由后台循环调用，返回删除行数。"""
-    result = db.execute(
-        delete(SemanticCacheEntry).where(SemanticCacheEntry.expires_at <= now_utc())
-    )
+    result = db.execute(delete(SemanticCacheEntry).where(SemanticCacheEntry.expires_at <= now_utc()))
     return int(result.rowcount or 0)
 
 
 def stats(db: Session, agent_id: str) -> dict[str, int]:
     total, hits = db.execute(
-        select(func.count(SemanticCacheEntry.id), func.coalesce(func.sum(SemanticCacheEntry.hit_count), 0))
-        .where(SemanticCacheEntry.agent_id == agent_id)
+        select(func.count(SemanticCacheEntry.id), func.coalesce(func.sum(SemanticCacheEntry.hit_count), 0)).where(
+            SemanticCacheEntry.agent_id == agent_id
+        )
     ).one()
     return {"entries": int(total or 0), "hits": int(hits or 0)}
 

@@ -86,13 +86,9 @@ def test_quota_counts_failed_runs(client, conversation, monkeypatch):
     monkeypatch.setattr(settings, "model_provider", "openai_compatible")
     monkeypatch.setattr(settings, "model_api_key", "")
 
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"})
     assert response.status_code == 424
 
-    second = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
-    )
+    second = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"})
     assert second.status_code == 429
     assert second.json()["error"]["code"] == "quota_exceeded"

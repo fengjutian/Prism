@@ -272,9 +272,7 @@ def _finish(session: Session, execution: WorkflowExecution) -> None:
     if spec.output:
         execution.output = {"values": dsl.resolve(spec.output, scope), "nodes": outputs}
     else:
-        terminals = [
-            node.id for node in spec.nodes if not spec.outgoing(node.id) and node.id in outputs
-        ]
+        terminals = [node.id for node in spec.nodes if not spec.outgoing(node.id) and node.id in outputs]
         execution.output = {
             "nodes": outputs,
             "last": outputs.get(terminals[-1]) if terminals else None,
@@ -300,9 +298,7 @@ def _suspend(execution: WorkflowExecution, node: dsl.Node, suspend: nodes.Approv
     execution.started_at = execution.started_at or now_utc()
 
 
-def _suspend_form(
-    execution: WorkflowExecution, node: dsl.Node, suspend: nodes.FormSuspend
-) -> None:
+def _suspend_form(execution: WorkflowExecution, node: dsl.Node, suspend: nodes.FormSuspend) -> None:
     payload = dict(execution.payload or {})
     payload["form"] = {
         "node_id": node.id,
@@ -316,9 +312,7 @@ def _suspend_form(
     execution.started_at = execution.started_at or now_utc()
 
 
-def _suspend_delay(
-    execution: WorkflowExecution, node: dsl.Node, suspend: nodes.DelaySuspend
-) -> None:
+def _suspend_delay(execution: WorkflowExecution, node: dsl.Node, suspend: nodes.DelaySuspend) -> None:
     payload = dict(execution.payload or {})
     payload["delay"] = {
         "node_id": node.id,
@@ -330,9 +324,7 @@ def _suspend_delay(
     execution.started_at = execution.started_at or now_utc()
 
 
-def _suspend_subflow(
-    execution: WorkflowExecution, node: dsl.Node, suspend: nodes.SubflowSuspend
-) -> None:
+def _suspend_subflow(execution: WorkflowExecution, node: dsl.Node, suspend: nodes.SubflowSuspend) -> None:
     payload = dict(execution.payload or {})
     payload["subflow"] = {
         "node_id": node.id,
@@ -414,9 +406,7 @@ def approve(
     return run_to_completion(execution_id)
 
 
-def _complete_node(
-    execution: WorkflowExecution, node_id: str, output: dict[str, Any]
-) -> None:
+def _complete_node(execution: WorkflowExecution, node_id: str, output: dict[str, Any]) -> None:
     state = _node_state(execution)
     state[node_id] = {"status": "succeeded", "port": "out"}
     execution.node_outputs = {**(execution.node_outputs or {}), node_id: output}
@@ -485,16 +475,12 @@ def submit_form(
             required = bool(field.get("required"))
             if raw in (None, ""):
                 if required:
-                    raise AppError(
-                        ErrorCode.VALIDATION_ERROR, f"字段 {name} 必填", status_code=422
-                    )
+                    raise AppError(ErrorCode.VALIDATION_ERROR, f"字段 {name} 必填", status_code=422)
                 continue
             try:
                 typed[name] = _coerce_form_value(field, raw)
             except (TypeError, ValueError) as exc:
-                raise AppError(
-                    ErrorCode.VALIDATION_ERROR, f"字段 {name} 无效：{exc}", status_code=422
-                ) from exc
+                raise AppError(ErrorCode.VALIDATION_ERROR, f"字段 {name} 无效：{exc}", status_code=422) from exc
 
         payload = dict(execution.payload or {})
         payload.pop("form", None)
@@ -514,9 +500,9 @@ def resume_due_delays(now: datetime | None = None) -> int:
     with _session() as session:
         ids = list(
             session.scalars(
-                select(WorkflowExecution.id).where(
-                    WorkflowExecution.status == STATUS_WAITING_DELAY
-                ).execution_options(**{INCLUDE_ALL_TENANTS: True})
+                select(WorkflowExecution.id)
+                .where(WorkflowExecution.status == STATUS_WAITING_DELAY)
+                .execution_options(**{INCLUDE_ALL_TENANTS: True})
             ).all()
         )
     resumed = 0
@@ -555,9 +541,9 @@ def resume_waiting_subflows() -> int:
     with _session() as session:
         ids = list(
             session.scalars(
-                select(WorkflowExecution.id).where(
-                    WorkflowExecution.status == STATUS_WAITING_SUBFLOW
-                ).execution_options(**{INCLUDE_ALL_TENANTS: True})
+                select(WorkflowExecution.id)
+                .where(WorkflowExecution.status == STATUS_WAITING_SUBFLOW)
+                .execution_options(**{INCLUDE_ALL_TENANTS: True})
             ).all()
         )
     for execution_id in ids:
@@ -769,9 +755,7 @@ def _bump_step(execution: WorkflowExecution, state: dict[str, Any]) -> None:
     execution.step = len(state)
 
 
-def _scope(
-    execution: WorkflowExecution, spec: dsl.WorkflowSpec, state: dict[str, Any]
-) -> dict[str, Any]:
+def _scope(execution: WorkflowExecution, spec: dsl.WorkflowSpec, state: dict[str, Any]) -> dict[str, Any]:
     outputs = execution.node_outputs or {}
     return {
         "input": (execution.payload or {}).get("input") or {},

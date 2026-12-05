@@ -45,9 +45,15 @@ def list_memory_candidates(
     store = LibraryStore(db, principal.tenant_id)
     return [
         MemoryCandidateRead(
-            id=item.id, title=item.title, assertion=item.assertion, quote=item.quote,
-            status=item.status, confidence=item.confidence, importance=item.importance,
-            subject=item.subject, created_at=item.created_at,
+            id=item.id,
+            title=item.title,
+            assertion=item.assertion,
+            quote=item.quote,
+            status=item.status,
+            confidence=item.confidence,
+            importance=item.importance,
+            subject=item.subject,
+            created_at=item.created_at,
         )
         for item in store.candidates(agent_id=agent_id, status=status_filter, limit=limit)
     ]

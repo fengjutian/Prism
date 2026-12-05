@@ -80,10 +80,16 @@ def test_conversation_rule_denies_stream_and_run_replay(client, conversation, ws
     conversation_id = conversation["id"]
     reply = client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": "hello"})
     assert reply.status_code == 200, reply.text
-    rule = client.post("/api/v1/abac/rules", json={
-        "name": "deny conversation access", "resource_type": "conversation",
-        "action": "read", "effect": "deny", "match": {"id": conversation_id},
-    })
+    rule = client.post(
+        "/api/v1/abac/rules",
+        json={
+            "name": "deny conversation access",
+            "resource_type": "conversation",
+            "action": "read",
+            "effect": "deny",
+            "match": {"id": conversation_id},
+        },
+    )
     assert rule.status_code == 201, rule.text
     token = make_key("developer")
     for url in (stream_url(token, conversation_id), events_url(token, reply.json()["run_id"])):

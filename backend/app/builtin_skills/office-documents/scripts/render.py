@@ -69,9 +69,7 @@ def render(source: Path, destination: Path) -> None:
             raise OSError("LibreOffice did not produce a PDF.")
         pdf = pages / "document.pdf"
         converted.rename(pdf)
-        subprocess.run(
-            [poppler, "-png", "-r", "120", str(pdf), str(pages / "page")], check=True, timeout=180
-        )
+        subprocess.run([poppler, "-png", "-r", "120", str(pdf), str(pages / "page")], check=True, timeout=180)
         if not any(pages.glob("page-*.png")):
             raise OSError("Poppler did not produce any page images.")
         pages.rename(destination)

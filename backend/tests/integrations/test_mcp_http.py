@@ -212,9 +212,7 @@ def fake_mcp():
     state = _State()
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _FakeMcpHandler)
     httpd.state = state
-    thread = threading.Thread(
-        target=httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
-    )
+    thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
     thread.start()
     host, port = httpd.server_address[0], httpd.server_address[1]
     state.base_url = f"http://{host}:{port}/mcp"

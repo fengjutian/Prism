@@ -164,9 +164,7 @@ def delete_team(
 ):
     """删除团队**不删除会话**：历史对话照常可读，只是不再注入团队清单。"""
     team = get_or_404(db, Team, team_id, "团队")
-    for conversation in db.scalars(
-        select(Conversation).where(Conversation.team_id == team_id)
-    ).all():
+    for conversation in db.scalars(select(Conversation).where(Conversation.team_id == team_id)).all():
         conversation.team_id = None
     teams.delete_team(db, team)
     AuditService(db).record(
@@ -238,9 +236,7 @@ async def run_team(
                 tool=exc.tool_name,
                 **pending_info(approval),
             )
-        return ApprovalPending(
-            run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name
-        )
+        return ApprovalPending(run_id=exc.run_id, approval_id=exc.approval_id, tool=exc.tool_name)
     except AppError:
         db.rollback()
         raise

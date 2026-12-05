@@ -68,9 +68,13 @@ def test_openai_compatible_success(monkeypatch):
 )
 def test_configured_reasoning_fields(monkeypatch, adapter, mode, expected):
     monkeypatch.setattr(settings, "model_api_key", "sk-test")
-    monkeypatch.setattr(settings, "model_capabilities", {
-        "m": ModelCapabilities(adapter=adapter, mode=mode, effort="high"),
-    })
+    monkeypatch.setattr(
+        settings,
+        "model_capabilities",
+        {
+            "m": ModelCapabilities(adapter=adapter, mode=mode, effort="high"),
+        },
+    )
 
     def handler(request):
         payload = json.loads(request.content)
@@ -87,9 +91,7 @@ def test_non_chat_models_are_rejected_before_http(monkeypatch, flag):
     monkeypatch.setattr(settings, "model_api_key", "sk-test")
     monkeypatch.setattr(settings, "model_capabilities", {"m": ModelCapabilities(**{flag: True})})
     with pytest.raises(AppError) as error:
-        run(_provider(lambda _: pytest.fail("Unexpected HTTP request")).generate(
-            model="m", messages=MESSAGES
-        ))
+        run(_provider(lambda _: pytest.fail("Unexpected HTTP request")).generate(model="m", messages=MESSAGES))
     assert error.value.status_code == 422
 
 

@@ -110,9 +110,7 @@ def csrf_cookie_kwargs() -> dict[str, object]:
 
 def set_session_cookies(response: Response, *, session_token: str, csrf_token: str) -> None:
     """登录成功：把会话 cookie 与 CSRF token cookie 一起种下。"""
-    response.set_cookie(
-        SESSION_COOKIE_NAME, session_token, **session_cookie_kwargs()
-    )
+    response.set_cookie(SESSION_COOKIE_NAME, session_token, **session_cookie_kwargs())
     response.set_cookie(CSRF_COOKIE_NAME, csrf_token, **csrf_cookie_kwargs())
 
 

@@ -130,9 +130,7 @@ def test_server_list_hides_command_and_url_from_non_admins(client, mcp_dirs, mak
     assert items["remote_echo"]["url"] == ""
 
 
-def test_server_list_shows_command_and_url_to_platform_admins(
-    client, mcp_dirs, platform_admin_key
-):
+def test_server_list_shows_command_and_url_to_platform_admins(client, mcp_dirs, platform_admin_key):
     managed, _market = mcp_dirs
     _installed(managed, "stdio_demo")
     _http_entry(managed)
@@ -196,9 +194,7 @@ def test_market_list_hides_command_and_url_from_non_admins(client, mcp_dirs, mak
     assert items["remote_echo"]["transport"] == "http"
 
 
-def test_market_list_shows_command_and_url_to_platform_admins(
-    client, mcp_dirs, platform_admin_key
-):
+def test_market_list_shows_command_and_url_to_platform_admins(client, mcp_dirs, platform_admin_key):
     _managed, market = mcp_dirs
     _http_entry(market)
     client.headers["Authorization"] = f"Bearer {platform_admin_key()}"

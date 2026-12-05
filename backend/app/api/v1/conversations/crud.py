@@ -125,10 +125,7 @@ def list_messages(
     if agent is not None:
         abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     total = (
-        db.scalar(
-            select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id)
-        )
-        or 0
+        db.scalar(select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id)) or 0
     )
     items = db.scalars(
         select(Message)

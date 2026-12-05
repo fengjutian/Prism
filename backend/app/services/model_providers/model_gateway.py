@@ -323,9 +323,7 @@ class OpenAICompatibleProvider(ModelProvider):
                     continue
                 raise
 
-    async def _stream_once(
-        self, *, model: str, payload: dict[str, Any]
-    ) -> AsyncIterator[StreamEvent]:
+    async def _stream_once(self, *, model: str, payload: dict[str, Any]) -> AsyncIterator[StreamEvent]:
         connection = self._connection or openai_connection()
         destination = connection.url("chat/completions")
         check_destination("model", destination)
@@ -459,9 +457,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 "模型返回了空回复",
                 status_code=502,
             )
-        yield StreamDone(
-            reply=ModelReply(text=text, tool_calls=tool_calls, **_usage_fields(usage))
-        )
+        yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls, **_usage_fields(usage)))
 
     @staticmethod
     def _parse_whole_body(body: bytes) -> ModelReply:

@@ -22,9 +22,7 @@ def _spans_by_name(span_exporter, name: str) -> list:
 
 
 def test_http_and_run_spans_are_recorded(client, conversation, span_exporter):
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"})
     assert response.status_code == 200
 
     names = {item.name for item in span_exporter.get_finished_spans()}
@@ -104,8 +102,13 @@ def test_metrics_are_recorded(client, conversation, metric_reader):
 def test_logs_carry_trace_ids(client, conversation, span_exporter):
     formatter = JsonFormatter()
     record = logging.LogRecord(
-        name="test", level=logging.INFO, pathname=__file__, lineno=1,
-        msg="inside span", args=(), exc_info=None,
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="inside span",
+        args=(),
+        exc_info=None,
     )
 
     with span("test.span"):
@@ -119,8 +122,13 @@ def test_logs_carry_trace_ids(client, conversation, span_exporter):
 def test_logs_without_span_have_no_trace_id():
     formatter = JsonFormatter()
     record = logging.LogRecord(
-        name="test", level=logging.INFO, pathname=__file__, lineno=1,
-        msg="outside span", args=(), exc_info=None,
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="outside span",
+        args=(),
+        exc_info=None,
     )
 
     payload = json.loads(formatter.format(record))

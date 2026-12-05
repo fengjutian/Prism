@@ -48,6 +48,7 @@ from app.services.integrations.plugin_hooks import apply_after_tool, apply_befor
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
 from app.services.tooling.agents_tools import AGENT_LIST_TOOL, run_agent_list
+from app.services.tooling.ask_user import ASK_USER_TOOL
 from app.services.tooling.cron_tools import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.delivery import DELIVER_TOOL, run_deliver_tool
@@ -128,9 +129,7 @@ class ToolGateway:
         on_log: Callable[[ExecutorLogLine], None] | None = None,
     ) -> ToolCallOutcome:
         """受控调用的入口：套一层 span 与指标，主体逻辑在 _invoke。"""
-        with span(
-            "tool.call", **{"tool.name": tool_name, "tenant.id": current_tenant()}
-        ) as current:
+        with span("tool.call", **{"tool.name": tool_name, "tenant.id": current_tenant()}) as current:
             outcome = await self._invoke(
                 run_id=run_id,
                 tool_name=tool_name,
@@ -216,6 +215,10 @@ class ToolGateway:
             from app.services.tooling.cron_tools import ensure_cron_tools
 
             ensure_cron_tools(self._db)
+        if tool_name == ASK_USER_TOOL:
+            from app.services.tooling.ask_user import ensure_ask_user_tool
+
+            ensure_ask_user_tool(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
@@ -268,9 +271,7 @@ class ToolGateway:
         #
         # 审批链可以来自工具默认值，也可以被命中的策略规则覆盖（更具体的规则优先，
         # 与策略本身的匹配口径一致）。flow_id 为空时是单步审批，与旧行为完全一致。
-        approval_flow_id = decision.approval_flow_id or getattr(
-            tool, "approval_flow_id", None
-        )
+        approval_flow_id = decision.approval_flow_id or getattr(tool, "approval_flow_id", None)
         if (tool.requires_approval or approval_flow_id) and not approved:
             approval = ToolApproval(
                 run_id=run_id,
@@ -280,11 +281,7 @@ class ToolGateway:
                 tool_name=tool_name,
                 arguments=arguments,
                 flow_id=approval_flow_id,
-                steps=(
-                    snapshot_steps(self._db, approval_flow_id)
-                    if approval_flow_id
-                    else default_steps()
-                ),
+                steps=(snapshot_steps(self._db, approval_flow_id) if approval_flow_id else default_steps()),
                 current_step=0,
                 expires_at=expiry_from_now(),
                 status=APPROVAL_PENDING,
@@ -356,13 +353,9 @@ class ToolGateway:
             agent = self._db.get(Agent, agent_id)
             if agent is not None:
                 try:
-                    arguments, used_secrets = resolve_secret_arguments(
-                        self._db, agent, arguments
-                    )
+                    arguments, used_secrets = resolve_secret_arguments(self._db, agent, arguments)
                 except AppError as exc:
-                    return self._denied(
-                        invocation, audit, exc, run_id=run_id, agent_id=agent_id
-                    )
+                    return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
                 if used_secrets:
                     audit.record(
                         action="secret.use",
@@ -382,9 +375,7 @@ class ToolGateway:
             if tool.execution_type == "builtin" and tool.name in MEMORY_TOOL_NAMES:
                 from app.services.memory_store.tools import run_memory_tool
 
-                result = await run_memory_tool(
-                    tool.name, arguments, db=self._db, agent_id=agent_id
-                )
+                result = await run_memory_tool(tool.name, arguments, db=self._db, agent_id=agent_id)
             elif tool.execution_type == "builtin" and tool.name in WEB_TOOL_NAMES:
                 # 联网检索要发 HTTP，但已经是 async（httpx.AsyncClient），
                 # 不占线程池；SSRF / 出网治理在工具实现里。
@@ -399,9 +390,7 @@ class ToolGateway:
                 # 待办落到会话上（跨运行保留），所以需要 db + conversation_id。
                 from app.services.tooling.todos import run_write_todos
 
-                result = run_write_todos(
-                    arguments, db=self._db, conversation_id=conversation_id
-                )
+                result = run_write_todos(arguments, db=self._db, conversation_id=conversation_id)
             elif tool.execution_type == "builtin" and tool.name in CRON_TOOL_NAMES:
                 # 定时任务只能看/改当前 Agent 自己的任务（见 cron_tools）。
                 result = run_cron_tool(
@@ -420,8 +409,7 @@ class ToolGateway:
                 query = str(arguments.get("query") or "")
 
                 base = (
-                    self._db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id))
-                    if base_id else None
+                    self._db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id)) if base_id else None
                 )
                 if base is None:
                     result = {"count": 0, "hits": [], "hint": "知识库不存在或不属于当前租户"}
@@ -450,7 +438,9 @@ class ToolGateway:
                         if conversation is not None:
                             filters = conversation.knowledge_filters
                     hits = search_chunks(
-                        self._db, knowledge_base_id=base_id, query=query,
+                        self._db,
+                        knowledge_base_id=base_id,
+                        query=query,
                         category=(filters or {}).get("category", ""),
                         source=(filters or {}).get("source", ""),
                     )
@@ -467,9 +457,7 @@ class ToolGateway:
                     }
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
-                result = await run_subagent(
-                    self._db, arguments=arguments, parent_run_id=run_id
-                )
+                result = await run_subagent(self._db, arguments=arguments, parent_run_id=run_id)
             elif tool.execution_type == "builtin" and tool.name == ARTIFACT_READ_TOOL_NAME:
                 # 取回被旁路的大结果：要读 DB，走网关分支
                 result = read_slice(
@@ -494,38 +482,35 @@ class ToolGateway:
                 # git 工具：在本机跑 git 子进程，同样丢线程池。
                 result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
             elif (
-                tool.execution_type == "builtin" and tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
-                and agent_id and agent is not None and agent.local_directory_grant_key
+                tool.execution_type == "builtin"
+                and tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
+                and agent_id
+                and agent is not None
+                and agent.local_directory_grant_key
             ):
                 grant_key = agent.local_directory_grant_key
 
                 def record_checkpoint(before: str | None, after: str) -> None:
                     invocation.file_checkpoint = {
-                        "grant_key": grant_key, "path": arguments["path"],
-                        "before": before, "after": after,
+                        "grant_key": grant_key,
+                        "path": arguments["path"],
+                        "before": before,
+                        "after": after,
                     }
                     self._db.commit()
 
                 if tool.name == EDIT_TOOL_NAME:
                     # 片段替换：唯一命中校验 + 与整文件重写同一套 checkpoint。
-                    result = edit_local_file(
-                        arguments, grant_key=grant_key, before_write=record_checkpoint
-                    )
+                    result = edit_local_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
                 else:
-                    write_file = (
-                        create_local_file if tool.name == CREATE_TOOL_NAME else modify_local_file
-                    )
-                    result = write_file(
-                        arguments, grant_key=grant_key, before_write=record_checkpoint
-                    )
+                    write_file = create_local_file if tool.name == CREATE_TOOL_NAME else modify_local_file
+                    result = write_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
             else:
                 # 连接器工具：服务器地址与凭证在数据库里，执行层拿不到会话，
                 # 所以由网关解析好后传下去（见 services/connectors/instances.py）。
                 # 非连接器工具传 None，执行层的解析路径逐字节不变。
                 mcp_server = None
-                if tool.execution_type == "mcp" and (tool.config or {}).get(
-                    "connector_instance_id"
-                ):
+                if tool.execution_type == "mcp" and (tool.config or {}).get("connector_instance_id"):
                     resolved = resolve_connector_server(
                         self._db,
                         str((tool.config or {}).get("server") or ""),
@@ -545,12 +530,11 @@ class ToolGateway:
                     ),
                     directory_grant_key=(
                         agent.local_directory_grant_key
-                        if tool_name in LOCAL_DIRECTORY_TOOLS and agent_id and agent is not None else None
+                        if tool_name in LOCAL_DIRECTORY_TOOLS and agent_id and agent is not None
+                        else None
                     ),
                     tool_config=(
-                        resolve_plugin_config(
-                            self._db, agent_id=agent_id, tool_name=tool_name
-                        )
+                        resolve_plugin_config(self._db, agent_id=agent_id, tool_name=tool_name)
                         if tool.execution_type == "plugin" and agent_id
                         else None
                     ),
@@ -585,9 +569,7 @@ class ToolGateway:
         # 失败一律放行（见 plugin_hooks 的模块说明）：工具已经成功了，
         # 不能让「后处理挂了」把它变成失败。
         try:
-            result = await apply_after_tool(
-                self._db, agent_id=agent_id, tool_name=tool_name, result=result
-            )
+            result = await apply_after_tool(self._db, agent_id=agent_id, tool_name=tool_name, result=result)
         except Exception:
             logger.warning("after_tool hook failed, ignored", exc_info=True)
 

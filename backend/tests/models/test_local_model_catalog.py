@@ -7,8 +7,11 @@ def test_local_provider_is_persistent_and_routes_only_when_enabled(tmp_path, mon
     path = tmp_path / "catalog.sqlite3"
     monkeypatch.setattr(settings, "local_model_catalog_path", str(path))
     payload = ProviderInput(
-        name="Example", base_url="https://example.com/v1", api_key="example-test-token",
-        enabled=True, models=["sample-model"],
+        name="Example",
+        base_url="https://example.com/v1",
+        api_key="example-test-token",
+        enabled=True,
+        models=["sample-model"],
     )
     saved = save_provider("sample", payload)
     assert saved.has_key and "example-test-token" not in saved.model_dump_json()
@@ -16,7 +19,7 @@ def test_local_provider_is_persistent_and_routes_only_when_enabled(tmp_path, mon
     assert provider_key(records()[0]) == "example-test-token"
 
     alias = "local:sample:sample-model"
-    candidate, = get_registry().candidates(alias)
+    (candidate,) = get_registry().candidates(alias)
     assert candidate.upstream_model == "sample-model"
     assert candidate.spec.base_url == "https://example.com/v1"
 

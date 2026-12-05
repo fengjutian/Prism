@@ -83,9 +83,7 @@ def get_plugin_ui_asset(
     """取插件前端的一个文件。读权限即可——界面资源不是执行能力。"""
     spec = find_plugin(name)
     if spec is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
     if not spec.ui_entry:
         raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 没有自带前端", status_code=404)
 

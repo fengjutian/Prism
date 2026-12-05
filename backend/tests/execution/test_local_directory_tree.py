@@ -29,9 +29,7 @@ def folder(tmp_path, monkeypatch):
     (root / "src").mkdir(parents=True)
     (root / "docs").mkdir()
     (root / "src" / "App.tsx").write_text("export const app = 1;\n", encoding="utf-8")
-    (root / "src" / "main.tsx").write_text(
-        "createBrowserRouter([\n  { path: '/' },\n]);\n", encoding="utf-8"
-    )
+    (root / "src" / "main.tsx").write_text("createBrowserRouter([\n  { path: '/' },\n]);\n", encoding="utf-8")
     (root / "docs" / "readme.md").write_text("# 标题\ncreateBrowserRouter 的用法\n", encoding="utf-8")
     (root / "blob.bin").write_bytes(b"\x00\x01binary")
     config = tmp_path / "local-directory.txt"

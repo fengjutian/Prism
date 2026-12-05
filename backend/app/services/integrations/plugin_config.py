@@ -33,9 +33,7 @@ def _validate_value(item: ConfigField, value: Any) -> Any:
     """把一个字段值收敛成声明过的类型；不合规抛 422。"""
     if item.type == "text":
         if not isinstance(value, str):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是字符串", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是字符串", status_code=422)
         if len(value) > item.max_length:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
@@ -46,16 +44,12 @@ def _validate_value(item: ConfigField, value: Any) -> Any:
 
     if item.type == "number":
         if isinstance(value, bool) or not isinstance(value, int | float):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是数字", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是数字", status_code=422)
         return value
 
     if item.type == "boolean":
         if not isinstance(value, bool):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是布尔值", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"配置项 {item.name} 必须是布尔值", status_code=422)
         return value
 
     # select
@@ -95,9 +89,7 @@ def validate_config(spec: PluginSpec, values: dict[str, Any]) -> dict[str, Any]:
             resolved[name] = item.default
             continue
         if item.required:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"配置项 {name} 是必填的", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"配置项 {name} 是必填的", status_code=422)
     return resolved
 
 
@@ -135,19 +127,13 @@ def resolve_config(db: Session, *, agent_id: str | None, tool_name: str) -> dict
     return merged
 
 
-def save_config(
-    db: Session, *, agent_id: str, tool_name: str, values: dict[str, Any]
-) -> dict[str, Any]:
+def save_config(db: Session, *, agent_id: str, tool_name: str, values: dict[str, Any]) -> dict[str, Any]:
     """校验并落库。返回补齐默认值后的配置。"""
     spec = _spec_for_tool(tool_name)
     if spec is None:
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {tool_name} 不在插件目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {tool_name} 不在插件目录里", status_code=404)
     if not spec.config_fields:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"插件 {tool_name} 没有声明任何配置项", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"插件 {tool_name} 没有声明任何配置项", status_code=422)
     resolved = validate_config(spec, values)
 
     row = _row(db, agent_id=agent_id, tool_name=tool_name)

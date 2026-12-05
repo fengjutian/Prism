@@ -55,6 +55,7 @@ def issue_session(db: Session, user: User) -> tuple[str, PasswordSession]:
     db.flush()
     return raw, session
 
+
 def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
@@ -110,9 +111,7 @@ class PasswordAuthService:
             self._db.commit()
             return None
         user = self._db.scalar(
-            select(User)
-            .where(User.id == session.user_id)
-            .execution_options(**{INCLUDE_ALL_TENANTS: True})
+            select(User).where(User.id == session.user_id).execution_options(**{INCLUDE_ALL_TENANTS: True})
         )
         # OAuth / LDAP 用户没有密码：会话令牌本身就是「已通过身份验证」的证明。
         if user is None:
@@ -193,9 +192,7 @@ class PasswordAuthService:
                 )
             )
             if membership is None:
-                self._db.add(
-                    Membership(subject=subject, role="admin", tenant_id=DEFAULT_TENANT)
-                )
+                self._db.add(Membership(subject=subject, role="admin", tenant_id=DEFAULT_TENANT))
             else:
                 membership.role = "admin"
             self._db.commit()
@@ -289,9 +286,7 @@ class PasswordAuthService:
             )
         )
         if membership is None:
-            self._db.add(
-                Membership(subject=subject, role="admin", tenant_id=DEFAULT_TENANT)
-            )
+            self._db.add(Membership(subject=subject, role="admin", tenant_id=DEFAULT_TENANT))
         else:
             membership.role = "admin"
 
@@ -305,4 +300,3 @@ class PasswordAuthService:
         self._db.add(session)
         self._db.flush()
         return raw, session, user
-

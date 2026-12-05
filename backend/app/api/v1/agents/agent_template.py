@@ -75,17 +75,13 @@ def list_agent_templates(
                     for prompt in (item.expert.quick_prompts if item.expert else ())
                 ],
                 bundled_skills=list(item.expert.skills if item.expert else ()),
-                bundled_subagents=[
-                    spec.name for spec in (item.expert.subagents if item.expert else ())
-                ],
+                bundled_subagents=[spec.name for spec in (item.expert.subagents if item.expert else ())],
                 default_expert=bool(item.expert and item.expert.default_expert),
             )
             for item in templates
         ],
         divisions=[
-            AgentTemplateDivisionRead(
-                id=item.id, label=item.label, icon=item.icon, color=item.color
-            )
+            AgentTemplateDivisionRead(id=item.id, label=item.label, icon=item.icon, color=item.color)
             for item in divisions
         ],
         locale=normalized,

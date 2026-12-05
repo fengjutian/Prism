@@ -20,10 +20,17 @@ class RemoteEmbedding:
         self._timeout = settings.knowledge_remote_embedding_timeout_seconds
         url = urlsplit(base_url)
         if (
-            url.scheme != "https" or not url.hostname or url.username is not None
-            or url.query or url.fragment or not self._model or not self._key
-            or self.dimension <= 0 or not 1 <= self._batch_size <= 128
-            or not math.isfinite(self._timeout) or self._timeout <= 0
+            url.scheme != "https"
+            or not url.hostname
+            or url.username is not None
+            or url.query
+            or url.fragment
+            or not self._model
+            or not self._key
+            or self.dimension <= 0
+            or not 1 <= self._batch_size <= 128
+            or not math.isfinite(self._timeout)
+            or self._timeout <= 0
             or not 0 <= settings.knowledge_remote_embedding_min_score <= 1
         ):
             raise AppError(
@@ -32,9 +39,7 @@ class RemoteEmbedding:
                 status_code=503,
             )
         self._endpoint = f"{base_url}/embeddings"
-        identity = hashlib.sha256(
-            f"{self._endpoint}\n{self._model}\n{self.dimension}".encode()
-        ).hexdigest()[:40]
+        identity = hashlib.sha256(f"{self._endpoint}\n{self._model}\n{self.dimension}".encode()).hexdigest()[:40]
         self.name = f"remote:{identity}"
 
     def embed(self, texts: list[str]) -> list[list[float]]:

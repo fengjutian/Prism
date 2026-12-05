@@ -48,9 +48,7 @@ def start_stream(client, conversation_id, content="你好"):
 
 
 def read_replay(client, run_id: str, **kwargs) -> list[dict]:
-    with client.stream(
-        "GET", f"/api/v1/runs/{run_id}/events/stream", params=kwargs.get("params")
-    ) as response:
+    with client.stream("GET", f"/api/v1/runs/{run_id}/events/stream", params=kwargs.get("params")) as response:
         assert response.status_code == 200
         return parse_sse(response.iter_lines())
 

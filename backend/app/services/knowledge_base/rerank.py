@@ -16,9 +16,15 @@ def rerank_chunks(query: str, documents: list[str]) -> list[int] | None:
     try:
         url = urlsplit(base)
         if (
-            url.scheme != "https" or not url.hostname or url.username is not None
-            or url.query or url.fragment or not model or not key
-            or not math.isfinite(timeout) or timeout <= 0
+            url.scheme != "https"
+            or not url.hostname
+            or url.username is not None
+            or url.query
+            or url.fragment
+            or not model
+            or not key
+            or not math.isfinite(timeout)
+            or timeout <= 0
         ):
             return None
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
@@ -35,8 +41,11 @@ def rerank_chunks(query: str, documents: list[str]) -> list[int] | None:
         for row in results:
             index, score = row["index"], row["relevance_score"]
             if (
-                type(index) is not int or not 0 <= index < len(documents) or index in scores
-                or type(score) not in (float, int) or not math.isfinite(score)
+                type(index) is not int
+                or not 0 <= index < len(documents)
+                or index in scores
+                or type(score) not in (float, int)
+                or not math.isfinite(score)
             ):
                 return None
             scores[index] = score

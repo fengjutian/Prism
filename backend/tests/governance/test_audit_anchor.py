@@ -12,10 +12,7 @@ from app.db.session import engine
 
 def _some_audit(client, count: int = 2) -> None:
     for index in range(count):
-        assert (
-            client.post("/api/v1/agents", json={"name": f"anchor-{index}"}).status_code
-            == 201
-        )
+        assert client.post("/api/v1/agents", json={"name": f"anchor-{index}"}).status_code == 201
 
 
 def test_anchor_writes_external_file_and_is_idempotent(client, tmp_path, monkeypatch):
@@ -71,9 +68,7 @@ def test_deleted_anchor_target_is_detected(client, monkeypatch):
 
     # 直接走 SQL 绕过只追加的 ORM 钩子，模拟「有库写权限的人删记录」
     with engine.begin() as connection:
-        connection.execute(
-            text("DELETE FROM audit_logs WHERE seq = :seq"), {"seq": anchor["seq"]}
-        )
+        connection.execute(text("DELETE FROM audit_logs WHERE seq = :seq"), {"seq": anchor["seq"]})
 
     result = client.get("/api/v1/audit-logs/verify").json()
     assert result["valid"] is False
@@ -97,9 +92,7 @@ def test_tampered_anchor_row_is_detected(client, monkeypatch):
 
 def test_anchor_requires_write_policy(client, make_key):
     viewer = make_key("viewer")
-    response = client.post(
-        "/api/v1/audit-logs/anchor", headers={"Authorization": f"Bearer {viewer}"}
-    )
+    response = client.post("/api/v1/audit-logs/anchor", headers={"Authorization": f"Bearer {viewer}"})
     assert response.status_code == 403
 
 

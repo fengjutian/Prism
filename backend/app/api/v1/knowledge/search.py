@@ -23,9 +23,7 @@ def search(
     q: Annotated[
         str,
         Query(),
-        StringConstraints(
-            strip_whitespace=True, min_length=MIN_QUERY_LENGTH, max_length=MAX_QUERY_LENGTH
-        ),
+        StringConstraints(strip_whitespace=True, min_length=MIN_QUERY_LENGTH, max_length=MAX_QUERY_LENGTH),
     ],
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),

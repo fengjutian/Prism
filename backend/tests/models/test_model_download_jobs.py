@@ -52,9 +52,7 @@ def _register_model_download_routes(client):
     `main.py` 由集成方统一注册路由，这里做个**幂等**兜底：
     已经挂过就跳过，免得同一个路由挂两次。
     """
-    if not any(
-        getattr(route, "path", None) == "/api/v1/model-downloads" for route in app.routes
-    ):
+    if not any(getattr(route, "path", None) == "/api/v1/model-downloads" for route in app.routes):
         app.include_router(model_download_router)
 
 
@@ -364,9 +362,7 @@ def test_endpoints_are_hidden_when_the_feature_is_off(client):
 
 
 def test_tenant_admin_can_enqueue_and_list(client, download_enabled):
-    response = client.post(
-        "/api/v1/model-downloads", json={"model_name": "qwen2.5:7b"}
-    )
+    response = client.post("/api/v1/model-downloads", json={"model_name": "qwen2.5:7b"})
     assert response.status_code == 202, response.text
     body = response.json()
     assert body["status"] == JOB_PENDING
@@ -435,16 +431,12 @@ def test_invalid_model_name_is_rejected(client, download_enabled):
 
 
 def test_unsupported_kind_is_rejected(client, download_enabled):
-    response = client.post(
-        "/api/v1/model-downloads", json={"model_name": "bge-m3", "kind": "onnx"}
-    )
+    response = client.post("/api/v1/model-downloads", json={"model_name": "bge-m3", "kind": "onnx"})
     assert response.status_code == 422
 
 
 def test_retry_only_works_on_failed_jobs(client, download_enabled):
-    created = client.post(
-        "/api/v1/model-downloads", json={"model_name": "qwen2.5:7b"}
-    ).json()
+    created = client.post("/api/v1/model-downloads", json={"model_name": "qwen2.5:7b"}).json()
 
     conflict = client.post(f"/api/v1/model-downloads/{created['id']}/retry")
     assert conflict.status_code == 409
@@ -469,9 +461,7 @@ def test_unknown_job_is_404(client, download_enabled):
 
 
 def test_jobs_are_isolated_between_tenants_over_http(client, download_enabled, tenant_key):
-    created = client.post(
-        "/api/v1/model-downloads", json={"model_name": "qwen2.5:7b"}
-    ).json()
+    created = client.post("/api/v1/model-downloads", json={"model_name": "qwen2.5:7b"}).json()
 
     other = tenant_key("tenant-download")
     headers = {"Authorization": f"Bearer {other}"}

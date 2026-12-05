@@ -55,9 +55,7 @@ def _ensure_not_last_admin(
     """
     if membership.role != "admin":
         return
-    others = count_rows(
-        db, Membership, Membership.role == "admin", Membership.id != membership.id
-    )
+    others = count_rows(db, Membership, Membership.role == "admin", Membership.id != membership.id)
     if others:
         return
     AuditService(db).record(
@@ -181,9 +179,7 @@ def update_membership(
     previous = membership.role
     if previous == "admin" and payload.role != "admin":
         # 降级前先确认：这是不是最后一个 admin 成员。
-        _ensure_not_last_admin(
-            db, membership, principal=principal, action="membership.update"
-        )
+        _ensure_not_last_admin(db, membership, principal=principal, action="membership.update")
     membership.role = payload.role
     if payload.max_sensitivity is not None:
         # 可读级别上限（V0.5）。与角色放在同一条更新里：

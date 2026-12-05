@@ -60,9 +60,7 @@ def test_exec_runs_a_whitelisted_command(client, fake_executor):
 
 
 def test_exec_quotes_arguments(client, fake_executor):
-    response = client.post(
-        "/api/v1/terminal/exec", json={"command": 'cat "a b.txt"'}
-    )
+    response = client.post("/api/v1/terminal/exec", json={"command": 'cat "a b.txt"'})
     assert response.status_code == 200
     assert fake_executor.last["command"] == "cat 'a b.txt'"
 
@@ -145,7 +143,9 @@ def test_timeout_is_clamped():
 def test_viewer_cannot_execute(client, make_key, fake_executor):
     viewer = make_key("viewer")
     response = client.post(
-        "/api/v1/terminal/exec", json={"command": "ls"}, headers=H(viewer),
+        "/api/v1/terminal/exec",
+        json={"command": "ls"},
+        headers=H(viewer),
     )
     assert response.status_code == 403
 

@@ -46,9 +46,7 @@ def test_delete_referenced_skill_conflicts(client):
     skill_id = _skill(client, name="other")["id"]
 
     # 给 Agent 也挂上 other，才能制造引用
-    patched = client.patch(
-        f"/api/v1/agents/{agent['id']}", json={"skill_names": ["polite", "other"]}
-    )
+    patched = client.patch(f"/api/v1/agents/{agent['id']}", json={"skill_names": ["polite", "other"]})
     assert patched.status_code == 200, patched.text
 
     response = client.delete(f"/api/v1/skills/{skill_id}")
@@ -83,10 +81,7 @@ def test_delete_succeeds_after_the_reference_is_removed(client):
     assert client.delete(f"/api/v1/skills/{skill_id}").status_code == 409
 
     # 先摘引用
-    assert (
-        client.patch(f"/api/v1/agents/{agent['id']}", json={"skill_names": ["polite"]}).status_code
-        == 200
-    )
+    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"skill_names": ["polite"]}).status_code == 200
     # 再删就通了
     assert client.delete(f"/api/v1/skills/{skill_id}").status_code == 204
 
@@ -181,10 +176,7 @@ def test_delete_skill_is_tenant_scoped(client, tenant_key):
     assert client.delete(f"/api/v1/skills/{skill_id}").status_code == 404
     # B 的技能还在
     assert (
-        client.get(
-            f"/api/v1/skills/{skill_id}", headers={"Authorization": f"Bearer {other}"}
-        ).status_code
-        == 200
+        client.get(f"/api/v1/skills/{skill_id}", headers={"Authorization": f"Bearer {other}"}).status_code == 200
     )
 
 

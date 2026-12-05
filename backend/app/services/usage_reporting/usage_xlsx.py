@@ -52,9 +52,7 @@ def build_usage_xlsx(items: Sequence[UsageBucket], *, currency: str = "USD") -> 
 
     # 金额按两位小数显示，避免 Excel 里出现 0.30000000000000004
     cost_column = len(columns)
-    for row in sheet.iter_rows(
-        min_row=2, min_col=cost_column, max_col=cost_column, max_row=sheet.max_row
-    ):
+    for row in sheet.iter_rows(min_row=2, min_col=cost_column, max_col=cost_column, max_row=sheet.max_row):
         for cell in row:
             cell.number_format = "0.000000"
 

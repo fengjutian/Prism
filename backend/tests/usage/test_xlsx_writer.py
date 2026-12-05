@@ -45,9 +45,7 @@ def test_header_row_lists_the_exported_columns():
 
 
 def test_each_bucket_becomes_one_row_in_order():
-    payload = build_usage_xlsx(
-        [_bucket("2026-01-01", runs=3), _bucket("2026-01-02", runs=5)]
-    )
+    payload = build_usage_xlsx([_bucket("2026-01-01", runs=3), _bucket("2026-01-02", runs=5)])
 
     _, rows = _rows(payload)
     assert [row[0] for row in rows] == ["2026-01-01", "2026-01-02"]

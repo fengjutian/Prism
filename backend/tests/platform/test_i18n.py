@@ -338,9 +338,7 @@ def test_audit_reason_is_translated(i18n_enabled):
         pytest.skip("词表里没有这条审计文案")
     locale_var.set("en")
     with SessionLocal() as db:
-        entry = AuditService(db).record(
-            action="test", actor="tester", resource="test:1", reason=reason
-        )
+        entry = AuditService(db).record(action="test", actor="tester", resource="test:1", reason=reason)
         db.commit()
         assert entry.reason == table[reason]
 
@@ -349,9 +347,7 @@ def test_audit_reason_stays_chinese_when_the_switch_is_off():
     from app.services.audit.service import AuditService
 
     with SessionLocal() as db:
-        entry = AuditService(db).record(
-            action="test", actor="tester", resource="test:2", reason="密码登录"
-        )
+        entry = AuditService(db).record(action="test", actor="tester", resource="test:2", reason="密码登录")
         db.commit()
         assert entry.reason == "密码登录"
 
@@ -538,9 +534,7 @@ def test_table_keeps_placeholders():
         if "{" not in key:
             continue
         names = {body.split("!", 1)[0].split(":", 1)[0].strip() for body in PLACEHOLDER.findall(key)}
-        translated = {
-            body.split("!", 1)[0].split(":", 1)[0].strip() for body in PLACEHOLDER.findall(value)
-        }
+        translated = {body.split("!", 1)[0].split(":", 1)[0].strip() for body in PLACEHOLDER.findall(value)}
         assert names == translated, f"占位符对不上：{key!r} → {value!r}"
 
 

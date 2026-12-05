@@ -26,9 +26,13 @@ def test_egress_gate_blocks_before_transport_and_is_tenant_scoped(monkeypatch):
         return httpx.Response(403, json={"error": "test response"})
 
     monkeypatch.setattr(settings, "data_egress_enabled", True)
-    monkeypatch.setattr(settings, "data_egress_allowlist", {
-        current_tenant(): ["model:https://api.anthropic.test/v1/messages"],
-    })
+    monkeypatch.setattr(
+        settings,
+        "data_egress_allowlist",
+        {
+            current_tenant(): ["model:https://api.anthropic.test/v1/messages"],
+        },
+    )
     token = set_tenant("egress-denied")
     try:
         with pytest.raises(AppError) as denied:
@@ -116,9 +120,7 @@ def test_request_shape_is_anthropic():
         captured["url"] = str(request.url)
         captured["headers"] = dict(request.headers)
         captured["body"] = json.loads(request.content)
-        return httpx.Response(
-            200, content=_text_stream(), headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -154,9 +156,7 @@ def test_tool_definitions_are_converted_to_input_schema():
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["body"] = json.loads(request.content)
-        return httpx.Response(
-            200, content=_text_stream(), headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -188,9 +188,7 @@ def test_tool_results_become_user_tool_result_blocks():
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["body"] = json.loads(request.content)
-        return httpx.Response(
-            200, content=_text_stream(), headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -234,9 +232,7 @@ def test_images_become_image_blocks():
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["body"] = json.loads(request.content)
-        return httpx.Response(
-            200, content=_text_stream(), headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -271,9 +267,7 @@ def test_images_become_image_blocks():
 
 def test_text_stream_is_parsed():
     def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200, content=_text_stream(), headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -310,9 +304,7 @@ def test_tool_use_block_becomes_tool_call():
             {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 20}},
             {"type": "message_stop"},
         )
-        return httpx.Response(
-            200, content=stream, headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -361,9 +353,7 @@ def test_missing_usage_stays_unknown():
             {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "hi"}},
             {"type": "message_stop"},
         )
-        return httpx.Response(
-            200, content=stream, headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -394,12 +384,8 @@ def test_http_error_is_mapped():
 
 def test_error_event_is_mapped():
     def handler(_request: httpx.Request) -> httpx.Response:
-        stream = _sse(
-            {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
-        )
-        return httpx.Response(
-            200, content=stream, headers={"content-type": "text/event-stream"}
-        )
+        stream = _sse({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})
+        return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
 
     import asyncio
 
@@ -461,9 +447,7 @@ def test_embedding_model_cannot_enter_chat(monkeypatch):
     monkeypatch.setattr(settings, "model_capabilities", {MODEL: ModelCapabilities(embedding=True)})
 
     def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200, content=_text_stream(), headers={"content-type": "text/event-stream"}
-        )
+        return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
     import asyncio
 

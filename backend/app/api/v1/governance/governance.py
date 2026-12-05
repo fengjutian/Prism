@@ -82,9 +82,7 @@ def list_guardrail_policies(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return db.scalars(
-        select(GuardrailPolicy).order_by(GuardrailPolicy.created_at.desc())
-    ).all()
+    return db.scalars(select(GuardrailPolicy).order_by(GuardrailPolicy.created_at.desc())).all()
 
 
 def _checked_rules(rules: list[dict]) -> list[dict[str, str]]:

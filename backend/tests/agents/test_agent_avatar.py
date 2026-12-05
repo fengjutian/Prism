@@ -42,9 +42,7 @@ def test_upload_and_read_avatar(client, agent):
     etag = fetched.headers["etag"]
     assert body["avatar_sha256"] in etag
 
-    cached = client.get(
-        f"/api/v1/agents/{agent['id']}/avatar", headers={"If-None-Match": etag}
-    )
+    cached = client.get(f"/api/v1/agents/{agent['id']}/avatar", headers={"If-None-Match": etag})
     assert cached.status_code == 304
 
     assert len(list(_avatar_dir(agent["id"]).iterdir())) == 1

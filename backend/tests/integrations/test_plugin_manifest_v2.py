@@ -26,9 +26,7 @@ def _write(directory: Path, manifest: dict, files: dict[str, str] | None = None)
     directory.mkdir(parents=True, exist_ok=True)
     if "command" not in manifest and manifest.get("kind", "tool") == "tool":
         manifest = {**manifest, "command": [sys.executable, "main.py"]}
-    (directory / "plugin.json").write_text(
-        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
-    )
+    (directory / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     for name, content in (files or {"main.py": "pass\n"}).items():
         target = directory / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -104,9 +102,7 @@ def test_kind_defaults_to_tool(root):
 
 
 def test_unknown_kind_rejects_plugin(root):
-    directory = _write(
-        root / "weird", {"name": "weird", "kind": "middleware", "input_schema": SCHEMA}
-    )
+    directory = _write(root / "weird", {"name": "weird", "kind": "middleware", "input_schema": SCHEMA})
     assert plugins.load_plugin_spec(directory) is None
 
 

@@ -108,9 +108,7 @@ def effective_policies(db: Session) -> dict[str, dict[str, Any]]:
     }
 
 
-def upsert_policy(
-    db: Session, *, data_class: str, days: int, enabled: bool, actor: str
-) -> RetentionPolicy:
+def upsert_policy(db: Session, *, data_class: str, days: int, enabled: bool, actor: str) -> RetentionPolicy:
     """写入或覆盖一个类别的留存策略。`days` 允许 0（等于不清理）。"""
     data_class = _normalize_class(data_class)
     if days < 0:
@@ -179,9 +177,7 @@ def _delete_artifacts(db: Session, cutoff: datetime, limit: int) -> list[str]:
     for artifact in rows:
         # 先删索引文档：它让正文可被检索，留着等于"删了文件但内容还在"。
         for document in db.scalars(
-            select(KnowledgeDocument).where(
-                KnowledgeDocument.source == f"artifact:{artifact.id}"
-            )
+            select(KnowledgeDocument).where(KnowledgeDocument.source == f"artifact:{artifact.id}")
         ).all():
             delete_document(db, document)
         try:

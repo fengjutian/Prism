@@ -106,10 +106,7 @@ def _user_display(db: Session) -> str:
 
 
 def max_iterations_message(limit: int) -> str:
-    return (
-        "（已达到单次运行的工具调用轮次上限，未能给出最终回答。"
-        f"上限为 {limit} 轮，请缩小任务范围后重试。）"
-    )
+    return f"（已达到单次运行的工具调用轮次上限，未能给出最终回答。上限为 {limit} 轮，请缩小任务范围后重试。）"
 
 
 def budget_exhausted_message(limit: int) -> str:
@@ -117,10 +114,7 @@ def budget_exhausted_message(limit: int) -> str:
 
     这是**保险丝**，不是错误：运行状态仍然是 succeeded。
     """
-    return (
-        "（本次运行的 token 预算已用尽，已停止继续调用工具。"
-        f"预算上限为 {limit} token，请缩小任务范围后重试。）"
-    )
+    return f"（本次运行的 token 预算已用尽，已停止继续调用工具。预算上限为 {limit} token，请缩小任务范围后重试。）"
 
 
 def resolved_provider_id(model: str) -> str | None:
@@ -282,6 +276,7 @@ class AgentRuntime:
             key_id=key_id,
             provider=self._provider,
         )
+
     @staticmethod
     def _budget_used_tokens(state: _RunState) -> int:
         """这次运行已经消耗了多少 token（能算准就算准，算不准用预估）。
@@ -340,9 +335,7 @@ class AgentRuntime:
                 return result
             finally:
                 current.set_attribute("run.status", outcome)
-                record_run(
-                    status=outcome, duration_ms=(time.perf_counter() - started) * 1000
-                )
+                record_run(status=outcome, duration_ms=(time.perf_counter() - started) * 1000)
 
     async def _respond(
         self,
@@ -390,9 +383,7 @@ class AgentRuntime:
                     yield event
             finally:
                 current.set_attribute("run.status", outcome)
-                record_run(
-                    status=outcome, duration_ms=(time.perf_counter() - started) * 1000
-                )
+                record_run(status=outcome, duration_ms=(time.perf_counter() - started) * 1000)
 
     async def _respond_stream(
         self,
@@ -469,8 +460,11 @@ class AgentRuntime:
         }
 
         run = Run(
-            id=run_id, status=STATUS_RUNNING, started_at=now_utc(),
-            knowledge_filters=dict(conversation.knowledge_filters or {}), **fallback,
+            id=run_id,
+            status=STATUS_RUNNING,
+            started_at=now_utc(),
+            knowledge_filters=dict(conversation.knowledge_filters or {}),
+            **fallback,
         )
         db.add(run)
         db.flush()
@@ -550,10 +544,7 @@ class AgentRuntime:
             default_knowledge_base_ids=agent.default_knowledge_base_ids,
             filters=run.knowledge_filters,
         )
-        filter_hint = (
-            "本轮知识库检索受用户设置的文档筛选条件限制。"
-            if run.knowledge_filters else ""
-        )
+        filter_hint = "本轮知识库检索受用户设置的文档筛选条件限制。" if run.knowledge_filters else ""
         knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, filter_hint, knowledge.text) if part)
         if knowledge_prompt:
             system_prompt = f"{system_prompt}\n\n{knowledge_prompt}".strip()
@@ -581,9 +572,7 @@ class AgentRuntime:
         # 会话**只升不降**：一旦碰过 L3，后续轮次也不能再发给只允许 L2 的供应商。
         # 级别随后被外发检查（services/governance/data_egress.py）读取，
         # 所以必须在任何模型调用之前设置。
-        run_level = sensitivity.max_level(
-            conversation.sensitivity, knowledge.sensitivity, memory_level
-        )
+        run_level = sensitivity.max_level(conversation.sensitivity, knowledge.sensitivity, memory_level)
         sensitivity.ensure_agent_cap(agent.sensitivity_cap, run_level)
         if sensitivity.rank(run_level) > sensitivity.rank(conversation.sensitivity or sensitivity.LOWEST):
             conversation.sensitivity = run_level
@@ -613,19 +602,13 @@ class AgentRuntime:
         db.flush()
 
         history_rows = db.scalars(
-            select(Message)
-            .where(Message.conversation_id == conversation.id)
-            .order_by(Message.created_at.asc())
+            select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.asc())
         ).all()
         history = [
-            ChatMessage(role=m.role, content=m.content)
-            for m in history_rows
-            if m.role in {"user", "assistant"}
+            ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"}
         ]
 
-        summary = await self._ensure_summary(
-            db, conversation, agent, history, system_prompt, run_id=run_id
-        )
+        summary = await self._ensure_summary(db, conversation, agent, history, system_prompt, run_id=run_id)
         context_parts["summary"] = len(summary) if summary else 0
         context = build_messages(
             system_prompt, history, runtime_config.get_setting("context_max_chars"), summary=summary
@@ -666,9 +649,7 @@ class AgentRuntime:
         if self._conversation_has_offloaded(db, conversation_id=conversation.id):
             tool_specs = [*tool_specs, artifact_read_spec()]
             tool_names = [*tool_names, ARTIFACT_READ_TOOL_NAME]
-        messages: list[dict[str, Any]] = [
-            {"role": m.role, "content": m.content} for m in context.messages
-        ]
+        messages: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in context.messages]
         if image_urls:
             if not messages or messages[-1]["role"] != "user":
                 messages.append({"role": "user", "content": ""})
@@ -743,9 +724,7 @@ class AgentRuntime:
             tool_spec_chars=measure_tool_specs(state.tool_specs),
             dropped_messages=state.context.dropped_messages,
             truncated_newest=state.context.truncated_newest,
-            budget_tokens=(
-                estimate_tokens_from_chars(budget_chars) if token_enabled else 0
-            ),
+            budget_tokens=(estimate_tokens_from_chars(budget_chars) if token_enabled else 0),
             parts_tokens=tokens_for_parts(state.context_parts) if token_enabled else None,
             token_breakdown_enabled=token_enabled,
         )
@@ -809,8 +788,7 @@ class AgentRuntime:
         """保存现场：检查点进数据库，进程重启后审批依然有效。"""
         state.run.status = STATUS_WAITING_APPROVAL
         state.run.checkpoint = [
-            {key: value for key, value in message.items() if key != "image_urls"}
-            for message in state.messages
+            {key: value for key, value in message.items() if key != "image_urls"} for message in state.messages
         ]
         state.run.checkpoint_iteration = exc.iteration
         state.run.finished_at = None
@@ -865,9 +843,7 @@ class AgentRuntime:
 
         # 续跑必须沿用**当初那条发布**：按当前流量重新分流会让一次审批后的运行
         # 悄悄换到另一版，检查点里的上下文与模型就对不上了。
-        release = (
-            db.get(AgentRelease, run.release_id) if run.release_id else None
-        )
+        release = db.get(AgentRelease, run.release_id) if run.release_id else None
         effective = agent_releases.effective_agent(agent, release)
 
         return _RunState(
@@ -922,9 +898,7 @@ class AgentRuntime:
         state = self._resume_state(db, run)
         # 续跑发生在一个新的请求/任务里：上下文变量不会跟着审批请求带过来。
         # 不在这里恢复，一次 L3 运行在审批通过后就会被当成 L1 放行出去。
-        conversation = (
-            db.get(Conversation, run.conversation_id) if run.conversation_id else None
-        )
+        conversation = db.get(Conversation, run.conversation_id) if run.conversation_id else None
         if conversation is not None:
             sensitivity.set_run_level(conversation.sensitivity)
         pending = state.messages[-1] if state.messages else {}
@@ -1051,8 +1025,9 @@ class AgentRuntime:
             conversation_id=state.run.conversation_id,
             role="assistant",
             content=answer,
-            citations=[citation for citation in state.run.knowledge_citations or []
-                       if f"[{citation['label']}]" in answer],
+            citations=[
+                citation for citation in state.run.knowledge_citations or [] if f"[{citation['label']}]" in answer
+            ],
             created_at=assistant_created_at,
         )
         db.add(assistant_message)
@@ -1113,7 +1088,10 @@ class AgentRuntime:
         # 一轮对话完成：存一版会话快照。版本化失败不能把已成功的运行带崩。
         try:
             conversation_history.auto_version(
-                db, conversation, run_id=state.run.id, created_by="system",
+                db,
+                conversation,
+                run_id=state.run.id,
+                created_by="system",
             )
             db.commit()
         except Exception:
@@ -1214,9 +1192,7 @@ class AgentRuntime:
         if not artifact_ids:
             return
         try:
-            require_vision_model(
-                state.agent.model, resolved_provider_id(state.agent.model)
-            )
+            require_vision_model(state.agent.model, resolved_provider_id(state.agent.model))
         except AppError as exc:
             # 模型吃不了图片 → 这一轮就不带图，工具结果的回灌不受影响。
             # 但这不该是**无声的**：用户会以为模型「看过图」，其实是整段被丢了。
@@ -1252,9 +1228,7 @@ class AgentRuntime:
             paths=[image.path for image in images],
         )
 
-    def _tool_log_sink(
-        self, state: _RunState, call: ToolCall
-    ) -> Callable[[ExecutorLogLine], None]:
+    def _tool_log_sink(self, state: _RunState, call: ToolCall) -> Callable[[ExecutorLogLine], None]:
         """构造工具日志的接收端。
 
         执行器在容器运行期间逐行吐出输出，这里把它们：
@@ -1327,10 +1301,7 @@ class AgentRuntime:
     @staticmethod
     def _expose_artifact_read(state: _RunState) -> None:
         """把 artifact.read 加进本次运行的工具规格（已存在则不动）。"""
-        if any(
-            spec["function"]["name"] == ARTIFACT_READ_TOOL_NAME
-            for spec in state.tool_specs
-        ):
+        if any(spec["function"]["name"] == ARTIFACT_READ_TOOL_NAME for spec in state.tool_specs):
             return
         state.tool_specs.append(artifact_read_spec())
         state.tool_names.append(ARTIFACT_READ_TOOL_NAME)
@@ -1391,8 +1362,7 @@ class AgentRuntime:
                     "function": {
                         "name": tool.name,
                         "description": tool.description or tool.name,
-                        "parameters": tool.input_schema
-                        or {"type": "object", "additionalProperties": False},
+                        "parameters": tool.input_schema or {"type": "object", "additionalProperties": False},
                     },
                 }
             )

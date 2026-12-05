@@ -52,9 +52,7 @@ def validate_image(
     allowlist: str | None = None,
 ) -> str:
     """校验并返回规范化后的镜像名；不合法直接抛 AppError。"""
-    require_digest = (
-        settings.executor_require_image_digest if require_digest is None else require_digest
-    )
+    require_digest = settings.executor_require_image_digest if require_digest is None else require_digest
     raw_allowlist = settings.executor_image_allowlist if allowlist is None else allowlist
 
     value = (image or "").strip()
@@ -159,8 +157,7 @@ def validate_network(
         if value not in allowed:
             raise AppError(
                 ErrorCode.POLICY_DENIED,
-                f"网络不在白名单内：{value}"
-                "（白名单由 EXECUTOR_NETWORK_ALLOWLIST 配置，空表示完全禁网）",
+                f"网络不在白名单内：{value}（白名单由 EXECUTOR_NETWORK_ALLOWLIST 配置，空表示完全禁网）",
                 status_code=403,
             )
     return value

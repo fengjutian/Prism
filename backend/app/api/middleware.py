@@ -87,9 +87,7 @@ class RequestContextMiddleware:
                 )
                 if not state["started"]:
                     # 还没开始写响应，才能改状态码。
-                    await error_response(500, ErrorCode.INTERNAL_ERROR, "服务器内部错误")(
-                        scope, receive, send
-                    )
+                    await error_response(500, ErrorCode.INTERNAL_ERROR, "服务器内部错误")(scope, receive, send)
             else:
                 duration_ms = round((time.perf_counter() - started) * 1000, 2)
                 logger.info(

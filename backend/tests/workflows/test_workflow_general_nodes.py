@@ -15,9 +15,7 @@ from app.workflows.http_node import HttpPolicyError, fetch_http
 
 
 def _definition(client, name: str, spec: dict) -> dict:
-    response = client.post(
-        "/api/v1/workflow-definitions", json={"name": name, "spec": spec}
-    )
+    response = client.post("/api/v1/workflow-definitions", json={"name": name, "spec": spec})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -43,18 +41,26 @@ def _detail(client, execution_id: str) -> dict:
 def test_new_node_kinds_are_validated():
     load({"nodes": [{"id": "a", "kind": "http", "url": "https://example.com"}]})
     load({"nodes": [{"id": "a", "kind": "delay", "seconds": 1}]})
-    load({
-        "nodes": [{
-            "id": "a", "kind": "form",
-            "ask": "填一下",
-            "fields": [{"name": "x", "label": "X"}],
-        }],
-    })
+    load(
+        {
+            "nodes": [
+                {
+                    "id": "a",
+                    "kind": "form",
+                    "ask": "填一下",
+                    "fields": [{"name": "x", "label": "X"}],
+                }
+            ],
+        }
+    )
     load({"nodes": [{"id": "a", "kind": "subflow", "workflow": "child"}]})
-    assert "form" in dsl.to_mermaid(load({
-        "nodes": [{"id": "a", "kind": "form", "ask": "x",
-                   "fields": [{"name": "x"}]}],
-    }))
+    assert "form" in dsl.to_mermaid(
+        load(
+            {
+                "nodes": [{"id": "a", "kind": "form", "ask": "x", "fields": [{"name": "x"}]}],
+            }
+        )
+    )
 
     with pytest.raises(WorkflowSpecError):
         load({"nodes": [{"id": "a", "kind": "http", "url": "ftp://example.com"}]})
@@ -121,27 +127,31 @@ def test_http_blocks_userinfo_and_non_http():
 
 
 def test_form_suspends_validates_and_resumes(client):
-    workflow = _definition(client, "表单流程", {
-        "nodes": [
-            {
-                "id": "ask", "kind": "form", "ask": "填写信息",
-                "fields": [
-                    {"name": "name", "label": "姓名", "required": True},
-                    {"name": "count", "label": "数量", "type": "number"},
-                ],
-            },
-            {"id": "done", "kind": "noop", "input": {"ok": True}},
-        ],
-        "edges": [{"from": "ask", "to": "done"}],
-    })
+    workflow = _definition(
+        client,
+        "表单流程",
+        {
+            "nodes": [
+                {
+                    "id": "ask",
+                    "kind": "form",
+                    "ask": "填写信息",
+                    "fields": [
+                        {"name": "name", "label": "姓名", "required": True},
+                        {"name": "count", "label": "数量", "type": "number"},
+                    ],
+                },
+                {"id": "done", "kind": "noop", "input": {"ok": True}},
+            ],
+            "edges": [{"from": "ask", "to": "done"}],
+        },
+    )
     execution = _run(client, workflow["id"])
     detail = _detail(client, execution["id"])
     assert detail["status"] == "waiting_form"
     assert detail["form"]["fields"][0]["name"] == "name"
 
-    missing = client.post(
-        f"/api/v1/workflow-executions/{execution['id']}/form", json={"values": {}}
-    )
+    missing = client.post(f"/api/v1/workflow-executions/{execution['id']}/form", json={"values": {}})
     assert missing.status_code == 422, missing.text
 
     submitted = client.post(
@@ -158,13 +168,17 @@ def test_form_suspends_validates_and_resumes(client):
 
 
 def test_delay_suspends_until_due(client):
-    workflow = _definition(client, "延时流程", {
-        "nodes": [
-            {"id": "wait", "kind": "delay", "seconds": 60},
-            {"id": "done", "kind": "noop", "input": {"done": True}},
-        ],
-        "edges": [{"from": "wait", "to": "done"}],
-    })
+    workflow = _definition(
+        client,
+        "延时流程",
+        {
+            "nodes": [
+                {"id": "wait", "kind": "delay", "seconds": 60},
+                {"id": "done", "kind": "noop", "input": {"done": True}},
+            ],
+            "edges": [{"from": "wait", "to": "done"}],
+        },
+    )
     execution = _run(client, workflow["id"])
     assert _detail(client, execution["id"])["status"] == "waiting_delay"
     resumed = graph.resume_due_delays(datetime.now(UTC) + timedelta(seconds=120))
@@ -178,19 +192,26 @@ def test_delay_suspends_until_due(client):
 
 
 def test_subflow_runs_child_and_merges_output(client):
-    child = _definition(client, "子流程", {
-        "nodes": [{"id": "noop", "kind": "noop", "input": {"child": True}}],
-        "output": {"child": "{{noop.child}}"},
-    })
-    parent = _definition(client, "父流程", {
-        "nodes": [
-            {"id": "call", "kind": "subflow", "workflow": child["id"],
-             "input": {"topic": "x"}},
-            {"id": "done", "kind": "noop", "input": {"ok": True}},
-        ],
-        "edges": [{"from": "call", "to": "done"}],
-        "output": {"child_output": "{{call.output}}"},
-    })
+    child = _definition(
+        client,
+        "子流程",
+        {
+            "nodes": [{"id": "noop", "kind": "noop", "input": {"child": True}}],
+            "output": {"child": "{{noop.child}}"},
+        },
+    )
+    parent = _definition(
+        client,
+        "父流程",
+        {
+            "nodes": [
+                {"id": "call", "kind": "subflow", "workflow": child["id"], "input": {"topic": "x"}},
+                {"id": "done", "kind": "noop", "input": {"ok": True}},
+            ],
+            "edges": [{"from": "call", "to": "done"}],
+            "output": {"child_output": "{{call.output}}"},
+        },
+    )
     execution = _run(client, parent["id"])
     detail = _detail(client, execution["id"])
     assert detail["status"] == "succeeded", detail
@@ -198,9 +219,13 @@ def test_subflow_runs_child_and_merges_output(client):
 
 
 def test_subflow_cycle_is_rejected(client):
-    first = _definition(client, "环 A", {
-        "nodes": [{"id": "call", "kind": "subflow", "workflow": "环 A"}],
-    })
+    first = _definition(
+        client,
+        "环 A",
+        {
+            "nodes": [{"id": "call", "kind": "subflow", "workflow": "环 A"}],
+        },
+    )
     execution = _run(client, first["id"])
     detail = _detail(client, execution["id"])
     assert detail["status"] == "failed"

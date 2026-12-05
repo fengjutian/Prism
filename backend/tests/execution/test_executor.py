@@ -18,8 +18,12 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_executor.py"
 EXECUTOR_COMMAND = f'"{Path(sys.executable).as_posix()}" "{FIXTURE.as_posix()}"'
 FAKE_DOCKER = Path(__file__).resolve().parents[1] / "fixtures" / "fake_docker.py"
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RUST_BINARY = REPO_ROOT / "rust-executor" / "target" / "debug" / (
-    "agent-executor.exe" if os.name == "nt" else "agent-executor"
+RUST_BINARY = (
+    REPO_ROOT
+    / "rust-executor"
+    / "target"
+    / "debug"
+    / ("agent-executor.exe" if os.name == "nt" else "agent-executor")
 )
 
 EXECUTOR_SCHEMA = {
@@ -334,9 +338,7 @@ def test_artifacts_are_tenant_isolated(client, agent, monkeypatch, tenant_key):
     client.headers["Authorization"] = f"Bearer {tenant_key('acme')}"
 
     assert client.get(f"/api/v1/artifacts/{artifact_id}/download").status_code == 404
-    assert (
-        client.get(f"/api/v1/tool-invocations/{invocation_id}/artifacts").status_code == 404
-    )
+    assert client.get(f"/api/v1/tool-invocations/{invocation_id}/artifacts").status_code == 404
 
 
 def test_default_container_user_matches_backend_process():

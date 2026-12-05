@@ -130,16 +130,10 @@ def _publish_http(anchor: AuditAnchor) -> str:
         method="POST",
         headers={
             "Content-Type": "application/json",
-            **(
-                {"Authorization": f"Bearer {settings.audit_anchor_token}"}
-                if settings.audit_anchor_token
-                else {}
-            ),
+            **({"Authorization": f"Bearer {settings.audit_anchor_token}"} if settings.audit_anchor_token else {}),
         },
     )
-    with urllib.request.urlopen(
-        request, timeout=settings.audit_anchor_http_timeout_seconds
-    ) as response:
+    with urllib.request.urlopen(request, timeout=settings.audit_anchor_http_timeout_seconds) as response:
         if response.status >= 300:
             raise RuntimeError(f"锚定端点返回 {response.status}")
     return url
@@ -170,19 +164,12 @@ def _publish(anchor: AuditAnchor) -> None:
 
 
 def _latest_anchor(db: Session) -> AuditAnchor | None:
-    return db.scalar(
-        select(AuditAnchor).order_by(AuditAnchor.seq.desc(), AuditAnchor.created_at.desc()).limit(1)
-    )
+    return db.scalar(select(AuditAnchor).order_by(AuditAnchor.seq.desc(), AuditAnchor.created_at.desc()).limit(1))
 
 
 def anchor_once(db: Session, *, actor: str = "system") -> AuditAnchor | None:
     """把当前链头锚定一次。没有审计记录或该链头已锚定时返回 None。"""
-    latest = db.scalar(
-        select(AuditLog)
-        .where(AuditLog.seq.is_not(None))
-        .order_by(AuditLog.seq.desc())
-        .limit(1)
-    )
+    latest = db.scalar(select(AuditLog).where(AuditLog.seq.is_not(None)).order_by(AuditLog.seq.desc()).limit(1))
     if latest is None:
         return None
 
@@ -299,20 +286,16 @@ class AnchorVerifyReport:
 def verify_with_anchors(db: Session) -> AnchorVerifyReport:
     """链校验 + 锚点校验。"""
     chain = verify_chain(db)
-    anchors = db.scalars(
-        select(AuditAnchor).order_by(AuditAnchor.seq, AuditAnchor.created_at)
-    ).all()
+    anchors = db.scalars(select(AuditAnchor).order_by(AuditAnchor.seq, AuditAnchor.created_at)).all()
     if not anchors:
         return AnchorVerifyReport(chain=chain)
 
     pending = sum(1 for row in anchors if row.status != STATUS_PUBLISHED)
     prev_hash: str | None = None
-    head_seq = db.scalar(
-        select(AuditLog.seq)
-        .where(AuditLog.seq.is_not(None))
-        .order_by(AuditLog.seq.desc())
-        .limit(1)
-    ) or 0
+    head_seq = (
+        db.scalar(select(AuditLog.seq).where(AuditLog.seq.is_not(None)).order_by(AuditLog.seq.desc()).limit(1))
+        or 0
+    )
 
     for row in anchors:
         if (row.prev_anchor_hash or None) != (prev_hash or None):
@@ -364,8 +347,7 @@ def verify_with_anchors(db: Session) -> AnchorVerifyReport:
             anchors_valid=False,
             anchor_broken_at=anchors[-1].seq,
             anchor_reason=(
-                f"链头回退：当前最大 seq 为 {head_seq}，小于已锚定的 {anchors[-1].seq}"
-                "（锚点之后的记录被删除）"
+                f"链头回退：当前最大 seq 为 {head_seq}，小于已锚定的 {anchors[-1].seq}（锚点之后的记录被删除）"
             ),
             pending=pending,
         )

@@ -130,9 +130,7 @@ def _persist_completed_event(session: Session, run_id: str, event: dict) -> None
     # 必须先 flush：session 是 autoflush=False 的，否则 max(seq) 看不到
     # 本次运行刚追加、还没写盘的事件，新事件会复用同一个 seq。
     session.flush()
-    next_seq = (
-        session.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0
-    ) + 1
+    next_seq = (session.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0) + 1
     session.add(RunEvent(run_id=run_id, seq=next_seq, type="completed", payload=event))
 
 
@@ -194,9 +192,7 @@ async def start_run_stream(
         except Exception:
             logger.exception("stream run failed", extra={"fields": {"run_id": run_id}})
             session.rollback()
-            channel.publish(
-                {"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"}
-            )
+            channel.publish({"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"})
         finally:
             session.close()
             channel.close()
@@ -240,9 +236,7 @@ async def replay_run_events(
     但拿不回断流前已经流出的那段文字。
     """
     poll = settings.run_stream_poll_seconds if poll_seconds is None else poll_seconds
-    deadline = time.monotonic() + (
-        settings.run_stream_max_seconds if max_seconds is None else max_seconds
-    )
+    deadline = time.monotonic() + (settings.run_stream_max_seconds if max_seconds is None else max_seconds)
 
     # 回放期间运行任务在写，独立会话 + WAL 保证两者不互相阻塞
     session = SessionLocal()
@@ -250,9 +244,7 @@ async def replay_run_events(
     try:
         while True:
             rows = session.scalars(
-                select(RunEvent)
-                .where(RunEvent.run_id == run_id, RunEvent.seq > emitted)
-                .order_by(RunEvent.seq)
+                select(RunEvent).where(RunEvent.run_id == run_id, RunEvent.seq > emitted).order_by(RunEvent.seq)
             ).all()
             for row in rows:
                 emitted = row.seq
@@ -278,4 +270,3 @@ async def replay_run_events(
             await asyncio.sleep(poll)
     finally:
         session.close()
-

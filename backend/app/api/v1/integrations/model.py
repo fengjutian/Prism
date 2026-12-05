@@ -115,12 +115,15 @@ async def enabled_models(_principal: Principal = Depends(require_permission(WRIT
     configured = records()
     if not configured:
         return ModelDiscoveryRead(models=await discover_models())
-    return ModelDiscoveryRead(models=[
-        model_alias(provider.id, model)
-        for row in configured if row["enabled"]
-        for provider in [public_record(row)]
-        for model in provider.models
-    ])
+    return ModelDiscoveryRead(
+        models=[
+            model_alias(provider.id, model)
+            for row in configured
+            if row["enabled"]
+            for provider in [public_record(row)]
+            for model in provider.models
+        ]
+    )
 
 
 @router.get("/discovery", response_model=ModelDiscoveryRead)

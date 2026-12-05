@@ -145,9 +145,7 @@ def list_versions(db: Session, agent_id: str) -> list[AgentVersion]:
     """版本列表，按版本号降序（新的在前）。"""
     return list(
         db.scalars(
-            select(AgentVersion)
-            .where(AgentVersion.agent_id == agent_id)
-            .order_by(AgentVersion.version.desc())
+            select(AgentVersion).where(AgentVersion.agent_id == agent_id).order_by(AgentVersion.version.desc())
         ).all()
     )
 

@@ -40,6 +40,7 @@ from app.services.integrations.mcp_client import McpError
 from app.services.integrations.mcp_pool import get_mcp_pool
 from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.integrations.plugins import find_plugin, run_plugin
+from app.services.tooling.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import (
@@ -85,6 +86,9 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LIST_TOOL_NAME: list_local_directory,
     GLOB_TOOL_NAME: glob_local_directory,
     GREP_TOOL_NAME: grep_local_directory,
+    # 提问工具的兜底实现：正常路径由 /approvals/{id}/answer 回灌答案，
+    # 这里只在「被通用审批端点批准」或 headless 时被执行。
+    ASK_USER_TOOL: run_ask_user,
     "echo": _echo,
     "current_time": _current_time,
 }

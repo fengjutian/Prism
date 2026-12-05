@@ -55,9 +55,7 @@ GIF_BYTES = b"GIF89a" + b"\x00" * 12
 NUL_BYTES = b"\x01\x02\x00\x03 garbage"
 
 # 一张真实的 1×1 PNG（与 test_chat_attachments.py 用的是同一张）
-PIXEL_PNG_BASE64 = (
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="
-)
+PIXEL_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="
 PIXEL_PNG_BYTES = base64.b64decode(PIXEL_PNG_BASE64)
 
 
@@ -77,9 +75,7 @@ def _noise_png(width: int, height: int) -> bytes:
 
     rng = random.Random(20261202)
     image = Image.new("RGB", (width, height))
-    image.putdata(
-        [(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(width * height)]
-    )
+    image.putdata([(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(width * height)])
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
@@ -293,9 +289,7 @@ def test_collect_workspace_images_skips_unknown_artifact():
 def test_collect_workspace_images_respects_count_limit():
     with SessionLocal() as db:
         ids = [
-            _register_artifact(
-                db, invocation_id="inv_ws_count", path=f"chart{index}.png", data=PIXEL_PNG_BYTES
-            )
+            _register_artifact(db, invocation_id="inv_ws_count", path=f"chart{index}.png", data=PIXEL_PNG_BYTES)
             for index in range(3)
         ]
         images = collect_workspace_images(db, ids, max_count=2)
@@ -325,9 +319,7 @@ def test_collect_workspace_images_drops_image_that_cannot_fit():
 def test_collect_workspace_images_disabled_by_setting(monkeypatch):
     monkeypatch.setattr(settings, "workspace_image_enabled", False)
     with SessionLocal() as db:
-        artifact_id = _register_artifact(
-            db, invocation_id="inv_ws_off", path="chart.png", data=PIXEL_PNG_BYTES
-        )
+        artifact_id = _register_artifact(db, invocation_id="inv_ws_off", path="chart.png", data=PIXEL_PNG_BYTES)
         assert collect_workspace_images(db, [artifact_id]) == []
 
 
@@ -403,16 +395,12 @@ def test_runtime_feeds_workspace_images_to_the_next_request(monkeypatch):
             db, invocation_id="inv_ws_runtime", path="chart.png", data=PIXEL_PNG_BYTES
         )
         state = _state("gpt-4o-mini")
-        asyncio.run(
-            AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1)
-        )
+        asyncio.run(AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1))
 
     assert len(state.messages) == 2
     assert state.messages[-1]["role"] == "user"
     assert "chart.png" in state.messages[-1]["content"]
-    assert state.messages[-1]["image_urls"] == [
-        f"data:image/png;base64,{PIXEL_PNG_BASE64}"
-    ]
+    assert state.messages[-1]["image_urls"] == [f"data:image/png;base64,{PIXEL_PNG_BASE64}"]
     # 事件里只有路径与张数，没有字节
     assert state.recorder.events[0][0] == "workspace.image.attached"
     assert "image_urls" not in state.recorder.events[0][1]
@@ -425,9 +413,7 @@ def test_runtime_skips_workspace_images_for_text_only_models():
             db, invocation_id="inv_ws_text_only", path="chart.png", data=PIXEL_PNG_BYTES
         )
         state = _state("gpt-4o-mini")
-        asyncio.run(
-            AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1)
-        )
+        asyncio.run(AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1))
 
     assert len(state.messages) == 1
     # 跳过不是无声的：事件里带原因与张数，不带路径
@@ -451,4 +437,3 @@ def test_runtime_ignores_tool_results_without_artifacts():
         asyncio.run(AgentRuntime()._attach_workspace_images(db, state, [outcome], iteration=1))
 
     assert len(state.messages) == 1
-

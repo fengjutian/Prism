@@ -87,9 +87,7 @@ def _is_binary_flag(value: Any) -> bool | None:
     return None
 
 
-def _resolve_output(
-    body: dict[str, Any], stream: str, text: str
-) -> tuple[bool, str]:
+def _resolve_output(body: dict[str, Any], stream: str, text: str) -> tuple[bool, str]:
     """判定一段输出是不是二进制，并给出可以安全外发的文本。
 
     - **新执行器**：直接读 `stdout_binary` / `stderr_binary` 标志位。
@@ -216,9 +214,7 @@ def network_policy() -> dict[str, Any]:
         )
 
     allowlist = [
-        item.strip().lower()
-        for item in (settings.executor_egress_allowlist or "").split(",")
-        if item.strip()
+        item.strip().lower() for item in (settings.executor_egress_allowlist or "").split(",") if item.strip()
     ]
     if not allowlist:
         raise AppError(
@@ -284,9 +280,7 @@ class ExecutorClient:
             raise AppError(ErrorCode.POLICY_DENIED, "目录隔离要求禁网且无额外宿主机挂载", status_code=403)
         owns_workspace = workspace_dir is None
         if owns_workspace:
-            workspace = Path(
-                tempfile.mkdtemp(prefix="agent-exec-", dir=settings.executor_workdir or None)
-            )
+            workspace = Path(tempfile.mkdtemp(prefix="agent-exec-", dir=settings.executor_workdir or None))
         else:
             workspace = Path(workspace_dir)  # type: ignore[arg-type]
         try:
@@ -357,9 +351,7 @@ class ExecutorClient:
                     "failed to spawn executor",
                     extra={"fields": {"command": command[0], "error": str(exc)}},
                 )
-                raise AppError(
-                    ErrorCode.EXECUTOR_ERROR, "无法启动隔离执行器", status_code=502
-                ) from exc
+                raise AppError(ErrorCode.EXECUTOR_ERROR, "无法启动隔离执行器", status_code=502) from exc
 
             try:
                 body = await asyncio.wait_for(
@@ -447,13 +439,9 @@ class ExecutorClient:
                 await asyncio.wait_for(stderr_task, timeout=5)
 
         if result is None:
-            raise AppError(
-                ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了无法解析的结果", status_code=502
-            )
+            raise AppError(ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了无法解析的结果", status_code=502)
         if result.get("schema_version") != PROTOCOL_VERSION:
-            raise AppError(
-                ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了不兼容的协议版本", status_code=502
-            )
+            raise AppError(ErrorCode.EXECUTOR_ERROR, "隔离执行器返回了不兼容的协议版本", status_code=502)
         return result
 
     def _to_run(self, body: dict[str, Any], workspace: Path) -> ExecutorRun:
@@ -490,12 +478,8 @@ class ExecutorClient:
             if isinstance(path, str) and isinstance(size, int) and size >= 0:
                 artifacts.append(ExecutorArtifact(path=path, size=size))
 
-        stdout_binary, stdout_text = _resolve_output(
-            body, "stdout", str(body.get("stdout") or "")
-        )
-        stderr_binary, stderr_text = _resolve_output(
-            body, "stderr", str(body.get("stderr") or "")
-        )
+        stdout_binary, stdout_text = _resolve_output(body, "stdout", str(body.get("stdout") or ""))
+        stderr_binary, stderr_text = _resolve_output(body, "stderr", str(body.get("stderr") or ""))
 
         return ExecutorRun(
             status=status,
@@ -506,9 +490,7 @@ class ExecutorClient:
             stderr_truncated=bool(body.get("stderr_truncated")),
             stdout_binary=stdout_binary,
             stderr_binary=stderr_binary,
-            duration_ms=body.get("duration_ms")
-            if isinstance(body.get("duration_ms"), int)
-            else 0,
+            duration_ms=body.get("duration_ms") if isinstance(body.get("duration_ms"), int) else 0,
             artifacts=artifacts,
             workspace_dir=workspace,
         )

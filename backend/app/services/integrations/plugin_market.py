@@ -262,9 +262,7 @@ def install_market_plugin(plugin_id: str) -> MarketPlugin:
     root.mkdir(parents=True, exist_ok=True)
     target = _resolve_inside(root, plugin_id)
     if target.exists():
-        raise AppError(
-            ErrorCode.CONFLICT, f"插件 {plugin_id} 已经装在插件目录里", status_code=409
-        )
+        raise AppError(ErrorCode.CONFLICT, f"插件 {plugin_id} 已经装在插件目录里", status_code=409)
 
     shutil.copytree(entry.directory, target)
     logger.info("已从市场安装插件", extra={"fields": {"plugin": plugin_id}})
@@ -294,9 +292,7 @@ def upgrade_market_plugin(plugin_id: str, *, allow_downgrade: bool = False) -> M
     root = plugin_root()
     target = _resolve_inside(root, plugin_id)
     if not target.exists():
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {plugin_id} 还没有安装", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {plugin_id} 还没有安装", status_code=404)
 
     current = load_plugin_spec(target)
     current_version = current.version if current is not None else "0.0.0"
@@ -309,8 +305,7 @@ def upgrade_market_plugin(plugin_id: str, *, allow_downgrade: bool = False) -> M
     if compare_versions(entry.version, current_version) < 0 and not allow_downgrade:
         raise AppError(
             ErrorCode.CONFLICT,
-            f"市场版本 {entry.version} 低于已装版本 {current_version}；"
-            "确实要回滚请显式允许降级",
+            f"市场版本 {entry.version} 低于已装版本 {current_version}；确实要回滚请显式允许降级",
             status_code=409,
         )
 
@@ -354,9 +349,7 @@ def uninstall_market_plugin(plugin_id: str) -> None:
     root = plugin_root()
     target = _resolve_inside(root, plugin_id)
     if not target.exists():
-        raise AppError(
-            ErrorCode.NOT_FOUND, f"插件 {plugin_id} 不在插件目录里", status_code=404
-        )
+        raise AppError(ErrorCode.NOT_FOUND, f"插件 {plugin_id} 不在插件目录里", status_code=404)
     shutil.rmtree(target)
     logger.info("已卸载插件", extra={"fields": {"plugin": plugin_id}})
 
@@ -382,9 +375,7 @@ def publish_package(data: bytes, filename: str = "") -> MarketPlugin:
             with zipfile.ZipFile(_as_stream(data)) as archive:
                 _extract_members(archive, staging)
         except zipfile.BadZipFile as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "插件包不是合法的 zip 文件", status_code=422
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, "插件包不是合法的 zip 文件", status_code=422) from exc
 
         entry_dir = _locate_entry(staging)
         spec = load_plugin_spec(entry_dir)
@@ -400,9 +391,7 @@ def publish_package(data: bytes, filename: str = "") -> MarketPlugin:
         root.mkdir(parents=True, exist_ok=True)
         target = _resolve_inside(root, plugin_id)
         if target.exists():
-            raise AppError(
-                ErrorCode.CONFLICT, f"市场里已经有插件 {plugin_id}", status_code=409
-            )
+            raise AppError(ErrorCode.CONFLICT, f"市场里已经有插件 {plugin_id}", status_code=409)
         shutil.copytree(entry_dir, target)
 
     logger.info(

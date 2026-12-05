@@ -31,9 +31,7 @@ CRON_LIST_TOOL = "cronjob.list"
 CRON_CREATE_TOOL = "cronjob.create"
 CRON_UPDATE_TOOL = "cronjob.update"
 CRON_DELETE_TOOL = "cronjob.delete"
-CRON_TOOL_NAMES = frozenset(
-    {CRON_LIST_TOOL, CRON_CREATE_TOOL, CRON_UPDATE_TOOL, CRON_DELETE_TOOL}
-)
+CRON_TOOL_NAMES = frozenset({CRON_LIST_TOOL, CRON_CREATE_TOOL, CRON_UPDATE_TOOL, CRON_DELETE_TOOL})
 
 _JOB_ID_SCHEMA = {"type": "string", "minLength": 1, "maxLength": 64}
 
@@ -70,8 +68,7 @@ def run_cron_tool(
             "count": len(items),
             "total": total,
             "hint": (
-                "schedule 是 UTC 的 5 段 cron（分 时 日 月 周）。"
-                "改任务用 cronjob.update；不要再建一条重复的任务。"
+                "schedule 是 UTC 的 5 段 cron（分 时 日 月 周）。改任务用 cronjob.update；不要再建一条重复的任务。"
             ),
         }
 

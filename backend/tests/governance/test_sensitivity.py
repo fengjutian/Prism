@@ -65,9 +65,7 @@ def test_switch_on_enforces_ceiling(strict_mode):
 
 
 def _create_base(client, level: str, name: str = "机密库") -> dict:
-    response = client.post(
-        "/api/v1/knowledge-bases", json={"name": name, "sensitivity": level}
-    )
+    response = client.post("/api/v1/knowledge-bases", json={"name": name, "sensitivity": level})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -96,33 +94,25 @@ def test_document_explicit_level_is_marked_manual(client):
 
 
 def test_invalid_level_is_422(client):
-    response = client.post(
-        "/api/v1/knowledge-bases", json={"name": "x", "sensitivity": "L9"}
-    )
+    response = client.post("/api/v1/knowledge-bases", json={"name": "x", "sensitivity": "L9"})
     assert response.status_code == 422, response.text
 
 
 def test_downgrade_writes_audit_with_reason(client):
     base = _create_base(client, "L3")
-    response = client.patch(
-        f"/api/v1/knowledge-bases/{base['id']}", json={"sensitivity": "L1"}
-    )
+    response = client.patch(f"/api/v1/knowledge-bases/{base['id']}", json={"sensitivity": "L1"})
     assert response.status_code == 200, response.text
     assert response.json()["sensitivity"] == "L1"
 
     with SessionLocal() as db:
-        entry = db.scalar(
-            select(AuditLog).where(AuditLog.action == "sensitivity.downgrade")
-        )
+        entry = db.scalar(select(AuditLog).where(AuditLog.action == "sensitivity.downgrade"))
     assert entry is not None
     assert entry.detail["from"] == "L3"
     assert entry.detail["to"] == "L1"
 
 
 def test_agent_cap_persists(client):
-    response = client.post(
-        "/api/v1/agents", json={"name": "受限 Agent", "sensitivity_cap": "L2"}
-    )
+    response = client.post("/api/v1/agents", json={"name": "受限 Agent", "sensitivity_cap": "L2"})
     assert response.status_code == 201, response.text
     assert response.json()["sensitivity_cap"] == "L2"
 
@@ -162,7 +152,10 @@ def test_member_cap_denies_single_resource(strict_mode, monkeypatch):
     monkeypatch.setattr(abac, "member_sensitivity_limit", lambda db, p: "L2")
 
     decision = abac.decide(
-        None, principal, action="read", resource_type="artifact",
+        None,
+        principal,
+        action="read",
+        resource_type="artifact",
         resource=_Resource("L3"),
     )
     assert decision.allowed is False
@@ -187,17 +180,11 @@ def test_egress_matrix_denies_by_level(monkeypatch):
         },
     )
 
-    data_egress.check_destination(
-        "model", "https://legacy.example.com/v1/chat/completions", "L4"
-    )
-    data_egress.check_destination(
-        "model", "https://api.example.com/v1/chat/completions", "L2"
-    )
+    data_egress.check_destination("model", "https://legacy.example.com/v1/chat/completions", "L4")
+    data_egress.check_destination("model", "https://api.example.com/v1/chat/completions", "L2")
 
     with pytest.raises(AppError) as excinfo:
-        data_egress.check_destination(
-            "model", "https://api.example.com/v1/chat/completions", "L3"
-        )
+        data_egress.check_destination("model", "https://api.example.com/v1/chat/completions", "L3")
     assert excinfo.value.status_code == 403
     # 错误信息里只有级别，没有负载内容。
     assert "L3" in excinfo.value.message
@@ -230,9 +217,7 @@ def test_knowledge_block_reports_strictest_level(client):
     _add_document(client, base["id"], name="预算说明")
 
     with SessionLocal() as db:
-        block = build_knowledge_block(
-            db, knowledge_base_ids=[base["id"]], agent_id="any-agent", query="预算说明"
-        )
+        block = build_knowledge_block(db, knowledge_base_ids=[base["id"]], agent_id="any-agent", query="预算说明")
     assert block.sensitivity == "L3"
 
 
@@ -276,9 +261,7 @@ def _download_audit(action: str = "artifact.download"):
 
 def test_l4_download_is_blocked_by_default(strict_mode):
     with SessionLocal() as db, pytest.raises(AppError) as excinfo:
-        sensitivity.guard_download(
-            db, resource_type="artifact", resource_id="a1", level="L4"
-        )
+        sensitivity.guard_download(db, resource_type="artifact", resource_id="a1", level="L4")
     assert excinfo.value.status_code == 403
     assert "绝密" in excinfo.value.message
 
@@ -290,9 +273,7 @@ def test_l4_download_is_blocked_by_default(strict_mode):
 def test_l4_download_allowed_when_enabled(strict_mode, monkeypatch):
     monkeypatch.setattr(settings, "sensitivity_l4_download", True)
     with SessionLocal() as db:
-        level = sensitivity.guard_download(
-            db, resource_type="artifact", resource_id="a2", level="L4"
-        )
+        level = sensitivity.guard_download(db, resource_type="artifact", resource_id="a2", level="L4")
     assert level == "L4"
     entry = _download_audit()
     assert entry is not None and entry.decision == "allow"
@@ -300,9 +281,7 @@ def test_l4_download_allowed_when_enabled(strict_mode, monkeypatch):
 
 def test_l3_download_writes_allow_audit(strict_mode):
     with SessionLocal() as db:
-        level = sensitivity.guard_download(
-            db, resource_type="artifact", resource_id="a3", level="L3"
-        )
+        level = sensitivity.guard_download(db, resource_type="artifact", resource_id="a3", level="L3")
     assert level == "L3"
     entry = _download_audit()
     assert entry is not None and entry.decision == "allow"
@@ -320,9 +299,7 @@ def test_download_guard_noop_when_disabled(monkeypatch):
     monkeypatch.setattr(settings, "sensitivity_enabled", False)
     monkeypatch.setattr(settings, "sensitivity_l4_download", False)
     with SessionLocal() as db:
-        assert sensitivity.guard_download(
-            db, resource_type="artifact", resource_id="a5", level="L4"
-        ) == "L1"
+        assert sensitivity.guard_download(db, resource_type="artifact", resource_id="a5", level="L4") == "L1"
 
 
 # ---------------------------------------------------------------------------
@@ -342,9 +319,7 @@ def test_settings_endpoint_lists_levels(client):
 def test_settings_write_requires_runtime_settings(client, monkeypatch):
     """运行时配置没开时明确 404，而不是写进去却不生效。"""
     monkeypatch.setattr(settings, "runtime_settings_enabled", False)
-    response = client.put(
-        "/api/v1/confidentiality/settings", json={"enabled": True}
-    )
+    response = client.put("/api/v1/confidentiality/settings", json={"enabled": True})
     assert response.status_code == 404, response.text
 
 
@@ -420,7 +395,9 @@ def test_flow_report_aggregates_by_level_and_action(client, strict_mode, monkeyp
 
     by_destination = {item["target"]: item for item in body["by_destination"]}
     assert by_destination["model:https://api.x/v1"] == {
-        "target": "model:https://api.x/v1", "allow": 0, "deny": 1,
+        "target": "model:https://api.x/v1",
+        "allow": 0,
+        "deny": 1,
     }
 
 
@@ -430,6 +407,7 @@ def test_flow_report_requires_policy_permission(client, make_key):
         headers={"Authorization": f"Bearer {make_key('developer')}"},
     )
     assert response.status_code == 403
+
 
 def test_document_level_is_editable_and_audited(client):
     """文档级打标不能只在创建时能设：标错了必须能改，且改级别要留痕。"""
@@ -447,9 +425,7 @@ def test_document_level_is_editable_and_audited(client):
     assert body["sensitivity_source"] == "manual"
 
     with SessionLocal() as db:
-        entry = db.scalar(
-            select(AuditLog).where(AuditLog.action == "sensitivity.downgrade")
-        )
+        entry = db.scalar(select(AuditLog).where(AuditLog.action == "sensitivity.downgrade"))
     assert entry is not None
     assert entry.detail["resource_type"] == "knowledge_document"
     assert entry.detail["from"] == "L3" and entry.detail["to"] == "L2"

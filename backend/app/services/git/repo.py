@@ -259,17 +259,11 @@ def _parse_status_porcelain(stdout: bytes) -> _PorcelainInfo:
             if len(fields) >= 10:
                 orig = tokens[i] if i < len(tokens) else None
                 i += 1
-                info.entries.append(
-                    _PorcelainEntry(xy=fields[1], path=fields[9], orig=orig)
-                )
+                info.entries.append(_PorcelainEntry(xy=fields[1], path=fields[9], orig=orig))
         elif token.startswith("u "):
             fields = token.split(" ", 10)
             if len(fields) >= 11:
-                info.entries.append(
-                    _PorcelainEntry(
-                        xy=fields[1], path=fields[10], unmerged=True
-                    )
-                )
+                info.entries.append(_PorcelainEntry(xy=fields[1], path=fields[10], unmerged=True))
     return info
 
 
@@ -361,9 +355,7 @@ def get_status(target: GitTarget) -> dict[str, object]:
             )
             continue
         if entry.unmerged or "U" in entry.xy or entry.xy in ("AA", "DD"):
-            files.append(
-                GitFileChange(path=entry.path, status="conflicted", staged=False)
-            )
+            files.append(GitFileChange(path=entry.path, status="conflicted", staged=False))
             continue
         index_status = entry.xy[0] if entry.xy else "."
         worktree_status = entry.xy[1] if len(entry.xy) > 1 else "."

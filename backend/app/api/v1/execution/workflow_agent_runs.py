@@ -62,9 +62,7 @@ async def start_agent_run(
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     # 先校验后端配置（无副作用），再落执行记录：配置写错时不留孤儿记录。
     get_backend()
-    item = execution.create_execution(
-        db, conversation_id=conversation.id, content=payload.content
-    )
+    item = execution.create_execution(db, conversation_id=conversation.id, content=payload.content)
     AuditService(db).record(
         action="workflow.started",
         actor=principal_actor(principal),

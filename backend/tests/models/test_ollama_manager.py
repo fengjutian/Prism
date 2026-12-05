@@ -75,12 +75,7 @@ def test_tags_parses_installed_models(monkeypatch):
 
 def test_tags_tolerates_garbage_payload():
     assert asyncio.run(_manager(lambda _r: httpx.Response(200, json={})).list_models()) == []
-    assert (
-        asyncio.run(
-            _manager(lambda _r: httpx.Response(200, json={"models": "not-a-list"})).list_models()
-        )
-        == []
-    )
+    assert asyncio.run(_manager(lambda _r: httpx.Response(200, json={"models": "not-a-list"})).list_models()) == []
 
 
 def test_tags_http_error_is_mapped():
@@ -118,9 +113,7 @@ def test_tags_non_json_body_is_mapped():
 
 
 def _ndjson(lines: list[dict]) -> httpx.Response:
-    return httpx.Response(
-        200, content="\n".join(json.dumps(line) for line in lines).encode()
-    )
+    return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
 
 
 def test_pull_streams_progress():
@@ -148,9 +141,7 @@ def test_pull_streams_progress():
     seen: list[tuple[str, int]] = []
 
     async def run() -> None:
-        await _manager(handler).pull(
-            "qwen2.5:7b", on_progress=lambda p: seen.append((p.status, p.percent))
-        )
+        await _manager(handler).pull("qwen2.5:7b", on_progress=lambda p: seen.append((p.status, p.percent)))
 
     asyncio.run(run())
 

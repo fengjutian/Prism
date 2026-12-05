@@ -69,9 +69,7 @@ def test_serper_and_bocha_shapes_are_supported(monkeypatch):
         run_web_tool(
             WEB_SEARCH_TOOL,
             {"query": "x"},
-            transport=_json_transport(
-                {"organic": [{"title": "A", "link": "https://a.example", "snippet": "sa"}]}
-            ),
+            transport=_json_transport({"organic": [{"title": "A", "link": "https://a.example", "snippet": "sa"}]}),
         )
     )
     assert serper["results"][0] == {

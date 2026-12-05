@@ -79,9 +79,7 @@ class AdminService:
         `Tenant` 本身不是 TenantScoped，所以这里**不需要** include_all_tenants：
         查租户列表天然就是跨租户的。
         """
-        tenants = list(
-            self._db.scalars(select(Tenant).order_by(Tenant.created_at, Tenant.id)).all()
-        )
+        tenants = list(self._db.scalars(select(Tenant).order_by(Tenant.created_at, Tenant.id)).all())
         member_counts = self._group_counts(Membership)
         key_counts = self._group_counts(ApiKey)
         return [
@@ -187,9 +185,7 @@ class AdminService:
         所以这里必须显式带上 include_all_tenants。
         """
         total = self._db.scalar(
-            select(func.count())
-            .select_from(model)
-            .execution_options(**{INCLUDE_ALL_TENANTS: True})
+            select(func.count()).select_from(model).execution_options(**{INCLUDE_ALL_TENANTS: True})
         )
         return int(total or 0)
 
@@ -198,9 +194,7 @@ class AdminService:
         statement = select(func.count()).select_from(model)
         if conditions:
             statement = statement.where(*conditions)
-        total = self._db.scalar(
-            statement.execution_options(**{INCLUDE_ALL_TENANTS: True})
-        )
+        total = self._db.scalar(statement.execution_options(**{INCLUDE_ALL_TENANTS: True}))
         return int(total or 0)
 
     def _group_counts(self, model) -> dict[str, int]:

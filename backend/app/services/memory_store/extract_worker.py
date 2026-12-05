@@ -36,9 +36,7 @@ def run_extraction(
 ) -> dict[str, Any]:
     """同步提炼一次会话；调用方负责线程（worker 或测试）。"""
     with SessionLocal() as db:
-        client = GatewayLLMClient(
-            db, tenant_id=tenant_id, agent_id=agent_id, model=model, key_id=key_id
-        )
+        client = GatewayLLMClient(db, tenant_id=tenant_id, agent_id=agent_id, model=model, key_id=key_id)
         with open_memory(tenant_id, agent_id) as memory:
             return MemoryService(memory, llm=client).extract(session_id)
 

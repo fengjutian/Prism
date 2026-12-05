@@ -136,9 +136,7 @@ def authenticate(*, username: str, password: str) -> dict[str, str]:
 
 def ensure_membership(db: Session, user: User) -> Membership:
     membership = db.scalar(
-        select(Membership).where(
-            Membership.subject == user.subject, Membership.tenant_id == user.tenant_id
-        )
+        select(Membership).where(Membership.subject == user.subject, Membership.tenant_id == user.tenant_id)
     )
     if membership is not None:
         return membership

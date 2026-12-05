@@ -148,8 +148,6 @@ def delete_tool_catalog(
 ):
     """删一个自定义目录（出厂目录不可删 → 422）。"""
     require_enabled()
-    tool_catalog.delete_catalog(
-        db, catalog_id=catalog_id, actor=principal_actor(principal)
-    )
+    tool_catalog.delete_catalog(db, catalog_id=catalog_id, actor=principal_actor(principal))
     db.commit()
     return None

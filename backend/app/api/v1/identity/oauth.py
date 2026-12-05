@@ -63,7 +63,8 @@ def oauth_start(request: Request, next: str | None = Query(default="/chat")):
     redirect_uri = oauth_login.default_redirect_uri(origin)
     return OAuthStartRead(
         authorize_url=oauth_login.build_authorize_url(
-            redirect_uri=redirect_uri, next_path=_safe_next(next),
+            redirect_uri=redirect_uri,
+            next_path=_safe_next(next),
         ),
         redirect_uri=redirect_uri,
     )
@@ -76,7 +77,9 @@ def oauth_start(request: Request, next: str | None = Query(default="/chat")):
 )
 async def oauth_callback(payload: OAuthCallbackRequest, db: Session = Depends(get_db)):
     user, raw, session, next_path = await oauth_login.complete_login(
-        db, code=payload.code, state=payload.state,
+        db,
+        code=payload.code,
+        state=payload.state,
     )
     tenant_token = set_tenant(user.tenant_id)
     try:
@@ -102,7 +105,9 @@ async def oauth_callback(payload: OAuthCallbackRequest, db: Session = Depends(ge
 @router.post("/auth/ldap/login", response_model=PasswordLoginResult, responses=_ERRORS)
 def ldap_login(payload: LdapLoginRequest, db: Session = Depends(get_db)):
     user, raw, session = ldap_auth.login(
-        db, username=payload.username, password=payload.password,
+        db,
+        username=payload.username,
+        password=payload.password,
     )
     tenant_token = set_tenant(user.tenant_id)
     try:
@@ -118,7 +123,9 @@ def ldap_login(payload: LdapLoginRequest, db: Session = Depends(get_db)):
     finally:
         reset_tenant(tenant_token)
     return PasswordLoginResult(
-        access_token=raw, token_type="bearer", expires_at=session.expires_at,
+        access_token=raw,
+        token_type="bearer",
+        expires_at=session.expires_at,
     )
 
 

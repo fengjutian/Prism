@@ -49,8 +49,19 @@ def test_client_sends_bearer_token_and_parses_json():
 
 def test_client_maps_error_envelope():
     transport = FakeTransport(
-        [(403, {"error": {"code": "policy_denied", "message": "策略拒绝该工具调用",
-                          "request_id": "req_1", "details": {"reason": "no rule"}}})]
+        [
+            (
+                403,
+                {
+                    "error": {
+                        "code": "policy_denied",
+                        "message": "策略拒绝该工具调用",
+                        "request_id": "req_1",
+                        "details": {"reason": "no rule"},
+                    }
+                },
+            )
+        ]
     )
     client = Client("http://api.test/api/v1", "k", transport=transport)
 
@@ -131,9 +142,7 @@ def test_cli_agents_list_prints_a_table():
 
 def test_cli_chat_send_creates_a_conversation_when_missing():
     fake = FakeClient()
-    code, output = _run(
-        ["chat", "send", "--agent", "a1", "--message", "你好", "--mode", "plan"], fake
-    )
+    code, output = _run(["chat", "send", "--agent", "a1", "--message", "你好", "--mode", "plan"], fake)
 
     assert code == 0
     assert fake.calls == [
@@ -280,9 +289,7 @@ def test_cli_workflow_create_reads_the_file(tmp_path):
     spec_file.write_text(YAML_SPEC, encoding="utf-8")
     fake = WorkflowClient()
 
-    code, _ = _run(
-        ["workflow", "create", "--name", "示例", "--file", str(spec_file)], fake
-    )
+    code, _ = _run(["workflow", "create", "--name", "示例", "--file", str(spec_file)], fake)
 
     assert code == 0
     assert fake.calls[0][0] == "create_workflow"
@@ -312,9 +319,7 @@ def test_cli_workflow_run_rejects_bad_input_json():
 
 def test_cli_workflow_approve_reject_flag():
     fake = WorkflowClient()
-    code, output = _run(
-        ["workflow", "approve", "e1", "--reject", "--reason", "不行", "--token", "t9"], fake
-    )
+    code, output = _run(["workflow", "approve", "e1", "--reject", "--reason", "不行", "--token", "t9"], fake)
     assert code == 0
     assert ("approve", "e1", False, "不行", "t9") in fake.calls
     assert "succeeded" in output

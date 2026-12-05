@@ -8,15 +8,24 @@ def test_agent_mcp_publication_and_tenant_isolation(client, agent, make_key, ten
     tool_name = f"agent_{agent['id']}"
 
     def rpc(method, params=None, request_headers=headers):
-        response = client.post("/api/v1/mcp/agents", headers=request_headers, json={
-            "jsonrpc": "2.0", "id": 1, "method": method, "params": params or {},
-        })
+        response = client.post(
+            "/api/v1/mcp/agents",
+            headers=request_headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": method,
+                "params": params or {},
+            },
+        )
         assert response.status_code == 200, response.text
         return response.json()
 
     assert all(tool["name"] != tool_name for tool in rpc("tools/list")["result"]["tools"])
     enabled = client.put(
-        f"/api/v1/agents/{agent['id']}/mcp", json={"enabled": True}, headers=headers,
+        f"/api/v1/agents/{agent['id']}/mcp",
+        json={"enabled": True},
+        headers=headers,
     )
     assert enabled.status_code == 200
     assert any(tool["name"] == tool_name for tool in rpc("tools/list")["result"]["tools"])

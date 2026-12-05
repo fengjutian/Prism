@@ -32,7 +32,9 @@ def evaluate(cases: list[Case], threshold: float = MEMORY_REVIEW_THRESHOLD) -> d
     fn = counts["false_negative"]
     tn = counts["true_negative"]
     return {
-        "threshold": threshold, "samples": len(cases), **counts,
+        "threshold": threshold,
+        "samples": len(cases),
+        **counts,
         "precision": tp / (tp + fp) if tp + fp else None,
         "recall": tp / (tp + fn) if tp + fn else None,
         "false_positive_rate": fp / (fp + tn) if fp + tn else None,

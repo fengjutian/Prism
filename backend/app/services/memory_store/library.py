@@ -140,9 +140,7 @@ def capture_turn(
         return False
     try:
         with open_memory(tenant_id, agent_id) as memory:
-            MemoryService(memory).capture_turn(
-                user=user, assistant=assistant, session_id=session_id
-            )
+            MemoryService(memory).capture_turn(user=user, assistant=assistant, session_id=session_id)
     except Exception:
         logger.warning("memory capture failed", exc_info=True)
         return False
@@ -364,9 +362,7 @@ class LibraryStore:
     # 提炼候选（L1）
     # ------------------------------------------------------------------
 
-    def candidates(
-        self, *, agent_id: str, status: str = "pending", limit: int = 50
-    ) -> list[CandidateItem]:
+    def candidates(self, *, agent_id: str, status: str = "pending", limit: int = 50) -> list[CandidateItem]:
         with open_memory(self.tenant_id, agent_id) as memory:
             rows = memory.list_candidates(status=status, limit=limit)  # type: ignore[arg-type]
         return [
@@ -397,9 +393,7 @@ class LibraryStore:
         with open_memory(self.tenant_id, agent_id) as memory:
             if memory.get_candidate(candidate_id) is None:
                 return False
-            return memory.update_candidate_status(
-                candidate_id, status="rejected", decided_by="user"
-            )
+            return memory.update_candidate_status(candidate_id, status="rejected", decided_by="user")
 
     def review_queue(self, agent_id: str, policy: dict[str, Any]) -> list[dict[str, Any]]:
         """统一的待审队列：事实候选 + 召回冲突，各带自己的动作。
@@ -471,15 +465,11 @@ class LibraryStore:
             service = MemoryService(memory)
             return service._runtime.manual_document_review_status({"documents": documents})
 
-    def reconcile(
-        self, *, agent_id: str, documents: dict[str, str], model: str
-    ) -> dict[str, Any]:
+    def reconcile(self, *, agent_id: str, documents: dict[str, str], model: str) -> dict[str, Any]:
         """语义对账：冲突的旧原子软失效并生成替换候选；不确定就不动。"""
         from app.services.memory_store.llm import GatewayLLMClient
 
-        client = GatewayLLMClient(
-            self.db, tenant_id=self.tenant_id, agent_id=agent_id, model=model
-        )
+        client = GatewayLLMClient(self.db, tenant_id=self.tenant_id, agent_id=agent_id, model=model)
         with open_memory(self.tenant_id, agent_id) as memory:
             service = MemoryService(memory, llm=client)
             return service.reconcile_manual_documents(documents)
@@ -569,9 +559,7 @@ class LibraryStore:
             pack(source, out=out)
             return out.read_bytes()
 
-    def adopt_package(
-        self, agent_id: str, data: bytes, *, on_conflict: str = "skip"
-    ) -> dict[str, Any]:
+    def adopt_package(self, agent_id: str, data: bytes, *, on_conflict: str = "skip") -> dict[str, Any]:
         """把 .hmpkg 导入到目标 Agent 的命名空间；冲突条目默认跳过。"""
         from tempfile import TemporaryDirectory
 

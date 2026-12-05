@@ -62,7 +62,11 @@ def plugin_dir(tmp_path, monkeypatch):
 
 
 def _write_hook(
-    root: Path, name: str, source: str, *, hooks: list[str] | None = None,
+    root: Path,
+    name: str,
+    source: str,
+    *,
+    hooks: list[str] | None = None,
 ) -> Path:
     directory = root / name
     directory.mkdir(parents=True)
@@ -70,9 +74,7 @@ def _write_hook(
     manifest = {"id": name, "kind": "hook", "entry": "hook.py", "version": "1.0.0"}
     if hooks is not None:
         manifest["hooks"] = hooks
-    (directory / "plugin.json").write_text(
-        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
-    )
+    (directory / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     return directory
 
 
@@ -82,18 +84,12 @@ def _bind(db, name: str, events: list[str] | None = None):
 
 def _run_before(db, arguments: dict):
     return asyncio.run(
-        plugin_hooks.apply_before_tool(
-            db, agent_id="agent-1", tool_name="echo", arguments=arguments
-        )
+        plugin_hooks.apply_before_tool(db, agent_id="agent-1", tool_name="echo", arguments=arguments)
     )
 
 
 def _run_after(db, result: dict):
-    return asyncio.run(
-        plugin_hooks.apply_after_tool(
-            db, agent_id="agent-1", tool_name="echo", result=result
-        )
-    )
+    return asyncio.run(plugin_hooks.apply_after_tool(db, agent_id="agent-1", tool_name="echo", result=result))
 
 
 # ---------------------------------------------------------------------------
@@ -133,9 +129,7 @@ def test_bind_rejects_tool_plugin(plugin_dir):
     directory.mkdir()
     (directory / "main.py").write_text("print('{}')\n", encoding="utf-8")
     (directory / "plugin.json").write_text(
-        json.dumps(
-            {"id": "plain", "input_schema": {"type": "object"}, "command": ["python", "main.py"]}
-        ),
+        json.dumps({"id": "plain", "input_schema": {"type": "object"}, "command": ["python", "main.py"]}),
         encoding="utf-8",
     )
     assert plugins.find_plugin("plain") is not None

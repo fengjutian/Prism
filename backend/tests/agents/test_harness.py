@@ -361,7 +361,6 @@ def test_package_does_not_import_app():
     offenders = [
         path.name
         for path in root.glob("*.py")
-        if "from app." in path.read_text(encoding="utf-8")
-        or "import app." in path.read_text(encoding="utf-8")
+        if "from app." in path.read_text(encoding="utf-8") or "import app." in path.read_text(encoding="utf-8")
     ]
     assert offenders == []

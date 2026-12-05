@@ -180,10 +180,7 @@ def publish(
 
 def list_packages(db: Session) -> list[dict[str, Any]]:
     packages = list(db.scalars(select(ExpertPackage).order_by(ExpertPackage.name)).all())
-    installs = {
-        row.package_id: row
-        for row in db.scalars(select(ExpertInstallation)).all()
-    }
+    installs = {row.package_id: row for row in db.scalars(select(ExpertInstallation)).all()}
     result = []
     for package in packages:
         latest = db.scalar(
@@ -222,12 +219,8 @@ def get_package(db: Session, name: str) -> tuple[ExpertPackage, list[ExpertPacka
     return package, versions
 
 
-def _pick_version(
-    db: Session, package_id: str, version: str | None
-) -> ExpertPackageVersion:
-    statement = select(ExpertPackageVersion).where(
-        ExpertPackageVersion.package_id == package_id
-    )
+def _pick_version(db: Session, package_id: str, version: str | None) -> ExpertPackageVersion:
+    statement = select(ExpertPackageVersion).where(ExpertPackageVersion.package_id == package_id)
     if version:
         statement = statement.where(ExpertPackageVersion.version == version)
     else:
@@ -247,9 +240,7 @@ def install(
 ) -> dict[str, Any]:
     package, _versions = get_package(db, name)
     row = _pick_version(db, package.id, version)
-    existing = db.scalar(
-        select(ExpertInstallation).where(ExpertInstallation.package_id == package.id)
-    )
+    existing = db.scalar(select(ExpertInstallation).where(ExpertInstallation.package_id == package.id))
     if existing is not None:
         raise AppError(
             ErrorCode.CONFLICT,
@@ -275,9 +266,7 @@ def install(
         )
         db.add(skill)
         db.flush()
-        created_skills.append(
-            {"id": skill.id, "name": skill.name, "instructions": skill.instructions}
-        )
+        created_skills.append({"id": skill.id, "name": skill.name, "instructions": skill.instructions})
 
     created_agents: list[dict[str, Any]] = []
     for item in manifest.get("agents") or []:
@@ -320,9 +309,7 @@ def install(
 
 def uninstall(db: Session, name: str) -> dict[str, Any]:
     package, _versions = get_package(db, name)
-    installation = db.scalar(
-        select(ExpertInstallation).where(ExpertInstallation.package_id == package.id)
-    )
+    installation = db.scalar(select(ExpertInstallation).where(ExpertInstallation.package_id == package.id))
     if installation is None:
         raise AppError(ErrorCode.NOT_FOUND, "该租户没有安装这个专家包", status_code=404)
 

@@ -52,35 +52,25 @@ def test_list_candidates_defaults_to_pending(client, agent):
 
 def test_promote_candidate_creates_atom(client, agent):
     _seed(agent["id"])
-    response = client.post(
-        "/api/v1/memories/candidates/cand-1/promote", params={"agent_id": agent["id"]}
-    )
+    response = client.post("/api/v1/memories/candidates/cand-1/promote", params={"agent_id": agent["id"]})
     assert response.status_code == 200, response.text
     assert response.json()["promoted"] + response.json()["merged"] >= 0
 
     page = client.get("/api/v1/memories").json()
     assert any("深色主题" in item["content"] for item in page["items"])
-    remaining = client.get(
-        "/api/v1/memories/candidates", params={"agent_id": agent["id"]}
-    ).json()
+    remaining = client.get("/api/v1/memories/candidates", params={"agent_id": agent["id"]}).json()
     assert remaining == []
 
 
 def test_reject_candidate(client, agent):
     _seed(agent["id"], "cand-2")
-    response = client.post(
-        "/api/v1/memories/candidates/cand-2/reject", params={"agent_id": agent["id"]}
-    )
+    response = client.post("/api/v1/memories/candidates/cand-2/reject", params={"agent_id": agent["id"]})
     assert response.status_code == 200
-    assert client.get(
-        "/api/v1/memories/candidates", params={"agent_id": agent["id"]}
-    ).json() == []
+    assert client.get("/api/v1/memories/candidates", params={"agent_id": agent["id"]}).json() == []
 
 
 def test_unknown_candidate_is_404(client, agent):
-    response = client.post(
-        "/api/v1/memories/candidates/missing/promote", params={"agent_id": agent["id"]}
-    )
+    response = client.post("/api/v1/memories/candidates/missing/promote", params={"agent_id": agent["id"]})
     assert response.status_code == 404
 
 

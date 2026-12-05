@@ -207,7 +207,7 @@ def test_complex_values_round_trip(client):
         "list": ["中文", "值"],
         "number": 1.5,
         "flag": False,
-        "text": "带 \"引号\" 与 \\ 反斜杠",
+        "text": '带 "引号" 与 \\ 反斜杠',
     }
     response = client.put("/api/v1/preferences", json={"preferences": payload})
     assert response.status_code == 200, response.text

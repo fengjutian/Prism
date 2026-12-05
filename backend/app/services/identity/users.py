@@ -99,9 +99,7 @@ class UserService:
             .execution_options(**{INCLUDE_ALL_TENANTS: True})
         )
 
-    def list_for_tenant(
-        self, tenant_id: str | None = None, *, cross_tenant: bool = False
-    ) -> list[User]:
+    def list_for_tenant(self, tenant_id: str | None = None, *, cross_tenant: bool = False) -> list[User]:
         """列出租户里的人。
 
         `cross_tenant=True` 用于平台超管跨租户读——这是**唯一**绕过租户过滤的
@@ -118,11 +116,7 @@ class UserService:
 
     def api_keys_for(self, user_id: str, *, cross_tenant: bool = False) -> list[ApiKey]:
         """某个人名下的密钥（用于「这把密钥绑到了谁」的可观测性）。"""
-        statement = (
-            select(ApiKey)
-            .where(ApiKey.user_id == user_id)
-            .order_by(ApiKey.created_at, ApiKey.id)
-        )
+        statement = select(ApiKey).where(ApiKey.user_id == user_id).order_by(ApiKey.created_at, ApiKey.id)
         if cross_tenant:
             statement = statement.execution_options(**{INCLUDE_ALL_TENANTS: True})
         return list(self._db.scalars(statement).all())

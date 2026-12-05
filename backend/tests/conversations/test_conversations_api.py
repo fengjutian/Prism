@@ -40,25 +40,16 @@ def test_list_conversations_is_scoped_to_agent(client):
 
 def test_conversation_list_order_follows_latest_activity(client, agent):
     """回归：发消息曾不推进 updated_at，导致活跃会话不会排到最前。"""
-    older = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={"title": "older"}
-    ).json()
+    older = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": "older"}).json()
     time.sleep(_STEP)
-    newer = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={"title": "newer"}
-    ).json()
+    newer = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": "newer"}).json()
 
     ids = [c["id"] for c in client.get(f"/api/v1/agents/{agent['id']}/conversations").json()["items"]]
     assert ids == [newer["id"], older["id"]]
 
     # 给旧会话发一条消息，它应该回到列表最前
     time.sleep(_STEP)
-    assert (
-        client.post(
-            f"/api/v1/conversations/{older['id']}/messages", json={"content": "hi"}
-        ).status_code
-        == 200
-    )
+    assert client.post(f"/api/v1/conversations/{older['id']}/messages", json={"content": "hi"}).status_code == 200
 
     ids = [c["id"] for c in client.get(f"/api/v1/agents/{agent['id']}/conversations").json()["items"]]
     assert ids == [older["id"], newer["id"]]
@@ -91,9 +82,10 @@ def test_get_conversation_for_missing_id_returns_404(client):
 
 
 def test_delete_conversation_removes_it(client, conversation):
-    assert client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}
-    ).status_code == 200
+    assert (
+        client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hi"}).status_code
+        == 200
+    )
     response = client.delete(f"/api/v1/conversations/{conversation['id']}")
     assert response.status_code == 204
     assert client.get(f"/api/v1/conversations/{conversation['id']}").status_code == 404
@@ -117,9 +109,7 @@ def test_get_conversation_is_tenant_isolated(client, conversation, tenant_key):
 
 
 def test_update_conversation_model_override(client, conversation):
-    response = client.patch(
-        f"/api/v1/conversations/{conversation['id']}", json={"model": "mock-override"}
-    )
+    response = client.patch(f"/api/v1/conversations/{conversation['id']}", json={"model": "mock-override"})
     assert response.status_code == 200
     assert response.json()["model"] == "mock-override"
 
@@ -132,9 +122,7 @@ def test_conversation_model_override_drives_the_run(client, conversation):
     """切模型要真的切到那一轮调用上，而不只是存了一个字段。"""
     client.patch(f"/api/v1/conversations/{conversation['id']}", json={"model": "mock-override"})
 
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "你好"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "你好"})
     assert response.status_code == 200, response.text
     # MockProvider 会把收到的模型名写进回复，用它验证网关拿到的确实是覆盖值
     assert "mock-override" in response.json()["assistant_message"]["content"]
@@ -228,9 +216,7 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
     assert response.status_code == 200, response.text
     defaults = response.json()["default_knowledge_base_ids"]
     assert defaults == [explicit, default, blocked]
-    invalid = client.patch(
-        f"/api/v1/agents/{agent['id']}", json={"default_knowledge_base_ids": ["missing"]}
-    )
+    invalid = client.patch(f"/api/v1/agents/{agent['id']}", json={"default_knowledge_base_ids": ["missing"]})
     assert invalid.status_code == 422
 
     monkeypatch.setattr(settings, "knowledge_rerank_enabled", True)
@@ -246,20 +232,29 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
         sent.append(body["documents"])
         if fail:
             return httpx.Response(503)
-        return httpx.Response(200, json={"results": [
-            {"index": index, "relevance_score": 1.0 if text == "Budget Delta" else 0.0}
-            for index, text in enumerate(body["documents"])
-        ]})
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"index": index, "relevance_score": 1.0 if text == "Budget Delta" else 0.0}
+                    for index, text in enumerate(body["documents"])
+                ]
+            },
+        )
 
     client_class = httpx.Client
     monkeypatch.setattr(
-        rerank.httpx, "Client",
+        rerank.httpx,
+        "Client",
         lambda **kwargs: client_class(transport=httpx.MockTransport(respond), **kwargs),
     )
     with SessionLocal() as db:
         block = build_knowledge_block(
-            db, knowledge_base_ids=[explicit], default_knowledge_base_ids=defaults,
-            agent_id=agent["id"], query="Budget",
+            db,
+            knowledge_base_ids=[explicit],
+            default_knowledge_base_ids=defaults,
+            agent_id=agent["id"],
+            query="Budget",
         )
     assert len(sent) == 1
     assert sorted(sent[0]) == ["Budget Alpha", "Budget Beta", "Budget Delta", "Budget Gamma", "Budget Shared"]
@@ -290,8 +285,11 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
     # 聊天路径也要能看见「重排降级」：注入照常，但块上带标记、运行事件里有记录
     with SessionLocal() as db:
         degraded = build_knowledge_block(
-            db, knowledge_base_ids=[explicit], default_knowledge_base_ids=defaults,
-            agent_id=agent["id"], query="Budget",
+            db,
+            knowledge_base_ids=[explicit],
+            default_knowledge_base_ids=defaults,
+            agent_id=agent["id"],
+            query="Budget",
         )
     assert degraded.rerank_fallback is True
 
@@ -308,16 +306,23 @@ def test_bound_knowledge_citation_survives_reload_and_opens_original_chunk(clien
     _use(monkeypatch, CapturingProvider([ModelReply(text="北极项目冻结支出 [K1]。")]))
     base = client.post("/api/v1/knowledge-bases", json={"name": "会议纪要"}).json()
     path = f"/api/v1/knowledge-bases/{base['id']}"
-    document = client.post(path + "/documents", json={
-        "name": "会议", "content": "北极项目决定冻结非必要支出。",
-    }).json()
-    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={
-        "knowledge_base_ids": [base["id"]],
-    }).json()
+    document = client.post(
+        path + "/documents",
+        json={
+            "name": "会议",
+            "content": "北极项目决定冻结非必要支出。",
+        },
+    ).json()
+    conversation = client.post(
+        f"/api/v1/agents/{agent['id']}/conversations",
+        json={
+            "knowledge_base_ids": [base["id"]],
+        },
+    ).json()
     messages = f"/api/v1/conversations/{conversation['id']}/messages"
     response = client.post(messages, json={"content": "北极项目冻结什么？"})
     assert response.status_code == 200, response.text
-    citation, = response.json()["assistant_message"]["citations"]
+    (citation,) = response.json()["assistant_message"]["citations"]
     assert citation["label"] == "K1"
     assert citation["document_id"] == document["id"]
     persisted = client.get(messages).json()["items"][-1]["citations"]

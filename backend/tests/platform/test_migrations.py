@@ -106,12 +106,8 @@ def test_tenant_migration_backfills_existing_rows(tmp_path):
     assert result.returncode == 0, result.stderr[-2000:]
 
     with sqlite3.connect(db_path) as connection:
-        agent_tenant = connection.execute(
-            "SELECT tenant_id FROM agents WHERE id = 'a1'"
-        ).fetchone()
-        tool_tenant = connection.execute(
-            "SELECT tenant_id FROM tool_definitions WHERE id = 't1'"
-        ).fetchone()
+        agent_tenant = connection.execute("SELECT tenant_id FROM agents WHERE id = 'a1'").fetchone()
+        tool_tenant = connection.execute("SELECT tenant_id FROM tool_definitions WHERE id = 't1'").fetchone()
 
     assert agent_tenant == ("default",)
     assert tool_tenant == ("default",)
@@ -150,12 +146,9 @@ def test_sqlite_upgrade_preserves_existing_knowledge_index(tmp_path):
             "FROM knowledge_documents WHERE id = 'doc1'"
         ).fetchone()
         chunk = connection.execute(
-            "SELECT document_id, text, embedding, tenant_id "
-            "FROM knowledge_chunks WHERE id = 'chunk1'"
+            "SELECT document_id, text, embedding, tenant_id FROM knowledge_chunks WHERE id = 'chunk1'"
         ).fetchone()
-        jobs = connection.execute(
-            "SELECT id FROM index_jobs WHERE document_id = 'doc1'"
-        ).fetchall()
+        jobs = connection.execute("SELECT id FROM index_jobs WHERE document_id = 'doc1'").fetchall()
         postings = connection.execute(
             "SELECT term, knowledge_base_id, tenant_id FROM knowledge_chunk_terms "
             "WHERE chunk_id = 'chunk1' ORDER BY term"

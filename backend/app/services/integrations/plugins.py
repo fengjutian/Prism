@@ -190,11 +190,7 @@ class PluginSpec:
 
     def default_config(self) -> dict[str, Any]:
         """按字段默认值拼一份初始配置。没有默认值的字段不出现。"""
-        return {
-            item.name: item.default
-            for item in self.config_fields
-            if item.default is not None
-        }
+        return {item.name: item.default for item in self.config_fields if item.default is not None}
 
 
 def plugin_root() -> Path:
@@ -260,9 +256,7 @@ def _read_config_fields(raw: Any) -> tuple[ConfigField, ...]:
         if kind == "select":
             raw_options = item.get("options")
             if not isinstance(raw_options, list) or not raw_options:
-                raise AppError(
-                    ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 是单选但没有 options"
-                )
+                raise AppError(ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 是单选但没有 options")
             options = tuple(str(option).strip() for option in raw_options)
             if any(not option for option in options) or len(options) > MAX_SELECT_OPTIONS:
                 raise AppError(
@@ -276,9 +270,7 @@ def _read_config_fields(raw: Any) -> tuple[ConfigField, ...]:
             # 于是 max_length=0 这种明显写错的清单反而能装进来。
             max_length = MAX_CONFIG_TEXT if raw_max is None else int(raw_max)
         except (TypeError, ValueError) as exc:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的 max_length 不是整数"
-            ) from exc
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的 max_length 不是整数") from exc
         if not 0 < max_length <= MAX_CONFIG_TEXT:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
@@ -292,13 +284,9 @@ def _read_config_fields(raw: Any) -> tuple[ConfigField, ...]:
                 f"config_fields.{name} 的默认值不在 options 里",
             )
         if kind == "number" and default is not None and not isinstance(default, int | float):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是数字"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是数字")
         if kind == "boolean" and default is not None and not isinstance(default, bool):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是布尔"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"config_fields.{name} 的默认值必须是布尔")
 
         fields.append(
             ConfigField(
@@ -440,9 +428,7 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
             or not command
             or not all(isinstance(part, str) and part.strip() for part in command)
         ):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "插件清单的 command 必须是非空字符串数组"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 command 必须是非空字符串数组")
         command = [part.strip() for part in command]
     else:
         # 技能/钩子插件不执行 command。写了也忽略，而不是报错——
@@ -455,14 +441,10 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
         if safe_entry is None:
             raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 entry 不是合法的相对路径")
         if not (directory / safe_entry).is_file():
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"插件清单的 entry 指向的文件不存在：{safe_entry}"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"插件清单的 entry 指向的文件不存在：{safe_entry}")
         entry = safe_entry
     elif kind == "hook":
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "kind=hook 的插件必须在清单里用 entry 指定入口文件"
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "kind=hook 的插件必须在清单里用 entry 指定入口文件")
 
     ui_entry, renderer = _read_ui(data.get("ui"), directory, kind)
 
@@ -471,9 +453,7 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
     icon = str(data.get("icon") or "").strip()[:MAX_ICON_CHARS]
     group = str(data.get("group") or "").strip().lower().replace("_", "-")
     if group and not GROUP_PATTERN.match(group):
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"插件清单的 group 不合法（{GROUP_PATTERN.pattern}）"
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"插件清单的 group 不合法（{GROUP_PATTERN.pattern}）")
     if kind == "tool" and ui_entry:
         # 自带前端的工具插件，返回值的 renderer 由前端包注册，后端不再白名单校验。
         renderer = ""
@@ -523,17 +503,11 @@ def _read_ui(ui: Any, directory: Path, kind: str) -> tuple[str, str]:
         # 静态资源只从插件目录的 `ui/` 子树出（见 api/v1/tools/plugin_ui.py）。
         # 允许清单指向别处等于让「有界面」变成「整个插件目录可下载」。
         if not safe_entry.startswith("ui/"):
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "插件清单的 ui.entry 必须放在 ui/ 目录下"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 ui.entry 必须放在 ui/ 目录下")
         if not (directory / safe_entry).is_file():
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"插件清单的 ui.entry 指向的文件不存在：{safe_entry}"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"插件清单的 ui.entry 指向的文件不存在：{safe_entry}")
         if kind != "tool":
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "只有 kind=tool 的插件可以自带前端界面"
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "只有 kind=tool 的插件可以自带前端界面")
         ui_entry = safe_entry
 
     renderer = str(ui.get("renderer") or "").strip()

@@ -42,9 +42,8 @@ class TenantScoped(Base):
 
     __abstract__ = True
 
-    tenant_id: Mapped[str] = mapped_column(
-        String(36), default=current_tenant, nullable=False, index=True
-    )
+    tenant_id: Mapped[str] = mapped_column(String(36), default=current_tenant, nullable=False, index=True)
+
 
 class Agent(TenantScoped):
     __tablename__ = "agents"
@@ -95,17 +94,13 @@ class Agent(TenantScoped):
     # 数据分级上限（V0.5）：该 Agent 允许处理的最严级别，超过即拒绝本次运行。
     # 默认 L4（不限制）——分级是叠加维度，不配置就不改变现有行为。
     # 见 services/governance/sensitivity.py 与 docs/features/governance/information-confidentiality.md。
-    sensitivity_cap: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L4", server_default="L4"
-    )
+    sensitivity_cap: Mapped[str] = mapped_column(String(2), nullable=False, default="L4", server_default="L4")
     # 自定义头像：文件在 StorageBackend 里，库里只存 key 与内容指纹。
     # 没有头像时前端回退到按 agent.id 生成的 DiceBear 图。
     avatar_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     avatar_content_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
     avatar_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    avatar_updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # MBTI 人设代码（V1.2 补齐）：创建 Agent 时人设被**烘进 system_prompt**，
     # 运行中就改不了了。这里存「当前人设代码」，运行时按它叠加渲染——
     # **不改写 system_prompt 本身**（那是用户手写的提示词，人设是叠加层）。
@@ -120,9 +115,7 @@ class Agent(TenantScoped):
     conversations: Mapped[list["Conversation"]] = relationship(
         back_populates="agent", cascade="all, delete-orphan"
     )
-    versions: Mapped[list["AgentVersion"]] = relationship(
-        back_populates="agent", cascade="all, delete-orphan"
-    )
+    versions: Mapped[list["AgentVersion"]] = relationship(back_populates="agent", cascade="all, delete-orphan")
 
 
 class AgentVersion(TenantScoped):
@@ -138,14 +131,10 @@ class AgentVersion(TenantScoped):
     """
 
     __tablename__ = "agent_versions"
-    __table_args__ = (
-        UniqueConstraint("agent_id", "version", name="uq_agent_versions_agent_version"),
-    )
+    __table_args__ = (UniqueConstraint("agent_id", "version", name="uq_agent_versions_agent_version"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    agent_id: Mapped[str] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), index=True
-    )
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     label: Mapped[str | None] = mapped_column(String(120), nullable=True)
     source: Mapped[str] = mapped_column(String(16), default="auto", server_default="auto")
@@ -154,6 +143,7 @@ class AgentVersion(TenantScoped):
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     agent: Mapped["Agent"] = relationship(back_populates="versions")
+
 
 class AgentRelease(TenantScoped):
     """Agent 的一次发布（V0.4）。
@@ -186,9 +176,7 @@ class AgentRelease(TenantScoped):
     snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
     published_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class Secret(TenantScoped):
@@ -211,9 +199,7 @@ class Secret(TenantScoped):
     key_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class Conversation(TenantScoped):
@@ -235,9 +221,7 @@ class Conversation(TenantScoped):
     # 会话级待办清单（V0.6）：`write_todos` 写入，每轮注入 system prompt。
     # 放在会话而不是 Run 上：长任务常常跨多次运行（审批续跑、用户追问），
     # 挂在单次运行上会在续跑时丢掉计划。
-    todos: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default=text("('[]')")
-    )
+    todos: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary_message_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -246,15 +230,14 @@ class Conversation(TenantScoped):
     team_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     # 会话的数据级别（V0.5）：取历史消息附件与本轮检索片段的最严者，**只升不降**。
     # 它决定这次运行的外发上限：会话一旦碰过 L3，后续请求就不能再发给只允许 L2 的供应商。
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     agent: Mapped[Agent] = relationship(back_populates="conversations")
     messages: Mapped[list["Message"]] = relationship(
         back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
     )
+
 
 class Workflow(TenantScoped):
     """工作流定义（V1.0）：一份可校验、可版本化的节点图。
@@ -275,9 +258,7 @@ class Workflow(TenantScoped):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class WorkflowExecution(TenantScoped):
@@ -340,9 +321,7 @@ class Team(TenantScoped):
     supervisor_agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class TeamMember(TenantScoped):
@@ -386,9 +365,7 @@ class KnowledgeBase(TenantScoped):
     # 标了 is_system 的库在列表接口里被过滤掉，但检索照常走。
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # 库级默认级别（V0.5）：其下未显式打标的文档继承它（见 services/governance/sensitivity.py）。
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -430,9 +407,7 @@ class KnowledgeDocument(TenantScoped):
     # 文档级数据级别（V0.5）。source 记录它是怎么来的：
     # manual（人工标注）/ inherited（继承知识库）/ policy（按租户默认）。
     # 检索与注入按 max(文档级别, 知识库级别) 判定，避免「库里先标 L3、文档后标 L1」漏判。
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     sensitivity_source: Mapped[str] = mapped_column(
         String(12), nullable=False, default="inherited", server_default="inherited"
     )
@@ -453,9 +428,7 @@ class IndexJob(TenantScoped):
     knowledge_base_id: Mapped[str] = mapped_column(
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
-    document_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
-    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
     filename: Mapped[str] = mapped_column(String(200), nullable=False)
     # pending / running / succeeded / failed
     status: Mapped[str] = mapped_column(
@@ -482,9 +455,7 @@ class KnowledgeChunk(TenantScoped):
     knowledge_base_id: Mapped[str] = mapped_column(
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
-    document_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
-    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
     seq: Mapped[int] = mapped_column(Integer, nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list] = mapped_column(JSON, default=list)
@@ -494,13 +465,9 @@ class KnowledgeChunk(TenantScoped):
 
 class KnowledgeChunkTerm(TenantScoped):
     __tablename__ = "knowledge_chunk_terms"
-    __table_args__ = (
-        Index("ix_knowledge_chunk_terms_lookup", "tenant_id", "knowledge_base_id", "term"),
-    )
+    __table_args__ = (Index("ix_knowledge_chunk_terms_lookup", "tenant_id", "knowledge_base_id", "term"),)
 
-    chunk_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True
-    )
+    chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True)
     term: Mapped[str] = mapped_column(String(64), primary_key=True)
     knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
 
@@ -511,9 +478,7 @@ class KnowledgeChunkVectorBucket(TenantScoped):
         Index("ix_knowledge_chunk_vector_buckets_lookup", "tenant_id", "knowledge_base_id", "bucket"),
     )
 
-    chunk_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True
-    )
+    chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True)
     bucket: Mapped[int] = mapped_column(Integer, primary_key=True)
     knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
 
@@ -536,16 +501,12 @@ class ChannelLink(TenantScoped):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    agent_id: Mapped[str] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
     channel: Mapped[str] = mapped_column(String(40), nullable=False, default="webhook")
     external_user_id: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class Channel(TenantScoped):
@@ -560,25 +521,17 @@ class Channel(TenantScoped):
     """
 
     __tablename__ = "channels"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "agent_id", "name", name="uq_channels_agent_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "agent_id", "name", name="uq_channels_agent_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    agent_id: Mapped[str] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
     # dingtalk / wecom / wechat
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     config_json: Mapped[str] = mapped_column(Text, default="{}", server_default=text("('{}')"))
-    enabled: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default="1", nullable=False
-    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ChannelEvent(TenantScoped):
@@ -593,9 +546,7 @@ class ChannelEvent(TenantScoped):
     """
 
     __tablename__ = "channel_events"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "channel_id", "event_id", name="uq_channel_events_event"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "channel_id", "event_id", name="uq_channel_events_event"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     channel_id: Mapped[str] = mapped_column(
@@ -609,9 +560,7 @@ class ChannelEvent(TenantScoped):
     run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class Memory(TenantScoped):
@@ -629,14 +578,10 @@ class Memory(TenantScoped):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     tags: Mapped[list] = mapped_column(JSON, default=list)
     # 记忆级别（V0.5）：从来源会话提炼时继承会话级别，人工新增按默认级别。
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     source_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class MemoryAnnotation(TenantScoped):
@@ -653,13 +598,9 @@ class MemoryAnnotation(TenantScoped):
         ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True
     )
     tags: Mapped[list] = mapped_column(JSON, default=list)
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     source_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, index=True
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
 
 
 class MemoryToken(TenantScoped):
@@ -695,15 +636,11 @@ class ConnectorInstance(TenantScoped):
     """
 
     __tablename__ = "connector_instances"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_connector_instances_tenant_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_connector_instances_tenant_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     # personal / tenant
-    scope: Mapped[str] = mapped_column(
-        String(16), nullable=False, default="personal", server_default="personal"
-    )
+    scope: Mapped[str] = mapped_column(String(16), nullable=False, default="personal", server_default="personal")
     # scope=personal 时必填：凭证归属人
     owner_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     # 谁建的（tenant 共享实例里等于「谁授权了公司账号」）
@@ -723,9 +660,7 @@ class ConnectorInstance(TenantScoped):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class CronJob(TenantScoped):
@@ -753,9 +688,7 @@ class CronJob(TenantScoped):
     last_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ApprovalFlow(TenantScoped):
@@ -767,18 +700,14 @@ class ApprovalFlow(TenantScoped):
     """
 
     __tablename__ = "approval_flows"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_approval_flows_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_approval_flows_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ApprovalFlowStep(TenantScoped):
@@ -789,9 +718,7 @@ class ApprovalFlowStep(TenantScoped):
     """
 
     __tablename__ = "approval_flow_steps"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "flow_id", "seq", name="uq_approval_flow_steps_seq"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "flow_id", "seq", name="uq_approval_flow_steps_seq"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     flow_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
@@ -837,9 +764,7 @@ class ToolApproval(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 超时时间；为空表示永不超时（APPROVAL_TTL_SECONDS=0）
-    expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, index=True
-    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
 
     @property
     def total_steps(self) -> int:
@@ -862,9 +787,7 @@ class ToolApprovalDecision(TenantScoped):
 
     __tablename__ = "tool_approval_decisions"
     __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "approval_id", "step", name="uq_tool_approval_decisions_step"
-        ),
+        UniqueConstraint("tenant_id", "approval_id", "step", name="uq_tool_approval_decisions_step"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -901,9 +824,7 @@ class MessageAttachment(TenantScoped):
     __tablename__ = "message_attachments"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    conversation_id: Mapped[str] = mapped_column(
-        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
-    )
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     message_id: Mapped[str | None] = mapped_column(
         ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -1036,9 +957,7 @@ class Membership(TenantScoped):
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="viewer")
     # 成员可读的数据级别上限（V0.5）。默认 L4（不限制）；
     # 下调到 L2 表示"这个人看不到 L3/L4 的数据"，即使他有所在资源的 ABAC 权限。
-    max_sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L4", server_default="L4"
-    )
+    max_sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L4", server_default="L4")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -1083,9 +1002,7 @@ class User(TenantScoped):
     avatar_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     avatar_content_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
     avatar_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    avatar_updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -1163,9 +1080,7 @@ class Preference(TenantScoped):
     key: Mapped[str] = mapped_column(String(120), primary_key=True)
     # 值的 JSON 文本。"null" 表示这个偏好被显式删除。
     value_json: Mapped[str] = mapped_column(Text, nullable=False, default="null")
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class RunCost(TenantScoped):
@@ -1202,9 +1117,7 @@ class RunCost(TenantScoped):
     # False 表示价格表里没有这个模型：金额算不出来，不是 0 元
     priced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ToolDefinition(TenantScoped):
@@ -1215,9 +1128,7 @@ class ToolDefinition(TenantScoped):
 
     __tablename__ = "tool_definitions"
     # 名称在租户内唯一
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_tool_definitions_tenant_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_tool_definitions_tenant_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
@@ -1257,22 +1168,14 @@ class AgentToolConfig(TenantScoped):
     """
 
     __tablename__ = "agent_tool_configs"
-    __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "agent_id", "tool_name", name="uq_agent_tool_configs_scope"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "agent_id", "tool_name", name="uq_agent_tool_configs_scope"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    agent_id: Mapped[str] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
     tool_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     config: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class PluginHookBinding(TenantScoped):
@@ -1286,20 +1189,14 @@ class PluginHookBinding(TenantScoped):
     """
 
     __tablename__ = "plugin_hook_bindings"
-    __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "plugin_name", name="uq_plugin_hook_bindings_scope"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "plugin_name", name="uq_plugin_hook_bindings_scope"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     plugin_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     events: Mapped[list] = mapped_column(JSON, default=list)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class PolicyRule(TenantScoped):
@@ -1363,9 +1260,7 @@ class ToolArtifact(TenantScoped):
 
     __tablename__ = "tool_artifacts"
     __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "invocation_id", "path", name="uq_tool_artifacts_invocation_path"
-        ),
+        UniqueConstraint("tenant_id", "invocation_id", "path", name="uq_tool_artifacts_invocation_path"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -1377,9 +1272,7 @@ class ToolArtifact(TenantScoped):
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     # 产物级别（V0.5）：取「输入挂载产物级别」与「工具声明的 max_sensitivity」的较严者。
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -1446,9 +1339,7 @@ class QuotaLimit(TenantScoped):
     # 运行次数上限；None = 不限
     limit_runs: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class QuotaLedger(TenantScoped):
@@ -1480,9 +1371,7 @@ class QuotaLedger(TenantScoped):
     consumed_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     reserved_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     consumed_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class QuotaReservation(TenantScoped):
@@ -1526,9 +1415,7 @@ class AbacRule(TenantScoped):
     """
 
     __tablename__ = "abac_rules"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_abac_rules_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_abac_rules_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -1550,9 +1437,7 @@ class AbacRule(TenantScoped):
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 # ----------------------------------------------------------------------
@@ -1589,9 +1474,7 @@ class ToolQuotaLimit(TenantScoped):
     limit_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ToolQuotaUsage(TenantScoped):
@@ -1617,9 +1500,7 @@ class ToolQuotaUsage(TenantScoped):
     window_kind: Mapped[str] = mapped_column(String(10), nullable=False)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ToolQuotaCharge(TenantScoped):
@@ -1664,11 +1545,7 @@ class AuditAnchor(TenantScoped):
     """
 
     __tablename__ = "audit_anchors"
-    __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "seq", "entry_hash", name="uq_audit_anchors_head"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "seq", "entry_hash", name="uq_audit_anchors_head"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     # 被锚定的审计记录：链上第 seq 条，其 entry_hash 就是当时的链头
@@ -1686,6 +1563,7 @@ class AuditAnchor(TenantScoped):
     actor: Mapped[str] = mapped_column(String(80), nullable=False, default="system")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
 
 # ----------------------------------------------------------------------
 # 语义缓存（V1.2）
@@ -1723,9 +1601,7 @@ class SemanticCacheEntry(TenantScoped):
     hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     last_hit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, index=True
-    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 
 
 # ----------------------------------------------------------------------
@@ -1741,9 +1617,7 @@ class GuardrailPolicy(TenantScoped):
     """
 
     __tablename__ = "guardrail_policies"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_guardrail_policy_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_guardrail_policy_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -1752,9 +1626,7 @@ class GuardrailPolicy(TenantScoped):
     rules: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class GuardrailEvent(TenantScoped):
@@ -1800,15 +1672,11 @@ class ConversationVersion(TenantScoped):
 
     __tablename__ = "conversation_versions"
     __table_args__ = (
-        UniqueConstraint(
-            "conversation_id", "version", name="uq_conversation_versions_conversation_version"
-        ),
+        UniqueConstraint("conversation_id", "version", name="uq_conversation_versions_conversation_version"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    conversation_id: Mapped[str] = mapped_column(
-        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
-    )
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     # 快照：[{"role": str, "content": str, "created_at": str}]，按 (created_at, id) 排序。
     snapshot: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
@@ -1836,9 +1704,7 @@ class MembershipInvitation(TenantScoped):
     """
 
     __tablename__ = "membership_invitations"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "token_hash", name="uq_membership_invitations_tenant_token"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "token_hash", name="uq_membership_invitations_tenant_token"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -1870,9 +1736,7 @@ class UserIdentity(TenantScoped):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     # oidc / ldap
     provider: Mapped[str] = mapped_column(String(20), nullable=False)
     # IdP 侧的用户标识（OIDC 的 sub / LDAP 的 DN）
@@ -1943,9 +1807,7 @@ class RuntimeSetting(TenantScoped):
     """
 
     __tablename__ = "runtime_settings"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "key", name="uq_runtime_settings_tenant_key"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "key", name="uq_runtime_settings_tenant_key"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     key: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
@@ -1955,9 +1817,7 @@ class RuntimeSetting(TenantScoped):
     value_type: Mapped[str] = mapped_column(String(16), nullable=False, default="str", server_default="str")
     updated_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ToolCatalog(TenantScoped):
@@ -1975,23 +1835,17 @@ class ToolCatalog(TenantScoped):
     # 内置出厂目录随代码发布（agent_templates 的做法）；自定义目录由租户建。
     is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ToolCatalogItem(TenantScoped):
     """目录里的一项：一个工具名 + 顺序。"""
 
     __tablename__ = "tool_catalog_items"
-    __table_args__ = (
-        UniqueConstraint("catalog_id", "tool_name", name="uq_tool_catalog_items_catalog_tool"),
-    )
+    __table_args__ = (UniqueConstraint("catalog_id", "tool_name", name="uq_tool_catalog_items_catalog_tool"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    catalog_id: Mapped[str] = mapped_column(
-        ForeignKey("tool_catalogs.id", ondelete="CASCADE"), index=True
-    )
+    catalog_id: Mapped[str] = mapped_column(ForeignKey("tool_catalogs.id", ondelete="CASCADE"), index=True)
     tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
@@ -2039,9 +1893,7 @@ class ImpersonationGrant(TenantScoped):
     target_user: Mapped[str | None] = mapped_column(String(200), nullable=True)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     # read_only / read_write
-    mode: Mapped[str] = mapped_column(
-        String(16), nullable=False, default="read_only", server_default="read_only"
-    )
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="read_only", server_default="read_only")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
@@ -2051,20 +1903,17 @@ class ImpersonationSession(TenantScoped):
     """一次代操作会话：`imp_` 令牌只存 SHA-256，明文只在创建响应出现一次。"""
 
     __tablename__ = "impersonation_sessions"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "token_hash", name="uq_impersonation_sessions_tenant_token"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "token_hash", name="uq_impersonation_sessions_tenant_token"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    grant_id: Mapped[str] = mapped_column(
-        ForeignKey("impersonation_grants.id", ondelete="CASCADE"), index=True
-    )
+    grant_id: Mapped[str] = mapped_column(ForeignKey("impersonation_grants.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
 
 class ExpertPackage(TenantScoped):
     """专家包（逻辑包）：一组 Agent + Skill 的可发布单元。
@@ -2073,32 +1922,24 @@ class ExpertPackage(TenantScoped):
     """
 
     __tablename__ = "expert_packages"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_expert_packages_tenant_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_expert_packages_tenant_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     author: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class ExpertPackageVersion(TenantScoped):
     """包的一个版本：manifest 原文 + 内容摘要 + 存储位置。"""
 
     __tablename__ = "expert_package_versions"
-    __table_args__ = (
-        UniqueConstraint("package_id", "version", name="uq_expert_package_versions_pkg_version"),
-    )
+    __table_args__ = (UniqueConstraint("package_id", "version", name="uq_expert_package_versions_pkg_version"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    package_id: Mapped[str] = mapped_column(
-        ForeignKey("expert_packages.id", ondelete="CASCADE"), index=True
-    )
+    package_id: Mapped[str] = mapped_column(ForeignKey("expert_packages.id", ondelete="CASCADE"), index=True)
     version: Mapped[str] = mapped_column(String(40), nullable=False)
     manifest: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -2114,20 +1955,17 @@ class ExpertInstallation(TenantScoped):
     """某个租户装了哪个版本，以及它创建了哪些资源（卸载时只删没改过的）。"""
 
     __tablename__ = "expert_installations"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "package_id", name="uq_expert_installations_tenant_package"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "package_id", name="uq_expert_installations_tenant_package"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    package_id: Mapped[str] = mapped_column(
-        ForeignKey("expert_packages.id", ondelete="CASCADE"), index=True
-    )
+    package_id: Mapped[str] = mapped_column(ForeignKey("expert_packages.id", ondelete="CASCADE"), index=True)
     version_id: Mapped[str] = mapped_column(String(36), nullable=False)
     version: Mapped[str] = mapped_column(String(40), nullable=False)
     # {"agents":[{"id","name","system_prompt"}], "skills":[{"id","name","instructions"}]}
     resources: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     installed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
 
 class RetentionPolicy(TenantScoped):
     """按数据类别的留存策略（V0.5 P1）。
@@ -2140,9 +1978,7 @@ class RetentionPolicy(TenantScoped):
     """
 
     __tablename__ = "retention_policies"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "data_class", name="uq_retention_policies_scope"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "data_class", name="uq_retention_policies_scope"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     # conversation / memory / artifact / document
@@ -2151,6 +1987,4 @@ class RetentionPolicy(TenantScoped):
     days: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)

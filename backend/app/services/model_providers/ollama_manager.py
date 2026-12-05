@@ -225,9 +225,7 @@ class OllamaManager:
     async def list_models(self) -> list[InstalledModel]:
         """`GET /api/tags`：已装模型列表。"""
         base_url = self._resolve_base_url()
-        async with httpx.AsyncClient(
-            transport=self._transport, timeout=self._client_timeout()
-        ) as client:
+        async with httpx.AsyncClient(transport=self._transport, timeout=self._client_timeout()) as client:
             try:
                 response = await client.get(f"{base_url}/api/tags")
             except httpx.HTTPError as exc:
@@ -256,9 +254,7 @@ class OllamaManager:
         base_url = self._resolve_base_url()
         name = validate_model_name(model)
 
-        async with httpx.AsyncClient(
-            transport=self._transport, timeout=self._pull_timeout()
-        ) as client:
+        async with httpx.AsyncClient(transport=self._transport, timeout=self._pull_timeout()) as client:
             saw_success = False
             try:
                 async with client.stream(
@@ -324,13 +320,9 @@ class OllamaManager:
         base_url = self._resolve_base_url()
         name = validate_model_name(model)
 
-        async with httpx.AsyncClient(
-            transport=self._transport, timeout=self._client_timeout()
-        ) as client:
+        async with httpx.AsyncClient(transport=self._transport, timeout=self._client_timeout()) as client:
             try:
-                response = await client.request(
-                    "DELETE", f"{base_url}/api/delete", json={"name": name}
-                )
+                response = await client.request("DELETE", f"{base_url}/api/delete", json={"name": name})
             except httpx.HTTPError as exc:
                 raise self._raise_unreachable(base_url, exc) from exc
 

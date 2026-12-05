@@ -241,9 +241,7 @@ def test_streaming_chat_emits_tool_log_events(client, agent, conversation, monke
     assert body.index("tool.log") < body.index("tool.result")
 
 
-def test_streaming_chat_without_logs_has_no_tool_log_events(
-    client, agent, conversation, monkeypatch
-):
+def test_streaming_chat_without_logs_has_no_tool_log_events(client, agent, conversation, monkeypatch):
     _configure(monkeypatch, "success")
     _create_tool(client)
     _allow(client, agent, "run_shell")

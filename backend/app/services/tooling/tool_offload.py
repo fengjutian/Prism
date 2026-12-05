@@ -51,6 +51,8 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "agent_list",
         # 定时任务只默认放行「看」：写操作会产生持续运行成本，必须显式授权。
         "cronjob.list",
+        # 提问本身没有副作用；副作用是「暂停等回答」，由 requires_approval 管。
+        "ask_user_question",
         WEB_SEARCH_TOOL,
         WEB_FETCH_TOOL,
         CURRENT_TIME_TOOL,
@@ -112,8 +114,7 @@ def build_envelope(*, invocation_id: str, serialized: str) -> dict[str, Any]:
             "preview": serialized[: settings.tool_result_preview_chars],
         },
         "hint": (
-            "结果过大已旁路。需要细节时调用 artifact.read(invocation_id, offset, limit)，"
-            "不要凭 preview 猜测。"
+            "结果过大已旁路。需要细节时调用 artifact.read(invocation_id, offset, limit)，不要凭 preview 猜测。"
         ),
     }
 
@@ -187,9 +188,7 @@ def ensure_artifact_read_tool(db: Session) -> None:
     已存在就不动——管理员显式停用它（enabled=false）时不该被重新建回来。
     用 savepoint 包住插入：并发首次调用时唯一约束冲突不会毁掉外层事务。
     """
-    existing = db.scalar(
-        select(ToolDefinition).where(ToolDefinition.name == ARTIFACT_READ_TOOL_NAME)
-    )
+    existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == ARTIFACT_READ_TOOL_NAME))
     if existing is not None:
         return
     try:

@@ -344,9 +344,7 @@ def test_executor_rejects_unknown_artifact(client, agent, monkeypatch):
     assert "不存在或不可用" in body["error_message"]
 
 
-def test_executor_cannot_mount_another_tenants_artifact(
-    client, agent, monkeypatch, tenant_key
-):
+def test_executor_cannot_mount_another_tenants_artifact(client, agent, monkeypatch, tenant_key):
     """跨租户的产物必须挂不上：租户隔离靠 ORM 过滤，不靠调用方自觉。"""
     _configure(monkeypatch, "success")
     _create_tool(client, name="run_shell")

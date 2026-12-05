@@ -1,4 +1,4 @@
-﻿"""插件的「每 Agent 配置」：校验、落库、随调用下发。
+"""插件的「每 Agent 配置」：校验、落库、随调用下发。
 
 两条性质值得单独守：
 
@@ -198,9 +198,7 @@ def test_viewer_cannot_write_config(client, agent, plugin_dir, make_key):
 
 
 def test_config_for_unknown_plugin_is_404(client, agent, plugin_dir):
-    response = client.get(
-        "/api/v1/tools/plugins/nope/config", params={"agent_id": agent["id"]}
-    )
+    response = client.get("/api/v1/tools/plugins/nope/config", params={"agent_id": agent["id"]})
     assert response.status_code == 404, response.text
 
 
@@ -238,4 +236,3 @@ def test_plugin_without_config_gets_empty_envelope(plugin_dir):
     )
     result = asyncio.run(tool_executor.execute_tool(tool, {"text": "hi"}))
     assert result["config"] == {}
-

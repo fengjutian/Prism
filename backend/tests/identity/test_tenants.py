@@ -46,9 +46,7 @@ def test_current_tenant_endpoint(client):
 
 def test_tenant_creation_requires_admin(client, make_key, tenant_key):
     viewer = make_key("viewer")
-    response = client.post(
-        "/api/v1/tenants", json={"id": "acme", "name": "A"}, headers=_h_raw(viewer)
-    )
+    response = client.post("/api/v1/tenants", json={"id": "acme", "name": "A"}, headers=_h_raw(viewer))
     assert response.status_code == 403
 
 
@@ -87,9 +85,7 @@ def test_disabled_tenant_is_rejected(client, tenant_key):
 
 
 def test_add_and_list_membership(client):
-    created = client.post(
-        "/api/v1/memberships", json={"subject": "oidc:alice", "role": "developer"}
-    )
+    created = client.post("/api/v1/memberships", json={"subject": "oidc:alice", "role": "developer"})
     assert created.status_code == 201, created.text
     assert created.json()["role"] == "developer"
 
@@ -105,9 +101,7 @@ def test_duplicate_membership_conflicts(client):
 
 
 def test_update_membership_role(client):
-    created = client.post(
-        "/api/v1/memberships", json={"subject": "oidc:alice", "role": "viewer"}
-    ).json()
+    created = client.post("/api/v1/memberships", json={"subject": "oidc:alice", "role": "viewer"}).json()
 
     response = client.patch(f"/api/v1/memberships/{created['id']}", json={"role": "admin"})
     assert response.status_code == 200
@@ -115,9 +109,7 @@ def test_update_membership_role(client):
 
 
 def test_delete_membership(client):
-    created = client.post(
-        "/api/v1/memberships", json={"subject": "oidc:alice", "role": "viewer"}
-    ).json()
+    created = client.post("/api/v1/memberships", json={"subject": "oidc:alice", "role": "viewer"}).json()
 
     assert client.delete(f"/api/v1/memberships/{created['id']}").status_code == 204
     assert client.get("/api/v1/memberships").json()["total"] == 0
@@ -195,9 +187,7 @@ def test_require_membership_does_not_affect_api_keys(client, monkeypatch):
     monkeypatch.setattr(settings, "oidc_require_membership", True)
 
     with SessionLocal() as db:
-        resolved = resolve_membership(
-            db, _principal(key_id="key-123", role="admin", auth_method="api_key")
-        )
+        resolved = resolve_membership(db, _principal(key_id="key-123", role="admin", auth_method="api_key"))
 
     assert resolved.role == "admin"
 

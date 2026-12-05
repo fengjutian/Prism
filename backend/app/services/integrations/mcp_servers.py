@@ -362,9 +362,7 @@ def server_fingerprint(
             "env": {str(key): str(value) for key, value in sorted(env.items())},
             "timeout_seconds": round(float(timeout_seconds), 6),
             "url": url,
-            "headers": {
-                str(key): str(value) for key, value in sorted((headers or {}).items())
-            },
+            "headers": {str(key): str(value) for key, value in sorted((headers or {}).items())},
         },
         sort_keys=True,
         ensure_ascii=False,

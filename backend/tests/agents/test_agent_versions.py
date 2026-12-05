@@ -112,9 +112,7 @@ def test_version_detail_includes_the_snapshot(client):
     agent = _create_agent(client)
 
     listed = _versions(client, agent["id"])[0]
-    detail = client.get(
-        f"/api/v1/agents/{agent['id']}/versions/{listed['id']}"
-    ).json()
+    detail = client.get(f"/api/v1/agents/{agent['id']}/versions/{listed['id']}").json()
     assert detail["snapshot"]["system_prompt"] == "初始 prompt"
     assert detail["snapshot"]["name"] == "版本测试 Agent"
 
@@ -122,9 +120,7 @@ def test_version_detail_includes_the_snapshot(client):
 def test_manual_snapshot_keeps_its_label(client):
     agent = _create_agent(client)
 
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/versions", json={"label": "上线前"}
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/versions", json={"label": "上线前"})
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["label"] == "上线前"
@@ -147,9 +143,7 @@ def test_restore_brings_the_agent_back(client):
     )
     first = _versions(client, agent["id"])[-1]
 
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["agent"]["system_prompt"] == original
@@ -162,9 +156,7 @@ def test_restore_reports_which_fields_changed(client):
     client.patch(f"/api/v1/agents/{agent['id']}", json={"model": "gpt-4o"})
     first = _versions(client, agent["id"])[-1]
 
-    body = client.post(
-        f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore"
-    ).json()
+    body = client.post(f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore").json()
     assert body["changed_fields"] == ["model"]
 
 
@@ -258,9 +250,7 @@ def test_restore_fails_when_a_skill_is_gone(client):
         db.delete(skill)
         db.commit()
 
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore")
     assert response.status_code == 422
     # Agent 没有被改坏
     assert client.get(f"/api/v1/agents/{agent['id']}").json()["model"] == "gpt-4o"
@@ -280,9 +270,7 @@ def test_restore_succeeds_when_the_skill_is_only_disabled(client):
     skill_id = next(item["id"] for item in listed if item["name"] == "temp_skill")
     assert client.patch(f"/api/v1/skills/{skill_id}", json={"enabled": False}).status_code == 200
 
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore")
     assert response.status_code == 200, response.text
     assert response.json()["agent"]["skill_names"] == ["temp_skill"]
     # 回滚成功，但必须明说这一项不会生效
@@ -299,18 +287,14 @@ def test_restore_reports_no_inactive_skills_when_all_are_enabled(client):
     first = _versions(client, agent["id"])[-1]
 
     client.patch(f"/api/v1/agents/{agent['id']}", json={"model": "gpt-4o"})
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore")
     assert response.status_code == 200, response.text
     assert response.json()["inactive_skills"] == []
 
 
 def test_restore_to_an_unknown_version_is_404(client):
     agent = _create_agent(client)
-    response = client.post(
-        f"/api/v1/agents/{agent['id']}/versions/00000000-0000-0000-0000-000000000000/restore"
-    )
+    response = client.post(f"/api/v1/agents/{agent['id']}/versions/00000000-0000-0000-0000-000000000000/restore")
     assert response.status_code == 404
 
 
@@ -382,12 +366,7 @@ def test_viewer_cannot_write_versions(client, make_key):
     headers = {"Authorization": f"Bearer {viewer}"}
 
     assert client.get(f"/api/v1/agents/{agent['id']}/versions", headers=headers).status_code == 200
-    assert (
-        client.post(
-            f"/api/v1/agents/{agent['id']}/versions", json={}, headers=headers
-        ).status_code
-        == 403
-    )
+    assert client.post(f"/api/v1/agents/{agent['id']}/versions", json={}, headers=headers).status_code == 403
 
 
 def test_deleting_an_agent_deletes_its_versions(client):

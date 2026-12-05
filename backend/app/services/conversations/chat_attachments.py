@@ -19,7 +19,10 @@ from app.services.storage.binary_guard import assert_text_readable
 
 _MAX_ATTACHMENT_CHARS = 12000
 _IMAGE_TYPES = {
-    "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
 }
 
 
@@ -40,17 +43,23 @@ def _image_type(data: bytes) -> str | None:
 
 
 async def prepare_message_content(
-    payload: MessageCreate, *, db: Session | None = None, conversation_id: str | None = None,
+    payload: MessageCreate,
+    *,
+    db: Session | None = None,
+    conversation_id: str | None = None,
 ) -> PreparedMessage:
     references = []
     if payload.artifact_ids:
         assert db is not None and conversation_id is not None
         ids = list(dict.fromkeys(payload.artifact_ids))
-        artifacts = {item.id: item for item in db.scalars(
-            select(ToolArtifact).join(
-                Run, (Run.id == ToolArtifact.run_id) & (Run.tenant_id == ToolArtifact.tenant_id)
-            ).where(Run.conversation_id == conversation_id, ToolArtifact.id.in_(ids))
-        )}
+        artifacts = {
+            item.id: item
+            for item in db.scalars(
+                select(ToolArtifact)
+                .join(Run, (Run.id == ToolArtifact.run_id) & (Run.tenant_id == ToolArtifact.tenant_id))
+                .where(Run.conversation_id == conversation_id, ToolArtifact.id.in_(ids))
+            )
+        }
         if len(artifacts) != len(ids) or any(
             not can_read_artifact(db, artifact) for artifact in artifacts.values()
         ):
@@ -58,7 +67,8 @@ async def prepare_message_content(
         references = [{"artifact_id": item_id, "path": artifacts[item_id].path} for item_id in ids]
     prepared = (
         await asyncio.to_thread(_extract_message_content, payload)
-        if payload.attachments else PreparedMessage(payload.content)
+        if payload.attachments
+        else PreparedMessage(payload.content)
     )
     # 数据面审核（FR-5）：附件解析出的文本在进入上下文前过一遍。
     # 级别取「当前运行级别」与租户默认的较严者：附件是**新数据**，
@@ -118,15 +128,11 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
         text = extract_text(filename, data)
         remaining -= len(text)
         if remaining < 0:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, "附件文本合计超过 12,000 字符", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, "附件文本合计超过 12,000 字符", status_code=422)
         blocks.append(f"[Attachment: {filename}]\n{text}\n[/Attachment]")
     if payload.content:
         blocks.append(payload.content)
     content = "\n\n".join(blocks)
     if len(content) > MESSAGE_MAX_CHARS:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "消息与附件合计超过 30,000 字符", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "消息与附件合计超过 30,000 字符", status_code=422)
     return PreparedMessage(content, tuple(image_urls))

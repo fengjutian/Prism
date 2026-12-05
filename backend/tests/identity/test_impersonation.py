@@ -14,9 +14,7 @@ H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 
 def _platform_key() -> str:
     with SessionLocal() as db:
-        key, raw = ApiKeyService(db).create(
-            name="platform-admin", role="admin", tenant_id=DEFAULT_TENANT
-        )
+        key, raw = ApiKeyService(db).create(name="platform-admin", role="admin", tenant_id=DEFAULT_TENANT)
         key.is_platform_admin = True
         db.commit()
     return raw
@@ -96,7 +94,8 @@ def test_revoked_grant_invalidates_the_token(client, tenant_key):
     token = created["token"]
 
     response = client.post(
-        f"/api/v1/impersonation/grants/{created['id']}/revoke", headers=H(platform),
+        f"/api/v1/impersonation/grants/{created['id']}/revoke",
+        headers=H(platform),
     )
     assert response.status_code == 200
     assert client.get("/api/v1/me", headers=H(token)).status_code == 401
@@ -149,7 +148,9 @@ def test_grant_actions_are_audited(client, tenant_key):
     client.post(f"/api/v1/impersonation/grants/{created['id']}/revoke", headers=H(platform))
 
     logs = client.get(
-        "/api/v1/audit-logs", params={"action": "impersonation.grant"}, headers=H(other),
+        "/api/v1/audit-logs",
+        params={"action": "impersonation.grant"},
+        headers=H(other),
     ).json()
     actions = [item["action"] for item in logs["items"]]
     assert "impersonation.grant.created" in actions

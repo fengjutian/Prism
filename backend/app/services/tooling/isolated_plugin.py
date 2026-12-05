@@ -49,7 +49,10 @@ def isolated_plugin_entry(spec: PluginSpec) -> Path | None:
 
 
 async def run_isolated_plugin(
-    spec: PluginSpec, arguments: dict[str, Any], *, timeout: float,
+    spec: PluginSpec,
+    arguments: dict[str, Any],
+    *,
+    timeout: float,
 ) -> dict[str, Any]:
     entry = isolated_plugin_entry(spec)
     if entry is None:
@@ -63,12 +66,17 @@ async def run_isolated_plugin(
         workspace = Path(temp)
         (workspace / "plugin.py").write_bytes(script)
         (workspace / "request.json").write_text(
-            json.dumps({"arguments": arguments}, ensure_ascii=False) + "\n", encoding="utf-8",
+            json.dumps({"arguments": arguments}, ensure_ascii=False) + "\n",
+            encoding="utf-8",
         )
         run = await ExecutorClient().run(
-            tool_name=spec.name, runtime="python", command=_BOOTSTRAP,
-            image=validate_image(settings.executor_image), timeout_seconds=timeout,
-            workspace_dir=workspace, require_offline=True,
+            tool_name=spec.name,
+            runtime="python",
+            command=_BOOTSTRAP,
+            image=validate_image(settings.executor_image),
+            timeout_seconds=timeout,
+            workspace_dir=workspace,
+            require_offline=True,
         )
         if run.status != "succeeded" or run.exit_code != 0:
             raise AppError(ErrorCode.PLUGIN_ERROR, "隔离插件执行失败", status_code=502)

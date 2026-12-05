@@ -120,9 +120,7 @@ async def exec_command(
     db: Session = Depends(get_db),
 ):
     try:
-        name, run = await terminal.execute(
-            payload.command, timeout_seconds=payload.timeout_seconds
-        )
+        name, run = await terminal.execute(payload.command, timeout_seconds=payload.timeout_seconds)
     except AppError as exc:
         AuditService(db).record(
             action="terminal.exec",
@@ -193,9 +191,7 @@ def create_session(
 def list_sessions(principal: Principal = Depends(require_permission(READ))):
     terminal_sessions.require_enabled()
     registry = terminal_sessions.get_registry()
-    return TerminalSessionList(
-        sessions=[_session_read(item) for item in registry.list(principal.tenant_id)]
-    )
+    return TerminalSessionList(sessions=[_session_read(item) for item in registry.list(principal.tenant_id)])
 
 
 @router.get(
@@ -313,9 +309,7 @@ def list_session_files(
     return TerminalSessionFiles(
         session_id=session.id,
         files=[
-            TerminalSessionFile(
-                path=item["path"], size=item["size"], is_dir=item["is_dir"]
-            )
+            TerminalSessionFile(path=item["path"], size=item["size"], is_dir=item["is_dir"])
             for item in terminal_sessions.list_files(session)
         ],
     )

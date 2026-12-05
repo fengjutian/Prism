@@ -43,9 +43,7 @@ import pytest  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
 
-pg_only = pytest.mark.skipif(
-    not settings.database_url.startswith("postgresql"), reason="需要 PostgreSQL 记忆后端"
-)
+pg_only = pytest.mark.skipif(not settings.database_url.startswith("postgresql"), reason="需要 PostgreSQL 记忆后端")
 
 
 @pg_only

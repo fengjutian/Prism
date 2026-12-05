@@ -27,9 +27,7 @@ from app.services.identity.tenants import ensure_tenant_exists
 @pytest.fixture(scope="session", autouse=True)
 def _register_admin_routes(client):
     """把管理员后台路由挂到 app 上（幂等兜底，见 test_preferences.py）。"""
-    if not any(
-        getattr(route, "path", None) == "/api/v1/admin/overview" for route in app.routes
-    ):
+    if not any(getattr(route, "path", None) == "/api/v1/admin/overview" for route in app.routes):
         app.include_router(admin_router)
 
 
@@ -159,9 +157,7 @@ def test_members_listing_is_cross_tenant(client, platform_admin_key, tenant_key)
     assert members[0]["tenant_id"] == "tenant-a"
 
 
-def test_api_keys_listing_is_cross_tenant_and_summary_only(
-    client, platform_admin_key, tenant_key
-):
+def test_api_keys_listing_is_cross_tenant_and_summary_only(client, platform_admin_key, tenant_key):
     tenant_key("tenant-a", "admin")
 
     raw, _ = platform_admin_key()
@@ -257,9 +253,7 @@ def test_cannot_disable_own_tenant(client, platform_admin_key):
         assert db.get(Tenant, "default").status == "active"
 
 
-def test_disable_other_tenant_is_allowed_for_a_tenant_scoped_super_admin(
-    client, platform_admin_key, tenant_key
-):
+def test_disable_other_tenant_is_allowed_for_a_tenant_scoped_super_admin(client, platform_admin_key, tenant_key):
     """超管在别的租户时，停用自己所在租户之外的租户没问题。"""
     tenant_key("tenant-x", "admin")
     tenant_key("tenant-y", "admin")
@@ -287,10 +281,7 @@ def test_disabling_tenant_writes_audit_log(client, platform_admin_key, tenant_ke
     raw, _ = platform_admin_key()
     client.headers["Authorization"] = f"Bearer {raw}"
 
-    assert (
-        client.patch("/api/v1/admin/tenants/tenant-y", json={"status": "disabled"}).status_code
-        == 200
-    )
+    assert client.patch("/api/v1/admin/tenants/tenant-y", json={"status": "disabled"}).status_code == 200
 
     logs = client.get("/api/v1/admin/audit-logs").json()
     entries = [item for item in logs["items"] if item["action"] == "admin.tenant.status_changed"]
@@ -309,10 +300,7 @@ def test_audit_logs_are_cross_tenant_and_paginated(client, platform_admin_key, t
     client.headers["Authorization"] = f"Bearer {raw}"
 
     # 停用租户会写一条审计——审计落在操作者所在租户，但读的时候是跨租户的。
-    assert (
-        client.patch("/api/v1/admin/tenants/tenant-a", json={"status": "disabled"}).status_code
-        == 200
-    )
+    assert client.patch("/api/v1/admin/tenants/tenant-a", json={"status": "disabled"}).status_code == 200
 
     first = client.get("/api/v1/admin/audit-logs?limit=1&offset=0").json()
     assert first["limit"] == 1

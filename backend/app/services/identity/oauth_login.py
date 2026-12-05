@@ -152,9 +152,7 @@ def _claims_subject(claims: dict[str, Any]) -> tuple[str, str, str]:
 def ensure_membership(db: Session, user: User) -> Membership:
     """首次登录建一条默认角色成员关系；已有角色不覆盖。"""
     membership = db.scalar(
-        select(Membership).where(
-            Membership.subject == user.subject, Membership.tenant_id == user.tenant_id
-        )
+        select(Membership).where(Membership.subject == user.subject, Membership.tenant_id == user.tenant_id)
     )
     if membership is not None:
         return membership

@@ -39,10 +39,12 @@ def main() -> int:
     command = str(arguments.get("command") or "")
     hit = next((item for item in DANGEROUS if item in command), "")
     if hit:
-        print(json.dumps(
-            {"ok": True, "deny": f"命令包含高危片段 {hit!r}，已拦截"},
-            ensure_ascii=False,
-        ))
+        print(
+            json.dumps(
+                {"ok": True, "deny": f"命令包含高危片段 {hit!r}，已拦截"},
+                ensure_ascii=False,
+            )
+        )
         return 0
 
     print(json.dumps({"ok": True}, ensure_ascii=False))

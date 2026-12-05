@@ -155,8 +155,7 @@ def _xlsx(
         cell_rows: list[str] = []
         for row_index, row in enumerate(rows, start=1):
             cells = "".join(
-                cell_xml(f"{chr(ord('A') + column)}{row_index}", value)
-                for column, value in enumerate(row)
+                cell_xml(f"{chr(ord('A') + column)}{row_index}", value) for column, value in enumerate(row)
             )
             cell_rows.append(f'<row r="{row_index}">{cells}</row>')
         worksheet_xml = (

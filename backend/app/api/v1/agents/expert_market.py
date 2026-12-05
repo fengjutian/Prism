@@ -62,9 +62,7 @@ async def publish_package(
     raw = await file.read()
     if not raw:
         raise AppError(ErrorCode.VALIDATION_ERROR, "专家包内容为空", status_code=422)
-    package, version = expert_market.publish(
-        db, raw, uploaded_by=principal_actor(principal), signature=signature
-    )
+    package, version = expert_market.publish(db, raw, uploaded_by=principal_actor(principal), signature=signature)
     AuditService(db).record(
         action="expert.publish",
         actor=principal_actor(principal),
@@ -134,17 +132,14 @@ def install_package(
     db: Session = Depends(get_db),
 ):
     _require_publisher(principal)
-    result = expert_market.install(
-        db, name, version=payload.version, installed_by=principal_actor(principal)
-    )
+    result = expert_market.install(db, name, version=payload.version, installed_by=principal_actor(principal))
     AuditService(db).record(
         action="expert.install",
         actor=principal_actor(principal),
         resource=f"expert:{name}",
         decision="allow",
         reason="安装专家包",
-        detail={"version": result["version"], "agents": result["agents"],
-                "skills": result["skills"]},
+        detail={"version": result["version"], "agents": result["agents"], "skills": result["skills"]},
     )
     db.commit()
     return ExpertInstallResult(**result)

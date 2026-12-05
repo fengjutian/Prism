@@ -80,13 +80,9 @@ class OllamaProvider(ModelProvider):
         )
         destination = f"{base_url}/api/chat"
         check_destination("model", destination)
-        async with httpx.AsyncClient(
-            transport=self._transport, timeout=timeout
-        ) as client:
+        async with httpx.AsyncClient(transport=self._transport, timeout=timeout) as client:
             try:
-                async with client.stream(
-                    "POST", destination, json=payload
-                ) as response:
+                async with client.stream("POST", destination, json=payload) as response:
                     if response.status_code >= 400:
                         body = (await response.aread()).decode("utf-8", "replace")[:500]
                         raise AppError(
@@ -136,9 +132,7 @@ class OllamaProvider(ModelProvider):
                         # token 计数：prompt_eval_count / eval_count。
                         # 没有就保持 None（缺数据），不用字符数去猜。
                         raw_prompt_count = chunk.get("prompt_eval_count")
-                        if isinstance(raw_prompt_count, int) and not isinstance(
-                            raw_prompt_count, bool
-                        ):
+                        if isinstance(raw_prompt_count, int) and not isinstance(raw_prompt_count, bool):
                             prompt_eval_count = raw_prompt_count
                         raw_eval_count = chunk.get("eval_count")
                         if isinstance(raw_eval_count, int) and not isinstance(raw_eval_count, bool):
@@ -181,7 +175,5 @@ async def list_installed_models(
     协议实现在 `ollama_manager.py`（下载 / 删除也在那里），这里只给出一个
     「模型名列表」的薄封装，调用方不必知道目录结构。
     """
-    models = await ollama_manager.list_installed_models(
-        transport=transport, base_url=base_url
-    )
+    models = await ollama_manager.list_installed_models(transport=transport, base_url=base_url)
     return [model.name for model in models]

@@ -45,9 +45,7 @@ async def run_job(job_id: str, *, tenant_id: str) -> dict:
             if agent is None:
                 raise RuntimeError("Agent 不存在")
 
-            conversation = (
-                db.get(Conversation, job.conversation_id) if job.conversation_id else None
-            )
+            conversation = db.get(Conversation, job.conversation_id) if job.conversation_id else None
             if conversation is None:
                 conversation = Conversation(agent_id=agent.id, title=f"定时任务：{job.name}")
                 db.add(conversation)

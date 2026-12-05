@@ -5,10 +5,7 @@ from app.services.conversations.context import ChatMessage, build_messages
 
 def _history(count: int, size: int = 10) -> list[ChatMessage]:
     roles = ["user", "assistant"]
-    return [
-        ChatMessage(role=roles[i % 2], content=f"m{i}" + "x" * size)
-        for i in range(count)
-    ]
+    return [ChatMessage(role=roles[i % 2], content=f"m{i}" + "x" * size) for i in range(count)]
 
 
 def test_keeps_everything_when_within_budget():

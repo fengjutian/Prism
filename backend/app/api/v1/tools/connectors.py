@@ -103,9 +103,7 @@ def list_catalog(
     """连接器目录（随代码发布）。未登录也能读到名字，但这里按既有约定要求凭据。"""
     del principal
     locale = _locale(request)
-    return ConnectorListRead(
-        connectors=[ConnectorRead(**entry.to_read(locale)) for entry in load_catalog()]
-    )
+    return ConnectorListRead(connectors=[ConnectorRead(**entry.to_read(locale)) for entry in load_catalog()])
 
 
 @router.get(
@@ -165,9 +163,7 @@ def update_instance(
 ):
     service = ConnectorService(db)
     instance = service.get_visible(instance_id, principal)
-    service.update(
-        instance, principal, name=payload.name, credentials=payload.credentials
-    )
+    service.update(instance, principal, name=payload.name, credentials=payload.credentials)
     AuditService(db).record(
         action="connector.updated",
         actor=principal_actor(principal),
@@ -263,9 +259,7 @@ async def sync_instance_tools(
         raise AppError(ErrorCode.TOOL_TIMEOUT, "列举连接器工具超时", status_code=504) from exc
     except McpError as exc:
         service.mark(instance, status=STATUS_ERROR)
-        raise AppError(
-            ErrorCode.MCP_ERROR, f"连接连接器失败：{exc.message}", status_code=502
-        ) from exc
+        raise AppError(ErrorCode.MCP_ERROR, f"连接连接器失败：{exc.message}", status_code=502) from exc
     finally:
         with contextlib.suppress(Exception):
             await asyncio.shield(client.close())

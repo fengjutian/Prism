@@ -61,12 +61,26 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
 
     with SessionLocal() as db:
         assert set(ensure_builtin_skills(db)) == {
-            "bug-triage", "git", "implementation-planning",
-            "office-documents", "regression-testing", "skill-manager",
-            "architecture", "code-review", "debug", "deploy-checklist",
-            "documentation", "incident-response", "standup", "system-design",
-            "tech-debt", "testing-strategy",
-            "accessibility-review", "design-critique", "design-system", "ux-copy",
+            "bug-triage",
+            "git",
+            "implementation-planning",
+            "office-documents",
+            "regression-testing",
+            "skill-manager",
+            "architecture",
+            "code-review",
+            "debug",
+            "deploy-checklist",
+            "documentation",
+            "incident-response",
+            "standup",
+            "system-design",
+            "tech-debt",
+            "testing-strategy",
+            "accessibility-review",
+            "design-critique",
+            "design-system",
+            "ux-copy",
         }
         ensure_office_exec_tool(db)
         db.commit()
@@ -101,9 +115,7 @@ def test_office_skill_and_tool_are_seeded_when_image_configured(office_enabled):
         assert skill.package_source == "builtin:office-documents"
         assert "office.exec" in skill.instructions
 
-        tool = db.scalar(
-            select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
-        )
+        tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME))
         assert tool is not None
         assert tool.execution_type == "executor"
         assert tool.read_only is False
@@ -145,18 +157,14 @@ def test_disabled_office_tool_is_not_recreated(office_enabled):
         ensure_office_exec_tool(db)
         db.commit()
 
-        tool = db.scalar(
-            select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
-        )
+        tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME))
         tool.enabled = False
         db.commit()
 
         ensure_office_exec_tool(db)
         db.commit()
 
-        again = db.scalar(
-            select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
-        )
+        again = db.scalar(select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME))
         assert again.enabled is False
 
 
@@ -168,9 +176,7 @@ def test_new_tenant_gets_the_office_capability(office_enabled, client):
     try:
         with SessionLocal() as db:
             skill = db.scalar(select(Skill).where(Skill.name == "office-documents"))
-            tool = db.scalar(
-                select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME)
-            )
+            tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == OFFICE_EXEC_TOOL_NAME))
             assert skill is not None
             assert skill.tenant_id == "acme"
             assert tool is not None

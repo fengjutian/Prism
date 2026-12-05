@@ -64,9 +64,7 @@ def _env_default(scope_type: str) -> int:
     }.get(scope_type, 0)
 
 
-def resolve_limits(
-    db: Session, scope: QuotaScope, tool_name: str
-) -> list[EffectiveToolQuota]:
+def resolve_limits(db: Session, scope: QuotaScope, tool_name: str) -> list[EffectiveToolQuota]:
     """找出这次调用适用的全部窗口限额。
 
     逐级回退 key → agent → tenant → global，**先命中先用**（与 token 配额一致）。
@@ -117,9 +115,7 @@ def resolve_limits(
     return []
 
 
-def _get_or_create_usage(
-    db: Session, quota: EffectiveToolQuota, window_start: datetime
-) -> ToolQuotaUsage:
+def _get_or_create_usage(db: Session, quota: EffectiveToolQuota, window_start: datetime) -> ToolQuotaUsage:
     usage = db.scalar(
         select(ToolQuotaUsage).where(
             ToolQuotaUsage.scope_type == quota.scope_type,
@@ -160,11 +156,7 @@ def _get_or_create_usage(
 
 def _already_charged(db: Session, invocation_id: str) -> bool:
     return (
-        db.scalar(
-            select(ToolQuotaCharge.id)
-            .where(ToolQuotaCharge.invocation_id == invocation_id)
-            .limit(1)
-        )
+        db.scalar(select(ToolQuotaCharge.id).where(ToolQuotaCharge.invocation_id == invocation_id).limit(1))
         is not None
     )
 
@@ -222,15 +214,10 @@ def charge(
         )
         if result.rowcount == 0:
             _rollback_charges()
-            consumed = db.scalar(
-                select(ToolQuotaUsage.consumed_calls).where(ToolQuotaUsage.id == usage.id)
-            )
+            consumed = db.scalar(select(ToolQuotaUsage.consumed_calls).where(ToolQuotaUsage.id == usage.id))
             raise AppError(
                 ErrorCode.QUOTA_EXCEEDED,
-                (
-                    f"工具调用配额已用尽：{tool_name} 在 {quota.window_kind} 窗口"
-                    f"最多 {quota.limit_calls} 次"
-                ),
+                (f"工具调用配额已用尽：{tool_name} 在 {quota.window_kind} 窗口最多 {quota.limit_calls} 次"),
                 status_code=429,
                 details={
                     "tool_name": tool_name,
@@ -255,22 +242,17 @@ def charge(
     return ToolQuotaChargeResult(
         already_charged=False,
         consumed=[
-            (quota.window_kind, quota.scope_type, _read_consumed(db, usage))
-            for usage, quota, _start in charged
+            (quota.window_kind, quota.scope_type, _read_consumed(db, usage)) for usage, quota, _start in charged
         ],
     )
 
 
 def _read_consumed(db: Session, usage: ToolQuotaUsage) -> int:
-    value = db.scalar(
-        select(ToolQuotaUsage.consumed_calls).where(ToolQuotaUsage.id == usage.id)
-    )
+    value = db.scalar(select(ToolQuotaUsage.consumed_calls).where(ToolQuotaUsage.id == usage.id))
     return int(value or 0)
 
 
-def current_status(
-    db: Session, scope: QuotaScope, tool_name: str
-) -> list[dict[str, object]]:
+def current_status(db: Session, scope: QuotaScope, tool_name: str) -> list[dict[str, object]]:
     """当前各窗口的用量（给只读接口用）。"""
     result: list[dict[str, object]] = []
     for quota in resolve_limits(db, scope, tool_name):

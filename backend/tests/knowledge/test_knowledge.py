@@ -114,10 +114,7 @@ def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeyp
 
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
-    docs = [
-        (_add_doc(client, base["id"], content=text), text)
-        for text in ("出差报销手册", "服务器部署指南")
-    ]
+    docs = [(_add_doc(client, base["id"], content=text), text) for text in ("出差报销手册", "服务器部署指南")]
     target, target_text = max(docs, key=lambda item: item[0]["id"])
     query = "怎么核销费用"
     calls = []
@@ -138,9 +135,7 @@ def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeyp
     calls.clear()
 
     def search(**extra):
-        response = client.post(
-            root + "/search", json={"query": query, "include_diagnostics": True, **extra}
-        )
+        response = client.post(root + "/search", json={"query": query, "include_diagnostics": True, **extra})
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -162,9 +157,12 @@ def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeyp
     assert search()["hits"] == []
     assert client.delete(path).status_code == 204
     with SessionLocal() as db:
-        assert db.query(KnowledgeChunkVectorBucket).filter(
-            KnowledgeChunkVectorBucket.chunk_id.in_([chunk_id, corrected.json()["id"]])
-        ).count() == 0
+        assert (
+            db.query(KnowledgeChunkVectorBucket)
+            .filter(KnowledgeChunkVectorBucket.chunk_id.in_([chunk_id, corrected.json()["id"]]))
+            .count()
+            == 0
+        )
 
 
 def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, monkeypatch):
@@ -174,10 +172,7 @@ def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, 
 
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
-    docs = [
-        (_add_doc(client, base["id"], content=content), content)
-        for content in ("接入手册", "部署说明")
-    ]
+    docs = [(_add_doc(client, base["id"], content=content), content) for content in ("接入手册", "部署说明")]
     target, keyword = max(docs, key=lambda item: item[0]["id"])
     path = f"{root}/documents/{target['id']}"
     chunk_id = client.get(path + "/chunks").json()["items"][0]["id"]
@@ -202,9 +197,7 @@ def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, 
     assert search("联络")["hits"][0]["document_id"] == target["id"]
     assert client.delete(path).status_code == 204
     with SessionLocal() as db:
-        stale_terms = db.query(KnowledgeChunkTerm).filter(
-            KnowledgeChunkTerm.chunk_id.in_([chunk_id, new_id])
-        )
+        stale_terms = db.query(KnowledgeChunkTerm).filter(KnowledgeChunkTerm.chunk_id.in_([chunk_id, new_id]))
         assert stale_terms.count() == 0
 
 
@@ -220,10 +213,13 @@ def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client,
     )
     target = documents[-1]
     path = f"{root}/documents/{target['id']}"
-    assert client.patch(
-        f"/api/v1/knowledge-bases/{other['id']}/documents/{target['id']}/metadata",
-        json={"category": "Finance"},
-    ).status_code == 404
+    assert (
+        client.patch(
+            f"/api/v1/knowledge-bases/{other['id']}/documents/{target['id']}/metadata",
+            json={"category": "Finance"},
+        ).status_code
+        == 404
+    )
     changed = client.patch(path + "/metadata", json={"category": " Finance ", "source": "Handbook"})
     assert changed.status_code == 200, changed.text
     assert changed.json()["category"] == "Finance"
@@ -232,14 +228,25 @@ def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client,
     monkeypatch.setattr(settings, "knowledge_max_scan_chunks", 1)
     baseline = client.post(root + "/search", json={"query": "Budget"}).json()
     assert baseline["hits"][0]["document_id"] == documents[0]["id"]
-    filtered = client.post(root + "/search", json={
-        "query": "Budget", "filters": {"category": "Finance", "source": "Handbook"},
-    }).json()
+    filtered = client.post(
+        root + "/search",
+        json={
+            "query": "Budget",
+            "filters": {"category": "Finance", "source": "Handbook"},
+        },
+    ).json()
     assert [hit["document_id"] for hit in filtered["hits"]] == [target["id"]]
     assert client.patch(path + "/metadata", json={"category": ""}).json()["source"] == "Handbook"
-    assert client.post(root + "/search", json={
-        "query": "Budget", "filters": {"category": "Finance"},
-    }).json()["count"] == 0
+    assert (
+        client.post(
+            root + "/search",
+            json={
+                "query": "Budget",
+                "filters": {"category": "Finance"},
+            },
+        ).json()["count"]
+        == 0
+    )
 
 
 def test_chunk_preview_and_correction_reembed_only_the_changed_chunk(client, monkeypatch):
@@ -296,7 +303,12 @@ def test_knowledge_counts_and_passage_context(client, tenant_key):
     document = _add_doc(client, base["id"], content="预算管理审批流程与支出核对。")
     base_page = client.get("/api/v1/knowledge-bases").json()
     assert base_page["items"][0]["document_counts"] == {
-        "total": 1, "ready": 1, "pending": 0, "failed": 0, "updating": 0, "update_failed": 0,
+        "total": 1,
+        "ready": 1,
+        "pending": 0,
+        "failed": 0,
+        "updating": 0,
+        "update_failed": 0,
     }
     assert client.get(path + "/documents?failed_only=true").json()["total"] == 0
     hit = client.post(path + "/search", json={"query": "预算管理"}).json()["hits"][0]
@@ -322,16 +334,9 @@ def test_delete_document_removes_chunks(client):
     base = _create_base(client)
     document = _add_doc(client, base["id"])
 
-    assert (
-        client.delete(
-            f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-        ).status_code
-        == 204
-    )
+    assert client.delete(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").status_code == 204
     assert client.get(f"/api/v1/knowledge-bases/{base['id']}/documents").json()["total"] == 0
-    assert client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算"}
-    ).json()["count"] == 0
+    assert client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算"}).json()["count"] == 0
 
 
 def test_delete_knowledge_base(client):
@@ -354,9 +359,7 @@ def test_knowledge_requires_write_permission(client, make_key):
 def test_knowledge_is_tenant_scoped(client, tenant_key):
     base = _create_base(client)
     other = tenant_key("tenant-b")
-    page = client.get(
-        "/api/v1/knowledge-bases", headers={"Authorization": f"Bearer {other}"}
-    ).json()
+    page = client.get("/api/v1/knowledge-bases", headers={"Authorization": f"Bearer {other}"}).json()
     assert page["total"] == 0
     assert (
         client.get(
@@ -368,10 +371,7 @@ def test_knowledge_is_tenant_scoped(client, tenant_key):
 
 
 def test_unknown_base_returns_404(client):
-    assert (
-        client.post("/api/v1/knowledge-bases/missing/search", json={"query": "x"}).status_code
-        == 404
-    )
+    assert client.post("/api/v1/knowledge-bases/missing/search", json={"query": "x"}).status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -387,10 +387,13 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
         (_add_doc(client, base["id"], "Finance memo", "预算制度丙：联系财务主管。"), "财务", "通知"),
     ]
     for document, category, source in documents:
-        assert client.patch(
-            f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/metadata",
-            json={"category": category, "source": source},
-        ).status_code == 200
+        assert (
+            client.patch(
+                f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/metadata",
+                json={"category": category, "source": source},
+            ).status_code
+            == 200
+        )
 
     client.post(
         "/api/v1/tools",
@@ -529,9 +532,7 @@ def test_knowledge_tool_without_base_returns_zero_hits(client, agent, monkeypatc
             yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: Scripted())
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "查一下"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "查一下"})
     assert response.status_code == 200
 
 
@@ -544,9 +545,7 @@ def test_search_returns_citations(client):
     base = _create_base(client)
     _add_doc(client, base["id"])
 
-    hits = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算超支"}
-    ).json()["hits"]
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算超支"}).json()["hits"]
 
     assert hits
     assert hits[0]["citation"] == "[1]"
@@ -559,9 +558,7 @@ def test_search_citations_follow_ranking(client):
     _add_doc(client, base["id"], content="预算管理。" * 20)
     _add_doc(client, base["id"], name="另一个", content="服务器部署在杭州机房。" * 20)
 
-    hits = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算超支"}
-    ).json()["hits"]
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算超支"}).json()["hits"]
 
     assert hits[0]["citation"] == "[1]"
     assert "预算" in hits[0]["text"]
@@ -604,9 +601,7 @@ def test_patch_gate(client, agent):
     ).json()
     assert patched["allowed_agent_ids"] == [agent["id"]]
 
-    cleared = client.patch(
-        f"/api/v1/knowledge-bases/{base['id']}", json={"allowed_agent_ids": []}
-    ).json()
+    cleared = client.patch(f"/api/v1/knowledge-bases/{base['id']}", json={"allowed_agent_ids": []}).json()
     assert cleared["allowed_agent_ids"] == []
 
 
@@ -663,9 +658,7 @@ def _tool_can_search(client, agent, base_id: str, monkeypatch) -> bool:
 
     provider = Scripted()
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
-    client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "查一下"}
-    )
+    client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "查一下"})
 
     tool_message = provider.calls[-1][-1]["content"]
     return "hits" in tool_message and "citation" in tool_message

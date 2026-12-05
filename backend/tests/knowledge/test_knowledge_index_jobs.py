@@ -72,9 +72,7 @@ class FakeOcr:
     def __init__(self, text: str = "扫描件识别出来的内容：机房在杭州。") -> None:
         self._text = text
 
-    def ocr(
-        self, filename: str, data: bytes, pages: list[int] | None = None
-    ) -> dict[int, str]:
+    def ocr(self, filename: str, data: bytes, pages: list[int] | None = None) -> dict[int, str]:
         if pages is None:
             return {0: self._text}
         return dict.fromkeys(pages, self._text)
@@ -120,9 +118,7 @@ def test_worker_marks_document_ready(client):
 
     _drain()
 
-    refreshed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    refreshed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert refreshed["index_status"] == "ready"
     assert refreshed["chunk_count"] >= 1
 
@@ -146,9 +142,7 @@ def test_pending_job_survives_in_the_database(client):
     # 后来的某一轮轮询把它处理掉
     _drain()
 
-    refreshed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    refreshed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert refreshed["index_status"] == "ready"
 
 
@@ -216,9 +210,7 @@ def test_already_claimed_job_is_skipped(client):
         assert job.status == "running"
         assert job.attempts == 0
 
-    refreshed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    refreshed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert refreshed["index_status"] == "pending"
 
 
@@ -249,9 +241,7 @@ def test_failure_is_visible_on_the_document(client):
 
     _drain()
 
-    refreshed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    refreshed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert refreshed["index_status"] == "failed"
     assert refreshed["index_error"]
     path = f"/api/v1/knowledge-bases/{base['id']}"
@@ -275,9 +265,7 @@ def test_failed_job_can_be_retried_with_the_same_file(client, monkeypatch):
 
     _drain()
 
-    failed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    failed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert failed["index_status"] == "failed"
     assert "OCR" in failed["index_error"]
 
@@ -286,17 +274,13 @@ def test_failed_job_can_be_retried_with_the_same_file(client, monkeypatch):
         "app.services.knowledge_base.index_worker.get_ocr_provider",
         lambda: FakeOcr(),
     )
-    response = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/reindex"
-    )
+    response = client.post(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/reindex")
     assert response.status_code == 202, response.text
     assert response.json()["status"] == "pending"
 
     _drain()
 
-    retried = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    retried = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert retried["index_status"] == "ready"
     assert retried["chunk_count"] >= 1
 
@@ -379,9 +363,13 @@ def test_replacement_keeps_published_chunks_until_success_and_retries_same_file(
 
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
-    document = client.post(root + "/documents", json={
-        "name": "Policy", "content": "Alphaold retention period is twelve months.",
-    }).json()
+    document = client.post(
+        root + "/documents",
+        json={
+            "name": "Policy",
+            "content": "Alphaold retention period is twelve months.",
+        },
+    ).json()
     path = f"{root}/documents/{document['id']}"
 
     def search(query):
@@ -522,14 +510,20 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
         if fail:
             return httpx.Response(503)
         requests.extend(body["input"])
-        return httpx.Response(200, json={"data": [
-            {"index": i, "embedding": [-4, 3] if value == "OPS-2026" else [3, 4]}
-            for i, value in enumerate(body["input"])
-        ]})
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"index": i, "embedding": [-4, 3] if value == "OPS-2026" else [3, 4]}
+                    for i, value in enumerate(body["input"])
+                ]
+            },
+        )
 
     real_client = httpx.Client
     monkeypatch.setattr(
-        remote_embedding.httpx, "Client",
+        remote_embedding.httpx,
+        "Client",
         lambda **kwargs: real_client(transport=httpx.MockTransport(respond), **kwargs),
     )
     assert client.post(root + "/reindex").status_code == 502
@@ -574,20 +568,14 @@ def test_reindex_does_not_duplicate_chunks(client):
     document = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8")).json()
     _drain()
 
-    first = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    first = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     client.post(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/reindex")
     _drain()
 
-    second = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    second = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert second["chunk_count"] == first["chunk_count"]
 
-    hits = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算"}
-    ).json()
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算"}).json()
     texts = [hit["text"] for hit in hits["hits"]]
     assert len(texts) == len(set(texts))
 
@@ -672,9 +660,7 @@ def test_worker_processes_other_tenants_jobs(client, tenant_key):
     other = tenant_key("tenant-index")
     headers = {"Authorization": f"Bearer {other}"}
 
-    base = client.post(
-        "/api/v1/knowledge-bases", json={"name": "别的租户"}, headers=headers
-    ).json()
+    base = client.post("/api/v1/knowledge-bases", json={"name": "别的租户"}, headers=headers).json()
     response = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"), headers=headers)
     assert response.status_code == 201, response.text
 
@@ -693,9 +679,7 @@ def test_document_deletion_removes_its_jobs(client):
     base = _create_base(client)
     document = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8")).json()
 
-    response = client.delete(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    )
+    response = client.delete(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}")
     assert response.status_code == 204
 
     jobs = client.get(f"/api/v1/knowledge-bases/{base['id']}/index-jobs").json()
@@ -727,9 +711,7 @@ def test_scanned_pdf_fails_with_actionable_message(client, monkeypatch):
 
     _drain()
 
-    refreshed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}"
-    ).json()
+    refreshed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}").json()
     assert refreshed["index_status"] == "failed"
     assert "OCR" in refreshed["index_error"]
 

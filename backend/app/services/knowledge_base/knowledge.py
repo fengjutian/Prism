@@ -52,7 +52,8 @@ KNOWLEDGE_TOOL_NAME = "knowledge_search"
 def lock_knowledge_base(db: Session, base_id: str) -> None:
     # A write lock also serializes index changes on SQLite.
     result = db.execute(
-        update(KnowledgeBase).where(KnowledgeBase.id == base_id)
+        update(KnowledgeBase)
+        .where(KnowledgeBase.id == base_id)
         .values(chunk_count=KnowledgeBase.chunk_count)
         .execution_options(synchronize_session=False)
     )
@@ -64,9 +65,11 @@ def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str |
     provider = get_embedding_provider()
     base_id = base.id
     previous_model = base.embedding_model
-    statement = select(KnowledgeChunk.id, KnowledgeChunk.text).where(
-        KnowledgeChunk.knowledge_base_id == base_id
-    ).order_by(KnowledgeChunk.id)
+    statement = (
+        select(KnowledgeChunk.id, KnowledgeChunk.text)
+        .where(KnowledgeChunk.knowledge_base_id == base_id)
+        .order_by(KnowledgeChunk.id)
+    )
     snapshot = db.execute(statement).all()
     # Release the read transaction before contacting the embedding service.
     db.rollback()
@@ -78,9 +81,9 @@ def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str |
     delete_vector_buckets(db, base_id=base_id)
     for row, vector in zip(snapshot, vectors, strict=True):
         db.execute(
-            update(KnowledgeChunk).where(
-                KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.id == row.id
-            ).values(embedding=vector)
+            update(KnowledgeChunk)
+            .where(KnowledgeChunk.knowledge_base_id == base_id, KnowledgeChunk.id == row.id)
+            .values(embedding=vector)
         )
     if supports_vector_index(provider.name):
         index_vectors(db, base_id, ((row.id, vector) for row, vector in zip(snapshot, vectors, strict=True)))
@@ -191,9 +194,7 @@ def replace_document_chunks(
     lock_knowledge_base(db, document.knowledge_base_id)
     old_count = (
         db.scalar(
-            select(func.count())
-            .select_from(KnowledgeChunk)
-            .where(KnowledgeChunk.document_id == document.id)
+            select(func.count()).select_from(KnowledgeChunk).where(KnowledgeChunk.document_id == document.id)
         )
         or 0
     )
@@ -201,10 +202,14 @@ def replace_document_chunks(
     if knowledge_base is not None:
         db.refresh(knowledge_base)
     if knowledge_base is not None and knowledge_base.embedding_model != provider.name:
-        other_chunk = db.scalar(select(KnowledgeChunk.id).where(
-            KnowledgeChunk.knowledge_base_id == document.knowledge_base_id,
-            KnowledgeChunk.document_id != document.id,
-        ).limit(1))
+        other_chunk = db.scalar(
+            select(KnowledgeChunk.id)
+            .where(
+                KnowledgeChunk.knowledge_base_id == document.knowledge_base_id,
+                KnowledgeChunk.document_id != document.id,
+            )
+            .limit(1)
+        )
         if other_chunk is not None:
             _assert_same_embedding(db, document.knowledge_base_id, provider)
     if old_count:
@@ -233,9 +238,7 @@ def replace_document_chunks(
 
     if knowledge_base is not None:
         knowledge_base.embedding_model = provider.name
-        knowledge_base.chunk_count = max(
-            0, (knowledge_base.chunk_count or 0) - old_count + len(chunks)
-        )
+        knowledge_base.chunk_count = max(0, (knowledge_base.chunk_count or 0) - old_count + len(chunks))
     document.chunk_count = len(chunks)
     return len(chunks)
 
@@ -263,9 +266,7 @@ def add_document(
         level = sensitivity.normalize(sensitivity_level)
         level_source = "manual"
     else:
-        level = sensitivity.normalize_or(
-            getattr(knowledge_base, "sensitivity", None), sensitivity.default_level()
-        )
+        level = sensitivity.normalize_or(getattr(knowledge_base, "sensitivity", None), sensitivity.default_level())
         level_source = "inherited"
     document = KnowledgeDocument(
         knowledge_base_id=knowledge_base.id,
@@ -334,12 +335,14 @@ def search_chunks(
                     documents = documents.where(KnowledgeDocument.source == source)
                 statement = statement.where(KnowledgeChunk.document_id.in_(documents))
             batch = db.scalars(
-                statement.order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
-                .limit(scan_limit + (1 if diagnostics is not None else 0))
+                statement.order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq).limit(
+                    scan_limit + (1 if diagnostics is not None else 0)
+                )
             ).all()
             indexed = (
                 keyword_candidates(db, statement, base_id, query_terms, keyword_limit)
-                if keyword_limit and (hybrid or not use_vectors) else []
+                if keyword_limit and (hybrid or not use_vectors)
+                else []
             )
             approximate = []
             if semantic_ranking and vector_limit and batch:
@@ -405,7 +408,8 @@ def search_chunks(
                 continue
             score = (
                 cosine(query_vector, list(row.embedding or []))
-                if use_vectors else overlap / max(1, len(query_features))
+                if use_vectors
+                else overlap / max(1, len(query_features))
             )
             if score > 0 and score >= minimum_score:
                 ranked.append((index, score))
@@ -426,7 +430,7 @@ def search_chunks(
     rerank_status = "disabled"
     rerank_ms = 0.0
     if settings.knowledge_rerank_enabled and len(ranked) > 1:
-        candidates = ranked[:max(top_k, min(settings.knowledge_rerank_candidates, 50))]
+        candidates = ranked[: max(top_k, min(settings.knowledge_rerank_candidates, 50))]
         started = perf_counter()
         order = rerank_chunks(query, [rows[index].text for index, _ in candidates])
         rerank_ms = round((perf_counter() - started) * 1000, 2)
@@ -503,9 +507,7 @@ def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:
     if not document_ids:
         return {}
     rows = db.execute(
-        select(KnowledgeDocument.id, KnowledgeDocument.name).where(
-            KnowledgeDocument.id.in_(document_ids)
-        )
+        select(KnowledgeDocument.id, KnowledgeDocument.name).where(KnowledgeDocument.id.in_(document_ids))
     ).all()
     return {row[0]: row[1] for row in rows}
 
@@ -526,38 +528,26 @@ def delete_document(db: Session, document: KnowledgeDocument) -> None:
     )
     knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
     if knowledge_base is not None:
-        knowledge_base.chunk_count = max(
-            0, (knowledge_base.chunk_count or 0) - (document.chunk_count or 0)
-        )
+        knowledge_base.chunk_count = max(0, (knowledge_base.chunk_count or 0) - (document.chunk_count or 0))
     db.delete(document)
 
 
-def list_visible_bases(
-    db: Session, *, limit: int = 50, offset: int = 0
-) -> tuple[list[KnowledgeBase], int]:
+def list_visible_bases(db: Session, *, limit: int = 50, offset: int = 0) -> tuple[list[KnowledgeBase], int]:
     """列出**用户可见**的知识库：系统库（产物索引）不出现在列表里。
 
     系统库装的是产物正文，不是用户上传的文档，所以不占用户的知识库列表。
     **检索照常**——系统库里的文档照样能被搜到、照样能被模型检索。
     """
     total = (
-        db.scalar(
-            select(func.count())
-            .select_from(KnowledgeBase)
-            .where(KnowledgeBase.is_system.is_(False))
-        )
-        or 0
+        db.scalar(select(func.count()).select_from(KnowledgeBase).where(KnowledgeBase.is_system.is_(False))) or 0
     )
-    items = (
-        db.scalars(
-            select(KnowledgeBase)
-            .where(KnowledgeBase.is_system.is_(False))
-            .order_by(KnowledgeBase.created_at.desc(), KnowledgeBase.id)
-            .limit(limit)
-            .offset(offset)
-        )
-        .all()
-    )
+    items = db.scalars(
+        select(KnowledgeBase)
+        .where(KnowledgeBase.is_system.is_(False))
+        .order_by(KnowledgeBase.created_at.desc(), KnowledgeBase.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
     return items, total
 
 

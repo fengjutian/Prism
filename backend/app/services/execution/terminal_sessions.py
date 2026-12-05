@@ -155,9 +155,7 @@ class TerminalSessionRegistry:
                     f"本租户的终端会话数已达上限（{settings.terminal_session_max_per_tenant}）",
                     status_code=409,
                 )
-            workspace = Path(
-                tempfile.mkdtemp(prefix="agent-session-", dir=settings.executor_workdir or None)
-            )
+            workspace = Path(tempfile.mkdtemp(prefix="agent-session-", dir=settings.executor_workdir or None))
             (workspace / "output").mkdir(parents=True, exist_ok=True)
             now = time.time()
             session = TerminalSession(

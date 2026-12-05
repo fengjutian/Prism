@@ -46,9 +46,7 @@ class _ScriptedProvider:
 
 
 def _say(text: str = "答案", *, prompt: int | None = None, completion: int | None = None):
-    return ModelReply(
-        text=text, prompt_tokens=prompt, completion_tokens=completion
-    )
+    return ModelReply(text=text, prompt_tokens=prompt, completion_tokens=completion)
 
 
 def _send(client, conversation, provider, monkeypatch, content="你好"):
@@ -64,9 +62,7 @@ def _send(client, conversation, provider, monkeypatch, content="你好"):
 def _platform_key() -> str:
     """造一把平台超管密钥。**没有 API 能授予它**，只能直接改库（这里就是这么做的）。"""
     with SessionLocal() as db:
-        record, raw = ApiKeyService(db).create(
-            name=f"platform-{uuid4().hex[:8]}", role="admin"
-        )
+        record, raw = ApiKeyService(db).create(name=f"platform-{uuid4().hex[:8]}", role="admin")
         record.is_platform_admin = True
         db.commit()
     return raw
@@ -98,9 +94,7 @@ def test_price_table_matches_versioned_model_names():
 
 
 def test_default_price_is_used_as_a_fallback():
-    table = parse_price_table(
-        json.dumps({"default": {"input": 1.0, "output": 1.0}})
-    )
+    table = parse_price_table(json.dumps({"default": {"input": 1.0, "output": 1.0}}))
     assert table.cost_micros("anything", 1000, 1000) == 2000
 
 
@@ -180,9 +174,7 @@ def test_timeline_carries_cost_per_bucket(client, conversation, monkeypatch):
     provider = _ScriptedProvider([_say(prompt=1000, completion=500)])
     _send(client, conversation, provider, monkeypatch)
 
-    timeline = client.get(
-        "/api/v1/usage/timeline", params={"days": 2, "bucket": "day"}
-    ).json()
+    timeline = client.get("/api/v1/usage/timeline", params={"days": 2, "bucket": "day"}).json()
     assert sum(item["cost_micros"] for item in timeline) == 6000
     assert sum(item["runs_with_cost"] for item in timeline) == 1
 
@@ -221,24 +213,18 @@ def test_platform_endpoint_rejects_tenant_admin(client, conversation):
     assert "平台超管" in response.json()["error"]["message"]
 
 
-def test_platform_endpoint_aggregates_across_tenants(
-    client, conversation, tenant_key, monkeypatch
-):
+def test_platform_endpoint_aggregates_across_tenants(client, conversation, tenant_key, monkeypatch):
     monkeypatch.setattr(settings, "model_prices", PRICES)
     key = _platform_key()
 
     # 默认租户跑一次
-    provider = _ScriptedProvider(
-        [_say(prompt=1000, completion=0), _say(prompt=1000, completion=0)]
-    )
+    provider = _ScriptedProvider([_say(prompt=1000, completion=0), _say(prompt=1000, completion=0)])
     _send(client, conversation, provider, monkeypatch, content="默认租户")
 
     # tenant-b 跑一次
     other = tenant_key("tenant-b")
     headers = {"Authorization": f"Bearer {other}"}
-    agent_b = client.post(
-        "/api/v1/agents", json={"name": "B 的 Agent"}, headers=headers
-    ).json()
+    agent_b = client.post("/api/v1/agents", json={"name": "B 的 Agent"}, headers=headers).json()
     conversation_b = client.post(
         f"/api/v1/agents/{agent_b['id']}/conversations",
         json={"title": "B 的会话"},

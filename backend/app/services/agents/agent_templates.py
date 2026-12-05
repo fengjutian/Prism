@@ -66,6 +66,7 @@ def system_prompt_limit() -> int:
     """system prompt 的实际上限（与 DTO 校验、界面上限同源）。"""
     return settings.system_prompt_limit
 
+
 _CLOSING_FENCE = re.compile(r"^---[ \t]*$", re.MULTILINE)
 _MAX_HEADER_CHARS = 4096
 
@@ -130,9 +131,7 @@ class AgentCatalog:
             items = [
                 item
                 for item in items
-                if needle in item.name.lower()
-                or needle in item.description.lower()
-                or needle in item.slug.lower()
+                if needle in item.name.lower() or needle in item.description.lower() or needle in item.slug.lower()
             ]
         items.sort(key=lambda item: (item.division, item.slug))
         return items
@@ -177,7 +176,7 @@ def parse_agent_markdown(text: str) -> tuple[dict, str]:
         raise ValueError(f"角色定义文件头不是合法 YAML: {exc}") from exc
     if not isinstance(metadata, dict):
         raise ValueError("角色定义文件头不是映射")
-    body = remaining[closing.end():].strip()
+    body = remaining[closing.end() :].strip()
     return metadata, body
 
 
@@ -251,9 +250,7 @@ def load_catalog(root: Path = LIBRARY_ROOT) -> AgentCatalog:
                     continue
                 name = str(metadata.get("name") or "").strip()
                 if not name:
-                    logger.warning(
-                        "角色定义缺少 name，已跳过", extra={"fields": {"file": path.name}}
-                    )
+                    logger.warning("角色定义缺少 name，已跳过", extra={"fields": {"file": path.name}})
                     continue
                 template = AgentTemplate(
                     slug=slug,
@@ -341,9 +338,7 @@ def _unique_agent_name(db, base: str, taken: set[str] | None = None) -> str:
     """
     base = base[:120] or "Agent"
     used = set(taken or ())
-    used.update(
-        str(row) for row in db.scalars(select(Agent.name)).all() if row
-    )
+    used.update(str(row) for row in db.scalars(select(Agent.name)).all() if row)
     candidate = base
     suffix = 1
     while candidate in used:
@@ -406,9 +401,7 @@ def instantiate_agent(
     却凭空多出两个子 Agent 是惊吓而不是便利。
     """
     expert = template.expert
-    skills, skipped_skills = _merge_bundled_skills(
-        db, list(skill_names or []), expert.skills if expert else ()
-    )
+    skills, skipped_skills = _merge_bundled_skills(db, list(skill_names or []), expert.skills if expert else ())
     secrets = list(secret_names or [])
     assert_skills_exist(db, skills)
     assert_secrets_exist(db, secrets)

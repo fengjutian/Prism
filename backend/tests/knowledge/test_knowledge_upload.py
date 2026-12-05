@@ -4,7 +4,6 @@
 都需要先 `_drain()` 把队列跑空，才能断言「内容可检索」。
 """
 
-
 import asyncio
 from io import BytesIO
 
@@ -207,7 +206,8 @@ def test_folder_import_browsing_and_rename_keep_index_and_original(client, monke
     assert upload("../outside").status_code == 422
     assert upload("C:\\absolute").status_code == 422
     assert client.get(root + "/folders").json() == [
-        {"name": "Guides", "path": "Guides"}, {"name": "guides", "path": "guides"},
+        {"name": "Guides", "path": "Guides"},
+        {"name": "guides", "path": "guides"},
     ]
     assert client.get(root + "/folders", params={"folder": "Guides"}).json() == [
         {"name": "Setup", "path": "Guides/Setup"},
@@ -235,7 +235,8 @@ def test_folder_import_browsing_and_rename_keep_index_and_original(client, monke
         created = client.post(root + "/folders", json={"folder_path": "Guides/Empty"})
         assert created.status_code == 201, created.text
     assert client.get(root + "/folders", params={"folder": "Guides"}).json() == [
-        {"name": "Empty", "path": "Guides/Empty"}, {"name": "Setup", "path": "Guides/Setup"},
+        {"name": "Empty", "path": "Guides/Empty"},
+        {"name": "Setup", "path": "Guides/Setup"},
     ]
     assert client.get(root + "/documents", params={"folder": "Guides/Empty"}).json()["total"] == 0
     moved = client.patch(path + "/folder", json={"folder_path": "Guides/Empty"})
@@ -267,9 +268,7 @@ def test_upload_returns_pending_and_indexes_in_background(client):
 
     _drain()
 
-    refreshed = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{body['id']}"
-    ).json()
+    refreshed = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{body['id']}").json()
     assert refreshed["index_status"] == "ready"
     assert refreshed["chunk_count"] >= 1
 
@@ -279,9 +278,7 @@ def test_uploaded_content_is_searchable(client):
     _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
     _drain()
 
-    hits = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算 复核"}
-    ).json()
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "预算 复核"}).json()
     assert hits["count"] >= 1
     assert "预算" in hits["hits"][0]["text"]
 
@@ -293,9 +290,7 @@ def test_upload_html(client):
     assert response.status_code == 201, response.text
     _drain()
 
-    hits = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "灾备 深圳"}
-    ).json()
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "灾备 深圳"}).json()
     assert hits["count"] >= 1
     assert "深圳" in hits["hits"][0]["text"]
 
@@ -317,9 +312,7 @@ def test_upload_docx_includes_body_and_table(client):
     response = _upload(client, base["id"], "报告.docx", stream.getvalue())
     assert response.status_code == 201, response.text
     _drain()
-    hits = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "采购 预算"}
-    ).json()
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "采购 预算"}).json()
     assert "采购审批\n采购预算" in hits["hits"][0]["text"]
 
 
@@ -330,9 +323,7 @@ def test_upload_xlsx_extracts_multiple_sheets(client):
     workbook.create_sheet("Empty")
     stream = BytesIO()
     workbook.save(stream)
-    assert extract_text("budget.xlsx", stream.getvalue()) == (
-        "# Sheet\nBudget\t12\n\n# Review\nApproved\tTRUE"
-    )
+    assert extract_text("budget.xlsx", stream.getvalue()) == ("# Sheet\nBudget\t12\n\n# Review\nApproved\tTRUE")
     base = _create_base(client)
     response = _upload(client, base["id"], "budget.xlsx", stream.getvalue())
     assert response.status_code == 201, response.text
@@ -346,9 +337,7 @@ def test_upload_corrupt_office_file(client):
 
     _drain()
 
-    document = client.get(
-        f"/api/v1/knowledge-bases/{base['id']}/documents/{response.json()['id']}"
-    ).json()
+    document = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents/{response.json()['id']}").json()
     assert document["index_status"] == "failed"
     assert document["index_error"]
 
@@ -393,6 +382,7 @@ def test_upload_is_tenant_scoped(client, tenant_key):
     )
     assert response.status_code == 404
 
+
 # ---------------------------------------------------------------------------
 # 依赖缺失时的降级（不能让整个应用起不来）
 # ---------------------------------------------------------------------------
@@ -418,9 +408,5 @@ def test_app_registers_exactly_one_upload_route():
     """两个路由（真实/降级）只能注册一个，否则同路径会撞车。"""
     from app.main import app
 
-    uploads = [
-        route
-        for route in app.routes
-        if getattr(route, "path", "").endswith("/documents/upload")
-    ]
+    uploads = [route for route in app.routes if getattr(route, "path", "").endswith("/documents/upload")]
     assert len(uploads) == 1

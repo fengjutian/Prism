@@ -44,9 +44,7 @@ def _send(client, conversation, text: str = "帮我回显一下"):
     )
 
 
-def test_only_allowed_tools_are_advertised_to_the_model(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_only_allowed_tools_are_advertised_to_the_model(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)
 
@@ -66,9 +64,7 @@ def test_no_tool_is_advertised_when_policy_denies_all(client, conversation, echo
     assert provider.calls[0]["tools"] is None
 
 
-def test_tool_call_is_executed_then_final_answer(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_tool_call_is_executed_then_final_answer(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([_echo_call("hi"), ModelReply(text="最终答案")])
     _use(monkeypatch, provider)
 
@@ -78,9 +74,7 @@ def test_tool_call_is_executed_then_final_answer(
     body = response.json()
     assert body["assistant_message"]["content"] == "最终答案"
 
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": body["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["total"] == 1
     record = invocations["items"][0]
     assert record["status"] == "succeeded"
@@ -104,9 +98,7 @@ def test_tool_result_is_fed_back_to_the_model(client, conversation, allow_echo, 
     assert payload["result"] == {"text": "hi"}
 
 
-def test_denied_tool_call_is_reported_back_not_executed(
-    client, conversation, echo_tool, monkeypatch
-):
+def test_denied_tool_call_is_reported_back_not_executed(client, conversation, echo_tool, monkeypatch):
     """模型请求一个未被放行的工具：拒绝原因要回灌给模型，而不是假装成功。"""
     provider = ScriptedProvider([_echo_call("hi"), ModelReply(text="我无法调用该工具")])
     _use(monkeypatch, provider)
@@ -115,15 +107,11 @@ def test_denied_tool_call_is_reported_back_not_executed(
     body = response.json()
     assert body["assistant_message"]["content"] == "我无法调用该工具"
 
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": body["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["items"][0]["status"] == "denied"
     assert invocations["items"][0]["error_code"] == "policy_denied"
 
-    tool_message = [
-        m for m in provider.calls[1]["messages"] if m["role"] == "tool"
-    ][0]
+    tool_message = [m for m in provider.calls[1]["messages"] if m["role"] == "tool"][0]
     payload = json.loads(tool_message["content"])
     assert payload["status"] == "denied"
     assert payload["error"]["code"] == "policy_denied"
@@ -138,9 +126,7 @@ def test_invalid_arguments_from_model_are_denied(client, conversation, allow_ech
     _use(monkeypatch, provider)
 
     body = _send(client, conversation).json()
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": body["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["items"][0]["status"] == "denied"
     assert invocations["items"][0]["error_code"] == "tool_arguments_invalid"
 
@@ -154,9 +140,7 @@ def test_unknown_tool_request_is_denied(client, conversation, monkeypatch):
     _use(monkeypatch, provider)
 
     body = _send(client, conversation).json()
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": body["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["items"][0]["error_code"] == "tool_not_found"
 
 
@@ -170,7 +154,5 @@ def test_loop_stops_at_max_iterations(client, conversation, allow_echo, monkeypa
     assert body["assistant_message"]["content"] == max_iterations_message(limit)
     assert len(provider.calls) == limit
 
-    invocations = client.get(
-        "/api/v1/tool-invocations", params={"run_id": body["run_id"]}
-    ).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["total"] == limit

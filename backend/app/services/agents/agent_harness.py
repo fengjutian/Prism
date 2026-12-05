@@ -75,8 +75,7 @@ def _to_harness_reply(reply: ModelReply) -> Reply:
     return Reply(
         text=reply.text,
         tool_calls=tuple(
-            HarnessToolCall(id=call.id, name=call.name, arguments=call.arguments)
-            for call in reply.tool_calls
+            HarnessToolCall(id=call.id, name=call.name, arguments=call.arguments) for call in reply.tool_calls
         ),
         prompt_tokens=reply.prompt_tokens,
         completion_tokens=reply.completion_tokens,
@@ -89,8 +88,14 @@ class _ModelPort:
     """模型端口：**永远走流式**，非流式由 `run_loop` 把流收干。"""
 
     def __init__(
-        self, gateway: Gateway, runtime: AgentRuntime, ctx: RunContext, state: _RunState,
-        db: Session, *, check_output: bool = False,
+        self,
+        gateway: Gateway,
+        runtime: AgentRuntime,
+        ctx: RunContext,
+        state: _RunState,
+        db: Session,
+        *,
+        check_output: bool = False,
     ) -> None:
         self._gateway = gateway
         self._runtime = runtime
@@ -125,9 +130,7 @@ class _ModelPort:
         reply = ModelReply()
         buffered: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
-            async for event in self._gateway.stream(
-                model=state.agent.model, messages=messages, tools=tools
-            ):
+            async for event in self._gateway.stream(model=state.agent.model, messages=messages, tools=tools):
                 if isinstance(event, TextDelta):
                     if self._check_output:
                         # 输出审核必须先收全再发给客户端：否则违规内容已经流到屏幕上，
@@ -138,9 +141,7 @@ class _ModelPort:
                 elif isinstance(event, StreamDone):
                     reply = event.reply
                     if self._check_output and not reply.tool_calls:
-                        result = guardrails.check(
-                            self._db, reply.text, "output", run_id=state.run_id
-                        )
+                        result = guardrails.check(self._db, reply.text, "output", run_id=state.run_id)
                         if result.blocked:
                             state.recorder.event(
                                 "guardrail.blocked",
@@ -155,9 +156,7 @@ class _ModelPort:
                                 ErrorCode.GUARDRAIL_BLOCKED,
                                 "回复被内容审核拦截",
                                 status_code=400,
-                                details={
-                                    "rules": sorted({hit.rule for hit in result.hits})
-                                },
+                                details={"rules": sorted({hit.rule for hit in result.hits})},
                             )
                         if result.text != reply.text:
                             reply.text = result.text
@@ -207,9 +206,7 @@ class _ToolPort:
 
 
 class _Hooks(Hooks):
-    def __init__(
-        self, db: Session, runtime: AgentRuntime, ctx: RunContext, state: _RunState
-    ) -> None:
+    def __init__(self, db: Session, runtime: AgentRuntime, ctx: RunContext, state: _RunState) -> None:
         self._db = db
         self._runtime = runtime
         self._ctx = ctx
@@ -225,9 +222,7 @@ class _Hooks(Hooks):
             return None
         used = self._runtime._budget_used_tokens(state)
         limit = runtime_config.get_setting("max_tokens_per_run")
-        state.recorder.event(
-            "run.budget_exhausted", iteration=ctx.turn, used_tokens=used, limit=limit
-        )
+        state.recorder.event("run.budget_exhausted", iteration=ctx.turn, used_tokens=used, limit=limit)
         return BudgetInfo(used=used, limit=limit, message=budget_exhausted_message(limit))
 
     def max_turns_message(self, limit: int) -> str:
@@ -238,9 +233,7 @@ class _Hooks(Hooks):
 
     def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
-        message = AgentRuntime._tool_result_message(
-            app_call, outcome.data["raw"], outcome.data.get("offloaded")
-        )
+        message = AgentRuntime._tool_result_message(app_call, outcome.data["raw"], outcome.data.get("offloaded"))
         # 数据面审核（FR-5）：工具结果在回灌模型之前过一遍。
         # **落库的 invocation 保持原文**——那是证据；这里改的只是给模型看的那份。
         guard = guardrails.check_surface(
@@ -266,9 +259,7 @@ class _Hooks(Hooks):
         if not raw:
             return
         # 按「整批结果」做事：工作区产出的图片要在下一轮请求前回灌给模型。
-        await self._runtime._attach_workspace_images(
-            self._db, self._state, raw, iteration=ctx.turn
-        )
+        await self._runtime._attach_workspace_images(self._db, self._state, raw, iteration=ctx.turn)
 
     async def on_finish(self, ctx: RunContext, result: Any) -> None:
         self._ctx.data["messages"] = self._runtime._finish(
@@ -291,7 +282,8 @@ class _Hooks(Hooks):
                     response=result.answer,
                 )
                 self._state.recorder.event(
-                    "cache.store", model=self._state.agent.model,
+                    "cache.store",
+                    model=self._state.agent.model,
                     answer_chars=len(result.answer),
                 )
                 self._db.commit()
@@ -331,11 +323,12 @@ class HarnessRun:
         )
         return LoopConfig(
             model=_ModelPort(
-                gateway, self._runtime, self._ctx, state, self._db,
-                check_output=(
-                    settings.guardrail_enabled
-                    and guardrails.has_policies(self._db, "output")
-                ),
+                gateway,
+                self._runtime,
+                self._ctx,
+                state,
+                self._db,
+                check_output=(settings.guardrail_enabled and guardrails.has_policies(self._db, "output")),
             ),
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
@@ -353,7 +346,7 @@ class HarnessRun:
             prompt=self._state.user_content,
         )
 
-    def _finish_cache(self, hit:Any) -> tuple[Message, Message]:
+    def _finish_cache(self, hit: Any) -> tuple[Message, Message]:
         self._state.recorder.event(
             "cache.hit",
             entry_id=hit.entry_id,
@@ -420,9 +413,7 @@ class HarnessRun:
             }
         except GeneratorExit:
             # 客户端中途断开：把运行标记出来，避免永远停留在 running。
-            self._runtime._fail(
-                self._db, self._state, "client_disconnected", "客户端在流式中断开了连接"
-            )
+            self._runtime._fail(self._db, self._state, "client_disconnected", "客户端在流式中断开了连接")
             raise
         except Exception as exc:
             self._fail(exc)
@@ -457,9 +448,7 @@ class HarnessRun:
                 "type": "completed",
                 "run_id": state.run_id,
                 "user_message": MessageRead.model_validate(user_message).model_dump(mode="json"),
-                "assistant_message": MessageRead.model_validate(assistant_message).model_dump(
-                    mode="json"
-                ),
+                "assistant_message": MessageRead.model_validate(assistant_message).model_dump(mode="json"),
             }
         return None
 

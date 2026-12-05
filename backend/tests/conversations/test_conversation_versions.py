@@ -122,15 +122,14 @@ def test_versions_are_tenant_scoped(client, conversation, tenant_key):
     client.post(f"/api/v1/conversations/{conversation['id']}/versions", json={})
     other = tenant_key("tenant-b")
     response = client.get(
-        f"/api/v1/conversations/{conversation['id']}/versions", headers=H(other),
+        f"/api/v1/conversations/{conversation['id']}/versions",
+        headers=H(other),
     )
     assert response.status_code == 404
 
 
 def test_missing_version_is_404(client, conversation):
-    assert (
-        client.get(f"/api/v1/conversations/{conversation['id']}/versions/99").status_code == 404
-    )
+    assert client.get(f"/api/v1/conversations/{conversation['id']}/versions/99").status_code == 404
 
 
 def test_fork_still_copies_message_fields_verbatim(client, conversation):
@@ -149,10 +148,7 @@ def test_fork_still_copies_message_fields_verbatim(client, conversation):
             .all()
         )
         copied = (
-            db.query(Message)
-            .filter_by(conversation_id=fork_id)
-            .order_by(Message.created_at, Message.id)
-            .all()
+            db.query(Message).filter_by(conversation_id=fork_id).order_by(Message.created_at, Message.id).all()
         )
 
     assert len(copied) == len(source) == 3

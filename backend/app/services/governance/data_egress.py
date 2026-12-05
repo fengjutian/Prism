@@ -134,16 +134,18 @@ def check_destination(kind: str, destination: str, level: str | None = None) -> 
 
     logger.info(
         "data egress policy decision",
-        extra={"fields": {
-            "tenant_id": tenant_id,
-            "run_id": run_id_var.get(),
-            "actor": (principal.user_id or principal.key_id) if principal else None,
-            "kind": kind,
-            "destination_hash": sha256(entry.encode()).hexdigest(),
-            "decision": "allow" if allowed else "deny",
-            "sensitivity": effective_level,
-            "max_sensitivity": rule.max_sensitivity if rule else None,
-        }},
+        extra={
+            "fields": {
+                "tenant_id": tenant_id,
+                "run_id": run_id_var.get(),
+                "actor": (principal.user_id or principal.key_id) if principal else None,
+                "kind": kind,
+                "destination_hash": sha256(entry.encode()).hexdigest(),
+                "decision": "allow" if allowed else "deny",
+                "sensitivity": effective_level,
+                "max_sensitivity": rule.max_sensitivity if rule else None,
+            }
+        },
     )
 
     if not allowed:
