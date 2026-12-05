@@ -39,6 +39,21 @@ def assert_skills_exist(db: Session, names: list[str] | None) -> None:
         )
 
 
+def inactive_skills(db: Session, names: list[str] | None) -> list[str]:
+    """存在的技能里，**已停用**的那些（保持传入顺序）。
+
+    回滚用得上：停用不构成 422（那是管理员的选择），但恢复配置后
+    这些技能不会生效——不说出来，用户会以为回滚没生效或技能丢了。
+    """
+    if not names:
+        return []
+    rows = db.execute(
+        select(Skill.name, Skill.enabled).where(Skill.name.in_(names))
+    ).all()
+    disabled = {name for name, enabled in rows if not enabled}
+    return [name for name in names if name in disabled]
+
+
 def find_referencing_agents(db: Session, name: str) -> list[Agent]:
     """找出引用了该技能名称的 Agent。
 

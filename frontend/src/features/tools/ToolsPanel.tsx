@@ -446,7 +446,10 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           description={t("插件可以照常使用，但钩子开关显示的状态可能不准。")}
           action={<Button size="small" onClick={()=>void reload()}>{t("重试")}</Button>}/>}
         <List size="small" loading={loading} dataSource={plugins}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("插件目录里没有可用插件。")}/>}}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={failed.plugins
+              ? t("加载失败：无法判断是否有插件。")
+              : t("插件目录里没有可用插件。")}/>}}
           renderItem={(plugin)=>{
             const kindLabel=plugin.kind==="skill"?t("技能"):plugin.kind==="hook"?t("钩子"):"";
             const imported=importedSkills[plugin.name];
@@ -544,7 +547,10 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
           description={t("下面的空列表不代表没有服务器——MCP 接口当前不可用。")}
           action={<Button size="small" onClick={()=>void reloadMcp()}>{t("重试")}</Button>}/>}
         <List size="small" dataSource={mcpServers}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有声明或安装任何 MCP 服务器。")}/>}}
+          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={failed.mcp
+              ? t("加载失败：无法判断有没有 MCP 服务器。")
+              : t("还没有声明或安装任何 MCP 服务器。")}/>}}
           renderItem={(server)=><List.Item actions={server.source==="installed"
             ? [<Button key="uninstall" size="small" disabled={!canManageMarket||busy}
                 onClick={()=>void uninstallMcp(server.name)}>{t("卸载")}</Button>]

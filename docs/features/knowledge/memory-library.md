@@ -388,7 +388,7 @@ session 级临时目录会让用例互相看到对方的记忆。
 | `GET /api/v1/memories/candidates?agent_id=&status=` | 列出候选（默认 pending），带断言、来源原话、置信度、重要度、主体 |
 | `POST /api/v1/memories/candidates/{id}/promote` | 走库的 5 项检查晋升；重复/冲突由库裁决，不在这里重写规则 |
 | `POST /api/v1/memories/candidates/{id}/reject` | 标记 `rejected`（软拒绝，证据仍在） |
-| `frontend/src/features/memory/MemoryCandidates.tsx` | 选 Agent → 待审候选列表 → 晋升 / 丢弃；裁决后刷新记忆列表 |
+| `frontend/src/features/memory/MemoryReview.tsx` | 选 Agent → 待审候选列表 → 晋升 / 丢弃；裁决后刷新记忆列表 |
 
 「从会话提炼」也已接上：聊天页标题栏新增「提炼记忆」按钮，调
 `POST /api/v1/conversations/{id}/memories/distill`，成功后就地显示「已提炼 N 条」，
@@ -408,10 +408,19 @@ session 级临时目录会让用例互相看到对方的记忆。
 对账的判定在库里：同一主体/范围、互斥、有原文引用才软失效旧原子并生成替换候选；
 `uncertain` 时原记忆不动。失败会变成 502 而不是 500。
 
-**还没统一的一处**：记忆页的「待审记忆」列表仍是词法打分（`review_candidates`），
-而对账产生的冲突进入候选（`conflict` / `needs_review`），在「提炼候选」页按状态
-展示。两套待审语义没有合并成一个列表，下一步要决定：冲突候选用「晋升 / 丢弃」，
-还是沿用「保留召回 / 暂停召回」。
+### 统一待审列表（A 方案）
+
+之前记忆页有两个「待审」：强记忆词法命中的原子、以及提炼/对账产生的候选，动作还不同。
+现在合成一个列表：
+
+| 类型 | 来源 | 动作 | 影响 |
+|---|---|---|---|
+| `candidate` | L1 候选（pending / conflict / needs_review） | 晋升 / 丢弃 | 改事实 |
+| `recall` | 已是原子、但与人工资料冲突 | 保留召回 / 暂停召回 | 改注入，不改事实 |
+
+接口 `GET /agents/{id}/memory-review` 一次返回两类（同一条断言已有候选时不再重复列召回项），
+每条带 `actions` 告诉前端显示哪组按钮。前端在同一个「待审」卡片里分组渲染：
+「事实候选」在上，「召回冲突」在下。`MemoryPolicy` 只保留文档编辑、对账状态与已审记录。
 
 ### M4 实测（第一批：统计与存储占用）
 

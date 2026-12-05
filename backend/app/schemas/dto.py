@@ -317,6 +317,9 @@ class AgentRestoreResult(BaseModel):
     agent: AgentRead
     restored_version: int
     changed_fields: list[str]
+    # 快照里引用、但当前**已停用**的技能：配置恢复了，这几项不会生效。
+    # 停用不阻断回滚（那是管理员的选择），但必须让用户看见。
+    inactive_skills: list[str] = Field(default_factory=list)
 
 
 class AgentReleaseCreate(BaseModel):

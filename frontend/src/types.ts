@@ -84,7 +84,13 @@ export interface AgentVersion {
 export interface AgentVersionDetail extends AgentVersion { snapshot:Record<string,unknown> }
 
 /** 回滚结果：报告实际改了哪些字段，否则用户只能自己对比前后两个 Agent。 */
-export interface AgentRestoreResult { agent:Agent; restored_version:number; changed_fields:string[] }
+export interface AgentRestoreResult {
+  agent:Agent;
+  restored_version:number;
+  changed_fields:string[];
+  /** 快照里引用、但当前已停用的技能：配置恢复了，这几项不会生效。 */
+  inactive_skills:string[];
+}
 export interface Skill { id:string; name:string; description:string; enabled:boolean }
 
 

@@ -3,7 +3,7 @@ import {Link} from "react-router-dom";
 import {App, AutoComplete, Button, Card, Checkbox, Drawer, Empty, Field, Input, List, Modal, Select, Slider, Space, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import {AgentMcpSettings} from "./AgentMcpSettings";
-import type {Agent,AgentRelease,AgentVersion,KnowledgeBase,Secret,Skill} from "../../types";
+import type {Agent,AgentRelease,AgentVersion,KnowledgeBase,Secret,SensitivityLevel,Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
 import {RefreshCw} from "lucide-react";
@@ -18,6 +18,8 @@ interface Values {
   skill_names:string[];
   secret_names:string[];
   default_knowledge_base_ids:string[];
+  /** 可处理的数据级别上限（V0.5）；缺省 L4（不限制）。 */
+  sensitivity_cap:SensitivityLevel;
 }
 
 const MAX_SKILLS=20;
@@ -34,7 +36,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
   const promptLimit=useAuth((state)=>state.me)?.system_prompt_max_chars;
   const [draft,setDraft]=useState<Values>({
     name:"",description:"",model:"",system_prompt:DEFAULT_SYSTEM_PROMPT,
-    skill_names:[],secret_names:[],default_knowledge_base_ids:[],
+    skill_names:[],secret_names:[],default_knowledge_base_ids:[],sensitivity_cap:"L4",
   });
   const [formError,setFormError]=useState("");
 
@@ -75,6 +77,7 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       skill_names:agent?.skill_names ?? [],
       secret_names:agent?.secret_names ?? [],
       default_knowledge_base_ids:agent?.default_knowledge_base_ids ?? [],
+      sensitivity_cap:agent?.sensitivity_cap ?? "L4",
     });
     if(agent) return;
     // 新建时用平台设置的默认模型预填；拿不到就留空，让人手动填。
@@ -126,11 +129,11 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
       const payload={name:values.name.trim(),description:values.description?.trim()||null,
         model:values.model.trim(),system_prompt:values.system_prompt,
         skill_names:values.skill_names ?? [],secret_names:values.secret_names ?? [],
-        default_knowledge_base_ids:values.default_knowledge_base_ids};
+        default_knowledge_base_ids:values.default_knowledge_base_ids,sensitivity_cap:values.sensitivity_cap};
       const saved=agent
         ? await api.updateAgent(agent.id,{name:payload.name,description:payload.description,
           model:payload.model,system_prompt:payload.system_prompt,skill_names:payload.skill_names,
-          secret_names:payload.secret_names,default_knowledge_base_ids:payload.default_knowledge_base_ids})
+          secret_names:payload.secret_names,default_knowledge_base_ids:payload.default_knowledge_base_ids,sensitivity_cap:payload.sensitivity_cap})
         : await api.createAgent({...payload,description:payload.description ?? ""});
       message.success(t("Agent 已保存。"));
       onSaved(saved);
@@ -181,7 +184,13 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
     setBusyVersion(version.id);
     try {
       const result=await api.restoreAgentVersion(agent.id,version.id);
-      message.success(t("已回滚到 v{0}。",version.version));
+      if(result.inactive_skills.length){
+        // 回滚成功 ≠ 技能生效：停用的技能在运行时会被跳过，必须当场说清楚
+        message.warning(t("已回滚到 v{0}，但技能 {1} 已停用，不会生效。",
+          version.version,result.inactive_skills.join("、")));
+      } else {
+        message.success(t("已回滚到 v{0}。",version.version));
+      }
       onSaved(result.agent);
       await refreshVersions(agent.id);
     } catch(error) { onError(error); }
@@ -272,6 +281,19 @@ export function AgentEditor({agent,open,onClose,onSaved,onError}:{
         <AutoComplete options={models.map((model)=>({value:model}))}
           value={draft.model} onChange={(value)=>updateDraft({model:value})}
           placeholder={t("选择模型或直接输入")}/>
+      </Field>
+      <Field label={t("数据级别上限")}
+        extra={<Typography.Text type="secondary">
+          {t("超过上限的数据不会进入这个 Agent 的上下文；默认 L4（不限制）。")}
+        </Typography.Text>}>
+        <Select style={{width:220}} value={draft.sensitivity_cap}
+          onChange={(value)=>updateDraft({sensitivity_cap:value as SensitivityLevel})}
+          options={[
+            {value:"L1",label:"L1 · "+t("公开")},
+            {value:"L2",label:"L2 · "+t("内部")},
+            {value:"L3",label:"L3 · "+t("机密")},
+            {value:"L4",label:"L4 · "+t("绝密（不限制）")},
+          ]}/>
       </Field>
       <Field label={t("技能绑定")}
         extra={<Typography.Text type="secondary">

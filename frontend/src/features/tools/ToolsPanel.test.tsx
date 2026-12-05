@@ -154,3 +154,53 @@ describe("插件分区", () => {
     expect(mocks.upgradeMarketPlugin).toHaveBeenCalledWith("weather_card");
   });
 });
+
+describe("端点故障与空列表", () => {
+  it("确实没有插件时才显示空态",async()=>{
+    mocks.plugins.mockImplementationOnce(async()=>[] as never);
+    await render();
+    await act(async()=>{await Promise.resolve();});
+    const html=document.body.innerHTML;
+    expect(html).toContain("插件目录里没有可用插件");
+    expect(html).not.toContain("插件目录加载失败");
+  });
+
+  it("插件接口失败时给「加载失败 + 重试」，不伪装成空目录",async()=>{
+    mocks.plugins.mockImplementationOnce(async()=>{throw new Error("boom");});
+    await render();
+    await act(async()=>{await Promise.resolve();});
+
+    let html=document.body.innerHTML;
+    expect(html).toContain("插件目录加载失败");
+    expect(html).not.toContain("插件目录里没有可用插件");
+
+    // 重试：这次接口恢复，提示消失、列表出现
+    clickByText("重试");
+    await act(async()=>{await Promise.resolve();});
+    html=document.body.innerHTML;
+    expect(html).not.toContain("插件目录加载失败");
+    expect(html).toContain("v1.2.0");
+  });
+
+  it("钩子接口失败但插件正常时，只提示「状态未知」",async()=>{
+    mocks.pluginHooks.mockImplementationOnce(async()=>{throw new Error("boom");});
+    await render();
+    await act(async()=>{await Promise.resolve();});
+
+    const html=document.body.innerHTML;
+    expect(html).toContain("钩子状态加载失败");
+    expect(html).not.toContain("插件目录加载失败");
+    // 插件本身照常展示——降级不等于整块不可用
+    expect(html).toContain("v1.2.0");
+  });
+
+  it("MCP 接口失败时同样区分「空」与「不可用」",async()=>{
+    mocks.mcpServers.mockImplementationOnce(async()=>{throw new Error("boom");});
+    await render();
+    await act(async()=>{await Promise.resolve();});
+
+    const html=document.body.innerHTML;
+    expect(html).toContain("MCP 服务器加载失败");
+    expect(html).not.toContain("还没有声明或安装任何 MCP 服务器");
+  });
+});

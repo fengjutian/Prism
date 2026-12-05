@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useState} from "react";
-import {Button, Card, Empty, Input, Modal, Space, Table, Tag, Tooltip, Typography} from "../../shared/ui/kit";
+import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api,downloadArtifact} from "../../api";
-import type {Artifact} from "../../types";
+import type {Artifact,SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -21,6 +21,7 @@ export function ArtifactPanel({onError,initialFocus}:{
   const [total,setTotal]=useState(0);
   const [toolName,setToolName]=useState("");
   const [runId,setRunId]=useState("");
+  const [levelFilter,setLevelFilter]=useState<"" | SensitivityLevel>("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [copied,setCopied]=useState("");
@@ -28,6 +29,8 @@ export function ArtifactPanel({onError,initialFocus}:{
   const [preview,setPreview]=useState<{filename:string;markdown:string}|null>(null);
   const [previewing,setPreviewing]=useState(false);
   const shown=focused ? [focused,...items.filter(item=>item.id!==focused.id)] : items;
+  // 级别筛选在客户端做：一页最多 100 条，没必要为它加一个接口参数。
+  const filtered=levelFilter ? shown.filter(item=>item.sensitivity===levelFilter) : shown;
 
   const reload=useCallback(async()=>{
     setBusy(true);
@@ -80,6 +83,10 @@ export function ArtifactPanel({onError,initialFocus}:{
         {value}
       </span>},
     {title:t("工具"),dataIndex:"tool_name",key:"tool_name",width:130},
+    {title:t("级别"),dataIndex:"sensitivity",key:"sensitivity",width:80,
+      render:(value:SensitivityLevel|undefined)=>value
+        ? <Tag color={value==="L4"?"error":value==="L3"?"warning":"default"}>{value}</Tag>
+        : <span className="muted">—</span>},
     {title:t("大小"),dataIndex:"size_bytes",key:"size_bytes",width:90,
       render:(value:number)=><Typography.Text type="secondary">{fileSize(value)}</Typography.Text>},
     {title:t("生成时间"),dataIndex:"created_at",key:"created_at",width:170,
@@ -104,6 +111,12 @@ export function ArtifactPanel({onError,initialFocus}:{
             onChange={(event)=>{ setFocused(null); setToolName(event.target.value); }}/>
         <Input aria-label={t("运行 ID")} value={runId} placeholder={t("运行 ID")} allowClear
             onChange={(event)=>{ setFocused(null); setRunId(event.target.value); }}/>
+        <Select style={{width:150}} value={levelFilter} allowClear placeholder={t("全部级别")}
+          onChange={(value)=>setLevelFilter((value as "" | SensitivityLevel) ?? "")}
+          options={[
+            {value:"L1",label:"L1"},{value:"L2",label:"L2"},
+            {value:"L3",label:"L3"},{value:"L4",label:"L4"},
+          ]}/>
         <Button icon={<RefreshCw className="workspace-tab-icon" aria-hidden="true"/>}
           onClick={()=>void reload()} disabled={busy||loading}>{t("刷新")}</Button>
         <Tag className="artifact-total">{t("共")} {total} {t("个")}</Tag>
@@ -116,7 +129,7 @@ export function ArtifactPanel({onError,initialFocus}:{
         </Tooltip>
       </div>
       {shown.length||loading ?
-        <Table<Artifact> rowKey="id" size="small" columns={columns} dataSource={shown}
+        <Table<Artifact> rowKey="id" size="small" columns={columns} dataSource={filtered}
           loading={loading} pagination={false} scroll={{x:760}}/>
         : <Empty className="artifact-empty" image={<Archive size={36} strokeWidth={1.5} aria-hidden="true"/>}
           description={t(toolName.trim()||runId.trim()?"没有符合筛选条件的产物。":"隔离执行器生成的文件会显示在这里。")}/>}

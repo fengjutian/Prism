@@ -27,7 +27,7 @@ from app.schemas.dto import (
 from app.services.agents import agent_versions
 from app.services.audit.service import AuditService
 from app.services.governance import abac
-from app.services.skills_catalog.skills import assert_skills_exist
+from app.services.skills_catalog.skills import assert_skills_exist, inactive_skills
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -172,7 +172,11 @@ def restore_agent_version(
     version = _get_version_or_404(db, agent_id, version_id)
 
     snapshot = version.snapshot or {}
-    assert_skills_exist(db, list(snapshot.get("skill_names") or []))
+    skill_names = list(snapshot.get("skill_names") or [])
+    assert_skills_exist(db, skill_names)
+    # 停用的技能不阻断回滚，但要如实报出来：运行时对停用技能是静默跳过，
+    # 不说的话「回滚成功」和「配置回来了但一组指令没生效」长得一模一样。
+    inactive = inactive_skills(db, skill_names)
 
     changed = agent_versions.restore_version(agent, version)
     AuditService(db).record(
@@ -181,7 +185,11 @@ def restore_agent_version(
         resource=f"agent:{agent_id}",
         decision="allow",
         reason=f"回滚到 v{version.version}",
-        detail={"version": version.version, "changed_fields": changed},
+        detail={
+            "version": version.version,
+            "changed_fields": changed,
+            "inactive_skills": inactive,
+        },
     )
     db.commit()
     db.refresh(agent)
@@ -189,4 +197,5 @@ def restore_agent_version(
         agent=agent,
         restored_version=version.version,
         changed_fields=changed,
+        inactive_skills=inactive,
     )

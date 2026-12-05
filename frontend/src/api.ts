@@ -325,8 +325,8 @@ export const api={
     request<AgentTemplateDefaultsResult>("/agent-templates/install-defaults",{
       method:"POST",body:JSON.stringify({locale}),
     }),
- createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"default_knowledge_base_ids"> & {model?:string;skill_names?:string[];secret_names?:string[]})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
- updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];default_knowledge_base_ids?:string[];secret_names?:string[];welcome_message?:string|null;quick_prompts?:QuickPrompt[];semantic_cache_enabled?:boolean;directory_guard_enabled?:boolean;local_directory_access?:Agent["local_directory_access"]})=>
+ createAgent:(data:Pick<Agent,"name"|"description"|"system_prompt"|"default_knowledge_base_ids"> & {model?:string;skill_names?:string[];secret_names?:string[];sensitivity_cap?:SensitivityLevel})=>request<Agent>("/agents",{method:"POST",body:JSON.stringify(data)}),
+ updateAgent:(id:string,data:{name?:string;description?:string|null;system_prompt?:string;model?:string;skill_names?:string[];default_knowledge_base_ids?:string[];secret_names?:string[];welcome_message?:string|null;quick_prompts?:QuickPrompt[];semantic_cache_enabled?:boolean;directory_guard_enabled?:boolean;local_directory_access?:Agent["local_directory_access"];sensitivity_cap?:SensitivityLevel})=>
   request<Agent>(`/agents/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify(data)}),
  agentVersions:(id:string)=>request<AgentVersion[]>(`/agents/${encodeURIComponent(id)}/versions`),
  createAgentVersion:(id:string,label:string|null)=>

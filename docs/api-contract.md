@@ -330,7 +330,9 @@ Authorization: Bearer oak_xxxxxxxx
   （name / description / system_prompt / model / skill_names）。
 - `POST /agents/{agent_id}/versions`：手动存一版，body `{ "label": "上线前" }`（label 可选）。
 - `POST /agents/{agent_id}/versions/{version_id}/restore`：回滚，返回
-  `{ agent, restored_version, changed_fields }`。
+  `{ agent, restored_version, changed_fields, inactive_skills }`。
+  `inactive_skills` 是快照里引用、但**当前已停用**的技能——回滚照样成功
+  （停用是管理员的选择），但这几项在运行时会被跳过，必须当场让用户看见。
 - `PUT /agents/{agent_id}/avatar`：上传头像（multipart，字段名 `file`），
   只接受 PNG / JPEG / WebP，≤ `AVATAR_MAX_BYTES`（默认 256 KB），
   边长 ≤ `AVATAR_MAX_DIMENSION`（默认 4096）。返回更新后的 Agent。

@@ -4,7 +4,7 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {ConfidentialitySettings, EgressDestination, FlowReport, FlowReportLevel, SensitivityLevel, SensitivityLevelInfo} from "../../types";
+import type {ConfidentialitySettings, EgressDestination, FlowReport, FlowReportDestination, FlowReportLevel, SensitivityLevel, SensitivityLevelInfo} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {RetentionCard} from "./RetentionCard";
 
@@ -174,6 +174,19 @@ export function ConfidentialityPanel({canManage,onError}:{
         columns={[
           {title:t("级别"),dataIndex:"level",key:"level",width:90,
             render:(value:SensitivityLevel)=><Tag color={sensitivityColor(value)}>{value}</Tag>},
+          {title:t("放行"),dataIndex:"allow",key:"allow",width:100},
+          {title:t("拒绝"),dataIndex:"deny",key:"deny",width:100},
+        ]}/>
+      <Typography.Paragraph type="secondary" style={{marginTop:12}}>
+        {t("按目的地（只统计外发；映射不到当前白名单的显示为「已移除」）。")}
+      </Typography.Paragraph>
+      <Table<FlowReportDestination> rowKey="target" size="small" pagination={false}
+        dataSource={report?.by_destination ?? []}
+        columns={[
+          {title:t("目的地"),dataIndex:"target",key:"target",
+            render:(value:string|null)=>value
+              ? <Typography.Text code>{value}</Typography.Text>
+              : <Typography.Text type="secondary">{t("已移除")}</Typography.Text>},
           {title:t("放行"),dataIndex:"allow",key:"allow",width:100},
           {title:t("拒绝"),dataIndex:"deny",key:"deny",width:100},
         ]}/>

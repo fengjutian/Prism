@@ -285,6 +285,25 @@ def test_restore_succeeds_when_the_skill_is_only_disabled(client):
     )
     assert response.status_code == 200, response.text
     assert response.json()["agent"]["skill_names"] == ["temp_skill"]
+    # 回滚成功，但必须明说这一项不会生效
+    assert response.json()["inactive_skills"] == ["temp_skill"]
+
+
+def test_restore_reports_no_inactive_skills_when_all_are_enabled(client):
+    """全都启用时是空列表——不要为了「有话可说」编一条提示。"""
+    client.post(
+        "/api/v1/skills",
+        json={"name": "active_skill", "instructions": "做点什么"},
+    )
+    agent = _create_agent(client, skill_names=["active_skill"])
+    first = _versions(client, agent["id"])[-1]
+
+    client.patch(f"/api/v1/agents/{agent['id']}", json={"model": "gpt-4o"})
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/versions/{first['id']}/restore"
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["inactive_skills"] == []
 
 
 def test_restore_to_an_unknown_version_is_404(client):
