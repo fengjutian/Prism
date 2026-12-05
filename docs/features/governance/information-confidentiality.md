@@ -437,3 +437,24 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 3. ~~**内容检查扩展到工具结果与知识库片段**（FR-5）~~：已覆盖附件/知识片段/工具结果；图片 OCR 审核仍不做；
 4. ~~**数据流向报表**（FR-8 的聚合视图）~~：已实现按级别/动作/**目的地**聚合；
 5. ~~前端补齐与批量打标~~：Agent 能力上限、产物级别筛选、文档级打标、L4 下载被拒提示、批量打标脚本均已完成。
+
+## 14. 启用清单（运维）
+
+全部默认关闭，按需逐项打开；任一项关闭时行为与引入分级之前一致。
+
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `SENSITIVITY_ENABLED` | `false` | 分级总开关。打开后级别参与授权、外发、脱敏、下载、留存判定 |
+| `DEFAULT_SENSITIVITY` | `L1` | 未标级别资源的默认级别（`L1`–`L4`） |
+| `SENSITIVITY_L4_DOWNLOAD` | `false` | 是否允许把 L4 产物下载到本地（预览不受影响） |
+| `DATA_EGRESS_ENABLED` | `false` | 外发开关。打开后未在白名单里的目的地一律拒绝 |
+| `DATA_EGRESS_ALLOWLIST` | `{}` | 形如 `{"<tenant-id>": ["model:https://…/v1/chat/completions", {"target": "mcp:office:https://…/rpc", "max_sensitivity": "L3"}]}`；字符串条目等价于不限级别 |
+| `RETENTION_SWEEP_ENABLED` | `false` | 留存清理后台循环；策略在「数据分级 → 数据留存」里配 |
+| `RETENTION_SWEEP_TICK_SECONDS` | `3600` | 扫描间隔 |
+| `RETENTION_BATCH_LIMIT` | `500` | 单次每个类别最多删多少条 |
+| `GUARDRAIL_ENABLED` | `false` | 内容审核总开关（数据面三个方向也受它控制） |
+| `GUARDRAIL_FAIL_OPEN` | `true` | 规则引擎异常时是否放行；**L4 数据不受此项影响，始终 fail-closed** |
+| `RUNTIME_SETTINGS_ENABLED` | `false` | 允许在界面上改 `SENSITIVITY_ENABLED` / `DEFAULT_SENSITIVITY` / `SENSITIVITY_L4_DOWNLOAD`（租户级、热生效） |
+
+> 环境变量优先于界面配置：运维显式写进 `.env` 的键会盖住租户级覆盖，
+> 「数据分级」页会显示每个键的生效来源，改了不生效时先看那一列。

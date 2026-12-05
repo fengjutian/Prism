@@ -612,3 +612,18 @@ JSON、一键复制，并管理**终端令牌**。
    多终端共享（MCP）时再上。
 6. **不承诺“语义检索默认开启”**：向量是可选 extra，默认仍是 FTS5 + 排序去重，
    开了向量也要跑同一套 recall 流水线。
+
+## 15. 交付验证状态
+
+功能面（M0–M5）已完成并通过本地回归；下面是**尚未在真实环境验证**的四项。
+按当前决定，本项目以宿主机本地运行为标准路径，**Docker 验证暂缓、不作为阻断项**。
+
+| 项 | 状态 | 备注 |
+|---|---|---|
+| Docker 构建 | 暂缓 | `backend/Dockerfile` 已 `COPY memory /memory`，`requirements.txt` 已 `-e ../memory`；镜像未构建过 |
+| PostgreSQL | 未验证 | PG 维护分支只有 skip 用例；`.hmpkg` / 快照在 PG 下明确拒绝（已测） |
+| 浏览器复核 | 未做 | 待审、情景与日志、详情抽屉、MCP 令牌管理只过了 `tsc` + vitest |
+| 迁移演练 | 未做 | `migrate_memories --apply --drop-old` 未在真实 `memories` 数据上跑过 |
+
+启用容器前的第一件事仍是 `docker compose build backend`：确认镜像里能装上
+`prism-memory` 并启动。写在这里，避免以后有人以为“文档写了就是验证过了”。

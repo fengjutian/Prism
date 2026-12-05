@@ -115,14 +115,16 @@ def test_probe_failure_degrades_to_unknown(client, monkeypatch):
     monkeypatch.setattr(
         degradations,
         "CAPABILITIES",
-        (degradations.Capability(
-            id="test.boom",
-            area="测试",
-            label="会炸的探测",
-            location="backend/app/services/operations/degradations.py",
-            fix="无需修复",
-            probe=boom,
-        ),),
+        (
+            degradations.Capability(
+                id="test.boom",
+                area="测试",
+                label="会炸的探测",
+                location="backend/app/services/operations/degradations.py",
+                fix="无需修复",
+                probe=boom,
+            ),
+        ),
     )
 
     response = client.get("/api/v1/operations/degradations")
@@ -169,9 +171,7 @@ def test_missing_pdf_library_degrades_pdf_parse(client, monkeypatch):
 
 
 def test_missing_office_parsers_degrade_office_parse(client, monkeypatch):
-    monkeypatch.setattr(
-        degradations, "_module_available", lambda name: name not in {"docx", "openpyxl"}
-    )
+    monkeypatch.setattr(degradations, "_module_available", lambda name: name not in {"docx", "openpyxl"})
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.office_parse"]
     assert item["status"] == "degraded"
@@ -221,6 +221,16 @@ def test_ldap_configured_without_package_is_degraded(client, monkeypatch):
     item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.ldap"]
     assert item["status"] == "degraded"
     assert "ldap3" in item["reason"]
+
+
+def test_ldap_template_without_placeholder_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "ldap_enabled", True)
+    monkeypatch.setattr(settings, "ldap_url", "ldap://directory.example.com:389")
+    monkeypatch.setattr(settings, "ldap_user_dn_template", "ou=people,dc=example")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.ldap"]
+    assert item["status"] == "degraded"
+    assert "{username}" in item["reason"]
 
 
 def test_otlp_disabled_by_default_is_not_a_fault(client, monkeypatch):

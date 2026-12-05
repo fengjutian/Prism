@@ -158,6 +158,11 @@ def _probe_ldap() -> ProbeResult:
             DEGRADED,
             f"已启用 LDAP 但缺少 {', '.join(missing)}：LDAP 登录回 503",
         )
+    if "{username}" not in settings.ldap_user_dn_template:
+        return ProbeResult(
+            DEGRADED,
+            "LDAP_USER_DN_TEMPLATE 缺少 {username} 占位符：LDAP 登录回 503",
+        )
     if not _module_available("ldap3"):
         return ProbeResult(
             DEGRADED,

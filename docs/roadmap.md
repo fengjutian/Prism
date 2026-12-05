@@ -196,4 +196,20 @@ Chatscope，JSON 编辑继续使用 Monaco。
       （PG 的整包与快照未接；去重压缩未接）。
 - [x] 模型可见的记忆工具：`memory_search` / `memory_save`（默认放行、写操作审计）。
 - [x] MCP 记忆服务：`POST /api/v1/mcp/memory`（JSON-RPC，Bearer 鉴权，租户级共享）。
-- [ ] M5 可选：向量索引；MCP 的 token 分级与独立进程形态。
+- [x] MCP 终端令牌：`mmt_` 前缀，只读/读写、可单独吊销（`/memories/tokens`）。
+- [ ] M5 可选：向量索引；MCP 独立进程形态（多副本时的鉴权与端口）。
+
+### 交付验证（按决定暂缓 Docker）
+
+项目以**宿主机本地运行**为标准路径（见本文开头）。Docker 验证不作为当前阻断项，
+只登记为待办；其余三项在真实环境跑过一次才算交付完成。
+
+- [ ] **Docker 构建**（暂缓）：`backend/Dockerfile` 已加 `COPY memory /memory`、
+      `backend/requirements.txt` 已加 `-e ../memory`，但镜像未实际构建过；一旦启用容器，
+      先验证 `docker compose build backend` 能装上 `prism-memory` 并启动。
+- [ ] **PostgreSQL 路径**：`tests/knowledge` 与 `memory_maintenance` 的 PG 分支目前只有
+      skip 用例，未在真实 PG 上跑过；`.hmpkg` 与快照在 PG 下明确拒绝（已测）。
+- [ ] **浏览器复核**：记忆页的待审列表、情景与日志、详情抽屉、MCP 令牌管理只过了
+      `tsc` 与 vitest，没有人工点过。
+- [ ] **迁移演练**：拿一份真实 `memories` 数据跑 `python -m scripts.migrate_memories
+      --apply --drop-old`（先备份），验证中断后可重跑。
