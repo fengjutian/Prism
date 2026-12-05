@@ -1,7 +1,8 @@
 # 工具补齐方案（搬运 octop-harness）
 
 > 状态：**分批实施中**。P0 已实现（`ls` / `glob` / `grep` / `memory_get`），
-> P1 待做（`write_todos` / `send_file_to_user`），P2 待设计（`ask_user_question`）。
+> P1 已实现（`write_todos` / `send_file_to_user`，后者为链接交付），
+> P2 待设计（`ask_user_question`）。
 > 关联：[tool-inventory.md](tool-inventory.md)（现有工具全量清单）、
 > [web-search.md](web-search.md)、[browser-automation.md](browser-automation.md)
 
@@ -102,7 +103,7 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 
 `memory_search` 只回摘要，需要原文时用它；查不到返回 `{"error": "未找到"}` 而不是异常。
 
-### 5.2 `write_todos`（本轮实现，v1 不落库）
+### 5.2 `write_todos`（已实现，v1 不落库）
 
 ```jsonc
 {"todos": [{"content": "探索原站", "status": "in_progress"}, {"content": "实现首页", "status": "pending"}]}
@@ -128,15 +129,26 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
   这样「改了哪一行」仍可回滚；
 - 大文件（> `MAX_BYTES`）拒绝，提示改用分段读写。
 
-### 6.2 `send_file_to_user`（待做）
+### 6.2 `send_file_to_user`（已实现：产物链接交付）
 
 ```jsonc
-{"artifact_id": "art_xxx"}      // 平台产物
-{"path": "out/preview.png"}     // 本地授权目录里的文件（读成产物后发）
+{"artifact_id": "art_xxx", "note": "首页截图"}
+// →
+{
+  "type": "image", "artifact_id": "art_xxx", "filename": "chart.png",
+  "media_type": "image/png", "size": 2048,
+  "download_url": "/api/v1/artifacts/art_xxx/download",
+  "hint": "把 download_url 原样放进回复的 Markdown 链接里…"
+}
 ```
 
-返回 `{"type": "image|file", "artifact_id": "...", "filename": "..."}`，
-前端在消息里渲染成可点开的附件。**需要前端配合**：新增一种工具结果渲染器。
+**为什么先只收 `artifact_id`**：`local_directory` 只认 UTF-8 文本（≤128 KB），
+发不了截图和 docx；而产物中心里的文件已经带租户隔离、级别继承与存储后端，
+不需要再造一套路径沙箱。`path` 变体要等「二进制安全的本地读」，本轮不做。
+
+**交付形态**：模型把 `download_url` 写成 Markdown 链接，用户点开即下载——
+不需要前端改动。聊天里的原生媒体块（缩略图 / 播放器）是后续项，需要新增一种
+工具结果渲染器，并在 SSE 的 `tool.result` 里带上媒体块。
 
 ### 6.3 `ask_user_question`（待设计）
 

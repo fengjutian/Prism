@@ -58,6 +58,7 @@ from app.services.tooling.local_directory_tree import (
     grep_local_directory,
     list_local_directory,
 )
+from app.services.tooling.todos import TODO_TOOL, run_write_todos
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,8 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LIST_TOOL_NAME: list_local_directory,
     GLOB_TOOL_NAME: glob_local_directory,
     GREP_TOOL_NAME: grep_local_directory,
+    # 待办清单：只做校验与回显（v1 不落库，见 services/tooling/todos.py）。
+    TODO_TOOL: run_write_todos,
     "echo": _echo,
     "current_time": _current_time,
 }

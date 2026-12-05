@@ -47,6 +47,7 @@ from app.services.integrations.plugin_hooks import apply_after_tool, apply_befor
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
+from app.services.tooling.delivery import DELIVER_TOOL, run_deliver_tool
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
@@ -56,6 +57,7 @@ from app.services.tooling.local_directory import (
     modify_local_file,
 )
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
+from app.services.tooling.todos import TODO_TOOL
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
     ARTIFACT_READ_TOOL_NAME,
@@ -192,6 +194,15 @@ class ToolGateway:
             from app.services.tooling.current_time import ensure_current_time_tool
 
             ensure_current_time_tool(self._db)
+        # 待办与产物交付同样是平台能力：按需兜底注册。
+        if tool_name == TODO_TOOL:
+            from app.services.tooling.todos import ensure_todo_tool
+
+            ensure_todo_tool(self._db)
+        if tool_name == DELIVER_TOOL:
+            from app.services.tooling.delivery import ensure_deliver_tool
+
+            ensure_deliver_tool(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
@@ -365,6 +376,9 @@ class ToolGateway:
                 # 联网检索要发 HTTP，但已经是 async（httpx.AsyncClient），
                 # 不占线程池；SSRF / 出网治理在工具实现里。
                 result = await run_web_tool(tool.name, arguments)
+            elif tool.execution_type == "builtin" and tool.name == DELIVER_TOOL:
+                # 交付要读产物表并做租户可读性判断，走网关分支。
+                result = run_deliver_tool(self._db, arguments)
             elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
                 from app.models.entities import KnowledgeBase

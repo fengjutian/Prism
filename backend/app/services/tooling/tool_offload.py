@@ -46,6 +46,8 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "memory_search",
         "memory_save",
         "memory_get",
+        "write_todos",
+        "send_file_to_user",
         WEB_SEARCH_TOOL,
         WEB_FETCH_TOOL,
         CURRENT_TIME_TOOL,

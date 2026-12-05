@@ -27,10 +27,10 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 7 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
-`web_search`、`web_fetch`、`current_time`。
+目前只有 9 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
+`write_todos`、`send_file_to_user`、`web_search`、`web_fetch`、`current_time`。
 
-## 1. 全量清单（43 个内置名字）
+## 1. 全量清单（45 个内置名字）
 
 ### 1.1 基础
 
@@ -128,7 +128,17 @@
 |---|---|---|---|---|
 | `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | **手工注册** | 网关分支 + `services/agents/subagents.py` |
 
-## 2. 需要手工注册的四个内置实现
+### 1.11 计划与交付
+
+| 工具 | 作用 | 只读 | 默认放行 | 注册方式 | 实现 |
+|---|---|---|---|---|---|
+| `write_todos` | 维护任务待办清单（传完整清单，返回各状态计数与下一步提示；v1 不落库） | ❌ | ✅ | 自动 | `services/tooling/todos.py` |
+| `send_file_to_user` | 把一份产物交付给用户，返回可下载链接 | ❌ | ✅ | 自动 | `services/tooling/delivery.py` |
+
+> 两者都移植自 octop-harness。`write_todos` 的持久化要等「会话状态」这一层；
+> `send_file_to_user` 目前是「链接交付」，聊天里的原生媒体块待前端配合。
+
+## 2. 需要手工注册的内置实现
 
 以下三个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
 （`POST /api/v1/tools`，带 `input_schema`）：
@@ -193,9 +203,9 @@ Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 
 | 缺口 | Octop 名字 | 现状 |
 |---|---|---|
 | 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | `ls`/`glob`/`grep` 已补（`local_directory.*`，见 [tool-expansion-plan.md](tool-expansion-plan.md)）；`read`/`write`/`create` 早有；**`edit_file` 待做** |
-| 任务待办 | `write_todos` | **P1**。长任务里模型自己维护进度，成本极低 |
+| 任务待办 | `write_todos` | ✅ 已补（`services/tooling/todos.py`；v1 不落库，见方案 §5.2） |
 | 结构化提问 | `ask_user_question` | **P2**。要把「阻塞」变成可交互暂停，需改审批语义 |
-| 交付文件 | `send_file_to_user` | **P1**。产物主动推到对话 / IM（要前端渲染一种媒体块） |
+| 交付文件 | `send_file_to_user` | ✅ 已补（产物 → 下载链接；原生媒体块待前端） |
 | Agent 管理与派活 | `agent_list` `ask_agent` | **P2**。我们有 `spawn_subagent`，缺「列有哪些 Agent」 |
 | 定时任务 | `cronjob_*`（6 个） | **P2**。现在只有 REST API，模型不可见 |
 | 媒体生成 | `generate_image` / `generate_video` / `generate_3d` | 需求驱动 |
