@@ -48,6 +48,7 @@ from app.services.integrations.plugin_hooks import apply_after_tool, apply_befor
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
 from app.services.tooling.agents_tools import AGENT_LIST_TOOL, run_agent_list
+from app.services.tooling.cron_tools import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.delivery import DELIVER_TOOL, run_deliver_tool
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
@@ -211,6 +212,10 @@ class ToolGateway:
             from app.services.tooling.agents_tools import ensure_agent_list_tool
 
             ensure_agent_list_tool(self._db)
+        if tool_name in CRON_TOOL_NAMES:
+            from app.services.tooling.cron_tools import ensure_cron_tools
+
+            ensure_cron_tools(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
@@ -396,6 +401,15 @@ class ToolGateway:
 
                 result = run_write_todos(
                     arguments, db=self._db, conversation_id=conversation_id
+                )
+            elif tool.execution_type == "builtin" and tool.name in CRON_TOOL_NAMES:
+                # 定时任务只能看/改当前 Agent 自己的任务（见 cron_tools）。
+                result = run_cron_tool(
+                    self._db,
+                    tool.name,
+                    arguments,
+                    agent_id=agent_id or "",
+                    conversation_id=conversation_id,
                 )
             elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支

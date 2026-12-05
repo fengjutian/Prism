@@ -49,6 +49,8 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "write_todos",
         "send_file_to_user",
         "agent_list",
+        # 定时任务只默认放行「看」：写操作会产生持续运行成本，必须显式授权。
+        "cronjob.list",
         WEB_SEARCH_TOOL,
         WEB_FETCH_TOOL,
         CURRENT_TIME_TOOL,
