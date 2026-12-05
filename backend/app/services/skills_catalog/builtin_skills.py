@@ -35,6 +35,7 @@ from app.services.browser.tools import ensure_browser_tools
 from app.services.git.repositories import git_enabled
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
+from app.services.tooling.agents_tools import ensure_agent_list_tool
 from app.services.tooling.current_time import ensure_current_time_tool
 from app.services.tooling.delivery import ensure_deliver_tool
 from app.services.tooling.git_tools import ensure_git_tools
@@ -183,6 +184,8 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         # 待办清单与产物交付：两者都不依赖外部配置。
         ensure_todo_tool(db)
         ensure_deliver_tool(db)
+        # 列 Agent：spawn_subagent 的前置信息，否则模型只能猜 id。
+        ensure_agent_list_tool(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

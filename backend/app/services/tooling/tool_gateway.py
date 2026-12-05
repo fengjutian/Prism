@@ -46,14 +46,17 @@ from app.services.integrations.plugin_config import resolve_config as resolve_pl
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
+from app.services.tooling.agents_tools import AGENT_LIST_TOOL, run_agent_list
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.delivery import DELIVER_TOOL, run_deliver_tool
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
+    EDIT_TOOL_NAME,
     LOCAL_DIRECTORY_TOOLS,
     LOCAL_DIRECTORY_WRITE_TOOLS,
     create_local_file,
+    edit_local_file,
     modify_local_file,
 )
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
@@ -203,6 +206,10 @@ class ToolGateway:
             from app.services.tooling.delivery import ensure_deliver_tool
 
             ensure_deliver_tool(self._db)
+        if tool_name == AGENT_LIST_TOOL:
+            from app.services.tooling.agents_tools import ensure_agent_list_tool
+
+            ensure_agent_list_tool(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
@@ -379,6 +386,9 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == DELIVER_TOOL:
                 # 交付要读产物表并做租户可读性判断，走网关分支。
                 result = run_deliver_tool(self._db, arguments)
+            elif tool.execution_type == "builtin" and tool.name == AGENT_LIST_TOOL:
+                # 列 Agent 要读 agents 表（按租户过滤），同样走网关分支。
+                result = run_agent_list(self._db, arguments, current_agent_id=agent_id)
             elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
                 from app.models.entities import KnowledgeBase
@@ -474,8 +484,18 @@ class ToolGateway:
                     }
                     self._db.commit()
 
-                write_file = create_local_file if tool.name == CREATE_TOOL_NAME else modify_local_file
-                result = write_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
+                if tool.name == EDIT_TOOL_NAME:
+                    # 片段替换：唯一命中校验 + 与整文件重写同一套 checkpoint。
+                    result = edit_local_file(
+                        arguments, grant_key=grant_key, before_write=record_checkpoint
+                    )
+                else:
+                    write_file = (
+                        create_local_file if tool.name == CREATE_TOOL_NAME else modify_local_file
+                    )
+                    result = write_file(
+                        arguments, grant_key=grant_key, before_write=record_checkpoint
+                    )
             else:
                 result = await execute_tool(
                     tool,

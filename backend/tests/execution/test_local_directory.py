@@ -9,6 +9,7 @@ from app.db.session import SessionLocal
 from app.models.entities import Agent, Run, ToolInvocation, now_utc
 from app.services.tooling.local_directory import (
     create_local_file,
+    edit_local_file,
     local_directory_grant_key,
     modify_local_file,
     read_local_file,
@@ -195,3 +196,65 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert revoked.status_code == 200
     assert revoked.json()["directory_guard_enabled"] is True
     assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
+
+
+# ---------------------------------------------------------------------------
+# edit：片段替换（要求唯一命中）
+# ---------------------------------------------------------------------------
+
+
+def test_edit_replaces_unique_snippet(folder):
+    target = folder / "app.py"
+    target.write_text("a = 1\nb = 2\n", encoding="utf-8")
+
+    result = edit_local_file({"path": "app.py", "old": "b = 2", "new": "b = 3"})
+
+    assert result["replacements"] == 1
+    assert target.read_text(encoding="utf-8") == "a = 1\nb = 3\n"
+
+
+def test_edit_rejects_ambiguous_snippet(folder):
+    target = folder / "app.py"
+    target.write_text("x = 1\nx = 1\n", encoding="utf-8")
+
+    with pytest.raises(AppError) as error:
+        edit_local_file({"path": "app.py", "old": "x = 1", "new": "x = 2"})
+
+    assert error.value.status_code == 409
+    assert error.value.details["occurrences"] == 2
+    assert target.read_text(encoding="utf-8") == "x = 1\nx = 1\n"
+
+
+def test_edit_all_replaces_every_occurrence(folder):
+    target = folder / "app.py"
+    target.write_text("x = 1\nx = 1\n", encoding="utf-8")
+
+    result = edit_local_file({"path": "app.py", "old": "x = 1", "new": "x = 2", "all": True})
+
+    assert result["replacements"] == 2
+    assert target.read_text(encoding="utf-8") == "x = 2\nx = 2\n"
+
+
+def test_edit_missing_snippet_is_reported(folder):
+    target = folder / "app.py"
+    target.write_text("a = 1\n", encoding="utf-8")
+
+    with pytest.raises(AppError) as error:
+        edit_local_file({"path": "app.py", "old": "b = 2", "new": "b = 3"})
+
+    assert error.value.status_code == 409
+    assert "没有找到" in error.value.message
+
+
+def test_edit_records_checkpoint(folder):
+    target = folder / "app.py"
+    # 用字节写，避免 Windows 把 \n 翻译成 \r\n，让断言与平台无关。
+    target.write_bytes(b"before\n")
+    snapshots = []
+
+    edit_local_file(
+        {"path": "app.py", "old": "before", "new": "after"},
+        before_write=lambda before, after: snapshots.append((before, after)),
+    )
+
+    assert snapshots == [("before\n", "after\n")]

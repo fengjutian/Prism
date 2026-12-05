@@ -1,0 +1,69 @@
+"""`agent_list`：派活前先看见有哪些 Agent。
+
+重点：只暴露派活需要的最小字段（不泄露提示词/密钥），并且标出「自己」。
+"""
+
+from __future__ import annotations
+
+from app.db.session import SessionLocal
+from app.services.tooling.agents_tools import (
+    AGENT_LIST_TOOL,
+    ensure_agent_list_tool,
+    run_agent_list,
+)
+from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
+
+
+def test_agent_list_marks_self_and_others(client, agent):
+    other = client.post(
+        "/api/v1/agents",
+        json={"name": "前端 Agent", "description": "负责页面还原"},
+    ).json()
+
+    with SessionLocal() as db:
+        result = run_agent_list(db, {}, current_agent_id=agent["id"])
+
+    by_name = {item["name"]: item for item in result["agents"]}
+    assert by_name[agent["name"]]["is_self"] is True
+    assert by_name[other["name"]]["is_self"] is False
+    assert by_name[other["name"]]["description"] == "负责页面还原"
+    assert result["count"] == len(result["agents"])
+
+
+def test_agent_list_exposes_only_whitelisted_fields(client, agent):
+    with SessionLocal() as db:
+        result = run_agent_list(db, {}, current_agent_id=agent["id"])
+
+    assert set(result["agents"][0]) == {"id", "name", "description", "model", "is_self"}
+
+
+def test_agent_list_filters_by_query(client, agent):
+    client.post("/api/v1/agents", json={"name": "后端 Agent", "description": "接口与服务"})
+
+    with SessionLocal() as db:
+        result = run_agent_list(db, {"query": "后端"}, current_agent_id=agent["id"])
+
+    assert [item["name"] for item in result["agents"]] == ["后端 Agent"]
+
+
+def test_agent_list_respects_limit(client, agent):
+    for index in range(3):
+        client.post("/api/v1/agents", json={"name": f"Agent {index}"})
+
+    with SessionLocal() as db:
+        result = run_agent_list(db, {"limit": 2}, current_agent_id=agent["id"])
+
+    assert result["count"] == 2
+    assert result["truncated"] is True
+
+
+def test_agent_list_registers_once(client):
+    with SessionLocal() as db:
+        assert ensure_agent_list_tool(db) == [AGENT_LIST_TOOL]
+        db.commit()
+    with SessionLocal() as db:
+        assert ensure_agent_list_tool(db) == []
+
+
+def test_agent_list_is_default_allowed():
+    assert AGENT_LIST_TOOL in DEFAULT_ALLOWED_TOOLS

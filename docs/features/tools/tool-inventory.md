@@ -27,10 +27,10 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 9 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
-`write_todos`、`send_file_to_user`、`web_search`、`web_fetch`、`current_time`。
+目前只有 10 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
+`write_todos`、`send_file_to_user`、`agent_list`、`web_search`、`web_fetch`、`current_time`。
 
-## 1. 全量清单（45 个内置名字）
+## 1. 全量清单（47 个内置名字）
 
 ### 1.1 基础
 
@@ -72,6 +72,7 @@
 | `local_directory.glob` | 按通配模式找文件（`**/*.tsx`） | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.grep` | 按正则搜文件内容，返回路径/行号/该行 | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | 同上 | `services/tooling/local_directory.py` |
+| `local_directory.edit` | 按片段替换（要求唯一命中，或 `all=true`） | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.modify` | 覆盖已有文件 | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.create` | 新建文件 | builtin | ❌ | ❌ | 同上 | 同上 |
 
@@ -126,6 +127,7 @@
 
 | 工具 | 作用 | 只读 | 注册方式 | 实现 |
 |---|---|---|---|---|
+| `agent_list` | 列出当前租户里的 Agent（id / 名字 / 描述 / 模型），派活前先看清楚 | ✅ | 自动 | `services/tooling/agents_tools.py` |
 | `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | **手工注册** | 网关分支 + `services/agents/subagents.py` |
 
 ### 1.11 计划与交付
@@ -202,11 +204,11 @@ Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 
 
 | 缺口 | Octop 名字 | 现状 |
 |---|---|---|
-| 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | `ls`/`glob`/`grep` 已补（`local_directory.*`，见 [tool-expansion-plan.md](tool-expansion-plan.md)）；`read`/`write`/`create` 早有；**`edit_file` 待做** |
+| 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | ✅ 全部已补（`local_directory.*`，见 [tool-expansion-plan.md](tool-expansion-plan.md)） |
 | 任务待办 | `write_todos` | ✅ 已补（`services/tooling/todos.py`；v1 不落库，见方案 §5.2） |
 | 结构化提问 | `ask_user_question` | **P2**。要把「阻塞」变成可交互暂停，需改审批语义 |
 | 交付文件 | `send_file_to_user` | ✅ 已补（产物 → 下载链接；原生媒体块待前端） |
-| Agent 管理与派活 | `agent_list` `ask_agent` | **P2**。我们有 `spawn_subagent`，缺「列有哪些 Agent」 |
+| Agent 管理与派活 | `agent_list` `ask_agent` | `agent_list` ✅；`ask_agent` 由 `spawn_subagent` 覆盖 |
 | 定时任务 | `cronjob_*`（6 个） | **P2**。现在只有 REST API，模型不可见 |
 | 媒体生成 | `generate_image` / `generate_video` / `generate_3d` | 需求驱动 |
 | 移动端 adb | `mobile_*`（6 个） | 不抄（与桌面 / Web 定位不符） |

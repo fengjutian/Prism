@@ -2,7 +2,7 @@
 
 > 状态：**分批实施中**。P0 已实现（`ls` / `glob` / `grep` / `memory_get`），
 > P1 已实现（`write_todos` / `send_file_to_user`，后者为链接交付），
-> P2 待设计（`ask_user_question`）。
+> 追加实现 `local_directory.edit` 与 `agent_list`；P2 待设计（`ask_user_question`）。
 > 关联：[tool-inventory.md](tool-inventory.md)（现有工具全量清单）、
 > [web-search.md](web-search.md)、[browser-automation.md](browser-automation.md)
 
@@ -24,7 +24,8 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 | `current_time` | ✅ 已搬 | 纯 stdlib；保留「星期由工具算好」的设计 |
 | `ls` `glob` `grep` | ✅ 已搬（改写为 `local_directory.*`） | 语义对齐，根目录换成既有沙箱 |
 | `read_file` `write_file` | ✅ 等价已有 | `local_directory.read` / `.modify` / `.create` |
-| `edit_file` | ⏳ 待做 | 需要「按行替换 + 版本前置校验」，见 §6 |
+| `edit_file` | ✅ 已搬（`local_directory.edit`） | 唯一命中校验 + 写前检查点 |
+| `agent_list` | ✅ 已补 | Octop 宿主工具；派活前先看清有哪些 Agent |
 | `memory_get` | ✅ 已搬 | 我们按 `id` 取整条，语义等价 |
 | `write_todos` | ⏳ P1 | 没有会话级状态表，先做「回显 + 校验」，见 §5 |
 | `send_file_to_user` | ⏳ P1 | 改成产物交付，需要前端渲染一种媒体块 |
@@ -116,18 +117,20 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 
 ## 6. P1/P2：写操作与人工交互
 
-### 6.1 `local_directory.edit`（待做）
+### 6.1 `local_directory.edit`（已实现）
 
-按行替换，而不是整文件重写：
+按文本片段替换，而不是整文件重写：
 
 ```jsonc
-{"path": "src/App.tsx", "expected": "旧的一行", "replacement": "新的一行", "all": false}
+{"path": "src/App.tsx", "old": "旧的一行", "new": "新的一行", "all": false}
+// → {"path": "src/App.tsx", "replacements": 1, "bytes_written": 1234, "hint": "…"}
 ```
 
-- `expected` 必须**唯一命中**，否则 409（避免改错位置）；
-- 复用 `modify_local_file` 的 checkpoint（写前快照、续跑校验），
-  这样「改了哪一行」仍可回滚；
-- 大文件（> `MAX_BYTES`）拒绝，提示改用分段读写。
+- `old` 必须**唯一命中**；命中 0 处或多处都返回 409 并说明次数，
+  让模型补上下文再试，而不是猜一处改（`all=true` 时全部替换）；
+- 写入复用 `modify_local_file`：写前 checkpoint、`expected_text` 并发校验，
+  所以「改了哪一行」仍可回滚；
+- 大文件（> `MAX_BYTES`）由既有的 `_access_local_file` 拒绝。
 
 ### 6.2 `send_file_to_user`（已实现：产物链接交付）
 

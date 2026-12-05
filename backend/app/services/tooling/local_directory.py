@@ -20,7 +20,8 @@ from app.models.entities import ToolDefinition
 TOOL_NAME = "local_directory.read"
 WRITE_TOOL_NAME = "local_directory.modify"
 CREATE_TOOL_NAME = "local_directory.create"
-LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME})
+EDIT_TOOL_NAME = "local_directory.edit"
+LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME})
 LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
@@ -77,6 +78,30 @@ def ensure_local_directory_tool(db: Session) -> None:
             input_schema={
                 "type": "object", "properties": properties,
                 "required": list(properties), "additionalProperties": False,
+            },
+        ))
+    if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == EDIT_TOOL_NAME)):
+        db.add(ToolDefinition(
+            name=EDIT_TOOL_NAME,
+            description=(
+                "Replace one unique text snippet in an existing UTF-8 file, or every "
+                "occurrence with all=true. Prefer this over rewriting the whole file. "
+                "Use a relative path."
+            ),
+            execution_type="builtin",
+            enabled=True,
+            read_only=False,
+            timeout_seconds=10.0,
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+                    "old": {"type": "string", "minLength": 1, "maxLength": MAX_BYTES},
+                    "new": {"type": "string", "maxLength": MAX_BYTES},
+                    "all": {"type": "boolean", "default": False},
+                },
+                "required": ["path", "old", "new"],
+                "additionalProperties": False,
             },
         ))
     db.flush()
@@ -215,6 +240,56 @@ def create_local_file(
     before_write: Callable[[str | None, str], None] | None = None,
 ) -> dict:
     return _access_local_file(arguments, write=True, create=True, grant_key=grant_key, before_write=before_write)
+
+
+def edit_local_file(
+    arguments: dict,
+    *,
+    grant_key: str | None = None,
+    before_write: Callable[[str | None, str], None] | None = None,
+) -> dict:
+    """按文本片段替换文件内容（移植自 deepagents 的 ``edit_file``）。
+
+    与 ``modify``（整文件重写）的区别是**要求唯一命中**：模型改三行不该重写整个
+    文件，也不该在「这段文字在文件里出现 7 次」时猜一处改。命中 0 处或多处都返回
+    409 并说明原因，让模型补上下文再试，而不是静默改错位置。
+    """
+    relative = str(arguments.get("path") or "")
+    old = str(arguments.get("old") or "")
+    new = str(arguments.get("new") or "")
+    replace_all = bool(arguments.get("all"))
+    if not old:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "old 不能为空", status_code=422)
+
+    current = read_local_file({"path": relative}, grant_key=grant_key)["text"]
+    occurrences = current.count(old)
+    if occurrences == 0:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "文件里没有找到 old 这段文本。请先读文件确认原文（包括缩进与换行），不要凭记忆改写。",
+            status_code=409,
+        )
+    if occurrences > 1 and not replace_all:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            f"old 在文件里命中了 {occurrences} 处。请带上更多上下文使其唯一，或显式传 all=true 全部替换。",
+            status_code=409,
+            details={"occurrences": occurrences},
+        )
+
+    updated = current.replace(old, new, -1 if replace_all else 1)
+    written = modify_local_file(
+        {"path": relative, "text": updated},
+        grant_key=grant_key,
+        before_write=before_write,
+        expected_text=current,
+    )
+    return {
+        "path": relative,
+        "replacements": occurrences if replace_all else 1,
+        "bytes_written": written["bytes_written"],
+        "hint": "改动已落盘并留了回滚检查点；再读一次文件确认结果。",
+    }
 
 
 def remove_checkpoint_file(path: str, *, grant_key: str, expected_text: str) -> None:

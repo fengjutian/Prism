@@ -63,12 +63,14 @@
 connector_instances
   id                 str(uuid)  PK
   tenant_id          str        必填（TenantScoped）
-  owner_user_id      str        凭证归属人；为空表示「租户共享实例」（见 §8 未决 1）
+  scope              str        personal / tenant（见 §4.2）
+  owner_user_id      str        scope=personal 时必填：凭证归属人
+  created_by         str        谁建的（tenant 共享实例里等于"谁授权了公司账号"）
   kind               str        目录里的 kind，如 "github"
   name               str        用户可改的显示名，租户内唯一
   auth_kind          str        oauth2 / api_key / personal_token
   status             str        connected / needs_auth / expired / error
-  credentials_ct     bytes      AES-256-GCM 密文（见 §4.3）
+  credentials_ct     bytes      AES-256-GCM 密文（见 §4.4）
   scopes             list[str]  OAuth scope（只用于展示与判断过期）
   expires_at         datetime?  可空
   last_checked_at    datetime?
@@ -76,9 +78,28 @@ connector_instances
 ```
 
 **不新建凭证表**：一条实例一行密文，与 `Secret` 的「只存密文」立场一致，但**不复用 `Secret` 表**
-（理由见 §4.3 末）。
+（理由见 §4.4 末）。
 
-### 4.2 接口
+### 4.2 凭证归属：personal 与 tenant 两种作用域
+
+一条实例的 token **归谁、谁能用**，只有两种答案：
+
+| | `scope=personal`（个人连接） | `scope=tenant`（租户共享连接） |
+|---|---|---|
+| 谁建的 | 任何 developer 自己 | 只有租户管理员 / 平台超管 |
+| 第三方系统看到身份 | **每个用户自己**（GitHub 上是张三提交的） | **一个授权账号**（所有人以它操作） |
+| 谁可以用 | 只有 owner；**cron / 团队运行用 Agent 所有者的个人连接**（见下） | 该租户下所有 Agent |
+| 撤销粒度 | 一个人一键断开 | 影响全租户，要管理员操作 |
+| 典型场景 | 个人邮箱、个人云盘、个人代码托管 | 公司 GitHub 机器人、企业微信应用、公司知识库 |
+
+**cron / 团队运行怎么办**（这是「按人」最容易漏的一条）：`services/scheduling/scheduler.py:57`
+的定时任务直接 `AgentRuntime().respond(...)`，**没有 principal**。所以个人连接的解析规则定死为：
+
+1. 有当前登录人 → 用他自己的 personal 实例；
+2. 没有（cron、团队派发、子代理）→ 用 **Agent 所有者**（`Agent.owner_id`）的 personal 实例；
+3. 还没有 → 工具调用返回明确错误「该连接器需要授权」，**不静默跳过、不回落成匿名调用**。
+
+### 4.3 接口
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
@@ -96,7 +117,14 @@ connector_instances
 `instance_id + kind + ts + code_verifier`。好处是多副本不用存 session 表；`read_state()` 已经带
 过期校验。**不要**在连接器这边另写一套 state（会漂移）。
 
-### 4.3 凭证存储
+**OAuth 应用由平台超管统一注册**（已定）：catalog 里每个 `kind` 带 `client_id` 与默认 scope；
+`client_secret` 走**平台级配置**（`SECRETS_KEY` 加密的一行平台配置，或环境变量），**不进 catalog JSON**。
+`redirect_uri` 固定为 `${PUBLIC_BASE_URL}/api/v1/connectors/oauth/callback`。两个直接后果要写进运维说明：
+
+1. 一个部署对应一个 OAuth 应用，用户在厂商授权页看到的应用名是 **Prism**，不是租户名；
+2. 多个部署共用同一个厂商应用时，厂商侧要登记多个 `redirect_uri`，否则回跳会 400。
+
+### 4.4 凭证存储
 
 - 加密沿用 `services/governance/secrets.py` 的 AES-256-GCM，但 **AAD 改绑 `租户 + 实例 id`**——
   把 A 租户的密文搬到 B 租户同名实例下必须解密失败。
@@ -106,7 +134,7 @@ connector_instances
   （MCP 的 `Authorization` 头或 OAuth token），永远不该进模型上下文、不进工具参数、不进审批详情。
   两个东西的曝光面完全不同，共用一张表迟早会被误用。
 
-### 4.4 与现有 MCP 的关系（本次最危险的一处）
+### 4.5 与现有 MCP 的关系（本次最危险的一处）
 
 连接器**不新造执行链**：最终产物还是一条 MCP 服务器配置 + 一组 `tool_definitions`。
 区别只在配置的**来源**：
@@ -126,18 +154,29 @@ connector_instances ┘（新增）
 
 这是本次改动唯一需要动到既有执行路径的地方，回归要求：**开关关闭时，全部 MCP 行为逐字节不变**。
 
-### 4.5 前端
+### 4.6 前端
 
 - 「连接器」页：卡片（图标 / 名称 / 分类 / 状态徽标 / 连接或断开），网格 `minmax(320px, 1fr)`；
 - 授权回跳：`/connectors/callback` 路由只负责提示「已连接，可关闭」，成功后回到连接器页并刷新状态；
 - 凭证表单：由目录里的 `credential_fields` 驱动（`key / label / type / required / placeholder`），
   不手写每个连接器的表单。
 
-### 4.6 开关与权限
+### 4.7 开关与权限
 
 - `CONNECTORS_ENABLED` 默认 **false**（仓库约定：新能力默认关，关闭时既有路径零影响）；
 - 读：viewer 只能看**自己的**实例；写：developer 及以上；
 - 目录里的 `kind` 必须在代码白名单里（防止目录 JSON 被替换后指向任意 URL）。
+
+### 4.8 计量：计入工具调用配额（已定）
+
+连接器工具走的是 `tool_definitions` 这同一条执行路径，所以**不需要新代码**：
+
+- `services/governance/tool_quota.py:1` 的配额按 `key → agent → tenant → global` 回退，
+  再按 `tool_name`（或 `*`）分窗口计数；
+- 连接器工具名固定为 `conn:{instance_id}:{tool}`，天然成为一个独立的 `tool_name` 维度，
+  可以直接写「某连接器每天最多 200 次」这种规则；
+- 超限返回 **429**（沿用现有语义），请求**不会**打到厂商；
+- 连接器调用本身不产生模型 token，所以不进 token 配额与费用口径；厂商侧的配额由厂商负责。
 
 ## 5. 边界（明确不做）
 
@@ -148,7 +187,7 @@ connector_instances ┘（新增）
 - **不做连接器市场**（上架、审核、分成）。
 - **不做每个连接器自带前端卡片**（Octop 那套 `octop_ui.renderer` 我们不跟）。
 - **不做消费级连接器**（天气 / 番剧 / 音乐 / 表情包）。
-- **不把第三方 token 写进 `Secret` 表**（理由见 §4.3）。
+- **不把第三方 token 写进 `Secret` 表**（理由见 §4.4）。
 
 ## 6. 验收
 
@@ -159,20 +198,32 @@ connector_instances ┘（新增）
 - 断开 → 工具从 Agent 可用列表消失，历史 `tool_invocations` 保留可查；
 - 审计三条：`connector.created` / `connector.oauth.completed` / `connector.deleted`，
   含 actor 与 instance id，**不含 token**；
+- **作用域**：两个用户各连一份 GitHub，各自调用只用自己的 token（在厂商侧看是两个身份）；
+  cron 触发时用 **Agent 所有者** 的连接；所有者没连过 → 工具调用报「需要授权」，不静默跳过；
+- **配额**：给 `conn:*` 配日配额 3 次，第 4 次返回 **429**，且厂商侧确认**没有**收到请求；
 - `CONNECTORS_ENABLED=false` 时：`/connectors/*` 404，既有 `MCP_SERVERS` 路径全绿。
 
 ## 7. 分期
 
 | 期 | 内容 | 前置 |
 |---|---|---|
-| P0 | 目录 JSON（先 10 个）+ 实例 CRUD + 加密凭证 + remote MCP + `sync-tools` + 状态 | 无 |
-| P1 | OAuth start/callback + 刷新 + 前端连接器页 | P0 |
+| P0 | 目录 JSON（先 10 个）+ 实例 CRUD（`scope=personal`）+ 加密凭证 + remote MCP + `sync-tools` + 状态 | 无 |
+| P1 | OAuth start/callback + 刷新 + 前端连接器页 + `scope=tenant`（租户共享实例） | P0 |
 | P2 | 连接器级工具白名单（`allowed_tools`，Octop 有）、按 Agent 授权、CLI | P1 |
 
-## 8. 未决（需要产品决定）
+## 8. 决策记录
 
-1. **凭证按人还是按租户共享？** 建议按人（`owner_user_id` 必填），租户管理员只能看状态；
-   共享实例留成后续能力。
-2. **OAuth 应用由谁注册？** 平台超管统一注册（catalog 里存 `client_id`，`client_secret` 走
-   `SECRETS_KEY` 或环境变量），还是每个部署方自己注册（catalog 只存占位）？前者体验好，后者合规。
-3. **连接器调用是否计入工具配额？** 建议计入，维度加 `instance`。
+| # | 问题 | 结论 |
+|---|---|---|
+| 1 | 凭证按人还是按租户共享 | **两种都支持**，用 `scope` 区分（见 §4.2）：P0 只开 `personal`，`tenant` 放 P1 |
+| 2 | OAuth 应用由谁注册 | **平台超管统一注册**；`client_id` 进 catalog，`client_secret` 走平台级配置（见 §4.3） |
+| 3 | 连接器调用是否计入工具配额 | **计入**，按 `conn:{instance}:{tool}` 作为 `tool_name` 维度（见 §4.8） |
+
+仍然开放（不阻塞 P0）：
+
+1. **租户共享实例要不要二次确认？** 管理员建一个 `scope=tenant` 的连接，等于把公司账号权限交给
+   全租户的 Agent——建议 P1 时加一个「确认授权」弹窗 + 审计 `connector.shared_granted`。
+2. **连接器是否允许按 Agent 限定？** 现在工具是租户级注册、Agent 用 `tool_names` 勾选；
+   如果客户要求「这个连接器只给运维 Agent 用」，需要在 P2 加 `allowed_agent_ids`（知识库已有同款字段）。
+3. **个人连接的用户离职怎么办？** `owner_user_id` 指向的用户被停用后，cron 走「Agent 所有者」
+   解析会失败——需要一个「转交连接」的操作，P2。
