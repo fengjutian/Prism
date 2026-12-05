@@ -119,163 +119,129 @@ import type {
 type S = components["schemas"];
 type Expect<T extends true> = T;
 type Extends<A, B> = A extends B ? true : false;
+// FastAPI 的 response_model 一定会输出带默认值的字段，schema 里的 optional
+// 是「入参可省」而不是「响应可缺」；比较前把 undefined 递归剥掉。
+type DeepDefined<T> = T extends (infer U)[] ? DeepDefined<U>[] : T extends object ? {[K in keyof T]-?: DeepDefined<Exclude<T[K], undefined>>} : T;
 
-type _AdminOverview = Expect<Extends<S["AdminOverview"], AdminOverview>>;
-type _Agent = Expect<Extends<S["AgentRead"], Agent>>;
-type _AgentRelease = Expect<Extends<S["AgentReleaseRead"], AgentRelease>>;
-// @ts-expect-error baseline: AgentRestoreResult 与后端 schema 形状不一致
-type _AgentRestoreResult = Expect<Extends<S["AgentRestoreResult"], AgentRestoreResult>>;
-type _AgentTemplate = Expect<Extends<S["AgentTemplateRead"], AgentTemplate>>;
-type _AgentTemplateDivision = Expect<Extends<S["AgentTemplateDivisionRead"], AgentTemplateDivision>>;
-type _AgentTemplateList = Expect<Extends<S["AgentTemplateListRead"], AgentTemplateList>>;
-type _AgentTool = Expect<Extends<S["AgentToolRead"], AgentTool>>;
-type _AgentVersion = Expect<Extends<S["AgentVersionRead"], AgentVersion>>;
-// @ts-expect-error baseline: ApprovalFlow 与后端 schema 形状不一致
-type _ApprovalFlow = Expect<Extends<S["ApprovalFlowRead"], ApprovalFlow>>;
-// @ts-expect-error baseline: ApprovalFlowStep 与后端 schema 形状不一致
-type _ApprovalFlowStep = Expect<Extends<S["ApprovalFlowStepRead"], ApprovalFlowStep>>;
-type _ArtifactPreview = Expect<Extends<S["ArtifactPreviewRead"], ArtifactPreview>>;
-type _AuditLog = Expect<Extends<S["AuditLogRead"], AuditLog>>;
-// @ts-expect-error baseline: AuditVerifyResult 与后端 schema 形状不一致
-type _AuditVerifyResult = Expect<Extends<S["AuditVerifyResult"], AuditVerifyResult>>;
-// @ts-expect-error baseline: BrowserScreenshot 与后端 schema 形状不一致
-type _BrowserScreenshot = Expect<Extends<S["BrowserScreenshotRead"], BrowserScreenshot>>;
-// @ts-expect-error baseline: BrowserSession 与后端 schema 形状不一致
-type _BrowserSession = Expect<Extends<S["BrowserSessionRead"], BrowserSession>>;
-type _CapabilityBlock = Expect<Extends<S["CapabilityBlock"], CapabilityBlock>>;
-type _Channel = Expect<Extends<S["ChannelRead"], Channel>>;
-type _ChannelField = Expect<Extends<S["ChannelFieldRead"], ChannelField>>;
-type _ChannelKind = Expect<Extends<S["ChannelKindRead"], ChannelKind>>;
-type _ChannelProbeResult = Expect<Extends<S["ChannelProbeResult"], ChannelProbeResult>>;
-// @ts-expect-error baseline: ConfidentialitySettings 与后端 schema 形状不一致
-type _ConfidentialitySettings = Expect<Extends<S["ConfidentialitySettingsRead"], ConfidentialitySettings>>;
-type _Conversation = Expect<Extends<S["ConversationRead"], Conversation>>;
-// @ts-expect-error baseline: ConversationVersion 与后端 schema 形状不一致
-type _ConversationVersion = Expect<Extends<S["ConversationVersionRead"], ConversationVersion>>;
-// @ts-expect-error baseline: CronJob 与后端 schema 形状不一致
-type _CronJob = Expect<Extends<S["CronJobRead"], CronJob>>;
-type _DegradationReport = Expect<Extends<S["DegradationReportRead"], DegradationReport>>;
-type _EgressDestination = Expect<Extends<S["EgressDestinationRead"], EgressDestination>>;
-type _ExpertInstallResult = Expect<Extends<S["ExpertInstallResult"], ExpertInstallResult>>;
-// @ts-expect-error baseline: ExpertPackage 与后端 schema 形状不一致
-type _ExpertPackage = Expect<Extends<S["ExpertPackageRead"], ExpertPackage>>;
-// @ts-expect-error baseline: ExpertPackageDetail 与后端 schema 形状不一致
-type _ExpertPackageDetail = Expect<Extends<S["ExpertPackageDetail"], ExpertPackageDetail>>;
-type _ExpertUninstallResult = Expect<Extends<S["ExpertUninstallResult"], ExpertUninstallResult>>;
-// @ts-expect-error baseline: FlowReport 与后端 schema 形状不一致
-type _FlowReport = Expect<Extends<S["FlowReportRead"], FlowReport>>;
-type _FlowReportAction = Expect<Extends<S["FlowReportAction"], FlowReportAction>>;
-// @ts-expect-error baseline: FlowReportDestination 与后端 schema 形状不一致
-type _FlowReportDestination = Expect<Extends<S["FlowReportDestination"], FlowReportDestination>>;
-type _FlowReportLevel = Expect<Extends<S["FlowReportLevel"], FlowReportLevel>>;
-type _GitCommit = Expect<Extends<S["GitCommitRead"], GitCommit>>;
-type _GitDiff = Expect<Extends<S["GitDiffRead"], GitDiff>>;
-// @ts-expect-error baseline: GitFileChange 与后端 schema 形状不一致
-type _GitFileChange = Expect<Extends<S["GitFileChangeRead"], GitFileChange>>;
-type _GitRepository = Expect<Extends<S["GitRepositoryRead"], GitRepository>>;
+type _AdminOverview = Expect<Extends<DeepDefined<S["AdminOverview"]>, AdminOverview>>;
+type _Agent = Expect<Extends<DeepDefined<S["AgentRead"]>, Agent>>;
+type _AgentRelease = Expect<Extends<DeepDefined<S["AgentReleaseRead"]>, AgentRelease>>;
+type _AgentRestoreResult = Expect<Extends<DeepDefined<S["AgentRestoreResult"]>, AgentRestoreResult>>;
+type _AgentTemplate = Expect<Extends<DeepDefined<S["AgentTemplateRead"]>, AgentTemplate>>;
+type _AgentTemplateDivision = Expect<Extends<DeepDefined<S["AgentTemplateDivisionRead"]>, AgentTemplateDivision>>;
+type _AgentTemplateList = Expect<Extends<DeepDefined<S["AgentTemplateListRead"]>, AgentTemplateList>>;
+type _AgentTool = Expect<Extends<DeepDefined<S["AgentToolRead"]>, AgentTool>>;
+type _AgentVersion = Expect<Extends<DeepDefined<S["AgentVersionRead"]>, AgentVersion>>;
+type _ApprovalFlow = Expect<Extends<DeepDefined<S["ApprovalFlowRead"]>, ApprovalFlow>>;
+type _ApprovalFlowStep = Expect<Extends<DeepDefined<S["ApprovalFlowStepRead"]>, ApprovalFlowStep>>;
+type _ArtifactPreview = Expect<Extends<DeepDefined<S["ArtifactPreviewRead"]>, ArtifactPreview>>;
+type _AuditLog = Expect<Extends<DeepDefined<S["AuditLogRead"]>, AuditLog>>;
+type _AuditVerifyResult = Expect<Extends<DeepDefined<S["AuditVerifyResult"]>, AuditVerifyResult>>;
+type _BrowserScreenshot = Expect<Extends<DeepDefined<S["BrowserScreenshotRead"]>, BrowserScreenshot>>;
+type _BrowserSession = Expect<Extends<DeepDefined<S["BrowserSessionRead"]>, BrowserSession>>;
+type _CapabilityBlock = Expect<Extends<DeepDefined<S["CapabilityBlock"]>, CapabilityBlock>>;
+type _Channel = Expect<Extends<DeepDefined<S["ChannelRead"]>, Channel>>;
+type _ChannelField = Expect<Extends<DeepDefined<S["ChannelFieldRead"]>, ChannelField>>;
+type _ChannelKind = Expect<Extends<DeepDefined<S["ChannelKindRead"]>, ChannelKind>>;
+type _ChannelProbeResult = Expect<Extends<DeepDefined<S["ChannelProbeResult"]>, ChannelProbeResult>>;
+type _ConfidentialitySettings = Expect<Extends<DeepDefined<S["ConfidentialitySettingsRead"]>, ConfidentialitySettings>>;
+type _Conversation = Expect<Extends<DeepDefined<S["ConversationRead"]>, Conversation>>;
+type _ConversationVersion = Expect<Extends<DeepDefined<S["ConversationVersionRead"]>, ConversationVersion>>;
+type _CronJob = Expect<Extends<DeepDefined<S["CronJobRead"]>, CronJob>>;
+type _DegradationReport = Expect<Extends<DeepDefined<S["DegradationReportRead"]>, DegradationReport>>;
+type _EgressDestination = Expect<Extends<DeepDefined<S["EgressDestinationRead"]>, EgressDestination>>;
+type _ExpertInstallResult = Expect<Extends<DeepDefined<S["ExpertInstallResult"]>, ExpertInstallResult>>;
+type _ExpertPackage = Expect<Extends<DeepDefined<S["ExpertPackageRead"]>, ExpertPackage>>;
+type _ExpertPackageDetail = Expect<Extends<DeepDefined<S["ExpertPackageDetail"]>, ExpertPackageDetail>>;
+type _ExpertUninstallResult = Expect<Extends<DeepDefined<S["ExpertUninstallResult"]>, ExpertUninstallResult>>;
+type _FlowReport = Expect<Extends<DeepDefined<S["FlowReportRead"]>, FlowReport>>;
+type _FlowReportAction = Expect<Extends<DeepDefined<S["FlowReportAction"]>, FlowReportAction>>;
+type _FlowReportDestination = Expect<Extends<DeepDefined<S["FlowReportDestination"]>, FlowReportDestination>>;
+type _FlowReportLevel = Expect<Extends<DeepDefined<S["FlowReportLevel"]>, FlowReportLevel>>;
+type _GitCommit = Expect<Extends<DeepDefined<S["GitCommitRead"]>, GitCommit>>;
+type _GitDiff = Expect<Extends<DeepDefined<S["GitDiffRead"]>, GitDiff>>;
+type _GitFileChange = Expect<Extends<DeepDefined<S["GitFileChangeRead"]>, GitFileChange>>;
+type _GitRepository = Expect<Extends<DeepDefined<S["GitRepositoryRead"]>, GitRepository>>;
 // @ts-expect-error baseline: GitRoots 与后端 schema 形状不一致
-type _GitRoots = Expect<Extends<S["GitRootsRead"], GitRoots>>;
-// @ts-expect-error baseline: GitStatus 与后端 schema 形状不一致
-type _GitStatus = Expect<Extends<S["GitStatusRead"], GitStatus>>;
+type _GitRoots = Expect<Extends<DeepDefined<S["GitRootsRead"]>, GitRoots>>;
+type _GitStatus = Expect<Extends<DeepDefined<S["GitStatusRead"]>, GitStatus>>;
 // @ts-expect-error baseline: GuardrailPolicy 与后端 schema 形状不一致
-type _GuardrailPolicy = Expect<Extends<S["GuardrailPolicyRead"], GuardrailPolicy>>;
-// @ts-expect-error baseline: ImpersonationGrant 与后端 schema 形状不一致
-type _ImpersonationGrant = Expect<Extends<S["ImpersonationGrantRead"], ImpersonationGrant>>;
-type _IndexJob = Expect<Extends<S["IndexJobRead"], IndexJob>>;
-// @ts-expect-error baseline: Invitation 与后端 schema 形状不一致
-type _Invitation = Expect<Extends<S["InvitationRead"], Invitation>>;
-type _KnowledgeBase = Expect<Extends<S["KnowledgeBaseRead"], KnowledgeBase>>;
-type _KnowledgeDocument = Expect<Extends<S["KnowledgeDocumentRead"], KnowledgeDocument>>;
-type _KnowledgeDocumentMetadata = Expect<Extends<S["KnowledgeDocumentMetadata"], KnowledgeDocumentMetadata>>;
-type _KnowledgeDocumentText = Expect<Extends<S["KnowledgeDocumentTextRead"], KnowledgeDocumentText>>;
-type _KnowledgeFolder = Expect<Extends<S["KnowledgeFolderRead"], KnowledgeFolder>>;
-type _KnowledgeFolderSyncEntry = Expect<Extends<S["KnowledgeFolderSyncEntry"], KnowledgeFolderSyncEntry>>;
-type _KnowledgePassage = Expect<Extends<S["KnowledgePassage"], KnowledgePassage>>;
+type _GuardrailPolicy = Expect<Extends<DeepDefined<S["GuardrailPolicyRead"]>, GuardrailPolicy>>;
+type _ImpersonationGrant = Expect<Extends<DeepDefined<S["ImpersonationGrantRead"]>, ImpersonationGrant>>;
+type _IndexJob = Expect<Extends<DeepDefined<S["IndexJobRead"]>, IndexJob>>;
+type _Invitation = Expect<Extends<DeepDefined<S["InvitationRead"]>, Invitation>>;
+type _KnowledgeBase = Expect<Extends<DeepDefined<S["KnowledgeBaseRead"]>, KnowledgeBase>>;
+type _KnowledgeDocument = Expect<Extends<DeepDefined<S["KnowledgeDocumentRead"]>, KnowledgeDocument>>;
+type _KnowledgeDocumentMetadata = Expect<Extends<DeepDefined<S["KnowledgeDocumentMetadata"]>, KnowledgeDocumentMetadata>>;
+type _KnowledgeDocumentText = Expect<Extends<DeepDefined<S["KnowledgeDocumentTextRead"]>, KnowledgeDocumentText>>;
+type _KnowledgeFolder = Expect<Extends<DeepDefined<S["KnowledgeFolderRead"]>, KnowledgeFolder>>;
+type _KnowledgeFolderSyncEntry = Expect<Extends<DeepDefined<S["KnowledgeFolderSyncEntry"]>, KnowledgeFolderSyncEntry>>;
+type _KnowledgePassage = Expect<Extends<DeepDefined<S["KnowledgePassage"]>, KnowledgePassage>>;
 // @ts-expect-error baseline: KnowledgeSearchDiagnostics 与后端 schema 形状不一致
-type _KnowledgeSearchDiagnostics = Expect<Extends<S["KnowledgeSearchDiagnostics"], KnowledgeSearchDiagnostics>>;
-type _KnowledgeSearchHit = Expect<Extends<S["KnowledgeSearchHit"], KnowledgeSearchHit>>;
+type _KnowledgeSearchDiagnostics = Expect<Extends<DeepDefined<S["KnowledgeSearchDiagnostics"]>, KnowledgeSearchDiagnostics>>;
+type _KnowledgeSearchHit = Expect<Extends<DeepDefined<S["KnowledgeSearchHit"]>, KnowledgeSearchHit>>;
 // @ts-expect-error baseline: KnowledgeSearchResponse 与后端 schema 形状不一致
-type _KnowledgeSearchResponse = Expect<Extends<S["KnowledgeSearchResponse"], KnowledgeSearchResponse>>;
+type _KnowledgeSearchResponse = Expect<Extends<DeepDefined<S["KnowledgeSearchResponse"]>, KnowledgeSearchResponse>>;
 // @ts-expect-error baseline: MarketPlugin 与后端 schema 形状不一致
-type _MarketPlugin = Expect<Extends<S["MarketPluginRead"], MarketPlugin>>;
-// @ts-expect-error baseline: McpMarketEntry 与后端 schema 形状不一致
-type _McpMarketEntry = Expect<Extends<S["McpMarketEntryRead"], McpMarketEntry>>;
-// @ts-expect-error baseline: McpServer 与后端 schema 形状不一致
-type _McpServer = Expect<Extends<S["McpServerRead"], McpServer>>;
-// @ts-expect-error baseline: McpServerList 与后端 schema 形状不一致
-type _McpServerList = Expect<Extends<S["McpServerListRead"], McpServerList>>;
-type _Me = Expect<Extends<S["MeRead"], Me>>;
-type _Membership = Expect<Extends<S["MembershipRead"], Membership>>;
-// @ts-expect-error baseline: Memory 与后端 schema 形状不一致
-type _Memory = Expect<Extends<S["MemoryRead"], Memory>>;
-type _MemoryCandidate = Expect<Extends<S["MemoryCandidateRead"], MemoryCandidate>>;
-// @ts-expect-error baseline: MemoryDetail 与后端 schema 形状不一致
-type _MemoryDetail = Expect<Extends<S["MemoryDetailRead"], MemoryDetail>>;
-type _MemoryEvidence = Expect<Extends<S["MemoryEvidenceRead"], MemoryEvidence>>;
-// @ts-expect-error baseline: MemoryToken 与后端 schema 形状不一致
-type _MemoryToken = Expect<Extends<S["MemoryTokenRead"], MemoryToken>>;
+type _MarketPlugin = Expect<Extends<DeepDefined<S["MarketPluginRead"]>, MarketPlugin>>;
+type _McpMarketEntry = Expect<Extends<DeepDefined<S["McpMarketEntryRead"]>, McpMarketEntry>>;
+type _McpServer = Expect<Extends<DeepDefined<S["McpServerRead"]>, McpServer>>;
+type _McpServerList = Expect<Extends<DeepDefined<S["McpServerListRead"]>, McpServerList>>;
+type _Me = Expect<Extends<DeepDefined<S["MeRead"]>, Me>>;
+type _Membership = Expect<Extends<DeepDefined<S["MembershipRead"]>, Membership>>;
+type _Memory = Expect<Extends<DeepDefined<S["MemoryRead"]>, Memory>>;
+type _MemoryCandidate = Expect<Extends<DeepDefined<S["MemoryCandidateRead"]>, MemoryCandidate>>;
+type _MemoryDetail = Expect<Extends<DeepDefined<S["MemoryDetailRead"]>, MemoryDetail>>;
+type _MemoryEvidence = Expect<Extends<DeepDefined<S["MemoryEvidenceRead"]>, MemoryEvidence>>;
+type _MemoryToken = Expect<Extends<DeepDefined<S["MemoryTokenRead"]>, MemoryToken>>;
 // @ts-expect-error baseline: Message 与后端 schema 形状不一致
-type _Message = Expect<Extends<S["MessageRead"], Message>>;
-type _MessageCitation = Expect<Extends<S["MessageCitation"], MessageCitation>>;
-type _ModelCapabilities = Expect<Extends<S["ModelCapabilities"], ModelCapabilities>>;
-type _OcrStatus = Expect<Extends<S["OcrStatusRead"], OcrStatus>>;
+type _Message = Expect<Extends<DeepDefined<S["MessageRead"]>, Message>>;
+type _MessageCitation = Expect<Extends<DeepDefined<S["MessageCitation"]>, MessageCitation>>;
+type _ModelCapabilities = Expect<Extends<DeepDefined<S["ModelCapabilities"]>, ModelCapabilities>>;
+type _OcrStatus = Expect<Extends<DeepDefined<S["OcrStatusRead"]>, OcrStatus>>;
 // @ts-expect-error baseline: Persona 与后端 schema 形状不一致
-type _Persona = Expect<Extends<S["PersonaRead"], Persona>>;
+type _Persona = Expect<Extends<DeepDefined<S["PersonaRead"]>, Persona>>;
 // @ts-expect-error baseline: PersonaList 与后端 schema 形状不一致
-type _PersonaList = Expect<Extends<S["PersonaListRead"], PersonaList>>;
-type _PersonaPreview = Expect<Extends<S["PersonaPreviewRead"], PersonaPreview>>;
+type _PersonaList = Expect<Extends<DeepDefined<S["PersonaListRead"]>, PersonaList>>;
+type _PersonaPreview = Expect<Extends<DeepDefined<S["PersonaPreviewRead"]>, PersonaPreview>>;
 // @ts-expect-error baseline: Plugin 与后端 schema 形状不一致
-type _Plugin = Expect<Extends<S["PluginRead"], Plugin>>;
+type _Plugin = Expect<Extends<DeepDefined<S["PluginRead"]>, Plugin>>;
 // @ts-expect-error baseline: PluginConfig 与后端 schema 形状不一致
-type _PluginConfig = Expect<Extends<S["PluginConfigRead"], PluginConfig>>;
+type _PluginConfig = Expect<Extends<DeepDefined<S["PluginConfigRead"]>, PluginConfig>>;
 // @ts-expect-error baseline: PluginConfigField 与后端 schema 形状不一致
-type _PluginConfigField = Expect<Extends<S["PluginConfigFieldRead"], PluginConfigField>>;
-// @ts-expect-error baseline: PluginHookBinding 与后端 schema 形状不一致
-type _PluginHookBinding = Expect<Extends<S["PluginHookBindingRead"], PluginHookBinding>>;
-// @ts-expect-error baseline: PluginHookList 与后端 schema 形状不一致
-type _PluginHookList = Expect<Extends<S["PluginHookListRead"], PluginHookList>>;
-type _PolicyRule = Expect<Extends<S["PolicyRuleRead"], PolicyRule>>;
-// @ts-expect-error baseline: PreferenceRead 与后端 schema 形状不一致
-type _PreferenceRead = Expect<Extends<S["PreferenceRead"], PreferenceRead>>;
-// @ts-expect-error baseline: Profile 与后端 schema 形状不一致
-type _Profile = Expect<Extends<S["ProfileRead"], Profile>>;
-// @ts-expect-error baseline: ProviderPreset 与后端 schema 形状不一致
-type _ProviderPreset = Expect<Extends<S["ProviderPresetRead"], ProviderPreset>>;
-type _QuickPrompt = Expect<Extends<S["QuickPromptRead"], QuickPrompt>>;
-// @ts-expect-error baseline: QuotaStatus 与后端 schema 形状不一致
-type _QuotaStatus = Expect<Extends<S["QuotaStatusRead"], QuotaStatus>>;
-// @ts-expect-error baseline: RetentionPolicies 与后端 schema 形状不一致
-type _RetentionPolicies = Expect<Extends<S["RetentionPoliciesRead"], RetentionPolicies>>;
-type _RetentionPolicy = Expect<Extends<S["RetentionPolicyRead"], RetentionPolicy>>;
-type _Run = Expect<Extends<S["RunRead"], Run>>;
-type _RunEvent = Expect<Extends<S["RunEventRead"], RunEvent>>;
-// @ts-expect-error baseline: RuntimeSettingItem 与后端 schema 形状不一致
-type _RuntimeSettingItem = Expect<Extends<S["RuntimeSettingItem"], RuntimeSettingItem>>;
-type _RuntimeSettingsEffective = Expect<Extends<S["RuntimeSettingsEffectiveRead"], RuntimeSettingsEffective>>;
-// @ts-expect-error baseline: RuntimeSettingsRead 与后端 schema 形状不一致
-type _RuntimeSettingsRead = Expect<Extends<S["RuntimeSettingsRead"], RuntimeSettingsRead>>;
-type _Secret = Expect<Extends<S["SecretRead"], Secret>>;
-type _SemanticCacheStats = Expect<Extends<S["SemanticCacheStatsRead"], SemanticCacheStats>>;
+type _PluginConfigField = Expect<Extends<DeepDefined<S["PluginConfigFieldRead"]>, PluginConfigField>>;
+type _PluginHookBinding = Expect<Extends<DeepDefined<S["PluginHookBindingRead"]>, PluginHookBinding>>;
+type _PluginHookList = Expect<Extends<DeepDefined<S["PluginHookListRead"]>, PluginHookList>>;
+type _PolicyRule = Expect<Extends<DeepDefined<S["PolicyRuleRead"]>, PolicyRule>>;
+type _PreferenceRead = Expect<Extends<DeepDefined<S["PreferenceRead"]>, PreferenceRead>>;
+type _Profile = Expect<Extends<DeepDefined<S["ProfileRead"]>, Profile>>;
+type _ProviderPreset = Expect<Extends<DeepDefined<S["ProviderPresetRead"]>, ProviderPreset>>;
+type _QuickPrompt = Expect<Extends<DeepDefined<S["QuickPromptRead"]>, QuickPrompt>>;
+type _QuotaStatus = Expect<Extends<DeepDefined<S["QuotaStatusRead"]>, QuotaStatus>>;
+type _RetentionPolicies = Expect<Extends<DeepDefined<S["RetentionPoliciesRead"]>, RetentionPolicies>>;
+type _RetentionPolicy = Expect<Extends<DeepDefined<S["RetentionPolicyRead"]>, RetentionPolicy>>;
+type _Run = Expect<Extends<DeepDefined<S["RunRead"]>, Run>>;
+type _RunEvent = Expect<Extends<DeepDefined<S["RunEventRead"]>, RunEvent>>;
+type _RuntimeSettingItem = Expect<Extends<DeepDefined<S["RuntimeSettingItem"]>, RuntimeSettingItem>>;
+type _RuntimeSettingsEffective = Expect<Extends<DeepDefined<S["RuntimeSettingsEffectiveRead"]>, RuntimeSettingsEffective>>;
+type _RuntimeSettingsRead = Expect<Extends<DeepDefined<S["RuntimeSettingsRead"]>, RuntimeSettingsRead>>;
+type _Secret = Expect<Extends<DeepDefined<S["SecretRead"]>, Secret>>;
+type _SemanticCacheStats = Expect<Extends<DeepDefined<S["SemanticCacheStatsRead"]>, SemanticCacheStats>>;
 // @ts-expect-error baseline: SendMessageResponse 与后端 schema 形状不一致
-type _SendMessageResponse = Expect<Extends<S["SendMessageResponse"], SendMessageResponse>>;
-type _Skill = Expect<Extends<S["SkillRead"], Skill>>;
-// @ts-expect-error baseline: SkillHubEntry 与后端 schema 形状不一致
-type _SkillHubEntry = Expect<Extends<S["SkillHubEntryRead"], SkillHubEntry>>;
-// @ts-expect-error baseline: SkillPackage 与后端 schema 形状不一致
-type _SkillPackage = Expect<Extends<S["SkillPackageRead"], SkillPackage>>;
-// @ts-expect-error baseline: SlashExecuteResult 与后端 schema 形状不一致
-type _SlashExecuteResult = Expect<Extends<S["SlashExecuteResult"], SlashExecuteResult>>;
-type _Team = Expect<Extends<S["TeamRead"], Team>>;
-type _TeamMember = Expect<Extends<S["TeamMemberRead"], TeamMember>>;
-type _Tenant = Expect<Extends<S["TenantRead"], Tenant>>;
-type _TerminalSession = Expect<Extends<S["TerminalSessionRead"], TerminalSession>>;
-// @ts-expect-error baseline: TerminalSessionCommand 与后端 schema 形状不一致
-type _TerminalSessionCommand = Expect<Extends<S["TerminalSessionCommand"], TerminalSessionCommand>>;
-type _TerminalSessionFile = Expect<Extends<S["TerminalSessionFile"], TerminalSessionFile>>;
-type _Tool = Expect<Extends<S["ToolRead"], Tool>>;
-type _UsageBucket = Expect<Extends<S["UsageBucketRead"], UsageBucket>>;
-type _UsageOverview = Expect<Extends<S["UsageOverviewRead"], UsageOverview>>;
-// @ts-expect-error baseline: WorkflowDefinition 与后端 schema 形状不一致
-type _WorkflowDefinition = Expect<Extends<S["WorkflowDefinitionRead"], WorkflowDefinition>>;
+type _SendMessageResponse = Expect<Extends<DeepDefined<S["SendMessageResponse"]>, SendMessageResponse>>;
+type _Skill = Expect<Extends<DeepDefined<S["SkillRead"]>, Skill>>;
+type _SkillHubEntry = Expect<Extends<DeepDefined<S["SkillHubEntryRead"]>, SkillHubEntry>>;
+type _SkillPackage = Expect<Extends<DeepDefined<S["SkillPackageRead"]>, SkillPackage>>;
+type _SlashExecuteResult = Expect<Extends<DeepDefined<S["SlashExecuteResult"]>, SlashExecuteResult>>;
+type _Team = Expect<Extends<DeepDefined<S["TeamRead"]>, Team>>;
+type _TeamMember = Expect<Extends<DeepDefined<S["TeamMemberRead"]>, TeamMember>>;
+type _Tenant = Expect<Extends<DeepDefined<S["TenantRead"]>, Tenant>>;
+type _TerminalSession = Expect<Extends<DeepDefined<S["TerminalSessionRead"]>, TerminalSession>>;
+type _TerminalSessionCommand = Expect<Extends<DeepDefined<S["TerminalSessionCommand"]>, TerminalSessionCommand>>;
+type _TerminalSessionFile = Expect<Extends<DeepDefined<S["TerminalSessionFile"]>, TerminalSessionFile>>;
+type _Tool = Expect<Extends<DeepDefined<S["ToolRead"]>, Tool>>;
+type _UsageBucket = Expect<Extends<DeepDefined<S["UsageBucketRead"]>, UsageBucket>>;
+type _UsageOverview = Expect<Extends<DeepDefined<S["UsageOverviewRead"]>, UsageOverview>>;
+type _WorkflowDefinition = Expect<Extends<DeepDefined<S["WorkflowDefinitionRead"]>, WorkflowDefinition>>;
 // @ts-expect-error baseline: WorkflowExecutionDetail 与后端 schema 形状不一致
-type _WorkflowExecutionDetail = Expect<Extends<S["WorkflowExecutionDetailRead"], WorkflowExecutionDetail>>;
+type _WorkflowExecutionDetail = Expect<Extends<DeepDefined<S["WorkflowExecutionDetailRead"]>, WorkflowExecutionDetail>>;

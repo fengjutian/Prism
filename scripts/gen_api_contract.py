@@ -78,6 +78,13 @@ def render(all_pairs: list[tuple[str, str]], baseline: set[str]) -> tuple[str, d
         'type S = components["schemas"];',
         "type Expect<T extends true> = T;",
         "type Extends<A, B> = A extends B ? true : false;",
+        "// FastAPI 的 response_model 一定会输出带默认值的字段，schema 里的 optional",
+        "// 是「入参可省」而不是「响应可缺」；比较前把 undefined 递归剥掉。",
+        "type DeepDefined<T> = T extends (infer U)[]",
+        "  ? DeepDefined<U>[]",
+        "  : T extends object",
+        "    ? {[K in keyof T]-?: DeepDefined<Exclude<T[K], undefined>>}",
+        "    : T;",
         "",
     ]
     body: list[str] = []
@@ -86,7 +93,7 @@ def render(all_pairs: list[tuple[str, str]], baseline: set[str]) -> tuple[str, d
         if name in baseline:
             body.append(f"// @ts-expect-error baseline: {name} 与后端 schema 形状不一致")
         line_to_name[len(header) + len(body) + 1] = name
-        body.append(f'type _{name} = Expect<Extends<S["{target}"], {name}>>;')
+        body.append(f'type _{name} = Expect<Extends<DeepDefined<S["{target}"]>, {name}>>;')
     return "\n".join(header + body) + "\n", line_to_name
 
 
