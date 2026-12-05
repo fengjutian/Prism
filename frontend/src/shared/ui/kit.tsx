@@ -698,7 +698,6 @@ function Title({
   children?: ReactNode;
   style?: CSSProperties;
 }) {
-  const tag = (["h1", "h2", "h3", "h4", "h5"] as const)[Math.min(level, 5) - 1];
   return (
     <div
       className={cx("ui-title", `ui-title-${level}`, className)}
@@ -1503,17 +1502,6 @@ export function Collapse({
 /* ------------------------------------------------------------------ */
 /* Overlays                                                            */
 /* ------------------------------------------------------------------ */
-
-function usePortalHost() {
-  const host = useMemo(() => document.createElement("div"), []);
-  useEffect(() => {
-    document.body.appendChild(host);
-    return () => {
-      host.remove();
-    };
-  }, [host]);
-  return host;
-}
 
 export function Modal({
   open,

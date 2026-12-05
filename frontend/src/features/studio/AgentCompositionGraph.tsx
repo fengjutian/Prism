@@ -13,7 +13,6 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {Bot, Cpu, KeyRound, ListChecks, MessageSquareText, Sparkles, Wrench} from "lucide-react";
-import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, AgentTool} from "../../types";
 import "./compositionGraph.css";
 
@@ -224,7 +223,6 @@ export function AgentCompositionGraph({
   toolsState?: CompositionToolsState;
   onOpenSection?: (section: string) => void;
 }) {
-  const {t} = usePreferences();
   const graph = useMemo(
     () => buildCompositionGraph(agent, draft, tools, toolsState),
     [agent, draft, tools, toolsState],

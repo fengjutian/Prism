@@ -802,7 +802,6 @@ export function AgentStudio() {
   }
 
   const activeStable = releases.find((item) => item.channel === "stable" && item.status === "active");
-  const activeCanary = releases.find((item) => item.channel === "canary" && item.status === "active");
 
   if (!agents.length) {
     return (

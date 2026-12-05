@@ -272,15 +272,6 @@ function CanvasInner({
     onDirty(true);
   }
 
-  function buildSpec(): Record<string, unknown> {
-    const output = initialSpec.output;
-    return graphToSpec(
-      graph,
-      name,
-      output && typeof output === "object" ? (output as Record<string, unknown>) : undefined,
-    );
-  }
-
   const specForSave = useMemo(
     () =>
       graphToSpec(
@@ -703,7 +694,8 @@ export default function WorkflowCanvas({
   onError: (err: unknown) => void;
   notice?: string;
 }) {
-  const [dirty, setDirty] = useState(false);
+  // 画布内部用 onDirty 标记改动；外层目前不消费这个状态，因此只取 setter。
+  const [, setDirty] = useState(false);
   const key = useMemo(() => JSON.stringify(spec), [spec]);
 
   return (

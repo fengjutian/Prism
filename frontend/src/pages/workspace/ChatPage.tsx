@@ -1,12 +1,10 @@
 import {useEffect, useRef, useState} from "react";
-import {useNavigate} from "react-router-dom";
 import {ChatPanel} from "../../features/chat/ChatPanel";
 import {useActiveAgent, useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import type {KnowledgeDocumentMetadata} from "../../types";
 
 export function ChatPage() {
-  const navigate = useNavigate();
   const starting = useRef(false);
   const [draftMode, setDraftMode] = useState<"ask" | "plan" | "craft">("craft");
   // 还没有会话时在输入框上选的模型/知识库：随第一条消息一起落到新建的会话上。

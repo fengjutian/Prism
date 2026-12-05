@@ -197,7 +197,11 @@ export function AgentTemplatePicker({
               size="small"
               dataSource={filtered}
               locale={{
-                emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的模板。")} />,
+                emptyText: loading ? (
+                  <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>
+                ) : (
+                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的模板。")} />
+                ),
               }}
               renderItem={(item) => (
                 <List.Item

@@ -383,7 +383,6 @@ export function AgentEditor({
   }
 
   const activeStable = releases.find((item) => item.channel === "stable" && item.status === "active");
-  const activeCanary = releases.find((item) => item.channel === "canary" && item.status === "active");
 
   return (
     <Drawer
