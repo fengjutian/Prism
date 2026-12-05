@@ -106,7 +106,7 @@ export function MemoryPanel({
       key: "review",
       label: (
         <>
-          {t("待审")}
+          {t("待审")}{" "}
           {stats && stats.candidates > 0 && <span className="memory-tab-count">{stats.candidates}</span>}
         </>
       ),

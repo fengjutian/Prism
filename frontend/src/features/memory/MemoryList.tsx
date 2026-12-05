@@ -106,7 +106,9 @@ export function MemoryList({
       await api.deleteMemory(item.id);
       if (focused?.id === item.id) setFocused(null);
       setConfirming(null);
-      await reload(applied, offset);
+      // 删掉本页最后一条时回退一页，避免停在空白页上。
+      const lastOnPage = shown.length === 1 && offset > 0;
+      await reload(applied, lastOnPage ? Math.max(0, offset - PAGE_SIZE) : offset);
       onChanged();
     } catch (err) {
       onError(err);

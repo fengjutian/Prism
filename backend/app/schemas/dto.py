@@ -111,6 +111,15 @@ class QuickPromptWrite(BaseModel):
     color: str = Field(default="", max_length=32)
 
 
+class QuickPromptRead(BaseModel):
+    """一条快捷提示（读取模型，供 Agent 与模板共用）。"""
+
+    title: str
+    prompt: str
+    icon: str = ""
+    color: str = ""
+
+
 class AgentUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
@@ -167,7 +176,7 @@ class AgentRead(BaseModel):
     # 专家元数据（呈现层）：欢迎语与快捷提示。
     # 没有就是 null / 空列表——普通手建的 Agent 不带这些。
     welcome_message: str | None = None
-    quick_prompts: list[dict] = Field(default_factory=list)
+    quick_prompts: list[QuickPromptRead] = Field(default_factory=list)
     semantic_cache_enabled: bool = False
     directory_guard_enabled: bool = False
     local_directory_access: Literal["deny", "read", "edit"] = "deny"
@@ -202,15 +211,6 @@ class AgentRead(BaseModel):
         和真实 Agent 分开显示。
         """
         return is_eval_agent_name(self.name)
-
-
-class QuickPromptRead(BaseModel):
-    """一条快捷提示。"""
-
-    title: str
-    prompt: str
-    icon: str = ""
-    color: str = ""
 
 
 class AgentTemplateRead(BaseModel):
