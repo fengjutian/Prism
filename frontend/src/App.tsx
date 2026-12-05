@@ -65,6 +65,9 @@ const ArtifactsPage = lazy(() =>
   import("./pages/workspace/ArtifactsPage").then((module) => ({default: module.ArtifactsPage})),
 );
 const GitPage = lazy(() => import("./pages/workspace/GitPage").then((module) => ({default: module.GitPage})));
+const GitRootsPage = lazy(() =>
+  import("./pages/administration/GitRootsPage").then((module) => ({default: module.GitRootsPage})),
+);
 const TerminalPage = lazy(() =>
   import("./pages/workspace/TerminalPage").then((module) => ({default: module.TerminalPage})),
 );
@@ -215,6 +218,7 @@ function AppRoutes() {
             <Route path="memory" element={<MemoryPage />} />
             <Route path="artifacts" element={<ArtifactsPage />} />
             <Route path="git" element={<GitPage />} />
+            <Route path="repodirs" element={<GitRootsPage />} />
             <Route path="terminal" element={<TerminalPage />} />
             <Route path="agents" element={<AgentsPage />} />
             <Route path="studio" element={<StudioPage />} />

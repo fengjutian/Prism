@@ -1254,6 +1254,18 @@ export interface GitRepository {
   is_repo: boolean;
 }
 
+/** 一条允许的仓库目录：`source=env` 由运维写在 .env，`ui` 是界面上加的。 */
+export interface GitRootEntry extends GitRepository {
+  source: "env" | "ui";
+}
+
+/** 允许的仓库目录清单（只有平台超管能看）。 */
+export interface GitRoots {
+  roots: GitRootEntry[];
+  total: number;
+  enabled: boolean;
+}
+
 /** git 状态里的一个文件改动。 */
 export interface GitFileChange {
   path: string;

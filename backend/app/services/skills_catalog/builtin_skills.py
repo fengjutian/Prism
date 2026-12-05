@@ -32,6 +32,7 @@ from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill
 from app.services.browser.tools import ensure_browser_tools
+from app.services.git.repositories import git_enabled
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.tooling.git_tools import ensure_git_tools
@@ -114,6 +115,9 @@ def builtin_requirement_met(name: str) -> bool:
         return office_exec_enabled()
     if setting_name == "skill_manager_tools_enabled":
         return bool(getattr(settings, setting_name, False))
+    if setting_name == "git_repository_roots":
+        # 范围可能来自 `.env`，也可能来自界面上配的那份，两者取并集。
+        return git_enabled()
     return bool(str(getattr(settings, setting_name, "") or "").strip())
 
 

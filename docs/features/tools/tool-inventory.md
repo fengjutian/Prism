@@ -1,0 +1,215 @@
+# 工具清单（Tool Inventory）
+
+> 状态：**随代码维护**。新增、下线、改默认值都要同步本表。
+> 最后核对：`backend/app` 的 `ensure_*_tools()` 与 `tool_executor` 内建映射（2026-12）。
+> 相关文档：[tool-catalog.md](tool-catalog.md)（工具目录）、
+> [tool-result-offload.md](tool-result-offload.md)（大结果旁路）、
+> [web-search.md](web-search.md)、[browser-automation.md](browser-automation.md)
+
+## 0. 怎么读这张表
+
+**执行方式**（`ToolDefinition.execution_type`）：
+
+| 值 | 含义 |
+|---|---|
+| `builtin` | 后端进程内的实现（本表绝大部分） |
+| `plugin` | 插件目录里的 Python 入口 |
+| `mcp` | 运维在 `MCP_SERVERS` 里声明的 MCP 服务器 |
+| `executor` | Docker 执行器里的脚本 |
+
+**「模型能不能用」要同时过四道闸**：
+
+1. **注册表**：工具存在且 `enabled=true`；
+2. **策略**：`PolicyEngine` 放行（deny-by-default，命中 allow 规则或属于 `DEFAULT_ALLOWED_TOOLS`）；
+3. **绑定**：`agents.tool_names` 为空 = 不额外限制；非空则只暴露其中列出的；
+4. **会话模式**：Ask / Plan 模式只保留 `read_only=true` 的工具。
+
+所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
+
+**「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
+目前只有 5 个：`artifact.read`、`memory_search`、`memory_save`、`web_search`、`web_fetch`。
+
+## 1. 全量清单（39 个内置名字）
+
+### 1.1 基础
+
+| 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
+|---|---|---|---|---|---|---|
+| `artifact.read` | 读取被旁路的工具结果切片 | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/tool_offload.py` |
+| `echo` | 回显文本，调试用 | builtin | ❌ | ❌ | **手工注册** | `services/tooling/tool_executor.py` |
+| `current_time` | 当前时间 | builtin | ✅ | ❌ | **手工注册** | `services/tooling/tool_executor.py` |
+
+### 1.2 记忆
+
+| 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
+|---|---|---|---|---|---|---|
+| `memory_search` | 在长期记忆里检索事实 | builtin | ✅ | ✅ | 自动（按租户播种） | `services/memory_store/tools.py` |
+| `memory_save` | 写入一条跨会话事实 | builtin | ❌ | ✅ | 自动 | 同上 |
+
+### 1.3 知识库
+
+| 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
+|---|---|---|---|---|---|---|
+| `knowledge_search` | 检索知识库分块，返回带 `citation` 的命中 | builtin | ✅ | ❌ | **手工注册** | 网关分支 `services/tooling/tool_gateway.py:362` |
+
+> 会话级知识注入不依赖这个工具（见 `services/conversations/conversation_knowledge.py`）；
+> 工具只在模型想主动多查一轮时用。
+
+### 1.4 联网
+
+| 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册条件 | 实现 |
+|---|---|---|---|---|---|---|
+| `web_fetch` | 抓公网 URL，抽正文纯文本（拒私网、不跟 302） | builtin | ✅ | ✅ | `WEB_FETCH_ENABLED=true`（默认） | `services/tooling/web_tools.py` |
+| `web_search` | 检索词 → 标题 / 链接 / 摘要 | builtin | ✅ | ✅ | 需 `WEB_SEARCH_PROVIDER` + `WEB_SEARCH_API_KEY` | 同上 |
+
+### 1.5 本地文件（桌面授权目录）
+
+| 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册条件 | 实现 |
+|---|---|---|---|---|---|---|
+| `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | `LOCAL_DIRECTORY_CONFIG_FILE` 已配置 | `services/tooling/local_directory.py` |
+| `local_directory.modify` | 覆盖已有文件 | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
+| `local_directory.create` | 新建文件 | builtin | ❌ | ❌ | 同上 | 同上 |
+
+> 写操作额外要求 `Agent.local_directory_grant_key`，并落 `file_checkpoint` 供回滚。
+> **注意**：它只覆盖「用户授权的那一个目录」，不是通用工作区读写。
+
+### 1.6 代码仓库
+
+| 工具 | 作用 | 只读 | 注册条件 |
+|---|---|---|---|
+| `git.status` | 工作区状态 | ✅ | `GIT_REPOSITORY_ROOTS` 等仓库根非空 |
+| `git.diff` | 差异 | ✅ | 同上 |
+| `git.log` | 提交历史 | ✅ | 同上 |
+| `git.stage` | 暂存 | ❌ | 同上 |
+| `git.unstage` | 取消暂存 | ❌ | 同上 |
+| `git.commit` | 提交 | ❌ | 同上 |
+
+实现：`services/tooling/git_tools.py`（子进程 + 仓库根白名单）。
+
+### 1.7 浏览器
+
+| 分组 | 工具 | 说明 |
+|---|---|---|
+| 观察（只读） | `browser.navigate` `browser.dom_tree` `browser.screenshot` `browser.scroll` `browser.hover` `browser.wait` `browser.go_back` `browser.go_forward` `browser.reload` | 打开页面、拿带 ref 的 DOM、截图（落产物） |
+| 操作（写） | `browser.click` `browser.fill` `browser.type` `browser.press` `browser.select` | Ask / Plan 模式下自动不可见 |
+| 条件开放 | `browser.eval_js` | 双开关（`BROWSER_ENABLED` + `BROWSER_EVAL_JS_ENABLED`）+ 每次审批 |
+
+共 15 个。注册条件：`BROWSER_ENABLED=true` 且装了 `octop-browser`；主机可再受
+`BROWSER_ALLOWED_HOSTS` 限制。实现：`services/browser/tools.py`。
+
+### 1.8 技能管理
+
+| 工具 | 作用 | 只读 |
+|---|---|---|
+| `skill.list` | 列技能 | ✅ |
+| `skill.search` | 搜技能市场 | ✅ |
+| `skill.inspect` | 看技能详情 | ✅ |
+| `skill.install` | 安装 | ❌ |
+| `skill.remove` | 卸载 | ❌ |
+
+注册条件：`SKILL_MANAGER_TOOLS_ENABLED=true`（默认关）。实现：`services/tooling/skill_tools.py`。
+
+### 1.9 办公
+
+| 工具 | 作用 | 只读 | 注册条件 |
+|---|---|---|---|
+| `office.exec` | 在 Office 镜像里执行命令，生成 / 修改 / 校验 docx、xlsx、pptx；成品写进 `/workspace/output/` 自动收集为产物 | ❌ | `EXECUTOR_OFFICE_IMAGE` 已配置 |
+
+实现：`services/tooling/office_exec.py`（Docker 执行器 + 输入产物只读挂载）。
+
+### 1.10 协作
+
+| 工具 | 作用 | 只读 | 注册方式 | 实现 |
+|---|---|---|---|---|
+| `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | **手工注册** | 网关分支 + `services/agents/subagents.py` |
+
+## 2. 需要手工注册的四个内置实现
+
+以下四个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
+（`POST /api/v1/tools`，带 `input_schema`）：
+
+- `echo`、`current_time` —— 调试 / 取时间；
+- `knowledge_search` —— 参数 `knowledge_base_id`、`query`；
+- `spawn_subagent` —— 参数 `agent_id`、`task`（团队场景见
+  [../agents/subagents.md](../agents/subagents.md)）。
+
+**注册 ≠ 有执行能力**：`execution_type=builtin` 只认内置实现白名单里的名字，
+自造一个名字注册上去，模型能看见、能调用，但执行时会失败。
+
+## 3. 动态工具源（不在这张表里）
+
+| 来源 | 说明 |
+|---|---|
+| 插件 | `backend/market/plugins/*` 或用户安装的插件包；`execution_type=plugin` |
+| MCP | `MCP_SERVERS` 声明的服务器，工具名由服务器决定（`mcp`） |
+| 执行器 | `execution_type=executor`，脚本在 Docker 里跑 |
+| 自定义 | 管理员注册的任意工具定义（无内置实现则只有 schema） |
+
+动态工具同样要过策略与绑定两道闸，且插件可用 `before_tool` / `after_tool` 钩子改写参数与结果。
+
+## 4. 开关与环境变量速查
+
+| 变量 | 默认 | 影响的工具 |
+|---|---|---|
+| `MAX_TOOL_ITERATIONS` | `24` | 不是工具，但决定一次运行能调几轮 |
+| `WEB_FETCH_ENABLED` / `WEB_FETCH_MAX_BYTES` / `WEB_FETCH_MAX_CHARS` | `true` / `512KB` / `20000` | `web_fetch` |
+| `WEB_SEARCH_PROVIDER` / `_ENDPOINT` / `_API_KEY` | 空 | `web_search`（空 = 不注册） |
+| `WEB_ALLOWED_HOSTS` | 空 | `web_fetch` 主机白名单（空 = 只拦私网） |
+| `LOCAL_DIRECTORY_CONFIG_FILE` | 空 | `local_directory.*` |
+| `GIT_REPOSITORY_ROOTS` | 空 | `git.*` |
+| `BROWSER_ENABLED` / `BROWSER_EVAL_JS_ENABLED` | `false` / `false` | `browser.*` / `browser.eval_js` |
+| `BROWSER_ALLOWED_HOSTS` / `BROWSER_MAX_SESSIONS` | 空 / `4` | `browser.*` |
+| `SKILL_MANAGER_TOOLS_ENABLED` | `false` | `skill.*` |
+| `EXECUTOR_OFFICE_IMAGE` | 空 | `office.exec` |
+| `TOOL_RESULT_OFFLOAD_ENABLED` / `_CHARS` / `_PREVIEW_CHARS` | `true` / `4000` / `400` | 所有工具的结果旁路 |
+| `DATA_EGRESS_ENABLED` | `false` | `web_*`、模型调用的出网白名单 |
+
+## 5. 出厂工具目录
+
+`services/tooling/tool_catalog.py` 的 `BUILTIN_CATALOGS`（应用目录 = 覆盖
+`agents.tool_names`）：
+
+| 目录 | 工具 |
+|---|---|
+| 研发 | `git.status` `git.diff` `git.log` `git.stage` `git.unstage` `git.commit` |
+| 数据 | `knowledge_search` |
+| 联网 | `web_search`、`web_fetch` |
+| 办公 | `office.exec` |
+| 通用 | `current_time`、`echo`、`artifact.read` |
+
+目录里引用了当前租户不存在的工具名时，播种会跳过它（不报错），
+所以「联网」目录在没配搜索服务时只有 `web_fetch`。
+
+## 6. 与 Octop 的差距（待建清单）
+
+Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 个）。
+它多出来、我们确实缺的：
+
+| 缺口 | Octop 名字 | 建议 |
+|---|---|---|
+| 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | **P0**。我们现在只有「授权目录」的读/写/建，没有列目录、没有 glob/grep、没有按行编辑 |
+| 任务待办 | `write_todos` | **P0**。长任务里模型自己维护进度，成本极低 |
+| 结构化提问 | `ask_user_question` | **P1**。把「阻塞」变成可交互暂停 |
+| 交付文件 | `send_file_to_user` | **P1**。产物主动推到对话 / IM |
+| Agent 管理与派活 | `agent_list` `ask_agent` | **P2**。我们有 `spawn_subagent`，缺「列有哪些 Agent」 |
+| 定时任务 | `cronjob_*`（6 个） | **P2**。现在只有 REST API，模型不可见 |
+| 媒体生成 | `generate_image` / `generate_video` / `generate_3d` | 需求驱动 |
+| 移动端 adb | `mobile_*`（6 个） | 不抄（与桌面 / Web 定位不符） |
+| 环境文件 | `read_env_file` / `write_env_file` | 不抄（绕过 Secret 治理） |
+
+两点设计差异值得借鉴：Octop 用 `CRITICAL_TOOLS`（`ls`/`read_file`/`glob`/`grep`/
+`write_todos`/`task`）保证基础能力关不掉；用 `builtin_tool_available()` 按配置
+条件挂载（没开记忆就不挂 `memory_*`）。我们目前只有「默认放行」，没有「不可禁用」。
+
+## 7. 新增工具的检查清单
+
+1. **先定执行方式**：能进程内做完就 `builtin`；碰文件系统 / 网络要写清边界。
+2. **注册要幂等**：写成 `ensure_xxx_tools(db)`，已存在的行不覆盖（尊重管理员停用）。
+3. **按配置门控**：没有依赖就不要注册，而不是注册后每次失败。
+4. **默认放行只给只读**：写操作、能改外部状态的操作一律走策略显式授权。
+5. **结果要能序列化**：`json.dumps` 失败的结果无法落库、无法旁路。
+6. **失败信息要可行动**：告诉模型下一步换什么通道，不要只回「失败」。
+7. **补三处**：`DEFAULT_ALLOWED_TOOLS`（如需默认放行）、降级看板 `CAPABILITIES`、
+   本表与 `docs/features/README.md`。
+8. **测试**：`backend/tests/tooling/`，至少覆盖「未配置不注册 / 配置后注册 /
+   参数校验 / 越权拒绝 / 结果截断」。

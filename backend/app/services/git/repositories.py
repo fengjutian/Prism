@@ -10,7 +10,9 @@
 `git_repository_roots` 配置项，逗号分隔的**绝对路径**。留空 = **不开放 git 能力**：
 既不注册 git 工具，也不暴露任何 git 接口。
 
-范围之外的路径一律拒绝——包括「看起来在里面」的软链接越界。
+界面上还能再配一份（`roots_store.py`，只有平台超管能改），两者取并集：
+`.env` 是运维底线，界面条目只能追加。范围之外的路径一律拒绝——包括
+「看起来在里面」的软链接越界。
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.git.roots_store import stored_roots
 from app.services.git.target import GitTarget
 
 
@@ -49,8 +52,8 @@ class GitRepository:
         }
 
 
-def allowed_roots() -> list[Path]:
-    """配置里划定的仓库根目录。"""
+def env_roots() -> list[Path]:
+    """运维写在 `.env`（或进程环境变量）里的仓库根。"""
     raw = str(getattr(settings, "git_repository_roots", "") or "").strip()
     if not raw:
         return []
@@ -66,6 +69,36 @@ def allowed_roots() -> list[Path]:
         if path not in roots:
             roots.append(path)
     return roots
+
+
+def allowed_roots() -> list[Path]:
+    """允许操作的仓库根 = 运维配置 ∪ 界面配置。
+
+    `.env` 始终生效，界面加的只能追加、删不掉它——运维的底线不能被租户改掉。
+    """
+    roots = env_roots()
+    for path in stored_roots():
+        if path not in roots:
+            roots.append(path)
+    return roots
+
+
+def root_entries() -> list[dict[str, object]]:
+    """给管理界面看的完整清单：每条带上来源（env / ui）与是否真是仓库。"""
+    entries: list[dict[str, object]] = []
+    env = {str(path) for path in env_roots()}
+    for path in allowed_roots():
+        repository = GitRepository(id=path.name or str(path), path=path)
+        entries.append(
+            {
+                "id": repository.id,
+                "name": repository.name,
+                "path": str(path),
+                "is_repo": repository.is_repo,
+                "source": "env" if str(path) in env else "ui",
+            }
+        )
+    return entries
 
 
 def git_enabled() -> bool:
@@ -173,7 +206,9 @@ def resolve_target(spec: str) -> GitTarget:
 __all__ = [
     "GitRepository",
     "allowed_roots",
+    "env_roots",
     "git_enabled",
     "list_repositories",
     "resolve_target",
+    "root_entries",
 ]

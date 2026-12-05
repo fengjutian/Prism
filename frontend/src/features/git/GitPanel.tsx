@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
+import {useNavigate} from "react-router-dom";
 import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {Diff, Undo2, Upload as UploadIcon} from "lucide-react";
@@ -32,6 +33,7 @@ const STATUS_COLOR: Record<string, string> = {
 export function GitPanel({onError}: {onError: (err: unknown) => void}) {
   const {t, language} = usePreferences();
   const me = useAuth((state) => state.me);
+  const navigate = useNavigate();
   // 写操作要 invoke:tools：它们会真的改动别人的仓库。
   const canWrite = me?.permissions.includes("invoke:tools") ?? false;
 
@@ -228,7 +230,18 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
         <Card size="small">
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={t("平台没有开放 git 能力（未配置 git_repository_roots）。")}
+            description={
+              <Space direction="vertical" size={10}>
+                <span>{t("平台还没有开放 git 能力：需要先划定允许操作的仓库目录。")}</span>
+                {me?.platform_admin ? (
+                  <Button type="primary" onClick={() => navigate("/repodirs")}>
+                    {t("去配置仓库目录")}
+                  </Button>
+                ) : (
+                  <small className="muted">{t("请联系平台管理员配置。")}</small>
+                )}
+              </Space>
+            }
           />
         </Card>
       </div>

@@ -16,7 +16,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_principal, require_permission
+from app.api.deps import get_principal, principal_actor, require_permission, require_platform_admin
 from app.core.errors import AppError, ErrorCode
 from app.core.security import INVOKE_TOOLS, READ, Principal
 from app.db.session import get_db
@@ -29,9 +29,13 @@ from app.schemas.git_dto import (
     GitPathsRequest,
     GitRepositoryListRead,
     GitRepositoryRead,
+    GitRootEntryRead,
+    GitRootsRead,
+    GitRootsUpdateRequest,
     GitStagedRead,
     GitStatusRead,
 )
+from app.services.audit.service import AuditService
 from app.services.git import (
     commit_paths,
     get_diff,
@@ -40,9 +44,13 @@ from app.services.git import (
     git_enabled,
     list_repositories,
     resolve_target,
+    root_entries,
+    save_roots,
     stage_paths,
     unstage_paths,
 )
+from app.services.skills_catalog.builtin_skills import ensure_builtin_skills
+from app.services.tooling.git_tools import ensure_git_tools
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -82,6 +90,63 @@ def list_git_repositories(
             for item in repositories
         ],
         total=len(repositories),
+    )
+
+
+@router.get("/git/roots", response_model=GitRootsRead, responses=_ERRORS)
+def read_git_roots(
+    _principal: Principal = Depends(require_platform_admin),
+):
+    """允许的仓库目录清单。
+
+    只给**平台超管**：这些是宿主机上的绝对路径，看到它们等于看到机器上
+    有哪些代码仓库；普通成员只需要仓库名，不需要知道它落在哪。
+    """
+    entries = root_entries()
+    return GitRootsRead(
+        roots=[GitRootEntryRead(**entry) for entry in entries],
+        total=len(entries),
+        enabled=git_enabled(),
+    )
+
+
+@router.put("/git/roots", response_model=GitRootsRead, responses=_ERRORS)
+def update_git_roots(
+    payload: GitRootsUpdateRequest,
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    """整表替换**界面配置**的仓库目录。`.env` 里的条目不受影响。
+
+    这是宿主机层面的授权：谁能往这里加一条路径，谁就能让平台读写那个目录，
+    所以只开给平台超管，并写审计。保存后立刻生效（读点每次都读文件），
+    同时把 `git.*` 工具与 `git` 内置技能补播种到当前租户——否则「配好了却没有工具」
+    比「没配」更让人困惑。
+    """
+    before = [entry["path"] for entry in root_entries() if entry["source"] == "ui"]
+    roots = save_roots(payload.paths)
+    created_tools = ensure_git_tools(db)
+    created_skills = ensure_builtin_skills(db)
+    AuditService(db).record(
+        action="git.roots.updated",
+        actor=principal_actor(principal),
+        resource="git:roots",
+        decision="allow",
+        reason="更新允许操作的仓库目录",
+        detail={
+            "before": before,
+            "after": [str(item) for item in roots],
+            "created_tools": created_tools,
+            "created_skills": created_skills,
+        },
+    )
+    db.commit()
+
+    entries = root_entries()
+    return GitRootsRead(
+        roots=[GitRootEntryRead(**entry) for entry in entries],
+        total=len(entries),
+        enabled=git_enabled(),
     )
 
 

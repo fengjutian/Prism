@@ -44,6 +44,7 @@ import type {
   GitCommit,
   GitDiff,
   GitRepository,
+  GitRoots,
   GitStatus,
   GuardrailEvent,
   GuardrailPolicy,
@@ -1508,6 +1509,13 @@ export const api = {
     request<{repo: string; commit: string}>(`/git/commit`, {
       method: "POST",
       body: JSON.stringify({repo, message, include_unstaged: includeUnstaged}),
+    }),
+  /** git 允许的仓库目录（平台超管）：`.env` 条目 + 界面添加的条目。 */
+  gitRoots: () => request<GitRoots>("/git/roots"),
+  setGitRoots: (paths: string[]) =>
+    request<GitRoots>("/git/roots", {
+      method: "PUT",
+      body: JSON.stringify({paths}),
     }),
 
   /** 浏览器会话：只读进程内状态；断开等于关掉那个 Chrome，登录态仍留在 profile 目录。 */

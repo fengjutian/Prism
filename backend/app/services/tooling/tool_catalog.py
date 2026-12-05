@@ -51,12 +51,12 @@ BUILTIN_CATALOGS: tuple[dict[str, object], ...] = (
     {
         "name": "研发",
         "description": "代码库与版本控制：读写仓库、提交改动。",
-        "tools": ("git.status", "git.diff", "git.read", "git.write", "git.stage", "git.unstage", "git.commit"),
+        "tools": ("git.status", "git.diff", "git.log", "git.stage", "git.unstage", "git.commit"),
     },
     {
         "name": "数据",
         "description": "知识检索与文档读取：从知识库里找答案。",
-        "tools": ("knowledge_search", "skill.read"),
+        "tools": ("knowledge_search",),
     },
     {
         "name": "联网",

@@ -114,6 +114,33 @@ class GitStagedRead(BaseModel):
     paths: list[str] = Field(default_factory=list)
 
 
+class GitRootEntryRead(BaseModel):
+    """一条允许的仓库目录，带来源。"""
+
+    id: str
+    name: str
+    path: str
+    is_repo: bool
+    # env = 运维写在 .env（界面删不掉）；ui = 界面添加
+    source: str
+
+
+class GitRootsRead(BaseModel):
+    """允许的仓库目录清单（平台超管可见）。"""
+
+    roots: list[GitRootEntryRead] = Field(default_factory=list)
+    total: int = 0
+    enabled: bool = False
+
+
+class GitRootsUpdateRequest(BaseModel):
+    """整表替换**界面配置**的那部分（`.env` 条目不受影响）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paths: list[str] = Field(default_factory=list, max_length=100)
+
+
 class GitCommittedRead(BaseModel):
     """commit 的结果。"""
 

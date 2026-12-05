@@ -28,10 +28,13 @@ from app.services.git.repo import (
 from app.services.git.repositories import (
     GitRepository,
     allowed_roots,
+    env_roots,
     git_enabled,
     list_repositories,
     resolve_target,
+    root_entries,
 )
+from app.services.git.roots_store import roots_file, save_roots, stored_roots, validate_root
 from app.services.git.target import GitTarget, is_git_repo
 
 __all__ = [
@@ -43,6 +46,7 @@ __all__ = [
     "allowed_roots",
     "commit_paths",
     "ensure_repo",
+    "env_roots",
     "get_diff",
     "get_log",
     "get_status",
@@ -51,6 +55,11 @@ __all__ = [
     "is_git_repo",
     "list_repositories",
     "resolve_target",
+    "root_entries",
+    "roots_file",
+    "save_roots",
     "stage_paths",
+    "stored_roots",
     "unstage_paths",
+    "validate_root",
 ]
