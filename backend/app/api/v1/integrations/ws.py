@@ -70,6 +70,12 @@ from app.services.model_providers.model_connection import require_vision_model
 
 logger = logging.getLogger(__name__)
 
+
+def _require_conversation_read(db, principal, conversation) -> None:
+    """WS 帧里反复出现的同一处鉴权；抽出来，避免三份重复。"""
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+
+
 router = APIRouter(prefix="/api/v1", tags=["ws"])
 
 # 关闭原因（RFC 6455 限制在 123 字节内，这里一律用短 ASCII）。
@@ -164,13 +170,7 @@ async def ws_stream(
             _log_connection("/api/v1/ws/stream", "not_found", started)
             return
         try:
-            abac.enforce(
-                db,
-                principal,
-                action="read",
-                resource_type="conversation",
-                resource=conversation,
-            )
+            _require_conversation_read(db, principal, conversation)
         except AppError as exc:
             await _reject(websocket, close_code_for(exc), _REASON_FORBIDDEN)
             _log_connection("/api/v1/ws/stream", "forbidden", started)
@@ -241,13 +241,7 @@ async def ws_stream(
                     continue
 
                 try:
-                    abac.enforce(
-                        db,
-                        principal,
-                        action="read",
-                        resource_type="conversation",
-                        resource=conversation,
-                    )
+                    _require_conversation_read(db, principal, conversation)
                     enforce_run_quota(db, principal.key_id)
                 except AppError as exc:
                     if not await writer.send({"type": "error", "code": exc.code, "message": exc.message}):
@@ -348,13 +342,7 @@ async def ws_run_events(
             conversation = db.get(Conversation, run.conversation_id)
             try:
                 if conversation is not None:
-                    abac.enforce(
-                        db,
-                        principal,
-                        action="read",
-                        resource_type="conversation",
-                        resource=conversation,
-                    )
+                    _require_conversation_read(db, principal, conversation)
                 elif abac.conversation_read_filter(db, principal, Run.conversation_id):
                     await _reject(websocket, WS_CLOSE_NOT_FOUND, _REASON_NOT_FOUND)
                     _log_connection(path, "not_found", started)
