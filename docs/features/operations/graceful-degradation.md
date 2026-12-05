@@ -2,7 +2,7 @@
 
 > 对标：Spring Boot Actuator 的 health indicator 分级、Kubernetes 的 `Ready` / `Available`
 > conditions——借的是「状态分四态、不糊成布尔」，不引入任何依赖。
-> 状态：**已实现**（v1：6 项部署级能力探测 + 只读接口 + 运行时设置页展示；
+> 状态：**已实现**（v1：11 项部署级能力探测 + 只读接口 + 运行时设置页展示；
 > 请求级降级仍走日志与运行事件）
 
 配套：[版本与更新检查](version-and-update-check.md)、[AI 网关](../models/ai-gateway.md)、
@@ -26,7 +26,7 @@
 | | 部署级 | 请求级 |
 |---|---|---|
 | 何时确定 | 启动时就定了（依赖 / 配置） | 跑到那一步才知道 |
-| 例子 | multipart、Pillow、OCR、`SECRETS_KEY`、`octop-browser` | 技能被删、单库检索失败、熔断打开、视觉模型不可用 |
+| 例子 | multipart、Pillow、OCR、PDF / Office 解析、python-docx、`SECRETS_KEY`、`ldap3`、`octop-browser`、OTLP exporter | 技能被删、单库检索失败、熔断打开、视觉模型不可用 |
 | 能否快照 | 能，且成本可以忽略 | 不能——没有稳定的查询时机 |
 | 归属 | 本登记表 + `GET /operations/degradations` | 日志、运行事件、审计 |
 
@@ -105,6 +105,9 @@
 | 触发 | 降级行为 | 级别 | 位置 |
 |---|---|---|---|
 | Pillow 缺失 | 头像只按字节上限校验（跳过像素边长）；工作区图片不缩放 | A | `backend/app/services/agents/avatars.py`、`backend/app/services/artifacts/workspace_image.py` |
+| 未装 `pypdf` | PDF 导入回 **501**（不是 500），其它格式不受影响 | B | `backend/app/services/knowledge_base/parsing.py` |
+| 未装 `python-docx` / `openpyxl` | 对应的 docx / xlsx 导入回 **501** | B | 同上 |
+| 未装 `python-docx` | `.docx` 预览 / 编辑回 **422**，产物本身仍可下载 | B | `backend/app/services/artifacts/doc_edit.py` |
 | 图片尺寸解析失败 | 宽高留空，不影响回灌 | A | `backend/app/services/artifacts/workspace_image.py` |
 | docx → Markdown 遇到围栏代码块 | 降级成行内等宽代码 | B | `docs/features/execution/doc-preview.md` |
 | 执行器不可用 | `backend_unavailable` 显式失败（**不是**降级） | C | `backend/app/workflows/backends.py` |
@@ -190,11 +193,16 @@ class Capability:
 | id | 能力 | 探测 |
 |---|---|---|
 | `upload.multipart` | 五个上传端点 | `multipart_available()` |
-| `knowledge.ocr` | 扫描件 OCR | `get_ocr_provider()` 是否 `DisabledOcrProvider` |
+| `knowledge.ocr` | 扫描件 OCR | `get_ocr_provider()` 是否 `DisabledOcrProvider`；pytesseract 缺 `pypdfium2` 只算半残 |
+| `knowledge.pdf_parse` | PDF 文本抽取 | `pypdf` 是否可导入 |
+| `knowledge.office_parse` | docx / xlsx 文本抽取 | `python-docx` / `openpyxl` 是否可导入 |
+| `artifact.doc_preview` | docx 预览 / 编辑 | `docx_available()` |
 | `agent.avatar.pixel_check` | 头像像素校验 | `PIL` 是否可导入 |
 | `artifact.workspace_image.resize` | 工作区图片缩放 | 同上 |
 | `tools.browser` | `browser.*` 工具 | `BROWSER_ENABLED` + `octop_browser` |
 | `governance.secrets` | Secret / 渠道凭据加密 | `secrets.configured()` |
+| `identity.ldap` | LDAP 登录 | `LDAP_ENABLED` + 必填配置 + `ldap3` |
+| `observability.otlp` | OTLP trace / 指标导出 | `OTEL_ENABLED` + endpoint + exporter 包 |
 
 ## 7. 接口
 
@@ -203,7 +211,7 @@ class Capability:
 ```json
 {
   "generated_at": "2026-12-05T05:00:00Z",
-  "summary": {"total": 6, "available": 4, "degraded": 1, "disabled": 1, "unknown": 0},
+  "summary": {"total": 11, "available": 8, "degraded": 2, "disabled": 1, "unknown": 0},
   "capabilities": [
     {
       "id": "upload.multipart",
@@ -248,6 +256,11 @@ class Capability:
 - 缺 `python-multipart` → `degraded`，理由里带 501，接口仍 200；
 - 缺 `SECRETS_KEY` → `degraded`，理由里带 503；配了 → `available`；
 - `BROWSER_ENABLED=false` → `disabled`（不是故障）；
+- 缺 `pypdf` / `python-docx` / `openpyxl` → 对应导入能力 `degraded`，理由里带 501；
+- 缺 `python-docx` → `.docx` 预览 `degraded`，理由里带 422；
+- `pytesseract` 在但缺 `pypdfium2` → OCR `degraded`（只认图片不算「正常」）；
+- `LDAP_ENABLED=false` → `disabled`；启用但缺配置 / 缺 `ldap3` → `degraded`；
+- `OTEL_ENABLED=false` → `disabled`；开着但没 endpoint / 没 exporter → `degraded`；
 - 探测抛异常 → 该项 `unknown`，整张表照常返回。
 
 前端 `frontend/src/features/organization/RuntimeSettingsPanel.test.tsx`：
@@ -261,4 +274,7 @@ class Capability:
 2. ~~前端工具面板区分「空」与「加载失败」~~（已完成，见 §4.7）；
 3. ~~技能回滚后核对实际生效技能~~（已完成：`inactive_skills`，见 §4.3）；
 4. ~~重排降级透出到聊天路径~~（已完成：`knowledge.rerank.fallback`，见 §4.2）；
-5. 登记项随新依赖增加：ONNX 嵌入、`rapidocr` 之外的本地模型、Temporal 适配层。
+5. ~~登记项随新依赖增加~~（已完成：补 `knowledge.pdf_parse`、`knowledge.office_parse`、
+   `artifact.doc_preview`、`identity.ldap`、`observability.otlp` 五项）；
+6. ONNX 嵌入与 Temporal 适配层属**显式失败**（424 / 503），不进本登记表——
+   它们的语义是「配置错了」，不是「降级运行」。

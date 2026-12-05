@@ -131,3 +131,124 @@ def test_probe_failure_degrades_to_unknown(client, monkeypatch):
     body = response.json()
     assert body["capabilities"][0]["status"] == "unknown"
     assert body["summary"]["unknown"] == 1
+
+
+# ---------------------------------------------------------------------------
+# 5. 新增登记项：缺依赖 / 缺配置 / 刻意关闭
+# ---------------------------------------------------------------------------
+
+
+def test_new_deployment_capabilities_are_registered():
+    """登记表就是全量：这几项是审计后补的，删掉会静默退化成「看不见」。"""
+    ids = {capability.id for capability in degradations.CAPABILITIES}
+    assert {
+        "knowledge.pdf_parse",
+        "knowledge.office_parse",
+        "artifact.doc_preview",
+        "identity.ldap",
+        "observability.otlp",
+    } <= ids
+
+
+def test_missing_python_docx_degrades_doc_preview(client, monkeypatch):
+    monkeypatch.setattr("app.services.artifacts.doc_edit.docx_available", lambda: False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["artifact.doc_preview"]
+    assert item["status"] == "degraded"
+    assert "python-docx" in item["reason"]
+    assert "422" in item["reason"]
+
+
+def test_missing_pdf_library_degrades_pdf_parse(client, monkeypatch):
+    monkeypatch.setattr(degradations, "_module_available", lambda name: name != "pypdf")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.pdf_parse"]
+    assert item["status"] == "degraded"
+    assert "pypdf" in item["reason"]
+    assert "501" in item["reason"]
+
+
+def test_missing_office_parsers_degrade_office_parse(client, monkeypatch):
+    monkeypatch.setattr(
+        degradations, "_module_available", lambda name: name not in {"docx", "openpyxl"}
+    )
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.office_parse"]
+    assert item["status"] == "degraded"
+    assert "python-docx" in item["reason"]
+    assert "openpyxl" in item["reason"]
+
+
+def test_pytesseract_without_pdf_renderer_is_degraded(client, monkeypatch):
+    """只装 pytesseract 能认图片，扫描版 PDF 仍不行——不能报 available。"""
+    from app.services.knowledge_base import ocr as ocr_module
+
+    class _FakeProvider:
+        name = "pytesseract"
+
+    monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: _FakeProvider())
+    monkeypatch.setattr(degradations, "_module_available", lambda name: name != "pypdfium2")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.ocr"]
+    assert item["status"] == "degraded"
+    assert "pypdfium2" in item["reason"]
+
+
+def test_ldap_disabled_by_default_is_not_a_fault(client, monkeypatch):
+    monkeypatch.setattr(settings, "ldap_enabled", False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.ldap"]
+    assert item["status"] == "disabled"
+
+
+def test_ldap_enabled_without_config_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "ldap_enabled", True)
+    monkeypatch.setattr(settings, "ldap_url", "")
+    monkeypatch.setattr(settings, "ldap_user_dn_template", "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.ldap"]
+    assert item["status"] == "degraded"
+    assert "LDAP_URL" in item["reason"]
+    assert "503" in item["reason"]
+
+
+def test_ldap_configured_without_package_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "ldap_enabled", True)
+    monkeypatch.setattr(settings, "ldap_url", "ldap://directory.example.com:389")
+    monkeypatch.setattr(settings, "ldap_user_dn_template", "uid={username},ou=people,dc=example")
+    monkeypatch.setattr(degradations, "_module_available", lambda name: name != "ldap3")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["identity.ldap"]
+    assert item["status"] == "degraded"
+    assert "ldap3" in item["reason"]
+
+
+def test_otlp_disabled_by_default_is_not_a_fault(client, monkeypatch):
+    monkeypatch.setattr(settings, "otel_enabled", False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["observability.otlp"]
+    assert item["status"] == "disabled"
+
+
+def test_otlp_enabled_without_endpoint_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "otel_enabled", True)
+    monkeypatch.setattr(settings, "otel_exporter_otlp_endpoint", "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["observability.otlp"]
+    assert item["status"] == "degraded"
+    assert "OTEL_EXPORTER_OTLP_ENDPOINT" in item["reason"]
+
+
+def test_otlp_without_exporter_package_is_degraded(client, monkeypatch):
+    """开着 OTEL、填了地址、但没装 exporter：span 与指标会被静默丢弃。"""
+    monkeypatch.setattr(settings, "otel_enabled", True)
+    monkeypatch.setattr(settings, "otel_exporter_otlp_endpoint", "http://collector:4318")
+    monkeypatch.setattr(
+        degradations,
+        "_module_available",
+        lambda name: not name.startswith("opentelemetry.exporter"),
+    )
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["observability.otlp"]
+    assert item["status"] == "degraded"
+    assert "opentelemetry-exporter-otlp" in item["reason"]

@@ -71,7 +71,9 @@ API 端点、预览界面与保存路由都是通用的，不会跟着变。
 - 依赖缺失时 `get_doc_converter()` 返回 `None`，预览接口回 422。
 
 （`backend/requirements.txt` 里已经钉了 `python-docx==1.2.0`，所以标准部署是有的；
-这里写的是「万一没有」那条路径。）
+这里写的是「万一没有」那条路径。缺依赖时会在
+[降级登记表](../operations/graceful-degradation.md) 里显示为 `degraded`，
+恢复命令就是那一条 `pip install`。）
 
 ## 4. 格式取舍（沿用上游，没擅自增强）
 

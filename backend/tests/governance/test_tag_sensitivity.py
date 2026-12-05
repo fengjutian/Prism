@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
+from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import AuditLog, KnowledgeDocument
 from scripts.tag_sensitivity import Rule, apply_rules, parse_rule, target_level
@@ -43,12 +44,12 @@ def test_target_level_returns_default_when_no_match():
 def test_parse_rule_rejects_invalid():
     with pytest.raises(ValueError):
         parse_rule("no-level")
-    with pytest.raises(Exception):
+    with pytest.raises(AppError):
         parse_rule("合同*=L9")
 
 
 def test_apply_rules_upgrades_and_audits(client):
-    base = _create(client, "财务库", docs=("合同A", "其他文档"))
+    _create(client, "财务库", docs=("合同A", "其他文档"))
     with SessionLocal() as db:
         summary = apply_rules(db, rules=[Rule("财务库/*合同*", "L3")])
         db.commit()
@@ -66,7 +67,7 @@ def test_apply_rules_upgrades_and_audits(client):
 
 
 def test_apply_rules_skips_downgrade_by_default(client):
-    base = _create(client, "机密库", level="L3", docs=("方案",))
+    _create(client, "机密库", level="L3", docs=("方案",))
     with SessionLocal() as db:
         summary = apply_rules(db, rules=[Rule("*", "L1")])
         db.commit()

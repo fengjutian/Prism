@@ -2,7 +2,8 @@
 
 ## 为什么要有它
 
-降级散落在上传、OCR、头像、浏览器、密钥五个模块里，每处都只发一条日志。
+降级散落在上传、OCR、PDF / Office 解析、文档预览、头像、浏览器、LDAP、
+密钥、OTLP 导出这些模块里，每处都只发一条日志。
 日志能回答「刚才发生了什么」，但回答不了「现在整体处于什么状态」——
 运维装完依赖后想知道「还有哪些功能是残的」，只能一个个去点。
 
@@ -32,6 +33,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.core.config import settings
 from app.models.entities import now_utc
 
 logger = logging.getLogger(__name__)
@@ -67,7 +69,12 @@ class Capability:
 
 
 def _module_available(name: str) -> bool:
-    return importlib.util.find_spec(name) is not None
+    # 点分路径（如 `opentelemetry.exporter.otlp...`）在父包缺失时
+    # find_spec 会抛 ModuleNotFoundError，不能让它把整项探测变成 unknown。
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):  # pragma: no cover - 取决于部署环境
+        return False
 
 
 def _probe_multipart() -> ProbeResult:
@@ -90,7 +97,89 @@ def _probe_ocr() -> ProbeResult:
     provider = get_ocr_provider()
     if isinstance(provider, DisabledOcrProvider):
         return ProbeResult(DEGRADED, provider.reason)
+    # pytesseract 只负责图片；PDF 要先渲染成位图，缺 pypdfium2 时只有一半能力。
+    if provider.name == "pytesseract" and not _module_available("pypdfium2"):
+        return ProbeResult(
+            DEGRADED,
+            "pytesseract 可识别图片，但未安装 pypdfium2：扫描版 PDF 无法识别",
+        )
     return ProbeResult(AVAILABLE, f"引擎：{provider.name}")
+
+
+def _probe_pdf_parse() -> ProbeResult:
+    if _module_available("pypdf"):
+        return ProbeResult(AVAILABLE)
+    return ProbeResult(
+        DEGRADED,
+        "未安装 pypdf：PDF 导入回 501，其它格式不受影响",
+    )
+
+
+def _probe_office_parse() -> ProbeResult:
+    missing = [
+        label
+        for label, module in (("python-docx", "docx"), ("openpyxl", "openpyxl"))
+        if not _module_available(module)
+    ]
+    if not missing:
+        return ProbeResult(AVAILABLE)
+    return ProbeResult(
+        DEGRADED,
+        f"未安装 {' / '.join(missing)}：对应的 docx / xlsx 导入回 501",
+    )
+
+
+def _probe_doc_preview() -> ProbeResult:
+    from app.services.artifacts.doc_edit import docx_available  # noqa: PLC0415
+
+    if docx_available():
+        return ProbeResult(AVAILABLE)
+    return ProbeResult(
+        DEGRADED,
+        "未安装 python-docx：.docx 预览 / 编辑回 422，其它格式不受影响",
+    )
+
+
+def _probe_ldap() -> ProbeResult:
+    from app.services.identity import ldap_auth  # noqa: PLC0415
+
+    if not ldap_auth.enabled():
+        return ProbeResult(DISABLED, "LDAP_ENABLED=false（默认关闭，不是故障）")
+    missing = [
+        name
+        for name, value in (
+            ("LDAP_URL", settings.ldap_url),
+            ("LDAP_USER_DN_TEMPLATE", settings.ldap_user_dn_template),
+        )
+        if not (value or "").strip()
+    ]
+    if missing:
+        return ProbeResult(
+            DEGRADED,
+            f"已启用 LDAP 但缺少 {', '.join(missing)}：LDAP 登录回 503",
+        )
+    if not _module_available("ldap3"):
+        return ProbeResult(
+            DEGRADED,
+            "未安装 ldap3：LDAP 登录回 503，密码登录不受影响",
+        )
+    return ProbeResult(AVAILABLE)
+
+
+def _probe_otlp() -> ProbeResult:
+    if not settings.otel_enabled:
+        return ProbeResult(DISABLED, "OTEL_ENABLED=false（默认关闭，不是故障）")
+    if not (settings.otel_exporter_otlp_endpoint or "").strip():
+        return ProbeResult(
+            DEGRADED,
+            "OTEL_ENABLED=true 但未配置 OTEL_EXPORTER_OTLP_ENDPOINT：trace / 指标无处可送",
+        )
+    if not _module_available("opentelemetry.exporter.otlp.proto.http.trace_exporter"):
+        return ProbeResult(
+            DEGRADED,
+            "未安装 opentelemetry-exporter-otlp：span 与指标被丢弃，只剩日志",
+        )
+    return ProbeResult(AVAILABLE)
 
 
 def _probe_pillow() -> ProbeResult:
@@ -142,6 +231,30 @@ CAPABILITIES: tuple[Capability, ...] = (
         probe=_probe_ocr,
     ),
     Capability(
+        id="knowledge.pdf_parse",
+        area="知识库",
+        label="PDF 文本抽取",
+        location="backend/app/services/knowledge_base/parsing.py",
+        fix="pip install pypdf 后重启（降级期间 PDF 导入回 501）",
+        probe=_probe_pdf_parse,
+    ),
+    Capability(
+        id="knowledge.office_parse",
+        area="知识库",
+        label="docx / xlsx 文本抽取",
+        location="backend/app/services/knowledge_base/parsing.py",
+        fix="pip install python-docx openpyxl 后重启（降级期间对应格式导入回 501）",
+        probe=_probe_office_parse,
+    ),
+    Capability(
+        id="artifact.doc_preview",
+        area="产物",
+        label="docx 预览 / 编辑",
+        location="backend/app/services/artifacts/doc_edit.py",
+        fix="pip install python-docx 后重启（降级期间 .docx 预览回 422）",
+        probe=_probe_doc_preview,
+    ),
+    Capability(
         id="agent.avatar.pixel_check",
         area="Agent",
         label="头像像素尺寸校验（解压炸弹防护）",
@@ -172,6 +285,22 @@ CAPABILITIES: tuple[Capability, ...] = (
         location="backend/app/services/governance/secrets.py",
         fix="设置 SECRETS_KEY（base64 的 32 字节）后重启",
         probe=_probe_secrets,
+    ),
+    Capability(
+        id="identity.ldap",
+        area="身份",
+        label="LDAP 登录",
+        location="backend/app/services/identity/ldap_auth.py",
+        fix="pip install 'ldap3>=2.9' 并配置 LDAP_ENABLED / LDAP_URL / LDAP_USER_DN_TEMPLATE",
+        probe=_probe_ldap,
+    ),
+    Capability(
+        id="observability.otlp",
+        area="观测",
+        label="OTLP trace / 指标导出",
+        location="backend/app/core/telemetry.py",
+        fix="pip install opentelemetry-exporter-otlp 并设置 OTEL_ENABLED=true、OTEL_EXPORTER_OTLP_ENDPOINT",
+        probe=_probe_otlp,
     ),
 )
 
