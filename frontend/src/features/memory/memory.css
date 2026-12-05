@@ -1,0 +1,268 @@
+/* 长期记忆：记忆列表 / 待审队列 / 策略与接入。
+   页签本身提供外框，页签内容不再套卡片，避免「卡中卡」。 */
+.memory-tabs .ui-tabs-pane {
+  padding: 18px 20px 24px;
+  min-width: 0;
+}
+/* 范围切换是这一页唯一的筛选条件，窄屏也不收进「更多」里。 */
+.memory-tabs .ui-tabs-extra {
+  display: flex;
+  align-items: center;
+}
+.memory-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.memory-scope .ctl-select-trigger {
+  min-width: 168px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.memory-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.memory-lead {
+  margin: 0 0 14px;
+  max-width: 82ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ---------------- 列表工具栏 ---------------- */
+.memory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.memory-search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 200px;
+  max-width: 400px;
+}
+.memory-search > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.memory-search .ctl-input {
+  min-height: 38px;
+  padding-inline-start: 36px;
+}
+.memory-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.memory-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- 表格 ---------------- */
+.memory-table-wrap .ctl-table {
+  table-layout: fixed;
+  min-width: 720px;
+}
+.memory-table-wrap .ctl-table th,
+.memory-table-wrap .ctl-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+}
+.memory-table-wrap .ctl-table tbody tr:hover td {
+  background: var(--subtle);
+}
+.memory-table-wrap .memory-match td {
+  background: var(--accent-soft);
+}
+.memory-col-scope {
+  width: 136px;
+}
+.memory-col-time {
+  width: 160px;
+}
+.memory-col-actions {
+  width: 116px;
+}
+.memory-content-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.memory-hit {
+  color: var(--accent);
+  font-weight: 650;
+  margin-inline-end: 6px;
+}
+.memory-scope-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+button.memory-scope-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.memory-time {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.memory-table-wrap .memory-row-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.memory-delete {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 6px;
+}
+.memory-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.memory-pager .memory-count {
+  margin-inline-end: auto;
+}
+.memory-confirm-content {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+  max-height: 140px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- 待审 ---------------- */
+.memory-review-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.memory-review-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.memory-agent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.memory-agent-chip {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.memory-agent-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.memory-review h4 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* ---------------- 策略与接入 ---------------- */
+.memory-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.memory-settings-wide {
+  grid-column: 1 / -1;
+}
+.memory-settings .ui-card-body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.memory-settings .ui-card-body > h4 {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.memory-settings .ui-card-body > p {
+  margin: 0;
+}
+.memory-mcp .memory-actions {
+  flex-wrap: nowrap;
+}
+.memory-mcp .memory-actions .ctl-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 1080px) {
+  .memory-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .memory-tabs .ui-tabs-extra {
+    display: none;
+  }
+  .memory-settings .ui-card-body .memory-actions {
+    flex-wrap: wrap;
+  }
+}

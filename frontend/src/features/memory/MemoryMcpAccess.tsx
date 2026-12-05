@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Checkbox, Input, Typography} from "../../shared/ui/kit";
+import {Button, Checkbox, Input, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {MemoryToken} from "../../types";
 import {time} from "../../shared/format";
@@ -75,7 +75,7 @@ export function MemoryMcpAccess() {
   }
 
   return (
-    <Card size="small" title={t("MCP 接入（多终端共享）")}>
+    <div className="memory-mcp">
       <p className="muted">{t("支持 Streamable HTTP 的 MCP 客户端可以读写同一份租户级记忆。")}</p>
       <p>
         <Typography.Text code>{endpoint}</Typography.Text>
@@ -128,6 +128,6 @@ export function MemoryMcpAccess() {
           )}
         </article>
       ))}
-    </Card>
+    </div>
   );
 }

@@ -1,33 +1,43 @@
 import {useCallback, useEffect, useState} from "react";
 import {Check, ShieldOff, X} from "lucide-react";
-import {Button, Card, Select} from "../../shared/ui/kit";
+import {Button} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Agent, MemoryReviewItem} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
-/** 统一待审：事实候选（晋升/丢弃）与召回冲突（保留/暂停）在同一个列表里。 */
+/**
+ * 待审：事实候选（晋升/丢弃）与召回冲突（保留/暂停）在同一个队列里。
+ * 队列按 Agent 隔离，所以没选 Agent 时先让人挑一个，而不是摆一个空下拉框。
+ */
 export function MemoryReview({
   agents,
+  agentId,
   onError,
+  onPickAgent,
   onChanged,
 }: {
   agents: Agent[];
+  agentId: string;
   onError: (err: unknown) => void;
+  onPickAgent: (agentId: string) => void;
   onChanged: () => void;
 }) {
   const {t} = usePreferences();
-  const [agentId, setAgentId] = useState("");
   const [items, setItems] = useState<MemoryReviewItem[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const reload = useCallback(async (id: string) => {
+    setLoading(true);
     try {
       const body = await api.memoryReview(id);
       setItems(body.items);
       setError("");
     } catch (err) {
       setError(String(err));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -63,24 +73,46 @@ export function MemoryReview({
     }
   }
 
+  if (!agentId) {
+    return (
+      <div className="memory-review">
+        <div className="memory-review-head">
+          <h3>{t("待审")}</h3>
+        </div>
+        <p className="muted">{t("待审按 Agent 隔离。选一个 Agent，查看它的事实候选与召回冲突。")}</p>
+        {!agents.length && <p className="muted">{t("还没有 Agent。")}</p>}
+        <div className="memory-agent-chips">
+          {agents.map((agent) => (
+            <button
+              key={agent.id}
+              type="button"
+              className="memory-agent-chip"
+              onClick={() => onPickAgent(agent.id)}
+            >
+              {agent.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   const candidates = items.filter((item) => item.kind === "candidate");
   const recalls = items.filter((item) => item.kind === "recall");
+  const pending = candidates.length + recalls.length;
 
   return (
-    <Card size="small" title={t("待审")}>
-      <div className="memory-field">
-        <span>{t("选择 Agent")}</span>
-        <Select
-          label={t("选择 Agent")}
-          placeholder={t("请选择")}
-          value={agentId}
-          disabled={!agents.length}
-          options={agents.map((agent) => ({value: agent.id, label: agent.name}))}
-          onChange={(value) => setAgentId(String(value))}
-        />
+    <div className="memory-review">
+      <div className="memory-review-head">
+        <h3>{t("待审")}</h3>
+        <span className="memory-count">
+          {t("共 {0} 条", pending)}
+        </span>
       </div>
+      <p className="muted">{t("晋升后成为正式记忆；暂停后的召回不会再进入上下文。")}</p>
       {error && <p role="alert">{error}</p>}
-      {agentId && !items.length && <p className="muted">{t("暂无待审项。")}</p>}
+      {loading && !pending && <p className="muted">{t("加载中…")}</p>}
+      {!loading && !pending && <p className="muted">{t("这个 Agent 没有待审项。")}</p>}
 
       {candidates.length > 0 && (
         <>
@@ -137,6 +169,6 @@ export function MemoryReview({
           ))}
         </>
       )}
-    </Card>
+    </div>
   );
 }

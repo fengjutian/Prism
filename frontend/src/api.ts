@@ -1156,9 +1156,10 @@ export const api = {
       {method: "POST", body: JSON.stringify({token})},
     ),
 
-  memories: (q?: string, limit = 20, offset = 0) => {
+  memories: (q?: string, limit = 20, offset = 0, agentId?: string) => {
     const params = new URLSearchParams({limit: String(limit), offset: String(offset)});
     if (q) params.set("q", q);
+    if (agentId) params.set("agent_id", agentId);
     return request<Page<Memory>>(`/memories?${params.toString()}`);
   },
   memory: (id: string) => request<Memory>(`/memories/${encodeURIComponent(id)}`),

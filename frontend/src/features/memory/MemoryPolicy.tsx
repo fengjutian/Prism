@@ -1,28 +1,19 @@
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Card, Field, Input, Select} from "../../shared/ui/kit";
-import type {Agent, Memory} from "../../types";
+import {Button, Field, Input} from "../../shared/ui/kit";
+import type {Memory} from "../../types";
 
 type Policy = {profile: string; instructions: string; suppressed_ids: string[]; reviewed_ids: string[]};
 type Review = {policy: Policy; pending: Memory[]; decided: Memory[]};
 
-export function MemoryPolicy({agents}: {agents: Agent[]}) {
+/** 强记忆是人工来源（高于自动提炼），按 Agent 分别编辑；Agent 由页面级范围决定。 */
+export function MemoryPolicy({agentId}: {agentId: string}) {
   const {t} = usePreferences();
-  const [agentId, setAgentId] = useState("");
-  return (
-    <Card size="small" title={t("强记忆与审阅")}>
-      <Select
-        label={t("选择 Agent")}
-        placeholder={t("请选择")}
-        value={agentId}
-        disabled={!agents.length}
-        options={agents.map((agent) => ({value: agent.id, label: agent.name}))}
-        onChange={(value) => setAgentId(String(value))}
-      />
-      {agentId && <Editor key={agentId} agentId={agentId} />}
-    </Card>
-  );
+  if (!agentId) {
+    return <p className="muted">{t("先在上方选一个 Agent，再编辑它的人工资料与手工记忆。")}</p>;
+  }
+  return <Editor key={agentId} agentId={agentId} />;
 }
 
 function Editor({agentId}: {agentId: string}) {
