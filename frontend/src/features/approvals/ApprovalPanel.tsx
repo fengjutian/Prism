@@ -103,7 +103,7 @@ function AskUserForm({
     } finally {
       setSending(false);
     }
-  }
+  };
 
   return (
     <div className="approval-ask">

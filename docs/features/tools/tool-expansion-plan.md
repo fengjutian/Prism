@@ -1,9 +1,8 @@
 # 工具补齐方案（搬运 octop-harness）
 
-> 状态：**分批实施中**。P0 已实现（`ls` / `glob` / `grep` / `memory_get`），
-> P1 已实现（`write_todos` / `send_file_to_user`，后者为链接交付），
-> 追加实现 `local_directory.edit`、`agent_list`、`cronjob.*`；
-> P2 待设计（`ask_user_question`）。
+> 状态：**分批实施完成**。P0（`ls` / `glob` / `grep` / `memory_get`）、
+> P1（`write_todos` / `send_file_to_user`）、追加项（`local_directory.edit`、
+> `agent_list`、`cronjob.*`）、P2（`ask_user_question`）均已实现。
 > 关联：[tool-inventory.md](tool-inventory.md)（现有工具全量清单）、
 > [web-search.md](web-search.md)、[browser-automation.md](browser-automation.md)
 
@@ -177,17 +176,25 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 `downloadArtifact`，不是裸链接。真正的内联媒体块（缩略图 / 播放器）仍需在
 SSE 的 `tool.result` 里带媒体块，作为后续项。
 
-### 6.3 `ask_user_question`（待设计）
+### 6.3 `ask_user_question`（已实现：复用审批暂停）
 
-不能照搬 LangGraph 的 `interrupt`。我们的做法：
+不新增中断类型——**复用已有的审批暂停**：
 
-1. 新增中断类型 `ask_user`（与 `tool_approval` 并列），携带
-   `questions[]`（`question` / `header` / `options[]` / `multi_select`）；
-2. run 落检查点后置 `waiting_input`，SSE 推 `run.waiting_input`；
-3. `/approvals` 扩展成「待处理」页：审批 + 提问共用一张列表；
-4. 用户提交后，答案作为该次工具调用的 `ToolCallOutcome` 回灌，续跑；
-5. 无交互通道（定时任务、IM）时返回 harness 的 headless 兜底文案：
+1. 工具定义带 `requires_approval=true`；调用时网关落一条 `ToolApproval`，
+   运行进入 `waiting_approval`（与普通 HITL 完全同一条路径）；
+2. 问题就是这次调用的 `arguments`，`/approvals` 的「待处理」列表直接能看到；
+3. `POST /api/v1/approvals/{id}/answer` 提交答案：**不执行工具本体**，
+   而是构造 `ToolCallOutcome(result={"answers": [...]})` 从检查点续跑；
+4. 暂停时那条 `ToolInvocation` 会从 `pending_approval` 更新为 `succeeded`，
+   否则调用记录会永远停在一个假状态；
+5. 没有交互通道时（被通用 `/approve` 批准、headless）返回兜底文案：
    「自行选默认值并说明假设，不要重试」。
+
+前端：`ApprovalPanel` 对 `ask_user_question` 渲染选项按钮 + 自由输入，
+提交走 `api.answerApproval`；其他审批保持原样。
+
+**已知边界**：子代理内部调用会触发子运行的暂停，父运行拿不到答案——
+这类场景应由主 Agent 提问，不要交给子代理。
 
 ## 7. 验收
 

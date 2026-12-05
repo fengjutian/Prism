@@ -27,11 +27,11 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 11 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
-`write_todos`、`send_file_to_user`、`agent_list`、`cronjob.list`、`web_search`、
-`web_fetch`、`current_time`。
+目前只有 12 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
+`write_todos`、`send_file_to_user`、`agent_list`、`cronjob.list`、
+`ask_user_question`、`web_search`、`web_fetch`、`current_time`。
 
-## 1. 全量清单（51 个内置名字）
+## 1. 全量清单（52 个内置名字）
 
 ### 1.1 基础
 
@@ -157,6 +157,16 @@
 > 一整次运行（递归、计费、审批），该由人点。
 > 领域逻辑与 REST 路由共用 `services/scheduling/jobs.py`。
 
+### 1.13 人工提问
+
+| 工具 | 作用 | 只读 | 默认放行 | 注册方式 | 实现 |
+|---|---|---|---|---|---|
+| `ask_user_question` | 在决策岔路口问用户，运行暂停到用户回答后按答案续跑 | ❌ | ✅ | 自动（`requires_approval=true`） | `services/tooling/ask_user.py` |
+
+> 每次调用都会落一条 `ToolApproval` 并让运行进入 `waiting_approval`；
+> 回答走 `POST /api/v1/approvals/{id}/answer`，**不执行工具本体**，
+> 答案作为那次调用的结果回灌。没有交互通道时返回「自行选默认值并说明假设」。
+
 ## 2. 需要手工注册的内置实现
 
 以下三个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
@@ -223,7 +233,7 @@ Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 
 |---|---|---|
 | 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | ✅ 全部已补（`local_directory.*`，见 [tool-expansion-plan.md](tool-expansion-plan.md)） |
 | 任务待办 | `write_todos` | ✅ 已补（`services/tooling/todos.py`；v1 不落库，见方案 §5.2） |
-| 结构化提问 | `ask_user_question` | **P2**。要把「阻塞」变成可交互暂停，需改审批语义 |
+| 结构化提问 | `ask_user_question` | ✅ 已补（暂停 → 回答 → 续跑；见 [tool-expansion-plan.md](tool-expansion-plan.md) §6.3） |
 | 交付文件 | `send_file_to_user` | ✅ 已补（产物 → 下载链接；原生媒体块待前端） |
 | Agent 管理与派活 | `agent_list` `ask_agent` | `agent_list` ✅；`ask_agent` 由 `spawn_subagent` 覆盖 |
 | 定时任务 | `cronjob_*`（6 个） | ✅ 已补 list/create/update/delete（`run_now` 刻意不做） |
