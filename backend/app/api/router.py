@@ -60,6 +60,7 @@ from app.api.v1.identity.tenant import router as tenant_router
 from app.api.v1.integrations.channel import router as channel_router
 from app.api.v1.integrations.channel_admin import router as channel_admin_router
 from app.api.v1.integrations.channel_webhook import router as channel_webhook_router
+from app.api.v1.integrations.bridge import router as bridge_router
 from app.api.v1.integrations.gateway import router as gateway_router
 from app.api.v1.integrations.model import router as model_router
 from app.api.v1.integrations.model_download import router as model_download_router
@@ -232,6 +233,8 @@ def register_routers(app: FastAPI) -> None:
     # WebSocket 网关：关闭时（WS_ENABLED=false）端点会直接 close(1008)，
     # 不影响 HTTP 路由。WS 路由不进 OpenAPI。
     app.include_router(ws_router)
+    # 实例互联：管理面走 HTTP，隧道面是 WS（不进 OpenAPI）；关闭时端点一律拒绝。
+    app.include_router(bridge_router)
     app.include_router(channel_admin_router)
     app.include_router(channel_webhook_router)
     app.include_router(channel_router)

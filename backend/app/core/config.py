@@ -256,6 +256,9 @@ class Settings(BaseSettings):
     bridge_enabled: bool = False
     # 是否允许 `http://` / `ws://` 对端。默认只收 https/wss；仅测试环境可放宽。
     bridge_allow_insecure: bool = False
+    # 本实例的标识（hello 帧里报给对端）。留空则按「应用名 + 主机名」推导，
+    # 同一台机器重启后不变；多副本部署应显式配置成不同值。
+    bridge_instance_id: str = ""
     # 心跳间隔（秒）：两端都在 30s 内没收到任何帧就判死并重连。
     bridge_heartbeat_seconds: float = 30.0
     # 单条隧道请求的响应超时（秒）。设计口径是「快速失败」，不挂住前端。

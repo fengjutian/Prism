@@ -1,4 +1,4 @@
-"""实例互联（Bridge）连接表。
+﻿"""实例互联（Bridge）连接表。
 
 一条连接 = 双方各一行，`connection_id` 相同。outbound 行带 `secret_ct`
 （对端签发的 API Key 密文），inbound 行不带凭据。
@@ -31,8 +31,8 @@ def upgrade():
         sa.Column("last_error", sa.String(length=300), nullable=True),
         sa.Column("secret_ct", sa.Text(), nullable=True),
         sa.Column("capabilities", sa.JSON(), nullable=False, server_default=sa.text("('[]')")),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("last_seen_at", sa.DateTime(timezone=True), nullable=True),
         sa.UniqueConstraint("connection_id", name="uq_bridge_connections_connection"),
     )

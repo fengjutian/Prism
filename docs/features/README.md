@@ -129,7 +129,7 @@
 | 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（审批与头像已完成） | [planned-backlog.md](planning/planned-backlog.md) | — |
 | 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 🚧 进行中（W1 的 i18n / 备份调度 / 运行时配置 / 会话版本 / 工具目录 / 斜杠卡片已落地） | [gap-closing-plan.md](planning/gap-closing-plan.md) | — |
 | 连接器（目录 + 用户级 OAuth + MCP 装配） | ✅ P1 + P2 已实现（默认关；两种作用域；OAuth 授权/刷新；工具与 Agent 白名单；设置页面板；CLI 子命令） | [connectors.md](integrations/connectors.md) | 本次改动 |
-| 实例互联 Bridge（跨实例使用对端 Agent） | 📋 设计稿（未动工，目标 V1.4） | [instance-bridge.md](integrations/instance-bridge.md) | — |
+| 实例互联 Bridge（跨实例使用对端 Agent） | 🟡 P0/P1 后端已实现（默认关；前端连接页未做） | [instance-bridge.md](integrations/instance-bridge.md) | 本次改动 |
 | 私有化部署（Helm Chart 与多副本） | 📋 设计稿（未动工，目标 V1.5） | [private-deployment.md](operations/private-deployment.md) | — |
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |

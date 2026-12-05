@@ -4,7 +4,8 @@
 > `tunnel_policy`）、`api/routers/bridge.py`、`Octop/docs/bridge.md`。
 > 本仓此前完全没有这一层（`grep -i bridge` = 0），见
 > [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §9「连接器与实例互联」。
-> 状态：**📋 设计稿（未动工）** —— 目标版本 V1.4
+> 状态：**P0 + P1 已实现（后端）**，默认关闭（`BRIDGE_ENABLED=false`）；前端连接页未做。
+> 实现说明见 §9。目标版本 V1.4
 > 关联：[ws-gateway.md](ws-gateway.md)（入站 WS 与鉴权，可复用）、
 > [abac.md](../governance/abac.md)（资源级授权）、
 > [audit-view.md](../governance/audit-view.md)（隧道调用审计）
@@ -181,16 +182,62 @@ bridge_connections (TenantScoped)
 
 ## 7. 分期
 
-| 期 | 内容 | 依赖 |
-|---|---|---|
-| P0 | 单连接、只读：配对 + hello + 列对端 Agent + 读历史 | 无 |
-| P1 | 对话（流式 `stream_chunk`）+ 断开/重连 + 审计 + 前端连接页 | P0 |
-| P2 | 多连接、按连接限流、CLI（`prism bridge list/connect`）、对端在线状态 | P1 |
+| 期 | 内容 | 依赖 | 状态 |
+|---|---|---|---|
+| P0 | 单连接、只读：配对 + hello + 列对端 Agent + 读历史 | 无 | ✅ 后端已实现 |
+| P1 | 对话（流式 `stream_chunk`）+ 断开/重连 + 审计 + 前端连接页 | P0 | ✅ 后端 / ❌ 前端 |
+| P2 | 多连接、按连接限流、CLI（`prism bridge list/connect`）、对端在线状态 | P1 | 📋 未动工 |
 
 ## 8. 未决
 
 1. **对端用户是「每连接一个」还是「共用一个 bridge 用户」？** 建议每连接一个，
-   否则审计分不清是哪个连接。
+   否则审计分不清是哪个连接。→ 已按「每连接一把 `bridge:<connection_id>` 密钥」落地。
 2. **发起侧要不要落库存「远程会话」？** 建议只存引用（`connection_id + remote_conversation_id`），
-   不存消息；否则删除对端会话后本地会留一堆孤儿。
+   不存消息；否则删除对端会话后本地会留一堆孤儿。→ 已按「只存引用」落地（不存远程会话行）。
 3. **对端 Agent 的 tool 审批怎么走？** 在对端走（审批人是对端的），发起侧只看到「等待审批」状态。
+   → 仍在 P2：当前发起侧拿到的是对端 SSE 原文，`approval_pending` 事件能透传，但没有专门的交互入口。
+
+## 9. 实现说明（P0 + P1 后端）
+
+### 9.1 代码位置
+
+| 层 | 文件 | 说明 |
+|---|---|---|
+| 配置 | `app/core/config.py` | `BRIDGE_*` 一组开关，默认全关 |
+| 模型 | `app/models/entities.py` `BridgeConnection` | 双方各一行，`connection_id` UNIQUE |
+| 迁移 | `alembic/versions/e2b7c4d9f1a3_add_bridge_connections.py` | 新表 |
+| 帧协议 | `app/services/bridge/protocol.py` | 纯函数；body 一律 base64；单帧上限 |
+| 白名单 | `app/services/bridge/policy.py` | `DENY_PREFIXES` 先拒、`ALLOWED_ROUTES` 再许 |
+| 就地派发 | `app/services/bridge/dispatch.py` | 构造 ASGI scope 直接调 `app(...)`，跨块转发 |
+| 对端身份 | `app/services/bridge/identity.py` | `User.subject=bridge:<id>` + developer 密钥 |
+| 出站客户端 | `app/services/bridge/client.py` | 请求关联、流式、超时、断线失败在途请求 |
+| 重连 | `app/services/bridge/manager.py` | 进程级连接表；1s→…→`BRIDGE_RECONNECT_MAX_SECONDS` |
+| 隧道端点 | `app/services/bridge/tunnel.py` | 握手、身份、逐帧派发、审计、断开清理 |
+| 管理 API | `app/api/v1/integrations/bridge.py` | 连线/测试/断开 + 远程 Agent/消息代理 + `WS /bridge/ws` |
+| 测试 | `tests/integrations/test_bridge.py` | 白名单、协议、对端端到端（含 SSE 流）、出站假 WS |
+
+### 9.2 与设计稿的四处偏离（都是主动取舍）
+
+1. **`connection_id` 用 uuid4 的 32 位 hex，不是 ULID。** 仓库没有 ULID 依赖；
+   唯一性要求与 ULID 等价，可读性差异不影响协议。
+2. **对端身份不做 `Membership`，直接建一把 developer 密钥。** 设计稿 §4.4 想要
+   `User.subject = bridge:<id>` + `Membership(role=developer)`；但 `resolve_membership`
+   是按 `principal.key_id`（密钥 id）匹配 `Membership.subject` 的，而密钥 id 是 uuid，
+   要让两者相等就得给 Bridge 开一条特例。改成「建一把名为 `bridge:<id>` 的 developer
+   密钥」后，复用同一条鉴权链，撤销连接 = 删密钥，效果等价且少一处特例。
+3. **派发不是反向代理到本机端口，而是就地调用 ASGI 应用。** 少一次网络往返，
+   也不用知道自己的 `base_url`（反代/多 worker 下经常不知道）。代价是要自己构造
+   scope —— 见 `dispatch.py` 的模块说明。
+4. **入站配对密钥必须是 admin 角色。** 派生身份是 developer；如果不限制出示密钥的角色，
+   一把 viewer 密钥就能换来 developer 权限（提权）。这是设计稿没写、但必须补的一条。
+
+### 9.3 已知边界（P2 待补）
+
+- **没有前端连接页**：现在只能用 API / SDK 调 `/api/v1/bridge/*`。
+- **没有按连接的 QPS 限流**：只有并发上限（`BRIDGE_MAX_CONCURRENT`）+ 单帧上限；
+  QPS 桶与「超限断开重连」尚未实现。
+- **没有 CLI 子命令**（`bridge list/connect`）。
+- **不做远程审批交互**：审批事件随 SSE 透传，但发起侧没有「批准/拒绝」入口。
+- **`BRIDGE_ENABLED=false` 时**：管理面一律 403、隧道端点直接 `close(1008)`、
+  启动不读表、不建连；既有测试不受影响。
+

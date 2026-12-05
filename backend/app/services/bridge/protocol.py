@@ -130,7 +130,9 @@ def request_frame(
         "method": method.upper(),
         "path": path,
         "query": query,
-        "headers": headers or {},
+        # 过滤放在**构造函数**里而不是调用方：漏调一次就等于把 Authorization
+        # 搬到了对端。
+        "headers": filtered_request_headers(headers),
         "body": encode_body(body),
     }
 
@@ -155,9 +157,9 @@ def filtered_request_headers(headers: dict[str, str] | None) -> dict[str, str]:
 
 
 def filtered_response_headers(headers: list[tuple[bytes, bytes]] | dict[str, str]) -> dict[str, str]:
-    items = headers.items() if isinstance(headers, dict) else ((k.decode("latin-1"), v.decode("latin-1")) for k, v in headers)
-    return {
-        str(key).lower(): str(value)
-        for key, value in items
-        if str(key).lower() not in HOP_BY_HOP_HEADERS
-    }
+    items = (
+        headers.items()
+        if isinstance(headers, dict)
+        else ((k.decode("latin-1"), v.decode("latin-1")) for k, v in headers)
+    )
+    return {str(key).lower(): str(value) for key, value in items if str(key).lower() not in HOP_BY_HOP_HEADERS}

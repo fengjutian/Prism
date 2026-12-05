@@ -56,6 +56,12 @@ class ErrorCode:
     # 平台拒绝发送/推送（凭据失效、用户不在可见范围等）；与内部 5xx 区分
     CHANNEL_DELIVERY_FAILED = "channel_delivery_failed"
 
+    # ---- 实例互联 Bridge ----
+    # 连接未建立/已断开（503）：客户端该做的是先测试连接或稍后再试
+    BRIDGE_UNAVAILABLE = "bridge_unavailable"
+    # 隧道请求不在能力白名单内（403，刻意不解释细节）
+    BRIDGE_TUNNEL_DENIED = "bridge_tunnel_denied"
+
 
 class AppError(Exception):
     """可安全返回给客户端业务错误。"""

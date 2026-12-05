@@ -22,6 +22,7 @@ from app.models.entities import Tenant
 from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.audit.anchor import anchor_loop
 from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
+from app.services.bridge.manager import get_bridge_manager
 from app.services.browser.sessions import close_all as close_browser_sessions
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.terminal_sessions import terminal_session_sweep_loop
@@ -179,6 +180,12 @@ async def lifespan(app: FastAPI):
     if settings.terminal_sessions_enabled:
         terminal_session_task = asyncio.create_task(terminal_session_sweep_loop())
 
+    # 实例互联：把库里标记为 connected 的出站连接重新拉起来（断线由守护任务退避重连）。
+    # 默认关闭（BRIDGE_ENABLED）——它会**主动出站连外部地址**，不该在没配置时发生。
+    if settings.bridge_enabled:
+        with contextlib.suppress(Exception):
+            await get_bridge_manager().restore()
+
     yield
 
     if scheduler_task is not None:
@@ -238,6 +245,9 @@ async def lifespan(app: FastAPI):
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()
     await get_mcp_pool().close_all()
+    # 实例互联：先断出站连接（不取消对端已经开始的运行），再收其他资源。
+    with contextlib.suppress(Exception):
+        await get_bridge_manager().stop_all()
     # 浏览器会话：Chrome 是我们拉起的子进程，停机不关就变成孤儿进程。
     await close_browser_sessions()
     shutdown_telemetry()
