@@ -2,8 +2,8 @@
 
 ## 为什么要有它
 
-降级散落在上传、OCR、PDF / Office 解析、文档预览、头像、浏览器、LDAP、
-密钥、OTLP 导出这些模块里，每处都只发一条日志。
+降级散落在上传、OCR、嵌入后端、PDF / Office 解析、文档预览、头像、浏览器、
+git 工作区、LDAP、密钥、OTLP 导出这些模块里，每处都只发一条日志。
 日志能回答「刚才发生了什么」，但回答不了「现在整体处于什么状态」——
 运维装完依赖后想知道「还有哪些功能是残的」，只能一个个去点。
 
@@ -30,8 +30,11 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from app.core.config import settings
 from app.models.entities import now_utc
@@ -97,13 +100,102 @@ def _probe_ocr() -> ProbeResult:
     provider = get_ocr_provider()
     if isinstance(provider, DisabledOcrProvider):
         return ProbeResult(DEGRADED, provider.reason)
-    # pytesseract 只负责图片；PDF 要先渲染成位图，缺 pypdfium2 时只有一半能力。
-    if provider.name == "pytesseract" and not _module_available("pypdfium2"):
+    if provider.name == "pytesseract":
+        # pytesseract 只是胶水：真正干活的是系统 tesseract，图片要 Pillow，
+        # PDF 要先渲染成位图。缺哪一层就残哪一块，不能笼统报「正常」。
+        if shutil.which("tesseract") is None:
+            return ProbeResult(
+                DEGRADED,
+                "已配置 pytesseract，但系统 PATH 里没有 tesseract：OCR 全部失败",
+            )
+        if not _module_available("PIL"):
+            return ProbeResult(
+                DEGRADED,
+                "pytesseract 缺 Pillow：图片扫描件无法识别",
+            )
+        if not _module_available("pypdfium2"):
+            return ProbeResult(
+                DEGRADED,
+                "pytesseract 可识别图片，但未安装 pypdfium2：扫描版 PDF 无法识别",
+            )
+    return ProbeResult(AVAILABLE, f"引擎：{provider.name}")
+
+
+def _probe_embedding() -> ProbeResult:
+    from app.services.knowledge_base import embeddings  # noqa: PLC0415
+
+    backend = embeddings.configured_backend()
+    if backend in {"local-hash", "local_hash", "hash", "local"}:
+        return ProbeResult(AVAILABLE, "local-hash（零依赖）")
+    if backend == "onnx":
+        return _probe_onnx_embedding()
+    if backend == "remote":
+        return _probe_remote_embedding()
+    return ProbeResult(
+        DEGRADED,
+        f"未知的嵌入后端：{backend}（检索会报 500；可用：local-hash / onnx / remote）",
+    )
+
+
+def _probe_onnx_embedding() -> ProbeResult:
+    missing: list[str] = []
+    if not _module_available("onnxruntime"):
+        missing.append("onnxruntime")
+    if not _module_available("tokenizers"):
+        missing.append("tokenizers")
+    model_path = (settings.knowledge_onnx_model_path or "").strip()
+    tokenizer_path = (settings.knowledge_onnx_tokenizer_path or "").strip()
+    if not model_path:
+        missing.append("KNOWLEDGE_ONNX_MODEL_PATH")
+    elif not Path(model_path).is_file():
+        missing.append("模型文件（路径不存在）")
+    if not tokenizer_path:
+        missing.append("KNOWLEDGE_ONNX_TOKENIZER_PATH")
+    elif not Path(tokenizer_path).is_file():
+        missing.append("tokenizer 文件（路径不存在）")
+    if not missing:
+        return ProbeResult(AVAILABLE, "onnx")
+    return ProbeResult(
+        DEGRADED,
+        f"KNOWLEDGE_EMBEDDING_BACKEND=onnx，但缺少 {' / '.join(missing)}：检索回 424",
+    )
+
+
+def _probe_remote_embedding() -> ProbeResult:
+    base_url = (settings.knowledge_remote_embedding_base_url or "").strip()
+    model = (settings.knowledge_remote_embedding_model or "").strip()
+    api_key = (settings.knowledge_remote_embedding_api_key or "").strip()
+    missing = [
+        name
+        for name, value in (
+            ("KNOWLEDGE_REMOTE_EMBEDDING_BASE_URL", base_url),
+            ("KNOWLEDGE_REMOTE_EMBEDDING_MODEL", model),
+            ("KNOWLEDGE_REMOTE_EMBEDDING_API_KEY", api_key),
+        )
+        if not value
+    ]
+    if missing:
         return ProbeResult(
             DEGRADED,
-            "pytesseract 可识别图片，但未安装 pypdfium2：扫描版 PDF 无法识别",
+            f"KNOWLEDGE_EMBEDDING_BACKEND=remote，但缺少 {', '.join(missing)}：检索回 503",
         )
-    return ProbeResult(AVAILABLE, f"引擎：{provider.name}")
+    if urlsplit(base_url).scheme != "https" or urlsplit(base_url).username is not None:
+        return ProbeResult(
+            DEGRADED,
+            "远程 Embedding 地址必须是 https 且不能带用户名：检索回 503",
+        )
+    return ProbeResult(AVAILABLE, f"remote：{model}（不探测连通性）")
+
+
+def _probe_git() -> ProbeResult:
+    from app.services.git.repo import git_available  # noqa: PLC0415
+
+    if git_available():
+        return ProbeResult(AVAILABLE)
+    return ProbeResult(
+        DEGRADED,
+        "系统 PATH 里没有 git：工作区仓库操作回 501，其余功能不受影响",
+    )
 
 
 def _probe_pdf_parse() -> ProbeResult:
@@ -252,6 +344,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         probe=_probe_office_parse,
     ),
     Capability(
+        id="knowledge.embedding",
+        area="知识库",
+        label="嵌入后端（local-hash / onnx / remote）",
+        location="backend/app/services/knowledge_base/embeddings.py",
+        fix="按后端补齐：onnx 装 requirements-onnx.txt 并配模型路径；remote 配好 HTTPS 地址 / 模型 / 密钥",
+        probe=_probe_embedding,
+    ),
+    Capability(
         id="artifact.doc_preview",
         area="产物",
         label="docx 预览 / 编辑",
@@ -282,6 +382,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         location="backend/app/services/browser/tools.py",
         fix="pip install octop-browser 并设置 BROWSER_ENABLED=true",
         probe=_probe_browser,
+    ),
+    Capability(
+        id="tools.git",
+        area="工具",
+        label="工作区仓库操作（git.*）",
+        location="backend/app/services/git/repo.py",
+        fix="在宿主机 / 镜像里安装 git 并确保在 PATH 中",
+        probe=_probe_git,
     ),
     Capability(
         id="governance.secrets",

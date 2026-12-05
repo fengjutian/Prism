@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from app.core.config import settings
 from app.services.operations import degradations
 
@@ -146,7 +148,9 @@ def test_new_deployment_capabilities_are_registered():
     assert {
         "knowledge.pdf_parse",
         "knowledge.office_parse",
+        "knowledge.embedding",
         "artifact.doc_preview",
+        "tools.git",
         "identity.ldap",
         "observability.otlp",
     } <= ids
@@ -187,6 +191,7 @@ def test_pytesseract_without_pdf_renderer_is_degraded(client, monkeypatch):
         name = "pytesseract"
 
     monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: _FakeProvider())
+    monkeypatch.setattr(degradations, "shutil", SimpleNamespace(which=lambda _: "/usr/bin/tesseract"))
     monkeypatch.setattr(degradations, "_module_available", lambda name: name != "pypdfium2")
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.ocr"]
@@ -262,3 +267,85 @@ def test_otlp_without_exporter_package_is_degraded(client, monkeypatch):
     item = _by_id(client.get("/api/v1/operations/degradations").json())["observability.otlp"]
     assert item["status"] == "degraded"
     assert "opentelemetry-exporter-otlp" in item["reason"]
+
+
+# ---------------------------------------------------------------------------
+# 6. 第二批：系统二进制与可选嵌入后端
+# ---------------------------------------------------------------------------
+
+
+def test_missing_git_degrades_repository_tools(client, monkeypatch):
+    monkeypatch.setattr("app.services.git.repo.git_available", lambda: False)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["tools.git"]
+    assert item["status"] == "degraded"
+    assert "git" in item["reason"]
+    assert "501" in item["reason"]
+
+
+def test_pytesseract_without_tesseract_binary_is_degraded(client, monkeypatch):
+    """pytesseract 只是胶水，系统没有 tesseract 时所有 OCR 都会失败。"""
+    from app.services.knowledge_base import ocr as ocr_module
+
+    class _FakeProvider:
+        name = "pytesseract"
+
+    monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: _FakeProvider())
+    monkeypatch.setattr(degradations, "shutil", SimpleNamespace(which=lambda _: None))
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.ocr"]
+    assert item["status"] == "degraded"
+    assert "tesseract" in item["reason"]
+
+
+def test_default_embedding_backend_is_available(client, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_embedding_backend", "local-hash")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.embedding"]
+    assert item["status"] == "available"
+
+
+def test_onnx_embedding_missing_dependencies_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_embedding_backend", "onnx")
+    monkeypatch.setattr(settings, "knowledge_onnx_model_path", "")
+    monkeypatch.setattr(settings, "knowledge_onnx_tokenizer_path", "")
+    monkeypatch.setattr(degradations, "_module_available", lambda name: name != "tokenizers")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.embedding"]
+    assert item["status"] == "degraded"
+    assert "tokenizers" in item["reason"]
+    assert "424" in item["reason"]
+
+
+def test_onnx_embedding_with_dependencies_and_files_is_available(client, monkeypatch, tmp_path):
+    model = tmp_path / "model.onnx"
+    model.write_bytes(b"onnx")
+    tokenizer = tmp_path / "tokenizer.json"
+    tokenizer.write_bytes(b"{}")
+
+    monkeypatch.setattr(settings, "knowledge_embedding_backend", "onnx")
+    monkeypatch.setattr(settings, "knowledge_onnx_model_path", str(model))
+    monkeypatch.setattr(settings, "knowledge_onnx_tokenizer_path", str(tokenizer))
+    monkeypatch.setattr(degradations, "_module_available", lambda name: True)
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.embedding"]
+    assert item["status"] == "available"
+
+
+def test_unknown_embedding_backend_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_embedding_backend", "banana")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.embedding"]
+    assert item["status"] == "degraded"
+    assert "banana" in item["reason"]
+
+
+def test_remote_embedding_missing_key_is_degraded(client, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_embedding_backend", "remote")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_base_url", "https://api.example.com/v1")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_model", "text-embedding-3-small")
+    monkeypatch.setattr(settings, "knowledge_remote_embedding_api_key", "")
+
+    item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.embedding"]
+    assert item["status"] == "degraded"
+    assert "API_KEY" in item["reason"]
