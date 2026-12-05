@@ -29,7 +29,6 @@ import {
   DEFAULT_PORT,
   PORT_TRUE,
   PORT_FALSE,
-  type CanvasNode,
   type CanvasGraph,
   type NodeKind,
 } from "./workflowGraph";

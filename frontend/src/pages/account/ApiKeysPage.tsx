@@ -16,7 +16,7 @@ import {
   Typography,
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
-import {KeyRound, Plus} from "lucide-react";
+import {Plus} from "lucide-react";
 import {api} from "../../api";
 import type {ApiKeyRow} from "../../types";
 import {time} from "../../shared/format";

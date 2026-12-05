@@ -1971,8 +1971,14 @@ function useBreakpoint() {
         lg: mqls[2].matches,
         xl: mqls[3].matches,
       });
-    mqls.forEach((mql) => mql.addEventListener("change", update));
-    return () => mqls.forEach((mql) => mql.removeEventListener("change", update));
+    mqls.forEach((mql) => {
+      mql.addEventListener("change", update);
+    });
+    return () => {
+      mqls.forEach((mql) => {
+        mql.removeEventListener("change", update);
+      });
+    };
   }, []);
   return screens;
 }

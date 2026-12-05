@@ -1,5 +1,5 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
-import {Button, Collapse, Empty, List, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
+import {Button, Collapse, Empty, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
 import {Bot, History, PanelLeftClose, PanelLeftOpen, ShieldAlert, Sparkles, Trash2} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api} from "../../api";

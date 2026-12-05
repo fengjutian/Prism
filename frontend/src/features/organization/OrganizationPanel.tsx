@@ -164,7 +164,11 @@ export function OrganizationPanel({
   useEffect(() => {
     const activeRequests = requests.current;
     void reload();
-    return () => Object.values(activeRequests).forEach((controller) => controller.abort());
+    return () => {
+      Object.values(activeRequests).forEach((controller) => {
+        controller.abort();
+      });
+    };
   }, [reload]);
 
   // 后端可能比窗口晚起来：探测从离线回到在线时补一次取数。

@@ -2,7 +2,6 @@ import type {
   BackupRun,
   BackupRunPage,
   BackupSchedule,
-  RuntimeSettingEffective,
   RuntimeSettingsEffective,
   RuntimeSettingItem,
   RuntimeSettingsRead,

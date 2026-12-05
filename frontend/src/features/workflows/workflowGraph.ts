@@ -235,8 +235,12 @@ export function graphToSpec(
   for (const edge of graph.edges) {
     if (branchIds.has(edge.source)) {
       const port = edge.sourceHandle;
-      if (port === PORT_TRUE) (branchThen[edge.source] ??= []).push(edge.target);
-      else if (port === PORT_FALSE) (branchElse[edge.source] ??= []).push(edge.target);
+      const bucket = port === PORT_TRUE ? branchThen : port === PORT_FALSE ? branchElse : null;
+      if (bucket) {
+        const list = bucket[edge.source] ?? [];
+        list.push(edge.target);
+        bucket[edge.source] = list;
+      }
       // 分支的出边只认 true/false 端口；其它端口（如误连的 out）直接忽略，
       // 否则后端校验会报「分支节点的出边必须写在 then / else 里」。
       continue;
