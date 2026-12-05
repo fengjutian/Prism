@@ -96,13 +96,23 @@ async def run_memory_tool(
             raise AppError(ErrorCode.VALIDATION_ERROR, "query 不能为空", status_code=422)
         limit = int(arguments.get("limit") or 8)
         items, _ = store.list(agent_id=agent_id, query=query, limit=limit)
-        return {
+        result: dict[str, Any] = {
             "count": len(items),
             "items": [
                 {"id": item.id, "content": item.content, "tags": list(item.tags)}
                 for item in items
             ],
         }
+        # 0 命中是最容易被模型误读成「再搜一次就有了」的结果：
+        # 它会在同一通道反复重试，把轮次烧光。把「换通道」写进结果里，
+        # 比指望模型自己意识到更可靠。
+        result["hint"] = (
+            "记忆里没有命中。不要重复同一查询：改用 knowledge_search 查知识库，"
+            "再用 web_search / web_fetch 查公网；仍然没有就向用户说明缺什么。"
+            if not items
+            else "这些是跨会话的历史记忆，与本轮问题无关时直接忽略。"
+        )
+        return result
 
     if tool_name == MEMORY_SAVE_TOOL:
         content = str(arguments.get("content") or "").strip()

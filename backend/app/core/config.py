@@ -128,7 +128,14 @@ class Settings(BaseSettings):
     # 模型调用超时（秒）。
     model_timeout_seconds: float = 90.0
     # 一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。
-    max_tool_iterations: int = 4
+    #
+    # 一轮 = 一次模型请求 + 它请求的全部工具。所以这个数字同时是
+    # 「一次运行最多能调几轮工具」和「最多能发几次模型请求」。
+    # 4 只够做一次问答式检索；探索型任务（复刻网站、跨文件重构）会在
+    # 「还在查资料」时就把额度烧完，连收尾回答的一轮都不剩——默认值
+    # 因此按「探索 → 实现 → 验证」一个最小闭环来定，不再按单轮问答来定。
+    # 成本敏感部署可以用运行时配置调回小值（上限见 runtime_config）。
+    max_tool_iterations: int = 24
     # ---- 计费（V0.4）----
     # 模型价格表，JSON：{"gpt-4o": {"input": 2.5, "output": 10.0}, "default": {...}}
     # 单位是「每 100 万 token 的价格」，币种由 model_price_currency 决定。
@@ -466,6 +473,30 @@ class Settings(BaseSettings):
     browser_allowed_hosts: str = ""
     # 进程内并存的浏览器会话上限，超出时先回收最久未用的一个。
     browser_max_sessions: int = 4
+    # ---- 联网检索（web_search / web_fetch）----
+    # 和 browser.* 的分工：浏览器是「把页面跑起来看」，联网工具是
+    # 「读公开网页的文本」。知识库/记忆没有答案时，后者成本低得多，
+    # 也不会拉起 Chromium，所以默认可用；浏览器仍然默认关闭。
+    #
+    # web_fetch：抓一个公网 URL，抽正文纯文本。**默认开启**——它只把
+    # URL 发出去，不携带租户数据；真正的出网治理仍由 DATA_EGRESS 与
+    # POLICY 两层负责（默认拒绝未授权目的地）。
+    web_fetch_enabled: bool = True
+    # 单次抓取的响应字节上限（超过截断）与回灌给模型的字符上限。
+    web_fetch_max_bytes: int = 512 * 1024
+    web_fetch_max_chars: int = 20000
+    # 允许抓取的主机名（逗号分隔，后缀匹配）。**留空 = 只拦私网**；
+    # 非空时只放行清单内的主机（与 BROWSER_ALLOWED_HOSTS 同义）。
+    web_allowed_hosts: str = ""
+    # web_search：需要外部搜索服务，**留空 = 不注册该工具**。
+    # 支持 tavily / serper / bocha 三种响应格式；未配置时代理端不会
+    # 把工具暴露给模型（模型看不到不存在的工具，比看到再失败更好）。
+    web_search_provider: str = ""
+    # 搜索服务地址；留空用 provider 的官方地址。
+    web_search_endpoint: str = ""
+    # 搜索服务密钥。**只来自环境变量**，与 ProviderConfig 的立场一致。
+    web_search_api_key: str = ""
+    web_search_timeout_seconds: float = 15.0
     # 是否注册内置的技能管理工具（skill.*）。**默认关闭**：
     # 这一组工具能往外网取东西、能往数据库写技能，属于执行能力，
     # 该由运维显式打开，而不是随平台一起默认开启。

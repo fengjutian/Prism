@@ -62,6 +62,7 @@ from app.services.tooling.tool_offload import (
     read_slice,
 )
 from app.services.tooling.tool_registry import ToolRegistry
+from app.services.tooling.web_tools import WEB_TOOL_NAMES, run_web_tool
 from app.services.usage_reporting.quota import QuotaScope
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,11 @@ class ToolGateway:
             from app.services.memory_store.tools import ensure_memory_tools
 
             ensure_memory_tools(self._db)
+        # 联网工具同理：按 WEB_* 配置决定注册哪几个（web_search 需要搜索服务）。
+        if tool_name in WEB_TOOL_NAMES:
+            from app.services.tooling.web_tools import ensure_web_tools
+
+            ensure_web_tools(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
@@ -349,6 +355,10 @@ class ToolGateway:
                 result = await run_memory_tool(
                     tool.name, arguments, db=self._db, agent_id=agent_id
                 )
+            elif tool.execution_type == "builtin" and tool.name in WEB_TOOL_NAMES:
+                # 联网检索要发 HTTP，但已经是 async（httpx.AsyncClient），
+                # 不占线程池；SSRF / 出网治理在工具实现里。
+                result = await run_web_tool(tool.name, arguments)
             elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
                 from app.models.entities import KnowledgeBase
@@ -395,7 +405,12 @@ class ToolGateway:
                     result = {
                         "count": len(hits),
                         "hits": [hit.to_dict() for hit in hits],
-                        "hint": "回答时用 hits 里的 citation 标注来源，例如「先冻结非必要支出 [1]」。",
+                        "hint": (
+                            "回答时用 hits 里的 citation 标注来源，例如「先冻结非必要支出 [1]」。"
+                            if hits
+                            else "知识库里没有命中。不要重复同一查询：改用 memory_search、"
+                            "web_search / web_fetch 查公网，或直接向用户说明缺口。"
+                        ),
                     }
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）

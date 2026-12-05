@@ -80,6 +80,9 @@ async def fetch_http(
     max_response_bytes: int = 0,
     transport: httpx.AsyncBaseTransport | None = None,
     check_dns: bool = True,
+    # 主机白名单的**另一个来源**：工作流节点用 WORKFLOW_HTTP_ALLOWED_HOSTS，
+    # 联网工具用 WEB_ALLOWED_HOSTS。None = 沿用工作流配置（行为不变）。
+    allowed_hosts: str | None = None,
 ) -> dict[str, Any]:
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
@@ -89,9 +92,12 @@ async def fetch_http(
     if parsed.username or parsed.password:
         raise HttpPolicyError("http_blocked", "URL 不允许包含用户名/密码")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    raw_allowed = (
+        settings.workflow_http_allowed_hosts if allowed_hosts is None else allowed_hosts
+    )
     allowed = [
         item.strip().lower().rstrip(".")
-        for item in settings.workflow_http_allowed_hosts.split(",")
+        for item in raw_allowed.split(",")
         if item.strip()
     ]
     if not _allowed_host(parsed.hostname, allowed):

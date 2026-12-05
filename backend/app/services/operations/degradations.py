@@ -367,6 +367,24 @@ def _probe_browser() -> ProbeResult:
     return ProbeResult(AVAILABLE)
 
 
+def _probe_web() -> ProbeResult:
+    from app.services.tooling.web_tools import web_search_available  # noqa: PLC0415
+
+    search = web_search_available()
+    fetch = settings.web_fetch_enabled
+    provider = (settings.web_search_provider or "").strip().lower()
+    if provider and not search:
+        return ProbeResult(
+            DEGRADED,
+            f"WEB_SEARCH_PROVIDER={provider} 但密钥缺失或 provider 不认识："
+            "web_search 不注册（web_fetch 不受影响）",
+        )
+    if not fetch and not search:
+        return ProbeResult(DISABLED, "WEB_FETCH_ENABLED=false 且未配置搜索服务")
+    names = [name for name, ok in (("web_search", search), ("web_fetch", fetch)) if ok]
+    return ProbeResult(AVAILABLE, f"已注册：{', '.join(names)}")
+
+
 def _probe_secrets() -> ProbeResult:
     from app.services.governance import secrets  # noqa: PLC0415
 
@@ -459,6 +477,18 @@ CAPABILITIES: tuple[Capability, ...] = (
         location="backend/app/services/browser/tools.py",
         fix="pip install octop-browser 并设置 BROWSER_ENABLED=true",
         probe=_probe_browser,
+    ),
+    Capability(
+        id="tools.web",
+        area="工具",
+        label="联网检索（web_search / web_fetch）",
+        location="backend/app/services/tooling/web_tools.py",
+        fix=(
+            "web_fetch 默认可用（WEB_FETCH_ENABLED=false 可关）；"
+            "web_search 需设置 WEB_SEARCH_PROVIDER（tavily / serper / bocha）"
+            "与 WEB_SEARCH_API_KEY"
+        ),
+        probe=_probe_web,
     ),
     Capability(
         id="tools.git",

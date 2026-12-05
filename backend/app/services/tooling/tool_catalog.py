@@ -59,6 +59,11 @@ BUILTIN_CATALOGS: tuple[dict[str, object], ...] = (
         "tools": ("knowledge_search", "skill.read"),
     },
     {
+        "name": "联网",
+        "description": "公网检索与网页读取：知识库里没有答案时去外面找。",
+        "tools": ("web_search", "web_fetch"),
+    },
+    {
         "name": "办公",
         "description": "办公文档处理：解析、抽取、转换文档。",
         "tools": ("office.exec",),

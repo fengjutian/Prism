@@ -100,9 +100,12 @@ WHITELIST: dict[str, SettingSpec] = {
             key="max_tool_iterations",
             value_type="int",
             label="最大工具轮次",
-            description="一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。",
+            description=(
+                "一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。"
+                "探索型任务（复刻网站、跨文件重构）建议 20 以上。"
+            ),
             minimum=1,
-            maximum=50,
+            maximum=200,
         ),
         SettingSpec(
             key="model_max_output_tokens",

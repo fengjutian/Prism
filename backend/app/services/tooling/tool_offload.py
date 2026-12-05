@@ -27,6 +27,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import span
 from app.models.entities import ToolDefinition, ToolInvocation
+from app.services.tooling.web_tools import WEB_FETCH_TOOL, WEB_SEARCH_TOOL
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +35,18 @@ logger = logging.getLogger(__name__)
 ARTIFACT_READ_TOOL_NAME = "artifact.read"
 
 # 平台内建只读工具：没有策略规则命中时默认放行（显式 deny 仍然生效）。
+#
+# 联网工具也在这里：它们只把 URL / 检索词发出去，不碰文件系统、不写库，
+# 属于「模型查资料」的基础能力。要求每个租户先手工加一条 allow 规则才能
+# 联网，实际效果就是**所有 Agent 都不会联网**——知识库查不到时它只能编。
 DEFAULT_ALLOWED_TOOLS = frozenset(
-    {ARTIFACT_READ_TOOL_NAME, "memory_search", "memory_save"}
+    {
+        ARTIFACT_READ_TOOL_NAME,
+        "memory_search",
+        "memory_save",
+        WEB_SEARCH_TOOL,
+        WEB_FETCH_TOOL,
+    }
 )
 
 ARTIFACT_READ_DESCRIPTION = "读取被旁路的大工具结果的一段切片（按字符偏移取）"
