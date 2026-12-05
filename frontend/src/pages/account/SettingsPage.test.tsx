@@ -1,4 +1,4 @@
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {MemoryRouter} from "react-router-dom";
 import {PreferencesProvider} from "../../preferences/Preferences";
@@ -10,28 +10,32 @@ import {SettingsPage} from "./SettingsPage";
  * 这里直接渲染一次，把目录项、默认分区和按需渲染钉住。
  */
 
-function renderAt(url:string):string{
+function renderAt(url: string): string {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[url]}>
-      <PreferencesProvider><SettingsPage/></PreferencesProvider>
+      <PreferencesProvider>
+        <SettingsPage />
+      </PreferencesProvider>
     </MemoryRouter>,
   );
 }
 
-beforeEach(()=>{
+beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   // jsdom 没有 matchMedia；主题先固定成 light，避免走 prefers-color-scheme 分支。
-  localStorage.setItem("agent-platform.theme","light");
-  vi.stubGlobal("matchMedia",()=>({
-    matches:false, addEventListener:()=>undefined, removeEventListener:()=>undefined,
+  localStorage.setItem("agent-platform.theme", "light");
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   }));
 });
 
-describe("设置页的左侧目录",()=>{
-  it("目录入口都在，点哪个才显示哪个",()=>{
-    const html=renderAt("/settings");
-    for(const label of ["连接","外观","菜单","快捷键","关于"]){
+describe("设置页的左侧目录", () => {
+  it("目录入口都在，点哪个才显示哪个", () => {
+    const html = renderAt("/settings");
+    for (const label of ["连接", "外观", "菜单", "快捷键", "关于"]) {
       expect(html).toContain(`>${label}</span>`);
     }
     // 默认只渲染「连接」；其余分区的内容不该同时出现在 DOM 里。
@@ -40,34 +44,34 @@ describe("设置页的左侧目录",()=>{
     expect(html).not.toContain("用键盘在桌面工作区里快速移动。");
   });
 
-  it("默认停在「连接」，不会一进来就落在空内容上",()=>{
-    const html=renderAt("/settings");
+  it("默认停在「连接」，不会一进来就落在空内容上", () => {
+    const html = renderAt("/settings");
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("服务器连接");
   });
 
-  it("URL 的 section 决定初始分区",()=>{
+  it("URL 的 section 决定初始分区", () => {
     expect(renderAt("/settings?section=appearance")).toContain("外观与语言");
     expect(renderAt("/settings?section=shortcuts")).toContain("Ctrl / ⌘ K");
     expect(renderAt("/settings?section=about")).toContain("Prism Desktop");
-    const navigationHtml=renderAt("/settings?section=navigation");
+    const navigationHtml = renderAt("/settings?section=navigation");
     expect(navigationHtml).toContain("左侧菜单");
     expect(navigationHtml).toContain("全部显示");
     expect(navigationHtml).toContain("Agent Studio");
   });
 
-  it("旧的 ?tab= 链接继续能用",()=>{
+  it("旧的 ?tab= 链接继续能用", () => {
     expect(renderAt("/settings?tab=appearance")).toContain("外观与语言");
   });
 
-  it("外观分区提供界面字体选择",()=>{
-    localStorage.setItem("agent-platform.font-family","noto-sans-sc");
-    const html=renderAt("/settings?section=appearance");
+  it("外观分区提供界面字体选择", () => {
+    localStorage.setItem("agent-platform.font-family", "noto-sans-sc");
+    const html = renderAt("/settings?section=appearance");
     expect(html).toContain("界面字体");
     expect(html).toContain("思源黑体");
   });
 
-  it("非法分区回落到「连接」，不渲染空面板",()=>{
+  it("非法分区回落到「连接」，不渲染空面板", () => {
     expect(renderAt("/settings?section=nope")).toContain("服务器连接");
   });
 });

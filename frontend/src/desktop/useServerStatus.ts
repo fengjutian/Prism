@@ -24,10 +24,10 @@ const useServerHealth = create<ServerHealthState>(() => ({
 }));
 
 let subscribers = 0;
-let interval:number | undefined;
-let probeController:AbortController | null = null;
+let interval: number | undefined;
+let probeController: AbortController | null = null;
 
-async function probe():Promise<void> {
+async function probe(): Promise<void> {
   probeController?.abort();
   const controller = new AbortController();
   probeController = controller;
@@ -37,7 +37,7 @@ async function probe():Promise<void> {
       signal: controller.signal,
       cache: "no-store",
     });
-    const body = res.ok ? (await res.json().catch(() => ({}))) as {version?: string} : {};
+    const body = res.ok ? ((await res.json().catch(() => ({}))) as {version?: string}) : {};
     if (controller.signal.aborted) return;
     useServerHealth.setState({
       status: res.ok ? "online" : "offline",
@@ -53,7 +53,7 @@ async function probe():Promise<void> {
   }
 }
 
-function startMonitoring():void {
+function startMonitoring(): void {
   subscribers += 1;
   if (subscribers > 1) return;
   void probe();
@@ -61,7 +61,7 @@ function startMonitoring():void {
   window.addEventListener(SERVER_CHANGED_EVENT, probe);
 }
 
-function stopMonitoring():void {
+function stopMonitoring(): void {
   subscribers = Math.max(0, subscribers - 1);
   if (subscribers > 0) return;
   if (interval !== undefined) window.clearInterval(interval);
@@ -75,10 +75,10 @@ function stopMonitoring():void {
  * Shared health polling. Any number of chrome components can subscribe without
  * creating duplicate requests; one probe is reused for the whole window.
  */
-export function useServerStatus():ServerHealth {
-  const status=useServerHealth((state)=>state.status);
-  const address=useServerHealth((state)=>state.address);
-  const version=useServerHealth((state)=>state.version);
+export function useServerStatus(): ServerHealth {
+  const status = useServerHealth((state) => state.status);
+  const address = useServerHealth((state) => state.address);
+  const version = useServerHealth((state) => state.version);
 
   useEffect(() => {
     startMonitoring();

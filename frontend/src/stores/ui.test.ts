@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 
 vi.mock("../api", () => ({
   ApiError: class ApiError extends Error {
@@ -12,12 +12,12 @@ vi.mock("../api", () => ({
   },
 }));
 
-import { ApiError } from "../api";
-import { useUi } from "./ui";
+import {ApiError} from "../api";
+import {useUi} from "./ui";
 
 describe("ui store", () => {
   beforeEach(() => {
-    useUi.setState({ error: "", errorKind: "", notice: "", onUnauthorized: null });
+    useUi.setState({error: "", errorKind: "", notice: "", onUnauthorized: null});
   });
 
   it("stores and clears error/notice text", () => {

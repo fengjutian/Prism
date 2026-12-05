@@ -1,7 +1,15 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {
-  DEFAULT_API_BASE, SERVER_CHANGED_EVENT, SERVER_STORAGE_KEY, WEB_API_BASE, getApiBase,
-  normalizeApiBase, resetApiBase, serverAddress, serverHost, setApiBase,
+  DEFAULT_API_BASE,
+  SERVER_CHANGED_EVENT,
+  SERVER_STORAGE_KEY,
+  WEB_API_BASE,
+  getApiBase,
+  normalizeApiBase,
+  resetApiBase,
+  serverAddress,
+  serverHost,
+  setApiBase,
 } from "./config";
 
 beforeEach(() => {

@@ -1,19 +1,40 @@
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {
-  Alert, Button, Card, Descriptions, Empty, Field, Input, Modal, Popconfirm, Select, Space, Switch,
-  Table, Tabs, Tag, Tooltip, Typography,
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Empty,
+  Field,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tabs,
+  Tag,
+  Tooltip,
+  Typography,
 } from "../../shared/ui/kit";
 import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
-import {Trash2 as DeleteOutlined, CirclePlay as PlayCircleOutlined, RefreshCw as ReloadOutlined, Check, Save} from "lucide-react";
+import {
+  Trash2 as DeleteOutlined,
+  CirclePlay as PlayCircleOutlined,
+  RefreshCw as ReloadOutlined,
+  Check,
+  Save,
+} from "lucide-react";
 import {api} from "../../api";
-import type {Agent,WorkflowDefinition,WorkflowExecutionDetail} from "../../types";
+import type {Agent, WorkflowDefinition, WorkflowExecutionDetail} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {lazy,Suspense} from "react";
+import {lazy, Suspense} from "react";
 
-const WorkflowJsonEditor=lazy(()=>import("./WorkflowJsonEditor"));
-const WorkflowCanvas=lazy(()=>import("./WorkflowCanvas"));
+const WorkflowJsonEditor = lazy(() => import("./WorkflowJsonEditor"));
+const WorkflowCanvas = lazy(() => import("./WorkflowCanvas"));
 
 /**
  * 工作流（编排）视图。
@@ -25,18 +46,30 @@ const WorkflowCanvas=lazy(()=>import("./WorkflowCanvas"));
  *
  * 拖拽画布的取舍见 docs/features/workflows/workflow-dsl.md §7。
  */
-function sampleSpec(agentName:string):string{
-  return JSON.stringify({
-    name:"审批后发布",
-    nodes:[
-      {id:"draft",kind:"agent",agent:agentName,prompt:"为 {{input.topic}} 写一段不超过 100 字的摘要",
-        position:{x:0,y:120}},
-      {id:"confirm",kind:"approval",ask:"确认发布：{{draft.text}}",position:{x:320,y:120}},
-      {id:"publish",kind:"noop",input:{published:true},position:{x:640,y:120}},
-    ],
-    edges:[{from:"draft",to:"confirm"},{from:"confirm",to:"publish"}],
-    output:{body:"{{draft.text}}"},
-  },null,2);
+function sampleSpec(agentName: string): string {
+  return JSON.stringify(
+    {
+      name: "审批后发布",
+      nodes: [
+        {
+          id: "draft",
+          kind: "agent",
+          agent: agentName,
+          prompt: "为 {{input.topic}} 写一段不超过 100 字的摘要",
+          position: {x: 0, y: 120},
+        },
+        {id: "confirm", kind: "approval", ask: "确认发布：{{draft.text}}", position: {x: 320, y: 120}},
+        {id: "publish", kind: "noop", input: {published: true}, position: {x: 640, y: 120}},
+      ],
+      edges: [
+        {from: "draft", to: "confirm"},
+        {from: "confirm", to: "publish"},
+      ],
+      output: {body: "{{draft.text}}"},
+    },
+    null,
+    2,
+  );
 }
 
 /**
@@ -46,407 +79,739 @@ function sampleSpec(agentName:string):string{
  * 所以按「任意层级的 agent 键」递归判断。名字和 id 都接受——DSL 两种写法都合法。
  */
 export function workflowMentionsAgent(
-  spec:Record<string,unknown>, names:Set<string>, seen:WeakSet<object>=new WeakSet(),
-):boolean {
-  const visit=(value:unknown):boolean=>{
-    if(Array.isArray(value)) return value.some((item)=>visit(item));
-    if(!value||typeof value!=="object") return false;
-    if(seen.has(value as object)) return false;
+  spec: Record<string, unknown>,
+  names: Set<string>,
+  seen: WeakSet<object> = new WeakSet(),
+): boolean {
+  const visit = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some((item) => visit(item));
+    if (!value || typeof value !== "object") return false;
+    if (seen.has(value as object)) return false;
     seen.add(value as object);
-    return Object.entries(value as Record<string,unknown>).some(([key,child])=>{
-      if(key==="agent"&&typeof child==="string"&&names.has(child)) return true;
+    return Object.entries(value as Record<string, unknown>).some(([key, child]) => {
+      if (key === "agent" && typeof child === "string" && names.has(child)) return true;
       return visit(child);
     });
   };
   return visit(spec);
 }
 
-function statusColor(status:string):string{
-  if(status==="succeeded") return "success";
-  if(status==="failed") return "error";
-  if(status==="waiting_approval"||status==="waiting_form"||status==="waiting_delay"||status==="waiting_subflow") return "warning";
-  if(status==="running") return "processing";
+function statusColor(status: string): string {
+  if (status === "succeeded") return "success";
+  if (status === "failed") return "error";
+  if (
+    status === "waiting_approval" ||
+    status === "waiting_form" ||
+    status === "waiting_delay" ||
+    status === "waiting_subflow"
+  )
+    return "warning";
+  if (status === "running") return "processing";
   return "default";
 }
 
-export function WorkflowsPanel({agents,onError,agentFilter=null,embedded=false}:{
-  agents:Agent[]; onError:(err:unknown)=>void;
+export function WorkflowsPanel({
+  agents,
+  onError,
+  agentFilter = null,
+  embedded = false,
+}: {
+  agents: Agent[];
+  onError: (err: unknown) => void;
   /** 嵌入 Agent Studio 时只显示引用了这个 Agent 的定义，并用它预填新工作流。 */
-  agentFilter?:Agent|null;
+  agentFilter?: Agent | null;
   /** 去掉页面级内边距，交给宿主容器控制高度。 */
-  embedded?:boolean;
+  embedded?: boolean;
 }) {
-  const {t,language}=usePreferences();
-  const [definitions,setDefinitions]=useState<WorkflowDefinition[]>([]);
-  const [selected,setSelected]=useState<string>("");
-  const [activeTab,setActiveTab]=useState("definitions");
+  const {t, language} = usePreferences();
+  const [definitions, setDefinitions] = useState<WorkflowDefinition[]>([]);
+  const [selected, setSelected] = useState<string>("");
+  const [activeTab, setActiveTab] = useState("definitions");
   // 画布第一次打开时才挂载（隐藏容器里测不到尺寸，fitView 会把节点叠到 0,0）；
   // 之后保持挂载，切页签不丢未保存的拖动。
-  const [canvasOpened,setCanvasOpened]=useState(false);
-  const [executions,setExecutions]=useState<WorkflowExecutionDetail[]>([]);
-  const [detail,setDetail]=useState<WorkflowExecutionDetail|null>(null);
-  const [formValues,setFormValues]=useState<Record<string,unknown>>({});
-  const [mermaid,setMermaid]=useState("");
-  const [runInput,setRunInput]=useState("{}");
-  const [notice,setNotice]=useState("");
-  const [busy,setBusy]=useState(false);
-  const [loading,setLoading]=useState(true);
+  const [canvasOpened, setCanvasOpened] = useState(false);
+  const [executions, setExecutions] = useState<WorkflowExecutionDetail[]>([]);
+  const [detail, setDetail] = useState<WorkflowExecutionDetail | null>(null);
+  const [formValues, setFormValues] = useState<Record<string, unknown>>({});
+  const [mermaid, setMermaid] = useState("");
+  const [runInput, setRunInput] = useState("{}");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const [name,setName]=useState(t("审批后发布"));
+  const [name, setName] = useState(t("审批后发布"));
   // JSON 编辑器与画布共用同一份初始定义：切页签时两边看到的是同一件事。
-  const [initialSpecText]=useState(()=>sampleSpec(
-    agentFilter?.name ?? agents[0]?.name ?? "writer"));
-  const [specText,setSpecText]=useState(initialSpecText);
-  const [canvasSpec,setCanvasSpec]=useState<Record<string,unknown>>(
-    ()=>JSON.parse(initialSpecText) as Record<string,unknown>);
-  const [canvasName,setCanvasName]=useState(t("审批后发布"));
+  const [initialSpecText] = useState(() => sampleSpec(agentFilter?.name ?? agents[0]?.name ?? "writer"));
+  const [specText, setSpecText] = useState(initialSpecText);
+  const [canvasSpec, setCanvasSpec] = useState<Record<string, unknown>>(
+    () => JSON.parse(initialSpecText) as Record<string, unknown>,
+  );
+  const [canvasName, setCanvasName] = useState(t("审批后发布"));
 
-  const current=useMemo(
-    ()=>definitions.find((item)=>item.id===selected) ?? null,
-    [definitions,selected],
+  const current = useMemo(
+    () => definitions.find((item) => item.id === selected) ?? null,
+    [definitions, selected],
   );
 
-  const reload=useCallback(async()=>{
-    try{
-      const page=await api.workflowDefinitions();
-      const names=agentFilter
-        ? new Set([agentFilter.id,agentFilter.name])
-        : null;
-      const items=names
-        ? page.items.filter((item)=>workflowMentionsAgent(item.spec,names))
-        : page.items;
+  const reload = useCallback(async () => {
+    try {
+      const page = await api.workflowDefinitions();
+      const names = agentFilter ? new Set([agentFilter.id, agentFilter.name]) : null;
+      const items = names ? page.items.filter((item) => workflowMentionsAgent(item.spec, names)) : page.items;
       setDefinitions(items);
-      setSelected((prev)=>prev||items[0]?.id||"");
-    }catch(err){onError(err);}
-    finally{setLoading(false);}
-  // 只用 id/name 做依赖：Agent 对象每次刷新会是新引用，不该因此重查。
-  },[onError,agentFilter?.id,agentFilter?.name]);
+      setSelected((prev) => prev || items[0]?.id || "");
+    } catch (err) {
+      onError(err);
+    } finally {
+      setLoading(false);
+    }
+    // 只用 id/name 做依赖：Agent 对象每次刷新会是新引用，不该因此重查。
+  }, [onError, agentFilter?.id, agentFilter?.name]);
 
-  useEffect(()=>{void reload();},[reload]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
 
-  useEffect(()=>{
-    if(!detail?.form) return;
-    const initial:Record<string,unknown>={};
-    for(const field of detail.form.fields){
-      if(field.type==="boolean") initial[field.name]=false;
+  useEffect(() => {
+    if (!detail?.form) return;
+    const initial: Record<string, unknown> = {};
+    for (const field of detail.form.fields) {
+      if (field.type === "boolean") initial[field.name] = false;
     }
     setFormValues(initial);
-  },[detail?.id,detail?.form?.node_id]);
+  }, [detail?.id, detail?.form?.node_id]);
 
-  useEffect(()=>{
-    if(!current) { setMermaid(""); setExecutions([]); return; }
-    let stale=false;
-    api.workflowDiagram(current.id)
-      .then((body)=>{ if(!stale) setMermaid(body.mermaid); })
-      .catch((err)=>{ if(!stale) onError(err); });
-    api.workflowExecutions(current.id)
-      .then((page)=>{ if(!stale) setExecutions(page.items); })
-      .catch((err)=>{ if(!stale) onError(err); });
-    return ()=>{ stale=true; };
-  },[current,onError]);
+  useEffect(() => {
+    if (!current) {
+      setMermaid("");
+      setExecutions([]);
+      return;
+    }
+    let stale = false;
+    api
+      .workflowDiagram(current.id)
+      .then((body) => {
+        if (!stale) setMermaid(body.mermaid);
+      })
+      .catch((err) => {
+        if (!stale) onError(err);
+      });
+    api
+      .workflowExecutions(current.id)
+      .then((page) => {
+        if (!stale) setExecutions(page.items);
+      })
+      .catch((err) => {
+        if (!stale) onError(err);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [current, onError]);
 
-  async function validate(){
+  async function validate() {
     setNotice("");
-    try{
-      const result=await api.validateWorkflowSpec(JSON.parse(specText) as Record<string,unknown>);
-      setNotice(t("校验通过：{0} 个节点、{1} 条边",result.node_count,result.edge_count));
-    }catch(err){onError(err);}
+    try {
+      const result = await api.validateWorkflowSpec(JSON.parse(specText) as Record<string, unknown>);
+      setNotice(t("校验通过：{0} 个节点、{1} 条边", result.node_count, result.edge_count));
+    } catch (err) {
+      onError(err);
+    }
   }
 
   /** 校验画布里的定义。走的是同一个后端校验接口，规则完全一致。 */
-  async function validateCanvas(spec:Record<string,unknown>){
+  async function validateCanvas(spec: Record<string, unknown>) {
     setNotice("");
-    try{
-      const result=await api.validateWorkflowSpec(spec);
-      setNotice(t("校验通过：{0} 个节点、{1} 条边",result.node_count,result.edge_count));
-    }catch(err){onError(err);}
+    try {
+      const result = await api.validateWorkflowSpec(spec);
+      setNotice(t("校验通过：{0} 个节点、{1} 条边", result.node_count, result.edge_count));
+    } catch (err) {
+      onError(err);
+    }
   }
 
   /** 保存画布里的定义：已存在就改，新建就建。 */
-  async function saveCanvas(spec:Record<string,unknown>){
+  async function saveCanvas(spec: Record<string, unknown>) {
     setBusy(true);
     setNotice("");
-    try{
-      if(current){
-        await api.updateWorkflowDefinition(current.id,{name:canvasName.trim()||current.name,spec});
-        setNotice(t("已保存定义，版本 {0}",(current.version??1)+1));
-      }else{
-        const created=await api.createWorkflowDefinition({name:canvasName.trim()||"workflow",spec});
-        setNotice(t("已保存定义，版本 {0}",created.version));
+    try {
+      if (current) {
+        await api.updateWorkflowDefinition(current.id, {name: canvasName.trim() || current.name, spec});
+        setNotice(t("已保存定义，版本 {0}", (current.version ?? 1) + 1));
+      } else {
+        const created = await api.createWorkflowDefinition({name: canvasName.trim() || "workflow", spec});
+        setNotice(t("已保存定义，版本 {0}", created.version));
         await reload();
         setSelected(created.id);
       }
       // 画布保存后把 JSON 编辑器也同步成同一份——两条路径看到的是同一件事。
-      setSpecText(JSON.stringify(spec,null,2));
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+      setSpecText(JSON.stringify(spec, null, 2));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
   /** 从 JSON 编辑器切到画布：把当前 JSON 解析成画布能吃的 spec。 */
-  function openCanvasFromJson(){
-    try{
-      const parsed=JSON.parse(specText) as Record<string,unknown>;
+  function openCanvasFromJson() {
+    try {
+      const parsed = JSON.parse(specText) as Record<string, unknown>;
       setCanvasSpec(parsed);
-      setCanvasName(String(parsed.name??name));
+      setCanvasName(String(parsed.name ?? name));
       setActiveTab("canvas");
       setCanvasOpened(true);
-    }catch(err){onError(err);}
+    } catch (err) {
+      onError(err);
+    }
   }
 
   /** 从画布切回 JSON：把画布的 spec 序列化回文本。 */
-  function openJsonFromCanvas(){
-    setSpecText(JSON.stringify(canvasSpec,null,2));
+  function openJsonFromCanvas() {
+    setSpecText(JSON.stringify(canvasSpec, null, 2));
     setActiveTab("create");
   }
 
-  async function create(){
+  async function create() {
     setBusy(true);
     setNotice("");
-    try{
-      const spec=JSON.parse(specText) as Record<string,unknown>;
-      const created=await api.createWorkflowDefinition({name:name.trim()||"workflow",spec});
+    try {
+      const spec = JSON.parse(specText) as Record<string, unknown>;
+      const created = await api.createWorkflowDefinition({name: name.trim() || "workflow", spec});
       setName(t("审批后发布"));
       await reload();
       setSelected(created.id);
-      setNotice(t("已保存定义，版本 {0}",created.version));
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+      setNotice(t("已保存定义，版本 {0}", created.version));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function remove(item:WorkflowDefinition){
+  async function remove(item: WorkflowDefinition) {
     setBusy(true);
-    try{
+    try {
       await api.deleteWorkflowDefinition(item.id);
-      if(selected===item.id) setSelected("");
+      if (selected === item.id) setSelected("");
       await reload();
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function run(item:WorkflowDefinition){
+  async function run(item: WorkflowDefinition) {
     setBusy(true);
-    try{
-      const parsed=JSON.parse(runInput||"{}") as Record<string,unknown>;
-      const started=await api.runWorkflow(item.id,parsed);
+    try {
+      const parsed = JSON.parse(runInput || "{}") as Record<string, unknown>;
+      const started = await api.runWorkflow(item.id, parsed);
       setDetail(await api.workflowExecution(started.id));
       setExecutions((await api.workflowExecutions(item.id)).items);
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function refreshDetail(id:string){
-    try{ setDetail(await api.workflowExecution(id)); }
-    catch(err){onError(err);}
+  async function refreshDetail(id: string) {
+    try {
+      setDetail(await api.workflowExecution(id));
+    } catch (err) {
+      onError(err);
+    }
   }
 
-  async function decide(approved:boolean){
-    if(!detail) return;
+  async function decide(approved: boolean) {
+    if (!detail) return;
     setBusy(true);
-    try{
-      setDetail(await api.approveWorkflowExecution(detail.id,{approved,reason:t("界面审批")}));
-      if(current) setExecutions((await api.workflowExecutions(current.id)).items);
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+    try {
+      setDetail(await api.approveWorkflowExecution(detail.id, {approved, reason: t("界面审批")}));
+      if (current) setExecutions((await api.workflowExecutions(current.id)).items);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function resume(id:string){
+  async function resume(id: string) {
     setBusy(true);
-    try{
+    try {
       setDetail(await api.resumeWorkflowExecution(id));
-      if(current) setExecutions((await api.workflowExecutions(current.id)).items);
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+      if (current) setExecutions((await api.workflowExecutions(current.id)).items);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function submitForm(){
-    if(!detail?.form) return;
+  async function submitForm() {
+    if (!detail?.form) return;
     setBusy(true);
-    try{
-      setDetail(await api.submitWorkflowForm(detail.id,{
-        values:formValues, token:detail.form.token,
-      }));
+    try {
+      setDetail(
+        await api.submitWorkflowForm(detail.id, {
+          values: formValues,
+          token: detail.form.token,
+        }),
+      );
       setFormValues({});
-      if(current) setExecutions((await api.workflowExecutions(current.id)).items);
-    }catch(err){onError(err);}
-    finally{setBusy(false);}
+      if (current) setExecutions((await api.workflowExecutions(current.id)).items);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const definitionColumns:TableColumnsType<WorkflowDefinition>=[
-    {title:t("名称"),dataIndex:"name",key:"name",ellipsis:true},
-    {title:"v",dataIndex:"version",key:"version",width:52},
-    {title:t("更新时间"),dataIndex:"updated_at",key:"updated_at",width:150,
-      render:(value:string)=><span className="muted small">{time(value,language)}</span>},
-    {title:"",key:"actions",width:96,align:"right",
-      render:(_,item)=><Space size={0}>
-        <Tooltip title={t("运行")}>
-          <Button size="small" type="text" icon={<PlayCircleOutlined/>} aria-label={t("运行")}
-            disabled={busy||!item.enabled} onClick={()=>{
-              setSelected(item.id);
-              setActiveTab("execution");
-            }}/>
-        </Tooltip>
-        <Popconfirm title={t("删除这个定义？")} onConfirm={()=>void remove(item)}>
-          <Button size="small" type="text" danger icon={<DeleteOutlined/>} aria-label={t("删除")} disabled={busy}/>
-        </Popconfirm>
-      </Space>},
+  const definitionColumns: TableColumnsType<WorkflowDefinition> = [
+    {title: t("名称"), dataIndex: "name", key: "name", ellipsis: true},
+    {title: "v", dataIndex: "version", key: "version", width: 52},
+    {
+      title: t("更新时间"),
+      dataIndex: "updated_at",
+      key: "updated_at",
+      width: 150,
+      render: (value: string) => <span className="muted small">{time(value, language)}</span>,
+    },
+    {
+      title: "",
+      key: "actions",
+      width: 96,
+      align: "right",
+      render: (_, item) => (
+        <Space size={0}>
+          <Tooltip title={t("运行")}>
+            <Button
+              size="small"
+              type="text"
+              icon={<PlayCircleOutlined />}
+              aria-label={t("运行")}
+              disabled={busy || !item.enabled}
+              onClick={() => {
+                setSelected(item.id);
+                setActiveTab("execution");
+              }}
+            />
+          </Tooltip>
+          <Popconfirm title={t("删除这个定义？")} onConfirm={() => void remove(item)}>
+            <Button
+              size="small"
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              aria-label={t("删除")}
+              disabled={busy}
+            />
+          </Popconfirm>
+        </Space>
+      ),
+    },
   ];
 
-  const executionColumns:TableColumnsType<WorkflowExecutionDetail>=[
-    {title:t("状态"),dataIndex:"status",key:"status",width:140,
-      render:(value:string)=><Tag color={statusColor(value)}>{value}</Tag>},
-    {title:t("进度"),dataIndex:"step",key:"step",width:80,
-      render:(value:number,item)=><span>{value} {t("步")}{item.current_node?` · ${item.current_node}`:""}</span>},
-    {title:t("开始"),dataIndex:"created_at",key:"created_at",width:150,
-      render:(value:string)=><span className="muted small">{time(value,language)}</span>},
-    {title:"",key:"actions",width:72,align:"right",
-      render:(_,item)=><Button size="small" type="text" onClick={()=>void refreshDetail(item.id)}>{t("详情")}</Button>},
+  const executionColumns: TableColumnsType<WorkflowExecutionDetail> = [
+    {
+      title: t("状态"),
+      dataIndex: "status",
+      key: "status",
+      width: 140,
+      render: (value: string) => <Tag color={statusColor(value)}>{value}</Tag>,
+    },
+    {
+      title: t("进度"),
+      dataIndex: "step",
+      key: "step",
+      width: 80,
+      render: (value: number, item) => (
+        <span>
+          {value} {t("步")}
+          {item.current_node ? ` · ${item.current_node}` : ""}
+        </span>
+      ),
+    },
+    {
+      title: t("开始"),
+      dataIndex: "created_at",
+      key: "created_at",
+      width: 150,
+      render: (value: string) => <span className="muted small">{time(value, language)}</span>,
+    },
+    {
+      title: "",
+      key: "actions",
+      width: 72,
+      align: "right",
+      render: (_, item) => (
+        <Button size="small" type="text" onClick={() => void refreshDetail(item.id)}>
+          {t("详情")}
+        </Button>
+      ),
+    },
   ];
 
-  return <div className={embedded ? "workflow-embedded" : "workspace-page"}>
-    {embedded&&<div className="workflow-embedded-note" role="status">
-      <Workflow size={14} aria-hidden="true"/>
-      {t("只显示引用了 {0} 的工作流；新建时也会用这个 Agent 预填。",agentFilter?.name ?? t("当前 Agent"))}
-    </div>}
-    <Tabs className="workspace-tabs" activeKey={activeTab}
-      onChange={(key)=>{setActiveTab(key); if(key==="canvas") setCanvasOpened(true);}}
-      tabBarExtraContent={activeTab==="definitions"
-        ? <Button size="small" type="text" icon={<ReloadOutlined/>} aria-label={t("刷新")}
-          onClick={()=>void reload()}/>
-        : undefined}
-      items={[
-      {key:"definitions",icon:<Workflow className="workspace-tab-icon" aria-hidden="true"/>,label:t("工作流定义"),
-        children:<div className="workspace-tabs-pane">
-        <Table<WorkflowDefinition> rowKey="id" size="small" columns={definitionColumns}
-          dataSource={definitions} loading={loading} pagination={false} scroll={{x:480}}
-          rowClassName={(item)=>item.id===selected?"row-selected":""}
-          onRow={(item)=>({onClick:()=>setSelected(item.id)})}
-          locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={agentFilter
-              ? t("这个 Agent 还没有参与任何工作流。切到「新建工作流」创建一条。")
-              : t("还没有工作流定义。")}/>}}/>
-      </div>},
-      {key:"canvas",icon:<WorkflowIcon className="workspace-tab-icon" aria-hidden="true"/>,label:t("画布"),
-        children:<div className="workspace-tabs-pane workflow-canvas-pane">
-        {canvasOpened&&<Card size="small">
-          <div className="stack">
-            <Space wrap>
-              <Select aria-label={t("工作流定义")} placeholder={t("选一个已有定义来编辑")}
-                value={current?.id??""} onChange={(next)=>{
-                  setSelected(next);
-                  const picked=definitions.find((item)=>item.id===next);
-                  if(picked){
-                    setCanvasSpec(picked.spec);
-                    setCanvasName(picked.name);
-                  }
-                }}
-                options={definitions.map((item)=>({value:item.id,label:item.name}))}/>
-              <Button size="small" onClick={openCanvasFromJson}>{t("从 JSON 编辑器载入")}</Button>
-              <Button size="small" onClick={openJsonFromCanvas}>{t("导出成 JSON")}</Button>
-            </Space>
-            <Suspense fallback={<div className="muted small">{t("加载画布…")}</div>}>
-              <WorkflowCanvas spec={canvasSpec} agents={agents} busy={busy} onError={onError}
-                onSave={(spec)=>void saveCanvas(spec)}
-                onValidate={(spec)=>void validateCanvas(spec)}
-                notice={activeTab==="canvas"?notice:undefined}/>
-            </Suspense>
-          </div>
-        </Card>}
-      </div>},
-
-      {key:"create",icon:<FilePlus className="workspace-tab-icon" aria-hidden="true"/>,label:t("新建工作流"),children:<Card size="small">
-        <div className="stack">
-          <Field label={t("名称")}>
-            <Input value={name} onChange={(event)=>setName(event.target.value)} placeholder={t("例如：周报生成")}/>
-          </Field>
-          <Field label={t("定义（JSON）")} extra={t("节点：agent / tool / branch / loop / approval / noop / script（沙箱，默认需审批）。并行=一个节点出两条边，汇聚=两条边进一个节点。")}>
-            <Suspense fallback={<Input.TextArea rows={18} value={specText}
-              onChange={(event)=>setSpecText(event.target.value)} spellCheck={false} className="mono"/>}>
-              <WorkflowJsonEditor value={specText} onChange={setSpecText}/>
-            </Suspense>
-          </Field>
+  return (
+    <div className={embedded ? "workflow-embedded" : "workspace-page"}>
+      {embedded && (
+        <div className="workflow-embedded-note" role="status">
+          <Workflow size={14} aria-hidden="true" />
+          {t(
+            "只显示引用了 {0} 的工作流；新建时也会用这个 Agent 预填。",
+            agentFilter?.name ?? t("当前 Agent"),
+          )}
         </div>
-        <Space>
-          <Button icon={<Check size={18} strokeWidth={1.75}/>} onClick={()=>void validate()}>{t("只校验")}</Button>
-          <Button type="primary" icon={<Save size={18} strokeWidth={1.75}/>} loading={busy}
-            onClick={()=>void create()}>{t("保存定义")}</Button>
-          <Button icon={<WorkflowIcon size={18} strokeWidth={1.75}/>} onClick={openCanvasFromJson}>{t("在画布里编辑")}</Button>
-        </Space>
-        {notice&&<Alert style={{marginTop:12}} type="success" showIcon message={notice}/>}
-      </Card>},
+      )}
+      <Tabs
+        className="workspace-tabs"
+        activeKey={activeTab}
+        onChange={(key) => {
+          setActiveTab(key);
+          if (key === "canvas") setCanvasOpened(true);
+        }}
+        tabBarExtraContent={
+          activeTab === "definitions" ? (
+            <Button
+              size="small"
+              type="text"
+              icon={<ReloadOutlined />}
+              aria-label={t("刷新")}
+              onClick={() => void reload()}
+            />
+          ) : undefined
+        }
+        items={[
+          {
+            key: "definitions",
+            icon: <Workflow className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("工作流定义"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <Table<WorkflowDefinition>
+                  rowKey="id"
+                  size="small"
+                  columns={definitionColumns}
+                  dataSource={definitions}
+                  loading={loading}
+                  pagination={false}
+                  scroll={{x: 480}}
+                  rowClassName={(item) => (item.id === selected ? "row-selected" : "")}
+                  onRow={(item) => ({onClick: () => setSelected(item.id)})}
+                  locale={{
+                    emptyText: (
+                      <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={
+                          agentFilter
+                            ? t("这个 Agent 还没有参与任何工作流。切到「新建工作流」创建一条。")
+                            : t("还没有工作流定义。")
+                        }
+                      />
+                    ),
+                  }}
+                />
+              </div>
+            ),
+          },
+          {
+            key: "canvas",
+            icon: <WorkflowIcon className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("画布"),
+            children: (
+              <div className="workspace-tabs-pane workflow-canvas-pane">
+                {canvasOpened && (
+                  <Card size="small">
+                    <div className="stack">
+                      <Space wrap>
+                        <Select
+                          aria-label={t("工作流定义")}
+                          placeholder={t("选一个已有定义来编辑")}
+                          value={current?.id ?? ""}
+                          onChange={(next) => {
+                            setSelected(next);
+                            const picked = definitions.find((item) => item.id === next);
+                            if (picked) {
+                              setCanvasSpec(picked.spec);
+                              setCanvasName(picked.name);
+                            }
+                          }}
+                          options={definitions.map((item) => ({value: item.id, label: item.name}))}
+                        />
+                        <Button size="small" onClick={openCanvasFromJson}>
+                          {t("从 JSON 编辑器载入")}
+                        </Button>
+                        <Button size="small" onClick={openJsonFromCanvas}>
+                          {t("导出成 JSON")}
+                        </Button>
+                      </Space>
+                      <Suspense fallback={<div className="muted small">{t("加载画布…")}</div>}>
+                        <WorkflowCanvas
+                          spec={canvasSpec}
+                          agents={agents}
+                          busy={busy}
+                          onError={onError}
+                          onSave={(spec) => void saveCanvas(spec)}
+                          onValidate={(spec) => void validateCanvas(spec)}
+                          notice={activeTab === "canvas" ? notice : undefined}
+                        />
+                      </Suspense>
+                    </div>
+                  </Card>
+                )}
+              </div>
+            ),
+          },
 
-      {key:"execution",icon:<CirclePlay className="workspace-tab-icon" aria-hidden="true"/>,label:t("执行"),children:<Card size="small" title={current?t("执行「{0}」",current.name):t("执行")}>
+          {
+            key: "create",
+            icon: <FilePlus className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("新建工作流"),
+            children: (
+              <Card size="small">
+                <div className="stack">
+                  <Field label={t("名称")}>
+                    <Input
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder={t("例如：周报生成")}
+                    />
+                  </Field>
+                  <Field
+                    label={t("定义（JSON）")}
+                    extra={t(
+                      "节点：agent / tool / branch / loop / approval / noop / script（沙箱，默认需审批）。并行=一个节点出两条边，汇聚=两条边进一个节点。",
+                    )}
+                  >
+                    <Suspense
+                      fallback={
+                        <Input.TextArea
+                          rows={18}
+                          value={specText}
+                          onChange={(event) => setSpecText(event.target.value)}
+                          spellCheck={false}
+                          className="mono"
+                        />
+                      }
+                    >
+                      <WorkflowJsonEditor value={specText} onChange={setSpecText} />
+                    </Suspense>
+                  </Field>
+                </div>
+                <Space>
+                  <Button icon={<Check size={18} strokeWidth={1.75} />} onClick={() => void validate()}>
+                    {t("只校验")}
+                  </Button>
+                  <Button
+                    type="primary"
+                    icon={<Save size={18} strokeWidth={1.75} />}
+                    loading={busy}
+                    onClick={() => void create()}
+                  >
+                    {t("保存定义")}
+                  </Button>
+                  <Button icon={<WorkflowIcon size={18} strokeWidth={1.75} />} onClick={openCanvasFromJson}>
+                    {t("在画布里编辑")}
+                  </Button>
+                </Space>
+                {notice && <Alert style={{marginTop: 12}} type="success" showIcon message={notice} />}
+              </Card>
+            ),
+          },
+
+          {
+            key: "execution",
+            icon: <CirclePlay className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("执行"),
+            children: (
+              <Card size="small" title={current ? t("执行「{0}」", current.name) : t("执行")}>
+                <div className="stack">
+                  <Select
+                    aria-label={t("工作流定义")}
+                    placeholder={t("工作流定义")}
+                    value={current?.id}
+                    onChange={setSelected}
+                    options={definitions.map((item) => ({value: item.id, label: item.name}))}
+                  />
+                  <Input.TextArea
+                    rows={2}
+                    value={runInput}
+                    onChange={(event) => setRunInput(event.target.value)}
+                    placeholder='{"topic": "本周进展"}'
+                    style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
+                  />
+                  <Space wrap>
+                    <Button
+                      type="primary"
+                      icon={<PlayCircleOutlined />}
+                      disabled={!current?.enabled || busy}
+                      onClick={() => current && void run(current)}
+                    >
+                      {t("运行一次")}
+                    </Button>
+                    <span className="muted small">{t("输入就是 DSL 里的 {{input.*}}")}</span>
+                  </Space>
+                  {mermaid ? <pre className="workflow-diagram">{mermaid}</pre> : null}
+                  <Table<WorkflowExecutionDetail>
+                    rowKey="id"
+                    size="small"
+                    columns={executionColumns}
+                    dataSource={executions}
+                    pagination={false}
+                    scroll={{x: 520}}
+                    onRow={(item) => ({
+                      onClick: () => void refreshDetail(item.id),
+                      style: {cursor: "pointer"},
+                    })}
+                    locale={{
+                      emptyText: (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有执行记录。")} />
+                      ),
+                    }}
+                  />
+                </div>
+              </Card>
+            ),
+          },
+        ]}
+      />
+
+      <Modal
+        open={Boolean(detail)}
+        width={760}
+        footer={null}
+        title={t("执行详情")}
+        onCancel={() => setDetail(null)}
+      >
+        {detail && (
           <div className="stack">
-            <Select aria-label={t("工作流定义")} placeholder={t("工作流定义")}
-              value={current?.id} onChange={setSelected}
-              options={definitions.map((item)=>({value:item.id,label:item.name}))}/>
-            <Input.TextArea rows={2} value={runInput} onChange={(event)=>setRunInput(event.target.value)}
-              placeholder='{"topic": "本周进展"}' style={{fontFamily:"ui-monospace, monospace",fontSize:12}}/>
-            <Space wrap>
-              <Button type="primary" icon={<PlayCircleOutlined/>} disabled={!current?.enabled||busy}
-                onClick={()=>current&&void run(current)}>{t("运行一次")}</Button>
-              <span className="muted small">{t("输入就是 DSL 里的 {{input.*}}")}</span>
+            <Descriptions
+              size="small"
+              column={3}
+              items={[
+                {
+                  key: "status",
+                  label: t("状态"),
+                  children: <Tag color={statusColor(detail.status)}>{detail.status}</Tag>,
+                },
+                {key: "step", label: t("已完成步数"), children: detail.step},
+                {key: "node", label: t("当前节点"), children: detail.current_node ?? "—"},
+              ]}
+            />
+            {detail.error_code && (
+              <Alert type="error" showIcon message={detail.error_code} description={detail.error_message} />
+            )}
+            {detail.approval && (
+              <Alert
+                type="warning"
+                showIcon
+                message={t("等待人工审批")}
+                description={detail.approval.ask}
+                action={
+                  <Space>
+                    <Button size="small" type="primary" disabled={busy} onClick={() => void decide(true)}>
+                      {t("批准")}
+                    </Button>
+                    <Button size="small" danger disabled={busy} onClick={() => void decide(false)}>
+                      {t("拒绝")}
+                    </Button>
+                  </Space>
+                }
+              />
+            )}
+            {detail.form && (
+              <Card size="small" title={t("等待填写表单")}>
+                <div className="ui-dialog-form">
+                  <Typography.Paragraph>{detail.form.ask}</Typography.Paragraph>
+                  {detail.form.fields.map((field) => (
+                    <Field
+                      key={field.name}
+                      label={
+                        <>
+                          {field.label || field.name}
+                          {field.required ? " *" : ""}
+                        </>
+                      }
+                    >
+                      {field.type === "boolean" ? (
+                        <Switch
+                          checked={Boolean(formValues[field.name])}
+                          onChange={(checked) =>
+                            setFormValues((current) => ({...current, [field.name]: checked}))
+                          }
+                        />
+                      ) : field.type === "textarea" ? (
+                        <Input.TextArea
+                          rows={3}
+                          value={String(formValues[field.name] ?? "")}
+                          onChange={(event) =>
+                            setFormValues((current) => ({...current, [field.name]: event.target.value}))
+                          }
+                        />
+                      ) : field.type === "select" ? (
+                        <Select
+                          value={String(formValues[field.name] ?? "")}
+                          onChange={(value) =>
+                            setFormValues((current) => ({...current, [field.name]: value}))
+                          }
+                          options={(field.options ?? []).map((option) => ({value: option, label: option}))}
+                        />
+                      ) : (
+                        <Input
+                          type={field.type === "number" ? "number" : "text"}
+                          value={String(formValues[field.name] ?? "")}
+                          onChange={(event) =>
+                            setFormValues((current) => ({...current, [field.name]: event.target.value}))
+                          }
+                        />
+                      )}
+                    </Field>
+                  ))}
+                  <Button type="primary" loading={busy} onClick={() => void submitForm()}>
+                    {t("提交并继续")}
+                  </Button>
+                </div>
+              </Card>
+            )}
+            {detail.delay && (
+              <Alert
+                type="warning"
+                showIcon
+                message={t("等待延时结束")}
+                description={t("将在 {0} 之后自动续跑。", new Date(detail.delay.resume_at).toLocaleString())}
+              />
+            )}
+            {detail.subflow && (
+              <Alert
+                type="warning"
+                showIcon
+                message={t("等待子流程完成")}
+                description={t(
+                  "子流程：{0} · 执行 {1}",
+                  detail.subflow.workflow,
+                  detail.subflow.child_execution_id ?? "—",
+                )}
+              />
+            )}
+            <Space>
+              <Button
+                size="small"
+                disabled={busy || detail.status !== "running"}
+                onClick={() => void resume(detail.id)}
+              >
+                {t("续跑")}
+              </Button>
+              <Button size="small" onClick={() => void refreshDetail(detail.id)}>
+                {t("刷新")}
+              </Button>
             </Space>
-            {mermaid?<pre className="workflow-diagram">{mermaid}</pre>:null}
-            <Table<WorkflowExecutionDetail> rowKey="id" size="small" columns={executionColumns}
-              dataSource={executions} pagination={false} scroll={{x:520}}
-              onRow={(item)=>({onClick:()=>void refreshDetail(item.id), style:{cursor:"pointer"}})}
-              locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有执行记录。")}/>}}/>
+            <pre className="workflow-diagram">
+              {JSON.stringify({nodes: detail.node_outputs, output: detail.output}, null, 2)}
+            </pre>
           </div>
-        </Card>},
-    ]}/>
-
-    <Modal open={Boolean(detail)} width={760} footer={null} title={t("执行详情")}
-      onCancel={()=>setDetail(null)}>
-      {detail&&<div className="stack">
-        <Descriptions size="small" column={3} items={[
-          {key:"status",label:t("状态"),children:<Tag color={statusColor(detail.status)}>{detail.status}</Tag>},
-          {key:"step",label:t("已完成步数"),children:detail.step},
-          {key:"node",label:t("当前节点"),children:detail.current_node ?? "—"},
-        ]}/>
-        {detail.error_code&&<Alert type="error" showIcon message={detail.error_code} description={detail.error_message}/>}
-        {detail.approval&&<Alert type="warning" showIcon message={t("等待人工审批")}
-          description={detail.approval.ask}
-          action={<Space>
-            <Button size="small" type="primary" disabled={busy} onClick={()=>void decide(true)}>{t("批准")}</Button>
-            <Button size="small" danger disabled={busy} onClick={()=>void decide(false)}>{t("拒绝")}</Button>
-          </Space>}/>}
-        {detail.form&&<Card size="small" title={t("等待填写表单")}>
-          <div className="ui-dialog-form">
-            <Typography.Paragraph>{detail.form.ask}</Typography.Paragraph>
-            {detail.form.fields.map((field)=><Field key={field.name}
-              label={<>{field.label||field.name}{field.required?" *":""}</>}>
-              {field.type==="boolean"
-                ? <Switch checked={Boolean(formValues[field.name])}
-                  onChange={(checked)=>setFormValues((current)=>({...current,[field.name]:checked}))}/>
-                : field.type==="textarea"
-                  ? <Input.TextArea rows={3} value={String(formValues[field.name] ?? "")}
-                    onChange={(event)=>setFormValues((current)=>({...current,[field.name]:event.target.value}))}/>
-                  : field.type==="select"
-                    ? <Select value={String(formValues[field.name] ?? "")}
-                      onChange={(value)=>setFormValues((current)=>({...current,[field.name]:value}))}
-                      options={(field.options??[]).map((option)=>({value:option,label:option}))}/>
-                    : <Input type={field.type==="number"?"number":"text"}
-                      value={String(formValues[field.name] ?? "")}
-                      onChange={(event)=>setFormValues((current)=>({...current,[field.name]:event.target.value}))}/>}
-            </Field>)}
-            <Button type="primary" loading={busy} onClick={()=>void submitForm()}>
-              {t("提交并继续")}
-            </Button>
-          </div>
-        </Card>}
-        {detail.delay&&<Alert type="warning" showIcon message={t("等待延时结束")}
-          description={t("将在 {0} 之后自动续跑。",new Date(detail.delay.resume_at).toLocaleString())}/>}
-        {detail.subflow&&<Alert type="warning" showIcon message={t("等待子流程完成")}
-          description={t("子流程：{0} · 执行 {1}",detail.subflow.workflow,
-            detail.subflow.child_execution_id ?? "—")}/>}
-        <Space>
-          <Button size="small" disabled={busy||detail.status!=="running"} onClick={()=>void resume(detail.id)}>
-            {t("续跑")}
-          </Button>
-          <Button size="small" onClick={()=>void refreshDetail(detail.id)}>{t("刷新")}</Button>
-        </Space>
-        <pre className="workflow-diagram">{JSON.stringify({nodes:detail.node_outputs,output:detail.output},null,2)}</pre>
-      </div>}
-    </Modal>
-  </div>;
+        )}
+      </Modal>
+    </div>
+  );
 }

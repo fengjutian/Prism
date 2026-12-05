@@ -242,7 +242,9 @@
   cursor: pointer;
 }
 
-.appearance-option:hover { background: var(--subtle); }
+.appearance-option:hover {
+  background: var(--subtle);
+}
 .appearance-option:has(input:checked) {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -303,11 +305,30 @@
   border-bottom: 1px solid var(--line);
 }
 
-.settings-navigation-item:last-child { border-bottom: 0; }
-.settings-navigation-item:hover { background: var(--subtle); }
-.settings-navigation-label { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 12px; }
-.settings-navigation-label i { display: grid; place-items: center; color: var(--muted); font-style: normal; }
-.settings-navigation-label svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.settings-navigation-item:last-child {
+  border-bottom: 0;
+}
+.settings-navigation-item:hover {
+  background: var(--subtle);
+}
+.settings-navigation-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 12px;
+}
+.settings-navigation-label i {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-style: normal;
+}
+.settings-navigation-label svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
 
 .settings-shortcuts {
   display: grid;
@@ -459,5 +480,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings-navigation-groups { grid-template-columns: minmax(0, 1fr); }
+  .settings-navigation-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

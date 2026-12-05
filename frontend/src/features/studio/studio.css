@@ -58,8 +58,14 @@
   cursor: pointer;
 }
 
-.studio-agent-next:hover:not(:disabled) { background: var(--accent-soft); }
-.studio-agent-next:disabled { color: var(--muted); opacity: .45; cursor: default; }
+.studio-agent-next:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.studio-agent-next:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
+}
 
 .studio-agent-list::-webkit-scrollbar {
   height: 6px;
@@ -249,14 +255,23 @@
 }
 
 @supports not (scrollbar-width: thin) {
-  .studio-form::-webkit-scrollbar { width: 8px; height: 8px; }
-  .studio-form::-webkit-scrollbar-button { display: none; }
-  .studio-form::-webkit-scrollbar-track { background: transparent; }
+  .studio-form::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .studio-form::-webkit-scrollbar-button {
+    display: none;
+  }
+  .studio-form::-webkit-scrollbar-track {
+    background: transparent;
+  }
   .studio-form::-webkit-scrollbar-thumb {
     border-radius: 8px;
     background: color-mix(in srgb, var(--muted) 45%, transparent);
   }
-  .studio-form::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  .studio-form::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+  }
 }
 
 .studio-meta-grid {

@@ -4,15 +4,18 @@ import {finishOidcLogin} from "./oidc";
 const PENDING_KEY = "agent_platform.oidc.pending";
 
 function seed(overrides: Record<string, unknown> = {}) {
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({
-    state: "state-1",
-    verifier: "verifier-1",
-    redirectUri: "http://localhost:5173/auth/callback",
-    tokenEndpoint: "https://idp.example.com/token",
-    returnTo: "/org",
-    createdAt: Date.now(),
-    ...overrides,
-  }));
+  sessionStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({
+      state: "state-1",
+      verifier: "verifier-1",
+      redirectUri: "http://localhost:5173/auth/callback",
+      tokenEndpoint: "https://idp.example.com/token",
+      returnTo: "/org",
+      createdAt: Date.now(),
+      ...overrides,
+    }),
+  );
 }
 
 describe("OIDC 回调", () => {
@@ -42,18 +45,24 @@ describe("OIDC 回调", () => {
 
   it("state 不匹配时拒绝", async () => {
     seed();
-    await expect(finishOidcLogin(new URLSearchParams({code: "c", state: "other"})))
-      .rejects.toThrow("state");
+    await expect(finishOidcLogin(new URLSearchParams({code: "c", state: "other"}))).rejects.toThrow("state");
   });
 
   it("把 IdP 的错误描述抛给页面", async () => {
-    await expect(finishOidcLogin(new URLSearchParams({
-      error: "access_denied", error_description: "用户取消授权", state: "s",
-    }))).rejects.toThrow("用户取消授权");
+    await expect(
+      finishOidcLogin(
+        new URLSearchParams({
+          error: "access_denied",
+          error_description: "用户取消授权",
+          state: "s",
+        }),
+      ),
+    ).rejects.toThrow("用户取消授权");
   });
 
   it("缺少登录会话时提示重新登录", async () => {
-    await expect(finishOidcLogin(new URLSearchParams({code: "c", state: "s"})))
-      .rejects.toThrow("登录会话已丢失");
+    await expect(finishOidcLogin(new URLSearchParams({code: "c", state: "s"}))).rejects.toThrow(
+      "登录会话已丢失",
+    );
   });
 });

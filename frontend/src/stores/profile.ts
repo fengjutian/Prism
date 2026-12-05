@@ -30,7 +30,8 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const current = get();
     if (!force && current.profile) return Promise.resolve(current.profile);
     if (!force && current.inFlight) return current.inFlight;
-    const inFlight = api.profile()
+    const inFlight = api
+      .profile()
       .then((profile) => {
         set({profile, loading: false, inFlight: null});
         return profile;

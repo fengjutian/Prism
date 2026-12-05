@@ -3,12 +3,18 @@ import {act, createElement, type ReactNode} from "react";
 import {createRoot} from "react-dom/client";
 import {PluginUiBoundary} from "./PluginUiBoundary";
 import {
-  __resetPluginUiCatalog, __setPluginUiLoader, getPluginRenderer, loadPluginUi,
-  registerPluginRenderer, subscribePluginUi,
+  __resetPluginUiCatalog,
+  __setPluginUiLoader,
+  getPluginRenderer,
+  loadPluginUi,
+  registerPluginRenderer,
+  subscribePluginUi,
 } from "./pluginUi";
 
 describe("渲染器注册表", () => {
-  afterEach(() => { __setPluginUiLoader({}); });
+  afterEach(() => {
+    __setPluginUiLoader({});
+  });
 
   it("按插件命名空间隔离", () => {
     const a = () => null;
@@ -57,9 +63,7 @@ describe("loadPluginUi", () => {
 
     await loadPluginUi("weather", "ui/dist/index.js", "1.2.0");
     expect(fetchSource).toHaveBeenCalledTimes(1);
-    expect(fetchSource.mock.calls[0][0]).toContain(
-      "/tools/plugins/weather/ui/ui/dist/index.js",
-    );
+    expect(fetchSource.mock.calls[0][0]).toContain("/tools/plugins/weather/ui/ui/dist/index.js");
     expect(getPluginRenderer("weather", "weather")).toBeTypeOf("function");
   });
 
@@ -114,7 +118,9 @@ describe("PluginUiBoundary", () => {
 
   afterEach(async () => {
     for (const root of roots.splice(0)) {
-      await act(async () => { root.unmount(); });
+      await act(async () => {
+        root.unmount();
+      });
     }
     document.body.innerHTML = "";
   });
@@ -124,7 +130,9 @@ describe("PluginUiBoundary", () => {
     document.body.appendChild(container);
     const root = createRoot(container);
     roots.push(root);
-    await act(async () => { root.render(node); });
+    await act(async () => {
+      root.render(node);
+    });
     return container;
   }
 
@@ -132,7 +140,9 @@ describe("PluginUiBoundary", () => {
     (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const Boom = () => { throw new Error("插件炸了"); };
+    const Boom = () => {
+      throw new Error("插件炸了");
+    };
 
     const container = await render(
       createElement(PluginUiBoundary, {

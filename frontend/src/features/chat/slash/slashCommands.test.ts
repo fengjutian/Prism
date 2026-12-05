@@ -1,17 +1,31 @@
 import {afterEach, describe, expect, it} from "vitest";
-import {
-  matchSlashCommand, setSlashCatalog, slashCommandArgs, suggestSlashCommands,
-} from "./slashCommands";
+import {matchSlashCommand, setSlashCatalog, slashCommandArgs, suggestSlashCommands} from "./slashCommands";
 import type {SlashCommandSpec} from "../../../types";
 
-const FALLBACK:SlashCommandSpec[]=[
-  {name:"help",command:"/help",aliases:[],usage:"/help",description:"查看可用命令",
-    category:"core",action:"client",handler:"help"},
-  {name:"new",command:"/new",aliases:[],usage:"/new",description:"为当前 Agent 新建会话",
-    category:"core",action:"client",handler:"new_chat"},
+const FALLBACK: SlashCommandSpec[] = [
+  {
+    name: "help",
+    command: "/help",
+    aliases: [],
+    usage: "/help",
+    description: "查看可用命令",
+    category: "core",
+    action: "client",
+    handler: "help",
+  },
+  {
+    name: "new",
+    command: "/new",
+    aliases: [],
+    usage: "/new",
+    description: "为当前 Agent 新建会话",
+    category: "core",
+    action: "client",
+    handler: "new_chat",
+  },
 ];
 
-afterEach(()=>setSlashCatalog(FALLBACK));
+afterEach(() => setSlashCatalog(FALLBACK));
 
 describe("slash commands", () => {
   it("matches an exact command, case-insensitively", () => {
@@ -45,10 +59,26 @@ describe("slash commands", () => {
   it("uses the server catalog when it is available, including aliases", () => {
     setSlashCatalog([
       ...FALLBACK,
-      {name:"compact",command:"/compact",aliases:[],usage:"/compact",
-        description:"立即压缩当前会话历史",category:"system",action:"server",handler:"compact"},
-      {name:"mode",command:"/mode",aliases:["ask","plan","craft"],usage:"/mode <ask|plan|craft>",
-        description:"切换模式",category:"core",action:"client",handler:"switch_mode"},
+      {
+        name: "compact",
+        command: "/compact",
+        aliases: [],
+        usage: "/compact",
+        description: "立即压缩当前会话历史",
+        category: "system",
+        action: "server",
+        handler: "compact",
+      },
+      {
+        name: "mode",
+        command: "/mode",
+        aliases: ["ask", "plan", "craft"],
+        usage: "/mode <ask|plan|craft>",
+        description: "切换模式",
+        category: "core",
+        action: "client",
+        handler: "switch_mode",
+      },
     ]);
     expect(matchSlashCommand("/compact")?.action).toBe("server");
     expect(matchSlashCommand("/plan")?.name).toBe("mode");

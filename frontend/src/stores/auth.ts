@@ -85,7 +85,9 @@ export const useAuth = create<AuthState>((set, get) => ({
     }
   },
   signOut: () => {
-    void api.passwordLogout().catch(() => { /* 会话已失效也无所谓 */ });
+    void api.passwordLogout().catch(() => {
+      /* 会话已失效也无所谓 */
+    });
     tokenStore.set("");
     set({token: "", me: null, rejected: false});
   },

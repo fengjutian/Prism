@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(() => ""),
@@ -10,20 +10,20 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../api", () => ({
   readCsrfToken: () => "",
-  tokenStore: { get: mocks.get, set: mocks.set },
-  api: { me: mocks.me, passwordLogout: mocks.passwordLogout },
+  tokenStore: {get: mocks.get, set: mocks.set},
+  api: {me: mocks.me, passwordLogout: mocks.passwordLogout},
 }));
 
-import { useAuth } from "./auth";
+import {useAuth} from "./auth";
 
 describe("auth store", () => {
   beforeEach(() => {
-    useAuth.setState({ token: "", me: null, rejected: false, loadingMe: false });
+    useAuth.setState({token: "", me: null, rejected: false, loadingMe: false});
     mocks.get.mockReturnValue("");
   });
 
   it("signs in with a trimmed access token and loads the principal", async () => {
-    mocks.me.mockResolvedValue({ key_id: "k1", name: "admin", role: "admin", permissions: ["read"] });
+    mocks.me.mockResolvedValue({key_id: "k1", name: "admin", role: "admin", permissions: ["read"]});
 
     const ok = await useAuth.getState().signInWithToken("  token_test  ");
 
@@ -35,7 +35,7 @@ describe("auth store", () => {
   });
 
   it("clears the session when the token is rejected", async () => {
-    mocks.me.mockRejectedValue({ status: 401 });
+    mocks.me.mockRejectedValue({status: 401});
 
     const ok = await useAuth.getState().signInWithToken("bad_token");
 
@@ -55,7 +55,7 @@ describe("auth store", () => {
   });
 
   it("expire() drops the token and marks the session rejected", () => {
-    useAuth.setState({ token: "token_x", me: { key_id: "k1", name: "a", role: "admin", permissions: [] } });
+    useAuth.setState({token: "token_x", me: {key_id: "k1", name: "a", role: "admin", permissions: []}});
 
     useAuth.getState().expire();
 
@@ -65,7 +65,7 @@ describe("auth store", () => {
   });
 
   it("signOut() clears the session without flagging rejection", () => {
-    useAuth.setState({ token: "token_x", me: { key_id: "k1", name: "a", role: "admin", permissions: [] } });
+    useAuth.setState({token: "token_x", me: {key_id: "k1", name: "a", role: "admin", permissions: []}});
 
     useAuth.getState().signOut();
 

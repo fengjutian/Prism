@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { shortId, time } from "./format";
+import {describe, expect, it} from "vitest";
+import {shortId, time} from "./format";
 
 describe("format", () => {
   it("keeps short ids untouched", () => {

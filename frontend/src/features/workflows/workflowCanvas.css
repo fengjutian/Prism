@@ -119,13 +119,22 @@
   background: var(--subtle);
   color: var(--muted);
   font-size: 10px;
-  letter-spacing: .04em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.wf-node-agent .wf-node-kind { background: var(--accent-soft); color: var(--accent); }
-.wf-node-branch .wf-node-kind { background: var(--notice-surface); color: var(--notice-ink); }
-.wf-node-approval .wf-node-kind { background: var(--error-surface); color: var(--error-ink); }
+.wf-node-agent .wf-node-kind {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.wf-node-branch .wf-node-kind {
+  background: var(--notice-surface);
+  color: var(--notice-ink);
+}
+.wf-node-approval .wf-node-kind {
+  background: var(--error-surface);
+  color: var(--error-ink);
+}
 
 .wf-node-title {
   overflow: hidden;
@@ -143,10 +152,16 @@
   background: var(--muted);
 }
 
-.wf-handle:hover { background: var(--accent); }
+.wf-handle:hover {
+  background: var(--accent);
+}
 
-.wf-handle-true { background: var(--accent); }
-.wf-handle-false { background: var(--danger); }
+.wf-handle-true {
+  background: var(--accent);
+}
+.wf-handle-false {
+  background: var(--danger);
+}
 
 .wf-handle-label {
   position: absolute;

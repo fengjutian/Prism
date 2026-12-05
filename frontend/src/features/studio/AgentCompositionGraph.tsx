@@ -1,12 +1,18 @@
 import {useMemo} from "react";
 import {
-  Background, Controls, Handle, MiniMap, Position, ReactFlow,
-  type Edge, type Node, type NodeProps, type NodeTypes,
+  Background,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+  type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import {
-  Bot, Cpu, KeyRound, ListChecks, MessageSquareText, Sparkles, Wrench,
-} from "lucide-react";
+import {Bot, Cpu, KeyRound, ListChecks, MessageSquareText, Sparkles, Wrench} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, AgentTool} from "../../types";
 import "./compositionGraph.css";
@@ -23,52 +29,67 @@ import "./compositionGraph.css";
  */
 
 export interface CompositionDraft {
-  model:string;
-  system_prompt:string;
-  skill_names:string[];
-  secret_names:string[];
-  welcome_message:string;
-  quick_prompts:{title:string}[];
+  model: string;
+  system_prompt: string;
+  skill_names: string[];
+  secret_names: string[];
+  welcome_message: string;
+  quick_prompts: {title: string}[];
 }
 
 export interface CompositionNodeData extends Record<string, unknown> {
-  role:"agent"|"model"|"prompt"|"skills"|"tools"|"secrets"|"quick";
-  title:string;
-  value:string;
-  detail?:string;
+  role: "agent" | "model" | "prompt" | "skills" | "tools" | "secrets" | "quick";
+  title: string;
+  value: string;
+  detail?: string;
   /** 点击节点要跳到的 Studio 分区。 */
-  section?:string;
-  count?:number;
+  section?: string;
+  count?: number;
 }
 
-const NODE_TYPES:NodeTypes = {
-  composition:CompositionNode,
+const NODE_TYPES: NodeTypes = {
+  composition: CompositionNode,
 };
 
-function CompositionNode({data,selected}:NodeProps) {
-  const node=data as unknown as CompositionNodeData;
-  const Icon=iconFor(node.role);
-  return <div className={`composition-node is-${node.role}${selected?" is-selected":""}`}>
-    {node.role!=="agent"&&<Handle type="target" position={Position.Left} className="composition-handle"/>}
-    <span className="composition-node-icon" aria-hidden="true"><Icon size={16}/></span>
-    <span className="composition-node-copy">
-      <strong>{node.title}</strong>
-      <span>{node.value}</span>
-      {node.detail&&<small title={node.detail}>{node.detail}</small>}
-    </span>
-    {node.role==="agent"&&<Handle type="source" position={Position.Right} className="composition-handle"/>}
-  </div>;
+function CompositionNode({data, selected}: NodeProps) {
+  const node = data as unknown as CompositionNodeData;
+  const Icon = iconFor(node.role);
+  return (
+    <div className={`composition-node is-${node.role}${selected ? " is-selected" : ""}`}>
+      {node.role !== "agent" && (
+        <Handle type="target" position={Position.Left} className="composition-handle" />
+      )}
+      <span className="composition-node-icon" aria-hidden="true">
+        <Icon size={16} />
+      </span>
+      <span className="composition-node-copy">
+        <strong>{node.title}</strong>
+        <span>{node.value}</span>
+        {node.detail && <small title={node.detail}>{node.detail}</small>}
+      </span>
+      {node.role === "agent" && (
+        <Handle type="source" position={Position.Right} className="composition-handle" />
+      )}
+    </div>
+  );
 }
 
-function iconFor(role:CompositionNodeData["role"]) {
-  switch(role) {
-    case "agent": return Bot;
-    case "model": return Cpu;
-    case "prompt": return MessageSquareText;
-    case "skills": return Sparkles;
-    case "tools": return Wrench;
-    case "secrets": return KeyRound;
-    case "quick": return ListChecks;
+function iconFor(role: CompositionNodeData["role"]) {
+  switch (role) {
+    case "agent":
+      return Bot;
+    case "model":
+      return Cpu;
+    case "prompt":
+      return MessageSquareText;
+    case "skills":
+      return Sparkles;
+    case "tools":
+      return Wrench;
+    case "secrets":
+      return KeyRound;
+    case "quick":
+      return ListChecks;
   }
 }
 
@@ -79,117 +100,167 @@ function iconFor(role:CompositionNodeData["role"]) {
  * 没拿到时如果照常按 0 个渲染，图上就会写下一句假话——「这个 Agent 没有工具」，
  * 而真实情况可能是「还没查到」或「查失败了」。所以这里把三种状态都画出来。
  */
-export type CompositionToolsState="ready"|"loading"|"error";
+export type CompositionToolsState = "ready" | "loading" | "error";
 
 export function buildCompositionGraph(
-  agent:Agent, draft:CompositionDraft, tools:AgentTool[],
-  toolsState:CompositionToolsState="ready",
-):{nodes:Node[];edges:Edge[]} {
-  const allowedTools=tools.filter((tool)=>tool.allowed&&tool.enabled);
-  const toolsNode:CompositionNodeData=toolsState==="loading"
-    ? {role:"tools",title:"工具",section:"tools",value:"加载中"}
-    : toolsState==="error"
-      ? {role:"tools",title:"工具",section:"tools",value:"加载失败"}
-      : {
-        role:"tools",title:"工具",section:"tools",count:allowedTools.length,
-        value:`${allowedTools.length} 个已放行`,
-        detail:allowedTools.slice(0,3).map((tool)=>tool.name).join("、")||"没有已放行工具",
-      };
-  const categories:CompositionNodeData[]=[
+  agent: Agent,
+  draft: CompositionDraft,
+  tools: AgentTool[],
+  toolsState: CompositionToolsState = "ready",
+): {nodes: Node[]; edges: Edge[]} {
+  const allowedTools = tools.filter((tool) => tool.allowed && tool.enabled);
+  const toolsNode: CompositionNodeData =
+    toolsState === "loading"
+      ? {role: "tools", title: "工具", section: "tools", value: "加载中"}
+      : toolsState === "error"
+        ? {role: "tools", title: "工具", section: "tools", value: "加载失败"}
+        : {
+            role: "tools",
+            title: "工具",
+            section: "tools",
+            count: allowedTools.length,
+            value: `${allowedTools.length} 个已放行`,
+            detail:
+              allowedTools
+                .slice(0, 3)
+                .map((tool) => tool.name)
+                .join("、") || "没有已放行工具",
+          };
+  const categories: CompositionNodeData[] = [
     {
-      role:"model", title:"模型", value:draft.model||"未设置", section:"prompt",
+      role: "model",
+      title: "模型",
+      value: draft.model || "未设置",
+      section: "prompt",
     },
     {
-      role:"prompt", title:"系统提示词", section:"prompt",
-      value:`${draft.system_prompt.length} 字符`,
-      detail:firstLine(draft.system_prompt),
+      role: "prompt",
+      title: "系统提示词",
+      section: "prompt",
+      value: `${draft.system_prompt.length} 字符`,
+      detail: firstLine(draft.system_prompt),
     },
     {
-      role:"skills", title:"技能", section:"capabilities", count:draft.skill_names.length,
-      value:`${draft.skill_names.length} 个`,
-      detail:draft.skill_names.slice(0,3).join("、")||"未绑定",
+      role: "skills",
+      title: "技能",
+      section: "capabilities",
+      count: draft.skill_names.length,
+      value: `${draft.skill_names.length} 个`,
+      detail: draft.skill_names.slice(0, 3).join("、") || "未绑定",
     },
     toolsNode,
     {
-      role:"secrets", title:"凭据", section:"capabilities", count:draft.secret_names.length,
-      value:`${draft.secret_names.length} 个`,
-      detail:draft.secret_names.slice(0,3).join("、")||"未绑定",
+      role: "secrets",
+      title: "凭据",
+      section: "capabilities",
+      count: draft.secret_names.length,
+      value: `${draft.secret_names.length} 个`,
+      detail: draft.secret_names.slice(0, 3).join("、") || "未绑定",
     },
     {
-      role:"quick", title:"快捷提示", section:"identity", count:draft.quick_prompts.length,
-      value:`${draft.quick_prompts.length} 条`,
-      detail:draft.quick_prompts.slice(0,3).map((item)=>item.title).filter(Boolean).join("、")||"未配置",
+      role: "quick",
+      title: "快捷提示",
+      section: "identity",
+      count: draft.quick_prompts.length,
+      value: `${draft.quick_prompts.length} 条`,
+      detail:
+        draft.quick_prompts
+          .slice(0, 3)
+          .map((item) => item.title)
+          .filter(Boolean)
+          .join("、") || "未配置",
     },
   ];
 
-  const root:CompositionNodeData={
-    role:"agent", title:agent.name, value:draft.model||agent.model,
-    detail:firstLine(agent.description ?? "")||agent.id,
+  const root: CompositionNodeData = {
+    role: "agent",
+    title: agent.name,
+    value: draft.model || agent.model,
+    detail: firstLine(agent.description ?? "") || agent.id,
   };
 
-  const nodes:Node[]=[
+  const nodes: Node[] = [
     {
-      id:"agent", type:"composition", position:{x:0,y:250},
-      data:root, draggable:false,
+      id: "agent",
+      type: "composition",
+      position: {x: 0, y: 250},
+      data: root,
+      draggable: false,
     },
-    ...categories.map((category,index)=>({
-      id:category.role,
-      type:"composition",
-      position:{x:360,y:-30+index*112},
-      data:category,
-      draggable:false,
+    ...categories.map((category, index) => ({
+      id: category.role,
+      type: "composition",
+      position: {x: 360, y: -30 + index * 112},
+      data: category,
+      draggable: false,
     })),
   ];
-  const edges:Edge[]=categories.map((category)=>({
-    id:`agent-${category.role}`,
-    source:"agent",
-    target:category.role,
-    type:"smoothstep",
-    animated:false,
-    style:{stroke:"var(--line)"},
+  const edges: Edge[] = categories.map((category) => ({
+    id: `agent-${category.role}`,
+    source: "agent",
+    target: category.role,
+    type: "smoothstep",
+    animated: false,
+    style: {stroke: "var(--line)"},
   }));
-  return {nodes,edges};
+  return {nodes, edges};
 }
 
-function firstLine(text:string):string {
-  const line=text.trim().split(/\r?\n/,1)[0] ?? "";
-  return line.length>42?`${line.slice(0,42)}…`:line;
+function firstLine(text: string): string {
+  const line = text.trim().split(/\r?\n/, 1)[0] ?? "";
+  return line.length > 42 ? `${line.slice(0, 42)}…` : line;
 }
 
-export function AgentCompositionGraph({agent,draft,tools,toolsState="ready",onOpenSection}:{
-  agent:Agent; draft:CompositionDraft; tools:AgentTool[];
-  toolsState?:CompositionToolsState;
-  onOpenSection?:(section:string)=>void;
+export function AgentCompositionGraph({
+  agent,
+  draft,
+  tools,
+  toolsState = "ready",
+  onOpenSection,
+}: {
+  agent: Agent;
+  draft: CompositionDraft;
+  tools: AgentTool[];
+  toolsState?: CompositionToolsState;
+  onOpenSection?: (section: string) => void;
 }) {
-  const {t}=usePreferences();
-  const graph=useMemo(
-    ()=>buildCompositionGraph(agent,draft,tools,toolsState),
-    [agent,draft,tools,toolsState],
+  const {t} = usePreferences();
+  const graph = useMemo(
+    () => buildCompositionGraph(agent, draft, tools, toolsState),
+    [agent, draft, tools, toolsState],
   );
 
-  return <div className="composition-graph">
-    <ReactFlow
-      nodes={graph.nodes}
-      edges={graph.edges}
-      nodeTypes={NODE_TYPES}
-      nodesDraggable={false}
-      nodesConnectable={false}
-      edgesFocusable={false}
-      fitView
-      fitViewOptions={{padding:0.2}}
-      minZoom={0.4}
-      maxZoom={1.4}
-      proOptions={{hideAttribution:false}}
-      onNodeClick={(_event,node)=>{
-        const section=(node.data as unknown as CompositionNodeData).section;
-        if(section) onOpenSection?.(section);
-      }}>
-      <Background gap={18}/>
-      <Controls showInteractive={false}/>
-      <MiniMap position="bottom-right" pannable zoomable
-        nodeColor={(node)=>node.id==="agent"?"var(--accent)":"var(--accent-soft)"}
-        nodeStrokeColor="var(--accent)" nodeStrokeWidth={2}
-        maskColor="color-mix(in srgb, var(--muted) 18%, transparent)"/>
-    </ReactFlow>
-  </div>;
+  return (
+    <div className="composition-graph">
+      <ReactFlow
+        nodes={graph.nodes}
+        edges={graph.edges}
+        nodeTypes={NODE_TYPES}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        edgesFocusable={false}
+        fitView
+        fitViewOptions={{padding: 0.2}}
+        minZoom={0.4}
+        maxZoom={1.4}
+        proOptions={{hideAttribution: false}}
+        onNodeClick={(_event, node) => {
+          const section = (node.data as unknown as CompositionNodeData).section;
+          if (section) onOpenSection?.(section);
+        }}
+      >
+        <Background gap={18} />
+        <Controls showInteractive={false} />
+        <MiniMap
+          position="bottom-right"
+          pannable
+          zoomable
+          nodeColor={(node) => (node.id === "agent" ? "var(--accent)" : "var(--accent-soft)")}
+          nodeStrokeColor="var(--accent)"
+          nodeStrokeWidth={2}
+          maskColor="color-mix(in srgb, var(--muted) 18%, transparent)"
+        />
+      </ReactFlow>
+    </div>
+  );
 }

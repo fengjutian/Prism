@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 
 const mocks = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -45,8 +45,8 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
   sendMessageOverWs: mocks.sendMessageOverWs,
 }));
 
-import type { Conversation, Message } from "../types";
-import { resetWsTransportCache, useChat } from "./chat";
+import type {Conversation, Message} from "../types";
+import {resetWsTransportCache, useChat} from "./chat";
 
 const conversation: Conversation = {
   id: "c1",
@@ -79,13 +79,13 @@ describe("chat store", () => {
     // WS 通道的部署属性缓存：每个用例都要重来，否则「开」与「关」互相污染。
     resetWsTransportCache();
     mocks.token = "";
-    mocks.version.mockResolvedValue({ ws_enabled: false });
+    mocks.version.mockResolvedValue({ws_enabled: false});
     mocks.sendMessageOverWs.mockResolvedValue(undefined);
   });
 
   it("loads conversations for an agent and opens the focused one", async () => {
-    mocks.conversations.mockResolvedValue({ items: [conversation], total: 1, limit: 50, offset: 0 });
-    mocks.messages.mockResolvedValue({ items: [userMessage], total: 1, limit: 50, offset: 0 });
+    mocks.conversations.mockResolvedValue({items: [conversation], total: 1, limit: 50, offset: 0});
+    mocks.messages.mockResolvedValue({items: [userMessage], total: 1, limit: 50, offset: 0});
 
     await useChat.getState().load("a1");
     await useChat.getState().open(conversation);
@@ -97,21 +97,23 @@ describe("chat store", () => {
   });
 
   it("streams a reply and appends the persisted messages", async () => {
-    useChat.setState({ conversation, input: "hi" });
-    mocks.sendMessageStream.mockImplementation(async (
-      _id: string,
-      _text: string,
-      handlers: {
-        onStarted: (runId: string) => void;
-        onDelta: (chunk: string) => void;
-        onCompleted: (payload: { user_message: Message; assistant_message: Message }) => void;
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementation(
+      async (
+        _id: string,
+        _text: string,
+        handlers: {
+          onStarted: (runId: string) => void;
+          onDelta: (chunk: string) => void;
+          onCompleted: (payload: {user_message: Message; assistant_message: Message}) => void;
+        },
+      ) => {
+        handlers.onStarted("run-1");
+        handlers.onDelta("hello");
+        handlers.onDelta("!");
+        handlers.onCompleted({user_message: userMessage, assistant_message: assistantMessage});
       },
-    ) => {
-      handlers.onStarted("run-1");
-      handlers.onDelta("hello");
-      handlers.onDelta("!");
-      handlers.onCompleted({ user_message: userMessage, assistant_message: assistantMessage });
-    });
+    );
 
     const ok = await useChat.getState().send();
 
@@ -124,14 +126,12 @@ describe("chat store", () => {
   });
 
   it("restores the draft when the stream reports an error", async () => {
-    useChat.setState({ conversation, input: "hi" });
-    mocks.sendMessageStream.mockImplementation(async (
-      _id: string,
-      _text: string,
-      handlers: { onError: (code: string, message: string) => void },
-    ) => {
-      handlers.onError("boom", "model failed");
-    });
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementation(
+      async (_id: string, _text: string, handlers: {onError: (code: string, message: string) => void}) => {
+        handlers.onError("boom", "model failed");
+      },
+    );
 
     const ok = await useChat.getState().send();
 
@@ -141,8 +141,8 @@ describe("chat store", () => {
   });
 
   it("updates the conversation mode in place", async () => {
-    useChat.setState({ conversation, conversations: [conversation] });
-    mocks.updateConversation.mockResolvedValue({ ...conversation, mode: "plan" });
+    useChat.setState({conversation, conversations: [conversation]});
+    mocks.updateConversation.mockResolvedValue({...conversation, mode: "plan"});
 
     await useChat.getState().changeMode("plan");
 
@@ -171,9 +171,9 @@ describe("chat store", () => {
   });
 
   it("默认走 SSE：SSE 始终是主通道", async () => {
-    useChat.setState({ conversation, input: "hi" });
+    useChat.setState({conversation, input: "hi"});
     mocks.token = "tok-1";
-    mocks.version.mockResolvedValue({ ws_enabled: false });
+    mocks.version.mockResolvedValue({ws_enabled: false});
     mocks.sendMessageStream.mockResolvedValue(undefined);
 
     await useChat.getState().send();
@@ -183,9 +183,9 @@ describe("chat store", () => {
   });
 
   it("服务端开了 WS 且手里有 token 时改走 WS 通道", async () => {
-    useChat.setState({ conversation, input: "hi" });
+    useChat.setState({conversation, input: "hi"});
     mocks.token = "tok-1";
-    mocks.version.mockResolvedValue({ ws_enabled: true });
+    mocks.version.mockResolvedValue({ws_enabled: true});
     mocks.sendMessageOverWs.mockResolvedValue(undefined);
 
     await useChat.getState().send();
@@ -195,9 +195,9 @@ describe("chat store", () => {
   });
 
   it("cookie 会话模式（没有 token）时仍走 SSE——WS 握手无凭据可用", async () => {
-    useChat.setState({ conversation, input: "hi" });
+    useChat.setState({conversation, input: "hi"});
     mocks.token = "";
-    mocks.version.mockResolvedValue({ ws_enabled: true });
+    mocks.version.mockResolvedValue({ws_enabled: true});
     mocks.sendMessageStream.mockResolvedValue(undefined);
 
     await useChat.getState().send();

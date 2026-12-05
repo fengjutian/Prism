@@ -33,7 +33,7 @@ function translator(language: Language): Translate {
   };
 }
 
-const translators = {"zh-CN":translator("zh-CN"), en:translator("en")};
+const translators = {"zh-CN": translator("zh-CN"), en: translator("en")};
 
 /** 供 store、事件回调等非 React 代码使用的当前翻译函数（随语言切换更新）。 */
 export let tr: Translate = translators["zh-CN"];

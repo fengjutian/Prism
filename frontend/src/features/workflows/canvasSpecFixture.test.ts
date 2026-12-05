@@ -22,28 +22,28 @@ import {specToGraph, graphToSpec} from "./workflowGraph";
 const CANVAS_SPEC = {
   name: "画布往返一致性",
   nodes: [
-    {id:"draft",kind:"agent",agent:"writer",prompt:"写 {{input.topic}}",position:{x:10,y:20}},
-    {id:"gate",kind:"branch",when:"{{draft.text}} != ''"},
-    {id:"yes",kind:"noop"},
-    {id:"no",kind:"noop"},
-    {id:"done",kind:"approval",ask:"发布？"},
+    {id: "draft", kind: "agent", agent: "writer", prompt: "写 {{input.topic}}", position: {x: 10, y: 20}},
+    {id: "gate", kind: "branch", when: "{{draft.text}} != ''"},
+    {id: "yes", kind: "noop"},
+    {id: "no", kind: "noop"},
+    {id: "done", kind: "approval", ask: "发布？"},
   ],
   edges: [
-    {from:"draft",to:"gate"},
-    {from:"gate",to:"yes",port:"true"},
-    {from:"gate",to:"no",port:"false"},
-    {from:"yes",to:"done"},
-    {from:"no",to:"done"},
+    {from: "draft", to: "gate"},
+    {from: "gate", to: "yes", port: "true"},
+    {from: "gate", to: "no", port: "false"},
+    {from: "yes", to: "done"},
+    {from: "no", to: "done"},
   ],
-  output:{body:"{{draft.text}}"},
+  output: {body: "{{draft.text}}"},
 };
 
-it("生成画布 spec fixture",()=>{
+it("生成画布 spec fixture", () => {
   const back = graphToSpec(specToGraph(CANVAS_SPEC), CANVAS_SPEC.name, CANVAS_SPEC.output);
   writeFileSync("canvas-spec.fixture.json", JSON.stringify(back, null, 2), "utf-8");
   // 顺带确认产物形状没跑偏：糖形态 + 坐标，后端要能原样接受。
   expect(back.nodes).toHaveLength(5);
-  const nodes = back.nodes as Record<string,unknown>[];
+  const nodes = back.nodes as Record<string, unknown>[];
   expect(nodes[0].next).toBe("gate");
   expect(nodes[1].then).toBe("yes");
   expect(nodes[1].else).toBe("no");

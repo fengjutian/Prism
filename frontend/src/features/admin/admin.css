@@ -1,4 +1,3 @@
-
 /* 代操作常驻横幅：必须一直可见，不能只在 toast 里提示一次。 */
 .impersonation-banner {
   display: flex;
@@ -10,4 +9,6 @@
   color: var(--text, inherit);
   font-size: 13px;
 }
-.impersonation-banner span { flex: 1; }
+.impersonation-banner span {
+  flex: 1;
+}

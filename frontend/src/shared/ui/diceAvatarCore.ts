@@ -39,11 +39,7 @@ function parsedStyle(kind: DiceAvatarKind): Style<unknown> {
 /**
  * 生成头像的 data URI。
  */
-export function diceAvatarDataUri(
-  seed: string,
-  kind: DiceAvatarKind = "agent",
-  size = 64,
-): string {
+export function diceAvatarDataUri(seed: string, kind: DiceAvatarKind = "agent", size = 64): string {
   const avatar = new DiceAvatarCore(parsedStyle(kind), {seed, size});
   return avatar.toDataUri();
 }

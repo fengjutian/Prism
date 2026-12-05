@@ -14,8 +14,7 @@ export const DEFAULT_API_BASE = "http://127.0.0.1:18765/api/v1";
 export const WEB_API_BASE = "/api/v1";
 
 export function isDesktopRuntime(): boolean {
-  return typeof window !== "undefined"
-    && ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+  return typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
 }
 export const SERVER_STORAGE_KEY = "agent-platform.api-base";
 export const SERVER_CHANGED_EVENT = "agent-platform:server-changed";

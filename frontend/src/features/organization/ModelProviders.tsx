@@ -1,5 +1,5 @@
 import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
@@ -7,7 +7,10 @@ import {App} from "../../shared/ui/kit";
 import type {LocalModelProvider, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {
-  buildProviderSavePayload, capabilityDraftFromProvider, emptyCapabilityDraft, ModelCapabilitiesEditor,
+  buildProviderSavePayload,
+  capabilityDraftFromProvider,
+  emptyCapabilityDraft,
+  ModelCapabilitiesEditor,
   presetCapabilityDraft,
 } from "./ModelCapabilitiesEditor";
 import type {CapabilityDraft} from "./ModelCapabilitiesEditor";
@@ -19,119 +22,179 @@ import "./model-providers.css";
  * 正常情况下预设以 `GET /api/v1/models/presets` 为准（那边还有 anthropic、
  * ollama，并且带能力与推理元数据）；后端读不到时用这份兜底，预设区不会变空。
  */
-const fallbackPresets:ProviderPreset[]=[
-  {id:"deepseek",name:"DeepSeek",base_url:"https://api.deepseek.com",kind:"openai_compatible",
-    protocol:"openai_chat_completions",auth_style:"bearer",models:["deepseek-v4-pro","deepseek-flash"],
-    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
-    reasoning:{adapter:null,modes:[],efforts:[]}},
-  {id:"minimax",name:"MiniMax",base_url:"https://api.minimax.io/v1",kind:"openai_compatible",
-    protocol:"openai_chat_completions",auth_style:"bearer",models:["MiniMax-M3.1-Flash"],
-    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
-    reasoning:{adapter:null,modes:[],efforts:[]}},
-  {id:"kimi",name:"Kimi",base_url:"https://api.moonshot.cn/v1",kind:"openai_compatible",
-    protocol:"openai_chat_completions",auth_style:"bearer",models:["kimi-k2.5"],
-    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
-    reasoning:{adapter:null,modes:[],efforts:[]}},
-  {id:"qwen",name:"Qwen",base_url:"https://dashscope.aliyuncs.com/compatible-mode/v1",kind:"openai_compatible",
-    protocol:"openai_chat_completions",auth_style:"bearer",models:["qwen-plus"],
-    capabilities:{vision:false,embedding:false,rerank:false,adapter:null,mode:"auto",effort:null},
-    reasoning:{adapter:"dashscope",modes:["auto","enabled","disabled"],efforts:["1024","8192"]}},
+const fallbackPresets: ProviderPreset[] = [
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    base_url: "https://api.deepseek.com",
+    kind: "openai_compatible",
+    protocol: "openai_chat_completions",
+    auth_style: "bearer",
+    models: ["deepseek-v4-pro", "deepseek-flash"],
+    capabilities: {vision: false, embedding: false, rerank: false, adapter: null, mode: "auto", effort: null},
+    reasoning: {adapter: null, modes: [], efforts: []},
+  },
+  {
+    id: "minimax",
+    name: "MiniMax",
+    base_url: "https://api.minimax.io/v1",
+    kind: "openai_compatible",
+    protocol: "openai_chat_completions",
+    auth_style: "bearer",
+    models: ["MiniMax-M3.1-Flash"],
+    capabilities: {vision: false, embedding: false, rerank: false, adapter: null, mode: "auto", effort: null},
+    reasoning: {adapter: null, modes: [], efforts: []},
+  },
+  {
+    id: "kimi",
+    name: "Kimi",
+    base_url: "https://api.moonshot.cn/v1",
+    kind: "openai_compatible",
+    protocol: "openai_chat_completions",
+    auth_style: "bearer",
+    models: ["kimi-k2.5"],
+    capabilities: {vision: false, embedding: false, rerank: false, adapter: null, mode: "auto", effort: null},
+    reasoning: {adapter: null, modes: [], efforts: []},
+  },
+  {
+    id: "qwen",
+    name: "Qwen",
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    kind: "openai_compatible",
+    protocol: "openai_chat_completions",
+    auth_style: "bearer",
+    models: ["qwen-plus"],
+    capabilities: {vision: false, embedding: false, rerank: false, adapter: null, mode: "auto", effort: null},
+    reasoning: {adapter: "dashscope", modes: ["auto", "enabled", "disabled"], efforts: ["1024", "8192"]},
+  },
 ];
-const blank:LocalModelProvider={id:"",name:"",base_url:"",enabled:false,models:[],has_key:false};
+const blank: LocalModelProvider = {
+  id: "",
+  name: "",
+  base_url: "",
+  enabled: false,
+  models: [],
+  has_key: false,
+};
 
-type DefaultModelSource="catalog"|"env"|"unset";
+type DefaultModelSource = "catalog" | "env" | "unset";
 
-export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
-  const {t}=usePreferences();
-  const {message}=App.useApp();
-  const [providers,setProviders]=useState<LocalModelProvider[]>([]);
-  const [presets,setPresets]=useState<ProviderPreset[]>(fallbackPresets);
-  const [loading,setLoading]=useState(true);
-  const [loadError,setLoadError]=useState<string|null>(null);
-  const [loadAttempt,setLoadAttempt]=useState(0);
-  const [draft,setDraft]=useState<LocalModelProvider|null>(null);
-  const [key,setKey]=useState("");
-  const [modelText,setModelText]=useState("");
-  const [capDraft,setCapDraft]=useState<CapabilityDraft>(emptyCapabilityDraft());
-  const [busy,setBusy]=useState(false);
-  const [editing,setEditing]=useState(false);
-  const [defaultModel,setDefaultModel]=useState("");
-  const [defaultSource,setDefaultSource]=useState<DefaultModelSource>("unset");
-  const [savingDefault,setSavingDefault]=useState(false);
-  const [modelOptions,setModelOptions]=useState<string[]>([]);
+export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
+  const {t} = usePreferences();
+  const {message} = App.useApp();
+  const [providers, setProviders] = useState<LocalModelProvider[]>([]);
+  const [presets, setPresets] = useState<ProviderPreset[]>(fallbackPresets);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [draft, setDraft] = useState<LocalModelProvider | null>(null);
+  const [key, setKey] = useState("");
+  const [modelText, setModelText] = useState("");
+  const [capDraft, setCapDraft] = useState<CapabilityDraft>(emptyCapabilityDraft());
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [defaultModel, setDefaultModel] = useState("");
+  const [defaultSource, setDefaultSource] = useState<DefaultModelSource>("unset");
+  const [savingDefault, setSavingDefault] = useState(false);
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
 
-  useEffect(()=>{
-    const controller=new AbortController();
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
     setLoading(true);
     setLoadError(null);
-    api.localModelProviders(signal).then((items)=>{
-      if(!controller.signal.aborted) setProviders(items);
-    }).catch((error)=>{
-      if(!controller.signal.aborted) setLoadError(error instanceof Error?error.message:String(error));
-    }).finally(()=>{
-      if(!controller.signal.aborted) setLoading(false);
-    });
-    return ()=>controller.abort();
-  },[loadAttempt]);
+    api
+      .localModelProviders(signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setProviders(items);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   /** 预设清单以后端为准；读不到就用本地兜底清单，预设区不会变空。 */
-  useEffect(()=>{
-    const controller=new AbortController();
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)]);
-    api.modelPresets(signal).then((items)=>{
-      if(controller.signal.aborted||!items.length) return;
-      setPresets(items);
-    }).catch(()=>{ /* 后端不可达：沿用兜底清单 */ });
-    return ()=>controller.abort();
-  },[]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
+    api
+      .modelPresets(signal)
+      .then((items) => {
+        if (controller.signal.aborted || !items.length) return;
+        setPresets(items);
+      })
+      .catch(() => {
+        /* 后端不可达：沿用兜底清单 */
+      });
+    return () => controller.abort();
+  }, []);
 
   /** 推理档位提示：按适配器归拢预设的 `reasoning.efforts`，给 effort 输入框做 datalist。 */
-  const effortHints=useMemo(()=>{
-    const hints:Record<string,string[]>={};
-    for(const preset of presets) {
-      const adapter=preset.reasoning?.adapter;
-      if(!adapter) continue;
-      const list=hints[adapter]??[];
-      for(const effort of preset.reasoning?.efforts??[]) {
-        if(!list.includes(effort)) list.push(effort);
+  const effortHints = useMemo(() => {
+    const hints: Record<string, string[]> = {};
+    for (const preset of presets) {
+      const adapter = preset.reasoning?.adapter;
+      if (!adapter) continue;
+      const list = hints[adapter] ?? [];
+      for (const effort of preset.reasoning?.efforts ?? []) {
+        if (!list.includes(effort)) list.push(effort);
       }
-      hints[adapter]=list;
+      hints[adapter] = list;
     }
     return hints;
-  },[presets]);
+  }, [presets]);
 
   /** 默认模型与可选模型清单都是可选能力：拿不到只影响填写便利性，不阻塞供应商管理。 */
-  useEffect(()=>{
-    let stale=false;
-    api.defaultModel().then((result)=>{
-      if(stale) return;
-      setDefaultModel(result.model);
-      setDefaultSource(result.source);
-    }).catch(()=>{ /* 读不到就保持空，保存时会给出真实错误 */ });
-    api.enabledModels().then((result)=>{ if(!stale) setModelOptions(result.models); })
-      .catch(()=>{ /* 模型目录不可用时仍可手填模型名 */ });
-    return ()=>{stale=true;};
-  },[]);
+  useEffect(() => {
+    let stale = false;
+    api
+      .defaultModel()
+      .then((result) => {
+        if (stale) return;
+        setDefaultModel(result.model);
+        setDefaultSource(result.source);
+      })
+      .catch(() => {
+        /* 读不到就保持空，保存时会给出真实错误 */
+      });
+    api
+      .enabledModels()
+      .then((result) => {
+        if (!stale) setModelOptions(result.models);
+      })
+      .catch(() => {
+        /* 模型目录不可用时仍可手填模型名 */
+      });
+    return () => {
+      stale = true;
+    };
+  }, []);
 
   async function saveDefault() {
-    if(savingDefault) return;
+    if (savingDefault) return;
     setSavingDefault(true);
     try {
-      const result=await api.saveDefaultModel(defaultModel.trim());
+      const result = await api.saveDefaultModel(defaultModel.trim());
       setDefaultModel(result.model);
       setDefaultSource(result.source);
-    } catch(error) { onError(error); }
-    finally { setSavingDefault(false); }
+    } catch (error) {
+      onError(error);
+    } finally {
+      setSavingDefault(false);
+    }
   }
 
-  function defaultModelHint():string {
-    if(defaultSource==="catalog") return t("生效中：来自模型目录设置。");
-    if(defaultSource==="env") return t("当前取自环境变量 MODEL_NAME；保存后以这里为准。");
+  function defaultModelHint(): string {
+    if (defaultSource === "catalog") return t("生效中：来自模型目录设置。");
+    if (defaultSource === "env") return t("当前取自环境变量 MODEL_NAME；保存后以这里为准。");
     return t("未设置默认模型，新建 Agent 时需要手动填写。");
   }
 
-  function open(provider:LocalModelProvider,existing=false) {
+  function open(provider: LocalModelProvider, existing = false) {
     setDraft(provider);
     setEditing(existing);
     setKey("");
@@ -140,44 +203,59 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
   }
 
   /** 点预设卡片：填表，并把预设的能力与推理适配器带进能力配置区当初值。 */
-  function openPreset(preset:ProviderPreset) {
-    const existing=providers.find((item)=>item.id===preset.id);
-    if(existing) {
-      open(existing,true);
+  function openPreset(preset: ProviderPreset) {
+    const existing = providers.find((item) => item.id === preset.id);
+    if (existing) {
+      open(existing, true);
       return;
     }
-    open({...blank,id:preset.id,name:preset.name,base_url:preset.base_url,models:[...preset.models]},false);
+    open(
+      {...blank, id: preset.id, name: preset.name, base_url: preset.base_url, models: [...preset.models]},
+      false,
+    );
     setCapDraft(presetCapabilityDraft(preset));
   }
 
-  async function save(test=false) {
-    if(!draft||busy) return;
-    if(!editing&&providers.some((provider)=>provider.id===draft.id)) {
+  async function save(test = false) {
+    if (!draft || busy) return;
+    if (!editing && providers.some((provider) => provider.id === draft.id)) {
       message.error(t("供应商 ID 已存在，请从列表编辑。"));
       return;
     }
     setBusy(true);
     try {
       // **能力没被改过就不发 capabilities 键**：后端收到 None 表示不动能力。
-      const payload=buildProviderSavePayload({
-        name:draft.name,base_url:draft.base_url,api_key:key.trim()||undefined,
-        enabled:draft.enabled,models:modelText.split(/\r?\n/).map((model)=>model.trim()).filter(Boolean),
-      },capDraft);
-      const saved=await api.saveModelProvider(draft.id,payload);
-      setProviders((items)=>[...items.filter((item)=>item.id!==saved.id),saved]);
-      void api.enabledModels().then((result)=>setModelOptions(result.models)).catch(()=>setModelOptions([]));
+      const payload = buildProviderSavePayload(
+        {
+          name: draft.name,
+          base_url: draft.base_url,
+          api_key: key.trim() || undefined,
+          enabled: draft.enabled,
+          models: modelText
+            .split(/\r?\n/)
+            .map((model) => model.trim())
+            .filter(Boolean),
+        },
+        capDraft,
+      );
+      const saved = await api.saveModelProvider(draft.id, payload);
+      setProviders((items) => [...items.filter((item) => item.id !== saved.id), saved]);
+      void api
+        .enabledModels()
+        .then((result) => setModelOptions(result.models))
+        .catch(() => setModelOptions([]));
       setKey("");
       setCapDraft(capabilityDraftFromProvider(saved.capabilities));
-      if(test) {
+      if (test) {
         setDraft(saved);
         setEditing(true);
-        const result=await api.testModelProvider(saved.id);
-        const models=[...new Set(result.models)].filter((model)=>(
-          `local:${saved.id}:${model}`.length<=120&&!/[\s*]/.test(model)
-        )).slice(0,200);
-        if(models.length) {
+        const result = await api.testModelProvider(saved.id);
+        const models = [...new Set(result.models)]
+          .filter((model) => `local:${saved.id}:${model}`.length <= 120 && !/[\s*]/.test(model))
+          .slice(0, 200);
+        if (models.length) {
           setModelText(models.join("\n"));
-          message.success(t("连接成功，已填入 {0} 个模型。点击保存生效。",models.length));
+          message.success(t("连接成功，已填入 {0} 个模型。点击保存生效。", models.length));
         } else {
           message.success(t("连接成功，未发现可填入的模型。"));
         }
@@ -185,110 +263,223 @@ export function ModelProviders({onError}:{onError:(error:unknown)=>void}) {
         setDraft(null);
         message.success(t("供应商配置已保存。"));
       }
-    } catch(error) { message.error(error instanceof Error?error.message:String(error)); }
-    finally { setBusy(false); }
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const closeDraft=()=>{
-    if(busy) return;
+  const closeDraft = () => {
+    if (busy) return;
     setDraft(null);
     setKey("");
     setCapDraft(emptyCapabilityDraft());
   };
 
-  return <>
-    <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
-      <div className="model-provider-heading">
-        <h3>{t("模型供应商")}</h3>
-        <Button disabled={loading||!!loadError} onClick={()=>open(blank)}>
-          <Plus size={16} aria-hidden="true"/>{t("自定义供应商")}
-        </Button>
-      </div>
-      <div className="model-provider-grid">
-        {presets.map((preset)=>{
-          const existing=providers.find((item)=>item.id===preset.id);
-          return <Button key={preset.id} className="model-provider-card" disabled={loading||!!loadError}
-            aria-label={`${preset.name} · ${t(existing?"编辑":"配置")}`}
-            onClick={()=>openPreset(preset)}>
-            <Plug size={18} aria-hidden="true"/>
-            <span><strong>{preset.name}</strong><small>{t(existing?"编辑":"配置")}</small></span>
-          </Button>;
-        })}
-      </div>
-    </section>
-    <section className="knowledge-list-panel default-model-panel">
-      <div className="knowledge-list-toolbar">
-        <Input list="default-model-options" value={defaultModel} maxLength={120}
-          aria-label={t("默认模型")} placeholder={t("例如 local:deepseek:deepseek-v4-pro")}
-          onChange={(event)=>setDefaultModel(event.target.value)}/>
-        <datalist id="default-model-options">
-          {modelOptions.map((model)=><option key={model} value={model}/>)}
-        </datalist>
-        <Button variant="primary" disabled={savingDefault} onClick={()=>void saveDefault()}>
-          {savingDefault?t("保存中…"):t("保存默认模型")}
-        </Button>
-      </div>
-      <p className="muted">{t("新建 Agent 时未指定模型就用它；清空后保存等于取消设置。")}</p>
-      <p className="muted" role="status">{defaultModelHint()}</p>
-    </section>
-    <section className="knowledge-list-panel" aria-busy={loading}>
-      <Table aria-label={t("模型供应商")}>
-        <thead><tr>{["名称","API 地址","密钥","状态","模型","操作"].map((label)=><th key={label} scope="col">{t(label)}</th>)}</tr></thead>
-        <tbody>
-          {providers.map((item)=><tr key={item.id}>
-            <td>{item.name}</td><td>{item.base_url}</td>
-            <td>{t(item.has_key?"已配置":"未配置")}</td>
-            <td>{t(item.enabled?"启用":"停用")}</td>
-            <td>{item.models.length}</td>
-            <td><Button variant="link" onClick={()=>open(item,true)}>{t("编辑")}</Button></td>
-          </tr>)}
-          {loadError&&<tr><td colSpan={6}>
-            <span role="alert">{t("模型供应商")} · {t("数据未加载")} · {loadError}</span>{" "}
-            <Button onClick={()=>setLoadAttempt(attempt=>attempt+1)}>{t("重试")}</Button>
-          </td></tr>}
-          {!providers.length&&!loadError&&<tr><td colSpan={6}>{t(loading?"加载中…":"还没有模型供应商。")}</td></tr>}
-        </tbody>
-      </Table>
-    </section>
-    {draft&&<Dialog open wide title={draft.name||t("自定义供应商")} closeLabel={t("关闭")} closeDisabled={busy}
-      onOpenChange={(open)=>{if(!open) closeDraft();}}>
-      <form className="ui-dialog-form" onSubmit={(event)=>{event.preventDefault();void save();}}>
-        <label>{t("供应商 ID")}
-          <Input required pattern="[a-z][a-z0-9-]{0,39}" readOnly={editing} value={draft.id}
-            onChange={(event)=>setDraft({...draft,id:event.target.value})}/>
-        </label>
-        <label>{t("名称")}
-          <Input required maxLength={80} value={draft.name} onChange={(event)=>setDraft({...draft,name:event.target.value})}/>
-        </label>
-        <label>{t("API 地址")}
-          <Input required type="url" maxLength={512} value={draft.base_url}
-            onChange={(event)=>setDraft({...draft,base_url:event.target.value})}/>
-        </label>
-        <label>API Key
-          <Input type="password" autoComplete="new-password" value={key}
-            placeholder={t(draft.has_key?"已配置，留空保留":"未配置")} onChange={(event)=>setKey(event.target.value)}/>
-        </label>
-        <label>{t("启用的模型 ID（每行一个）")}
-          <ShadTextarea className="ctl-input" rows={4} value={modelText} onChange={(event)=>setModelText(event.target.value)}/>
-          <small className="muted">{t("测试成功后自动填入发现的模型，点击保存生效。")}</small>
-        </label>
-        <ModelCapabilitiesEditor draft={capDraft} onChange={setCapDraft}
-          models={modelText.split(/\r?\n/).map((model)=>model.trim()).filter(Boolean)}
-          effortHints={effortHints}/>
-        <div>
-          <label style={{display:"inline-flex",alignItems:"center"}}>
-            <ShadCheckbox checked={draft.enabled} onCheckedChange={(enabled)=>setDraft({...draft,enabled})}/>
-            {t("启用供应商")}
-          </label>
+  return (
+    <>
+      <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
+        <div className="model-provider-heading">
+          <h3>{t("模型供应商")}</h3>
+          <Button disabled={loading || !!loadError} onClick={() => open(blank)}>
+            <Plus size={16} aria-hidden="true" />
+            {t("自定义供应商")}
+          </Button>
         </div>
-        <div className="memory-actions">
-          <Button type="button" disabled={busy} onClick={closeDraft}>{t("取消")}</Button>
-          <Button disabled={busy} onClick={(event)=>{
-            if(event.currentTarget.form?.reportValidity()) void save(true);
-          }}>{t("保存并测试连接")}</Button>
-          <Button type="submit" variant="primary" disabled={busy}>{t("保存")}</Button>
+        <div className="model-provider-grid">
+          {presets.map((preset) => {
+            const existing = providers.find((item) => item.id === preset.id);
+            return (
+              <Button
+                key={preset.id}
+                className="model-provider-card"
+                disabled={loading || !!loadError}
+                aria-label={`${preset.name} · ${t(existing ? "编辑" : "配置")}`}
+                onClick={() => openPreset(preset)}
+              >
+                <Plug size={18} aria-hidden="true" />
+                <span>
+                  <strong>{preset.name}</strong>
+                  <small>{t(existing ? "编辑" : "配置")}</small>
+                </span>
+              </Button>
+            );
+          })}
         </div>
-      </form>
-    </Dialog>}
-  </>;
+      </section>
+      <section className="knowledge-list-panel default-model-panel">
+        <div className="knowledge-list-toolbar">
+          <Input
+            list="default-model-options"
+            value={defaultModel}
+            maxLength={120}
+            aria-label={t("默认模型")}
+            placeholder={t("例如 local:deepseek:deepseek-v4-pro")}
+            onChange={(event) => setDefaultModel(event.target.value)}
+          />
+          <datalist id="default-model-options">
+            {modelOptions.map((model) => (
+              <option key={model} value={model} />
+            ))}
+          </datalist>
+          <Button variant="primary" disabled={savingDefault} onClick={() => void saveDefault()}>
+            {savingDefault ? t("保存中…") : t("保存默认模型")}
+          </Button>
+        </div>
+        <p className="muted">{t("新建 Agent 时未指定模型就用它；清空后保存等于取消设置。")}</p>
+        <p className="muted" role="status">
+          {defaultModelHint()}
+        </p>
+      </section>
+      <section className="knowledge-list-panel" aria-busy={loading}>
+        <Table aria-label={t("模型供应商")}>
+          <thead>
+            <tr>
+              {["名称", "API 地址", "密钥", "状态", "模型", "操作"].map((label) => (
+                <th key={label} scope="col">
+                  {t(label)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {providers.map((item) => (
+              <tr key={item.id}>
+                <td>{item.name}</td>
+                <td>{item.base_url}</td>
+                <td>{t(item.has_key ? "已配置" : "未配置")}</td>
+                <td>{t(item.enabled ? "启用" : "停用")}</td>
+                <td>{item.models.length}</td>
+                <td>
+                  <Button variant="link" onClick={() => open(item, true)}>
+                    {t("编辑")}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {loadError && (
+              <tr>
+                <td colSpan={6}>
+                  <span role="alert">
+                    {t("模型供应商")} · {t("数据未加载")} · {loadError}
+                  </span>{" "}
+                  <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t("重试")}</Button>
+                </td>
+              </tr>
+            )}
+            {!providers.length && !loadError && (
+              <tr>
+                <td colSpan={6}>{t(loading ? "加载中…" : "还没有模型供应商。")}</td>
+              </tr>
+            )}
+          </tbody>
+        </Table>
+      </section>
+      {draft && (
+        <Dialog
+          open
+          wide
+          title={draft.name || t("自定义供应商")}
+          closeLabel={t("关闭")}
+          closeDisabled={busy}
+          onOpenChange={(open) => {
+            if (!open) closeDraft();
+          }}
+        >
+          <form
+            className="ui-dialog-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <label>
+              {t("供应商 ID")}
+              <Input
+                required
+                pattern="[a-z][a-z0-9-]{0,39}"
+                readOnly={editing}
+                value={draft.id}
+                onChange={(event) => setDraft({...draft, id: event.target.value})}
+              />
+            </label>
+            <label>
+              {t("名称")}
+              <Input
+                required
+                maxLength={80}
+                value={draft.name}
+                onChange={(event) => setDraft({...draft, name: event.target.value})}
+              />
+            </label>
+            <label>
+              {t("API 地址")}
+              <Input
+                required
+                type="url"
+                maxLength={512}
+                value={draft.base_url}
+                onChange={(event) => setDraft({...draft, base_url: event.target.value})}
+              />
+            </label>
+            <label>
+              API Key
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={key}
+                placeholder={t(draft.has_key ? "已配置，留空保留" : "未配置")}
+                onChange={(event) => setKey(event.target.value)}
+              />
+            </label>
+            <label>
+              {t("启用的模型 ID（每行一个）")}
+              <ShadTextarea
+                className="ctl-input"
+                rows={4}
+                value={modelText}
+                onChange={(event) => setModelText(event.target.value)}
+              />
+              <small className="muted">{t("测试成功后自动填入发现的模型，点击保存生效。")}</small>
+            </label>
+            <ModelCapabilitiesEditor
+              draft={capDraft}
+              onChange={setCapDraft}
+              models={modelText
+                .split(/\r?\n/)
+                .map((model) => model.trim())
+                .filter(Boolean)}
+              effortHints={effortHints}
+            />
+            <div>
+              <label style={{display: "inline-flex", alignItems: "center"}}>
+                <ShadCheckbox
+                  checked={draft.enabled}
+                  onCheckedChange={(enabled) => setDraft({...draft, enabled})}
+                />
+                {t("启用供应商")}
+              </label>
+            </div>
+            <div className="memory-actions">
+              <Button type="button" disabled={busy} onClick={closeDraft}>
+                {t("取消")}
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={(event) => {
+                  if (event.currentTarget.form?.reportValidity()) void save(true);
+                }}
+              >
+                {t("保存并测试连接")}
+              </Button>
+              <Button type="submit" variant="primary" disabled={busy}>
+                {t("保存")}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </>
+  );
 }

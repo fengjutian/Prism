@@ -28,7 +28,9 @@
 }
 
 .profile-hero-avatar .ui-avatar {
-  box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(22, 52, 43, .08);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 18px rgba(22, 52, 43, 0.08);
 }
 
 .profile-avatar-edit {
@@ -44,7 +46,9 @@
   border-radius: 50%;
   background: var(--surface);
   color: var(--muted);
-  transition: color .15s, border-color .15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .profile-avatar-edit:hover:not(:disabled) {
@@ -53,7 +57,7 @@
 }
 
 .profile-avatar-edit:disabled {
-  opacity: .5;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -65,7 +69,7 @@
   margin: 0;
   font-size: clamp(18px, 1.5vw, 22px);
   font-weight: 680;
-  letter-spacing: -.01em;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -230,7 +234,9 @@
   border-radius: 10px;
   background: transparent;
   cursor: pointer;
-  transition: border-color .15s, background .15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
 .profile-builtin-option:hover:not(:disabled) {
@@ -244,7 +250,7 @@
 }
 
 .profile-builtin-option:disabled {
-  opacity: .55;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 

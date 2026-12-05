@@ -53,14 +53,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       const current = get().activeAgentId;
       // 当前选中的仍可用就保留；评测 Agent 在收起状态下不算「可用」，
       // 否则会留下一个列表里看不见、却在聊天页生效的选中项。
-      const currentUsable = agents.some((item) => item.id === current)
-        || (get().showEvalAgents && evalAgents.some((item) => item.id === current));
+      const currentUsable =
+        agents.some((item) => item.id === current) ||
+        (get().showEvalAgents && evalAgents.some((item) => item.id === current));
       set({
         agents,
         evalAgents,
-        activeAgentId: current && currentUsable
-          ? current
-          : agents[0]?.id ?? evalAgents[0]?.id ?? null,
+        activeAgentId: current && currentUsable ? current : (agents[0]?.id ?? evalAgents[0]?.id ?? null),
         loaded: true,
       });
     } catch (error) {
@@ -71,19 +70,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     }
   },
   setActive: (id) => set({activeAgentId: id}),
-  toggleEvalAgents: () => set((state) => {
-    const showEvalAgents = !state.showEvalAgents;
-    const hiddenCurrent = !showEvalAgents
-      && state.evalAgents.some((item) => item.id === state.activeAgentId);
-    return {
-      showEvalAgents,
-      // 收起时如果正停在某个评测 Agent 上，回落到第一个真实 Agent。
-      activeAgentId: hiddenCurrent ? state.agents[0]?.id ?? null : state.activeAgentId,
-    };
-  }),
-  upsert: (agent) => set((state) => agent.is_eval
-    ? {evalAgents: upsertInto(state.evalAgents, agent)}
-    : {agents: upsertInto(state.agents, agent)}),
+  toggleEvalAgents: () =>
+    set((state) => {
+      const showEvalAgents = !state.showEvalAgents;
+      const hiddenCurrent =
+        !showEvalAgents && state.evalAgents.some((item) => item.id === state.activeAgentId);
+      return {
+        showEvalAgents,
+        // 收起时如果正停在某个评测 Agent 上，回落到第一个真实 Agent。
+        activeAgentId: hiddenCurrent ? (state.agents[0]?.id ?? null) : state.activeAgentId,
+      };
+    }),
+  upsert: (agent) =>
+    set((state) =>
+      agent.is_eval
+        ? {evalAgents: upsertInto(state.evalAgents, agent)}
+        : {agents: upsertInto(state.agents, agent)},
+    ),
   create: async (name) => {
     try {
       const created = await api.createAgent({
@@ -98,14 +101,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       return null;
     }
   },
-  reset: () => set({
-    agents: [],
-    evalAgents: [],
-    showEvalAgents: false,
-    activeAgentId: null,
-    loaded: false,
-    loadFailed: false,
-  }),
+  reset: () =>
+    set({
+      agents: [],
+      evalAgents: [],
+      showEvalAgents: false,
+      activeAgentId: null,
+      loaded: false,
+      loadFailed: false,
+    }),
 }));
 
 export function useAgentsLoading() {
@@ -114,8 +118,10 @@ export function useAgentsLoading() {
 
 /** 当前选中的 Agent；agentId 变化时返回新对象，便于 hooks 依赖。 */
 export function useActiveAgent(): Agent | null {
-  return useWorkspace((state) =>
-    state.agents.find((agent) => agent.id === state.activeAgentId)
-    ?? state.evalAgents.find((agent) => agent.id === state.activeAgentId)
-    ?? null);
+  return useWorkspace(
+    (state) =>
+      state.agents.find((agent) => agent.id === state.activeAgentId) ??
+      state.evalAgents.find((agent) => agent.id === state.activeAgentId) ??
+      null,
+  );
 }

@@ -12,7 +12,9 @@ import "./styles/responsive.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <PreferencesProvider>
-      <UIApp><App/></UIApp>
+      <UIApp>
+        <App />
+      </UIApp>
     </PreferencesProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

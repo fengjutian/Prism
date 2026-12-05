@@ -1,27 +1,29 @@
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {PreferencesProvider} from "../../preferences/Preferences";
-import {ConfidentialityPanel,sensitivityColor} from "./ConfidentialityPanel";
+import {ConfidentialityPanel, sensitivityColor} from "./ConfidentialityPanel";
 
-function render(canManage=false):string {
+function render(canManage = false): string {
   return renderToStaticMarkup(
     <PreferencesProvider>
-      <ConfidentialityPanel canManage={canManage} onError={()=>undefined}/>
+      <ConfidentialityPanel canManage={canManage} onError={() => undefined} />
     </PreferencesProvider>,
   );
 }
 
-beforeEach(()=>{
+beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("agent-platform.theme","light");
-  vi.stubGlobal("matchMedia",()=>({
-    matches:false,addEventListener:()=>undefined,removeEventListener:()=>undefined,
+  localStorage.setItem("agent-platform.theme", "light");
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   }));
 });
 
-describe("数据分级面板",()=>{
-  it("渲染开关、级别定义与外发矩阵",()=>{
-    const html=render(true);
+describe("数据分级面板", () => {
+  it("渲染开关、级别定义与外发矩阵", () => {
+    const html = render(true);
     expect(html).toContain("启用数据分级");
     expect(html).toContain("级别定义");
     expect(html).toContain("外发目的地矩阵");
@@ -31,13 +33,13 @@ describe("数据分级面板",()=>{
     expect(html).toContain("默认关闭");
   });
 
-  it("只读角色看到权限说明",()=>{
-    const html=render(false);
+  it("只读角色看到权限说明", () => {
+    const html = render(false);
     expect(html).toContain("只能查看");
     expect(html).toContain("write:policy");
   });
 
-  it("级别颜色按严格程度递进",()=>{
+  it("级别颜色按严格程度递进", () => {
     expect(sensitivityColor("L4")).toBe("error");
     expect(sensitivityColor("L3")).toBe("warning");
     expect(sensitivityColor("L1")).toBe("default");

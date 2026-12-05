@@ -1,5 +1,7 @@
 [data-slot="collapsible-content"][hidden],
-.shadcn-input[hidden] { display: none; }
+.shadcn-input[hidden] {
+  display: none;
+}
 
 .shadcn-button:focus-visible,
 .shadcn-input:focus-visible,
@@ -24,9 +26,12 @@
   text-align: start;
   cursor: pointer;
 }
-[data-slot="collapsible-trigger"][aria-expanded="true"] > svg { transform: rotate(90deg); }
+[data-slot="collapsible-trigger"][aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
 
-[data-slot="checkbox"], [data-slot="radio-group-item"] {
+[data-slot="checkbox"],
+[data-slot="radio-group-item"] {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -38,13 +43,24 @@
   background: var(--surface);
   color: var(--on-accent);
 }
-[data-slot="radio-group-item"] { border-radius: 50%; }
-[data-slot="checkbox"][data-checked], [data-slot="radio-group-item"][data-checked] {
+[data-slot="radio-group-item"] {
+  border-radius: 50%;
+}
+[data-slot="checkbox"][data-checked],
+[data-slot="radio-group-item"][data-checked] {
   background: var(--accent);
   border-color: var(--accent);
 }
-[data-slot="checkbox"][data-disabled], [data-slot="radio-group-item"][data-disabled] { opacity: .5; }
-[data-slot="radio-group-indicator"] { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+[data-slot="checkbox"][data-disabled],
+[data-slot="radio-group-item"][data-disabled] {
+  opacity: 0.5;
+}
+[data-slot="radio-group-indicator"] {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
 
 [data-slot="select-trigger"] {
   display: inline-flex;
@@ -59,7 +75,9 @@
   color: var(--ink);
   font: inherit;
 }
-[data-slot="select-positioner"] { z-index: 2100; }
+[data-slot="select-positioner"] {
+  z-index: 2100;
+}
 [data-slot="select-content"] {
   min-width: var(--anchor-width);
   max-height: var(--available-height);
@@ -79,4 +97,7 @@
   padding: 6px 8px;
   border-radius: 5px;
 }
-[data-slot="select-item"][data-highlighted] { background: var(--accent-soft); color: var(--accent); }
+[data-slot="select-item"][data-highlighted] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

@@ -1,93 +1,118 @@
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import type {ComponentProps} from "react";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {bubblePositions, ChatMessages} from "./ChatMessages";
 import type {Agent, Message} from "../../../types";
 
-const agent:Agent = {
-  id:"a1",name:"会议纪要助手",description:null,system_prompt:"",model:"local:minimax",
-  supports_image_input:false,skill_names:[],created_at:"2026-12-03T06:00:00Z",
-  updated_at:"2026-12-03T06:00:00Z",
+const agent: Agent = {
+  id: "a1",
+  name: "会议纪要助手",
+  description: null,
+  system_prompt: "",
+  model: "local:minimax",
+  supports_image_input: false,
+  skill_names: [],
+  created_at: "2026-12-03T06:00:00Z",
+  updated_at: "2026-12-03T06:00:00Z",
 };
 
-function message(overrides:Partial<Message>):Message {
+function message(overrides: Partial<Message>): Message {
   return {
-    id:"m1",conversation_id:"c1",role:"assistant",content:"",
-    created_at:"2026-12-03T06:00:00Z",...overrides,
+    id: "m1",
+    conversation_id: "c1",
+    role: "assistant",
+    content: "",
+    created_at: "2026-12-03T06:00:00Z",
+    ...overrides,
   };
 }
 
-function render(props:Partial<ComponentProps<typeof ChatMessages>>={}):string {
+function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): string {
   return renderToStaticMarkup(
     <PreferencesProvider>
-      <ChatMessages messages={[]} agent={agent} busy={false} pendingText=""
-        streamText="" streamTools={[]} streamLogs={[]} {...props}/>
+      <ChatMessages
+        messages={[]}
+        agent={agent}
+        busy={false}
+        pendingText=""
+        streamText=""
+        streamTools={[]}
+        streamLogs={[]}
+        {...props}
+      />
     </PreferencesProvider>,
   );
 }
 
-beforeEach(()=>{
+beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("agent-platform.theme","light");
-  vi.stubGlobal("matchMedia",()=>({
-    matches:false,addEventListener:()=>undefined,removeEventListener:()=>undefined,
+  localStorage.setItem("agent-platform.theme", "light");
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   }));
 });
 
 describe("气泡位置", () => {
   it("同一方连续出现时区分首、中、尾", () => {
-    const positions=bubblePositions([
-      {id:"1",role:"user",content:""},
-      {id:"2",role:"assistant",content:""},
-      {id:"3",role:"assistant",content:""},
+    const positions = bubblePositions([
+      {id: "1", role: "user", content: ""},
+      {id: "2", role: "assistant", content: ""},
+      {id: "3", role: "assistant", content: ""},
     ]);
-    expect(positions).toEqual(["single","first","last"]);
+    expect(positions).toEqual(["single", "first", "last"]);
   });
 
   it("只有一条时是 single", () => {
-    expect(bubblePositions([{id:"1",role:"assistant",content:""}])).toEqual(["single"]);
+    expect(bubblePositions([{id: "1", role: "assistant", content: ""}])).toEqual(["single"]);
   });
 });
 
 describe("对话消息区", () => {
   it("助手回复按 Markdown 渲染，不再把 ** 当普通文本", () => {
-    const html=render({messages:[message({
-      role:"assistant",
-      content:"请提供与\"南极\"相关的会议记录。我将整理为：\n\n- **已确认决策**\n- **待办事项**（事项、负责人、截止日期）",
-    })]});
+    const html = render({
+      messages: [
+        message({
+          role: "assistant",
+          content:
+            '请提供与"南极"相关的会议记录。我将整理为：\n\n- **已确认决策**\n- **待办事项**（事项、负责人、截止日期）',
+        }),
+      ],
+    });
     expect(html).toContain("<strong>已确认决策</strong>");
     expect(html).toContain("<strong>待办事项</strong>");
     expect(html).not.toContain("**");
   });
 
   it("用户消息按纯文本显示", () => {
-    const html=render({messages:[message({role:"user", content:"南极"})]});
+    const html = render({messages: [message({role: "user", content: "南极"})]});
     expect(html).toContain("南极");
     expect(html).toContain("chat-message-plain");
   });
 
   it("每条消息都带发送者与头像", () => {
-    const html=render({messages:[message({role:"assistant", content:"你好"})]});
+    const html = render({messages: [message({role: "assistant", content: "你好"})]});
     expect(html).toContain("会议纪要助手");
     expect(html).toContain("cs-avatar");
   });
 
   it("模型还没出字时显示「正在思考」而不是空气泡", () => {
-    const html=render({busy:true, pendingText:"南极"});
+    const html = render({busy: true, pendingText: "南极"});
     expect(html).toContain("正在思考");
     expect(html).toContain("chat-message-plain");
     expect(html).not.toContain("<strong>");
   });
 
   it("流式输出按 Markdown 渲染并带运行中标记", () => {
-    const html=render({busy:true, streamText:"**进行中**"});
+    const html = render({busy: true, streamText: "**进行中**"});
     expect(html).toContain("<strong>进行中</strong>");
     expect(html).toContain("is-live");
   });
 
   it("工具调用出现在助手气泡里", () => {
-    const html=render({busy:true, streamText:"查完了", streamTools:["search:success"]});
+    const html = render({busy: true, streamText: "查完了", streamTools: ["search:success"]});
     expect(html).toContain("search:success");
     expect(html).toContain("chat-tool-events");
   });

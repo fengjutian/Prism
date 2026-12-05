@@ -1,8 +1,14 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
 import type {StreamHandlers} from "../api";
-import type {Conversation, KnowledgeDocumentMetadata, Message, SlashCommandSpec, ToolResultEntry} from "../types";
-import {matchSlashCommand,slashCommandArgs} from "../features/chat/slash/slashCommands";
+import type {
+  Conversation,
+  KnowledgeDocumentMetadata,
+  Message,
+  SlashCommandSpec,
+  ToolResultEntry,
+} from "../types";
+import {matchSlashCommand, slashCommandArgs} from "../features/chat/slash/slashCommands";
 import {sendMessageOverWs} from "../features/chat/transport/wsTransport";
 import {tr} from "../preferences/translator";
 import {useUi} from "./ui";
@@ -50,7 +56,7 @@ export function resetWsTransportCache(): void {
 }
 
 interface SendOptions {
-  artifactIds?:readonly string[];
+  artifactIds?: readonly string[];
   onApprovalRequired?: (tool: string) => void;
 }
 
@@ -59,7 +65,6 @@ const LOG_SEP = "\t";
 
 /** 执行日志总量上限：超出后丢弃最旧的记录，只保留尾部，避免长输出拖垮浏览器。 */
 const STREAM_LOG_LIMIT = 20000;
-
 
 /** 服务端斜杠命令的结果卡片：正文 + 结构化数据，随会话切换清空。 */
 export interface SlashResult {
@@ -145,7 +150,10 @@ interface ChatState {
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
   open: (conversation: Conversation) => Promise<void>;
-  create: (mode?:"ask"|"plan"|"craft", options?:{model?:string;knowledge_base_ids?:string[];knowledge_filters?:KnowledgeDocumentMetadata}) => Promise<void>;
+  create: (
+    mode?: "ask" | "plan" | "craft",
+    options?: {model?: string; knowledge_base_ids?: string[]; knowledge_filters?: KnowledgeDocumentMetadata},
+  ) => Promise<void>;
   remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
@@ -185,17 +193,22 @@ export const useChat = create<ChatState>((set, get) => ({
 
   load: async (agentId, focus = null) => {
     const token = ++messageLoad;
-    set({loadedAgentId: agentId, conversations: focus ? [focus] : [], conversation: null,
-      messages: [], messagesLoading: Boolean(focus), messagesFailed: false});
+    set({
+      loadedAgentId: agentId,
+      conversations: focus ? [focus] : [],
+      conversation: null,
+      messages: [],
+      messagesLoading: Boolean(focus),
+      messagesFailed: false,
+    });
     if (focus) {
       set({conversation: focus});
     }
     try {
       const page = await api.conversations(agentId);
       if (token !== messageLoad || get().loadedAgentId !== agentId) return;
-      const items = focus && !page.items.some((item) => item.id === focus.id)
-        ? [focus, ...page.items]
-        : page.items;
+      const items =
+        focus && !page.items.some((item) => item.id === focus.id) ? [focus, ...page.items] : page.items;
       set({conversations: items});
       if (focus) {
         set({conversation: focus});
@@ -212,8 +225,14 @@ export const useChat = create<ChatState>((set, get) => ({
   open: async (target) => {
     const token = ++messageLoad;
     // 换会话就清掉命令结果：上一个会话的卡片留在新会话里只会让人困惑。
-    set({conversation: target, messages: [], slashResults: [], slashRunning: null,
-      messagesLoading: true, messagesFailed: false});
+    set({
+      conversation: target,
+      messages: [],
+      slashResults: [],
+      slashRunning: null,
+      messagesLoading: true,
+      messagesFailed: false,
+    });
     try {
       const page = await api.messages(target.id);
       if (token === messageLoad) set({messages: page.items});
@@ -274,7 +293,7 @@ export const useChat = create<ChatState>((set, get) => ({
     const state = get();
     const text = state.input.trim();
     const conversation = state.conversation;
-    const artifactIds=options?.artifactIds;
+    const artifactIds = options?.artifactIds;
     if (!conversation || (!text && !files.length && !artifactIds?.length) || state.busy) return false;
     const command = files.length || artifactIds?.length ? undefined : matchSlashCommand(text);
     // 服务端命令不回模型：执行一次命令，把结果作为卡片挂到会话里。
@@ -304,7 +323,9 @@ export const useChat = create<ChatState>((set, get) => ({
     };
 
     const handlers: StreamHandlers = {
-      onStarted: (id) => { runId = id; },
+      onStarted: (id) => {
+        runId = id;
+      },
       onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
       onToolCall: (tool) => set((current) => ({streamTools: [...current.streamTools, tool]})),
       onToolResult: (tool, status, result, renderer) => {
@@ -333,7 +354,12 @@ export const useChat = create<ChatState>((set, get) => ({
       // 且前端手里有 token（cookie 会话模式下故意不存 token）才用。
       if (await wsTransportAvailable()) {
         await sendMessageOverWs({
-          conversationId, content: text, token: tokenStore.get(), handlers, files, artifactIds,
+          conversationId,
+          content: text,
+          token: tokenStore.get(),
+          handlers,
+          files,
+          artifactIds,
         });
       } else {
         await sendMessageStream(conversationId, text, handlers, files, artifactIds);
@@ -381,17 +407,19 @@ export const useChat = create<ChatState>((set, get) => ({
     });
     ui.clearError();
     try {
-      const result = await api.executeSlashCommand(
-        spec.name, conversation.id, args);
+      const result = await api.executeSlashCommand(spec.name, conversation.id, args);
       set((state) => ({
-        slashResults: [...state.slashResults, {
-          id: `slash-${Date.now()}-${state.slashResults.length}`,
-          command: result.command,
-          title: result.title,
-          content: result.content,
-          data: result.data ?? null,
-          createdAt: new Date().toISOString(),
-        }],
+        slashResults: [
+          ...state.slashResults,
+          {
+            id: `slash-${Date.now()}-${state.slashResults.length}`,
+            command: result.command,
+            title: result.title,
+            content: result.content,
+            data: result.data ?? null,
+            createdAt: new Date().toISOString(),
+          },
+        ],
       }));
       return true;
     } catch (error) {
@@ -404,9 +432,10 @@ export const useChat = create<ChatState>((set, get) => ({
 
   clearSlashResults: () => set({slashResults: []}),
 
-  removeSlashResult: (id) => set((state) => ({
-    slashResults: state.slashResults.filter((item) => item.id !== id),
-  })),
+  removeSlashResult: (id) =>
+    set((state) => ({
+      slashResults: state.slashResults.filter((item) => item.id !== id),
+    })),
 
   fork: async () => {
     const conversation = get().conversation;
@@ -416,8 +445,9 @@ export const useChat = create<ChatState>((set, get) => ({
       const page = await api.conversations(conversation.agent_id);
       set({conversations: page.items});
       await get().open(result.conversation);
-      useUi.getState().setNotice(
-        tr("已分叉出「{0}」，复制了 {1} 条消息", result.conversation.title, result.messages));
+      useUi
+        .getState()
+        .setNotice(tr("已分叉出「{0}」，复制了 {1} 条消息", result.conversation.title, result.messages));
     } catch (error) {
       useUi.getState().handle(error);
     }
@@ -440,8 +470,11 @@ export const useChat = create<ChatState>((set, get) => ({
   renameConversation: async (id, title) => {
     const updated = await api.updateConversation(id, {title});
     set((state) => ({
-      conversation: state.conversation?.id === id ? {...state.conversation,title:updated.title} : state.conversation,
-      conversations: state.conversations.map((item) => item.id === id ? {...item,title:updated.title} : item),
+      conversation:
+        state.conversation?.id === id ? {...state.conversation, title: updated.title} : state.conversation,
+      conversations: state.conversations.map((item) =>
+        item.id === id ? {...item, title: updated.title} : item,
+      ),
     }));
   },
 

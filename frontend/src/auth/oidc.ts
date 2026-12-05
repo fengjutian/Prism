@@ -45,8 +45,7 @@ export function getOidcConfig(): OidcConfig | null {
     clientId,
     scope: clean(env.VITE_OIDC_SCOPE) || "openid profile email",
     audience: clean(env.VITE_OIDC_AUDIENCE) || undefined,
-    redirectUri: clean(env.VITE_OIDC_REDIRECT_URI)
-      || `${window.location.origin}/auth/callback`,
+    redirectUri: clean(env.VITE_OIDC_REDIRECT_URI) || `${window.location.origin}/auth/callback`,
   };
 }
 
@@ -65,14 +64,13 @@ async function discover(config: OidcConfig): Promise<Discovery> {
   if (inflight) return inflight;
 
   const request = (async () => {
-    const response = await fetch(
-      `${config.issuer}/.well-known/openid-configuration`,
-      {headers: {Accept: "application/json"}},
-    );
+    const response = await fetch(`${config.issuer}/.well-known/openid-configuration`, {
+      headers: {Accept: "application/json"},
+    });
     if (!response.ok) {
       throw new Error(`无法读取 OIDC 配置（HTTP ${response.status}）`);
     }
-    const body = await response.json() as Record<string, unknown>;
+    const body = (await response.json()) as Record<string, unknown>;
     const authorizationEndpoint = String(body.authorization_endpoint ?? "");
     const tokenEndpoint = String(body.token_endpoint ?? "");
     if (!authorizationEndpoint || !tokenEndpoint) {
@@ -81,8 +79,7 @@ async function discover(config: OidcConfig): Promise<Discovery> {
     const value: Discovery = {
       authorizationEndpoint,
       tokenEndpoint,
-      endSessionEndpoint: body.end_session_endpoint
-        ? String(body.end_session_endpoint) : undefined,
+      endSessionEndpoint: body.end_session_endpoint ? String(body.end_session_endpoint) : undefined,
     };
     discoveryCache.set(config.issuer, {at: Date.now(), value});
     return value;
@@ -196,7 +193,7 @@ export async function finishOidcLogin(params: URLSearchParams): Promise<OidcLogi
     },
     body,
   });
-  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+  const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok || payload.error) {
     const message = String(payload.error_description ?? payload.error ?? `HTTP ${response.status}`);
     throw new Error(`换取 access token 失败：${message}`);

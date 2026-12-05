@@ -5,42 +5,61 @@
  * 所以先 fetch 成 blob URL。`avatar_sha256` 变化会触发重新拉取；
  * 同一个 (agentId, sha) 在 api 层有缓存，列表滚动不会重复请求。
  */
-import {useEffect,useState} from "react";
+import {useEffect, useState} from "react";
 import {api} from "../../api";
 import type {Agent} from "../../types";
 import {DiceAvatar} from "./DiceAvatar";
 
-export function AgentAvatar({agent,size=32,shape="circle",className,title}:{
-  agent:Pick<Agent,"id"|"avatar_sha256">;
-  size?:number;
-  shape?:"circle"|"square";
-  className?:string;
-  title?:string;
+export function AgentAvatar({
+  agent,
+  size = 32,
+  shape = "circle",
+  className,
+  title,
+}: {
+  agent: Pick<Agent, "id" | "avatar_sha256">;
+  size?: number;
+  shape?: "circle" | "square";
+  className?: string;
+  title?: string;
 }) {
   const sha = agent.avatar_sha256 ?? "";
-  const [src,setSrc] = useState<string|null>(null);
+  const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if(!sha){ setSrc(null); return; }
+    if (!sha) {
+      setSrc(null);
+      return;
+    }
     let cancelled = false;
-    void api.agentAvatarUrl(agent.id, sha)
-      .then((url)=>{ if(!cancelled) setSrc(url); })
-      .catch(()=>{ /* 拉取失败回退到生成头像 */ });
-    return () => { cancelled = true; };
-  },[agent.id, sha]);
+    void api
+      .agentAvatarUrl(agent.id, sha)
+      .then((url) => {
+        if (!cancelled) setSrc(url);
+      })
+      .catch(() => {
+        /* 拉取失败回退到生成头像 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [agent.id, sha]);
 
-  if(src){
-    return <img
-      className={`ui-avatar ui-avatar-${shape}${className ? ` ${className}` : ""}`}
-      src={src}
-      width={size}
-      height={size}
-      alt={title ?? ""}
-      aria-hidden={title ? undefined : true}
-      decoding="async"
-      style={{objectFit:"cover"}}
-    />;
+  if (src) {
+    return (
+      <img
+        className={`ui-avatar ui-avatar-${shape}${className ? ` ${className}` : ""}`}
+        src={src}
+        width={size}
+        height={size}
+        alt={title ?? ""}
+        aria-hidden={title ? undefined : true}
+        decoding="async"
+        style={{objectFit: "cover"}}
+      />
+    );
   }
-  return <DiceAvatar seed={agent.id} kind="agent" size={size} shape={shape}
-    className={className} title={title}/>;
+  return (
+    <DiceAvatar seed={agent.id} kind="agent" size={size} shape={shape} className={className} title={title} />
+  );
 }

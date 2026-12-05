@@ -1,4 +1,4 @@
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {BackupPanel} from "./BackupPanel";
@@ -12,32 +12,34 @@ import {BackupPanel} from "./BackupPanel";
  * 两条路径都还在、落盘区块没有把导入/恢复挤掉。
  */
 
-function render():string {
+function render(): string {
   return renderToStaticMarkup(
     <PreferencesProvider>
-      <BackupPanel tenantId="default" onError={()=>undefined} onRestored={()=>undefined}/>
+      <BackupPanel tenantId="default" onError={() => undefined} onRestored={() => undefined} />
     </PreferencesProvider>,
   );
 }
 
-beforeEach(()=>{
+beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("agent-platform.theme","light");
-  vi.stubGlobal("matchMedia",()=>({
-    matches:false,addEventListener:()=>undefined,removeEventListener:()=>undefined,
+  localStorage.setItem("agent-platform.theme", "light");
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   }));
 });
 
-describe("备份与恢复面板",()=>{
-  it("导出与恢复两条老路径还在",()=>{
-    const html=render();
+describe("备份与恢复面板", () => {
+  it("导出与恢复两条老路径还在", () => {
+    const html = render();
     expect(html).toContain("下载 JSON 备份");
     expect(html).toContain("恢复备份");
     expect(html).toContain("选择 JSON 备份文件");
   });
 
-  it("落盘备份区块带出手动触发与执行记录",()=>{
-    const html=render();
+  it("落盘备份区块带出手动触发与执行记录", () => {
+    const html = render();
     expect(html).toContain("落盘备份");
     expect(html).toContain("立即备份到存储");
     expect(html).toContain("执行记录");

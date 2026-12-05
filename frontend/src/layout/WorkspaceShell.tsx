@@ -1,10 +1,19 @@
 import {Button as ShadButton} from "../shared/ui/shadcn";
-import {useEffect,useRef,useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
-import {FlaskConical, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, ShieldAlert} from "lucide-react";
+import {
+  FlaskConical,
+  Menu as MenuIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Server,
+  ShieldAlert,
+} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
@@ -18,201 +27,292 @@ import {useServerStatus} from "../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
 import "./workspace.css";
 
-export function WorkspaceShell({children}:{children:ReactNode}) {
-  const {t,hiddenNavItems}=usePreferences();
-  const navigate=useNavigate();
-  const location=useLocation();
-  const screens=Grid.useBreakpoint();
-  const compact=screens.lg===false;
-  const [drawerOpen,setDrawerOpen]=useState(false);
-  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
-  const [expandedGroups,setExpandedGroups]=useState<string[]>(["工作区"]);
-  const [serverOpen,setServerOpen]=useState(false);
-  const openCommand=useDesktopUi((state)=>state.openCommand);
-  const server=useServerStatus();
-  const me=useAuth((state)=>state.me);
-  const expire=useAuth((state)=>state.expire);
-  const [endingImpersonation,setEndingImpersonation]=useState(false);
+export function WorkspaceShell({children}: {children: ReactNode}) {
+  const {t, hiddenNavItems} = usePreferences();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const screens = Grid.useBreakpoint();
+  const compact = screens.lg === false;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(["工作区"]);
+  const [serverOpen, setServerOpen] = useState(false);
+  const openCommand = useDesktopUi((state) => state.openCommand);
+  const server = useServerStatus();
+  const me = useAuth((state) => state.me);
+  const expire = useAuth((state) => state.expire);
+  const [endingImpersonation, setEndingImpersonation] = useState(false);
 
   async function endImpersonation() {
     setEndingImpersonation(true);
-    try { await api.endImpersonation(); }
-    catch { /* 令牌可能已失效：照样退出 */ }
-    finally {
+    try {
+      await api.endImpersonation();
+    } catch {
+      /* 令牌可能已失效：照样退出 */
+    } finally {
       setEndingImpersonation(false);
       expire();
     }
   }
 
-  const agents=useWorkspace((state)=>state.agents);
-  const evalAgents=useWorkspace((state)=>state.evalAgents);
-  const showEvalAgents=useWorkspace((state)=>state.showEvalAgents);
-  const toggleEvalAgents=useWorkspace((state)=>state.toggleEvalAgents);
-  const agentsLoading=useAgentsLoading();
-  const agentsFailed=useWorkspace((state)=>state.loadFailed);
-  const loadAgents=useWorkspace((state)=>state.load);
-  const activeAgent=useActiveAgent();
-  const setActive=useWorkspace((state)=>state.setActive);
-  const createConversation=useChat((state)=>state.create);
+  const agents = useWorkspace((state) => state.agents);
+  const evalAgents = useWorkspace((state) => state.evalAgents);
+  const showEvalAgents = useWorkspace((state) => state.showEvalAgents);
+  const toggleEvalAgents = useWorkspace((state) => state.toggleEvalAgents);
+  const agentsLoading = useAgentsLoading();
+  const agentsFailed = useWorkspace((state) => state.loadFailed);
+  const loadAgents = useWorkspace((state) => state.load);
+  const activeAgent = useActiveAgent();
+  const setActive = useWorkspace((state) => state.setActive);
+  const createConversation = useChat((state) => state.create);
 
-  const view=location.pathname.split("/")[1]||"chat";
-  const agentStripRef=useRef<HTMLElement>(null);
-  useEffect(()=>{
-    const strip=agentStripRef.current;
-    if(!strip) return;
+  const view = location.pathname.split("/")[1] || "chat";
+  const agentStripRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const strip = agentStripRef.current;
+    if (!strip) return;
 
-    function scrollWithWheel(event:WheelEvent) {
-      if(!strip || event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
-      const maxScroll=strip.scrollWidth-strip.clientWidth;
-      if(maxScroll<=0 || (event.deltaY<0 ? strip.scrollLeft<=0 : strip.scrollLeft>=maxScroll)) return;
-      const unit=event.deltaMode===1 ? 16 : event.deltaMode===2 ? strip.clientWidth : 1;
+    function scrollWithWheel(event: WheelEvent) {
+      if (!strip || event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+      const maxScroll = strip.scrollWidth - strip.clientWidth;
+      if (maxScroll <= 0 || (event.deltaY < 0 ? strip.scrollLeft <= 0 : strip.scrollLeft >= maxScroll))
+        return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1;
       event.preventDefault();
-      strip.scrollLeft+=event.deltaY*unit;
+      strip.scrollLeft += event.deltaY * unit;
     }
 
-    strip.addEventListener("wheel",scrollWithWheel,{passive:false});
-    return ()=>strip.removeEventListener("wheel",scrollWithWheel);
-  },[compact,view]);
-  const title=view==="chat" ? activeAgent?.name ?? titleFor(location.pathname) : titleFor(location.pathname);
+    strip.addEventListener("wheel", scrollWithWheel, {passive: false});
+    return () => strip.removeEventListener("wheel", scrollWithWheel);
+  }, [compact, view]);
+  const title =
+    view === "chat" ? (activeAgent?.name ?? titleFor(location.pathname)) : titleFor(location.pathname);
   // 个人资料不在侧边导航里（入口在账号菜单），但它确实属于「账号」这一类。
-  const currentGroup=navigation.find((group)=>group.items.some((item)=>item.id===view))?.label
-    ?? (view==="profile" ? "账号" : undefined);
+  const currentGroup =
+    navigation.find((group) => group.items.some((item) => item.id === view))?.label ??
+    (view === "profile" ? "账号" : undefined);
 
   // 切到新分组时自动展开一次；用户手动收起后不再强行弹开。
-  useEffect(()=>{
-    if(!currentGroup) return;
-    setExpandedGroups((groups)=>groups.includes(currentGroup)?groups:[...groups,currentGroup]);
-  },[currentGroup]);
-  const hiddenNavItemSet=new Set(hiddenNavItems);
-  const menuItems:MenuItem[]=navigation.map((group)=>({
-    key:group.label,
-    label:t(group.label),
-    children:group.items.filter((item)=>!hiddenNavItemSet.has(item.id))
-      .map((item)=>({key:item.id,icon:item.icon,label:t(item.label)})),
-  })).filter((group)=>group.children.length>0);
+  useEffect(() => {
+    if (!currentGroup) return;
+    setExpandedGroups((groups) => (groups.includes(currentGroup) ? groups : [...groups, currentGroup]));
+  }, [currentGroup]);
+  const hiddenNavItemSet = new Set(hiddenNavItems);
+  const menuItems: MenuItem[] = navigation
+    .map((group) => ({
+      key: group.label,
+      label: t(group.label),
+      children: group.items
+        .filter((item) => !hiddenNavItemSet.has(item.id))
+        .map((item) => ({key: item.id, icon: item.icon, label: t(item.label)})),
+    }))
+    .filter((group) => group.children.length > 0);
 
-  const closeMobile=()=>setDrawerOpen(false);
+  const closeMobile = () => setDrawerOpen(false);
   // 评测 Agent 默认不出现：每跑一次评测就多出好几条，混在真实 Agent 里
   // 会让工作区看着像被污染了。它们在评测侧仍然可查，这里给一个展开开关。
-  const stripAgents=showEvalAgents ? [...agents, ...evalAgents] : agents;
-  const agentList=<section className="agent-list" aria-label="Agent" ref={compact?undefined:agentStripRef}>
-      {compact&&<div className="label">Agent</div>}
-      {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
-      {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
-      {stripAgents.map((agent)=><ShadButton type="button" key={agent.id}
-        className={`agent ${agent.is_eval?"is-eval":""} ${activeAgent?.id===agent.id?"active":""}`}
-        aria-pressed={activeAgent?.id===agent.id}
-        onClick={()=>{
-          setActive(agent.id);
-          closeMobile();
-        }}>
-        <AgentAvatar agent={agent} size={compact?29:22} shape="square"/>
-        <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
-      </ShadButton>)}
-      {evalAgents.length>0&&<ShadButton type="button"
-        className={`agent agent-eval-toggle ${showEvalAgents?"active":""}`}
-        aria-pressed={showEvalAgents}
-        title={t("评测脚本自动创建的 Agent，默认不显示")}
-        onClick={toggleEvalAgents}>
-        <FlaskConical size={compact?29:22} aria-hidden="true"/>
-        <span><strong>{showEvalAgents
-          ? t("收起评测 Agent")
-          : t("评测 Agent ({0})",evalAgents.length)}</strong></span>
-      </ShadButton>}
-    </section>;
-
-  const sidebar=<>
-    <div className="sidebar-head">
-      <BrandMark size={34}/>
-      <div className="sidebar-brand-copy">
-        <strong>Prism</strong>
-        <small>{t("桌面工作区")}</small>
-      </div>
-      {!compact&&<Button type="text" className="sidebar-collapse-button" icon={<PanelLeftClose size={17} strokeWidth={1.75}/>} 
-        aria-label={t("收起主导航")} title={t("收起主导航")} onClick={()=>setSidebarCollapsed(true)}/>} 
-    </div>
-    <ShadButton type="button" className="sidebar-command" onClick={()=>{openCommand();closeMobile();}}>
-      <Search size={16} aria-hidden="true"/>
-      <span>{t("搜索或跳转")}</span>
-      <kbd>Ctrl K</kbd>
-    </ShadButton>
-    <div className="sidebar-scroll">
-      <nav className="workspace-nav" aria-label={t("工作区导航")}>
-        <Menu selectedKeys={[view]} openKeys={expandedGroups}
-          onOpenChange={(keys)=>setExpandedGroups(keys)}
-          items={menuItems}
-          onClick={({key})=>{
-            navigate(viewPath(key));
+  const stripAgents = showEvalAgents ? [...agents, ...evalAgents] : agents;
+  const agentList = (
+    <section className="agent-list" aria-label="Agent" ref={compact ? undefined : agentStripRef}>
+      {compact && <div className="label">Agent</div>}
+      {agentsLoading && (
+        <div className="ui-card-loading">
+          <Spin />
+        </div>
+      )}
+      {agentsFailed && (
+        <Button size="small" onClick={() => void loadAgents()}>
+          {t("重试")}
+        </Button>
+      )}
+      {stripAgents.map((agent) => (
+        <ShadButton
+          type="button"
+          key={agent.id}
+          className={`agent ${agent.is_eval ? "is-eval" : ""} ${activeAgent?.id === agent.id ? "active" : ""}`}
+          aria-pressed={activeAgent?.id === agent.id}
+          onClick={() => {
+            setActive(agent.id);
             closeMobile();
-          }}/>
-      </nav>
-      {compact&&view==="chat"&&agentList}
-    </div>
-    <footer>
-      <NavLink className="workspace-settings" to={viewPath(settingsItem.id)} onClick={closeMobile}>
-        {settingsItem.icon}{t(settingsItem.label)}
-      </NavLink>
-    </footer>
-  </>;
-
-  return <div className="shell workspace">
-    {!compact&&!sidebarCollapsed&&<aside className="sidebar">{sidebar}</aside>}
-    <Drawer placement="left" width={280} open={compact&&drawerOpen} onClose={closeMobile}>
-      <div className="drawer-sidebar">{sidebar}</div>
-    </Drawer>
-    <main className="workspace-main" data-view={view}>
-      <header className="workspace-header">
-        {!compact&&sidebarCollapsed&&<Button type="text" className="panel-expand-button"
-          icon={<PanelLeftOpen size={18} strokeWidth={1.75}/>} aria-label={t("展开主导航")} title={t("展开主导航")}
-          onClick={()=>setSidebarCollapsed(false)}/>} 
-        {compact&&<Button type="text" className="sidebar-toggle" icon={<MenuIcon size={18} strokeWidth={1.75}/>}
-          aria-label={t("打开导航")} onClick={()=>setDrawerOpen(true)}/>}
-        <div className="workspace-heading">
-          <div className="workspace-crumb">
-            <span>Prism</span>
-            <span aria-hidden="true">/</span>
-            <span>{currentGroup ? t(currentGroup) : t("工作区")}</span>
-          </div>
-          <h1>
-            <span className="workspace-title-icon" aria-hidden="true">{navItems.find((item)=>item.id===view)?.icon}</span>
-            {view==="chat" ? title : t(title)}
-          </h1>
-        </div>
-        <div className="workspace-actions">
-          <ShadButton type="button" className="workspace-command" onClick={openCommand}>
-            <Search size={15} aria-hidden="true"/>
-            <span>{t("搜索")}</span>
-            <kbd>Ctrl K</kbd>
-          </ShadButton>
-          {view==="chat"&&activeAgent&&<Button type="primary"
-            icon={<Plus size={16}/>}
-            onClick={()=>void createConversation()}>{t("新建会话")}</Button>}
-        </div>
-      </header>
-      {me?.impersonator&&<div className="impersonation-banner" role="status">
-        <ShieldAlert size={15} aria-hidden="true"/>
-        <span>{t("正在以 {0} 的身份操作（{1}）",me.impersonator,me.impersonation_mode==="read_write"?t("读写"):t("只读"))}</span>
-        <Button size="small" danger loading={endingImpersonation}
-          onClick={()=>void endImpersonation()}>{t("结束代操作")}</Button>
-      </div>}
-      {view==="chat"?<>
-        {!compact&&<div className="workspace-agent-strip">{agentList}</div>}
-        <div className="workspace-chat-body">{children}</div>
-      </>:children}
-      <footer className="workspace-statusbar">
-        <span className={`status-chip is-${server.status}`}>
-          <span className={`status-dot is-${server.status}`} aria-hidden="true"/>
-          {server.status==="online"?t("服务已连接"):server.status==="checking"?t("正在连接…"):t("服务未连接")}
-        </span>
-        <span className="status-divider" aria-hidden="true">·</span>
-        <ShadButton type="button" className="status-server" onClick={()=>setServerOpen(true)}>
-          <Server size={12} aria-hidden="true"/>{server.address}
+          }}
+        >
+          <AgentAvatar agent={agent} size={compact ? 29 : 22} shape="square" />
+          <span>
+            <strong>{agent.name}</strong>
+            <small>{agent.model}</small>
+          </span>
         </ShadButton>
-        <span className="status-spacer"/>
-        <span className="status-meta">v{server.version || "0.1.0"}</span>
-        <span className="status-meta status-desktop">Desktop</span>
+      ))}
+      {evalAgents.length > 0 && (
+        <ShadButton
+          type="button"
+          className={`agent agent-eval-toggle ${showEvalAgents ? "active" : ""}`}
+          aria-pressed={showEvalAgents}
+          title={t("评测脚本自动创建的 Agent，默认不显示")}
+          onClick={toggleEvalAgents}
+        >
+          <FlaskConical size={compact ? 29 : 22} aria-hidden="true" />
+          <span>
+            <strong>{showEvalAgents ? t("收起评测 Agent") : t("评测 Agent ({0})", evalAgents.length)}</strong>
+          </span>
+        </ShadButton>
+      )}
+    </section>
+  );
+
+  const sidebar = (
+    <>
+      <div className="sidebar-head">
+        <BrandMark size={34} />
+        <div className="sidebar-brand-copy">
+          <strong>Prism</strong>
+          <small>{t("桌面工作区")}</small>
+        </div>
+        {!compact && (
+          <Button
+            type="text"
+            className="sidebar-collapse-button"
+            icon={<PanelLeftClose size={17} strokeWidth={1.75} />}
+            aria-label={t("收起主导航")}
+            title={t("收起主导航")}
+            onClick={() => setSidebarCollapsed(true)}
+          />
+        )}
+      </div>
+      <ShadButton
+        type="button"
+        className="sidebar-command"
+        onClick={() => {
+          openCommand();
+          closeMobile();
+        }}
+      >
+        <Search size={16} aria-hidden="true" />
+        <span>{t("搜索或跳转")}</span>
+        <kbd>Ctrl K</kbd>
+      </ShadButton>
+      <div className="sidebar-scroll">
+        <nav className="workspace-nav" aria-label={t("工作区导航")}>
+          <Menu
+            selectedKeys={[view]}
+            openKeys={expandedGroups}
+            onOpenChange={(keys) => setExpandedGroups(keys)}
+            items={menuItems}
+            onClick={({key}) => {
+              navigate(viewPath(key));
+              closeMobile();
+            }}
+          />
+        </nav>
+        {compact && view === "chat" && agentList}
+      </div>
+      <footer>
+        <NavLink className="workspace-settings" to={viewPath(settingsItem.id)} onClick={closeMobile}>
+          {settingsItem.icon}
+          {t(settingsItem.label)}
+        </NavLink>
       </footer>
-    </main>
-    <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen}/>
-  </div>;
+    </>
+  );
+
+  return (
+    <div className="shell workspace">
+      {!compact && !sidebarCollapsed && <aside className="sidebar">{sidebar}</aside>}
+      <Drawer placement="left" width={280} open={compact && drawerOpen} onClose={closeMobile}>
+        <div className="drawer-sidebar">{sidebar}</div>
+      </Drawer>
+      <main className="workspace-main" data-view={view}>
+        <header className="workspace-header">
+          {!compact && sidebarCollapsed && (
+            <Button
+              type="text"
+              className="panel-expand-button"
+              icon={<PanelLeftOpen size={18} strokeWidth={1.75} />}
+              aria-label={t("展开主导航")}
+              title={t("展开主导航")}
+              onClick={() => setSidebarCollapsed(false)}
+            />
+          )}
+          {compact && (
+            <Button
+              type="text"
+              className="sidebar-toggle"
+              icon={<MenuIcon size={18} strokeWidth={1.75} />}
+              aria-label={t("打开导航")}
+              onClick={() => setDrawerOpen(true)}
+            />
+          )}
+          <div className="workspace-heading">
+            <div className="workspace-crumb">
+              <span>Prism</span>
+              <span aria-hidden="true">/</span>
+              <span>{currentGroup ? t(currentGroup) : t("工作区")}</span>
+            </div>
+            <h1>
+              <span className="workspace-title-icon" aria-hidden="true">
+                {navItems.find((item) => item.id === view)?.icon}
+              </span>
+              {view === "chat" ? title : t(title)}
+            </h1>
+          </div>
+          <div className="workspace-actions">
+            <ShadButton type="button" className="workspace-command" onClick={openCommand}>
+              <Search size={15} aria-hidden="true" />
+              <span>{t("搜索")}</span>
+              <kbd>Ctrl K</kbd>
+            </ShadButton>
+            {view === "chat" && activeAgent && (
+              <Button type="primary" icon={<Plus size={16} />} onClick={() => void createConversation()}>
+                {t("新建会话")}
+              </Button>
+            )}
+          </div>
+        </header>
+        {me?.impersonator && (
+          <div className="impersonation-banner" role="status">
+            <ShieldAlert size={15} aria-hidden="true" />
+            <span>
+              {t(
+                "正在以 {0} 的身份操作（{1}）",
+                me.impersonator,
+                me.impersonation_mode === "read_write" ? t("读写") : t("只读"),
+              )}
+            </span>
+            <Button size="small" danger loading={endingImpersonation} onClick={() => void endImpersonation()}>
+              {t("结束代操作")}
+            </Button>
+          </div>
+        )}
+        {view === "chat" ? (
+          <>
+            {!compact && <div className="workspace-agent-strip">{agentList}</div>}
+            <div className="workspace-chat-body">{children}</div>
+          </>
+        ) : (
+          children
+        )}
+        <footer className="workspace-statusbar">
+          <span className={`status-chip is-${server.status}`}>
+            <span className={`status-dot is-${server.status}`} aria-hidden="true" />
+            {server.status === "online"
+              ? t("服务已连接")
+              : server.status === "checking"
+                ? t("正在连接…")
+                : t("服务未连接")}
+          </span>
+          <span className="status-divider" aria-hidden="true">
+            ·
+          </span>
+          <ShadButton type="button" className="status-server" onClick={() => setServerOpen(true)}>
+            <Server size={12} aria-hidden="true" />
+            {server.address}
+          </ShadButton>
+          <span className="status-spacer" />
+          <span className="status-meta">v{server.version || "0.1.0"}</span>
+          <span className="status-meta status-desktop">Desktop</span>
+        </footer>
+      </main>
+      <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen} />
+    </div>
+  );
 }

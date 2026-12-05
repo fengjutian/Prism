@@ -11,85 +11,119 @@ import type {WsSocket} from "./wsClient";
  */
 
 class FakeSocket implements WsSocket {
-  sent:string[]=[];
-  closed=false;
-  onopen:((event:Event)=>void)|null=null;
-  onmessage:((event:MessageEvent)=>void)|null=null;
-  onclose:((event:CloseEvent)=>void)|null=null;
-  onerror:((event:Event)=>void)|null=null;
+  sent: string[] = [];
+  closed = false;
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
 
-  send(data:string):void { this.sent.push(data); }
-  close():void { this.closed=true; }
-  open():void { this.onopen?.({} as Event); }
-  emit(frame:unknown):void { this.onmessage?.({data:JSON.stringify(frame)} as MessageEvent); }
-  emitRaw(text:string):void { this.onmessage?.({data:text} as MessageEvent); }
-  closeWith(code=1006,reason=""):void { this.onclose?.({code,reason} as CloseEvent); }
+  send(data: string): void {
+    this.sent.push(data);
+  }
+  close(): void {
+    this.closed = true;
+  }
+  open(): void {
+    this.onopen?.({} as Event);
+  }
+  emit(frame: unknown): void {
+    this.onmessage?.({data: JSON.stringify(frame)} as MessageEvent);
+  }
+  emitRaw(text: string): void {
+    this.onmessage?.({data: text} as MessageEvent);
+  }
+  closeWith(code = 1006, reason = ""): void {
+    this.onclose?.({code, reason} as CloseEvent);
+  }
 }
 
-function newHandlers(){
+function newHandlers() {
   return {
-    onStarted:vi.fn(),
-    onDelta:vi.fn(),
-    onToolCall:vi.fn(),
-    onToolResult:vi.fn(),
-    onToolLog:vi.fn(),
-    onCompleted:vi.fn(),
-    onEnd:vi.fn(),
-    onApprovalRequired:vi.fn(),
-    onError:vi.fn(),
+    onStarted: vi.fn(),
+    onDelta: vi.fn(),
+    onToolCall: vi.fn(),
+    onToolResult: vi.fn(),
+    onToolLog: vi.fn(),
+    onCompleted: vi.fn(),
+    onEnd: vi.fn(),
+    onApprovalRequired: vi.fn(),
+    onError: vi.fn(),
   };
 }
 
-describe("帧 → 回调的映射",()=>{
-  it("事件名与 SSE 一致，载荷形状也一致",()=>{
-    const handlers=newHandlers();
+describe("帧 → 回调的映射", () => {
+  it("事件名与 SSE 一致，载荷形状也一致", () => {
+    const handlers = newHandlers();
 
-    dispatchWsEvent({type:"run.started",run_id:"r1",seq:1},handlers);
-    dispatchWsEvent({type:"delta",text:"你好",seq:2},handlers);
-    dispatchWsEvent({type:"tool.call",tool:"echo",seq:3},handlers);
-    dispatchWsEvent({type:"tool.result",tool:"echo",status:"ok",result:{v:1},renderer:"custom",seq:4},handlers);
-    dispatchWsEvent({type:"tool.log",tool:"echo",stream:"stdout",text:"log",seq:5},handlers);
-    dispatchWsEvent({type:"completed",run_id:"r1",user_message:{id:"u"},assistant_message:{id:"a"},seq:6},handlers);
-    dispatchWsEvent({type:"stream.end",status:"succeeded",seq:7},handlers);
-    dispatchWsEvent({type:"run.waiting_approval",approval_id:"ap1",tool:"echo",seq:8},handlers);
-    dispatchWsEvent({type:"error",code:"validation_error",message:"坏了",seq:9},handlers);
+    dispatchWsEvent({type: "run.started", run_id: "r1", seq: 1}, handlers);
+    dispatchWsEvent({type: "delta", text: "你好", seq: 2}, handlers);
+    dispatchWsEvent({type: "tool.call", tool: "echo", seq: 3}, handlers);
+    dispatchWsEvent(
+      {type: "tool.result", tool: "echo", status: "ok", result: {v: 1}, renderer: "custom", seq: 4},
+      handlers,
+    );
+    dispatchWsEvent({type: "tool.log", tool: "echo", stream: "stdout", text: "log", seq: 5}, handlers);
+    dispatchWsEvent(
+      {type: "completed", run_id: "r1", user_message: {id: "u"}, assistant_message: {id: "a"}, seq: 6},
+      handlers,
+    );
+    dispatchWsEvent({type: "stream.end", status: "succeeded", seq: 7}, handlers);
+    dispatchWsEvent({type: "run.waiting_approval", approval_id: "ap1", tool: "echo", seq: 8}, handlers);
+    dispatchWsEvent({type: "error", code: "validation_error", message: "坏了", seq: 9}, handlers);
 
     expect(handlers.onStarted).toHaveBeenCalledWith("r1");
     expect(handlers.onDelta).toHaveBeenCalledWith("你好");
     expect(handlers.onToolCall).toHaveBeenCalledWith("echo");
-    expect(handlers.onToolResult).toHaveBeenCalledWith("echo","ok",{v:1},"custom");
-    expect(handlers.onToolLog).toHaveBeenCalledWith("echo","stdout","log");
-    expect(handlers.onCompleted).toHaveBeenCalledWith({run_id:"r1",user_message:{id:"u"},assistant_message:{id:"a"}});
-    expect(handlers.onEnd).toHaveBeenCalledWith("succeeded",undefined);
-    expect(handlers.onApprovalRequired).toHaveBeenCalledWith("ap1","echo");
-    expect(handlers.onError).toHaveBeenCalledWith("validation_error","坏了");
+    expect(handlers.onToolResult).toHaveBeenCalledWith("echo", "ok", {v: 1}, "custom");
+    expect(handlers.onToolLog).toHaveBeenCalledWith("echo", "stdout", "log");
+    expect(handlers.onCompleted).toHaveBeenCalledWith({
+      run_id: "r1",
+      user_message: {id: "u"},
+      assistant_message: {id: "a"},
+    });
+    expect(handlers.onEnd).toHaveBeenCalledWith("succeeded", undefined);
+    expect(handlers.onApprovalRequired).toHaveBeenCalledWith("ap1", "echo");
+    expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了");
   });
 
-  it("认不出的事件静默忽略，不打断这一帧",()=>{
-    const handlers=newHandlers();
-    expect(()=>dispatchWsEvent({type:"未来事件",x:1},handlers)).not.toThrow();
+  it("认不出的事件静默忽略，不打断这一帧", () => {
+    const handlers = newHandlers();
+    expect(() => dispatchWsEvent({type: "未来事件", x: 1}, handlers)).not.toThrow();
     expect(handlers.onDelta).not.toHaveBeenCalled();
   });
 });
 
-describe("一次完整的 WS 对话",()=>{
-  it("握手后发出消息帧，收到 completed 就结束",async()=>{
-    const created:{socket:FakeSocket|null}={socket:null};
-    const handlers=newHandlers();
-    const promise=sendMessageOverWs({
-      conversationId:"c1",content:"你好",token:"t1",handlers,
-      base:"http://127.0.0.1:18765/api/v1",
-      createSocket:()=>{ created.socket=new FakeSocket(); return created.socket; },
+describe("一次完整的 WS 对话", () => {
+  it("握手后发出消息帧，收到 completed 就结束", async () => {
+    const created: {socket: FakeSocket | null} = {socket: null};
+    const handlers = newHandlers();
+    const promise = sendMessageOverWs({
+      conversationId: "c1",
+      content: "你好",
+      token: "t1",
+      handlers,
+      base: "http://127.0.0.1:18765/api/v1",
+      createSocket: () => {
+        created.socket = new FakeSocket();
+        return created.socket;
+      },
     });
-    const socket=created.socket!;
+    const socket = created.socket!;
 
     socket.open();
     expect(socket.sent).toHaveLength(1);
-    expect(JSON.parse(socket.sent[0])).toEqual({type:"message",content:"你好"});
+    expect(JSON.parse(socket.sent[0])).toEqual({type: "message", content: "你好"});
 
-    socket.emit({type:"run.started",run_id:"r1",seq:1});
-    socket.emit({type:"delta",text:"你",seq:2});
-    socket.emit({type:"completed",run_id:"r1",user_message:{id:"u"},assistant_message:{id:"a"},seq:3});
+    socket.emit({type: "run.started", run_id: "r1", seq: 1});
+    socket.emit({type: "delta", text: "你", seq: 2});
+    socket.emit({
+      type: "completed",
+      run_id: "r1",
+      user_message: {id: "u"},
+      assistant_message: {id: "a"},
+      seq: 3,
+    });
 
     await expect(promise).resolves.toBeUndefined();
     expect(handlers.onStarted).toHaveBeenCalledWith("r1");
@@ -99,55 +133,73 @@ describe("一次完整的 WS 对话",()=>{
     expect(socket.closed).toBe(true);
   });
 
-  it("非法 JSON 的帧被忽略，后续帧照常处理",async()=>{
-    const created:{socket:FakeSocket|null}={socket:null};
-    const handlers=newHandlers();
-    const promise=sendMessageOverWs({
-      conversationId:"c1",content:"你好",token:"t1",handlers,
-      base:"http://127.0.0.1:18765/api/v1",
-      createSocket:()=>{ created.socket=new FakeSocket(); return created.socket; },
+  it("非法 JSON 的帧被忽略，后续帧照常处理", async () => {
+    const created: {socket: FakeSocket | null} = {socket: null};
+    const handlers = newHandlers();
+    const promise = sendMessageOverWs({
+      conversationId: "c1",
+      content: "你好",
+      token: "t1",
+      handlers,
+      base: "http://127.0.0.1:18765/api/v1",
+      createSocket: () => {
+        created.socket = new FakeSocket();
+        return created.socket;
+      },
     });
-    const socket=created.socket!;
+    const socket = created.socket!;
     socket.open();
 
     socket.emitRaw("这不是 JSON");
-    socket.emit({type:"delta",text:"还在",seq:1});
-    socket.emit({type:"completed",user_message:{id:"u"},assistant_message:{id:"a"},seq:2});
+    socket.emit({type: "delta", text: "还在", seq: 1});
+    socket.emit({type: "completed", user_message: {id: "u"}, assistant_message: {id: "a"}, seq: 2});
 
     await promise;
     expect(handlers.onDelta).toHaveBeenCalledWith("还在");
   });
 
-  it("服务端发 error 事件：通知回调后正常结束（不算传输失败）",async()=>{
-    const created:{socket:FakeSocket|null}={socket:null};
-    const handlers=newHandlers();
-    const promise=sendMessageOverWs({
-      conversationId:"c1",content:"你好",token:"t1",handlers,
-      base:"http://127.0.0.1:18765/api/v1",
-      createSocket:()=>{ created.socket=new FakeSocket(); return created.socket; },
+  it("服务端发 error 事件：通知回调后正常结束（不算传输失败）", async () => {
+    const created: {socket: FakeSocket | null} = {socket: null};
+    const handlers = newHandlers();
+    const promise = sendMessageOverWs({
+      conversationId: "c1",
+      content: "你好",
+      token: "t1",
+      handlers,
+      base: "http://127.0.0.1:18765/api/v1",
+      createSocket: () => {
+        created.socket = new FakeSocket();
+        return created.socket;
+      },
     });
-    const socket=created.socket!;
+    const socket = created.socket!;
     socket.open();
 
-    socket.emit({type:"error",code:"validation_error",message:"坏了",seq:1});
+    socket.emit({type: "error", code: "validation_error", message: "坏了", seq: 1});
 
     await expect(promise).resolves.toBeUndefined();
-    expect(handlers.onError).toHaveBeenCalledWith("validation_error","坏了");
+    expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了");
   });
 
-  it("没等到 completed 就断开：抛错，交给上层回放",async()=>{
-    const created:{socket:FakeSocket|null}={socket:null};
-    const handlers=newHandlers();
-    const promise=sendMessageOverWs({
-      conversationId:"c1",content:"你好",token:"t1",handlers,
-      base:"http://127.0.0.1:18765/api/v1",
-      createSocket:()=>{ created.socket=new FakeSocket(); return created.socket; },
+  it("没等到 completed 就断开：抛错，交给上层回放", async () => {
+    const created: {socket: FakeSocket | null} = {socket: null};
+    const handlers = newHandlers();
+    const promise = sendMessageOverWs({
+      conversationId: "c1",
+      content: "你好",
+      token: "t1",
+      handlers,
+      base: "http://127.0.0.1:18765/api/v1",
+      createSocket: () => {
+        created.socket = new FakeSocket();
+        return created.socket;
+      },
     });
-    const socket=created.socket!;
+    const socket = created.socket!;
     socket.open();
-    socket.emit({type:"run.started",run_id:"r1",seq:1});
+    socket.emit({type: "run.started", run_id: "r1", seq: 1});
 
-    socket.closeWith(1006,"断了");
+    socket.closeWith(1006, "断了");
 
     await expect(promise).rejects.toThrow(/WebSocket/);
   });

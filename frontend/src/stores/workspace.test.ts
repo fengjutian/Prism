@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 
 const mocks = vi.hoisted(() => ({
   agents: vi.fn(),
@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api", () => ({
-  api: { agents: mocks.agents, createAgent: mocks.createAgent },
+  api: {agents: mocks.agents, createAgent: mocks.createAgent},
   ApiError: class ApiError extends Error {
     readonly status: number;
     constructor(message: string, status: number) {
@@ -16,8 +16,8 @@ vi.mock("../api", () => ({
   },
 }));
 
-import type { Agent } from "../types";
-import { useWorkspace } from "./workspace";
+import type {Agent} from "../types";
+import {useWorkspace} from "./workspace";
 
 function agent(id: string, name = id): Agent {
   return {
@@ -91,7 +91,7 @@ describe("workspace store", () => {
   });
 
   it("keeps the current selection when it still exists", async () => {
-    useWorkspace.setState({ activeAgentId: "a2" });
+    useWorkspace.setState({activeAgentId: "a2"});
     mocks.agents.mockResolvedValue(page([agent("a1"), agent("a2")]));
 
     await useWorkspace.getState().load();
@@ -100,7 +100,7 @@ describe("workspace store", () => {
   });
 
   it("upserts without duplicating agents", () => {
-    useWorkspace.setState({ agents: [agent("a1", "old")] });
+    useWorkspace.setState({agents: [agent("a1", "old")]});
 
     useWorkspace.getState().upsert(agent("a1", "new"));
     useWorkspace.getState().upsert(agent("a2"));

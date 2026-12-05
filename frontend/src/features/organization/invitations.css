@@ -1,4 +1,6 @@
-.invitations-panel { display: block; }
+.invitations-panel {
+  display: block;
+}
 .invitations-create {
   display: grid;
   grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(120px, 1fr)) auto;
@@ -6,8 +8,14 @@
   align-items: end;
   margin-top: 10px;
 }
-.invitations-create .ui-button { justify-self: start; }
-@media (max-width: 900px) {
-  .invitations-create { grid-template-columns: 1fr 1fr; }
+.invitations-create .ui-button {
+  justify-self: start;
 }
-.invite-page { padding: 24px; }
+@media (max-width: 900px) {
+  .invitations-create {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.invite-page {
+  padding: 24px;
+}

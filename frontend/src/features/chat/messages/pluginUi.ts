@@ -67,7 +67,10 @@ function keyOf(plugin: string, name: string): string {
   return `${plugin}:${name}`;
 }
 
-export function getPluginRenderer(plugin: string | undefined, name: string | undefined): PluginRenderer | undefined {
+export function getPluginRenderer(
+  plugin: string | undefined,
+  name: string | undefined,
+): PluginRenderer | undefined {
   if (!plugin || !name) return undefined;
   return renderers.get(keyOf(plugin, name));
 }
@@ -82,12 +85,17 @@ export function registerPluginRenderer(plugin: string, name: string, component: 
 /** 订阅注册表变化：ToolResultView 靠它从「还没加载」切到「渲染插件界面」。 */
 export function subscribePluginUi(listener: () => void): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 function assetUrl(plugin: string, entry: string): string {
   const base = getApiBase().replace(/\/$/, "");
-  const safePath = entry.split("/").map((part) => encodeURIComponent(part)).join("/");
+  const safePath = entry
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/");
   return `${base}/tools/plugins/${encodeURIComponent(plugin)}/ui/${safePath}`;
 }
 
@@ -178,7 +186,10 @@ function applyModule(plugin: string, version: string, module: unknown): void {
 // 插件目录：工具结果只有工具名，渲染前要知道这个工具属于哪个插件、有没有界面
 // ---------------------------------------------------------------------------
 
-interface UiMeta { entry: string; version: string }
+interface UiMeta {
+  entry: string;
+  version: string;
+}
 
 let catalog: Map<string, UiMeta> | null = null;
 let catalogTask: Promise<Map<string, UiMeta>> | null = null;
@@ -186,7 +197,8 @@ let catalogTask: Promise<Map<string, UiMeta>> | null = null;
 function loadCatalog(): Promise<Map<string, UiMeta>> {
   if (catalog) return Promise.resolve(catalog);
   if (catalogTask) return catalogTask;
-  catalogTask = api.plugins()
+  catalogTask = api
+    .plugins()
     .then((plugins) => {
       const map = new Map<string, UiMeta>();
       for (const plugin of plugins) {
@@ -217,14 +229,18 @@ export function usePluginUiMeta(tool: string): UiMeta | undefined {
     void loadCatalog().then((map) => {
       if (alive) setMeta(map.get(tool));
     });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [tool]);
   return meta;
 }
 
 /** 取（必要时加载）某个插件注册的渲染器；没有就返回 undefined。 */
 export function usePluginRenderer(
-  tool: string, meta: UiMeta | undefined, name: string | undefined,
+  tool: string,
+  meta: UiMeta | undefined,
+  name: string | undefined,
 ): PluginRenderer | undefined {
   const [tick, bump] = React.useReducer((value: number) => value + 1, 0);
   React.useEffect(() => subscribePluginUi(bump), []);

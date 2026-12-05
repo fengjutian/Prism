@@ -13,7 +13,9 @@
   color: var(--text, inherit);
 }
 
-.slash-card-title b { font-size: 13px; }
+.slash-card-title b {
+  font-size: 13px;
+}
 .slash-card-title code {
   font-size: 11px;
   color: var(--muted);
@@ -109,4 +111,6 @@
   cursor: pointer;
   padding: 2px 4px;
 }
-.slash-card-close:hover { color: var(--text, inherit); }
+.slash-card-close:hover {
+  color: var(--text, inherit);
+}

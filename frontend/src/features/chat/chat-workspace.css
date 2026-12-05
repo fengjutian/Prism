@@ -30,9 +30,20 @@
   background: var(--surface);
   padding: 20px 12px;
 }
-.sessions-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 6px; }
-.sessions-head .ui-typography { margin: 0; }
-.session-list { display: grid; gap: 4px; }
+.sessions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -6px 0 6px;
+}
+.sessions-head .ui-typography {
+  margin: 0;
+}
+.session-list {
+  display: grid;
+  gap: 4px;
+}
 .session-list .session {
   display: flex;
   align-items: center;
@@ -43,57 +54,143 @@
   font-size: 13px;
   border-radius: 8px;
 }
-.session-list .session.active { background: var(--accent-soft); font-weight: 600; }
+.session-list .session.active {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
 .session-list .session-open {
   /* 原生 button 默认 text-align:center，只写 justify-content 不会生效（它本身不是
      flex 容器），标题会被居中；这里显式改成 flex + 左对齐。 */
-  flex: 1; min-width: 0; display: flex; align-items: center;
-  justify-content: flex-start; text-align: start;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: start;
   padding: 8px 6px 8px 10px;
-  border: 0; background: transparent; color: inherit; cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
-.session-list .session-open > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.session-list .session-delete { flex: none; width: 30px; min-width: 30px; height: 30px; padding: 0; opacity: 0; }
+.session-list .session-open > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-list .session-delete {
+  flex: none;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  opacity: 0;
+}
 .session-list .session:hover .session-delete,
-.session-list .session:focus-within .session-delete { opacity: 1; }
-.sessions-head .ui-button { flex: none; width: 28px; min-width: 28px; height: 28px; padding: 0; color: var(--muted); }
+.session-list .session:focus-within .session-delete {
+  opacity: 1;
+}
+.sessions-head .ui-button {
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+}
 
 @media (min-width: 1025px) {
-  .workspace-chat-body > .chat-workspace.has-history { padding: 0; }
+  .workspace-chat-body > .chat-workspace.has-history {
+    padding: 0;
+  }
   .chat-workspace.has-history > .sessions {
     border: 0;
     border-inline-end: 1px solid var(--line);
     border-radius: 0;
     padding: 16px 12px;
   }
-  .chat-workspace.has-history > .chat { margin: var(--workspace-padding) var(--workspace-padding) var(--workspace-padding) 0; }
+  .chat-workspace.has-history > .chat {
+    margin: var(--workspace-padding) var(--workspace-padding) var(--workspace-padding) 0;
+  }
 }
 .sessions-expand {
-  position: absolute; z-index: 2; inset-inline-start: 0; top: 50%; display: grid; place-items: center;
-  width: 28px; height: 48px; padding: 0; transform: translateY(-50%);
-  border: 1px solid var(--line); border-inline-start: 0; border-radius: 0 8px 8px 0;
-  background: var(--surface); color: var(--muted); cursor: pointer;
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 0;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 48px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid var(--line);
+  border-inline-start: 0;
+  border-radius: 0 8px 8px 0;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
 }
-.sessions-expand:hover { background: var(--accent-soft); color: var(--accent); }
-.sessions-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sessions-expand:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.sessions-expand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 
-.chat-workspace > .chat { min-height: 420px; }
-.chat-workspace .chat-head { padding-inline: var(--workspace-padding); }
+.chat-workspace > .chat {
+  min-height: 420px;
+}
+.chat-workspace .chat-head {
+  padding-inline: var(--workspace-padding);
+}
 .chat-workspace .messages,
 .chat-workspace .composer {
   width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
   margin-inline: auto;
 }
-.chat-workspace .messages { padding-inline: 0; }
-.chat-tool-events { display:flex; flex-wrap:wrap; gap:6px; padding:0; list-style:none; }
-.chat-tool-events li { display:flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; background:var(--surface); overflow-wrap:anywhere; }
-.chat-approval-note {
-  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
-  width:min(var(--chat-column-max),calc(100% - 2 * var(--chat-inline-pad))); margin:0 auto 12px; padding:12px;
-  border:1px solid var(--line); border-radius:8px; background:var(--accent-soft);
+.chat-workspace .messages {
+  padding-inline: 0;
 }
-.chat-approval-note a { margin-inline-start:auto; color:var(--accent); }
-.chat-workspace .messages + .composer { margin-top: auto; }
+.chat-tool-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.chat-tool-events li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.chat-approval-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
+  margin: 0 auto 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.chat-approval-note a {
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+.chat-workspace .messages + .composer {
+  margin-top: auto;
+}
 .chat-workspace .chat:has(> .welcome) {
   background: var(--subtle);
   border-color: transparent;
@@ -109,9 +206,16 @@
   margin: 0 auto;
   padding: clamp(28px, 7vh, 68px) 0 clamp(20px, 4vh, 40px);
 }
-.chat-welcome-hero { flex: none; }
-.chat-workspace .welcome h2 { margin-block: 14px 24px; font-size: 26px; }
-.chat-workspace .welcome h2:has(+ .chat-welcome-message) { margin-block: 14px 8px; }
+.chat-welcome-hero {
+  flex: none;
+}
+.chat-workspace .welcome h2 {
+  margin-block: 14px 24px;
+  font-size: 26px;
+}
+.chat-workspace .welcome h2:has(+ .chat-welcome-message) {
+  margin-block: 14px 8px;
+}
 .chat-welcome-message {
   max-width: 560px;
   margin: 0 auto 18px;
@@ -138,11 +242,22 @@
   color: var(--ink);
   font-size: 13px;
   cursor: pointer;
-  transition: border-color .15s ease, transform .15s ease;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
 }
-.chat-quick-prompt:hover { border-color: var(--accent); transform: translateY(-1px); }
-.chat-quick-prompt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.chat-quick-prompt svg { color: var(--accent); flex: none; }
+.chat-quick-prompt:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.chat-quick-prompt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chat-quick-prompt svg {
+  color: var(--accent);
+  flex: none;
+}
 .chat-workspace .welcome .composer {
   margin-top: auto;
   margin-bottom: 0;
@@ -159,19 +274,29 @@
   color: var(--accent);
   font-size: 24px;
 }
-.chat-start-link { display: inline-block; margin-top: 10px; text-decoration: none; }
+.chat-start-link {
+  display: inline-block;
+  margin-top: 10px;
+  text-decoration: none;
+}
 
 @media (max-width: 720px) {
-  .chat-workspace.has-history { grid-template-columns: minmax(0, 1fr); }
+  .chat-workspace.has-history {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .chat-workspace > .sessions {
     max-height: 24vh;
   }
-  .chat-workspace > .chat { min-height: 320px; }
+  .chat-workspace > .chat {
+    min-height: 320px;
+  }
   .chat-workspace .welcome {
     height: auto;
     min-height: 100%;
     gap: 28px;
     padding-block: 28px;
   }
-  .chat-workspace .welcome .composer { margin-top: 0; }
+  .chat-workspace .welcome .composer {
+    margin-top: 0;
+  }
 }

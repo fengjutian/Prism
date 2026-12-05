@@ -23,7 +23,7 @@ export type DiceAvatarProps = {
   seed: string;
   kind?: DiceAvatarKind;
   size?: number;
-  shape?: "circle"|"square";
+  shape?: "circle" | "square";
   className?: string;
   /** 无障碍标签；不给则视为纯装饰（aria-hidden）。 */
   title?: string;
@@ -37,9 +37,14 @@ export type DiceAvatarProps = {
  * 而 img 里的 SVG 是独立的文档，脚本不会执行。
  */
 export function DiceAvatar({
-  seed, kind = "agent", size = 32, shape = "circle", className, title,
+  seed,
+  kind = "agent",
+  size = 32,
+  shape = "circle",
+  className,
+  title,
 }: DiceAvatarProps) {
-  const [src, setSrc] = useState<string|null>(null);
+  const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,15 +65,17 @@ export function DiceAvatar({
 
   if (!src) {
     // 加载中的占位：保持占位尺寸，避免列表行高跳动。
-    return <span className={classNames} style={{width:size, height:size}} aria-hidden="true"/>;
+    return <span className={classNames} style={{width: size, height: size}} aria-hidden="true" />;
   }
-  return <img
-    className={classNames}
-    src={src}
-    width={size}
-    height={size}
-    alt={title ?? ""}
-    aria-hidden={title ? undefined : true}
-    decoding="async"
-  />;
+  return (
+    <img
+      className={classNames}
+      src={src}
+      width={size}
+      height={size}
+      alt={title ?? ""}
+      aria-hidden={title ? undefined : true}
+      decoding="async"
+    />
+  );
 }
