@@ -160,7 +160,7 @@ def prune_backups(backend: StorageBackend, tenant_id: str, keep: int) -> list[st
     for key in keys[keep:]:
         try:
             backend.delete(key)
-        except Exception:  # noqa: BLE001 - 删不掉就留着，下一轮再试
+        except Exception:
             logger.exception("删除旧备份失败", extra={"fields": {"key": key}})
             continue
         removed.append(key)

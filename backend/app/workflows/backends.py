@@ -102,7 +102,7 @@ async def start_safely(execution_id: str) -> None:
     """
     try:
         await get_backend().start(execution_id)
-    except Exception as exc:  # noqa: BLE001 - 后台失败必须转成可读状态
+    except Exception as exc:
         logger.exception("workflow start failed", extra={"fields": {"execution_id": execution_id}})
         await asyncio.to_thread(
             execution.mark_failed, execution_id, "backend_unavailable", f"工作流后端不可用：{exc}"

@@ -114,7 +114,7 @@ def decrypt_for_aad(ciphertext: str, aad: bytes, *, label: str = "secret") -> st
         return AESGCM(_key()).decrypt(nonce, sealed, aad).decode("utf-8")
     except AppError:
         raise
-    except Exception as exc:  # noqa: BLE001 - 解密失败的具体原因不值得暴露
+    except Exception as exc:
         raise AppError(
             ErrorCode.INTERNAL_ERROR,
             f"无法解密 {label}：密钥变了，或者密文被移动过",

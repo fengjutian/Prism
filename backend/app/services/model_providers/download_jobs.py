@@ -302,7 +302,7 @@ async def process_download_job(
                 message = exc.message[:MAX_ERROR_LENGTH]
                 _finish(db, job_id, status_value=JOB_FAILED, error=message)
                 return {"status": "failed", "error": message}
-            except Exception as exc:  # noqa: BLE001 - 任何失败都要落到 error 列
+            except Exception as exc:
                 logger.warning(
                     "模型下载任务失败",
                     extra={"fields": {"job_id": job_id, "model_name": model_name}},
@@ -386,6 +386,6 @@ async def model_download_worker_loop() -> None:
             await drain_download_jobs()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 一轮失败不影响后续
+        except Exception:
             logger.exception("model download tick failed")
         await asyncio.sleep(max(0.5, settings.model_download_worker_tick_seconds))

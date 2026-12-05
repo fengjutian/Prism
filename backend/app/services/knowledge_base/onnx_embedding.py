@@ -102,7 +102,7 @@ def _load_session(model_path: str) -> Any:
             sess_options=options,
             providers=["CPUExecutionProvider"],
         )
-    except Exception as exc:  # noqa: BLE001 - 任何加载失败都是「模型不可用」
+    except Exception as exc:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
             f"ONNX 模型加载失败：{model_path}",
@@ -135,7 +135,7 @@ def _load_tokenizer(tokenizer_path: str) -> Any:
         ) from exc
     try:
         return Tokenizer.from_file(str(path))
-    except Exception as exc:  # noqa: BLE001 - 任何加载失败都是「模型不可用」
+    except Exception as exc:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
             f"ONNX tokenizer 加载失败：{tokenizer_path}",
@@ -339,7 +339,7 @@ class OnnxEmbedding:
             ) from exc
         except AppError:
             raise
-        except Exception as exc:  # noqa: BLE001 - 推理失败一律转成业务错误
+        except Exception as exc:
             raise AppError(
                 ErrorCode.INTERNAL_ERROR,
                 f"ONNX 推理失败：{exc}",

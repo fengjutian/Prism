@@ -186,7 +186,7 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                     TimeoutError(f"解析超时（超过 {limit:.0f} 秒）"),
                 )
                 return {"status": "failed", "error": f"解析超时（超过 {limit:.0f} 秒）"}
-            except Exception as exc:  # noqa: BLE001 - 任何失败都要落到 index_error
+            except Exception as exc:
                 db.rollback()
                 logger.warning(
                     "索引任务失败",
@@ -276,6 +276,6 @@ async def index_worker_loop() -> None:
                 cleanup_orphan_sources(db)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 一轮失败不影响后续
+        except Exception:
             logger.exception("knowledge index tick failed")
         await asyncio.sleep(max(0.5, settings.knowledge_index_tick_seconds))

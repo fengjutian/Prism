@@ -133,7 +133,7 @@ class PytesseractOcrProvider:
                 text = pytesseract.image_to_string(image, lang=self.languages)
         except OcrUnavailable:
             raise
-        except Exception as exc:  # noqa: BLE001 - tesseract 的异常类型不稳定
+        except Exception as exc:
             raise OcrFailed(f"图片 OCR 失败：{exc}") from exc
         return text.strip()
 
@@ -148,7 +148,7 @@ class PytesseractOcrProvider:
 
         try:
             document = pypdfium2.PdfDocument(data)
-        except Exception as exc:  # noqa: BLE001 - pdfium 抛的异常类型不稳定
+        except Exception as exc:
             raise OcrFailed(f"PDF 打开失败：{exc}") from exc
 
         targets = self._target_pages(len(document), pages)
@@ -166,7 +166,7 @@ class PytesseractOcrProvider:
                     image.close()
         except OcrUnavailable:
             raise
-        except Exception as exc:  # noqa: BLE001 - 同上
+        except Exception as exc:
             raise OcrFailed(f"PDF 识别失败：{exc}") from exc
         finally:
             with contextlib.suppress(Exception):
@@ -239,7 +239,7 @@ class LocalOcrProvider:
 
         try:
             document = pymupdf.open(stream=data, filetype="pdf")
-        except Exception as exc:  # noqa: BLE001 - pymupdf 的异常类型不稳定
+        except Exception as exc:
             raise OcrFailed(f"PDF 打开失败：{exc}") from exc
 
         try:
@@ -257,7 +257,7 @@ class LocalOcrProvider:
             return rendered
         except OcrUnavailable:
             raise
-        except Exception as exc:  # noqa: BLE001 - 同上
+        except Exception as exc:
             raise OcrFailed(f"PDF 识别失败：{exc}") from exc
         finally:
             with contextlib.suppress(Exception):

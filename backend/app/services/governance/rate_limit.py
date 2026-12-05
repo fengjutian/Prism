@@ -77,7 +77,7 @@ class RedisLimiter:
     pipeline(transaction=True) 让「清理 + 记账 + 计数 + 续期」成为一个原子操作。
     """
 
-    def __init__(self, client) -> None:  # noqa: ANN001 - redis.asyncio.Redis
+    def __init__(self, client) -> None:
         self._client = client
 
     async def hit(self, key: str, *, limit: int, window_seconds: int) -> float | None:

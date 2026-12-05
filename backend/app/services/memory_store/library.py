@@ -112,7 +112,7 @@ def open_memory(tenant_id: str, agent_id: str | None) -> Iterator[Memory]:
     finally:
         try:
             memory.backend.close()
-        except Exception:  # noqa: BLE001 - 关闭失败不该盖住业务结果
+        except Exception:
             logger.debug("memory backend close failed", exc_info=True)
 
 
@@ -143,7 +143,7 @@ def capture_turn(
             MemoryService(memory).capture_turn(
                 user=user, assistant=assistant, session_id=session_id
             )
-    except Exception:  # noqa: BLE001 - 记忆捕获失败不该拖垮对话
+    except Exception:
         logger.warning("memory capture failed", exc_info=True)
         return False
     return True

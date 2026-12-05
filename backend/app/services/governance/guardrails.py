@@ -191,7 +191,7 @@ def check(
             if policy_hits:
                 decision = {"block": "deny", "redact": "redact"}.get(policy.action, "allow")
                 _audit(db, policy, direction, decision, policy_hits, run_id)
-    except Exception:  # noqa: BLE001 - 规则坏了不能让整次对话 500
+    except Exception:
         logger.exception("guardrail check failed", extra={"fields": {"direction": direction}})
         if settings.guardrail_fail_open and not fail_closed:
             return GuardrailResult(text=text, action="log", hits=hits)

@@ -194,7 +194,7 @@ def _run_git(
         )
     full = [*_READ_ONLY_ARGS, *args] if read_query else [*args]
     try:
-        proc = subprocess.run(  # noqa: S603 - 参数是代码里写死的，不是用户输入
+        proc = subprocess.run(
             ["git", *full],
             cwd=str(target.root),
             capture_output=True,

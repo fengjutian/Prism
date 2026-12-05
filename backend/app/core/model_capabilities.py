@@ -160,5 +160,5 @@ def parse_capabilities(payload: Any, *, strict: bool = True) -> ModelCapabilitie
     trimmed = {key: value for key, value in fields.items() if key in known}
     try:
         return ModelCapabilities.model_validate(trimmed)
-    except Exception:  # noqa: BLE001 - 容错模式下读不出来就当没有
+    except Exception:
         return None

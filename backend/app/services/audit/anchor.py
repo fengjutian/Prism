@@ -137,7 +137,7 @@ def _publish_http(anchor: AuditAnchor) -> str:
             ),
         },
     )
-    with urllib.request.urlopen(  # noqa: S310 - 地址由运维配置
+    with urllib.request.urlopen(
         request, timeout=settings.audit_anchor_http_timeout_seconds
     ) as response:
         if response.status >= 300:
@@ -156,7 +156,7 @@ def _publish(anchor: AuditAnchor) -> None:
             anchor.external_ref = ""
         else:
             raise RuntimeError(f"未知锚定后端：{backend}")
-    except Exception as exc:  # noqa: BLE001 - 外部介质失败不能拖垮业务
+    except Exception as exc:
         anchor.status = STATUS_FAILED
         anchor.error = str(exc)[:500]
         logger.warning(
@@ -379,7 +379,7 @@ def verify_with_anchors(db: Session) -> AnchorVerifyReport:
     )
 
 
-def func_max_seq():  # noqa: ANN201 - 仅本模块使用的 SQL 表达式
+def func_max_seq():
     from sqlalchemy import func
 
     return func.max(AuditLog.seq)
@@ -401,5 +401,5 @@ async def anchor_loop() -> None:
                     flush_pending(db, settings.audit_anchor_flush_limit)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 锚定失败不能拖垮进程
+        except Exception:
             logger.exception("audit anchor tick failed")

@@ -84,7 +84,7 @@ async def _probe(spec, timeout: float) -> tuple[bool, int, str]:
         return False, 0, "连接超时"
     except McpError as exc:
         return False, 0, f"连接失败：{exc.message}"
-    except Exception as exc:  # noqa: BLE001 - 探活失败要原样告诉用户，不能 500
+    except Exception as exc:
         return False, 0, f"连接失败：{exc}"
     finally:
         with contextlib.suppress(Exception):

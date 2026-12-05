@@ -105,7 +105,7 @@ class _FrameWriter:
             await self._websocket.send_text(
                 json.dumps(frame, ensure_ascii=False, default=str)
             )
-        except Exception:  # noqa: BLE001 - 断开方式太多（见下），统一当「客户端走了」
+        except Exception:
             # 客户端断开时各服务器抛的异常不一样：WebSocketDisconnect、
             # RuntimeError、anyio 的 BrokenResourceError……这里一律按断开处理。
             logger.debug("ws send failed: client gone", exc_info=True)

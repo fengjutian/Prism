@@ -402,5 +402,5 @@ async def approval_sweep_loop() -> None:
                 expire_overdue(db)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 回收失败不能拖垮进程
+        except Exception:
             logger.exception("approval sweep tick failed")

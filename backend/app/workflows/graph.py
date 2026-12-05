@@ -135,7 +135,7 @@ def advance(execution_id: str) -> dict[str, Any]:
             _fail(execution, exc.code, exc.message)
             session.commit()
             return _result(execution)
-        except Exception as exc:  # noqa: BLE001 - 任何异常都要变成可读状态
+        except Exception as exc:
             logger.exception("workflow node crashed", extra={"fields": {"execution_id": execution_id}})
             session.rollback()
             execution = _load(session, execution_id)
@@ -241,7 +241,7 @@ def _run_with_retry(
             last = failure
             if failure.code in _NO_RETRY_CODES or attempt == max_attempts:
                 raise
-        except Exception as exc:  # noqa: BLE001 - 节点内部异常也要按重试策略处理
+        except Exception as exc:
             last = nodes.NodeFailure("node_error", f"{type(exc).__name__}: {exc}")
             if attempt == max_attempts:
                 raise last from exc
@@ -563,7 +563,7 @@ def resume_waiting_subflows() -> int:
     for execution_id in ids:
         try:
             drive_subflow(execution_id)
-        except Exception:  # noqa: BLE001 - 单个父执行失败不能拖垮循环
+        except Exception:
             logger.exception(
                 "resume waiting subflow failed",
                 extra={"fields": {"execution_id": execution_id}},
@@ -585,7 +585,7 @@ async def maintenance_loop() -> None:
             resume_waiting_subflows()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 回收失败不能拖垮进程
+        except Exception:
             logger.exception("workflow maintenance tick failed")
 
 
@@ -708,7 +708,7 @@ def _notify_parent(execution_id: str) -> None:
             if not parent_id or execution.status not in TERMINAL:
                 return
         drive_subflow(str(parent_id))
-    except Exception:  # noqa: BLE001 - 父执行唤醒失败不能影响子执行
+    except Exception:
         logger.exception("notify parent workflow failed", extra={"fields": {"execution_id": execution_id}})
 
 

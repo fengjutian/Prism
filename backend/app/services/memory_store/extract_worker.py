@@ -62,7 +62,7 @@ def _loop() -> None:
                 "memory extract done",
                 extra={"fields": {k: result.get(k) for k in ("candidates", "promoted", "failure_reason")}},
             )
-        except Exception:  # noqa: BLE001 - 后台任务失败不影响任何请求
+        except Exception:
             logger.warning("memory extract failed", exc_info=True)
         finally:
             _QUEUE.task_done()

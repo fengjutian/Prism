@@ -417,7 +417,7 @@ def ensure_browser_tools(db: Session) -> list[str]:
     if not browser_enabled():
         return []
     try:
-        import octop_browser  # noqa: F401, PLC0415
+        import octop_browser  # noqa: F401
     except ImportError:
         logger.warning("BROWSER_ENABLED=true 但 octop-browser 未安装，已跳过浏览器工具注册")
         return []
@@ -522,7 +522,7 @@ async def run_browser_tool(
 
 def _require_dependency() -> None:
     try:
-        import octop_browser  # noqa: F401, PLC0415
+        import octop_browser  # noqa: F401
     except ImportError as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
@@ -745,7 +745,7 @@ async def _after_action(session: Any, profile: str, tool_name: str) -> None:
     """
     try:
         tabs = await session.list_tabs()
-    except Exception:  # noqa: BLE001 - 查不到标签页不该让动作本身失败
+    except Exception:
         logger.warning("浏览器标签页复查失败，跳过跳转守卫", exc_info=True)
         await sessions.record_action(profile, action=tool_name)
         return

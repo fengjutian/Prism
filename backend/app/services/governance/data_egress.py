@@ -113,7 +113,7 @@ def _audit(*, action: str, entry: str, level: str, reason: str | None, decision:
                 },
             )
             session.commit()
-    except Exception:  # noqa: BLE001 - 审计失败不能变成拒绝失败
+    except Exception:
         logger.exception("failed to write egress audit")
 
 

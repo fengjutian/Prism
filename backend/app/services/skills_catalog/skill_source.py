@@ -149,7 +149,7 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     不检查的话，`http://example.com/ → http://127.0.0.1/` 就把 SSRF 绕过去了。
     """
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201, D102
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         _assert_public_url(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -295,7 +295,7 @@ def _clone(url: str, target: Path, *, ref: str = "") -> None:
     # 不弹交互式提示：没有凭证就直接失败，而不是挂住。
     env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "GCM_INTERACTIVE": "never"})
     try:
-        result = subprocess.run(  # noqa: S603
+        result = subprocess.run(
             command,
             check=False,
             capture_output=True,
@@ -460,7 +460,7 @@ def collect_candidates(
 
     if raw.startswith("skillhub:"):
         slug = raw.removeprefix("skillhub:").strip()
-        from app.services.skills_catalog.skill_package import find_hub_entry  # noqa: PLC0415 - 避免循环导入
+        from app.services.skills_catalog.skill_package import find_hub_entry
 
         entry = find_hub_entry(slug)
         if entry is None:

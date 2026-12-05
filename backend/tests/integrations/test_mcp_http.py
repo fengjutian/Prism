@@ -107,7 +107,7 @@ class _FakeMcpHandler(BaseHTTPRequestHandler):
     def state(self) -> _State:
         return self.server.state  # type: ignore[attr-defined]
 
-    def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler 的约定
+    def do_POST(self) -> None:
         state = self.state
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b""

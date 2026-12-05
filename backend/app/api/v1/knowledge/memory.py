@@ -316,7 +316,7 @@ async def distill(
         )
     except AppError as exc:
         raise AppError(exc.code, exc.message, status_code=502) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("memory distill failed")
         raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "提炼记忆失败", status_code=502) from exc
 

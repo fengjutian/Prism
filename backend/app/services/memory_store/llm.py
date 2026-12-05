@@ -70,6 +70,6 @@ class GatewayLLMClient:
             reply = asyncio.run(
                 gateway.generate(model=self._model, messages=messages, tools=None)
             )
-        except Exception as exc:  # noqa: BLE001 - 库按 LLMClientError 降级
+        except Exception as exc:
             raise LLMClientError(str(exc)) from exc
         return (reply.text or "").strip()

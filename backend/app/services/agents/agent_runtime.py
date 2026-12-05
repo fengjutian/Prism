@@ -131,7 +131,7 @@ def resolved_provider_id(model: str) -> str | None:
     """
     try:
         route = get_registry().route_for(model)
-    except Exception:  # noqa: BLE001 - 路由坏了不该挡住普通对话
+    except Exception:
         return None
     return route.provider if route is not None else None
 
@@ -1012,7 +1012,7 @@ class AgentRuntime:
                 previous_summary=conversation.summary,
                 max_chars=settings.context_summary_max_chars,
             )
-        except Exception:  # noqa: BLE001 - 摘要失败必须退回截断，不能拖垮对话
+        except Exception:
             logger.warning(
                 "summarize failed, falling back to truncation",
                 exc_info=True,
@@ -1107,7 +1107,7 @@ class AgentRuntime:
                         session_id=conversation.id,
                         model=model,
                     )
-            except Exception:  # noqa: BLE001 - 记忆链路永远不能拖垮对话
+            except Exception:
                 logger.warning("memory capture hook failed", exc_info=True)
 
         # 一轮对话完成：存一版会话快照。版本化失败不能把已成功的运行带崩。
@@ -1116,7 +1116,7 @@ class AgentRuntime:
                 db, conversation, run_id=state.run.id, created_by="system",
             )
             db.commit()
-        except Exception:  # noqa: BLE001 - 快照是增强，不是运行的一部分
+        except Exception:
             db.rollback()
             logger.warning("conversation version snapshot failed", exc_info=True)
 

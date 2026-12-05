@@ -311,7 +311,7 @@ def html_to_text(html: str) -> tuple[str, str]:
     try:
         parser.feed(html)
         parser.close()
-    except Exception:  # noqa: BLE001 - 坏 HTML 不该让整次调用失败
+    except Exception:
         logger.debug("HTML 解析失败，退化为纯文本截取", exc_info=True)
         return "", _strip_tags_fallback(html)
     return parser.title, parser.text()

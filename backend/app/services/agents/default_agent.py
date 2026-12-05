@@ -98,7 +98,7 @@ def ensure_default_agent(
         agent, truncated = instantiate_agent(
             db, template, name=DEFAULT_AGENT_NAME, with_subagents=False
         )
-    except Exception:  # noqa: BLE001 - 默认 Agent 建不出来不能挡住用户
+    except Exception:
         logger.exception("创建默认 Agent 失败")
         return None
 

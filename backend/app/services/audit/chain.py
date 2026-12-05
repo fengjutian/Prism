@@ -148,10 +148,10 @@ def verify_chain(db: Session) -> VerifyReport:
 
 
 @event.listens_for(AuditLog, "before_update")
-def _deny_update(mapper, connection, target) -> None:  # noqa: ANN001 - SQLAlchemy 事件
+def _deny_update(mapper, connection, target) -> None:
     raise RuntimeError("审计日志是只追加的：禁止 UPDATE")
 
 
 @event.listens_for(AuditLog, "before_delete")
-def _deny_delete(mapper, connection, target) -> None:  # noqa: ANN001 - SQLAlchemy 事件
+def _deny_delete(mapper, connection, target) -> None:
     raise RuntimeError("审计日志是只追加的：禁止 DELETE")

@@ -244,7 +244,7 @@ async def run_team(
     except AppError:
         db.rollback()
         raise
-    except Exception as exc:  # noqa: BLE001 - 与消息接口保持同样的 500 语义
+    except Exception as exc:
         db.rollback()
         raise AppError(ErrorCode.INTERNAL_ERROR, "团队运行失败", status_code=500) from exc
     finally:

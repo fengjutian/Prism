@@ -102,7 +102,7 @@ def _backoff_seconds(attempt: int, exc: AppError) -> float:
     return float(min(delay, MAX_BACKOFF_SECONDS))
 
 
-def build_provider(spec, transport: Any | None = None) -> ModelProvider:  # noqa: ANN001 - ProviderSpec
+def build_provider(spec, transport: Any | None = None) -> ModelProvider:
     """按上游连接信息造一个 provider。"""
     if spec.kind == "openai_compatible":
         return OpenAICompatibleProvider(
@@ -431,7 +431,7 @@ class Gateway(ModelProvider):
             )
         except AppError:
             raise
-        except Exception:  # noqa: BLE001 - 配额故障不该让模型调用失败
+        except Exception:
             logger.exception("quota reserve failed; continuing without quota")
             return None
 
@@ -447,7 +447,7 @@ class Gateway(ModelProvider):
             actual = reply.prompt_tokens + reply.completion_tokens
         try:
             settle(self._db, reservation_id, actual_tokens=actual)
-        except Exception:  # noqa: BLE001 - 结算失败不能把正常回复变成错误
+        except Exception:
             logger.exception("quota settle failed")
 
     def _release(self, reservation_id: str | None) -> None:
@@ -455,5 +455,5 @@ class Gateway(ModelProvider):
             return
         try:
             release(self._db, reservation_id)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("quota release failed")

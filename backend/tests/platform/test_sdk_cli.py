@@ -252,7 +252,7 @@ class WorkflowClient(FakeClient):
         self.calls.append(("workflow_diagram", workflow_id))
         return {"mermaid": "flowchart TD\n    n_a --> n_b"}
 
-    def run_workflow(self, workflow_id, input=None):  # noqa: A002 - 与 SDK 同名
+    def run_workflow(self, workflow_id, input=None):
         self.calls.append(("run_workflow", workflow_id, input))
         return {"id": "e1", "status": "pending"}
 

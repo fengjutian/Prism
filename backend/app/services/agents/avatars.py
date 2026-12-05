@@ -74,7 +74,7 @@ def _check_dimensions(data: bytes) -> None:
         with Image.open(io.BytesIO(data)) as image:
             width, height = image.size
             image.verify()
-    except Exception as exc:  # noqa: BLE001 - 任何解码失败都按非法图片处理
+    except Exception as exc:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             "图片无法解码",

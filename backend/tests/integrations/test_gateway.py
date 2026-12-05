@@ -66,7 +66,7 @@ class _BrokenStream(httpx.AsyncByteStream):
     def __init__(self, first: bytes) -> None:
         self._first = first
 
-    async def __aiter__(self):  # noqa: ANN204 - httpx 的协议
+    async def __aiter__(self):
         yield self._first
         raise httpx.ReadError("upstream died mid-stream")
 
@@ -74,7 +74,7 @@ class _BrokenStream(httpx.AsyncByteStream):
 class Recorder:
     """记录每个请求，并按 URL 与次数返回响应。"""
 
-    def __init__(self, handler) -> None:  # noqa: ANN001 - callable
+    def __init__(self, handler) -> None:
         self.handler = handler
         self.requests: list[httpx.Request] = []
         self.counts: dict[str, int] = {}

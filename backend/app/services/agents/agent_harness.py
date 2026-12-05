@@ -295,7 +295,7 @@ class _Hooks(Hooks):
                     answer_chars=len(result.answer),
                 )
                 self._db.commit()
-            except Exception:  # noqa: BLE001 - 缓存是增强，失败只记日志
+            except Exception:
                 logger.exception(
                     "semantic cache store failed",
                     extra={"fields": {"run_id": self._state.run_id}},

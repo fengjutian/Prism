@@ -574,7 +574,7 @@ class ToolGateway:
             result = await apply_after_tool(
                 self._db, agent_id=agent_id, tool_name=tool_name, result=result
             )
-        except Exception:  # noqa: BLE001 - 钩子是附加检查，不能拖垮工具结果
+        except Exception:
             logger.warning("after_tool hook failed, ignored", exc_info=True)
 
         invocation.status = STATUS_SUCCEEDED

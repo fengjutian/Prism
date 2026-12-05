@@ -271,7 +271,7 @@ async def process_channel_event(
                             # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
                             channel_id=channel.id,
                         )
-                    except Exception as exc:  # noqa: BLE001 - 后台任务不能把异常抛给服务器
+                    except Exception as exc:
                         _log_run_failure(channel.id, exc)
                         yield MessageEvent.error(_safe_error(exc))
                         return
@@ -302,7 +302,7 @@ async def process_channel_event(
 
         try:
             await manager.deliver(message, result.reply)
-        except Exception as exc:  # noqa: BLE001 - 投递失败只影响事件状态
+        except Exception as exc:
             _log_delivery_failure(channel_id, exc)
             _mark_event(
                 tenant_id,

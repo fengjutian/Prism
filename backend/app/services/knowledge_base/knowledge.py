@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
@@ -210,9 +210,10 @@ def replace_document_chunks(
     if old_count:
         delete_document_terms(db, document.id)
         delete_vector_buckets(db, base_id=document.knowledge_base_id, document_id=document.id)
-        db.query(KnowledgeChunk).filter(
-            KnowledgeChunk.document_id == document.id
-        ).delete(synchronize_session=False)
+        db.execute(
+            delete(KnowledgeChunk).where(KnowledgeChunk.document_id == document.id),
+            execution_options={"synchronize_session": False},
+        )
 
     pending_chunks = [
         KnowledgeChunk(
@@ -513,13 +514,15 @@ def delete_document(db: Session, document: KnowledgeDocument) -> None:
     lock_knowledge_base(db, document.knowledge_base_id)
     delete_document_terms(db, document.id)
     delete_vector_buckets(db, base_id=document.knowledge_base_id, document_id=document.id)
-    db.query(KnowledgeChunk).filter(
-        KnowledgeChunk.document_id == document.id
-    ).delete(synchronize_session=False)
+    db.execute(
+        delete(KnowledgeChunk).where(KnowledgeChunk.document_id == document.id),
+        execution_options={"synchronize_session": False},
+    )
     # 索引任务一并清掉。SQLite 默认不强制外键，不能指望 ON DELETE CASCADE——
     # 留着孤儿任务的话，worker 会去处理一个已经不存在的文档。
-    db.query(IndexJob).filter(IndexJob.document_id == document.id).delete(
-        synchronize_session=False
+    db.execute(
+        delete(IndexJob).where(IndexJob.document_id == document.id),
+        execution_options={"synchronize_session": False},
     )
     knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
     if knowledge_base is not None:

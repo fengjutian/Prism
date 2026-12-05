@@ -121,7 +121,7 @@ def extract_pdf_pages(data: bytes) -> dict[int, str]:
         # 真 PDF 从来没走过这条路。
         reader = PdfReader(io.BytesIO(data))
         pages = [(page.extract_text() or "") for page in reader.pages]
-    except Exception as exc:  # noqa: BLE001 - 解析库的异常类型不稳定
+    except Exception as exc:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             "PDF 解析失败：文件可能已损坏或加密",
@@ -202,7 +202,7 @@ def extract_text(filename: str, data: bytes) -> str:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR, "服务端缺少 Office 解析依赖", status_code=501
             ) from exc
-        except Exception as exc:  # noqa: BLE001 - Office libraries raise different parse errors
+        except Exception as exc:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
                 "Office 解析失败：文件损坏、格式无效或超出解析限制",

@@ -237,7 +237,7 @@ def advance(execution_id: str) -> dict[str, Any]:
         step_name = STEPS[execution.step]
         try:
             _STEP_FUNCTIONS[step_name](session, execution)
-        except Exception as exc:  # noqa: BLE001 - 工作流要把任何失败变成可读状态
+        except Exception as exc:
             logger.exception("workflow step failed", extra={"fields": {"step": step_name}})
             # 失败步骤可能留下未提交的半截状态：先回滚，再重新取一次记录写失败。
             session.rollback()

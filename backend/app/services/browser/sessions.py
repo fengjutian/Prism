@@ -103,7 +103,7 @@ def _lock() -> asyncio.Lock:
 
 def _require_octop_browser() -> None:
     try:
-        import octop_browser  # noqa: F401, PLC0415
+        import octop_browser  # noqa: F401
     except ImportError as exc:  # pragma: no cover - 依赖缺失时装不出来
         raise RuntimeError("octop-browser 未安装，无法启动浏览器会话") from exc
 
@@ -126,7 +126,7 @@ def _settings_for(profile: str) -> Any:
 
     `idle_timeout_minutes` 显式置 0：回收由本模块做，两套计时器同时跑会互相踩。
     """
-    from octop_browser import OctopSettings  # noqa: PLC0415
+    from octop_browser import OctopSettings
 
     shots = screenshots_root() / profile
     shots.mkdir(parents=True, exist_ok=True)
@@ -141,7 +141,7 @@ def _settings_for(profile: str) -> Any:
 
 
 async def _create(profile: str) -> Any:
-    from octop_browser import BrowserSession  # noqa: PLC0415
+    from octop_browser import BrowserSession
 
     cfg = _settings_for(profile)
     logger.info(
@@ -155,7 +155,7 @@ async def _alive(session: Any) -> bool:
     """一次便宜的 CDP 往返：能列标签页就说明连接还活着。"""
     try:
         result = await asyncio.wait_for(session.list_tabs(), timeout=PROBE_TIMEOUT_SECONDS)
-    except Exception:  # noqa: BLE001 - 任何异常都按「会话已死」处理
+    except Exception:
         return False
     return bool(getattr(result, "success", False))
 
@@ -164,7 +164,7 @@ async def _close(session: Any, profile: str) -> None:
     """关连接并杀掉 Chrome；失败只记日志，不影响调用方。"""
     try:
         await asyncio.wait_for(session.close(kill=True), timeout=CLOSE_TIMEOUT_SECONDS)
-    except Exception:  # noqa: BLE001 - 关不掉的会话不能拖垮回收流程
+    except Exception:
         logger.warning("关闭浏览器会话失败", extra={"fields": {"profile": profile}}, exc_info=True)
     finally:
         _LEASES.pop(profile, None)
@@ -304,7 +304,7 @@ async def _reaper_loop() -> None:
             await reap_idle()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 回收任务不能因为一次失败就停
+        except Exception:
             logger.exception("浏览器会话回收失败")
 
 

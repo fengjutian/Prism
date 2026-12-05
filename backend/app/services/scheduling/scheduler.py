@@ -57,7 +57,7 @@ async def run_job(job_id: str, *, tenant_id: str) -> dict:
             await AgentRuntime().respond(db, conversation, job.prompt)
             db.commit()
             status = "succeeded"
-    except Exception as exc:  # noqa: BLE001 - 任务失败不该拖垮调度循环
+    except Exception as exc:
         logger.exception("cron job failed", extra={"fields": {"job_id": job_id}})
         error = str(exc)[:500]
     finally:
@@ -130,6 +130,6 @@ async def scheduler_loop() -> None:
             await run_due_jobs()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 一轮失败不影响后续
+        except Exception:
             logger.exception("cron tick failed")
         await asyncio.sleep(max(1.0, settings.cron_tick_seconds))

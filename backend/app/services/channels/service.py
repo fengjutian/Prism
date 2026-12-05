@@ -92,7 +92,7 @@ def list_events(db: Session, agent_id: str, channel_id: str, *, limit: int = 50)
     )
 
 
-async def _run_probe(channel_impl) -> ProbeOutcome:  # noqa: ANN001 - prism_gateway.BaseChannel
+async def _run_probe(channel_impl) -> ProbeOutcome:
     started = time.perf_counter()
     try:
         detail = await channel_impl.probe()
@@ -100,7 +100,7 @@ async def _run_probe(channel_impl) -> ProbeOutcome:  # noqa: ANN001 - prism_gate
     except DeliveryError as exc:
         ok = False
         detail = str(exc)
-    except Exception as exc:  # noqa: BLE001 - 探测失败不能把异常/URL 回给界面
+    except Exception as exc:
         ok = False
         detail = "连接检查失败（内部错误）"
         logger.warning(

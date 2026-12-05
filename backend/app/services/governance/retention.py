@@ -186,7 +186,7 @@ def _delete_artifacts(db: Session, cutoff: datetime, limit: int) -> list[str]:
             delete_document(db, document)
         try:
             backend.delete(f"{tenant}/{artifact.invocation_id}/{artifact.path}")
-        except Exception:  # noqa: BLE001 - 文件已经不在了也算删成功
+        except Exception:
             logger.warning(
                 "retention artifact blob delete failed",
                 extra={"fields": {"artifact_id": artifact.id}},
@@ -281,7 +281,7 @@ async def retention_loop() -> None:
                                 "retention sweep tenant done",
                                 extra={"fields": {"tenant_id": tenant_id, **counts}},
                             )
-                except Exception:  # noqa: BLE001 - 一个租户失败不中断其它租户
+                except Exception:
                     logger.exception(
                         "retention sweep tenant failed",
                         extra={"fields": {"tenant_id": tenant_id}},
@@ -290,7 +290,7 @@ async def retention_loop() -> None:
                     tenant_id_var.reset(token)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 一轮失败不影响后续
+        except Exception:
             logger.exception("retention tick failed")
         await asyncio.sleep(max(5.0, settings.retention_sweep_tick_seconds))
 

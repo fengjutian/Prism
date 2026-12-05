@@ -38,7 +38,7 @@ def current_depth() -> int:
     return _depth_var.get()
 
 
-def reset_depth(token) -> None:  # noqa: ANN001 - ContextVar token
+def reset_depth(token) -> None:
     _depth_var.reset(token)
 
 

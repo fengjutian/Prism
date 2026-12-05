@@ -22,7 +22,7 @@ INCLUDE_ALL_TENANTS = "include_all_tenants"
 
 
 @event.listens_for(Session, "do_orm_execute")
-def _apply_tenant_scope(execute_state) -> None:  # noqa: ANN001 - SQLAlchemy 事件
+def _apply_tenant_scope(execute_state) -> None:
     if not execute_state.is_select:
         return
     if execute_state.execution_options.get(INCLUDE_ALL_TENANTS):

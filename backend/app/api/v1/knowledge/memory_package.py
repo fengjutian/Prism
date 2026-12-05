@@ -81,7 +81,7 @@ async def import_memory_package(
         summary = store.adopt_package(agent_id, bytes(data), on_conflict=on_conflict)
     except NotImplementedError as exc:
         raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
-    except Exception as exc:  # noqa: BLE001 - 包损坏要变成 422，而不是 500
+    except Exception as exc:
         logger.exception("memory package import failed")
         raise AppError(ErrorCode.VALIDATION_ERROR, "记忆包无法导入", status_code=422) from exc
 

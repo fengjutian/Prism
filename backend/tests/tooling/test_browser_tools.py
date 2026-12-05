@@ -635,7 +635,7 @@ _PAGE = """<!doctype html><html><body>
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
     """静音访问日志：测试输出里不需要每条 GET。"""
 
-    def log_message(self, *args):  # noqa: D102 - 覆盖父类，故意什么都不做
+    def log_message(self, *args):
         return
 
 

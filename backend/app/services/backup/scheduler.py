@@ -141,7 +141,7 @@ def perform_backup(
         db.commit()
         # 保留策略：只在成功之后做——失败的备份没有对象落地，不该占份数。
         prune_backups(store, tenant_id, settings.backup_retention)
-    except Exception as exc:  # noqa: BLE001 - 备份失败必须留痕，不能炸掉调度循环
+    except Exception as exc:
         logger.exception(
             "backup failed",
             extra={"fields": {"tenant_id": tenant_id, "trigger": trigger}},
@@ -192,7 +192,7 @@ async def run_due_backups(*, now: datetime | None = None) -> list[str]:
 
     try:
         backend: StorageBackend | None = get_storage_backend()
-    except Exception:  # noqa: BLE001 - 后端配错了也要逐租户留下失败记录
+    except Exception:
         logger.exception("取不到存储后端")
         backend = None
 
@@ -213,7 +213,7 @@ async def run_due_backups(*, now: datetime | None = None) -> list[str]:
                     backend=backend,
                     moment=moment,
                 )
-        except Exception:  # noqa: BLE001 - 一个租户失败不能中断其它租户
+        except Exception:
             logger.exception(
                 "scheduled backup crashed",
                 extra={"fields": {"tenant_id": tenant_id}},
@@ -242,6 +242,6 @@ async def scheduler_loop() -> None:
             await run_due_backups()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 一轮失败不影响后续
+        except Exception:
             logger.exception("backup tick failed")
         await asyncio.sleep(max(1.0, settings.backup_schedule_tick_seconds))

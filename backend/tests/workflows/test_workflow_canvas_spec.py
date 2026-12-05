@@ -94,7 +94,7 @@ def test_canvas_spec_is_rejected_when_a_branch_loses_its_ports():
     }
     try:
         dsl.load(broken)
-    except Exception as exc:  # noqa: BLE001 - 只关心「拒了」，不绑死异常类型
+    except Exception as exc:
         assert "出边" in str(exc)
     else:  # pragma: no cover - 走到这里说明后端没拦住
         raise AssertionError("没有出边的分支被放过了")

@@ -251,5 +251,5 @@ async def sweep_loop() -> None:
                 db.commit()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 清理失败不能拖垮进程
+        except Exception:
             logger.exception("semantic cache sweep failed")

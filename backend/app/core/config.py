@@ -831,7 +831,7 @@ class _TenantAwareSettings:
             )
         try:
             from app.core import runtime_config
-        except Exception:  # noqa: BLE001 - 读取层还没就绪就用默认值
+        except Exception:
             return getattr(inner, name)
         get_setting = getattr(runtime_config, "get_setting", None)
         whitelist = getattr(runtime_config, "WHITELIST", {})
@@ -841,7 +841,7 @@ class _TenantAwareSettings:
             return getattr(inner, name)
         try:
             return get_setting(name, default=getattr(inner, name))
-        except Exception:  # noqa: BLE001 - 配置读取不能把请求带崩
+        except Exception:
             # 读取层不可用（表还没迁移、库连不上……）时退回默认值：
             # 配置取不到不该让整个请求 500。
             logging.getLogger(__name__).warning(

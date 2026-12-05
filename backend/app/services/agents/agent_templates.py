@@ -382,7 +382,7 @@ def _create_bundled_subagents(db, parent: Agent, bundled: tuple[BundledSubagent,
 
 
 def instantiate_agent(
-    db,  # noqa: ANN001 - Session，避免在类型标注里拉进 sqlalchemy
+    db,
     template: AgentTemplate,
     *,
     name: str | None = None,

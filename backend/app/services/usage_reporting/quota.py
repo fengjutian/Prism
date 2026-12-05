@@ -512,5 +512,5 @@ async def reclaim_loop() -> None:
                 logger.info("expired quota reservations reclaimed", extra={"fields": {"count": released}})
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 回收失败不能拖垮进程
+        except Exception:
             logger.exception("quota reclaim tick failed")

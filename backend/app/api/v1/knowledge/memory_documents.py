@@ -62,7 +62,7 @@ def reconcile_manual_documents(
 
     try:
         result = store.reconcile(agent_id=agent_id, documents=documents, model=agent.model)
-    except Exception as exc:  # noqa: BLE001 - 模型不可用要变成可读的 502
+    except Exception as exc:
         logger.exception("memory reconcile failed")
         raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "对账失败", status_code=502) from exc
 

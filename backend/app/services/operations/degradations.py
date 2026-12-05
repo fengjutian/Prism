@@ -82,7 +82,7 @@ def _module_available(name: str) -> bool:
 
 
 def _probe_multipart() -> ProbeResult:
-    from app.api.uploads import multipart_available  # noqa: PLC0415 - 探测时才导入
+    from app.api.uploads import multipart_available
 
     if multipart_available():
         return ProbeResult(AVAILABLE)
@@ -93,7 +93,7 @@ def _probe_multipart() -> ProbeResult:
 
 
 def _probe_ocr() -> ProbeResult:
-    from app.services.knowledge_base.ocr import (  # noqa: PLC0415
+    from app.services.knowledge_base.ocr import (
         DisabledOcrProvider,
         get_ocr_provider,
     )
@@ -123,7 +123,7 @@ def _probe_ocr() -> ProbeResult:
 
 
 def _probe_embedding() -> ProbeResult:
-    from app.services.knowledge_base import embeddings  # noqa: PLC0415
+    from app.services.knowledge_base import embeddings
 
     backend = embeddings.configured_backend()
     if backend in {"local-hash", "local_hash", "hash", "local"}:
@@ -189,7 +189,7 @@ def _probe_remote_embedding() -> ProbeResult:
 
 
 def _probe_git() -> ProbeResult:
-    from app.services.git.repo import git_available  # noqa: PLC0415
+    from app.services.git.repo import git_available
 
     if git_available():
         return ProbeResult(AVAILABLE)
@@ -201,7 +201,7 @@ def _probe_git() -> ProbeResult:
 
 def _sqlite_has_fts5() -> bool:
     """当前 Python 的 sqlite3 有没有编 FTS5。用内存库试建一张虚表，不落盘。"""
-    import sqlite3  # noqa: PLC0415 - 只有探测时才需要
+    import sqlite3
 
     try:
         with sqlite3.connect(":memory:") as connection:
@@ -212,7 +212,7 @@ def _sqlite_has_fts5() -> bool:
 
 
 def _probe_artifact_fts() -> ProbeResult:
-    from app.services.artifacts import index  # noqa: PLC0415
+    from app.services.artifacts import index
 
     if not index.index_enabled():
         return ProbeResult(DISABLED, "ARTIFACT_INDEX_ENABLED=false（产物内容索引整体关闭）")
@@ -250,7 +250,7 @@ def _probe_office_parse() -> ProbeResult:
 
 
 def _probe_doc_preview() -> ProbeResult:
-    from app.services.artifacts.doc_edit import docx_available  # noqa: PLC0415
+    from app.services.artifacts.doc_edit import docx_available
 
     if docx_available():
         return ProbeResult(AVAILABLE)
@@ -261,7 +261,7 @@ def _probe_doc_preview() -> ProbeResult:
 
 
 def _probe_ldap() -> ProbeResult:
-    from app.services.identity import ldap_auth  # noqa: PLC0415
+    from app.services.identity import ldap_auth
 
     if not ldap_auth.enabled():
         return ProbeResult(DISABLED, "LDAP_ENABLED=false（默认关闭，不是故障）")
@@ -308,7 +308,7 @@ def _probe_otlp() -> ProbeResult:
 
 
 def _probe_oauth() -> ProbeResult:
-    from app.services.identity import oauth_login  # noqa: PLC0415
+    from app.services.identity import oauth_login
 
     if not oauth_login.enabled():
         return ProbeResult(DISABLED, "OAUTH_LOGIN_ENABLED=false（默认关闭，不是故障）")
@@ -355,7 +355,7 @@ def _probe_pillow() -> ProbeResult:
 
 
 def _probe_browser() -> ProbeResult:
-    from app.services.browser.profiles import browser_enabled  # noqa: PLC0415
+    from app.services.browser.profiles import browser_enabled
 
     if not browser_enabled():
         return ProbeResult(DISABLED, "BROWSER_ENABLED=false（默认关闭，不是故障）")
@@ -368,7 +368,7 @@ def _probe_browser() -> ProbeResult:
 
 
 def _probe_web() -> ProbeResult:
-    from app.services.tooling.web_tools import web_search_available  # noqa: PLC0415
+    from app.services.tooling.web_tools import web_search_available
 
     search = web_search_available()
     fetch = settings.web_fetch_enabled
@@ -386,7 +386,7 @@ def _probe_web() -> ProbeResult:
 
 
 def _probe_secrets() -> ProbeResult:
-    from app.services.governance import secrets  # noqa: PLC0415
+    from app.services.governance import secrets
 
     if secrets.configured():
         return ProbeResult(AVAILABLE)
@@ -553,7 +553,7 @@ def snapshot() -> dict:
     for capability in CAPABILITIES:
         try:
             result = capability.probe()
-        except Exception:  # noqa: BLE001 - 探测失败是报告的一部分
+        except Exception:
             logger.warning(
                 "capability probe failed",
                 exc_info=True,

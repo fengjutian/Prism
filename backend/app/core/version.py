@@ -214,7 +214,7 @@ def check_update(force: bool = False) -> dict[str, Any]:
 
     try:
         latest = _fetch_latest_version(url)
-    except Exception as exc:  # noqa: BLE001 - 外网不通不该让平台报错
+    except Exception as exc:
         logger.info("更新检查失败", extra={"fields": {"error": str(exc)}})
         payload = {
             "checked": False,

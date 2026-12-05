@@ -98,7 +98,7 @@ def authenticate(*, username: str, password: str) -> dict[str, str]:
             receive_timeout=timeout,
             auto_bind=True,
         )
-    except Exception as exc:  # noqa: BLE001 - 目录把「用户不存在」和「密码错」都算 bind 失败
+    except Exception as exc:
         raise AppError(ErrorCode.UNAUTHORIZED, "用户名或密码不正确", status_code=401) from exc
 
     email = ""
@@ -121,7 +121,7 @@ def authenticate(*, username: str, password: str) -> dict[str, str]:
                 raw_cn = raw_cn[0] if raw_cn else ""
             email = str(raw_mail or "")
             display_name = str(raw_cn or login)
-    except Exception:  # noqa: BLE001 - 读属性失败不影响认证结论
+    except Exception:
         pass
     finally:
         with contextlib.suppress(Exception):

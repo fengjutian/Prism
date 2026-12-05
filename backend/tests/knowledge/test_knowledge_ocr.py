@@ -29,7 +29,7 @@ from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
 
 pytest.importorskip("pymupdf", reason="生成扫描件夹具需要 pymupdf")
 
-import pymupdf  # noqa: E402
+import pymupdf
 
 SCAN_TEXT = "INVOICE NUMBER 2024"
 MIXED_TEXT = "COVER PAGE TEXT"

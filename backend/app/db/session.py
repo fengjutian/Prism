@@ -30,7 +30,7 @@ engine = create_engine(settings.database_url, **engine_kwargs)
 if settings.is_sqlite:
 
     @event.listens_for(engine, "connect")
-    def _sqlite_pragmas(dbapi_connection, connection_record):  # noqa: ANN001 - DBAPI 回调
+    def _sqlite_pragmas(dbapi_connection, connection_record):
         """开 WAL：运行任务在写、回放端点在读，两者不能互相卡死。
 
         SQLite 默认的 rollback journal 下，写事务会阻塞读者，

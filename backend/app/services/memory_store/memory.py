@@ -118,7 +118,7 @@ def retrieve_block(
                 sensitivity=level,
             )
         return MemoryBlock(text=recalled, sensitivity=level)
-    except Exception:  # noqa: BLE001 - 记忆检索失败不该拖垮对话
+    except Exception:
         logger.warning("memory retrieval failed", exc_info=True)
         return MemoryBlock(text="")
 
