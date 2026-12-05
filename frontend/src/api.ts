@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,BrowserSession,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,ConfidentialitySettings,SensitivityLevel,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,BrowserSession,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,ConfidentialitySettings,FlowReport,RetentionPolicies,RetentionPolicy,SensitivityLevel,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,MemoryCandidate,MemoryPolicy,MemoryReviewItem,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
@@ -376,7 +376,11 @@ export const api={
  guardrailPresets:()=>request<{presets:Record<string,{name:string;pattern:string}[]>}>("/guardrails/presets"),
  /** 数据分级配置（V0.5）。生效来源在 `sources` 里，界面据此提示「环境变量钉死了」。 */
  confidentialitySettings:()=>request<ConfidentialitySettings>("/confidentiality/settings"),
- updateConfidentialitySettings:(data:{enabled?:boolean;default_sensitivity?:SensitivityLevel})=>
+ confidentialityFlowReport:(days=30)=>request<FlowReport>(`/confidentiality/flow-report?days=${days}`),
+ retentionPolicies:()=>request<RetentionPolicies>("/retention/policies"),
+ updateRetentionPolicy:(dataClass:string,data:{days:number;enabled:boolean})=>
+  request<RetentionPolicy>(`/retention/policies/${encodeURIComponent(dataClass)}`,{method:"PUT",body:JSON.stringify(data)}),
+ updateConfidentialitySettings:(data:{enabled?:boolean;default_sensitivity?:SensitivityLevel;l4_download_enabled?:boolean})=>
   request<ConfidentialitySettings>("/confidentiality/settings",{method:"PUT",body:JSON.stringify(data)}),
  /** 斜杠命令目录：前端菜单、渠道、CLI 读同一份。 */
  listSlashCommands:()=>request<{commands:SlashCommandSpec[]}>("/slash/commands"),
@@ -714,6 +718,28 @@ export const api={
  createMemory:(data:{content:string;tags?:string[];agent_id?:string})=>
   request<Memory>("/memories",{method:"POST",body:JSON.stringify(data)}),
  deleteMemory:(id:string)=>request<void>(`/memories/${id}`,{method:"DELETE"}),
+ memoryReview:(agentId:string)=>
+  request<{items:MemoryReviewItem[]}>(`/agents/${encodeURIComponent(agentId)}/memory-review`),
+ memoryPolicy:(agentId:string)=>
+  request<MemoryPolicy>(`/agents/${encodeURIComponent(agentId)}/memory-policy`),
+ saveMemoryPolicy:(agentId:string,policy:MemoryPolicy)=>
+  request<MemoryPolicy>(`/agents/${encodeURIComponent(agentId)}/memory-policy`,
+   {method:"PUT",body:JSON.stringify(policy)}),
+ memoryStats:(agentId?:string)=>
+  request<{atoms:number;candidates:number;raw_events:number;episodes:number}>(
+   `/memories/stats${agentId?`?agent_id=${encodeURIComponent(agentId)}`:""}`),
+ distillMemories:(conversationId:string)=>
+  request<Memory[]>(`/conversations/${encodeURIComponent(conversationId)}/memories/distill`,{method:"POST"}),
+ memoryCandidates:(agentId:string,status="pending")=>
+  request<MemoryCandidate[]>(`/memories/candidates?agent_id=${encodeURIComponent(agentId)}&status=${status}`),
+ promoteMemoryCandidate:(agentId:string,id:string)=>
+  request<{promoted:number;merged:number}>(
+   `/memories/candidates/${encodeURIComponent(id)}/promote?agent_id=${encodeURIComponent(agentId)}`,
+   {method:"POST"}),
+ rejectMemoryCandidate:(agentId:string,id:string)=>
+  request<{status:string}>(
+   `/memories/candidates/${encodeURIComponent(id)}/reject?agent_id=${encodeURIComponent(agentId)}`,
+   {method:"POST"}),
 
  approvals:(status="pending")=>request<Page<Approval>>(`/approvals?status=${status}`),
  approval:(id:string)=>request<Approval>(`/approvals/${id}`),
@@ -930,6 +956,12 @@ export const memoryTransferApi = {
  download:(agentId:string)=>downloadFile(
   `/agents/${encodeURIComponent(agentId)}/memories/export`,`agent-${agentId}-memories.json`,
  ),
+ downloadPackage:(agentId:string)=>downloadFile(
+  `/agents/${encodeURIComponent(agentId)}/memories/package`,`agent-${agentId}.hmpkg`,
+ ),
+ uploadPackage:(agentId:string,file:File)=>request<{applied:number;skipped:number}>(
+  `/agents/${encodeURIComponent(agentId)}/memories/package`,{method:"POST",body:file},
+ ),
  upload:(agentId:string,file:File)=>request<{created:number;skipped:number}>(
   `/agents/${encodeURIComponent(agentId)}/memories/import`,{method:"POST",body:file},
  ),
@@ -1042,13 +1074,4 @@ export async function sendMessageStream(
 
 /**
  * 断线续传：按游标回放某次运行的事件。
- * 服务端会一直跟随到运行结束（或超时），因此这里可能等待较久。
- */
-export async function resumeRunStream(runId:string,handlers:StreamHandlers,after=0):Promise<void>{
- const key = tokenStore.get();
- const res = await fetch(`${getApiBase()}/runs/${runId}/events/stream?after=${after}`,
-  authedInit(undefined,key));
- if(!res.ok) throw new ApiError(await describeError(res), res.status);
- if(!res.body) throw new ApiError("当前环境不支持流式响应",0);
- await consumeSse(res.body,handlers);
-}
+ * 服务端会一直跟随到运行结束（或超时），因此这里�

@@ -50,6 +50,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import ToolDefinition
@@ -74,6 +75,10 @@ BROWSER_SELECT_TOOL = "browser.select"
 BROWSER_SCROLL_TOOL = "browser.scroll"
 BROWSER_HOVER_TOOL = "browser.hover"
 BROWSER_WAIT_TOOL = "browser.wait"
+BROWSER_BACK_TOOL = "browser.go_back"
+BROWSER_FORWARD_TOOL = "browser.go_forward"
+BROWSER_RELOAD_TOOL = "browser.reload"
+BROWSER_EVAL_TOOL = "browser.eval_js"
 
 # 会改动页面状态或提交数据的工具：read_only=False，Ask / Plan 模式自动不可见。
 WRITE_TOOL_NAMES = (
@@ -96,7 +101,15 @@ BROWSER_TOOL_NAMES = (
     BROWSER_SCROLL_TOOL,
     BROWSER_HOVER_TOOL,
     BROWSER_WAIT_TOOL,
+    BROWSER_BACK_TOOL,
+    BROWSER_FORWARD_TOOL,
+    BROWSER_RELOAD_TOOL,
 )
+
+# 默认不注册、要运维额外打开的工具。`eval_js` 能读 localStorage 与页面里的令牌，
+# 所以它有两个开关（BROWSER_ENABLED + BROWSER_EVAL_JS_ENABLED），
+# 而且注册时带 `requires_approval=True`——每次调用都要人批一次。
+CONDITIONAL_TOOL_NAMES = (BROWSER_EVAL_TOOL,)
 
 # 上游 dom_tree 的四档；档位越高 token 越多（minimal ~50，full 1k~3k）。
 DOM_LEVELS = ("minimal", "interactive", "full", "structured")
@@ -325,9 +338,69 @@ BROWSER_TOOLS: tuple[BrowserTool, ...] = (
         },
         read_only=True,
     ),
+    BrowserTool(
+        name=BROWSER_BACK_TOOL,
+        description="后退一页（等价于浏览器后退键）。返回后页面变了，重新 dom_tree。",
+        schema={
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    BrowserTool(
+        name=BROWSER_FORWARD_TOOL,
+        description="前进一页。",
+        schema={
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    BrowserTool(
+        name=BROWSER_RELOAD_TOOL,
+        description="重新加载当前页面。页面卡在旧状态、或等不到目标元素时用。",
+        schema={
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    BrowserTool(
+        name=BROWSER_EVAL_TOOL,
+        description=(
+            "在当前页面执行一段 JavaScript 并返回结果（需要运维打开 BROWSER_EVAL_JS_ENABLED，"
+            "且每次调用都要人工审批）。只做 dom_tree 表达不了的事；能用 dom_tree 看到的就不要用它。"
+        ),
+        schema={
+            "type": "object",
+            "properties": {
+                "expression": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "要执行的 JS 表达式，返回值必须可序列化（例如 document.title）。",
+                }
+            },
+            "required": ["expression"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+)
+
+# 默认全开的那批（`eval_js` 单独按开关加）
+BROWSER_TOOLS_DEFAULT: tuple[BrowserTool, ...] = tuple(
+    tool for tool in BROWSER_TOOLS if tool.name not in CONDITIONAL_TOOL_NAMES
 )
 
 _TOOL_BY_NAME = {tool.name: tool for tool in BROWSER_TOOLS}
+
+
+def browser_eval_js_enabled() -> bool:
+    """`eval_js` 的第二个开关：`BROWSER_EVAL_JS_ENABLED`，默认关。"""
+    return bool(settings.browser_eval_js_enabled)
 
 
 # ---------------------------------------------------------------------------
@@ -350,7 +423,10 @@ def ensure_browser_tools(db: Session) -> list[str]:
         return []
 
     created: list[str] = []
-    for tool in BROWSER_TOOLS:
+    candidates = list(BROWSER_TOOLS_DEFAULT)
+    if browser_eval_js_enabled():
+        candidates.extend(tool for tool in BROWSER_TOOLS if tool.name in CONDITIONAL_TOOL_NAMES)
+    for tool in candidates:
         existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == tool.name))
         if existing is not None:
             continue
@@ -364,6 +440,8 @@ def ensure_browser_tools(db: Session) -> list[str]:
                         execution_type="builtin",
                         enabled=True,
                         read_only=tool.read_only,
+                        # eval_js 每次调用都要人批：它是唯一能读到页面内令牌的工具。
+                        requires_approval=tool.name in CONDITIONAL_TOOL_NAMES,
                         timeout_seconds=TOOL_TIMEOUT_SECONDS,
                     )
                 )
@@ -405,19 +483,31 @@ async def run_browser_tool(
             "浏览器工具未启用（BROWSER_ENABLED=false）",
             status_code=403,
         )
+    # eval_js 还有第二道开关：工具行可能在上次打开时留在库里，这里必须再查一次。
+    if tool_name in CONDITIONAL_TOOL_NAMES and not browser_eval_js_enabled():
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "browser.eval_js 未启用（BROWSER_EVAL_JS_ENABLED=false）",
+            status_code=403,
+        )
 
     tenant = current_tenant()
     profile = profile_name(tenant_id=tenant, agent_id=agent_id)
     # 参数校验必须在拉起 Chrome **之前**：一个错参数不该让服务端白开一个浏览器。
     kwargs = _action_kwargs(tool_name, arguments)
-    session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
-    result = await getattr(session, _METHOD_NAME.get(tool_name, tool_name.removeprefix("browser.")))(**kwargs)
+    method = _METHOD_NAME.get(tool_name, tool_name.removeprefix("browser."))
 
-    payload = _payload(result)
-    if payload["success"]:
-        # 动作之后：记会话状态（面板要看）+ 跳转守卫
-        # （JS 跳转 / target=_blank / 重定向都逃不过这一关）。
-        await _after_action(session, profile, tool_name)
+    # 同一个 profile 上的动作串行执行：同一个 Agent 的 chat 与 cron、或者一轮里的
+    # 并发工具调用都会落到同一个 Chrome，不串行就会互相把页面切走。
+    async with sessions.action_guard(profile):
+        session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
+        result = await getattr(session, method)(**kwargs)
+        payload = _payload(result)
+        if payload["success"]:
+            # 动作之后：记会话状态（面板要看）+ 跳转守卫
+            # （JS 跳转 / target=_blank / 重定向都逃不过这一关）。
+            await _after_action(session, profile, tool_name)
+
     if tool_name == BROWSER_SCREENSHOT_TOOL and payload["success"]:
         payload["artifacts"] = await _persist_screenshot(
             result,
@@ -453,6 +543,10 @@ def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return {"level": _checked_level(arguments)}
     if tool_name == BROWSER_SCREENSHOT_TOOL:
         return {}
+    if tool_name in {BROWSER_BACK_TOOL, BROWSER_FORWARD_TOOL, BROWSER_RELOAD_TOOL}:
+        return {}
+    if tool_name == BROWSER_EVAL_TOOL:
+        return {"expression": _checked_expression(arguments)}
     if tool_name == BROWSER_CLICK_TOOL:
         return {"ref": _required_str(arguments, "ref")}
     if tool_name in {BROWSER_FILL_TOOL, BROWSER_TYPE_TOOL}:
@@ -549,6 +643,21 @@ def _checked_level(arguments: dict[str, Any]) -> str:
             details={"level": level},
         )
     return level
+
+
+def _checked_expression(arguments: dict[str, Any]) -> str:
+    """`eval_js` 的表达式：非空、且不超过 schema 的 4000 字符上限。"""
+    expression = str(arguments.get("expression") or "")
+    if not expression.strip():
+        raise AppError(ErrorCode.VALIDATION_ERROR, "expression 不能为空", status_code=422)
+    if len(expression) > 4000:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "expression 超过 4000 字符",
+            status_code=422,
+            details={"length": len(expression)},
+        )
+    return expression
 
 
 def _checked_direction(arguments: dict[str, Any]) -> str:
@@ -744,22 +853,29 @@ async def _persist_screenshot(
 
 
 __all__ = [
+    "BROWSER_BACK_TOOL",
     "BROWSER_CLICK_TOOL",
     "BROWSER_DOM_TOOL",
+    "BROWSER_EVAL_TOOL",
     "BROWSER_FILL_TOOL",
+    "BROWSER_FORWARD_TOOL",
     "BROWSER_HOVER_TOOL",
     "BROWSER_NAVIGATE_TOOL",
     "BROWSER_PRESS_TOOL",
+    "BROWSER_RELOAD_TOOL",
     "BROWSER_SCREENSHOT_TOOL",
     "BROWSER_SCROLL_TOOL",
     "BROWSER_SELECT_TOOL",
     "BROWSER_TOOLS",
+    "BROWSER_TOOLS_DEFAULT",
     "BROWSER_TOOL_NAMES",
     "BROWSER_TYPE_TOOL",
     "BROWSER_WAIT_TOOL",
+    "CONDITIONAL_TOOL_NAMES",
     "DOM_LEVELS",
     "SCROLL_DIRECTIONS",
     "WRITE_TOOL_NAMES",
+    "browser_eval_js_enabled",
     "ensure_browser_tools",
     "run_browser_tool",
 ]

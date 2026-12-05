@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -21,9 +22,11 @@ from app.models.entities import Tenant
 from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
 from app.services.audit.anchor import anchor_loop
 from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
+from app.services.browser.sessions import close_all as close_browser_sessions
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.terminal_sessions import terminal_session_sweep_loop
 from app.services.governance.approvals import approval_sweep_loop
+from app.services.governance.retention import retention_loop
 from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.password_auth import PasswordAuthService
 from app.services.identity.tenants import bootstrap_default_tenant
@@ -97,6 +100,16 @@ async def lifespan(app: FastAPI):
             ensure_builtin_capabilities(db, tenant_id)
         db.commit()
 
+    # 浏览器会话是**进程内**状态：每个 worker 会各自拉起一份 Chrome 并抢同一个
+    # user-data-dir。多进程部署这里明确告警，别让它以「登录态时灵时不灵」的形式
+    # 出现在运行期（见 docs/features/tools/browser-automation.md §11.4）。
+    workers = int(os.environ.get("WEB_CONCURRENCY") or 1)
+    if settings.browser_enabled and workers > 1:
+        logger.warning(
+            "浏览器会话是进程内状态，WEB_CONCURRENCY=%s 会让每个 worker 重复启动 Chrome",
+            workers,
+        )
+
     # 出厂工具目录（研发 / 数据 / 办公 / 通用）：随代码发布，首次启动时播种。
     # 播种只挑注册表里此刻存在的工具名，某个内建工具下线也不会让启动失败。
     if settings.tool_catalog_enabled:
@@ -149,6 +162,11 @@ async def lifespan(app: FastAPI):
     if settings.backup_schedule_enabled:
         backup_task = asyncio.create_task(backup_scheduler_loop())
 
+    # 数据留存清理：按 retention_policies 删除到期数据。
+    # 默认关闭（RETENTION_SWEEP_ENABLED）——它是不可逆删除，必须在配置好策略后再开。
+    retention_task: asyncio.Task | None = None
+    if settings.retention_sweep_enabled:
+        retention_task = asyncio.create_task(retention_loop())
     # 本地模型下载任务（Ollama / ONNX）的轮询 worker。
     # 默认关闭——它会**主动往外部拉模型**，不该在没配置时隐式发生。
     model_download_task: asyncio.Task | None = None
@@ -213,9 +231,15 @@ async def lifespan(app: FastAPI):
         with contextlib.suppress(asyncio.CancelledError):
             await terminal_session_task
 
+    if retention_task is not None:
+        retention_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await retention_task
     # 取消在途运行（避免留下半截任务），再回收 MCP 子进程
     await get_run_hub().close_all()
     await get_mcp_pool().close_all()
+    # 浏览器会话：Chrome 是我们拉起的子进程，停机不关就变成孤儿进程。
+    await close_browser_sessions()
     shutdown_telemetry()
 
 
@@ -243,4 +267,3 @@ register_routers(app)
 @app.get("/health")
 def health():
     return {"status": "ok", "version": API_VERSION}
-

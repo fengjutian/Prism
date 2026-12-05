@@ -1323,6 +1323,20 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 详见 [docs/features/operations/version-and-update-check.md](features/operations/version-and-update-check.md)。
 
+## 降级登记表
+
+部署级能力降级（依赖没装、密钥没配）的只读快照。**不联网、不写库**，
+单个探测失败记为 `unknown`，不让整张表 500。
+
+- `GET /operations/degradations`：当前部署级降级快照。`read` 权限。
+  响应 `{ "generated_at", "summary": { "total", "available", "degraded", "disabled", "unknown" },
+  "capabilities": [{ "id", "area", "label", "status", "reason", "fix", "location" }] }`。
+  `status` 四态：`available` / `degraded`（缺依赖或配置，**需要动作**）/
+  `disabled`（刻意关闭，不是故障）/ `unknown`（探测本身失败）。
+  **不放进 `/health`**：没装 Pillow 的实例照样健康，不该被编排系统重启。
+
+详见 [docs/features/operations/graceful-degradation.md](features/operations/graceful-degradation.md)。
+
 ## 工具目录（catalog）
 
 按场景把工具名打包，「一键」绑到 Agent 上。目录**不引入执行语义**——

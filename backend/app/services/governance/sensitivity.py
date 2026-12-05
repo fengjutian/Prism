@@ -269,3 +269,68 @@ def ensure_agent_cap(cap: str | None, level: str | None) -> None:
     if not enabled():
         return
     require_within(level, cap or HIGHEST, what="本次运行的数据")
+
+
+# ---------------------------------------------------------------------------
+# 下载管控（FR-6）
+# ---------------------------------------------------------------------------
+
+ACTION_DOWNLOAD = "artifact.download"
+
+
+def l4_download_allowed() -> bool:
+    """L4 产物是否允许下载到本地（默认否，租户级开关）。"""
+    return bool(settings.sensitivity_l4_download)
+
+
+def guard_download(
+    db: Session,
+    *,
+    resource_type: str,
+    resource_id: str,
+    level: str | None,
+    what: str = "产物",
+) -> str:
+    """下载前的级别闸门：L4 默认禁止，L3+ 留审计。返回生效级别。
+
+    **为什么 L4 默认禁止下载**：绝密数据一旦落到员工本地，平台的所有后续控制
+    （水印、审计、撤销共享）都失效了。平台内预览仍然允许——那是受控环境。
+    需要下载时由租户显式打开 `SENSITIVITY_L4_DOWNLOAD`，这是一个刻意的摩擦。
+
+    **为什么只对 L3+ 记审计**：公开/内部数据的下载量太大，全记会让审计表
+    变成第二份下载日志；而 L3 起的每一次外带都该能回答「谁、什么时候、拿了什么」。
+    审计只记级别、大小与哈希，不记内容。
+    """
+    effective_level = effective(level)
+    if not enabled():
+        return effective_level
+
+    if rank(effective_level) >= rank("L4") and not l4_download_allowed():
+        AuditService(db).record(
+            action=ACTION_DOWNLOAD,
+            actor=actor_of(),
+            resource=f"{resource_type}:{resource_id}",
+            decision="deny",
+            reason=f"{what}为绝密（L4），默认禁止下载",
+            detail={"resource_type": resource_type, "resource_id": resource_id, "sensitivity": effective_level},
+        )
+        # 拒绝也要单独提交：随后抛 403，未提交的审计会随回滚消失。
+        db.commit()
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            f"{what}为绝密（L4），默认禁止下载；需要下载请在「数据分级」中显式开启",
+            status_code=403,
+            details={"sensitivity": effective_level, "resource_type": resource_type},
+        )
+
+    if rank(effective_level) >= rank("L3"):
+        AuditService(db).record(
+            action=ACTION_DOWNLOAD,
+            actor=actor_of(),
+            resource=f"{resource_type}:{resource_id}",
+            decision="allow",
+            reason=f"下载{what}",
+            detail={"resource_type": resource_type, "resource_id": resource_id, "sensitivity": effective_level},
+        )
+        db.commit()
+    return effective_level

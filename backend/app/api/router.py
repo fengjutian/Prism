@@ -47,6 +47,7 @@ from app.api.v1.governance.approval import router as approval_router
 from app.api.v1.governance.approval_flow import router as approval_flow_router
 from app.api.v1.governance.confidentiality import router as confidentiality_router
 from app.api.v1.governance.governance import router as governance_router
+from app.api.v1.governance.retention import router as retention_router
 from app.api.v1.governance.secret import router as secret_router
 from app.api.v1.identity.auth import router as auth_router
 from app.api.v1.identity.impersonation import router as impersonation_router
@@ -70,9 +71,14 @@ from app.api.v1.knowledge.knowledge import router as knowledge_router
 from app.api.v1.knowledge.knowledge_upload import router as knowledge_upload_router
 from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.v1.knowledge.memory import router as memory_router
+from app.api.v1.knowledge.memory_candidates import router as memory_candidates_router
+from app.api.v1.knowledge.memory_documents import router as memory_documents_router
+from app.api.v1.knowledge.memory_package import router as memory_package_router
+from app.api.v1.knowledge.memory_stats import router as memory_stats_router
 from app.api.v1.knowledge.search import router as search_router
 from app.api.v1.operations.admin import router as admin_router
 from app.api.v1.operations.backup import router as backup_router
+from app.api.v1.operations.degradations import router as degradations_router
 from app.api.v1.operations.runtime_settings import router as runtime_settings_router
 from app.api.v1.operations.setup import router as setup_router
 from app.api.v1.operations.usage import router as usage_router
@@ -143,6 +149,11 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(expert_market_router)
     app.include_router(persona_router)
     app.include_router(secret_router)
+    # 候选路由先注册：/memories/candidates 不能被 /memories/{memory_id} 抢走
+    app.include_router(memory_candidates_router)
+    app.include_router(memory_documents_router)
+    app.include_router(memory_stats_router)
+    app.include_router(memory_package_router)
     app.include_router(memory_router)
     app.include_router(agent_mcp_router)
     app.include_router(conversation_version_router)
@@ -154,6 +165,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(approval_flow_router)
     app.include_router(runtime_settings_router)
     app.include_router(confidentiality_router)
+    app.include_router(retention_router)
     app.include_router(preference_router)
 
     # ── 知识库 ─────────────────────────────────────────────────────────────
@@ -218,3 +230,5 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(channel_webhook_router)
     app.include_router(channel_router)
     app.include_router(version_router)
+    # 降级登记表：只读快照，与版本信息同属「部署自述」，不需要租户上下文
+    app.include_router(degradations_router)

@@ -2,6 +2,7 @@ import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, List, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
 import {Bot, ChevronLeft, ChevronRight, History, ShieldAlert, Sparkles, Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
+import {api} from "../../api";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
@@ -73,8 +74,24 @@ export function ChatPanel({
   const messagesFailed=useChat((state)=>state.messagesFailed);
   const [sessionsCollapsed,setSessionsCollapsed]=useState(true);
   const [historyOpen,setHistoryOpen]=useState(false);
+  const [distilling,setDistilling]=useState(false);
+  const [distillNote,setDistillNote]=useState("");
   const [selection,setSelection]=useState<{conversationId:string;items:Artifact[]}|null>(null);
   const selected=selection?.conversationId===conversation?.id ? selection?.items ?? [] : [];
+
+  async function distillMemory(){
+    if(!conversation||distilling) return;
+    setDistilling(true);
+    setDistillNote("");
+    try{
+      const created=await api.distillMemories(conversation.id);
+      setDistillNote(t("已提炼 {0} 条",created.length));
+    }catch{
+      setDistillNote(t("提炼失败"));
+    }finally{
+      setDistilling(false);
+    }
+  }
   useEffect(()=>{setSelection(null);},[conversation?.id]);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults=useChat((state)=>state.streamToolResults);
@@ -174,6 +191,12 @@ export function ChatPanel({
               <Button size="small" onClick={forkCurrent} title={t("复制整个会话到新分支")}>
                 {t("分叉")}
               </Button>
+              <Button size="small" icon={<Sparkles size={15}/>}
+                disabled={busy||distilling||!messages.some(item=>item.role==="user")}
+                onClick={()=>void distillMemory()} title={t("把这段会话提炼成长期记忆")}>
+                {t("提炼记忆")}
+              </Button>
+              {distillNote&&<small className="muted">{distillNote}</small>}
             </div>
           </div>
           <ChatMessages messages={messages} agent={activeAgent}

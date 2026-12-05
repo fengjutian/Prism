@@ -32,7 +32,7 @@ from app.schemas.dto import (
     Page,
 )
 from app.services.audit.service import AuditService
-from app.services.governance import abac
+from app.services.governance import abac, sensitivity
 from app.services.knowledge_base.index_jobs import (
     JOB_FAILED,
     JOB_PENDING,
@@ -233,6 +233,22 @@ def download_original(
     db: Session = Depends(get_db),
 ):
     document = get_document(base_id, document_id, principal, db)
+    # 数据分级（V0.5）：原件下载走与产物相同的闸门——L4 默认禁止下载，
+    # L3 起留审计；`?preview=1` 是平台内受控查看，不受此限。
+    level = sensitivity.effective(document.sensitivity)
+    if not preview:
+        level = sensitivity.guard_download(
+            db,
+            resource_type="knowledge_document",
+            resource_id=document.id,
+            level=document.sensitivity,
+            what="知识库文档",
+        )
+    headers = {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Content-Sensitivity": level,
+    }
     job = db.scalars(
         select(IndexJob).where(
             IndexJob.knowledge_base_id == base_id,
@@ -254,7 +270,7 @@ def download_original(
                     _ORIGINAL_PREVIEW_TYPES.get(path.suffix.lower(), "application/octet-stream")
                     if preview else "application/octet-stream"
                 ),
-                headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+                headers=headers,
             )
     raise AppError(ErrorCode.NOT_FOUND, "Knowledge document original not available", status_code=404)
 

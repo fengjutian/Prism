@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
@@ -56,7 +57,7 @@ from app.services.agents.agent_runtime import (
     max_iterations_message,
 )
 from app.services.conversations.context import context_breakdown
-from app.services.governance import guardrails
+from app.services.governance import guardrails, sensitivity
 from app.services.governance.approvals import ApprovalRequired
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
@@ -237,9 +238,28 @@ class _Hooks(Hooks):
 
     def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
-        return AgentRuntime._tool_result_message(
+        message = AgentRuntime._tool_result_message(
             app_call, outcome.data["raw"], outcome.data.get("offloaded")
         )
+        # 数据面审核（FR-5）：工具结果在回灌模型之前过一遍。
+        # **落库的 invocation 保持原文**——那是证据；这里改的只是给模型看的那份。
+        guard = guardrails.check_surface(
+            self._db, message["content"], "tool_result", level=sensitivity.run_level()
+        )
+        if guard.blocked:
+            message["content"] = json.dumps(
+                {
+                    "status": "blocked",
+                    "error": {
+                        "code": "guardrail_blocked",
+                        "message": "工具结果被内容审核拦截，请勿重试同一调用。",
+                    },
+                },
+                ensure_ascii=False,
+            )
+        elif guard.action == "redact":
+            message["content"] = guard.text
+        return message
 
     async def after_tools(self, ctx: RunContext, outcomes: list[HarnessOutcome]) -> None:
         raw = [outcome.data["raw"] for outcome in outcomes if "raw" in outcome.data]

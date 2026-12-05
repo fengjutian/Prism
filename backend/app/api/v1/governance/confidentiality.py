@@ -21,7 +21,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
@@ -29,11 +32,15 @@ from app.core import runtime_config
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.core.tenancy import current_tenant
 from app.db.session import get_db
+from app.models.entities import AuditLog, now_utc
 from app.schemas.dto import (
     ConfidentialitySettingsRead,
     ConfidentialitySettingsUpdate,
     EgressDestinationRead,
     ErrorEnvelope,
+    FlowReportAction,
+    FlowReportLevel,
+    FlowReportRead,
     SensitivityLevelRead,
 )
 from app.services.governance import data_egress, sensitivity
@@ -53,7 +60,7 @@ router = APIRouter(
 )
 
 # 本接口负责的两个键。都由运行时配置白名单管理，不在这里另存一份。
-_SETTING_KEYS = ("sensitivity_enabled", "default_sensitivity")
+_SETTING_KEYS = ("sensitivity_enabled", "default_sensitivity", "sensitivity_l4_download")
 
 
 def _read_settings(db: Session) -> ConfidentialitySettingsRead:
@@ -64,6 +71,7 @@ def _read_settings(db: Session) -> ConfidentialitySettingsRead:
         default_sensitivity=sensitivity.normalize_or(
             resolved["default_sensitivity"].value, sensitivity.LOWEST
         ),
+        l4_download_enabled=bool(resolved["sensitivity_l4_download"].value),
         sources={key: item.source for key, item in resolved.items()},
         levels=[
             SensitivityLevelRead(code=level, name=sensitivity.LABELS[level], rank=rank)
@@ -121,6 +129,73 @@ def update_confidentiality_settings(
         values["sensitivity_enabled"] = payload.enabled
     if payload.default_sensitivity is not None:
         values["default_sensitivity"] = payload.default_sensitivity
+    if payload.l4_download_enabled is not None:
+        values["sensitivity_l4_download"] = payload.l4_download_enabled
     for key, value in values.items():
         service.upsert(key=key, value=value, actor=principal_actor(principal))
     return _read_settings(db)
+
+
+# 报表统计的动作：外发放行/拒绝、下载。级别从审计 detail 里取，
+# 取不到就按 L1（这些事件在引入分级之前写入，那时还没有级别）。
+_FLOW_ACTIONS = ("egress.allow", "egress.deny", "artifact.download")
+
+
+@router.get(
+    "/confidentiality/flow-report",
+    response_model=FlowReportRead,
+    responses=_ERRORS,
+    summary="数据流向报表",
+)
+def read_flow_report(
+    days: int = Query(30, ge=1, le=365),
+    _principal: Principal = Depends(require_permission(WRITE_POLICY)),
+    db: Session = Depends(get_db),
+):
+    """按级别/动作聚合最近 N 天的外发与下载。
+
+    **聚合在应用层做**：`detail` 是 JSON 列，SQLite 与 PostgreSQL 的 JSON 查询语法
+    不一致，为一份低频报表写两套 SQL 不值得；审计量级也远没到需要下推的程度。
+
+    权限用 admin（`write:policy`）：报表本身不含内容，但"机密数据去过哪些目的地、
+    被拒了几次"是敏感的运营信息，不该对所有 viewer 开放。
+
+    只统计**已分级**的事件；分级关闭期间产生的审计没有 `sensitivity` 字段，
+    按 L1 计入，并在 totals 里如实反映。
+    """
+    cutoff = now_utc() - timedelta(days=days)
+    rows = db.scalars(
+        select(AuditLog).where(
+            AuditLog.action.in_(_FLOW_ACTIONS),
+            AuditLog.created_at >= cutoff,
+        )
+    ).all()
+
+    totals = {"allow": 0, "deny": 0}
+    by_level: dict[str, dict[str, int]] = {}
+    by_action: dict[str, dict[str, int]] = {}
+    for row in rows:
+        decision = "deny" if row.decision == "deny" else "allow"
+        level = sensitivity.normalize_or(
+            (row.detail or {}).get("sensitivity"), sensitivity.LOWEST
+        )
+        totals[decision] += 1
+        by_level.setdefault(level, {"allow": 0, "deny": 0})[decision] += 1
+        by_action.setdefault(row.action, {"allow": 0, "deny": 0})[decision] += 1
+
+    return FlowReportRead(
+        days=days,
+        totals=totals,
+        by_level=[
+            FlowReportLevel(
+                level=level,
+                allow=by_level.get(level, {}).get("allow", 0),
+                deny=by_level.get(level, {}).get("deny", 0),
+            )
+            for level in sensitivity.LEVELS
+        ],
+        by_action=[
+            FlowReportAction(action=action, allow=counts["allow"], deny=counts["deny"])
+            for action, counts in sorted(by_action.items())
+        ],
+    )

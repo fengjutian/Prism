@@ -199,6 +199,12 @@ WHITELIST: dict[str, SettingSpec] = {
             description="没有显式打标的资源按这个级别处理。",
             choices=("L1", "L2", "L3", "L4"),
         ),
+        SettingSpec(
+            key="sensitivity_l4_download",
+            value_type="bool",
+            label="允许下载绝密（L4）产物",
+            description="默认关。打开后 L4 产物可以下载到本地；平台内预览不受影响。",
+        ),
     )
 }
 

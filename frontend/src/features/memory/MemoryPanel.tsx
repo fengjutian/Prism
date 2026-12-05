@@ -7,6 +7,7 @@ import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
 import {MemoryTransfer} from "./MemoryTransfer";
 import {MemoryPolicy} from "./MemoryPolicy";
+import {MemoryCandidates} from "./MemoryCandidates";
 import {usePreferences} from "../../preferences/Preferences";
 
 export function MemoryPanel({agents,me,onError,initialFocus}:{
@@ -21,10 +22,15 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [focused,setFocused]=useState(initialFocus);
+  const [stats,setStats]=useState<{atoms:number;candidates:number;raw_events:number}|null>(null);
   const shown=focused ? [focused,...items.filter(item=>item.id!==focused.id)] : items;
 
   const reload=useCallback(async (q?:string)=>{
-    try { setItems((await api.memories(q)).items); }
+    try {
+      const [page,nextStats]=await Promise.all([api.memories(q),api.memoryStats()]);
+      setItems(page.items);
+      setStats(nextStats);
+    }
     catch(err) { onError(err); }
     finally { setLoading(false); }
   },[onError]);
@@ -67,6 +73,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
         </form>
         <div className="memory-actions">
           <span className="muted">{t("共")} {shown.length} {t("条")}</span>
+          {stats&&<span className="muted">{t("原子")} {stats.atoms} · {t("待审")} {stats.candidates} · {t("证据")} {stats.raw_events}</span>}
           {me?.permissions.includes("write:agents")&&<Button onClick={()=>setDialog("transfer")}>
             <ArrowLeftRight className="workspace-tab-icon" aria-hidden="true"/>{t("Agent 记忆迁移")}
           </Button>}
@@ -87,6 +94,8 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
           {!shown.length&&<tr><td colSpan={4}>{t(loading?"加载中…":"还没有记忆。")}</td></tr>}
         </tbody>
       </Table>
+      {me?.permissions.includes("write:agents")&&<MemoryCandidates agents={agents}
+        onError={onError} onChanged={()=>void reload(query||undefined)}/>}
       {me?.permissions.includes("write:agents")&&<MemoryPolicy agents={agents}/>}
     </section>
     <Dialog open={dialog==="create"} title={t("记一条")} closeLabel={t("关闭")} closeDisabled={busy} onOpenChange={(open)=>{

@@ -193,6 +193,9 @@ class Settings(BaseSettings):
     sensitivity_enabled: bool = False
     # 租户默认级别：L1 / L2 / L3 / L4，默认 L1（不额外限制）。
     default_sensitivity: str = "L1"
+    # 是否允许把 L4（绝密）产物下载到本地。默认关：绝密数据一旦落到员工电脑，
+    # 平台的水印、审计、撤销共享都失效。平台内预览不受此开关影响。
+    sensitivity_l4_download: bool = False
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连
@@ -242,6 +245,12 @@ class Settings(BaseSettings):
     memory_backend: str = ""
     # 记忆库落盘目录；空 = 与控制面 SQLite 同目录的 memory/ 子目录
     memory_dir: str = ""
+    # 对话结束把这一轮写成 L0 证据（默认关：先把脱敏与保留策略定下来）
+    memory_capture_enabled: bool = False
+    # 后台按会话增量提炼（L0 -> L1 -> L2）；默认关
+    memory_extract_enabled: bool = False
+    # 提炼模型；空 = 用 Agent 自己的模型
+    memory_extract_model: str = ""
     # 本地模型（Ollama）：MODEL_PROVIDER=ollama 时使用
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
@@ -438,6 +447,10 @@ class Settings(BaseSettings):
     # 真实 Chromium 并让它访问任意站点，属于执行能力，该由运维显式打开。
     # 见 docs/features/tools/browser-automation.md。
     browser_enabled: bool = False
+    # 额外打开 browser.eval_js（在页面里执行任意 JS）。**默认关闭，且是第二个开关**：
+    # 它能读到 localStorage 里的令牌，属于「开了就等于给了页面级任意执行」的能力。
+    # 打开后该工具仍带 requires_approval=True，每次调用都要人批。
+    browser_eval_js_enabled: bool = False
     # Chromium / Chrome 可执行文件；留空交给 octop-browser 自己探测。
     browser_chrome_bin: str = ""
     # 登录态（Chrome user-data-dir）根目录；留空 = ARTIFACT_DIR/browser/profiles。
@@ -588,6 +601,13 @@ class Settings(BaseSettings):
     backup_schedule_cron: str = "0 3 * * *"
     # 自动备份保留份数；超出后删最旧的。
     backup_retention: int = 7
+    # ---- 数据留存清理（V0.5 P1，FR-7）----
+    # 默认关：开通留存清理是一次显式动作，不能让升级顺手扫掉客户历史数据。
+    retention_sweep_enabled: bool = False
+    # 后台扫描间隔（秒）。默认一小时：留存是"天"级语义，扫太勤没有收益。
+    retention_sweep_tick_seconds: float = 3600.0
+    # 单次每个类别最多删多少条：长期没跑的租户不该在启动瞬间锁库几分钟。
+    retention_batch_limit: int = 500
     # 自动备份的调度轮询间隔（秒）。
     backup_schedule_tick_seconds: float = 300.0
     # 模型下载任务（Ollama / ONNX）的后台 worker。默认关。

@@ -13,6 +13,7 @@ from app.core.errors import AppError, ErrorCode
 from app.models.entities import Run, ToolArtifact
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
 from app.services.artifacts.service import can_read_artifact
+from app.services.governance import guardrails, sensitivity
 from app.services.knowledge_base.parsing import extract_text
 from app.services.storage.binary_guard import assert_text_readable
 
@@ -59,6 +60,23 @@ async def prepare_message_content(
         await asyncio.to_thread(_extract_message_content, payload)
         if payload.attachments else PreparedMessage(payload.content)
     )
+    # 数据面审核（FR-5）：附件解析出的文本在进入上下文前过一遍。
+    # 级别取「当前运行级别」与租户默认的较严者：附件是**新数据**，
+    # 不能因为会话还没建立就按公开处理。
+    if db is not None and prepared.content:
+        level = sensitivity.max_level(sensitivity.run_level(), sensitivity.default_level())
+        guard = guardrails.check_surface(db, prepared.content, "attachment", level=level)
+        if guard.blocked:
+            # 命中事件要单独提交：随后抛 400，未提交的事件会随回滚一起消失。
+            db.commit()
+            raise AppError(
+                ErrorCode.GUARDRAIL_BLOCKED,
+                "附件内容被内容审核拦截",
+                status_code=400,
+                details={"surface": "attachment"},
+            )
+        if guard.action == "redact":
+            prepared = PreparedMessage(guard.text, prepared.image_urls)
     if not references:
         return prepared
     content = (

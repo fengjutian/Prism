@@ -55,6 +55,10 @@
 .memory-search-form .ctl-button { flex:none; }
 .memory-field,.memory-file-picker { display:grid; gap:6px; }
 .memory-file-picker { padding:12px; border:1px dashed var(--line); border-radius:10px; justify-items:start; overflow-wrap:anywhere; }
+.memory-candidate { display:grid; gap:8px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.memory-candidate + .memory-candidate { margin-top:10px; }
+.memory-candidate-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.memory-candidate-quote { margin:0; color:var(--muted); overflow-wrap:anywhere; }
 .ctl-select-trigger {
   display:flex; justify-content:space-between; align-items:center; gap:8px;
   width:100%; min-height:40px; padding:8px 12px; border:1px solid var(--line);

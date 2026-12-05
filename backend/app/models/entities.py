@@ -2033,3 +2033,29 @@ class ExpertInstallation(TenantScoped):
     resources: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     installed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+class RetentionPolicy(TenantScoped):
+    """按数据类别的留存策略（V0.5 P1）。
+
+    一条策略就是「某类数据保留多少天」。`days <= 0` 或 `enabled = False` 表示
+    不清理——默认全关，开通留存必须是一次显式动作。
+
+    **审计不在这张表的管辖范围内**：审计是证据，它的保留期由审计归档策略
+    单独决定，不能被「数据留存」顺手删掉（否则第一个动作就是删掉自己的罪证）。
+    """
+
+    __tablename__ = "retention_policies"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "data_class", name="uq_retention_policies_scope"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # conversation / memory / artifact / document
+    data_class: Mapped[str] = mapped_column(String(20), nullable=False)
+    # 保留天数；<= 0 表示不清理（即使 enabled=True）。
+    days: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )

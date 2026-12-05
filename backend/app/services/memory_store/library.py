@@ -50,6 +50,21 @@ class MemoryItem:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
+@dataclass(frozen=True)
+class CandidateItem:
+    """一条提炼候选（L1）在 API 层的形状。"""
+
+    id: str
+    title: str
+    assertion: str
+    quote: str
+    status: str
+    confidence: str
+    importance: str
+    subject: str
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
 def _token(value: str) -> str:
     """把 UUID 变成合法的 SQL 标识符片段（命名空间会被拼进表名）。"""
     return "".join(char for char in value if char.isalnum())[:32]
@@ -110,6 +125,28 @@ def _as_utc(value: datetime | None) -> datetime:
     if value is None:
         return datetime.now(UTC)
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def capture_turn(
+    *,
+    tenant_id: str,
+    agent_id: str | None,
+    session_id: str,
+    user: str,
+    assistant: str,
+) -> bool:
+    """把一轮对话写成 L0 证据；失败只记日志，绝不影响回复。"""
+    if not (user or assistant):
+        return False
+    try:
+        with open_memory(tenant_id, agent_id) as memory:
+            MemoryService(memory).capture_turn(
+                user=user, assistant=assistant, session_id=session_id
+            )
+    except Exception:  # noqa: BLE001 - 记忆捕获失败不该拖垮对话
+        logger.warning("memory capture failed", exc_info=True)
+        return False
+    return True
 
 
 class LibraryStore:
@@ -289,6 +326,208 @@ class LibraryStore:
         with open_memory(self.tenant_id, agent_id) as memory:
             atoms = memory.list_atoms(limit=1000)
         return [self._item(atom, agent_id) for atom in atoms]
+
+    # ------------------------------------------------------------------
+    # 提炼候选（L1）
+    # ------------------------------------------------------------------
+
+    def candidates(
+        self, *, agent_id: str, status: str = "pending", limit: int = 50
+    ) -> list[CandidateItem]:
+        with open_memory(self.tenant_id, agent_id) as memory:
+            rows = memory.list_candidates(status=status, limit=limit)  # type: ignore[arg-type]
+        return [
+            CandidateItem(
+                id=row.id,
+                title=row.title,
+                assertion=row.assertion,
+                quote=row.verbatim_quote,
+                status=row.status,
+                confidence=row.confidence,
+                importance=row.importance,
+                subject=row.subject_name,
+                created_at=_as_utc(row.created_at),
+            )
+            for row in rows
+        ]
+
+    def promote_candidate(self, *, agent_id: str, candidate_id: str) -> dict[str, int] | None:
+        """走库的 5 项检查把候选晋升成原子；候选不存在返回 None。"""
+        with open_memory(self.tenant_id, agent_id) as memory:
+            candidate = memory.get_candidate(candidate_id)
+            if candidate is None:
+                return None
+            result = memory.promote_candidates([candidate])
+        return {"promoted": result.promoted, "merged": result.merged}
+
+    def reject_candidate(self, *, agent_id: str, candidate_id: str) -> bool:
+        with open_memory(self.tenant_id, agent_id) as memory:
+            if memory.get_candidate(candidate_id) is None:
+                return False
+            return memory.update_candidate_status(
+                candidate_id, status="rejected", decided_by="user"
+            )
+
+    def review_queue(self, agent_id: str, policy: dict[str, Any]) -> list[dict[str, Any]]:
+        """统一的待审队列：事实候选 + 召回冲突，各带自己的动作。
+
+        - ``candidate``：L1 候选，动作是晋升 / 丢弃（改事实）；
+        - ``recall``：已是事实、但与人工资料冲突的原子，动作是保留 / 暂停召回（改注入）。
+
+        同一条断言如果已经有候选，就不再重复列召回项，避免审两遍。
+        """
+        items: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for status in ("pending", "conflict", "needs_review"):
+            for item in self.candidates(agent_id=agent_id, status=status, limit=100):
+                key = item.assertion.strip()
+                if key in seen:
+                    continue
+                seen.add(key)
+                items.append(
+                    {
+                        "kind": "candidate",
+                        "id": item.id,
+                        "content": item.assertion,
+                        "quote": item.quote,
+                        "status": item.status,
+                        "confidence": item.confidence,
+                        "importance": item.importance,
+                        "subject": item.subject,
+                        "actions": ["promote", "reject"],
+                    }
+                )
+        for atom in self.review_candidates(agent_id, policy):
+            key = atom.content.strip()
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append(
+                {
+                    "kind": "recall",
+                    "id": atom.id,
+                    "content": atom.content,
+                    "quote": "",
+                    "status": "conflict",
+                    "confidence": "",
+                    "importance": "",
+                    "subject": "",
+                    "actions": ["keep", "suppress"],
+                }
+            )
+        return items
+
+    # ------------------------------------------------------------------
+    # 手工文档（USER.md / MEMORY.md）语义对账
+    # ------------------------------------------------------------------
+
+    def manual_documents(self, agent_id: str, policy: dict[str, Any]) -> dict[str, str]:
+        """把 Agent 上的人工资料映射成库认识的两份文档。"""
+        return {
+            "USER.md": str(policy.get("profile") or ""),
+            "MEMORY.md": str(policy.get("instructions") or ""),
+        }
+
+    def review_status(self, *, agent_id: str, documents: dict[str, str]) -> dict[str, Any]:
+        """只读对账状态：不调模型、不改数据。
+
+        库只在 ``MemoryRuntime`` 上暴露这个只读入口，``MemoryService`` 没转发；
+        这里直接用 runtime，避免为了一个状态查询去改搬运过来的源码。
+        """
+        with open_memory(self.tenant_id, agent_id) as memory:
+            service = MemoryService(memory)
+            return service._runtime.manual_document_review_status({"documents": documents})
+
+    def reconcile(
+        self, *, agent_id: str, documents: dict[str, str], model: str
+    ) -> dict[str, Any]:
+        """语义对账：冲突的旧原子软失效并生成替换候选；不确定就不动。"""
+        from app.services.memory_store.llm import GatewayLLMClient
+
+        client = GatewayLLMClient(
+            self.db, tenant_id=self.tenant_id, agent_id=agent_id, model=model
+        )
+        with open_memory(self.tenant_id, agent_id) as memory:
+            service = MemoryService(memory, llm=client)
+            return service.reconcile_manual_documents(documents)
+
+    # ------------------------------------------------------------------
+    # 统计与存储
+    # ------------------------------------------------------------------
+
+    def stats(self, *, agent_id: str | None = None) -> dict[str, int]:
+        """按命名空间汇总层数：原子 / 待审候选 / 证据 / 情景。"""
+        totals = {"atoms": 0, "candidates": 0, "raw_events": 0, "episodes": 0}
+        for scope in self._scopes(agent_id):
+            with open_memory(self.tenant_id, scope) as memory:
+                totals["atoms"] += len(memory.list_atoms(limit=10000))
+                totals["candidates"] += len(memory.list_candidates(status="pending", limit=1000))
+                totals["raw_events"] += len(memory.list_raw(limit=10000))
+                totals["episodes"] += len(memory.list_episodes(limit=10000))
+        return totals
+
+    def storage(self) -> dict[str, Any]:
+        kind, config = backend_spec(self.tenant_id)
+        if kind != "sqlite":
+            return {"backend": "postgres", "bytes": 0}
+        path = Path(str(config["db_path"]))
+        return {
+            "backend": "sqlite",
+            "path": str(path),
+            "bytes": path.stat().st_size if path.exists() else 0,
+        }
+
+    # ------------------------------------------------------------------
+    # 全量迁移（.hmpkg：L0-L4 都在包里，丢不了证据链）
+    # ------------------------------------------------------------------
+
+    def pack_agent(self, agent_id: str) -> bytes:
+        """把一个 Agent 命名空间打成 .hmpkg；SQLite 后端才有文件可打。"""
+        from tempfile import TemporaryDirectory
+
+        from prism_memory.operations.migration.portable import SourceInfo, pack
+
+        kind, config = backend_spec(self.tenant_id)
+        if kind != "sqlite":
+            raise NotImplementedError("hmpkg 迁移目前只支持 SQLite 后端")
+        source = SourceInfo(
+            host_kind="agent",
+            db_path=str(config["db_path"]),
+            namespace=namespace_for(self.tenant_id, agent_id),
+        )
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "agent.hmpkg"
+            pack(source, out=out)
+            return out.read_bytes()
+
+    def adopt_package(
+        self, agent_id: str, data: bytes, *, on_conflict: str = "skip"
+    ) -> dict[str, Any]:
+        """把 .hmpkg 导入到目标 Agent 的命名空间；冲突条目默认跳过。"""
+        from tempfile import TemporaryDirectory
+
+        from prism_memory.operations.migration.portable import adopt
+
+        kind, config = backend_spec(self.tenant_id)
+        if kind != "sqlite":
+            raise NotImplementedError("hmpkg 迁移目前只支持 SQLite 后端")
+        with TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "agent.hmpkg"
+            pkg.write_bytes(data)
+            summary = adopt(
+                pkg,
+                "agent",
+                target_namespace=namespace_for(self.tenant_id, agent_id),
+                target_db_path=str(config["db_path"]),
+                on_conflict=on_conflict,  # type: ignore[arg-type]
+            )
+        return {
+            "applied": summary.applied,
+            "skipped": summary.skipped,
+            "errors": list(summary.errors),
+            "already_adopted": summary.already_adopted,
+            "applied_by_table": dict(summary.applied_by_table),
+        }
 
     def review_candidates(self, agent_id: str, policy: dict[str, Any]) -> list[MemoryItem]:
         """强记忆候选：与人工资料词法重合、且来自会话的自动记忆。

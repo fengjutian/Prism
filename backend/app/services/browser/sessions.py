@@ -66,6 +66,11 @@ class Lease:
 
 
 _LEASES: dict[str, Lease] = {}
+# 每个 profile 一把动作锁：同一个 Chrome 上的两次动作不能交错。
+# 同一个 Agent 的两个会话（chat + cron，或者同一轮的并发工具调用）会落到同一个
+# profile，不串行化的话「导航到 A」和「点击 ref_1」可能各自作用在对方的页面上。
+# 锁对象不随租约删除——等在锁上的协程还持有引用，删了会放进来第二把锁。
+_ACTION_LOCKS: dict[str, asyncio.Lock] = {}
 _LOCK: asyncio.Lock | None = None
 _LOOP: asyncio.AbstractEventLoop | None = None
 _REAPER: asyncio.Task[None] | None = None
@@ -87,6 +92,7 @@ def _lock() -> asyncio.Lock:
                 extra={"fields": {"profiles": sorted(_LEASES)}},
             )
             _LEASES.clear()
+            _ACTION_LOCKS.clear()
         if _REAPER is not None and not _REAPER.done():
             _REAPER.cancel()
         _REAPER = None
@@ -100,6 +106,19 @@ def _require_octop_browser() -> None:
         import octop_browser  # noqa: F401, PLC0415
     except ImportError as exc:  # pragma: no cover - 依赖缺失时装不出来
         raise RuntimeError("octop-browser 未安装，无法启动浏览器会话") from exc
+
+
+def action_guard(profile: str) -> asyncio.Lock:
+    """取某个 profile 的动作锁：同一个 Chrome 上的动作串行执行。
+
+    锁在事件循环切换时随租约一起作废（`_lock()` 里清表）——旧循环上的锁拿不了。
+    """
+    _lock()  # 先确认循环/表已就绪（顺带完成跨循环清理）
+    lock = _ACTION_LOCKS.get(profile)
+    if lock is None:
+        lock = asyncio.Lock()
+        _ACTION_LOCKS[profile] = lock
+    return lock
 
 
 def _settings_for(profile: str) -> Any:

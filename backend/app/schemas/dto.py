@@ -1176,6 +1176,20 @@ class MemoryRead(BaseModel):
     updated_at: UtcDatetime
 
 
+class MemoryCandidateRead(BaseModel):
+    """提炼候选（L1）：等待晋升或丢弃。"""
+
+    id: str
+    title: str
+    assertion: str
+    quote: str
+    status: str
+    confidence: str
+    importance: str
+    subject: str
+    created_at: UtcDatetime
+
+
 class ApprovalPending(BaseModel):
     """运行停下等待人工审批（HTTP 202）。"""
 
@@ -2100,9 +2114,12 @@ class SemanticCacheStatsRead(BaseModel):
     hits: int = 0
 
 
+# 内容审核的作用面：input/output 是对话两侧，其余三个是数据面（FR-5）。
+GuardrailDirection = Literal["input", "output", "tool_result", "knowledge", "attachment"]
+
 class GuardrailPolicyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    direction: Literal["input", "output"] = "input"
+    direction: GuardrailDirection = "input"
     action: Literal["block", "redact", "log"] = "block"
     rules: list[dict[str, Any]] = Field(min_length=1, max_length=50)
     enabled: bool = True
@@ -2110,7 +2127,7 @@ class GuardrailPolicyCreate(BaseModel):
 
 class GuardrailPolicyUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
-    direction: Literal["input", "output"] | None = None
+    direction: GuardrailDirection | None = None
     action: Literal["block", "redact", "log"] | None = None
     rules: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
     enabled: bool | None = None
@@ -2178,21 +2195,24 @@ class ConfidentialitySettingsRead(BaseModel):
 
     enabled: bool
     default_sensitivity: SensitivityLevel
+    # 是否允许下载 L4 产物（默认否）。前端据此在下载按钮旁做提示。
+    l4_download_enabled: bool = False
     sources: dict[str, str] = Field(default_factory=dict)
     levels: list[SensitivityLevelRead] = Field(default_factory=list)
     egress: list[EgressDestinationRead] = Field(default_factory=list)
 
 
 class ConfidentialitySettingsUpdate(BaseModel):
-    """改租户级开关与默认级别。
+    """改租户级开关、默认级别与 L4 下载开关。
 
-    只接受显式传的字段（PATCH 语义）；两项都在运行时配置白名单内，
+    只接受显式传的字段（PATCH 语义）；三项都在运行时配置白名单内，
     写进去之后热生效，不需要重启。环境变量显式设置时，写仍会成功但不会生效——
     `ConfidentialitySettingsRead.sources` 会把这件事说清楚。
     """
 
     enabled: bool | None = None
     default_sensitivity: SensitivityLevel | None = None
+    l4_download_enabled: bool | None = None
 
     @model_validator(mode="after")
     def reject_empty(self):
@@ -2202,3 +2222,50 @@ class ConfidentialitySettingsUpdate(BaseModel):
             if getattr(self, name) is None:
                 raise ValueError(f"{name} 不能显式设为 null")
         return self
+
+
+class FlowReportLevel(BaseModel):
+    """按级别聚合的外发/下载结果。"""
+
+    level: SensitivityLevel
+    allow: int = 0
+    deny: int = 0
+
+
+class FlowReportAction(BaseModel):
+    """按动作聚合：`egress.deny` 与 `artifact.download` 各自一行。"""
+
+    action: str
+    allow: int = 0
+    deny: int = 0
+
+
+class FlowReportRead(BaseModel):
+    """数据流向报表：只含聚合计数，不含任何内容。
+
+    回答的是客户最关心的一句话：**我的哪一级数据，在什么时候，去了哪里、
+    被拒了几次**。明细仍然只在 `/audit-logs` 里，且同样不含正文。
+    """
+
+    days: int
+    totals: dict[str, int] = Field(default_factory=dict)
+    by_level: list[FlowReportLevel] = Field(default_factory=list)
+    by_action: list[FlowReportAction] = Field(default_factory=list)
+
+class RetentionPolicyRead(BaseModel):
+    """一类数据的留存策略。`days = 0` 或 `enabled = False` 表示不清理。"""
+
+    data_class: str
+    label: str
+    days: int
+    enabled: bool
+    updated_at: UtcDatetime | None = None
+
+
+class RetentionPoliciesRead(BaseModel):
+    items: list[RetentionPolicyRead] = Field(default_factory=list)
+
+
+class RetentionPolicyUpdate(BaseModel):
+    days: int = Field(ge=0, le=3650)
+    enabled: bool = True

@@ -13,7 +13,7 @@ const SAMPLE_RULES = JSON.stringify(
 );
 
 const ACTION_LABEL:Record<string,string> = {block:"拦截",redact:"脱敏",log:"只记录"};
-const DIRECTION_LABEL:Record<string,string> = {input:"输入",output:"输出"};
+const DIRECTION_LABEL:Record<string,string> = {input:"输入",output:"输出",tool_result:"工具结果",knowledge:"知识片段",attachment:"附件"};
 function actionColor(action:string):string {
   return action==="block"?"error":action==="redact"?"warning":"default";
 }
@@ -182,7 +182,7 @@ export function GuardrailsPanel({canManage,onError}:{
           {!canManage&&<Alert type="info" showIcon style={{marginBottom:12}}
             message={t("当前角色只能查看策略；编辑需要 write:policy 权限。")}/>}
           <Alert type="info" showIcon style={{marginBottom:12}}
-            message={t("默认关闭。策略只在 GUARDRAIL_ENABLED=true 时生效；输入在调模型前检查，输出在落库前检查（流式会先缓冲，命中拦截时不会先漏出文本）。")}/>
+            message={t("默认关闭。策略只在 GUARDRAIL_ENABLED=true 时生效；输入在调模型前检查，输出在落库前检查；工具结果、知识片段与附件走同一套策略（数据面）。机密（L3）起「只记录」自动升级为脱敏，绝密（L4）在引擎出错时强制拦截。")}/>
           <Card size="small" title={t("策略")}
             extra={canManage
               ? <Button type="primary" onClick={startCreate}>{t("新建策略")}</Button>
@@ -222,6 +222,9 @@ export function GuardrailsPanel({canManage,onError}:{
             options={[
               {value:"input",label:t("输入")},
               {value:"output",label:t("输出")},
+              {value:"tool_result",label:t("工具结果")},
+              {value:"knowledge",label:t("知识片段")},
+              {value:"attachment",label:t("附件")},
             ]}/>
         </Field>
         <Field label={t("动作")} extra={<small className="muted">

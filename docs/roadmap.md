@@ -187,7 +187,10 @@ Chatscope，JSON 编辑继续使用 Monaco。
       （本地实测 1510 passed / 289 skipped / 4 个 Windows 平台断言失败，见 `memory/UPSTREAM.md`）。
 - [x] M1 读路径：backend 召回/保存/检索改调 `MemoryService`；旧 `memories` 表数据迁移后删除
       （迁移脚本 `backend/scripts/migrate_memories.py`；旧表待 `--drop-old`）。
-- [ ] M2 捕获与提炼：对话结束落 RawEvent，后台 worker 增量提炼，候选晋升 + journal。
-- [ ] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选。
-- [ ] M4 迁移与运维：JSONL / hmpkg 导入导出、统计、备份接线。
+- [x] M2 捕获与提炼：对话结束落 RawEvent，后台 worker 增量提炼，候选晋升 + journal
+      （`MEMORY_CAPTURE_ENABLED` / `MEMORY_EXTRACT_ENABLED` 默认关；候选审阅页与「提炼记忆」按钮已接）。
+- [x] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选
+      （对账与状态已接；「待审记忆」列表仍是词法，冲突候选在候选页按状态展示）。
+- [x] M4 迁移与运维：统计 / 存储占用、`.hmpkg` 整包迁移、SQLite 快照备份
+      （PG 的整包与快照未接；存储维护未接）。
 - [ ] M5 可选：向量索引、独立 MCP 服务（多终端共享记忆）。

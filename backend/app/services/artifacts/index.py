@@ -347,6 +347,9 @@ def _write_document(db: Session, *, artifact: ToolArtifact, text: str) -> bool:
                 # 索引文档继承产物级别：产物正文被检索到，也仍然是同一个级别。
                 sensitivity=artifact.sensitivity,
                 sensitivity_source="inherited",
+                # 反查用：留存清理要靠它找到「这个产物写进系统库的那份索引」，
+                # 否则删了产物文件正文仍然可搜。
+                source=f"artifact:{artifact.id}",
             )
             db.add(document)
             db.flush()

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -203,6 +203,9 @@ def download_artifact(
 
     始终以 `application/octet-stream` + attachment 返回，避免把用户可控内容
     当 HTML 在同一 origin 下渲染。
+
+    数据分级（V0.5）：L4 默认禁止下载（平台内预览仍然允许），L3 起每次下载留审计。
+    响应头带 `X-Content-Sensitivity`，让客户侧网关也能据此做识别。
     """
     artifact = _read_artifact(db, _principal, artifact_id)
     path = stored_path(artifact)
@@ -212,10 +215,18 @@ def download_artifact(
             "产物文件不存在或已被清理",
             status_code=404,
         )
+    level = sensitivity.guard_download(
+        db,
+        resource_type="artifact",
+        resource_id=artifact.id,
+        level=artifact.sensitivity,
+        what="产物",
+    )
     return FileResponse(
         path,
         media_type="application/octet-stream",
         filename=Path(artifact.path).name,
+        headers={"X-Content-Sensitivity": level},
     )
 
 
@@ -226,6 +237,7 @@ def download_artifact(
 )
 def preview_artifact(
     artifact_id: str,
+    response: Response,
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -233,8 +245,11 @@ def preview_artifact(
 
     当前只支持 Word（.docx）。服务端没装 python-docx 时返回 422 而不是 500——
     「装个依赖就好了」不该以崩溃的形式出现。
+
+    预览属于平台内受控查看：L4 也允许，但不写下载审计（没有文件离开平台）。
     """
     artifact = _read_artifact(db, _principal, artifact_id)
+    response.headers["X-Content-Sensitivity"] = sensitivity.effective(artifact.sensitivity)
     path = stored_path(artifact)
     if path is None:
         raise AppError(

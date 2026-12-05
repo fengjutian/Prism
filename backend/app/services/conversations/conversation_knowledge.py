@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.core.request_context import principal_var
 from app.models.entities import KnowledgeBase, KnowledgeDocument
-from app.services.governance import abac, sensitivity
+from app.services.governance import abac, guardrails, sensitivity
 from app.services.knowledge_base.knowledge import (
     agent_allowed,
     search_chunks,
@@ -119,6 +119,17 @@ def build_knowledge_block(
             text="", bases_used=0, hits=0, directory=directory, sensitivity=base_level
         )
 
+    # 只有真正注入的文档才算进本轮级别：库级是上限，文档可以更严。
+    # 一次查询取回，避免按片段逐条查（命中最多 6 条，但 N+1 没有意义）。
+    # 级别必须在注入**之前**算出来——数据面审核要用它决定「log 还是 redact」。
+    doc_ids = {hit.document_id for hit in hits}
+    doc_levels = (
+        list(db.scalars(select(KnowledgeDocument.sensitivity).where(KnowledgeDocument.id.in_(doc_ids))))
+        if doc_ids
+        else []
+    )
+    level = sensitivity.max_level(base_level, *doc_levels)
+
     lines = [
         "## 会话绑定的知识库检索结果",
         "下面是按本轮问题从会话绑定的知识库中检索到的片段。回答时优先采用它们，"
@@ -132,16 +143,12 @@ def build_knowledge_block(
             "label": label, "base_id": base.id, "document_id": hit.document_id,
             "document": hit.document_name, "chunk_id": hit.chunk_id, "seq": hit.seq,
         })
-        lines.append(f"[{label}]（{base.name} · {hit.document_name}）{hit.text}")
-    # 只有真正注入的文档才算进本轮级别：库级是上限，文档可以更严。
-    # 一次查询取回，避免按片段逐条查（命中最多 6 条，但 N+1 没有意义）。
-    doc_ids = {hit.document_id for hit in hits}
-    doc_levels = (
-        list(db.scalars(select(KnowledgeDocument.sensitivity).where(KnowledgeDocument.id.in_(doc_ids))))
-        if doc_ids
-        else []
-    )
-    level = sensitivity.max_level(base_level, *doc_levels)
+        # 数据面审核（FR-5）：检索片段在进入上下文之前过一遍。
+        # 被拦截时用占位符而不是「静默丢掉」：模型要知道这一段存在但不可用，
+        # 否则它会以为检索没命中，转而编造。
+        guard = guardrails.check_surface(db, hit.text, "knowledge", level=level)
+        snippet = "[已按内容审核策略隐藏]" if guard.blocked else guard.text
+        lines.append(f"[{label}]（{base.name} · {hit.document_name}）{snippet}")
 
     return KnowledgeBlock(
         text="\n".join(lines), bases_used=len({hit.knowledge_base_id for hit in hits}),

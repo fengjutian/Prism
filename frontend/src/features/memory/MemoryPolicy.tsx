@@ -23,13 +23,36 @@ function Editor({agentId}:{agentId:string}){
   const [review,setReview]=useState<Review>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [recordStatus,setRecordStatus]=useState("not_checked");
   const path=`/agents/${agentId}/memory-policy`;
+  const statusLabel=(value:string):string=>{
+    const labels:Record<string,string>={
+      complete:t("核对完成"), partial:t("部分待查"), uncertain:t("无法确定，原记忆未改"),
+      unavailable:t("语义检查不可用"), failed:t("核对失败"), stale:t("资料已变，请重新核对"),
+      disabled:t("普通记忆未启用"), too_large:t("文档过长"), not_checked:t("尚未核对"),
+    };
+    return labels[value]??value;
+  };
   useEffect(()=>{
     let active=true;
     request<Review>(path).then(value=>{if(active)setReview(value);})
       .catch(error=>{if(active)setError(String(error));});
+    request<{status:string}>(`${path}/review-status`)
+      .then(value=>{if(active)setRecordStatus(value.status||"not_checked");})
+      .catch(()=>{});
     return ()=>{active=false;};
   },[path]);
+  async function reconcile(){
+    setBusy(true);
+    setError("");
+    try{
+      await request(`${path}/reconcile`,{method:"POST"});
+      setReview(await request<Review>(path));
+      const status=await request<{status:string}>(`${path}/review-status`);
+      setRecordStatus(status.status||"not_checked");
+    }catch(error){setError(String(error));}
+    finally{setBusy(false);}
+  }
   async function save(policy:Policy){
     setBusy(true);
     setError("");
@@ -55,6 +78,8 @@ function Editor({agentId}:{agentId:string}){
       <Field label={t("手工记忆")}><Input.TextArea value={review.policy.instructions} maxLength={4000}
         disabled={busy} onChange={event=>setReview({...review,policy:{...review.policy,instructions:event.target.value}})}/></Field>
       <Button disabled={busy} onClick={()=>void save(review.policy)}>{t("保存资料")}</Button>
+      <p className="muted">{t("对账状态")}：{statusLabel(recordStatus)}</p>
+      <Button disabled={busy} onClick={()=>void reconcile()}>{t("语义对账")}</Button>
       <h4>{t("待审记忆")}</h4>
       {!review.pending.length&&<p>{t("暂无待审记忆")}</p>}
       {review.pending.map(memory=><div key={memory.id}>

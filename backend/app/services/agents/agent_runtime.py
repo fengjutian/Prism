@@ -1062,6 +1062,31 @@ class AgentRuntime:
         db.refresh(state.user_message)
         db.refresh(assistant_message)
 
+        # 长期记忆捕获：这一轮写成 L0 证据；提炼交给后台线程。
+        # 捕获失败只记日志——记忆坏了不能影响回复。
+        if settings.memory_capture_enabled and conversation is not None:
+            try:
+                from app.services.memory_store import extract_worker
+                from app.services.memory_store.library import capture_turn
+
+                captured = capture_turn(
+                    tenant_id=conversation.tenant_id,
+                    agent_id=conversation.agent_id,
+                    session_id=conversation.id,
+                    user=state.user_content,
+                    assistant=answer,
+                )
+                model = settings.memory_extract_model or str(getattr(state.agent, "model", "") or "")
+                if captured and settings.memory_extract_enabled and model:
+                    extract_worker.enqueue(
+                        tenant_id=conversation.tenant_id,
+                        agent_id=conversation.agent_id,
+                        session_id=conversation.id,
+                        model=model,
+                    )
+            except Exception:  # noqa: BLE001 - 记忆链路永远不能拖垮对话
+                logger.warning("memory capture hook failed", exc_info=True)
+
         # 一轮对话完成：存一版会话快照。版本化失败不能把已成功的运行带崩。
         try:
             conversation_history.auto_version(

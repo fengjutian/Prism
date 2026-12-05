@@ -4,8 +4,9 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {ConfidentialitySettings, EgressDestination, SensitivityLevel, SensitivityLevelInfo} from "../../types";
+import type {ConfidentialitySettings, EgressDestination, FlowReport, FlowReportLevel, SensitivityLevel, SensitivityLevelInfo} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import {RetentionCard} from "./RetentionCard";
 
 /** 级别 → 颜色。L3/L4 用告警色：它们在界面上要一眼能看见。 */
 export function sensitivityColor(level?:SensitivityLevel):string {
@@ -35,6 +36,9 @@ export function ConfidentialityPanel({canManage,onError}:{
   const [saving,setSaving]=useState(false);
   const [enabled,setEnabled]=useState(false);
   const [defaultLevel,setDefaultLevel]=useState<SensitivityLevel>("L1");
+  const [l4Download,setL4Download]=useState(false);
+  const [report,setReport]=useState<FlowReport|null>(null);
+  const [reportDays,setReportDays]=useState(30);
 
   const reload=useCallback(async()=>{
     setLoading(true);
@@ -43,18 +47,26 @@ export function ConfidentialityPanel({canManage,onError}:{
       setSettings(data);
       setEnabled(data.enabled);
       setDefaultLevel(data.default_sensitivity);
+      setL4Download(data.l4_download_enabled);
     } catch(error) { onError(error); }
     finally { setLoading(false); }
   },[onError]);
 
   useEffect(()=>{ void reload(); },[reload]);
 
+  useEffect(()=>{
+    void (async()=>{
+      try { setReport(await api.confidentialityFlowReport(reportDays)); }
+      catch(error) { onError(error); }
+    })();
+  },[reportDays,onError]);
+
   async function save() {
     if(!canManage) return;
     setSaving(true);
     try {
       const data=await api.updateConfidentialitySettings({
-        enabled, default_sensitivity:defaultLevel,
+        enabled, default_sensitivity:defaultLevel, l4_download_enabled:l4Download,
       });
       setSettings(data);
       message.success(t("分级配置已保存，立即生效。"));
@@ -113,7 +125,16 @@ export function ConfidentialityPanel({canManage,onError}:{
             </span>
           </Space>
         </Field>
-        {!canManage&&<Alert type="info" showIcon
+        <Field label={t("允许下载绝密（L4）产物")} extra={<small className="muted">
+          {t("默认关闭：绝密数据一旦落到本地，平台的水印、审计与撤销共享都会失效。平台内预览不受影响。")}</small>}>
+          <Space>
+            <Switch checked={l4Download} disabled={!canManage} onChange={setL4Download}
+              checkedChildren={t("开")} unCheckedChildren={t("关")}/>
+            <span className="muted">
+              {t("生效来源：{0}",SOURCE_LABEL[settings?.sources["sensitivity_l4_download"] ?? "default"])}
+            </span>
+          </Space>
+        </Field>        {!canManage&&<Alert type="info" showIcon
           message={t("当前角色只能查看；修改需要 write:policy 权限。")}/>}
       </div>
     </Card>
@@ -134,6 +155,28 @@ export function ConfidentialityPanel({canManage,onError}:{
         dataSource={settings?.egress ?? []} pagination={false}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={t("没有配置外发目的地：开启 DATA_EGRESS_ENABLED 后，所有外发都会被拒绝。")}/>}}/>
+    </Card>
+     <RetentionCard canManage={canManage} onError={onError}/>
+
+    <Card size="small" title={t("数据流向（最近 {0} 天）",reportDays)} style={{marginTop:12}}
+      extra={<Select style={{width:120}} value={reportDays}
+        onChange={(value)=>setReportDays(Number(value))}
+        options={[{value:7,label:t("7 天")},{value:30,label:t("30 天")},{value:90,label:t("90 天")}]}/>}>
+      <Typography.Paragraph type="secondary">
+        {t("按级别聚合外发与下载。拒绝 = 在请求发出前被拦下；只统计已分级事件。报表不含内容。")}
+      </Typography.Paragraph>
+      <Space size={24} wrap style={{marginBottom:12}}>
+        <span>{t("放行")}：<Typography.Text strong>{report?.totals.allow ?? 0}</Typography.Text></span>
+        <span>{t("拒绝")}：<Typography.Text strong>{report?.totals.deny ?? 0}</Typography.Text></span>
+      </Space>
+      <Table<FlowReportLevel> rowKey="level" size="small" pagination={false}
+        dataSource={report?.by_level ?? []}
+        columns={[
+          {title:t("级别"),dataIndex:"level",key:"level",width:90,
+            render:(value:SensitivityLevel)=><Tag color={sensitivityColor(value)}>{value}</Tag>},
+          {title:t("放行"),dataIndex:"allow",key:"allow",width:100},
+          {title:t("拒绝"),dataIndex:"deny",key:"deny",width:100},
+        ]}/>
     </Card>
   </div>;
 }

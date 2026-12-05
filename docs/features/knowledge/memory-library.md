@@ -71,7 +71,7 @@ USER.md/MEMORY.md 怎么做会话快照”放在 **octop-harness** 里。这三�
 | 关注点 | 归属 | 我们的落点 |
 |---|---|---|
 | 捕获过滤、提炼、候选、晋升、页面、召回排序 | prism_memory（搬） | 直接调库 |
-| 一轮对话结束触发 capture、prompt 注入、记忆工具 | 宿主 | 新增 `backend/app/services/memory_store/runtime.py`（薄） |
+| 一轮对话结束触发 capture、prompt 注入、记忆工具 | 宿主 | 复用 `backend/app/services/memory_store/library.py`（M1 已落地），M2 再加捕获 |
 | USER.md / MEMORY.md 的文件读写与快照 | 宿主 | 复用现有工作区文件能力 |
 
 ## 3. 搬什么：上游能力与模块
@@ -183,8 +183,8 @@ block = memory_service.recall_for_prompt(
 
 ### 6.4 LLM 适配
 
-库只认 `LLMClient` 协议（`call_llm(prompt, ...) -> str`）。宿主实现一个
-`backend/app/services/memory_store/llm.py`，把调用转给现有 AI 网关：
+库只认 `LLMClient` 协议（`call_llm(prompt, ...) -> str`）。M2 会在
+`backend/app/services/memory_store/` 下加一个 LLM 适配模块，把调用转给现有 AI 网关：
 
 - 复用 `Gateway`（选路、重试、熔断、token 配额、用量记账）；
 - 模型取 Agent 配置的模型，可单独覆盖 `MEMORY_EXTRACT_MODEL`；
@@ -353,6 +353,95 @@ session 级临时目录会让用例互相看到对方的记忆。
 
 数据迁移：`python -m scripts.migrate_memories --dry-run` 先看条数，`--apply` 写入，
 `--drop-old` 删旧表；标注表非空时拒绝重跑（要重跑加 `--force`）。
+
+### M2 实测（捕获 + 后台提炼已接线，默认关）
+
+| 文件 | 职责 |
+|---|---|
+| `backend/app/services/memory_store/library.py` | 新增 `capture_turn()`：一轮对话写成 L0 证据，失败只记日志 |
+| `backend/app/services/memory_store/llm.py` | `GatewayLLMClient`：把库的 `call_llm` 接到 AI 网关（配额 / 熔断 / 用量记账），`asyncio.run` 包住异步 provider |
+| `backend/app/services/memory_store/extract_worker.py` | 有界队列（200）+ 单 daemon worker；满了就丢并记日志，`drain()` 给测试用 |
+| `agent_runtime._finalize` | 回复落库、commit 之后触发捕获；`memory_extract_enabled` 为真时入队提炼 |
+
+默认全关，两个开关分开：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `MEMORY_CAPTURE_ENABLED` | `false` | 写入 L0 证据。开之前要先确认脱敏与保留策略——捕获的是用户原文 |
+| `MEMORY_EXTRACT_ENABLED` | `false` | 后台提炼。开之前要确认用哪个模型与预算 |
+| `MEMORY_EXTRACT_MODEL` | 空 | 空则用 Agent 自己的模型 |
+
+降级语义（都有用例）：
+
+- 捕获抛异常 → 只记 `warning`，回复照常返回；
+- 提炼失败（模型不可用 / 返回非 JSON）→ 库返回 `failure_reason`，不抛到请求；
+- 队列满 → 丢弃该会话并记日志，绝不阻塞回复；
+- 提炼调用走网关，产生用量记录，不是绕过配额的暗路。
+
+验收：`tests/knowledge/test_memory_capture.py` 4 条（捕获落证据、默认不落、提炼降级、
+入队并排空）+ `tests/knowledge/` 全目录通过。
+
+候选页（M2 UI）已接上：
+
+| 位置 | 内容 |
+|---|---|
+| `GET /api/v1/memories/candidates?agent_id=&status=` | 列出候选（默认 pending），带断言、来源原话、置信度、重要度、主体 |
+| `POST /api/v1/memories/candidates/{id}/promote` | 走库的 5 项检查晋升；重复/冲突由库裁决，不在这里重写规则 |
+| `POST /api/v1/memories/candidates/{id}/reject` | 标记 `rejected`（软拒绝，证据仍在） |
+| `frontend/src/features/memory/MemoryCandidates.tsx` | 选 Agent → 待审候选列表 → 晋升 / 丢弃；裁决后刷新记忆列表 |
+
+「从会话提炼」也已接上：聊天页标题栏新增「提炼记忆」按钮，调
+`POST /api/v1/conversations/{id}/memories/distill`，成功后就地显示「已提炼 N 条」，
+失败显示「提炼失败」；按钮在运行中或无用户消息时禁用。
+
+仍然没做：**合并 / 冲突的人工面板**（库会返回 `merged` 与 `conflict`，但前端只有
+「晋升 / 丢弃」两个动作）。
+
+### M3 实测（手工资料的语义对账）
+
+| 位置 | 内容 |
+|---|---|
+| `backend/app/api/v1/knowledge/memory_documents.py` | `GET /agents/{id}/memory-policy/review-status`（只读、不调模型）；`POST .../reconcile`（显式对账，走网关） |
+| `MemoryPolicy` 前端 | 显示对账状态（complete / partial / uncertain / unavailable / failed / stale / disabled / too_large / not_checked），加「语义对账」按钮 |
+| 文档内容 | 仍存在 `agent.memory_policy.profile` / `.instructions`，由宿主映射成 `USER.md` / `MEMORY.md` 传给库——不引入工作区文件依赖 |
+
+对账的判定在库里：同一主体/范围、互斥、有原文引用才软失效旧原子并生成替换候选；
+`uncertain` 时原记忆不动。失败会变成 502 而不是 500。
+
+**还没统一的一处**：记忆页的「待审记忆」列表仍是词法打分（`review_candidates`），
+而对账产生的冲突进入候选（`conflict` / `needs_review`），在「提炼候选」页按状态
+展示。两套待审语义没有合并成一个列表，下一步要决定：冲突候选用「晋升 / 丢弃」，
+还是沿用「保留召回 / 暂停召回」。
+
+### M4 实测（第一批：统计与存储占用）
+
+| 位置 | 内容 |
+|---|---|
+| `backend/app/api/v1/knowledge/memory_stats.py` | `GET /memories/stats?agent_id=`（原子 / 待审候选 / 证据 / 情景）；`GET /memories/storage`（后端类型、路径、字节数） |
+| `LibraryStore.stats / storage` | 按命名空间汇总；SQLite 读文件大小，PG 只报类型 |
+| 记忆页工具栏 | 「共 N 条」旁边显示「原子 / 待审 / 证据」实时计数 |
+
+验收：`tests/knowledge/test_memory_stats.py` 4 条（空态、写入后计数、按 Agent 过滤、
+存储路径与字节数）。
+
+### M4 第二批（.hmpkg 整包 + 库快照）
+
+定了格式分工：**人可见的迁移走逻辑格式，恢复走库快照**。
+
+| 通道 | 格式 | 覆盖 | 跨后端 |
+|---|---|---|---|
+| `GET/POST /agents/{id}/memories/export`、`import` | 自家 JSON | 原子 + 标签 + 密级 | ✅ |
+| `GET/POST /agents/{id}/memories/package` | `.hmpkg`（zip，L0–L4） | 证据、候选、原子、实体页、情景、journal | ❌ 仅 SQLite |
+| `backend/scripts/memory_snapshot.py` | SQLite 在线备份 | 整个租户的库，字节级 | ❌ 仅 SQLite |
+
+`.hmpkg` 直接调库的 `pack` / `adopt`（`operations/migration/portable`），
+不是我们另造一层；导入默认 `on_conflict=skip`，坏包返回 422 而不是 500。
+快照用 SQLite 在线备份 API，可以在服务运行时备份；**恢复要停服务**，脚本会打印警告。
+
+验收：`tests/knowledge/test_memory_package.py` 3 条（导出→导入到另一个 Agent→原子数增加、
+非 zip 包 422、导出审计）；快照脚本本地冒烟：seed → backup → restore 成功。
+
+**仍未做**：存储维护（去重压缩 / VACUUM）、PG 下的 `.hmpkg` 与快照（PG 用 pg_dump）。
 
 ## 12. 分期
 

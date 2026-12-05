@@ -25,6 +25,8 @@ describe("数据分级面板",()=>{
     expect(html).toContain("启用数据分级");
     expect(html).toContain("级别定义");
     expect(html).toContain("外发目的地矩阵");
+    expect(html).toContain("数据流向");
+    expect(html).toContain("数据留存");
     // 默认关闭这件事必须写在界面上，不能让用户以为已经生效。
     expect(html).toContain("默认关闭");
   });

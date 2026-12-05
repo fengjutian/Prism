@@ -30,7 +30,7 @@
 | 个人资料与个人头像（`/profile`） | ✅ 已实现 | [profile.md](client/profile.md) | 本次改动 |
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](conversations/context-summary.md) | `072c456` |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |
-| 独立记忆库（搬运 octop-memory） | 🚧 M1 已落地（读路径已切，捕获未接） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
+| 独立记忆库（搬运 octop-memory） | 🚧 M4 完成（迁移/快照已接，存储维护未做） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
@@ -43,6 +43,7 @@
 | 运行时配置管理（租户级覆盖、加密落库、热生效） | ✅ 已实现（默认关闭） | [runtime-settings.md](operations/runtime-settings.md) | 本次改动 |
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](operations/server-i18n.md) | 本次改动 |
 | 版本信息与更新可用性检查（不做自更新） | ✅ 已实现（更新检查默认关闭） | [version-and-update-check.md](operations/version-and-update-check.md) | 本次改动 |
+| 降级登记表（部署级能力降级快照） | ✅ 已实现（6 项能力探测；前端不做） | [graceful-degradation.md](operations/graceful-degradation.md) | 本次改动 |
 | 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ 已实现（前端未做） | [persona-runtime-switch.md](agents/persona-runtime-switch.md) | 本次改动 |
 | 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（前端预设改读接口，能力可界面编辑） | [model-provider-presets.md](models/model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
@@ -95,7 +96,7 @@
 | 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](execution/doc-preview.md) | 本次改动 |
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](agents/persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](tools/git-integration.md) | 本次改动 |
-| 浏览器自动化（octop-browser 独立库） | ✅ P0/P1/P2 已实现（默认关闭；11 个工具 + 跳转守卫 + 会话面板 `/browser`） | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
+| 浏览器自动化（octop-browser 独立库） | ✅ P0/P1/P2 已实现，P3 部分（默认关闭；14 个工具 + 可选 `eval_js`（双开关 + 审批）+ 跳转守卫 + 会话面板 `/browser`） | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](knowledge/memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](models/model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](models/model-reasoning.md) | `1e779f5` |

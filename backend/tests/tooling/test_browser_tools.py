@@ -26,18 +26,23 @@ from app.models.entities import ToolDefinition
 from app.services.browser import sessions as browser_sessions
 from app.services.browser.profiles import allowed_hosts, profile_name, profiles_root
 from app.services.browser.tools import (
+    BROWSER_BACK_TOOL,
     BROWSER_CLICK_TOOL,
     BROWSER_DOM_TOOL,
+    BROWSER_EVAL_TOOL,
     BROWSER_FILL_TOOL,
     BROWSER_HOVER_TOOL,
     BROWSER_NAVIGATE_TOOL,
+    BROWSER_RELOAD_TOOL,
     BROWSER_SCREENSHOT_TOOL,
     BROWSER_SCROLL_TOOL,
     BROWSER_SELECT_TOOL,
     BROWSER_TOOL_NAMES,
     BROWSER_TOOLS,
+    BROWSER_TOOLS_DEFAULT,
     BROWSER_TYPE_TOOL,
     BROWSER_WAIT_TOOL,
+    CONDITIONAL_TOOL_NAMES,
     DOM_LEVELS,
     WRITE_TOOL_NAMES,
     _host_allowed,
@@ -480,6 +485,141 @@ def test_guard_is_a_noop_without_allowlist(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# 历史导航 + eval_js（双开关）
+# ---------------------------------------------------------------------------
+
+
+def test_history_tools_are_read_only_and_on_by_default():
+    by_name = {tool.name: tool for tool in BROWSER_TOOLS}
+    for name in (BROWSER_BACK_TOOL, BROWSER_RELOAD_TOOL):
+        assert by_name[name].read_only is True
+        assert by_name[name].schema["additionalProperties"] is False
+
+    default_names = {tool.name for tool in BROWSER_TOOLS_DEFAULT}
+    assert {BROWSER_BACK_TOOL, BROWSER_RELOAD_TOOL} <= default_names
+    # eval_js 不在默认集合里：它要第二个开关
+    assert CONDITIONAL_TOOL_NAMES == (BROWSER_EVAL_TOOL,)
+    assert BROWSER_EVAL_TOOL not in default_names
+
+
+def test_eval_js_is_not_registered_without_its_own_flag(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_eval_js_enabled", False)
+
+    with SessionLocal() as db:
+        created = ensure_browser_tools(db)
+        db.commit()
+        assert BROWSER_EVAL_TOOL not in created
+        assert db.scalar(select(ToolDefinition).where(ToolDefinition.name == BROWSER_EVAL_TOOL)) is None
+
+
+def test_eval_js_registration_requires_approval(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_eval_js_enabled", True)
+
+    with SessionLocal() as db:
+        created = ensure_browser_tools(db)
+        db.commit()
+        assert BROWSER_EVAL_TOOL in created
+        row = db.scalar(select(ToolDefinition).where(ToolDefinition.name == BROWSER_EVAL_TOOL))
+        assert row is not None
+        # 每次调用都要人批：它是唯一能读到页面内令牌的工具
+        assert row.requires_approval is True
+        assert row.read_only is False
+
+
+def test_eval_js_refuses_to_run_when_its_flag_is_off(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_eval_js_enabled", False)
+
+    async def boom(profile, **kwargs):
+        raise AssertionError("开关关着不该启动浏览器")
+
+    monkeypatch.setattr(browser_sessions, "get_session", boom)
+
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_EVAL_TOOL, {"expression": "1+1"}))
+
+    assert exc.value.status_code == 403
+    assert "BROWSER_EVAL_JS_ENABLED" in exc.value.message
+
+
+def test_eval_js_rejects_empty_and_oversized_expression(monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_eval_js_enabled", True)
+
+    async def boom(profile, **kwargs):
+        raise AssertionError("参数不合法时不该启动浏览器")
+
+    monkeypatch.setattr(browser_sessions, "get_session", boom)
+
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_EVAL_TOOL, {"expression": "   "}))
+    assert exc.value.status_code == 422
+
+    with pytest.raises(AppError) as exc2:
+        asyncio.run(run_browser_tool(BROWSER_EVAL_TOOL, {"expression": "x" * 4001}))
+    assert exc2.value.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# 并发：同一个 Chrome 上的动作必须串行
+# ---------------------------------------------------------------------------
+
+
+class _SlowSession:
+    """记下「同时有几个动作在跑」，用来验证串行化。"""
+
+    def __init__(self) -> None:
+        self.in_flight = 0
+        self.max_in_flight = 0
+
+    async def navigate(self, url: str):
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        await asyncio.sleep(0.05)
+        self.in_flight -= 1
+        return SimpleNamespace(success=True, content=url, error=None, metadata=None, metrics=None)
+
+    async def list_tabs(self):
+        tabs = [{"tab_id": "0", "url": "https://example.com/", "title": "", "active": True}]
+        return SimpleNamespace(success=True, content="", error=None, metadata={"tabs": tabs})
+
+
+def test_actions_on_same_profile_are_serialized(monkeypatch):
+    """同一个 Agent 的两次并发调用不能交错操作同一个页面。"""
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    session = _SlowSession()
+
+    async def fake_get(profile, **kwargs):
+        return session
+
+    monkeypatch.setattr(browser_sessions, "get_session", fake_get)
+
+    async def scenario():
+        await asyncio.gather(
+            run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": "https://example.com/a"}, agent_id="agent-1"),
+            run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": "https://example.com/b"}, agent_id="agent-1"),
+        )
+
+    asyncio.run(scenario())
+
+    assert session.max_in_flight == 1
+
+
+def test_action_guard_is_per_profile(monkeypatch):
+    async def scenario():
+        first = browser_sessions.action_guard("t-a-a-one")
+        second = browser_sessions.action_guard("t-a-a-two")
+        again = browser_sessions.action_guard("t-a-a-one")
+        return first is second, first is again
+
+    distinct, same = asyncio.run(scenario())
+    assert distinct is False
+    assert same is True
+
+
+# ---------------------------------------------------------------------------
 # 真实浏览器（默认跳过）
 # ---------------------------------------------------------------------------
 
@@ -511,8 +651,9 @@ def _serve(directory: str) -> tuple[http.server.ThreadingHTTPServer, int]:
     reason="需要真实 Chrome：设 BROWSER_E2E=1 再跑",
 )
 def test_real_browser_smoke(client, monkeypatch, tmp_path):
-    """真 Chrome 跑一遍：导航 → 结构化 DOM → 填表 → 点击 → 等待 → 截图。"""
+    """真 Chrome 跑一遍：导航 → 结构化 DOM → 填表 → 点击 → 等待 → 截图 → 历史 → eval_js。"""
     monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_eval_js_enabled", True)
     monkeypatch.setattr(settings, "browser_profiles_dir", str(tmp_path / "profiles"))
     monkeypatch.setattr(settings, "browser_headless", True)
     monkeypatch.setattr(settings, "browser_idle_timeout_minutes", 1.0)
@@ -521,6 +662,7 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
     site = tmp_path / "site"
     site.mkdir()
     (site / "index.html").write_text(_PAGE, encoding="utf-8")
+    (site / "two.html").write_text("<html><body><h1>Two</h1></body></html>", encoding="utf-8")
     server, port = _serve(str(site))
     base_url = f"http://127.0.0.1:{port}/"
 
@@ -557,6 +699,22 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
             # 没有运行上下文时只回路径，不登记产物（产物需要 invocation / run）
             assert shot["artifacts"][0]["path"].endswith(".png")
             assert shot["artifacts"][0]["artifact_id"] is None
+
+            # eval_js：双开关都开着才允许；这里读回点击写进去的文本
+            evaluated = await run_browser_tool(
+                BROWSER_EVAL_TOOL,
+                {"expression": "document.getElementById('h').textContent"},
+                agent_id="agent-smoke",
+            )
+            assert evaluated["success"] is True, evaluated
+            assert "clicked:octop" in str(evaluated["content"])
+
+            # 历史导航：去第二页再后退，回到带标题的首页
+            await run_browser_tool(BROWSER_NAVIGATE_TOOL, {"url": base_url + "two.html"}, agent_id="agent-smoke")
+            back = await run_browser_tool(BROWSER_BACK_TOOL, {}, agent_id="agent-smoke")
+            assert back["success"] is True, back
+            again = await run_browser_tool(BROWSER_DOM_TOOL, {"level": "minimal"}, agent_id="agent-smoke")
+            assert again["success"] is True, again
         finally:
             await browser_sessions.close_all()
 

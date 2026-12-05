@@ -8,6 +8,7 @@
 * 规则是租户级策略（`guardrail_policies`），不是写死在代码里的黑名单；
 * 内置一组常用 PII / 密钥正则（`PRESET_RULES`），但创建策略时仍由用户显式选择；
 * 事件表只记规则名、方向、动作、内容哈希与长度，**不存原文**；
+* 数据面（工具结果 / 知识片段 / 附件）用同一套策略，见 `check_surface`；
 * 没有接外部分类器：它需要额外服务与超时降级，先留接口边界，不假装做了。
 """
 
@@ -25,10 +26,13 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.entities import GuardrailEvent, GuardrailPolicy
 from app.services.audit.service import AuditService
+from app.services.governance import sensitivity
 
 logger = logging.getLogger(__name__)
 
-DIRECTIONS = {"input", "output"}
+# 数据面（V0.5 / FR-5）：工具结果、知识片段、附件解析文本。
+# 与 input/output 共用同一套策略表，只是 direction 不同。
+DIRECTIONS = {"input", "output", "tool_result", "knowledge", "attachment"}
 ACTIONS = {"block", "redact", "log"}
 
 # 内置正则只作为「创建策略时的起点」；策略里存的是展开后的 JSON，
@@ -127,8 +131,16 @@ def check(
     direction: str,
     *,
     run_id: str | None = None,
+    sensitivity_level: str | None = None,
 ) -> GuardrailResult:
-    """检查一段文本。没有任何策略时是零成本 no-op。"""
+    """检查一段文本。没有任何策略时是零成本 no-op。
+
+    `sensitivity_level` 是数据面才传的参数（V0.5 / FR-5）：
+
+    - **L3 起把 `log` 升级为 `redact`**：只记录等于什么都不做，而机密数据外泄后
+      再补一条日志没有意义；
+    - **L4 强制 fail-closed**：规则引擎出错时不再按 `GUARDRAIL_FAIL_OPEN` 放行。
+    """
     if not settings.guardrail_enabled or not text:
         return GuardrailResult(text=text)
     if direction not in DIRECTIONS:
@@ -142,6 +154,10 @@ def check(
     if not policies:
         return GuardrailResult(text=text)
 
+    level = sensitivity.normalize_or(sensitivity_level, sensitivity.LOWEST)
+    # L3 起「只记录」不再够用：机密内容的命中默认要脱敏。
+    escalate = sensitivity.rank(level) >= sensitivity.rank("L3")
+    fail_closed = sensitivity.rank(level) >= sensitivity.rank("L4")
     redacted = text
     hits: list[GuardrailHit] = []
     final_action = "pass"
@@ -152,30 +168,32 @@ def check(
                 regex = _compile(rule["pattern"], rule.get("flags", ""))
                 if not regex.search(redacted):
                     continue
+                # L3+ 把「只记录」升级成「脱敏」：机密数据只记日志等于没处理。
+                action = "redact" if escalate and policy.action == "log" else policy.action
                 hit = GuardrailHit(
                     policy_id=policy.id,
                     policy_name=policy.name,
                     direction=direction,
-                    action=policy.action,
+                    action=action,
                     rule=rule["name"],
                 )
                 hits.append(hit)
                 policy_hits.append(hit)
                 _record_event(db, hit, text, run_id)
-                if policy.action == "block":
+                if action == "block":
                     final_action = "block"
-                elif policy.action == "redact":
+                elif action == "redact":
                     redacted = regex.sub(_REDACTED, redacted)
                     if final_action != "block":
                         final_action = "redact"
-                elif policy.action == "log" and final_action == "pass":
+                elif action == "log" and final_action == "pass":
                     final_action = "log"
             if policy_hits:
                 decision = {"block": "deny", "redact": "redact"}.get(policy.action, "allow")
                 _audit(db, policy, direction, decision, policy_hits, run_id)
     except Exception:  # noqa: BLE001 - 规则坏了不能让整次对话 500
         logger.exception("guardrail check failed", extra={"fields": {"direction": direction}})
-        if settings.guardrail_fail_open:
+        if settings.guardrail_fail_open and not fail_closed:
             return GuardrailResult(text=text, action="log", hits=hits)
         hit = GuardrailHit(
             policy_id=None, policy_name="engine", direction=direction,
@@ -241,3 +259,25 @@ def _audit(
         },
         run_id=run_id,
     )
+
+
+# 数据面：这些方向的文本在**进入模型上下文之前**检查。
+SURFACES = {"tool_result", "knowledge", "attachment"}
+
+
+def check_surface(
+    db: Session,
+    text: str,
+    surface: str,
+    *,
+    level: str | None = None,
+    run_id: str | None = None,
+) -> GuardrailResult:
+    """工具结果 / 知识片段 / 附件文本的检查入口。
+
+    与 input/output 共用策略表，但只接受数据面方向——把这两类混用会让
+    「输入拦截」意外作用于检索结果，排障时很难解释。
+    """
+    if surface not in SURFACES:
+        raise ValueError(f"未知的数据面 {surface!r}")
+    return check(db, text, surface, run_id=run_id, sensitivity_level=level)

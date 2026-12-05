@@ -265,6 +265,67 @@ def test_cap_check_is_noop_when_disabled(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# 下载管控（FR-6）
+# ---------------------------------------------------------------------------
+
+
+def _download_audit(action: str = "artifact.download"):
+    with SessionLocal() as db:
+        return db.scalar(select(AuditLog).where(AuditLog.action == action))
+
+
+def test_l4_download_is_blocked_by_default(strict_mode):
+    with SessionLocal() as db, pytest.raises(AppError) as excinfo:
+        sensitivity.guard_download(
+            db, resource_type="artifact", resource_id="a1", level="L4"
+        )
+    assert excinfo.value.status_code == 403
+    assert "绝密" in excinfo.value.message
+
+    entry = _download_audit()
+    assert entry is not None and entry.decision == "deny"
+    assert entry.detail["sensitivity"] == "L4"
+
+
+def test_l4_download_allowed_when_enabled(strict_mode, monkeypatch):
+    monkeypatch.setattr(settings, "sensitivity_l4_download", True)
+    with SessionLocal() as db:
+        level = sensitivity.guard_download(
+            db, resource_type="artifact", resource_id="a2", level="L4"
+        )
+    assert level == "L4"
+    entry = _download_audit()
+    assert entry is not None and entry.decision == "allow"
+
+
+def test_l3_download_writes_allow_audit(strict_mode):
+    with SessionLocal() as db:
+        level = sensitivity.guard_download(
+            db, resource_type="artifact", resource_id="a3", level="L3"
+        )
+    assert level == "L3"
+    entry = _download_audit()
+    assert entry is not None and entry.decision == "allow"
+    # 审计只记元数据，不记文件内容。
+    assert "content" not in entry.detail
+
+
+def test_l1_download_is_silent(strict_mode):
+    with SessionLocal() as db:
+        sensitivity.guard_download(db, resource_type="artifact", resource_id="a4", level="L1")
+    assert _download_audit() is None  # 公开数据不写下载审计
+
+
+def test_download_guard_noop_when_disabled(monkeypatch):
+    monkeypatch.setattr(settings, "sensitivity_enabled", False)
+    monkeypatch.setattr(settings, "sensitivity_l4_download", False)
+    with SessionLocal() as db:
+        assert sensitivity.guard_download(
+            db, resource_type="artifact", resource_id="a5", level="L4"
+        ) == "L1"
+
+
+# ---------------------------------------------------------------------------
 # 配置接口
 # ---------------------------------------------------------------------------
 
@@ -322,3 +383,45 @@ def test_member_cap_does_not_hide_low_level(client, strict_mode):
         headers={"Authorization": f"Bearer {raw}"},
     )
     assert detail.status_code == 200, detail.text
+
+
+# ---------------------------------------------------------------------------
+# 数据流向报表（FR-8 聚合）
+# ---------------------------------------------------------------------------
+
+
+def test_flow_report_aggregates_by_level_and_action(client, strict_mode, monkeypatch):
+    monkeypatch.setattr(settings, "data_egress_enabled", True)
+    monkeypatch.setattr(
+        settings,
+        "data_egress_allowlist",
+        {"default": [{"target": "model:https://api.x/v1", "max_sensitivity": "L2"}]},
+    )
+    # 一次 L3 外发被拒
+    with pytest.raises(AppError):
+        data_egress.check_destination("model", "https://api.x/v1", "L3")
+    # 一次 L3 下载放行
+    with SessionLocal() as db:
+        sensitivity.guard_download(db, resource_type="artifact", resource_id="a1", level="L3")
+
+    response = client.get("/api/v1/confidentiality/flow-report?days=7")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["days"] == 7
+    assert body["totals"] == {"allow": 1, "deny": 1}
+
+    by_level = {item["level"]: item for item in body["by_level"]}
+    assert by_level["L3"] == {"level": "L3", "allow": 1, "deny": 1}
+    assert by_level["L1"] == {"level": "L1", "allow": 0, "deny": 0}
+
+    by_action = {item["action"]: item for item in body["by_action"]}
+    assert by_action["egress.deny"]["deny"] == 1
+    assert by_action["artifact.download"]["allow"] == 1
+
+
+def test_flow_report_requires_policy_permission(client, make_key):
+    response = client.get(
+        "/api/v1/confidentiality/flow-report",
+        headers={"Authorization": f"Bearer {make_key('developer')}"},
+    )
+    assert response.status_code == 403

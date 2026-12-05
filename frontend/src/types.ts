@@ -376,6 +376,20 @@ export interface Memory {
  created_at:string;
 }
 
+export interface MemoryReviewItem {
+ kind:"candidate"|"recall"; id:string; content:string; quote:string; status:string;
+ confidence:string; importance:string; subject:string; actions:string[];
+}
+
+export interface MemoryPolicy {
+ profile:string; instructions:string; suppressed_ids:string[]; reviewed_ids:string[];
+}
+
+export interface MemoryCandidate {
+ id:string; title:string; assertion:string; quote:string; status:string;
+ confidence:string; importance:string; subject:string; created_at:string;
+}
+
 export interface Approval {
  id:string; run_id:string; tool_name:string; call_id:string|null;
  arguments:Record<string,unknown>; status:string; decided_by:string|null;
@@ -942,11 +956,32 @@ export interface EgressDestination {
   max_sensitivity:SensitivityLevel;
 }
 
+/** 按级别聚合的外发/下载结果。 */
+export interface FlowReportLevel {
+  level:SensitivityLevel;
+  allow:number;
+  deny:number;
+}
+
+/** 按动作聚合。 */
+export interface FlowReportAction {
+  action:string;
+  allow:number;
+  deny:number;
+}
+
+export interface FlowReport {
+  days:number;
+  totals:Record<string,number>;
+  by_level:FlowReportLevel[];
+  by_action:FlowReportAction[];
+}
 export interface ConfidentialitySettings {
   enabled:boolean;
   default_sensitivity:SensitivityLevel;
+  /** 是否允许下载 L4 产物（默认否）；平台内预览不受影响。 */
+  l4_download_enabled:boolean;
   /** 每个键的生效来源：env（运维钉死）/ tenant（界面改的）/ default。 */
   sources:Record<string,string>;
   levels:SensitivityLevelInfo[];
-  egress:EgressDestination[];
-}
+ 
