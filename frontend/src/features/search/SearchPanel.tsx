@@ -52,7 +52,7 @@ export function SearchPanel({
   }
 
   return (
-    <div className="workspace-page" aria-label={t("工作区搜索")}>
+    <section className="workspace-page" aria-label={t("工作区搜索")}>
       <Card size="small">
         <Typography.Paragraph type="secondary">
           {t("搜索 Agent、会话、消息、记忆、文档和产物")}
@@ -110,6 +110,6 @@ export function SearchPanel({
           )}
         </Card>
       )}
-    </div>
+    </section>
   );
 }

@@ -9,7 +9,9 @@ import "./styles/style.css";
 import "./styles/auth.css";
 import "./styles/panels.css";
 import "./styles/responsive.css";
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error("缺少 #root 挂载点");
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <PreferencesProvider>
       <UIApp>

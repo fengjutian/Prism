@@ -32,7 +32,6 @@
       },
       "a11y": {
         "noNoninteractiveElementToInteractiveRole": "warn",
-        "useAriaPropsSupportedByRole": "warn",
         "noStaticElementInteractions": "warn",
         "useFocusableInteractive": "warn",
         "useKeyWithClickEvents": "warn",
@@ -58,8 +57,10 @@
             ]
           }
         },
-        "useSemanticElements": "warn",
-        "noSvgWithoutTitle": "warn"
+        "useSemanticElements": "warn"
+      },
+      "style": {
+        "noNonNullAssertion": "error"
       }
     }
   },
@@ -81,6 +82,9 @@
           "correctness": {
             "noComponentHookFactories": "off",
             "noChildrenProp": "off"
+          },
+          "style": {
+            "noNonNullAssertion": "off"
           }
         }
       }

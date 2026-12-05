@@ -104,9 +104,7 @@ export function BuiltinAvatar({preset, size = 32, shape = "square", className, t
     <span
       className={classNames}
       style={{width: size, height: size, fontSize: Math.round(size * 0.6)}}
-      role={title ? "img" : undefined}
-      aria-label={title}
-      aria-hidden={title ? undefined : true}
+      {...(title ? {role: "img", "aria-label": title} : {"aria-hidden": true})}
     >
       {preset}
     </span>

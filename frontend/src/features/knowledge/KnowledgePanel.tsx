@@ -806,7 +806,7 @@ export function KnowledgePanel({
             </UiButton>
           </div>
         )}
-        <div className="knowledge-grid" aria-label={t("知识库")} aria-busy={loading}>
+        <div className="knowledge-grid" aria-busy={loading}>
           {shownBases.map((base) => {
             const counts = base.document_counts;
             const empty = counts?.total === 0;
@@ -1316,7 +1316,7 @@ export function KnowledgePanel({
                         </Space>
                         <pre className="payload">{hit.text}</pre>
                         {passage?.hit === hit && (
-                          <div aria-label={t("文档上下文")}>
+                          <section aria-label={t("文档上下文")}>
                             {passage.items.map((item) => (
                               <div key={item.seq}>
                                 <Typography.Text strong>
@@ -1336,7 +1336,7 @@ export function KnowledgePanel({
                               name={hit.document}
                               pageNumber={passage.items.find((item) => item.seq === hit.seq)?.page_number}
                             />
-                          </div>
+                          </section>
                         )}
                       </div>
                     </List.Item>

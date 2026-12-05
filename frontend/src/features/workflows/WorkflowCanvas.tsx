@@ -406,9 +406,8 @@ function applyLocalChanges<T extends Node | Edge>(items: T[], changes: Iterable<
       continue;
     }
     if (change.type === "position" && change.position) {
-      next = next.map((item) =>
-        item.id === change.id ? {...item, position: change.position!} : item,
-      ) as T[];
+      const position = change.position;
+      next = next.map((item) => (item.id === change.id ? {...item, position} : item)) as T[];
       continue;
     }
     if (change.type === "select") {
