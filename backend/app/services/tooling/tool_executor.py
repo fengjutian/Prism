@@ -26,7 +26,7 @@ from typing import Any
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import span
-from app.models.entities import ToolDefinition, now_utc
+from app.models.entities import ToolDefinition
 from app.services.artifacts.service import (
     ArtifactStore,
     collect_from_workspace,
@@ -50,6 +50,14 @@ from app.services.tooling.local_directory import (
 )
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import WRITE_TOOL_NAME as LOCAL_WRITE_TOOL
+from app.services.tooling.local_directory_tree import (
+    GREP_TOOL_NAME,
+    GLOB_TOOL_NAME,
+    LIST_TOOL_NAME,
+    glob_local_directory,
+    grep_local_directory,
+    list_local_directory,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -61,8 +69,11 @@ def _echo(arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 def _current_time(arguments: dict[str, Any]) -> dict[str, Any]:
-    now = now_utc()
-    return {"utc": now.isoformat(), "epoch_ms": int(now.timestamp() * 1000)}
+    # 移植自 octop-harness：带时区与中英文星期。模型自己算星期是稳定出错的一类，
+    # 所以这里把结论直接算好（实现见 `services/tooling/current_time.py`）。
+    from app.services.tooling.current_time import run_current_time
+
+    return run_current_time(arguments)
 
 
 # 内建实现的唯一白名单。名字不在这里，就无法执行。
@@ -70,6 +81,10 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LOCAL_READ_TOOL: read_local_file,
     LOCAL_WRITE_TOOL: modify_local_file,
     LOCAL_CREATE_TOOL: create_local_file,
+    # 只读树工具：列目录 / 按模式找文件 / 全文检索（移植自 deepagents）。
+    LIST_TOOL_NAME: list_local_directory,
+    GLOB_TOOL_NAME: glob_local_directory,
+    GREP_TOOL_NAME: grep_local_directory,
     "echo": _echo,
     "current_time": _current_time,
 }

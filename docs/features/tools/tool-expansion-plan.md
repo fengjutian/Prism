@@ -1,0 +1,166 @@
+# 工具补齐方案（搬运 octop-harness）
+
+> 状态：**分批实施中**。P0 已实现（`ls` / `glob` / `grep` / `memory_get`），
+> P1 待做（`write_todos` / `send_file_to_user`），P2 待设计（`ask_user_question`）。
+> 关联：[tool-inventory.md](tool-inventory.md)（现有工具全量清单）、
+> [web-search.md](web-search.md)、[browser-automation.md](browser-automation.md)
+
+## 1. 为什么要补
+
+复刻网站、跨文件改代码这类任务，模型必须先「看见」工作区：有哪些文件、入口在哪、
+某个颜色/路由出现在哪里。现有工具只能读**已知路径**（`local_directory.read`），
+没有列目录、没有按模式找文件、没有全文检索——模型只能猜文件名，猜错就重试，
+轮次就是这么烧掉的。
+
+octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们是
+`langchain_core.tools` + LangGraph + `deepagents` 的产物，依赖 `BackendWorkspace`
+与 HITL 中断。我们的工具层是 `ToolDefinition` + 网关分支，只能按**契约**重写。
+
+## 2. 搬运判定
+
+| octop-harness / deepagents | 判定 | 说明 |
+|---|---|---|
+| `current_time` | ✅ 已搬 | 纯 stdlib；保留「星期由工具算好」的设计 |
+| `ls` `glob` `grep` | ✅ 已搬（改写为 `local_directory.*`） | 语义对齐，根目录换成既有沙箱 |
+| `read_file` `write_file` | ✅ 等价已有 | `local_directory.read` / `.modify` / `.create` |
+| `edit_file` | ⏳ 待做 | 需要「按行替换 + 版本前置校验」，见 §6 |
+| `memory_get` | ✅ 已搬 | 我们按 `id` 取整条，语义等价 |
+| `write_todos` | ⏳ P1 | 没有会话级状态表，先做「回显 + 校验」，见 §5 |
+| `send_file_to_user` | ⏳ P1 | 改成产物交付，需要前端渲染一种媒体块 |
+| `ask_user_question` | ⏳ P2 | 需要新的「暂停并携带 payload」中断类型 + 审批页改造 |
+| `web_fetch` / `web_search` | ✅ 已有 | 我们的版本带 SSRF 防护与出网审计 |
+| `browser_use` | ❌ 不搬 | 已有 14 个细粒度 `browser.*`，单一包装反而丢信息 |
+| `env_file` | ❌ 不搬 | 读写 `.env` 绕过 Secret 治理 |
+| `media_generation` | ❌ 暂不 | 需要图像/视频供应商；与当前痛点无关 |
+| `desktop_screenshot` | ❌ 暂不 | 需要 `mss` / ImageMagick；桌面端是 Tauri，另立项 |
+
+## 3. 根目录与权限模型
+
+文件工具全部落在**已有的本地目录沙箱**上（`services/tooling/local_directory.py`）：
+
+- 根目录由 `LOCAL_DIRECTORY_CONFIG_FILE` 指向的授权目录决定，换目录即换根；
+- 门禁在 `PolicyEngine`：`agent.local_directory_access ∈ {read, edit}` 且
+  `local_directory_grant_key` 与当前配置一致，才放行；只读工具 `read` 即可，
+  写工具要求 `edit`；
+- 路径只接受**相对路径**，`_file_parts()` 拒绝 `..`、盘符、设备名、尾随空格等；
+- **新增的 `ls`/`glob`/`grep` 只读，不打开文件内容以外的任何东西**，
+  遍历时跳过符号链接与重解析点，命中结果再用既有 fd 打开方式读取，避免
+  「列目录时安全、读文件时逃逸」的两套口径。
+
+## 4. P0：只读文件工具（已实现）
+
+三个工具都是 `read_only=true`、`execution_type=builtin`，随
+`ensure_local_directory_tool()` 一起注册（配置了本地目录才出现）。
+
+### 4.1 `local_directory.list`
+
+```jsonc
+{"path": ".", "depth": 2}   // depth 1..4，默认 1
+// →
+{"path": ".", "entries": [{"name": "src", "path": "src", "type": "dir", "size": 0}],
+ "count": 12, "truncated": false}
+```
+
+- 只列**目录本身知道的名字**，不递归读内容；
+- 上限：条目 500、深度 4；超限置 `truncated=true` 并给 hint，不静默截断。
+
+### 4.2 `local_directory.glob`
+
+```jsonc
+{"pattern": "**/*.tsx", "limit": 200}
+// →
+{"pattern": "**/*.tsx", "matches": ["src/App.tsx"], "count": 1, "truncated": false}
+```
+
+- `pattern` 相对根目录，长度 ≤ 256，拒绝绝对路径与 `..`；
+- 不跟随符号链接；命中数是硬上限，超了置 `truncated`。
+
+### 4.3 `local_directory.grep`
+
+```jsonc
+{"pattern": "createBrowserRouter", "path": ".", "glob": "*.tsx", "max_results": 50}
+// →
+{"count": 2, "matches": [{"path": "src/main.tsx", "line": 12, "text": "…"}], "truncated": false}
+```
+
+- 正则模式，长度 ≤ 200；
+- 跳过二进制（含 NUL 字节）、跳过 > 256 KB 的文件、最多扫描 500 个文件、
+  总扫描字节 ≤ 8 MB；
+- 每行返回截断后的文本（≤ 300 字符），行列号从 1 开始。
+
+**失败语义**：目录未配置、路径非法、文件不是 UTF-8 时返回
+`tool_execution_failed` + 可读原因，不抛栈。
+
+## 5. P1：`memory_get` 与 `write_todos`
+
+### 5.1 `memory_get`（已实现）
+
+```jsonc
+{"id": "mem_xxx"}
+// → {"id": "...", "content": "...", "tags": [...], "created_at": "..."}
+```
+
+`memory_search` 只回摘要，需要原文时用它；查不到返回 `{"error": "未找到"}` 而不是异常。
+
+### 5.2 `write_todos`（本轮实现，v1 不落库）
+
+```jsonc
+{"todos": [{"content": "探索原站", "status": "in_progress"}, {"content": "实现首页", "status": "pending"}]}
+// → {"todos": [...], "counts": {"pending": 1, "in_progress": 1, "completed": 0}, "hint": "..."}
+```
+
+**已知限制**：平台没有会话级待办表，v1 只做「校验 + 规范化 + 回显」，
+模型靠工具结果（在上下文里）维持计划。真正的持久化 + 前端待办面板要等到
+「会话状态」这一层建好；在那之前不假装它能跨轮恢复。
+
+## 6. P1/P2：写操作与人工交互
+
+### 6.1 `local_directory.edit`（待做）
+
+按行替换，而不是整文件重写：
+
+```jsonc
+{"path": "src/App.tsx", "expected": "旧的一行", "replacement": "新的一行", "all": false}
+```
+
+- `expected` 必须**唯一命中**，否则 409（避免改错位置）；
+- 复用 `modify_local_file` 的 checkpoint（写前快照、续跑校验），
+  这样「改了哪一行」仍可回滚；
+- 大文件（> `MAX_BYTES`）拒绝，提示改用分段读写。
+
+### 6.2 `send_file_to_user`（待做）
+
+```jsonc
+{"artifact_id": "art_xxx"}      // 平台产物
+{"path": "out/preview.png"}     // 本地授权目录里的文件（读成产物后发）
+```
+
+返回 `{"type": "image|file", "artifact_id": "...", "filename": "..."}`，
+前端在消息里渲染成可点开的附件。**需要前端配合**：新增一种工具结果渲染器。
+
+### 6.3 `ask_user_question`（待设计）
+
+不能照搬 LangGraph 的 `interrupt`。我们的做法：
+
+1. 新增中断类型 `ask_user`（与 `tool_approval` 并列），携带
+   `questions[]`（`question` / `header` / `options[]` / `multi_select`）；
+2. run 落检查点后置 `waiting_input`，SSE 推 `run.waiting_input`；
+3. `/approvals` 扩展成「待处理」页：审批 + 提问共用一张列表；
+4. 用户提交后，答案作为该次工具调用的 `ToolCallOutcome` 回灌，续跑；
+5. 无交互通道（定时任务、IM）时返回 harness 的 headless 兜底文案：
+   「自行选默认值并说明假设，不要重试」。
+
+## 7. 验收
+
+| 层级 | 断言 |
+|---|---|
+| 单元 | 三个文件工具的边界：`..`/绝对路径/符号链接/超大文件/二进制/超上限 |
+| 网关 | 未配置本地目录 → 工具不注册；`access=read` 时写工具不可见 |
+| 回归 | `tests/execution/test_local_directory.py`、`tests/tooling` 全绿 |
+| 文档 | 本文件与 `tool-inventory.md` 同步；新增工具进 `DEFAULT_ALLOWED_TOOLS` 的必须说明理由 |
+
+## 8. 明确不做
+
+- **不引入 `deepagents` / `langchain`**：为了 6 个工具把整个运行时换掉，代价远大于收益；
+- **不做通用 shell**：`execute` 类工具会把现有 Docker 执行器的边界绕过去；
+- **不把工作区做成虚拟文件系统**：先复用桌面端授权目录，等 Web 端有真实需求再谈。

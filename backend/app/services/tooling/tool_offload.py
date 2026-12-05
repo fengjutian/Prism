@@ -27,6 +27,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import span
 from app.models.entities import ToolDefinition, ToolInvocation
+from app.services.tooling.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.web_tools import WEB_FETCH_TOOL, WEB_SEARCH_TOOL
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "memory_save",
         WEB_SEARCH_TOOL,
         WEB_FETCH_TOOL,
+        CURRENT_TIME_TOOL,
     }
 )
 

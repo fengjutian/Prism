@@ -21,6 +21,7 @@ from app.services.tooling.local_directory import (
     LOCAL_DIRECTORY_WRITE_TOOLS,
     local_directory_grant_key,
 )
+from app.services.tooling.local_directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 ALLOW = "allow"
@@ -45,7 +46,7 @@ class PolicyEngine:
         self._db = db
 
     def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition) -> PolicyDecision:
-        if tool.name in LOCAL_DIRECTORY_TOOLS:
+        if tool.name in LOCAL_DIRECTORY_TOOLS or tool.name in TREE_TOOL_NAMES:
             agent = self._db.get(Agent, agent_id) if agent_id else None
             is_write = tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
             if (

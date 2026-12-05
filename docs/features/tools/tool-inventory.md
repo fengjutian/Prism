@@ -27,7 +27,8 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 5 个：`artifact.read`、`memory_search`、`memory_save`、`web_search`、`web_fetch`。
+目前只有 6 个：`artifact.read`、`memory_search`、`memory_save`、`web_search`、
+`web_fetch`、`current_time`。
 
 ## 1. 全量清单（39 个内置名字）
 
@@ -36,8 +37,8 @@
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|---|
 | `artifact.read` | 读取被旁路的工具结果切片 | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/tool_offload.py` |
+| `current_time` | 当前时间 + 时区 + 中英文星期（移植自 octop-harness） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/current_time.py` |
 | `echo` | 回显文本，调试用 | builtin | ❌ | ❌ | **手工注册** | `services/tooling/tool_executor.py` |
-| `current_time` | 当前时间 | builtin | ✅ | ❌ | **手工注册** | `services/tooling/tool_executor.py` |
 
 ### 1.2 记忆
 
@@ -125,10 +126,10 @@
 
 ## 2. 需要手工注册的四个内置实现
 
-以下四个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
+以下三个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
 （`POST /api/v1/tools`，带 `input_schema`）：
 
-- `echo`、`current_time` —— 调试 / 取时间；
+- `echo` —— 调试用的回显；
 - `knowledge_search` —— 参数 `knowledge_base_id`、`query`；
 - `spawn_subagent` —— 参数 `agent_id`、`task`（团队场景见
   [../agents/subagents.md](../agents/subagents.md)）。

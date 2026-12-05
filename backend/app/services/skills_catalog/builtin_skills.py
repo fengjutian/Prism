@@ -35,6 +35,7 @@ from app.services.browser.tools import ensure_browser_tools
 from app.services.git.repositories import git_enabled
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
+from app.services.tooling.current_time import ensure_current_time_tool
 from app.services.tooling.git_tools import ensure_git_tools
 from app.services.tooling.local_directory import ensure_local_directory_tool
 from app.services.tooling.office_exec import ensure_office_exec_tool, office_exec_enabled
@@ -172,6 +173,8 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         ensure_memory_tools(db)
         # 联网工具：web_fetch 默认可用；web_search 需配置搜索服务后才注册。
         ensure_web_tools(db)
+        # 时间工具：每次都该有，且星期由平台算好（移植自 octop-harness）。
+        ensure_current_time_tool(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

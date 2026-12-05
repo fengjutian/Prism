@@ -46,6 +46,7 @@ from app.services.integrations.plugin_config import resolve_config as resolve_pl
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
+from app.services.tooling.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
@@ -186,6 +187,11 @@ class ToolGateway:
             from app.services.tooling.web_tools import ensure_web_tools
 
             ensure_web_tools(self._db)
+        # 时间工具是平台能力：被清理/迁移掉也要能自愈。
+        if tool_name == CURRENT_TIME_TOOL:
+            from app.services.tooling.current_time import ensure_current_time_tool
+
+            ensure_current_time_tool(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
