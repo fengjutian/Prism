@@ -519,7 +519,7 @@ function renderTable(block: Extract<MarkdownBlock, {kind: "table"}>, keyBase: st
 function renderBlock(block: MarkdownBlock, keyBase: string): ReactNode {
   switch (block.kind) {
     case "heading": {
-      const Tag = ("h" + Math.min(block.level + 2, 6)) as "h3" | "h4" | "h5" | "h6";
+      const Tag = `h${Math.min(block.level + 2, 6)}` as "h3" | "h4" | "h5" | "h6";
       return (
         <Tag key={keyBase} className={`markdown-heading markdown-heading-${block.level}`}>
           {renderInline(block.text, keyBase)}

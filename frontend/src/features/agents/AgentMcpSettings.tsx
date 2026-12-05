@@ -37,7 +37,7 @@ export function AgentMcpSettings({agentId}: {agentId: string}) {
       if (enabled !== undefined) {
         setPublication(await request<Publication>(path, {method: "PUT", body: JSON.stringify({enabled})}));
       } else {
-        const reply = await request<TestReply>(path + "/test", {
+        const reply = await request<TestReply>(`${path}/test`, {
           method: "POST",
           body: JSON.stringify({content: prompt}),
         });

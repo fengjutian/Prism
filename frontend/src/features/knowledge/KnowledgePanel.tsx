@@ -540,7 +540,7 @@ export function KnowledgePanel({
   }
 
   async function renameDocument() {
-    if (!renameDraft || !renameDraft.name.trim() || busy) return;
+    if (!renameDraft?.name.trim() || busy) return;
     setBusy(true);
     const {document, name} = renameDraft;
     try {
@@ -1039,8 +1039,8 @@ export function KnowledgePanel({
                   {summary.failed.length > 0 && (
                     <>
                       <ul>
-                        {summary.failed.map(({source, reason}, index) => (
-                          <li key={index}>
+                        {summary.failed.map(({source, reason}) => (
+                          <li key={`${source.name}-${reason}`}>
                             {source.name} · {reason}
                           </li>
                         ))}

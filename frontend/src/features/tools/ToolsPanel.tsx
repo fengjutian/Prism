@@ -1022,19 +1022,13 @@ export function ToolsPanel({
                                   ? ` · headers: ${server.header_keys.join(", ")}`
                                   : ""}
                               </>
-                            ) : (
+                            ) : server.command ? (
                               <>
-                                {server.command ? (
-                                  <>
-                                    <Typography.Text code>{server.command}</Typography.Text>
-                                    {server.args.length ? ` ${server.args.join(" ")}` : ""}
-                                  </>
-                                ) : (
-                                  <Typography.Text type="secondary">
-                                    {t("命令行仅平台超管可见")}
-                                  </Typography.Text>
-                                )}
+                                <Typography.Text code>{server.command}</Typography.Text>
+                                {server.args.length ? ` ${server.args.join(" ")}` : ""}
                               </>
+                            ) : (
+                              <Typography.Text type="secondary">{t("命令行仅平台超管可见")}</Typography.Text>
                             )}
                             {` · ${server.source === "installed" ? t("已安装") : t("环境变量声明")}`}
                             {server.env_keys.length ? ` · env: ${server.env_keys.join(", ")}` : ""}
@@ -1106,14 +1100,18 @@ export function ToolsPanel({
                           <>
                             {item.description || t("（无描述）")}
                             {item.transport === "http" ? (
-                              <>{item.url ? ` · ${item.url}` : ` · ${t("远端地址仅平台超管可见")}`}</>
+                              item.url ? (
+                                ` · ${item.url}`
+                              ) : (
+                                ` · ${t("远端地址仅平台超管可见")}`
+                              )
                             ) : item.command ? (
                               <>
                                 {` · ${item.command}`}
                                 {item.args.length ? ` ${item.args.join(" ")}` : ""}
                               </>
                             ) : (
-                              <>{` · ${t("命令行仅平台超管可见")}`}</>
+                              ` · ${t("命令行仅平台超管可见")}`
                             )}
                           </>
                         }

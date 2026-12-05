@@ -34,7 +34,7 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
     setBusy(true);
     setError("");
     try {
-      await request(path + "/rewind", {method: "POST"});
+      await request(`${path}/rewind`, {method: "POST"});
     } catch (error) {
       setError(String(error));
     }
@@ -51,8 +51,8 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
     <section>
       <h3>{t("文件检查点")}</h3>
       {error && <p role="alert">{error}</p>}
-      {preview?.files.map((file, index) => (
-        <details key={`${file.path}-${index}`}>
+      {preview?.files.map((file) => (
+        <details key={file.path}>
           <summary>
             {file.path} {file.rewound ? t("已回退") : file.conflict ? t("有冲突") : ""}
           </summary>

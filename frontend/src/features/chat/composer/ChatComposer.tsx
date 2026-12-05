@@ -147,7 +147,7 @@ export function ChatComposer({
     setMenuOpen(false);
     setSelection(null);
     // 服务端命令交给 send() 执行并渲染结果卡片；这里只处理纯前端命令。
-    if (!command || command.action !== "client") {
+    if (command?.action !== "client") {
       setHelp(false);
       setAttachmentError("");
       if (await send(files)) setFiles([]);

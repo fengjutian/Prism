@@ -80,7 +80,7 @@ function hashSeed(seed: string): number {
  * 小动物/卡通人物是 emoji，留给用户自己选，不做默认值。
  */
 export function defaultBuiltinAvatar(seed: string): string {
-  const robots = BUILTIN_AVATARS["机器人"];
+  const robots = BUILTIN_AVATARS.机器人;
   return robots[hashSeed(seed || "user") % robots.length];
 }
 

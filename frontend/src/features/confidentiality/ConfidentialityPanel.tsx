@@ -156,8 +156,8 @@ export function ConfidentialityPanel({
       />
 
       {settings &&
-        (settings.sources["sensitivity_enabled"] === "env" ||
-          settings.sources["default_sensitivity"] === "env") && (
+        (settings.sources.sensitivity_enabled === "env" ||
+          settings.sources.default_sensitivity === "env") && (
           <Alert
             type="warning"
             showIcon
@@ -193,7 +193,7 @@ export function ConfidentialityPanel({
                 unCheckedChildren={t("关")}
               />
               <span className="muted">
-                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources["sensitivity_enabled"] ?? "default"])}
+                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources.sensitivity_enabled ?? "default"])}
               </span>
             </Space>
           </Field>
@@ -213,7 +213,7 @@ export function ConfidentialityPanel({
                 }))}
               />
               <span className="muted">
-                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources["default_sensitivity"] ?? "default"])}
+                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources.default_sensitivity ?? "default"])}
               </span>
             </Space>
           </Field>
@@ -236,7 +236,7 @@ export function ConfidentialityPanel({
                 unCheckedChildren={t("关")}
               />
               <span className="muted">
-                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources["sensitivity_l4_download"] ?? "default"])}
+                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources.sensitivity_l4_download ?? "default"])}
               </span>
             </Space>
           </Field>{" "}

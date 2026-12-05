@@ -421,7 +421,7 @@ export function ChannelsPanel({
                     ? t("已配置；留空表示保持原值。")
                     : field.help || undefined
                 }
-                error={formError && formError.includes(field.label) ? formError : undefined}
+                error={formError?.includes(field.label) ? formError : undefined}
               >
                 {field.kind === "password" ? (
                   <Input.Password

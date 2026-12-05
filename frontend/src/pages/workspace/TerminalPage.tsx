@@ -286,7 +286,7 @@ export function TerminalPage() {
       </div>
       <Space wrap size={[6, 6]} className="terminal-catalog">
         {catalog.map((name) => (
-          <button key={name} type="button" className="terminal-chip" onClick={() => setCommand(name + " ")}>
+          <button key={name} type="button" className="terminal-chip" onClick={() => setCommand(`${name} `)}>
             {name}
           </button>
         ))}

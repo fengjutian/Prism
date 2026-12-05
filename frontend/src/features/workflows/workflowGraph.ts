@@ -259,7 +259,7 @@ export function graphToSpec(
   for (const node of nodes) {
     const id = String(node.id);
     const targets = nextBySource.get(id);
-    if (targets && targets.length) node.next = targets.length === 1 ? targets[0] : targets;
+    if (targets?.length) node.next = targets.length === 1 ? targets[0] : targets;
     if (branchThen[id]?.length) node.then = branchThen[id].length === 1 ? branchThen[id][0] : branchThen[id];
     if (branchElse[id]?.length) node.else = branchElse[id].length === 1 ? branchElse[id][0] : branchElse[id];
   }

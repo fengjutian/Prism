@@ -469,10 +469,10 @@ export function AgentEditor({
             value={draft.sensitivity_cap}
             onChange={(value) => updateDraft({sensitivity_cap: value as SensitivityLevel})}
             options={[
-              {value: "L1", label: "L1 · " + t("公开")},
-              {value: "L2", label: "L2 · " + t("内部")},
-              {value: "L3", label: "L3 · " + t("机密")},
-              {value: "L4", label: "L4 · " + t("绝密（不限制）")},
+              {value: "L1", label: `L1 · ${t("公开")}`},
+              {value: "L2", label: `L2 · ${t("内部")}`},
+              {value: "L3", label: `L3 · ${t("机密")}`},
+              {value: "L4", label: `L4 · ${t("绝密（不限制）")}`},
             ]}
           />
         </Field>

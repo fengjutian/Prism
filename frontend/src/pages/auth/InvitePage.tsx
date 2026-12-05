@@ -57,11 +57,7 @@ export function InvitePage() {
     <div className="invite-page">
       <Card title={t("接受邀请")} style={{maxWidth: 440, margin: "10vh auto"}}>
         {state === "accepting" && <div role="status">{t("正在接受邀请…")}</div>}
-        {state === "idle" && (
-          <>
-            <Alert type="info" showIcon message={t("正在准备接受邀请…")} />
-          </>
-        )}
+        {state === "idle" && <Alert type="info" showIcon message={t("正在准备接受邀请…")} />}
         {state === "done" && (
           <>
             <Alert type="success" showIcon message={message} />

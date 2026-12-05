@@ -148,8 +148,8 @@ export function KnowledgeFolderSync({
         {message && <p role="status">{message}</p>}
         {!!errors.length && (
           <ul className="knowledge-source-preview" aria-label={t("同步失败项")}>
-            {errors.map((error, index) => (
-              <li key={index}>{error}</li>
+            {errors.map((error) => (
+              <li key={error}>{error}</li>
             ))}
           </ul>
         )}

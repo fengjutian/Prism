@@ -211,9 +211,9 @@ export function ChatPanel({
               )}
               {(activeAgent?.quick_prompts?.length ?? 0) > 0 && (
                 <div className="chat-quick-prompts" role="group" aria-label={t("快捷提示")}>
-                  {activeAgent?.quick_prompts?.map((item, index) => (
+                  {activeAgent?.quick_prompts?.map((item) => (
                     <ShadButton
-                      key={`${item.title}-${index}`}
+                      key={`${item.title}-${item.prompt}`}
                       type="button"
                       className="chat-quick-prompt"
                       style={item.color ? {background: item.color} : undefined}
@@ -228,39 +228,37 @@ export function ChatPanel({
               )}
             </div>
             {activeAgent ? (
-              <>
-                <ChatComposer
-                  input={input}
-                  busy={busy || preparing}
-                  setInput={setInput}
-                  mode={mode}
-                  changeMode={changeMode}
-                  assist={
-                    <TextAssist
-                      key={activeAgent.id}
-                      agentId={activeAgent.id}
-                      kind="draft"
-                      source={input}
-                      disabled={busy || preparing}
-                      onApply={setInput}
-                      variant="text"
-                      className="composer-assist"
-                      icon={<Sparkles size={14} aria-hidden="true" />}
-                    />
-                  }
-                  // 还没有会话：这里的模型/知识库先留在草稿里，建会话时一起提交
-                  model={draftModel}
-                  agentModel={activeAgent.model}
-                  changeModel={changeDraftModel}
-                  knowledgeBaseIds={draftKnowledgeBaseIds}
-                  changeKnowledgeBases={changeDraftKnowledgeBases}
-                  knowledgeFilters={draftKnowledgeFilters}
-                  changeKnowledgeFilters={changeDraftKnowledgeFilters}
-                  supportsImages={activeAgent.supports_image_input === true}
-                  send={send}
-                  addConversation={addConversation}
-                />
-              </>
+              <ChatComposer
+                input={input}
+                busy={busy || preparing}
+                setInput={setInput}
+                mode={mode}
+                changeMode={changeMode}
+                assist={
+                  <TextAssist
+                    key={activeAgent.id}
+                    agentId={activeAgent.id}
+                    kind="draft"
+                    source={input}
+                    disabled={busy || preparing}
+                    onApply={setInput}
+                    variant="text"
+                    className="composer-assist"
+                    icon={<Sparkles size={14} aria-hidden="true" />}
+                  />
+                }
+                // 还没有会话：这里的模型/知识库先留在草稿里，建会话时一起提交
+                model={draftModel}
+                agentModel={activeAgent.model}
+                changeModel={changeDraftModel}
+                knowledgeBaseIds={draftKnowledgeBaseIds}
+                changeKnowledgeBases={changeDraftKnowledgeBases}
+                knowledgeFilters={draftKnowledgeFilters}
+                changeKnowledgeFilters={changeDraftKnowledgeFilters}
+                supportsImages={activeAgent.supports_image_input === true}
+                send={send}
+                addConversation={addConversation}
+              />
             ) : (
               <Link className="primary chat-start-link" to="/agents">
                 {t("Agent 管理")}

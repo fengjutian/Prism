@@ -85,51 +85,49 @@ export function MemoryMcpAccess() {
         {copied ? t("已复制") : t("复制配置")}
       </Button>
 
-      <>
-        <h4>{t("终端令牌")}</h4>
-        {error && <p role="alert">{error}</p>}
-        <div className="memory-actions">
-          <Input
-            value={label}
-            aria-label={t("令牌名称")}
-            placeholder={t("令牌名称，例如 cursor")}
-            onChange={(event) => setLabel(event.target.value)}
-          />
-          <Checkbox checked={readOnly} onChange={() => setReadOnly((value) => !value)}>
-            {t("只读")}
-          </Checkbox>
-          <Button size="small" disabled={busy || !label.trim()} onClick={() => void create()}>
-            {t("创建令牌")}
+      <h4>{t("终端令牌")}</h4>
+      {error && <p role="alert">{error}</p>}
+      <div className="memory-actions">
+        <Input
+          value={label}
+          aria-label={t("令牌名称")}
+          placeholder={t("令牌名称，例如 cursor")}
+          onChange={(event) => setLabel(event.target.value)}
+        />
+        <Checkbox checked={readOnly} onChange={() => setReadOnly((value) => !value)}>
+          {t("只读")}
+        </Checkbox>
+        <Button size="small" disabled={busy || !label.trim()} onClick={() => void create()}>
+          {t("创建令牌")}
+        </Button>
+      </div>
+      {created && (
+        <div className="memory-token-created">
+          <p className="muted">{t("明文只显示这一次，请立即复制。")}</p>
+          <Typography.Text code>{created}</Typography.Text>
+          <Button size="small" onClick={() => void copy(created)}>
+            {t("复制令牌")}
           </Button>
         </div>
-        {created && (
-          <div className="memory-token-created">
-            <p className="muted">{t("明文只显示这一次，请立即复制。")}</p>
-            <Typography.Text code>{created}</Typography.Text>
-            <Button size="small" onClick={() => void copy(created)}>
-              {t("复制令牌")}
-            </Button>
+      )}
+      {tokens.map((token) => (
+        <article key={token.id} className="memory-candidate">
+          <div className="memory-candidate-head">
+            <strong>
+              {token.label} · {token.prefix}…
+            </strong>
+            <span className="muted">
+              {token.read_only ? t("只读") : t("读写")} · {time(token.created_at, language)}
+              {token.revoked_at ? ` · ${t("已吊销")}` : ""}
+            </span>
           </div>
-        )}
-        {tokens.map((token) => (
-          <article key={token.id} className="memory-candidate">
-            <div className="memory-candidate-head">
-              <strong>
-                {token.label} · {token.prefix}…
-              </strong>
-              <span className="muted">
-                {token.read_only ? t("只读") : t("读写")} · {time(token.created_at, language)}
-                {token.revoked_at ? ` · ${t("已吊销")}` : ""}
-              </span>
-            </div>
-            {!token.revoked_at && (
-              <Button size="small" danger disabled={busy} onClick={() => void revoke(token.id)}>
-                {t("吊销")}
-              </Button>
-            )}
-          </article>
-        ))}
-      </>
+          {!token.revoked_at && (
+            <Button size="small" danger disabled={busy} onClick={() => void revoke(token.id)}>
+              {t("吊销")}
+            </Button>
+          )}
+        </article>
+      ))}
     </Card>
   );
 }

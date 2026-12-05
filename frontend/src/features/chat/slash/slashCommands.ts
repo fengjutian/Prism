@@ -127,7 +127,7 @@ function isSlashMode(value: string): value is SlashMode {
  */
 export function planSlashCommand(input: string): SlashClientPlan | undefined {
   const spec = matchSlashCommand(input);
-  if (!spec || spec.action !== "client") return undefined;
+  if (spec?.action !== "client") return undefined;
   const args = slashCommandArgs(input);
   switch (spec.handler) {
     case "help":
