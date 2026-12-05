@@ -33,6 +33,11 @@ export interface Agent {
   is_eval?: boolean;
   created_at: string;
   updated_at: string;
+
+  persona_code?: string | null;
+  tool_names?: string[];
+  owner_id?: string | null;
+  labels?: Record<string, unknown>;
 }
 
 /**
@@ -53,6 +58,9 @@ export interface AgentTemplate {
   bundled_skills?: string[];
   bundled_subagents?: string[];
   /** 默认专家：会出现在「添加默认专家」的一键安装里。 */
+  default_expert?: boolean;
+
+  welcome_message?: string;
   default_expert?: boolean;
 }
 
@@ -99,6 +107,8 @@ export interface Persona {
     emotion_zh: string;
     planning_zh: string;
   };
+
+  dimensions?: unknown;
 }
 
 export interface PersonaList {
@@ -156,6 +166,8 @@ export interface AgentVersion {
   created_by: string | null;
   created_at: string;
   is_current: boolean;
+
+  snapshot?: Record<string, unknown>;
 }
 
 /** 手动存一版时可以看到快照全文。 */
@@ -170,12 +182,20 @@ export interface AgentRestoreResult {
   changed_fields: string[];
   /** 快照里引用、但当前已停用的技能：配置恢复了，这几项不会生效。 */
   inactive_skills: string[];
+
+  inactive_skills?: string[];
 }
 export interface Skill {
   id: string;
   name: string;
   description: string;
   enabled: boolean;
+
+  instructions?: string;
+  package_source?: string;
+  package_dir?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 /** SkillHub 里的一个技能包条目（hub 全局共享，installed 是当前租户的状态）。 */
@@ -212,6 +232,9 @@ export interface SkillPackage {
 
   created_at: string;
   updated_at: string;
+
+  package_source?: string;
+  package_dir?: string;
 }
 /** 密钥列表项：明文只在创建响应里出现一次。 */
 export interface ApiKeyRow {
@@ -238,6 +261,11 @@ export interface Conversation {
   sensitivity?: SensitivityLevel;
   created_at: string;
   updated_at: string;
+
+  model?: string | null;
+  knowledge_base_ids?: string[];
+  team_id?: string | null;
+  sensitivity?: "L1" | "L2" | "L3" | "L4";
 }
 export interface MessageCitation {
   label: string;
@@ -280,6 +308,18 @@ export interface ModelCapabilities {
   mode?: "auto" | "enabled" | "disabled";
   /** 档位值（字符串）。后端按适配器解释成 effort 或整数预算。 */
   effort?: string | null;
+
+  adapter?:
+    | "openai_reasoning_effort"
+    | "thinking"
+    | "openrouter"
+    | "anthropic_budget"
+    | "dashscope"
+    | "status_only"
+    | "thinking_nested_effort"
+    | null;
+  mode?: "auto" | "enabled" | "disabled";
+  effort?: string | null;
 }
 
 /**
@@ -319,6 +359,11 @@ export interface ProviderPreset {
   /** 预设的默认能力（扁平的一份）。 */
   capabilities: ModelCapabilities;
   reasoning: {adapter: string | null; modes: string[]; efforts: string[]};
+
+  kind?: string;
+  protocol?: string;
+  auth_style?: string;
+  capabilities?: Record<string, unknown>;
 }
 
 /** 错误响应信封：code 稳定可分支，request_id 用于对照后端日志。 */
@@ -366,6 +411,8 @@ export interface Profile {
   avatar_sha256: string | null;
   avatar_updated_at: string | null;
   created_at: string | null;
+
+  role?: string;
 }
 
 /** 当前身份：用于决定界面显示哪些操作（真正的校验仍在服务端）。 */
@@ -381,6 +428,10 @@ export interface Me {
   /** 代操作：非空表示当前请求正代表这个平台超管；tenant_id 是目标租户。 */
   impersonator?: string;
   impersonation_mode?: string;
+
+  auth_method?: string;
+  impersonator?: string;
+  system_prompt_max_chars?: number;
 }
 
 export interface Tool {
@@ -397,6 +448,11 @@ export interface Tool {
   config?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
+
+  read_only?: boolean;
+  requires_approval?: boolean;
+  approval_flow_id?: string | null;
+  default_allowed?: boolean;
 }
 
 /** 某个 Agent 视角下的工具可用性。 */
@@ -467,6 +523,12 @@ export interface Plugin {
    * - `entry`：插件自带前端入口（相对路径），存在时走宿主内 ESM 加载。
    */
   ui?: {renderer?: string; entry?: string};
+
+  kind?: string;
+  config_fields?: PluginConfigField[];
+  skills?: string[];
+  installed?: boolean;
+  ui?: unknown;
 }
 
 /**
@@ -504,6 +566,11 @@ export interface MarketPlugin {
   installed_version: string;
   /** 市场版本是否比已装版本新。 */
   upgrade_available: boolean;
+
+  ui_entry?: string;
+  installed?: boolean;
+  installed_version?: string;
+  upgrade_available?: boolean;
 }
 
 export type ToolResultEntry = {tool: string; status: string; result: unknown; renderer: string};
@@ -517,6 +584,8 @@ export interface PolicyRule {
   enabled: boolean;
   note: string | null;
   created_at: string;
+
+  approval_flow_id?: string | null;
 }
 
 export interface AuditLog {
@@ -539,6 +608,12 @@ export interface AuditVerifyResult {
   legacy: number;
   broken_at: number | null;
   reason: string | null;
+
+  anchored_seq?: number | null;
+  anchor_count?: number;
+  anchors_valid?: boolean;
+  anchors_pending?: number;
+  anchor_broken_at?: number | null;
 }
 
 export interface Run {
@@ -556,6 +631,10 @@ export interface Run {
   error_message: string | null;
   started_at: string;
   finished_at: string | null;
+
+  release_id?: string | null;
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
 }
 
 export interface RunEvent {
@@ -581,6 +660,8 @@ export interface Membership {
   /** 可读的数据级别上限（V0.5）；缺省 L4（不限制）。 */
   max_sensitivity?: SensitivityLevel;
   created_at: string;
+
+  max_sensitivity?: "L1" | "L2" | "L3" | "L4";
 }
 
 export interface Memory {
@@ -592,6 +673,9 @@ export interface Memory {
   /** 记忆级别（V0.5）：从会话提炼时继承会话级别。 */
   sensitivity?: SensitivityLevel;
   created_at: string;
+
+  sensitivity?: "L1" | "L2" | "L3" | "L4";
+  updated_at?: string;
 }
 
 export interface MemoryReviewItem {
@@ -701,6 +785,8 @@ export interface ApprovalFlowStep {
   title: string;
   required_roles: string[];
   required_user_ids: string[];
+
+  seq?: number;
 }
 
 export interface ApprovalFlow {
@@ -726,6 +812,8 @@ export interface CronJob {
   last_status: string | null;
   last_error: string | null;
   created_at: string;
+
+  updated_at?: string;
 }
 
 /** 知识库：文档集合，检索单位是块（chunk）而不是整篇文档。 */
@@ -747,6 +835,10 @@ export interface KnowledgeBase {
     updating?: number;
     update_failed?: number;
   };
+
+  owner_id?: string | null;
+  labels?: Record<string, unknown>;
+  sensitivity?: "L1" | "L2" | "L3" | "L4";
 }
 
 /** 文档元信息；原文不随列表返回，避免一次拉回全部正文。 */
@@ -769,6 +861,10 @@ export interface KnowledgeDocument {
   index_error?: string;
   update_status?: string;
   update_error?: string;
+
+  index_status?: string;
+  index_error?: string;
+  sensitivity?: "L1" | "L2" | "L3" | "L4";
 }
 
 export interface KnowledgeDocumentText {
@@ -828,6 +924,8 @@ export interface KnowledgeSearchHit {
   seq: number;
   score: number;
   text: string;
+
+  citation?: string;
 }
 
 export interface KnowledgePassage {
@@ -889,6 +987,9 @@ export interface UsageOverview {
   runs_with_cost: number;
   cost_coverage: number;
   currency: string;
+
+  prompt_tokens?: number;
+  cost_micros?: number;
 }
 
 /** 用量报表：时间桶上的一格。 */
@@ -978,6 +1079,10 @@ export interface Channel {
   webhook_path: string;
   created_at: string;
   updated_at: string;
+
+  config?: Record<string, unknown>;
+  secrets_set?: string[];
+  webhook_path?: string;
 }
 /** 渠道连接检查结果：凭据错误是 ok=false，不是 HTTP 5xx。 */
 export interface ChannelProbeResult {
@@ -1176,6 +1281,11 @@ export interface McpServer {
   transport: "stdio" | "http" | string;
   /** 只列请求头名，不列值。 */
   header_keys: string[];
+
+  env_keys?: string[];
+  url?: string;
+  transport?: string;
+  header_keys?: string[];
 }
 
 /** MCP 服务器清单的响应信封。 */
@@ -1326,6 +1436,8 @@ export interface RuntimeSettingItem {
   updated_by: string | null;
   updated_at: string | null;
   created_at: string | null;
+
+  source?: string;
 }
 
 export interface RuntimeSettingsRead {
@@ -1591,6 +1703,9 @@ export interface TerminalSession {
   commands: number;
   workspace_bytes: number;
   status: string;
+
+  expires_at?: number;
+  cwd?: string;
 }
 
 /** 会话里跑过的一条命令（历史里只保留截断后的输出）。 */
@@ -1655,6 +1770,8 @@ export interface FlowReportDestination {
   target: string | null;
   allow: number;
   deny: number;
+
+  target?: string | null;
 }
 
 export interface FlowReport {
@@ -1673,6 +1790,9 @@ export interface ConfidentialitySettings {
   sources: Record<string, string>;
   levels: SensitivityLevelInfo[];
   egress: EgressDestination[];
+
+  l4_download_enabled?: boolean;
+  sources?: Record<string, unknown>;
 }
 
 /** 留存策略（FR-7）。`days = 0` 或 `enabled = false` 表示不清理。 */
