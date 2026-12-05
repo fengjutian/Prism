@@ -25,6 +25,11 @@ artifacts/
 !/backend/app/services/artifacts/
 e2e-artifacts/
 
+# SQLite 运行库：记忆库按 tenant 生成 data/memory/tenant-*.sqlite，属运行时数据
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # SQLite WAL 边车文件
 *.db-wal
 *.db-shm
