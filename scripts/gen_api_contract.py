@@ -6,8 +6,9 @@
 必填）时断言失败——这类差异要么修前端类型，要么修后端 schema。
 
 已知不一致放在 api-contract-baseline.json 里，生成时用 `@ts-expect-error`
-标记。这样一旦某条修好，tsc 会报「未使用的 @ts-expect-error」，强制把它从
-baseline 删掉（棘轮）。
+标记；每个条目必须带一句原因，生成器会把它写进 contract.ts 的注释，CI 失败时
+一眼能看出为什么留着。这样一旦某条修好，tsc 会报「未使用的
+@ts-expect-error」，强制把它从 baseline 删掉（棘轮）。
 
 用法：
     python scripts/gen_api_contract.py                 # 按现有 baseline 生成
@@ -28,9 +29,10 @@ CONTRACT_TS = ROOT / "frontend" / "src" / "api" / "contract.ts"
 BASELINE = ROOT / "scripts" / "api-contract-baseline.json"
 FRONTEND = ROOT / "frontend"
 BASELINE_COMMENT = (
-    "已知与后端 schema 形状不一致的前端类型。"
+    "已知与后端 schema 形状不一致的前端类型，值是原因。"
     "修好后 tsc 会报未使用的 @ts-expect-error，届时删掉对应条目。"
 )
+BASELINE_PLACEHOLDER = "TODO: 补充与后端 schema 不一致的原因"
 
 
 def load_schemas() -> set[str]:
@@ -58,20 +60,28 @@ def pairs() -> list[tuple[str, str]]:
     return sorted(out)
 
 
-def read_baseline() -> set[str]:
+def read_baseline() -> dict[str, str]:
     if not BASELINE.exists():
-        return set()
+        return {}
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
-    return set(data.get("knownMismatches", []))
+    raw = data.get("knownMismatches", {})
+    if isinstance(raw, list):  # 兼容旧的纯数组格式
+        return dict.fromkeys(raw, BASELINE_PLACEHOLDER)
+    return {name: str(reason) for name, reason in raw.items()}
 
 
-def render(all_pairs: list[tuple[str, str]], baseline: set[str]) -> tuple[str, dict[int, str]]:
+def one_line(text: str) -> str:
+    return " ".join(str(text).split()) or BASELINE_PLACEHOLDER
+
+
+def render(all_pairs: list[tuple[str, str]], baseline: dict[str, str]) -> tuple[str, dict[int, str]]:
     header = [
         "// 由 scripts/gen_api_contract.py 生成，不要手改。",
         "//",
         "// 每条断言表达：后端 schema 的返回值必须能被前端类型安全接收。",
-        "// 带 @ts-expect-error 的是已知不一致（见 scripts/api-contract-baseline.json）；",
-        "// 修好之后 tsc 会报「未使用的 @ts-expect-error」，提示把它从 baseline 删掉。",
+        "// 带 @ts-expect-error 的是已知不一致（见 scripts/api-contract-baseline.json，",
+        "// 每条都写了原因）；修好之后 tsc 会报「未使用的 @ts-expect-error」，",
+        "// 提示把它从 baseline 删掉。",
         'import type {components} from "./schema";',
         f'import type {{{", ".join(name for name, _ in all_pairs)}}} from "../types";',
         "",
@@ -91,7 +101,7 @@ def render(all_pairs: list[tuple[str, str]], baseline: set[str]) -> tuple[str, d
     line_to_name: dict[int, str] = {}
     for name, target in all_pairs:
         if name in baseline:
-            body.append(f"// @ts-expect-error baseline: {name} 与后端 schema 形状不一致")
+            body.append(f"// @ts-expect-error baseline: {name} — {one_line(baseline[name])}")
         line_to_name[len(header) + len(body) + 1] = name
         body.append(f'type _{name} = Expect<Extends<DeepDefined<S["{target}"]>, {name}>>;')
     return "\n".join(header + body) + "\n", line_to_name
@@ -115,7 +125,7 @@ def main() -> int:
     baseline = read_baseline()
 
     if "--update-baseline" in sys.argv:
-        text, line_to_name = render(all_pairs, set())
+        text, line_to_name = render(all_pairs, {})
         CONTRACT_TS.parent.mkdir(parents=True, exist_ok=True)
         CONTRACT_TS.write_text(text, encoding="utf-8")
         output = run_tsc()
@@ -124,12 +134,14 @@ def main() -> int:
             name = line_to_name.get(int(match.group(1)))
             if name:
                 failing.add(name)
-        baseline = failing
+        previous = baseline
+        # 原因由人维护：已有条目保留原原因，新出现的先填 TODO 并在输出里点名。
+        baseline = {name: previous.get(name) or BASELINE_PLACEHOLDER for name in sorted(failing)}
         BASELINE.write_text(
             json.dumps(
                 {
                     "_comment": BASELINE_COMMENT,
-                    "knownMismatches": sorted(baseline),
+                    "knownMismatches": baseline,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -138,6 +150,9 @@ def main() -> int:
             encoding="utf-8",
         )
         print(f"baseline updated: {len(baseline)} mismatches of {len(all_pairs)} pairs")
+        missing = [name for name, reason in baseline.items() if reason == BASELINE_PLACEHOLDER]
+        if missing:
+            print(f"needs a reason: {', '.join(missing)}")
 
     text, _ = render(all_pairs, baseline)
     CONTRACT_TS.parent.mkdir(parents=True, exist_ok=True)

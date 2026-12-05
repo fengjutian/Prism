@@ -1,8 +1,9 @@
 // 由 scripts/gen_api_contract.py 生成，不要手改。
 //
 // 每条断言表达：后端 schema 的返回值必须能被前端类型安全接收。
-// 带 @ts-expect-error 的是已知不一致（见 scripts/api-contract-baseline.json）；
-// 修好之后 tsc 会报「未使用的 @ts-expect-error」，提示把它从 baseline 删掉。
+// 带 @ts-expect-error 的是已知不一致（见 scripts/api-contract-baseline.json，
+// 每条都写了原因）；修好之后 tsc 会报「未使用的 @ts-expect-error」，
+// 提示把它从 baseline 删掉。
 import type {components} from "./schema";
 import type {
   AdminOverview,
@@ -162,10 +163,10 @@ type _GitCommit = Expect<Extends<DeepDefined<S["GitCommitRead"]>, GitCommit>>;
 type _GitDiff = Expect<Extends<DeepDefined<S["GitDiffRead"]>, GitDiff>>;
 type _GitFileChange = Expect<Extends<DeepDefined<S["GitFileChangeRead"]>, GitFileChange>>;
 type _GitRepository = Expect<Extends<DeepDefined<S["GitRepositoryRead"]>, GitRepository>>;
-// @ts-expect-error baseline: GitRoots 与后端 schema 形状不一致
+// @ts-expect-error baseline: GitRoots — Git 根目录是新增功能，接口仍在演进；等稳定后再对齐
 type _GitRoots = Expect<Extends<DeepDefined<S["GitRootsRead"]>, GitRoots>>;
 type _GitStatus = Expect<Extends<DeepDefined<S["GitStatusRead"]>, GitStatus>>;
-// @ts-expect-error baseline: GuardrailPolicy 与后端 schema 形状不一致
+// @ts-expect-error baseline: GuardrailPolicy — rules 后端是 object[]（允许插件自定义规则形状），前端用了具体的 GuardrailRule[]
 type _GuardrailPolicy = Expect<Extends<DeepDefined<S["GuardrailPolicyRead"]>, GuardrailPolicy>>;
 type _ImpersonationGrant = Expect<Extends<DeepDefined<S["ImpersonationGrantRead"]>, ImpersonationGrant>>;
 type _IndexJob = Expect<Extends<DeepDefined<S["IndexJobRead"]>, IndexJob>>;
@@ -177,10 +178,10 @@ type _KnowledgeDocumentText = Expect<Extends<DeepDefined<S["KnowledgeDocumentTex
 type _KnowledgeFolder = Expect<Extends<DeepDefined<S["KnowledgeFolderRead"]>, KnowledgeFolder>>;
 type _KnowledgeFolderSyncEntry = Expect<Extends<DeepDefined<S["KnowledgeFolderSyncEntry"]>, KnowledgeFolderSyncEntry>>;
 type _KnowledgePassage = Expect<Extends<DeepDefined<S["KnowledgePassage"]>, KnowledgePassage>>;
-// @ts-expect-error baseline: KnowledgeSearchDiagnostics 与后端 schema 形状不一致
+// @ts-expect-error baseline: KnowledgeSearchDiagnostics — 嵌套字段在 null 与具体结构上仍不一致，待逐字段定位
 type _KnowledgeSearchDiagnostics = Expect<Extends<DeepDefined<S["KnowledgeSearchDiagnostics"]>, KnowledgeSearchDiagnostics>>;
 type _KnowledgeSearchHit = Expect<Extends<DeepDefined<S["KnowledgeSearchHit"]>, KnowledgeSearchHit>>;
-// @ts-expect-error baseline: KnowledgeSearchResponse 与后端 schema 形状不一致
+// @ts-expect-error baseline: KnowledgeSearchResponse — 随 KnowledgeSearchDiagnostics：diagnostics 可能为 null
 type _KnowledgeSearchResponse = Expect<Extends<DeepDefined<S["KnowledgeSearchResponse"]>, KnowledgeSearchResponse>>;
 type _MarketPlugin = Expect<Extends<DeepDefined<S["MarketPluginRead"]>, MarketPlugin>>;
 type _McpMarketEntry = Expect<Extends<DeepDefined<S["McpMarketEntryRead"]>, McpMarketEntry>>;
@@ -193,7 +194,7 @@ type _MemoryCandidate = Expect<Extends<DeepDefined<S["MemoryCandidateRead"]>, Me
 type _MemoryDetail = Expect<Extends<DeepDefined<S["MemoryDetailRead"]>, MemoryDetail>>;
 type _MemoryEvidence = Expect<Extends<DeepDefined<S["MemoryEvidenceRead"]>, MemoryEvidence>>;
 type _MemoryToken = Expect<Extends<DeepDefined<S["MemoryTokenRead"]>, MemoryToken>>;
-// @ts-expect-error baseline: Message 与后端 schema 形状不一致
+// @ts-expect-error baseline: Message — 后端 role 是 str，前端收窄为 system/user/assistant 三种
 type _Message = Expect<Extends<DeepDefined<S["MessageRead"]>, Message>>;
 type _MessageCitation = Expect<Extends<DeepDefined<S["MessageCitation"]>, MessageCitation>>;
 type _ModelCapabilities = Expect<Extends<DeepDefined<S["ModelCapabilities"]>, ModelCapabilities>>;
@@ -221,7 +222,7 @@ type _RuntimeSettingsEffective = Expect<Extends<DeepDefined<S["RuntimeSettingsEf
 type _RuntimeSettingsRead = Expect<Extends<DeepDefined<S["RuntimeSettingsRead"]>, RuntimeSettingsRead>>;
 type _Secret = Expect<Extends<DeepDefined<S["SecretRead"]>, Secret>>;
 type _SemanticCacheStats = Expect<Extends<DeepDefined<S["SemanticCacheStatsRead"]>, SemanticCacheStats>>;
-// @ts-expect-error baseline: SendMessageResponse 与后端 schema 形状不一致
+// @ts-expect-error baseline: SendMessageResponse — 内嵌 MessageRead，随 Message 一起
 type _SendMessageResponse = Expect<Extends<DeepDefined<S["SendMessageResponse"]>, SendMessageResponse>>;
 type _Skill = Expect<Extends<DeepDefined<S["SkillRead"]>, Skill>>;
 type _SkillHubEntry = Expect<Extends<DeepDefined<S["SkillHubEntryRead"]>, SkillHubEntry>>;
@@ -237,5 +238,5 @@ type _Tool = Expect<Extends<DeepDefined<S["ToolRead"]>, Tool>>;
 type _UsageBucket = Expect<Extends<DeepDefined<S["UsageBucketRead"]>, UsageBucket>>;
 type _UsageOverview = Expect<Extends<DeepDefined<S["UsageOverviewRead"]>, UsageOverview>>;
 type _WorkflowDefinition = Expect<Extends<DeepDefined<S["WorkflowDefinitionRead"]>, WorkflowDefinition>>;
-// @ts-expect-error baseline: WorkflowExecutionDetail 与后端 schema 形状不一致
+// @ts-expect-error baseline: WorkflowExecutionDetail — output/node_outputs 等是 DSL 透传，object 是刻意的，不建议收窄
 type _WorkflowExecutionDetail = Expect<Extends<DeepDefined<S["WorkflowExecutionDetailRead"]>, WorkflowExecutionDetail>>;
