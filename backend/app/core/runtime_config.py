@@ -161,6 +161,24 @@ WHITELIST: dict[str, SettingSpec] = {
             maximum=100,
         ),
         SettingSpec(
+            key="memory_capture_enabled",
+            value_type="bool",
+            label="捕获对话到长期记忆",
+            description="每轮对话结束把原文写成记忆证据（L0）。开启前请确认脱敏与保留策略。",
+        ),
+        SettingSpec(
+            key="memory_extract_enabled",
+            value_type="bool",
+            label="后台提炼长期记忆",
+            description="按会话增量把证据提炼成候选（L1）与事实（L2），会消耗模型调用。",
+        ),
+        SettingSpec(
+            key="memory_extract_model",
+            value_type="str",
+            label="记忆提炼模型",
+            description="留空表示用 Agent 自己的模型。",
+        ),
+        SettingSpec(
             key="tool_result_offload_chars",
             value_type="int",
             label="工具结果旁路阈值（字符）",

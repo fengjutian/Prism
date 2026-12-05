@@ -1074,7 +1074,7 @@ class AgentRuntime:
 
         # 长期记忆捕获：这一轮写成 L0 证据；提炼交给后台线程。
         # 捕获失败只记日志——记忆坏了不能影响回复。
-        if settings.memory_capture_enabled and conversation is not None:
+        if runtime_config.get_setting("memory_capture_enabled") and conversation is not None:
             try:
                 from app.services.memory_store import extract_worker
                 from app.services.memory_store.library import capture_turn
@@ -1086,8 +1086,10 @@ class AgentRuntime:
                     user=state.user_content,
                     assistant=answer,
                 )
-                model = settings.memory_extract_model or str(getattr(state.agent, "model", "") or "")
-                if captured and settings.memory_extract_enabled and model:
+                model = str(runtime_config.get_setting("memory_extract_model") or "") or str(
+                    getattr(state.agent, "model", "") or ""
+                )
+                if captured and runtime_config.get_setting("memory_extract_enabled") and model:
                     extract_worker.enqueue(
                         tenant_id=conversation.tenant_id,
                         agent_id=conversation.agent_id,

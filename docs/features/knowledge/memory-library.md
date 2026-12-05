@@ -371,6 +371,11 @@ session 级临时目录会让用例互相看到对方的记忆。
 | `MEMORY_EXTRACT_ENABLED` | `false` | 后台提炼。开之前要确认用哪个模型与预算 |
 | `MEMORY_EXTRACT_MODEL` | 空 | 空则用 Agent 自己的模型 |
 
+三个键同时进了**运行时配置**白名单（`memory_capture_enabled` / `memory_extract_enabled` /
+`memory_extract_model`），租户管理员可以在「运行时配置」页热改，不必改环境变量重启。
+读取顺序照旧：环境变量 > 租户覆盖 > 默认值；关掉 `RUNTIME_SETTINGS_ENABLED` 时
+逐字节等价于直接读 `Settings`。
+
 降级语义（都有用例）：
 
 - 捕获抛异常 → 只记 `warning`，回复照常返回；
