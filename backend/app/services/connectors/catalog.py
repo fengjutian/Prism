@@ -65,6 +65,14 @@ class ConnectorEntry:
     # 凭证怎么变成请求头：`header_name: header_prefix + 凭证`
     header_name: str = ""
     header_prefix: str = ""
+    # OAuth2 端点（P1）。非 oauth2 的连接器留空。
+    authorize_url: str = ""
+    token_url: str = ""
+    # 令牌端点怎么带客户端凭据：post（默认）/ basic（HTTP Basic，Notion / Figma 这类）
+    token_auth_style: str = "post"
+    default_scopes: str = ""
+    # 少数厂商要求在授权 URL 上额外带参数（如 Atlassian 的 audience / prompt）
+    extra_authorize_params: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     credential_fields: tuple[CredentialField, ...] = field(default_factory=tuple)
 
     def display_name(self, locale: str = "zh") -> str:
@@ -164,6 +172,23 @@ def _parse_entry(item: Any) -> ConnectorEntry:
             ErrorCode.INTERNAL_ERROR,
             f"连接器 {kind} 的 auth_kind={auth_kind} 但没有 header_name",
         )
+    authorize_url = str(item.get("authorize_url") or "").strip()
+    token_url = str(item.get("token_url") or "").strip()
+    token_auth_style = str(item.get("token_auth_style") or "post").strip()
+    if auth_kind == AUTH_OAUTH2:
+        # OAuth 连接器没有端点就没法发起授权：在加载期就拒绝，别等到用户点「连接」。
+        for name, value in (("authorize_url", authorize_url), ("token_url", token_url)):
+            parsed_endpoint = urlparse(value)
+            if parsed_endpoint.scheme not in {"http", "https"} or not parsed_endpoint.netloc:
+                raise AppError(
+                    ErrorCode.INTERNAL_ERROR,
+                    f"连接器 {kind} 是 oauth2，但 {name} 不是 http(s) 绝对地址",
+                )
+        if token_auth_style not in {"post", "basic"}:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR,
+                f"连接器 {kind} 的 token_auth_style={token_auth_style!r} 只能是 post / basic",
+            )
     return ConnectorEntry(
         kind=kind,
         name_zh=_require_text(item, "name_zh", where=kind),
@@ -177,6 +202,14 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         icon=str(item.get("icon") or "plug"),
         header_name=header_name,
         header_prefix=str(item.get("header_prefix") or ""),
+        authorize_url=authorize_url,
+        token_url=token_url,
+        token_auth_style=token_auth_style,
+        default_scopes=str(item.get("default_scopes") or ""),
+        extra_authorize_params=tuple(
+            (str(key), str(value))
+            for key, value in dict(item.get("extra_authorize_params") or {}).items()
+        ),
         credential_fields=_parse_credentials(item, where=kind),
     )
 

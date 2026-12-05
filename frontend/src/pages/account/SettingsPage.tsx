@@ -8,6 +8,7 @@ import {
   Keyboard,
   Monitor,
   PanelLeft,
+  Plug,
   RefreshCw,
   Server,
   ShieldCheck,
@@ -19,10 +20,12 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {LocalDirectorySettings} from "../../features/client/LocalDirectorySettings";
+import {ConnectorsPanel} from "../../features/connectors/ConnectorsPanel";
 import {loadClientInfo} from "../../desktop/runtime";
 import type {NativeClientInfo} from "../../desktop/runtime";
 import {navigation} from "../../routes/navigation";
 import "../../desktop/settings.css";
+import "../../features/connectors/connectors.css";
 
 /**
  * 设置页的分区键。
@@ -37,6 +40,7 @@ const SECTION_KEYS = [
   "navigation",
   "shortcuts",
   "about",
+  "connectors",
   "local-directory",
 ] as const;
 type SettingsSection = (typeof SECTION_KEYS)[number];
@@ -94,6 +98,7 @@ export function SettingsPage() {
     {key: "navigation", label: t("菜单"), icon: <PanelLeft size={17} />},
     {key: "shortcuts", label: t("快捷键"), icon: <Keyboard size={17} />},
     {key: "about", label: t("关于"), icon: <Info size={17} />},
+    {key: "connectors", label: t("连接器"), icon: <Plug size={17} />},
     {key: "local-directory", label: t("本地目录"), icon: <FolderOpen size={17} />},
   ];
 
@@ -283,6 +288,7 @@ export function SettingsPage() {
     navigation: navigationSettings,
     shortcuts,
     about,
+    connectors: <ConnectorsPanel />,
     "local-directory": <LocalDirectorySettings />,
   };
 

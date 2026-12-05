@@ -3,6 +3,78 @@
   display: none;
 }
 
+/* 外观基线：Button / Input / Textarea 自己长什么样。
+   全部用 :where() 把权重压到 0，业务类（.primary、.ghost、.composer-* 等）
+   仍然按普通类选择器覆盖，不需要在这里比权重、也不受打包顺序影响。 */
+:where(.shadcn-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+:where(.shadcn-button:hover:not(:disabled)) {
+  border-color: var(--input-line);
+  background: var(--subtle);
+}
+:where(.shadcn-button:active:not(:disabled)) {
+  background: var(--subtle);
+}
+:where(.shadcn-button:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:where(.shadcn-input, .shadcn-textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  appearance: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+:where(.shadcn-textarea) {
+  min-height: 72px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  resize: vertical;
+}
+:where(.shadcn-input)::placeholder,
+:where(.shadcn-textarea)::placeholder {
+  color: var(--muted);
+}
+:where(.shadcn-input:hover:not(:disabled), .shadcn-textarea:hover:not(:disabled)) {
+  border-color: var(--input-line);
+}
+:where(.shadcn-input:focus-visible, .shadcn-textarea:focus-visible) {
+  border-color: var(--accent);
+}
+
 .shadcn-button:focus-visible,
 .shadcn-input:focus-visible,
 .shadcn-textarea:focus-visible,

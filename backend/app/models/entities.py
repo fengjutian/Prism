@@ -657,6 +657,16 @@ class ConnectorInstance(TenantScoped):
     # AES-256-GCM 密文（base64），见 services/connectors/crypto.py
     credentials_ct: Mapped[str] = mapped_column(Text, nullable=False, default="")
     scopes: Mapped[list] = mapped_column(JSON, default=list)
+    # 连接器级工具白名单（远程工具名，如 "create_issue"）。空 = 不限制。
+    # 同步工具时按它过滤：不在名单里的工具不会进 tool_definitions。
+    allowed_tools: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("('[]')")
+    )
+    # 只允许这些 Agent 使用（agents.id）。空 = 该作用域内所有 Agent。
+    # 执行期在 parse → 权限判定之后检查，越权按 403 处理。
+    allowed_agent_ids: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("('[]')")
+    )
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
@@ -852,6 +862,9 @@ class Run(TenantScoped):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # 子运行来自哪次父运行（`spawn_subagent` 派生）。为空表示顶层运行。
+    # 子运行暂停时父运行也暂停在同一次调用上，续跑要按这条链逐层往上走。
+    parent_run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     # 发起这次运行的 API Key，用于配额统计与追责
     key_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")

@@ -193,8 +193,15 @@ SSE 的 `tool.result` 里带媒体块，作为后续项。
 前端：`ApprovalPanel` 对 `ask_user_question` 渲染选项按钮 + 自由输入，
 提交走 `api.answerApproval`；其他审批保持原样。
 
-**已知边界**：子代理内部调用会触发子运行的暂停，父运行拿不到答案——
-这类场景应由主 Agent 提问，不要交给子代理。
+**子代理暂停（已支持冒泡）**：子运行触发暂停时，父运行也暂停在**同一次**
+`spawn_subagent` 调用上（子 Run 记 `parent_run_id`，迁移 `f1c2d3e4a5b6`）。
+审批端点先续跑子运行，再把子运行的最终回答作为这次 spawn 的结果续跑父运行；
+子任务被拒 → 用失败结果续跑父运行；审批超时 → 子、父两条运行一起失败
+（`subagent_approval_expired`），不会留下永远等不到结果的父运行。
+
+**限制**：同一批 tool_calls 里必须只有一个 `spawn_subagent`，多个同时暂停时
+无法只回填一个结果（会让另一个被重新派生），此时父运行标记
+`subagent_unresumable` 失败。
 
 ## 7. 验收
 

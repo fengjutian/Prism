@@ -1,0 +1,78 @@
+.connectors-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.connectors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.connector-card {
+  min-width: 320px;
+}
+
+.connector-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.connector-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2, #f2f4f7);
+  color: var(--text-2, #475467);
+}
+
+.connector-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.connector-title small {
+  color: var(--text-3, #667085);
+  font-size: 12px;
+}
+
+.connector-desc {
+  margin: 12px 0 0;
+  color: var(--text-2, #475467);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.connector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.connector-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.connector-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.connector-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

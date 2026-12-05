@@ -16,7 +16,9 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +29,7 @@ from app.core.request_context import principal_var
 from app.core.security import Principal
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, ConnectorInstance, now_utc
+from app.services.connectors import oauth
 from app.services.connectors.catalog import (
     AUTH_NONE,
     AUTH_OAUTH2,
@@ -82,6 +85,46 @@ class ConnectorSpec:
     instance_id: str
     scope: str
     owner_user_id: str | None
+
+
+MAX_ALLOWED = 200
+
+
+def clean_names(values: list[str] | None, *, label: str) -> list[str]:
+    """去空白、去重、限长。空列表表示「不限制」。"""
+    if not values:
+        return []
+    cleaned: list[str] = []
+    for value in values:
+        text = str(value).strip()
+        if not text or text in cleaned:
+            continue
+        if len(text) > 120:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, f"{label}里的名称最长 120 个字符", status_code=422
+            )
+        cleaned.append(text)
+    if len(cleaned) > MAX_ALLOWED:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, f"{label}最多 {MAX_ALLOWED} 项", status_code=422
+        )
+    return cleaned
+
+
+def filter_tools(instance: ConnectorInstance, remote_tools):
+    """按 ``allowed_tools`` 过滤远程工具；空名单 = 全放行。"""
+    allowed = set(instance.allowed_tools or [])
+    if not allowed:
+        return list(remote_tools)
+    return [tool for tool in remote_tools if tool.name in allowed]
+
+
+def agent_allowed(instance: ConnectorInstance, agent_id: str | None) -> bool:
+    """``allowed_agent_ids`` 为空表示不限制；非空时必须是名单内的 Agent。"""
+    allowed = set(instance.allowed_agent_ids or [])
+    if not allowed:
+        return True
+    return bool(agent_id) and agent_id in allowed
 
 
 def _owner_ref(principal: Principal) -> str:
@@ -154,11 +197,8 @@ def decrypt_credentials(instance: ConnectorInstance) -> dict[str, str]:
 
 def _validate_credentials(entry: ConnectorEntry, credentials: dict[str, str]) -> dict[str, str]:
     if entry.auth_kind == AUTH_OAUTH2:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            "OAuth 授权尚未启用（P1）：该连接器暂时不能创建",
-            status_code=422,
-        )
+        # OAuth 连接器创建时还没有令牌：令牌由回调写入（见 oauth.py）。
+        return {}
     if entry.auth_kind == AUTH_NONE:
         return {}
     cleaned: dict[str, str] = {}
@@ -177,15 +217,20 @@ def _validate_credentials(entry: ConnectorEntry, credentials: dict[str, str]) ->
     return cleaned
 
 
-def build_spec(instance: ConnectorInstance, entry: ConnectorEntry) -> McpServerSpec:
+def build_spec(
+    instance: ConnectorInstance, entry: ConnectorEntry, *, access_token: str | None = None
+) -> McpServerSpec:
     """把实例装配成一条 MCP 服务器配置（请求头里是**明文**凭证）。
 
+    ``access_token`` 由调用方（需要先刷新时）传入；不传就从密文里读。
     返回的对象只在执行期短暂存在：不要写日志、不要回传给前端。
     """
     headers: dict[str, str] = {}
     if entry.header_name:
-        credentials = decrypt_credentials(instance)
-        token = str(credentials.get("token") or next(iter(credentials.values()), ""))
+        token = access_token
+        if token is None:
+            credentials = decrypt_credentials(instance)
+            token = str(credentials.get("token") or next(iter(credentials.values()), ""))
         if not token:
             raise AppError(
                 ErrorCode.TOOL_EXECUTION_FAILED,
@@ -200,6 +245,58 @@ def build_spec(instance: ConnectorInstance, entry: ConnectorEntry) -> McpServerS
         url=entry.mcp_url,
         headers=headers,
     )
+
+
+def token_expired(instance: ConnectorInstance, *, skew_seconds: int = 60) -> bool:
+    """令牌是否已过期（或即将过期）。没有 expires_at 的令牌按「不过期」处理。"""
+    credentials = decrypt_credentials(instance)
+    raw = credentials.get("expires_at")
+    if not raw:
+        return False
+    try:
+        expires_at = int(raw)
+    except ValueError:
+        return True
+    return expires_at - skew_seconds <= int(time.time())
+
+
+async def ensure_access_token(
+    db: Session, instance: ConnectorInstance
+) -> str:
+    """拿一个可用的 access token：过期就用 refresh_token 换，换不到就要求重新授权。"""
+    credentials = decrypt_credentials(instance)
+    token = str(credentials.get("token") or "")
+    if token and not token_expired(instance):
+        return token
+
+    refresh = str(credentials.get("refresh_token") or "")
+    if not refresh:
+        instance.status = STATUS_NEEDS_AUTH
+        db.commit()
+        raise AppError(
+            ErrorCode.UNAUTHORIZED,
+            f"连接器 {instance.name} 的授权已过期，需要重新授权",
+            status_code=401,
+        )
+
+    client = oauth.client_for(instance.kind)
+    tokens = await oauth.refresh_access_token(client, refresh_token=refresh)
+    save_tokens(db, instance, tokens)
+    return tokens["token"]
+
+
+def save_tokens(db: Session, instance: ConnectorInstance, tokens: dict[str, str]) -> ConnectorInstance:
+    """写入新令牌（加密），并把实例标记为已连接。"""
+    instance.credentials_ct = encrypt_credentials(instance.id, tokens)
+    instance.status = STATUS_CONNECTED
+    instance.last_checked_at = now_utc()
+    raw_expiry = tokens.get("expires_at")
+    instance.expires_at = (
+        datetime.fromtimestamp(int(raw_expiry), tz=UTC) if raw_expiry else None
+    )
+    db.commit()
+    db.refresh(instance)
+    return instance
 
 
 class ConnectorService:
@@ -230,6 +327,8 @@ class ConnectorService:
         name: str,
         scope: str = SCOPE_PERSONAL,
         credentials: dict[str, str] | None = None,
+        allowed_tools: list[str] | None = None,
+        allowed_agent_ids: list[str] | None = None,
     ) -> ConnectorInstance:
         entry = require_entry(kind)
         if scope not in SCOPES:
@@ -252,8 +351,11 @@ class ConnectorService:
             kind=entry.kind,
             name=cleaned_name,
             auth_kind=entry.auth_kind,
-            status=STATUS_CONNECTED,
+            # OAuth 连接器建出来是「待授权」，令牌由回调写入（见 oauth.py）
+            status=STATUS_NEEDS_AUTH if entry.auth_kind == AUTH_OAUTH2 else STATUS_CONNECTED,
             scopes=[],
+            allowed_tools=clean_names(allowed_tools, label="工具白名单"),
+            allowed_agent_ids=clean_names(allowed_agent_ids, label="Agent 白名单"),
         )
         # 凭证校验不需要 id，先做；重复名会在 flush 时就撞唯一约束，所以
         # flush 必须和 commit 在同一个 try 里，否则会漏成 500。
@@ -280,6 +382,8 @@ class ConnectorService:
         *,
         name: str | None = None,
         credentials: dict[str, str] | None = None,
+        allowed_tools: list[str] | None = None,
+        allowed_agent_ids: list[str] | None = None,
     ) -> ConnectorInstance:
         require_writable(instance, principal)
         if name is not None:
@@ -289,6 +393,10 @@ class ConnectorService:
             if len(cleaned) > MAX_NAME:
                 raise AppError(ErrorCode.VALIDATION_ERROR, f"名称最长 {MAX_NAME} 个字符", status_code=422)
             instance.name = cleaned
+        if allowed_tools is not None:
+            instance.allowed_tools = clean_names(allowed_tools, label="工具白名单")
+        if allowed_agent_ids is not None:
+            instance.allowed_agent_ids = clean_names(allowed_agent_ids, label="Agent 白名单")
         if credentials is not None:
             entry = require_entry(instance.kind)
             cleaned_credentials = _validate_credentials(entry, credentials)
@@ -326,6 +434,16 @@ class ConnectorService:
     def spec(self, instance: ConnectorInstance) -> McpServerSpec:
         return build_spec(instance, require_entry(instance.kind))
 
+    async def spec_ready(self, instance: ConnectorInstance) -> McpServerSpec:
+        """执行 / 探活用的配置：OAuth 连接器先确保令牌可用（必要时刷新）。"""
+        entry = require_entry(instance.kind)
+        token = (
+            await ensure_access_token(self._db, instance)
+            if entry.auth_kind == AUTH_OAUTH2
+            else None
+        )
+        return build_spec(instance, entry, access_token=token)
+
 
 def _actor_ids(principal: Principal | None) -> set[str]:
     if principal is None:
@@ -333,7 +451,7 @@ def _actor_ids(principal: Principal | None) -> set[str]:
     return {value for value in (principal.user_id, principal.key_id) if value}
 
 
-def resolve_connector_server(db: Session, name: str, *, agent_id: str | None = None) -> ConnectorSpec | None:
+async def resolve_connector_server(db: Session, name: str, *, agent_id: str | None = None) -> ConnectorSpec | None:
     """执行期解析：``conn:{id}:{kind}`` -> 可直接连的服务器配置。
 
     返回 None 表示「这个名字不是连接器」，调用方应回落到既有的 env / 受管目录解析。
@@ -372,7 +490,16 @@ def resolve_connector_server(db: Session, name: str, *, agent_id: str | None = N
                 status_code=403,
             )
 
-    spec = build_spec(instance, entry)
+    if not agent_allowed(instance, agent_id):
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            f"连接器 {instance.name} 未授权给当前 Agent",
+            status_code=403,
+        )
+
+    # OAuth 连接器可能已过期：这里顺手刷新，避免每次调用都 401。
+    token = await ensure_access_token(db, instance) if entry.auth_kind == AUTH_OAUTH2 else None
+    spec = build_spec(instance, entry, access_token=token)
     return ConnectorSpec(
         spec=spec,
         instance_id=instance.id,

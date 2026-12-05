@@ -227,13 +227,54 @@
   color: var(--muted);
   font-size: 11px;
 }
-.composer-kb-item input {
+.composer-kb-item input[type="checkbox"] {
   flex: none;
-  accent-color: var(--accent);
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--input-line);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+/* 勾：appearance:none 之后 input 不再是替换元素，::before 可以正常画。
+   用 clip-path 折线而不是字体符号，缩到 0 再放大，避免切换时闪。 */
+.composer-kb-item input[type="checkbox"]::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--on-accent);
+  clip-path: polygon(14% 44%, 0 65%, 40% 100%, 100% 20%, 84% 6%, 38% 68%);
+  transform: scale(0);
+  transition: transform 0.12s ease-out;
+}
+.composer-kb-item input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.composer-kb-item input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+.composer-kb-item input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .composer-kb-clear {
   margin-top: 8px;
   width: 100%;
+  background: var(--subtle);
+}
+.composer-kb-clear:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .composer-kb-filter-active {
   display: inline-flex;

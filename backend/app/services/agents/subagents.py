@@ -9,6 +9,12 @@
 2. **深度上限**。A 派 B、B 再派 C 是合理的，无限套娃不是。默认最多 2 层。
 3. **目标 Agent 必须存在且同租户**。租户过滤由 ORM 事件保证，查不到就是 404。
 
+暂停会**向父运行冒泡**：子运行需要人工审批或提问时，父运行也暂停在同一次
+`spawn_subagent` 调用上（子 Run 记录 `parent_run_id`）。审批端点先续跑子运行，
+再把子运行的最终回答作为这次 spawn 的结果续跑父运行；子运行被拒或超时则用
+失败结果收尾父运行。**限制**：同一批 tool_calls 里只有一个 spawn 才能自动续跑，
+多个同时暂停会判成无法定位（宁可失败，也不重复派生）。
+
 安全边界：这实际上是"以另一个 Agent 的身份花模型额度"。调用方必须是本租户内
 显式放行了 `spawn_subagent` 工具的人——策略与审计仍然生效。
 """
@@ -26,6 +32,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.models.entities import Agent, Conversation, Run
+from app.services.governance.approvals import ApprovalRequired
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +90,19 @@ async def run_subagent(
     run_token = run_id_var.set(child_run_id)
     depth_token = _depth_var.set(depth + 1)
     try:
-        _, answer = await AgentRuntime().respond(db, conversation, task)
+        _, answer = await AgentRuntime().respond(
+            db, conversation, task, parent_run_id=parent_run_id
+        )
+    except ApprovalRequired as exc:
+        # 子运行暂停 → 父运行也暂停在**同一次 spawn 调用**上：把 run_id 换成父运行，
+        # approval_id 保持子审批那条。审批端点续跑完子运行后，会把子运行的最终回答
+        # 当作这次 spawn 的结果再续跑父运行（见 api/v1/governance/approval.py）。
+        raise ApprovalRequired(
+            run_id=parent_run_id,
+            approval_id=exc.approval_id,
+            tool_name=SPAWN_TOOL_NAME,
+            iteration=exc.iteration,
+        ) from exc
     finally:
         reset_depth(depth_token)
         run_id_var.reset(run_token)

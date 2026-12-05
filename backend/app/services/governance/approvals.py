@@ -356,6 +356,15 @@ def expire_overdue(db: Session, limit: int = 50) -> int:
                     },
                 )
             )
+        # 暂停发生在子运行上时，父运行也在等同一个审批：只终结子运行会留下一个
+        # 永远等不到结果的父运行（没有人会再点一次这条已经过期的审批）。
+        if run is not None and run.parent_run_id:
+            parent = db.get(Run, run.parent_run_id)
+            if parent is not None and parent.status == STATUS_WAITING_APPROVAL:
+                parent.status = STATUS_FAILED
+                parent.error_code = "subagent_approval_expired"
+                parent.error_message = "子任务的审批超时，父运行已终止"
+                parent.finished_at = now
 
         AuditService(db).record(
             action="tool.approval.expired",

@@ -321,6 +321,7 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        parent_run_id: str | None = None,
     ) -> tuple[Message, Message]:
         """非流式入口：在外面套一层 span 与指标，主体逻辑在 _respond。"""
         started = time.perf_counter()
@@ -329,7 +330,13 @@ class AgentRuntime:
             current.set_attribute("tenant.id", current_tenant())
             try:
                 result = await self._respond(
-                    db, conversation, user_content, current, mode=mode, image_urls=image_urls
+                    db,
+                    conversation,
+                    user_content,
+                    current,
+                    mode=mode,
+                    image_urls=image_urls,
+                    parent_run_id=parent_run_id,
                 )
                 outcome = "succeeded"
                 return result
@@ -346,8 +353,16 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        parent_run_id: str | None = None,
     ) -> tuple[Message, Message]:
-        state = await self._start(db, conversation, user_content, mode=mode, image_urls=image_urls)
+        state = await self._start(
+            db,
+            conversation,
+            user_content,
+            mode=mode,
+            image_urls=image_urls,
+            parent_run_id=parent_run_id,
+        )
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
@@ -421,6 +436,7 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        parent_run_id: str | None = None,
     ) -> _RunState:
         # 输入审核发生在落库与建 Run 之前：被拦下的请求不该留下一条用户消息。
         # 脱敏则改写 content，后续历史里保留的是脱敏版本。
@@ -464,6 +480,7 @@ class AgentRuntime:
             status=STATUS_RUNNING,
             started_at=now_utc(),
             knowledge_filters=dict(conversation.knowledge_filters or {}),
+            parent_run_id=parent_run_id,
             **fallback,
         )
         db.add(run)

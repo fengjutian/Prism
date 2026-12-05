@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 
@@ -134,10 +135,10 @@ def test_duplicate_name_conflicts(client, enabled):
     assert _create(client).status_code == 409
 
 
-def test_oauth2_kind_is_rejected_until_p1(client, enabled):
+def test_oauth2_instance_is_created_pending_authorization(client, enabled):
     response = _create(client, kind="notion", name="Notion", credentials={})
-    assert response.status_code == 422
-    assert "OAuth" in response.json()["error"]["message"]
+    assert response.status_code == 201, response.text
+    assert response.json()["status"] == "needs_auth"
 
 
 def test_tenant_scope_requires_admin(client, enabled, make_key):
@@ -219,7 +220,7 @@ def test_resolve_tenant_instance_builds_spec():
             credentials={"token": "abc"},
         )
         name = instances_mod.server_name(instance.id, instance.kind)
-        resolved = instances_mod.resolve_connector_server(db, name)
+        resolved = asyncio.run(instances_mod.resolve_connector_server(db, name))
         assert resolved is not None
         assert resolved.spec.url == catalog_mod.get_entry("github").mcp_url
         assert resolved.spec.headers["Authorization"] == "Bearer abc"
@@ -234,12 +235,12 @@ def test_resolve_personal_requires_the_owner():
         name = instances_mod.server_name(instance.id, instance.kind)
 
         with pytest.raises(AppError) as denied:
-            instances_mod.resolve_connector_server(db, name)
+            asyncio.run(instances_mod.resolve_connector_server(db, name))
         assert denied.value.status_code == 403
 
         token = principal_var.set(owner)
         try:
-            assert instances_mod.resolve_connector_server(db, name) is not None
+            assert asyncio.run(instances_mod.resolve_connector_server(db, name)) is not None
         finally:
             principal_var.reset(token)
 
@@ -264,13 +265,13 @@ def test_resolve_personal_falls_back_to_agent_owner(client, enabled):
         db.commit()
 
     with SessionLocal() as db:
-        resolved = resolve_connector_server(db, name, agent_id=agent["id"])
+        resolved = asyncio.run(resolve_connector_server(db, name, agent_id=agent["id"]))
         assert resolved is not None
 
 
 def test_unknown_server_name_is_not_a_connector():
     with SessionLocal() as db:
-        assert instances_mod.resolve_connector_server(db, "echo") is None
+        assert asyncio.run(instances_mod.resolve_connector_server(db, "echo")) is None
 
 
 def test_ciphertext_is_bound_to_tenant():
@@ -283,3 +284,144 @@ def test_ciphertext_is_bound_to_tenant():
                 instances_mod.decrypt_credentials(instance)
         finally:
             reset_tenant(token)
+
+
+# ---------------------------------------------------------------------------
+# OAuth（P1）
+# ---------------------------------------------------------------------------
+
+
+NOTION_CLIENT = {"notion": {"client_id": "cid", "client_secret": "sec"}}
+
+
+def _enable_notion(monkeypatch):
+    from app.core.config import ConnectorOAuthClient
+
+    monkeypatch.setattr(
+        settings,
+        "connector_oauth_clients",
+        {"notion": ConnectorOAuthClient(client_id="cid", client_secret="sec")},
+        raising=False,
+    )
+
+
+def _start_url(client, instance_id: str) -> str:
+    response = client.get(
+        "/api/v1/connectors/notion/oauth/start",
+        params={"instance_id": instance_id},
+        follow_redirects=False,
+    )
+    assert response.status_code == 302, response.text
+    return response.headers["location"]
+
+
+def test_oauth_start_redirects_to_provider(client, enabled, monkeypatch):
+    _enable_notion(monkeypatch)
+    created = _create(client, kind="notion", name="Notion", credentials={})
+    url = _start_url(client, created.json()["id"])
+    assert url.startswith("https://api.notion.com/v1/oauth/authorize")
+    assert "client_id=cid" in url
+    assert "code_challenge_method=S256" in url
+    assert "state=" in url
+
+
+def test_oauth_callback_stores_tokens(client, enabled, monkeypatch):
+    import httpx
+
+    from app.services.connectors import oauth
+
+    _enable_notion(monkeypatch)
+    created = _create(client, kind="notion", name="Notion", credentials={})
+    url = _start_url(client, created.json()["id"])
+    state = httpx.URL(url).params["state"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://api.notion.com/v1/oauth/token"
+        # Notion 走 HTTP Basic，凭据不进 form
+        assert request.headers.get("authorization", "").startswith("Basic ")
+        return httpx.Response(
+            200,
+            json={"access_token": "at-1", "refresh_token": "rt-1", "expires_in": 3600},
+        )
+
+    oauth.set_oauth_transport(httpx.MockTransport(handler))
+    try:
+        response = client.get(
+            "/api/v1/connectors/oauth/callback",
+            params={"code": "c1", "state": state},
+            follow_redirects=False,
+        )
+    finally:
+        oauth.set_oauth_transport(None)
+
+    assert response.status_code == 303, response.text
+    with SessionLocal() as db:
+        row = db.scalars(select(ConnectorInstance)).one()
+        assert row.status == "connected"
+        assert instances_mod.decrypt_credentials(row)["token"] == "at-1"
+        assert row.expires_at is not None
+
+
+def test_oauth_callback_rejects_tampered_state(client, enabled, monkeypatch):
+    _enable_notion(monkeypatch)
+    _create(client, kind="notion", name="Notion", credentials={})
+    response = client.get(
+        "/api/v1/connectors/oauth/callback",
+        params={"code": "c1", "state": "forged.signature"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 422
+
+
+def test_expired_token_is_refreshed_on_use(monkeypatch):
+    import asyncio
+    import time
+
+    import httpx
+
+    from app.services.connectors import oauth
+
+    _enable_notion(monkeypatch)
+    with SessionLocal() as db:
+        service = instances_mod.ConnectorService(db)
+        instance = service.create(
+            _principal(role="admin"), kind="notion", name="Notion", scope="tenant"
+        )
+        instances_mod.save_tokens(
+            db,
+            instance,
+            {"token": "old", "refresh_token": "rt-1", "expires_at": str(int(time.time()) - 10)},
+        )
+        name = instances_mod.server_name(instance.id, instance.kind)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"access_token": "new-at", "expires_in": 3600})
+
+        oauth.set_oauth_transport(httpx.MockTransport(handler))
+        try:
+            resolved = asyncio.run(instances_mod.resolve_connector_server(db, name))
+        finally:
+            oauth.set_oauth_transport(None)
+
+        assert resolved.spec.headers["Authorization"] == "Bearer new-at"
+        assert instances_mod.decrypt_credentials(instance)["token"] == "new-at"
+
+
+def test_missing_refresh_token_marks_needs_auth(monkeypatch):
+    import asyncio
+    import time
+
+    _enable_notion(monkeypatch)
+    with SessionLocal() as db:
+        service = instances_mod.ConnectorService(db)
+        instance = service.create(
+            _principal(role="admin"), kind="notion", name="Notion", scope="tenant"
+        )
+        instances_mod.save_tokens(
+            db, instance, {"token": "old", "expires_at": str(int(time.time()) - 10)}
+        )
+        name = instances_mod.server_name(instance.id, instance.kind)
+        with pytest.raises(AppError) as denied:
+            asyncio.run(instances_mod.resolve_connector_server(db, name))
+        assert denied.value.status_code == 401
+        assert instance.status == "needs_auth"

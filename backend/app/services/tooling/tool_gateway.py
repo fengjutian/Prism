@@ -511,7 +511,7 @@ class ToolGateway:
                 # 非连接器工具传 None，执行层的解析路径逐字节不变。
                 mcp_server = None
                 if tool.execution_type == "mcp" and (tool.config or {}).get("connector_instance_id"):
-                    resolved = resolve_connector_server(
+                    resolved = await resolve_connector_server(
                         self._db,
                         str((tool.config or {}).get("server") or ""),
                         agent_id=agent_id,

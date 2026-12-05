@@ -1748,3 +1748,57 @@ export interface RetentionPolicy {
 export interface RetentionPolicies {
   items: RetentionPolicy[];
 }
+
+/* ------------------------------------------------------------------------- */
+/* 连接器（Connector）                                                        */
+/* ------------------------------------------------------------------------- */
+
+export interface ConnectorCredentialField {
+  key: string;
+  label: string;
+  field_type: string;
+  required: boolean;
+  placeholder: string;
+}
+
+/** 目录里的一条连接器元数据（不含任何凭据）。 */
+export interface Connector {
+  kind: string;
+  name: string;
+  description: string;
+  category: string;
+  auth_kind: string;
+  doc_url: string;
+  icon: string;
+  credential_fields: ConnectorCredentialField[];
+}
+
+/** 一条已建立的连接。凭证永不出现在这里。 */
+export interface ConnectorInstance {
+  id: string;
+  kind: string;
+  name: string;
+  scope: string;
+  auth_kind: string;
+  status: string;
+  owner_user_id?: string | null;
+  created_by: string;
+  server_name: string;
+  expires_at?: string | null;
+  last_checked_at?: string | null;
+  created_at: string;
+}
+
+export interface ConnectorTestResult {
+  ok: boolean;
+  status: string;
+  tool_count: number;
+  error: string;
+}
+
+export interface ConnectorSyncResult {
+  instance_id: string;
+  server: string;
+  registered: unknown[];
+  skipped: string[];
+}

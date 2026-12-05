@@ -3,8 +3,9 @@
 > 对标：Octop `infra/connectors`（45 文件、约 8.1k 行）、`api/routers/connectors.py`（20+ 端点）、
 > `Octop/docs/connectors.md`（36 个内置连接器）。本仓此前没有这个概念，见
 > [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §9。
-> 状态：**🚧 P0 已实现（后端，默认关闭）** —— 目录 / 实例 CRUD / 两种作用域 /
-> 加密凭证 / remote MCP / `sync-tools` / 执行期解析都已落地；**OAuth 授权与前端页面在 P1**。
+> 状态：**✅ P1 已实现（默认关闭）** —— 目录 / 实例 CRUD / 两种作用域 / 加密凭证 /
+> remote MCP / `sync-tools` / 执行期解析 / **OAuth 授权与刷新** / **前端连接器页**都已落地；
+> 剩余 P2（连接器级工具白名单、按 Agent 授权、CLI）。
 > 开关 `CONNECTORS_ENABLED`（`backend/app/core/config.py`），关闭时 `/connectors/*` 一律 404。
 > 目标版本 V1.3
 > 关联：[mcp-servers.md](../tools/mcp-servers.md)（MCP 服务器管理与市场）、
@@ -237,23 +238,26 @@ connector_instances ┘（新增）
 | 期 | 内容 | 前置 | 状态 |
 |---|---|---|---|
 | P0 | 目录 JSON（10 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
-| P1 | OAuth start/callback + 刷新 + 前端连接器页（两个 tab + 共享实例二次确认） | P0 | 📋 |
+| P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
 | P2 | 连接器级工具白名单（`allowed_tools`，Octop 有）、按 Agent 授权、CLI | P1 | 📋 |
 
-## 8. 实现位置（P0）
+## 8. 实现位置
 
 | 关注点 | 位置 |
 |---|---|
 | 目录（10 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
 | 目录加载与校验 | `backend/app/services/connectors/catalog.py` |
 | 实例 / 作用域 / 凭证加解密 / 执行期解析 | `backend/app/services/connectors/instances.py` |
+| OAuth：state / PKCE / 换码 / 刷新 | `backend/app/services/connectors/oauth.py` |
 | 工具同步（与 MCP 市场共用） | `backend/app/services/integrations/mcp_sync.py` |
-| HTTP 接口 | `backend/app/api/v1/tools/connectors.py` |
+| HTTP 接口（实例） | `backend/app/api/v1/tools/connectors.py` |
+| HTTP 接口（OAuth） | `backend/app/api/v1/tools/connectors_oauth.py` |
 | 执行期接线（网关解析 → 执行层 `mcp_server`） | `backend/app/services/tooling/tool_gateway.py`、`backend/app/services/tooling/tool_executor.py` |
 | 表结构 | `backend/app/models/entities.py` `ConnectorInstance`、`backend/alembic/versions/b3f92a1c7d54_add_connector_instances.py` |
+| 前端 | `frontend/src/features/connectors/ConnectorsPanel.tsx`（设置页「连接器」分区） |
 | 测试 | `backend/tests/integrations/test_connectors.py` |
 
-两个实现细节值得记住：
+四个实现细节值得记住：
 
 1. **不新造执行链**：连接器的服务器名是 `conn:{instance_id}:{kind}`，执行期由网关
    按 `config.connector_instance_id` 解析成 `McpServerSpec` 传进 `execute_tool`；
@@ -261,6 +265,11 @@ connector_instances ┘（新增）
 2. **个人连接会退化为凭据 id**：API Key 访问没有 `user_id`，`owner_user_id` 于是取
    `principal.user_id or principal.key_id`，与 `Agent.owner_id` 的口径保持一致——
    否则 CLI / API 场景根本建不出个人连接。
+3. **OAuth 的 state 用 `SECRETS_KEY` 签名**，不复用登录 OAuth 的 client secret：
+   「登录」与「连接器」两套授权互不牵连，任何一个没配都不影响另一个。
+4. **`as_json=true` 的授权入口**：浏览器导航带不了 `Authorization` 头，所以前端先用
+   带凭据的 `fetch` 拿 URL（返回 `{"url": ...}`），再 `window.location.assign`；
+   默认仍是 302，直接用链接打开也能走。
 
 ## 9. 决策记录
 

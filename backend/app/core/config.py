@@ -56,6 +56,17 @@ class McpServerConfig(BaseModel):
     headers: dict[str, str] = Field(default_factory=dict)
 
 
+class ConnectorOAuthClient(BaseModel):
+    """平台超管为某个连接器注册的 OAuth 应用（一个部署一个应用）。
+
+    授权端点 / 令牌端点 / scope 来自**目录**（随代码发布）；这里只放凭据，
+    所以它和 `MCP_SERVERS` 同属「运维配置」，不进数据库、不给租户侧接口写。
+    """
+
+    client_id: str = ""
+    client_secret: str = ""
+
+
 class ProviderConfig(BaseModel):
     """一个上游的连接信息（运维配置，不进数据库）。
 
@@ -228,6 +239,17 @@ class Settings(BaseSettings):
     connectors_enabled: bool = False
     # 连接器目录 JSON 的路径；空表示用内置 backend/app/connector_catalog.json
     connector_catalog_path: str = ""
+    # 平台超管为各连接器注册的 OAuth 应用，形如
+    # CONNECTOR_OAUTH_CLIENTS='{"notion": {"client_id": "...", "client_secret": "..."}}'。
+    # 授权端点 / 令牌端点 / scope 在目录里，这里只放凭据。
+    connector_oauth_clients: dict[str, ConnectorOAuthClient] = Field(default_factory=dict)
+    # 连接器 OAuth 的回跳地址。留空则用当前请求的 base_url 推导：
+    # {base}/api/v1/connectors/oauth/callback。反代部署务必显式配置。
+    connector_oauth_redirect_uri: str = ""
+    # 授权 state（签名无状态令牌）的有效期（秒）
+    connector_oauth_state_ttl_seconds: int = 600
+    # 授权完成后前端落地页。默认 /settings；留空则用第一个 CORS origin（没配则用相对路径）。
+    connector_oauth_success_url: str = ""
     # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
     # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/tools/plugin-protocol.md。

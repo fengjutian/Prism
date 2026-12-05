@@ -211,7 +211,7 @@ async def test_instance(
 ):
     service = ConnectorService(db)
     instance = service.get_visible(instance_id, principal)
-    spec = service.spec(instance)
+    spec = await service.spec_ready(instance)
     ok, tool_count, error = await _probe(spec, settings.mcp_http_timeout_seconds)
     service.mark(instance, status=STATUS_CONNECTED if ok else STATUS_ERROR)
     AuditService(db).record(
@@ -248,7 +248,7 @@ async def sync_instance_tools(
     """
     service = ConnectorService(db)
     instance = service.get_visible(instance_id, principal)
-    spec = service.spec(instance)
+    spec = await service.spec_ready(instance)
     timeout = settings.mcp_http_timeout_seconds
     client = build_client(spec, timeout=timeout)
     try:
