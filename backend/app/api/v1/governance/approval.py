@@ -272,9 +272,7 @@ async def answer_question(
     approve_step(db, approval, principal=principal, actor=actor, comment=payload.reason)
 
     result = {
-        "answers": [
-            {"question": item.question, "answer": item.answer} for item in payload.answers
-        ],
+        "answers": [{"question": item.question, "answer": item.answer} for item in payload.answers],
         "hint": "这是用户的选择。按它继续，不要重复提问；如果与你的假设冲突，以用户回答为准。",
     }
     # 暂停时那条 invocation 还是 pending_approval：不更新的话，工具调用记录里

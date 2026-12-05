@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from app.db.session import SessionLocal
 from app.models.entities import ToolApproval, ToolInvocation
 from app.services.agents import agent_runtime as agent_runtime_module
@@ -68,9 +66,7 @@ def test_ask_user_pauses_run(client, agent, conversation, monkeypatch):
     _allow_ask(client, agent)
     _use(monkeypatch, ScriptedProvider([_ask_call(), ModelReply(text="按顶部固定做")]))
 
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "开始复刻"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "开始复刻"})
 
     assert response.status_code == 202, response.text
     body = response.json()
@@ -109,9 +105,7 @@ def test_answer_resumes_with_user_choice(client, agent, conversation, monkeypatc
     assert answered.json()["assistant_message"]["content"] == "按顶部固定做，开始实现"
 
     # 模型第二次请求里应当带着用户的回答（作为 tool 消息）
-    tool_message = next(
-        message for message in reversed(provider.calls[-1]) if message["role"] == "tool"
-    )
+    tool_message = next(message for message in reversed(provider.calls[-1]) if message["role"] == "tool")
     assert "顶部固定" in tool_message["content"]
 
     with SessionLocal() as db:
@@ -151,9 +145,7 @@ def test_answer_rejects_non_question_approval(client, agent, conversation, monke
             ]
         ),
     )
-    paused = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "回显"}
-    ).json()
+    paused = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "回显"}).json()
 
     response = client.post(
         f"/api/v1/approvals/{paused['approval_id']}/answer",
