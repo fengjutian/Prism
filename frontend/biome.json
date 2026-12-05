@@ -27,9 +27,6 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "correctness": {
-        "useExhaustiveDependencies": "warn"
-      },
       "suspicious": {
         "noArrayIndexKey": "warn"
       },

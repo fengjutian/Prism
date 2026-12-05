@@ -305,6 +305,7 @@ export function AgentStudio() {
     setActive(id);
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: agents 变化后需重算「可右翻」状态
   useLayoutEffect(() => {
     const list = agentListRef.current;
     if (!list) return;
@@ -329,6 +330,7 @@ export function AgentStudio() {
   }
 
   // Keep the selected agent and its draft in sync before the toolbar is painted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 只按 id/updated_at 重置草稿；依赖整个对象会覆盖未保存的编辑
   useLayoutEffect(() => {
     setDraft(draftFromAgent(selected));
     setFormError("");
@@ -360,6 +362,7 @@ export function AgentStudio() {
   }, []);
 
   // 缓存统计只在「模型与提示词」分区取；清空或保存后刷新。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cacheTick 与 updated_at 是缓存统计刷新信号，按 id 取数
   useEffect(() => {
     if (section !== "prompt" || !selected) return;
     let stale = false;
@@ -377,6 +380,7 @@ export function AgentStudio() {
   }, [section, selected?.id, selected?.updated_at, cacheTick]);
 
   // 工具清单按需加载：工具分区与组成图都要用；其余入口不需要。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toolsTick 与目录权限变化时重取工具清单
   useEffect(() => {
     if ((section !== "tools" && section !== "graph") || !selected) return;
     let stale = false;
@@ -414,6 +418,7 @@ export function AgentStudio() {
   ]);
 
   // 运行记录同理：切到「最近运行」页签才查。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runsTick 是运行列表刷新信号，按 id 取数
   useEffect(() => {
     if (previewTab !== "runs" || !selected) {
       setRuns([]);
@@ -437,23 +442,22 @@ export function AgentStudio() {
     };
   }, [previewTab, selected?.id, runsTick, handleError]);
 
-  const refreshReleases = useCallback(
-    async (agentId: string) => {
-      const [versionList, releaseList] = await Promise.all([
-        api.agentVersions(agentId),
-        api.agentReleases(agentId, true),
-      ]);
-      setVersions(versionList);
-      setReleases(releaseList);
-    },
-    [setVersions, setReleases],
-  );
+  const refreshReleases = useCallback(async (agentId: string) => {
+    const [versionList, releaseList] = await Promise.all([
+      api.agentVersions(agentId),
+      api.agentReleases(agentId, true),
+    ]);
+    setVersions(versionList);
+    setReleases(releaseList);
+  }, []);
 
+  // 发布信息按 Agent id 取；把 id 先提出来，effect 就不必捕获整个 selected 对象。
+  const publishAgentId = selected?.id;
   useEffect(() => {
-    if (section !== "publish" || !selected) return;
+    if (section !== "publish" || !publishAgentId) return;
     let stale = false;
     setPublishLoading(true);
-    refreshReleases(selected.id)
+    refreshReleases(publishAgentId)
       .catch((error) => {
         if (!stale) handleError(error);
       })
@@ -463,9 +467,10 @@ export function AgentStudio() {
     return () => {
       stale = true;
     };
-  }, [section, selected?.id, refreshReleases, handleError]);
+  }, [section, publishAgentId, refreshReleases, handleError]);
 
   // 切换 Agent 时预览与运行详情都失效：旧对话属于旧 Agent，留着只会误读。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 切换 Agent 时清空预览，id 本身就是触发信号
   useEffect(() => {
     previewConversation.current = null;
     previewToolsRef.current = [];
@@ -479,6 +484,7 @@ export function AgentStudio() {
     setVersionLabel("");
   }, [selected?.id]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 预览消息变化时贴底，效果体内无需读取
   useEffect(() => {
     const node = previewScroll.current;
     if (node) node.scrollTop = node.scrollHeight;

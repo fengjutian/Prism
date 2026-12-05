@@ -183,6 +183,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
     void reload();
   }, [reload]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick 是运行事件的手动刷新信号
   useEffect(() => {
     const runId = selected?.id;
     if (!runId) return;

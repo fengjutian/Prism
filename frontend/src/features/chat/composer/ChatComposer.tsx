@@ -93,7 +93,7 @@ export function ChatComposer({
   const latestBases = useRef<string[]>(knowledgeBaseIds);
   useEffect(() => {
     latestBases.current = knowledgeBaseIds;
-  }, [knowledgeBaseIds.join("|")]);
+  }, [knowledgeBaseIds]);
 
   // 模型目录只在有模型入口时拉；它来自「模型供应商」里启用的模型。
   useEffect(() => {

@@ -26,6 +26,7 @@ export function ApprovalPanel({
   const [activeTab, setActiveTab] = useState("pending");
   const [revision, setRevision] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision 是手动刷新信号，效果体内无需读取
   useEffect(() => {
     let current = true;
     api

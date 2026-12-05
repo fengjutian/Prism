@@ -339,7 +339,7 @@ export function Select({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const updateRect = useCallback(() => {
     if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect());
-  }, [triggerRef]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -362,7 +362,7 @@ export function Select({
     };
     document.addEventListener("mousedown", closeOnOutside);
     return () => document.removeEventListener("mousedown", closeOnOutside);
-  }, [open, rootRef]);
+  }, [open]);
 
   function choose(next: string | number) {
     if (multiple) {

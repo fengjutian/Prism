@@ -27,20 +27,24 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
 
-  const load = useCallback((alive: () => boolean) => {
-    api
-      .browserSessions()
-      .then((rows) => {
-        if (alive()) setItems(rows);
-      })
-      .catch((err) => {
-        if (alive()) onError(err);
-      })
-      .finally(() => {
-        if (alive()) setLoading(false);
-      });
-  }, []);
+  const load = useCallback(
+    (alive: () => boolean) => {
+      api
+        .browserSessions()
+        .then((rows) => {
+          if (alive()) setItems(rows);
+        })
+        .catch((err) => {
+          if (alive()) onError(err);
+        })
+        .finally(() => {
+          if (alive()) setLoading(false);
+        });
+    },
+    [onError],
+  );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision 是手动刷新信号，效果体内无需读取
   useEffect(() => {
     let current = true;
     load(() => current);
@@ -49,7 +53,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
       current = false;
       window.clearInterval(timer);
     };
-  }, [load, revision, onError]);
+  }, [load, revision]);
 
   function reload() {
     setLoading(true);

@@ -181,12 +181,29 @@ export function ToolsPanel({
     [onError],
   );
 
+  /** MCP 清单：端点不可用时降级为空列表，不让整个工具面板挂掉。 */
+  const reloadMcp = useCallback(async () => {
+    setFailed((prev) => ({...prev, mcp: false}));
+    try {
+      const [serverList, marketList] = await Promise.all([
+        api.mcpServers(),
+        api.mcpMarket().catch(() => ({entries: []}) as {entries: McpMarketEntry[]}),
+      ]);
+      setMcpServers(serverList.servers ?? []);
+      setMcpMarket(marketList.entries ?? []);
+    } catch (err) {
+      // 同插件分区：空列表 + 一条「加载失败」，而不是让人以为没配
+      setFailed((prev) => ({...prev, mcp: true}));
+      onError(err);
+    }
+  }, [onError]);
+
   useEffect(() => {
     void reload();
   }, [reload]);
   useEffect(() => {
     void reloadMcp();
-  }, []);
+  }, [reloadMcp]);
   useEffect(() => {
     void reloadAgentTools(agentId);
   }, [agentId, reloadAgentTools]);
@@ -296,23 +313,6 @@ export function ToolsPanel({
       onError(err);
     } finally {
       setBusy(false);
-    }
-  }
-
-  /** MCP 清单：端点不可用时降级为空列表，不让整个工具面板挂掉。 */
-  async function reloadMcp() {
-    setFailed((prev) => ({...prev, mcp: false}));
-    try {
-      const [serverList, marketList] = await Promise.all([
-        api.mcpServers(),
-        api.mcpMarket().catch(() => ({entries: []}) as {entries: McpMarketEntry[]}),
-      ]);
-      setMcpServers(serverList.servers ?? []);
-      setMcpMarket(marketList.entries ?? []);
-    } catch (err) {
-      // 同插件分区：空列表 + 一条「加载失败」，而不是让人以为没配
-      setFailed((prev) => ({...prev, mcp: true}));
-      onError(err);
     }
   }
 

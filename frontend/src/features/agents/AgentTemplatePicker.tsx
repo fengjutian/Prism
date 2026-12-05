@@ -98,6 +98,7 @@ export function AgentTemplatePicker({
   // 模板语言跟界面语言走：英文界面看英文角色名。
   const locale = language === "en" ? "en" : "zh";
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onError 只在失败时透传，父组件可能每次渲染重建，纳入依赖会导致重复拉取
   useEffect(() => {
     if (!open) return;
     setSelected(null);

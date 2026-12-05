@@ -98,6 +98,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
   const [savingDefault, setSavingDefault] = useState(false);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt 是重试信号，效果体内无需读取
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);

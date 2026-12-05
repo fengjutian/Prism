@@ -25,6 +25,7 @@ export function InvitePage() {
   const [message, setMessage] = useState("");
   const invite = params.get("token") ?? "";
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: token 是登录态信号，登录后需重新接受邀请
   useEffect(() => {
     if (!invite) {
       setState("error");

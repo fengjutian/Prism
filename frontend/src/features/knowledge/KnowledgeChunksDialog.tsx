@@ -27,6 +27,7 @@ export function KnowledgeChunksDialog({
   const [saving, setSaving] = useState(false);
   const {id, knowledge_base_id: baseId} = document;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh 是编辑后的重新拉取信号
   useEffect(() => {
     const controller = new AbortController();
     setPage(null);

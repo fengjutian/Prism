@@ -116,6 +116,7 @@ export function ChatPanel({
       setDistilling(false);
     }
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 会话切换时清空选中项，id 就是触发信号
   useEffect(() => {
     setSelection(null);
   }, [conversation?.id]);

@@ -25,6 +25,7 @@ export function ChatArtifacts({
   const [preview, setPreview] = useState<ArtifactPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry/busy 是重新拉取列表的信号
   useEffect(() => {
     if (!open) return;
     let active = true;

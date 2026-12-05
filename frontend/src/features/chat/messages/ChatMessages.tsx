@@ -133,6 +133,7 @@ export function ChatMessages({
   const positions = useMemo(() => bubblePositions(bubbles), [bubbles]);
 
   // 新消息与流式增量都把视图拉到底部；用户往上翻时不抢滚动位置。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 新消息与流式增量时贴底，bubbles 是触发信号
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;

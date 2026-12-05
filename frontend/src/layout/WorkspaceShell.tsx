@@ -68,6 +68,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
 
   const view = location.pathname.split("/")[1] || "chat";
   const agentStripRef = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 布局/视图变化后需重新绑定滚动处理
   useEffect(() => {
     const strip = agentStripRef.current;
     if (!strip) return;

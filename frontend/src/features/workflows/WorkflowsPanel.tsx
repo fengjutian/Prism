@@ -153,10 +153,13 @@ export function WorkflowsPanel({
     [definitions, selected],
   );
 
+  const filterId = agentFilter?.id;
+  const filterName = agentFilter?.name;
+
   const reload = useCallback(async () => {
     try {
       const page = await api.workflowDefinitions();
-      const names = agentFilter ? new Set([agentFilter.id, agentFilter.name]) : null;
+      const names = filterId && filterName ? new Set([filterId, filterName]) : null;
       const items = names ? page.items.filter((item) => workflowMentionsAgent(item.spec, names)) : page.items;
       setDefinitions(items);
       setSelected((prev) => prev || items[0]?.id || "");
@@ -166,12 +169,13 @@ export function WorkflowsPanel({
       setLoading(false);
     }
     // 只用 id/name 做依赖：Agent 对象每次刷新会是新引用，不该因此重查。
-  }, [onError, agentFilter?.id, agentFilter?.name]);
+  }, [onError, filterId, filterName]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 只在表单节点变化时重置，避免刷新覆盖已填内容
   useEffect(() => {
     if (!detail?.form) return;
     const initial: Record<string, unknown> = {};

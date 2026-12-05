@@ -80,6 +80,7 @@ export function CommandPalette() {
     return () => window.clearTimeout(timer);
   }, [open]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: query 是让选中项归零的信号，效果体内不需要读取
   useEffect(() => {
     setSelected(0);
   }, [query]);

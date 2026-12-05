@@ -15,6 +15,7 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const path = `/runs/${runId}/file-checkpoints`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: status 变化（运行推进/结束）时需重新拉取
   useEffect(() => {
     let active = true;
     request<Preview>(path)

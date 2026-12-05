@@ -52,6 +52,7 @@ export function AgentsPage() {
 
   const canWrite = me?.permissions.includes("write:agents") ?? false;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是增删改后的重查信号，不重置页码
   useEffect(() => {
     let stale = false;
     setPageLoading(true);

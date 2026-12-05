@@ -54,6 +54,7 @@ export function TerminalPage() {
       .catch((error) => handle(error));
   }, [handle]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: entries 变化时贴底，效果体内无需读取
   useEffect(() => {
     endRef.current?.scrollIntoView?.({block: "end"});
   }, [entries]);
