@@ -345,7 +345,7 @@ export function TeamsPanel({
               placeholder={t("选择 Agent")}
             />
           </Field>
-          <label className="muted">{t("成员")}</label>
+          <div className="muted">{t("成员")}</div>
           {draft.members.map((member, index) => (
             <Space key={index} align="baseline" style={{display: "flex", marginTop: 6, flexWrap: "wrap"}}>
               <Select

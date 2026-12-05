@@ -36,7 +36,28 @@
         "noStaticElementInteractions": "warn",
         "useFocusableInteractive": "warn",
         "useKeyWithClickEvents": "warn",
-        "noLabelWithoutControl": "warn",
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": [
+              "Input",
+              "UiInput",
+              "ShadInput",
+              "Select",
+              "UiSelect",
+              "Textarea",
+              "TextArea",
+              "UiTextarea",
+              "ShadTextarea",
+              "Checkbox",
+              "UiCheckbox",
+              "ShadCheckbox",
+              "RadioGroupItem",
+              "Switch",
+              "Button"
+            ]
+          }
+        },
         "useSemanticElements": "warn",
         "noSvgWithoutTitle": "warn"
       }

@@ -1642,7 +1642,9 @@ export function AgentStudio() {
               )}
               {previewMessages.map((item) => (
                 <div key={item.id} className={`studio-message ${item.role}`}>
-                  <label>{item.role === "user" ? t("你") : selected?.name}</label>
+                  <span className="studio-message-author">
+                    {item.role === "user" ? t("你") : selected?.name}
+                  </span>
                   <p>{item.content}</p>
                   {item.tools?.length ? (
                     <ul className="studio-message-tools">
@@ -1658,7 +1660,7 @@ export function AgentStudio() {
               ))}
               {previewBusy && (
                 <div className="studio-message assistant is-streaming">
-                  <label>{selected?.name}</label>
+                  <span className="studio-message-author">{selected?.name}</span>
                   <p>{previewText || "…"}</p>
                   {previewTools.length > 0 && (
                     <ul className="studio-message-tools">

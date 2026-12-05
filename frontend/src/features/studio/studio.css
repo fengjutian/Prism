@@ -576,7 +576,7 @@
   min-width: 0;
 }
 
-.studio-message label {
+.studio-message-author {
   color: var(--muted);
   font-size: 11px;
 }
