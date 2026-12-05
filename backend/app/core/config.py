@@ -250,6 +250,28 @@ class Settings(BaseSettings):
     connector_oauth_state_ttl_seconds: int = 600
     # 授权完成后前端落地页。默认 /settings；留空则用第一个 CORS origin（没配则用相对路径）。
     connector_oauth_success_url: str = ""
+    # ── 实例互联 Bridge（docs/features/integrations/instance-bridge.md）────────
+    # 总开关。默认关：不建连、不读 bridge_connections 表、不注册 WS 端点行为，
+    # 既有测试与既有行为逐字节不变。
+    bridge_enabled: bool = False
+    # 是否允许 `http://` / `ws://` 对端。默认只收 https/wss；仅测试环境可放宽。
+    bridge_allow_insecure: bool = False
+    # 心跳间隔（秒）：两端都在 30s 内没收到任何帧就判死并重连。
+    bridge_heartbeat_seconds: float = 30.0
+    # 单条隧道请求的响应超时（秒）。设计口径是「快速失败」，不挂住前端。
+    bridge_request_timeout_seconds: float = 5.0
+    # 流式响应（SSE）整体上限。超过就断流并记 bridge.stream_timeout。
+    bridge_stream_timeout_seconds: float = 120.0
+    # 单帧上限（字节）。超限直接拒绝，不做分片。
+    bridge_max_frame_bytes: int = 1024 * 1024
+    # 单连接并发请求上限与每秒请求上限；超限 429。
+    bridge_max_concurrent: int = 16
+    bridge_qps: int = 20
+    # 建连/握手超时与重连退避上限（秒）。
+    bridge_connect_timeout_seconds: float = 10.0
+    bridge_reconnect_max_seconds: float = 30.0
+    # 单实例最多维护多少条出站连接（防止一个租户建几百条把进程拖垮）。
+    bridge_max_connections: int = 8
     # 插件目录：放进去的子目录会被发现成工具。空表示用内置默认路径（backend/plugins）。
     # 这里只决定"发现哪些插件"，**不接受通过 API 写入**——插件的命令行属于
     # 运维配置，和 MCP_SERVERS 同一信任级别，见 docs/features/tools/plugin-protocol.md。

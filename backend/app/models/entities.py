@@ -1978,6 +1978,47 @@ class ExpertInstallation(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
+class BridgeConnection(TenantScoped):
+    """一条与对端实例的互联连接（见 docs/features/integrations/instance-bridge.md）。
+
+    **双方各存一行，`connection_id` 必须相同**：发起方建连时生成它，握手
+    `hello_ack` 里对端回同一个值；对端（inbound）也用它做身份命名
+    （`bridge:<connection_id>`）。用同一个字符串而不是两套 id，是为了让
+    审计里「谁在什么时候用了哪个连接」在两侧对得上。
+
+    `secret_ct` 只存在于 **outbound** 行：它是配对时对端签发的 API Key 密文，
+    AAD 绑 `bridge:<tenant_id>:<connection_id>`。inbound 行不保存任何凭据——
+    它每次握手时现建一把 `bridge:<connection_id>` 的密钥放在进程内存里，
+    断开即停用（明文永不落库，也不进审计）。
+    """
+
+    __tablename__ = "bridge_connections"
+    __table_args__ = (UniqueConstraint("connection_id", name="uq_bridge_connections_connection"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 双方一致的连接标识（32 位 uuid hex）。它出现在对端用户名、审计 actor 里。
+    connection_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    owner_user_id: Mapped[str] = mapped_column(String(36), nullable=False, default="")
+    # 对端地址：outbound 是 `https://peer` / `http://peer:8000`；inbound 记握手时
+    # 对端自报的地址，只用于展示，不参与任何请求。
+    peer_base_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    peer_instance_id: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    peer_user_id: Mapped[str] = mapped_column(String(36), nullable=False, default="")
+    # outbound / inbound
+    direction: Mapped[str] = mapped_column(String(16), nullable=False, default="outbound")
+    # connecting / connected / disconnected / error
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="disconnected")
+    last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # 仅 outbound：对端签发的 API Key 密文（AES-256-GCM）。
+    secret_ct: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 对端 hello 里报的能力清单；只用来看「这条连接能做什么」，不参与授权判定。
+    capabilities: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class RetentionPolicy(TenantScoped):
     """按数据类别的留存策略（V0.5 P1）。
 
