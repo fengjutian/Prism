@@ -20,18 +20,18 @@ interface State {
  * 整段对话白屏——而用户只是想看一个工具结果。
  */
 export class PluginUiBoundary extends Component<Props, State> {
-  state: State = {failed: false};
+  override state: State = {failed: false};
 
   static getDerivedStateFromError(): State {
     return {failed: true};
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.warn("[plugin-ui] 渲染失败，已退回默认视图", error, info.componentStack);
     this.props.onError?.(error, info);
   }
 
-  render(): ReactNode {
+  override render(): ReactNode {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
