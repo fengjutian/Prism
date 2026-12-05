@@ -329,3 +329,107 @@ def test_cli_workflow_diagram_prints_mermaid():
     code, output = _run(["workflow", "diagram", "w1"], WorkflowClient())
     assert code == 0
     assert output.startswith("flowchart TD")
+
+
+# ---------------------------------------------------------------------------
+# 连接器（P2）
+# ---------------------------------------------------------------------------
+
+
+def test_client_connector_paths():
+    transport = FakeTransport(
+        [
+            (200, {"connectors": [{"kind": "github"}]}),
+            (200, {"id": "i1", "status": "connected"}),
+            (200, {"ok": True}),
+            (200, {"registered": [], "skipped": []}),
+            (200, {"url": "https://idp.test/authorize?x=1"}),
+        ]
+    )
+    client = Client("http://api.test/api/v1", "k", transport=transport)
+
+    assert client.list_connectors()[0]["kind"] == "github"
+    client.create_connector_instance(
+        "github", name="mine", credentials={"token": "t"}, allowed_tools=["search"]
+    )
+    client.test_connector_instance("i1")
+    client.sync_connector_tools("i1")
+    assert client.connector_oauth_url("notion", "i2")["url"].startswith("https://idp.test")
+
+    assert transport.calls[0]["url"] == "http://api.test/api/v1/connectors/catalog"
+    assert transport.calls[1]["url"] == "http://api.test/api/v1/connector-instances"
+    body = json.loads(transport.calls[1]["body"])
+    assert body["allowed_tools"] == ["search"]
+    assert transport.calls[2]["url"].endswith("/connector-instances/i1/test")
+    assert transport.calls[3]["url"].endswith("/connector-instances/i1/sync-tools")
+    assert "as_json=true" in transport.calls[4]["url"]
+
+
+class _ConnectorFake:
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+
+    def list_connectors(self):
+        self.calls.append(("list_connectors",))
+        return [
+            {"kind": "github", "name": "GitHub", "auth_kind": "personal_token", "category": "code"}
+        ]
+
+    def list_connector_instances(self):
+        self.calls.append(("list_connector_instances",))
+        return [{"id": "i1", "kind": "github", "name": "mine", "scope": "personal", "status": "connected"}]
+
+    def create_connector_instance(self, kind, **kwargs):
+        self.calls.append(("create_connector_instance", kind, kwargs))
+        return {"id": "i2", "kind": kind, "status": "needs_auth"}
+
+    def delete_connector_instance(self, instance_id):
+        self.calls.append(("delete", instance_id))
+
+    def test_connector_instance(self, instance_id):
+        self.calls.append(("test", instance_id))
+        return {"ok": True, "tool_count": 3}
+
+    def sync_connector_tools(self, instance_id):
+        self.calls.append(("sync", instance_id))
+        return {"registered": [{"name": "a"}], "skipped": []}
+
+    def connector_oauth_url(self, kind, instance_id):
+        self.calls.append(("oauth", kind, instance_id))
+        return {"url": "https://idp.test/authorize"}
+
+
+def test_cli_connectors_catalog_prints_a_table():
+    fake = _ConnectorFake()
+    code, output = _run(["connectors", "catalog"], fake)
+    assert code == 0
+    assert fake.calls == [("list_connectors",)]
+    assert "github" in output
+
+
+def test_cli_connectors_create_passes_allowlists_and_HINTS_oauth():
+    fake = _ConnectorFake()
+    code, output = _run(
+        ["connectors", "create", "notion", "--scope", "tenant", "--allowed-tools", "read_page"],
+        fake,
+    )
+    assert code == 0
+    _name, kind, kwargs = fake.calls[0]
+    assert kind == "notion"
+    assert kwargs["scope"] == "tenant"
+    assert kwargs["allowed_tools"] == ["read_page"]
+    assert "authorize" in output
+
+
+def test_cli_connectors_authorize_prints_url():
+    fake = _ConnectorFake()
+    code, output = _run(["connectors", "authorize", "notion", "i2"], fake)
+    assert code == 0
+    assert output.strip() == "https://idp.test/authorize"
+
+
+def test_cli_connectors_sync_reports_counts():
+    fake = _ConnectorFake()
+    code, output = _run(["connectors", "sync", "i1"], fake)
+    assert code == 0
+    assert "registered=1" in output

@@ -147,6 +147,53 @@ class Client:
     def usage_overview(self, *, days: int = 30) -> dict[str, Any]:
         return self.request("GET", f"/usage/overview?days={days}")
 
+    # -- 连接器 ---------------------------------------------------------
+    def list_connectors(self) -> list[dict[str, Any]]:
+        """连接器目录（随服务端版本发布）。"""
+        return self.request("GET", "/connectors/catalog")["connectors"]
+
+    def list_connector_instances(self) -> list[dict[str, Any]]:
+        """当前可见的已建立连接。"""
+        return self.request("GET", "/connector-instances")["instances"]
+
+    def create_connector_instance(
+        self,
+        kind: str,
+        *,
+        name: str = "",
+        scope: str = "personal",
+        credentials: dict[str, str] | None = None,
+        allowed_tools: list[str] | None = None,
+        allowed_agent_ids: list[str] | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "kind": kind,
+            "name": name,
+            "scope": scope,
+            "credentials": credentials or {},
+        }
+        if allowed_tools:
+            body["allowed_tools"] = allowed_tools
+        if allowed_agent_ids:
+            body["allowed_agent_ids"] = allowed_agent_ids
+        return self.request("POST", "/connector-instances", body)
+
+    def delete_connector_instance(self, instance_id: str) -> None:
+        self.request("DELETE", f"/connector-instances/{instance_id}")
+
+    def test_connector_instance(self, instance_id: str) -> dict[str, Any]:
+        return self.request("POST", f"/connector-instances/{instance_id}/test")
+
+    def sync_connector_tools(self, instance_id: str) -> dict[str, Any]:
+        return self.request("POST", f"/connector-instances/{instance_id}/sync-tools")
+
+    def connector_oauth_url(self, kind: str, instance_id: str) -> dict[str, Any]:
+        """OAuth 授权地址；拿到后由人用浏览器打开（或 `open`）。"""
+        return self.request(
+            "GET",
+            f"/connectors/{kind}/oauth/start?as_json=true&instance_id={instance_id}",
+        )
+
     def list_secrets(self) -> list[dict[str, Any]]:
         return self.request("GET", "/secrets")
 

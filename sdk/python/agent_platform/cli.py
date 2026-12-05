@@ -48,6 +48,29 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("health", help="健康检查")
 
+    connectors = sub.add_parser("connectors", help="连接器（第三方 MCP 接入）").add_subparsers(
+        dest="action", required=True
+    )
+    connectors.add_parser("catalog", help="列出连接器目录")
+    connectors.add_parser("list", help="列出已建立的连接")
+    connect = connectors.add_parser("create", help="建立一条连接")
+    connect.add_argument("kind")
+    connect.add_argument("--name", default="")
+    connect.add_argument("--scope", default="personal", choices=["personal", "tenant"])
+    connect.add_argument("--token", help="非 OAuth 连接器的凭证（OAuth 请走 authorize）")
+    connect.add_argument("--allowed-tools", nargs="*", default=[])
+    connect.add_argument("--allowed-agents", nargs="*", default=[])
+    remove = connectors.add_parser("delete", help="断开连接")
+    remove.add_argument("instance_id")
+    probe = connectors.add_parser("test", help="探活")
+    probe.add_argument("instance_id")
+    sync = connectors.add_parser("sync", help="同步工具到注册表")
+    sync.add_argument("instance_id")
+    authorize = connectors.add_parser("authorize", help="获取 OAuth 授权地址")
+    authorize.add_argument("kind")
+    authorize.add_argument("instance_id")
+
+
     agents = sub.add_parser("agents", help="Agent 管理").add_subparsers(dest="action", required=True)
     agents.add_parser("list", help="列出 Agent")
     get = agents.add_parser("get", help="查看一个 Agent")
@@ -198,12 +221,51 @@ def run(
             api.delete_secret(args.secret_id)
             out("deleted")
             return 0
+        if args.command == "connectors":
+            return _run_connectors_command(args, api, out)
         if args.command == "workflow":
             return _run_workflow_command(args, api, out)
     except ApiError as err:
         print(str(err), file=sys.stderr)
         return 1
     return 2
+
+
+def _run_connectors_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:
+    """连接器子命令：薄封装，凭证只从参数来（OAuth 走浏览器）。"""
+    if args.action == "catalog":
+        _table(api.list_connectors(), ("kind", "name", "auth_kind", "category"), out)
+        return 0
+    if args.action == "list":
+        _table(api.list_connector_instances(), ("id", "kind", "name", "scope", "status"), out)
+        return 0
+    if args.action == "create":
+        instance = api.create_connector_instance(
+            args.kind,
+            name=args.name,
+            scope=args.scope,
+            credentials={"token": args.token} if args.token else {},
+            allowed_tools=args.allowed_tools,
+            allowed_agent_ids=args.allowed_agents,
+        )
+        _emit(instance, out)
+        if instance.get("status") == "needs_auth":
+            out("该连接器走 OAuth：用 `agent-platform connectors authorize <kind> <id>` 取授权地址")
+        return 0
+    if args.action == "delete":
+        api.delete_connector_instance(args.instance_id)
+        out("deleted")
+        return 0
+    if args.action == "test":
+        _emit(api.test_connector_instance(args.instance_id), out)
+        return 0
+    if args.action == "sync":
+        result = api.sync_connector_tools(args.instance_id)
+        out(f"registered={len(result.get('registered', []))} skipped={len(result.get('skipped', []))}")
+        return 0
+    payload = api.connector_oauth_url(args.kind, args.instance_id)
+    out(payload.get("url", ""))
+    return 0
 
 
 def _run_workflow_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:

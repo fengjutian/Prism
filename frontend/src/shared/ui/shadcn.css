@@ -5,23 +5,18 @@
 
 /* 外观基线：Button / Input / Textarea 自己长什么样。
    全部用 :where() 把权重压到 0，业务类（.primary、.ghost、.composer-* 等）
-   仍然按普通类选择器覆盖，不需要在这里比权重、也不受打包顺序影响。 */
+   仍然按普通类选择器覆盖，不需要在这里比权重、也不受打包顺序影响。
+
+   这里只管盒子长相，**不改布局模式和对齐**：.slash-menu button、.command-item
+   这类组件自己用 flex 排内容，基线要是再给 display:flex + justify-content:center，
+   就会把它们整行内容居中，原来的左对齐排版全被打乱。 */
 :where(.shadcn-button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
+  padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1;
-  white-space: nowrap;
+  text-align: center;
   cursor: pointer;
   appearance: none;
   transition:
