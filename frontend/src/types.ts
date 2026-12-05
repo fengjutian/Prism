@@ -89,7 +89,12 @@ export interface Persona {
   color: string;
   symbol: string;
   /** 四轴：[极点字母, 百分比] */
-  dimensions: {ei: [string, number]; sn: [string, number]; tf: [string, number]; jp: [string, number]};
+  dimensions: {
+    ei: (string | number)[];
+    sn: (string | number)[];
+    tf: (string | number)[];
+    jp: (string | number)[];
+  };
   behavior: {
     answer_style: string;
     casual_chat: string;

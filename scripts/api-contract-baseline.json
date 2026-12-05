@@ -7,8 +7,6 @@
     "KnowledgeSearchResponse",
     "MarketPlugin",
     "Message",
-    "Persona",
-    "PersonaList",
     "Plugin",
     "PluginConfig",
     "PluginConfigField",

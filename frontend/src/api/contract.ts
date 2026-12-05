@@ -199,9 +199,7 @@ type _Message = Expect<Extends<DeepDefined<S["MessageRead"]>, Message>>;
 type _MessageCitation = Expect<Extends<DeepDefined<S["MessageCitation"]>, MessageCitation>>;
 type _ModelCapabilities = Expect<Extends<DeepDefined<S["ModelCapabilities"]>, ModelCapabilities>>;
 type _OcrStatus = Expect<Extends<DeepDefined<S["OcrStatusRead"]>, OcrStatus>>;
-// @ts-expect-error baseline: Persona 与后端 schema 形状不一致
 type _Persona = Expect<Extends<DeepDefined<S["PersonaRead"]>, Persona>>;
-// @ts-expect-error baseline: PersonaList 与后端 schema 形状不一致
 type _PersonaList = Expect<Extends<DeepDefined<S["PersonaListRead"]>, PersonaList>>;
 type _PersonaPreview = Expect<Extends<DeepDefined<S["PersonaPreviewRead"]>, PersonaPreview>>;
 // @ts-expect-error baseline: Plugin 与后端 schema 形状不一致
