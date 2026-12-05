@@ -1194,7 +1194,8 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
 `tool.log.summary`、`tool.result`、`run.completed`、`run.failed`、
-`run.budget_exhausted`、`workspace.image.attached`、`workspace.image.skipped`。
+`run.budget_exhausted`、`workspace.image.attached`、`workspace.image.skipped`、
+`knowledge.rerank.fallback`。
 
 执行器日志分两路：**实时流**里是 `tool.log` 帧
 （`{ tool, stream, text }`，`stream` 为 `stdout` / `stderr`，全文不截断）；

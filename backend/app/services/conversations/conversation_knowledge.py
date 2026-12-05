@@ -44,6 +44,9 @@ class KnowledgeBlock:
     # 本轮注入片段里最严的数据级别（V0.5）：会话据此升级，
     # 外发检查再按会话级别判断能不能发给这个供应商。
     sensitivity: str = "L1"
+    # 重排模型不可用时为 True：检索**成功**，但排名退回了初始顺序。
+    # 必须能传出去——否则「检索质量下降」在聊天路径上完全不可见。
+    rerank_fallback: bool = False
 
 
 def _describe_base(db: Session, base_id: str) -> KnowledgeBase | None:
@@ -104,19 +107,24 @@ def build_knowledge_block(
         )
     )
     first, *others = bases
+    diagnostics: dict = {}
     try:
         hits = search_chunks(
             db, knowledge_base_id=first, additional_base_ids=tuple(others),
             query=query, limit=MAX_INJECTED_HITS, skip_incompatible=True,
+            # 诊断只为拿 rerank_status：检索本身照旧，不改变排名
+            diagnostics=diagnostics,
             category=(filters or {}).get("category", ""),
             source=(filters or {}).get("source", ""),
         )
     except AppError as exc:
         logger.warning("conversation knowledge search failed", extra={"fields": {"error": exc.message}})
         hits = []
+    rerank_fallback = diagnostics.get("rerank_status") == "fallback"
     if not hits:
         return KnowledgeBlock(
-            text="", bases_used=0, hits=0, directory=directory, sensitivity=base_level
+            text="", bases_used=0, hits=0, directory=directory, sensitivity=base_level,
+            rerank_fallback=rerank_fallback,
         )
 
     # 只有真正注入的文档才算进本轮级别：库级是上限，文档可以更严。
@@ -153,5 +161,5 @@ def build_knowledge_block(
     return KnowledgeBlock(
         text="\n".join(lines), bases_used=len({hit.knowledge_base_id for hit in hits}),
         hits=len(citations), citations=tuple(citations), directory=directory,
-        sensitivity=level,
+        sensitivity=level, rerank_fallback=rerank_fallback,
     )

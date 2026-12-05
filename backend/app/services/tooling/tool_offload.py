@@ -34,7 +34,9 @@ logger = logging.getLogger(__name__)
 ARTIFACT_READ_TOOL_NAME = "artifact.read"
 
 # 平台内建只读工具：没有策略规则命中时默认放行（显式 deny 仍然生效）。
-DEFAULT_ALLOWED_TOOLS = frozenset({ARTIFACT_READ_TOOL_NAME})
+DEFAULT_ALLOWED_TOOLS = frozenset(
+    {ARTIFACT_READ_TOOL_NAME, "memory_search", "memory_save"}
+)
 
 ARTIFACT_READ_DESCRIPTION = "读取被旁路的大工具结果的一段切片（按字符偏移取）"
 

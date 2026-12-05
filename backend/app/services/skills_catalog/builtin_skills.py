@@ -32,6 +32,7 @@ from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill
 from app.services.browser.tools import ensure_browser_tools
+from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.tooling.git_tools import ensure_git_tools
 from app.services.tooling.local_directory import ensure_local_directory_tool
@@ -163,6 +164,7 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         # 浏览器工具按 BROWSER_ENABLED 门控；注册了也不等于能用（策略仍 deny-by-default）。
         ensure_browser_tools(db)
         ensure_local_directory_tool(db)
+        ensure_memory_tools(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

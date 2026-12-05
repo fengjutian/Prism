@@ -450,7 +450,17 @@ session 级临时目录会让用例互相看到对方的记忆。
 验收：`tests/knowledge/test_memory_package.py` 3 条（导出→导入到另一个 Agent→原子数增加、
 非 zip 包 422、导出审计）；快照脚本本地冒烟：seed → backup → restore 成功。
 
-**仍未做**：存储维护（去重压缩 / VACUUM）、PG 下的 `.hmpkg` 与快照（PG 用 pg_dump）。
+**存储维护**（第三批）：`backend/scripts/memory_maintenance.py`
+
+| 命令 | 行为 |
+|---|---|
+| `report --tenant X [--agent Y]` | 按命名空间统计各层行数、文件字节数、页数与 freelist |
+| `vacuum --tenant X` | 先在线备份 `<db>.before-vacuum.<时间>.bak`，再 `VACUUM`，报压缩前后字节 |
+
+验收：`tests/knowledge/test_memory_maintenance.py` 2 条（体检计数、VACUUM 后数据不变且生成备份）。
+
+**仍未做**：去重压缩（上游的 slim 针对 LangGraph checkpoint，不适用于原子表）、
+PG 下的 `.hmpkg` 与快照（PG 用 pg_dump）。
 
 ## 12. 分期
 

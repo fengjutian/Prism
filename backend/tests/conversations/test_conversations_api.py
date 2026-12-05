@@ -287,6 +287,19 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
     assert result.json()["diagnostics"]["rerank_status"] == "fallback"
     assert result.json()["count"] == 2
 
+    # 聊天路径也要能看见「重排降级」：注入照常，但块上带标记、运行事件里有记录
+    with SessionLocal() as db:
+        degraded = build_knowledge_block(
+            db, knowledge_base_ids=[explicit], default_knowledge_base_ids=defaults,
+            agent_id=agent["id"], query="Budget",
+        )
+    assert degraded.rerank_fallback is True
+
+    turn = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "Budget"})
+    assert turn.status_code == 200, turn.text
+    events = client.get(f"/api/v1/runs/{turn.json()['run_id']}/events").json()["items"]
+    assert any(item["type"] == "knowledge.rerank.fallback" for item in events)
+
 
 def test_bound_knowledge_citation_survives_reload_and_opens_original_chunk(client, agent, monkeypatch):
     from app.services.model_providers.model_gateway import ModelReply

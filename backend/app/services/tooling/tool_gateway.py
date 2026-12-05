@@ -45,6 +45,7 @@ from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.integrations.plugin_config import resolve_config as resolve_plugin_config
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
+from app.services.memory_store.tools import MEMORY_TOOL_NAMES
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
@@ -174,6 +175,11 @@ class ToolGateway:
         # 注册表里已经查得到（哪怕被管理员停用）就不动，听管理员的。
         if tool_name == ARTIFACT_READ_TOOL_NAME:
             ensure_artifact_read_tool(self._db)
+        # 记忆工具同样是平台能力：启动时按租户播种，这里兜底一次按需注册。
+        if tool_name in MEMORY_TOOL_NAMES:
+            from app.services.memory_store.tools import ensure_memory_tools
+
+            ensure_memory_tools(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
@@ -337,7 +343,13 @@ class ToolGateway:
 
         # ---- 第 5 步：执行 ----
         try:
-            if tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
+            if tool.execution_type == "builtin" and tool.name in MEMORY_TOOL_NAMES:
+                from app.services.memory_store.tools import run_memory_tool
+
+                result = await run_memory_tool(
+                    tool.name, arguments, db=self._db, agent_id=agent_id
+                )
+            elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
                 from app.models.entities import KnowledgeBase
                 from app.services.knowledge_base.knowledge import agent_allowed, search_chunks

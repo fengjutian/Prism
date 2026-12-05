@@ -556,6 +556,16 @@ class AgentRuntime:
                 knowledge_bases=knowledge.bases_used,
                 knowledge_hits=knowledge.hits,
             )
+        if knowledge.rerank_fallback:
+            # 检索成功、排名退回初始顺序：结果照用，但「这轮排名是降级的」必须留痕，
+            # 否则聊天路径上完全看不出检索质量掉了一档。
+            log_event(
+                logger,
+                "knowledge rerank fallback",
+                conversation_id=conversation.id,
+                knowledge_hits=knowledge.hits,
+            )
+            recorder.event("knowledge.rerank.fallback", hits=knowledge.hits)
 
         # ---- 数据分级（V0.5）----
         # 本次运行的级别 = 会话已累积级别 与 本轮注入的知识片段级别 的较严者。

@@ -68,7 +68,7 @@
 | 提炼队列满（200） | 丢弃该会话并记日志，绝不阻塞回复 | A | `backend/app/services/memory_store/extract_worker.py` |
 | 会话挂的某个知识库检索失败 / 换了嵌入空间 | 只跳过这个库，其余照常注入 | A | `backend/app/services/conversations/conversation_knowledge.py` |
 | 检索片段被内容审核拦截 | 注入**占位符**而不是静默丢掉——模型要知道「存在但不可用」 | B | 同上 |
-| 重排模型不可用 | 用初始排名，`rerank_status=fallback`，知识库诊断里注明 | B | `backend/app/services/knowledge_base/knowledge.py` |
+| 重排模型不可用 | 用初始排名，`rerank_status=fallback`；知识库诊断里注明，聊天路径额外汇 `knowledge.rerank.fallback` 运行事件 | B | `backend/app/services/knowledge_base/knowledge.py` |
 | OCR 引擎不可用 | 索引任务写 `index_error` 并说明装什么，不产出空文档 | B | `backend/app/services/knowledge_base/ocr.py` |
 | 单页扫描件抽不出文本 | 明确报错；混合型 PDF 按页拼回，不整篇静默丢 | B | `backend/app/services/knowledge_base/parsing.py` |
 | SQLite 未编 FTS5 | 产物全文索引禁用，子串召回照常 | A | `backend/app/services/artifacts/index.py` |
@@ -145,20 +145,19 @@
 
 ## 5. 现状缺口
 
-登记表只覆盖「开机就定了」的那一半；还剩一条是审计中发现的**请求级**缺口，
-不在本次实现范围内，但必须记账：
+本次审计发现的四条请求级缺口已全部补齐：
 
-| 缺口 | 现状 | 影响 |
+| 缺口 | 处理 | 落点 |
 |---|---|---|
-| 重排降级只在知识库诊断里 | 聊天路径看不到 | 检索质量下降无人察觉 |
+| 视觉回灌被静默跳过 | 发 `workspace.image.skipped`（原因 + 张数，不带路径） | `backend/app/services/agents/agent_runtime.py` |
+| 前端把端点故障显示成空列表 | 空态与失败分开，失败给「加载失败 + 重试」 | `frontend/src/features/tools/ToolsPanel.tsx` |
+| 技能回滚后不生效却报成功 | 回滚响应带 `inactive_skills`，前端 `message.warning` | `backend/app/api/v1/agents/agent_version.py` |
+| 重排降级只在知识库诊断里 | 聊天路径额外汇 `knowledge.rerank.fallback` 运行事件 | `backend/app/services/conversations/conversation_knowledge.py` |
 
-这条建议按「请求级降级也要有结构化信号」处理：日志字段固定为
-`event=degraded`，前端至少给一条可关闭的提示；
-它属于诊断透出，不塞进本接口——不是「系统状态」，是「这次请求发生了什么」。
-
-（另外三条已在本次改动里补齐：视觉回灌跳过发 `workspace.image.skipped`
-事件，见 §4.3；工具面板区分「空」与「加载失败」，见 §4.7；
-技能回滚返回 `inactive_skills`，见 §4.3。）
+**剩下的都不是「加信号」能解决的**：比如「上游没报 usage 只能按预留额结算」是
+上游协议缺陷，只能靠 `usage_source` 让报表如实标注；这类应该进指标的
+`data_quality` 维度，而不是塞进运行事件。所以本表到此为止——继续往里加
+只会把「发生了什么」和「测得准不准」混成一件事。
 
 ## 6. 方案：登记表 + 只读快照
 
@@ -245,7 +244,8 @@ class Capability:
 
 ## 10. 后续
 
-1. ~~视觉回灌跳过时补结构化日志 + `workspace.image.skipped` 事件~~（本次已完成）；
-2. ~~前端工具面板区分「空」与「加载失败」~~（本次已完成，见 §4.7）；
-3. ~~技能回滚后核对实际生效技能~~（本次已完成：`inactive_skills`，见 §4.3）；
-4. 登记项随新依赖增加：ONNX 嵌入、`rapidocr` 之外的本地模型、Temporal 适配层。
+1. ~~视觉回灌跳过时补结构化日志 + `workspace.image.skipped` 事件~~（已完成）；
+2. ~~前端工具面板区分「空」与「加载失败」~~（已完成，见 §4.7）；
+3. ~~技能回滚后核对实际生效技能~~（已完成：`inactive_skills`，见 §4.3）；
+4. ~~重排降级透出到聊天路径~~（已完成：`knowledge.rerank.fallback`，见 §4.2）；
+5. 登记项随新依赖增加：ONNX 嵌入、`rapidocr` 之外的本地模型、Temporal 适配层。
