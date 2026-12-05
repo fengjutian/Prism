@@ -1074,4 +1074,13 @@ export async function sendMessageStream(
 
 /**
  * 断线续传：按游标回放某次运行的事件。
- * 服务端会一直跟随到运行结束（或超时），因此这里�
+ * 服务端会一直跟随到运行结束（或超时），因此这里可能等待较久。
+ */
+export async function resumeRunStream(runId:string,handlers:StreamHandlers,after=0):Promise<void>{
+ const key = tokenStore.get();
+ const res = await fetch(`${getApiBase()}/runs/${runId}/events/stream?after=${after}`,
+  authedInit(undefined,key));
+ if(!res.ok) throw new ApiError(await describeError(res), res.status);
+ if(!res.body) throw new ApiError("当前环境不支持流式响应",0);
+ await consumeSse(res.body,handlers);
+}

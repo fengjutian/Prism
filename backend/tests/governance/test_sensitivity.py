@@ -418,6 +418,11 @@ def test_flow_report_aggregates_by_level_and_action(client, strict_mode, monkeyp
     assert by_action["egress.deny"]["deny"] == 1
     assert by_action["artifact.download"]["allow"] == 1
 
+    by_destination = {item["target"]: item for item in body["by_destination"]}
+    assert by_destination["model:https://api.x/v1"] == {
+        "target": "model:https://api.x/v1", "allow": 0, "deny": 1,
+    }
+
 
 def test_flow_report_requires_policy_permission(client, make_key):
     response = client.get(

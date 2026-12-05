@@ -81,7 +81,7 @@
 | 技能被删 / 改名 / 停用 | 运行时**跳过**该技能，Agent 照常跑（写入侧 422 拦截） | A | `backend/app/services/skills_catalog/skills.py` |
 | 技能内容超过 `SKILL_MAX_CHARS` | 截断并追加「已截断」标记 | B | 同上 |
 | 人设代号在档案里下线 | `render_runtime_persona()` 返回空串 + warning，不抛 404 | A | `backend/app/services/persona/loader.py` |
-| 视觉模型不可用 | 这一轮**不带图**回灌，运行继续 | A（缺口，见 §5） | `backend/app/services/agents/agent_runtime.py` |
+| 视觉模型不可用 | 这一轮不带图回灌，运行继续；发 `workspace.image.skipped` 事件（原因 + 张数，不带路径） | B | `backend/app/services/agents/agent_runtime.py` |
 | 上下文超预算 | 按预算裁剪历史，工具调用与结果成对处理 | B | `backend/app/services/conversations/context.py` |
 | 消息里的 `javascript:` / `data:` 协议 | 降级成纯文本，不给可点击入口 | B | `frontend/src/features/chat/messages/markdown.tsx` |
 | token 字段整组缺失 | 显示「—」，不显示 0、不估算 | B | `frontend/src/features/runs/RunsPanel.tsx` |
@@ -145,19 +145,21 @@
 
 ## 5. 现状缺口
 
-登记表只覆盖「开机就定了」的那一半；下面四条是审计中发现的**请求级**缺口，
+登记表只覆盖「开机就定了」的那一半；下面三条是审计中发现的**请求级**缺口，
 不在本次实现范围内，但必须记账：
 
 | 缺口 | 现状 | 影响 |
 |---|---|---|
-| 视觉回灌被跳过 | 静默 `return`，无日志、无事件 | 用户不知道为什么模型「没看见图」 |
 | 前端把端点故障显示成空列表 | 与「确实没有数据」不可区分 | MCP 挂了看起来像「没配」 |
 | 技能缺失只有服务端 warning | 回滚 / 改名后用户侧无提示 | 回滚看起来成功，技能其实没回来 |
 | 重排降级只在知识库诊断里 | 聊天路径看不到 | 检索质量下降无人察觉 |
 
-前两条建议按「请求级降级也要有结构化信号」处理：日志字段固定为
+这三条建议按「请求级降级也要有结构化信号」处理：日志字段固定为
 `event=degraded`，前端至少给一条可关闭的提示；后两条属于写入侧校验与诊断透出，
 不塞进本接口——它们不是「系统状态」，是「这次请求发生了什么」。
+
+（第四条「视觉回灌被跳过」已在本次改动里补上 `workspace.image.skipped`
+事件，见 §4.3。）
 
 ## 6. 方案：登记表 + 只读快照
 
@@ -244,7 +246,7 @@ class Capability:
 
 ## 10. 后续
 
-1. 视觉回灌跳过时补结构化日志 + `workspace.image.skipped` 事件（§5 第一条）；
-2. 前端工具面板区分「空」与「加载失败」，失败时给可重试提示（§5 第二条）；
-3. 技能回滚后核对实际生效技能，不一致就在响应里标出来（§5 第三条）；
+1. ~~视觉回灌跳过时补结构化日志 + `workspace.image.skipped` 事件~~（本次已完成）；
+2. 前端工具面板区分「空」与「加载失败」，失败时给可重试提示（§5 第一条）；
+3. 技能回滚后核对实际生效技能，不一致就在响应里标出来（§5 第二条）；
 4. 登记项随新依赖增加：ONNX 嵌入、`rapidocr` 之外的本地模型、Temporal 适配层。

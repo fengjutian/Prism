@@ -970,11 +970,19 @@ export interface FlowReportAction {
   deny:number;
 }
 
+export interface FlowReportDestination {
+  /** null 表示该目的地已从白名单移除。 */
+  target:string|null;
+  allow:number;
+  deny:number;
+}
+
 export interface FlowReport {
   days:number;
   totals:Record<string,number>;
   by_level:FlowReportLevel[];
   by_action:FlowReportAction[];
+  by_destination:FlowReportDestination[];
 }
 export interface ConfidentialitySettings {
   enabled:boolean;
@@ -984,4 +992,18 @@ export interface ConfidentialitySettings {
   /** 每个键的生效来源：env（运维钉死）/ tenant（界面改的）/ default。 */
   sources:Record<string,string>;
   levels:SensitivityLevelInfo[];
- 
+  egress:EgressDestination[];
+}
+
+/** 留存策略（FR-7）。`days = 0` 或 `enabled = false` 表示不清理。 */
+export interface RetentionPolicy {
+  data_class:string;
+  label:string;
+  days:number;
+  enabled:boolean;
+  updated_at?:string|null;
+}
+
+export interface RetentionPolicies {
+  items:RetentionPolicy[];
+}

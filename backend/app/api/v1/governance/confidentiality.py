@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from hashlib import sha256
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -39,6 +40,7 @@ from app.schemas.dto import (
     EgressDestinationRead,
     ErrorEnvelope,
     FlowReportAction,
+    FlowReportDestination,
     FlowReportLevel,
     FlowReportRead,
     SensitivityLevelRead,
@@ -174,14 +176,25 @@ def read_flow_report(
     totals = {"allow": 0, "deny": 0}
     by_level: dict[str, dict[str, int]] = {}
     by_action: dict[str, dict[str, int]] = {}
+    by_destination: dict[str, dict[str, int]] = {}
     for row in rows:
         decision = "deny" if row.decision == "deny" else "allow"
-        level = sensitivity.normalize_or(
-            (row.detail or {}).get("sensitivity"), sensitivity.LOWEST
-        )
+        detail = row.detail or {}
+        level = sensitivity.normalize_or(detail.get("sensitivity"), sensitivity.LOWEST)
         totals[decision] += 1
         by_level.setdefault(level, {"allow": 0, "deny": 0})[decision] += 1
         by_action.setdefault(row.action, {"allow": 0, "deny": 0})[decision] += 1
+        # 目的地只以哈希形式落库（审计不存完整 URL 的原文），
+        # 报表再按当前白名单把哈希映射回目标；映射不到的就是已移除的目的地。
+        digest = detail.get("destination_hash")
+        if digest:
+            by_destination.setdefault(str(digest), {"allow": 0, "deny": 0})[decision] += 1
+
+    # 用**当前**白名单做映射：历史上批准过、后来被撤掉的目的地会落进「已移除」。
+    targets = {
+        sha256(rule.target.encode()).hexdigest(): rule.target
+        for rule in data_egress.rules_for(current_tenant())
+    }
 
     return FlowReportRead(
         days=days,
@@ -197,5 +210,15 @@ def read_flow_report(
         by_action=[
             FlowReportAction(action=action, allow=counts["allow"], deny=counts["deny"])
             for action, counts in sorted(by_action.items())
+        ],
+        by_destination=[
+            FlowReportDestination(
+                target=targets.get(digest),
+                allow=counts["allow"],
+                deny=counts["deny"],
+            )
+            for digest, counts in sorted(
+                by_destination.items(), key=lambda item: -(item[1]["allow"] + item[1]["deny"])
+            )
         ],
     )

@@ -7,7 +7,7 @@ import type {Agent,Me,Memory as MemoryRow} from "../../types";
 import {time} from "../../shared/format";
 import {MemoryTransfer} from "./MemoryTransfer";
 import {MemoryPolicy} from "./MemoryPolicy";
-import {MemoryCandidates} from "./MemoryCandidates";
+import {MemoryReview} from "./MemoryReview";
 import {usePreferences} from "../../preferences/Preferences";
 
 export function MemoryPanel({agents,me,onError,initialFocus}:{
@@ -94,7 +94,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
           {!shown.length&&<tr><td colSpan={4}>{t(loading?"加载中…":"还没有记忆。")}</td></tr>}
         </tbody>
       </Table>
-      {me?.permissions.includes("write:agents")&&<MemoryCandidates agents={agents}
+      {me?.permissions.includes("write:agents")&&<MemoryReview agents={agents}
         onError={onError} onChanged={()=>void reload(query||undefined)}/>}
       {me?.permissions.includes("write:agents")&&<MemoryPolicy agents={agents}/>}
     </section>

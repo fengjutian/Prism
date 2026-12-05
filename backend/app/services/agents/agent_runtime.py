@@ -1194,8 +1194,20 @@ class AgentRuntime:
             require_vision_model(
                 state.agent.model, resolved_provider_id(state.agent.model)
             )
-        except AppError:
-            # 模型吃不了图片 → 这一轮就不带图，工具结果的回灌不受影响
+        except AppError as exc:
+            # 模型吃不了图片 → 这一轮就不带图，工具结果的回灌不受影响。
+            # 但这不该是**无声的**：用户会以为模型「看过图」，其实是整段被丢了。
+            # 事件里只记原因与张数，不记路径（路径可能带用户数据）。
+            logger.info(
+                "workspace images skipped: vision unavailable",
+                extra={"fields": {"model": state.agent.model, "count": len(artifact_ids)}},
+            )
+            state.recorder.event(
+                "workspace.image.skipped",
+                reason="vision_unavailable",
+                count=len(artifact_ids),
+                detail=exc.message,
+            )
             return
         images = collect_workspace_images(db, artifact_ids)
         if not images:

@@ -80,13 +80,6 @@ function Editor({agentId}:{agentId:string}){
       <Button disabled={busy} onClick={()=>void save(review.policy)}>{t("保存资料")}</Button>
       <p className="muted">{t("对账状态")}：{statusLabel(recordStatus)}</p>
       <Button disabled={busy} onClick={()=>void reconcile()}>{t("语义对账")}</Button>
-      <h4>{t("待审记忆")}</h4>
-      {!review.pending.length&&<p>{t("暂无待审记忆")}</p>}
-      {review.pending.map(memory=><div key={memory.id}>
-        <p>{memory.content}</p>
-        <Button disabled={busy} onClick={()=>decide(memory.id,false)}>{t("保留召回")}</Button>{" "}
-        <Button disabled={busy} onClick={()=>decide(memory.id,true)}>{t("暂停召回")}</Button>
-      </div>)}
       {review.decided.length>0&&<h4>{t("已审记忆")}</h4>}
       {review.decided.map(memory=>{
         const paused=review.policy.suppressed_ids.includes(memory.id);

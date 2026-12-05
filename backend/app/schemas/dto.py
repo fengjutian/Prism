@@ -2240,6 +2240,14 @@ class FlowReportAction(BaseModel):
     deny: int = 0
 
 
+class FlowReportDestination(BaseModel):
+    """按目的地聚合。`target` 为 None 表示该目的地已从白名单移除。"""
+
+    target: str | None = None
+    allow: int = 0
+    deny: int = 0
+
+
 class FlowReportRead(BaseModel):
     """数据流向报表：只含聚合计数，不含任何内容。
 
@@ -2251,6 +2259,7 @@ class FlowReportRead(BaseModel):
     totals: dict[str, int] = Field(default_factory=dict)
     by_level: list[FlowReportLevel] = Field(default_factory=list)
     by_action: list[FlowReportAction] = Field(default_factory=list)
+    by_destination: list[FlowReportDestination] = Field(default_factory=list)
 
 class RetentionPolicyRead(BaseModel):
     """一类数据的留存策略。`days = 0` 或 `enabled = False` 表示不清理。"""

@@ -419,7 +419,7 @@ def test_runtime_feeds_workspace_images_to_the_next_request(monkeypatch):
 
 
 def test_runtime_skips_workspace_images_for_text_only_models():
-    """视觉模型不可用时安静跳过：不报错、不中断运行。"""
+    """视觉模型不可用时跳过图片，但**留下结构化信号**：不报错、不中断运行。"""
     with SessionLocal() as db:
         artifact_id = _register_artifact(
             db, invocation_id="inv_ws_text_only", path="chart.png", data=PIXEL_PNG_BYTES
@@ -430,7 +430,11 @@ def test_runtime_skips_workspace_images_for_text_only_models():
         )
 
     assert len(state.messages) == 1
-    assert state.recorder.events == []
+    # 跳过不是无声的：事件里带原因与张数，不带路径
+    assert state.recorder.events[0][0] == "workspace.image.skipped"
+    assert state.recorder.events[0][1]["reason"] == "vision_unavailable"
+    assert state.recorder.events[0][1]["count"] == 1
+    assert "path" not in state.recorder.events[0][1]
 
 
 def test_runtime_ignores_tool_results_without_artifacts():

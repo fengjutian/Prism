@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from "react";
 import {
-  Button, Card, Checkbox, Empty, Input, List, Modal, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload,
+  Alert, Button, Card, Checkbox, Empty, Input, List, Modal, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload,
 } from "../../shared/ui/kit";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
@@ -55,6 +55,9 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [activeTab,setActiveTab]=useState("registered");
+  // 端点故障与「确实没有」必须分开：静默降级成空列表，会让 MCP 挂了
+  // 看起来像「没配」——用户于是去配一个其实已经配好的东西。
+  const [failed,setFailed]=useState({plugins:false,hooks:false,mcp:false});
   // 每 Agent 配置：字段来自插件清单，值按 Agent 存。
   const [configOpen,setConfigOpen]=useState(false);
   const [configPlugin,setConfigPlugin]=useState<Plugin|null>(null);
@@ -69,14 +72,23 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
   const canManageMarket=me?.platform_admin ?? false;
 
   const reload=useCallback(async()=>{
+    // 每次重载先复位故障标记：上一次失败不该永久挂在界面上
+    setFailed((prev)=>({...prev,plugins:false,hooks:false}));
     try {
       const [toolPage,auditPage,pluginList,hookList,actionList]=await Promise.all([
         api.tools(),
         api.auditLogs(20),
-        // 插件端点不可用时降级为空列表，不让整个工具面板挂掉。
-        api.plugins().catch(()=>[] as Plugin[]),
-        // 钩子视图同样降级：拿不到就当「一个都没启用」。
-        api.pluginHooks().catch(()=>({bindings:[],available:[]}) as PluginHookList),
+        // 插件端点不可用时降级为空列表，不让整个工具面板挂掉；
+        // 但要记下「这是失败」——否则空列表会被读成「没有插件」。
+        api.plugins().catch(()=>{
+          setFailed((prev)=>({...prev,plugins:true}));
+          return [] as Plugin[];
+        }),
+        // 钩子视图同样降级：拿不到就说「状态未知」，不假装「一个都没启用」。
+        api.pluginHooks().catch(()=>{
+          setFailed((prev)=>({...prev,hooks:true}));
+          return {bindings:[],available:[]} as PluginHookList;
+        }),
         // 动作清单同样按需拉取：拿不到就退回手填前缀。
         api.auditActions().catch(()=>[] as string[]),
       ]);
@@ -187,6 +199,7 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
 
   /** MCP 清单：端点不可用时降级为空列表，不让整个工具面板挂掉。 */
   async function reloadMcp() {
+    setFailed((prev)=>({...prev,mcp:false}));
     try {
       const [serverList,marketList]=await Promise.all([
         api.mcpServers(),
@@ -194,7 +207,11 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
       ]);
       setMcpServers(serverList.servers??[]);
       setMcpMarket(marketList.entries??[]);
-    } catch(err) { onError(err); }
+    } catch(err) {
+      // 同插件分区：空列表 + 一条「加载失败」，而不是让人以为没配
+      setFailed((prev)=>({...prev,mcp:true}));
+      onError(err);
+    }
   }
 
   async function uploadMcpPackage(file:File) {
@@ -420,6 +437,14 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         <Typography.Paragraph type="secondary">
           {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
         </Typography.Paragraph>
+        {failed.plugins&&<Alert type="warning" showIcon
+          message={t("插件目录加载失败")}
+          description={t("下面的空列表不代表没有插件——服务端插件接口当前不可用。")}
+          action={<Button size="small" onClick={()=>void reload()}>{t("重试")}</Button>}/>}
+        {!failed.plugins&&failed.hooks&&<Alert type="warning" showIcon
+          message={t("钩子状态加载失败")}
+          description={t("插件可以照常使用，但钩子开关显示的状态可能不准。")}
+          action={<Button size="small" onClick={()=>void reload()}>{t("重试")}</Button>}/>}
         <List size="small" loading={loading} dataSource={plugins}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("插件目录里没有可用插件。")}/>}}
           renderItem={(plugin)=>{
@@ -514,6 +539,10 @@ export function ToolsPanel({agents,me,onError}:{agents:Agent[];me:Me|null;onErro
         <Typography.Paragraph type="secondary">
           {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
         </Typography.Paragraph>
+        {failed.mcp&&<Alert type="warning" showIcon
+          message={t("MCP 服务器加载失败")}
+          description={t("下面的空列表不代表没有服务器——MCP 接口当前不可用。")}
+          action={<Button size="small" onClick={()=>void reloadMcp()}>{t("重试")}</Button>}/>}
         <List size="small" dataSource={mcpServers}
           locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有声明或安装任何 MCP 服务器。")}/>}}
           renderItem={(server)=><List.Item actions={server.source==="installed"
