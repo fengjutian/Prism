@@ -261,3 +261,28 @@ def test_distill_respects_limit(client, agent, conversation, monkeypatch, limit)
 
     body = client.post(f"/api/v1/conversations/{conversation['id']}/memories/distill").json()
     assert len(body) == settings_limit
+
+
+def test_memory_detail_exposes_evidence(client):
+    created = _add_memory(client, "证据链测试：发布前跑全量")
+    response = client.get(f"/api/v1/memories/{created['id']}/detail")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["content"] == "证据链测试：发布前跑全量"
+    assert body["quote"]
+    assert len(body["evidence"]) >= 1
+    assert any("发布前跑全量" in item["content"] for item in body["evidence"])
+
+
+def test_memory_detail_missing_is_404(client):
+    assert client.get("/api/v1/memories/missing/detail").status_code == 404
+
+
+def test_list_memories_paginates(client):
+    for index in range(3):
+        _add_memory(client, f"分页记忆 {index}")
+    first = client.get("/api/v1/memories", params={"limit": 2, "offset": 0}).json()
+    assert first["total"] == 3
+    assert len(first["items"]) == 2
+    second = client.get("/api/v1/memories", params={"limit": 2, "offset": 2}).json()
+    assert len(second["items"]) == 1

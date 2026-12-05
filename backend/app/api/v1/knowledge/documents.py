@@ -23,7 +23,7 @@ from app.schemas.dto import (
     IndexJobRead,
     KnowledgeChunkCorrection,
     KnowledgeChunkRead,
-    KnowledgeDocumentMetadata,
+    KnowledgeDocumentMetadataUpdate,
     KnowledgeDocumentRead,
     KnowledgeDocumentRename,
     KnowledgeDocumentTextRead,
@@ -166,7 +166,7 @@ def queue_document_text_update(
 def update_document_metadata(
     base_id: str,
     document_id: str,
-    payload: KnowledgeDocumentMetadata,
+    payload: KnowledgeDocumentMetadataUpdate,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
@@ -176,8 +176,23 @@ def update_document_metadata(
     if document.knowledge_base_id != base.id:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
     fields = payload.model_dump(exclude_unset=True)
+    level = fields.pop("sensitivity", None)
     for field, value in fields.items():
+        if value is None:
+            continue
         setattr(document, field, value.strip())
+    if level is not None and level != document.sensitivity:
+        # 级别变更单独留痕：`sensitivity.downgrade` 能回答「谁把机密降成了公开」。
+        sensitivity.record_change(
+            db,
+            resource_type="knowledge_document",
+            resource_id=document.id,
+            old=document.sensitivity,
+            new=level,
+        )
+        document.sensitivity = level
+        document.sensitivity_source = "manual"
+        fields["sensitivity"] = level
     if fields:
         AuditService(db).record(
             action="knowledge.document.metadata.update",

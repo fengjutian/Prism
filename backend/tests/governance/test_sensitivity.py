@@ -430,3 +430,38 @@ def test_flow_report_requires_policy_permission(client, make_key):
         headers={"Authorization": f"Bearer {make_key('developer')}"},
     )
     assert response.status_code == 403
+
+def test_document_level_is_editable_and_audited(client):
+    """文档级打标不能只在创建时能设：标错了必须能改，且改级别要留痕。"""
+    base = _create_base(client, "L3")
+    document = _add_document(client, base["id"])
+    assert document["sensitivity"] == "L3"
+
+    response = client.patch(
+        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/metadata",
+        json={"sensitivity": "L2"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["sensitivity"] == "L2"
+    assert body["sensitivity_source"] == "manual"
+
+    with SessionLocal() as db:
+        entry = db.scalar(
+            select(AuditLog).where(AuditLog.action == "sensitivity.downgrade")
+        )
+    assert entry is not None
+    assert entry.detail["resource_type"] == "knowledge_document"
+    assert entry.detail["from"] == "L3" and entry.detail["to"] == "L2"
+
+
+def test_document_metadata_update_keeps_other_fields(client):
+    base = _create_base(client, "L1")
+    document = _add_document(client, base["id"])
+    response = client.patch(
+        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/metadata",
+        json={"category": "运维"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["category"] == "运维"
+    assert response.json()["sensitivity"] == "L1"

@@ -534,6 +534,19 @@ class KnowledgeDocumentMetadata(BaseModel):
     source: str = Field(default="", max_length=500)
 
 
+class KnowledgeDocumentMetadataUpdate(BaseModel):
+    """文档元数据更新（PATCH 语义）：只改传了的字段。
+
+    单独一个类型而不是复用 `KnowledgeDocumentMetadata`：后者同时被会话的
+    知识库筛选条件使用，往里加 `sensitivity` 会让筛选参数莫名多出一个字段。
+    """
+
+    category: str | None = Field(default=None, max_length=120)
+    source: str | None = Field(default=None, max_length=500)
+    # 文档级数据级别（V0.5）；下调会写 `sensitivity.downgrade` 审计。
+    sensitivity: SensitivityLevel | None = None
+
+
 class ConversationCreate(BaseModel):
     title: str = Field(default="New conversation", max_length=200)
     # ask / plan / craft；缺省用服务端默认值（craft）
@@ -1193,6 +1206,30 @@ class MemoryCandidateRead(BaseModel):
     importance: str
     subject: str
     created_at: UtcDatetime
+
+
+class MemoryEvidenceRead(BaseModel):
+    id: str
+    content: str
+    event_type: str
+    timestamp: UtcDatetime
+
+
+class MemoryDetailRead(BaseModel):
+    """一条记忆的完整证据链（L2 + L0）。"""
+
+    id: str
+    content: str
+    quote: str
+    confidence: str
+    importance: str
+    occurred_at: UtcDatetime
+    created_at: UtcDatetime
+    agent_id: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    sensitivity: str = "L1"
+    source_conversation_id: str | None = None
+    evidence: list[MemoryEvidenceRead] = Field(default_factory=list)
 
 
 class ApprovalPending(BaseModel):

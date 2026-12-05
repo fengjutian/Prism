@@ -393,6 +393,16 @@ export interface MemoryPolicy {
  profile:string; instructions:string; suppressed_ids:string[]; reviewed_ids:string[];
 }
 
+export interface MemoryEvidence {
+ id:string; content:string; event_type:string; timestamp:string;
+}
+
+export interface MemoryDetail {
+ id:string; content:string; quote:string; confidence:string; importance:string;
+ occurred_at:string; created_at:string; agent_id:string|null; tags:string[];
+ sensitivity?:string; source_conversation_id:string|null; evidence:MemoryEvidence[];
+}
+
 export interface MemoryCandidate {
  id:string; title:string; assertion:string; quote:string; status:string;
  confidence:string; importance:string; subject:string; created_at:string;
@@ -469,6 +479,11 @@ export interface KnowledgeFolderSyncEntry {
 
 export interface KnowledgeDocumentMetadata {
  category?:string; source?:string;
+}
+
+/** 文档元数据更新：比筛选条件多一个级别（V0.5）。 */
+export interface KnowledgeDocumentMetadataUpdate extends KnowledgeDocumentMetadata {
+ sensitivity?:SensitivityLevel;
 }
 
 /** 索引任务：文件上传后排队的解析/OCR/切块任务。 */
@@ -779,6 +794,24 @@ export interface RuntimeSettingItem {
 }
 
 export interface RuntimeSettingsRead { enabled:boolean; items:RuntimeSettingItem[] }
+
+/**
+ * 部署级能力的当前状态。
+ *
+ * `degraded` 与 `disabled` 必须分开：前者缺依赖/配置、需要动作，
+ * 后者是产品决定（例如浏览器默认关闭）——混在一起看板会永远「红着」。
+ */
+export interface CapabilityStatus {
+  id:string; area:string; label:string;
+  status:"available"|"degraded"|"disabled"|"unknown";
+  reason:string; fix:string; location:string;
+}
+
+export interface DegradationReport {
+  generated_at:string;
+  summary:Record<string,number>;
+  capabilities:CapabilityStatus[];
+}
 
 /** 一个键当前实际生效的值。 */
 export interface RuntimeSettingEffective { key:string; value:unknown; source:string }

@@ -43,7 +43,7 @@
 | 运行时配置管理（租户级覆盖、加密落库、热生效） | ✅ 已实现（默认关闭） | [runtime-settings.md](operations/runtime-settings.md) | 本次改动 |
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](operations/server-i18n.md) | 本次改动 |
 | 版本信息与更新可用性检查（不做自更新） | ✅ 已实现（更新检查默认关闭） | [version-and-update-check.md](operations/version-and-update-check.md) | 本次改动 |
-| 降级登记表（部署级能力降级快照） | ✅ 已实现（6 项能力探测；前端不做） | [graceful-degradation.md](operations/graceful-degradation.md) | 本次改动 |
+| 降级登记表（部署级能力降级快照） | ✅ 已实现（6 项能力探测 + 运行时设置页展示） | [graceful-degradation.md](operations/graceful-degradation.md) | 本次改动 |
 | 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ 已实现（前端未做） | [persona-runtime-switch.md](agents/persona-runtime-switch.md) | 本次改动 |
 | 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（前端预设改读接口，能力可界面编辑） | [model-provider-presets.md](models/model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |

@@ -2,7 +2,8 @@
 
 > 对标：Spring Boot Actuator 的 health indicator 分级、Kubernetes 的 `Ready` / `Available`
 > conditions——借的是「状态分四态、不糊成布尔」，不引入任何依赖。
-> 状态：**已实现**（v1：6 项部署级能力探测 + 只读接口；请求级降级仍走日志与运行事件）
+> 状态：**已实现**（v1：6 项部署级能力探测 + 只读接口 + 运行时设置页展示；
+> 请求级降级仍走日志与运行事件）
 
 配套：[版本与更新检查](version-and-update-check.md)、[AI 网关](../models/ai-gateway.md)、
 [持久化记忆库](../knowledge/memory-library.md)、[执行器沙箱后端](../execution/executor-sandbox-backends.md)、
@@ -220,6 +221,14 @@ class Capability:
 **不放进 `/health`**：健康检查的语义是「进程能不能服务请求」，没装 Pillow 的实例
 照样健康。混进去会让编排系统去重启一个没病的容器。
 
+前端在**运行时设置页**底部（`CapabilityDegradations`）：
+
+- 顶部四个计数（正常 / 降级 / 已关闭 / 未知），「已关闭」单独计数，不与「降级」合并；
+- 表格列出能力、状态、原因、恢复命令、代码位置；
+- **读不到时显示「降级状态加载失败 + 重试」，不显示空表**——空表会被读成
+  「一切正常」，那是这类看板最坏的误导；
+- 与运行时配置**分开请求**：配置开关关着时仍然显示降级快照。
+
 ## 8. 边界（不做什么）
 
 - **不做自动修复**：不在启动时 `pip install`，也不自动改配置；
@@ -228,8 +237,7 @@ class Capability:
 - **不登记请求级降级**（见 §2），也不做「历史降级次数」统计——那是日志/指标的事；
 - **不跨进程汇总**：每个 worker 各报各的。多副本下部署形态一致，差异只会来自
   热更新，这一版不为此引入中心存储；
-- **不做前端页面**：接口先立住，界面等有第二个消费者再说（避免为一个只读列表
-  加一个永久的导航项）。
+- **不新开导航项**：前端嵌在运行时设置页底部，不为一个只读列表加一级菜单。
 
 ## 9. 测试
 
@@ -241,6 +249,11 @@ class Capability:
 - 缺 `SECRETS_KEY` → `degraded`，理由里带 503；配了 → `available`；
 - `BROWSER_ENABLED=false` → `disabled`（不是故障）；
 - 探测抛异常 → 该项 `unknown`，整张表照常返回。
+
+前端 `frontend/src/features/organization/RuntimeSettingsPanel.test.tsx`：
+
+- 按四态渲染能力、原因与恢复方式；`disabled` 显示「已关闭」而不是「降级」；
+- 接口失败 → 「降级状态加载失败」而不是空表；点重试后恢复正常列表。
 
 ## 10. 后续
 

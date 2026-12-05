@@ -5,6 +5,7 @@ import {
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {ApiError,api} from "../../api";
 import type {RuntimeSettingItem} from "../../types";
+import {CapabilityDegradations} from "./CapabilityDegradations";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 
@@ -164,13 +165,17 @@ export function RuntimeSettingsPanel({canManage,onError}:{
 
   if(loading) return <div role="status" className="muted">{t("加载中…")}</div>;
 
-  if(enabled===false) return <Alert type="info" showIcon
-    message={t("运行时配置管理未启用")}
-    description={<Space direction="vertical" size={4}>
-      <span>{t("在服务端 .env 里设置 RUNTIME_SETTINGS_ENABLED=true 并重启后可用。")}</span>
-      <span>{t("写入还需要 SECRETS_KEY（值会加密落库）；只读查看则不需要。")}</span>
-      <Typography.Text code>RUNTIME_SETTINGS_ENABLED=true</Typography.Text>
-    </Space>}/>;
+  if(enabled===false) return <div className="runtime-settings-panel">
+    <Alert type="info" showIcon
+      message={t("运行时配置管理未启用")}
+      description={<Space direction="vertical" size={4}>
+        <span>{t("在服务端 .env 里设置 RUNTIME_SETTINGS_ENABLED=true 并重启后可用。")}</span>
+        <span>{t("写入还需要 SECRETS_KEY（值会加密落库）；只读查看则不需要。")}</span>
+        <Typography.Text code>RUNTIME_SETTINGS_ENABLED=true</Typography.Text>
+      </Space>}/>
+    {/* 配置开关关着，不代表部署能力缺失——照常显示降级快照 */}
+    <CapabilityDegradations/>
+  </div>;
 
   return <div className="runtime-settings-panel">
     <Typography.Paragraph type="secondary">
@@ -180,6 +185,8 @@ export function RuntimeSettingsPanel({canManage,onError}:{
       message={t("当前角色只能查看（修改需要 admin）。")}/>}
     <Table<RuntimeSettingItem> rowKey="key" size="small" columns={columns}
       dataSource={items} pagination={false} loading={loading} scroll={{x:760}}/>
+
+    <CapabilityDegradations/>
 
     <Modal open={editing!==null} title={editing?t("编辑：{0}",t(editing.label)):""}
       onCancel={()=>setEditing(null)} onOk={()=>void save()} confirmLoading={saving}

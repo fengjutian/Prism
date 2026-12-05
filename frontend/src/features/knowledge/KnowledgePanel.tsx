@@ -94,7 +94,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
   const [query,setQuery]=useState("");
   const [categoryFilter,setCategoryFilter]=useState("");
   const [sourceFilter,setSourceFilter]=useState("");
-  const [metadataDraft,setMetadataDraft]=useState<{document:KnowledgeDocument;category:string;source:string}|null>(null);
+  const [metadataDraft,setMetadataDraft]=useState<{document:KnowledgeDocument;category:string;source:string;sensitivity:SensitivityLevel}|null>(null);
   const [searched,setSearched]=useState(false);
   const [passage,setPassage]=useState<{hit:KnowledgeSearchHit;items:KnowledgePassage[]}|null>(null);
   const [failedOnly,setFailedOnly]=useState(false);
@@ -393,10 +393,10 @@ export function KnowledgePanel({me,onError,initialFocus}:{
 
   async function saveDocumentMetadata() {
     if(!metadataDraft||busy) return;
-    const {document,category,source}=metadataDraft;
+    const {document,category,source,sensitivity:level}=metadataDraft;
     setBusy(true);
     try {
-      await api.updateKnowledgeDocumentMetadata(document.knowledge_base_id,document.id,{category,source});
+      await api.updateKnowledgeDocumentMetadata(document.knowledge_base_id,document.id,{category,source,sensitivity:level});
       setMetadataDraft(null);
       await reloadDocuments(document.knowledge_base_id);
     } catch(err) { onError(err); }
@@ -471,6 +471,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         {folder===null&&item.folder_path&&<Typography.Text type="secondary">{item.folder_path}</Typography.Text>}
         {item.category&&<Typography.Text type="secondary">{t("分类")} · {item.category}</Typography.Text>}
         {item.source&&<Typography.Text type="secondary">{t("来源")} · {item.source}</Typography.Text>}
+        {item.sensitivity&&item.sensitivity!=="L1"&&<Tag color={item.sensitivity==="L4"?"error":"warning"}>{item.sensitivity}</Tag>}
         {focusedHere?.document.id===item.id&&
           <Typography.Text type="secondary">{t("搜索命中")} · {focusedHere.excerpt}</Typography.Text>}
         {item.index_status==="failed"&&item.index_error&&
@@ -499,7 +500,7 @@ export function KnowledgePanel({me,onError,initialFocus}:{
           icon={<ListTree size={14} aria-hidden="true"/>}
           onClick={()=>setChunkDocument(item)}>{t("查看分块")}</Button>}
         {canWrite&&<Button type="text" size="small" disabled={busy}
-          onClick={()=>setMetadataDraft({document:item,category:item.category??"",source:item.source??""})}>
+          onClick={()=>setMetadataDraft({document:item,category:item.category??"",source:item.source??"",sensitivity:item.sensitivity ?? "L1"})}>
           {t("编辑元数据")}
         </Button>}
         {canWrite&&<Button type="text" size="small" disabled={busy}
@@ -798,6 +799,16 @@ export function KnowledgePanel({me,onError,initialFocus}:{
         <label>{t("来源")}
           <UiInput value={metadataDraft.source} maxLength={500} disabled={busy}
             onChange={event=>setMetadataDraft({...metadataDraft,source:event.target.value})}/>
+        </label>
+        <label>{t("数据级别")}
+          <select value={metadataDraft.sensitivity} disabled={busy}
+            onChange={event=>setMetadataDraft({...metadataDraft,sensitivity:event.target.value as SensitivityLevel})}>
+            {(["L1","L2","L3","L4"] as SensitivityLevel[]).map(level=>
+              <option key={level} value={level}>{level} · {t(({
+                L1:"公开",L2:"内部",L3:"机密",L4:"绝密",
+              } as Record<SensitivityLevel,string>)[level])}</option>)}
+          </select>
+          <small className="muted">{t("下调级别会写一条 sensitivity.downgrade 审计。")}</small>
         </label>
         <UiButton type="submit" variant="primary" disabled={busy}>{t("保存")}</UiButton>
       </form>}

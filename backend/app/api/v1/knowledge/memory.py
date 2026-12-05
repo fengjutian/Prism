@@ -22,7 +22,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Message
-from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryRead, Page
+from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryDetailRead, MemoryRead, Page
 from app.services.audit.service import AuditService
 from app.services.governance import abac, sensitivity
 from app.services.memory_store.library import LibraryStore, MemoryItem
@@ -220,6 +220,19 @@ def list_memories(
     store = LibraryStore(db, principal.tenant_id)
     items, total = store.list(agent_id=agent_id, query=q, limit=limit, offset=offset)
     return Page[MemoryRead](items=[_read(item) for item in items], total=total, limit=limit, offset=offset)
+
+
+@router.get("/memories/{memory_id}/detail", response_model=MemoryDetailRead, responses=_ERRORS)
+def memory_detail(
+    memory_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """记忆的完整证据链：断言 + 原话 + 来源事件 + 标注。"""
+    detail = LibraryStore(db, principal.tenant_id).detail(memory_id)
+    if detail is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Memory not found", status_code=404)
+    return detail
 
 
 @router.get("/memories/{memory_id}", response_model=MemoryRead, responses=_ERRORS)

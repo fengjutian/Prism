@@ -29,6 +29,20 @@ const mocks = vi.hoisted(() => ({
   })),
   saveRuntimeSetting: vi.fn(async () => ({})),
   clearRuntimeSetting: vi.fn(async () => undefined),
+  degradations: vi.fn(async () => ({
+    generated_at:"2026-12-05T00:00:00Z",
+    summary:{total:3,available:1,degraded:1,disabled:1,unknown:0},
+    capabilities:[
+      {id:"upload.multipart",area:"上传",label:"文件上传",status:"degraded",
+        reason:"未安装 python-multipart：五个上传端点返回 501，其余接口正常",
+        fix:"pip install python-multipart 后重启",location:"backend/app/api/uploads.py"},
+      {id:"tools.browser",area:"工具",label:"浏览器自动化",status:"disabled",
+        reason:"BROWSER_ENABLED=false（默认关闭，不是故障）",
+        fix:"设置 BROWSER_ENABLED=true",location:"backend/app/services/browser/tools.py"},
+      {id:"knowledge.ocr",area:"知识库",label:"扫描件 OCR",status:"available",
+        reason:"引擎：local",fix:"安装 rapidocr",location:"backend/app/services/knowledge_base/ocr.py"},
+    ],
+  })),
   preferences: vi.fn(async () => ({preferences:{}})),
   savePreferences: vi.fn(async () => ({preferences:{}})),
 }));
@@ -40,6 +54,7 @@ vi.mock("../../api", () => ({
     runtimeSettingsEffective: mocks.runtimeSettingsEffective,
     saveRuntimeSetting: mocks.saveRuntimeSetting,
     clearRuntimeSetting: mocks.clearRuntimeSetting,
+    degradations: mocks.degradations,
     preferences: mocks.preferences,
     savePreferences: mocks.savePreferences,
   },
@@ -104,5 +119,37 @@ describe("运行时配置面板",()=>{
       .filter((item)=>item.textContent==="编辑"||item.textContent==="清除");
     expect(actions.length).toBeGreaterThan(0);
     expect(actions.every((item)=>item.hasAttribute("disabled"))).toBe(true);
+  });
+});
+
+describe("能力与降级",()=>{
+  it("按四态渲染能力、原因与恢复方式",async()=>{
+    const container=await render(true);
+    const html=container.innerHTML;
+    expect(html).toContain("能力与降级");
+    expect(html).toContain("文件上传");
+    expect(html).toContain("降级");
+    expect(html).toContain("未安装 python-multipart");
+    expect(html).toContain("pip install python-multipart 后重启");
+    // 默认关闭不算故障
+    expect(html).toContain("已关闭");
+    expect(html).toContain("正常 1");
+  });
+
+  it("接口失败时不显示空表，给重试",async()=>{
+    mocks.degradations.mockImplementationOnce(async()=>{throw new Error("boom");});
+    const container=await render(true);
+    let html=container.innerHTML;
+    expect(html).toContain("降级状态加载失败");
+    expect(html).not.toContain("文件上传");
+
+    const retry=[...container.querySelectorAll("button")]
+      .find((item)=>(item.textContent??"").includes("重试"));
+    expect(retry).toBeTruthy();
+    act(()=>{retry?.dispatchEvent(new MouseEvent("click",{bubbles:true}));});
+    await act(async()=>{await Promise.resolve();});
+    html=container.innerHTML;
+    expect(html).not.toContain("降级状态加载失败");
+    expect(html).toContain("文件上传");
   });
 });

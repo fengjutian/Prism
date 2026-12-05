@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,BrowserSession,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,ConfidentialitySettings,FlowReport,RetentionPolicies,RetentionPolicy,SensitivityLevel,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,MemoryCandidate,MemoryPolicy,MemoryReviewItem,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,DegradationReport,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,BrowserSession,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,ConfidentialitySettings,FlowReport,RetentionPolicies,RetentionPolicy,SensitivityLevel,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,MemoryCandidate,MemoryDetail,MemoryPolicy,MemoryReviewItem,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
@@ -392,6 +392,8 @@ export const api={
    body:JSON.stringify({command,conversation_id:conversationId,args})}),
  runtimeSettings:()=>request<RuntimeSettingsRead>("/runtime-settings"),
  runtimeSettingsEffective:()=>request<RuntimeSettingsEffective>("/runtime-settings/effective"),
+ /** 部署级降级快照：只读、不联网探测，单个探测失败记为 unknown。 */
+ degradations:()=>request<DegradationReport>("/operations/degradations"),
  saveRuntimeSetting:(key:string,value:number|boolean|string)=>
   request<RuntimeSettingItem>(`/runtime-settings/${encodeURIComponent(key)}`,{
    method:"PUT",body:JSON.stringify({value}),
@@ -713,11 +715,16 @@ export const api={
   request<{membership_id:string;tenant_id:string;subject:string;role:string}>(
    "/invitations/accept",{method:"POST",body:JSON.stringify({token})}),
 
- memories:(q?:string)=>request<Page<Memory>>(`/memories${q?`?q=${encodeURIComponent(q)}`:""}`),
+ memories:(q?:string,limit=20,offset=0)=>{
+  const params=new URLSearchParams({limit:String(limit),offset:String(offset)});
+  if(q) params.set("q",q);
+  return request<Page<Memory>>(`/memories?${params.toString()}`);
+ },
  memory:(id:string)=>request<Memory>(`/memories/${encodeURIComponent(id)}`),
  createMemory:(data:{content:string;tags?:string[];agent_id?:string})=>
   request<Memory>("/memories",{method:"POST",body:JSON.stringify(data)}),
  deleteMemory:(id:string)=>request<void>(`/memories/${id}`,{method:"DELETE"}),
+ memoryDetail:(id:string)=>request<MemoryDetail>(`/memories/${encodeURIComponent(id)}/detail`),
  memoryReview:(agentId:string)=>
   request<{items:MemoryReviewItem[]}>(`/agents/${encodeURIComponent(agentId)}/memory-review`),
  memoryPolicy:(agentId:string)=>
@@ -867,7 +874,7 @@ export const api={
  ocrStatus:()=>request<OcrStatus>("/knowledge-ocr-status"),
  deleteKnowledgeDocument:(baseId:string,id:string)=>
   request<void>(`/knowledge-bases/${baseId}/documents/${id}`,{method:"DELETE"}),
- updateKnowledgeDocumentMetadata:(baseId:string,id:string,metadata:import("./types").KnowledgeDocumentMetadata)=>
+ updateKnowledgeDocumentMetadata:(baseId:string,id:string,metadata:import("./types").KnowledgeDocumentMetadataUpdate)=>
   request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/metadata`,
    {method:"PATCH",body:JSON.stringify(metadata)}),
  searchKnowledge:(baseId:string,query:string,limit=4,includeDiagnostics=false,filters?:import("./types").KnowledgeDocumentMetadata)=>

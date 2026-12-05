@@ -322,6 +322,39 @@ class LibraryStore:
                 return self._item(atom, scope)
         return None
 
+    def detail(self, atom_id: str) -> dict[str, Any] | None:
+        """一条记忆的完整证据链：断言、原话、来源事件、标注。"""
+        for scope in [*self._agent_ids(), None]:
+            with open_memory(self.tenant_id, scope) as memory:
+                atom = memory.get_atom(atom_id)
+                if atom is None:
+                    continue
+                events = memory.get_raw_events_by_ids(list(atom.raw_event_ids or []))
+            item = self._item(atom, scope)
+            return {
+                "id": atom.id,
+                "content": atom.assertion,
+                "quote": atom.verbatim_quote,
+                "confidence": atom.confidence,
+                "importance": atom.importance,
+                "occurred_at": _as_utc(atom.occurred_at),
+                "created_at": item.created_at,
+                "agent_id": item.agent_id,
+                "tags": list(item.tags),
+                "sensitivity": item.sensitivity,
+                "source_conversation_id": item.source_conversation_id,
+                "evidence": [
+                    {
+                        "id": event.id,
+                        "content": event.content,
+                        "event_type": event.event_type,
+                        "timestamp": _as_utc(event.timestamp),
+                    }
+                    for event in events
+                ],
+            }
+        return None
+
     def all_for_agent(self, agent_id: str) -> list[MemoryItem]:
         with open_memory(self.tenant_id, agent_id) as memory:
             atoms = memory.list_atoms(limit=1000)

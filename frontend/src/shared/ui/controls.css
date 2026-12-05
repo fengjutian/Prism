@@ -59,6 +59,9 @@
 .memory-candidate + .memory-candidate { margin-top:10px; }
 .memory-candidate-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
 .memory-candidate-quote { margin:0; color:var(--muted); overflow-wrap:anywhere; }
+.memory-row-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.memory-pager { display:flex; align-items:center; gap:10px; justify-content:flex-end; margin:12px 0 4px; }
+.memory-pager .muted { margin-right:auto; }
 .ctl-select-trigger {
   display:flex; justify-content:space-between; align-items:center; gap:8px;
   width:100%; min-height:40px; padding:8px 12px; border:1px solid var(--line);
