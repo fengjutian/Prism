@@ -158,3 +158,28 @@ def test_delete_agent_cascades_conversations_and_messages(client, agent, convers
 
 def test_delete_missing_agent_returns_404(client):
     assert client.delete("/api/v1/agents/nope").status_code == 404
+
+
+def test_eval_agents_are_hidden_from_the_list_by_default(client):
+    """评测每跑一个用例就建一个 `eval:` 前缀的 Agent，默认不该出现在列表里。"""
+    client.post("/api/v1/agents", json={"name": "真实 Agent"})
+    client.post("/api/v1/agents", json={"name": "eval:tools:未授权时工具被拒绝但运行继续"})
+
+    listed = client.get("/api/v1/agents").json()
+    assert listed["total"] == 1
+    assert [item["name"] for item in listed["items"]] == ["真实 Agent"]
+    assert listed["items"][0]["is_eval"] is False
+
+    # 显式要看时（排查评测、清理历史）才带出来。
+    with_eval = client.get("/api/v1/agents", params={"include_eval": "true"}).json()
+    assert with_eval["total"] == 2
+    assert [item["is_eval"] for item in with_eval["items"]].count(True) == 1
+
+
+def test_ensure_default_ignores_eval_agents(client):
+    """只跑过评测的租户仍然算空工作区，按需补一个默认 Agent。"""
+    client.post("/api/v1/agents", json={"name": "eval:baseline:简单问答"})
+
+    listed = client.get("/api/v1/agents", params={"ensure_default": "true"}).json()
+    assert listed["total"] == 1
+    assert listed["items"][0]["is_eval"] is False

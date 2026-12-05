@@ -539,6 +539,10 @@ PG 下的 `.hmpkg` 与快照（PG 用 pg_dump；接口仍然明确返回 422，�
 验收：`tests/knowledge/test_memory_mcp.py` 7 条（握手、工具清单、写读闭环、只读拒绝、Origin 拒绝、
 未知方法、通知 202）。
 
+记忆页底部有「MCP 接入（多终端共享）」卡片：按当前站点推导地址、给出完整 `mcpServers`
+JSON、一键复制。只读接入不需要新 token 类型——用 `viewer` 角色的 API Key 即可，
+写工具会返回 `isError`。
+
 ## 12. 分期
 
 | 期 | 范围 | 依赖 |

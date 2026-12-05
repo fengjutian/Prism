@@ -14,6 +14,7 @@ from pydantic import (
 
 from app.core.config import settings
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
+from app.evals import is_eval_agent_name
 
 
 def _assume_utc(value: object) -> object:
@@ -190,6 +191,17 @@ class AgentRead(BaseModel):
     @property
     def supports_image_input(self) -> bool:
         return settings.supports_image_input(self.model)
+
+    @computed_field
+    @property
+    def is_eval(self) -> bool:
+        """是否是评测自动创建的 Agent（名字以 `eval:` 开头）。
+
+        从名字派生而不是单开一列：这类 Agent 只由 runner 创建，名字是它唯一
+        能传给创建接口的输入（见 `app/evals/__init__.py`）。前端据此把它们
+        和真实 Agent 分开显示。
+        """
+        return is_eval_agent_name(self.name)
 
 
 class QuickPromptRead(BaseModel):

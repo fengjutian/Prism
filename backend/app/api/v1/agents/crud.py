@@ -17,6 +17,7 @@ from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
+from app.evals import EVAL_AGENT_PREFIX
 from app.models.entities import Agent, KnowledgeBase
 from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page
 from app.services.agents import agent_versions
@@ -87,6 +88,14 @@ def list_agents(
         False,
         description="该租户还没有任何 Agent 时，按需建一个默认 Agent",
     ),
+    include_eval: bool = Query(
+        False,
+        description=(
+            "是否包含评测自动创建的 Agent（名字以 `eval:` 开头）。"
+            "默认不含：每跑一次评测就会多出几条这样的记录，混在真实 Agent 里会让工作区看着像被污染。"
+            "要看它们（或清理）时显式传 true。"
+        ),
+    ),
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -99,16 +108,23 @@ def list_agents(
     # 建不出来也不报错（见 ensure_default_agent）：进工作区不该被默认 Agent 卡住。
     if ensure_default:
         ensure_default_agent(db)
-    total = db.scalar(select(func.count()).select_from(Agent)) or 0
+    # 评测 Agent 的过滤条件在两条取数路径（直接分页 / ABAC 先取全量再切页）上
+    # 必须一致，否则总数和列表会对不上，所以只在这里构造一次。
+    conditions = [] if include_eval else [~Agent.name.startswith(EVAL_AGENT_PREFIX)]
+    total = db.scalar(select(func.count()).select_from(Agent).where(*conditions)) or 0
     items = db.scalars(
         # 用 id 兜底排序，保证分页边界稳定（created_at 可能相同）。
-        select(Agent).order_by(Agent.created_at.desc(), Agent.id).limit(page.limit).offset(page.offset)
+        select(Agent)
+        .where(*conditions)
+        .order_by(Agent.created_at.desc(), Agent.id)
+        .limit(page.limit)
+        .offset(page.offset)
     ).all()
     if abac.has_rules(db, resource_type="agent"):
         # 规则可以匹配任意资源属性，只能在应用层逐行判定。
         # 代价是「先取全量再分页」；Agent 数量在这个量级下可接受。
         all_items = db.scalars(
-            select(Agent).order_by(Agent.created_at.desc(), Agent.id)
+            select(Agent).where(*conditions).order_by(Agent.created_at.desc(), Agent.id)
         ).all()
         allowed = abac.visible(
             db, _principal, action="read", resource_type="agent", items=all_items

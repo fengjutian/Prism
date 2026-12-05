@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from app.evals import eval_agent_name
 from app.evals.schema import EvalCase, EvalSuite
 from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -164,7 +165,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
 
     agent = client.post(
         "/api/v1/agents",
-        json={"name": f"eval:{suite_name}:{case.name}", "system_prompt": case.system_prompt},
+        json={"name": eval_agent_name(suite_name, case.name), "system_prompt": case.system_prompt},
     ).json()
     for tool_name in case.allow_tools:
         client.post(

@@ -30,6 +30,7 @@ import logging
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.evals import EVAL_AGENT_PREFIX
 from app.models.entities import Agent
 from app.services.agents.agent_templates import (
     DEFAULT_LOCALE,
@@ -48,8 +49,18 @@ DEFAULT_AGENT_NAME = "我的助理"
 
 
 def _has_agents(db: Session) -> bool:
-    """当前租户是否已经有 Agent。"""
-    return (db.scalar(select(func.count()).select_from(Agent)) or 0) > 0
+    """当前租户是否已经有**真实** Agent。
+
+    评测 Agent（`eval:` 开头）不算：它们在列表里默认不显示（见
+    `v1/agents/crud.py` 的 `include_eval`），只跑过评测的租户进工作区仍然
+    是空列表，得给他一个默认 Agent。
+    """
+    count = db.scalar(
+        select(func.count())
+        .select_from(Agent)
+        .where(~Agent.name.startswith(EVAL_AGENT_PREFIX))
+    )
+    return (count or 0) > 0
 
 
 def ensure_default_agent(

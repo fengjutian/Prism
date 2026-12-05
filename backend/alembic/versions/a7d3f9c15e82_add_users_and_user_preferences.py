@@ -65,6 +65,13 @@ def _concat(dialect_name: str, left: str, right: str) -> str:
     return f"{left} || {right}"
 
 
+def _q(dialect_name: str, name: str) -> str:
+    """标识符引用：`key` 在 MySQL 是保留字，裸写会 1064。"""
+    if dialect_name in ("mysql", "mariadb"):
+        return f"`{name}`"
+    return f'"{name}"'
+
+
 def _backfill(dialect_name: str) -> None:
     """建人 + 回填。全部是纯 SQL，在线执行与离线渲染走同一条路径。"""
     new_id = _new_id_sql(dialect_name)
@@ -153,6 +160,7 @@ def upgrade() -> None:
 
     # 4. 回填
     _backfill(context.get_context().dialect.name)
+    key = _q(context.get_context().dialect.name, "key")
 
     # 5. preferences 换主键：建新表 → 拷数据 → 删旧表 → 改名
     op.create_table(
@@ -165,8 +173,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("tenant_id", "user_id", "key"),
     )
     op.execute(
-        "INSERT INTO preferences_new (tenant_id, user_id, key, value_json, updated_at) "
-        "SELECT tenant_id, user_id, key, value_json, updated_at FROM preferences"
+        f"INSERT INTO preferences_new (tenant_id, user_id, {key}, value_json, updated_at) "
+        f"SELECT tenant_id, user_id, {key}, value_json, updated_at FROM preferences"
     )
     op.drop_table("preferences")
     op.rename_table("preferences_new", "preferences")
@@ -175,6 +183,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # preferences：user_id → owner_key（老代码按 key_id / oidc:<sub> 归属）
+    key = _q(context.get_context().dialect.name, "key")
     op.create_table(
         "preferences_old",
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
@@ -185,8 +194,8 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("tenant_id", "owner_key", "key"),
     )
     op.execute(
-        "INSERT INTO preferences_old (tenant_id, owner_key, key, value_json, updated_at) "
-        "SELECT tenant_id, user_id, key, value_json, updated_at FROM preferences"
+        f"INSERT INTO preferences_old (tenant_id, owner_key, {key}, value_json, updated_at) "
+        f"SELECT tenant_id, user_id, {key}, value_json, updated_at FROM preferences"
     )
     op.drop_table("preferences")
     op.rename_table("preferences_old", "preferences")
