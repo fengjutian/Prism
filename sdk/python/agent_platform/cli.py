@@ -30,9 +30,7 @@ def _emit(payload: Any, out: Callable[[str], None]) -> None:
     out(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
 
 
-def _table(
-    rows: list[dict[str, Any]], columns: tuple[str, ...], out: Callable[[str], None]
-) -> None:
+def _table(rows: list[dict[str, Any]], columns: tuple[str, ...], out: Callable[[str], None]) -> None:
     widths = {name: len(name) for name in columns}
     for row in rows:
         for name in columns:
@@ -84,9 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     rm = secrets.add_parser("rm", help="删除")
     rm.add_argument("secret_id")
 
-    workflow = sub.add_parser("workflow", help="工作流编排").add_subparsers(
-        dest="action", required=True
-    )
+    workflow = sub.add_parser("workflow", help="工作流编排").add_subparsers(dest="action", required=True)
     workflow.add_parser("list", help="列出工作流定义")
     wf_get = workflow.add_parser("get", help="查看一个定义")
     wf_get.add_argument("workflow_id")
@@ -171,9 +167,9 @@ def run(
             _emit(created, out)
             return 0
         if args.command == "chat":
-            conversation = args.conversation or api.create_conversation(
-                args.agent, mode=args.mode or "craft"
-            )["id"]
+            conversation = (
+                args.conversation or api.create_conversation(args.agent, mode=args.mode or "craft")["id"]
+            )
             result = api.send_message(conversation, args.message)
             _emit(result, out)
             return 0
@@ -210,9 +206,7 @@ def run(
     return 2
 
 
-def _run_workflow_command(
-    args: argparse.Namespace, api: Client, out: Callable[[str], None]
-) -> int:
+def _run_workflow_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:
     """工作流子命令。拆出来只为一件事：`run()` 已经够长，加十个分支就没人看得懂。"""
     if args.action == "list":
         page = api.list_workflows()
@@ -247,9 +241,7 @@ def _run_workflow_command(
         _emit(item, out)
         return 0 if item.get("status") != "failed" else 1
     if args.action == "executions":
-        page = api.list_workflow_executions(
-            workflow_id=args.workflow, status=args.status, limit=args.limit
-        )
+        page = api.list_workflow_executions(workflow_id=args.workflow, status=args.status, limit=args.limit)
         _table(page.get("items", []), ("id", "status", "step", "created_at"), out)
         return 0
     if args.action == "status":

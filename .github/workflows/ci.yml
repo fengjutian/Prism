@@ -139,6 +139,26 @@ jobs:
       - name: Test
         run: uv run pytest -q
 
+  # SDK 是独立的分发包，只依赖标准库：单独一个 job 才能证明它没有被后端耦合。
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff pytest
+      - name: Lint and format
+        run: |
+          ruff check sdk/python
+          ruff format --check sdk/python
+      - name: Install package and run SDK tests
+        # 用例在 backend/tests 下，但它们用 sys.path 直接指向 sdk/python，
+        # 所以这里先真正装一遍，顺便验证打包元数据没坏。
+        run: |
+          pip install -e sdk/python
+          pytest backend/tests/platform/test_sdk_cli.py -q
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

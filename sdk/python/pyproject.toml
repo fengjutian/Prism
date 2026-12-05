@@ -15,3 +15,11 @@ agent-platform = "agent_platform.cli:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["agent_platform*"]
+
+[tool.ruff]
+line-length = 115
+target-version = "py311"
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM"]

@@ -33,9 +33,7 @@ class ApiError(Exception):
         return f"HTTP {self.status} {self.code or ''} {self.message}{suffix}".strip()
 
 
-def _urllib_transport(
-    method: str, url: str, headers: dict[str, str], body: bytes | None
-) -> tuple[int, bytes]:
+def _urllib_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 - 固定 base_url
@@ -78,7 +76,11 @@ class Client:
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as err:
-            raise ApiError(status, "响应不是合法 JSON", details={"raw": raw[:200].decode(errors="replace")}) from err
+            raise ApiError(
+                status,
+                "响应不是合法 JSON",
+                details={"raw": raw[:200].decode(errors="replace")},
+            ) from err
         if status >= 400:
             error = data.get("error") or {}
             raise ApiError(
@@ -134,9 +136,7 @@ class Client:
         return self.request("POST", f"/agents/{agent_id}/conversations", body)
 
     def send_message(self, conversation_id: str, content: str) -> dict[str, Any]:
-        return self.request(
-            "POST", f"/conversations/{conversation_id}/messages", {"content": content}
-        )
+        return self.request("POST", f"/conversations/{conversation_id}/messages", {"content": content})
 
     def list_runs(self, *, agent_id: str | None = None, limit: int = 20) -> dict[str, Any]:
         query = f"?limit={limit}"
@@ -199,11 +199,11 @@ class Client:
         return self.request("GET", f"/workflow-definitions/{workflow_id}/diagram")
 
     def run_workflow(
-        self, workflow_id: str, input: dict[str, Any] | None = None  # noqa: A002 - 与 API 同名
+        self,
+        workflow_id: str,
+        input: dict[str, Any] | None = None,  # noqa: A002 - 与 API 同名
     ) -> dict[str, Any]:
-        return self.request(
-            "POST", f"/workflow-definitions/{workflow_id}/runs", {"input": input or {}}
-        )
+        return self.request("POST", f"/workflow-definitions/{workflow_id}/runs", {"input": input or {}})
 
     def list_workflow_executions(
         self, *, workflow_id: str | None = None, status: str | None = None, limit: int = 50
