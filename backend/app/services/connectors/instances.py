@@ -100,14 +100,10 @@ def clean_names(values: list[str] | None, *, label: str) -> list[str]:
         if not text or text in cleaned:
             continue
         if len(text) > 120:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR, f"{label}里的名称最长 120 个字符", status_code=422
-            )
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"{label}里的名称最长 120 个字符", status_code=422)
         cleaned.append(text)
     if len(cleaned) > MAX_ALLOWED:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"{label}最多 {MAX_ALLOWED} 项", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"{label}最多 {MAX_ALLOWED} 项", status_code=422)
     return cleaned
 
 
@@ -260,9 +256,7 @@ def token_expired(instance: ConnectorInstance, *, skew_seconds: int = 60) -> boo
     return expires_at - skew_seconds <= int(time.time())
 
 
-async def ensure_access_token(
-    db: Session, instance: ConnectorInstance
-) -> str:
+async def ensure_access_token(db: Session, instance: ConnectorInstance) -> str:
     """拿一个可用的 access token：过期就用 refresh_token 换，换不到就要求重新授权。"""
     credentials = decrypt_credentials(instance)
     token = str(credentials.get("token") or "")
@@ -291,9 +285,7 @@ def save_tokens(db: Session, instance: ConnectorInstance, tokens: dict[str, str]
     instance.status = STATUS_CONNECTED
     instance.last_checked_at = now_utc()
     raw_expiry = tokens.get("expires_at")
-    instance.expires_at = (
-        datetime.fromtimestamp(int(raw_expiry), tz=UTC) if raw_expiry else None
-    )
+    instance.expires_at = datetime.fromtimestamp(int(raw_expiry), tz=UTC) if raw_expiry else None
     db.commit()
     db.refresh(instance)
     return instance
@@ -437,11 +429,7 @@ class ConnectorService:
     async def spec_ready(self, instance: ConnectorInstance) -> McpServerSpec:
         """执行 / 探活用的配置：OAuth 连接器先确保令牌可用（必要时刷新）。"""
         entry = require_entry(instance.kind)
-        token = (
-            await ensure_access_token(self._db, instance)
-            if entry.auth_kind == AUTH_OAUTH2
-            else None
-        )
+        token = await ensure_access_token(self._db, instance) if entry.auth_kind == AUTH_OAUTH2 else None
         return build_spec(instance, entry, access_token=token)
 
 

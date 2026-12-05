@@ -384,9 +384,7 @@ def test_expired_token_is_refreshed_on_use(monkeypatch):
     _enable_notion(monkeypatch)
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
-        instance = service.create(
-            _principal(role="admin"), kind="notion", name="Notion", scope="tenant"
-        )
+        instance = service.create(_principal(role="admin"), kind="notion", name="Notion", scope="tenant")
         instances_mod.save_tokens(
             db,
             instance,
@@ -414,12 +412,8 @@ def test_missing_refresh_token_marks_needs_auth(monkeypatch):
     _enable_notion(monkeypatch)
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
-        instance = service.create(
-            _principal(role="admin"), kind="notion", name="Notion", scope="tenant"
-        )
-        instances_mod.save_tokens(
-            db, instance, {"token": "old", "expires_at": str(int(time.time()) - 10)}
-        )
+        instance = service.create(_principal(role="admin"), kind="notion", name="Notion", scope="tenant")
+        instances_mod.save_tokens(db, instance, {"token": "old", "expires_at": str(int(time.time()) - 10)})
         name = instances_mod.server_name(instance.id, instance.kind)
         with pytest.raises(AppError) as denied:
             asyncio.run(instances_mod.resolve_connector_server(db, name))
@@ -447,9 +441,7 @@ def test_create_with_allowlists(client, enabled):
 def test_update_allowlists(client, enabled):
     created = _create(client)
     instance_id = created.json()["id"]
-    patched = client.patch(
-        f"{BASE}/{instance_id}", json={"allowed_tools": ["search_code"]}
-    )
+    patched = client.patch(f"{BASE}/{instance_id}", json={"allowed_tools": ["search_code"]})
     assert patched.status_code == 200
     assert patched.json()["allowed_tools"] == ["search_code"]
 
@@ -472,9 +464,7 @@ def test_allowed_tools_filter_sync():
             allowed_tools=["create_issue"],
         )
         tools = [_Tool("create_issue"), _Tool("search_code")]
-        assert [tool.name for tool in instances_mod.filter_tools(instance, tools)] == [
-            "create_issue"
-        ]
+        assert [tool.name for tool in instances_mod.filter_tools(instance, tools)] == ["create_issue"]
 
         unrestricted = service.create(
             _principal(role="admin"),
@@ -501,13 +491,9 @@ def test_agent_allowlist_denies_other_agents(client, enabled):
         )
         name = instances_mod.server_name(instance.id, instance.kind)
 
-        allowed = asyncio.run(
-            instances_mod.resolve_connector_server(db, name, agent_id="agent-ops")
-        )
+        allowed = asyncio.run(instances_mod.resolve_connector_server(db, name, agent_id="agent-ops"))
         assert allowed is not None
 
         with pytest.raises(AppError) as denied:
-            asyncio.run(
-                instances_mod.resolve_connector_server(db, name, agent_id="agent-other")
-            )
+            asyncio.run(instances_mod.resolve_connector_server(db, name, agent_id="agent-other"))
         assert denied.value.status_code == 403

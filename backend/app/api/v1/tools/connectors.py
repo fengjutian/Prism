@@ -167,7 +167,14 @@ def update_instance(
 ):
     service = ConnectorService(db)
     instance = service.get_visible(instance_id, principal)
-    service.update(instance, principal, name=payload.name, credentials=payload.credentials)
+    service.update(
+        instance,
+        principal,
+        name=payload.name,
+        credentials=payload.credentials,
+        allowed_tools=payload.allowed_tools,
+        allowed_agent_ids=payload.allowed_agent_ids,
+    )
     AuditService(db).record(
         action="connector.updated",
         actor=principal_actor(principal),

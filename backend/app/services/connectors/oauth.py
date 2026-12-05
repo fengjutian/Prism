@@ -103,9 +103,7 @@ def read_state(state: str) -> dict[str, Any]:
         raise AppError(ErrorCode.VALIDATION_ERROR, "OAuth state 版本不支持", status_code=422)
     ttl = max(60, int(settings.connector_oauth_state_ttl_seconds))
     if int(time.time()) - int(payload.get("ts") or 0) > ttl:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "OAuth state 已过期，请重新发起授权", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "OAuth state 已过期，请重新发起授权", status_code=422)
     return payload
 
 
@@ -146,9 +144,7 @@ def client_for(kind: str) -> OAuthClient:
             "CONNECTOR_OAUTH_CLIENTS 里填写 client_id / client_secret",
             status_code=503,
         )
-    return OAuthClient(
-        entry=entry, client_id=configured.client_id, client_secret=configured.client_secret
-    )
+    return OAuthClient(entry=entry, client_id=configured.client_id, client_secret=configured.client_secret)
 
 
 def build_authorize_url(client: OAuthClient, *, redirect_uri: str, state: str, challenge: str) -> str:
@@ -178,9 +174,7 @@ def _basic_auth(client: OAuthClient) -> httpx.BasicAuth | None:
 def _token_payload(data: dict[str, Any], *, now: float | None = None) -> dict[str, str]:
     access = str(data.get("access_token") or "").strip()
     if not access:
-        raise AppError(
-            ErrorCode.UNAUTHORIZED, "OAuth 令牌响应里没有 access_token", status_code=502
-        )
+        raise AppError(ErrorCode.UNAUTHORIZED, "OAuth 令牌响应里没有 access_token", status_code=502)
     tokens = {"token": access}
     refresh = str(data.get("refresh_token") or "").strip()
     if refresh:
@@ -228,9 +222,7 @@ async def exchange_code(
     try:
         payload = response.json()
     except ValueError as exc:
-        raise AppError(
-            ErrorCode.UNAUTHORIZED, "授权码兑换返回了非 JSON 响应", status_code=502
-        ) from exc
+        raise AppError(ErrorCode.UNAUTHORIZED, "授权码兑换返回了非 JSON 响应", status_code=502) from exc
     if not isinstance(payload, dict):
         raise AppError(ErrorCode.UNAUTHORIZED, "授权码兑换返回格式不正确", status_code=502)
     return _token_payload(payload)
@@ -255,9 +247,7 @@ async def refresh_access_token(
             client.entry.token_url, data=form, auth=basic, headers={"Accept": "application/json"}
         )
     if response.status_code >= 400:
-        raise AppError(
-            ErrorCode.UNAUTHORIZED, "刷新令牌失败，需要重新授权", status_code=401
-        )
+        raise AppError(ErrorCode.UNAUTHORIZED, "刷新令牌失败，需要重新授权", status_code=401)
     payload = response.json()
     if not isinstance(payload, dict):
         raise AppError(ErrorCode.UNAUTHORIZED, "刷新令牌返回格式不正确", status_code=502)

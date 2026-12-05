@@ -12,13 +12,13 @@
 | 维度 | Octop | 本项目 |
 |---|---|---|
 | 后端 Python 文件 | 657 | 360 |
-| 后端代码行 | ~125,000 | 74,364 |
+| 后端代码行 | ~125,000 | 74,427 |
 | API 路由模块 | 55 | 110 个文件、70 个 router、377 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 195 个 ts/tsx、78,230 行、26 个视图 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 195 个 ts/tsx、78,246 行、26 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 181 个测试文件、2474 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 181 个测试文件、2478 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.7 倍（≈125,000 行 vs 74,364 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.7 倍（≈125,000 行 vs 74,427 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -159,7 +159,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | 🟡 **P1 已实现**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 前端面板，默认关）；P2 剩工具白名单与按 Agent 授权，见 [connectors.md](../integrations/connectors.md) |
+| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | 🟡 **P1 已实现**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 前端面板，默认关）；P2 白名单（工具 + Agent）也已实现，见 [connectors.md](../integrations/connectors.md) |
 | 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ❌ 未做（📋 设计稿：[instance-bridge.md](../integrations/instance-bridge.md)） |
 
 ## 10. 认证、用户与权限
@@ -222,7 +222,7 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 61 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话** 等 |
-| 🟡 部分 | 8 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、文件上传与原文件管理、平台化杂项里的部分项、连接器 P2（工具白名单 / 按 Agent 授权） 等 |
+| 🟡 部分 | 8 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、文件上传与原文件管理、平台化杂项里的部分项、连接器白名单界面与 CLI 等 |
 | ❌ 没有 | 11 | bridge、语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。

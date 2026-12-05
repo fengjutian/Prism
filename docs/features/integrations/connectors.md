@@ -5,7 +5,7 @@
 > [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §9。
 > 状态：**✅ P1 已实现（默认关闭）** —— 目录 / 实例 CRUD / 两种作用域 / 加密凭证 /
 > remote MCP / `sync-tools` / 执行期解析 / **OAuth 授权与刷新** / **前端连接器页**都已落地；
-> 剩余 P2（连接器级工具白名单、按 Agent 授权、CLI）。
+> P2 的**工具白名单与按 Agent 授权**也已实现（后端）；界面与 CLI 未做。
 > 开关 `CONNECTORS_ENABLED`（`backend/app/core/config.py`），关闭时 `/connectors/*` 一律 404。
 > 目标版本 V1.3
 > 关联：[mcp-servers.md](../tools/mcp-servers.md)（MCP 服务器管理与市场）、
@@ -205,6 +205,23 @@ connector_instances ┘（新增）
 - 超限返回 **429**（沿用现有语义），请求**不会**打到厂商；
 - 连接器调用本身不产生模型 token，所以不进 token 配额与费用口径；厂商侧的配额由厂商负责。
 
+### 4.9 白名单：工具级与 Agent 级（P2）
+
+两个字段都在 `connector_instances` 上，**空列表 = 不限制**（与 P0/P1 行为一致）：
+
+| 字段 | 作用点 | 语义 |
+|---|---|---|
+| `allowed_tools` | **同步时**（`sync-tools`） | 只把名单里的远程工具注册进 `tool_definitions`；不在名单里的不注册，Agent 也就选不到 |
+| `allowed_agent_ids` | **执行时**（`resolve_connector_server`） | 名单非空时，只有名单内的 Agent 能解析到这台连接器；其它 Agent 调用返回 **403** |
+
+两条设计取舍：
+
+- `allowed_tools` 放在**同步**而不是执行：执行期再拦会让「工具列表里有、调用必然失败」，
+  模型会反复试；注册期就过滤，模型看不到它。
+- `allowed_agent_ids` 放在**执行**：Agent 是后建的，连接器可能先于 Agent 存在；
+  而且它拦的是「谁能用」，不是「有什么工具」，必须在解析时按 `agent_id` 判。
+- 名字在写入时归一化（去空白、去重、上限 200 项），避免「看着配了其实没配上」。
+
 ## 5. 边界（明确不做）
 
 - **不做 gateway 模式**（进程内 Python 适配器转 MCP）。Octop 有 20+ 个
@@ -239,7 +256,7 @@ connector_instances ┘（新增）
 |---|---|---|---|
 | P0 | 目录 JSON（10 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
 | P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
-| P2 | 连接器级工具白名单（`allowed_tools`，Octop 有）、按 Agent 授权、CLI | P1 | 📋 |
+| P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | 🚧 白名单与 Agent 限制已实现（后端）；界面与 CLI 未做 |
 
 ## 8. 实现位置
 

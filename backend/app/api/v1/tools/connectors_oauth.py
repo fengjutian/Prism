@@ -86,9 +86,7 @@ def oauth_start(
         detail={"kind": kind},
     )
     db.commit()
-    authorize_url = oauth.build_authorize_url(
-        client, redirect_uri=redirect_uri, state=state, challenge=challenge
-    )
+    authorize_url = oauth.build_authorize_url(client, redirect_uri=redirect_uri, state=state, challenge=challenge)
     if as_json:
         # 浏览器导航带不了 Authorization 头，所以前端先用带凭据的 fetch 拿 URL，
         # 再 window.location.assign —— 直接用 302 会让 start 端点无法鉴权。
@@ -107,9 +105,7 @@ async def oauth_callback(
     """厂商回跳。**免认证**：身份来自签名 state，而不是请求头。"""
     require_connectors_enabled()
     if error:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, f"厂商返回授权错误：{error}", status_code=400
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"厂商返回授权错误：{error}", status_code=400)
     if not code:
         raise AppError(ErrorCode.VALIDATION_ERROR, "缺少授权码", status_code=422)
 
@@ -156,15 +152,11 @@ async def refresh_instance(
     instance = service.get_visible(instance_id, principal)
     require_writable(instance, principal)
     if instance.auth_kind != "oauth2":
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "只有 OAuth 连接器需要刷新令牌", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "只有 OAuth 连接器需要刷新令牌", status_code=422)
     credentials = decrypt_credentials(instance)
     refresh_token = str(credentials.get("refresh_token") or "")
     if not refresh_token:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "没有 refresh_token，需要重新授权", status_code=422
-        )
+        raise AppError(ErrorCode.VALIDATION_ERROR, "没有 refresh_token，需要重新授权", status_code=422)
     client = oauth.client_for(instance.kind)
     tokens = await oauth.refresh_access_token(client, refresh_token=refresh_token)
     save_tokens(db, instance, tokens)

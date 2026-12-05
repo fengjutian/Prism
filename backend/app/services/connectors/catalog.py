@@ -207,8 +207,7 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         token_auth_style=token_auth_style,
         default_scopes=str(item.get("default_scopes") or ""),
         extra_authorize_params=tuple(
-            (str(key), str(value))
-            for key, value in dict(item.get("extra_authorize_params") or {}).items()
+            (str(key), str(value)) for key, value in dict(item.get("extra_authorize_params") or {}).items()
         ),
         credential_fields=_parse_credentials(item, where=kind),
     )

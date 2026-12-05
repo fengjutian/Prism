@@ -654,14 +654,12 @@ class ConnectorInstance(TenantScoped):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="connected", server_default="connected"
     )
-    # AES-256-GCM 密文（base64），见 services/connectors/crypto.py
+    # AES-256-GCM 密文（base64），见 services/connectors/instances.py
     credentials_ct: Mapped[str] = mapped_column(Text, nullable=False, default="")
     scopes: Mapped[list] = mapped_column(JSON, default=list)
     # 连接器级工具白名单（远程工具名，如 "create_issue"）。空 = 不限制。
     # 同步工具时按它过滤：不在名单里的工具不会进 tool_definitions。
-    allowed_tools: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default=text("('[]')")
-    )
+    allowed_tools: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     # 只允许这些 Agent 使用（agents.id）。空 = 该作用域内所有 Agent。
     # 执行期在 parse → 权限判定之后检查，越权按 403 处理。
     allowed_agent_ids: Mapped[list] = mapped_column(
