@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""把后端 FastAPI 的 OpenAPI 规范导出成 JSON，供前端 codegen 使用。
+
+用法：
+    backend/.venv/Scripts/python scripts/export_openapi.py [输出路径]
+
+默认写到 frontend/.tmp-openapi.json（.tmp-* 已在 .gitignore 里）。
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUT = ROOT / "frontend" / ".tmp-openapi.json"
+
+
+def main() -> int:
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.main import app
+
+    out.write_text(json.dumps(app.openapi(), ensure_ascii=False), encoding="utf-8")
+    print(f"wrote {out} ({out.stat().st_size} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

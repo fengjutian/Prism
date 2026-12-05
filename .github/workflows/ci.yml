@@ -48,6 +48,18 @@ jobs:
       - name: Frontend types match backend contract
         working-directory: .
         run: python scripts/check_api_types.py
+      # 生成物（schema.d.ts / contract.ts）必须与后端契约一致：
+      # 有人改了 schema 却没重新生成时，diff 非空即失败。
+      - name: Generated API types are up to date
+        working-directory: .
+        run: |
+          python scripts/export_openapi.py
+          cd frontend
+          npm run gen:api
+          python ../scripts/gen_api_contract.py
+          npx biome format --write src/api/contract.ts
+          cd ..
+          git diff --exit-code -- frontend/src/api
       - name: Test
         run: pytest
       # 独立包有自己的契约测试与「不许 import FastAPI/SQLAlchemy」的边界检查。

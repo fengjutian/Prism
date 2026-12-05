@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""生成 frontend/src/api/contract.ts：把每个手写 TS 类型与后端 schema 做编译期断言。
+
+断言方向是 `Schema extends Frontend`：
+后端返回的结构，前端类型必须能安全接收。前端比后端严格（枚举收窄、元组、
+必填）时断言失败——这类差异要么修前端类型，要么修后端 schema。
+
+已知不一致放在 api-contract-baseline.json 里，生成时用 `@ts-expect-error`
+标记。这样一旦某条修好，tsc 会报「未使用的 @ts-expect-error」，强制把它从
+baseline 删掉（棘轮）。
+
+用法：
+    python scripts/gen_api_contract.py                 # 按现有 baseline 生成
+    python scripts/gen_api_contract.py --update-baseline  # 跑一次 tsc，自动记录失败项
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TYPES_TS = ROOT / "frontend" / "src" / "types.ts"
+CONTRACT_TS = ROOT / "frontend" / "src" / "api" / "contract.ts"
+BASELINE = ROOT / "scripts" / "api-contract-baseline.json"
+FRONTEND = ROOT / "frontend"
+BASELINE_COMMENT = (
+    "已知与后端 schema 形状不一致的前端类型。"
+    "修好后 tsc 会报未使用的 @ts-expect-error，届时删掉对应条目。"
+)
+
+
+def load_schemas() -> set[str]:
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.main import app
+
+    return set(app.openapi()["components"]["schemas"])
+
+
+def parse_interfaces(text: str) -> list[str]:
+    names: list[str] = []
+    for match in re.finditer(r"^export interface (\w+)\s*\{", text, re.M):
+        names.append(match.group(1))
+    return names
+
+
+def pairs() -> list[tuple[str, str]]:
+    schemas = load_schemas()
+    names = parse_interfaces(TYPES_TS.read_text(encoding="utf-8"))
+    out = []
+    for name in names:
+        target = name if name in schemas else f"{name}Read"
+        if target in schemas:
+            out.append((name, target))
+    return sorted(out)
+
+
+def read_baseline() -> set[str]:
+    if not BASELINE.exists():
+        return set()
+    data = json.loads(BASELINE.read_text(encoding="utf-8"))
+    return set(data.get("knownMismatches", []))
+
+
+def render(all_pairs: list[tuple[str, str]], baseline: set[str]) -> tuple[str, dict[int, str]]:
+    header = [
+        "// 由 scripts/gen_api_contract.py 生成，不要手改。",
+        "//",
+        "// 每条断言表达：后端 schema 的返回值必须能被前端类型安全接收。",
+        "// 带 @ts-expect-error 的是已知不一致（见 scripts/api-contract-baseline.json）；",
+        "// 修好之后 tsc 会报「未使用的 @ts-expect-error」，提示把它从 baseline 删掉。",
+        'import type {components} from "./schema";',
+        f'import type {{{", ".join(name for name, _ in all_pairs)}}} from "../types";',
+        "",
+        'type S = components["schemas"];',
+        "type Expect<T extends true> = T;",
+        "type Extends<A, B> = A extends B ? true : false;",
+        "",
+    ]
+    body: list[str] = []
+    line_to_name: dict[int, str] = {}
+    for name, target in all_pairs:
+        if name in baseline:
+            body.append(f"// @ts-expect-error baseline: {name} 与后端 schema 形状不一致")
+        line_to_name[len(header) + len(body) + 1] = name
+        body.append(f'type _{name} = Expect<Extends<S["{target}"], {name}>>;')
+    return "\n".join(header + body) + "\n", line_to_name
+
+
+def run_tsc() -> str:
+    npx = "npx.cmd" if sys.platform == "win32" else "npx"
+    proc = subprocess.run(
+        [npx, "tsc", "-b"],
+        cwd=FRONTEND,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return proc.stdout + proc.stderr
+
+
+def main() -> int:
+    all_pairs = pairs()
+    baseline = read_baseline()
+
+    if "--update-baseline" in sys.argv:
+        text, line_to_name = render(all_pairs, set())
+        CONTRACT_TS.parent.mkdir(parents=True, exist_ok=True)
+        CONTRACT_TS.write_text(text, encoding="utf-8")
+        output = run_tsc()
+        failing = set()
+        for match in re.finditer(r"contract\.ts\((\d+),", output):
+            name = line_to_name.get(int(match.group(1)))
+            if name:
+                failing.add(name)
+        baseline = failing
+        BASELINE.write_text(
+            json.dumps(
+                {
+                    "_comment": BASELINE_COMMENT,
+                    "knownMismatches": sorted(baseline),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        print(f"baseline updated: {len(baseline)} mismatches of {len(all_pairs)} pairs")
+
+    text, _ = render(all_pairs, baseline)
+    CONTRACT_TS.parent.mkdir(parents=True, exist_ok=True)
+    CONTRACT_TS.write_text(text, encoding="utf-8")
+    print(f"wrote {CONTRACT_TS} ({len(all_pairs)} assertions, {len(baseline)} baselined)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

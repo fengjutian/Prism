@@ -16,6 +16,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "check": "biome check . && tsc -b && vitest run",
+    "gen:api": "npx --yes openapi-typescript@7.13.0 .tmp-openapi.json -o src/api/schema.d.ts",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",

@@ -69,6 +69,12 @@
   },
   "overrides": [
     {
+      "includes": ["src/api/contract.ts"],
+      "formatter": {
+        "lineWidth": 200
+      }
+    },
+    {
       "includes": ["src/features/workflows/workflowGraph.ts", "src/features/workflows/workflowGraph.test.ts"],
       "linter": {
         "rules": {
