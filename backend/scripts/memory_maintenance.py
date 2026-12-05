@@ -1,12 +1,12 @@
-"""记忆库维护：体检 + VACUUM（M4 存储维护）。
+"""记忆库维护：体检 + VACUUM（SQLite / PostgreSQL）。
 
 用法（在 ``backend/`` 下）：
 
     python -m scripts.memory_maintenance report --tenant default
-    python -m scripts.memory_maintenance vacuum --tenant default [--backup 路径]
+    python -m scripts.memory_maintenance vacuum --tenant default
 
-``vacuum`` 会先把库在线备份一份（默认 ``<db>.before-vacuum.<时间>.bak``），再执行
-``VACUUM``；失败时备份仍在，不会出现「压缩一半」的库。
+SQLite 的 ``vacuum`` 会先把库在线备份一份（``<db>.before-vacuum.<时间>.bak``）再执行；
+PostgreSQL 的 ``VACUUM (ANALYZE)`` 不破坏数据，且必须在 autocommit 下运行，不做备份。
 """
 
 from __future__ import annotations
@@ -16,23 +16,30 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from app.services.memory_store.library import backend_spec, namespace_for
 
 _TABLES = ("raw_events", "candidates", "atoms", "episodes", "entities", "journal")
 
 
+def backend_name(tenant_id: str) -> str:
+    kind, _config = backend_spec(tenant_id)
+    return kind
+
+
 def db_path(tenant_id: str) -> Path:
     kind, config = backend_spec(tenant_id)
     if kind != "sqlite":
-        raise SystemExit("维护脚本只支持 SQLite 后端；PostgreSQL 请用 pg_dump / VACUUM")
+        raise SystemExit("这个租户用的是 PostgreSQL；请用 pg_report / pg_vacuum")
     return Path(str(config["db_path"]))
 
 
-def report(path: Path, tenant_id: str, agent_id: str | None = None) -> dict[str, object]:
-    """按命名空间统计各层行数与文件大小。"""
+def report(path: Path, tenant_id: str, agent_id: str | None = None) -> dict[str, Any]:
+    """SQLite：按命名空间统计各层行数与文件大小。"""
     namespace = namespace_for(tenant_id, agent_id)
-    result: dict[str, object] = {
+    result: dict[str, Any] = {
+        "backend": "sqlite",
         "path": str(path),
         "bytes": path.stat().st_size if path.exists() else 0,
         "namespace": namespace,
@@ -54,8 +61,8 @@ def report(path: Path, tenant_id: str, agent_id: str | None = None) -> dict[str,
     return result
 
 
-def vacuum(path: Path) -> dict[str, object]:
-    """VACUUM 前先备份；返回压缩前后的字节数。"""
+def vacuum(path: Path) -> dict[str, Any]:
+    """SQLite：先备份再 VACUUM；返回压缩前后的字节数。"""
     if not path.exists():
         raise SystemExit(f"记忆库不存在：{path}")
     before = path.stat().st_size
@@ -67,6 +74,60 @@ def vacuum(path: Path) -> dict[str, object]:
     return {"before_bytes": before, "after_bytes": path.stat().st_size, "backup": str(backup)}
 
 
+# ---------------------------------------------------------------------------
+# PostgreSQL：共享 schema + namespace 列，表名不带前缀
+# ---------------------------------------------------------------------------
+
+
+def _pg_connect(tenant_id: str) -> tuple[Any, str]:
+    import psycopg
+
+    _kind, config = backend_spec(tenant_id)
+    conn = psycopg.connect(str(config["dsn"]), autocommit=True)
+    row = conn.execute(
+        "SELECT table_schema FROM information_schema.tables WHERE table_name = 'memory_nodes' LIMIT 1"
+    ).fetchone()
+    if row is None:
+        conn.close()
+        raise SystemExit("找不到 memory_nodes：确认 DATABASE_URL 指向记忆库所在数据库")
+    return conn, str(row[0])
+
+
+def pg_report(tenant_id: str, agent_id: str | None = None) -> dict[str, Any]:
+    namespace = namespace_for(tenant_id, agent_id)
+    conn, schema = _pg_connect(tenant_id)
+    try:
+        counts: dict[str, int] = {}
+        for table in _TABLES:
+            counts[table] = int(
+                conn.execute(
+                    f'SELECT COUNT(*) FROM "{schema}"."{table}" WHERE namespace = %s', (namespace,)
+                ).fetchone()[0]
+            )
+        size = int(conn.execute("SELECT pg_database_size(current_database())").fetchone()[0])
+    finally:
+        conn.close()
+    return {
+        "backend": "postgres",
+        "schema": schema,
+        "bytes": size,
+        "namespace": namespace,
+        "counts": counts,
+    }
+
+
+def pg_vacuum(tenant_id: str) -> dict[str, Any]:
+    """普通 VACUUM：回收空间但不阻塞读写；VACUUM FULL 需要排他锁，不在这里做。"""
+    conn, schema = _pg_connect(tenant_id)
+    try:
+        before = int(conn.execute("SELECT pg_database_size(current_database())").fetchone()[0])
+        conn.execute(f'VACUUM (ANALYZE) "{schema}"."{_TABLES[0]}"')
+        after = int(conn.execute("SELECT pg_database_size(current_database())").fetchone()[0])
+    finally:
+        conn.close()
+    return {"before_bytes": before, "after_bytes": after, "backup": ""}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -75,6 +136,15 @@ def main() -> int:
         command.add_argument("--tenant", required=True)
         command.add_argument("--agent", default=None, help="只看某个 Agent 的命名空间")
     args = parser.parse_args()
+
+    kind = backend_name(args.tenant)
+    if kind == "postgres":
+        info = pg_report(args.tenant, args.agent) if args.command == "report" else pg_vacuum(args.tenant)
+        print(f"postgres schema={info.get('schema', '')} namespace={info.get('namespace', '')}")
+        for table, count in dict(info.get("counts") or {}).items():
+            print(f"  {table}: {count}")
+        print(f"  bytes: {info['before_bytes'] if 'before_bytes' in info else info['bytes']}")
+        return 0
 
     path = db_path(args.tenant)
     if args.command == "report":
@@ -85,9 +155,8 @@ def main() -> int:
         print(f"  freelist: {dict(info['page'])['freelist']} 页")
         return 0
 
-    before = path.stat().st_size if path.exists() else 0
     result = vacuum(path)
-    print(f"VACUUM 完成：{before} -> {result['after_bytes']} 字节；备份 {result['backup']}")
+    print(f"VACUUM 完成：{result['before_bytes']} -> {result['after_bytes']} 字节；备份 {result['backup']}")
     return 0
 
 

@@ -131,7 +131,7 @@
 派生数据（索引、缓存、导出）一律继承源级别
 ```
 
-- 下调级别需要 `write:policy` 且写 `sensitivity.downgrade` 审计（含原因字段）；
+- 下调级别**与修改资源同权限**（`write:agents` 等），但必须写 `sensitivity.downgrade` 审计（含可选原因字段）；更严的"降级需 `write:policy`"作为后续选项，尚未启用；
 - 上调级别任何有写权限的人都能做；
 - 删除源对象不改变派生数据级别，只触发级联清理（FR-7）。
 
@@ -365,7 +365,7 @@ FR-1 分级打标、FR-2 继承、FR-3 分级授权、FR-4 外发矩阵、FR-8 �
 3. 配置外发矩阵：模型 A 上限 L2、模型 B 上限 L3；
 4. 用绑定模型 A 的 Agent 提问 → 请求被拒、接收端零请求、`egress.deny` 审计可查；
 5. 切到模型 B → 放行，审计只有级别与目的地，无 prompt；
-6. 下调文档级别需要 `write:policy`，且 `sensitivity.downgrade` 审计含原因；
+6. 下调文档级别与修改文档同权限，且写 `sensitivity.downgrade` 审计；
 7. 关闭开关 → 上述场景全部回到当前版本行为。
 
 ### P1（V0.6）：能脱敏、能导出管控、能留存
@@ -409,10 +409,10 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 | FR-8 流向报表 | `GET /api/v1/confidentiality/flow-report`（admin）+ 配置页「数据流向」卡片 | 按级别/动作/**目的地**聚合最近 N 天，只含计数；目的地按当前白名单把 `destination_hash` 映射回目标，映射不到显示「已移除」 |
 | 配置接口 | `api/v1/governance/confidentiality.py` | `GET/PUT /api/v1/confidentiality/settings`；写入依赖 `RUNTIME_SETTINGS_ENABLED` |
 | 配置界面 | `features/confidentiality/ConfidentialityPanel.tsx`（侧栏「组织与权限 → 数据分级」） | 开关、默认级别、L4 下载开关、级别定义、外发矩阵（只读）；显示每个键的生效来源 |
-| 打标界面 | `KnowledgePanel` 的库级级别选择器与卡片徽标；`AgentEditor` 的「数据级别上限」；`ArtifactPanel` 的级别列与筛选 | 文档级仍走 API；批量打标脚本待做 |
+| 打标界面 | `KnowledgePanel` 的库级选择器 + 文档「编辑元数据」里的级别；`AgentEditor` 的「数据级别上限」；`ArtifactPanel` 的级别列与筛选 | 批量打标脚本待做 |
 | FR-5 数据面内容检查 | `guardrails.check_surface`；挂载点：`chat_attachments`（附件）、`conversation_knowledge`（知识片段）、`agent_harness.build_tool_message`（工具结果） | 复用同一套策略表，新增三个 direction；**L3 起 log 自动升级 redact**，**L4 引擎错误强制 fail-closed**；事件仍只存哈希与长度 |
 | FR-7 留存与级联删除（核心） | `services/governance/retention.py`、`api/v1/governance/retention.py`、`retention_policies` 表、配置页「数据留存」卡片 | 三类：会话/产物/文档；默认全关；批量上限；删除写 `data.delete` 审计；产物连带删文件与索引文档；**长期记忆不在本表管辖**（已改为可插拔记忆后端） |
-| 测试 | `tests/governance/test_sensitivity.py`（28 条）+ `test_retention.py`（13 条）、`ConfidentialityPanel.test.tsx`（3 条） | 含旧格式白名单兼容、跨租户不回落、记忆级别传递、L4 下载闸门 |
+| 测试 | `test_sensitivity.py`（30 条）+ `test_retention.py`（13 条）+ `test_guardrails_data_plane.py`（7 条）+ `ConfidentialityPanel.test.tsx`（3 条） | 含旧格式白名单兼容、跨租户不回落、记忆级别传递、L4 下载闸门、文档级改标审计 |
 
 **与本文档的偏差（有意为之，需在下一轮确认）**：
 
@@ -435,4 +435,4 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 2. ~~**留存与级联删除**（FR-7）~~：已实现会话/产物/文档三类；记忆类别等记忆后端稳定后再接；
 3. ~~**内容检查扩展到工具结果与知识库片段**（FR-5）~~：已覆盖附件/知识片段/工具结果；图片 OCR 审核仍不做；
 4. ~~**数据流向报表**（FR-8 的聚合视图）~~：已实现按级别/动作/**目的地**聚合；
-5. 前端补齐：~~Agent 能力上限、产物级别筛选~~ 已完成；剩**文档级打标**与**L4 下载被拒的提示文案**。
+5. 前端补齐：~~Agent 能力上限、产物级别筛选、文档级打标、L4 下载被拒提示~~ 已完成（下载 403 的服务端文案经 `describeError` 直接弹给用户）；剩**批量打标脚本**。

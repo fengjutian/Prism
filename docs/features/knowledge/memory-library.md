@@ -459,8 +459,16 @@ session 级临时目录会让用例互相看到对方的记忆。
 
 验收：`tests/knowledge/test_memory_maintenance.py` 2 条（体检计数、VACUUM 后数据不变且生成备份）。
 
+**PostgreSQL 分支**：`report` / `vacuum` 按后端分派。
+
+- PG 的库是「共享 schema + `namespace` 列」，所以计数按 `WHERE namespace = %s`，表名不带前缀；
+- `VACUUM (ANALYZE)` 在 autocommit 下跑（PG 不允许在事务里 VACUUM）；不做备份，它不破坏数据；
+- schema 名不写死，从 `information_schema` 查 `memory_nodes` 所在 schema。
+
+本地没有 PG，单测用 `skipif(DATABASE_URL 不是 postgresql)` 跳过；数据结构断言留给有 PG 的 CI。
+
 **仍未做**：去重压缩（上游的 slim 针对 LangGraph checkpoint，不适用于原子表）、
-PG 下的 `.hmpkg` 与快照（PG 用 pg_dump）。
+PG 下的 `.hmpkg` 与快照（PG 用 pg_dump；接口仍然明确返回 422，不假装支持）。
 
 ### M5 实测（模型可见的记忆工具）
 

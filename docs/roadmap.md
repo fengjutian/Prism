@@ -191,7 +191,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
       （`MEMORY_CAPTURE_ENABLED` / `MEMORY_EXTRACT_ENABLED` 默认关；候选审阅页与「提炼记忆」按钮已接）。
 - [x] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选
       （对账与状态已接；待审已合成一个列表：事实候选用晋升/丢弃，召回冲突用保留/暂停召回）。
-- [x] M4 迁移与运维：统计 / 存储占用、`.hmpkg` 整包迁移、SQLite 快照与体检/VACUUM
+- [x] M4 迁移与运维：统计 / 存储占用、`.hmpkg` 整包迁移、SQLite 快照、体检/VACUUM（含 PG 分支）
       （PG 的整包与快照未接；去重压缩未接）。
 - [x] 模型可见的记忆工具：`memory_search` / `memory_save`（默认放行、写操作审计）。
 - [ ] M5 可选：向量索引、独立 MCP 服务（多终端共享记忆）。

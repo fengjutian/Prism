@@ -73,6 +73,7 @@ from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledg
 from app.api.v1.knowledge.memory import router as memory_router
 from app.api.v1.knowledge.memory_candidates import router as memory_candidates_router
 from app.api.v1.knowledge.memory_documents import router as memory_documents_router
+from app.api.v1.knowledge.memory_mcp import router as memory_mcp_router
 from app.api.v1.knowledge.memory_package import router as memory_package_router
 from app.api.v1.knowledge.memory_stats import router as memory_stats_router
 from app.api.v1.knowledge.search import router as search_router
@@ -154,6 +155,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(memory_documents_router)
     app.include_router(memory_stats_router)
     app.include_router(memory_package_router)
+    app.include_router(memory_mcp_router)
     app.include_router(memory_router)
     app.include_router(agent_mcp_router)
     app.include_router(conversation_version_router)
