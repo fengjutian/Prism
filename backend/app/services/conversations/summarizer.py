@@ -71,9 +71,7 @@ async def summarize_history(
 
 # 占位摘要：输入怎么裁都超窗时写这个，替代「整条丢弃」。
 # 措辞刻意写清楚「不是摘要」，免得模型把这段当成对话内容来引用。
-PLACEHOLDER_SUMMARY = (
-    "更早的对话过长，无法压缩成摘要。请以最近的消息为准继续；不要重复已经完成的工具调用。"
-)
+PLACEHOLDER_SUMMARY = "更早的对话过长，无法压缩成摘要。请以最近的消息为准继续；不要重复已经完成的工具调用。"
 
 
 def is_context_overflow(exc: BaseException) -> bool:
@@ -91,9 +89,7 @@ def fit_history(messages: list[ChatMessage], max_tokens: int) -> list[ChatMessag
     """
     kept = list(messages)
     while len(kept) > 1:
-        tokens = estimate_input_tokens(
-            [{"role": message.role, "content": message.content} for message in kept]
-        )
+        tokens = estimate_input_tokens([{"role": message.role, "content": message.content} for message in kept])
         if tokens <= max_tokens:
             break
         kept.pop(0)

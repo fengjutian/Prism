@@ -132,7 +132,7 @@
 | 实例互联 Bridge（跨实例使用对端 Agent） | 📋 设计稿（未动工，目标 V1.4） | [instance-bridge.md](integrations/instance-bridge.md) | — |
 | 私有化部署（Helm Chart 与多副本） | 📋 设计稿（未动工，目标 V1.5） | [private-deployment.md](operations/private-deployment.md) | — |
 | 渐进式工具加载（tool_search + deferred schema） | 📋 设计稿（未动工，目标 V1.4） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | — |
-| 摘要输入上限与上下文溢出降级 | 📋 设计稿（未动工，目标 V1.4） | [summarization-limits.md](conversations/summarization-limits.md) | — |
+| 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 📋 设计稿（未动工，目标 V1.5） | [fastmcp-skill.md](tools/fastmcp-skill.md) | — |
 
 ## 已实现能力（本仓）

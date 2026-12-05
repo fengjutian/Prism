@@ -245,9 +245,7 @@ def test_placeholder_summary_advances_coverage(client, agent, conversation, monk
     provider = FlakySummaryProvider(overflow_times=99)
     _use(monkeypatch, provider)
 
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "继续"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "继续"})
     assert response.status_code == 200, response.text
     assert response.json()["assistant_message"]["content"] == "这是正常回答"
 

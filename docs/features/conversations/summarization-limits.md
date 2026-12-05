@@ -1,7 +1,8 @@
 # 摘要输入上限与上下文溢出降级
 
 > 对标：octop-harness 1.0.14 的 `middleware/summarization_limits.py`（242 行）。
-> 状态：**📋 设计稿（未动工）** —— 目标版本 V1.4
+> 状态：**🚧 P0 已实现（默认关闭）** —— 开关 `CONTEXT_SUMMARY_LIMITS_ENABLED`；
+> 目标版本 V1.4
 > 关联：[context-summary.md](context-summary.md)（摘要替代丢弃）、
 > [context-trim.md](context-trim.md)（超预算裁剪）、
 > [../models/ai-gateway.md](../models/ai-gateway.md)（错误码与配额）
@@ -80,11 +81,12 @@ SUMMARY_INPUT_RETRY_TOKEN_LIMIT  = 4000   # 超窗后重试的上限
 **关键点**：③ 会推进 `summary_message_count`，否则下一轮会拿同一段超长历史再试一次，
 形成「每轮都失败一次模型调用」的循环。
 
-### 4.4 观测
+### 4.4 观测（P0 已落地口径）
 
-- 运行事件 `history.summarize_degraded`：`{reason: "overflow"|"retry", kept_messages, dropped}`；
-- 日志字段沿用现有 `history summarized`，新增 `degraded=true`；
-- 运维页（用量报表）加一行「摘要降级次数」——它上升说明 `context_max_chars` 配得太大或摘要模型窗口太小。
+- 沿用结构化日志 `history summarized`，新增字段 `degraded`（空串 / `retry` / `placeholder`）；
+  把它做成运行事件（`history.summarize_degraded`）放在 P1——`_ensure_summary` 现在拿不到 recorder。
+- 运维页（用量报表）加一行「摘要降级次数」在 P1：它上升说明 `context_max_chars` 配得太大，
+  或者摘要模型的窗口太小。
 
 ### 4.5 开关
 
@@ -109,7 +111,17 @@ SUMMARY_INPUT_RETRY_TOKEN_LIMIT  = 4000   # 超窗后重试的上限
 
 ## 7. 分期
 
-| 期 | 内容 | 前置 |
-|---|---|---|
-| P0 | token 两档 + 溢出识别 + 占位降级 + 事件 | 无 |
-| P1 | 运维页展示降级次数；`context_max_chars` 与模型窗口的一致性检查（启动告警） | P0 |
+| 期 | 内容 | 前置 | 状态 |
+|---|---|---|---|
+| P0 | token 两档 + 溢出识别 + 占位降级 + 日志字段 | 无 | ✅ 已实现（默认关） |
+| P1 | 运行事件 `history.summarize_degraded`；运维页降级次数；`context_max_chars` 与模型窗口的一致性检查 | P0 | 📋 |
+
+## 8. 实现位置
+
+| 关注点 | 位置 |
+|---|---|
+| 溢出识别（不改错误码，只加 `details.context_overflow`） | `backend/app/services/model_providers/model_gateway.py` |
+| 两档裁剪 + 降级阶梯 | `backend/app/services/conversations/summarizer.py`（`fit_history` / `summarize_with_limits`） |
+| 占位摘要与覆盖范围推进 | `backend/app/services/agents/agent_runtime.py` `_ensure_summary` |
+| 开关与阈值 | `backend/app/core/config.py`（`context_summary_*`） |
+| 测试 | `backend/tests/conversations/test_summarization_limits.py`、`backend/tests/models/test_model_gateway.py` |
