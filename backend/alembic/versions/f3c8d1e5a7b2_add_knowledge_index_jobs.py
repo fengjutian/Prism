@@ -35,7 +35,7 @@ def upgrade() -> None:
             sa.Column(
                 'index_error',
                 sa.Text(),
-                server_default='',
+                server_default=sa.text("('')"),
                 nullable=False,
             )
         )
@@ -54,7 +54,7 @@ def upgrade() -> None:
         sa.Column('document_id', sa.String(length=36), nullable=False),
         sa.Column('filename', sa.String(length=200), nullable=False),
         sa.Column('status', sa.String(length=20), server_default='pending', nullable=False),
-        sa.Column('error', sa.Text(), server_default='', nullable=False),
+        sa.Column('error', sa.Text(), server_default=sa.text("('')"), nullable=False),
         sa.Column('chunk_count', sa.Integer(), server_default='0', nullable=False),
         sa.Column('attempts', sa.Integer(), server_default='0', nullable=False),
         sa.Column('source_path', sa.String(length=500), server_default='', nullable=False),

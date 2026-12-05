@@ -11,7 +11,7 @@ depends_on = None
 
 def upgrade():
     for table in ("conversations", "runs"):
-        op.add_column(table, sa.Column("knowledge_filters", sa.JSON(), nullable=False, server_default="{}"))
+        op.add_column(table, sa.Column("knowledge_filters", sa.JSON(), nullable=False, server_default=sa.text("('{}')")))
 
 
 def downgrade():

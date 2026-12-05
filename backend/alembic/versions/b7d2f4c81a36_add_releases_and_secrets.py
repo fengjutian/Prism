@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column('traffic_percent', sa.Integer(), nullable=False, server_default='0'),
         sa.Column('status', sa.String(length=16), nullable=False, server_default='active'),
         sa.Column('label', sa.String(length=120), nullable=True),
-        sa.Column('snapshot', sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
+        sa.Column('snapshot', sa.JSON(), nullable=False, server_default=sa.text("('{}')")),
         sa.Column('published_by', sa.String(length=120), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
@@ -61,7 +61,7 @@ def upgrade() -> None:
     with op.batch_alter_table('agents', schema=None) as batch_op:
         batch_op.add_column(
             sa.Column(
-                'secret_names', sa.JSON(), nullable=False, server_default=sa.text("'[]'")
+                'secret_names', sa.JSON(), nullable=False, server_default=sa.text("('[]')")
             )
         )
 

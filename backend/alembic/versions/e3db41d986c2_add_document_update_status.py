@@ -12,7 +12,7 @@ def upgrade():
     op.add_column(
         "knowledge_documents", sa.Column("update_status", sa.String(20), nullable=False, server_default=""),
     )
-    op.add_column("knowledge_documents", sa.Column("update_error", sa.Text(), nullable=False, server_default=""))
+    op.add_column("knowledge_documents", sa.Column("update_error", sa.Text(), nullable=False, server_default=sa.text("('')")))
 
 
 def downgrade():

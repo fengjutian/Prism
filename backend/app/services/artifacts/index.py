@@ -121,15 +121,20 @@ def fts_db_path() -> Path:
     主库结构一点不脏。
     """
     raw = settings.database_url
-    prefix = "sqlite:///"
-    if raw.startswith(prefix):
-        raw = raw[len(prefix) :]
-    raw = raw.split("?", 1)[0]
-    if not raw or raw == ":memory:":
-        # 内存库没有「旁边」可言：退回产物目录。
-        base = Path(settings.artifact_dir).expanduser()
+    if settings.is_sqlite:
+        prefix = "sqlite:///"
+        if raw.startswith(prefix):
+            raw = raw[len(prefix) :]
+        raw = raw.split("?", 1)[0]
+        if not raw or raw == ":memory:":
+            # 内存库没有「旁边」可言：退回产物目录。
+            base = Path(settings.artifact_dir).expanduser()
+        else:
+            base = Path(raw).expanduser().parent
     else:
-        base = Path(raw).expanduser().parent
+        # 主库在服务端（MySQL / PostgreSQL）时没有「库文件旁边」可言：
+        # 索引本身仍是本地 SQLite 文件，落在产物目录里。
+        base = Path(settings.artifact_dir).expanduser()
     return (base / "artifact_fts.db").resolve()
 
 

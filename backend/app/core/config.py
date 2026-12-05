@@ -699,6 +699,15 @@ class Settings(BaseSettings):
         return self.database_url.startswith("sqlite")
 
     @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith("postgresql")
+
+    @property
+    def is_mysql(self) -> bool:
+        """MySQL / MariaDB（驱动可用 mysql+pymysql:// 或 mysql+mysqldb://）。"""
+        return self.database_url.startswith("mysql")
+
+    @property
     def oidc_enabled(self) -> bool:
         """三项都配好才算启用 OIDC。"""
         return bool(self.oidc_issuer and self.oidc_audience and self.oidc_jwks_url)

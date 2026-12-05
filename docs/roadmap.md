@@ -194,4 +194,5 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] M4 迁移与运维：统计 / 存储占用、`.hmpkg` 整包迁移、SQLite 快照、体检/VACUUM（含 PG 分支）
       （PG 的整包与快照未接；去重压缩未接）。
 - [x] 模型可见的记忆工具：`memory_search` / `memory_save`（默认放行、写操作审计）。
-- [ ] M5 可选：向量索引、独立 MCP 服务（多终端共享记忆）。
+- [x] MCP 记忆服务：`POST /api/v1/mcp/memory`（JSON-RPC，Bearer 鉴权，租户级共享）。
+- [ ] M5 可选：向量索引；MCP 的 token 分级与独立进程形态。

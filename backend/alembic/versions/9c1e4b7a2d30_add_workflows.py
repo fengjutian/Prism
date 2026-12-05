@@ -40,7 +40,7 @@ def upgrade() -> None:
         batch_op.add_column(sa.Column("workflow_id", sa.String(length=36), nullable=True))
         batch_op.add_column(sa.Column("current_node", sa.String(length=80), nullable=True))
         batch_op.add_column(
-            sa.Column("node_outputs", sa.JSON(), nullable=False, server_default=sa.text("'{}'"))
+            sa.Column("node_outputs", sa.JSON(), nullable=False, server_default=sa.text("('{}')"))
         )
         batch_op.create_index(
             batch_op.f("ix_workflow_executions_workflow_id"), ["workflow_id"], unique=False

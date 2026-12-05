@@ -30,7 +30,7 @@ def upgrade() -> None:
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.Column("owner_key", sa.String(length=200), nullable=False),
         sa.Column("key", sa.String(length=120), nullable=False),
-        sa.Column("value_json", sa.Text(), nullable=False, server_default=sa.text("'null'")),
+        sa.Column("value_json", sa.Text(), nullable=False, server_default=sa.text("('null')")),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "owner_key", "key"),
     )

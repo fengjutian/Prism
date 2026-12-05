@@ -35,7 +35,7 @@ def upgrade() -> None:
     with op.batch_alter_table('agents', schema=None) as batch_op:
         # 已有 agents 行的库必须给默认值，否则 NOT NULL 加列会失败。
         batch_op.add_column(
-            sa.Column('skill_names', sa.JSON(), nullable=False, server_default=sa.text("'[]'"))
+            sa.Column('skill_names', sa.JSON(), nullable=False, server_default=sa.text("('[]')"))
         )
 
     # ### end Alembic commands ###

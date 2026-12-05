@@ -94,7 +94,7 @@ def upgrade() -> None:
         sa.Column("name", sa.String(length=80), nullable=False),
         sa.Column("direction", sa.String(length=10), nullable=False),
         sa.Column("action", sa.String(length=10), nullable=False),
-        sa.Column("rules", sa.JSON(), nullable=False, server_default="[]"),
+        sa.Column("rules", sa.JSON(), nullable=False, server_default=sa.text("('[]')")),
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default="1"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

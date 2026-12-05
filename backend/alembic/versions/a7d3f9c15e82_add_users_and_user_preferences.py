@@ -47,30 +47,44 @@ depends_on = None
 def _new_id_sql(dialect_name: str) -> str:
     """新 id 的 SQL 表达式（32 位十六进制串）。
 
-    两种方言各给一种：PG 有 `md5()`（不需要 pgcrypto 扩展），SQLite 有
-    `randomblob()`。离线模式一次只渲染一个方言，所以按方言取表达式即可。
+    三种方言各给一种：PG 有 `md5()`（不需要 pgcrypto 扩展），SQLite 有
+    `randomblob()`，MySQL 有 `UUID()`（去掉连字符就是 32 位十六进制）。
+    离线模式一次只渲染一个方言，所以按方言取表达式即可。
     """
     if dialect_name == "postgresql":
         return "md5(random()::text || clock_timestamp()::text)"
+    if dialect_name in ("mysql", "mariadb"):
+        return "replace(uuid(), '-', '')"
     return "lower(hex(randomblob(16)))"
+
+
+def _concat(dialect_name: str, left: str, right: str) -> str:
+    """字符串拼接：MySQL 默认把 `||` 当逻辑或，必须用 CONCAT()。"""
+    if dialect_name in ("mysql", "mariadb"):
+        return f"CONCAT({left}, {right})"
+    return f"{left} || {right}"
 
 
 def _backfill(dialect_name: str) -> None:
     """建人 + 回填。全部是纯 SQL，在线执行与离线渲染走同一条路径。"""
     new_id = _new_id_sql(dialect_name)
+    api_key_subject = _concat(dialect_name, "'api_key:'", "k.id")
+    api_key_subject_for_keys = _concat(dialect_name, "'api_key:'", "api_keys.id")
+    orphan_subject = _concat(dialect_name, "'api_key:'", "p.owner_key")
+    oidc_subject = _concat(dialect_name, "'api_key:'", "preferences.owner_key")
 
     # A. 每把密钥建一个人（subject = api_key:<key_id>）
     op.execute(
         "INSERT INTO users "
         "(id, tenant_id, subject, display_name, auth_source, created_at, updated_at) "
-        f"SELECT {new_id}, k.tenant_id, 'api_key:' || k.id, k.name, 'api_key', "
+        f"SELECT {new_id}, k.tenant_id, {api_key_subject}, k.name, 'api_key', "
         "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
         "FROM api_keys k"
     )
     op.execute(
         "UPDATE api_keys SET user_id = ("
         "SELECT u.id FROM users u "
-        "WHERE u.tenant_id = api_keys.tenant_id AND u.subject = 'api_key:' || api_keys.id)"
+        f"WHERE u.tenant_id = api_keys.tenant_id AND u.subject = {api_key_subject_for_keys})"
     )
 
     # B. OIDC 身份：偏好里的 owner_key 就是 oidc:<sub>
@@ -87,7 +101,7 @@ def _backfill(dialect_name: str) -> None:
     op.execute(
         "INSERT INTO users "
         "(id, tenant_id, subject, display_name, auth_source, created_at, updated_at) "
-        f"SELECT {new_id}, p.tenant_id, 'api_key:' || p.owner_key, 'api_key:' || p.owner_key, "
+        f"SELECT {new_id}, p.tenant_id, {orphan_subject}, {orphan_subject}, "
         "'api_key', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
         "FROM (SELECT DISTINCT tenant_id, owner_key FROM preferences) p "
         "WHERE p.owner_key NOT LIKE 'oidc:%' "
@@ -101,7 +115,7 @@ def _backfill(dialect_name: str) -> None:
         "SELECT u.id FROM users u "
         "WHERE u.tenant_id = preferences.tenant_id "
         "AND u.subject = CASE WHEN preferences.owner_key LIKE 'oidc:%' "
-        "THEN preferences.owner_key ELSE 'api_key:' || preferences.owner_key END)"
+        f"THEN preferences.owner_key ELSE {oidc_subject} END)"
     )
 
 
@@ -146,7 +160,7 @@ def upgrade() -> None:
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.Column("user_id", sa.String(length=36), nullable=False),
         sa.Column("key", sa.String(length=120), nullable=False),
-        sa.Column("value_json", sa.Text(), nullable=False, server_default=sa.text("'null'")),
+        sa.Column("value_json", sa.Text(), nullable=False, server_default=sa.text("('null')")),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "user_id", "key"),
     )
@@ -166,7 +180,7 @@ def downgrade() -> None:
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.Column("owner_key", sa.String(length=200), nullable=False),
         sa.Column("key", sa.String(length=120), nullable=False),
-        sa.Column("value_json", sa.Text(), nullable=False, server_default=sa.text("'null'")),
+        sa.Column("value_json", sa.Text(), nullable=False, server_default=sa.text("('null')")),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "owner_key", "key"),
     )

@@ -53,7 +53,7 @@ def upgrade() -> None:
                 "tool_names",
                 sa.JSON(),
                 nullable=False,
-                server_default=sa.text("'[]'"),
+                server_default=sa.text("('[]')"),
             )
         )
 
@@ -79,7 +79,7 @@ def upgrade() -> None:
         sa.Column("conversation_id", sa.String(length=36), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column(
-            "snapshot", sa.JSON(), nullable=False, server_default=sa.text("'[]'")
+            "snapshot", sa.JSON(), nullable=False, server_default=sa.text("('[]')")
         ),
         sa.Column("message_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("summary", sa.Text(), nullable=True),
@@ -176,7 +176,7 @@ def upgrade() -> None:
         sa.Column("name", sa.String(length=120), nullable=False),
         sa.Column("issuer", sa.String(length=300), nullable=False),
         sa.Column("client_id", sa.String(length=200), nullable=False),
-        sa.Column("client_secret", sa.Text(), nullable=False, server_default=""),
+        sa.Column("client_secret", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column(
             "redirect_uri", sa.String(length=500), nullable=False, server_default=""
         ),
@@ -197,7 +197,7 @@ def upgrade() -> None:
         sa.Column(
             "status", sa.String(length=20), nullable=False, server_default="pending"
         ),
-        sa.Column("error", sa.Text(), nullable=False, server_default=""),
+        sa.Column("error", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("progress", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -220,7 +220,7 @@ def upgrade() -> None:
         sa.Column("id", sa.String(length=36), nullable=False),
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.Column("key", sa.String(length=120), nullable=False),
-        sa.Column("value", sa.Text(), nullable=False, server_default=""),
+        sa.Column("value", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column(
             "value_type", sa.String(length=16), nullable=False, server_default="str"
         ),
@@ -241,7 +241,7 @@ def upgrade() -> None:
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.Column("name", sa.String(length=120), nullable=False),
         sa.Column(
-            "description", sa.Text(), nullable=False, server_default=""
+            "description", sa.Text(), nullable=False, server_default=sa.text("('')")
         ),
         sa.Column(
             "is_builtin", sa.Boolean(), nullable=False, server_default="0"
@@ -284,7 +284,7 @@ def upgrade() -> None:
         ),
         sa.Column("storage_key", sa.String(length=500), nullable=True),
         sa.Column("size_bytes", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("error", sa.Text(), nullable=False, server_default=""),
+        sa.Column("error", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),

@@ -12,7 +12,7 @@ depends_on = None
 def upgrade():
     op.add_column(
         "agents",
-        sa.Column("default_knowledge_base_ids", sa.JSON(), nullable=False, server_default="[]"),
+        sa.Column("default_knowledge_base_ids", sa.JSON(), nullable=False, server_default=sa.text("('[]')")),
     )
 
 

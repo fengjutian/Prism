@@ -1,12 +1,31 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
 from app.core.tenancy import current_tenant
 from app.db.session import Base
+
+# TEXT / JSON 列的 server_default 一律写成 `text("('字面量')")`。
+#
+# MySQL 只允许 BLOB/TEXT/JSON 用「表达式」作默认值，即使值是字面量：
+# `DEFAULT ('[]')` 合法，`DEFAULT '[]'` 报 1101（MySQL 8.0.13+ 才支持表达式默认值）。
+# SQLite 与 PostgreSQL 同样接受括号表达式，所以三种后端共用同一种写法；
+# 迁移脚本里的同一批列也保持这个形式（tests/platform/test_mysql_dialect.py 会校验）。
 
 
 def now_utc():
@@ -41,7 +60,7 @@ class Agent(TenantScoped):
     # 代价是重命名技能会断引用，因此创建/更新时会校验名称必须存在。
     skill_names: Mapped[list] = mapped_column(JSON, default=list)
     default_knowledge_base_ids: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default="[]"
+        JSON, nullable=False, default=list, server_default=text("('[]')")
     )
     # 该 Agent 允许引用的 Secret 名称（V0.4）。
     # 刻意**不进版本快照**：凭据授权和工具授权一样，回滚不该把它带回旧状态。
@@ -55,7 +74,7 @@ class Agent(TenantScoped):
     welcome_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     # nullable=False + server_default="[]"：与迁移里建的列一致
     # （迁移与模型漂移会被 test_migrations 抓出来）。
-    quick_prompts: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    quick_prompts: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     # 语义缓存开关（按 Agent opt-in，默认关）。运行时只对「无工具、无记忆、
     # 无附件、无图片」的确定性问答读写缓存；见 services/agents/semantic_cache.py。
     semantic_cache_enabled: Mapped[bool] = mapped_column(
@@ -72,7 +91,7 @@ class Agent(TenantScoped):
     # owner_id 在创建时写成 principal.user_id（没有登录人时退化为 key_id），
     # 之后只能由平台超管改；labels 是任意字符串键值，交给 ABAC 规则匹配。
     owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
     # 数据分级上限（V0.5）：该 Agent 允许处理的最严级别，超过即拒绝本次运行。
     # 默认 L4（不限制）——分级是叠加维度，不配置就不改变现有行为。
     # 见 services/governance/sensitivity.py 与 docs/features/governance/information-confidentiality.md。
@@ -95,7 +114,7 @@ class Agent(TenantScoped):
     # 该 Agent 绑定的工具名列表（工具目录 catalog 应用后的结果）。
     # 与 skill_names 同构：按名称引用、缺失即跳过，**刻意不用外键**，
     # 避免删工具就把老 Agent 卡死。与 skill_names 一样不进版本快照。
-    tool_names: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    tool_names: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
     conversations: Mapped[list["Conversation"]] = relationship(
@@ -211,7 +230,7 @@ class Conversation(TenantScoped):
     # services/conversations/conversation_knowledge.py）；不绑定时这里是空列表，注入逻辑整体跳过。
     knowledge_base_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     knowledge_filters: Mapped[dict[str, str]] = mapped_column(
-        JSON, nullable=False, default=dict, server_default="{}"
+        JSON, nullable=False, default=dict, server_default=text("('{}')")
     )
     # 历史过长时的摘要，以及已经被摘要覆盖的消息条数（避免重复摘要、重复花钱）
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -351,11 +370,11 @@ class KnowledgeBase(TenantScoped):
     embedding_model: Mapped[str] = mapped_column(String(60), default="local-hash-v1")
     # 读取门：为空表示所有 Agent 可读；非空则只有列出的 Agent 能通过工具检索。
     # 注意它限制的是**模型侧**访问，租户成员在界面上仍能看到全部知识库。
-    allowed_agent_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    allowed_agent_ids: Mapped[list] = mapped_column(JSON, default=list, server_default=text("('[]')"))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 同 Agent：资源级授权用的归属人与标签。
     owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
     # 系统库标记：产物内容索引用的那个「每租户一个」的知识库不能出现在
     # 用户的知识库列表里（它装的是产物，不是用户上传的文档）。
     # 标了 is_system 的库在列表接口里被过滤掉，但检索照常走。
@@ -399,9 +418,9 @@ class KnowledgeDocument(TenantScoped):
     index_status: Mapped[str] = mapped_column(
         String(20), default="pending", server_default="pending", nullable=False
     )
-    index_error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    index_error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
     update_status: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
-    update_error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    update_error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     # 文档级数据级别（V0.5）。source 记录它是怎么来的：
     # manual（人工标注）/ inherited（继承知识库）/ policy（按租户默认）。
     # 检索与注入按 max(文档级别, 知识库级别) 判定，避免「库里先标 L3、文档后标 L1」漏判。
@@ -436,7 +455,7 @@ class IndexJob(TenantScoped):
     status: Mapped[str] = mapped_column(
         String(20), default="pending", server_default="pending", nullable=False, index=True
     )
-    error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 已经尝试过几次——重试次数与失败原因一起留着，便于判断是不是稳定失败
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -546,7 +565,7 @@ class Channel(TenantScoped):
     # dingtalk / wecom / wechat
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    config_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
+    config_json: Mapped[str] = mapped_column(Text, default="{}", server_default=text("('{}')"))
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="1", nullable=False
     )
@@ -582,7 +601,7 @@ class ChannelEvent(TenantScoped):
     )
     conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    error: Mapped[str] = mapped_column(Text, default="", server_default="")
+    error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc, onupdate=now_utc
@@ -707,9 +726,9 @@ class ApprovalFlowStep(TenantScoped):
     # 从 1 开始
     seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     title: Mapped[str] = mapped_column(String(120), nullable=False, default="")
-    required_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    required_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     required_user_ids: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default="[]"
+        JSON, nullable=False, default=list, server_default=text("('[]')")
     )
 
 
@@ -737,7 +756,7 @@ class ToolApproval(TenantScoped):
     # 创建时引用的流程（流程后来被改/删不影响本实例）
     flow_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     # [{"seq":1,"title":"主管","required_roles":["admin"],"required_user_ids":[]}, ...]
-    steps: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    steps: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     current_step: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # pending / approved / rejected / expired
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
@@ -789,7 +808,7 @@ class ToolApprovalDecision(TenantScoped):
 
 class Message(TenantScoped):
     __tablename__ = "messages"
-    citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -830,9 +849,9 @@ class Run(TenantScoped):
     """
 
     __tablename__ = "runs"
-    knowledge_citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    knowledge_citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     knowledge_filters: Mapped[dict[str, str]] = mapped_column(
-        JSON, nullable=False, default=dict, server_default="{}"
+        JSON, nullable=False, default=dict, server_default=text("('{}')")
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -1447,10 +1466,10 @@ class AbacRule(TenantScoped):
     # read | write | *
     action: Mapped[str] = mapped_column(String(20), nullable=False, default="*")
     # 空列表 = 不限制主体
-    subject_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
-    subject_user_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    subject_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    subject_user_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     # 资源属性等值匹配；空对象 = 匹配该类型/动作下的全部资源
-    match: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    match: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
     # 数字小的先评估；deny 最终优先于 allow（见 services/governance/abac.py）
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
@@ -1654,7 +1673,7 @@ class GuardrailPolicy(TenantScoped):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     direction: Mapped[str] = mapped_column(String(10), nullable=False, default="input")
     action: Mapped[str] = mapped_column(String(10), nullable=False, default="block")
-    rules: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    rules: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(
@@ -1716,7 +1735,7 @@ class ConversationVersion(TenantScoped):
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     # 快照：[{"role": str, "content": str, "created_at": str}]，按 (created_at, id) 排序。
-    snapshot: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    snapshot: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     message_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # 摘要状态：与消息列表同版本，不一致会导致恢复出来的会话「多出对话」。
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -1827,7 +1846,7 @@ class ModelDownloadJob(TenantScoped):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="pending", server_default="pending", index=True
     )
-    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     # 0..100；拉取进度回写要节流（SQLite 写锁竞争）
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
@@ -1876,7 +1895,7 @@ class ToolCatalog(TenantScoped):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     # 内置出厂目录随代码发布（agent_templates 的做法）；自定义目录由租户建。
     is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
@@ -1920,7 +1939,7 @@ class BackupRun(TenantScoped):
     # 落到 StorageBackend 的对象 key（成功后可据此取回）
     storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -1984,7 +2003,7 @@ class ExpertPackage(TenantScoped):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     author: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(

@@ -1,0 +1,22 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+______________________ test_endpoint_modules_stay_small _______________________
+
+    def test_endpoint_modules_stay_small() -> None:
+        """`v1/` 下的端点模块不超过 400 行。
+    
+        `routes.py` / `tool_routes.py` 当初就是这样长出来的：每加一个端点往里塞一段，
+        最后没人愿意动它。
+        """
+        oversized = [
+            (p.relative_to(API).as_posix(), _lines(p)) for p in _python_files(V1) if _lines(p) > 400
+        ]
+>       assert not oversized, f"端点模块超过 400 行，该按资源拆开：{oversized}"
+E       AssertionError: 端点模块超过 400 行，该按资源拆开：[('v1/knowledge/documents.py', 404)]
+E       assert not [('v1/knowledge/documents.py', 404)]
+
+tests\platform\test_api_layout.py:115: AssertionError
+---------------------------- Captured stdout setup ----------------------------
+{"ts": "2026-12-05T06:00:47.115906+00:00", "level": "WARNING", "logger": "app.main", "message": "已生成初始 admin API Key（仅显示这一次，请立即保存）", "request_id": "-", "api_key": "oak_FWRVQBjZWrukvBX9NxMb0s6GjmBE4PmxD9gFO0tBi58", "hint": "建议复制到 backend/.env 的 BOOTSTRAP_ADMIN_API_KEY"}
+=========================== short test summary info ===========================
+FAILED tests/platform/test_api_layout.py::test_endpoint_modules_stay_small - ...

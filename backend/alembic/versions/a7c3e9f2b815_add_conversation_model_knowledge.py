@@ -29,7 +29,7 @@ def upgrade() -> None:
             "knowledge_base_ids",
             sa.JSON(),
             nullable=False,
-            server_default=sa.text("'[]'"),
+            server_default=sa.text("('[]')"),
         ),
     )
 

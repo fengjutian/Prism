@@ -46,9 +46,9 @@ def upgrade() -> None:
         sa.Column("flow_id", sa.String(length=36), nullable=False),
         sa.Column("seq", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("title", sa.String(length=120), nullable=False, server_default=""),
-        sa.Column("required_roles", sa.JSON(), nullable=False, server_default=sa.text("'[]'")),
+        sa.Column("required_roles", sa.JSON(), nullable=False, server_default=sa.text("('[]')")),
         sa.Column(
-            "required_user_ids", sa.JSON(), nullable=False, server_default=sa.text("'[]'")
+            "required_user_ids", sa.JSON(), nullable=False, server_default=sa.text("('[]')")
         ),
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.PrimaryKeyConstraint("id"),
@@ -67,7 +67,7 @@ def upgrade() -> None:
     with op.batch_alter_table("tool_approvals", schema=None) as batch_op:
         batch_op.add_column(sa.Column("flow_id", sa.String(length=36), nullable=True))
         batch_op.add_column(
-            sa.Column("steps", sa.JSON(), nullable=False, server_default=sa.text("'[]'"))
+            sa.Column("steps", sa.JSON(), nullable=False, server_default=sa.text("('[]')"))
         )
         batch_op.add_column(
             sa.Column("current_step", sa.Integer(), nullable=False, server_default="0")

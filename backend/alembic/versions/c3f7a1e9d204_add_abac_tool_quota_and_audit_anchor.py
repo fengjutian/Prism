@@ -27,14 +27,14 @@ def upgrade() -> None:
     with op.batch_alter_table("agents", schema=None) as batch_op:
         batch_op.add_column(sa.Column("owner_id", sa.String(length=64), nullable=True))
         batch_op.add_column(
-            sa.Column("labels", sa.JSON(), nullable=False, server_default=sa.text("'{}'"))
+            sa.Column("labels", sa.JSON(), nullable=False, server_default=sa.text("('{}')"))
         )
         batch_op.create_index(batch_op.f("ix_agents_owner_id"), ["owner_id"], unique=False)
 
     with op.batch_alter_table("knowledge_bases", schema=None) as batch_op:
         batch_op.add_column(sa.Column("owner_id", sa.String(length=64), nullable=True))
         batch_op.add_column(
-            sa.Column("labels", sa.JSON(), nullable=False, server_default=sa.text("'{}'"))
+            sa.Column("labels", sa.JSON(), nullable=False, server_default=sa.text("('{}')"))
         )
         batch_op.create_index(
             batch_op.f("ix_knowledge_bases_owner_id"), ["owner_id"], unique=False
@@ -49,11 +49,11 @@ def upgrade() -> None:
         sa.Column("effect", sa.String(length=10), nullable=False, server_default="allow"),
         sa.Column("resource_type", sa.String(length=40), nullable=False),
         sa.Column("action", sa.String(length=20), nullable=False, server_default="*"),
-        sa.Column("subject_roles", sa.JSON(), nullable=False, server_default=sa.text("'[]'")),
+        sa.Column("subject_roles", sa.JSON(), nullable=False, server_default=sa.text("('[]')")),
         sa.Column(
-            "subject_user_ids", sa.JSON(), nullable=False, server_default=sa.text("'[]'")
+            "subject_user_ids", sa.JSON(), nullable=False, server_default=sa.text("('[]')")
         ),
-        sa.Column("match", sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
+        sa.Column("match", sa.JSON(), nullable=False, server_default=sa.text("('{}')")),
         sa.Column("priority", sa.Integer(), nullable=False, server_default="100"),
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),

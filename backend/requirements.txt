@@ -10,6 +10,8 @@ alembic==1.20.1
 jsonschema==4.26.0
 # PostgreSQL 驱动（DATABASE_URL 用 postgresql+psycopg://）
 psycopg[binary]==3.3.9
+# MySQL 驱动（DATABASE_URL 用 mysql+pymysql://；纯 Python，无需编译 mysqlclient）
+PyMySQL==1.1.2
 # Redis 限流后端（RATE_LIMIT_BACKEND=redis）
 redis==6.4.0
 # OIDC / JWT 验签（RS256 需要 cryptography）

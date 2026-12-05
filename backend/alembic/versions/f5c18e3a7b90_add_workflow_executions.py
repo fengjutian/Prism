@@ -24,7 +24,7 @@ def upgrade() -> None:
         sa.Column('kind', sa.String(length=40), nullable=False, server_default='agent_run'),
         sa.Column('status', sa.String(length=20), nullable=False, server_default='pending'),
         sa.Column('step', sa.Integer(), nullable=False, server_default='0'),
-        sa.Column('payload', sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
+        sa.Column('payload', sa.JSON(), nullable=False, server_default=sa.text("('{}')")),
         sa.Column('output', sa.JSON(), nullable=True),
         sa.Column('error_code', sa.String(length=40), nullable=True),
         sa.Column('error_message', sa.Text(), nullable=True),

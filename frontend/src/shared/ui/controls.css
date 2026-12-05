@@ -62,6 +62,7 @@
 .memory-row-actions { display:flex; gap:8px; flex-wrap:wrap; }
 .memory-pager { display:flex; align-items:center; gap:10px; justify-content:flex-end; margin:12px 0 4px; }
 .memory-pager .muted { margin-right:auto; }
+.memory-mcp-config { margin:8px 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--subtle); color:var(--ink); font-size:12.5px; overflow:auto; }
 .ctl-select-trigger {
   display:flex; justify-content:space-between; align-items:center; gap:8px;
   width:100%; min-height:40px; padding:8px 12px; border:1px solid var(--line);

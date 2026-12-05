@@ -31,7 +31,7 @@ def upgrade() -> None:
             "quick_prompts",
             sa.JSON(),
             nullable=False,
-            server_default=sa.text("'[]'"),
+            server_default=sa.text("('[]')"),
         ),
     )
 

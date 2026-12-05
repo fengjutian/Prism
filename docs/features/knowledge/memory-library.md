@@ -514,6 +514,31 @@ PG 下的 `.hmpkg` 与快照（PG 用 pg_dump；接口仍然明确返回 422，�
 **分页**：列表默认每页 20，前端「第 x / y 页」+ 上一页/下一页；后端沿用 `limit`/`offset`
 与 `total`。之前只取前 50 条且无法翻页，记忆多了以后等于看不到。
 
+### M5 实测（MCP：多终端共享记忆）
+
+`POST /api/v1/mcp/memory`：无状态 JSON-RPC over HTTP，复用现有 Bearer 鉴权，
+和 `agents/mcp_gateway.py` 同一形态（拒绝带 `Origin` 的请求，防浏览器 DNS rebinding）。
+
+| 方法 | 结果 |
+|---|---|
+| `initialize` | 协议版本协商（2024-11-05 / 2025-03-26 / 2025-06-18 / 2025-11-25） |
+| `tools/list` | `memory_search` / `memory_get` / `memory_save` |
+| `tools/call` | 读工具要 `read`，`memory_save` 要 `write:agents`；只读凭据写会返回 `isError` |
+| 无 `id` 的通知 | 202（按 MCP 规范不回响应） |
+
+作用域是**租户级命名空间**（不是某个 Agent 的私有空间），所以多个终端看到同一份记忆。
+`memory_get` 返回正文 + 来源原话 + 证据，和记忆页的详情抽屉同源。
+
+客户端配置（Claude Code / Cursor 的 Streamable HTTP MCP）：
+
+```json
+{"mcpServers": {"memory": {"url": "http://127.0.0.1:8011/api/v1/mcp/memory",
+  "headers": {"Authorization": "Bearer <API_KEY>"}}}}
+```
+
+验收：`tests/knowledge/test_memory_mcp.py` 7 条（握手、工具清单、写读闭环、只读拒绝、Origin 拒绝、
+未知方法、通知 202）。
+
 ## 12. 分期
 
 | 期 | 范围 | 依赖 |

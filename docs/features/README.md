@@ -30,7 +30,7 @@
 | 个人资料与个人头像（`/profile`） | ✅ 已实现 | [profile.md](client/profile.md) | 本次改动 |
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](conversations/context-summary.md) | `072c456` |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |
-| 独立记忆库（搬运 octop-memory） | 🚧 M5 工具已接（向量/MCP、PG 未做） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
+| 独立记忆库（搬运 octop-memory） | 🚧 M5 工具与 MCP 已接（向量索引未做） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
