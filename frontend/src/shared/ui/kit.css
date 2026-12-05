@@ -648,7 +648,7 @@
   border-color: var(--notice-line);
   color: var(--notice-ink);
 }
-[data-theme="dark"] .ui-tag-warning {
+[data-scheme="dark"] .ui-tag-warning {
   background: #3b3220;
   border-color: #665429;
   color: #f1d28b;
@@ -718,7 +718,7 @@
 .ui-alert-error .ui-alert-icon {
   color: var(--danger);
 }
-[data-theme="dark"] .ui-alert-warning {
+[data-scheme="dark"] .ui-alert-warning {
   background: #3b3220;
   border-color: #665429;
   color: #f1d28b;
@@ -1360,7 +1360,7 @@
   border: 0;
   box-shadow: 0 8px 20px #0003;
 }
-[data-theme="dark"] .ui-tooltip {
+[data-scheme="dark"] .ui-tooltip {
   background: #e6efec;
   color: #17221f;
 }
@@ -1670,7 +1670,7 @@
   border-color: #d9ccf2;
   color: #5b3f9e;
 }
-[data-theme="dark"] .ui-tag-purple {
+[data-scheme="dark"] .ui-tag-purple {
   background: #2d2740;
   border-color: #4d3f73;
   color: #c8b6f0;

@@ -1,13 +1,26 @@
+/* 斜杠命令菜单：浮在输入卡上方，不参与文档流。
+   之前它排在输入框前面，一打开就把整张卡往上撑，输入框被挤到最下面，
+   用户还在看自己打的字，却找不到输入框了。 */
+.composer {
+  position: relative;
+}
 .slash-menu {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-  margin-bottom: 8px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 .slash-menu ul {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: min(220px, 26vh);
+  max-height: min(280px, 40vh);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;

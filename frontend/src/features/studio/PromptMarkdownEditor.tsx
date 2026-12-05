@@ -13,13 +13,13 @@ export default function PromptMarkdownEditor({
   readOnly: boolean;
   onChange: (value: string) => void;
 }) {
-  const {resolvedTheme, t} = usePreferences();
+  const {isDark, t} = usePreferences();
   return (
     <div style={{minWidth: 0, border: "1px solid var(--line)", borderRadius: 9, overflow: "hidden"}}>
       <Editor
         height="clamp(260px, 46vh, 540px)"
         language="markdown"
-        theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
+        theme={isDark ? "vs-dark" : "vs"}
         value={value}
         onChange={(next) => onChange(next ?? "")}
         options={{

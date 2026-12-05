@@ -1,8 +1,8 @@
 /*
  * 工作流画布的样式。
  *
- * **只跟项目的 CSS 变量走，不写死颜色。** 项目有浅色 / 深色两套主题
- * （`style.css` 里的 `:root` 与 `:root[data-theme="dark"]`），
+ * **只跟项目的 CSS 变量走，不写死颜色。** 项目有浅色 / 深色 / 深黑蓝三套主题
+ * （`style.css` 里的 `:root`、`:root[data-theme="dark"]`、`:root[data-theme="midnight"]`），
  * 画布是自己带一批 DOM 进来的（React Flow 的节点、边、控件都是它的默认样式），
  * 不覆写就会在深色主题下变成一块白板。
  */

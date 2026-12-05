@@ -1,5 +1,8 @@
+/* 知识库整页就是一块内容面：页面不留内边距，面板也去掉外框，
+   内容直接铺满主区域，不再出现「灰边 + 白卡片」两层留白。 */
 .workspace-main > .knowledge-page {
   flex: 1;
+  padding: 0;
   align-content: stretch;
   grid-template-rows: minmax(min-content, 1fr);
 }
@@ -7,6 +10,8 @@
 .knowledge-page > .knowledge-list-panel {
   display: flex;
   flex-direction: column;
+  border: 0;
+  border-radius: 0;
 }
 
 .knowledge-grid {

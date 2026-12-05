@@ -32,8 +32,13 @@
   --font-interface: "Noto Sans SC Variable", system-ui, sans-serif;
 }
 
-:root[data-theme="dark"] {
+/* 深色系共用：原生控件（滚动条、输入框、日期选择器）跟着一起变暗。
+   认 data-scheme 而不是 data-theme，新增深色主题时不用逐个改选择器。 */
+:root[data-scheme="dark"] {
   color-scheme: dark;
+}
+
+:root[data-theme="dark"] {
   --ink: #e1eae8;
   --muted: #a4b6b2;
   --surface: #1b2626;
@@ -52,6 +57,28 @@
   --notice-ink: #bfe6fa;
   --notice-line: #3c596c;
   --shadow: 0 2px 6px #0003;
+}
+
+/* 深黑蓝：近黑的藏青底 + 亮蓝强调色。和「深色」同属深色系（同走 data-scheme=dark）。 */
+:root[data-theme="midnight"] {
+  --ink: #dbe6f8;
+  --muted: #93a6c4;
+  --surface: #0d1420;
+  --subtle: #060a12;
+  --line: #22304a;
+  --accent: #6fa8ff;
+  --accent-soft: #16233a;
+  --accent-hover: #9dc3ff;
+  --on-accent: #061020;
+  --input-line: #3c5278;
+  --danger: #ff8f86;
+  --error-surface: #3a1a21;
+  --error-ink: #ffd3cd;
+  --error-line: #6d333d;
+  --notice-surface: #102439;
+  --notice-ink: #c0e0ff;
+  --notice-line: #2a4866;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
 }
 
 * {

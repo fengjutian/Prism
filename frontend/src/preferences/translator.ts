@@ -2,7 +2,13 @@ import {createInstance} from "i18next";
 import {english} from "./english";
 
 export type Language = "zh-CN" | "en";
-export type Theme = "light" | "dark" | "system";
+export type Theme = "light" | "dark" | "midnight" | "system";
+const THEMES: readonly Theme[] = ["system", "light", "dark", "midnight"];
+
+/** 把 localStorage / 服务端偏好里的任意值收敛成合法主题；不认识的值返回 null。 */
+export function parseTheme(value: unknown): Theme | null {
+  return typeof value === "string" && (THEMES as readonly string[]).includes(value) ? (value as Theme) : null;
+}
 export type FontFamily = "system" | "inter" | "noto-sans-sc";
 export type Translate = (text: string, ...values: unknown[]) => string;
 

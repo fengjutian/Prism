@@ -4,6 +4,7 @@ import {api} from "../api";
 import {useAuth} from "../stores/auth";
 import {setTranslator, translatorFor} from "./translator";
 import type {FontFamily, Language, Theme, Translate} from "./translator";
+import {parseTheme} from "./translator";
 const LANGUAGE_KEY = "agent-platform.language";
 const THEME_KEY = "agent-platform.theme";
 const FONT_FAMILY_KEY = "agent-platform.font-family";
@@ -36,8 +37,7 @@ function initialLanguage(): Language {
 }
 
 function initialTheme(): Theme {
-  const theme = readPreference(THEME_KEY);
-  return theme === "light" || theme === "dark" ? theme : "system";
+  return parseTheme(readPreference(THEME_KEY)) ?? "system";
 }
 
 function parseFontFamily(value: unknown): FontFamily {
@@ -68,8 +68,10 @@ const PreferencesContext = createContext<{
   theme: Theme;
   fontFamily: FontFamily;
   hiddenNavItems: string[];
-  /** 解析后的实际主题，供需要具体明暗值的组件使用。 */
-  resolvedTheme: "light" | "dark";
+  /** 解析后的实际主题（system 已展开），供需要具体主题名的组件使用。 */
+  resolvedTheme: ResolvedTheme;
+  /** 当前主题是不是深色系（dark / midnight）；编辑器等只能二选一的地方用它。 */
+  isDark: boolean;
   /** 偏好是否已经落到服务端（没登录或服务端不可用时为 false）。 */
   synced: boolean;
   t: Translate;
@@ -79,7 +81,10 @@ const PreferencesContext = createContext<{
   setHiddenNavItems: (items: string[]) => void;
 } | null>(null);
 
-function resolveTheme(theme: Theme): "light" | "dark" {
+/** 解析后的具体主题：`system` 已经展开成 light / dark。 */
+export type ResolvedTheme = "light" | "dark" | "midnight";
+
+function resolveTheme(theme: Theme): ResolvedTheme {
   if (theme !== "system") return theme;
   return typeof window !== "undefined" && window.matchMedia(SYSTEM_THEME).matches ? "dark" : "light";
 }
@@ -89,7 +94,7 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
   const [theme, setThemeState] = useState(initialTheme);
   const [fontFamily, setFontFamilyState] = useState(initialFontFamily);
   const [hiddenNavItems, setHiddenNavItemsState] = useState(initialHiddenNavItems);
-  const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(initialTheme()));
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => resolveTheme(initialTheme()));
   const [synced, setSynced] = useState(false);
   // 有没有登录决定偏好能不能落到服务端；登录状态变了要重新同步一次。
   const token = useAuth((state) => state.token);
@@ -152,8 +157,11 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
   useLayoutEffect(() => {
     const media = window.matchMedia(SYSTEM_THEME);
     const apply = () => {
-      const next = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      const next = resolveTheme(theme);
       document.documentElement.dataset.theme = next;
+      // data-theme 是具体主题名（light / dark / midnight），data-scheme 只区分明暗两系：
+      // 组件样式里「深色下要换一套颜色」的地方认后者，加新深色主题时不用改一遍选择器。
+      document.documentElement.dataset.scheme = next === "light" ? "light" : "dark";
       setResolvedTheme(next);
     };
     apply();
@@ -185,11 +193,11 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
         if (stale) return;
         const remote = data.preferences ?? {};
         const nextLanguage = remote[REMOTE_LANGUAGE];
-        const nextTheme = remote[REMOTE_THEME];
+        const nextTheme = parseTheme(remote[REMOTE_THEME]);
         const nextFontFamily = remote[REMOTE_FONT_FAMILY];
         const nextHiddenNavItems = remote[REMOTE_HIDDEN_NAV_ITEMS];
         if (nextLanguage === "en" || nextLanguage === "zh-CN") setLanguageState(nextLanguage);
-        if (nextTheme === "light" || nextTheme === "dark" || nextTheme === "system") setThemeState(nextTheme);
+        if (nextTheme) setThemeState(nextTheme);
         if (nextFontFamily === "system" || nextFontFamily === "inter" || nextFontFamily === "noto-sans-sc") {
           setFontFamilyState(parseFontFamily(nextFontFamily));
         }
@@ -213,6 +221,7 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
         fontFamily,
         hiddenNavItems,
         resolvedTheme,
+        isDark: resolvedTheme !== "light",
         synced,
         t: translatorFor(language),
         setLanguage,

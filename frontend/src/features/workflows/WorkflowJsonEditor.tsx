@@ -11,14 +11,14 @@ export default function WorkflowJsonEditor({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const {resolvedTheme, t} = usePreferences();
+  const {isDark, t} = usePreferences();
   return (
     <div style={{border: "1px solid var(--line)", borderRadius: 10, overflow: "hidden"}}>
       <Editor
         height="clamp(320px, 52vh, 620px)"
         language="json"
         value={value}
-        theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
+        theme={isDark ? "vs-dark" : "vs"}
         onChange={(next) => onChange(next ?? "")}
         options={{
           ariaLabel: t("定义（JSON）"),

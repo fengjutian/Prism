@@ -349,9 +349,7 @@ def test_client_connector_paths():
     client = Client("http://api.test/api/v1", "k", transport=transport)
 
     assert client.list_connectors()[0]["kind"] == "github"
-    client.create_connector_instance(
-        "github", name="mine", credentials={"token": "t"}, allowed_tools=["search"]
-    )
+    client.create_connector_instance("github", name="mine", credentials={"token": "t"}, allowed_tools=["search"])
     client.test_connector_instance("i1")
     client.sync_connector_tools("i1")
     assert client.connector_oauth_url("notion", "i2")["url"].startswith("https://idp.test")
@@ -371,9 +369,7 @@ class _ConnectorFake:
 
     def list_connectors(self):
         self.calls.append(("list_connectors",))
-        return [
-            {"kind": "github", "name": "GitHub", "auth_kind": "personal_token", "category": "code"}
-        ]
+        return [{"kind": "github", "name": "GitHub", "auth_kind": "personal_token", "category": "code"}]
 
     def list_connector_instances(self):
         self.calls.append(("list_connector_instances",))
@@ -407,7 +403,7 @@ def test_cli_connectors_catalog_prints_a_table():
     assert "github" in output
 
 
-def test_cli_connectors_create_passes_allowlists_and_HINTS_oauth():
+def test_cli_connectors_create_passes_allowlists_and_hints_oauth():
     fake = _ConnectorFake()
     code, output = _run(
         ["connectors", "create", "notion", "--scope", "tenant", "--allowed-tools", "read_page"],

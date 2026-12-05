@@ -5,7 +5,7 @@
 > [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §9。
 > 状态：**✅ P1 已实现（默认关闭）** —— 目录 / 实例 CRUD / 两种作用域 / 加密凭证 /
 > remote MCP / `sync-tools` / 执行期解析 / **OAuth 授权与刷新** / **前端连接器页**都已落地；
-> P2 的**工具白名单与按 Agent 授权**也已实现（后端）；界面与 CLI 未做。
+> P2 的**工具白名单、按 Agent 授权与 CLI 子命令**也已实现；只剩界面。
 > 开关 `CONNECTORS_ENABLED`（`backend/app/core/config.py`），关闭时 `/connectors/*` 一律 404。
 > 目标版本 V1.3
 > 关联：[mcp-servers.md](../tools/mcp-servers.md)（MCP 服务器管理与市场）、
@@ -256,7 +256,7 @@ connector_instances ┘（新增）
 |---|---|---|---|
 | P0 | 目录 JSON（10 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
 | P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
-| P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | 🚧 白名单与 Agent 限制已实现（后端）；界面与 CLI 未做 |
+| P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | ✅ 后端白名单 + CLI 已实现；**界面未做** |
 
 ## 8. 实现位置
 
@@ -272,7 +272,8 @@ connector_instances ┘（新增）
 | 执行期接线（网关解析 → 执行层 `mcp_server`） | `backend/app/services/tooling/tool_gateway.py`、`backend/app/services/tooling/tool_executor.py` |
 | 表结构 | `backend/app/models/entities.py` `ConnectorInstance`、`backend/alembic/versions/b3f92a1c7d54_add_connector_instances.py` |
 | 前端 | `frontend/src/features/connectors/ConnectorsPanel.tsx`（设置页「连接器」分区） |
-| 测试 | `backend/tests/integrations/test_connectors.py` |
+| CLI | `sdk/python/agent_platform/cli.py` 的 `connectors` 子命令（catalog / list / create / delete / test / sync / authorize） |
+| 测试 | `backend/tests/integrations/test_connectors.py`、`backend/tests/platform/test_sdk_cli.py` |
 
 四个实现细节值得记住：
 

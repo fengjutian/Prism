@@ -1,4 +1,5 @@
 import {usePreferences} from "./Preferences";
+import {parseTheme} from "./translator";
 import {Select} from "../shared/ui/shadcn";
 import "./preferences.css";
 
@@ -22,8 +23,9 @@ export function PreferenceControls() {
           {value: "system", label: t("跟随系统")},
           {value: "light", label: t("浅色")},
           {value: "dark", label: t("深色")},
+          {value: "midnight", label: t("深黑蓝")},
         ]}
-        onValueChange={(value) => setTheme(value === "light" || value === "dark" ? value : "system")}
+        onValueChange={(value) => setTheme(parseTheme(value) ?? "system")}
       />
       <Select
         label={t("界面字体")}

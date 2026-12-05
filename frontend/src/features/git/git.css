@@ -352,23 +352,23 @@
   color: #23578f;
 }
 
-[data-theme="dark"] .git-status.is-modified {
+[data-scheme="dark"] .git-status.is-modified {
   color: #f0c274;
 }
 
-[data-theme="dark"] .git-status.is-added,
-[data-theme="dark"] .git-status.is-untracked {
+[data-scheme="dark"] .git-status.is-added,
+[data-scheme="dark"] .git-status.is-untracked {
   color: #7fd6a6;
 }
 
-[data-theme="dark"] .git-status.is-deleted,
-[data-theme="dark"] .git-status.is-conflicted {
+[data-scheme="dark"] .git-status.is-deleted,
+[data-scheme="dark"] .git-status.is-conflicted {
   color: #f0a09a;
 }
 
-[data-theme="dark"] .git-status.is-renamed,
-[data-theme="dark"] .git-status.is-copied,
-[data-theme="dark"] .git-status.is-typechange {
+[data-scheme="dark"] .git-status.is-renamed,
+[data-scheme="dark"] .git-status.is-copied,
+[data-scheme="dark"] .git-status.is-typechange {
   color: #9cc4f0;
 }
 

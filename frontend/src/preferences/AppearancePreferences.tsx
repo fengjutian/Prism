@@ -64,6 +64,7 @@ export function AppearancePreferences() {
             {value: "system", label: t("跟随系统")},
             {value: "light", label: t("浅色")},
             {value: "dark", label: t("深色")},
+            {value: "midnight", label: t("深黑蓝")},
           ]}
         />
       ),

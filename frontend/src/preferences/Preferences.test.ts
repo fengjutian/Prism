@@ -164,3 +164,44 @@ describe("偏好远端同步", () => {
     expect(probe.current.language).toBe("en");
   });
 });
+
+describe("主题", () => {
+  it("深黑蓝落到 data-theme，并按深色系标 data-scheme", async () => {
+    localStorage.setItem("agent-platform.theme", "midnight");
+
+    const probe = await renderProbe();
+
+    expect(probe.current.theme).toBe("midnight");
+    expect(probe.current.resolvedTheme).toBe("midnight");
+    // Monaco 这类只能二选一的地方靠 isDark 判断。
+    expect(probe.current.isDark).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("midnight");
+    expect(document.documentElement.dataset.scheme).toBe("dark");
+  });
+
+  it("浅色不标深色系；切换主题会同步写本地与服务端", async () => {
+    useAuth.setState({token: "token-1", me: null});
+    const probe = await renderProbe();
+    expect(probe.current.isDark).toBe(false);
+    expect(document.documentElement.dataset.scheme).toBe("light");
+
+    await act(async () => {
+      probe.current.setTheme("midnight");
+    });
+
+    expect(document.documentElement.dataset.theme).toBe("midnight");
+    expect(document.documentElement.dataset.scheme).toBe("dark");
+    expect(localStorage.getItem("agent-platform.theme")).toBe("midnight");
+    expect(mocks.savePreferences).toHaveBeenCalledWith({theme: "midnight"});
+  });
+
+  it("服务端返回不认识的旧值时不改主题", async () => {
+    localStorage.setItem("agent-platform.theme", "light");
+    mocks.preferences.mockResolvedValueOnce({preferences: {theme: "solarized"}});
+    useAuth.setState({token: "token-1", me: null});
+
+    const probe = await renderProbe();
+
+    expect(probe.current.theme).toBe("light");
+  });
+});

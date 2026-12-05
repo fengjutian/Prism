@@ -16,7 +16,7 @@
 | API 路由模块 | 55 | 110 个文件、70 个 router、377 个端点 |
 | 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 195 个 ts/tsx、78,246 行、26 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 181 个测试文件、2478 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 181 个测试文件、2484 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
 **结论先行**：代码量仍差约 1.7 倍（≈125,000 行 vs 74,427 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
@@ -159,7 +159,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | 🟡 **P1 已实现**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 前端面板，默认关）；P2 白名单（工具 + Agent）也已实现，见 [connectors.md](../integrations/connectors.md) |
+| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | 🟡 **P1 已实现**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 前端面板，默认关）；白名单（工具 + Agent）与 CLI 也已实现，见 [connectors.md](../integrations/connectors.md) |
 | 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ❌ 未做（📋 设计稿：[instance-bridge.md](../integrations/instance-bridge.md)） |
 
 ## 10. 认证、用户与权限

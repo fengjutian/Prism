@@ -1006,6 +1006,7 @@ export const english = new Map<string, string>([
   ["跟随系统", "System"],
   ["浅色", "Light"],
   ["深色", "Dark"],
+  ["深黑蓝", "Midnight blue"],
   ["版本历史", "Version history"],
   ["存一版", "Save a version"],
   ["当前版本", "Current version"],

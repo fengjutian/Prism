@@ -138,6 +138,15 @@
 
 新增页面 `frontend/src/pages/account/SettingsPage.tsx`（路由 `/settings`），侧边导航「管理」组新增「设置」。
 
+**主题的收敛点。** 主题值只有四档：`system` / `light` / `dark` / `midnight`（深黑蓝）。`Preferences.tsx` 把 `system` 展开成具体主题后同时写两个属性：
+
+| 属性 | 取值 | 谁在用 |
+|---|---|---|
+| `data-theme` | `light` / `dark` / `midnight` | `style.css` 里的调色板、需要具体主题的样式 |
+| `data-scheme` | `light` / `dark` | 「深色下换一套颜色」的零散覆盖（`kit.css`、`git.css`）与原生控件 `color-scheme` |
+
+深黑蓝和深色**同属深色系**（`data-scheme="dark"`），所以新增深色主题不需要再把每个 `[data-theme="dark"]` 选择器抄一遍。JS 侧同理：Monaco 之类只能二选一的地方读 `isDark`，不要直接比较 `resolvedTheme === "dark"`。
+
 ### 3.7 迁移
 
 `backend/alembic/versions/a7d3f9c15e82_add_users_and_user_preferences.py`（`down_revision = c8e5b1d7a394`）：
