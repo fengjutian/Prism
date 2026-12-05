@@ -409,7 +409,8 @@ class ToolGateway:
                             "回答时用 hits 里的 citation 标注来源，例如「先冻结非必要支出 [1]」。"
                             if hits
                             else "知识库里没有命中。不要重复同一查询：改用 memory_search、"
-                            "web_search / web_fetch 查公网，或直接向用户说明缺口。"
+                            "web_search / web_fetch 查公网，或直接向用户说明缺口；"
+                            "hits 非空时仍按 citation 标注来源。"
                         ),
                     }
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:

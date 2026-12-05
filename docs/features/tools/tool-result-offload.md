@@ -14,7 +14,7 @@
 
 1. `build_messages`（`backend/app/services/conversations/context.py`）按**整条消息**丢弃历史，
    一条大结果会把前面所有对话挤出去，用户会感觉"Agent 失忆了"；
-2. 工具循环最多 4 轮（`MAX_TOOL_ITERATIONS=4`），大结果在后续每一轮都要重新发送；
+2. 工具循环默认最多 24 轮（`MAX_TOOL_ITERATIONS`，可运行时调整），大结果在后续每一轮都要重新发送；
 3. 结果本身可能仍然超预算，`build_messages` 无法切分单条消息，只能整条丢或整条留。
 
 ## 2. 根因：同一个字符串服务三类消费者

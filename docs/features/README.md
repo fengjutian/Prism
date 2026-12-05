@@ -99,6 +99,7 @@
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](agents/persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭，需划定 `GIT_REPOSITORY_ROOTS`） | [git-integration.md](tools/git-integration.md) | 本次改动 |
 | 浏览器自动化（octop-browser 独立库） | ✅ P0/P1/P2 已实现，P3 部分（默认关闭；14 个工具 + 可选 `eval_js`（双开关 + 审批）+ 跳转守卫 + 会话面板 `/browser`） | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
+| 联网检索（web_search / web_fetch） | ✅ 已实现（默认放行；`web_fetch` 开箱可用，`web_search` 需配搜索服务） | [web-search.md](tools/web-search.md) | 本次改动 |
 | 记忆导入导出 | ✅ 已实现 | [memory-portability.md](knowledge/memory-portability.md) | `46c5ecf` |
 | 模型发现（OpenAI 兼容目录探测） | ✅ 已实现（含本地供应商管理与新建 Agent 的默认模型） | [model-discovery.md](models/model-discovery.md) | `6fc2e83` |
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](models/model-reasoning.md) | `1e779f5` |

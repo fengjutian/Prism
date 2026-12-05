@@ -350,6 +350,8 @@ async def _search(query: str, limit: int, *, transport: Any = None) -> dict[str,
             timeout_seconds=settings.web_search_timeout_seconds,
             max_response_bytes=settings.web_fetch_max_bytes,
             transport=transport,
+            # 注入 transport 表示「这次不出网」（测试），DNS 也就没必要解析。
+            check_dns=transport is None,
         )
     except HttpPolicyError as exc:
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, exc.message, status_code=502) from exc
@@ -410,6 +412,7 @@ async def _fetch(url: str, max_chars: int, *, transport: Any = None) -> dict[str
             timeout_seconds=settings.web_search_timeout_seconds,
             max_response_bytes=settings.web_fetch_max_bytes,
             transport=transport,
+            check_dns=transport is None,
             allowed_hosts=settings.web_allowed_hosts,
         )
     except HttpPolicyError as exc:

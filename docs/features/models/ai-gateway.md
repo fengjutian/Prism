@@ -54,7 +54,7 @@ enforce_run_quota(db, principal.key_id)
 
 三个具体漏洞：
 
-1. **一次运行可能触发 N 次模型调用**。工具循环 `for iteration in range(1, max_tool_iterations + 1)`（`agent_runtime.py:260`）每轮都调一次模型，默认上限 4 轮 → 一次"运行"最多 5 次模型请求，成本差 5 倍，配额看不见。
+1. **一次运行可能触发 N 次模型调用**。工具循环 `for iteration in range(1, max_tool_iterations + 1)`（`agent_runtime.py:260`）每轮都调一次模型，默认上限 24 轮 → 一次"运行"最多 25 次模型请求，配额看不见。
 2. **不经过 HTTP 入口的调用完全不计数**：
    - 子代理 `AgentRuntime().respond()`（`subagents.py:84`）
    - 定时任务（`cron_scheduler.py:57`）

@@ -236,7 +236,7 @@ curl -X POST localhost:8000/api/v1/policy-rules -H "Authorization: Bearer $API_K
   `plugin` 需要运维把插件放进插件目录。
 - 每次调用都落 `ToolInvocation` 与 `AuditLog`（审计只记参数键名，不记参数值）。
 - 模型只能提出调用请求：Agent Loop 里只会把**已放行**的工具告诉模型，
-  被拒绝的结果会连同原因回灌给模型，最多 `MAX_TOOL_ITERATIONS`（默认 4）轮。
+  被拒绝的结果会连同原因回灌给模型，最多 `MAX_TOOL_ITERATIONS`（默认 24）轮。
 
 接口与状态码见 [docs/api-contract.md](docs/api-contract.md)。
 
