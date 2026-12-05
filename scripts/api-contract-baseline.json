@@ -5,11 +5,7 @@
     "GuardrailPolicy",
     "KnowledgeSearchDiagnostics",
     "KnowledgeSearchResponse",
-    "MarketPlugin",
     "Message",
-    "Plugin",
-    "PluginConfig",
-    "PluginConfigField",
     "SendMessageResponse",
     "WorkflowExecutionDetail"
   ]

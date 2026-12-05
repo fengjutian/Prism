@@ -27,10 +27,10 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 6 个：`artifact.read`、`memory_search`、`memory_save`、`web_search`、
-`web_fetch`、`current_time`。
+目前只有 7 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
+`web_search`、`web_fetch`、`current_time`。
 
-## 1. 全量清单（39 个内置名字）
+## 1. 全量清单（43 个内置名字）
 
 ### 1.1 基础
 
@@ -45,6 +45,7 @@
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|---|
 | `memory_search` | 在长期记忆里检索事实 | builtin | ✅ | ✅ | 自动（按租户播种） | `services/memory_store/tools.py` |
+| `memory_get` | 按 id 读一条记忆的原文与来源证据 | builtin | ✅ | ✅ | 自动 | 同上 |
 | `memory_save` | 写入一条跨会话事实 | builtin | ❌ | ✅ | 自动 | 同上 |
 
 ### 1.3 知识库
@@ -67,7 +68,10 @@
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册条件 | 实现 |
 |---|---|---|---|---|---|---|
-| `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | `LOCAL_DIRECTORY_CONFIG_FILE` 已配置 | `services/tooling/local_directory.py` |
+| `local_directory.list` | 列目录（相对路径、最多 4 层） | builtin | ✅ | ❌ | `LOCAL_DIRECTORY_CONFIG_FILE` 已配置 | `services/tooling/local_directory_tree.py` |
+| `local_directory.glob` | 按通配模式找文件（`**/*.tsx`） | builtin | ✅ | ❌ | 同上 | 同上 |
+| `local_directory.grep` | 按正则搜文件内容，返回路径/行号/该行 | builtin | ✅ | ❌ | 同上 | 同上 |
+| `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | 同上 | `services/tooling/local_directory.py` |
 | `local_directory.modify` | 覆盖已有文件 | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.create` | 新建文件 | builtin | ❌ | ❌ | 同上 | 同上 |
 
@@ -186,12 +190,12 @@
 Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 个）。
 它多出来、我们确实缺的：
 
-| 缺口 | Octop 名字 | 建议 |
+| 缺口 | Octop 名字 | 现状 |
 |---|---|---|
-| 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | **P0**。我们现在只有「授权目录」的读/写/建，没有列目录、没有 glob/grep、没有按行编辑 |
-| 任务待办 | `write_todos` | **P0**。长任务里模型自己维护进度，成本极低 |
-| 结构化提问 | `ask_user_question` | **P1**。把「阻塞」变成可交互暂停 |
-| 交付文件 | `send_file_to_user` | **P1**。产物主动推到对话 / IM |
+| 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | `ls`/`glob`/`grep` 已补（`local_directory.*`，见 [tool-expansion-plan.md](tool-expansion-plan.md)）；`read`/`write`/`create` 早有；**`edit_file` 待做** |
+| 任务待办 | `write_todos` | **P1**。长任务里模型自己维护进度，成本极低 |
+| 结构化提问 | `ask_user_question` | **P2**。要把「阻塞」变成可交互暂停，需改审批语义 |
+| 交付文件 | `send_file_to_user` | **P1**。产物主动推到对话 / IM（要前端渲染一种媒体块） |
 | Agent 管理与派活 | `agent_list` `ask_agent` | **P2**。我们有 `spawn_subagent`，缺「列有哪些 Agent」 |
 | 定时任务 | `cronjob_*`（6 个） | **P2**。现在只有 REST API，模型不可见 |
 | 媒体生成 | `generate_image` / `generate_video` / `generate_3d` | 需求驱动 |

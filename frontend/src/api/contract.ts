@@ -182,7 +182,6 @@ type _KnowledgeSearchDiagnostics = Expect<Extends<DeepDefined<S["KnowledgeSearch
 type _KnowledgeSearchHit = Expect<Extends<DeepDefined<S["KnowledgeSearchHit"]>, KnowledgeSearchHit>>;
 // @ts-expect-error baseline: KnowledgeSearchResponse 与后端 schema 形状不一致
 type _KnowledgeSearchResponse = Expect<Extends<DeepDefined<S["KnowledgeSearchResponse"]>, KnowledgeSearchResponse>>;
-// @ts-expect-error baseline: MarketPlugin 与后端 schema 形状不一致
 type _MarketPlugin = Expect<Extends<DeepDefined<S["MarketPluginRead"]>, MarketPlugin>>;
 type _McpMarketEntry = Expect<Extends<DeepDefined<S["McpMarketEntryRead"]>, McpMarketEntry>>;
 type _McpServer = Expect<Extends<DeepDefined<S["McpServerRead"]>, McpServer>>;
@@ -202,11 +201,8 @@ type _OcrStatus = Expect<Extends<DeepDefined<S["OcrStatusRead"]>, OcrStatus>>;
 type _Persona = Expect<Extends<DeepDefined<S["PersonaRead"]>, Persona>>;
 type _PersonaList = Expect<Extends<DeepDefined<S["PersonaListRead"]>, PersonaList>>;
 type _PersonaPreview = Expect<Extends<DeepDefined<S["PersonaPreviewRead"]>, PersonaPreview>>;
-// @ts-expect-error baseline: Plugin 与后端 schema 形状不一致
 type _Plugin = Expect<Extends<DeepDefined<S["PluginRead"]>, Plugin>>;
-// @ts-expect-error baseline: PluginConfig 与后端 schema 形状不一致
 type _PluginConfig = Expect<Extends<DeepDefined<S["PluginConfigRead"]>, PluginConfig>>;
-// @ts-expect-error baseline: PluginConfigField 与后端 schema 形状不一致
 type _PluginConfigField = Expect<Extends<DeepDefined<S["PluginConfigFieldRead"]>, PluginConfigField>>;
 type _PluginHookBinding = Expect<Extends<DeepDefined<S["PluginHookBindingRead"]>, PluginHookBinding>>;
 type _PluginHookList = Expect<Extends<DeepDefined<S["PluginHookListRead"]>, PluginHookList>>;

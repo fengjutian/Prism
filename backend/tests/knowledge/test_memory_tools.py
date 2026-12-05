@@ -1,7 +1,7 @@
 """M5：模型可见的记忆工具（memory_search / memory_save）。"""
 
 from app.db.session import SessionLocal
-from app.services.memory_store.tools import MEMORY_SEARCH_TOOL, run_memory_tool
+from app.services.memory_store.tools import MEMORY_GET_TOOL, MEMORY_SEARCH_TOOL, run_memory_tool
 
 
 def test_agent_saves_memory_through_tool_call(client, agent, conversation):
@@ -43,4 +43,34 @@ def test_memory_tools_are_flagged_default_allowed(client, agent, conversation):
     )
     flags = {tool["name"]: tool["default_allowed"] for tool in client.get("/api/v1/tools").json()["items"]}
     assert flags.get("memory_search") is True
+    assert flags.get("memory_get") is True
     assert flags.get("memory_save") is True
+
+
+def test_memory_get_returns_full_item(client, agent):
+    client.post(
+        "/api/v1/memories",
+        json={"content": "发布窗口固定在周二凌晨", "agent_id": agent["id"]},
+    )
+    with SessionLocal() as db:
+        found = __import__("asyncio").run(
+            run_memory_tool(MEMORY_SEARCH_TOOL, {"query": "发布窗口"}, db=db, agent_id=agent["id"])
+        )
+        memory_id = found["items"][0]["id"]
+        got = __import__("asyncio").run(
+            run_memory_tool(MEMORY_GET_TOOL, {"id": memory_id}, db=db, agent_id=agent["id"])
+        )
+
+    assert got["id"] == memory_id
+    assert "发布窗口" in got["content"]
+    assert "hint" in got
+
+
+def test_memory_get_unknown_id_returns_error(client, agent):
+    with SessionLocal() as db:
+        got = __import__("asyncio").run(
+            run_memory_tool(MEMORY_GET_TOOL, {"id": "does-not-exist"}, db=db, agent_id=agent["id"])
+        )
+
+    assert "error" in got
+    assert "memory_search" in got["hint"]

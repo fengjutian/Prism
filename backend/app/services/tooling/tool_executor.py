@@ -51,8 +51,8 @@ from app.services.tooling.local_directory import (
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import WRITE_TOOL_NAME as LOCAL_WRITE_TOOL
 from app.services.tooling.local_directory_tree import (
-    GREP_TOOL_NAME,
     GLOB_TOOL_NAME,
+    GREP_TOOL_NAME,
     LIST_TOOL_NAME,
     glob_local_directory,
     grep_local_directory,

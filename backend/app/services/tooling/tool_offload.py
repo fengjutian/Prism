@@ -45,6 +45,7 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         ARTIFACT_READ_TOOL_NAME,
         "memory_search",
         "memory_save",
+        "memory_get",
         WEB_SEARCH_TOOL,
         WEB_FETCH_TOOL,
         CURRENT_TIME_TOOL,

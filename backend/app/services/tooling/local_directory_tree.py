@@ -342,7 +342,11 @@ def ensure_local_directory_tree_tools(db: Session) -> list[str]:
                 "properties": {
                     "pattern": {"type": "string", "minLength": 1, "maxLength": MAX_REGEX_CHARS},
                     "path": {"type": "string", "maxLength": 1024, "description": "相对目录，默认根目录"},
-                    "glob": {"type": "string", "maxLength": MAX_PATTERN_CHARS, "description": "只搜匹配的文件名，如 *.ts"},
+                    "glob": {
+                        "type": "string",
+                        "maxLength": MAX_PATTERN_CHARS,
+                        "description": "只搜匹配的文件名，如 *.ts",
+                    },
                     "max_results": {
                         "type": "integer",
                         "minimum": 1,

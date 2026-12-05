@@ -804,10 +804,14 @@ class PluginUi(BaseModel):
 
 
 class PluginConfigFieldRead(BaseModel):
-    """插件声明的一个「每 Agent 配置」字段。"""
+    """插件声明的一个「每 Agent 配置」字段。
+
+    `type` 的取值由插件清单校验限定（plugins.CONFIG_FIELD_TYPES），这里用
+    Literal 把契约写死，前端就能直接拿到联合类型而不是任意 string。
+    """
 
     name: str
-    type: str
+    type: Literal["text", "number", "boolean", "select"]
     label: str
     required: bool = False
     default: Any = None
@@ -824,7 +828,7 @@ class MarketPluginRead(BaseModel):
     description: str
     summary: str
     version: str
-    kind: str = "tool"
+    kind: Literal["tool", "skill", "hook"] = "tool"
     author: str
     category: str
     group: str = ""
@@ -849,7 +853,7 @@ class PluginRead(BaseModel):
     name: str
     description: str
     version: str
-    kind: str = "tool"
+    kind: Literal["tool", "skill", "hook"] = "tool"
     icon: str = ""
     group: str = ""
     input_schema: dict[str, Any]

@@ -8816,8 +8816,9 @@ export interface components {
             /**
              * Kind
              * @default tool
+             * @enum {string}
              */
-            kind: string;
+            kind: "tool" | "skill" | "hook";
             /** Author */
             author: string;
             /** Category */
@@ -9976,12 +9977,18 @@ export interface components {
         /**
          * PluginConfigFieldRead
          * @description 插件声明的一个「每 Agent 配置」字段。
+         *
+         *     `type` 的取值由插件清单校验限定（plugins.CONFIG_FIELD_TYPES），这里用
+         *     Literal 把契约写死，前端就能直接拿到联合类型而不是任意 string。
          */
         PluginConfigFieldRead: {
             /** Name */
             name: string;
-            /** Type */
-            type: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "boolean" | "select";
             /** Label */
             label: string;
             /**
@@ -10072,8 +10079,9 @@ export interface components {
             /**
              * Kind
              * @default tool
+             * @enum {string}
              */
-            kind: string;
+            kind: "tool" | "skill" | "hook";
             /**
              * Icon
              * @default
