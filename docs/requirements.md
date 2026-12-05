@@ -52,7 +52,7 @@ Rust Executor 管理隔离环境生命周期、资源限制和产物收集。隔
 统一 run_id、trace_id、事件、耗时、错误、重试、Token 和成本；敏感信息脱敏。
 
 ## 6. 非功能需求
-模块化单体起步；Provider、Tool、Storage 可插拔；API 使用 REST/OpenAPI，后续增加 SSE；SQLite 仅开发使用，生产 PostgreSQL；任务可靠性后续接入 Temporal。
+模块化单体起步；Provider、Tool、Storage 可插拔；API 使用 REST/OpenAPI，后续增加 SSE；SQLite 仅开发使用，生产 PostgreSQL 或 MySQL 8.0.13+；任务可靠性后续接入 Temporal。
 
 ## 7. V0.1 验收标准
 1. 无模型密钥可启动前后端。

@@ -1,6 +1,5 @@
 """M5：记忆的 MCP 传输（多终端共享同一份记忆）。"""
 
-import pytest
 
 
 def _rpc(client, method: str, params=None, request_id: int = 1, headers=None):

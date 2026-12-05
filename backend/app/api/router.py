@@ -65,6 +65,7 @@ from app.api.v1.integrations.model import router as model_router
 from app.api.v1.integrations.model_download import router as model_download_router
 from app.api.v1.integrations.ws import router as ws_router
 from app.api.v1.knowledge.documents import router as knowledge_documents_router
+from app.api.v1.knowledge.documents_chunks import router as documents_chunks_router
 from app.api.v1.knowledge.folders import router as knowledge_folders_router
 from app.api.v1.knowledge.indexing import router as knowledge_indexing_router
 from app.api.v1.knowledge.knowledge import router as knowledge_router
@@ -76,6 +77,7 @@ from app.api.v1.knowledge.memory_documents import router as memory_documents_rou
 from app.api.v1.knowledge.memory_mcp import router as memory_mcp_router
 from app.api.v1.knowledge.memory_package import router as memory_package_router
 from app.api.v1.knowledge.memory_stats import router as memory_stats_router
+from app.api.v1.knowledge.memory_tokens import router as memory_tokens_router
 from app.api.v1.knowledge.search import router as search_router
 from app.api.v1.operations.admin import router as admin_router
 from app.api.v1.operations.backup import router as backup_router
@@ -153,6 +155,7 @@ def register_routers(app: FastAPI) -> None:
     # 候选路由先注册：/memories/candidates 不能被 /memories/{memory_id} 抢走
     app.include_router(memory_candidates_router)
     app.include_router(memory_documents_router)
+    app.include_router(memory_tokens_router)
     app.include_router(memory_stats_router)
     app.include_router(memory_package_router)
     app.include_router(memory_mcp_router)
@@ -173,6 +176,7 @@ def register_routers(app: FastAPI) -> None:
     # ── 知识库 ─────────────────────────────────────────────────────────────
     app.include_router(knowledge_router)
     app.include_router(knowledge_documents_router)
+    app.include_router(documents_chunks_router)
     app.include_router(knowledge_folders_router)
     app.include_router(knowledge_indexing_router)
 

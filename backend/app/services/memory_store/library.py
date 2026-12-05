@@ -485,6 +485,42 @@ class LibraryStore:
             return service.reconcile_manual_documents(documents)
 
     # ------------------------------------------------------------------
+    # 情景（L2.5）与日志（L4）
+    # ------------------------------------------------------------------
+
+    def episodes(self, *, agent_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        with open_memory(self.tenant_id, agent_id) as memory:
+            rows = memory.list_episodes(limit=limit)
+        return [
+            {
+                "id": row.id,
+                "summary": row.summary,
+                "quote": row.verbatim_quote,
+                "emotion": row.emotion,
+                "intensity": row.intensity,
+                "topics": list(row.topics),
+                "occurred_at": _as_utc(row.occurred_at),
+            }
+            for row in rows
+        ]
+
+    def journal(self, *, agent_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        with open_memory(self.tenant_id, agent_id) as memory:
+            rows = memory.list_journal(limit=limit)
+        return [
+            {
+                "id": row.id,
+                "action": row.action,
+                "actor": row.actor,
+                "note": row.note,
+                "atom_id": row.target_atom_id,
+                "candidate_id": row.target_candidate_id,
+                "timestamp": _as_utc(row.timestamp),
+            }
+            for row in rows
+        ]
+
+    # ------------------------------------------------------------------
     # 统计与存储
     # ------------------------------------------------------------------
 

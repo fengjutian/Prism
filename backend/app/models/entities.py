@@ -656,6 +656,24 @@ class MemoryAnnotation(TenantScoped):
     )
 
 
+class MemoryToken(TenantScoped):
+    """给终端（Claude Code / Cursor / DSH）接入 MCP 用的窄凭据。
+
+    只对 ``/api/v1/mcp/memory`` 生效，权限按 ``read_only`` 收窄；
+    与 API Key 不同，它不代表某个人，只代表「某个终端」。
+    """
+
+    __tablename__ = "memory_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    token_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class CronJob(TenantScoped):
     """定时任务：按 cron 表达式周期性让某个 Agent 跑一次提示词。
 
@@ -849,7 +867,9 @@ class Run(TenantScoped):
     """
 
     __tablename__ = "runs"
-    knowledge_citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    knowledge_citations: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("('[]')")
+    )
     knowledge_filters: Mapped[dict[str, str]] = mapped_column(
         JSON, nullable=False, default=dict, server_default=text("('{}')")
     )
@@ -1467,7 +1487,9 @@ class AbacRule(TenantScoped):
     action: Mapped[str] = mapped_column(String(20), nullable=False, default="*")
     # 空列表 = 不限制主体
     subject_roles: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
-    subject_user_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    subject_user_ids: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("('[]')")
+    )
     # 资源属性等值匹配；空对象 = 匹配该类型/动作下的全部资源
     match: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
     # 数字小的先评估；deny 最终优先于 allow（见 services/governance/abac.py）

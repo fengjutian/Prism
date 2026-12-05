@@ -10,6 +10,7 @@ import {MemoryTransfer} from "./MemoryTransfer";
 import {MemoryPolicy} from "./MemoryPolicy";
 import {MemoryReview} from "./MemoryReview";
 import {MemoryMcpAccess} from "./MemoryMcpAccess";
+import {MemoryLayers} from "./MemoryLayers";
 import {usePreferences} from "../../preferences/Preferences";
 
 export function MemoryPanel({agents,me,onError,initialFocus}:{
@@ -119,6 +120,7 @@ export function MemoryPanel({agents,me,onError,initialFocus}:{
       {me?.permissions.includes("write:agents")&&<MemoryReview agents={agents}
         onError={onError} onChanged={()=>void reload(query||undefined)}/>}
       {me?.permissions.includes("write:agents")&&<MemoryPolicy agents={agents}/>}
+      <MemoryLayers agents={agents}/>
       <MemoryMcpAccess/>
     </section>
     <Dialog open={dialog==="create"} title={t("记一条")} closeLabel={t("关闭")} closeDisabled={busy} onOpenChange={(open)=>{

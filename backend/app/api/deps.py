@@ -22,6 +22,7 @@ from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.password_auth import PasswordAuthService
 from app.services.identity.tenants import assert_tenant_active, resolve_membership
 from app.services.identity.users import resolve_principal_user
+from app.services.memory_store import tokens as memory_tokens
 
 
 def _extract_key(
@@ -108,7 +109,12 @@ async def get_principal(
     # 放在认证之前——没有 CSRF 头的 cookie 写请求根本不该走到「查凭据」那一步。
     cookie_session.enforce_csrf(request, from_cookie=from_cookie)
     grant = None
-    if raw and raw.startswith(impersonation.TOKEN_PREFIX):
+    memory_principal = None
+    if raw and raw.startswith(memory_tokens.TOKEN_PREFIX):
+        # 记忆 MCP 的窄凭据：只代表某个终端，不解析成「人」。
+        memory_principal = memory_tokens.principal_for_token(db, raw)
+        principal = memory_principal
+    elif raw and raw.startswith(impersonation.TOKEN_PREFIX):
         _session, grant = impersonation.resolve_token(db, raw)
         principal = principal_for(
             key_id=f"imp:{grant.grantor}",
@@ -128,6 +134,9 @@ async def get_principal(
     set_tenant(principal.tenant_id)
     # 停用的租户立即拒绝，且不区分「不存在」与「已停用」。
     assert_tenant_active(db, principal.tenant_id)
+    if memory_principal is not None:
+        principal_var.set(memory_principal)
+        return memory_principal
     if grant is not None:
         # 代操作：不解析「人」也不让成员关系覆盖角色。
         method = request.method.upper()

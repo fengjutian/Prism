@@ -1,4 +1,4 @@
-import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,DegradationReport,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,BrowserSession,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,ConfidentialitySettings,FlowReport,RetentionPolicies,RetentionPolicy,SensitivityLevel,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,MemoryCandidate,MemoryDetail,MemoryPolicy,MemoryReviewItem,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
+import type {BackupRun,BackupRunPage,BackupSchedule,RuntimeSettingEffective,RuntimeSettingsEffective,RuntimeSettingItem,RuntimeSettingsRead,DegradationReport,SlashCommandSpec,SlashExecuteResult,AdminApiKeyRow,AdminMemberRow,AdminOverview,AdminTenantRow,AdminUserRow,Agent,AgentRelease,AgentRestoreResult,AgentTemplateDetail,AgentTemplateDefaultsResult,AgentTemplateInstantiateResult,AgentTemplateList,AgentTool,AgentVersion,AgentVersionDetail,ApiKeyRow,Approval,Artifact,ArtifactPreview,AuditLog,Channel,ChannelKind,ChannelProbeResult,PersonaInstantiateResult,PersonaList,PersonaPreview,AuditVerifyResult,BrowserSession,Conversation,ConversationRestoreResult,ConversationVersion,ConversationVersionDetail,CronJob,GitCommit,GitDiff,GitRepository,GitStatus,GuardrailEvent,GuardrailPolicy,ConfidentialitySettings,FlowReport,RetentionPolicies,RetentionPolicy,SensitivityLevel,IndexJob,ExpertInstallResult,ExpertPackage,ExpertPackageDetail,ExpertUninstallResult,ImpersonationGrant,ImpersonationGrantCreated,Invitation,InvitationCreated,KnowledgeBase,KnowledgeDocument,KnowledgeSearchResponse,Me,MarketPlugin,McpMarketEntry,McpMarketList,McpServer,McpServerList,Membership,Memory,MemoryCandidate,MemoryDetail,MemoryEpisode,MemoryJournalEntry,MemoryPolicy,MemoryReviewItem,MemoryToken,Message,OcrStatus,Page,Plugin,PluginConfig,PluginHookBinding,PluginHookList,PolicyRule,PreferenceRead,Profile,QuickPrompt,QuotaStatus,Run,RunEvent,Secret,SemanticCacheStats,SendMessageResponse,Skill,SkillHubEntry,SkillPackage,Team,Tenant,TerminalSession,TerminalSessionDetail,TerminalSessionFile,Tool,UsageBreakdown,UsageBucket,UsageOverview,UserRow,WorkflowDefinition,WorkflowExecutionDetail,WorkflowSpecValidation} from "./types";
 
 import type {ApprovalFlow,CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
@@ -267,8 +267,8 @@ export const api={
   if(!res.ok) throw new ApiError(await describeError(res), res.status);
   return res.json() as Promise<SkillHubEntry>;
  },
- agents:(offset=0,limit=50,ensureDefault=false)=>request<Page<Agent>>(
-  `/agents?offset=${offset}&limit=${limit}${ensureDefault?"&ensure_default=true":""}`),
+ agents:(offset=0,limit=50,ensureDefault=false,includeEval=false)=>request<Page<Agent>>(
+  `/agents?offset=${offset}&limit=${limit}${ensureDefault?"&ensure_default=true":""}${includeEval?"&include_eval=true":""}`),
  /** 自定义头像：返回可直接塞进 <img src> 的 blob URL；没有头像返回 null。 */
  agentAvatarUrl:(id:string,sha:string)=>fetchAgentAvatar(id,sha),
  uploadAgentAvatar:async(id:string,file:File)=>{
@@ -724,6 +724,16 @@ export const api={
  createMemory:(data:{content:string;tags?:string[];agent_id?:string})=>
   request<Memory>("/memories",{method:"POST",body:JSON.stringify(data)}),
  deleteMemory:(id:string)=>request<void>(`/memories/${id}`,{method:"DELETE"}),
+ memoryTokens:()=>request<MemoryToken[]>("/memories/tokens"),
+ createMemoryToken:(data:{label:string;read_only:boolean})=>
+  request<MemoryToken&{token:string}>("/memories/tokens",{method:"POST",body:JSON.stringify(data)}),
+ revokeMemoryToken:(id:string)=>request<void>(`/memories/tokens/${encodeURIComponent(id)}`,{method:"DELETE"}),
+ memoryEpisodes:(agentId:string,limit=20)=>
+  request<{items:MemoryEpisode[];total:number}>(
+   `/memories/episodes?agent_id=${encodeURIComponent(agentId)}&limit=${limit}`),
+ memoryJournal:(agentId:string,limit=20)=>
+  request<{items:MemoryJournalEntry[];total:number}>(
+   `/memories/journal?agent_id=${encodeURIComponent(agentId)}&limit=${limit}`),
  memoryDetail:(id:string)=>request<MemoryDetail>(`/memories/${encodeURIComponent(id)}/detail`),
  memoryReview:(agentId:string)=>
   request<{items:MemoryReviewItem[]}>(`/agents/${encodeURIComponent(agentId)}/memory-review`),

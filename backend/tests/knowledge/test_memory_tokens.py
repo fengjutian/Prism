@@ -1,0 +1,71 @@
+"""M5：记忆 MCP 的终端令牌（只读/读写、可吊销）。"""
+
+
+def _create(client, *, label="cursor", read_only=True) -> dict:
+    response = client.post(
+        "/api/v1/memories/tokens", json={"label": label, "read_only": read_only}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _rpc(client, token: str, method: str, params=None):
+    return client.post(
+        "/api/v1/mcp/memory",
+        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+def test_created_token_is_shown_once(client):
+    created = _create(client)
+    assert created["token"].startswith("mmt_")
+    assert created["read_only"] is True
+
+    listed = client.get("/api/v1/memories/tokens").json()
+    assert listed[0]["prefix"] == created["token"][:12]
+    assert "token" not in listed[0]
+    assert "hash" not in str(listed[0])
+
+
+def test_read_only_token_can_search_but_not_save(client):
+    created = _create(client, read_only=True)
+    token = created["token"]
+
+    assert _rpc(client, token, "initialize").status_code == 200
+    search = _rpc(
+        client, token, "tools/call", {"name": "memory_search", "arguments": {"query": "任意"}}
+    ).json()
+    assert not search["result"].get("isError")
+
+    save = _rpc(
+        client, token, "tools/call", {"name": "memory_save", "arguments": {"content": "不该写进去"}}
+    ).json()
+    assert save["result"]["isError"] is True
+
+
+def test_write_token_can_save(client):
+    created = _create(client, read_only=False)
+    token = created["token"]
+    save = _rpc(
+        client, token, "tools/call", {"name": "memory_save", "arguments": {"content": "终端写入的记忆"}}
+    ).json()
+    assert not save["result"].get("isError")
+    page = client.get("/api/v1/memories").json()
+    assert any("终端写入的记忆" in item["content"] for item in page["items"])
+
+
+def test_revoked_token_is_rejected(client):
+    created = _create(client)
+    assert client.delete(f"/api/v1/memories/tokens/{created['id']}").status_code == 204
+    assert _rpc(client, created["token"], "initialize").status_code == 401
+
+
+def test_viewer_cannot_create_tokens(client, make_key):
+    viewer = make_key("viewer")
+    response = client.post(
+        "/api/v1/memories/tokens",
+        json={"label": "x", "read_only": True},
+        headers={"Authorization": f"Bearer {viewer}"},
+    )
+    assert response.status_code == 403

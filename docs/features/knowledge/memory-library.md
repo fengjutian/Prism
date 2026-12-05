@@ -540,8 +540,32 @@ PG 下的 `.hmpkg` 与快照（PG 用 pg_dump；接口仍然明确返回 422，�
 未知方法、通知 202）。
 
 记忆页底部有「MCP 接入（多终端共享）」卡片：按当前站点推导地址、给出完整 `mcpServers`
-JSON、一键复制。只读接入不需要新 token 类型——用 `viewer` 角色的 API Key 即可，
-写工具会返回 `isError`。
+JSON、一键复制，并管理**终端令牌**。
+
+令牌与 API Key 分开：
+
+| 维度 | API Key | 记忆令牌（`mmt_`） |
+|---|---|---|
+| 身份 | 某个用户 / 角色 | 某个终端 |
+| 权限 | 角色全量 | 只读（`read`）或读写（`read` + `write:agents`） |
+| 生效范围 | 全 API | 实际上只用于 MCP（权限已收窄） |
+| 吊销 | 删 Key | `DELETE /memories/tokens/{id}`，立即 401 |
+
+明文只在创建时返回一次，库里存 SHA-256；`/memories/tokens` 只回前缀。
+
+### 情景与日志（L2.5 / L4 可见）
+
+记忆页新增「情景与日志」卡片（选 Agent）：
+
+| 层 | 接口 | 内容 |
+|---|---|---|
+| L2.5 情景 | `GET /memories/episodes?agent_id=` | 摘要、情绪、强度、时间；只读，只在提炼开启后产生 |
+| L4 日志 | `GET /memories/journal?agent_id=` | 晋升 / 废弃 / 修正的追加式记录，含 actor 与备注 |
+
+日志是「这条记忆怎么来的」的最终依据：原子被替换、候选被丢弃都会留一条，删除原子
+也会留下 `deprecate`（用例就是这么断言的）。前端只读展示，不提供编辑。
+
+验收：`tests/knowledge/test_memory_stats.py` 新增 1 条（情景空态 + 删除后日志有记录）。
 
 ## 12. 分期
 

@@ -11,11 +11,33 @@ services:
         required: false
     environment:
       # 注意：environment 的优先级高于 env_file，这里的 DATABASE_URL 会覆盖 backend/.env 中的同名项。
-      # 目的是把 SQLite 固定落在命名卷 /app/data 里，重建容器不丢数据；
+      # 默认把 SQLite 固定落在命名卷 /app/data 里，重建容器不丢数据；
       # 同时不再把整个 /app 挂成卷（那样会让镜像里的代码更新永远不生效）。
-      DATABASE_URL: sqlite:////app/data/agent_platform.db
+      # 想用 MySQL：设 `DATABASE_URL=mysql+pymysql://agent:agent@mysql:3306/agent_platform`
+      # 并加 `--profile mysql` 一起启动（见 README「SQLite → MySQL」）。
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/agent_platform.db}
     ports: ["8000:8000"]
     volumes: ["agent-data:/app/data"]
+  # 可选：MySQL 8.0。默认不启动，用 `--profile mysql` 打开。
+  # MySQL 只接受表达式形式的 TEXT/JSON 默认值（8.0.13+），所以镜像钉在 8.0。
+  mysql:
+    image: mysql:8.0
+    profiles: ["mysql"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-agent_platform}
+      MYSQL_USER: ${MYSQL_USER:-agent}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-agent}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports: ["3306:3306"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
   frontend:
     build: ./frontend
     ports: ["5173:80"]
@@ -44,3 +66,4 @@ services:
       - "${EXECUTOR_EGRESS_PUBLISH:-127.0.0.1:3128}:3128"
 volumes:
   agent-data:
+  mysql-data:

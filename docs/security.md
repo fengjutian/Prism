@@ -58,7 +58,8 @@
 
 - 按数据类别指定负责人和保留期限。删除原始资源时同步处理搜索索引、文档分块、
   预览和缓存等派生数据。单独定义备份到期清理机制，避免恢复旧备份后重新暴露已删除数据。
-- 默认 [Compose](../docker-compose.yml) 使用持久卷上的 SQLite。生产部署应保护数据库、
+- 默认 [Compose](../docker-compose.yml) 使用持久卷上的 SQLite；生产可切 PostgreSQL 或 MySQL
+  （`DATABASE_URL`，同一套 Alembic 迁移）。部署时应保护数据库、
   产物目录和备份的存储权限与落盘加密，协调数据库与文件备份的恢复点，并独立托管
   `SECRETS_KEY`。制定凭据加密密钥的轮换和恢复流程。
 - 在隔离环境定期恢复数据库、产物及匹配的密钥版本，验证产物可读、凭据可用、
@@ -164,7 +165,8 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - 每密钥每分钟请求数（`RATE_LIMIT_PER_MINUTE`）与每 24 小时运行数（`DAILY_RUN_QUOTA`）。
 - 超限返回 429 并带 `Retry-After`；失败运行同样计数，避免靠制造失败绕过。
 - 后端可切换：`memory`（进程内）或 `redis`（ZSET 滑动窗口，多副本共享）。
-- PostgreSQL 与 SQLite 共用同一套 Alembic 迁移；`render_as_batch` 仅对 SQLite 开启。
+- PostgreSQL、MySQL 与 SQLite 共用同一套 Alembic 迁移；`render_as_batch` 仅对 SQLite 开启。
+  MySQL 连接使用 `READ COMMITTED` 并按 `wait_timeout` 回收连接。
 
 ## 认证与授权（V0.2）
 

@@ -126,7 +126,12 @@ docker compose up --build
 - 前端 http://localhost:5173，后端 http://localhost:8000/docs。
 - `backend/.env` 在 compose 中是**可选**的（`required: false`）。缺失时后端使用代码内默认值，以 Mock Provider 正常启动。
 - SQLite 数据落在命名卷 `agent-data` 的 `/app/data/agent_platform.db`，重建容器不丢数据。
-  注意：compose 用 `environment` 固定了 `DATABASE_URL`，其优先级高于 `backend/.env`；要换数据库请直接改 `docker-compose.yml`。
+  compose 的 `DATABASE_URL` 默认就是这条 SQLite 路径，但可以用同名环境变量覆盖：
+  ```bash
+  # MySQL 8.0（--profile mysql 才会拉起 mysql 服务）
+  DATABASE_URL="mysql+pymysql://agent:agent@mysql:3306/agent_platform" \
+    docker compose --profile mysql up --build
+  ```
 
 ## 数据库迁移
 
@@ -873,18 +878,46 @@ curl .../workflows/<execution_id>
 
 ## 数据库与限流后端
 
-### SQLite → PostgreSQL
+### SQLite → PostgreSQL / MySQL
 
-`DATABASE_URL` 换成 PG 即可，schema 由同一套 Alembic 迁移负责：
+`DATABASE_URL` 换成 PG 或 MySQL 即可，schema 由同一套 Alembic 迁移负责：
 
 ```bash
+# PostgreSQL
 DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/agent_platform
+# MySQL 8.0.13+（驱动是纯 Python 的 PyMySQL；库和表必须是 utf8mb4，MySQL 8 默认即是）
+DATABASE_URL=mysql+pymysql://user:password@localhost:3306/agent_platform
 alembic upgrade head
 ```
 
 驱动的方言差异（`TIMESTAMP WITH TIME ZONE`、索引语法等）由 Alembic 处理；
-`render_as_batch` 只对 SQLite 开启。`tests/platform/test_postgres_dialect.py` 会用离线模式
-（`alembic upgrade head --sql`）校验迁移能为 PG 渲染出合法 SQL——不需要真实 PG 实例。
+`render_as_batch` 只对 SQLite 开启。`tests/platform/test_postgres_dialect.py` 与
+`tests/platform/test_mysql_dialect.py` 会用离线模式（`alembic upgrade head --sql`）
+校验迁移能为对应方言渲染出合法 SQL——不需要真实实例。
+
+MySQL 的几条服务端限制已经在 schema 里处理掉，换库时不用逐条改：
+
+- **TEXT / JSON 列的默认值**必须写成括号表达式（`DEFAULT ('[]')`），字面量会报
+  `1101 BLOB, TEXT, GEOMETRY or JSON column ... can't have a default value`。
+  模型与迁移统一用 `server_default=text("('[]')")`；这也是为什么最低要求是
+  **MySQL 8.0.13+**（5.7 完全不支持 JSON 默认值）。
+- `key` / `match` 是 MySQL 保留字：ORM 由 SQLAlchemy 自动引用，迁移里的裸 SQL
+  按方言加引号。
+- MySQL 没有 `randomblob()`，默认也不把 `||` 当字符串拼接（那是逻辑或）：
+  用户/偏好回填按方言用 `UUID()` + `CONCAT()`。
+- MySQL 不能直接给 TEXT/JSON 建索引；当前 schema 没有这类索引。
+- 连接层统一用 `READ COMMITTED`（默认的 REPEATABLE READ 会带来间隙锁和旧快照），
+  并按 `pool_recycle=1800` 回收连接，避开服务端 `wait_timeout` 8 小时。
+
+想用真实 MySQL 验证迁移与模型一致性（需要一个可写库）：
+
+```bash
+TEST_MYSQL_DSN=mysql+pymysql://root:root@127.0.0.1:3306/prism_test \
+  pytest tests/platform/test_mysql_dialect.py
+```
+
+> 记忆库（`prism-memory`）与主库分开配置：`MEMORY_BACKEND` 支持 `sqlite` / `postgres`，
+> 主库是 MySQL 时默认仍用「每租户一个 SQLite 文件」，不需要额外迁移。
 
 ### 限流后端
 

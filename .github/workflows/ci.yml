@@ -63,6 +63,39 @@ jobs:
       - name: Evaluation suites
         run: python -m app.evals --suite evals/baseline.json --suite evals/tools.json --quiet
 
+  mysql:
+    # MySQL 是可选的生产后端：用真实 8.0 跑「迁移到 head + 库结构对得上模型」，
+    # 不配 TEST_MYSQL_DSN 时那条用例会 skip，所以这里必须带服务。
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: prism_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: MySQL dialect and live migration tests
+        env:
+          TEST_MYSQL_DSN: mysql+pymysql://root:root@127.0.0.1:3306/prism_test
+        run: pytest tests/platform/test_mysql_dialect.py
+
   memory:
     # vendored octop-memory：包自己的 ruff / strict mypy / pytest。
     # 用 uv 是因为 pyproject 用的是 PEP 735 dependency-groups，pip 不认。

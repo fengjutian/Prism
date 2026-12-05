@@ -99,7 +99,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
   [features/governance/abac.md](features/governance/abac.md)；**平台超管视图已落地**，见
   [features/operations/cost-accounting.md](features/operations/cost-accounting.md)）
 - ✅ SQLite 为主数据库：默认部署使用 SQLite，新功能优先验证 SQLite 上的数据迁移与回归，CI 以 SQLite 为主。
-- PostgreSQL 保留语法与迁移兼容，真实 PostgreSQL 回归列为后续可选验证。
+- PostgreSQL / MySQL 保留语法与迁移兼容（离线渲染校验进 CI），真实 PostgreSQL 回归列为后续可选验证，
+  MySQL 真实实例回归由 `TEST_MYSQL_DSN` 驱动。
 - ✅ Redis 已支持作为可选限流后端。
 - ✅ 持久化工作流：进程内后端（每步提交、幂等续跑）已落地；Temporal 适配层已写，
   待真实 Temporal 服务验证，见 [features/workflows/durable-workflows.md](features/workflows/durable-workflows.md)

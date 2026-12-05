@@ -1244,6 +1244,26 @@ class MemoryDetailRead(BaseModel):
     evidence: list[MemoryEvidenceRead] = Field(default_factory=list)
 
 
+class MemoryTokenCreate(BaseModel):
+    label: str = Field(default="terminal", max_length=120)
+    read_only: bool = True
+
+
+class MemoryTokenRead(BaseModel):
+    id: str
+    label: str
+    prefix: str
+    read_only: bool
+    created_at: UtcDatetime
+    revoked_at: UtcDatetime | None = None
+
+
+class MemoryTokenCreated(MemoryTokenRead):
+    """创建时额外返回一次明文。"""
+
+    token: str
+
+
 class ApprovalPending(BaseModel):
     """运行停下等待人工审批（HTTP 202）。"""
 

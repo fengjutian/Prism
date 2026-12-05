@@ -6,7 +6,7 @@ export interface QuickPrompt { title:string; prompt:string; icon?:string; color?
  * 老 Agent 没有这两个字段，所以都可选。
  */
 export type LocalDirectoryAccess = "deny" | "read" | "edit";
-export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; default_knowledge_base_ids?:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; directory_guard_enabled?:boolean; local_directory_access?:LocalDirectoryAccess; /** 可处理的数据级别上限（V0.5）；缺省 L4（不限制）。 */ sensitivity_cap?:SensitivityLevel; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; created_at:string; updated_at:string }
+export interface Agent { id:string; name:string; description:string|null; system_prompt:string; model:string; supports_image_input:boolean; skill_names:string[]; default_knowledge_base_ids?:string[]; secret_names?:string[]; welcome_message?:string|null; quick_prompts?:QuickPrompt[]; semantic_cache_enabled?:boolean; directory_guard_enabled?:boolean; local_directory_access?:LocalDirectoryAccess; /** 可处理的数据级别上限（V0.5）；缺省 L4（不限制）。 */ sensitivity_cap?:SensitivityLevel; avatar_sha256?:string|null; avatar_content_type?:string|null; avatar_updated_at?:string|null; /** 评测 runner 自动创建（名字以 `eval:` 开头）：工作区默认收起。 */ is_eval?:boolean; created_at:string; updated_at:string }
 
 /**
  * Agent 模板：随代码发布的角色定义（内容库，非租户数据）。
@@ -393,8 +393,23 @@ export interface MemoryPolicy {
  profile:string; instructions:string; suppressed_ids:string[]; reviewed_ids:string[];
 }
 
+export interface MemoryToken {
+ id:string; label:string; prefix:string; read_only:boolean;
+ created_at:string; revoked_at:string|null;
+}
+
 export interface MemoryEvidence {
  id:string; content:string; event_type:string; timestamp:string;
+}
+
+export interface MemoryEpisode {
+ id:string; summary:string; quote:string; emotion:string; intensity:number;
+ topics:string[]; occurred_at:string;
+}
+
+export interface MemoryJournalEntry {
+ id:string; action:string; actor:string; note:string;
+ atom_id:string|null; candidate_id:string|null; timestamp:string;
 }
 
 export interface MemoryDetail {

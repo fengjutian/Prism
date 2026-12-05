@@ -4,7 +4,7 @@ import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
 import {AgentAvatar} from "../shared/ui/AgentAvatar";
 import type {MenuItem} from "../shared/ui/kit";
-import {ChevronLeft, ChevronRight, Menu as MenuIcon, Plus, Search, Server, ShieldAlert} from "lucide-react";
+import {ChevronLeft, ChevronRight, FlaskConical, Menu as MenuIcon, Plus, Search, Server, ShieldAlert} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
@@ -45,6 +45,9 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   }
 
   const agents=useWorkspace((state)=>state.agents);
+  const evalAgents=useWorkspace((state)=>state.evalAgents);
+  const showEvalAgents=useWorkspace((state)=>state.showEvalAgents);
+  const toggleEvalAgents=useWorkspace((state)=>state.toggleEvalAgents);
   const agentsLoading=useAgentsLoading();
   const agentsFailed=useWorkspace((state)=>state.loadFailed);
   const loadAgents=useWorkspace((state)=>state.load);
@@ -89,12 +92,15 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
   })).filter((group)=>group.children.length>0);
 
   const closeMobile=()=>setDrawerOpen(false);
+  // 评测 Agent 默认不出现：每跑一次评测就多出好几条，混在真实 Agent 里
+  // 会让工作区看着像被污染了。它们在评测侧仍然可查，这里给一个展开开关。
+  const stripAgents=showEvalAgents ? [...agents, ...evalAgents] : agents;
   const agentList=<section className="agent-list" aria-label="Agent" ref={compact?undefined:agentStripRef}>
       {compact&&<div className="label">Agent</div>}
       {agentsLoading&&<div className="ui-card-loading"><Spin/></div>}
       {agentsFailed&&<Button size="small" onClick={()=>void loadAgents()}>{t("重试")}</Button>}
-      {agents.map((agent)=><ShadButton type="button" key={agent.id}
-        className={`agent ${activeAgent?.id===agent.id?"active":""}`}
+      {stripAgents.map((agent)=><ShadButton type="button" key={agent.id}
+        className={`agent ${agent.is_eval?"is-eval":""} ${activeAgent?.id===agent.id?"active":""}`}
         aria-pressed={activeAgent?.id===agent.id}
         onClick={()=>{
           setActive(agent.id);
@@ -103,6 +109,16 @@ export function WorkspaceShell({children}:{children:ReactNode}) {
         <AgentAvatar agent={agent} size={compact?29:22} shape="square"/>
         <span><strong>{agent.name}</strong><small>{agent.model}</small></span>
       </ShadButton>)}
+      {evalAgents.length>0&&<ShadButton type="button"
+        className={`agent agent-eval-toggle ${showEvalAgents?"active":""}`}
+        aria-pressed={showEvalAgents}
+        title={t("评测脚本自动创建的 Agent，默认不显示")}
+        onClick={toggleEvalAgents}>
+        <FlaskConical size={compact?29:22} aria-hidden="true"/>
+        <span><strong>{showEvalAgents
+          ? t("收起评测 Agent")
+          : t("评测 Agent ({0})",evalAgents.length)}</strong></span>
+      </ShadButton>}
     </section>;
 
   const sidebar=<>

@@ -27,6 +27,7 @@
 | 定时任务 cron | ✅ 已实现 | [cron.md](workflows/cron.md) | `b99d2b2` |
 | 人工审批 HITL（含多级审批、超时自动拒绝） | ✅ 已实现 | [hitl.md](workflows/hitl.md) | `e5bf6e3` + 本次改动 |
 | Agent 自定义头像 | ✅ 已实现 | [agent-avatars.md](agents/agent-avatars.md) | 本次改动 |
+| 评测 Agent 与工作区隔离（`eval:` 前缀 + 列表默认过滤 + 展开开关） | ✅ 已实现 | [eval-agents.md](agents/eval-agents.md) | 本次改动 |
 | 个人资料与个人头像（`/profile`） | ✅ 已实现 | [profile.md](client/profile.md) | 本次改动 |
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](conversations/context-summary.md) | `072c456` |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |

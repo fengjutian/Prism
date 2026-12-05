@@ -55,3 +55,6 @@ website/.astro/
 
 # TLS 证书（docker-compose.tls.yml 用）：私钥绝不入库
 certs/
+
+# 本地测试/调试日志，不进仓库
+*.log
