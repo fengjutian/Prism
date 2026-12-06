@@ -8,7 +8,8 @@ IM 渠道网关：把钉钉 / 企业微信 / 微信公众号收敛成一套**宿
   └─ prism_gateway：验签、解析、调度、发送
 ```
 
-包不知道租户、数据库和 FastAPI 的存在，所以可以单独安装、单独测试：
+库本身不知道租户、数据库和 FastAPI 的存在，所以可以单独安装、单独测试；只有显式的
+`[server]` extra（独立进程形态）才引入 FastAPI：
 
 ```bash
 pip install -e gateway
@@ -51,6 +52,20 @@ async def main():
 asyncio.run(main())
 ```
 
+## 独立进程（L2）
+
+```bash
+pip install -e "gateway[server]"
+prism-gateway serve --listen 0.0.0.0:8090 \
+  --backend http://backend:8000 \
+  --service-key "$CHANNEL_GATEWAY_SERVICE_KEY"
+```
+
+平台回调地址改成 `http://<gateway>:8090/channels/<id>/webhook`。网关只做验签/解析/
+调度/发送，租户、去重、审计、会话与 Agent 运行仍由后端的内部接口完成。内部接口用
+`X-Gateway-Signature`（HMAC-SHA256 over `timestamp + "\n" + body`）鉴权，时间窗默认 60 秒；
+后端没配 `CHANNEL_GATEWAY_SERVICE_KEY` 时整组接口返回 404。
+
 ## 不变量
 
 - **拒绝不自作主张**：解析失败抛 `GatewayError`（401/403/400/422），
@@ -61,9 +76,11 @@ asyncio.run(main())
 - **首 token 之后的失败不掩盖**：处理器 yield `MessageEvent.error(...)`，
   宿主据此把事件状态写 `failed`。
 
-## 边界（P0）
+## 边界
 
 - 只搬了本仓已有的三个平台；飞书、QQ、Telegram 按需加，不做 10 平台全覆盖；
-- 只处理文本；`ContentPart` 与 `MediaBackend` 已立住形状，媒体下载在 P1；
+- 文本以外的消息以 `unsupported_parts` 降级（宿主回可解释提示）；`MediaBackend` 已实现，
+  真实媒体下载与 Agent 图片/文件输入还没接；
 - 不碰数据库：去重、审计、配额都在宿主；
-- 不做被动回复、群聊历史缓冲、斜杠命令（宿主已有 `slash`）。
+- 不做被动回复、群聊历史缓冲、斜杠命令（宿主已有 `slash`）；
+- L2 是可选形态：默认仍走 backend 进程内的 L1 调度，不为“架构好看”强制拆进程。

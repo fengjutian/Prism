@@ -58,7 +58,7 @@
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversations/conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
-| IM 渠道网关独立包 `prism-gateway` | ✅ P0 已实现（三个平台迁出 backend；独立进程模式待 P2） | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
+| IM 渠道网关独立包 `prism-gateway` | 🚧 P0/P1 已实现，P2 独立进程已接（本地测试；compose 未实跑），P3 待做 | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 10 个） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |

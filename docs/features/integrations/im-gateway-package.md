@@ -1,8 +1,9 @@
 # IM 渠道网关独立包（prism-gateway）
 
-> 状态：**P0 已实现，P1 部分落地**（`gateway/` 独立包 + 三个平台迁移 + backend 接线；
+> 状态：**P0 已实现，P1 部分落地，P2 独立进程已接**（`gateway/` 独立包 + 三个平台迁移 + backend 接线；
 > P1 已做：非文本消息以 `unsupported_parts` 降级、宿主回可解释提示、媒体落盘接口/实现与边界测试；
-> P1 未做：真实入站媒体下载与宿主接线；P2/P3 见 §8）
+> P1 未做：真实入站媒体下载与宿主接线；P2 已做：`prism-gateway serve` + 服务签名内部接口 + 单测，
+> 未跑 compose 双容器实链路；P3 待做，见 §8）
 > 对标：[octop-gateway](https://github.com/TencentCloud/octop-gateway)（TencentCloud，MIT）——
 > 它把 10 个 IM 平台收敛成 `BaseChannel` + `ChannelManager` + 统一 `InboundMessage` / `MessageEvent`
 > 的**独立 pip 包**，宿主只写一个 async processor。
@@ -339,7 +340,7 @@ L2 的价值只有一句话：**把回调流量与 Agent 运行解耦**——平
 
 ## 4. 配置
 
-包不读环境变量；下面这些是**宿主**（backend）侧的配置，由宿主组装成构造函数参数。
+库本身不读环境变量；只有显式启动的 `prism-gateway serve` CLI 会读 `CHANNEL_GATEWAY_*`。下面这些是**宿主**（backend）侧的配置，由宿主组装成构造函数参数。
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
@@ -354,9 +355,21 @@ L2 独有（P2）：
 
 | 变量 | 说明 |
 |---|---|
-| `CHANNEL_GATEWAY_LISTEN` | 监听地址，默认 `0.0.0.0:8090` |
-| `CHANNEL_GATEWAY_BACKEND_URL` | 后端基址，`http://backend:8000` |
-| `CHANNEL_GATEWAY_SERVICE_KEY` | 服务凭据（与 `SECRETS_KEY` 同级敏感，只进环境变量） |
+| `CHANNEL_GATEWAY_LISTEN` | 网关监听地址，默认 `0.0.0.0:8090` |
+| `CHANNEL_GATEWAY_BACKEND_URL` | 网关访问的后端基址，`http://backend:8000` |
+| `CHANNEL_GATEWAY_SERVICE_KEY` | 服务凭据（与 `SECRETS_KEY` 同级敏感，只进环境变量）；**两边必须一致** |
+| `CHANNEL_GATEWAY_SERVICE_SKEW_SECONDS` | 后端校验签名的时间窗，默认 `60` |
+
+启动方式（compose 默认不启用，加 profile 才起网关容器）：
+
+```bash
+export CHANNEL_GATEWAY_SERVICE_KEY="$(openssl rand -hex 32)"
+docker compose --profile channel-gateway up -d
+```
+
+平台回调地址从 `http://<backend>:8000/api/v1/channels/<id>/webhook` 改为
+`http://<gateway>:8090/channels/<id>/webhook`；`GET` URL 验证与 `POST` 消息都走同一个路径。
+网关不直接访问数据库，租户/会话/Agent 全部由后端内部接口完成。
 
 ## 5. 代码改动清单
 
@@ -372,7 +385,10 @@ L2 独有（P2）：
 | `gateway/src/prism_gateway/transports.py` | **新增**：出站 HTTP 与 access_token 缓存（原 `channels/delivery.py`） |
 | `gateway/src/prism_gateway/media.py` | **新增**：`MediaBackend` 协议 + `FileSystemMediaBackend`（接口与落盘已在，P1 才接线） |
 | `gateway/src/prism_gateway/channels/*` | **新增**：钉钉 / 企业微信 / 微信公众号三个适配器，按新契约重写 |
-| `gateway/tests/*` | **新增**：42 个用例（契约、调度、切分、签名向量、适配器解析、包边界） |
+| `gateway/src/prism_gateway/server/*` | **P2 新增**：`prism-gateway serve`、带服务签名的 `BackendClient`、L2 FastAPI 回调应用 |
+| `backend/app/api/v1/integrations/internal_gateway.py` | **P2 新增**：内部配置 / 消息 / 事件回写接口，服务签名鉴权，不进 OpenAPI |
+| `backend/app/services/channels/webhook.py` | P2：`_mark_event` 提升为 `mark_event`，供内部事件接口复用 |
+| `gateway/tests/*` | **新增**：58 个用例（契约、调度、切分、签名向量、适配器解析、媒体边界、L2 回调、签名客户端、包边界） |
 | `gateway/pyproject.toml` 的类型配置 | **新增**：`[tool.mypy]` + `py.typed` 的 `package-data` |
 | `backend/app/services/channels/adapters/*` | **删除**：逻辑迁入 `prism_gateway.channels.*`（同一 PR 删干净，不留双实现） |
 | `channels/wework.py`（已删除） | AES 与签名进 `signing.py` |
@@ -388,7 +404,9 @@ L2 独有（P2）：
 | `backend/Dockerfile` | 改：构建上下文改仓库根，先 `COPY gateway /gateway` 再装依赖 |
 | `docker-compose.yml` | 改：backend 与 egress-proxy 的 `context: .` + `dockerfile: backend/Dockerfile` |
 | `.dockerignore` | **新增**：上下文变大后挡住 `Octop/`、`node_modules`、`.venv` 等 |
-| `backend/tests/integrations/test_channel_gateway.py` | 31 条原断言**不改**（只改 import），另补 2 条调度用例 |
+| `backend/tests/integrations/test_channel_gateway.py` | 31 条原断言**不改**（只改 import），另补 3 条调度/非文本用例 |
+| `backend/tests/integrations/test_channel_gateway_service.py` | **P2 新增**：服务签名、配置下发、消息幂等、事件状态回写 |
+| `docker-compose.yml` | **P2 改**：新增 `channel-gateway` profile 服务，后端注入 `CHANNEL_GATEWAY_SERVICE_KEY` |
 | `backend/tests/integrations/test_channel_slash.py` | 同上 |
 | `.github/workflows/ci.yml` | 加一步：`cd gateway && ruff check . && mypy && pytest` |
 | `docs/features/README.md` | 索引加一行 |
@@ -399,9 +417,9 @@ L2 独有（P2）：
 
 | 期 | 内容 | 验收（可执行） |
 |---|---|---|
-| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 34/34（原 31 条断言未改 + 3 条新增）；`pytest gateway/tests` 51/51；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy |
+| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 34/34（原 31 条断言未改 + 3 条新增）；`pytest gateway/tests` 58/58；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy（`[server]` extra 才装 Web 框架） |
 | **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | ✅ 非文本 `unsupported_parts` + 宿主降级回复 + 媒体落盘接口/实现与边界测试已落地；真实媒体下载与宿主接线未做（见 §10.2） |
-| **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | compose 起两个容器，真实回调 → 网关 → 后端 → 主动回复闭环；签名错/超时/后端 5xx 三种失败路径都有用例 |
+| **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | 🚧 代码与单测已完成（`server/`、`/api/v1/internal/*`、compose profile）；真实 compose 双容器闭环未实跑 |
 | **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 飞书真实应用联调通过；`register_channel_kind` 可注册第三方渠道且冲突抛 `ValueError` |
 
 P0 最重要的一条验收是**“31 个用例断言零改动”**——它证明这是搬迁不是重写。
@@ -417,14 +435,16 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 - 签名：钉钉 HMAC-SHA256、企微/公众号 SHA1 排序、AES-CBC 解密，**各留一组固定向量**；
 - 媒体：路径逃逸（`..`、绝对路径）拒绝、声明与流式两种超限拒绝、扩展名映射与未知类型不加扩展名；
 - 非文本：钉钉 `picture`、企微 `image`、微信 `voice` 都解析成 `unsupported_parts` 而不是 `None`；
-- 边界：AST 扫描禁止 `fastapi` / `sqlalchemy` / `app.`；
-- 类型：`mypy`（`check_untyped_defs`）在 14 个源文件上全过。
+- 边界：AST 扫描核心包禁止 `fastapi` / `sqlalchemy` / `app.`；`server/` 允许 fastapi / starlette / uvicorn，但仍禁止 SQLAlchemy 与 `app.*`；
+- L2：`prism-gateway serve` 的回调 → 内部接口 → 回复闭环、重复事件不重发、闸门满 503、平台签名错 401、后端不可达 404、请求体 HMAC 固定向量；
+- 类型：`mypy`（`check_untyped_defs`）在 19 个源文件上全过。
 
 **宿主（`backend/tests/`）**
 
 - `test_channel_gateway.py`：**34 个用例**——原有 31 条断言一字未改（只把 `delivery` / `wework`
   的 import 指向包），另补 3 条宿主侧用例：闸门满返回 503 + `Retry-After`、
   超时把 `channel_events.status` 写 `failed` 且名额被归还、非文本消息回可解释提示且不跑 Agent；
+- `test_channel_gateway_service.py`：**6 个用例**——无服务凭据 404、签名错/过期 401、配置解密下发、消息执行与幂等、事件状态回写；
 - `test_channel_slash.py`：11 个用例同样只改 import；
 - 夹具（`channel_crypto`）在每个用例前后 `runtime.reset_manager()`，避免在飞计数跨用例串味。
 
@@ -472,10 +492,10 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 |---|---|---|---|
 | 调度模型 | `ChannelManager` 内有界队列 + worker 池 | **闸门**（`ConcurrencyGate`）：满了在 `ingest_webhook` 阶段就回 503 | 每条 IM 回调本身就是一次 HTTP 请求，已经是一个天然队列；进程内队列只会让背压变不可见（要么丢、要么静默延迟）。队列留给 P2 的独立进程形态 |
 | 渠道限流 | 包内 `constraints.TokenBucket`（60/min） | **留在宿主**，复用现有 `rate_limit`（memory / redis 两种后端） | 包内再做一份就是双限流，而且 Redis 后端是宿主才有的能力 |
-| `ack()` | 返回框架的 `PlainTextResponse` | 返回 `GatewayResponse`（status / body / media_type） | 包不能 import FastAPI；翻译放在 `channel_webhook_routes.py` |
+| `ack()` | 返回框架的 `PlainTextResponse` | 返回 `GatewayResponse`（status / body / media_type） | 库核心不能 import FastAPI；翻译放在 `channel_webhook_routes.py`（L2 的 `server/` 自己翻） |
 | `types.py` | 未提 | **删除**：`InboundEvent` → `InboundMessage`，`ChannelDeliveryError` → `DeliveryError` | 一个类型只该有一个名字，留着旧名等于两套词汇 |
 | 媒体 | P1 落「接口 + 落盘」 | 接口与 `FileSystemMediaBackend` 已实现，补了路径穿越 / 绝对路径 / 大小上限 / 扩展名测试；**仍未接后端**；`CHANNEL_MEDIA_*` 配置也没加 | 没接线的配置项是死配置，读的人会以为已经生效 |
-| `server/` | §3.2 目录里列了 | **未创建**（P2） | 独立进程模式要配套内部 API 与服务签名，半成品比没有更危险 |
+| `server/` | §3.2 目录里列了 | **已创建（P2）**：FastAPI 回调应用、带服务签名的 `BackendClient`、`prism-gateway serve` CLI；核心库仍不依赖 Web 框架 | 独立进程模式要配套内部 API 与服务签名，半成品比没有更危险 |
 | 镜像 | 未提 | `backend/Dockerfile` 的构建上下文改成仓库根，compose 两个服务同步改 | 包在 `gateway/`，原上下文 `./backend` 根本看不到它；不改的话镜像起来了也会 `ImportError` |
 | 名字 | `oaos-gateway` | `prism-gateway` / `prism_gateway` | 项目改名，包名跟随 || 名额释放 | 初稿没写 | 后台任务用 `handed_off` 标记 + `finally` 兜底释放 | 渠道停用、建实例失败、DB 抛错都不经过 `manager.run` 的 `finally`；漏一次就永久少一个名额，症状是「这个渠道突然全是 503」 |
 | 类型检查 | 只说「fully typed」 | `py.typed` + `[tool.mypy]` + CI 跑 `mypy`（`check_untyped_defs`） | 没有机器校验的「全类型」等于没有；`py.typed` 让下游 mypy 也认得出这个包 |
@@ -487,3 +507,30 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
    抓到的就是这个。
 2. **`_channel_class()` / `_validate()` 两个包装**（`service.py`）。类型不认识、配置不合法
    都必须是 422，而不是未捕获异常。
+
+## 12. P2 实现记录（独立进程）
+
+**代码落点**
+
+- 网关：`gateway/src/prism_gateway/server/{app,backend,config,cli}.py`；`[server]` extra 装
+  fastapi / uvicorn，`prism-gateway serve` 是唯一入口。
+- 后端：`backend/app/api/v1/integrations/internal_gateway.py`，三个内部接口全部
+  `include_in_schema=False`，不进 OpenAPI / 前端契约。
+
+**鉴权与边界**
+
+- 服务凭据为空时整组接口 404，默认部署行为不变；
+- `X-Gateway-Timestamp` + `X-Gateway-Signature = HMAC-SHA256(key, timestamp + "\\n" + body)`，
+  时间窗 `CHANNEL_GATEWAY_SERVICE_SKEW_SECONDS=60`，签名用常量时间比较；
+- 配置接口返回**解密后的凭据**，只在内网可达；网关不落库、不写日志；
+- 消息接口先写 `channel_events` 唯一约束做幂等，重复事件返回 `duplicate=true`，网关不再重发；
+- 事件接口复用宿主的 `mark_event`，状态与审计口径与 L1 一致。
+
+**已验证 / 未验证**
+
+- 已过：网关侧 L2 回调 → 假后端 → 切分发送闭环、重复不重发、闸门满 503、平台签名错 401、
+  请求体 HMAC 固定向量；后端侧服务签名、配置下发、消息幂等、事件回写；`docker compose config`。
+- 未跑：真实 compose 双容器 + 真实平台回调闭环（本机 Docker daemon 不可用）；
+  安全评审（服务凭据轮换、内网 ACL、日志脱敏复核）仍需一次人工过。
+- 已知取舍：消息接口是同步跑 Agent，网关 HTTP 超时 150s、manager 120s；网关在“后端已跑完、
+  回复未发出”之间崩溃时，事件会停在 `received`，与 L1 的丢失面一致（见风险 2）。

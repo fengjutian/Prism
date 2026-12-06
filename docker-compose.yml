@@ -29,7 +29,7 @@ services:
       dockerfile: backend/Dockerfile
     command: ["prism-gateway", "serve", "--listen", "0.0.0.0:8090", "--backend", "http://backend:8000"]
     environment:
-      CHANNEL_GATEWAY_SERVICE_KEY: ${CHANNEL_GATEWAY_SERVICE_KEY:?set CHANNEL_GATEWAY_SERVICE_KEY}
+      CHANNEL_GATEWAY_SERVICE_KEY: ${CHANNEL_GATEWAY_SERVICE_KEY:-}
     ports: ["8090:8090"]
     depends_on: [backend]
   # 可选：MySQL 8.0。默认不启动，用 `--profile mysql` 打开。
