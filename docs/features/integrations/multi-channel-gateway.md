@@ -1,11 +1,12 @@
 # 多渠道网关（钉钉 / 企业微信 / 微信公众号）
 
-> 状态：**已实现（文本消息）**
+> 状态：**已实现（文本消息；P3 新增飞书与群聊 mention）**
 > 对标：Octop `infra/gateway`（channel 配置与运行时）+ `api/routers/channels`
-> 测试：`backend/tests/integrations/test_channel_gateway.py`（31 个用例）
+> 测试：`backend/tests/integrations/test_channel_gateway*.py`（43 个用例，含 L2 内部接口与飞书）
 >
 > 本文描述的渠道协议与调度已抽到独立包 `prism-gateway`。租户、去重、审计和配额留在宿主，
-> 详见 [网关拆分设计](im-gateway-package.md)。
+> 详见 [网关拆分设计](im-gateway-package.md)。群聊默认只有被 @ 才触发，由
+> `CHANNEL_GROUP_ACTIVATION` 控制；L2 独立进程见该文 §12。
 
 ## 1. 问题
 

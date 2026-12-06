@@ -149,12 +149,12 @@
 
 ```dockerfile
 # 现状（43 行）：libreoffice-writer/calc/impress + poppler + （CJK 字体）+ 3 个 python 包
-# 拟增（P1）：
-#   charts 变体：matplotlib + fonts-noto-cjk 已有 → 出 PNG/SVG/PDF 图表
-#   video 变体 ：ffmpeg + 已装的 impress → 幻灯片合成 MP4
+# 拟增（P1）：charts 变体 → matplotlib（出 PNG/SVG 图表）+ graphviz（示意图）
+# 不放进镜像：ffmpeg。视频合成在后端进程做（见 visual-and-video.md §3.6），
+#   理由是产物 5 MB 上限 + 执行器禁网，两者都不适合在容器里编长视频。
 ```
 
-理由：镜像已经装了 LibreOffice（600 MB 量级），ffmpeg 与 matplotlib 是**同一个量级里的小增量**；
+理由：镜像已经装了 LibreOffice（600 MB 量级），matplotlib 与 graphviz 是**同一个量级里的小增量**；
 再开一个新镜像意味着运维要维护两套 `EXECUTOR_*` 配置、两套排障路径，收益不抵成本。
 
 **构建体积要显式承认**：不开这些能力的部署方不该被迫下载 700 MB 镜像。
@@ -164,7 +164,7 @@
 
 | # | 薄东西 | 形态 | 为什么必须新增 |
 |---|---|---|---|
-| 1 | **模板资产通道** | 执行器镜像内 `/opt/oaos/templates/<id>/`（内置）+ 技能包 `templates/` 目录（自定义） | 现状模型只能从空文档开始画，这是版式失控的根因 |
+| 1 | **模板资产通道** | 执行器镜像内 `/opt/oaos/templates/<id>/`（内置）+ 技能包 `templates/` 目录（自定义） | 现状模型只能从空文档开始画，这是版式失控的根因。注意：技能包资源白名单里**没有 `.pptx`**（[skill-packages.md](../tools/skill-packages.md) §2 只有 `.docx` / `.xlsx`），自定义 PPT 模板要先把这一行补上 |
 | 2 | **校验回灌** | 渲染出的页面 PNG 作为图文块回灌给视觉模型（复用工作区图片中间件） | 没有它，「目视检查」只能靠模型编 |
 | 3 | **证据登记** | 一个 JSON 产物（`evidence.json`）+ 报告渲染器 | 调研报告的价值在可回源；自然语言引用无法核对 |
 
@@ -175,9 +175,9 @@
 
 | 阶段 | 内容 | 交付物 | 验收 |
 |---|---|---|---|
-| **P0** | 文档与 PPT 技能拆分 + 交付契约 + 默认模板 + 逐页渲染回灌 | 2 份技能正文、1 个镜内模板目录、镜像 ARG `CHARTS=off` | 同一句需求跑 3 次，页数/字号/标题层级一致；`visually_reviewed` 与实际渲染器可用性一致 |
-| **P1** | 图表变体（matplotlib）+ 调研流水线（工作流定义 + 证据表） | 镜像 charts 变体、`research` 技能、1 份工作流模板 | 图表可直接进 PPT；报告里每条结论可点回 URL 且有抓取时间 |
-| **P2** | 生成式图 / 视频 provider + 大产物通道 | `media.generate` 工具（后端）、视频合成变体、>5 MB 产物通道 | 未配 provider 时工具不注册；视频产物可下载可播放 |
+| **P0** | 文档与 PPT 技能拆分 + 交付契约 + 默认模板 + 逐页渲染回灌 | 2 份技能正文（`document-authoring` / `deck-authoring`）、镜内模板目录（`templates/docx`、`templates/pptx`） | 同一句需求跑 3 次，页数/字号/标题层级一致；`visually_reviewed` 与实际渲染器可用性一致 |
+| **P1** | 图表变体（matplotlib + Graphviz）+ 调研流水线（证据表 + 工作流） | 镜像 charts 变体、`research` 技能、1 份工作流模板、`web_fetch` 补抓取时间与内容指纹 | 图表可直接进 PPT；报告里每条结论可点回 URL 且有平台记录的抓取时间 |
+| **P2** | 生成式图 / 视频 provider + 大产物通道 | `media.generate_image` / `media.generate_video`（后端）、`video.slideshow`（后端 ffmpeg）、产物直写 StorageBackend | 未配 provider 时工具不注册；视频产物不经执行器也能登记与下载；执行器的 5 MB 上限保持不变 |
 | **P3** | 任务入口（前端「任务」视图）与任务级预算 | 前端视图、预算配置 | 用户不写 prompt 也能从模板发起一次任务 |
 
 **为什么 P3 排最后**：任务入口是「怎么发起」，前两阶段解决「做出来的东西能不能用」。
@@ -197,7 +197,7 @@
   （原文：需要图像/视频供应商，暂不）。本方案改的是**触发条件**：等真的有 provider 与需求时，
   按 §3.2 的形态接入，而不是永远不做。
 - **不做视频剪辑器**。不做时间轴、不做转场特效、不做字幕编辑。P2 的「视频」只包含
-  「幻灯片 + 配音/字幕 → 固定时长 MP4」这一类**无剪辑**产物。
+  「幻灯片 / 图集 → 固定时长 MP4（可选 SRT 字幕）」这一类**无剪辑**产物，且先做无声成片。
 - **不绕过登录墙、付费墙、robots**。调研只取公开可访问页面；`web_fetch` 现在就不跟随 302、
   不执行 JS、不带 Cookie（[web-search.md](../tools/web-search.md) §5），这条不放松。
 - **不承诺「像人做的」**。不写「AI 检测规避」「拟人化改写」。质量目标是**可核对**，

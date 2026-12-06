@@ -273,10 +273,14 @@ v1 只落“接口 + 落盘实现”，入站图片/文件的下载与解析在 
 
 octop-gateway 的 `group_context`（visibility / activation / history / owner 限制）解决的是
 “群里什么时候该回、谁能用命令”，但其中一半依赖它的 harness。本仓现状是**群里每句都回**，
-P3 只补两项，且都放在宿主（不放进包）：
+P3 只补两项：
 
-- `activation: mention | always`：群聊默认 `mention`（被 @ 才触发），私聊恒为 `always`；
+- `activation: mention | always`：群聊默认 `mention`（被 @ 才触发），私聊恒为 `always`。
+  已落地：适配器把 `is_group` / `mentioned` 放进 `Subject.metadata`，宿主按
+  `CHANNEL_GROUP_ACTIVATION` 在写 `channel_events` 之前丢弃；飞书按 `mentions` 判断，
+  钉钉群消息本身就是 @ 触发，固定 `mentioned=true`。
 - `owner_ids` 限制斜杠命令：复用现有 `slash.py` 的判定，非 owner 的命令静默丢弃。
+  **未做**，留到有具体客户需求时再接。
 
 `history` 被动上下文缓冲、`owner_tools_only`（工具白名单下沉到运行时）**不做**：
 它们必须由 `agent_runtime` 配合，一个网关包单独做不到，硬做就是假承诺。
@@ -424,7 +428,7 @@ docker compose --profile channel-gateway up -d
 
 | 期 | 内容 | 验收（可执行） |
 |---|---|---|
-| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 34/34（原 31 条断言未改 + 3 条新增）；`pytest gateway/tests` 58/58；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy（`[server]` extra 才装 Web 框架） |
+| **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 34/34（原 31 条断言未改 + 3 条新增）；`pytest gateway/tests` 70/70；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy（`[server]` extra 才装 Web 框架） |
 | **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | ✅ 非文本 `unsupported_parts` + 宿主降级回复 + 媒体落盘接口/实现与边界测试已落地；真实媒体下载与宿主接线未做（见 §10.2） |
 | **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | 🚧 代码与单测已完成（`server/`、`/api/v1/internal/*`、compose profile）；真实 compose 双容器闭环未实跑 |
 | **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 🚧 飞书适配器（签名/解密/URL 验证/文本/回复）、`CHANNEL_GROUP_ACTIVATION`、`register_channel_kind` 已实现并有单测；飞书真实应用联调未做 |
@@ -442,6 +446,8 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 - 签名：钉钉 HMAC-SHA256、企微/公众号 SHA1 排序、AES-CBC 解密，**各留一组固定向量**；
 - 媒体：路径逃逸（`..`、绝对路径）拒绝、声明与流式两种超限拒绝、扩展名映射与未知类型不加扩展名；
 - 非文本：钉钉 `picture`、企微 `image`、微信 `voice` 都解析成 `unsupported_parts` 而不是 `None`；
+- 飞书：加密 URL 验证、签名/Token 错拒绝、私聊文本、群聊 @ 置 `mentioned`、未 @ 保留事件但标记、图片 unsupported、回复走 `messages/{id}/reply`；
+- 飞书加密：签名拼接顺序、AES 加解密往返、篡改密文拒绝；
 - 边界：AST 扫描核心包禁止 `fastapi` / `sqlalchemy` / `app.`；`server/` 允许 fastapi / starlette / uvicorn，但仍禁止 SQLAlchemy 与 `app.*`；
 - L2：`prism-gateway serve` 的回调 → 内部接口 → 回复闭环、重复事件不重发、闸门满 503、平台签名错 401、后端不可达 404、请求体 HMAC 固定向量；
 - 类型：`mypy`（`check_untyped_defs`）在 19 个源文件上全过。
@@ -451,7 +457,8 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 - `test_channel_gateway.py`：**34 个用例**——原有 31 条断言一字未改（只把 `delivery` / `wework`
   的 import 指向包），另补 3 条宿主侧用例：闸门满返回 503 + `Retry-After`、
   超时把 `channel_events.status` 写 `failed` 且名额被归还、非文本消息回可解释提示且不跑 Agent；
-- `test_channel_gateway_service.py`：**6 个用例**——无服务凭据 404、签名错/过期 401、配置解密下发、消息执行与幂等、事件状态回写；
+- `test_channel_gateway_service.py`：**7 个用例**——无服务凭据 404、签名错/过期 401、配置解密下发、消息执行与幂等、群聊未 @ 忽略、事件状态回写；
+- `test_channel_feishu.py`：**2 个用例**——飞书 URL 验证回 challenge、群聊未 @ 在 L1 就被忽略（不落 `channel_events`）；
 - `test_channel_slash.py`：11 个用例同样只改 import；
 - 夹具（`channel_crypto`）在每个用例前后 `runtime.reset_manager()`，避免在飞计数跨用例串味。
 

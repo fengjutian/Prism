@@ -48,7 +48,9 @@ def feishu(client, agent):
 
 
 def _body(payload: dict) -> bytes:
-    return json.dumps({"encrypt": feishu_crypto.encrypt(json.dumps(payload, ensure_ascii=False), ENCRYPT_KEY)}).encode()
+    plain = json.dumps(payload, ensure_ascii=False)
+    cipher = feishu_crypto.encrypt(plain, ENCRYPT_KEY)
+    return json.dumps({"encrypt": cipher}).encode()
 
 
 def _headers(body: bytes) -> dict[str, str]:
