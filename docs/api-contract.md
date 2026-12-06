@@ -892,6 +892,7 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 | `tool.call` | `{ tool, arguments }` |
 | `tool.log` | `{ tool, stream, text }`——执行器日志行，容器还在跑就到了 |
 | `tool.result` | `{ tool, status, error_code, result, renderer }`——`renderer` 是前端渲染器名（空串 = 默认） |
+| `run.limit_reached` | `{ reason, used, limit }`——硬上限截断（`reason` = `duration` / `tool_calls`）；随后仍会有 `completed` |
 | `completed` | `{ run_id, user_message, assistant_message }` |
 | `error` | `{ code, message }` |
 
@@ -1194,8 +1195,12 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
 `tool.log.summary`、`tool.result`、`run.completed`、`run.failed`、
-`run.budget_exhausted`、`workspace.image.attached`、`workspace.image.skipped`、
-`knowledge.rerank.fallback`。
+`run.budget_exhausted`、`run.limit_reached`、`workspace.image.attached`、
+`workspace.image.skipped`、`knowledge.rerank.fallback`。
+
+`run.limit_reached` 的字段是 `{ iteration, reason, used, limit }`；`reason`
+为 `duration`（墙钟到点）或 `tool_calls`（执行次数到点）。它是**收尾事件**：
+之后一定跟着 `run.completed`，运行状态仍是成功——「跑太久」不等于「跑失败」。
 
 执行器日志分两路：**实时流**里是 `tool.log` 帧
 （`{ tool, stream, text }`，`stream` 为 `stdout` / `stderr`，全文不截断）；
