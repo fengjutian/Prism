@@ -44,6 +44,7 @@ from app.api.v1.execution.workflow_definitions import router as workflow_definit
 from app.api.v1.execution.workflow_executions import router as workflow_executions_router
 from app.api.v1.governance.abac import router as abac_router
 from app.api.v1.governance.approval import router as approval_router
+from app.api.v1.governance.approval_answer import router as approval_answer_router
 from app.api.v1.governance.approval_flow import router as approval_flow_router
 from app.api.v1.governance.confidentiality import router as confidentiality_router
 from app.api.v1.governance.governance import router as governance_router
@@ -169,6 +170,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(governance_router)
     app.include_router(abac_router)
     app.include_router(approval_router)
+    app.include_router(approval_answer_router)
     app.include_router(approval_flow_router)
     app.include_router(runtime_settings_router)
     app.include_router(confidentiality_router)

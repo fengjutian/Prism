@@ -235,31 +235,41 @@ bridge_connections (TenantScoped)
 4. **入站配对密钥必须是 admin 角色。** 派生身份是 developer；如果不限制出示密钥的角色，
    一把 viewer 密钥就能换来 developer 权限（提权）。这是设计稿没写、但必须补的一条。
 
-### 9.3 P2 已补：限流、前端、CLI、远程审批
+### 9.3 P2 已补：限流、心跳、前端、CLI、远程审批
 
 - **限流（`BRIDGE_QPS` / `BRIDGE_QPS_BURST`）**：发起侧每条连接一个令牌桶，超限直接
-  422→429（`bridge_unavailable` 之外的 `rate_limited`），请求不排到对端；对端侧同样
-  有桶，超限回 `tunnel_response 429`，**连续 `BRIDGE_RATE_LIMIT_STRIKES` 次**后主动
-  `close(4429)`，让对端走退避重连——这就是设计稿 §4.6 的「超限 429 并断开重连」。
-- **前端连接页**（侧边栏「互联」）：建连 / 测试 / 断开、远程 Agent 概览、远程待审批
-  一键批/拒。配对密钥只写不读，建连后不再展示。
+  429，请求不排到对端；对端侧同样有桶，超限回 `tunnel_response 429`，**连续
+  `BRIDGE_RATE_LIMIT_STRIKES` 次**后主动 `close(4429)`，让对端走退避重连——这就是
+  设计稿 §4.6 的「超限 429 并断开重连」。
+- **心跳与延迟（`BRIDGE_HEARTBEAT_SECONDS`）**：出站客户端每 N 秒发一次 `ping`，
+  对端回 `pong` 并刷新 `last_seen_at`。没有这条循环，空闲连接会被对端
+  「2×心跳无帧即判死」误杀——这是 P2 之前的行为，现在有回归用例
+  （`test_outbound_client_heartbeats_and_measures_latency`）。
+  连接页会显示最近一次 RTT（`latency_ms`）。
+- **前端连接页**（侧边栏「互联」）：建连 / 测试 / 断开、**跨连接的远程 Agent 聚合表**
+  （连接名 + 搜索）、远程待审批。配对密钥只写不读，建连后不再展示。
 - **Agent 列表单列「远程」**：远程 Agent 只以标签形式出现在单独一张卡里，不与本地
   混排；它们不可编辑/删除——本地没有对端的写权限。
-- **远程审批**：审批页「待审批」顶部多一块「远程待审批」，数据走
-  `GET /api/v1/bridge/approvals`，批准/拒绝走
-  `POST /api/v1/bridge/connections/{id}/approvals/{approval_id}/(approve|reject)`。
-  隧道只放行审批的「查」与「批」，审批流定义与策略仍不过隧道。
+- **远程审批（含 `ask_user_question`）**：审批页「待审批」顶部多一块「远程待审批」，
+  普通工具批/拒；`ask_user_question` 渲染问题与选项表单，提交走 `answer`。
+  数据走 `GET /api/v1/bridge/approvals`，决定走
+  `POST /api/v1/bridge/connections/{id}/approvals/{approval_id}/(approve|reject|answer)`。
+  隧道只放行审批的「查」与「批/答」，审批流定义与策略仍不过隧道。
 - **CLI**：`agent-platform bridge list|connect|disconnect|test|agents|approvals|
   approve|reject`，与 SDK 的 `list_bridge_connections` / `bridge_decide` 共用同一套
   端点。
 
-### 9.4 仍然没做
+### 9.4 明确不做（与设计稿 §5 一致，不是缺口）
 
-- **没有远程 `ask_user_question` 回答表单**：批准/拒绝已支持，但 `answer` 动作的 UI
-  还没接（API 与白名单已放行 `POST /approvals/{id}/answer`，缺前端表单）。
-- **没有多连接聚合**（把三台机器看成一个虚拟集群）。
-- **没有对端在线状态推送**：状态靠本地连接表 + 手动「测试」刷新。
+- **不做多连接聚合调度**：前端只把多条连接的 Agent **展示**聚合（一屏可见、可搜索），
+  不把它们当成一个虚拟集群做路由或负载均衡。
+- **不做联邦发现**：对端 Agent 不会自动出现，必须先建连接。
+- **不做浏览器直连对端**：浏览器只打本机 API，本机转发。
+- **不做 Agent → Agent 跨实例**：`ask_agent` / 子代理不参与。
+- **不做 NAT 打洞 / 中继**：只支持「主动方出站」这一种拓扑。
+- **不做跨实例凭据共享**：发起侧永远拿不到对端的 Secret / API Key。
 - **`BRIDGE_ENABLED=false` 时**：管理面一律 403、隧道端点直接 `close(1008)`、
   启动不读表、不建连；既有测试不受影响。
+
 
 

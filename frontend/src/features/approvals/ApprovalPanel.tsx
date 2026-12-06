@@ -1,54 +1,12 @@
-﻿import {useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Approval, BridgeApprovalGroup} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import {type AskOption, readQuestions} from "./questions";
 
 const ASK_USER_TOOL = "ask_user_question";
-
-interface AskOption {
-  label: string;
-  description?: string;
-}
-
-interface AskQuestion {
-  question: string;
-  header?: string;
-  options: AskOption[];
-  multi_select: boolean;
-}
-
-/** 从审批参数里读出问题；形状不对返回 null，退回普通审批界面。 */
-function readQuestions(arguments_: Record<string, unknown>): AskQuestion[] | null {
-  const raw = arguments_.questions;
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-  const questions: AskQuestion[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== "object") return null;
-    const record = entry as Record<string, unknown>;
-    if (typeof record.question !== "string") return null;
-    const options: AskOption[] = [];
-    if (Array.isArray(record.options)) {
-      for (const option of record.options) {
-        if (!option || typeof option !== "object") continue;
-        const item = option as Record<string, unknown>;
-        if (typeof item.label !== "string") continue;
-        options.push({
-          label: item.label,
-          description: typeof item.description === "string" ? item.description : undefined,
-        });
-      }
-    }
-    questions.push({
-      question: record.question,
-      header: typeof record.header === "string" ? record.header : undefined,
-      options,
-      multi_select: record.multi_select === true,
-    });
-  }
-  return questions;
-}
 
 /**
  * `ask_user_question` 的回答表单。

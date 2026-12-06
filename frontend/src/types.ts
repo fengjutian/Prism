@@ -1815,6 +1815,8 @@ export interface BridgeConnection {
   last_error?: string | null;
   capabilities: string[];
   connected: boolean;
+  /** 最近一次心跳的往返延迟；未连上或还没收到 pong 时为 null。 */
+  latency_ms?: number | null;
   agent_prefix: string;
   created_at?: string | null;
   last_seen_at?: string | null;

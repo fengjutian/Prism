@@ -15,7 +15,11 @@ import {
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {api, ApiError} from "../../api";
-import type {BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";
+import {readQuestions} from "../approvals/questions";
+import type {BridgeAgent, BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";
+
+/** 聚合表的一行：远程 Agent + 它所在连接是否在线。 */
+type BridgeAgentRow = BridgeAgent & {connected: boolean};
 
 /**
  * 实例互联：把「另一台实例上的 Agent」接到本机来用。
@@ -39,6 +43,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
   const [apiKey, setApiKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -122,11 +127,18 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     }
   }
 
-  async function decide(group: BridgeApprovalGroup, approvalId: string, action: "approve" | "reject") {
+  async function decide(
+    group: BridgeApprovalGroup,
+    approvalId: string,
+    action: "approve" | "reject" | "answer",
+    payload?: {reason?: string; answers?: {question: string; answer: string}[]},
+  ) {
     setBusyId(approvalId);
     try {
-      await api.decideBridgeApproval(group.connection_id, approvalId, action);
-      message.success(action === "approve" ? "已批准（对端继续执行）" : "已拒绝");
+      await api.decideBridgeApproval(group.connection_id, approvalId, action, payload);
+      message.success(
+        action === "approve" ? "已批准（对端继续执行）" : action === "reject" ? "已拒绝" : "答案已提交",
+      );
       await reload();
     } catch (error) {
       onError(error);
@@ -182,6 +194,35 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     group.approvals.map((approval) => ({group, approval})),
   );
 
+  // 聚合视图：所有连接的远程 Agent 汇成一张表，连接名作为一列；
+  // 这也是「多连接」在本仓的口径——**只做展示聚合**，不做虚拟集群调度。
+  const remoteAgents = groups.flatMap((group) =>
+    group.agents.map((agent) => ({...agent, connected: group.connected})),
+  );
+  const filteredAgents = keyword.trim()
+    ? remoteAgents.filter((agent) =>
+        `${agent.name} ${agent.connection_name} ${agent.remote_id}`
+          .toLowerCase()
+          .includes(keyword.trim().toLowerCase()),
+      )
+    : remoteAgents;
+
+  const remoteColumns: TableColumnsType<BridgeAgentRow> = [
+    {title: "连接", dataIndex: "connection_name", width: 180},
+    {
+      title: "Agent",
+      dataIndex: "name",
+      render: (value, record) => value || record.remote_id,
+    },
+    {title: "模型", dataIndex: "model", width: 200},
+    {
+      title: "状态",
+      dataIndex: "connected",
+      width: 100,
+      render: (value: boolean) => (value ? <Tag color="green">在线</Tag> : <Tag>未连接</Tag>),
+    },
+  ];
+
   return (
     <Space direction="vertical" style={{width: "100%"}} size="middle">
       {disabledReason ? (
@@ -217,68 +258,45 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
         />
       </Card>
 
-      <Card title="远程 Agent">
-        {groups.length === 0 ? (
-          <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
-        ) : (
-          <Space direction="vertical" style={{width: "100%"}} size="small">
-            {groups.map((group) => (
-              <div key={group.connection_id}>
-                <Space>
-                  <Typography.Text strong>{group.connection_name}</Typography.Text>
-                  <Tag color={group.connected ? "green" : "default"}>
-                    {group.connected ? "已连接" : "未连接"}
-                  </Tag>
-                  {group.error ? <Typography.Text type="secondary">{group.error}</Typography.Text> : null}
-                </Space>
-                <Typography.Paragraph type="secondary" style={{marginBottom: 4}}>
-                  {group.agents.length > 0
-                    ? group.agents.map((agent) => agent.name).join("、")
-                    : "暂无 Agent"}
-                </Typography.Paragraph>
-              </div>
-            ))}
+      <Card
+        title="远程 Agent"
+        extra={
+          <Space>
+            <Typography.Text type="secondary">
+              共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
+            </Typography.Text>
+            <Input
+              allowClear
+              placeholder="搜索 Agent 或连接"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              style={{width: 220}}
+            />
           </Space>
-        )}
+        }
+      >
+        <Table
+          rowKey="id"
+          loading={loading}
+          columns={remoteColumns}
+          dataSource={filteredAgents}
+          pagination={false}
+          locale={{
+            emptyText: (
+              <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
+            ),
+          }}
+        />
       </Card>
 
-      <Card title="远程待审批">
-        {pendingApprovals.length === 0 ? (
-          <Empty description="对端没有等你批的审批" />
-        ) : (
-          <Space direction="vertical" style={{width: "100%"}} size="small">
-            {pendingApprovals.map(({group, approval}) => {
-              const id = String(approval.id ?? "");
-              return (
-                <Space key={`${group.connection_id}-${id}`}>
-                  <Tag>{group.connection_name}</Tag>
-                  <Typography.Text>
-                    {String(approval.tool_name ?? approval.tool ?? "工具调用")}
-                  </Typography.Text>
-                  <Typography.Text type="secondary">{id}</Typography.Text>
-                  <Button
-                    size="small"
-                    type="primary"
-                    loading={busyId === id}
-                    disabled={!canManage}
-                    onClick={() => void decide(group, id, "approve")}
-                  >
-                    批准
-                  </Button>
-                  <Button
-                    size="small"
-                    danger
-                    loading={busyId === id}
-                    onClick={() => void decide(group, id, "reject")}
-                  >
-                    拒绝
-                  </Button>
-                </Space>
-              );
-            })}
-          </Space>
-        )}
-      </Card>
+      {disabledReason ? null : (
+        <RemoteApprovalList
+          pendingApprovals={pendingApprovals}
+          canManage={canManage}
+          busyId={busyId}
+          onDecide={decide}
+        />
+      )}
 
       <Modal
         open={open}
@@ -317,5 +335,169 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
         </Space>
       </Modal>
     </Space>
+  );
+}
+
+const ASK_USER_TOOL = "ask_user_question";
+
+type PendingApproval = {group: BridgeApprovalGroup; approval: Record<string, unknown>};
+
+/** 远程待审批：普通审批直接批/拒；`ask_user_question` 先填答案再提交。 */
+function RemoteApprovalList({
+  pendingApprovals,
+  canManage,
+  busyId,
+  onDecide,
+}: {
+  pendingApprovals: PendingApproval[];
+  canManage: boolean;
+  busyId: string;
+  onDecide: (
+    group: BridgeApprovalGroup,
+    approvalId: string,
+    action: "approve" | "reject" | "answer",
+    payload?: {answers?: {question: string; answer: string}[]},
+  ) => Promise<void>;
+}) {
+  return (
+    <Card title="远程待审批">
+      {pendingApprovals.length === 0 ? (
+        <Empty description="对端没有等你批的审批" />
+      ) : (
+        <Space direction="vertical" style={{width: "100%"}} size="small">
+          {pendingApprovals.map(({group, approval}) => (
+            <RemoteApprovalItem
+              key={`${group.connection_id}-${String(approval.id ?? "")}`}
+              group={group}
+              approval={approval}
+              canManage={canManage}
+              busyId={busyId}
+              onDecide={onDecide}
+            />
+          ))}
+        </Space>
+      )}
+    </Card>
+  );
+}
+
+function RemoteApprovalItem({
+  group,
+  approval,
+  canManage,
+  busyId,
+  onDecide,
+}: {
+  group: BridgeApprovalGroup;
+  approval: Record<string, unknown>;
+  canManage: boolean;
+  busyId: string;
+  onDecide: (
+    group: BridgeApprovalGroup,
+    approvalId: string,
+    action: "approve" | "reject" | "answer",
+    payload?: {answers?: {question: string; answer: string}[]},
+  ) => Promise<void>;
+}) {
+  const id = String(approval.id ?? "");
+  const tool = String(approval.tool_name ?? approval.tool ?? "工具调用");
+  const questions = useMemo(
+    () =>
+      tool === ASK_USER_TOOL ? readQuestions((approval.arguments ?? {}) as Record<string, unknown>) : null,
+    [tool, approval.arguments],
+  );
+  const [values, setValues] = useState<Record<number, string>>({});
+  const busy = busyId === id;
+
+  function submitAnswers(list: {question: string; answer: string}[]) {
+    return onDecide(group, id, "answer", {answers: list});
+  }
+
+  return (
+    <Card
+      size="small"
+      title={
+        <Space size={6}>
+          <Tag color="blue">{group.connection_name}</Tag>
+          {tool}
+        </Space>
+      }
+    >
+      {questions ? (
+        <Space direction="vertical" style={{width: "100%"}} size="small">
+          {questions.map((question, index) => (
+            <div key={question.question}>
+              <Typography.Text strong>
+                {question.header ? `${question.header} · ` : ""}
+                {question.question}
+              </Typography.Text>
+              <Space wrap>
+                {question.options.map((option) => (
+                  <Button
+                    key={option.label}
+                    size="small"
+                    type={(values[index] ?? "").split(", ").includes(option.label) ? "primary" : "default"}
+                    onClick={() =>
+                      setValues((current) => {
+                        if (!question.multi_select) return {...current, [index]: option.label};
+                        const picked = (current[index] ?? "").split(", ").filter(Boolean);
+                        const next = picked.includes(option.label)
+                          ? picked.filter((value) => value !== option.label)
+                          : [...picked, option.label];
+                        return {...current, [index]: next.join(", ")};
+                      })
+                    }
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </Space>
+              <Input
+                value={values[index] ?? ""}
+                placeholder={question.options.length > 0 ? "也可以补充说明" : "输入回答"}
+                onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
+              />
+            </div>
+          ))}
+          <Button
+            type="primary"
+            loading={busy}
+            disabled={!canManage}
+            onClick={() =>
+              void submitAnswers(
+                questions.map((question, index) => ({
+                  question: question.question,
+                  answer: values[index] ?? "",
+                })),
+              )
+            }
+          >
+            提交回答
+          </Button>
+        </Space>
+      ) : (
+        <Space>
+          <Typography.Text type="secondary">{id}</Typography.Text>
+          <Button
+            size="small"
+            type="primary"
+            loading={busy}
+            disabled={!canManage}
+            onClick={() => void onDecide(group, id, "approve")}
+          >
+            批准
+          </Button>
+          <Button
+            size="small"
+            danger
+            loading={busy}
+            disabled={!canManage}
+            onClick={() => void onDecide(group, id, "reject")}
+          >
+            拒绝
+          </Button>
+        </Space>
+      )}
+    </Card>
   );
 }

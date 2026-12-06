@@ -132,6 +132,10 @@ class BridgeManager:
     def is_connected(self, connection_id: str) -> bool:
         return connection_id in self._clients
 
+    def latency_ms(self, connection_id: str) -> int | None:
+        client = self._clients.get(connection_id)
+        return getattr(client, "latency_ms", None)
+
     # ------------------------------------------------------------------
     # 重连守护
     # ------------------------------------------------------------------

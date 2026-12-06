@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   Connector,
   ConnectorInstance,
   ConnectorTestResult,
@@ -1594,12 +1594,12 @@ export const api = {
   decideBridgeApproval: (
     connectionId: string,
     approvalId: string,
-    action: "approve" | "reject",
-    reason?: string,
+    action: "approve" | "reject" | "answer",
+    payload?: {reason?: string; answers?: {question: string; answer: string}[]},
   ) =>
     request<unknown>(
       `/bridge/connections/${encodeURIComponent(connectionId)}/approvals/${encodeURIComponent(approvalId)}/${action}`,
-      {method: "POST", body: JSON.stringify({reason})},
+      {method: "POST", body: JSON.stringify(payload ?? {})},
     ),
 };
 

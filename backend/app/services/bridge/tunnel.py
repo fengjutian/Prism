@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.core.security import Principal
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
-from app.models.entities import BridgeConnection
+from app.models.entities import BridgeConnection, now_utc
 from app.services.audit.service import AuditService
 from app.services.bridge import policy, protocol, service
 from app.services.bridge.dispatch import iter_dispatch
@@ -347,6 +347,7 @@ async def serve_connection(websocket: Any, *, principal: Principal, db: Session)
             kind = frame.get("type")
             if kind == protocol.PING:
                 await tunnel.send({"type": protocol.PONG, "ts": frame.get("ts")})
+                _touch(tunnel)
             elif kind == protocol.TUNNEL_REQUEST:
                 if not tunnel.bucket.take():
                     tunnel.strikes += 1
@@ -377,6 +378,25 @@ async def serve_connection(websocket: Any, *, principal: Principal, db: Session)
         with contextlib.suppress(Exception):
             await websocket.close()
         _cleanup(principal.tenant_id, connection_id)
+
+
+def _touch(tunnel: Tunnel) -> None:
+    """心跳即「对端还在」：刷新 `last_seen_at`，供连接页展示在线状态。
+
+    失败只记 debug——心跳写库失败不该把连接拖死。
+    """
+    try:
+        with SessionLocal() as db:
+            token = set_tenant(tunnel.tenant_id)
+            try:
+                record = service.get_by_connection_id(db, tunnel.connection_id)
+                if record is not None:
+                    record.last_seen_at = now_utc()
+                    db.commit()
+            finally:
+                reset_tenant(token)
+    except Exception:
+        logger.debug("bridge last_seen update failed", exc_info=True)
 
 
 def _cleanup(tenant_id: str, connection_id: str) -> None:

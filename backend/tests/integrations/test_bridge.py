@@ -305,6 +305,47 @@ def test_outbound_client_roundtrip(monkeypatch):
     asyncio.run(scenario())
 
 
+def test_outbound_client_heartbeats_and_measures_latency(monkeypatch):
+    """空闲也要保活：没有业务帧时定期 ping，pong 回来算 RTT。"""
+    monkeypatch.setattr(settings, "bridge_heartbeat_seconds", 1.0)
+
+    async def connector(url: str):
+        return fake
+
+    async def scenario() -> None:
+        client = BridgeClient(
+            connection_id="abc4",
+            base_url="http://peer.local",
+            token="tok",
+            connector=connector,
+        )
+        connecting = asyncio.create_task(client.connect())
+        await _until(lambda: any(frame["type"] == protocol.HELLO for frame in fake.sent))
+        fake.inbox.put_nowait(json.dumps(protocol.hello_ack({"connection_id": "abc4"}, instance_id="peer")))
+        await connecting
+        await _until(lambda: any(frame["type"] == protocol.PING for frame in fake.sent), timeout=3.0)
+        ping = next(frame for frame in fake.sent if frame["type"] == protocol.PING)
+        fake.inbox.put_nowait(json.dumps({"type": protocol.PONG, "ts": ping["ts"]}))
+        await _until(lambda: client.latency_ms is not None, timeout=2.0)
+        assert client.latency_ms is not None and client.latency_ms >= 0
+        await client.close()
+
+    fake = _FakeWebSocket()
+    asyncio.run(scenario())
+
+
+def test_inbound_tunnel_answers_ping(client, make_key, bridge_on):
+    key = make_key("admin")
+    manager, ws = _open_tunnel(client, key, uuid4().hex)
+    try:
+        ws.send_json({"type": protocol.PING, "ts": 123.5})
+        frame = ws.receive_json()
+    finally:
+        ws.__exit__(None, None, None)
+    assert frame["type"] == protocol.PONG
+    assert frame["ts"] == 123.5
+
+
 def test_outbound_client_fails_pending_on_disconnect(monkeypatch):
     async def connector(url: str):
         return fake

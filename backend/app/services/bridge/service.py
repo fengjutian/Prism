@@ -201,7 +201,9 @@ def _actor(principal: Principal) -> str:
     return f"key:{principal.key_id}"
 
 
-def connection_read(record: BridgeConnection, *, connected: bool) -> BridgeConnectionRead:
+def connection_read(
+    record: BridgeConnection, *, connected: bool, latency_ms: int | None = None
+) -> BridgeConnectionRead:
     """对外投影。**不包含** `secret_ct`：凭据只进不出。"""
     return BridgeConnectionRead(
         id=record.id,
@@ -214,6 +216,7 @@ def connection_read(record: BridgeConnection, *, connected: bool) -> BridgeConne
         last_error=record.last_error,
         capabilities=list(record.capabilities or []),
         connected=connected,
+        latency_ms=latency_ms,
         agent_prefix=f"bridge:{record.connection_id}:",
         created_at=record.created_at,
         last_seen_at=record.last_seen_at,

@@ -85,7 +85,11 @@ async def create_connection(
         service.mark_status(db, record, status=service.STATUS_ERROR, error=str(exc))
         raise AppError(ErrorCode.BRIDGE_UNAVAILABLE, f"建连失败：{exc}", status_code=502) from exc
     db.refresh(record)
-    return service.connection_read(record, connected=manager.is_connected(record.connection_id))
+    return service.connection_read(
+        record,
+        connected=manager.is_connected(record.connection_id),
+        latency_ms=manager.latency_ms(record.connection_id),
+    )
 
 
 @router.get("/bridge/connections", response_model=list[BridgeConnectionRead])
@@ -97,7 +101,12 @@ async def list_connections(
     manager = get_bridge_manager()
     records = service.list_connections(db)
     return [
-        service.connection_read(record, connected=manager.is_connected(record.connection_id)) for record in records
+        service.connection_read(
+            record,
+            connected=manager.is_connected(record.connection_id),
+            latency_ms=manager.latency_ms(record.connection_id),
+        )
+        for record in records
     ]
 
 

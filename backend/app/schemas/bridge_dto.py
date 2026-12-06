@@ -29,6 +29,8 @@ class BridgeConnectionRead(BaseModel):
     capabilities: list = Field(default_factory=list)
     # 进程内的真实连接状态；status 是**持久化**的最后状态（进程重启后会滞后）。
     connected: bool = False
+    # 最近一次心跳的往返延迟；没连上或还没收到 pong 时为 None。
+    latency_ms: int | None = None
     # 远程 Agent 的 id 前缀：`bridge:{connection_id}:`。
     agent_prefix: str = ""
     created_at: datetime | None = None

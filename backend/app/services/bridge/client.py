@@ -19,6 +19,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 from uuid import uuid4
@@ -99,6 +100,9 @@ class BridgeClient:
         )
         self._closed = False
         self.peer_instance_id = ""
+        # 心跳：空闲连接不能靠「有业务帧」保活，否则对端 2×心跳没收到帧会判死。
+        self._heartbeat_task: asyncio.Task | None = None
+        self.latency_ms: int | None = None
 
     # ------------------------------------------------------------------
     # 生命周期
@@ -134,9 +138,31 @@ class BridgeClient:
             await self.close()
             raise BridgeError("对端协议版本不兼容")
         self.peer_instance_id = str(ack.get("instance_id") or "")
+        self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
+
+    async def _heartbeat_loop(self) -> None:
+        """每 `BRIDGE_HEARTBEAT_SECONDS` 发一次 ping；对端回 pong 时算 RTT。
+
+        没有这条循环，空闲连接会在对端「2×心跳无帧即判死」的规则下被误杀——
+        这正是 P2 之前的行为。
+        """
+        interval = max(1.0, float(settings.bridge_heartbeat_seconds))
+        while not self._closed:
+            await asyncio.sleep(interval)
+            if self._closed:
+                return
+            try:
+                await self._send({"type": protocol.PING, "ts": time.time()})
+            except Exception:
+                return
 
     async def close(self) -> None:
         self._closed = True
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+            with contextlib.suppress(BaseException):
+                await self._heartbeat_task
+            self._heartbeat_task = None
         if self._reader is not None:
             self._reader.cancel()
             with contextlib.suppress(BaseException):
@@ -204,6 +230,9 @@ class BridgeClient:
             asyncio.create_task(self._safe_pong(frame))  # noqa: RUF006 - 心跳失败无所谓
             return
         if kind == protocol.PONG:
+            sent_at = frame.get("ts")
+            if isinstance(sent_at, int | float):
+                self.latency_ms = max(0, int((time.time() - sent_at) * 1000))
             return
         request_id = str(frame.get("request_id") or "")
         if not request_id:
