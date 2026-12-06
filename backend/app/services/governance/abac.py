@@ -33,6 +33,14 @@ ABAC 管辖；没有任何规则时完全沿用 RBAC。这样升级不会让存�
 `$subject.user_id` / `$subject.key_id` / `$subject.role`。故意不做表达式语言：
 一旦允许任意函数调用，规则本身就变成执行面。
 
+## 按组共享与规则的关系
+
+`resource_grants`（见 `services/identity/user_groups.py`）是**加法**：
+它只能让一条本来被拒绝的判定变成放行，顺序是
+「敏感级别上限 → 显式 deny 规则 → 显式 allow 规则 → 组共享 → 默认拒绝」。
+把 deny 排在共享前面是有意的：管理员写下「禁止所有人」时，
+一次共享不该把它抵消掉。
+
 ## 为什么 admin 默认绕过
 
 权限系统最危险的失败模式是「管理员把自己锁在外面」。`ABAC_ADMIN_BYPASS=true`
@@ -56,6 +64,7 @@ from app.core.security import Principal
 from app.models.entities import AbacRule, Conversation, Membership
 from app.services.audit.service import AuditService
 from app.services.governance import sensitivity
+from app.services.identity import user_groups
 
 logger = logging.getLogger(__name__)
 
@@ -183,6 +192,7 @@ def decide(
     resource_type: str,
     resource: Any,
     rules: Sequence[AbacRule] | None = None,
+    granted: frozenset[str] | None = None,
 ) -> AbacDecision:
     """对单个资源做授权判定。
 

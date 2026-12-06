@@ -58,6 +58,7 @@ from app.api.v1.identity.preference import router as preference_router
 from app.api.v1.identity.profile import router as profile_router
 from app.api.v1.identity.team import router as team_router
 from app.api.v1.identity.tenant import router as tenant_router
+from app.api.v1.identity.user_groups import router as user_groups_router
 from app.api.v1.integrations.bridge import router as bridge_router
 from app.api.v1.integrations.bridge_approvals import router as bridge_approvals_router
 from app.api.v1.integrations.channel import router as channel_router
@@ -131,6 +132,7 @@ def register_routers(app: FastAPI) -> None:
     # 鉴权由端点自己严格条件化（见 api/v1/operations/setup.py 的模块说明）。
     app.include_router(setup_router)
     app.include_router(team_router)
+    app.include_router(user_groups_router)
     app.include_router(invitation_router)
     app.include_router(impersonation_router)
     app.include_router(tenant_router)

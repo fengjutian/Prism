@@ -2040,3 +2040,75 @@ class RetentionPolicy(TenantScoped):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
+class UserGroup(TenantScoped):
+    """用户组：把「一批人」当成一个授权主体（V1.2，见 docs/features/governance/user-groups.md）。
+
+    为什么需要组：现有的 ABAC 规则只能按 `owner_id` 做等值匹配，能表达
+    「只有我」，表达不了「我和我的组」。若按人逐条授权，资源数 × 人数
+    会让授权表膨胀，而且「把人移出」要逐条回收——组把「授权」和
+    「成员变化」解耦：授权只引用组，成员进出由组自己维护。
+
+    组本身**不携带权限**：`viewer` 组员不会因为入组而多出任何 RBAC 权限点，
+    组只影响资源级共享（`ResourceGrant`）。
+    """
+
+    __tablename__ = "user_groups"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_user_groups_tenant_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
+class UserGroupMember(TenantScoped):
+    """组成员：`user_id` 指向 `users.id`（人），不是 API Key。
+
+    与偏好、ABAC 的主体口径一致：同一个人用两把密钥登录，仍然是同一个组员。
+    不做级联删除的外键：删人要显式清理组关系，否则「删人」会变成一次
+    看不见的批量授权变更。
+    """
+
+    __tablename__ = "user_group_members"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", name="uq_user_group_members"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    group_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class ResourceGrant(TenantScoped):
+    """把资源按组共享出去：`read` 可看，`use` 可开新会话/发消息但**不可改配置**。
+
+    授权是**加法**：它只会让原本被资源规则拒绝的人也能访问，不会扩大
+    被拒绝的范围；敏感级别上限仍然先于它生效（L2 成员拿到 L3 资源
+    的共享也一样被挡）。
+
+    为什么按 `resource_type` 而不是只做 `agent`：知识库、产物将来要用同一套
+    「共享给某个组」的语义，换一张表会让回收逻辑分叉。
+    """
+
+    __tablename__ = "resource_grants"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "resource_type",
+            "resource_id",
+            "group_id",
+            name="uq_resource_grants_target",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    group_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    # read / use：`use` 蕴含 `read`（能开工单的人当然能看配置）。
+    permission: Mapped[str] = mapped_column(String(16), nullable=False, default="read", server_default="read")
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
