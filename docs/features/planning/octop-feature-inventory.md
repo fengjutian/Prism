@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 396 |
-| 后端代码行 | ~125,000 | 81,810 |
+| 后端 Python 文件 | 657 | 397 |
+| 后端代码行 | ~125,000 | 82,053 |
 | API 路由模块 | 55 | 118 个文件、76 个 router、407 个端点 |
 | 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 203 个 ts/tsx、82,916 行、27 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 202 个测试文件、2728 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 203 个测试文件、2739 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 81,810 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 82,053 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -188,7 +188,7 @@
 |---|---|---|
 | 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
-| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](../conversations/chat-attachments.md)，未接原文件管理 |
+| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](../conversations/chat-attachments.md)（**只存文本，不留原件**）；**知识库文档的原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)，默认关） |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |

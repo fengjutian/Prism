@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import IndexJob, KnowledgeDocument, now_utc
+from app.services.knowledge_base import originals
 
 logger = logging.getLogger(__name__)
 
@@ -295,9 +296,20 @@ def requeue_document(db: Session, document: KnowledgeDocument) -> IndexJob:
                 source_path = ""
         except ValueError:
             source_path = ""
+    filename = job.filename if job is not None and source_path else document.name
+    if not source_path and document.original_key:
+        # 长期保留的原件是这里唯一还能拿到的输入：暂存区那份早已随索引成功清理。
+        # 没有它就只剩「按现有文本重新切块」，换了解析器/OCR 也验证不了。
+        try:
+            data = originals.read(document)
+        except Exception:  # noqa: BLE001 - 存储不可用时退回「按文本重切」
+            data = None
+        if data is not None:
+            source_path = stage_source(document.original_name or document.name, data)
+            filename = document.original_name or document.name
     return enqueue_index_job(
         db,
         document=document,
-        filename=job.filename if job is not None and source_path else document.name,
+        filename=filename,
         source_path=source_path,
     )

@@ -215,3 +215,28 @@ def test_replace_swaps_the_original(client, keep_originals):
     assert get_storage_backend().read_bytes(document.original_key) == second
     assert document.original_sha256 == hashlib.sha256(b"a.txt\0" + second).hexdigest()
     assert len(_stored_keys()) == 1
+
+
+# ---------------------------------------------------------------------------
+# 5. 重新索引：暂存区没了也能从原件重建
+# ---------------------------------------------------------------------------
+
+
+def test_reindex_restages_the_retained_original(client, keep_originals):
+    """索引成功后暂存文件已被清掉；重新索引必须能从保留的原件重新落一份。"""
+    base = _create_base(client)
+    document_id = _upload(client, base["id"], "a.txt", TEXT.encode("utf-8")).json()["id"]
+    _drain()
+    with SessionLocal() as db:
+        assert latest_job_for_document(db, document_id).source_path == ""
+
+    response = client.post(f"/api/v1/knowledge-bases/{base['id']}/documents/{document_id}/reindex")
+
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["status"] == "pending"
+    with SessionLocal() as db:
+        assert latest_job_for_document(db, document_id).source_path != ""
+
+    _drain()
+    assert _document(document_id).index_status == "ready"

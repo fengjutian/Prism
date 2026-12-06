@@ -416,6 +416,7 @@ class KnowledgeDocument(TenantScoped):
     def has_original(self) -> bool:
         """有没有保留原件（DTO 直接读这个属性）。"""
         return bool(self.original_key)
+
     # 文档级数据级别（V0.5）。source 记录它是怎么来的：
     # manual（人工标注）/ inherited（继承知识库）/ policy（按租户默认）。
     # 检索与注入按 max(文档级别, 知识库级别) 判定，避免「库里先标 L3、文档后标 L1」漏判。

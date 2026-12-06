@@ -81,7 +81,11 @@ Authorization: Bearer oak_xxxxxxxx
   上次失败的用同一份原件重试（`attempts` 累加），已成功的用现有文本重新切块。
 - `GET /knowledge-ocr-status`：OCR 引擎状态，
   `{ provider, available, detail }`；`detail` 在引擎不可用时说明**怎么装**。
-- `DELETE /knowledge-bases/{id}/documents/{doc_id}`：删文档并清块，204。
+- `DELETE /knowledge-bases/{id}/documents/{doc_id}`：删文档并清块，204；开了原件保留时连同原件一起删。
+- `GET /knowledge-bases/{id}/documents/{doc_id}/original`：下载原件（`?preview=1` 为平台内预览，
+  不嵌水印、不触发 L3/L4 下载闸门）。优先给 `KNOWLEDGE_KEEP_ORIGINALS` 保留的那份；
+  没保留时回落到索引暂存区，两者都没有 **404**。见
+  [knowledge-originals.md](features/knowledge/knowledge-originals.md)。
 - `PATCH /knowledge-bases/{id}`：改名称/描述，或调整读取门 `allowed_agent_ids`
   （空数组表示所有 Agent 可读）。
 - `POST /knowledge-bases/{id}/search`：检索，body `{ query, limit? }`，

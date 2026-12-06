@@ -55,8 +55,7 @@ def key_for(document: KnowledgeDocument, filename: str, content_hash: str) -> st
     if raw_suffix and len(raw_suffix) <= _MAX_SUFFIX and raw_suffix[1:].isalnum():
         suffix = raw_suffix
     return (
-        f"{_KEY_ROOT}/{document.tenant_id}/{document.knowledge_base_id}/"
-        f"{document.id}/{content_hash[:16]}{suffix}"
+        f"{_KEY_ROOT}/{document.tenant_id}/{document.knowledge_base_id}/{document.id}/{content_hash[:16]}{suffix}"
     )
 
 

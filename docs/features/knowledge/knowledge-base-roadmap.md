@@ -32,6 +32,8 @@
 ## P2 · 复杂文档、原件与 Agent 使用体验
 
 - 支持按库配置原件保留，在解析结果中记录页码、章节、表格等来源位置。验收覆盖文本与扫描混排 PDF、跨页表格和含图文档。引用可打开对应原件位置，旧版或已删除来源会显示明确状态，原件预览和下载沿用文档读取权限。
+  > ✅ **原件保留已落地**（全局开关 `KNOWLEDGE_KEEP_ORIGINALS` + 下载 + 删除清理，见
+  > [knowledge-originals.md](knowledge-originals.md)）；**按库配置**与**页码/章节位置**仍未做。
 - 在现有会话挂库与检索工具基础上，支持配置自动检索、Agent 按需检索和短文档全文注入。验收覆盖挂库范围、权限拒绝、上下文预算和引用回链。
 
 参考 [RAGFlow](https://ragflow.io/docs)、[Kotaemon](https://github.com/Cinnamon/kotaemon) 和 [Open WebUI Knowledge](https://docs.openwebui.com/features/workspace/knowledge/)。
@@ -39,6 +41,8 @@
 ## Octop 对标需求与开发顺序
 
 1. **原件保留、预览和重解析**。先交付可选的原件保留、按权限下载及从原件重建索引，再把原件预览接到引用详情。验收覆盖旧文档无原件、替换失败继续读取旧原件、替换成功后切到新原件，以及删除后不可访问。参考 [Octop 文件服务](D:/github/HomeMind/src/octop/infra/knowledge/files.py)。
+   > 进度：保留 / 按权限下载 / 删除清理 / 替换切换已落地（见 [knowledge-originals.md](knowledge-originals.md)）；
+   > 「从原件重建索引」仍走现有 `reindex`（它还需要暂存区那份），原件只保证**输入还在**。
 2. **远程 Embedding**。沿用 P0 的模型切换和重建索引要求，补齐供应商就绪检查、分批请求和失败提示。参考 [Octop Embedding](D:/github/HomeMind/src/octop/infra/knowledge/embed.py)。
 3. **默认挂库与回合目录**。合并默认库和显式选择，去重并重新校验权限。工具说明只包含该回合获准访问的库名与描述。验收覆盖禁用默认库、重复挂载与权限撤销。参考 [Octop 默认库合并](D:/github/HomeMind/src/octop/infra/knowledge/default_open.py) 和 [工具提示](D:/github/HomeMind/src/octop/infra/knowledge/hint.py)。
 4. **库内目录与文档维护**。保留导入目录层级，支持建文件夹、文档重命名及文本文档创建和编辑。验收覆盖重名、非法路径、移动后引用稳定、编辑后索引刷新。参考 [Octop 文档服务](D:/github/HomeMind/src/octop/infra/knowledge/service.py)。
