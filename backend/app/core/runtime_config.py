@@ -102,10 +102,13 @@ WHITELIST: dict[str, SettingSpec] = {
             label="最大工具轮次",
             description=(
                 "一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。"
-                "探索型任务（复刻网站、跨文件重构）建议 20 以上。"
+                "探索型任务（复刻网站、跨文件重构）建议 20 以上；"
+                "长任务（批量抓取、多文件落地）可放到几百轮。"
+                "注意：每轮都会把整段上下文重新计入「单次运行 token 预算」，"
+                "调大轮次时要把预算一起调大，否则会在预算上先停。"
             ),
             minimum=1,
-            maximum=200,
+            maximum=500,
         ),
         SettingSpec(
             key="max_run_seconds",

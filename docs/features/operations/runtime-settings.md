@@ -92,6 +92,13 @@ pydantic 也会把字段名记进去，而赋值往往会被还原、**字段名
 三者在 `app/harness/loop.py` 的 `LoopConfig` 上都是显式参数：harness 不认识
 `settings`，适配器（`agent_harness._config()`）负责把运行时配置换算成它们。
 
+**轮次与 token 预算要成对调。** 预算按「每次模型请求的上下文 token」**累加**：
+同一段历史每轮都会重新计入，所以一次 500 轮的长任务，实际消耗是
+「轮次 × 平均上下文 token」，不是「上下文窗口大小」。只把轮次调到 500、
+预算还停在 200000 的话，会先在预算上看停（本轮实测：21 轮、约 21.7 万 token）。
+`max_tool_iterations` 的白名单上限是 500（`runtime_config.py`），
+配合的预算按每轮 1 万 token 估，500 轮约需 500 万。
+
 ### 3.3 值加密落库，列表接口不给明文
 
 `runtime_settings` 表（`backend/app/models/entities.py:1637`，迁移见
