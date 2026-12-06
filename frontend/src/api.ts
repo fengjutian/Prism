@@ -909,7 +909,7 @@ export const api = {
       body: JSON.stringify({model}),
     }),
 
-  tools: () => request<Page<Tool>>("/tools"),
+  tools: (offset = 0, limit = 50) => request<Page<Tool>>(`/tools?offset=${offset}&limit=${limit}`),
   createTool: (data: {
     name: string;
     description?: string;

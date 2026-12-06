@@ -1,0 +1,12 @@
+/* 已注册工具：名称下的「它是干什么的」。
+   描述来自工具定义，内建工具的描述偏长（模型视角的说明），两行封顶，
+   全文放在 title 里悬停可读，避免长描述把列表撑散。 */
+.tool-intro {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0 0 2px;
+  color: var(--muted);
+  line-height: 1.55;
+}

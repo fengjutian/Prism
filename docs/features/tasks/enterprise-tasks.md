@@ -304,10 +304,12 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 | 做 PPT 技能 | `backend/app/builtin_skills/deck-authoring/SKILL.md` | ✅ |
 | 市场调研技能 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅（证据表口径；`web_fetch` 已带证据字段） |
 | 图表技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` + `docker/executor-office/charts/render_chart.py` | ✅（镜像需 `--build-arg CHARTS=on`；示意图未做） |
+| 证据表渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名/状态/超链接） | ✅ |
+| 版面核对信号 | `_attach_workspace_images` 把图片张数与「没送到」都告诉模型 | ✅（`visually_reviewed` 仍是模型声明，平台侧可查事实是事件与注入消息） |
 | 模板身份（单一事实来源） | `backend/app/services/tooling/office_templates.py` | ✅ |
 | 模板生成器 | `docker/executor-office/templates/build_templates.py`（构建镜像时生成 4 套 docx + 1 套 pptx） | ✅ |
 | 镜像接线 | `docker/executor-office/Dockerfile`（COPY + RUN，模板不进 git） | ✅ |
-| 技能门控 | `BUILTIN_REQUIREMENTS`：三份技能都依赖 `EXECUTOR_OFFICE_IMAGE` | ✅ |
+| 技能门控 | `BUILTIN_REQUIREMENTS`：四份任务技能都依赖 `EXECUTOR_OFFICE_IMAGE` | ✅ |
 | 专家包 | `backend/app/agent_templates/library/experts.json`：`document-writer` / `deck-builder` / `market-analyst` / `visual-designer` | ✅ |
 | 专家角色 | `library/{zh,en}/specialized/{document-writer,deck-builder,market-analyst,visual-designer}.md`（中英双份，297 个模板） | ✅ |
 | 测试 | `tests/skills/test_office_templates.py`（生成器 + 四路径一致）、`tests/skills/test_builtin_skills.py`（门控与正文契约）、`tests/agents/test_expert_meta.py`（专家只绑真实技能） | ✅ |

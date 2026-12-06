@@ -141,7 +141,7 @@
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现（技能正文 + 4 套 docx 模板；`visually_reviewed` 事件判定与上传件落产物未做） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现（16:9 母版由脚本生成 + 技能正文；图表与回灌预算未改） | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
 | 画图与做视频（本地图表；生成式图与视频走 provider） | 🚧 图表已实现（规格渲染脚本 + CHARTS 构建参数 + 专家包）；示意图、生成式图与视频未做 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
-| 市场调研（证据表 + 工作流并发 + 可回源报告） | 🚧 技能与证据字段已实现（`web_fetch` 带 `fetched_at` / `content_sha256`）；工作流模板与证据表渲染未做 | [market-research.md](tasks/market-research.md) | 本次改动 |
+| 市场调研（证据表 + 工作流并发 + 可回源报告） | 🚧 技能、证据字段与证据表 xlsx 渲染已实现；工作流模板与注入分类器未做 | [market-research.md](tasks/market-research.md) | 本次改动 |
 
 ## 已实现能力（本仓）
 
@@ -174,6 +174,8 @@
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
 | 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` / `chart-authoring` 四份任务技能，配套模板与图表脚本由构建生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`services/tooling/office_templates.py`、`services/tooling/office_charts.py`、`docker/executor-office/` |
 | 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office_charts.py`、`app/builtin_skills/chart-authoring/` |
+| 调研证据表 | `evidence.json` → xlsx（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色；缺来源直接拒绝） | `docker/executor-office/evidence/render_evidence.py`、`services/tooling/office_evidence.py`、`app/builtin_skills/market-research/` |
+| 版面核对信号 | 回灌图片时把**张数**告诉模型；模型不支持图像时明说"没送到"，并要求交付时标注未核版面 | `services/agents/agent_runtime.py`（`_attach_workspace_images`）、[binary-guard.md](execution/binary-guard.md) |
 | Agent 模板 | 内置角色库（297 个角色，含 4 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/artifacts/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |

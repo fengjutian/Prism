@@ -8,6 +8,7 @@ import {
   Input,
   List,
   Modal,
+  Pagination,
   Select,
   Space,
   Spin,
@@ -37,6 +38,7 @@ import type {
 } from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import "./tools.css";
 
 const DEFAULT_SCHEMA = `{
   "type": "object",
@@ -46,6 +48,9 @@ const DEFAULT_SCHEMA = `{
   "required": ["text"],
   "additionalProperties": false
 }`;
+
+/** 已注册工具每页条数：工具会随插件/内建能力持续增长，列表必须能翻页。 */
+const TOOL_PAGE_SIZE = 10;
 
 const EXECUTOR_SCHEMA = `{
   "type": "object",
@@ -67,6 +72,11 @@ export function ToolsPanel({
 }) {
   const {t, language} = usePreferences();
   const [tools, setTools] = useState<Tool[]>([]);
+  const [toolsLoading, setToolsLoading] = useState(true);
+  // 工具列表走服务端分页：总数由后端给，前端只记当前页与每页条数。
+  const [toolPage, setToolPage] = useState(1);
+  const [toolPageSize, setToolPageSize] = useState(TOOL_PAGE_SIZE);
+  const [toolTotal, setToolTotal] = useState(0);
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [hooks, setHooks] = useState<PluginHookList>({bindings: [], available: []});
   const [market, setMarket] = useState<MarketPlugin[]>([]);
@@ -108,12 +118,40 @@ export function ToolsPanel({
   // 不是租户管理员的 write:tools。
   const canManageMarket = me?.platform_admin ?? false;
 
+  /**
+   * 已注册工具的当前页。
+   *
+   * 分页在服务端做（`GET /tools` 本来就支持 offset/limit）：工具数量会随内建能力
+   * 与插件持续增长，一次性拉全量只会在某个上限处**悄悄截断**——列表看起来像
+   * 「只有这些工具」，实际后面还有，这比慢更糟。
+   */
+  const loadTools = useCallback(
+    async (page: number, size: number) => {
+      setToolsLoading(true);
+      try {
+        const result = await api.tools((page - 1) * size, size);
+        const pages = Math.max(1, Math.ceil(result.total / Math.max(1, size)));
+        if (page > pages) {
+          // 工具被删/停用后页数会缩水：退回最后一页，而不是停在空白页。
+          setToolPage(pages);
+          return;
+        }
+        setTools(result.items);
+        setToolTotal(result.total);
+      } catch (err) {
+        onError(err);
+      } finally {
+        setToolsLoading(false);
+      }
+    },
+    [onError],
+  );
+
   const reload = useCallback(async () => {
     // 每次重载先复位故障标记：上一次失败不该永久挂在界面上
     setFailed((prev) => ({...prev, plugins: false, hooks: false}));
     try {
-      const [toolPage, auditPage, pluginList, hookList, actionList] = await Promise.all([
-        api.tools(),
+      const [auditPage, pluginList, hookList, actionList] = await Promise.all([
         api.auditLogs(20),
         // 插件端点不可用时降级为空列表，不让整个工具面板挂掉；
         // 但要记下「这是失败」——否则空列表会被读成「没有插件」。
@@ -129,7 +167,6 @@ export function ToolsPanel({
         // 动作清单同样按需拉取：拿不到就退回手填前缀。
         api.auditActions().catch(() => [] as string[]),
       ]);
-      setTools(toolPage.items);
       setAudits(auditPage.items);
       setPlugins(pluginList);
       setHooks(hookList);
@@ -202,6 +239,9 @@ export function ToolsPanel({
     void reload();
   }, [reload]);
   useEffect(() => {
+    void loadTools(toolPage, toolPageSize);
+  }, [loadTools, toolPage, toolPageSize]);
+  useEffect(() => {
     void reloadMcp();
   }, [reloadMcp]);
   useEffect(() => {
@@ -247,7 +287,7 @@ export function ToolsPanel({
       await api.createTool(payload);
       setName("");
       setDescription("");
-      await reload();
+      await loadTools(toolPage, toolPageSize);
       await reloadAgentTools(agentId);
     } catch (err) {
       onError(err);
@@ -260,7 +300,7 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.updateTool(tool.id, {enabled: !tool.enabled});
-      await reload();
+      await loadTools(toolPage, toolPageSize);
       await reloadAgentTools(agentId);
     } catch (err) {
       onError(err);
@@ -296,7 +336,11 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.installMarketPlugin(item.id);
-      await Promise.all([reloadMarket(marketQuery || undefined), reload()]);
+      await Promise.all([
+        reloadMarket(marketQuery || undefined),
+        reload(),
+        loadTools(toolPage, toolPageSize),
+      ]);
     } catch (err) {
       onError(err);
     } finally {
@@ -308,7 +352,11 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.uninstallMarketPlugin(item.id);
-      await Promise.all([reloadMarket(marketQuery || undefined), reload()]);
+      await Promise.all([
+        reloadMarket(marketQuery || undefined),
+        reload(),
+        loadTools(toolPage, toolPageSize),
+      ]);
     } catch (err) {
       onError(err);
     } finally {
@@ -356,7 +404,7 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.registerPlugin(plugin.name);
-      await reload();
+      await Promise.all([reload(), loadTools(toolPage, toolPageSize)]);
       await reloadAgentTools(agentId);
     } catch (err) {
       onError(err);
@@ -398,7 +446,11 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.upgradeMarketPlugin(item.id);
-      await Promise.all([reloadMarket(marketQuery || undefined), reload()]);
+      await Promise.all([
+        reloadMarket(marketQuery || undefined),
+        reload(),
+        loadTools(toolPage, toolPageSize),
+      ]);
     } catch (err) {
       onError(err);
     } finally {
@@ -662,7 +714,7 @@ export function ToolsPanel({
               <Card size="small">
                 <List
                   size="small"
-                  loading={loading}
+                  loading={toolsLoading}
                   dataSource={tools}
                   locale={{
                     emptyText: (
@@ -686,20 +738,45 @@ export function ToolsPanel({
                     >
                       <List.Item.Meta
                         title={
-                          <>
-                            {tool.name}
+                          <Space size={6} wrap>
+                            <span>{tool.name}</span>
                             {tool.default_allowed && (
-                              <Tag color="success" style={{marginInlineStart: 8}}>
-                                {t("平台内建 · 默认放行")}
-                              </Tag>
+                              <Tag color="success">{t("平台内建 · 默认放行")}</Tag>
                             )}
-                          </>
+                            {tool.read_only && <Tag>{t("只读")}</Tag>}
+                            {tool.requires_approval && <Tag color="orange">{t("需人工审批")}</Tag>}
+                            {!tool.enabled && <Tag>{t("已停用")}</Tag>}
+                          </Space>
                         }
-                        description={`${tool.execution_type}${tool.enabled ? "" : t(" · 已停用")}`}
+                        description={
+                          // 工具名之外最该看见的是「它是干什么的」：描述来自注册时
+                          // 的工具定义（内建工具由代码播种），长描述两行封顶，
+                          // 全文放 title，悬停可读。
+                          <div title={tool.description?.trim() || undefined}>
+                            <p className="tool-intro">{tool.description?.trim() || t("（无描述）")}</p>
+                            <small className="muted">{tool.execution_type}</small>
+                          </div>
+                        }
                       />
                     </List.Item>
                   )}
                 />
+                {toolTotal > 0 && (
+                  <Pagination
+                    current={toolPage}
+                    pageSize={toolPageSize}
+                    total={toolTotal}
+                    showTotal={(count) => t("共 {0} 个工具", count)}
+                    onChange={(nextPage, nextSize) => {
+                      if (nextSize !== toolPageSize) {
+                        setToolPageSize(nextSize);
+                        setToolPage(1);
+                        return;
+                      }
+                      setToolPage(nextPage);
+                    }}
+                  />
+                )}
               </Card>
             ),
           },

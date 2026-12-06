@@ -493,7 +493,8 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
   - `.docx/.xlsx/.pptx`：ZIP 内写入 `prism-fingerprint.json`；
   - `.png`：RGB 最低位 LSB 隐写；
   - `.pdf`：写入 `/Keywords` 元数据；
-  - 单文件上限 `WATERMARK_EMBED_MAX_BYTES`，失败/超限回退原文件。
+  - 单文件上限 `WATERMARK_EMBED_MAX_BYTES`，失败/超限回退原文件；
+  - 成功时响应额外带 `X-Watermark-Embedded: 1`，内容长度会变。
 - **仍不是取证级**：LSB/零宽水印在截图、转码、打印后会丢失；没有不可抵赖签名。
 
 ### 15.4 分级建议（规则 / LLM）
