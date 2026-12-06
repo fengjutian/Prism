@@ -25,6 +25,7 @@ from app.core.telemetry import span
 from app.harness import (
     BudgetInfo,
     Hooks,
+    LimitReached,
     LoopConfig,
     ModelDelta,
     ModelDone,
@@ -36,6 +37,7 @@ from app.harness import (
     ToolFinished,
     ToolStarted,
     agent_loop,
+    limit_reached_message,
 )
 from app.harness import (
     TextDelta as HarnessDelta,
@@ -228,6 +230,21 @@ class _Hooks(Hooks):
     def max_turns_message(self, limit: int) -> str:
         return max_iterations_message(limit)
 
+    def limit_reached(self, ctx: RunContext, *, reason: str, used: float, limit: float) -> str:
+        """硬上限截断：先落审计事件，再把话术交给循环当最终回答。
+
+        `used` / `limit` 原样进事件：只写「被截断了」查不出是「时长」还是
+        「工具次数」卡住的，而这两者的调参方向完全相反。
+        """
+        self._state.recorder.event(
+            "run.limit_reached",
+            iteration=ctx.turn,
+            reason=reason,
+            used=round(used, 3),
+            limit=limit,
+        )
+        return limit_reached_message(reason, limit)
+
     def build_assistant_message(self, reply: Reply) -> dict[str, Any]:
         return AgentRuntime._assistant_tool_call_message(self._ctx.data["app_reply"])
 
@@ -333,6 +350,9 @@ class HarnessRun:
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
             max_turns=runtime_config.get_setting("max_tool_iterations"),
+            # 0 / 负数 = 关闭（循环里再兜一次），所以老部署行为零变化。
+            max_duration_seconds=float(runtime_config.get_setting("max_run_seconds")),
+            max_tool_calls=int(runtime_config.get_setting("max_tool_calls_per_run")),
         )
 
     def _cache_hit(self):
@@ -427,6 +447,14 @@ class HarnessRun:
             return {"type": "run.started", "run_id": event.run_id}
         if isinstance(event, HarnessDelta):
             return {"type": "delta", "text": event.text}
+        if isinstance(event, LimitReached):
+            # 运行被硬上限截断：前端据此给一行提示（最终回答里也带了话术）。
+            return {
+                "type": "run.limit_reached",
+                "reason": event.reason,
+                "used": event.used,
+                "limit": event.limit,
+            }
         if isinstance(event, ToolStarted):
             return {"type": "tool.call", "tool": event.call.name, "arguments": event.call.arguments}
         if isinstance(event, ToolFinished):

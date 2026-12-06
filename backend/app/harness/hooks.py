@@ -23,6 +23,15 @@ class BudgetInfo:
     message: str = ""
 
 
+def limit_reached_message(reason: str, limit: float) -> str:
+    """硬上限截断时给用户看的一句话：两种原因必须说清，否则用户只会看到「突然停了」。"""
+    if reason == "duration":
+        return f"（本次运行已达到时长上限 {limit:g} 秒，已提前结束。）"
+    if reason == "tool_calls":
+        return f"（本次运行已达到工具调用次数上限 {int(limit)} 次，已提前结束。）"
+    return "（本次运行已达到运行时上限，已提前结束。）"
+
+
 class Hooks:
     """默认实现等于「什么都不做，按最朴素的方式收尾」。"""
 
@@ -36,6 +45,13 @@ class Hooks:
     def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:
         """这一轮之后预算是否用尽。返回 None 表示未用尽。"""
         return None
+
+    def limit_reached(self, ctx: RunContext, *, reason: str, used: float, limit: float) -> str:
+        """硬上限（时长 / 工具调用次数）截断时调用，返回值作为最终回答。
+
+        默认只给一句说明；上层要落审计事件的话覆盖这里。
+        """
+        return limit_reached_message(reason, limit)
 
     async def finish_turn(self, ctx: RunContext, reply: Reply) -> str:
         """模型不再请求工具时，决定是否还要再来一轮。
@@ -61,7 +77,6 @@ class Hooks:
 
     def max_turns_message(self, limit: int) -> str:
         return f"（已达到单次运行的工具调用轮次上限 {limit}，未能给出最终回答。）"
-
     def build_assistant_message(self, reply: Reply) -> Message:
         """把一轮回复写成 assistant 消息（含 tool_calls）。"""
         if not reply.tool_calls:

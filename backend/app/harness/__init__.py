@@ -19,6 +19,7 @@ from .errors import HarnessError, ToolApprovalInterrupt
 from .events import (
     BudgetExhausted,
     Event,
+    LimitReached,
     ReplyReceived,
     RunFinished,
     RunStarted,
@@ -28,7 +29,7 @@ from .events import (
     TurnFinished,
     TurnStarted,
 )
-from .hooks import BudgetInfo, Hooks
+from .hooks import BudgetInfo, Hooks, limit_reached_message
 from .loop import LoopConfig, agent_loop, run_loop
 from .ports import ModelDelta, ModelDone, ModelEvent, ModelPort, ToolPort
 from .types import Message, Reply, RunResult, ToolCall, ToolOutcome
@@ -39,6 +40,7 @@ __all__ = [
     "Event",
     "HarnessError",
     "Hooks",
+    "LimitReached",
     "LoopConfig",
     "Message",
     "ModelDelta",
@@ -61,5 +63,6 @@ __all__ = [
     "TurnFinished",
     "TurnStarted",
     "agent_loop",
+    "limit_reached_message",
     "run_loop",
 ]

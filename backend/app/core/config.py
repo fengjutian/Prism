@@ -147,6 +147,13 @@ class Settings(BaseSettings):
     # 因此按「探索 → 实现 → 验证」一个最小闭环来定，不再按单轮问答来定。
     # 成本敏感部署可以用运行时配置调回小值（上限见 runtime_config）。
     max_tool_iterations: int = 24
+    # ---- 运行时硬上限（时长 / 工具调用次数）----
+    # 与 max_tool_iterations 的区别：轮次管「模型往返几次」，这两项管
+    # 「一次运行最多跑多久、最多真正执行多少次工具」。
+    # **默认 0 = 关闭**，对现有行为零影响；运维可用运行时配置按租户打开。
+    # 触发时不算失败：用已有回答收尾，并写一条 run.limit_reached 审计事件。
+    max_run_seconds: float = 0.0
+    max_tool_calls_per_run: int = 0
     # ---- 计费（V0.4）----
     # 模型价格表，JSON：{"gpt-4o": {"input": 2.5, "output": 10.0}, "default": {...}}
     # 单位是「每 100 万 token 的价格」，币种由 model_price_currency 决定。

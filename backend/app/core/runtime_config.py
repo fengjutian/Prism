@@ -108,6 +108,28 @@ WHITELIST: dict[str, SettingSpec] = {
             maximum=200,
         ),
         SettingSpec(
+            key="max_run_seconds",
+            value_type="float",
+            label="单次运行时长上限（秒）",
+            description=(
+                "一次运行最多跑多久（墙钟）。0 表示关闭。"
+                "达到上限时用已有回答收尾，不算失败，并写一条 run.limit_reached 审计事件。"
+            ),
+            minimum=0.0,
+            maximum=86_400.0,
+        ),
+        SettingSpec(
+            key="max_tool_calls_per_run",
+            value_type="int",
+            label="单次运行工具调用次数上限",
+            description=(
+                "一次运行内真正执行的工具调用次数上限（与「轮次」不同：一轮可以调多个工具）。"
+                "0 表示关闭。超出的调用不执行，但会回一条错误结果给模型以保持消息成对。"
+            ),
+            minimum=0,
+            maximum=10_000,
+        ),
+        SettingSpec(
             key="model_max_output_tokens",
             value_type="int",
             label="单次输出 token 上界",

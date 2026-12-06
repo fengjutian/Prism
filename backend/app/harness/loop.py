@@ -1,11 +1,12 @@
 """唯一的那条循环。
 
 形态照抄 pi 的 `agentLoop`：一个 **async generator**，事件是唯一出口。
-非流式不是另一条循环，而是「把这条流跑到头、只取 RunFinished」。
+非流式不是另一条循环，而是「把这条流跑到头、只取结果」。
 """
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -13,6 +14,7 @@ from .context import RunContext
 from .events import (
     BudgetExhausted,
     Event,
+    LimitReached,
     ReplyReceived,
     RunFinished,
     RunStarted,
@@ -24,7 +26,7 @@ from .events import (
 )
 from .hooks import Hooks
 from .ports import ModelDelta, ModelDone, ModelPort, ToolPort
-from .types import Reply, RunResult
+from .types import Reply, RunResult, ToolOutcome
 
 
 @dataclass
@@ -34,6 +36,27 @@ class LoopConfig:
     hooks: Hooks = field(default_factory=Hooks)
     # 一轮 = 一次模型请求 + 它请求的全部工具。
     max_turns: int = 4
+    # 整次运行的墙钟上限（秒）。None / <=0 = 不限。
+    # 超时**不算失败**：用已有文本收尾（与轮次耗尽同一语义）。
+    max_duration_seconds: float | None = None
+    # 整次运行允许执行多少次工具调用。None / <=0 = 不限。
+    # 超出的调用**不执行**，但仍要回一条 error 结果——工具调用的 id 必须成对出现，
+    # 否则下一轮请求会因为「assistant 发了 tool_calls 但缺 tool 消息」被上游拒绝。
+    max_tool_calls: int | None = None
+
+
+def _positive_float(value: float | int | None) -> float | None:
+    if value is None:
+        return None
+    parsed = float(value)
+    return parsed if parsed > 0 else None
+
+
+def _positive_int(value: int | None) -> int | None:
+    if value is None:
+        return None
+    parsed = int(value)
+    return parsed if parsed > 0 else None
 
 
 async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
@@ -44,15 +67,32 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     """
     hooks = cfg.hooks
     limit = max(1, cfg.max_turns)
+    duration_limit = _positive_float(cfg.max_duration_seconds)
+    tool_limit = _positive_int(cfg.max_tool_calls)
+    started = time.monotonic()
     answer = ""
     tool_call_count = 0
     finished = False
+
+    async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
+        """硬上限截断的统一收尾：问上层要话术，把已有文本接在前面。"""
+        message = hooks.limit_reached(ctx, reason=reason, used=used, limit=cap)
+        return f"{text}\n\n{message}" if text else message
 
     yield RunStarted(ctx.run_id)
 
     for offset in range(limit):
         turn = ctx.start_turn + offset
         ctx.turn = turn
+
+        # 时长上限：进轮次之前先看一眼。放在最前面，是因为「上一轮的工具特别慢」
+        # 与「模型特别慢」都会把预算用光，不能只在模型返回后检查。
+        if duration_limit is not None and time.monotonic() - started >= duration_limit:
+            elapsed = time.monotonic() - started
+            answer = await _limit_stop("duration", elapsed, duration_limit, "")
+            yield LimitReached(turn, "duration", elapsed, duration_limit)
+            finished = True
+            break
 
         # 请求前重建上下文：裁剪、注入、去重都在这一个钩子里。
         await hooks.prepare_request(ctx)
@@ -69,6 +109,14 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 reply = event.reply
         text = reply.text or "".join(deltas)
         yield ReplyReceived(turn, reply)
+
+        # 时长上限：模型这一轮就可能耗尽预算，此时不应再去跑工具。
+        if duration_limit is not None and time.monotonic() - started >= duration_limit:
+            elapsed = time.monotonic() - started
+            answer = await _limit_stop("duration", elapsed, duration_limit, text)
+            yield LimitReached(turn, "duration", elapsed, duration_limit)
+            finished = True
+            break
 
         # 预算保险丝：软上限，不算失败，用已有文本收尾。
         info = hooks.budget_exhausted(ctx)
@@ -90,7 +138,23 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
 
         ctx.append(hooks.build_assistant_message(reply))
         outcomes = []
+        tool_limit_hit = False
         for call in reply.tool_calls:
+            if tool_limit is not None and tool_call_count >= tool_limit:
+                # 超出上限：不执行，但要回一条 error 结果，保证 tool_calls 成对。
+                tool_limit_hit = True
+                outcome = ToolOutcome(
+                    status="error",
+                    error_code="tool_call_budget_exhausted",
+                    error_message=(
+                        f"已达到单次运行的工具调用次数上限 {int(tool_limit)} 次，这次调用未执行。"
+                    ),
+                )
+                yield ToolStarted(turn, call)
+                yield ToolFinished(turn, call, outcome)
+                ctx.append(hooks.build_tool_message(call, outcome))
+                continue
+
             tool_call_count += 1
             yield ToolStarted(turn, call)
             blocked = await hooks.before_tool_call(ctx, call)
@@ -104,6 +168,11 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             ctx.append(hooks.build_tool_message(call, outcome))
         await hooks.after_tools(ctx, outcomes)
         yield TurnFinished(turn, reply)
+        if tool_limit_hit:
+            answer = await _limit_stop("tool_calls", tool_call_count, tool_limit, text)
+            yield LimitReached(turn, "tool_calls", tool_call_count, tool_limit)
+            finished = True
+            break
 
     if not finished:
         # 轮次耗尽：还没给出最终回答。这不是错误，运行照样算成功。

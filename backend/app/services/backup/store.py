@@ -6,9 +6,10 @@
 备份内容的语义。
 
 **远端镜像复用 StorageBackend，不新写客户端。** `services/storage/` 里已经有
-`LocalStorageBackend` 与 `WebDavStorageBackend`：把 `STORAGE_BACKEND` 切成
-`webdav`，备份就落到远端 WebDAV。key 校验、逐级 MKCOL、幂等删除这些协议细节
-全部沿用既有实现——远端镜像不该有第二套路径拼接规则。
+`LocalStorageBackend`、`WebDavStorageBackend` 与 S3 兼容的 `S3StorageBackend`：
+把 `STORAGE_BACKEND` 切成 `webdav` / `s3`，备份就落到对应远端。key 校验、逐级
+MKCOL（WebDAV）、幂等删除这些协议细节全部沿用既有实现——远端镜像不该有第二套
+路径拼接规则。
 
 **体积：不把整份 payload 读进内存再写。** JSON **流式序列化到暂存文件**，
 再交给 `StorageBackend.write_from` 交出去。备份包几十 MB 时，内存里不会出现
