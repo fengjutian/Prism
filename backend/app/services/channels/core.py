@@ -27,6 +27,21 @@ DEFAULT_CHANNEL = "webhook"
 # 这两类都明确回一句话，而不是悄悄当成普通消息发给模型。
 CLIENT_ONLY_REPLY = "命令 {command} 只能在 Web 界面使用。"
 WRITE_ONLY_REPLY = "命令 {command} 会写数据并调用模型，请在 Web 界面使用。"
+_UNSUPPORTED_PART_LABELS = {
+    "image": "图片",
+    "audio": "语音",
+    "video": "视频",
+    "file": "文件",
+    "rich_text": "富文本",
+    "location": "位置",
+    "link": "链接",
+}
+
+
+def unsupported_reply(parts: tuple[str, ...]) -> str:
+    """非文本消息的可解释降级：不跑 Agent，也不假装已读。"""
+    labels = "、".join(_UNSUPPORTED_PART_LABELS.get(part, part) for part in parts) or "非文字内容"
+    return f"暂时只能处理文字消息，收到的是{labels}。请用文字描述。"
 
 
 def _get_or_create_conversation(

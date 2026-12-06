@@ -38,7 +38,7 @@ from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Channel, ChannelEvent, now_utc
 from app.services.audit.service import AuditService
 from app.services.channels import runtime
-from app.services.channels.core import handle_inbound, session_channel_name
+from app.services.channels.core import handle_inbound, session_channel_name, unsupported_reply
 from app.services.governance.rate_limit import hit_limit
 
 logger = logging.getLogger(__name__)
@@ -261,6 +261,11 @@ async def process_channel_event(
                 manager = runtime.get_manager()
 
                 async def processor(inbound: InboundMessage):
+                    if inbound.unsupported_parts and not inbound.text.strip():
+                        # 非文本消息：不跑 Agent、不建会话，回一句可解释的话。
+                        yield MessageEvent.text(unsupported_reply(inbound.unsupported_parts))
+                        yield MessageEvent.completed()
+                        return
                     try:
                         conversation, run_id, reply = await handle_inbound(
                             db,

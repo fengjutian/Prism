@@ -9,7 +9,8 @@
 而是用事件自带的 `sessionWebhook`（1.5 小时有效、只对本次会话有效），
 少一次 token 交换，也少一份需要保管的凭据。
 
-不支持：Stream 模式（需要长连接）、加密事件（`encrypt` 字段）、图片/文件。
+不支持：Stream 模式（需要长连接）、加密事件（`encrypt` 字段）。
+图片/文件等非文本消息不静默丢弃，而是以 `unsupported_parts` 透出。
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from prism_gateway.models import (
     InboundMessage,
     OutboundContent,
     Subject,
+    unsupported_part_kind,
 )
 
 _MAX_CLOCK_SKEW_SECONDS = 3600
@@ -130,12 +132,8 @@ class DingTalkChannel(BaseChannel):
             raise BadRequest("钉钉回调不是 JSON 对象")
         if payload.get("encrypt"):
             raise BadRequest("暂不支持钉钉加密事件（encrypt 字段）")
-        if payload.get("msgtype") != "text":
-            return None
-
-        text_value = (payload.get("text") or {}).get("content") if isinstance(payload.get("text"), dict) else None
-        text = str(text_value or "").strip()
-        if not text:
+        msg_type = str(payload.get("msgtype") or "").strip()
+        if msg_type == "event":
             return None
 
         external_user_id = str(
@@ -143,6 +141,30 @@ class DingTalkChannel(BaseChannel):
         ).strip()
         if not external_user_id:
             raise BadRequest("钉钉事件缺少发送人标识", status_code=422)
+        reply_context = {
+            "session_webhook": str(payload.get("sessionWebhook") or ""),
+            "conversation_id": str(payload.get("conversationId") or ""),
+            "conversation_type": str(payload.get("conversationType") or ""),
+            "sender_staff_id": external_user_id,
+        }
+
+        if msg_type != "text":
+            # 图片/文件等先不猜内容，明确告诉宿主「这条里有处理不了的部分」，
+            # 而不是静默丢弃。真正的下载与解析在 P1 之后单独接。
+            return InboundMessage(
+                channel=self.ref,
+                event_id=_event_id(payload, body),
+                subject=Subject(external_id=external_user_id[:120], metadata={"staff_id": external_user_id}),
+                text="",
+                parts=(),
+                unsupported_parts=(unsupported_part_kind(msg_type),),
+                reply_context=reply_context,
+            )
+
+        text_value = (payload.get("text") or {}).get("content") if isinstance(payload.get("text"), dict) else None
+        text = str(text_value or "").strip()
+        if not text:
+            return None
 
         return InboundMessage(
             channel=self.ref,
@@ -150,12 +172,7 @@ class DingTalkChannel(BaseChannel):
             subject=Subject(external_id=external_user_id[:120], metadata={"staff_id": external_user_id}),
             text=require_text(text),
             parts=(ContentPart(kind="text", text=text),),
-            reply_context={
-                "session_webhook": str(payload.get("sessionWebhook") or ""),
-                "conversation_id": str(payload.get("conversationId") or ""),
-                "conversation_type": str(payload.get("conversationType") or ""),
-                "sender_staff_id": external_user_id,
-            },
+            reply_context=reply_context,
         )
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:

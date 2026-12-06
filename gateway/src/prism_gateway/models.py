@@ -14,6 +14,34 @@ from typing import Any, Literal
 PartKind = Literal["text", "image", "file", "audio", "video"]
 EventType = Literal["delta", "message", "completed", "error"]
 
+# 平台消息类型 → 统一 part 名。各家的叫法不一样（钉钉 picture、企微 voice、
+# 微信 shortvideo），宿主只该看到一套词汇。
+_PART_KIND_ALIASES = {
+    "picture": "image",
+    "image": "image",
+    "voice": "audio",
+    "audio": "audio",
+    "shortvideo": "video",
+    "video": "video",
+    "file": "file",
+    "richtext": "rich_text",
+    "markdown": "markdown",
+    "location": "location",
+    "link": "link",
+}
+
+
+def unsupported_part_kind(raw: str) -> str:
+    """把平台消息类型归一成可透出的 part 名；未知类型保留小写原值。
+
+    这个函数只用于「宿主暂时处理不了」的降级路径：不猜测内容，也不把
+    平台内部字段（media_id、downloadCode）带出去。
+    """
+    value = (raw or "").strip().lower()
+    if not value:
+        return "unknown"
+    return _PART_KIND_ALIASES.get(value, value)
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)

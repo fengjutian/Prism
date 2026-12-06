@@ -10,6 +10,7 @@
 未配置 EncodingAESKey 时按明文模式处理；配置了也仍兼容明文请求。
 
 不支持：模板消息、网页授权、个人微信（没有官方协议）。
+图片/语音等非文本消息以 `unsupported_parts` 透出，不静默丢弃。
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from prism_gateway.models import (
     OutboundContent,
     Subject,
     VerificationChallenge,
+    unsupported_part_kind,
 )
 
 _API_BASE = "https://api.weixin.qq.com"
@@ -152,24 +154,39 @@ class WeChatChannel(BaseChannel):
                 raise Forbidden("微信签名校验失败")
             fields = outer
 
-        if fields.get("MsgType") != "text":
+        msg_type = str(fields.get("MsgType") or "").strip()
+        if msg_type == "event":
             return None
-        text = str(fields.get("Content") or "").strip()
-        if not text:
-            return None
+
         external_user_id = str(fields.get("FromUserName") or "").strip()
         if not external_user_id:
             raise BadRequest("微信消息缺少发送人", status_code=422)
         event_id = str(fields.get("MsgId") or "").strip()
         if not event_id:
             event_id = "sha1:" + signing.signature("", "", "", encrypted or body.hex())
+        reply_context = {"open_id": external_user_id}
+
+        if msg_type != "text":
+            return InboundMessage(
+                channel=self.ref,
+                event_id=event_id[:200],
+                subject=Subject(external_id=external_user_id[:120]),
+                text="",
+                parts=(),
+                unsupported_parts=(unsupported_part_kind(msg_type),),
+                reply_context=reply_context,
+            )
+
+        text = str(fields.get("Content") or "").strip()
+        if not text:
+            return None
         return InboundMessage(
             channel=self.ref,
             event_id=event_id[:200],
             subject=Subject(external_id=external_user_id[:120]),
             text=require_text(text),
             parts=(ContentPart(kind="text", text=text),),
-            reply_context={"open_id": external_user_id},
+            reply_context=reply_context,
         )
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:

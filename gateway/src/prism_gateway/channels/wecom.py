@@ -8,7 +8,8 @@ URL 验证与消息回调都走同一套 `msg_signature` + AES 解密：
 收到回调后立即 200，再由后台任务用 `access_token` 调
 `cgi-bin/message/send` 主动回复——企业微信只等 5 秒，同步跑 Agent 会超时。
 
-不支持：智能机器人（aibot）回调、群机器人（只支持出站）、图片/文件。
+不支持：智能机器人（aibot）回调、群机器人（只支持出站）。
+图片/语音等非文本消息以 `unsupported_parts` 透出，不静默丢弃。
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from prism_gateway.models import (
     OutboundContent,
     Subject,
     VerificationChallenge,
+    unsupported_part_kind,
 )
 
 _API_BASE = "https://qyapi.weixin.qq.com"
@@ -139,24 +141,39 @@ class WeComChannel(BaseChannel):
             raise BadRequest("企业微信消息解密失败") from exc
 
         fields = _parse_xml(plain)
-        if fields.get("MsgType") != "text":
+        msg_type = str(fields.get("MsgType") or "").strip()
+        if msg_type == "event":
             return None
-        text = str(fields.get("Content") or "").strip()
-        if not text:
-            return None
+
         external_user_id = str(fields.get("FromUserName") or "").strip()
         if not external_user_id:
             raise BadRequest("企业微信消息缺少发送人", status_code=422)
         event_id = str(fields.get("MsgId") or "").strip()
         if not event_id:
             event_id = "sha1:" + signing.signature("", "", "", encrypted)
+        reply_context = {"agent_id": int(self.config["agent_id"])}
+
+        if msg_type != "text":
+            return InboundMessage(
+                channel=self.ref,
+                event_id=event_id[:200],
+                subject=Subject(external_id=external_user_id[:120]),
+                text="",
+                parts=(),
+                unsupported_parts=(unsupported_part_kind(msg_type),),
+                reply_context=reply_context,
+            )
+
+        text = str(fields.get("Content") or "").strip()
+        if not text:
+            return None
         return InboundMessage(
             channel=self.ref,
             event_id=event_id[:200],
             subject=Subject(external_id=external_user_id[:120]),
             text=require_text(text),
             parts=(ContentPart(kind="text", text=text),),
-            reply_context={"agent_id": int(self.config["agent_id"])},
+            reply_context=reply_context,
         )
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:

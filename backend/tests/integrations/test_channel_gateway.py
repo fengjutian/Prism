@@ -429,6 +429,23 @@ def test_dingtalk_ignores_non_text_events(client, agent, sent):
     assert sent == []
 
 
+def test_dingtalk_non_text_replies_without_running_agent(client, agent, sent):
+    channel = _create(client, agent["id"]).json()
+    payload = _dingtalk_payload(msgtype="picture", text={"content": ""})
+    response = _post_dingtalk(client, channel["id"], payload=payload)
+    assert response.status_code == 200
+
+    assert len(sent) == 1
+    assert sent[0]["json"]["msgtype"] == "text"
+    assert "图片" in sent[0]["json"]["text"]["content"]
+
+    with SessionLocal() as db:
+        event = db.query(ChannelEvent).one()
+        assert event.status == "succeeded"
+        assert event.run_id is None
+        assert db.query(ChannelLink).count() == 0
+
+
 def test_disabled_channel_rejects_callback(client, agent, sent):
     channel = _create(client, agent["id"]).json()
     client.patch(

@@ -88,6 +88,17 @@ def test_dingtalk_ignores_non_text_events():
     assert channel.parse_inbound(headers=_ding_headers(), query={}, body=body) is None
 
 
+def test_dingtalk_marks_picture_as_unsupported():
+    channel = _dingtalk()
+    body = _dingtalk_payload(msgtype="picture")
+    message = channel.parse_inbound(headers=_ding_headers(), query={}, body=body)
+    assert message is not None
+    assert message.text == ""
+    assert message.parts == ()
+    assert message.unsupported_parts == ("image",)
+    assert message.subject.external_id == "staff-1"
+
+
 def test_dingtalk_rejects_bad_signature():
     channel = _dingtalk()
     with pytest.raises(Unauthorized):
@@ -167,6 +178,35 @@ def test_wecom_parses_encrypted_message():
     assert message.subject.external_id == "user-1"
 
 
+def test_wecom_marks_image_as_unsupported():
+    channel = _wecom()
+    inner = (
+        "<xml>"
+        "<ToUserName><![CDATA[ww-corp]]></ToUserName>"
+        "<FromUserName><![CDATA[user-1]]></FromUserName>"
+        "<MsgType><![CDATA[image]]></MsgType>"
+        "<PicUrl><![CDATA[https://example.invalid/a.png]]></PicUrl>"
+        "<MediaId><![CDATA[media-1]]></MediaId>"
+        "<MsgId>1002</MsgId>"
+        "</xml>"
+    )
+    encrypted = signing.encrypt(inner, WECOM_AES_KEY, "ww-corp")
+    ts, nonce = str(int(time.time())), "n-1"
+    message = channel.parse_inbound(
+        headers={},
+        query={
+            "msg_signature": signing.signature("wecom-token", ts, nonce, encrypted),
+            "timestamp": ts,
+            "nonce": nonce,
+        },
+        body=f"<xml><Encrypt><![CDATA[{encrypted}]]></Encrypt></xml>".encode(),
+    )
+    assert message is not None
+    assert message.text == ""
+    assert message.unsupported_parts == ("image",)
+    assert message.subject.external_id == "user-1"
+
+
 def test_wecom_rejects_bad_signature():
     channel = _wecom()
     encrypted = signing.encrypt(_wecom_message(), WECOM_AES_KEY, "ww-corp")
@@ -206,6 +246,28 @@ def test_wechat_plain_message_parses():
         body=body.encode(),
     )
     assert message is not None
+    assert message.subject.external_id == "openid-1"
+
+
+def test_wechat_marks_voice_as_unsupported():
+    channel = _wechat(aes=False)
+    ts, nonce = str(int(time.time())), "n"
+    body = (
+        "<xml>"
+        "<FromUserName><![CDATA[openid-1]]></FromUserName>"
+        "<MsgType><![CDATA[voice]]></MsgType>"
+        "<MediaId><![CDATA[media-2]]></MediaId>"
+        "<MsgId>9003</MsgId>"
+        "</xml>"
+    )
+    message = channel.parse_inbound(
+        headers={},
+        query={"signature": signing.signature("wx-token", ts, nonce), "timestamp": ts, "nonce": nonce},
+        body=body.encode(),
+    )
+    assert message is not None
+    assert message.text == ""
+    assert message.unsupported_parts == ("audio",)
     assert message.subject.external_id == "openid-1"
 
 
