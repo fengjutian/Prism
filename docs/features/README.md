@@ -60,6 +60,7 @@
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
 | IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调） | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
+| L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 10 个） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |

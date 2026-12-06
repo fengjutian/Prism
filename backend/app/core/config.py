@@ -203,6 +203,9 @@ class Settings(BaseSettings):
     channel_rate_limit_per_minute: int = 60
     # 渠道出站请求（token / 发送回复）的超时秒数。
     channel_http_timeout_seconds: float = 10.0
+    # 入站图片下载（P1 后续）：默认关；打开后适配器会把图片下载成 data URL 交给视觉模型。
+    channel_media_enabled: bool = False
+    channel_media_max_bytes: int = 10 * 1024 * 1024
     # 单条入站消息处理上限（秒）：超过就把 channel_events 记 failed，
     # 而不是让它无声地卡在 received。
     channel_gateway_timeout_seconds: float = 120.0
@@ -234,6 +237,10 @@ class Settings(BaseSettings):
     # 是否允许把 L4（绝密）产物下载到本地。默认关：绝密数据一旦落到员工电脑，
     # 平台的水印、审计、撤销共享都失效。平台内预览不受此开关影响。
     sensitivity_l4_download: bool = False
+    # P2 自动分级：rules（默认，纯本地规则）/ llm（调用网关模型，需模型可用）。
+    sensitivity_classifier: str = "rules"
+    # llm 分类器用的模型；留空用 MODEL_NAME。
+    sensitivity_classifier_model: str = ""
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连

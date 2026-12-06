@@ -32,6 +32,7 @@ from prism_gateway.models import (
     ChannelCapabilities,
     ChannelRef,
     ContentPart,
+    DownloadedMedia,
     GatewayResponse,
     InboundMessage,
     OutboundContent,
@@ -201,6 +202,26 @@ class FeishuChannel(BaseChannel):
         )
 
         message_type = str(message.get("message_type") or "")
+        if message_type == "image":
+            image_key = ""
+            if isinstance(message.get("content"), str):
+                try:
+                    parsed_image = json.loads(message["content"])
+                except ValueError:
+                    parsed_image = {}
+                if isinstance(parsed_image, dict):
+                    image_key = str(parsed_image.get("image_key") or "")
+            if image_key:
+                return InboundMessage(
+                    channel=self.ref,
+                    event_id=_event_id(header, message, body),
+                    subject=subject,
+                    text="",
+                    parts=(ContentPart(kind="image", ref=image_key, media_type="image/png"),),
+                    # 下载失败/媒体开关关闭时，宿主仍可按这个降级回复。
+                    unsupported_parts=("image",),
+                    reply_context=reply_context,
+                )
         if message_type != "text":
             return InboundMessage(
                 channel=self.ref,
@@ -261,6 +282,20 @@ class FeishuChannel(BaseChannel):
             expires_field="expire",
             operation="飞书获取 tenant_access_token",
         )
+
+    async def download_media(self, part: ContentPart) -> DownloadedMedia | None:
+        """飞书图片：`image_key` → `/im/v1/images/{key}?type=message`。"""
+        if part.kind != "image" or not part.ref:
+            return None
+        token = await self._token()
+        data, content_type = await transports.get_bytes(
+            f"{_API_BASE}/im/v1/images/{quote(part.ref)}",
+            params={"type": "message"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        media_type = content_type if content_type.startswith("image/") else "image/png"
+        suffix = {"image/jpeg": ".jpg", "image/webp": ".webp"}.get(media_type, ".png")
+        return DownloadedMedia(data=data, filename=f"{part.ref}{suffix}", media_type=media_type)
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:
         token = await self._token()

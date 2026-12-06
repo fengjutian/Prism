@@ -43,7 +43,14 @@ def _encrypted(payload: dict) -> bytes:
     return json.dumps({"encrypt": cipher}).encode()
 
 
-def _event(*, chat_type: str = "p2p", message_type: str = "text", text: str = "你好", mentions=None) -> dict:
+def _event(
+    *,
+    chat_type: str = "p2p",
+    message_type: str = "text",
+    text: str = "你好",
+    mentions=None,
+    content: dict | None = None,
+) -> dict:
     return {
         "schema": "2.0",
         "header": {
@@ -58,7 +65,7 @@ def _event(*, chat_type: str = "p2p", message_type: str = "text", text: str = "�
                 "chat_id": "oc_1",
                 "chat_type": chat_type,
                 "message_type": message_type,
-                "content": json.dumps({"text": text}, ensure_ascii=False),
+                "content": json.dumps(content if content is not None else {"text": text}, ensure_ascii=False),
                 "mentions": mentions or [],
             },
         },
@@ -127,10 +134,36 @@ def test_feishu_group_without_mention_is_reported_not_dropped():
 
 def test_feishu_image_is_unsupported():
     channel = _channel()
-    body = _encrypted(_event(message_type="image"))
+    body = _encrypted(_event(message_type="image", content={"image_key": "img_1"}))
     message = channel.parse_inbound(headers=_signed(body), query={}, body=body)
     assert message is not None
     assert message.unsupported_parts == ("image",)
+    assert message.parts[0].kind == "image"
+    assert message.parts[0].ref == "img_1"
+
+
+def test_feishu_downloads_image(monkeypatch):
+    channel = _channel()
+    payload = _event(message_type="image", content={"image_key": "img_1"})
+    body = _encrypted(payload)
+    message = channel.parse_inbound(headers=_signed(body), query={}, body=body)
+    assert message is not None
+    calls: list[dict] = []
+
+    async def fake_get_bytes(url, *, headers=None, params=None):
+        calls.append({"url": url, "headers": headers, "params": params})
+        return b"\x89PNG\r\n\x1a\nfake", "image/png"
+
+    async def fake_token():
+        return "tenant-token"
+
+    monkeypatch.setattr("prism_gateway.channels.feishu.transports.get_bytes", fake_get_bytes)
+    monkeypatch.setattr(channel, "_token", fake_token)
+    media = asyncio.run(channel.download_media(message.parts[0]))
+    assert media is not None
+    assert media.media_type == "image/png"
+    assert calls[0]["params"] == {"type": "message"}
+    assert calls[0]["headers"]["Authorization"] == "Bearer tenant-token"
 
 
 def test_feishu_reply_uses_message_reply_endpoint(monkeypatch):

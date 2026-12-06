@@ -3,6 +3,7 @@ import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button, Dialog} from "../../shared/ui/controls";
 import {Button as KitButton} from "../../shared/ui/kit";
+import {VisibleWatermark} from "../../shared/ui/VisibleWatermark";
 
 export function KnowledgeOriginal({
   baseId,
@@ -59,7 +60,10 @@ export function KnowledgeOriginal({
         {file && (
           <>
             {file.type.startsWith("image/") && (
-              <img src={file.url} alt={file.filename} className="knowledge-original-image" />
+              <div className="watermark-host">
+                <img src={file.url} alt={file.filename} className="knowledge-original-image" />
+                <VisibleWatermark scope={name} />
+              </div>
             )}
             <div className="knowledge-original-actions">
               {file.type === "application/pdf" && (

@@ -1,0 +1,24 @@
+.watermark-host {
+  position: relative;
+  overflow: hidden;
+}
+.visible-watermark {
+  position: absolute;
+  inset: -20%;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 34px 28px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.11;
+  transform: rotate(-24deg);
+}
+.visible-watermark span {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}

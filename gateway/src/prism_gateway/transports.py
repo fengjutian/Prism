@@ -134,6 +134,35 @@ def is_token_error(code: Any) -> bool:
         return False
 
 
+async def get_bytes(
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    params: dict[str, Any] | None = None,
+) -> tuple[bytes, str]:
+    """下载媒体字节；平台返回 JSON 错误时转成 DeliveryError。
+
+    媒体接口不保证返回 JSON，所以这里不走 `_request_json`。
+    """
+    timeout = _DEFAULT_TIMEOUT_SECONDS
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.get(url, params=params, headers=headers)
+    except httpx.HTTPError as exc:
+        raise DeliveryError(f"下载平台媒体失败（{type(exc).__name__}）") from exc
+    if response.status_code >= 400:
+        raise DeliveryError(f"下载平台媒体失败：HTTP {response.status_code}")
+    content_type = response.headers.get("content-type", "").split(";", 1)[0].strip()
+    if content_type == "application/json":
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict):
+            raise _platform_error(body, "下载平台媒体")
+    return response.content, content_type
+
+
 async def send_text(
     url: str,
     payload: dict[str, Any],

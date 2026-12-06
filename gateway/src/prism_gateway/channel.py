@@ -20,6 +20,8 @@ from prism_gateway.errors import ConfigError
 from prism_gateway.models import (
     ChannelCapabilities,
     ChannelRef,
+    ContentPart,
+    DownloadedMedia,
     GatewayResponse,
     InboundMessage,
     OutboundContent,
@@ -117,6 +119,10 @@ class BaseChannel:
     def ack(self) -> GatewayResponse:
         """平台回调的即时应答；真正的回复走主动推送。"""
         return GatewayResponse()
+
+    async def download_media(self, part: ContentPart) -> DownloadedMedia | None:
+        """下载一个带 `ref` 的媒体部件；默认不支持。"""
+        return None
 
     # ---- 出站 ---------------------------------------------------------
 

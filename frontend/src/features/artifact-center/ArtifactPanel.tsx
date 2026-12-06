@@ -18,6 +18,7 @@ import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import {VisibleWatermark} from "../../shared/ui/VisibleWatermark";
 
 function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -42,7 +43,11 @@ export function ArtifactPanel({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
   const [focused, setFocused] = useState(initialFocus);
-  const [preview, setPreview] = useState<{filename: string; markdown: string} | null>(null);
+  const [preview, setPreview] = useState<{
+    filename: string;
+    markdown: string;
+    level?: SensitivityLevel;
+  } | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const shown = focused ? [focused, ...items.filter((item) => item.id !== focused.id)] : items;
   // 级别筛选在客户端做：一页最多 100 条，没必要为它加一个接口参数。
@@ -87,7 +92,7 @@ export function ArtifactPanel({
     setPreviewing(true);
     try {
       const result = await api.artifactPreview(item.id);
-      setPreview({filename: result.filename, markdown: result.markdown});
+      setPreview({filename: result.filename, markdown: result.markdown, level: item.sensitivity});
     } catch (err) {
       onError(err);
     } finally {
@@ -276,21 +281,24 @@ export function ArtifactPanel({
         width={860}
         title={preview?.filename}
       >
-        <Typography.Paragraph type="secondary">
-          {t("Word 文档已转成 Markdown（不保留图片与版面）。")}
-        </Typography.Paragraph>
-        <pre
-          style={{
-            maxHeight: "60vh",
-            overflow: "auto",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-            margin: 0,
-            fontSize: 13,
-          }}
-        >
-          {preview?.markdown}
-        </pre>
+        <div className="watermark-host">
+          <Typography.Paragraph type="secondary">
+            {t("Word 文档已转成 Markdown（不保留图片与版面）。")}
+          </Typography.Paragraph>
+          <pre
+            style={{
+              maxHeight: "60vh",
+              overflow: "auto",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              margin: 0,
+              fontSize: 13,
+            }}
+          >
+            {preview?.markdown}
+          </pre>
+          <VisibleWatermark scope={preview?.filename ?? ""} level={preview?.level} />
+        </div>
       </Modal>
     </div>
   );

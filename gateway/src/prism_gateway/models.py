@@ -81,7 +81,8 @@ class Subject:
 class ContentPart:
     """统一的内容部件。
 
-    v1 只会产生 `text`；其余四种先立住形状，等媒体下载落地后填充。
+    `text` / `url` 是显式内容；`ref` 是**平台内部句柄**（飞书 image_key、
+    微信 MediaId 等），只在本进程内交给适配器下载，不落库、不进日志。
     """
 
     kind: PartKind
@@ -90,6 +91,16 @@ class ContentPart:
     filename: str = ""
     media_type: str = ""
     size: int = 0
+    ref: str = ""
+
+
+@dataclass(frozen=True)
+class DownloadedMedia:
+    """适配器下载回来的媒体字节。"""
+
+    data: bytes
+    filename: str
+    media_type: str
 
 
 @dataclass(frozen=True)

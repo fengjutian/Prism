@@ -46,7 +46,7 @@ from app.schemas.dto import (
     FlowReportRead,
     SensitivityLevelRead,
 )
-from app.services.governance import data_egress, sensitivity
+from app.services.governance import classifier, data_egress, sensitivity
 from app.services.operations.runtime_settings import RuntimeSettingService
 
 _ERRORS = {
@@ -227,11 +227,12 @@ class SuggestRequest(BaseModel):
 @router.post(
     "/confidentiality/suggest",
     include_in_schema=False,
-    summary="规则式分级建议（P2；不进 OpenAPI）",
+    summary="规则/LLM 分级建议（P2；不进 OpenAPI）",
 )
-def suggest_level(
+async def suggest_level(
     payload: SuggestRequest,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
 ):
-    """只给建议，不写库；前端接入前先用这个内部接口联调。"""
-    return sensitivity.suggest(payload.name, payload.text).as_dict()
+    """只给建议，不写库；`SENSITIVITY_CLASSIFIER=llm` 时走模型，失败回退规则。"""
+    return await classifier.classify(db, principal, name=payload.name, text=payload.text)

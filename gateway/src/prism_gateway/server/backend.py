@@ -48,9 +48,10 @@ class BackendClient:
     async def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         body = b"" if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
         timestamp = str(int(time.time()))
+        canonical = f"{method}\n{path}\n{timestamp}\n".encode("utf-8") + body
         signature = hmac.new(
             self._service_key.encode("utf-8"),
-            timestamp.encode("utf-8") + b"\n" + body,
+            canonical,
             hashlib.sha256,
         ).hexdigest()
         headers = {

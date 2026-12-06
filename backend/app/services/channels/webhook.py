@@ -44,6 +44,7 @@ from app.services.channels.core import (
     should_ignore_group,
     unsupported_reply,
 )
+from app.services.channels.media import download_images
 from app.services.governance.rate_limit import hit_limit
 
 logger = logging.getLogger(__name__)
@@ -273,7 +274,8 @@ async def process_channel_event(
                 manager = runtime.get_manager()
 
                 async def processor(inbound: InboundMessage):
-                    if inbound.unsupported_parts and not inbound.text.strip():
+                    image_urls = await download_images(impl, inbound)
+                    if inbound.unsupported_parts and not inbound.text.strip() and not image_urls:
                         # 非文本消息：不跑 Agent、不建会话，回一句可解释的话。
                         yield MessageEvent.text(unsupported_reply(inbound.unsupported_parts))
                         yield MessageEvent.completed()
@@ -287,6 +289,7 @@ async def process_channel_event(
                             channel=session_channel_name(channel.kind, channel.id),
                             # 审计里的 actor 用渠道实例的 id，而不是会话用的渠道名。
                             channel_id=channel.id,
+                            image_urls=image_urls,
                         )
                     except Exception as exc:
                         _log_run_failure(channel.id, exc)

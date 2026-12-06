@@ -177,11 +177,11 @@ def test_backend_client_signs_body_with_service_key():
     assert len(seen) == 1
     request = seen[0]
     timestamp = request.headers["x-gateway-timestamp"]
-    expected = hmac.new(
-        b"service-key",
-        timestamp.encode() + b"\n" + request.content,
-        hashlib.sha256,
-    ).hexdigest()
+    canonical = (
+        f"{request.method}\n{request.url.path}\n{timestamp}\n".encode()
+        + request.content
+    )
+    expected = hmac.new(b"service-key", canonical, hashlib.sha256).hexdigest()
     assert request.headers["x-gateway-signature"] == expected
     assert request.url.path == "/api/v1/internal/channels/c1"
 

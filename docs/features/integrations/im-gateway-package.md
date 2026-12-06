@@ -318,8 +318,9 @@ POST /api/v1/internal/channels/{id}/messages        # InboundMessage → 会话 
 POST /api/v1/internal/channels/{id}/events/{eid}    # 回写投递状态
 ```
 
-鉴权用专用服务凭据 + `X-Gateway-Signature`（HMAC-SHA256 over `timestamp + body`，±60 秒），
-只在内网 compose 网络里可达，**不挂公网路由**。
+鉴权用专用服务凭据 + `X-Gateway-Signature`（HMAC-SHA256 over `method + path + timestamp + body`，±60 秒），
+只在内网 compose 网络里可达，**不挂公网路由**；签名与威胁模型见
+[服务凭据安全评审](im-gateway-security-review.md)。
 
 L2 的价值只有一句话：**把回调流量与 Agent 运行解耦**——平台重试风暴、大促瞬时回调
 不会打满 FastAPI 的 worker，也不会因为一次长运行拖慢对话接口。
@@ -364,6 +365,8 @@ L2 独有（P2）：
 | `CHANNEL_GATEWAY_LISTEN` | 网关监听地址，默认 `0.0.0.0:8090` |
 | `CHANNEL_GATEWAY_BACKEND_URL` | 网关访问的后端基址，`http://backend:8000` |
 | `CHANNEL_GATEWAY_SERVICE_KEY` | 服务凭据（与 `SECRETS_KEY` 同级敏感，只进环境变量）；**两边必须一致** |
+| `CHANNEL_GATEWAY_SERVICE_KEY_PREVIOUS` | 轮换期保留的上一把后端凭据；网关只用当前 key |
+| `CHANNEL_GATEWAY_INTERNAL_MAX_BYTES` | 内部接口请求体上限，默认 1 MiB，超限 413 |
 | `CHANNEL_GATEWAY_SERVICE_SKEW_SECONDS` | 后端校验签名的时间窗，默认 `60` |
 
 启动方式（compose 默认不启用，加 profile 才起网关容器）：
@@ -457,7 +460,7 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 - `test_channel_gateway.py`：**34 个用例**——原有 31 条断言一字未改（只把 `delivery` / `wework`
   的 import 指向包），另补 3 条宿主侧用例：闸门满返回 503 + `Retry-After`、
   超时把 `channel_events.status` 写 `failed` 且名额被归还、非文本消息回可解释提示且不跑 Agent；
-- `test_channel_gateway_service.py`：**7 个用例**——无服务凭据 404、签名错/过期 401、配置解密下发、消息执行与幂等、群聊未 @ 忽略、事件状态回写；
+- `test_channel_gateway_service.py`：**10 个用例**——无服务凭据 404、签名错/过期 401、方法与路径绑定、轮换期旧 key、body 上限 413、配置解密下发、消息执行与幂等、群聊未 @ 忽略、事件状态回写；
 - `test_channel_feishu.py`：**2 个用例**——飞书 URL 验证回 challenge、群聊未 @ 在 L1 就被忽略（不落 `channel_events`）；
 - `test_channel_slash.py`：11 个用例同样只改 import；
 - 夹具（`channel_crypto`）在每个用例前后 `runtime.reset_manager()`，避免在飞计数跨用例串味。
@@ -471,7 +474,7 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 |---|---|---|
 | **P0** | 包 + 迁移 + backend 接线 | 无（纯重构） |
 | **P1** | parts / 能力 / 切分 / 媒体接口 | P0 |
-| **P2** | 独立进程 + 内部 API | P1；需要一次安全评审（服务凭据 + 内网边界） |
+| **P2** | 独立进程 + 内部 API | P1；安全评审已完成第一轮，见 [评审记录](im-gateway-security-review.md) |
 | **P3** | 飞书 / mention / 运行时注册 | P0；飞书需要真实应用凭据 |
 
 ## 9. 风险
@@ -545,6 +548,7 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 - 已过：网关侧 L2 回调 → 假后端 → 切分发送闭环、重复不重发、闸门满 503、平台签名错 401、
   请求体 HMAC 固定向量；后端侧服务签名、配置下发、消息幂等、事件回写；`docker compose config`。
 - 未跑：真实 compose 双容器 + 真实平台回调闭环（本机 Docker daemon 不可用）；
-  安全评审（服务凭据轮换、内网 ACL、日志脱敏复核）仍需一次人工过。
+  安全评审已完成第一轮（方法与路径绑定、body 上限、no-store、轮换双 key），
+  残留项见 [评审记录](im-gateway-security-review.md) §5（网络策略/mTLS/重放缓存）。
 - 已知取舍：消息接口是同步跑 Agent，网关 HTTP 超时 150s、manager 120s；网关在“后端已跑完、
   回复未发出”之间崩溃时，事件会停在 `received`，与 L1 的丢失面一致（见风险 2）。

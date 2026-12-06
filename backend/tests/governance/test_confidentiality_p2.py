@@ -13,6 +13,7 @@ from app.core.errors import AppError
 from app.services.backup import crypto as backup_crypto
 from app.services.backup.store import read_backup, write_backup
 from app.services.governance import sensitivity, watermark
+from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta
 from app.services.governance.secrets import decrypt_for_aad, decrypt_value, encrypt_for_aad, encrypt_value
 from app.services.storage.local import LocalStorageBackend
 
@@ -117,3 +118,39 @@ def test_suggestion_endpoint_is_hidden_but_callable(client):
     assert response.status_code == 200, response.text
     assert response.json()["level"] == "L3"
     assert response.json()["matched"] is True
+
+
+def test_llm_classifier_uses_model_and_falls_back(monkeypatch, client):
+    from app.services.governance import classifier
+
+    class FakeGateway:
+        def __init__(self, *args, **kwargs):  # noqa: ARG002
+            pass
+
+        async def stream(self, *, model, messages, tools=None):  # noqa: ARG002
+            yield TextDelta('{"level":"L4","reason":"模型判断"}')
+            yield StreamDone(ModelReply(text='{"level":"L4","reason":"模型判断"}'))
+
+    monkeypatch.setattr(settings, "sensitivity_classifier", "llm", raising=False)
+    monkeypatch.setattr(classifier, "Gateway", FakeGateway)
+    response = client.post(
+        "/api/v1/confidentiality/suggest",
+        json={"name": "notes.md", "text": "普通会议记录"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["level"] == "L4"
+    assert response.json()["reasons"] == ["模型判断"]
+
+    class BrokenGateway(FakeGateway):
+        async def stream(self, *, model, messages, tools=None):  # noqa: ARG002
+            raise RuntimeError("model down")
+            yield  # pragma: no cover
+
+    monkeypatch.setattr(classifier, "Gateway", BrokenGateway)
+    fallback = client.post(
+        "/api/v1/confidentiality/suggest",
+        json={"name": "合同.docx", "text": ""},
+    )
+    assert fallback.status_code == 200
+    assert fallback.json()["level"] == "L3"
+    assert any("回退规则" in reason for reason in fallback.json()["reasons"])

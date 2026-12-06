@@ -152,6 +152,7 @@ async def handle_inbound(
     channel: str = DEFAULT_CHANNEL,
     conversation_id: str | None = None,
     channel_id: str | None = None,
+    image_urls: tuple[str, ...] = (),
 ) -> tuple[Conversation, str, str]:
     """处理一条入站消息，返回 (会话, run_id, 助手回复)。
 
@@ -184,7 +185,7 @@ async def handle_inbound(
         # 命令不进模型：没有 run，也没有 token 消耗。
         return conversation, "", slash_reply
 
-    _, assistant_message = await AgentRuntime().respond(db, conversation, text)
+    _, assistant_message = await AgentRuntime().respond(db, conversation, text, image_urls=image_urls)
     run_id = _latest_run_id(db, conversation.id)
     return conversation, run_id, assistant_message.content
 
