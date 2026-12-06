@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 395 |
-| 后端代码行 | ~125,000 | 81,482 |
-| API 路由模块 | 55 | 118 个文件、76 个 router、405 个端点 |
+| 后端 Python 文件 | 657 | 396 |
+| 后端代码行 | ~125,000 | 81,810 |
+| API 路由模块 | 55 | 118 个文件、76 个 router、407 个端点 |
 | 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 203 个 ts/tsx、82,916 行、27 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 200 个测试文件、2705 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 202 个测试文件、2728 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 81,482 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 81,810 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -142,7 +142,7 @@
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ✅ [OpenAI-compatible 目录探测](../models/model-discovery.md) + 内置提供商预设清单与 Anthropic 适配器（见 [model-provider-presets.md](../models/model-provider-presets.md)） |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ✅ 已支持 [模型能力配置与三个推理适配器](../models/model-reasoning.md) + 能力可存进目录库并**可在界面上编辑**（见 [model-provider-presets.md](../models/model-provider-presets.md)）；不做自动探测 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
-| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用与下载管理已实现（见 [local-model-ollama.md](../models/local-model-ollama.md) / [ollama-model-management.md](../models/ollama-model-management.md)）；**[ONNX 嵌入接入层已做](../models/onnx-embedding-backend.md)**，但真实推理需部署方自带 ≥90MB 模型文件（不进仓库），模型目录管理未做 |
+| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用与下载管理已实现（见 [local-model-ollama.md](../models/local-model-ollama.md) / [ollama-model-management.md](../models/ollama-model-management.md)）；**[ONNX 嵌入接入层](../models/onnx-embedding-backend.md)** 与**模型目录管理已做**（扫描 / 校验 / 按名字选中 / 平台超管删除，见 §3.6）；**下载与服务未做**——下载被明确排除（许可证 + 任意 URL 的 SSRF 面），真实推理仍需部署方自带 ≥90MB 模型文件（不进仓库） |
 | Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | ✅ 调用（NDJSON + 工具调用）+ 模型下载/目录管理（见 [ollama-model-management.md](../models/ollama-model-management.md)） |
 
 ## 8. 网关与多渠道

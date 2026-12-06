@@ -38,6 +38,7 @@ from app.core.security import READ, WRITE_POLICY, Principal
 from app.models.entities import ModelDownloadJob
 from app.schemas.dto import ErrorEnvelope
 from app.services.audit.service import AuditService
+from app.services.knowledge_base import onnx_catalog
 from app.services.model_providers import ollama_manager
 from app.services.model_providers.download_jobs import (
     JOB_FAILED,
@@ -88,6 +89,23 @@ class InstalledModelRead(BaseModel):
     family: str
     parameter_size: str
     quantization_level: str
+
+
+class OnnxModelRead(BaseModel):
+    """ONNX 模型目录里的一项。
+
+    `usable=False` 表示这个目录**不能**被选（`problems` 里逐条说明原因）——
+    目录扫描不抛错，坏目录也要能看见，否则运维只会觉得「我明明放进去了」。
+    """
+
+    name: str
+    directory: str
+    model_path: str
+    tokenizer_path: str
+    size_bytes: int
+    active: bool
+    usable: bool
+    problems: list[str]
 
 
 def _job_read(job: ModelDownloadJob) -> DownloadJobRead:
@@ -270,6 +288,61 @@ async def delete_ollama_model(
         decision="allow",
         reason="删除已装的 Ollama 模型",
         detail={"model_name": model_name},
+    )
+    db.commit()
+    return None
+
+
+def _onnx_read(model: onnx_catalog.OnnxModelInfo) -> OnnxModelRead:
+    return OnnxModelRead(
+        name=model.name,
+        directory=str(model.directory),
+        model_path=str(model.model_path),
+        tokenizer_path=str(model.tokenizer_path),
+        size_bytes=model.size_bytes,
+        active=model.active,
+        usable=model.usable,
+        problems=list(model.problems),
+    )
+
+
+@router.get("/onnx/models", response_model=list[OnnxModelRead], responses=_ERRORS)
+def list_onnx_models(
+    _principal: Principal = Depends(require_platform_admin),
+):
+    """ONNX 模型目录（一个子目录 = 一个模型）。
+
+    **平台超管专用**：模型文件落在这台机器上，是全租户共享的资源。
+    **只读**：平台不提供下载（许可证由部署方确认，见
+    `services/knowledge_base/onnx_catalog.py` 的模块说明）。
+    """
+    return [_onnx_read(model) for model in onnx_catalog.scan_models()]
+
+
+@router.delete(
+    "/onnx/models",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**_ERRORS, 409: {"model": ErrorEnvelope, "description": "该模型正在使用中"}},
+)
+def delete_onnx_model(
+    name: Annotated[str, Query(min_length=1, max_length=64)],
+    principal: Principal = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+):
+    """删掉一个 ONNX 模型目录。
+
+    路径参数换成查询参数，理由与 Ollama 那条一致（名字里可能有 `.`，也可能
+    以后允许 `/`）。**正在使用的模型拒绝删除**（409）：删掉它，下一次检索会
+    直接 424，而现场表现是「知识库突然检索不了」。
+    """
+    freed = onnx_catalog.delete_model(name)
+    AuditService(db).record(
+        action="model_download.delete",
+        actor=principal_actor(principal),
+        resource=f"onnx_model:{name}",
+        decision="allow",
+        reason="删除本地 ONNX 模型目录",
+        detail={"model_name": name, "freed_bytes": freed},
     )
     db.commit()
     return None

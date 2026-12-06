@@ -1,7 +1,7 @@
 # ONNX 嵌入后端（本地语义模型）
 
 > 对标：Octop 知识库侧的本地嵌入接入（见 [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §10）。
-> 状态：**接入层已实现**（默认关；真实推理需部署方自带模型文件）。
+> 状态：**接入层已实现**（默认关；真实推理需部署方自带模型文件）；**模型目录管理已实现**（§3.7）。
 > 设计稿：[gap-closing-plan.md](../planning/gap-closing-plan.md) §2.4。
 
 ## 1. 问题
@@ -76,7 +76,47 @@ onnxruntime 的会话 **CPU 密集且不可重入**。处理方式：
 provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「同一个模型名、
 换了份权重」这种情况也能被认出来——维度不同就不能混着检索。
 
-### 3.6 三件必须同时具备的东西
+### 3.6 模型目录（不下载，只管理）
+
+**为什么不做下载。** 模型从哪来、许可证怎么确认是部署方的事（§5），而且「任意 URL
+下载」会多开一个 SSRF 面。但「不做下载」不等于「不用管」——模型散在目录里时运维
+看不见装了什么、切模型要重启、删模型只能 `rm -rf` 且可能删掉正在用的那份。
+
+目录约定（`KNOWLEDGE_ONNX_MODELS_DIR`，默认 `.local/onnx-models`）：
+
+```text
+<root>/
+  bge-small-zh/
+    model.onnx
+    tokenizer.json
+```
+
+**一个子目录 = 一个模型，目录名就是模型名。** 两个文件缺一不可——只认固定文件名，
+是为了让「这个目录能不能用」有一眼可判的答案。
+
+| 配置项 | 默认 | 说明 |
+|---|---|---|
+| `KNOWLEDGE_ONNX_MODELS_DIR` | `.local/onnx-models` | 目录根 |
+| `KNOWLEDGE_ONNX_MODEL_NAME` | 空 | 按目录名选模型；**配了它优先于显式路径** |
+
+`KNOWLEDGE_ONNX_MODEL_PATH` / `KNOWLEDGE_ONNX_TOKENIZER_PATH` 继续有效（老部署零改动）。
+名字优先是有意的：那是唯一让「界面选的模型」压过旧环境变量的方式。反过来，只配了
+显式路径时，目录页也会反推出「现在用的是哪个模型」（路径落在目录里时）。
+
+接口（平台超管，与 Ollama 目录同一权限面）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/model-downloads/onnx/models` | 列出目录里的模型：大小、是否在用、`problems`（缺文件/空文件/名字不合法） |
+| DELETE | `/api/v1/model-downloads/onnx/models?name=` | 删目录；**正在使用的模型 409** |
+
+**坏目录不抛错**：扫描把问题列进 `problems`，页面上能看见「我明明放进去了」的原因；
+只有真正被选中时才 424（`resolve_model()` 会把「名字对、目录在、两个文件都非空」
+一次校验完，错误发生在取 provider 的那一刻，而不是第一次检索）。
+
+实现：`backend/app/services/knowledge_base/onnx_catalog.py`。
+
+### 3.7 三件必须同时具备的东西
 
 1. **推理运行时 `onnxruntime`**：已经在 `backend/requirements.txt` 里
    （rapidocr 的依赖），**不需要新增**；
@@ -97,7 +137,9 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
 
 ## 5. 明确不做
 
-- **不做导入期下载模型**：模型从哪来、许可证怎么确认，是部署方的事；
+- **不做导入期下载模型**：模型从哪来、许可证怎么确认，是部署方的事。
+  §3.6 的目录管理只解决「放进去之后怎么看见、怎么选、怎么删」，**不提供任何下载入口**；
+  真要下载，运维自己 `curl` 到 `KNOWLEDGE_ONNX_MODELS_DIR/<name>/` 下即可。
 - **不做 GPU 加速**：onnxruntime 的 CPU provider 已够用，且 GPU 依赖会让
   部署环境变复杂；
 - **不做向量库的向量压缩 / 量化**：换实现就已经要重建索引了，
@@ -116,3 +158,15 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
   会话只在专属线程里被碰；超时抛错而不是返回半截向量；
   批大小上限生效；provider 按 key 缓存。
 - 真实推理相关用例用 `skipif` 跳过（需要 ≥90MB 的 `.onnx` 文件，仓库不塞大文件）。
+
+`backend/tests/models/test_onnx_catalog.py`（24 条）覆盖模型目录：
+
+- 扫描：按名字排序、报告大小、坏目录进 `problems` 而不是抛错、根目录不存在返回空、
+  标记当前选中的模型；
+- 解析：两个路径都返回；未知/不完整模型 424；`../escape`、`a/b`、`.hidden` 等非法名 422；
+- 当前选中：来自配置名、从显式路径反推、目录外的路径不算；
+- 删除：删目录并返回释放字节数、**正在使用 409**、不存在 404、路径穿越 422；
+- 接线：`get_embedding_provider()` 配了名字时用目录解析的路径，没配时回落显式路径。
+
+`backend/tests/models/test_onnx_catalog_api.py`（6 条）覆盖接口：非平台超管 403、
+列表里 `usable` / `problems` 如实返回、删除成功、删当前模型 409、未知 404、非法名 422。

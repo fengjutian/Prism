@@ -7,7 +7,9 @@
 * 禁止跳转（`follow_redirects=False`）：否则一个公网 URL 可以 302 到 127.0.0.1；
 * URL 里不允许带 userinfo（`user:pass@host`），避免把凭据写进日志；
 * 可选主机白名单 `WORKFLOW_HTTP_ALLOWED_HOSTS`；为空时允许所有公网主机；
-* 响应按 `max_response_bytes` 截断，请求头限制长度。
+* 响应按 `max_response_bytes` 截断，请求头限制长度；
+* 配了出口代理（环境变量或系统代理）时，本地 DNS / 对端地址不再是真实出口，
+  这两步交给代理那一层，否则「经 127.0.0.1 的代理出网」会被误判成 SSRF。
 
 DNS 重绑定只能做到「解析结果里任一地址是私网就拒绝」+「连接建立后复核真实对端
 地址」；要彻底防住需要在建连前固定解析结果再直连 IP。当前实现在读到响应体之前
@@ -19,8 +21,8 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
-import os
 import socket
+import urllib.request
 from typing import Any
 from urllib.parse import urlparse
 
@@ -56,23 +58,63 @@ def _is_private_address(value: str) -> bool:
     return not address.is_global
 
 
-_PROXY_ENV_VARS = (
-    "HTTPS_PROXY",
-    "https_proxy",
-    "HTTP_PROXY",
-    "http_proxy",
-    "ALL_PROXY",
-    "all_proxy",
-)
+def _proxy_bypassed(host: str, no_proxy: str) -> bool:
+    """`no_proxy` 是否覆盖这个主机（与 httpx 的判定保持一致）。
 
-
-def _egress_proxy_configured() -> bool:
-    """env 里配了出口代理时，socket 对端是代理而不是目标站。
-
-    这种情况下对端复核会把「连到 127.0.0.1:3128 的公司代理」误判成 SSRF；
-    真正的出口管控本来就在代理那一层，所以跳过复核、保留解析前校验。
+    httpx 只认 `no_proxy`（Windows 的 ProxyOverride 它不读），这里不调用
+    `urllib.request.proxy_bypass()`——后者会把注册表里的 ProxyOverride 也算进
+    来，和 httpx 的实际行为不一致。
     """
-    return any(os.environ.get(name) for name in _PROXY_ENV_VARS)
+    if not no_proxy:
+        return False
+    target = host.lower().rstrip(".")
+    for raw in no_proxy.split(","):
+        entry = raw.strip().lower()
+        if not entry:
+            continue
+        if entry == "*":
+            return True
+        # `http://host` 形式只取主机部分；`*.example.com` 与 `.example.com`
+        # 都当成域名后缀。
+        entry = entry.split("://", 1)[-1].split("/", 1)[0]
+        entry = entry.lstrip("*").lstrip(".")
+        if entry and (target == entry or target.endswith(f".{entry}")):
+            return True
+    return False
+
+
+def _proxy_in_use(host: str, scheme: str) -> bool:
+    """这次请求会不会走代理。
+
+    httpx 默认 `trust_env=True`，代理**不只来自环境变量**：Windows 注册表 /
+    macOS 系统配置也会被 `urllib.request.getproxies()` 读进来。只看
+    `HTTP(S)_PROXY` 会把「经系统代理出网」误判成「直连到 127.0.0.1」，
+    于是对端复核把正常的公网抓取全部拒掉（web_fetch 全 failed 就是这个原因）。
+
+    和 httpx 一样按 URL 的 scheme 选代理：`https` 请求只认 `https` / `all`。
+    """
+    try:
+        proxies = urllib.request.getproxies()
+    except Exception:  # noqa: BLE001 - 读不到代理配置就按直连处理
+        return False
+    if not (proxies.get(scheme) or proxies.get("all")):
+        return False
+    return not _proxy_bypassed(host, str(proxies.get("no") or ""))
+
+
+def _is_literal_private_host(host: str) -> bool:
+    """主机名本身就是内网 / 回环 / 保留地址（IP 字面量或 localhost）。
+
+    走代理时没法再做 DNS 与对端复核，但「直接写死 127.0.0.1」这种仍然要拦——
+    代理不改变请求的目标主机，放行它等于给了一条绕过 SSRF 防护的路。
+    """
+    value = host.strip().strip("[]").lower().rstrip(".")
+    if value == "localhost" or value.endswith(".localhost"):
+        return True
+    try:
+        return not ipaddress.ip_address(value).is_global
+    except ValueError:
+        return False
 
 
 def _assert_public_peer(response: Any) -> None:
@@ -131,8 +173,13 @@ async def fetch_http(
     if not _allowed_host(parsed.hostname, allowed):
         raise HttpPolicyError("http_blocked", f"主机不在白名单：{parsed.hostname}")
 
-    addresses = await _resolve(parsed.hostname, port) if check_dns else []
+    proxied = _proxy_in_use(parsed.hostname, parsed.scheme)
     if not settings.workflow_http_allow_private:
+        if _is_literal_private_host(parsed.hostname):
+            raise HttpPolicyError("http_blocked", "目标是私网/环回地址，已拒绝")
+        # 走代理时，目标主机由代理解析；本地 DNS 拿到的是污染结果（例如
+        # zh.wikipedia.org 会多出一个 2001::1），拿它判定只会误杀。
+        addresses = await _resolve(parsed.hostname, port) if check_dns and not proxied else []
         for address in addresses:
             if _is_private_address(address):
                 raise HttpPolicyError("http_blocked", "目标解析到私网/环回地址，已拒绝")
@@ -159,12 +206,8 @@ async def fetch_http(
             total = 0
             # 注入 transport（测试的 MockTransport）时没有真实 socket，
             # 跳过对端复核；生产路径（transport=None）必须复核。
-            if (
-                transport is None
-                and check_dns
-                and not settings.workflow_http_allow_private
-                and not _egress_proxy_configured()
-            ):
+            # 走代理时对端是代理本身，真正的出口管控在代理那一层。
+            if transport is None and check_dns and not settings.workflow_http_allow_private and not proxied:
                 _assert_public_peer(response)
             async for chunk in response.aiter_bytes():
                 remaining = limit + 1 - total

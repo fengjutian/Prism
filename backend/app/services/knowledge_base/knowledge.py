@@ -24,6 +24,7 @@ from app.models.entities import (
     KnowledgeDocument,
 )
 from app.services.governance import sensitivity
+from app.services.knowledge_base import originals
 from app.services.knowledge_base.chunking import chunk_text
 from app.services.knowledge_base.embeddings import (
     EmbeddingProvider,
@@ -529,6 +530,9 @@ def delete_document(db: Session, document: KnowledgeDocument) -> None:
     knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
     if knowledge_base is not None:
         knowledge_base.chunk_count = max(0, (knowledge_base.chunk_count or 0) - (document.chunk_count or 0))
+    # 原件是长期保留的：文档没了就不能把它留在存储后端里（开关关着时是空操作）。
+    # 删除本身不抛错——存储短暂不可用不该让「删文档」失败，见 originals.delete()。
+    originals.delete(document)
     db.delete(document)
 
 

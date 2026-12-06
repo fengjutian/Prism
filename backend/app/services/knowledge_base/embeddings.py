@@ -162,11 +162,19 @@ def get_embedding_provider() -> EmbeddingProvider:
         return LocalHashEmbedding()
     if backend == "onnx":
         # 延迟 import：默认路径不碰这两个可选依赖。
-        from app.services.knowledge_base import onnx_embedding
+        from app.services.knowledge_base import onnx_catalog, onnx_embedding
 
+        # 名字优先：走目录解析会顺带校验「两个文件都在、都非空」，
+        # 配错的话在这一步就 424，而不是等第一次检索。
+        model_name = str(_setting("knowledge_onnx_model_name", "") or "").strip()
+        if model_name:
+            model_path, tokenizer_path = onnx_catalog.resolve_model(model_name)
+        else:
+            model_path = str(_setting("knowledge_onnx_model_path", "") or "")
+            tokenizer_path = str(_setting("knowledge_onnx_tokenizer_path", "") or "")
         return onnx_embedding.build_onnx_provider(
-            model_path=str(_setting("knowledge_onnx_model_path", "") or ""),
-            tokenizer_path=str(_setting("knowledge_onnx_tokenizer_path", "") or ""),
+            model_path=model_path,
+            tokenizer_path=tokenizer_path,
             max_batch=int(_setting("knowledge_onnx_max_batch", 16)),
             timeout_seconds=float(_setting("knowledge_onnx_timeout_seconds", 10.0)),
         )

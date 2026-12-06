@@ -516,6 +516,11 @@ class Settings(BaseSettings):
     # ONNX 后端的模型与 tokenizer 路径（留空 = 不可用）。
     knowledge_onnx_model_path: str = ""
     knowledge_onnx_tokenizer_path: str = ""
+    # ONNX 模型目录：一个子目录 = 一个模型（model.onnx + tokenizer.json）。
+    # **只做目录，不做下载**：模型文件与许可证由部署方自己放进来。
+    knowledge_onnx_models_dir: str = ".local/onnx-models"
+    # 按目录名选模型；配了它就优先于上面两个显式路径（见 onnx_catalog.py）。
+    knowledge_onnx_model_name: str = ""
     # 单次推理的批量上限与超时（秒）。onnxruntime 会话 CPU 密集且不可重入。
     knowledge_onnx_max_batch: int = 16
     knowledge_onnx_timeout_seconds: float = 10.0
@@ -531,6 +536,10 @@ class Settings(BaseSettings):
     knowledge_rerank_timeout_seconds: float = 5.0
     # 单个上传文件的大小上限（字节），默认 5 MB
     knowledge_max_upload_bytes: int = 5 * 1024 * 1024
+    # 上传后是否保留**原件**（原始字节）。默认关：关着时行为与从前一致，
+    # 原件在索引成功后清理。打开后原件落在存储后端（knowledge/<tenant>/...），
+    # 可下载/核对/重新解析；删文档或删库时一并清理。
+    knowledge_keep_originals: bool = False
     # ---- 索引队列（文件上传的慢路径）----
     # 是否启动后台索引 worker。关掉它，上传的文件会一直停在 pending。
     knowledge_index_enabled: bool = True

@@ -31,6 +31,7 @@ from app.schemas.dto import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac, sensitivity, watermark
+from app.services.knowledge_base import originals
 from app.services.knowledge_base.index_jobs import (
     JOB_FAILED,
     JOB_PENDING,
@@ -280,34 +281,69 @@ def download_original(
         .order_by(IndexJob.finished_at.desc())
         .limit(1)
     ).first()
+
+    # 优先给**长期保留的原件**（KNOWLEDGE_KEEP_ORIGINALS）；老文档没有保留时
+    # 回落到索引暂存区里那份（可能有 TTL，过期后就是 404）。
+    if document.original_key:
+        try:
+            path = originals.materialize(document)
+        except Exception:  # noqa: BLE001 - 存储不可用时不要挡住暂存区回退
+            path = None
+        if path is not None and path.is_file():
+            return _serve_original(
+                path,
+                document.original_name or document.name,
+                headers=headers,
+                token=token,
+                preview=preview,
+            )
+
     if job is not None:
         try:
             path = resolve_source(job.source_path)
         except ValueError:
             path = None
         if path is not None and path.is_file():
-            if not preview:
-                try:
-                    if path.stat().st_size <= settings.watermark_embed_max_bytes:
-                        embedded = watermark.embed_file(path.read_bytes(), job.filename, token)
-                        if embedded is not None:
-                            headers["X-Watermark-Embedded"] = "1"
-                            headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(job.filename)}"
-                            return Response(
-                                content=embedded,
-                                media_type="application/octet-stream",
-                                headers=headers,
-                            )
-                except OSError:
-                    pass
-            return FileResponse(
+            return _serve_original(
                 path,
-                filename=job.filename,
-                media_type=(
-                    _ORIGINAL_PREVIEW_TYPES.get(path.suffix.lower(), "application/octet-stream")
-                    if preview
-                    else "application/octet-stream"
-                ),
+                job.filename,
                 headers=headers,
+                token=token,
+                preview=preview,
             )
     raise AppError(ErrorCode.NOT_FOUND, "Knowledge document original not available", status_code=404)
+
+
+def _serve_original(
+    path,
+    filename: str,
+    *,
+    headers: dict[str, str],
+    token: str,
+    preview: bool,
+):
+    """按分级策略把一份原件交出去（嵌入水印、Content-Disposition）。"""
+    if not preview:
+        try:
+            if path.stat().st_size <= settings.watermark_embed_max_bytes:
+                embedded = watermark.embed_file(path.read_bytes(), filename, token)
+                if embedded is not None:
+                    headers["X-Watermark-Embedded"] = "1"
+                    headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
+                    return Response(
+                        content=embedded,
+                        media_type="application/octet-stream",
+                        headers=headers,
+                    )
+        except OSError:
+            pass
+    return FileResponse(
+        path,
+        filename=filename,
+        media_type=(
+            _ORIGINAL_PREVIEW_TYPES.get(path.suffix.lower(), "application/octet-stream")
+            if preview
+            else "application/octet-stream"
+        ),
+        headers=headers,
+    )

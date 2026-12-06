@@ -1077,6 +1077,10 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
     update_error: str = ""
     sensitivity: SensitivityLevel = "L1"
     sensitivity_source: str = "inherited"
+    # 原件保留（KNOWLEDGE_KEEP_ORIGINALS）：`has_original` 为真才谈得上下载/重解析。
+    has_original: bool = False
+    original_name: str = ""
+    original_size: int = 0
     created_at: UtcDatetime
 
 

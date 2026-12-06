@@ -143,16 +143,57 @@ def test_connected_peer_is_rechecked_after_connect():
         http_node._assert_public_peer(SimpleNamespace(extensions={}))
 
 
-def test_egress_proxy_env_skips_peer_recheck(monkeypatch):
-    """配了出口代理时 socket 对端是代理，不能按「连到私网」误杀。"""
+def test_egress_proxy_skips_local_dns_and_peer_recheck(monkeypatch):
+    """配了出口代理时，本地 DNS 与 socket 对端都不是真实出口，不能误杀。
+
+    代理既可能来自环境变量，也可能来自系统配置（Windows 注册表 / macOS），
+    httpx 两者都读；这里跟着 `urllib.request.getproxies()` 走。
+    """
     from app.workflows import http_node
 
-    for name in http_node._PROXY_ENV_VARS:
-        monkeypatch.delenv(name, raising=False)
-    assert http_node._egress_proxy_configured() is False
+    monkeypatch.setattr(http_node.urllib.request, "getproxies", lambda: {})
+    assert http_node._proxy_in_use("example.com", "https") is False
 
-    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
-    assert http_node._egress_proxy_configured() is True
+    monkeypatch.setattr(
+        http_node.urllib.request,
+        "getproxies",
+        lambda: {"http": "http://127.0.0.1:7892", "https": "http://127.0.0.1:7892"},
+    )
+    assert http_node._proxy_in_use("example.com", "https") is True
+    assert http_node._proxy_in_use("example.com", "http") is True
+
+    # 只配了 HTTP 代理时，https 请求不走代理（httpx 按 scheme 选代理）。
+    monkeypatch.setattr(
+        http_node.urllib.request,
+        "getproxies",
+        lambda: {"http": "http://127.0.0.1:7892"},
+    )
+    assert http_node._proxy_in_use("example.com", "http") is True
+    assert http_node._proxy_in_use("example.com", "https") is False
+
+    # no_proxy 覆盖的主机仍然直连，必须保留本地 DNS / 对端复核。
+    monkeypatch.setattr(
+        http_node.urllib.request,
+        "getproxies",
+        lambda: {
+            "https": "http://127.0.0.1:7892",
+            "no": "example.com,*.internal,127.0.0.1",
+        },
+    )
+    assert http_node._proxy_in_use("example.com", "https") is False
+    assert http_node._proxy_in_use("api.internal", "https") is False
+    assert http_node._proxy_in_use("127.0.0.1", "https") is False
+    assert http_node._proxy_in_use("other.com", "https") is True
+
+
+def test_literal_private_host_is_blocked_even_behind_proxy():
+    """代理不能成为访问字面量内网地址的后门。"""
+    from app.workflows import http_node
+
+    for host in ("127.0.0.1", "10.0.0.1", "100.64.0.1", "169.254.169.254", "localhost", "a.localhost"):
+        assert http_node._is_literal_private_host(host) is True
+    for host in ("example.com", "2001:4860:4860::8888"):
+        assert http_node._is_literal_private_host(host) is False
 
 
 def test_http_blocks_userinfo_and_non_http():

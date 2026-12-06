@@ -395,6 +395,13 @@ class KnowledgeDocument(TenantScoped):
     sync_source_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     sync_relative_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     sync_digest: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
+    # ---- 原件保留（KNOWLEDGE_KEEP_ORIGINALS，默认关）----
+    # 空 key = 没有保留。原件存的是**上传的原始字节**，与 content（解析后的文本）
+    # 分开：原件用来重新解析/下载核对，content 才是给检索用的。
+    original_key: Mapped[str] = mapped_column(String(1024), nullable=False, default="", server_default="")
+    original_name: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    original_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    original_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。
     # 文档先建、索引后补，所以「已入库」和「可检索」是两件事。
@@ -404,6 +411,11 @@ class KnowledgeDocument(TenantScoped):
     index_error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
     update_status: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     update_error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
+
+    @property
+    def has_original(self) -> bool:
+        """有没有保留原件（DTO 直接读这个属性）。"""
+        return bool(self.original_key)
     # 文档级数据级别（V0.5）。source 记录它是怎么来的：
     # manual（人工标注）/ inherited（继承知识库）/ policy（按租户默认）。
     # 检索与注入按 max(文档级别, 知识库级别) 判定，避免「库里先标 L3、文档后标 L1」漏判。

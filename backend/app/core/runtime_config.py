@@ -162,6 +162,15 @@ WHITELIST: dict[str, SettingSpec] = {
             maximum=100,
         ),
         SettingSpec(
+            key="knowledge_onnx_model_name",
+            value_type="str",
+            label="ONNX 嵌入模型",
+            description=(
+                "按目录名选一个 ONNX 模型（目录结构见 onnx_catalog.py）。"
+                "留空 = 用显式路径；换模型会改变向量空间，需要重建知识库索引。"
+            ),
+        ),
+        SettingSpec(
             key="context_summary_trigger_ratio",
             value_type="float",
             label="摘要触发比例",

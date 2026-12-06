@@ -1393,6 +1393,15 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
   任务不是 `failed` 状态时返回 409；重试会递增 `attempts`。
 - `GET /model-downloads/ollama/models`：本机已装的模型清单。**平台超管**权限。
 - `DELETE /model-downloads/ollama/models?name=`：删一个已装模型。**平台超管**权限。返回 204。
+- `GET /model-downloads/onnx/models`：ONNX 模型目录（一个子目录 = 一个模型）。**平台超管**权限。
+  每项含 `name` / `directory` / `model_path` / `tokenizer_path` / `size_bytes` /
+  `active` / `usable` / `problems`（缺文件、空文件、目录名不合法）。
+- `DELETE /model-downloads/onnx/models?name=`：删一个 ONNX 模型目录。**平台超管**权限。返回 204；
+  **正在使用的模型 409**，非法名字 422，不存在 404。删之前会写审计（含释放字节数）。
+
+ONNX 目录**没有下载端点**：模型与许可证由部署方自己放进
+`KNOWLEDGE_ONNX_MODELS_DIR`；选哪个模型由 `KNOWLEDGE_ONNX_MODEL_NAME`
+（可走运行时配置）决定，见 [onnx-embedding-backend.md](features/models/onnx-embedding-backend.md) §3.6。
 
 任务状态机：`pending → running → succeeded / failed`。
 任务持久化在库里——进程重启后没做完的还在，下一轮询接着做。
