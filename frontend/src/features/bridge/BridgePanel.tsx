@@ -17,6 +17,7 @@ import type {TableColumnsType} from "../../shared/ui/kit";
 import {api, ApiError} from "../../api";
 import {readQuestions} from "../approvals/questions";
 import type {BridgeAgent, BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";
+import "./bridge.css";
 
 /** 聚合表的一行：远程 Agent + 它所在连接是否在线。 */
 type BridgeAgentRow = BridgeAgent & {connected: boolean};
@@ -58,8 +59,19 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
       setApprovals(remoteApprovals);
       setDisabledReason("");
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        setDisabledReason(error.message);
+      // 403 = 服务端关掉了 Bridge；404 = 后端还是旧版本、根本没挂这台路由。
+      // 两者都属于「这页暂时用不了」，给页面内的说明，不要弹全局报错。
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+        setItems([]);
+        setGroups([]);
+        setApprovals([]);
+        // 请求 id 适合排障日志，不适合放在页面提示里。
+        const detail = error.message.replace(/\s*\(req_[^)]*\)\s*$/, "");
+        setDisabledReason(
+          error.status === 404
+            ? "服务端没有实例互联接口（404）。后端可能仍在运行旧版本，重启后端后再试。"
+            : `${detail}。请确认服务端已设置 BRIDGE_ENABLED=true 并配置 SECRETS_KEY，然后重启。`,
+        );
       } else {
         onError(error);
       }
@@ -150,17 +162,26 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
   const connections = useMemo(() => items.map((item) => ({...item, key: item.id})), [items]);
 
   const columns: TableColumnsType<BridgeConnection> = [
-    {title: "名称", dataIndex: "name", render: (value, record) => value || record.peer_base_url},
-    {title: "对端", dataIndex: "peer_base_url", ellipsis: true},
+    {
+      title: "名称",
+      dataIndex: "name",
+      width: 150,
+      ellipsis: true,
+      render: (value, record) => value || record.peer_base_url,
+    },
+    {title: "对端", dataIndex: "peer_base_url", width: 200, ellipsis: true},
     {
       title: "状态",
       dataIndex: "connected",
+      width: 90,
       render: (_value, record) =>
         record.connected ? <Tag color="green">已连接</Tag> : <Tag>{record.status}</Tag>,
     },
     {
       title: "远程 Agent",
-      dataIndex: "connection_id",
+      key: "agents",
+      width: 100,
+      align: "center",
       render: (_value, record) => {
         const group = groups.find((item) => item.connection_id === record.connection_id);
         return group ? `${group.agents.length} 个` : "—";
@@ -168,7 +189,9 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     },
     {
       title: "待审批",
-      dataIndex: "id",
+      key: "approvals",
+      width: 90,
+      align: "center",
       render: (_value, record) => {
         const group = approvals.find((item) => item.connection_id === record.connection_id);
         return group && group.approvals.length > 0 ? <Tag color="orange">{group.approvals.length}</Tag> : "—";
@@ -176,7 +199,8 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     },
     {
       title: "操作",
-      dataIndex: "id",
+      key: "actions",
+      width: 130,
       render: (_value, record) => (
         <Space>
           <Button size="small" loading={busyId === record.id} onClick={() => void test(record)}>
@@ -208,13 +232,14 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     : remoteAgents;
 
   const remoteColumns: TableColumnsType<BridgeAgentRow> = [
-    {title: "连接", dataIndex: "connection_name", width: 180},
+    {title: "连接", dataIndex: "connection_name", width: 180, ellipsis: true},
     {
       title: "Agent",
       dataIndex: "name",
+      ellipsis: true,
       render: (value, record) => value || record.remote_id,
     },
-    {title: "模型", dataIndex: "model", width: 200},
+    {title: "模型", dataIndex: "model", width: 220, ellipsis: true},
     {
       title: "状态",
       dataIndex: "connected",
@@ -224,117 +249,120 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
   ];
 
   return (
-    <Space direction="vertical" style={{width: "100%"}} size="middle">
-      {disabledReason ? (
-        <Alert
-          type="info"
-          showIcon
-          message="实例互联未开启"
-          description={`${disabledReason}。在服务端设置 BRIDGE_ENABLED=true 并配置 SECRETS_KEY 后重启。`}
-        />
-      ) : null}
+    <div className="workspace-page bridge-page">
+      <div className="bridge-sections">
+        {disabledReason ? (
+          <Alert type="info" showIcon message="实例互联暂不可用" description={disabledReason} />
+        ) : null}
 
-      <Card
-        title="连接"
-        extra={
-          <Button
-            type="primary"
-            disabled={!canManage || Boolean(disabledReason)}
-            onClick={() => setOpen(true)}
-          >
-            新建连接
-          </Button>
-        }
-      >
-        <Table
-          rowKey="id"
-          loading={loading}
-          columns={columns}
-          dataSource={connections}
-          pagination={false}
-          locale={{
-            emptyText: <Empty description="还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。" />,
-          }}
-        />
-      </Card>
+        <Card
+          title="连接"
+          extra={
+            <Button
+              type="primary"
+              disabled={!canManage || Boolean(disabledReason)}
+              onClick={() => setOpen(true)}
+            >
+              新建连接
+            </Button>
+          }
+        >
+          <Table
+            rowKey="id"
+            size="small"
+            loading={loading}
+            columns={columns}
+            dataSource={connections}
+            pagination={false}
+            scroll={{x: 760}}
+            locale={{
+              emptyText: (
+                <Empty description="还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。" />
+              ),
+            }}
+          />
+        </Card>
 
-      <Card
-        title="远程 Agent"
-        extra={
-          <Space>
-            <Typography.Text type="secondary">
-              共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
-            </Typography.Text>
-            <Input
-              allowClear
-              placeholder="搜索 Agent 或连接"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              style={{width: 220}}
-            />
+        <Card
+          title="远程 Agent"
+          extra={
+            <div className="bridge-agent-tools">
+              <Typography.Text type="secondary" className="bridge-agent-count">
+                共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
+              </Typography.Text>
+              <Input
+                allowClear
+                placeholder="搜索 Agent 或连接"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                className="bridge-agent-search"
+              />
+            </div>
+          }
+        >
+          <Table
+            rowKey="id"
+            size="small"
+            loading={loading}
+            columns={remoteColumns}
+            dataSource={filteredAgents}
+            pagination={false}
+            scroll={{x: 760}}
+            locale={{
+              emptyText: (
+                <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
+              ),
+            }}
+          />
+        </Card>
+
+        {disabledReason ? null : (
+          <RemoteApprovalList
+            pendingApprovals={pendingApprovals}
+            canManage={canManage}
+            busyId={busyId}
+            onDecide={decide}
+          />
+        )}
+
+        <Modal
+          open={open}
+          title="新建连接"
+          okText="建立"
+          confirmLoading={saving}
+          onCancel={() => setOpen(false)}
+          onOk={() => void create()}
+        >
+          <Space direction="vertical" style={{width: "100%"}} size="middle">
+            <Field label="名称">
+              <Input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="例如：总部实例"
+              />
+            </Field>
+            <Field label="对端地址" extra="必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true">
+              <Input
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+                placeholder="https://peer.example.com"
+              />
+            </Field>
+            <Field
+              label="配对密钥"
+              extra="对端管理员签发的一把 API Key（需要 admin 角色）。只在建连时提交一次。"
+            >
+              <Input
+                value={apiKey}
+                type="password"
+                onChange={(event) => setApiKey(event.target.value)}
+                placeholder="oak_..."
+              />
+            </Field>
           </Space>
-        }
-      >
-        <Table
-          rowKey="id"
-          loading={loading}
-          columns={remoteColumns}
-          dataSource={filteredAgents}
-          pagination={false}
-          locale={{
-            emptyText: (
-              <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
-            ),
-          }}
-        />
-      </Card>
-
-      {disabledReason ? null : (
-        <RemoteApprovalList
-          pendingApprovals={pendingApprovals}
-          canManage={canManage}
-          busyId={busyId}
-          onDecide={decide}
-        />
-      )}
-
-      <Modal
-        open={open}
-        title="新建连接"
-        okText="建立"
-        confirmLoading={saving}
-        onCancel={() => setOpen(false)}
-        onOk={() => void create()}
-      >
-        <Space direction="vertical" style={{width: "100%"}} size="middle">
-          <Field label="名称">
-            <Input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="例如：总部实例"
-            />
-          </Field>
-          <Field label="对端地址" extra="必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true">
-            <Input
-              value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
-              placeholder="https://peer.example.com"
-            />
-          </Field>
-          <Field
-            label="配对密钥"
-            extra="对端管理员签发的一把 API Key（需要 admin 角色）。只在建连时提交一次。"
-          >
-            <Input
-              value={apiKey}
-              type="password"
-              onChange={(event) => setApiKey(event.target.value)}
-              placeholder="oak_..."
-            />
-          </Field>
-        </Space>
-      </Modal>
-    </Space>
+        </Modal>
+      </div>
+    </div>
   );
 }
 
@@ -360,7 +388,12 @@ function RemoteApprovalList({
   ) => Promise<void>;
 }) {
   return (
-    <Card title="远程待审批">
+    <Card
+      title="远程待审批"
+      extra={
+        pendingApprovals.length > 0 ? <Tag color="orange">{pendingApprovals.length} 条待处理</Tag> : null
+      }
+    >
       {pendingApprovals.length === 0 ? (
         <Empty description="对端没有等你批的审批" />
       ) : (

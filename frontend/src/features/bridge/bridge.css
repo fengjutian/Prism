@@ -1,0 +1,45 @@
+/* 实例互联页：多张卡片纵向铺满内容区。
+   根节点套 .workspace-page 负责 padding 与滚动；这里只处理卡片之间的排布。
+   不要再用 Space 当页面根：Space 默认 align=center，会把每张卡片压成
+   内容宽度并居中，表格跟着变成一条窄柱子。 */
+.bridge-sections {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* 远程 Agent 卡片的右侧工具区：计数 + 搜索框，窄屏时整体换行。 */
+.bridge-agent-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bridge-agent-count {
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.bridge-agent-search {
+  width: 240px;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .bridge-page .ui-card-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .bridge-agent-tools {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .bridge-agent-search {
+    width: 100%;
+  }
+}
