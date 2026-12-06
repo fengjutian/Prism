@@ -175,6 +175,10 @@ class Settings(BaseSettings):
     # bootstrap admin key。显式配置则启动时建号。
     bootstrap_admin_username: str = "admin"
     bootstrap_admin_password: str = ""
+    # 从**挂载文件**读引导口令（Docker secret / K8s Secret 的标准形态）。
+    # 与 BOOTSTRAP_ADMIN_PASSWORD 二选一，同时配置视为配置错误；
+    # 文件读不到或为空时启动直接失败，不静默回落（见 core/secret_files.py）。
+    bootstrap_admin_password_file: str = ""
     # 密码登录会话有效期（小时）。
     password_session_hours: int = 12
     # ---- OIDC / JWT（可选，与 API Key 并存）----

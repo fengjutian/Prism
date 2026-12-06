@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.secret_files import resolve_bootstrap_admin_password
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
     generate_session_token,
@@ -158,8 +159,12 @@ class PasswordAuthService:
         显式配置时（形如 `BOOTSTRAP_ADMIN_PASSWORD=admin`）账号已存在就只补
         平台超管标记与 admin membership，**不覆盖已有密码**——
         否则每次重启都会把用户改过的密码重置回环境变量。
+
+        口令既可以直接来自环境变量，也可以来自 `BOOTSTRAP_ADMIN_PASSWORD_FILE`
+        挂载的文件（见 `core/secret_files.py`）；解析在这一步做，所以配置错误
+        会在启动建号时立刻炸掉，而不是等第一次登录。
         """
-        password = settings.bootstrap_admin_password
+        password = resolve_bootstrap_admin_password()
         if not password:
             return
 

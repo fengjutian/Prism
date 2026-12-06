@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.secret_files import resolve_bootstrap_admin_password
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
 from app.services.audit.service import AuditService
@@ -84,10 +85,13 @@ def read_setup_status(db: Session = Depends(get_db)):
     """
     service = PasswordAuthService(db)
     initialized = service.is_initialized()
-    configured = bool(settings.bootstrap_admin_password)
+    # 口令可能来自环境变量，也可能来自挂载的 secret 文件（见 core/secret_files.py）。
+    # 这里如实解析：解析失败会 500，那正是「secret 挂错了」该有的表现。
+    bootstrap_password = resolve_bootstrap_admin_password()
+    configured = bool(bootstrap_password)
     return SetupStatusRead(
         initialized=initialized,
-        bootstrap_password_is_default=bool(configured and settings.bootstrap_admin_password == "admin"),
+        bootstrap_password_is_default=bool(configured and bootstrap_password == "admin"),
         auth_enabled=bool(settings.auth_enabled),
         app_name=settings.app_name,
         password_login_available=initialized or configured,
