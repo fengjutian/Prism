@@ -1,6 +1,7 @@
 # 知识库（RAG）
 
 演进计划与验收标准见 [知识库优化需求](knowledge-base-roadmap.md)。
+从公网抓取资料并落库的设计稿见 [网页抓取](web-crawler.md)。
 
 ## 混合检索
 

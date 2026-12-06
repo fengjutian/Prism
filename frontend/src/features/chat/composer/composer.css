@@ -100,7 +100,12 @@
 .composer .composer-footer {
   flex-wrap: wrap;
 }
-.composer .composer-send {
+/* 发送区（终端入口 + 发送）作为一组贴右边，两组动作之间留出可伸缩的空隙。 */
+.composer-send-group {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  flex: none;
   margin-inline-start: auto;
 }
 /* 左半边：附件按钮 + 知识库入口，靠左排一行 */
@@ -369,6 +374,24 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
+}
+/* 终端入口：和发送同尺寸的圆形幽灵按钮，一眼看出「另一个执行去向」。 */
+.composer .composer-terminal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.composer .composer-terminal:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--subtle);
+  color: var(--accent);
 }
 .composer-attachment-button {
   display: inline-flex;

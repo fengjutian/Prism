@@ -1458,6 +1458,8 @@ export const english = new Map<string, string>([
     "Commands share one temporary workspace, which is reclaimed when the session expires or closes.",
   ],
   ["执行模式", "Run mode"],
+  ["终端", "Terminal"],
+  ["打开终端", "Open terminal"],
   ["服务端未开启终端会话", "Terminal sessions are disabled on the server"],
   ["受控终端", "Controlled terminal"],
   ["终端输出", "Terminal output"],

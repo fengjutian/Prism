@@ -4,7 +4,7 @@ import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp, Database, Filter, Terminal} from "lucide-react";
+import {ArrowUp, Database, Filter, SquareTerminal, Terminal} from "lucide-react";
 import {Popover} from "@base-ui/react/popover";
 import {Input, Select} from "../../../shared/ui/controls";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -490,16 +490,29 @@ export function ChatComposer({
               {t("斜杠命令")}
             </ShadButton>
           </div>
-          <ShadButton
-            type="button"
-            className="primary composer-send"
-            title={t("Enter 发送 · Shift + Enter 换行")}
-            aria-label={busy ? t("处理中…") : creating ? t("正在创建会话…") : t("发送 ↑")}
-            disabled={disabled || (!input.trim() && !hasAttachments)}
-            onClick={() => void submit()}
-          >
-            <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
-          </ShadButton>
+          <div className="composer-send-group">
+            {/* 终端入口：和「发送」挨在一起，因为它是同一类动作——把当前工作区交出去执行。
+                走 /terminal 路由而不是在当前页开浮层，终端有自己的会话状态与倒计时。 */}
+            <ShadButton
+              type="button"
+              className="composer-terminal"
+              title={t("打开终端")}
+              aria-label={t("终端")}
+              onClick={() => navigate("/terminal")}
+            >
+              <SquareTerminal size={17} strokeWidth={2} aria-hidden="true" />
+            </ShadButton>
+            <ShadButton
+              type="button"
+              className="primary composer-send"
+              title={t("Enter 发送 · Shift + Enter 换行")}
+              aria-label={busy ? t("处理中…") : creating ? t("正在创建会话…") : t("发送 ↑")}
+              disabled={disabled || (!input.trim() && !hasAttachments)}
+              onClick={() => void submit()}
+            >
+              <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
+            </ShadButton>
+          </div>
         </div>
       </div>
     </div>

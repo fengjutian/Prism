@@ -1,7 +1,7 @@
 import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {MemoryRouter} from "react-router-dom";
+import {MemoryRouter, useLocation} from "react-router-dom";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {api} from "../../../api";
 import type {KnowledgeBase} from "../../../types";
@@ -68,6 +68,12 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+/** 路由探针：输入框里的「终端」入口是靠 navigate 跳转的，得能看到落点。 */
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname}</span>;
+}
+
 async function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}): Promise<{
   container: HTMLElement;
   changeModel: ReturnType<typeof vi.fn>;
@@ -82,6 +88,7 @@ async function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>
   await act(async () => {
     root.render(
       <MemoryRouter>
+        <LocationProbe />
         <PreferencesProvider>
           <ChatComposer
             input=""
@@ -183,5 +190,19 @@ describe("ChatComposer 的会话工具栏", () => {
       remove.click();
     });
     expect(changeKnowledgeBases).toHaveBeenCalledWith([]);
+  });
+
+  it("发送区带终端入口，点了去终端页", async () => {
+    const {container} = await renderComposer();
+    const terminal = container.querySelector('button[aria-label="终端"]') as HTMLElement;
+    expect(terminal).not.toBeNull();
+    expect(terminal.getAttribute("title")).toBe("打开终端");
+    // 它和发送按钮是同一个动作组，不能被 margin-inline-start:auto 推到左边去
+    expect(terminal.closest(".composer-send-group")).not.toBeNull();
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe("/");
+    await act(async () => {
+      terminal.click();
+    });
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe("/terminal");
   });
 });
