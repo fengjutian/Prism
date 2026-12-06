@@ -1,9 +1,10 @@
 # IM 渠道网关独立包（prism-gateway）
 
-> 状态：**P0 已实现，P1 部分落地，P2 独立进程已接**（`gateway/` 独立包 + 三个平台迁移 + backend 接线；
+> 状态：**P0 已实现，P1 部分落地，P2 独立进程已接，P3 飞书/mention/注册已接**（`gateway/` 独立包 + 三个平台迁移 + backend 接线；
 > P1 已做：非文本消息以 `unsupported_parts` 降级、宿主回可解释提示、媒体落盘接口/实现与边界测试；
 > P1 未做：真实入站媒体下载与宿主接线；P2 已做：`prism-gateway serve` + 服务签名内部接口 + 单测，
-> 未跑 compose 双容器实链路；P3 待做，见 §8）
+> 未跑 compose 双容器实链路；P3 已做：飞书适配器、群聊 mention 策略、`register_channel_kind`，
+> 飞书真实应用联调未做，见 §8）
 > 对标：[octop-gateway](https://github.com/TencentCloud/octop-gateway)（TencentCloud，MIT）——
 > 它把 10 个 IM 平台收敛成 `BaseChannel` + `ChannelManager` + 统一 `InboundMessage` / `MessageEvent`
 > 的**独立 pip 包**，宿主只写一个 async processor。
@@ -350,6 +351,7 @@ L2 的价值只有一句话：**把回调流量与 Agent 运行解耦**——平
 | `CHANNEL_GATEWAY_RATE_LIMIT_PER_MINUTE` | `60` | 与现有渠道限流一致，0 = 关 |
 | `CHANNEL_MEDIA_DIR` | `./channel-media` | 附件落盘根目录 |
 | `CHANNEL_MEDIA_MAX_BYTES` | `10485760` | 单文件上限 |
+| `CHANNEL_GROUP_ACTIVATION` | `mention` | 群聊触发策略：`mention` 只处理被 @ 的消息，`always` 全部处理；私聊恒为 always |
 
 L2 独有（P2）：
 
@@ -386,6 +388,11 @@ docker compose --profile channel-gateway up -d
 | `gateway/src/prism_gateway/media.py` | **新增**：`MediaBackend` 协议 + `FileSystemMediaBackend`（接口与落盘已在，P1 才接线） |
 | `gateway/src/prism_gateway/channels/*` | **新增**：钉钉 / 企业微信 / 微信公众号三个适配器，按新契约重写 |
 | `gateway/src/prism_gateway/server/*` | **P2 新增**：`prism-gateway serve`、带服务签名的 `BackendClient`、L2 FastAPI 回调应用 |
+| `gateway/src/prism_gateway/channels/feishu.py` | **P3 新增**：飞书事件订阅（签名/AES/URL 验证/文本/群聊 @/回复与主动推送） |
+| `gateway/src/prism_gateway/channels/feishu_crypto.py` | **P3 新增**：飞书签名与 AES-256-CBC 解密纯函数 |
+| `backend/app/services/channels/core.py` | **P3 改**：`should_ignore_group` 群聊 mention 策略；飞书/钉钉上报 `is_group` / `mentioned` |
+| `backend/app/api/v1/integrations/internal_gateway.py` | **P3 改**：内部消息接口同样执行群聊 mention 策略 |
+| `gateway/src/prism_gateway/registry.py` | **P3 改**：新增 `register_channel_kind` 别名 |
 | `backend/app/api/v1/integrations/internal_gateway.py` | **P2 新增**：内部配置 / 消息 / 事件回写接口，服务签名鉴权，不进 OpenAPI |
 | `backend/app/services/channels/webhook.py` | P2：`_mark_event` 提升为 `mark_event`，供内部事件接口复用 |
 | `gateway/tests/*` | **新增**：58 个用例（契约、调度、切分、签名向量、适配器解析、媒体边界、L2 回调、签名客户端、包边界） |
@@ -420,7 +427,7 @@ docker compose --profile channel-gateway up -d
 | **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 34/34（原 31 条断言未改 + 3 条新增）；`pytest gateway/tests` 58/58；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy（`[server]` extra 才装 Web 框架） |
 | **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | ✅ 非文本 `unsupported_parts` + 宿主降级回复 + 媒体落盘接口/实现与边界测试已落地；真实媒体下载与宿主接线未做（见 §10.2） |
 | **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | 🚧 代码与单测已完成（`server/`、`/api/v1/internal/*`、compose profile）；真实 compose 双容器闭环未实跑 |
-| **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 飞书真实应用联调通过；`register_channel_kind` 可注册第三方渠道且冲突抛 `ValueError` |
+| **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 🚧 飞书适配器（签名/解密/URL 验证/文本/回复）、`CHANNEL_GROUP_ACTIVATION`、`register_channel_kind` 已实现并有单测；飞书真实应用联调未做 |
 
 P0 最重要的一条验收是**“31 个用例断言零改动”**——它证明这是搬迁不是重写。
 一旦需要改断言，说明行为变了，就要在本文里写清楚变了什么、为什么。

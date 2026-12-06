@@ -153,9 +153,9 @@
 | 3. 渲染核版面 | `render.py` 转 PNG，**只取关键页**（封面 / 含表格的页 / 最长的页） | 模型真的看见图，才能说 `visually_reviewed=true` |
 
 第三段有现成机制，不需要新建：工具在同一轮产出的图片会被回灌给视觉模型
-（`services/agents/agent_runtime.py:1255` 的 `_attach_workspace_images`），
+（`services/agents/agent_runtime.py:1249` 的 `_attach_workspace_images`），
 限制是**每次工具调用最多 4 张**、单张 4 MB、最长边缩到 1568
-（`workspace_image_max_count` / `_max_bytes` / `_max_edge`，`config.py:657`）。
+（`workspace_image_max_count` / `_max_bytes` / `_max_edge`，`config.py:657–661`）。
 
 因此：
 

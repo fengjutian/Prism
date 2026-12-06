@@ -169,7 +169,7 @@ def test_channel_kinds_are_listed(client):
     response = client.get("/api/v1/channel-kinds")
     assert response.status_code == 200
     kinds = {item["kind"]: item for item in response.json()}
-    assert {"dingtalk", "wecom", "wechat"} <= set(kinds)
+    assert {"dingtalk", "wecom", "wechat", "feishu"} <= set(kinds)
     # 密码字段只声明，不在响应里出现值
     ding = kinds["dingtalk"]
     assert any(field["kind"] == "password" for field in ding["fields"])

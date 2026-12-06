@@ -16,6 +16,7 @@
 - [安全与治理](governance/)
 - [运维与用量](operations/)
 - [客户端与偏好](client/)
+- [企业任务](tasks/)（写文档 / 做 PPT / 画图做视频 / 市场调研）
 - [规划与盘点](planning/)
 
 ## 状态一览
@@ -135,6 +136,11 @@
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |
+| 企业任务总纲（四个任务的共用底座与分阶段） | 📋 设计稿（未动工，仅文档） | [enterprise-tasks.md](tasks/enterprise-tasks.md) | — |
+| 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | 📋 设计稿（P0 排期） | [document-authoring.md](tasks/document-authoring.md) | — |
+| 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | 📋 设计稿（P0 排期） | [deck-authoring.md](tasks/deck-authoring.md) | — |
+| 画图与做视频（本地图表/示意图；生成式图与视频走 provider） | 📋 设计稿（图表 P1，视频 P2） | [visual-and-video.md](tasks/visual-and-video.md) | — |
+| 市场调研（证据表 + 工作流并发 + 可回源报告） | 📋 设计稿（P1 排期） | [market-research.md](tasks/market-research.md) | — |
 
 ## 已实现能力（本仓）
 
@@ -229,6 +235,8 @@
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
 | V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现，见 [semantic-cache.md](models/semantic-cache.md) |
 | V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎；外部分类器未接），见 [guardrails.md](governance/guardrails.md) |
+| V1.3 | 企业任务 P0：写文档 / 做 PPT（技能拆分、模板、分次续写、逐页核对） | 执行器 Office 镜像（已有） | 📋 设计稿，见 [tasks/](tasks/) |
+| V1.3 | 企业任务 P1：图表与示意图（镜像 charts 变体）、市场调研（证据表 + 工作流） | 镜像增量、`web_fetch` 补抓取时间与内容指纹 | 📋 设计稿，见 [tasks/](tasks/) |
 
 完整差距清单见 [octop-feature-inventory.md](planning/octop-feature-inventory.md)。
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 
+from prism_gateway import InboundMessage
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,7 +17,6 @@ from app.models.entities import Agent, ChannelLink, Conversation
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.conversations import slash as slash_service
-from prism_gateway import InboundMessage
 
 logger = logging.getLogger(__name__)
 
