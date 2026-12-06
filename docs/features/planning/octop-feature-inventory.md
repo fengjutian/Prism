@@ -179,7 +179,7 @@
 | 用量统计 / 导出 xlsx | `api/common/usage_xlsx.py`、`api/routers/usage` | ✅ 用量报表、token 口径与 [XLSX 趋势导出](../operations/usage-xlsx-export.md) |
 | 备份与恢复 | `infra/backup`（9 文件）、`api/routers/backup` | ✅ 已支持 [组织页手动导出与合并恢复](../operations/backup.md)；**自动调度 + 远端镜像已落地**（系统级 cron 循环 + 保留份数 + WebDAV 远端 StorageBackend + 失败可见，默认关闭，见 [backup-schedule.md](../operations/backup-schedule.md)） |
 | 自更新 | `api/routers/update`、`update_store` | ✅ **版本信息 + 更新可用性检查**（不做「下载并替换二进制」——docker 形态下更新是拉新镜像，见 [version-and-update-check.md](../operations/version-and-update-check.md)） |
-| 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + **WebDAV 远端实现** + 可插拔注册（行为与抽象化前逐字节一致），见 [storage-backends.md](../operations/storage-backends.md) |
+| 存储后端抽象 | `api/routers/storage_backends` | ✅ `StorageBackend` 协议 + 本地实现 + **WebDAV / S3 兼容（MinIO / OSS / TOS）远端实现** + 可插拔注册（行为与抽象化前逐字节一致），见 [storage-backends.md](../operations/storage-backends.md) |
 | 环境变量管理 | `api/routers/envs` | ✅ **[运行时配置管理](../operations/runtime-settings.md)**：租户级覆盖 + 加密落库 + 热生效（显式环境变量仍是最终控制权） |
 
 ## 12. 端与多模态
@@ -331,7 +331,7 @@
 
 **下一步候选**（按依赖成本排序）：
 
-1. 存储后端的 S3 / OSS / MinIO 实现（WebDAV 已落地，见 [storage-backends.md](../operations/storage-backends.md)；S3 还要额外处理 SigV4 签名与密钥掩码）
+1. ~~存储后端的 S3 / OSS / MinIO 实现~~（已落地：S3 兼容后端 + SigV4，见 [storage-backends.md](../operations/storage-backends.md) §3.5.1；WebDAV 之前已落地）
 2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
 3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
 4. 已立项的九项（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
