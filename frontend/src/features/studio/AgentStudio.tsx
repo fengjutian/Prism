@@ -911,7 +911,7 @@ export function AgentStudio() {
             )}
             <Button
               size="small"
-              icon={<RefreshCw size={15} />}
+              icon={<RefreshCw size={15} className="studio-action-icon" />}
               disabled={!canWrite || !dirty || saving}
               onClick={() => {
                 setDraft(draftFromAgent(selected));
@@ -923,7 +923,7 @@ export function AgentStudio() {
             <Button
               size="small"
               type="primary"
-              icon={<Save size={15} />}
+              icon={<Save size={15} className="studio-action-icon" />}
               loading={saving}
               disabled={!canWrite || !dirty}
               onClick={() => void save()}

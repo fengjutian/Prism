@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Alert, Button, Input, Select, Space, Switch, Tag, Typography} from "../../shared/ui/kit";
-import {TerminalSquare} from "lucide-react";
+import {Button, Select, Tag} from "../../shared/ui/kit";
+import {CornerDownLeft, Eraser, Info, Plus, ShieldCheck, TerminalSquare, X} from "lucide-react";
 import {api, ApiError} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useUi} from "../../stores/ui";
@@ -18,6 +18,21 @@ interface Entry {
   truncated: boolean;
 }
 
+interface Command {
+  name: string;
+  description: string;
+}
+
+interface ExecResult {
+  status: string;
+  exit_code: number | null;
+  stdout: string;
+  stderr: string;
+  stdout_truncated: boolean;
+  stderr_truncated: boolean;
+  duration_ms: number;
+}
+
 type Mode = "once" | "session";
 
 /**
@@ -33,22 +48,33 @@ type Mode = "once" | "session";
 export function TerminalPage() {
   const {t} = usePreferences();
   const handle = useUi((state) => state.handle);
-  const [catalog, setCatalog] = useState<string[]>([]);
+  const [catalog, setCatalog] = useState<Command[]>([]);
+  const [maxChars, setMaxChars] = useState(500);
   const [sessionsEnabled, setSessionsEnabled] = useState(false);
   const [mode, setMode] = useState<Mode>("once");
   const [sessions, setSessions] = useState<TerminalSession[]>([]);
   const [session, setSession] = useState<TerminalSession | null>(null);
   const [command, setCommand] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [history, setHistory] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const draft = useRef("");
 
   useEffect(() => {
     void api
       .terminalCommands()
       .then((value) => {
-        setCatalog(value.allowed_commands);
+        setCatalog(
+          value.commands.length > 0
+            ? value.commands
+            : value.allowed_commands.map((name) => ({name, description: ""})),
+        );
+        setMaxChars(value.max_command_chars);
         setSessionsEnabled(value.sessions_enabled);
       })
       .catch((error) => handle(error));
@@ -76,6 +102,7 @@ export function TerminalPage() {
   }, [handle]);
 
   const createSession = useCallback(async () => {
+    setCreating(true);
     try {
       const created = await api.terminalCreateSession();
       setSession(created);
@@ -84,6 +111,8 @@ export function TerminalPage() {
     } catch (error) {
       handle(error);
       return null;
+    } finally {
+      setCreating(false);
     }
   }, [handle]);
 
@@ -115,6 +144,28 @@ export function TerminalPage() {
     void refreshSessions();
   }, [refreshSessions]);
 
+  const record = useCallback((text: string, result: ExecResult) => {
+    setEntries((current) =>
+      [
+        ...current,
+        {
+          id: Date.now(),
+          command: text,
+          stdout: result.stdout,
+          stderr: result.stderr,
+          status: result.status,
+          exitCode: result.exit_code,
+          durationMs: result.duration_ms,
+          truncated: result.stdout_truncated || result.stderr_truncated,
+        },
+      ].slice(-50),
+    );
+    setHistory((current) =>
+      current[current.length - 1] === text ? current : [...current, text].slice(-100),
+    );
+    setHistoryIndex(-1);
+  }, []);
+
   async function run() {
     const text = command.trim();
     if (!text || busy) return;
@@ -125,21 +176,7 @@ export function TerminalPage() {
         const active = session ?? (await createSession());
         if (!active) return;
         const result = await api.terminalSessionExec(active.id, text);
-        setEntries((current) =>
-          [
-            ...current,
-            {
-              id: Date.now(),
-              command: text,
-              stdout: result.stdout,
-              stderr: result.stderr,
-              status: result.status,
-              exitCode: result.exit_code,
-              durationMs: result.duration_ms,
-              truncated: result.stdout_truncated || result.stderr_truncated,
-            },
-          ].slice(-50),
-        );
+        record(text, result);
         setSession((current) =>
           current && current.id === active.id
             ? {...current, commands: current.commands + 1, cwd: result.cwd}
@@ -147,23 +184,10 @@ export function TerminalPage() {
         );
       } else {
         const result = await api.terminalExec(text);
-        setEntries((current) =>
-          [
-            ...current,
-            {
-              id: Date.now(),
-              command: text,
-              stdout: result.stdout,
-              stderr: result.stderr,
-              status: result.status,
-              exitCode: result.exit_code,
-              durationMs: result.duration_ms,
-              truncated: result.stdout_truncated || result.stderr_truncated,
-            },
-          ].slice(-50),
-        );
+        record(text, result);
       }
       setCommand("");
+      draft.current = "";
     } catch (error) {
       handle(error);
       // 只有 404 才说明会话被服务端回收了；422（命令被拒）不该把会话丢掉。
@@ -171,6 +195,33 @@ export function TerminalPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** ↑ / ↓ 翻命令历史：第一次按 ↑ 记住当前草稿，翻到底再按 ↓ 还原。 */
+  function recall(direction: "up" | "down") {
+    if (history.length === 0) return;
+    if (direction === "up") {
+      if (historyIndex === -1) draft.current = command;
+      const next = historyIndex === -1 ? history.length - 1 : Math.max(0, historyIndex - 1);
+      setHistoryIndex(next);
+      setCommand(history[next]);
+      return;
+    }
+    if (historyIndex === -1) return;
+    const next = historyIndex + 1;
+    if (next >= history.length) {
+      setHistoryIndex(-1);
+      setCommand(draft.current);
+    } else {
+      setHistoryIndex(next);
+      setCommand(history[next]);
+    }
+  }
+
+  function fill(value: string) {
+    setCommand(value);
+    setHistoryIndex(-1);
+    inputRef.current?.focus();
   }
 
   const remaining = useMemo(() => {
@@ -185,117 +236,245 @@ export function TerminalPage() {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }, [session, clock]);
 
-  const prompt = mode === "session" && session ? `${session.cwd || "/"} $` : "$";
+  const cwd = session?.cwd || "/workspace";
+  const prompt = mode === "session" ? `${cwd} $` : "$";
+  const modeHint =
+    mode === "session"
+      ? t("命令共享同一个临时工作区；会话到期或关闭后回收。")
+      : t("每条命令都在一个干净容器里执行，互不影响。");
+
+  const examples = useMemo(() => {
+    const names = new Set(catalog.map((item) => item.name));
+    return ["pwd", "ls -la", "cat README.md"].filter((sample) => names.has(sample.split(" ")[0]));
+  }, [catalog]);
 
   return (
     <div className="workspace-page terminal-page">
-      <Alert
-        type="info"
-        showIcon
-        message={t("这是受控命令控制台，不是任意 shell。")}
-        description={
-          mode === "session"
-            ? t("会话模式：命令之间共享同一个工作区；会话有存活上限，关闭即回收。")
-            : t("命令之间不保留工作区状态；每次执行都起一个干净容器，并写审计。")
-        }
-      />
-      <div className="terminal-toolbar">
-        <Space size={10} wrap align="center">
-          <Switch
-            checked={mode === "session"}
-            disabled={!sessionsEnabled}
-            checkedChildren={t("终端会话")}
-            unCheckedChildren={t("单次执行")}
-            onChange={(checked) => setMode(checked ? "session" : "once")}
-          />
-          {mode === "session" && (
-            <>
-              <Button
-                size="small"
-                loading={busy}
-                onClick={() => {
-                  setBusy(true);
-                  void createSession().finally(() => setBusy(false));
-                }}
-              >
-                {t("新建终端会话")}
-              </Button>
-              <Select
-                size="small"
-                style={{minWidth: 220}}
-                allowClear
-                placeholder={t("选择终端会话")}
-                value={session?.id}
-                options={sessions.map((item) => ({
-                  value: item.id,
-                  label: `${item.id} · ${item.cwd || "/"} · ${item.commands}`,
-                }))}
-                onChange={(value) => {
-                  setSession(sessions.find((item) => item.id === value) ?? null);
-                }}
-              />
-              {session && (
-                <Button size="small" danger onClick={() => void closeSession(session.id)}>
-                  {t("关闭终端会话")}
-                </Button>
-              )}
-              {remaining && (
-                <Tag color={remaining.startsWith("0:") ? "error" : "default"}>
-                  {t("剩余时间")} {remaining}
-                </Tag>
-              )}
-            </>
-          )}
-        </Space>
-      </div>
-      <div className="terminal-shell" role="log" aria-live="polite">
-        {entries.length === 0 && <p className="muted">{t("试试 ls、cat README.md、grep -r todo .")}</p>}
-        {entries.map((entry) => (
-          <div key={entry.id} className="terminal-entry">
-            <div className="terminal-line">
-              <span className="terminal-prompt">{prompt}</span>
-              <code>{entry.command}</code>
-              <Tag color={entry.exitCode === 0 ? "success" : "error"}>
-                {entry.exitCode === null ? entry.status : `exit ${entry.exitCode}`}
-              </Tag>
-              <span className="muted">{entry.durationMs} ms</span>
-            </div>
-            {entry.stdout && <pre className="terminal-out">{entry.stdout}</pre>}
-            {entry.stderr && <pre className="terminal-err">{entry.stderr}</pre>}
-            {entry.truncated && <div className="muted">{t("输出已截断")}</div>}
+      <header className="terminal-head">
+        <div className="terminal-head-main">
+          <span className="terminal-head-icon" aria-hidden="true">
+            <ShieldCheck size={18} strokeWidth={1.75} />
+          </span>
+          <div className="terminal-head-copy">
+            <h2>{t("受控命令控制台")}</h2>
+            <p>
+              {t("不是任意 shell：只放行白名单命令，逐条审计。")}
+              <span className="terminal-head-sep" aria-hidden="true">
+                ·
+              </span>
+              {modeHint}
+            </p>
           </div>
-        ))}
-        <div ref={endRef} />
-      </div>
-      <div className="terminal-input">
-        <span aria-hidden="true">
-          <TerminalSquare size={16} />
-        </span>
-        <Input
-          value={command}
-          disabled={busy}
-          placeholder={t("输入白名单命令，Enter 执行")}
-          onChange={(event) => setCommand(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) void run();
-          }}
-        />
-        <Button type="primary" loading={busy} onClick={() => void run()}>
-          {t("执行")}
-        </Button>
-      </div>
-      <Space wrap size={[6, 6]} className="terminal-catalog">
-        {catalog.map((name) => (
-          <button key={name} type="button" className="terminal-chip" onClick={() => setCommand(`${name} `)}>
-            {name}
+        </div>
+        <fieldset className="terminal-mode" aria-label={t("执行模式")}>
+          <button
+            type="button"
+            className={`terminal-mode-button${mode === "once" ? " is-active" : ""}`}
+            aria-pressed={mode === "once"}
+            onClick={() => setMode("once")}
+          >
+            {t("单次执行")}
           </button>
-        ))}
-      </Space>
-      <Typography.Paragraph type="secondary" style={{marginTop: 10}}>
-        {mode === "session"
-          ? t("会话工作区在服务端临时目录里，关掉会话即回收；宿主机其它目录不会被挂载。")
-          : t("工作区为只读；需要写文件请用产物/执行器工具，而不是终端。")}
-      </Typography.Paragraph>
+          <button
+            type="button"
+            className={`terminal-mode-button${mode === "session" ? " is-active" : ""}`}
+            aria-pressed={mode === "session"}
+            disabled={!sessionsEnabled}
+            title={sessionsEnabled ? undefined : t("服务端未开启终端会话")}
+            onClick={() => setMode("session")}
+          >
+            {t("终端会话")}
+          </button>
+        </fieldset>
+      </header>
+
+      {mode === "session" && (
+        <div className="terminal-sessionbar">
+          <Button
+            size="small"
+            icon={<Plus size={14} />}
+            loading={creating}
+            disabled={creating}
+            onClick={() => void createSession()}
+          >
+            {t("新建终端会话")}
+          </Button>
+          <Select
+            size="small"
+            className="terminal-session-select"
+            allowClear
+            placeholder={t("选择终端会话")}
+            aria-label={t("选择终端会话")}
+            value={session?.id}
+            options={sessions.map((item) => ({
+              value: item.id,
+              label: `${item.id} · ${item.cwd || "/"} · ${item.commands}`,
+            }))}
+            onChange={(value) => {
+              setSession(sessions.find((item) => item.id === value) ?? null);
+            }}
+          />
+          {session && (
+            <Button
+              size="small"
+              type="text"
+              danger
+              icon={<X size={14} />}
+              onClick={() => void closeSession(session.id)}
+            >
+              {t("关闭终端会话")}
+            </Button>
+          )}
+          {remaining && (
+            <Tag color={remaining.startsWith("0:") ? "error" : "success"}>
+              {t("剩余时间")} {remaining}
+            </Tag>
+          )}
+          {!session && <span className="terminal-session-hint">{t("执行命令时会自动创建一个会话")}</span>}
+        </div>
+      )}
+
+      <section className="terminal-window" aria-label={t("终端输出")}>
+        <div className="terminal-bar">
+          <span className="terminal-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="terminal-bar-title">
+            <TerminalSquare size={13} aria-hidden="true" />
+            {t("受控终端")}
+          </span>
+          <span className="terminal-bar-path" title={cwd}>
+            {cwd}
+          </span>
+          <span className="terminal-bar-actions">
+            <span className="terminal-readonly">{t("只读工作区")}</span>
+            <Button
+              type="text"
+              size="small"
+              icon={<Eraser size={14} />}
+              disabled={entries.length === 0}
+              onClick={() => setEntries([])}
+            >
+              {t("清空")}
+            </Button>
+          </span>
+        </div>
+
+        <div className="terminal-shell" role="log" aria-live="polite">
+          {entries.length === 0 && (
+            <div className="terminal-empty">
+              <span className="terminal-empty-icon" aria-hidden="true">
+                <TerminalSquare size={22} strokeWidth={1.6} />
+              </span>
+              <p className="terminal-empty-title">{t("还没有执行命令")}</p>
+              <p className="terminal-empty-note">{t("从下方可用命令里挑一条，或直接输入后按 Enter。")}</p>
+              {examples.length > 0 && (
+                <div className="terminal-empty-examples">
+                  {examples.map((sample) => (
+                    <button
+                      key={sample}
+                      type="button"
+                      className="terminal-sample"
+                      onClick={() => fill(sample)}
+                    >
+                      {sample}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {entries.map((entry) => (
+            <div key={entry.id} className="terminal-entry">
+              <div className="terminal-line">
+                <span className="terminal-prompt">{prompt}</span>
+                <code className="terminal-command-text">{entry.command}</code>
+                <span className="terminal-entry-meta">
+                  <Tag color={entry.exitCode === 0 ? "success" : "error"}>
+                    {entry.exitCode === null ? entry.status : `exit ${entry.exitCode}`}
+                  </Tag>
+                  <span className="muted">{entry.durationMs} ms</span>
+                </span>
+              </div>
+              {entry.stdout && <pre className="terminal-out">{entry.stdout}</pre>}
+              {entry.stderr && <pre className="terminal-err">{entry.stderr}</pre>}
+              {entry.truncated && <p className="terminal-truncated">{t("输出已截断")}</p>}
+            </div>
+          ))}
+          <div ref={endRef} />
+        </div>
+
+        <div className="terminal-input">
+          <span className="terminal-prompt terminal-input-prompt" aria-hidden="true">
+            {prompt}
+          </span>
+          <input
+            ref={inputRef}
+            className="terminal-command"
+            value={command}
+            disabled={busy}
+            maxLength={maxChars}
+            spellCheck={false}
+            autoComplete="off"
+            aria-label={t("输入白名单命令")}
+            placeholder={t("输入白名单命令，Enter 执行")}
+            onChange={(event) => {
+              setCommand(event.target.value);
+              setHistoryIndex(-1);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                if (history.length === 0) return;
+                event.preventDefault();
+                recall(event.key === "ArrowUp" ? "up" : "down");
+                return;
+              }
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) void run();
+            }}
+          />
+          <kbd className="terminal-kbd">Enter</kbd>
+          <Button
+            type="primary"
+            loading={busy}
+            icon={<CornerDownLeft size={15} />}
+            onClick={() => void run()}
+          >
+            {t("执行")}
+          </Button>
+        </div>
+      </section>
+
+      <section className="terminal-catalog" aria-label={t("可用命令")}>
+        <div className="terminal-catalog-head">
+          <span>{t("可用命令")}</span>
+          <span className="terminal-catalog-count">{catalog.length}</span>
+          <span className="terminal-catalog-hint">{t("点击填入，可继续加参数")}</span>
+        </div>
+        <div className="terminal-chips">
+          {catalog.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              className="terminal-chip"
+              title={item.description || item.name}
+              onClick={() => fill(`${item.name} `)}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <p className="terminal-foot">
+        <Info size={13} aria-hidden="true" />
+        <span>
+          {mode === "session"
+            ? t("会话工作区在服务端临时目录里，关掉会话即回收；宿主机其它目录不会被挂载。")
+            : t("工作区为只读；需要写文件请用产物/执行器工具，而不是终端。")}
+        </span>
+      </p>
     </div>
   );
 }

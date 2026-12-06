@@ -132,17 +132,18 @@ describe("终端会话", () => {
       sessions_enabled: false,
     });
     const container = await render();
-    const toggle = container.querySelector(".ui-switch") as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
+    const modes = container.querySelectorAll<HTMLButtonElement>(".terminal-mode button");
+    expect(modes).toHaveLength(2);
+    expect(modes[1].disabled).toBe(true);
   });
 
   it("切到会话模式后，命令走会话接口而不是单次接口", async () => {
     const container = await render();
-    const toggle = container.querySelector(".ui-switch") as HTMLButtonElement;
-    expect(toggle.disabled).toBe(false);
+    const modes = container.querySelectorAll<HTMLButtonElement>(".terminal-mode button");
+    expect(modes[1].disabled).toBe(false);
 
     await act(async () => {
-      toggle.click();
+      modes[1].click();
     });
 
     const input = container.querySelector(".terminal-input input") as HTMLInputElement;
@@ -171,5 +172,43 @@ describe("终端会话", () => {
     });
     expect(mocks.terminalExec).toHaveBeenCalledWith("ls");
     expect(mocks.terminalSessionExec).not.toHaveBeenCalled();
+  });
+
+  it("点击命令胶囊会填入命令并聚焦输入框", async () => {
+    const container = await render();
+    const chip = container.querySelector(".terminal-chip") as HTMLButtonElement;
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      chip.click();
+    });
+    expect(input.value).toBe("ls ");
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("清空日志不会丢掉命令历史", async () => {
+    const container = await render();
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelectorAll(".terminal-entry")).toHaveLength(1);
+
+    const clear = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((button) =>
+      button.textContent?.includes("清空"),
+    );
+    await act(async () => {
+      clear?.click();
+    });
+    expect(container.querySelectorAll(".terminal-entry")).toHaveLength(0);
+    expect(container.querySelector(".terminal-empty")).not.toBeNull();
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp", bubbles: true, cancelable: true}));
+    });
+    expect(input.value).toBe("ls");
   });
 });

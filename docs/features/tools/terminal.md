@@ -139,11 +139,14 @@ find . -exec touch pwned +
 
 工作区侧栏「终端」页（`frontend/src/pages/workspace/TerminalPage.tsx`）：
 
-- 顶部一个「单次 / 会话」开关（`sessions_enabled` 为 false 时不可切）；
+- 顶部是「单次执行 / 终端会话」分段切换（`sessions_enabled` 为 false 时禁用并给出原因），
+  下方说明文案跟着模式切换；
+- 终端窗口带标题栏：当前目录、只读标记、清空日志；空态给出示例命令；
 - 会话模式下多出：新建会话、会话下拉、关闭会话、剩余时间倒计时；
 - 提示符在会话模式下显示当前目录；
 - 输出按命令分组显示 stdout/stderr/exit code/耗时；
-- 白名单做成可点的 chip，避免用户猜。
+- 白名单做成可点的 chip（悬停显示说明），点击填入输入框并聚焦；
+- ↑ / ↓ 翻命令历史，Enter 执行。
 
 ## 6. 明确不做
 
@@ -183,7 +186,9 @@ find . -exec touch pwned +
 - 硬 TTL 与空闲回收；每租户会话数上限；单会话命令数上限；
 - 文件清单端点；viewer 不能建会话。
 
-`frontend/src/pages/workspace/TerminalPage.test.tsx`（3 条）：
+`frontend/src/pages/workspace/TerminalPage.test.tsx`（5 条）：
 
 - 服务端说会话没开时不给切；切到会话模式后命令走会话接口；
-- 单次模式仍然走单次接口。
+- 单次模式仍然走单次接口；
+- 点击命令 chip 会填入命令并聚焦输入框；
+- 清空日志不影响命令历史（↑ 仍然能召回上一条命令）。

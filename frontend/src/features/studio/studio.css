@@ -175,22 +175,46 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0 12px;
-  flex-wrap: wrap;
+  /* 不折 header：折的是「标签」那一行。否则差几个像素就会把整组保存按钮挤到第二行，
+     标签右边留一大片空白，按钮还悬在下面。 */
+  flex-wrap: nowrap;
   padding: 4px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
 .studio-save-actions {
-  margin-inline-start: auto;
+  flex: none;
   min-width: 0;
   max-width: 100%;
   padding-block: 6px 4px;
 }
 
+/* 头部这组只是「保存 / 还原」这类从属动作：比表单里的按钮再小一号，
+   不跟分区标签抢视觉重量，也免得一行里按钮比标签还高。 */
+.studio-save-actions .ui-button {
+  height: 26px;
+  padding: 0 9px;
+  gap: 5px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.studio-action-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.studio-save-actions .ui-tag {
+  padding: 0 6px;
+  line-height: 18px;
+  font-size: 11px;
+}
+
 /* 分区多了、名字长了就折行，不再横向滚动——scroll 会把最后几个分区藏在看不见的地方。 */
 .studio-sections {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   /* 不拉伸：stretch 会让每个 tab 撑满整行高度，选中态和文字就会被拆到两头。 */
   align-items: center;
