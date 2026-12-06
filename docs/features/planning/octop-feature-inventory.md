@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 377 |
-| 后端代码行 | ~125,000 | 77,472 |
-| API 路由模块 | 55 | 115 个文件、73 个 router、392 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 198 个 ts/tsx、79,062 行、27 个视图 |
+| 后端 Python 文件 | 657 | 380 |
+| 后端代码行 | ~125,000 | 78,346 |
+| API 路由模块 | 55 | 116 个文件、74 个 router、400 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 201 个 ts/tsx、79,600 行、27 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 184 个测试文件、2529 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 185 个测试文件、2539 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.6 倍（≈125,000 行 vs 77,472 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.6 倍（≈125,000 行 vs 78,346 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -295,7 +295,7 @@
 | 平台 | 团队协作 / 插件协议 / AI 网关 / 工作流 DSL | ✅ 完成 |
 | 生态 | 插件市场与 UI 渲染宿主 / 技能包与 SkillHub / 扫描件 OCR | ✅ 完成 |
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
-| 安全 | 资源级授权 ABAC（[abac.md](../governance/abac.md)）/ 按工具调用配额（[tool-call-quota.md](../governance/tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](../governance/audit-anchoring.md)） | ✅ 完成 |
+| 安全 | 资源级授权 ABAC（[abac.md](../governance/abac.md)）/ 按工具调用配额（[tool-call-quota.md](../governance/tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](../governance/audit-anchoring.md)）/ 用户组与按组共享（[user-groups.md](../governance/user-groups.md)） | ✅ 完成 |
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
 | 计划 V1.1 | 审批超时 / 多级审批、专家头像、表达式增强 + 沙箱脚本节点 | ✅ 全部已实现（见 [hitl.md](../workflows/hitl.md)、[agent-avatars.md](../agents/agent-avatars.md)、[workflow-expressions-and-script.md](../workflows/workflow-expressions-and-script.md)） |
 | V1.0 | Agent Studio（单 Agent 工作台：配置 / 真实预览 / 发布） | ✅ 已实现，见 [agent-studio.md](../agents/agent-studio.md) |

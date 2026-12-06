@@ -196,10 +196,14 @@ def decide(
 ) -> AbacDecision:
     """对单个资源做授权判定。
 
-    判定顺序：**分级上限 → ABAC 开关 → 平台超管 → admin 绕过 → 规则**。
+    判定顺序：**分级上限 → ABAC 开关 → 平台超管 → admin 绕过 →
+    deny 规则 → allow 规则 → 组共享 → 默认拒绝**。
     分级上限排在最前面，是因为它回答的是「这个人能不能看这个级别的数据」，
     而不是「要不要走资源规则」——把机密文档给一个上限 L2 的成员，
     就算他命中了 owner 放行规则也不该放行。
+
+    组共享（`resource_grants`）排在规则之后：它只能把「默认拒绝」变成放行，
+    不能盖过一条显式 deny。
     """
     subject: dict[str, Any] | None = None
     if sensitivity.enabled():
@@ -394,9 +398,7 @@ def has_rules(db: Session, *, resource_type: str) -> bool:
     )
 
 
-def granted_resource_ids(
-    db: Session, principal: Principal, *, resource_type: str, action: str
-) -> frozenset[str]:
+def granted_resource_ids(db: Session, principal: Principal, *, resource_type: str, action: str) -> frozenset[str]:
     """当前身份因「按组共享」而可访问的资源 id。
 
     抽成函数是为了让列表接口只查一次库：`visible()` 逐行调 `decide()`，

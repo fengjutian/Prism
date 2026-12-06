@@ -128,7 +128,7 @@ def member_counts(db: Session) -> dict[str, int]:
     rows = db.execute(
         select(UserGroupMember.group_id, func.count(UserGroupMember.id)).group_by(UserGroupMember.group_id)
     )
-    return dict(rows)
+    return dict(rows.all())
 
 
 def group_ids_for_user(db: Session, user_id: str) -> set[str]:
