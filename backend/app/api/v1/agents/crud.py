@@ -26,6 +26,7 @@ from app.services.audit.service import AuditService
 from app.services.conversations.conversation_settings import normalize_knowledge_base_ids
 from app.services.governance import abac
 from app.services.governance.secrets import assert_secrets_exist
+from app.services.identity import user_groups
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import validate_persona_code
 from app.services.skills_catalog.skills import assert_skills_exist
@@ -249,5 +250,7 @@ def delete_agent(
         reason="删除 Agent",
         detail={"name": item.name},
     )
+    # 资源没了，共享记录跟着回收：留着只会让「共享给谁」的列表指向幽灵。
+    user_groups.revoke_resource(db, resource_type="agent", resource_id=agent_id)
     db.delete(item)
     db.commit()

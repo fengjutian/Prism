@@ -42,7 +42,8 @@ def create_conversation(
     db: Session = Depends(get_db),
 ):
     agent = get_or_404(db, Agent, agent_id, "Agent")
-    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    # 共享的 `use` 授权允许在这里开会话，但不允许改 Agent 配置。
+    abac.enforce_agent_use(db, principal, agent=agent)
     item = Conversation(
         agent_id=agent_id,
         title=payload.title,

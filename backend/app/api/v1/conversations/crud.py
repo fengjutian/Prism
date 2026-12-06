@@ -65,7 +65,9 @@ def update_conversation(
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=item)
     agent = db.get(Agent, item.agent_id)
     if agent is not None:
-        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+        # 重命名/改模型属于「使用会话」，不是「改 Agent 配置」：
+        # 被共享 `use` 的人也应该能整理自己开的会话。
+        abac.enforce_agent_use(db, principal, agent=agent)
     if payload.title is not None:
         item.title = payload.title
     if payload.mode is not None:
@@ -95,7 +97,7 @@ def delete_conversation(
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=item)
     agent = db.get(Agent, item.agent_id)
     if agent is not None:
-        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+        abac.enforce_agent_use(db, principal, agent=agent)
     AuditService(db).record(
         action="conversation.delete",
         actor=principal_actor(principal),

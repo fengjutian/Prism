@@ -61,7 +61,8 @@ async def send_message(
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     agent = db.get(Agent, conversation.agent_id)
     if agent is not None:
-        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+        # 发消息是「使用」，共享 `use` 即可；改配置仍要真正的写权限。
+        abac.enforce_agent_use(db, principal, agent=agent)
     # 配额按密钥统计，避免单个 developer 无限制地消耗模型调用。
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)

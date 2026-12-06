@@ -248,6 +248,12 @@ def decide(
     if allows:
         rule = allows[0]
         return AbacDecision(True, f"命中放行规则「{rule.name}」", rule.id, rule.name, True)
+    # 组共享排在 deny / allow 规则之后：它是「额外放行」，不是「无视规则」。
+    if granted is None:
+        granted = granted_resource_ids(db, principal, resource_type=resource_type, action=action)
+    resource_id = str(getattr(resource, "id", "") or "")
+    if resource_id and resource_id in granted:
+        return AbacDecision(True, "资源已通过用户组共享给该身份", None, None, True)
     return AbacDecision(
         False,
         "该资源类型已启用 ABAC，但没有匹配的放行规则（默认拒绝）",
@@ -279,10 +285,30 @@ def enforce(
     if decision.allowed:
         return decision
 
+    _record_deny_and_raise(
+        db,
+        principal,
+        decision,
+        action=action,
+        resource_type=resource_type,
+        resource_id=resource_id or str(getattr(resource, "id", "") or ""),
+    )
+
+
+def _record_deny_and_raise(
+    db: Session,
+    principal: Principal,
+    decision: AbacDecision,
+    *,
+    action: str,
+    resource_type: str,
+    resource_id: str,
+) -> None:
+    """写拒绝审计后抛 403。审计必须在这里自行提交。"""
     AuditService(db).record(
         action="abac.deny",
         actor="anonymous" if principal.is_anonymous else f"key:{principal.key_id}",
-        resource=f"{resource_type}:{resource_id or getattr(resource, 'id', '')}",
+        resource=f"{resource_type}:{resource_id}",
         decision="deny",
         reason=decision.reason,
         detail={
@@ -301,7 +327,7 @@ def enforce(
         status_code=403,
         details={
             "resource_type": resource_type,
-            "resource_id": resource_id or getattr(resource, "id", ""),
+            "resource_id": resource_id,
             "action": action,
             "rule": decision.rule_name,
         },
@@ -337,6 +363,7 @@ def visible(
     rules = load_rules(db, resource_type=resource_type, action=action)
     if not rules:
         return materialized
+    granted = granted_resource_ids(db, principal, resource_type=resource_type, action=action)
     return [
         item
         for item in materialized
@@ -347,6 +374,7 @@ def visible(
             resource_type=resource_type,
             resource=item,
             rules=rules,
+            granted=granted,
         ).allowed
     ]
 
@@ -363,6 +391,52 @@ def has_rules(db: Session, *, resource_type: str) -> bool:
             .limit(1)
         )
         is not None
+    )
+
+
+def granted_resource_ids(
+    db: Session, principal: Principal, *, resource_type: str, action: str
+) -> frozenset[str]:
+    """当前身份因「按组共享」而可访问的资源 id。
+
+    抽成函数是为了让列表接口只查一次库：`visible()` 逐行调 `decide()`，
+    每行都查一次组关系会让列表变成 N+1。
+    """
+    return user_groups.granted_resource_ids(
+        db,
+        principal.user_id or principal.key_id,
+        resource_type=resource_type,
+        action=action,
+    )
+
+
+def can_use_agent(db: Session, principal: Principal, agent: Any) -> bool:
+    """「能用这个 Agent 开新会话」：写权限，或组共享里的 `use` 授权。
+
+    为什么不能直接用 `write`：共享的语义是「可以在它上面开会话」，
+    不是「可以改它的提示词」。改配置仍然只看 `decide(write)`。
+    """
+    if decide(db, principal, action="write", resource_type="agent", resource=agent).allowed:
+        return True
+    grants = granted_resource_ids(db, principal, resource_type="agent", action="use")
+    return str(getattr(agent, "id", "") or "") in grants
+
+
+def enforce_agent_use(db: Session, principal: Principal, *, agent: Any) -> None:
+    """会话创建 / 发消息 / 团队运行前的准入：写权限或 `use` 共享。"""
+    decision = decide(db, principal, action="write", resource_type="agent", resource=agent)
+    if decision.allowed:
+        return
+    grants = granted_resource_ids(db, principal, resource_type="agent", action="use")
+    if str(getattr(agent, "id", "") or "") in grants:
+        return
+    _record_deny_and_raise(
+        db,
+        principal,
+        AbacDecision(False, decision.reason, decision.rule_id, decision.rule_name, decision.enforced),
+        action="use",
+        resource_type="agent",
+        resource_id=str(getattr(agent, "id", "") or ""),
     )
 
 
