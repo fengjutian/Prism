@@ -9,8 +9,9 @@
 * 可选主机白名单 `WORKFLOW_HTTP_ALLOWED_HOSTS`；为空时允许所有公网主机；
 * 响应按 `max_response_bytes` 截断，请求头限制长度。
 
-DNS 重绑定只能做到「解析结果里任一地址是私网就拒绝」；要彻底防住需要固定解析
-结果再直连 IP。当前实现与平台其他出网点位保持同一档：先解析、按解析结果判定。
+DNS 重绑定只能做到「解析结果里任一地址是私网就拒绝」+「连接建立后复核真实对端
+地址」；要彻底防住需要在建连前固定解析结果再直连 IP。当前实现在读到响应体之前
+复核 socket 的对端地址，把 rebinding 的窗口压到「请求头已发出、正文未读」。
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
+import os
 import socket
 from typing import Any
 from urllib.parse import urlparse
@@ -49,14 +51,46 @@ def _is_private_address(value: str) -> bool:
         address = ipaddress.ip_address(value)
     except ValueError:
         return True
-    return (
-        address.is_private
-        or address.is_loopback
-        or address.is_link_local
-        or address.is_reserved
-        or address.is_multicast
-        or address.is_unspecified
-    )
+    # `not is_global` 是总闸：它同时盖住回环、RFC1918、链路本地、保留段，
+    # 以及 `is_private` 不认的 100.64.0.0/10（CGNAT / 部分云的内网段）。
+    return not address.is_global
+
+
+_PROXY_ENV_VARS = (
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+)
+
+
+def _egress_proxy_configured() -> bool:
+    """env 里配了出口代理时，socket 对端是代理而不是目标站。
+
+    这种情况下对端复核会把「连到 127.0.0.1:3128 的公司代理」误判成 SSRF；
+    真正的出口管控本来就在代理那一层，所以跳过复核、保留解析前校验。
+    """
+    return any(os.environ.get(name) for name in _PROXY_ENV_VARS)
+
+
+def _assert_public_peer(response: Any) -> None:
+    """连接建立后复核**实际连上的地址**，堵住 DNS rebinding 的时间窗。
+
+    只校验解析结果挡不住 rebinding：校验时域名返回公网 IP，httpx 自己再解析
+    一次时返回 127.0.0.1。响应头已经回来、正文还没读，此时读 socket 的真实
+    对端地址最可靠；读不到就拒绝（fail-closed）。
+    """
+    stream = response.extensions.get("network_stream")
+    try:
+        address = stream.get_extra_info("server_addr") if stream is not None else None
+    except Exception:  # noqa: BLE001 - 取不到对端地址一律按不可信处理
+        address = None
+    if not address:
+        raise HttpPolicyError("http_blocked", "无法确认连接的对端地址，已拒绝")
+    if _is_private_address(str(address[0])):
+        raise HttpPolicyError("http_blocked", "连接落在私网/环回地址，已拒绝")
 
 
 async def _resolve(host: str, port: int) -> list[str]:
@@ -123,6 +157,15 @@ async def fetch_http(
         ):
             chunks: list[bytes] = []
             total = 0
+            # 注入 transport（测试的 MockTransport）时没有真实 socket，
+            # 跳过对端复核；生产路径（transport=None）必须复核。
+            if (
+                transport is None
+                and check_dns
+                and not settings.workflow_http_allow_private
+                and not _egress_proxy_configured()
+            ):
+                _assert_public_peer(response)
             async for chunk in response.aiter_bytes():
                 remaining = limit + 1 - total
                 if remaining <= 0:

@@ -88,6 +88,33 @@ def test_private_hosts_can_be_allowed_explicitly(monkeypatch):
     skill_source._assert_public_url("http://10.0.0.5/internal")
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://169.254.169.254/latest",
+        "http://10.0.0.5/repo.git",
+        "ssh://git@127.0.0.1/repo",
+        "git://192.168.1.1/repo",
+        "http://100.64.0.1/repo.git",
+    ],
+)
+def test_clone_urls_to_internal_hosts_are_rejected(url):
+    """`git+` / `*.git` 以前绕过公网校验，这里锁住克隆路径的地址检查。"""
+    with pytest.raises(skill_source.SkillSourceError):
+        skill_source._assert_clone_url(url)
+
+
+def test_public_clone_urls_are_allowed():
+    skill_source._assert_clone_url("https://93.184.216.34/repo.git")
+    # ssh 的 user 是协议的一部分（git@），不应该按「URL 带凭证」拒绝。
+    skill_source._assert_clone_url("ssh://git@93.184.216.34/repo")
+
+
+def test_clone_url_with_password_is_rejected():
+    with pytest.raises(skill_source.SkillSourceError):
+        skill_source._assert_clone_url("ssh://git:secret@example.com/repo")
+
+
 # ---------------------------------------------------------------------------
 # 解包安全
 # ---------------------------------------------------------------------------

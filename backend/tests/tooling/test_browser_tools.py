@@ -220,6 +220,25 @@ def test_navigate_rejects_missing_url(monkeypatch):
     assert exc.value.status_code == 422
 
 
+def test_navigate_rejects_backslash_host_override(monkeypatch):
+    """`https://evil\\@allowed.example/`：urlsplit 认为主机是 allowed，Chrome 去 evil。"""
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_allowed_hosts", "allowed.example")
+
+    with pytest.raises(AppError) as exc:
+        asyncio.run(
+            run_browser_tool(
+                BROWSER_NAVIGATE_TOOL,
+                {"url": "https://evil.example\\@allowed.example/"},
+            )
+        )
+    assert exc.value.status_code == 422
+    assert "反斜杠" in exc.value.message
+
+    # 跳转后的复查同样不能把这种 URL 当成白名单主机。
+    assert not _tab_url_allowed("https://evil.example\\@allowed.example/", ("allowed.example",))
+
+
 def test_navigate_rejects_host_outside_allowlist(monkeypatch):
     monkeypatch.setattr(settings, "browser_enabled", True)
     monkeypatch.setattr(settings, "browser_allowed_hosts", "example.com")

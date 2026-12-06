@@ -241,7 +241,9 @@ def is_internal_ip(ip: str) -> bool:
         return True
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         return is_internal_ip(str(addr.ipv4_mapped))
-    return bool(addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_multicast or addr.is_reserved)
+    # `not is_global` 比逐个列 is_private/is_reserved 更严：100.64.0.0/10
+    # （CGNAT / 部分云的内网段）既不是 private 也不是 reserved，但同样不可达。
+    return not addr.is_global
 
 
 def resolve_target_ip(host: str) -> list[str]:

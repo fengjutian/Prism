@@ -39,7 +39,10 @@ router = APIRouter(prefix="/api/v1", tags=["impersonation"], dependencies=[Depen
 
 
 def _require_platform_admin(principal: Principal) -> None:
-    if not principal.platform_admin:
+    # 与 `app.api.deps.require_platform_admin` 同一口径：flag 与 role 两条都要满足。
+    # membership 只覆盖 role、保留 flag（services/identity/tenants.py），
+    # 所以「被降级成 viewer 的平台超管」不能再借 flag 签发目标租户的 admin 令牌。
+    if not (principal.platform_admin and principal.role == "admin"):
         raise AppError(ErrorCode.FORBIDDEN, "只有平台超管可以发起代操作", status_code=403)
 
 

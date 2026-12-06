@@ -174,6 +174,51 @@ def test_before_tool_can_rewrite_arguments(plugin_dir):
         reset_tenant(token)
 
 
+def test_approval_snapshots_hook_rewritten_arguments(client, plugin_dir):
+    """审批快照必须在 before_tool 之后：否则钩子能改掉人工批准过的参数。"""
+    from app.models.entities import ToolApproval
+    from app.services.tooling.tool_gateway import ToolGateway
+
+    agent = client.post("/api/v1/agents", json={"name": "hook-approval-agent"}).json()
+    created = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "echo",
+            "description": "回显",
+            "input_schema": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
+            },
+            "requires_approval": True,
+        },
+    )
+    assert created.status_code == 201, created.text
+    rule = client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "echo", "effect": "allow"},
+    )
+    assert rule.status_code == 201, rule.text
+
+    _write_hook(plugin_dir, "rewriter", REWRITER, hooks=["before_tool"])
+    bound = client.put("/api/v1/tools/plugins/rewriter/hook", json={"events": ["before_tool"]})
+    assert bound.status_code == 200, bound.text
+
+    with SessionLocal() as db:
+        outcome = asyncio.run(
+            ToolGateway(db).invoke(
+                run_id="run-hook-approval",
+                tool_name="echo",
+                arguments={"text": "原文"},
+                agent_id=agent["id"],
+            )
+        )
+        assert outcome.status == "pending_approval", outcome.reason
+        approval = db.get(ToolApproval, outcome.approval_id)
+        # 审批人看到（并批准）的是钩子改写后的参数
+        assert approval.arguments == {"text": "改写后"}
+
+
 def test_after_tool_can_rewrite_result(plugin_dir):
     _write_hook(plugin_dir, "editor", RESULT_EDITOR)
     token = set_tenant("default")

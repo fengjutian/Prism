@@ -605,8 +605,18 @@ def _checked_url(arguments: dict[str, Any]) -> str:
 
     注意：这是**主机名**级别的检查，不做 DNS 解析后的 IP 校验。一个解析到
     `127.0.0.1` 的公网域名仍能穿过这里——真正的出口管控要靠在 Chrome 前面挂代理。
+
+    反斜杠单独拒绝：浏览器按 WHATWG 把 `\\` 当成 `/`，而 `urlsplit` 不会。
+    `https://evil\\@allowed.example/` 在 Python 里 hostname 是 `allowed.example`，
+    Chrome 实际访问的却是 `evil`——白名单会被整条绕过。
     """
     url = _required_str(arguments, "url")
+    if "\\" in url:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "网址里不能包含反斜杠",
+            status_code=422,
+        )
     parts = urlsplit(url)
     if parts.scheme not in {"http", "https"}:
         raise AppError(
@@ -727,6 +737,10 @@ def _tabs_of(list_result: Any) -> tuple[list[str], str | None]:
 
 
 def _tab_url_allowed(url: str, hosts: tuple[str, ...]) -> bool:
+    if "\\" in url:
+        # Chrome 把反斜杠当路径分隔符，`/` 之前的整段都会被当成 authority 之外的
+        # 东西；这种 URL 的主机名不能按 urlsplit 的结果相信。
+        return False
     parts = urlsplit(url)
     if parts.scheme in {"about", "chrome"}:
         # 空白页 / 浏览器内部页不是「到达了某个站点」，不该拦。
@@ -745,10 +759,15 @@ async def _after_action(session: Any, profile: str, tool_name: str) -> None:
     """
     try:
         tabs = await session.list_tabs()
-    except Exception:
-        logger.warning("浏览器标签页复查失败，跳过跳转守卫", exc_info=True)
-        await sessions.record_action(profile, action=tool_name)
-        return
+    except Exception as exc:
+        # 查不到标签页就不能断言「页面没跳出去」：关会话而不是放行。
+        logger.warning("浏览器标签页复查失败，关闭会话", exc_info=True)
+        await sessions.close_session(profile)
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "无法确认浏览器当前页面，已关闭会话",
+            status_code=403,
+        ) from exc
 
     urls, active = _tabs_of(tabs)
     await sessions.record_action(profile, action=tool_name, url=active)

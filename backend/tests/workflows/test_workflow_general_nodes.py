@@ -116,6 +116,45 @@ def test_http_blocks_private_addresses():
     assert error.value.code == "http_blocked"
 
 
+def test_http_blocks_cgnat_addresses():
+    """100.64.0.0/10 不是 private 也不是 reserved，但同样不该被访问。"""
+    with pytest.raises(HttpPolicyError) as error:
+        asyncio.run(fetch_http(url="http://100.64.0.1/repo.zip"))
+    assert error.value.code == "http_blocked"
+
+
+def test_connected_peer_is_rechecked_after_connect():
+    """DNS rebinding 的最后一道：连接建立后复核 socket 的真实对端地址。"""
+    from types import SimpleNamespace
+
+    from app.workflows import http_node
+
+    class _Stream:
+        def get_extra_info(self, name):
+            assert name == "server_addr"
+            return ("127.0.0.1", 80)
+
+    with pytest.raises(HttpPolicyError) as error:
+        http_node._assert_public_peer(SimpleNamespace(extensions={"network_stream": _Stream()}))
+    assert error.value.code == "http_blocked"
+
+    # 拿不到对端地址时 fail-closed，而不是放行。
+    with pytest.raises(HttpPolicyError):
+        http_node._assert_public_peer(SimpleNamespace(extensions={}))
+
+
+def test_egress_proxy_env_skips_peer_recheck(monkeypatch):
+    """配了出口代理时 socket 对端是代理，不能按「连到私网」误杀。"""
+    from app.workflows import http_node
+
+    for name in http_node._PROXY_ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+    assert http_node._egress_proxy_configured() is False
+
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
+    assert http_node._egress_proxy_configured() is True
+
+
 def test_http_blocks_userinfo_and_non_http():
     with pytest.raises(HttpPolicyError):
         asyncio.run(fetch_http(url="https://user:pass@example.com"))

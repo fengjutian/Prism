@@ -232,6 +232,18 @@ class ToolGateway:
                     status_code=403,
                     details={"reason": decision.reason},
                 )
+            # ---- 第 3.5 步：before_tool 钩子 ----
+            # 放在审批快照**之前**：审批人看到的参数必须就是真正执行的参数。
+            # 反过来（快照后再让钩子改写）等于钩子可以绕过人工审批。
+            # 审批通过后的重放直接用已批准的参数，不再跑钩子——否则钩子能把
+            # 批准过的调用改成别的内容。放在策略之后：策略拒绝的调用不该
+            # 触发第三方钩子代码。
+            if not approved:
+                arguments = await apply_before_tool(
+                    self._db, agent_id=agent_id, tool_name=tool_name, arguments=arguments
+                )
+                # 钩子是第三方代码：改写后必须重新过 Schema，不能成为绕过校验的后门。
+                registry.validate_arguments(tool, arguments)
             # 团队会话里的派发只能落在成员上。写在授权阶段而不是执行阶段：
             # 模型完全可以生成一个不在团队里的 agent_id，必须在派生运行之前拒掉，
             # 而且「不可授权」应该表现为 denied，而不是执行失败。
@@ -329,18 +341,6 @@ class ToolGateway:
                 tool_name=tool_name,
                 invocation_id=invocation.id,
             )
-        except AppError as exc:
-            return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
-
-        # ---- 第 4.55 步：before_tool 钩子 ----
-        # 放在 secret 解析**之前**：钩子是第三方代码，不该看到明文 secret。
-        # 钩子可以拒绝（变成 policy_denied）或改写参数；改写后要重新过一遍
-        # Schema——否则「钩子」就成了绕过参数校验的后门。
-        try:
-            arguments = await apply_before_tool(
-                self._db, agent_id=agent_id, tool_name=tool_name, arguments=arguments
-            )
-            registry.validate_arguments(tool, arguments)
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 

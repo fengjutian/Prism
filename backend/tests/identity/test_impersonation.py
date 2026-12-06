@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.tenancy import DEFAULT_TENANT
 from app.db.session import SessionLocal
-from app.models.entities import ImpersonationGrant
+from app.models.entities import ImpersonationGrant, Membership
 from app.services.identity.api_keys import ApiKeyService
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
@@ -46,6 +46,21 @@ def test_create_grant_returns_a_one_time_token(client, tenant_key):
     assert len(listing) == 1
     # 列表永远不回传令牌
     assert "token" not in listing[0]
+
+
+def test_downgraded_platform_admin_cannot_impersonate(client, tenant_key):
+    """平台超管标记 + 租户角色 viewer 不满足「flag 与 role 都要」的约定。"""
+    tenant_key("tenant-b")
+    with SessionLocal() as db:
+        key, raw = ApiKeyService(db).create(name="demoted-admin", role="admin", tenant_id=DEFAULT_TENANT)
+        key.is_platform_admin = True
+        db.add(Membership(subject=key.id, role="viewer", tenant_id=DEFAULT_TENANT))
+        db.commit()
+
+    # 成员关系把角色降到 viewer，但 platform_admin 标记仍保留
+    assert client.get("/api/v1/me", headers=H(raw)).json()["role"] == "viewer"
+    assert _grant(client, raw).status_code == 403
+    assert client.get("/api/v1/impersonation/grants", headers=H(raw)).status_code == 403
 
 
 def test_read_only_token_reads_the_target_tenant_and_blocks_writes(client, tenant_key):

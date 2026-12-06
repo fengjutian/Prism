@@ -145,6 +145,14 @@ def test_dns_rebinding_to_internal_ip_is_rejected():
     assert decision.reason == "internal-address"
 
 
+def test_cgnat_addresses_count_as_internal():
+    """100.64.0.0/10 既不是 private 也不是 reserved，但同样不该被直连。"""
+    assert egress_proxy.is_internal_ip("100.64.0.1") is True
+    assert egress_proxy.is_internal_ip("93.184.216.34") is False
+    # IPv4-mapped IPv6 仍按内嵌地址判定
+    assert egress_proxy.is_internal_ip("::ffff:127.0.0.1") is True
+
+
 def test_failed_resolution_is_rejected():
     rules = parse_allowlist("api.example.com")
     decision = evaluate_target("api.example.com", 443, rules, {443}, [])

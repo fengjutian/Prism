@@ -103,26 +103,20 @@ def _is_forbidden_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
 
     拦的是**能打到本机或内网**的地址：回环、私有网段、链路本地（含云元数据
     地址 169.254.169.254）、保留地址与组播。
+
+    用 `is_global` 做总闸而不是逐个列 `is_private/is_reserved`：后者漏掉了
+    100.64.0.0/10（CGNAT / 部分云的内网段）——它既不是 private 也不是
+    reserved，但同样不该被访问。
     """
-    if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_reserved:
-        return True
-    if ip.is_multicast or ip.is_unspecified:
+    if not ip.is_global:
         return True
     # IPv4 映射的 IPv6（::ffff:127.0.0.1）也要拦。
     mapped = getattr(ip, "ipv4_mapped", None)
     return bool(mapped is not None and _is_forbidden_ip(mapped))
 
 
-def _assert_public_url(url: str) -> None:
-    """只允许公网地址；内网/回环/带凭证的 URL 一律拒绝。"""
-    parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"}:
-        raise SkillSourceError(f"只支持 http/https 地址，收到 {parsed.scheme or '空'}")
-    if parsed.username or parsed.password:
-        raise SkillSourceError("地址里不能带用户名或密码")
-    host = parsed.hostname
-    if not host:
-        raise SkillSourceError("地址里没有主机名")
+def _assert_public_host(host: str) -> None:
+    """解析主机名，任一地址落在内网/回环/保留段就拒绝。"""
     if _allow_private_hosts():
         return
     try:
@@ -141,6 +135,42 @@ def _assert_public_url(url: str) -> None:
                 f"拒绝访问内网地址（{host} → {ip}）。"
                 "自托管内网场景可设置 SKILL_SOURCE_ALLOW_PRIVATE_HOSTS=1 放开。"
             )
+
+
+def _assert_public_url(url: str) -> None:
+    """只允许公网地址；内网/回环/带凭证的 URL 一律拒绝。"""
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"}:
+        raise SkillSourceError(f"只支持 http/https 地址，收到 {parsed.scheme or '空'}")
+    if parsed.username or parsed.password:
+        raise SkillSourceError("地址里不能带用户名或密码")
+    host = parsed.hostname
+    if not host:
+        raise SkillSourceError("地址里没有主机名")
+    _assert_public_host(host)
+
+
+def _assert_clone_url(url: str) -> None:
+    """git clone 的地址检查。
+
+    `git+http(s)://…` 与 `*.git` 以前只做协议白名单就交给 `git clone`，
+    等于把「连不连内网」交给 git 决定——模型给一个内网地址就能从服务器
+    的网络位置探测内网（盲 SSRF）。这里对**所有**克隆地址先做解析检查：
+    http(s) 走完整 URL 校验，ssh/git 只校验主机解析结果（git@ 是协议的一部分，
+    不能按「带凭证」拒绝），但仍拦住回环/RFC1918/元数据地址。
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https", "ssh", "git"}:
+        raise SkillSourceError(f"不支持的 git 地址协议：{parsed.scheme or '空'}")
+    if parsed.password:
+        raise SkillSourceError("git 地址里不能带密码")
+    if parsed.scheme in {"http", "https"}:
+        _assert_public_url(url)
+        return
+    host = parsed.hostname
+    if not host:
+        raise SkillSourceError("git 地址里没有主机名")
+    _assert_public_host(host)
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -282,6 +312,8 @@ def _github_source(url: str) -> tuple[str, str, str] | None:
 
 def _clone(url: str, target: Path, *, ref: str = "") -> None:
     """浅克隆一个仓库。"""
+    # 放在最前面：所有克隆路径（GitHub 页面、git+、*.git）都要先过地址检查。
+    _assert_clone_url(url)
     executable = shutil.which("git")
     if executable is None:
         raise SkillSourceError("本机没有 git，无法从仓库安装技能", status_code=503)
