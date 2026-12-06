@@ -1,7 +1,10 @@
-"""边界检查：包不能悄悄依赖宿主（FastAPI / SQLAlchemy / app.*）。
+"""边界检查：库本身不能依赖宿主，只有显式的 `server/` 可以依赖 Web 框架。
 
 这条测试是「独立包」这个承诺的执行者。没有它，半年后一定有人在这里
 `from app.core.config import settings`，然后包就再也装不进别的进程了。
+
+L2 的 `server/` 是例外：它本来就是一个 FastAPI 应用（`[server]` extra），
+允许 fastapi / starlette / uvicorn；但仍禁止 SQLAlchemy 与宿主代码。
 """
 
 from __future__ import annotations
@@ -10,12 +13,18 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "prism_gateway"
-FORBIDDEN_ROOTS = {"fastapi", "starlette", "sqlalchemy", "alembic", "app", "uvicorn"}
+SERVER = SRC / "server"
+CORE_FORBIDDEN_ROOTS = {"fastapi", "starlette", "sqlalchemy", "alembic", "app", "uvicorn"}
+SERVER_FORBIDDEN_ROOTS = {"sqlalchemy", "alembic", "app"}
 FORBIDDEN_CALLS = {"os.environ", "os.getenv", "dotenv"}
 
 
-def _python_files() -> list[Path]:
-    return sorted(SRC.rglob("*.py"))
+def _python_files(root: Path = SRC) -> list[Path]:
+    return sorted(root.rglob("*.py"))
+
+
+def _core_files() -> list[Path]:
+    return [path for path in _python_files() if SERVER not in path.parents]
 
 
 def _imported_roots(tree: ast.AST) -> set[str]:
@@ -38,19 +47,30 @@ def _dedotted(node: ast.AST) -> str:
     return ".".join(reversed(parts))
 
 
-def test_package_does_not_import_host_frameworks():
+def test_core_does_not_import_host_frameworks():
     offenders: dict[str, set[str]] = {}
-    for path in _python_files():
+    for path in _core_files():
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        bad = _imported_roots(tree) & FORBIDDEN_ROOTS
+        bad = _imported_roots(tree) & CORE_FORBIDDEN_ROOTS
         if bad:
             offenders[str(path.relative_to(SRC))] = bad
     assert offenders == {}
 
 
-def test_package_does_not_read_environment():
+def test_server_only_depends_on_web_framework():
+    offenders: dict[str, set[str]] = {}
+    for path in _python_files(SERVER):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        bad = _imported_roots(tree) & SERVER_FORBIDDEN_ROOTS
+        if bad:
+            offenders[str(path.relative_to(SRC))] = bad
+    assert offenders == {}
+
+
+def test_library_does_not_read_environment():
+    """只有显式启动的 `server/cli.py` 读环境变量。"""
     offenders: list[str] = []
-    for path in _python_files():
+    for path in _core_files():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute | ast.Name) and _dedotted(node) in FORBIDDEN_CALLS:

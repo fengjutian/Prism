@@ -16,8 +16,22 @@ services:
       # 想用 MySQL：设 `DATABASE_URL=mysql+pymysql://agent:agent@mysql:3306/agent_platform`
       # 并加 `--profile mysql` 一起启动（见 README「SQLite → MySQL」）。
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/agent_platform.db}
+      # L2 独立网关的服务凭据；留空时内部接口关闭（默认 L1 进程内调度）。
+      CHANNEL_GATEWAY_SERVICE_KEY: ${CHANNEL_GATEWAY_SERVICE_KEY:-}
     ports: ["8000:8000"]
     volumes: ["agent-data:/app/data"]
+  # 可选：L2 独立网关进程（--profile channel-gateway）。
+  # 回调先到网关，网关通过带服务签名的内部接口问后端；默认不启用。
+  channel-gateway:
+    profiles: ["channel-gateway"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["prism-gateway", "serve", "--listen", "0.0.0.0:8090", "--backend", "http://backend:8000"]
+    environment:
+      CHANNEL_GATEWAY_SERVICE_KEY: ${CHANNEL_GATEWAY_SERVICE_KEY:?set CHANNEL_GATEWAY_SERVICE_KEY}
+    ports: ["8090:8090"]
+    depends_on: [backend]
   # 可选：MySQL 8.0。默认不启动，用 `--profile mysql` 打开。
   # MySQL 只接受表达式形式的 TEXT/JSON 默认值（8.0.13+），所以镜像钉在 8.0。
   mysql:

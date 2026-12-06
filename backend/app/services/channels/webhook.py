@@ -178,7 +178,7 @@ def _safe_error(exc: BaseException) -> str:
     return f"{type(exc).__name__}"[:_ERROR_MAX_CHARS]
 
 
-def _mark_event(
+def mark_event(
     tenant_id: str,
     channel_id: str,
     event_id: str,
@@ -247,7 +247,7 @@ async def process_channel_event(
             with SessionLocal() as db:
                 channel = db.get(Channel, channel_id)
                 if channel is None or not channel.enabled:
-                    _mark_event(
+                    mark_event(
                         tenant_id,
                         channel_id,
                         message.event_id,
@@ -293,7 +293,7 @@ async def process_channel_event(
                 admission.release()
 
         if not result.ok:
-            _mark_event(
+            mark_event(
                 tenant_id,
                 channel_id,
                 message.event_id,
@@ -309,7 +309,7 @@ async def process_channel_event(
             await manager.deliver(message, result.reply)
         except Exception as exc:
             _log_delivery_failure(channel_id, exc)
-            _mark_event(
+            mark_event(
                 tenant_id,
                 channel_id,
                 message.event_id,
@@ -321,7 +321,7 @@ async def process_channel_event(
             )
             return
 
-        _mark_event(
+        mark_event(
             tenant_id,
             channel_id,
             message.event_id,

@@ -200,6 +200,11 @@ class Settings(BaseSettings):
     channel_gateway_timeout_seconds: float = 120.0
     # 同一个渠道实例最多同时处理多少条消息；满了回 503，让平台自己重试。
     channel_gateway_max_inflight: int = 100
+    # L2 独立进程模式：网关进程与后端之间的服务凭据。
+    # 为空 = 内部接口关闭（默认走 L1 进程内调度）。
+    channel_gateway_service_key: str = ""
+    # 服务签名的有效时间窗（秒）；超过就拒绝，避免重放。
+    channel_gateway_service_skew_seconds: int = 60
     # MCP 服务器清单，形如 MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
     mcp_servers: dict[str, McpServerConfig] = Field(default_factory=dict)
     data_egress_enabled: bool = False
