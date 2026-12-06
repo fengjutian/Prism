@@ -26,7 +26,7 @@ from .events import (
 )
 from .hooks import Hooks
 from .ports import ModelDelta, ModelDone, ModelPort, ToolPort
-from .types import Reply, RunResult, ToolOutcome
+from .types import Reply, RunResult
 
 
 @dataclass
@@ -143,13 +143,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             if tool_limit is not None and tool_call_count >= tool_limit:
                 # 超出上限：不执行，但要回一条 error 结果，保证 tool_calls 成对。
                 tool_limit_hit = True
-                outcome = ToolOutcome(
-                    status="error",
-                    error_code="tool_call_budget_exhausted",
-                    error_message=(
-                        f"已达到单次运行的工具调用次数上限 {int(tool_limit)} 次，这次调用未执行。"
-                    ),
-                )
+                outcome = hooks.tool_budget_outcome(call, limit=int(tool_limit))
                 yield ToolStarted(turn, call)
                 yield ToolFinished(turn, call, outcome)
                 ctx.append(hooks.build_tool_message(call, outcome))

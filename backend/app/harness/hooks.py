@@ -64,6 +64,18 @@ class Hooks:
         """工具执行前的拦截点。返回 outcome 表示**拦下**（不调用端口）。"""
         return None
 
+    def tool_budget_outcome(self, call: ToolCall, *, limit: int) -> ToolOutcome:
+        """工具调用次数超上限时回给模型的那条结果。
+
+        循环不自己造：平台上这条结果要走既有的「工具结果 → 模型消息」转换，
+        形状由适配器决定（envelope、渲染器名、审计字段）。
+        """
+        return ToolOutcome(
+            status="error",
+            error_code="tool_call_budget_exhausted",
+            error_message=f"已达到单次运行的工具调用次数上限 {limit} 次，这次调用未执行。",
+        )
+
     async def after_tool_call(self, ctx: RunContext, call: ToolCall, outcome: ToolOutcome) -> ToolOutcome:
         """工具结果的改写点（旁路剥离、脱敏、补渲染器名……）。"""
         return outcome
@@ -77,6 +89,7 @@ class Hooks:
 
     def max_turns_message(self, limit: int) -> str:
         return f"（已达到单次运行的工具调用轮次上限 {limit}，未能给出最终回答。）"
+
     def build_assistant_message(self, reply: Reply) -> Message:
         """把一轮回复写成 assistant 消息（含 tool_calls）。"""
         if not reply.tool_calls:

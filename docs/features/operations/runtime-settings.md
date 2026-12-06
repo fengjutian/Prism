@@ -72,13 +72,25 @@ pydantic 也会把字段名记进去，而赋值往往会被还原、**字段名
 ### 3.2 白名单：只开放行为参数
 
 `backend/app/core/runtime_config.py` 的 `WHITELIST` 逐个列出可配置的键
-（13 个：上下文预算、工具轮次、输出 token 上界、知识库召回条数……）。
+（21 个：上下文预算、工具轮次、单次运行时长与工具次数上限、输出 token 上界、知识库召回条数……）。
 
 - **凭据类键（`model_api_key` 等）不在白名单里**，写它们一律 422。
   凭据归 [secrets.md](../governance/secrets.md) 与供应商目录管；走这条路等于给界面开了一条
   「绕过 Secret 治理」的后门。
 - 每个键都声明了类型与取值范围，越界或类型不对一律 422。
 - 每个键都必须在 `Settings` 里有同名字段，否则就没有「环境变量 / 默认值」这一层。
+
+其中 `max_run_seconds` / `max_tool_calls_per_run` 是**运行时硬上限**，与
+`max_tool_iterations`（模型往返轮次）不是一回事：
+
+| 键 | 管什么 | 触发时 |
+|---|---|---|
+| `max_tool_iterations` | 模型 ⇄ 工具往返几轮 | 用 `max_iterations_message` 收尾 |
+| `max_run_seconds` | 一次运行的**墙钟**（秒），0 = 关闭 | 用已有回答收尾 + `run.limit_reached` |
+| `max_tool_calls_per_run` | 一次运行**真正执行**的工具次数，0 = 关闭 | 超出的调用不执行、回一条 error 结果，然后收尾 |
+
+三者在 `app/harness/loop.py` 的 `LoopConfig` 上都是显式参数：harness 不认识
+`settings`，适配器（`agent_harness._config()`）负责把运行时配置换算成它们。
 
 ### 3.3 值加密落库，列表接口不给明文
 
@@ -197,8 +209,8 @@ app.include_router(runtime_settings_router)
 `backend/app/services/usage_reporting/quota.py` 的 `model_max_output_tokens`）。
 本轮已把**运行路径上**的消费者切到 `runtime_config.get_setting(key)`：
 上下文预算 / token 预算 / 记忆注入 / 摘要触发与保留条数（`agent_runtime`）、
-工具轮次（`agent_harness`）、输出 token 上界（`quota`）、`knowledge_top_k`、
-`skill_max_chars`、`tool_result_offload_chars` 与模型调用超时（`gateway`）。
+工具轮次 + 时长上限 + 工具次数上限（`agent_harness`）、输出 token 上界（`quota`）、
+`knowledge_top_k`、`skill_max_chars`、`tool_result_offload_chars` 与模型调用超时（`gateway`）。
 
 其余仍在读 `settings.<键>` 的代码不必逐个改：`app.core.config.settings` 是**租户感知代理**，
 开关打开后白名单键统一走读取层（读失败时回退到默认值，不让请求 500）。

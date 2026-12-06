@@ -1,5 +1,6 @@
 """Agent Loop 与工具治理的集成行为。"""
 
+import asyncio
 import json
 
 from app.core.config import settings
@@ -156,3 +157,48 @@ def test_loop_stops_at_max_iterations(client, conversation, allow_echo, monkeypa
 
     invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["total"] == limit
+
+
+def test_tool_call_cap_stops_the_run_and_skips_extra_calls(client, conversation, allow_echo, monkeypatch):
+    """运行时上限：一次运行最多执行 N 次工具；超出的调用不执行，运行以说明收尾。"""
+    monkeypatch.setattr(settings, "max_tool_calls_per_run", 1)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(id="call_1", name="echo", arguments={"text": "a"}),
+                    ToolCall(id="call_2", name="echo", arguments={"text": "b"}),
+                ),
+            ),
+            ModelReply(text="不应该走到第二轮"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    assert "工具调用次数上限" in body["assistant_message"]["content"]
+    # 第二轮请求没有发出去：上限在工具批量执行后就截断了。
+    assert len(provider.calls) == 1
+
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
+    assert invocations["total"] == 1
+
+
+def test_duration_cap_stops_the_run(client, conversation, allow_echo, monkeypatch):
+    """运行时上限：时长到点即收尾，不再发第二轮请求。"""
+    monkeypatch.setattr(settings, "max_run_seconds", 0.01)
+
+    class SlowProvider(ScriptedProvider):
+        async def generate(self, *, model, messages, tools=None):
+            await asyncio.sleep(0.05)
+            return await super().generate(model=model, messages=messages, tools=tools)
+
+    provider = SlowProvider([_echo_call("hi"), ModelReply(text="不应该走到第二轮")])
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    assert "时长上限" in body["assistant_message"]["content"]
+    assert len(provider.calls) == 1

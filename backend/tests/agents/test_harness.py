@@ -14,6 +14,7 @@ import pytest
 from app.harness import (
     BudgetInfo,
     Hooks,
+    LimitReached,
     LoopConfig,
     ModelDelta,
     ModelDone,
@@ -23,6 +24,7 @@ from app.harness import (
     TextDelta,
     ToolApprovalInterrupt,
     ToolCall,
+    ToolFinished,
     ToolOutcome,
     TurnStarted,
     agent_loop,
@@ -364,3 +366,83 @@ def test_package_does_not_import_app():
         if "from app." in path.read_text(encoding="utf-8") or "import app." in path.read_text(encoding="utf-8")
     ]
     assert offenders == []
+
+
+# ---------------------------------------------------------------------------
+# 运行时硬上限（时长 / 工具调用次数）
+# ---------------------------------------------------------------------------
+
+
+class SlowModel(ScriptedModel):
+    """先睡一会儿再回复：验证「时长上限」在模型很慢时也生效。"""
+
+    def __init__(self, delay: float, *replies: Reply) -> None:
+        super().__init__(*replies)
+        self.delay = delay
+
+    async def _events(self, reply: Reply):
+        await asyncio.sleep(self.delay)
+        async for event in super()._events(reply):
+            yield event
+
+
+def test_duration_limit_keeps_the_partial_answer():
+    model = SlowModel(0.05, Reply(text="前半句"))
+    events = collect(agent_loop(ctx(), cfg(model, ScriptedTools(), max_duration_seconds=0.01)))
+
+    limits = [event for event in events if isinstance(event, LimitReached)]
+    assert len(limits) == 1
+    assert limits[0].reason == "duration"
+    assert limits[0].turn == 1
+    assert isinstance(events[-1], RunFinished)
+    assert events[-1].result.answer.startswith("前半句")
+    assert "时长上限" in events[-1].result.answer
+
+
+def test_duration_limit_skips_tool_execution_when_the_model_was_slow():
+    """模型这一轮就把预算烧完了，就不该再去跑工具。"""
+    call = ToolCall(id="c1", name="t", arguments={})
+    tools = ScriptedTools()
+    model = SlowModel(0.05, Reply(tool_calls=(call,)))
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_duration_seconds=0.01)))
+
+    assert tools.calls == []
+    assert any(isinstance(event, LimitReached) for event in events)
+
+
+def test_tool_call_limit_blocks_extra_calls_but_keeps_messages_paired():
+    calls = (ToolCall(id="c1", name="a", arguments={}), ToolCall(id="c2", name="b", arguments={}))
+    model = ScriptedModel(Reply(tool_calls=calls), Reply(text="收尾"))
+    tools = ScriptedTools()
+    context = ctx()
+    events = collect(agent_loop(context, cfg(model, tools, max_tool_calls=1)))
+
+    assert [call.id for call in tools.calls] == ["c1"]
+    finished_tools = [event for event in events if isinstance(event, ToolFinished)]
+    assert [event.call.id for event in finished_tools] == ["c1", "c2"]
+    assert finished_tools[1].outcome.error_code == "tool_call_budget_exhausted"
+    # 每个 tool_call 都必须有一条 tool 消息，否则下一轮请求会被上游拒绝。
+    assert [message["role"] for message in context.messages] == ["assistant", "tool", "tool"]
+    limits = [event for event in events if isinstance(event, LimitReached)]
+    assert limits[0].reason == "tool_calls"
+    assert events[-1].result.tool_calls == 1
+
+
+def test_zero_limits_disable_the_caps():
+    calls = (ToolCall(id="c1", name="a", arguments={}), ToolCall(id="c2", name="b", arguments={}))
+    model = ScriptedModel(Reply(tool_calls=calls), Reply(text="ok"))
+    tools = ScriptedTools()
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_tool_calls=0, max_duration_seconds=0)))
+
+    assert len(tools.calls) == 2
+    assert not any(isinstance(event, LimitReached) for event in events)
+
+
+def test_limit_message_can_be_overridden_by_the_hook():
+    class Hook(Hooks):
+        def limit_reached(self, ctx, *, reason, used, limit):
+            return "自定义收尾"
+
+    model = SlowModel(0.05, Reply(text=""))
+    events = collect(agent_loop(ctx(), cfg(model, ScriptedTools(), hooks=Hook(), max_duration_seconds=0.01)))
+    assert events[-1].result.answer == "自定义收尾"

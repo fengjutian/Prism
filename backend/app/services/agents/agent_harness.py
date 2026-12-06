@@ -68,6 +68,7 @@ from app.services.model_providers.model_gateway import (
     TextDelta,
     ToolCall,
 )
+from app.services.tooling.tool_gateway import ToolCallOutcome
 from app.services.usage_reporting.quota import estimate_tokens
 
 logger = logging.getLogger(__name__)
@@ -229,6 +230,28 @@ class _Hooks(Hooks):
 
     def max_turns_message(self, limit: int) -> str:
         return max_iterations_message(limit)
+
+    def tool_budget_outcome(self, call: HarnessToolCall, *, limit: int) -> HarnessOutcome:
+        """工具调用次数超上限：造一条与 `_ToolPort.invoke` 同形的结果。
+
+        必须带 `data["raw"]`——下游 `build_tool_message` 走的是与真实工具结果
+        同一条转换，缺了它整次运行会在收尾时 KeyError（这正是第一版踩到的坑）。
+        """
+        raw = ToolCallOutcome(
+            invocation_id="",
+            tool_name=call.name,
+            status="error",
+            allowed=False,
+            reason="tool_call_budget_exhausted",
+            error_code="tool_call_budget_exhausted",
+            error_message=f"已达到单次运行的工具调用次数上限 {limit} 次，这次调用未执行。",
+        )
+        return HarnessOutcome(
+            status=raw.status,
+            error_code=raw.error_code,
+            error_message=raw.error_message,
+            data={"renderer": "", "offloaded": None, "raw": raw},
+        )
 
     def limit_reached(self, ctx: RunContext, *, reason: str, used: float, limit: float) -> str:
         """硬上限截断：先落审计事件，再把话术交给循环当最终回答。

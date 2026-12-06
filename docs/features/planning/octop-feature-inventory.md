@@ -12,13 +12,13 @@
 | 维度 | Octop | 本项目 |
 |---|---|---|
 | 后端 Python 文件 | 657 | 395 |
-| 后端代码行 | ~125,000 | 81,294 |
+| 后端代码行 | ~125,000 | 81,482 |
 | API 路由模块 | 55 | 118 个文件、76 个 router、405 个端点 |
 | 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 203 个 ts/tsx、82,916 行、27 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 200 个测试文件、2698 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 200 个测试文件、2705 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 81,294 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 81,482 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -86,7 +86,7 @@
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ✅ 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 + **运行时切换**（人设是叠加层，见 [persona-runtime-switch.md](../agents/persona-runtime-switch.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](../agents/subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](../agents/team-collaboration.md)） |
-| 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | 🟡 有 `max_tool_iterations` 与运行 token 预算 `MAX_TOKENS_PER_RUN`（见 [ai-gateway.md](../models/ai-gateway.md)） |
+| 运行上限 / 运行时参数 | `infra/agents/settings/runtime_limits.py` | ✅ `max_tool_iterations`、运行 token 预算 `MAX_TOKENS_PER_RUN`，以及**单次运行时长上限** `MAX_RUN_SECONDS` / **工具调用次数上限** `MAX_TOOL_CALLS_PER_RUN`（都进运行时配置白名单；触发时记 `run.limit_reached`，见 [agent-harness.md](../agents/agent-harness.md) §6） |
 | 工具目录与默认开关 | `infra/agents/settings/tool_catalog.py` | ✅ registry + **工具目录 catalog**（按场景打包、应用到 Agent，见 [tool-catalog.md](../tools/tool-catalog.md)） |
 
 ## 3. 工具、插件与治理
@@ -221,8 +221,8 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 63 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
-| 🟡 部分 | 7 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、文件上传与原文件管理、平台化杂项里的部分项、连接器白名单界面与 CLI 等 |
+| ✅ 已有 | 64 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
+| 🟡 部分 | 6 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、文件上传与原文件管理、平台化杂项里的部分项、连接器白名单界面与 CLI 等 |
 | ❌ 没有 | 10 | 语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。

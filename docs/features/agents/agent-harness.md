@@ -60,7 +60,8 @@ async for frame in HarnessRun(self, db, state).stream():
 | `TurnStarted` | `prepare_request` **之后**、模型调用之前 | RunEvent `model.request`（带上下文分解） |
 | `TextDelta` | 模型流式输出 | SSE `delta` |
 | `ReplyReceived` | 一轮回复完整 | RunEvent `model.response`、用量累加 |
-| `BudgetExhausted` | 预算用尽 | SSE 收尾文本 |
+| `BudgetExhausted` | token 预算用尽 | SSE 收尾文本 |
+| `LimitReached` | 硬上限（时长 / 工具次数）截断 | SSE `run.limit_reached` + RunEvent `run.limit_reached` |
 | `ToolStarted` / `ToolFinished` | 每次工具调用前后 | SSE `tool.call` / `tool.result` |
 | `TurnFinished` | 工具结果已写回消息 | —— |
 | `RunFinished` | 收尾（落库）**之后** | SSE `completed` |
@@ -78,12 +79,38 @@ async for frame in HarnessRun(self, db, state).stream():
 | `before_tool_call` | 放行 | 未覆盖（策略仍在 `ToolGateway` 里） |
 | `after_tool_call` | 原样返回 | 未覆盖（旁路逻辑仍在 `_maybe_offload`） |
 | `on_finish` | 空操作 | `_finish`：写消息、记指标、提交 |
+| `limit_reached` | 一句中文说明 | 记 `run.limit_reached` 事件（带 reason / used / limit） |
+| `tool_budget_outcome` | 造一条 error 结果 | 与真实工具结果同形的 `ToolCallOutcome`（带 `data["raw"]`） |
 | `build_assistant_message` / `build_tool_message` | OpenAI 形状 | 复用 `AgentRuntime` 的静态方法 |
 
 > 治理链（Schema → Policy → 审批 → Audit）**没有被拆成钩子**，仍然完整地留在
 > `ToolGateway` 里。钩子只负责「循环内部的决定」，不负责合规。
 
-## 6. 怎么整体搬走
+## 6. 运行时硬上限（时长 / 工具调用次数）
+
+`LoopConfig` 上除了 `max_turns`（模型往返轮次），还有两个**显式参数**：
+
+| 参数 | 语义 | 0 / None |
+|---|---|---|
+| `max_duration_seconds` | 整次运行的墙钟上限 | 不限 |
+| `max_tool_calls` | 整次运行**真正执行**的工具调用次数 | 不限 |
+
+三条实现上的决定，都是踩过才定下来的：
+
+1. **时长要在两个位置检查**：进轮次之前（上一轮的工具很慢）与模型回复之后
+   （这一轮的模型很慢）。只查一处，总有一类慢法漏网。
+2. **超上限不算失败**：用已有文本 + 一句说明收尾，运行状态仍是成功——否则
+   一次「跑太久」会在报表里变成错误率。
+3. **超次数的工具调用仍要回结果**。工具调用的 id 必须成对出现，少一条
+   `tool` 消息，下一轮请求会被上游直接拒绝。所以循环不执行它，但仍产出一条
+   `status="error"`、`error_code="tool_call_budget_exhausted"` 的结果；这条结果的
+   具体形状由 `tool_budget_outcome` 钩子决定（平台侧要带 `data["raw"]`，
+   否则 `build_tool_message` 会在收尾时 KeyError）。
+
+默认值都是 0（关闭），所以对现有部署行为零影响；运维可在「运行时配置」里按
+租户打开，见 [runtime-settings.md](../operations/runtime-settings.md) §3.2。
+
+## 7. 怎么整体搬走
 
 包内没有任何平台 import，所以搬走只要两步：
 
@@ -95,10 +122,11 @@ git mv backend/app/harness packages/agent-harness/agent_harness
 `tests/agents/test_harness.py` 只依赖标准库与这个包，可以直接跟着搬。
 这也是为什么它现在敢放在 `backend/app/` 里面：**位置在 backend，依赖不在 backend**。
 
-## 7. 验证
+## 8. 验证
 
 ```bash
 cd backend
-.venv/Scripts/python.exe -m pytest tests/agents/test_harness.py -q   # 18 条，纯内存
+.venv/Scripts/python.exe -m pytest tests/agents/test_harness.py -q   # 24 条，纯内存
+.venv/Scripts/python.exe -m pytest tests/agents/test_agent_tool_loop.py -q  # 适配器接线
 .venv/Scripts/python.exe -m pytest -q                         # 全量回归
 ```
