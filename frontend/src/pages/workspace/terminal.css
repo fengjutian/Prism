@@ -48,6 +48,36 @@
   margin-inline: 6px;
   color: var(--line);
 }
+/* 宿主直跑（非隔离）提示：这是部署属性，用户改不了，所以常驻在页面顶部。 */
+.terminal-host-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+}
+.terminal-host-mode > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.terminal-host-mode p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.terminal-host-mode strong {
+  color: var(--danger);
+  font-weight: 650;
+}
+.terminal-host-mode span {
+  color: var(--muted);
+}
 .terminal-mode {
   display: inline-flex;
   flex: none;

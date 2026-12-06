@@ -378,6 +378,14 @@ class Settings(BaseSettings):
     gateway_circuit_min_samples: int = 20
     gateway_circuit_error_rate: float = 0.5
     gateway_circuit_cooldown_seconds: float = 15.0
+    # 熔断状态后端：memory（进程内，默认）/ redis（多副本共享，复用 REDIS_URL）。
+    gateway_circuit_backend: str = "memory"
+    # token 估算：chars（默认，chars/3.2）/ tiktoken（可选依赖，缺了自动回退）。
+    gateway_tokenizer: str = "chars"
+    # 入站 OpenAI 兼容层（P4）。默认关闭：开启后 /v1/chat/completions 才可用。
+    gateway_inbound_enabled: bool = False
+    # 入站请求的每密钥每分钟上限；0 = 不限。走现有 memory / Redis 限流后端。
+    gateway_inbound_rate_limit_per_minute: int = 60
     # 硬配额总开关（灰度用）。关掉时网关只做路由与韧性，不预留额度。
     quota_enabled: bool = True
     # 预留的有效期（秒）：到期仍未结算的预留会被回收，否则进程崩溃会永久占住额度。

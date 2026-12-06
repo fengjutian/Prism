@@ -1140,6 +1140,8 @@ export const api = {
       max_timeout_seconds: number;
       max_command_chars: number;
       sessions_enabled: boolean;
+      /** 实际执行后端：executor（容器隔离）或 host（宿主直跑，非隔离）。 */
+      backend: "executor" | "host";
     }>("/terminal/commands"),
   terminalExec: (command: string, timeoutSeconds?: number) =>
     request<{

@@ -181,8 +181,105 @@ class InProcessCircuitBreaker:
             self._buckets.clear()
 
 
+class RedisCircuitBreaker:
+    """Redis 版熔断器：多副本共享同一份计数。
+
+    用固定窗口计数（INCR + EXPIRE）而不是进程内滑动窗口：够用、原子、
+    不需要把样本搬来搬去。半开仍只放一个探测请求（`SET NX EX`）。
+    计时精度到秒，与进程内实现的毫秒级不同——熔断本来就是近似控制。
+    """
+
+    PREFIX = "agent-os:circuit"
+
+    def __init__(
+        self,
+        client,
+        *,
+        window_seconds: float = 30.0,
+        min_samples: int = 20,
+        error_rate: float = 0.5,
+        cooldown_seconds: float = 15.0,
+    ) -> None:
+        self._client = client
+        self._window = max(1, int(round(window_seconds)))
+        self._min_samples = min_samples
+        self._error_rate = error_rate
+        self._cooldown = max(1, int(round(cooldown_seconds)))
+
+    def _key(self, key: str, suffix: str) -> str:
+        return f"{self.PREFIX}:{key}:{suffix}"
+
+    def allow(self, key: str) -> bool:
+        if self._client.get(self._key(key, "opened")):
+            return False
+        if self._client.get(self._key(key, "tripped")):
+            # 冷却结束：只允许一个探测请求。
+            return bool(self._client.set(self._key(key, "probe"), 1, nx=True, ex=self._cooldown))
+        return True
+
+    def record_success(self, key: str) -> None:
+        self._client.delete(
+            self._key(key, "opened"),
+            self._key(key, "tripped"),
+            self._key(key, "probe"),
+            self._key(key, "total"),
+            self._key(key, "failures"),
+        )
+
+    def record_failure(self, key: str) -> None:
+        total_key = self._key(key, "total")
+        failures_key = self._key(key, "failures")
+        pipe = self._client.pipeline()
+        pipe.incr(total_key)
+        pipe.expire(total_key, self._window)
+        pipe.incr(failures_key)
+        pipe.expire(failures_key, self._window)
+        totals = pipe.execute()
+        total = int(totals[0])
+        failures = int(totals[2])
+        opened_key = self._key(key, "opened")
+        if self._client.exists(opened_key):
+            self._client.set(opened_key, 1, ex=self._cooldown)
+            self._client.delete(self._key(key, "probe"))
+            return
+        if total >= self._min_samples and failures / max(1, total) > self._error_rate:
+            self._client.set(opened_key, 1, ex=self._cooldown)
+            self._client.set(self._key(key, "tripped"), 1)
+            self._client.delete(self._key(key, "probe"))
+            logger.warning(
+                "model circuit opened (redis)",
+                extra={"fields": {"key": key, "samples": total, "error_rate": round(failures / total, 3)}},
+            )
+
+    def state(self, key: str) -> str:
+        if self._client.exists(self._key(key, "opened")):
+            return STATE_OPEN
+        if self._client.exists(self._key(key, "tripped")):
+            return STATE_HALF_OPEN
+        return STATE_CLOSED
+
+    def snapshot(self) -> dict[str, dict[str, object]]:
+        result: dict[str, dict[str, object]] = {}
+        pattern = f"{self.PREFIX}:*:total"
+        for total_key in self._client.scan_iter(match=pattern, count=100):
+            raw = str(total_key)
+            prefix = f"{self.PREFIX}:"
+            suffix = ":total"
+            if not (raw.startswith(prefix) and raw.endswith(suffix)):
+                continue
+            key = raw[len(prefix) : -len(suffix)]
+            total = int(self._client.get(total_key) or 0)
+            failures = int(self._client.get(self._key(key, "failures")) or 0)
+            result[key] = {
+                "state": self.state(key),
+                "samples": total,
+                "error_rate": round(failures / total, 3) if total else 0.0,
+            }
+        return result
+
+
 _breaker: CircuitBreaker | None = None
-_breaker_signature: tuple[float, int, float, float] | None = None
+_breaker_signature: tuple[object, ...] | None = None
 _forced = False
 
 
@@ -194,12 +291,40 @@ def set_circuit_breaker(breaker: CircuitBreaker | None) -> None:
     _forced = breaker is not None
 
 
+def _build_redis_breaker(signature: tuple[object, ...]) -> CircuitBreaker | None:
+    try:
+        import redis  # type: ignore[import-not-found]
+    except Exception:  # noqa: BLE001 - 可选依赖
+        logger.warning("GATEWAY_CIRCUIT_BACKEND=redis 但未安装 redis，回退进程内熔断")
+        return None
+    try:
+        client = redis.Redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_timeout=1.0,
+            socket_connect_timeout=1.0,
+        )
+        client.ping()
+    except Exception:  # noqa: BLE001 - Redis 不可用时不让整个服务起不来
+        logger.warning("Redis 熔断后端不可用，回退进程内熔断")
+        return None
+    return RedisCircuitBreaker(
+        client,
+        window_seconds=float(signature[2]),
+        min_samples=int(signature[3]),
+        error_rate=float(signature[4]),
+        cooldown_seconds=float(signature[5]),
+    )
+
+
 def get_circuit_breaker() -> CircuitBreaker:
     global _breaker, _breaker_signature
 
     if _forced and _breaker is not None:
         return _breaker
-    signature = (
+    signature: tuple[object, ...] = (
+        settings.gateway_circuit_backend,
+        settings.redis_url,
         settings.gateway_circuit_window_seconds,
         settings.gateway_circuit_min_samples,
         settings.gateway_circuit_error_rate,
@@ -208,11 +333,18 @@ def get_circuit_breaker() -> CircuitBreaker:
     if _breaker is not None and _breaker_signature == signature:
         return _breaker
 
+    if settings.gateway_circuit_backend == "redis":
+        redis_breaker = _build_redis_breaker(signature)
+        if redis_breaker is not None:
+            _breaker = redis_breaker
+            _breaker_signature = signature
+            return _breaker
+
     _breaker = InProcessCircuitBreaker(
-        window_seconds=signature[0],
-        min_samples=signature[1],
-        error_rate=signature[2],
-        cooldown_seconds=signature[3],
+        window_seconds=float(signature[2]),
+        min_samples=int(signature[3]),
+        error_rate=float(signature[4]),
+        cooldown_seconds=float(signature[5]),
     )
     _breaker_signature = signature
     return _breaker

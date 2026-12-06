@@ -79,6 +79,23 @@ def test_empty_expert_entry_is_dropped():
     assert expert_meta.parse_expert_meta("x", {"skills": []}) is None
 
 
+def test_expert_packages_only_bind_existing_builtin_skills():
+    """专家包绑了不存在的技能时，创建 Agent 只会**跳过绑定并记日志**。
+
+    跳过是刻意的（内置技能有门控，不能让内容库的假设把创建搞失败），
+    代价是"专家装上了、技能没带上"会被静默吞掉。所以这里把清单钉死：
+    experts.json 里出现的技能名，必须真的有一份内置技能。
+    """
+    from app.services.skills_catalog.builtin_skills import discover_builtin_skills
+
+    builtin = {item.name for item in discover_builtin_skills()}
+    catalog = agent_templates.load_catalog()
+
+    for slug, meta in catalog.experts.items():
+        for skill_name in meta.skills:
+            assert skill_name in builtin, f"专家 {slug} 绑定了不存在的技能 {skill_name}"
+
+
 def test_quick_prompts_are_capped():
     raw = {"quick_prompts": [{"title": f"t{i}", "prompt": f"p{i}"} for i in range(50)]}
     meta = expert_meta.parse_expert_meta("x", raw)

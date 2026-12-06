@@ -68,6 +68,7 @@ from app.api.v1.integrations.gateway import router as gateway_router
 from app.api.v1.integrations.internal_gateway import router as internal_gateway_router
 from app.api.v1.integrations.model import router as model_router
 from app.api.v1.integrations.model_download import router as model_download_router
+from app.api.v1.integrations.openai_compat import router as openai_compat_router
 from app.api.v1.integrations.ws import router as ws_router
 from app.api.v1.knowledge.documents import router as knowledge_documents_router
 from app.api.v1.knowledge.documents_chunks import router as documents_chunks_router
@@ -247,6 +248,8 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(channel_router)
     # L2 独立网关进程：服务签名鉴权，不进 OpenAPI，默认（无服务凭据）返回 404。
     app.include_router(internal_gateway_router)
+    # P4 入站 OpenAI 兼容层：默认关闭，路由本身也不进 OpenAPI。
+    app.include_router(openai_compat_router)
     app.include_router(version_router)
     # 降级登记表：只读快照，与版本信息同属「部署自述」，不需要租户上下文
     app.include_router(degradations_router)

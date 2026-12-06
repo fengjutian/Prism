@@ -63,6 +63,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.db.session import SessionLocal
 from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, now_utc
+from app.services.usage_reporting import tokenizer
 
 logger = logging.getLogger(__name__)
 
@@ -126,24 +127,14 @@ def estimate_tokens_from_chars(chars: int) -> int:
 
 
 def estimate_input_tokens(messages: list[dict[str, Any]]) -> int:
-    """按字符数预估这次请求的**输入** token（不含输出上界）。
+    """按配置的 tokenizer 预估这次请求的**输入** token（不含输出上界）。
 
     这是**上下文占用**口径：只看这次请求带进去的内容。
     输出上界不归它管——那是 `estimate_tokens` 的事。
+    默认 `chars/3.2`，与 P4 之前完全一致；`GATEWAY_TOKENIZER=tiktoken`
+    且装了可选依赖时改用真实分词器。
     """
-    chars = 0
-    for message in messages:
-        content = message.get("content")
-        if isinstance(content, str):
-            chars += len(content)
-        elif isinstance(content, list):
-            # 多模态消息：content 是片段列表
-            for part in content:
-                if isinstance(part, dict):
-                    text = part.get("text")
-                    if isinstance(text, str):
-                        chars += len(text)
-    return estimate_tokens_from_chars(chars)
+    return tokenizer.count_messages(messages)
 
 
 def estimate_tokens(messages: list[dict[str, Any]]) -> int:

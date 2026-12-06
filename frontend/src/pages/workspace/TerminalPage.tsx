@@ -1,6 +1,15 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Button, Select, Tag} from "../../shared/ui/kit";
-import {CornerDownLeft, Eraser, Info, Plus, ShieldCheck, TerminalSquare, X} from "lucide-react";
+import {
+  CornerDownLeft,
+  Eraser,
+  Info,
+  Plus,
+  ShieldCheck,
+  TerminalSquare,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import {api, ApiError} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useUi} from "../../stores/ui";
@@ -51,6 +60,8 @@ export function TerminalPage() {
   const [catalog, setCatalog] = useState<Command[]>([]);
   const [maxChars, setMaxChars] = useState(500);
   const [sessionsEnabled, setSessionsEnabled] = useState(false);
+  // 执行后端是**部署属性**：host 表示宿主直跑（非隔离），由服务端决定。
+  const [backend, setBackend] = useState<"executor" | "host">("executor");
   const [mode, setMode] = useState<Mode>("once");
   const [sessions, setSessions] = useState<TerminalSession[]>([]);
   const [session, setSession] = useState<TerminalSession | null>(null);
@@ -76,6 +87,7 @@ export function TerminalPage() {
         );
         setMaxChars(value.max_command_chars);
         setSessionsEnabled(value.sessions_enabled);
+        setBackend(value.backend === "host" ? "host" : "executor");
       })
       .catch((error) => handle(error));
   }, [handle]);
@@ -236,12 +248,16 @@ export function TerminalPage() {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }, [session, clock]);
 
-  const cwd = session?.cwd || "/workspace";
+  const cwd = mode === "session" ? (session?.cwd ? `/${session.cwd}` : "/") : backend === "host" ? "~" : "/workspace";
   const prompt = mode === "session" ? `${cwd} $` : "$";
   const modeHint =
     mode === "session"
-      ? t("命令共享同一个临时工作区；会话到期或关闭后回收。")
-      : t("每条命令都在一个干净容器里执行，互不影响。");
+      ? backend === "host"
+        ? t("命令共享同一个宿主临时目录；会话到期或关闭后回收。")
+        : t("命令共享同一个临时工作区；会话到期或关闭后回收。")
+      : backend === "host"
+        ? t("每条命令都在宿主的一个临时目录里执行，跑完即删。")
+        : t("每条命令都在一个干净容器里执行，互不影响。");
 
   const examples = useMemo(() => {
     const names = new Set(catalog.map((item) => item.name));
@@ -287,6 +303,18 @@ export function TerminalPage() {
           </button>
         </fieldset>
       </header>
+
+      {backend === "host" && (
+        <div className="terminal-host-mode" role="status">
+          <TriangleAlert size={15} aria-hidden="true" />
+          <p>
+            <strong>{t("宿主直跑模式（非隔离）")}</strong>
+            <span>
+              {t("命令以当前用户身份在宿主上执行，没有容器与网络隔离；只能访问工作区内的相对路径。")}
+            </span>
+          </p>
+        </div>
+      )}
 
       {mode === "session" && (
         <div className="terminal-sessionbar">
@@ -471,8 +499,12 @@ export function TerminalPage() {
         <Info size={13} aria-hidden="true" />
         <span>
           {mode === "session"
-            ? t("会话工作区在服务端临时目录里，关掉会话即回收；宿主机其它目录不会被挂载。")
-            : t("工作区为只读；需要写文件请用产物/执行器工具，而不是终端。")}
+            ? backend === "host"
+              ? t("会话工作区是宿主上的临时目录，关掉会话即回收；命令以当前用户身份执行。")
+              : t("会话工作区在服务端临时目录里，关掉会话即回收；宿主机其它目录不会被挂载。")
+            : backend === "host"
+              ? t("非隔离模式：宿主的身份、网络与环境对命令可见，只建议在个人开发机上开启。")
+              : t("工作区为只读；需要写文件请用产物/执行器工具，而不是终端。")}
         </span>
       </p>
     </div>

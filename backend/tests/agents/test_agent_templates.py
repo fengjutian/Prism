@@ -150,8 +150,8 @@ def test_list_templates_endpoint(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["locale"] == "zh"
-    assert body["total"] == 293
-    assert len(body["templates"]) == 293
+    assert body["total"] == 296
+    assert len(body["templates"]) == 296
     assert body["divisions"]
     first = body["templates"][0]
     assert first["slug"] and first["name"]

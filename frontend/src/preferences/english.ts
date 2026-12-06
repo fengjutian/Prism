@@ -1484,6 +1484,27 @@ export const english = new Map<string, string>([
   ["选择终端会话", "Select a terminal session"],
   ["关闭终端会话", "Close terminal session"],
   ["剩余时间", "Time remaining"],
+  ["宿主直跑模式（非隔离）", "Host execution (no isolation)"],
+  [
+    "命令以当前用户身份在宿主上执行，没有容器与网络隔离；只能访问工作区内的相对路径。",
+    "Commands run on the host as the current user with no container or network isolation; only relative paths inside the workspace are allowed.",
+  ],
+  [
+    "每条命令都在宿主的一个临时目录里执行，跑完即删。",
+    "Each command runs in a temporary host directory that is deleted afterwards.",
+  ],
+  [
+    "命令共享同一个宿主临时目录；会话到期或关闭后回收。",
+    "Commands share one temporary host directory, which is reclaimed when the session expires or closes.",
+  ],
+  [
+    "会话工作区是宿主上的临时目录，关掉会话即回收；命令以当前用户身份执行。",
+    "The session workspace is a temporary host directory reclaimed when the session closes; commands run as the current user.",
+  ],
+  [
+    "非隔离模式：宿主的身份、网络与环境对命令可见，只建议在个人开发机上开启。",
+    "No isolation: commands can see the host identity, network and environment. Enable this only on a personal development machine.",
+  ],
   [
     "会话模式：命令之间共享同一个工作区；会话有存活上限，关闭即回收。",
     "Session mode: commands share one workspace; sessions expire and are reclaimed when closed.",

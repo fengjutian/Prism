@@ -1,6 +1,6 @@
 # AI 网关改造：provider 路由 / 请求韧性 / token 配额
 
-> 状态：**已实现**（P0–P3 已落地；P4 未做，见 §7）
+> 状态：**P0–P3 已实现；P4 部分落地**（入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken；P4 的 Redis 版 token 配额仍未做）
 > 对标：LiteLLM Router 的 fallback/quota 语义、Octop `infra/connectors/gateway`（多上游接入）
 > 起点：[local-model-ollama.md](local-model-ollama.md)、[model-discovery.md](model-discovery.md)、[usage-report.md](../operations/usage-report.md)
 >
@@ -282,7 +282,7 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 | **P1** 韧性 | 重试边界、截止时间、熔断、`model_unavailable` | ✅ 已实现 |
 | **P2** 配额 | 3 张表 + `reserve/settle/release` + 各调用方接入 + 迁移 | ✅ 已实现 |
 | **P3** 观测 | 配额/上游只读接口、`provider` 维度、前端配额条 | ✅ 已实现 |
-| **P4**（可选） | 入站 `/v1/chat/completions` 兼容层、价格表与金额、Redis 版熔断/配额 | ❌ 未做（单独决策，见 §9） |
+| **P4**（可选） | 入站 `/v1/chat/completions` 兼容层、价格表与金额、Redis 版熔断/配额 | 🚧 入站兼容层、Redis 熔断、可选 tiktoken 已做；金额口径早已落地；Redis 版 token 配额未做（仍用 DB 事务配额，见 §11） |
 
 ## 8. 测试
 
@@ -321,7 +321,8 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 
 **不做什么**（明确防止范围膨胀）
 
-1. **不做 OpenAI 兼容的入站代理**（把平台当 `/v1` 网关给外部客户端用）。那是另一套鉴权与计费模型，与"平台内 Agent 调用模型"是不同产品；要做单独立项。
+1. **入站 OpenAI 兼容代理**：P4 已作为**单独立项**落地（见 §11），默认关闭；
+   它复用平台 API Key、`write:agents` 权限与现有配额/熔断，不是“把任意客户端无鉴权代理到上游”。
 2. **本版不做语义缓存**：命中率低、失效语义复杂，收益远小于上面三件事。
    **已立项为 V1.2，见 [planned-backlog.md](../planning/planned-backlog.md) §8**；落地时是独立的
    `semantic_cache` 模块，不塞进路由/配额链路。
@@ -331,7 +332,8 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 4. **不把密钥搬进数据库**：与 MCP 的既有立场一致；没有 `write:*` 能写凭据的 API。
 5. **金额口径已落地**（价格表 + `RunCost` + 覆盖率，见
    [cost-accounting.md](../operations/cost-accounting.md)）；不在网关里做预算/告警。
-6. **不做精确 tokenizer**：引入 tiktoken 会绑死模型系列，且与"预估只用于准入"的设计不符。
+6. **精确 tokenizer 默认不做**：P4 起 `GATEWAY_TOKENIZER=tiktoken` 可显式开启，
+   缺依赖时自动回退字符口径；默认仍是 `chars/3.2`，不改变准入语义。
 7. **不改既有 provider 的协议语义**：重试、熔断、配额全在网关层，provider 仍然
    "一次请求、不重试、不计额度"。唯一动到 provider 的是**把上游状态码与 `Retry-After`
    原样透出**——网关要靠它区分「该重试」与「重试也没用」，压成 502 的话
@@ -352,3 +354,40 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 1. **配额上限的管理接口**（`POST /api/v1/gateway/quota/limits` 等）。没有它，
    数据库里的限额表没人能写，配额就永远不生效。
 2. **`provider_status` 与 `retry_after` 透出**。见 §9 的「不做什么」第 7 条。
+
+## 11. P4 实现记录（入站兼容层）
+
+### 11.1 路由与鉴权
+
+- `POST /v1/chat/completions`，默认关闭（`GATEWAY_INBOUND_ENABLED=false`），
+  `include_in_schema=False`，不进 OpenAPI / 前端契约。
+- 复用平台 API Key：`Authorization: Bearer oak_...`，要求 `write:agents`；
+  租户与 `key_id` 来自 `Principal`，配额按 key 维度预留。
+- 每密钥每分钟限流 `GATEWAY_INBOUND_RATE_LIMIT_PER_MINUTE`（默认 60，0 = 关），
+  走现有 memory / Redis 限流后端。
+
+### 11.2 请求/响应
+
+- 支持 `model` / `messages` / `tools` / `stream`；`n>1` 明确 400。
+- 非流式返回标准 `chat.completion`（含 `usage`），流式返回 SSE
+  `chat.completion.chunk` + `data: [DONE]`。
+- `temperature` / `max_tokens` 等采样参数接收但不转发（Gateway 的 `stream()`
+  尚不暴露采样参数）；文本与工具调用可透出，工具调用的流式增量暂不做。
+- 上游错误转成 OpenAI `{"error": {...}}` 形状，不再返回平台 `ErrorEnvelope`。
+
+### 11.3 Redis 熔断与 tokenizer
+
+- `GATEWAY_CIRCUIT_BACKEND=redis` 时用 `RedisCircuitBreaker`：固定窗口计数、
+  `SET NX EX` 半开单探测；Redis 不可用自动回退进程内实现，不让服务起不来。
+- `GATEWAY_TOKENIZER=tiktoken` 且装了可选依赖时用 `cl100k_base`；
+  缺依赖静默回退 `chars/3.2`，默认行为不变。
+- **Redis 版 token 配额未做**：token 配额仍与调用方共用 DB 事务
+  （SQLite 下这是避免写锁互等的既定设计）。入站层只把“每分钟请求数”
+  交给 Redis 限流后端。
+
+### 11.4 测试
+
+- `tests/integrations/test_openai_compat.py`：非流式、SSE、关闭 404、`n>1` 400、
+  上游错误形状。
+- `tests/models/test_circuit_redis.py`：阈值打开、半开单探测、成功复位、快照。
+- `tests/models/test_tokenizer.py`：字符口径不变、tiktoken 注入、缺依赖回退。

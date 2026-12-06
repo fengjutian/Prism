@@ -108,7 +108,7 @@
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](models/model-reasoning.md) | `1e779f5` |
 | 提供商预设 + Anthropic 适配 + 目录库能力存储 | ✅ 已实现（含前端能力编辑区） | [model-provider-presets.md](models/model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 后端已实现（默认关；不做前端） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
-| AI 网关（多上游路由 / 韧性 / token 配额） | ✅ 已实现 | [ai-gateway.md](models/ai-gateway.md) | 见文档 §7 |
+| AI 网关（多上游路由 / 韧性 / token 配额） | ✅ P0–P3 已实现；P4 入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken 已接（默认关；Redis token 配额未做） | [ai-gateway.md](models/ai-gateway.md) | 见文档 §7/§11 |
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](governance/abac.md) | 本次改动 |
 | 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |

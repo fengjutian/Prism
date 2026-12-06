@@ -120,6 +120,7 @@ async def exec_command(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
+    backend = terminal.active_backend()
     try:
         name, run = await terminal.execute(payload.command, timeout_seconds=payload.timeout_seconds)
     except AppError as exc:
@@ -129,7 +130,7 @@ async def exec_command(
             resource="terminal",
             decision="deny",
             reason=exc.message[:200],
-            detail={"command": payload.command[:200], "backend": terminal.active_backend()},
+            detail={"command": payload.command[:200], "backend": backend},
         )
         db.commit()
         raise
@@ -142,7 +143,7 @@ async def exec_command(
         reason=f"执行白名单命令 {name}",
         detail={
             "command": payload.command[:200],
-            "backend": terminal.active_backend(),
+            "backend": backend,
             "status": run.status,
             "exit_code": run.exit_code,
             "duration_ms": run.duration_ms,
@@ -158,8 +159,9 @@ async def exec_command(
         stdout_truncated=run.stdout_truncated,
         stderr_truncated=run.stderr_truncated,
         duration_ms=run.duration_ms,
-        image=settings.executor_image,
-        backend=terminal.active_backend(),
+        # 宿主直跑没有镜像；返回 host 而不是一个没跑过的镜像名。
+        image="host" if backend == "host" else settings.executor_image,
+        backend=backend,
     )
 
 
@@ -240,6 +242,7 @@ async def exec_session_command(
 ):
     terminal_sessions.require_enabled()
     session = _require_session(principal, session_id)
+    backend = terminal.active_backend()
 
     # **先审计后执行**：命令先过校验，合法就把「允许执行」落库，
     # 审计写完之后才进容器——容器跑失败时留痕也已经在了。
@@ -257,7 +260,7 @@ async def exec_session_command(
                 "command": payload.command[:200],
                 "session_id": session.id,
                 "cwd": session.cwd,
-                "backend": terminal.active_backend(),
+                "backend": backend,
             },
         )
         db.commit()
@@ -282,7 +285,7 @@ async def exec_session_command(
                 detail={
                     "command": payload.command[:200],
                     "session_id": session.id,
-                    "backend": terminal.active_backend(),
+                    "backend": backend,
                 },
             )
             db.commit()
@@ -299,8 +302,8 @@ async def exec_session_command(
         stdout_truncated=result.stdout_truncated,
         stderr_truncated=result.stderr_truncated,
         duration_ms=result.duration_ms,
-        image=settings.executor_image,
-        backend=terminal.active_backend(),
+        image="host" if backend == "host" else settings.executor_image,
+        backend=backend,
     )
 
 

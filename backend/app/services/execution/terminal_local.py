@@ -154,9 +154,10 @@ def validate(argv: list[str]) -> None:
     for token in argv[1:]:
         violation = _path_violation(token)
         if violation is not None:
+            shown = token[:80]
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
-                f"宿主模式不接受{violation}：{token[:80]}（命令只能访问工作区内的相对路径）",
+                f"宿主模式不接受{violation}：{shown}（命令只能访问工作区内的相对路径）",
                 status_code=422,
             )
 
@@ -248,9 +249,10 @@ async def run(argv: list[str], *, cwd: Path, timeout_seconds: float) -> HostRun:
                 stderr=asyncio.subprocess.PIPE,
             )
         except OSError as exc:
+            detail = exc.strerror or str(exc)
             raise AppError(
                 ErrorCode.EXECUTOR_ERROR,
-                f"宿主命令启动失败：{exc.strerror or exc}",
+                f"宿主命令启动失败：{detail}",
                 status_code=500,
             ) from exc
 

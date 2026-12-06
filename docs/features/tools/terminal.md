@@ -3,6 +3,7 @@
 > 对标：Octop `api/routers/terminal` + `infra/agents/workspace`。
 > 状态：**已实现**（白名单命令 + 逐条审计；单次执行每次独立容器，
 > 会话模式共享一个会话工作区，**默认关闭**）。
+> 另有**宿主直跑**后端（无 Docker 的开发机用，非隔离、默认关闭，见 §8）。
 > 设计稿：[gap-closing-plan.md](../planning/gap-closing-plan.md) §6.4（高风险项）。
 
 ## 1. 问题 → 根因 → 方案 → 边界
@@ -90,8 +91,11 @@ find . -exec touch pwned +
 
 审计：`terminal.exec` / `terminal.session.create` / `terminal.session.exec` /
 `terminal.session.close`（allow / deny 都记），只记命令前 200 字符，不记输出。
-会话内的执行**先审计后执行**：审计先落库，再进容器。
-隔离执行器未启用时返回 501，不降级到宿主 `subprocess`。
+会话内的执行**先审计后执行**：审计先落库，再进容器（宿主模式同理）。
+审计 `detail` 带 `backend`（`executor` / `host`），事后能分清哪条命令跑在容器里、
+哪条跑在宿主上。
+隔离执行器未启用时返回 501，**不会静默降级**到宿主 `subprocess`；宿主直跑是一道
+显式开关（`TERMINAL_LOCAL_ENABLED`，默认关闭，见 §8）。
 
 ## 4. 会话模式
 
@@ -155,6 +159,8 @@ find . -exec touch pwned +
 - **不做人在环审批**：命令只读 + 写入范围限于会话临时目录，审批带来的
   摩擦大于收益。
 - **不做宿主可写挂载**：不接受用户指定路径，不挂宿主目录。
+- **不做隐式降级**：执行器没启用就返回 501，不会「顺手」改成宿主执行；
+  宿主直跑要运维显式打开，且默认关闭（§8）。
 - **不做 stdin 通道**：没有双向流，容器起一次跑一条命令。
 - **不做会话持久化**：不建表；后端重启后会话全部失效。
 - **不做多实例共享**：会话在进程内，多副本部署需要外部会话存储，这里不假装支持。
@@ -186,9 +192,64 @@ find . -exec touch pwned +
 - 硬 TTL 与空闲回收；每租户会话数上限；单会话命令数上限；
 - 文件清单端点；viewer 不能建会话。
 
-`frontend/src/pages/workspace/TerminalPage.test.tsx`（5 条）：
+`frontend/src/pages/workspace/TerminalPage.test.tsx`（7 条）：
 
 - 服务端说会话没开时不给切；切到会话模式后命令走会话接口；
 - 单次模式仍然走单次接口；
 - 点击命令 chip 会填入命令并聚焦输入框；
-- 清空日志不影响命令历史（↑ 仍然能召回上一条命令）。
+- 清空日志不影响命令历史（↑ 仍然能召回上一条命令）；
+- 宿主后端时显示常驻「非隔离」提示，容器后端不显示。
+
+`backend/tests/execution/test_terminal_host.py`（16 条）：
+
+- 目录响应报告 `backend`（默认 `executor`，开了宿主后 `host`）；
+- 宿主专属拒绝：绝对路径、盘符路径、`..`、`~`、长选项带绝对路径、`find` 全部 422；
+  同样的 `find` 在共享白名单层仍然合法（限制只属于宿主模式）；
+- 真正跑一条 `pwd`：200、exit 0、`backend=host`；
+- 审计 `detail.backend == "host"`；
+- 会话模式复用宿主 cwd（`cd output` 后 `pwd` 落点正确）；
+- 输出按上限截断；超时真的杀进程（不能等到 30 秒）；
+- 环境变量不透传宿主密钥个例；`TERMINAL_LOCAL_PATH` 优先；找不到可执行文件 501；
+  解析结果是绝对路径（不依赖 CreateProcess 的当前目录查找）。
+
+> 宿主模式额外踩过一个 Windows 坑：`TEMP` 指向工作区时，Git 的 MSYS 运行时会把
+> 该目录挂成 `/tmp`，`pwd` 于是打印 `/tmp`。现在 `TEMP`/`TMP`/`TMPDIR` 沿用宿主值，
+> 并且子进程 `cwd` 先 `resolve()` 成真实长路径（临时目录常是 `CHARLE~1.FEN` 这种
+> 8.3 短名）。
+
+## 8. 宿主直跑后端（非隔离，默认关闭）
+
+目标场景：**个人开发机、没有 Docker**。打开后命令在后端进程的宿主上直接执行，
+不再经过 `agent-executor`。
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `TERMINAL_LOCAL_ENABLED` | `false` | 显式开关；打开时**优先于** `EXECUTOR_ENABLED` |
+| `TERMINAL_LOCAL_PATH` | 空 | 额外加进 `PATH` 的目录（`os.pathsep` 分隔）。Windows 留空会自动识别 Git for Windows 的 `usr\bin`（coreutils） |
+
+实现：`backend/app/services/execution/terminal_local.py`。
+
+### 8.1 保留的边界
+
+- 白名单、控制字符、危险选项校验**与容器模式完全一致**（复用 `terminal.py`，没有第二套）；
+- **额外**拒绝 `find`（能遍历宿主全盘）、绝对路径（含盘符）、`..`、`~`；
+- `cwd` 固定在工作区；单次执行用临时目录、跑完即删，会话模式复用会话目录；
+- 不解 shell：`create_subprocess_exec(绝对路径, *argv)`，命令名先 `shutil.which` 解析成
+  绝对路径，不依赖「当前目录优先」的查找；
+- 环境变量只给最小集合（`PATH` / `HOME` / `TEMP` / 语言），宿主密钥、代理、会话令牌
+  都不传给子进程；
+- 输出按 `EXECUTOR_MAX_OUTPUT_BYTES` 截断（下限 1024），超时强杀，并发受
+  `EXECUTOR_MAX_CONCURRENCY` 约束；二进制输出与容器模式一样只给固定说明。
+
+### 8.2 明确没有的隔离
+
+没有进程、文件系统、网络边界。绝对路径被拒只能拦住「直接伸手」——
+`env` / `whoami` / `id` 仍然会暴露宿主身份，命令也能读工作区里的一切。
+**多租户或企业部署不要打开**；前端在宿主模式下常驻一条「非隔离」提示，
+审计 `detail.backend` 也会标成 `host`。
+
+### 8.3 为什么不做成自动降级
+
+执行器没启用时返回 501 是刻意的：自动落到宿主等于让「默认配置」把机器交给模型。
+宿主模式必须是一次显式配置，代价（没有隔离）由运维自己承担。
+

@@ -1061,6 +1061,19 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 | `AGENT_EXECUTOR_FC_INITRD` | 空 | Firecracker initramfs（含 `/agent`，脚本生成） |
 | `AGENT_EXECUTOR_FC_BIN` | `firecracker` | Firecracker 二进制（可带参数） |
 
+### 终端的宿主直跑（无 Docker 的开发机）
+
+没有 Docker 时，终端页默认返回 501。要在自己机器上直接用，需要**显式**打开宿主后端：
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `TERMINAL_LOCAL_ENABLED` | `false` | 终端命令直接在后端宿主上执行（**非隔离**）；打开时优先于 `EXECUTOR_ENABLED` |
+| `TERMINAL_LOCAL_PATH` | 空 | 额外加进 `PATH` 的目录；Windows 留空会自动识别 Git for Windows 的 `usr\bin`（coreutils） |
+
+> 宿主模式保留白名单并额外拒绝 `find` / 绝对路径 / `..` / `~`，但没有进程、文件系统
+> 与网络隔离：命令以当前用户身份运行。**只适合个人开发机**，多租户部署请继续用
+> 容器执行器。细节见 [docs/features/tools/terminal.md](docs/features/tools/terminal.md) §8。
+
 > Firecracker 的完整部署步骤见
 > [docs/features/execution/executor-firecracker.md](docs/features/execution/executor-firecracker.md)。
 

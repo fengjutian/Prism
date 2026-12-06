@@ -3,21 +3,32 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
 
-const DEFAULT_CATALOG = {
+type CatalogPayload = {
+  commands: {name: string; description: string}[];
+  allowed_commands: string[];
+  max_timeout_seconds: number;
+  max_command_chars: number;
+  sessions_enabled: boolean;
+  backend: "executor" | "host";
+};
+
+const DEFAULT_CATALOG: CatalogPayload = {
   commands: [{name: "ls", description: "列出文件"}],
   allowed_commands: ["ls", "cat"],
   max_timeout_seconds: 10,
   max_command_chars: 500,
   sessions_enabled: true,
+  backend: "executor",
 };
 
 const mocks = vi.hoisted(() => ({
-  terminalCommands: vi.fn(async () => ({
+  terminalCommands: vi.fn(async (): Promise<CatalogPayload> => ({
     commands: [{name: "ls", description: "列出文件"}],
     allowed_commands: ["ls", "cat"],
     max_timeout_seconds: 10,
     max_command_chars: 500,
     sessions_enabled: true,
+    backend: "executor",
   })),
   terminalExec: vi.fn(async () => ({
     command: "ls",
@@ -122,6 +133,21 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("执行后端提示", () => {
+  it("宿主直跑时显示常驻的非隔离提示", async () => {
+    mocks.terminalCommands.mockResolvedValue({...DEFAULT_CATALOG, backend: "host"});
+    const container = await render();
+    const banner = container.querySelector(".terminal-host-mode");
+    expect(banner).not.toBeNull();
+    expect(banner?.textContent).toContain("非隔离");
+  });
+
+  it("容器执行器模式不显示该提示", async () => {
+    const container = await render();
+    expect(container.querySelector(".terminal-host-mode")).toBeNull();
+  });
+});
+
 describe("终端会话", () => {
   it("服务端说会话没开时，不给切会话", async () => {
     mocks.terminalCommands.mockResolvedValue({
@@ -130,6 +156,7 @@ describe("终端会话", () => {
       max_timeout_seconds: 10,
       max_command_chars: 500,
       sessions_enabled: false,
+      backend: "executor",
     });
     const container = await render();
     const modes = container.querySelectorAll<HTMLButtonElement>(".terminal-mode button");
