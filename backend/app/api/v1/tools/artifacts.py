@@ -15,7 +15,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
-from app.api.deps import require_permission
+from app.api.deps import principal_actor, require_permission
 from app.api.helpers import count_rows
 from app.api.pagination import PageParams
 from app.core.config import settings
@@ -32,7 +32,7 @@ from app.schemas.dto import (
 )
 from app.services.artifacts import doc_edit
 from app.services.artifacts.service import artifact_conversation_filter, stored_path
-from app.services.governance import abac, sensitivity
+from app.services.governance import abac, sensitivity, watermark
 
 router = APIRouter()
 
@@ -208,7 +208,7 @@ def get_artifact(
 )
 def download_artifact(
     artifact_id: str,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     """下载产物文件。
@@ -219,7 +219,7 @@ def download_artifact(
     数据分级（V0.5）：L4 默认禁止下载（平台内预览仍然允许），L3 起每次下载留审计。
     响应头带 `X-Content-Sensitivity`，让客户侧网关也能据此做识别。
     """
-    artifact = _read_artifact(db, _principal, artifact_id)
+    artifact = _read_artifact(db, principal, artifact_id)
     path = stored_path(artifact)
     if path is None:
         raise AppError(
@@ -234,11 +234,17 @@ def download_artifact(
         level=artifact.sensitivity,
         what="产物",
     )
+    token = watermark.build_token(
+        tenant_id=principal.tenant_id,
+        actor=principal_actor(principal),
+        resource=f"artifact:{artifact.id}",
+        level=level,
+    )
     return FileResponse(
         path,
         media_type="application/octet-stream",
         filename=Path(artifact.path).name,
-        headers={"X-Content-Sensitivity": level},
+        headers={"X-Content-Sensitivity": level, watermark.HEADER: token},
     )
 
 

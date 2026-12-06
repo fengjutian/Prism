@@ -171,11 +171,63 @@
 三件都是「既有机制的组合」，不引入新抽象：
 模板走存储与挂载，回灌走 `workspace_image`，证据走产物。
 
+### 3.7 Agent 与专家包：能力的分发形态（不是能力本身）
+
+平台**现在就能加 agent**，而且不止一条路：
+
+| 路径 | 机制 | 位置 |
+|---|---|---|
+| Agent 模板 | 293 个角色，一键创建 Agent（正文即 system prompt） | `backend/app/agent_templates/library/`、`POST /agent-templates/...` |
+| 专家包 | `experts.json` 给模板挂 `welcome_message` / `quick_prompts` / `skills` / `subagents`，创建时自动绑技能、把子代理落成普通 Agent | `backend/app/agent_templates/experts.json`（见 [agent-templates.md](../agents/agent-templates.md) §「专家包机制」） |
+| 一键装默认专家 | `default_expert` 名单一次装进租户，幂等补齐 | `POST /agent-templates/install-defaults` |
+| 默认 Agent | 空租户按需建「智能体指挥家」 | `GET /agents?ensure_default=true` |
+
+但一个 Agent 行能承载的字段只有：`system_prompt` / `model` / `skill_names` /
+`default_knowledge_base_ids` / `secret_names` / MCP 开关 / 目录与守卫 / 语义缓存 /
+欢迎语与快捷提示（`models/entities.py` `Agent`）。**它是「怎么想、怎么说、被允许用什么」，
+不是「拿什么做」**。四个任务的差距逐条对一下：
+
+| 想要的效果 | 加 agent 能解决吗 | 实际要靠 |
+|---|---|---|
+| 知道周报该分几段、方案该写哪些章 | ✅ 能（system_prompt + 体裁技能） | `document-authoring` 技能 |
+| 真的产出一个 `.docx` | ❌ 不能 | `office.exec` 注册 + Office 镜像 |
+| 有公司母版、标题层级一致 | ❌ 不能 | 模板资产（§3.6 第 1 项） |
+| 说「我看过版面了」且是真的 | ❌ 不能 | 渲染 + 图片回灌 + 事件判定（§3.6 第 2 项） |
+| 报告里每条结论能点回 URL | ❌ 不能 | 证据对象 + `web_fetch` 带抓取时间（§3.6 第 3 项） |
+| 交付一段 30 秒视频 | ❌ 不能 | ffmpeg + 大产物通道（[visual-and-video.md](visual-and-video.md) §3.6） |
+
+所以结论是：**agent 是能力的分发形态**。加 agent 便宜、立刻可做，而且必须做——
+否则用户面对的是「一堆技能和开关」；但只加 agent 而不补那三件薄东西，
+agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳。
+
+四个专家包与本方案同批交付（P0 就做，不需要改代码，只是在 `experts.json` 里加条目）：
+
+| 专家包 | 绑定技能 | 建议放行的工具 | 快捷提示（示例） |
+|---|---|---|---|
+| 文档专家 | `document-authoring` + `office-documents` | `office.exec`、`send_file_to_user`、`artifact.read` | 「写本周周报」「起草一份项目方案」「把要点扩成正式文档」 |
+| 演示专家 | `deck-authoring` + `office-documents` | 同上 | 「做 10 页季度汇报」「把这个大纲做成 PPT」 |
+| 视觉专家（P1） | `visual-and-video`（图表段） | `chart.render`、`diagram.render`、`send_file_to_user` | 「把这组数据画成柱状图」「画一张系统架构图」 |
+| 调研专家（P1） | `market-research` + `document-authoring` | `web_search`、`web_fetch`、`knowledge_search`、`office.exec`、`send_file_to_user`；子代理：检索员 / 事实核查员 / 撰写员 | 「调研 XX 市场并出报告」「对比这三家产品的定价」 |
+
+三条硬约束，写在专家包里要能避免「装了却用不了」：
+
+1. **技能必须已存在**才绑得上；不存在时现有实现是**跳过绑定并记日志**，不报错
+   （[agent-templates.md](../agents/agent-templates.md) §「捆绑技能怎么落地」）。
+   所以专家包的 `skills` 清单必须与内置技能名逐字一致，并在测试里断言。
+2. **工具策略是 deny-by-default**：`office.exec`、`web_search`、`chart.render`
+   都不会自动放行（`web_search` / `web_fetch` 例外，在 `DEFAULT_ALLOWED_TOOLS` 里）。
+   专家包只能「建议」白名单，真正放行仍要租户管理员在工具策略里做。
+3. **不放 Secret、不指定模型**：模型沿用租户默认（`MODEL_NAME` 或模型目录里的设置），
+   密钥按租户配。专家包把凭据写死，等于在模板里藏了一个谁也找不到的依赖。
+
+一个要明确写的反模式：**不要为了「省事」建一个全工具放行的万能 agent**。
+那等于把治理关掉——审批、配额、敏感级全部失效，而这正是平台存在的理由。
+
 ## 4. 分阶段
 
 | 阶段 | 内容 | 交付物 | 验收 |
 |---|---|---|---|
-| **P0** | 文档与 PPT 技能拆分 + 交付契约 + 默认模板 + 逐页渲染回灌 | 2 份技能正文（`document-authoring` / `deck-authoring`）、镜内模板目录（`templates/docx`、`templates/pptx`） | 同一句需求跑 3 次，页数/字号/标题层级一致；`visually_reviewed` 与实际渲染器可用性一致 |
+| **P0** | 文档与 PPT 技能拆分 + 交付契约 + 默认模板 + 逐页渲染回灌 + 两个专家包（§3.7） | 2 份技能正文（`document-authoring` / `deck-authoring`）、镜内模板目录（`templates/docx`、`templates/pptx`）、`experts.json` 的 `document-writer` / `deck-builder` 条目 | 同一句需求跑 3 次，页数/字号/标题层级一致；`visually_reviewed` 与实际渲染器可用性一致；用专家包建出的 Agent 技能已绑、欢迎语与快捷提示正确 |
 | **P1** | 图表变体（matplotlib + Graphviz）+ 调研流水线（证据表 + 工作流） | 镜像 charts 变体、`research` 技能、1 份工作流模板、`web_fetch` 补抓取时间与内容指纹 | 图表可直接进 PPT；报告里每条结论可点回 URL 且有平台记录的抓取时间 |
 | **P2** | 生成式图 / 视频 provider + 大产物通道 | `media.generate_image` / `media.generate_video`（后端）、`video.slideshow`（后端 ffmpeg）、产物直写 StorageBackend | 未配 provider 时工具不注册；视频产物不经执行器也能登记与下载；执行器的 5 MB 上限保持不变 |
 | **P3** | 任务入口（前端「任务」视图）与任务级预算 | 前端视图、预算配置 | 用户不写 prompt 也能从模板发起一次任务 |

@@ -39,8 +39,8 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.execution import terminal
-from app.services.execution.executor_client import ExecutorClient, ExecutorRun
+from app.services.execution import terminal, terminal_local
+from app.services.execution.executor_client import ExecutorClient
 
 logger = logging.getLogger(__name__)
 
@@ -330,7 +330,10 @@ async def execute_in_session(
         )
         return result
 
-    name, quoted = terminal.parse_command(command)
+    name = terminal.validate_argv(argv)
+    if terminal_local.enabled():
+        # 宿主模式独有的边界：find / 绝对路径 / `..` / `~` 一律拒绝。
+        terminal_local.validate(argv)
 
     if session.commands >= max(1, settings.terminal_session_max_commands):
         raise AppError(
@@ -349,21 +352,30 @@ async def execute_in_session(
     if before_execute is not None:
         before_execute()
 
-    container_dir = CONTAINER_WORKSPACE
-    if session.cwd:
-        container_dir = f"{CONTAINER_WORKSPACE}/{session.cwd}"
-    # cd 前缀是**我们**加的（路径来自会话状态，不是用户原文），
-    # 用户原文仍然只经过白名单与逐 token 引用。
-    full = f"cd {shlex.quote(container_dir)} && {quoted}"
+    if terminal_local.enabled():
+        # 宿主模式：cwd 直接交给子进程，不需要 `cd ... &&` 前缀（也没有容器路径）。
+        run: terminal.CommandRun = await terminal_local.run(
+            argv,
+            cwd=session.workspace_dir / session.cwd if session.cwd else session.workspace_dir,
+            timeout_seconds=terminal.clamp_timeout(timeout_seconds),
+        )
+    else:
+        quoted = terminal.quote(argv)
+        container_dir = CONTAINER_WORKSPACE
+        if session.cwd:
+            container_dir = f"{CONTAINER_WORKSPACE}/{session.cwd}"
+        # cd 前缀是**我们**加的（路径来自会话状态，不是用户原文），
+        # 用户原文仍然只经过白名单与逐 token 引用。
+        full = f"cd {shlex.quote(container_dir)} && {quoted}"
 
-    run: ExecutorRun = await ExecutorClient().run(
-        tool_name="terminal.session.exec",
-        runtime="shell",
-        command=full,
-        image=settings.executor_image,
-        timeout_seconds=terminal.clamp_timeout(timeout_seconds),
-        workspace_dir=session.workspace_dir,
-    )
+        run = await ExecutorClient().run(
+            tool_name="terminal.session.exec",
+            runtime="shell",
+            command=full,
+            image=settings.executor_image,
+            timeout_seconds=terminal.clamp_timeout(timeout_seconds),
+            workspace_dir=session.workspace_dir,
+        )
 
     result = SessionCommandResult(
         command=name,

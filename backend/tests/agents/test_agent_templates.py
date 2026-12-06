@@ -14,10 +14,10 @@ from app.services.agents import agent_templates
 
 def test_catalog_loads_bundled_templates():
     catalog = agent_templates.load_catalog()
-    # 293 个 slug：英文 219 个 + 中文独有 74 个
-    assert len(catalog.templates) == 293
-    assert len(catalog.list_templates(locale="zh")) == 293
-    assert len(catalog.list_templates(locale="en")) == 219
+    # 296 个 slug：上游库 293 + 本次新增的 3 个企业任务角色（中英双份）
+    assert len(catalog.templates) == 296
+    assert len(catalog.list_templates(locale="zh")) == 296
+    assert len(catalog.list_templates(locale="en")) == 222
 
 
 def test_locale_does_not_fall_back_to_another_language():

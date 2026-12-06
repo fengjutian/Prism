@@ -1,6 +1,8 @@
 # 企业信息保密需求文档（PRD）
 
-> 状态：**P0 已实现（默认关闭）**；P1/P2 仍为需求
+> 状态：**P0 已实现，P1 大部分已落地；P2 部分落地**（默认关闭）
+> P2 已做：本地 KMS/KEK 信封加密 + 版本轮换双读、备份落盘加密、下载响应水印令牌、规则式分级建议；
+> 未做：真实云 KMS/HSM 对接、可见水印/文档指纹、机器学习自动分级
 > 目标版本：P0 进 V0.5，P1 进 V0.6，P2 待排期
 > 关联文档：[安全基线](../../security.md)、[ABAC](abac.md)、[Secret 管理](secrets.md)、
 > [内容审核](guardrails.md)、[审计外部锚定](audit-anchoring.md)、[子代理与团队](../agents/subagents.md)
@@ -458,3 +460,51 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 
 > 环境变量优先于界面配置：运维显式写进 `.env` 的键会盖住租户级覆盖，
 > 「数据分级」页会显示每个键的生效来源，改了不生效时先看那一列。
+
+## 15. P2 实现进展（本地可验证部分）
+
+### 15.1 KMS/HSM 信封加密
+
+- `services/governance/keyring.py`：`KeyProvider` 协议 + `LocalKeyProvider`。
+  DEK 每次写入随机生成；KEK 只包 DEK，格式 `env:<版本>:<wrapped>:<nonce>:<cipher>`。
+- `SECRETS_KMS_KEYS` 是 `{"版本":"base64 32 字节"}`，`SECRETS_KMS_ACTIVE_VERSION`
+  选活跃版本；轮换时保留旧版本即可双读，密文头里的版本决定用哪把 KEK。
+- 旧版 `SECRETS_KEY` 的 `nonce.cipher` 继续解密；关闭 `SECRETS_KMS_ENABLED`
+  时写入格式与旧版逐字节一致。
+- 接云 KMS/HSM 只需实现 `KeyProvider.wrap/unwrap`，`secrets.py` 与渠道配置不用改。
+
+### 15.2 备份加密
+
+- `BACKUP_ENCRYPTION_KEY`（base64 32 字节）打开后，落盘备份写成
+  `PRISM-BACKUP-1\n + base64(nonce).base64(cipher)`，AAD 绑定 magic。
+- `read_backup` 自动识别明文/密文；密文但未配置口令时明确 503，不当作 JSON 硬解析。
+- 旧备份保持明文可读，不需要批量迁移。
+
+### 15.3 下载水印（元数据）
+
+- 产物下载与知识库原件下载响应新增 `X-Content-Watermark`：
+  `prism-wm.v1.<base64url(payload)>.<hmac>`，payload 含租户、操作人、资源、级别、时间。
+- 用 `SECRETS_KEY` 的 HMAC 签名；没配密钥仍生成标记但 `verify_token` 返回 None。
+- **这不是不可抵赖水印**：没有屏幕水印/文档指纹，也没有客户端配合；定位是
+  “客户侧网关与审计系统可以回查一次下载的来源”。
+
+### 15.4 规则式分级建议
+
+- `sensitivity.suggest(name, text)`：L4/L3/L2 关键词规则，取最严格一级，返回
+  `{level, reasons, matched}`；只建议、不自动落库。
+- 内部接口 `POST /api/v1/confidentiality/suggest`（`include_in_schema=False`，
+  READ 权限），前端接入前可先联调；CLI：
+  `python -m scripts.suggest_sensitivity --name 合同.docx --file ...`。
+- 未接前端上传提示与机器学习分类器；规则误报由人工确认兜底。
+
+### 15.5 启用
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `SECRETS_KMS_ENABLED` | `false` | 打开后新密文走信封加密 |
+| `SECRETS_KMS_KEYS` | `{}` | 多版本 KEK，轮换期保留旧版本 |
+| `SECRETS_KMS_ACTIVE_VERSION` | `1` | 当前写新密文用哪把 KEK |
+| `BACKUP_ENCRYPTION_KEY` | 空 | 备份落盘加密口令；空 = 明文 |
+
+测试：`tests/governance/test_confidentiality_p2.py`（KMS 轮换/双读、AAD 绑定、
+备份加密、水印令牌、分级建议）+ `tests/execution/test_executor.py` 的下载头断言。

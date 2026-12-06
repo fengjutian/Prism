@@ -12,16 +12,27 @@
 
 会话模式（命令之间共享工作区）在 services/execution/terminal_sessions.py，
 它复用本模块的白名单与参数引用，**不重复实现校验**。
+
+宿主直跑（`TERMINAL_LOCAL_ENABLED=true`，**没有容器隔离**）在
+services/execution/terminal_local.py：它复用这里的校验，只额外拒绝
+`find` / 绝对路径 / `..`，并由本模块决定走哪条后端。
 """
 
 from __future__ import annotations
 
 import re
 import shlex
+import shutil
+import tempfile
+from pathlib import Path
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.execution import terminal_local
 from app.services.execution.executor_client import ExecutorClient, ExecutorRun
+
+# 终端一次执行的结果：容器执行器或宿主直跑，调用方只读那六个字段。
+CommandRun = ExecutorRun | terminal_local.HostRun
 
 MAX_COMMAND_CHARS = 500
 MAX_TIMEOUT_SECONDS = 10.0
@@ -138,10 +149,11 @@ def forbidden_option(name: str, argv: list[str]) -> str | None:
     return None
 
 
-def parse_command(command: str) -> tuple[str, str]:
-    """校验并返回 (白名单命令名, 逐 token 引用后的命令串)。"""
-    argv = split_argv(command)
+def validate_argv(argv: list[str]) -> str:
+    """白名单 + 危险选项校验，返回命令名。
 
+    调用方已经拆好 argv（会话模式要先认出 `cd`），所以拆分与校验分开。
+    """
     name = argv[0].rsplit("/", 1)[-1]
     if name not in ALLOWED_COMMANDS:
         raise AppError(
@@ -156,7 +168,18 @@ def parse_command(command: str) -> tuple[str, str]:
             f"命令 {name} 不允许选项 {hit}（只读命令不得执行程序或写文件）",
             status_code=422,
         )
-    return name, " ".join(shlex.quote(token) for token in argv)
+    return name
+
+
+def quote(argv: list[str]) -> str:
+    """逐 token 引用后拼回一条命令串（只给执行器的 shell runtime 用）。"""
+    return " ".join(shlex.quote(token) for token in argv)
+
+
+def parse_command(command: str) -> tuple[str, str]:
+    """校验并返回 (白名单命令名, 逐 token 引用后的命令串)。"""
+    argv = split_argv(command)
+    return validate_argv(argv), quote(argv)
 
 
 def clamp_timeout(value: float | None) -> float:
@@ -165,25 +188,53 @@ def clamp_timeout(value: float | None) -> float:
     return max(0.5, min(float(value), MAX_TIMEOUT_SECONDS))
 
 
-async def execute(command: str, *, timeout_seconds: float | None = None) -> tuple[str, ExecutorRun]:
-    name, quoted = parse_command(command)
+def active_backend() -> str:
+    """终端当前使用的执行后端（部署属性，不是每条命令可选的）。
+
+    宿主直跑是**显式选择**：`TERMINAL_LOCAL_ENABLED=true` 时优先于执行器，
+    否则一律走容器执行器（关着时执行器没启用就返回 501，不静默降级）。
+    """
+    return "host" if terminal_local.enabled() else "executor"
+
+
+async def execute(command: str, *, timeout_seconds: float | None = None) -> tuple[str, CommandRun]:
+    argv = split_argv(command)
+    name = validate_argv(argv)
+    timeout = clamp_timeout(timeout_seconds)
+
+    if terminal_local.enabled():
+        terminal_local.validate(argv)
+        # 与容器模式同款语义：每条命令一个干净目录，跑完即删。
+        workspace = Path(
+            tempfile.mkdtemp(prefix="agent-terminal-", dir=settings.executor_workdir or None)
+        )
+        try:
+            run: CommandRun = await terminal_local.run(argv, cwd=workspace, timeout_seconds=timeout)
+        finally:
+            shutil.rmtree(workspace, ignore_errors=True)
+        return name, run
+
     run = await ExecutorClient().run(
         tool_name="terminal.exec",
         runtime="shell",
-        command=quoted,
+        command=quote(argv),
         image=settings.executor_image,
-        timeout_seconds=clamp_timeout(timeout_seconds),
+        timeout_seconds=timeout,
     )
     return name, run
 
 
 __all__ = [
     "ALLOWED_COMMANDS",
+    "CommandRun",
     "MAX_COMMAND_CHARS",
     "MAX_TIMEOUT_SECONDS",
+    "active_backend",
     "clamp_timeout",
     "execute",
     "forbidden_option",
     "parse_command",
+    "quote",
     "split_argv",
+    "validate_argv",
 ]

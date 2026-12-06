@@ -233,12 +233,12 @@ class ChannelCapabilities:
     typing: bool = False         # 是否有“正在输入”
 ```
 
-- v1 三个平台全部 `streaming=False`：宿主只在 `completed` 时调一次 `send`，
+- v1 四个平台全部 `streaming=False`：宿主只在 `completed` 时调一次 `send`，
   `delta` 由 manager 聚合，**不会**把半截文本发出去。
 - 超长切分收归 manager：适配器不再各自 `clip_reply`（现在 `MAX_REPLY_CHARS = 4000`
   写死在 `adapters/base.py:21`，而企微与微信的正文上限都是 2048 **字节**量级——
   一刀切 4000 字符对它们其实已经超限）。
-- `typing` 三个平台都没有，接口留好，manager 每 4 秒打一次、结束即取消。
+- `typing` 四个平台都没有，接口留好，manager 每 4 秒打一次、结束即取消。
 
 ### 3.6 媒体：接口先立，实现后补
 

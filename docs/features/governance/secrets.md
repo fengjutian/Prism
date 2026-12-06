@@ -2,7 +2,7 @@
 
 > 对标对象：Octop「凭据管理 / 工具安全注入」（V0.4 Enterprise）
 > 状态：**已实现**（AES-256-GCM 存储、Agent 级绑定、`{{secret:NAME}}` 参数替换、审计留痕；
-> 界面：侧栏「凭据」页可创建/轮换/删除，Agent 编辑器可绑定）
+> 界面：侧栏「凭据」页可创建/轮换/删除，Agent 编辑器可绑定；P2 起支持 KMS 信封加密）
 > 目标版本：V0.4
 
 ## 1. 问题
@@ -127,3 +127,28 @@ SECRETS_KEY=<上面的输出>
 
 换密钥的影响：已有密文全部解不开 → 工具调用会返回 `secret_forbidden`。
 这不是 bug，是「密钥即数据」的必然结果；发布前请先轮换所有 secret。
+
+## 8. KMS 信封加密（P2）
+
+打开 `SECRETS_KMS_ENABLED=true` 后，新写入的 Secret 与渠道配置不再直接用
+`SECRETS_KEY` 解正文：
+
+- 每次写入随机生成 32 字节 DEK，正文用 DEK 加密（AAD 仍绑定租户/名称）；
+- DEK 由 `SECRETS_KMS_KEYS` 里对应版本的 KEK 包住，密文格式
+  `env:<版本>:<wrapped_dek>:<nonce>:<cipher>`；
+- 解密按密文里的版本选 KEK，所以轮换时保留旧版本即可双读；
+- 旧格式 `nonce.cipher` 仍由 `SECRETS_KEY` 解密，迁移期两种密文并存。
+
+```bash
+# 生成两把 KEK（轮换期）
+python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"
+
+# backend/.env
+SECRETS_KMS_ENABLED=true
+SECRETS_KMS_KEYS={"1":"<旧 KEK>","2":"<新 KEK>"}
+SECRETS_KMS_ACTIVE_VERSION=2
+```
+
+接云 KMS/HSM 时实现 `services/governance/keyring.py` 的 `KeyProvider` 协议
+（`wrap` / `unwrap`）即可，`secrets.py` 和渠道配置不需要改。当前只提供
+`LocalKeyProvider`；真实 KMS 的凭据、网络与审计待接入。

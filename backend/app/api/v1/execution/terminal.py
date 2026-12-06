@@ -110,6 +110,7 @@ def list_commands(_principal: Principal = Depends(require_permission(READ))):
         max_timeout_seconds=terminal.MAX_TIMEOUT_SECONDS,
         max_command_chars=terminal.MAX_COMMAND_CHARS,
         sessions_enabled=settings.terminal_sessions_enabled,
+        backend=terminal.active_backend(),
     )
 
 
@@ -128,7 +129,7 @@ async def exec_command(
             resource="terminal",
             decision="deny",
             reason=exc.message[:200],
-            detail={"command": payload.command[:200]},
+            detail={"command": payload.command[:200], "backend": terminal.active_backend()},
         )
         db.commit()
         raise
@@ -141,6 +142,7 @@ async def exec_command(
         reason=f"执行白名单命令 {name}",
         detail={
             "command": payload.command[:200],
+            "backend": terminal.active_backend(),
             "status": run.status,
             "exit_code": run.exit_code,
             "duration_ms": run.duration_ms,
@@ -157,6 +159,7 @@ async def exec_command(
         stderr_truncated=run.stderr_truncated,
         duration_ms=run.duration_ms,
         image=settings.executor_image,
+        backend=terminal.active_backend(),
     )
 
 
@@ -254,6 +257,7 @@ async def exec_session_command(
                 "command": payload.command[:200],
                 "session_id": session.id,
                 "cwd": session.cwd,
+                "backend": terminal.active_backend(),
             },
         )
         db.commit()
@@ -275,7 +279,11 @@ async def exec_session_command(
                 resource=f"terminal-session:{session.id}",
                 decision="deny",
                 reason=exc.message[:200],
-                detail={"command": payload.command[:200], "session_id": session.id},
+                detail={
+                    "command": payload.command[:200],
+                    "session_id": session.id,
+                    "backend": terminal.active_backend(),
+                },
             )
             db.commit()
         raise
@@ -292,6 +300,7 @@ async def exec_session_command(
         stderr_truncated=result.stderr_truncated,
         duration_ms=result.duration_ms,
         image=settings.executor_image,
+        backend=terminal.active_backend(),
     )
 
 

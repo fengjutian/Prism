@@ -58,7 +58,7 @@
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversations/conversation-fork.md) | `8aa6553` |
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversations/conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
-| 多渠道网关（钉钉 / 企业微信 / 微信公众号） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
+| 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
 | IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调） | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 10 个） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
@@ -112,7 +112,7 @@
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](governance/abac.md) | 本次改动 |
 | 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |
-| 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 🚧 P0 已实现（默认关闭；P1/P2 待做） | [information-confidentiality.md](governance/information-confidentiality.md) | 本次改动 |
+| 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 🚧 P0 + P1 大部分已实现；P2 已做本地 KMS 信封加密、备份加密、下载水印令牌、规则式分级建议（真实云 KMS/可见水印待做） | [information-confidentiality.md](governance/information-confidentiality.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge/knowledge-index-queue.md) | `6c61a3b` |
 | 知识库优化需求（检索质量 / 文档治理 / 原件与 Agent 体验） | 📋 已立项（P0/P1/P2 分批交付，多数已落地） | [knowledge-base-roadmap.md](knowledge/knowledge-base-roadmap.md) | `ee47d74` |
 | 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](operations/storage-backends.md) | 见文档 §6 |

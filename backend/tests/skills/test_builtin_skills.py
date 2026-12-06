@@ -31,7 +31,8 @@ from app.services.tooling.office_exec import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SKILL_DIR = REPO_ROOT / "backend" / "app" / "builtin_skills" / "office-documents"
+SKILLS_ROOT = REPO_ROOT / "backend" / "app" / "builtin_skills"
+SKILL_DIR = SKILLS_ROOT / "office-documents"
 RENDER_SCRIPT = SKILL_DIR / "scripts" / "render.py"
 DOCKERFILE = REPO_ROOT / "docker" / "executor-office" / "Dockerfile"
 
@@ -65,6 +66,9 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
             "git",
             "implementation-planning",
             "office-documents",
+            "document-authoring",
+            "deck-authoring",
+            "market-research",
             "regression-testing",
             "skill-manager",
             "architecture",
@@ -232,6 +236,68 @@ def test_skill_text_does_not_leak_octop_paths():
     skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     assert "{{OCTOP" not in skill_text
     assert "Octop" not in skill_text
+
+
+# ---------------------------------------------------------------------------
+# 任务型技能（写文档 / 做 PPT）
+# ---------------------------------------------------------------------------
+
+TASK_SKILLS = ("document-authoring", "deck-authoring", "market-research")
+
+
+def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):
+    """两份任务技能与 office-documents 同门控：没有镜像就不该被启用。"""
+    monkeypatch.setattr(settings, "executor_office_image", "")
+
+    from app.services.skills_catalog.builtin_skills import (
+        BUILTIN_REQUIREMENTS,
+        builtin_requirement_met,
+    )
+
+    for name in TASK_SKILLS:
+        assert BUILTIN_REQUIREMENTS[name] == "executor_office_image"
+        assert builtin_requirement_met(name) is False
+
+    with SessionLocal() as db:
+        seeded = ensure_builtin_skills(db)
+        db.commit()
+        for name in TASK_SKILLS:
+            assert name in seeded
+            skill = db.scalar(select(Skill).where(Skill.name == name))
+            assert skill is not None
+            assert skill.enabled is False
+            assert skill.package_source == f"builtin:{name}"
+
+
+def test_task_skill_texts_stay_within_their_layer(monkeypatch):
+    """平台契约（模板路径、校验纪律）写进技能正文；工具细节留在 office-documents。"""
+    from app.services.tooling.office_templates import OFFICE_TEMPLATES_ROOT
+
+    document = (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    deck = (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
+
+    # 都引用同一个模板根与同一个渲染脚本（否则模型会自己编路径）
+    for text in (document, deck):
+        assert OFFICE_TEMPLATES_ROOT in text
+        assert OFFICE_RENDER_SCRIPT in text
+        # 诚实性：没回灌到图片就不许声称看过版面
+        assert "目视" in text
+
+    # 文档任务的分次续写契约：只追加、要挂载
+    assert "docx_id" in document
+    assert "只追加" in document
+    # PPT 任务的版式纪律：只用模板版式，禁止绝对坐标摆正文
+    assert "add_textbox" in deck
+    assert "slide_layouts" in deck
+
+
+def test_task_skill_names_are_declared_in_frontmatter():
+    from app.services.skills_catalog.skill_import import parse_skill_markdown
+
+    for name in TASK_SKILLS:
+        create = parse_skill_markdown((SKILLS_ROOT / name / "SKILL.md").read_text(encoding="utf-8"))
+        assert create.name == name
+        assert create.description
 
 
 # ---------------------------------------------------------------------------

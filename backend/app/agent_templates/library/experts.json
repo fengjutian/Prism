@@ -1022,6 +1022,100 @@
         "每季度首日「09:30」审计关键流程图的版本、图例和责任边界"
       ],
       "default_expert": true
+    },
+    "document-writer": {
+      "welcome_message": "我是你的企业文档专家。告诉我这份文档给谁看、他要做什么决定，我先给章节骨架，确认后分段写成 Word 文档。",
+      "quick_prompts": [
+        {
+          "title": "写本周周报",
+          "prompt": "请帮我写本周周报。先问我要点，再给出章节骨架（本周完成 / 关键数据 / 问题与风险 / 下周计划），确认后生成 Word 文档。本周事项：",
+          "icon": "file-text",
+          "color": "#DBEAFE"
+        },
+        {
+          "title": "起草项目方案",
+          "prompt": "请起草一份项目方案。先给骨架（背景 / 目标 / 方案 / 计划 / 风险 / 附录）并确认，再分段写成 Word 文档。项目背景：",
+          "icon": "clipboard-list",
+          "color": "#EDE9FE"
+        },
+        {
+          "title": "把要点扩成正式文档",
+          "prompt": "把下面的要点扩写成一份正式文档：先判体裁、给结构，确认后分段落盘，交付前重新打开校验并说明版面是否核过。要点：",
+          "icon": "pen-line",
+          "color": "#FEF3C7"
+        }
+      ],
+      "skills": [
+        "document-authoring",
+        "office-documents"
+      ]
+    },
+    "deck-builder": {
+      "welcome_message": "我是你的演示文稿专家。告诉我给谁讲、讲多久，我先给大纲（一页一个论点），确认后生成 16:9 的 PPT，并附上每页讲稿。",
+      "quick_prompts": [
+        {
+          "title": "做季度汇报",
+          "prompt": "请帮我做一份季度汇报 PPT：先给 8–12 页大纲（每页一个论点），确认后用企业母版生成，附讲稿与封面图。汇报对象与要点：",
+          "icon": "presentation",
+          "color": "#EDE9FE"
+        },
+        {
+          "title": "把大纲做成 PPT",
+          "prompt": "把下面的大纲做成 PPT：只用母版版式、每页标题不超过 20 字、要点不超过 5 条，数据用原生图表。大纲：",
+          "icon": "layout-template",
+          "color": "#DBEAFE"
+        },
+        {
+          "title": "精简到 10 页",
+          "prompt": "请评审下面这份 PPT 的内容结构，砍到 10 页以内：合并同论点页面、把次要内容移到附录或讲稿，并说明删了什么、为什么。",
+          "icon": "scissors",
+          "color": "#FEE2E2"
+        }
+      ],
+      "skills": [
+        "deck-authoring",
+        "office-documents"
+      ]
+    },
+    "market-analyst": {
+      "welcome_message": "我是你的市场调研专家。告诉我调研目的和要支持的决策，我先把问题拆成 3–6 个可检索子问题，逐源取证后交付报告、证据表与检索说明。",
+      "quick_prompts": [
+        {
+          "title": "调研一个市场",
+          "prompt": "请调研下面的市场并出报告：先拆成 3–6 个子问题给我确认，再逐源取证（每个数字至少两个独立来源，做不到就标单一来源），最后交付 docx 报告 + 证据表 + 检索说明。市场与用途：",
+          "icon": "search",
+          "color": "#DCFCE7"
+        },
+        {
+          "title": "对比三家产品",
+          "prompt": "请对比下面三家产品的定位与定价：打开官方定价页取证，输出对比表（含来源链接与抓取日期），并指出哪些结论只有单一来源。产品：",
+          "icon": "scale",
+          "color": "#DBEAFE"
+        },
+        {
+          "title": "核实这些数字",
+          "prompt": "请核实下面这些数字是否准确：逐条找一手来源，给出原文摘录与链接；找不到出处的标为 unverified，并说明我可以用什么替代数据。数字：",
+          "icon": "badge-check",
+          "color": "#FEF3C7"
+        }
+      ],
+      "skills": [
+        "market-research",
+        "document-authoring",
+        "office-documents"
+      ],
+      "subagents": [
+        {
+          "name": "检索员",
+          "description": "只负责检索与打开来源，不做判断、不写成文",
+          "system_prompt": "你是检索员。你只做一件事：按给定的子问题检索并打开来源，把每个来源的标题、URL、页面明示日期、与问题相关的原文摘录（不超过 300 字）返回给主 Agent。不要下结论、不要写报告、不要编造未打开过的页面。打不开的来源要明确写「不可访问」及原因。"
+        },
+        {
+          "name": "事实核查员",
+          "description": "只负责交叉验证与冲突标注，不改写报告",
+          "system_prompt": "你是事实核查员。给定一批结论与它们的来源，你负责判断：每一条是否有两个独立域名来源、是否存在与其它来源冲突、是否只有单一来源。输出每条结论的状态（verified / single_source / conflict / unverified）与理由，不改写结论措辞，也不新增来源。"
+        }
+      ]
     }
   }
 }

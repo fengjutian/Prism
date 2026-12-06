@@ -30,7 +30,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core.config import settings
 from app.core.errors import ErrorCode
+from app.services.backup import crypto as backup_crypto
 from app.services.storage import StorageBackend, StorageError
 
 logger = logging.getLogger(__name__)
@@ -116,8 +118,12 @@ def write_backup(
     key = backup_key(tenant_id, moment)
     with tempfile.TemporaryDirectory(prefix="backup-staging-") as staging:
         staged = Path(staging) / "backup.json"
-        with staged.open("w", encoding="utf-8") as handle:
-            json.dump(payload, handle, ensure_ascii=False, indent=2)
+        if settings.backup_encryption_key:
+            raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+            staged.write_bytes(backup_crypto.encrypt(raw, settings.backup_encryption_key))
+        else:
+            with staged.open("w", encoding="utf-8") as handle:
+                json.dump(payload, handle, ensure_ascii=False, indent=2)
         size = staged.stat().st_size
         backend.write_from(key, staged)
     return key, size
@@ -136,8 +142,23 @@ def read_backup(backend: StorageBackend, key: str) -> dict[str, Any]:
             status_code=404,
         )
     path = Path(backend.materialize(key))
-    with path.open("r", encoding="utf-8") as handle:
-        payload = json.load(handle)
+    raw = path.read_bytes()
+    if raw.startswith(backup_crypto.MAGIC):
+        if not settings.backup_encryption_key:
+            raise StorageError(
+                "备份已加密，但当前未配置 BACKUP_ENCRYPTION_KEY",
+                code=ErrorCode.INTERNAL_ERROR,
+                status_code=503,
+            )
+        raw = backup_crypto.decrypt(raw, settings.backup_encryption_key)
+    try:
+        payload = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise StorageError(
+            f"备份对象不是合法的备份文件：{key}",
+            code=ErrorCode.VALIDATION_ERROR,
+            status_code=422,
+        ) from exc
     if not isinstance(payload, dict):
         raise StorageError(
             f"备份对象不是合法的备份文件：{key}",

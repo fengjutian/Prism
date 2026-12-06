@@ -1,0 +1,147 @@
+---
+name: document-authoring
+description: Write long-form enterprise documents (proposal / report / weekly / minutes) as .docx with a corporate template, section-by-section continuation across calls, and honest layout verification. 用企业模板分段写长文档。
+---
+
+# 企业文档写作
+
+这份技能补充**写作层**：体裁、结构、模板、分批落盘、自检。
+容器怎么用、`office.exec` 怎么调、产物怎么交付，见 `office-documents` 技能——
+两者通常一起绑定，本文不重复工具细节。
+
+## 一、先定结构，再写正文
+
+写之前先判断体裁，再给骨架。**骨架写进回复，不要建成文件**（用户不会下载一个 outline.docx）。
+
+| 体裁 | 章节骨架 | 篇幅参考 |
+| --- | --- | --- |
+| `weekly` 周报 | 本周完成 / 关键数据 / 问题与风险 / 下周计划 | 1 页，600–1000 字 |
+| `minutes` 纪要 | 议题 / 结论 / 待办（表格） / 下次议程 | 1 页，待办必须有责任人 + 时间 |
+| `proposal` 方案 | 背景 / 目标 / 方案 / 计划 / 风险 / 附录 | 3–8 页，1500–4000 字 |
+| `report` 报告 | 摘要 / 现状 / 分析 / 结论 / 建议 | 4–15 页，2000–6000 字 |
+
+规则：
+
+1. 输出骨架时每章写**一句话要点**，用户能拦、能改；
+2. 体裁不明且用户没说清用途时，只问一个问题（给谁看、做什么决定），不要一次问三个；
+3. 骨架定了再动手，**不要边写边改结构**——改结构等于整篇重写；
+4. 有明确读者时，在骨架里写一行"读者：X；他看完要做的决定：Y"。
+
+## 二、模板：只继承样式，不手写字体
+
+模板由执行器镜像提供，路径固定：
+
+| id | 路径 | 结构 |
+| --- | --- | --- |
+| `report` | `/opt/oaos/templates/docx/report.docx` | 封面 + 目录位 + 页眉 + 页脚页码 + 三级标题样式 |
+| `proposal` | `/opt/oaos/templates/docx/proposal.docx` | 封面 + 背景/目标/方案/计划/风险/附录 六章骨架 |
+| `weekly` | `/opt/oaos/templates/docx/weekly.docx` | 单页，四个小节标题已就位 |
+| `minutes` | `/opt/oaos/templates/docx/minutes.docx` | 单页，议题/结论/待办/下次议程 |
+
+**只用模板给的样式名**，不要设 `font.name`、不要设字号、不要设行距：
+
+```python
+from docx import Document
+
+doc = Document("/opt/oaos/templates/docx/proposal.docx")
+doc.add_heading("2. 目标", level=1)          # 样式名必须叫 Heading 1/2/3
+doc.add_paragraph("……", style="Body Text")   # 正文样式名固定为 Body Text
+```
+
+- 中文文档里 `font.name` 只影响西文，中文走 `w:eastAsia`；手写字体**一定**会出现
+  "标题是黑体、正文变成宋体"这种一眼假的效果，而且你在纯文本里看不见。
+- 模板自带封面与页眉/页脚，**不要**自己插封面、不要自己写页码域。
+- 封面占位符由模板提供，逐段替换即可：`{{title}}` / `{{subtitle}}` / `{{owner}}` / `{{date}}` / `{{header}}`。
+  占位符可能被拆在多个 run 里，稳妥做法是**按段落合并文本后重写**：
+
+```python
+def fill(paragraph, values):
+    text = "".join(run.text for run in paragraph.runs)
+    for key, value in values.items():
+        text = text.replace("{{" + key + "}}", value)
+    for run in paragraph.runs[1:]:
+        run.text = ""
+    if paragraph.runs:
+        paragraph.runs[0].text = text
+```
+
+- `weekly` / `minutes` 模板里章节标题已经写好了，**只在这些标题下面追加内容**，
+  不要再 `add_heading` 加一遍。
+
+## 三、分次续写：容器每次都是新的
+
+一次 `office.exec` 调用 = 一个全新容器，`/workspace` 不跨调用保留。
+长文档一次写不完（模型单次输出有上限），必须**带着上一版文件接着写**：
+
+```text
+第 1 次：从模板建 → 封面 + 第 1–2 章 → 存 /workspace/output/report.docx
+          → 产物 A（记下 artifact_id）
+第 2 次：office.exec(command=..., docx_id=A)
+          挂载在 /workspace/input/document.docx（只读）
+          → cp 到 /workspace/output/report.docx → 追加第 3–4 章 → 更新页眉 → 再交一次
+第 n 次：直到章节写完
+```
+
+四条硬规则：
+
+1. **只追加，不重写**。重写会把前几轮的排版结果冲掉；用户说"改第 3 段"时才回头改那一段。
+2. **挂载是只读的**：先 `cp /workspace/input/document.docx /workspace/output/report.docx` 再改。
+3. **每章写完就存**。不要攒到最后一次调用——容器超时（`EXECUTOR_TIMEOUT_SECONDS`）会全部丢掉。
+4. **每轮开头先读回标题确认写到第几章**：`[p.text for p in doc.paragraphs if p.style.name == "Heading 1"]`。
+   多轮之后模型最容易犯的错是重复写同一章。
+
+续写示例（第 2 次调用的脚本骨架）：
+
+```sh
+cp /workspace/input/document.docx /workspace/output/report.docx
+cat > /workspace/append.py <<'PY'
+from docx import Document
+
+doc = Document("/workspace/output/report.docx")
+done = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
+doc.add_heading("3. 方案", level=1)
+doc.add_paragraph("……", style="Body Text")
+doc.save("/workspace/output/report.docx")
+print("headings:", done)
+PY
+python3 /workspace/append.py
+```
+
+## 四、自检三段，过了才交付
+
+按成本从低到高，前一段不过就不要做后一段：
+
+| 段 | 做什么 | 不过怎么办 |
+| --- | --- | --- |
+| 1. 重开 | `Document("/workspace/output/report.docx")` 能打开 | **不许**交付；报错信息原样告诉用户 |
+| 2. 结构 | 标题层级齐、章节数与骨架一致、表格有表头 | 缺哪章就说缺哪章，不要用"已完成"糊过去 |
+| 3. 版面 | `render.py` 渲染 PNG，**只看关键页** | 渲染不可用就明说"未做目视核对" |
+
+第三段有两条纪律：
+
+- **一次最多 4 张图**。只渲染关键页：封面、含表格的页、最长/最密的页。
+  渲染 12 页不会让模型看到 12 页，只会让平台丢掉其中 8 张。
+- 每次用新的预览目录（已存在会直接失败）：
+  ```sh
+  python3 /opt/oaos/office-documents/render.py /workspace/output/report.docx /workspace/output/report-pages
+  ```
+- **看到图才算看过**。如果你没有收到页面图片（平台没回灌），就写
+  "文件已重新打开校验，版面未做目视核对"，**不要**写"已逐页检查"。
+  渲染器缺依赖时，`render.py --check` 会打印缺什么，把这个结果如实转述。
+
+## 五、交付
+
+- 正文**写进文件**，回复里只给摘要（≤200 字）+ 下载链接。把三千字贴进聊天既贵又难读。
+- 成品用有含义的文件名（`2026-Q4-产品方案.docx`），不要 `output.docx`。
+- 改稿场景**保留原件**：另存新文件，不要覆盖输入挂载的那份。
+- 交付说明写清四件事：体裁与章节数、字数、版面有没有核过、哪几章是最后一轮补的。
+- 用 `send_file_to_user` 交付 `artifact_id`，把返回的 `download_url` 原样写成 Markdown 链接。
+
+## 边界（不要做）
+
+- 不手写字体、字号、行距、页边距——要不同的版式，换模板，不要改样式。
+- 不自己插页码域 / 目录域 / 分节符。模板有就有，没有就不要。
+- 不把 Markdown 原样塞进 Word（`# 标题` 会变成普通文本）。要标题就用 `add_heading`。
+- 不为了"一次写完"压缩内容。宁可多一轮续写，也不要少写章节。
+- 不在文档里编造数据、引用、人名。需要数据就问用户，或说明"此处缺数据"。
+- 不交付打不开、没重开校验过的文件——这是唯一的硬红线。

@@ -156,6 +156,14 @@ class Settings(BaseSettings):
     # Secret 加密密钥（base64 的 32 字节）。**必须由运维注入**，不在仓库里。
     # 留空时 Secret 功能拒绝写入（503），也不会降级成明文。
     secrets_key: str = ""
+    # KMS/HSM 信封加密（P2）。打开后新写入的 Secret / 渠道配置用 DEK + KEK，
+    # SECRETS_KMS_KEYS 形如 {"1":"<base64 32 字节>","2":"..."}；
+    # 旧版 SECRETS_KEY 密文仍可按 `nonce.cipher` 格式解密，便于迁移期双读。
+    secrets_kms_enabled: bool = False
+    secrets_kms_keys: str = ""
+    secrets_kms_active_version: int = 1
+    # 备份落盘加密口令（base64 32 字节）。留空 = 备份保持明文 JSON。
+    backup_encryption_key: str = ""
     local_model_catalog_path: str = ".local/model-catalog.sqlite3"
     # 认证开关。默认开启；只有本地开发才应该关掉（关掉等于匿名可写）。
     auth_enabled: bool = True
@@ -675,6 +683,17 @@ class Settings(BaseSettings):
     terminal_session_max_commands: int = 200
     # 单个会话工作区在宿主上的体积上限（字节）；超过就不再接受新命令。
     terminal_session_max_workspace_bytes: int = 20_971_520
+    # ---- 终端宿主直跑后端（**非隔离**，默认关闭）----
+    # 打开后终端命令在后端进程的宿主上直接执行，不再经过 Docker 执行器。
+    # 只适合个人开发机：没有容器边界，命令能读到后端进程能读到的一切。
+    # 打开时优先于 EXECUTOR_ENABLED（显式选择宿主路径）。
+    # 边界：白名单与危险选项校验不变；额外拒绝 find（可遍历全盘）、
+    # 绝对路径、`..` 与 `~` 引用；cwd 固定在会话/临时工作区；
+    # 环境变量只给最小集合；输出按 EXECUTOR_MAX_OUTPUT_BYTES 截断。
+    terminal_local_enabled: bool = False
+    # 额外加进 PATH 的目录（os.pathsep 分隔）。Windows 上留空会自动识别
+    # Git for Windows 的 usr\bin（coreutils）——宿主上得有 ls/cat/grep 这些可执行文件。
+    terminal_local_path: str = ""
     # ---- 持久化工作流（V0.4）----
     # inprocess（默认，零依赖）或 temporal（需要 temporalio + 一个 Temporal 服务）。
     workflow_backend: str = "inprocess"

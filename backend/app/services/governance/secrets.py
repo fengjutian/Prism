@@ -43,6 +43,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Secret, now_utc
+from app.services.governance import keyring
 
 # 占位符：整个名称限制在 ASCII 标识符内，避免「看起来像占位符其实不是」的歧义
 PLACEHOLDER = re.compile(r"\{\{secret:([A-Za-z][A-Za-z0-9_.-]{0,119})\}\}")
@@ -55,6 +56,12 @@ KEY_ENV = "SECRETS_KEY"
 
 
 def configured() -> bool:
+    if settings.secrets_kms_enabled:
+        try:
+            keyring.provider_from_settings()
+        except AppError:
+            return False
+        return True
     return bool((settings.secrets_key or "").strip())
 
 
@@ -87,12 +94,53 @@ def _aad(name: str) -> bytes:
     return f"secret:{current_tenant()}:{name}".encode()
 
 
+def _envelope_encrypt(plaintext: str, aad: bytes) -> str:
+    provider = keyring.provider_from_settings()
+    version = provider.active_version
+    dek = os.urandom(32)
+    wrapped = provider.wrap(dek, version=version, aad=aad)
+    nonce = os.urandom(12)
+    sealed = AESGCM(dek).encrypt(nonce, plaintext.encode("utf-8"), aad)
+    return (
+        f"{keyring.ENVELOPE_PREFIX}{version}:{wrapped}:"
+        f"{base64.b64encode(nonce).decode()}:{base64.b64encode(sealed).decode()}"
+    )
+
+
+def _envelope_decrypt(ciphertext: str, aad: bytes, *, label: str) -> str:
+    parts = ciphertext.split(":")
+    if len(parts) != 5:
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"无法解密 {label}：信封格式错误", status_code=500)
+    _, version_raw, wrapped, nonce_b64, sealed_b64 = parts
+    try:
+        version = int(version_raw)
+    except ValueError as exc:
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"无法解密 {label}：信封版本非法", status_code=500) from exc
+    try:
+        provider = keyring.provider_from_settings()
+        dek = provider.unwrap(wrapped, version=version, aad=aad)
+        nonce = base64.b64decode(nonce_b64, validate=True)
+        sealed = base64.b64decode(sealed_b64, validate=True)
+        return AESGCM(dek).decrypt(nonce, sealed, aad).decode("utf-8")
+    except AppError:
+        raise
+    except Exception as exc:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"无法解密 {label}：密钥变了，或者密文被移动过",
+            status_code=500,
+        ) from exc
+
+
 def encrypt_for_aad(plaintext: str, aad: bytes) -> str:
     """按调用方给的 AAD 加密，返回 `base64(nonce).base64(ciphertext)`。
 
     渠道配置与 Secret 共用 `SECRETS_KEY`，但 AAD 不同：Secret 绑定
     `secret:租户:名称`，渠道字段绑定 `channel:租户:渠道:字段`。把密文从
     一个作用域搬到另一个作用域会解密失败，而不是拿着别人的凭据发消息。
+
+    打开 `SECRETS_KMS_ENABLED` 后走信封格式 `env:<版本>:<wrapped>:<nonce>:<cipher>`；
+    关闭时行为与旧版逐字节一致。
     """
     if len(plaintext.encode("utf-8")) > MAX_SECRET_BYTES:
         raise AppError(
@@ -100,13 +148,21 @@ def encrypt_for_aad(plaintext: str, aad: bytes) -> str:
             f"secret 超过大小上限（{MAX_SECRET_BYTES} 字节）",
             status_code=422,
         )
+    if settings.secrets_kms_enabled:
+        return _envelope_encrypt(plaintext, aad)
     nonce = os.urandom(12)
     sealed = AESGCM(_key()).encrypt(nonce, plaintext.encode("utf-8"), aad)
     return f"{base64.b64encode(nonce).decode()}.{base64.b64encode(sealed).decode()}"
 
 
 def decrypt_for_aad(ciphertext: str, aad: bytes, *, label: str = "secret") -> str:
-    """`encrypt_for_aad` 的逆操作；失败原因统一模糊化。"""
+    """`encrypt_for_aad` 的逆操作；失败原因统一模糊化。
+
+    先看信封前缀：KMS 密文按版本解，旧版 `nonce.cipher` 继续用 `SECRETS_KEY`，
+    所以轮换期两种密文可以并存。
+    """
+    if ciphertext.startswith(keyring.ENVELOPE_PREFIX):
+        return _envelope_decrypt(ciphertext, aad, label=label)
     try:
         nonce_b64, sealed_b64 = ciphertext.split(".", 1)
         nonce = base64.b64decode(nonce_b64, validate=True)

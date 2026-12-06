@@ -25,6 +25,7 @@ from datetime import timedelta
 from hashlib import sha256
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -216,3 +217,21 @@ def read_flow_report(
             )
         ],
     )
+
+
+class SuggestRequest(BaseModel):
+    name: str = ""
+    text: str = Field(default="", max_length=100_000)
+
+
+@router.post(
+    "/confidentiality/suggest",
+    include_in_schema=False,
+    summary="规则式分级建议（P2；不进 OpenAPI）",
+)
+def suggest_level(
+    payload: SuggestRequest,
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """只给建议，不写库；前端接入前先用这个内部接口联调。"""
+    return sensitivity.suggest(payload.name, payload.text).as_dict()

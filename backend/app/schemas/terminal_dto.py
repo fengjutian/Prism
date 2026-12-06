@@ -17,6 +17,8 @@ class TerminalCatalog(BaseModel):
     max_command_chars: int
     # 会话功能是否开启（部署属性）。前端据此决定要不要显示会话入口。
     sessions_enabled: bool = False
+    # 实际执行后端：executor（容器隔离）或 host（宿主直跑，**非隔离**）。
+    backend: str = "executor"
 
 
 class TerminalExecRequest(BaseModel):
@@ -34,6 +36,8 @@ class TerminalExecResult(BaseModel):
     stderr_truncated: bool = False
     duration_ms: int = 0
     image: str
+    # executor（容器）或 host（宿主直跑，非隔离）。
+    backend: str = "executor"
 
 
 class TerminalSessionRead(BaseModel):
@@ -86,6 +90,8 @@ class TerminalSessionExecResult(BaseModel):
     stderr_truncated: bool = False
     duration_ms: int = 0
     image: str
+    # executor（容器）或 host（宿主直跑，非隔离）。
+    backend: str = "executor"
 
 
 class TerminalSessionFile(BaseModel):

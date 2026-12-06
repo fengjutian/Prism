@@ -1,4 +1,4 @@
-# 多渠道网关（钉钉 / 企业微信 / 微信公众号）
+# 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书）
 
 > 状态：**已实现（文本消息；P3 新增飞书与群聊 mention）**
 > 对标：Octop `infra/gateway`（channel 配置与运行时）+ `api/routers/channels`

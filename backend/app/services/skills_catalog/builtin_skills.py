@@ -59,6 +59,13 @@ SKILL_FILE_NAME = "SKILL.md"
 #   却让它去调不存在的工具，只会让它反复尝试一个没有的工具。
 BUILTIN_REQUIREMENTS: dict[str, str] = {
     "office-documents": "executor_office_image",
+    # 两份任务型技能都建立在 Office 模板与 office.exec 之上：没有镜像时
+    # 技能正文会让模型去找 /opt/oaos/templates 下一个不存在的文件。
+    "document-authoring": "executor_office_image",
+    "deck-authoring": "executor_office_image",
+    # 调研的结果要落成 docx/xlsx 交付，所以同样依赖 Office 镜像；
+    # 检索工具另有自己的门控（WEB_SEARCH_PROVIDER），不在这里表达。
+    "market-research": "executor_office_image",
     "skill-manager": "skill_manager_tools_enabled",
     "git": "git_repository_roots",
 }

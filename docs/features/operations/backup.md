@@ -69,6 +69,9 @@ curl -X POST -H "Authorization: Bearer $API_KEY" \
 - 审计记录 `backup.export` / `backup.import`（含计数，不含内容）；
 - 导入的内容会被当数据插入，但**不会执行**——工具定义里的 `config` 只是 JSON，
   要真正能执行仍需 `executor`/`mcp` 的既有前提（环境变量声明的服务器、Docker 可用）。
+- P2：配置 `BACKUP_ENCRYPTION_KEY` 后，落盘备份用 AES-256-GCM 封装
+  （`PRISM-BACKUP-1` 头 + nonce/cipher），`read_backup` 自动识别明文/密文；
+  密文但未配口令时明确 503，不硬当 JSON 解析。
 
 ## 6. 实现位置
 
@@ -76,6 +79,7 @@ curl -X POST -H "Authorization: Bearer $API_KEY" \
 |---|---|
 | 导出/导入逻辑 | `backend/app/services/backup/service.py` |
 | 接口 | `backend/app/api/v1/operations/backup.py` |
+| 落盘加密 | `backend/app/services/backup/crypto.py`、`BACKUP_ENCRYPTION_KEY` |
 | 上限配置 | `BACKUP_MAX_BYTES` |
 
 ## 7. 测试

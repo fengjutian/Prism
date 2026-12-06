@@ -28,7 +28,7 @@ from app.schemas.dto import (
     KnowledgeDocumentTextUpdate,
 )
 from app.services.audit.service import AuditService
-from app.services.governance import abac, sensitivity
+from app.services.governance import abac, sensitivity, watermark
 from app.services.knowledge_base.index_jobs import (
     JOB_FAILED,
     JOB_PENDING,
@@ -259,6 +259,12 @@ def download_original(
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Content-Sensitivity": level,
+        watermark.HEADER: watermark.build_token(
+            tenant_id=principal.tenant_id,
+            actor=principal_actor(principal),
+            resource=f"knowledge_document:{document.id}",
+            level=level,
+        ),
     }
     job = db.scalars(
         select(IndexJob)

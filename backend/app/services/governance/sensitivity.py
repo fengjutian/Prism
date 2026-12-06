@@ -34,7 +34,9 @@ RBAC 回答「这个角色能不能读知识库」，ABAC 回答「这个人能�
 from __future__ import annotations
 
 import logging
+import re
 from contextvars import ContextVar, Token
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
@@ -334,3 +336,56 @@ def guard_download(
         )
         db.commit()
     return effective_level
+
+
+# ---------------------------------------------------------------------------
+# P2：规则式自动分级建议
+# ---------------------------------------------------------------------------
+
+# 只做“建议”，不自动落库；命中原因必须能解释，避免黑盒打标。
+_SUGGEST_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    (
+        "L4",
+        re.compile(r"绝密|top\s*secret|最高机密|并购|收购要约|未公开财报|private\s*key"),
+        "绝密/并购/私钥类关键词",
+    ),
+    (
+        "L3",
+        re.compile(r"机密|confidential|合同|预算|财务|薪酬|客户名单|身份证|源代码|投标|数据库"),
+        "机密/合同/财务类关键词",
+    ),
+    (
+        "L2",
+        re.compile(r"内部|internal|会议纪要|设计稿|报价|方案|草稿"),
+        "内部/过程材料类关键词",
+    ),
+)
+_MAX_SCAN_CHARS = 8000
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    level: str
+    reasons: tuple[str, ...]
+    matched: bool
+
+    def as_dict(self) -> dict[str, object]:
+        return {"level": self.level, "reasons": list(self.reasons), "matched": self.matched}
+
+
+def suggest(name: str, text: str, *, default: str | None = None) -> Suggestion:
+    """按文件名 + 正文前 8K 字符给一个级别建议。
+
+    规则从高到低匹配，取最严格的一级；多个关键词命中时把所有原因都带上。
+    这是**建议**，不是判定：调用方仍需人工确认或显式打标。
+    """
+    fallback = normalize_or(default, default_level())
+    haystack = f"{name or ''}\n{(text or '')[:_MAX_SCAN_CHARS]}"
+    matched_level = fallback
+    reasons: list[str] = []
+    for level, pattern, reason in _SUGGEST_RULES:
+        if pattern.search(haystack):
+            reasons.append(f"{level}: {reason}")
+            if rank(level) > rank(matched_level):
+                matched_level = level
+    return Suggestion(level=matched_level, reasons=tuple(reasons), matched=bool(reasons))

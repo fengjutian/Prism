@@ -387,6 +387,7 @@ def test_real_executor_binary_runs_and_collects(client, agent, monkeypatch):
 
     download = client.get(f"/api/v1/artifacts/{body['artifacts'][0]['id']}/download")
     assert download.content == b"from fake docker"
+    assert download.headers["X-Content-Watermark"].startswith("prism-wm.v1.")
 
 
 @pytest.mark.skipif(not RUST_BINARY.exists(), reason="agent-executor 未构建（cargo build）")
