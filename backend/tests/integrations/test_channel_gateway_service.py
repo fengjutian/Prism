@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import time
 
 import pytest
@@ -103,6 +104,27 @@ def test_internal_message_runs_agent_and_is_idempotent(client, channel):
     )
     assert duplicate.status_code == 200
     assert duplicate.json()["duplicate"] is True
+
+
+def test_internal_group_message_without_mention_is_ignored(client, channel):
+    body = json.dumps(
+        {
+            "event_id": "evt-group-1",
+            "external_user_id": "staff-1",
+            "text": "随便聊聊",
+            "is_group": True,
+            "mentioned": False,
+        },
+        ensure_ascii=False,
+    ).encode()
+    response = client.post(
+        f"/api/v1/internal/channels/{channel['id']}/messages",
+        content=body,
+        headers={**_signed(body), "content-type": "application/json"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["ignored"] is True
+    assert response.json()["reply"] == ""
 
 
 def test_internal_event_updates_status(client, channel):

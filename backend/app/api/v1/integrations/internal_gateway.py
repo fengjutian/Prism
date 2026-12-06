@@ -76,10 +76,12 @@ class GatewayMessage(BaseModel):
     unsupported_parts: list[str] = Field(default_factory=list)
     display_name: str | None = None
     is_group: bool = False
+    mentioned: bool = True
 
 
 class GatewayMessageResult(BaseModel):
     duplicate: bool = False
+    ignored: bool = False
     reply: str = ""
     conversation_id: str | None = None
     run_id: str | None = None
@@ -145,6 +147,8 @@ async def gateway_message(
             return GatewayMessageResult(duplicate=True)
 
         text = payload.text.strip()
+        if payload.is_group and not payload.mentioned and settings.channel_group_activation == "mention":
+            return GatewayMessageResult(ignored=True)
         if not text and payload.unsupported_parts:
             return GatewayMessageResult(reply=unsupported_reply(tuple(payload.unsupported_parts)))
         if not text:

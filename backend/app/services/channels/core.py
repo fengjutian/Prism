@@ -16,6 +16,7 @@ from app.models.entities import Agent, ChannelLink, Conversation
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.conversations import slash as slash_service
+from prism_gateway import InboundMessage
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,13 @@ def unsupported_reply(parts: tuple[str, ...]) -> str:
     """非文本消息的可解释降级：不跑 Agent，也不假装已读。"""
     labels = "、".join(_UNSUPPORTED_PART_LABELS.get(part, part) for part in parts) or "非文字内容"
     return f"暂时只能处理文字消息，收到的是{labels}。请用文字描述。"
+
+
+def should_ignore_group(message: InboundMessage, activation: str) -> bool:
+    """群聊触发策略：默认只有被 @ 才处理；私聊不受影响。"""
+    if not message.subject.is_group or activation != "mention":
+        return False
+    return not bool(message.subject.metadata.get("mentioned", True))
 
 
 def _get_or_create_conversation(

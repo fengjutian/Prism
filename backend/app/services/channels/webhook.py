@@ -38,7 +38,12 @@ from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Channel, ChannelEvent, now_utc
 from app.services.audit.service import AuditService
 from app.services.channels import runtime
-from app.services.channels.core import handle_inbound, session_channel_name, unsupported_reply
+from app.services.channels.core import (
+    handle_inbound,
+    session_channel_name,
+    should_ignore_group,
+    unsupported_reply,
+)
 from app.services.governance.rate_limit import hit_limit
 
 logger = logging.getLogger(__name__)
@@ -122,10 +127,17 @@ async def ingest_webhook(
     try:
         impl = runtime.channel_from_row(channel)
         try:
+            verification = impl.verify_callback(headers=headers, body=body)
+            if verification is not None:
+                return verification
             message = impl.parse_inbound(headers=headers, query=query, body=body)
         except GatewayError as exc:
             raise runtime.to_app_error(exc) from exc
         if message is None:
+            return impl.ack()
+
+        # 群聊默认只有被 @ 才处理；策略在宿主侧，适配器只报告 is_group/mentioned。
+        if should_ignore_group(message, settings.channel_group_activation):
             return impl.ack()
 
         await _enforce_channel_rate_limit(channel.id)

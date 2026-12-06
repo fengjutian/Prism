@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from prism_gateway import registry
 from prism_gateway.channels.dingtalk import DingTalkChannel
+from prism_gateway.channels.feishu import FeishuChannel
 from prism_gateway.channels.wechat import WeChatChannel
 from prism_gateway.channels.wecom import WeComChannel
 
-for _channel_class in (DingTalkChannel, WeComChannel, WeChatChannel):
+for _channel_class in (DingTalkChannel, WeComChannel, WeChatChannel, FeishuChannel):
     registry.register(_channel_class)
 
-__all__ = ["DingTalkChannel", "WeChatChannel", "WeComChannel"]
+__all__ = ["DingTalkChannel", "FeishuChannel", "WeChatChannel", "WeComChannel"]

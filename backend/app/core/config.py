@@ -205,6 +205,9 @@ class Settings(BaseSettings):
     channel_gateway_service_key: str = ""
     # 服务签名的有效时间窗（秒）；超过就拒绝，避免重放。
     channel_gateway_service_skew_seconds: int = 60
+    # 群聊触发策略：mention = 只有被 @ 才处理；always = 每条群消息都处理。
+    # 私聊恒为 always。平台适配器把 is_group / mentioned 放进 Subject.metadata。
+    channel_group_activation: str = "mention"
     # MCP 服务器清单，形如 MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
     mcp_servers: dict[str, McpServerConfig] = Field(default_factory=dict)
     data_egress_enabled: bool = False

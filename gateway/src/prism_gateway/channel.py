@@ -91,6 +91,19 @@ class BaseChannel:
         """URL 验证（企业微信 / 公众号的 GET）。钉钉没有这一步。"""
         return None
 
+    def verify_callback(
+        self,
+        *,
+        headers: Mapping[str, str],
+        body: bytes,
+    ) -> GatewayResponse | None:
+        """回调体里的平台验证（飞书的 `url_verification`）。
+
+        返回非空表示这次 POST 就是验证请求，宿主直接回这个 body；
+        默认 None，不影响现有三个平台。
+        """
+        return None
+
     def parse_inbound(
         self,
         *,

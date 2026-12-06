@@ -50,7 +50,14 @@ from prism_gateway.models import (
     Subject,
     VerificationChallenge,
 )
-from prism_gateway.registry import build, channel_classes, channel_kinds, get_channel_class, register
+from prism_gateway.registry import (
+    build,
+    channel_classes,
+    channel_kinds,
+    get_channel_class,
+    register,
+    register_channel_kind,
+)
 
 __version__ = "0.1.0"
 
@@ -87,4 +94,5 @@ __all__ = [
     "clip_bytes",
     "get_channel_class",
     "register",
+    "register_channel_kind",
 ]

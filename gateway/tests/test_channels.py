@@ -9,6 +9,7 @@ import json
 import time
 
 import pytest
+from pydantic import BaseModel
 
 from prism_gateway import ConfigError, Forbidden, Unauthorized, registry, signing
 
@@ -62,6 +63,25 @@ def test_duplicate_kind_registration_is_rejected():
 
     with pytest.raises(ValueError, match="已经注册过"):
         registry.register(CloneDingTalk)
+
+
+def test_register_channel_kind_aliases_register():
+    from prism_gateway import BaseChannel, register_channel_kind
+
+    class ThirdParty(BaseChannel):
+        kind = "third_party"
+        label = "第三方"
+        description = "third party"
+        config_model = BaseModel
+
+    assert register_channel_kind(ThirdParty) is ThirdParty
+    assert registry.get_channel_class("third_party") is ThirdParty
+
+    class Clone(ThirdParty):
+        pass
+
+    with pytest.raises(ValueError, match="已经注册过"):
+        register_channel_kind(Clone)
 
 
 def test_validate_config_does_not_echo_secrets():

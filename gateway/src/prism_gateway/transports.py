@@ -76,7 +76,7 @@ async def _request_json(
 
 def _platform_error(data: dict[str, Any], operation: str) -> DeliveryError:
     code = data.get("errcode", data.get("code"))
-    message = str(data.get("errmsg") or data.get("message") or "unknown error")
+    message = str(data.get("errmsg") or data.get("message") or data.get("msg") or "unknown error")
     return DeliveryError(f"{operation}失败：{message}", code=code)
 
 
@@ -143,5 +143,6 @@ async def send_text(
     operation: str = "发送回复",
 ) -> None:
     data = await _request_json("POST", url, params=params, json_body=payload, headers=headers)
-    if data.get("errcode") not in (None, 0):
+    code = data.get("errcode", data.get("code"))
+    if code not in (None, 0):
         raise _platform_error(data, operation)

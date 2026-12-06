@@ -32,6 +32,10 @@ def register(channel_class: type[BaseChannel]) -> type[BaseChannel]:
     return channel_class
 
 
+# 对第三方更直白的名字；行为与 `register` 完全一致（同名冲突抛 ValueError）。
+register_channel_kind = register
+
+
 def get_channel_class(kind: str) -> type[BaseChannel]:
     channel_class = _CLASSES.get(kind)
     if channel_class is None:

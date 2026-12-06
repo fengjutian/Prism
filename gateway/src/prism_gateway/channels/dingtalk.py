@@ -141,10 +141,17 @@ class DingTalkChannel(BaseChannel):
         ).strip()
         if not external_user_id:
             raise BadRequest("钉钉事件缺少发送人标识", status_code=422)
+        conversation_type = str(payload.get("conversationType") or "")
+        is_group = conversation_type == "2"
+        subject = Subject(
+            external_id=external_user_id[:120],
+            is_group=is_group,
+            metadata={"staff_id": external_user_id, "mentioned": True},
+        )
         reply_context = {
             "session_webhook": str(payload.get("sessionWebhook") or ""),
             "conversation_id": str(payload.get("conversationId") or ""),
-            "conversation_type": str(payload.get("conversationType") or ""),
+            "conversation_type": conversation_type,
             "sender_staff_id": external_user_id,
         }
 
@@ -154,7 +161,7 @@ class DingTalkChannel(BaseChannel):
             return InboundMessage(
                 channel=self.ref,
                 event_id=_event_id(payload, body),
-                subject=Subject(external_id=external_user_id[:120], metadata={"staff_id": external_user_id}),
+                subject=subject,
                 text="",
                 parts=(),
                 unsupported_parts=(unsupported_part_kind(msg_type),),
@@ -169,7 +176,7 @@ class DingTalkChannel(BaseChannel):
         return InboundMessage(
             channel=self.ref,
             event_id=_event_id(payload, body),
-            subject=Subject(external_id=external_user_id[:120], metadata={"staff_id": external_user_id}),
+            subject=subject,
             text=require_text(text),
             parts=(ContentPart(kind="text", text=text),),
             reply_context=reply_context,

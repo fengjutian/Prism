@@ -52,6 +52,7 @@ async def _process_event(
             "text": inbound.text,
             "unsupported_parts": list(inbound.unsupported_parts),
             "is_group": inbound.subject.is_group,
+            "mentioned": bool(inbound.subject.metadata.get("mentioned", True)),
             "display_name": inbound.subject.display_name,
         }
         try:
@@ -64,6 +65,9 @@ async def _process_event(
             yield MessageEvent.error(_safe_error(exc))
             return
         if result.get("duplicate"):
+            yield MessageEvent.completed()
+            return
+        if result.get("ignored"):
             yield MessageEvent.completed()
             return
         if result.get("conversation_id"):
@@ -175,6 +179,13 @@ def create_app(
             return PlainTextResponse("payload too large", status_code=413)
         channel = await _channel(channel_id)
         try:
+            verification = channel.verify_callback(headers=request.headers, body=body)
+            if verification is not None:
+                return PlainTextResponse(
+                    verification.body,
+                    status_code=verification.status_code,
+                    media_type=verification.media_type,
+                )
             message = channel.parse_inbound(
                 headers=request.headers,
                 query=request.query_params,
