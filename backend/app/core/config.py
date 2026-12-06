@@ -211,6 +211,10 @@ class Settings(BaseSettings):
     # L2 独立进程模式：网关进程与后端之间的服务凭据。
     # 为空 = 内部接口关闭（默认走 L1 进程内调度）。
     channel_gateway_service_key: str = ""
+    # 轮换期保留的上一把服务凭据：后端接受新旧两把，网关只用当前那把。
+    channel_gateway_service_key_previous: str = ""
+    # 内部接口请求体上限；超过直接 413，避免签名校验前先吃进大 body。
+    channel_gateway_internal_max_bytes: int = 1024 * 1024
     # 服务签名的有效时间窗（秒）；超过就拒绝，避免重放。
     channel_gateway_service_skew_seconds: int = 60
     # 群聊触发策略：mention = 只有被 @ 才处理；always = 每条群消息都处理。

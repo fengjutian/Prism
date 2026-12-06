@@ -17,7 +17,7 @@ import hmac
 import time
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from prism_gateway import get_channel_class
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
@@ -37,12 +37,30 @@ _HEADER_TIMESTAMP = "X-Gateway-Timestamp"
 _HEADER_SIGNATURE = "X-Gateway-Signature"
 
 
-async def require_gateway_service(request: Request) -> None:
-    """服务凭据 + HMAC(timestamp + "\\n" + body)，签名错与过期都回 401。"""
-    key = settings.channel_gateway_service_key
-    if not key:
+async def require_gateway_service(request: Request, response: Response) -> None:
+    """服务凭据 + HMAC(method + path + timestamp + body)。
+
+    **路径与方法也进签名**：只签 body 的话，同一份 body 在 60 秒内可以被换到
+    另一个路径（例如把渠道 A 的配置请求改成渠道 B），服务凭据就退化成
+    “只要拿到一份合法请求就能横向移动”。
+
+    时间窗默认 60 秒；轮换期同时接受 `CHANNEL_GATEWAY_SERVICE_KEY` 与
+    `CHANNEL_GATEWAY_SERVICE_KEY_PREVIOUS` 两把。签名错与过期都回 401，
+    不区分具体是哪把钥匙，避免探测。
+    """
+    keys = [
+        value.strip()
+        for value in (
+            settings.channel_gateway_service_key,
+            settings.channel_gateway_service_key_previous,
+        )
+        if value.strip()
+    ]
+    if not keys:
         # 没配置服务凭据时，内部接口视为不存在。
         raise HTTPException(status_code=404, detail="Not Found")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     timestamp = request.headers.get(_HEADER_TIMESTAMP) or ""
     signature = request.headers.get(_HEADER_SIGNATURE) or ""
     try:
@@ -52,12 +70,10 @@ async def require_gateway_service(request: Request) -> None:
     if abs(time.time() - ts) > settings.channel_gateway_service_skew_seconds:
         raise HTTPException(status_code=401, detail="网关签名已过期")
     body = await request.body()
-    expected = hmac.new(
-        key.encode("utf-8"),
-        timestamp.encode("utf-8") + b"\n" + body,
-        hashlib.sha256,
-    ).hexdigest()
-    if not hmac.compare_digest(expected, signature):
+    if len(body) > settings.channel_gateway_internal_max_bytes:
+        raise HTTPException(status_code=413, detail="网关请求体超过上限")
+    canonical = f"{request.method}\n{request.url.path}\n{timestamp}\n".encode("utf-8") + body
+    if not any(hmac.compare_digest(hmac.new(key.encode("utf-8"), canonical, hashlib.sha256).hexdigest(), signature) for key in keys):
         raise HTTPException(status_code=401, detail="网关签名校验失败")
 
 

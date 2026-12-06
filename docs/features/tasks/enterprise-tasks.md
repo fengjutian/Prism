@@ -185,7 +185,7 @@
 
 | 路径 | 机制 | 位置 |
 |---|---|---|
-| Agent 模板 | 293 个角色，一键创建 Agent（正文即 system prompt） | `backend/app/agent_templates/library/`、`POST /agent-templates/...` |
+| Agent 模板 | 296 个角色（含 3 个企业任务专家），一键创建 Agent（正文即 system prompt） | `backend/app/agent_templates/library/`、`POST /agent-templates/...` |
 | 专家包 | `experts.json` 给模板挂 `welcome_message` / `quick_prompts` / `skills` / `subagents`，创建时自动绑技能、把子代理落成普通 Agent | `backend/app/agent_templates/experts.json`（见 [agent-templates.md](../agents/agent-templates.md) §「专家包机制」） |
 | 一键装默认专家 | `default_expert` 名单一次装进租户，幂等补齐 | `POST /agent-templates/install-defaults` |
 | 默认 Agent | 空租户按需建「智能体指挥家」 | `GET /agents?ensure_default=true` |

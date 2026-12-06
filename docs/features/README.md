@@ -92,7 +92,7 @@
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](conversations/chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](knowledge/office-knowledge-import.md) | `48c7bdf` |
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](tools/office-documents-skill.md) | 本次改动 |
-| Agent 模板目录（内置角色库） | ✅ 已实现（293 个角色，中英双份；含 22 个从 Octop 搬来的默认专家） | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
+| Agent 模板目录（内置角色库） | ✅ 已实现（296 个角色，中英双份；含 22 个从 Octop 搬来的默认专家与 3 个企业任务专家） | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](tools/skill-manager.md) | 本次改动 |
 | 专家包机制（欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent） | ✅ 已实现 | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
 | 桌面客户端（Tauri 壳 / 命令面板 / 服务器切换；Sidecar 为实验性半成品） | ✅ 开发模式与连接远程服务端已验证；⚠️ Sidecar 未完成，不作发布路径 | [desktop-client.md](client/desktop-client.md) | `25094f4` |
@@ -171,8 +171,8 @@
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
 | 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/artifacts/workspace_search.py`、`api/v1/knowledge/search.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
-| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`docker/executor-office/` |
-| Agent 模板 | 内置角色库（293 个角色）+ 目录浏览 + 按模板一键创建 Agent | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
+| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` 三份任务技能，配套模板由构建脚本生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`services/tooling/office_templates.py`、`docker/executor-office/` |
+| Agent 模板 | 内置角色库（296 个角色，含 3 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/artifacts/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona.py`、`frontend/src/features/agents/PersonaPicker.tsx` |
