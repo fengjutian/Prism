@@ -108,12 +108,15 @@ import type {
   Skill,
   SkillHubEntry,
   SkillPackage,
+  AgentAccess,
   Team,
   Tenant,
   TerminalSession,
   TerminalSessionDetail,
   TerminalSessionFile,
   Tool,
+  UserGroup,
+  UserGroupDetail,
   UsageBreakdown,
   UsageBucket,
   UsageOverview,
@@ -750,6 +753,28 @@ export const api = {
     request<SendMessageResponse>(`/teams/${encodeURIComponent(id)}/runs`, {
       method: "POST",
       body: JSON.stringify({message, conversation_id: conversationId}),
+    }),
+  userGroups: () => request<UserGroup[]>("/user-groups"),
+  createUserGroup: (data: {name: string; description?: string}) =>
+    request<UserGroupDetail>("/user-groups", {method: "POST", body: JSON.stringify(data)}),
+  userGroup: (id: string) => request<UserGroupDetail>(`/user-groups/${encodeURIComponent(id)}`),
+  updateUserGroup: (id: string, data: {name?: string; description?: string}) =>
+    request<UserGroupDetail>(`/user-groups/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteUserGroup: (id: string) =>
+    request<void>(`/user-groups/${encodeURIComponent(id)}`, {method: "DELETE"}),
+  replaceUserGroupMembers: (id: string, userIds: string[]) =>
+    request<UserGroupDetail>(`/user-groups/${encodeURIComponent(id)}/members`, {
+      method: "PUT",
+      body: JSON.stringify({user_ids: userIds}),
+    }),
+  agentAccess: (agentId: string) => request<AgentAccess>(`/agents/${encodeURIComponent(agentId)}/access`),
+  replaceAgentAccess: (agentId: string, grants: {group_id: string; permission: string}[]) =>
+    request<AgentAccess>(`/agents/${encodeURIComponent(agentId)}/access`, {
+      method: "PUT",
+      body: JSON.stringify({grants}),
     }),
   apiKeys: (offset = 0, limit = 100) => request<Page<ApiKeyRow>>(`/api-keys?offset=${offset}&limit=${limit}`),
   createApiKey: (data: {name: string; role: string}) =>

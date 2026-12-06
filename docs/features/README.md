@@ -1,4 +1,4 @@
-﻿# Prism 功能文档索引
+# Prism 功能文档索引
 
 本目录存放**功能级**文档：设计稿、对标清单、实现说明。总体架构与接口契约在上一层
 （`architecture.md` / `api-contract.md` / `data-model.md` / `security.md`）。
@@ -119,6 +119,7 @@
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](governance/admin-console.md) | 见文档 §6 |
 | 成员邀请（一次性令牌 / 按邮箱认领身份） | ✅ 已实现 | [membership-invitations.md](governance/membership-invitations.md) | 本次改动 |
 | 跨租户 impersonation（限时 / 只读或读写 / 全审计） | ✅ 已实现（仅平台超管） | [impersonation.md](governance/impersonation.md) | 本次改动 |
+| 用户组与按组资源共享（组成员 / 共享 read·use / 移出即失效） | ✅ 已实现（仅 Agent 接入；含前端面板与共享弹窗） | [user-groups.md](governance/user-groups.md) | 本次改动 |
 | 专家市场发布（JSON 包 / 签名 / 安装卸载） | ✅ 已实现（租户内市场） | [expert-market.md](agents/expert-market.md) | 本次改动 |
 | 受控命令控制台（白名单 / 独立容器 / 非状态化） | ✅ 已实现（会话模式默认关；有 TTL 的会话工作区，不是任意 shell） | [terminal.md](tools/terminal.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 绑定 | ✅ 已实现（默认关；LDAP 需可选依赖 ldap3） | [oauth-ldap.md](governance/oauth-ldap.md) | 本次改动 |

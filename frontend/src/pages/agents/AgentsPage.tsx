@@ -19,6 +19,7 @@ import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {AgentEditor} from "../../features/agents/AgentEditor";
+import {AgentShareModal} from "../../features/agents/AgentShareModal";
 import {AgentTemplatePicker} from "../../features/agents/AgentTemplatePicker";
 import {PersonaPicker} from "../../features/agents/PersonaPicker";
 import type {Agent, BridgeAgentGroup} from "../../types";
@@ -36,6 +37,8 @@ export function AgentsPage() {
   const handleError = useUi((state) => state.handle);
   const [editing, setEditing] = useState<Agent | null>(null);
   const [open, setOpen] = useState(false);
+  const [sharing, setSharing] = useState<Agent | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [personaOpen, setPersonaOpen] = useState(false);
   const [installingDefaults, setInstallingDefaults] = useState(false);
@@ -202,16 +205,27 @@ export function AgentsPage() {
       width: 100,
       align: "right",
       render: (_, agent) => (
-        <Button
-          type="link"
-          disabled={!canWrite}
-          onClick={() => {
-            setEditing(agent);
-            setOpen(true);
-          }}
-        >
-          {t("编辑")}
-        </Button>
+        <Space size={0}>
+          <Button
+            type="link"
+            disabled={!canWrite}
+            onClick={() => {
+              setEditing(agent);
+              setOpen(true);
+            }}
+          >
+            {t("编辑")}
+          </Button>
+          <Button
+            type="link"
+            onClick={() => {
+              setSharing(agent);
+              setShareOpen(true);
+            }}
+          >
+            {t("共享")}
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -340,6 +354,15 @@ export function AgentsPage() {
           setActive(saved.id);
           setReloadKey((value) => value + 1);
         }}
+      />
+
+      {/* 共享是按组的资源级授权：管理组员的入口在「组织 → 用户组」。 */}
+      <AgentShareModal
+        agent={sharing}
+        open={shareOpen}
+        canManage={canWrite}
+        onClose={() => setShareOpen(false)}
+        onError={handleError}
       />
 
       {/* 人设同理：创建完直接进编辑器接着调。 */}

@@ -372,6 +372,45 @@ export interface Team {
   updated_at: string;
 }
 
+/** 用户组：一批人作为授权主体。组本身不带权限点，只影响资源共享。 */
+export interface UserGroup {
+  id: string;
+  name: string;
+  description: string;
+  created_by: string | null;
+  member_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 组成员：`user_id` 指向人（users.id），不是某把密钥。 */
+export interface UserGroupMember {
+  user_id: string;
+  display_name: string;
+  subject: string;
+}
+
+export interface UserGroupDetail extends UserGroup {
+  members: UserGroupMember[];
+}
+
+/** 一条按组共享：read 可看，use 可开会话但不能改配置。 */
+export interface ResourceGrant {
+  id: string;
+  group_id: string;
+  group_name: string;
+  permission: "read" | "use" | string;
+  created_at: string;
+}
+
+/** 某个 Agent 共享给了谁，以及「我」为什么能看它。 */
+export interface AgentAccess {
+  agent_id: string;
+  owner_id: string | null;
+  grants: ResourceGrant[];
+  my_permission: string | null;
+}
+
 /** 当前登录人的个人资料（自助接口 `/me/profile`），比 `Me` 多出可编辑字段。 */
 export interface Profile {
   id: string;

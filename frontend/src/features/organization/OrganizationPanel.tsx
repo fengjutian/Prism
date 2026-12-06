@@ -19,7 +19,16 @@ import {
   Tag,
   Typography,
 } from "../../shared/ui/kit";
-import {Building2, Users, Boxes, HardDrive, MailPlus, Package, SlidersHorizontal} from "lucide-react";
+import {
+  Building2,
+  Users,
+  UsersRound,
+  Boxes,
+  HardDrive,
+  MailPlus,
+  Package,
+  SlidersHorizontal,
+} from "lucide-react";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {ApiError, api} from "../../api";
 import type {Me, Membership, Tenant} from "../../types";
@@ -27,6 +36,7 @@ import {time} from "../../shared/format";
 import {BackupPanel} from "../backup/BackupPanel";
 import {RuntimeSettingsPanel} from "./RuntimeSettingsPanel";
 import {InvitationsPanel} from "./InvitationsPanel";
+import {UserGroupsPanel} from "./UserGroupsPanel";
 import {ExpertMarketPanel} from "./ExpertMarketPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton} from "../../shared/ui/controls";
@@ -448,6 +458,16 @@ export function OrganizationPanel({
                       ),
                   }}
                 />
+              </div>
+            ),
+          },
+          {
+            key: "user-groups",
+            icon: <UsersRound className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("用户组"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <UserGroupsPanel canManage={canManage} onError={onError} />
               </div>
             ),
           },

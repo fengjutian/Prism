@@ -128,15 +128,13 @@ def member_counts(db: Session) -> dict[str, int]:
     rows = db.execute(
         select(UserGroupMember.group_id, func.count(UserGroupMember.id)).group_by(UserGroupMember.group_id)
     )
-    return {group_id: count for group_id, count in rows}
+    return dict(rows)
 
 
 def group_ids_for_user(db: Session, user_id: str) -> set[str]:
     if not user_id:
         return set()
-    return set(
-        db.scalars(select(UserGroupMember.group_id).where(UserGroupMember.user_id == user_id)).all()
-    )
+    return set(db.scalars(select(UserGroupMember.group_id).where(UserGroupMember.user_id == user_id)).all())
 
 
 def set_members(db: Session, group: UserGroup, user_ids: list[str]) -> list[str]:
@@ -176,9 +174,7 @@ def groups_for_user(db: Session, user_id: str) -> list[UserGroup]:
     ids = group_ids_for_user(db, user_id)
     if not ids:
         return []
-    return list(
-        db.scalars(select(UserGroup).where(UserGroup.id.in_(ids)).order_by(UserGroup.name)).all()
-    )
+    return list(db.scalars(select(UserGroup).where(UserGroup.id.in_(ids)).order_by(UserGroup.name)).all())
 
 
 # ---------------------------------------------------------------------------

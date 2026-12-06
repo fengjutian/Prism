@@ -322,7 +322,7 @@
 | P0 | Agent 作为 MCP 服务 | 在现有 MCP 客户端能力之外，允许外部客户端发现和调用显式开放的 Agent。复用运行、配额和审计，验证跨租户不可发现或调用。 | `agent_mcp.py` |
 | P0 | 手工记忆优先与冲突治理 | 扩展现有长期记忆。用户编辑的资料在新会话生效，冲突的自动记忆进入待审并暂停自动召回，原记录可查看。 | `agent_files.py`、`memory_defaults.py` |
 | P1 | 文案辅助（✅ 已实现，见 [text-assist.md](../conversations/text-assist.md)） | 复用模型网关，先支持聊天草稿润色和标题建议。结果作为预览，用户确认后才写入。 | `text_assist.py` |
-| P1 | 用户组与资源共享 | 复用现有租户权限模型，先支持按组授权使用 Agent。验证移出组后相应授权失效。 | `user_groups.py` |
+| P1 | 用户组与资源共享（✅ 已实现，见 [user-groups.md](../governance/user-groups.md)） | 复用现有租户权限模型，先支持按组授权使用 Agent。验证移出组后相应授权失效。 | `user_groups.py` |
 | P2 | 设备凭据 | 有桌面端或 CLI 登录需求时引入。登录后登记设备，凭设备凭据换短期令牌，吊销后无法再次换取。 | `auth_device.py` |
 | P2 | 记忆空间共享 | 先定义记忆可见范围与同步冲突规则，再试点同一用户的两个客户端。验证客户端令牌可独立轮换和吊销。 | `memory_sharing.py`、`codex_memory_review.py` |
 | P2 | 单 Agent 记忆维护 | 从现有备份恢复扩展到按 Agent 查看存储、备份和恢复。验证恢复范围及其他 Agent 的数据隔离。 | `memory_storage.py` |

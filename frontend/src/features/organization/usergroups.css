@@ -1,0 +1,18 @@
+.user-groups-create {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.user-groups-create .field {
+  min-width: 220px;
+  flex: 1;
+}
+
+.user-groups-members {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

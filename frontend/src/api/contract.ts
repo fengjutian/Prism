@@ -5,127 +5,22 @@
 // 每条都写了原因）；修好之后 tsc 会报「未使用的 @ts-expect-error」，
 // 提示把它从 baseline 删掉。
 import type {components} from "./schema";
-import type {
-  AdminOverview,
-  Agent,
-  AgentRelease,
-  AgentRestoreResult,
-  AgentTemplate,
-  AgentTemplateDivision,
-  AgentTemplateList,
-  AgentTool,
-  AgentVersion,
-  ApprovalFlow,
-  ApprovalFlowStep,
-  ArtifactPreview,
-  AuditLog,
-  AuditVerifyResult,
-  BrowserScreenshot,
-  BrowserSession,
-  CapabilityBlock,
-  Channel,
-  ChannelField,
-  ChannelKind,
-  ChannelProbeResult,
-  ConfidentialitySettings,
-  Conversation,
-  ConversationVersion,
-  CronJob,
-  DegradationReport,
-  EgressDestination,
-  ExpertInstallResult,
-  ExpertPackage,
-  ExpertPackageDetail,
-  ExpertUninstallResult,
-  FlowReport,
-  FlowReportAction,
-  FlowReportDestination,
-  FlowReportLevel,
-  GitCommit,
-  GitDiff,
-  GitFileChange,
-  GitRepository,
-  GitRoots,
-  GitStatus,
-  GuardrailPolicy,
-  ImpersonationGrant,
-  IndexJob,
-  Invitation,
-  KnowledgeBase,
-  KnowledgeDocument,
-  KnowledgeDocumentMetadata,
-  KnowledgeDocumentText,
-  KnowledgeFolder,
-  KnowledgeFolderSyncEntry,
-  KnowledgePassage,
-  KnowledgeSearchDiagnostics,
-  KnowledgeSearchHit,
-  KnowledgeSearchResponse,
-  MarketPlugin,
-  McpMarketEntry,
-  McpServer,
-  McpServerList,
-  Me,
-  Membership,
-  Memory,
-  MemoryCandidate,
-  MemoryDetail,
-  MemoryEvidence,
-  MemoryToken,
-  Message,
-  MessageCitation,
-  ModelCapabilities,
-  OcrStatus,
-  Persona,
-  PersonaList,
-  PersonaPreview,
-  Plugin,
-  PluginConfig,
-  PluginConfigField,
-  PluginHookBinding,
-  PluginHookList,
-  PolicyRule,
-  PreferenceRead,
-  Profile,
-  ProviderPreset,
-  QuickPrompt,
-  QuotaStatus,
-  RetentionPolicies,
-  RetentionPolicy,
-  Run,
-  RunEvent,
-  RuntimeSettingItem,
-  RuntimeSettingsEffective,
-  RuntimeSettingsRead,
-  Secret,
-  SemanticCacheStats,
-  SendMessageResponse,
-  Skill,
-  SkillHubEntry,
-  SkillPackage,
-  SlashExecuteResult,
-  Team,
-  TeamMember,
-  Tenant,
-  TerminalSession,
-  TerminalSessionCommand,
-  TerminalSessionFile,
-  Tool,
-  UsageBucket,
-  UsageOverview,
-  WorkflowDefinition,
-  WorkflowExecutionDetail,
-} from "../types";
+import type {AdminOverview, Agent, AgentAccess, AgentRelease, AgentRestoreResult, AgentTemplate, AgentTemplateDivision, AgentTemplateList, AgentTool, AgentVersion, ApprovalFlow, ApprovalFlowStep, ArtifactPreview, AuditLog, AuditVerifyResult, BridgeAgent, BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection, BridgeTestResult, BrowserScreenshot, BrowserSession, CapabilityBlock, Channel, ChannelField, ChannelKind, ChannelProbeResult, ConfidentialitySettings, Connector, ConnectorCredentialField, ConnectorInstance, Conversation, ConversationVersion, CronJob, DegradationReport, EgressDestination, ExpertInstallResult, ExpertPackage, ExpertPackageDetail, ExpertUninstallResult, FlowReport, FlowReportAction, FlowReportDestination, FlowReportLevel, GitCommit, GitDiff, GitFileChange, GitRepository, GitRoots, GitStatus, GuardrailPolicy, ImpersonationGrant, IndexJob, Invitation, KnowledgeBase, KnowledgeDocument, KnowledgeDocumentMetadata, KnowledgeDocumentText, KnowledgeFolder, KnowledgeFolderSyncEntry, KnowledgePassage, KnowledgeSearchDiagnostics, KnowledgeSearchHit, KnowledgeSearchResponse, MarketPlugin, McpMarketEntry, McpServer, McpServerList, Me, Membership, Memory, MemoryCandidate, MemoryDetail, MemoryEvidence, MemoryToken, Message, MessageCitation, ModelCapabilities, OcrStatus, Persona, PersonaList, PersonaPreview, Plugin, PluginConfig, PluginConfigField, PluginHookBinding, PluginHookList, PolicyRule, PreferenceRead, Profile, ProviderPreset, QuickPrompt, QuotaStatus, ResourceGrant, RetentionPolicies, RetentionPolicy, Run, RunEvent, RuntimeSettingItem, RuntimeSettingsEffective, RuntimeSettingsRead, Secret, SemanticCacheStats, SendMessageResponse, Skill, SkillHubEntry, SkillPackage, SlashExecuteResult, Team, TeamMember, Tenant, TerminalSession, TerminalSessionCommand, TerminalSessionFile, Tool, UsageBucket, UsageOverview, UserGroup, UserGroupMember, WorkflowDefinition, WorkflowExecutionDetail} from "../types";
 
 type S = components["schemas"];
 type Expect<T extends true> = T;
 type Extends<A, B> = A extends B ? true : false;
 // FastAPI 的 response_model 一定会输出带默认值的字段，schema 里的 optional
 // 是「入参可省」而不是「响应可缺」；比较前把 undefined 递归剥掉。
-type DeepDefined<T> = T extends (infer U)[] ? DeepDefined<U>[] : T extends object ? {[K in keyof T]-?: DeepDefined<Exclude<T[K], undefined>>} : T;
+type DeepDefined<T> = T extends (infer U)[]
+  ? DeepDefined<U>[]
+  : T extends object
+    ? {[K in keyof T]-?: DeepDefined<Exclude<T[K], undefined>>}
+    : T;
 
 type _AdminOverview = Expect<Extends<DeepDefined<S["AdminOverview"]>, AdminOverview>>;
 type _Agent = Expect<Extends<DeepDefined<S["AgentRead"]>, Agent>>;
+type _AgentAccess = Expect<Extends<DeepDefined<S["AgentAccessRead"]>, AgentAccess>>;
 type _AgentRelease = Expect<Extends<DeepDefined<S["AgentReleaseRead"]>, AgentRelease>>;
 type _AgentRestoreResult = Expect<Extends<DeepDefined<S["AgentRestoreResult"]>, AgentRestoreResult>>;
 type _AgentTemplate = Expect<Extends<DeepDefined<S["AgentTemplateRead"]>, AgentTemplate>>;
@@ -138,6 +33,11 @@ type _ApprovalFlowStep = Expect<Extends<DeepDefined<S["ApprovalFlowStepRead"]>, 
 type _ArtifactPreview = Expect<Extends<DeepDefined<S["ArtifactPreviewRead"]>, ArtifactPreview>>;
 type _AuditLog = Expect<Extends<DeepDefined<S["AuditLogRead"]>, AuditLog>>;
 type _AuditVerifyResult = Expect<Extends<DeepDefined<S["AuditVerifyResult"]>, AuditVerifyResult>>;
+type _BridgeAgent = Expect<Extends<DeepDefined<S["BridgeAgentRead"]>, BridgeAgent>>;
+type _BridgeAgentGroup = Expect<Extends<DeepDefined<S["BridgeAgentGroup"]>, BridgeAgentGroup>>;
+type _BridgeApprovalGroup = Expect<Extends<DeepDefined<S["BridgeApprovalGroup"]>, BridgeApprovalGroup>>;
+type _BridgeConnection = Expect<Extends<DeepDefined<S["BridgeConnectionRead"]>, BridgeConnection>>;
+type _BridgeTestResult = Expect<Extends<DeepDefined<S["BridgeTestResult"]>, BridgeTestResult>>;
 type _BrowserScreenshot = Expect<Extends<DeepDefined<S["BrowserScreenshotRead"]>, BrowserScreenshot>>;
 type _BrowserSession = Expect<Extends<DeepDefined<S["BrowserSessionRead"]>, BrowserSession>>;
 type _CapabilityBlock = Expect<Extends<DeepDefined<S["CapabilityBlock"]>, CapabilityBlock>>;
@@ -146,6 +46,9 @@ type _ChannelField = Expect<Extends<DeepDefined<S["ChannelFieldRead"]>, ChannelF
 type _ChannelKind = Expect<Extends<DeepDefined<S["ChannelKindRead"]>, ChannelKind>>;
 type _ChannelProbeResult = Expect<Extends<DeepDefined<S["ChannelProbeResult"]>, ChannelProbeResult>>;
 type _ConfidentialitySettings = Expect<Extends<DeepDefined<S["ConfidentialitySettingsRead"]>, ConfidentialitySettings>>;
+type _Connector = Expect<Extends<DeepDefined<S["ConnectorRead"]>, Connector>>;
+type _ConnectorCredentialField = Expect<Extends<DeepDefined<S["ConnectorCredentialFieldRead"]>, ConnectorCredentialField>>;
+type _ConnectorInstance = Expect<Extends<DeepDefined<S["ConnectorInstanceRead"]>, ConnectorInstance>>;
 type _Conversation = Expect<Extends<DeepDefined<S["ConversationRead"]>, Conversation>>;
 type _ConversationVersion = Expect<Extends<DeepDefined<S["ConversationVersionRead"]>, ConversationVersion>>;
 type _CronJob = Expect<Extends<DeepDefined<S["CronJobRead"]>, CronJob>>;
@@ -213,6 +116,7 @@ type _Profile = Expect<Extends<DeepDefined<S["ProfileRead"]>, Profile>>;
 type _ProviderPreset = Expect<Extends<DeepDefined<S["ProviderPresetRead"]>, ProviderPreset>>;
 type _QuickPrompt = Expect<Extends<DeepDefined<S["QuickPromptRead"]>, QuickPrompt>>;
 type _QuotaStatus = Expect<Extends<DeepDefined<S["QuotaStatusRead"]>, QuotaStatus>>;
+type _ResourceGrant = Expect<Extends<DeepDefined<S["ResourceGrantRead"]>, ResourceGrant>>;
 type _RetentionPolicies = Expect<Extends<DeepDefined<S["RetentionPoliciesRead"]>, RetentionPolicies>>;
 type _RetentionPolicy = Expect<Extends<DeepDefined<S["RetentionPolicyRead"]>, RetentionPolicy>>;
 type _Run = Expect<Extends<DeepDefined<S["RunRead"]>, Run>>;
@@ -237,6 +141,8 @@ type _TerminalSessionFile = Expect<Extends<DeepDefined<S["TerminalSessionFile"]>
 type _Tool = Expect<Extends<DeepDefined<S["ToolRead"]>, Tool>>;
 type _UsageBucket = Expect<Extends<DeepDefined<S["UsageBucketRead"]>, UsageBucket>>;
 type _UsageOverview = Expect<Extends<DeepDefined<S["UsageOverviewRead"]>, UsageOverview>>;
+type _UserGroup = Expect<Extends<DeepDefined<S["UserGroupRead"]>, UserGroup>>;
+type _UserGroupMember = Expect<Extends<DeepDefined<S["UserGroupMemberRead"]>, UserGroupMember>>;
 type _WorkflowDefinition = Expect<Extends<DeepDefined<S["WorkflowDefinitionRead"]>, WorkflowDefinition>>;
 // @ts-expect-error baseline: WorkflowExecutionDetail — output/node_outputs 等是 DSL 透传，object 是刻意的，不建议收窄
 type _WorkflowExecutionDetail = Expect<Extends<DeepDefined<S["WorkflowExecutionDetailRead"]>, WorkflowExecutionDetail>>;
