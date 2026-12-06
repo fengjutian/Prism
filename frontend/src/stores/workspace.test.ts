@@ -19,7 +19,7 @@ vi.mock("../api", () => ({
 import type {Agent} from "../types";
 import {useWorkspace} from "./workspace";
 
-function agent(id: string, name = id): Agent {
+function agent(id: string, name = id, createdAt = "2026-12-01T00:00:00Z"): Agent {
   return {
     id,
     name,
@@ -28,8 +28,8 @@ function agent(id: string, name = id): Agent {
     model: "gpt-4o-mini",
     supports_image_input: false,
     skill_names: [],
-    created_at: "2026-12-01T00:00:00Z",
-    updated_at: "2026-12-01T00:00:00Z",
+    created_at: createdAt,
+    updated_at: createdAt,
   };
 }
 
@@ -100,12 +100,34 @@ describe("workspace store", () => {
   });
 
   it("upserts without duplicating agents", () => {
-    useWorkspace.setState({agents: [agent("a1", "old")]});
+    useWorkspace.setState({agents: [agent("a1", "old", "2026-12-02T00:00:00Z")]});
 
-    useWorkspace.getState().upsert(agent("a1", "new"));
-    useWorkspace.getState().upsert(agent("a2"));
+    useWorkspace.getState().upsert(agent("a1", "new", "2026-12-02T00:00:00Z"));
+    useWorkspace.getState().upsert(agent("a2", "a2", "2026-12-01T00:00:00Z"));
 
     expect(useWorkspace.getState().agents.map((item) => item.name)).toEqual(["new", "a2"]);
+  });
+
+  it("keeps the list newest-first even when the API hands back the old one first", async () => {
+    mocks.agents.mockResolvedValue(
+      page([agent("old", "old", "2026-11-01T00:00:00Z"), agent("new", "new", "2026-12-02T00:00:00Z")]),
+    );
+
+    await useWorkspace.getState().load();
+
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["new", "old"]);
+    expect(useWorkspace.getState().activeAgentId).toBe("new");
+  });
+
+  it("puts an agent that shows up later at the front, and edits in place", () => {
+    useWorkspace.setState({
+      agents: [agent("a1", "a1", "2026-12-02T00:00:00Z"), agent("a0", "a0", "2026-11-01T00:00:00Z")],
+    });
+
+    useWorkspace.getState().upsert(agent("a2", "a2", "2026-12-03T00:00:00Z"));
+    useWorkspace.getState().upsert(agent("a0", "a0 renamed", "2026-11-01T00:00:00Z"));
+
+    expect(useWorkspace.getState().agents.map((item) => item.name)).toEqual(["a2", "a1", "a0 renamed"]);
   });
 
   it("upserts eval agents into their own bucket", () => {
@@ -116,12 +138,14 @@ describe("workspace store", () => {
   });
 
   it("creates an agent and makes it active", async () => {
-    mocks.createAgent.mockResolvedValue(agent("a9", "fresh"));
+    useWorkspace.setState({agents: [agent("a1", "a1", "2026-12-02T00:00:00Z")]});
+    mocks.createAgent.mockResolvedValue(agent("a9", "fresh", "2026-12-05T00:00:00Z"));
 
     const created = await useWorkspace.getState().create("fresh");
 
     expect(created?.id).toBe("a9");
     expect(useWorkspace.getState().activeAgentId).toBe("a9");
-    expect(useWorkspace.getState().agents).toHaveLength(1);
+    // 新建的排在最前面，横向轨道才不用翻到最后才看得到。
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a9", "a1"]);
   });
 });

@@ -172,11 +172,11 @@
 
 .studio-editor-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0 12px;
   flex-wrap: wrap;
-  padding: 0 16px;
+  padding: 4px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -185,22 +185,32 @@
   margin-inline-start: auto;
   min-width: 0;
   max-width: 100%;
-  padding-block: 4px;
+  padding-block: 6px 4px;
 }
 
+/* 分区多了、名字长了就折行，不再横向滚动——scroll 会把最后几个分区藏在看不见的地方。 */
 .studio-sections {
   display: flex;
+  flex-wrap: wrap;
+  /* 不拉伸：stretch 会让每个 tab 撑满整行高度，选中态和文字就会被拆到两头。 */
+  align-items: center;
+  align-content: center;
   min-width: 0;
   max-width: 100%;
-  gap: 2px;
-  overflow-x: auto;
+  gap: 4px 2px;
+  padding-block: 6px;
 }
 
+/* 选中态是胶囊底色，不是标签下面那条线：折行以后下划线会贴着下一行的 tab，
+   看着像行分隔线，还会离文字越来越远。 */
 .studio-sections button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex: none;
-  padding: 11px 10px;
+  padding: 6px 10px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -208,13 +218,20 @@
   cursor: pointer;
 }
 
+/* 图标比文字略淡：选中时分区的名字要压过图标，不要让一排图标把视线扯走。 */
+.studio-tab-icon {
+  flex: none;
+  opacity: 0.75;
+}
+
 .studio-sections button:hover {
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
   color: var(--ink);
 }
 
 .studio-sections button.is-active {
+  background: var(--accent-soft);
   color: var(--accent);
-  border-bottom-color: var(--accent);
   font-weight: 600;
 }
 

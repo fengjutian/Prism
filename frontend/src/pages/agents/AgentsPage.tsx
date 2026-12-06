@@ -350,8 +350,12 @@ export function AgentsPage() {
         onClose={() => setOpen(false)}
         onError={handleError}
         onSaved={(saved) => {
+          // 列表按 created_at 倒序，新建的落在第一页第一条：正停在别的页时先回第一页，
+          // 否则刚建完的 Agent 在表格里看不到。
+          const isNew = !useWorkspace.getState().agents.some((item) => item.id === saved.id);
           upsert(saved);
           setActive(saved.id);
+          if (isNew) setPage(1);
           setReloadKey((value) => value + 1);
         }}
       />

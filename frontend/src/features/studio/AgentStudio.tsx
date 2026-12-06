@@ -53,12 +53,17 @@ import {
   ChevronRight,
   CircleHelp,
   History,
+  KeyRound,
   MessageSquareText,
+  Network,
   Plus,
   RefreshCw,
   Rocket,
   Save,
+  Sparkles,
   Trash2,
+  UserRound,
+  Workflow,
   Wrench,
 } from "lucide-react";
 import "./studio.css";
@@ -67,13 +72,13 @@ const PromptMarkdownEditor = lazy(() => import("./PromptMarkdownEditor"));
 
 /** Studio 的分区。顺序就是「先定是谁 → 再定怎么想 → 再定能用什么 → 看结构 → 最后发」。 */
 const SECTIONS = [
-  {key: "identity", label: "身份"},
-  {key: "prompt", label: "模型与提示词"},
-  {key: "capabilities", label: "技能与凭据"},
-  {key: "tools", label: "工具与策略"},
-  {key: "graph", label: "组成图"},
-  {key: "orchestration", label: "编排"},
-  {key: "publish", label: "版本与发布"},
+  {key: "identity", label: "身份", icon: UserRound},
+  {key: "prompt", label: "模型与提示词", icon: Sparkles},
+  {key: "capabilities", label: "技能与凭据", icon: KeyRound},
+  {key: "tools", label: "工具与策略", icon: Wrench},
+  {key: "graph", label: "组成图", icon: Network},
+  {key: "orchestration", label: "编排", icon: Workflow},
+  {key: "publish", label: "版本与发布", icon: Rocket},
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
@@ -328,6 +333,19 @@ export function AgentStudio() {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
     list.scrollBy({left: list.clientWidth, behavior});
   }
+
+  // 新建的 Agent 会插到轨道最前，但轨道可能已经滚到别处：
+  // 选中项一变就把它滚进视野，否则「排在最前面」的那个反而看不见。
+  useLayoutEffect(() => {
+    const list = agentListRef.current;
+    const index = agents.findIndex((item) => item.id === selected?.id);
+    const chip = index >= 0 ? (list?.children[index] as HTMLElement | undefined) : undefined;
+    if (!list || !chip) return;
+    const listRect = list.getBoundingClientRect();
+    const chipRect = chip.getBoundingClientRect();
+    if (chipRect.left < listRect.left) list.scrollLeft += chipRect.left - listRect.left - 8;
+    else if (chipRect.right > listRect.right) list.scrollLeft += chipRect.right - listRect.right + 8;
+  }, [selected?.id, agents]);
 
   // Keep the selected agent and its draft in sync before the toolbar is painted.
   // biome-ignore lint/correctness/useExhaustiveDependencies: 只按 id/updated_at 重置草稿；依赖整个对象会覆盖未保存的编辑
@@ -872,15 +890,16 @@ export function AgentStudio() {
       <section className="studio-editor" aria-label={t("配置")}>
         <header className="studio-editor-head">
           <nav className="studio-sections" aria-label={t("配置分区")}>
-            {SECTIONS.map((item) => (
+            {SECTIONS.map(({key, label, icon: Icon}) => (
               <ShadButton
                 type="button"
-                key={item.key}
-                className={section === item.key ? "is-active" : ""}
-                aria-current={section === item.key ? "page" : undefined}
-                onClick={() => setSection(item.key)}
+                key={key}
+                className={section === key ? "is-active" : ""}
+                aria-current={section === key ? "page" : undefined}
+                onClick={() => setSection(key)}
               >
-                {t(item.label)}
+                <Icon size={14} aria-hidden="true" className="studio-tab-icon" />
+                {t(label)}
               </ShadButton>
             ))}
           </nav>

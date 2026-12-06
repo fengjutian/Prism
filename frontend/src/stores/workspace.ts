@@ -23,10 +23,31 @@ interface WorkspaceState {
   reset: () => void;
 }
 
+/**
+ * 列表一律「新 → 旧」。
+ *
+ * 服务端按 `created_at desc` 返回，但新建的 Agent 是本地拼进列表的：
+ * 追加到末尾会让它沉到轨道最右端（要翻好几屏才看得到），
+ * 所以新增一律插到它按时间该在的位置——通常就是最前面。
+ */
+function newestFirst(items: Agent[]): Agent[] {
+  // 同一秒建的几条时间戳相同，sort 是稳定排序，此时保持服务端给的先后。
+  return [...items].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+/** 新 Agent 插到最前面；时间戳更旧（补录、导入）时插到它该在的位置。 */
+function insertNewest(items: Agent[], agent: Agent): Agent[] {
+  // 用 `<`（而不是 `<=`）：同一秒批量建出来的几条保持加入顺序，不会整批倒过来。
+  const at = items.findIndex((item) => Date.parse(item.created_at) < Date.parse(agent.created_at));
+  if (at < 0) return [...items, agent];
+  return [...items.slice(0, at), agent, ...items.slice(at)];
+}
+
 function upsertInto(items: Agent[], agent: Agent): Agent[] {
+  // 已有条目只换内容，不换位置：改个名字不该把它弹到列表最前面。
   return items.some((item) => item.id === agent.id)
     ? items.map((item) => (item.id === agent.id ? agent : item))
-    : [...items, agent];
+    : insertNewest(items, agent);
 }
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
@@ -48,8 +69,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // 它们默认收起（跑一次评测就会多出好几条），但「显示评测」是个开关，
       // 不该为了它再打一次列表接口。
       const page = await api.agents(0, 200, true, true);
-      const agents = page.items.filter((item) => !item.is_eval);
-      const evalAgents = page.items.filter((item) => item.is_eval);
+      const agents = newestFirst(page.items.filter((item) => !item.is_eval));
+      const evalAgents = newestFirst(page.items.filter((item) => item.is_eval));
       const current = get().activeAgentId;
       // 当前选中的仍可用就保留；评测 Agent 在收起状态下不算「可用」，
       // 否则会留下一个列表里看不见、却在聊天页生效的选中项。
@@ -94,7 +115,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         description: "AI assistant",
         system_prompt: DEFAULT_SYSTEM_PROMPT,
       });
-      set((state) => ({agents: [...state.agents, created], activeAgentId: created.id}));
+      set((state) => ({agents: insertNewest(state.agents, created), activeAgentId: created.id}));
       return created;
     } catch (error) {
       useUi.getState().handle(error);
