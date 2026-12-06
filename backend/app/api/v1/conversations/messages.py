@@ -131,6 +131,10 @@ async def stream_message(
     """
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    # 与同步发送同一道门：流式不是「只读订阅」，它同样在驱动这个 Agent。
+    agent = db.get(Agent, conversation.agent_id)
+    if agent is not None:
+        abac.enforce_agent_use(db, principal, agent=agent)
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
     if prepared.image_urls:

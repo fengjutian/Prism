@@ -182,7 +182,7 @@ def mark_status(
     status: str,
     error: str | None = None,
     peer_instance_id: str | None = None,
-    capabilities: list | None = None,
+    capabilities: list[str] | None = None,
 ) -> None:
     record.status = status
     record.last_error = (error or "")[:300] or None
@@ -214,7 +214,8 @@ def connection_read(
         direction=record.direction,
         status=record.status,
         last_error=record.last_error,
-        capabilities=list(record.capabilities or []),
+        # 历史行里可能存过非字符串（校验之前写入的），投影时统一收敛。
+        capabilities=[str(item) for item in (record.capabilities or [])],
         connected=connected,
         latency_ms=latency_ms,
         agent_prefix=f"bridge:{record.connection_id}:",

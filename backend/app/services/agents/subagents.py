@@ -90,9 +90,7 @@ async def run_subagent(
     run_token = run_id_var.set(child_run_id)
     depth_token = _depth_var.set(depth + 1)
     try:
-        _, answer = await AgentRuntime().respond(
-            db, conversation, task, parent_run_id=parent_run_id
-        )
+        _, answer = await AgentRuntime().respond(db, conversation, task, parent_run_id=parent_run_id)
     except ApprovalRequired as exc:
         # 子运行暂停 → 父运行也暂停在**同一次 spawn 调用**上：把 run_id 换成父运行，
         # approval_id 保持子审批那条。审批端点续跑完子运行后，会把子运行的最终回答

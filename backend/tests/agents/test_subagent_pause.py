@@ -128,18 +128,10 @@ def test_answer_resumes_child_then_parent(client, agent, monkeypatch):
 
     resumed: list[tuple[str, dict | None, str | None]] = []
 
-    async def fake_resume(
-        self, db, run, *, decision, actor, outcome=None, approved_call_id=None, reason=None
-    ):
-        resumed.append(
-            (run.id, outcome.result if outcome is not None else None, approved_call_id)
-        )
-        conversation_id = (
-            parent_conversation_id if run.id == "run_parent" else child_conversation_id
-        )
-        user = Message(
-            conversation_id=conversation_id, role="user", content="u", created_at=now_utc()
-        )
+    async def fake_resume(self, db, run, *, decision, actor, outcome=None, approved_call_id=None, reason=None):
+        resumed.append((run.id, outcome.result if outcome is not None else None, approved_call_id))
+        conversation_id = parent_conversation_id if run.id == "run_parent" else child_conversation_id
+        user = Message(conversation_id=conversation_id, role="user", content="u", created_at=now_utc())
         answer = Message(
             conversation_id=conversation_id,
             role="assistant",

@@ -65,11 +65,7 @@ def test_stream_completion_uses_sse(client, monkeypatch):
     lines = [line for line in response.text.splitlines() if line.startswith("data: ")]
     assert lines[-1] == "data: [DONE]"
     chunks = [json.loads(line[6:]) for line in lines[:-1] if line != "data: [DONE]"]
-    text = "".join(
-        item["choices"][0]["delta"].get("content", "")
-        for item in chunks
-        if item.get("choices")
-    )
+    text = "".join(item["choices"][0]["delta"].get("content", "") for item in chunks if item.get("choices"))
     assert text == "你好"
     assert chunks[-1]["choices"][0]["finish_reason"] == "stop"
 

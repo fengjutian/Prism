@@ -125,6 +125,9 @@ def export_agent_memories(
     db: Session = Depends(get_db),
 ):
     agent = get_or_404(db, Agent, agent_id, "Agent")
+    # 记忆会进入后续 prompt，导出等于把该 Agent 的历史摊开给人看：
+    # 与 memory-policy 一样走资源级授权，不能只靠租户隔离。
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     archive = export_memories(db, agent.id)
     data = archive.model_dump_json().encode("utf-8")
     if len(data) > settings.backup_max_bytes:
@@ -153,6 +156,8 @@ async def import_agent_memories(
     db: Session = Depends(get_db),
 ):
     agent = get_or_404(db, Agent, agent_id, "Agent")
+    # 导入会改写这个 Agent 的长期记忆（后续注入 prompt），必须按写权限判定。
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > settings.backup_max_bytes:

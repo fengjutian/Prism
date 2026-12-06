@@ -122,9 +122,7 @@ def test_internal_config_accepts_previous_key_during_rotation(client, channel, m
 
 def test_internal_message_runs_agent_and_is_idempotent(client, channel):
     path = f"/api/v1/internal/channels/{channel['id']}/messages"
-    body = (
-        b'{"event_id":"evt-1","external_user_id":"staff-1","text":"\xe4\xbd\xa0\xe5\xa5\xbd"}'
-    )
+    body = b'{"event_id":"evt-1","external_user_id":"staff-1","text":"\xe4\xbd\xa0\xe5\xa5\xbd"}'
     headers = {**_signed(body, method="POST", path=path), "content-type": "application/json"}
     response = client.post(path, content=body, headers=headers)
     assert response.status_code == 200, response.text

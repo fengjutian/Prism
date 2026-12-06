@@ -172,20 +172,55 @@ def test_key_created_for_tenant_lands_in_that_tenant(client, tenant_key):
     assert client.get("/api/v1/agents").json()["total"] == 0  # 默认租户看不到
 
 
-def test_admin_can_provision_key_for_another_tenant(client, tenant_key):
+def _platform_key(tenant: str = "default") -> str:
+    """平台超管密钥：`platform_admin` 只能由引导流程/运维改库授予，测试里直接置位。"""
+    from app.db.session import SessionLocal
+    from app.services.identity.api_keys import ApiKeyService
+
+    with SessionLocal() as db:
+        key, raw = ApiKeyService(db).create(name=f"platform-{uuid4().hex[:8]}", role="admin", tenant_id=tenant)
+        key.is_platform_admin = True
+        db.commit()
+        return raw
+
+
+def test_platform_admin_can_provision_key_for_another_tenant(client, tenant_key):
     key_a = tenant_key("tenant-a")
 
-    # 新租户必须先开通
+    # 新租户必须先开通（租户创建本身只需要 write:members）
     created = client.post("/api/v1/tenants", json={"id": "tenant-c", "name": "Tenant C"}, headers=_h(key_a))
     assert created.status_code == 201, created.text
 
     response = client.post(
         "/api/v1/api-keys",
         json={"name": f"provisioned-{uuid4().hex[:8]}", "role": "admin", "tenant_id": "tenant-c"},
-        headers=_h(key_a),
+        headers=_h(_platform_key()),
     )
     assert response.status_code == 201
 
     new_key = response.json()["api_key"]
     me = client.get("/api/v1/me", headers=_h(new_key)).json()
     assert me["role"] == "admin"
+    assert client.get("/api/v1/tenants/current", headers=_h(new_key)).json()["id"] == "tenant-c"
+
+
+def test_tenant_admin_cannot_provision_key_for_another_tenant(client, tenant_key):
+    """普通租户 admin 不能给别的租户签密钥——否则租户隔离就没了。
+
+    返回 404 而不是 403：不让调用方把「租户存在」和「租户不存在」区分开。
+    """
+    key_a = tenant_key("tenant-a")
+    key_b = tenant_key("tenant-b")
+
+    response = client.post(
+        "/api/v1/api-keys",
+        json={"name": f"hijack-{uuid4().hex[:8]}", "role": "admin", "tenant_id": "tenant-b"},
+        headers=_h(key_a),
+    )
+    assert response.status_code == 404
+    assert "不存在" in response.json()["error"]["message"]
+
+    # tenant-b 里只有它自己已有的那把（tenant_key 刚签的），没有多出来的 admin key
+    listing = client.get("/api/v1/api-keys", headers=_h(key_b)).json()
+    assert listing["total"] == 1
+    assert all("hijack-" not in item["name"] for item in listing["items"])

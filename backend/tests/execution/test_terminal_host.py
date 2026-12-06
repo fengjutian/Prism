@@ -100,23 +100,17 @@ def test_session_reuses_host_cwd(client, host_mode, monkeypatch):
     created = client.post("/api/v1/terminal/sessions").json()
     session_id = created["id"]
     try:
-        first = client.post(
-            f"/api/v1/terminal/sessions/{session_id}/exec", json={"command": "pwd"}
-        )
+        first = client.post(f"/api/v1/terminal/sessions/{session_id}/exec", json={"command": "pwd"})
         assert first.status_code == 200, first.text
         body = first.json()
         assert body["backend"] == "host"
         assert "agent-session-" in body["stdout"]
 
         # cd 是会话状态：宿主模式靠 cwd 传递，不拼 `cd ... &&` 前缀。
-        cd = client.post(
-            f"/api/v1/terminal/sessions/{session_id}/exec", json={"command": "cd output"}
-        )
+        cd = client.post(f"/api/v1/terminal/sessions/{session_id}/exec", json={"command": "cd output"})
         assert cd.status_code == 200, cd.text
 
-        second = client.post(
-            f"/api/v1/terminal/sessions/{session_id}/exec", json={"command": "pwd"}
-        ).json()
+        second = client.post(f"/api/v1/terminal/sessions/{session_id}/exec", json={"command": "pwd"}).json()
         assert second["stdout"].strip().endswith("output")
         assert second["cwd"] == "output"
     finally:

@@ -26,7 +26,9 @@ class BridgeConnectionRead(BaseModel):
     direction: str
     status: str
     last_error: str | None = None
-    capabilities: list = Field(default_factory=list)
+    # 对端在握手帧里声明的能力名。只收字符串：JSON 列里若是数字/对象，
+    # 前端 `string[]` 的类型断言会静默失真，这里统一收敛成字符串。
+    capabilities: list[str] = Field(default_factory=list)
     # 进程内的真实连接状态；status 是**持久化**的最后状态（进程重启后会滞后）。
     connected: bool = False
     # 最近一次心跳的往返延迟；没连上或还没收到 pong 时为 None。

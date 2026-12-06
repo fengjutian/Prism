@@ -72,8 +72,15 @@ logger = logging.getLogger(__name__)
 
 
 def _require_conversation_read(db, principal, conversation) -> None:
-    """WS 帧里反复出现的同一处鉴权；抽出来，避免三份重复。"""
+    """WS 帧里反复出现的同一处鉴权；抽出来，避免三份重复。
+
+    除了「读得到会话」，还要「用得了它背后的 Agent」——否则被资源级授权
+    拒绝的人只要拿到 conversation_id，就能从 WS 驱动受限 Agent。
+    """
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    agent = db.get(Agent, conversation.agent_id) if conversation.agent_id else None
+    if agent is not None:
+        abac.enforce_agent_use(db, principal, agent=agent)
 
 
 router = APIRouter(prefix="/api/v1", tags=["ws"])

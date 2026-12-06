@@ -53,6 +53,19 @@ def create_api_key(
     principal: Principal = Depends(require_permission(WRITE_KEYS)),
     db: Session = Depends(get_db),
 ):
+    # 给别的租户签密钥，等于在那个租户里获得同角色身份——只有平台超管能这么做
+    # （与 `require_platform_admin` 同一口径：flag 与 role 两条都要满足）。
+    # 其他身份一律回「租户不存在」：不能把 403/404 的差异变成租户 ID 存在性探测。
+    if (
+        payload.tenant_id is not None
+        and payload.tenant_id != principal.tenant_id
+        and not (principal.platform_admin and principal.role == "admin")
+    ):
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            f"租户 {payload.tenant_id} 不存在，请先创建租户",
+            status_code=404,
+        )
     record, raw = ApiKeyService(db).create(
         name=payload.name,
         role=payload.role,

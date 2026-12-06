@@ -292,9 +292,7 @@ def download_original(
                         embedded = watermark.embed_file(path.read_bytes(), job.filename, token)
                         if embedded is not None:
                             headers["X-Watermark-Embedded"] = "1"
-                            headers["Content-Disposition"] = (
-                                f"attachment; filename*=UTF-8''{quote(job.filename)}"
-                            )
+                            headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(job.filename)}"
                             return Response(
                                 content=embedded,
                                 media_type="application/octet-stream",

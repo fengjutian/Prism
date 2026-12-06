@@ -65,3 +65,18 @@ def test_viewer_cannot_create_tokens(client, make_key):
         headers={"Authorization": f"Bearer {viewer}"},
     )
     assert response.status_code == 403
+
+
+def test_token_only_works_on_memory_mcp(client):
+    """窄凭据：能调记忆 MCP，但不能拿来调别的 API。"""
+    token = _create(client, read_only=False)["token"]
+
+    assert _rpc(client, token, "initialize").status_code == 200
+
+    for method, path in [
+        ("get", "/api/v1/agents"),
+        ("get", "/api/v1/memories"),
+        ("post", "/api/v1/agents"),
+    ]:
+        response = getattr(client, method)(path, headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 403, f"{method} {path} -> {response.status_code}"

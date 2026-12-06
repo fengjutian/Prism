@@ -290,7 +290,11 @@ async def serve_connection(websocket: Any, *, principal: Principal, db: Session)
         return
 
     peer_instance_id = str(hello.get("instance_id") or "")[:120]
-    capabilities = hello.get("capabilities") if isinstance(hello.get("capabilities"), list) else []
+    # 对端可控字段：只保留字符串能力名，避免把任意 JSON 塞进声明为 list[str] 的列。
+    raw_capabilities = hello.get("capabilities")
+    capabilities = (
+        [item for item in raw_capabilities if isinstance(item, str)] if isinstance(raw_capabilities, list) else []
+    )
     peer_base_url = str(hello.get("peer_base_url") or "")
 
     try:

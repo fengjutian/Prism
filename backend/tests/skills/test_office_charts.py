@@ -94,9 +94,7 @@ def test_valid_spec_is_normalized():
 
 def test_numeric_strings_and_thousands_separators_are_accepted():
     module = _load_script()
-    normalized = module.validate_spec(
-        _spec(rows=[["1月", "1,200", "80"], ["2月", "150.5", "96"]])
-    )
+    normalized = module.validate_spec(_spec(rows=[["1月", "1,200", "80"], ["2月", "150.5", "96"]]))
     assert normalized["values"]["营收"] == [1200.0, 150.5]
 
 
@@ -127,9 +125,7 @@ def test_invalid_specs_are_rejected_with_a_readable_reason(overrides, expected):
 def test_pie_requires_single_series_even_when_series_omitted():
     module = _load_script()
     with pytest.raises(module.SpecError):
-        module.validate_spec(
-            {"kind": "pie", "columns": ["类别", "A", "B"], "rows": [["x", 1, 2]]}
-        )
+        module.validate_spec({"kind": "pie", "columns": ["类别", "A", "B"], "rows": [["x", 1, 2]]})
 
 
 # ---------------------------------------------------------------------------

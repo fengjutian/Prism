@@ -290,9 +290,7 @@ async def run(argv: list[str], *, cwd: Path, timeout_seconds: float) -> HostRun:
         exit_code: int | None = None
         try:
             await asyncio.wait_for(asyncio.gather(*pumps), timeout_seconds)
-            exit_code = await asyncio.wait_for(
-                process.wait(), max(1.0, settings.executor_grace_seconds)
-            )
+            exit_code = await asyncio.wait_for(process.wait(), max(1.0, settings.executor_grace_seconds))
         except TimeoutError:
             timed_out = True
             for task in pumps:

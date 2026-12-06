@@ -205,9 +205,7 @@ async def execute(command: str, *, timeout_seconds: float | None = None) -> tupl
     if terminal_local.enabled():
         terminal_local.validate(argv)
         # 与容器模式同款语义：每条命令一个干净目录，跑完即删。
-        workspace = Path(
-            tempfile.mkdtemp(prefix="agent-terminal-", dir=settings.executor_workdir or None)
-        )
+        workspace = Path(tempfile.mkdtemp(prefix="agent-terminal-", dir=settings.executor_workdir or None))
         try:
             run: CommandRun = await terminal_local.run(argv, cwd=workspace, timeout_seconds=timeout)
         finally:

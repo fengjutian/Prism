@@ -135,6 +135,14 @@ async def get_principal(
     # 停用的租户立即拒绝，且不区分「不存在」与「已停用」。
     assert_tenant_active(db, principal.tenant_id)
     if memory_principal is not None:
+        # 记忆令牌是发给 Claude Code / Cursor 这类终端的窄凭据：只允许访问
+        # 记忆 MCP。它带 write:agents，若全站可用就等于把租户写权限交出去。
+        if request.url.path != "/api/v1/mcp/memory":
+            raise AppError(
+                ErrorCode.FORBIDDEN,
+                "记忆令牌只能用于 /api/v1/mcp/memory",
+                status_code=403,
+            )
         principal_var.set(memory_principal)
         return memory_principal
     if grant is not None:

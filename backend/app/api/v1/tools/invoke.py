@@ -96,6 +96,9 @@ async def invoke_agent_tool(
     db: Session = Depends(get_db),
 ):
     agent = get_or_404(db, Agent, agent_id, "Agent")
+    # 直接调用工具同样属于「使用这个 Agent」：与发消息走同一道门，
+    # 否则被 ABAC 拒绝的人可以借受限 Agent 的本地目录授权/个人连接器凭据执行工具。
+    abac.enforce_agent_use(db, _principal, agent=agent)
     if tool_name == ARTIFACT_READ_TOOL_NAME:
         abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
     if payload.conversation_id is not None:

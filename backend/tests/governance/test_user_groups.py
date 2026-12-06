@@ -230,6 +230,25 @@ def test_sharing_requires_write_on_the_agent(client):
     assert response.status_code == 403
 
 
+def test_viewer_cannot_rewrite_agent_grants(client, make_key):
+    """共享清单是写操作：viewer 即使没有任何 ABAC 规则也不许改。"""
+    viewer = make_key("viewer")
+    agent = _create_agent(client, client.headers, "admin-agent")
+    group = _create_group(client, "某个组", [])
+
+    response = client.put(
+        f"/api/v1/agents/{agent['id']}/access",
+        json={"grants": [{"group_id": group["id"], "permission": "use"}]},
+        headers=_h(viewer),
+    )
+    assert response.status_code == 403
+
+    # 原有共享（空）没有被清掉/改写
+    read = client.get(f"/api/v1/agents/{agent['id']}/access", headers=client.headers)
+    assert read.status_code == 200
+    assert read.json()["grants"] == []
+
+
 def test_agent_delete_cleans_grants(client):
     agent = _create_agent(client, client.headers, "待删 agent")
     group = _create_group(client, "保留组", [])

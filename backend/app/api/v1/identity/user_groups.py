@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
-from app.core.security import READ, WRITE_MEMBERS, Principal
+from app.core.security import READ, WRITE_AGENTS, WRITE_MEMBERS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, User, UserGroup
 from app.schemas.dto import ErrorEnvelope
@@ -262,14 +262,14 @@ def get_agent_access(
 def replace_agent_access(
     agent_id: str,
     payload: ResourceGrantsReplace,
-    principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     """共享给谁，由「能改这个 Agent 的人」决定。
 
-    这里不额外要求 `write:agents` 权限点：资源级写权限已经覆盖了它
-    （命中 ABAC 写规则的 developer 一定具备 `write:agents`），再叠一层
-    只会让「共享」在自定义角色下变得不可用。
+    这里要求 `write:agents`：共享清单是资源的写操作，只看 `read` 会让任意
+    viewer 重写别人 Agent 的共享范围（ABAC 在「没有 agent/write 规则」时是
+    fail-open 的，不能把它当成唯一防线）。
     """
     agent = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)

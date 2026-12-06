@@ -220,10 +220,14 @@ def test_audit_records_the_principal(client):
 
 
 def _route_requires_auth(route) -> bool:
+    # 内部网关接口不走「人」的身份，而是服务凭据 + HMAC（require_gateway_service）。
+    # 它们同样必须有鉴权依赖，不能因为不认 get_principal 就被当成漏鉴权。
+    from app.api.v1.integrations.internal_gateway import require_gateway_service
+
     stack = [route.dependant]
     while stack:
         dependant = stack.pop()
-        if dependant.call is get_principal:
+        if dependant.call is get_principal or dependant.call is require_gateway_service:
             return True
         stack.extend(dependant.dependencies)
     return False

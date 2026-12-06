@@ -83,18 +83,20 @@ def render(all_pairs: list[tuple[str, str]], baseline: dict[str, str]) -> tuple[
         "// 每条都写了原因）；修好之后 tsc 会报「未使用的 @ts-expect-error」，",
         "// 提示把它从 baseline 删掉。",
         'import type {components} from "./schema";',
-        f'import type {{{", ".join(name for name, _ in all_pairs)}}} from "../types";',
+        # 逐个换行：这一行有 120+ 个类型名，写成一行 biome 会判「格式不符」，
+        # 而 CI 在生成后只做 `biome format --write`，本地却会先看到红。
+        "import type {",
+        *(f"  {name}," for name, _ in all_pairs),
+        '} from "../types";',
         "",
         'type S = components["schemas"];',
         "type Expect<T extends true> = T;",
         "type Extends<A, B> = A extends B ? true : false;",
         "// FastAPI 的 response_model 一定会输出带默认值的字段，schema 里的 optional",
         "// 是「入参可省」而不是「响应可缺」；比较前把 undefined 递归剥掉。",
-        "type DeepDefined<T> = T extends (infer U)[]",
-        "  ? DeepDefined<U>[]",
-        "  : T extends object",
-        "    ? {[K in keyof T]-?: DeepDefined<Exclude<T[K], undefined>>}",
-        "    : T;",
+        # 单行：biome 的打印结果就是单行，写成多行会让 `biome ci` 在本地报格式不符。
+        "type DeepDefined<T> = T extends (infer U)[] ? DeepDefined<U>[] : T extends object ? "
+        "{[K in keyof T]-?: DeepDefined<Exclude<T[K], undefined>>} : T;",
         "",
     ]
     body: list[str] = []
@@ -127,7 +129,9 @@ def main() -> int:
     if "--update-baseline" in sys.argv:
         text, line_to_name = render(all_pairs, {})
         CONTRACT_TS.parent.mkdir(parents=True, exist_ok=True)
-        CONTRACT_TS.write_text(text, encoding="utf-8")
+        # newline="\n"：Windows 下默认按 os.linesep 写 CRLF，会让 biome 的
+        # 格式检查在本地报一整片「每行都变了」，CI 在 Linux 上却看不出来。
+        CONTRACT_TS.write_text(text, encoding="utf-8", newline="\n")
         output = run_tsc()
         failing = set()
         for match in re.finditer(r"contract\.ts\((\d+),", output):
@@ -156,7 +160,7 @@ def main() -> int:
 
     text, _ = render(all_pairs, baseline)
     CONTRACT_TS.parent.mkdir(parents=True, exist_ok=True)
-    CONTRACT_TS.write_text(text, encoding="utf-8")
+    CONTRACT_TS.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {CONTRACT_TS} ({len(all_pairs)} assertions, {len(baseline)} baselined)")
     return 0
 

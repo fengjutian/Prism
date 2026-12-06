@@ -67,9 +67,10 @@ def _zip_embed(data: bytes, token: str) -> bytes | None:
     if not zipfile.is_zipfile(io.BytesIO(data)):
         return None
     output = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(data)) as source, zipfile.ZipFile(
-        output, "w", compression=zipfile.ZIP_DEFLATED
-    ) as target:
+    with (
+        zipfile.ZipFile(io.BytesIO(data)) as source,
+        zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as target,
+    ):
         for item in source.infolist():
             if item.filename == "prism-fingerprint.json":
                 continue

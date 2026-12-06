@@ -35,9 +35,7 @@ def _state() -> SimpleNamespace:
 
 
 def _run(runtime, state, *, outcomes=None, iteration: int = 1):
-    return asyncio.run(
-        runtime._attach_workspace_images(None, state, outcomes or [], iteration=iteration)
-    )
+    return asyncio.run(runtime._attach_workspace_images(None, state, outcomes or [], iteration=iteration))
 
 
 @pytest.fixture
