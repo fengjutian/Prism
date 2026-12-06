@@ -14,6 +14,7 @@ class ServerSettings:
     backend_timeout_seconds: float = 150.0
     message_timeout_seconds: float = 120.0
     max_inflight: int = 100
+    media_max_bytes: int = 8 * 1024 * 1024
 
     def address(self) -> tuple[str, int]:
         parsed = urlparse(f"//{self.listen}")

@@ -31,6 +31,7 @@ Agent 的默认知识来源是「知识库 + 长期记忆」，但这两者都�
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable
@@ -45,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import ToolDefinition
+from app.models.entities import ToolDefinition, now_utc
 from app.services.governance.data_egress import check_destination
 from app.workflows.http_node import HttpPolicyError, fetch_http
 
@@ -105,6 +106,7 @@ SEARCH_DESCRIPTION = (
 FETCH_DESCRIPTION = (
     "打开一个公网 URL 并抽取正文纯文本，用于读官方文档、搜索结果页面或待复刻的原站。"
     "不执行页面脚本、不跟随跳转；需要点击/填表时改用 browser.*。"
+    "结果带 fetched_at（服务端抓取时间）与 content_sha256（正文指纹），做调研时把这两项填进证据表。"
 )
 
 
@@ -445,15 +447,28 @@ async def _fetch(url: str, max_chars: int, *, transport: Any = None) -> dict[str
     else:
         title, text = "", body
     text = _truncate(text, limit)
+    final_url = response["url"] or url
+    # 证据字段（调研任务的证据表要用）：
+    # - fetched_at 由**服务端**给，模型传不进来，也编不出来；
+    # - content_sha256 对**返回给模型的这段正文**取指纹，用于事后核对"当时看到的就是这段"。
+    #   刻意不用原始 HTML：广告位/时间戳一变哈希就变，反而没法核对。
+    fetched_at = now_utc()
     return {
-        "url": response["url"] or url,
+        "requested_url": url,
+        "url": final_url,
+        "final_url": final_url,
         "status": response["status"],
         "ok": response["ok"],
         "title": title,
         "chars": len(text),
         "truncated": response["truncated"] or len(text) >= limit,
+        "fetched_at": fetched_at.isoformat(),
+        "content_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "text": text,
-        "hint": "这是页面正文。回答时引用 URL；需要交互（点击/填表）请改用 browser.*。",
+        "hint": (
+            "这是页面正文。引用时给出 url 与 fetched_at；原文摘录必须能在 text 里搜到。"
+            "需要交互（点击/填表）请改用 browser.*。"
+        ),
     }
 
 

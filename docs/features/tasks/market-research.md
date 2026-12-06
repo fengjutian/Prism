@@ -88,9 +88,9 @@
   但**必须可见**——报告里带 `unverified` 的段落要用显式措辞标注，
   这比写「据说」有用得多。
 
-### 3.2 需要给 `web_fetch` 补三个字段
+### 3.2 给 `web_fetch` 补的证据字段（已实现）
 
-现在 `web_fetch` 返回 `url / status / ok / title / chars / truncated / text / hint`
+`web_fetch` 原先只返回 `url / status / ok / title / chars / truncated / text / hint`
 （[web-search.md](../tools/web-search.md) §3），**没有抓取时间、没有内容指纹、没有最终 URL**。
 证据表要落地，这三个字段必须由工具返回：
 
@@ -100,8 +100,9 @@
 | `content_sha256` | 内容指纹 | 对**抽取后的正文**取哈希（不是原始 HTML，否则改个 ad 就变） |
 | `requested_url` + `final_url` | 区分「想抓的」与「抓到的」 | 现在不跟随 302，两者会相同；保留字段以便未来放开跳转时仍有据可查 |
 
-这是本任务对既有代码**唯一**的侵入性改动，改动面小（一个工具结果多三个字段），
-但要过 schema 与测试，且不能改变既有字段的语义（关闭证据表时行为逐字节不变）。
+落地方式：`services/tooling/web_tools.py` 的 `_fetch()` 直接多返回这四个字段。
+既有字段语义**逐字未变**（`url` 仍是最终地址），schema 仍然只有 `url` / `max_chars`，
+所以模型没有任何入口去伪造时间或指纹——测试里有一条专门断言这一点。
 
 ### 3.3 调度用工作流，判断用 Agent
 
@@ -189,7 +190,7 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 
 | 阶段 | 内容 | 验收口径 |
 |---|---|---|
-| P1-1 | `web_fetch` 补 `fetched_at` / `content_sha256` / `final_url` | 关闭证据功能时结果逐字段不变（回归）；时间由服务端写，模型参数无法影响 |
+| P1-1 | `web_fetch` 补 `fetched_at` / `content_sha256` / `final_url` | ✅ 已实现：服务端生成、可复算；关闭语义未变（既有字段逐字不变） |
 | P1-2 | `research` 技能：五步法、证据表 schema、交叉验证规则、不可信输入处置 | 技能正文含证据字段表、独立域名规则、`unverified` 的措辞要求 |
 | P1-3 | 调研工作流模板（6 路并发 + 汇聚 + 审批 + 成文 + 渲染） | 跑一次真实调研：节点数 ≤50、搜索次数 ≤ 配额、产出 4 件套 |
 | P1-4 | 证据表 → xlsx / docx 渲染 | xlsx 与 JSON 字段一一对应；报告里每个 `[e-xxx]` 都能在表里查到 |
@@ -238,9 +239,9 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 | 交付物 | 位置 | 状态 |
 |---|---|---|
 | 技能正文 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅ 拆问题 / 检索纪律 / 证据表 schema / 交叉验证规则 / 报告结构 / 不可信输入处置 |
+| 证据字段 | `web_fetch` 返回 `fetched_at` / `content_sha256` / `requested_url` / `final_url`（`services/tooling/web_tools.py`） | ✅ 服务端生成，schema 只有 `url` / `max_chars`，模型无法伪造 |
 | 专家包 | `experts.json` 的 `market-analyst`（含子代理「检索员」「事实核查员」）+ 中英模板 | ✅ |
-| 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能（防止「装上了但技能没带上」被静默吞掉） | ✅ |
+| 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能；`tests/tooling/test_web_tools.py`：证据字段可复算、指纹只跟正文 | ✅ |
 
-**未做**：`web_fetch` 补 `fetched_at` / `content_sha256` / `final_url`（P1-1，证据表的
-「时间可核、内容可核」还差这一环）、调研工作流模板（P1-3）、证据表 → xlsx 的渲染脚本
-（P1-4，当前由模型用 `openpyxl` 直接写）、注入分类器（P2-2）。
+**未做**：调研工作流模板（P1-3）、证据表 → xlsx 的渲染脚本（P1-4，当前由模型用
+`openpyxl` 直接写）、注入分类器（P2-2）。

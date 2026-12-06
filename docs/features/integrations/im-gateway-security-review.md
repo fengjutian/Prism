@@ -21,7 +21,7 @@
 | # | 威胁 | 结论 | 处置 |
 |---|---|---|---|
 | T1 | 截获一份合法请求后改路径/方法重放 | 原实现只签 `timestamp+body`，**可横向移动** | ✅ 签名改为 `method + path + timestamp + body`，客户端/服务端同步 |
-| T2 | 超大请求体在签名校验前耗内存/CPU | 原实现无上限 | ✅ `CHANNEL_GATEWAY_INTERNAL_MAX_BYTES`（默认 1 MiB），超限 413 |
+| T2 | 超大请求体在签名校验前耗内存/CPU | 原实现无上限 | ✅ `CHANNEL_GATEWAY_INTERNAL_MAX_BYTES`（默认 12 MiB，容纳 L2 图片 base64），超限 413 |
 | T3 | 代理/浏览器缓存含凭据的配置响应 | 原实现无缓存头 | ✅ 内部接口统一 `Cache-Control: no-store` / `Pragma: no-cache` |
 | T4 | 服务凭据轮换必须停机、旧请求立即失败 | 原实现只有单 key | ✅ 新增 `CHANNEL_GATEWAY_SERVICE_KEY_PREVIOUS`，新旧双读；网关只用当前 key |
 | T5 | 60 秒内重放同一路径同一 body | 仍可能 | 接受：**不存重放缓存**。缓解靠短时间窗 + 内网 + 幂等事件约束（重复消息不会重发） |

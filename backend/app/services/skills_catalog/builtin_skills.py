@@ -66,6 +66,9 @@ BUILTIN_REQUIREMENTS: dict[str, str] = {
     # 调研的结果要落成 docx/xlsx 交付，所以同样依赖 Office 镜像；
     # 检索工具另有自己的门控（WEB_SEARCH_PROVIDER），不在这里表达。
     "market-research": "executor_office_image",
+    # 图表渲染器由同一个镜像提供（matplotlib 通过 --build-arg CHARTS=on 装）；
+    # 没开也能启用，技能正文会先跑 --check 并在缺依赖时如实报告。
+    "chart-authoring": "executor_office_image",
     "skill-manager": "skill_manager_tools_enabled",
     "git": "git_repository_roots",
 }

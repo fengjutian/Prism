@@ -82,6 +82,10 @@ python3 /opt/oaos/office-documents/render.py /workspace/output/report.docx /work
 | `docx_id` | `/workspace/input/document.docx` |
 | `xlsx_id` | `/workspace/input/workbook.xlsx` |
 | `pptx_id` | `/workspace/input/deck.pptx` |
+| `png_id` | `/workspace/input/chart.png` |
+
+要画**数据图表**，别在这里手写 matplotlib：用 `chart-authoring` 技能的规格脚本
+（`/opt/oaos/charts/render_chart.py`），渲染出的 PNG 产物再通过 `png_id` 挂进文档或幻灯片。
 
 用户直接上传的附件会被解析成文本注入上下文，**不是**可编辑的原始文件：要把上传件变成成品，
 按解析出来的内容重新生成，而不是指望在容器里改那个附件。

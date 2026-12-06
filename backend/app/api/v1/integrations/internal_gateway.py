@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
 import time
@@ -89,6 +91,12 @@ class GatewayChannelConfig(BaseModel):
     config: dict[str, Any]
 
 
+class GatewayImage(BaseModel):
+    media_type: Literal["image/png", "image/jpeg", "image/webp"]
+    data_base64: str = Field(min_length=1)
+    filename: str = ""
+
+
 class GatewayMessage(BaseModel):
     event_id: str = Field(min_length=1, max_length=200)
     external_user_id: str = Field(min_length=1, max_length=120)
@@ -97,6 +105,7 @@ class GatewayMessage(BaseModel):
     display_name: str | None = None
     is_group: bool = False
     mentioned: bool = True
+    images: list[GatewayImage] = Field(default_factory=list, max_length=4)
 
 
 class GatewayMessageResult(BaseModel):
@@ -169,9 +178,21 @@ async def gateway_message(
         text = payload.text.strip()
         if payload.is_group and not payload.mentioned and settings.channel_group_activation == "mention":
             return GatewayMessageResult(ignored=True)
-        if not text and payload.unsupported_parts:
+
+        image_urls: list[str] = []
+        if settings.channel_media_enabled:
+            for image in payload.images:
+                try:
+                    raw = base64.b64decode(image.data_base64, validate=True)
+                except (binascii.Error, ValueError):
+                    continue
+                if len(raw) > settings.channel_media_max_bytes:
+                    continue
+                image_urls.append(f"data:{image.media_type};base64,{image.data_base64}")
+
+        if not text and not image_urls and payload.unsupported_parts:
             return GatewayMessageResult(reply=unsupported_reply(tuple(payload.unsupported_parts)))
-        if not text:
+        if not text and not image_urls:
             raise HTTPException(status_code=422, detail="消息正文为空")
 
         conversation, run_id, reply = await handle_inbound(
@@ -181,6 +202,7 @@ async def gateway_message(
             external_user_id=payload.external_user_id,
             channel=session_channel_name(channel.kind, channel.id),
             channel_id=channel.id,
+            image_urls=tuple(image_urls),
         )
         return GatewayMessageResult(
             reply=reply,

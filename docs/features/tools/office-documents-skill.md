@@ -83,9 +83,10 @@ EXECUTOR_TIMEOUT_SECONDS=300
 | `document-authoring` | 体裁与骨架、模板选择、分次续写（只追加）、校验三段、不把正文塞进聊天 | [document-authoring.md](../tasks/document-authoring.md) |
 | `deck-authoring` | 大纲先行、母版版式索引、页面预算、原生图表、讲稿、一次只核 4 页 | [deck-authoring.md](../tasks/deck-authoring.md) |
 | `market-research` | 拆问题、检索纪律、证据表、交叉验证、报告与检索说明 | [market-research.md](../tasks/market-research.md) |
+| `chart-authoring` | 图型选择、JSON 规格、`render_chart.py` 渲染、把图挂进文档/幻灯片 | [visual-and-video.md](../tasks/visual-and-video.md) |
 
 对应的专家包在 `backend/app/agent_templates/library/experts.json` 里
-（`document-writer` / `deck-builder` / `market-analyst`），创建 Agent 时自动绑上上面这些技能，
+（`document-writer` / `deck-builder` / `market-analyst` / `visual-designer`），创建 Agent 时自动绑上上面这些技能，
 用户不用自己去技能页找。
 
 **模板是构建时生成的**：`docker/executor-office/templates/build_templates.py` 在镜像构建时

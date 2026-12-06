@@ -58,14 +58,33 @@
 {"url": "https://nextjs.org/docs", "max_chars": 8000}
 // →
 {
-  "url": "...", "status": 200, "ok": true, "title": "Docs",
-  "chars": 8000, "truncated": true, "text": "...",
-  "hint": "这是页面正文。回答时引用 URL；需要交互（点击/填表）请改用 browser.*。"
+  "requested_url": "https://nextjs.org/docs",
+  "url": "https://nextjs.org/docs",
+  "final_url": "https://nextjs.org/docs",
+  "status": 200, "ok": true, "title": "Docs",
+  "chars": 8000, "truncated": true,
+  "fetched_at": "2026-12-06T08:42:11.123456+00:00",
+  "content_sha256": "9f2c…",
+  "text": "...",
+  "hint": "这是页面正文。引用时给出 url 与 fetched_at；原文摘录必须能在 text 里搜到。"
 }
 ```
 
-`web_fetch` 的 `max_chars` 上限 50000；响应字节上限由 `WEB_FETCH_MAX_BYTES`
+`max_chars` 上限 50000；响应字节上限由 `WEB_FETCH_MAX_BYTES`
 控制，超过即截断，不会把一页 2 MB 的 HTML 灌进上下文。
+
+### 证据字段：`fetched_at` 与 `content_sha256`
+
+这两个字段是给**调研证据表**用的，服务端生成，模型传不进来（schema 只有 `url` / `max_chars`）：
+
+| 字段 | 含义 | 为什么不能由模型给 |
+|---|---|---|
+| `fetched_at` | 服务端抓取时刻（带时区 ISO 8601） | 模型能编日期，编不出平台抓取那一刻的时间 |
+| `content_sha256` | **返回的正文**的 SHA-256 | 用于事后核对"当时看到的就是这段"，防止引用被改口 |
+| `requested_url` / `final_url` | 想抓的地址 / 实际拿到的地址 | 现在不跟随跳转所以两者相同；保留字段，将来放开跳转时仍有据可查 |
+
+指纹刻意对**抽取后的正文**取，不对原始 HTML：广告位、跟踪参数一变，原始 HTML 的哈希就变，
+反而没法核对"这段文字当时在不在"。
 
 ## 4. 配置
 

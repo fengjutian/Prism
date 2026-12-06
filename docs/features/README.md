@@ -93,7 +93,7 @@
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](conversations/chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](knowledge/office-knowledge-import.md) | `48c7bdf` |
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](tools/office-documents-skill.md) | 本次改动 |
-| Agent 模板目录（内置角色库） | ✅ 已实现（296 个角色，中英双份；含 22 个从 Octop 搬来的默认专家与 3 个企业任务专家） | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
+| Agent 模板目录（内置角色库） | ✅ 已实现（297 个角色，中英双份；含 22 个从 Octop 搬来的默认专家与 4 个企业任务专家） | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](tools/skill-manager.md) | 本次改动 |
 | 专家包机制（欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent） | ✅ 已实现 | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
 | 桌面客户端（Tauri 壳 / 命令面板 / 服务器切换；Sidecar 为实验性半成品） | ✅ 开发模式与连接远程服务端已验证；⚠️ Sidecar 未完成，不作发布路径 | [desktop-client.md](client/desktop-client.md) | `25094f4` |
@@ -140,8 +140,8 @@
 | 企业任务总纲（四个任务的共用底座与分阶段） | 🚧 P0 已实现（任务技能 / 模板生成器 / 专家包）；P1–P3 仍为设计稿 | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现（技能正文 + 4 套 docx 模板；`visually_reviewed` 事件判定与上传件落产物未做） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现（16:9 母版由脚本生成 + 技能正文；图表与回灌预算未改） | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
-| 画图与做视频（本地图表/示意图；生成式图与视频走 provider） | 📋 设计稿（P1；charts 镜像变体与 `media.*` 未动工） | [visual-and-video.md](tasks/visual-and-video.md) | — |
-| 市场调研（证据表 + 工作流并发 + 可回源报告） | 🚧 技能已实现（证据表口径 / 交叉验证 / 检索说明）；`web_fetch` 抓取时间与工作流模板未做 | [market-research.md](tasks/market-research.md) | 本次改动 |
+| 画图与做视频（本地图表；生成式图与视频走 provider） | 🚧 图表已实现（规格渲染脚本 + CHARTS 构建参数 + 专家包）；示意图、生成式图与视频未做 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
+| 市场调研（证据表 + 工作流并发 + 可回源报告） | 🚧 技能与证据字段已实现（`web_fetch` 带 `fetched_at` / `content_sha256`）；工作流模板与证据表渲染未做 | [market-research.md](tasks/market-research.md) | 本次改动 |
 
 ## 已实现能力（本仓）
 
@@ -172,8 +172,9 @@
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
 | 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/artifacts/workspace_search.py`、`api/v1/knowledge/search.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
-| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` 三份任务技能，配套模板由构建脚本生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`services/tooling/office_templates.py`、`docker/executor-office/` |
-| Agent 模板 | 内置角色库（296 个角色，含 3 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
+| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` / `chart-authoring` 四份任务技能，配套模板与图表脚本由构建生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`services/tooling/office_templates.py`、`services/tooling/office_charts.py`、`docker/executor-office/` |
+| 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office_charts.py`、`app/builtin_skills/chart-authoring/` |
+| Agent 模板 | 内置角色库（297 个角色，含 4 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/artifacts/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona.py`、`frontend/src/features/agents/PersonaPicker.tsx` |

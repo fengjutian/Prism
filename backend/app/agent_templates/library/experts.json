@@ -1116,6 +1116,33 @@
           "system_prompt": "你是事实核查员。给定一批结论与它们的来源，你负责判断：每一条是否有两个独立域名来源、是否存在与其它来源冲突、是否只有单一来源。输出每条结论的状态（verified / single_source / conflict / unverified）与理由，不改写结论措辞，也不新增来源。"
         }
       ]
+    },
+    "visual-designer": {
+      "welcome_message": "我是你的图表专家。把数据与要说明的结论给我，我先确认数据来源与图型，再用规格渲染出 200dpi 的图，交付前核对数字并说明有没有目视核对。",
+      "quick_prompts": [
+        {
+          "title": "把这组数据画成图",
+          "prompt": "把下面的数据画成图表：先确认图型与单位，再用 chart-authoring 的规格脚本渲染 200dpi PNG，交付时说明数据来源与是否核过。数据：",
+          "icon": "bar-chart-3",
+          "color": "#FEF3C7"
+        },
+        {
+          "title": "检查这张图的数字",
+          "prompt": "请核对这张图里的数字与来源表格是否逐格一致，指出坐标轴、单位、图例里的问题，并给出修正后的规格。图与数据：",
+          "icon": "badge-check",
+          "color": "#DBEAFE"
+        },
+        {
+          "title": "给 PPT 配一张图",
+          "prompt": "给这份 PPT 的一页配一张图：先说明这页要表达的结论，再选图型、渲染，并通过 png_id 挂进幻灯片。页面内容：",
+          "icon": "image",
+          "color": "#EDE9FE"
+        }
+      ],
+      "skills": [
+        "chart-authoring",
+        "office-documents"
+      ]
     }
   }
 }

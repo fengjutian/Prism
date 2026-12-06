@@ -168,6 +168,60 @@ def test_fetch_extracts_text_and_respects_max_chars():
     assert result["truncated"] is True
 
 
+def _fetch_once(html: str, *, max_chars: int | None = None) -> dict:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/html; charset=utf-8"},
+            text=html,
+        )
+
+    arguments: dict = {"url": "https://example.com/page"}
+    if max_chars is not None:
+        arguments["max_chars"] = max_chars
+    return _run(run_web_tool(WEB_FETCH_TOOL, arguments, transport=httpx.MockTransport(handler)))
+
+
+def test_fetch_returns_evidence_fields_for_research():
+    """调研证据表要靠这两个字段：抓取时间是服务端给的，指纹对正文取。"""
+    html = "<html><head><title>T</title></head><body><p>2026 年市场规模约 120 亿元。</p></body></html>"
+    result = _fetch_once(html)
+
+    assert result["requested_url"] == "https://example.com/page"
+    assert result["final_url"] == result["url"]
+
+    # fetched_at 是带时区的 ISO 时间，且就在刚才
+    from datetime import UTC, datetime
+
+    fetched = datetime.fromisoformat(result["fetched_at"])
+    assert fetched.tzinfo is not None
+    assert abs((datetime.now(UTC) - fetched).total_seconds()) < 60
+
+    # 指纹对**返回的正文**取，可复算
+    import hashlib
+
+    assert result["content_sha256"] == hashlib.sha256(result["text"].encode("utf-8")).hexdigest()
+
+
+def test_fetch_fingerprint_follows_the_returned_text_not_the_html():
+    """脚本/样式这类被丢弃的部分变了 → 指纹不变；正文变了 → 指纹变。"""
+    body = "<p>核心事实：毛利率 42%。</p>"
+    first = _fetch_once(f"<html><body><script>var tracker='a'</script>{body}</body></html>")
+    second = _fetch_once(f"<html><body><script>var tracker='b'</script>{body}</body></html>")
+    changed = _fetch_once("<html><body><p>核心事实：毛利率 45%。</p></body></html>")
+
+    assert first["content_sha256"] == second["content_sha256"]
+    assert first["content_sha256"] != changed["content_sha256"]
+
+
+def test_fetch_accepts_no_client_supplied_timestamp_or_hash():
+    """模型不能把时间/指纹塞进参数——schema 只有 url 与 max_chars。"""
+    from app.services.tooling.web_tools import _FETCH_SCHEMA
+
+    assert set(_FETCH_SCHEMA["properties"]) == {"url", "max_chars"}
+    assert _FETCH_SCHEMA.get("additionalProperties") is False
+
+
 def test_fetch_rejects_private_and_loopback_hosts():
     with pytest.raises(AppError) as exc:
         _run(run_web_tool(WEB_FETCH_TOOL, {"url": "http://127.0.0.1:8000/admin"}))

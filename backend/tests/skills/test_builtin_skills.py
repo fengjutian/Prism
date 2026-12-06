@@ -69,6 +69,7 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
             "document-authoring",
             "deck-authoring",
             "market-research",
+            "chart-authoring",
             "regression-testing",
             "skill-manager",
             "architecture",
@@ -130,6 +131,7 @@ def test_office_skill_and_tool_are_seeded_when_image_configured(office_enabled):
             {"argument": "docx_id", "target": "input/document.docx", "required": False},
             {"argument": "xlsx_id", "target": "input/workbook.xlsx", "required": False},
             {"argument": "pptx_id", "target": "input/deck.pptx", "required": False},
+            {"argument": "png_id", "target": "input/chart.png", "required": False},
         ]
         # 命令只能来自模型参数：config 里不允许出现命令字段。
         assert "command" not in tool.config
@@ -242,7 +244,7 @@ def test_skill_text_does_not_leak_octop_paths():
 # 任务型技能（写文档 / 做 PPT）
 # ---------------------------------------------------------------------------
 
-TASK_SKILLS = ("document-authoring", "deck-authoring", "market-research")
+TASK_SKILLS = ("document-authoring", "deck-authoring", "market-research", "chart-authoring")
 
 
 def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):

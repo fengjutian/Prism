@@ -1,8 +1,8 @@
 # 画图与做视频任务
 
 > 对标对象：Octop 的 `media_generation` 判定；通用 Agent 产品的「图表 / 示意图 / 短视频」能力
-> 状态：**设计稿**（未动工，代码未改）；图表部分与 [deck-authoring.md](deck-authoring.md) 同步交付
-> 目标版本：V1.3 P1（图表 / 示意图）、V1.4 P2（生成式图 / 视频）
+> 状态：**图表已实现**（规格脚本 + `CHARTS` 构建参数 + 专家包）；示意图、生成式图与视频仍为设计稿
+> 目标版本：V1.3 P1（图表）/ V1.4 P2（生成式图 / 视频）
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)、[storage-backends.md](../operations/storage-backends.md)、
 > [binary-guard.md](../execution/binary-guard.md)、[cost-accounting.md](../operations/cost-accounting.md)
 
@@ -57,58 +57,70 @@
 
 ### 3.1 能力分层（先定这张表，再谈实现）
 
-| 能力 | 工具名 | 执行位置 | 网络 | 默认 | 计费 |
+| 能力 | 入口 | 执行位置 | 网络 | 默认 | 状态 |
 |---|---|---|---|---|---|
-| 数据图表 | `chart.render` | 执行器（charts 变体） | 禁 | 随 office 镜像 | 无 |
-| 示意图 | `diagram.render` | 执行器（charts 变体） | 禁 | 随 office 镜像 | 无 |
-| 生成式图片 | `media.generate_image` | 后端进程 → provider | 白名单 | 关（无 provider 不注册） | 按张 |
-| 幻灯片成片 | `video.slideshow` | 执行器（video 变体） | 禁 | 随 video 镜像 | 无 |
-| 生成式视频 | `media.generate_video` | 后端进程 → provider，异步 | 白名单 | 关 | 按秒/次 |
+| 数据图表 | `office.exec` 调 `render_chart.py` | 执行器（Office 镜像 + `CHARTS=on`） | 禁 | 随镜像 | ✅ 已实现 |
+| 示意图 | 待定（Graphviz） | 执行器 | 禁 | — | 📋 未做 |
+| 生成式图片 | `media.generate_image` | 后端进程 → provider | 白名单 | 关 | 📋 未做 |
+| 幻灯片成片 | `video.slideshow` | 后端（ffmpeg） | 禁 | 关 | 📋 未做 |
+| 生成式视频 | `media.generate_video` | 后端 → provider，异步 | 白名单 | 关 | 📋 未做 |
 
-**命名约定**：`chart.*` / `diagram.*` 是平台确定能力（本地算）；`media.*` 是外部模型能力
-（有 provider 才有）。这个区分要在工具描述里写出来，模型才不会在没配 provider 时反复重试。
+**为什么图表不是一条新工具**：`office.exec` 已经能跑容器里的 python，产物照样落
+`/workspace/output/` 被收集、照样过策略/配额/审计。新增 `chart.render` 只会多出一片治理面，
+而结构化并没有丢——输入仍是一份 JSON 规格，由**平台自己的脚本**校验（列宽、数值、图型），
+模型无法借它执行任意代码。代价是模型要多写一次 heredoc，这个用技能正文里的模板抵消。
 
-### 3.2 图表：数据必须来自文件，不能由模型手填
+**命名约定**：平台确定的能力（图表）走 `office.exec` + 镜像脚本；外部模型能力统一叫 `media.*`，
+有 provider 才注册——模型才不会被一个永远失败的工具拖住。
+
+### 3.2 图表：数据必须来自文件，不能由模型手填（已实现）
+
+入口是镜像里的规格脚本（`docker/executor-office/charts/render_chart.py`，
+镜像内路径 `/opt/oaos/charts/render_chart.py`）：
+
+```sh
+python3 /opt/oaos/charts/render_chart.py --check   # 环境有没有 matplotlib / 中文字体
+python3 /opt/oaos/charts/render_chart.py spec.json /workspace/output/chart.png
+```
 
 ```jsonc
-// chart.render
+// spec.json
 {
-  "kind": "bar",                  // bar | line | pie | scatter | area | combo
-  "data_source": "artifact",      // artifact | inline
-  "artifact_id": "…",             // xlsx / csv 产物（推荐）
-  "inline": null,                 // 小数据可内联：{"columns": [...], "rows": [[...]]}
-  "x": "月份", "y": ["营收", "成本"],
-  "title": "2026 Q3 营收",
-  "style": {"theme": "corp", "width_in": 8, "dpi": 200}
+  "kind": "bar",                                  // bar | line | area | stacked_bar | pie | scatter
+  "columns": ["月份", "营收", "成本"],              // 第一列是类别/时间轴
+  "rows": [["1月", 120, 80], ["2月", 150, 96]],
+  "series": ["营收", "成本"],                      // 可选，默认第一列以外全部
+  "title": "2026 Q3 营收", "subtitle": "单位：万元",
+  "theme": "corp",
+  "size": {"width_in": 8, "height_in": 4.5},
+  "output": {"dpi": 200}
 }
-// → {"artifact_id": "...", "width": 1600, "height": 900, "path": "chart-revenue.png"}
 ```
 
 三条硬规则：
 
 1. **优先读产物里的数据**（xlsx / csv）。模型手填的数字无法核对，
    而图表恰恰是最容易被当真的东西——一张编出来的柱状图比一段编出来的文字危险得多。
-2. **中文字体走 Noto CJK**（镜像已装 `fonts-noto-cjk`），脚本里显式设
-   `plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC"]`，否则中文变方块。
-3. **输出 PNG @2x + 可选 SVG**。PNG 进 PPT / 文档，SVG 给设计二次编辑；
-   不要把 matplotlib 默认的 100 dpi 图直接交付（投影会糊）。
+2. **中文字体在脚本里设死**（Noto Sans CJK，取不到会显式警告），不靠模型记；
+   `--check` 在缺字体时返回非零，交付前就能发现"中文会变方块"。
+3. **规格先校验再渲染**：列数不一致、非数字、未知列、饼图多系列、行数 > 500 都在渲染前报错
+   （退出码 2），不会画出一张"看起来对"的图。
 
-### 3.3 示意图：Graphviz 而不是 Mermaid
+出图之后进文档/幻灯片：PNG 是产物，`office.exec` 用 `png_id` 只读挂载到
+`/workspace/input/chart.png`，再 `add_picture`。这条链路比"图表工具直接写进 pptx"更长，
+但每一步都在既有产物/挂载契约里，没有新的状态。
+
+### 3.3 示意图：Graphviz 而不是 Mermaid（未实现）
 
 | 方案 | 体积 | 结论 |
 |---|---|---|
 | Graphviz（`dot`） | ~10 MB | ✅ 选它：DOT 语言简单、布局稳定、中文没问题 |
 | Mermaid CLI | 需 Node + Chromium，~300 MB | ❌ 不做：为一个示意图拉一个浏览器 |
-| 手写 SVG | 0 | ⚠️ 兜底：简单框图可以，复杂布局不稳 |
+| 手写 SVG | 0 | ❌ 不做：布局不稳，产物不可维护 |
 
-`diagram.render` 接口就是 DOT 源码进、PNG/SVG 出：
-
-```jsonc
-{"dot": "digraph G { rankdir=LR; A -> B; }", "title": "数据流", "style": {"theme": "corp"}}
-```
-
-技能正文要给模型一份**常用图型的 DOT 片段**（横向流程、分层架构、时序），
-让它在模板上改，而不是从零学 DOT 语法。
+计划形态：仍走 `office.exec`，镜像里放一个 `render_diagram.py`（DOT 源码进、PNG/SVG 出），
+与图表是同一个模式——不新增工具面。**本次没做**：镜像里还没有 graphviz，
+技能也不能承诺一个不存在的脚本，所以视觉专家的边界里明确写了"不做示意图"。
 
 ### 3.4 生成式图片：后端工具，形状抄 `web_search`
 
@@ -213,7 +225,7 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 | 阶段 | 内容 | 验收口径 |
 |---|---|---|
 | P1-1 | 镜像 charts 变体：`ARG CHARTS=on` → matplotlib + graphviz | 中文图表无方块；`chart.render` 出 1600×900 PNG；镜像体积增量 < 150 MB |
-| P1-2 | `chart.render` / `diagram.render` 工具 + 技能片段（常用图型模板） | 数据来自 xlsx 产物时，数值与表格逐格一致；DOT 片段能直接跑 |
+| P1-2 | 图表渲染脚本 + 技能（`chart-authoring`）+ 专家包 | ✅ 已实现：规格校验 → 渲染 → 产物 → `png_id` 挂载；示意图未做 |
 | P2-1 | `media.generate_image` 后端工具（provider 注册表 + 出网白名单 + 成本记账） | 未配 provider 时工具不注册；配了以后密钥不出现在任何响应/日志/错误里 |
 | P2-2 | `video.slideshow`（后端 ffmpeg）+ 封面帧 + 降级登记 | 5 页 pptx → 25 秒 MP4；封面可内联；ffmpeg 缺失时明确 422 而不是 500 |
 | P2-3 | `media.generate_video` 异步任务（提交 / 轮询 / 落产物 / 通知） | 提交后工具立即返回 job_id；完成后产物可下载；失败有原因 |
@@ -254,3 +266,21 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 | 集成（有容器） | 从 xlsx 产物出图 → 数值一致；pptx → PNG 帧 → MP4 时长与页数匹配；封面帧可下载 |
 | 集成（后端） | ffmpeg 缺失 → 422 且提示装什么；视频 > 5 MB 正常登记 |
 | 安全 | 出网白名单外 403；密钥不进错误信息；生成式产物的 `source` 标记正确；L3/L4 敏感级下产物下载仍走既有管控（`api/v1/tools/artifacts.py:230`） |
+
+## 8. 实现状态（图表）
+
+| 交付物 | 位置 | 状态 |
+|---|---|---|
+| 渲染脚本 | `docker/executor-office/charts/render_chart.py`（`--check` / 规格校验 / PNG·SVG） | ✅ |
+| 镜像接线 | `Dockerfile`：`ARG CHARTS=off`，`--build-arg CHARTS=on` 时装 matplotlib；脚本总是 COPY | ✅ |
+| 路径契约 | `backend/app/services/tooling/office_charts.py`（脚本 / spec / 输出三个常量） | ✅ |
+| 输入挂载 | `office.exec` 增加 `png_id` → `/workspace/input/chart.png` | ✅ |
+| 技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` | ✅ |
+| 专家包 | `experts.json` 的 `visual-designer` + 中英模板 | ✅（只有图表能力，边界里写明不做示意图） |
+| 测试 | `backend/tests/skills/test_office_charts.py`：规格校验 12 条、`--check` 三条降级路径、BOM、路径三处一致 | ✅（真正的渲染在无 matplotlib 的机器上 skip） |
+
+**未做**：示意图（Graphviz）、`media.generate_image` / `media.generate_video`、
+`video.slideshow`、前端媒体块与视频播放器。
+
+体积账：`CHARTS=on` 会多装 matplotlib（约 +120 MB）。默认关，因为它只服务图表这一类任务；
+不开时 `--check` 会明确说"镜像没开图表能力"，技能要求此时退回原生图表而不是手写 matplotlib。

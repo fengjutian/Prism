@@ -82,10 +82,12 @@ for i, slide in enumerate(deck.slides, 1):
 | 情况 | 做法 |
 | --- | --- |
 | 数据后续可能被改 | **原生图表**：`chart_data = CategoryChartData()` → `slide.shapes.add_chart(...)` |
-| 示意图 / 信息图 | 图片（先渲染成 PNG 再插入），需要 `matplotlib` / `graphviz` 的镜像变体 |
+| 视觉设计是重点（信息图、复杂对比） | 先用 `chart-authoring` 技能渲染 PNG，再用 `png_id` 挂进容器 `add_picture` |
 | 表格数据 | 原生表格 `shapes.add_table(...)` |
 
 - **绝不**贴 Excel 截图：投影糊，且在任何编辑里都是死图。
+- 渲染图表前先跑 `python3 /opt/oaos/charts/render_chart.py --check`；不可用就退回原生图表，
+  不要手写 matplotlib。
 - 原生图表会跟着母版主题色走，不要逐系列手调颜色。
 - 图表页必须有结论句（放在标题或图下第一行），图不解释等于没放。
 

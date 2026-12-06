@@ -216,8 +216,8 @@ class Settings(BaseSettings):
     channel_gateway_service_key: str = ""
     # 轮换期保留的上一把服务凭据：后端接受新旧两把，网关只用当前那把。
     channel_gateway_service_key_previous: str = ""
-    # 内部接口请求体上限；超过直接 413，避免签名校验前先吃进大 body。
-    channel_gateway_internal_max_bytes: int = 1024 * 1024
+    # 内部接口请求体上限；L2 图片以 base64 回传，需要容纳 ~10 MiB 原图。
+    channel_gateway_internal_max_bytes: int = 12 * 1024 * 1024
     # 服务签名的有效时间窗（秒）；超过就拒绝，避免重放。
     channel_gateway_service_skew_seconds: int = 60
     # 群聊触发策略：mention = 只有被 @ 才处理；always = 每条群消息都处理。

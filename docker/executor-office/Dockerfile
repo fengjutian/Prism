@@ -37,6 +37,14 @@ RUN pip install --no-cache-dir \
         openpyxl==3.1.5 \
         python-pptx==1.0.2
 
+# 图表：**可选**能力（matplotlib 装完约 +120 MB，默认不装）。
+# 开启方式：docker build --build-arg CHARTS=on
+# 装好后可用：python3 /opt/oaos/charts/render_chart.py --check
+ARG CHARTS=off
+RUN if [ "$CHARTS" = "on" ]; then pip install --no-cache-dir "matplotlib==3.10.0"; fi
+COPY docker/executor-office/charts/render_chart.py /opt/oaos/charts/render_chart.py
+RUN chmod 0755 /opt/oaos/charts/render_chart.py
+
 # 模板：**构建时生成**，仓库里不存二进制（模板是代码，改了要能评审）。
 # 产物：/opt/oaos/templates/docx/{report,proposal,weekly,minutes}.docx
 #       /opt/oaos/templates/pptx/corp-16x9.pptx

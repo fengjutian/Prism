@@ -37,17 +37,21 @@ OFFICE_RENDER_SCRIPT = "/opt/oaos/office-documents/render.py"
 
 # 输入挂载：模型把**上一轮产物的 id** 放在这些参数里，
 # 平台只认本租户登记过的产物，且一律只读挂载。
+# `png_id` 是为图表留的：图表用 `render_chart.py` 渲染成 PNG 之后，
+# 再由 office.exec 把这张图插进 docx / pptx（图表本身不进执行器）。
 OFFICE_INPUTS = (
     {"argument": "docx_id", "target": "input/document.docx", "required": False},
     {"argument": "xlsx_id", "target": "input/workbook.xlsx", "required": False},
     {"argument": "pptx_id", "target": "input/deck.pptx", "required": False},
+    {"argument": "png_id", "target": "input/chart.png", "required": False},
 )
 
 OFFICE_EXEC_DESCRIPTION = (
     "在 Office 能力镜像里执行 shell 命令，用于生成、修改、校验 Word/Excel/PowerPoint 文件。"
     "工作目录是 /workspace（根文件系统只读），成品写进 /workspace/output/ 就会被收集成产物交付给用户。"
-    "可选参数 docx_id / xlsx_id / pptx_id：既有产物的 id，会只读挂载到"
-    " /workspace/input/document.docx、/workspace/input/workbook.xlsx、/workspace/input/deck.pptx。"
+    "可选参数 docx_id / xlsx_id / pptx_id / png_id：既有产物的 id，会只读挂载到"
+    " /workspace/input/document.docx、/workspace/input/workbook.xlsx、"
+    " /workspace/input/deck.pptx、/workspace/input/chart.png。"
 )
 
 OFFICE_EXEC_SCHEMA: dict[str, object] = {
@@ -71,6 +75,10 @@ OFFICE_EXEC_SCHEMA: dict[str, object] = {
         "pptx_id": {
             "type": "string",
             "description": "可选：PowerPoint 产物的 id，只读挂载到 /workspace/input/deck.pptx",
+        },
+        "png_id": {
+            "type": "string",
+            "description": "可选：图片产物的 id（如渲染好的图表），只读挂载到 /workspace/input/chart.png",
         },
     },
     "required": ["command"],

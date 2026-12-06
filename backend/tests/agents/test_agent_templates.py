@@ -14,10 +14,10 @@ from app.services.agents import agent_templates
 
 def test_catalog_loads_bundled_templates():
     catalog = agent_templates.load_catalog()
-    # 296 个 slug：上游库 293 + 本次新增的 3 个企业任务角色（中英双份）
-    assert len(catalog.templates) == 296
-    assert len(catalog.list_templates(locale="zh")) == 296
-    assert len(catalog.list_templates(locale="en")) == 222
+    # 297 个 slug：上游库 293 + 本次新增的 4 个企业任务角色（中英双份）
+    assert len(catalog.templates) == 297
+    assert len(catalog.list_templates(locale="zh")) == 297
+    assert len(catalog.list_templates(locale="en")) == 223
 
 
 def test_locale_does_not_fall_back_to_another_language():
@@ -150,8 +150,8 @@ def test_list_templates_endpoint(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["locale"] == "zh"
-    assert body["total"] == 296
-    assert len(body["templates"]) == 296
+    assert body["total"] == 297
+    assert len(body["templates"]) == 297
     assert body["divisions"]
     first = body["templates"][0]
     assert first["slug"] and first["name"]

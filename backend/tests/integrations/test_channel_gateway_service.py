@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import time
+from types import SimpleNamespace
 
 import pytest
 from prism_gateway import transports as delivery
@@ -148,6 +149,36 @@ def test_internal_rejects_oversized_body(client, channel, monkeypatch):
         headers={**_signed(body, method="POST", path=path), "content-type": "application/json"},
     )
     assert response.status_code == 413
+
+
+def test_internal_message_accepts_images_and_passes_urls(client, channel, monkeypatch):
+    from app.api.v1.integrations import internal_gateway
+
+    monkeypatch.setattr(settings, "channel_media_enabled", True, raising=False)
+    seen: dict[str, tuple[str, ...]] = {}
+
+    async def fake_handle(db, **kwargs):  # noqa: ARG001
+        seen["images"] = kwargs["image_urls"]
+        return SimpleNamespace(id="conv-1"), "run-1", "看到了"
+
+    monkeypatch.setattr(internal_gateway, "handle_inbound", fake_handle)
+    path = f"/api/v1/internal/channels/{channel['id']}/messages"
+    body = json.dumps(
+        {
+            "event_id": "evt-img",
+            "external_user_id": "staff-1",
+            "text": "",
+            "images": [{"media_type": "image/png", "data_base64": "aGVsbG8="}],
+        }
+    ).encode()
+    response = client.post(
+        path,
+        content=body,
+        headers={**_signed(body, method="POST", path=path), "content-type": "application/json"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["reply"] == "看到了"
+    assert seen["images"] == ("data:image/png;base64,aGVsbG8=",)
 
 
 def test_internal_group_message_without_mention_is_ignored(client, channel):

@@ -109,7 +109,7 @@
 |---|---|---|---|
 | 技能注入 | `skills` 表 + 内置播种（`services/skills_catalog/builtin_skills.py:131`） | 内置技能一律默认停用、按配置门控；只有一个通用技能 | 按任务拆技能：每个任务一份方法论 + 一份交付契约；沿用播种与门控 |
 | 模板资产 | 技能包资源落盘 `Skill.package_dir`（[skill-packages.md](../tools/skill-packages.md)） | **内置技能刻意不带宽资源**（资源在镜像里）；模板没有进容器通道 | 模板跟随镜像（首选）或跟随技能包（自定义），两条路都写进子文档 |
-| 执行环境 | `EXECUTOR_OFFICE_IMAGE` 门控的 office 镜像（`config.py:601`） | 无 matplotlib / graphviz / ffmpeg | 扩镜像，不新增镜像种类（见 §3.5） |
+| 执行环境 | `EXECUTOR_OFFICE_IMAGE` 门控的 office 镜像（`config.py:601`） | 图表能力要 `--build-arg CHARTS=on`；无 graphviz / ffmpeg | 扩镜像，不新增镜像种类（见 §3.5） |
 | 产物 | `ToolArtifact`（`models/entities.py:1265`）+ 下载 + docx 预览 | 5 MB / 20 份上限；视频无预览；无「交付规格」记录 | 小产物走现状；大产物单独立项（§5）；预览按扩展名加转换器 |
 | 检索 | `web_search`（tavily/serper/bocha，`services/tooling/web_tools.py:187`）、`web_fetch`、`knowledge_search` | 无来源登记、无抓取时间、无站点限定、无并发 | 证据表产物 + 工作流并发（market-research 子文档） |
 | 编排 | 工作流 DSL（11 类节点）+ 子代理 + cron | 缺任务级模板 | 用工作流定义「调研流水线」，不新增引擎 |
@@ -215,7 +215,7 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 | 文档专家 `document-writer` | `document-authoring` + `office-documents` | `office.exec`、`send_file_to_user`、`artifact.read` | ✅ 已交付 |
 | 演示专家 `deck-builder` | `deck-authoring` + `office-documents` | 同上 | ✅ 已交付 |
 | 调研专家 `market-analyst` | `market-research` + `document-authoring` + `office-documents`；子代理：检索员 / 事实核查员 | `web_search`、`web_fetch`、`knowledge_search`、`office.exec`、`send_file_to_user` | ✅ 已交付 |
-| 视觉专家 | `visual-and-video`（图表段） | `chart.render`、`diagram.render` | 📋 P1：要等镜像 charts 变体，现在装上就是空壳，所以**没做** |
+| 视觉专家 `visual-designer` | `chart-authoring` + `office-documents` | `office.exec`、`send_file_to_user` | ✅ 已交付（只有图表；示意图未做，边界里写明） |
 
 三条硬约束，写在专家包里要能避免「装了却用不了」：
 
@@ -236,7 +236,7 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 | 阶段 | 内容 | 交付物 | 验收 |
 |---|---|---|---|
 | **P0** | 文档与 PPT 技能拆分 + 交付契约 + 默认模板 + 逐页渲染回灌 + 两个专家包（§3.7） | 2 份技能正文（`document-authoring` / `deck-authoring`）、镜内模板目录（`templates/docx`、`templates/pptx`）、`experts.json` 的 `document-writer` / `deck-builder` 条目 | 同一句需求跑 3 次，页数/字号/标题层级一致；`visually_reviewed` 与实际渲染器可用性一致；用专家包建出的 Agent 技能已绑、欢迎语与快捷提示正确 |
-| **P1** | 图表变体（matplotlib + Graphviz）+ 调研流水线（证据表 + 工作流） | 镜像 charts 变体、`research` 技能、1 份工作流模板、`web_fetch` 补抓取时间与内容指纹 | 图表可直接进 PPT；报告里每条结论可点回 URL 且有平台记录的抓取时间 |
+| **P1** | 图表（matplotlib，规格脚本）+ 调研流水线（证据表 + `web_fetch` 证据字段） | 镜像 `CHARTS` 参数、`chart-authoring` 技能、`research` 技能与证据字段、1 份工作流模板 | 图表可直接进 PPT；报告里每条结论可点回 URL 且有平台记录的抓取时间 |
 | **P2** | 生成式图 / 视频 provider + 大产物通道 | `media.generate_image` / `media.generate_video`（后端）、`video.slideshow`（后端 ffmpeg）、产物直写 StorageBackend | 未配 provider 时工具不注册；视频产物不经执行器也能登记与下载；执行器的 5 MB 上限保持不变 |
 | **P3** | 任务入口（前端「任务」视图）与任务级预算 | 前端视图、预算配置 | 用户不写 prompt 也能从模板发起一次任务 |
 
@@ -302,13 +302,14 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 |---|---|---|
 | 写文档技能 | `backend/app/builtin_skills/document-authoring/SKILL.md` | ✅ |
 | 做 PPT 技能 | `backend/app/builtin_skills/deck-authoring/SKILL.md` | ✅ |
-| 市场调研技能 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅（证据表口径；`web_fetch` 时间戳未补） |
+| 市场调研技能 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅（证据表口径；`web_fetch` 已带证据字段） |
+| 图表技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` + `docker/executor-office/charts/render_chart.py` | ✅（镜像需 `--build-arg CHARTS=on`；示意图未做） |
 | 模板身份（单一事实来源） | `backend/app/services/tooling/office_templates.py` | ✅ |
 | 模板生成器 | `docker/executor-office/templates/build_templates.py`（构建镜像时生成 4 套 docx + 1 套 pptx） | ✅ |
 | 镜像接线 | `docker/executor-office/Dockerfile`（COPY + RUN，模板不进 git） | ✅ |
 | 技能门控 | `BUILTIN_REQUIREMENTS`：三份技能都依赖 `EXECUTOR_OFFICE_IMAGE` | ✅ |
-| 专家包 | `backend/app/agent_templates/library/experts.json`：`document-writer` / `deck-builder` / `market-analyst` | ✅ |
-| 专家角色 | `library/{zh,en}/specialized/{document-writer,deck-builder,market-analyst}.md`（中英双份，296 个模板） | ✅ |
+| 专家包 | `backend/app/agent_templates/library/experts.json`：`document-writer` / `deck-builder` / `market-analyst` / `visual-designer` | ✅ |
+| 专家角色 | `library/{zh,en}/specialized/{document-writer,deck-builder,market-analyst,visual-designer}.md`（中英双份，297 个模板） | ✅ |
 | 测试 | `tests/skills/test_office_templates.py`（生成器 + 四路径一致）、`tests/skills/test_builtin_skills.py`（门控与正文契约）、`tests/agents/test_expert_meta.py`（专家只绑真实技能） | ✅ |
 
 **未做（按计划留给后续）**：`visually_reviewed` 的事件判定（现在是技能正文自律 + 既有回灌机制）、

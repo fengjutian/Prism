@@ -19,6 +19,7 @@ from prism_gateway import (
 )
 from prism_gateway.server.backend import BackendClient, BackendError
 from prism_gateway.server.config import ServerSettings
+from prism_gateway.server.media import download_images
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +42,18 @@ async def _process_event(
     channel_id: str,
     message: InboundMessage,
     admission: Admission,
+    *,
+    media_max_bytes: int = 10 * 1024 * 1024,
 ) -> None:
     """后台跑 Agent 并把回复发出去；状态回写宿主。"""
     context: dict[str, str] = {}
 
     async def processor(inbound: InboundMessage):
+        images = await download_images(
+            manager.get(channel_id),
+            inbound,
+            max_bytes=media_max_bytes,
+        )
         payload = {
             "event_id": inbound.event_id,
             "external_user_id": inbound.external_user_id,
@@ -54,6 +62,7 @@ async def _process_event(
             "is_group": inbound.subject.is_group,
             "mentioned": bool(inbound.subject.metadata.get("mentioned", True)),
             "display_name": inbound.subject.display_name,
+            "images": images,
         }
         try:
             result = await backend.post_message(channel_id, payload)
@@ -213,6 +222,7 @@ def create_app(
             channel_id,
             message,
             admission,
+            media_max_bytes=settings.media_max_bytes,
         )
         return PlainTextResponse(ack.body, status_code=ack.status_code, media_type=ack.media_type)
 
