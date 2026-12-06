@@ -193,7 +193,7 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 | P1-1 | `web_fetch` 补 `fetched_at` / `content_sha256` / `final_url` | ✅ 已实现：服务端生成、可复算；关闭语义未变（既有字段逐字不变） |
 | P1-2 | `research` 技能：五步法、证据表 schema、交叉验证规则、不可信输入处置 | 技能正文含证据字段表、独立域名规则、`unverified` 的措辞要求 |
 | P1-3 | 调研工作流模板（6 路并发 + 汇聚 + 审批 + 成文 + 渲染） | 跑一次真实调研：节点数 ≤50、搜索次数 ≤ 配额、产出 4 件套 |
-| P1-4 | 证据表 → xlsx / docx 渲染 | xlsx 与 JSON 字段一一对应；报告里每个 `[e-xxx]` 都能在表里查到 |
+| P1-4 | 证据表 → xlsx / docx 渲染 | ✅ 已实现 xlsx（固定列名/状态枚举/超链接/冻结表头，缺来源直接报错）；docx 报告仍由 `document-authoring` 成文 |
 | P2-1 | 追问复用：`evidence.json` 作为输入挂载进入下一轮 | 「那华东区呢」不重复抓已抓过的源（URL 规范化去重） |
 | P2-2 | 注入防护：接入分类器或规则集（网页文本作为低信任内容） | 命中样本被标记并在审批页可见 |
 
@@ -240,8 +240,8 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 |---|---|---|
 | 技能正文 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅ 拆问题 / 检索纪律 / 证据表 schema / 交叉验证规则 / 报告结构 / 不可信输入处置 |
 | 证据字段 | `web_fetch` 返回 `fetched_at` / `content_sha256` / `requested_url` / `final_url`（`services/tooling/web_tools.py`） | ✅ 服务端生成，schema 只有 `url` / `max_chars`，模型无法伪造 |
+| 证据渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色）；路径常量 `services/tooling/office_evidence.py` | ✅ |
 | 专家包 | `experts.json` 的 `market-analyst`（含子代理「检索员」「事实核查员」）+ 中英模板 | ✅ |
-| 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能；`tests/tooling/test_web_tools.py`：证据字段可复算、指纹只跟正文 | ✅ |
+| 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能；`tests/tooling/test_web_tools.py`：证据字段可复算、指纹只跟正文；`tests/skills/test_office_evidence.py`：缺来源/重复 id/枚举非法一律拒绝，产物带超链接与着色 | ✅ |
 
-**未做**：调研工作流模板（P1-3）、证据表 → xlsx 的渲染脚本（P1-4，当前由模型用
-`openpyxl` 直接写）、注入分类器（P2-2）。
+**未做**：调研工作流模板（P1-3）、注入分类器（P2-2）。

@@ -106,19 +106,17 @@ def _png_embed(data: bytes, token: str) -> bytes | None:
         return None
     payload = _PNG_MAGIC + struct.pack("!I", len(token.encode("utf-8"))) + token.encode("utf-8")
     bits = _bits(payload)
-    pixels = list(image.getdata())
-    if len(pixels) * 3 < len(bits):
+    width, height = image.size
+    raw = bytearray(image.tobytes())
+    if (len(raw) // 4) * 3 < len(bits):
         return None
-    changed = []
     cursor = 0
-    for red, green, blue, alpha in pixels:
-        channels = [red, green, blue]
-        for index in range(3):
+    for offset in range(0, len(raw), 4):
+        for channel in range(3):
             if cursor < len(bits):
-                channels[index] = (channels[index] & 0xFE) | int(bits[cursor])
+                raw[offset + channel] = (raw[offset + channel] & 0xFE) | int(bits[cursor])
                 cursor += 1
-        changed.append((channels[0], channels[1], channels[2], alpha))
-    image.putdata(changed)
+    image = Image.frombytes("RGBA", (width, height), bytes(raw))
     output = io.BytesIO()
     image.save(output, format="PNG")
     return output.getvalue()
@@ -133,7 +131,8 @@ def _png_extract(data: bytes) -> str | None:
         image = Image.open(io.BytesIO(data)).convert("RGBA")
     except Exception:  # noqa: BLE001
         return None
-    bits = "".join(str(channel & 1) for pixel in image.getdata() for channel in pixel[:3])
+    raw = image.tobytes()
+    bits = "".join(str(raw[offset + channel] & 1) for offset in range(0, len(raw), 4) for channel in range(3))
     if len(bits) < 48:
         return None
     marker = bytes(int(bits[index : index + 8], 2) for index in range(0, 48, 8))

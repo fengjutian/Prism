@@ -66,7 +66,8 @@ def test_attached_images_tell_the_model_how_many_it_got(monkeypatch, runtime):
     assert "1 张图片" in message["content"]
     assert "最多回灌 4 张" in message["content"]
     assert "不要声称看过" in message["content"]
-    assert ("workspace.image.attached", {"iteration": 1, "count": 1, "paths": ["chart.png"]}) in state.recorder.events
+    attached = dict(state.recorder.events)["workspace.image.attached"]
+    assert attached == {"iteration": 1, "count": 1, "paths": ["chart.png"]}
 
 
 def test_vision_unavailable_still_tells_the_model_there_were_images(monkeypatch, runtime):
