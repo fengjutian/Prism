@@ -68,7 +68,13 @@ def _oxml(tag: str):
     return OxmlElement(tag)
 
 
-def _set_style_fonts(style, *, size_pt: float | None = None, bold: bool | None = None, color_hex: str | None = None):
+def _set_style_fonts(
+    style,
+    *,
+    size_pt: float | None = None,
+    bold: bool | None = None,
+    color_hex: str | None = None,
+):
     """同时设置西文与东亚字体。
 
     只设 `style.font.name` 只写 `w:ascii` / `w:hAnsi`，中文会回落到默认字体——
@@ -202,7 +208,7 @@ def _build_minutes(doc) -> None:
     doc.add_heading("待办", level=1)
     table = doc.add_table(rows=1, cols=3)
     table.style = "Table Grid"
-    for cell, text in zip(table.rows[0].cells, ("事项", "责任人", "截止时间")):
+    for cell, text in zip(table.rows[0].cells, ("事项", "责任人", "截止时间"), strict=True):
         cell.text = text
     doc.add_paragraph("", style="Body Text")
 

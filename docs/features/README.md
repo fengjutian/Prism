@@ -136,11 +136,11 @@
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |
-| 企业任务总纲（四个任务的共用底座与分阶段） | 📋 设计稿（未动工，仅文档） | [enterprise-tasks.md](tasks/enterprise-tasks.md) | — |
-| 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | 📋 设计稿（P0 排期） | [document-authoring.md](tasks/document-authoring.md) | — |
-| 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | 📋 设计稿（P0 排期） | [deck-authoring.md](tasks/deck-authoring.md) | — |
-| 画图与做视频（本地图表/示意图；生成式图与视频走 provider） | 📋 设计稿（图表 P1，视频 P2） | [visual-and-video.md](tasks/visual-and-video.md) | — |
-| 市场调研（证据表 + 工作流并发 + 可回源报告） | 📋 设计稿（P1 排期） | [market-research.md](tasks/market-research.md) | — |
+| 企业任务总纲（四个任务的共用底座与分阶段） | 🚧 P0 已实现（任务技能 / 模板生成器 / 专家包）；P1–P3 仍为设计稿 | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
+| 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现（技能正文 + 4 套 docx 模板；`visually_reviewed` 事件判定与上传件落产物未做） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
+| 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现（16:9 母版由脚本生成 + 技能正文；图表与回灌预算未改） | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
+| 画图与做视频（本地图表/示意图；生成式图与视频走 provider） | 📋 设计稿（P1；charts 镜像变体与 `media.*` 未动工） | [visual-and-video.md](tasks/visual-and-video.md) | — |
+| 市场调研（证据表 + 工作流并发 + 可回源报告） | 🚧 技能已实现（证据表口径 / 交叉验证 / 检索说明）；`web_fetch` 抓取时间与工作流模板未做 | [market-research.md](tasks/market-research.md) | 本次改动 |
 
 ## 已实现能力（本仓）
 

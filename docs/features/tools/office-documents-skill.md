@@ -73,6 +73,27 @@ EXECUTOR_TIMEOUT_SECONDS=300
 `/workspace/input/document.docx`、`/workspace/input/workbook.xlsx`、`/workspace/input/deck.pptx`。
 挂载只认本租户登记过的产物，机制与 [执行器输入文件挂载](../execution/executor-input-mounts.md) 完全一致。
 
+## 配套的任务型技能与模板
+
+`office-documents` 只教「怎么在容器里读写文件」。**写什么、怎么分批、怎么核对**在另外两份
+技能里，它们与 `office-documents` 同门控（都要 `EXECUTOR_OFFICE_IMAGE`），默认停用：
+
+| 技能 | 管什么 | 文档 |
+|---|---|---|
+| `document-authoring` | 体裁与骨架、模板选择、分次续写（只追加）、校验三段、不把正文塞进聊天 | [document-authoring.md](../tasks/document-authoring.md) |
+| `deck-authoring` | 大纲先行、母版版式索引、页面预算、原生图表、讲稿、一次只核 4 页 | [deck-authoring.md](../tasks/deck-authoring.md) |
+| `market-research` | 拆问题、检索纪律、证据表、交叉验证、报告与检索说明 | [market-research.md](../tasks/market-research.md) |
+
+对应的专家包在 `backend/app/agent_templates/library/experts.json` 里
+（`document-writer` / `deck-builder` / `market-analyst`），创建 Agent 时自动绑上上面这些技能，
+用户不用自己去技能页找。
+
+**模板是构建时生成的**：`docker/executor-office/templates/build_templates.py` 在镜像构建时
+产出 `/opt/oaos/templates/docx/{report,proposal,weekly,minutes}.docx` 与
+`/opt/oaos/templates/pptx/corp-16x9.pptx`。仓库里不存二进制——模板就是代码，
+改字号/页边距/章节骨架都在 PR 里可评审。路径常量在
+`backend/app/services/tooling/office_templates.py`，与技能正文、Dockerfile 三处由测试断言一致。
+
 ## 边界（不做什么）
 
 - **不处理用户上传的原始 Office 文件**。上传件会被解析成文本注入上下文（见

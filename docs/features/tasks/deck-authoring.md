@@ -1,7 +1,7 @@
 # 做 PPT 任务（演示文稿）
 
 > 对标对象：Octop `office-documents`；咨询/汇报类演示文稿的结构约定
-> 状态：**设计稿**（未动工，代码未改）
+> 状态：**P0 已实现**（16:9 母版由构建脚本生成 + 技能正文 + 专家包）；图表能力与回灌预算未改
 > 目标版本：V1.3 P0
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)、[document-authoring.md](document-authoring.md)（共用的续写与校验机制）、
 > [office-documents-skill.md](../tools/office-documents-skill.md)、[artifact-center.md](../execution/artifact-center.md)
@@ -226,3 +226,15 @@ slide.shapes.title.text = "…"             # 填占位符，不碰坐标
 | 技能文本 | 含版式索引表、预算数字、讲稿要求、4 张回灌预算；`/opt/oaos/templates/pptx/` 路径与 Dockerfile `COPY` 一致 |
 | 集成 | 生成 10 页 → 重开断言页数/尺寸/版式名；渲染 12 页只回灌 4 张；两轮核对时第二轮仍能看见新渲染的页 |
 | 降级 | 无视觉模型 → `workspace.image.skipped` + `visually_reviewed=false`；无 LibreOffice → 交付说明写明「未目视核对」，`rendered_pages=0` |
+
+## 9. 实现状态（P0）
+
+| 交付物 | 位置 | 状态 |
+|---|---|---|
+| 技能正文 | `backend/app/builtin_skills/deck-authoring/SKILL.md` | ✅ 含版式索引表（0/1/2/5/6）、页面预算、讲稿、4 张核对预算 |
+| 母版 | `build_templates.py` 生成 `corp-16x9.pptx`（16:9、主题中文字体、占位符按比例缩放） | ✅ 构建时生成；缩放只处理有自己 `xfrm` 的形状，避免继承值被二次放大 |
+| 专家包 | `experts.json` 的 `deck-builder` | ✅ |
+| 测试 | `tests/skills/test_office_templates.py`：版式名与索引一致、宽度 > 9.5in（挡「只改 slide_width」）、主题含 CJK 字体与主色 | ✅（本机无 python-pptx 时 skip，CI 装依赖后生效） |
+
+**未做**：原生图表/图片图表的镜像能力（charts 变体）、pptx → Markdown 预览转换器、
+按页预算自动告警的平台侧实现（当前由技能要求脚本里自己 print）。

@@ -33,10 +33,10 @@ description: Write long-form enterprise documents (proposal / report / weekly / 
 
 | id | 路径 | 结构 |
 | --- | --- | --- |
-| `report` | `/opt/oaos/templates/docx/report.docx` | 封面 + 目录位 + 页眉 + 页脚页码 + 三级标题样式 |
-| `proposal` | `/opt/oaos/templates/docx/proposal.docx` | 封面 + 背景/目标/方案/计划/风险/附录 六章骨架 |
+| `report` | `/opt/oaos/templates/docx/report.docx` | 封面 + 页眉 + 页脚页码 + 三级标题样式 |
+| `proposal` | `/opt/oaos/templates/docx/proposal.docx` | 封面 + 页眉 + 页脚页码；章节按上面的骨架自己写 |
 | `weekly` | `/opt/oaos/templates/docx/weekly.docx` | 单页，四个小节标题已就位 |
-| `minutes` | `/opt/oaos/templates/docx/minutes.docx` | 单页，议题/结论/待办/下次议程 |
+| `minutes` | `/opt/oaos/templates/docx/minutes.docx` | 单页，议题/结论/待办（带表头的表格）/下次议程 |
 
 **只用模板给的样式名**，不要设 `font.name`、不要设字号、不要设行距：
 

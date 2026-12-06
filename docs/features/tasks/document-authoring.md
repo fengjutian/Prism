@@ -1,7 +1,7 @@
 # 写文档任务（Word 长文 / 企业文档）
 
 > 对标对象：Octop `office-documents` 成品技能；企业公文 / 方案 / 周报 / 会议纪要的写作约定
-> 状态：**设计稿**（未动工，代码未改）
+> 状态：**P0 已实现**（技能正文 + 4 套 docx 模板 + 专家包）；改稿通道与 `visually_reviewed` 事件判定未做
 > 目标版本：V1.3 P0
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)（总纲）、
 > [office-documents-skill.md](../tools/office-documents-skill.md)（现有执行能力）、
@@ -259,3 +259,15 @@ P0 先把「从零写一份好文档」做对，比先做「改用户的文件�
 | 技能文本 | 技能正文必须包含：续写协议四条、模板清单、校验三段、「不把正文塞进聊天」；路径常量与镜像 `COPY` 目标一致（沿用 `backend/tests/skills/test_builtin_skills.py` 已有的路径一致性断言） |
 | 集成（有容器） | 两轮续写：第 1 轮产物 → 第 2 轮挂载追加 → 章节数 = 两轮之和，第 1 轮文字未被改动；渲染 4 页时回灌 4 张、渲染 6 页时只回灌 4 张 |
 | 降级 | 关掉视觉模型 → `workspace.image.skipped` 事件存在、`visually_reviewed=false`；不装 LibreOffice → 渲染脚本 `--check` 报缺什么，交付说明写明未目视核对 |
+
+## 9. 实现状态（P0）
+
+| 交付物 | 位置 | 状态 |
+|---|---|---|
+| 技能正文 | `backend/app/builtin_skills/document-authoring/SKILL.md` | ✅ 含续写协议、模板清单、校验三段、诚实性条款 |
+| 模板 | `docker/executor-office/templates/build_templates.py` 生成 `report/proposal/weekly/minutes.docx` | ✅ 构建时生成（仓库不存二进制） |
+| 专家包 | `experts.json` 的 `document-writer` | ✅ 自动绑 `document-authoring` + `office-documents` |
+| 测试 | `tests/skills/test_office_templates.py`（样式/占位符/页脚域/四路径一致）、`tests/skills/test_builtin_skills.py`（门控与正文契约） | ✅ |
+
+**未做**：上传附件落产物（P1-1，现在上传件仍只解析成文本）、章节级变更说明（P1-2）、
+`visually_reviewed` 的事件判定（当前是技能正文自律 + 既有图片回灌机制）。

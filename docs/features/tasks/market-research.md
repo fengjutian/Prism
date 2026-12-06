@@ -1,7 +1,7 @@
 # 市场调研任务
 
 > 对标对象：Octop 的检索类 Agent + 工作流编排；咨询/投研的「证据表 → 报告」范式
-> 状态：**设计稿**（未动工，代码未改）
+> 状态：**技能已实现**（证据表口径 / 交叉验证 / 检索说明）；`web_fetch` 抓取时间与工作流模板未做
 > 目标版本：V1.3 P1
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)、[web-search.md](../tools/web-search.md)、
 > [workflow-dsl.md](../workflows/workflow-dsl.md)、[tool-call-quota.md](../governance/tool-call-quota.md)、
@@ -232,3 +232,15 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 | 工作流 | 模板解析通过（节点数 ≤50、无环）；并发分支汇聚等全部前驱；审批挂起与续跑；节点级续跑后证据表不重复 |
 | 集成（真实网络，手动） | 6 路调研跑通；4 件套产出；报告引用与证据表对得上；`unverified` 标注出现 |
 | 安全 | 注入文本不改变行为；`data_egress` 白名单外 403；L3+ 强制审批；敏感级继承到证据表产物 |
+
+## 8. 实现状态
+
+| 交付物 | 位置 | 状态 |
+|---|---|---|
+| 技能正文 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅ 拆问题 / 检索纪律 / 证据表 schema / 交叉验证规则 / 报告结构 / 不可信输入处置 |
+| 专家包 | `experts.json` 的 `market-analyst`（含子代理「检索员」「事实核查员」）+ 中英模板 | ✅ |
+| 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能（防止「装上了但技能没带上」被静默吞掉） | ✅ |
+
+**未做**：`web_fetch` 补 `fetched_at` / `content_sha256` / `final_url`（P1-1，证据表的
+「时间可核、内容可核」还差这一环）、调研工作流模板（P1-3）、证据表 → xlsx 的渲染脚本
+（P1-4，当前由模型用 `openpyxl` 直接写）、注入分类器（P2-2）。

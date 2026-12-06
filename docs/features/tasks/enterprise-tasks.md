@@ -1,8 +1,8 @@
 # 企业任务总纲（PPT / 文档 / 图与视频 / 市场调研）
 
 > 对标对象：Octop 的成品技能 + 专家库；通用办公 Agent 产品的「任务 → 交付物」形态
-> 状态：**设计稿**（未动工，代码未改）
-> 目标版本：V1.3 起分批交付
+> 状态：**P0 已实现**（任务技能 / 模板生成器 / 专家包）；P1–P3 仍为设计稿
+> 目标版本：V1.3 起分批交付（P0 随本次改动落地，见 §9）
 > 关联：[office-documents-skill.md](../tools/office-documents-skill.md)（现有的 Office 执行能力）、
 > [artifact-center.md](../execution/artifact-center.md)、[doc-preview.md](../execution/doc-preview.md)、
 > [web-search.md](../tools/web-search.md)、[skill-packages.md](../tools/skill-packages.md)、
@@ -171,6 +171,14 @@
 三件都是「既有机制的组合」，不引入新抽象：
 模板走存储与挂载，回灌走 `workspace_image`，证据走产物。
 
+**当前状态**（本次改动后）：
+
+| 薄东西 | 状态 | 说明 |
+|---|---|---|
+| 模板通道 | ✅ 内置部分已实现 | `docker/executor-office/templates/build_templates.py` 在构建镜像时生成 4 套 docx + 1 套 pptx；自定义模板走技能包仍未做（资源白名单缺 `.pptx`） |
+| 校验回灌 | ✅ 机制已有 + 技能已要求 | 回灌是既有能力（`agent_runtime.py:1249`）；本次把「一次最多 4 张、只看关键页、没收到图就说没核过」写进了技能正文 |
+| 证据登记 | 🚧 口径已定，字段未补 | `market-research` 技能已定证据表 schema 与交叉验证规则；`web_fetch` 仍不返回 `fetched_at` / `content_sha256` |
+
 ### 3.7 Agent 与专家包：能力的分发形态（不是能力本身）
 
 平台**现在就能加 agent**，而且不止一条路：
@@ -202,12 +210,12 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 
 四个专家包与本方案同批交付（P0 就做，不需要改代码，只是在 `experts.json` 里加条目）：
 
-| 专家包 | 绑定技能 | 建议放行的工具 | 快捷提示（示例） |
+| 专家包 | 绑定技能 | 建议放行的工具 | 状态 |
 |---|---|---|---|
-| 文档专家 | `document-authoring` + `office-documents` | `office.exec`、`send_file_to_user`、`artifact.read` | 「写本周周报」「起草一份项目方案」「把要点扩成正式文档」 |
-| 演示专家 | `deck-authoring` + `office-documents` | 同上 | 「做 10 页季度汇报」「把这个大纲做成 PPT」 |
-| 视觉专家（P1） | `visual-and-video`（图表段） | `chart.render`、`diagram.render`、`send_file_to_user` | 「把这组数据画成柱状图」「画一张系统架构图」 |
-| 调研专家（P1） | `market-research` + `document-authoring` | `web_search`、`web_fetch`、`knowledge_search`、`office.exec`、`send_file_to_user`；子代理：检索员 / 事实核查员 / 撰写员 | 「调研 XX 市场并出报告」「对比这三家产品的定价」 |
+| 文档专家 `document-writer` | `document-authoring` + `office-documents` | `office.exec`、`send_file_to_user`、`artifact.read` | ✅ 已交付 |
+| 演示专家 `deck-builder` | `deck-authoring` + `office-documents` | 同上 | ✅ 已交付 |
+| 调研专家 `market-analyst` | `market-research` + `document-authoring` + `office-documents`；子代理：检索员 / 事实核查员 | `web_search`、`web_fetch`、`knowledge_search`、`office.exec`、`send_file_to_user` | ✅ 已交付 |
+| 视觉专家 | `visual-and-video`（图表段） | `chart.render`、`diagram.render` | 📋 P1：要等镜像 charts 变体，现在装上就是空壳，所以**没做** |
 
 三条硬约束，写在专家包里要能避免「装了却用不了」：
 
@@ -287,3 +295,23 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
    把平台该做的检查写成提示词，然后再也验不了。
 2. 引用执行器行为时，写清是**镜像内能力**还是**平台契约**。前者可以随运维配置消失，
    后者不能；技能正文里必须能区分这两者，否则模型会在缺依赖时假装成功。
+
+## 9. 实现状态（P0）
+
+| 交付物 | 位置 | 状态 |
+|---|---|---|
+| 写文档技能 | `backend/app/builtin_skills/document-authoring/SKILL.md` | ✅ |
+| 做 PPT 技能 | `backend/app/builtin_skills/deck-authoring/SKILL.md` | ✅ |
+| 市场调研技能 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅（证据表口径；`web_fetch` 时间戳未补） |
+| 模板身份（单一事实来源） | `backend/app/services/tooling/office_templates.py` | ✅ |
+| 模板生成器 | `docker/executor-office/templates/build_templates.py`（构建镜像时生成 4 套 docx + 1 套 pptx） | ✅ |
+| 镜像接线 | `docker/executor-office/Dockerfile`（COPY + RUN，模板不进 git） | ✅ |
+| 技能门控 | `BUILTIN_REQUIREMENTS`：三份技能都依赖 `EXECUTOR_OFFICE_IMAGE` | ✅ |
+| 专家包 | `backend/app/agent_templates/library/experts.json`：`document-writer` / `deck-builder` / `market-analyst` | ✅ |
+| 专家角色 | `library/{zh,en}/specialized/{document-writer,deck-builder,market-analyst}.md`（中英双份，296 个模板） | ✅ |
+| 测试 | `tests/skills/test_office_templates.py`（生成器 + 四路径一致）、`tests/skills/test_builtin_skills.py`（门控与正文契约）、`tests/agents/test_expert_meta.py`（专家只绑真实技能） | ✅ |
+
+**未做（按计划留给后续）**：`visually_reviewed` 的事件判定（现在是技能正文自律 + 既有回灌机制）、
+上传附件落产物、变更说明 diff、charts 镜像变体、`media.*`、视频、前端媒体块。
+
+模板是**生成**的不是提交的二进制：改版式就改 `build_templates.py`，PR 里能看见改了字号还是页边距。
