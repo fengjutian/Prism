@@ -45,6 +45,7 @@ def test_default_backend_is_executor(client):
         "cat ../secret.txt",  # 上一级
         "cat ~/.ssh/id_rsa",  # 家目录
         "grep --file=/etc/passwd x",  # 长选项带绝对路径
+        "grep -f../secret.txt x",  # 短选项连写路径（coreutils 会把 ../ 当 -f 的值）
         "find . -name '*.py'",  # 宿主上直接禁用
     ],
 )
@@ -67,6 +68,9 @@ def test_host_restrictions_apply_per_token_not_per_substring():
     assert terminal_local._path_violation(".") is None
     assert terminal_local._path_violation("/etc/hosts") == "绝对路径"
     assert terminal_local._path_violation("..") == "上级目录（..）"
+    # 连写形式：路径藏在选项值里，只看整个 token 会漏。
+    assert terminal_local._path_violation("-f../secret") == "上级目录（..）"
+    assert terminal_local._path_violation("--file=/etc/passwd") == "绝对路径"
 
 
 @pytest.mark.skipif(not HAS_PWD, reason="宿主上没有 pwd 可执行文件（Windows 需要 Git 的 usr\\bin）")

@@ -248,7 +248,8 @@ export function TerminalPage() {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }, [session, clock]);
 
-  const cwd = mode === "session" ? (session?.cwd ? `/${session.cwd}` : "/") : backend === "host" ? "~" : "/workspace";
+  const cwd =
+    mode === "session" ? (session?.cwd ? `/${session.cwd}` : "/") : backend === "host" ? "~" : "/workspace";
   const prompt = mode === "session" ? `${cwd} $` : "$";
   const modeHint =
     mode === "session"

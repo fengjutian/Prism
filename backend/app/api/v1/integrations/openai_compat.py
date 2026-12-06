@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.core.config import settings
-from app.core.errors import AppError, ErrorCode
+from app.core.errors import AppError
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.services.governance.rate_limit import hit_limit
@@ -70,7 +70,10 @@ def _error(exc: AppError) -> JSONResponse:
 
 
 def _usage(reply: ModelReply | None, messages: list[dict[str, Any]], text: str) -> dict[str, int]:
-    prompt = reply.prompt_tokens if reply and reply.prompt_tokens is not None else tokenizer.count_messages(messages)
+    if reply is not None and reply.prompt_tokens is not None:
+        prompt = reply.prompt_tokens
+    else:
+        prompt = tokenizer.count_messages(messages)
     completion = (
         reply.completion_tokens if reply and reply.completion_tokens is not None else tokenizer.count_text(text)
     )
@@ -155,9 +158,15 @@ async def _stream(gateway: Gateway, request: ChatCompletionRequest) -> AsyncIter
                 reply = event.reply
                 break
         final_text = reply.text if reply is not None and reply.text else text
-        yield _chunk(model=request.model, delta={}, finish_reason="stop", usage=_usage(reply, request.messages, final_text))
+        yield _chunk(
+            model=request.model,
+            delta={},
+            finish_reason="stop",
+            usage=_usage(reply, request.messages, final_text),
+        )
     except AppError as exc:
-        yield f"data: {json.dumps({'error': {'message': exc.message, 'type': exc.code, 'code': exc.code}}, ensure_ascii=False)}\n\n"
+        error = {"error": {"message": exc.message, "type": exc.code, "code": exc.code}}
+        yield f"data: {json.dumps(error, ensure_ascii=False)}\n\n"
     yield "data: [DONE]\n\n"
 
 

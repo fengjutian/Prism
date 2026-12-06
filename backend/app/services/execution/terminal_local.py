@@ -122,12 +122,27 @@ def build_env(workspace: Path) -> dict[str, str]:
     return env
 
 
-def _path_violation(token: str) -> str | None:
-    """判断一个 token 是否指向工作区之外；返回人类可读的原因。
+def _path_candidates(token: str) -> list[str]:
+    """一个 token 里可能被当成路径的几段。
 
-    长选项带值时只看值（`--file=/etc/passwd` 的 `/etc/passwd` 才是路径）。
+    除了整个 token，还要看两处**连写**：`--file=/etc/passwd` 的值，以及
+    `grep -f../secret` 这种短选项后面直接跟的路径（coreutils 会把 `../secret`
+    当成 `-f` 的参数，只看整个 token 就漏了）。
     """
-    value = token.split("=", 1)[1] if token.startswith("-") and "=" in token else token
+    values = [token]
+    if token.startswith("-"):
+        if "=" in token:
+            values.append(token.split("=", 1)[1])
+        stripped = token.lstrip("-")
+        index = 0
+        while index < len(stripped) and stripped[index].isalpha():
+            index += 1
+        if index:
+            values.append(stripped[index:])
+    return values
+
+
+def _check_path(value: str) -> str | None:
     normalized = value.replace("\\", "/")
     if _WINDOWS_DRIVE.match(normalized) or normalized.startswith("/"):
         return "绝对路径"
@@ -135,6 +150,15 @@ def _path_violation(token: str) -> str | None:
         return "家目录引用（~）"
     if ".." in normalized.split("/"):
         return "上级目录（..）"
+    return None
+
+
+def _path_violation(token: str) -> str | None:
+    """判断一个 token 是否指向工作区之外；返回人类可读的原因。"""
+    for value in _path_candidates(token):
+        violation = _check_path(value)
+        if violation is not None:
+            return violation
     return None
 
 

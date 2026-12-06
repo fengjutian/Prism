@@ -229,6 +229,9 @@ find . -exec touch pwned +
 
 实现：`backend/app/services/execution/terminal_local.py`。
 
+开发机上用启动脚本打开即可：`.\scripts\dev.ps1 --terminal-local`
+（POSIX：`scripts/dev.sh --terminal-local`），它会注入 `TERMINAL_LOCAL_ENABLED=true`。
+
 ### 8.1 保留的边界
 
 - 白名单、控制字符、危险选项校验**与容器模式完全一致**（复用 `terminal.py`，没有第二套）；

@@ -1074,6 +1074,12 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 > 与网络隔离：命令以当前用户身份运行。**只适合个人开发机**，多租户部署请继续用
 > 容器执行器。细节见 [docs/features/tools/terminal.md](docs/features/tools/terminal.md) §8。
 
+开发机上最省事的开启方式：
+
+```powershell
+.\scripts\dev.ps1 --terminal-local
+```
+
 > Firecracker 的完整部署步骤见
 > [docs/features/execution/executor-firecracker.md](docs/features/execution/executor-firecracker.md)。
 

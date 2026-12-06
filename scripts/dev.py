@@ -342,6 +342,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--backend-port", type=int, default=8000)
     parser.add_argument("--frontend-port", type=int, default=5173)
     parser.add_argument("--executor", action="store_true", help="构建并启用隔离执行器")
+    parser.add_argument(
+        "--terminal-local",
+        action="store_true",
+        help="终端命令在宿主上直跑（非隔离；没有 Docker 时用）",
+    )
     parser.add_argument("--backend-only", action="store_true")
     parser.add_argument("--no-reload", action="store_true", help="关闭后端热重载")
     parser.add_argument("--frontend-only", action="store_true")
@@ -389,6 +394,10 @@ def main() -> int:
 
     if args.executor:
         prepare_executor(backend_env)
+    if args.terminal_local:
+        # 显式退出容器隔离：没有 Docker 的开发机上让终端页可用。
+        backend_env["TERMINAL_LOCAL_ENABLED"] = "true"
+        say("    终端：宿主直跑（非隔离）")
 
     children: list[tuple[str, subprocess.Popen]] = []
     backend_proc: subprocess.Popen | None = None
@@ -466,6 +475,8 @@ def main() -> int:
             say(f"  前端    http://localhost:{args.frontend_port}")
         if args.executor:
             say("  执行器  已启用（需要 Docker daemon 正在运行）")
+        if args.terminal_local:
+            say("  终端    宿主直跑（非隔离，仅个人开发机）")
         say("  按 Ctrl+C 停止全部进程")
         say("=" * 68)
 

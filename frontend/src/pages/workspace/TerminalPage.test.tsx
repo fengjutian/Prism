@@ -22,14 +22,16 @@ const DEFAULT_CATALOG: CatalogPayload = {
 };
 
 const mocks = vi.hoisted(() => ({
-  terminalCommands: vi.fn(async (): Promise<CatalogPayload> => ({
-    commands: [{name: "ls", description: "列出文件"}],
-    allowed_commands: ["ls", "cat"],
-    max_timeout_seconds: 10,
-    max_command_chars: 500,
-    sessions_enabled: true,
-    backend: "executor",
-  })),
+  terminalCommands: vi.fn(
+    async (): Promise<CatalogPayload> => ({
+      commands: [{name: "ls", description: "列出文件"}],
+      allowed_commands: ["ls", "cat"],
+      max_timeout_seconds: 10,
+      max_command_chars: 500,
+      sessions_enabled: true,
+      backend: "executor",
+    }),
+  ),
   terminalExec: vi.fn(async () => ({
     command: "ls",
     status: "succeeded",
