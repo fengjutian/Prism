@@ -6,8 +6,9 @@
 from __future__ import annotations
 
 from hashlib import sha256
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.api.v1.knowledge.common import _ERRORS
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
@@ -255,16 +257,17 @@ def download_original(
             level=document.sensitivity,
             what="知识库文档",
         )
+    token = watermark.build_token(
+        tenant_id=principal.tenant_id,
+        actor=principal_actor(principal),
+        resource=f"knowledge_document:{document.id}",
+        level=level,
+    )
     headers = {
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Content-Sensitivity": level,
-        watermark.HEADER: watermark.build_token(
-            tenant_id=principal.tenant_id,
-            actor=principal_actor(principal),
-            resource=f"knowledge_document:{document.id}",
-            level=level,
-        ),
+        watermark.HEADER: token,
     }
     job = db.scalars(
         select(IndexJob)
@@ -283,6 +286,22 @@ def download_original(
         except ValueError:
             path = None
         if path is not None and path.is_file():
+            if not preview:
+                try:
+                    if path.stat().st_size <= settings.watermark_embed_max_bytes:
+                        embedded = watermark.embed_file(path.read_bytes(), job.filename, token)
+                        if embedded is not None:
+                            headers["X-Watermark-Embedded"] = "1"
+                            headers["Content-Disposition"] = (
+                                f"attachment; filename*=UTF-8''{quote(job.filename)}"
+                            )
+                            return Response(
+                                content=embedded,
+                                media_type="application/octet-stream",
+                                headers=headers,
+                            )
+                except OSError:
+                    pass
             return FileResponse(
                 path,
                 filename=job.filename,

@@ -1281,6 +1281,16 @@ class AgentRuntime:
                 count=len(artifact_ids),
                 detail=exc.message,
             )
+            # 让模型知道"有图但没送到"，否则它会以为工作区里没有图，进而声称核过版面。
+            state.messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        f"（提示）工具产出了 {len(artifact_ids)} 张图片，但当前模型不支持图像输入，"
+                        "所以没有附上。交付时不要声称核对过版面，如实说明「未做目视核对」。"
+                    ),
+                }
+            )
             return
         images = collect_workspace_images(db, artifact_ids)
         if not images:
@@ -1289,7 +1299,11 @@ class AgentRuntime:
         state.messages.append(
             {
                 "role": "user",
-                "content": f"工具在工作区产出了以下图片，请查看后继续：{paths}",
+                "content": (
+                    f"工具在工作区产出了 {len(images)} 张图片（已附在本条消息里，"
+                    f"最多回灌 {settings.workspace_image_max_count} 张）：{paths}。"
+                    "看得到就据实核对版面；看不到就不要声称看过。"
+                ),
                 # image_urls 只活在内存里：provider 会把它展开成多模态内容块，
                 # 检查点落库前会被剥掉（见 _pause_for_approval）
                 "image_urls": [to_image_url(image) for image in images],

@@ -64,3 +64,14 @@ def verify_token(token: str) -> dict[str, Any] | None:
     except (ValueError, TypeError, AttributeError, binascii.Error):
         return None
     return payload if isinstance(payload, dict) else None
+
+
+def embed_file(data: bytes, filename: str, token: str) -> bytes | None:
+    """按开关把 token 写进文件；不满足条件返回 None（调用方回退原文件）。"""
+    from app.services.governance import file_watermark, sensitivity
+
+    if not settings.watermark_embed_enabled or not sensitivity.enabled():
+        return None
+    if len(data) > settings.watermark_embed_max_bytes:
+        return None
+    return file_watermark.embed(data, filename, token)

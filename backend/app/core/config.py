@@ -241,6 +241,9 @@ class Settings(BaseSettings):
     sensitivity_classifier: str = "rules"
     # llm 分类器用的模型；留空用 MODEL_NAME。
     sensitivity_classifier_model: str = ""
+    # 文件级不可见水印：下载时把指纹写进文件（仅分级开关打开时生效）。
+    watermark_embed_enabled: bool = True
+    watermark_embed_max_bytes: int = 20 * 1024 * 1024
     # 单次 MCP 调用允许的最长等待（秒），与工具自身的 timeout 取较小值。
     mcp_timeout_seconds: float = 30.0
     # MCP 连接空闲多久后回收（秒）；0 表示每次调用都重连

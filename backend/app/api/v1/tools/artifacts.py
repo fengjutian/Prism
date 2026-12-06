@@ -8,6 +8,7 @@ origin 下渲染。
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
@@ -240,11 +241,26 @@ def download_artifact(
         resource=f"artifact:{artifact.id}",
         level=level,
     )
+    filename = Path(artifact.path).name
+    headers = {"X-Content-Sensitivity": level, watermark.HEADER: token}
+    try:
+        if path.stat().st_size <= settings.watermark_embed_max_bytes:
+            embedded = watermark.embed_file(path.read_bytes(), filename, token)
+            if embedded is not None:
+                headers["X-Watermark-Embedded"] = "1"
+                headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
+                return Response(
+                    content=embedded,
+                    media_type="application/octet-stream",
+                    headers=headers,
+                )
+    except OSError:
+        pass
     return FileResponse(
         path,
         media_type="application/octet-stream",
-        filename=Path(artifact.path).name,
-        headers={"X-Content-Sensitivity": level, watermark.HEADER: token},
+        filename=filename,
+        headers=headers,
     )
 
 

@@ -55,8 +55,23 @@ description: Run a sourceable market research task — decompose the question, s
 
 - **没有 `source_url` 的结论不进表，也不进报告**。包括"行业普遍认为"这种。
 - `quote` 必须是真的摘录。写不出摘录，说明你没读到原文，这条只能标 `unverified`。
-- 证据表用 `office.exec` 落成 `evidence.xlsx`（表头用上面这些列名），
-  同时留一份 `evidence.json` 便于下一轮复用。
+- 证据表落成两个文件：`evidence.json`（唯一事实来源，下一轮可复用）和 `evidence.xlsx`
+  （给人看的版本）。xlsx **不要自己用 openpyxl 写**——列名、状态枚举、超链接、着色
+  由固定脚本生成，你写的样子每轮都不一样，报告里的 `[e-003]` 就对不上了：
+
+```sh
+python3 /opt/oaos/evidence/render_evidence.py --check        # 先确认可用
+cat > /workspace/evidence.json <<'JSON'
+{"question": "……", "as_of": "2026-12-06T16:00:00+08:00",
+ "items": [{"id": "e-001", "question_id": "q1", "claim": "……",
+            "quote": "……", "source_url": "https://……",
+            "fetched_at": "……", "confidence": "medium", "status": "single_source"}]}
+JSON
+python3 /opt/oaos/evidence/render_evidence.py /workspace/evidence.json /workspace/output/evidence.xlsx
+```
+
+- 脚本会在渲染前校验：缺 `id` / 缺 `claim` / 缺 `source_url` / `status` 不在枚举里 / id 重复，
+  都直接报错（退出码 2）。照着报错补，不要绕过。
 
 ## 四、交叉验证
 

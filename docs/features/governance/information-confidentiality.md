@@ -2,8 +2,8 @@
 
 > 状态：**P0 已实现，P1 大部分已落地；P2 部分落地**（默认关闭）
 > P2 已做：本地 KMS/KEK 信封加密 + 版本轮换双读、备份落盘加密、下载响应水印令牌、
-> 预览层可见水印、规则/LLM 分级建议；
-> 未做：真实云 KMS/HSM 对接、文件级不可见指纹/水印、专用 ML 分类模型
+> 预览层可见水印、文本/OOXML/PNG/PDF 文件级不可见水印、规则/LLM 分级建议；
+> 未做：真实云 KMS/HSM 对接、抗重编码/抗截图的取证级水印、专用 ML 分类模型
 > 目标版本：P0 进 V0.5，P1 进 V0.6，P2 待排期
 > 关联文档：[安全基线](../../security.md)、[ABAC](abac.md)、[Secret 管理](secrets.md)、
 > [内容审核](guardrails.md)、[审计外部锚定](audit-anchoring.md)、[子代理与团队](../agents/subagents.md)
@@ -488,8 +488,13 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 - 用 `SECRETS_KEY` 的 HMAC 签名；没配密钥仍生成标记但 `verify_token` 返回 None。
 - 前端 `VisibleWatermark` 在知识库原件图片预览、产物 Markdown 预览上叠一层
   斜向可见水印（当前用户 / 时间 / 级别 / 资源）；PDF 在外部打开时不叠加。
-- **这不是不可抵赖水印**：没有文件级指纹、没有屏幕水印、也没有客户端配合；
-  定位是“下载头可回查 + 预览界面能看见”。
+- **文件级不可见水印**（`SENSITIVITY_ENABLED=true` 时默认尝试）：
+  - `.txt/.md/.log`：末尾追加零宽字符编码的 token；
+  - `.docx/.xlsx/.pptx`：ZIP 内写入 `prism-fingerprint.json`；
+  - `.png`：RGB 最低位 LSB 隐写；
+  - `.pdf`：写入 `/Keywords` 元数据；
+  - 单文件上限 `WATERMARK_EMBED_MAX_BYTES`，失败/超限回退原文件。
+- **仍不是取证级**：LSB/零宽水印在截图、转码、打印后会丢失；没有不可抵赖签名。
 
 ### 15.4 分级建议（规则 / LLM）
 
@@ -512,6 +517,8 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 | `BACKUP_ENCRYPTION_KEY` | 空 | 备份落盘加密口令；空 = 明文 |
 | `SENSITIVITY_CLASSIFIER` | `rules` | `rules` / `llm`；llm 失败回退规则 |
 | `SENSITIVITY_CLASSIFIER_MODEL` | 空 | llm 分类器模型；空 = `MODEL_NAME` |
+| `WATERMARK_EMBED_ENABLED` | `true` | 分级开启时，下载把指纹写进文本/OOXML/PNG/PDF |
+| `WATERMARK_EMBED_MAX_BYTES` | `20971520` | 超过这个大小只加响应头，不重写文件 |
 
 测试：`tests/governance/test_confidentiality_p2.py`（KMS 轮换/双读、AAD 绑定、
 备份加密、水印令牌、分级建议）+ `tests/execution/test_executor.py` 的下载头断言。
