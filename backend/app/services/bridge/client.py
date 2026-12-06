@@ -25,6 +25,7 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.services.bridge import protocol
+from app.services.bridge.ratelimit import TokenBucket
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,10 @@ async def _default_connector(url: str) -> Any:
 
 class BridgeError(RuntimeError):
     """隧道层错误（对端不可达、超时、协议违规）。"""
+
+
+class BridgeRateLimited(BridgeError):
+    """本连接超过每秒请求上限。调用方应回 429（不是 503/502）。"""
 
 
 class StreamHandle:
@@ -87,6 +92,11 @@ class BridgeClient:
         self._streams: dict[str, asyncio.Queue] = {}
         self._send_lock = asyncio.Lock()
         self._semaphore = asyncio.Semaphore(max(1, int(settings.bridge_max_concurrent)))
+        # 按连接限流：保护的是本进程与对端，不区分调用者是谁。
+        self._bucket = TokenBucket(
+            rate=float(settings.bridge_qps),
+            burst=float(settings.bridge_qps_burst or settings.bridge_qps),
+        )
         self._closed = False
         self.peer_instance_id = ""
 
@@ -239,6 +249,8 @@ class BridgeClient:
         body: bytes = b"",
         timeout: float | None = None,
     ) -> tuple[int, dict[str, str], bytes]:
+        if not self._bucket.take():
+            raise BridgeRateLimited("该连接超过每秒请求上限，请稍后重试")
         request_id = uuid4().hex
         frame = protocol.request_frame(
             request_id=request_id,
@@ -280,6 +292,8 @@ class BridgeClient:
         body: bytes = b"",
         timeout: float | None = None,
     ) -> StreamHandle:
+        if not self._bucket.take():
+            raise BridgeRateLimited("该连接超过每秒请求上限，请稍后重试")
         request_id = uuid4().hex
         frame = protocol.request_frame(
             request_id=request_id,

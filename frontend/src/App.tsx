@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "./shared/ui/shadcn";
+﻿import {Button as ShadButton} from "./shared/ui/shadcn";
 import {lazy, Suspense, useEffect, useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
 import {Spin} from "./shared/ui/kit";
@@ -60,6 +60,9 @@ const MemoryPage = lazy(() =>
 );
 const KnowledgePage = lazy(() =>
   import("./pages/workspace/KnowledgePage").then((module) => ({default: module.KnowledgePage})),
+);
+const BridgePage = lazy(() =>
+  import("./pages/administration/BridgePage").then((module) => ({default: module.BridgePage})),
 );
 const ArtifactsPage = lazy(() =>
   import("./pages/workspace/ArtifactsPage").then((module) => ({default: module.ArtifactsPage})),
@@ -223,6 +226,7 @@ function AppRoutes() {
             <Route path="agents" element={<AgentsPage />} />
             <Route path="studio" element={<StudioPage />} />
             <Route path="channels" element={<ChannelsPage />} />
+            <Route path="bridge" element={<BridgePage />} />
             <Route path="guardrails" element={<GuardrailsPage />} />
             <Route path="confidentiality" element={<ConfidentialityPage />} />
             <Route path="keys" element={<ApiKeysPage />} />

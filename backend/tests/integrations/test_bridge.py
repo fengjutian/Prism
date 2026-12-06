@@ -21,7 +21,7 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import ApiKey, AuditLog
 from app.services.bridge import policy, protocol
-from app.services.bridge.client import BridgeClient, BridgeError
+from app.services.bridge.client import BridgeClient, BridgeError, BridgeRateLimited
 from app.services.bridge.identity import connection_key_name
 
 AAD_KEY = base64.b64encode(b"b" * 32).decode()
@@ -62,6 +62,18 @@ def test_policy_denies_management_and_traversal():
     assert not policy.is_allowed("GET", "/api/v1/agents/%2e%2e/%2e%2e/governance/audit")
     assert not policy.is_allowed("GET", "api/v1/agents")
     assert not policy.is_allowed("PUT", "/api/v1/agents/abc")
+
+
+def test_policy_allows_remote_approval_but_not_flow_admin():
+    assert policy.is_allowed("GET", "/api/v1/approvals")
+    assert policy.is_allowed("GET", "/api/v1/approvals/abc123")
+    assert policy.is_allowed("POST", "/api/v1/approvals/abc123/approve")
+    assert policy.is_allowed("POST", "/api/v1/approvals/abc123/reject")
+    assert policy.is_allowed("POST", "/api/v1/approvals/abc123/answer")
+    # 只能「批」，不能改审批流定义 / 走别的动作
+    assert not policy.is_allowed("POST", "/api/v1/approvals/abc123/delete")
+    assert not policy.is_allowed("GET", "/api/v1/approval-flows")
+    assert not policy.is_allowed("POST", "/api/v1/approval-flows")
 
 
 def test_protocol_roundtrip_and_size_guard(monkeypatch):
@@ -316,3 +328,58 @@ def test_outbound_client_fails_pending_on_disconnect(monkeypatch):
 
     fake = _FakeWebSocket()
     asyncio.run(scenario())
+
+
+def test_outbound_client_rate_limits_per_connection(monkeypatch):
+    """同一连接的 QPS 桶：第二次立即被拒，不排到对端。"""
+    monkeypatch.setattr(settings, "bridge_qps", 1)
+    monkeypatch.setattr(settings, "bridge_qps_burst", 1)
+
+    async def connector(url: str):
+        return fake
+
+    async def scenario() -> None:
+        client = BridgeClient(
+            connection_id="abc3",
+            base_url="http://peer.local",
+            token="tok",
+            connector=connector,
+        )
+        connecting = asyncio.create_task(client.connect())
+        await _until(lambda: any(frame["type"] == protocol.HELLO for frame in fake.sent))
+        fake.inbox.put_nowait(json.dumps(protocol.hello_ack({"connection_id": "abc3"}, instance_id="peer")))
+        await connecting
+        first = asyncio.create_task(client.request("GET", "/api/v1/agents"))
+        await _until(lambda: any(frame["type"] == protocol.TUNNEL_REQUEST for frame in fake.sent))
+        with pytest.raises(BridgeRateLimited):
+            await client.request("GET", "/api/v1/agents")
+        request = next(frame for frame in fake.sent if frame["type"] == protocol.TUNNEL_REQUEST)
+        fake.inbox.put_nowait(
+            json.dumps(protocol.response_frame(request_id=request["request_id"], status=200, body=b"{}"))
+        )
+        await first
+        await client.close()
+
+    fake = _FakeWebSocket()
+    asyncio.run(scenario())
+
+
+def test_inbound_tunnel_rate_limits_with_429(client, make_key, bridge_on, monkeypatch):
+    """对端侧超限回 429（把 strikes 关掉，避免用例里被强制断开）。"""
+    monkeypatch.setattr(settings, "bridge_qps", 1)
+    monkeypatch.setattr(settings, "bridge_qps_burst", 1)
+    monkeypatch.setattr(settings, "bridge_rate_limit_strikes", 0)
+    key = make_key("admin")
+    manager, ws = _open_tunnel(client, key, uuid4().hex)
+    frames: list[dict] = []
+    try:
+        ws.send_json(protocol.request_frame(request_id="q1", method="GET", path="/api/v1/agents"))
+        ws.send_json(protocol.request_frame(request_id="q2", method="GET", path="/api/v1/agents"))
+        for _ in range(4):
+            frame = ws.receive_json()
+            frames.append(frame)
+            if any(item.get("status") == 429 for item in frames):
+                break
+    finally:
+        ws.__exit__(None, None, None)
+    assert any(frame.get("status") == 429 for frame in frames), frames

@@ -429,3 +429,62 @@ def test_cli_connectors_sync_reports_counts():
     code, output = _run(["connectors", "sync", "i1"], fake)
     assert code == 0
     assert "registered=1" in output
+
+
+def _bridge_client(transport):
+    return Client("http://api.test/api/v1", "oak_test", transport=transport)
+
+
+def test_cli_bridge_connect_posts_pairing_key():
+    transport = FakeTransport([(201, {"connection_id": "c1", "connected": True})])
+    code, output = _run(
+        ["bridge", "connect", "--base-url", "https://peer", "--api-key", "oak_peer", "--name", "p"],
+        _bridge_client(transport),
+    )
+    assert code == 0
+    call = transport.calls[0]
+    assert call["method"] == "POST"
+    assert call["url"].endswith("/bridge/connections")
+    assert json.loads(call["body"]) == {
+        "name": "p",
+        "base_url": "https://peer",
+        "api_key": "oak_peer",
+    }
+    assert "c1" in output
+
+
+def test_cli_bridge_agents_flattens_remote_groups():
+    transport = FakeTransport(
+        [
+            (
+                200,
+                [
+                    {
+                        "connection_id": "c1",
+                        "connection_name": "peer",
+                        "connected": True,
+                        "agents": [{"id": "bridge:c1:a1", "name": "A", "model": "m"}],
+                    }
+                ],
+            )
+        ]
+    )
+    code, output = _run(["bridge", "agents"], _bridge_client(transport))
+    assert code == 0
+    assert "bridge:c1:a1" in output
+
+
+def test_cli_bridge_approve_posts_reason():
+    transport = FakeTransport([(200, {"status": "approved"})])
+    code, output = _run(["bridge", "approve", "c1", "ap1", "--reason", "ok"], _bridge_client(transport))
+    assert code == 0
+    call = transport.calls[0]
+    assert call["url"].endswith("/bridge/connections/c1/approvals/ap1/approve")
+    assert json.loads(call["body"]) == {"reason": "ok"}
+
+
+def test_cli_bridge_reject_uses_reject_action():
+    transport = FakeTransport([(200, {"status": "rejected"})])
+    code, _ = _run(["bridge", "reject", "c1", "ap1"], _bridge_client(transport))
+    assert code == 0
+    assert transport.calls[0]["url"].endswith("/approvals/ap1/reject")

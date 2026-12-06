@@ -64,6 +64,14 @@ ALLOWED_ROUTES: tuple[tuple[frozenset[str], str], ...] = (
     (frozenset({"GET"}), r"/api/v1/runs/[A-Za-z0-9_-]{1,64}/events/stream"),
     (frozenset({"GET"}), r"/api/v1/artifacts(/[A-Za-z0-9_./-]{0,300})?"),
     (frozenset({"GET"}), r"/api/v1/agents/[A-Za-z0-9_-]{1,64}/avatar"),
+    # 远程审批：发起侧要能看到「对端在等谁批」并代为点批准/拒绝。
+    # 只放行「查」与「批/拒/答」，**不放行**审批流定义与策略。
+    (frozenset({"GET"}), r"/api/v1/approvals"),
+    (frozenset({"GET"}), r"/api/v1/approvals/[A-Za-z0-9_-]{1,64}"),
+    (
+        frozenset({"POST"}),
+        r"/api/v1/approvals/[A-Za-z0-9_-]{1,64}/(approve|reject|answer)",
+    ),
 )
 
 _COMPILED = tuple((methods, re.compile(pattern)) for methods, pattern in ALLOWED_ROUTES)

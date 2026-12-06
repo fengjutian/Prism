@@ -70,7 +70,6 @@ def build_parser() -> argparse.ArgumentParser:
     authorize.add_argument("kind")
     authorize.add_argument("instance_id")
 
-
     agents = sub.add_parser("agents", help="Agent 管理").add_subparsers(dest="action", required=True)
     agents.add_parser("list", help="列出 Agent")
     get = agents.add_parser("get", help="查看一个 Agent")
@@ -136,6 +135,30 @@ def build_parser() -> argparse.ArgumentParser:
     wf_approve.add_argument("--token")
     wf_resume = workflow.add_parser("resume", help="续跑一个未结束的执行")
     wf_resume.add_argument("execution_id")
+
+    bridge = sub.add_parser("bridge", help="实例互联（跨实例使用对端 Agent）").add_subparsers(
+        dest="action", required=True
+    )
+    bridge.add_parser("list", help="列出已建立的连接")
+    bridge_connect = bridge.add_parser("connect", help="建立一条出站连接")
+    bridge_connect.add_argument("--base-url", required=True, help="对端地址（https://peer）")
+    bridge_connect.add_argument("--api-key", required=True, help="对端管理员签发的 API Key")
+    bridge_connect.add_argument("--name", default="", help="连接名（默认用地址）")
+    bridge_disconnect = bridge.add_parser("disconnect", help="断开并删除连接")
+    bridge_disconnect.add_argument("connection", help="connection_id 或连接主键")
+    bridge_test = bridge.add_parser("test", help="测试连接并返回对端 Agent 数")
+    bridge_test.add_argument("connection")
+    bridge.add_parser("agents", help="列出所有连接上的远程 Agent")
+    bridge_approvals = bridge.add_parser("approvals", help="列出对端待审批")
+    bridge_approvals.add_argument("--status", default="pending")
+    bridge_approve = bridge.add_parser("approve", help="代为批准对端审批")
+    bridge_approve.add_argument("connection")
+    bridge_approve.add_argument("approval_id")
+    bridge_approve.add_argument("--reason")
+    bridge_reject = bridge.add_parser("reject", help="代为拒绝对端审批")
+    bridge_reject.add_argument("connection")
+    bridge_reject.add_argument("approval_id")
+    bridge_reject.add_argument("--reason")
 
     return parser
 
@@ -225,10 +248,80 @@ def run(
             return _run_connectors_command(args, api, out)
         if args.command == "workflow":
             return _run_workflow_command(args, api, out)
+        if args.command == "bridge":
+            return _run_bridge_command(args, api, out)
     except ApiError as err:
         print(str(err), file=sys.stderr)
         return 1
     return 2
+
+
+def _run_bridge_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:
+    """实例互联：建连、测试、列远程 Agent、代批对端审批。"""
+    if args.action == "list":
+        _table(
+            api.list_bridge_connections(),
+            ("connection_id", "name", "peer_base_url", "status", "connected"),
+            out,
+        )
+        return 0
+    if args.action == "connect":
+        _emit(
+            api.create_bridge_connection(
+                base_url=args.base_url,
+                api_key=args.api_key,
+                name=args.name or "",
+            ),
+            out,
+        )
+        return 0
+    if args.action == "disconnect":
+        api.delete_bridge_connection(args.connection)
+        out("disconnected")
+        return 0
+    if args.action == "test":
+        _emit(api.test_bridge_connection(args.connection), out)
+        return 0
+    if args.action == "agents":
+        rows: list[dict[str, Any]] = []
+        for group in api.bridge_agents():
+            for agent in group.get("agents", []):
+                rows.append(
+                    {
+                        "connection": group.get("connection_id", ""),
+                        "id": agent.get("id", ""),
+                        "name": agent.get("name", ""),
+                        "model": agent.get("model", ""),
+                        "connected": group.get("connected"),
+                    }
+                )
+        _table(rows, ("connection", "id", "name", "model", "connected"), out)
+        return 0
+    if args.action == "approvals":
+        rows = []
+        for group in api.bridge_approvals(status=args.status):
+            for approval in group.get("approvals", []):
+                rows.append(
+                    {
+                        "connection": group.get("connection_id", ""),
+                        "approval_id": approval.get("id", ""),
+                        "tool": approval.get("tool_name", ""),
+                        "agent": approval.get("agent_id", ""),
+                        "status": approval.get("status", ""),
+                    }
+                )
+        _table(rows, ("connection", "approval_id", "tool", "agent", "status"), out)
+        return 0
+    _emit(
+        api.bridge_decide(
+            args.connection,
+            args.approval_id,
+            args.action,
+            reason=args.reason,
+        ),
+        out,
+    )
+    return 0
 
 
 def _run_connectors_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:

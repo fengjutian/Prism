@@ -22,11 +22,11 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
+from app.api.v1.integrations import bridge_common as common
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_KEYS, Principal
 from app.db.session import get_db
-from app.models.entities import BridgeConnection
 from app.schemas.bridge_dto import (
     BridgeAgentGroup,
     BridgeConnectionCreate,
@@ -55,51 +55,6 @@ _MAX_BODY_BYTES = 1024 * 1024
 # ---------------------------------------------------------------------------
 
 
-def _ensure_enabled() -> None:
-    if not settings.bridge_enabled:
-        raise AppError(
-            ErrorCode.FORBIDDEN,
-            "实例互联未开启（BRIDGE_ENABLED=false）",
-            status_code=403,
-        )
-
-
-def _resolve(db: Session, ident: str) -> BridgeConnection:
-    record = db.get(BridgeConnection, ident)
-    if record is None:
-        record = service.get_by_connection_id(db, ident)
-    if record is None:
-        raise AppError(ErrorCode.NOT_FOUND, "Bridge 连接不存在", status_code=404)
-    return record
-
-
-def _passthrough(status_code: int, headers: dict[str, str], body: bytes) -> Response:
-    media_type = headers.get("content-type") or "application/json"
-    return Response(content=body, status_code=status_code, media_type=media_type)
-
-
-async def _proxy(
-    record: BridgeConnection,
-    method: str,
-    path: str,
-    *,
-    headers: dict[str, str] | None = None,
-    body: bytes = b"",
-) -> tuple[int, dict[str, str], bytes]:
-    manager = get_bridge_manager()
-    try:
-        return await manager.request(record.connection_id, method, path, headers=headers, body=body)
-    except BridgeError as exc:
-        raise AppError(ErrorCode.BRIDGE_UNAVAILABLE, str(exc), status_code=503) from exc
-
-
-async def _read_body(request: Request) -> bytes:
-    body = await request.body()
-    if len(body) > _MAX_BODY_BYTES:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "请求体过大", status_code=413)
-    return body
-
-
 # ---------------------------------------------------------------------------
 # 连接管理
 # ---------------------------------------------------------------------------
@@ -115,7 +70,7 @@ async def create_connection(
     principal: Principal = Depends(require_permission(WRITE_KEYS)),
     db: Session = Depends(get_db),
 ) -> BridgeConnectionRead:
-    _ensure_enabled()
+    common.ensure_enabled()
     record, secret = service.create_outbound(
         db,
         principal,
@@ -138,7 +93,7 @@ async def list_connections(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> list[BridgeConnectionRead]:
-    _ensure_enabled()
+    common.ensure_enabled()
     manager = get_bridge_manager()
     records = service.list_connections(db)
     return [
@@ -152,8 +107,8 @@ async def delete_connection(
     principal: Principal = Depends(require_permission(WRITE_KEYS)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
     await get_bridge_manager().stop_connection(record.connection_id, update_status=False)
     service.delete_connection(db, principal, record.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -165,8 +120,8 @@ async def test_connection(
     principal: Principal = Depends(require_permission(WRITE_KEYS)),
     db: Session = Depends(get_db),
 ) -> BridgeTestResult:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
     manager = get_bridge_manager()
     if not manager.is_connected(record.connection_id):
         try:
@@ -201,7 +156,7 @@ async def list_remote_agents(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> list[BridgeAgentGroup]:
-    _ensure_enabled()
+    common.ensure_enabled()
     manager = get_bridge_manager()
     groups: list[BridgeAgentGroup] = []
     for record in service.list_connections(db, direction=service.DIRECTION_OUTBOUND):
@@ -242,10 +197,10 @@ async def list_connection_agents(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    code, headers, body = await _proxy(record, "GET", "/api/v1/agents")
-    return _passthrough(code, headers, body)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    code, headers, body = await common.proxy(record, "GET", "/api/v1/agents")
+    return common.passthrough(code, headers, body)
 
 
 @router.get("/bridge/connections/{connection_ident}/agents/{agent_id}")
@@ -255,10 +210,10 @@ async def get_connection_agent(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    code, headers, body = await _proxy(record, "GET", f"/api/v1/agents/{agent_id}")
-    return _passthrough(code, headers, body)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    code, headers, body = await common.proxy(record, "GET", f"/api/v1/agents/{agent_id}")
+    return common.passthrough(code, headers, body)
 
 
 @router.get("/bridge/connections/{connection_ident}/conversations/{conversation_id}/messages")
@@ -268,10 +223,10 @@ async def list_remote_messages(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    code, headers, body = await _proxy(record, "GET", f"/api/v1/conversations/{conversation_id}/messages")
-    return _passthrough(code, headers, body)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    code, headers, body = await common.proxy(record, "GET", f"/api/v1/conversations/{conversation_id}/messages")
+    return common.passthrough(code, headers, body)
 
 
 @router.post("/bridge/connections/{connection_ident}/conversations/{conversation_id}/messages")
@@ -282,17 +237,17 @@ async def send_remote_message(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    body = await _read_body(request)
-    code, headers, payload = await _proxy(
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    body = await common.read_body(request)
+    code, headers, payload = await common.proxy(
         record,
         "POST",
         f"/api/v1/conversations/{conversation_id}/messages",
         headers={"content-type": "application/json"},
         body=body,
     )
-    return _passthrough(code, headers, payload)
+    return common.passthrough(code, headers, payload)
 
 
 @router.post("/bridge/connections/{connection_ident}/conversations/{conversation_id}/messages/stream")
@@ -303,9 +258,9 @@ async def stream_remote_message(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    body = await _read_body(request)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    body = await common.read_body(request)
     manager = get_bridge_manager()
     handle = await manager.open_stream(
         record.connection_id,
@@ -316,7 +271,7 @@ async def stream_remote_message(
     )
     if handle.status >= 400:
         chunks = b"".join([chunk async for chunk in handle.chunks()])
-        return _passthrough(handle.status, handle.headers, chunks)
+        return common.passthrough(handle.status, handle.headers, chunks)
 
     async def forward():
         async for chunk in handle.chunks():
@@ -336,10 +291,10 @@ async def get_remote_run(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    code, headers, body = await _proxy(record, "GET", f"/api/v1/runs/{run_id}")
-    return _passthrough(code, headers, body)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    code, headers, body = await common.proxy(record, "GET", f"/api/v1/runs/{run_id}")
+    return common.passthrough(code, headers, body)
 
 
 @router.get("/bridge/connections/{connection_ident}/runs/{run_id}/events")
@@ -349,10 +304,10 @@ async def get_remote_run_events(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ) -> Response:
-    _ensure_enabled()
-    record = _resolve(db, connection_ident)
-    code, headers, body = await _proxy(record, "GET", f"/api/v1/runs/{run_id}/events")
-    return _passthrough(code, headers, body)
+    common.ensure_enabled()
+    record = common.resolve(db, connection_ident)
+    code, headers, body = await common.proxy(record, "GET", f"/api/v1/runs/{run_id}/events")
+    return common.passthrough(code, headers, body)
 
 
 # ---------------------------------------------------------------------------

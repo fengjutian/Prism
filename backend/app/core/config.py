@@ -270,6 +270,11 @@ class Settings(BaseSettings):
     # 单连接并发请求上限与每秒请求上限；超限 429。
     bridge_max_concurrent: int = 16
     bridge_qps: int = 20
+    # 令牌桶容量。0 表示与 `bridge_qps` 相同（允许一秒的突发）。
+    bridge_qps_burst: int = 0
+    # 对端在同一连接上连续多少次超限后强制断开（让对端退避重连）。
+    # 0 表示只回 429、不断开。
+    bridge_rate_limit_strikes: int = 5
     # 建连/握手超时与重连退避上限（秒）。
     bridge_connect_timeout_seconds: float = 10.0
     bridge_reconnect_max_seconds: float = 30.0

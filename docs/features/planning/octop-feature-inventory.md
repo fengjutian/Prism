@@ -1,4 +1,4 @@
-# Octop 功能全景与对齐基线
+﻿# Octop 功能全景与对齐基线
 
 > 参考对象：`D:\GitHub\HomeMind\src\octop`（Octop / TencentCloud-Octop 的本地副本）
 > 用途：作为「功能对齐」的基线清单——先看清对方有什么，再决定做什么。
@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 372 |
-| 后端代码行 | ~125,000 | 77,082 |
-| API 路由模块 | 55 | 111 个文件、71 个 router、389 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 195 个 ts/tsx、78,314 行、26 个视图 |
+| 后端 Python 文件 | 657 | 375 |
+| 后端代码行 | ~125,000 | 77,348 |
+| API 路由模块 | 55 | 113 个文件、72 个 router、392 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 197 个 ts/tsx、78,876 行、27 个视图 |
 | 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 184 个测试文件、2520 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 未见统计 | 184 个测试文件、2527 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.6 倍（≈125,000 行 vs 77,082 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.6 倍（≈125,000 行 vs 77,348 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
@@ -160,7 +160,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | 🟡 **P1 已实现**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 前端面板，默认关）；白名单（工具 + Agent）与 CLI 也已实现，见 [connectors.md](../integrations/connectors.md) |
-| 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | 🟡 **P0/P1 后端已实现**（默认关；配对 + hello + 列对端 Agent + 读历史 + 消息流式 + 断开重连 + 审计；前端连接页未做），见 [instance-bridge.md](../integrations/instance-bridge.md) |
+| 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | 🟡 **P0/P1/P2 已实现**（默认关；配对/hello/远程 Agent/消息流式/断开重连/审计/前端连接页/CLI/按连接限流/远程审批；剩余远程问答表单与多连接聚合），见 [instance-bridge.md](../integrations/instance-bridge.md) |
 
 ## 10. 认证、用户与权限
 
@@ -222,7 +222,7 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 61 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话** 等 |
-| 🟡 部分 | 9 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、文件上传与原文件管理、平台化杂项里的部分项、连接器白名单界面与 CLI、**实例互联 Bridge（P0/P1 后端已实现，前端连接页与 P2 未做）** 等 |
+| 🟡 部分 | 9 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、首启向导的密码文件部分、文件上传与原文件管理、平台化杂项里的部分项、连接器白名单界面与 CLI、**实例互联 Bridge（连接页 / CLI / 限流 / 远程审批已做；剩远程问答表单）** 等 |
 | ❌ 没有 | 10 | 语音/媒体、个人微信、富媒体、各类端等 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
@@ -256,7 +256,7 @@
 - 对象存储 / 自更新（需要外部存储与发布通道）
 - 远程桌面 / Android / 浏览器（需要目标设备与网络）
 - 连接器市场 / OAuth 集成（需要各家开发者凭据）：📋 已立项，设计稿见 [connectors.md](../integrations/connectors.md)
-- 实例互联 bridge（需要双实例与隧道）：🟡 P0/P1 后端已实现（默认关；前端连接页与 P2 未做），见 [instance-bridge.md](../integrations/instance-bridge.md)
+- 实例互联 bridge（需要双实例与隧道）：🟡 P0/P1/P2 已实现（默认关；剩远程问答表单与多连接聚合），见 [instance-bridge.md](../integrations/instance-bridge.md)
 - ACP（IDE 协议，需要 IDE 客户端）
 
 **第三层：纯本地可做，但属于大工程（尚未做）**

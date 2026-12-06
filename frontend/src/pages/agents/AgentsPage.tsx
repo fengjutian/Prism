@@ -21,7 +21,7 @@ import {useWorkspace} from "../../stores/workspace";
 import {AgentEditor} from "../../features/agents/AgentEditor";
 import {AgentTemplatePicker} from "../../features/agents/AgentTemplatePicker";
 import {PersonaPicker} from "../../features/agents/PersonaPicker";
-import type {Agent} from "../../types";
+import type {Agent, BridgeAgentGroup} from "../../types";
 import {api} from "../../api";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -49,6 +49,24 @@ export function AgentsPage() {
   const [pageLoading, setPageLoading] = useState(true);
   // 增删改之后让它 +1，触发当前页重新查询（不重置页码）。
   const [reloadKey, setReloadKey] = useState(0);
+  // 远程（另一台实例）的 Agent：单列一组，只读。Bridge 未开启时接口 403，静默降级。
+  const [remoteGroups, setRemoteGroups] = useState<BridgeAgentGroup[]>([]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是刷新信号，效果体内不读它
+  useEffect(() => {
+    let stale = false;
+    api
+      .bridgeAgents()
+      .then((groups) => {
+        if (!stale) setRemoteGroups(groups);
+      })
+      .catch(() => {
+        if (!stale) setRemoteGroups([]);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [reloadKey]);
 
   const canWrite = me?.permissions.includes("write:agents") ?? false;
 
@@ -200,6 +218,35 @@ export function AgentsPage() {
 
   return (
     <div className="workspace-page agents-page">
+      {remoteGroups.some((group) => group.agents.length > 0) && (
+        <Card
+          size="small"
+          className="agents-page-card"
+          title={t("远程 Agent")}
+          extra={<Tag color="blue">{t("只读")}</Tag>}
+        >
+          {/* 远程 Agent 单列一组：不与本地混排，避免「点了编辑发现改的是别人机器」。 */}
+          <Space direction="vertical" style={{width: "100%"}} size="small">
+            {remoteGroups
+              .filter((group) => group.agents.length > 0)
+              .map((group) => (
+                <div key={group.connection_id}>
+                  <Space size={6} wrap>
+                    <Tag>{group.connection_name}</Tag>
+                    {group.agents.map((remote) => (
+                      <Tag key={remote.id} color="processing">
+                        {remote.name || remote.remote_id}
+                      </Tag>
+                    ))}
+                  </Space>
+                  <Typography.Paragraph type="secondary" style={{margin: "4px 0 0"}}>
+                    {t("来自另一台实例，只能使用，不能编辑或删除。")}
+                  </Typography.Paragraph>
+                </div>
+              ))}
+          </Space>
+        </Card>
+      )}
       <Card
         size="small"
         className="agents-page-card"

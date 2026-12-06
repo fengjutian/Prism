@@ -1,7 +1,7 @@
-import {useEffect, useState} from "react";
+﻿import {useEffect, useState} from "react";
 import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
-import type {Approval} from "../../types";
+import type {Approval, BridgeApprovalGroup} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -108,7 +108,7 @@ function AskUserForm({
   return (
     <div className="approval-ask">
       {questions.map((question, index) => (
-        <div className="approval-ask-item" key={`${index}-${question.question}`}>
+        <div className="approval-ask-item" key={question.question}>
           <Typography.Text strong>
             {question.header ? `${question.header} · ` : ""}
             {question.question}
@@ -139,6 +139,89 @@ function AskUserForm({
         {t("提交回答")}
       </Button>
     </div>
+  );
+}
+
+/**
+ * 远程（另一台实例）的待审批。
+ *
+ * 只在「待审批」页出现；数据从本机 API 转发，批准/拒绝也是对端执行的——
+ * 本机只负责把决定送过去，不复制对端的运行状态。
+ */
+function RemoteApprovals({
+  onError,
+  revision,
+  onChanged,
+}: {
+  onError: (err: unknown) => void;
+  revision: number;
+  onChanged: () => void;
+}) {
+  const {t} = usePreferences();
+  const [groups, setGroups] = useState<BridgeApprovalGroup[]>([]);
+  const [busy, setBusy] = useState("");
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision 是刷新信号
+  useEffect(() => {
+    let current = true;
+    api
+      .bridgeApprovals()
+      .then((result) => {
+        if (current) setGroups(result.filter((group) => group.approvals.length > 0));
+      })
+      .catch(() => {
+        // Bridge 未开启 / 没有连接：这一段整体不出现，不打扰本地审批。
+        if (current) setGroups([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [revision]);
+
+  if (groups.length === 0) return null;
+
+  async function decide(group: BridgeApprovalGroup, approvalId: string, action: "approve" | "reject") {
+    setBusy(approvalId);
+    try {
+      await api.decideBridgeApproval(group.connection_id, approvalId, action);
+      onChanged();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <Card size="small" title={t("远程待审批")} style={{marginBottom: 12}}>
+      <Space direction="vertical" style={{width: "100%"}} size="small">
+        {groups.map((group) =>
+          group.approvals.map((approval) => {
+            const id = String(approval.id ?? "");
+            return (
+              <Space key={`${group.connection_id}-${id}`} wrap>
+                <Tag color="blue">{group.connection_name}</Tag>
+                <Typography.Text strong>
+                  {String(approval.tool_name ?? approval.tool ?? "tool")}
+                </Typography.Text>
+                <Typography.Text type="secondary">{id}</Typography.Text>
+                <Button
+                  size="small"
+                  type="primary"
+                  loading={busy === id}
+                  onClick={() => void decide(group, id, "approve")}
+                >
+                  {t("代为批准")}
+                </Button>
+                <Button size="small" loading={busy === id} onClick={() => void decide(group, id, "reject")}>
+                  {t("代为拒绝")}
+                </Button>
+              </Space>
+            );
+          }),
+        )}
+      </Space>
+    </Card>
   );
 }
 
@@ -229,6 +312,10 @@ export function ApprovalPanel({
                       "标记了「需要审批」的工具，在真正执行前会停下来等人确认。 批准后工具执行，并从检查点续跑同一次运行；拒绝则把结果告诉模型，让它自行收尾。",
                     )}
                   </Typography.Paragraph>
+                )}
+
+                {activeTab === "pending" && (
+                  <RemoteApprovals onError={onError} revision={revision} onChanged={reload} />
                 )}
 
                 <List

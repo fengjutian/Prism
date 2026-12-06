@@ -63,3 +63,18 @@ class BridgeAgentGroup(BaseModel):
     connected: bool = False
     agents: list[BridgeAgentRead] = Field(default_factory=list)
     error: str | None = None
+
+
+class BridgeApprovalGroup(BaseModel):
+    """某条连接上「等待批准」的审批单。
+
+    `approvals` 是**对端原始结构**的透传（字段会随对端版本变化），
+    这里不再定义一遍字段，避免两侧 schema 漂移。
+    """
+
+    connection_id: str
+    connection_name: str
+    peer_instance_id: str = ""
+    connected: bool = False
+    approvals: list[dict] = Field(default_factory=list)
+    error: str | None = None

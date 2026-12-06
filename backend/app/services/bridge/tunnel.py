@@ -24,7 +24,8 @@ from app.services.audit.service import AuditService
 from app.services.bridge import policy, protocol, service
 from app.services.bridge.dispatch import iter_dispatch
 from app.services.bridge.identity import disable_identity, ensure_identity
-from app.services.identity.ws_auth import WS_CLOSE_POLICY
+from app.services.bridge.ratelimit import TokenBucket
+from app.services.identity.ws_auth import WS_CLOSE_POLICY, WS_CLOSE_RATE_LIMITED
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,12 @@ class Tunnel:
         self.app = app
         self.send_lock = asyncio.Lock()
         self.semaphore = asyncio.Semaphore(max(1, int(settings.bridge_max_concurrent)))
+        # 按连接限流：连续超限到阈值就断开，让对端退避重连（这是设计稿 §4.6 的口径）。
+        self.bucket = TokenBucket(
+            rate=float(settings.bridge_qps),
+            burst=float(settings.bridge_qps_burst or settings.bridge_qps),
+        )
+        self.strikes = 0
         self.tasks: set[asyncio.Task] = set()
         self.closed = False
 
@@ -341,6 +348,25 @@ async def serve_connection(websocket: Any, *, principal: Principal, db: Session)
             if kind == protocol.PING:
                 await tunnel.send({"type": protocol.PONG, "ts": frame.get("ts")})
             elif kind == protocol.TUNNEL_REQUEST:
+                if not tunnel.bucket.take():
+                    tunnel.strikes += 1
+                    await tunnel.send(
+                        protocol.response_frame(
+                            request_id=str(frame.get("request_id") or ""),
+                            status=429,
+                            headers={"content-type": "application/json"},
+                            body=b'{"code":"rate_limited","message":"bridge qps exceeded"}',
+                        )
+                    )
+                    limit = int(settings.bridge_rate_limit_strikes)
+                    if limit > 0 and tunnel.strikes >= limit:
+                        # 连续超限：断开让对端退避重连，而不是继续互相打。
+                        logger.warning("bridge rate limit strikes reached, closing %s", connection_id)
+                        tunnel.closed = True
+                        await websocket.close(code=WS_CLOSE_RATE_LIMITED, reason="rate limited")
+                        break
+                    continue
+                tunnel.strikes = 0
                 tunnel.spawn(handle_request(tunnel, frame))
             # 其它帧（含重复 hello）一律忽略：握手后不该再出现。
     except Exception:

@@ -283,6 +283,50 @@ class Client:
             body["token"] = token
         return self.request("POST", f"/workflow-executions/{execution_id}/approve", body)
 
+    # ------------------------------------------------------------------
+    # 实例互联（Bridge）
+    # ------------------------------------------------------------------
+
+    def list_bridge_connections(self) -> list[dict[str, Any]]:
+        return self.request("GET", "/bridge/connections")
+
+    def create_bridge_connection(self, *, base_url: str, api_key: str, name: str = "") -> dict[str, Any]:
+        """建一条出站连接。`api_key` 是对端管理员签发的一把 key。"""
+        return self.request(
+            "POST", "/bridge/connections", {"name": name, "base_url": base_url, "api_key": api_key}
+        )
+
+    def delete_bridge_connection(self, connection: str) -> None:
+        self.request("DELETE", f"/bridge/connections/{connection}")
+
+    def test_bridge_connection(self, connection: str) -> dict[str, Any]:
+        return self.request("POST", f"/bridge/connections/{connection}/test")
+
+    def bridge_agents(self) -> list[dict[str, Any]]:
+        return self.request("GET", "/bridge/agents")
+
+    def bridge_approvals(self, *, status: str = "pending") -> list[dict[str, Any]]:
+        return self.request("GET", f"/bridge/approvals?status={status}")
+
+    def bridge_decide(
+        self,
+        connection: str,
+        approval_id: str,
+        action: str,
+        *,
+        reason: str | None = None,
+        answers: list[dict[str, str]] | None = None,
+    ) -> dict[str, Any]:
+        """代为批准/拒绝/回答一条**对端**的审批。`action` ∈ approve/reject/answer。"""
+        if action not in {"approve", "reject", "answer"}:
+            raise ValueError("action 必须是 approve / reject / answer")
+        body: dict[str, Any] = {}
+        if reason:
+            body["reason"] = reason
+        if answers:
+            body["answers"] = answers
+        return self.request("POST", f"/bridge/connections/{connection}/approvals/{approval_id}/{action}", body)
+
 
 def _as_spec(spec: dict[str, Any] | str) -> dict[str, Any] | str:
     """对象原样发；字符串原样发（JSON 或 YAML 都由服务端解析）。

@@ -1,0 +1,321 @@
+import {useCallback, useEffect, useMemo, useState} from "react";
+import {
+  App,
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Field,
+  Input,
+  Modal,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from "../../shared/ui/kit";
+import type {TableColumnsType} from "../../shared/ui/kit";
+import {api, ApiError} from "../../api";
+import type {BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";
+
+/**
+ * 实例互联：把「另一台实例上的 Agent」接到本机来用。
+ *
+ * 两件事必须说清楚：
+ *
+ * 1. **配对密钥只写不读**——创建时提交一次，之后列表里永远不返回它；
+ * 2. **浏览器不直连对端**——远程 Agent 的列表、消息、审批都从本机 API 转发，
+ *    所以前端不需要知道对端地址，也不需要处理对端的证书/CORS。
+ */
+export function BridgePanel({canManage, onError}: {canManage: boolean; onError: (error: unknown) => void}) {
+  const {message} = App.useApp();
+  const [items, setItems] = useState<BridgeConnection[]>([]);
+  const [groups, setGroups] = useState<BridgeAgentGroup[]>([]);
+  const [approvals, setApprovals] = useState<BridgeApprovalGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [disabledReason, setDisabledReason] = useState("");
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState("");
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [connections, remoteAgents, remoteApprovals] = await Promise.all([
+        api.bridgeConnections(),
+        api.bridgeAgents(),
+        api.bridgeApprovals(),
+      ]);
+      setItems(connections);
+      setGroups(remoteAgents);
+      setApprovals(remoteApprovals);
+      setDisabledReason("");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        setDisabledReason(error.message);
+      } else {
+        onError(error);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [onError]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  async function create() {
+    if (!baseUrl.trim() || !apiKey.trim()) {
+      message.error("对端地址与配对密钥都要填");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createBridgeConnection({
+        name: name.trim() || baseUrl.trim(),
+        base_url: baseUrl.trim(),
+        api_key: apiKey.trim(),
+      });
+      message.success("连接已建立");
+      setOpen(false);
+      setName("");
+      setBaseUrl("");
+      setApiKey("");
+      await reload();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function test(item: BridgeConnection) {
+    setBusyId(item.id);
+    try {
+      const result = await api.testBridgeConnection(item.id);
+      if (result.ok) {
+        message.success(`对端可用，共 ${result.agents} 个 Agent`);
+      } else {
+        message.warning(result.detail || "对端返回异常");
+      }
+      await reload();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function disconnect(item: BridgeConnection) {
+    setBusyId(item.id);
+    try {
+      await api.deleteBridgeConnection(item.id);
+      message.success("已断开");
+      await reload();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function decide(group: BridgeApprovalGroup, approvalId: string, action: "approve" | "reject") {
+    setBusyId(approvalId);
+    try {
+      await api.decideBridgeApproval(group.connection_id, approvalId, action);
+      message.success(action === "approve" ? "已批准（对端继续执行）" : "已拒绝");
+      await reload();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  const connections = useMemo(() => items.map((item) => ({...item, key: item.id})), [items]);
+
+  const columns: TableColumnsType<BridgeConnection> = [
+    {title: "名称", dataIndex: "name", render: (value, record) => value || record.peer_base_url},
+    {title: "对端", dataIndex: "peer_base_url", ellipsis: true},
+    {
+      title: "状态",
+      dataIndex: "connected",
+      render: (_value, record) =>
+        record.connected ? <Tag color="green">已连接</Tag> : <Tag>{record.status}</Tag>,
+    },
+    {
+      title: "远程 Agent",
+      dataIndex: "connection_id",
+      render: (_value, record) => {
+        const group = groups.find((item) => item.connection_id === record.connection_id);
+        return group ? `${group.agents.length} 个` : "—";
+      },
+    },
+    {
+      title: "待审批",
+      dataIndex: "id",
+      render: (_value, record) => {
+        const group = approvals.find((item) => item.connection_id === record.connection_id);
+        return group && group.approvals.length > 0 ? <Tag color="orange">{group.approvals.length}</Tag> : "—";
+      },
+    },
+    {
+      title: "操作",
+      dataIndex: "id",
+      render: (_value, record) => (
+        <Space>
+          <Button size="small" loading={busyId === record.id} onClick={() => void test(record)}>
+            测试
+          </Button>
+          <Button size="small" danger disabled={!canManage} onClick={() => void disconnect(record)}>
+            断开
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
+  const pendingApprovals = approvals.flatMap((group) =>
+    group.approvals.map((approval) => ({group, approval})),
+  );
+
+  return (
+    <Space direction="vertical" style={{width: "100%"}} size="middle">
+      {disabledReason ? (
+        <Alert
+          type="info"
+          showIcon
+          message="实例互联未开启"
+          description={`${disabledReason}。在服务端设置 BRIDGE_ENABLED=true 并配置 SECRETS_KEY 后重启。`}
+        />
+      ) : null}
+
+      <Card
+        title="连接"
+        extra={
+          <Button
+            type="primary"
+            disabled={!canManage || Boolean(disabledReason)}
+            onClick={() => setOpen(true)}
+          >
+            新建连接
+          </Button>
+        }
+      >
+        <Table
+          rowKey="id"
+          loading={loading}
+          columns={columns}
+          dataSource={connections}
+          pagination={false}
+          locale={{
+            emptyText: <Empty description="还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。" />,
+          }}
+        />
+      </Card>
+
+      <Card title="远程 Agent">
+        {groups.length === 0 ? (
+          <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
+        ) : (
+          <Space direction="vertical" style={{width: "100%"}} size="small">
+            {groups.map((group) => (
+              <div key={group.connection_id}>
+                <Space>
+                  <Typography.Text strong>{group.connection_name}</Typography.Text>
+                  <Tag color={group.connected ? "green" : "default"}>
+                    {group.connected ? "已连接" : "未连接"}
+                  </Tag>
+                  {group.error ? <Typography.Text type="secondary">{group.error}</Typography.Text> : null}
+                </Space>
+                <Typography.Paragraph type="secondary" style={{marginBottom: 4}}>
+                  {group.agents.length > 0
+                    ? group.agents.map((agent) => agent.name).join("、")
+                    : "暂无 Agent"}
+                </Typography.Paragraph>
+              </div>
+            ))}
+          </Space>
+        )}
+      </Card>
+
+      <Card title="远程待审批">
+        {pendingApprovals.length === 0 ? (
+          <Empty description="对端没有等你批的审批" />
+        ) : (
+          <Space direction="vertical" style={{width: "100%"}} size="small">
+            {pendingApprovals.map(({group, approval}) => {
+              const id = String(approval.id ?? "");
+              return (
+                <Space key={`${group.connection_id}-${id}`}>
+                  <Tag>{group.connection_name}</Tag>
+                  <Typography.Text>
+                    {String(approval.tool_name ?? approval.tool ?? "工具调用")}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">{id}</Typography.Text>
+                  <Button
+                    size="small"
+                    type="primary"
+                    loading={busyId === id}
+                    disabled={!canManage}
+                    onClick={() => void decide(group, id, "approve")}
+                  >
+                    批准
+                  </Button>
+                  <Button
+                    size="small"
+                    danger
+                    loading={busyId === id}
+                    onClick={() => void decide(group, id, "reject")}
+                  >
+                    拒绝
+                  </Button>
+                </Space>
+              );
+            })}
+          </Space>
+        )}
+      </Card>
+
+      <Modal
+        open={open}
+        title="新建连接"
+        okText="建立"
+        confirmLoading={saving}
+        onCancel={() => setOpen(false)}
+        onOk={() => void create()}
+      >
+        <Space direction="vertical" style={{width: "100%"}} size="middle">
+          <Field label="名称">
+            <Input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="例如：总部实例"
+            />
+          </Field>
+          <Field label="对端地址" extra="必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true">
+            <Input
+              value={baseUrl}
+              onChange={(event) => setBaseUrl(event.target.value)}
+              placeholder="https://peer.example.com"
+            />
+          </Field>
+          <Field
+            label="配对密钥"
+            extra="对端管理员签发的一把 API Key（需要 admin 角色）。只在建连时提交一次。"
+          >
+            <Input
+              value={apiKey}
+              type="password"
+              onChange={(event) => setApiKey(event.target.value)}
+              placeholder="oak_..."
+            />
+          </Field>
+        </Space>
+      </Modal>
+    </Space>
+  );
+}

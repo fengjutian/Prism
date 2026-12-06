@@ -4,8 +4,8 @@
 > `tunnel_policy`）、`api/routers/bridge.py`、`Octop/docs/bridge.md`。
 > 本仓此前完全没有这一层（`grep -i bridge` = 0），见
 > [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §9「连接器与实例互联」。
-> 状态：**P0 + P1 已实现（后端）**，默认关闭（`BRIDGE_ENABLED=false`）；前端连接页未做。
-> 实现说明见 §9。目标版本 V1.4
+> 状态：**P0 + P1 + P2 已实现**（后端 / 前端连接页 / CLI / 按连接限流 / 远程审批），
+> 默认关闭（`BRIDGE_ENABLED=false`）。目标版本 V1.4
 > 关联：[ws-gateway.md](ws-gateway.md)（入站 WS 与鉴权，可复用）、
 > [abac.md](../governance/abac.md)（资源级授权）、
 > [audit-view.md](../governance/audit-view.md)（隧道调用审计）
@@ -212,9 +212,13 @@ bridge_connections (TenantScoped)
 | 对端身份 | `app/services/bridge/identity.py` | `User.subject=bridge:<id>` + developer 密钥 |
 | 出站客户端 | `app/services/bridge/client.py` | 请求关联、流式、超时、断线失败在途请求 |
 | 重连 | `app/services/bridge/manager.py` | 进程级连接表；1s→…→`BRIDGE_RECONNECT_MAX_SECONDS` |
+| 限流 | `app/services/bridge/ratelimit.py` | 按连接的令牌桶：发起侧 429、对端连续超限断开 |
 | 隧道端点 | `app/services/bridge/tunnel.py` | 握手、身份、逐帧派发、审计、断开清理 |
 | 管理 API | `app/api/v1/integrations/bridge.py` | 连线/测试/断开 + 远程 Agent/消息代理 + `WS /bridge/ws` |
-| 测试 | `tests/integrations/test_bridge.py` | 白名单、协议、对端端到端（含 SSE 流）、出站假 WS |
+| 远程审批 API | `app/api/v1/integrations/bridge_approvals.py` | 聚合待批、按连接代理批/拒/答 |
+| 前端 | `frontend/src/features/bridge/BridgePanel.tsx`、`pages/administration/BridgePage.tsx` | 连接管理 / 远程 Agent / 远程待审批 |
+| CLI | `sdk/python/agent_platform/cli.py` | `bridge list/connect/disconnect/test/agents/approvals/approve/reject` |
+| 测试 | `tests/integrations/test_bridge.py`、`tests/platform/test_sdk_cli.py` | 白名单、协议、QPS、对端端到端（含 SSE 流）、CLI 参数 |
 
 ### 9.2 与设计稿的四处偏离（都是主动取舍）
 
@@ -231,13 +235,31 @@ bridge_connections (TenantScoped)
 4. **入站配对密钥必须是 admin 角色。** 派生身份是 developer；如果不限制出示密钥的角色，
    一把 viewer 密钥就能换来 developer 权限（提权）。这是设计稿没写、但必须补的一条。
 
-### 9.3 已知边界（P2 待补）
+### 9.3 P2 已补：限流、前端、CLI、远程审批
 
-- **没有前端连接页**：现在只能用 API / SDK 调 `/api/v1/bridge/*`。
-- **没有按连接的 QPS 限流**：只有并发上限（`BRIDGE_MAX_CONCURRENT`）+ 单帧上限；
-  QPS 桶与「超限断开重连」尚未实现。
-- **没有 CLI 子命令**（`bridge list/connect`）。
-- **不做远程审批交互**：审批事件随 SSE 透传，但发起侧没有「批准/拒绝」入口。
+- **限流（`BRIDGE_QPS` / `BRIDGE_QPS_BURST`）**：发起侧每条连接一个令牌桶，超限直接
+  422→429（`bridge_unavailable` 之外的 `rate_limited`），请求不排到对端；对端侧同样
+  有桶，超限回 `tunnel_response 429`，**连续 `BRIDGE_RATE_LIMIT_STRIKES` 次**后主动
+  `close(4429)`，让对端走退避重连——这就是设计稿 §4.6 的「超限 429 并断开重连」。
+- **前端连接页**（侧边栏「互联」）：建连 / 测试 / 断开、远程 Agent 概览、远程待审批
+  一键批/拒。配对密钥只写不读，建连后不再展示。
+- **Agent 列表单列「远程」**：远程 Agent 只以标签形式出现在单独一张卡里，不与本地
+  混排；它们不可编辑/删除——本地没有对端的写权限。
+- **远程审批**：审批页「待审批」顶部多一块「远程待审批」，数据走
+  `GET /api/v1/bridge/approvals`，批准/拒绝走
+  `POST /api/v1/bridge/connections/{id}/approvals/{approval_id}/(approve|reject)`。
+  隧道只放行审批的「查」与「批」，审批流定义与策略仍不过隧道。
+- **CLI**：`agent-platform bridge list|connect|disconnect|test|agents|approvals|
+  approve|reject`，与 SDK 的 `list_bridge_connections` / `bridge_decide` 共用同一套
+  端点。
+
+### 9.4 仍然没做
+
+- **没有远程 `ask_user_question` 回答表单**：批准/拒绝已支持，但 `answer` 动作的 UI
+  还没接（API 与白名单已放行 `POST /approvals/{id}/answer`，缺前端表单）。
+- **没有多连接聚合**（把三台机器看成一个虚拟集群）。
+- **没有对端在线状态推送**：状态靠本地连接表 + 手动「测试」刷新。
 - **`BRIDGE_ENABLED=false` 时**：管理面一律 403、隧道端点直接 `close(1008)`、
   启动不读表、不建连；既有测试不受影响。
+
 

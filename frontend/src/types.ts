@@ -1802,3 +1802,59 @@ export interface ConnectorSyncResult {
   registered: unknown[];
   skipped: string[];
 }
+
+/** 一条实例互联（Bridge）连接。`secret_ct` 永远不会出现在响应里。 */
+export interface BridgeConnection {
+  id: string;
+  connection_id: string;
+  name: string;
+  peer_base_url: string;
+  peer_instance_id: string;
+  direction: string;
+  status: string;
+  last_error?: string | null;
+  capabilities: string[];
+  connected: boolean;
+  agent_prefix: string;
+  created_at?: string | null;
+  last_seen_at?: string | null;
+}
+
+/** 对端 Agent 在本地的投影。`id` 形如 `bridge:<connection_id>:<agent_id>`。 */
+export interface BridgeAgent {
+  id: string;
+  remote_id: string;
+  connection_id: string;
+  connection_name: string;
+  peer_instance_id: string;
+  name: string;
+  description?: string | null;
+  model: string;
+}
+
+export interface BridgeAgentGroup {
+  connection_id: string;
+  connection_name: string;
+  peer_instance_id: string;
+  connected: boolean;
+  agents: BridgeAgent[];
+  error?: string | null;
+}
+
+export interface BridgeApprovalGroup {
+  connection_id: string;
+  connection_name: string;
+  peer_instance_id: string;
+  connected: boolean;
+  /** 对端审批单的原始结构：字段随对端版本变化，前端按需取。 */
+  approvals: Record<string, unknown>[];
+  error?: string | null;
+}
+
+export interface BridgeTestResult {
+  ok: boolean;
+  connection_id: string;
+  peer_instance_id: string;
+  agents: number;
+  detail: string;
+}
