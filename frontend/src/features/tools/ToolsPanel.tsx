@@ -711,54 +711,58 @@ export function ToolsPanel({
             icon: <ListIcon className="workspace-tab-icon" aria-hidden="true" />,
             label: t("已注册"),
             children: (
-              <Card size="small">
-                <List
-                  size="small"
-                  loading={toolsLoading}
-                  dataSource={tools}
-                  locale={{
-                    emptyText: (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")} />
-                    ),
-                  }}
-                  renderItem={(tool) => (
-                    <List.Item
-                      actions={[
-                        <Switch
-                          key="toggle"
-                          size="small"
-                          checked={tool.enabled}
-                          loading={busy}
-                          disabled={!canWriteTools}
-                          onChange={() => void toggle(tool)}
-                          checkedChildren={t("启用")}
-                          unCheckedChildren={t("停用")}
-                        />,
-                      ]}
-                    >
-                      <List.Item.Meta
-                        title={
-                          <Space size={6} wrap>
-                            <span>{tool.name}</span>
-                            {tool.default_allowed && <Tag color="success">{t("平台内建 · 默认放行")}</Tag>}
-                            {tool.read_only && <Tag>{t("只读")}</Tag>}
-                            {tool.requires_approval && <Tag color="orange">{t("需人工审批")}</Tag>}
-                            {!tool.enabled && <Tag>{t("已停用")}</Tag>}
-                          </Space>
-                        }
-                        description={
-                          // 工具名之外最该看见的是「它是干什么的」：描述来自注册时
-                          // 的工具定义（内建工具由代码播种），长描述两行封顶，
-                          // 全文放 title，悬停可读。
-                          <div title={tool.description?.trim() || undefined}>
-                            <p className="tool-intro">{tool.description?.trim() || t("（无描述）")}</p>
-                            <small className="muted">{tool.execution_type}</small>
-                          </div>
-                        }
-                      />
-                    </List.Item>
-                  )}
-                />
+              <Card size="small" className="tools-registered-card">
+                {/* 列表自己滚动、分页条留在卡片底部：工具行带上介绍后一页 10 行
+                    会超出首屏，底部分页若跟着内容跑就会被推到看不见的地方。 */}
+                <div className="tool-list-scroll">
+                  <List
+                    size="small"
+                    loading={toolsLoading}
+                    dataSource={tools}
+                    locale={{
+                      emptyText: (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有注册任何工具。")} />
+                      ),
+                    }}
+                    renderItem={(tool) => (
+                      <List.Item
+                        actions={[
+                          <Switch
+                            key="toggle"
+                            size="small"
+                            checked={tool.enabled}
+                            loading={busy}
+                            disabled={!canWriteTools}
+                            onChange={() => void toggle(tool)}
+                            checkedChildren={t("启用")}
+                            unCheckedChildren={t("停用")}
+                          />,
+                        ]}
+                      >
+                        <List.Item.Meta
+                          title={
+                            <Space size={6} wrap>
+                              <span>{tool.name}</span>
+                              {tool.default_allowed && <Tag color="success">{t("平台内建 · 默认放行")}</Tag>}
+                              {tool.read_only && <Tag>{t("只读")}</Tag>}
+                              {tool.requires_approval && <Tag color="orange">{t("需人工审批")}</Tag>}
+                              {!tool.enabled && <Tag>{t("已停用")}</Tag>}
+                            </Space>
+                          }
+                          description={
+                            // 工具名之外最该看见的是「它是干什么的」：描述来自注册时
+                            // 的工具定义（内建工具由代码播种），长描述两行封顶，
+                            // 全文放 title，悬停可读。
+                            <div title={tool.description?.trim() || undefined}>
+                              <p className="tool-intro">{tool.description?.trim() || t("（无描述）")}</p>
+                              <small className="muted">{tool.execution_type}</small>
+                            </div>
+                          }
+                        />
+                      </List.Item>
+                    )}
+                  />
+                </div>
                 {toolTotal > 0 && (
                   <Pagination
                     current={toolPage}

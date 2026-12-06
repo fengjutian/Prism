@@ -10,3 +10,34 @@
   color: var(--muted);
   line-height: 1.55;
 }
+
+/* 一页 10 行工具加上介绍后必然超过一屏。让列表吃掉页签内容区的剩余高度、
+   自己滚动，分页条固定在卡片底部：既不会把分页顶到看不见的地方，
+   也不会在列表下面留一大片空白。 */
+.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .tools-registered-card) {
+  display: flex;
+  flex-direction: column;
+}
+.workspace-tabs .ui-tabs-pane:has(> .tools-registered-card):not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.tools-registered-card,
+.tools-registered-card > .ui-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.tools-registered-card .tool-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.tools-registered-card .ui-pagination {
+  flex: none;
+}
