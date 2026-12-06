@@ -683,6 +683,20 @@ class Settings(BaseSettings):
     # WebDAV 的 materialize 需要一个**宿主机真实路径**（下载、输入挂载都要），
     # 所以远端对象先落到这个本地缓存目录。空表示用 <artifact_dir>/.webdav-cache。
     storage_webdav_cache_dir: str = ""
+    # ---- 远端存储后端（S3 兼容：AWS S3 / MinIO / 阿里云 OSS / 火山 TOS）----
+    # endpoint + 桶 + 凭据同样只来自运维环境变量，没有任何 API 能写入。
+    storage_s3_endpoint: str = ""
+    storage_s3_bucket: str = ""
+    # 签名作用域里的 region；MinIO 与多数自建网关用 us-east-1。
+    storage_s3_region: str = "us-east-1"
+    storage_s3_access_key: str = ""
+    storage_s3_secret_key: str = ""
+    # 桶内的公共前缀（可为空）。多环境共用一个桶时用它隔离。
+    storage_s3_prefix: str = ""
+    # true = 路径式（/bucket/key，MinIO 默认）；false = 虚拟主机式（bucket.host/key）。
+    storage_s3_path_style: bool = True
+    # 与 WebDAV 同理：materialize 的本地缓存目录，空表示 <artifact_dir>/.s3-cache。
+    storage_s3_cache_dir: str = ""
     # ---- 图片工作区中间件 ----
     # 把执行器在工作区产出的图片回灌给模型（仅对支持视觉的模型生效）。
     # 字节只在构造模型请求的那一刻存在，不落库、不进会话历史。

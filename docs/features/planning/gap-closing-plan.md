@@ -16,7 +16,7 @@
 > | 3.2 | 斜杠命令：前端 + 渠道侧 + `/compact` | ✅ | [slash-commands.md](../conversations/slash-commands.md) |
 > | 4.1 | OAuth 授权码登录 / LDAP 绑定 | ✅ | [oauth-ldap.md](../governance/oauth-ldap.md) |
 > | 4.2 | 用户邀请 / 角色管理 | ✅ | [membership-invitations.md](../governance/membership-invitations.md) |
-> | 4.3 | 首启向导 / TLS | ✅（密码文件未做） | [first-run-setup.md](../operations/first-run-setup.md) |
+> | 4.3 | 首启向导 / TLS | ✅（含密码文件 `BOOTSTRAP_ADMIN_PASSWORD_FILE`） | [first-run-setup.md](../operations/first-run-setup.md) |
 > | 4.4 | SSO Cookie 会话（+ CSRF） | ✅ | [cookie-session.md](../governance/cookie-session.md) |
 > | 5.1 | 备份自动调度 + 远端镜像 | ✅ | [backup-schedule.md](../operations/backup-schedule.md) |
 > | 5.2 | 环境变量 / 运行时配置管理 | ✅ | [runtime-settings.md](../operations/runtime-settings.md) |

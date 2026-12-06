@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.storage.base import StorageBackend, StorageError
 from app.services.storage.local import LocalStorageBackend
+from app.services.storage.s3 import S3StorageBackend
 from app.services.storage.webdav import WebDavStorageBackend
 
 _FACTORIES: dict[str, Callable[[], StorageBackend]] = {}
@@ -88,7 +89,37 @@ def _webdav_storage_backend() -> StorageBackend:
     )
 
 
+def _s3_storage_backend() -> StorageBackend:
+    """S3 兼容后端：endpoint / 桶 / 凭据只来自运维环境变量。
+
+    与 WebDAV 同一原则：**没配必须报错**，不能静默退回本地——那会让运维以为
+    东西已经在对象存储里，实际全落到了本机磁盘。
+    """
+    endpoint = (settings.storage_s3_endpoint or "").strip()
+    bucket = (settings.storage_s3_bucket or "").strip()
+    if not endpoint or not bucket:
+        raise StorageError(
+            "S3 存储后端缺少 STORAGE_S3_ENDPOINT / STORAGE_S3_BUCKET 配置",
+            code=ErrorCode.VALIDATION_ERROR,
+            status_code=422,
+        )
+    cache_dir = (settings.storage_s3_cache_dir or "").strip()
+    return S3StorageBackend(
+        endpoint,
+        bucket,
+        access_key=(settings.storage_s3_access_key or "").strip(),
+        secret_key=(settings.storage_s3_secret_key or "").strip(),
+        region=(settings.storage_s3_region or "").strip() or "us-east-1",
+        prefix=(settings.storage_s3_prefix or "").strip(),
+        path_style=bool(settings.storage_s3_path_style),
+        # 留空时由后端自己落到 <artifact_dir>/.s3-cache。
+        cache_dir=cache_dir or None,
+    )
+
+
 # local 必须在启动时就注册好：默认配置就是它。
 register_storage_backend("local", _local_storage_backend)
 # webdav 同理：注册在启动时，但**构造**时才读配置，改了环境变量立刻生效。
 register_storage_backend("webdav", _webdav_storage_backend)
+# s3：AWS S3、MinIO、阿里云 OSS、火山 TOS 都走这一个实现（S3 兼容端点）。
+register_storage_backend("s3", _s3_storage_backend)

@@ -18,10 +18,12 @@ from app.services.storage.registry import (
     get_storage_backend,
     register_storage_backend,
 )
+from app.services.storage.s3 import S3StorageBackend
 from app.services.storage.webdav import WebDavStorageBackend
 
 __all__ = [
     "LocalStorageBackend",
+    "S3StorageBackend",
     "StorageBackend",
     "StorageError",
     "StorageKeyError",

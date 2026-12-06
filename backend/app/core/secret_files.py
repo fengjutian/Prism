@@ -77,8 +77,7 @@ def resolve_bootstrap_admin_password() -> str:
     inline = settings.bootstrap_admin_password or ""
     if file_path and inline:
         raise BootstrapConfigError(
-            f"{_PASSWORD_SETTING} 与 {_PASSWORD_FILE_SETTING} 只能配置一个："
-            "同时配置时无法判断哪个才是运维的本意",
+            f"{_PASSWORD_SETTING} 与 {_PASSWORD_FILE_SETTING} 只能配置一个：同时配置时无法判断哪个才是运维的本意",
         )
     if file_path:
         return read_secret_file(file_path, setting_name=_PASSWORD_FILE_SETTING)

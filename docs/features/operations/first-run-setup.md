@@ -3,7 +3,8 @@
 > 对标对象：Octop 的「首启设置向导 / 密码文件 / TLS」（`infra/setup`、`api/routers/setup`、`tls`；
 > 本仓功能清单里长期是 🟡「首启向导与 TLS 未做（只有 bootstrap admin key）」——
 > 见 `docs/features/planning/octop-feature-inventory.md`）
-> 状态：**已实现**（后端：`GET /setup/status` + `POST /setup/admin`；TLS：nginx 反代方案，
+> 状态：**已实现**（后端：`GET /setup/status` + `POST /setup/admin`；密码文件：
+> `BOOTSTRAP_ADMIN_PASSWORD_FILE`，见 §3.3.1；TLS：nginx 反代方案，
 > 配置文件已就位；前端：❌ 未做，见 §5「明确不做」）
 > 目标版本：缺口补齐 W4（设计稿见 [gap-closing-plan.md](../planning/gap-closing-plan.md) §4.3）
 
@@ -63,6 +64,35 @@ TLS 那边则是**形态问题**：本仓是「nginx 对外 + 后端内网明文
 
 ⚠️ 这是**行为变更**：照抄旧 `.env.example` 的部署里仍写着 `admin`，行为不变；
 新部署不再有公开的默认口令。
+
+#### 3.3.1 从挂载文件读口令（`BOOTSTRAP_ADMIN_PASSWORD_FILE`）
+
+容器与 Helm 的标准做法是**挂一个文件**，而不是把口令塞进环境变量——
+环境变量会进 `docker inspect`、会被子进程继承、会出现在崩溃转储与日志里。
+
+- 两个来源**二选一**；同时配置视为配置错误，**启动直接失败**（不猜哪个是本意）；
+- 文件内容就是口令，只去掉末尾换行（`echo pw > f` 的形态），其余字符原样保留——
+  口令里的空格是口令的一部分；
+- 文件读不到 / 不是 UTF-8 / 去空白后为空 → **启动失败**。
+  静默回落成「没配 = 不建号」会让一次部署看起来成功、实际进不去台；
+- 实现在 `backend/app/core/secret_files.py`，启动建号（`ensure_bootstrap_admin`）
+  与 `GET /setup/status` 共用同一份解析，所以配置错误在建号那一刻就暴露。
+
+`docker compose` 形态：
+
+```yaml
+services:
+  backend:
+    environment:
+      BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+    secrets: [admin_password]
+
+secrets:
+  admin_password:
+    file: ./secrets/admin_password.txt
+```
+
+测试：`backend/tests/identity/test_bootstrap_password_file.py`。
 
 ### 3.4 TLS：反代方案（与仓库形态一致）
 
