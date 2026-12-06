@@ -893,6 +893,8 @@ export const english = new Map<string, string>([
     "Your role has read-only access. Registering tools requires the admin role.",
   ],
   ["已注册", "Registered"],
+  ["共 {0} 个工具", "{0} tools"],
+  ["需人工审批", "Approval required"],
   [" · 已停用", " · Disabled"],
   ["还没有注册任何工具。", "No tools registered yet."],
   ["插件目录", "Plugin catalog"],

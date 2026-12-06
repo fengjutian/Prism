@@ -415,12 +415,20 @@ def test_runtime_skips_workspace_images_for_text_only_models():
         state = _state("gpt-4o-mini")
         asyncio.run(AgentRuntime()._attach_workspace_images(db, state, [_outcome(artifact_id)], iteration=1))
 
-    assert len(state.messages) == 1
     # 跳过不是无声的：事件里带原因与张数，不带路径
     assert state.recorder.events[0][0] == "workspace.image.skipped"
     assert state.recorder.events[0][1]["reason"] == "vision_unavailable"
     assert state.recorder.events[0][1]["count"] == 1
     assert "path" not in state.recorder.events[0][1]
+
+    # 对模型也要说清楚"有图但没送到"：否则它会以为工作区里没图，
+    # 然后在交付说明里声称"已逐页核对版面"。
+    assert len(state.messages) == 2
+    note = state.messages[-1]
+    assert note["role"] == "user"
+    assert "1 张图片" in note["content"]
+    assert "未做目视核对" in note["content"]
+    assert "image_urls" not in note
 
 
 def test_runtime_ignores_tool_results_without_artifacts():

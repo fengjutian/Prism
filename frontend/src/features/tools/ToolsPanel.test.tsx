@@ -288,3 +288,77 @@ describe("端点故障与空列表", () => {
     expect(html).not.toContain("还没有声明或安装任何 MCP 服务器");
   });
 });
+
+function tool(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "t1",
+    name: "echo",
+    description: "原样回显输入，用来确认工具链路是通的。",
+    input_schema: {type: "object"},
+    permissions: [],
+    timeout_seconds: 10,
+    execution_type: "builtin",
+    enabled: true,
+    default_allowed: true,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("已注册工具的介绍与分页", () => {
+  it("每行显示工具用途与类型，而不只是名字", async () => {
+    mocks.tools.mockResolvedValueOnce({
+      items: [tool()],
+      total: 1,
+      limit: 10,
+      offset: 0,
+    } as never);
+    await render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("原样回显输入");
+    expect(text).toContain("builtin");
+    expect(text).toContain("平台内建 · 默认放行");
+  });
+
+  it("按页取数：默认第一页，翻页带 offset", async () => {
+    const firstPage = Array.from({length: 10}, (_, index) => tool({id: `t${index}`, name: `tool.${index}`}));
+    mocks.tools
+      .mockResolvedValueOnce({
+        items: firstPage,
+        total: 23,
+        limit: 10,
+        offset: 0,
+      } as never)
+      .mockResolvedValueOnce({
+        items: [tool({id: "t10", name: "tool.10"})],
+        total: 23,
+        limit: 10,
+        offset: 10,
+      } as never);
+
+    await render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mocks.tools).toHaveBeenLastCalledWith(0, 10);
+    expect(document.body.textContent).toContain("共 23 个工具");
+
+    const next = document.querySelector('button[aria-label="下一页"]');
+    expect(next).toBeTruthy();
+    act(() => {
+      next?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mocks.tools).toHaveBeenLastCalledWith(10, 10);
+    expect(document.body.textContent).toContain("tool.10");
+  });
+});

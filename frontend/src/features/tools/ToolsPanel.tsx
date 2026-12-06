@@ -740,9 +740,7 @@ export function ToolsPanel({
                         title={
                           <Space size={6} wrap>
                             <span>{tool.name}</span>
-                            {tool.default_allowed && (
-                              <Tag color="success">{t("平台内建 · 默认放行")}</Tag>
-                            )}
+                            {tool.default_allowed && <Tag color="success">{t("平台内建 · 默认放行")}</Tag>}
                             {tool.read_only && <Tag>{t("只读")}</Tag>}
                             {tool.requires_approval && <Tag color="orange">{t("需人工审批")}</Tag>}
                             {!tool.enabled && <Tag>{t("已停用")}</Tag>}
