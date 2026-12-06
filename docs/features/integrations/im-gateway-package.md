@@ -2,7 +2,8 @@
 
 > 状态：**P0 已实现，P1 部分落地，P2 独立进程已接，P3 飞书/mention/注册已接**（`gateway/` 独立包 + 三个平台迁移 + backend 接线；
 > P1 已做：非文本消息以 `unsupported_parts` 降级、宿主回可解释提示、媒体落盘接口/实现与边界测试；
-> P1 未做：真实入站媒体下载与宿主接线；P2 已做：`prism-gateway serve` + 服务签名内部接口 + 单测，
+> P1 已做：非文本降级、媒体落盘接口/实现、四平台入站图片下载 + Agent 图片输入（L1，`CHANNEL_MEDIA_ENABLED=true`）；
+> P1 未做：L2 图片转发；P2 已做：`prism-gateway serve` + 服务签名内部接口 + 单测，
 > 未跑 compose 双容器实链路；P3 已做：飞书适配器、群聊 mention 策略、`register_channel_kind`，
 > 飞书真实应用联调未做，见 §8）
 > 对标：[octop-gateway](https://github.com/TencentCloud/octop-gateway)（TencentCloud，MIT）——
@@ -432,7 +433,7 @@ docker compose --profile channel-gateway up -d
 | 期 | 内容 | 验收（可执行） |
 |---|---|---|
 | **P0** 抽取 ✅ | 包骨架、契约、三个适配器搬迁、backend 切到包 | `pytest backend/tests/integrations/test_channel_gateway.py` 34/34（原 31 条断言未改 + 3 条新增）；`pytest gateway/tests` 70/70；`mypy` 与 `ruff` 在包内全过；`pip show prism-gateway` 依赖里没有 fastapi/sqlalchemy（`[server]` extra 才装 Web 框架） |
-| **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | ✅ 非文本 `unsupported_parts` + 宿主降级回复 + 媒体落盘接口/实现与边界测试已落地；真实媒体下载与宿主接线未做（见 §10.2） |
+| **P1** 内容与媒体 | parts、能力声明、切分、媒体落盘 | 🚧 非文本 `unsupported_parts` + 宿主降级 + 媒体落盘边界已落地；钉钉/企微/微信/飞书入站图片下载并交给视觉模型（L1）已接；L2 图片转发未做 |
 | **P2** 独立进程 | `prism-gateway serve` + 内部 API + 服务签名 | 🚧 代码与单测已完成（`server/`、`/api/v1/internal/*`、compose profile）；真实 compose 双容器闭环未实跑 |
 | **P3** 扩展 | 飞书、群聊 mention、运行时注册 | 🚧 飞书适配器（签名/解密/URL 验证/文本/回复）、`CHANNEL_GROUP_ACTIVATION`、`register_channel_kind` 已实现并有单测；飞书真实应用联调未做 |
 
@@ -447,9 +448,9 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 - 调度：闸门满 → `BusyError`；单条超时 → 失败且 `finally` 清理被执行；`stop()` 停掉长连接渠道；
 - 切分：按 `max_chars` 与 `max_bytes`（UTF-8 中文 3 字节）各一组边界；
 - 签名：钉钉 HMAC-SHA256、企微/公众号 SHA1 排序、AES-CBC 解密，**各留一组固定向量**；
-- 媒体：路径逃逸（`..`、绝对路径）拒绝、声明与流式两种超限拒绝、扩展名映射与未知类型不加扩展名；
+- 媒体：钉钉 `downloadCode`、企微 `MediaId`、微信 `PicUrl`/`MediaId`、飞书 `image_key` 都解析成 `parts` 并可下载；路径逃逸（`..`、绝对路径）拒绝、声明与流式两种超限拒绝、扩展名映射与未知类型不加扩展名；
 - 非文本：钉钉 `picture`、企微 `image`、微信 `voice` 都解析成 `unsupported_parts` 而不是 `None`；
-- 飞书：加密 URL 验证、签名/Token 错拒绝、私聊文本、群聊 @ 置 `mentioned`、未 @ 保留事件但标记、图片 unsupported、回复走 `messages/{id}/reply`；
+- 飞书：加密 URL 验证、签名/Token 错拒绝、私聊文本、群聊 @ 置 `mentioned`、未 @ 保留事件但标记、图片解析出 `ref` 并按 `image_key` 下载、回复走 `messages/{id}/reply`；
 - 飞书加密：签名拼接顺序、AES 加解密往返、篡改密文拒绝；
 - 边界：AST 扫描核心包禁止 `fastapi` / `sqlalchemy` / `app.`；`server/` 允许 fastapi / starlette / uvicorn，但仍禁止 SQLAlchemy 与 `app.*`；
 - L2：`prism-gateway serve` 的回调 → 内部接口 → 回复闭环、重复事件不重发、闸门满 503、平台签名错 401、后端不可达 404、请求体 HMAC 固定向量；
@@ -496,7 +497,9 @@ P0 最重要的一条验收是**“31 个用例断言零改动”**——它证�
 ## 10. 不做什么
 
 1. **不做 10 平台全覆盖**：先把已有 3 个搬干净，加飞书验证扩展性，其余按客户需求 PR。
-2. **不做入站媒体下载（v1）**：接口与 `unsupported_parts` 先立住，下载解析在 P1 之后单独排期。
+2. **入站媒体下载按平台分批**：接口与 `unsupported_parts` 先立住；当前四个平台的图片
+   都能下载并作为 data URL 交给视觉模型（L1，`CHANNEL_MEDIA_ENABLED=true`），
+   L2 图片转发、语音/文件解析仍未做。
 3. **不做持久队列 / 跨副本 worker**：见风险 2。
 4. **不做渠道 CRUD 的后台**：管理面仍在 backend（租户、密文、审计都在那边），包不碰数据库。
 5. **不做被动回复**：企业微信/公众号要求 5 秒内返回，统一“先 200 再主动推送”。

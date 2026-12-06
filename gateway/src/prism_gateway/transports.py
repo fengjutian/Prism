@@ -134,6 +134,20 @@ def is_token_error(code: Any) -> bool:
         return False
 
 
+async def post_json(
+    url: str,
+    payload: dict[str, Any],
+    *,
+    headers: dict[str, str] | None = None,
+    operation: str = "请求平台",
+) -> dict[str, Any]:
+    data = await _request_json("POST", url, json_body=payload, headers=headers)
+    code = data.get("errcode", data.get("code"))
+    if code not in (None, 0):
+        raise _platform_error(data, operation)
+    return data
+
+
 async def get_bytes(
     url: str,
     *,

@@ -28,6 +28,7 @@ from prism_gateway.models import (
     ChannelCapabilities,
     ChannelRef,
     ContentPart,
+    DownloadedMedia,
     InboundMessage,
     OutboundContent,
     Subject,
@@ -166,6 +167,19 @@ class WeChatChannel(BaseChannel):
             event_id = "sha1:" + signing.signature("", "", "", encrypted or body.hex())
         reply_context = {"open_id": external_user_id}
 
+        if msg_type == "image":
+            reference = str(fields.get("PicUrl") or fields.get("MediaId") or "").strip()
+            if reference:
+                return InboundMessage(
+                    channel=self.ref,
+                    event_id=event_id[:200],
+                    subject=Subject(external_id=external_user_id[:120]),
+                    text="",
+                    parts=(ContentPart(kind="image", ref=reference, media_type="image/jpeg"),),
+                    unsupported_parts=("image",),
+                    reply_context=reply_context,
+                )
+
         if msg_type != "text":
             return InboundMessage(
                 channel=self.ref,
@@ -188,6 +202,21 @@ class WeChatChannel(BaseChannel):
             parts=(ContentPart(kind="text", text=text),),
             reply_context=reply_context,
         )
+
+    async def download_media(self, part: ContentPart) -> DownloadedMedia | None:
+        """公众号图片：优先用 `PicUrl` 直链，没有则用 `MediaId` 换临时素材。"""
+        if part.kind != "image" or not part.ref:
+            return None
+        if part.ref.startswith("https://"):
+            data, content_type = await transports.get_bytes(part.ref)
+        else:
+            token = await self._token(f"wechat:{self.config['app_id']}")
+            data, content_type = await transports.get_bytes(
+                f"{_API_BASE}/cgi-bin/media/get",
+                params={"access_token": token, "media_id": part.ref},
+            )
+        media_type = content_type if content_type.startswith("image/") else "image/jpeg"
+        return DownloadedMedia(data=data, filename=f"{part.ref[-24:]}.jpg", media_type=media_type)
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:
         cache_key = f"wechat:{self.config['app_id']}"

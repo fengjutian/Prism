@@ -270,7 +270,7 @@ async def process_channel_event(
                     )
                     return
 
-                runtime.attached_channel(channel)
+                impl = runtime.attached_channel(channel)
                 manager = runtime.get_manager()
 
                 async def processor(inbound: InboundMessage):

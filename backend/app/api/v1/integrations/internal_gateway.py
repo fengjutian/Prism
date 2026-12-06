@@ -72,8 +72,12 @@ async def require_gateway_service(request: Request, response: Response) -> None:
     body = await request.body()
     if len(body) > settings.channel_gateway_internal_max_bytes:
         raise HTTPException(status_code=413, detail="网关请求体超过上限")
-    canonical = f"{request.method}\n{request.url.path}\n{timestamp}\n".encode("utf-8") + body
-    if not any(hmac.compare_digest(hmac.new(key.encode("utf-8"), canonical, hashlib.sha256).hexdigest(), signature) for key in keys):
+    canonical = f"{request.method}\n{request.url.path}\n{timestamp}\n".encode() + body
+    expected = [
+        hmac.new(key.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+        for key in keys
+    ]
+    if not any(hmac.compare_digest(item, signature) for item in expected):
         raise HTTPException(status_code=401, detail="网关签名校验失败")
 
 

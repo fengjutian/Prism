@@ -1,8 +1,9 @@
 # 企业信息保密需求文档（PRD）
 
 > 状态：**P0 已实现，P1 大部分已落地；P2 部分落地**（默认关闭）
-> P2 已做：本地 KMS/KEK 信封加密 + 版本轮换双读、备份落盘加密、下载响应水印令牌、规则式分级建议；
-> 未做：真实云 KMS/HSM 对接、可见水印/文档指纹、机器学习自动分级
+> P2 已做：本地 KMS/KEK 信封加密 + 版本轮换双读、备份落盘加密、下载响应水印令牌、
+> 预览层可见水印、规则/LLM 分级建议；
+> 未做：真实云 KMS/HSM 对接、文件级不可见指纹/水印、专用 ML 分类模型
 > 目标版本：P0 进 V0.5，P1 进 V0.6，P2 待排期
 > 关联文档：[安全基线](../../security.md)、[ABAC](abac.md)、[Secret 管理](secrets.md)、
 > [内容审核](guardrails.md)、[审计外部锚定](audit-anchoring.md)、[子代理与团队](../agents/subagents.md)
@@ -480,22 +481,26 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 - `read_backup` 自动识别明文/密文；密文但未配置口令时明确 503，不当作 JSON 硬解析。
 - 旧备份保持明文可读，不需要批量迁移。
 
-### 15.3 下载水印（元数据）
+### 15.3 下载水印（元数据 + 可见层）
 
 - 产物下载与知识库原件下载响应新增 `X-Content-Watermark`：
   `prism-wm.v1.<base64url(payload)>.<hmac>`，payload 含租户、操作人、资源、级别、时间。
 - 用 `SECRETS_KEY` 的 HMAC 签名；没配密钥仍生成标记但 `verify_token` 返回 None。
-- **这不是不可抵赖水印**：没有屏幕水印/文档指纹，也没有客户端配合；定位是
-  “客户侧网关与审计系统可以回查一次下载的来源”。
+- 前端 `VisibleWatermark` 在知识库原件图片预览、产物 Markdown 预览上叠一层
+  斜向可见水印（当前用户 / 时间 / 级别 / 资源）；PDF 在外部打开时不叠加。
+- **这不是不可抵赖水印**：没有文件级指纹、没有屏幕水印、也没有客户端配合；
+  定位是“下载头可回查 + 预览界面能看见”。
 
-### 15.4 规则式分级建议
+### 15.4 分级建议（规则 / LLM）
 
 - `sensitivity.suggest(name, text)`：L4/L3/L2 关键词规则，取最严格一级，返回
   `{level, reasons, matched}`；只建议、不自动落库。
+- `SENSITIVITY_CLASSIFIER=llm` 时走 `classifier.py`：用现有 AI 网关让模型只输出
+  `{"level":"L1..L4","reason":"..."}`；模型不可用或输出无法解析时**回退规则**，
+  不阻断上传。
 - 内部接口 `POST /api/v1/confidentiality/suggest`（`include_in_schema=False`，
-  READ 权限），前端接入前可先联调；CLI：
-  `python -m scripts.suggest_sensitivity --name 合同.docx --file ...`。
-- 未接前端上传提示与机器学习分类器；规则误报由人工确认兜底。
+  READ 权限）；CLI：`python -m scripts.suggest_sensitivity --name ...`。
+- 未接前端上传提示与专用 ML 分类模型；规则误报由人工确认兜底。
 
 ### 15.5 启用
 
@@ -505,6 +510,8 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
 | `SECRETS_KMS_KEYS` | `{}` | 多版本 KEK，轮换期保留旧版本 |
 | `SECRETS_KMS_ACTIVE_VERSION` | `1` | 当前写新密文用哪把 KEK |
 | `BACKUP_ENCRYPTION_KEY` | 空 | 备份落盘加密口令；空 = 明文 |
+| `SENSITIVITY_CLASSIFIER` | `rules` | `rules` / `llm`；llm 失败回退规则 |
+| `SENSITIVITY_CLASSIFIER_MODEL` | 空 | llm 分类器模型；空 = `MODEL_NAME` |
 
 测试：`tests/governance/test_confidentiality_p2.py`（KMS 轮换/双读、AAD 绑定、
 备份加密、水印令牌、分级建议）+ `tests/execution/test_executor.py` 的下载头断言。

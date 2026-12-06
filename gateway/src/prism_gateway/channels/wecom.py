@@ -27,6 +27,7 @@ from prism_gateway.models import (
     ChannelCapabilities,
     ChannelRef,
     ContentPart,
+    DownloadedMedia,
     InboundMessage,
     OutboundContent,
     Subject,
@@ -153,6 +154,19 @@ class WeComChannel(BaseChannel):
             event_id = "sha1:" + signing.signature("", "", "", encrypted)
         reply_context = {"agent_id": int(self.config["agent_id"])}
 
+        if msg_type == "image":
+            media_id = str(fields.get("MediaId") or "").strip()
+            if media_id:
+                return InboundMessage(
+                    channel=self.ref,
+                    event_id=event_id[:200],
+                    subject=Subject(external_id=external_user_id[:120]),
+                    text="",
+                    parts=(ContentPart(kind="image", ref=media_id, media_type="image/jpeg"),),
+                    unsupported_parts=("image",),
+                    reply_context=reply_context,
+                )
+
         if msg_type != "text":
             return InboundMessage(
                 channel=self.ref,
@@ -175,6 +189,18 @@ class WeComChannel(BaseChannel):
             parts=(ContentPart(kind="text", text=text),),
             reply_context=reply_context,
         )
+
+    async def download_media(self, part: ContentPart) -> DownloadedMedia | None:
+        """企业微信图片：`MediaId` → `cgi-bin/media/get`。"""
+        if part.kind != "image" or not part.ref:
+            return None
+        token = await self._token(f"wecom:{self.config['corp_id']}")
+        data, content_type = await transports.get_bytes(
+            f"{_API_BASE}/cgi-bin/media/get",
+            params={"access_token": token, "media_id": part.ref},
+        )
+        media_type = content_type if content_type.startswith("image/") else "image/jpeg"
+        return DownloadedMedia(data=data, filename=f"{part.ref}.jpg", media_type=media_type)
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:
         cache_key = f"wecom:{self.config['corp_id']}"

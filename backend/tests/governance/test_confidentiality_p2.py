@@ -13,8 +13,8 @@ from app.core.errors import AppError
 from app.services.backup import crypto as backup_crypto
 from app.services.backup.store import read_backup, write_backup
 from app.services.governance import sensitivity, watermark
-from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta
 from app.services.governance.secrets import decrypt_for_aad, decrypt_value, encrypt_for_aad, encrypt_value
+from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta
 from app.services.storage.local import LocalStorageBackend
 
 KEY1 = base64.b64encode(b"a" * 32).decode()

@@ -110,13 +110,38 @@ def test_dingtalk_ignores_non_text_events():
 
 def test_dingtalk_marks_picture_as_unsupported():
     channel = _dingtalk()
-    body = _dingtalk_payload(msgtype="picture")
+    body = _dingtalk_payload(msgtype="picture", picture={"downloadCode": "dc-1"})
     message = channel.parse_inbound(headers=_ding_headers(), query={}, body=body)
     assert message is not None
     assert message.text == ""
-    assert message.parts == ()
     assert message.unsupported_parts == ("image",)
     assert message.subject.external_id == "staff-1"
+    assert message.parts[0].ref == "dc-1"
+
+
+def test_dingtalk_downloads_picture(monkeypatch):
+    import asyncio
+
+    from prism_gateway import ContentPart, transports
+
+    channel = _dingtalk()
+
+    async def fake_token(**kwargs):
+        return "token"
+
+    async def fake_post_json(url, payload, *, headers=None, operation=""):
+        assert payload["downloadCode"] == "dc-1"
+        return {"downloadUrl": "https://down.dingtalk.com/a.jpg"}
+
+    async def fake_get_bytes(url, *, headers=None, params=None):
+        return b"\xff\xd8data", "image/jpeg"
+
+    monkeypatch.setattr(channel, "_access_token", fake_token)
+    monkeypatch.setattr(transports, "post_json", fake_post_json)
+    monkeypatch.setattr(transports, "get_bytes", fake_get_bytes)
+    media = asyncio.run(channel.download_media(ContentPart(kind="image", ref="dc-1")))
+    assert media is not None
+    assert media.media_type == "image/jpeg"
 
 
 def test_dingtalk_rejects_bad_signature():
@@ -225,6 +250,29 @@ def test_wecom_marks_image_as_unsupported():
     assert message.text == ""
     assert message.unsupported_parts == ("image",)
     assert message.subject.external_id == "user-1"
+    assert message.parts[0].ref == "media-1"
+
+
+def test_wecom_downloads_image(monkeypatch):
+    import asyncio
+
+    from prism_gateway import transports
+
+    async def fake_get_bytes(url, *, headers=None, params=None):
+        assert params["media_id"] == "media-1"
+        return b"\xff\xd8\xffdata", "image/jpeg"
+
+    async def fake_token(*args, **kwargs):
+        return "token"
+
+    channel = _wecom()
+    monkeypatch.setattr(transports, "get_bytes", fake_get_bytes)
+    monkeypatch.setattr(channel, "_token", fake_token)
+    from prism_gateway import ContentPart
+
+    media = asyncio.run(channel.download_media(ContentPart(kind="image", ref="media-1")))
+    assert media is not None
+    assert media.media_type == "image/jpeg"
 
 
 def test_wecom_rejects_bad_signature():
@@ -289,6 +337,41 @@ def test_wechat_marks_voice_as_unsupported():
     assert message.text == ""
     assert message.unsupported_parts == ("audio",)
     assert message.subject.external_id == "openid-1"
+
+
+def test_wechat_parses_image_and_downloads_pic_url(monkeypatch):
+    import asyncio
+
+    from prism_gateway import ContentPart, transports
+
+    channel = _wechat(aes=False)
+    ts, nonce = str(int(time.time())), "n"
+    body = (
+        "<xml>"
+        "<FromUserName><![CDATA[openid-1]]></FromUserName>"
+        "<MsgType><![CDATA[image]]></MsgType>"
+        "<PicUrl><![CDATA[https://mmbiz.qpic.cn/a.png]]></PicUrl>"
+        "<MediaId><![CDATA[media-3]]></MediaId>"
+        "<MsgId>9004</MsgId>"
+        "</xml>"
+    )
+    message = channel.parse_inbound(
+        headers={},
+        query={"signature": signing.signature("wx-token", ts, nonce), "timestamp": ts, "nonce": nonce},
+        body=body.encode(),
+    )
+    assert message is not None
+    assert message.parts[0].ref == "https://mmbiz.qpic.cn/a.png"
+    assert message.unsupported_parts == ("image",)
+
+    async def fake_get_bytes(url, *, headers=None, params=None):
+        assert url == "https://mmbiz.qpic.cn/a.png"
+        return b"\x89PNGdata", "image/png"
+
+    monkeypatch.setattr(transports, "get_bytes", fake_get_bytes)
+    media = asyncio.run(channel.download_media(ContentPart(kind="image", ref="https://mmbiz.qpic.cn/a.png")))
+    assert media is not None
+    assert media.media_type == "image/png"
 
 
 def test_wechat_safe_mode_parses():

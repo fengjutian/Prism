@@ -33,6 +33,7 @@ from prism_gateway.models import (
     ChannelCapabilities,
     ChannelRef,
     ContentPart,
+    DownloadedMedia,
     InboundMessage,
     OutboundContent,
     Subject,
@@ -42,6 +43,7 @@ from prism_gateway.models import (
 _MAX_CLOCK_SKEW_SECONDS = 3600
 _TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
 _PUSH_URL = "https://api.dingtalk.com/v1.0/robot/oToMessages/batchSend"
+_FILE_URL = "https://api.dingtalk.com/v1.0/robot/messageFiles/download"
 
 
 class DingTalkConfig(BaseModel):
@@ -155,6 +157,23 @@ class DingTalkChannel(BaseChannel):
             "sender_staff_id": external_user_id,
         }
 
+        if msg_type == "picture":
+            picture = payload.get("picture")
+            download_code = ""
+            if isinstance(picture, dict):
+                download_code = str(picture.get("downloadCode") or "")
+            download_code = download_code or str(payload.get("downloadCode") or "")
+            if download_code:
+                return InboundMessage(
+                    channel=self.ref,
+                    event_id=_event_id(payload, body),
+                    subject=subject,
+                    text="",
+                    parts=(ContentPart(kind="image", ref=download_code, media_type="image/jpeg"),),
+                    unsupported_parts=("image",),
+                    reply_context=reply_context,
+                )
+
         if msg_type != "text":
             # 图片/文件等先不猜内容，明确告诉宿主「这条里有处理不了的部分」，
             # 而不是静默丢弃。真正的下载与解析在 P1 之后单独接。
@@ -181,6 +200,27 @@ class DingTalkChannel(BaseChannel):
             parts=(ContentPart(kind="text", text=text),),
             reply_context=reply_context,
         )
+
+    async def download_media(self, part: ContentPart) -> DownloadedMedia | None:
+        """钉钉图片：downloadCode → 临时 downloadUrl → 字节。"""
+        if part.kind != "image" or not part.ref:
+            return None
+        token = await self._access_token(operation="钉钉下载图片")
+        data = await transports.post_json(
+            _FILE_URL,
+            {"downloadCode": part.ref, "robotCode": self.config["client_id"]},
+            headers={"x-acs-dingtalk-access-token": token},
+            operation="钉钉下载图片",
+        )
+        url = str(data.get("downloadUrl") or "")
+        parsed = urlparse(url)
+        # 只允许钉钉/阿里云域名，避免被伪造响应引到任意地址。
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or not (host.endswith("dingtalk.com") or host.endswith("aliyuncs.com")):
+            raise DeliveryError("钉钉下载地址不在允许域名内")
+        raw, content_type = await transports.get_bytes(url)
+        media_type = content_type if content_type.startswith("image/") else "image/jpeg"
+        return DownloadedMedia(data=raw, filename=f"{part.ref}.jpg", media_type=media_type)
 
     async def send(self, message: InboundMessage, content: OutboundContent) -> None:
         url = str(message.reply_context.get("session_webhook") or "")
