@@ -6,16 +6,18 @@ interface Props {
   /** true 表示当前在首页，锚点链接直接用 #hash。 */
   home?: boolean;
   lang?: 'zh' | 'en';
+  /** 语言切换目标；缺省时按当前路径推导。 */
+  altHref?: string;
 }
 
-const { home = false, lang = 'zh' } = Astro.props;
+const { home = false, lang = 'zh', altHref: altHrefProp } = Astro.props;
 const en = lang === 'en';
 const prefix = en ? '/en' : '';
 const link = (hash: string) => (home ? hash : `${prefix}/${hash}`);
 const docsHref = `${prefix}/docs` || '/docs';
 
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
-const altHref = en ? path.replace(/^\/en/, '') || '/' : `/en${path === '/' ? '' : path}`;
+const altHref = altHrefProp ?? (en ? path.replace(/^\/en/, '') || '/' : `/en${path === '/' ? '' : path}`);
 
 const labels = en
   ? { capabilities: 'Capabilities', architecture: 'Architecture', security: 'Security', docs: 'Docs', start: 'Get started' }
