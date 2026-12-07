@@ -1,7 +1,8 @@
 # 知识库（RAG）
 
 演进计划与验收标准见 [知识库优化需求](knowledge-base-roadmap.md)。
-从公网抓取资料并落库的设计稿见 [网页抓取](web-crawler.md)。
+需要从公网批量收集资料时，可先用独立脚本
+[standalone-crawler.md](../tools/standalone-crawler.md) 抓到本地，再导入知识库。
 
 ## 混合检索
 

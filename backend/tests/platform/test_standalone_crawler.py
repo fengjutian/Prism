@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ def _load_module():
     spec = importlib.util.spec_from_file_location("crawl_site", SCRIPT)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -104,7 +106,7 @@ def test_extract_page_drops_scripts_and_resolves_links():
     assert title == "标题 & 子标题"
     assert "Hello" in text and "第一段 正文" in text
     assert "alert" not in text
-    assert links == ["https://example.com/a"]
+    assert links == ["https://example.com/a", "https://example.com/docs/a"]
 
 
 def test_page_paths_stay_inside_output(tmp_path: Path):
@@ -142,17 +144,17 @@ def test_crawl_saves_pages_manifest_and_resumes(tmp_path: Path):
     pages = {
         "https://example.com/": _page(
             "https://example.com/",
-            '<html><head><title>Home</title></head><body>'
+            "<html><head><title>Home</title></head><body>"
             '<a href="/a">A</a><a href="/b">B</a>'
             '<a href="https://other.example/x">External</a></body></html>',
         ),
         "https://example.com/a": _page(
             "https://example.com/a",
-            '<html><head><title>A</title></head><body>Alpha</body></html>',
+            "<html><head><title>A</title></head><body>Alpha</body></html>",
         ),
         "https://example.com/b": _page(
             "https://example.com/b",
-            '<html><head><title>B</title></head><body>Beta</body></html>',
+            "<html><head><title>B</title></head><body>Beta</body></html>",
         ),
     }
     fetcher = FakeFetcher(pages)
@@ -184,6 +186,17 @@ def test_crawl_saves_pages_manifest_and_resumes(tmp_path: Path):
     )
     assert second_fetcher.calls == []
     assert (second.attempted, second.saved, second.resumed) == (0, 0, 3)
+
+    # 本地文件被删掉时不能误以为还能复用，应该重抓这一页。
+    (tmp_path / records[0]["text_path"]).unlink()
+    third = crawl_site.crawl(
+        ["https://example.com/"],
+        _config(tmp_path),
+        FakeFetcher(pages),
+        log=lambda _: None,
+    )
+    assert third.attempted == 1
+    assert third.saved == 1
 
 
 def test_crawl_respects_depth_and_page_budget(tmp_path: Path):

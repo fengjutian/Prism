@@ -36,6 +36,8 @@ e2e-artifacts/
 
 # 浏览器冒烟测试截图（可重新生成，不入库）
 frontend/e2e/shots/
+# 独立爬虫的默认输出目录（scripts/crawl_site.py）
+crawl-data/
 
 # 临时重定向出来的测试日志（我习惯把 pytest 输出写到这里，别入库）
 pytest.log

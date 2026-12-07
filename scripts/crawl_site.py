@@ -100,6 +100,14 @@ _BLOCK_TAGS = {
     "ul",
 }
 _TEXT_TYPES = ("text/html", "application/xhtml+xml")
+_WINDOWS_RESERVED = {
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    *(f"COM{index}" for index in range(1, 10)),
+    *(f"LPT{index}" for index in range(1, 10)),
+}
 
 
 class CrawlError(Exception):
@@ -221,13 +229,18 @@ def site_key(url: str) -> tuple[str, int | None]:
 
 
 def origin_of(url: str) -> str:
+    """返回 `scheme://host[:port]`；默认端口省略，便于拼 `robots.txt`。"""
     parsed = urlparse(url)
     scheme = parsed.scheme.lower()
     host = (parsed.hostname or "").lower().rstrip(".")
     if ":" in host:
         host = f"[{host}]"
-    port = parsed.port or _default_port(scheme)
-    return f"{scheme}://{host}:{port}"
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None
+    netloc = host if port in (None, _default_port(scheme)) else f"{host}:{port}"
+    return f"{scheme}://{netloc}"
 
 
 def _is_private_ip(value: str) -> bool:
@@ -407,6 +420,8 @@ def _safe_component(value: str, fallback: str, *, limit: int = 60) -> str:
     cleaned = re.sub(r"_+", "_", cleaned)
     if not cleaned:
         cleaned = fallback
+    if cleaned.upper() in _WINDOWS_RESERVED:
+        cleaned = f"_{cleaned}"
     return cleaned[:limit].rstrip("._-") or fallback
 
 
@@ -417,6 +432,8 @@ def page_paths(out_dir: Path, canonical_url: str) -> tuple[Path, Path]:
     if parsed.port:
         host = f"{host}_{parsed.port}"
     path = unquote(parsed.path).strip("/") or "index"
+    if path.lower().endswith((".html", ".htm", ".xhtml")):
+        path = path.rsplit(".", 1)[0]
     slug = _safe_component(path.replace("/", "_"), "index")
     digest = hashlib.sha256(canonical_url.encode("utf-8")).hexdigest()[:8]
     stem = f"{slug}-{digest}"
@@ -523,7 +540,9 @@ class Fetcher:
         self.user_agent = user_agent
         self.allow_private = allow_private
         self._opener = build_opener(
-            SafeRedirectHandler(allow_private=allow_private, max_redirects=max_redirects)
+            SafeRedirectHandler(
+                allow_private=allow_private, max_redirects=max_redirects
+            )
         )
 
     def fetch(self, url: str, *, accept_error: bool = False) -> FetchResult:
@@ -548,10 +567,14 @@ class Fetcher:
             raise CrawlError(f"网络错误：{exc}") from exc
 
         with response:
-            status = int(getattr(response, "status", None) or getattr(response, "code", 0) or 0)
+            status = int(
+                getattr(response, "status", None) or getattr(response, "code", 0) or 0
+            )
             final_url = response.geturl()
             content_type = response.headers.get("Content-Type", "") or ""
-            content_encoding = (response.headers.get("Content-Encoding", "") or "").lower()
+            content_encoding = (
+                response.headers.get("Content-Encoding", "") or ""
+            ).lower()
             try:
                 raw = response.read(self.max_bytes + 1)
             except (OSError, ValueError) as exc:
@@ -580,7 +603,9 @@ class Fetcher:
 
 
 class RobotsCache:
-    def __init__(self, fetcher: Fetcher, user_agent: str, *, enabled: bool = True) -> None:
+    def __init__(
+        self, fetcher: Fetcher, user_agent: str, *, enabled: bool = True
+    ) -> None:
         self.fetcher = fetcher
         self.user_agent = user_agent
         self.enabled = enabled
@@ -595,7 +620,10 @@ class RobotsCache:
         try:
             result = self.fetcher.fetch(f"{origin}/robots.txt", accept_error=True)
         except CrawlError as exc:
-            print(f"警告：{origin}/robots.txt 读取失败，按放行处理（{exc.message}）", file=sys.stderr)
+            print(
+                f"警告：{origin}/robots.txt 读取失败，按放行处理（{exc.message}）",
+                file=sys.stderr,
+            )
             self._cache[origin] = entry
             return entry
         if result.status in (401, 403):
@@ -608,7 +636,10 @@ class RobotsCache:
         elif result.status in (404, 410):
             entry.parser = None
         else:
-            print(f"警告：{origin}/robots.txt 返回 {result.status}，按放行处理", file=sys.stderr)
+            print(
+                f"警告：{origin}/robots.txt 返回 {result.status}，按放行处理",
+                file=sys.stderr,
+            )
         self._cache[origin] = entry
         return entry
 
@@ -667,11 +698,25 @@ def _record_base(
     }
 
 
-def _in_scope(url: str, allowed_sites: set[tuple[str, int | None]], same_origin: bool) -> bool:
+def _saved_files_exist(record: dict[str, Any], out_dir: Path) -> bool:
+    """已经 saved 的记录，如果本地文件被人删了，应该允许重抓。"""
+    if record.get("status") != "saved":
+        return True
+    paths = [
+        str(path) for path in (record.get("html_path"), record.get("text_path")) if path
+    ]
+    return bool(paths) and all((out_dir / path).is_file() for path in paths)
+
+
+def _in_scope(
+    url: str, allowed_sites: set[tuple[str, int | None]], same_origin: bool
+) -> bool:
     return not same_origin or site_key(url) in allowed_sites
 
 
-def _matches_patterns(url: str, include: tuple[re.Pattern[str], ...], exclude: tuple[re.Pattern[str], ...]) -> bool:
+def _matches_patterns(
+    url: str, include: tuple[re.Pattern[str], ...], exclude: tuple[re.Pattern[str], ...]
+) -> bool:
     if any(pattern.search(url) for pattern in exclude):
         return False
     if include and not any(pattern.search(url) for pattern in include):
@@ -725,7 +770,7 @@ def crawl(
         previous = manifest.get(url)
         if previous and not config.refresh:
             retry = config.retry_failed and previous.get("status") == "failed"
-            if not retry:
+            if not retry and _saved_files_exist(previous, config.out_dir):
                 summary.resumed += 1
                 # 续跑时不重抓已保存页，但要接着走它记录下来的下一层链接。
                 if depth < config.max_depth:
@@ -784,7 +829,9 @@ def crawl(
         is_html = any(item in content_type for item in _TEXT_TYPES)
         is_plain = content_type.startswith("text/plain")
         if not content_type:
-            is_html = page.body.lstrip()[:15].lower().startswith((b"<!doctype", b"<html"))
+            is_html = (
+                page.body.lstrip()[:15].lower().startswith((b"<!doctype", b"<html"))
+            )
         if not is_html and not is_plain:
             summary.skipped += 1
             manifest.append(
@@ -881,7 +928,7 @@ def _fallback_title(url: str) -> str:
 
 
 def _configure_output() -> None:
-    """重定向到文件时统一 UTF-8；控制台只替换不可编码字符，避免中文路径报错。"""
+    """重定向时统一 UTF-8；控制台只替换不可编码字符，避免中文路径让进程崩掉。"""
     for stream in (sys.stdout, sys.stderr):
         try:
             if not stream.isatty():
@@ -892,7 +939,9 @@ def _configure_output() -> None:
             pass
 
 
-def _compile_patterns(values: list[str], parser: argparse.ArgumentParser, label: str) -> tuple[re.Pattern[str], ...]:
+def _compile_patterns(
+    values: list[str], parser: argparse.ArgumentParser, label: str
+) -> tuple[re.Pattern[str], ...]:
     compiled: list[re.Pattern[str]] = []
     for value in values:
         try:
@@ -915,21 +964,54 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("urls", nargs="+", help="种子 URL，可写多个")
-    parser.add_argument("-o", "--out", type=Path, default=DEFAULT_OUT, help="输出目录（默认 crawl-data）")
-    parser.add_argument("--max-depth", type=int, default=2, help="跟链接的深度，0 只抓种子（默认 2）")
-    parser.add_argument("--max-pages", type=int, default=50, help="最多尝试抓取多少页（默认 50）")
+    parser.add_argument(
+        "-o",
+        "--out",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="输出目录（默认 crawl-data）",
+    )
+    parser.add_argument(
+        "--max-depth", type=int, default=2, help="跟链接的深度，0 只抓种子（默认 2）"
+    )
+    parser.add_argument(
+        "--max-pages", type=int, default=50, help="最多尝试抓取多少页（默认 50）"
+    )
     parser.add_argument(
         "--same-origin",
         action=argparse.BooleanOptionalAction,
         default=True,
         help="只跟同站点（host+端口，允许 http/https）的链接（默认开启）",
     )
-    parser.add_argument("--delay", type=float, default=1.0, help="每页之间的最小间隔秒数（默认 1.0）")
-    parser.add_argument("--timeout", type=float, default=20.0, help="单页超时秒数（默认 20）")
-    parser.add_argument("--max-bytes", type=int, default=2 * 1024 * 1024, help="单页最大字节数（默认 2 MB）")
-    parser.add_argument("--max-redirects", type=int, default=5, help="跳转上限（默认 5）")
-    parser.add_argument("--include", action="append", default=[], metavar="REGEX", help="只跟匹配的 URL，可重复")
-    parser.add_argument("--exclude", action="append", default=[], metavar="REGEX", help="跳过匹配的 URL，可重复")
+    parser.add_argument(
+        "--delay", type=float, default=1.0, help="每页之间的最小间隔秒数（默认 1.0）"
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=20.0, help="单页超时秒数（默认 20）"
+    )
+    parser.add_argument(
+        "--max-bytes",
+        type=int,
+        default=2 * 1024 * 1024,
+        help="单页最大字节数（默认 2 MB）",
+    )
+    parser.add_argument(
+        "--max-redirects", type=int, default=5, help="跳转上限（默认 5）"
+    )
+    parser.add_argument(
+        "--include",
+        action="append",
+        default=[],
+        metavar="REGEX",
+        help="只跟匹配的 URL，可重复",
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="REGEX",
+        help="跳过匹配的 URL，可重复",
+    )
     parser.add_argument(
         "--respect-robots",
         action=argparse.BooleanOptionalAction,
@@ -940,9 +1022,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-robots",
         dest="respect_robots",
         action="store_false",
-        help=argparse.SUPPRESS,
+        help="不读取 robots.txt（等价于 --no-respect-robots）",
     )
-    parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT, help="请求 User-Agent")
+    parser.add_argument(
+        "--user-agent", default=DEFAULT_USER_AGENT, help="请求 User-Agent"
+    )
     parser.add_argument(
         "--format",
         choices=("both", "html", "text"),
@@ -950,9 +1034,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="保存 raw HTML、正文，或两者都存（默认 both）",
     )
     parser.add_argument("--refresh", action="store_true", help="重抓已保存页面")
-    parser.add_argument("--retry-failed", action="store_true", help="只重试 manifest 里失败的页面")
-    parser.add_argument("--allow-private", action="store_true", help="允许本机/私网地址（仅调试用）")
-    parser.add_argument("--fail-on-error", action="store_true", help="有页面失败时以退出码 1 结束")
+    parser.add_argument(
+        "--retry-failed", action="store_true", help="只重试 manifest 里失败的页面"
+    )
+    parser.add_argument(
+        "--allow-private", action="store_true", help="允许本机/私网地址（仅调试用）"
+    )
+    parser.add_argument(
+        "--fail-on-error", action="store_true", help="有页面失败时以退出码 1 结束"
+    )
     parser.add_argument("--quiet", action="store_true", help="只输出最终汇总")
     return parser
 
@@ -1006,12 +1096,20 @@ def main(argv: list[str] | None = None) -> int:
         max_redirects=args.max_redirects,
     )
     if args.allow_private:
-        print("警告：已关闭私网地址拦截（--allow-private），只应在本机调试使用", file=sys.stderr)
+        print(
+            "警告：已关闭私网地址拦截（--allow-private），只应在本机调试使用",
+            file=sys.stderr,
+        )
 
     try:
-        summary = crawl(seeds, config, fetcher, log=lambda message: print(message, file=sys.stderr))
+        summary = crawl(
+            seeds, config, fetcher, log=lambda message: print(message, file=sys.stderr)
+        )
     except KeyboardInterrupt:
-        print("\n已中断；已写入的页面和 manifest 保留，可用 --retry-failed 续跑", file=sys.stderr)
+        print(
+            "\n已中断；已写入的页面和 manifest 保留，可用 --retry-failed 续跑",
+            file=sys.stderr,
+        )
         return 130
 
     print(
