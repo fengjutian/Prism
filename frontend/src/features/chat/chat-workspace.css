@@ -139,6 +139,14 @@
 .chat-workspace .chat-head {
   padding-inline: var(--workspace-padding);
 }
+.chat-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat-title .ui-button {
+  flex: none;
+}
 .chat-workspace .chat-transcript,
 .chat-workspace .composer {
   width: 100%;

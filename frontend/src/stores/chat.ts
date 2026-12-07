@@ -393,11 +393,18 @@ export const useChat = create<ChatState>((set, get) => ({
     let settled = false;
     let failed = false;
     const refreshConversation = async () => {
+      const withFreshTitle = (item: Conversation, updated: Conversation) =>
+        item.title === conversation.title ? updated : {...updated, title: item.title};
       try {
         const updated = await api.conversation(conversationId);
         set((current) => ({
-          conversation: current.conversation?.id === conversationId ? updated : current.conversation,
-          conversations: current.conversations.map((item) => (item.id === conversationId ? updated : item)),
+          conversation:
+            current.conversation?.id === conversationId
+              ? withFreshTitle(current.conversation, updated)
+              : current.conversation,
+          conversations: current.conversations.map((item) =>
+            item.id === conversationId ? withFreshTitle(item, updated) : item,
+          ),
         }));
       } catch {
         // The messages are already delivered. A transient title refresh

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
@@ -661,6 +661,14 @@ class AgentRuntime:
         history = [
             ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"}
         ]
+        if conversation.title == "New conversation":
+            first_prompt = next((m.content for m in history if m.role == "user" and m.content.strip()), "")
+            if title := _title_from_first_message(first_prompt):
+                db.execute(
+                    update(Conversation)
+                    .where(Conversation.id == conversation.id, Conversation.title == "New conversation")
+                    .values(title=title)
+                )
 
         summary = await self._ensure_summary(db, conversation, agent, history, system_prompt, run_id=run_id)
         context_parts["summary"] = len(summary) if summary else 0
@@ -1127,17 +1135,6 @@ class AgentRuntime:
         # 因此必须显式推进 updated_at，否则会话列表按 updated_at 的排序永远反映不出新活动。
         conversation = db.get(Conversation, state.run.conversation_id)
         if conversation is not None:
-            # A newly-created chat should stop looking unnamed as soon as its
-            # first turn succeeds.  Only replace the product default: an
-            # explicitly supplied or manually edited title always wins.
-            if conversation.title == "New conversation":
-                user_messages = db.scalar(
-                    select(func.count())
-                    .select_from(Message)
-                    .where(Message.conversation_id == conversation.id, Message.role == "user")
-                )
-                if user_messages == 1:
-                    conversation.title = _title_from_first_message(state.user_content)
             conversation.updated_at = now_utc()
 
         # 实际服务这次运行的上游与 token 来源。

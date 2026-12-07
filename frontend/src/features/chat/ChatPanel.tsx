@@ -1,6 +1,6 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
-import {Button, Collapse, Empty, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, History, PanelLeftClose, PanelLeftOpen, Sparkles, Trash2, Wrench} from "lucide-react";
+import {Button, Collapse, Empty, Input, Modal, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
+import {Bot, History, PanelLeftClose, PanelLeftOpen, Pencil, Sparkles, Trash2, Wrench} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
@@ -108,10 +108,33 @@ export function ChatPanel({
   const messagesFailed = useChat((state) => state.messagesFailed);
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
+  const [savingTitle, setSavingTitle] = useState(false);
   const [distilling, setDistilling] = useState(false);
   const [distillNote, setDistillNote] = useState("");
   const [selection, setSelection] = useState<{conversationId: string; items: Artifact[]} | null>(null);
   const selected = selection?.conversationId === conversation?.id ? (selection?.items ?? []) : [];
+  const firstPrompt = (
+    messages.find((message) => message.role === "user" && message.content.trim())?.content ?? pendingText
+  )
+    .trim()
+    .replace(/\s+/g, " ");
+  const defaultTitle = firstPrompt.length > 60 ? `${firstPrompt.slice(0, 57).trimEnd()}...` : firstPrompt;
+  const currentTitle =
+    conversation?.title === "New conversation" ? defaultTitle || t("新会话") : conversation?.title;
+
+  async function saveTitle() {
+    if (!titleEdit || titleEdit.id !== conversation?.id || savingTitle || !titleEdit.value.trim()) return;
+    setSavingTitle(true);
+    try {
+      await renameConversation(titleEdit.id, titleEdit.value.trim());
+      setTitleEdit(null);
+    } catch (error) {
+      useUi.getState().handle(error);
+    } finally {
+      setSavingTitle(false);
+    }
+  }
 
   async function distillMemory() {
     if (!conversation || distilling) return;
@@ -163,7 +186,13 @@ export function ChatPanel({
                   aria-pressed={conversation?.id === item.id}
                   onClick={() => openConversation(item)}
                 >
-                  <span>{item.title === "New conversation" ? t("新会话") : item.title}</span>
+                  <span>
+                    {item.id === conversation?.id
+                      ? currentTitle
+                      : item.title === "New conversation"
+                        ? t("新会话")
+                        : item.title}
+                  </span>
                 </ShadButton>
                 <Popconfirm
                   title={t("删除这个会话？")}
@@ -280,7 +309,17 @@ export function ChatPanel({
           <>
             <div className="chat-head">
               <div>
-                <b>{conversation.title === "New conversation" ? t("新会话") : conversation.title}</b>
+                <div className="chat-title">
+                  <b>{currentTitle}</b>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<Pencil size={14} aria-hidden="true" />}
+                    aria-label={t("编辑会话标题")}
+                    title={t("编辑会话标题")}
+                    onClick={() => setTitleEdit({id: conversation.id, value: currentTitle ?? ""})}
+                  />
+                </div>
                 <small>
                   {activeAgent?.name} · {conversation.model ?? activeAgent?.model}
                 </small>
@@ -292,7 +331,7 @@ export function ChatPanel({
                     agentId={activeAgent.id}
                     conversationId={conversation.id}
                     kind="title"
-                    source={conversation.title}
+                    source={currentTitle ?? conversation.title}
                     disabled={busy || preparing || !messages.some((message) => message.role === "user")}
                     onApply={(title) => renameConversation(conversation.id, title)}
                   />
@@ -329,6 +368,26 @@ export function ChatPanel({
                 {distillNote && <small className="muted">{distillNote}</small>}
               </div>
             </div>
+            <Modal
+              open={titleEdit?.id === conversation.id}
+              title={t("编辑会话标题")}
+              confirmLoading={savingTitle}
+              onCancel={() => {
+                if (!savingTitle) setTitleEdit(null);
+              }}
+              onOk={() => void saveTitle()}
+              okText={t("保存")}
+              cancelText={t("取消")}
+            >
+              <Input
+                aria-label={t("编辑会话标题")}
+                value={titleEdit?.value ?? ""}
+                maxLength={200}
+                disabled={savingTitle}
+                onChange={(event) => setTitleEdit({id: conversation.id, value: event.target.value})}
+                onPressEnter={() => void saveTitle()}
+              />
+            </Modal>
             <ChatMessages
               messages={messages}
               agent={activeAgent}
@@ -340,7 +399,10 @@ export function ChatPanel({
               streamLogs={streamLogs}
               renderActions={(id, content) => {
                 const index = messages.findIndex((message) => message.id === id);
-                const prompt = messages.slice(0, index).reverse().find((message) => message.role === "user");
+                const prompt = messages
+                  .slice(0, index)
+                  .reverse()
+                  .find((message) => message.role === "user");
                 return (
                   <ReplyActions
                     conversationId={conversation.id}
@@ -411,7 +473,9 @@ export function ChatPanel({
                 <div className="chat-approval-note" role="status">
                   <div>
                     <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.prompt}</div>
-                    {interruptedReply.partial && <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.partial}</div>}
+                    {interruptedReply.partial && (
+                      <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.partial}</div>
+                    )}
                     <div>{interruptedReply.message}</div>
                   </div>
                   {interruptedReply.retry && (
@@ -421,14 +485,21 @@ export function ChatPanel({
                   )}
                 </div>
               )}
-              {!messages.length && !busy && !messagesLoading && !messagesFailed &&
+              {!messages.length &&
+                !busy &&
+                !messagesLoading &&
+                !messagesFailed &&
                 interruptedReply?.conversationId !== conversation.id && (
-                <div className="chat-message-empty">
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("输入第一条任务开始对话。")} />
-                </div>
-              )}
+                  <div className="chat-message-empty">
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("输入第一条任务开始对话。")} />
+                  </div>
+                )}
             </ChatMessages>
-            <ConversationApprovals key={conversation.id} conversationId={conversation.id} approvalId={approvalId} />
+            <ConversationApprovals
+              key={conversation.id}
+              conversationId={conversation.id}
+              approvalId={approvalId}
+            />
             <ConversationHistory
               conversationId={conversation.id}
               open={historyOpen}
@@ -479,14 +550,19 @@ export function ChatPanel({
               send={async (files) => {
                 const wordCommand = /^\s*(?:生成|导出)\s*word(?:\s*(?:格式|文档|文件))?[。！!]?\s*$/i;
                 if (!files?.length && !selected.length && wordCommand.test(input)) {
-                  const reply = [...messages].reverse().find((message) => message.role === "assistant" && message.content.trim());
+                  const reply = [...messages]
+                    .reverse()
+                    .find((message) => message.role === "assistant" && message.content.trim());
                   if (!reply) {
                     useUi.getState().setError(t("当前会话没有可导出的回复"));
                     return false;
                   }
                   try {
                     if (!(await downloadWord(conversation.id, reply.id))) return false;
-                    if (useChat.getState().conversation?.id === conversation.id && useChat.getState().input === input) {
+                    if (
+                      useChat.getState().conversation?.id === conversation.id &&
+                      useChat.getState().input === input
+                    ) {
                       setInput("");
                     }
                     return true;
