@@ -11,6 +11,7 @@ import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "../../../shared/ui/AgentAvatar";
 import {UserAvatar} from "../../../shared/ui/UserAvatar";
+import {Tooltip} from "../../../shared/ui/kit";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
@@ -275,33 +276,32 @@ export function ChatMessages({
             const preview = question.content.trim().split("\n", 1)[0]?.slice(0, 100);
             const label = [t("第 {0} 轮提问", index + 1), preview].filter(Boolean).join(" · ");
             return (
-              <button
-                key={question.id}
-                type="button"
-                title={label}
-                aria-label={label}
-                aria-controls={anchor}
-                aria-current={(activeQuestion ?? questions[0]?.id) === question.id ? "location" : undefined}
-                onClick={() => {
-                  const container = scroller.current;
-                  const target = document.getElementById(anchor);
-                  if (!container || !target) return;
-                  const top =
-                    container.scrollTop +
-                    target.getBoundingClientRect().top -
-                    container.getBoundingClientRect().top -
-                    8;
-                  const spacer = jumpSpace.current;
-                  if (spacer) {
-                    const extra = container.clientHeight + top - container.scrollHeight + spacer.offsetHeight;
-                    spacer.style.height = extra > 0 ? `${Math.ceil(extra)}px` : "";
-                  }
-                  container.scrollTo({top});
-                  setActiveQuestion(question.id);
-                }}
-              >
-                {preview || label}
-              </button>
+              <Tooltip key={question.id} title={preview || label}>
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-controls={anchor}
+                  aria-current={(activeQuestion ?? questions[0]?.id) === question.id ? "location" : undefined}
+                  onClick={() => {
+                    const container = scroller.current;
+                    const target = document.getElementById(anchor);
+                    if (!container || !target) return;
+                    const top =
+                      container.scrollTop +
+                      target.getBoundingClientRect().top -
+                      container.getBoundingClientRect().top -
+                      8;
+                    const spacer = jumpSpace.current;
+                    if (spacer) {
+                      const extra =
+                        container.clientHeight + top - container.scrollHeight + spacer.offsetHeight;
+                      spacer.style.height = extra > 0 ? `${Math.ceil(extra)}px` : "";
+                    }
+                    container.scrollTo({top});
+                    setActiveQuestion(question.id);
+                  }}
+                />
+              </Tooltip>
             );
           })}
         </nav>

@@ -330,8 +330,8 @@
 }
 
 .chat-transcript.has-question-nav {
-  --question-nav-width: clamp(96px, 16%, 176px);
-  padding-inline-end: calc(var(--question-nav-width) + 8px);
+  --question-nav-width: 24px;
+  padding-inline-end: calc(var(--question-nav-width) + 4px);
 }
 
 .chat-question-nav {
@@ -341,6 +341,7 @@
   width: var(--question-nav-width);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4px;
   padding-block: 8px;
   overflow: auto;
@@ -349,26 +350,32 @@
 
 .chat-question-nav button {
   flex: none;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 12px;
-  text-align: start;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 
-.chat-question-nav button:hover,
-.chat-question-nav button:focus-visible,
-.chat-question-nav button[aria-current="location"] {
-  border-color: var(--accent);
-  color: var(--accent);
+.chat-question-nav button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+}
+
+.chat-question-nav button:hover::before,
+.chat-question-nav button:focus-visible::before {
   background: var(--accent-soft);
+}
+
+.chat-question-nav button[aria-current="location"]::before {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .chat-question-jump-space {
