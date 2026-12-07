@@ -438,14 +438,20 @@
 .studio-tool-list {
   display: flex;
   flex-direction: column;
+  max-height: 320px;
+  min-height: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
-  overflow: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
   background: var(--surface);
 }
 
 .studio-tool {
   display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;

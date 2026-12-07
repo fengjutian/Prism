@@ -1420,7 +1420,7 @@ export function AgentStudio() {
                 ) : toolsState.error ? (
                   <Alert type="error" showIcon message={t("工具清单加载失败：{0}", toolsState.error)} />
                 ) : toolsState.items.length ? (
-                  <div className="studio-tool-list">
+                  <div className="studio-tool-list" role="region" aria-label={t("当前可用的工具")} tabIndex={0}>
                     {toolsState.items.map((tool) => (
                       <div key={tool.name} className="studio-tool">
                         <div className="studio-tool-copy">
