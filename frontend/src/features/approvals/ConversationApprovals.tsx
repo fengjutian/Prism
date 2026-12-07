@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {api} from "../../api";
+import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button, Space} from "../../shared/ui/kit";
@@ -37,7 +37,7 @@ export function ConversationApprovals({conversationId, approvalId}: {
   }, [conversationId, approvalId, revision]);
 
   const onError = (error: unknown) => {
-    if (error instanceof Error && error.message.includes("run_cancelled")) {
+    if (error instanceof ApiError && error.code === "run_cancelled") {
       useUi.getState().setNotice(t("任务已停止"));
       refresh();
       return;
@@ -81,9 +81,18 @@ export function ConversationApprovals({conversationId, approvalId}: {
       )}
       {items.map((item) => (
         <section key={item.id} className="chat-approval-card">
-          <h3>{item.tool_name === ASK_USER_TOOL ? t("Agent 有问题想确认") : t("工具需要批准")}</h3>
+          <h3>{decidingId === item.id
+            ? t("任务续跑")
+            : item.tool_name === ASK_USER_TOOL ? t("Agent 有问题想确认") : t("工具需要批准")}</h3>
           {item.tool_name === ASK_USER_TOOL ? (
-            <AskUserForm item={item} busy={busy} onError={onError} onAnswered={refresh} onStop={() => stop(item)} />
+            <AskUserForm
+              item={item}
+              busy={busy}
+              onError={onError}
+              onAnswered={refresh}
+              onStop={() => stop(item)}
+              onSendingChange={(sending) => setDecidingId(sending ? item.id : null)}
+            />
           ) : decidingId === item.id ? (
             <div className="chat-approval-running" role="status">
               <span>{t("正在处理审批并继续任务…")}</span>

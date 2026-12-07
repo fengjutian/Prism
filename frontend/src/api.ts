@@ -170,11 +170,13 @@ export class ApiError extends Error {
   readonly status: number;
   /** 仅 status===0（请求没有拿到 HTTP 响应）时有意义。 */
   readonly failure: ApiFailure | "";
-  constructor(message: string, status: number, failure: ApiFailure | "" = "") {
+  readonly code?: string;
+  constructor(message: string, status: number, failure: ApiFailure | "" = "", code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.failure = failure;
+    this.code = code;
   }
 }
 
@@ -254,16 +256,25 @@ function authedInit(init: RequestInit | undefined, key: string): RequestInit {
 }
 
 /** 把后端的统一错误信封翻译成可展示的文案，附上 request_id 便于排查。 */
-async function describeError(res: Response): Promise<string> {
+async function readError(res: Response): Promise<{message: string; code?: string}> {
   const text = await res.text();
   try {
     const body = JSON.parse(text);
     const err = body?.error;
-    if (err?.message) return err.request_id ? `${err.message}（${err.request_id}）` : err.message;
+    if (typeof err?.message === "string") {
+      return {
+        message: err.request_id ? `${err.message}（${err.request_id}）` : err.message,
+        code: typeof err.code === "string" ? err.code : undefined,
+      };
+    }
   } catch {
     /* 非 JSON，回退到原文 */
   }
-  return text || `HTTP ${res.status}`;
+  return {message: text || `HTTP ${res.status}`};
+}
+
+async function describeError(res: Response): Promise<string> {
+  return (await readError(res)).message;
 }
 
 /**
@@ -325,7 +336,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(await describeTransportFailure(base), 0, "unreachable");
   }
   try {
-    if (!res.ok) throw new ApiError(await describeError(res), res.status);
+    if (!res.ok) {
+      const {message, code} = await readError(res);
+      throw new ApiError(message, res.status, "", code);
+    }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   } catch (error) {

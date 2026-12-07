@@ -21,12 +21,14 @@ export function AskUserForm({
   onError,
   onAnswered,
   onStop,
+  onSendingChange,
 }: {
   item: Approval;
   busy: boolean;
   onError: (err: unknown) => void;
   onAnswered: () => void;
   onStop?: () => Promise<void>;
+  onSendingChange?: (sending: boolean) => void;
 }) {
   const {t} = usePreferences();
   const questions = readQuestions(item.arguments ?? {});
@@ -59,6 +61,7 @@ export function AskUserForm({
 
   const submit = async () => {
     setSending(true);
+    onSendingChange?.(true);
     try {
       await api.answerApproval(
         item.id,
@@ -72,6 +75,7 @@ export function AskUserForm({
       onError(err);
     } finally {
       setSending(false);
+      onSendingChange?.(false);
     }
   };
 

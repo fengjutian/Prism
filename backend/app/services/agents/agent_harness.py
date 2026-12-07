@@ -410,13 +410,15 @@ class HarnessRun:
     # 非流式
     # ------------------------------------------------------------------
 
-    async def run(self) -> tuple[Message, Message]:
+    async def run(self, *, commit_before_model: bool = False) -> tuple[Message, Message]:
         hit = self._cache_hit()
         if hit is not None:
             return self._finish_cache(hit)
         try:
-            async for _ in agent_loop(self._ctx, self._config()):
-                pass
+            async for event in agent_loop(self._ctx, self._config()):
+                if commit_before_model and isinstance(event, TurnStarted):
+                    # 审批续跑不能在等待模型时持有 SQLite 写锁，否则停止请求无法鉴权。
+                    self._db.commit()
         except ToolApprovalInterrupt as exc:
             self._pause(exc)
             raise exc.payload from exc

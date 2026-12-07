@@ -994,7 +994,7 @@ class AgentRuntime:
         # 续跑与非流式对话共用同一条循环：只是起始轮次不同。
         from app.services.agents.agent_harness import HarnessRun
 
-        return await HarnessRun(self, db, state).run()
+        return await HarnessRun(self, db, state).run(commit_before_model=True)
 
     async def _ensure_summary(
         self,

@@ -21,7 +21,7 @@ from app.schemas.dto import ApprovalPending, ErrorEnvelope
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.agents.subagents import SPAWN_TOOL_NAME
 from app.services.execution.run_stream import get_run_hub
-from app.services.execution.runs import STATUS_FAILED, STATUS_WAITING_APPROVAL, finalize_failure
+from app.services.execution.runs import STATUS_FAILED, STATUS_RUNNING, STATUS_WAITING_APPROVAL, finalize_failure
 from app.services.governance.approvals import APPROVAL_PENDING, pending_info
 from app.services.tooling.tool_gateway import ToolCallOutcome
 
@@ -53,8 +53,14 @@ def cancellable_approval_run(db: Session, run: Run, principal_key_id: str):
             if candidate_id is None:
                 continue
             candidate = db.get(Run, candidate_id)
-            if candidate is not None and candidate.status in {"running", STATUS_WAITING_APPROVAL}:
-                finalize_failure(db, run_id=candidate_id, error_code="run_cancelled", error_message="任务已停止", fallback={})
+            if candidate is not None and candidate.status in {STATUS_RUNNING, STATUS_WAITING_APPROVAL}:
+                finalize_failure(
+                    db,
+                    run_id=candidate_id,
+                    error_code="run_cancelled",
+                    error_message="任务已停止",
+                    fallback={},
+                )
         raise AppError("run_cancelled", "任务已停止", status_code=409) from None
     finally:
         channel.close()
