@@ -181,14 +181,8 @@ def ensure_skill_tools(db: Session) -> list[str]:
 
     默认**停用**：这一组工具会往外网取东西、会写数据库，
     该由管理员在工具页显式启用，而不是随平台一起默认开启。
-
-    这道开关自己判，不依赖调用方：设置页改完会直接调这个函数重新扫一遍，
-    关着的时候它必须是空操作。
+    （是否调用由调用方判定，见 `ensure_builtin_capabilities` 与运行时设置同步。）
     """
-    from app.core.config import settings
-
-    if not settings.skill_manager_tools_enabled:
-        return []
     created: list[str] = []
     for tool in SKILL_TOOLS:
         existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == tool.name))

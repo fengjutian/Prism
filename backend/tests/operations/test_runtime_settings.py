@@ -490,10 +490,13 @@ def test_browser_switch_registers_browser_tools(client, monkeypatch):
     assert {"browser.navigate", "browser.screenshot"} <= names
 
 
-def test_skill_switch_stays_off_by_default(client, monkeypatch):
-    """开关关着重新扫一遍，不该把工具注册出来。"""
-    from app.services.tooling.skill_tools import ensure_skill_tools
-
+def test_skill_switch_off_does_not_register(client, monkeypatch):
+    """把开关设成关时，同步那一步必须空转——否则一组写数据库的工具会被注册出来。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
     monkeypatch.setattr(settings, "skill_manager_tools_enabled", False)
-    with SessionLocal() as db:
-        assert ensure_skill_tools(db) == []
+
+    response = client.put("/api/v1/runtime-settings/skill_manager_tools_enabled", json={"value": False})
+    assert response.status_code == 200, response.text
+
+    names = {item["name"] for item in client.get("/api/v1/tools", params={"limit": 200}).json()["items"]}
+    assert "skill.list" not in names

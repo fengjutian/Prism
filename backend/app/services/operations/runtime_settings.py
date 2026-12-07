@@ -27,6 +27,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import RuntimeSetting, now_utc
@@ -203,6 +204,9 @@ class RuntimeSettingService:
         """
         target = TOOL_SYNC_TARGETS.get(key)
         if target is None:
+            return
+        # 技能工具没有自带的开关判断（由调用方决定要不要叫它），这里补上
+        if key == "skill_manager_tools_enabled" and not settings.skill_manager_tools_enabled:
             return
         module_name, func_name = target
         try:
