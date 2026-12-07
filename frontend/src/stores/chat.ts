@@ -58,7 +58,7 @@ export function resetWsTransportCache(): void {
 interface SendOptions {
   replayText?: string;
   artifactIds?: readonly string[];
-  onApprovalRequired?: (tool: string) => void;
+  onApprovalRequired?: (tool: string, approvalId: string) => void;
 }
 
 /** 执行日志里单条记录的字段分隔符，ChatPanel 依赖同一约定还原。 */
@@ -374,9 +374,9 @@ export const useChat = create<ChatState>((set, get) => ({
       onToolLog: (tool, stream, text) =>
         set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
       onCompleted: applyCompleted,
-      onApprovalRequired: (_approvalId, tool) => {
+      onApprovalRequired: (approvalId, tool) => {
         if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
-        options?.onApprovalRequired?.(tool);
+        options?.onApprovalRequired?.(tool, approvalId);
       },
       onError: (code, message) => {
         settled = true;

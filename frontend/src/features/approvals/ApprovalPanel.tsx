@@ -7,7 +7,7 @@ import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {type AskOption, readQuestions} from "./questions";
 
-const ASK_USER_TOOL = "ask_user_question";
+export const ASK_USER_TOOL = "ask_user_question";
 
 /**
  * `ask_user_question` 的回答表单。
@@ -15,7 +15,7 @@ const ASK_USER_TOOL = "ask_user_question";
  * 和普通审批共用「待处理」列表，但提交走 `/answer`：答案作为那次工具调用的
  * 结果回灌给模型，而不是执行工具本体。
  */
-function AskUserForm({
+export function AskUserForm({
   item,
   busy,
   onError,
@@ -99,7 +99,7 @@ function AskUserForm({
         </fieldset>
       ))}
       <Button type="primary" disabled={busy || sending} onClick={() => void submit()}>
-        {t("提交回答")}
+        {t(sending ? "正在继续任务…" : "提交回答")}
       </Button>
     </div>
   );

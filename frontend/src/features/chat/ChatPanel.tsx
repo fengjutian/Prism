@@ -1,6 +1,7 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, History, PanelLeftClose, PanelLeftOpen, ShieldAlert, Sparkles, Trash2, Wrench} from "lucide-react";
+import {Bot, History, PanelLeftClose, PanelLeftOpen, Sparkles, Trash2, Wrench} from "lucide-react";
+import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {Link} from "react-router-dom";
@@ -33,7 +34,7 @@ interface ChatPanelProps {
   pendingText: string;
   preparing: boolean;
   mode: "ask" | "plan" | "craft";
-  approvalTool: string | null;
+  approvalId?: string;
   streamText: string;
   streamTools: string[];
   streamLogs: string[];
@@ -88,7 +89,7 @@ export function ChatPanel({
   changeDraftKnowledgeFilters,
   preparing,
   mode,
-  approvalTool,
+  approvalId,
 }: ChatPanelProps) {
   const {t} = usePreferences();
   const agentsLoading = useAgentsLoading();
@@ -339,7 +340,7 @@ export function ChatPanel({
                     id={id}
                     content={content}
                     prompt={prompt?.content}
-                    busy={busy || preparing || Boolean(approvalTool)}
+                    busy={busy || preparing}
                   />
                 );
               }}
@@ -418,16 +419,7 @@ export function ChatPanel({
                 </div>
               )}
             </ChatMessages>
-            {approvalTool !== null && (
-              <div className="chat-approval-note" role="status">
-                <ShieldAlert size={18} aria-hidden="true" />
-                <span>
-                  {t("等待人工审批")}
-                  {approvalTool && ` · ${approvalTool}`}
-                </span>
-                <Link to="/approvals">{t("审批")}</Link>
-              </div>
-            )}
+            <ConversationApprovals key={conversation.id} conversationId={conversation.id} approvalId={approvalId} />
             <ConversationHistory
               conversationId={conversation.id}
               open={historyOpen}

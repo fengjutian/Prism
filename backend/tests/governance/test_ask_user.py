@@ -73,6 +73,12 @@ def test_ask_user_pauses_run(client, agent, conversation, monkeypatch):
     assert body["status"] == "waiting_approval"
     assert body["tool"] == ASK_USER_TOOL
 
+    pending = client.get("/api/v1/approvals", params={"conversation_id": conversation["id"]})
+    assert pending.status_code == 200
+    assert [item["id"] for item in pending.json()["items"]] == [body["approval_id"]]
+    missing = client.get("/api/v1/approvals", params={"conversation_id": "missing-conversation"})
+    assert missing.status_code == 404
+
     with SessionLocal() as db:
         approval = db.get(ToolApproval, body["approval_id"])
         assert approval.arguments == QUESTIONS

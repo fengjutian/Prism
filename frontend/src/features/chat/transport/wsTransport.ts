@@ -111,7 +111,7 @@ export async function sendMessageOverWs(options: WsSendOptions): Promise<void> {
         dispatchWsEvent(event, options.handlers);
         const type = String(event.type ?? "");
         // completed = 这次运行跑完；error = 这条消息本身出错（回调已经通知过了）。
-        if (type === "completed" || type === "error") finish();
+        if (type === "completed" || type === "error" || type === "run.waiting_approval") finish();
       },
       onClose: (info) => {
         // 没等到 completed 就断了：当成传输失败，交给上层回放。

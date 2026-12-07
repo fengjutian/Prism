@@ -1330,7 +1330,11 @@ export const api = {
       {method: "POST"},
     ),
 
-  approvals: (status = "pending") => request<Page<Approval>>(`/approvals?status=${status}`),
+  approvals: (status = "pending", conversationId?: string) => {
+    const query = new URLSearchParams({status});
+    if (conversationId) query.set("conversation_id", conversationId);
+    return request<Page<Approval>>(`/approvals?${query}`);
+  },
   approval: (id: string) => request<Approval>(`/approvals/${id}`),
   approve: (id: string, reason?: string) =>
     request<SendMessageResponse | {status: string}>(`/approvals/${id}/approve`, {

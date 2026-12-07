@@ -12,7 +12,7 @@ export function ChatPage() {
   const [draftKnowledgeBases, setDraftKnowledgeBases] = useState<string[]>([]);
   const [draftKnowledgeFilters, setDraftKnowledgeFilters] = useState<KnowledgeDocumentMetadata>({});
   const [preparing, setPreparing] = useState(false);
-  const [approval, setApproval] = useState<{conversationId: string; tool: string} | null>(null);
+  const [approval, setApproval] = useState<{conversationId: string; id: string} | null>(null);
   const activeAgent = useActiveAgent();
   const conversations = useChat((state) => state.conversations);
   const conversation = useChat((state) => state.conversation);
@@ -56,7 +56,7 @@ export function ChatPage() {
             ? "craft"
             : draftMode
       }
-      approvalTool={approval?.conversationId === conversation?.id ? (approval?.tool ?? null) : null}
+      approvalId={approval?.conversationId === conversation?.id ? approval?.id : undefined}
       pendingText={pendingText}
       streamText={streamText}
       streamTools={streamTools}
@@ -127,8 +127,8 @@ export function ChatPage() {
           setApproval(null);
           return await send(files, {
             artifactIds,
-            onApprovalRequired: (tool) => {
-              if (target) setApproval({conversationId: target.id, tool});
+            onApprovalRequired: (_tool, id) => {
+              if (target) setApproval({conversationId: target.id, id});
             },
           });
         } finally {

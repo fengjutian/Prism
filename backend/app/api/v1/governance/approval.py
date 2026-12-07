@@ -26,7 +26,7 @@ from app.api.v1.governance.approval_shared import (
 )
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Run, ToolApproval, ToolApprovalDecision
+from app.models.entities import Conversation, Run, ToolApproval, ToolApprovalDecision
 from app.schemas.dto import (
     ApprovalDecision,
     ApprovalDecisionRead,
@@ -38,6 +38,7 @@ from app.schemas.dto import (
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.agents.subagents import SPAWN_TOOL_NAME
 from app.services.audit.service import AuditService
+from app.services.governance import abac
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
     ApprovalRequired,
@@ -57,11 +58,18 @@ def list_approvals(
     approval_status: str | None = Query(default=APPROVAL_PENDING, alias="status"),
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
-    _principal: Principal = Depends(require_permission(READ)),
+    conversation_id: str | None = Query(None),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     query = select(ToolApproval)
     counter = select(func.count()).select_from(ToolApproval)
+    if conversation_id is not None:
+        conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+        abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+        runs = select(Run.id).where(Run.conversation_id == conversation_id)
+        query = query.where(ToolApproval.run_id.in_(runs))
+        counter = counter.where(ToolApproval.run_id.in_(runs))
     if approval_status:
         query = query.where(ToolApproval.status == approval_status)
         counter = counter.where(ToolApproval.status == approval_status)
