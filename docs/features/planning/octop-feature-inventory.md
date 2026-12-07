@@ -1,51 +1,61 @@
 # Octop 功能全景与对齐基线
 
-> 参考对象：`D:\GitHub\HomeMind\src\octop`（Octop / TencentCloud-Octop 的本地副本）
+> 参考对象：**仓内 `Octop/`（v1.0.3b9 / 1fad0751）**——随仓库发布，可被脚本直接实测；
+> 更早的基线是 `D:\GitHub\HomeMind\src\octop`（v1.0.2b6），两者数字不可混用。
 > 用途：作为「功能对齐」的基线清单——先看清对方有什么，再决定做什么。
 > 状态标记：✅ 已有且经过测试 ｜ 🟡 部分具备 ｜ ❌ 没有
-> 数字可用 `python scripts/count_inventory.py` 复核：§0 的指标块由该脚本实测生成
-> （`--write` 重写），`--strict` 在 §0 过期或 §15 与实际不符时返回 1，已进 CI。
+> 数字可用 `python scripts/count_inventory.py` 复核：§0 / §0.1 的指标块由该脚本按目录实测生成
+> （`--write` 重写），`--strict` 在任一指标块过期或 §15 与实际不符时返回 1，已进 CI。
 
 ## 0. 规模对照（先说清量级）
 
 <!-- inventory-metrics:start -->
-| 维度 | Octop | 本项目 |
+| 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 403 |
-| 后端代码行 | ~125,000 | 83,493 |
-| API 路由模块 | 55 | 119 个文件、77 个 router、416 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 213 个 ts/tsx、85,440 行、28 个视图 |
-| 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 45 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.stat / office.exec / spawn_subagent / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 未见统计 | 206 个测试文件、2770 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 后端 Python 文件 | 757 | 403 |
+| 后端代码行 | 195,068 | 83,493 |
+| API 端点 | 693（99 个路由文件） | 416（119 个文件、77 个 router） |
+| 前端 | dashboard（React）+ desktop + mobile | 213 个 ts/tsx、85,440 行、28 个视图 |
+| 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 45 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.stat / office.exec / spawn_subagent / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 206 个测试文件、2770 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 83,493 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
-剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
+**结论先行**：后端代码是对方的 43%（195,068 vs 83,493 行，差 2.3 倍），API 端点 60%（693 vs 416），用例数 47%（5,853 vs 2,770）。
+差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 
-### 0.1 那几倍差距里有多少是「内容与生态」
+### 0.1 那几倍差距的构成
 
-按 Octop 仓库实测的目录行数拆开看，差距的**构成**比差距的**大小**更说明问题：
+差距的**构成**比差距的**大小**更说明问题，而构成会随对标版本变——这里踩过一次坑：
 
-| Octop 目录 | 行数 | 性质 |
-|---|---|---|
-| `infra/agents/experts/` | 11,409 | 专家机制：manifest / 形象 / 市场发布（Python 4.4k 行 + 3 个专家工作区） |
-| `infra/gateway/` | 10,248 | IM 渠道 / 机器人 / 斜杠命令 |
-| `infra/connectors/` | 8,094 | 连接器目录 / 凭据 / OAuth |
-| `cli/` | 5,250 | 命令行 |
-| `infra/setup/` | 2,594 | 首启向导 / TLS |
-| `infra/agents/plugins/bundled/` | 2,277 | 26 个内置插件（全部是 weather / tetris / meme-maker / what-to-eat 这类消费级工具） |
-| `infra/bridge/` + `desktop/` + `mobile/` | 5,516 | 实例互联 / 远程桌面 / 远程 Android |
-| `i18n/` + `voice/` + `browser/` + `proactive/` | 2,691 | 国际化 / 语音 / 浏览器 / 主动关怀 |
-| **小计（内容 / 生态 / 端）** | **≈ 54,800（占 44%）** | |
-| **其余（Agent 运行时 + 治理 + 业务）** | **≈ 70,300** | |
+基线从 v1.0.2b6 换到 **v1.0.3b9** 之后，旧结论「接近一半（44%）是内容与生态」**不成立了**。
+新版本把 26 个内置插件搬出主仓（`infra/agents/plugins/bundled/` 里只剩一个 `__init__.py`，改成仓根
+`plugins/` 下的 6 个 demo 插件），专家目录也从 94 个文件缩到 12 个（内容转由 `market/` 承接）。
+拿旧分母去看，会把「内核差得多」误读成「内容差得多」，进而得出「照抄没意义、所以不用追」的错误结论。
 
-也就是说：**差距里接近一半（≈44%）是内容与生态，不是平台内核**——那 54,800 行是产品内容
-与生态运营，照抄只会把内容负担引进来。倍数随本仓代码增长会持续变化，所以上面 §0 的
-倍数一律由脚本算出，这里不再手写。
+下表由 `scripts/count_inventory.py` 按目录实测生成，随 `--write` 刷新：
+
+<!-- inventory-composition:start -->
+| 分组 | Python 行 | 占比 | 包含 |
+|---|---|---|---|
+| 接入与端 | 49,416 | 25.3% | IM 渠道 / 实例互联 / 连接器 / 语音 / 主动关怀 / CLI / 部署 / 插件与桌面端 |
+| 内容与运营 | 7,100 | 3.6% | 专家与市场元数据、多语言文案——随产品运营增删，不是平台能力 |
+| 内核（其余） | 139,046 | 71.1% | Agent 运行时、工具治理、知识库、记忆、认证、备份、API 面 |
+| **合计** | **195,562** | 100% | `src/octop` + 仓根 `plugins/`、`desktop/` 的 Python |
+<!-- inventory-composition:end -->
+
+口径：只数 `.py`，不含 `__pycache__`；`Octop/tests/` 单独统计在 §0，不计入这里。
+「接入与端」是要接外部系统或另起一个端才成立的部分，「内容与运营」是随产品运营增删的元数据与文案，
+剩下的才是 Agent 运行时与治理本身。
+
+> 合计比 §0 的后端行数略多，因为本表把仓根 `plugins/`、`desktop/` 的 Python 也算了进来（它们不在 `src/octop` 里）。
+
+所以对策要分开：**内核那部分只能靠 §1–§14 的清单逐条追**；内容那部分不该照抄，它是别人家的产品内容库。
+倍数与占比一律由脚本算出，正文不手写数字。
 
 ### 0.2 几个「它没有、我们净增」的维度
 
-全量递归扫描 Octop 的 657 个 Python 文件得到的硬结论：
+全量递归扫描 Octop **757 个** Python 文件（v1.0.3b9）得到的硬结论，2026-12 复核仍成立：
+
 
 | 能力 | 本项目 | Octop | 说明 |
 |---|---|---|---|
@@ -73,7 +83,7 @@
 | 会话模式 Ask / Plan / Craft | `infra/agents/conversation_mode.py` | ✅（见 [conversation-modes.md](../conversations/conversation-modes.md)） |
 | 线程版本化历史、轨迹事件 | `infra/history`（"legacy data is never migrated on read"） | ✅ [会话历史版本化](../conversations/conversation-versions.md)：自动存版 / 手动存版 / 按快照恢复（默认保留 20 版） |
 | 线程分叉 fork | `infra/agents/threads/fork.py` | ✅（见 [conversation-fork.md](../conversations/conversation-fork.md)） |
-| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | 🟡 已有[按字符的请求分项与运行页视图](../conversations/context-breakdown.md)；系统注入合并计数，未接入 token 占用 |
+| 上下文占用分解 | `infra/agents/threads/context_breakdown.py` | ✅ 字符分项 + **token 侧估算分项**（`*_tokens` + `token_estimated` / `token_source` 标明来源，开关 `CONTEXT_TOKEN_BREAKDOWN_ENABLED` 默认关，关着时 payload 逐字节不变），见 [context-token-breakdown.md](../conversations/context-token-breakdown.md) |
 | 历史摘要 / 压缩 | harness memory+slim（`infra/agents/memory/slim*.py`） | ✅（见 [context-summary.md](../conversations/context-summary.md)） |
 | 大 payload 旁路（artifact） | `middleware/octop_ui_offload.py` | ✅（见 [tool-result-offload.md](../tools/tool-result-offload.md)） |
 
@@ -95,8 +105,8 @@
 |---|---|---|
 | 工具注册 + JSON Schema 校验 | `infra/agents/plugins`、`api/routers/agent_tools` | ✅ |
 | 服务端策略（deny-by-default）+ 审计 | `infra/agents/security/policy_store.py`、`tool_guard_rules.py` | ✅ |
-| 插件系统 + 插件市场 + 插件 UI 渲染宿主 | `infra/agents/plugins`（33 文件）、`bundled/` 26 个、dashboard `toolRenderers` | ✅ 协议 + 市场（本地目录 + 平台超管安装）+ 白名单渲染宿主，见 [plugin-protocol.md](../tools/plugin-protocol.md) |
-| Octop UI 渲染协议（`octop_ui.renderer`） | 26 个内置插件 | ❌ 上游协议未对标（我们用的是自己的白名单渲染宿主） |
+| 插件系统 + 插件市场 + 插件 UI 渲染宿主 | `infra/agents/plugins`（8 文件）、仓根 `plugins/`（6 个 demo 插件，原 `bundled/` 26 个已移出主仓）、dashboard `toolRenderers` | ✅ 协议 + 市场（本地目录 + 平台超管安装）+ 白名单渲染宿主，见 [plugin-protocol.md](../tools/plugin-protocol.md) |
+| Octop UI 渲染协议（`octop_ui.renderer`） | 原 26 个内置插件（v1.0.3b9 已移出主仓） | ❌ 上游协议未对标（我们用的是自己的白名单渲染宿主） |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio + streamable-http，连接池） |
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ✅ 服务器清单（环境变量 + 已安装取并集）+ 本地目录市场 + **zip 包上传** + 安装/卸载（平台超管）+ **stdio / streamable-http 双传输** + 子进程环境隔离 + 连接池配置指纹，见 [mcp-servers.md](../tools/mcp-servers.md) |
 | 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](../execution/executor-input-mounts.md)、[executor-network-allowlist.md](../execution/executor-network-allowlist.md)、[executor-streaming-logs.md](../execution/executor-streaming-logs.md)、[executor-sandbox-backends.md](../execution/executor-sandbox-backends.md)） |
@@ -159,7 +169,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 连接器目录 / 凭据 / OAuth | `infra/connectors`（45 文件）、`api/routers/connectors` | 🟡 **P1 已实现**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 前端面板，默认关）；白名单（工具 + Agent）与 CLI 也已实现，见 [connectors.md](../integrations/connectors.md) |
+| 连接器目录 / 凭据 / OAuth | `infra/connectors`（54 文件、14,665 行）、`api/routers/connectors` | 🟡 **机制已做完**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 工具级与 Agent 级白名单 / CLI / 前端面板，默认关）；**缺的是内容**：catalog 只有 10 条元数据，Octop 是 36 个内置连接器。见 [connectors.md](../integrations/connectors.md) |
 | 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ✅ **P0/P1/P2 已实现**（默认关；配对/hello/远程 Agent/消息流式/断开重连/审计/前端连接页/CLI/按连接限流/心跳与延迟/远程审批），见 [instance-bridge.md](../integrations/instance-bridge.md) |
 
 ## 10. 认证、用户与权限
@@ -192,7 +202,7 @@
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
-| 浏览器环境 | `infra/browser` | 🟡 [浏览器自动化](../tools/browser-automation.md)：装 `octop-browser==1.0.1` 独立库（不搬 Octop 的 1262 行路由胶水），P0/P1/P2 已落地（11 个工具 + 跳转守卫 + 会话面板 `/browser`），默认关闭 |
+| 浏览器环境 | `infra/browser` | 🟡 [浏览器自动化](../tools/browser-automation.md)：装 `octop-browser==1.0.1` 独立库（不搬 Octop 的 1262 行路由胶水），P0/P1/P2 已落地（11 个工具 + 跳转守卫 + 会话面板 `/browser`），默认关闭；**P3 的 record-replay 与代理出口未做**（`eval_js` 已带双开关 + 强制审批） |
 | 搜索 | `api/routers/search` | ✅ [工作区搜索](../knowledge/workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据 + **产物内容检索与全文索引**（见 [artifact-search.md](../execution/artifact-search.md)） |
 | ACP（IDE 协议） | `api/routers/acp`、`agents/settings/acp.py` | ❌ |
 
@@ -213,7 +223,7 @@
 | OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
 | 管理员后台 | `api/routers/admin` | ✅ 平台超管跨租户控制台（概览 / 租户 / 成员 / 密钥 / 审计 / 租户启停 + 前端控制台页），见 [admin-console.md](../governance/admin-console.md) |
 | 偏好设置 | `api/routers/preferences` | ✅ 个人偏好按「租户 + 身份」存服务端 + 前端远端同步与设置页，见 [preferences.md](../client/preferences.md) |
-| 专家目录 / 技能包安装等其余路由 | 见 §0 的 55 个路由 | ❌（专家目录与技能包安装都已做，见上；缺的是 Octop 那 55 个扁平路由里的其余几条） |
+| 专家目录 / 技能包安装等其余路由 | 见 §0 的 99 个路由文件 / 693 个端点 | ❌（专家目录与技能包安装都已做，见上；缺的是 Octop 那 99 个路由文件里的其余几条） |
 
 ---
 
@@ -221,9 +231,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 64 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
-| 🟡 部分 | 6 | ONNX 真实推理（接入层已做，真实推理需部署方自带模型文件）、文件上传与原文件管理、平台化杂项里的部分项、连接器白名单界面与 CLI 等 |
-| ❌ 没有 | 10 | 语音/媒体、个人微信、富媒体、各类端等 |
+| ✅ 已有 | 65 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
+| 🟡 部分 | 5 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、文件上传与原文件管理、ONNX 真实推理（接入层已做，推理需部署方自带模型文件）、OpenAPI 元数据定制 |
+| ❌ 没有 | 10 | 语音 STT/TTS、媒体生成、远程桌面、远程 Android、ACP、主动关怀、机器人创建器、`octop_ui` 渲染协议、Codex OAuth、其余扁平路由 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 > 三行（✅ / 🟡 / ❌）必须齐全——缺一行会让 `--strict` 的合计比对直接跳过，
@@ -274,13 +284,14 @@
 
 **第四层：不建议照搬**
 
-- 55 个路由的扁平化设计（我们的多租户 + RBAC 是更严格的组织方式；
+- 99 个路由文件、693 个端点的扁平化设计（我们的多租户 + RBAC 是更严格的组织方式；
   已实测：Octop 全仓 0 处组织隔离字段、0 处 ORM 级租户过滤，见 §0.2）
-- 26 个娱乐型内置插件（天气/番剧/tetris/表情包/吃啥）——那是产品内容，不是平台能力
-- 专家市场（11 文件 / 11,409 行）——本质是内容运营体系，不是架构。
+- 原 26 个娱乐型内置插件（天气/番剧/tetris/表情包/吃啥）——那是产品内容，不是平台能力，
+  v1.0.3b9 已把它们移出主仓，印证了这个判断
+- 专家市场（v1.0.2b6 时 94 文件 / 25,552 行，v1.0.3b9 缩到 12 文件 / 5,585 行）——本质是内容运营体系，不是架构。
   注意区分：`subagents/library/` 那 271 个角色**我们已经搬了**。
   市场发布机制已另行立项（V1.2），但做的是「签名包 + 安装记录」的最小集合，
-  不照搬 Octop 的 11 个文件，见 [planned-backlog.md](planned-backlog.md) §5
+  不照搬 Octop 的市场侧实现，见 [planned-backlog.md](planned-backlog.md) §5
 - 它的容器执行是按需安装 `opensandbox` SDK 的薄适配层，不是自研隔离后端
 
 ## 17. 批次状态

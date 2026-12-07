@@ -1,20 +1,23 @@
-"""统计 inventory 的状态条数，并生成 §0 的规模对照表。
+"""统计 inventory 的状态条数，并生成 §0 / §0.1 的规模与构成表。
 
-两块内容都由本脚本负责，避免「文档里写着 78 个文件、实际 170 个」这种漂移：
+三块内容都由本脚本负责，避免「文档里写着 78 个文件、实际 170 个」这种漂移：
 
 1. §0「规模对照」的表格与结论段——数字全部实测，`--write` 重新生成；
-2. §15 的三行合计——与各节逐行打勾的结果比对（`--strict`）。
+2. §0.1「差距的构成」的三行分组——同样实测生成，防止换基线后正文还在说旧结论；
+3. §15 的三行合计——与各节逐行打勾的结果比对（`--strict`）。
 
 用法：
-    python scripts/count_inventory.py            # 打印汇总，并提示 §0 是否过期
-    python scripts/count_inventory.py --write    # 重新生成 §0 指标块
-    python scripts/count_inventory.py --strict   # §0 块或 §15 数字不符时退出码 1（可进 CI）
+    python scripts/count_inventory.py            # 打印汇总，并提示指标块是否过期
+    python scripts/count_inventory.py --write    # 重新生成 §0 / §0.1 指标块
+    python scripts/count_inventory.py --strict   # 指标块或 §15 数字不符时退出码 1（可进 CI）
 
 口径（写在脚本里，改口径就改这里）：
     - 后端文件 / 行数只统计 `backend/app/**.py`，不含 `tests/` 与 `.venv`；
     - 前端统计 `frontend/src` 下的 *.ts / *.tsx；
     - 用例数只数 `def test_*`，参数化展开前；收集后的条数略多，属正常；
-    - Octop 侧的数字是外部实测常量，不随本仓库变化。
+    - Octop 侧**不手填数字**：直接从仓内 `Octop/src/octop`（v1.0.3b9 / 1fad0751）实测，
+      仓内没有该副本时回落到 `OCTOP_BASELINE`（同一副本的历史实测值，不是另一套口径）；
+    - Octop 的 `tests/` 在 `src/octop` 之外，单独统计并单独成行，不混进「后端代码行」。
 """
 
 from __future__ import annotations
@@ -32,14 +35,60 @@ SKIP_SECTIONS = ("0.", "15.", "16.", "17.", "18.")
 
 METRICS_START = "<!-- inventory-metrics:start -->"
 METRICS_END = "<!-- inventory-metrics:end -->"
+COMPOSITION_START = "<!-- inventory-composition:start -->"
+COMPOSITION_END = "<!-- inventory-composition:end -->"
 
-# Octop 侧的实测常量（src/octop，657 个 py 文件），不随本仓库变化。
-OCTOP_PY_FILES = 657
-OCTOP_LINES = 125_000
-OCTOP_ROUTES = 55
-OCTOP_FRONTEND = "dashboard（React，含插件渲染宿主）+ desktop + mobile"
-OCTOP_BUILTINS = "26 个插件（air-quality、bilibili-anime、weather、tetris…）"
-OCTOP_TESTS = "未见统计"
+# 对标基线：仓内 vendor 的 Octop 副本。以前这里是一组手填常量
+# （657 文件 / 125,000 行 / 55 路由），副本换了版本之后没人改，
+# 于是 §0 长期用旧分母算出「1.5 倍」，与真实差距差了一倍。
+# 现在默认实测，常量只在没有副本的检出里兜底。
+OCTOP_DIR = ROOT / "Octop"
+OCTOP_SRC = OCTOP_DIR / "src" / "octop"
+OCTOP_TESTS_DIR = OCTOP_DIR / "tests"
+OCTOP_PLUGINS_DIR = OCTOP_DIR / "plugins"
+OCTOP_REF = "v1.0.3b9 / 1fad0751"
+OCTOP_FRONTEND = "dashboard（React）+ desktop + mobile"
+
+OCTOP_BASELINE: dict[str, int] = {
+    "src_files": 757,
+    "src_lines": 195_068,
+    "router_files": 99,
+    "endpoints": 693,
+    "test_files": 669,
+    "test_lines": 141_208,
+    "test_funcs": 5_853,
+    "plugin_dirs": 6,
+}
+
+# §0.1 的分组。目录列表是本文件里唯一的主观判断：什么算「接入与端」、
+# 什么算「内容与运营」。数字仍然全部来自实测。
+OCTOP_GROUPS: tuple[tuple[str, tuple[str, ...], str], ...] = (
+    (
+        "接入与端",
+        (
+            "src/octop/infra/gateway",
+            "src/octop/infra/bridge",
+            "src/octop/infra/connectors",
+            "src/octop/infra/voice",
+            "src/octop/infra/proactive",
+            "src/octop/cli",
+            "src/octop/infra/setup",
+            "plugins",
+            "desktop",
+        ),
+        "IM 渠道 / 实例互联 / 连接器 / 语音 / 主动关怀 / CLI / 部署 / 插件与桌面端",
+    ),
+    (
+        "内容与运营",
+        ("src/octop/infra/agents/experts", "src/octop/infra/market", "src/octop/i18n"),
+        "专家与市场元数据、多语言文案——随产品运营增删，不是平台能力",
+    ),
+    (
+        "内核（其余）",
+        (),
+        "Agent 运行时、工具治理、知识库、记忆、认证、备份、API 面",
+    ),
+)
 
 
 def collect() -> tuple[dict[str, dict[str, int]], dict[str, int]]:
@@ -202,9 +251,38 @@ def measure() -> dict[str, object]:
     }
 
 
-def render_metrics(m: dict[str, object]) -> str:
+def measure_octop() -> dict[str, int]:
+    """实测对标侧。仓内没有副本时回落到基线常量（同一副本的历史实测值）。"""
+    if not OCTOP_SRC.is_dir():
+        return dict(OCTOP_BASELINE)
+
+    src = _py_files(OCTOP_SRC)
+    api_py = _py_files(OCTOP_SRC / "api")
+    api_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in api_py)
+    tests = sorted(OCTOP_TESTS_DIR.rglob("test_*.py")) if OCTOP_TESTS_DIR.is_dir() else []
+    return {
+        "src_files": len(src),
+        "src_lines": _line_count(src),
+        "router_files": len(_py_files(OCTOP_SRC / "api" / "routers")),
+        "endpoints": len(re.findall(r"@\w+\.(?:get|post|put|patch|delete)\(", api_text)),
+        "test_files": len(tests),
+        "test_lines": _line_count(tests),
+        "test_funcs": sum(
+            len(re.findall(r"^\s*(?:async\s+)?def test_", p.read_text(encoding="utf-8", errors="replace"),
+                           re.MULTILINE))
+            for p in tests
+        ),
+        "plugin_dirs": len([d for d in OCTOP_PLUGINS_DIR.iterdir() if d.is_dir()])
+        if OCTOP_PLUGINS_DIR.is_dir() else OCTOP_BASELINE["plugin_dirs"],
+    }
+
+
+def render_metrics(m: dict[str, object], o: dict[str, int]) -> str:
     code_lines = int(m["app_lines"])  # type: ignore[arg-type]
-    ratio = OCTOP_LINES / code_lines if code_lines else 0.0
+    our_endpoints = int(m["endpoints"])  # type: ignore[arg-type]
+    our_tests = int(m["test_funcs"])  # type: ignore[arg-type]
+    # 只算「我们落后多少倍」；对方更小的维度不写成 0.x 倍，免得读成「它更强」。
+    line_ratio = o["src_lines"] / code_lines if code_lines else 0.0
     tools = m["tools"]
     assert isinstance(tools, list)
     skill_n = sum(1 for name in tools if name.startswith("skill."))
@@ -212,44 +290,105 @@ def render_metrics(m: dict[str, object]) -> str:
     plain = [name for name in tools if not name.startswith(("skill.", "git."))]
     tool_text = f"{len(tools)} 个（" + " / ".join(plain) + f" / skill.* {skill_n} 个 / git.* {git_n} 个）"
 
+    def pct(ours: int, theirs: int) -> str:
+        return f"{ours / theirs * 100:.0f}%" if theirs else "—"
+
     rows = [
-        "| 维度 | Octop | 本项目 |",
+        f"| 维度 | Octop（{OCTOP_REF}） | 本项目 |",
         "|---|---|---|",
-        f"| 后端 Python 文件 | {OCTOP_PY_FILES} | {m['app_files']} |",
-        f"| 后端代码行 | ~{OCTOP_LINES:,} | {code_lines:,} |",
-        f"| API 路由模块 | {OCTOP_ROUTES} | {m['api_files']} 个文件、{m['routers']} 个 router、"
-        f"{m['endpoints']} 个端点 |",
+        f"| 后端 Python 文件 | {o['src_files']} | {m['app_files']} |",
+        f"| 后端代码行 | {o['src_lines']:,} | {code_lines:,} |",
+        f"| API 端点 | {o['endpoints']}（{o['router_files']} 个路由文件） | {our_endpoints}"
+        f"（{m['api_files']} 个文件、{m['routers']} 个 router） |",
         f"| 前端 | {OCTOP_FRONTEND} | {m['fe_files']} 个 ts/tsx、{int(m['fe_lines']):,} 行、"
         f"{m['views']} 个视图 |",
-        f"| 内建工具 | {OCTOP_BUILTINS} | {tool_text} |",
-        f"| 测试 | {OCTOP_TESTS} | {m['test_files']} 个测试文件、{m['test_funcs']} 个用例函数"
-        f"（参数化展开前）+ {m['rust_tests']} 条 Rust 单测 |",
+        f"| 内建工具 | 主仓 {o['plugin_dirs']} 个插件目录（26 个内置插件已移出主仓） | {tool_text} |",
+        f"| 测试 | {o['test_files']} 个测试文件、{o['test_funcs']:,} 个用例函数、"
+        f"{o['test_lines']:,} 行（`Octop/tests/`，不计入上面的后端行数） | "
+        f"{m['test_files']} 个测试文件、{our_tests} 个用例函数（参数化展开前）"
+        f"+ {m['rust_tests']} 条 Rust 单测 |",
         "",
-        f"**结论先行**：代码量仍差约 {ratio:.1f} 倍（≈{OCTOP_LINES:,} 行 vs {code_lines:,} 行），"
-        "但**第一层（不依赖外部基础设施）的差距已基本填平**；",
-        "剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。",
+        f"**结论先行**：后端代码是对方的 {pct(code_lines, o['src_lines'])}"
+        f"（{o['src_lines']:,} vs {code_lines:,} 行，差 {line_ratio:.1f} 倍），"
+        f"API 端点 {pct(our_endpoints, o['endpoints'])}"
+        f"（{o['endpoints']} vs {our_endpoints}），"
+        f"用例数 {pct(our_tests, o['test_funcs'])}"
+        f"（{o['test_funcs']:,} vs {our_tests:,}）。",
+        "差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），"
+        "而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。",
     ]
     return "\n".join(rows)
 
 
-def current_metrics_block() -> str:
-    text = DOC.read_text(encoding="utf-8")
-    start = text.find(METRICS_START)
-    end = text.find(METRICS_END)
+def measure_composition(o: dict[str, int]) -> list[tuple[str, int, str]] | None:
+    """§0.1 的三行分组实测。返回 None 表示仓内没有对标副本，无法实测。"""
+    if not OCTOP_SRC.is_dir():
+        return None
+
+    in_src_total = 0
+    per_group: dict[str, int] = {}
+    for name, paths, _note in OCTOP_GROUPS:
+        total = 0
+        for rel in paths:
+            path = OCTOP_DIR / rel
+            if not path.is_dir():
+                continue
+            lines = _line_count(_py_files(path))
+            if rel.startswith("src/octop/"):
+                in_src_total += lines
+            total += lines
+        per_group[name] = total
+
+    kernel = o["src_lines"] - in_src_total
+    rows = [(name, per_group[name], note) for name, _paths, note in OCTOP_GROUPS[:-1]]
+    rows.append((OCTOP_GROUPS[-1][0], kernel, OCTOP_GROUPS[-1][2]))
+    return rows
+
+
+def render_composition(rows: list[tuple[str, int, str]] | None) -> str:
+    if rows is None:
+        return "（仓内没有 `Octop/` 副本，本节无法实测——把对标副本放回 `Octop/` 后跑 `--write`。）"
+    total = sum(lines for _name, lines, _note in rows)
+    out = [
+        "| 分组 | Python 行 | 占比 | 包含 |",
+        "|---|---|---|---|",
+    ]
+    for name, lines, note in rows:
+        share = lines / total * 100 if total else 0.0
+        out.append(f"| {name} | {lines:,} | {share:.1f}% | {note} |")
+    out.append(f"| **合计** | **{total:,}** | 100% | `src/octop` + 仓根 `plugins/`、`desktop/` 的 Python |")
+    return "\n".join(out)
+
+
+def _block(text: str, start_mark: str, end_mark: str) -> str:
+    start = text.find(start_mark)
+    end = text.find(end_mark)
     if start < 0 or end < 0 or end < start:
         return ""
-    return text[start + len(METRICS_START):end].strip()
+    return text[start + len(start_mark):end].strip()
 
 
-def write_metrics_block() -> None:
+def current_metrics_block() -> str:
+    return _block(DOC.read_text(encoding="utf-8"), METRICS_START, METRICS_END)
+
+
+def current_composition_block() -> str:
+    return _block(DOC.read_text(encoding="utf-8"), COMPOSITION_START, COMPOSITION_END)
+
+
+def write_metric_blocks() -> None:
     text = DOC.read_text(encoding="utf-8")
-    start = text.find(METRICS_START)
-    end = text.find(METRICS_END)
-    if start < 0 or end < 0 or end < start:
-        raise SystemExit(f"文档里找不到 §0 的标记：{METRICS_START} / {METRICS_END}")
-    block = render_metrics(measure())
-    updated = text[: start + len(METRICS_START)] + "\n" + block + "\n" + text[end:]
-    DOC.write_text(updated, encoding="utf-8")
+    octop = measure_octop()
+    for start_mark, end_mark, block in (
+        (METRICS_START, METRICS_END, render_metrics(measure(), octop)),
+        (COMPOSITION_START, COMPOSITION_END, render_composition(measure_composition(octop))),
+    ):
+        start = text.find(start_mark)
+        end = text.find(end_mark)
+        if start < 0 or end < 0 or end < start:
+            raise SystemExit(f"文档里找不到指标块的标记：{start_mark} / {end_mark}")
+        text = text[: start + len(start_mark)] + "\n" + block + "\n" + text[end:]
+    DOC.write_text(text, encoding="utf-8")
 
 
 def main(argv: list[str]) -> int:
@@ -267,8 +406,8 @@ def main(argv: list[str]) -> int:
             pass
 
     if "--write" in argv:
-        write_metrics_block()
-        print("§0 指标块已按实测重写")
+        write_metric_blocks()
+        print("§0 / §0.1 指标块已按实测重写")
 
     per_section, total = collect()
     for name, counts in per_section.items():
@@ -283,12 +422,15 @@ def main(argv: list[str]) -> int:
     failed = False
 
     metrics = measure()
-    expected = render_metrics(metrics).strip()
-    actual = current_metrics_block()
-    if actual != expected:
-        print("§0 指标块与实测不一致（跑 --write 重新生成）")
-        if "--strict" in argv:
-            failed = True
+    octop = measure_octop()
+    for label, expected, actual in (
+        ("§0", render_metrics(metrics, octop).strip(), current_metrics_block()),
+        ("§0.1", render_composition(measure_composition(octop)).strip(), current_composition_block()),
+    ):
+        if actual != expected:
+            print(f"{label} 指标块与实测不一致（跑 --write 重新生成）")
+            if "--strict" in argv:
+                failed = True
 
     declared = declared_totals()
     absent = sorted(key for key, value in declared.items() if value is None)
