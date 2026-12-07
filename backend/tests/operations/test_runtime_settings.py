@@ -455,3 +455,46 @@ def test_settings_proxy_survives_a_broken_read_layer(client, runtime_settings_en
 
     monkeypatch.setattr(runtime_config, "get_setting", boom)
     assert settings.context_max_chars == settings.raw.context_max_chars
+
+# ---------------------------------------------------------------------------
+# 工具开关：改一个布尔值就能让一组工具出现（不用重启）
+# ---------------------------------------------------------------------------
+
+
+def test_skill_switch_registers_skill_tools(client, monkeypatch):
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    monkeypatch.setattr(settings, "skill_manager_tools_enabled", False)
+
+    def tool_names() -> set[str]:
+        items = client.get("/api/v1/tools", params={"limit": 200}).json()["items"]
+        return {item["name"] for item in items}
+
+    assert "skill.list" not in tool_names()
+
+    response = client.put(
+        "/api/v1/runtime-settings/skill_manager_tools_enabled", json={"value": True}
+    )
+    assert response.status_code == 200, response.text
+
+    assert {"skill.list", "skill.install"} <= tool_names()
+
+
+def test_browser_switch_registers_browser_tools(client, monkeypatch):
+    pytest.importorskip("octop_browser")
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    monkeypatch.setattr(settings, "browser_enabled", False)
+
+    response = client.put("/api/v1/runtime-settings/browser_enabled", json={"value": True})
+    assert response.status_code == 200, response.text
+
+    names = {item["name"] for item in client.get("/api/v1/tools", params={"limit": 200}).json()["items"]}
+    assert {"browser.navigate", "browser.screenshot"} <= names
+
+
+def test_skill_switch_stays_off_by_default(client, monkeypatch):
+    """开关关着重新扫一遍，不该把工具注册出来。"""
+    from app.services.tooling.skill_tools import ensure_skill_tools
+
+    monkeypatch.setattr(settings, "skill_manager_tools_enabled", False)
+    with SessionLocal() as db:
+        assert ensure_skill_tools(db) == []

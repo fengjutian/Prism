@@ -290,6 +290,7 @@ def test_search_result_payload_is_json_serializable(monkeypatch):
     )
     assert json.loads(json.dumps(result, ensure_ascii=False))["count"] == 1
 
+
 # ---------------------------------------------------------------------------
 # 租户级配置：provider / endpoint 走运行时设置，密钥走 Secret（不重启即生效）
 # ---------------------------------------------------------------------------
@@ -334,9 +335,7 @@ def test_runtime_setting_without_a_secret_keeps_the_tool_hidden(client, monkeypa
     monkeypatch.setattr(settings, "runtime_settings_enabled", True)
     monkeypatch.setattr(settings, "web_search_api_key", "")
 
-    assert client.put(
-        "/api/v1/runtime-settings/web_search_provider", json={"value": "tavily"}
-    ).status_code == 200
+    assert client.put("/api/v1/runtime-settings/web_search_provider", json={"value": "tavily"}).status_code == 200
 
     names = {item["name"] for item in client.get("/api/v1/tools", params={"limit": 200}).json()["items"]}
     assert WEB_SEARCH_TOOL not in names

@@ -1,8 +1,23 @@
-import {afterEach, beforeAll, describe, expect, it} from "vitest";
+import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {resolveToolRenderer, ToolResultView} from "./toolRenderers";
+
+// 只替换「插件目录 / 渲染器注册表」，其余行为用真实实现。
+// 这个 mock 的核心是：renderer 为空时，ToolResultView 必须按工具名去查插件渲染器。
+vi.mock("./pluginUi", async () => {
+  const React = await import("react");
+  return {
+    usePluginUiMeta: (tool: string) =>
+      tool === "chart_card" ? {entry: "ui/dist/index.js", version: "1.0.0"} : undefined,
+    usePluginRenderer: (tool: string, meta: unknown, name: string | undefined) => {
+      if (!meta || name !== tool) return undefined;
+      return (props: {result: {data?: {title?: string}}}) =>
+        React.createElement("div", {className: "plugin-view"}, props.result?.data?.title ?? "chart");
+    },
+  };
+});
 
 interface ViewProps {
   tool: string;
@@ -152,6 +167,26 @@ describe("ToolResultView", () => {
 
     expect(container.textContent).toContain("echo");
     expect(container.textContent).toContain("failed");
+  });
+});
+
+describe("plugin renderer fallback", () => {
+  it("按工具名兜底：结果里没有 renderer 也能画插件界面", async () => {
+    const container = await renderView({
+      tool: "chart_card",
+      status: "succeeded",
+      renderer: "",
+      result: {data: {title: "趋势"}},
+    });
+
+    expect(container.querySelector(".plugin-view")?.textContent).toBe("趋势");
+  });
+
+  it("没有插件界面时仍退回 JSON", async () => {
+    const container = await renderView({tool: "echo", status: "succeeded", result: {a: 1}});
+
+    expect(container.querySelector(".plugin-view")).toBeNull();
+    expect(container.textContent).toContain('"a": 1');
   });
 });
 

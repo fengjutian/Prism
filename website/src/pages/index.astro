@@ -3,11 +3,14 @@ import { ArrowUpRight, Blocks, Box, Braces, CheckCircle2, Code2, Cpu, Fingerprin
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import TechStack from '../components/TechStack.astro';
+import UseCases from '../components/UseCases.astro';
+import Faq from '../components/Faq.astro';
 import { CopyCommand } from '../components/CopyCommand';
 import { FeatureTabs } from '../components/FeatureTabs';
 import { BrainIcon, DatabaseIcon, GlobeIcon } from '../components/icons';
 ---
-<BaseLayout title="Prism — 开源企业级 Agent 操作系统" description="从构建、运行到治理，在你自己的基础设施上交付可靠的 AI Agent。">
+<BaseLayout title="Prism — 开源企业级 Agent 操作系统" description="从构建、运行到治理，在你自己的基础设施上交付可靠的 AI Agent。" alternate="/en">
   <SiteHeader home />
 
   <main id="top">
@@ -36,7 +39,7 @@ import { BrainIcon, DatabaseIcon, GlobeIcon } from '../components/icons';
       </div>
     </section>
 
-    <section class="stack-strip"><div class="wrap"><p>为现代 Agent 团队设计，基于成熟开源技术构建</p><div><span><b>⚛</b> React</span><span><b>◆</b> FastAPI</span><span><b>R</b> Rust</span><span><b>⬡</b> PostgreSQL</span><span><b>◫</b> Docker</span><span><b>↯</b> Temporal</span></div></div></section>
+    <TechStack />
 
     <section class="section wrap" id="capabilities">
       <div class="section-heading"><span class="kicker">ONE SYSTEM, FULL LIFECYCLE</span><h2>不只是聊天界面，<br />而是一套 Agent 生产系统</h2><p>从上下文、工具到运行与审计，把零散组件收进一个清晰、可治理的工作空间。</p></div>
@@ -59,6 +62,10 @@ import { BrainIcon, DatabaseIcon, GlobeIcon } from '../components/icons';
       <div class="security-copy"><span class="kicker">SECURE BY DEFAULT</span><h2>安全不是附加项，<br />而是每次执行的前提</h2><p>权限、策略、审批和审计贯穿工具调用全过程。系统默认拒绝未授权动作，并为关键操作保留可追踪证据。</p><div class="security-grid"><div><LockKeyhole /><strong>默认拒绝</strong><span>显式策略授权后才可调用工具</span></div><div><Fingerprint /><strong>租户隔离</strong><span>RBAC、OIDC 与数据边界</span></div><div><Scale /><strong>人工审批</strong><span>高风险动作可暂停并介入</span></div><div><KeyRound /><strong>审计防篡改</strong><span>哈希链验证完整操作历史</span></div></div></div>
       <div class="policy-flow"><div class="policy-head"><span><ShieldCheck /> TOOL INVOCATION</span><b>POLICY CHECK</b></div><div class="policy-code"><p><i>01</i><span>tool</span> <b>workspace.export</b></p><p><i>02</i><span>actor.role</span> <b>developer</b></p><p><i>03</i><span>permission</span> <b>artifact:write</b></p><p><i>04</i><span>scope</span> <b>tenant/current</b></p></div><div class="flow-result"><span><CheckCircle2 /> Schema valid</span><span><CheckCircle2 /> Policy matched</span><strong>APPROVED</strong></div></div>
     </div></section>
+
+    <UseCases />
+
+    <Faq />
 
     <section class="section start-section" id="start"><div class="wrap start-grid"><div><span class="kicker">START IN MINUTES</span><h2>从本地启动你的<br />Agent 操作系统</h2><p>克隆仓库，一条命令启动前端、后端与默认 Mock Provider。无需模型密钥也能完成首次体验。</p><CopyCommand client:load /><div class="start-actions"><a class="button primary" href="/docs"><TerminalSquare size={18} /> 阅读安装文档</a><a class="button ghost dark" href="https://github.com/fengjutian/open-agent-os"><Code2 size={18} /> GitHub</a></div></div><div class="steps"><div><span>01</span><div><strong>克隆项目</strong><p>获取完整开源代码与文档</p></div><Code2 /></div><div><span>02</span><div><strong>一键启动</strong><p>Windows、macOS 与 Linux 均支持</p></div><Play /></div><div><span>03</span><div><strong>创建 Agent</strong><p>连接模型、知识与工具，开始运行</p></div><Sparkles /></div></div></div></section>
   </main>

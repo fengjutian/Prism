@@ -83,7 +83,7 @@ def _redact(value: object, depth: int, budget: list[int]) -> object:
             else:
                 cleaned[key] = _redact(item, depth + 1, budget)
         return cleaned
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         return [_redact(item, depth + 1, budget) for item in value]
     return value
 

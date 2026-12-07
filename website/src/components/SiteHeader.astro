@@ -5,23 +5,61 @@ import { MobileMenu } from './MobileMenu';
 interface Props {
   /** true 表示当前在首页，锚点链接直接用 #hash。 */
   home?: boolean;
+  lang?: 'zh' | 'en';
 }
 
-const { home = false } = Astro.props;
-const link = (hash: string) => (home ? hash : `/${hash}`);
+const { home = false, lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+const prefix = en ? '/en' : '';
+const link = (hash: string) => (home ? hash : `${prefix}/${hash}`);
+const docsHref = `${prefix}/docs` || '/docs';
+
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const altHref = en ? path.replace(/^\/en/, '') || '/' : `/en${path === '/' ? '' : path}`;
+
+const labels = en
+  ? { capabilities: 'Capabilities', architecture: 'Architecture', security: 'Security', docs: 'Docs', start: 'Get started' }
+  : { capabilities: '能力', architecture: '架构', security: '安全', docs: '文档', start: '开始使用' };
 ---
 
 <header class="site-header">
-  <a class="brand" href={home ? '#top' : '/'} aria-label="Prism 首页">
+  <a class="brand" href={home ? '#top' : `${prefix}/`} aria-label={en ? 'Prism home' : 'Prism 首页'}>
     <img src="/prism-logo-green.svg" width="101" height="34" alt="Prism" /><b>OPEN SOURCE</b>
   </a>
-  <nav class="desktop-nav" aria-label="主导航">
-    <a href={link('#capabilities')}>能力</a>
-    <a href={link('#architecture')}>架构</a>
-    <a href={link('#security')}>安全</a>
-    <a href="/docs" class:list={['nav-docs', { active: !home }]}>文档</a>
-    <a href={link('#start')}>开始使用</a>
+  <nav class="desktop-nav" aria-label={en ? 'Main navigation' : '主导航'}>
+    <a href={link('#capabilities')}>{labels.capabilities}</a>
+    <a href={link('#architecture')}>{labels.architecture}</a>
+    <a href={link('#security')}>{labels.security}</a>
+    <a href={docsHref} class:list={['nav-docs', { active: !home }]}>{labels.docs}</a>
+    <a href={link('#start')}>{labels.start}</a>
   </nav>
+  <a class="lang-switch" href={altHref} hreflang={en ? 'zh-CN' : 'en'} aria-label={en ? '切换到中文' : 'Switch to English'}>
+    {en ? '中文' : 'EN'}
+  </a>
   <a class="github-link" href="https://github.com/fengjutian/open-agent-os"><Code2 size={18} /> GitHub <ArrowUpRight size={16} /></a>
-  <MobileMenu home={home} client:load />
+  <MobileMenu home={home} lang={lang} altHref={altHref} client:load />
 </header>
+
+<style>
+  .lang-switch {
+    margin-right: 10px;
+    padding: 7px 11px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    color: #a7bbb2;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .lang-switch:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  @media (max-width: 960px) {
+    .lang-switch {
+      display: none;
+    }
+  }
+</style>

@@ -277,6 +277,25 @@ WHITELIST: dict[str, SettingSpec] = {
             label="搜索服务地址（可选）",
             description="留空用该 provider 的默认地址；走自建网关时填完整 https 地址。",
         ),
+        # ---- 工具开关：这些工具默认不注册，打开即生效（不用重启） ----
+        SettingSpec(
+            key="browser_enabled",
+            value_type="bool",
+            label="浏览器自动化（browser.*）",
+            description=(
+                "打开后注册 15 个 browser.* 工具（需要服务端已安装 octop-browser，本机已装）。"
+                "注册不等于可用：策略仍然 deny-by-default，要给 Agent 写 allow 规则。"
+            ),
+        ),
+        SettingSpec(
+            key="skill_manager_tools_enabled",
+            value_type="bool",
+            label="技能管理工具（skill.*）",
+            description=(
+                "打开后注册 skill.list / search / inspect / install / remove。"
+                "这组工具会访问外网并写数据库，默认关。"
+            ),
+        ),
     )
 }
 

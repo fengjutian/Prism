@@ -211,9 +211,11 @@ def _send(method: str, url: str, headers: dict[str, str], data: bytes, limit: in
     except (OSError, ValueError) as exc:
         raise Denied(f"请求失败：{exc}") from exc
 
-    with response:
+    try:
         raw = response.read(limit + 1)
         response_headers = response.headers
+    finally:
+        response.close()
 
     truncated = len(raw) > limit
     if truncated:

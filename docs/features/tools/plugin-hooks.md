@@ -94,7 +94,7 @@ JSON Schema**——否则钩子就成了绕过参数校验的后门。
 | 调用点（`before_tool` 在 secret 解析前，`after_tool` 在结果落库前） | `backend/app/services/tooling/tool_gateway.py` |
 | 启用记录 | `backend/app/models/entities.py`（`PluginHookBinding`）、`backend/alembic/versions/e6b2c7d41f05_add_plugin_hook_bindings.py` |
 | 接口 | `backend/app/api/v1/tools/plugin_hooks.py` |
-| 示例插件 | `backend/market/plugins/prompt_guard/` |
+| 示例插件 | `backend/market/plugins/prompt_guard/`（拒绝）、`backend/market/plugins/pii_redact/`（改写） |
 
 ## 8. 测试
 

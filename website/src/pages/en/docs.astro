@@ -1,0 +1,357 @@
+---
+import { BookOpen, FileText, GitBranch, Info, ShieldCheck, TriangleAlert } from 'lucide-react';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+import '../../styles/docs.css';
+
+const quickstart = `git clone https://github.com/fengjutian/open-agent-os.git
+cd open-agent-os
+
+# Windows
+.\\scripts\\dev.ps1
+
+# macOS / Linux
+sh scripts/dev.sh`;
+
+const backendManual = `cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000`;
+
+const frontendManual = `cd frontend
+npm ci
+npm run dev`;
+
+const bootstrap = `# backend/.env
+BOOTSTRAP_ADMIN_USERNAME=admin
+BOOTSTRAP_ADMIN_PASSWORD=change-me-please
+BOOTSTRAP_ADMIN_API_KEY=oak_...   # optional, for curl and CI`;
+
+const modelEnv = `# backend/.env
+MODEL_PROVIDER=openai_compatible
+MODEL_BASE_URL=https://api.openai.com/v1
+MODEL_API_KEY=sk-...
+MODEL_NAME=gpt-4o-mini`;
+
+const authCurl = `export API_KEY=oak_...
+curl -H "Authorization: Bearer $API_KEY" \\
+  http://localhost:8000/api/v1/agents
+
+# The X-API-Key header works too
+curl -H "X-API-Key: $API_KEY" \\
+  http://localhost:8000/api/v1/agents`;
+
+const createKey = `curl -X POST http://localhost:8000/api/v1/api-keys \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"name":"ci-viewer","role":"viewer"}'`;
+
+const toolGovernance = `export API_KEY=oak_...
+export AGENT_ID=<your-agent-id>
+
+# 1. Register a tool (built-in implementations: echo and current_time)
+curl -X POST http://localhost:8000/api/v1/tools \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' -d '{
+    "name": "echo",
+    "description": "Echo text back",
+    "input_schema": {"type":"object","properties":{"text":{"type":"string"}},
+                     "required":["text"],"additionalProperties":false},
+    "permissions": ["read:text"]
+  }'
+
+# 2. The call is denied: deny-by-default
+curl -X POST http://localhost:8000/api/v1/agents/$AGENT_ID/tools/echo/invoke \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' -d '{"arguments":{"text":"hi"}}'
+# => {"status":"denied","error_code":"policy_denied", ...}
+
+# 3. Allow it explicitly, then call again
+curl -X POST http://localhost:8000/api/v1/policy-rules \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"agent_id":"'$AGENT_ID'","tool_name":"echo","effect":"allow"}'
+# => {"status":"succeeded","result":{"text":"hi"}, ...}`;
+
+const sdkInstall = `pip install -e sdk/python`;
+
+const sdkUsage = `from agent_platform import Client
+
+client = Client(
+    "http://localhost:8000/api/v1",
+    api_key="oak_...",
+)
+
+agent = client.create_agent(
+    "research-ops",
+    model="gpt-4o-mini",
+    system_prompt="You are a research operations assistant. Always cite sources.",
+)
+conversation = client.create_conversation(agent["id"], title="Quarterly review")
+
+# Returns a run_id synchronously; events stream over SSE
+result = client.send_message(conversation["id"], "Summarize delivery risks this quarter")
+print(result["run_id"])
+
+for run in client.list_runs(agent_id=agent["id"], limit=5)["items"]:
+    print(run["status"], run["iterations"], run["tool_calls"])`;
+
+const dockerUp = `cp backend/.env.example backend/.env   # optional, only for real models
+docker compose up --build`;
+
+const dockerMysql = `DATABASE_URL="mysql+pymysql://agent:agent@mysql:3306/agent_platform" \\
+  docker compose --profile mysql up --build`;
+
+const migrate = `cd backend
+alembic upgrade head`;
+
+const apiExample = `curl -X POST http://localhost:8000/api/v1/conversations/<id>/messages \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"content":"Summarize the three risks in this document"}'`;
+
+const sections = [
+  { group: 'Getting started', items: [['setup', 'Quickstart'], ['manual', 'Manual setup']] },
+  { group: 'Configuration', items: [['models', 'Models'], ['auth', 'Auth & permissions'], ['tools', 'Tool governance']] },
+  { group: 'Development', items: [['sdk', 'Python SDK'], ['api', 'HTTP API']] },
+  { group: 'Deployment', items: [['docker', 'Docker'], ['faq', 'Troubleshooting']] },
+];
+---
+
+<BaseLayout
+  title="Docs — Prism, the open-source agent operating system"
+  description="Prism documentation: installation, model configuration, auth, tool governance, Python SDK, HTTP API and Docker deployment."
+  lang="en"
+  alternate="/docs"
+>
+  <SiteHeader lang="en" />
+
+  <main class="docs-main">
+    <section class="docs-hero">
+      <div class="wrap">
+        <span class="kicker">DOCUMENTATION</span>
+        <h1>From first boot<br />to production</h1>
+        <p>Complete your first conversation with the local Mock Provider, then connect your own models, write policy and automate with the SDK. This page covers install, configuration, governance and integration.</p>
+        <div class="docs-hero-links">
+          <a href="https://github.com/fengjutian/open-agent-os"><GitBranch size={15} /> GitHub repository</a>
+          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md"><BookOpen size={15} /> Architecture</a>
+          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/api-contract.md"><FileText size={15} /> API contract</a>
+          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md"><ShieldCheck size={15} /> Security baseline</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap docs-shell">
+      <aside class="docs-nav" aria-label="Documentation contents">
+        {sections.map(({ group, items }) => (
+          <>
+            <strong>{group}</strong>
+            {items.map(([id, label]) => <a href={`#${id}`} data-section={id}>{label}</a>)}
+          </>
+        ))}
+      </aside>
+
+      <article class="docs-body">
+        <section id="setup">
+          <h2>Quickstart</h2>
+          <p>Prism runs entirely on your own machine or infrastructure. The default Mock Provider is deterministic, so <strong>you can complete a first conversation without any model key</strong> and validate the whole loop before wiring a real model.</p>
+
+          <h3>Prerequisites</h3>
+          <ul>
+            <li><strong>Python 3.12+</strong>: the backend uses 3.12 generic syntax, and <code>dev.ps1</code> picks a compatible interpreter automatically.</li>
+            <li><strong>Node.js 22+ and npm</strong>: frontend build and dev server.</li>
+            <li><strong>Docker</strong>: optional, only for the isolated executor and Compose deployment.</li>
+            <li><strong>Git</strong>: to clone the repository.</li>
+          </ul>
+
+          <h3>One-command start (recommended)</h3>
+          <CodeBlock lang="bash" title="clone & run" code={quickstart} />
+          <p>The first run creates <code>backend/.venv</code>, installs backend and frontend dependencies, then starts both processes and prints the addresses once they are ready. Logs are prefixed with <code>[backend]</code> / <code>[frontend]</code>; press <code>Ctrl+C</code> to stop both.</p>
+
+          <div class="docs-table-wrap">
+            <table>
+              <thead><tr><th>Service</th><th>Address</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Frontend</td><td><code>http://localhost:5173</code></td><td>Agent workspace</td></tr>
+                <tr><td>Backend API</td><td><code>http://localhost:8000</code></td><td>FastAPI service</td></tr>
+                <tr><td>Interactive API docs</td><td><code>http://localhost:8000/docs</code></td><td>Generated from OpenAPI</td></tr>
+                <tr><td>Health check</td><td><code>http://localhost:8000/health</code></td><td>No authentication required</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>Useful flags: <code>--executor</code> (build the isolated executor), <code>--backend-port</code> / <code>--frontend-port</code> (change ports), <code>--backend-only</code> / <code>--frontend-only</code> (one side only), <code>--no-setup</code> (skip dependency installation). The equivalent command is <code>python scripts/dev.py</code>.</p>
+        </section>
+
+        <section id="manual">
+          <h2>Manual setup</h2>
+          <p>Use this when you need to fit Prism into an existing CI pipeline, container image or custom launch script.</p>
+
+          <h3>Backend</h3>
+          <CodeBlock lang="bash" title="backend" code={backendManual} />
+          <h3>Frontend</h3>
+          <CodeBlock lang="bash" title="frontend" code={frontendManual} />
+
+          <h3>Create the first administrator</h3>
+          <p>Authentication is enabled by default. The first visit opens a setup wizard where you choose the admin username and password. You can also create the account up front with environment variables:</p>
+          <CodeBlock lang="bash" title="backend/.env" code={bootstrap} />
+          <div class="callout">
+            <Info size={18} />
+            <p>If <code>BOOTSTRAP_ADMIN_PASSWORD</code> is not set, the system generates an admin API key and prints it <strong>once in the logs</strong>. Save it to <code>BOOTSTRAP_ADMIN_API_KEY</code> in <code>backend/.env</code> for curl, CI and operations scripts.</p>
+          </div>
+        </section>
+
+        <section id="models">
+          <h2>Model configuration</h2>
+          <p>The default <code>mock</code> provider returns deterministic text, which is ideal for local demos and end-to-end tests. To connect a real model, edit <code>backend/.env</code>:</p>
+
+          <div class="docs-table-wrap">
+            <table>
+              <thead><tr><th>Variable</th><th>Default</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td><code>MODEL_PROVIDER</code></td><td><code>mock</code></td><td><code>mock</code> / <code>openai_compatible</code> / <code>ollama</code></td></tr>
+                <tr><td><code>MODEL_BASE_URL</code></td><td><code>https://api.openai.com/v1</code></td><td>Any OpenAI-compatible endpoint</td></tr>
+                <tr><td><code>MODEL_API_KEY</code></td><td>empty</td><td>Upstream key; keep it server-side</td></tr>
+                <tr><td><code>MODEL_NAME</code></td><td><code>gpt-4o-mini</code></td><td>Default when an agent does not specify a model</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <CodeBlock lang="bash" title="backend/.env" code={modelEnv} />
+
+          <h3>Multiple upstreams and routing</h3>
+          <p>Configure <code>MODEL_PROVIDERS</code> (the upstream list) and <code>MODEL_ROUTES</code> (routing rules) and the logical model id in <code>Agent.model</code> resolves to a concrete upstream. Failed upstreams retry, fall back and trip a circuit breaker, with token quotas reserved per key and tenant. <strong>Without these two settings, behaviour is identical to a single upstream.</strong></p>
+          <p>Platform admins can also set the default model under Organization → Model catalog; that takes precedence over <code>MODEL_NAME</code>.</p>
+        </section>
+
+        <section id="auth">
+          <h2>Auth &amp; permissions</h2>
+          <p>Every API request needs credentials except <code>/health</code>, <code>/docs</code> and <code>/openapi.json</code>. API keys work with either <code>Authorization: Bearer</code> or <code>X-API-Key</code>:</p>
+          <CodeBlock lang="bash" title="curl" code={authCurl} />
+
+          <div class="docs-table-wrap">
+            <table>
+              <thead><tr><th>Role</th><th>Permissions</th></tr></thead>
+              <tbody>
+                <tr><td><code>viewer</code></td><td>Read-only: agents, conversations, messages, tools, audit</td></tr>
+                <tr><td><code>developer</code></td><td>Read-only plus creating agents, sending messages, calling tools that are <strong>already allowed</strong></td></tr>
+                <tr><td><code>admin</code></td><td>Everything, including registering tools, editing policy and managing keys</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul>
+            <li>Only a SHA-256 digest of each key is stored; the plaintext appears once in the creation response.</li>
+            <li>The last usable admin key cannot be disabled, so you cannot lock yourself out.</li>
+            <li><code>AUTH_ENABLED=false</code> behaves like an anonymous admin. <strong>Local debugging only</strong>; never ship it.</li>
+          </ul>
+
+          <CodeBlock lang="bash" title="Create a read-only key" code={createKey} />
+        </section>
+
+        <section id="tools">
+          <h2>Tool governance</h2>
+          <p>Every tool invocation goes through five steps; failing any of them stops the call:</p>
+          <CodeBlock lang="text" title="tool pipeline" code="Tool Registry → JSON Schema → Policy Engine → Audit → Execution" />
+          <p><strong>Deny by default.</strong> Registering a tool does not make it callable; you must add an allow rule explicitly:</p>
+          <CodeBlock lang="bash" title="register → deny → allow" code={toolGovernance} />
+
+          <div class="callout">
+            <Info size={18} />
+            <p><strong>Registration is not execution capability.</strong> The built-in allowlist (<code>echo</code>, <code>current_time</code>) runs directly; <code>executor</code> needs Docker and the executor, <code>mcp</code> needs an operator-declared server, and plugins must be installed by an admin.</p>
+          </div>
+
+          <h3>Decision order</h3>
+          <ul>
+            <li>Higher priority wins;</li>
+            <li>At equal priority, agent-specific rules beat global ones;</li>
+            <li>Within the same layer, deny beats allow.</li>
+          </ul>
+          <p>Every call writes a <code>ToolInvocation</code> and an <code>AuditLog</code>. Audit records argument <em>names</em>, never values, so secrets and PII do not leak into logs.</p>
+        </section>
+
+        <section id="sdk">
+          <h2>Python SDK</h2>
+          <p><code>sdk/python</code> is a synchronous client that depends only on the standard library, with methods mirroring the REST resources. It suits scripts, CI and internal tooling without pulling in another transport library.</p>
+          <CodeBlock lang="bash" title="Install" code={sdkInstall} />
+          <CodeBlock lang="python" title="quickstart.py" code={sdkUsage} />
+          <p>The client also covers connectors, secrets, workflow definitions and runs, and approval proxying across instances (Bridge). A workflow <code>spec</code> can be an object or JSON / YAML text; parsing happens only on the server, so there is a single source of validation truth.</p>
+        </section>
+
+        <section id="api">
+          <h2>HTTP API</h2>
+          <p>The base URL is <code>http://localhost:8000/api/v1</code>, and the OpenAPI description is generated by the backend. A few stable conventions:</p>
+          <ul>
+            <li>List endpoints return <code>&#123; items, total, limit, offset &#125;</code>; <code>limit</code> defaults to 50 and caps at 200.</li>
+            <li>Errors return <code>&#123; error: &#123; code, message, request_id, details &#125; &#125;</code> with a stable <code>code</code> you can branch on.</li>
+            <li>Every response carries <code>X-Request-ID</code>; sending a message also returns a <code>run_id</code> for subscribing to the event stream.</li>
+          </ul>
+          <CodeBlock lang="bash" title="Send a message" code={apiExample} />
+          <p>Full fields, status codes and event formats live in the <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/api-contract.md">API contract</a>.</p>
+        </section>
+
+        <section id="docker">
+          <h2>Docker deployment</h2>
+          <p>Compose starts the frontend and backend together. <code>backend/.env</code> is an optional mount; without it the backend falls back to code defaults and still boots with the Mock Provider.</p>
+          <CodeBlock lang="bash" title="docker compose" code={dockerUp} />
+          <p>SQLite data lives on the <code>agent-data</code> volume at <code>/app/data/agent_platform.db</code>, so recreating containers keeps your data. For MySQL, enable the profile:</p>
+          <CodeBlock lang="bash" title="MySQL 8.0" code={dockerMysql} />
+          <p>Alembic is the single owner of schema changes and runs <code>upgrade head</code> on startup. To migrate manually:</p>
+          <CodeBlock lang="bash" title="Migrations" code={migrate} />
+        </section>
+
+        <section id="faq">
+          <h2>Troubleshooting</h2>
+
+          <h3>Port already in use?</h3>
+          <p>The launch script checks ports first so a health check never hits a stale process. Use <code>--backend-port</code> and <code>--frontend-port</code> to move them; CORS and the frontend API base are updated accordingly.</p>
+
+          <h3>Can I run it without a model key?</h3>
+          <p>Yes. The default Mock Provider returns deterministic text, so agents, conversations, messages, tools and audit all work end to end — useful for validating a deployment and writing tests.</p>
+
+          <h3>Where is data stored?</h3>
+          <p>By default in <code>backend/agent_platform.db</code> (SQLite); under Compose it lives on a named volume. Change <code>DATABASE_URL</code> to use PostgreSQL or MySQL; the same Alembic migrations apply.</p>
+
+          <h3>How do I connect enterprise SSO?</h3>
+          <p>Set <code>VITE_OIDC_ISSUER</code>, <code>VITE_OIDC_CLIENT_ID</code> and <code>VITE_OIDC_SCOPE</code> for the frontend and the login page shows a single sign-on entry; the backend validates tokens with <code>OIDC_ISSUER</code>, <code>OIDC_AUDIENCE</code> and <code>OIDC_JWKS_URL</code>. LDAP uses the separate <code>/auth/ldap/login</code> flow. See the <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">security baseline</a> for details.</p>
+
+          <div class="callout warn">
+            <TriangleAlert size={18} />
+            <p>Back up the database before upgrading. Migrations move forward only; rolling back across major versions needs manual work.</p>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter lang="en" />
+</BaseLayout>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.docs-nav a[data-section]')];
+  const sections = links
+    .map((link) => document.getElementById(link.dataset.section ?? ''))
+    .filter((section): section is HTMLElement => section !== null);
+
+  const setActive = (id: string) => {
+    for (const link of links) link.classList.toggle('is-active', link.dataset.section === id);
+  };
+
+  if (sections.length) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) setActive(visible[0].target.id);
+      },
+      { rootMargin: '-96px 0px -65% 0px', threshold: 0 },
+    );
+    for (const section of sections) observer.observe(section);
+    if (location.hash) setActive(location.hash.slice(1));
+    else setActive(sections[0].id);
+  }
+</script>

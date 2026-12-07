@@ -3,21 +3,27 @@ import { Code2 } from 'lucide-react';
 
 interface Props {
   home?: boolean;
+  lang?: 'zh' | 'en';
 }
 
-const { home = false } = Astro.props;
-const link = (hash: string) => (home ? hash : `/${hash}`);
+const { home = false, lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+const prefix = en ? '/en' : '';
+const link = (hash: string) => (home ? hash : `${prefix}/${hash}`);
+const labels = en
+  ? { project: 'Project', resources: 'Resources', capabilities: 'Capabilities', architecture: 'Architecture', security: 'Security', docs: 'Docs', tagline: 'An open foundation for trustworthy, controllable agents.', issues: 'Issues' }
+  : { project: '项目', resources: '资源', capabilities: '能力', architecture: '架构', security: '安全', docs: '文档', tagline: '为可信、可控的 Agent 应用提供开放底座。', issues: 'Issues' };
 ---
 
 <footer>
   <div class="wrap footer-main">
     <div>
-      <a class="brand footer-brand" href={home ? '#top' : '/'}><img src="/prism-logo-green.svg" width="101" height="34" alt="Prism" /></a>
-      <p>为可信、可控的 Agent 应用提供开放底座。</p>
+      <a class="brand footer-brand" href={home ? '#top' : `${prefix}/`}><img src="/prism-logo-green.svg" width="101" height="34" alt="Prism" /></a>
+      <p>{labels.tagline}</p>
     </div>
     <div class="footer-links">
-      <div><strong>项目</strong><a href={link('#capabilities')}>能力</a><a href={link('#architecture')}>架构</a><a href={link('#security')}>安全</a></div>
-      <div><strong>资源</strong><a href="/docs">文档</a><a href="https://github.com/fengjutian/open-agent-os">GitHub</a><a href="https://github.com/fengjutian/open-agent-os/issues">Issues</a></div>
+      <div><strong>{labels.project}</strong><a href={link('#capabilities')}>{labels.capabilities}</a><a href={link('#architecture')}>{labels.architecture}</a><a href={link('#security')}>{labels.security}</a></div>
+      <div><strong>{labels.resources}</strong><a href={`${prefix}/docs`}>{labels.docs}</a><a href="https://github.com/fengjutian/open-agent-os">GitHub</a><a href="https://github.com/fengjutian/open-agent-os/issues">{labels.issues}</a></div>
     </div>
   </div>
   <div class="wrap footer-bottom"><span>© 2026 Prism. Open source, built in the open.</span><a href="https://github.com/fengjutian/open-agent-os"><Code2 size={16} /> fengjutian/open-agent-os</a></div>

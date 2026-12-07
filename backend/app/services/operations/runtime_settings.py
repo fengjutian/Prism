@@ -39,8 +39,14 @@ logger = logging.getLogger(__name__)
 ACTION_UPDATE = "runtime_settings.update"
 ACTION_DELETE = "runtime_settings.delete"
 
-# 改了这几个键就要重新扫一遍联网工具：否则配好了也要等重启才看得见 web_search。
-WEB_SEARCH_SETTING_KEYS = frozenset({"web_search_provider", "web_search_endpoint"})
+# 改完要立刻重扫工具注册表的键：否则配好了也要等重启，工具页看不见。
+# 值 = (模块, 函数名)；函数内部自己判定条件（配置不全时就是空操作）。
+TOOL_SYNC_TARGETS: dict[str, tuple[str, str]] = {
+    "web_search_provider": ("app.services.tooling.web_tools", "ensure_web_tools"),
+    "web_search_endpoint": ("app.services.tooling.web_tools", "ensure_web_tools"),
+    "browser_enabled": ("app.services.browser.tools", "ensure_browser_tools"),
+    "skill_manager_tools_enabled": ("app.services.tooling.skill_tools", "ensure_skill_tools"),
+}
 
 
 def aad_for(tenant_id: str, key: str) -> bytes:
@@ -186,24 +192,28 @@ class RuntimeSettingService:
             raise AppError(ErrorCode.CONFLICT, "该租户的同名运行时配置已存在", status_code=409) from exc
         # 立刻失效缓存：改完就要生效，不必重启，也不必等缓存过期。
         runtime_config.invalidate_tenant(tenant_id)
-        if key in WEB_SEARCH_SETTING_KEYS:
-            self._sync_web_tools()
+        self._sync_tools(key)
         return row
 
-    def _sync_web_tools(self) -> None:
-        """搜索配置改完立刻补注册：不用重启，工具页马上能看到 `web_search`。
+    def _sync_tools(self, key: str) -> None:
+        """配置改完立刻补注册：不用重启，工具页马上能看到对应工具。
 
         只「补」不「改」：已存在的行一律不动（管理员停用过就不该被改回来）；
-        配置没配全时 `ensure_web_tools` 自然什么都不做。
+        条件不满足时对应 `ensure_*` 自然什么都不做。
         """
+        target = TOOL_SYNC_TARGETS.get(key)
+        if target is None:
+            return
+        module_name, func_name = target
         try:
-            from app.services.tooling.web_tools import ensure_web_tools
+            from importlib import import_module
 
-            ensure_web_tools(self._db)
+            ensure = getattr(import_module(module_name), func_name)
+            ensure(self._db)
             self._db.commit()
         except Exception:  # 配置已经写成功，工具扫描失败不该把它一起回滚
             self._db.rollback()
-            logger.warning("sync web tools after runtime setting failed", exc_info=True)
+            logger.warning("sync tools after runtime setting failed", extra={"fields": {"key": key}}, exc_info=True)
 
     def delete(self, *, key: str, actor: str) -> None:
         """删除一个租户级覆盖（回到环境变量 / 默认值）。不存在也算成功（幂等）。"""

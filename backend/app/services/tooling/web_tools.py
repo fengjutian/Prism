@@ -400,9 +400,7 @@ def _json_or_none(text: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-async def _search(
-    query: str, limit: int, *, transport: Any = None, db: Session | None = None
-) -> dict[str, Any]:
+async def _search(query: str, limit: int, *, transport: Any = None, db: Session | None = None) -> dict[str, Any]:
     endpoint, headers, body = _search_request(query, limit, db=db)
     check_destination("web", _origin_of(endpoint))
     try:

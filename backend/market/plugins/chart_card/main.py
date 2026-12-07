@@ -21,7 +21,7 @@ class Invalid(Exception):
 
 
 def _as_number(value: object) -> float | int:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         raise Invalid("series.values 只能放数字")
     if not math.isfinite(float(value)):
         raise Invalid("series.values 里不能有 NaN / Infinity")
