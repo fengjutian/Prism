@@ -1,7 +1,8 @@
 # 插件扩充第二批：接系统、守合规、会画图
 
 > 状态：**已实施**（第一批：`http_request` / `pii_redact` / `chart_card` +
-> 宿主渲染兜底修复；第二批：`csv_sql` / `text_diff` / `cron_describe` / `webhook_send`）
+> 宿主渲染兜底修复；第二批：`csv_sql` / `text_diff` / `cron_describe` / `webhook_send`；
+> 第三批：`ip_calc` / `url_toolkit` / `path_guard` / 三个技能插件）
 > 关联：[plugin-protocol.md](plugin-protocol.md)（协议全文）、
 > [plugin-hooks.md](plugin-hooks.md)（钩子协议）、
 > [tool-expansion-plan.md](tool-expansion-plan.md)（内建工具补齐）
@@ -209,7 +210,7 @@
 | 层级 | 断言 |
 |---|---|
 | 清单 | 目录名 = 清单名；版本 `X.Y.Z`；`chart_card` 的 `ui.entry` 在 `ui/` 下 |
-| 供给 | 市场条目 ≥ 16；三种 kind 仍齐全；每个工具插件有冒烟参数 |
+| 供给 | 市场条目 ≥ 22；三种 kind 仍齐全；每个工具插件有冒烟参数 |
 | `http_request` | `dry_run` 不触网且回显 method/URL；非 http(s) scheme → `ok:false`；白名单为空 → 拒绝；`127.0.0.1` 未开私网 → 拒绝 |
 | `pii_redact` | 邮箱/手机/身份证/银行卡被打码；`password` 等键的值变 `***`；嵌套结构中的字符串同样处理；原值不出现在输出里 |
 | `chart_card` | 正常数据回 `data`；`values` 长度与 `labels` 不符 → `ok:false`；点数超限 → `ok:false` |
@@ -299,13 +300,30 @@ CSV 灌进内存 SQLite，跑一条只读 SELECT——比 `csv_to_json` 高一�
 拒绝——「能配」不等于「默认允许打内网」。
 
 **已知代价**：钉钉/飞书的 webhook URL 自带 token，当前只能明文存进
-`agent_tool_configs`（`config_fields` 没有 `secret` 类型，见 §9）。这个插件
+`agent_tool_configs`（`config_fields` 没有 `secret` 类型，见 §10）。这个插件
 是 secret 缺口最直接的受害者，等 secret 引用落地后应改成引用而不是直填。
 
-## 9. 后续与已知缺口
+## 9. 第三批补充：网络计算、URL 与内容型技能
+
+第三批刻意做「小」：两个纯函数工具、一个守门钩子、三个技能包。
+它们的共同点是**没有外部依赖、没有凭据**，装上去就能用，失败也只是返回错误。
+
+- **`ip_calc`**：CIDR 的网络/掩码/广播/可用主机范围与归属判断。
+  `/31` 按 RFC 3021 当作两个可用地址，`/32` 只有一个；IPv6 没有广播地址。
+- **`url_toolkit`**：拆 URL、把 query 展开成对象、合并参数、按需去掉
+  `utm_*` / `fbclid` 等跟踪参数，并给出规范化地址。只认 http/https——
+  `javascript:`、`data:` 没有共同的规范化语义。
+- **`path_guard`**（hook）：在 `local_directory.*` 调用前拦下 `.env`、`.git`、
+  `.ssh`、私钥/证书后缀与 `..`。**它是附加检查，不是强制边界**：
+  钩子失败会放行，真正的强制约束仍在策略引擎。
+- **`code_review` / `sql_review` / `incident_postmortem`**（skill）：只有
+  `SKILL.md`，导入后默认停用，租户自己决定要不要启用。它们补的是
+  「市场里只有一条技能」的空白，也验证了技能插件的完整链路。
+
+## 10. 后续与已知缺口
 
 | 候选 | 卡在哪 |
 |---|---|
 | `sql_query` / `smtp_mail` / 带 Key 的 SaaS 插件 | **卡在 secret 类型**——凭据没有安全落点之前不做 |
-| `json_to_types` / `ip_calc` / `url_toolkit` | 纯函数，随时能做，但都是长尾，先看这一批的真实使用情况 |
+| `json_to_types` / 图片处理 / PDF 表格抽取 | 长尾，等这一批的真实使用情况再决定 |
 | 技能/专家市场打包 | 属于 skill-packages 的范畴，不混进插件目录 |

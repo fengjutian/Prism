@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 import pytest
@@ -268,6 +269,9 @@ def _run_hook(entry, payload):
         text=True,
         encoding="utf-8",
         timeout=20,
+        # 平台跑钩子时会设置这个变量；测试里直连子进程也要给，
+        # 否则 Windows 默认按 GBK 输出，读回来就是乱码。
+        env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"},
     )
     assert completed.returncode == 0, completed.stderr
     return json.loads(completed.stdout.strip().splitlines()[0])
