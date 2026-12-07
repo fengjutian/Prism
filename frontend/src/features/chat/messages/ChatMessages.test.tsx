@@ -1,5 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
+import {flushSync} from "react-dom";
+import {createRoot} from "react-dom/client";
 import type {ComponentProps} from "react";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {bubblePositions, ChatMessages} from "./ChatMessages";
@@ -32,6 +34,7 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
   return renderToStaticMarkup(
     <PreferencesProvider>
       <ChatMessages
+        conversationId="c1"
         messages={[]}
         agent={agent}
         busy={false}
@@ -43,6 +46,42 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
     </PreferencesProvider>,
   );
 }
+
+it("reuses one transcript while replacing messages and navigation on a conversation switch", () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const first = message({id: "m1", role: "user", content: "First question"});
+  const second = message({id: "m2", conversation_id: "c2", role: "user", content: "Second question"});
+  function show(conversationId: string) {
+    flushSync(() =>
+      root.render(
+        <PreferencesProvider>
+          <ChatMessages
+            conversationId={conversationId}
+            messages={[first, second]}
+            agent={agent}
+            busy={false}
+            pendingText=""
+            streamText=""
+            streamLogs={[]}
+          />
+        </PreferencesProvider>,
+      ),
+    );
+  }
+  try {
+    show("c1");
+    const transcript = container.querySelector(".chat-message-list");
+    expect(transcript?.textContent).toContain("First question");
+    show("c2");
+    expect([...container.querySelectorAll(".chat-message-list")]).toEqual([transcript]);
+    expect(transcript?.textContent).toContain("Second question");
+    expect(transcript?.textContent).not.toContain("First question");
+    expect(container.querySelectorAll(".chat-question-nav button")).toHaveLength(1);
+  } finally {
+    flushSync(() => root.unmount());
+  }
+});
 
 it("renders reply actions in the footer only for saved assistant messages", () => {
   const renderActions = vi.fn(() => <button type="button">Reply actions</button>);
@@ -141,5 +180,4 @@ describe("对话消息区", () => {
     expect(html).toContain("<strong>进行中</strong>");
     expect(html).toContain("is-live");
   });
-
 });

@@ -391,7 +391,7 @@ export function ChatPanel({
               />
             </Modal>
             <ChatMessages
-              key={conversation.id}
+              conversationId={conversation.id}
               messagesLoading={messagesLoading}
               savedScrollTop={scrollPositions.current.get(conversation.id)}
               onScrollTopChange={(top) => scrollPositions.current.set(conversation.id, top)}

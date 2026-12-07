@@ -326,7 +326,17 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
+  overflow: clip;
+  contain: paint;
+  background: var(--surface);
+}
+
+.chat-transcript > .messages {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .chat-transcript.has-question-nav {

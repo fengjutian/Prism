@@ -25,6 +25,7 @@ import "./chat-messages.css";
 type BubblePosition = "single" | "first" | "normal" | "last";
 
 export interface ChatMessagesProps {
+  conversationId: string;
   messagesLoading?: boolean;
   savedScrollTop?: number;
   onScrollTopChange?: (top: number) => void;
@@ -132,6 +133,7 @@ function clockTime(iso: string, locale: string): string {
  * 放在绝对定位且 overflow:hidden 的容器里，滚动行为不可控，这里不依赖它。
  */
 export function ChatMessages({
+  conversationId,
   messagesLoading,
   savedScrollTop,
   onScrollTopChange,
@@ -148,14 +150,17 @@ export function ChatMessages({
 }: ChatMessagesProps) {
   const {t, language} = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
-  const restoredScroll = useRef(false);
+  const restoredConversation = useRef<string | undefined>(undefined);
   const anchorPrefix = useId();
   const jumpSpace = useRef<HTMLDivElement>(null);
   const [activeQuestion, setActiveQuestion] = useState<string>();
 
   const bubbles = useMemo<Bubble[]>(() => {
     const list: Bubble[] = messages
-      .filter((item) => item.role === "user" || item.role === "assistant")
+      .filter(
+        (item) =>
+          item.conversation_id === conversationId && (item.role === "user" || item.role === "assistant"),
+      )
       .map((item) => ({
         id: item.id,
         role: item.role === "user" ? "user" : "assistant",
@@ -169,29 +174,32 @@ export function ChatMessages({
       if (streamText) list.push({id: "streaming", role: "assistant", content: streamText, live: true});
     }
     return list;
-  }, [messages, busy, pendingText, streamText]);
+  }, [messages, conversationId, busy, pendingText, streamText]);
 
   const positions = useMemo(() => bubblePositions(bubbles), [bubbles]);
   const questions = useMemo(() => bubbles.filter((bubble) => bubble.role === "user"), [bubbles]);
 
   useLayoutEffect(() => {
-    if (messagesLoading || restoredScroll.current || !scroller.current) return;
-    restoredScroll.current = true;
-    if (savedScrollTop !== undefined) {
-      scroller.current.scrollTop =
-        savedScrollTop === Infinity ? scroller.current.scrollHeight : savedScrollTop;
+    const element = scroller.current;
+    if (!element || restoredConversation.current === conversationId) return;
+    if (messagesLoading) {
+      element.scrollTop = 0;
+      return;
     }
-  }, [messagesLoading, savedScrollTop]);
+    restoredConversation.current = conversationId;
+    element.scrollTop = savedScrollTop === Infinity ? element.scrollHeight : (savedScrollTop ?? 0);
+  }, [conversationId, messagesLoading, savedScrollTop]);
 
   // 新消息与流式增量都把视图拉到底部；用户往上翻时不抢滚动位置。
   // biome-ignore lint/correctness/useExhaustiveDependencies: 新消息与流式增量时贴底，bubbles 是触发信号
   useEffect(() => {
     const element = scroller.current;
-    if (!element || jumpSpace.current?.style.height) return;
+    if (!element || restoredConversation.current !== conversationId || jumpSpace.current?.style.height)
+      return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
     if (distance > 120) return;
     element.scrollTop = element.scrollHeight;
-  }, [bubbles]);
+  }, [bubbles, conversationId]);
 
   const agentName = agent?.name ?? t("Agent");
 
@@ -201,10 +209,9 @@ export function ChatMessages({
         className="messages chat-message-list"
         ref={scroller}
         onScroll={(event) => {
-          if (restoredScroll.current) {
-            const {scrollTop, scrollHeight, clientHeight} = event.currentTarget;
-            onScrollTopChange?.(scrollHeight - scrollTop - clientHeight <= 2 ? Infinity : scrollTop);
-          }
+          if (restoredConversation.current !== conversationId) return;
+          const {scrollTop, scrollHeight, clientHeight} = event.currentTarget;
+          onScrollTopChange?.(scrollHeight - scrollTop - clientHeight <= 2 ? Infinity : scrollTop);
           const top = event.currentTarget.getBoundingClientRect().top + 12;
           const current = [...questions].reverse().find((question) => {
             const target = document.getElementById(`${anchorPrefix}-${question.id}`);
@@ -283,7 +290,7 @@ export function ChatMessages({
         )}
         {children}
         <div
-          key={questions.at(-1)?.id}
+          key={`${conversationId}:${questions.at(-1)?.id ?? ""}`}
           ref={jumpSpace}
           className="chat-question-jump-space"
           aria-hidden="true"
@@ -301,7 +308,15 @@ export function ChatMessages({
                   type="button"
                   aria-label={label}
                   aria-controls={anchor}
-                  aria-current={(activeQuestion ?? questions[0]?.id) === question.id ? "location" : undefined}
+                  aria-current={
+                    (
+                      questions.some((item) => item.id === activeQuestion)
+                        ? activeQuestion === question.id
+                        : index === 0
+                    )
+                      ? "location"
+                      : undefined
+                  }
                   onClick={() => {
                     const container = scroller.current;
                     const target = document.getElementById(anchor);
