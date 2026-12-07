@@ -43,20 +43,23 @@
 }
 
 /* 插件页的二级 Tab：.ui-tabs-nav 是 52px 高的主导航规格，直接嵌进卡片会多出
-   一条很高的空白横条。这里压成行内标签，只留一条底线。 */
+   一条很高的空白横条。这里压到 36px，但保留「选中项有下划线」的主导航语言——
+   只去掉高度，不把 Tab 改成裸文字。 */
 .plugin-subtabs > .ui-tabs-nav {
-  min-height: 0;
+  min-height: 36px;
   padding: 0;
   margin-bottom: 8px;
   background: transparent;
+  border-bottom: 1px solid var(--line);
 }
 .plugin-subtabs > .ui-tabs-nav .ui-tabs-tab {
   margin-right: 20px;
-  padding: 0 0 6px;
+  padding: 8px 0;
   font-size: 13px;
 }
 .plugin-subtabs > .ui-tabs-nav .ui-tabs-tab.is-active::after {
-  bottom: -1px;
+  bottom: 0;
+  height: 2px;
 }
 
 /* 二级 Tab 已经自带上下留白，卡片顶部不必再撑 20px。 */

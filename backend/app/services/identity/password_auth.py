@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 LOCAL_PREFIX = "local:"
 
+# 「最后使用时间」的写入节流：认证是每个请求都要走的热路径，不该每次都拿写锁。
+LAST_USED_WRITE_INTERVAL = timedelta(minutes=5)
+
 
 def normalize_username(username: str) -> str:
     """用户名统一落成 `local:<name>`；也接受已经带前缀的写法。"""
@@ -117,15 +120,17 @@ class PasswordAuthService:
         # OAuth / LDAP 用户没有密码：会话令牌本身就是「已通过身份验证」的证明。
         if user is None:
             return None
-        session.last_used_at = now
-        # 认证阶段就把这次「最后使用时间」提交掉，而不是只 flush。
+        # 不是每个请求都写 last_used_at。
         #
-        # SQLite 下 flush 会把写锁一直握到请求结束：工作区一进页面就并发发几个
-        # 请求（技能 / 凭据 / 模型 / 工具 / 运行），每个请求都在认证时升级成写
-        # 事务，后到的会撞上 `database is locked`。ApiKeyService.authenticate
-        # 早就用 commit 释放了锁，这里与它保持一致——认证时还没有别的待写数据，
-        # 提前提交不会破坏调用方的业务事务。
-        self._db.commit()
+        # SQLite 只有**一个写者**：认证时抢写锁会和工作区的所有写入（运行事件、
+        # 审计）排同一条队，一个页面并发发几个请求就会互相等，最坏撞上
+        # busy_timeout 变成 500。5 分钟粒度足够表达「最近用过」，却让绝大多数
+        # 请求的认证退回纯读。
+        last_used = _as_utc(session.last_used_at) if session.last_used_at else None
+        if last_used is None or now - last_used >= LAST_USED_WRITE_INTERVAL:
+            session.last_used_at = now
+            # 写一次就立刻提交，别把写锁留到请求结束（细节见下面这段历史注释）。
+            self._db.commit()
         return user, session
 
     def revoke(self, raw: str) -> bool:

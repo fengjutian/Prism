@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -23,6 +24,13 @@ from app.models.entities import ApiKey, Tenant, now_utc
 from app.services.identity.users import AUTH_SOURCE_API_KEY, UserService, subject_for_api_key
 
 logger = logging.getLogger(__name__)
+
+# 与 PasswordAuthService 同一套节流：认证是热路径，没必要每个请求都写一次库。
+LAST_USED_WRITE_INTERVAL = timedelta(minutes=5)
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 class ApiKeyService:
@@ -112,8 +120,12 @@ class ApiKeyService:
         if record is None or not record.enabled:
             return None
 
-        record.last_used_at = now_utc()
-        self._db.commit()
+        # 节流：5 分钟内已经写过就不再拿写锁。
+        now = now_utc()
+        last_used = _as_utc(record.last_used_at) if record.last_used_at else None
+        if last_used is None or now - last_used >= LAST_USED_WRITE_INTERVAL:
+            record.last_used_at = now
+            self._db.commit()
         return principal_for(
             key_id=record.id,
             name=record.name,

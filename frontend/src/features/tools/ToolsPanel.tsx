@@ -125,6 +125,7 @@ export function ToolsPanel({
   const [pluginTab, setPluginTab] = useState("catalog");
   const [audits, setAudits] = useState<AuditLog[]>([]);
   const [auditActions, setAuditActions] = useState<string[]>([]);
+  const [auditActionsLoaded, setAuditActionsLoaded] = useState(false);
   const [auditAction, setAuditAction] = useState<string | undefined>(undefined);
   const [auditResource, setAuditResource] = useState("");
   const [chain, setChain] = useState<AuditVerifyResult | null>(null);
@@ -230,8 +231,9 @@ export function ToolsPanel({
     // 每次重载先复位故障标记：上一次失败不该永久挂在界面上
     setFailed((prev) => ({...prev, plugins: false, hooks: false}));
     try {
-      const [auditPage, pluginList, hookList, actionList] = await Promise.all([
-        api.auditLogs(20),
+      // 只拉当前页要用的：审计日志动辄几十万行，进插件页就查它属于白烧。
+      // 审计留给「策略与审计」标签打开时再加载（见下面的 effect）。
+      const [pluginList, hookList] = await Promise.all([
         // 插件端点不可用时降级为空列表，不让整个工具面板挂掉；
         // 但要记下「这是失败」——否则空列表会被读成「没有插件」。
         api.plugins().catch(() => {
@@ -243,13 +245,9 @@ export function ToolsPanel({
           setFailed((prev) => ({...prev, hooks: true}));
           return {bindings: [], available: []} as PluginHookList;
         }),
-        // 动作清单同样按需拉取：拿不到就退回手填前缀。
-        api.auditActions().catch(() => [] as string[]),
       ]);
-      setAudits(auditPage.items);
       setPlugins(pluginList);
       setHooks(hookList);
-      setAuditActions(actionList);
     } catch (err) {
       onError(err);
     } finally {
@@ -350,8 +348,18 @@ export function ToolsPanel({
     void reloadAgentTools(agentId);
   }, [agentId, reloadAgentTools]);
   useEffect(() => {
+    // 审计是「策略与审计」标签的内容：不进那个页签就不查，首屏少两个慢查询。
+    if (activeTab !== "policy") return;
     void reloadAudits(auditAction, auditResource);
-  }, [auditAction, auditResource, reloadAudits]);
+  }, [activeTab, auditAction, auditResource, reloadAudits]);
+  useEffect(() => {
+    if (activeTab !== "policy" || auditActionsLoaded) return;
+    setAuditActionsLoaded(true);
+    api
+      .auditActions()
+      .then(setAuditActions)
+      .catch(() => setAuditActions([]));
+  }, [activeTab, auditActionsLoaded]);
 
   function changeType(next: "builtin" | "executor") {
     setExecutionType(next);
