@@ -1,0 +1,94 @@
+---
+import { ArrowLeft, BookOpen } from 'lucide-react';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+---
+
+<BaseLayout title="页面不存在 — Prism" description="你访问的页面不存在或已经移动。">
+  <SiteHeader />
+  <main class="notfound">
+    <div class="notfound-grid"></div>
+    <div class="notfound-card">
+      <span class="notfound-code">404</span>
+      <h1>这条路径没有对应的页面</h1>
+      <p>链接可能已经过期，或者地址输入有误。可以从首页重新开始，或直接去文档查找安装与配置说明。</p>
+      <div class="notfound-actions">
+        <a class="button primary" href="/"><ArrowLeft size={17} /> 返回首页</a>
+        <a class="button ghost" href="/docs"><BookOpen size={17} /> 阅读文档</a>
+      </div>
+    </div>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .notfound {
+    position: relative;
+    overflow: hidden;
+    min-height: 82vh;
+    display: grid;
+    place-items: center;
+    padding: 150px 24px 90px;
+  }
+
+  .notfound-grid {
+    position: absolute;
+    inset: 0;
+    opacity: 0.28;
+    background-image:
+      linear-gradient(rgba(79, 178, 135, 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79, 178, 135, 0.12) 1px, transparent 1px);
+    background-size: 52px 52px;
+    mask-image: radial-gradient(circle at 50% 40%, #000 10%, transparent 72%);
+  }
+
+  .notfound-card {
+    position: relative;
+    max-width: 620px;
+    text-align: center;
+  }
+
+  .notfound-code {
+    display: block;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(70, 229, 164, 0.45);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: clamp(96px, 18vw, 168px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.06em;
+  }
+
+  .notfound-card h1 {
+    margin: 18px 0 16px;
+    font-size: clamp(30px, 4vw, 44px);
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+  }
+
+  .notfound-card p {
+    margin: 0 auto;
+    max-width: 520px;
+    color: #a8bcb2;
+    font-size: 16px;
+  }
+
+  .notfound-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  @media (max-width: 640px) {
+    .notfound {
+      padding-top: 118px;
+    }
+
+    .notfound-actions {
+      flex-direction: column;
+    }
+  }
+</style>
