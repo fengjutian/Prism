@@ -30,6 +30,7 @@ EDIT_TOOL_NAME = "local_directory.edit"
 MKDIR_TOOL_NAME = "local_directory.mkdir"
 DOWNLOAD_TOOL_NAME = "local_directory.download"
 STAT_TOOL_NAME = "local_directory.stat"
+DOCUMENT_TOOL_NAME = "local_directory.read_document"
 CHECK_LINKS_TOOL_NAME = "workspace.check_links"
 EXPORT_ZIP_TOOL_NAME = "workspace.export_zip"
 MOVE_TOOL_NAME = "local_directory.move"
@@ -39,8 +40,17 @@ LOCAL_DIRECTORY_WRITE_TOOLS = frozenset(
         DOWNLOAD_TOOL_NAME, EXPORT_ZIP_TOOL_NAME, MOVE_TOOL_NAME,
     }
 )
-LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME, STAT_TOOL_NAME, CHECK_LINKS_TOOL_NAME}
+LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {
+    TOOL_NAME,
+    STAT_TOOL_NAME,
+    DOCUMENT_TOOL_NAME,
+    CHECK_LINKS_TOOL_NAME,
+}
 MAX_BYTES = 128 * 1024
+# 文档抽取读的是**原始字节**，比纯文本大得多：PDF / docx 动辄几 MB。
+MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
+# 抽出来的文本进模型上下文前先切一刀，与旁路阈值同一个量级。
+MAX_DOCUMENT_CHARS = 12000
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
 
@@ -202,6 +212,32 @@ def ensure_local_directory_tool(db: Session) -> None:
                         "all": {"type": "boolean", "default": False},
                     },
                     "required": ["path", "old", "new"],
+                    "additionalProperties": False,
+                },
+            )
+        )
+    if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == DOCUMENT_TOOL_NAME)):
+        db.add(
+            ToolDefinition(
+                name=DOCUMENT_TOOL_NAME,
+                description=(
+                    "Extract plain text from a PDF, Word, Excel, HTML or text file in the authorized "
+                    "directory, so you can read a document the user attached or produced. "
+                    "Returns at most 12000 characters per call; use offset to read further. "
+                    "Use a relative path."
+                ),
+                execution_type="builtin",
+                enabled=True,
+                read_only=True,
+                timeout_seconds=30.0,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+                        "offset": {"type": "integer", "minimum": 0},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": MAX_DOCUMENT_CHARS},
+                    },
+                    "required": ["path"],
                     "additionalProperties": False,
                 },
             )
@@ -468,6 +504,73 @@ def stat_local_file(arguments: dict, *, grant_key: str) -> dict:
 
 def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
     return _access_local_file(arguments, write=False, grant_key=grant_key)
+
+
+def read_local_document(arguments: dict, *, grant_key: str) -> dict:
+    """把授权目录里的 PDF / Office / HTML / 文本抽成纯文本。
+
+    为什么单独一个工具：`local_directory.read` 只认 UTF-8 文本且上限 128 KB，
+    用户给的 docx / pdf / xlsx 一律打不开——模型于是只能让用户「把内容贴过来」。
+    抽取逻辑与知识库上传完全共用 `knowledge_base.parsing`，不引入第二套解析器。
+
+    安全边界与该模块其余工具一致：只接受相对路径，经 `_open_file` 拿 handle
+    （Windows 上校验最终路径、拒绝 junction / 符号链接），只读不写。
+    """
+    relative = ""
+    try:
+        root, current_key = _directory_snapshot()
+        if current_key != grant_key:
+            raise ValueError("Directory authorization has changed")
+        relative = arguments["path"]
+        fd = _open_file(root, _file_parts(relative), write=False, create=False)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Unsupported file")
+            if info.st_size > MAX_DOCUMENT_BYTES:
+                raise ValueError("File is too large")
+            data = stream.read(MAX_DOCUMENT_BYTES + 1)
+        if len(data) > MAX_DOCUMENT_BYTES:
+            raise ValueError("File is too large")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "无法读取本地文档。请确认路径在所选目录内、是普通文件，且小于 16 MiB。",
+            status_code=422,
+        ) from exc
+
+    # 延迟导入：解析依赖 pypdf / python-docx / openpyxl，模块加载时不需要它们。
+    from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
+
+    try:
+        text = extract_text(relative, data)
+    except NeedsOcrError as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "这个文件没有文本层（图片或扫描件），需要 OCR 才能读出文字。"
+            "改用 local_directory.read 读同名 .txt，或请用户直接把内容贴进对话。",
+            status_code=422,
+        ) from exc
+
+    offset = max(0, int(arguments.get("offset") or 0))
+    limit = arguments.get("limit")
+    cap = MAX_DOCUMENT_CHARS
+    if limit is not None:
+        cap = max(1, min(int(limit), MAX_DOCUMENT_CHARS))
+    chunk = text[offset : offset + cap]
+    return {
+        "path": relative,
+        "chars": len(text),
+        "offset": offset,
+        "text": chunk,
+        "eof": offset + len(chunk) >= len(text),
+        "hint": (
+            "已抽成纯文本。eof=false 时用 offset 继续读下一段；"
+            "回答里引用原文时不要改写成大意。"
+            if offset + len(chunk) < len(text)
+            else "已抽成纯文本。"
+        ),
+    }
 
 
 def modify_local_file(

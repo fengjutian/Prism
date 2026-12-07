@@ -38,7 +38,7 @@ from app.services.model_providers.download_jobs import model_download_worker_loo
 from app.services.scheduling.scheduler import scheduler_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 from app.services.tooling.tool_catalog import ensure_builtin_catalogs
-from app.services.tooling.tool_offload import ensure_artifact_read_tool
+from app.services.tooling.tool_offload import ensure_artifact_tools
 from app.services.usage_reporting.quota import reclaim_loop
 from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
 
@@ -97,10 +97,10 @@ async def lifespan(app: FastAPI):
     if settings.auth_enabled:
         with SessionLocal() as db:
             PasswordAuthService(db).ensure_bootstrap_admin()
-    # 平台内建工具：artifact.read（取回被旁路的大结果）。
+    # 平台内建工具：artifact.read / artifact.list（取回、找回被旁路的大结果）。
     # 默认租户先注册一次；其它租户在首次调用时按需注册（见 tool_gateway）。
     with SessionLocal() as db:
-        ensure_artifact_read_tool(db)
+        ensure_artifact_tools(db)
         db.commit()
 
     # 平台内置能力（office.exec 工具 + 内置技能，如 office-documents）。

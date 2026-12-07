@@ -71,7 +71,7 @@ BUILTIN_CATALOGS: tuple[dict[str, object], ...] = (
     {
         "name": "通用",
         "description": "所有场景都该有的基础能力。",
-        "tools": ("current_time", "echo", "artifact.read"),
+        "tools": ("current_time", "echo", "artifact.read", "artifact.list"),
     },
 )
 

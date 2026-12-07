@@ -56,8 +56,8 @@ from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
     DOWNLOAD_TOOL_NAME,
-    EXPORT_ZIP_TOOL_NAME,
     EDIT_TOOL_NAME,
+    EXPORT_ZIP_TOOL_NAME,
     LOCAL_DIRECTORY_TOOLS,
     LOCAL_DIRECTORY_WRITE_TOOLS,
     MKDIR_TOOL_NAME,
@@ -71,8 +71,11 @@ from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.todos import TODO_TOOL
 from app.services.tooling.tool_executor import execute_tool
 from app.services.tooling.tool_offload import (
+    ARTIFACT_LIST_TOOL_NAME,
     ARTIFACT_READ_TOOL_NAME,
-    ensure_artifact_read_tool,
+    ARTIFACT_TOOL_NAMES,
+    ensure_artifact_tools,
+    list_offloaded,
     read_slice,
 )
 from app.services.tooling.tool_registry import ToolRegistry
@@ -184,10 +187,10 @@ class ToolGateway:
         self._db.flush()
 
         registry = ToolRegistry(self._db)
-        # artifact.read 是平台能力：按需在当前租户注册一次。
+        # artifact.read / artifact.list 是平台能力：按需在当前租户注册一次。
         # 注册表里已经查得到（哪怕被管理员停用）就不动，听管理员的。
-        if tool_name == ARTIFACT_READ_TOOL_NAME:
-            ensure_artifact_read_tool(self._db)
+        if tool_name in ARTIFACT_TOOL_NAMES:
+            ensure_artifact_tools(self._db)
         # 记忆工具同样是平台能力：启动时按租户播种，这里兜底一次按需注册。
         if tool_name in MEMORY_TOOL_NAMES:
             from app.services.memory_store.tools import ensure_memory_tools
@@ -485,6 +488,15 @@ class ToolGateway:
                     conversation_id=conversation_id,
                     offset=int(arguments.get("offset") or 0),
                     limit=arguments.get("limit"),
+                )
+            elif tool.execution_type == "builtin" and tool.name == ARTIFACT_LIST_TOOL_NAME:
+                # 找回旁路结果：同样要读 DB，作用域与取回一致（同 Agent + 同会话）
+                result = list_offloaded(
+                    self._db,
+                    agent_id=agent_id,
+                    conversation_id=conversation_id,
+                    limit=arguments.get("limit"),
+                    tool_name=str(arguments.get("tool_name") or "") or None,
                 )
             elif tool.execution_type == "builtin" and tool.name in SKILL_TOOL_NAMES:
                 # 技能管理工具：要读写 DB，还可能往外网取东西——

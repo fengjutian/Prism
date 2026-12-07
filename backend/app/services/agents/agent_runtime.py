@@ -83,12 +83,13 @@ from app.services.tooling.tool_gateway import (
     ToolGateway,
 )
 from app.services.tooling.tool_offload import (
-    ARTIFACT_READ_TOOL_NAME,
-    artifact_read_spec,
+    ARTIFACT_TOOL_NAMES,
+    artifact_tool_specs,
     build_envelope,
     offload_span,
     serialize_result,
     should_offload,
+    with_artifact_tools,
 )
 from app.services.tooling.tool_registry import ToolRegistry
 from app.services.tooling.tool_search import (
@@ -709,11 +710,11 @@ class AgentRuntime:
             read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
         )
         tool_names = [spec["function"]["name"] for spec in tool_specs]
-        # 之前有旁路结果时，把 artifact.read 一起暴露给模型，
-        # 这样它能在新一轮对话里把细节读回来。
+        # 之前有旁路结果时，把 artifact.read / artifact.list 一起暴露给模型，
+        # 这样它能在新一轮对话里把细节读回来（或先找回 invocation_id）。
         if self._conversation_has_offloaded(db, conversation_id=conversation.id):
-            tool_specs = [*tool_specs, artifact_read_spec()]
-            tool_names = [*tool_names, ARTIFACT_READ_TOOL_NAME]
+            tool_specs = with_artifact_tools(tool_specs)
+            tool_names = [spec["function"]["name"] for spec in tool_specs]
         messages: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in context.messages]
         if image_urls:
             if not messages or messages[-1]["role"] != "user":
@@ -900,9 +901,9 @@ class AgentRuntime:
             mode=mode,
             read_only_names=self._read_only_tool_names(db, agent_id=agent.id),
         )
-        # 续跑时同样要把 artifact.read 补回来：检查点里可能有被旁路的结果
+        # 续跑时同样要把 artifact.read / artifact.list 补回来：检查点里可能有被旁路的结果
         if self._conversation_has_offloaded(db, conversation_id=conversation.id):
-            tool_specs = [*tool_specs, artifact_read_spec()]
+            tool_specs = with_artifact_tools(tool_specs)
         user_message = db.scalars(
             select(Message)
             .where(Message.conversation_id == conversation.id, Message.role == "user")
@@ -1404,7 +1405,7 @@ class AgentRuntime:
 
         # 模型看不到 artifact.read 就不会用它取回细节——
         # 工具规格必须在旁路发生的那一刻就补上，下一轮请求里它才存在。
-        self._expose_artifact_read(state)
+        self._expose_artifact_tools(state)
         state.recorder.event(
             "tool.result.offloaded",
             iteration=iteration,
@@ -1504,12 +1505,19 @@ class AgentRuntime:
         )
 
     @staticmethod
-    def _expose_artifact_read(state: _RunState) -> None:
-        """把 artifact.read 加进本次运行的工具规格（已存在则不动）。"""
-        if any(spec["function"]["name"] == ARTIFACT_READ_TOOL_NAME for spec in state.tool_specs):
-            return
-        state.tool_specs.append(artifact_read_spec())
-        state.tool_names.append(ARTIFACT_READ_TOOL_NAME)
+    def _expose_artifact_tools(state: _RunState) -> None:
+        """把 artifact.read / artifact.list 加进本次运行的工具规格（已存在则不动）。
+
+        必须**就地**追加：`RunContext` 拿的是 `state.tool_specs` 这个列表的引用，
+        换成新列表等于把这些规格从本轮请求里删掉。
+        """
+        present = {(spec.get("function") or {}).get("name") for spec in state.tool_specs}
+        for spec in artifact_tool_specs():
+            name = spec["function"]["name"]
+            if name in present:
+                continue
+            state.tool_specs.append(spec)
+            state.tool_names.append(name)
 
     @staticmethod
     def _conversation_has_offloaded(db: Session, *, conversation_id: str) -> bool:
@@ -1552,9 +1560,9 @@ class AgentRuntime:
         bound = set(agent.tool_names or [])
         specs: list[dict[str, Any]] = []
         for tool in ToolRegistry(db).list_enabled():
-            if tool.name == ARTIFACT_READ_TOOL_NAME:
+            if tool.name in ARTIFACT_TOOL_NAMES:
                 # 平台能力，不跟着注册表一起暴露：
-                # 只有真的存在旁路结果时才让模型看见它（见 _expose_artifact_read）
+                # 只有真的存在旁路结果时才让模型看见它们（见 _expose_artifact_tools）
                 continue
             if bound and tool.name not in bound:
                 # 这个 Agent 没绑这个工具 → 模型连看都看不到它。

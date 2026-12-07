@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 # 取回旁路结果的内建工具名。
 ARTIFACT_READ_TOOL_NAME = "artifact.read"
+# 找回旁路结果的内建工具名：不知道 invocation_id 时先列一遍。
+ARTIFACT_LIST_TOOL_NAME = "artifact.list"
+ARTIFACT_TOOL_NAMES = frozenset({ARTIFACT_READ_TOOL_NAME, ARTIFACT_LIST_TOOL_NAME})
 
 # 平台内建只读工具：没有策略规则命中时默认放行（显式 deny 仍然生效）。
 #
@@ -43,6 +47,7 @@ ARTIFACT_READ_TOOL_NAME = "artifact.read"
 DEFAULT_ALLOWED_TOOLS = frozenset(
     {
         ARTIFACT_READ_TOOL_NAME,
+        ARTIFACT_LIST_TOOL_NAME,
         "memory_search",
         "memory_save",
         "memory_get",
@@ -71,6 +76,22 @@ ARTIFACT_READ_SCHEMA: dict[str, Any] = {
     "required": ["invocation_id"],
     "additionalProperties": False,
 }
+
+ARTIFACT_LIST_DESCRIPTION = "列出本会话里被旁路的大工具结果（时间倒序，带 preview），用来找回忘记的 invocation_id"
+
+ARTIFACT_LIST_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "tool_name": {"type": "string", "maxLength": 120},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+    },
+    "additionalProperties": False,
+}
+
+# 列表里每条只露这么多字符：够判断「值不值得读」，又不至于把列表撑成第二个大结果。
+ARTIFACT_LIST_PREVIEW_CHARS = 160
+DEFAULT_ARTIFACT_LIST_LIMIT = 20
+MAX_ARTIFACT_LIST_LIMIT = 50
 
 
 def serialize_result(result: Any) -> str | None:
@@ -114,7 +135,8 @@ def build_envelope(*, invocation_id: str, serialized: str) -> dict[str, Any]:
             "preview": serialized[: settings.tool_result_preview_chars],
         },
         "hint": (
-            "结果过大已旁路。需要细节时调用 artifact.read(invocation_id, offset, limit)，不要凭 preview 猜测。"
+            "结果过大已旁路。需要细节时调用 artifact.read(invocation_id, offset, limit)，不要凭 preview 猜测；"
+            "忘了 invocation_id 就先调用 artifact.list 列出本会话的旁路结果。"
         ),
     }
 
@@ -179,8 +201,80 @@ def read_slice(
     }
 
 
-def ensure_artifact_read_tool(db: Session) -> None:
-    """确保平台内建的 `artifact.read` 已在**当前租户**的工具注册表里。
+def list_offloaded(
+    db: Session,
+    *,
+    agent_id: str | None,
+    conversation_id: str | None,
+    limit: int | None = None,
+    tool_name: str | None = None,
+) -> dict[str, Any]:
+    """列出本会话里被旁路的结果，用于找回 invocation_id。
+
+    取回（`read_slice`）要求模型**记得** id；可一旦历史被裁掉、或换了一轮对话，
+    信封就没了，模型只剩「好像有个大结果」的印象。列表把这个洞补上：
+    作用域与取回完全一致（同 Agent + 同会话），排序按发生时间倒序，
+    每条只带定长 preview。
+
+    租户隔离同样由 ORM 层保证：`ToolInvocation` 是 `TenantScoped`。
+    """
+    if agent_id is None:
+        raise AppError(
+            ErrorCode.TOOL_NOT_FOUND,
+            "调用记录不存在",
+            status_code=404,
+        )
+
+    try:
+        wanted = int(limit or DEFAULT_ARTIFACT_LIST_LIMIT)
+    except (TypeError, ValueError):
+        wanted = DEFAULT_ARTIFACT_LIST_LIMIT
+    wanted = max(1, min(wanted, MAX_ARTIFACT_LIST_LIMIT))
+
+    query = select(ToolInvocation).where(
+        ToolInvocation.agent_id == agent_id,
+        ToolInvocation.conversation_id == conversation_id,
+        ToolInvocation.offloaded.is_(True),
+    )
+    if tool_name:
+        query = query.where(ToolInvocation.tool_name == tool_name)
+    # 多取一条判断是否还有更早的结果，避免再查一次 count。
+    rows = list(db.scalars(query.order_by(ToolInvocation.started_at.desc()).limit(wanted + 1)).all())
+    truncated = len(rows) > wanted
+    rows = rows[:wanted]
+
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        serialized = serialize_result(row.result)
+        items.append(
+            {
+                "invocation_id": row.id,
+                "tool_name": row.tool_name,
+                "chars": row.result_chars if row.result_chars is not None else len(serialized or ""),
+                "finished_at": _isoformat(row.finished_at),
+                "preview": (serialized or "")[:ARTIFACT_LIST_PREVIEW_CHARS],
+            }
+        )
+
+    return {
+        "count": len(items),
+        "truncated": truncated,
+        "artifacts": items,
+        "hint": (
+            "preview 只用来判断该不该读。取全文调用 artifact.read(invocation_id, offset, limit)，"
+            "按 eof 判断要不要继续翻。"
+            if items
+            else "本会话没有被旁路的结果：直接读原始工具返回或换一种查询方式，不要反复调用本工具。"
+        ),
+    }
+
+
+def _isoformat(value: datetime | None) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def ensure_artifact_tools(db: Session) -> None:
+    """确保平台内建的 `artifact.read` / `artifact.list` 在**当前租户**的工具注册表里。
 
     这是平台能力而不是用户注册的工具：注册表里没有它，网关的第一步
     （工具存在性校验）就会把调用挡掉。注册后仍然要过 schema、策略与审计。
@@ -188,26 +282,30 @@ def ensure_artifact_read_tool(db: Session) -> None:
     已存在就不动——管理员显式停用它（enabled=false）时不该被重新建回来。
     用 savepoint 包住插入：并发首次调用时唯一约束冲突不会毁掉外层事务。
     """
-    existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == ARTIFACT_READ_TOOL_NAME))
-    if existing is not None:
-        return
-    try:
-        with db.begin_nested():
-            db.add(
-                ToolDefinition(
-                    name=ARTIFACT_READ_TOOL_NAME,
-                    description=ARTIFACT_READ_DESCRIPTION,
-                    input_schema=ARTIFACT_READ_SCHEMA,
-                    execution_type="builtin",
-                    enabled=True,
-                    # 只读：ask / plan 模式下也应当可见
-                    read_only=True,
-                    timeout_seconds=10.0,
+    for name, description, schema in (
+        (ARTIFACT_READ_TOOL_NAME, ARTIFACT_READ_DESCRIPTION, ARTIFACT_READ_SCHEMA),
+        (ARTIFACT_LIST_TOOL_NAME, ARTIFACT_LIST_DESCRIPTION, ARTIFACT_LIST_SCHEMA),
+    ):
+        existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
+        if existing is not None:
+            continue
+        try:
+            with db.begin_nested():
+                db.add(
+                    ToolDefinition(
+                        name=name,
+                        description=description,
+                        input_schema=schema,
+                        execution_type="builtin",
+                        enabled=True,
+                        # 只读：ask / plan 模式下也应当可见
+                        read_only=True,
+                        timeout_seconds=10.0,
+                    )
                 )
-            )
-    except IntegrityError:
-        # 并发下另一个请求已经建好了，这里直接用现成的
-        logger.debug("artifact.read already registered by another request")
+        except IntegrityError:
+            # 并发下另一个请求已经建好了，这里直接用现成的
+            logger.debug("%s already registered by another request", name)
 
 
 def offload_span(tool_name: str, chars: int) -> None:
@@ -227,3 +325,26 @@ def artifact_read_spec() -> dict[str, Any]:
             "parameters": ARTIFACT_READ_SCHEMA,
         },
     }
+
+
+def artifact_list_spec() -> dict[str, Any]:
+    """artifact.list 给模型看的工具规格。"""
+    return {
+        "type": "function",
+        "function": {
+            "name": ARTIFACT_LIST_TOOL_NAME,
+            "description": ARTIFACT_LIST_DESCRIPTION,
+            "parameters": ARTIFACT_LIST_SCHEMA,
+        },
+    }
+
+
+def artifact_tool_specs() -> list[dict[str, Any]]:
+    """旁路发生后要补进本轮请求的两个规格（读 + 找）。"""
+    return [artifact_read_spec(), artifact_list_spec()]
+
+
+def with_artifact_tools(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """把两个旁路工具补进规格列表；已经在里面的不重复加。"""
+    present = {(spec.get("function") or {}).get("name") for spec in specs}
+    return [*specs, *(spec for spec in artifact_tool_specs() if spec["function"]["name"] not in present)]

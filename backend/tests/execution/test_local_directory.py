@@ -12,6 +12,7 @@ from app.services.tooling.local_directory import (
     edit_local_file,
     local_directory_grant_key,
     modify_local_file,
+    read_local_document,
     read_local_file,
 )
 
@@ -364,3 +365,116 @@ def test_edit_records_checkpoint(folder):
     )
 
     assert snapshots == [("before\n", "after\n")]
+
+
+# ---------------------------------------------------------------------------
+# read_document：把 pdf / office 抽成纯文本（local_directory.read 只认 UTF-8）
+# ---------------------------------------------------------------------------
+
+
+def _docx_bytes(paragraphs: list[str]) -> bytes:
+    import io
+
+    from docx import Document
+
+    document = Document()
+    for line in paragraphs:
+        document.add_paragraph(line)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def test_reads_text_out_of_a_word_document(folder):
+    (folder / "plan.docx").write_bytes(_docx_bytes(["季度预算", "冻结非必要支出"]))
+
+    result = read_local_document({"path": "plan.docx"}, grant_key=local_directory_grant_key())
+
+    assert "季度预算" in result["text"]
+    assert "冻结非必要支出" in result["text"]
+    assert result["eof"] is True
+    assert result["chars"] == len(result["text"])
+
+
+def test_document_paging_stops_at_the_end(folder):
+    body = "第一段。\n" * 40
+    (folder / "long.md").write_text(body, encoding="utf-8")
+    key = local_directory_grant_key()
+
+    first = read_local_document({"path": "long.md", "limit": 10}, grant_key=key)
+    assert first["text"] == body[:10]
+    assert first["eof"] is False
+    assert "eof=false" in first["hint"]
+
+    rest = read_local_document(
+        {"path": "long.md", "offset": first["chars"] - 5, "limit": 10}, grant_key=key
+    )
+    assert rest["text"] == body[first["chars"] - 5 : first["chars"] + 5]
+
+
+def test_document_read_is_confined_and_read_only(folder):
+    (folder.parent / "outside.docx").write_bytes(_docx_bytes(["secret"]))
+    key = local_directory_grant_key()
+
+    for path in ("../outside.docx", "/outside.docx", "C:/outside.docx"):
+        with pytest.raises(AppError):
+            read_local_document({"path": path}, grant_key=key)
+
+    # 换目录 = 授权失效：旧 grant_key 不能继续读
+    other = folder.parent / "other"
+    other.mkdir()
+    (other / "note.md").write_text("elsewhere", encoding="utf-8")
+    from pathlib import Path
+
+    Path(settings.local_directory_config_file).write_text(str(other), encoding="utf-8")
+    with pytest.raises(AppError):
+        read_local_document({"path": "note.md"}, grant_key=key)
+
+
+def test_document_read_explains_missing_text_layer(folder):
+    # 1x1 PNG：没有文本层，必须明确指向 OCR，而不是报「解析失败」
+    (folder / "scan.png").write_bytes(
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+            "890000000a49444154789c6360000002000100ffff03000006000557bfabd400"
+            "00000049454e44ae426082"
+        )
+    )
+
+    with pytest.raises(AppError) as error:
+        read_local_document({"path": "scan.png"}, grant_key=local_directory_grant_key())
+
+    assert error.value.status_code == 422
+    assert "OCR" in error.value.message
+
+
+def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
+    """注册上去还不够，必须过 PolicyEngine 的目录授权门。"""
+    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+
+    (folder / "brief.docx").write_bytes(_docx_bytes(["投标截止 3 月 1 日"]))
+    created = client.post(
+        "/api/v1/tools",
+        json={
+            "name": DOCUMENT_TOOL_NAME,
+            "execution_type": "builtin",
+            "read_only": True,
+            "input_schema": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    endpoint = f"/api/v1/agents/{agent['id']}/tools/{DOCUMENT_TOOL_NAME}/invoke"
+    payload = {"arguments": {"path": "brief.docx"}}
+    assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
+
+    agent_url = f"/api/v1/agents/{agent['id']}"
+    assert client.patch(agent_url, json={"local_directory_access": "read"}).status_code == 200
+    outcome = client.post(endpoint, json=payload).json()
+    assert outcome["status"] == "succeeded", outcome
+    assert "投标截止" in outcome["result"]["text"]

@@ -10,6 +10,8 @@ import pytest
 from app.core.config import settings
 from app.models.entities import ToolInvocation
 from app.services.tooling.tool_offload import (
+    ARTIFACT_LIST_PREVIEW_CHARS,
+    ARTIFACT_LIST_TOOL_NAME,
     ARTIFACT_READ_TOOL_NAME,
     build_envelope,
     serialize_result,
@@ -126,6 +128,8 @@ def test_envelope_is_small_and_serializable():
     assert envelope["artifact"]["preview"]
     # 提示必须写在内容里，不能只写在系统提示里
     assert "artifact.read" in envelope["hint"]
+    # 忘了 id 时还有第二条路，提示里也得写上
+    assert ARTIFACT_LIST_TOOL_NAME in envelope["hint"]
 
 
 def test_tool_result_message_keeps_small_results_untouched():
@@ -190,6 +194,100 @@ def test_large_tool_result_is_offloaded_from_model_context(client, agent, monkey
     # 模型必须能看到 artifact.read，否则它无从取回细节
     names = [spec["function"]["name"] for spec in seen[1]["tools"]]
     assert ARTIFACT_READ_TOOL_NAME in names
+
+
+def test_offload_also_exposes_artifact_list(client, agent, monkeypatch):
+    """信封被裁掉、id 忘掉时，模型还得有办法把列表找回来。"""
+    seen, _invocation_id, _ = _run_with_big_result(client, agent, monkeypatch)
+
+    names = [spec["function"]["name"] for spec in seen[1]["tools"]]
+    assert ARTIFACT_LIST_TOOL_NAME in names
+
+
+def test_artifact_list_finds_the_offloaded_result(client, agent, monkeypatch):
+    _seen, invocation_id, conversation_id = _run_with_big_result(client, agent, monkeypatch)
+
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_LIST_TOOL_NAME}/invoke",
+        json={"conversation_id": conversation_id, "arguments": {}},
+    )
+    body = response.json()
+    assert body["status"] == "succeeded", response.text
+    result = body["result"]
+
+    assert result["count"] == 1
+    assert result["truncated"] is False
+    item = result["artifacts"][0]
+    assert item["invocation_id"] == invocation_id
+    assert item["tool_name"] == "echo"
+    assert item["chars"] > 10000
+    assert item["finished_at"]
+    # 列表只给判断用的定长 preview，不把大结果整段塞回来
+    assert len(item["preview"]) <= ARTIFACT_LIST_PREVIEW_CHARS
+    assert BIG_TEXT[:20] in item["preview"]
+    assert len(json.dumps(result, ensure_ascii=False)) < 2000
+
+
+def test_artifact_list_ignores_other_conversations_and_small_results(client, agent, monkeypatch):
+    _seen, _invocation_id, conversation_id = _run_with_big_result(client, agent, monkeypatch)
+
+    # 同一个会话里再跑一个小结果：它没被旁路，不该混进列表
+    small = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/echo/invoke",
+        json={"conversation_id": conversation_id, "arguments": {"text": "很短"}},
+    )
+    assert small.json()["status"] == "succeeded", small.text
+
+    listed = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_LIST_TOOL_NAME}/invoke",
+        json={"conversation_id": conversation_id, "arguments": {}},
+    ).json()["result"]
+    assert listed["count"] == 1
+
+    other_conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_LIST_TOOL_NAME}/invoke",
+        json={"conversation_id": other_conversation["id"], "arguments": {}},
+    )
+    result = response.json()["result"]
+    assert result["count"] == 0
+    assert result["artifacts"] == []
+    assert "不要反复调用本工具" in result["hint"]
+
+
+def test_artifact_list_can_filter_by_tool_name(client, agent, monkeypatch):
+    _seen, _invocation_id, conversation_id = _run_with_big_result(client, agent, monkeypatch)
+
+    def listed(tool_name: str | None) -> dict:
+        arguments = {"tool_name": tool_name} if tool_name else {}
+        response = client.post(
+            f"/api/v1/agents/{agent['id']}/tools/{ARTIFACT_LIST_TOOL_NAME}/invoke",
+            json={"conversation_id": conversation_id, "arguments": arguments},
+        )
+        return response.json()["result"]
+
+    assert listed("echo")["count"] == 1
+    assert listed("web_fetch")["count"] == 0
+
+
+def test_artifact_list_is_tenant_scoped(client, agent, monkeypatch, tenant_key):
+    _seen, invocation_id, conversation_id = _run_with_big_result(client, agent, monkeypatch)
+
+    other = tenant_key("tenant-offload-c")
+    headers = {"Authorization": f"Bearer {other}"}
+    other_agent = client.post("/api/v1/agents", json={"name": "别的租户"}, headers=headers).json()
+
+    response = client.post(
+        f"/api/v1/agents/{other_agent['id']}/tools/{ARTIFACT_LIST_TOOL_NAME}/invoke",
+        json={"arguments": {}},
+        headers=headers,
+    )
+    body = response.json()
+    payload = json.dumps(body, ensure_ascii=False)
+    # 别的租户看到的是空列表，不是别人的 invocation_id
+    assert body["result"]["count"] == 0
+    assert invocation_id not in payload
+    assert BIG_TEXT[:50] not in payload
 
 
 def test_offloaded_result_is_still_stored_and_marked(client, agent, monkeypatch):

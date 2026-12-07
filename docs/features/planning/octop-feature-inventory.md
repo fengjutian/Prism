@@ -17,9 +17,9 @@
 | API 端点 | 693（99 个路由文件） | 416（119 个文件、77 个 router） |
 | 前端 | dashboard（React）+ desktop + mobile | 213 个 ts/tsx、85,440 行、28 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 45 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.stat / office.exec / spawn_subagent / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 206 个测试文件、2770 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 206 个测试文件、2,773 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 43%（195,068 vs 83,493 行，差 2.3 倍），API 端点 60%（693 vs 416），用例数 47%（5,853 vs 2,770）。
+**结论先行**：后端代码是对方的 43%（195,068 vs 83,493 行，差 2.3 倍），API 端点 60%（693 vs 416），用例数 47%（5,853 vs 2,773）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 
@@ -63,12 +63,12 @@
 | ORM 级租户过滤（`with_loader_criteria`） | 有 | **0 处命中** | 见下 |
 | 组织隔离字段（`workspace_id` / `organization_id` / `org_id`） | 有 | **0 处命中** | Octop 全仓没有组织边界 |
 | OpenTelemetry | 有 | 6 处命中 | Octop 基本没有链路追踪 |
-| 容器沙箱执行后端 | Rust + Docker 自研 | 56 处命中 | Octop 只是按需安装 `opensandbox` SDK 的薄适配层（`infra/backend/opensandbox_deps.py`），没有资源限制、只读根、禁网、产物收集与校验 |
+| 容器沙箱执行后端 | Rust + Docker 自研 | 70 处命中 | Octop 只是按需安装 `opensandbox` SDK 的薄适配层（`infra/backend/opensandbox_deps.py`），没有资源限制、只读根、禁网、产物收集与校验 |
 | AI 网关（多上游路由 / 熔断 / 硬配额） | 有 | **0 处命中** | Octop 的多 provider 是**并列的适配器**，没有「按逻辑模型选上游、失败兜底、事前占额度」这一层 |
 
-**Octop 里的 `tenant_id` 不是租户。** `infra/gateway.py:98` 的注释原文是
+**Octop 里的 `tenant_id` 不是租户。** `infra/gateway/gateway.py:112` 的注释原文是
 「by `InboundMessage.tenant_id` (== agent ULID)」——它把 agent 本身叫作 tenant，
-用于消息路由归组。全仓 30 处 `tenant` 命中里，没有一处是组织隔离。
+用于消息路由归组。全仓 41 处 `tenant` 命中里，没有一处是组织隔离。
 
 → 我们的多租户不是「和它对齐」的项目，是**它根本没有的维度**。
 
@@ -92,7 +92,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | Agent 定义 / 增删改查 | `infra/agents/manager.py`、`api/routers/agents` | ✅ |
-| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（11 文件：catalog / publish / market_creation / avatar…） | ✅ 角色**内容库**（293 个内置角色 + 一键创建，其中 22 个是从 Octop 搬来的默认专家）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）与**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）都已落地，见 [agent-templates.md](../agents/agent-templates.md)、[agent-avatars.md](../agents/agent-avatars.md)；**市场发布**未做（已立项为 V1.2，见 [planned-backlog.md](planned-backlog.md) §5） |
+| 专家（experts）目录、市场发布、默认 Agent | `infra/agents/experts`（12 文件：catalog / publish / avatar…；v1.0.2b6 时是 94 文件） | ✅ 角色**内容库**（293 个内置角色 + 一键创建，其中 22 个是从 Octop 搬来的默认专家）、**专家包机制**（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/；默认 Agent）、**头像**（PNG/JPEG/WebP，存储后端 + 回退 emoji）与**市场发布**（签名 JSON 包 + 安装记录：发布 / 列表 / 详情 / 安装 / 卸载，包内无可执行代码）都已落地，见 [agent-templates.md](../agents/agent-templates.md)、[agent-avatars.md](../agents/agent-avatars.md)、[expert-market.md](../agents/expert-market.md) |
 | 人设 persona + MBTI 档案 | `infra/agents/persona`、`api/routers/mbti` | ✅ 16 型档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 + **运行时切换**（人设是叠加层，见 [persona-runtime-switch.md](../agents/persona-runtime-switch.md)） |
 | 子代理 subagents | `infra/agents/subagents/catalog.py`、`api/routers/subagents` | ✅（见 [subagents.md](../agents/subagents.md)） |
 | 团队协作（host/member、任务分发） | `infra/agents/teams`（team_manager / jobs / welcome） | ✅（见 [team-collaboration.md](../agents/team-collaboration.md)） |
@@ -271,8 +271,7 @@
 
 **第三层：纯本地可做，但属于大工程（尚未做）**
 
-- 专家目录：**已完成**——角色内容库（293 个角色 + 一键创建，含从 Octop 搬来的 22 个默认专家）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）与头像都已落地，见 [agent-templates.md](../agents/agent-templates.md)、[agent-avatars.md](../agents/agent-avatars.md)；
-  **市场发布仍未做**，但已从「不做」转为立项（V1.2，做的是签名包 + 安装记录的最小集合，见 [planned-backlog.md](planned-backlog.md) §5）
+- 专家目录：**已完成**——角色内容库（293 个角色 + 一键创建，含从 Octop 搬来的 22 个默认专家）、专家包机制（manifest 元数据：欢迎语 / 快捷提示 / 任务范例；捆绑 skills/ 与 agents/ 落库成普通 Agent 行；默认 Agent 按需创建）、头像与**市场发布**（签名 JSON 包 + 安装记录，见 [expert-market.md](../agents/expert-market.md)）都已落地，见 [agent-templates.md](../agents/agent-templates.md)、[agent-avatars.md](../agents/agent-avatars.md)
 - 人设 MBTI：已完成（16 型档案 + 渲染 + 按人设创建 + 测评问卷，见 [persona-mbti.md](../agents/persona-mbti.md)）
 - Git 仓库操作：已完成（状态 / 差异 / 提交记录 + 暂存与提交，见 [git-integration.md](../tools/git-integration.md)）
 - 服务端 i18n、全局搜索扩展
@@ -290,8 +289,8 @@
   v1.0.3b9 已把它们移出主仓，印证了这个判断
 - 专家市场（v1.0.2b6 时 94 文件 / 25,552 行，v1.0.3b9 缩到 12 文件 / 5,585 行）——本质是内容运营体系，不是架构。
   注意区分：`subagents/library/` 那 271 个角色**我们已经搬了**。
-  市场发布机制已另行立项（V1.2），但做的是「签名包 + 安装记录」的最小集合，
-  不照搬 Octop 的市场侧实现，见 [planned-backlog.md](planned-backlog.md) §5
+  市场发布机制做的是「签名包 + 安装记录」的最小集合，不照搬 Octop 的市场侧实现，
+  见 [expert-market.md](../agents/expert-market.md)
 - 它的容器执行是按需安装 `opensandbox` SDK 的薄适配层，不是自研隔离后端
 
 ## 17. 批次状态
@@ -310,7 +309,7 @@
 | 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
 | 计划 V1.1 | 审批超时 / 多级审批、专家头像、表达式增强 + 沙箱脚本节点 | ✅ 全部已实现（见 [hitl.md](../workflows/hitl.md)、[agent-avatars.md](../agents/agent-avatars.md)、[workflow-expressions-and-script.md](../workflows/workflow-expressions-and-script.md)） |
 | V1.0 | Agent Studio（单 Agent 工作台：配置 / 真实预览 / 发布） | ✅ 已实现，见 [agent-studio.md](../agents/agent-studio.md) |
-| 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | 📋 已立项，见 [planned-backlog.md](planned-backlog.md) |
+| 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | ✅ 全部已实现，逐项状态见 [planned-backlog.md](planned-backlog.md) §0 |
 
 ### 补充盘点：Octop 1fad0751
 
@@ -345,6 +344,6 @@
 1. ~~存储后端的 S3 / OSS / MinIO 实现~~（已落地：S3 兼容后端 + SigV4，见 [storage-backends.md](../operations/storage-backends.md) §3.5.1；WebDAV 之前已落地）
 2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
 3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
-4. 已立项的九项（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
-   impersonation、语义缓存、Prompt 防火墙），排序与设计见
-   [planned-backlog.md](planned-backlog.md)
+4. ~~已立项的九项~~（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
+   impersonation、语义缓存、Prompt 防火墙）**均已实现**，状态见
+   [planned-backlog.md](planned-backlog.md) §0

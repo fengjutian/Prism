@@ -305,7 +305,7 @@ def render_metrics(m: dict[str, object], o: dict[str, int]) -> str:
         f"| 内建工具 | 主仓 {o['plugin_dirs']} 个插件目录（26 个内置插件已移出主仓） | {tool_text} |",
         f"| 测试 | {o['test_files']} 个测试文件、{o['test_funcs']:,} 个用例函数、"
         f"{o['test_lines']:,} 行（`Octop/tests/`，不计入上面的后端行数） | "
-        f"{m['test_files']} 个测试文件、{our_tests} 个用例函数（参数化展开前）"
+        f"{m['test_files']} 个测试文件、{our_tests:,} 个用例函数（参数化展开前）"
         f"+ {m['rust_tests']} 条 Rust 单测 |",
         "",
         f"**结论先行**：后端代码是对方的 {pct(code_lines, o['src_lines'])}"
@@ -368,6 +368,15 @@ def _block(text: str, start_mark: str, end_mark: str) -> str:
     return text[start + len(start_mark):end].strip()
 
 
+def _has_block(text: str, start_mark: str, end_mark: str) -> bool:
+    """两个标记都在才算「这篇文档有这个块」；只在一半，是文档坏了。"""
+    has_start = start_mark in text
+    has_end = end_mark in text
+    if has_start != has_end:
+        raise SystemExit(f"指标块标记只写了一半：{start_mark} / {end_mark}")
+    return has_start
+
+
 def current_metrics_block() -> str:
     return _block(DOC.read_text(encoding="utf-8"), METRICS_START, METRICS_END)
 
@@ -379,10 +388,13 @@ def current_composition_block() -> str:
 def write_metric_blocks() -> None:
     text = DOC.read_text(encoding="utf-8")
     octop = measure_octop()
-    for start_mark, end_mark, block in (
-        (METRICS_START, METRICS_END, render_metrics(measure(), octop)),
-        (COMPOSITION_START, COMPOSITION_END, render_composition(measure_composition(octop))),
-    ):
+    blocks = [(METRICS_START, METRICS_END, render_metrics(measure(), octop))]
+    # §0.1 不是每篇文档都有（测试里的最小文档就没有），有标记才写。
+    if _has_block(text, COMPOSITION_START, COMPOSITION_END):
+        blocks.append(
+            (COMPOSITION_START, COMPOSITION_END, render_composition(measure_composition(octop)))
+        )
+    for start_mark, end_mark, block in blocks:
         start = text.find(start_mark)
         end = text.find(end_mark)
         if start < 0 or end < 0 or end < start:
@@ -423,10 +435,13 @@ def main(argv: list[str]) -> int:
 
     metrics = measure()
     octop = measure_octop()
-    for label, expected, actual in (
-        ("§0", render_metrics(metrics, octop).strip(), current_metrics_block()),
-        ("§0.1", render_composition(measure_composition(octop)).strip(), current_composition_block()),
-    ):
+    doc_text = DOC.read_text(encoding="utf-8")
+    blocks = [("§0", render_metrics(metrics, octop).strip(), current_metrics_block())]
+    if _has_block(doc_text, COMPOSITION_START, COMPOSITION_END):
+        blocks.append(
+            ("§0.1", render_composition(measure_composition(octop)).strip(), current_composition_block())
+        )
+    for label, expected, actual in blocks:
         if actual != expected:
             print(f"{label} 指标块与实测不一致（跑 --write 重新生成）")
             if "--strict" in argv:

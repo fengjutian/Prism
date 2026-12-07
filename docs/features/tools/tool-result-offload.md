@@ -90,15 +90,46 @@
 这是与 Octop 最大的差异：Octop 把"模型侧分页"列为后续增强，我们直接做成通用能力，
 因此**旁路不损失能力**——模型想看细节随时可以取。
 
+### 3.3.1 找回通道：`artifact.list`
+
+`artifact.read` 要求模型**记得** `invocation_id`。一旦那段历史被上下文裁剪掉，
+或换成新一轮对话，信封就没了，剩下一个"好像有个大结果"的印象——于是取回能力
+形同虚设。
+
+`artifact.list` 补这一环，参数 `{tool_name?, limit?}`（limit 默认 20、上限 50），
+作用域与取回完全一致（同 Agent + 同会话），按发生时间倒序：
+
+```json
+{
+  "count": 1,
+  "truncated": false,
+  "artifacts": [
+    {
+      "invocation_id": "…",
+      "tool_name": "echo",
+      "chars": 23110,
+      "finished_at": "2026-12-07T11:48:42.663813Z",
+      "preview": "…前 160 字符…"
+    }
+  ],
+  "hint": "preview 只用来判断该不该读。取全文调用 artifact.read(invocation_id, offset, limit)，按 eof 判断要不要继续翻。"
+}
+```
+
+- **preview 定长 160 字符**：够判断"值不值得读"，又不至于让列表变成第二个大结果；
+- 只列 `offloaded=true` 的调用，普通小结果不出现；
+- 空列表同样返回成功并给出下一步提示，避免模型反复轮询。
+
 ### 3.4 什么时候把工具暴露给模型
 
 工具规格在运行开始时固定，但旁路发生在运行**中**——所以规格必须能动态追加：
 
-- 旁路发生的那一刻，把 `artifact.read` 的规格追加进本次运行的 `tool_specs`，
-  下一轮模型请求就能看见它；
-- 若该会话此前已经出现过旁路结果，新一轮对话开始时就直接带上这个工具
+- 旁路发生的那一刻，把 `artifact.read` / `artifact.list` 的规格追加进本次运行的
+  `tool_specs`（**就地 append**，`RunContext` 持有的是同一个列表的引用），
+  下一轮模型请求就能看见它们；
+- 若该会话此前已经出现过旁路结果，新一轮对话开始时就直接带上这两个工具
   （模型可以回头把上一轮的细节读回来）；
-- 没有任何旁路结果时，模型**看不到**这个工具——不会平白多一个可调用项。
+- 没有任何旁路结果时，模型**看不到**这两个工具——不会平白多出可调用项。
 
 ### 3.5 与现有治理链的关系
 
@@ -123,11 +154,11 @@
 
 | 关注点 | 位置 |
 |---|---|
-| 剥离判定、信封、取回 | `backend/app/services/tooling/tool_offload.py` |
-| 内建工具注册（按租户懒注册） | `tool_offload.ensure_artifact_read_tool` |
+| 剥离判定、信封、取回、找回 | `backend/app/services/tooling/tool_offload.py` |
+| 内建工具注册（按租户懒注册） | `tool_offload.ensure_artifact_tools` |
 | 策略默认放行 | `backend/app/services/governance/policy.py`（无规则命中时） |
-| 网关执行分支 | `backend/app/services/tooling/tool_gateway.py`（`artifact.read`） |
-| 运行时旁路与规格注入 | `backend/app/services/agents/agent_runtime.py`（`_maybe_offload` / `_expose_artifact_read`） |
+| 网关执行分支 | `backend/app/services/tooling/tool_gateway.py`（`artifact.read` / `artifact.list`） |
+| 运行时旁路与规格注入 | `backend/app/services/agents/agent_runtime.py`（`_maybe_offload` / `_expose_artifact_tools`） |
 | 模型 | `tool_invocations.offloaded` / `result_chars` 两列（迁移 `b3d9a1c47e20`） |
 
 ## 5. 与设计稿的两处偏离
@@ -157,7 +188,10 @@
 - 模型从信封里取出 invocation_id，调用 `artifact.read` 能拿回切片（`total_chars` 与
   原文一致、`eof` 正确）；
 - 跨租户读取：另一个租户用别人的 invocation_id 调用 → `tool_not_found`；
-- 没有旁路时模型看不到 `artifact.read`。
+- 跨租户找列表：另一个租户调用 `artifact.list` → 空列表，不含别人的 id 与内容；
+- `artifact.list` 能按会话找回 invocation_id，只回定长 preview，别的会话 /
+  未旁路的小结果不出现；
+- 没有旁路时模型看不到 `artifact.read` 与 `artifact.list`。
 
 ## 7. 明确不做
 

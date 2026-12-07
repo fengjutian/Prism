@@ -31,7 +31,7 @@ from app.schemas.dto import (
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.tool_gateway import ToolGateway
-from app.services.tooling.tool_offload import ARTIFACT_READ_TOOL_NAME
+from app.services.tooling.tool_offload import ARTIFACT_TOOL_NAMES
 
 router = APIRouter()
 
@@ -99,7 +99,7 @@ async def invoke_agent_tool(
     # 直接调用工具同样属于「使用这个 Agent」：与发消息走同一道门，
     # 否则被 ABAC 拒绝的人可以借受限 Agent 的本地目录授权/个人连接器凭据执行工具。
     abac.enforce_agent_use(db, _principal, agent=agent)
-    if tool_name == ARTIFACT_READ_TOOL_NAME:
+    if tool_name in ARTIFACT_TOOL_NAMES:
         abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
     if payload.conversation_id is not None:
         conversation = get_or_404(db, Conversation, payload.conversation_id, "Conversation")

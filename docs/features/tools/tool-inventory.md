@@ -27,17 +27,18 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 12 个：`artifact.read`、`memory_search`、`memory_get`、`memory_save`、
+目前只有 13 个：`artifact.read`、`artifact.list`、`memory_search`、`memory_get`、`memory_save`、
 `write_todos`、`send_file_to_user`、`agent_list`、`cronjob.list`、
 `ask_user_question`、`web_search`、`web_fetch`、`current_time`。
 
-## 1. 全量清单（52 个内置名字）
+## 1. 全量清单（按分组；具体名字以本表为准）
 
 ### 1.1 基础
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|---|
 | `artifact.read` | 读取被旁路的工具结果切片 | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/tool_offload.py` |
+| `artifact.list` | 列出本会话被旁路的结果（找回 `invocation_id`） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | 同上 |
 | `current_time` | 当前时间 + 时区 + 中英文星期（移植自 octop-harness） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/current_time.py` |
 | `echo` | 回显文本，调试用 | builtin | ❌ | ❌ | **手工注册** | `services/tooling/tool_executor.py` |
 
