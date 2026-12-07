@@ -52,6 +52,9 @@ const DEFAULT_SCHEMA = `{
 /** 已注册工具每页条数：工具会随插件/内建能力持续增长，列表必须能翻页。 */
 const TOOL_PAGE_SIZE = 10;
 
+/** 插件市场每页条数：市场是本地目录，客户端分页即可，翻页不必再请求。 */
+const MARKET_PAGE_SIZE = 10;
+
 const EXECUTOR_SCHEMA = `{
   "type": "object",
   "properties": {
@@ -87,6 +90,8 @@ export function ToolsPanel({
   const [marketCategory, setMarketCategory] = useState("all");
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketFailed, setMarketFailed] = useState(false);
+  const [marketPage, setMarketPage] = useState(1);
+  const [marketPageSize, setMarketPageSize] = useState(MARKET_PAGE_SIZE);
   /** 插件页里的子标签：目录 / 市场。装完后自动切到目录，下一步就是注册。 */
   const [pluginTab, setPluginTab] = useState("catalog");
   const [audits, setAudits] = useState<AuditLog[]>([]);
@@ -182,6 +187,14 @@ export function ToolsPanel({
       return haystack.includes(keyword);
     });
   }, [market, marketKind, marketCategory, marketQuery]);
+
+  // 页数会随筛选/刷新变化：当前页越界时夹到最后一页，而不是显示空白。
+  const marketPageCount = Math.max(1, Math.ceil(visibleMarket.length / marketPageSize));
+  const marketCurrentPage = Math.min(marketPage, marketPageCount);
+  const pagedMarket = visibleMarket.slice(
+    (marketCurrentPage - 1) * marketPageSize,
+    marketCurrentPage * marketPageSize,
+  );
 
   const reload = useCallback(async () => {
     // 每次重载先复位故障标记：上一次失败不该永久挂在界面上
@@ -297,6 +310,10 @@ export function ToolsPanel({
   useEffect(() => {
     void reloadMarket();
   }, [reloadMarket]);
+  useEffect(() => {
+    // 换筛选条件后回到第一页：停在旧页码会让人以为「筛出来是空的」。
+    setMarketPage(1);
+  }, [marketQuery, marketKind, marketCategory]);
   useEffect(() => {
     void loadTools(toolPage, toolPageSize);
   }, [loadTools, toolPage, toolPageSize]);
@@ -1035,7 +1052,7 @@ export function ToolsPanel({
                           <List
                             size="small"
                             loading={marketLoading}
-                            dataSource={visibleMarket}
+                            dataSource={pagedMarket}
                             locale={{
                               emptyText: (
                                 <Empty
@@ -1119,6 +1136,23 @@ export function ToolsPanel({
                               </List.Item>
                             )}
                           />
+                          {visibleMarket.length > 0 && (
+                            <Pagination
+                              current={marketCurrentPage}
+                              pageSize={marketPageSize}
+                              total={visibleMarket.length}
+                              pageSizeOptions={[10, 20, 50]}
+                              showTotal={(count) => t("共 {0} 个插件", count)}
+                              onChange={(nextPage, nextSize) => {
+                                if (nextSize !== marketPageSize) {
+                                  setMarketPageSize(nextSize);
+                                  setMarketPage(1);
+                                  return;
+                                }
+                                setMarketPage(nextPage);
+                              }}
+                            />
+                          )}
                         </>
                       ),
                     },
