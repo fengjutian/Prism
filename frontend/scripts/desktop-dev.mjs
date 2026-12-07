@@ -13,7 +13,8 @@
  * stay in one place.
  */
 import {spawn, spawnSync} from "node:child_process";
-import {existsSync} from "node:fs";
+import {existsSync, readFileSync} from "node:fs";
+import {homedir} from "node:os";
 import {setTimeout as delay} from "node:timers/promises";
 import path from "node:path";
 import process from "node:process";
@@ -23,6 +24,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const frontend = path.resolve(here, "..");
 const root = path.resolve(frontend, "..");
 const isWindows = process.platform === "win32";
+const {identifier} = JSON.parse(readFileSync(path.join(frontend, "src-tauri", "tauri.conf.json"), "utf8"));
+const configRoot = isWindows
+  ? process.env.APPDATA || path.join(homedir(), "AppData", "Roaming")
+  : process.platform === "darwin"
+    ? path.join(homedir(), "Library", "Application Support")
+    : process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config");
+const backendEnv = {
+  ...process.env,
+  LOCAL_DIRECTORY_CONFIG_FILE:
+    process.env.LOCAL_DIRECTORY_CONFIG_FILE?.trim() || path.join(configRoot, identifier, "local-directory.txt"),
+};
 const children = new Set();
 let shuttingDown = false;
 
@@ -77,7 +89,8 @@ const backendArgs = isWindows
   ? ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "scripts", "dev.ps1"), "--backend-only"]
   : [path.join(root, "scripts", "dev.sh"), "--backend-only"];
 const backendPort = process.env.OAOS_DESKTOP_BACKEND_PORT?.trim() || "8011";
-backendArgs.push("--backend-port", backendPort, "--no-reload");
+const frontendPort = "5174";
+backendArgs.push("--backend-port", backendPort, "--frontend-port", frontendPort, "--no-reload");
 
 const healthUrl = `http://127.0.0.1:${backendPort}/health`;
 async function backendReady() {
@@ -99,12 +112,13 @@ let ready = false;
 if (await backendReady()) {
   ready = true;
   console.log(`[desktop] Reusing Agent Core at ${healthUrl}.`);
+  console.log("[desktop] To use local folder permissions, the reused backend must already have LOCAL_DIRECTORY_CONFIG_FILE configured.");
 } else {
   if (shuttingDown) process.exit(0);
   console.log("[desktop] starting Agent Core…");
   const backend = start(backendCommand, backendArgs, {
     cwd: root,
-    env: process.env,
+    env: backendEnv,
   });
 
   backend.once("exit", (code) => {
@@ -126,11 +140,11 @@ if (await backendReady()) {
 
 if (shuttingDown) await delay(350);
 else {
-  console.log("[desktop] starting Vite dev server on http://localhost:5174 …");
+  console.log(`[desktop] starting Vite dev server on http://localhost:${frontendPort} …`);
   const viteEnv = {...process.env};
   viteEnv.VITE_API_BASE_URL = process.env.OAOS_DESKTOP_API_BASE?.trim()
     || `http://127.0.0.1:${backendPort}/api/v1`;
-  const vite = start(process.execPath, [viteBin, "--port", "5174", "--strictPort"], {
+  const vite = start(process.execPath, [viteBin, "--port", frontendPort, "--strictPort"], {
     cwd: frontend,
     env: viteEnv,
   });

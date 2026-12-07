@@ -9,6 +9,8 @@ export const english = new Map<string, string>([
   ["Word 文档下载失败", "Word document download failed"],
   ["编辑会话标题", "Edit conversation title"],
   ["正在运行", "Running"],
+  ["查看技能说明：{0}", "View skill description: {0}"],
+  ["此技能暂无说明", "No description for this skill"],
   ["问答导航", "Question navigation"],
   ["第 {0} 轮提问", "Question {0}"],
   ["正在调用工具 {0}", "Calling {0}"],

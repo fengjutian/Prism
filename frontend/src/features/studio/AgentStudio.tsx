@@ -1299,17 +1299,27 @@ export function AgentStudio() {
                   {skills.length ? (
                     <div className="ui-checkbox-group studio-skill-options">
                       {skills.map((skill) => (
-                        <Checkbox
-                          key={skill.name}
-                          checked={draft.skill_names.includes(skill.name)}
-                          disabled={!canWrite || !skill.enabled}
-                          onChange={(event) => toggleSkill(skill.name, event.target.checked)}
-                        >
-                          {skill.name}
-                          {!skill.enabled && (
-                            <Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>
-                          )}
-                        </Checkbox>
+                        <div className="studio-skill-option" key={skill.name}>
+                          <Checkbox
+                            checked={draft.skill_names.includes(skill.name)}
+                            disabled={!canWrite || !skill.enabled}
+                            onChange={(event) => toggleSkill(skill.name, event.target.checked)}
+                          >
+                            {skill.name}
+                            {!skill.enabled && (
+                              <Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>
+                            )}
+                          </Checkbox>
+                          <Tooltip title={skill.description.trim() || t("此技能暂无说明")}>
+                            <button
+                              type="button"
+                              className="studio-skill-help"
+                              aria-label={t("查看技能说明：{0}", skill.name)}
+                            >
+                              <CircleHelp size={13} aria-hidden="true" />
+                            </button>
+                          </Tooltip>
+                        </div>
                       ))}
                     </div>
                   ) : (
