@@ -5,6 +5,8 @@ export const english = new Map<string, string>([
   ["模型响应超时。请在输入框发送消息，继续任务。", "The model timed out. Send a message to continue the task."],
   ["{0} · 已等待 {1}", "{0} · {1} elapsed"],
   ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
+  ["Word 文档已开始下载", "Word document download started"],
+  ["Word 文档下载失败", "Word document download failed"],
   ["问答导航", "Question navigation"],
   ["第 {0} 轮提问", "Question {0}"],
   ["正在调用工具 {0}", "Calling {0}"],

@@ -3,7 +3,8 @@ import {Button, Collapse, Empty, Popconfirm, Spin, Typography} from "../../share
 import {Bot, History, PanelLeftClose, PanelLeftOpen, Sparkles, Trash2, Wrench} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useEffect, useState} from "react";
-import {api, downloadMessageWord} from "../../api";
+import {api} from "../../api";
+import {useWordDownload} from "./useWordDownload";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
@@ -92,6 +93,7 @@ export function ChatPanel({
   approvalId,
 }: ChatPanelProps) {
   const {t} = usePreferences();
+  const downloadWord = useWordDownload();
   const agentsLoading = useAgentsLoading();
   const agentsFailed = useWorkspace((state) => state.loadFailed);
   const loadAgents = useWorkspace((state) => state.load);
@@ -483,7 +485,7 @@ export function ChatPanel({
                     return false;
                   }
                   try {
-                    await downloadMessageWord(conversation.id, reply.id);
+                    if (!(await downloadWord(conversation.id, reply.id))) return false;
                     if (useChat.getState().conversation?.id === conversation.id && useChat.getState().input === input) {
                       setInput("");
                     }

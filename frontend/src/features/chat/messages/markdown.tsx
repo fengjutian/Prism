@@ -15,9 +15,29 @@
 import {Download} from "lucide-react";
 import {Fragment} from "react";
 import type {ReactNode} from "react";
-import {downloadMessageWord} from "../../../api";
 import {Button} from "../../../shared/ui/kit";
-import {useUi} from "../../../stores/ui";
+import {useWordDownload} from "../useWordDownload";
+
+function WordDownloadButton({
+  conversationId,
+  messageId,
+  children,
+}: {
+  conversationId: string;
+  messageId: string;
+  children: ReactNode;
+}) {
+  const downloadWord = useWordDownload();
+  return (
+    <Button
+      size="small"
+      icon={<Download size={14} aria-hidden="true" />}
+      onClick={() => void downloadWord(conversationId, messageId)}
+    >
+      {children}
+    </Button>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* 块级 AST                                                            */
@@ -381,21 +401,14 @@ export function renderInline(text: string, keyBase = "i"): ReactNode[] {
       if (link) {
         flush();
         const url = safeUrl(link.url);
-        const word = /^\/api\/v1\/conversations\/([0-9a-f-]{36})\/messages\/([0-9a-f-]{36})\/word$/i.exec(link.url);
+        const word = /^\/api\/v1\/conversations\/([0-9a-f-]{36})\/messages\/([0-9a-f-]{36})\/word$/i.exec(
+          link.url,
+        );
         if (word) {
           out.push(
-            <Button
-              key={key()}
-              size="small"
-              icon={<Download size={14} aria-hidden="true" />}
-              onClick={() => {
-                void downloadMessageWord(word[1], word[2]).catch((error: unknown) => {
-                  useUi.getState().setError(error instanceof Error ? error.message : "Word download failed");
-                });
-              }}
-            >
+            <WordDownloadButton key={key()} conversationId={word[1]} messageId={word[2]}>
               {renderInline(link.label, key())}
-            </Button>,
+            </WordDownloadButton>,
           );
         } else if (url) {
           out.push(
