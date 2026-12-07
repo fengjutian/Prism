@@ -268,6 +268,20 @@ def test_retries_before_the_first_token_and_the_client_sees_one_copy(monkeypatch
     assert len(recorder.requests) == 2
 
 
+def test_timeout_does_not_retry_or_fall_back(monkeypatch):
+    _configure(
+        monkeypatch,
+        {"a": _provider("https://a.example/v1"), "b": _provider("https://b.example/v1")},
+        [RouteConfig(match="*", provider="a", fallbacks=[FallbackConfig(provider="b", model="b-model")])],
+    )
+    recorder = Recorder(lambda request, index: _status(504) if index == 0 else _ok("unexpected retry"))
+    gateway = Gateway(transport=recorder.transport())
+    with pytest.raises(AppError) as error:
+        asyncio.run(_collect(gateway))
+    assert error.value.code == ErrorCode.MODEL_TIMEOUT
+    assert len(recorder.requests) == 1
+
+
 def test_does_not_retry_after_the_first_token(monkeypatch):
     _configure(
         monkeypatch,

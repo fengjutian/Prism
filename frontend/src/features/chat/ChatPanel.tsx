@@ -411,9 +411,11 @@ export function ChatPanel({
                     {interruptedReply.partial && <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.partial}</div>}
                     <div>{interruptedReply.message}</div>
                   </div>
-                  <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
-                    {t("重试")}
-                  </Button>
+                  {interruptedReply.retry && (
+                    <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
+                      {t("重试")}
+                    </Button>
+                  )}
                 </div>
               )}
               {!messages.length && !busy && !messagesLoading && !messagesFailed &&

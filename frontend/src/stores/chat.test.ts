@@ -160,6 +160,19 @@ describe("chat store", () => {
     expect(useChat.getState().busy).toBe(false);
   });
 
+  it("preserves partial output and prompts the user to continue after a model timeout", async () => {
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementation(async (_id, _text, handlers) => {
+      handlers.onDelta?.("partial");
+      handlers.onError?.("model_timeout", "deadline");
+    });
+
+    expect(await useChat.getState().send()).toBe(false);
+    expect(useChat.getState().interruptedReply).toMatchObject({prompt: "hi", partial: "partial", retry: undefined});
+    expect(useChat.getState().interruptedReply?.message).toContain("继续任务");
+    expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
+  });
+
   it("updates the conversation mode in place", async () => {
     useChat.setState({conversation, conversations: [conversation]});
     mocks.updateConversation.mockResolvedValue({...conversation, mode: "plan"});

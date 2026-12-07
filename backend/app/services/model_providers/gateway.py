@@ -231,7 +231,7 @@ class Gateway(ModelProvider):
                     remaining = self._remaining()
                     if remaining is not None and remaining < MIN_REMAINING_SECONDS:
                         raise AppError(
-                            ErrorCode.MODEL_UNAVAILABLE,
+                            ErrorCode.MODEL_TIMEOUT,
                             "模型请求超出总截止时间",
                             status_code=504,
                             details={"model": model},
@@ -261,6 +261,15 @@ class Gateway(ModelProvider):
                         self._settle(reservation_id, reply)
                         return
                     except AppError as exc:
+                        details = exc.details if isinstance(exc.details, dict) else {}
+                        if exc.status_code in (408, 504) or details.get("provider_status") in (408, 504):
+                            self._breaker.record_failure(key)
+                            raise AppError(
+                                ErrorCode.MODEL_TIMEOUT,
+                                "模型响应超时，请手动继续",
+                                status_code=504,
+                                details=exc.details,
+                            ) from exc
                         if yielded:
                             # 已经吐过内容：不能重试、不能换上游。
                             # 也不知道到底用了多少 token，按预留额结算。

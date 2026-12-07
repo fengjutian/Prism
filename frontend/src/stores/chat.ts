@@ -161,7 +161,7 @@ interface ChatState {
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   activeRun: {conversationId: string; id: string} | null;
   stopping: boolean;
-  interruptedReply: {conversationId: string; prompt: string; partial: string; message: string; retry: () => void} | null;
+  interruptedReply: {conversationId: string; prompt: string; partial: string; message: string; retry?: () => void} | null;
   stop: () => Promise<void>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
   executeSlash: (spec: SlashCommandSpec, args?: string) => Promise<boolean>;
@@ -392,13 +392,16 @@ export const useChat = create<ChatState>((set, get) => ({
       onError: (code, message) => {
         settled = true;
         failed = true;
+        const timedOut = code === "model_timeout" ||
+          (["model_unavailable", "model_provider_error"].includes(code) && /超时|总截止时间|timed? out|deadline|timeout/i.test(message));
         set((current) => ({
           interruptedReply: {
             conversationId,
             prompt: current.pendingText,
             partial: current.streamText,
-            message: code === "run_cancelled" ? tr("任务已停止") : message || code,
-            retry: () => {
+            message: timedOut ? tr("模型响应超时。请在输入框发送消息，继续任务。")
+              : code === "run_cancelled" ? tr("任务已停止") : message || code,
+            retry: timedOut ? undefined : () => {
               if (get().conversation?.id === conversationId) {
                 void get().send(files, {...options, replayText: text});
               }
