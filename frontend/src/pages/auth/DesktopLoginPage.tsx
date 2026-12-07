@@ -12,6 +12,7 @@ import {useAuth} from "../../stores/auth";
 import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
+import {FirstRunSetup} from "./FirstRunSetup";
 
 /**
  * Client-first sign-in screen. Kept separate from the legacy LoginPage so the
@@ -31,6 +32,7 @@ export function DesktopLoginPage() {
   const [error, setError] = useState("");
   const [serverOpen, setServerOpen] = useState(false);
   const [setupAddress, setSetupAddress] = useState("");
+  const [setupNotice, setSetupNotice] = useState("");
   const oidcConfigured = getOidcConfig() !== null;
   const needsSetup = server.status === "online" && setupAddress === server.address;
 
@@ -61,9 +63,7 @@ export function DesktopLoginPage() {
     setBusy(true);
     setError("");
     try {
-      const credentials = {username: username.trim(), password};
-      const result = needsSetup ? await api.setupAdmin(credentials) : await api.passwordLogin(credentials);
-      setSetupAddress("");
+      const result = await api.passwordLogin({username: username.trim(), password});
       const ok = await signInWithToken(result.access_token);
       if (ok) navigate("/chat", {replace: true});
       else setError(t("用户名或密码不正确"));
@@ -71,6 +71,16 @@ export function DesktopLoginPage() {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function enterAfterSetup(accessToken: string) {
+    setSetupAddress("");
+    setPassword("");
+    if (await signInWithToken(accessToken)) {
+      navigate("/chat", {replace: true});
+    } else {
+      setSetupNotice(t("管理员已创建，请使用新账号登录。"));
     }
   }
 
@@ -148,8 +158,8 @@ export function DesktopLoginPage() {
                 <LogIn size={20} />
               </span>
               <div>
-                <h2>{t("欢迎回来")}</h2>
-                <p>{t("登录到你的 Agent 工作区")}</p>
+                <h2>{needsSetup ? t("首次启动设置") : t("欢迎回来")}</h2>
+                <p>{needsSetup ? t("为这台服务器创建首个管理员账号。") : t("登录到你的 Agent 工作区")}</p>
               </div>
             </header>
 
@@ -171,6 +181,15 @@ export function DesktopLoginPage() {
               </>
             )}
 
+            {needsSetup ? (
+              <FirstRunSetup key={server.address} address={server.address} onCreated={enterAfterSetup}
+                onAlreadyInitialized={() => {
+                  setSetupAddress("");
+                  setSetupNotice(t("服务器已完成初始化，请登录。"));
+                }} />
+            ) : (
+              <>
+            {setupNotice && <Alert type="info" message={setupNotice} />}
             <form onSubmit={(event) => void loginWithPassword(event)}>
               <Field label={t("用户名")}>
                 <Input
@@ -201,7 +220,7 @@ export function DesktopLoginPage() {
                 size="large"
                 style={{marginTop: 18}}
               >
-                {needsSetup ? t("创建管理员") : t("登录")}
+                {t("登录")}
               </Button>
             </form>
 
@@ -221,6 +240,8 @@ export function DesktopLoginPage() {
             </Button>
             {!oidcConfigured && (
               <p className="login-hint">{t("尚未配置 OIDC 单点登录；管理员可继续使用账号密码登录。")}</p>
+            )}
+              </>
             )}
           </div>
 

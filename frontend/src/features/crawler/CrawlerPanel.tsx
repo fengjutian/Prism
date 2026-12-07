@@ -272,7 +272,6 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     <div className="workspace-page crawler-page">
       <header className="crawler-header">
         <div>
-          <h2>{t("网页爬虫")}</h2>
           <p className="muted">
             {t("把公开网页抓成本地目录：原始 HTML、正文 .txt 和 manifest.jsonl。不执行 JS、不登录。")}
           </p>
@@ -296,7 +295,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           <label className="crawler-field crawler-field-wide">
             <span>{t("种子 URL（一行一个）")}</span>
             <Input.TextArea
-              rows={4}
+              rows={3}
               value={urls}
               onChange={(event) => setUrls(event.target.value)}
               placeholder={"https://example.com/docs\nhttps://example.com/blog"}
@@ -342,31 +341,33 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
               />
             </label>
           </div>
-          <Space wrap size={16}>
-            <Checkbox
-              checked={sameOrigin}
-              onChange={(event) => setSameOrigin(event.target.checked)}
-              disabled={!canWrite || busy}
-            >
-              {t("只抓同站链接")}
-            </Checkbox>
-            <Checkbox
-              checked={respectRobots}
-              onChange={(event) => setRespectRobots(event.target.checked)}
-              disabled={!canWrite || busy}
-            >
-              {t("遵守 robots.txt")}
-            </Checkbox>
-            <Tooltip title={t("任务产物只写入服务端受控目录，不会写到任意路径。")}>
-              <span className="muted">{t("产物目录由服务端管理")}</span>
-            </Tooltip>
-          </Space>
+          <div className="crawler-checkboxes">
+            <Space wrap size={16}>
+              <Checkbox
+                checked={sameOrigin}
+                onChange={(event) => setSameOrigin(event.target.checked)}
+                disabled={!canWrite || busy}
+              >
+                {t("只抓同站链接")}
+              </Checkbox>
+              <Checkbox
+                checked={respectRobots}
+                onChange={(event) => setRespectRobots(event.target.checked)}
+                disabled={!canWrite || busy}
+              >
+                {t("遵守 robots.txt")}
+              </Checkbox>
+              <Tooltip title={t("任务产物只写入服务端受控目录，不会写到任意路径。")}>
+                <span className="muted">{t("产物目录由服务端管理")}</span>
+              </Tooltip>
+            </Space>
+          </div>
           <div className="crawler-submit">
             <Button
               variant="primary"
               icon={<Play size={15} />}
               loading={busy}
-              disabled={!canWrite || busy || !urls.trim()}
+              disabled={!canWrite || unavailable || busy || !urls.trim()}
               onClick={() => void createJob()}
             >
               {t("开始抓取")}
@@ -382,6 +383,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           dataSource={jobs}
           rowKey="id"
           loading={loading}
+          scroll={{x: 680}}
           locale={{emptyText: <Empty description={t("还没有抓取任务")} />}}
           onRow={(job) => ({onClick: () => setSelectedId(job.id)})}
           rowClassName={(job) => (job.id === selectedId ? "crawler-row-active" : "")}
