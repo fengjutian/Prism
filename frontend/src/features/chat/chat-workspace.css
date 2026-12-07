@@ -137,15 +137,33 @@
   padding: 8px;
 }
 .chat-workspace .chat-head {
-  padding-inline: var(--workspace-padding);
+  flex: none;
+  min-height: 0;
+  padding: 4px 8px;
+  gap: 4px 12px;
 }
 .chat-title {
+  flex: 1 1 220px;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+}
+.chat-title b,
+.chat-title small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-head .chat-title small {
+  margin-top: 0;
 }
 .chat-title .ui-button {
   flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
 }
 .chat-workspace .chat-transcript,
 .chat-workspace .composer {

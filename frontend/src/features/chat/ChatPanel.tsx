@@ -308,19 +308,19 @@ export function ChatPanel({
         ) : (
           <>
             <div className="chat-head">
-              <div>
-                <div className="chat-title">
-                  <b>{currentTitle}</b>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<Pencil size={14} aria-hidden="true" />}
-                    aria-label={t("编辑会话标题")}
-                    title={t("编辑会话标题")}
-                    onClick={() => setTitleEdit({id: conversation.id, value: currentTitle ?? ""})}
-                  />
-                </div>
-                <small>
+              <div className="chat-title">
+                <b title={currentTitle}>{currentTitle}</b>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<Pencil size={14} aria-hidden="true" />}
+                  aria-label={t("编辑会话标题")}
+                  title={t("编辑会话标题")}
+                  onClick={() => setTitleEdit({id: conversation.id, value: currentTitle ?? ""})}
+                />
+                <small
+                  title={`${activeAgent?.name ?? ""} · ${conversation.model ?? activeAgent?.model ?? ""}`}
+                >
                   {activeAgent?.name} · {conversation.model ?? activeAgent?.model}
                 </small>
               </div>
