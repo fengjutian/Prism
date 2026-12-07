@@ -9685,6 +9685,17 @@ export interface components {
              * @default
              */
             ui_entry: string;
+            /** Input Schema */
+            input_schema?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Requires Approval
+             * @default false
+             */
+            requires_approval: boolean;
+            /** Hooks */
+            hooks?: string[];
             /** Config Fields */
             config_fields?: components["schemas"]["PluginConfigFieldRead"][];
             /** Skills */

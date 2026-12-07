@@ -1,4 +1,4 @@
-﻿import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
@@ -95,6 +95,13 @@ const mocks = vi.hoisted(() => ({
       read_only: true,
       renderer: "",
       ui_entry: "ui/dist/index.js",
+      input_schema: {
+        type: "object",
+        properties: {city: {type: "string", description: "城市名"}},
+        required: ["city"],
+      },
+      requires_approval: false,
+      hooks: [],
       config_fields: [],
       skills: [],
       installed: true,
@@ -216,6 +223,21 @@ describe("插件分区", () => {
     expect(html).toContain("已装 v1.2.0");
     expect(html).toContain("有新版本");
     expect(html).toContain("升级");
+  });
+
+  it("详情抽屉展示功能与输入参数", async () => {
+    await render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    clickByText("详情");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const html = document.body.innerHTML;
+    expect(html).toContain("输入参数");
+    expect(html).toContain("city");
+    expect(html).toContain("城市名");
   });
 
   it("升级会调用升级接口", async () => {

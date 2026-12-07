@@ -1556,7 +1556,7 @@ export function ToolsPanel({
               </Space>
             ) : null}
 
-            {detail.kind === "tool" ? (
+            {detail.kind === "tool" && detail.input_schema ? (
               <>
                 <Typography.Title level={5} style={{marginTop: 16}}>
                   {t("输入参数")}
@@ -1602,26 +1602,26 @@ export function ToolsPanel({
               </>
             ) : null}
 
-            {detail.skills.length > 0 ? (
+            {detail.skills?.length ? (
               <>
                 <Typography.Title level={5} style={{marginTop: 16}}>
                   {t("带来的技能")}
                 </Typography.Title>
                 <Space size={4} wrap>
-                  {detail.skills.map((skill) => (
+                  {(detail.skills ?? []).map((skill) => (
                     <Tag key={skill}>{skill}</Tag>
                   ))}
                 </Space>
               </>
             ) : null}
 
-            {detail.hooks.length > 0 ? (
+            {detail.hooks?.length ? (
               <>
                 <Typography.Title level={5} style={{marginTop: 16}}>
                   {t("订阅的事件")}
                 </Typography.Title>
                 <Space size={4} wrap>
-                  {detail.hooks.map((event) => (
+                  {(detail.hooks ?? []).map((event) => (
                     <Tag key={event}>{event}</Tag>
                   ))}
                 </Space>

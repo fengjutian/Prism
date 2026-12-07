@@ -849,6 +849,10 @@ class MarketPluginRead(BaseModel):
     read_only: bool = False
     renderer: str = ""
     ui_entry: str = ""
+    # 详情页要用：工具的入参契约、是否需要人工审批、钩子订阅的事件。
+    input_schema: dict[str, Any] = Field(default_factory=dict)
+    requires_approval: bool = False
+    hooks: list[str] = Field(default_factory=list)
     config_fields: list[PluginConfigFieldRead] = Field(default_factory=list)
     skills: list[str] = Field(default_factory=list)
     # 是否已经装进插件目录
