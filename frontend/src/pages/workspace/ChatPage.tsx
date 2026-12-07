@@ -12,7 +12,7 @@ export function ChatPage() {
   const [draftKnowledgeBases, setDraftKnowledgeBases] = useState<string[]>([]);
   const [draftKnowledgeFilters, setDraftKnowledgeFilters] = useState<KnowledgeDocumentMetadata>({});
   const [preparing, setPreparing] = useState(false);
-  const [approval, setApproval] = useState<{conversationId: string; id: string} | null>(null);
+  const [approvals, setApprovals] = useState<Record<string, string | undefined>>({});
   const activeAgent = useActiveAgent();
   const conversations = useChat((state) => state.conversations);
   const conversation = useChat((state) => state.conversation);
@@ -56,7 +56,7 @@ export function ChatPage() {
             ? "craft"
             : draftMode
       }
-      approvalId={approval?.conversationId === conversation?.id ? approval?.id : undefined}
+      approvalId={conversation ? approvals[conversation.id] : undefined}
       pendingText={pendingText}
       streamText={streamText}
       streamTools={streamTools}
@@ -108,33 +108,31 @@ export function ChatPage() {
       changeDraftKnowledgeFilters={setDraftKnowledgeFilters}
       send={async (files, artifactIds) => {
         if (starting.current || !activeAgent) return false;
-        try {
-          if (!useChat.getState().conversation) {
-            starting.current = true;
-            setPreparing(true);
+        if (!useChat.getState().conversation) {
+          starting.current = true;
+          setPreparing(true);
+          try {
             await create(draftMode, {
               model: draftModel,
               knowledge_base_ids: draftKnowledgeBases,
               knowledge_filters: draftKnowledgeFilters,
             });
+          } finally {
+            starting.current = false;
+            setPreparing(false);
           }
-          if (
-            useWorkspace.getState().activeAgentId !== activeAgent.id ||
-            useChat.getState().conversation?.agent_id !== activeAgent.id
-          )
-            return false;
-          const target = useChat.getState().conversation;
-          setApproval(null);
-          return await send(files, {
-            artifactIds,
-            onApprovalRequired: (_tool, id) => {
-              if (target) setApproval({conversationId: target.id, id});
-            },
-          });
-        } finally {
-          starting.current = false;
-          setPreparing(false);
         }
+        const target = useChat.getState().conversation;
+        if (useWorkspace.getState().activeAgentId !== activeAgent.id || target?.agent_id !== activeAgent.id)
+          return false;
+        if (useChat.getState().busy) return false;
+        setApprovals((current) => ({...current, [target.id]: undefined}));
+        return await send(files, {
+          artifactIds,
+          onApprovalRequired: (_tool, id) => {
+            setApprovals((current) => ({...current, [target.id]: id}));
+          },
+        });
       }}
     />
   );

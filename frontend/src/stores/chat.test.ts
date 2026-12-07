@@ -48,6 +48,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 }));
 
 import type {Conversation, Message} from "../types";
+import type {StreamHandlers} from "../api";
 import {resetWsTransportCache, useChat} from "./chat";
 
 const conversation: Conversation = {
@@ -128,6 +129,49 @@ describe("chat store", () => {
     expect(useChat.getState().pendingText).toBe("");
   });
 
+  it("keeps concurrent agent runs and their messages isolated when switching conversations", async () => {
+    const other = {...conversation, id: "c2", agent_id: "a2"};
+    const streams = new Map<string, {handlers: StreamHandlers; finish: () => void}>();
+    mocks.messages.mockResolvedValue({items: []});
+    mocks.sendMessageStream.mockImplementation(
+      (id: string, _text: string, handlers: StreamHandlers) =>
+        new Promise<void>((finish) => {
+          streams.set(id, {handlers, finish});
+          handlers.onStarted?.(`run-${id}`);
+        }),
+    );
+
+    await useChat.getState().open(conversation);
+    useChat.getState().setInput("first");
+    const first = useChat.getState().send();
+    await vi.waitFor(() => expect(streams.has(conversation.id)).toBe(true));
+
+    await useChat.getState().open(other);
+    expect(useChat.getState().busy).toBe(false);
+    useChat.getState().setInput("second");
+    const second = useChat.getState().send();
+    await vi.waitFor(() => expect(streams.has(other.id)).toBe(true));
+
+    streams.get(conversation.id)?.handlers.onDelta?.("first reply");
+    streams.get(other.id)?.handlers.onDelta?.("second reply");
+    expect(useChat.getState().streamText).toBe("second reply");
+
+    await useChat.getState().open(conversation);
+    expect(useChat.getState().streamText).toBe("first reply");
+    expect(useChat.getState().activeRun?.id).toBe("run-c1");
+    streams.get(other.id)?.handlers.onCompleted?.({
+      run_id: "run-c2",
+      user_message: {...userMessage, id: "m3", conversation_id: other.id},
+      assistant_message: {...assistantMessage, id: "m4", conversation_id: other.id},
+    });
+    streams.get(other.id)?.finish();
+    expect(await second).toBe(true);
+    expect(useChat.getState().busy).toBe(true);
+    expect(useChat.getState().messages).toEqual([]);
+    streams.get(conversation.id)?.finish();
+    expect(await first).toBe(true);
+  });
+
   it("refreshes the conversation title after the first completed turn", async () => {
     const untitled = {...conversation, title: "New conversation"};
     const titled = {...untitled, title: "hi"};
@@ -168,7 +212,11 @@ describe("chat store", () => {
     });
 
     expect(await useChat.getState().send()).toBe(false);
-    expect(useChat.getState().interruptedReply).toMatchObject({prompt: "hi", partial: "partial", retry: undefined});
+    expect(useChat.getState().interruptedReply).toMatchObject({
+      prompt: "hi",
+      partial: "partial",
+      retry: undefined,
+    });
     expect(useChat.getState().interruptedReply?.message).toContain("继续任务");
     expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
   });

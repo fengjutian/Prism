@@ -161,7 +161,13 @@ interface ChatState {
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
   activeRun: {conversationId: string; id: string} | null;
   stopping: boolean;
-  interruptedReply: {conversationId: string; prompt: string; partial: string; message: string; retry?: () => void} | null;
+  interruptedReply: {
+    conversationId: string;
+    prompt: string;
+    partial: string;
+    message: string;
+    retry?: () => void;
+  } | null;
   stop: () => Promise<void>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
   executeSlash: (spec: SlashCommandSpec, args?: string) => Promise<boolean>;
@@ -181,6 +187,33 @@ interface ChatState {
   reset: () => void;
 }
 
+function idleRun() {
+  return {
+    busy: false,
+    activeRun: null,
+    stopping: false,
+    pendingText: "",
+    runStartedAt: null,
+    runProgress: null,
+    streamText: "",
+    streamTools: [],
+    streamToolResults: [],
+    streamLogs: [],
+    interruptedReply: null,
+    slashRunning: null,
+  };
+}
+
+type RunView = Pick<ChatState, keyof ReturnType<typeof idleRun>>;
+
+const runs = new Map<string, RunView>();
+
+function patchRun(id: string, run: RunView, patch: Partial<RunView>) {
+  if (runs.get(id) !== run) return;
+  Object.assign(run, patch);
+  if (useChat.getState().conversation?.id === id) useChat.setState(patch);
+}
+
 export const useChat = create<ChatState>((set, get) => ({
   activeRun: null,
   stopping: false,
@@ -188,12 +221,14 @@ export const useChat = create<ChatState>((set, get) => ({
   stop: async () => {
     const {activeRun, stopping} = get();
     if (!activeRun || stopping) return;
-    set({stopping: true});
+    const run = runs.get(activeRun.conversationId);
+    if (!run) return;
+    patchRun(activeRun.conversationId, run, {stopping: true});
     try {
       await api.cancelChatRun(activeRun.conversationId, activeRun.id);
     } catch (error) {
-      if (get().activeRun === activeRun) {
-        set({stopping: false});
+      if (run.activeRun === activeRun) {
+        patchRun(activeRun.conversationId, run, {stopping: false});
         useUi.getState().handle(error);
       }
     }
@@ -219,16 +254,14 @@ export const useChat = create<ChatState>((set, get) => ({
   load: async (agentId, focus = null) => {
     const token = ++messageLoad;
     set({
+      ...(focus ? (runs.get(focus.id) ?? idleRun()) : idleRun()),
       loadedAgentId: agentId,
       conversations: focus ? [focus] : [],
-      conversation: null,
+      conversation: focus,
       messages: [],
       messagesLoading: Boolean(focus),
       messagesFailed: false,
     });
-    if (focus) {
-      set({conversation: focus});
-    }
     try {
       const page = await api.conversations(agentId);
       if (token !== messageLoad || get().loadedAgentId !== agentId) return;
@@ -236,7 +269,6 @@ export const useChat = create<ChatState>((set, get) => ({
         focus && !page.items.some((item) => item.id === focus.id) ? [focus, ...page.items] : page.items;
       set({conversations: items});
       if (focus) {
-        set({conversation: focus});
         await get().open(focus);
       }
     } catch (error) {
@@ -251,16 +283,23 @@ export const useChat = create<ChatState>((set, get) => ({
     const token = ++messageLoad;
     // 换会话就清掉命令结果：上一个会话的卡片留在新会话里只会让人困惑。
     set({
+      ...(runs.get(target.id) ?? idleRun()),
       conversation: target,
       messages: [],
       slashResults: [],
-      slashRunning: null,
       messagesLoading: true,
       messagesFailed: false,
     });
     try {
       const page = await api.messages(target.id);
-      if (token === messageLoad) set({messages: page.items});
+      if (token === messageLoad) {
+        set((current) => ({
+          messages: [
+            ...page.items,
+            ...current.messages.filter((item) => !page.items.some((saved) => saved.id === item.id)),
+          ],
+        }));
+      }
     } catch (error) {
       if (token === messageLoad) {
         set({messagesFailed: true});
@@ -286,8 +325,10 @@ export const useChat = create<ChatState>((set, get) => ({
   },
 
   remove: async (target) => {
+    if (runs.get(target.id)?.busy) return;
     try {
       await api.deleteConversation(target.id);
+      runs.delete(target.id);
       const state = get();
       const remaining = state.conversations.filter((item) => item.id !== target.id);
       if (state.conversation?.id !== target.id) {
@@ -296,6 +337,7 @@ export const useChat = create<ChatState>((set, get) => ({
       }
       ++messageLoad;
       set({
+        ...idleRun(),
         conversations: remaining,
         conversation: null,
         messages: [],
@@ -321,7 +363,8 @@ export const useChat = create<ChatState>((set, get) => ({
     const conversation = state.conversation;
     const artifactIds = options?.artifactIds;
     if (!conversation || (!text && !files.length && !artifactIds?.length) || state.busy) return false;
-    const command = replayText !== undefined || files.length || artifactIds?.length ? undefined : matchSlashCommand(text);
+    const command =
+      replayText !== undefined || files.length || artifactIds?.length ? undefined : matchSlashCommand(text);
     // 服务端命令不回模型：执行一次命令，把结果作为卡片挂到会话里。
     if (command?.action === "server") {
       set({input: ""});
@@ -329,8 +372,8 @@ export const useChat = create<ChatState>((set, get) => ({
     }
     const conversationId = conversation.id;
     const ui = useUi.getState();
-    set({
-      ...(replayText === undefined && {input: ""}),
+    const run: RunView = {
+      ...idleRun(),
       busy: true,
       interruptedReply: null,
       runStartedAt: Date.now(),
@@ -340,7 +383,10 @@ export const useChat = create<ChatState>((set, get) => ({
       streamTools: [],
       streamToolResults: [],
       streamLogs: [],
-    });
+    };
+    runs.set(conversationId, run);
+    set({...run, ...(replayText === undefined && {input: ""})});
+    const updateRun = (patch: Partial<RunView>) => patchRun(conversationId, run, patch);
     ui.clearError();
 
     let runId = "";
@@ -360,30 +406,41 @@ export const useChat = create<ChatState>((set, get) => ({
     };
     const applyCompleted = (payload: {user_message: Message; assistant_message: Message}) => {
       settled = true;
-      set((current) => ({messages: [...current.messages, payload.user_message, payload.assistant_message]}));
+      if (runs.get(conversationId) !== run) return;
+      if (get().conversation?.id === conversationId) {
+        set((current) => ({
+          messages: [
+            ...current.messages,
+            ...[payload.user_message, payload.assistant_message].filter(
+              (item) => !current.messages.some((saved) => saved.id === item.id),
+            ),
+          ],
+        }));
+      }
       void refreshConversation();
     };
 
     const handlers: StreamHandlers = {
       onStarted: (id) => {
         runId = id;
-        set({activeRun: {conversationId, id}});
+        updateRun({activeRun: {conversationId, id}});
       },
-      onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
-      onModelTurn: (turn) => set({runProgress: {turn}}),
-      onToolCall: (tool) => set((current) => ({
-        runProgress: {turn: current.runProgress?.turn ?? 0, tool},
-        streamTools: [...current.streamTools, tool],
-      })),
+      onDelta: (chunk) => updateRun({streamText: run.streamText + chunk}),
+      onModelTurn: (turn) => updateRun({runProgress: {turn}}),
+      onToolCall: (tool) =>
+        updateRun({
+          runProgress: {turn: run.runProgress?.turn ?? 0, tool},
+          streamTools: [...run.streamTools, tool],
+        }),
       onToolResult: (tool, status, result, renderer) => {
-        set((current) => ({
-          streamTools: [...current.streamTools, `${tool}:${status}`],
-          runProgress: {turn: current.runProgress?.turn ?? 0, tool, status},
-          streamToolResults: [...current.streamToolResults, {tool, status, result, renderer: renderer ?? ""}],
-        }));
+        updateRun({
+          streamTools: [...run.streamTools, `${tool}:${status}`],
+          runProgress: {turn: run.runProgress?.turn ?? 0, tool, status},
+          streamToolResults: [...run.streamToolResults, {tool, status, result, renderer: renderer ?? ""}],
+        });
       },
       onToolLog: (tool, stream, text) =>
-        set((current) => ({streamLogs: appendStreamLog(current.streamLogs, tool, stream, text)})),
+        updateRun({streamLogs: appendStreamLog(run.streamLogs, tool, stream, text)}),
       onCompleted: applyCompleted,
       onApprovalRequired: (approvalId, tool) => {
         if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
@@ -392,22 +449,29 @@ export const useChat = create<ChatState>((set, get) => ({
       onError: (code, message) => {
         settled = true;
         failed = true;
-        const timedOut = code === "model_timeout" ||
-          (["model_unavailable", "model_provider_error"].includes(code) && /超时|总截止时间|timed? out|deadline|timeout/i.test(message));
-        set((current) => ({
+        const timedOut =
+          code === "model_timeout" ||
+          (["model_unavailable", "model_provider_error"].includes(code) &&
+            /超时|总截止时间|timed? out|deadline|timeout/i.test(message));
+        updateRun({
           interruptedReply: {
             conversationId,
-            prompt: current.pendingText,
-            partial: current.streamText,
-            message: timedOut ? tr("模型响应超时。请在输入框发送消息，继续任务。")
-              : code === "run_cancelled" ? tr("任务已停止") : message || code,
-            retry: timedOut ? undefined : () => {
-              if (get().conversation?.id === conversationId) {
-                void get().send(files, {...options, replayText: text});
-              }
-            },
+            prompt: run.pendingText,
+            partial: run.streamText,
+            message: timedOut
+              ? tr("模型响应超时。请在输入框发送消息，继续任务。")
+              : code === "run_cancelled"
+                ? tr("任务已停止")
+                : message || code,
+            retry: timedOut
+              ? undefined
+              : () => {
+                  if (get().conversation?.id === conversationId) {
+                    void get().send(files, {...options, replayText: text});
+                  }
+                },
           },
-        }));
+        });
       },
     };
 
@@ -428,6 +492,7 @@ export const useChat = create<ChatState>((set, get) => ({
       }
       return !failed;
     } catch (error) {
+      if (runs.get(conversationId) !== run) return false;
       // 网络中断：服务端会把这次运行跑完，用回放接口把最终结果取回来。
       if (runId && !settled && !(error instanceof ApiError)) {
         ui.setError(tr("连接中断，正在恢复本次运行的结果…"));
@@ -445,20 +510,31 @@ export const useChat = create<ChatState>((set, get) => ({
         }
       }
       ui.handle(error);
-      if (replayText === undefined) set({input: text});
+      if (
+        replayText === undefined &&
+        runs.get(conversationId) === run &&
+        get().conversation?.id === conversationId &&
+        !get().input
+      )
+        set({input: text});
       return false;
     } finally {
       // 工具结果**不在这里清空**：运行结束后用户还要能回看结果。
       // 它在下一次 send 起手或 reset 时才清。
-      set({busy: false, activeRun: null, stopping: false, pendingText: "", runStartedAt: null, runProgress: null, streamText: "", streamTools: [], streamLogs: []});
+      updateRun({
+        ...idleRun(),
+        streamToolResults: run.streamToolResults,
+        interruptedReply: run.interruptedReply,
+      });
     }
   },
 
   executeSlash: async (spec, args = "") => {
     const conversation = get().conversation;
-    if (!conversation) return false;
+    if (!conversation || get().busy) return false;
     const ui = useUi.getState();
-    set({
+    const run: RunView = {
+      ...idleRun(),
       busy: true,
       slashRunning: spec.command,
       pendingText: "",
@@ -466,10 +542,13 @@ export const useChat = create<ChatState>((set, get) => ({
       streamTools: [],
       streamToolResults: [],
       streamLogs: [],
-    });
+    };
+    runs.set(conversation.id, run);
+    set(run);
     ui.clearError();
     try {
       const result = await api.executeSlashCommand(spec.name, conversation.id, args);
+      if (runs.get(conversation.id) !== run || get().conversation?.id !== conversation.id) return true;
       set((state) => ({
         slashResults: [
           ...state.slashResults,
@@ -488,7 +567,7 @@ export const useChat = create<ChatState>((set, get) => ({
       ui.handle(error);
       return false;
     } finally {
-      set({busy: false, slashRunning: null});
+      patchRun(conversation.id, run, {busy: false, slashRunning: null});
     }
   },
 
@@ -589,7 +668,9 @@ export const useChat = create<ChatState>((set, get) => ({
 
   reset: () => {
     ++messageLoad;
+    runs.clear();
     set({
+      ...idleRun(),
       conversations: [],
       conversation: null,
       messages: [],
