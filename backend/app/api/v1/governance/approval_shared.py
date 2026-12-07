@@ -9,6 +9,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import contextmanager
+
 from sqlalchemy.orm import Session
 
 from app.api.helpers import get_or_404
@@ -17,7 +20,8 @@ from app.models.entities import Run, ToolApproval, now_utc
 from app.schemas.dto import ApprovalPending, ErrorEnvelope
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.agents.subagents import SPAWN_TOOL_NAME
-from app.services.execution.runs import STATUS_FAILED, STATUS_WAITING_APPROVAL
+from app.services.execution.run_stream import get_run_hub
+from app.services.execution.runs import STATUS_FAILED, STATUS_WAITING_APPROVAL, finalize_failure
 from app.services.governance.approvals import APPROVAL_PENDING, pending_info
 from app.services.tooling.tool_gateway import ToolCallOutcome
 
@@ -27,6 +31,34 @@ APPROVAL_ERRORS = {
     404: {"model": ErrorEnvelope, "description": "资源不存在"},
     409: {"model": ErrorEnvelope, "description": "审批已处理或运行状态不匹配"},
 }
+
+
+@contextmanager
+def cancellable_approval_run(db: Session, run: Run, principal_key_id: str):
+    """把审批续跑注册到聊天停止接口使用的运行通道。"""
+    run_id = run.id
+    parent_run_id = run.parent_run_id
+    hub = get_run_hub()
+    if hub.get(run_id) is not None:
+        raise AppError(ErrorCode.CONFLICT, "任务仍在切换状态，请稍后重试", status_code=409)
+    channel = hub.create(run_id)
+    channel.conversation_id = run.conversation_id
+    channel.principal_key_id = principal_key_id
+    channel.task = asyncio.current_task()
+    try:
+        yield
+    except asyncio.CancelledError:
+        db.rollback()
+        for candidate_id in (run_id, parent_run_id):
+            if candidate_id is None:
+                continue
+            candidate = db.get(Run, candidate_id)
+            if candidate is not None and candidate.status in {"running", STATUS_WAITING_APPROVAL}:
+                finalize_failure(db, run_id=candidate_id, error_code="run_cancelled", error_message="任务已停止", fallback={})
+        raise AppError("run_cancelled", "任务已停止", status_code=409) from None
+    finally:
+        channel.close()
+        hub.discard(run_id)
 
 
 def load_pending(db: Session, approval_id: str) -> tuple[ToolApproval, Run]:

@@ -20,6 +20,7 @@ from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.api.v1.governance.approval_shared import (
     APPROVAL_ERRORS,
+    cancellable_approval_run,
     load_pending,
     pending_payload,
     resume_parent,
@@ -152,31 +153,32 @@ async def approve(
     )
 
     try:
-        user_message, assistant_message = await AgentRuntime().resume(
-            db,
-            run,
-            decision="approved",
-            actor=actor,
-            outcome=outcome,
-            approved_call_id=approval.call_id,
-        )
-        # 子运行结束了：把它的最终回答回填给父运行那次 spawn 调用，再续跑父运行。
-        parent_result = await resume_parent(
-            db,
-            run,
-            ToolCallOutcome(
-                invocation_id="",
-                tool_name=SPAWN_TOOL_NAME,
-                status="succeeded",
-                allowed=True,
-                reason="子任务完成",
-                result={"answer": assistant_message.content, "child_run_id": run.id},
-            ),
-            actor=actor,
-        )
-        if parent_result is not None:
-            user_message, assistant_message = parent_result
-            run = db.get(Run, run.parent_run_id) or run
+        with cancellable_approval_run(db, run, principal.key_id):
+            user_message, assistant_message = await AgentRuntime().resume(
+                db,
+                run,
+                decision="approved",
+                actor=actor,
+                outcome=outcome,
+                approved_call_id=approval.call_id,
+            )
+            # 子运行结束了：把它的最终回答回填给父运行那次 spawn 调用，再续跑父运行。
+            parent_result = await resume_parent(
+                db,
+                run,
+                ToolCallOutcome(
+                    invocation_id="",
+                    tool_name=SPAWN_TOOL_NAME,
+                    status="succeeded",
+                    allowed=True,
+                    reason="子任务完成",
+                    result={"answer": assistant_message.content, "child_run_id": run.id},
+                ),
+                actor=actor,
+            )
+            if parent_result is not None:
+                user_message, assistant_message = parent_result
+                run = db.get(Run, run.parent_run_id) or run
     except ApprovalRequired as exc:
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
@@ -221,31 +223,32 @@ async def reject(
     db.commit()
 
     try:
-        user_message, assistant_message = await AgentRuntime().resume(
-            db,
-            run,
-            decision="rejected",
-            actor=actor,
-            reason=payload.reason,
-        )
-        # 子任务被拒：父运行不能继续等下去，用失败结果续跑父运行。
-        parent_result = await resume_parent(
-            db,
-            run,
-            ToolCallOutcome(
-                invocation_id="",
-                tool_name=SPAWN_TOOL_NAME,
-                status="failed",
-                allowed=True,
-                reason="子任务审批被拒绝",
-                error_code="subagent_rejected",
-                error_message="子任务的审批被拒绝，子任务没有执行。请换一种做法或让用户重新选择。",
-            ),
-            actor=actor,
-        )
-        if parent_result is not None:
-            user_message, assistant_message = parent_result
-            run = db.get(Run, run.parent_run_id) or run
+        with cancellable_approval_run(db, run, principal.key_id):
+            user_message, assistant_message = await AgentRuntime().resume(
+                db,
+                run,
+                decision="rejected",
+                actor=actor,
+                reason=payload.reason,
+            )
+            # 子任务被拒：父运行不能继续等下去，用失败结果续跑父运行。
+            parent_result = await resume_parent(
+                db,
+                run,
+                ToolCallOutcome(
+                    invocation_id="",
+                    tool_name=SPAWN_TOOL_NAME,
+                    status="failed",
+                    allowed=True,
+                    reason="子任务审批被拒绝",
+                    error_code="subagent_rejected",
+                    error_message="子任务的审批被拒绝，子任务没有执行。请换一种做法或让用户重新选择。",
+                ),
+                actor=actor,
+            )
+            if parent_result is not None:
+                user_message, assistant_message = parent_result
+                run = db.get(Run, run.parent_run_id) or run
     except ApprovalRequired as exc:
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED

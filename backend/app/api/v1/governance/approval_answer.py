@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.v1.governance.approval_shared import (
     APPROVAL_ERRORS,
+    cancellable_approval_run,
     load_pending,
     resume_parent,
 )
@@ -99,31 +100,32 @@ async def answer_question(
         result=result,
     )
     try:
-        user_message, assistant_message = await AgentRuntime().resume(
-            db,
-            run,
-            decision="approved",
-            actor=actor,
-            outcome=outcome,
-            approved_call_id=approval.call_id,
-        )
-        # 提问发生在子运行里：子运行拿到答案跑完后，最终回答要回到父运行。
-        parent_result = await resume_parent(
-            db,
-            run,
-            ToolCallOutcome(
-                invocation_id="",
-                tool_name=SPAWN_TOOL_NAME,
-                status="succeeded",
-                allowed=True,
-                reason="子任务完成",
-                result={"answer": assistant_message.content, "child_run_id": run.id},
-            ),
-            actor=actor,
-        )
-        if parent_result is not None:
-            user_message, assistant_message = parent_result
-            run = db.get(Run, run.parent_run_id) or run
+        with cancellable_approval_run(db, run, principal.key_id):
+            user_message, assistant_message = await AgentRuntime().resume(
+                db,
+                run,
+                decision="approved",
+                actor=actor,
+                outcome=outcome,
+                approved_call_id=approval.call_id,
+            )
+            # 提问发生在子运行里：子运行拿到答案跑完后，最终回答要回到父运行。
+            parent_result = await resume_parent(
+                db,
+                run,
+                ToolCallOutcome(
+                    invocation_id="",
+                    tool_name=SPAWN_TOOL_NAME,
+                    status="succeeded",
+                    allowed=True,
+                    reason="子任务完成",
+                    result={"answer": assistant_message.content, "child_run_id": run.id},
+                ),
+                actor=actor,
+            )
+            if parent_result is not None:
+                user_message, assistant_message = parent_result
+                run = db.get(Run, run.parent_run_id) or run
     except ApprovalRequired as exc:
         db.commit()
         response.status_code = status.HTTP_202_ACCEPTED
