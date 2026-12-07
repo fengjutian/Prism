@@ -1427,7 +1427,7 @@ export function AgentStudio() {
                           <b>{tool.name}</b>
                           <small>{tool.description}</small>
                         </div>
-                        <Space size={4}>
+                        <Space size={4} className="studio-tool-tags">
                           <Tag>{tool.execution_type}</Tag>
                           {tool.allowed ? (
                             <Tag color="success">{t("已放行")}</Tag>

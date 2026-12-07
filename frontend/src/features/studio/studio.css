@@ -436,21 +436,26 @@
 }
 
 .studio-tool-list {
-  display: grid;
-  gap: 1px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--line);
+  overflow: hidden;
+  background: var(--surface);
 }
 
 .studio-tool {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  min-width: 0;
   padding: 10px 12px;
   background: var(--surface);
+}
+
+.studio-tool + .studio-tool {
+  border-top: 1px solid var(--line);
 }
 
 .studio-tool-copy {
@@ -468,6 +473,12 @@
   color: var(--muted);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.studio-tool-tags {
+  flex: none;
+  justify-self: end;
+  white-space: nowrap;
 }
 
 /* ---- 发布 ---- */
@@ -1015,6 +1026,14 @@
   .studio-tool {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .studio-tool {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-tool-tags {
+    justify-self: start;
   }
 
   .studio-traffic {
