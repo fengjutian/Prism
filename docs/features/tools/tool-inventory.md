@@ -27,9 +27,9 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 14 个：`artifact.read`、`artifact.list`、`memory_search`、`memory_get`、
-`memory_save`、`knowledge_search`、`write_todos`、`send_file_to_user`、`agent_list`、
-`cronjob.list`、`ask_user_question`、`web_search`、`web_fetch`、`current_time`。
+目前只有 15 个：`artifact.read`、`artifact.list`、`artifact.files`、`memory_search`、
+`memory_get`、`memory_save`、`knowledge_search`、`write_todos`、`send_file_to_user`、
+`agent_list`、`cronjob.list`、`ask_user_question`、`web_search`、`web_fetch`、`current_time`。
 
 ## 1. 全量清单（按分组；具体名字以本表为准）
 
@@ -75,7 +75,7 @@
 | `local_directory.glob` | 按通配模式找文件（`**/*.tsx`） | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.grep` | 按正则搜文件内容，返回路径/行号/该行 | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | 同上 | `services/tooling/local_directory.py` |
-| `local_directory.read_document` | 把授权目录里的 PDF / docx / xlsx / HTML 抽成纯文本（分页，单次 ≤ 12000 字符） | builtin | ✅ | ❌ | 同上 | 同上（复用 `knowledge_base/parsing.py`） |
+| `local_directory.read_document` | 把一个文件读进对话：PDF / docx / xlsx / HTML 抽文本（分页，单次 ≤ 12000 字符）；**图片登记成产物进视觉通道，并用 OCR 兜底** | builtin | ✅ | ❌ | 同上 | 同上（复用 `knowledge_base/parsing.py` 与 `knowledge_base/ocr.py`） |
 | `local_directory.edit` | 按片段替换（要求唯一命中，或 `all=true`） | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.modify` | 覆盖已有文件 | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.create` | 新建文件 | builtin | ❌ | ❌ | 同上 | 同上 |
@@ -144,6 +144,11 @@
 |---|---|---|---|---|---|
 | `write_todos` | 维护任务待办清单（完整清单 → 计数与下一步提示；落 `conversations.todos`，每轮注入） | ❌ | ✅ | 自动 | `services/tooling/todos.py` |
 | `send_file_to_user` | 把一份产物交付给用户，返回可下载链接 | ❌ | ✅ | 自动 | `services/tooling/delivery.py` |
+| `artifact.files` | 列出本会话生成过的产物（artifact_id / 文件名 / 大小 / 下载地址） | ✅ | ✅ | 自动 | 同上 |
+
+> `artifact.files` 是交付的**反向查找**：上下文裁掉之后，模型仍能把
+> 「上一轮生成的那个 docx」找回来交给 `send_file_to_user`。与
+> `artifact.list`（列被旁路的**工具结果**）是两回事，别混。
 
 > 两者都移植自 octop-harness。`write_todos` 已落会话级存储并每轮注入
 > （`services/conversations/todos.py`）；`send_file_to_user` 目前是「链接交付」。

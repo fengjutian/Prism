@@ -51,10 +51,11 @@ from app.services.tooling.agents_tools import AGENT_LIST_TOOL, run_agent_list
 from app.services.tooling.ask_user import ASK_USER_TOOL
 from app.services.tooling.cron_tools import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
-from app.services.tooling.delivery import DELIVER_TOOL, run_deliver_tool
+from app.services.tooling.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
+    DOCUMENT_TOOL_NAME,
     DOWNLOAD_TOOL_NAME,
     EDIT_TOOL_NAME,
     EXPORT_ZIP_TOOL_NAME,
@@ -66,6 +67,7 @@ from app.services.tooling.local_directory import (
     download_local_file,
     edit_local_file,
     modify_local_file,
+    read_local_document,
 )
 from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.todos import TODO_TOOL
@@ -211,7 +213,7 @@ class ToolGateway:
             from app.services.tooling.todos import ensure_todo_tool
 
             ensure_todo_tool(self._db)
-        if tool_name == DELIVER_TOOL:
+        if tool_name in {DELIVER_TOOL, FILES_TOOL}:
             from app.services.tooling.delivery import ensure_deliver_tool
 
             ensure_deliver_tool(self._db)
@@ -413,6 +415,9 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == DELIVER_TOOL:
                 # 交付要读产物表并做租户可读性判断，走网关分支。
                 result = run_deliver_tool(self._db, arguments)
+            elif tool.execution_type == "builtin" and tool.name == FILES_TOOL:
+                # 产物清单按会话归档：需要 conversation_id 才能圈定范围。
+                result = run_files_tool(self._db, arguments, conversation_id=conversation_id)
             elif tool.execution_type == "builtin" and tool.name == AGENT_LIST_TOOL:
                 # 列 Agent 要读 agents 表（按租户过滤），同样走网关分支。
                 result = run_agent_list(self._db, arguments, current_agent_id=agent_id)
@@ -525,6 +530,21 @@ class ToolGateway:
                     raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403)
                 result = await asyncio.wait_for(
                     download_local_file(arguments, grant_key=agent.local_directory_grant_key),
+                    timeout=tool.timeout_seconds,
+                )
+            elif tool.execution_type == "builtin" and tool.name == DOCUMENT_TOOL_NAME:
+                # 读文档/图片要落产物（图片进视觉通道），需要 db / run / invocation 上下文
+                if agent is None or not agent.local_directory_grant_key:
+                    raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403)
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        read_local_document,
+                        arguments,
+                        grant_key=agent.local_directory_grant_key,
+                        db=self._db,
+                        run_id=run_id,
+                        invocation_id=invocation.id,
+                    ),
                     timeout=tool.timeout_seconds,
                 )
             elif (

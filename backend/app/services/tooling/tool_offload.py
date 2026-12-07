@@ -56,6 +56,8 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "knowledge_search",
         "write_todos",
         "send_file_to_user",
+        # 列本会话产物：只读、按会话归档，交付前找 artifact_id 用。
+        "artifact.files",
         "agent_list",
         # 定时任务只默认放行「看」：写操作会产生持续运行成本，必须显式授权。
         "cronjob.list",

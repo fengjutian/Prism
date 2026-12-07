@@ -435,8 +435,8 @@ def test_document_read_is_confined_and_read_only(folder):
         read_local_document({"path": "note.md"}, grant_key=key)
 
 
-def test_document_read_explains_missing_text_layer(folder):
-    # 1x1 PNG：没有文本层，必须明确指向 OCR，而不是报「解析失败」
+def test_image_document_is_attached_instead_of_failing(folder):
+    """截图没有文本层，但不该报错：登记成产物（视觉通道）+ OCR 兜底。"""
     (folder / "scan.png").write_bytes(
         bytes.fromhex(
             "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
@@ -445,19 +445,62 @@ def test_document_read_explains_missing_text_layer(folder):
         )
     )
 
-    with pytest.raises(AppError) as error:
-        read_local_document({"path": "scan.png"}, grant_key=local_directory_grant_key())
+    result = read_local_document({"path": "scan.png"}, grant_key=local_directory_grant_key())
 
-    assert error.value.status_code == 422
-    assert "OCR" in error.value.message
+    assert result["kind"] == "image"
+    assert result["eof"] is True
+    # 直接调用没有运行上下文，登记不了产物——提示里要说清楚，而不是假装成功
+    assert result["artifacts"] == []
+    assert "OCR" in result["hint"]
 
 
-def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
-    """注册上去还不够，必须过 PolicyEngine 的目录授权门。"""
+def test_image_document_returns_ocr_text_when_available(folder, monkeypatch):
+    from app.services.knowledge_base import ocr as ocr_module
+
+    class FakeOcr:
+        name = "fake"
+
+        def ocr(self, filename, data, pages=None):
+            return {0: "截图里的字：预算已超支"}
+
+    monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: FakeOcr())
+    (folder / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+    result = read_local_document({"path": "shot.png"}, grant_key=local_directory_grant_key())
+
+    assert result["kind"] == "image"
+    assert result["text"] == "截图里的字：预算已超支"
+
+
+def test_scanned_pdf_falls_back_to_ocr(folder, monkeypatch):
+    from app.core.errors import AppError as AppErrorType
+    from app.services.knowledge_base import ocr as ocr_module
+    from app.services.knowledge_base import parsing
+
+    class FakeOcr:
+        name = "fake"
+
+        def ocr(self, filename, data, pages=None):
+            return {0: "扫描件第一页"}
+
+    def no_text(filename, data):
+        raise AppErrorType("VALIDATION_ERROR", "解析后没有可用文本", status_code=422)
+
+    monkeypatch.setattr(parsing, "extract_text", no_text)
+    monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: FakeOcr())
+    (folder / "scan.pdf").write_bytes(b"%PDF-1.4 fake")
+
+    result = read_local_document({"path": "scan.pdf"}, grant_key=local_directory_grant_key())
+
+    assert result["kind"] == "text"
+    assert result["text"] == "扫描件第一页"
+
+
+def _ensure_document_tool(client) -> None:
+    """注册读文档工具；平台可能已经按租户播种过（重复注册是 409）。"""
     from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
 
-    (folder / "brief.docx").write_bytes(_docx_bytes(["投标截止 3 月 1 日"]))
-    created = client.post(
+    response = client.post(
         "/api/v1/tools",
         json={
             "name": DOCUMENT_TOOL_NAME,
@@ -471,7 +514,15 @@ def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
             },
         },
     )
-    assert created.status_code == 201, created.text
+    assert response.status_code in (201, 409), response.text
+
+
+def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
+    """注册上去还不够，必须过 PolicyEngine 的目录授权门。"""
+    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+
+    (folder / "brief.docx").write_bytes(_docx_bytes(["投标截止 3 月 1 日"]))
+    _ensure_document_tool(client)
 
     endpoint = f"/api/v1/agents/{agent['id']}/tools/{DOCUMENT_TOOL_NAME}/invoke"
     payload = {"arguments": {"path": "brief.docx"}}
@@ -482,3 +533,31 @@ def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
     outcome = client.post(endpoint, json=payload).json()
     assert outcome["status"] == "succeeded", outcome
     assert "投标截止" in outcome["result"]["text"]
+
+
+def test_image_document_is_registered_as_an_artifact(client, agent, folder):
+    """图片不能只给 OCR 文字：必须落成产物，运行时下一轮才看得见它。"""
+    from app.db.session import SessionLocal
+    from app.models.entities import ToolArtifact
+    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+
+    (folder / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nfake-image-body")
+    _ensure_document_tool(client)
+    agent_url = f"/api/v1/agents/{agent['id']}"
+    assert client.patch(agent_url, json={"local_directory_access": "read"}).status_code == 200
+
+    outcome = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{DOCUMENT_TOOL_NAME}/invoke",
+        json={"arguments": {"path": "shot.png"}},
+    ).json()
+
+    assert outcome["status"] == "succeeded", outcome
+    artifacts = outcome["result"]["artifacts"]
+    assert len(artifacts) == 1
+    assert artifacts[0]["media_type"] == "image/png"
+    # 登记进产物表，`_attach_workspace_images` 才能在下一轮把它交给视觉模型
+    with SessionLocal() as db:
+        row = db.get(ToolArtifact, artifacts[0]["artifact_id"])
+        assert row is not None
+        assert row.tool_name == DOCUMENT_TOOL_NAME
+        assert row.size_bytes > 0

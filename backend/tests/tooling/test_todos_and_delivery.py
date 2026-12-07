@@ -14,8 +14,10 @@ from app.db.session import SessionLocal
 from app.models.entities import Run, ToolArtifact, ToolInvocation, now_utc
 from app.services.tooling.delivery import (
     DELIVER_TOOL,
+    FILES_TOOL,
     ensure_deliver_tool,
     run_deliver_tool,
+    run_files_tool,
 )
 from app.services.tooling.todos import (
     TODO_TOOL,
@@ -125,8 +127,78 @@ def test_deliver_rejects_unknown_artifact(client):
 
 
 def test_deliver_tool_registers_once(client):
+    from sqlalchemy import select
+
+    from app.models.entities import ToolDefinition
+
     with SessionLocal() as db:
-        assert ensure_deliver_tool(db) == [DELIVER_TOOL]
+        ensure_deliver_tool(db)
         db.commit()
     with SessionLocal() as db:
+        # 第二次必须是空操作（尊重管理员对已有行的改动）
         assert ensure_deliver_tool(db) == []
+        names = set(db.scalars(select(ToolDefinition.name)).all())
+    assert {DELIVER_TOOL, FILES_TOOL} <= names
+
+
+def _seed_conversation_artifact(db, conversation_id: str, *, path: str = "out/report.docx") -> str:
+    run_id = "run-files"
+    db.add(Run(id=run_id, status="succeeded", conversation_id=conversation_id))
+    db.add(
+        ToolInvocation(
+            id="inv-files",
+            run_id=run_id,
+            tool_name="office.exec",
+            arguments={},
+            status="succeeded",
+        )
+    )
+    artifact = ToolArtifact(
+        invocation_id="inv-files",
+        run_id=run_id,
+        tool_name="office.exec",
+        path=path,
+        size_bytes=4096,
+        sha256="0" * 64,
+        created_at=now_utc(),
+    )
+    db.add(artifact)
+    db.flush()
+    return artifact.id
+
+
+def test_files_tool_lists_conversation_artifacts(client, agent):
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+
+    with SessionLocal() as db:
+        artifact_id = _seed_conversation_artifact(db, conversation["id"])
+        result = run_files_tool(db, {}, conversation_id=conversation["id"])
+        db.commit()
+
+    assert result["count"] == 1
+    item = result["artifacts"][0]
+    assert item["artifact_id"] == artifact_id
+    assert item["filename"] == "report.docx"
+    assert item["download_url"] == f"/api/v1/artifacts/{artifact_id}/download"
+    assert "send_file_to_user" in result["hint"]
+
+
+def test_files_tool_stays_empty_for_other_conversations(client, agent):
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+    other = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+
+    with SessionLocal() as db:
+        _seed_conversation_artifact(db, conversation["id"])
+        result = run_files_tool(db, {}, conversation_id=other["id"])
+        db.commit()
+
+    assert result["count"] == 0
+    assert "不要凭记忆编 artifact_id" in result["hint"]
+
+
+def test_files_tool_needs_a_conversation(client):
+    with SessionLocal() as db:
+        result = run_files_tool(db, {}, conversation_id=None)
+
+    assert result["count"] == 0
+    assert "没有会话" in result["hint"]

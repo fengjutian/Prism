@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import mimetypes
 import os
 import posixpath
 import re
@@ -22,6 +24,11 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
+
+logger = logging.getLogger(__name__)
+
+# 视觉通道能吃的图片：登记成产物后由运行时回灌给模型，不在这里做格式转换。
+_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"})
 
 TOOL_NAME = "local_directory.read"
 WRITE_TOOL_NAME = "local_directory.modify"
@@ -221,10 +228,10 @@ def ensure_local_directory_tool(db: Session) -> None:
             ToolDefinition(
                 name=DOCUMENT_TOOL_NAME,
                 description=(
-                    "Extract plain text from a PDF, Word, Excel, HTML or text file in the authorized "
-                    "directory, so you can read a document the user attached or produced. "
-                    "Returns at most 12000 characters per call; use offset to read further. "
-                    "Use a relative path."
+                    "Read one file from the authorized directory into the conversation. "
+                    "PDF / Word / Excel / HTML are converted to plain text (max 12000 chars per call, "
+                    "use offset to read further). Images are attached to your next turn so you can see "
+                    "them, with OCR text as a fallback. Use a relative path."
                 ),
                 execution_type="builtin",
                 enabled=True,
@@ -506,51 +513,56 @@ def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:
     return _access_local_file(arguments, write=False, grant_key=grant_key)
 
 
-def read_local_document(arguments: dict, *, grant_key: str) -> dict:
-    """把授权目录里的 PDF / Office / HTML / 文本抽成纯文本。
+def read_local_document(
+    arguments: dict,
+    *,
+    grant_key: str,
+    db: Session | None = None,
+    run_id: str | None = None,
+    invocation_id: str | None = None,
+) -> dict:
+    """把授权目录里的一个文件读进对话：文档抽文本，图片走视觉 + OCR。
 
     为什么单独一个工具：`local_directory.read` 只认 UTF-8 文本且上限 128 KB，
-    用户给的 docx / pdf / xlsx 一律打不开——模型于是只能让用户「把内容贴过来」。
-    抽取逻辑与知识库上传完全共用 `knowledge_base.parsing`，不引入第二套解析器。
+    用户给的 docx / pdf / 截图一律打不开——模型于是只能让用户「把内容贴过来」。
+
+    **图片**不能只抽文本（没有文本层）。这里做两件事：
+    1. 把图片登记成产物（`tool_artifacts`），运行时会在下一轮把它作为图片
+       回灌给视觉模型——与 `browser.screenshot` 等工具产物同一条通道；
+    2. 再用 OCR 引擎抽一遍文字，模型读不了图时至少还有字。
+    OCR 不可用不算失败：图片已经登记，视觉通道仍然能用。
 
     安全边界与该模块其余工具一致：只接受相对路径，经 `_open_file` 拿 handle
     （Windows 上校验最终路径、拒绝 junction / 符号链接），只读不写。
     """
-    relative = ""
-    try:
-        root, current_key = _directory_snapshot()
-        if current_key != grant_key:
-            raise ValueError("Directory authorization has changed")
-        relative = arguments["path"]
-        fd = _open_file(root, _file_parts(relative), write=False, create=False)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("Unsupported file")
-            if info.st_size > MAX_DOCUMENT_BYTES:
-                raise ValueError("File is too large")
-            data = stream.read(MAX_DOCUMENT_BYTES + 1)
-        if len(data) > MAX_DOCUMENT_BYTES:
-            raise ValueError("File is too large")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise AppError(
-            ErrorCode.TOOL_EXECUTION_FAILED,
-            "无法读取本地文档。请确认路径在所选目录内、是普通文件，且小于 16 MiB。",
-            status_code=422,
-        ) from exc
+    path, relative, data = _read_local_bytes(arguments, grant_key=grant_key)
+    suffix = _suffix_of(relative)
+
+    if suffix in _IMAGE_SUFFIXES:
+        return _image_document(
+            path=path,
+            relative=relative,
+            data=data,
+            db=db,
+            run_id=run_id,
+            invocation_id=invocation_id,
+        )
 
     # 延迟导入：解析依赖 pypdf / python-docx / openpyxl，模块加载时不需要它们。
     from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
 
     try:
         text = extract_text(relative, data)
-    except NeedsOcrError as exc:
-        raise AppError(
-            ErrorCode.TOOL_EXECUTION_FAILED,
-            "这个文件没有文本层（图片或扫描件），需要 OCR 才能读出文字。"
-            "改用 local_directory.read 读同名 .txt，或请用户直接把内容贴进对话。",
-            status_code=422,
-        ) from exc
+    except NeedsOcrError:
+        # 图片在上面的分支已经处理；这里只可能是「命名成文档、实际是图」的怪文件。
+        text = ""
+    except AppError as exc:
+        if suffix != ".pdf" or "没有可用文本" not in exc.message:
+            raise
+        # 扫描件 PDF：没有文本层，退回 OCR
+        text = _ocr_text(relative, data)[0]
+        if not text:
+            raise
 
     offset = max(0, int(arguments.get("offset") or 0))
     limit = arguments.get("limit")
@@ -560,6 +572,7 @@ def read_local_document(arguments: dict, *, grant_key: str) -> dict:
     chunk = text[offset : offset + cap]
     return {
         "path": relative,
+        "kind": "text",
         "chars": len(text),
         "offset": offset,
         "text": chunk,
@@ -571,6 +584,133 @@ def read_local_document(arguments: dict, *, grant_key: str) -> dict:
             else "已抽成纯文本。"
         ),
     }
+
+
+def _suffix_of(relative: str) -> str:
+    return ("." + relative.rsplit(".", 1)[-1].lower()) if "." in relative else ""
+
+
+def _read_local_bytes(arguments: dict, *, grant_key: str) -> tuple[Path, str, bytes]:
+    """按同一套句柄校验把整个文件读进内存；返回 (真实路径, 相对路径, 字节)。"""
+    try:
+        root, current_key = _directory_snapshot()
+        if current_key != grant_key:
+            raise ValueError("Directory authorization has changed")
+        relative = arguments["path"]
+        parts = _file_parts(relative)
+        fd = _open_file(root, parts, write=False, create=False)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Unsupported file")
+            if info.st_size > MAX_DOCUMENT_BYTES:
+                raise ValueError("File is too large")
+            data = stream.read(MAX_DOCUMENT_BYTES + 1)
+        if len(data) > MAX_DOCUMENT_BYTES:
+            raise ValueError("File is too large")
+        return root.joinpath(*parts), relative, data
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "无法读取本地文档。请确认路径在所选目录内、是普通文件，且小于 16 MiB。",
+            status_code=422,
+        ) from exc
+
+
+def _ocr_text(relative: str, data: bytes) -> tuple[str, str]:
+    """OCR 兜底：返回 (文字, 不可用原因)。引擎缺失不是错误，只是没有文字。"""
+    from app.services.knowledge_base.ocr import OcrUnavailable, get_ocr_provider
+
+    provider = get_ocr_provider()
+    try:
+        pages = provider.ocr(relative, data)
+    except OcrUnavailable as exc:
+        return "", str(exc)
+    except Exception as exc:  # 识别失败（文件损坏 / 引擎报错）不该让整次调用失败
+        logger.info("ocr failed", extra={"fields": {"path": relative[:200], "error": str(exc)[:200]}})
+        return "", "OCR 识别失败"
+    text = "\n\n".join(value for _, value in sorted(pages.items()) if value.strip()).strip()
+    return text, "" if text else "OCR 没有识别出文字"
+
+
+def _image_document(
+    *,
+    path: Path,
+    relative: str,
+    data: bytes,
+    db: Session | None,
+    run_id: str | None,
+    invocation_id: str | None,
+) -> dict:
+    """图片：登记成产物（视觉通道会回灌）+ OCR 文字。"""
+    text, ocr_note = _ocr_text(relative, data)
+    artifacts: list[dict] = []
+    if db is not None and run_id and invocation_id:
+        artifacts = _persist_local_image(
+            db=db, path=path, relative=relative, data=data, run_id=run_id, invocation_id=invocation_id
+        )
+
+    if artifacts:
+        hint = "图片已作为产物登记，下一轮会直接进入视觉输入；OCR 文字只是补充，不要用它替代看图。"
+        if ocr_note:
+            hint += f"（{ocr_note}）"
+    else:
+        hint = "图片无法登记成产物，当前通道看不到它本身。"
+        if text:
+            hint += "下面是 OCR 抽出的文字，只能当参考，不要当成完整内容。"
+        else:
+            hint += f"可以换 OCR 通道重试：{ocr_note}" if ocr_note else ""
+
+    return {
+        "path": relative,
+        "kind": "image",
+        "chars": len(text),
+        "offset": 0,
+        "text": text,
+        "eof": True,
+        "artifacts": artifacts,
+        "hint": hint,
+    }
+
+
+def _persist_local_image(
+    *,
+    db: Session,
+    path: Path,
+    relative: str,
+    data: bytes,
+    run_id: str,
+    invocation_id: str,
+) -> list[dict]:
+    """把本地图片登记成产物，供运行时在下一轮回灌给视觉模型。"""
+    from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+
+    try:
+        rows = ArtifactStore(db).persist(
+            invocation_id=invocation_id,
+            run_id=run_id,
+            tool_name=DOCUMENT_TOOL_NAME,
+            artifacts=[
+                CollectedArtifact(
+                    relative_path=relative,
+                    source=path,
+                    size=len(data),
+                    sha256=sha256(data).hexdigest(),
+                )
+            ],
+        )
+    except Exception:  # 产物登记失败不该把「读文件」整件事变成失败
+        logger.exception("local image artifact persist failed", extra={"fields": {"path": relative[:200]}})
+        return []
+    return [
+        {
+            "artifact_id": row.id,
+            "path": row.path,
+            "media_type": mimetypes.guess_type(row.path)[0] or "application/octet-stream",
+            "size_bytes": row.size_bytes,
+        }
+        for row in rows
+    ]
 
 
 def modify_local_file(
