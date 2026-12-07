@@ -561,6 +561,11 @@ export interface MarketPlugin {
   renderer: string;
   /** 插件自带前端入口（相对路径，空串表示没有界面）。 */
   ui_entry: string;
+  /** kind=tool 时工具的入参 JSON Schema，详情页据此列出参数。 */
+  input_schema: Record<string, unknown>;
+  requires_approval: boolean;
+  /** kind=hook 订阅的事件。 */
+  hooks: string[];
   config_fields: PluginConfigField[];
   skills: string[];
   /** 是否已经装进服务端插件目录。 */

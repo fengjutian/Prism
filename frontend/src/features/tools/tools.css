@@ -41,3 +41,113 @@
 .tools-registered-card .ui-pagination {
   flex: none;
 }
+
+/* 插件页的二级 Tab：.ui-tabs-nav 是 52px 高的主导航规格，直接嵌进卡片会多出
+   一条很高的空白横条。这里压成行内标签，只留一条底线。 */
+.plugin-subtabs > .ui-tabs-nav {
+  min-height: 0;
+  padding: 0;
+  margin-bottom: 8px;
+  background: transparent;
+}
+.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab {
+  margin-right: 20px;
+  padding: 0 0 6px;
+  font-size: 13px;
+}
+.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab.is-active::after {
+  bottom: -1px;
+}
+
+/* 二级 Tab 已经自带上下留白，卡片顶部不必再撑 20px。 */
+.ui-card.plugin-card > .ui-card-body {
+  padding-top: 10px;
+}
+
+/* 插件页要「自己滚」，不能把整页撑破：
+   外层 Tab 内容 → 卡片 → 二级 Tab → 二级 pane 逐级传高度，最后由二级 pane 滚。
+   .workspace-tabs 是 overflow:hidden 的定高容器，少了这条链，超出的部分会被裁掉
+   ——表现就是「页面完全不能滚」。 */
+.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .plugin-card) {
+  display: flex;
+  flex-direction: column;
+}
+.workspace-tabs > .ui-tabs-content > .ui-tabs-pane:has(> .plugin-card):not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.plugin-card,
+.plugin-card > .ui-card-body,
+.plugin-subtabs,
+.plugin-subtabs > .ui-tabs-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.plugin-subtabs > .ui-tabs-content > .ui-tabs-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 6px;
+}
+/* 分页条贴着滚动容器底部，翻页不必先滚到列表末尾。 */
+.plugin-subtabs .ui-tabs-pane > .ui-pagination {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 8px;
+  padding: 8px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+/* 插件详情抽屉：一屏讲清「它做什么、要什么参数、有什么配置」。 */
+.plugin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.plugin-detail .ui-paragraph {
+  margin: 4px 0;
+}
+.plugin-detail-summary {
+  margin: 10px 0 0;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.plugin-detail-params {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.plugin-detail-params li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.plugin-detail-params code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--subtle);
+}
+.plugin-detail-params .muted,
+.plugin-detail-hint {
+  font-size: 12px;
+}
+.plugin-detail-hint {
+  flex-basis: 100%;
+  color: var(--muted);
+  line-height: 1.5;
+}
+

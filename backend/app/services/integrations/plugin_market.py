@@ -74,6 +74,9 @@ class MarketPlugin:
     read_only: bool
     renderer: str
     ui_entry: str
+    input_schema: dict[str, Any]
+    requires_approval: bool
+    hooks: list[str]
     config_fields: list[dict[str, Any]]
     skills: list[str]
     # 已安装的版本（没装就是空串），以及「市场这个版本算不算升级」
@@ -100,6 +103,9 @@ class MarketPlugin:
             "read_only": self.read_only,
             "renderer": self.renderer,
             "ui_entry": self.ui_entry,
+            "input_schema": dict(self.input_schema),
+            "requires_approval": self.requires_approval,
+            "hooks": list(self.hooks),
             "config_fields": list(self.config_fields),
             "skills": list(self.skills),
             "installed": bool(self.installed_version),
@@ -157,6 +163,9 @@ def _build_entry(directory: Path, spec, installed: dict[str, str]) -> MarketPlug
         read_only=spec.read_only,
         renderer=spec.renderer,
         ui_entry=spec.ui_entry,
+        input_schema=dict(spec.input_schema),
+        requires_approval=spec.requires_approval,
+        hooks=list(spec.hook_events),
         config_fields=[item.to_dict() for item in spec.config_fields],
         skills=list(spec.skill_names),
         installed_version=installed_version,
