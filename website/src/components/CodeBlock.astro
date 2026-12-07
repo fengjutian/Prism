@@ -1,0 +1,33 @@
+---
+interface Props {
+  code: string;
+  lang?: string;
+  title?: string;
+}
+
+const { code, lang = 'bash', title } = Astro.props;
+---
+
+<div class="code-block">
+  <div class="code-head">
+    <span class="code-title">{title ?? lang}</span>
+    <span class="code-lang">{lang}</span>
+    <button class="code-copy" type="button" aria-label="复制代码">复制</button>
+  </div>
+  <pre><code>{code.trim()}</code></pre>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.code-copy').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const code = button.closest('.code-block')?.querySelector('code')?.textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(code);
+        button.textContent = '已复制';
+        window.setTimeout(() => (button.textContent = '复制'), 1600);
+      } catch {
+        button.textContent = '复制失败';
+      }
+    });
+  });
+</script>

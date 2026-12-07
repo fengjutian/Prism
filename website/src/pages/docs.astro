@@ -1,0 +1,352 @@
+---
+import { BookOpen, FileText, GitBranch, Info, ShieldCheck, TriangleAlert } from 'lucide-react';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import CodeBlock from '../components/CodeBlock.astro';
+import '../styles/docs.css';
+
+const quickstart = `git clone https://github.com/fengjutian/open-agent-os.git
+cd open-agent-os
+
+# Windows
+.\\scripts\\dev.ps1
+
+# macOS / Linux
+sh scripts/dev.sh`;
+
+const backendManual = `cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000`;
+
+const frontendManual = `cd frontend
+npm ci
+npm run dev`;
+
+const bootstrap = `# backend/.env
+BOOTSTRAP_ADMIN_USERNAME=admin
+BOOTSTRAP_ADMIN_PASSWORD=change-me-please
+BOOTSTRAP_ADMIN_API_KEY=oak_...   # 可选：给 curl / CI 使用`;
+
+const modelEnv = `# backend/.env
+MODEL_PROVIDER=openai_compatible
+MODEL_BASE_URL=https://api.openai.com/v1
+MODEL_API_KEY=sk-...
+MODEL_NAME=gpt-4o-mini`;
+
+const authCurl = `export API_KEY=oak_...
+curl -H "Authorization: Bearer $API_KEY" \\
+  http://localhost:8000/api/v1/agents
+
+# 也支持 X-API-Key 头
+curl -H "X-API-Key: $API_KEY" \\
+  http://localhost:8000/api/v1/agents`;
+
+const createKey = `curl -X POST http://localhost:8000/api/v1/api-keys \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"name":"ci-viewer","role":"viewer"}'`;
+
+const toolGovernance = `export API_KEY=oak_...
+export AGENT_ID=<your-agent-id>
+
+# 1. 注册工具（内建实现只有 echo / current_time）
+curl -X POST http://localhost:8000/api/v1/tools \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' -d '{
+    "name": "echo",
+    "description": "回显文本",
+    "input_schema": {"type":"object","properties":{"text":{"type":"string"}},
+                     "required":["text"],"additionalProperties":false},
+    "permissions": ["read:text"]
+  }'
+
+# 2. 此时调用会被拒绝：deny-by-default
+curl -X POST http://localhost:8000/api/v1/agents/$AGENT_ID/tools/echo/invoke \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' -d '{"arguments":{"text":"hi"}}'
+# => {"status":"denied","error_code":"policy_denied", ...}
+
+# 3. 显式放行后再调用
+curl -X POST http://localhost:8000/api/v1/policy-rules \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"agent_id":"'$AGENT_ID'","tool_name":"echo","effect":"allow"}'
+# => {"status":"succeeded","result":{"text":"hi"}, ...}`;
+
+const sdkInstall = `pip install -e sdk/python`;
+
+const sdkUsage = `from agent_platform import Client
+
+client = Client(
+    "http://localhost:8000/api/v1",
+    api_key="oak_...",
+)
+
+agent = client.create_agent(
+    "research-ops",
+    model="gpt-4o-mini",
+    system_prompt="你是研究运营助手，回答必须给出处。",
+)
+conversation = client.create_conversation(agent["id"], title="季度复盘")
+
+# 同步返回 run_id；事件流通过 SSE 推送
+result = client.send_message(conversation["id"], "汇总本季度的交付风险")
+print(result["run_id"])
+
+for run in client.list_runs(agent_id=agent["id"], limit=5)["items"]:
+    print(run["status"], run["iterations"], run["tool_calls"])`;
+
+const dockerUp = `cp backend/.env.example backend/.env   # 可选：只有接真实模型时才需要
+docker compose up --build`;
+
+const dockerMysql = `DATABASE_URL="mysql+pymysql://agent:agent@mysql:3306/agent_platform" \\
+  docker compose --profile mysql up --build`;
+
+const migrate = `cd backend
+alembic upgrade head`;
+
+const apiExample = `curl -X POST http://localhost:8000/api/v1/conversations/<id>/messages \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"content":"总结这份文档的三个风险点"}'`;
+
+const sections = [
+  { group: '入门', items: [['setup', '快速开始'], ['manual', '手动安装']] },
+  { group: '配置', items: [['models', '模型配置'], ['auth', '认证与权限'], ['tools', '工具治理']] },
+  { group: '开发', items: [['sdk', 'Python SDK'], ['api', 'HTTP API']] },
+  { group: '部署', items: [['docker', 'Docker 部署'], ['faq', '常见问题']] },
+];
+---
+
+<BaseLayout title="文档 — Prism 开源 Agent 操作系统" description="Prism 文档：安装启动、模型配置、认证与权限、工具治理、Python SDK、HTTP API 与 Docker 部署。">
+  <SiteHeader />
+
+  <main class="docs-main">
+    <section class="docs-hero">
+      <div class="wrap">
+        <span class="kicker">DOCUMENTATION</span>
+        <h1>从第一次启动，<br />到生产部署</h1>
+        <p>从本地 Mock Provider 跑通第一条消息，到接入自有模型、编写策略、用 SDK 自动化。以下是安装、配置、治理与集成的主干路径。</p>
+        <div class="docs-hero-links">
+          <a href="https://github.com/fengjutian/open-agent-os"><GitBranch size={15} /> GitHub 仓库</a>
+          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md"><BookOpen size={15} /> 架构设计</a>
+          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/api-contract.md"><FileText size={15} /> API 契约</a>
+          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md"><ShieldCheck size={15} /> 安全基线</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap docs-shell">
+      <aside class="docs-nav" aria-label="文档目录">
+        {sections.map(({ group, items }) => (
+          <>
+            <strong>{group}</strong>
+            {items.map(([id, label]) => <a href={`#${id}`} data-section={id}>{label}</a>)}
+          </>
+        ))}
+      </aside>
+
+      <article class="docs-body">
+        <section id="setup">
+          <h2>快速开始</h2>
+          <p>Prism 可以完全跑在你自己的机器或基础设施上。默认使用确定性的 Mock Provider，<strong>没有任何模型密钥也能完成首次对话</strong>，方便先验证链路再接入真实模型。</p>
+
+          <h3>前置要求</h3>
+          <ul>
+            <li><strong>Python 3.12+</strong>：后端使用了 3.12 的泛型语法，<code>dev.ps1</code> 会自动挑选合格解释器。</li>
+            <li><strong>Node.js 22+ 与 npm</strong>：前端构建与开发服务器。</li>
+            <li><strong>Docker</strong>：可选。仅隔离执行器与 Compose 部署需要。</li>
+            <li><strong>Git</strong>：克隆仓库。</li>
+          </ul>
+
+          <h3>一键启动（推荐）</h3>
+          <CodeBlock lang="bash" title="clone & run" code={quickstart} />
+          <p>首次运行会自动创建 <code>backend/.venv</code>、安装前后端依赖，然后同时启动两个进程，等两边就绪后打印地址。日志带 <code>[backend]</code> / <code>[frontend]</code> 前缀，按 <code>Ctrl+C</code> 一起停止。</p>
+
+          <div class="docs-table-wrap">
+            <table>
+              <thead><tr><th>服务</th><th>地址</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td>前端</td><td><code>http://localhost:5173</code></td><td>Agent 工作台</td></tr>
+                <tr><td>后端 API</td><td><code>http://localhost:8000</code></td><td>FastAPI 服务</td></tr>
+                <tr><td>交互式 API 文档</td><td><code>http://localhost:8000/docs</code></td><td>由 OpenAPI 自动生成</td></tr>
+                <tr><td>健康检查</td><td><code>http://localhost:8000/health</code></td><td>无需认证</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>其他常用参数：<code>--executor</code>（构建隔离执行器）、<code>--backend-port</code> / <code>--frontend-port</code>（换端口）、<code>--backend-only</code> / <code>--frontend-only</code>（只起一侧）、<code>--no-setup</code>（跳过依赖安装）。等价命令是 <code>python scripts/dev.py</code>。</p>
+        </section>
+
+        <section id="manual">
+          <h2>手动安装</h2>
+          <p>需要接进现有 CI、容器或自定义启动脚本时，把两步拆开即可。</p>
+
+          <h3>后端</h3>
+          <CodeBlock lang="bash" title="backend" code={backendManual} />
+          <h3>前端</h3>
+          <CodeBlock lang="bash" title="frontend" code={frontendManual} />
+
+          <h3>设置第一个管理员</h3>
+          <p>认证默认开启。首次打开页面会进入首启向导，设置管理员账号与密码；也可以在启动前用环境变量直接建号：</p>
+          <CodeBlock lang="bash" title="backend/.env" code={bootstrap} />
+          <div class="callout">
+            <Info size={18} />
+            <p>没有配置 <code>BOOTSTRAP_ADMIN_PASSWORD</code> 时，系统会生成一把管理员 API Key，并<strong>只在日志里打印一次</strong>。请立即保存到 <code>backend/.env</code> 的 <code>BOOTSTRAP_ADMIN_API_KEY</code>，用于 curl、CI 与运维脚本。</p>
+          </div>
+        </section>
+
+        <section id="models">
+          <h2>模型配置</h2>
+          <p>默认的 <code>mock</code> Provider 返回确定性文本，适合本地演示与端到端测试。接真实模型只需改 <code>backend/.env</code>：</p>
+
+          <div class="docs-table-wrap">
+            <table>
+              <thead><tr><th>变量</th><th>默认值</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td><code>MODEL_PROVIDER</code></td><td><code>mock</code></td><td><code>mock</code> / <code>openai_compatible</code> / <code>ollama</code></td></tr>
+                <tr><td><code>MODEL_BASE_URL</code></td><td><code>https://api.openai.com/v1</code></td><td>任何 OpenAI 兼容端点</td></tr>
+                <tr><td><code>MODEL_API_KEY</code></td><td>空</td><td>上游密钥，建议只放在服务端</td></tr>
+                <tr><td><code>MODEL_NAME</code></td><td><code>gpt-4o-mini</code></td><td>创建 Agent 未指定模型时的默认值</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <CodeBlock lang="bash" title="backend/.env" code={modelEnv} />
+
+          <h3>多上游与路由</h3>
+          <p>配置 <code>MODEL_PROVIDERS</code>（上游清单）与 <code>MODEL_ROUTES</code>（路由规则）后，<code>Agent.model</code> 里的逻辑模型 id 会按规则落到具体上游。上游挂掉时自动重试、走 fallback、熔断，并按 key / 租户预留 token 额度。<strong>不配这两项时，行为与单上游完全一致</strong>。</p>
+          <p>平台超管也可以在「组织 → 模型目录」里直接设置默认模型，优先级高于 <code>MODEL_NAME</code>。</p>
+        </section>
+
+        <section id="auth">
+          <h2>认证与权限</h2>
+          <p>除 <code>/health</code>、<code>/docs</code>、<code>/openapi.json</code> 外，所有 API 请求都需要凭据。API Key 支持 <code>Authorization: Bearer</code> 与 <code>X-API-Key</code> 两种写法：</p>
+          <CodeBlock lang="bash" title="curl" code={authCurl} />
+
+          <div class="docs-table-wrap">
+            <table>
+              <thead><tr><th>角色</th><th>权限</th></tr></thead>
+              <tbody>
+                <tr><td><code>viewer</code></td><td>只读：Agent、会话、消息、工具、审计</td></tr>
+                <tr><td><code>developer</code></td><td>只读 + 创建 Agent、发消息、调用<strong>已被放行</strong>的工具</td></tr>
+                <tr><td><code>admin</code></td><td>全部，含注册工具、维护策略、管理密钥</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul>
+            <li>密钥只存 SHA-256 摘要，明文仅在创建响应里出现一次。</li>
+            <li>系统不允许停用最后一个可用的 admin 密钥，避免把自己锁在门外。</li>
+            <li><code>AUTH_ENABLED=false</code> 等价于匿名管理员，<strong>仅供本地调试</strong>，不要带进部署。</li>
+          </ul>
+
+          <CodeBlock lang="bash" title="创建只读密钥" code={createKey} />
+        </section>
+
+        <section id="tools">
+          <h2>工具治理</h2>
+          <p>每次工具调用固定走五步，任一步不通过都不会进入下一步：</p>
+          <CodeBlock lang="text" title="tool pipeline" code="Tool Registry → JSON Schema → Policy Engine → Audit → Execution" />
+          <p><strong>默认拒绝。</strong>注册一个工具并不会让它立即可用，必须显式添加 allow 规则：</p>
+          <CodeBlock lang="bash" title="注册 → 拒绝 → 放行" code={toolGovernance} />
+
+          <div class="callout">
+            <Info size={18} />
+            <p><strong>注册 ≠ 有执行能力。</strong>内建白名单（<code>echo</code>、<code>current_time</code>）可以直接执行；<code>executor</code> 需要 Docker 与执行器，<code>mcp</code> 需要运维声明服务器，插件需要放进插件目录并由管理员装上。</p>
+          </div>
+
+          <h3>裁决顺序</h3>
+          <ul>
+            <li>priority 大者优先；</li>
+            <li>同优先级下，Agent 专属规则优先于全局规则；</li>
+            <li>同一层里 deny 优先于 allow。</li>
+          </ul>
+          <p>每次调用都会落 <code>ToolInvocation</code> 与 <code>AuditLog</code>。审计只记录参数键名，不记录参数值，避免把密钥、PII 写进日志。</p>
+        </section>
+
+        <section id="sdk">
+          <h2>Python SDK</h2>
+          <p><code>sdk/python</code> 是一个只依赖标准库的同步客户端，方法名与 REST 资源一一对应。适合脚本、CI 与内部工具，不引入额外传输依赖。</p>
+          <CodeBlock lang="bash" title="安装" code={sdkInstall} />
+          <CodeBlock lang="python" title="quickstart.py" code={sdkUsage} />
+          <p>客户端还覆盖连接器、Secret、工作流定义与执行、以及多实例互联（Bridge）的审批代理。<code>spec</code> 支持对象或 JSON / YAML 文本，解析只在服务端进行，避免两套校验口径。</p>
+        </section>
+
+        <section id="api">
+          <h2>HTTP API</h2>
+          <p>Base URL 为 <code>http://localhost:8000/api/v1</code>，OpenAPI 描述由后端自动生成。几个稳定契约值得先记住：</p>
+          <ul>
+            <li>列表接口统一返回 <code>&#123; items, total, limit, offset &#125;</code>，<code>limit</code> 默认 50、上限 200。</li>
+            <li>错误统一返回 <code>&#123; error: &#123; code, message, request_id, details &#125; &#125;</code>，<code>code</code> 稳定可分支。</li>
+            <li>每个响应都带 <code>X-Request-ID</code>；发消息的响应额外返回 <code>run_id</code>，用于订阅事件流。</li>
+          </ul>
+          <CodeBlock lang="bash" title="发送一条消息" code={apiExample} />
+          <p>完整字段、状态码与事件格式见 <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/api-contract.md">API 契约</a>。</p>
+        </section>
+
+        <section id="docker">
+          <h2>Docker 部署</h2>
+          <p>Compose 会同时拉起前端与后端。<code>backend/.env</code> 在 compose 中是可选挂载，缺失时后端使用代码内默认值并以 Mock Provider 正常启动。</p>
+          <CodeBlock lang="bash" title="docker compose" code={dockerUp} />
+          <p>SQLite 数据落在命名卷 <code>agent-data</code> 的 <code>/app/data/agent_platform.db</code>，重建容器不丢数据。需要 MySQL 时打开 profile：</p>
+          <CodeBlock lang="bash" title="MySQL 8.0" code={dockerMysql} />
+          <p>数据库结构由 Alembic 唯一负责，应用启动时会自动 <code>upgrade head</code>。手动升级用：</p>
+          <CodeBlock lang="bash" title="迁移" code={migrate} />
+        </section>
+
+        <section id="faq">
+          <h2>常见问题</h2>
+
+          <h3>端口被占用怎么办？</h3>
+          <p>启动脚本会先检查端口，避免健康检查误命中旧进程。可以用 <code>--backend-port</code> 与 <code>--frontend-port</code> 换端口，脚本会同步调整 CORS 与前端 API 地址。</p>
+
+          <h3>没有模型密钥能跑吗？</h3>
+          <p>能。默认 Mock Provider 返回确定性文本，Agent、会话、消息、工具与审计的完整链路都能走通，适合验证部署与写测试。</p>
+
+          <h3>数据存在哪里？</h3>
+          <p>默认是 <code>backend/agent_platform.db</code>（SQLite）；Compose 下在命名卷里。改 <code>DATABASE_URL</code> 可以切到 PostgreSQL 或 MySQL，迁移沿用同一套 Alembic 脚本。</p>
+
+          <h3>如何接入企业 SSO？</h3>
+          <p>前端配置 <code>VITE_OIDC_ISSUER</code>、<code>VITE_OIDC_CLIENT_ID</code>、<code>VITE_OIDC_SCOPE</code> 后，登录页会出现单点登录入口；后端用 <code>OIDC_ISSUER</code>、<code>OIDC_AUDIENCE</code>、<code>OIDC_JWKS_URL</code> 校验令牌。LDAP 走独立的 <code>/auth/ldap/login</code> 流程。细节见<a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">安全基线</a>。</p>
+
+          <div class="callout warn">
+            <TriangleAlert size={18} />
+            <p>升级前请先备份数据库。迁移脚本只向前推进，跨大版本回滚需要手动处理。</p>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+</BaseLayout>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.docs-nav a[data-section]')];
+  const sections = links
+    .map((link) => document.getElementById(link.dataset.section ?? ''))
+    .filter((section): section is HTMLElement => section !== null);
+
+  const setActive = (id: string) => {
+    for (const link of links) link.classList.toggle('is-active', link.dataset.section === id);
+  };
+
+  if (sections.length) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) setActive(visible[0].target.id);
+      },
+      { rootMargin: '-96px 0px -65% 0px', threshold: 0 },
+    );
+    for (const section of sections) observer.observe(section);
+    if (location.hash) setActive(location.hash.slice(1));
+    else setActive(sections[0].id);
+  }
+</script>
