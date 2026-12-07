@@ -1,0 +1,51 @@
+{
+  "id": "webhook_send",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "把一条消息推送到群机器人（钉钉 / 飞书 / Slack / 企业微信 / 通用 JSON）",
+  "icon": "🔔",
+  "group": "integration",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "text": {"type": "string", "maxLength": 4000, "description": "消息正文"},
+      "dry_run": {"type": "boolean", "default": false, "description": "只生成载荷，不发送"}
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "permissions": ["net:http"],
+  "timeout_seconds": 10,
+  "read_only": false,
+  "requires_approval": false,
+  "config_fields": [
+    {
+      "name": "webhook_url",
+      "type": "text",
+      "label": "机器人 webhook 地址",
+      "max_length": 2000
+    },
+    {
+      "name": "format",
+      "type": "select",
+      "label": "载荷格式",
+      "options": ["raw", "dingtalk", "feishu", "slack", "wecom"],
+      "default": "raw"
+    },
+    {
+      "name": "allow_private_networks",
+      "type": "boolean",
+      "label": "允许私网地址（内网机器人时才开）",
+      "default": false
+    }
+  ],
+  "ui": {"renderer": "keyvalue"},
+  "market": {
+    "title": "Webhook 通知",
+    "author": "平台内置",
+    "category": "integration",
+    "tags": ["webhook", "notification", "im"],
+    "summary": "往群机器人推一条消息"
+  },
+  "command": ["python", "main.py"]
+}

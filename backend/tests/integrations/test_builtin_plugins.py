@@ -16,7 +16,7 @@ from app.services.integrations import plugin_market, plugins
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 
 # 市场目录随代码发布；至少要这么多条目，少了说明有人把供给删了。
-MIN_BUILTIN_PLUGINS = 12
+MIN_BUILTIN_PLUGINS = 16
 
 
 @pytest.fixture(scope="module")
@@ -126,6 +126,13 @@ SMOKE_ARGS = {
         "labels": ["自然搜索", "投放"],
         "series": [{"name": "转化率", "values": [12.3, 8.8]}],
     },
+    "csv_sql": {
+        "csv": "city,sales\n北京,12\n上海,30\n",
+        "query": "SELECT city, sales FROM data ORDER BY sales DESC",
+    },
+    "text_diff": {"before": "a\nb\n", "after": "a\nc\n"},
+    "cron_describe": {"expression": "0 9 * * 1-5", "count": 2},
+    "webhook_send": {"text": "巡检完成", "dry_run": True},
 }
 
 
@@ -300,3 +307,115 @@ def test_pii_redact_masks_after_tool_result(entries):
     assert "a***@b.com" in text
     assert "a@b.com" not in text
     assert "6222020200112233" not in text
+
+
+def test_csv_sql_infers_numbers_and_orders(entries):
+    result = _run(
+        _entry(entries, "csv_sql"),
+        {
+            "csv": "city,sales\n北京,12\n上海,30\n",
+            "query": "SELECT city, sales FROM data ORDER BY sales DESC",
+        },
+    )
+    assert result["columns"] == ["city", "sales"]
+    assert result["rows"] == [["上海", 30], ["北京", 12]]
+    assert result["row_count"] == 2
+
+
+def test_csv_sql_rejects_writes(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(
+            _entry(entries, "csv_sql"),
+            {"csv": "a\n1\n", "query": "DELETE FROM data"},
+        )
+    assert "readonly" in str(excinfo.value).lower()
+
+
+def test_csv_sql_caps_rows(entries):
+    result = _run(
+        _entry(entries, "csv_sql"),
+        {"csv": "n\n1\n2\n3\n", "query": "SELECT n FROM data ORDER BY n"},
+        config={"max_rows": 2},
+    )
+    assert result["rows"] == [[1], [2]]
+    assert result["truncated"] is True
+
+
+def test_text_diff_counts_changes(entries):
+    result = _run(
+        _entry(entries, "text_diff"),
+        {"before": "a\nb\n", "after": "a\nc\n"},
+    )
+    assert result["identical"] is False
+    assert result["added"] == 1
+    assert result["removed"] == 1
+    assert "-b" in result["diff"] and "+c" in result["diff"]
+
+
+def test_text_diff_identical(entries):
+    result = _run(
+        _entry(entries, "text_diff"),
+        {"before": "same\n", "after": "same\n"},
+    )
+    assert result["identical"] is True
+    assert result["added"] == 0 and result["removed"] == 0
+
+
+def test_cron_describe_next_runs_are_weekdays_at_nine(entries):
+    from datetime import datetime
+
+    result = _run(
+        _entry(entries, "cron_describe"),
+        {"expression": "0 9 * * 1-5", "count": 3},
+    )
+    assert result["valid"] is True
+    assert "周一" in result["description"]
+    assert len(result["next_runs"]) == 3
+    for item in result["next_runs"]:
+        moment = datetime.fromisoformat(item)
+        assert moment.hour == 9 and moment.minute == 0
+        assert moment.weekday() < 5
+
+
+def test_cron_describe_rejects_bad_expression(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(_entry(entries, "cron_describe"), {"expression": "0 99 * * *"})
+    assert "范围" in str(excinfo.value)
+
+
+def test_webhook_send_dry_run_builds_format_payload(entries):
+    result = _run(
+        _entry(entries, "webhook_send"),
+        {"text": "巡检完成", "dry_run": True},
+        config={"format": "dingtalk"},
+    )
+    assert result["dry_run"] is True
+    assert result["payload"] == {"msgtype": "text", "text": {"content": "巡检完成"}}
+
+
+def test_webhook_send_rejects_non_http_url(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(
+            _entry(entries, "webhook_send"),
+            {"text": "hi"},
+            config={"webhook_url": "file:///etc/passwd"},
+        )
+    assert "http/https" in str(excinfo.value)
+
+
+def test_webhook_send_denies_private_network(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(
+            _entry(entries, "webhook_send"),
+            {"text": "hi"},
+            config={"webhook_url": "http://127.0.0.1:9/hook"},
+        )
+    assert "非公网" in str(excinfo.value)
