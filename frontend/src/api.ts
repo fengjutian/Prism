@@ -1,3 +1,4 @@
+import {notifyApprovalResponse, notifyPendingApproval} from "./desktop/approvalNotifications";
 import type {
   Connector,
   ConnectorInstance,
@@ -1340,18 +1341,18 @@ export const api = {
     request<SendMessageResponse | {status: string}>(`/approvals/${id}/approve`, {
       method: "POST",
       body: JSON.stringify({reason}),
-    }),
+    }).then(notifyApprovalResponse),
   reject: (id: string, reason?: string) =>
     request<SendMessageResponse | {status: string}>(`/approvals/${id}/reject`, {
       method: "POST",
       body: JSON.stringify({reason}),
-    }),
+    }).then(notifyApprovalResponse),
   /** 回答 ask_user_question：答案作为那次工具调用的结果回灌，不执行工具本体。 */
   answerApproval: (id: string, answers: {question: string; answer: string}[]) =>
     request<SendMessageResponse | {status: string}>(`/approvals/${id}/answer`, {
       method: "POST",
       body: JSON.stringify({answers}),
-    }),
+    }).then(notifyApprovalResponse),
   approvalFlows: () => request<ApprovalFlow[]>("/approval-flows"),
   createApprovalFlow: (data: {
     name: string;
@@ -1831,8 +1832,10 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
   else if (event === "completed") handlers.onCompleted?.(payload as never);
   else if (event === "stream.end")
     handlers.onEnd?.(String(payload.status ?? ""), payload.reason ? String(payload.reason) : undefined);
-  else if (event === "run.waiting_approval")
+  else if (event === "run.waiting_approval") {
+    notifyPendingApproval(payload);
     handlers.onApprovalRequired?.(String(payload.approval_id ?? ""), String(payload.tool ?? ""));
+  }
   else if (event === "error")
     handlers.onError?.(String(payload.code ?? "error"), String(payload.message ?? ""));
 }

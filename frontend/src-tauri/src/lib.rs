@@ -403,12 +403,25 @@ fn open_local_directory(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn show_approval_notification(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|_app| {
             if let Err(error) = local_directory(_app.handle()) {
                 eprintln!("failed to initialize the Prism local folder: {error}");
@@ -421,6 +434,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             client_info,
+            show_approval_notification,
             get_local_directory,
             choose_local_directory,
             open_local_directory,

@@ -1,5 +1,9 @@
 export const english = new Map<string, string>([
   ["桌面工作区", "Desktop workspace"],
+  ["Prism · Agent 等你回答", "Prism · Agent needs your input"],
+  ["Prism · 工具待审批", "Prism · Tool approval required"],
+  ["在 Prism 中回答问题，继续当前任务。", "Answer in Prism to continue the task."],
+  ["在 Prism 中查看并处理待审批请求。", "Open Prism to review the approval request."],
   ["搜索或跳转", "Search or jump"],
   ["搜索", "Search"],
   ["服务已连接", "Server connected"],

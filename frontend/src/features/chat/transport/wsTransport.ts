@@ -1,5 +1,6 @@
 import {encodeAttachment} from "../../../api";
 import type {StreamHandlers} from "../../../api";
+import {notifyPendingApproval} from "../../../desktop/approvalNotifications";
 import {openWsStream} from "./wsClient";
 import type {WsAttachment, WsEvent, WsSocketFactory, WsStreamHandle} from "./wsClient";
 
@@ -52,8 +53,10 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
   else if (type === "completed") handlers.onCompleted?.(payloadOf(event) as never);
   else if (type === "stream.end")
     handlers.onEnd?.(String(event.status ?? ""), event.reason ? String(event.reason) : undefined);
-  else if (type === "run.waiting_approval")
+  else if (type === "run.waiting_approval") {
+    notifyPendingApproval(event);
     handlers.onApprovalRequired?.(String(event.approval_id ?? ""), String(event.tool ?? ""));
+  }
   else if (type === "error") handlers.onError?.(String(event.code ?? "error"), String(event.message ?? ""));
 }
 
