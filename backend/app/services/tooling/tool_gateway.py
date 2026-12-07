@@ -55,11 +55,13 @@ from app.services.tooling.delivery import DELIVER_TOOL, run_deliver_tool
 from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
+    DOWNLOAD_TOOL_NAME,
     EDIT_TOOL_NAME,
     LOCAL_DIRECTORY_TOOLS,
     LOCAL_DIRECTORY_WRITE_TOOLS,
     MKDIR_TOOL_NAME,
     create_local_file,
+    download_local_file,
     edit_local_file,
     modify_local_file,
 )
@@ -495,6 +497,13 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name in GIT_TOOL_NAMES:
                 # git 工具：在本机跑 git 子进程，同样丢线程池。
                 result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
+            elif tool.execution_type == "builtin" and tool.name == DOWNLOAD_TOOL_NAME:
+                if agent is None or not agent.local_directory_grant_key:
+                    raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403)
+                result = await asyncio.wait_for(
+                    download_local_file(arguments, grant_key=agent.local_directory_grant_key),
+                    timeout=tool.timeout_seconds,
+                )
             elif (
                 tool.execution_type == "builtin"
                 and tool.name in LOCAL_DIRECTORY_WRITE_TOOLS

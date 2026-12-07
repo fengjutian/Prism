@@ -8,6 +8,7 @@ import stat
 from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
+from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,7 +23,10 @@ WRITE_TOOL_NAME = "local_directory.modify"
 CREATE_TOOL_NAME = "local_directory.create"
 EDIT_TOOL_NAME = "local_directory.edit"
 MKDIR_TOOL_NAME = "local_directory.mkdir"
-LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME})
+DOWNLOAD_TOOL_NAME = "local_directory.download"
+LOCAL_DIRECTORY_WRITE_TOOLS = frozenset(
+    {WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME, DOWNLOAD_TOOL_NAME}
+)
 LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
@@ -53,6 +57,8 @@ def local_directory_grant_key() -> str | None:
 
 
 def ensure_local_directory_tool(db: Session) -> None:
+    if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
+        return
     if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MKDIR_TOOL_NAME)):
         db.add(
             ToolDefinition(
@@ -67,8 +73,26 @@ def ensure_local_directory_tool(db: Session) -> None:
                 },
             )
         )
-    if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
-        return
+    if settings.web_fetch_enabled and not db.scalar(
+        select(ToolDefinition.id).where(ToolDefinition.name == DOWNLOAD_TOOL_NAME)
+    ):
+        db.add(
+            ToolDefinition(
+                name=DOWNLOAD_TOOL_NAME,
+                description="Download a public HTTP(S) resource to a new file in an existing authorized folder.",
+                execution_type="builtin",
+                read_only=False,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "url": {"type": "string", "minLength": 1, "maxLength": 4096},
+                        "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+                    },
+                    "required": ["url", "path"],
+                    "additionalProperties": False,
+                },
+            )
+        )
     for name, description, read_only in (
         (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
         (
@@ -274,6 +298,43 @@ def modify_local_file(
         before_write=before_write,
         expected_text=expected_text,
     )
+
+
+async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
+    from app.services.governance.data_egress import check_destination
+    from app.workflows.http_node import HttpPolicyError, fetch_http
+
+    if not settings.web_fetch_enabled:
+        raise AppError(ErrorCode.POLICY_DENIED, "Web fetch is disabled", status_code=403)
+    try:
+        root, current_key = _directory_snapshot()
+        if current_key != grant_key:
+            raise ValueError("Directory authorization has changed")
+        relative = arguments["path"]
+        parts = _file_parts(relative)
+        url = arguments["url"]
+        origin = urlparse(url)
+        check_destination("web", f"{origin.scheme}://{origin.netloc}")
+        response = await fetch_http(
+            url=url,
+            timeout_seconds=settings.web_search_timeout_seconds,
+            max_response_bytes=settings.web_fetch_max_bytes,
+            allowed_hosts=settings.web_allowed_hosts,
+            binary=True,
+        )
+        if response["status"] != 200 or response["truncated"]:
+            raise ValueError("Resource request failed or exceeded the download limit")
+        if _directory_snapshot() != (root, grant_key):
+            raise ValueError("Directory authorization has changed")
+        with os.fdopen(_open_file(root, parts, write=True, create=True), "wb") as stream:
+            size = stream.write(response["content"])
+        return {"path": relative, "bytes_written": size}
+    except (HttpPolicyError, ValueError) as exc:
+        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, str(exc), status_code=422) from exc
+    except OSError as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED, "无法写入新文件，请检查授权目录、父目录和目标文件名。", status_code=422
+        ) from exc
 
 
 def make_local_directory(arguments: dict, *, grant_key: str | None = None) -> dict:

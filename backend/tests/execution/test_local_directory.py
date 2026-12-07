@@ -152,6 +152,26 @@ def test_create_new_text_without_overwriting(folder):
     assert (folder / path).read_text(encoding="utf-8") == "你好"
 
 
+def test_download_saves_binary_without_overwriting(folder, monkeypatch):
+    import asyncio
+
+    from app.services.tooling import local_directory
+
+    async def fetch(**kwargs):
+        assert kwargs["binary"]
+        return {"status": 200, "truncated": False, "content": b"\x00\xff"}
+
+    monkeypatch.setattr(local_directory.settings, "web_fetch_enabled", True)
+    monkeypatch.setattr("app.services.governance.data_egress.check_destination", lambda *_: None)
+    monkeypatch.setattr("app.workflows.http_node.fetch_http", fetch)
+    arguments = {"url": "https://example.com/image.png", "path": "image.png"}
+    grant_key = local_directory.local_directory_grant_key()
+    assert asyncio.run(local_directory.download_local_file(arguments, grant_key=grant_key))["bytes_written"] == 2
+    with pytest.raises(AppError):
+        asyncio.run(local_directory.download_local_file(arguments, grant_key=grant_key))
+    assert (folder / "image.png").read_bytes() == b"\x00\xff"
+
+
 def test_mkdir_confines_creation_to_authorized_directory(folder):
     from app.services.tooling.local_directory import make_local_directory
 

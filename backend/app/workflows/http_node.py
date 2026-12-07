@@ -159,6 +159,7 @@ async def fetch_http(
     # 主机白名单的**另一个来源**：工作流节点用 WORKFLOW_HTTP_ALLOWED_HOSTS，
     # 联网工具用 WEB_ALLOWED_HOSTS。None = 沿用工作流配置（行为不变）。
     allowed_hosts: str | None = None,
+    binary: bool = False,
 ) -> dict[str, Any]:
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
@@ -237,7 +238,7 @@ async def fetch_http(
             for key, value in response.headers.items()
             if key.lower() in ("content-type", "content-length", "location", "retry-after")
         },
-        "text": text,
+        **({"content": raw} if binary else {"text": text}),
         "bytes": len(raw),
         "truncated": truncated,
         "url": str(response.url),
