@@ -8,6 +8,7 @@ export const english = new Map<string, string>([
   ["Word 文档已开始下载", "Word document download started"],
   ["Word 文档下载失败", "Word document download failed"],
   ["编辑会话标题", "Edit conversation title"],
+  ["正在运行", "Running"],
   ["问答导航", "Question navigation"],
   ["第 {0} 轮提问", "Question {0}"],
   ["正在调用工具 {0}", "Calling {0}"],

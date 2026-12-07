@@ -185,6 +185,7 @@ describe("chat store", () => {
     useChat.getState().setInput("second");
     const second = useChat.getState().send();
     await vi.waitFor(() => expect(streams.has(other.id)).toBe(true));
+    expect(useChat.getState().runningAgentIds).toEqual(["a1", "a2"]);
 
     streams.get(conversation.id)?.handlers.onDelta?.("first reply");
     streams.get(other.id)?.handlers.onDelta?.("second reply");
@@ -200,10 +201,12 @@ describe("chat store", () => {
     });
     streams.get(other.id)?.finish();
     expect(await second).toBe(true);
+    expect(useChat.getState().runningAgentIds).toEqual(["a1"]);
     expect(useChat.getState().busy).toBe(true);
     expect(useChat.getState().messages).toEqual([]);
     streams.get(conversation.id)?.finish();
     expect(await first).toBe(true);
+    expect(useChat.getState().runningAgentIds).toEqual([]);
   });
 
   it("refreshes the conversation title after the first completed turn", async () => {

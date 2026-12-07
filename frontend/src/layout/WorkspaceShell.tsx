@@ -65,6 +65,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const activeAgent = useActiveAgent();
   const setActive = useWorkspace((state) => state.setActive);
   const createConversation = useChat((state) => state.create);
+  const runningAgentIds = useChat((state) => state.runningAgentIds);
 
   const view = location.pathname.split("/")[1] || "chat";
   const agentStripRef = useRef<HTMLElement>(null);
@@ -132,6 +133,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           key={agent.id}
           className={`agent ${agent.is_eval ? "is-eval" : ""} ${activeAgent?.id === agent.id ? "active" : ""}`}
           aria-pressed={activeAgent?.id === agent.id}
+          aria-label={runningAgentIds.includes(agent.id) ? `${agent.name} · ${t("正在运行")}` : undefined}
           onClick={() => {
             setActive(agent.id);
             closeMobile();
@@ -142,6 +144,9 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             <strong>{agent.name}</strong>
             <small>{agent.model}</small>
           </span>
+          {runningAgentIds.includes(agent.id) && (
+            <span className="agent-running-dot" title={t("正在运行")} aria-hidden="true" />
+          )}
         </ShadButton>
       ))}
       {evalAgents.length > 0 && (

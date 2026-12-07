@@ -138,6 +138,7 @@ interface ChatState {
   messagesFailed: boolean;
   input: string;
   busy: boolean;
+  runningAgentIds: string[];
   pendingText: string;
   runStartedAt: number | null;
   runProgress: {turn: number; tool?: string; status?: string} | null;
@@ -207,6 +208,7 @@ function idleRun() {
 type RunView = Pick<ChatState, keyof ReturnType<typeof idleRun>>;
 
 const runs = new Map<string, RunView>();
+const runningAgentsByConversation = new Map<string, string>();
 const agentViews = new Map<string, Conversation | null>();
 const drafts = new Map<string, string>();
 
@@ -223,10 +225,20 @@ function rememberDraft(state: ChatState) {
 function patchRun(id: string, run: RunView, patch: Partial<RunView>) {
   if (runs.get(id) !== run) return;
   Object.assign(run, patch);
-  if (useChat.getState().conversation?.id === id) useChat.setState(patch);
+  const visible = useChat.getState().conversation?.id === id ? patch : {};
+  if (patch.busy === false && runningAgentsByConversation.delete(id)) {
+    useChat.setState({...visible, runningAgentIds: runningAgentIds()});
+  } else if (useChat.getState().conversation?.id === id) {
+    useChat.setState(visible);
+  }
+}
+
+function runningAgentIds() {
+  return [...new Set(runningAgentsByConversation.values())];
 }
 
 export const useChat = create<ChatState>((set, get) => ({
+  runningAgentIds: [],
   activeRun: null,
   stopping: false,
   interruptedReply: null,
@@ -419,7 +431,8 @@ export const useChat = create<ChatState>((set, get) => ({
       streamLogs: [],
     };
     runs.set(conversationId, run);
-    set({...run, ...(replayText === undefined && {input: ""})});
+    runningAgentsByConversation.set(conversationId, conversation.agent_id);
+    set({...run, runningAgentIds: runningAgentIds(), ...(replayText === undefined && {input: ""})});
     const updateRun = (patch: Partial<RunView>) => patchRun(conversationId, run, patch);
     ui.clearError();
 
@@ -590,7 +603,8 @@ export const useChat = create<ChatState>((set, get) => ({
       streamLogs: [],
     };
     runs.set(conversation.id, run);
-    set(run);
+    runningAgentsByConversation.set(conversation.id, conversation.agent_id);
+    set({...run, runningAgentIds: runningAgentIds()});
     ui.clearError();
     try {
       const result = await api.executeSlashCommand(spec.name, conversation.id, args);
@@ -716,10 +730,12 @@ export const useChat = create<ChatState>((set, get) => ({
   reset: () => {
     ++messageLoad;
     runs.clear();
+    runningAgentsByConversation.clear();
     agentViews.clear();
     drafts.clear();
     set({
       ...idleRun(),
+      runningAgentIds: [],
       conversations: [],
       conversation: null,
       messages: [],

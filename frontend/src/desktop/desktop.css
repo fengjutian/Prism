@@ -183,6 +183,23 @@ body {
   }
 }
 
+.agent-running-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-running-dot {
+    animation: none;
+  }
+}
+
 .window-controls {
   display: flex;
   align-self: stretch;
