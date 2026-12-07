@@ -330,17 +330,17 @@
 }
 
 .chat-transcript.has-question-nav {
-  padding-inline-end: 34px;
+  --question-nav-width: clamp(96px, 16%, 176px);
+  padding-inline-end: calc(var(--question-nav-width) + 8px);
 }
 
 .chat-question-nav {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  width: 32px;
+  width: var(--question-nav-width);
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 4px;
   padding-block: 8px;
   overflow: auto;
@@ -349,20 +349,32 @@
 
 .chat-question-nav button {
   flex: none;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0 3px;
+  min-width: 0;
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
 .chat-question-nav button:hover,
-.chat-question-nav button:focus-visible {
+.chat-question-nav button:focus-visible,
+.chat-question-nav button[aria-current="location"] {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+.chat-question-jump-space {
+  flex: none;
+}
+
+.chat-question-jump-space:not([style*="height"]) {
+  display: none;
 }

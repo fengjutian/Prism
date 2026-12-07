@@ -142,6 +142,8 @@ export function ChatMessages({
   const {t, language} = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
   const anchorPrefix = useId();
+  const jumpSpace = useRef<HTMLDivElement>(null);
+  const [activeQuestion, setActiveQuestion] = useState<string>();
 
   const bubbles = useMemo<Bubble[]>(() => {
     const list: Bubble[] = messages
@@ -168,7 +170,7 @@ export function ChatMessages({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 新消息与流式增量时贴底，bubbles 是触发信号
   useEffect(() => {
     const element = scroller.current;
-    if (!element) return;
+    if (!element || jumpSpace.current?.style.height) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
     if (distance > 120) return;
     element.scrollTop = element.scrollHeight;
@@ -178,7 +180,18 @@ export function ChatMessages({
 
   return (
     <div className={questions.length ? "chat-transcript has-question-nav" : "chat-transcript"}>
-      <div className="messages chat-message-list" ref={scroller}>
+      <div
+        className="messages chat-message-list"
+        ref={scroller}
+        onScroll={(event) => {
+          const top = event.currentTarget.getBoundingClientRect().top + 12;
+          const current = [...questions].reverse().find((question) => {
+            const target = document.getElementById(`${anchorPrefix}-${question.id}`);
+            return target && target.getBoundingClientRect().top <= top;
+          });
+          setActiveQuestion(current?.id ?? questions[0]?.id);
+        }}
+      >
         {bubbles.map((bubble, index) => {
           const outgoing = bubble.role === "user";
           const sender = outgoing ? t("你") : agentName;
@@ -248,6 +261,12 @@ export function ChatMessages({
           </CsMessage>
         )}
         {children}
+        <div
+          key={questions.at(-1)?.id}
+          ref={jumpSpace}
+          className="chat-question-jump-space"
+          aria-hidden="true"
+        />
       </div>
       {questions.length > 0 && (
         <nav className="chat-question-nav" aria-label={t("问答导航")}>
@@ -262,20 +281,26 @@ export function ChatMessages({
                 title={label}
                 aria-label={label}
                 aria-controls={anchor}
+                aria-current={(activeQuestion ?? questions[0]?.id) === question.id ? "location" : undefined}
                 onClick={() => {
                   const container = scroller.current;
                   const target = document.getElementById(anchor);
                   if (!container || !target) return;
-                  container.scrollTo({
-                    top:
-                      container.scrollTop +
-                      target.getBoundingClientRect().top -
-                      container.getBoundingClientRect().top -
-                      8,
-                  });
+                  const top =
+                    container.scrollTop +
+                    target.getBoundingClientRect().top -
+                    container.getBoundingClientRect().top -
+                    8;
+                  const spacer = jumpSpace.current;
+                  if (spacer) {
+                    const extra = container.clientHeight + top - container.scrollHeight + spacer.offsetHeight;
+                    spacer.style.height = extra > 0 ? `${Math.ceil(extra)}px` : "";
+                  }
+                  container.scrollTo({top});
+                  setActiveQuestion(question.id);
                 }}
               >
-                {index + 1}
+                {preview || label}
               </button>
             );
           })}
