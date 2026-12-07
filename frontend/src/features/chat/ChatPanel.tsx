@@ -2,7 +2,7 @@ import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, Input, Modal, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
 import {Bot, History, PanelLeftClose, PanelLeftOpen, Pencil, Sparkles, Trash2, Wrench} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {api} from "../../api";
 import {useWordDownload} from "./useWordDownload";
 import {Link} from "react-router-dom";
@@ -108,6 +108,7 @@ export function ChatPanel({
   const messagesFailed = useChat((state) => state.messagesFailed);
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
   const [savingTitle, setSavingTitle] = useState(false);
   const [distilling, setDistilling] = useState(false);
@@ -389,6 +390,10 @@ export function ChatPanel({
               />
             </Modal>
             <ChatMessages
+              key={conversation.id}
+              messagesLoading={messagesLoading}
+              savedScrollTop={scrollPositions.current.get(conversation.id)}
+              onScrollTopChange={(top) => scrollPositions.current.set(conversation.id, top)}
               messages={messages}
               agent={activeAgent}
               busy={busy}

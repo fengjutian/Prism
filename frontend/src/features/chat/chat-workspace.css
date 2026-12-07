@@ -37,9 +37,11 @@
 }
 .session-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 .session-list .session {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 36px;
@@ -62,7 +64,7 @@
   align-items: center;
   justify-content: flex-start;
   text-align: start;
-  padding: 8px 6px 8px 10px;
+  padding: 8px 40px 8px 10px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -76,7 +78,10 @@
   white-space: nowrap;
 }
 .session-list .session-delete {
-  flex: none;
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 30px;
   min-width: 30px;
   height: 30px;

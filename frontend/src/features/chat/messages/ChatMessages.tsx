@@ -1,5 +1,5 @@
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
-import {useEffect, useId, useMemo, useRef, useState} from "react";
+import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {
@@ -25,6 +25,9 @@ import "./chat-messages.css";
 type BubblePosition = "single" | "first" | "normal" | "last";
 
 export interface ChatMessagesProps {
+  messagesLoading?: boolean;
+  savedScrollTop?: number;
+  onScrollTopChange?: (top: number) => void;
   messages: readonly Message[];
   agent: Agent | null;
   busy: boolean;
@@ -129,6 +132,9 @@ function clockTime(iso: string, locale: string): string {
  * 放在绝对定位且 overflow:hidden 的容器里，滚动行为不可控，这里不依赖它。
  */
 export function ChatMessages({
+  messagesLoading,
+  savedScrollTop,
+  onScrollTopChange,
   messages,
   agent,
   busy,
@@ -142,6 +148,7 @@ export function ChatMessages({
 }: ChatMessagesProps) {
   const {t, language} = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
+  const restoredScroll = useRef(false);
   const anchorPrefix = useId();
   const jumpSpace = useRef<HTMLDivElement>(null);
   const [activeQuestion, setActiveQuestion] = useState<string>();
@@ -167,6 +174,15 @@ export function ChatMessages({
   const positions = useMemo(() => bubblePositions(bubbles), [bubbles]);
   const questions = useMemo(() => bubbles.filter((bubble) => bubble.role === "user"), [bubbles]);
 
+  useLayoutEffect(() => {
+    if (messagesLoading || restoredScroll.current || !scroller.current) return;
+    restoredScroll.current = true;
+    if (savedScrollTop !== undefined) {
+      scroller.current.scrollTop =
+        savedScrollTop === Infinity ? scroller.current.scrollHeight : savedScrollTop;
+    }
+  }, [messagesLoading, savedScrollTop]);
+
   // 新消息与流式增量都把视图拉到底部；用户往上翻时不抢滚动位置。
   // biome-ignore lint/correctness/useExhaustiveDependencies: 新消息与流式增量时贴底，bubbles 是触发信号
   useEffect(() => {
@@ -185,6 +201,10 @@ export function ChatMessages({
         className="messages chat-message-list"
         ref={scroller}
         onScroll={(event) => {
+          if (restoredScroll.current) {
+            const {scrollTop, scrollHeight, clientHeight} = event.currentTarget;
+            onScrollTopChange?.(scrollHeight - scrollTop - clientHeight <= 2 ? Infinity : scrollTop);
+          }
           const top = event.currentTarget.getBoundingClientRect().top + 12;
           const current = [...questions].reverse().find((question) => {
             const target = document.getElementById(`${anchorPrefix}-${question.id}`);

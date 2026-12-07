@@ -207,6 +207,18 @@ function idleRun() {
 type RunView = Pick<ChatState, keyof ReturnType<typeof idleRun>>;
 
 const runs = new Map<string, RunView>();
+const agentViews = new Map<string, Conversation | null>();
+const drafts = new Map<string, string>();
+
+function draftKey(agentId: string | null, conversation: Conversation | null) {
+  return conversation ? `conversation:${conversation.id}` : `agent:${agentId ?? ""}`;
+}
+
+function rememberDraft(state: ChatState) {
+  const key = draftKey(state.loadedAgentId, state.conversation);
+  if (state.input) drafts.set(key, state.input);
+  else drafts.delete(key);
+}
 
 function patchRun(id: string, run: RunView, patch: Partial<RunView>) {
   if (runs.get(id) !== run) return;
@@ -253,38 +265,53 @@ export const useChat = create<ChatState>((set, get) => ({
 
   load: async (agentId, focus = null) => {
     const token = ++messageLoad;
+    const previous = get();
+    rememberDraft(previous);
+    if (previous.loadedAgentId) {
+      agentViews.set(previous.loadedAgentId, previous.conversation);
+    }
+    const target = focus ?? agentViews.get(agentId) ?? null;
     set({
-      ...(focus ? (runs.get(focus.id) ?? idleRun()) : idleRun()),
+      ...(target ? (runs.get(target.id) ?? idleRun()) : idleRun()),
       loadedAgentId: agentId,
-      conversations: focus ? [focus] : [],
-      conversation: focus,
+      conversations: target ? [target] : [],
+      conversation: target,
+      input: drafts.get(draftKey(agentId, target)) ?? "",
       messages: [],
-      messagesLoading: Boolean(focus),
+      slashResults: [],
+      messagesLoading: Boolean(target),
       messagesFailed: false,
     });
     try {
       const page = await api.conversations(agentId);
       if (token !== messageLoad || get().loadedAgentId !== agentId) return;
+      const currentTarget = page.items.find((item) => item.id === target?.id) ?? target;
       const items =
-        focus && !page.items.some((item) => item.id === focus.id) ? [focus, ...page.items] : page.items;
+        currentTarget && !page.items.some((item) => item.id === currentTarget.id)
+          ? [currentTarget, ...page.items]
+          : page.items;
       set({conversations: items});
-      if (focus) {
-        await get().open(focus);
+      if (currentTarget) {
+        await get().open(currentTarget);
       }
     } catch (error) {
       if (token === messageLoad) {
-        set({messagesLoading: false, messagesFailed: Boolean(focus)});
+        set({messagesLoading: false, messagesFailed: Boolean(target)});
         useUi.getState().handle(error);
       }
     }
   },
 
   open: async (target) => {
+    const previous = get();
+    if (previous.loadedAgentId && previous.loadedAgentId !== target.agent_id) return;
+    rememberDraft(previous);
     const token = ++messageLoad;
     // 换会话就清掉命令结果：上一个会话的卡片留在新会话里只会让人困惑。
     set({
       ...(runs.get(target.id) ?? idleRun()),
       conversation: target,
+      input: drafts.get(draftKey(target.agent_id, target)) ?? "",
       messages: [],
       slashResults: [],
       messagesLoading: true,
@@ -295,7 +322,7 @@ export const useChat = create<ChatState>((set, get) => ({
       if (token === messageLoad) {
         set((current) => ({
           messages: [
-            ...page.items,
+            ...page.items.filter((item) => item.conversation_id === target.id),
             ...current.messages.filter((item) => !page.items.some((saved) => saved.id === item.id)),
           ],
         }));
@@ -317,8 +344,13 @@ export const useChat = create<ChatState>((set, get) => ({
     try {
       const created = await api.createConversation(id, mode, options);
       if (useWorkspace.getState().activeAgentId !== id) return;
+      const current = get();
+      const carryDraft = !current.conversation && current.loadedAgentId === id;
+      if (carryDraft && current.input) drafts.set(draftKey(id, created), current.input);
       set((state) => ({conversations: [created, ...state.conversations]}));
-      await get().open(created);
+      const opening = get().open(created);
+      if (carryDraft) drafts.delete(draftKey(id, null));
+      await opening;
     } catch (error) {
       useUi.getState().handle(error);
     }
@@ -329,6 +361,7 @@ export const useChat = create<ChatState>((set, get) => ({
     try {
       await api.deleteConversation(target.id);
       runs.delete(target.id);
+      drafts.delete(draftKey(target.agent_id, target));
       const state = get();
       const remaining = state.conversations.filter((item) => item.id !== target.id);
       if (state.conversation?.id !== target.id) {
@@ -340,6 +373,7 @@ export const useChat = create<ChatState>((set, get) => ({
         ...idleRun(),
         conversations: remaining,
         conversation: null,
+        input: drafts.get(draftKey(state.loadedAgentId, null)) ?? "",
         messages: [],
         messagesLoading: false,
         messagesFailed: false,
@@ -412,6 +446,8 @@ export const useChat = create<ChatState>((set, get) => ({
       }
     };
     const applyCompleted = (payload: {user_message: Message; assistant_message: Message}) => {
+      if (payload.user_message.conversation_id !== conversationId ||
+          payload.assistant_message.conversation_id !== conversationId) return;
       settled = true;
       if (runs.get(conversationId) !== run) return;
       if (get().conversation?.id === conversationId) {
@@ -676,6 +712,8 @@ export const useChat = create<ChatState>((set, get) => ({
   reset: () => {
     ++messageLoad;
     runs.clear();
+    agentViews.clear();
+    drafts.clear();
     set({
       ...idleRun(),
       conversations: [],

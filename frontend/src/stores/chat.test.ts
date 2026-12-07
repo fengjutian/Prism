@@ -100,6 +100,26 @@ describe("chat store", () => {
     expect(useChat.getState().messages).toHaveLength(1);
   });
 
+  it("restores the last conversation and unsent draft when returning to an agent", async () => {
+    const other = {...conversation, id: "c2", agent_id: "a2"};
+    mocks.conversations.mockImplementation(async (agentId: string) => ({
+      items: agentId === "a1" ? [conversation] : [other],
+    }));
+    mocks.messages.mockResolvedValue({items: []});
+    await useChat.getState().load("a1");
+    await useChat.getState().open(conversation);
+    useChat.getState().setInput("draft A");
+    await useChat.getState().load("a2");
+    expect(useChat.getState().input).toBe("");
+    await useChat.getState().open(other);
+    useChat.getState().setInput("draft B");
+
+    await useChat.getState().load("a1");
+    expect(useChat.getState()).toMatchObject({conversation, input: "draft A"});
+    await useChat.getState().load("a2");
+    expect(useChat.getState()).toMatchObject({conversation: other, input: "draft B"});
+  });
+
   it("streams a reply and appends the persisted messages", async () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(
