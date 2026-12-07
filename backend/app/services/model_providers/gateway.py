@@ -61,7 +61,7 @@ logger = logging.getLogger(__name__)
 
 # 上游状态码 → 能不能重试。
 # 4xx 里除 429 外都是配置错（key 错、模型名错、能力不允许），重试只会把问题拖成超时。
-RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+RETRYABLE_STATUS = frozenset({429, 500, 502, 503})
 
 # 剩余预算不足这么多秒就不再发起新尝试——发出去大概率也来不及。
 MIN_REMAINING_SECONDS = 5.0
