@@ -1,0 +1,33 @@
+{
+  "id": "csv_sql",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "把 CSV 灌进内存 SQLite，对表 data 跑一条只读 SELECT（支持聚合、排序、分组）",
+  "icon": "🧮",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "csv": {"type": "string", "maxLength": 1000000},
+      "query": {"type": "string", "maxLength": 4000, "description": "针对表 data 的单条 SELECT"},
+      "has_header": {"type": "boolean", "default": true}
+    },
+    "required": ["csv", "query"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 15,
+  "read_only": true,
+  "config_fields": [
+    {"name": "max_rows", "type": "number", "label": "最多返回多少行", "default": 200}
+  ],
+  "ui": {"renderer": "table"},
+  "market": {
+    "title": "CSV 查询",
+    "author": "平台内置",
+    "category": "data",
+    "tags": ["csv", "sql", "analysis"],
+    "summary": "用 SQL 查 CSV，只读"
+  },
+  "command": ["python", "main.py"]
+}

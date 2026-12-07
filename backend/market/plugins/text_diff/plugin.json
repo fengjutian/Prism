@@ -1,0 +1,33 @@
+{
+  "id": "text_diff",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "对两段文本做 unified diff，返回增删行数（适合代码、配置、文档的改动对比）",
+  "icon": "🔀",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "before": {"type": "string", "maxLength": 500000},
+      "after": {"type": "string", "maxLength": 500000},
+      "context": {"type": "integer", "minimum": 0, "maximum": 10, "default": 3},
+      "label_before": {"type": "string", "maxLength": 80},
+      "label_after": {"type": "string", "maxLength": 80}
+    },
+    "required": ["before", "after"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [],
+  "ui": {"renderer": "text"},
+  "market": {
+    "title": "文本对比",
+    "author": "平台内置",
+    "category": "developer",
+    "tags": ["diff", "text", "review"],
+    "summary": "两段文本的 unified diff"
+  },
+  "command": ["python", "main.py"]
+}

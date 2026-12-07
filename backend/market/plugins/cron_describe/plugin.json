@@ -1,0 +1,30 @@
+{
+  "id": "cron_describe",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "解释 5 段 cron 表达式，并给出接下来几次运行时间（按服务端本地时区）",
+  "icon": "⏰",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "expression": {"type": "string", "maxLength": 120},
+      "count": {"type": "integer", "minimum": 1, "maximum": 10, "default": 3}
+    },
+    "required": ["expression"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 15,
+  "read_only": true,
+  "config_fields": [],
+  "ui": {"renderer": "keyvalue"},
+  "market": {
+    "title": "Cron 解释",
+    "author": "平台内置",
+    "category": "ops",
+    "tags": ["cron", "schedule", "time"],
+    "summary": "cron 的中文描述与下次运行时间"
+  },
+  "command": ["python", "main.py"]
+}

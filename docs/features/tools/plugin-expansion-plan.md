@@ -1,6 +1,7 @@
 # 插件扩充第二批：接系统、守合规、会画图
 
-> 状态：**已实施**（`http_request` / `pii_redact` / `chart_card` + 宿主渲染兜底修复）
+> 状态：**已实施**（第一批：`http_request` / `pii_redact` / `chart_card` +
+> 宿主渲染兜底修复；第二批：`csv_sql` / `text_diff` / `cron_describe` / `webhook_send`）
 > 关联：[plugin-protocol.md](plugin-protocol.md)（协议全文）、
 > [plugin-hooks.md](plugin-hooks.md)（钩子协议）、
 > [tool-expansion-plan.md](tool-expansion-plan.md)（内建工具补齐）
@@ -207,21 +208,104 @@
 
 | 层级 | 断言 |
 |---|---|
-| 清单 | 三个新插件目录名 = 清单名；版本 `X.Y.Z`；`chart_card` 的 `ui.entry` 在 `ui/` 下 |
-| 供给 | 市场条目 ≥ 12；三种 kind 仍齐全；每个工具插件有冒烟参数 |
+| 清单 | 目录名 = 清单名；版本 `X.Y.Z`；`chart_card` 的 `ui.entry` 在 `ui/` 下 |
+| 供给 | 市场条目 ≥ 16；三种 kind 仍齐全；每个工具插件有冒烟参数 |
 | `http_request` | `dry_run` 不触网且回显 method/URL；非 http(s) scheme → `ok:false`；白名单为空 → 拒绝；`127.0.0.1` 未开私网 → 拒绝 |
 | `pii_redact` | 邮箱/手机/身份证/银行卡被打码；`password` 等键的值变 `***`；嵌套结构中的字符串同样处理；原值不出现在输出里 |
 | `chart_card` | 正常数据回 `data`；`values` 长度与 `labels` 不符 → `ok:false`；点数超限 → `ok:false` |
+| `csv_sql` | 只读 SELECT 能跑；写语句被 `query_only` 拒绝；`max_rows` 生效 |
+| `text_diff` | 相同输入 `identical=true`；增删计数正确；超长输出置 `truncated` |
+| `cron_describe` | `0 9 * * 1-5` 的下次运行落在工作日 09:00；非法表达式 `ok:false` |
+| `webhook_send` | `dry_run` 按 format 生成载荷且不触网；非 http(s) → `ok:false`；私网默认拒绝 |
 | 宿主 | `ToolResultView` 在 `renderer` 为空、插件目录里有 `ui.entry` 时按工具名找渲染器；找不到仍退回 JSON |
 
 测试落在 `backend/tests/integrations/test_builtin_plugins.py`（供给 + 行为）
 与 `frontend/src/features/chat/messages/toolRenderers.test.ts`（兜底）。
 
-## 8. 后续候选（明确不在本轮）
+## 8. 第二批补充：数据、对比、定时、通知
+
+这一批只做**不依赖 secret** 的四个：能马上用、能离线测、失败面小。
+
+### 8.1 `csv_sql`
+
+CSV 灌进内存 SQLite，跑一条只读 SELECT——比 `csv_to_json` 高一个量级，
+也是「没有 pandas 也要做分析」的最小路径。
+
+```jsonc
+{"csv": "city,sales\n北京,12\n上海,30\n", "query": "SELECT city, sales FROM data ORDER BY sales DESC"}
+// →
+{"columns": ["city", "sales"], "rows": [["上海", 30], ["北京", 12]], "row_count": 2, "truncated": false}
+```
+
+- 列名取首行（`has_header=true`），做去重与引号转义；重名加 `_2` 后缀；
+- **类型推断**：整列都能解析成整数 → `INTEGER`，都能解析成浮点 → `REAL`，
+  否则 `TEXT`；空串写 `NULL`。不推断会让 `WHERE sales > 20` 按字符串比较；
+- **强制只读**：`PRAGMA query_only=ON`，`INSERT/UPDATE/DELETE/DDL` 直接报错，
+  不靠「关键字黑名单」；
+- 单条语句（SQLite 的 `execute` 本来就不接受多条）；`max_rows` 控制返回行数
+  （配置项，默认 200），多取一行判断 `truncated`；
+- 输入 ≤ 1 MB，超了直接失败——插件结果本来就只有 64 KB。
+
+### 8.2 `text_diff`
+
+```jsonc
+{"before": "a\nb\n", "after": "a\nc\n", "context": 3}
+// →
+{"diff": "--- before\n+++ after\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n",
+ "added": 1, "removed": 1, "identical": false, "truncated": false}
+```
+
+`difflib.unified_diff`，输出上限 20000 字符（超出置 `truncated`）。
+渲染器用 `text`，前端的 text 视图已经做转义——不把 diff 当 HTML 画。
+
+### 8.3 `cron_describe`
+
+解释 5 段 cron、给出接下来几次运行时间，配合内建的 `cronjob.*` 用：
+
+```jsonc
+{"expression": "0 9 * * 1-5", "count": 3}
+// →
+{"expression": "0 9 * * 1-5", "description": "每周一至周五 09:00",
+ "next_runs": ["2026-12-08T09:00:00", "..."], "valid": true}
+```
+
+- 支持 `*`、`*/n`、`a-b`、`a-b/n`、逗号列表、月份/星期英文缩写；
+- 星期 0/7 都表示周日；**日与星期同时受限时按 cron 的 OR 语义**；
+- 时区就是**服务端本地时区**（插件拿不到租户时区，也不该假装拿得到）；
+- 向前扫描上限 3 年，找不到就报「该表达式在未来 3 年内没有运行时间」，
+  避免一个 `0 0 31 2 *` 把插件拖到超时；
+- 描述是**有限模板**：命中常见形状就说人话，不命中就说「自定义计划」，
+  不硬编一个半吊子的自然语言生成器。
+
+### 8.4 `webhook_send`
+
+把一条消息推到群机器人，省掉「为了发通知去写一个 MCP」。
+
+```jsonc
+{"text": "夜间巡检完成：3 个任务通过", "dry_run": false}
+// →
+{"status": 200, "format": "dingtalk", "delivered": true, "response": "{\"errcode\":0}"}
+```
+
+| 配置 | 说明 |
+|---|---|
+| `webhook_url` | 必填；URL 由**人**填，模型看不到也改不了 |
+| `format` | `raw` / `dingtalk` / `feishu` / `slack` / `wecom`，按各家机器人载荷包装 |
+| `allow_private_networks` | 默认 `false`；内网机器人要显式开 |
+
+**为什么不做主机白名单**：`http_request` 的 URL 是模型给的，所以要白名单；
+这里 URL 是运维在 Agent 工具配置里填的，模型只能提供正文。SSRF 的入口从
+「模型输入」挪回了「运维配置」，和 MCP 服务器地址同一信任级别。私网仍然默认
+拒绝——「能配」不等于「默认允许打内网」。
+
+**已知代价**：钉钉/飞书的 webhook URL 自带 token，当前只能明文存进
+`agent_tool_configs`（`config_fields` 没有 `secret` 类型，见 §9）。这个插件
+是 secret 缺口最直接的受害者，等 secret 引用落地后应改成引用而不是直填。
+
+## 9. 后续与已知缺口
 
 | 候选 | 卡在哪 |
 |---|---|
-| `webhook_send`（钉钉/飞书/Slack） | 可以基于 `http_request` 的同一套白名单快速做，但需要先确认 IM 的签名算法；本轮先不铺 |
-| `csv_sql` / `text_diff` / `cron_describe` | 纯函数，随时能做，边际价值低于上面三个 |
-| `sql_query` / `smtp_mail` | **卡在 secret 类型**——凭据没有安全落点之前不做 |
+| `sql_query` / `smtp_mail` / 带 Key 的 SaaS 插件 | **卡在 secret 类型**——凭据没有安全落点之前不做 |
+| `json_to_types` / `ip_calc` / `url_toolkit` | 纯函数，随时能做，但都是长尾，先看这一批的真实使用情况 |
 | 技能/专家市场打包 | 属于 skill-packages 的范畴，不混进插件目录 |
