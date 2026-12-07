@@ -1,6 +1,6 @@
-import {BookPlus, Copy, RotateCcw, Trash2} from "lucide-react";
+import {BookPlus, Copy, Download, RotateCcw, Trash2} from "lucide-react";
 import {useState} from "react";
-import {api} from "../../../api";
+import {api, downloadMessageWord} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Button, Popconfirm} from "../../../shared/ui/kit";
 import {Dialog} from "../../../shared/ui/controls";
@@ -39,6 +39,15 @@ export function ReplyActions({
 
   return (
     <div className="reply-actions">
+      <Button
+        type="text"
+        size="small"
+        icon={<Download size={14} />}
+        disabled={working || !content.trim()}
+        onClick={() => void perform(() => downloadMessageWord(conversationId, id))}
+      >
+        {t("导出 Word")}
+      </Button>
       <Button
         type="text"
         size="small"

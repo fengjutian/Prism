@@ -1,4 +1,6 @@
 export const english = new Map<string, string>([
+  ["导出 Word", "Export to Word"],
+  ["当前会话没有可导出的回复", "There is no reply to export in this conversation"],
   ["桌面工作区", "Desktop workspace"],
   ["模型响应超时。请在输入框发送消息，继续任务。", "The model timed out. Send a message to continue the task."],
   ["{0} · 已等待 {1}", "{0} · {1} elapsed"],

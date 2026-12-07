@@ -3,7 +3,7 @@ import {Button, Collapse, Empty, Popconfirm, Spin, Typography} from "../../share
 import {Bot, History, PanelLeftClose, PanelLeftOpen, Sparkles, Trash2, Wrench} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useEffect, useState} from "react";
-import {api} from "../../api";
+import {api, downloadMessageWord} from "../../api";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
@@ -474,6 +474,24 @@ export function ChatPanel({
                 })
               }
               send={async (files) => {
+                const wordCommand = /^\s*(?:生成|导出)\s*word(?:\s*(?:格式|文档|文件))?[。！!]?\s*$/i;
+                if (!files?.length && !selected.length && wordCommand.test(input)) {
+                  const reply = [...messages].reverse().find((message) => message.role === "assistant" && message.content.trim());
+                  if (!reply) {
+                    useUi.getState().setError(t("当前会话没有可导出的回复"));
+                    return false;
+                  }
+                  try {
+                    await downloadMessageWord(conversation.id, reply.id);
+                    if (useChat.getState().conversation?.id === conversation.id && useChat.getState().input === input) {
+                      setInput("");
+                    }
+                    return true;
+                  } catch (error) {
+                    useUi.getState().setError(error instanceof Error ? error.message : t("操作失败"));
+                    return false;
+                  }
+                }
                 const sent = await send(files, selected.length ? selected.map((item) => item.id) : undefined);
                 if (sent)
                   setSelection((current) => (current?.conversationId === conversation.id ? null : current));

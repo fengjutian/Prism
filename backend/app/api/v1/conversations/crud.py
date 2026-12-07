@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -32,6 +32,7 @@ from app.services.conversations.conversation_settings import (
     normalize_knowledge_base_ids,
     normalize_knowledge_filters,
 )
+from app.services.conversations.word_export import export_reply_as_word
 from app.services.governance import abac
 
 router = APIRouter()
@@ -142,6 +143,28 @@ def delete_assistant_message(
         detail={"message_id": message_id},
     )
     db.commit()
+
+
+@router.get(
+    "/conversations/{conversation_id}/messages/{message_id}/word",
+    response_class=Response,
+    responses=NOT_FOUND_ERRORS,
+)
+def download_message_word(
+    conversation_id: str,
+    message_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+) -> Response:
+    conversation = get_conversation(conversation_id, principal, db)
+    message = get_or_404(db, Message, message_id, "Message")
+    if message.conversation_id != conversation.id or message.role != "assistant" or not message.content.strip():
+        raise AppError(ErrorCode.NOT_FOUND, "Message not found", status_code=404)
+    return Response(
+        export_reply_as_word(message.content),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": "attachment; filename=reply.docx", "Cache-Control": "no-store"},
+    )
 
 
 @router.get(

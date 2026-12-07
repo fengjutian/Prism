@@ -1721,6 +1721,13 @@ export function downloadArtifact(id: string, filename: string): Promise<void> {
   return downloadFile(`/artifacts/${encodeURIComponent(id)}/download`, filename);
 }
 
+export function downloadMessageWord(conversationId: string, messageId: string): Promise<void> {
+  return downloadFile(
+    `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/word`,
+    "reply.docx",
+  );
+}
+
 export function downloadUsage(days: number, bucket: string): Promise<void> {
   const params = new URLSearchParams({days: String(days), bucket});
   return downloadFile(`/usage/export?${params}`, `usage-${bucket}-${days}d.xlsx`);
