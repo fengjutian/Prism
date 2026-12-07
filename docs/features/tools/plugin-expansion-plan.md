@@ -192,7 +192,7 @@
 - stdout **只允许一行 JSON**，日志走 stderr；
 - 结果 ≤ `PLUGIN_MAX_OUTPUT_BYTES`（64 KB）；
 - 拿不到主进程环境变量，所以不能读数据库、不能读模型 Key；
-- 冒烟测试必须离线：`http_request` 用 `dry_run`，其余用纯函数输入。
+- 冒烟测试必须离线：`http_request` / `webhook_send` 用 `dry_run`，其余用纯函数输入。
 
 ## 6. 结构性问题（这批不解决，但要说清楚）
 

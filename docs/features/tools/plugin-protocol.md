@@ -2,7 +2,7 @@
 
 > 对标对象：Octop `infra/agents/plugins`（33 文件）+ `bundled/`（26 个内置插件）
 > 状态：**已实现**（协议 v2 + 三种 kind + 市场与版本升级 + 每 Agent 配置
-> + 插件自带前端 + 钩子运行时；内置供给 13 个）
+> + 插件自带前端 + 钩子运行时；内置供给 17 个）
 
 ## 1. 问题
 
@@ -346,7 +346,7 @@ children 要放进 `props.children`——第三个参数是 key，不是 childre
 
 ### 3.12 内置供给
 
-市场目录里随代码发布 13 个插件，覆盖三种 kind 与两种画法：
+市场目录里随代码发布 17 个插件，覆盖三种 kind 与两种画法：
 
 | 插件 | kind | 画法 | 说明 |
 |---|---|---|---|
@@ -357,7 +357,11 @@ children 要放进 `props.children`——第三个参数是 key，不是 childre
 | `uuid_gen` | tool | table | 批量 UUID，配置项：是否保留连字符 |
 | `time_convert` | tool | keyvalue | 时间戳 / ISO 互转，配置项：默认时区偏移 |
 | `csv_to_json` | tool | table | CSV → 表格行，配置项：最多行数 |
+| `csv_sql` | tool | table | CSV 灌进内存 SQLite 跑只读 SELECT |
+| `text_diff` | tool | text | 两段文本的 unified diff |
+| `cron_describe` | tool | keyvalue | cron 的中文描述与下次运行时间 |
 | `http_request` | tool | json | 白名单内的 REST 调用；写方法要显式开启，`dry_run` 只回显 |
+| `webhook_send` | tool | keyvalue | 群机器人通知；URL 是人填的，私网默认拒绝 |
 | `chart_card` | tool | **自带 ESM 界面** | 柱状图 / 折线图 / 饼图，零依赖 SVG |
 | `weather_card` | tool | **自带 ESM 界面** | 有界面的插件示例（`ui/dist/index.js`） |
 | `prompt_guard` | hook | —— | 执行前拦高危命令（`before_tool`） |
@@ -416,7 +420,7 @@ UI 是单文件 ESM、技能头能解析）。设计取舍见
 | 钩子启用表 | `backend/app/models/entities.py`（`PluginHookBinding`）、`backend/alembic/versions/e6b2c7d41f05_add_plugin_hook_bindings.py` |
 | 接口 | `backend/app/api/v1/tools/plugins.py`、`plugin_config.py`、`plugin_hooks.py`、`plugin_ui.py`、`plugin_market.py` |
 | 包上传（multipart，依赖缺失时降级 501） | `backend/app/api/v1/tools/plugin_market_upload.py` |
-| 内置供给（市场目录） | `backend/market/plugins/`（13 个：10 工具 + 2 钩子 + 1 技能） |
+| 内置供给（市场目录） | `backend/market/plugins/`（17 个：14 工具 + 2 钩子 + 1 技能） |
 | 示例插件 | `backend/plugins/word_count/` |
 | 前端 | `frontend/src/features/tools/ToolsPanel.tsx`（插件分区：版本 / 升级 / 配置） |
 | 前端渲染宿主 | `frontend/src/features/chat/messages/toolRenderers.tsx` |
@@ -460,7 +464,7 @@ UI 是单文件 ESM、技能头能解析）。设计取舍见
 - 钩子：清单事件校验、租户级启用、拒绝 / 改写参数 / 改写结果、
   崩溃与非法输出放行、未订阅事件不触发、viewer 不能启用
   （`backend/tests/integrations/test_plugin_hooks.py`）；
-- 内置供给：至少 12 个条目、三种 kind 齐全、工具插件能真跑一次
-  （`http_request` 用 `dry_run`，保持离线）、UI 入口是单文件 ESM、技能头能解析
+- 内置供给：至少 16 个条目、三种 kind 齐全、工具插件能真跑一次
+  （`http_request` / `webhook_send` 用 `dry_run`，保持离线）、UI 入口是单文件 ESM、技能头能解析
   （`backend/tests/integrations/test_builtin_plugins.py`）。
 

@@ -115,15 +115,15 @@ def _dom_text(values: set[int]) -> str:
     return "、".join(str(item) for item in ordered)
 
 
-def _minute_step(values: set[int]) -> int:
-    """识别 `*/n` 这类等步长分钟集合（0,15,30,45 → 15）。"""
+def _step_of(values: set[int], period: int) -> int:
+    """识别 `*/n` 这类等步长集合（0,15,30,45 → 15）。"""
     if len(values) < 2:
         return 0
     ordered = sorted(values)
     step = ordered[1] - ordered[0]
     if step <= 1:
         return 0
-    if ordered == list(range(0, 60, step)):
+    if ordered == list(range(0, period, step)):
         return step
     return 0
 
@@ -144,12 +144,17 @@ def _describe(parsed: dict[str, set[int]]) -> str:
         return "每分钟" if (dom_all and month_all and dow_all) else "自定义计划"
 
     if hour_all and not minute_all:
-        step = _minute_step(minutes)
+        step = _step_of(minutes, 60)
         if step:
             return f"每 {step} 分钟"
         if len(minutes) == 1:
-            return f"每小时第 {next(iter(minutes))} 分钟"
+            minute = next(iter(minutes))
+            return "每小时整点" if minute == 0 else f"每小时第 {minute} 分钟"
         return "自定义计划"
+
+    hour_step = _step_of(hours, 24)
+    if hour_step and len(minutes) == 1:
+        return f"每 {hour_step} 小时第 {next(iter(minutes))} 分钟"
 
     if len(hours) == 1 and len(minutes) == 1:
         hour = next(iter(hours))
