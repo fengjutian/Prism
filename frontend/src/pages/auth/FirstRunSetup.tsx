@@ -3,7 +3,11 @@ import {api, ApiError} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {Alert, Button, Field, Input} from "../../shared/ui/kit";
 
-export function FirstRunSetup({address, onCreated, onAlreadyInitialized}: {
+export function FirstRunSetup({
+  address,
+  onCreated,
+  onAlreadyInitialized,
+}: {
   address: string;
   onCreated: (token: string) => Promise<void>;
   onAlreadyInitialized: () => void;
@@ -14,7 +18,8 @@ export function FirstRunSetup({address, onCreated, onAlreadyInitialized}: {
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const insecure = /^http:\/\//i.test(address) && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/]|$)/i.test(address);
+  const insecure =
+    /^http:\/\//i.test(address) && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/]|$)/i.test(address);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -45,16 +50,39 @@ export function FirstRunSetup({address, onCreated, onAlreadyInitialized}: {
 
   return (
     <form onSubmit={(event) => void submit(event)}>
-      {insecure && <Alert type="warning" message={t("当前服务器使用 HTTP。远程部署请先切换到 HTTPS，避免口令在网络中明文传输。")} />}
+      {insecure && (
+        <Alert
+          type="warning"
+          message={t("当前服务器使用 HTTP。远程部署请先切换到 HTTPS，避免口令在网络中明文传输。")}
+        />
+      )}
       {error && <Alert type="error" message={error} />}
       <Field label={t("管理员用户名")}>
-        <Input value={username} maxLength={200} autoComplete="username" disabled={busy} onChange={(event) => setUsername(event.target.value)} />
+        <Input
+          value={username}
+          maxLength={200}
+          autoComplete="username"
+          disabled={busy}
+          onChange={(event) => setUsername(event.target.value)}
+        />
       </Field>
       <Field label={t("管理员密码（至少 8 个字符）")}>
-        <Input.Password value={password} maxLength={200} autoComplete="new-password" disabled={busy} onChange={(event) => setPassword(event.target.value)} />
+        <Input.Password
+          value={password}
+          maxLength={200}
+          autoComplete="new-password"
+          disabled={busy}
+          onChange={(event) => setPassword(event.target.value)}
+        />
       </Field>
       <Field label={t("确认管理员密码")}>
-        <Input.Password value={confirmation} maxLength={200} autoComplete="new-password" disabled={busy} onChange={(event) => setConfirmation(event.target.value)} />
+        <Input.Password
+          value={confirmation}
+          maxLength={200}
+          autoComplete="new-password"
+          disabled={busy}
+          onChange={(event) => setConfirmation(event.target.value)}
+        />
       </Field>
       <Button type="primary" htmlType="submit" block loading={busy} style={{marginTop: 18}}>
         {t("创建管理员并进入工作区")}

@@ -13,6 +13,7 @@ import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {FirstRunSetup} from "./FirstRunSetup";
+import {serverAddress} from "../../client/config";
 
 /**
  * Client-first sign-in screen. Kept separate from the legacy LoginPage so the
@@ -34,14 +35,19 @@ export function DesktopLoginPage() {
   const [setupAddress, setSetupAddress] = useState("");
   const [setupNotice, setSetupNotice] = useState("");
   const oidcConfigured = getOidcConfig() !== null;
-  const needsSetup = server.status === "online" && setupAddress === server.address;
+  const needsSetup = Boolean(setupAddress) && setupAddress === server.address;
 
   useEffect(() => {
     if (server.status !== "online") return;
     let active = true;
     void api.setupStatus().then(
       (status) => {
-        if (active) setSetupAddress(status.auth_enabled && !status.initialized && !status.password_login_available ? server.address : "");
+        if (active)
+          setSetupAddress(
+            status.auth_enabled && !status.initialized && !status.password_login_available
+              ? server.address
+              : "",
+          );
       },
       () => {
         if (active) setSetupAddress("");
@@ -75,6 +81,7 @@ export function DesktopLoginPage() {
   }
 
   async function enterAfterSetup(accessToken: string) {
+    if (serverAddress() !== server.address) return;
     setSetupAddress("");
     setPassword("");
     if (await signInWithToken(accessToken)) {
@@ -182,65 +189,69 @@ export function DesktopLoginPage() {
             )}
 
             {needsSetup ? (
-              <FirstRunSetup key={server.address} address={server.address} onCreated={enterAfterSetup}
+              <FirstRunSetup
+                key={server.address}
+                address={server.address}
+                onCreated={enterAfterSetup}
                 onAlreadyInitialized={() => {
                   setSetupAddress("");
                   setSetupNotice(t("服务器已完成初始化，请登录。"));
-                }} />
+                }}
+              />
             ) : (
               <>
-            {setupNotice && <Alert type="info" message={setupNotice} />}
-            <form onSubmit={(event) => void loginWithPassword(event)}>
-              <Field label={t("用户名")}>
-                <Input
-                  value={username}
-                  autoComplete="username"
-                  autoFocus
-                  size="large"
-                  placeholder={t("请输入用户名")}
-                  onChange={(event) => setUsername(event.target.value)}
-                />
-              </Field>
-              <div style={{marginTop: 14}}>
-                <Field label={t("密码")}>
-                  <Input.Password
-                    value={password}
-                    autoComplete="current-password"
+                {setupNotice && <Alert type="info" message={setupNotice} />}
+                <form onSubmit={(event) => void loginWithPassword(event)}>
+                  <Field label={t("用户名")}>
+                    <Input
+                      value={username}
+                      autoComplete="username"
+                      autoFocus
+                      size="large"
+                      placeholder={t("请输入用户名")}
+                      onChange={(event) => setUsername(event.target.value)}
+                    />
+                  </Field>
+                  <div style={{marginTop: 14}}>
+                    <Field label={t("密码")}>
+                      <Input.Password
+                        value={password}
+                        autoComplete="current-password"
+                        size="large"
+                        placeholder={t("请输入密码")}
+                        onChange={(event) => setPassword(event.target.value)}
+                      />
+                    </Field>
+                  </div>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    block
+                    loading={busy}
                     size="large"
-                    placeholder={t("请输入密码")}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </Field>
-              </div>
-              <Button
-                type="primary"
-                htmlType="submit"
-                block
-                loading={busy}
-                size="large"
-                style={{marginTop: 18}}
-              >
-                {t("登录")}
-              </Button>
-            </form>
+                    style={{marginTop: 18}}
+                  >
+                    {t("登录")}
+                  </Button>
+                </form>
 
-            <div className="auth-divider">
-              <span>{t("或")}</span>
-            </div>
+                <div className="auth-divider">
+                  <span>{t("或")}</span>
+                </div>
 
-            <Button
-              block
-              loading={ssoBusy}
-              disabled={!oidcConfigured}
-              size="large"
-              icon={<LogIn size={17} />}
-              onClick={() => void loginWithOidc()}
-            >
-              {ssoBusy ? t("正在跳转…") : t("使用企业账号登录")}
-            </Button>
-            {!oidcConfigured && (
-              <p className="login-hint">{t("尚未配置 OIDC 单点登录；管理员可继续使用账号密码登录。")}</p>
-            )}
+                <Button
+                  block
+                  loading={ssoBusy}
+                  disabled={!oidcConfigured}
+                  size="large"
+                  icon={<LogIn size={17} />}
+                  onClick={() => void loginWithOidc()}
+                >
+                  {ssoBusy ? t("正在跳转…") : t("使用企业账号登录")}
+                </Button>
+                {!oidcConfigured && (
+                  <p className="login-hint">{t("尚未配置 OIDC 单点登录；管理员可继续使用账号密码登录。")}</p>
+                )}
               </>
             )}
           </div>

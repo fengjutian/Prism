@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from sqlalchemy import select
 
@@ -87,6 +89,17 @@ def test_creating_the_initial_admin_twice_is_refused(client):
 
     second = client.post("/api/v1/setup/admin", json={"username": "attacker", "password": "sup3rsecret"})
     assert second.status_code == 409, second.text
+
+
+def test_concurrent_setup_creates_only_one_admin(client):
+    def create(username: str) -> int:
+        return client.post(
+            "/api/v1/setup/admin", json={"username": username, "password": "sup3rsecret"}
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = sorted(pool.map(create, ("first-admin", "second-admin")))
+    assert results == [201, 409]
 
 
 def test_weak_password_is_rejected(client):

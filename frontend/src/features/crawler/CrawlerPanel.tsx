@@ -13,7 +13,8 @@ import {
   Tooltip,
 } from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
-import {Download, Play, RefreshCw, Square} from "lucide-react";
+import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
+import {Dialog} from "../../shared/ui/controls";
 import {api, downloadCrawlFile} from "../../api";
 import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus} from "../../types";
 import {time} from "../../shared/format";
@@ -71,6 +72,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const [urls, setUrls] = useState("");
   const [maxDepth, setMaxDepth] = useState("2");
@@ -131,6 +133,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   }, [loadDetail, loadJobs, polling, selectedId]);
 
   async function createJob() {
+    if (!canWrite || unavailable || busy) return;
     const seeds = urls
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -147,6 +150,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         respect_robots: respectRobots,
       });
       setUrls("");
+      setCreateOpen(false);
       setSelectedId(job.id);
       setDetail(null);
       await loadJobs();
@@ -276,9 +280,19 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             {t("把公开网页抓成本地目录：原始 HTML、正文 .txt 和 manifest.jsonl。不执行 JS、不登录。")}
           </p>
         </div>
-        <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => void loadJobs()}>
-          {t("刷新")}
-        </Button>
+        <Space wrap size={8}>
+          <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => void loadJobs()}>
+            {t("刷新")}
+          </Button>
+          <Button
+            variant="primary"
+            icon={<Plus size={16} />}
+            disabled={!canWrite || busy}
+            onClick={() => setCreateOpen(true)}
+          >
+            {t("新建抓取任务")}
+          </Button>
+        </Space>
       </header>
 
       {unavailable && (
@@ -290,7 +304,19 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         />
       )}
 
-      <Card title={t("新建抓取任务")} className="crawler-form-card">
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          if (!busy) setCreateOpen(open);
+        }}
+        title={t("新建抓取任务")}
+        closeLabel={t("关闭")}
+        closeDisabled={busy}
+        wide
+      >
+        {unavailable && (
+          <Alert type="warning" showIcon message={t("请在服务端设置 CRAWLER_ENABLED=true 后重启。")} />
+        )}
         <div className="crawler-form">
           <label className="crawler-field crawler-field-wide">
             <span>{t("种子 URL（一行一个）")}</span>
@@ -363,6 +389,9 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             </Space>
           </div>
           <div className="crawler-submit">
+            <Button disabled={busy} onClick={() => setCreateOpen(false)}>
+              {t("取消")}
+            </Button>
             <Button
               variant="primary"
               icon={<Play size={15} />}
@@ -375,7 +404,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             {!canWrite && <span className="muted">{t("当前角色没有写权限，只能查看任务。")}</span>}
           </div>
         </div>
-      </Card>
+      </Dialog>
 
       <Card title={t("任务记录")} extra={<span className="muted">{t("共 {0} 个", jobs.length)}</span>}>
         <Table

@@ -53,7 +53,7 @@
 | 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（前端预设改读接口，能力可界面编辑） | [model-provider-presets.md](models/model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
 | 工具目录 catalog（把工具按场景打包） | ✅ 工具页可管理与应用（默认关闭） | [tool-catalog.md](tools/tool-catalog.md) | 本次改动 |
-| 首启向导与 TLS（出厂不再带默认口令） | ✅ 已实现（前端向导不做） | [first-run-setup.md](operations/first-run-setup.md) | 本次改动 |
+| 首启向导与 TLS（出厂不再带默认口令） | ✅ Web 与桌面登录入口支持创建首个管理员 | [first-run-setup.md](operations/first-run-setup.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap.md](governance/oauth-ldap.md) | 本次改动 |
 | SSO Cookie 会话 + CSRF 防护 | ✅ 已实现（默认关闭；cookie 与 CSRF 同一开关） | [cookie-session.md](governance/cookie-session.md) | 本次改动 |
 | ONNX 嵌入后端（本地语义模型） | ✅ 已实现（接入层；默认关，模型文件不入库） | [onnx-embedding-backend.md](models/onnx-embedding-backend.md) | 本次改动 |

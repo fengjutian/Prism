@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -42,6 +43,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.secret_files import resolve_bootstrap_admin_password
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
+from app.models.entities import Tenant
 from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
 from app.services.audit.service import AuditService
 from app.services.identity.password_auth import PasswordAuthService
@@ -114,6 +116,13 @@ def create_initial_admin(
     这是免认证端点，「已初始化」的判定必须严丝合缝——
     少判一次就是未授权提权。
     """
+    # A write before checking membership serializes concurrent setup requests.
+    # SQLite locks the writer; server databases lock the default tenant row.
+    locked = db.execute(
+        update(Tenant).where(Tenant.id == DEFAULT_TENANT).values(updated_at=Tenant.updated_at)
+    )
+    if locked.rowcount != 1:
+        raise AppError(ErrorCode.INTERNAL_ERROR, "服务器尚未完成启动，请稍后重试", status_code=503)
     service = PasswordAuthService(db)
     if service.is_initialized():
         raise AppError(
