@@ -87,6 +87,8 @@ export function ToolsPanel({
   const [marketCategory, setMarketCategory] = useState("all");
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketFailed, setMarketFailed] = useState(false);
+  /** 插件页里的子标签：目录 / 市场。装完后自动切到目录，下一步就是注册。 */
+  const [pluginTab, setPluginTab] = useState("catalog");
   const [audits, setAudits] = useState<AuditLog[]>([]);
   const [auditActions, setAuditActions] = useState<string[]>([]);
   const [auditAction, setAuditAction] = useState<string | undefined>(undefined);
@@ -383,6 +385,8 @@ export function ToolsPanel({
     try {
       await api.installMarketPlugin(item.id);
       await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
+      // 装上只是放进插件目录；下一步是「注册进本租户」，直接切过去省一次找。
+      setPluginTab("catalog");
     } catch (err) {
       onError(err);
     } finally {
@@ -821,276 +825,304 @@ export function ToolsPanel({
             icon: <Puzzle className="workspace-tab-icon" aria-hidden="true" />,
             label: t("插件"),
             children: (
-              <Card size="small" title={t("插件目录")}>
-                <Typography.Paragraph type="secondary">
-                  {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
-                </Typography.Paragraph>
-                {failed.plugins && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    message={t("插件目录加载失败")}
-                    description={t("下面的空列表不代表没有插件——服务端插件接口当前不可用。")}
-                    action={
-                      <Button size="small" onClick={() => void reload()}>
-                        {t("重试")}
-                      </Button>
-                    }
-                  />
-                )}
-                {!failed.plugins && failed.hooks && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    message={t("钩子状态加载失败")}
-                    description={t("插件可以照常使用，但钩子开关显示的状态可能不准。")}
-                    action={
-                      <Button size="small" onClick={() => void reload()}>
-                        {t("重试")}
-                      </Button>
-                    }
-                  />
-                )}
-                <List
-                  size="small"
-                  loading={loading}
-                  dataSource={plugins}
-                  locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={
-                          failed.plugins ? t("加载失败：无法判断是否有插件。") : t("插件目录里没有可用插件。")
-                        }
-                      />
-                    ),
-                  }}
-                  renderItem={(plugin) => {
-                    const kindLabel =
-                      plugin.kind === "skill" ? t("技能") : plugin.kind === "hook" ? t("钩子") : "";
-                    const imported = importedSkills[plugin.name];
-                    const hookEnabled = hooks.bindings.some(
-                      (binding) => binding.plugin_name === plugin.name && binding.enabled,
-                    );
-                    return (
-                      <List.Item
-                        actions={[
-                          plugin.kind === "hook" ? (
-                            <Switch
-                              key="hook"
-                              size="small"
-                              checked={hookEnabled}
-                              disabled={!canWriteTools || busy}
-                              checkedChildren={t("启用")}
-                              unCheckedChildren={t("停用")}
-                              onChange={(value) => void toggleHook(plugin, value)}
+              <Card size="small">
+                <Tabs
+                  activeKey={pluginTab}
+                  onChange={setPluginTab}
+                  items={[
+                    {
+                      key: "catalog",
+                      label: t("插件目录"),
+                      children: (
+                        <>
+                          <Typography.Paragraph type="secondary">
+                            {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
+                          </Typography.Paragraph>
+                          {failed.plugins && (
+                            <Alert
+                              type="warning"
+                              showIcon
+                              message={t("插件目录加载失败")}
+                              description={t("下面的空列表不代表没有插件——服务端插件接口当前不可用。")}
+                              action={
+                                <Button size="small" onClick={() => void reload()}>
+                                  {t("重试")}
+                                </Button>
+                              }
                             />
-                          ) : plugin.kind === "skill" ? (
-                            <Button
-                              key="skills"
-                              size="small"
-                              disabled={!canWriteTools || busy}
-                              onClick={() => void importSkills(plugin)}
-                            >
-                              {t("导入技能")}
-                            </Button>
-                          ) : (
-                            <Button
-                              key="install"
-                              size="small"
-                              disabled={!canWriteTools || busy || plugin.installed}
-                              onClick={() => void installPlugin(plugin)}
-                            >
-                              {plugin.installed ? t("已装上") : t("装上")}
-                            </Button>
-                          ),
-                          plugin.config_fields.length > 0 ? (
-                            <Button
-                              key="config"
-                              size="small"
-                              disabled={!canWriteTools || busy || !agentId}
-                              onClick={() => openPluginConfig(plugin)}
-                            >
-                              {t("配置")}
-                            </Button>
-                          ) : null,
-                        ].filter(Boolean)}
-                      >
-                        <List.Item.Meta
-                          title={
-                            <Space size={6} wrap>
-                              <span>
-                                {plugin.icon ? `${plugin.icon} ` : ""}
-                                {plugin.name}
-                              </span>
-                              <Tag>v{plugin.version}</Tag>
-                              {kindLabel && <Tag color="blue">{kindLabel}</Tag>}
-                              {plugin.ui?.entry && <Tag color="purple">{t("自带界面")}</Tag>}
-                              {imported && (
-                                <Tag color="success">{t("已导入 {0} 个技能", imported.length)}</Tag>
-                              )}
-                            </Space>
-                          }
-                          description={
-                            <>
-                              {plugin.description || t("（无描述）")}
-                              {plugin.skills.length ? ` · ${t("{0} 个技能", plugin.skills.length)}` : ""}
-                              {plugin.config_fields.length
-                                ? ` · ${t("{0} 项可配置", plugin.config_fields.length)}`
-                                : ""}
-                              {plugin.permissions.length ? ` · ${plugin.permissions.join("、")}` : ""}
-                              {plugin.requires_approval ? t(" · 需人工审批") : ""}
-                              {plugin.read_only ? t(" · 只读") : ""}
-                            </>
-                          }
-                        />
-                      </List.Item>
-                    );
-                  }}
-                />
-
-                <Typography.Title level={5} style={{marginTop: 20}}>
-                  {t("插件市场")}
-                </Typography.Title>
-                <Typography.Paragraph type="secondary">
-                  {t("市场里的插件包由运维投放；安装等于把可执行代码放到服务端，只有平台超管能做。")}
-                </Typography.Paragraph>
-                <Space style={{marginBottom: 10}} wrap>
-                  <Input
-                    size="small"
-                    style={{width: 220}}
-                    allowClear
-                    placeholder={t("搜索插件（名称 / 描述 / 标签）")}
-                    value={marketQuery}
-                    onChange={(event) => setMarketQuery(event.target.value)}
-                  />
-                  <Select
-                    size="small"
-                    style={{width: 110}}
-                    value={marketKind}
-                    onChange={(value) => setMarketKind(value as "all" | MarketPlugin["kind"])}
-                    options={[
-                      {value: "all", label: t("全部类型")},
-                      {value: "tool", label: t("工具")},
-                      {value: "hook", label: t("钩子")},
-                      {value: "skill", label: t("技能")},
-                    ]}
-                  />
-                  <Select
-                    size="small"
-                    style={{width: 140}}
-                    value={marketCategory}
-                    onChange={(value) => setMarketCategory(String(value))}
-                    options={[
-                      {value: "all", label: t("全部分类")},
-                      ...marketCategories.map((category) => ({value: category, label: category})),
-                    ]}
-                  />
-                  <Button size="small" loading={marketLoading} onClick={() => void reloadMarket()}>
-                    {t("刷新")}
-                  </Button>
-                  <Typography.Text type="secondary">
-                    {visibleMarket.length === market.length
-                      ? t("共 {0} 个插件", market.length)
-                      : t("显示 {0} / {1} 个", visibleMarket.length, market.length)}
-                  </Typography.Text>
-                  {canManageMarket && (
-                    <Upload
-                      accept=".zip"
-                      showUploadList={false}
-                      beforeUpload={(file) => {
-                        void uploadMarketPackage(file);
-                        return false;
-                      }}
-                    >
-                      <Button size="small">{t("上传插件包")}</Button>
-                    </Upload>
-                  )}
-                </Space>
-                <List
-                  size="small"
-                  loading={marketLoading}
-                  dataSource={visibleMarket}
-                  locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={
-                          marketFailed
-                            ? t("插件市场加载失败，点「刷新」重试。")
-                            : market.length && !visibleMarket.length
-                              ? t("没有匹配的插件，换个关键词或分类试试。")
-                              : t("市场里没有可用插件。")
-                        }
-                      />
-                    ),
-                  }}
-                  renderItem={(item) => (
-                    <List.Item
-                      actions={[
-                        item.installed ? (
-                          <Button
-                            key="uninstall"
+                          )}
+                          {!failed.plugins && failed.hooks && (
+                            <Alert
+                              type="warning"
+                              showIcon
+                              message={t("钩子状态加载失败")}
+                              description={t("插件可以照常使用，但钩子开关显示的状态可能不准。")}
+                              action={
+                                <Button size="small" onClick={() => void reload()}>
+                                  {t("重试")}
+                                </Button>
+                              }
+                            />
+                          )}
+                          <List
                             size="small"
-                            disabled={!canManageMarket || busy}
-                            onClick={() => void uninstallMarket(item)}
-                          >
-                            {t("卸载")}
-                          </Button>
-                        ) : (
-                          <Button
-                            key="install"
-                            size="small"
-                            disabled={!canManageMarket || busy}
-                            onClick={() => void installMarket(item)}
-                          >
-                            {t("装上")}
-                          </Button>
-                        ),
-                        item.installed && item.upgrade_available ? (
-                          <Button
-                            key="upgrade"
-                            type="primary"
-                            size="small"
-                            disabled={!canManageMarket || busy}
-                            onClick={() => void upgradePlugin(item)}
-                          >
-                            {t("升级")}
-                          </Button>
-                        ) : null,
-                      ].filter(Boolean)}
-                    >
-                      <List.Item.Meta
-                        title={
-                          <Space size={6} wrap>
-                            <span>
-                              {item.icon} {item.title}
-                            </span>
-                            <Tag>v{item.version}</Tag>
-                            {item.installed && (
-                              <Tag color="success">{t("已装 v{0}", item.installed_version)}</Tag>
+                            loading={loading}
+                            dataSource={plugins}
+                            locale={{
+                              emptyText: (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description={
+                                    failed.plugins
+                                      ? t("加载失败：无法判断是否有插件。")
+                                      : t("插件目录里没有可用插件。")
+                                  }
+                                />
+                              ),
+                            }}
+                            renderItem={(plugin) => {
+                              const kindLabel =
+                                plugin.kind === "skill" ? t("技能") : plugin.kind === "hook" ? t("钩子") : "";
+                              const imported = importedSkills[plugin.name];
+                              const hookEnabled = hooks.bindings.some(
+                                (binding) => binding.plugin_name === plugin.name && binding.enabled,
+                              );
+                              return (
+                                <List.Item
+                                  actions={[
+                                    plugin.kind === "hook" ? (
+                                      <Switch
+                                        key="hook"
+                                        size="small"
+                                        checked={hookEnabled}
+                                        disabled={!canWriteTools || busy}
+                                        checkedChildren={t("启用")}
+                                        unCheckedChildren={t("停用")}
+                                        onChange={(value) => void toggleHook(plugin, value)}
+                                      />
+                                    ) : plugin.kind === "skill" ? (
+                                      <Button
+                                        key="skills"
+                                        size="small"
+                                        disabled={!canWriteTools || busy}
+                                        onClick={() => void importSkills(plugin)}
+                                      >
+                                        {t("导入技能")}
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        key="install"
+                                        size="small"
+                                        disabled={!canWriteTools || busy || plugin.installed}
+                                        onClick={() => void installPlugin(plugin)}
+                                      >
+                                        {plugin.installed ? t("已装上") : t("装上")}
+                                      </Button>
+                                    ),
+                                    plugin.config_fields.length > 0 ? (
+                                      <Button
+                                        key="config"
+                                        size="small"
+                                        disabled={!canWriteTools || busy || !agentId}
+                                        onClick={() => openPluginConfig(plugin)}
+                                      >
+                                        {t("配置")}
+                                      </Button>
+                                    ) : null,
+                                  ].filter(Boolean)}
+                                >
+                                  <List.Item.Meta
+                                    title={
+                                      <Space size={6} wrap>
+                                        <span>
+                                          {plugin.icon ? `${plugin.icon} ` : ""}
+                                          {plugin.name}
+                                        </span>
+                                        <Tag>v{plugin.version}</Tag>
+                                        {kindLabel && <Tag color="blue">{kindLabel}</Tag>}
+                                        {plugin.ui?.entry && <Tag color="purple">{t("自带界面")}</Tag>}
+                                        {imported && (
+                                          <Tag color="success">{t("已导入 {0} 个技能", imported.length)}</Tag>
+                                        )}
+                                      </Space>
+                                    }
+                                    description={
+                                      <>
+                                        {plugin.description || t("（无描述）")}
+                                        {plugin.skills.length
+                                          ? ` · ${t("{0} 个技能", plugin.skills.length)}`
+                                          : ""}
+                                        {plugin.config_fields.length
+                                          ? ` · ${t("{0} 项可配置", plugin.config_fields.length)}`
+                                          : ""}
+                                        {plugin.permissions.length
+                                          ? ` · ${plugin.permissions.join("、")}`
+                                          : ""}
+                                        {plugin.requires_approval ? t(" · 需人工审批") : ""}
+                                        {plugin.read_only ? t(" · 只读") : ""}
+                                      </>
+                                    }
+                                  />
+                                </List.Item>
+                              );
+                            }}
+                          />
+                        </>
+                      ),
+                    },
+                    {
+                      key: "market",
+                      label: t("插件市场"),
+                      children: (
+                        <>
+                          <Typography.Paragraph type="secondary">
+                            {t(
+                              "市场里的插件包由运维投放；安装等于把可执行代码放到服务端，只有平台超管能做。",
                             )}
-                            {item.installed && item.upgrade_available && (
-                              <Tag color="orange">{t("有新版本")}</Tag>
-                            )}
-                            {item.kind !== "tool" && (
-                              <Tag color="blue">{item.kind === "skill" ? t("技能") : t("钩子")}</Tag>
+                          </Typography.Paragraph>
+                          <Space style={{marginBottom: 10}} wrap>
+                            <Input
+                              size="small"
+                              style={{width: 220}}
+                              allowClear
+                              placeholder={t("搜索插件（名称 / 描述 / 标签）")}
+                              value={marketQuery}
+                              onChange={(event) => setMarketQuery(event.target.value)}
+                            />
+                            <Select
+                              size="small"
+                              style={{width: 110}}
+                              value={marketKind}
+                              onChange={(value) => setMarketKind(value as "all" | MarketPlugin["kind"])}
+                              options={[
+                                {value: "all", label: t("全部类型")},
+                                {value: "tool", label: t("工具")},
+                                {value: "hook", label: t("钩子")},
+                                {value: "skill", label: t("技能")},
+                              ]}
+                            />
+                            <Select
+                              size="small"
+                              style={{width: 140}}
+                              value={marketCategory}
+                              onChange={(value) => setMarketCategory(String(value))}
+                              options={[
+                                {value: "all", label: t("全部分类")},
+                                ...marketCategories.map((category) => ({value: category, label: category})),
+                              ]}
+                            />
+                            <Button size="small" loading={marketLoading} onClick={() => void reloadMarket()}>
+                              {t("刷新")}
+                            </Button>
+                            <Typography.Text type="secondary">
+                              {visibleMarket.length === market.length
+                                ? t("共 {0} 个插件", market.length)
+                                : t("显示 {0} / {1} 个", visibleMarket.length, market.length)}
+                            </Typography.Text>
+                            {canManageMarket && (
+                              <Upload
+                                accept=".zip"
+                                showUploadList={false}
+                                beforeUpload={(file) => {
+                                  void uploadMarketPackage(file);
+                                  return false;
+                                }}
+                              >
+                                <Button size="small">{t("上传插件包")}</Button>
+                              </Upload>
                             )}
                           </Space>
-                        }
-                        description={
-                          <>
-                            {item.summary || item.description || t("（无描述）")}
-                            {item.author ? ` · ${item.author}` : ""}
-                            {item.config_fields.length
-                              ? ` · ${t("{0} 项可配置", item.config_fields.length)}`
-                              : ""}
-                            {item.tags.length ? ` · ${item.tags.join("、")}` : ""}
-                          </>
-                        }
-                      />
-                    </List.Item>
-                  )}
+                          <List
+                            size="small"
+                            loading={marketLoading}
+                            dataSource={visibleMarket}
+                            locale={{
+                              emptyText: (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description={
+                                    marketFailed
+                                      ? t("插件市场加载失败，点「刷新」重试。")
+                                      : market.length && !visibleMarket.length
+                                        ? t("没有匹配的插件，换个关键词或分类试试。")
+                                        : t("市场里没有可用插件。")
+                                  }
+                                />
+                              ),
+                            }}
+                            renderItem={(item) => (
+                              <List.Item
+                                actions={[
+                                  item.installed ? (
+                                    <Button
+                                      key="uninstall"
+                                      size="small"
+                                      disabled={!canManageMarket || busy}
+                                      onClick={() => void uninstallMarket(item)}
+                                    >
+                                      {t("卸载")}
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      key="install"
+                                      size="small"
+                                      disabled={!canManageMarket || busy}
+                                      onClick={() => void installMarket(item)}
+                                    >
+                                      {t("装上")}
+                                    </Button>
+                                  ),
+                                  item.installed && item.upgrade_available ? (
+                                    <Button
+                                      key="upgrade"
+                                      type="primary"
+                                      size="small"
+                                      disabled={!canManageMarket || busy}
+                                      onClick={() => void upgradePlugin(item)}
+                                    >
+                                      {t("升级")}
+                                    </Button>
+                                  ) : null,
+                                ].filter(Boolean)}
+                              >
+                                <List.Item.Meta
+                                  title={
+                                    <Space size={6} wrap>
+                                      <span>
+                                        {item.icon} {item.title}
+                                      </span>
+                                      <Tag>v{item.version}</Tag>
+                                      {item.installed && (
+                                        <Tag color="success">{t("已装 v{0}", item.installed_version)}</Tag>
+                                      )}
+                                      {item.installed && item.upgrade_available && (
+                                        <Tag color="orange">{t("有新版本")}</Tag>
+                                      )}
+                                      {item.kind !== "tool" && (
+                                        <Tag color="blue">
+                                          {item.kind === "skill" ? t("技能") : t("钩子")}
+                                        </Tag>
+                                      )}
+                                    </Space>
+                                  }
+                                  description={
+                                    <>
+                                      {item.summary || item.description || t("（无描述）")}
+                                      {item.author ? ` · ${item.author}` : ""}
+                                      {item.config_fields.length
+                                        ? ` · ${t("{0} 项可配置", item.config_fields.length)}`
+                                        : ""}
+                                      {item.tags.length ? ` · ${item.tags.join("、")}` : ""}
+                                    </>
+                                  }
+                                />
+                              </List.Item>
+                            )}
+                          />
+                        </>
+                      ),
+                    },
+                  ]}
                 />
               </Card>
             ),
