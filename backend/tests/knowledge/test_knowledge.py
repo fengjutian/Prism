@@ -662,3 +662,43 @@ def _tool_can_search(client, agent, base_id: str, monkeypatch) -> bool:
 
     tool_message = provider.calls[-1][-1]["content"]
     return "hits" in tool_message and "citation" in tool_message
+
+
+# ---------------------------------------------------------------------------
+# 工具自动注册与默认放行：不再要求管理员手工注册 + 手写 allow 规则
+# ---------------------------------------------------------------------------
+
+
+def test_knowledge_search_works_once_the_tenant_has_a_base(client, agent):
+    base = _create_base(client)
+    _add_doc(client, base["id"])
+
+    # 没有手工注册、没有 allow 规则：有库就该查得到
+    body = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/knowledge_search/invoke",
+        json={"arguments": {"knowledge_base_id": base["id"], "query": "预算"}},
+    ).json()
+
+    assert body["status"] == "succeeded", body
+    assert body["result"]["count"] >= 1
+
+
+def test_knowledge_tool_registration_is_idempotent(client):
+    from sqlalchemy import func, select
+
+    from app.db.session import SessionLocal
+    from app.models.entities import ToolDefinition
+    from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME, ensure_knowledge_tool
+
+    _create_base(client)
+
+    with SessionLocal() as db:
+        ensure_knowledge_tool(db)
+        db.commit()
+        ensure_knowledge_tool(db)
+        db.commit()
+        count = db.scalar(
+            select(func.count()).select_from(ToolDefinition).where(ToolDefinition.name == KNOWLEDGE_TOOL_NAME)
+        )
+
+    assert count == 1

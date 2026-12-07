@@ -31,8 +31,10 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill
+from app.services.agents.subagents import ensure_spawn_tool
 from app.services.browser.tools import ensure_browser_tools
 from app.services.git.repositories import git_enabled
+from app.services.knowledge_base.knowledge import ensure_knowledge_tool
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.tooling.agents_tools import ensure_agent_list_tool
@@ -198,6 +200,10 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         ensure_deliver_tool(db)
         # 列 Agent：spawn_subagent 的前置信息，否则模型只能猜 id。
         ensure_agent_list_tool(db)
+        # 派活工具本身：注册只是让它可见，能不能用仍由策略决定（deny-by-default）。
+        ensure_spawn_tool(db)
+        # 知识库检索：只有已经有库的租户才注册，没库的注册了也只会白调。
+        ensure_knowledge_tool(db)
         # 定时任务工具：list 默认放行；写操作需要管理员显式授权。
         ensure_cron_tools(db)
         # 提问工具：每次调用都会暂停等人工回答（requires_approval）。

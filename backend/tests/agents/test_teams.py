@@ -75,7 +75,8 @@ def _register_spawn_tool(client) -> None:
             "input_schema": SPAWN_SCHEMA,
         },
     )
-    assert response.status_code == 201, response.text
+    # 平台已按租户播种这个工具，重复注册是 409——这里只保证它存在。
+    assert response.status_code in (201, 409), response.text
 
 
 def _allow_spawn(client, agent_id: str) -> None:

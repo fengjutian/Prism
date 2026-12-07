@@ -51,6 +51,9 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "memory_search",
         "memory_save",
         "memory_get",
+        # 知识库检索：只读、租户内，且每次调用还要过 per-KB 的 Agent 白名单与 ABAC。
+        # 不放行它，等于「库建好了、模型却永远查不到」。
+        "knowledge_search",
         "write_todos",
         "send_file_to_user",
         "agent_list",

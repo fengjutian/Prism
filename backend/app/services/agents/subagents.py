@@ -26,23 +26,62 @@ from contextvars import ContextVar
 from typing import Any
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
-from app.models.entities import Agent, Conversation, Run
+from app.models.entities import Agent, Conversation, Run, ToolDefinition
 from app.services.governance.approvals import ApprovalRequired
 
 logger = logging.getLogger(__name__)
 
 SPAWN_TOOL_NAME = "spawn_subagent"
 
+SPAWN_TOOL_DESCRIPTION = (
+    "把一部分工作派给另一个 Agent，让它独立完成并只把最终回答给你。"
+    "agent_id 必须先通过 agent_list 查（不要把 id 猜出来），task 要写成自包含的任务描述——"
+    "子代理看不到你这一轮的上下文。"
+)
+
+SPAWN_TOOL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "agent_id": {"type": "string", "minLength": 1, "maxLength": 36},
+        "task": {"type": "string", "minLength": 1, "maxLength": 4000},
+    },
+    "required": ["agent_id", "task"],
+    "additionalProperties": False,
+}
+
 _depth_var: ContextVar[int] = ContextVar("subagent_depth", default=0)
 
 
 def current_depth() -> int:
     return _depth_var.get()
+
+
+def ensure_spawn_tool(db: Session) -> None:
+    """注册 `spawn_subagent`（只是让它在工具页可见、可被授权）。
+
+    **不改变授权姿态**：策略仍然 deny-by-default——派活等于以另一个 Agent 的
+    身份花模型额度，必须由人显式放行。已存在就不动。
+    """
+    if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == SPAWN_TOOL_NAME)):
+        return
+    db.add(
+        ToolDefinition(
+            name=SPAWN_TOOL_NAME,
+            description=SPAWN_TOOL_DESCRIPTION,
+            input_schema=SPAWN_TOOL_SCHEMA,
+            execution_type="builtin",
+            enabled=True,
+            read_only=False,
+            timeout_seconds=30.0,
+        )
+    )
+    db.flush()
 
 
 def reset_depth(token) -> None:

@@ -54,7 +54,11 @@ def _register_spawn_tool(client) -> dict:
             "input_schema": SPAWN_SCHEMA,
         },
     )
-    assert response.status_code == 201, response.text
+    # 平台已按租户播种这个工具，重复注册是 409——这里只保证它存在。
+    assert response.status_code in (201, 409), response.text
+    if response.status_code == 409:
+        items = client.get("/api/v1/tools", params={"limit": 100}).json()["items"]
+        return next(item for item in items if item["name"] == "spawn_subagent")
     return response.json()
 
 
@@ -225,3 +229,13 @@ def test_configurable_depth(client, agent, monkeypatch, depth):
 
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     assert _send(client, conversation["id"]).status_code == 200
+
+
+def test_spawn_tool_is_seeded_but_still_needs_an_explicit_allow(client, agent):
+    """注册 ≠ 能用：派活等于花别人的模型额度，必须由人写 allow 规则。"""
+    body = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/spawn_subagent/invoke",
+        json={"arguments": {"agent_id": agent["id"], "task": "写一首诗"}},
+    ).json()
+
+    assert body["error_code"] == "policy_denied", body

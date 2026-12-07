@@ -27,9 +27,9 @@
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
 
 **「默认放行」**：没有任何策略规则命中时也放行（`DEFAULT_ALLOWED_TOOLS`）。
-目前只有 13 个：`artifact.read`、`artifact.list`、`memory_search`、`memory_get`、`memory_save`、
-`write_todos`、`send_file_to_user`、`agent_list`、`cronjob.list`、
-`ask_user_question`、`web_search`、`web_fetch`、`current_time`。
+目前只有 14 个：`artifact.read`、`artifact.list`、`memory_search`、`memory_get`、
+`memory_save`、`knowledge_search`、`write_todos`、`send_file_to_user`、`agent_list`、
+`cronjob.list`、`ask_user_question`、`web_search`、`web_fetch`、`current_time`。
 
 ## 1. 全量清单（按分组；具体名字以本表为准）
 
@@ -54,10 +54,11 @@
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|---|
-| `knowledge_search` | 检索知识库分块，返回带 `citation` 的命中 | builtin | ✅ | ❌ | **手工注册** | 网关分支 `services/tooling/tool_gateway.py:362` |
+| `knowledge_search` | 检索知识库分块，返回带 `citation` 的命中 | builtin | ✅ | ✅ | 自动（租户有知识库时） | 网关分支 `services/tooling/tool_gateway.py` |
 
 > 会话级知识注入不依赖这个工具（见 `services/conversations/conversation_knowledge.py`）；
-> 工具只在模型想主动多查一轮时用。
+> 工具只在模型想主动多查一轮时用。没有库的租户不注册它——注册了也只会白调一轮。
+> 默认放行只免掉「先写 allow 规则」这一步，**per-KB 的 Agent 白名单与 ABAC 仍然逐次生效**。
 
 ### 1.4 联网
 
@@ -74,6 +75,7 @@
 | `local_directory.glob` | 按通配模式找文件（`**/*.tsx`） | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.grep` | 按正则搜文件内容，返回路径/行号/该行 | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | 同上 | `services/tooling/local_directory.py` |
+| `local_directory.read_document` | 把授权目录里的 PDF / docx / xlsx / HTML 抽成纯文本（分页，单次 ≤ 12000 字符） | builtin | ✅ | ❌ | 同上 | 同上（复用 `knowledge_base/parsing.py`） |
 | `local_directory.edit` | 按片段替换（要求唯一命中，或 `all=true`） | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.modify` | 覆盖已有文件 | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.create` | 新建文件 | builtin | ❌ | ❌ | 同上 | 同上 |
@@ -130,7 +132,11 @@
 | 工具 | 作用 | 只读 | 注册方式 | 实现 |
 |---|---|---|---|---|
 | `agent_list` | 列出当前租户里的 Agent（id / 名字 / 描述 / 模型），派活前先看清楚 | ✅ | 自动 | `services/tooling/agents_tools.py` |
-| `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | **手工注册** | 网关分支 + `services/agents/subagents.py` |
+| `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | 自动（注册）/ 需人工授权 | 网关分支 + `services/agents/subagents.py` |
+
+> `spawn_subagent` 会被自动注册，但**策略仍是 deny-by-default**：派活等于以另一个
+> Agent 的身份花模型额度，必须由人写一条 allow 规则。注册只解决「工具页上看不见、
+> 管理员连 schema 都没得填」的问题。
 
 ### 1.11 计划与交付
 
@@ -170,13 +176,14 @@
 
 ## 2. 需要手工注册的内置实现
 
-以下三个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
+只剩一个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册
 （`POST /api/v1/tools`，带 `input_schema`）：
 
-- `echo` —— 调试用的回显；
-- `knowledge_search` —— 参数 `knowledge_base_id`、`query`；
-- `spawn_subagent` —— 参数 `agent_id`、`task`（团队场景见
-  [../agents/subagents.md](../agents/subagents.md)）。
+- `echo` —— 调试用的回显。
+
+`knowledge_search` 与 `spawn_subagent` 已改为**按租户自动注册**
+（有知识库才注册前者），但前者进了 `DEFAULT_ALLOWED_TOOLS`、后者仍然
+deny-by-default——注册与授权是两件事。
 
 **注册 ≠ 有执行能力**：`execution_type=builtin` 只认内置实现白名单里的名字，
 自造一个名字注册上去，模型能看见、能调用，但执行时会失败。

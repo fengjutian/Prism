@@ -22,6 +22,7 @@ from app.models.entities import (
     KnowledgeBase,
     KnowledgeChunk,
     KnowledgeDocument,
+    ToolDefinition,
 )
 from app.services.governance import sensitivity
 from app.services.knowledge_base import originals
@@ -48,6 +49,46 @@ from app.services.knowledge_base.vector_index import delete_vector_buckets, inde
 logger = logging.getLogger(__name__)
 
 KNOWLEDGE_TOOL_NAME = "knowledge_search"
+
+KNOWLEDGE_TOOL_DESCRIPTION = (
+    "检索一个知识库的分块，返回带 citation 的命中。"
+    "会话里已注入的片段够用时不要调它；需要多查一轮、或换关键词时再调。"
+)
+
+KNOWLEDGE_TOOL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "knowledge_base_id": {"type": "string", "minLength": 1, "maxLength": 36},
+        "query": {"type": "string", "minLength": 1, "maxLength": 200},
+    },
+    "required": ["knowledge_base_id", "query"],
+    "additionalProperties": False,
+}
+
+
+def ensure_knowledge_tool(db: Session) -> None:
+    """给**有知识库**的租户注册 `knowledge_search`。
+
+    没有库的租户不注册：注册一个永远查不到东西的工具，只会让模型白烧一轮。
+    注册不等于可用——策略仍然 deny-by-default（见 PolicyEngine 的
+    「Agent 有可读知识库」分支）。已存在就不动，听管理员的。
+    """
+    if not db.scalar(select(KnowledgeBase.id).limit(1)):
+        return
+    if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == KNOWLEDGE_TOOL_NAME)):
+        return
+    db.add(
+        ToolDefinition(
+            name=KNOWLEDGE_TOOL_NAME,
+            description=KNOWLEDGE_TOOL_DESCRIPTION,
+            input_schema=KNOWLEDGE_TOOL_SCHEMA,
+            execution_type="builtin",
+            enabled=True,
+            read_only=True,
+            timeout_seconds=15.0,
+        )
+    )
+    db.flush()
 
 
 def lock_knowledge_base(db: Session, base_id: str) -> None:

@@ -227,6 +227,15 @@ class ToolGateway:
             from app.services.tooling.ask_user import ensure_ask_user_tool
 
             ensure_ask_user_tool(self._db)
+        # 这两类工具在启动时按租户播种；新租户 / 首次调用时兜底一次。
+        if tool_name == SPAWN_TOOL_NAME:
+            from app.services.agents.subagents import ensure_spawn_tool
+
+            ensure_spawn_tool(self._db)
+        if tool_name == KNOWLEDGE_TOOL_NAME:
+            from app.services.knowledge_base.knowledge import ensure_knowledge_tool
+
+            ensure_knowledge_tool(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:

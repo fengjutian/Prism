@@ -398,18 +398,22 @@ def test_reads_text_out_of_a_word_document(folder):
 
 def test_document_paging_stops_at_the_end(folder):
     body = "第一段。\n" * 40
-    (folder / "long.md").write_text(body, encoding="utf-8")
+    # 用字节写，避免 Windows 把 \n 翻译成 \r\n，让断言与平台无关。
+    (folder / "long.md").write_bytes(body.encode("utf-8"))
     key = local_directory_grant_key()
 
+    full = read_local_document({"path": "long.md"}, grant_key=key)
+    assert full["eof"] is True
+    assert full["chars"] > 100
+
     first = read_local_document({"path": "long.md", "limit": 10}, grant_key=key)
-    assert first["text"] == body[:10]
+    assert first["text"] == full["text"][:10]
     assert first["eof"] is False
     assert "eof=false" in first["hint"]
 
-    rest = read_local_document(
-        {"path": "long.md", "offset": first["chars"] - 5, "limit": 10}, grant_key=key
-    )
-    assert rest["text"] == body[first["chars"] - 5 : first["chars"] + 5]
+    # offset 是**抽出来的文本**的字符偏移，与文件字节无关
+    rest = read_local_document({"path": "long.md", "offset": 5, "limit": 10}, grant_key=key)
+    assert rest["text"] == full["text"][5:15]
 
 
 def test_document_read_is_confined_and_read_only(folder):
