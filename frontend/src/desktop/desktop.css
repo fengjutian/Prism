@@ -446,6 +446,7 @@ body {
   flex: none;
 }
 
+.workspace-actions .workspace-new-conversation,
 .workspace-command {
   height: 32px;
   padding: 0 9px;

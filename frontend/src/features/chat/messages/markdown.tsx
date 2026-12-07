@@ -12,9 +12,11 @@
  * 解析分两层：块级（`parseMarkdown`）与行内（`renderInline`）。
  * 块级解析结果是纯数据，可以脱离 React 单测。
  */
+import {Download} from "lucide-react";
 import {Fragment} from "react";
 import type {ReactNode} from "react";
 import {downloadMessageWord} from "../../../api";
+import {Button} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
 
 /* ------------------------------------------------------------------ */
@@ -382,10 +384,10 @@ export function renderInline(text: string, keyBase = "i"): ReactNode[] {
         const word = /^\/api\/v1\/conversations\/([0-9a-f-]{36})\/messages\/([0-9a-f-]{36})\/word$/i.exec(link.url);
         if (word) {
           out.push(
-            <button
+            <Button
               key={key()}
-              type="button"
-              className="markdown-link"
+              size="small"
+              icon={<Download size={14} aria-hidden="true" />}
               onClick={() => {
                 void downloadMessageWord(word[1], word[2]).catch((error: unknown) => {
                   useUi.getState().setError(error instanceof Error ? error.message : "Word download failed");
@@ -393,7 +395,7 @@ export function renderInline(text: string, keyBase = "i"): ReactNode[] {
               }}
             >
               {renderInline(link.label, key())}
-            </button>,
+            </Button>,
           );
         } else if (url) {
           out.push(

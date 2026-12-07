@@ -4,6 +4,7 @@ import re
 from io import BytesIO
 
 from docx import Document
+from docx.oxml.ns import qn
 
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.+)$")
 LIST_ITEM = re.compile(r"^\s*(?:([-+*])|(\d+[.)]))\s+(.+)$")
@@ -34,6 +35,10 @@ def _cells(line: str) -> list[str]:
 
 def export_reply_as_word(content: str) -> bytes:
     document = Document()
+    for style in document.styles:
+        fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
+        fonts.attrib.pop(qn("w:eastAsiaTheme"), None)
+        fonts.set(qn("w:eastAsia"), "Microsoft YaHei")
     lines = INVALID_XML.sub("", content).splitlines()
     index = 0
     fence = ""

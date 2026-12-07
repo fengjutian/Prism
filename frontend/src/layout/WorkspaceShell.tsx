@@ -263,7 +263,13 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               <kbd>Ctrl K</kbd>
             </ShadButton>
             {view === "chat" && activeAgent && (
-              <Button type="primary" icon={<Plus size={16} />} onClick={() => void createConversation()}>
+              <Button
+                type="primary"
+                size="small"
+                className="workspace-new-conversation"
+                icon={<Plus size={14} aria-hidden="true" />}
+                onClick={() => void createConversation()}
+              >
                 {t("新建会话")}
               </Button>
             )}
