@@ -3,7 +3,14 @@
 覆盖顺序断言：未注册 → 参数不合法 → 策略拒绝 → 执行失败，每一步都留痕。
 """
 
+import sqlite3
+from contextlib import closing
+
 import pytest
+
+from app.core.config import settings
+from app.db.session import engine
+from app.services.tooling import tool_gateway
 
 
 def _invoke(client, agent, tool_name, arguments, **extra):
@@ -23,6 +30,27 @@ def test_allowed_invocation_succeeds(client, agent, allow_echo):
     assert body["result"] == {"text": "hello"}
     assert body["run_id"].startswith("run_")
     assert body["invocation_id"]
+
+
+def test_web_tool_releases_sqlite_write_lock_before_fetch(client, agent, monkeypatch):
+    monkeypatch.setattr(settings, "web_fetch_enabled", True)
+    response = client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "web_fetch", "effect": "allow", "priority": 100},
+    )
+    assert response.status_code == 201
+
+    async def fetch_with_concurrent_writer(tool_name, _arguments):
+        assert tool_name == "web_fetch"
+        with closing(sqlite3.connect(engine.url.database, timeout=0)) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.rollback()
+        return {"text": "example"}
+
+    monkeypatch.setattr(tool_gateway, "run_web_tool", fetch_with_concurrent_writer)
+    response = _invoke(client, agent, "web_fetch", {"url": "https://example.com"})
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "succeeded"
 
 
 def test_invocation_records_conversation(client, agent, conversation, allow_echo):

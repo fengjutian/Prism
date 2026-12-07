@@ -377,9 +377,22 @@ class ToolGateway:
 
                 result = await run_memory_tool(tool.name, arguments, db=self._db, agent_id=agent_id)
             elif tool.execution_type == "builtin" and tool.name in WEB_TOOL_NAMES:
-                # 联网检索要发 HTTP，但已经是 async（httpx.AsyncClient），
-                # 不占线程池；SSRF / 出网治理在工具实现里。
-                result = await run_web_tool(tool.name, arguments)
+                # Persist the invocation before HTTP so SQLite can serve other sessions.
+                web_tool_name = tool.name
+                invocation.status = "running"
+                self._db.commit()
+                try:
+                    result = await run_web_tool(web_tool_name, arguments)
+                except AppError:
+                    raise  # The gateway records the tool error and audit below.
+                except (asyncio.CancelledError, Exception) as exc:
+                    invocation.status = STATUS_FAILED
+                    invocation.error_code = (
+                        "run_cancelled" if isinstance(exc, asyncio.CancelledError) else "internal_error"
+                    )
+                    invocation.finished_at = now_utc()
+                    self._db.commit()
+                    raise
             elif tool.execution_type == "builtin" and tool.name == DELIVER_TOOL:
                 # 交付要读产物表并做租户可读性判断，走网关分支。
                 result = run_deliver_tool(self._db, arguments)

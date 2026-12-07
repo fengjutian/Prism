@@ -1009,7 +1009,7 @@ class AgentRuntime:
         # 续跑与非流式对话共用同一条循环：只是起始轮次不同。
         from app.services.agents.agent_harness import HarnessRun
 
-        return await HarnessRun(self, db, state).run(commit_before_model=True)
+        return await HarnessRun(self, db, state).run()
 
     async def _ensure_summary(
         self,
@@ -1051,6 +1051,8 @@ class AgentRuntime:
             agent_id=agent.id,
             key_id=principal_key_id_var.get(),
         )
+        # Context summarization also waits on a model before the first harness turn.
+        db.commit()
         try:
             if settings.context_summary_limits_enabled:
                 outcome = await summarize_with_limits(
