@@ -68,7 +68,7 @@ class IoStatusBlock(ctypes.Structure):
     _fields_ = [("status", ctypes.c_void_p), ("information", ctypes.c_size_t)]
 
 
-def create_relative_file(parent: Path, name: str) -> int:
+def create_relative_file(parent: Path, name: str, *, create_directory: bool = False) -> int:
     """Create one new leaf. The caller validates the leaf before invoking this function."""
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     open_dir = kernel.CreateFileW
@@ -136,15 +136,18 @@ def create_relative_file(parent: Path, name: str) -> int:
             ctypes.byref(attrs),
             ctypes.byref(status_block),
             None,
-            0x80,
+            0x10 if create_directory else 0x80,
             0,
             2,
-            0x60,
+            0x21 if create_directory else 0x60,
             None,
             0,
         )
         if status < 0:
-            raise OSError(f"Exclusive file creation failed: {status & 0xFFFFFFFF:#x}")
+            raise OSError(f"Exclusive creation failed: {status & 0xFFFFFFFF:#x}")
+        if create_directory:
+            close(result)
+            return 0
         try:
             return msvcrt.open_osfhandle(result.value, os.O_WRONLY | os.O_BINARY)
         except BaseException:

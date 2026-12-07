@@ -21,7 +21,8 @@ TOOL_NAME = "local_directory.read"
 WRITE_TOOL_NAME = "local_directory.modify"
 CREATE_TOOL_NAME = "local_directory.create"
 EDIT_TOOL_NAME = "local_directory.edit"
-LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME})
+MKDIR_TOOL_NAME = "local_directory.mkdir"
+LOCAL_DIRECTORY_WRITE_TOOLS = frozenset({WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME})
 LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
@@ -52,6 +53,20 @@ def local_directory_grant_key() -> str | None:
 
 
 def ensure_local_directory_tool(db: Session) -> None:
+    if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MKDIR_TOOL_NAME)):
+        db.add(
+            ToolDefinition(
+                name=MKDIR_TOOL_NAME,
+                description="Create one directory inside the authorized local directory. Its parent must already exist.",
+                execution_type="builtin",
+                input_schema={
+                    "type": "object",
+                    "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 1024}},
+                    "required": ["path"],
+                    "additionalProperties": False,
+                },
+            )
+        )
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return
     for name, description, read_only in (
@@ -259,6 +274,32 @@ def modify_local_file(
         before_write=before_write,
         expected_text=expected_text,
     )
+
+
+def make_local_directory(arguments: dict, *, grant_key: str | None = None) -> dict:
+    try:
+        root, current_key = _directory_snapshot()
+        if grant_key is not None and grant_key != current_key:
+            raise ValueError("Directory authorization has changed")
+        relative = arguments["path"]
+        parts = _file_parts(relative)
+        if os.name == "nt":
+            from app.services.tooling.windows_relative_create import create_relative_file
+
+            create_relative_file(root.joinpath(*parts[:-1]), parts[-1], create_directory=True)
+        else:
+            parent = _open_parent(root, parts)
+            try:
+                os.mkdir(parts[-1], mode=0o700, dir_fd=parent)
+            finally:
+                os.close(parent)
+        return {"path": relative, "created": True}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "无法创建目录。请确认路径在授权目录内、父目录已存在且目标尚未存在。",
+            status_code=422,
+        ) from exc
 
 
 def create_local_file(

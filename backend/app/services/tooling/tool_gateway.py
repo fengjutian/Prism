@@ -58,6 +58,7 @@ from app.services.tooling.local_directory import (
     EDIT_TOOL_NAME,
     LOCAL_DIRECTORY_TOOLS,
     LOCAL_DIRECTORY_WRITE_TOOLS,
+    MKDIR_TOOL_NAME,
     create_local_file,
     edit_local_file,
     modify_local_file,
@@ -497,6 +498,7 @@ class ToolGateway:
             elif (
                 tool.execution_type == "builtin"
                 and tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
+                and tool.name != MKDIR_TOOL_NAME
                 and agent_id
                 and agent is not None
                 and agent.local_directory_grant_key

@@ -45,7 +45,9 @@ from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import (
     LOCAL_DIRECTORY_TOOLS,
+    MKDIR_TOOL_NAME,
     create_local_file,
+    make_local_directory,
     modify_local_file,
     read_local_file,
 )
@@ -82,6 +84,7 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LOCAL_READ_TOOL: read_local_file,
     LOCAL_WRITE_TOOL: modify_local_file,
     LOCAL_CREATE_TOOL: create_local_file,
+    MKDIR_TOOL_NAME: make_local_directory,
     # 只读树工具：列目录 / 按模式找文件 / 全文检索（移植自 deepagents）。
     LIST_TOOL_NAME: list_local_directory,
     GLOB_TOOL_NAME: glob_local_directory,

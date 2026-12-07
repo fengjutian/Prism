@@ -152,6 +152,17 @@ def test_create_new_text_without_overwriting(folder):
     assert (folder / path).read_text(encoding="utf-8") == "你好"
 
 
+def test_mkdir_confines_creation_to_authorized_directory(folder):
+    from app.services.tooling.local_directory import make_local_directory
+
+    assert make_local_directory({"path": "assets"})["created"]
+    assert make_local_directory({"path": "assets/css"})["created"]
+    assert (folder / "assets/css").is_dir()
+    for path in ("assets", "../outside", "missing/child"):
+        with pytest.raises(AppError):
+            make_local_directory({"path": path})
+
+
 def test_create_refuses_external_parent(folder):
     external = folder.parent / "elsewhere"
     external.mkdir()
