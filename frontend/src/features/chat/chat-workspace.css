@@ -1,15 +1,11 @@
 .chat-workspace {
-  /* 对话内容列：贴着面板只留一档内边距，不再用 880px 的小栏宽把两侧空出来；
-     超宽屏用 1200px 封顶，避免一行文字被拉得太长。 */
-  --chat-column-max: 1200px;
-  --chat-inline-pad: 20px;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
   flex: 1;
   min-width: 0;
-  padding: var(--workspace-padding);
+  padding: 0;
   background: var(--subtle);
 }
 
@@ -102,9 +98,6 @@
 }
 
 @media (min-width: 1025px) {
-  .workspace-chat-body > .chat-workspace.has-history {
-    padding: 0;
-  }
   .chat-workspace.has-history > .sessions {
     border: 0;
     border-inline-end: 1px solid var(--line);
@@ -150,11 +143,11 @@
 }
 .chat-workspace .chat-transcript,
 .chat-workspace .composer {
-  width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
+  width: 100%;
   margin-inline: auto;
 }
 .chat-workspace .messages {
-  padding-inline: 0;
+  padding: 0;
 }
 .chat-tool-toggle {
   display: grid;
@@ -197,7 +190,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
+  width: 100%;
   margin: 0 auto 12px;
   padding: 12px;
   border: 1px solid var(--line);

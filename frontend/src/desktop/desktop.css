@@ -470,7 +470,7 @@ body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 16px 20px;
+  padding: 0;
 }
 
 .chat-workspace > .chat {
