@@ -1804,7 +1804,7 @@ async function downloadFile(path: string, filename: string): Promise<void> {
 
 /** 流式回调：服务端按 SSE 事件推送。 */
 export interface StreamHandlers {
-  onStarted?(runId: string): void;
+  onStarted?(runId: string, userMessageId?: string): void;
   onModelTurn?(turn: number): void;
   onDelta?(text: string): void;
   onToolCall?(tool: string): void;
@@ -1833,7 +1833,11 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
     return;
   }
 
-  if (event === "run.started") handlers.onStarted?.(String(payload.run_id ?? ""));
+  if (event === "run.started") {
+    const runId = String(payload.run_id ?? "");
+    if (typeof payload.user_message_id === "string") handlers.onStarted?.(runId, payload.user_message_id);
+    else handlers.onStarted?.(runId);
+  }
   else if (event === "model.turn_started" && typeof payload.turn === "number") handlers.onModelTurn?.(payload.turn);
   else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));
   else if (event === "tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));

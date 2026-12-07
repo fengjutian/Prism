@@ -159,7 +159,7 @@ interface ChatState {
   ) => Promise<void>;
   remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
-  activeRun: {conversationId: string; id: string} | null;
+  activeRun: {conversationId: string; id: string; userMessageId?: string} | null;
   stopping: boolean;
   interruptedReply: {
     conversationId: string;
@@ -446,8 +446,11 @@ export const useChat = create<ChatState>((set, get) => ({
       }
     };
     const applyCompleted = (payload: {user_message: Message; assistant_message: Message}) => {
-      if (payload.user_message.conversation_id !== conversationId ||
-          payload.assistant_message.conversation_id !== conversationId) return;
+      if (
+        payload.user_message.conversation_id !== conversationId ||
+        payload.assistant_message.conversation_id !== conversationId
+      )
+        return;
       settled = true;
       if (runs.get(conversationId) !== run) return;
       if (get().conversation?.id === conversationId) {
@@ -464,9 +467,9 @@ export const useChat = create<ChatState>((set, get) => ({
     };
 
     const handlers: StreamHandlers = {
-      onStarted: (id) => {
+      onStarted: (id, userMessageId) => {
         runId = id;
-        updateRun({activeRun: {conversationId, id}});
+        updateRun({activeRun: {conversationId, id, userMessageId}});
       },
       onDelta: (chunk) => updateRun({streamText: run.streamText + chunk}),
       onModelTurn: (turn) => updateRun({runProgress: {turn}}),
@@ -627,6 +630,7 @@ export const useChat = create<ChatState>((set, get) => ({
     try {
       const result = await api.forkConversation(conversation.id);
       const page = await api.conversations(conversation.agent_id);
+      if (get().conversation?.id !== conversation.id) return;
       set({conversations: page.items});
       await get().open(result.conversation);
       useUi

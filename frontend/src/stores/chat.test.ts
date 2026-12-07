@@ -120,6 +120,20 @@ describe("chat store", () => {
     expect(useChat.getState()).toMatchObject({conversation: other, input: "draft B"});
   });
 
+  it("isolates drafts between conversations of the same agent and rejects foreign messages", async () => {
+    const other = {...conversation, id: "c2"};
+    mocks.messages.mockResolvedValue({items: [userMessage]});
+    await useChat.getState().open(conversation);
+    useChat.getState().setInput("draft A");
+    await useChat.getState().open(other);
+    expect(useChat.getState()).toMatchObject({input: "", messages: []});
+    useChat.getState().setInput("draft B");
+    await useChat.getState().open(conversation);
+    expect(useChat.getState()).toMatchObject({input: "draft A", messages: [userMessage]});
+    await useChat.getState().open(other);
+    expect(useChat.getState().input).toBe("draft B");
+  });
+
   it("streams a reply and appends the persisted messages", async () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(

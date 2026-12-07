@@ -53,6 +53,7 @@ def test_stream_completed_carries_persisted_messages(client, conversation):
     events = stream_events(client, conversation["id"])
     completed = events[-1]
 
+    assert events[0]["user_message_id"] == completed["user_message"]["id"]
     assert completed["user_message"]["content"] == "你好"
     assert completed["assistant_message"]["role"] == "assistant"
 

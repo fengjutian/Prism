@@ -56,7 +56,7 @@ describe("帧 → 回调的映射", () => {
   it("事件名与 SSE 一致，载荷形状也一致", () => {
     const handlers = newHandlers();
 
-    dispatchWsEvent({type: "run.started", run_id: "r1", seq: 1}, handlers);
+    dispatchWsEvent({type: "run.started", run_id: "r1", user_message_id: "m1", seq: 1}, handlers);
     dispatchWsEvent({type: "delta", text: "你好", seq: 2}, handlers);
     dispatchWsEvent({type: "tool.call", tool: "echo", seq: 3}, handlers);
     dispatchWsEvent(
@@ -72,7 +72,7 @@ describe("帧 → 回调的映射", () => {
     dispatchWsEvent({type: "run.waiting_approval", approval_id: "ap1", tool: "echo", seq: 8}, handlers);
     dispatchWsEvent({type: "error", code: "validation_error", message: "坏了", seq: 9}, handlers);
 
-    expect(handlers.onStarted).toHaveBeenCalledWith("r1");
+    expect(handlers.onStarted).toHaveBeenCalledWith("r1", "m1");
     expect(handlers.onDelta).toHaveBeenCalledWith("你好");
     expect(handlers.onToolCall).toHaveBeenCalledWith("echo");
     expect(handlers.onToolResult).toHaveBeenCalledWith("echo", "ok", {v: 1}, "custom");

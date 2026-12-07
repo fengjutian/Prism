@@ -270,6 +270,7 @@ export function ChatPanel({
             </div>
             {activeAgent ? (
               <ChatComposer
+                key={activeAgent.id}
                 input={input}
                 busy={busy || preparing}
                 setInput={setInput}
@@ -397,7 +398,9 @@ export function ChatPanel({
               messages={messages}
               agent={activeAgent}
               busy={busy}
-              pendingText={pendingText}
+              pendingText={
+                messages.some((message) => message.id === activeRun?.userMessageId) ? "" : pendingText
+              }
               runStartedAt={runStartedAt}
               runProgress={runProgress}
               streamText={streamText}

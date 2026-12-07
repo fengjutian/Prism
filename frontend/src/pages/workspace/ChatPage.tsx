@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {useLayoutEffect, useRef, useState} from "react";
 import {ChatPanel} from "../../features/chat/ChatPanel";
 import {useActiveAgent, useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
@@ -36,7 +36,7 @@ export function ChatPage() {
   const changeKnowledgeFilters = useChat((state) => state.changeKnowledgeFilters);
   const setInput = useChat((state) => state.setInput);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (activeAgent && loadedAgentId !== activeAgent.id) void load(activeAgent.id);
   }, [activeAgent, loadedAgentId, load]);
 

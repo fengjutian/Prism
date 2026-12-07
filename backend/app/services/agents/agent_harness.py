@@ -435,7 +435,7 @@ class HarnessRun:
         hit = self._cache_hit()
         if hit is not None:
             user_message, assistant_message = self._finish_cache(hit)
-            yield {"type": "run.started", "run_id": self._state.run_id}
+            yield {"type": "run.started", "run_id": self._state.run_id, "user_message_id": user_message.id}
             yield {"type": "delta", "text": hit.response}
             yield {
                 "type": "completed",
@@ -476,7 +476,7 @@ class HarnessRun:
     def _frame(self, event: Any) -> dict[str, Any] | None:
         state = self._state
         if isinstance(event, RunStarted):
-            return {"type": "run.started", "run_id": event.run_id}
+            return {"type": "run.started", "run_id": event.run_id, "user_message_id": state.user_message.id}
         if isinstance(event, TurnStarted):
             return {"type": "model.turn_started", "turn": event.turn}
         if isinstance(event, HarnessDelta):
