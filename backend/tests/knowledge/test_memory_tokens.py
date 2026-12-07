@@ -57,16 +57,38 @@ def test_revoked_token_is_rejected(client):
     assert _rpc(client, created["token"], "initialize").status_code == 401
 
 
-def test_dedicated_workers_share_platform_token_revocation(client):
+def test_dedicated_workers_share_only_tenant_memory(client, agent):
     from fastapi.testclient import TestClient
 
     from app.memory_mcp_server import app
 
-    token = _create(client)
+    token = _create(client, read_only=False)
+    reader = _create(client, label="second-client")
+    private = client.post(
+        "/api/v1/memories", json={"content": "Private agent memory", "agent_id": agent["id"]},
+    ).json()
     with TestClient(app) as first, TestClient(app) as second:
         assert first.get("/api/v1/memories/tokens").status_code == 404
         assert _rpc(first, token["token"], "initialize").status_code == 200
         assert _rpc(second, token["token"], "initialize").status_code == 200
+        saved = _rpc(
+            first, token["token"], "tools/call",
+            {"name": "memory_save", "arguments": {"content": "Shared worker memory"}},
+        )
+        assert not saved.json()["result"].get("isError")
+        found = _rpc(
+            second, reader["token"], "tools/call",
+            {"name": "memory_search", "arguments": {"query": "Shared worker memory"}},
+        )
+        assert "Shared worker memory" in found.json()["result"]["content"][0]["text"]
+        for name, arguments in (
+            ("memory_search", {"query": "Private agent memory"}),
+            ("memory_get", {"id": private["id"]}),
+        ):
+            result = _rpc(second, reader["token"], "tools/call", {"name": name, "arguments": arguments})
+            assert "Private agent memory" not in result.text
+        selected = client.get("/api/v1/memories", params={"agent_id": agent["id"]}).json()
+        assert [item["id"] for item in selected["items"]] == [private["id"]]
         assert client.delete(f"/api/v1/memories/tokens/{token['id']}").status_code == 204
         assert _rpc(first, token["token"], "initialize").status_code == 401
         assert _rpc(second, token["token"], "initialize").status_code == 401

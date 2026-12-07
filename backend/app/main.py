@@ -60,6 +60,9 @@ def bootstrap_admin_key() -> None:
     with SessionLocal() as db:
         # 先确保默认租户存在，否则引导密钥会因为租户校验失败
         bootstrap_default_tenant(db)
+        if os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
+            db.commit()
+            return
         raw = ApiKeyService(db).ensure_bootstrap_admin(settings.bootstrap_admin_api_key)
 
     if raw:

@@ -279,7 +279,10 @@ fn stop_embedded_backend(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<BackendProcess>() {
         if let Ok(mut child) = state.0.lock() {
             if let Some(mut child) = child.take() {
-                drop(child.stdin.take());
+                if let Some(mut stdin) = child.stdin.take() {
+                    use std::io::Write;
+                    let _ = stdin.write_all(b"\n");
+                }
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
                 while std::time::Instant::now() < deadline {
                     match child.try_wait() {

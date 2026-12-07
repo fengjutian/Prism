@@ -303,9 +303,11 @@ class LibraryStore:
         query: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        shared_only: bool = False,
     ) -> tuple[list[MemoryItem], int]:
         collected: list[MemoryItem] = []
-        for scope in self._scopes(agent_id):
+        scopes = [None] if shared_only else [agent_id] if agent_id else self._scopes(None)
+        for scope in scopes:
             with open_memory(self.tenant_id, scope) as memory:
                 atoms = memory.search_atoms(query, limit=200) if query else memory.list_atoms(limit=200)
             collected.extend(self._item(atom, scope) for atom in atoms)
@@ -320,9 +322,9 @@ class LibraryStore:
                 return self._item(atom, scope)
         return None
 
-    def detail(self, atom_id: str) -> dict[str, Any] | None:
+    def detail(self, atom_id: str, *, shared_only: bool = False) -> dict[str, Any] | None:
         """一条记忆的完整证据链：断言、原话、来源事件、标注。"""
-        for scope in [*self._agent_ids(), None]:
+        for scope in [None] if shared_only else self._scopes(None):
             with open_memory(self.tenant_id, scope) as memory:
                 atom = memory.get_atom(atom_id)
                 if atom is None:

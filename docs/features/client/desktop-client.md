@@ -146,7 +146,7 @@ Sidecar 直译是摩托车挎斗，在桌面软件中指“主程序旁边挂着
 | `backend/desktop_server.py` | 已写 | 冻结后端的启动入口，支持数据目录、端口、首次迁移 |
 | `backend/scripts/build_sidecar.py` | 已写 | PyInstaller 打包脚本，输出 Tauri externalBin |
 | `backend/requirements-desktop.txt` | 已写 | 打包依赖（PyInstaller） |
-| `frontend/src-tauri/src/lib.rs` | 部分完成 | 增加了 release 模式启动/停止 sidecar 的代码，**尚未重新编译验证** |
+| `frontend/src-tauri/src/lib.rs` | 已接入 | release 模式启动 sidecar，并在退出时通过标准输入通知后端 |
 | `frontend/src-tauri/tauri.conf.json` | 部分完成 | 增加了 `externalBin` 配置，**尚未完成完整安装包验证** |
 | `frontend/src/client/config.ts` | 部分完成 | 打包默认地址改为 `http://127.0.0.1:18765/api/v1`，开发脚本覆盖为 8000 |
 | `frontend/src-tauri/binaries/` | 产物 | 生成的 sidecar exe，不应作为源码提交 |
@@ -185,20 +185,16 @@ frontend/src-tauri/binaries/agent-platform-backend-x86_64-pc-windows-msvc.exe
 
 ### 4.5 已知问题
 
-- **Rust 集成未验证**：加入 `tauri-plugin-shell` 和 sidecar 生命周期代码后，
-  尚未完成编译、启动、退出清理的完整验证。
-- **PyInstaller 数据收集不完整**：构建日志显示 `rapidocr` 和 `onnxruntime`
-  被当作非包处理；OCR 相关模型/运行库可能缺失。图片 OCR 能力需要单独验证。
+- **安装包验收**：仍需在干净 Windows 环境验证安装、升级、卸载和关闭窗口后的进程清理。
+- **OCR**：构建脚本会检查 RapidOCR、ONNX Runtime 和 PyMuPDF，并用打包产物执行 PDF OCR 冒烟检查。
 - **独立 sidecar 首次启动失败已定位但未完成复验**：初始版本在导入
   `app.main` 后才 `chdir`，导致迁移库和运行库可能指向不同 SQLite 文件；
   `desktop_server.py` 已改为在导入前准备数据目录，但修复版构建被中止，
   尚未复测。
-- **默认密码不安全**：`admin / admin` 只适合本地演示；正式发布前必须改成
-  首次启动生成密码或引导设置密码。
 - **体积与启动时间**：当前 onefile 约 47.7 MiB；完整安装包会更大，首次启动
   需要解压。
-- **升级与备份**：sidecar 与客户端版本绑定，升级/回滚、数据库备份、迁移失败
-  恢复都还没有产品化。
+- **升级与恢复**：sidecar 与客户端版本绑定。升级前保存 SQLite 快照，失败后可手工恢复。
+  自动回滚仍待实现。
 
 ### 4.6 结论
 
@@ -206,8 +202,8 @@ frontend/src-tauri/binaries/agent-platform-backend-x86_64-pc-windows-msvc.exe
 
 1. 重新编译 Rust 并验证 sidecar 能启动、健康检查通过、窗口关闭后进程退出；
 2. 验证 OCR、技能市场、知识库、文件上传等依赖数据/外部程序的功能；
-3. 设计并实现首次启动管理员密码设置；
-4. 增加数据库备份/恢复和版本升级策略；
+3. 在新安装上通过客户端创建管理员并验证重启后可登录；
+4. 使用旧版本数据验证迁移前备份和恢复；
 5. 在干净 Windows 机器上做安装、卸载、升级测试。
 
 在此之前，交付方式应保持为：**开发模式一条命令启动前后端；正式安装包连接

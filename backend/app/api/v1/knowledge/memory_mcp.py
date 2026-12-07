@@ -85,13 +85,13 @@ def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db
         if not query:
             return _text("query 不能为空", error=True)
         limit = int(arguments.get("limit") or 8)
-        items, total = store.list(query=query, limit=limit)
+        items, total = store.list(query=query, limit=limit, shared_only=True)
         lines = [f"共 {total} 条，返回 {len(items)} 条："]
         lines += [f"- [{item.id}] {item.content}" for item in items]
         return _text("\n".join(lines))
 
     if name == "memory_get":
-        detail = store.detail(str(arguments.get("id") or ""))
+        detail = store.detail(str(arguments.get("id") or ""), shared_only=True)
         if detail is None:
             return _text("没有这条记忆", error=True)
         evidence = "\n".join(f"> {event['content']}" for event in detail["evidence"])

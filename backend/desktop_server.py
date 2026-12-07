@@ -63,6 +63,7 @@ def main() -> None:
         port=port,
         log_level=os.environ.get("LOG_LEVEL", "info").lower(),
         access_log=False,
+        timeout_graceful_shutdown=5,
     ))
     if os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
         # EOF also covers abrupt exit of the Tauri host. Let the frozen

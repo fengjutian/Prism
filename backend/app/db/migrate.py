@@ -6,19 +6,20 @@ schema 变更从此只有迁移这一条真相。
 
 from __future__ import annotations
 
-from pathlib import Path
 import os
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 from tempfile import NamedTemporaryFile
+
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 
 from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from app.core.config import settings
-from sqlalchemy import create_engine
-from sqlalchemy.engine import make_url
 
 # backend/app/db/migrate.py -> backend/
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
