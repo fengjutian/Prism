@@ -130,6 +130,11 @@ describe("对话消息区", () => {
     expect(html).not.toContain("<strong>");
   });
 
+  it("从本次发送时间起算等待时长", () => {
+    const html = render({busy: true, runStartedAt: Date.now() - 65_000});
+    expect(html).toContain("已等待 1:05");
+  });
+
   it("流式输出按 Markdown 渲染并带运行中标记", () => {
     const html = render({busy: true, streamText: "**进行中**"});
     expect(html).toContain("<strong>进行中</strong>");

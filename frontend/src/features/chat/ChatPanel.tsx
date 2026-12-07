@@ -97,6 +97,7 @@ export function ChatPanel({
   const loadAgents = useWorkspace((state) => state.load);
   const messagesLoading = useChat((state) => state.messagesLoading);
   const activeRun = useChat((state) => state.activeRun);
+  const runStartedAt = useChat((state) => state.runStartedAt);
   const stopping = useChat((state) => state.stopping);
   const stop = useChat((state) => state.stop);
   const interruptedReply = useChat((state) => state.interruptedReply);
@@ -329,6 +330,7 @@ export function ChatPanel({
               agent={activeAgent}
               busy={busy}
               pendingText={pendingText}
+              runStartedAt={runStartedAt}
               streamText={streamText}
               streamLogs={streamLogs}
               renderActions={(id, content) => {

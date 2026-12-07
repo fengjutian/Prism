@@ -1,5 +1,5 @@
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
-import {useEffect, useMemo, useRef} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {
@@ -28,11 +28,24 @@ export interface ChatMessagesProps {
   agent: Agent | null;
   busy: boolean;
   pendingText: string;
+  runStartedAt?: number | null;
   streamText: string;
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
   /** 消息区尾部的内容：命令结果卡片、工具结果、空态等。 */
   children?: ReactNode;
+}
+
+function ThinkingIndicator({startedAt}: {startedAt: number}) {
+  const {t} = usePreferences();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return <TypingIndicator content={t("正在思考… · 已等待 {0}", elapsed)} />;
 }
 
 /** 一条待渲染的气泡：历史消息与运行中的临时气泡统一成同一种形状。 */
@@ -104,6 +117,7 @@ export function ChatMessages({
   agent,
   busy,
   pendingText,
+  runStartedAt,
   streamText,
   streamLogs,
   renderActions,
@@ -205,7 +219,9 @@ export function ChatMessages({
           </Avatar>
           <CsMessage.Header sender={agentName} sentTime="" />
           <CsMessage.CustomContent>
-            <TypingIndicator content={t("正在思考…")} />
+            {runStartedAt == null ? <TypingIndicator content={t("正在思考…")} /> : (
+              <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} />
+            )}
           </CsMessage.CustomContent>
         </CsMessage>
       )}

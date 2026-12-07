@@ -139,6 +139,7 @@ interface ChatState {
   input: string;
   busy: boolean;
   pendingText: string;
+  runStartedAt: number | null;
   streamText: string;
   streamTools: string[];
   /** 工具结果的完整载荷：渲染宿主要拿到原始返回值才能画表格/键值表。 */
@@ -204,6 +205,7 @@ export const useChat = create<ChatState>((set, get) => ({
   input: "",
   busy: false,
   pendingText: "",
+  runStartedAt: null,
   streamText: "",
   streamTools: [],
   streamToolResults: [],
@@ -329,6 +331,7 @@ export const useChat = create<ChatState>((set, get) => ({
       ...(replayText === undefined && {input: ""}),
       busy: true,
       interruptedReply: null,
+      runStartedAt: Date.now(),
       pendingText: [text, ...files.map((file) => file.name)].filter(Boolean).join("\n"),
       streamText: "",
       streamTools: [],
@@ -436,7 +439,7 @@ export const useChat = create<ChatState>((set, get) => ({
     } finally {
       // 工具结果**不在这里清空**：运行结束后用户还要能回看结果。
       // 它在下一次 send 起手或 reset 时才清。
-      set({busy: false, activeRun: null, stopping: false, pendingText: "", streamText: "", streamTools: [], streamLogs: []});
+      set({busy: false, activeRun: null, stopping: false, pendingText: "", runStartedAt: null, streamText: "", streamTools: [], streamLogs: []});
     }
   },
 
@@ -584,6 +587,7 @@ export const useChat = create<ChatState>((set, get) => ({
       input: "",
       busy: false,
       pendingText: "",
+      runStartedAt: null,
       streamText: "",
       streamTools: [],
       streamToolResults: [],
