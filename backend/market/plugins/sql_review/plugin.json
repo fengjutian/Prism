@@ -1,0 +1,15 @@
+{
+  "id": "sql_review",
+  "version": "1.0.0",
+  "kind": "skill",
+  "description": "评审 SQL 与迁移脚本，重点看索引、事务、锁与 NULL 语义",
+  "icon": "🧱",
+  "group": "engineering",
+  "market": {
+    "title": "SQL 评审",
+    "author": "平台内置",
+    "category": "engineering",
+    "tags": ["skill", "sql", "database"],
+    "summary": "可导入技能库的 SQL / 迁移检查清单"
+  }
+}

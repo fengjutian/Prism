@@ -1,0 +1,15 @@
+{
+  "id": "incident_postmortem",
+  "version": "1.0.0",
+  "kind": "skill",
+  "description": "把一次故障整理成可复盘的复盘：时间线、影响面、根因与可执行的改进项",
+  "icon": "🧯",
+  "group": "ops",
+  "market": {
+    "title": "故障复盘",
+    "author": "平台内置",
+    "category": "ops",
+    "tags": ["skill", "incident", "postmortem"],
+    "summary": "可导入技能库的复盘模板"
+  }
+}

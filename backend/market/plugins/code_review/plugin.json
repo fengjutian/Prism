@@ -1,0 +1,15 @@
+{
+  "id": "code_review",
+  "version": "1.0.0",
+  "kind": "skill",
+  "description": "按「阻断 / 建议」两级做代码评审，覆盖正确性、安全、性能与测试",
+  "icon": "🔍",
+  "group": "engineering",
+  "market": {
+    "title": "代码评审",
+    "author": "平台内置",
+    "category": "engineering",
+    "tags": ["skill", "review", "code"],
+    "summary": "可导入技能库的 PR 评审清单"
+  }
+}

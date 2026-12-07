@@ -16,7 +16,7 @@ from app.services.integrations import plugin_market, plugins
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 
 # 市场目录随代码发布；至少要这么多条目，少了说明有人把供给删了。
-MIN_BUILTIN_PLUGINS = 16
+MIN_BUILTIN_PLUGINS = 22
 
 
 @pytest.fixture(scope="module")
@@ -133,6 +133,8 @@ SMOKE_ARGS = {
     "text_diff": {"before": "a\nb\n", "after": "a\nc\n"},
     "cron_describe": {"expression": "0 9 * * 1-5", "count": 2},
     "webhook_send": {"text": "巡检完成", "dry_run": True},
+    "ip_calc": {"cidr": "10.0.0.0/24", "address": "10.0.0.7"},
+    "url_toolkit": {"url": "https://example.com/a?b=1&utm_source=x", "strip_tracking": True},
 }
 
 
@@ -419,3 +421,66 @@ def test_webhook_send_denies_private_network(entries):
             config={"webhook_url": "http://127.0.0.1:9/hook"},
         )
     assert "非公网" in str(excinfo.value)
+
+
+def test_ip_calc_reports_range_and_membership(entries):
+    result = _run(
+        _entry(entries, "ip_calc"),
+        {"cidr": "10.0.0.0/24", "address": "10.0.0.7"},
+    )
+    assert result["network"] == "10.0.0.0"
+    assert result["broadcast"] == "10.0.0.255"
+    assert result["first_host"] == "10.0.0.1"
+    assert result["last_host"] == "10.0.0.254"
+    assert result["num_addresses"] == 256
+    assert result["address_in_network"] is True
+    assert result["is_private"] is True
+
+
+def test_ip_calc_slash_31_has_no_host_math(entries):
+    result = _run(_entry(entries, "ip_calc"), {"cidr": "10.0.0.0/31"})
+    assert result["first_host"] == "10.0.0.0"
+    assert result["last_host"] == "10.0.0.1"
+
+
+def test_url_toolkit_parses_and_strips_tracking(entries):
+    result = _run(
+        _entry(entries, "url_toolkit"),
+        {"url": "HTTPS://Example.com:443/a?b=1&utm_source=x&b=2", "strip_tracking": True},
+    )
+    assert result["scheme"] == "https"
+    assert result["host"] == "example.com"
+    assert result["query"] == {"b": ["1", "2"]}
+    assert result["removed_tracking"] == 1
+    assert "utm_source" not in result["normalized"]
+
+
+def test_path_guard_denies_sensitive_paths(entries):
+    entry = _entry(entries, "path_guard")
+    denied = _run_hook(
+        entry,
+        {
+            "event": "before_tool",
+            "tool": "local_directory.read",
+            "arguments": {"path": "config/.env"},
+        },
+    )
+    assert "凭据" in denied["deny"] or "敏感" in denied["deny"]
+
+    allowed = _run_hook(
+        entry,
+        {
+            "event": "before_tool",
+            "tool": "local_directory.read",
+            "arguments": {"path": "src/app.ts"},
+        },
+    )
+    assert "deny" not in allowed
+
+
+def test_path_guard_ignores_other_tools(entries):
+    body = _run_hook(
+        _entry(entries, "path_guard"),
+        {"event": "before_tool", "tool": "echo", "arguments": {"text": ".env"}},
+    )
+    assert "deny" not in body

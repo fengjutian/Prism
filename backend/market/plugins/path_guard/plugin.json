@@ -1,0 +1,19 @@
+{
+  "id": "path_guard",
+  "version": "1.0.0",
+  "kind": "hook",
+  "description": "在 local_directory.* 调用前拦下敏感路径（.env、.git、私钥、凭据文件）",
+  "icon": "🚧",
+  "group": "ops",
+  "entry": "hook.py",
+  "hooks": ["before_tool"],
+  "timeout_seconds": 3,
+  "permissions": ["read:text"],
+  "market": {
+    "title": "敏感路径守卫",
+    "author": "平台内置",
+    "category": "security",
+    "tags": ["hook", "security", "filesystem"],
+    "summary": "挡住 .env / .git / 私钥等路径"
+  }
+}

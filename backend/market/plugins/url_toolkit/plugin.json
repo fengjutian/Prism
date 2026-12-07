@@ -1,0 +1,39 @@
+{
+  "id": "url_toolkit",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "解析 URL 的各个组成部分、把 query 展开成对象，并输出规范化地址（可选去除 utm 跟踪参数）",
+  "icon": "🔗",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "url": {"type": "string", "maxLength": 4000},
+      "add_query": {
+        "type": "object",
+        "additionalProperties": {"type": "string"},
+        "description": "追加或覆盖的 query 参数"
+      },
+      "strip_tracking": {
+        "type": "boolean",
+        "default": false,
+        "description": "去掉 utm_*、fbclid、gclid 等跟踪参数"
+      }
+    },
+    "required": ["url"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [],
+  "ui": {"renderer": "json"},
+  "market": {
+    "title": "URL 工具",
+    "author": "平台内置",
+    "category": "developer",
+    "tags": ["url", "query", "parse"],
+    "summary": "拆 URL、改 query、去跟踪参数"
+  },
+  "command": ["python", "main.py"]
+}

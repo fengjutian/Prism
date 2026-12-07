@@ -1,0 +1,30 @@
+{
+  "id": "ip_calc",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "计算网段的网络地址、掩码、广播地址、可用主机范围，并判断某个 IP 是否在网段内",
+  "icon": "🧭",
+  "group": "ops",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "cidr": {"type": "string", "maxLength": 64, "description": "网段，如 10.0.0.0/24 或 2001:db8::/32"},
+      "address": {"type": "string", "maxLength": 64, "description": "可选：判断这个 IP 是否属于该网段"}
+    },
+    "required": ["cidr"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [],
+  "ui": {"renderer": "keyvalue"},
+  "market": {
+    "title": "网段计算",
+    "author": "平台内置",
+    "category": "ops",
+    "tags": ["network", "cidr", "ip"],
+    "summary": "CIDR 的地址范围与归属判断"
+  },
+  "command": ["python", "main.py"]
+}

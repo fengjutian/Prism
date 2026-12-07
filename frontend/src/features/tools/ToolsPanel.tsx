@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {
   Alert,
   Button,
@@ -83,7 +83,10 @@ export function ToolsPanel({
   const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
   const [mcpMarket, setMcpMarket] = useState<McpMarketEntry[]>([]);
   const [marketQuery, setMarketQuery] = useState("");
+  const [marketKind, setMarketKind] = useState<"all" | MarketPlugin["kind"]>("all");
+  const [marketCategory, setMarketCategory] = useState("all");
   const [marketLoading, setMarketLoading] = useState(false);
+  const [marketFailed, setMarketFailed] = useState(false);
   const [audits, setAudits] = useState<AuditLog[]>([]);
   const [auditActions, setAuditActions] = useState<string[]>([]);
   const [auditAction, setAuditAction] = useState<string | undefined>(undefined);
@@ -147,6 +150,37 @@ export function ToolsPanel({
     [onError],
   );
 
+  const marketCategories = useMemo(
+    () => [...new Set(market.map((item) => item.category).filter(Boolean))].sort(),
+    [market],
+  );
+
+  /**
+   * 市场是**本地目录**：全量拉一次，筛选在客户端做。
+   * 这样输入即过滤，也不用为每次键盘输入打一次服务端；
+   * 「刷新」按钮才重新扫描目录（运维刚投放了新包时用）。
+   */
+  const visibleMarket = useMemo(() => {
+    const keyword = marketQuery.trim().toLowerCase();
+    return market.filter((item) => {
+      if (marketKind !== "all" && item.kind !== marketKind) return false;
+      if (marketCategory !== "all" && item.category !== marketCategory) return false;
+      if (!keyword) return true;
+      const haystack = [
+        item.id,
+        item.title,
+        item.summary,
+        item.description,
+        item.author,
+        item.category,
+        ...item.tags,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(keyword);
+    });
+  }, [market, marketKind, marketCategory, marketQuery]);
+
   const reload = useCallback(async () => {
     // 每次重载先复位故障标记：上一次失败不该永久挂在界面上
     setFailed((prev) => ({...prev, plugins: false, hooks: false}));
@@ -175,6 +209,26 @@ export function ToolsPanel({
       onError(err);
     } finally {
       setLoading(false);
+    }
+  }, [onError]);
+
+  /**
+   * 插件市场：进入页面就拉一次。
+   *
+   * 之前只在点「搜索」/ 安装后调用，首屏 `market` 恒为空，空态文案
+   * 「市场里没有可用插件」会被读成「真的没有」——而真相是**还没请求**。
+   * 失败也单独标记：拿不到列表和列表为空是两件事。
+   */
+  const reloadMarket = useCallback(async () => {
+    setMarketLoading(true);
+    setMarketFailed(false);
+    try {
+      setMarket(await api.marketPlugins());
+    } catch (err) {
+      setMarketFailed(true);
+      onError(err);
+    } finally {
+      setMarketLoading(false);
     }
   }, [onError]);
 
@@ -238,6 +292,9 @@ export function ToolsPanel({
   useEffect(() => {
     void reload();
   }, [reload]);
+  useEffect(() => {
+    void reloadMarket();
+  }, [reloadMarket]);
   useEffect(() => {
     void loadTools(toolPage, toolPageSize);
   }, [loadTools, toolPage, toolPageSize]);
@@ -309,22 +366,11 @@ export function ToolsPanel({
     }
   }
 
-  async function reloadMarket(query?: string) {
-    setMarketLoading(true);
-    try {
-      setMarket(await api.marketPlugins(query));
-    } catch (err) {
-      onError(err);
-    } finally {
-      setMarketLoading(false);
-    }
-  }
-
   async function uploadMarketPackage(file: File) {
     setBusy(true);
     try {
       await api.uploadMarketPackage(file);
-      await reloadMarket(marketQuery || undefined);
+      await reloadMarket();
     } catch (err) {
       onError(err);
     } finally {
@@ -336,11 +382,7 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.installMarketPlugin(item.id);
-      await Promise.all([
-        reloadMarket(marketQuery || undefined),
-        reload(),
-        loadTools(toolPage, toolPageSize),
-      ]);
+      await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
     } catch (err) {
       onError(err);
     } finally {
@@ -352,11 +394,7 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.uninstallMarketPlugin(item.id);
-      await Promise.all([
-        reloadMarket(marketQuery || undefined),
-        reload(),
-        loadTools(toolPage, toolPageSize),
-      ]);
+      await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
     } catch (err) {
       onError(err);
     } finally {
@@ -446,11 +484,7 @@ export function ToolsPanel({
     setBusy(true);
     try {
       await api.upgradeMarketPlugin(item.id);
-      await Promise.all([
-        reloadMarket(marketQuery || undefined),
-        reload(),
-        loadTools(toolPage, toolPageSize),
-      ]);
+      await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
     } catch (err) {
       onError(err);
     } finally {
@@ -926,18 +960,40 @@ export function ToolsPanel({
                     size="small"
                     style={{width: 220}}
                     allowClear
-                    placeholder={t("搜索插件")}
+                    placeholder={t("搜索插件（名称 / 描述 / 标签）")}
                     value={marketQuery}
                     onChange={(event) => setMarketQuery(event.target.value)}
-                    onPressEnter={() => void reloadMarket(marketQuery || undefined)}
                   />
-                  <Button
+                  <Select
                     size="small"
-                    loading={marketLoading}
-                    onClick={() => void reloadMarket(marketQuery || undefined)}
-                  >
-                    {t("搜索")}
+                    style={{width: 110}}
+                    value={marketKind}
+                    onChange={(value) => setMarketKind(value as "all" | MarketPlugin["kind"])}
+                    options={[
+                      {value: "all", label: t("全部类型")},
+                      {value: "tool", label: t("工具")},
+                      {value: "hook", label: t("钩子")},
+                      {value: "skill", label: t("技能")},
+                    ]}
+                  />
+                  <Select
+                    size="small"
+                    style={{width: 140}}
+                    value={marketCategory}
+                    onChange={(value) => setMarketCategory(String(value))}
+                    options={[
+                      {value: "all", label: t("全部分类")},
+                      ...marketCategories.map((category) => ({value: category, label: category})),
+                    ]}
+                  />
+                  <Button size="small" loading={marketLoading} onClick={() => void reloadMarket()}>
+                    {t("刷新")}
                   </Button>
+                  <Typography.Text type="secondary">
+                    {visibleMarket.length === market.length
+                      ? t("共 {0} 个插件", market.length)
+                      : t("显示 {0} / {1} 个", visibleMarket.length, market.length)}
+                  </Typography.Text>
                   {canManageMarket && (
                     <Upload
                       accept=".zip"
@@ -954,10 +1010,19 @@ export function ToolsPanel({
                 <List
                   size="small"
                   loading={marketLoading}
-                  dataSource={market}
+                  dataSource={visibleMarket}
                   locale={{
                     emptyText: (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("市场里没有可用插件。")} />
+                      <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={
+                          marketFailed
+                            ? t("插件市场加载失败，点「刷新」重试。")
+                            : market.length && !visibleMarket.length
+                              ? t("没有匹配的插件，换个关键词或分类试试。")
+                              : t("市场里没有可用插件。")
+                        }
+                      />
                     ),
                   }}
                   renderItem={(item) => (

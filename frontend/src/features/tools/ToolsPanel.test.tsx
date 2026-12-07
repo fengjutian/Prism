@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+﻿import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
@@ -187,6 +187,15 @@ describe("插件分区", () => {
     expect(html).toContain("自带界面");
   });
 
+  it("进入页面就拉市场，不必先点搜索", async () => {
+    await render();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mocks.marketPlugins).toHaveBeenCalled();
+    expect(document.body.innerHTML).toContain("已装 v1.2.0");
+  });
+
   it("按 kind 给出不同动作", async () => {
     await render();
     const html = document.body.innerHTML;
@@ -198,7 +207,7 @@ describe("插件分区", () => {
 
   it("市场里标出新版本并给出升级按钮", async () => {
     await render();
-    clickByText("搜索");
+    clickByText("刷新");
     await act(async () => {
       await Promise.resolve();
     });
@@ -211,7 +220,7 @@ describe("插件分区", () => {
 
   it("升级会调用升级接口", async () => {
     await render();
-    clickByText("搜索");
+    clickByText("刷新");
     await act(async () => {
       await Promise.resolve();
     });

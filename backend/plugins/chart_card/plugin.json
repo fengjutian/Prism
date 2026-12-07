@@ -1,0 +1,53 @@
+{
+  "id": "chart_card",
+  "version": "1.0.0",
+  "kind": "tool",
+  "description": "把一组标签与数值渲染成柱状图 / 折线图 / 饼图卡片（自带界面，SVG 绘制）",
+  "icon": "📈",
+  "group": "tools",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "kind": {"type": "string", "enum": ["bar", "line", "pie"], "default": "bar"},
+      "title": {"type": "string", "maxLength": 200},
+      "labels": {
+        "type": "array",
+        "items": {"type": "string"},
+        "minItems": 1,
+        "maxItems": 50,
+        "description": "横轴标签（饼图为扇区名）"
+      },
+      "series": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {"type": "string", "maxLength": 60},
+            "values": {"type": "array", "items": {"type": "number"}}
+          },
+          "required": ["name", "values"],
+          "additionalProperties": false
+        },
+        "description": "一条或多条数据；每条 values 长度必须等于 labels"
+      },
+      "show_values": {"type": "boolean", "default": true}
+    },
+    "required": ["labels", "series"],
+    "additionalProperties": false
+  },
+  "permissions": ["read:text"],
+  "timeout_seconds": 10,
+  "read_only": true,
+  "config_fields": [],
+  "ui": {"entry": "ui/dist/index.js"},
+  "market": {
+    "title": "图表卡片",
+    "author": "平台内置",
+    "category": "data",
+    "tags": ["chart", "svg", "ui"],
+    "summary": "柱状图 / 折线图 / 饼图，零依赖 SVG"
+  },
+  "command": ["python", "main.py"]
+}
