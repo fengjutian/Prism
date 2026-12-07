@@ -11,14 +11,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 657 | 397 |
-| 后端代码行 | ~125,000 | 82,053 |
-| API 路由模块 | 55 | 118 个文件、76 个 router、407 个端点 |
-| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 203 个 ts/tsx、82,916 行、27 个视图 |
-| 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 38 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.modify / office.exec / spawn_subagent / skill.* 5 个 / git.* 6 个） |
-| 测试 | 未见统计 | 203 个测试文件、2739 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
+| 后端 Python 文件 | 657 | 403 |
+| 后端代码行 | ~125,000 | 83,493 |
+| API 路由模块 | 55 | 119 个文件、77 个 router、416 个端点 |
+| 前端 | dashboard（React，含插件渲染宿主）+ desktop + mobile | 213 个 ts/tsx、85,440 行、28 个视图 |
+| 内建工具 | 26 个插件（air-quality、bilibili-anime、weather、tetris…） | 45 个（artifact.read / browser.click / browser.dom_tree / browser.eval_js / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.navigate / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.type / browser.wait / current_time / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.stat / office.exec / spawn_subagent / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
+| 测试 | 未见统计 | 206 个测试文件、2770 个用例函数（参数化展开前）+ 73 条 Rust 单测 |
 
-**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 82,053 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
+**结论先行**：代码量仍差约 1.5 倍（≈125,000 行 vs 83,493 行），但**第一层（不依赖外部基础设施）的差距已基本填平**；
 剩下的差距集中在插件生态、团队协作、多渠道、多模态与各种端。
 <!-- inventory-metrics:end -->
 
