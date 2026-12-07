@@ -18,6 +18,7 @@ from app.services.usage_reporting.costing import record_run_cost
 STATUS_RUNNING = "running"
 STATUS_SUCCEEDED = "succeeded"
 STATUS_FAILED = "failed"
+STATUS_CANCELLED = "cancelled"
 # 等待人工审批：检查点已落库，批准后从检查点续跑同一个 run
 STATUS_WAITING_APPROVAL = "waiting_approval"
 
@@ -87,7 +88,8 @@ def finalize_failure(
         run = Run(id=run_id, status=STATUS_FAILED, started_at=now_utc(), **fallback)
         db.add(run)
 
-    run.status = STATUS_FAILED
+    cancelled = error_code == "run_cancelled"
+    run.status = STATUS_CANCELLED if cancelled else STATUS_FAILED
     run.error_code = error_code
     run.error_message = error_message
     run.finished_at = now_utc()
@@ -97,7 +99,7 @@ def finalize_failure(
         RunEvent(
             run_id=run_id,
             seq=next_seq,
-            type="run.failed",
+            type="run.cancelled" if cancelled else "run.failed",
             payload={"error_code": error_code, "error_message": error_message},
         )
     )

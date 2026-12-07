@@ -157,6 +157,10 @@ interface ChatState {
   ) => Promise<void>;
   remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
+  activeRun: {conversationId: string; id: string} | null;
+  stopping: boolean;
+  interruptedReply: {conversationId: string; prompt: string; partial: string; message: string; retry: () => void} | null;
+  stop: () => Promise<void>;
   /** 执行一条服务端斜杠命令，结果落成一张卡片。 */
   executeSlash: (spec: SlashCommandSpec, args?: string) => Promise<boolean>;
   /** 清空命令结果卡片（切会话时用）。 */
@@ -176,6 +180,22 @@ interface ChatState {
 }
 
 export const useChat = create<ChatState>((set, get) => ({
+  activeRun: null,
+  stopping: false,
+  interruptedReply: null,
+  stop: async () => {
+    const {activeRun, stopping} = get();
+    if (!activeRun || stopping) return;
+    set({stopping: true});
+    try {
+      await api.cancelChatRun(activeRun.conversationId, activeRun.id);
+    } catch (error) {
+      if (get().activeRun === activeRun) {
+        set({stopping: false});
+        useUi.getState().handle(error);
+      }
+    }
+  },
   conversations: [],
   conversation: null,
   messages: [],
@@ -308,6 +328,7 @@ export const useChat = create<ChatState>((set, get) => ({
     set({
       ...(replayText === undefined && {input: ""}),
       busy: true,
+      interruptedReply: null,
       pendingText: [text, ...files.map((file) => file.name)].filter(Boolean).join("\n"),
       streamText: "",
       streamTools: [],
@@ -340,6 +361,7 @@ export const useChat = create<ChatState>((set, get) => ({
     const handlers: StreamHandlers = {
       onStarted: (id) => {
         runId = id;
+        set({activeRun: {conversationId, id}});
       },
       onDelta: (chunk) => set((current) => ({streamText: current.streamText + chunk})),
       onToolCall: (tool) => set((current) => ({streamTools: [...current.streamTools, tool]})),
@@ -359,8 +381,19 @@ export const useChat = create<ChatState>((set, get) => ({
       onError: (code, message) => {
         settled = true;
         failed = true;
-        ui.setError(`${code}: ${message}`);
-        if (replayText === undefined) set({input: text});
+        set((current) => ({
+          interruptedReply: {
+            conversationId,
+            prompt: current.pendingText,
+            partial: current.streamText,
+            message: code === "run_cancelled" ? tr("任务已停止") : message || code,
+            retry: () => {
+              if (get().conversation?.id === conversationId) {
+                void get().send(files, {...options, replayText: text});
+              }
+            },
+          },
+        }));
       },
     };
 
@@ -403,7 +436,7 @@ export const useChat = create<ChatState>((set, get) => ({
     } finally {
       // 工具结果**不在这里清空**：运行结束后用户还要能回看结果。
       // 它在下一次 send 起手或 reset 时才清。
-      set({busy: false, pendingText: "", streamText: "", streamTools: [], streamLogs: []});
+      set({busy: false, activeRun: null, stopping: false, pendingText: "", streamText: "", streamTools: [], streamLogs: []});
     }
   },
 

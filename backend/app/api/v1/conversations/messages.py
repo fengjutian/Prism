@@ -42,6 +42,28 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+@router.post("/conversations/{conversation_id}/runs/{run_id}/cancel", status_code=204)
+async def cancel_message_run(
+    conversation_id: str,
+    run_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+) -> Response:
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    channel = get_run_hub().get(run_id)
+    if (
+        channel is None
+        or channel.conversation_id != conversation_id
+        or channel.principal_key_id != principal.key_id
+        or channel.task is None
+    ):
+        raise AppError(ErrorCode.NOT_FOUND, "运行已结束或不可用", status_code=404)
+    if not channel.task.cancelling():
+        channel.task.cancel()
+    return Response(status_code=204)
+
+
 @router.post(
     "/conversations/{conversation_id}/messages",
     response_model=SendMessageResponse | ApprovalPending,
@@ -144,6 +166,8 @@ async def stream_message(
     request_id = request_id_var.get()
     hub = get_run_hub()
     channel = hub.create(run_id)
+    channel.conversation_id = conversation_id
+    channel.principal_key_id = principal.key_id
 
     async def run_and_publish() -> None:
         run_token = run_id_var.set(run_id)
@@ -166,6 +190,10 @@ async def stream_message(
                 # 增量文本不落库；其余事件逐条提交，重连方才能看到进展
                 if event.get("type") != "delta":
                     session.commit()
+        except asyncio.CancelledError:
+            session.rollback()
+            channel.publish({"type": "error", "code": "run_cancelled", "message": "任务已停止"})
+            raise
         except AppError as exc:
             # 业务错误（如 guardrail_blocked）保留稳定错误码；不要把 400 说成 500。
             session.rollback()

@@ -455,6 +455,10 @@ export const api = {
   searchWorkspace: (query: string) => request<SearchHit[]>(`/search?${new URLSearchParams({q: query})}`),
   agent: (id: string) => request<Agent>(`/agents/${encodeURIComponent(id)}`),
   conversation: (id: string) => request<Conversation>(`/conversations/${encodeURIComponent(id)}`),
+  cancelChatRun: (conversationId: string, runId: string) =>
+    request<void>(`/conversations/${encodeURIComponent(conversationId)}/runs/${encodeURIComponent(runId)}/cancel`, {
+      method: "POST",
+    }),
   importSkill: (markdown: string) =>
     request<Skill>("/skills/import", {
       method: "POST",

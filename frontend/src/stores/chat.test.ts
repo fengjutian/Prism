@@ -145,7 +145,7 @@ describe("chat store", () => {
     expect(useChat.getState().conversations[0].title).toBe("hi");
   });
 
-  it("restores the draft when the stream reports an error", async () => {
+  it("keeps the failed prompt with the run error", async () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(
       async (_id: string, _text: string, handlers: {onError: (code: string, message: string) => void}) => {
@@ -156,7 +156,7 @@ describe("chat store", () => {
     const ok = await useChat.getState().send();
 
     expect(ok).toBe(false);
-    expect(useChat.getState().input).toBe("hi");
+    expect(useChat.getState().interruptedReply).toMatchObject({prompt: "hi", message: "model failed"});
     expect(useChat.getState().busy).toBe(false);
   });
 

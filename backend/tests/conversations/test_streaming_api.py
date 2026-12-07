@@ -1,8 +1,12 @@
 """SSE 流式输出。"""
 
+import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
 
 from app.core.config import settings
+from app.core.request_context import run_id_var
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, TextDelta, ToolCall
 
@@ -76,6 +80,28 @@ def test_stream_run_is_persisted(client, conversation):
     assert "model.request" in types
     request = next(e for e in recorded if e["type"] == "model.request")
     assert request["payload"]["context_breakdown"]["conversation"] > 0
+
+
+def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation, monkeypatch):
+    started = Queue()
+
+    class WaitingProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            started.put(run_id_var.get())
+            await asyncio.sleep(10)
+            yield StreamDone(reply=ModelReply(text="late", tool_calls=[]))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", WaitingProvider)
+    conversation_id = conversation["id"]
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        response = executor.submit(stream_events, client, conversation_id)
+        run_id = started.get(timeout=5)
+        cancelled = client.post(f"/api/v1/conversations/{conversation_id}/runs/{run_id}/cancel")
+        assert cancelled.status_code == 204
+        events = response.result(timeout=5)
+
+    assert events[-1]["code"] == "run_cancelled"
+    assert client.get(f"/api/v1/runs/{run_id}").json()["status"] == "cancelled"
 
 
 def test_stream_requires_authentication(client, conversation):

@@ -4,7 +4,7 @@ import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
 import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp, Database, Filter, SquareTerminal, Terminal} from "lucide-react";
+import {ArrowUp, Database, Filter, Square, SquareTerminal, Terminal} from "lucide-react";
 import {Popover} from "@base-ui/react/popover";
 import {Input, Select} from "../../../shared/ui/controls";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -18,6 +18,8 @@ import type {Artifact, KnowledgeBase, KnowledgeDocumentMetadata} from "../../../
 interface Props {
   input: string;
   busy: boolean;
+  onStop?: () => Promise<void>;
+  stopping?: boolean;
   mode: "ask" | "plan" | "craft";
   changeMode: (mode: "ask" | "plan" | "craft") => void;
   supportsImages: boolean;
@@ -44,6 +46,8 @@ const MAX_KNOWLEDGE_BASES = 5;
 export function ChatComposer({
   input,
   busy,
+  onStop,
+  stopping,
   mode,
   changeMode,
   supportsImages,
@@ -505,12 +509,12 @@ export function ChatComposer({
             <ShadButton
               type="button"
               className="primary composer-send"
-              title={t("Enter 发送 · Shift + Enter 换行")}
-              aria-label={busy ? t("处理中…") : creating ? t("正在创建会话…") : t("发送 ↑")}
-              disabled={disabled || (!input.trim() && !hasAttachments)}
-              onClick={() => void submit()}
+              title={onStop ? t("停止任务") : t("Enter 发送 · Shift + Enter 换行")}
+              aria-label={onStop ? t(stopping ? "正在停止…" : "停止任务") : busy ? t("处理中…") : creating ? t("正在创建会话…") : t("发送 ↑")}
+              disabled={onStop ? stopping : disabled || (!input.trim() && !hasAttachments)}
+              onClick={() => void (onStop ? onStop() : submit())}
             >
-              <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
+              {onStop ? <Square size={16} aria-hidden="true" /> : <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />}
             </ShadButton>
           </div>
         </div>

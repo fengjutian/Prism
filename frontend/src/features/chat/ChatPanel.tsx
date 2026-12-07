@@ -95,6 +95,10 @@ export function ChatPanel({
   const agentsFailed = useWorkspace((state) => state.loadFailed);
   const loadAgents = useWorkspace((state) => state.load);
   const messagesLoading = useChat((state) => state.messagesLoading);
+  const activeRun = useChat((state) => state.activeRun);
+  const stopping = useChat((state) => state.stopping);
+  const stop = useChat((state) => state.stop);
+  const interruptedReply = useChat((state) => state.interruptedReply);
   const renameConversation = useChat((state) => state.renameConversation);
   const messagesFailed = useChat((state) => state.messagesFailed);
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
@@ -395,7 +399,20 @@ export function ChatPanel({
                   <Button onClick={() => openConversation(conversation)}>{t("重试")}</Button>
                 </div>
               )}
-              {!messages.length && !busy && !messagesLoading && !messagesFailed && (
+              {interruptedReply && interruptedReply.conversationId === conversation.id && (
+                <div className="chat-approval-note" role="status">
+                  <div>
+                    <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.prompt}</div>
+                    {interruptedReply.partial && <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.partial}</div>}
+                    <div>{interruptedReply.message}</div>
+                  </div>
+                  <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
+                    {t("重试")}
+                  </Button>
+                </div>
+              )}
+              {!messages.length && !busy && !messagesLoading && !messagesFailed &&
+                interruptedReply?.conversationId !== conversation.id && (
                 <div className="chat-message-empty">
                   <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("输入第一条任务开始对话。")} />
                 </div>
@@ -420,6 +437,8 @@ export function ChatPanel({
             />
             <ChatComposer
               key={conversation.id}
+              onStop={activeRun?.conversationId === conversation.id ? stop : undefined}
+              stopping={stopping}
               input={input}
               busy={busy || preparing}
               setInput={setInput}

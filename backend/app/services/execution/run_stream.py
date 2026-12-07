@@ -47,6 +47,8 @@ class RunChannel:
     def __init__(self, run_id: str) -> None:
         self.run_id = run_id
         self.task: asyncio.Task | None = None
+        self.conversation_id: str | None = None
+        self.principal_key_id: str | None = None
         self._subscribers: set[Queue] = set()
         self._closed = False
 
@@ -163,6 +165,8 @@ async def start_run_stream(
     hub = get_run_hub()
     run_id = run_id or new_run_id()
     channel = hub.create(run_id)
+    channel.conversation_id = conversation_id
+    channel.principal_key_id = principal_key_id
 
     async def run_and_publish() -> None:
         run_token = run_id_var.set(run_id)
@@ -185,6 +189,10 @@ async def start_run_stream(
                 # 增量文本不落库；其余事件逐条提交，重连方才能看到进展
                 if event.get("type") != "delta":
                     session.commit()
+        except asyncio.CancelledError:
+            session.rollback()
+            channel.publish({"type": "error", "code": "run_cancelled", "message": "任务已停止"})
+            raise
         except AppError as exc:
             # 业务错误（如 guardrail_blocked）保留稳定错误码；不要把 400 说成 500。
             session.rollback()

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -454,6 +455,9 @@ class HarnessRun:
                 "approval_id": approval.approval_id,
                 "tool": approval.tool_name,
             }
+        except asyncio.CancelledError:
+            self._runtime._fail(self._db, self._state, "run_cancelled", "任务已停止")
+            raise
         except GeneratorExit:
             # 客户端中途断开：把运行标记出来，避免永远停留在 running。
             self._runtime._fail(self._db, self._state, "client_disconnected", "客户端在流式中断开了连接")
