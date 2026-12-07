@@ -456,6 +456,7 @@ def test_settings_proxy_survives_a_broken_read_layer(client, runtime_settings_en
     monkeypatch.setattr(runtime_config, "get_setting", boom)
     assert settings.context_max_chars == settings.raw.context_max_chars
 
+
 # ---------------------------------------------------------------------------
 # 工具开关：改一个布尔值就能让一组工具出现（不用重启）
 # ---------------------------------------------------------------------------
@@ -471,9 +472,7 @@ def test_skill_switch_registers_skill_tools(client, monkeypatch):
 
     assert "skill.list" not in tool_names()
 
-    response = client.put(
-        "/api/v1/runtime-settings/skill_manager_tools_enabled", json={"value": True}
-    )
+    response = client.put("/api/v1/runtime-settings/skill_manager_tools_enabled", json={"value": True})
     assert response.status_code == 200, response.text
 
     assert {"skill.list", "skill.install"} <= tool_names()

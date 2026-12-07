@@ -107,6 +107,9 @@
 共 15 个。注册条件：`BROWSER_ENABLED=true` 且装了 `octop-browser`；主机可再受
 `BROWSER_ALLOWED_HOSTS` 限制。实现：`services/browser/tools.py`。
 
+> `BROWSER_ENABLED` 也是租户级运行时设置键：在「设置 → 运行时设置」里打开即可，
+> 保存后当场注册 14 个工具（`browser.eval_js` 另有独立开关 + 逐次审批，不跟它一起开）。
+
 ### 1.8 技能管理
 
 | 工具 | 作用 | 只读 |
@@ -117,7 +120,8 @@
 | `skill.install` | 安装 | ❌ |
 | `skill.remove` | 卸载 | ❌ |
 
-注册条件：`SKILL_MANAGER_TOOLS_ENABLED=true`（默认关）。实现：`services/tooling/skill_tools.py`。
+注册条件：`SKILL_MANAGER_TOOLS_ENABLED=true`（默认关；同样是租户级运行时设置键，
+界面上打开即注册）。实现：`services/tooling/skill_tools.py`。
 
 ### 1.9 办公
 
@@ -220,6 +224,19 @@ deny-by-default——注册与授权是两件事。
 | `EXECUTOR_OFFICE_IMAGE` | 空 | `office.exec` |
 | `TOOL_RESULT_OFFLOAD_ENABLED` / `_CHARS` / `_PREVIEW_CHARS` | `true` / `4000` / `400` | 所有工具的结果旁路 |
 | `DATA_EGRESS_ENABLED` | `false` | `web_*`、模型调用的出网白名单 |
+
+### 4.1 界面可配的三个开关（租户级运行时设置）
+
+`RUNTIME_SETTINGS_ENABLED=true` 时，下面三个键可以在「设置 → 运行时设置」里改，
+保存后立刻重新扫工具注册表，**不用重启**：
+
+| 键 | 对应环境变量 | 效果 |
+|---|---|---|
+| `browser_enabled` | `BROWSER_ENABLED` | 打开即注册 14 个 `browser.*` |
+| `skill_manager_tools_enabled` | `SKILL_MANAGER_TOOLS_ENABLED` | 打开即注册 5 个 `skill.*` |
+| `web_search_provider` / `web_search_endpoint` | `WEB_SEARCH_PROVIDER` / `_ENDPOINT` | 配好即注册 `web_search`；密钥放 Secret `WEB_SEARCH_API_KEY` |
+
+注册 ≠ 可用：这三个开关只解决第一道闸，策略仍然 deny-by-default。
 
 ## 5. 出厂工具目录
 

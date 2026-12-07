@@ -213,7 +213,11 @@ class RuntimeSettingService:
             self._db.commit()
         except Exception:  # 配置已经写成功，工具扫描失败不该把它一起回滚
             self._db.rollback()
-            logger.warning("sync tools after runtime setting failed", extra={"fields": {"key": key}}, exc_info=True)
+            logger.warning(
+                "sync tools after runtime setting failed",
+                extra={"fields": {"key": key}},
+                exc_info=True,
+            )
 
     def delete(self, *, key: str, actor: str) -> None:
         """删除一个租户级覆盖（回到环境变量 / 默认值）。不存在也算成功（幂等）。"""
