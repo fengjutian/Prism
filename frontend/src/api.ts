@@ -49,6 +49,9 @@ import type {
   ConversationVersion,
   ConversationVersionDetail,
   CronJob,
+  CrawlFile,
+  CrawlJob,
+  CrawlJobDetail,
   GitCommit,
   GitDiff,
   GitRepository,
@@ -400,7 +403,9 @@ export const api = {
 
   /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
   setupStatus: () =>
-    request<{initialized: boolean; auth_enabled: boolean; password_login_available: boolean}>("/setup/status"),
+    request<{initialized: boolean; auth_enabled: boolean; password_login_available: boolean}>(
+      "/setup/status",
+    ),
   setupAdmin: (data: {username: string; password: string}) =>
     request<{access_token: string}>("/setup/admin", {method: "POST", body: JSON.stringify(data)}),
   passwordLogin: (data: {username: string; password: string}) =>
@@ -1320,6 +1325,21 @@ export const api = {
   ) => request<ApprovalFlow>(`/approval-flows/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
   deleteApprovalFlow: (id: string) => request<void>(`/approval-flows/${id}`, {method: "DELETE"}),
 
+  crawlJobs: (limit = 20, offset = 0) =>
+    request<Page<CrawlJob>>(`/crawler/jobs?limit=${limit}&offset=${offset}`),
+  crawlJob: (id: string) => request<CrawlJobDetail>(`/crawler/jobs/${encodeURIComponent(id)}`),
+  createCrawlJob: (data: {
+    urls: string[];
+    max_depth: number;
+    max_pages: number;
+    delay_seconds: number;
+    same_origin: boolean;
+    respect_robots: boolean;
+  }) => request<CrawlJob>("/crawler/jobs", {method: "POST", body: JSON.stringify(data)}),
+  cancelCrawlJob: (id: string) =>
+    request<CrawlJob>(`/crawler/jobs/${encodeURIComponent(id)}/cancel`, {method: "POST"}),
+  crawlFiles: (id: string) => request<CrawlFile[]>(`/crawler/jobs/${encodeURIComponent(id)}/files`),
+
   cronJobs: (agentId: string) => request<Page<CronJob>>(`/agents/${agentId}/cron`),
   createCronJob: (agentId: string, data: {name: string; prompt: string; schedule: string}) =>
     request<CronJob>(`/agents/${agentId}/cron`, {method: "POST", body: JSON.stringify(data)}),
@@ -1645,6 +1665,11 @@ export function downloadArtifact(id: string, filename: string): Promise<void> {
 export function downloadUsage(days: number, bucket: string): Promise<void> {
   const params = new URLSearchParams({days: String(days), bucket});
   return downloadFile(`/usage/export?${params}`, `usage-${bucket}-${days}d.xlsx`);
+}
+
+export function downloadCrawlFile(jobId: string, path: string, filename: string): Promise<void> {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return downloadFile(`/crawler/jobs/${encodeURIComponent(jobId)}/files/${encoded}`, filename);
 }
 
 /** 发布专家包：multipart 上传一个 JSON 包。 */

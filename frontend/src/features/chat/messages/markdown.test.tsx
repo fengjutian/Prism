@@ -70,6 +70,13 @@ describe("链接地址白名单", () => {
 });
 
 describe("Markdown 渲染", () => {
+  it("表格紧跟说明段落时也能渲染", () => {
+    const html = render("**仪式历法**：\n| 仪式 | 时间 |\n|---|---|\n| 秦淮灯会 | 元宵 |");
+    expect(html).toContain("<p><strong>仪式历法</strong>：</p>");
+    expect(html).toContain("<th>仪式</th>");
+    expect(html).toContain("<td>秦淮灯会</td>");
+  });
+
   it("粗体与斜体渲染成元素而不是原样文本", () => {
     const html = render("**已确认决策** 与 *待确认*");
     expect(html).toContain("<strong>已确认决策</strong>");

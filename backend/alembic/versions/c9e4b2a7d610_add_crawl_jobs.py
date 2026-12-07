@@ -8,6 +8,7 @@ See ``docs/features/tools/standalone-crawler.md``.
 """
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "c9e4b2a7d610"
@@ -36,7 +37,7 @@ def upgrade():
         sa.Column("cancel_requested", sa.Boolean(), nullable=False, server_default="0"),
         sa.Column("error", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("created_by", sa.String(120), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
     )

@@ -222,6 +222,8 @@ def list_memories(
     db: Session = Depends(get_db),
 ):
     """列出记忆。`q` 走库的全文索引（FTS5），不是 `LIKE`。"""
+    if agent_id:
+        get_or_404(db, Agent, agent_id, "Agent")
     store = LibraryStore(db, principal.tenant_id)
     items, total = store.list(agent_id=agent_id, query=q, limit=limit, offset=offset)
     return Page[MemoryRead](items=[_read(item) for item in items], total=total, limit=limit, offset=offset)

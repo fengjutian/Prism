@@ -60,6 +60,10 @@ function isTableRow(line: string): boolean {
   return line.includes("|");
 }
 
+function isTableStart(line: string, nextLine: string): boolean {
+  return isTableRow(line) && nextLine.includes("|") && TABLE_DIVIDER.test(nextLine);
+}
+
 /** 拆表格行：去掉首尾空单元格。 */
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
@@ -162,12 +166,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
     }
 
     // 表格：当前行有竖线，且下一行是分隔行
-    if (
-      isTableRow(line) &&
-      index + 1 < lines.length &&
-      TABLE_DIVIDER.test(lines[index + 1] ?? "") &&
-      (lines[index + 1] ?? "").includes("|")
-    ) {
+    if (isTableStart(line, lines[index + 1] ?? "")) {
       const head = splitTableRow(line);
       const align = splitTableRow(lines[index + 1] ?? "").map(readAlign);
       index += 2;
@@ -216,7 +215,8 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
         RULE.test(current) ||
         HEADING.test(current) ||
         QUOTE.test(current) ||
-        LIST_MARKER.test(current)
+        LIST_MARKER.test(current) ||
+        isTableStart(current, lines[index + 1] ?? "")
       )
         break;
       paragraph.push(current);
