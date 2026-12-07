@@ -72,9 +72,7 @@ FILES_SCHEMA: dict[str, Any] = {
 FILES_DEFAULT_LIMIT = 20
 
 
-def run_files_tool(
-    db: Session, arguments: dict[str, Any], *, conversation_id: str | None
-) -> dict[str, Any]:
+def run_files_tool(db: Session, arguments: dict[str, Any], *, conversation_id: str | None) -> dict[str, Any]:
     """列出本会话的产物。
 
     与 `artifact.list`（列**被旁路的工具结果**）不是一回事：这里列的是
