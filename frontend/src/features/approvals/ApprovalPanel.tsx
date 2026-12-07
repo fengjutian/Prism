@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import {MessageCircleQuestion} from "lucide-react";
 import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "../../shared/ui/kit";
 import {api} from "../../api";
 import type {Approval, BridgeApprovalGroup} from "../../types";
@@ -66,32 +67,36 @@ function AskUserForm({
   return (
     <div className="approval-ask">
       {questions.map((question, index) => (
-        <div className="approval-ask-item" key={question.question}>
-          <Typography.Text strong>
-            {question.header ? `${question.header} · ` : ""}
+        <fieldset className="approval-ask-item" key={question.question}>
+          <legend>
+            {question.header && <span>{question.header}</span>}
             {question.question}
-          </Typography.Text>
+          </legend>
           {question.options.length > 0 && (
-            <Space wrap>
-              {question.options.map((option) => (
-                <Button
-                  key={option.label}
-                  size="small"
-                  type={(values[index] ?? "").split(", ").includes(option.label) ? "primary" : "default"}
-                  title={option.description}
-                  onClick={() => pick(index, option, question.multi_select)}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </Space>
+            <div className="approval-ask-options">
+              {question.options.map((option) => {
+                const selected = (values[index] ?? "").split(", ").includes(option.label);
+                return (
+                  <Button
+                    key={option.label}
+                    size="small"
+                    aria-pressed={selected}
+                    title={option.description}
+                    onClick={() => pick(index, option, question.multi_select)}
+                  >
+                    {option.label}
+                  </Button>
+                );
+              })}
+            </div>
           )}
           <Input
             value={values[index] ?? ""}
-            placeholder={question.options.length > 0 ? t("也可以补充说明") : t("输入回答")}
+            aria-label={question.question}
+            placeholder={t("输入回答")}
             onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
           />
-        </div>
+        </fieldset>
       ))}
       <Button type="primary" disabled={busy || sending} onClick={() => void submit()}>
         {t("提交回答")}
@@ -291,20 +296,35 @@ export function ApprovalPanel({
                   }}
                   renderItem={(item) => (
                     <Card
-                      className="approval-card"
+                      className={
+                        item.tool_name === ASK_USER_TOOL
+                          ? "approval-card approval-question-card"
+                          : "approval-card"
+                      }
                       size="small"
                       style={{marginBottom: 12}}
-                      title={<b>{item.tool_name}</b>}
+                      title={
+                        item.tool_name === ASK_USER_TOOL ? (
+                          <span className="approval-question-title">
+                            <MessageCircleQuestion size={18} aria-hidden="true" />
+                            {t("会话提问")}
+                          </span>
+                        ) : (
+                          <b>{item.tool_name}</b>
+                        )
+                      }
                       extra={
                         <Typography.Text type="secondary">{time(item.created_at, language)}</Typography.Text>
                       }
                     >
                       <Space wrap style={{marginBottom: 8}}>
-                        <Tag color="blue">
-                          {t("第")} {item.current_step != null ? item.current_step + 1 : 1}/
-                          {item.total_steps ?? 1} {t("步")}
-                          {item.current_step_title ? ` · ${item.current_step_title}` : ""}
-                        </Tag>
+                        {item.tool_name !== ASK_USER_TOOL && (
+                          <Tag color="blue">
+                            {t("第")} {item.current_step != null ? item.current_step + 1 : 1}/
+                            {item.total_steps ?? 1} {t("步")}
+                            {item.current_step_title ? ` · ${item.current_step_title}` : ""}
+                          </Tag>
+                        )}
                         {item.expires_at && (
                           <Tag color="orange">
                             {t("截止")} {time(item.expires_at, language)}

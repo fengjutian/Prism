@@ -234,6 +234,75 @@
   margin-bottom: 8px;
 }
 
+.approval-card.approval-question-card {
+  padding: 0;
+  background: var(--surface);
+}
+
+.approval-question-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.approval-question-title svg {
+  color: var(--accent);
+}
+
+.approval-ask {
+  display: grid;
+  gap: 18px;
+  max-width: 56rem;
+}
+
+.approval-ask-item {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 0;
+  padding: 12px;
+}
+
+.approval-ask-item legend {
+  padding: 0 5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.approval-ask-item legend span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8em;
+  margin-bottom: 3px;
+}
+
+.approval-ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.approval-ask-options button {
+  height: auto;
+  min-height: 34px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.approval-ask-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.approval-ask > button {
+  justify-self: end;
+}
+
 .approval-args {
   margin: 0 0 10px;
   padding: 10px;
