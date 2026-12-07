@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 
 const mocks = vi.hoisted(() => ({
   conversations: vi.fn(),
+  conversation: vi.fn(),
   messages: vi.fn(),
   createConversation: vi.fn(),
   deleteConversation: vi.fn(),
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../api", () => ({
   api: {
     conversations: mocks.conversations,
+    conversation: mocks.conversation,
     messages: mocks.messages,
     createConversation: mocks.createConversation,
     deleteConversation: mocks.deleteConversation,
@@ -81,6 +83,7 @@ describe("chat store", () => {
     mocks.token = "";
     mocks.version.mockResolvedValue({ws_enabled: false});
     mocks.sendMessageOverWs.mockResolvedValue(undefined);
+    mocks.conversation.mockResolvedValue(conversation);
   });
 
   it("loads conversations for an agent and opens the focused one", async () => {
@@ -123,6 +126,23 @@ describe("chat store", () => {
     expect(useChat.getState().busy).toBe(false);
     expect(useChat.getState().streamText).toBe("");
     expect(useChat.getState().pendingText).toBe("");
+  });
+
+  it("refreshes the conversation title after the first completed turn", async () => {
+    const untitled = {...conversation, title: "New conversation"};
+    const titled = {...untitled, title: "hi"};
+    useChat.setState({conversation: untitled, conversations: [untitled], input: "hi"});
+    mocks.conversation.mockResolvedValue(titled);
+    mocks.sendMessageStream.mockImplementation(
+      async (_id: string, _text: string, handlers: {onCompleted: (payload: unknown) => void}) => {
+        handlers.onCompleted({user_message: userMessage, assistant_message: assistantMessage});
+      },
+    );
+
+    await useChat.getState().send();
+    await vi.waitFor(() => expect(useChat.getState().conversation?.title).toBe("hi"));
+
+    expect(useChat.getState().conversations[0].title).toBe("hi");
   });
 
   it("restores the draft when the stream reports an error", async () => {

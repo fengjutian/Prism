@@ -98,6 +98,14 @@ from app.services.tooling.tool_search import (
     tool_search_spec,
     total_chars,
 )
+
+
+def _title_from_first_message(content: str, *, limit: int = 60) -> str:
+    """Build a compact deterministic title without spending another model call."""
+    title = " ".join(content.split())
+    if len(title) <= limit:
+        return title
+    return f"{title[: limit - 1].rstrip()}…"
 from app.services.tooling.tool_search import (
     search as search_tools,
 )
@@ -1105,6 +1113,17 @@ class AgentRuntime:
         # 因此必须显式推进 updated_at，否则会话列表按 updated_at 的排序永远反映不出新活动。
         conversation = db.get(Conversation, state.run.conversation_id)
         if conversation is not None:
+            # A newly-created chat should stop looking unnamed as soon as its
+            # first turn succeeds.  Only replace the product default: an
+            # explicitly supplied or manually edited title always wins.
+            if conversation.title == "New conversation":
+                user_messages = db.scalar(
+                    select(func.count())
+                    .select_from(Message)
+                    .where(Message.conversation_id == conversation.id, Message.role == "user")
+                )
+                if user_messages == 1:
+                    conversation.title = _title_from_first_message(state.user_content)
             conversation.updated_at = now_utc()
 
         # 实际服务这次运行的上游与 token 来源。

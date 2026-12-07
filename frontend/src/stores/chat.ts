@@ -319,9 +319,22 @@ export const useChat = create<ChatState>((set, get) => ({
     let runId = "";
     let settled = false;
     let failed = false;
+    const refreshConversation = async () => {
+      try {
+        const updated = await api.conversation(conversationId);
+        set((current) => ({
+          conversation: current.conversation?.id === conversationId ? updated : current.conversation,
+          conversations: current.conversations.map((item) => (item.id === conversationId ? updated : item)),
+        }));
+      } catch {
+        // The messages are already delivered. A transient title refresh
+        // failure must not turn a successful chat run into an error.
+      }
+    };
     const applyCompleted = (payload: {user_message: Message; assistant_message: Message}) => {
       settled = true;
       set((current) => ({messages: [...current.messages, payload.user_message, payload.assistant_message]}));
+      void refreshConversation();
     };
 
     const handlers: StreamHandlers = {

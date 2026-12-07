@@ -20,6 +20,30 @@ def test_send_message_returns_run_id_and_both_messages(client, conversation):
     assert body["assistant_message"]["content"]
 
 
+def test_first_message_titles_a_new_conversation(client, agent):
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "  南京   周末旅行攻略  "},
+    )
+    assert response.status_code == 200
+
+    updated = client.get(f"/api/v1/conversations/{conversation['id']}").json()
+    assert updated["title"] == "南京 周末旅行攻略"
+
+
+def test_first_message_preserves_an_explicit_conversation_title(client, agent):
+    conversation = client.post(
+        f"/api/v1/agents/{agent['id']}/conversations", json={"title": "我的行程"}
+    ).json()
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "南京"}
+    )
+    assert response.status_code == 200
+    assert client.get(f"/api/v1/conversations/{conversation['id']}").json()["title"] == "我的行程"
+
+
 def test_delete_assistant_reply_preserves_user_message(client, conversation):
     path = f"/api/v1/conversations/{conversation['id']}/messages"
     result = client.post(path, json={"content": "Hello"})
