@@ -44,12 +44,18 @@ from app.services.tooling.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import (
+    CHECK_LINKS_TOOL_NAME,
+    EXPORT_ZIP_TOOL_NAME,
     LOCAL_DIRECTORY_TOOLS,
     MKDIR_TOOL_NAME,
+    MOVE_TOOL_NAME,
     STAT_TOOL_NAME,
+    check_workspace_links,
     create_local_file,
+    export_workspace_zip,
     make_local_directory,
     modify_local_file,
+    move_local_file,
     read_local_file,
     stat_local_file,
 )
@@ -87,7 +93,10 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LOCAL_WRITE_TOOL: modify_local_file,
     LOCAL_CREATE_TOOL: create_local_file,
     MKDIR_TOOL_NAME: make_local_directory,
+    MOVE_TOOL_NAME: move_local_file,
     STAT_TOOL_NAME: stat_local_file,
+    CHECK_LINKS_TOOL_NAME: check_workspace_links,
+    EXPORT_ZIP_TOOL_NAME: export_workspace_zip,
     # 只读树工具：列目录 / 按模式找文件 / 全文检索（移植自 deepagents）。
     LIST_TOOL_NAME: list_local_directory,
     GLOB_TOOL_NAME: glob_local_directory,

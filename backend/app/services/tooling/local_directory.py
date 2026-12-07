@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import stat
+import zipfile
 from collections.abc import Callable
+from contextlib import ExitStack
 from hashlib import sha256
+from html.parser import HTMLParser
+from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,10 +30,16 @@ EDIT_TOOL_NAME = "local_directory.edit"
 MKDIR_TOOL_NAME = "local_directory.mkdir"
 DOWNLOAD_TOOL_NAME = "local_directory.download"
 STAT_TOOL_NAME = "local_directory.stat"
+CHECK_LINKS_TOOL_NAME = "workspace.check_links"
+EXPORT_ZIP_TOOL_NAME = "workspace.export_zip"
+MOVE_TOOL_NAME = "local_directory.move"
 LOCAL_DIRECTORY_WRITE_TOOLS = frozenset(
-    {WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME, DOWNLOAD_TOOL_NAME}
+    {
+        WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME,
+        DOWNLOAD_TOOL_NAME, EXPORT_ZIP_TOOL_NAME, MOVE_TOOL_NAME,
+    }
 )
-LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME, STAT_TOOL_NAME}
+LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME, STAT_TOOL_NAME, CHECK_LINKS_TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
@@ -60,6 +71,45 @@ def local_directory_grant_key() -> str | None:
 def ensure_local_directory_tool(db: Session) -> None:
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return
+    if os.name == "nt" and not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MOVE_TOOL_NAME)):
+        db.add(
+            ToolDefinition(
+                name=MOVE_TOOL_NAME,
+                description="Move a regular file within the authorized workspace without overwriting.",
+                execution_type="builtin",
+                read_only=False,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+                        "destination": {"type": "string", "minLength": 1, "maxLength": 1024},
+                    },
+                    "required": ["path", "destination"],
+                    "additionalProperties": False,
+                },
+            )
+        )
+    if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == EXPORT_ZIP_TOOL_NAME)):
+        db.add(
+            ToolDefinition(
+                name=EXPORT_ZIP_TOOL_NAME,
+                description="Package selected workspace files into a new ZIP file, preserving relative paths.",
+                execution_type="builtin",
+                read_only=False,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "maxLength": 1024},
+                        "files": {
+                            "type": "array", "minItems": 1, "maxItems": 200,
+                            "items": {"type": "string", "maxLength": 1024},
+                        },
+                    },
+                    "required": ["path", "files"],
+                    "additionalProperties": False,
+                },
+            )
+        )
     if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MKDIR_TOOL_NAME)):
         db.add(
             ToolDefinition(
@@ -97,6 +147,7 @@ def ensure_local_directory_tool(db: Session) -> None:
     for name, description, read_only in (
         (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
         (STAT_TOOL_NAME, "Read a regular file's size and modification time in the authorized local directory.", True),
+        (CHECK_LINKS_TOOL_NAME, "Check local resource references in one HTML or CSS file.", True),
         (
             WRITE_TOOL_NAME,
             "Replace the contents of an existing UTF-8 text file in the authorized local directory.",
@@ -280,6 +331,121 @@ def _access_local_file(
             "无法访问本地文件。请确认路径在所选目录内，且文件是普通 UTF-8 文本。",
             status_code=422,
         ) from exc
+
+
+class _ResourceLinks(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.references: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.references.extend(
+            value for name, value in attrs if name in {"href", "src", "poster"} and value
+        )
+
+
+def check_workspace_links(arguments: dict, *, grant_key: str) -> dict:
+    source = arguments["path"]
+    text = read_local_file(arguments, grant_key=grant_key)["text"]
+    parser = _ResourceLinks()
+    if source.lower().endswith((".html", ".htm")):
+        parser.feed(text)
+    elif not source.lower().endswith(".css"):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请选择 HTML 或 CSS 文件", status_code=422)
+    references = parser.references + re.findall(r"""url\(\s*['"]?([^'")]+)['"]?\s*\)""", text, re.I)
+    missing = []
+    checked = 0
+    unique = list(dict.fromkeys(references))
+    for reference in unique[:500]:
+        try:
+            link = urlparse(reference.strip())
+        except ValueError:
+            continue
+        if link.scheme or link.netloc or not link.path:
+            continue
+        path = unquote(link.path)
+        if path.endswith("/") or path == ".":
+            path = posixpath.join(path, "index.html")
+        target = posixpath.normpath(
+            path.lstrip("/") if path.startswith("/") else posixpath.join(posixpath.dirname(source), path)
+        )
+        checked += 1
+        try:
+            stat_local_file({"path": target}, grant_key=grant_key)
+        except AppError:
+            missing.append({"reference": reference, "target": target})
+    return {"path": source, "checked": checked, "missing_or_unreadable": missing, "truncated": len(unique) > 500}
+
+
+def move_local_file(arguments: dict, *, grant_key: str) -> dict:
+    if os.name != "nt":
+        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "此工具当前仅支持 Windows", status_code=422)
+    from app.services.tooling.windows_relative_create import verified_directory
+
+    source = arguments["path"]
+    destination = arguments["destination"]
+    try:
+        root, current_key = _directory_snapshot()
+        if current_key != grant_key:
+            raise ValueError("Directory authorization has changed")
+        source_path = root.joinpath(*_file_parts(source))
+        destination_path = root.joinpath(*_file_parts(destination))
+        parents = dict.fromkeys(
+            parent
+            for path in (source_path, destination_path)
+            for parent in reversed(path.parents)
+            if parent != Path(parent.anchor)
+        )
+        with ExitStack() as handles:
+            for parent in parents:
+                handles.enter_context(verified_directory(parent))
+            if _directory_snapshot() != (root, grant_key):
+                raise ValueError("Directory authorization has changed")
+            info = source_path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or (
+                info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                raise ValueError("Unsupported source file")
+            os.rename(source_path, destination_path)
+        return {"path": source, "destination": destination}
+    except (OSError, ValueError) as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED, "无法移动文件，请检查源文件、目标目录及同名文件", status_code=422
+        ) from exc
+
+
+def export_workspace_zip(arguments: dict, *, grant_key: str) -> dict:
+    limit = 32 * 1024 * 1024
+    try:
+        root, current_key = _directory_snapshot()
+        if current_key != grant_key:
+            raise ValueError("Directory authorization has changed")
+        output = arguments["path"]
+        output_parts = _file_parts(output)
+        files = list(dict.fromkeys(arguments["files"]))
+        if not output.lower().endswith(".zip") or not 1 <= len(files) <= 200:
+            raise ValueError("Expected a ZIP path and 1 to 200 source files")
+        buffer = BytesIO()
+        total = 0
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path in files:
+                fd = _open_file(root, _file_parts(path), write=False, create=False)
+                with os.fdopen(fd, "rb") as stream:
+                    info = os.fstat(stream.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                        raise ValueError("Unsupported source file")
+                    content = stream.read(limit - total + 1)
+                total += len(content)
+                if total > limit:
+                    raise ValueError("ZIP input exceeds 32 MiB")
+                archive.writestr(path, content)
+        if _directory_snapshot() != (root, grant_key):
+            raise ValueError("Directory authorization has changed")
+        with os.fdopen(_open_file(root, output_parts, write=True, create=True), "wb") as stream:
+            size = stream.write(buffer.getbuffer())
+        return {"path": output, "files": len(files), "bytes_written": size}
+    except (OSError, ValueError) as exc:
+        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "无法导出 ZIP，请检查文件、大小和目标路径", status_code=422) from exc
 
 
 def stat_local_file(arguments: dict, *, grant_key: str) -> dict:

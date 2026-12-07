@@ -56,10 +56,12 @@ from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.local_directory import (
     CREATE_TOOL_NAME,
     DOWNLOAD_TOOL_NAME,
+    EXPORT_ZIP_TOOL_NAME,
     EDIT_TOOL_NAME,
     LOCAL_DIRECTORY_TOOLS,
     LOCAL_DIRECTORY_WRITE_TOOLS,
     MKDIR_TOOL_NAME,
+    MOVE_TOOL_NAME,
     create_local_file,
     download_local_file,
     edit_local_file,
@@ -507,7 +509,7 @@ class ToolGateway:
             elif (
                 tool.execution_type == "builtin"
                 and tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
-                and tool.name != MKDIR_TOOL_NAME
+                and tool.name not in {MKDIR_TOOL_NAME, EXPORT_ZIP_TOOL_NAME, MOVE_TOOL_NAME}
                 and agent_id
                 and agent is not None
                 and agent.local_directory_grant_key

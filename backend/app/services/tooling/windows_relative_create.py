@@ -4,6 +4,7 @@ import ctypes
 import msvcrt
 import os
 from ctypes import wintypes
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -68,8 +69,8 @@ class IoStatusBlock(ctypes.Structure):
     _fields_ = [("status", ctypes.c_void_p), ("information", ctypes.c_size_t)]
 
 
-def create_relative_file(parent: Path, name: str, *, create_directory: bool = False) -> int:
-    """Create one new leaf. The caller validates the leaf before invoking this function."""
+@contextmanager
+def verified_directory(parent: Path):
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     open_dir = kernel.CreateFileW
     open_dir.argtypes = [
@@ -100,7 +101,18 @@ def create_relative_file(parent: Path, name: str, *, create_directory: bool = Fa
         size = actual_path(directory, path_buffer, len(path_buffer), 0)
         if not 0 < size < len(path_buffer) or os.path.normcase(path_buffer.value) != os.path.normcase(expected):
             raise OSError("Parent directory is redirected")
+        yield directory
+    finally:
+        close(directory)
 
+
+def create_relative_file(parent: Path, name: str, *, create_directory: bool = False) -> int:
+    """Create one new leaf. The caller validates the leaf before invoking this function."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+    close.restype = wintypes.BOOL
+    with verified_directory(parent) as directory:
         create = ctypes.WinDLL("ntdll").NtCreateFile
         create.argtypes = [
             ctypes.POINTER(wintypes.HANDLE),
@@ -153,5 +165,3 @@ def create_relative_file(parent: Path, name: str, *, create_directory: bool = Fa
         except BaseException:
             close(result)
             raise
-    finally:
-        close(directory)

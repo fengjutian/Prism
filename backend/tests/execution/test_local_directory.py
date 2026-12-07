@@ -172,6 +172,50 @@ def test_download_saves_binary_without_overwriting(folder, monkeypatch):
     assert (folder / "image.png").read_bytes() == b"\x00\xff"
 
 
+def test_workspace_checks_links_and_exports_files(folder):
+    from zipfile import ZipFile
+
+    from app.services.tooling.local_directory import (
+        check_workspace_links,
+        export_workspace_zip,
+        local_directory_grant_key,
+    )
+
+    (folder / "assets").mkdir()
+    (folder / "assets/style.css").write_text("", encoding="utf-8")
+    (folder / "index.html").write_text(
+        '<link href="assets/style.css"><img src="missing.png">', encoding="utf-8"
+    )
+    key = local_directory_grant_key()
+    result = check_workspace_links({"path": "index.html"}, grant_key=key)
+    assert result["missing_or_unreadable"] == [{"reference": "missing.png", "target": "missing.png"}]
+    arguments = {"path": "site.zip", "files": ["index.html", "assets/style.css"]}
+    assert export_workspace_zip(arguments, grant_key=key)["files"] == 2
+    with ZipFile(folder / "site.zip") as archive:
+        assert archive.namelist() == arguments["files"]
+    with pytest.raises(AppError):
+        export_workspace_zip(arguments, grant_key=key)
+
+
+def test_move_keeps_existing_destination(folder):
+    import os
+
+    from app.services.tooling.local_directory import local_directory_grant_key, move_local_file
+
+    if os.name != "nt":
+        pytest.skip("Windows desktop tool")
+    (folder / "src.txt").write_text("source", encoding="utf-8")
+    (folder / "existing.txt").write_text("existing", encoding="utf-8")
+    key = local_directory_grant_key()
+    with pytest.raises(AppError):
+        move_local_file({"path": "src.txt", "destination": "existing.txt"}, grant_key=key)
+    assert (folder / "existing.txt").read_text(encoding="utf-8") == "existing"
+    assert (folder / "src.txt").exists()
+    move_local_file({"path": "src.txt", "destination": "renamed.txt"}, grant_key=key)
+    assert (folder / "renamed.txt").read_text(encoding="utf-8") == "source"
+    assert not (folder / "src.txt").exists()
+
+
 def test_mkdir_confines_creation_to_authorized_directory(folder):
     from app.services.tooling.local_directory import make_local_directory
 
