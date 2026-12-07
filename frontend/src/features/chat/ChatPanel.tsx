@@ -166,6 +166,7 @@ export function ChatPanel({
                 <Popconfirm
                   title={t("删除这个会话？")}
                   description={t("会话及其消息将被永久删除。")}
+                  danger
                   onConfirm={() => void deleteConversation(item)}
                 >
                   <Button

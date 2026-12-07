@@ -1341,13 +1341,20 @@
 }
 .ui-popconfirm-title {
   font-size: 13.5px;
+  font-weight: 600;
   line-height: 1.55;
-  margin-bottom: 10px;
+}
+.ui-popconfirm-description {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
 }
 .ui-popconfirm-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  margin-top: 14px;
 }
 .ui-tooltip {
   max-width: 300px;

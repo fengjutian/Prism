@@ -52,6 +52,7 @@ from app.services.conversations.summarizer import (
     summarize_with_limits,
 )
 from app.services.conversations.todos import normalize_todos, todos_block
+from app.services.conversations.word_export import requests_word, word_delivery_link
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import (
@@ -542,6 +543,12 @@ class AgentRuntime:
         hint = mode_hint(resolved_mode)
         if hint:
             system_prompt = f"{system_prompt}\n\n{hint}".strip()
+        if requests_word(user_content):
+            system_prompt += (
+                "\n\n本轮由平台将最终回复转换为可下载的 Word 文档。"
+                "请直接在最终回复中用 Markdown 写出完整正文，"
+                "无需调用文件生成或发送工具，也无需提供生成脚本或自拟下载链接。"
+            )
 
         # 团队会话：把成员清单注入系统提示词。边界（只能派给成员）不在这里，
         # 在网关里强制——提示词只是建议。
@@ -1099,10 +1106,17 @@ class AgentRuntime:
         if assistant_created_at <= state.user_created_at:
             assistant_created_at = state.user_created_at + timedelta(microseconds=1)
 
+        message_id = str(uuid4())
+        word_link = (
+            word_delivery_link(state.run.conversation_id, message_id)
+            if answer.strip() and requests_word(state.user_content)
+            else ""
+        )
         assistant_message = Message(
+            id=message_id,
             conversation_id=state.run.conversation_id,
             role="assistant",
-            content=answer,
+            content=answer + word_link,
             citations=[
                 citation for citation in state.run.knowledge_citations or [] if f"[{citation['label']}]" in answer
             ],

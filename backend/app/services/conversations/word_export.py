@@ -9,6 +9,23 @@ HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.+)$")
 LIST_ITEM = re.compile(r"^\s*(?:([-+*])|(\d+[.)]))\s+(.+)$")
 TABLE_RULE = re.compile(r":?-{3,}:?")
 INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+WORD_REQUEST = re.compile(
+    r"(?:生成|导出|交付|输出|制作|创建|保存为|转成|下载|给我)[^。！？\n]{0,24}(?:\bword\b|\bdocx\b)"
+    r"|(?:\bword\b|\bdocx\b)\s*(?:格式|版|文档|文件)"
+    r"|\b(?:write|create|generate|export|deliver|save|provide)\b[^.!?\n]{0,100}\b(?:word document|docx)\b",
+    re.IGNORECASE | re.ASCII,
+)
+ATTACHMENT_PREFIX = re.compile(
+    r"\A(?:(?:\[Attachment: [^\n]*\n[\s\S]*?\n\[/Attachment\]|\[Image: [^\n]*\])\s*)+"
+)
+
+
+def requests_word(content: str) -> bool:
+    return bool(WORD_REQUEST.search(ATTACHMENT_PREFIX.sub("", content, count=1)))
+
+
+def word_delivery_link(conversation_id: str, message_id: str) -> str:
+    return f"\n\n[下载 Word 文档](/api/v1/conversations/{conversation_id}/messages/{message_id}/word)"
 
 
 def _cells(line: str) -> list[str]:

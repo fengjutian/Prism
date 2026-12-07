@@ -14,6 +14,8 @@
  */
 import {Fragment} from "react";
 import type {ReactNode} from "react";
+import {downloadMessageWord} from "../../../api";
+import {useUi} from "../../../stores/ui";
 
 /* ------------------------------------------------------------------ */
 /* 块级 AST                                                            */
@@ -377,7 +379,23 @@ export function renderInline(text: string, keyBase = "i"): ReactNode[] {
       if (link) {
         flush();
         const url = safeUrl(link.url);
-        if (url) {
+        const word = /^\/api\/v1\/conversations\/([0-9a-f-]{36})\/messages\/([0-9a-f-]{36})\/word$/i.exec(link.url);
+        if (word) {
+          out.push(
+            <button
+              key={key()}
+              type="button"
+              className="markdown-link"
+              onClick={() => {
+                void downloadMessageWord(word[1], word[2]).catch((error: unknown) => {
+                  useUi.getState().setError(error instanceof Error ? error.message : "Word download failed");
+                });
+              }}
+            >
+              {renderInline(link.label, key())}
+            </button>,
+          );
+        } else if (url) {
           out.push(
             <a
               key={key()}

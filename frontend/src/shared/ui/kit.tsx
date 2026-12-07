@@ -1716,6 +1716,7 @@ export function Popconfirm({
   onConfirm,
   okText = "确定",
   cancelText = "取消",
+  danger = false,
   children,
   disabled,
 }: {
@@ -1724,6 +1725,7 @@ export function Popconfirm({
   onConfirm?: () => void;
   okText?: ReactNode;
   cancelText?: ReactNode;
+  danger?: boolean;
   children: ReactNode;
   disabled?: boolean;
 }) {
@@ -1754,6 +1756,7 @@ export function Popconfirm({
           <Button
             size="small"
             type="primary"
+            danger={danger}
             onClick={() => {
               setOpen(false);
               onConfirm?.();

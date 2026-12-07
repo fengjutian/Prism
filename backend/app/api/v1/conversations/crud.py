@@ -32,7 +32,7 @@ from app.services.conversations.conversation_settings import (
     normalize_knowledge_base_ids,
     normalize_knowledge_filters,
 )
-from app.services.conversations.word_export import export_reply_as_word
+from app.services.conversations.word_export import export_reply_as_word, word_delivery_link
 from app.services.governance import abac
 
 router = APIRouter()
@@ -161,7 +161,7 @@ def download_message_word(
     if message.conversation_id != conversation.id or message.role != "assistant" or not message.content.strip():
         raise AppError(ErrorCode.NOT_FOUND, "Message not found", status_code=404)
     return Response(
-        export_reply_as_word(message.content),
+        export_reply_as_word(message.content.removesuffix(word_delivery_link(conversation.id, message.id))),
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": "attachment; filename=reply.docx", "Cache-Control": "no-store"},
     )

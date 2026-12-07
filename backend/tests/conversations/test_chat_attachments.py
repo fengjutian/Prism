@@ -1,8 +1,10 @@
 import base64
 import json
+from io import BytesIO
 
 import httpx
 import pytest
+from docx import Document
 
 from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
@@ -12,6 +14,21 @@ from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import OpenAICompatibleProvider
 
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="
+
+
+@pytest.mark.parametrize("suffix", ["", "/stream"])
+def test_word_request_delivers_download_without_office_tool(client, conversation, suffix):
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    response = client.post(path + suffix, json={"content": "写一份南京调研报告，交付Word"})
+    assert response.status_code == 200, response.text
+    reply = client.get(path).json()["items"][-1]
+    download_path = f"{path}/{reply['id']}/word"
+    assert reply["content"].endswith(f"[下载 Word 文档]({download_path})")
+    download = client.get(download_path)
+    assert download.status_code == 200, download.text
+    document = Document(BytesIO(download.content))
+    assert any(paragraph.text for paragraph in document.paragraphs)
+    assert all("下载 Word 文档" not in paragraph.text for paragraph in document.paragraphs)
 
 
 def _attachment(name, content):
