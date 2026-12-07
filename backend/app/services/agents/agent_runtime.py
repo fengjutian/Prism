@@ -98,6 +98,12 @@ from app.services.tooling.tool_search import (
     tool_search_spec,
     total_chars,
 )
+from app.services.tooling.tool_search import (
+    search as search_tools,
+)
+from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
+
+logger = logging.getLogger(__name__)
 
 
 def _title_from_first_message(content: str, *, limit: int = 60) -> str:
@@ -105,13 +111,7 @@ def _title_from_first_message(content: str, *, limit: int = 60) -> str:
     title = " ".join(content.split())
     if len(title) <= limit:
         return title
-    return f"{title[: limit - 1].rstrip()}…"
-from app.services.tooling.tool_search import (
-    search as search_tools,
-)
-from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
-
-logger = logging.getLogger(__name__)
+    return f"{title[: limit - 3].rstrip()}..."
 
 
 def _user_display(db: Session) -> str:

@@ -37,7 +37,6 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
         busy={false}
         pendingText=""
         streamText=""
-        streamTools={[]}
         streamLogs={[]}
         {...props}
       />
@@ -137,9 +136,4 @@ describe("对话消息区", () => {
     expect(html).toContain("is-live");
   });
 
-  it("工具调用出现在助手气泡里", () => {
-    const html = render({busy: true, streamText: "查完了", streamTools: ["search:success"]});
-    expect(html).toContain("search:success");
-    expect(html).toContain("chat-tool-events");
-  });
 });

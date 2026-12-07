@@ -1,6 +1,6 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {Button, Collapse, Empty, Popconfirm, Spin, Typography} from "../../shared/ui/kit";
-import {Bot, History, PanelLeftClose, PanelLeftOpen, ShieldAlert, Sparkles, Trash2} from "lucide-react";
+import {Bot, History, PanelLeftClose, PanelLeftOpen, ShieldAlert, Sparkles, Trash2, Wrench} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {Link} from "react-router-dom";
@@ -325,7 +325,6 @@ export function ChatPanel({
               busy={busy}
               pendingText={pendingText}
               streamText={streamText}
-              streamTools={streamTools}
               streamLogs={streamLogs}
               renderActions={(id, content) => {
                 const index = messages.findIndex((message) => message.id === id);
@@ -352,9 +351,18 @@ export function ChatPanel({
               {/* 工具结果**不放在 busy 分支里**：运行一结束 busy 就变 false，
                 结果区会跟着消失，用户只能盯着运行中的那一瞬间截图。
                 渲染器宿主的价值恰恰在于运行结束后还能回看结果。 */}
-              {streamToolResults.length > 0 && (
-                <div className="tool-results">
-                  <Typography.Text type="secondary">{t("工具结果")}</Typography.Text>
+              {(streamTools.length > 0 || streamToolResults.length > 0) && (
+                <details key={conversation.id} className="tool-results">
+                  <summary className="chat-tool-toggle" aria-label={t("工具调用")} title={t("工具调用")}>
+                    <Wrench size={15} aria-hidden="true" />
+                  </summary>
+                  {streamTools.length > 0 && (
+                    <ul className="chat-tool-events" aria-label={t("工具调用")}>
+                      {streamTools.map((event, index) => (
+                        <li key={index}>{event}</li>
+                      ))}
+                    </ul>
+                  )}
                   <Collapse
                     size="small"
                     ghost
@@ -375,7 +383,7 @@ export function ChatPanel({
                       ),
                     }))}
                   />
-                </div>
+                </details>
               )}
               {messagesLoading && (
                 <div className="ui-card-loading">

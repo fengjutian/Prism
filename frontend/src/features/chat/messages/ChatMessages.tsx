@@ -1,7 +1,6 @@
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
 import {useEffect, useMemo, useRef} from "react";
 import type {ReactNode} from "react";
-import {Wrench} from "lucide-react";
 import {Link} from "react-router-dom";
 import {
   Collapsible as ShadCollapsible,
@@ -30,7 +29,6 @@ export interface ChatMessagesProps {
   busy: boolean;
   pendingText: string;
   streamText: string;
-  streamTools: readonly string[];
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
   /** 消息区尾部的内容：命令结果卡片、工具结果、空态等。 */
@@ -107,7 +105,6 @@ export function ChatMessages({
   busy,
   pendingText,
   streamText,
-  streamTools,
   streamLogs,
   renderActions,
   children,
@@ -189,21 +186,7 @@ export function ChatMessages({
                   ))}
                 </ul>
               )}
-              {!outgoing && bubble.live && (
-                <>
-                  {streamTools.length > 0 && (
-                    <ul className="chat-tool-events" aria-label={t("工具调用")}>
-                      {streamTools.map((event, key) => (
-                        <li key={key}>
-                          <Wrench size={14} aria-hidden="true" />
-                          {event}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
-                </>
-              )}
+              {!outgoing && bubble.live && streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
               {!outgoing && !bubble.live && <ReplySources content={bubble.content} />}
             </CsMessage.CustomContent>
             {!outgoing && !bubble.live && renderActions && (
