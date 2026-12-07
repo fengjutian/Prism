@@ -11,6 +11,7 @@ target triple suffix Tauri expects for ``externalBin``.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -49,6 +50,9 @@ def main() -> int:
         return 2
 
     triple = target_triple()
+    for package in ("rapidocr", "onnxruntime", "pymupdf"):
+        if importlib.util.find_spec(package) is None:
+            raise SystemExit(f"Missing desktop dependency: {package}. Install requirements-desktop.txt first.")
     BINARIES.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True, exist_ok=True)
@@ -57,6 +61,8 @@ def main() -> int:
     data: list[tuple[Path, str]] = [
         (BACKEND / "app" / "agent_templates", "app/agent_templates"),
         (BACKEND / "app" / "builtin_skills", "app/builtin_skills"),
+        (BACKEND / "app" / "i18n", "app/i18n"),
+        (BACKEND / "app" / "connector_catalog.json", "app"),
         (BACKEND / "alembic", "alembic"),
         (BACKEND / "alembic.ini", "."),
         (BACKEND / "hub", "hub"),
@@ -87,6 +93,8 @@ def main() -> int:
         "rapidocr",
         "--collect-all",
         "onnxruntime",
+        "--collect-all",
+        "pymupdf",
         "--hidden-import",
         "uvicorn.logging",
         "--hidden-import",
@@ -110,6 +118,8 @@ def main() -> int:
     built = dist / f"{NAME}{suffix}"
     if not built.is_file():
         raise SystemExit(f"PyInstaller did not produce {built}")
+
+    subprocess.run([str(built), "--check-ocr"], check=True, timeout=180)
 
     target = BINARIES / f"{NAME}-{triple}{suffix}"
     shutil.copy2(built, target)

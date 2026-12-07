@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 #[cfg(not(debug_assertions))]
-use tauri_plugin_shell::{process::CommandChild, ShellExt};
+use std::process::{Child, Command, Stdio};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -204,7 +204,7 @@ fn client_info() -> ClientInfo {
 }
 
 #[cfg(not(debug_assertions))]
-struct BackendProcess(Mutex<Option<CommandChild>>);
+struct BackendProcess(Mutex<Option<Child>>);
 
 #[cfg(not(debug_assertions))]
 fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -225,9 +225,24 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
     let db_path = data_dir.join("agent_platform.db");
     let database_url = format!("sqlite:///{}", db_path.to_string_lossy().replace('\\', "/"));
 
-    let command = app
-        .shell()
-        .sidecar("agent-platform-backend")?
+    let executable = std::env::current_exe()?.with_file_name(format!(
+        "agent-platform-backend{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(data_dir.join("backend.log"))?;
+    let mut command = Command::new(executable);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    command
+        .stdin(Stdio::piped())
+        .stdout(log.try_clone()?)
+        .stderr(log)
         .env(
             "LOCAL_DIRECTORY_CONFIG_FILE",
             app.path().app_config_dir()?.join("local-directory.txt").to_string_lossy().into_owned(),
@@ -237,6 +252,8 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
             data_dir.to_string_lossy().to_string(),
         )
         .env("OAOS_DESKTOP_PORT", "18765")
+        .env("OAOS_DESKTOP_HOST", "127.0.0.1")
+        .env("OAOS_DESKTOP_MANAGED", "1")
         .env("DATABASE_URL", database_url)
         .env("ARTIFACT_DIR", artifacts.to_string_lossy().to_string())
         .env(
@@ -250,14 +267,8 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         .env("BOOTSTRAP_ADMIN_USERNAME", "admin")
         .env("BOOTSTRAP_ADMIN_PASSWORD", "admin");
 
-    let (mut rx, child) = command.spawn()?;
+    let child = command.spawn()?;
     app.manage(BackendProcess(Mutex::new(Some(child))));
-
-    tauri::async_runtime::spawn(async move {
-        while let Some(event) = rx.recv().await {
-            println!("[backend] {event:?}");
-        }
-    });
 
     Ok(())
 }
@@ -266,8 +277,15 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
 fn stop_embedded_backend(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<BackendProcess>() {
         if let Ok(mut child) = state.0.lock() {
-            if let Some(child) = child.take() {
-                let _ = child.kill();
+            if let Some(mut child) = child.take() {
+                drop(child.stdin.take());
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                while std::time::Instant::now() < deadline {
+                    match child.try_wait() {
+                        Ok(None) => std::thread::sleep(std::time::Duration::from_millis(50)),
+                        _ => break,
+                    }
+                }
             }
         }
     }

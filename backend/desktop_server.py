@@ -14,6 +14,7 @@ from __future__ import annotations
 import multiprocessing
 import os
 import sys
+import threading
 from pathlib import Path
 
 
@@ -37,6 +38,17 @@ def prepare_data_dir() -> None:
 
 def main() -> None:
     multiprocessing.freeze_support()
+    if sys.argv[1:] == ["--check-ocr"]:
+        import pymupdf
+
+        from app.services.knowledge_base.ocr import LocalOcrProvider
+
+        with pymupdf.open() as document:
+            document.new_page().insert_text((72, 110), "PRISM DESKTOP", fontsize=30)
+            pages = LocalOcrProvider().ocr("smoke.pdf", document.tobytes())
+        if "PRISM DESKTOP" not in pages.get(0, "").upper():
+            raise SystemExit("Packaged OCR did not recognize the smoke-test text")
+        return
     prepare_data_dir()
 
     import uvicorn
@@ -45,13 +57,22 @@ def main() -> None:
 
     host = os.environ.get("OAOS_DESKTOP_HOST", "127.0.0.1")
     port = int(os.environ.get("OAOS_DESKTOP_PORT", "18765"))
-    uvicorn.run(
+    server = uvicorn.Server(uvicorn.Config(
         app,
         host=host,
         port=port,
         log_level=os.environ.get("LOG_LEVEL", "info").lower(),
         access_log=False,
-    )
+    ))
+    if os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
+        # EOF also covers abrupt exit of the Tauri host. Let the frozen
+        # application exit normally so the onefile loader can clean up.
+        def watch_host() -> None:
+            sys.stdin.buffer.read(1)
+            server.should_exit = True
+
+        threading.Thread(target=watch_host, daemon=True).start()
+    server.run()
 
 
 if __name__ == "__main__":
