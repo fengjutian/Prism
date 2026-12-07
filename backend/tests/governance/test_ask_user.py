@@ -6,6 +6,10 @@
 
 from __future__ import annotations
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
 from app.db.session import SessionLocal
 from app.models.entities import ToolApproval, ToolInvocation
 from app.services.agents import agent_runtime as agent_runtime_module
@@ -57,6 +61,38 @@ def _allow_ask(client, agent) -> None:
         "/api/v1/policy-rules",
         json={"agent_id": agent["id"], "tool_name": ASK_USER_TOOL, "effect": "allow"},
     )
+
+
+def test_cancel_while_resuming_after_answer(client, agent, conversation, monkeypatch):
+    with SessionLocal() as db:
+        ensure_ask_user_tool(db)
+        db.commit()
+    _allow_ask(client, agent)
+    started = Event()
+
+    class WaitingProvider(ScriptedProvider):
+        async def generate(self, **kwargs):
+            if self.calls:
+                started.set()
+                await asyncio.sleep(10)
+            return await super().generate(**kwargs)
+
+    _use(monkeypatch, WaitingProvider([_ask_call(), ModelReply(text="late")]))
+    conversation_id = conversation["id"]
+    paused = client.post(
+        f"/api/v1/conversations/{conversation_id}/messages", json={"content": "开始"}
+    ).json()
+    run_id = paused["run_id"]
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        answer = executor.submit(
+            client.post,
+            f"/api/v1/approvals/{paused['approval_id']}/answer",
+            json={"answers": [{"question": "首页用哪种导航？", "answer": "顶部固定"}]},
+        )
+        assert started.wait(timeout=5)
+        assert client.post(f"/api/v1/conversations/{conversation_id}/runs/{run_id}/cancel").status_code == 204
+        assert answer.result(timeout=5).status_code == 409
+    assert client.get(f"/api/v1/runs/{run_id}").json()["status"] == "cancelled"
 
 
 def test_ask_user_pauses_run(client, agent, conversation, monkeypatch):

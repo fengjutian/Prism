@@ -141,19 +141,18 @@ async def approve(
     )
     db.commit()
 
-    outcome = await ToolGateway(db).invoke(
-        run_id=run.id,
-        tool_name=approval.tool_name,
-        arguments=approval.arguments,
-        agent_id=approval.agent_id,
-        conversation_id=approval.conversation_id,
-        approved=True,
-        # 复用暂停时那条 invocation，别让一次逻辑调用在记录里出现两行
-        invocation_id=approval.invocation_id,
-    )
-
     try:
         with cancellable_approval_run(db, run, principal.key_id):
+            outcome = await ToolGateway(db).invoke(
+                run_id=run.id,
+                tool_name=approval.tool_name,
+                arguments=approval.arguments,
+                agent_id=approval.agent_id,
+                conversation_id=approval.conversation_id,
+                approved=True,
+                # 复用暂停时那条 invocation，避免重复调用记录。
+                invocation_id=approval.invocation_id,
+            )
             user_message, assistant_message = await AgentRuntime().resume(
                 db,
                 run,

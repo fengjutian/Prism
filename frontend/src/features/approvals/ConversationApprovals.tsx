@@ -1,7 +1,8 @@
 import {useEffect, useState} from "react";
 import {api} from "../../api";
+import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Card, Space} from "../../shared/ui/kit";
+import {Button, Space} from "../../shared/ui/kit";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import type {Approval} from "../../types";
@@ -15,6 +16,7 @@ export function ConversationApprovals({conversationId, approvalId}: {
   const [items, setItems] = useState<Approval[]>([]);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: approvalId and revision trigger a fresh lookup.
@@ -22,13 +24,26 @@ export function ConversationApprovals({conversationId, approvalId}: {
     let active = true;
     setLoadFailed(false);
     void api.approvals("pending", conversationId).then(
-      (page) => { if (active) setItems(page.items); },
+      (page) => {
+        if (!active) return;
+        setItems(page.items);
+        for (const item of page.items) {
+          notifyPendingApproval({approval_id: item.id, tool: item.tool_name, step: (item.current_step ?? 0) + 1});
+        }
+      },
       () => { if (active) setLoadFailed(true); },
     );
     return () => { active = false; };
   }, [conversationId, approvalId, revision]);
 
-  const onError = (error: unknown) => useUi.getState().handle(error);
+  const onError = (error: unknown) => {
+    if (error instanceof Error && error.message.includes("run_cancelled")) {
+      useUi.getState().setNotice(t("任务已停止"));
+      refresh();
+      return;
+    }
+    useUi.getState().handle(error);
+  };
   const refresh = () => {
     setRevision((value) => value + 1);
     const chat = useChat.getState();
@@ -37,6 +52,7 @@ export function ConversationApprovals({conversationId, approvalId}: {
 
   async function decide(item: Approval, approve: boolean) {
     setBusy(true);
+    setDecidingId(item.id);
     try {
       if (approve) await api.approve(item.id);
       else await api.reject(item.id, t("前端拒绝"));
@@ -46,6 +62,15 @@ export function ConversationApprovals({conversationId, approvalId}: {
       setRevision((value) => value + 1);
     } finally {
       setBusy(false);
+      setDecidingId(null);
+    }
+  }
+
+  async function stop(item: Approval) {
+    try {
+      await api.cancelChatRun(conversationId, item.run_id);
+    } catch (error) {
+      onError(error);
     }
   }
 
@@ -55,10 +80,15 @@ export function ConversationApprovals({conversationId, approvalId}: {
         <Button onClick={() => setRevision((value) => value + 1)}>{t("重新加载待处理事项")}</Button>
       )}
       {items.map((item) => (
-        <Card key={item.id} className="approval-card" size="small"
-          title={item.tool_name === ASK_USER_TOOL ? t("Agent 有问题想确认") : t("工具需要批准")}>
+        <section key={item.id} className="chat-approval-card">
+          <h3>{item.tool_name === ASK_USER_TOOL ? t("Agent 有问题想确认") : t("工具需要批准")}</h3>
           {item.tool_name === ASK_USER_TOOL ? (
-            <AskUserForm item={item} busy={busy} onError={onError} onAnswered={refresh} />
+            <AskUserForm item={item} busy={busy} onError={onError} onAnswered={refresh} onStop={() => stop(item)} />
+          ) : decidingId === item.id ? (
+            <div className="chat-approval-running" role="status">
+              <span>{t("正在处理审批并继续任务…")}</span>
+              <Button size="small" onClick={() => void stop(item)}>{t("停止任务")}</Button>
+            </div>
           ) : (
             <>
               <div>{item.tool_name}{item.current_step_title ? ` · ${item.current_step_title}` : ""}</div>
@@ -71,7 +101,7 @@ export function ConversationApprovals({conversationId, approvalId}: {
               </Space>
             </>
           )}
-        </Card>
+        </section>
       ))}
     </>
   );

@@ -20,17 +20,28 @@ export function AskUserForm({
   busy,
   onError,
   onAnswered,
+  onStop,
 }: {
   item: Approval;
   busy: boolean;
   onError: (err: unknown) => void;
   onAnswered: () => void;
+  onStop?: () => Promise<void>;
 }) {
   const {t} = usePreferences();
   const questions = readQuestions(item.arguments ?? {});
   const [values, setValues] = useState<Record<number, string>>({});
   const [sending, setSending] = useState(false);
   if (!questions) return null;
+
+  if (sending && onStop) {
+    return (
+      <div className="chat-approval-running" role="status">
+        <span>{t("已提交回答，Agent 正在继续任务…")}</span>
+        <Button size="small" onClick={() => void onStop()}>{t("停止任务")}</Button>
+      </div>
+    );
+  }
 
   function pick(index: number, option: AskOption, multiSelect: boolean) {
     setValues((current) => {
@@ -90,12 +101,21 @@ export function AskUserForm({
               })}
             </div>
           )}
-          <Input
+          {onStop && question.options.length > 0 ? (
+            <details className="chat-approval-custom">
+              <summary>{t("自定义回答")}</summary>
+              <Input
+                aria-label={question.question}
+                placeholder={t("输入回答")}
+                onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
+              />
+            </details>
+          ) : <Input
             value={values[index] ?? ""}
             aria-label={question.question}
             placeholder={t("输入回答")}
             onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
-          />
+          />}
         </fieldset>
       ))}
       <Button type="primary" disabled={busy || sending} onClick={() => void submit()}>

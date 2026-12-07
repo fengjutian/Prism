@@ -403,8 +403,8 @@ fn open_local_directory(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
-fn show_approval_notification(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+#[cfg(not(target_os = "windows"))]
+fn deliver_approval_notification(app: &tauri::AppHandle, title: &str, body: &str) -> Result<(), String> {
     use tauri_plugin_notification::NotificationExt;
 
     app.notification()
@@ -413,6 +413,35 @@ fn show_approval_notification(app: tauri::AppHandle, title: String, body: String
         .body(body)
         .show()
         .map_err(|error| error.to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn deliver_approval_notification(app: &tauri::AppHandle, title: &str, body: &str) -> Result<(), String> {
+    let mut notification = notify_rust::Notification::new();
+    notification.summary(title).body(body);
+    // An unpackaged development build uses the Windows sender provided by notify-rust.
+    if !tauri::is_dev() {
+        notification.app_id(&app.config().identifier);
+    }
+    notification.show().map(|_| ()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn show_approval_notification(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        if !window.is_focused().unwrap_or(false) {
+            let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(error) = deliver_approval_notification(&app, &title, &body) {
+            eprintln!("Prism approval notification failed: {error}");
+            use tauri_plugin_dialog::DialogExt;
+            app.dialog().message(body).title(title).show(|_| {});
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
