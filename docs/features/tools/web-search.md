@@ -96,12 +96,28 @@
 | `WEB_ALLOWED_HOSTS` | 空 | 逗号分隔的主机后缀白名单；空 = 只拦私网 |
 | `WEB_SEARCH_PROVIDER` | 空 | `tavily` / `serper` / `bocha`；**空 = 不注册 `web_search`** |
 | `WEB_SEARCH_ENDPOINT` | 空 | 覆盖 provider 的官方地址（自建代理时用） |
-| `WEB_SEARCH_API_KEY` | 空 | 搜索服务密钥，只来自环境变量 |
+| `WEB_SEARCH_API_KEY` | 空 | 搜索服务密钥（环境变量；界面配置走 Secret，见下） |
 | `WEB_SEARCH_TIMEOUT_SECONDS` | `15` | 单次搜索 / 抓取超时 |
 
 **没配 provider 就不注册** `web_search`：让模型看见一个永远失败的工具，
 只会把轮次浪费在重试上。降级看板（`/api/v1/operations/degradations`）里的
 `tools.web` 会报出当前注册了哪几个。
+
+### 4.1 不重启也能配：运行时设置 + Secret
+
+`provider` / `endpoint` 也是**租户级运行时设置**（白名单键：`web_search_provider`、
+`web_search_endpoint`），在「设置 → 运行时设置」里改完即刻生效——服务层写完会
+重新扫一遍联网工具，`web_search` 当场出现在工具页，不需要改 `.env`、不需要重启。
+
+搜索密钥**不进运行时设置**（凭据不接受那层明文语义）：去「密钥」页新建一条名为
+`WEB_SEARCH_API_KEY` 的 Secret，服务端在调用时按名字取。解析顺序：
+
+```text
+本租户 Secret(WEB_SEARCH_API_KEY) → 环境变量 WEB_SEARCH_API_KEY
+```
+
+两边都没有就不注册工具（而不是注册一个必然 401 的）。运行时设置总开关
+`RUNTIME_SETTINGS_ENABLED` 默认关，关着时这一层逐字节等价于读 `Settings`。
 
 ## 5. 安全边界
 

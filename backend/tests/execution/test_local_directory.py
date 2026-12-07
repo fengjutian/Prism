@@ -561,3 +561,37 @@ def test_image_document_is_registered_as_an_artifact(client, agent, folder):
         assert row is not None
         assert row.tool_name == DOCUMENT_TOOL_NAME
         assert row.size_bytes > 0
+
+
+def test_local_image_reaches_the_vision_channel(client, agent, folder):
+    """闭环：本地图片 → 产物 → `collect_workspace_images` 能读出图片。"""
+    from app.db.session import SessionLocal
+    from app.services.artifacts.workspace_image import collect_workspace_images
+    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+
+    # 真的 1x1 PNG（视觉通道按魔数校验，假字节会被拒）
+    (folder / "pixel.png").write_bytes(
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+            "890000000a49444154789c6360000002000100ffff03000006000557bfabd400"
+            "00000049454e44ae426082"
+        )
+    )
+    _ensure_document_tool(client)
+    agent_url = f"/api/v1/agents/{agent['id']}"
+    assert client.patch(agent_url, json={"local_directory_access": "read"}).status_code == 200
+
+    outcome = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{DOCUMENT_TOOL_NAME}/invoke",
+        json={"arguments": {"path": "pixel.png"}},
+    ).json()
+    assert outcome["status"] == "succeeded", outcome
+    artifact_id = outcome["result"]["artifacts"][0]["artifact_id"]
+
+    with SessionLocal() as db:
+        images = collect_workspace_images(db, [artifact_id])
+
+    assert len(images) == 1
+    assert images[0].media_type == "image/png"
+    assert images[0].path.endswith("pixel.png")
+    assert images[0].data[:8] == b"\x89PNG\r\n\x1a\n"

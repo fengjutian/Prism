@@ -380,7 +380,11 @@ def _probe_web() -> ProbeResult:
             "web_search 不注册（web_fetch 不受影响）",
         )
     if not fetch and not search:
-        return ProbeResult(DISABLED, "WEB_FETCH_ENABLED=false 且未配置搜索服务")
+        return ProbeResult(
+            DISABLED,
+            "WEB_FETCH_ENABLED=false 且未配置搜索服务"
+            "（也可以在「设置 → 运行时设置」里按租户配 provider，密钥放 Secret）",
+        )
     names = [name for name, ok in (("web_search", search), ("web_fetch", fetch)) if ok]
     return ProbeResult(AVAILABLE, f"已注册：{', '.join(names)}")
 

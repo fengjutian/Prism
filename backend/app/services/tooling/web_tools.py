@@ -44,6 +44,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition, now_utc
@@ -54,6 +55,8 @@ logger = logging.getLogger(__name__)
 
 WEB_SEARCH_TOOL = "web_search"
 WEB_FETCH_TOOL = "web_fetch"
+# 搜索服务密钥在 Secret 里的名字：界面上不需要再填一次，服务端按名字取。
+SEARCH_KEY_SECRET = "WEB_SEARCH_API_KEY"
 WEB_TOOL_NAMES = frozenset({WEB_SEARCH_TOOL, WEB_FETCH_TOOL})
 
 _SEARCH_SCHEMA: dict[str, Any] = {
@@ -193,33 +196,68 @@ PROVIDERS: dict[str, SearchProvider] = {
 }
 
 
-def _provider() -> SearchProvider | None:
-    name = settings.web_search_provider.strip().lower()
-    if not name:
+def _setting(key: str, fallback: str) -> str:
+    """租户级运行配置优先，没有覆盖时回落到 `Settings`。
+
+    `runtime_settings` 关着时 `runtime_config` 逐字节等价于读 `Settings`，
+    所以这里不需要再判开关。
+    """
+    try:
+        value = runtime_config.get_setting(key)
+    except (KeyError, AppError):
+        return fallback
+    return str(value) if value not in (None, "") else fallback
+
+
+def _provider(name: str | None = None) -> SearchProvider | None:
+    resolved = (name if name is not None else settings.web_search_provider).strip().lower()
+    if not resolved:
         return None
-    return PROVIDERS.get(name)
+    return PROVIDERS.get(resolved)
 
 
-def web_search_available() -> bool:
+def search_key(db: Session | None) -> str:
+    """搜索服务的密钥：先读本租户的 Secret，再回落到环境变量。
+
+    凭据不进 `runtime_settings` 白名单（那是行为参数的地方），所以界面上配 key
+    走的是 Secret 页，服务端在调用时按名字取。没有 `db` 时只能读环境变量——
+    这与既有调用方（健康检查、单元测试）的历史行为一致。
+    """
+    if db is not None:
+        try:
+            from app.services.governance import secrets
+
+            record = secrets.get_by_name(db, SEARCH_KEY_SECRET)
+            if record is not None:
+                return secrets.decrypt_value(record.name, record.ciphertext).strip()
+        except Exception:  # 没配 SECRETS_KEY / 解密失败：退回环境变量，不阻断工具
+            logger.info("search secret unavailable, falling back to env", exc_info=True)
+    return settings.web_search_api_key.strip()
+
+
+def web_search_available(db: Session | None = None) -> bool:
     """搜索工具是否具备注册条件（provider 已知 + 有密钥与地址）。"""
-    provider = _provider()
+    provider = _provider(_setting("web_search_provider", settings.web_search_provider))
     if provider is None:
         return False
-    if not settings.web_search_api_key.strip():
+    if not search_key(db):
         return False
-    return bool(settings.web_search_endpoint.strip() or provider.endpoint)
+    endpoint = _setting("web_search_endpoint", settings.web_search_endpoint).strip()
+    return bool(endpoint or provider.endpoint)
 
 
-def _search_request(query: str, limit: int) -> tuple[str, dict[str, str], dict[str, Any]]:
-    provider = _provider()
+def _search_request(
+    query: str, limit: int, *, db: Session | None = None
+) -> tuple[str, dict[str, str], dict[str, Any]]:
+    provider = _provider(_setting("web_search_provider", settings.web_search_provider))
     if provider is None:
         raise AppError(
             ErrorCode.TOOL_DISABLED,
             "未配置搜索服务（WEB_SEARCH_PROVIDER），web_search 不可用",
             status_code=403,
         )
-    endpoint = (settings.web_search_endpoint or provider.endpoint).strip()
-    key = settings.web_search_api_key.strip()
+    endpoint = (_setting("web_search_endpoint", settings.web_search_endpoint) or provider.endpoint).strip()
+    key = search_key(db)
     if provider.name == "tavily":
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         body: dict[str, Any] = {
@@ -362,8 +400,10 @@ def _json_or_none(text: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-async def _search(query: str, limit: int, *, transport: Any = None) -> dict[str, Any]:
-    endpoint, headers, body = _search_request(query, limit)
+async def _search(
+    query: str, limit: int, *, transport: Any = None, db: Session | None = None
+) -> dict[str, Any]:
+    endpoint, headers, body = _search_request(query, limit, db=db)
     check_destination("web", _origin_of(endpoint))
     try:
         response = await fetch_http(
@@ -477,13 +517,19 @@ async def run_web_tool(
     arguments: dict[str, Any],
     *,
     transport: httpx.AsyncBaseTransport | None = None,
+    db: Session | None = None,
 ) -> dict[str, Any]:
-    """执行联网工具。``transport`` 只给测试注入 MockTransport 用。"""
+    """执行联网工具。
+
+    ``transport`` 只给测试注入 MockTransport 用；``db`` 用来解析租户级的搜索配置
+    （provider / endpoint 走 runtime settings，密钥走 Secret）。
+    """
     if tool_name == WEB_SEARCH_TOOL:
         return await _search(
             str(arguments.get("query") or "").strip(),
             int(arguments.get("limit") or 5),
             transport=transport,
+            db=db,
         )
     if tool_name == WEB_FETCH_TOOL:
         return await _fetch(
@@ -503,7 +549,7 @@ def ensure_web_tools(db: Session) -> list[str]:
     candidates: list[tuple[str, str, dict[str, Any], float]] = []
     if settings.web_fetch_enabled:
         candidates.append((WEB_FETCH_TOOL, FETCH_DESCRIPTION, _FETCH_SCHEMA, 30.0))
-    if web_search_available():
+    if web_search_available(db):
         candidates.append((WEB_SEARCH_TOOL, SEARCH_DESCRIPTION, _SEARCH_SCHEMA, 30.0))
 
     registered: list[str] = []

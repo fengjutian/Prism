@@ -1,0 +1,19 @@
+{
+  "id": "pii_redact",
+  "version": "1.0.0",
+  "kind": "hook",
+  "description": "在工具调用前后脱敏：邮箱、手机号、身份证、银行卡，以及 password/token 等敏感字段",
+  "icon": "🔒",
+  "group": "ops",
+  "entry": "hook.py",
+  "hooks": ["before_tool", "after_tool"],
+  "timeout_seconds": 3,
+  "permissions": ["read:text"],
+  "market": {
+    "title": "PII 脱敏",
+    "author": "平台内置",
+    "category": "security",
+    "tags": ["hook", "privacy", "pii"],
+    "summary": "工具参数与结果进上下文前脱敏"
+  }
+}

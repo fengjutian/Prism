@@ -401,7 +401,7 @@ class ToolGateway:
                 invocation.status = "running"
                 self._db.commit()
                 try:
-                    result = await run_web_tool(web_tool_name, arguments)
+                    result = await run_web_tool(web_tool_name, arguments, db=self._db)
                 except AppError:
                     raise  # The gateway records the tool error and audit below.
                 except (asyncio.CancelledError, Exception) as exc:

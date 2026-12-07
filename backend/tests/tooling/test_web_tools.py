@@ -18,6 +18,7 @@ from app.db.session import SessionLocal
 from app.services.memory_store.tools import MEMORY_SEARCH_TOOL, run_memory_tool
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.web_tools import (
+    SEARCH_KEY_SECRET,
     WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL,
     ensure_web_tools,
@@ -288,3 +289,60 @@ def test_search_result_payload_is_json_serializable(monkeypatch):
         )
     )
     assert json.loads(json.dumps(result, ensure_ascii=False))["count"] == 1
+
+# ---------------------------------------------------------------------------
+# 租户级配置：provider / endpoint 走运行时设置，密钥走 Secret（不重启即生效）
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def search_secret(client, monkeypatch):
+    """配一把可用的 SECRETS_KEY，并把搜索密钥写进本租户的 Secret。"""
+    import base64
+
+    from app.services.governance import secrets
+
+    monkeypatch.setattr(settings, "secrets_key", base64.b64encode(b"k" * 32).decode())
+    with SessionLocal() as db:
+        secrets.upsert_secret(db, name=SEARCH_KEY_SECRET, value="secret-key")
+        db.commit()
+
+
+def test_search_key_prefers_the_tenant_secret(search_secret, monkeypatch):
+    from app.services.tooling.web_tools import search_key
+
+    monkeypatch.setattr(settings, "web_search_api_key", "env-key")
+    with SessionLocal() as db:
+        assert search_key(db) == "secret-key"
+    # 没有 db 的调用方（健康检查 / 单元测试）仍然读环境变量
+    assert search_key(None) == "env-key"
+
+
+def test_runtime_setting_change_registers_web_search(client, monkeypatch, search_secret):
+    """在设置页改 provider，工具页立刻出现 web_search——不用改 .env、不用重启。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    monkeypatch.setattr(settings, "web_search_api_key", "")
+
+    response = client.put("/api/v1/runtime-settings/web_search_provider", json={"value": "tavily"})
+    assert response.status_code == 200, response.text
+
+    names = {item["name"] for item in client.get("/api/v1/tools", params={"limit": 200}).json()["items"]}
+    assert WEB_SEARCH_TOOL in names
+
+
+def test_runtime_setting_without_a_secret_keeps_the_tool_hidden(client, monkeypatch):
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    monkeypatch.setattr(settings, "web_search_api_key", "")
+
+    assert client.put(
+        "/api/v1/runtime-settings/web_search_provider", json={"value": "tavily"}
+    ).status_code == 200
+
+    names = {item["name"] for item in client.get("/api/v1/tools", params={"limit": 200}).json()["items"]}
+    assert WEB_SEARCH_TOOL not in names
+
+
+def test_unknown_provider_is_rejected(client, monkeypatch):
+    monkeypatch.setattr(settings, "runtime_settings_enabled", True)
+    response = client.put("/api/v1/runtime-settings/web_search_provider", json={"value": "nope"})
+    assert response.status_code == 422

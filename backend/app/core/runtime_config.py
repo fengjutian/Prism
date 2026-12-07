@@ -259,6 +259,24 @@ WHITELIST: dict[str, SettingSpec] = {
             label="允许下载绝密（L4）产物",
             description="默认关。打开后 L4 产物可以下载到本地；平台内预览不受影响。",
         ),
+        # ---- 联网检索：把「改 .env 重启」变成界面可配 ----
+        SettingSpec(
+            key="web_search_provider",
+            value_type="str",
+            label="搜索服务提供方",
+            description=(
+                "可填 tavily / serper / bocha，留空表示不启用联网检索。"
+                "密钥不放这里：去「密钥」页新建名为 WEB_SEARCH_API_KEY 的 Secret，"
+                "保存后 web_search 会自动出现在工具列表里。"
+            ),
+            choices=("tavily", "serper", "bocha"),
+        ),
+        SettingSpec(
+            key="web_search_endpoint",
+            value_type="str",
+            label="搜索服务地址（可选）",
+            description="留空用该 provider 的默认地址；走自建网关时填完整 https 地址。",
+        ),
     )
 }
 

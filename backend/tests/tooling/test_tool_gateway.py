@@ -40,7 +40,7 @@ def test_web_tool_releases_sqlite_write_lock_before_fetch(client, agent, monkeyp
     )
     assert response.status_code == 201
 
-    async def fetch_with_concurrent_writer(tool_name, _arguments):
+    async def fetch_with_concurrent_writer(tool_name, _arguments, **_kwargs):
         assert tool_name == "web_fetch"
         with closing(sqlite3.connect(engine.url.database, timeout=0)) as connection:
             connection.execute("BEGIN IMMEDIATE")
