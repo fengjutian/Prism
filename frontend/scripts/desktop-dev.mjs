@@ -110,6 +110,11 @@ if (!existsSync(viteBin)) {
 
 let ready = false;
 if (await backendReady()) {
+  if (process.env.OAOS_DESKTOP_REUSE_BACKEND !== "1") {
+    console.error(`[desktop] Agent Core is already running at ${healthUrl}. Stop it and restart desktop:dev so Prism can start Agent Core with the local folder configuration.`);
+    console.error("[desktop] To reuse an intentionally configured Agent Core, set OAOS_DESKTOP_REUSE_BACKEND=1 and configure LOCAL_DIRECTORY_CONFIG_FILE in that backend before starting it.");
+    process.exit(1);
+  }
   ready = true;
   console.log(`[desktop] Reusing Agent Core at ${healthUrl}.`);
   console.log("[desktop] To use local folder permissions, the reused backend must already have LOCAL_DIRECTORY_CONFIG_FILE configured.");

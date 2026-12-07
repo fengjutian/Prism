@@ -30,7 +30,12 @@ npm run desktop:dev
 3. the Tauri window.
 
 Closing the window stops Vite and any Agent Core instance started by the launcher.
-An already healthy local instance is reused. To use another backend port, set
+If Agent Core is already running on the selected port, stop it before starting
+the desktop launcher. To reuse a separately managed instance, set
+`OAOS_DESKTOP_REUSE_BACKEND=1` for the desktop launcher and configure
+`LOCAL_DIRECTORY_CONFIG_FILE` in that Agent Core process before starting it.
+Point it to the desktop configuration file `local-directory.txt` (on Windows,
+`%APPDATA%\com.openagentos.desktop\local-directory.txt`). To use another backend port, set
 `OAOS_DESKTOP_BACKEND_PORT` and point the UI at it with
 `OAOS_DESKTOP_API_BASE` (for example `http://localhost:8011/api/v1`).
 
