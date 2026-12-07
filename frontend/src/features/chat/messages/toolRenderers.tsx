@@ -259,8 +259,10 @@ const CORE_RENDERERS: Record<string, (result: unknown) => JSX.Element | null> = 
  *
  * 三条优先级：
  *
- * 1. **插件自带前端**：插件清单声明了 `ui.entry` 且模块里注册了这个渲染器名
- *    → 用插件自己的组件画。它抛错时由 error boundary 退回 JSON。
+ * 1. **插件自带前端**：插件清单声明了 `ui.entry` 且模块里注册了渲染器
+ *    → 用插件自己的组件画。`renderer` 缺失时按工具名兜底（自带前端的插件
+ *    在工具结果里没有 renderer 名，约定渲染器名等于插件名）。它抛错时由
+ *    error boundary 退回 JSON。
  * 2. **内置渲染器**：json / table / keyvalue / text。
  * 3. **退回 JSON**：名字认不出、载荷形状对不上，都以 JSON 收场——
  *    任何情况下都不解析 HTML，工具返回值只能当纯文本显示。
@@ -268,7 +270,10 @@ const CORE_RENDERERS: Record<string, (result: unknown) => JSX.Element | null> = 
 export function ToolResultView({tool, status, result, renderer}: ToolResultViewProps): JSX.Element {
   const {t} = usePreferences();
   const meta = usePluginUiMeta(tool);
-  const PluginView = usePluginRenderer(tool, meta, renderer);
+  // 自带前端的插件注册时只存 ui_entry、不存 renderer，结果里的 renderer 是空串。
+  // 约定渲染器名 = 插件名（= 工具名），所以这里用 tool 兜底；
+  // 插件没注册同名渲染器时仍然拿不到组件，退回内置渲染器，行为不变。
+  const PluginView = usePluginRenderer(tool, meta, renderer || tool);
   const name = resolveToolRenderer(renderer);
   const failed = status === "failed" || status === "denied";
   const core = CORE_RENDERERS[tool];

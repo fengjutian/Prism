@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 
 import pytest
@@ -15,7 +16,7 @@ from app.services.integrations import plugin_market, plugins
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 
 # 市场目录随代码发布；至少要这么多条目，少了说明有人把供给删了。
-MIN_BUILTIN_PLUGINS = 8
+MIN_BUILTIN_PLUGINS = 12
 
 
 @pytest.fixture(scope="module")
@@ -109,6 +110,7 @@ def test_tool_plugin_scripts_start_listen_on_stdin(entries):
 
 
 # 每个工具插件的最小可用参数：不是覆盖率测试，是「装上去点一下不会炸」。
+# http_request 用 dry_run：冒烟测试必须离线、确定性，不能拿测试机的外网赌。
 SMOKE_ARGS = {
     "json_query": {"json": '{"a": {"b": [10, 20]}}', "path": "a.b.1"},
     "regex_extract": {"text": "订单 A1 与 B2", "pattern": r"[A-Z]\d"},
@@ -118,21 +120,183 @@ SMOKE_ARGS = {
     "time_convert": {"value": "1700000000"},
     "csv_to_json": {"csv": "name,value\na,1\nb,2\n"},
     "weather_card": {"city": "北京"},
+    "http_request": {"method": "GET", "url": "https://example.com/api/items", "dry_run": True},
+    "chart_card": {
+        "kind": "bar",
+        "labels": ["自然搜索", "投放"],
+        "series": [{"name": "转化率", "values": [12.3, 8.8]}],
+    },
 }
 
 
-def test_tool_plugins_run_end_to_end(entries):
-    import asyncio
+def _runnable(entry):
+    """把清单里的 `python` 换成当前解释器——测试机的 PATH 不保证有 python。"""
     import dataclasses
 
+    spec = plugins.load_plugin_spec(entry.directory)
+    assert spec is not None, entry.id
+    argv = [sys.executable, *spec.command[1:]] if spec.command[0] == "python" else spec.command
+    return dataclasses.replace(spec, command=argv)
+
+
+def _run(entry, arguments, config=None):
+    import asyncio
+
+    return asyncio.run(
+        plugins.run_plugin(_runnable(entry), arguments, config=config, timeout=20)
+    )
+
+
+def test_tool_plugins_run_end_to_end(entries):
     for entry in entries:
         if entry.kind != "tool":
             continue
-        spec = plugins.load_plugin_spec(entry.directory)
-        assert spec is not None, entry.id
         assert entry.id in SMOKE_ARGS, f"{entry.id} 没写冒烟参数"
-        # 测试环境里 `python` 不保证在 PATH 上，换成当前解释器
-        argv = [sys.executable, *spec.command[1:]] if spec.command[0] == "python" else spec.command
-        runnable = dataclasses.replace(spec, command=argv)
-        result = asyncio.run(plugins.run_plugin(runnable, SMOKE_ARGS[entry.id], timeout=20))
+        result = _run(entry, SMOKE_ARGS[entry.id])
         assert isinstance(result, dict) and result, entry.id
+
+
+def _entry(entries, plugin_id: str):
+    for entry in entries:
+        if entry.id == plugin_id:
+            return entry
+    raise AssertionError(f"市场里没有 {plugin_id}")
+
+
+def test_http_request_dry_run_does_not_touch_network(entries):
+    """dry_run 在检查白名单之前就返回——没配 allowed_hosts 也能过，且不发请求。"""
+    result = _run(
+        _entry(entries, "http_request"),
+        {
+            "method": "POST",
+            "url": "https://example.com/api/items",
+            "query": {"page": "1"},
+            "json_body": {"name": "张三"},
+            "dry_run": True,
+        },
+    )
+    assert result["dry_run"] is True
+    assert result["write_method"] is True
+    assert result["url"] == "https://example.com/api/items?page=1"
+    assert "Content-Type" in result["headers"]
+
+
+def test_http_request_denies_without_allowlist(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(_entry(entries, "http_request"), {"url": "https://example.com"})
+    assert "allowed_hosts" in str(excinfo.value)
+
+
+def test_http_request_denies_non_http_scheme(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(_entry(entries, "http_request"), {"url": "file:///etc/passwd"})
+    assert "http/https" in str(excinfo.value)
+
+
+def test_http_request_denies_private_network(entries):
+    from app.core.errors import AppError
+
+    # 主机在白名单里，但解析到回环地址且没开 allow_private_networks。
+    with pytest.raises(AppError) as excinfo:
+        _run(
+            _entry(entries, "http_request"),
+            {"url": "http://127.0.0.1:9/health"},
+            config={"allowed_hosts": "127.0.0.1"},
+        )
+    assert "非公网" in str(excinfo.value)
+
+
+def test_http_request_write_method_needs_switch(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(
+            _entry(entries, "http_request"),
+            {"method": "POST", "url": "https://example.com/api", "json_body": {"a": 1}},
+            config={"allowed_hosts": "example.com"},
+        )
+    assert "allow_write_methods" in str(excinfo.value)
+
+
+def test_chart_card_rejects_mismatched_series(entries):
+    from app.core.errors import AppError
+
+    with pytest.raises(AppError) as excinfo:
+        _run(
+            _entry(entries, "chart_card"),
+            {"labels": ["a", "b"], "series": [{"name": "n", "values": [1]}]},
+        )
+    assert "必须一致" in str(excinfo.value)
+
+
+def test_chart_card_normalises_payload(entries):
+    result = _run(
+        _entry(entries, "chart_card"),
+        {
+            "kind": "line",
+            "title": "趋势",
+            "labels": ["一月", "二月"],
+            "series": [{"name": "订单", "values": [3, 5]}],
+        },
+    )
+    assert result["points"] == 2
+    assert result["data"]["kind"] == "line"
+    assert result["data"]["series"][0]["values"] == [3, 5]
+
+
+def _run_hook(entry, payload):
+    import subprocess
+
+    script = entry.directory / "hook.py"
+    completed = subprocess.run(
+        [sys.executable, str(script)],
+        input=json.dumps(payload, ensure_ascii=False),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=20,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout.strip().splitlines()[0])
+
+
+def test_pii_redact_masks_before_tool_arguments(entries):
+    entry = _entry(entries, "pii_redact")
+    arguments = {
+        "note": "联系 13812345678 或 zhang.san@example.com",
+        "id": "110101199003071234",
+        "card": "6222020200112233445",
+        "password": "hunter2",
+        "nested": {"Authorization": "Bearer abc"},
+    }
+    body = _run_hook(entry, {"event": "before_tool", "tool": "echo", "arguments": arguments})
+
+    assert body["ok"] is True
+    cleaned = body["arguments"]
+    assert "13812345678" not in json.dumps(cleaned, ensure_ascii=False)
+    assert "138****5678" in cleaned["note"]
+    assert "z***@example.com" in cleaned["note"]
+    assert cleaned["password"] == "***"
+    assert cleaned["nested"]["Authorization"] == "***"
+    assert cleaned["id"].endswith("1234") and "*" in cleaned["id"]
+    assert "*" in cleaned["card"]
+
+
+def test_pii_redact_masks_after_tool_result(entries):
+    entry = _entry(entries, "pii_redact")
+    body = _run_hook(
+        entry,
+        {
+            "event": "after_tool",
+            "tool": "echo",
+            "result": {"text": "邮箱 a@b.com，卡号 6222020200112233"},
+        },
+    )
+    text = body["result"]["text"]
+    assert "a***@b.com" in text
+    assert "a@b.com" not in text
+    assert "6222020200112233" not in text

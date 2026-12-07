@@ -1,0 +1,235 @@
+---
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+
+const heading = en ? 'Questions, answered plainly' : '常见问题';
+const intro = en
+  ? 'Short answers to what teams ask before they self-host an agent platform.'
+  : '自托管 Agent 平台上线前，团队最常问的几件事。';
+
+const items = en
+  ? [
+      {
+        q: 'How is this different from calling a model API directly?',
+        a: 'The model is only one layer. Prism puts conversations, context assembly, tools, policy, approvals and audit into one runtime, so you do not have to stitch together the production pieces yourself.',
+      },
+      {
+        q: 'Can it run without a cloud model?',
+        a: 'Yes. The default Mock Provider needs no key at all; Ollama is supported for local models; or point MODEL_BASE_URL at any OpenAI-compatible private endpoint.',
+      },
+      {
+        q: 'Where does my data go?',
+        a: 'Prism is self-hosted: data lives in your database or volume. Only inference requests leave for the upstream model you configure. Tool execution can run in an isolated executor without outbound network access.',
+      },
+      {
+        q: 'Which deployment options are supported?',
+        a: 'The dev script for local work, Docker Compose for a single host, and PostgreSQL or MySQL when SQLite is not enough. Schema migrations run automatically on startup.',
+      },
+      {
+        q: 'How do I constrain what an agent can do?',
+        a: 'Tools are deny-by-default and must be explicitly allowed by policy. High-risk calls pause for human approval, and every invocation lands in an audit log with a hash chain you can verify.',
+      },
+      {
+        q: 'What license is it under?',
+        a: 'Apache-2.0. You can use it commercially, modify it and redistribute it, as long as the license and notices are preserved.',
+      },
+      {
+        q: 'Can it connect to systems we already run?',
+        a: 'REST API, a standard-library Python SDK, MCP servers, connectors, webhook channels and Bridge links between instances. If it has an API, it can usually become a tool.',
+      },
+    ]
+  : [
+      {
+        q: '和直接调用模型 API 有什么不同？',
+        a: '模型只是其中一层。Prism 把会话、上下文组装、工具、策略、审批与审计放进同一个运行时，生产需要的部分不必自己拼。',
+      },
+      {
+        q: '不用云模型能跑吗？',
+        a: '可以。默认 Mock Provider 完全不需要密钥；支持 Ollama 本地模型；也可以把 MODEL_BASE_URL 指向任何 OpenAI 兼容的私有端点。',
+      },
+      {
+        q: '数据会发到哪里？',
+        a: 'Prism 是自托管的，数据留在你的数据库或存储卷里。只有推理请求会发往你配置的上游模型；工具执行可以走隔离执行器，默认无外网。',
+      },
+      {
+        q: '支持哪些部署方式？',
+        a: '本地开发脚本、单机 Docker Compose，以及在 SQLite 不够用时切到 PostgreSQL 或 MySQL。Schema 由 Alembic 在启动时自动迁移。',
+      },
+      {
+        q: '怎么限制 Agent 的行为？',
+        a: '工具默认拒绝，必须由策略显式放行；高风险调用会暂停等待人工审批；每次调用都写入带哈希链的审计日志，可独立验证。',
+      },
+      {
+        q: '许可证是什么？',
+        a: 'Apache-2.0。可以商用、修改和再分发，只需保留许可证与版权声明。',
+      },
+      {
+        q: '能接入我们已有的系统吗？',
+        a: 'REST API、只依赖标准库的 Python SDK、MCP 服务器、连接器、Webhook 通道，以及实例之间的 Bridge。只要有 API，通常都能封装成工具。',
+      },
+    ];
+---
+
+<section class="faq-section" id="faq">
+  <div class="wrap faq-wrap">
+    <div class="faq-head">
+      <span class="kicker">FAQ</span>
+      <h2>{heading}</h2>
+      <p>{intro}</p>
+    </div>
+    <div class="faq-list">
+      {items.map((item, index) => (
+        <details>
+          <summary>
+            <span class="faq-index">{String(index + 1).padStart(2, '0')}</span>
+            <span class="faq-q">{item.q}</span>
+            <span class="faq-toggle" aria-hidden="true"></span>
+          </summary>
+          <p class="faq-a">{item.a}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq-section {
+    padding-block: 110px;
+    background: #06110e;
+    border-top: 1px solid rgba(149, 208, 180, 0.08);
+  }
+
+  .faq-wrap {
+    display: grid;
+    grid-template-columns: 0.7fr 1.3fr;
+    gap: 70px;
+    align-items: start;
+  }
+
+  .faq-head h2 {
+    margin: 16px 0 14px;
+    font-size: clamp(34px, 4vw, 50px);
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+
+  .faq-head p {
+    margin: 0;
+    color: #8da398;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .faq-list {
+    border-top: 1px solid rgba(149, 208, 180, 0.14);
+  }
+
+  details {
+    border-bottom: 1px solid rgba(149, 208, 180, 0.14);
+  }
+
+  summary {
+    display: grid;
+    grid-template-columns: 30px 1fr 22px;
+    gap: 14px;
+    align-items: start;
+    padding: 22px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary:hover .faq-q {
+    color: #fff;
+  }
+
+  .faq-index {
+    padding-top: 2px;
+    color: #5d7d6e;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+
+  .faq-q {
+    color: #e0efe7;
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    transition: color 0.2s ease;
+  }
+
+  .faq-toggle {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    border: 1px solid rgba(149, 208, 180, 0.28);
+    border-radius: 50%;
+  }
+
+  .faq-toggle::before,
+  .faq-toggle::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 1px;
+    background: #8fc4ab;
+    transform: translate(-50%, -50%);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  .faq-toggle::after {
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+
+  details[open] .faq-toggle::after {
+    transform: translate(-50%, -50%) rotate(0deg);
+    opacity: 0;
+  }
+
+  details[open] .faq-toggle {
+    border-color: rgba(70, 229, 164, 0.5);
+  }
+
+  .faq-a {
+    margin: 0;
+    padding: 0 44px 24px 44px;
+    color: #9db3a8;
+    font-size: 14.5px;
+    line-height: 1.8;
+  }
+
+  @media (max-width: 900px) {
+    .faq-wrap {
+      grid-template-columns: 1fr;
+      gap: 34px;
+    }
+
+    .faq-section {
+      padding-block: 80px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .faq-a {
+      padding-left: 0;
+      padding-right: 8px;
+    }
+
+    summary {
+      grid-template-columns: 24px 1fr 20px;
+      gap: 10px;
+    }
+  }
+</style>

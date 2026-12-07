@@ -1,0 +1,54 @@
+---
+import { siDocker, siFastapi, siPostgresql, siReact, siRust, siTemporal } from 'simple-icons';
+
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const heading =
+  lang === 'en'
+    ? 'Built for modern agent teams on proven open-source foundations'
+    : '为现代 Agent 团队设计，基于成熟开源技术构建';
+
+const items = [
+  { label: 'React', icon: siReact },
+  { label: 'FastAPI', icon: siFastapi },
+  { label: 'Rust', icon: siRust },
+  { label: 'PostgreSQL', icon: siPostgresql },
+  { label: 'Docker', icon: siDocker },
+  { label: 'Temporal', icon: siTemporal },
+];
+---
+
+<section class="stack-strip">
+  <div class="wrap">
+    <p>{heading}</p>
+    <div>
+      {items.map(({ label, icon }) => (
+        <span class="tech">
+          <svg role="img" viewBox="0 0 24 24" aria-hidden="true"><path d={icon.path} /></svg>
+          {label}
+        </span>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .stack-strip .tech svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    fill: currentColor;
+    opacity: 0.9;
+  }
+
+  .stack-strip .tech {
+    color: #9fb5aa;
+  }
+
+  .stack-strip .tech:hover {
+    color: #e4f5ec;
+  }
+</style>

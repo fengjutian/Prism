@@ -1,0 +1,213 @@
+---
+import { Briefcase, ShieldCheck, Telescope, Workflow } from 'lucide-react';
+
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+
+const heading = en ? 'Agents that fit real workflows' : '把 Agent 用进真实业务流程';
+const intro = en
+  ? 'Not a demo chat window. Four scenarios that already work in the open-source build, spanning research, operations, delivery and compliance.'
+  : '不是演示用的聊天窗口。四个已经在开源版本里跑通的场景，覆盖研究、运维、交付与合规。';
+
+const cases = en
+  ? [
+      {
+        title: 'Research & competitive analysis',
+        text: 'Let agents cross-check internal knowledge, the web and uploaded documents, then produce a research brief with citations instead of an untraceable summary.',
+        chips: ['Multi-source retrieval', 'Citation tracking', 'Scheduled briefs'],
+        icon: Telescope,
+      },
+      {
+        title: 'Platform engineering & operations',
+        text: 'Hand repetitive checks, triage and change workflows to agents. High-risk actions pause on an approval card and resume from the checkpoint.',
+        chips: ['Scheduled jobs', 'Human approval', 'Resume from checkpoint'],
+        icon: Workflow,
+      },
+      {
+        title: 'Customer delivery & support',
+        text: 'Give every customer an isolated workspace and knowledge base, and turn delivery work into reusable skills and agent templates.',
+        chips: ['Tenant isolation', 'Knowledge bases', 'Artifact export'],
+        icon: Briefcase,
+      },
+      {
+        title: 'Security & compliance review',
+        text: 'Every tool call passes policy, approval and audit. Argument values stay out of logs, and the operation history can be verified independently.',
+        chips: ['Deny by default', 'Policy tiers', 'Hash-chained audit'],
+        icon: ShieldCheck,
+      },
+    ]
+  : [
+      {
+        title: '研究与竞争分析',
+        text: '让 Agent 在内部知识库、网页与上传文档之间交叉验证，产出带引用的研究简报，而不是一段无法追溯的总结。',
+        chips: ['多源检索', '引用溯源', '定时简报'],
+        icon: Telescope,
+      },
+      {
+        title: '平台工程与运维',
+        text: '把重复的巡检、排障与变更流程交给 Agent；高风险动作停在审批卡上，恢复后从检查点继续。',
+        chips: ['定时任务', '人工审批', '断点续跑'],
+        icon: Workflow,
+      },
+      {
+        title: '客户交付与支持',
+        text: '为每个客户建立隔离工作区与知识库，把交付过程沉淀成可复用的 Skill 与 Agent 模板。',
+        chips: ['租户隔离', '知识库', '产物导出'],
+        icon: Briefcase,
+      },
+      {
+        title: '安全与合规评审',
+        text: '每次工具调用都经过策略、审批与审计三条链路，参数值不入日志，操作历史可独立验证。',
+        chips: ['默认拒绝', '策略分级', '哈希链审计'],
+        icon: ShieldCheck,
+      },
+    ];
+---
+
+<section class="section usecases" id="usecases">
+  <div class="wrap">
+    <div class="uc-head">
+      <span class="kicker">BUILT FOR REAL WORK</span>
+      <h2>{heading}</h2>
+      <p>{intro}</p>
+    </div>
+    <div class="uc-grid">
+      {cases.map((item, index) => {
+        const Icon = item.icon;
+        return (
+          <article class="uc-card">
+            <div class="uc-top">
+              <span class="uc-num">{String(index + 1).padStart(2, '0')}</span>
+              <span class="uc-icon"><Icon size={19} aria-hidden="true" /></span>
+            </div>
+            <h3>{item.title}</h3>
+            <p>{item.text}</p>
+            <div class="uc-chips">
+              {item.chips.map((chip) => <span>{chip}</span>)}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>
+
+<style>
+  .usecases {
+    background: #f3f8f5;
+    color: var(--light-ink);
+  }
+
+  .uc-head {
+    max-width: 720px;
+    margin: 0 auto 52px;
+    text-align: center;
+  }
+
+  .uc-head h2 {
+    font-size: clamp(36px, 4.2vw, 54px);
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+    margin: 17px 0 18px;
+    text-wrap: balance;
+  }
+
+  .uc-head p {
+    margin: 0;
+    color: #61786c;
+    font-size: 17px;
+  }
+
+  .uc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .uc-card {
+    padding: 28px 28px 26px;
+    border: 1px solid #dae7df;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 10px 30px rgba(17, 52, 38, 0.04);
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+
+  .uc-card:hover {
+    transform: translateY(-3px);
+    border-color: #b9d9c8;
+    box-shadow: 0 22px 44px rgba(17, 52, 38, 0.09);
+  }
+
+  .uc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .uc-num {
+    color: #7d9a8b;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+
+  .uc-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #e6f5ed;
+    color: #0a875a;
+  }
+
+  .uc-card h3 {
+    margin: 0 0 10px;
+    font-size: 21px;
+    letter-spacing: -0.02em;
+  }
+
+  .uc-card p {
+    margin: 0 0 20px;
+    color: #5d7469;
+    font-size: 14.5px;
+    line-height: 1.75;
+  }
+
+  .uc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .uc-chips span {
+    padding: 4px 9px;
+    border: 1px solid #d6e5dc;
+    border-radius: 5px;
+    background: #f6faf8;
+    color: #4e6a5c;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 11px;
+  }
+
+  @media (max-width: 760px) {
+    .uc-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .uc-head {
+      margin-bottom: 36px;
+      text-align: left;
+    }
+
+    .uc-card {
+      padding: 22px 20px;
+    }
+  }
+</style>
