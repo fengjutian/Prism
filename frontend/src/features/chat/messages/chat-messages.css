@@ -322,3 +322,47 @@
   padding-inline-start: 20px;
   list-style: disc;
 }
+.chat-transcript {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-transcript.has-question-nav {
+  padding-inline-end: 34px;
+}
+
+.chat-question-nav {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-block: 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.chat-question-nav button {
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chat-question-nav button:hover,
+.chat-question-nav button:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}

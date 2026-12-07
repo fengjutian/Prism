@@ -5,6 +5,8 @@ export const english = new Map<string, string>([
   ["模型响应超时。请在输入框发送消息，继续任务。", "The model timed out. Send a message to continue the task."],
   ["{0} · 已等待 {1}", "{0} · {1} elapsed"],
   ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
+  ["问答导航", "Question navigation"],
+  ["第 {0} 轮提问", "Question {0}"],
   ["正在调用工具 {0}", "Calling {0}"],
   ["工具 {0} 已返回 · {1}", "{0} returned · {1}"],
   ["Prism · Agent 等你回答", "Prism · Agent needs your input"],

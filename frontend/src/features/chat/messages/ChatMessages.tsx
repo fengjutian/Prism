@@ -1,5 +1,5 @@
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useEffect, useId, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {
@@ -37,7 +37,10 @@ export interface ChatMessagesProps {
   children?: ReactNode;
 }
 
-function ThinkingIndicator({startedAt, progress}: {
+function ThinkingIndicator({
+  startedAt,
+  progress,
+}: {
   startedAt: number;
   progress: ChatMessagesProps["runProgress"];
 }) {
@@ -138,6 +141,7 @@ export function ChatMessages({
 }: ChatMessagesProps) {
   const {t, language} = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
+  const anchorPrefix = useId();
 
   const bubbles = useMemo<Bubble[]>(() => {
     const list: Bubble[] = messages
@@ -158,6 +162,7 @@ export function ChatMessages({
   }, [messages, busy, pendingText, streamText]);
 
   const positions = useMemo(() => bubblePositions(bubbles), [bubbles]);
+  const questions = useMemo(() => bubbles.filter((bubble) => bubble.role === "user"), [bubbles]);
 
   // 新消息与流式增量都把视图拉到底部；用户往上翻时不抢滚动位置。
   // biome-ignore lint/correctness/useExhaustiveDependencies: 新消息与流式增量时贴底，bubbles 是触发信号
@@ -172,73 +177,110 @@ export function ChatMessages({
   const agentName = agent?.name ?? t("Agent");
 
   return (
-    <div className="messages chat-message-list" ref={scroller}>
-      {bubbles.map((bubble, index) => {
-        const outgoing = bubble.role === "user";
-        const sender = outgoing ? t("你") : agentName;
-        return (
+    <div className={questions.length ? "chat-transcript has-question-nav" : "chat-transcript"}>
+      <div className="messages chat-message-list" ref={scroller}>
+        {bubbles.map((bubble, index) => {
+          const outgoing = bubble.role === "user";
+          const sender = outgoing ? t("你") : agentName;
+          return (
+            <CsMessage
+              key={bubble.id}
+              id={outgoing ? `${anchorPrefix}-${bubble.id}` : undefined}
+              model={{direction: outgoing ? "outgoing" : "incoming", position: positions[index]}}
+              className={`chat-message chat-message-${bubble.role}${bubble.live ? " is-live" : ""}`}
+            >
+              <Avatar size="sm" className="chat-message-avatar">
+                {outgoing ? <UserAvatar size={26} /> : agent ? <AgentAvatar agent={agent} size={26} /> : null}
+              </Avatar>
+              <CsMessage.Header
+                sender={sender}
+                sentTime={bubble.createdAt ? clockTime(bubble.createdAt, language) : ""}
+              />
+              <CsMessage.CustomContent>
+                {outgoing ? (
+                  <p className="chat-message-plain">{bubble.content}</p>
+                ) : (
+                  <Markdown content={bubble.content} />
+                )}
+                {!outgoing && !!bubble.citations?.length && (
+                  <ul className="chat-tool-events" aria-label={t("引用来源")}>
+                    {bubble.citations.map((citation) => (
+                      <li key={citation.label}>
+                        <Link
+                          to={`/knowledge?${new URLSearchParams({
+                            base: citation.base_id,
+                            doc: citation.document_id,
+                            seq: String(citation.seq),
+                            chunk: citation.chunk_id,
+                          })}`}
+                        >
+                          [{citation.label}] {citation.document}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!outgoing && bubble.live && streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
+                {!outgoing && !bubble.live && <ReplySources content={bubble.content} />}
+              </CsMessage.CustomContent>
+              {!outgoing && !bubble.live && renderActions && (
+                <CsMessage.Footer>{renderActions(bubble.id, bubble.content)}</CsMessage.Footer>
+              )}
+            </CsMessage>
+          );
+        })}
+        {busy && (!streamText || runProgress?.tool) && (
           <CsMessage
-            key={bubble.id}
-            model={{direction: outgoing ? "outgoing" : "incoming", position: positions[index]}}
-            className={`chat-message chat-message-${bubble.role}${bubble.live ? " is-live" : ""}`}
+            model={{direction: "incoming", position: "single"}}
+            className="chat-message chat-message-assistant is-live"
           >
             <Avatar size="sm" className="chat-message-avatar">
-              {outgoing ? <UserAvatar size={26} /> : agent ? <AgentAvatar agent={agent} size={26} /> : null}
+              {agent ? <AgentAvatar agent={agent} size={26} /> : null}
             </Avatar>
-            <CsMessage.Header
-              sender={sender}
-              sentTime={bubble.createdAt ? clockTime(bubble.createdAt, language) : ""}
-            />
+            <CsMessage.Header sender={agentName} sentTime="" />
             <CsMessage.CustomContent>
-              {outgoing ? (
-                <p className="chat-message-plain">{bubble.content}</p>
+              {runStartedAt == null ? (
+                <TypingIndicator content={t("正在思考…")} />
               ) : (
-                <Markdown content={bubble.content} />
+                <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} progress={runProgress} />
               )}
-              {!outgoing && !!bubble.citations?.length && (
-                <ul className="chat-tool-events" aria-label={t("引用来源")}>
-                  {bubble.citations.map((citation) => (
-                    <li key={citation.label}>
-                      <Link
-                        to={`/knowledge?${new URLSearchParams({
-                          base: citation.base_id,
-                          doc: citation.document_id,
-                          seq: String(citation.seq),
-                          chunk: citation.chunk_id,
-                        })}`}
-                      >
-                        [{citation.label}] {citation.document}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!outgoing && bubble.live && streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
-              {!outgoing && !bubble.live && <ReplySources content={bubble.content} />}
             </CsMessage.CustomContent>
-            {!outgoing && !bubble.live && renderActions && (
-              <CsMessage.Footer>{renderActions(bubble.id, bubble.content)}</CsMessage.Footer>
-            )}
           </CsMessage>
-        );
-      })}
-      {busy && (!streamText || runProgress?.tool) && (
-        <CsMessage
-          model={{direction: "incoming", position: "single"}}
-          className="chat-message chat-message-assistant is-live"
-        >
-          <Avatar size="sm" className="chat-message-avatar">
-            {agent ? <AgentAvatar agent={agent} size={26} /> : null}
-          </Avatar>
-          <CsMessage.Header sender={agentName} sentTime="" />
-          <CsMessage.CustomContent>
-            {runStartedAt == null ? <TypingIndicator content={t("正在思考…")} /> : (
-              <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} progress={runProgress} />
-            )}
-          </CsMessage.CustomContent>
-        </CsMessage>
+        )}
+        {children}
+      </div>
+      {questions.length > 0 && (
+        <nav className="chat-question-nav" aria-label={t("问答导航")}>
+          {questions.map((question, index) => {
+            const anchor = `${anchorPrefix}-${question.id}`;
+            const preview = question.content.trim().split("\n", 1)[0]?.slice(0, 100);
+            const label = [t("第 {0} 轮提问", index + 1), preview].filter(Boolean).join(" · ");
+            return (
+              <button
+                key={question.id}
+                type="button"
+                title={label}
+                aria-label={label}
+                aria-controls={anchor}
+                onClick={() => {
+                  const container = scroller.current;
+                  const target = document.getElementById(anchor);
+                  if (!container || !target) return;
+                  container.scrollTo({
+                    top:
+                      container.scrollTop +
+                      target.getBoundingClientRect().top -
+                      container.getBoundingClientRect().top -
+                      8,
+                  });
+                }}
+              >
+                {index + 1}
+              </button>
+            );
+          })}
+        </nav>
       )}
-      {children}
     </div>
   );
 }

@@ -148,7 +148,7 @@
 .chat-workspace .chat-head {
   padding-inline: var(--workspace-padding);
 }
-.chat-workspace .messages,
+.chat-workspace .chat-transcript,
 .chat-workspace .composer {
   width: min(var(--chat-column-max), calc(100% - 2 * var(--chat-inline-pad)));
   margin-inline: auto;
@@ -208,7 +208,7 @@
   margin-inline-start: auto;
   color: var(--accent);
 }
-.chat-workspace .messages + .composer {
+.chat-workspace .chat-transcript + .composer {
   margin-top: auto;
 }
 .chat-workspace .chat:has(> .welcome) {
