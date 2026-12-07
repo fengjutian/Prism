@@ -21,6 +21,11 @@
   font-size: inherit;
   color: var(--ink);
 }
+.chat-message-list .cs-message--incoming {
+  /* 助手回复经常是长篇 Markdown，使用完整内容列，避免文档被挤成窄气泡。 */
+  width: 100%;
+  max-width: 100%;
+}
 .chat-message-list .cs-message--outgoing {
   align-self: flex-end;
   margin-left: auto;
@@ -55,6 +60,9 @@
   min-width: 0;
   max-width: 100%;
 }
+.chat-message-list .cs-message--incoming .cs-message__content-wrapper {
+  width: calc(100% - 34px);
+}
 .chat-message-list .cs-message__content {
   margin-top: 0;
   padding: 11px 14px;
@@ -74,6 +82,21 @@
 .chat-message-list .cs-message--outgoing .cs-message__content {
   background: var(--accent-soft);
   border-radius: 12px 12px 3px 12px;
+}
+.chat-message-list .cs-message--incoming .cs-message__content {
+  width: 100%;
+  padding: 14px 18px 16px;
+  border-color: color-mix(in srgb, var(--line) 72%, transparent);
+  background: color-mix(in srgb, var(--subtle) 58%, var(--surface));
+}
+
+@media (max-width: 640px) {
+  .chat-message-list .cs-message--incoming .cs-message__content-wrapper {
+    width: calc(100% - 32px);
+  }
+  .chat-message-list .cs-message--incoming .cs-message__content {
+    padding: 12px 14px 14px;
+  }
 }
 
 /* 发送者与时间：kit 默认只在连续消息的第一条显示，这里每条都显示 */

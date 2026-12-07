@@ -2125,3 +2125,36 @@ class ResourceGrant(TenantScoped):
     permission: Mapped[str] = mapped_column(String(16), nullable=False, default="read", server_default="read")
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class CrawlJob(TenantScoped):
+    """网页抓取任务：后台跑 ``scripts/crawl_site.py``，产物落在租户数据目录。
+
+    任务本身只保存参数与状态；进度、文件清单从 ``manifest.jsonl`` 实时读取，
+    不在数据库里复制一份页面记录。这样脚本仍是唯一抓取实现，页面只是壳。
+    """
+
+    __tablename__ = "crawl_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="queued", server_default="queued", index=True
+    )
+    seed_urls: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    max_depth: Mapped[int] = mapped_column(Integer, nullable=False, default=2, server_default="2")
+    max_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=50, server_default="50")
+    delay_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=1.0, server_default="1.0")
+    same_origin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    respect_robots: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    # 相对 CRAWLER_DATA_DIR 的租户/任务路径；只由服务端生成，不接受用户输入。
+    output_dir: Mapped[str] = mapped_column(String(1024), nullable=False, default="", server_default="")
+    saved_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    skipped_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    returncode: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

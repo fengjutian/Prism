@@ -631,6 +631,24 @@ class Settings(BaseSettings):
     # 搜索服务密钥。**只来自环境变量**，与 ProviderConfig 的立场一致。
     web_search_api_key: str = ""
     web_search_timeout_seconds: float = 15.0
+    # ---- 网页爬虫页面（工作区 /crawler）----
+    # 页面是 ``scripts/crawl_site.py`` 的壳：表单参数交给子进程，产物落在
+    # CRAWLER_DATA_DIR 下的租户目录。默认开启，但只能写受控目录、不能选任意路径。
+    crawler_enabled: bool = True
+    # 留空 = <backend>/data/crawls；所有租户共用根目录，按 tenant/job 分目录。
+    crawler_data_dir: str = ""
+    # 留空 = 仓库根目录下的 scripts/crawl_site.py（源码部署的默认位置）。
+    crawler_script_path: str = ""
+    # 任务参数上限与并发；页面本身也按这些值校验，不能只信前端。
+    crawler_max_depth: int = 3
+    crawler_max_pages: int = 200
+    crawler_max_active_jobs: int = 2
+    # 单个任务最长运行时间；超时后 terminate 子进程并标记失败。
+    crawler_job_timeout_seconds: int = 1800
+    # 仅本机调试：允许抓 127.0.0.1 / 私网。默认关闭。
+    crawler_allow_private: bool = False
+    # 日志读取上限，避免一次把几十 MB 的 run.log 塞进响应。
+    crawler_log_tail_lines: int = 200
     # 是否注册内置的技能管理工具（skill.*）。**默认关闭**：
     # 这一组工具能往外网取东西、能往数据库写技能，属于执行能力，
     # 该由运维显式打开，而不是随平台一起默认开启。

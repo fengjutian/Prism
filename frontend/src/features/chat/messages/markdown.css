@@ -1,10 +1,12 @@
 /* 对话消息里的 Markdown 排版。颜色全部走项目主题变量，跟着明暗主题一起走。 */
 
 .markdown {
-  font-size: 14px;
-  line-height: 1.7;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.78;
   color: var(--ink);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .markdown > *:first-child {
   margin-top: 0;
@@ -14,31 +16,35 @@
 }
 
 .markdown p {
-  margin: 0 0 10px;
+  margin: 0 0 0.85em;
 }
 .markdown p:last-child {
   margin-bottom: 0;
 }
 
 .markdown-heading {
-  margin: 14px 0 6px;
-  line-height: 1.4;
-  font-weight: 650;
+  margin: 1.35em 0 0.55em;
+  line-height: 1.35;
+  font-weight: 700;
   color: var(--ink);
+  text-wrap: balance;
 }
 .markdown-heading-1 {
-  font-size: 18px;
+  margin-top: 0.2em;
+  padding-bottom: 0.38em;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.45em;
 }
 .markdown-heading-2 {
-  font-size: 16.5px;
+  font-size: 1.28em;
 }
 .markdown-heading-3 {
-  font-size: 15.5px;
+  font-size: 1.14em;
 }
 .markdown-heading-4,
 .markdown-heading-5,
 .markdown-heading-6 {
-  font-size: 14.5px;
+  font-size: 1em;
 }
 
 .markdown strong {
@@ -59,12 +65,14 @@
   color: var(--accent-hover);
   padding: 1px 5px;
   border-radius: 5px;
+  overflow-wrap: break-word;
 }
 
 .markdown-code {
   position: relative;
-  margin: 10px 0;
-  padding: 12px 14px;
+  max-width: 100%;
+  margin: 1em 0;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--subtle);
@@ -92,15 +100,12 @@
 
 .markdown ul,
 .markdown ol {
-  margin: 6px 0 10px;
-  padding-inline-start: 22px;
+  margin: 0.5em 0 0.9em;
+  padding-inline-start: 1.55em;
 }
 .markdown li {
-  margin: 3px 0;
-}
-.markdown li > ul,
-.markdown li > ol {
-  margin: 3px 0 2px;
+  margin: 0.24em 0;
+  padding-inline-start: 0.12em;
 }
 .markdown ul {
   list-style: disc;
@@ -111,12 +116,21 @@
 .markdown ol {
   list-style: decimal;
 }
+.markdown li > ul,
+.markdown li > ol {
+  margin: 3px 0 2px;
+}
 
 .markdown-quote {
-  margin: 10px 0;
-  padding: 4px 0 4px 12px;
-  border-inline-start: 3px solid var(--accent-soft);
+  margin: 1em 0;
+  padding: 0.55em 0.9em;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--accent-soft) 42%, transparent);
   color: var(--muted);
+}
+.markdown-quote > :last-child {
+  margin-bottom: 0;
 }
 
 .markdown-rule {
@@ -136,19 +150,24 @@
 }
 
 .markdown-image {
+  display: block;
   max-width: 100%;
+  height: auto;
+  margin: 1em auto;
   border-radius: 8px;
   border: 1px solid var(--line);
 }
 
 .markdown-table-wrap {
-  margin: 10px 0;
+  max-width: 100%;
+  margin: 1em 0;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
 .markdown-table {
   width: 100%;
+  min-width: max-content;
   border-collapse: collapse;
   font-size: 13px;
 }
@@ -166,4 +185,18 @@
 }
 .markdown-table tr:last-child td {
   border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .markdown {
+    font-size: 14px;
+    line-height: 1.72;
+  }
+  .markdown-heading-1 {
+    font-size: 1.3em;
+  }
+  .markdown-code {
+    margin-inline: -4px;
+    padding: 12px;
+  }
 }

@@ -35,6 +35,7 @@ from app.api.v1.agents.mcp_gateway import router as agent_mcp_router
 from app.api.v1.agents.persona import router as persona_router
 from app.api.v1.conversations.conversation_version import router as conversation_version_router
 from app.api.v1.conversations.slash import router as slash_router
+from app.api.v1.crawler import router as crawler_router
 from app.api.v1.execution.cron import router as cron_router
 from app.api.v1.execution.git import router as git_router
 from app.api.v1.execution.run import router as run_router
@@ -232,6 +233,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(gateway_router)
     app.include_router(git_router)
     app.include_router(search_router)
+    app.include_router(crawler_router)
     app.include_router(model_router)
     app.include_router(model_download_router)
     app.include_router(backup_router)

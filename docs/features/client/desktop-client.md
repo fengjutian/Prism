@@ -191,8 +191,8 @@ frontend/src-tauri/binaries/agent-platform-backend-x86_64-pc-windows-msvc.exe
   `app.main` 后才 `chdir`，导致迁移库和运行库可能指向不同 SQLite 文件；
   `desktop_server.py` 已改为在导入前准备数据目录，但修复版构建被中止，
   尚未复测。
-- **体积与启动时间**：当前 onefile 约 47.7 MiB；完整安装包会更大，首次启动
-  需要解压。
+- **体积与启动时间**：包含 OCR 的 Windows x64 onefile 实测约 227 MiB，
+  每次启动会先解包到临时目录。
 - **升级与恢复**：sidecar 与客户端版本绑定。升级前保存 SQLite 快照，失败后可手工恢复。
   自动回滚仍待实现。
 

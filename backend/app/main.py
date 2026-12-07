@@ -24,6 +24,7 @@ from app.services.audit.anchor import anchor_loop
 from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
 from app.services.bridge.manager import get_bridge_manager
 from app.services.browser.sessions import close_all as close_browser_sessions
+from app.services.crawler import runner as crawler_runner
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.terminal_sessions import terminal_session_sweep_loop
 from app.services.governance.approvals import approval_sweep_loop
@@ -84,6 +85,13 @@ async def lifespan(app: FastAPI):
     init_telemetry()
     # 原先是 Base.metadata.create_all；现在 schema 由 Alembic 迁移唯一负责。
     run_migrations()
+    if settings.crawler_enabled:
+        try:
+            recovered = crawler_runner.recover_interrupted()
+            if recovered:
+                logger.warning("已把 %s 个中断的爬虫任务标记为失败", recovered)
+        except Exception:
+            logger.warning("恢复中断的爬虫任务失败", exc_info=True)
     bootstrap_admin_key()
     # 用户名密码登录的引导管理员（配置了 BOOTSTRAP_ADMIN_PASSWORD 才创建）
     if settings.auth_enabled:
