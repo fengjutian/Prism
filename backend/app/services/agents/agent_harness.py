@@ -37,6 +37,7 @@ from app.harness import (
     ToolApprovalInterrupt,
     ToolFinished,
     ToolStarted,
+    TurnStarted,
     agent_loop,
     limit_reached_message,
 )
@@ -472,6 +473,8 @@ class HarnessRun:
         state = self._state
         if isinstance(event, RunStarted):
             return {"type": "run.started", "run_id": event.run_id}
+        if isinstance(event, TurnStarted):
+            return {"type": "model.turn_started", "turn": event.turn}
         if isinstance(event, HarnessDelta):
             return {"type": "delta", "text": event.text}
         if isinstance(event, LimitReached):

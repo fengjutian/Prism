@@ -1784,6 +1784,7 @@ async function downloadFile(path: string, filename: string): Promise<void> {
 /** 流式回调：服务端按 SSE 事件推送。 */
 export interface StreamHandlers {
   onStarted?(runId: string): void;
+  onModelTurn?(turn: number): void;
   onDelta?(text: string): void;
   onToolCall?(tool: string): void;
   /** result 是工具的原始返回值；renderer 是插件声明的渲染器名（空串＝默认渲染器）。 */
@@ -1812,6 +1813,7 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
   }
 
   if (event === "run.started") handlers.onStarted?.(String(payload.run_id ?? ""));
+  else if (event === "model.turn_started" && typeof payload.turn === "number") handlers.onModelTurn?.(payload.turn);
   else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));
   else if (event === "tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
   else if (event === "tool.result") {

@@ -98,6 +98,7 @@ export function ChatPanel({
   const messagesLoading = useChat((state) => state.messagesLoading);
   const activeRun = useChat((state) => state.activeRun);
   const runStartedAt = useChat((state) => state.runStartedAt);
+  const runProgress = useChat((state) => state.runProgress);
   const stopping = useChat((state) => state.stopping);
   const stop = useChat((state) => state.stop);
   const interruptedReply = useChat((state) => state.interruptedReply);
@@ -331,6 +332,7 @@ export function ChatPanel({
               busy={busy}
               pendingText={pendingText}
               runStartedAt={runStartedAt}
+              runProgress={runProgress}
               streamText={streamText}
               streamLogs={streamLogs}
               renderActions={(id, content) => {
@@ -359,7 +361,7 @@ export function ChatPanel({
                 结果区会跟着消失，用户只能盯着运行中的那一瞬间截图。
                 渲染器宿主的价值恰恰在于运行结束后还能回看结果。 */}
               {(streamTools.length > 0 || streamToolResults.length > 0) && (
-                <details key={conversation.id} className="tool-results">
+                <details key={conversation.id} className="tool-results" open={busy || undefined}>
                   <summary className="chat-tool-toggle" aria-label={t("工具调用")} title={t("工具调用")}>
                     <Wrench size={15} aria-hidden="true" />
                   </summary>

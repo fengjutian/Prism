@@ -1,6 +1,9 @@
 export const english = new Map<string, string>([
   ["桌面工作区", "Desktop workspace"],
-  ["正在思考… · 已等待 {0}", "Thinking… · {0} elapsed"],
+  ["{0} · 已等待 {1}", "{0} · {1} elapsed"],
+  ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
+  ["正在调用工具 {0}", "Calling {0}"],
+  ["工具 {0} 已返回 · {1}", "{0} returned · {1}"],
   ["Prism · Agent 等你回答", "Prism · Agent needs your input"],
   ["Prism · 工具待审批", "Prism · Tool approval required"],
   ["在 Prism 中回答问题，继续当前任务。", "Answer in Prism to continue the task."],

@@ -42,6 +42,7 @@ function payloadOf(event: WsEvent): Record<string, unknown> {
 export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void {
   const type = String(event.type ?? "");
   if (type === "run.started") handlers.onStarted?.(String(event.run_id ?? ""));
+  else if (type === "model.turn_started" && typeof event.turn === "number") handlers.onModelTurn?.(event.turn);
   else if (type === "delta") handlers.onDelta?.(String(event.text ?? ""));
   else if (type === "tool.call") handlers.onToolCall?.(String(event.tool ?? ""));
   else if (type === "tool.result") {

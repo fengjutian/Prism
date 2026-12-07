@@ -29,6 +29,7 @@ export interface ChatMessagesProps {
   busy: boolean;
   pendingText: string;
   runStartedAt?: number | null;
+  runProgress?: {turn: number; tool?: string; status?: string} | null;
   streamText: string;
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
@@ -36,7 +37,10 @@ export interface ChatMessagesProps {
   children?: ReactNode;
 }
 
-function ThinkingIndicator({startedAt}: {startedAt: number}) {
+function ThinkingIndicator({startedAt, progress}: {
+  startedAt: number;
+  progress: ChatMessagesProps["runProgress"];
+}) {
   const {t} = usePreferences();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -45,7 +49,15 @@ function ThinkingIndicator({startedAt}: {startedAt: number}) {
   }, []);
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
   const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  return <TypingIndicator content={t("正在思考… · 已等待 {0}", elapsed)} />;
+  let activity = t("正在思考…");
+  if (progress?.tool) {
+    activity = progress.status
+      ? t("工具 {0} 已返回 · {1}", progress.tool, progress.status)
+      : t("正在调用工具 {0}", progress.tool);
+  } else if (progress?.turn) {
+    activity = t("第 {0} 轮 · 等待模型响应", progress.turn);
+  }
+  return <TypingIndicator content={t("{0} · 已等待 {1}", activity, elapsed)} />;
 }
 
 /** 一条待渲染的气泡：历史消息与运行中的临时气泡统一成同一种形状。 */
@@ -118,6 +130,7 @@ export function ChatMessages({
   busy,
   pendingText,
   runStartedAt,
+  runProgress,
   streamText,
   streamLogs,
   renderActions,
@@ -209,7 +222,7 @@ export function ChatMessages({
           </CsMessage>
         );
       })}
-      {busy && !streamText && (
+      {busy && (!streamText || runProgress?.tool) && (
         <CsMessage
           model={{direction: "incoming", position: "single"}}
           className="chat-message chat-message-assistant is-live"
@@ -220,7 +233,7 @@ export function ChatMessages({
           <CsMessage.Header sender={agentName} sentTime="" />
           <CsMessage.CustomContent>
             {runStartedAt == null ? <TypingIndicator content={t("正在思考…")} /> : (
-              <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} />
+              <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} progress={runProgress} />
             )}
           </CsMessage.CustomContent>
         </CsMessage>

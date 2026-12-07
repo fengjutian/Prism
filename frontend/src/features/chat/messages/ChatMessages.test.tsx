@@ -131,7 +131,8 @@ describe("对话消息区", () => {
   });
 
   it("从本次发送时间起算等待时长", () => {
-    const html = render({busy: true, runStartedAt: Date.now() - 65_000});
+    const html = render({busy: true, runStartedAt: Date.now() - 65_000, runProgress: {turn: 2}});
+    expect(html).toContain("第 2 轮 · 等待模型响应");
     expect(html).toContain("已等待 1:05");
   });
 

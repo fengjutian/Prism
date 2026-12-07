@@ -41,6 +41,7 @@ def test_stream_emits_deltas_then_completed(client, conversation):
 
     assert events[0]["type"] == "run.started"
     assert events[0]["run_id"].startswith("run_")
+    assert events[1] == {"type": "model.turn_started", "turn": 1}
     assert events[-1]["type"] == "completed"
 
     deltas = [e for e in events if e["type"] == "delta"]
