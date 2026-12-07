@@ -3,7 +3,7 @@
 > 对标对象：Octop 的 `tool_catalog.py`（只按类分组；本仓功能清单里长期是
 > 🟡「工具目录（catalog）概念没有」——见 `docs/features/planning/octop-feature-inventory.md`）
 > 状态：**已实现**（后端：目录 CRUD + 出厂目录 + 应用到 Agent + 审计；
-> 开关 `TOOL_CATALOG_ENABLED` 默认关；前端：❌ 未做，见 §5「明确不做」）
+> 开关 `TOOL_CATALOG_ENABLED` 默认关。启用后，工具页支持浏览、新建、删除自定义目录和应用目录。）
 > 目标版本：缺口补齐 W4（设计稿见 [gap-closing-plan.md](../planning/gap-closing-plan.md) §6.2）
 
 ## 1. 问题
@@ -93,7 +93,6 @@
 
 ## 5. 明确不做
 
-- **不做前端目录管理界面**：本轮只交后端接口；
 - **不做目录继承 / 嵌套目录**：目录就是一组工具名，没有层级；
 - **不做目录级策略**：目录不携带策略，策略永远在 `policy_rules` 里；
 - **不做「目录模板 + 实例」两段式**：一份目录就是一份目录；

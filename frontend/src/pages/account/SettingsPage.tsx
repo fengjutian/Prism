@@ -1,5 +1,6 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
 import {useEffect, useState} from "react";
+import {api} from "../../api";
 import type {ReactNode} from "react";
 import {useSearchParams} from "react-router-dom";
 import {
@@ -61,6 +62,8 @@ export function SettingsPage() {
   const {t, synced, hiddenNavItems, setHiddenNavItems} = usePreferences();
   const server = useServerStatus();
   const [serverOpen, setServerOpen] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState("");
   const [native, setNative] = useState<NativeClientInfo | null>(null);
   const [params, setParams] = useSearchParams();
   // 旧的 `?tab=` 链接继续可用：文档、书签里已经有人那么写了。
@@ -253,6 +256,23 @@ export function SettingsPage() {
     </>
   );
 
+  async function checkUpdate() {
+    setCheckingUpdate(true);
+    setUpdateResult("");
+    try {
+      const result = await api.checkUpdate();
+      setUpdateResult(
+        result.update_available && result.latest_version
+          ? t("服务端可更新至 {0}（当前 {1}）", result.latest_version, result.current_version)
+          : result.message,
+      );
+    } catch (error) {
+      setUpdateResult(error instanceof Error ? error.message : t("无法检查更新"));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
   const about = (
     <>
       <div className="settings-section-head">
@@ -287,7 +307,19 @@ export function SettingsPage() {
     appearance,
     navigation: navigationSettings,
     shortcuts,
-    about,
+    about: (
+      <>
+        {about}
+        <Button
+          loading={checkingUpdate}
+          disabled={server.status !== "online"}
+          onClick={() => void checkUpdate()}
+        >
+          {t("检查服务端更新")}
+        </Button>
+        {updateResult && <p role="status">{updateResult}</p>}
+      </>
+    ),
     connectors: <ConnectorsPanel />,
     "local-directory": <LocalDirectorySettings />,
   };

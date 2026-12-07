@@ -45,6 +45,32 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
   );
 }
 
+it("renders reply actions in the footer only for saved assistant messages", () => {
+  const renderActions = vi.fn(() => <button type="button">Reply actions</button>);
+  const html = render({
+    messages: [message({id: "user", role: "user"}), message({id: "saved", content: "Saved reply"})],
+    busy: true,
+    streamText: "Streaming reply",
+    renderActions,
+  });
+  expect(renderActions).toHaveBeenCalledExactlyOnceWith("saved", "Saved reply");
+  expect(html).toMatch(/cs-message__footer[^>]*>.*Reply actions/);
+});
+
+it("lists explicit source URLs once and skips code snippets", () => {
+  const html = render({
+    messages: [
+      message({
+        content:
+          "[报告](https://example.org/report)\nhttps://example.org/report。\n```\nhttps://example.org/code\n```",
+      }),
+    ],
+  });
+  const sources = html.split('class="reply-sources"')[1] ?? "";
+  expect(sources.match(/href="https:\/\/example\.org\/report"/g)).toHaveLength(1);
+  expect(sources).not.toContain("https://example.org/code");
+});
+
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("agent-platform.theme", "light");

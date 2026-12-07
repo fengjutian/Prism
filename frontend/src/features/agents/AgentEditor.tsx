@@ -40,6 +40,7 @@ interface Values {
   description?: string;
   model: string;
   system_prompt: string;
+  persona_code?: string | null;
   skill_names: string[];
   secret_names: string[];
   default_knowledge_base_ids: string[];
@@ -79,6 +80,29 @@ export function AgentEditor({
     sensitivity_cap: "L4",
   });
   const [formError, setFormError] = useState("");
+  const [personaOptions, setPersonaOptions] = useState<{value: string; label: string}[]>([]);
+  const [personaError, setPersonaError] = useState(false);
+
+  useEffect(() => {
+    if (!open || !agent) return;
+    let active = true;
+    setPersonaOptions([]);
+    setPersonaError(false);
+    void api.personas().then(
+      ({personas}) => {
+        if (active)
+          setPersonaOptions(
+            personas.map(({code, nickname_zh}) => ({value: code, label: `${code} · ${nickname_zh}`})),
+          );
+      },
+      () => {
+        if (active) setPersonaError(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [open, agent]);
 
   function updateDraft(patch: Partial<Values>) {
     setFormError("");
@@ -114,6 +138,7 @@ export function AgentEditor({
       description: agent?.description ?? "",
       model: agent?.model ?? "",
       system_prompt: agent?.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
+      persona_code: agent?.persona_code ?? null,
       skill_names: agent?.skill_names ?? [],
       secret_names: agent?.secret_names ?? [],
       default_knowledge_base_ids: agent?.default_knowledge_base_ids ?? [],
@@ -230,6 +255,8 @@ export function AgentEditor({
             description: payload.description,
             model: payload.model,
             system_prompt: payload.system_prompt,
+            persona_code:
+              values.persona_code !== (agent.persona_code ?? null) ? values.persona_code : undefined,
             skill_names: payload.skill_names,
             secret_names: payload.secret_names,
             default_knowledge_base_ids: payload.default_knowledge_base_ids,
@@ -541,6 +568,22 @@ export function AgentEditor({
             }))}
           />
         </Field>
+        {agent && (
+          <Field label={t("运行时人设")} extra={personaError ? t("无法加载人设目录") : undefined}>
+            <Select
+              disabled={personaOptions.length === 0}
+              value={draft.persona_code ?? "none"}
+              options={[
+                {value: "none", label: t("不叠加人设")},
+                ...personaOptions,
+                ...(draft.persona_code && !personaOptions.some(({value}) => value === draft.persona_code)
+                  ? [{value: draft.persona_code, label: draft.persona_code}]
+                  : []),
+              ]}
+              onChange={(value) => updateDraft({persona_code: value === "none" ? null : String(value)})}
+            />
+          </Field>
+        )}
         <Field
           label={t("系统提示词")}
           extra={

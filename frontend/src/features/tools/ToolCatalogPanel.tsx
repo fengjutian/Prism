@@ -1,0 +1,165 @@
+import {useEffect, useState} from "react";
+import {api, ApiError, type ToolCatalog} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {Alert, Button, Card, Field, Input, Select, Space} from "../../shared/ui/kit";
+import type {Agent} from "../../types";
+
+export function ToolCatalogPanel({
+  agents,
+  canManage,
+  canApply,
+}: {
+  agents: Agent[];
+  canManage: boolean;
+  canApply: boolean;
+}) {
+  const {t} = usePreferences();
+  const [items, setItems] = useState<ToolCatalog[] | null>(null);
+  const [catalogId, setCatalogId] = useState("");
+  const [agentId, setAgentId] = useState("");
+  const [name, setName] = useState("");
+  const [tools, setTools] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const selected = items?.find((item) => item.id === catalogId);
+  const agent = agents.find((item) => item.id === agentId);
+
+  useEffect(() => {
+    let active = true;
+    void api.toolCatalogs().then(
+      (catalogs) => {
+        if (active) setItems(catalogs);
+      },
+      (reason) => {
+        if (active && !(reason instanceof ApiError && reason.status === 404)) {
+          setError(reason instanceof Error ? reason.message : String(reason));
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await action();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!items) return error ? <Alert type="error" message={error} /> : null;
+  return (
+    <Card size="small" title={t("工具目录")}>
+      <Space direction="vertical">
+        <Field label={t("目录")}>
+          <Select
+            value={catalogId}
+            disabled={busy}
+            options={items.map(({id, name}) => ({value: id, label: name}))}
+            onChange={(value) => setCatalogId(String(value))}
+          />
+        </Field>
+        {selected && (
+          <p>
+            {selected.description}{" "}
+            {selected.tool_names.join("、") ||
+              t("空目录。应用后将解除 Agent 的工具绑定限制，平台策略仍然生效。")}
+          </p>
+        )}
+        {selected && canApply && (
+          <>
+            <Field label={t("目标 Agent")}>
+              <Select
+                value={agentId}
+                disabled={busy}
+                options={agents.map(({id, name}) => ({value: id, label: name}))}
+                onChange={(value) => setAgentId(String(value))}
+              />
+            </Field>
+            <Button
+              disabled={!agent || busy}
+              onClick={() => {
+                if (
+                  !agent ||
+                  !window.confirm(
+                    selected.tool_names.length
+                      ? t("将用目录 {0} 覆盖 Agent {1} 的工具绑定。继续？", selected.name, agent.name)
+                      : t("将解除 Agent {0} 的工具绑定限制。继续？", agent.name),
+                  )
+                )
+                  return;
+                void run(async () => {
+                  await api.applyToolCatalog(selected.id, agent.id);
+                  setNotice(t("工具目录已应用"));
+                });
+              }}
+            >
+              {t("覆盖 Agent 工具绑定")}
+            </Button>
+          </>
+        )}
+        {selected && !selected.is_builtin && canManage && (
+          <Button
+            danger
+            disabled={busy}
+            onClick={() => {
+              if (!window.confirm(t("删除工具目录 {0}？", selected.name))) return;
+              void run(async () => {
+                await api.deleteToolCatalog(selected.id);
+                setItems((current) => current?.filter(({id}) => id !== selected.id) ?? []);
+                setCatalogId("");
+              });
+            }}
+          >
+            {t("删除目录")}
+          </Button>
+        )}
+        {canManage && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!name.trim() || busy) return;
+              void run(async () => {
+                const created = await api.createToolCatalog({
+                  name: name.trim(),
+                  tool_names: [
+                    ...new Set(
+                      tools
+                        .split(/\r?\n/)
+                        .map((value) => value.trim())
+                        .filter(Boolean),
+                    ),
+                  ],
+                });
+                setItems((current) => [...(current ?? []), created]);
+                setCatalogId(created.id);
+                setName("");
+                setTools("");
+              });
+            }}
+          >
+            <Field label={t("新目录名称")}>
+              <Input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
+            </Field>
+            <Field label={t("已注册的工具名称（每行一个）")}>
+              <Input.TextArea value={tools} rows={3} onChange={(event) => setTools(event.target.value)} />
+            </Field>
+            <Button htmlType="submit" disabled={!name.trim() || busy}>
+              {t("新建目录")}
+            </Button>
+          </form>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {error && <Alert type="error" message={error} />}
+      </Space>
+    </Card>
+  );
+}

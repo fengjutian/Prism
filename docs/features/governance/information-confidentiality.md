@@ -506,7 +506,7 @@ FR-10 KMS/备份加密、水印取证、自动分级建议。
   不阻断上传。
 - 内部接口 `POST /api/v1/confidentiality/suggest`（`include_in_schema=False`，
   READ 权限）；CLI：`python -m scripts.suggest_sensitivity --name ...`。
-- 未接前端上传提示与专用 ML 分类模型；规则误报由人工确认兜底。
+- 数据分级页支持管理员手动试跑脱敏样本，显示建议级别和理由。启用 LLM 时样本会发送给配置的模型服务。上传时自动建议和专用 ML 分类模型仍未接入。
 
 ### 15.5 启用
 

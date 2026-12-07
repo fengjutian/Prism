@@ -36,7 +36,7 @@
 | 独立记忆库（搬运 octop-memory） | 🚧 M5 工具与 MCP 已接（向量索引未做） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
-| 独立网页爬虫脚本（抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
+| 网页爬虫（独立脚本 + 侧栏 `/crawler` 页面：抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
 | 知识库原件保留（下载/清理/重解析的基础） | ✅ 已实现（默认关） | [knowledge-originals.md](knowledge/knowledge-originals.md) | 本次改动 |
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
 | 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](operations/cost-accounting.md) | 见文档 §5 |
@@ -49,10 +49,10 @@
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](operations/server-i18n.md) | 本次改动 |
 | 版本信息与更新可用性检查（不做自更新） | ✅ 已实现（更新检查默认关闭） | [version-and-update-check.md](operations/version-and-update-check.md) | 本次改动 |
 | 降级登记表（部署级能力降级快照） | ✅ 已实现（16 项能力探测 + 运行时设置页展示） | [graceful-degradation.md](operations/graceful-degradation.md) | 本次改动 |
-| 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ 已实现（前端未做） | [persona-runtime-switch.md](agents/persona-runtime-switch.md) | 本次改动 |
+| 人设运行时切换（人设是叠加层，不是提示词的一部分） | ✅ Agent 编辑页支持选择与清除 | [persona-runtime-switch.md](agents/persona-runtime-switch.md) | 本次改动 |
 | 提供商预设 + Anthropic 适配器 + 目录库能力存储 | ✅ 已实现（前端预设改读接口，能力可界面编辑） | [model-provider-presets.md](models/model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 已实现（默认关闭；前端不做） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
-| 工具目录 catalog（把工具按场景打包） | ✅ 已实现（默认关闭；前端不做） | [tool-catalog.md](tools/tool-catalog.md) | 本次改动 |
+| 工具目录 catalog（把工具按场景打包） | ✅ 工具页可管理与应用（默认关闭） | [tool-catalog.md](tools/tool-catalog.md) | 本次改动 |
 | 首启向导与 TLS（出厂不再带默认口令） | ✅ 已实现（前端向导不做） | [first-run-setup.md](operations/first-run-setup.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap.md](governance/oauth-ldap.md) | 本次改动 |
 | SSO Cookie 会话 + CSRF 防护 | ✅ 已实现（默认关闭；cookie 与 CSRF 同一开关） | [cookie-session.md](governance/cookie-session.md) | 本次改动 |
@@ -169,6 +169,7 @@
 | 长期记忆 | 词法召回、按需注入、会话提炼 | `services/memory_store/memory.py`、`api/v1/knowledge/memory.py` |
 | 子代理 | 派生完整子运行、深度上限、结果回灌 | `services/agents/subagents.py`、`tool_gateway.py` |
 | 知识库 | 切块、向量化、词面门控检索、工具接入、前端界面 | `services/knowledge_base/knowledge.py`、`embeddings.py`、`api/v1/knowledge/knowledge.py`、`frontend/src/features/knowledge/KnowledgePanel.tsx` |
+| 网页爬虫 | 独立脚本子进程、任务状态、日志与本地文件下载、侧栏页面 | `services/crawler/runner.py`、`api/v1/crawler.py`、`frontend/src/features/crawler/CrawlerPanel.tsx` |
 | 用量报表 | 总量、时间序列、维度分解、token 口径与覆盖率、前端界面 | `services/usage_reporting/usage.py`、`api/v1/operations/usage.py` |
 | 计费与成本 | 运维配置的价格表、运行级成本快照、金额与覆盖率、平台超管跨租户视图 | `services/usage_reporting/pricing.py`、`services/usage_reporting/costing.py`、`api/v1/operations/usage.py` |
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |

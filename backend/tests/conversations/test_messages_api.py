@@ -20,6 +20,18 @@ def test_send_message_returns_run_id_and_both_messages(client, conversation):
     assert body["assistant_message"]["content"]
 
 
+def test_delete_assistant_reply_preserves_user_message(client, conversation):
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    result = client.post(path, json={"content": "Hello"})
+    assert result.status_code == 200
+    user_id = result.json()["user_message"]["id"]
+    reply_id = result.json()["assistant_message"]["id"]
+
+    assert client.delete(f"{path}/{user_id}").status_code == 404
+    assert client.delete(f"{path}/{reply_id}").status_code == 204
+    assert [message["id"] for message in client.get(path).json()["items"]] == [user_id]
+
+
 def test_send_message_persists_history_in_order(client, conversation):
     client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "一"})
     client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "二"})

@@ -1308,6 +1308,27 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 
 详见 [docs/features/tools/git-integration.md](features/tools/git-integration.md)。
 
+## 网页爬虫（crawler）
+
+**默认开启，可用 `CRAWLER_ENABLED=false` 关闭**。抓取由
+`scripts/crawl_site.py` 子进程执行，产物写在 `CRAWLER_DATA_DIR/<tenant>/<job>`，
+接口不接受输出路径。创建 / 取消需要 `write:agents`，查看 / 下载需要 `read`。
+
+- `POST /crawler/jobs`：body `{ "urls": [...], "max_depth", "max_pages",
+  "delay_seconds", "same_origin", "respect_robots" }`，返回 `202` 与任务。
+  `urls` 1–10 条 http/https；`max_depth` 0–3；`max_pages` 1–200。
+  非 `CRAWLER_ALLOW_PRIVATE` 时拒绝字面量私网地址；同租户活跃任务超限返回 `429`。
+- `GET /crawler/jobs?limit=&offset=`：分页任务列表。
+- `GET /crawler/jobs/{job_id}`：详情，含状态、`saved_count` / `failed_count` /
+  `skipped_count`、`log_tail` 与 `files`。
+- `POST /crawler/jobs/{job_id}/cancel`：请求取消；运行中的子进程被 terminate，
+  已写出的文件保留。终态任务重复取消返回当前状态。
+- `GET /crawler/jobs/{job_id}/files`：文件清单（path / size / modified_at）。
+- `GET /crawler/jobs/{job_id}/files/{path}`：以 `application/octet-stream` 下载
+  单个文件；`..` 与绝对路径被拒。
+
+详见 [docs/features/tools/standalone-crawler.md](features/tools/standalone-crawler.md)。
+
 ## 后续版本
 
 后续增加幂等键、任务取消；人工审批与按工具调用配额已落地

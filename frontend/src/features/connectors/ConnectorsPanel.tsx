@@ -5,6 +5,8 @@ import {api} from "../../api";
 import type {Connector, ConnectorInstance} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import "./connectors.css";
+import {useAuth} from "../../stores/auth";
+import {useWorkspace} from "../../stores/workspace";
 
 /**
  * 连接器：目录卡片 + 已建立连接的管理。
@@ -28,6 +30,43 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
   const [values, setValues] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
+  const me = useAuth((state) => state.me);
+  const agents = useWorkspace((state) => state.agents);
+  const [access, setAccess] = useState<ConnectorInstance | null>(null);
+  const [allowedTools, setAllowedTools] = useState("");
+  const [allowedAgents, setAllowedAgents] = useState<string[]>([]);
+  const [accessError, setAccessError] = useState("");
+
+  async function saveAccess() {
+    if (!access || busy) return;
+    const names = [
+      ...new Set(
+        allowedTools
+          .split(/\r?\n/)
+          .map((name) => name.trim())
+          .filter(Boolean),
+      ),
+    ];
+    const removesRestriction =
+      (Boolean(access.allowed_tools?.length) && names.length === 0) ||
+      (Boolean(access.allowed_agent_ids?.length) && allowedAgents.length === 0);
+    if (removesRestriction && !window.confirm(t("清空白名单会解除该项限制。确定保存？"))) return;
+    setBusy(access.id);
+    setAccessError("");
+    try {
+      const updated = await api.updateConnectorAccess(access.id, {
+        allowed_tools: names,
+        allowed_agent_ids: allowedAgents,
+      });
+      setInstances((current) => current.map((instance) => (instance.id === updated.id ? updated : instance)));
+      setAccess(null);
+      message.success(t("授权已保存"));
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy("");
+    }
+  }
 
   const reload = useCallback(async () => {
     const [nextCatalog, nextInstances] = await Promise.all([
@@ -206,6 +245,20 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
                     >
                       {t("同步工具")}
                     </Button>
+                    {me?.permissions.includes("write:tools") && (
+                      <Button
+                        size="small"
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setAccess(instance);
+                          setAllowedTools((instance.allowed_tools ?? []).join("\n"));
+                          setAllowedAgents(instance.allowed_agent_ids ?? []);
+                          setAccessError("");
+                        }}
+                      >
+                        {t("工具与 Agent 授权")}
+                      </Button>
+                    )}
                     <Button danger size="small" onClick={() => void disconnect(instance)}>
                       {t("断开")}
                     </Button>
@@ -217,6 +270,42 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
         })}
       </div>
 
+      <Modal
+        open={Boolean(access)}
+        title={access ? `${access.name} · ${t("工具与 Agent 授权")}` : t("工具与 Agent 授权")}
+        onCancel={() => {
+          if (!busy) setAccess(null);
+        }}
+        onOk={() => void saveAccess()}
+        confirmLoading={Boolean(busy)}
+        okText={t("保存")}
+      >
+        <div className="connector-form">
+          <label>
+            <span>{t("远程工具白名单（每行一个工具名，留空允许全部工具）")}</span>
+            <Input.TextArea
+              rows={5}
+              value={allowedTools}
+              onChange={(event) => setAllowedTools(event.target.value)}
+            />
+          </label>
+          <div>
+            <span>{t("允许调用的 Agent（留空允许全部 Agent）")}</span>
+            <Select
+              mode="multiple"
+              value={allowedAgents}
+              onChange={(value) => setAllowedAgents(value as string[])}
+              options={[
+                ...agents.map(({id, name}) => ({value: id, label: name})),
+                ...allowedAgents
+                  .filter((id) => !agents.some((agent) => agent.id === id))
+                  .map((id) => ({value: id, label: id})),
+              ]}
+            />
+          </div>
+          {accessError && <Alert type="error" message={accessError} />}
+        </div>
+      </Modal>
       <Modal
         open={open}
         title={entry ? `${t("连接")} ${entry.name}` : t("连接")}

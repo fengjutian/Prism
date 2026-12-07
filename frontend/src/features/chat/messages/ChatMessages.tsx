@@ -14,6 +14,7 @@ import {AgentAvatar} from "../../../shared/ui/AgentAvatar";
 import {UserAvatar} from "../../../shared/ui/UserAvatar";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {Markdown} from "./markdown";
+import {ReplySources} from "./ReplySources";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
 // 不依赖 ChatComposer 那边先被加载，顺序才是确定的。
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
@@ -31,6 +32,7 @@ export interface ChatMessagesProps {
   streamText: string;
   streamTools: readonly string[];
   streamLogs: readonly string[];
+  renderActions?: (id: string, content: string) => ReactNode;
   /** 消息区尾部的内容：命令结果卡片、工具结果、空态等。 */
   children?: ReactNode;
 }
@@ -107,6 +109,7 @@ export function ChatMessages({
   streamText,
   streamTools,
   streamLogs,
+  renderActions,
   children,
 }: ChatMessagesProps) {
   const {t, language} = usePreferences();
@@ -201,7 +204,11 @@ export function ChatMessages({
                   {streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
                 </>
               )}
+              {!outgoing && !bubble.live && <ReplySources content={bubble.content} />}
             </CsMessage.CustomContent>
+            {!outgoing && !bubble.live && renderActions && (
+              <CsMessage.Footer>{renderActions(bubble.id, bubble.content)}</CsMessage.Footer>
+            )}
           </CsMessage>
         );
       })}

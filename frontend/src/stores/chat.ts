@@ -56,6 +56,7 @@ export function resetWsTransportCache(): void {
 }
 
 interface SendOptions {
+  replayText?: string;
   artifactIds?: readonly string[];
   onApprovalRequired?: (tool: string) => void;
 }
@@ -291,11 +292,12 @@ export const useChat = create<ChatState>((set, get) => ({
 
   send: async (files = [], options) => {
     const state = get();
-    const text = state.input.trim();
+    const replayText = options?.replayText;
+    const text = (replayText ?? state.input).trim();
     const conversation = state.conversation;
     const artifactIds = options?.artifactIds;
     if (!conversation || (!text && !files.length && !artifactIds?.length) || state.busy) return false;
-    const command = files.length || artifactIds?.length ? undefined : matchSlashCommand(text);
+    const command = replayText !== undefined || files.length || artifactIds?.length ? undefined : matchSlashCommand(text);
     // 服务端命令不回模型：执行一次命令，把结果作为卡片挂到会话里。
     if (command?.action === "server") {
       set({input: ""});
@@ -304,7 +306,7 @@ export const useChat = create<ChatState>((set, get) => ({
     const conversationId = conversation.id;
     const ui = useUi.getState();
     set({
-      input: "",
+      ...(replayText === undefined && {input: ""}),
       busy: true,
       pendingText: [text, ...files.map((file) => file.name)].filter(Boolean).join("\n"),
       streamText: "",
@@ -345,7 +347,7 @@ export const useChat = create<ChatState>((set, get) => ({
         settled = true;
         failed = true;
         ui.setError(`${code}: ${message}`);
-        set({input: text});
+        if (replayText === undefined) set({input: text});
       },
     };
 
@@ -383,7 +385,7 @@ export const useChat = create<ChatState>((set, get) => ({
         }
       }
       ui.handle(error);
-      set({input: text});
+      if (replayText === undefined) set({input: text});
       return false;
     } finally {
       // 工具结果**不在这里清空**：运行结束后用户还要能回看结果。

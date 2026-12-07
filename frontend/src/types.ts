@@ -1823,6 +1823,8 @@ export interface ConnectorInstance {
   owner_user_id?: string | null;
   created_by: string;
   server_name: string;
+  allowed_tools?: string[];
+  allowed_agent_ids?: string[];
   expires_at?: string | null;
   last_checked_at?: string | null;
   created_at: string;

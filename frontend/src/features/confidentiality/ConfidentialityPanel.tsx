@@ -6,6 +6,7 @@ import {
   Card,
   Empty,
   Field,
+  Input,
   Select,
   Space,
   Switch,
@@ -62,6 +63,24 @@ export function ConfidentialityPanel({
   const [l4Download, setL4Download] = useState(false);
   const [report, setReport] = useState<FlowReport | null>(null);
   const [reportDays, setReportDays] = useState(30);
+  const [sampleName, setSampleName] = useState("");
+  const [sampleText, setSampleText] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState<Awaited<ReturnType<typeof api.suggestSensitivity>> | null>(
+    null,
+  );
+
+  async function suggestSample() {
+    setSuggestion(null);
+    setSuggesting(true);
+    try {
+      setSuggestion(await api.suggestSensitivity(sampleName.trim(), sampleText));
+    } catch (error) {
+      onError(error);
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -284,6 +303,48 @@ export function ConfidentialityPanel({
           }}
         />
       </Card>
+      {canManage && (
+        <Card size="small" title={t("分级建议试跑")} style={{marginTop: 12}}>
+          <p>
+            {t("请使用脱敏样本。启用 LLM 分类时，文件名和正文片段会发给配置的模型服务。建议仅供人工确认。")}
+          </p>
+          <Field label={t("样本文件名")}>
+            <Input
+              value={sampleName}
+              disabled={suggesting}
+              onChange={(event) => {
+                setSampleName(event.target.value);
+                setSuggestion(null);
+              }}
+            />
+          </Field>
+          <Field label={t("样本正文")}>
+            <Input.TextArea
+              rows={4}
+              maxLength={4000}
+              value={sampleText}
+              disabled={suggesting}
+              onChange={(event) => {
+                setSampleText(event.target.value);
+                setSuggestion(null);
+              }}
+            />
+          </Field>
+          <Button
+            loading={suggesting}
+            disabled={!sampleName.trim() && !sampleText.trim()}
+            onClick={() => void suggestSample()}
+          >
+            {t("获取分级建议")}
+          </Button>
+          {suggestion && (
+            <div role="status">
+              <Tag color={sensitivityColor(suggestion.level)}>{suggestion.level}</Tag>
+              {suggestion.reasons.join(" · ")}
+            </div>
+          )}
+        </Card>
+      )}
       <RetentionCard canManage={canManage} onError={onError} />
 
       <Card

@@ -157,6 +157,14 @@ export interface SearchHit {
 export type ApiFailure = "aborted" | "timeout" | "unreachable";
 
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
+export interface ToolCatalog {
+  id: string;
+  name: string;
+  description: string;
+  is_builtin: boolean;
+  tool_names: string[];
+}
+
 export class ApiError extends Error {
   readonly status: number;
   /** 仅 status===0（请求没有拿到 HTTP 响应）时有意义。 */
@@ -384,6 +392,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  updateConnectorAccess: (instanceId: string, data: {allowed_tools: string[]; allowed_agent_ids: string[]}) =>
+    request<ConnectorInstance>(`/connector-instances/${encodeURIComponent(instanceId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   deleteConnectorInstance: (instanceId: string) =>
     request<void>(`/connector-instances/${instanceId}`, {method: "DELETE"}),
   testConnectorInstance: (instanceId: string) =>
@@ -573,6 +586,7 @@ export const api = {
       name?: string;
       description?: string | null;
       system_prompt?: string;
+      persona_code?: string | null;
       model?: string;
       skill_names?: string[];
       default_knowledge_base_ids?: string[];
@@ -859,6 +873,10 @@ export const api = {
     },
   ) => request<Conversation>(`/conversations/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
   deleteConversation: (id: string) => request<void>(`/conversations/${id}`, {method: "DELETE"}),
+  deleteAssistantMessage: (conversationId: string, messageId: string) =>
+    request<void>(`/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`, {
+      method: "DELETE",
+    }),
   sendMessage: (id: string, content: string) =>
     request<SendMessageResponse>(`/conversations/${id}/messages`, {
       method: "POST",
@@ -901,6 +919,10 @@ export const api = {
   testModelProvider: (id: string) =>
     request<{models: string[]}>(`/models/providers/${encodeURIComponent(id)}/test`, {method: "POST"}),
   /** 版本信息：含 ws_enabled（部署属性），前端据此决定聊天走 WS 还是 SSE。 */
+  checkUpdate: () =>
+    request<{checked: boolean; update_available: boolean | null; current_version: string; latest_version: string | null; message: string}>(
+      "/version/update",
+    ),
   version: () =>
     request<{
       version: string;
@@ -918,6 +940,20 @@ export const api = {
       body: JSON.stringify({model}),
     }),
 
+  toolCatalogs: () =>
+    request<{items: ToolCatalog[]}>("/tool-catalogs").then(({items}) => items),
+  createToolCatalog: (data: {name: string; tool_names: string[]}) =>
+    request<ToolCatalog>("/tool-catalogs", {method: "POST", body: JSON.stringify(data)}),
+  applyToolCatalog: (id: string, agentId: string) =>
+    request<{tool_names: string[]}>(`/tool-catalogs/${encodeURIComponent(id)}/apply`, {
+      method: "POST", body: JSON.stringify({agent_id: agentId}),
+    }),
+  deleteToolCatalog: (id: string) =>
+    request<void>(`/tool-catalogs/${encodeURIComponent(id)}`, {method: "DELETE"}),
+  suggestSensitivity: (name: string, text: string) =>
+    request<{level: SensitivityLevel; reasons: string[]; matched: boolean}>("/confidentiality/suggest", {
+      method: "POST", body: JSON.stringify({name, text}),
+    }),
   tools: (offset = 0, limit = 50) => request<Page<Tool>>(`/tools?offset=${offset}&limit=${limit}`),
   createTool: (data: {
     name: string;

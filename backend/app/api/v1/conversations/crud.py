@@ -14,6 +14,7 @@ from app.api.contracts import NOT_FOUND_ERRORS
 from app.api.deps import principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.api.pagination import PageParams
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Message
@@ -107,6 +108,39 @@ def delete_conversation(
         detail={"title": item.title, "agent_id": item.agent_id},
     )
     db.delete(item)
+    db.commit()
+
+
+@router.delete(
+    "/conversations/{conversation_id}/messages/{message_id}",
+    status_code=204,
+    responses=NOT_FOUND_ERRORS,
+)
+def delete_assistant_message(
+    conversation_id: str,
+    message_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="write", resource_type="conversation", resource=conversation)
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    agent = get_or_404(db, Agent, conversation.agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    message = get_or_404(db, Message, message_id, "Message")
+    if message.conversation_id != conversation.id or message.role != "assistant":
+        raise AppError(ErrorCode.NOT_FOUND, "Message not found", status_code=404)
+    db.delete(message)
+    conversation.summary = None
+    conversation.summary_message_count = 0
+    AuditService(db).record(
+        action="conversation.message.delete",
+        actor=principal_actor(principal),
+        resource=f"conversation:{conversation_id}",
+        decision="allow",
+        reason="删除助手回复",
+        detail={"message_id": message_id},
+    )
     db.commit()
 
 

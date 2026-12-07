@@ -1,20 +1,24 @@
-# 独立网页爬虫脚本（crawl_site.py）
+# 网页爬虫（crawl_site.py + Prism 页面）
 
-> 状态：**已实现**（`scripts/crawl_site.py`，只依赖 Python 标准库）。
+> 状态：**已实现**（`scripts/crawl_site.py`，只依赖 Python 标准库；Prism 侧栏
+> `/crawler` 页面复用同一脚本）。
 > 关联：[web-search.md](web-search.md)（平台内的 `web_search` / `web_fetch`）、
 > [knowledge-base.md](../knowledge/knowledge-base.md)（抓取结果后续可导入知识库）。
-> 测试：`backend/tests/platform/test_standalone_crawler.py`。
+> 测试：`backend/tests/platform/test_standalone_crawler.py`、
+> `backend/tests/crawler/test_crawler_api.py`、`backend/tests/crawler/test_crawler_runner.py`。
 
 ## 1. 定位
 
-把「抓一个站点」从平台里拆出来：不改后端、不进数据库、不需要启动 Prism，
-一条命令把公开网页抓成**本地目录里的 HTML / 文本 / JSONL 清单**。
+把「抓一个站点」做成**独立脚本 + 一个轻页面**：脚本只依赖标准库，一条命令把
+公开网页抓成**本地目录里的 HTML / 文本 / JSONL 清单**；Prism 的「爬虫」页面
+只是这个脚本的壳，负责表单、任务状态和文件下载。
 
 它解决的是临时性、批量的资料收集：
 
 - 调研某个站点，想留一份可离线查看的正文；
 - 把文档站抓下来，之后再决定要不要导入知识库；
-- 在 CI 或运维脚本里定期拉几个公开页面，产物直接进对象存储或备份目录。
+- 在 CI 或运维脚本里定期拉几个公开页面，产物直接进对象存储或备份目录；
+- 在 Prism 里点几下就发起抓取，不用记命令行参数。
 
 它**不是**平台知识库的抓取组件。平台内的 `web_fetch` 仍然只负责「给模型看一页」；
 抓取结果要进知识库，后续用现有的上传 / 文件夹同步导入，不在这份脚本里做。
@@ -52,6 +56,64 @@ python scripts/crawl_site.py https://example.com --format text
 
 退出码：正常完成 `0`；`--fail-on-error` 且存在失败页时 `1`；Ctrl+C 中断 `130`。
 中断不会丢已写入的页面，重跑即可续。
+
+### 2.1 Prism 页面（侧栏「工作区 → 爬虫」）
+
+登录 Prism 后打开 `/crawler`，填：
+
+- 种子 URL（一行一个，最多 10 个）；
+- 深度、最多页数、每页间隔；
+- 是否只抓同站、是否遵守 robots.txt。
+
+点「开始抓取」后，后端把参数交给同一份 `scripts/crawl_site.py` 子进程执行，
+任务记录在 `crawl_jobs` 表；页面每 2 秒刷新一次状态、日志尾部和文件清单。
+运行中的任务可以取消（terminate 子进程，已写出的文件保留）。
+
+任务产物固定写在服务端受控目录，**不接受前端传路径**：
+
+```text
+CRAWLER_DATA_DIR/
+  <tenant_id>/<job_id>/
+    manifest.jsonl
+    run.log
+    pages/<host>/<slug>-<hash8>.html
+    pages/<host>/<slug>-<hash8>.txt
+```
+
+页面只提供只读文件下载（`manifest.jsonl`、HTML、文本、日志），并以
+`application/octet-stream` + `nosniff` 返回；不会把抓到的 HTML 内联渲染成页面。
+
+接口（全部在 `/api/v1` 下）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/crawler/jobs` | 创建任务，`202` |
+| GET | `/crawler/jobs` | 任务列表 |
+| GET | `/crawler/jobs/{job_id}` | 任务详情（状态、计数、日志尾部、文件清单） |
+| POST | `/crawler/jobs/{job_id}/cancel` | 取消任务 |
+| GET | `/crawler/jobs/{job_id}/files` | 文件清单 |
+| GET | `/crawler/jobs/{job_id}/files/{path}` | 下载单个文件 |
+
+权限与知识库一致：创建/取消需要 `write:agents`，查看/下载需要 `read`。
+创建时只接受 http/https、拒绝 URL 里的 userinfo；非 `CRAWLER_ALLOW_PRIVATE`
+时还拒绝字面量环回/私网地址（DNS 解析后的私网由脚本再拦一次）。
+
+配置：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `CRAWLER_ENABLED` | `true` | 关闭后端点 404、页面显示未启用 |
+| `CRAWLER_DATA_DIR` | `<backend>/data/crawls` | 任务产物根目录 |
+| `CRAWLER_SCRIPT_PATH` | 仓库根 `scripts/crawl_site.py` | 源码部署默认位置 |
+| `CRAWLER_MAX_DEPTH` | `3` | 页面可提交的最大深度 |
+| `CRAWLER_MAX_PAGES` | `200` | 页面可提交的最大页数 |
+| `CRAWLER_MAX_ACTIVE_JOBS` | `2` | 每租户同时运行的任务数 |
+| `CRAWLER_JOB_TIMEOUT_SECONDS` | `1800` | 单任务最长运行时间，超时 terminate |
+| `CRAWLER_ALLOW_PRIVATE` | `false` | 仅本机调试允许私网 |
+| `CRAWLER_LOG_TAIL_LINES` | `200` | 详情返回的日志尾部行数 |
+
+服务重启时，上次遗留的 `queued/running` 任务会被标成失败（子进程已不存在），
+不会永远显示「抓取中」。
 
 ## 3. 输出结构
 
@@ -193,20 +255,18 @@ crawl-data/
 
 ```bash
 cd backend
-.venv/Scripts/python -m pytest tests/platform/test_standalone_crawler.py -q
+.venv/Scripts/python -m pytest tests/platform/test_standalone_crawler.py \
+  tests/crawler/test_crawler_api.py tests/crawler/test_crawler_runner.py -q
 ```
 
 覆盖：
 
-- URL 规范化（大小写、默认端口、fragment、跟踪参数、query 排序）；
-- HTML 正文抽取（脚本/样式剔除、实体解码、相对链接、纯锚点）；
-- 输出路径不逃出 `pages/`；
-- GBK / meta charset 解码；
-- 私网 URL 拒绝与 `--allow-private`；
-- BFS 深度、页数预算、同站过滤；
-- manifest 落盘、续跑不重抓、`links` 续层；
-- robots 禁止页跳过、其他页继续；
-- 全部用内存 `FakeFetcher`，不打真实网络。
+- 脚本：URL 规范化、正文/链接抽取、GBK / meta charset、私网拒绝、
+  BFS 深度/页数、manifest 落盘与续跑、robots 跳过；
+- 页面 API：创建/列表/详情/取消、URL 校验、功能开关、文件下载与目录穿越拒绝；
+- 页面 runner：起一个本地静态站，真的跑一次子进程，验证 manifest 计数和任务终态。
+
+脚本单测全部用内存 `FakeFetcher`；runner 用例只连 127.0.0.1 的临时服务，不打外网。
 
 本地联调可以起一个临时静态站：
 
@@ -236,4 +296,9 @@ python scripts/crawl_site.py http://127.0.0.1:8000 \
 | 正文与链接抽取 | `scripts/crawl_site.py` 的 `_PageParser` / `extract_page` |
 | robots / 跳转 / 私网检查 | `RobotsCache` / `SafeRedirectHandler` / `validate_public_url` |
 | 本地落盘与清单 | `save_page` / `Manifest` |
-| 测试 | `backend/tests/platform/test_standalone_crawler.py` |
+| 任务模型 | `backend/app/models/entities.py` 的 `CrawlJob` |
+| 迁移 | `backend/alembic/versions/c9e4b2a7d610_add_crawl_jobs.py` |
+| 子进程 / 受控目录 / 状态 | `backend/app/services/crawler/runner.py` |
+| 页面 API | `backend/app/api/v1/crawler.py`、`backend/app/schemas/crawler_dto.py` |
+| 前端页面 | `frontend/src/features/crawler/CrawlerPanel.tsx`、`frontend/src/pages/workspace/CrawlerPage.tsx` |
+| 测试 | `backend/tests/platform/test_standalone_crawler.py`、`backend/tests/crawler/` |

@@ -53,7 +53,9 @@ describe("设置页的左侧目录", () => {
   it("URL 的 section 决定初始分区", () => {
     expect(renderAt("/settings?section=appearance")).toContain("外观与语言");
     expect(renderAt("/settings?section=shortcuts")).toContain("Ctrl / ⌘ K");
-    expect(renderAt("/settings?section=about")).toContain("Prism Desktop");
+    const aboutHtml = renderAt("/settings?section=about");
+    expect(aboutHtml).toContain("Prism Desktop");
+    expect(aboutHtml).toContain("检查服务端更新");
     const navigationHtml = renderAt("/settings?section=navigation");
     expect(navigationHtml).toContain("左侧菜单");
     expect(navigationHtml).toContain("全部显示");

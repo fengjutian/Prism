@@ -256,7 +256,7 @@ connector_instances ┘（新增）
 |---|---|---|---|
 | P0 | 目录 JSON（10 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
 | P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
-| P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | ✅ 后端白名单 + CLI 已实现；**界面未做** |
+| P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | ✅ 设置页的连接器卡片支持修改两类白名单，CLI 可管理 |
 
 ## 8. 实现位置
 

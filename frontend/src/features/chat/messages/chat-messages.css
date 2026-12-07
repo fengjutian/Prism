@@ -293,3 +293,32 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
+.chat-message-list .cs-message__footer {
+  display: block;
+  margin: 4px 0 0;
+  background: none;
+}
+
+.reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.reply-sources {
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.reply-sources summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.reply-sources ul {
+  margin: 6px 0 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+}

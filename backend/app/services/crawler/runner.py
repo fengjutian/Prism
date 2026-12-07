@@ -200,11 +200,18 @@ async def run_job(job_id: str) -> None:
         job.status = STATUS_RUNNING
         job.started_at = now_utc()
         job.error = ""
-        db.commit()
         tenant_id = job.tenant_id
-        target = job_dir(job)
-        command = _command(job, target)
         timeout = max(1, int(settings.crawler_job_timeout_seconds))
+        try:
+            target = job_dir(job)
+            command = _command(job, target)
+        except Exception as exc:  # noqa: BLE001 - 输出目录不可用时别把任务卡在 running
+            job.status = STATUS_FAILED
+            job.error = f"准备输出目录失败：{exc}"[:1000]
+            job.finished_at = now_utc()
+            db.commit()
+            return
+        db.commit()
 
     token = set_tenant(tenant_id)
     log_handle = None

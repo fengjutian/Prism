@@ -13,6 +13,7 @@ import {ChatComposer} from "./composer/ChatComposer";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages} from "./messages/ChatMessages";
+import {ReplyActions} from "./messages/ReplyActions";
 import {ToolResultView} from "./messages/toolRenderers";
 import {SlashResultCard} from "./slash/SlashResultCard";
 import {ConversationHistory} from "./history/ConversationHistory";
@@ -326,6 +327,19 @@ export function ChatPanel({
               streamText={streamText}
               streamTools={streamTools}
               streamLogs={streamLogs}
+              renderActions={(id, content) => {
+                const index = messages.findIndex((message) => message.id === id);
+                const prompt = messages.slice(0, index).reverse().find((message) => message.role === "user");
+                return (
+                  <ReplyActions
+                    conversationId={conversation.id}
+                    id={id}
+                    content={content}
+                    prompt={prompt?.content}
+                    busy={busy || preparing || Boolean(approvalTool)}
+                  />
+                );
+              }}
             >
               {slashResults.map((card) => (
                 <SlashResultCard key={card.id} card={card} onRemove={removeSlashResult} />

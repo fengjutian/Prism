@@ -519,6 +519,8 @@ export const english = new Map<string, string>([
   ["设置", "Settings"],
   ["对话", "Chat"],
   ["知识库", "Knowledge bases"],
+  ["爬虫", "Crawler"],
+  ["网页爬虫", "Web crawler"],
   ["记忆", "Memory"],
   ["长期记忆", "Long-term memory"],
   ["产物", "Artifacts"],

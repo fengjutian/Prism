@@ -3,7 +3,7 @@
 > 对标对象：Octop 的「自更新」（本仓功能清单里长期是 🟡「自更新未做」——
 > 见 `docs/features/planning/octop-feature-inventory.md`）
 > 状态：**已实现**（后端：`GET /api/v1/version` + `GET /api/v1/version/update`，
-> 更新检查默认关 `UPDATE_CHECK_ENABLED=false`；前端：❌ 未做，见 §4「明确不做」）
+> 更新检查默认关 `UPDATE_CHECK_ENABLED=false`，客户端可在「设置 → 关于」手动检查服务端更新。）
 > 目标版本：缺口补齐 W4（设计稿见 [gap-closing-plan.md](../planning/gap-closing-plan.md) §5.3）
 
 ## 1. 问题
@@ -95,8 +95,6 @@
 ## 5. 明确不做
 
 - **不做「下载并替换二进制」**：docker 形态下不成立，见 §2；
-- **不做前端「关于」面板**：本轮只交后端接口；
-  面板属于「版本信息 + 更新提示」的展示层，等前端排期；
 - **不做多渠道发布源**：只支持一个 JSON 地址（GitHub Releases 或
   `{"version": ...}` / `{"tag_name": ...}` 形状），不做聚合、不做优先级列表；
 - **不做数据库里的版本台账**：版本是**部署**的属性，不是**租户**的属性，
