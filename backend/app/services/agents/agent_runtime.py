@@ -134,7 +134,10 @@ def _user_display(db: Session) -> str:
 
 
 def max_iterations_message(limit: int) -> str:
-    return f"（已达到单次运行的工具调用轮次上限，未能给出最终回答。上限为 {limit} 轮，请缩小任务范围后重试。）"
+    return (
+        f"（已达到单次运行的工具调用轮次上限 {limit} 轮，运行已停止，未能给出最终回答。"
+        "如需继续，请确认继续执行。）"
+    )
 
 
 def budget_exhausted_message(limit: int) -> str:

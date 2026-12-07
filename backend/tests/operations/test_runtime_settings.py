@@ -279,19 +279,19 @@ def test_out_of_range_value_is_rejected(client, runtime_settings_enabled):
     assert response.status_code == 422, response.text
 
 
-def test_max_tool_iterations_supports_500_rounds(client, runtime_settings_enabled):
-    """500 轮是公开支持的上限：长任务（批量抓取、多文件落地）不止 20 轮。
+def test_max_tool_iterations_supports_2000_rounds(client, runtime_settings_enabled):
+    """2000 轮是公开支持的上限：长任务（批量抓取、多文件落地）不止 500 轮。
 
     再高就回到 422——上限放宽不等于取消上限，死循环仍要能被拦住。
     """
-    response = client.put("/api/v1/runtime-settings/max_tool_iterations", json={"value": 500})
+    response = client.put("/api/v1/runtime-settings/max_tool_iterations", json={"value": 2000})
     assert response.status_code == 200, response.text
-    assert runtime_config.get_setting("max_tool_iterations") == 500
+    assert runtime_config.get_setting("max_tool_iterations") == 2000
 
-    too_many = client.put("/api/v1/runtime-settings/max_tool_iterations", json={"value": 501})
+    too_many = client.put("/api/v1/runtime-settings/max_tool_iterations", json={"value": 2001})
     assert too_many.status_code == 422, too_many.text
     # 被拒的写入不改变已生效的值
-    assert runtime_config.get_setting("max_tool_iterations") == 500
+    assert runtime_config.get_setting("max_tool_iterations") == 2000
 
 
 # ---------------------------------------------------------------------------

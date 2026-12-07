@@ -488,7 +488,7 @@ export function ChatPanel({
                   </div>
                   {interruptedReply.retry && (
                     <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
-                      {t("重试")}
+                      {interruptedReply.actionLabel ?? t("重试")}
                     </Button>
                   )}
                 </div>

@@ -44,14 +44,14 @@ class BudgetExhausted:
 
 @dataclass(frozen=True)
 class LimitReached:
-    """运行时硬上限截断（时长 / 工具调用次数）。
+    """运行时硬上限截断（轮次 / 时长 / 工具调用次数）。
 
     与 `BudgetExhausted` 分开：那是**token 预算**的软保险丝，这里是运维设的
     硬上限。两者给用户看的话术与审计事件都不同，合并会让「为什么停」变得不可查。
     """
 
     turn: int
-    reason: str  # "duration" | "tool_calls"
+    reason: str  # "iterations" | "duration" | "tool_calls"
     used: float
     limit: float
 

@@ -1811,6 +1811,7 @@ export interface StreamHandlers {
   /** result 是工具的原始返回值；renderer 是插件声明的渲染器名（空串＝默认渲染器）。 */
   onToolResult?(tool: string, status: string, result?: unknown, renderer?: string): void;
   onToolLog?(tool: string, stream: string, text: string): void;
+  onLimitReached?(reason: string, used: number, limit: number): void;
   onCompleted?(payload: {run_id: string; user_message: Message; assistant_message: Message}): void;
   onEnd?(status: string, reason?: string): void;
   onApprovalRequired?(approvalId: string, tool: string): void;
@@ -1850,7 +1851,13 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
       payload.result,
       renderer,
     );
-  } else if (event === "tool.log")
+  } else if (event === "run.limit_reached")
+    handlers.onLimitReached?.(
+      String(payload.reason ?? ""),
+      Number(payload.used ?? 0),
+      Number(payload.limit ?? 0),
+    );
+  else if (event === "tool.log")
     handlers.onToolLog?.(
       String(payload.tool ?? ""),
       String(payload.stream ?? ""),

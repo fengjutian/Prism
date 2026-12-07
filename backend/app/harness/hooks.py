@@ -25,6 +25,8 @@ class BudgetInfo:
 
 def limit_reached_message(reason: str, limit: float) -> str:
     """硬上限截断时给用户看的一句话：两种原因必须说清，否则用户只会看到「突然停了」。"""
+    if reason == "iterations":
+        return f"（本次运行已达到工具调用轮次上限 {int(limit)} 轮，已停止；如需继续，请确认继续执行。）"
     if reason == "duration":
         return f"（本次运行已达到时长上限 {limit:g} 秒，已提前结束。）"
     if reason == "tool_calls":
@@ -47,7 +49,7 @@ class Hooks:
         return None
 
     def limit_reached(self, ctx: RunContext, *, reason: str, used: float, limit: float) -> str:
-        """硬上限（时长 / 工具调用次数）截断时调用，返回值作为最终回答。
+        """硬上限（轮次 / 时长 / 工具调用次数）截断时调用，返回值作为最终回答。
 
         默认只给一句说明；上层要落审计事件的话覆盖这里。
         """

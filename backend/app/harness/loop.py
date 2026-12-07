@@ -169,8 +169,11 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             break
 
     if not finished:
-        # 轮次耗尽：还没给出最终回答。这不是错误，运行照样算成功。
+        # 轮次耗尽：暂停并发出结构化事件，让客户端明确提醒用户确认后再继续。
+        # 这不是错误，当前运行仍正常收尾；确认继续会开启一条新的运行。
         answer = hooks.max_turns_message(limit)
+        hooks.limit_reached(ctx, reason="iterations", used=limit, limit=limit)
+        yield LimitReached(ctx.turn, "iterations", limit, limit)
 
     result = RunResult(answer=answer, turns=ctx.turn, tool_calls=tool_call_count)
     # 收尾在 RunFinished 之前 await 完：消费者收到「完成」时，库已经落好了。

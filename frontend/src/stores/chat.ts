@@ -167,6 +167,7 @@ interface ChatState {
     prompt: string;
     partial: string;
     message: string;
+    actionLabel?: string;
     retry?: () => void;
   } | null;
   stop: () => Promise<void>;
@@ -439,6 +440,7 @@ export const useChat = create<ChatState>((set, get) => ({
     let runId = "";
     let settled = false;
     let failed = false;
+    let reachedLimit: {reason: string; limit: number} | null = null;
     const refreshConversation = async () => {
       const withFreshTitle = (item: Conversation, updated: Conversation) =>
         item.title === conversation.title ? updated : {...updated, title: item.title};
@@ -477,6 +479,28 @@ export const useChat = create<ChatState>((set, get) => ({
         }));
       }
       void refreshConversation();
+      if (reachedLimit && runs.get(conversationId) === run) {
+        const limit = reachedLimit;
+        updateRun({
+          interruptedReply: {
+            conversationId,
+            prompt: "",
+            partial: "",
+            message:
+              limit.reason === "iterations"
+                ? tr("本次运行已达到 {0} 轮上限并停止。是否继续执行未完成的任务？", limit.limit)
+                : tr("本次运行已达到限制并停止。是否继续执行未完成的任务？"),
+            actionLabel: tr("继续执行"),
+            retry: () => {
+              if (get().conversation?.id === conversationId) {
+                void get().send([], {
+                  replayText: tr("请继续执行之前未完成的任务，从上次停止处继续，不要重复已经完成的工作。"),
+                });
+              }
+            },
+          },
+        });
+      }
     };
 
     const handlers: StreamHandlers = {
@@ -500,6 +524,9 @@ export const useChat = create<ChatState>((set, get) => ({
       },
       onToolLog: (tool, stream, text) =>
         updateRun({streamLogs: appendStreamLog(run.streamLogs, tool, stream, text)}),
+      onLimitReached: (reason, _used, limit) => {
+        reachedLimit = {reason, limit};
+      },
       onCompleted: applyCompleted,
       onApprovalRequired: (approvalId, tool) => {
         if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
