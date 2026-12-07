@@ -270,6 +270,8 @@ def main() -> int:
         extra_query = _query_pairs(arguments.get("query"))
         final_url = _build_url(parts, extra_query)
         data, is_json = _prepare_body(arguments)
+        if method in ("GET", "HEAD") and data:
+            raise Denied(f"{method} 不能带请求体")
         if is_json and not any(name.lower() == "content-type" for name in headers):
             headers["Content-Type"] = "application/json; charset=utf-8"
 
