@@ -68,7 +68,7 @@ def main() -> None:
         # EOF also covers abrupt exit of the Tauri host. Let the frozen
         # application exit normally so the onefile loader can clean up.
         def watch_host() -> None:
-            sys.stdin.buffer.read(1)
+            os.read(sys.stdin.fileno(), 1)
             server.should_exit = True
 
         threading.Thread(target=watch_host, daemon=True).start()

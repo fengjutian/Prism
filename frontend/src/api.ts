@@ -399,6 +399,10 @@ export const api = {
     ),
 
   /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
+  setupStatus: () =>
+    request<{initialized: boolean; auth_enabled: boolean; password_login_available: boolean}>("/setup/status"),
+  setupAdmin: (data: {username: string; password: string}) =>
+    request<{access_token: string}>("/setup/admin", {method: "POST", body: JSON.stringify(data)}),
   passwordLogin: (data: {username: string; password: string}) =>
     request<{
       access_token: string;

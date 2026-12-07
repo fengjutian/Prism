@@ -583,6 +583,13 @@ JSON、一键复制，并管理**终端令牌**。
 | **M4** | 迁移（JSONL / hmpkg）、统计、存储维护、备份接线 | M2/M3 |
 | **M5** | 可选向量索引、独立 MCP 服务（`[server]` extra） | M4，按需求 |
 
+平台也可以单独启动记忆 MCP HTTP 进程。在 `backend/` 下运行
+`python -m uvicorn app.memory_mcp_server:app --host 127.0.0.1 --port 8012`。
+客户端继续使用 `/api/v1/mcp/memory` 和平台签发的令牌。先由平台完成数据库迁移，
+再启动 MCP 进程。每个副本须启用 `AUTH_ENABLED`，并使用同一控制面数据库和记忆后端。
+跨主机部署使用共享 PostgreSQL，避免各副本分别读写本地 SQLite。令牌查询与吊销复用
+平台控制面数据库。这个进程只提供记忆 MCP 接口，令牌仍在平台管理。
+
 ## 13. 风险
 
 1. **上游演进速度快**（1.0.x 迭代密集）。缓解：`memory/UPSTREAM.md` 记录 tag + commit，

@@ -7,10 +7,18 @@ schema 变更从此只有迁移这一条真相。
 from __future__ import annotations
 
 from pathlib import Path
+import os
+import sqlite3
+from contextlib import closing
+from tempfile import NamedTemporaryFile
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from app.core.config import settings
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 
 # backend/app/db/migrate.py -> backend/
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -27,4 +35,40 @@ def build_alembic_config() -> Config:
 
 def run_migrations() -> None:
     """把数据库升级到最新版本。空库会从零建表。"""
-    command.upgrade(build_alembic_config(), "head")
+    config = build_alembic_config()
+    if os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
+        _backup_before_desktop_upgrade(config)
+    command.upgrade(config, "head")
+
+
+def _backup_before_desktop_upgrade(config: Config) -> None:
+    url = make_url(settings.database_url)
+    if url.get_backend_name() != "sqlite" or not url.database:
+        return
+    path = Path(url.database)
+    if not path.is_file() or not path.stat().st_size:
+        return
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            current = set(MigrationContext.configure(connection).get_current_heads())
+    finally:
+        engine.dispose()
+    scripts = ScriptDirectory.from_config(config)
+    heads = set(scripts.get_heads())
+    if current == heads:
+        return
+    # Refuse an unknown revision before replacing any existing backup.
+    for revision in current:
+        scripts.get_revision(revision)
+    backup = path.with_suffix(f".before-{'-'.join(sorted(heads))}.sqlite3")
+    if backup.exists():
+        return
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        pending = Path(temporary.name)
+    try:
+        with closing(sqlite3.connect(str(path))) as source, closing(sqlite3.connect(str(pending))) as target:
+            source.backup(target)
+        pending.replace(backup)
+    finally:
+        pending.unlink(missing_ok=True)

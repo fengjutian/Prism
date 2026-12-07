@@ -57,6 +57,21 @@ def test_revoked_token_is_rejected(client):
     assert _rpc(client, created["token"], "initialize").status_code == 401
 
 
+def test_dedicated_workers_share_platform_token_revocation(client):
+    from fastapi.testclient import TestClient
+
+    from app.memory_mcp_server import app
+
+    token = _create(client)
+    with TestClient(app) as first, TestClient(app) as second:
+        assert first.get("/api/v1/memories/tokens").status_code == 404
+        assert _rpc(first, token["token"], "initialize").status_code == 200
+        assert _rpc(second, token["token"], "initialize").status_code == 200
+        assert client.delete(f"/api/v1/memories/tokens/{token['id']}").status_code == 204
+        assert _rpc(first, token["token"], "initialize").status_code == 401
+        assert _rpc(second, token["token"], "initialize").status_code == 401
+
+
 def test_viewer_cannot_create_tokens(client, make_key):
     viewer = make_key("viewer")
     response = client.post(

@@ -265,7 +265,8 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         )
         .env("AUTH_ENABLED", "true")
         .env("BOOTSTRAP_ADMIN_USERNAME", "admin")
-        .env("BOOTSTRAP_ADMIN_PASSWORD", "admin");
+        .env_remove("BOOTSTRAP_ADMIN_PASSWORD")
+        .env_remove("BOOTSTRAP_ADMIN_PASSWORD_FILE");
 
     let child = command.spawn()?;
     app.manage(BackendProcess(Mutex::new(Some(child))));

@@ -126,7 +126,7 @@ Tauri 来源，打包客户端连开发后端时不会出现“健康检查通�
 避免“侧栏还渲染、CSS 已经竖排”把主区顶出屏幕。
 
 
-## 4. Sidecar（内置后端，实验性，未完成）
+## 4. Sidecar（内置后端，待安装包验收）
 
 ### 4.1 Sidecar 是什么
 
@@ -160,10 +160,13 @@ Sidecar 直译是摩托车挎斗，在桌面软件中指“主程序旁边挂着
 - 产物目录为数据目录下的 `artifacts/`；
 - 模型目录为数据目录下的 `model-catalog/catalog.sqlite3`；
 - 首次启动由 Alembic 自动建表；
-- 默认引导管理员是 `admin / admin`；
-- sidecar 退出时由 Rust 的 `RunEvent::Exit` 结束子进程。
+- 新安装在登录页创建首个管理员，沿用服务端的密码校验；
+- Rust 退出时关闭 sidecar 的标准输入，后端收到 EOF 后正常停止；
+- 后端日志写入应用数据目录的 `backend.log`；
+- 桌面 SQLite 存在待迁移版本时，先生成 `agent_platform.before-<目标修订>.sqlite3`，
+  再执行迁移。恢复须关闭客户端，保留当前数据库后再用备份替换。
 
-### 4.4 构建步骤（未验证）
+### 4.4 构建步骤
 
 ```powershell
 cd backend
@@ -171,7 +174,8 @@ cd backend
 .\.venv\Scripts\python.exe scripts\build_sidecar.py
 ```
 
-脚本会读取 `rustc -vV` 的 host triple，把 onefile 产物复制为：
+脚本会检查 OCR 依赖，用冻结后的可执行文件渲染 PDF 并断言识别结果，
+再按 `rustc -vV` 的 host triple 把 onefile 产物复制为：
 
 ```text
 frontend/src-tauri/binaries/agent-platform-backend-x86_64-pc-windows-msvc.exe

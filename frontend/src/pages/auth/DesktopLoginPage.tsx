@@ -1,5 +1,5 @@
 import {Button as ShadButton} from "../../shared/ui/shadcn";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {ArrowRight, Database, LogIn, Server, ShieldCheck, Sparkles, Workflow} from "lucide-react";
@@ -30,7 +30,25 @@ export function DesktopLoginPage() {
   const [ssoBusy, setSsoBusy] = useState(false);
   const [error, setError] = useState("");
   const [serverOpen, setServerOpen] = useState(false);
+  const [setupAddress, setSetupAddress] = useState("");
   const oidcConfigured = getOidcConfig() !== null;
+  const needsSetup = server.status === "online" && setupAddress === server.address;
+
+  useEffect(() => {
+    if (server.status !== "online") return;
+    let active = true;
+    void api.setupStatus().then(
+      (status) => {
+        if (active) setSetupAddress(status.auth_enabled && !status.initialized && !status.password_login_available ? server.address : "");
+      },
+      () => {
+        if (active) setSetupAddress("");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [server.status, server.address]);
 
   if (token) return <Navigate to="/chat" replace />;
 
@@ -43,7 +61,9 @@ export function DesktopLoginPage() {
     setBusy(true);
     setError("");
     try {
-      const result = await api.passwordLogin({username: username.trim(), password});
+      const credentials = {username: username.trim(), password};
+      const result = needsSetup ? await api.setupAdmin(credentials) : await api.passwordLogin(credentials);
+      setSetupAddress("");
       const ok = await signInWithToken(result.access_token);
       if (ok) navigate("/chat", {replace: true});
       else setError(t("用户名或密码不正确"));
@@ -181,7 +201,7 @@ export function DesktopLoginPage() {
                 size="large"
                 style={{marginTop: 18}}
               >
-                {t("登录")}
+                {needsSetup ? t("创建管理员") : t("登录")}
               </Button>
             </form>
 
