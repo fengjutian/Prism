@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 GIT_STATUS_TOOL = "git.status"
 GIT_DIFF_TOOL = "git.diff"
 GIT_LOG_TOOL = "git.log"
+GIT_SHOW_TOOL = "git.show"
 GIT_STAGE_TOOL = "git.stage"
 GIT_UNSTAGE_TOOL = "git.unstage"
 GIT_COMMIT_TOOL = "git.commit"
@@ -56,6 +57,7 @@ GIT_TOOL_NAMES = (
     GIT_STATUS_TOOL,
     GIT_DIFF_TOOL,
     GIT_LOG_TOOL,
+    GIT_SHOW_TOOL,
     GIT_STAGE_TOOL,
     GIT_UNSTAGE_TOOL,
     GIT_COMMIT_TOOL,
@@ -78,6 +80,21 @@ _REPO_PROPERTY = {
 }
 
 GIT_TOOLS: tuple[GitTool, ...] = (
+    GitTool(
+        name=GIT_SHOW_TOOL,
+        description="查看指定提交的变更，或读取该提交中的指定文件。",
+        schema={
+            "type": "object",
+            "properties": {
+                "repo": _REPO_PROPERTY,
+                "revision": {"type": "string", "pattern": "^(HEAD|[0-9a-fA-F]{7,64})$"},
+                "path": {"type": "string", "description": "仓库内相对路径，可省略。"},
+            },
+            "required": ["repo", "revision"],
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
     GitTool(
         name=GIT_STATUS_TOOL,
         description="查看仓库状态：当前分支、领先/落后、哪些文件改了（新增/修改/删除）。",
@@ -261,6 +278,11 @@ def run_git_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
     路径越界、参数非法一律由服务层抛 `AppError`（422），这里不吞。
     """
+    if tool_name == GIT_SHOW_TOOL:
+        from app.services.git.repo import show_commit
+
+        target = _target_of(arguments)
+        return {"text": show_commit(target, arguments["revision"], arguments.get("path"))}
     if tool_name == GIT_STATUS_TOOL:
         target = _target_of(arguments)
         status = get_status(target)

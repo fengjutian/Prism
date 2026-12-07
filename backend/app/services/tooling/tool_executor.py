@@ -46,10 +46,12 @@ from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREAT
 from app.services.tooling.local_directory import (
     LOCAL_DIRECTORY_TOOLS,
     MKDIR_TOOL_NAME,
+    STAT_TOOL_NAME,
     create_local_file,
     make_local_directory,
     modify_local_file,
     read_local_file,
+    stat_local_file,
 )
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import WRITE_TOOL_NAME as LOCAL_WRITE_TOOL
@@ -85,6 +87,7 @@ BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     LOCAL_WRITE_TOOL: modify_local_file,
     LOCAL_CREATE_TOOL: create_local_file,
     MKDIR_TOOL_NAME: make_local_directory,
+    STAT_TOOL_NAME: stat_local_file,
     # 只读树工具：列目录 / 按模式找文件 / 全文检索（移植自 deepagents）。
     LIST_TOOL_NAME: list_local_directory,
     GLOB_TOOL_NAME: glob_local_directory,

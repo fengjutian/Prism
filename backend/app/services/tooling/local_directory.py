@@ -24,10 +24,11 @@ CREATE_TOOL_NAME = "local_directory.create"
 EDIT_TOOL_NAME = "local_directory.edit"
 MKDIR_TOOL_NAME = "local_directory.mkdir"
 DOWNLOAD_TOOL_NAME = "local_directory.download"
+STAT_TOOL_NAME = "local_directory.stat"
 LOCAL_DIRECTORY_WRITE_TOOLS = frozenset(
     {WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME, DOWNLOAD_TOOL_NAME}
 )
-LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME}
+LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {TOOL_NAME, STAT_TOOL_NAME}
 MAX_BYTES = 128 * 1024
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
@@ -95,6 +96,7 @@ def ensure_local_directory_tool(db: Session) -> None:
         )
     for name, description, read_only in (
         (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
+        (STAT_TOOL_NAME, "Read a regular file's size and modification time in the authorized local directory.", True),
         (
             WRITE_TOOL_NAME,
             "Replace the contents of an existing UTF-8 text file in the authorized local directory.",
@@ -278,6 +280,24 @@ def _access_local_file(
             "无法访问本地文件。请确认路径在所选目录内，且文件是普通 UTF-8 文本。",
             status_code=422,
         ) from exc
+
+
+def stat_local_file(arguments: dict, *, grant_key: str) -> dict:
+    try:
+        root, current_key = _directory_snapshot()
+        if current_key != grant_key:
+            raise ValueError("Directory authorization has changed")
+        relative = arguments["path"]
+        fd = _open_file(root, _file_parts(relative), write=False, create=False)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Unsupported file")
+            return {"path": relative, "type": "file", "size_bytes": info.st_size, "modified_at": info.st_mtime}
+        finally:
+            os.close(fd)
+    except (OSError, ValueError) as exc:
+        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "无法读取文件属性", status_code=422) from exc
 
 
 def read_local_file(arguments: dict, *, grant_key: str | None = None) -> dict:

@@ -503,6 +503,21 @@ def get_log(target: GitTarget, limit: int = 30) -> list[dict[str, object]]:
     return commits
 
 
+def show_commit(target: GitTarget, revision: str, path: str | None = None) -> str:
+    if revision != "HEAD" and (
+        not 7 <= len(revision) <= 64 or any(char not in "0123456789abcdefABCDEF" for char in revision)
+    ):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请输入 HEAD 或提交哈希", status_code=422)
+    ensure_repo(target)
+    args = ["show", "--no-ext-diff", "--no-textconv", revision]
+    if path is not None:
+        args[-1] = f"{revision}:{target.resolve_path(path)}"
+    _, output, _ = _run_git(
+        target, [*args, "--"], timeout=_LOG_TIMEOUT_S, max_bytes=_LOG_MAX_BYTES, read_query=True
+    )
+    return output.decode("utf-8", "replace")
+
+
 def stage_paths(target: GitTarget, paths: list[str]) -> list[str]:
     """把文件加入暂存区，返回实际处理的仓库内相对路径。"""
     ensure_repo(target)
