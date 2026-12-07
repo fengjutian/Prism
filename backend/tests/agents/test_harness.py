@@ -386,6 +386,20 @@ class SlowModel(ScriptedModel):
             yield event
 
 
+def test_iteration_limit_emits_pause_event_before_finishing():
+    call = ToolCall(id="c1", name="again", arguments={})
+    model = ScriptedModel(Reply(tool_calls=(call,)))
+    events = collect(agent_loop(ctx(), cfg(model, ScriptedTools(), max_turns=1)))
+
+    limits = [event for event in events if isinstance(event, LimitReached)]
+    assert len(limits) == 1
+    assert limits[0].reason == "iterations"
+    assert limits[0].used == 1
+    assert limits[0].limit == 1
+    assert isinstance(events[-1], RunFinished)
+    assert events[-1].result.answer
+
+
 def test_duration_limit_keeps_the_partial_answer():
     model = SlowModel(0.05, Reply(text="前半句"))
     events = collect(agent_loop(ctx(), cfg(model, ScriptedTools(), max_duration_seconds=0.01)))

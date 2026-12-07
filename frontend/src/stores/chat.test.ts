@@ -258,6 +258,26 @@ describe("chat store", () => {
     expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
   });
 
+  it("stops at the iteration limit and continues only after user confirmation", async () => {
+    useChat.setState({conversation, input: "build it"});
+    mocks.sendMessageStream
+      .mockImplementationOnce(async (_id, _text, handlers) => {
+        handlers.onLimitReached?.("iterations", 2000, 2000);
+        handlers.onCompleted?.({run_id: "r1", user_message: userMessage, assistant_message: assistantMessage});
+      })
+      .mockResolvedValueOnce(undefined);
+
+    expect(await useChat.getState().send()).toBe(true);
+    const paused = useChat.getState().interruptedReply;
+    expect(paused).toMatchObject({actionLabel: "继续执行"});
+    expect(paused?.message).toContain("2000");
+    expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
+
+    paused?.retry?.();
+    await vi.waitFor(() => expect(mocks.sendMessageStream).toHaveBeenCalledTimes(2));
+    expect(mocks.sendMessageStream.mock.calls[1][1]).toContain("从上次停止处继续");
+  });
+
   it("updates the conversation mode in place", async () => {
     useChat.setState({conversation, conversations: [conversation]});
     mocks.updateConversation.mockResolvedValue({...conversation, mode: "plan"});

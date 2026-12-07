@@ -45,6 +45,7 @@ function newHandlers() {
     onToolCall: vi.fn(),
     onToolResult: vi.fn(),
     onToolLog: vi.fn(),
+    onLimitReached: vi.fn(),
     onCompleted: vi.fn(),
     onEnd: vi.fn(),
     onApprovalRequired: vi.fn(),
@@ -64,6 +65,7 @@ describe("帧 → 回调的映射", () => {
       handlers,
     );
     dispatchWsEvent({type: "tool.log", tool: "echo", stream: "stdout", text: "log", seq: 5}, handlers);
+    dispatchWsEvent({type: "run.limit_reached", reason: "iterations", used: 2000, limit: 2000}, handlers);
     dispatchWsEvent(
       {type: "completed", run_id: "r1", user_message: {id: "u"}, assistant_message: {id: "a"}, seq: 6},
       handlers,
@@ -77,6 +79,7 @@ describe("帧 → 回调的映射", () => {
     expect(handlers.onToolCall).toHaveBeenCalledWith("echo");
     expect(handlers.onToolResult).toHaveBeenCalledWith("echo", "ok", {v: 1}, "custom");
     expect(handlers.onToolLog).toHaveBeenCalledWith("echo", "stdout", "log");
+    expect(handlers.onLimitReached).toHaveBeenCalledWith("iterations", 2000, 2000);
     expect(handlers.onCompleted).toHaveBeenCalledWith({
       run_id: "r1",
       user_message: {id: "u"},
