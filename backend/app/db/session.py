@@ -17,12 +17,19 @@ engine_kwargs: dict = {
     "pool_pre_ping": True,
 }
 if settings.is_mysql:
-    # 服务端 wait_timeout 默认 8 小时，连接池里的连接可能先被服务端单方面掐掉。
-    # 提前回收，避免拿到已断的连接到 pool_pre_ping 之外的地方（例如长事务）。
-    engine_kwargs["pool_recycle"] = 1800
     # REPEATABLE READ（MySQL 默认）在 Web 请求里会带来间隙锁和读到旧快照的问题；
     # 这里按 PostgreSQL / SQLite 的语义统一成读已提交。
     engine_kwargs["isolation_level"] = "READ COMMITTED"
+if not settings.is_sqlite:
+    # 池子必须显式配置：默认的 5+10 撑不住 40 个同步端点线程，
+    # 第 16 个并发请求会静默排队到 pool_timeout 再抛 QueuePool 超时。
+    # SQLite 不参与：它是单写者，加大池子只会增加锁竞争，对文件库没有好处。
+    engine_kwargs.update(
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout,
+        pool_recycle=settings.db_pool_recycle,
+    )
 
 engine = create_engine(settings.database_url, **engine_kwargs)
 

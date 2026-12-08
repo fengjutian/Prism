@@ -204,6 +204,9 @@ class Secret(TenantScoped):
 
 class Conversation(TenantScoped):
     __tablename__ = "conversations"
+    # 会话列表是「租户内按 updated_at 倒序」的热查询，靠单列 tenant_id 索引
+    # 只能过滤不能排序，数据量一大就是 filesort。
+    __table_args__ = (Index("ix_conversations_tenant_updated", "tenant_id", "updated_at"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
@@ -824,6 +827,9 @@ class ToolApprovalDecision(TenantScoped):
 
 class Message(TenantScoped):
     __tablename__ = "messages"
+    # 消息列表按会话分页并 ORDER BY created_at：单列 conversation_id 索引
+    # 能定位分区但排序仍要额外 sort，长会话翻页成本随消息数增长。
+    __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)
     citations: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
@@ -863,6 +869,11 @@ class Run(TenantScoped):
     """
 
     __tablename__ = "runs"
+    # 运行列表既按 status 过滤、又按 started_at 排序，两者都带租户前缀。
+    __table_args__ = (
+        Index("ix_runs_tenant_started", "tenant_id", "started_at"),
+        Index("ix_runs_tenant_status", "tenant_id", "status"),
+    )
     knowledge_citations: Mapped[list] = mapped_column(
         JSON, nullable=False, default=list, server_default=text("('[]')")
     )
@@ -914,6 +925,10 @@ class RunEvent(TenantScoped):
     """
 
     __tablename__ = "run_events"
+
+    # 断线续传每 0.2s 查一次「run_id 相同且 seq > 游标」，只有 run_id 单列索引时
+    # 每次都要把该运行的全部事件取出再过滤。复合索引让这条查询同时吃到过滤与有序。
+    __table_args__ = (Index("ix_run_events_run_seq", "run_id", "seq"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     run_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
@@ -1308,6 +1323,8 @@ class AuditLog(TenantScoped):
     """
 
     __tablename__ = "audit_logs"
+    # 审计列表与留存清理都按「租户 + 时间窗」扫，created_at 单列索引在这里不够用。
+    __table_args__ = (Index("ix_audit_logs_tenant_created", "tenant_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     # 租户内单调递增序号；历史行可能为 NULL（引入哈希链之前写入的）

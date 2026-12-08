@@ -106,6 +106,23 @@ class RouteConfig(BaseModel):
 class Settings(BaseSettings):
     app_name: str = "Enterprise Agent Platform"
     database_url: str = "sqlite:///./agent_platform.db"
+    # 连接池（仅对非 SQLite 生效，见 db/session.py）。
+    #
+    # 以前这些值全部依赖 SQLAlchemy 的隐式默认（pool_size=5、max_overflow=10、
+    # pool_timeout=30）。同步端点跑在 AnyIO 的 40 个线程里，于是第 16 个并发
+    # DB 操作就开始排队、并在 30 秒后抛 QueuePool 超时——现象是「接口偶发卡死」，
+    # 而不是明确的连接耗尽错误。显式写出来，至少让它可观测、可调。
+    #
+    # 容量按上限而不是按池子给：pool_size + max_overflow 应 >= 线程数（40），
+    # 但别超过数据库端 max_connections 的余量（MySQL 8.0 默认 151，
+    # 要留给迁移、备份与运维会话）。
+    db_pool_size: int = 20
+    db_max_overflow: int = 20
+    # 拿不到连接时等多久。默认 30 秒太长：它会把「池子不够」伪装成「慢接口」。
+    db_pool_timeout: float = 10.0
+    # 连接回收。MySQL 服务端 wait_timeout 默认 8 小时，池里的连接可能先被掐掉；
+    # pool_pre_ping 能兜住，但提前回收更省一次失败重试。
+    db_pool_recycle: int = 1800
     # 5173 and 5174 are the web and desktop Vite dev ports; Tauri origins are used by the packaged
     # desktop client (Windows uses http://tauri.localhost, macOS/Linux use the
     # custom tauri:// scheme).

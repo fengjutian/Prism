@@ -193,6 +193,7 @@ def decide(
     resource: Any,
     rules: Sequence[AbacRule] | None = None,
     granted: frozenset[str] | None = None,
+    subject: dict[str, Any] | None = None,
 ) -> AbacDecision:
     """对单个资源做授权判定。
 
@@ -204,10 +205,16 @@ def decide(
 
     组共享（`resource_grants`）排在规则之后：它只能把「默认拒绝」变成放行，
     不能盖过一条显式 deny。
+
+    `subject` 与 `granted` 可以由调用方预先算好传进来：它们只取决于**身份**
+    （以及 resource_type / action），与具体资源无关。批量判定（例如
+    `conversation_read_filter` 要遍历整个租户的会话）必须传，否则每一行都会
+    重查一次成员分级与组共享——那是 N+1，不是「授权逻辑的一部分」。
     """
-    subject: dict[str, Any] | None = None
     if sensitivity.enabled():
-        subject = _subject_attributes(db, principal)
+        # 分级上限是**逐资源**的判定，不能因为 subject 被预先算好就跳过。
+        if subject is None:
+            subject = _subject_attributes(db, principal)
         level = getattr(resource, "sensitivity", None)
         if level is not None and sensitivity.exceeds(level, subject["max_sensitivity"]):
             return AbacDecision(
@@ -459,6 +466,11 @@ def conversation_read_filter(db: Session, principal: Principal | None, column):
         return ()
     if principal is None:
         return (column.in_([]),)
+    # 身份侧的事实与具体会话无关，算一次逐行复用：分级上限（1 次 Membership 查询）
+    # 与组共享集合（1 次 ResourceGrant JOIN）。不预取的话 N 个会话就是 2N 次
+    # 额外查询，而这条路径同时被会话列表、运行列表和产物过滤使用。
+    subject = _subject_attributes(db, principal) if sensitivity.enabled() else None
+    granted = granted_resource_ids(db, principal, resource_type="conversation", action="read")
     ids = [
         row.id
         for row in db.scalars(select(Conversation))
@@ -469,6 +481,8 @@ def conversation_read_filter(db: Session, principal: Principal | None, column):
             action="read",
             resource=row,
             rules=rules,
+            granted=granted,
+            subject=subject,
         ).allowed
     ]
     return (column.in_(ids),)

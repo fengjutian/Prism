@@ -37,6 +37,18 @@ from app.services.governance import abac, sensitivity, watermark
 
 router = APIRouter()
 
+#: 界面可以直接内联渲染的图片类型。
+#: 只放位图：SVG 能带脚本，内联在平台 origin 下等于把 XSS 的入口交出去，
+#: 所以它和别的不可预览格式一样只能走下载。
+INLINE_IMAGE_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+}
+
 
 def _artifact_page(db: Session, principal: Principal, page: PageParams, conditions, order_by):
     conditions = [*conditions, *artifact_conversation_filter(db, principal)]
@@ -317,4 +329,56 @@ def preview_artifact(
         filename=filename,
         format=Path(filename).suffix.lstrip(".").lower(),
         markdown=markdown,
+    )
+
+
+@router.get(
+    "/artifacts/{artifact_id}/content",
+    response_class=FileResponse,
+    responses={
+        404: {"model": ErrorEnvelope, "description": "产物不存在"},
+        422: {"model": ErrorEnvelope, "description": "该格式不支持内联预览"},
+    },
+)
+def read_artifact_content(
+    artifact_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """内联读取图片产物，给界面做缩略图和大图预览。
+
+    和 `/download` 的区别只有两点：`Content-Type` 是真实图片类型、
+    `Content-Disposition` 是 `inline`。因此界面不需要先把文件存到磁盘；
+    但也意味着响应体会被浏览器当场解码，所以只放行位图（见 `INLINE_IMAGE_TYPES`），
+    SVG 这类能执行脚本的格式继续走下载。
+
+    数据分级：内联预览属于平台内受控查看，和 Word 预览一致——L4 也允许，
+    不写下载审计（下载走 `/download`，那边才有 `guard_download`）。
+    """
+    artifact = _read_artifact(db, principal, artifact_id)
+    path = stored_path(artifact)
+    if path is None:
+        raise AppError(
+            ErrorCode.ARTIFACT_NOT_FOUND,
+            "产物文件不存在或已被清理",
+            status_code=404,
+        )
+    filename = Path(artifact.path).name
+    media_type = INLINE_IMAGE_TYPES.get(Path(filename).suffix.lower())
+    if media_type is None:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"{filename} 不能内联预览（图片会直接显示，其它格式请下载）",
+            status_code=422,
+        )
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "X-Content-Sensitivity": sensitivity.effective(artifact.sensitivity),
+            # 别让浏览器把响应体嗅探成 HTML：内容和类型都由租户决定。
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(filename)}",
+            "Cache-Control": "private, max-age=60",
+        },
     )
