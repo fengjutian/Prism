@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
@@ -77,15 +77,32 @@ def _tool_read(tool: ToolDefinition) -> ToolRead:
 @router.get("/tools", response_model=Page[ToolRead])
 def list_tools(
     page: PageParams = Depends(),
+    category: str | None = None,
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    total = count_rows(db, ToolDefinition)
-    items = db.scalars(
-        select(ToolDefinition).order_by(ToolDefinition.name).limit(page.limit).offset(page.offset)
-    ).all()
+    name = ToolDefinition.name
+    groups = (
+        ("browser", name.startswith("browser.")),
+        ("workspace", or_(name.startswith("workspace."), name.startswith("local_directory.", autoescape=True))),
+        ("artifacts", or_(name.startswith("artifact."), name == "send_file_to_user")),
+        ("git", name.startswith("git.")),
+        ("knowledge", or_(name.startswith("knowledge_", autoescape=True), name.startswith("memory_", autoescape=True))),
+        ("agents", name.in_(["agent_list", "spawn_subagent", "ask_user_question", "write_todos"])),
+        ("automation", name.startswith("cronjob.")),
+        ("skills", name.startswith("skill.")),
+        ("web", name.startswith("web_", autoescape=True)),
+        ("office", name.startswith("office.")),
+        ("execution", ToolDefinition.execution_type == "executor"),
+        ("integrations", ToolDefinition.execution_type.in_(["mcp", "plugin"])),
+    )
+    classification = case(*[(condition, key) for key, condition in groups], else_="general")
+    filters = [classification == category] if category else []
+    total = count_rows(db, ToolDefinition, *filters)
+    rows = db.execute(select(ToolDefinition, classification).where(*filters)
+                      .order_by(name).limit(page.limit).offset(page.offset))
     return Page[ToolRead](
-        items=[_tool_read(item) for item in items],
+        items=[_tool_read(item).model_copy(update={"category": key}) for item, key in rows],
         total=total,
         limit=page.limit,
         offset=page.offset,

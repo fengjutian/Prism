@@ -50,6 +50,14 @@ def test_get_missing_tool_returns_404(client):
     assert client.get("/api/v1/tools/nope").status_code == 404
 
 
+def test_tool_category_applies_before_pagination(client, echo_tool):
+    for name in ["browser.click", "browser.navigate", "workspace.preview.start"]:
+        assert client.post("/api/v1/tools", json={"name": name}).status_code == 201
+    page = client.get("/api/v1/tools?category=browser&limit=1&offset=1").json()
+    assert page["total"] == 2
+    assert [(item["name"], item["category"]) for item in page["items"]] == [("browser.navigate", "browser")]
+
+
 def test_disable_tool(client, echo_tool):
     response = client.patch(f"/api/v1/tools/{echo_tool['id']}", json={"enabled": False})
     assert response.status_code == 200

@@ -81,6 +81,7 @@ BROWSER_EVAL_TOOL = "browser.eval_js"
 
 # 会改动页面状态或提交数据的工具：read_only=False，Ask / Plan 模式自动不可见。
 WRITE_TOOL_NAMES = (
+    "browser.set_viewport",
     BROWSER_CLICK_TOOL,
     BROWSER_FILL_TOOL,
     BROWSER_TYPE_TOOL,

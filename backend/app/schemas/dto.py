@@ -776,6 +776,7 @@ class ToolUpdate(BaseModel):
 
 
 class ToolRead(BaseModel):
+    category: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: str
     name: str

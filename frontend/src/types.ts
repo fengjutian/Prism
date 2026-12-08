@@ -445,6 +445,7 @@ export interface Me {
 }
 
 export interface Tool {
+  category?: string | null;
   id: string;
   name: string;
   description: string;

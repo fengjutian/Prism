@@ -973,7 +973,9 @@ export const api = {
     request<{level: SensitivityLevel; reasons: string[]; matched: boolean}>("/confidentiality/suggest", {
       method: "POST", body: JSON.stringify({name, text}),
     }),
-  tools: (offset = 0, limit = 50) => request<Page<Tool>>(`/tools?offset=${offset}&limit=${limit}`),
+  tools: (offset = 0, limit = 50, category = "") => request<Page<Tool>>(
+    `/tools?offset=${offset}&limit=${limit}${category ? `&category=${encodeURIComponent(category)}` : ""}`,
+  ),
   createTool: (data: {
     name: string;
     description?: string;

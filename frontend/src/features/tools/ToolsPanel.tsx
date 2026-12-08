@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   Alert,
   App,
@@ -54,6 +54,11 @@ const DEFAULT_SCHEMA = `{
 
 /** 已注册工具每页条数：工具会随插件/内建能力持续增长，列表必须能翻页。 */
 const TOOL_PAGE_SIZE = 10;
+const toolCategories: Record<string, string> = {
+  browser: "浏览器", workspace: "工作区与文件", artifacts: "产物", git: "版本控制",
+  knowledge: "知识与记忆", agents: "Agent 协作", automation: "定时任务", skills: "技能",
+  web: "联网检索", office: "办公", execution: "命令执行", integrations: "扩展集成", general: "通用",
+};
 
 /** 插件市场每页条数：市场是本地目录，客户端分页即可，翻页不必再请求。 */
 const MARKET_PAGE_SIZE = 10;
@@ -106,6 +111,8 @@ export function ToolsPanel({
   const [toolsLoading, setToolsLoading] = useState(true);
   // 工具列表走服务端分页：总数由后端给，前端只记当前页与每页条数。
   const [toolPage, setToolPage] = useState(1);
+  const [toolCategory, setToolCategory] = useState("");
+  const toolRequest = useRef(0);
   const [toolPageSize, setToolPageSize] = useState(TOOL_PAGE_SIZE);
   const [toolTotal, setToolTotal] = useState(0);
   const [plugins, setPlugins] = useState<Plugin[]>([]);
@@ -171,9 +178,11 @@ export function ToolsPanel({
    */
   const loadTools = useCallback(
     async (page: number, size: number) => {
+      const request = ++toolRequest.current;
       setToolsLoading(true);
       try {
-        const result = await api.tools((page - 1) * size, size);
+        const result = await api.tools((page - 1) * size, size, toolCategory);
+        if (request !== toolRequest.current) return;
         const pages = Math.max(1, Math.ceil(result.total / Math.max(1, size)));
         if (page > pages) {
           // 工具被删/停用后页数会缩水：退回最后一页，而不是停在空白页。
@@ -183,12 +192,12 @@ export function ToolsPanel({
         setTools(result.items);
         setToolTotal(result.total);
       } catch (err) {
-        onError(err);
+        if (request === toolRequest.current) onError(err);
       } finally {
-        setToolsLoading(false);
+        if (request === toolRequest.current) setToolsLoading(false);
       }
     },
-    [onError],
+    [onError, toolCategory],
   );
 
   const marketCategories = useMemo(
@@ -817,6 +826,19 @@ export function ToolsPanel({
             label: t("已注册"),
             children: (
               <Card size="small" className="tools-registered-card">
+                <Select
+                  aria-label={t("工具分类")}
+                  value={toolCategory || "all"}
+                  style={{width: 200, marginBottom: 10}}
+                  options={[
+                    {value: "all", label: t("全部分类")},
+                    ...Object.entries(toolCategories).map(([value, label]) => ({value, label: t(label)})),
+                  ]}
+                  onChange={(value) => {
+                    setToolCategory(value === "all" ? "" : String(value));
+                    setToolPage(1);
+                  }}
+                />
                 {/* 列表自己滚动、分页条留在卡片底部：工具行带上介绍后一页 10 行
                     会超出首屏，底部分页若跟着内容跑就会被推到看不见的地方。 */}
                 <div className="tool-list-scroll">
@@ -848,6 +870,7 @@ export function ToolsPanel({
                           title={
                             <Space size={6} wrap>
                               <span>{tool.name}</span>
+                              {tool.category && <Tag>{t(toolCategories[tool.category] ?? "通用")}</Tag>}
                               {tool.default_allowed && <Tag color="success">{t("平台内建 · 默认放行")}</Tag>}
                               {tool.read_only && <Tag>{t("只读")}</Tag>}
                               {tool.requires_approval && <Tag color="orange">{t("需人工审批")}</Tag>}

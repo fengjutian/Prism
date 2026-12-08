@@ -377,7 +377,7 @@ describe("已注册工具的介绍与分页", () => {
       await Promise.resolve();
     });
 
-    expect(mocks.tools).toHaveBeenLastCalledWith(0, 10);
+    expect(mocks.tools).toHaveBeenLastCalledWith(0, 10, "");
     expect(document.body.textContent).toContain("共 23 个工具");
 
     const next = document.querySelector('button[aria-label="下一页"]');
@@ -389,7 +389,7 @@ describe("已注册工具的介绍与分页", () => {
       await Promise.resolve();
     });
 
-    expect(mocks.tools).toHaveBeenLastCalledWith(10, 10);
+    expect(mocks.tools).toHaveBeenLastCalledWith(10, 10, "");
     expect(document.body.textContent).toContain("tool.10");
   });
 });
