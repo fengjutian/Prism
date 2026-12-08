@@ -1248,6 +1248,7 @@ class AgentRuntime:
             arguments=call.arguments,
             agent_id=state.agent.id,
             conversation_id=state.run.conversation_id,
+            offered_tools=state.tool_names,
             on_log=self._tool_log_sink(state, call),
         )
         state.recorder.event(

@@ -14,6 +14,24 @@ from app.services.tooling.agents_tools import (
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 
+def test_access_diagnostic_distinguishes_registration_policy_and_turn(client, agent):
+    from app.models.entities import Agent
+    from app.services.tooling.agents_tools import ACCESS_TOOL, ensure_access_tool, explain_access
+
+    with SessionLocal() as db:
+        ensure_access_tool(db)
+        ensure_access_tool(db)
+        current = db.get(Agent, agent["id"])
+        current.tool_names = ["echo"]
+        current.directory_guard_enabled = True
+        result = explain_access(db, ACCESS_TOOL, current.id, ["echo"])
+        assert result["enabled"] and result["policy_allowed"] and result["directory_guard_enabled"]
+        assert result["binding_allows"] is False and result["offered_this_turn"] is False
+        assert explain_access(db, ACCESS_TOOL, current.id, [ACCESS_TOOL])["offered_this_turn"] is True
+        missing = explain_access(db, "nonexistent", current.id, None)
+        assert missing["registered"] is False and missing["offered_this_turn"] is None
+
+
 def test_agent_list_marks_self_and_others(client, agent):
     other = client.post(
         "/api/v1/agents",

@@ -47,7 +47,7 @@ from app.services.integrations.plugin_config import resolve_config as resolve_pl
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
-from app.services.tooling.agents_tools import AGENT_LIST_TOOL, run_agent_list
+from app.services.tooling.agents_tools import ACCESS_TOOL, AGENT_LIST_TOOL, ensure_access_tool, explain_access, run_agent_list
 from app.services.tooling.ask_user import ASK_USER_TOOL
 from app.services.tooling.cron_tools import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
@@ -136,6 +136,7 @@ class ToolGateway:
         conversation_id: str | None = None,
         approved: bool = False,
         invocation_id: str | None = None,
+        offered_tools: list[str] | None = None,
         on_log: Callable[[ExecutorLogLine], None] | None = None,
     ) -> ToolCallOutcome:
         """受控调用的入口：套一层 span 与指标，主体逻辑在 _invoke。"""
@@ -148,6 +149,7 @@ class ToolGateway:
                 conversation_id=conversation_id,
                 approved=approved,
                 invocation_id=invocation_id,
+                offered_tools=offered_tools,
                 on_log=on_log,
             )
             current.set_attribute("tool.status", outcome.status)
@@ -165,6 +167,7 @@ class ToolGateway:
         conversation_id: str | None = None,
         approved: bool = False,
         invocation_id: str | None = None,
+        offered_tools: list[str] | None = None,
         on_log: Callable[[ExecutorLogLine], None] | None = None,
     ) -> ToolCallOutcome:
         audit = AuditService(self._db)
@@ -217,6 +220,8 @@ class ToolGateway:
             from app.services.tooling.delivery import ensure_deliver_tool
 
             ensure_deliver_tool(self._db)
+        if tool_name == ACCESS_TOOL:
+            ensure_access_tool(self._db)
         if tool_name == AGENT_LIST_TOOL:
             from app.services.tooling.agents_tools import ensure_agent_list_tool
 
@@ -418,6 +423,8 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == FILES_TOOL:
                 # 产物清单按会话归档：需要 conversation_id 才能圈定范围。
                 result = run_files_tool(self._db, arguments, conversation_id=conversation_id)
+            elif tool.execution_type == "builtin" and tool.name == ACCESS_TOOL:
+                result = explain_access(self._db, arguments["tool_name"], agent_id, offered_tools)
             elif tool.execution_type == "builtin" and tool.name == AGENT_LIST_TOOL:
                 # 列 Agent 要读 agents 表（按租户过滤），同样走网关分支。
                 result = run_agent_list(self._db, arguments, current_agent_id=agent_id)
