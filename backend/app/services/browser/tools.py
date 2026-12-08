@@ -90,6 +90,8 @@ WRITE_TOOL_NAMES = (
 )
 
 BROWSER_TOOL_NAMES = (
+    "browser.capture_state",
+    "browser.network_summary",
     "browser.capture_layout",
     "browser.set_viewport",
     BROWSER_NAVIGATE_TOOL,
@@ -136,6 +138,10 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
+    BrowserTool("browser.capture_state", "同一次操作记录当前页面 URL、视口、DOM 树和截图产物。",
+                {"type": "object", "properties": {}, "additionalProperties": False}, True),
+    BrowserTool("browser.network_summary", "汇总当前文档的资源类型、状态及加载耗时。",
+                {"type": "object", "properties": {}, "additionalProperties": False}, True),
     BrowserTool("browser.capture_layout", "读取最近一次 DOM 树中元素 ref 的位置、尺寸和计算样式。",
                 {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
                  "required": ["ref"], "additionalProperties": False}, True),
@@ -510,6 +516,10 @@ async def run_browser_tool(
     # 并发工具调用都会落到同一个 Chrome，不串行就会互相把页面切走。
     async with sessions.action_guard(profile):
         session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
+        if tool_name in {"browser.capture_state", "browser.network_summary"}:
+            from app.services.browser.observation import observe
+
+            return await observe(session, profile, tool_name, artifact_store, invocation_id, run_id)
         if tool_name in {"browser.capture_layout", "browser.set_viewport"}:
             from app.services.browser.layout import measure
 
@@ -552,6 +562,8 @@ _METHOD_NAME = {BROWSER_DOM_TOOL: "dom_tree"}
 
 def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """校验模型给的参数，并翻译成上游 Session 方法的关键字参数。"""
+    if tool_name in {"browser.capture_state", "browser.network_summary"}:
+        return {}
     if tool_name == "browser.capture_layout":
         return {"ref": _required_str(arguments, "ref")}
     if tool_name == "browser.set_viewport":

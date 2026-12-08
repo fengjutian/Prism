@@ -35,8 +35,15 @@ COMPARE = "browser.compare_screenshots"
 BUNDLE = "workspace.preview.bundle"
 DIAGNOSE = "workspace.preview.diagnose"
 SMOKE = "workspace.smoke_test"
-DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE}
+TRACE = "workspace.trace_style"
+RESPONSIVE = "workspace.check_responsive"
+DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE}
 TOOLS = {
+    TRACE: ("追踪预览中一个 CSS 选择器对应元素的指定属性，返回计算值、直接匹配的声明和源码位置。",
+            schema({"selector": STRING, "property": STRING,
+                    "width": {"type":"integer","minimum":240,"maximum":3840},
+                    "height":{"type":"integer","minimum":240,"maximum":3840}}, ["selector","property"])),
+    RESPONSIVE: ("对手机、平板、桌面视口分别检查横向溢出并保存截图。", schema({})),
     BUNDLE: ("从 HTML 入口递归收集静态依赖并报告缺项。", schema({"entry": STRING}, ["entry"])),
     DIAGNOSE: ("在独立浏览器中诊断当前静态预览的 HTTP 错误、JS 异常和可见元素。", schema({})),
     SMOKE: ("在当前预览上依序填写、点击或断言元素可见。selector 为 CSS 选择器；返回步骤结果和截图。", schema({
@@ -92,7 +99,7 @@ def register(db, names):
                 input_schema=input_schema,
                 execution_type="builtin",
                 enabled=True,
-                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE},
+                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE},
                 timeout_seconds=60,
             )
         )

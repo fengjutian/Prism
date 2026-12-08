@@ -11,7 +11,7 @@ from app.services.artifacts.service import CollectedArtifact
 from app.services.tooling.workspace_actions import SMOKE, invalid
 
 
-def inspect_preview(url, steps=None):
+def inspect_preview(url, steps=None, *, inspection=None, arguments=None):
     from playwright.sync_api import Error, sync_playwright
 
     origin = urlsplit(url)
@@ -52,6 +52,8 @@ def inspect_preview(url, steps=None):
             )
             response = page.goto(url, wait_until="load", timeout=10000)
             report["entry_http_status"] = response.status if response else None
+            if inspection is not None:
+                return inspection(page, arguments or {})
             for index, step in enumerate(steps or [], start=1):
                 action = step["action"]
                 item = {"step": index, "action": action, "selector": step["selector"]}
@@ -88,14 +90,14 @@ def inspect_preview(url, steps=None):
         ) from exc
 
 
-def save_evidence(data, store, invocation_id, run_id):
+def save_evidence(data, store, invocation_id, run_id, *, tool=SMOKE, filename="smoke-test.png"):
     with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "smoke-test.png"
+        path = Path(directory) / filename
         path.write_bytes(data)
         rows = store.persist(
             invocation_id=invocation_id,
             run_id=run_id,
-            tool_name=SMOKE,
+            tool_name=tool,
             artifacts=[
                 CollectedArtifact(
                     relative_path=path.name, source=path, size=len(data), sha256=hashlib.sha256(data).hexdigest()

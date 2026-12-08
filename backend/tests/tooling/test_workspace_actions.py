@@ -51,6 +51,31 @@ def test_read_ranges_and_directory_boundary(project):
         actions.snapshot(["../directory.txt"], grant)
 
 
+def test_style_winners_and_responsive_overflow(project, monkeypatch):
+    from app.services.tooling.preview_checks import inspect_preview
+    from app.services.tooling.preview_styles import check_responsive, trace_style
+
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    (root / "index.html").write_text('<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="home.css"><input id="q">')
+    (root / "base.css").write_text("#q {width:300px}")
+    (root / "home.css").write_text("#q {width:480px}\n@media(max-width:600px){\n#q {width:440px}\n}")
+    started = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)
+    try:
+        for width, line, expected in [(1440, 1, "480px"), (390, 3, "440px")]:
+            result, _ = inspect_preview(started["url"], inspection=trace_style,
+                                        arguments={"selector": "#q", "property": "width", "width": width})
+            assert result["computed"] == expected
+            winner = result["winning_declaration"]
+            assert winner["source"].endswith("/home.css") and winner["line"] == line
+        result, images = inspect_preview(started["url"], inspection=check_responsive)
+        assert result["viewports"][0]["overflow_px"] > 0
+        assert result["viewports"][-1]["overflow_px"] == 0
+        assert len(images) == 3 and all(image.startswith(b"\x89PNG") for image in images)
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
 def test_preview_bundle_recursive_and_missing(project):
     from app.services.tooling.preview_bundle import bundle
 

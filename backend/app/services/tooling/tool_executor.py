@@ -207,7 +207,7 @@ async def _execute_builtin(
             from app.services.tooling.preview_bundle import bundle
 
             return await asyncio.to_thread(bundle, arguments["entry"], directory_grant_key)
-        if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE}:
+        if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE, workspace_actions.TRACE, workspace_actions.RESPONSIVE}:
             from app.services.browser.tools import browser_enabled
             from app.services.tooling.preview_checks import inspect_preview, save_evidence
 
@@ -216,6 +216,16 @@ async def _execute_builtin(
             status = await asyncio.to_thread(workspace_actions.preview, workspace_actions.STATUS, {}, agent_id, directory_grant_key)
             if not status.get("ready"):
                 raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "请先启动可访问的项目预览", status_code=422)
+            if tool.name in {workspace_actions.TRACE, workspace_actions.RESPONSIVE}:
+                from app.services.tooling.preview_styles import check_responsive, trace_style
+
+                inspection = trace_style if tool.name == workspace_actions.TRACE else check_responsive
+                report, images = await asyncio.to_thread(inspect_preview, status["url"], inspection=inspection, arguments=arguments)
+                if artifact_store and invocation_id and run_id:
+                    for view, image in zip(report.get("viewports", []), images, strict=True):
+                        view["screenshot_artifact_id"] = save_evidence(image, artifact_store, invocation_id, run_id,
+                            tool=tool.name, filename=f"viewport-{view['width']}.png")
+                return report
             report, image = await asyncio.to_thread(inspect_preview, status["url"], arguments.get("steps"))
             if image and artifact_store and invocation_id and run_id:
                 report["screenshot_artifact_id"] = save_evidence(image, artifact_store, invocation_id, run_id)
