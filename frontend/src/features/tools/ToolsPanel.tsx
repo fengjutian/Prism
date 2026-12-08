@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {
   Alert,
+  App,
   Button,
   Card,
   Checkbox,
@@ -133,11 +134,7 @@ export function ToolsPanel({
   const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
   const [agentToolsPage, setAgentToolsPage] = useState(1);
   const [agentToolsPageSize, setAgentToolsPageSize] = useState(8);
-  const [policyFeedback, setPolicyFeedback] = useState<{
-    agentId: string;
-    type: "success" | "warning" | "error";
-    message: string;
-  }>();
+  const {message} = App.useApp();
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -655,7 +652,6 @@ export function ToolsPanel({
   async function decide(toolName: string, effect: "allow" | "deny") {
     if (!agentId) return;
     setBusy(true);
-    setPolicyFeedback(undefined);
     let saved = false;
     try {
       await api.createPolicyRule({agent_id: agentId, tool_name: toolName, effect, priority: 100});
@@ -663,20 +659,17 @@ export function ToolsPanel({
       const {items} = await api.agentTools(agentId);
       setAgentTools(items);
       const current = items.find((item) => item.name === toolName);
-      const effective = current?.allowed === (effect === "allow");
-      setPolicyFeedback({
-        agentId,
-        type: effective ? "success" : "warning",
-        message: `${toolName} · ${effective
-          ? t("授权规则已保存并生效")
-          : t("授权规则已保存，但未达到预期裁决")}${current?.reason ? ` · ${current.reason}` : ""}`,
-      });
+      if (current?.allowed === (effect === "allow")) {
+        message.success(`${toolName} · ${t("授权规则已保存并生效")}`);
+      } else {
+        const reason = current?.reason ? ` · ${current.reason}` : "";
+        message.warning(`${toolName} · ${t("授权规则已保存，但未达到预期裁决")}${reason}`);
+      }
       await reload();
-    } catch (err) {
-      setPolicyFeedback({agentId, type: "error", message: `${toolName} · ${saved
+    } catch {
+      message.error(`${toolName} · ${saved
         ? t("授权规则已保存，但刷新失败")
-        : t("授权规则保存失败")}`});
-      onError(err);
+        : t("授权规则保存失败")}`);
     } finally {
       setBusy(false);
     }
@@ -1416,7 +1409,6 @@ export function ToolsPanel({
                   id="agent-select"
                   value={agentId}
                   onChange={(id) => {
-                    setPolicyFeedback(undefined);
                     setAgentToolsPage(1);
                     setAgentId(id);
                   }}
@@ -1425,9 +1417,6 @@ export function ToolsPanel({
                   aria-label="Agent"
                   options={agents.map((item) => ({value: item.id, label: item.name}))}
                 />
-                {policyFeedback?.agentId === agentId && (
-                  <Alert showIcon type={policyFeedback.type} message={policyFeedback.message} />
-                )}
                 <Table<AgentTool>
                   rowKey="name"
                   size="small"

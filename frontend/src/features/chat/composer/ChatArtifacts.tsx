@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api, downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Button, Modal, Space, Spin} from "../../../shared/ui/kit";
+import {Button, Drawer, Modal, Space, Spin} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview, Page} from "../../../types";
 
@@ -68,11 +68,11 @@ export function ChatArtifacts({
       >
         {t("产物")}
       </Button>
-      <Modal
+      <Drawer
         open={open}
         title={t("产物")}
-        footer={null}
-        onCancel={() => {
+        width="min(540px, 100vw)"
+        onClose={() => {
           setOpen(false);
           setPreview(null);
         }}
@@ -89,7 +89,7 @@ export function ChatArtifacts({
               const filename = item.path.split("/").pop() || item.path;
               return (
                 <li key={item.id}>
-                  <span>{item.path}</span>{" "}
+                  <span style={{overflowWrap: "anywhere"}}>{item.path}</span>{" "}
                   <Space wrap>
                     {filename.toLowerCase().endsWith(".docx") && (
                       <Button size="small" disabled={previewing} onClick={() => void openPreview(item)}>
@@ -140,7 +140,7 @@ export function ChatArtifacts({
             </Button>
           </Space>
         )}
-      </Modal>
+      </Drawer>
       <Modal
         open={open && preview !== null}
         title={preview?.filename}
