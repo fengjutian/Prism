@@ -1,0 +1,205 @@
+"""Conversation tools for inspecting, previewing and checking an authorized project."""
+
+import hashlib
+import mimetypes
+import secrets
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
+
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.models.entities import ToolDefinition
+from app.services.artifacts.service import CollectedArtifact
+from app.services.execution.executor_client import ExecutorClient
+
+
+def schema(properties, required=()):
+    return {"type": "object", "properties": properties, "required": list(required), "additionalProperties": False}
+
+
+STRING = {"type": "string", "minLength": 1}
+FILES = {"type": "array", "items": STRING, "minItems": 1, "maxItems": 128}
+LINE = {"type": "integer", "minimum": 1}
+READ = "local_directory.read_many"
+START, STATUS, STOP = (f"workspace.preview.{action}" for action in ("start", "status", "stop"))
+RUN = "workspace.run_script"
+COMPARE = "browser.compare_screenshots"
+DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN}
+TOOLS = {
+    READ: ("批量读取文本。行号从 1 开始，end_line 包含在内；共返回最多 24000 字符。", schema({
+        "files": {"type": "array", "minItems": 1, "maxItems": 32,
+                  "items": schema({"path": STRING, "start_line": LINE, "end_line": LINE}, ["path"])}
+    }, ["files"])),
+    START: ("预览选定的静态文件快照。files 包含 HTML 入口和所需 CSS、JS、图片；十分钟后自动关闭。", schema({
+        "files": FILES, "entry": STRING}, ["files", "entry"])),
+    STATUS: ("查看当前 Agent 的静态预览入口和服务状态。", schema({})),
+    STOP: ("关闭当前 Agent 的静态预览。", schema({})),
+    RUN: ("把选定的项目文件复制到离线执行器，运行 package.json 的 build/test/check 脚本。需要带 npm 和所需依赖的执行镜像。", schema({
+        "files": FILES, "script": {"enum": ["build", "test", "check"], "type": "string"}}, ["files", "script"])),
+    COMPARE: ("比较两张相同尺寸的 PNG 截图产物，返回像素差异比例和差异图。", schema({
+        "before": STRING, "after": STRING}, ["before", "after"])),
+}
+
+
+def register(db, names):
+    for name in sorted(names):
+        if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
+            continue
+        description, input_schema = TOOLS[name]
+        db.add(ToolDefinition(name=name, description=description, input_schema=input_schema,
+                              execution_type="builtin", enabled=True, read_only=name in {READ, STATUS, COMPARE},
+                              timeout_seconds=60))
+    db.flush()
+
+
+def invalid(message):
+    return AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, message, status_code=422)
+
+
+def snapshot(files, grant_key):
+    from app.services.tooling.local_directory import _read_local_bytes
+
+    result = {}
+    total = 0
+    for name in files:
+        _, _, data = _read_local_bytes({"path": name}, grant_key=grant_key)
+        total += len(data)
+        if total > 32 * 1024 * 1024:
+            raise invalid("所选文件超过 32 MiB")
+        result[name.replace("\\", "/")] = data
+    return result
+
+
+def read_many(arguments, grant_key):
+    from app.services.tooling.local_directory import read_local_file
+
+    remaining = 24000
+    result = []
+    for item in arguments["files"]:
+        start, end = item.get("start_line", 1), item.get("end_line")
+        if end is not None and end < start:
+            raise invalid("结束行必须大于等于起始行")
+        lines = read_local_file({"path": item["path"]}, grant_key=grant_key)["text"].splitlines(keepends=True)
+        content = "".join(lines[start - 1:end])
+        result.append({"path": item["path"], "text": content[:remaining], "truncated": len(content) > remaining})
+        remaining -= min(remaining, len(content))
+    return {"files": result}
+
+
+_lock = threading.RLock()
+_previews = {}
+
+
+def preview(name, arguments, owner, grant_key):
+    from app.services.tooling.local_directory import local_directory_grant_key
+
+    with _lock:
+        old = _previews.get(owner)
+        if name == STATUS:
+            return {"running": bool(old), "url": old[2] if old else None}
+        if name == START:
+            files = snapshot(arguments["files"], grant_key)
+            entry = arguments["entry"]
+            if entry not in files or Path(entry).suffix.lower() not in {".html", ".htm"}:
+                raise invalid("请选择文件列表中的 HTML 入口")
+        if old:
+            server, timer, _ = _previews.pop(owner)
+            timer.cancel()
+            server.shutdown()
+            server.server_close()
+        if name == STOP:
+            return {"running": False}
+        prefix = "/" + secrets.token_urlsafe(24) + "/"
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = unquote(urlsplit(self.path).path)
+                key = path[len(prefix):]
+                if not path.startswith(prefix) or key not in files or local_directory_grant_key() != grant_key:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", mimetypes.guess_type(key)[0] or "application/octet-stream")
+                self.send_header("Content-Length", str(len(files[key])))
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(files[key])
+
+            def log_message(self, *_):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        url = f"http://127.0.0.1:{server.server_port}{prefix}{quote(entry)}"
+
+        def expire():
+            with _lock:
+                if owner in _previews and _previews[owner][0] is server:
+                    preview(STOP, {}, owner, grant_key)
+
+        timer = threading.Timer(600, expire)
+        timer.daemon = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        _previews[owner] = server, timer, url
+        timer.start()
+        return {"running": True, "url": url}
+
+
+async def run_script(arguments, grant_key):
+    import json
+
+    files = snapshot(arguments["files"], grant_key)
+    script = arguments["script"]
+    if script not in {"build", "check", "test"}:
+        raise invalid("不支持的脚本")
+    try:
+        scripts = json.loads(files["package.json"])["scripts"]
+        if not isinstance(scripts, dict) or not isinstance(scripts.get(script), str):
+            raise ValueError
+    except (ValueError, KeyError, TypeError) as exc:
+        raise invalid("所选 package.json 中没有该脚本") from exc
+    with tempfile.TemporaryDirectory(dir=settings.executor_workdir or None) as temp:
+        root = Path(temp)
+        for name, data in files.items():
+            dest = root / "output" / "project" / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        run = await ExecutorClient().run(tool_name=RUN, runtime="shell", image=settings.executor_image,
+                                         command=f"cd /workspace/output/project && npm run {script}",
+                                         timeout_seconds=min(60, settings.executor_timeout_seconds),
+                                         workspace_dir=root, require_offline=True)
+        return {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
+
+
+def compare(arguments, store, invocation_id, run_id):
+    from PIL import Image, ImageChops
+
+    images = []
+    for key in ("before", "after"):
+        path = store.resolve_input(arguments[key])
+        if path is None:
+            raise invalid("截图产物不可访问")
+        with Image.open(path, formats=["PNG"]) as image:
+            if image.width * image.height > 12_000_000:
+                raise invalid("截图过大")
+            images.append(image.convert("RGB"))
+    if images[0].size != images[1].size:
+        raise invalid("请使用相同视口尺寸的截图")
+    diff = ImageChops.difference(*images)
+    red, green, blue = diff.split()
+    unchanged = ImageChops.lighter(ImageChops.lighter(red, green), blue).histogram()[0]
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "difference.png"
+        diff.save(path)
+        data = path.read_bytes()
+        rows = store.persist(invocation_id=invocation_id, run_id=run_id, tool_name=COMPARE,
+                             artifacts=[CollectedArtifact(source=path, relative_path=path.name,
+                                                          size=len(data), sha256=hashlib.sha256(data).hexdigest())])
+        if not rows:
+            raise invalid("差异图未能保存")
+        return {"artifact_id": rows[0].id, "changed_ratio": 1 - unchanged / (diff.width * diff.height)}
