@@ -170,3 +170,28 @@
 - 本轮补齐的 prop：`Empty.image`（含 `PRESENTED_IMAGE_SIMPLE` 小插画）、`Table.pagination`（传对象即渲染分页条）、`Tag.bordered`（`false` 去掉描边）、`Drawer.destroyOnHidden`（`false` 时 `Portal keepMounted`）、`Tooltip.trigger`（支持 `click`）、`Slider.tooltip`（拖动气泡）。
 - 本轮删除的无效 prop：`Collapse.size`、`Collapse.ghost`、`Progress.status`（调用方唯一一处 `size="small" ghost` 已在 `ChatPanel.tsx` 清理）。
 
+## 10. 模块边界与别名
+
+| 别名 | 指向 | 能放什么 |
+|---|---|---|
+| `@ui`、`@ui/*` | `src/shared/ui` | **设计系统**：`kit`（基础控件）、`controls`、`shadcn`、`BuiltinAvatar`、`DiceAvatar`。不允许 import `api` / `stores` / `preferences` / 业务 `types` |
+| `@shared/*` | `src/shared/*` | **应用层共享件**：`app/AgentAvatar`、`app/UserAvatar`、`app/VisibleWatermark`、`app/ArtifactImage`、`editor/monaco` |
+
+判定规则：**一个组件只要 import 了 `api` / `stores` / `preferences` / 业务类型，它就不是设计系统的一部分**，放 `@shared/app`。
+
+`src/shared/ui/index.ts` 是 `@ui` 的入口，只汇总 `kit` + `BuiltinAvatar` + `DiceAvatar`；`controls` 与 `shadcn` 因与 `kit` 有同名导出（`Button`/`Dialog`/`Input`）不并入，需要时用 `@ui/controls`、`@ui/shadcn`。
+
+尚待收尾：
+
+- 仓库里还有约 90 处 `../shared/ui/kit` 相对引用，可一次性替换为 `@ui/kit`（在 `frontend/` 下执行）：
+  ```powershell
+  Get-ChildItem src -Recurse -Include *.ts,*.tsx | ForEach-Object {
+    $c = Get-Content $_ -Raw
+    $n = $c -replace 'from "(\.\./)+shared/ui/kit"', 'from "@ui/kit"'
+    if ($n -ne $c) { Set-Content $_ -Value $n -NoNewline }
+  }
+  ```
+- `src/shared/ui/` 下的 `AgentAvatar.tsx`、`UserAvatar.tsx`、`VisibleWatermark.tsx`、`ArtifactImage.tsx`、`monaco.ts` 现在是**兼容转导出 shim**，确认无旧引用后 `git rm` 掉。
+- `ArtifactImage.test.tsx` 仍在 `shared/ui` 且 import 了 `api`/`preferences`，属于测试对应用层的依赖，待随组件一起迁到 `shared/app`。
+
+
