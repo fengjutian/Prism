@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Run, ToolArtifact
+
+
+def at(hour: int, minute: int) -> datetime:
+    """固定到某一天的 UTC 时间，避免「同一秒插入」带来的排序抖动。"""
+    return datetime(2026, 12, 8, hour, minute, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -30,7 +37,13 @@ def _run(db, run_id: str, agent_id: str | None, conversation_id: str | None = No
     )
 
 
-def _artifact(db, invocation: str, run_id: str, path: str) -> ToolArtifact:
+def _artifact(
+    db,
+    invocation: str,
+    run_id: str,
+    path: str,
+    created_at: datetime | None = None,
+) -> ToolArtifact:
     row = ToolArtifact(
         invocation_id=invocation,
         run_id=run_id,
@@ -38,6 +51,7 @@ def _artifact(db, invocation: str, run_id: str, path: str) -> ToolArtifact:
         path=path,
         size_bytes=3,
         sha256="0" * 64,
+        created_at=created_at or at(0, 0),
     )
     db.add(row)
     return row
@@ -47,9 +61,10 @@ def test_list_artifacts_filters_by_agent(client, db_session):
     _run(db_session, "run-a-1", "agent-a")
     _run(db_session, "run-a-2", "agent-a")
     _run(db_session, "run-b-1", "agent-b")
-    _artifact(db_session, "inv-a-1", "run-a-1", "screenshots/a1.png")
-    _artifact(db_session, "inv-a-2", "run-a-2", "screenshots/a2.png")
-    _artifact(db_session, "inv-b-1", "run-b-1", "screenshots/b1.png")
+    # created_at 显式错开：列表按生成时间倒序，同一秒内插入的顺序不该被测试依赖。
+    _artifact(db_session, "inv-a-1", "run-a-1", "screenshots/a1.png", at(21, 0))
+    _artifact(db_session, "inv-a-2", "run-a-2", "screenshots/a2.png", at(22, 0))
+    _artifact(db_session, "inv-b-1", "run-b-1", "screenshots/b1.png", at(23, 0))
     db_session.commit()
 
     scoped = client.get("/api/v1/artifacts", params={"agent_id": "agent-a"})

@@ -34,13 +34,7 @@ function useArtifactImage(id: string) {
  * 缩略图和大图取的是同一份字节（`object-fit: cover` 只改显示方式），
  * 所以「直接预览」不会额外产生一次下载，也不依赖 `download` 接口。
  */
-export function ArtifactThumbnail({
-  artifact,
-  onOpen,
-}: {
-  artifact: Artifact;
-  onOpen: () => void;
-}) {
+export function ArtifactThumbnail({artifact, onOpen}: {artifact: Artifact; onOpen: () => void}) {
   const {t} = usePreferences();
   const {url, failed} = useArtifactImage(artifact.id);
   const filename = artifactFilename(artifact.path);
@@ -54,7 +48,7 @@ export function ArtifactThumbnail({
   }
   if (!url) {
     return (
-      <span className="artifact-thumb" aria-label={t("正在加载图片")}>
+      <span className="artifact-thumb" role="status" aria-label={t("正在加载图片")}>
         <Spin size="small" />
       </span>
     );

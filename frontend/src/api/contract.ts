@@ -39,6 +39,8 @@ import type {
   ConnectorInstance,
   Conversation,
   ConversationVersion,
+  CrawlFile,
+  CrawlJob,
   CronJob,
   DegradationReport,
   EgressDestination,
@@ -169,6 +171,9 @@ type _ConnectorCredentialField = Expect<Extends<DeepDefined<S["ConnectorCredenti
 type _ConnectorInstance = Expect<Extends<DeepDefined<S["ConnectorInstanceRead"]>, ConnectorInstance>>;
 type _Conversation = Expect<Extends<DeepDefined<S["ConversationRead"]>, Conversation>>;
 type _ConversationVersion = Expect<Extends<DeepDefined<S["ConversationVersionRead"]>, ConversationVersion>>;
+type _CrawlFile = Expect<Extends<DeepDefined<S["CrawlFileRead"]>, CrawlFile>>;
+// @ts-expect-error baseline: CrawlJob — 后端 status 是自由字符串，前端收窄为 CrawlJobStatus 五种（与 Message.role 同一类）
+type _CrawlJob = Expect<Extends<DeepDefined<S["CrawlJobRead"]>, CrawlJob>>;
 type _CronJob = Expect<Extends<DeepDefined<S["CronJobRead"]>, CronJob>>;
 type _DegradationReport = Expect<Extends<DeepDefined<S["DegradationReportRead"]>, DegradationReport>>;
 type _EgressDestination = Expect<Extends<DeepDefined<S["EgressDestinationRead"]>, EgressDestination>>;

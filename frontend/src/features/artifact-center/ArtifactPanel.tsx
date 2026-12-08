@@ -313,10 +313,7 @@ export function ArtifactPanel({
         {imagePreview && (
           <div className="watermark-host">
             <ArtifactImage artifact={imagePreview} />
-            <VisibleWatermark
-              scope={imagePreview.path}
-              level={imagePreview.sensitivity ?? null}
-            />
+            <VisibleWatermark scope={imagePreview.path} level={imagePreview.sensitivity ?? null} />
           </div>
         )}
       </Modal>

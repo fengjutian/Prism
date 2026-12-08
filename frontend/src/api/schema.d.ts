@@ -78,6 +78,40 @@ export interface paths {
         patch: operations["update_conversation_api_v1_conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/api/v1/conversations/{conversation_id}/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Assistant Message */
+        delete: operations["delete_assistant_message_api_v1_conversations__conversation_id__messages__message_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{conversation_id}/messages/{message_id}/word": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Message Word */
+        get: operations["download_message_word_api_v1_conversations__conversation_id__messages__message_id__word_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations/{conversation_id}/messages": {
         parameters: {
             query?: never;
@@ -110,6 +144,23 @@ export interface paths {
          * @description 把会话复制成分支：可从某条消息处切开，试另一条走法而不破坏原会话。
          */
         post: operations["fork_conversation_route_api_v1_conversations__conversation_id__fork_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{conversation_id}/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Message Run */
+        post: operations["cancel_message_run_api_v1_conversations__conversation_id__runs__run_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -643,6 +694,11 @@ export interface paths {
          *
          *     租户隔离由 ORM 强制过滤（`ToolArtifact` 是 `TenantScoped`），
          *     所以这个接口天然看不到别人的产物。
+         *
+         *     `agent_id` 按「产出它的那次运行属于哪个 Agent」过滤：产物表本身没有
+         *     agent 列（一次调用只记 invocation / run），所以要借 `Run` 反查。
+         *     界面上的「该智能体目录下的全部产物」就是这一层——它跨会话，
+         *     与 `conversation_id` 的会话视角是两条正交的入口。
          */
         get: operations["list_artifacts_api_v1_artifacts_get"];
         put?: never;
@@ -713,6 +769,34 @@ export interface paths {
          *     预览属于平台内受控查看：L4 也允许，但不写下载审计（没有文件离开平台）。
          */
         get: operations["preview_artifact_api_v1_artifacts__artifact_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/artifacts/{artifact_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Artifact Content
+         * @description 内联读取图片产物，给界面做缩略图和大图预览。
+         *
+         *     和 `/download` 的区别只有两点：`Content-Type` 是真实图片类型、
+         *     `Content-Disposition` 是 `inline`。因此界面不需要先把文件存到磁盘；
+         *     但也意味着响应体会被浏览器当场解码，所以只放行位图（见 `INLINE_IMAGE_TYPES`），
+         *     SVG 这类能执行脚本的格式继续走下载。
+         *
+         *     数据分级：内联预览属于平台内受控查看，和 Word 预览一致——L4 也允许，
+         *     不写下载审计（下载走 `/download`，那边才有 `guard_download`）。
+         */
+        get: operations["read_artifact_content_api_v1_artifacts__artifact_id__content_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1437,9 +1521,9 @@ export interface paths {
          * 全量替换 Agent 的共享清单
          * @description 共享给谁，由「能改这个 Agent 的人」决定。
          *
-         *     这里不额外要求 `write:agents` 权限点：资源级写权限已经覆盖了它
-         *     （命中 ABAC 写规则的 developer 一定具备 `write:agents`），再叠一层
-         *     只会让「共享」在自定义角色下变得不可用。
+         *     这里要求 `write:agents`：共享清单是资源的写操作，只看 `read` 会让任意
+         *     viewer 重写别人 Agent 的共享范围（ABAC 在「没有 agent/write 规则」时是
+         *     fail-open 的，不能把它当成唯一防线）。
          */
         put: operations["replace_agent_access_api_v1_agents__agent_id__access_put"];
         post?: never;
@@ -5252,6 +5336,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crawler/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Crawl Jobs */
+        get: operations["list_crawl_jobs_api_v1_crawler_jobs_get"];
+        put?: never;
+        /** Create Crawl Job */
+        post: operations["create_crawl_job_api_v1_crawler_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crawler/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Crawl Job */
+        get: operations["get_crawl_job_api_v1_crawler_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crawler/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Crawl Job */
+        post: operations["cancel_crawl_job_api_v1_crawler_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crawler/jobs/{job_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Crawl Files */
+        get: operations["list_crawl_files_api_v1_crawler_jobs__job_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crawler/jobs/{job_id}/files/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Crawl File */
+        get: operations["download_crawl_file_api_v1_crawler_jobs__job_id__files__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/default": {
         parameters: {
             query?: never;
@@ -5484,6 +5654,38 @@ export interface paths {
          *     **平台超管专用**：删的是这台机器上的共享资源。
          */
         delete: operations["delete_ollama_model_api_v1_model_downloads_ollama_models_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-downloads/onnx/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Onnx Models
+         * @description ONNX 模型目录（一个子目录 = 一个模型）。
+         *
+         *     **平台超管专用**：模型文件落在这台机器上，是全租户共享的资源。
+         *     **只读**：平台不提供下载（许可证由部署方确认，见
+         *     `services/knowledge_base/onnx_catalog.py` 的模块说明）。
+         */
+        get: operations["list_onnx_models_api_v1_model_downloads_onnx_models_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Onnx Model
+         * @description 删掉一个 ONNX 模型目录。
+         *
+         *     路径参数换成查询参数，理由与 Ollama 那条一致（名字里可能有 `.`，也可能
+         *     以后允许 `/`）。**正在使用的模型拒绝删除**（409）：删掉它，下一次检索会
+         *     直接 424，而现场表现是「知识库突然检索不了」。
+         */
+        delete: operations["delete_onnx_model_api_v1_model_downloads_onnx_models_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6074,6 +6276,23 @@ export interface paths {
          *     **不是错误**：镜像里没有 `.git` 是常态。
          */
         get: operations["read_version_api_v1_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/backend-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Backend Status */
+        get: operations["read_backend_status_api_v1_desktop_backend_status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8238,6 +8457,139 @@ export interface components {
             /** Restored From */
             restored_from: string;
         };
+        /** CrawlFileRead */
+        CrawlFileRead: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+            /**
+             * Modified At
+             * Format: date-time
+             */
+            modified_at: string;
+        };
+        /** CrawlJobCreate */
+        CrawlJobCreate: {
+            /** Urls */
+            urls: string[];
+            /**
+             * Max Depth
+             * @default 2
+             */
+            max_depth: number;
+            /**
+             * Max Pages
+             * @default 50
+             */
+            max_pages: number;
+            /**
+             * Delay Seconds
+             * @default 1
+             */
+            delay_seconds: number;
+            /**
+             * Same Origin
+             * @default true
+             */
+            same_origin: boolean;
+            /**
+             * Respect Robots
+             * @default true
+             */
+            respect_robots: boolean;
+        };
+        /** CrawlJobDetail */
+        CrawlJobDetail: {
+            /** Id */
+            id: string;
+            /** Status */
+            status: string;
+            /** Seed Urls */
+            seed_urls: string[];
+            /** Max Depth */
+            max_depth: number;
+            /** Max Pages */
+            max_pages: number;
+            /** Delay Seconds */
+            delay_seconds: number;
+            /** Same Origin */
+            same_origin: boolean;
+            /** Respect Robots */
+            respect_robots: boolean;
+            /** Output Dir */
+            output_dir: string;
+            /** Saved Count */
+            saved_count: number;
+            /** Failed Count */
+            failed_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Returncode */
+            returncode?: number | null;
+            /** Error */
+            error: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Log Tail
+             * @default
+             */
+            log_tail: string;
+            /** Files */
+            files?: components["schemas"]["CrawlFileRead"][];
+        };
+        /** CrawlJobRead */
+        CrawlJobRead: {
+            /** Id */
+            id: string;
+            /** Status */
+            status: string;
+            /** Seed Urls */
+            seed_urls: string[];
+            /** Max Depth */
+            max_depth: number;
+            /** Max Pages */
+            max_pages: number;
+            /** Delay Seconds */
+            delay_seconds: number;
+            /** Same Origin */
+            same_origin: boolean;
+            /** Respect Robots */
+            respect_robots: boolean;
+            /** Output Dir */
+            output_dir: string;
+            /** Saved Count */
+            saved_count: number;
+            /** Failed Count */
+            failed_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Returncode */
+            returncode?: number | null;
+            /** Error */
+            error: string;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+        };
         /** CronJobCreate */
         CronJobCreate: {
             /**
@@ -9450,6 +9802,21 @@ export interface components {
              */
             sensitivity_source: string;
             /**
+             * Has Original
+             * @default false
+             */
+            has_original: boolean;
+            /**
+             * Original Name
+             * @default
+             */
+            original_name: string;
+            /**
+             * Original Size
+             * @default 0
+             */
+            original_size: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -10247,6 +10614,31 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /**
+         * OnnxModelRead
+         * @description ONNX 模型目录里的一项。
+         *
+         *     `usable=False` 表示这个目录**不能**被选（`problems` 里逐条说明原因）——
+         *     目录扫描不抛错，坏目录也要能看见，否则运维只会觉得「我明明放进去了」。
+         */
+        OnnxModelRead: {
+            /** Name */
+            name: string;
+            /** Directory */
+            directory: string;
+            /** Model Path */
+            model_path: string;
+            /** Tokenizer Path */
+            tokenizer_path: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Active */
+            active: boolean;
+            /** Usable */
+            usable: boolean;
+            /** Problems */
+            problems: string[];
+        };
         /** Page[AgentRead] */
         Page_AgentRead_: {
             /** Items */
@@ -10295,6 +10687,17 @@ export interface components {
         Page_ConversationRead_: {
             /** Items */
             items: components["schemas"]["ConversationRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[CrawlJobRead] */
+        Page_CrawlJobRead_: {
+            /** Items */
+            items: components["schemas"]["CrawlJobRead"][];
             /** Total */
             total: number;
             /** Limit */
@@ -12535,6 +12938,8 @@ export interface components {
         };
         /** ToolRead */
         ToolRead: {
+            /** Category */
+            category?: string | null;
             /** Id */
             id: string;
             /** Name */
@@ -13750,6 +14155,108 @@ export interface operations {
             };
         };
     };
+    delete_assistant_message_api_v1_conversations__conversation_id__messages__message_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    download_message_word_api_v1_conversations__conversation_id__messages__message_id__word_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_messages_api_v1_conversations__conversation_id__messages_get: {
         parameters: {
             query?: {
@@ -13932,6 +14439,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_message_run_api_v1_conversations__conversation_id__runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 请求参数校验失败 */
             422: {
@@ -14820,6 +15369,7 @@ export interface operations {
     list_tools_api_v1_tools_get: {
         parameters: {
             query?: {
+                category?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -15313,6 +15863,7 @@ export interface operations {
             query?: {
                 run_id?: string | null;
                 conversation_id?: string | null;
+                agent_id?: string | null;
                 tool_name?: string | null;
                 limit?: number;
                 offset?: number;
@@ -15517,6 +16068,56 @@ export interface operations {
                 };
             };
             /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_artifact_content_api_v1_artifacts__artifact_id__content_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 产物不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 该格式不支持内联预览 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -27866,6 +28467,7 @@ export interface operations {
                 status?: string | null;
                 limit?: number;
                 offset?: number;
+                conversation_id?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -33684,6 +34286,376 @@ export interface operations {
             };
         };
     };
+    list_crawl_jobs_api_v1_crawler_jobs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CrawlJobRead_"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_crawl_job_api_v1_crawler_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrawlJobCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlJobRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_crawl_job_api_v1_crawler_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlJobDetail"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_crawl_job_api_v1_crawler_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlJobRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_crawl_files_api_v1_crawler_jobs__job_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlFileRead"][];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    download_crawl_file_api_v1_crawler_jobs__job_id__files__path__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                job_id: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     read_default_model_api_v1_models_default_get: {
         parameters: {
             query?: never;
@@ -34398,6 +35370,160 @@ export interface operations {
                 };
             };
             /** @description 状态不允许（只能重试失败的任务） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 模型名或下载类型不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ollama 服务不可用 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_onnx_models_api_v1_model_downloads_onnx_models_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnnxModelRead"][];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 功能未启用或任务不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 状态不允许（只能重试失败的任务） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 模型名或下载类型不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ollama 服务不可用 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_onnx_model_api_v1_model_downloads_onnx_models_delete: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 功能未启用或任务不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 该模型正在使用中 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36467,6 +37593,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_backend_status_api_v1_desktop_backend_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description 未认证 */

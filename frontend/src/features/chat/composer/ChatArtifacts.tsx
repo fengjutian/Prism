@@ -116,14 +116,11 @@ export function ChatArtifacts({
                 const image = isImageArtifact(item.path);
                 return (
                   <li key={item.id} className="artifact-drawer-item">
-                    {image && (
-                      <ArtifactThumbnail artifact={item} onOpen={() => setImagePreview(item)} />
-                    )}
+                    {image && <ArtifactThumbnail artifact={item} onOpen={() => setImagePreview(item)} />}
                     <div className="artifact-drawer-meta">
                       <span className="artifact-drawer-path">{item.path}</span>
                       <small className="muted">
-                        {item.tool_name} · {fileSize(item.size_bytes)} ·{" "}
-                        {time(item.created_at, language)}
+                        {item.tool_name} · {fileSize(item.size_bytes)} · {time(item.created_at, language)}
                       </small>
                       <Space wrap>
                         {image && (
@@ -132,11 +129,7 @@ export function ChatArtifacts({
                           </Button>
                         )}
                         {filename.toLowerCase().endsWith(".docx") && (
-                          <Button
-                            size="small"
-                            disabled={previewing}
-                            onClick={() => void openPreview(item)}
-                          >
+                          <Button size="small" disabled={previewing} onClick={() => void openPreview(item)}>
                             {t("预览")}
                           </Button>
                         )}
@@ -181,9 +174,7 @@ export function ChatArtifacts({
         width={860}
         onCancel={() => setPreview(null)}
       >
-        <pre
-          style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
-        >
+        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
           {preview?.markdown}
         </pre>
       </Modal>

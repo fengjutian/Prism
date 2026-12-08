@@ -1,6 +1,7 @@
 {
   "_comment": "已知与后端 schema 形状不一致的前端类型，值是原因。修好后 tsc 会报未使用的 @ts-expect-error，届时删掉对应条目。",
   "knownMismatches": {
+    "CrawlJob": "后端 status 是自由字符串，前端收窄为 CrawlJobStatus 五种（与 Message.role 同一类）",
     "GitRoots": "Git 根目录是新增功能，接口仍在演进；等稳定后再对齐",
     "GuardrailPolicy": "rules 后端是 object[]（允许插件自定义规则形状），前端用了具体的 GuardrailRule[]",
     "KnowledgeSearchDiagnostics": "嵌套字段在 null 与具体结构上仍不一致，待逐字段定位",
