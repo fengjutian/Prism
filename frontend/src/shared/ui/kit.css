@@ -1666,14 +1666,9 @@
   overflow-wrap: anywhere;
 }
 .ui-tag-purple {
-  background: #f1ecfb;
-  border-color: #d9ccf2;
-  color: #5b3f9e;
-}
-[data-scheme="dark"] .ui-tag-purple {
-  background: #2d2740;
-  border-color: #4d3f73;
-  color: #c8b6f0;
+  background: var(--purple-surface);
+  border-color: var(--purple-line);
+  color: var(--purple-ink);
 }
 .ui-field-label {
   color: var(--ink);
