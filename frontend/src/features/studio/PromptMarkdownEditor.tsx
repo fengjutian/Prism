@@ -1,5 +1,5 @@
 import Editor from "@monaco-editor/react";
-import "../../shared/ui/monaco";
+import "@shared/editor/monaco";
 import "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js";
 import "monaco-editor/esm/vs/editor/contrib/find/browser/findController.js";
 import {usePreferences} from "../../preferences/Preferences";

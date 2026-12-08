@@ -15,8 +15,8 @@ import {
   BUILTIN_AVATARS,
   BuiltinAvatar,
   builtinAvatarFile,
-} from "../../shared/ui/BuiltinAvatar";
-import {UserAvatar} from "../../shared/ui/UserAvatar";
+} from "@ui/BuiltinAvatar";
+import {UserAvatar} from "@shared/app/UserAvatar";
 import {useAuth} from "../../stores/auth";
 import {useProfile} from "../../stores/profile";
 import {usePreferences} from "../../preferences/Preferences";

@@ -2,7 +2,7 @@ import {FileText, FolderTree, Inbox, RefreshCw} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
-import {ArtifactImage, ArtifactThumbnail} from "../../../shared/ui/ArtifactImage";
+import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
 import {Button, Drawer, Modal, Space, Spin, Tabs} from "../../../shared/ui/kit";

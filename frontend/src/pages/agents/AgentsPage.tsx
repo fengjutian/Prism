@@ -11,7 +11,7 @@ import {
   Tag,
   Typography,
 } from "../../shared/ui/kit";
-import {AgentAvatar} from "../../shared/ui/AgentAvatar";
+import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {Plus} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
