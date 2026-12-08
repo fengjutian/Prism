@@ -21,8 +21,8 @@ export function MobileMenu({ home = false, lang = 'zh', altHref }: Props) {
     <Button className="menu-toggle" type="button" aria-label={en ? 'Open navigation' : '打开导航'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button>
     {open && <div className="mobile-links">
       <a href={link('#capabilities')} onClick={() => setOpen(false)}>{labels.capabilities}</a>
-      <a href={link('#architecture')} onClick={() => setOpen(false)}>{labels.architecture}</a>
-      <a href={link('#security')} onClick={() => setOpen(false)}>{labels.security}</a>
+      <a href={`${prefix}/docs/architecture`} onClick={() => setOpen(false)}>{labels.architecture}</a>
+      <a href={`${prefix}/docs/security`} onClick={() => setOpen(false)}>{labels.security}</a>
       <a href={`${prefix}/docs`} onClick={() => setOpen(false)}>{labels.docs}</a>
       <a href={link('#start')} onClick={() => setOpen(false)}>{labels.start}</a>
       <a href="https://github.com/fengjutian/open-agent-os">GitHub</a>

@@ -128,3 +128,7 @@ html[data-theme="light"] .notfound-grid{opacity:.5;background-image:linear-gradi
 html[data-theme="light"] .notfound-code{-webkit-text-stroke-color:rgba(10,135,90,.45)}
 html[data-theme="light"] .notfound-card p{color:#4f665b}
 
+/* 首页安全区到独立文档的入口 */
+.security-link{display:inline-flex;align-items:center;gap:7px;margin-top:22px;color:#5ee5ad;font-weight:700;font-size:14px}
+html[data-theme="light"] .security-link{color:#087550}
+

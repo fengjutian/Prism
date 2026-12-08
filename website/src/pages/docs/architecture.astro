@@ -1,0 +1,161 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'principles', label: '设计原则' },
+  { id: 'structure', label: '总体结构' },
+  { id: 'modules', label: '模块边界' },
+  { id: 'runtime', label: '运行时流程' },
+  { id: 'protocols', label: '协议' },
+  { id: 'deployment', label: '部署演进' },
+  { id: 'status', label: '实现状态' },
+];
+
+const structure = `Browser
+  React + TypeScript
+  Dashboard / Agent Studio / Workflow Editor / SDK / CLI
+        │  REST / SSE
+Agent Core
+  Python + FastAPI
+  API Layer · Agent Runtime · Model Gateway · Tool Registry
+  Context & Memory · Workflow Engine · Policy Engine
+        │  stdin/stdout, JSON, schema_version=1
+Executor
+  Rust
+  Sandbox Manager · Process Manager · Filesystem · Resource Limits`;
+
+const pipeline = `validate agent & conversation
+  → create run_id
+  → load prompt & history
+  → assemble context
+  → call model
+  → validate tool call (JSON Schema)
+  → authorize (policy)
+  → execute tool
+  → feed result back
+  → finish or continue
+  → persist events & result`;
+---
+
+<DocPageLayout
+  title="架构设计 — Prism 文档"
+  description="Prism 的整体架构：控制平面、Agent Core、Rust 执行器的边界，运行时流程、跨语言协议与部署演进。"
+  kicker="DOCUMENTATION / ARCHITECTURE"
+  heading="Prism 架构设计"
+  intro="三个运行时、一条治理链。这一页说明控制平面如何组织 Agent 上下文与工具调用，执行器如何隔离命令，以及哪些能力已经落地、哪些仍是目标。"
+  lang="zh"
+  alternate="/en/docs/architecture"
+  active="architecture"
+  sections={sections}
+  source="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md"
+>
+  <section id="principles">
+    <h2>设计原则</h2>
+    <p>Prism 把「产品界面」「Agent 编排」「命令执行」拆成三个可独立替换的部分，并用统一协议把它们连起来。这样做的目的不是追求微服务数量，而是让每一层都能单独审计、单独限权、单独替换。</p>
+    <ul>
+      <li><strong>边界清晰</strong>：TypeScript 负责界面，Python 负责编排与策略，Rust 负责执行与资源限制。</li>
+      <li><strong>可替换</strong>：模型网关、执行后端、数据库与集成都可以按团队边界替换，不要求一次性押注。</li>
+      <li><strong>默认安全</strong>：任何工具调用先经过注册表、Schema、策略与审计，再进入执行。</li>
+      <li><strong>开放协议</strong>：跨语言契约使用 OpenAPI 与 JSON Schema，事件带版本号。</li>
+      <li><strong>渐进落地</strong>：先 SQLite 单进程跑通，再按需要引入 PostgreSQL、Redis 与专用执行器。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>架构文档描述的是<strong>目标架构</strong>，不等于当前实现的完整清单。工作流引擎、Temporal、Qdrant、MinIO 仍未接入；实际可用能力以「实现状态」一节和 README 为准。</p>
+    </div>
+  </section>
+
+  <section id="structure">
+    <h2>总体结构</h2>
+    <p>控制平面负责理解意图与治理调用，执行平面只负责把一条已经授权的命令跑完。两者之间不共享内存，也不共享数据库连接。</p>
+    <CodeBlock lang="text" title="process boundaries" code={structure} />
+    <p>基础设施按需引入：PostgreSQL 承载业务数据，Redis 提供缓存、锁与限流，OpenTelemetry 负责链路与指标。Temporal、Qdrant、MinIO 属于目标架构中的长任务、向量检索与对象存储组件。</p>
+  </section>
+
+  <section id="modules">
+    <h2>模块边界</h2>
+    <p>每个模块只暴露一种输入输出形态，避免「谁都能读会话、谁都能写工具」的耦合。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>模块</th><th>输入</th><th>输出</th><th>实现</th></tr></thead>
+        <tbody>
+          <tr><td>Agent API</td><td>HTTP</td><td>DTO</td><td>Python</td></tr>
+          <tr><td>Agent Runtime</td><td>Agent + History + Input</td><td>Response / Events</td><td>Python</td></tr>
+          <tr><td>Model Gateway</td><td>ModelRequest</td><td>ModelResponse</td><td>Python</td></tr>
+          <tr><td>Tool Registry</td><td>ToolCall</td><td>Validated Tool</td><td>Python</td></tr>
+          <tr><td>Policy Engine</td><td>Principal + Action + Resource</td><td>Allow / Deny</td><td>Python</td></tr>
+          <tr><td>Executor Client</td><td>ExecutionRequest</td><td>ExecutionResult</td><td>Python</td></tr>
+          <tr><td>Sandbox Runtime</td><td>ExecutionRequest</td><td>ExecutionResult</td><td>Rust</td></tr>
+          <tr><td>Studio</td><td>用户操作</td><td>API 请求</td><td>React</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="runtime">
+    <h2>运行时流程</h2>
+    <p>一次运行是一条单向流水线，任何一步失败都不会跳步继续：</p>
+    <CodeBlock lang="text" title="agent runtime" code={pipeline} />
+    <p>模型只能提出调用请求，不能授予自己权限。工具调用循环受 <code>MAX_TOOL_ITERATIONS</code> 限制；未放行的工具不会出现在模型可见的工具列表里。</p>
+    <p>自 V0.3 起，<code>execution_type=executor</code> 的工具在隔离容器中执行，产物落在 <code>ARTIFACT_DIR/&lt;tenant&gt;/&lt;invocation_id&gt;/</code>，并在写盘后重新校验路径与哈希。</p>
+  </section>
+
+  <section id="protocols">
+    <h2>协议</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>边界</th><th>协议</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>浏览器 ↔ 后端</td><td>REST / SSE</td><td>JSON 请求；SSE 推送运行事件，支持断线续传与只读回放</td></tr>
+          <tr><td>Python ↔ Rust</td><td>stdin / stdout JSON</td><td>版本化契约 <code>schema_version=1</code>，一次调用一个执行器进程</td></tr>
+          <tr><td>类型契约</td><td>OpenAPI / JSON Schema</td><td>Pydantic 生成 Python 类型，Serde 对应 Rust，前端生成 TypeScript</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>执行器进程由后端按次拉起，超时由 Rust 侧负责终止容器。所有事件都带 <code>schema_version</code>，便于在升级期间做兼容判断。</p>
+  </section>
+
+  <section id="deployment">
+    <h2>部署演进</h2>
+    <p>同一套代码可以从一台开发机长到生产集群，每一步只替换必要的基础设施：</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>阶段</th><th>数据与依赖</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>本地开发</td><td>SQLite + 单 FastAPI 进程</td><td>默认 Mock Provider，无需模型密钥</td></tr>
+          <tr><td>小规模生产</td><td>PostgreSQL + Redis</td><td>Redis 承担缓存、锁与限流，多副本共享配额</td></tr>
+          <tr><td>受控执行</td><td>Docker / gVisor / Firecracker</td><td>执行器运行在能访问 Docker daemon 的受控宿主机或 runner 上</td></tr>
+          <tr><td>目标形态</td><td>Temporal + Qdrant + MinIO</td><td>长任务、向量检索与对象存储（尚未接入）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>迁移由 Alembic 唯一负责，应用启动时自动 <code>upgrade head</code>。SQLite 开启 WAL，使运行写入与事件回放不互相阻塞。</p>
+  </section>
+
+  <section id="status">
+    <h2>实现状态</h2>
+    <p>为避免「架构图画了什么就等于有什么」，这里把落地情况单独列出来。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>能力</th><th>状态</th><th>备注</th></tr></thead>
+        <tbody>
+          <tr><td>REST API、Agent Runtime、Run / RunEvent</td><td>已落地</td><td>工具调用循环与事件持久化</td></tr>
+          <tr><td>Tool Registry、Policy、MCP、Skill</td><td>已落地</td><td>默认拒绝，审计只记参数键名</td></tr>
+          <tr><td>SSE 与断线续传</td><td>已落地</td><td>回放已落库事件，增量文本不落库</td></tr>
+          <tr><td>多租户、OIDC、ABAC</td><td>已落地</td><td>数据访问层统一施加租户过滤</td></tr>
+          <tr><td>PostgreSQL / MySQL、Redis 限流</td><td>已落地</td><td>同一套 Alembic 迁移</td></tr>
+          <tr><td>OpenTelemetry</td><td>已落地</td><td>span 不含 prompt 与密钥</td></tr>
+          <tr><td>Rust Executor（Docker / gVisor / Firecracker）</td><td>已落地</td><td>Firecracker 尚未在真实 KVM 上做端到端验证</td></tr>
+          <tr><td>Workflow Engine、Temporal</td><td>未接入</td><td>当前用 Cron 与运行事件覆盖自动化</td></tr>
+          <tr><td>Qdrant、MinIO</td><td>未接入</td><td>向量检索与产物存储仍走内置实现</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>需要逐项对照时，以仓库中的 <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md">docs/architecture.md</a> 与 README 为准；这一页会随实现更新。</p>
+    </div>
+  </section>
+</DocPageLayout>

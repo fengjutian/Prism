@@ -1,0 +1,176 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from './SiteHeader.astro';
+import SiteFooter from './SiteFooter.astro';
+import '../styles/docs.css';
+
+interface SectionLink {
+  id: string;
+  label: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  kicker: string;
+  heading: string;
+  intro: string;
+  lang?: 'zh' | 'en';
+  alternate: string;
+  active: 'architecture' | 'security';
+  sections: SectionLink[];
+  /** GitHub 上的源文档，作为“权威版本”入口 */
+  source?: string;
+}
+
+const { title, description, kicker, heading, intro, lang = 'zh', alternate, active, sections, source } = Astro.props;
+const en = lang === 'en';
+const prefix = en ? '/en' : '';
+const docsHref = `${prefix}/docs`;
+const archHref = `${prefix}/docs/architecture`;
+const secHref = `${prefix}/docs/security`;
+
+const labels = en
+  ? {
+      docs: 'Documentation',
+      quickstart: 'Quickstart',
+      architecture: 'Architecture',
+      security: 'Security baseline',
+      onThisPage: 'On this page',
+      reference: 'Reference',
+      tools: 'Tool governance',
+      api: 'HTTP API',
+      sdk: 'Python SDK',
+      back: 'All documentation',
+      source: 'View source on GitHub',
+      updated: 'Last reviewed',
+    }
+  : {
+      docs: '文档',
+      quickstart: '快速开始',
+      architecture: '架构设计',
+      security: '安全基线',
+      onThisPage: '本页',
+      reference: '参考',
+      tools: '工具治理',
+      api: 'HTTP API',
+      sdk: 'Python SDK',
+      back: '所有文档',
+      source: '在 GitHub 查看源文档',
+      updated: '最近校对',
+    };
+---
+
+<BaseLayout title={title} description={description} lang={lang} alternate={alternate}>
+  <SiteHeader lang={lang} />
+
+  <main class="docs-main">
+    <section class="docs-hero">
+      <div class="wrap">
+        <a class="docs-back" href={docsHref}>← {labels.back}</a>
+        <span class="kicker">{kicker}</span>
+        <h1>{heading}</h1>
+        <p>{intro}</p>
+        <div class="docs-hero-links">
+          {source && <a href={source}>{labels.source}</a>}
+          <span class="docs-updated">{labels.updated} · 2026-12</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap docs-shell">
+      <aside class="docs-nav" aria-label={en ? 'Documentation contents' : '文档目录'}>
+        <strong>{labels.docs}</strong>
+        <a href={docsHref}>{labels.quickstart}</a>
+        <a href={archHref} class:list={[{ 'is-active-page': active === 'architecture' }]}>{labels.architecture}</a>
+        <a href={secHref} class:list={[{ 'is-active-page': active === 'security' }]}>{labels.security}</a>
+
+        <strong>{labels.onThisPage}</strong>
+        {sections.map((section) => (
+          <a href={`#${section.id}`} data-section={section.id}>{section.label}</a>
+        ))}
+
+        <strong>{labels.reference}</strong>
+        <a href={`${docsHref}#tools`}>{labels.tools}</a>
+        <a href={`${docsHref}#sdk`}>{labels.sdk}</a>
+        <a href={`${docsHref}#api`}>{labels.api}</a>
+      </aside>
+
+      <article class="docs-body">
+        <slot />
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter lang={lang} />
+</BaseLayout>
+
+<style>
+  .docs-back {
+    display: flex;
+    width: max-content;
+    align-items: center;
+    margin-bottom: 18px;
+    color: #7d9588;
+    font-size: 13px;
+  }
+
+  .docs-back:hover {
+    color: #fff;
+  }
+
+  .docs-hero-links .docs-updated {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 2px;
+    color: #6f8f81;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .docs-nav a.is-active-page {
+    color: #0a8a5c;
+    border-left-color: #0a8a5c;
+    background: rgba(25, 185, 124, 0.1);
+    font-weight: 600;
+  }
+
+  :global(html[data-theme="light"]) .docs-back {
+    color: #5f7a6c;
+  }
+
+  :global(html[data-theme="light"]) .docs-back:hover {
+    color: #0b2318;
+  }
+
+  :global(html[data-theme="light"]) .docs-hero-links .docs-updated {
+    color: #7b9487;
+  }
+</style>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.docs-nav a[data-section]')];
+  const sections = links
+    .map((link) => document.getElementById(link.dataset.section ?? ''))
+    .filter((section): section is HTMLElement => section !== null);
+
+  const setActive = (id: string) => {
+    for (const link of links) link.classList.toggle('is-active', link.dataset.section === id);
+  };
+
+  if (sections.length) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) setActive(visible[0].target.id);
+      },
+      { rootMargin: '-96px 0px -65% 0px', threshold: 0 },
+    );
+    for (const section of sections) observer.observe(section);
+    if (location.hash) setActive(location.hash.slice(1));
+    else setActive(sections[0].id);
+  }
+</script>

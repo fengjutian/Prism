@@ -1,0 +1,196 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'model', label: 'Security model' },
+  { id: 'auth', label: 'Auth & permissions' },
+  { id: 'tenancy', label: 'Tenant isolation' },
+  { id: 'tools', label: 'Tool governance' },
+  { id: 'executor', label: 'Isolated execution' },
+  { id: 'secrets', label: 'Secrets' },
+  { id: 'abac', label: 'Resource authorization' },
+  { id: 'audit', label: 'Tamper-evident audit' },
+  { id: 'egress', label: 'Data egress' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const roles = `# viewer: read-only
+# developer: write business data, call allowed tools
+# admin: register tools, maintain policy, manage keys
+
+# Create a read-only key
+curl -X POST http://localhost:8000/api/v1/api-keys \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"name":"ci-viewer","role":"viewer"}'`;
+
+const egress = `# backend/.env
+DATA_EGRESS_ENABLED=true
+DATA_EGRESS_ALLOWLIST='{
+  "default": [
+    "model:https://api.example.com/v1/chat/completions",
+    "mcp:office:https://mcp.example.com/rpc"
+  ]
+}'`;
+
+const verify = `curl -H "Authorization: Bearer $API_KEY" \\
+  http://localhost:8000/api/v1/audit-logs/verify`;
+---
+
+<DocPageLayout
+  title="Security baseline — Prism docs"
+  description="Prism security design: deny-by-default tool governance, role-based access, tenant isolation, isolated execution, encrypted secrets, ABAC, hash-chained audit and egress control."
+  kicker="DOCUMENTATION / SECURITY"
+  heading="Security baseline"
+  intro="Agents call tools, read knowledge and run commands, so security cannot be a layer added after deployment. This page describes the concrete mechanisms for identity, authorization, execution, audit and egress — and the limits that remain."
+  lang="en"
+  alternate="/docs/security"
+  active="security"
+  sections={sections}
+  source="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md"
+>
+  <section id="model">
+    <h2>Security model</h2>
+    <p>Prism assumes model output is untrusted, tool arguments are untrusted, and plugins or MCP servers are not fully trusted either. Controls therefore live on the server and answer four questions: who is calling, what are they calling, what can it touch, and what evidence is left behind.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Boundary</th><th>Mechanism</th><th>Default</th></tr></thead>
+        <tbody>
+          <tr><td>Identity</td><td>API keys, password sessions, OIDC / LDAP</td><td>Authentication on by default</td></tr>
+          <tr><td>Permissions</td><td>Three-role RBAC plus resource-level ABAC</td><td>Deny when not granted</td></tr>
+          <tr><td>Isolation</td><td>Tenant filtering plus isolated executor</td><td>Cross-tenant 404, executor offline by default</td></tr>
+          <tr><td>Tools</td><td>Registry → schema → policy → audit → execution</td><td>Deny by default</td></tr>
+          <tr><td>Secrets</td><td>AES-256-GCM at rest, injected at execution</td><td>Plaintext never stored</td></tr>
+          <tr><td>Evidence</td><td>Append-only audit + hash chain + external anchors</td><td>No update or delete endpoint</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Data classes, egress matrices and retention requirements live in the repository's <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">security baseline</a> and <code>docs/features/governance/</code>.</p>
+  </section>
+
+  <section id="auth">
+    <h2>Auth &amp; permissions</h2>
+    <p>Every endpoint requires credentials except <code>/health</code>, <code>/docs</code> and <code>/openapi.json</code>. API keys work with either <code>Authorization: Bearer</code> or <code>X-API-Key</code>. Only a SHA-256 digest is stored; the plaintext appears once in the creation response.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Role</th><th>Capabilities</th></tr></thead>
+        <tbody>
+          <tr><td><code>viewer</code></td><td>Read agents, conversations, messages, tools and audit</td></tr>
+          <tr><td><code>developer</code></td><td>Write business data, send messages, call tools that are <strong>already allowed</strong></td></tr>
+          <tr><td><code>admin</code></td><td>Everything, including tool registration, policy and key management</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The permission matrix is fixed in code; there is no “edit permissions” endpoint. Hiding a button in the UI protects nothing — checks happen on the server.</p>
+    <CodeBlock lang="bash" title="Create a read-only key" code={roles} />
+    <h3>OIDC and membership</h3>
+    <p>OIDC coexists with API keys: credentials containing two dots are validated as JWTs, everything else is looked up as an API key. The backend trusts only the IdP's JWKS (with TTL caching and forced refresh on unknown <code>kid</code>) and validates signature, <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>nbf</code>; unknown roles degrade to the default role.</p>
+    <p>A tenant member's role <strong>overrides</strong> the role claimed by the IdP, so a platform can promote or demote per tenant. <code>OIDC_REQUIRE_MEMBERSHIP=true</code> enforces “invite first”.</p>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p><code>AUTH_ENABLED=false</code> behaves like an anonymous admin and is for local debugging only. Keep authentication on in production and set <code>BOOTSTRAP_ADMIN_API_KEY</code> explicitly so generated credentials never land in startup logs.</p>
+    </div>
+  </section>
+
+  <section id="tenancy">
+    <h2>Tenant isolation</h2>
+    <p>Every business table carries <code>tenant_id</code>, taken from the API key owner or the OIDC tenant claim. Isolation is not left to each query remembering a <code>where</code> clause: SQLAlchemy <code>with_loader_criteria</code> applies it at the data-access layer, covering <code>select</code>, <code>Session.get</code>, <code>count</code> and explicit where clauses.</p>
+    <ul>
+      <li>Cross-tenant access returns <strong>404</strong> so the existence of a resource is not leaked.</li>
+      <li>The only path that must read across tenants (key authentication) has to opt in with <code>include_all_tenants=True</code>, making the bypass visible in code.</li>
+      <li>A structural test requires every model to declare <code>tenant_id</code>, so new tables cannot quietly skip isolation.</li>
+    </ul>
+  </section>
+
+  <section id="tools">
+    <h2>Tool governance</h2>
+    <p>Every tool invocation goes through five steps; failing any of them stops the call:</p>
+    <CodeBlock lang="text" title="tool pipeline" code="Tool Registry → JSON Schema → Policy Engine → Audit → Execution" />
+    <ul>
+      <li><strong>Deny by default</strong>: without a matching allow rule the call is rejected, and rules are server-maintained — the model cannot write them.</li>
+      <li>Only <strong>allowed</strong> tools are exposed to the model; the rest do not even get their schema sent.</li>
+      <li>Registering a tool grants no execution capability: <code>builtin</code> runs only from an allowlist, <code>mcp</code> can only reference operator-declared servers, and <code>executor</code> requires Docker and is off by default.</li>
+      <li>Each call writes a <code>ToolInvocation</code> and at least one <code>AuditLog</code>; audit records argument <strong>names</strong>, never values.</li>
+      <li>Timeouts are controlled by <code>timeout_seconds</code>; internal errors are not leaked to the caller.</li>
+    </ul>
+    <h3>Trust boundaries for MCP and skills</h3>
+    <p>MCP server commands can only be declared by an operator through environment variables; the API cannot write <code>command</code>. The database stores only server names, so “registering a tool” never becomes arbitrary code execution. MCP tools use the same governance chain as built-ins.</p>
+    <p>Skill content is injected into the system prompt and is therefore <strong>high-trust input</strong>: only admins can write it, its size counts against <code>SKILL_MAX_CHARS</code>, and disabled or missing skills are skipped at runtime with the effective list recorded in the <code>run.started</code> event.</p>
+  </section>
+
+  <section id="executor">
+    <h2>Isolated execution</h2>
+    <p>Commands run through tools of type <code>executor</code> inside a sandbox. Image and runtime are constrained by the tool definition; image names are restricted to an allowlisted character set and cannot start with <code>-</code>, so Docker never mistakes them for flags.</p>
+    <h3>Enforced isolation</h3>
+    <ul>
+      <li><code>--network none</code>, <code>--read-only</code> plus <code>--tmpfs /tmp</code>.</li>
+      <li><code>--cap-drop ALL</code> and <code>--security-opt no-new-privileges</code>.</li>
+      <li><code>--pids-limit</code>, memory and CPU limits, and an overall time limit.</li>
+      <li>Only this run's workspace is mounted; no Docker socket, no cloud credentials, no metadata service.</li>
+    </ul>
+    <p>Containers run non-root by default: Python passes the backend process's <code>uid:gid</code> through. On Windows, Docker Desktop's uid mapping is unreliable, so it falls back to <code>0:0</code> and <code>EXECUTOR_USER</code> should be set explicitly. Timeouts run <code>docker kill</code> before <code>rm -f</code> so containers are not left behind.</p>
+    <h3>Artifacts and inputs</h3>
+    <ul>
+      <li>Artifacts are collected only from <code>/workspace/output</code>, as regular files, without following symlinks; <code>..</code>, absolute paths and drive letters are rejected, and destinations are re-validated with SHA-256 recomputed on the Python side.</li>
+      <li>Input files can only come from artifacts registered in the same tenant, mounted read-only (<code>:ro</code>), with the target path validated on both the Python and Rust sides.</li>
+      <li>Artifact downloads are fixed to <code>application/octet-stream</code> + attachment so user content is never rendered as HTML on the API origin.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>Boundary: Docker containers share the host kernel, so isolation strength depends on Docker and kernel configuration — it is not microVM-grade. Use the Firecracker backend when a separate kernel is required. If the executor process is compromised, the attack surface is the host account and Docker permissions running it.</p>
+    </div>
+  </section>
+
+  <section id="secrets">
+    <h2>Secrets</h2>
+    <ul>
+      <li>Secrets are encrypted with <strong>AES-256-GCM</strong> before storage. The key comes from <code>SECRETS_KEY</code> (base64, 32 bytes) and <strong>never lives in the database</strong>.</li>
+      <li>AAD binds tenant and name, so moving ciphertext across tenants fails to decrypt.</li>
+      <li>Writes return <strong>503</strong> when no key is configured — there is no plaintext fallback. Read endpoints expose names and versions only, never plaintext.</li>
+      <li><code>&#123;&#123;secret:NAME&#125;&#125;</code> in tool arguments is substituted at the last moment before execution; stored invocations, approvals and audit entries keep the template.</li>
+      <li><code>secret.use</code> audit records the name only; missing or unbound secrets all return <code>secret_forbidden</code> so callers cannot probe.</li>
+    </ul>
+  </section>
+
+  <section id="abac">
+    <h2>Resource authorization (ABAC)</h2>
+    <p>After RBAC, a second resource-rule layer applies: it is enabled per <code>(resource_type, action)</code>, defaults to deny once a rule exists, and <code>deny</code> beats <code>allow</code>. Resource attributes are limited to <code>owner_id</code> and <code>labels</code>, matched by equality — no expressions, so the rules cannot become an execution surface.</p>
+    <p>Denials write an <code>abac.deny</code> audit entry (rule, action, resource id) without resource content. <code>ABAC_ADMIN_BYPASS=true</code> (the default) exempts admins to prevent lockout; when false only platform superusers can recover.</p>
+  </section>
+
+  <section id="audit">
+    <h2>Tamper-evident audit</h2>
+    <p>Audit logs are append-only: no update or delete endpoint, and the ORM raises on UPDATE / DELETE. Each entry carries <code>(seq, prev_hash, entry_hash)</code>, forming a hash chain per tenant.</p>
+    <CodeBlock lang="bash" title="Verify the audit chain" code={verify} />
+    <p>The verify endpoint reports the first break: edited content, deleted middle entries and forged inserts all show up. External anchoring (<code>audit_anchors</code> plus file / HTTP backends) periodically writes <code>(seq, entry_hash)</code> outside the chain, and verification also checks that the current max <code>seq</code> is not behind the anchored one — which catches <strong>tail deletion</strong>.</p>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Boundary: a local anchor file can still be deleted. For real immutability, point <code>AUDIT_ANCHOR_PATH</code> at WORM / append-only storage or use the HTTP backend. Someone with full database write access can still recompute the chain unless anchors live outside it.</p>
+    </div>
+  </section>
+
+  <section id="egress">
+    <h2>Data egress</h2>
+    <p>Model requests and external MCP calls are data exits. With the tenant-level destination allowlist enabled, unlisted tenants or destinations are rejected before the request leaves, and structured logs record the decision and a destination digest.</p>
+    <CodeBlock lang="bash" title="backend/.env" code={egress} />
+    <p>Model entries match the full request URL, HTTP MCP entries match server name and URL, and stdio MCP entries match the server name. This covers OpenAI-compatible, Anthropic and Ollama model calls plus MCP calls from the tool gateway.</p>
+    <p>Content classification and per-category authorization are still pending: today the allowlist applies uniformly to everything sent to an approved destination.</p>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <p>Shipped does not mean hardened. These items still need work before production:</p>
+    <ul>
+      <li>KMS and rotation / recovery for the secrets encryption key.</li>
+      <li>Image and dependency scanning, executor network policy, penetration testing.</li>
+      <li>Data retention and deletion: cascading cleanup of derived data (indexes, chunks, previews, cache) and backup expiry.</li>
+      <li>Execution isolation strength: Docker is process-level isolation; move to Firecracker for a stronger boundary and validate it end to end on real KVM.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>This is a baseline plus gaps: acceptance criteria live in <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">docs/security.md</a>, and executor details in <code>docs/security-review-executor.md</code>.</p>
+    </div>
+  </section>
+</DocPageLayout>

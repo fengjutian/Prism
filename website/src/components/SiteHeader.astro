@@ -16,6 +16,8 @@ const en = lang === 'en';
 const prefix = en ? '/en' : '';
 const link = (hash: string) => (home ? hash : `${prefix}/${hash}`);
 const docsHref = `${prefix}/docs` || '/docs';
+const architectureHref = `${prefix}/docs/architecture`;
+const securityHref = `${prefix}/docs/security`;
 
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const altHref = altHrefProp ?? (en ? path.replace(/^\/en/, '') || '/' : `/en${path === '/' ? '' : path}`);
@@ -31,8 +33,8 @@ const labels = en
   </a>
   <nav class="desktop-nav" aria-label={en ? 'Main navigation' : '主导航'}>
     <a href={link('#capabilities')}>{labels.capabilities}</a>
-    <a href={link('#architecture')}>{labels.architecture}</a>
-    <a href={link('#security')}>{labels.security}</a>
+    <a href={architectureHref}>{labels.architecture}</a>
+    <a href={securityHref}>{labels.security}</a>
     <a href={docsHref} class:list={['nav-docs', { active: !home }]}>{labels.docs}</a>
     <a href={link('#start')}>{labels.start}</a>
   </nav>

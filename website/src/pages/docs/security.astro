@@ -1,0 +1,196 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'model', label: '安全模型' },
+  { id: 'auth', label: '认证与授权' },
+  { id: 'tenancy', label: '多租户隔离' },
+  { id: 'tools', label: '工具治理链' },
+  { id: 'executor', label: '隔离执行' },
+  { id: 'secrets', label: '凭据管理' },
+  { id: 'abac', label: '资源级授权' },
+  { id: 'audit', label: '审计防篡改' },
+  { id: 'egress', label: '数据外发' },
+  { id: 'boundaries', label: '边界与路线' },
+];
+
+const roles = `# viewer：只读
+# developer：写业务数据、调用已放行工具
+# admin：注册工具、维护策略、管理密钥
+
+# 创建一把只读密钥
+curl -X POST http://localhost:8000/api/v1/api-keys \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H 'Content-Type: application/json' \\
+  -d '{"name":"ci-viewer","role":"viewer"}'`;
+
+const egress = `# backend/.env
+DATA_EGRESS_ENABLED=true
+DATA_EGRESS_ALLOWLIST='{
+  "default": [
+    "model:https://api.example.com/v1/chat/completions",
+    "mcp:office:https://mcp.example.com/rpc"
+  ]
+}'`;
+
+const verify = `curl -H "Authorization: Bearer $API_KEY" \\
+  http://localhost:8000/api/v1/audit-logs/verify`;
+---
+
+<DocPageLayout
+  title="安全基线 — Prism 文档"
+  description="Prism 安全设计：默认拒绝的工具治理、三角色 RBAC、多租户隔离、隔离执行器、凭据加密、ABAC、审计哈希链与外发控制。"
+  kicker="DOCUMENTATION / SECURITY"
+  heading="安全基线"
+  intro="Agent 会调用工具、读取知识、执行命令，所以安全不能是部署后补的一层。这一页按边界说明 Prism 在认证、授权、执行、审计与外发上的具体机制，以及仍然存在的限制。"
+  lang="zh"
+  alternate="/en/docs/security"
+  active="security"
+  sections={sections}
+  source="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md"
+>
+  <section id="model">
+    <h2>安全模型</h2>
+    <p>Prism 的假设是：模型输出不可信，工具参数不可信，插件与 MCP 服务器也不完全可信。因此控制点放在服务端，按「谁在调用、调用什么、能碰到什么、留下什么证据」四件事分层处理。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>边界</th><th>机制</th><th>默认行为</th></tr></thead>
+        <tbody>
+          <tr><td>身份</td><td>API Key、密码会话、OIDC / LDAP</td><td>认证默认开启</td></tr>
+          <tr><td>权限</td><td>三角色 RBAC + 资源级 ABAC</td><td>未授权即拒绝</td></tr>
+          <tr><td>隔离</td><td>租户过滤 + 独立执行器</td><td>跨租户 404，执行器默认断网</td></tr>
+          <tr><td>工具</td><td>注册表 → Schema → 策略 → 审计 → 执行</td><td>deny-by-default</td></tr>
+          <tr><td>凭据</td><td>AES-256-GCM 加密存储，执行前注入</td><td>明文不落库</td></tr>
+          <tr><td>证据</td><td>追加式审计 + 哈希链 + 外部锚定</td><td>无更新/删除接口</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>更细的分级、外发矩阵与留存要求见仓库中的 <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">安全基线</a> 与 <code>docs/features/governance/</code>。</p>
+  </section>
+
+  <section id="auth">
+    <h2>认证与授权</h2>
+    <p>除 <code>/health</code>、<code>/docs</code>、<code>/openapi.json</code> 外，所有接口都要求凭据。API Key 支持 <code>Authorization: Bearer</code> 与 <code>X-API-Key</code>，数据库里只保存 SHA-256 摘要，明文仅在创建响应中出现一次。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>角色</th><th>能力</th></tr></thead>
+        <tbody>
+          <tr><td><code>viewer</code></td><td>只读 Agent、会话、消息、工具与审计</td></tr>
+          <tr><td><code>developer</code></td><td>写业务数据、发消息、调用<strong>已被放行</strong>的工具</td></tr>
+          <tr><td><code>admin</code></td><td>全部，含注册工具、维护策略、管理密钥</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>权限矩阵写死在代码里，不提供「改权限」接口；前端隐藏按钮不构成任何保护，校验只发生在服务端。</p>
+    <CodeBlock lang="bash" title="创建只读密钥" code={roles} />
+    <h3>OIDC 与成员关系</h3>
+    <p>OIDC 与 API Key 并存：凭据含两个点时按 JWT 校验，否则按 API Key 查库。后端只信任 IdP 的 JWKS（带 TTL 缓存与未知 <code>kid</code> 强制刷新），校验签名、<code>iss</code>、<code>aud</code>、<code>exp</code>、<code>nbf</code>；非法角色降级为默认角色。</p>
+    <p>租户成员的 role <strong>覆盖</strong> IdP 声称的角色，平台可以按租户降权或提权；<code>OIDC_REQUIRE_MEMBERSHIP=true</code> 可强制「必须先邀请」。</p>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p><code>AUTH_ENABLED=false</code> 等价于匿名管理员，只用于本地调试。生产环境必须保持默认开启，并显式配置 <code>BOOTSTRAP_ADMIN_API_KEY</code>，避免首次启动生成的凭据出现在日志里。</p>
+    </div>
+  </section>
+
+  <section id="tenancy">
+    <h2>多租户隔离</h2>
+    <p>所有业务表都带 <code>tenant_id</code>，租户来自 API Key 的归属或 OIDC 的 tenant claim。隔离不是靠每个查询自觉加 <code>where</code>，而是在数据访问层用 SQLAlchemy <code>with_loader_criteria</code> 统一施加，覆盖 <code>select</code>、<code>Session.get</code>、<code>count</code> 与显式 where。</p>
+    <ul>
+      <li>跨租户访问统一返回 <strong>404</strong>，不泄露资源是否存在。</li>
+      <li>唯一需要跨租户读的认证路径必须显式 <code>include_all_tenants=True</code>，绕过点因此在代码中可见。</li>
+      <li>有一条结构性测试要求所有模型都声明 <code>tenant_id</code>，避免新表漏掉隔离。</li>
+    </ul>
+  </section>
+
+  <section id="tools">
+    <h2>工具治理链</h2>
+    <p>每次工具调用固定经过五步，任何一步不通过都不会进入下一步：</p>
+    <CodeBlock lang="text" title="tool pipeline" code="Tool Registry → JSON Schema → Policy Engine → Audit → Execution" />
+    <ul>
+      <li><strong>deny-by-default</strong>：没有 allow 规则命中就拒绝，规则只能由服务端维护，模型无法写入。</li>
+      <li>只向模型暴露<strong>已被放行</strong>的工具；未放行的连 schema 都看不到。</li>
+      <li>注册工具不产生执行能力：<code>builtin</code> 只能在白名单内执行，<code>mcp</code> 只能引用运维声明的服务器，<code>executor</code> 必须经过 Docker 且默认关闭。</li>
+      <li>每次调用写 <code>ToolInvocation</code>，并至少写一条 <code>AuditLog</code>；审计只记参数<strong>键名</strong>，不记参数值。</li>
+      <li>超时由 <code>timeout_seconds</code> 控制；实现内部异常不向调用方泄露细节。</li>
+    </ul>
+    <h3>MCP 与 Skill 的信任边界</h3>
+    <p>MCP 服务器的启动命令只能由运维通过环境变量声明，API 无法写入 <code>command</code>；数据库里只保存服务器名，避免「注册工具」变成任意代码执行。MCP 工具与内建工具走同一条治理链。</p>
+    <p>Skill 内容会被拼进 system prompt，属于<strong>高信任输入</strong>：只有 admin 能写入，内容计入 <code>SKILL_MAX_CHARS</code>，停用或缺失的技能会在运行时跳过，并在 <code>run.started</code> 事件中记录实际生效列表。</p>
+  </section>
+
+  <section id="executor">
+    <h2>隔离执行</h2>
+    <p>需要执行命令时，工具类型为 <code>executor</code>，在独立沙箱中运行。镜像与运行时由工具定义约束，镜像名做白名单字符校验且不能以 <code>-</code> 开头，防止被 Docker 当成命令行选项。</p>
+    <h3>固定隔离参数</h3>
+    <ul>
+      <li><code>--network none</code>、<code>--read-only</code> + <code>--tmpfs /tmp</code>。</li>
+      <li><code>--cap-drop ALL</code>、<code>--security-opt no-new-privileges</code>。</li>
+      <li><code>--pids-limit</code>、内存与 CPU 上限、总时间上限。</li>
+      <li>只挂载本次 workspace，不挂 Docker Socket，不暴露云凭证与元数据服务。</li>
+    </ul>
+    <p>默认非 root：Python 侧把后端进程的 <code>uid:gid</code> 传给容器；Windows 上 Docker Desktop 的 uid 映射不可靠，默认 <code>0:0</code>，应显式设置 <code>EXECUTOR_USER</code>。超时先 <code>docker kill</code> 再 <code>rm -f</code>，避免容器残留。</p>
+    <h3>产物与输入</h3>
+    <ul>
+      <li>产物只从 <code>/workspace/output</code> 收集普通文件，不跟随符号链接，拒绝 <code>..</code>、绝对路径与盘符，落盘时再次校验并重算 SHA-256。</li>
+      <li>输入文件只能来自本租户登记过的产物，一律只读（<code>:ro</code>），目标路径在 Python 与 Rust 两侧各校验一次。</li>
+      <li>产物下载固定 <code>application/octet-stream</code> + attachment，避免用户内容在 API origin 下被当 HTML 渲染。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>边界：Docker 容器共享宿主机内核，隔离强度取决于 Docker 与内核配置，不是 microVM 级别。需要独立内核时使用 Firecracker 后端；执行器进程被攻破时，攻击面是宿主机账号与 Docker 权限。</p>
+    </div>
+  </section>
+
+  <section id="secrets">
+    <h2>凭据管理</h2>
+    <ul>
+      <li>凭据用 <strong>AES-256-GCM</strong> 加密后入库，密钥来自环境变量 <code>SECRETS_KEY</code>（base64 的 32 字节），<strong>不在数据库中</strong>。</li>
+      <li>AAD 绑定「租户 + 名称」，跨租户搬运密文会解密失败。</li>
+      <li>未配置密钥时写入返回 <strong>503</strong>，不降级成明文；读接口只返回名称与版本，没有「取回明文」的端点。</li>
+      <li>工具参数里的 <code>&#123;&#123;secret:NAME&#125;&#125;</code> 在执行前一刻替换；落库的 invocation、审批与审计都是模板，明文不落库。</li>
+      <li><code>secret.use</code> 审计只记名称；未绑定或已不存在的 secret 统一返回 <code>secret_forbidden</code>，不区分原因。</li>
+    </ul>
+  </section>
+
+  <section id="abac">
+    <h2>资源级授权（ABAC）</h2>
+    <p>RBAC 之后<strong>再</strong>过一层资源规则：按 <code>(resource_type, action)</code> 显式开启，一旦有规则就默认拒绝，<code>deny</code> 优先于 <code>allow</code>。资源属性只有 <code>owner_id</code> 与 <code>labels</code>，规则匹配是等值比较，不接受表达式，避免规则本身变成执行面。</p>
+    <p>拒绝会写 <code>abac.deny</code> 审计（规则名、动作、资源 id），但不记录资源内容。<code>ABAC_ADMIN_BYPASS=true</code>（默认）让 admin 不受资源规则约束以避免自锁；设为 false 后只有平台超管兜底。</p>
+  </section>
+
+  <section id="audit">
+    <h2>审计防篡改</h2>
+    <p>审计日志只追加：没有更新或删除接口，ORM 层对 UPDATE / DELETE 直接抛错。每条记录带 <code>(seq, prev_hash, entry_hash)</code>，按租户构成哈希链。</p>
+    <CodeBlock lang="bash" title="校验审计链" code={verify} />
+    <p>校验接口能指出首个断裂点：改内容、删中间、插伪造都会暴露。外部锚定（<code>audit_anchors</code> + file / HTTP 后端）定期把 <code>(seq, entry_hash)</code> 写入链外介质，校验时额外检查「当前最大 seq 是否小于已锚定 seq」，从而发现<strong>尾部删除</strong>。</p>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>边界：本地文件锚点仍可能被删；要真正不可变，把 <code>AUDIT_ANCHOR_PATH</code> 指到 WORM / append-only 介质，或使用 HTTP 后端。拥有数据库完整写权限的人仍可重算整条链，除非锚点在外部。</p>
+    </div>
+  </section>
+
+  <section id="egress">
+    <h2>数据外发</h2>
+    <p>模型请求与外部 MCP 调用都是数据出口。开启租户级目的地白名单后，未列出的租户或目的地会在请求发出前被拒绝，结构化日志记录策略结果与目的地摘要。</p>
+    <CodeBlock lang="bash" title="backend/.env" code={egress} />
+    <p>模型条目匹配完整请求 URL，HTTP MCP 条目匹配服务器名与 URL，stdio MCP 条目匹配服务器名。这层检查覆盖 OpenAI 兼容、Anthropic、Ollama 的模型请求与工具网关的 MCP 调用。</p>
+    <p>内容分级与按类别授权仍待实现：当前白名单对发送到同一目的地的所有负载统一生效。</p>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界与路线</h2>
+    <p>已落地不等于可以跳过部署加固。以下项目仍是上线前需要补的：</p>
+    <ul>
+      <li>KMS 与凭据加密密钥的轮换、恢复流程。</li>
+      <li>镜像与依赖扫描、执行器网络策略、渗透测试。</li>
+      <li>数据留存与删除：派生数据（索引、分块、预览、缓存）的级联清理与备份到期策略。</li>
+      <li>执行隔离强度：Docker 是进程级隔离，需要更强边界时切 Firecracker，并在真实 KVM 上完成端到端验证。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>安全基线是「基线 + 差距」：具体验收口径见 <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">docs/security.md</a>，执行器细节见 <code>docs/security-review-executor.md</code>。</p>
+    </div>
+  </section>
+</DocPageLayout>

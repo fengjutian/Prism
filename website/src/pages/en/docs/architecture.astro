@@ -1,0 +1,161 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'principles', label: 'Design principles' },
+  { id: 'structure', label: 'Structure' },
+  { id: 'modules', label: 'Module boundaries' },
+  { id: 'runtime', label: 'Runtime flow' },
+  { id: 'protocols', label: 'Protocols' },
+  { id: 'deployment', label: 'Deployment path' },
+  { id: 'status', label: 'Implementation status' },
+];
+
+const structure = `Browser
+  React + TypeScript
+  Dashboard / Agent Studio / Workflow Editor / SDK / CLI
+        │  REST / SSE
+Agent Core
+  Python + FastAPI
+  API Layer · Agent Runtime · Model Gateway · Tool Registry
+  Context & Memory · Workflow Engine · Policy Engine
+        │  stdin/stdout, JSON, schema_version=1
+Executor
+  Rust
+  Sandbox Manager · Process Manager · Filesystem · Resource Limits`;
+
+const pipeline = `validate agent & conversation
+  → create run_id
+  → load prompt & history
+  → assemble context
+  → call model
+  → validate tool call (JSON Schema)
+  → authorize (policy)
+  → execute tool
+  → feed result back
+  → finish or continue
+  → persist events & result`;
+---
+
+<DocPageLayout
+  title="Architecture — Prism docs"
+  description="How Prism is put together: control plane, agent core and Rust executor boundaries, runtime flow, cross-language protocols and the deployment path."
+  kicker="DOCUMENTATION / ARCHITECTURE"
+  heading="Prism architecture"
+  intro="Three runtimes, one governance chain. This page explains how the control plane assembles agent context and tool calls, how the executor isolates commands, and which capabilities are already implemented."
+  lang="en"
+  alternate="/docs/architecture"
+  active="architecture"
+  sections={sections}
+  source="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md"
+>
+  <section id="principles">
+    <h2>Design principles</h2>
+    <p>Prism separates the product UI, agent orchestration and command execution into three independently replaceable parts, connected by explicit protocols. The goal is not a microservice count — it is letting each layer be audited, constrained and replaced on its own.</p>
+    <ul>
+      <li><strong>Clear boundaries</strong>: TypeScript for the interface, Python for orchestration and policy, Rust for execution and resource limits.</li>
+      <li><strong>Replaceable</strong>: model gateways, execution backends, databases and integrations can be swapped without betting on one vendor.</li>
+      <li><strong>Secure by default</strong>: every tool call passes registry, schema, policy and audit before execution.</li>
+      <li><strong>Open protocols</strong>: OpenAPI and JSON Schema define contracts across languages; every event carries a schema version.</li>
+      <li><strong>Incremental adoption</strong>: start on SQLite and a single process, then add PostgreSQL, Redis and a dedicated executor when needed.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>The architecture document describes the <strong>target design</strong>, not a complete inventory of what ships. The workflow engine, Temporal, Qdrant and MinIO are not integrated yet; the status section and README reflect what actually runs.</p>
+    </div>
+  </section>
+
+  <section id="structure">
+    <h2>Structure</h2>
+    <p>The control plane understands intent and governs calls; the execution plane only finishes a command that has already been authorized. They share neither memory nor a database connection.</p>
+    <CodeBlock lang="text" title="process boundaries" code={structure} />
+    <p>Infrastructure is added as needed: PostgreSQL for business data, Redis for cache, locks and rate limiting, OpenTelemetry for traces and metrics. Temporal, Qdrant and MinIO belong to the target design for long-running work, vector search and object storage.</p>
+  </section>
+
+  <section id="modules">
+    <h2>Module boundaries</h2>
+    <p>Each module exposes one input and one output shape, which keeps “anything can read any conversation” from creeping in.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Module</th><th>Input</th><th>Output</th><th>Language</th></tr></thead>
+        <tbody>
+          <tr><td>Agent API</td><td>HTTP</td><td>DTO</td><td>Python</td></tr>
+          <tr><td>Agent Runtime</td><td>Agent + History + Input</td><td>Response / Events</td><td>Python</td></tr>
+          <tr><td>Model Gateway</td><td>ModelRequest</td><td>ModelResponse</td><td>Python</td></tr>
+          <tr><td>Tool Registry</td><td>ToolCall</td><td>Validated Tool</td><td>Python</td></tr>
+          <tr><td>Policy Engine</td><td>Principal + Action + Resource</td><td>Allow / Deny</td><td>Python</td></tr>
+          <tr><td>Executor Client</td><td>ExecutionRequest</td><td>ExecutionResult</td><td>Python</td></tr>
+          <tr><td>Sandbox Runtime</td><td>ExecutionRequest</td><td>ExecutionResult</td><td>Rust</td></tr>
+          <tr><td>Studio</td><td>User actions</td><td>API requests</td><td>React</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="runtime">
+    <h2>Runtime flow</h2>
+    <p>A run is a one-way pipeline; no step can be skipped:</p>
+    <CodeBlock lang="text" title="agent runtime" code={pipeline} />
+    <p>The model can only propose a call — it can never grant itself permission. The tool loop is bounded by <code>MAX_TOOL_ITERATIONS</code>, and tools without an allow rule are not even included in the list the model sees.</p>
+    <p>Since V0.3, tools with <code>execution_type=executor</code> run in isolated containers. Artifacts land in <code>ARTIFACT_DIR/&lt;tenant&gt;/&lt;invocation_id&gt;/</code> and are re-validated for path and hash after being written.</p>
+  </section>
+
+  <section id="protocols">
+    <h2>Protocols</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Boundary</th><th>Protocol</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Browser ↔ backend</td><td>REST / SSE</td><td>JSON requests; SSE streams run events with reconnect and read-only replay</td></tr>
+          <tr><td>Python ↔ Rust</td><td>stdin / stdout JSON</td><td>Versioned contract <code>schema_version=1</code>, one executor process per call</td></tr>
+          <tr><td>Type contracts</td><td>OpenAPI / JSON Schema</td><td>Pydantic on the Python side, Serde on Rust, generated TypeScript for the frontend</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The backend spawns an executor process per call, and the Rust side enforces the timeout by killing the container. Every event carries <code>schema_version</code> so upgrades can stay compatible.</p>
+  </section>
+
+  <section id="deployment">
+    <h2>Deployment path</h2>
+    <p>The same codebase grows from a laptop to a cluster by replacing only the infrastructure it needs:</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Stage</th><th>Data &amp; dependencies</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Local</td><td>SQLite + single FastAPI process</td><td>Default Mock Provider, no model key required</td></tr>
+          <tr><td>Small production</td><td>PostgreSQL + Redis</td><td>Redis handles cache, locks and shared quotas</td></tr>
+          <tr><td>Governed execution</td><td>Docker / gVisor / Firecracker</td><td>Executor runs on a controlled host or runner with Docker access</td></tr>
+          <tr><td>Target shape</td><td>Temporal + Qdrant + MinIO</td><td>Long-running work, vector search and object storage (not integrated)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Alembic is the only owner of schema changes and runs <code>upgrade head</code> on startup. SQLite runs in WAL mode so run writes and event replay do not block each other.</p>
+  </section>
+
+  <section id="status">
+    <h2>Implementation status</h2>
+    <p>So a diagram never implies capability, implementation is tracked separately:</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Capability</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>REST API, agent runtime, run / run events</td><td>Shipped</td><td>Tool loop and event persistence</td></tr>
+          <tr><td>Tool registry, policy, MCP, skills</td><td>Shipped</td><td>Deny by default; audit records argument names only</td></tr>
+          <tr><td>SSE with reconnect</td><td>Shipped</td><td>Replays persisted events; incremental text is not stored</td></tr>
+          <tr><td>Multi-tenancy, OIDC, ABAC</td><td>Shipped</td><td>Tenant filtering enforced at the data layer</td></tr>
+          <tr><td>PostgreSQL / MySQL, Redis rate limits</td><td>Shipped</td><td>One Alembic migration set for all backends</td></tr>
+          <tr><td>OpenTelemetry</td><td>Shipped</td><td>Spans carry identifiers and counts, never prompts or keys</td></tr>
+          <tr><td>Rust executor (Docker / gVisor / Firecracker)</td><td>Shipped</td><td>Firecracker has not been end-to-end validated on real KVM</td></tr>
+          <tr><td>Workflow engine, Temporal</td><td>Not integrated</td><td>Cron and run events cover automation today</td></tr>
+          <tr><td>Qdrant, MinIO</td><td>Not integrated</td><td>Vector search and artifact storage use built-in implementations</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>For a line-by-line comparison, the repository's <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md">docs/architecture.md</a> and README are authoritative; this page follows the implementation.</p>
+    </div>
+  </section>
+</DocPageLayout>
