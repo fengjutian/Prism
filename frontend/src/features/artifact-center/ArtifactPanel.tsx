@@ -19,8 +19,8 @@ import type {Artifact, SensitivityLevel} from "../../types";
 import {fileSize, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {VisibleWatermark} from "../../shared/ui/VisibleWatermark";
-import {ArtifactImage} from "../artifacts/ArtifactImage";
-import {artifactFilename, isImageArtifact} from "../artifacts/artifactMedia";
+import {ArtifactImage} from "../../shared/ui/ArtifactImage";
+import {artifactFilename, isImageArtifact} from "../../shared/artifactMedia";
 
 export function ArtifactPanel({
   onError,
@@ -80,7 +80,7 @@ export function ArtifactPanel({
     }
   }
 
-  /** 只有 Word 文档能预览——服务端目前只支持 docx。 */
+  /** 只有 Word 文档能预览成 Markdown——服务端目前只支持 docx。 */
   function previewable(item: Artifact) {
     return item.path.toLowerCase().endsWith(".docx");
   }

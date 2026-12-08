@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api, downloadArtifact} from "../../../api";
-import {ArtifactImage, ArtifactThumbnail} from "../../artifacts/ArtifactImage";
-import {artifactFilename, isImageArtifact} from "../../artifacts/artifactMedia";
+import {ArtifactImage, ArtifactThumbnail} from "../../../shared/ui/ArtifactImage";
+import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
 import {Button, Drawer, Modal, Space, Spin} from "../../../shared/ui/kit";
