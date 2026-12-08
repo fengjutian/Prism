@@ -79,6 +79,21 @@ GET /tool-invocations/{invocation_id}/artifacts
 并且用 `user-select:text` 保证**可以手动选中复制**——
 剪贴板 API 在非安全上下文里可能不可用，不能把它当唯一入口。
 
+### 3.3 会话里的「产物」抽屉：文件浏览器 + 产物列表
+
+`frontend/src/features/chat/composer/ChatArtifacts.tsx` 打开后是两个页签：
+
+- **文件**（默认）：`WorkspaceBrowser` 只读浏览该 Agent 的**工作目录**（桌面端选中的
+  那个文件夹，`LOCAL_DIRECTORY_CONFIG_FILE`）。面包屑 + 文件夹/文件两列（大小、修改时间），
+  点文件夹进下一层，图片点「预览」直接出大图，其他文件走下载。数据来自
+  `GET /agents/{agent_id}/workspace`；授权快照与 Agent 记录不一致时返回 409，
+  界面提示重新授权。
+- **产物**：执行器产出（`ToolArtifact`）的完整列表，按 Agent 跨会话拉全量。
+
+为什么要有第一页：`产物` 只覆盖执行器写进 `output/` 的文件，而用户眼里的「产物」
+常常是工作目录里已有的 `assets/`、`reference/`、`home.txt` 这些文件——它们既不进
+产物索引，以前也没有任何界面入口，于是「产物」看起来是空的。
+
 ## 4. 边界（不做什么）
 
 - **不返回文件内容**。列表只有索引，内容一律走下载接口。

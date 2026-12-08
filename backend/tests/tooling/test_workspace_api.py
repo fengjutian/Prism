@@ -48,9 +48,7 @@ def test_lists_root_with_directories_first(client, folder, granted_agent):
 
 
 def test_lists_subdirectory(client, folder, granted_agent):
-    response = client.get(
-        f"/api/v1/agents/{granted_agent['id']}/workspace", params={"path": "assets"}
-    )
+    response = client.get(f"/api/v1/agents/{granted_agent['id']}/workspace", params={"path": "assets"})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["path"] == "assets"
