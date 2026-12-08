@@ -28,7 +28,7 @@ ALLOW = "allow"
 DENY = "deny"
 # 匹配任意工具名的通配规则。
 ANY_TOOL = "*"
-# Browser observation uses a managed profile and artifact storage. These tools
+# These browser actions use a managed profile and artifact storage. They
 # still require explicit policy authorization, like other browser tools.
 DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "echo",
@@ -36,6 +36,7 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.navigate",
     "browser.dom_tree",
     "browser.screenshot",
+    "browser.click",
 }
 
 

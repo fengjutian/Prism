@@ -121,7 +121,7 @@ def test_explicit_deny_rule_wins(client, agent, allow_echo):
     assert body["error_code"] == "policy_denied"
 
 
-def test_directory_isolation_allows_only_authorized_browser_observation(monkeypatch):
+def test_directory_isolation_defers_supported_browser_tools_to_policy(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock
 
@@ -133,13 +133,13 @@ def test_directory_isolation_allows_only_authorized_browser_observation(monkeypa
     decision = Mock()
     monkeypatch.setattr(engine, "evaluate", decision)
 
-    for name in ("browser.navigate", "browser.dom_tree", "browser.screenshot"):
+    for name in ("browser.navigate", "browser.dom_tree", "browser.screenshot", "browser.click"):
         tool = SimpleNamespace(name=name, execution_type="builtin")
         assert engine.evaluate_tool(agent_id="agent", tool=tool) is decision.return_value
         decision.assert_called_with(agent_id="agent", tool_name=name)
 
     decision.reset_mock()
-    tool = SimpleNamespace(name="browser.click", execution_type="builtin")
+    tool = SimpleNamespace(name="browser.fill", execution_type="builtin")
     assert not engine.evaluate_tool(agent_id="agent", tool=tool).allowed
     decision.assert_not_called()
 

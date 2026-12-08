@@ -131,6 +131,8 @@ export function ToolsPanel({
   const [chain, setChain] = useState<AuditVerifyResult | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
+  const [agentToolsPage, setAgentToolsPage] = useState(1);
+  const [agentToolsPageSize, setAgentToolsPageSize] = useState(8);
   const [policyFeedback, setPolicyFeedback] = useState<{
     agentId: string;
     type: "success" | "warning" | "error";
@@ -1415,6 +1417,7 @@ export function ToolsPanel({
                   value={agentId}
                   onChange={(id) => {
                     setPolicyFeedback(undefined);
+                    setAgentToolsPage(1);
                     setAgentId(id);
                   }}
                   disabled={busy}
@@ -1429,7 +1432,10 @@ export function ToolsPanel({
                   rowKey="name"
                   size="small"
                   columns={agentToolColumns}
-                  dataSource={agentTools}
+                  dataSource={agentTools.slice(
+                    (agentToolsPage - 1) * agentToolsPageSize,
+                    agentToolsPage * agentToolsPageSize,
+                  )}
                   pagination={false}
                   scroll={{x: 520}}
                   locale={{
@@ -1441,6 +1447,20 @@ export function ToolsPanel({
                     ),
                   }}
                 />
+
+                {agentTools.length > 8 && (
+                  <Pagination
+                    current={agentToolsPage}
+                    pageSize={agentToolsPageSize}
+                    pageSizeOptions={[8, 16, 32]}
+                    total={agentTools.length}
+                    showTotal={(count) => t("共 {0} 个工具", count)}
+                    onChange={(page, pageSize) => {
+                      setAgentToolsPage(pageSize === agentToolsPageSize ? page : 1);
+                      setAgentToolsPageSize(pageSize);
+                    }}
+                  />
+                )}
 
                 <Typography.Title level={5} style={{marginTop: 20}}>
                   {t("最近审计")}
