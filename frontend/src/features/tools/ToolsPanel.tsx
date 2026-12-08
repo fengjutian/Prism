@@ -131,6 +131,11 @@ export function ToolsPanel({
   const [chain, setChain] = useState<AuditVerifyResult | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
+  const [policyFeedback, setPolicyFeedback] = useState<{
+    agentId: string;
+    type: "success" | "warning" | "error";
+    message: string;
+  }>();
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -648,11 +653,27 @@ export function ToolsPanel({
   async function decide(toolName: string, effect: "allow" | "deny") {
     if (!agentId) return;
     setBusy(true);
+    setPolicyFeedback(undefined);
+    let saved = false;
     try {
       await api.createPolicyRule({agent_id: agentId, tool_name: toolName, effect, priority: 100});
-      await reloadAgentTools(agentId);
+      saved = true;
+      const {items} = await api.agentTools(agentId);
+      setAgentTools(items);
+      const current = items.find((item) => item.name === toolName);
+      const effective = current?.allowed === (effect === "allow");
+      setPolicyFeedback({
+        agentId,
+        type: effective ? "success" : "warning",
+        message: `${toolName} · ${effective
+          ? t("授权规则已保存并生效")
+          : t("授权规则已保存，但未达到预期裁决")}${current?.reason ? ` · ${current.reason}` : ""}`,
+      });
       await reload();
     } catch (err) {
+      setPolicyFeedback({agentId, type: "error", message: `${toolName} · ${saved
+        ? t("授权规则已保存，但刷新失败")
+        : t("授权规则保存失败")}`});
       onError(err);
     } finally {
       setBusy(false);
@@ -1392,11 +1413,18 @@ export function ToolsPanel({
                 <Select
                   id="agent-select"
                   value={agentId}
-                  onChange={setAgentId}
+                  onChange={(id) => {
+                    setPolicyFeedback(undefined);
+                    setAgentId(id);
+                  }}
+                  disabled={busy}
                   style={{width: "100%", marginBottom: 14}}
                   aria-label="Agent"
                   options={agents.map((item) => ({value: item.id, label: item.name}))}
                 />
+                {policyFeedback?.agentId === agentId && (
+                  <Alert showIcon type={policyFeedback.type} message={policyFeedback.message} />
+                )}
                 <Table<AgentTool>
                   rowKey="name"
                   size="small"
