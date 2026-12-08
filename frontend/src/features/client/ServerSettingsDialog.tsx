@@ -141,7 +141,7 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
     >
       <div className="server-dialog">
         {backend && (
-          <div className="server-dialog-preview">
+          <div className="server-dialog-preview server-process-details">
             <strong>{t("当前后端")} · {serverAddress()}</strong>
             <div>PID {backend.pid} · {t("启动时间")} {new Date(backend.started_at).toLocaleString()}</div>
             <div>{backend.version} · <code>{backend.commit}</code></div>

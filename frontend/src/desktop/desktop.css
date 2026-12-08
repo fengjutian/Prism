@@ -1050,6 +1050,13 @@ body {
   color: var(--muted);
 }
 
+.server-process-details {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .server-dialog-preview code {
   min-width: 0;
   overflow-wrap: anywhere;
