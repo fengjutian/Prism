@@ -556,6 +556,15 @@
 .workspace-page > .workspace-tabs {
   min-height: 0;
 }
+.workspace-page.confidentiality-page,
+.workspace-page.git-roots-page {
+  grid-template-rows: auto minmax(min-content, 1fr);
+  gap: 12px;
+}
+.confidentiality-notices {
+  display: grid;
+  gap: 8px;
+}
 .workspace-page.memory-page,
 .workspace-page.artifacts-page,
 .workspace-page.channels-page,

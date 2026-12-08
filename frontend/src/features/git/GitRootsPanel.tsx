@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Alert, Button, Card, Empty, Input, Space, Table, Tag, Typography} from "../../shared/ui/kit";
+import {Alert, Button, Empty, Input, Space, Table, Tabs, Tag, Typography} from "../../shared/ui/kit";
 import type {TableColumnsType} from "../../shared/ui/kit";
 import {ArrowRight, FolderGit2, Plus, Trash2} from "lucide-react";
 import {api} from "../../api";
@@ -138,7 +138,7 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
   }
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page git-roots-page">
       <Alert
         type="info"
         showIcon
@@ -148,69 +148,83 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
         )}
       />
 
-      <Card size="small" title={t("允许的仓库目录")}>
-        <div className="stack">
-          <Space.Compact style={{width: "100%"}}>
-            <Input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onPressEnter={() => void add()}
-              placeholder={t("仓库目录的绝对路径，例如 D:/github/my-repo")}
-              disabled={busy}
-            />
-            <Button
-              type="primary"
-              icon={<Plus size={16} />}
-              disabled={busy || !draft.trim()}
-              onClick={() => void add()}
-            >
-              {t("添加")}
-            </Button>
-          </Space.Compact>
-          <small className="muted">
-            {t("平台只接受已存在的目录。不是 git 仓库也可以先加，建好仓库后会自动识别。")}
-          </small>
+      <Tabs
+        className="workspace-tabs"
+        items={[
+          {
+            key: "git-roots",
+            label: t("允许的仓库目录"),
+            children: (
+              <div className="workspace-tabs-pane stack">
+                <Space.Compact style={{width: "100%"}}>
+                  <Input
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onPressEnter={() => void add()}
+                    placeholder={t("仓库目录的绝对路径，例如 D:/github/my-repo")}
+                    disabled={busy}
+                  />
+                  <Button
+                    type="primary"
+                    icon={<Plus size={16} />}
+                    disabled={busy || !draft.trim()}
+                    onClick={() => void add()}
+                  >
+                    {t("添加")}
+                  </Button>
+                </Space.Compact>
+                <small className="muted">
+                  {t("平台只接受已存在的目录。不是 git 仓库也可以先加，建好仓库后会自动识别。")}
+                </small>
 
-          <Table<GitRootEntry>
-            rowKey="path"
-            size="small"
-            columns={columns}
-            dataSource={data?.roots ?? []}
-            pagination={false}
-            scroll={{x: 640}}
-            locale={{
-              emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={t("还没有任何仓库目录，代码仓库页会显示为未开放。")}
+                <Table<GitRootEntry>
+                  rowKey="path"
+                  size="small"
+                  columns={columns}
+                  dataSource={data?.roots ?? []}
+                  pagination={false}
+                  scroll={{x: 640}}
+                  locale={{
+                    emptyText: (
+                      <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={t("还没有任何仓库目录，代码仓库页会显示为未开放。")}
+                      />
+                    ),
+                  }}
                 />
-              ),
-            }}
-          />
 
-          {data?.enabled && (
-            <Button icon={<ArrowRight size={16} />} onClick={() => navigate("/git")}>
-              {t("前往代码仓库")}
-            </Button>
-          )}
-        </div>
-      </Card>
-
-      <Card size="small" title={t("为什么只能由超管配置")}>
-        <Space direction="vertical" size={6}>
-          <Typography.Text type="secondary">
-            {t(
-              "平台是多租户的：一条路径写进来，所有能调用 git 工具的人都会按它操作，而暂存与提交会真的改动磁盘上的代码。",
-            )}
-          </Typography.Text>
-          <Typography.Text type="secondary">
-            {t("运维也可以直接写 .env 的 GIT_REPOSITORY_ROOTS，那条基线在这里删不掉。")}
-          </Typography.Text>
-          <Typography.Text type="secondary">
-            <FolderGit2 size={14} /> {t("配置保存在本机的 artifacts/config 下，重启后仍然有效。")}
-          </Typography.Text>
-        </Space>
-      </Card>
+                {data?.enabled && (
+                  <Button icon={<ArrowRight size={16} />} onClick={() => navigate("/git")}>
+                    {t("前往代码仓库")}
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+          {
+            key: "git-roots-permissions",
+            label: t("为什么只能由超管配置"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <Space direction="vertical" size={6}>
+                  <Typography.Text type="secondary">
+                    {t(
+                      "平台是多租户的：一条路径写进来，所有能调用 git 工具的人都会按它操作，而暂存与提交会真的改动磁盘上的代码。",
+                    )}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {t("运维也可以直接写 .env 的 GIT_REPOSITORY_ROOTS，那条基线在这里删不掉。")}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    <FolderGit2 size={14} /> {t("配置保存在本机的 artifacts/config 下，重启后仍然有效。")}
+                  </Typography.Text>
+                </Space>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

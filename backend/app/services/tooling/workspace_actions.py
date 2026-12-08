@@ -37,8 +37,19 @@ DIAGNOSE = "workspace.preview.diagnose"
 SMOKE = "workspace.smoke_test"
 TRACE = "workspace.trace_style"
 RESPONSIVE = "workspace.check_responsive"
-DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE}
+LAYOUT = "workspace.compare_layout"
+LINKS = "workspace.verify_links"
+DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE, LAYOUT, LINKS}
+VIEW_SIZE = {"type": "integer", "minimum": 240, "maximum": 3840}
+LAYOUT_REFERENCE = schema({
+    **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
+    "styles": {"type": "object", "additionalProperties": {"type": "string"}},
+    "viewport": schema({"width": VIEW_SIZE, "height": VIEW_SIZE}, ["width", "height"]),
+}, ["x", "y", "width", "height", "viewport"])
 TOOLS = {
+    LAYOUT: ("比较预览中的元素与 browser.capture_layout 返回的参考布局。差值为预览值减参考值。",
+             schema({"selector": STRING, "reference": LAYOUT_REFERENCE}, ["selector", "reference"])),
+    LINKS: ("检查当前预览入口页面的站内链接、页内锚点和静态资源引用。", schema({})),
     TRACE: ("追踪预览中一个 CSS 选择器对应元素的指定属性，返回计算值、直接匹配的声明和源码位置。",
             schema({"selector": STRING, "property": STRING,
                     "width": {"type":"integer","minimum":240,"maximum":3840},
@@ -99,7 +110,7 @@ def register(db, names):
                 input_schema=input_schema,
                 execution_type="builtin",
                 enabled=True,
-                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE},
+                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS},
                 timeout_seconds=60,
             )
         )

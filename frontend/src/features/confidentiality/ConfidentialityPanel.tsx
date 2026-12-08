@@ -165,27 +165,28 @@ export function ConfidentialityPanel({
   ];
 
   return (
-    <div className="workspace-page">
-      <Alert
-        type="info"
-        showIcon
-        style={{marginBottom: 12}}
-        message={t(
-          "默认关闭。关闭时所有数据按 L1 处理，行为与未引入分级时完全一致；打开后，级别参与外发、授权与审计判定。",
-        )}
-      />
+    <div className="workspace-page confidentiality-page">
+      <div className="confidentiality-notices">
+        <Alert
+          type="info"
+          showIcon
+          message={t(
+            "默认关闭。关闭时所有数据按 L1 处理，行为与未引入分级时完全一致；打开后，级别参与外发、授权与审计判定。",
+          )}
+        />
 
-      {settings &&
-        (settings.sources.sensitivity_enabled === "env" ||
-          settings.sources.default_sensitivity === "env") && (
-          <Alert
-            type="warning"
-            showIcon
-            style={{marginBottom: 12}}
-            message={t("有配置被环境变量钉死：环境变量优先级最高，页面上的修改不会生效。请改 .env 后重启。")}
-          />
-        )}
-
+        {settings &&
+          (settings.sources.sensitivity_enabled === "env" ||
+            settings.sources.default_sensitivity === "env") && (
+            <Alert
+              type="warning"
+              showIcon
+              message={t(
+                "有配置被环境变量钉死：环境变量优先级最高，页面上的修改不会生效。请改 .env 后重启。",
+              )}
+            />
+          )}
+      </div>
       <Tabs
         className="workspace-tabs"
         defaultActiveKey="classification"

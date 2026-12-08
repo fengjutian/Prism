@@ -90,6 +90,7 @@ WRITE_TOOL_NAMES = (
 )
 
 BROWSER_TOOL_NAMES = (
+    "browser.wait_for_stable",
     "browser.capture_state",
     "browser.network_summary",
     "browser.capture_layout",
@@ -138,6 +139,11 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
+    BrowserTool("browser.wait_for_stable", "等待目标可见、字体和可见图片加载完成，采样布局连续稳定至少 300 毫秒。",
+                {"type": "object", "properties": {
+                    "selector": {"type": "string", "minLength": 1, "maxLength": 512},
+                    "timeout_ms": {"type": "integer", "minimum": 500, "maximum": 15000}},
+                 "additionalProperties": False}, True),
     BrowserTool("browser.capture_state", "同一次操作记录当前页面 URL、视口、DOM 树和截图产物。",
                 {"type": "object", "properties": {}, "additionalProperties": False}, True),
     BrowserTool("browser.network_summary", "汇总当前文档的资源类型、状态及加载耗时。",
@@ -516,6 +522,13 @@ async def run_browser_tool(
     # 并发工具调用都会落到同一个 Chrome，不串行就会互相把页面切走。
     async with sessions.action_guard(profile):
         session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
+        if tool_name == "browser.wait_for_stable":
+            from app.services.browser.stability import wait_for_stable
+
+            await _after_action(session, profile, tool_name)
+            data = await wait_for_stable(session._internal.client, **kwargs)
+            await _after_action(session, profile, tool_name)
+            return {"success": True, "content": data}
         if tool_name in {"browser.capture_state", "browser.network_summary"}:
             from app.services.browser.observation import observe
 
@@ -562,6 +575,11 @@ _METHOD_NAME = {BROWSER_DOM_TOOL: "dom_tree"}
 
 def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """校验模型给的参数，并翻译成上游 Session 方法的关键字参数。"""
+    if tool_name == "browser.wait_for_stable":
+        timeout = arguments.get("timeout_ms", 5000)
+        if type(timeout) is not int or not 500 <= timeout <= 15000:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "等待时间须为 500 至 15000 毫秒", status_code=422)
+        return {"selector": arguments.get("selector"), "timeout_ms": timeout}
     if tool_name in {"browser.capture_state", "browser.network_summary"}:
         return {}
     if tool_name == "browser.capture_layout":

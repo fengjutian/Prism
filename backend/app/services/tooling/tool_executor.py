@@ -207,7 +207,8 @@ async def _execute_builtin(
             from app.services.tooling.preview_bundle import bundle
 
             return await asyncio.to_thread(bundle, arguments["entry"], directory_grant_key)
-        if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE, workspace_actions.TRACE, workspace_actions.RESPONSIVE}:
+        if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE, workspace_actions.TRACE,
+                         workspace_actions.RESPONSIVE, workspace_actions.LAYOUT, workspace_actions.LINKS}:
             from app.services.browser.tools import browser_enabled
             from app.services.tooling.preview_checks import inspect_preview, save_evidence
 
@@ -216,10 +217,12 @@ async def _execute_builtin(
             status = await asyncio.to_thread(workspace_actions.preview, workspace_actions.STATUS, {}, agent_id, directory_grant_key)
             if not status.get("ready"):
                 raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "请先启动可访问的项目预览", status_code=422)
-            if tool.name in {workspace_actions.TRACE, workspace_actions.RESPONSIVE}:
+            if tool.name not in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE}:
                 from app.services.tooling.preview_styles import check_responsive, trace_style
+                from app.services.tooling.preview_validation import compare_layout, verify_links
 
-                inspection = trace_style if tool.name == workspace_actions.TRACE else check_responsive
+                inspection = {workspace_actions.TRACE: trace_style, workspace_actions.RESPONSIVE: check_responsive,
+                              workspace_actions.LAYOUT: compare_layout, workspace_actions.LINKS: verify_links}[tool.name]
                 report, images = await asyncio.to_thread(inspect_preview, status["url"], inspection=inspection, arguments=arguments)
                 if artifact_store and invocation_id and run_id:
                     for view, image in zip(report.get("viewports", []), images, strict=True):

@@ -44,6 +44,7 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.scroll",
     "browser.hover",
     "browser.wait",
+    "browser.wait_for_stable",
     "browser.go_back",
     "browser.go_forward",
     "browser.reload",
