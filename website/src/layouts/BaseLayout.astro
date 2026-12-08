@@ -37,6 +37,13 @@ const jsonLd = {
     <meta name="description" content={description} />
     <meta name="theme-color" content="#07120f" />
     <link rel="icon" href="/favicon.svg" />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('prism-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch {}
+    </script>
     <link rel="canonical" href={canonical} />
     {alternate && <link rel="alternate" hreflang={en ? 'zh-CN' : 'en'} href={new URL(alternate, site)} />}
     {alternate && <link rel="alternate" hreflang={en ? 'en' : 'zh-CN'} href={canonical} />}

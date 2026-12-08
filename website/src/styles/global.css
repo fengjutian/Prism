@@ -18,3 +18,113 @@
 html[lang="en"] .arch-copy h2{font-size:clamp(32px,3.3vw,44px)}
 html[lang="en"] .security-copy h2{font-size:clamp(32px,3.5vw,46px)}
 
+/* ============================================================
+   浅色主题：html[data-theme="light"]，由 ThemeToggle 切换并持久化。
+   深色组件（终端、策略面板、代码块、命令条）保持深底以维持对比。
+   ============================================================ */
+.theme-toggle{display:grid;place-items:center;width:36px;height:36px;margin-right:10px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:transparent;color:#a7bbb2;cursor:pointer;transition:color .2s,background .2s,border-color .2s}
+.theme-toggle:hover{color:#fff;background:rgba(255,255,255,.07)}
+@media(max-width:960px){.theme-toggle{margin-right:6px}}
+
+html[data-theme="light"]{
+  --ink:#12251c;
+  --muted:#5b7166;
+  --dark:#f3f8f5;
+  --panel:#fff;
+  --line:rgba(16,66,47,.14);
+  --light:#eef4f0;
+  --light-ink:#11221c;
+  background:#f3f8f5;
+}
+html[data-theme="light"] body{background:#f3f8f5;color:#12251c}
+
+/* 顶栏 */
+html[data-theme="light"] .site-header{background:rgba(243,248,245,.88);border-bottom-color:rgba(16,66,47,.12)}
+html[data-theme="light"] .desktop-nav{color:#50685d}
+html[data-theme="light"] .desktop-nav a:hover,
+html[data-theme="light"] .desktop-nav a.active{color:#0b2318}
+html[data-theme="light"] .github-link{color:#374f43;border-color:rgba(16,66,47,.18)}
+html[data-theme="light"] .github-link:hover{background:rgba(16,66,47,.05)}
+html[data-theme="light"] .brand b{color:#08724d;border-color:rgba(10,135,90,.25)}
+html[data-theme="light"] .lang-switch{color:#50685d;border-color:rgba(16,66,47,.18)}
+html[data-theme="light"] .lang-switch:hover{color:#0b2318;background:rgba(16,66,47,.05)}
+html[data-theme="light"] .theme-toggle{color:#50685d;border-color:rgba(16,66,47,.18)}
+html[data-theme="light"] .theme-toggle:hover{color:#0b2318;background:rgba(16,66,47,.05)}
+html[data-theme="light"] .menu-toggle{color:#12251c}
+html[data-theme="light"] .mobile-links{background:#f7fbf8;border-bottom-color:rgba(16,66,47,.12)}
+
+/* Hero（终端保持深色） */
+html[data-theme="light"] .hero{background:transparent}
+html[data-theme="light"] .hero-grid{opacity:.55;background-image:linear-gradient(rgba(18,110,76,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(18,110,76,.09) 1px,transparent 1px)}
+html[data-theme="light"] .hero-glow{background:radial-gradient(circle,rgba(25,185,124,.16),transparent 68%)}
+html[data-theme="light"] .release-pill{color:#2c5a45;background:rgba(25,185,124,.08);border-color:rgba(10,135,90,.22)}
+html[data-theme="light"] h1 em{color:#0a8a5c}
+html[data-theme="light"] .hero-copy>p{color:#4f665b}
+html[data-theme="light"] .hero-proof{color:#5d7468}
+html[data-theme="light"] .hero-proof svg{color:#0a8a5c}
+html[data-theme="light"] .button.ghost{color:#173026;border-color:rgba(16,66,47,.2)}
+html[data-theme="light"] .button.ghost:hover{background:rgba(16,66,47,.05)}
+html[data-theme="light"] .terminal-window,
+html[data-theme="light"] .policy-flow,
+html[data-theme="light"] .float-card{color:#e9f5ef;--line:rgba(149,208,180,.16)}
+
+/* 技术栈条 */
+html[data-theme="light"] .stack-strip{background:#e9f1ec;border-color:rgba(16,66,47,.1)}
+html[data-theme="light"] .stack-strip p{color:#667c70}
+html[data-theme="light"] .stack-strip .wrap>div{color:#4d675a}
+html[data-theme="light"] .stack-strip .tech{color:#4d675a}
+html[data-theme="light"] .stack-strip .tech:hover{color:#0b2318}
+
+/* 段落标题与能力区 */
+html[data-theme="light"] .kicker{color:#0a8a5c}
+html[data-theme="light"] .section-heading p,
+html[data-theme="light"] .arch-copy>p,
+html[data-theme="light"] .security-copy>p,
+html[data-theme="light"] .start-grid>div>p{color:#5a7064}
+html[data-theme="light"] .feature-explorer{background:#fff;border-color:rgba(16,66,47,.12);box-shadow:0 30px 60px rgba(18,60,43,.06)}
+html[data-theme="light"] .feature-tabs button{color:#5d7468;border-right-color:rgba(16,66,47,.1)}
+html[data-theme="light"] .feature-tabs button[aria-selected=true]{color:#0a8a5c;background:rgba(25,185,124,.09);box-shadow:inset 0 -2px #0a8a5c}
+html[data-theme="light"] .eyebrow{color:#0a8a5c}
+html[data-theme="light"] .feature-copy h3{color:#12251c}
+html[data-theme="light"] .feature-copy p{color:#5a7064}
+html[data-theme="light"] .feature-chips span{color:#4d675a;border-color:rgba(16,66,47,.14)}
+
+/* 架构（本就浅色，做轻微区分） */
+html[data-theme="light"] .architecture{background:#eaf2ed}
+
+/* 安全面板 */
+html[data-theme="light"] .security-panel{background:linear-gradient(145deg,#fff,#f1f7f3);border-color:rgba(16,66,47,.12);box-shadow:0 30px 70px rgba(18,60,43,.07)}
+html[data-theme="light"] .security-grid>div{background:#fff;border-color:rgba(16,66,47,.12)}
+html[data-theme="light"] .security-grid span{color:#5d7468}
+html[data-theme="light"] .security-grid svg{color:#0a8a5c}
+
+/* 使用场景 */
+html[data-theme="light"] .usecases{background:#eaf2ed}
+
+/* FAQ */
+html[data-theme="light"] .faq-section{background:#f7faf8;border-top-color:rgba(16,66,47,.1)}
+html[data-theme="light"] .faq-head p{color:#5d7468}
+html[data-theme="light"] .faq-list{border-top-color:rgba(16,66,47,.13)}
+html[data-theme="light"] .faq-list details{border-bottom-color:rgba(16,66,47,.13)}
+html[data-theme="light"] .faq-q{color:#132a1f}
+html[data-theme="light"] .faq-section summary:hover .faq-q{color:#0a8a5c}
+html[data-theme="light"] .faq-index{color:#7b9487}
+html[data-theme="light"] .faq-a{color:#4f665b}
+html[data-theme="light"] .faq-toggle{border-color:rgba(16,66,47,.22)}
+html[data-theme="light"] .faq-toggle::before,
+html[data-theme="light"] .faq-toggle::after{background:#5f8b78}
+
+/* 开始使用与页脚 */
+html[data-theme="light"] .steps>div{background:#fff;border-color:#d3e2da}
+html[data-theme="light"] footer{background:#e7efea;border-top-color:rgba(16,66,47,.1)}
+html[data-theme="light"] .footer-main>div>p{color:#5a7064}
+html[data-theme="light"] .footer-links strong{color:#173026}
+html[data-theme="light"] .footer-links a{color:#547063}
+html[data-theme="light"] .footer-links a:hover{color:#0a8a5c}
+html[data-theme="light"] .footer-bottom{color:#6b8377;border-top-color:rgba(16,66,47,.1)}
+
+/* 404 */
+html[data-theme="light"] .notfound-grid{opacity:.5;background-image:linear-gradient(rgba(18,110,76,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(18,110,76,.1) 1px,transparent 1px)}
+html[data-theme="light"] .notfound-code{-webkit-text-stroke-color:rgba(10,135,90,.45)}
+html[data-theme="light"] .notfound-card p{color:#4f665b}
+

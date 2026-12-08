@@ -1,6 +1,7 @@
 ---
 import { ArrowUpRight, Code2 } from 'lucide-react';
 import { MobileMenu } from './MobileMenu';
+import { ThemeToggle } from './ThemeToggle';
 
 interface Props {
   /** true 表示当前在首页，锚点链接直接用 #hash。 */
@@ -35,6 +36,7 @@ const labels = en
     <a href={docsHref} class:list={['nav-docs', { active: !home }]}>{labels.docs}</a>
     <a href={link('#start')}>{labels.start}</a>
   </nav>
+  <ThemeToggle lang={lang} client:load />
   <a class="lang-switch" href={altHref} hreflang={en ? 'zh-CN' : 'en'} aria-label={en ? '切换到中文' : 'Switch to English'}>
     {en ? '中文' : 'EN'}
   </a>
