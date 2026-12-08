@@ -51,6 +51,25 @@ def test_read_ranges_and_directory_boundary(project):
         actions.snapshot(["../directory.txt"], grant)
 
 
+def test_snapshot_freshness(project, monkeypatch):
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    actions.preview(actions.START, {"entry": "index.html"}, "a", grant)
+    try:
+        assert actions.preview(actions.FRESHNESS, {}, "a", grant)["fresh"]
+        (root / "index.html").write_text('<script src="new.js"></script>')
+        (root / "new.js").write_text("void 0")
+        (root / "style.css").unlink()
+        report = actions.preview(actions.FRESHNESS, {}, "a", grant)
+        assert not report["fresh"]
+        assert report["modified"] == ["index.html"]
+        assert report["deleted"] == ["style.css"]
+        assert report["dependencies_outside_snapshot"] == ["new.js"]
+        assert not actions.preview(actions.FRESHNESS, {}, "a", "old")["running"]
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
 def test_style_winners_and_responsive_overflow(project, monkeypatch):
     from app.services.tooling.preview_checks import inspect_preview
     from app.services.tooling.preview_styles import check_responsive, trace_style

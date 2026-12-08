@@ -41,7 +41,11 @@ LAYOUT = "workspace.compare_layout"
 LINKS = "workspace.verify_links"
 INTERACTION = "workspace.compare_interaction"
 EXPLAIN_STOP = "run.explain_stop"
-DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE, LAYOUT, LINKS, INTERACTION}
+TIMELINE = "run.timeline"
+RUN_COMPARE = "run.compare"
+FRESHNESS = "workspace.preview_freshness"
+DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE,
+                     LAYOUT, LINKS, INTERACTION, FRESHNESS}
 VIEW_SIZE = {"type": "integer", "minimum": 240, "maximum": 3840}
 LAYOUT_REFERENCE = schema({
     **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
@@ -50,6 +54,11 @@ LAYOUT_REFERENCE = schema({
     "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
 }, ["x", "y", "width", "height", "viewport"])
 TOOLS = {
+    TIMELINE: ("查看本会话一次运行的工具调用耗时与重复读取。默认检查上一轮。",
+               schema({"run_id": STRING})),
+    RUN_COMPARE: ("比较本会话两次运行的耗时、调用次数、重复读取和首次不同的调用。",
+                  schema({"before": STRING, "after": STRING}, ["before", "after"])),
+    FRESHNESS: ("对比当前预览快照与授权项目文件，报告已变更、删除及未进入快照的依赖。", schema({})),
     EXPLAIN_STOP: ("解释当前会话中指定运行的停止原因。省略 run_id 则检查上一次运行。",
                    schema({"run_id": {"type": "string", "minLength": 1, "maxLength": 40}})),
     INTERACTION: ("在本地预览重放点击或 Esc，并与原站观察到的可见性或焦点逐步比较。observe 步骤可检查初始状态。",
@@ -122,7 +131,7 @@ def register(db, names):
                 execution_type="builtin",
                 enabled=True,
                 read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS,
-                                   "desktop.backend_status", EXPLAIN_STOP},
+                                   "desktop.backend_status", EXPLAIN_STOP, TIMELINE, RUN_COMPARE, FRESHNESS},
                 timeout_seconds=60,
             )
         )
@@ -182,12 +191,36 @@ def preview_authorized(owner, grant_key):
 
 
 def preview(name, arguments, owner, grant_key):
+    if name == FRESHNESS:
+        from app.services.tooling.preview_bundle import bundle
+        from app.services.tooling.local_directory import _read_local_bytes
+
+        with _lock:
+            active = _previews.get(owner)
+        if not active or active[3] != grant_key or not preview_authorized(owner, grant_key):
+            return {"running": False}
+        _, _, _, _, entry, files = active
+        changed, deleted, unreadable = [], [], []
+        for path, original in files.items():
+            try:
+                current = _read_local_bytes({"path": path}, grant_key=grant_key)[2]
+            except AppError as exc:
+                (deleted if isinstance(exc.__cause__, FileNotFoundError) else unreadable).append(path)
+                continue
+            if original != current:
+                changed.append(path)
+        deps = bundle(entry, grant_key) if entry not in deleted + unreadable else {}
+        added = sorted(set(deps.get("files", [])) - files.keys())
+        missing = deps.get("missing_or_unreadable", [])
+        return {"running": True, "fresh": not any((changed, deleted, unreadable, added, missing)),
+                "modified": changed, "deleted": deleted, "unreadable": unreadable,
+                "dependencies_outside_snapshot": added, "missing_dependencies": missing}
     with _lock:
         old = _previews.get(owner)
         if name == STATUS:
             if not old:
                 return {"running": False}
-            server, _, url = old
+            server, _, url = old[:3]
             conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
             try:
                 conn.request("HEAD", urlsplit(url).path)
@@ -206,7 +239,7 @@ def preview(name, arguments, owner, grant_key):
             if entry not in files or Path(entry).suffix.lower() not in {".html", ".htm"}:
                 raise invalid("请选择文件列表中的 HTML 入口")
         if old:
-            server, timer, _ = _previews.pop(owner)
+            server, timer = _previews.pop(owner)[:2]
             timer.cancel()
             server.shutdown()
             server.server_close()
@@ -257,7 +290,7 @@ def preview(name, arguments, owner, grant_key):
         timer = threading.Timer(600, expire)
         timer.daemon = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        _previews[owner] = server, timer, url
+        _previews[owner] = server, timer, url, grant_key, entry, files
         timer.start()
         return {"running": True, "url": url}
 
