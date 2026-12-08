@@ -521,7 +521,7 @@ body {
 }
 
 .status-chip.is-online {
-  color: color-mix(in srgb, #15803d 85%, var(--ink));
+  color: color-mix(in srgb, var(--success) 85%, var(--ink));
 }
 
 .status-chip.is-offline {
@@ -1077,9 +1077,9 @@ body {
 }
 
 .server-probe.is-ok {
-  color: #15803d;
-  border-color: color-mix(in srgb, #15803d 28%, var(--line));
-  background: color-mix(in srgb, #15803d 7%, var(--surface));
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 28%, var(--line));
+  background: color-mix(in srgb, var(--success) 7%, var(--surface));
 }
 
 .server-probe.is-error {

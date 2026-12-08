@@ -111,16 +111,11 @@ def _aware(value: datetime) -> datetime:
 
 def _latest_run(db: Session, conversation_id: str) -> Run | None:
     return db.scalars(
-        select(Run)
-        .where(Run.conversation_id == conversation_id)
-        .order_by(Run.started_at.desc())
-        .limit(1)
+        select(Run).where(Run.conversation_id == conversation_id).order_by(Run.started_at.desc()).limit(1)
     ).first()
 
 
-def _scan_changes(
-    root: Path, started: float, finished: float
-) -> tuple[list[WorkspaceChangeRead], bool]:
+def _scan_changes(root: Path, started: float, finished: float) -> tuple[list[WorkspaceChangeRead], bool]:
     """遍历工作区，挑出修改时间落在运行窗口内的普通文件。"""
     entries: list[WorkspaceChangeRead] = []
     scanned = 0
@@ -151,9 +146,7 @@ def _scan_changes(
                         WorkspaceChangeRead(
                             path=Path(child.path).relative_to(root).as_posix(),
                             size=info.st_size,
-                            modified_at=datetime.fromtimestamp(
-                                info.st_mtime, tz=UTC
-                            ).isoformat(),
+                            modified_at=datetime.fromtimestamp(info.st_mtime, tz=UTC).isoformat(),
                         )
                     )
                     if len(entries) >= MAX_CHANGES:
@@ -251,9 +244,7 @@ def list_workspace_changes(
         return WorkspaceChangesRead(entries=[])
     started = _aware(run.started_at).timestamp() - CHANGE_TOLERANCE_SECONDS
     finished_at = _aware(run.finished_at) if run.finished_at is not None else datetime.now(tz=UTC)
-    entries, truncated = _scan_changes(
-        root, started, finished_at.timestamp() + CHANGE_TOLERANCE_SECONDS
-    )
+    entries, truncated = _scan_changes(root, started, finished_at.timestamp() + CHANGE_TOLERANCE_SECONDS)
     entries.sort(key=lambda item: item.modified_at, reverse=True)
     return WorkspaceChangesRead(
         run_id=run.id,

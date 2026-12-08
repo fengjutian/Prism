@@ -183,7 +183,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 6px;
   list-style: none;
   cursor: pointer;

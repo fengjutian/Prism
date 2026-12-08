@@ -27,8 +27,8 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--surface-2, #f2f4f7);
-  color: var(--text-2, #475467);
+  background: var(--subtle);
+  color: var(--muted);
 }
 
 .connector-title {
@@ -40,13 +40,13 @@
 }
 
 .connector-title small {
-  color: var(--text-3, #667085);
+  color: var(--muted);
   font-size: 12px;
 }
 
 .connector-desc {
   margin: 12px 0 0;
-  color: var(--text-2, #475467);
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
 }
