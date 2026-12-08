@@ -1,4 +1,10 @@
 export const english = new Map<string, string>([
+  ["当前后端", "Connected backend"],
+  ["启动时间", "Started at"],
+  ["目录可用", "Local directory available"],
+  ["已配置，目录不可用", "Configured directory unavailable"],
+  ["未配置本地目录", "Local directory not configured"],
+  ["当前后端未返回进程详情", "Process details unavailable from the connected backend"],
   ["导出 Word", "Export to Word"],
   ["当前会话没有可导出的回复", "There is no reply to export in this conversation"],
   ["桌面工作区", "Desktop workspace"],

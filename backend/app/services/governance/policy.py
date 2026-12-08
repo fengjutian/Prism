@@ -33,6 +33,7 @@ ANY_TOOL = "*"
 DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "echo",
     "current_time",
+    "desktop.backend_status",
     "browser.navigate",
     "browser.dom_tree",
     "browser.screenshot",

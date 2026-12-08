@@ -48,6 +48,7 @@ LAYOUT_REFERENCE = schema({
     "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
 }, ["x", "y", "width", "height", "viewport"])
 TOOLS = {
+    "desktop.backend_status": ("查看当前 Agent Core 的进程 ID、启动时间、版本、提交和本地目录配置状态。", schema({})),
     LAYOUT: ("比较预览中的元素与 browser.capture_layout 返回的参考布局。差值为预览值减参考值。",
              schema({"selector": STRING, "reference": LAYOUT_REFERENCE}, ["selector", "reference"])),
     LINKS: ("检查当前预览入口页面的站内链接、页内锚点和静态资源引用。", schema({})),
@@ -111,7 +112,8 @@ def register(db, names):
                 input_schema=input_schema,
                 execution_type="builtin",
                 enabled=True,
-                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS},
+                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS,
+                                   "desktop.backend_status"},
                 timeout_seconds=60,
             )
         )

@@ -16,6 +16,7 @@ from app.core.security import READ, Principal
 from app.core.version import check_update, current_version
 from app.schemas.dto import ErrorEnvelope
 from app.schemas.version_dto import UpdateCheckRead, VersionRead
+from app.services.tooling.backend_status import backend_status
 
 _ERRORS = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -37,6 +38,11 @@ def read_version(_principal: Principal = Depends(require_permission(READ))):
     **不是错误**：镜像里没有 `.git` 是常态。
     """
     return VersionRead(**current_version())
+
+
+@router.get("/desktop/backend-status", responses=_ERRORS)
+def read_backend_status(_principal: Principal = Depends(require_permission(READ))):
+    return backend_status()
 
 
 @router.get("/version/update", response_model=UpdateCheckRead, responses=_ERRORS)

@@ -40,6 +40,22 @@ def test_version_endpoint_returns_version_info(client):
     assert body["source"] in {"env", "git", "default"}
 
 
+def test_backend_status_tracks_current_worker_and_directory(client, monkeypatch, tmp_path):
+    import os
+    from app.services.tooling.tool_executor import BUILTIN_IMPLEMENTATIONS
+
+    config = tmp_path / "directory.txt"
+    monkeypatch.setattr(version_module.settings, "local_directory_config_file", str(config))
+    status = client.get("/api/v1/desktop/backend-status").json()
+    assert status["pid"] == os.getpid()
+    assert status["directory_config"] == "unavailable"
+    config.write_text(str(tmp_path), encoding="utf-8")
+    tool_status = BUILTIN_IMPLEMENTATIONS["desktop.backend_status"]({})
+    assert tool_status == {**status, "directory_config": "ready"}
+    monkeypatch.setattr(version_module.settings, "local_directory_config_file", "")
+    assert client.get("/api/v1/desktop/backend-status").json()["directory_config"] == "unconfigured"
+
+
 def test_version_endpoint_requires_authentication(client):
     """版本信息属于部署信息，不该匿名可读。"""
     from fastapi.routing import APIRoute

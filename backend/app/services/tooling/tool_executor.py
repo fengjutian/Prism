@@ -43,6 +43,7 @@ from app.services.integrations.plugins import find_plugin, run_plugin
 from app.services.tooling.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling import workspace_actions
+from app.services.tooling.backend_status import backend_status
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import (
     CHECK_LINKS_TOOL_NAME,
@@ -92,6 +93,7 @@ def _current_time(arguments: dict[str, Any]) -> dict[str, Any]:
 
 # 内建实现的唯一白名单。名字不在这里，就无法执行。
 BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
+    "desktop.backend_status": backend_status,
     LOCAL_READ_TOOL: read_local_file,
     LOCAL_WRITE_TOOL: modify_local_file,
     LOCAL_CREATE_TOOL: create_local_file,

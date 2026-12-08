@@ -3,7 +3,7 @@ import {CheckCircle2, LoaderCircle, RotateCcw, Server, WifiOff} from "lucide-rea
 import {Button, Field, Input, Modal, Typography} from "../../shared/ui/kit";
 import {usePreferences} from "../../preferences/Preferences";
 import {normalizeApiBase, serverAddress, setApiBase} from "../../client/config";
-import {tokenStore} from "../../api";
+import {request, tokenStore} from "../../api";
 
 interface Props {
   open: boolean;
@@ -11,6 +11,14 @@ interface Props {
 }
 
 type ProbeResult = {ok: boolean; message: string};
+type BackendStatus = {
+  pid: number;
+  started_at: string;
+  version: string;
+  commit: string;
+  directory_config: "ready" | "unavailable" | "unconfigured";
+};
+const directoryLabels = {ready: "目录可用", unavailable: "已配置，目录不可用", unconfigured: "未配置本地目录"};
 
 /** Change the server the packaged desktop client talks to. */
 export function ServerSettingsDialog({open, onOpenChange}: Props) {
@@ -19,6 +27,8 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [probe, setProbe] = useState<ProbeResult | null>(null);
+  const [backend, setBackend] = useState<BackendStatus | null>(null);
+  const [detailsError, setDetailsError] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -26,6 +36,14 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
     setBusy(false);
     setError("");
     setProbe(null);
+    setBackend(null);
+    setDetailsError(false);
+    if (!tokenStore.get()) return;
+    const controller = new AbortController();
+    request<BackendStatus>("/desktop/backend-status", {signal: controller.signal, cache: "no-store"})
+      .then(result => { if (!controller.signal.aborted) setBackend(result); })
+      .catch(() => { if (!controller.signal.aborted) setDetailsError(true); });
+    return () => controller.abort();
   }, [open]);
 
   function preview(): string {
@@ -122,6 +140,15 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
       width={520}
     >
       <div className="server-dialog">
+        {backend && (
+          <div className="server-dialog-preview">
+            <strong>{t("当前后端")} · {serverAddress()}</strong>
+            <div>PID {backend.pid} · {t("启动时间")} {new Date(backend.started_at).toLocaleString()}</div>
+            <div>{backend.version} · <code>{backend.commit}</code></div>
+            <div>{t(directoryLabels[backend.directory_config])}</div>
+          </div>
+        )}
+        {detailsError && <Typography.Paragraph type="secondary">{t("当前后端未返回进程详情")}</Typography.Paragraph>}
         <Typography.Paragraph type="secondary" style={{marginTop: 0}}>
           {t("桌面客户端连接到一个 Prism 服务端。支持本地开发地址或企业内网、HTTPS 网关。")}
         </Typography.Paragraph>
