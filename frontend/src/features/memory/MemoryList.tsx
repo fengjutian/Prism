@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
-import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
-import {Descriptions, Drawer} from "../../shared/ui/kit";
+import {Button, Dialog, Input, Table} from "@ui/controls";
+import {Descriptions, Drawer} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
 import {time} from "../../shared/format";

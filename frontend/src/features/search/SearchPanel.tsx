@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Button, Card, Empty, Input, List, Tag, Typography} from "../../shared/ui/kit";
+import {Button, Card, Empty, Input, List, Tag, Typography} from "@ui/kit";
 import {api, type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 

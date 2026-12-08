@@ -15,11 +15,10 @@
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
-    "baseUrl": ".",
     "paths": {
-      "@ui": ["src/shared/ui"],
-      "@ui/*": ["src/shared/ui/*"],
-      "@shared/*": ["src/shared/*"]
+      "@ui": ["./src/shared/ui"],
+      "@ui/*": ["./src/shared/ui/*"],
+      "@shared/*": ["./src/shared/*"]
     }
   },
   "include": ["src"]

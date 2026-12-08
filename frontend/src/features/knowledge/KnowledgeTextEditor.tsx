@@ -1,8 +1,8 @@
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Dialog} from "../../shared/ui/controls";
-import {Input} from "../../shared/ui/kit";
+import {Button, Dialog} from "@ui/controls";
+import {Input} from "@ui/kit";
 import type {KnowledgeDocument, KnowledgeDocumentText} from "../../types";
 
 export function KnowledgeTextEditor({

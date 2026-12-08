@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button} from "../../shared/ui/kit";
+import {Button} from "@ui/kit";
 
 type Preview = {
   can_rewind: boolean;

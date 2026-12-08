@@ -6,11 +6,11 @@ import {
   CollapsibleTrigger as ShadCollapsibleTrigger,
   RadioGroup,
   RadioGroupItem,
-} from "../../shared/ui/shadcn";
+} from "@ui/shadcn";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload} from "../../shared/ui/kit";
-import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
+import {Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload} from "@ui/kit";
+import type {TableColumnsType, UploadProps} from "@ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
 import {
   ClipboardPaste,
@@ -41,7 +41,7 @@ import type {
 } from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton, Dialog, Input as UiInput} from "../../shared/ui/controls";
+import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory, localKnowledgeDestination, readLocalKnowledgeFile} from "./localDirectory";

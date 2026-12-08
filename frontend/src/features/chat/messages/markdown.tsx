@@ -15,7 +15,7 @@
 import {Download} from "lucide-react";
 import {Fragment, memo} from "react";
 import type {ReactNode} from "react";
-import {Button} from "../../../shared/ui/kit";
+import {Button} from "@ui/kit";
 import {useWordDownload} from "../useWordDownload";
 
 function WordDownloadButton({

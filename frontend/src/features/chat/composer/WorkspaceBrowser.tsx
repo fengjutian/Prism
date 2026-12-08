@@ -15,7 +15,7 @@ import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadWorkspaceFile} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {Button} from "../../../shared/ui/kit";
+import {Button} from "@ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {WorkspaceEntry} from "../../../types";
 import {buildWorkspaceHtmlPreview} from "./htmlPreview";

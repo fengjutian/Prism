@@ -9,7 +9,7 @@ import {
   Space,
   Tag,
   Typography,
-} from "../../../shared/ui/kit";
+} from "@ui/kit";
 import {History, RotateCcw, Save} from "lucide-react";
 import {api} from "../../../api";
 import type {Conversation, ConversationVersion} from "../../../types";

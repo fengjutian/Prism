@@ -2,7 +2,7 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "../../shared/ui/shadcn";
+} from "@ui/shadcn";
 import {useCallback, useEffect, useState} from "react";
 import {
   Alert,
@@ -15,8 +15,8 @@ import {
   Tag,
   Typography,
   Upload,
-} from "../../shared/ui/kit";
-import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType, UploadProps} from "@ui/kit";
 import {Download, HardDriveDownload, RefreshCw, Upload as UploadIcon} from "lucide-react";
 import {backupApi, type BackupImportResult} from "../../api";
 import type {BackupRun, BackupSchedule} from "../../types";

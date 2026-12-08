@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {Check, Compass} from "lucide-react";
-import {App, Button, Empty, Input, Modal, Space, Tag, Typography} from "../../shared/ui/kit";
+import {App, Button, Empty, Input, Modal, Space, Tag, Typography} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, Persona} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

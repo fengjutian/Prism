@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {CheckCircle2, LoaderCircle, RotateCcw, Server, WifiOff} from "lucide-react";
-import {Button, Field, Input, Modal, Typography} from "../../shared/ui/kit";
+import {Button, Field, Input, Modal, Typography} from "@ui/kit";
 import {usePreferences} from "../../preferences/Preferences";
 import {normalizeApiBase, serverAddress, setApiBase} from "../../client/config";
 import {request, tokenStore} from "../../api";

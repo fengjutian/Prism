@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Checkbox, Input, Typography} from "../../shared/ui/kit";
+import {Button, Checkbox, Input, Typography} from "@ui/kit";
 import {api} from "../../api";
 import type {MemoryToken} from "../../types";
 import {time} from "../../shared/format";

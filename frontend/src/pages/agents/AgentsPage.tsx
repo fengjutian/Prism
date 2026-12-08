@@ -10,9 +10,9 @@ import {
   Table,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {Plus} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";

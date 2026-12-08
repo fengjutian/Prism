@@ -24,7 +24,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "../../shared/ui/kit";
+import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, AgentTemplate, AgentTemplateDivision} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

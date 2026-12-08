@@ -1,7 +1,7 @@
 import {useState, type FormEvent} from "react";
 import {api, ApiError} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Alert, Button, Field, Input} from "../../shared/ui/kit";
+import {Alert, Button, Field, Input} from "@ui/kit";
 
 export function FirstRunSetup({
   address,

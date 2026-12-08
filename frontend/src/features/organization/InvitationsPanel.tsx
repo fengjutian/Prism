@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import {Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {Copy, MailPlus} from "lucide-react";
 import {api} from "../../api";
 import type {Invitation, InvitationCreated} from "../../types";

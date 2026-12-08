@@ -12,8 +12,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {api, ApiError} from "../../api";
 import {readQuestions} from "../approvals/questions";
 import type {BridgeAgent, BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";

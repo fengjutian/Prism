@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Field, Input} from "../../shared/ui/kit";
+import {Button, Field, Input} from "@ui/kit";
 import type {Memory} from "../../types";
 
 type Policy = {profile: string; instructions: string; suppressed_ids: string[]; reviewed_ids: string[]};

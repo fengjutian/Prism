@@ -6,12 +6,12 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "../../../shared/ui/shadcn";
+} from "@ui/shadcn";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {UserAvatar} from "@shared/app/UserAvatar";
-import {Tooltip} from "../../../shared/ui/kit";
+import {Tooltip} from "@ui/kit";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";

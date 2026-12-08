@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {Link, useNavigate, useSearchParams} from "react-router-dom";
-import {Alert, Card, Spin} from "../../shared/ui/kit";
+import {Alert, Card, Spin} from "@ui/kit";
 import {api} from "../../api";
 import {useAuth} from "../../stores/auth";
 import {usePreferences} from "../../preferences/Preferences";

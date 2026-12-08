@@ -1,9 +1,9 @@
-import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
+import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "@ui/shadcn";
 import {useEffect, useMemo, useState} from "react";
 import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
-import {Button, Dialog, Input, Table} from "../../shared/ui/controls";
-import {App} from "../../shared/ui/kit";
+import {Button, Dialog, Input, Table} from "@ui/controls";
+import {App} from "@ui/kit";
 import type {LocalModelProvider, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {

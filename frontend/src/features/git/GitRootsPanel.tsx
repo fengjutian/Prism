@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Alert, Button, Empty, Input, Space, Table, Tabs, Tag, Typography} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import {Alert, Button, Empty, Input, Space, Table, Tabs, Tag, Typography} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {ArrowRight, FolderGit2, Plus, Trash2} from "lucide-react";
 import {api} from "../../api";
 import type {GitRootEntry, GitRoots} from "../../types";

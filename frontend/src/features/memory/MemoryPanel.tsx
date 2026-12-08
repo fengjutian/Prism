@@ -1,9 +1,9 @@
-import {Textarea as ShadTextarea} from "../../shared/ui/shadcn";
+import {Textarea as ShadTextarea} from "@ui/shadcn";
 import {useCallback, useEffect, useState} from "react";
 import {Save} from "lucide-react";
-import {Button, Dialog, Select} from "../../shared/ui/controls";
-import {Card, Tabs} from "../../shared/ui/kit";
-import type {TabItem} from "../../shared/ui/kit";
+import {Button, Dialog, Select} from "@ui/controls";
+import {Card, Tabs} from "@ui/kit";
+import type {TabItem} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, Me, Memory as MemoryRow} from "../../types";
 import {MemoryList} from "./MemoryList";

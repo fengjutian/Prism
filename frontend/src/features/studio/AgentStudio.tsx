@@ -1,4 +1,4 @@
-import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "../../shared/ui/shadcn";
+import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "@ui/shadcn";
 import {lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 import {
@@ -20,7 +20,7 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {
   BUILTIN_AVATAR_CATEGORIES,

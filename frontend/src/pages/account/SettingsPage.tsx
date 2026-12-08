@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "../../shared/ui/shadcn";
+import {Button as ShadButton} from "@ui/shadcn";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import type {ReactNode} from "react";
@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import {Alert, Button, Switch, Typography} from "../../shared/ui/kit";
+import {Alert, Button, Switch, Typography} from "@ui/kit";
 import {AppearancePreferences} from "../../preferences/AppearancePreferences";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";

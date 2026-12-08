@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "../../shared/ui/kit";
+import {Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "@ui/kit";
 import {Plug} from "lucide-react";
 import {api} from "../../api";
 import type {Connector, ConnectorInstance} from "../../types";

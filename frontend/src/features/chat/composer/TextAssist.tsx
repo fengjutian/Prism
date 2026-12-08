@@ -2,7 +2,7 @@ import {useState} from "react";
 import type {ReactNode} from "react";
 import {ApiError, request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Button, Input, Modal} from "../../../shared/ui/kit";
+import {Button, Input, Modal} from "@ui/kit";
 
 export function TextAssist({
   agentId,

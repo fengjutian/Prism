@@ -21,9 +21,9 @@ import {
   Tag,
   Typography,
   Upload,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import type {
   Agent,

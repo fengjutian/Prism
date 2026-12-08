@@ -11,10 +11,10 @@ import {
   Table,
   Tag,
   Tooltip,
-} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
-import {Dialog} from "../../shared/ui/controls";
+import {Dialog} from "@ui/controls";
 import {api, downloadCrawlFile} from "../../api";
 import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus} from "../../types";
 import {time} from "../../shared/format";

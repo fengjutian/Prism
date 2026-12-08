@@ -1,8 +1,8 @@
-import {Button as ShadButton} from "../shared/ui/shadcn";
+import {Button as ShadButton} from "@ui/shadcn";
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
-import {Button, Dropdown} from "../shared/ui/kit";
+import {Button, Dropdown} from "@ui/kit";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {BrandMark} from "./BrandMark";
 import {useDesktopUi} from "./ui";

@@ -17,7 +17,7 @@ import {
   Space,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {api} from "../../api";
 import {AgentMcpSettings} from "./AgentMcpSettings";
 import type {
@@ -30,7 +30,7 @@ import type {
   Skill,
 } from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton} from "../../shared/ui/controls";
+import {Button as UiButton} from "@ui/controls";
 import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";

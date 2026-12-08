@@ -15,7 +15,7 @@ import {
   type NodeMouseHandler,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import {Alert, Button, Card, Field, Input, Select, Space, Tag} from "../../shared/ui/kit";
+import {Alert, Button, Card, Field, Input, Select, Space, Tag} from "@ui/kit";
 import {Plus, Save, Trash2 as DeleteOutlined, Wand2} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
 import WorkflowNodeCard from "./WorkflowNodeCard";

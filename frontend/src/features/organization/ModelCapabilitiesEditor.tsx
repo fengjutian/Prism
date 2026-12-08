@@ -1,7 +1,7 @@
 import {useId, useState} from "react";
 import {Eraser, Plus} from "lucide-react";
-import {Checkbox as ShadCheckbox} from "../../shared/ui/shadcn";
-import {Button, Input, Select, Table} from "../../shared/ui/controls";
+import {Checkbox as ShadCheckbox} from "@ui/shadcn";
+import {Button, Input, Select, Table} from "@ui/controls";
 import type {CapabilityBlock, ModelCapabilities, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import "./model-capabilities.css";

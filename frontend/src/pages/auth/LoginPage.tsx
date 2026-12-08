@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {LogIn} from "lucide-react";
-import {Alert, Button, Card, Field, Input, Typography} from "../../shared/ui/kit";
+import {Alert, Button, Card, Field, Input, Typography} from "@ui/kit";
 import {PreferenceControls} from "../../preferences/PreferenceControls";
 import {usePreferences} from "../../preferences/Preferences";
 import {getOidcConfig, startOidcLogin} from "../../auth/oidc";

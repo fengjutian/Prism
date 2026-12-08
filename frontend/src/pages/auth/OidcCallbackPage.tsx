@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Alert, Button, Card, Spin, Typography} from "../../shared/ui/kit";
+import {Alert, Button, Card, Spin, Typography} from "@ui/kit";
 import {usePreferences} from "../../preferences/Preferences";
 import {finishOidcLogin, startOidcLogin} from "../../auth/oidc";
 import type {OidcLoginResult} from "../../auth/oidc";

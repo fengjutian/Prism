@@ -1,6 +1,6 @@
 import {usePreferences} from "./Preferences";
 import {parseTheme} from "./translator";
-import {Select} from "../shared/ui/shadcn";
+import {Select} from "@ui/shadcn";
 import "./preferences.css";
 
 export function PreferenceControls() {

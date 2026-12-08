@@ -1,4 +1,4 @@
-import {Button as ShadButton, Input as ShadInput} from "../../../shared/ui/shadcn";
+import {Button as ShadButton, Input as ShadInput} from "@ui/shadcn";
 import {useEffect, useId, useRef, useState} from "react";
 import {Paperclip} from "lucide-react";
 import {usePreferences} from "../../../preferences/Preferences";

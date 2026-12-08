@@ -16,8 +16,8 @@ import {
   Tabs,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import type {GuardrailEvent, GuardrailPolicy} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

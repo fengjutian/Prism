@@ -1,5 +1,5 @@
-import {Button, Descriptions, Space, Table, Tag, Typography} from "../../../shared/ui/kit";
-import type {TableColumnsType} from "../../../shared/ui/kit";
+import {Button, Descriptions, Space, Table, Tag, Typography} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import type {JSX} from "react";
 import {downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";

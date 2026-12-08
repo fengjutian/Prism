@@ -14,8 +14,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {Plus} from "lucide-react";
 import {api} from "../../api";
 import type {ApiKeyRow} from "../../types";

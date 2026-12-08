@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {getApiBase} from "../../client/config";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Card, Checkbox, Field, Input} from "../../shared/ui/kit";
+import {Button, Card, Checkbox, Field, Input} from "@ui/kit";
 
 type Publication = {enabled: boolean};
 type TestReply = {assistant_message?: {content: string}; approval_id?: string};

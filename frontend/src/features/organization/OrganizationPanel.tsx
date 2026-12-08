@@ -2,7 +2,7 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "../../shared/ui/shadcn";
+} from "@ui/shadcn";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -18,7 +18,7 @@ import {
   Tabs,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {
   Building2,
   Users,
@@ -29,7 +29,7 @@ import {
   Package,
   SlidersHorizontal,
 } from "lucide-react";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {ApiError, api} from "../../api";
 import type {Me, Membership, Tenant} from "../../types";
 import {time} from "../../shared/format";
@@ -39,7 +39,7 @@ import {InvitationsPanel} from "./InvitationsPanel";
 import {UserGroupsPanel} from "./UserGroupsPanel";
 import {ExpertMarketPanel} from "./ExpertMarketPanel";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton} from "../../shared/ui/controls";
+import {Button as UiButton} from "@ui/controls";
 import {ModelProviders} from "./ModelProviders";
 import {useServerStatus} from "../../desktop/useServerStatus";
 

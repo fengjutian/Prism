@@ -970,13 +970,16 @@ export function Progress({
   showInfo?: boolean;
   size?: "small" | "middle";
   strokeColor?: string;
+  /** exception 让进度条转为危险色（如配额用满），success 转为成功色。 */
+  status?: "normal" | "success" | "exception" | "active";
   className?: string;
 }) {
   const value = Math.max(0, Math.min(100, percent));
+  const tone = status === "exception" ? "var(--danger)" : status === "success" ? "var(--success)" : undefined;
   return (
-    <div className={cx("ui-progress", size && `ui-progress-${size}`, className)}>
+    <div className={cx("ui-progress", size && `ui-progress-${size}`, status && `is-${status}`, className)}>
       <div className="ui-progress-track">
-        <div className="ui-progress-bar" style={{width: `${value}%`, background: strokeColor}} />
+        <div className="ui-progress-bar" style={{width: `${value}%`, background: strokeColor ?? tone}} />
       </div>
       {showInfo && <span className="ui-progress-text">{Math.round(value)}%</span>}
     </div>

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
 import {Check, ShieldOff, X} from "lucide-react";
-import {Button} from "../../shared/ui/kit";
+import {Button} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, MemoryReviewItem} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

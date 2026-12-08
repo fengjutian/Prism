@@ -9,7 +9,7 @@
 import {useEffect, useRef, useState} from "react";
 import {ImageOff, Mail, Trash2, Upload, UserRound} from "lucide-react";
 import {api} from "../../api";
-import {Alert, App, Button, Field, Input, Typography} from "../../shared/ui/kit";
+import {Alert, App, Button, Field, Input, Typography} from "@ui/kit";
 import {
   BUILTIN_AVATAR_CATEGORIES,
   BUILTIN_AVATARS,

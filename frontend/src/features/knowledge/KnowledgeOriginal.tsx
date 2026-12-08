@@ -1,8 +1,8 @@
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Dialog} from "../../shared/ui/controls";
-import {Button as KitButton} from "../../shared/ui/kit";
+import {Button, Dialog} from "@ui/controls";
+import {Button as KitButton} from "@ui/kit";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 
 export function KnowledgeOriginal({

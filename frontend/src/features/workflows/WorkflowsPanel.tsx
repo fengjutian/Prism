@@ -17,9 +17,9 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {
   Trash2 as DeleteOutlined,
   CirclePlay as PlayCircleOutlined,

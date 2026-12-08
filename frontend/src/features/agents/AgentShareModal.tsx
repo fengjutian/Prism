@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Empty, Modal, Select, Space, Table, Tag, Typography} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import {Alert, Button, Empty, Modal, Select, Space, Table, Tag, Typography} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, UserGroup} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

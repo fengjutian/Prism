@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from "react";
 import {Download, Search} from "lucide-react";
 import {api} from "../../api";
-import {Button, Input, Table} from "../../shared/ui/controls";
-import {Pagination} from "../../shared/ui/kit";
+import {Button, Input, Table} from "@ui/controls";
+import {Pagination} from "@ui/kit";
 import {usePreferences} from "../../preferences/Preferences";
 import type {SkillPackage} from "../../types";
 

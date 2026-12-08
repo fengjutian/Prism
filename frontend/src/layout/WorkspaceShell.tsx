@@ -1,9 +1,9 @@
-import {Button as ShadButton} from "../shared/ui/shadcn";
+import {Button as ShadButton} from "@ui/shadcn";
 import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Button, Drawer, Grid, Menu, Spin} from "../shared/ui/kit";
+import {Button, Drawer, Grid, Menu, Spin} from "@ui/kit";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
-import type {MenuItem} from "../shared/ui/kit";
+import type {MenuItem} from "@ui/kit";
 import {
   FlaskConical,
   Menu as MenuIcon,

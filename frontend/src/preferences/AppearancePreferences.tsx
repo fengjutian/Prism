@@ -1,6 +1,6 @@
 import {useId} from "react";
 import {Check} from "lucide-react";
-import {Tabs} from "../shared/ui/kit";
+import {Tabs} from "@ui/kit";
 import {usePreferences} from "./Preferences";
 
 function PreferenceCards<Value extends string>({

@@ -5,7 +5,7 @@ import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {Button, Drawer, Modal, Space, Spin, Tabs} from "../../../shared/ui/kit";
+import {Button, Drawer, Modal, Space, Spin, Tabs} from "@ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview, WorkspaceChanges} from "../../../types";
 import {WorkspaceBrowser} from "./WorkspaceBrowser";

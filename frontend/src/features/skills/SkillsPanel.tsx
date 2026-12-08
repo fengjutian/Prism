@@ -14,9 +14,9 @@ import {
   Tag,
   Typography,
   Upload,
-} from "../../shared/ui/kit";
+} from "@ui/kit";
 import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
-import type {TableColumnsType, UploadProps} from "../../shared/ui/kit";
+import type {TableColumnsType, UploadProps} from "@ui/kit";
 
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

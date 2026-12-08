@@ -11,8 +11,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {ApiError, api} from "../../api";
 import type {RuntimeSettingItem} from "../../types";
 import {CapabilityDegradations} from "./CapabilityDegradations";

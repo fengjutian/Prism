@@ -819,6 +819,13 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* status=exception / success：进度文字跟着条色走，便于看出“配额已满”。 */
+.ui-progress.is-exception .ui-progress-text {
+  color: var(--danger);
+}
+.ui-progress.is-success .ui-progress-text {
+  color: var(--success);
+}
 .ui-progress-small .ui-progress-track {
   height: 6px;
 }

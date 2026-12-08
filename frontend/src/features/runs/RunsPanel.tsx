@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Descriptions, Empty, Input, Select, Table, Tag, Typography} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+import {Button, Card, Descriptions, Empty, Input, Select, Table, Tag, Typography} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import {FileCheckpoints} from "./FileCheckpoints";
 import type {Agent, ContextBreakdown, Run, RunEvent} from "../../types";

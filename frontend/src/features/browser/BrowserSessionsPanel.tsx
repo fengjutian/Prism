@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, List, Space, Tag, Typography} from "../../shared/ui/kit";
+import {Button, Card, Empty, List, Space, Tag, Typography} from "@ui/kit";
 import {api} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

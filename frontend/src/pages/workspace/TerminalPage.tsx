@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Button, Select, Tag} from "../../shared/ui/kit";
+import {Button, Select, Tag} from "@ui/kit";
 import {
   CornerDownLeft,
   Eraser,

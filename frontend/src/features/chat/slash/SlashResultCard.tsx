@@ -1,5 +1,5 @@
 import {usePreferences} from "../../../preferences/Preferences";
-import {Card, Table} from "../../../shared/ui/kit";
+import {Card, Table} from "@ui/kit";
 import {Terminal} from "lucide-react";
 import type {SlashResult} from "../../../stores/chat";
 

@@ -11,8 +11,8 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from "../../shared/ui/kit";
-import type {TableColumnsType} from "../../shared/ui/kit";
+} from "@ui/kit";
+import type {TableColumnsType} from "@ui/kit";
 import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";
