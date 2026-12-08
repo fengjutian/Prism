@@ -28,7 +28,7 @@
   flex-wrap: wrap;
   min-height: 48px;
   padding: 7px 12px;
-  border: 1px solid rgba(133, 157, 149, 0.22);
+  border: 1px solid var(--card-line);
   border-radius: 12px;
   background: var(--surface);
 }
@@ -113,7 +113,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid rgba(133, 157, 149, 0.22);
+  border: 1px solid var(--card-line);
   border-radius: 16px;
   background: var(--surface);
   overflow: hidden;

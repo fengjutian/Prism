@@ -1023,6 +1023,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/workspace/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workspace Changes
+         * @description 本次运行期间工作区里新增/修改的文件。
+         *
+         *     这是**界面侧的展示**，不是产物索引：命令、`local_directory.write`、终端
+         *     写出来的文件都在这里出现，但它们不登记 `ToolArtifact`，也就不能「添加为输入」。
+         *     时间窗取该会话最近一次运行（`started_at` → `finished_at`，仍在跑就取当前时间），
+         *     两边各放宽几秒吸收文件系统时间戳的抖动。
+         */
+        get: operations["list_workspace_changes_api_v1_agents__agent_id__workspace_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{agent_id}/workspace/content": {
         parameters: {
             query?: never;
@@ -13679,6 +13704,38 @@ export interface components {
             } | string;
         };
         /**
+         * WorkspaceChangeRead
+         * @description 一次运行期间在工作区里新增/修改的文件。
+         */
+        WorkspaceChangeRead: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+            /** Modified At */
+            modified_at: string;
+        };
+        /**
+         * WorkspaceChangesRead
+         * @description 本次运行的「本地文件」清单（只展示，不是产物索引）。
+         */
+        WorkspaceChangesRead: {
+            /** Run Id */
+            run_id?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Entries */
+            entries: components["schemas"]["WorkspaceChangeRead"][];
+            /**
+             * Truncated
+             * @description 扫描有上限，可能只返回了一部分
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /**
          * WorkspaceEntryRead
          * @description 工作目录里的一项。`path` 是相对授权目录的路径，用 `/` 分隔。
          */
@@ -16793,6 +16850,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceListingRead"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_workspace_changes_api_v1_agents__agent_id__workspace_changes_get: {
+        parameters: {
+            query: {
+                conversation_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceChangesRead"];
                 };
             };
             /** @description 资源不存在 */

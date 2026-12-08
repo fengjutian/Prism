@@ -136,7 +136,7 @@
 }
 .ui-input-wrap:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(8, 127, 91, 0.1);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .ui-input-small {
   height: 30px;
@@ -217,7 +217,7 @@
 }
 .ui-textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(8, 127, 91, 0.1);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .ui-textarea-count {
   position: absolute;
@@ -499,7 +499,7 @@
 }
 .ui-autocomplete .ui-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(8, 127, 91, 0.1);
+  box-shadow: 0 0 0 3px var(--focus-ring);
   outline: 0;
 }
 
@@ -804,10 +804,10 @@
 /* ---------------- Card ---------------- */
 .ui-card {
   min-width: 0;
-  border: 1px solid rgba(133, 157, 149, 0.22);
+  border: 1px solid var(--card-line);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 1px 2px #1425350d;
+  box-shadow: var(--card-shadow);
   overflow: hidden;
 }
 .ui-card-head {
@@ -1706,6 +1706,11 @@
 .ui-textarea:focus-visible,
 .ui-select-trigger:focus-visible {
   outline: none;
+}
+/* 输入框/文本域的焦点环由外层 wrap 与 :focus 提供，选择器触发器没有外层，自己补一圈。 */
+.ui-select-trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* ---------------- Pagination ---------------- */

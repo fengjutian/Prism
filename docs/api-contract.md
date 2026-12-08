@@ -830,6 +830,11 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 - `GET /agents/{agent_id}/workspace/content?path=&download=`：读取工作目录里的一个文件。
   位图默认 `inline`（真实 `image/*`），其他格式与 `download=true` 一律
   `application/octet-stream` + attachment。
+- `GET /agents/{agent_id}/workspace/changes?conversation_id=`：列出该会话**最近一次运行**
+  期间工作区里新增/修改的文件，返回 `{ "run_id", "started_at", "finished_at", "entries", "truncated" }`，
+  条目为 `{ "path", "size", "modified_at" }`。时间窗两边各放宽 5 秒（文件系统时间戳抖动）；
+  单次最多 200 条、最多扫描 5000 个目录项，超了 `truncated=true`。
+  这些文件**不登记** `ToolArtifact`，界面只展示、不能「添加为输入」。
 - 只收集 `/workspace/output` 下的普通文件；不跟随符号链接，拒绝 `../` 与绝对路径；
   大小与 SHA-256 以宿主机重新读取为准。
 
