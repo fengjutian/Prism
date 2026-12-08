@@ -1,17 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {
-  Button,
-  Card,
-  Empty,
-  Input,
-  Modal,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-} from "@ui/kit";
+import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";

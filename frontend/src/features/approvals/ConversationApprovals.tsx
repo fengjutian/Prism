@@ -8,7 +8,10 @@ import {useUi} from "../../stores/ui";
 import type {Approval} from "../../types";
 import {ASK_USER_TOOL, AskUserForm} from "./ApprovalPanel";
 
-export function ConversationApprovals({conversationId, approvalId}: {
+export function ConversationApprovals({
+  conversationId,
+  approvalId,
+}: {
   conversationId: string;
   approvalId?: string;
 }) {
@@ -28,12 +31,20 @@ export function ConversationApprovals({conversationId, approvalId}: {
         if (!active) return;
         setItems(page.items);
         for (const item of page.items) {
-          notifyPendingApproval({approval_id: item.id, tool: item.tool_name, step: (item.current_step ?? 0) + 1});
+          notifyPendingApproval({
+            approval_id: item.id,
+            tool: item.tool_name,
+            step: (item.current_step ?? 0) + 1,
+          });
         }
       },
-      () => { if (active) setLoadFailed(true); },
+      () => {
+        if (active) setLoadFailed(true);
+      },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [conversationId, approvalId, revision]);
 
   const onError = (error: unknown) => {
@@ -81,9 +92,13 @@ export function ConversationApprovals({conversationId, approvalId}: {
       )}
       {items.map((item) => (
         <section key={item.id} className="chat-approval-card">
-          <h3>{decidingId === item.id
-            ? t("任务续跑")
-            : item.tool_name === ASK_USER_TOOL ? t("Agent 有问题想确认") : t("工具需要批准")}</h3>
+          <h3>
+            {decidingId === item.id
+              ? t("任务续跑")
+              : item.tool_name === ASK_USER_TOOL
+                ? t("Agent 有问题想确认")
+                : t("工具需要批准")}
+          </h3>
           {item.tool_name === ASK_USER_TOOL ? (
             <AskUserForm
               item={item}
@@ -96,17 +111,24 @@ export function ConversationApprovals({conversationId, approvalId}: {
           ) : decidingId === item.id ? (
             <div className="chat-approval-running" role="status">
               <span>{t("正在处理审批并继续任务…")}</span>
-              <Button size="small" onClick={() => void stop(item)}>{t("停止任务")}</Button>
+              <Button size="small" onClick={() => void stop(item)}>
+                {t("停止任务")}
+              </Button>
             </div>
           ) : (
             <>
-              <div>{item.tool_name}{item.current_step_title ? ` · ${item.current_step_title}` : ""}</div>
+              <div>
+                {item.tool_name}
+                {item.current_step_title ? ` · ${item.current_step_title}` : ""}
+              </div>
               <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>
               <Space>
                 <Button type="primary" disabled={busy} onClick={() => void decide(item, true)}>
                   {(item.current_step ?? 0) + 1 < (item.total_steps ?? 1) ? t("批准本步") : t("批准并执行")}
                 </Button>
-                <Button disabled={busy} onClick={() => void decide(item, false)}>{t("拒绝")}</Button>
+                <Button disabled={busy} onClick={() => void decide(item, false)}>
+                  {t("拒绝")}
+                </Button>
               </Space>
             </>
           )}
