@@ -453,6 +453,26 @@
   accent-color: var(--accent);
   height: 24px;
 }
+/* 只有传了 tooltip 才包这层壳，避免影响默认场景的布局。 */
+.ui-slider-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.ui-slider-tooltip {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  margin-bottom: 2px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 .ui-autocomplete {
   display: block;
@@ -630,6 +650,10 @@
   line-height: 20px;
   white-space: nowrap;
 }
+/* bordered={false}：保留底色，只去掉描边（对齐 antd 语义）。 */
+.ui-tag-plain {
+  border-color: transparent;
+}
 .ui-tag-success,
 .ui-tag-processing {
   background: var(--accent-soft);
@@ -730,6 +754,11 @@
 .ui-empty-image {
   display: inline-flex;
   color: color-mix(in srgb, var(--muted) 55%, var(--line));
+}
+/* image={Empty.PRESENTED_IMAGE_SIMPLE}：小插画 + 紧凑间距。 */
+.ui-empty-simple {
+  padding: 18px 12px;
+  gap: 6px;
 }
 .ui-empty-description {
   font-size: 14px;

@@ -559,10 +559,9 @@ export function Slider({
   className?: string;
   tooltip?: {formatter?: (value: number) => string};
 }) {
-  void tooltip;
   const [inner, setInner] = useState(defaultValue ?? min);
   const current = value ?? inner;
-  return (
+  const input = (
     <input
       type="range"
       className={cx("ui-slider", className)}
@@ -579,6 +578,21 @@ export function Slider({
       onMouseUp={() => onAfterChange?.(current)}
       onTouchEnd={() => onAfterChange?.(current)}
     />
+  );
+  if (!tooltip) return input;
+  // 有 tooltip 时才多包一层，不改变无 tooltip 场景的 DOM 结构。
+  const percent = max > min ? ((current - min) / (max - min)) * 100 : 0;
+  return (
+    <span className="ui-slider-wrap">
+      {input}
+      <span
+        className="ui-slider-tooltip"
+        style={{left: `${Math.max(0, Math.min(100, percent))}%`}}
+        aria-hidden="true"
+      >
+        {tooltip.formatter ? tooltip.formatter(current) : current}
+      </span>
+    </span>
   );
 }
 
@@ -823,9 +837,12 @@ export function Tag({
   onClick?: () => void;
   bordered?: boolean;
 }) {
-  void bordered;
   return (
-    <span className={cx("ui-tag", color && `ui-tag-${color}`, className)} style={style} onClick={onClick}>
+    <span
+      className={cx("ui-tag", bordered === false && "ui-tag-plain", color && `ui-tag-${color}`, className)}
+      style={style}
+      onClick={onClick}
+    >
       {children}
     </span>
   );
@@ -885,12 +902,23 @@ const EmptyBase = function Empty({
   children?: ReactNode;
   className?: string;
 }) {
-  void image;
+  // image 传 EMPTY_SIMPLE → 紧凑无图版；传节点 → 原样渲染；不传 → 默认插画。
+  const simple = image === EMPTY_SIMPLE;
   return (
-    <div className={cx("ui-empty", className)}>
-      <span className="ui-empty-image" aria-hidden="true">
-        <Inbox size={38} strokeWidth={1.2} />
-      </span>
+    <div className={cx("ui-empty", simple && "ui-empty-simple", className)}>
+      {image && !simple ? (
+        <span className="ui-empty-image" aria-hidden="true">
+          {image}
+        </span>
+      ) : simple ? (
+        <span className="ui-empty-image" aria-hidden="true">
+          <Inbox size={26} strokeWidth={1.1} />
+        </span>
+      ) : (
+        <span className="ui-empty-image" aria-hidden="true">
+          <Inbox size={38} strokeWidth={1.2} />
+        </span>
+      )}
       {description && <div className="ui-empty-description">{description}</div>}
       {children}
     </div>
@@ -942,10 +970,8 @@ export function Progress({
   showInfo?: boolean;
   size?: "small" | "middle";
   strokeColor?: string;
-  status?: string;
   className?: string;
 }) {
-  void status;
   const value = Math.max(0, Math.min(100, percent));
   return (
     <div className={cx("ui-progress", size && `ui-progress-${size}`, className)}>
@@ -1070,7 +1096,17 @@ export type TableProps<T> = {
   dataSource?: T[];
   rowKey: keyof T | ((record: T) => string);
   loading?: boolean;
-  pagination?: false;
+  /** false 或不传 = 不渲染分页；传对象 = 在表格底部渲染分页条（数据分页由调用方处理）。 */
+  pagination?:
+    | false
+    | {
+        current?: number;
+        pageSize?: number;
+        total?: number;
+        onChange?: (page: number, pageSize: number) => void;
+        pageSizeOptions?: number[];
+        showTotal?: (total: number) => ReactNode;
+      };
   scroll?: {x?: number | string};
   locale?: {emptyText?: ReactNode};
   onRow?: (record: T, index: number) => {onClick?: () => void};
@@ -1096,7 +1132,8 @@ export function Table<T extends object>({
   className,
   "aria-label": ariaLabel,
 }: TableProps<T>) {
-  void pagination;
+  // 先收窄成独立常量，避免在 onChange 回调里丢失 pagination 的类型收窄。
+  const pageBar = pagination ? pagination : null;
   const keyOf = (record: T, index: number) =>
     typeof rowKey === "function" ? rowKey(record) : String((record as any)[rowKey] ?? index);
   return (
@@ -1175,6 +1212,16 @@ export function Table<T extends object>({
           <Spin />
         </div>
       )}
+      {pageBar ? (
+        <Pagination
+          current={pageBar.current ?? 1}
+          pageSize={pageBar.pageSize ?? 20}
+          total={pageBar.total ?? dataSource.length}
+          onChange={(page, pageSize) => pageBar.onChange?.(page, pageSize)}
+          pageSizeOptions={pageBar.pageSizeOptions}
+          showTotal={pageBar.showTotal}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1461,17 +1508,11 @@ export function Collapse({
   items = [],
   defaultActiveKey,
   className,
-  size,
-  ghost,
 }: {
   items: {key: string; label: ReactNode; children: ReactNode}[];
   defaultActiveKey?: string | string[];
   className?: string;
-  size?: Size;
-  ghost?: boolean;
 }) {
-  void size;
-  void ghost;
   const initial =
     defaultActiveKey == null ? [] : Array.isArray(defaultActiveKey) ? defaultActiveKey : [defaultActiveKey];
   const [open, setOpen] = useState<string[]>(initial);
@@ -1596,7 +1637,6 @@ export function Drawer({
   destroyOnHidden?: boolean;
   extra?: ReactNode;
 }) {
-  void destroyOnHidden;
   return (
     <BaseDialog.Root
       open={open}
@@ -1604,7 +1644,7 @@ export function Drawer({
         if (!next) onClose?.();
       }}
     >
-      <BaseDialog.Portal>
+      <BaseDialog.Portal keepMounted={destroyOnHidden === false}>
         <BaseDialog.Backdrop className={cx("ui-drawer-backdrop", backdropClassName)} />
         <BaseDialog.Popup className={cx("ui-drawer", `ui-drawer-${placement}`, className)} style={{width}}>
           <header className="ui-drawer-head">
@@ -1783,16 +1823,20 @@ export function Tooltip({
 }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLSpanElement | null>(null);
-  void trigger;
   if (title == null) return <>{children}</>;
+  const triggers = Array.isArray(trigger) ? trigger : trigger ? [trigger] : ["hover", "focus"];
+  const byHover = triggers.includes("hover");
+  const byFocus = triggers.includes("focus");
+  const byClick = triggers.includes("click");
   return (
     <span
       ref={anchorRef}
       className={cx("ui-tooltip-anchor", className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={byHover ? () => setOpen(true) : undefined}
+      onMouseLeave={byHover ? () => setOpen(false) : undefined}
+      onFocus={byFocus ? () => setOpen(true) : undefined}
+      onBlur={byFocus ? () => setOpen(false) : undefined}
+      onClick={byClick ? () => setOpen((prev) => !prev) : undefined}
     >
       {children}
       <Floating anchor={anchorRef.current} open={open} onClose={() => setOpen(false)} className="ui-tooltip">

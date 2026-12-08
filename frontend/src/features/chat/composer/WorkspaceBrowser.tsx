@@ -317,7 +317,11 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
             <FileText size={26} />
           </span>
           <h3>{t("选择左侧文件查看内容")}</h3>
-          <p>{t("点开树里的文件就能在这里查看；文本带语法高亮，HTML 可切换浏览器预览，图片直接预览，其他格式可以下载。")}</p>
+          <p>
+            {t(
+              "点开树里的文件就能在这里查看；文本带语法高亮，HTML 可切换浏览器预览，图片直接预览，其他格式可以下载。",
+            )}
+          </p>
         </div>
       );
     }

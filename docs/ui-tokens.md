@@ -160,3 +160,13 @@
 4. 用 `gap` 排版；没有为了对齐而写的 `margin-top: -1px`。
 5. 切一遍「深色」和「深黑蓝」主题，确认描边和文字都还看得清。
 6. `npx biome check <改动文件>` 为 0 error。
+
+## 9. 组件 API 原则
+
+`shared/ui/kit` 里**不允许出现“接受但忽略”的 prop**——它的形态模仿 antd，调用方会默认属性生效，静默丢弃比不支持更糟。
+
+- 新增 prop 必须同时落三处：类型、实现、必要的 CSS；否则不要加进类型。
+- 旧代码里 `void someProp;` 的写法已在本轮清零，`grep -n 'void [a-z]*;' shared/ui/kit.tsx` 应为 0 命中。
+- 本轮补齐的 prop：`Empty.image`（含 `PRESENTED_IMAGE_SIMPLE` 小插画）、`Table.pagination`（传对象即渲染分页条）、`Tag.bordered`（`false` 去掉描边）、`Drawer.destroyOnHidden`（`false` 时 `Portal keepMounted`）、`Tooltip.trigger`（支持 `click`）、`Slider.tooltip`（拖动气泡）。
+- 本轮删除的无效 prop：`Collapse.size`、`Collapse.ghost`、`Progress.status`（调用方唯一一处 `size="small" ghost` 已在 `ChatPanel.tsx` 清理）。
+

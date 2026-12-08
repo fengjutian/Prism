@@ -453,8 +453,6 @@ export function ChatPanel({
                     </ul>
                   )}
                   <Collapse
-                    size="small"
-                    ghost
                     items={streamToolResults.map((entry, index) => ({
                       key: String(index),
                       label: (

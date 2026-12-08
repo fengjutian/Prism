@@ -6,6 +6,8 @@ const WORKSPACE_ORIGIN = "http://workspace.local";
 const MAX_ASSETS = 60;
 /** 单个资源的上限：超过就保留原 URL，让浏览器自己处理（通常就是 404）。 */
 const MAX_ASSET_BYTES = 6 * 1024 * 1024;
+/** 整页内联资源的总预算，避免一页引用几十张大图把内存打满。 */
+const MAX_TOTAL_BYTES = 24 * 1024 * 1024;
 
 const MIME_TYPES: Record<string, string> = {
   css: "text/css",
@@ -81,6 +83,7 @@ export function dataUrlForBytes(bytes: Uint8Array, mime: string): string {
 function createLoader(agentId: string) {
   const blobs = new Map<string, Promise<Blob | null>>();
   let requests = 0;
+  let bytes = 0;
 
   function blob(path: string): Promise<Blob | null> {
     const cached = blobs.get(path);
@@ -94,7 +97,8 @@ function createLoader(agentId: string) {
 
   async function dataUrl(path: string): Promise<string | null> {
     const file = await blob(path);
-    if (!file || file.size > MAX_ASSET_BYTES) return null;
+    if (!file || file.size > MAX_ASSET_BYTES || bytes + file.size > MAX_TOTAL_BYTES) return null;
+    bytes += file.size;
     if (mimeTypeForPath(path) !== "text/css") {
       return dataUrlForBytes(new Uint8Array(await file.arrayBuffer()), mimeTypeForPath(path));
     }
@@ -115,7 +119,7 @@ async function inlineCss(
 ): Promise<string> {
   const replacements = new Map<string, string>();
   const jobs: Promise<void>[] = [];
-  for (const match of css.matchAll(URL_PATTERN)) {
+  for (const match of css.matchAll(new RegExp(URL_PATTERN))) {
     const reference = match[2].trim();
     if (replacements.has(reference)) continue;
     replacements.set(reference, "");
@@ -129,7 +133,7 @@ async function inlineCss(
     );
   }
   await Promise.all(jobs);
-  return css.replace(URL_PATTERN, (whole, _quote, reference: string) => {
+  return css.replace(new RegExp(URL_PATTERN), (whole, _quote, reference: string) => {
     const dataUrl = replacements.get(reference.trim());
     return dataUrl ? `url("${dataUrl}")` : whole;
   });

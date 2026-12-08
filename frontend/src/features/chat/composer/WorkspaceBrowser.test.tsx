@@ -12,6 +12,11 @@ vi.mock("./WorkspaceFileEditor", () => ({
   default: ({value}: {value: string}) => <div data-testid="workspace-editor">{value}</div>,
 }));
 
+// 预览构造器单独测（见 htmlPreview.test.ts）；这里只验证切换和 iframe 接线。
+vi.mock("./htmlPreview", () => ({
+  buildWorkspaceHtmlPreview: async () => "<html><body>rendered preview</body></html>",
+}));
+
 const mounted: {root: Root; container: HTMLElement}[] = [];
 
 beforeEach(() => {
@@ -146,5 +151,49 @@ describe("工作目录资源管理器", () => {
 
     expect(document.querySelector('[data-testid="workspace-editor"]')?.textContent).toBe("# hello");
     expect(document.body.textContent).toContain("Markdown");
+  });
+
+  it("HTML 可以在源码和浏览器预览之间切换", async () => {
+    vi.spyOn(api, "workspaceListing").mockResolvedValue({
+      root: "prism",
+      path: ".",
+      entries: [{name: "page.html", path: "page.html", type: "file", size: 40}],
+      truncated: false,
+    });
+    vi.spyOn(api, "workspaceFile").mockResolvedValue(
+      new Blob(["<html><body>source</body></html>"], {type: "text/html"}),
+    );
+
+    const container = await renderBrowser();
+    await act(async () => {
+      (container.querySelector('[data-path="page.html"]') as HTMLElement).click();
+    });
+    await flush();
+    await flush();
+
+    const previewButton = [...container.querySelectorAll(".ws-view-toggle button")].find(
+      (button) => button.textContent?.trim() === "预览",
+    ) as HTMLButtonElement;
+    expect(previewButton).toBeTruthy();
+    await act(async () => {
+      previewButton.click();
+    });
+    await flush();
+    await flush();
+
+    const frame = document.querySelector(".ws-preview-frame") as HTMLIFrameElement;
+    expect(frame).toBeTruthy();
+    expect(frame.getAttribute("srcdoc")).toContain("rendered preview");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-popups");
+
+    const codeButton = [...container.querySelectorAll(".ws-view-toggle button")].find(
+      (button) => button.textContent?.trim() === "代码",
+    ) as HTMLButtonElement;
+    await act(async () => {
+      codeButton.click();
+    });
+    await flush();
+    expect(document.querySelector(".ws-preview-frame")).toBeNull();
+    expect(document.querySelector('[data-testid="workspace-editor"]')?.textContent).toContain("source");
   });
 });
