@@ -10,10 +10,12 @@ from playwright.sync_api import Error
 def compare_layout(page, args):
     reference = args["reference"]
     page.set_viewport_size(reference["viewport"])
+    if "scroll" in reference:
+        page.evaluate("p => window.scrollTo({left:p.x,top:p.y,behavior:'instant'})", reference["scroll"])
     actual = page.locator("css=" + args["selector"]).first.evaluate("""(el, keys) => {
         const {x,y,width,height} = el.getBoundingClientRect();
         const css = getComputedStyle(el);
-        return {x,y,width,height,styles:Object.fromEntries(keys.map(k => [k,css[k]]))};
+        return {x,y,width,height,styles:Object.fromEntries(keys.map(k => [k,css[k] ?? null]))};
     }""", list(reference.get("styles", {})))
     changes = {key: {"expected": value, "actual": actual["styles"][key]}
                for key, value in reference.get("styles", {}).items() if actual["styles"][key] != value}
@@ -33,12 +35,14 @@ class AnchorParser(HTMLParser):
                 self.anchors.add(value)
 
 
-def verify_links(page, _args):
+def verify_links(page, args):
     source = page.url
     targets = page.evaluate("""() => {
         const urls = new Set();
         for (const el of document.querySelectorAll('a[href],area[href],link[href],script[src],img[src],source[src],video[src],audio[src]')) {
-            const url = new URL(el.getAttribute('href') ?? el.getAttribute('src'), document.baseURI);
+            let url;
+            try { url = new URL(el.getAttribute('href') ?? el.getAttribute('src'), document.baseURI); }
+            catch { continue; }
             if (url.origin === location.origin && ['http:', 'https:'].includes(url.protocol)) urls.add(url.href);
             if (urls.size > 100) break;
         }
@@ -51,7 +55,7 @@ def verify_links(page, _args):
         if monotonic() >= deadline:
             break
         url, fragment = urldefrag(target)
-        if urlsplit(url)[:2] != urlsplit(source)[:2]:
+        if urlsplit(url)[:2] != urlsplit(args["entry_url"])[:2]:
             continue
         if url not in cache:
             response = None

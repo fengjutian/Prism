@@ -87,6 +87,29 @@ def test_preview_bundle_recursive_and_missing(project):
     assert result["missing_or_unreadable"] == ["missing.png"]
 
 
+def test_layout_difference_and_link_targets(project, monkeypatch):
+    from app.services.tooling.preview_checks import inspect_preview
+    from app.services.tooling.preview_validation import compare_layout, verify_links
+
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    (root / "index.html").write_text(
+        '<div id="q" style="width:80px">Q</div><a href="#q">OK</a>'
+        '<a href="#missing">missing</a><img src="absent.png"><a href="https://example.org">external</a>')
+    url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
+    try:
+        report, _ = inspect_preview(url, inspection=compare_layout, arguments={
+            "selector": "#q", "reference": {"x": 8, "y": 8, "width": 104, "height": 20,
+                "viewport": {"width": 800, "height": 600}, "styles": {"fontSize": "20px"}}})
+        assert report["delta_px"]["width"] == -24
+        assert report["style_changes"]["fontSize"]["actual"] == "16px"
+        report, _ = inspect_preview(url, inspection=verify_links, arguments={"entry_url": url})
+        assert report["checked"] == 3
+        assert {row["target"] for row in report["failures"]} == {url + "#missing", url.replace("index.html", "absent.png")}
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
 def test_render_diagnostics_and_steps(project, monkeypatch):
     from app.services.tooling.preview_checks import inspect_preview
 

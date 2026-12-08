@@ -223,7 +223,8 @@ async def _execute_builtin(
 
                 inspection = {workspace_actions.TRACE: trace_style, workspace_actions.RESPONSIVE: check_responsive,
                               workspace_actions.LAYOUT: compare_layout, workspace_actions.LINKS: verify_links}[tool.name]
-                report, images = await asyncio.to_thread(inspect_preview, status["url"], inspection=inspection, arguments=arguments)
+                inspection_args = {"entry_url": status["url"]} if tool.name == workspace_actions.LINKS else arguments
+                report, images = await asyncio.to_thread(inspect_preview, status["url"], inspection=inspection, arguments=inspection_args)
                 if artifact_store and invocation_id and run_id:
                     for view, image in zip(report.get("viewports", []), images, strict=True):
                         view["screenshot_artifact_id"] = save_evidence(image, artifact_store, invocation_id, run_id,

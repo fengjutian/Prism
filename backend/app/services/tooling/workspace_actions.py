@@ -45,6 +45,7 @@ LAYOUT_REFERENCE = schema({
     **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
     "styles": {"type": "object", "additionalProperties": {"type": "string"}},
     "viewport": schema({"width": VIEW_SIZE, "height": VIEW_SIZE}, ["width", "height"]),
+    "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
 }, ["x", "y", "width", "height", "viewport"])
 TOOLS = {
     LAYOUT: ("比较预览中的元素与 browser.capture_layout 返回的参考布局。差值为预览值减参考值。",

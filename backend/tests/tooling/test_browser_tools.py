@@ -754,3 +754,25 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.skipif(not os.environ.get("BROWSER_E2E"), reason="需要真实 Chrome")
+def test_wait_for_stable_reports_pending_selector():
+    import asyncio
+    from playwright.async_api import async_playwright
+    from app.core.config import settings
+    from app.services.browser.stability import wait_for_stable
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch(executable_path=settings.browser_chrome_bin or None)
+            page = await browser.new_page()
+            await page.set_content('<button id="ready">OK</button>')
+            client = await page.context.new_cdp_session(page)
+            ready = await wait_for_stable(client, "#ready", 2500)
+            assert ready["stable"] and ready["elapsed_ms"] >= 300
+            absent = await wait_for_stable(client, "#missing", 500)
+            assert not absent["stable"] and "element" in absent["pending"]
+            await browser.close()
+
+    asyncio.run(run())

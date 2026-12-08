@@ -29,7 +29,7 @@ async def measure(session, name, arguments):
                                  'lineHeight','margin','padding','display','gap','borderRadius'])
                 styles[key] = css[key];
               return {x:rect.x,y:rect.y,width:rect.width,height:rect.height,styles,
-                      viewport:{width:innerWidth,height:innerHeight}};
+                      viewport:{width:innerWidth,height:innerHeight}, scroll:{x:scrollX,y:scrollY}};
             }""",
             },
         )
