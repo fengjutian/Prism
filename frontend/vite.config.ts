@@ -1,11 +1,23 @@
 import {defineConfig, loadEnv} from "vite";
 import react from "@vitejs/plugin-react";
+import {fileURLToPath} from "node:url";
+
+const uiDir = fileURLToPath(new URL("./src/shared/ui", import.meta.url));
+const sharedDir = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), "");
   const proxyTarget = env.VITE_PROXY_TARGET || "http://127.0.0.1:8000";
   return {
     plugins: [react()],
+    // 设计系统（@ui）与共享层（@shared）走别名：外部只从这两个入口引用，
+    // 不再用 ../../ 数层级，将来把 shared/ui 抽成独立包时只改这里。
+    resolve: {
+      alias: [
+        {find: "@ui", replacement: uiDir},
+        {find: "@shared", replacement: sharedDir},
+      ],
+    },
     server: {
       port: 5173,
       // src-tauri/target 是编译产物，监听它会把 dev server 拖死
