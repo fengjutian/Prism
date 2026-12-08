@@ -11,6 +11,7 @@ import {
   Space,
   Switch,
   Table,
+  Tabs,
   Tag,
   Typography,
 } from "../../shared/ui/kit";
@@ -185,238 +186,302 @@ export function ConfidentialityPanel({
           />
         )}
 
-      <Card
-        size="small"
-        title={t("总开关与默认级别")}
-        extra={
-          <Button type="primary" loading={saving} disabled={!canManage} onClick={() => void save()}>
-            {t("保存")}
-          </Button>
-        }
-      >
-        <div className="ui-dialog-form">
-          <Field
-            label={t("启用数据分级")}
-            extra={
-              <small className="muted">
-                {t("开启后，未显式打标的资源按下面的默认级别处理（不是「不限制」）。")}
-              </small>
-            }
-          >
-            <Space>
-              <Switch
-                checked={enabled}
-                disabled={!canManage}
-                onChange={setEnabled}
-                checkedChildren={t("开")}
-                unCheckedChildren={t("关")}
-              />
-              <span className="muted">
-                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources.sensitivity_enabled ?? "default"])}
-              </span>
-            </Space>
-          </Field>
-          <Field
-            label={t("默认级别")}
-            extra={<small className="muted">{t("没有显式打标的资源按这个级别处理。")}</small>}
-          >
-            <Space>
-              <Select
-                style={{width: 180}}
-                value={defaultLevel}
-                disabled={!canManage}
-                onChange={(value) => setDefaultLevel(value as SensitivityLevel)}
-                options={(settings?.levels ?? []).map((item) => ({
-                  value: item.code,
-                  label: `${item.code} · ${item.name}`,
-                }))}
-              />
-              <span className="muted">
-                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources.default_sensitivity ?? "default"])}
-              </span>
-            </Space>
-          </Field>
-          <Field
-            label={t("允许下载绝密（L4）产物")}
-            extra={
-              <small className="muted">
-                {t(
-                  "默认关闭：绝密数据一旦落到本地，平台的水印、审计与撤销共享都会失效。平台内预览不受影响。",
-                )}
-              </small>
-            }
-          >
-            <Space>
-              <Switch
-                checked={l4Download}
-                disabled={!canManage}
-                onChange={setL4Download}
-                checkedChildren={t("开")}
-                unCheckedChildren={t("关")}
-              />
-              <span className="muted">
-                {t("生效来源：{0}", SOURCE_LABEL[settings?.sources.sensitivity_l4_download ?? "default"])}
-              </span>
-            </Space>
-          </Field>{" "}
-          {!canManage && (
-            <Alert type="info" showIcon message={t("当前角色只能查看；修改需要 write:policy 权限。")} />
-          )}
-        </div>
-      </Card>
+      <Tabs
+        className="workspace-tabs"
+        defaultActiveKey="classification"
+        items={[
+          {
+            key: "classification",
+            label: t("分级设置"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <Card
+                  size="small"
+                  title={t("总开关与默认级别")}
+                  extra={
+                    <Button type="primary" loading={saving} disabled={!canManage} onClick={() => void save()}>
+                      {t("保存")}
+                    </Button>
+                  }
+                >
+                  <div className="ui-dialog-form">
+                    <Field
+                      label={t("启用数据分级")}
+                      extra={
+                        <small className="muted">
+                          {t("开启后，未显式打标的资源按下面的默认级别处理（不是「不限制」）。")}
+                        </small>
+                      }
+                    >
+                      <Space>
+                        <Switch
+                          checked={enabled}
+                          disabled={!canManage}
+                          onChange={setEnabled}
+                          checkedChildren={t("开")}
+                          unCheckedChildren={t("关")}
+                        />
+                        <span className="muted">
+                          {t(
+                            "生效来源：{0}",
+                            SOURCE_LABEL[settings?.sources.sensitivity_enabled ?? "default"],
+                          )}
+                        </span>
+                      </Space>
+                    </Field>
+                    <Field
+                      label={t("默认级别")}
+                      extra={<small className="muted">{t("没有显式打标的资源按这个级别处理。")}</small>}
+                    >
+                      <Space>
+                        <Select
+                          style={{width: 180}}
+                          value={defaultLevel}
+                          disabled={!canManage}
+                          onChange={(value) => setDefaultLevel(value as SensitivityLevel)}
+                          options={(settings?.levels ?? []).map((item) => ({
+                            value: item.code,
+                            label: `${item.code} · ${item.name}`,
+                          }))}
+                        />
+                        <span className="muted">
+                          {t(
+                            "生效来源：{0}",
+                            SOURCE_LABEL[settings?.sources.default_sensitivity ?? "default"],
+                          )}
+                        </span>
+                      </Space>
+                    </Field>
+                    <Field
+                      label={t("允许下载绝密（L4）产物")}
+                      extra={
+                        <small className="muted">
+                          {t(
+                            "默认关闭：绝密数据一旦落到本地，平台的水印、审计与撤销共享都会失效。平台内预览不受影响。",
+                          )}
+                        </small>
+                      }
+                    >
+                      <Space>
+                        <Switch
+                          checked={l4Download}
+                          disabled={!canManage}
+                          onChange={setL4Download}
+                          checkedChildren={t("开")}
+                          unCheckedChildren={t("关")}
+                        />
+                        <span className="muted">
+                          {t(
+                            "生效来源：{0}",
+                            SOURCE_LABEL[settings?.sources.sensitivity_l4_download ?? "default"],
+                          )}
+                        </span>
+                      </Space>
+                    </Field>{" "}
+                    {!canManage && (
+                      <Alert
+                        type="info"
+                        showIcon
+                        message={t("当前角色只能查看；修改需要 write:policy 权限。")}
+                      />
+                    )}
+                  </div>
+                </Card>
 
-      <Card size="small" title={t("级别定义")} style={{marginTop: 12}}>
-        <Typography.Paragraph type="secondary">
-          {t(
-            "固定四级有序枚举。级别必须能比较、能排序，因此不允许租户增删；租户可配的是默认级别与目的地矩阵。",
-          )}
-        </Typography.Paragraph>
-        <Table<SensitivityLevelInfo>
-          rowKey="code"
-          size="small"
-          columns={levelColumns}
-          dataSource={settings?.levels ?? []}
-          loading={loading}
-          pagination={false}
-        />
-      </Card>
-
-      <Card size="small" title={t("外发目的地矩阵")} style={{marginTop: 12}}>
-        <Typography.Paragraph type="secondary">
-          {t(
-            "来自进程级配置 DATA_EGRESS_ALLOWLIST，按「目的地 × 级别」判定；这里只读。字符串条目等价于不限级别（兼容旧配置）。",
-          )}
-        </Typography.Paragraph>
-        <Table<EgressDestination>
-          rowKey="target"
-          size="small"
-          columns={egressColumns}
-          dataSource={settings?.egress ?? []}
-          pagination={false}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t("没有配置外发目的地：开启 DATA_EGRESS_ENABLED 后，所有外发都会被拒绝。")}
-              />
+                <Card size="small" title={t("级别定义")} style={{marginTop: 12}}>
+                  <Typography.Paragraph type="secondary">
+                    {t(
+                      "固定四级有序枚举。级别必须能比较、能排序，因此不允许租户增删；租户可配的是默认级别与目的地矩阵。",
+                    )}
+                  </Typography.Paragraph>
+                  <Table<SensitivityLevelInfo>
+                    rowKey="code"
+                    size="small"
+                    columns={levelColumns}
+                    dataSource={settings?.levels ?? []}
+                    loading={loading}
+                    pagination={false}
+                  />
+                </Card>
+              </div>
             ),
-          }}
-        />
-      </Card>
-      {canManage && (
-        <Card size="small" title={t("分级建议试跑")} style={{marginTop: 12}}>
-          <p>
-            {t("请使用脱敏样本。启用 LLM 分类时，文件名和正文片段会发给配置的模型服务。建议仅供人工确认。")}
-          </p>
-          <Field label={t("样本文件名")}>
-            <Input
-              value={sampleName}
-              disabled={suggesting}
-              onChange={(event) => {
-                setSampleName(event.target.value);
-                setSuggestion(null);
-              }}
-            />
-          </Field>
-          <Field label={t("样本正文")}>
-            <Input.TextArea
-              rows={4}
-              maxLength={4000}
-              value={sampleText}
-              disabled={suggesting}
-              onChange={(event) => {
-                setSampleText(event.target.value);
-                setSuggestion(null);
-              }}
-            />
-          </Field>
-          <Button
-            loading={suggesting}
-            disabled={!sampleName.trim() && !sampleText.trim()}
-            onClick={() => void suggestSample()}
-          >
-            {t("获取分级建议")}
-          </Button>
-          {suggestion && (
-            <div role="status">
-              <Tag color={sensitivityColor(suggestion.level)}>{suggestion.level}</Tag>
-              {suggestion.reasons.join(" · ")}
-            </div>
-          )}
-        </Card>
-      )}
-      <RetentionCard canManage={canManage} onError={onError} />
-
-      <Card
-        size="small"
-        title={t("数据流向（最近 {0} 天）", reportDays)}
-        style={{marginTop: 12}}
-        extra={
-          <Select
-            style={{width: 120}}
-            value={reportDays}
-            onChange={(value) => setReportDays(Number(value))}
-            options={[
-              {value: 7, label: t("7 天")},
-              {value: 30, label: t("30 天")},
-              {value: 90, label: t("90 天")},
-            ]}
-          />
-        }
-      >
-        <Typography.Paragraph type="secondary">
-          {t("按级别聚合外发与下载。拒绝 = 在请求发出前被拦下；只统计已分级事件。报表不含内容。")}
-        </Typography.Paragraph>
-        <Space size={24} wrap style={{marginBottom: 12}}>
-          <span>
-            {t("放行")}：<Typography.Text strong>{report?.totals.allow ?? 0}</Typography.Text>
-          </span>
-          <span>
-            {t("拒绝")}：<Typography.Text strong>{report?.totals.deny ?? 0}</Typography.Text>
-          </span>
-        </Space>
-        <Table<FlowReportLevel>
-          rowKey="level"
-          size="small"
-          pagination={false}
-          dataSource={report?.by_level ?? []}
-          columns={[
-            {
-              title: t("级别"),
-              dataIndex: "level",
-              key: "level",
-              width: 90,
-              render: (value: SensitivityLevel) => <Tag color={sensitivityColor(value)}>{value}</Tag>,
-            },
-            {title: t("放行"), dataIndex: "allow", key: "allow", width: 100},
-            {title: t("拒绝"), dataIndex: "deny", key: "deny", width: 100},
-          ]}
-        />
-        <Typography.Paragraph type="secondary" style={{marginTop: 12}}>
-          {t("按目的地（只统计外发；映射不到当前白名单的显示为「已移除」）。")}
-        </Typography.Paragraph>
-        <Table<FlowReportDestination>
-          rowKey="target"
-          size="small"
-          pagination={false}
-          dataSource={report?.by_destination ?? []}
-          columns={[
-            {
-              title: t("目的地"),
-              dataIndex: "target",
-              key: "target",
-              render: (value: string | null) =>
-                value ? (
-                  <Typography.Text code>{value}</Typography.Text>
-                ) : (
-                  <Typography.Text type="secondary">{t("已移除")}</Typography.Text>
-                ),
-            },
-            {title: t("放行"), dataIndex: "allow", key: "allow", width: 100},
-            {title: t("拒绝"), dataIndex: "deny", key: "deny", width: 100},
-          ]}
-        />
-      </Card>
+          },
+          {
+            key: "egress",
+            label: t("外发控制"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <Card size="small" title={t("外发目的地矩阵")} style={{marginTop: 12}}>
+                  <Typography.Paragraph type="secondary">
+                    {t(
+                      "来自进程级配置 DATA_EGRESS_ALLOWLIST，按「目的地 × 级别」判定；这里只读。字符串条目等价于不限级别（兼容旧配置）。",
+                    )}
+                  </Typography.Paragraph>
+                  <Table<EgressDestination>
+                    rowKey="target"
+                    size="small"
+                    columns={egressColumns}
+                    dataSource={settings?.egress ?? []}
+                    pagination={false}
+                    locale={{
+                      emptyText: (
+                        <Empty
+                          image={Empty.PRESENTED_IMAGE_SIMPLE}
+                          description={t(
+                            "没有配置外发目的地：开启 DATA_EGRESS_ENABLED 后，所有外发都会被拒绝。",
+                          )}
+                        />
+                      ),
+                    }}
+                  />
+                </Card>
+              </div>
+            ),
+          },
+          {
+            key: "suggestion",
+            label: t("分级试跑"),
+            disabled: !canManage,
+            children: (
+              <div className="workspace-tabs-pane">
+                {canManage && (
+                  <Card size="small" title={t("分级建议试跑")} style={{marginTop: 12}}>
+                    <p>
+                      {t(
+                        "请使用脱敏样本。启用 LLM 分类时，文件名和正文片段会发给配置的模型服务。建议仅供人工确认。",
+                      )}
+                    </p>
+                    <Field label={t("样本文件名")}>
+                      <Input
+                        value={sampleName}
+                        disabled={suggesting}
+                        onChange={(event) => {
+                          setSampleName(event.target.value);
+                          setSuggestion(null);
+                        }}
+                      />
+                    </Field>
+                    <Field label={t("样本正文")}>
+                      <Input.TextArea
+                        rows={4}
+                        maxLength={4000}
+                        value={sampleText}
+                        disabled={suggesting}
+                        onChange={(event) => {
+                          setSampleText(event.target.value);
+                          setSuggestion(null);
+                        }}
+                      />
+                    </Field>
+                    <Button
+                      loading={suggesting}
+                      disabled={!sampleName.trim() && !sampleText.trim()}
+                      onClick={() => void suggestSample()}
+                    >
+                      {t("获取分级建议")}
+                    </Button>
+                    {suggestion && (
+                      <div role="status">
+                        <Tag color={sensitivityColor(suggestion.level)}>{suggestion.level}</Tag>
+                        {suggestion.reasons.join(" · ")}
+                      </div>
+                    )}
+                  </Card>
+                )}
+              </div>
+            ),
+          },
+          {
+            key: "retention",
+            label: t("数据留存"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <RetentionCard canManage={canManage} onError={onError} />
+              </div>
+            ),
+          },
+          {
+            key: "flow-report",
+            label: t("流向报告"),
+            children: (
+              <div className="workspace-tabs-pane">
+                <Card
+                  size="small"
+                  title={t("数据流向（最近 {0} 天）", reportDays)}
+                  style={{marginTop: 12}}
+                  extra={
+                    <Select
+                      style={{width: 120}}
+                      value={reportDays}
+                      onChange={(value) => setReportDays(Number(value))}
+                      options={[
+                        {value: 7, label: t("7 天")},
+                        {value: 30, label: t("30 天")},
+                        {value: 90, label: t("90 天")},
+                      ]}
+                    />
+                  }
+                >
+                  <Typography.Paragraph type="secondary">
+                    {t("按级别聚合外发与下载。拒绝 = 在请求发出前被拦下；只统计已分级事件。报表不含内容。")}
+                  </Typography.Paragraph>
+                  <Space size={24} wrap style={{marginBottom: 12}}>
+                    <span>
+                      {t("放行")}：<Typography.Text strong>{report?.totals.allow ?? 0}</Typography.Text>
+                    </span>
+                    <span>
+                      {t("拒绝")}：<Typography.Text strong>{report?.totals.deny ?? 0}</Typography.Text>
+                    </span>
+                  </Space>
+                  <Table<FlowReportLevel>
+                    rowKey="level"
+                    size="small"
+                    pagination={false}
+                    dataSource={report?.by_level ?? []}
+                    columns={[
+                      {
+                        title: t("级别"),
+                        dataIndex: "level",
+                        key: "level",
+                        width: 90,
+                        render: (value: SensitivityLevel) => (
+                          <Tag color={sensitivityColor(value)}>{value}</Tag>
+                        ),
+                      },
+                      {title: t("放行"), dataIndex: "allow", key: "allow", width: 100},
+                      {title: t("拒绝"), dataIndex: "deny", key: "deny", width: 100},
+                    ]}
+                  />
+                  <Typography.Paragraph type="secondary" style={{marginTop: 12}}>
+                    {t("按目的地（只统计外发；映射不到当前白名单的显示为「已移除」）。")}
+                  </Typography.Paragraph>
+                  <Table<FlowReportDestination>
+                    rowKey="target"
+                    size="small"
+                    pagination={false}
+                    dataSource={report?.by_destination ?? []}
+                    columns={[
+                      {
+                        title: t("目的地"),
+                        dataIndex: "target",
+                        key: "target",
+                        render: (value: string | null) =>
+                          value ? (
+                            <Typography.Text code>{value}</Typography.Text>
+                          ) : (
+                            <Typography.Text type="secondary">{t("已移除")}</Typography.Text>
+                          ),
+                      },
+                      {title: t("放行"), dataIndex: "allow", key: "allow", width: 100},
+                      {title: t("拒绝"), dataIndex: "deny", key: "deny", width: 100},
+                    ]}
+                  />
+                </Card>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
