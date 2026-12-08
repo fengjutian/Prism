@@ -340,7 +340,7 @@ export function ChatPanel({
                 )}
                 <ChatArtifacts
                   key={conversation.id}
-                  conversationId={conversation.id}
+                  agentId={conversation.agent_id ?? activeAgent?.id ?? ""}
                   busy={busy || preparing || selected.length >= 5}
                   onReference={(artifact) => {
                     if (!selected.some((item) => item.id === artifact.id))

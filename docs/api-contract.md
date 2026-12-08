@@ -804,8 +804,10 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 
 产物接口：
 
-- `GET /artifacts`：分页列出**本租户**的全部产物索引，可选 `run_id`、`tool_name` 过滤；
-  按生成时间倒序。租户隔离由 ORM 强制过滤（`ToolArtifact` 是 `TenantScoped`），
+- `GET /artifacts`：分页列出**本租户**的全部产物索引，可选 `run_id`、`conversation_id`、
+  `agent_id`、`tool_name` 过滤；按生成时间倒序。`agent_id` 按「产出它的那次运行属于哪个
+  Agent」过滤（产物表没有 agent 列，借 `Run` 反查），所以它是**跨会话**的智能体视角。
+  租户隔离由 ORM 强制过滤（`ToolArtifact` 是 `TenantScoped`），
   跨租户不可见。返回 `Page[ToolArtifactRead]`，只含索引不含文件内容。
 - `GET /tool-invocations/{invocation_id}/artifacts`：分页列出一次调用的产物索引。
 - `GET /artifacts/{artifact_id}/download`：下载文件，固定 `application/octet-stream`
@@ -815,6 +817,11 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   目前只支持 Word（`.docx`）；格式不支持、文档损坏或服务端缺 `python-docx`
   都返回 422（缺依赖不是 500——「装个依赖就好了」不该以崩溃的形式出现）。
   详见 [features/execution/doc-preview.md](features/execution/doc-preview.md)。
+- `GET /artifacts/{artifact_id}/content`：图片产物的内联预览（缩略图/大图），返回真实
+  图片类型（`image/png`、`image/jpeg` …）+ `Content-Disposition: inline` +
+  `X-Content-Type-Options: nosniff`。只放行位图（png/jpg/jpeg/webp/gif/bmp）；
+  SVG 这类能执行脚本的格式仍然只能下载（422）。分级与 Word 预览一致：L4 也允许，
+  不写下载审计——真正离开平台的是 `/download`。
 - 只收集 `/workspace/output` 下的普通文件；不跟随符号链接，拒绝 `../` 与绝对路径；
   大小与 SHA-256 以宿主机重新读取为准。
 

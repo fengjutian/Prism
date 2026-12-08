@@ -16,15 +16,11 @@ import type {TableColumnsType} from "../../shared/ui/kit";
 import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";
-import {time} from "../../shared/format";
+import {fileSize, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {VisibleWatermark} from "../../shared/ui/VisibleWatermark";
-
-function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
+import {ArtifactImage} from "../artifacts/ArtifactImage";
+import {artifactFilename, isImageArtifact} from "../artifacts/artifactMedia";
 
 export function ArtifactPanel({
   onError,
@@ -49,6 +45,7 @@ export function ArtifactPanel({
     level?: SensitivityLevel;
   } | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [imagePreview, setImagePreview] = useState<Artifact | null>(null);
   const shown = focused ? [focused, ...items.filter((item) => item.id !== focused.id)] : items;
   // 级别筛选在客户端做：一页最多 100 条，没必要为它加一个接口参数。
   const filtered = levelFilter ? shown.filter((item) => item.sensitivity === levelFilter) : shown;
@@ -77,7 +74,7 @@ export function ArtifactPanel({
 
   async function download(item: Artifact) {
     try {
-      await downloadArtifact(item.id, item.path.split("/").pop() ?? item.path);
+      await downloadArtifact(item.id, artifactFilename(item.path));
     } catch (err) {
       onError(err);
     }
@@ -175,6 +172,11 @@ export function ArtifactPanel({
           <Button size="small" onClick={() => void download(item)}>
             {t("下载")}
           </Button>
+          {isImageArtifact(item.path) && (
+            <Button size="small" onClick={() => setImagePreview(item)}>
+              {t("预览")}
+            </Button>
+          )}
           {previewable(item) && (
             <Button size="small" loading={previewing} onClick={() => void openPreview(item)}>
               {t("预览")}
@@ -299,6 +301,24 @@ export function ArtifactPanel({
           </pre>
           <VisibleWatermark scope={preview?.filename ?? ""} level={preview?.level} />
         </div>
+      </Modal>
+
+      <Modal
+        open={imagePreview !== null}
+        onCancel={() => setImagePreview(null)}
+        footer={null}
+        width={960}
+        title={imagePreview ? artifactFilename(imagePreview.path) : ""}
+      >
+        {imagePreview && (
+          <div className="watermark-host">
+            <ArtifactImage artifact={imagePreview} />
+            <VisibleWatermark
+              scope={imagePreview.path}
+              level={imagePreview.sensitivity ?? null}
+            />
+          </div>
+        )}
       </Modal>
     </div>
   );

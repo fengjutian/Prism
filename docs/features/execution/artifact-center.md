@@ -44,9 +44,14 @@ GET /tool-invocations/{invocation_id}/artifacts
 
 `GET /api/v1/artifacts`（`backend/app/api/v1/tools/artifacts.py` `list_artifacts`）：
 
-- 可选过滤：`run_id`、`tool_name`；
+- 可选过滤：`run_id`、`conversation_id`、`agent_id`、`tool_name`；
 - 分页：`limit` / `offset`，与仓库其它列表接口一致；
 - 返回 `Page[ToolArtifactRead]`——**只返回索引，不返回文件内容**。
+
+`agent_id` 是「该智能体名下的全部产物」：产物表没有 agent 列，按 `Run.agent_id`
+反查，于是它天然跨会话。会话产物抽屉（`frontend/src/features/chat/composer/ChatArtifacts.tsx`）
+用的就是这个视角，并且**按 200 条一页拉完**再渲染——用户要的是「全部」，
+不是「最近 20 条」。
 
 租户隔离不用自己写：`ToolArtifact` 是 `TenantScoped`
 （`backend/app/models/entities.py:399`），ORM 事件会把租户条件注入所有 SELECT，
@@ -63,6 +68,10 @@ GET /tool-invocations/{invocation_id}/artifacts
 - **下载**：走 `frontend/src/api.ts` 的 `downloadArtifact`——
   下载接口要 `Authorization` 头，所以不能用普通 `<a href>`，
   得自己取 blob 再触发保存；
+- **预览**：Word 走 `/preview` 转 Markdown；图片走 `/content` 取回原始字节，
+  转成 object URL 直接渲染（列表里是缩略图，点开是大图），
+  所以图片**不需要先下载**就能看。取回的 object URL 按产物 id 全页复用，
+  缩略图和大图共用同一份字节；
 - **复制 ID**：产物 id 就是输入挂载参数（`file_id`）要填的值，
   复制按钮把这个闭环接上。
 

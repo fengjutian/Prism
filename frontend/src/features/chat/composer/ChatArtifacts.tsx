@@ -1,50 +1,68 @@
 import {useEffect, useState} from "react";
 import {api, downloadArtifact} from "../../../api";
+import {ArtifactImage, ArtifactThumbnail} from "../../artifacts/ArtifactImage";
+import {artifactFilename, isImageArtifact} from "../../artifacts/artifactMedia";
 import {usePreferences} from "../../../preferences/Preferences";
+import {fileSize, time} from "../../../shared/format";
 import {Button, Drawer, Modal, Space, Spin} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
-import type {Artifact, ArtifactPreview, Page} from "../../../types";
+import type {Artifact, ArtifactPreview} from "../../../types";
 
-const pageSize = 20;
+/** 服务端单页上限是 200；这里按页拉完，保证「全部产物」真的全都在列表里。 */
+const pageSize = 200;
+/** 兜底：真到了这个量级，一次性铺开只会把界面拖死。 */
+const maxItems = 1000;
 
 export function ChatArtifacts({
-  conversationId,
+  agentId,
   busy,
   onReference,
 }: {
-  conversationId: string;
+  agentId: string;
   busy: boolean;
   onReference: (artifact: Artifact) => void;
 }) {
-  const {t} = usePreferences();
+  const {t, language} = usePreferences();
   const [open, setOpen] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState<Page<Artifact> | null>(null);
+  const [items, setItems] = useState<Artifact[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [preview, setPreview] = useState<ArtifactPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [imagePreview, setImagePreview] = useState<Artifact | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry/busy 是重新拉取列表的信号
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setPage(null);
+    setLoading(true);
     setFailed(false);
-    void api
-      .artifacts({conversation_id: conversationId, limit: pageSize, offset})
-      .then((result) => {
-        if (active) setPage(result);
-      })
-      .catch((error) => {
+    void (async () => {
+      const collected: Artifact[] = [];
+      let reported = 0;
+      for (let offset = 0; offset < maxItems; offset += pageSize) {
+        const result = await api.artifacts({agent_id: agentId, limit: pageSize, offset});
         if (!active) return;
-        setFailed(true);
-        useUi.getState().handle(error);
-      });
+        reported = result.total;
+        collected.push(...result.items);
+        if (result.items.length < pageSize || collected.length >= result.total) break;
+      }
+      if (!active) return;
+      setItems(collected);
+      setTotal(reported);
+      setLoading(false);
+    })().catch((error) => {
+      if (!active) return;
+      setFailed(true);
+      setLoading(false);
+      useUi.getState().handle(error);
+    });
     return () => {
       active = false;
     };
-  }, [conversationId, open, offset, retry, busy]);
+  }, [agentId, open, retry, busy]);
 
   async function openPreview(item: Artifact) {
     setPreviewing(true);
@@ -57,88 +75,103 @@ export function ChatArtifacts({
     }
   }
 
+  const truncated = items.length < total;
+
   return (
     <>
-      <Button
-        size="small"
-        onClick={() => {
-          setOffset(0);
-          setOpen(true);
-        }}
-      >
+      <Button size="small" onClick={() => setOpen(true)}>
         {t("产物")}
       </Button>
       <Drawer
         open={open}
         title={t("产物")}
-        width="min(540px, 100vw)"
+        width="min(620px, 100vw)"
+        extra={
+          total > 0 ? (
+            <span className="muted artifact-drawer-total">
+              {t("共")} {total} {t("个")}
+            </span>
+          ) : null
+        }
         onClose={() => {
           setOpen(false);
           setPreview(null);
+          setImagePreview(null);
         }}
       >
+        <p className="muted artifact-drawer-hint">
+          {t("这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。")}
+        </p>
         {failed ? (
           <Button onClick={() => setRetry((value) => value + 1)}>{t("重试")}</Button>
-        ) : !page ? (
+        ) : loading ? (
           <Spin />
-        ) : !page.items.length ? (
+        ) : !items.length ? (
           <p>{t("还没有产物。")}</p>
         ) : (
-          <ul>
-            {page.items.map((item) => {
-              const filename = item.path.split("/").pop() || item.path;
-              return (
-                <li key={item.id}>
-                  <span style={{overflowWrap: "anywhere"}}>{item.path}</span>{" "}
-                  <Space wrap>
-                    {filename.toLowerCase().endsWith(".docx") && (
-                      <Button size="small" disabled={previewing} onClick={() => void openPreview(item)}>
-                        {t("预览")}
-                      </Button>
+          <>
+            <ul className="artifact-drawer-list">
+              {items.map((item) => {
+                const filename = artifactFilename(item.path);
+                const image = isImageArtifact(item.path);
+                return (
+                  <li key={item.id} className="artifact-drawer-item">
+                    {image && (
+                      <ArtifactThumbnail artifact={item} onOpen={() => setImagePreview(item)} />
                     )}
-                    <Button
-                      size="small"
-                      onClick={() =>
-                        void downloadArtifact(item.id, filename).catch((error) =>
-                          useUi.getState().handle(error),
-                        )
-                      }
-                    >
-                      {t("下载")}
-                    </Button>
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      onClick={() => {
-                        onReference(item);
-                        setOpen(false);
-                      }}
-                    >
-                      {t("添加为输入")}
-                    </Button>
-                  </Space>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {page && page.total > pageSize && (
-          <Space>
-            <Button
-              disabled={offset === 0}
-              onClick={() => setOffset((value) => value - pageSize)}
-              aria-label={t("上一页")}
-            >
-              ←
-            </Button>
-            <Button
-              disabled={offset + pageSize >= page.total}
-              onClick={() => setOffset((value) => value + pageSize)}
-              aria-label={t("下一页")}
-            >
-              →
-            </Button>
-          </Space>
+                    <div className="artifact-drawer-meta">
+                      <span className="artifact-drawer-path">{item.path}</span>
+                      <small className="muted">
+                        {item.tool_name} · {fileSize(item.size_bytes)} ·{" "}
+                        {time(item.created_at, language)}
+                      </small>
+                      <Space wrap>
+                        {image && (
+                          <Button size="small" onClick={() => setImagePreview(item)}>
+                            {t("预览")}
+                          </Button>
+                        )}
+                        {filename.toLowerCase().endsWith(".docx") && (
+                          <Button
+                            size="small"
+                            disabled={previewing}
+                            onClick={() => void openPreview(item)}
+                          >
+                            {t("预览")}
+                          </Button>
+                        )}
+                        <Button
+                          size="small"
+                          onClick={() =>
+                            void downloadArtifact(item.id, filename).catch((error) =>
+                              useUi.getState().handle(error),
+                            )
+                          }
+                        >
+                          {t("下载")}
+                        </Button>
+                        <Button
+                          size="small"
+                          disabled={busy}
+                          onClick={() => {
+                            onReference(item);
+                            setOpen(false);
+                          }}
+                        >
+                          {t("添加为输入")}
+                        </Button>
+                      </Space>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {truncated && (
+              <p className="muted">
+                {t("产物较多，仅显示前")} {items.length}/{total}
+              </p>
+            )}
+          </>
         )}
       </Drawer>
       <Modal
@@ -148,9 +181,20 @@ export function ChatArtifacts({
         width={860}
         onCancel={() => setPreview(null)}
       >
-        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
+        <pre
+          style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
+        >
           {preview?.markdown}
         </pre>
+      </Modal>
+      <Modal
+        open={open && imagePreview !== null}
+        title={imagePreview ? artifactFilename(imagePreview.path) : ""}
+        footer={null}
+        width={980}
+        onCancel={() => setImagePreview(null)}
+      >
+        {imagePreview && <ArtifactImage artifact={imagePreview} />}
       </Modal>
     </>
   );

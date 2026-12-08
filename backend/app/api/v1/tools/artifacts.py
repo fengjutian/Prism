@@ -178,6 +178,7 @@ def list_tool_artifacts(
 def list_artifacts(
     run_id: str | None = Query(default=None),
     conversation_id: str | None = Query(default=None),
+    agent_id: str | None = Query(default=None),
     tool_name: str | None = Query(default=None),
     page: PageParams = Depends(),
     _principal: Principal = Depends(require_permission(READ)),
@@ -187,6 +188,11 @@ def list_artifacts(
 
     租户隔离由 ORM 强制过滤（`ToolArtifact` 是 `TenantScoped`），
     所以这个接口天然看不到别人的产物。
+
+    `agent_id` 按「产出它的那次运行属于哪个 Agent」过滤：产物表本身没有
+    agent 列（一次调用只记 invocation / run），所以要借 `Run` 反查。
+    界面上的「该智能体目录下的全部产物」就是这一层——它跨会话，
+    与 `conversation_id` 的会话视角是两条正交的入口。
     """
     conditions = []
     if run_id:
@@ -196,6 +202,15 @@ def list_artifacts(
             ToolArtifact.run_id.in_(
                 select(Run.id).where(
                     Run.conversation_id == conversation_id,
+                    Run.tenant_id == ToolArtifact.tenant_id,
+                )
+            )
+        )
+    if agent_id:
+        conditions.append(
+            ToolArtifact.run_id.in_(
+                select(Run.id).where(
+                    Run.agent_id == agent_id,
                     Run.tenant_id == ToolArtifact.tenant_id,
                 )
             )

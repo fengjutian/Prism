@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 
 import pytest
@@ -108,3 +109,40 @@ def test_preview_of_broken_document_is_422(client, db_session):
     row = _make_artifact(db_session, "broken.docx", b"not a docx at all")
     response = client.get(f"/api/v1/artifacts/{row.id}/preview")
     assert response.status_code == 422, response.text
+
+
+#: 1×1 透明 PNG。图片预览只做「原样内联」，所以不依赖 Pillow。
+_PNG_1PX = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+def test_content_serves_image_inline(client, db_session):
+    """截图类产物要能直接内联显示：真实图片类型 + inline，而不是 octet-stream。"""
+    row = _make_artifact(db_session, "screenshots/octop-1.png", _PNG_1PX)
+    response = client.get(f"/api/v1/artifacts/{row.id}/content")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["content-disposition"].startswith("inline;")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.content == _PNG_1PX
+
+
+def test_content_rejects_non_image(client, db_session):
+    row = _make_artifact(db_session, "notes.txt", "纯文本".encode())
+    response = client.get(f"/api/v1/artifacts/{row.id}/content")
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_content_rejects_svg(client, db_session):
+    """SVG 能带脚本：内联在平台 origin 下等于开一个 XSS 入口，只能走下载。"""
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    row = _make_artifact(db_session, "chart.svg", svg)
+    response = client.get(f"/api/v1/artifacts/{row.id}/content")
+    assert response.status_code == 422, response.text
+
+
+def test_content_of_missing_artifact_is_404(client):
+    response = client.get("/api/v1/artifacts/does-not-exist/content")
+    assert response.status_code == 404

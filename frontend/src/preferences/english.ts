@@ -656,6 +656,14 @@ export const english = new Map<string, string>([
   ["操作", "Actions"],
   ["下载", "Download"],
   ["预览", "Preview"],
+  ["查看大图", "View full size"],
+  ["正在加载图片", "Loading image"],
+  ["图片加载失败", "Failed to load the image"],
+  [
+    "这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。",
+    "Every artifact produced by this agent, newest first across conversations. Click a thumbnail to preview an image.",
+  ],
+  ["产物较多，仅显示前", "Too many artifacts; showing the first"],
   [
     "Word 文档已转成 Markdown（不保留图片与版面）。",
     "The Word document has been converted to Markdown (images and layout are not preserved).",

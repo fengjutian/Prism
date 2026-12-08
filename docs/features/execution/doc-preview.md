@@ -34,6 +34,11 @@ GET /api/v1/artifacts/{artifact_id}/preview
   不该以崩溃的形式出现。
 - 文档本身损坏 → 422，说明转换失败。
 
+图片产物不走这个接口：位图（png/jpg/jpeg/webp/gif/bmp）由
+`GET /api/v1/artifacts/{artifact_id}/content` 原样内联返回（真实 `image/*` +
+`inline`），界面直接当缩略图/大图渲染，不需要转换成 Markdown。
+SVG 不在此列——它能带脚本，只能下载。
+
 ## 3. 转换器的形态
 
 `backend/app/services/artifacts/doc_edit.py` 是一张**转换器注册表**：
