@@ -41,6 +41,7 @@ const jsonLd = {
       try {
         if (localStorage.getItem('prism-theme') === 'light') {
           document.documentElement.dataset.theme = 'light';
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#f3f8f5');
         }
       } catch {}
     </script>
