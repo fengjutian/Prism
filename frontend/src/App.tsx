@@ -1,7 +1,7 @@
-import {Button as ShadButton} from "./shared/ui/shadcn";
+import {Button as ShadButton} from "@ui/shadcn";
 import {lazy, Suspense, useEffect, useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
-import {Spin} from "./shared/ui/kit";
+import {Spin} from "@ui/kit";
 import {usePreferences} from "./preferences/Preferences";
 import {useAuth} from "./stores/auth";
 import {useUi} from "./stores/ui";

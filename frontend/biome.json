@@ -6,7 +6,13 @@
     "useIgnoreFile": false
   },
   "files": {
-    "includes": ["src/**", "vite.config.ts", "vitest.config.ts", "tsconfig.json", "package.json"]
+    "includes": [
+      "src/**",
+      "vite.config.ts",
+      "vitest.config.ts",
+      "tsconfig.json",
+      "package.json"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -63,19 +69,50 @@
         "useSemanticElements": "warn"
       },
       "style": {
-        "noNonNullAssertion": "error"
+        "noNonNullAssertion": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "**/shared/ui/*",
+                  "**/shared/ui"
+                ],
+                "message": "设计系统请用 @ui/* 别名引用，不要用相对路径穿透到 shared/ui（见 docs/ui-tokens.md 第 10 节）。"
+              }
+            ]
+          }
+        }
       }
     }
   },
   "overrides": [
     {
-      "includes": ["src/api/contract.ts"],
+      "includes": [
+        "src/shared/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/api/contract.ts"
+      ],
       "formatter": {
         "lineWidth": 200
       }
     },
     {
-      "includes": ["src/features/workflows/workflowGraph.ts", "src/features/workflows/workflowGraph.test.ts"],
+      "includes": [
+        "src/features/workflows/workflowGraph.ts",
+        "src/features/workflows/workflowGraph.test.ts"
+      ],
       "linter": {
         "rules": {
           "suspicious": {
@@ -85,7 +122,10 @@
       }
     },
     {
-      "includes": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "includes": [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx"
+      ],
       "linter": {
         "rules": {
           "correctness": {

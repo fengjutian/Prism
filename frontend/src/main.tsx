@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import {PreferencesProvider} from "./preferences/Preferences";
-import {UIApp} from "./shared/ui/kit";
+import {UIApp} from "@ui/kit";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/noto-sans-sc";
 import "./styles/style.css";
