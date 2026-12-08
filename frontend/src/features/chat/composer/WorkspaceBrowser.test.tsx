@@ -5,7 +5,12 @@ import {api} from "../../../api";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {WorkspaceBrowser} from "./WorkspaceBrowser";
 
-/** 工作目录浏览器：列目录、进文件夹、图片预览。 */
+/** 工作目录资源管理器：按需展开的树、文本编辑器、图片预览。 */
+
+// Monaco 在 jsdom 里跑不起来；这里只验证「选中文件 → 把内容喂给编辑器」。
+vi.mock("./WorkspaceFileEditor", () => ({
+  default: ({value}: {value: string}) => <div data-testid="workspace-editor">{value}</div>,
+}));
 
 const mounted: {root: Root; container: HTMLElement}[] = [];
 
@@ -64,56 +69,82 @@ async function renderBrowser() {
   return container;
 }
 
-describe("工作目录浏览器", () => {
-  it("列出根目录，点文件夹进入下一层", async () => {
-    const listing = vi.spyOn(api, "workspaceListing").mockResolvedValue({
-      root: "prism",
-      path: ".",
-      entries: [
-        {name: "assets", path: "assets", type: "dir"},
-        {name: "home.txt", path: "home.txt", type: "file", size: 2048},
-        {name: "shot.png", path: "shot.png", type: "file", size: 1024},
-      ],
-      truncated: false,
-    });
-    vi.spyOn(api, "workspaceFile").mockResolvedValue(new Blob(["png"], {type: "image/png"}));
+describe("工作目录资源管理器", () => {
+  it("根目录按需展开：点文件夹才去拉下一层", async () => {
+    const listing = vi
+      .spyOn(api, "workspaceListing")
+      .mockImplementation(async (_agentId: string, path = "") => {
+        if (path === "assets") {
+          return {
+            root: "prism",
+            path: "assets",
+            entries: [{name: "logo.svg", path: "assets/logo.svg", type: "file" as const, size: 512}],
+            truncated: false,
+          };
+        }
+        return {
+          root: "prism",
+          path: ".",
+          entries: [
+            {name: "assets", path: "assets", type: "dir" as const},
+            {name: "home.txt", path: "home.txt", type: "file" as const, size: 2048},
+          ],
+          truncated: false,
+        };
+      });
 
     const container = await renderBrowser();
     expect(listing).toHaveBeenCalledWith("agent-1", "");
     expect(container.textContent).toContain("assets");
     expect(container.textContent).toContain("home.txt");
-    expect(container.textContent).toContain("2.0 KB");
+    // 收起状态下不该预先请求子目录。
+    expect(listing).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      (container.querySelector("button.workspace-name") as HTMLButtonElement).click();
+      (container.querySelector('[data-path="assets"]') as HTMLElement).click();
     });
     await flush();
     expect(listing).toHaveBeenLastCalledWith("agent-1", "assets");
+    expect(container.textContent).toContain("logo.svg");
   });
 
-  it("图片点「预览」直接出大图", async () => {
+  it("选中图片直接预览大图", async () => {
     vi.spyOn(api, "workspaceListing").mockResolvedValue({
       root: "prism",
       path: ".",
       entries: [{name: "shot.png", path: "shot.png", type: "file", size: 1024}],
       truncated: false,
     });
-    const content = vi
-      .spyOn(api, "workspaceFile")
-      .mockResolvedValue(new Blob(["png"], {type: "image/png"}));
+    const content = vi.spyOn(api, "workspaceFile").mockResolvedValue(new Blob(["png"], {type: "image/png"}));
 
     const container = await renderBrowser();
-    const preview = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "预览",
-    ) as HTMLButtonElement;
-    expect(preview).toBeTruthy();
     await act(async () => {
-      preview.click();
+      (container.querySelector('[data-path="shot.png"]') as HTMLElement).click();
     });
     await flush();
 
     expect(content).toHaveBeenCalledWith("agent-1", "shot.png");
     const image = document.querySelector(".artifact-image-large") as HTMLImageElement;
     expect(image?.getAttribute("src")).toBe("blob:workspace-image");
+  });
+
+  it("选中文本文件用只读编辑器打开", async () => {
+    vi.spyOn(api, "workspaceListing").mockResolvedValue({
+      root: "prism",
+      path: ".",
+      entries: [{name: "readme.md", path: "readme.md", type: "file", size: 12}],
+      truncated: false,
+    });
+    vi.spyOn(api, "workspaceFile").mockResolvedValue(new Blob(["# hello"], {type: "text/markdown"}));
+
+    const container = await renderBrowser();
+    await act(async () => {
+      (container.querySelector('[data-path="readme.md"]') as HTMLElement).click();
+    });
+    await flush();
+    await flush();
+
+    expect(document.querySelector('[data-testid="workspace-editor"]')?.textContent).toBe("# hello");
+    expect(document.body.textContent).toContain("Markdown");
   });
 });

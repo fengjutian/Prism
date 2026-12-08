@@ -271,7 +271,11 @@ export function fileAccent(path: string): string {
   if (language === "plaintext") {
     return isTextFile(path) ? "ws-icon-text" : "ws-icon-binary";
   }
-  if (["typescript", "javascript", "python", "go", "rust", "java", "kotlin", "c", "cpp", "csharp"].includes(language)) {
+  if (
+    ["typescript", "javascript", "python", "go", "rust", "java", "kotlin", "c", "cpp", "csharp"].includes(
+      language,
+    )
+  ) {
     return "ws-icon-code";
   }
   if (["json", "yaml", "ini", "hcl", "graphql", "protobuf"].includes(language)) {

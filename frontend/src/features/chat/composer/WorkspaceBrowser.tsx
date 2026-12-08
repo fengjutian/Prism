@@ -13,7 +13,6 @@ import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadWorkspaceFile} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {isImageArtifact} from "../../../shared/artifactMedia";
 import {Button} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {WorkspaceEntry} from "../../../types";
@@ -68,6 +67,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
   const generation = useRef(0);
 
   // 根目录：切换 Agent / 手动刷新时整棵树重来。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是「刷新」信号
   useEffect(() => {
     const current = generation.current + 1;
     generation.current = current;
@@ -108,9 +108,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
 
   function toggleDir(entry: WorkspaceEntry) {
     const open = expanded.includes(entry.path);
-    setExpanded((prev) =>
-      open ? prev.filter((path) => path !== entry.path) : [...prev, entry.path],
-    );
+    setExpanded((prev) => (open ? prev.filter((path) => path !== entry.path) : [...prev, entry.path]));
     if (!open && (!dirs[entry.path] || dirs[entry.path].status === "error")) {
       void loadDir(entry.path);
     }
@@ -219,9 +217,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     return (
       <>
         {state.entries.map((entry) => renderNode(entry, depth))}
-        {state.truncated && (
-          <div className="ws-tree-note">{t("条目太多，只显示了一部分。")}</div>
-        )}
+        {state.truncated && <div className="ws-tree-note">{t("条目太多，只显示了一部分。")}</div>}
       </>
     );
   }
@@ -235,10 +231,13 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
       else setSelected(entry);
     };
     return (
-      <li key={entry.path} role="treeitem" aria-expanded={isDir ? open : undefined} aria-selected={active}>
-        <div
+      <li key={entry.path} role="none">
+        <button
+          type="button"
+          role="treeitem"
+          aria-expanded={isDir ? open : undefined}
+          aria-selected={active}
           className={`ws-row${active ? " is-selected" : ""}`}
-          tabIndex={0}
           data-path={entry.path}
           onClick={activate}
           onKeyDown={(event) => {
@@ -262,14 +261,10 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
               <Folder className="ws-file-icon ws-icon-folder" size={15} aria-hidden="true" />
             )
           ) : (
-            <FileText
-              className={`ws-file-icon ${fileAccent(entry.path)}`}
-              size={15}
-              aria-hidden="true"
-            />
+            <FileText className={`ws-file-icon ${fileAccent(entry.path)}`} size={15} aria-hidden="true" />
           )}
           <span className="ws-row-label">{entry.name}</span>
-        </div>
+        </button>
         {open && (
           <ul role="group" className="ws-tree-group">
             {renderDir(entry.path, depth + 1)}

@@ -79,7 +79,7 @@
   overflow-x: auto;
   white-space: pre;
   font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--ink);
 }

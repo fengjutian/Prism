@@ -1,4 +1,4 @@
-import {FolderTree, Inbox, RefreshCw} from "lucide-react";
+import {FileText, FolderTree, Inbox, RefreshCw} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
@@ -166,18 +166,16 @@ export function ChatArtifacts({
                               </small>
                               <Space size={4}>
                                 {isImageArtifact(entry.path) && (
-                                  <Button
-                                    size="small"
-                                    onClick={() => void previewLocal(entry.path, name)}
-                                  >
+                                  <Button size="small" onClick={() => void previewLocal(entry.path, name)}>
                                     {t("预览")}
                                   </Button>
                                 )}
                                 <Button
+                                  variant="text"
                                   size="small"
                                   onClick={() =>
-                                    void downloadWorkspaceFile(agentId, entry.path, name).catch(
-                                      (error) => useUi.getState().handle(error),
+                                    void downloadWorkspaceFile(agentId, entry.path, name).catch((error) =>
+                                      useUi.getState().handle(error),
                                     )
                                   }
                                 >
@@ -188,9 +186,7 @@ export function ChatArtifacts({
                           );
                         })}
                       </ul>
-                      {changes.truncated && (
-                        <p className="muted">{t("条目太多，只显示了一部分。")}</p>
-                      )}
+                      {changes.truncated && <p className="muted">{t("条目太多，只显示了一部分。")}</p>}
                     </section>
                   )}
                   <div className="artifact-pane-head">
@@ -230,11 +226,12 @@ export function ChatArtifacts({
                           const image = isImageArtifact(item.path);
                           return (
                             <li key={item.id} className="artifact-drawer-item">
-                              {image && (
-                                <ArtifactThumbnail
-                                  artifact={item}
-                                  onOpen={() => setImagePreview(item)}
-                                />
+                              {image ? (
+                                <ArtifactThumbnail artifact={item} onOpen={() => setImagePreview(item)} />
+                              ) : (
+                                <span className="artifact-file-badge" aria-hidden="true">
+                                  <FileText size={20} />
+                                </span>
                               )}
                               <div className="artifact-drawer-meta">
                                 <span className="artifact-drawer-path">{item.path}</span>
@@ -244,7 +241,7 @@ export function ChatArtifacts({
                                 </small>
                                 <Space wrap>
                                   {image && (
-                                    <Button size="small" onClick={() => setImagePreview(item)}>
+                                    <Button variant="text" size="small" onClick={() => setImagePreview(item)}>
                                       {t("预览")}
                                     </Button>
                                   )}
@@ -258,6 +255,7 @@ export function ChatArtifacts({
                                     </Button>
                                   )}
                                   <Button
+                                    variant="text"
                                     size="small"
                                     onClick={() =>
                                       void downloadArtifact(item.id, filename).catch((error) =>
@@ -303,9 +301,7 @@ export function ChatArtifacts({
         width={860}
         onCancel={() => setPreview(null)}
       >
-        <pre
-          style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
-        >
+        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
           {preview?.markdown}
         </pre>
       </Modal>
