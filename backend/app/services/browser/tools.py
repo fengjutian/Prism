@@ -89,6 +89,8 @@ WRITE_TOOL_NAMES = (
 )
 
 BROWSER_TOOL_NAMES = (
+    "browser.capture_layout",
+    "browser.set_viewport",
     BROWSER_NAVIGATE_TOOL,
     BROWSER_DOM_TOOL,
     BROWSER_SCREENSHOT_TOOL,
@@ -133,6 +135,13 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
+    BrowserTool("browser.capture_layout", "读取最近一次 DOM 树中元素 ref 的位置、尺寸和计算样式。",
+                {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
+                 "required": ["ref"], "additionalProperties": False}, True),
+    BrowserTool("browser.set_viewport", "按 CSS 像素设置当前标签页视口并返回实际尺寸。",
+                {"type": "object", "properties": {key: {"type": "integer", "minimum": 240, "maximum": 3840}
+                                                   for key in ("width", "height")},
+                 "required": ["width", "height"], "additionalProperties": False}, False),
     BrowserTool(
         name=BROWSER_NAVIGATE_TOOL,
         description=(
@@ -500,6 +509,12 @@ async def run_browser_tool(
     # 并发工具调用都会落到同一个 Chrome，不串行就会互相把页面切走。
     async with sessions.action_guard(profile):
         session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
+        if tool_name in {"browser.capture_layout", "browser.set_viewport"}:
+            from app.services.browser.layout import measure
+
+            data = await measure(session, tool_name, kwargs)
+            await _after_action(session, profile, tool_name)
+            return {"success": True, "content": data}
         result = await getattr(session, method)(**kwargs)
         payload = _payload(result)
         if payload["success"]:
@@ -536,6 +551,12 @@ _METHOD_NAME = {BROWSER_DOM_TOOL: "dom_tree"}
 
 def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """校验模型给的参数，并翻译成上游 Session 方法的关键字参数。"""
+    if tool_name == "browser.capture_layout":
+        return {"ref": _required_str(arguments, "ref")}
+    if tool_name == "browser.set_viewport":
+        if any(type(arguments.get(k)) is not int or not 240 <= arguments[k] <= 3840 for k in ("width", "height")):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "视口宽高必须为 240 至 3840 的整数", status_code=422)
+        return {k: arguments[k] for k in ("width", "height")}
     if tool_name == BROWSER_NAVIGATE_TOOL:
         return {"url": _checked_url(arguments)}
     if tool_name == BROWSER_DOM_TOOL:

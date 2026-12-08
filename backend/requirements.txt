@@ -51,6 +51,7 @@ pillow==13.0.0
 # docs/features/tools/browser-automation.md。
 # 固定版本：上游把 tool_interface 的内部注册表当私有符号用，1.0.x 之间也可能挪动。
 octop-browser==1.0.1
+playwright==1.58.0
 
 # ---- 本地独立包：IM 渠道网关 ----
 # 源码在 gateway/，契约与边界见 docs/features/integrations/im-gateway-package.md。

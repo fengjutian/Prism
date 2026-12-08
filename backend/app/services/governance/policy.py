@@ -48,6 +48,8 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.go_forward",
     "browser.reload",
     "browser.compare_screenshots",
+    "browser.capture_layout",
+    "browser.set_viewport",
 }
 
 

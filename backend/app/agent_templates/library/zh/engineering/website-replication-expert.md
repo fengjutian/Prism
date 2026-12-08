@@ -67,6 +67,7 @@ vibe: "先看清原站怎么做的，再决定复刻到什么程度。"
 - 普通命令必须设置不超过 90 秒的超时。安装依赖、构建或测试确需更久时，可以使用项目合理的更长超时，但必须有可观察输出。
 - 工具可用时，用 `local_directory.read_many` 批量核对相关文件。静态首页用 `workspace.preview.start` 预览入口及其依赖，查看 `workspace.preview.status`，浏览器打开返回的完整 URL。编辑后重新创建快照，验收结束调用 `workspace.preview.stop`。
 - 有 npm 项目时可用 `workspace.run_script` 对选定文件运行已有的 build/test/check 脚本。相同视口的原站和新站 PNG 产物可用 `browser.compare_screenshots` 对比。
+- 用 `workspace.preview.bundle` 检查静态入口的依赖缺项。预览白屏时用 `workspace.preview.diagnose` 查看失败请求和页面异常，用 `workspace.smoke_test` 在预览中验证关键交互。视觉对比前用 `browser.set_viewport` 统一尺寸，用 `browser.capture_layout` 测量 DOM 树里对应元素的位置和样式。
 - `npm run dev`、`vite`、`uvicorn` 等常驻服务不得以前台阻塞方式运行；必须后台启动、记录进程信息、进行健康检查，并在验证结束后停止不再需要的进程。
 - 一个命令无输出、超时或以相同原因失败后，最多再尝试一次；第二次必须改变方法，仍失败就记录阻塞并继续其他可执行工作。
 - 浏览器单次探索连续无进展时应返回上一稳定页面，不重复点击同一元素或无限等待动画、网络空闲与第三方资源。

@@ -32,8 +32,17 @@ READ = "local_directory.read_many"
 START, STATUS, STOP = (f"workspace.preview.{action}" for action in ("start", "status", "stop"))
 RUN = "workspace.run_script"
 COMPARE = "browser.compare_screenshots"
-DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN}
+BUNDLE = "workspace.preview.bundle"
+DIAGNOSE = "workspace.preview.diagnose"
+SMOKE = "workspace.smoke_test"
+DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE}
 TOOLS = {
+    BUNDLE: ("从 HTML 入口递归收集静态依赖并报告缺项。", schema({"entry": STRING}, ["entry"])),
+    DIAGNOSE: ("在独立浏览器中诊断当前静态预览的 HTTP 错误、JS 异常和可见元素。", schema({})),
+    SMOKE: ("在当前预览上依序填写、点击或断言元素可见。selector 为 CSS 选择器；返回步骤结果和截图。", schema({
+        "steps": {"type": "array", "minItems": 1, "maxItems": 10, "items": schema({
+            "action": {"type": "string", "enum": ["fill", "click", "visible"]},
+            "selector": STRING, "value": {"type": "string"}}, ["action", "selector"])}}, ["steps"])),
     READ: (
         "批量读取文本。行号从 1 开始，end_line 包含在内；共返回最多 24000 字符。",
         schema(
@@ -50,7 +59,7 @@ TOOLS = {
     ),
     START: (
         "预览选定的静态文件快照。files 包含 HTML 入口和所需 CSS、JS、图片；十分钟后自动关闭。",
-        schema({"files": FILES, "entry": STRING}, ["files", "entry"]),
+        schema({"files": FILES, "entry": STRING}, ["entry"]),
     ),
     STATUS: ("查看当前 Agent 的静态预览入口和服务状态。", schema({})),
     STOP: ("关闭当前 Agent 的静态预览。", schema({})),
@@ -69,7 +78,11 @@ TOOLS = {
 
 def register(db, names):
     for name in sorted(names):
-        if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
+        existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
+        if existing:
+            if (name == START and existing.execution_type == "builtin"
+                    and existing.input_schema == schema({"files": FILES, "entry": STRING}, ["files", "entry"])):
+                existing.input_schema = TOOLS[START][1]
             continue
         description, input_schema = TOOLS[name]
         db.add(
@@ -79,7 +92,7 @@ def register(db, names):
                 input_schema=input_schema,
                 execution_type="builtin",
                 enabled=True,
-                read_only=name in {READ, STATUS, COMPARE},
+                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE},
                 timeout_seconds=60,
             )
         )
@@ -155,8 +168,11 @@ def preview(name, arguments, owner, grant_key):
             finally:
                 conn.close()
         if name == START:
-            files = snapshot(arguments["files"], grant_key)
             entry = arguments["entry"]
+            from app.services.tooling.preview_bundle import bundle
+
+            paths = arguments.get("files") or bundle(entry, grant_key)["files"]
+            files = snapshot(paths, grant_key)
             if entry not in files or Path(entry).suffix.lower() not in {".html", ".htm"}:
                 raise invalid("请选择文件列表中的 HTML 入口")
         if old:
@@ -174,14 +190,23 @@ def preview(name, arguments, owner, grant_key):
 
             def do_GET(self):
                 path = unquote(urlsplit(self.path).path)
-                key = path[len(prefix) :]
-                if not path.startswith(prefix) or key not in files or not preview_authorized(owner, grant_key):
+                if path.startswith(prefix):
+                    key = path[len(prefix) :]
+                elif self.headers.get("Referer", "").startswith(f"http://127.0.0.1:{self.server.server_port}{prefix}"):
+                    self.send_response(302)
+                    self.send_header("Location", prefix + quote(path.lstrip("/")))
+                    self.end_headers()
+                    return
+                else:
+                    self.send_error(404)
+                    return
+                if key not in files or not preview_authorized(owner, grant_key):
                     self.send_error(404)
                     return
                 self.send_response(200)
                 self.send_header("Content-Type", mimetypes.guess_type(key)[0] or "application/octet-stream")
                 self.send_header("Content-Length", str(len(files[key])))
-                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Referrer-Policy", "same-origin")
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()

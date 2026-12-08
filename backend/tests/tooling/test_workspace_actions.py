@@ -51,6 +51,49 @@ def test_read_ranges_and_directory_boundary(project):
         actions.snapshot(["../directory.txt"], grant)
 
 
+def test_preview_bundle_recursive_and_missing(project):
+    from app.services.tooling.preview_bundle import bundle
+
+    root, grant = project
+    (root / "style.css").write_text("@import 'more.css'; body{background:url(/missing.png)}")
+    (root / "more.css").write_text("@import 'style.css';")
+    result = bundle("index.html", grant)
+    assert result["files"] == ["index.html", "style.css", "more.css"]
+    assert result["missing_or_unreadable"] == ["missing.png"]
+
+
+def test_render_diagnostics_and_steps(project, monkeypatch):
+    from app.services.tooling.preview_checks import inspect_preview
+
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    (root / "index.html").write_text(
+        '<input id="name"><button onclick="document.querySelector(\'output\').hidden=false">OK</button>'
+        '<output hidden>done</output><script src="missing.js"></script><script>throw Error("sample")</script>'
+    )
+    started = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)
+    try:
+        report, png = inspect_preview(
+            started["url"],
+            [
+                {"action": "fill", "selector": "#name", "value": "Ada"},
+                {"action": "click", "selector": "button"},
+                {"action": "visible", "selector": "output"},
+                {"action": "visible", "selector": "#absent"},
+            ],
+        )
+        assert report["entry_http_status"] == 200
+        assert any(
+            row.get("status") == 404 and row["url"].endswith("/missing.js") for row in report["failed_requests"]
+        )
+        assert "sample" in report["page_errors"]
+        assert report["visible_elements"] >= 3
+        assert [s["passed"] for s in report["steps"]] == [True, True, True, False]
+        assert png.startswith(b"\x89PNG")
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
 def test_preview_gateway_and_revocation(project, client, agent):
     from app.db.session import SessionLocal
     from app.services.tooling.local_directory import ensure_local_directory_tool

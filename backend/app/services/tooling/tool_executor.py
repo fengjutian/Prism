@@ -203,6 +203,23 @@ async def _execute_builtin(
     if tool.name in workspace_actions.DIRECTORY_ACTIONS:
         if not directory_grant_key or not agent_id:
             raise AppError(ErrorCode.POLICY_DENIED, "缺少项目目录授权", status_code=403)
+        if tool.name == workspace_actions.BUNDLE:
+            from app.services.tooling.preview_bundle import bundle
+
+            return await asyncio.to_thread(bundle, arguments["entry"], directory_grant_key)
+        if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE}:
+            from app.services.browser.tools import browser_enabled
+            from app.services.tooling.preview_checks import inspect_preview, save_evidence
+
+            if not browser_enabled():
+                raise AppError(ErrorCode.POLICY_DENIED, "浏览器工具未启用", status_code=403)
+            status = await asyncio.to_thread(workspace_actions.preview, workspace_actions.STATUS, {}, agent_id, directory_grant_key)
+            if not status.get("ready"):
+                raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "请先启动可访问的项目预览", status_code=422)
+            report, image = await asyncio.to_thread(inspect_preview, status["url"], arguments.get("steps"))
+            if image and artifact_store and invocation_id and run_id:
+                report["screenshot_artifact_id"] = save_evidence(image, artifact_store, invocation_id, run_id)
+            return report
         if tool.name == workspace_actions.RUN:
             return await workspace_actions.run_script(arguments, directory_grant_key)
         if tool.name == workspace_actions.READ:
