@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
-from app.models.entities import Skill
+from app.models.entities import Skill, ToolDefinition
 from app.services.agents.subagents import ensure_spawn_tool
 from app.services.browser.tools import ensure_browser_tools
 from app.services.git.repositories import git_enabled
@@ -170,6 +170,27 @@ def ensure_builtin_skills(db: Session) -> list[str]:
     return seeded
 
 
+def ensure_shell_exec_tool(db: Session) -> None:
+    if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == "shell.exec")):
+        return
+    db.add(ToolDefinition(
+        name="shell.exec",
+        description="在一次性隔离容器中使用 sh 执行命令并返回输出。需要启用执行器并授权。"
+                    "容器不挂载宿主项目目录；不要用此工具启动常驻预览服务。",
+        input_schema={
+            "type": "object",
+            "properties": {"command": {"type": "string", "minLength": 1}},
+            "required": ["command"],
+            "additionalProperties": False,
+        },
+        execution_type="executor",
+        enabled=True,
+        read_only=False,
+        config={"runtime": "shell"},
+    ))
+    db.flush()
+
+
 def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> list[str]:
     """把平台内置能力（`office.exec` 工具 + 内置技能）播种到某个租户。
 
@@ -179,6 +200,7 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     """
     token = set_tenant(tenant_id) if tenant_id else None
     try:
+        ensure_shell_exec_tool(db)
         ensure_office_exec_tool(db)
         # 技能管理工具是执行能力，默认不注册（见 skill_manager_tools_enabled）。
         if settings.skill_manager_tools_enabled:
