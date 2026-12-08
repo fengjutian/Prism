@@ -8,7 +8,7 @@ interface Props {
 
 export function CopyCommand({ lang = 'zh' }: Props) {
   const [copied, setCopied] = useState(false);
-  const command = 'git clone https://github.com/fengjutian/open-agent-os.git';
+  const command = 'git clone https://github.com/fengjutian/open-agent-os.git prism';
   const en = lang === 'en';
 
   async function copy() {
