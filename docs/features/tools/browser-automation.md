@@ -155,12 +155,10 @@ async def _execute_builtin(tool, arguments, *, directory_grant_key, artifact_sto
 
 1. 新注册的 `browser.*` 不在 `DEFAULT_ALLOWED_TOOLS`（`tool_offload.py:37` 只有 `artifact.read`），
    所以 `policy.py:108` 那条「平台内建只读工具默认放行」**不适用**；
-2. 它也不在 `DIRECTORY_RESTRICTED_BUILTINS`（`policy.py:30`），所以对**开了目录隔离的 Agent**
-   （`policy.py:72`），浏览器工具会被「工具尚未接入该 Agent 的目录隔离」直接拒绝。
+2. 开启目录隔离的 Agent 可以显式授权 `browser.navigate`、`browser.dom_tree` 和
+   `browser.screenshot`。其他浏览器工具仍受目录隔离门控。
 
-结论：**必须显式加 PolicyRule** 才能用；目录隔离 Agent 要么不加浏览器工具，要么先在
-`DIRECTORY_RESTRICTED_BUILTINS` 里给它一个位置并说明「浏览器不是文件系统通道」。
-第二件事不在 P0 范围内（见 §10）。
+上述三个工具仍需要显式的允许策略。本地项目文件由目录工具按原有授权路径读写。
 
 ### 6.3 profile 就是凭据，隔离必须在宿主层做
 

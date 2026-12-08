@@ -491,7 +491,7 @@ def test_click_within_allowlist_keeps_session(monkeypatch):
     assert closed == []
 
 
-def test_guard_is_a_noop_without_allowlist(monkeypatch):
+def test_http_hosts_are_unrestricted_without_allowlist(monkeypatch):
     """开发模式（白名单为空）不该因为访问 localhost 被拦。"""
     closed: list[str] = []
     _patch_guard_session(monkeypatch, _GuardedSession(["http://127.0.0.1:8080/"]), closed)
@@ -501,6 +501,18 @@ def test_guard_is_a_noop_without_allowlist(monkeypatch):
 
     assert result["success"] is True
     assert closed == []
+
+
+def test_local_file_redirect_is_blocked_without_host_allowlist(monkeypatch):
+    closed: list[str] = []
+    _patch_guard_session(monkeypatch, _GuardedSession(["file:///workspace/private.html"]), closed)
+    monkeypatch.setattr(settings, "browser_allowed_hosts", "")
+
+    with pytest.raises(AppError) as exc:
+        asyncio.run(run_browser_tool(BROWSER_CLICK_TOOL, {"ref": "btn_1"}, agent_id="agent-1"))
+
+    assert exc.value.status_code == 403
+    assert closed
 
 
 # ---------------------------------------------------------------------------

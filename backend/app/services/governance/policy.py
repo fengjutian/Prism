@@ -28,7 +28,15 @@ ALLOW = "allow"
 DENY = "deny"
 # 匹配任意工具名的通配规则。
 ANY_TOOL = "*"
-DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {"echo", "current_time"}
+# Browser observation uses a managed profile and artifact storage. These tools
+# still require explicit policy authorization, like other browser tools.
+DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
+    "echo",
+    "current_time",
+    "browser.navigate",
+    "browser.dom_tree",
+    "browser.screenshot",
+}
 
 
 @dataclass(frozen=True)

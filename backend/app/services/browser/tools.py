@@ -19,8 +19,7 @@
 - **不逐次审批**：一次登录要十几次点击，逐次 HITL 等于不可用。放行边界是「哪些 Agent
   能调哪些 browser.*」（策略规则）；真需要人工确认的站点，把 `requires_approval` 或
   策略规则的 `approval_flow_id` 打开即可（工具行支持这两者，本模块不写死）；
-- **不开目录隔离 Agent**：它们会被 `PolicyEngine.directory_guard_enabled` 那条拦下，
-  这是有意的——浏览器不是文件系统通道，接进去要单独论证；
+- **目录隔离 Agent**：仅支持显式授权的 navigate / dom_tree / screenshot；
 - **profile 由宿主派生**：工具 schema 里没有 `profile` 参数，模型给不了。
 
 ## 跳转守卫
@@ -28,7 +27,7 @@
 `navigate` 的白名单检查发生在**打开之前**，但页面可能被 JS 或点击带到别处
 （重定向、`target=_blank`、`location.href = ...`）。所以每次动作之后再查一遍
 所有标签页的 URL：只要有一个落到白名单外，就**关掉整个会话**并报策略拒绝。
-白名单为空时这段是空转（开发模式）。
+白名单为空时仍检查页面协议。
 
 ## 截图 = 产物
 
@@ -748,7 +747,7 @@ def _tab_url_allowed(url: str, hosts: tuple[str, ...]) -> bool:
     if parts.scheme not in {"http", "https"}:
         return False
     host = (parts.hostname or "").lower().rstrip(".")
-    return bool(host) and _host_allowed(host, hosts)
+    return bool(host) and (not hosts or _host_allowed(host, hosts))
 
 
 async def _after_action(session: Any, profile: str, tool_name: str) -> None:
@@ -773,19 +772,17 @@ async def _after_action(session: Any, profile: str, tool_name: str) -> None:
     await sessions.record_action(profile, action=tool_name, url=active)
 
     hosts = allowed_hosts()
-    if not hosts:
-        return
     violations = [url for url in urls if not _tab_url_allowed(url, hosts)]
     if not violations:
         return
     logger.warning(
-        "浏览器跳转到白名单外，关闭会话",
+        "浏览器跳转到不允许的页面，关闭会话",
         extra={"fields": {"profile": profile, "urls": violations[:5]}},
     )
     await sessions.close_session(profile)
     raise AppError(
         ErrorCode.POLICY_DENIED,
-        f"页面跳转到了白名单外的主机，已关闭浏览器会话：{violations[0]}",
+        f"页面跳转到了不允许的协议或主机，已关闭浏览器会话：{violations[0]}",
         status_code=403,
         details={"urls": violations[:5]},
     )
