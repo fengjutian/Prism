@@ -1,6 +1,8 @@
 import {
   ChevronRight,
+  Code2,
   Download,
+  Eye,
   FileText,
   Folder,
   FolderOpen,
@@ -16,8 +18,10 @@ import {fileSize, time} from "../../../shared/format";
 import {Button} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {WorkspaceEntry} from "../../../types";
+import {buildWorkspaceHtmlPreview} from "./htmlPreview";
 import {
   fileAccent,
+  isHtmlFile,
   languageLabel,
   looksBinary,
   workspaceFileKind,
@@ -64,7 +68,12 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
   const [fileFailed, setFileFailed] = useState(false);
   const [fileReloadKey, setFileReloadKey] = useState(0);
   const [wordWrap, setWordWrap] = useState(false);
+  const [viewMode, setViewMode] = useState<"code" | "preview">("code");
+  const [preview, setPreview] = useState<{path: string; html: string} | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [previewNonce, setPreviewNonce] = useState(0);
   const generation = useRef(0);
+  const htmlFile = selected ? isHtmlFile(selected.path) : false;
 
   // 根目录：切换 Agent / 手动刷新时整棵树重来。
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是「刷新」信号
@@ -184,6 +193,27 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     };
   }, [agentId, selected, fileReloadKey]);
 
+  // HTML 预览：相对资源要内联成 data URL，否则 srcDoc iframe 里全是 404。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: previewNonce 是「刷新预览」信号
+  useEffect(() => {
+    if (viewMode !== "preview" || !selected || !htmlFile || file?.kind !== "text") return;
+    let active = true;
+    setPreview(null);
+    setPreviewFailed(false);
+    void buildWorkspaceHtmlPreview(agentId, selected.path, file.text)
+      .then((html) => {
+        if (active) setPreview({path: selected.path, html});
+      })
+      .catch((error) => {
+        if (!active) return;
+        setPreviewFailed(true);
+        useUi.getState().handle(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [agentId, selected, file, viewMode, previewNonce, htmlFile]);
+
   async function download(entry: WorkspaceEntry) {
     try {
       await downloadWorkspaceFile(agentId, entry.path, entry.name);
@@ -287,7 +317,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
             <FileText size={26} />
           </span>
           <h3>{t("选择左侧文件查看内容")}</h3>
-          <p>{t("点开树里的文件就能在这里查看；文本带语法高亮，图片直接预览，其他格式可以下载。")}</p>
+          <p>{t("点开树里的文件就能在这里查看；文本带语法高亮，HTML 可切换浏览器预览，图片直接预览，其他格式可以下载。")}</p>
         </div>
       );
     }
@@ -310,6 +340,34 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
       );
     }
     if (!file) return null;
+    if (htmlFile && viewMode === "preview") {
+      if (previewFailed) {
+        return (
+          <div className="ws-file-state">
+            <p>{t("预览失败")}</p>
+            <Button size="small" onClick={() => setPreviewNonce((value) => value + 1)}>
+              {t("重试")}
+            </Button>
+          </div>
+        );
+      }
+      if (!preview || preview.path !== selected.path) {
+        return (
+          <div className="ws-file-state">
+            <LoaderCircle className="ws-spin" size={18} aria-hidden="true" />
+            <p>{t("正在渲染预览…")}</p>
+          </div>
+        );
+      }
+      return (
+        <iframe
+          className="ws-preview-frame"
+          title={`${selected.name} · ${t("预览")}`}
+          sandbox="allow-scripts allow-popups"
+          srcDoc={preview.html}
+        />
+      );
+    }
     if (file.kind === "image") {
       return (
         <div className="ws-image-stage">
@@ -406,7 +464,38 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
                 <span className="ws-editor-name">{selected.name}</span>
               </span>
               <div className="ws-editor-actions">
-                {canPreviewText && (
+                {htmlFile && file?.kind === "text" && (
+                  <div className="ws-view-toggle" role="group" aria-label={t("查看方式")}>
+                    <button
+                      type="button"
+                      className={viewMode === "code" ? "is-active" : ""}
+                      aria-pressed={viewMode === "code"}
+                      onClick={() => setViewMode("code")}
+                    >
+                      <Code2 size={13} aria-hidden="true" /> {t("代码")}
+                    </button>
+                    <button
+                      type="button"
+                      className={viewMode === "preview" ? "is-active" : ""}
+                      aria-pressed={viewMode === "preview"}
+                      onClick={() => setViewMode("preview")}
+                    >
+                      <Eye size={13} aria-hidden="true" /> {t("预览")}
+                    </button>
+                  </div>
+                )}
+                {htmlFile && viewMode === "preview" && (
+                  <button
+                    type="button"
+                    className="ws-icon-button"
+                    title={t("刷新预览")}
+                    aria-label={t("刷新预览")}
+                    onClick={() => setPreviewNonce((value) => value + 1)}
+                  >
+                    <RefreshCw size={14} />
+                  </button>
+                )}
+                {canPreviewText && viewMode === "code" && (
                   <button
                     type="button"
                     className={`ws-icon-button${wordWrap ? " is-on" : ""}`}
@@ -447,7 +536,13 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
         <div className="ws-editor-body">{renderViewer()}</div>
         {selected && (
           <footer className="ws-status">
-            <span>{languageId ? languageLabel(languageId) : t("只读")}</span>
+            <span>
+              {htmlFile && viewMode === "preview"
+                ? t("浏览器预览")
+                : languageId
+                  ? languageLabel(languageId)
+                  : t("只读")}
+            </span>
             {languageId && <span>{t("只读")}</span>}
             <span className="ws-status-spacer" />
             {file?.kind === "text" && (

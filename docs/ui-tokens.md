@@ -31,6 +31,7 @@
 | `--input-line` | `#a9bdb6` | `#597470` | `#3c5278` | 输入类控件的 hover 描边 |
 | `--card-line` | `#e4e9e8` | `rgba(255,255,255,.06)` | `rgba(255,255,255,.05)` | 卡片描边（比 `--line` 弱一档） |
 | `--card-shadow` | `0 1px 2px rgba(20,37,53,.05)` | `…rgba(0,0,0,.35)` | `…rgba(0,0,0,.45)` | 卡片静置阴影 |
+| `--preview-surface` | `#fff` | `#fff` | `#fff` | HTML 预览 iframe 的底色（被预览页面默认假定白底） |
 
 ### 强调
 

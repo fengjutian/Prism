@@ -7,6 +7,7 @@
   --ink: #17221f;
   --muted: #667873;
   --surface: #fff;
+  --preview-surface: #fff;
   --subtle: #f3f7f5;
   --line: #dce5e1;
   --accent: #087f5b;
@@ -56,6 +57,7 @@
   --ink: #e1eae8;
   --muted: #a4b6b2;
   --surface: #1b2626;
+  --preview-surface: #fff;
   --subtle: #121b1c;
   --line: #354645;
   --accent: #78d3b7;
@@ -92,6 +94,7 @@
   --ink: #dbe6f8;
   --muted: #93a6c4;
   --surface: #0d1420;
+  --preview-surface: #fff;
   --subtle: #060a12;
   --line: #22304a;
   --accent: #6fa8ff;

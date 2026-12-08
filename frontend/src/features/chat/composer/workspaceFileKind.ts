@@ -243,6 +243,12 @@ function extensionOf(path: string): string {
   return dot > 0 ? name.slice(dot + 1) : "";
 }
 
+/** HTML 走浏览器预览：源码和渲染结果可以来回切。 */
+export function isHtmlFile(path: string): boolean {
+  const name = artifactFilename(path).toLowerCase();
+  return name.endsWith(".html") || name.endsWith(".htm") || name.endsWith(".xhtml");
+}
+
 export function isTextFile(path: string): boolean {
   const name = artifactFilename(path).toLowerCase();
   if (TEXT_NAMES.has(name)) return true;

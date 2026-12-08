@@ -690,6 +690,16 @@ export const english = new Map<string, string>([
   ],
   ["下载文件", "Download file"],
   ["自动换行", "Word wrap"],
+  ["代码", "Code"],
+  ["查看方式", "View mode"],
+  ["刷新预览", "Reload preview"],
+  ["浏览器预览", "Browser preview"],
+  ["预览失败", "Preview failed"],
+  ["正在渲染预览…", "Rendering preview…"],
+  [
+    "点开树里的文件就能在这里查看；文本带语法高亮，HTML 可切换浏览器预览，图片直接预览，其他格式可以下载。",
+    "Pick a file in the tree to view it here: text gets syntax highlighting, HTML can switch to a browser preview, images open inline, and other formats can be downloaded.",
+  ],
   ["产物列表加载失败。", "Failed to load artifacts."],
   ["本地文件（本次运行）", "Local files (this run)"],
   [
