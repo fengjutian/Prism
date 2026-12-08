@@ -807,6 +807,14 @@ def test_explain_click_hit_testing():
             assert (await inspect())["reason"] == "disabled"
             await page.locator("#b").evaluate("el => el.style.transform = 'translateY(200vh)'")
             assert (await inspect())["reason"] == "outside_viewport"
+            await page.set_content('<img id="asset" style="width:30px" src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'10\' height=\'5\'/%3E"><p>Hello</p>')
+            root = (await client.send("DOM.getDocument"))["root"]["nodeId"]
+            node = (await client.send("DOM.querySelector", {"nodeId": root, "selector": "img"}))["nodeId"]
+            image = await measure(session, "browser.inspect_assets", {"ref": "asset"})
+            assert image["natural_width"] == 10 and image["rendered_width"] == 30
+            root = (await client.send("DOM.getDocument"))["root"]["nodeId"]
+            node = (await client.send("DOM.querySelector", {"nodeId": root, "selector": "p"}))["nodeId"]
+            assert (await measure(session, "browser.inspect_assets", {"ref": "text"}))["fonts"]
             await browser.close()
 
     asyncio.run(run())

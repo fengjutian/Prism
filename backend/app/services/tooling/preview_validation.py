@@ -7,6 +7,46 @@ from urllib.parse import unquote, urldefrag, urlsplit
 from playwright.sync_api import Error, expect
 
 
+def check_accessibility(page, args):
+    from app.services.tooling.workspace_actions import invalid
+
+    if bool(args.get("opener")) != bool(args.get("dialog")):
+        raise invalid("弹窗检查需要同时指定 opener 和 dialog")
+    unnamed = page.get_by_role("button", name="", exact=True)
+    report = {"unnamed_button_count": unnamed.count(),
+              "unnamed_buttons": unnamed.evaluate_all("""els => els.slice(0,30).map(el =>
+                  ({tag:el.localName,id:el.id,classes:el.getAttribute('class')}))""")}
+    order = []
+    for _ in range(12):
+        page.keyboard.press("Tab")
+        focus = page.evaluate("""() => {
+            const el = document.activeElement;
+            return {tag:el.localName,id:el.id,index:Array.from(document.querySelectorAll('*')).indexOf(el)};
+        }""")
+        if focus in order:
+            break
+        order.append(focus)
+    report["tab_order_sample"] = order
+    if args.get("dialog"):
+        opener = page.locator("css=" + args["opener"])
+        dialog = page.locator("css=" + args["dialog"])
+        checks = {}
+        report["dialog"] = checks
+        try:
+            opener.click()
+            dialog.wait_for(state="visible")
+            checks["opened"] = True
+            page.keyboard.press("Tab")
+            checks["tab_inside"] = dialog.evaluate("el => el.contains(document.activeElement)")
+            page.keyboard.press("Escape")
+            dialog.wait_for(state="hidden")
+            checks["escape_closed"] = True
+            checks["focus_returned"] = opener.evaluate("el => el === document.activeElement")
+        except Error as exc:
+            checks["error"] = str(exc)[:600]
+    return report, []
+
+
 def compare_interaction(page, args):
     results = []
     for index, step in enumerate(args["steps"], start=1):

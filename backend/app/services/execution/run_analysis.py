@@ -6,7 +6,7 @@ from itertools import zip_longest
 
 from sqlalchemy import select
 
-from app.models.entities import Run, ToolInvocation
+from app.models.entities import Run, RunEvent, ToolInvocation
 
 
 def milliseconds(start, end):
@@ -73,6 +73,26 @@ def analyze(db, name, args, current_id, agent_id, conversation_id):
     before, after = lookup(args["before"]), lookup(args["after"])
     if before is None or after is None:
         return missing
+    if name == "run.compare_tools":
+        def snapshot(run):
+            payload = db.scalar(select(RunEvent.payload).where(
+                RunEvent.run_id == run.id, RunEvent.type == "model.request"
+            ).order_by(RunEvent.seq.desc()).limit(1)) or {}
+            if "deferred_tools" not in payload or "tools" not in payload:
+                return {"run_id": run.id, "known": False}
+            deferred = set(payload["deferred_tools"])
+            return {"run_id": run.id, "known": True, "iteration": payload.get("iteration"),
+                    "direct": sorted(set(payload["tools"]) - deferred), "deferred": sorted(deferred)}
+
+        first, second = snapshot(before), snapshot(after)
+        changes = None
+        if first["known"] and second["known"]:
+            def states(item):
+                return {tool: kind for kind in ("direct", "deferred") for tool in item[kind]}
+            left, right = states(first), states(second)
+            changes = [{"tool": tool, "before": left.get(tool, "absent"), "after": right.get(tool, "absent")}
+                       for tool in sorted(left.keys() | right.keys()) if left.get(tool) != right.get(tool)]
+        return {"found": True, "before": first, "after": second, "changes": changes}
     a, a_steps, _, a_keys = timeline(db, before)
     b, b_steps, _, b_keys = timeline(db, after)
     difference = None

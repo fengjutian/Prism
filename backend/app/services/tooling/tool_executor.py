@@ -211,7 +211,7 @@ async def _execute_builtin(
             return await asyncio.to_thread(bundle, arguments["entry"], directory_grant_key)
         if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE, workspace_actions.TRACE,
                          workspace_actions.RESPONSIVE, workspace_actions.LAYOUT, workspace_actions.LINKS,
-                         workspace_actions.INTERACTION}:
+                         workspace_actions.INTERACTION, workspace_actions.A11Y}:
             from app.services.browser.tools import browser_enabled
             from app.services.tooling.preview_checks import inspect_preview, save_evidence
 
@@ -222,11 +222,11 @@ async def _execute_builtin(
                 raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "请先启动可访问的项目预览", status_code=422)
             if tool.name not in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE}:
                 from app.services.tooling.preview_styles import check_responsive, trace_style
-                from app.services.tooling.preview_validation import compare_interaction, compare_layout, verify_links
+                from app.services.tooling.preview_validation import check_accessibility, compare_interaction, compare_layout, verify_links
 
                 inspection = {workspace_actions.TRACE: trace_style, workspace_actions.RESPONSIVE: check_responsive,
                               workspace_actions.LAYOUT: compare_layout, workspace_actions.LINKS: verify_links,
-                              workspace_actions.INTERACTION: compare_interaction}[tool.name]
+                              workspace_actions.INTERACTION: compare_interaction, workspace_actions.A11Y: check_accessibility}[tool.name]
                 inspection_args = {"entry_url": status["url"]} if tool.name == workspace_actions.LINKS else arguments
                 report, images = await asyncio.to_thread(inspect_preview, status["url"], inspection=inspection, arguments=inspection_args)
                 if artifact_store and invocation_id and run_id:

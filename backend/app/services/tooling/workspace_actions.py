@@ -44,8 +44,11 @@ EXPLAIN_STOP = "run.explain_stop"
 TIMELINE = "run.timeline"
 RUN_COMPARE = "run.compare"
 FRESHNESS = "workspace.preview_freshness"
+REFRESH = "workspace.preview_refresh"
+A11Y = "workspace.check_accessibility"
+COMPARE_TOOLS = "run.compare_tools"
 DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE,
-                     LAYOUT, LINKS, INTERACTION, FRESHNESS}
+                     LAYOUT, LINKS, INTERACTION, FRESHNESS, REFRESH, A11Y}
 VIEW_SIZE = {"type": "integer", "minimum": 240, "maximum": 3840}
 LAYOUT_REFERENCE = schema({
     **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
@@ -54,6 +57,11 @@ LAYOUT_REFERENCE = schema({
     "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
 }, ["x", "y", "width", "height", "viewport"])
 TOOLS = {
+    COMPARE_TOOLS: ("比较同一会话两次运行最后一次模型请求的直接工具与待搜索工具。",
+                    schema({"before": STRING, "after": STRING}, ["before", "after"])),
+    REFRESH: ("重新收集当前预览入口的依赖并原址刷新，失败时保留旧快照。", schema({})),
+    A11Y: ("检查预览页面按钮的可访问名称与 Tab 顺序。可指定 opener 和 dialog 选择器测试弹窗焦点及 Esc。",
+           schema({"opener": STRING, "dialog": STRING})),
     TIMELINE: ("查看本会话一次运行的工具调用耗时与重复读取。默认检查上一轮。",
                schema({"run_id": STRING})),
     RUN_COMPARE: ("比较本会话两次运行的耗时、调用次数、重复读取和首次不同的调用。",
@@ -131,7 +139,7 @@ def register(db, names):
                 execution_type="builtin",
                 enabled=True,
                 read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS,
-                                   "desktop.backend_status", EXPLAIN_STOP, TIMELINE, RUN_COMPARE, FRESHNESS},
+                                   "desktop.backend_status", EXPLAIN_STOP, TIMELINE, RUN_COMPARE, FRESHNESS, A11Y, COMPARE_TOOLS},
                 timeout_seconds=60,
             )
         )
@@ -199,7 +207,7 @@ def preview(name, arguments, owner, grant_key):
             active = _previews.get(owner)
         if not active or active[3] != grant_key or not preview_authorized(owner, grant_key):
             return {"running": False}
-        _, _, _, _, entry, files = active
+        _, _, _, _, entry, files = active[:6]
         changed, deleted, unreadable = [], [], []
         for path, original in files.items():
             try:
@@ -217,6 +225,19 @@ def preview(name, arguments, owner, grant_key):
                 "dependencies_outside_snapshot": added, "missing_dependencies": missing}
     with _lock:
         old = _previews.get(owner)
+        if name == REFRESH:
+            from app.services.tooling.preview_bundle import bundle
+
+            if not old or old[3] != grant_key or not preview_authorized(owner, grant_key):
+                raise invalid("请先在当前授权目录启动预览")
+            server, timer, url, _, entry, _, explicit = old
+            deps = bundle(entry, grant_key)
+            if deps["missing_or_unreadable"]:
+                raise invalid("以下依赖无法读取：" + "、".join(deps["missing_or_unreadable"]))
+            updated = snapshot(dict.fromkeys([*explicit, *deps["files"]]), grant_key)
+            server.snapshot = updated
+            _previews[owner] = server, timer, url, grant_key, entry, updated, explicit
+            return {"running": True, "url": url, "file_count": len(updated)}
         if name == STATUS:
             if not old:
                 return {"running": False}
@@ -252,6 +273,7 @@ def preview(name, arguments, owner, grant_key):
                 self.do_GET()
 
             def do_GET(self):
+                files = self.server.snapshot
                 path = unquote(urlsplit(self.path).path)
                 if path.startswith(prefix):
                     key = path[len(prefix) :]
@@ -280,6 +302,7 @@ def preview(name, arguments, owner, grant_key):
                 pass
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.snapshot = files
         url = f"http://127.0.0.1:{server.server_port}{prefix}{quote(entry)}"
 
         def expire():
@@ -290,7 +313,7 @@ def preview(name, arguments, owner, grant_key):
         timer = threading.Timer(600, expire)
         timer.daemon = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        _previews[owner] = server, timer, url, grant_key, entry, files
+        _previews[owner] = server, timer, url, grant_key, entry, files, tuple(arguments.get("files") or ())
         timer.start()
         return {"running": True, "url": url}
 

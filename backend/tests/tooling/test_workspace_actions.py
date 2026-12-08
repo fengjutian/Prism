@@ -51,6 +51,40 @@ def test_read_ranges_and_directory_boundary(project):
         actions.snapshot(["../directory.txt"], grant)
 
 
+def test_refresh_preserves_url_and_previous_good_snapshot(project, monkeypatch):
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
+    try:
+        original = urlopen(url).read()
+        (root / "index.html").write_text('<script src="new.js"></script>')
+        with pytest.raises(AppError):
+            actions.preview(actions.REFRESH, {}, "a", grant)
+        assert urlopen(url).read() == original
+        (root / "new.js").write_text("void 0")
+        assert actions.preview(actions.REFRESH, {}, "a", grant)["url"] == url
+        assert urlopen(url.replace("index.html", "new.js")).read() == b"void 0"
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
+def test_accessibility_keyboard_and_names(project, monkeypatch):
+    from app.services.tooling.preview_validation import check_accessibility
+    from app.services.tooling.preview_checks import inspect_preview
+
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    (root / "index.html").write_text('<button id="open" onclick="drawer.showModal()">Open</button><button></button>'
+                                     '<dialog id="drawer"><input autofocus><button>OK</button></dialog>')
+    url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
+    try:
+        report, _ = inspect_preview(url, inspection=check_accessibility, arguments={"opener": "#open", "dialog": "#drawer"})
+        assert report["unnamed_button_count"] == 1 and report["tab_order_sample"]
+        assert report["dialog"] == dict(opened=True, tab_inside=True, escape_closed=True, focus_returned=True)
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
 def test_snapshot_freshness(project, monkeypatch):
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)

@@ -1468,7 +1468,7 @@ class AgentRuntime:
         if not loaded:
             return []
         loaded_names = {spec_name(spec) for spec in loaded}
-        state.tool_specs = [
+        state.tool_specs[:] = [
             by_name.get(spec_name(spec), spec) if spec_name(spec) in loaded_names else spec
             for spec in state.tool_specs
         ]

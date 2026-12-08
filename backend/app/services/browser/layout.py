@@ -47,6 +47,21 @@ async def measure(session, name, arguments):
     node = {"backendNodeId": entry.backend_node_id} if entry.backend_node_id else {"nodeId": entry.node_id}
     handle = (await send("DOM.resolveNode", node))["object"]["objectId"]
     try:
+        if name == "browser.inspect_assets":
+            await send("DOM.enable")
+            await send("CSS.enable")
+            await send("DOM.getDocument")
+            node_id = (await send("DOM.requestNode", {"objectId": handle}))["nodeId"]
+            fonts = await send("CSS.getPlatformFontsForNode", {"nodeId": node_id})
+            result = await send("Runtime.callFunctionOn", {
+                "objectId": handle, "returnByValue": True, "functionDeclaration": """function() {
+                    const rect = this.getBoundingClientRect();
+                    const image = this.localName === 'img';
+                    return {tag:this.localName, current_src:image ? this.currentSrc.slice(0,2048) : null,
+                        natural_width:image ? this.naturalWidth : null, natural_height:image ? this.naturalHeight : null,
+                        rendered_width:rect.width, rendered_height:rect.height};
+                }"""})
+            return {**result["result"]["value"], "fonts": fonts["fonts"]}
         result = await send(
             "Runtime.callFunctionOn",
             {

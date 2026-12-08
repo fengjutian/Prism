@@ -37,6 +37,15 @@ def test_timeline_and_comparison(client, agent):
         diff = analyze(db, "run.compare", {"before": "first", "after": "retry"}, "now", owner, "here")
         assert diff["first_different_call"]["step"] == 2
         assert not analyze(db, "run.timeline", {"run_id": "other"}, "now", owner, "here")["found"]
+        from app.models.entities import RunEvent
+        pair = {"before": "first", "after": "retry"}
+        assert analyze(db, "run.compare_tools", pair, "now", owner, "here")["changes"] is None
+        for key, deferred in [("first", ["shell.exec"]), ("retry", [])]:
+            db.add(RunEvent(run_id=key, seq=1, type="model.request",
+                            payload={"tools": ["shell.exec"], "deferred_tools": deferred}))
+        db.flush()
+        assert analyze(db, "run.compare_tools", pair, "now", owner, "here")["changes"] == [
+            {"tool": "shell.exec", "before": "deferred", "after": "direct"}]
 
 
 def test_stop_report_is_scoped_to_conversation(client, agent):

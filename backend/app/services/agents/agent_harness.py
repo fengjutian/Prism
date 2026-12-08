@@ -115,11 +115,14 @@ class _ModelPort:
     async def _stream(self, *, messages, tools):
         state = self._state
         turn = self._ctx.turn
+        names = [spec["function"]["name"] for spec in tools or []]
+        deferred = {spec["function"]["name"] for spec in state.deferred_specs}
         state.recorder.event(
             "model.request",
             iteration=turn,
             message_count=len(messages),
-            tools=state.tool_names,
+            tools=names,
+            deferred_tools=[name for name in names if name in deferred],
             # `context` 是**预算口径**的占用分解（契约字段）：字符口径 + 可选的
             # token 估算口径（`CONTEXT_TOKEN_BREAKDOWN_ENABLED` 打开时才有）。
             #

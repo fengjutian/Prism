@@ -95,6 +95,7 @@ BROWSER_TOOL_NAMES = (
     "browser.network_summary",
     "browser.capture_layout",
     "browser.explain_click",
+    "browser.inspect_assets",
     "browser.set_viewport",
     BROWSER_NAVIGATE_TOOL,
     BROWSER_DOM_TOOL,
@@ -149,6 +150,9 @@ BROWSER_TOOLS: tuple[BrowserTool, ...] = (
                 {"type": "object", "properties": {}, "additionalProperties": False}, True),
     BrowserTool("browser.network_summary", "汇总当前文档的资源类型、状态及加载耗时。",
                 {"type": "object", "properties": {}, "additionalProperties": False}, True),
+    BrowserTool("browser.inspect_assets", "检查指定元素实际选中的图片、固有及显示尺寸，以及 Chromium 实际用于渲染文字的字体。",
+                {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
+                 "required": ["ref"], "additionalProperties": False}, True),
     BrowserTool("browser.explain_click", "检查 DOM ref 在当前文档可见区域中心的点击命中、遮挡和禁用状态。只诊断，不触发点击。",
                 {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
                  "required": ["ref"], "additionalProperties": False}, True),
@@ -537,7 +541,7 @@ async def run_browser_tool(
             from app.services.browser.observation import observe
 
             return await observe(session, profile, tool_name, artifact_store, invocation_id, run_id)
-        if tool_name in {"browser.capture_layout", "browser.set_viewport", "browser.explain_click"}:
+        if tool_name in {"browser.capture_layout", "browser.set_viewport", "browser.explain_click", "browser.inspect_assets"}:
             from app.services.browser.layout import measure
 
             data = await measure(session, tool_name, kwargs)
@@ -586,7 +590,7 @@ def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return {"selector": arguments.get("selector"), "timeout_ms": timeout}
     if tool_name in {"browser.capture_state", "browser.network_summary"}:
         return {}
-    if tool_name in {"browser.capture_layout", "browser.explain_click"}:
+    if tool_name in {"browser.capture_layout", "browser.explain_click", "browser.inspect_assets"}:
         return {"ref": _required_str(arguments, "ref")}
     if tool_name == "browser.set_viewport":
         if any(type(arguments.get(k)) is not int or not 240 <= arguments[k] <= 3840 for k in ("width", "height")):
