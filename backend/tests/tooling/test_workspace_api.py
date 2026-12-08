@@ -1,12 +1,16 @@
-"""工作目录浏览接口：列目录、内联图片、下载、授权边界。"""
+"""工作目录浏览接口：列目录、内联图片、下载、授权边界、运行期间的本地改动。"""
 
 from __future__ import annotations
 
 import base64
+import os
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import Run
 
 PNG_1PX = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
@@ -111,3 +115,59 @@ def test_grant_mismatch_is_conflict(client, folder, granted_agent, tmp_path):
     response = client.get(f"/api/v1/agents/{granted_agent['id']}/workspace")
     assert response.status_code == 409, response.text
     assert response.json()["error"]["code"] == "conflict"
+
+
+def _make_conversation(client, agent_id: str) -> str:
+    response = client.post(f"/api/v1/agents/{agent_id}/conversations", json={"title": "本地改动"})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def _make_run(conversation_id: str, started: datetime, finished: datetime | None) -> str:
+    run_id = f"run_{conversation_id[-8:]}"
+    with SessionLocal() as db:
+        db.add(
+            Run(
+                id=run_id,
+                conversation_id=conversation_id,
+                status="running" if finished is None else "succeeded",
+                started_at=started,
+                finished_at=finished,
+            )
+        )
+        db.commit()
+    return run_id
+
+
+def test_lists_files_touched_during_latest_run(client, folder, granted_agent):
+    conversation = _make_conversation(client, granted_agent["id"])
+    started = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    run_id = _make_run(conversation, started, started + timedelta(seconds=30))
+
+    inside = (started + timedelta(seconds=10)).timestamp()
+    outside = (started - timedelta(hours=2)).timestamp()
+    os.utime(folder / "home.txt", (inside, inside))
+    os.utime(folder / "assets" / "base.css", (outside, outside))
+    os.utime(folder / "shot.png", (outside, outside))
+
+    response = client.get(
+        f"/api/v1/agents/{granted_agent['id']}/workspace/changes",
+        params={"conversation_id": conversation},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["run_id"] == run_id
+    assert [item["path"] for item in body["entries"]] == ["home.txt"]
+    assert body["entries"][0]["size"] == 4
+    assert body["truncated"] is False
+
+
+def test_changes_empty_without_a_run(client, folder, granted_agent):
+    conversation = _make_conversation(client, granted_agent["id"])
+    response = client.get(
+        f"/api/v1/agents/{granted_agent['id']}/workspace/changes",
+        params={"conversation_id": conversation},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["entries"] == []
+    assert response.json()["run_id"] is None

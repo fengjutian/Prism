@@ -58,7 +58,12 @@ async function renderDrawer() {
   await act(async () => {
     root.render(
       <PreferencesProvider>
-        <ChatArtifacts agentId="agent-1" busy={false} onReference={() => undefined} />
+        <ChatArtifacts
+          agentId="agent-1"
+          conversationId="conv-1"
+          busy={false}
+          onReference={() => undefined}
+        />
       </PreferencesProvider>,
     );
   });
@@ -85,6 +90,11 @@ describe("产物抽屉", () => {
       entries: [],
       truncated: false,
     });
+    vi.spyOn(api, "workspaceChanges").mockResolvedValue({
+      run_id: "run-1",
+      entries: [{path: "home.txt", size: 4, modified_at: "2026-12-08T13:22:30Z"}],
+      truncated: false,
+    });
 
     const container = await renderDrawer();
     await act(async () => {
@@ -100,5 +110,8 @@ describe("产物抽屉", () => {
     expect(document.body.textContent).toContain("screenshots/octop-204.txt");
     // 标签上要有总数，避免「只显示了一部分」看不出来。
     expect(document.body.textContent).toContain("205");
+    // 「本地文件」分区按本次运行的工作区改动展示（只展示，不作为输入）。
+    expect(document.body.textContent).toContain("本地文件（本次运行）");
+    expect(document.body.textContent).toContain("home.txt");
   });
 });

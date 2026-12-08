@@ -672,6 +672,11 @@ export const english = new Map<string, string>([
   ["条目太多，只显示了一部分。", "Too many entries; only a subset is shown."],
   ["名称", "Name"],
   ["修改时间", "Modified"],
+  ["本地文件（本次运行）", "Local files (this run)"],
+  [
+    "命令和本地写入产生的文件，这里只做展示，不能添加为输入。",
+    "Files produced by commands or local writes. They are shown here only and cannot be added as inputs.",
+  ],
   [
     "Word 文档已转成 Markdown（不保留图片与版面）。",
     "The Word document has been converted to Markdown (images and layout are not preserved).",

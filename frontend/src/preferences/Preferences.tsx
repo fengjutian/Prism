@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useState} from "react";
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState} from "react";
 import type {ReactNode} from "react";
 import {api} from "../api";
 import {useAuth} from "../stores/auth";
@@ -63,7 +63,7 @@ function initialHiddenNavItems(): string[] {
   }
 }
 
-const PreferencesContext = createContext<{
+type PreferencesContextValue = {
   language: Language;
   theme: Theme;
   fontFamily: FontFamily;
@@ -79,7 +79,9 @@ const PreferencesContext = createContext<{
   setTheme: (theme: Theme) => void;
   setFontFamily: (fontFamily: FontFamily) => void;
   setHiddenNavItems: (items: string[]) => void;
-} | null>(null);
+};
+
+const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
 /** 解析后的具体主题：`system` 已经展开成 light / dark。 */
 export type ResolvedTheme = "light" | "dark" | "midnight";
@@ -213,26 +215,39 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
     };
   }, [token]);
 
-  return (
-    <PreferencesContext.Provider
-      value={{
-        language,
-        theme,
-        fontFamily,
-        hiddenNavItems,
-        resolvedTheme,
-        isDark: resolvedTheme !== "light",
-        synced,
-        t: translatorFor(language),
-        setLanguage,
-        setTheme,
-        setFontFamily,
-        setHiddenNavItems,
-      }}
-    >
-      {children}
-    </PreferencesContext.Provider>
+  // context value 必须是稳定引用：它是内联对象，provider 每重渲染一次就会生成
+  // 一个新 value，从而让**所有**消费者无条件重渲染——`React.memo` 拦不住 context。
+  // 偏好本身很少变（切语言/主题/字体），所以这里按依赖项缓存，让下游的 memo 生效。
+  const value = useMemo<PreferencesContextValue>(
+    () => ({
+      language,
+      theme,
+      fontFamily,
+      hiddenNavItems,
+      resolvedTheme,
+      isDark: resolvedTheme !== "light",
+      synced,
+      t: translatorFor(language),
+      setLanguage,
+      setTheme,
+      setFontFamily,
+      setHiddenNavItems,
+    }),
+    [
+      language,
+      theme,
+      fontFamily,
+      hiddenNavItems,
+      resolvedTheme,
+      synced,
+      setLanguage,
+      setTheme,
+      setFontFamily,
+      setHiddenNavItems,
+    ],
   );
+
+  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
 
 export function usePreferences() {

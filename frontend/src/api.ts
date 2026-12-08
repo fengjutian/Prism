@@ -129,6 +129,7 @@ import type {
   WorkflowExecutionDetail,
   WorkflowSpecValidation,
   WorkspaceListing,
+  WorkspaceChanges,
 } from "./types";
 
 import type {ApprovalFlow, CapabilityBlock} from "./types";
@@ -1651,6 +1652,13 @@ export const api = {
     );
     if (!res.ok) throw new ApiError(await describeError(res), res.status);
     return res.blob();
+  },
+  /** 本次运行期间工作区里新增/修改的文件（只展示，不能作为输入挂载）。 */
+  workspaceChanges: (agentId: string, conversationId: string) => {
+    const query = new URLSearchParams({conversation_id: conversationId});
+    return request<WorkspaceChanges>(
+      `/agents/${encodeURIComponent(agentId)}/workspace/changes?${query.toString()}`,
+    );
   },
   artifacts: (
     params: {

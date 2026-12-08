@@ -1104,6 +1104,22 @@ export interface WorkspaceEntry {
   modified_at?: string | null;
 }
 
+/** 一次运行期间在工作区里新增/修改的文件（只展示，不是产物索引）。 */
+export interface WorkspaceChange {
+  path: string;
+  size: number;
+  modified_at: string;
+}
+
+/** 本次运行的「本地文件」清单。 */
+export interface WorkspaceChanges {
+  run_id?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  entries: WorkspaceChange[];
+  truncated: boolean;
+}
+
 /** 工作目录一层的内容（不递归）。 */
 export interface WorkspaceListing {
   root: string;

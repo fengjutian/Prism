@@ -21,12 +21,15 @@
 
 from __future__ import annotations
 
+import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
@@ -34,7 +37,7 @@ from app.api.deps import require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.db.session import get_db
-from app.models.entities import Agent
+from app.models.entities import Agent, Run
 from app.services.governance import abac
 from app.services.tooling.local_directory import (
     _directory_snapshot,
@@ -73,6 +76,91 @@ class WorkspaceListingRead(BaseModel):
     path: str = Field(description="当前目录的相对路径；`.` 表示根目录")
     entries: list[WorkspaceEntryRead]
     truncated: bool = Field(default=False, description="条目数超过上限，只返回了一部分")
+
+
+class WorkspaceChangeRead(BaseModel):
+    """一次运行期间在工作区里新增/修改的文件。"""
+
+    path: str
+    size: int
+    modified_at: str
+
+
+class WorkspaceChangesRead(BaseModel):
+    """本次运行的「本地文件」清单（只展示，不是产物索引）。"""
+
+    run_id: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    entries: list[WorkspaceChangeRead]
+    truncated: bool = Field(default=False, description="扫描有上限，可能只返回了一部分")
+
+
+#: 一次运行最多列出多少个本地文件 / 最多扫描多少个目录项。
+MAX_CHANGES = 200
+MAX_SCAN = 5000
+MAX_CHANGE_DEPTH = 8
+#: 时间窗两边各放宽几秒：命令的 mtime 与运行的 started_at 可能差一两个 tick。
+CHANGE_TOLERANCE_SECONDS = 5.0
+
+
+def _aware(value: datetime) -> datetime:
+    """SQLite 取回的时间是 naive UTC；统一补上时区再换算时间戳。"""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _latest_run(db: Session, conversation_id: str) -> Run | None:
+    return db.scalars(
+        select(Run)
+        .where(Run.conversation_id == conversation_id)
+        .order_by(Run.started_at.desc())
+        .limit(1)
+    ).first()
+
+
+def _scan_changes(
+    root: Path, started: float, finished: float
+) -> tuple[list[WorkspaceChangeRead], bool]:
+    """遍历工作区，挑出修改时间落在运行窗口内的普通文件。"""
+    entries: list[WorkspaceChangeRead] = []
+    scanned = 0
+    stack: list[tuple[Path, int]] = [(root, 0)]
+    while stack:
+        directory, depth = stack.pop()
+        try:
+            with os.scandir(directory) as children:
+                for child in children:
+                    scanned += 1
+                    if scanned > MAX_SCAN:
+                        return entries, True
+                    if child.is_symlink():
+                        continue
+                    if child.is_dir(follow_symlinks=False):
+                        if depth < MAX_CHANGE_DEPTH:
+                            stack.append((Path(child.path), depth + 1))
+                        continue
+                    if not child.is_file(follow_symlinks=False):
+                        continue
+                    try:
+                        info = child.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if not started <= info.st_mtime <= finished:
+                        continue
+                    entries.append(
+                        WorkspaceChangeRead(
+                            path=Path(child.path).relative_to(root).as_posix(),
+                            size=info.st_size,
+                            modified_at=datetime.fromtimestamp(
+                                info.st_mtime, tz=UTC
+                            ).isoformat(),
+                        )
+                    )
+                    if len(entries) >= MAX_CHANGES:
+                        return entries, True
+        except OSError:
+            continue
+    return entries, False
 
 
 def workspace_root() -> Path | None:
@@ -135,6 +223,44 @@ def list_agent_workspace(
         path=result["path"],
         entries=entries,
         truncated=result["truncated"],
+    )
+
+
+@router.get(
+    "/agents/{agent_id}/workspace/changes",
+    response_model=WorkspaceChangesRead,
+    responses=CONFLICT_ERRORS,
+)
+def list_workspace_changes(
+    agent_id: str,
+    conversation_id: str = Query(min_length=1, max_length=64),
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """本次运行期间工作区里新增/修改的文件。
+
+    这是**界面侧的展示**，不是产物索引：命令、`local_directory.write`、终端
+    写出来的文件都在这里出现，但它们不登记 `ToolArtifact`，也就不能「添加为输入」。
+    时间窗取该会话最近一次运行（`started_at` → `finished_at`，仍在跑就取当前时间），
+    两边各放宽几秒吸收文件系统时间戳的抖动。
+    """
+    _workspace_agent(db, _principal, agent_id)
+    root = workspace_root()
+    run = _latest_run(db, conversation_id)
+    if root is None or run is None or run.started_at is None:
+        return WorkspaceChangesRead(entries=[])
+    started = _aware(run.started_at).timestamp() - CHANGE_TOLERANCE_SECONDS
+    finished_at = _aware(run.finished_at) if run.finished_at is not None else datetime.now(tz=UTC)
+    entries, truncated = _scan_changes(
+        root, started, finished_at.timestamp() + CHANGE_TOLERANCE_SECONDS
+    )
+    entries.sort(key=lambda item: item.modified_at, reverse=True)
+    return WorkspaceChangesRead(
+        run_id=run.id,
+        started_at=_aware(run.started_at).isoformat(),
+        finished_at=_aware(run.finished_at).isoformat() if run.finished_at else None,
+        entries=entries,
+        truncated=truncated,
     )
 
 

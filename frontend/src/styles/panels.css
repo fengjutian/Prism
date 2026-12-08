@@ -676,6 +676,36 @@ button.workspace-name:hover {
   justify-content: flex-end;
 }
 
+/* 产物页签里的「本地文件（本次运行）」：只展示，不能添加为输入 */
+.workspace-changes {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-changes-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.workspace-changes-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.workspace-changes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
 .upload-box {
   margin: 10px 0 16px;
