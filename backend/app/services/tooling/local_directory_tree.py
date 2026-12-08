@@ -20,6 +20,7 @@ import logging
 import os
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -126,8 +127,17 @@ def list_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
             if child.is_symlink():
                 continue
             relative = Path(child.path).relative_to(root).as_posix()
+            try:
+                info = child.stat(follow_symlinks=False)
+            except OSError:
+                info = None
+            modified = (
+                datetime.fromtimestamp(info.st_mtime, tz=UTC).isoformat() if info is not None else None
+            )
             if child.is_dir(follow_symlinks=False):
-                entries.append({"name": child.name, "path": relative, "type": "dir"})
+                entries.append(
+                    {"name": child.name, "path": relative, "type": "dir", "modified_at": modified}
+                )
                 if level < depth:
                     queue.append((Path(child.path), level + 1))
             elif child.is_file(follow_symlinks=False):
@@ -136,7 +146,8 @@ def list_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
                         "name": child.name,
                         "path": relative,
                         "type": "file",
-                        "size": child.stat(follow_symlinks=False).st_size,
+                        "size": info.st_size if info is not None else None,
+                        "modified_at": modified,
                     }
                 )
             else:

@@ -619,6 +619,16 @@ def _read_local_bytes(arguments: dict, *, grant_key: str) -> tuple[Path, str, by
         ) from exc
 
 
+def read_local_bytes(path: str, *, grant_key: str) -> bytes:
+    """把授权目录里的一个普通文件读进内存（给界面预览/下载用）。
+
+    和工具通道走同一套校验：授权快照要匹配、路径只能是相对路径、不跟随链接、
+    单文件上限 16 MiB。安全边界只在这里维护一份。
+    """
+    _, _, data = _read_local_bytes({"path": path}, grant_key=grant_key)
+    return data
+
+
 def _ocr_text(relative: str, data: bytes) -> tuple[str, str]:
     """OCR 兜底：返回 (文字, 不可用原因)。引擎缺失不是错误，只是没有文字。"""
     from app.services.knowledge_base.ocr import OcrUnavailable, get_ocr_provider

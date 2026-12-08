@@ -128,6 +128,7 @@ import type {
   WorkflowDefinition,
   WorkflowExecutionDetail,
   WorkflowSpecValidation,
+  WorkspaceListing,
 } from "./types";
 
 import type {ApprovalFlow, CapabilityBlock} from "./types";
@@ -1636,6 +1637,21 @@ export const api = {
     if (!res.ok) throw new ApiError(await describeError(res), res.status);
     return res.blob();
   },
+  /** 智能体工作目录（桌面端选中的那个文件夹）的只读浏览：列一层目录。 */
+  workspaceListing: (agentId: string, path = "") => {
+    const query = path ? `?path=${encodeURIComponent(path)}` : "";
+    return request<WorkspaceListing>(`/agents/${encodeURIComponent(agentId)}/workspace${query}`);
+  },
+  /** 读取工作目录里的一个文件；图片取回来转 object URL，其余格式走下载。 */
+  workspaceFile: async (agentId: string, path: string, signal?: AbortSignal) => {
+    const query = new URLSearchParams({path});
+    const res = await fetch(
+      `${getApiBase()}/agents/${encodeURIComponent(agentId)}/workspace/content?${query.toString()}`,
+      authedInit({signal}, tokenStore.get()),
+    );
+    if (!res.ok) throw new ApiError(await describeError(res), res.status);
+    return res.blob();
+  },
   artifacts: (
     params: {
       run_id?: string;
@@ -1736,6 +1752,19 @@ export const api = {
  */
 export function downloadArtifact(id: string, filename: string): Promise<void> {
   return downloadFile(`/artifacts/${encodeURIComponent(id)}/download`, filename);
+}
+
+/** 下载工作目录里的文件；`download=true` 让服务端强制 attachment。 */
+export function downloadWorkspaceFile(
+  agentId: string,
+  path: string,
+  filename: string,
+): Promise<void> {
+  const query = new URLSearchParams({path, download: "true"});
+  return downloadFile(
+    `/agents/${encodeURIComponent(agentId)}/workspace/content?${query.toString()}`,
+    filename,
+  );
 }
 
 export function downloadMessageWord(conversationId: string, messageId: string): Promise<void> {

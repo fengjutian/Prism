@@ -19,6 +19,7 @@ from app.api.v1.tools import (
     mcp,
     plugins,
     registry,
+    workspace,
 )
 
 router = APIRouter(
@@ -37,3 +38,5 @@ router.include_router(connectors.router)
 router.include_router(connectors_oauth.router)
 # /browser/sessions 与 /tools* 不冲突，放最后即可。
 router.include_router(browser.router)
+# 工作目录浏览：/agents/{id}/workspace*，与 agents 包的路径不冲突。
+router.include_router(workspace.router)
