@@ -202,7 +202,7 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     token = set_tenant(tenant_id) if tenant_id else None
     try:
         ensure_shell_exec_tool(db)
-        workspace_actions.register(db, [workspace_actions.COMPARE, "desktop.backend_status"])
+        workspace_actions.register(db, [workspace_actions.COMPARE, "desktop.backend_status", workspace_actions.EXPLAIN_STOP])
         ensure_office_exec_tool(db)
         # 技能管理工具是执行能力，默认不注册（见 skill_manager_tools_enabled）。
         if settings.skill_manager_tools_enabled:

@@ -60,6 +60,7 @@ DEFAULT_ALLOWED_TOOLS = frozenset(
         "artifact.files",
         "agent_list",
         "agent.explain_tool_access",
+        "run.explain_stop",
         # 定时任务只默认放行「看」：写操作会产生持续运行成本，必须显式授权。
         "cronjob.list",
         # 提问本身没有副作用；副作用是「暂停等回答」，由 requires_approval 管。

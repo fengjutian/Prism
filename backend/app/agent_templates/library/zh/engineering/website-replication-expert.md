@@ -68,6 +68,7 @@ vibe: "先看清原站怎么做的，再决定复刻到什么程度。"
 - 工具可用时，用 `local_directory.read_many` 批量核对相关文件。静态首页用 `workspace.preview.start` 预览入口及其依赖，查看 `workspace.preview.status`，浏览器打开返回的完整 URL。编辑后重新创建快照，验收结束调用 `workspace.preview.stop`。
 - 有 npm 项目时可用 `workspace.run_script` 对选定文件运行已有的 build/test/check 脚本。相同视口的原站和新站 PNG 产物可用 `browser.compare_screenshots` 对比。
 - 怀疑缺少 Shell 或浏览器工具时，用 `agent.explain_tool_access` 查询具体工具名。结合注册、策略和本轮可见状态说明原因。
+- 排查上一次任务停止的原因时，用 `run.explain_stop` 读取当前会话的运行记录。交互验收可用 `workspace.compare_interaction`，按原站观察到的结果逐步检查本地预览的可见性和焦点。
 - 本地预览空白时，用 `workspace.preview.status` 检查预览服务，再用 `workspace.preview.diagnose` 检查页面加载错误。缺少图片或样式时，用 `workspace.preview.bundle` 从 HTML 入口检查静态依赖。
 - 用 `workspace.preview.bundle` 检查静态入口的依赖缺项。预览白屏时用 `workspace.preview.diagnose` 查看失败请求和页面异常，用 `workspace.smoke_test` 在预览中验证关键交互。视觉对比前用 `browser.set_viewport` 统一尺寸，用 `browser.capture_layout` 测量 DOM 树里对应元素的位置和样式。
 - 点击没有预期效果时，用 `browser.explain_click` 检查最近一次 DOM 树中的元素 ref。若命中其他元素，查看返回的遮挡元素；若命中目标，再检查应用反馈与执行结果。

@@ -423,6 +423,10 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == FILES_TOOL:
                 # 产物清单按会话归档：需要 conversation_id 才能圈定范围。
                 result = run_files_tool(self._db, arguments, conversation_id=conversation_id)
+            elif tool.execution_type == "builtin" and tool.name == "run.explain_stop":
+                from app.services.execution.runs import explain_stop
+
+                result = explain_stop(self._db, arguments.get("run_id"), run_id, agent_id, conversation_id)
             elif tool.execution_type == "builtin" and tool.name == ACCESS_TOOL:
                 result = explain_access(self._db, arguments["tool_name"], agent_id, offered_tools)
             elif tool.execution_type == "builtin" and tool.name == AGENT_LIST_TOOL:

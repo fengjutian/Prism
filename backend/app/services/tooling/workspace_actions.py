@@ -39,7 +39,9 @@ TRACE = "workspace.trace_style"
 RESPONSIVE = "workspace.check_responsive"
 LAYOUT = "workspace.compare_layout"
 LINKS = "workspace.verify_links"
-DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE, LAYOUT, LINKS}
+INTERACTION = "workspace.compare_interaction"
+EXPLAIN_STOP = "run.explain_stop"
+DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE, LAYOUT, LINKS, INTERACTION}
 VIEW_SIZE = {"type": "integer", "minimum": 240, "maximum": 3840}
 LAYOUT_REFERENCE = schema({
     **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
@@ -48,6 +50,13 @@ LAYOUT_REFERENCE = schema({
     "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
 }, ["x", "y", "width", "height", "viewport"])
 TOOLS = {
+    EXPLAIN_STOP: ("解释当前会话中指定运行的停止原因。省略 run_id 则检查上一次运行。",
+                   schema({"run_id": {"type": "string", "minLength": 1, "maxLength": 40}})),
+    INTERACTION: ("在本地预览重放点击或 Esc，并与原站观察到的可见性或焦点逐步比较。observe 步骤可检查初始状态。",
+                  schema({"steps": {"type": "array", "minItems": 1, "maxItems": 8, "items": schema({
+                      "action": {"enum": ["observe", "click", "escape"]}, "target": STRING,
+                      "selector": STRING, "state": {"enum": ["visible", "hidden", "focused"]}},
+                      ["action", "selector", "state"])}}, ["steps"])),
     "desktop.backend_status": ("查看当前 Agent Core 的进程 ID、启动时间、版本、提交和本地目录配置状态。", schema({})),
     LAYOUT: ("比较预览中的元素与 browser.capture_layout 返回的参考布局。差值为预览值减参考值。",
              schema({"selector": STRING, "reference": LAYOUT_REFERENCE}, ["selector", "reference"])),
@@ -113,7 +122,7 @@ def register(db, names):
                 execution_type="builtin",
                 enabled=True,
                 read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS,
-                                   "desktop.backend_status"},
+                                   "desktop.backend_status", EXPLAIN_STOP},
                 timeout_seconds=60,
             )
         )

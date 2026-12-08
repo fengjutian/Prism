@@ -14,6 +14,23 @@ from app.services.tooling.agents_tools import (
 from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 
+def test_stop_report_is_scoped_to_conversation(client, agent):
+    from app.models.entities import Run, RunEvent, ToolInvocation
+    from app.services.execution.runs import explain_stop
+
+    with SessionLocal() as db:
+        owner = agent["id"]
+        for key, conversation in [("old", "here"), ("current", "here"), ("foreign", "elsewhere")]:
+            db.add(Run(id=key, agent_id=owner, conversation_id=conversation, status="failed"))
+        db.add(RunEvent(run_id="old", seq=3, type="run.failed"))
+        db.add(ToolInvocation(run_id="old", tool_name="echo", status="succeeded"))
+        db.flush()
+        report = explain_stop(db, None, "current", owner, "here")
+        assert report["run_id"] == "old" and report["reason"] == "停止原因未知"
+        assert report["last_successful_tool"]["tool"] == "echo" and report["last_event"]["seq"] == 3
+        assert not explain_stop(db, "foreign", "current", owner, "here")["found"]
+
+
 def test_access_diagnostic_distinguishes_registration_policy_and_turn(client, agent):
     from app.models.entities import Agent
     from app.services.tooling.agents_tools import ACCESS_TOOL, ensure_access_tool, explain_access

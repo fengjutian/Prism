@@ -169,6 +169,28 @@ def test_preview_gateway_and_revocation(project, client, agent):
         actions.preview(actions.STOP, {}, agent["id"], project[1])
 
 
+def test_compare_interaction_drawer(project, monkeypatch):
+    from app.services.tooling.preview_checks import inspect_preview
+    from app.services.tooling.preview_validation import compare_interaction
+
+    root, grant = project
+    monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
+    (root / "index.html").write_text(
+        '<button id="open" onclick="drawer.showModal()">Open</button><dialog id="drawer"><input autofocus></dialog>')
+    url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
+    steps = [{"action": "observe", "selector": "dialog", "state": "hidden"},
+             {"action": "click", "target": "#open", "selector": "input", "state": "focused"},
+             {"action": "escape", "selector": "dialog", "state": "hidden"},
+             {"action": "observe", "selector": "#open", "state": "focused"},
+             {"action": "observe", "selector": "dialog", "state": "visible"}]
+    try:
+        report, _ = inspect_preview(url, inspection=compare_interaction, arguments={"steps": steps})
+        assert [row["matched"] for row in report["steps"]] == [True, True, True, True, False]
+        assert not report["matched"]
+    finally:
+        actions.preview(actions.STOP, {}, "a", grant)
+
+
 def test_script_uses_offline_copy(project, monkeypatch):
     root, grant = project
     (root / "package.json").write_text('{"scripts":{"test":"node test.js"}}')

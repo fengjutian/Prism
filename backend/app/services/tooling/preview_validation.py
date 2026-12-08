@@ -4,7 +4,31 @@ from html.parser import HTMLParser
 from time import monotonic
 from urllib.parse import unquote, urldefrag, urlsplit
 
-from playwright.sync_api import Error
+from playwright.sync_api import Error, expect
+
+
+def compare_interaction(page, args):
+    results = []
+    for index, step in enumerate(args["steps"], start=1):
+        action, state = step["action"], step["state"]
+        row = {"step": index, "action": action, "selector": step["selector"], "expected": state}
+        results.append(row)
+        try:
+            if action == "click":
+                if not step.get("target"):
+                    raise ValueError("点击步骤需要 target 选择器")
+                page.locator("css=" + step["target"]).click(timeout=1800)
+            elif action == "escape":
+                page.keyboard.press("Escape")
+            target = page.locator("css=" + step["selector"])
+            check = expect(target)
+            assertion = {"visible": check.to_be_visible, "hidden": check.to_be_hidden, "focused": check.to_be_focused}
+            assertion[state](timeout=1800)
+            row["matched"] = True
+        except (AssertionError, Error, ValueError) as exc:
+            row.update(matched=False, detail=str(exc)[:800])
+            break
+    return {"matched": all(row["matched"] for row in results), "steps": results}, []
 
 
 def compare_layout(page, args):
