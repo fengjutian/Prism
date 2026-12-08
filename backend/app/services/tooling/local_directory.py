@@ -24,13 +24,12 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
+from app.services.tooling import workspace_actions
 
 logger = logging.getLogger(__name__)
 
 # 视觉通道能吃的图片：登记成产物后由运行时回灌给模型，不在这里做格式转换。
 _IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"})
-
-from app.services.tooling import workspace_actions
 
 TOOL_NAME = "local_directory.read"
 WRITE_TOOL_NAME = "local_directory.modify"

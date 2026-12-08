@@ -1,6 +1,7 @@
 """Conversation tools for inspecting, previewing and checking an authorized project."""
 
 import hashlib
+import http.client
 import mimetypes
 import secrets
 import tempfile
@@ -13,9 +14,11 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import ToolDefinition
+from app.db.session import SessionLocal
+from app.models.entities import Agent, ToolDefinition
 from app.services.artifacts.service import CollectedArtifact
 from app.services.execution.executor_client import ExecutorClient
+from app.services.execution.executor_policy import validate_image
 
 
 def schema(properties, required=()):
@@ -31,18 +34,36 @@ RUN = "workspace.run_script"
 COMPARE = "browser.compare_screenshots"
 DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN}
 TOOLS = {
-    READ: ("批量读取文本。行号从 1 开始，end_line 包含在内；共返回最多 24000 字符。", schema({
-        "files": {"type": "array", "minItems": 1, "maxItems": 32,
-                  "items": schema({"path": STRING, "start_line": LINE, "end_line": LINE}, ["path"])}
-    }, ["files"])),
-    START: ("预览选定的静态文件快照。files 包含 HTML 入口和所需 CSS、JS、图片；十分钟后自动关闭。", schema({
-        "files": FILES, "entry": STRING}, ["files", "entry"])),
+    READ: (
+        "批量读取文本。行号从 1 开始，end_line 包含在内；共返回最多 24000 字符。",
+        schema(
+            {
+                "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": schema({"path": STRING, "start_line": LINE, "end_line": LINE}, ["path"]),
+                }
+            },
+            ["files"],
+        ),
+    ),
+    START: (
+        "预览选定的静态文件快照。files 包含 HTML 入口和所需 CSS、JS、图片；十分钟后自动关闭。",
+        schema({"files": FILES, "entry": STRING}, ["files", "entry"]),
+    ),
     STATUS: ("查看当前 Agent 的静态预览入口和服务状态。", schema({})),
     STOP: ("关闭当前 Agent 的静态预览。", schema({})),
-    RUN: ("把选定的项目文件复制到离线执行器，运行 package.json 的 build/test/check 脚本。需要带 npm 和所需依赖的执行镜像。", schema({
-        "files": FILES, "script": {"enum": ["build", "test", "check"], "type": "string"}}, ["files", "script"])),
-    COMPARE: ("比较两张相同尺寸的 PNG 截图产物，返回像素差异比例和差异图。", schema({
-        "before": STRING, "after": STRING}, ["before", "after"])),
+    RUN: (
+        "在离线执行器里运行所选项目文件的 npm 脚本。镜像需包含 npm 和项目依赖。",
+        schema(
+            {"files": FILES, "script": {"enum": ["build", "test", "check"], "type": "string"}}, ["files", "script"]
+        ),
+    ),
+    COMPARE: (
+        "比较两张相同尺寸的 PNG 截图产物，返回像素差异比例和差异图。",
+        schema({"before": STRING, "after": STRING}, ["before", "after"]),
+    ),
 }
 
 
@@ -51,9 +72,17 @@ def register(db, names):
         if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
             continue
         description, input_schema = TOOLS[name]
-        db.add(ToolDefinition(name=name, description=description, input_schema=input_schema,
-                              execution_type="builtin", enabled=True, read_only=name in {READ, STATUS, COMPARE},
-                              timeout_seconds=60))
+        db.add(
+            ToolDefinition(
+                name=name,
+                description=description,
+                input_schema=input_schema,
+                execution_type="builtin",
+                enabled=True,
+                read_only=name in {READ, STATUS, COMPARE},
+                timeout_seconds=60,
+            )
+        )
     db.flush()
 
 
@@ -71,7 +100,7 @@ def snapshot(files, grant_key):
         total += len(data)
         if total > 32 * 1024 * 1024:
             raise invalid("所选文件超过 32 MiB")
-        result[name.replace("\\", "/")] = data
+        result[name] = data
     return result
 
 
@@ -85,7 +114,7 @@ def read_many(arguments, grant_key):
         if end is not None and end < start:
             raise invalid("结束行必须大于等于起始行")
         lines = read_local_file({"path": item["path"]}, grant_key=grant_key)["text"].splitlines(keepends=True)
-        content = "".join(lines[start - 1:end])
+        content = "".join(lines[start - 1 : end])
         result.append({"path": item["path"], "text": content[:remaining], "truncated": len(content) > remaining})
         remaining -= min(remaining, len(content))
     return {"files": result}
@@ -95,13 +124,36 @@ _lock = threading.RLock()
 _previews = {}
 
 
-def preview(name, arguments, owner, grant_key):
+def preview_authorized(owner, grant_key):
     from app.services.tooling.local_directory import local_directory_grant_key
 
+    if local_directory_grant_key() != grant_key:
+        return False
+    with SessionLocal() as db:
+        agent = db.get(Agent, owner)
+        return bool(
+            agent
+            and agent.local_directory_access in {"read", "edit"}
+            and agent.local_directory_grant_key == grant_key
+        )
+
+
+def preview(name, arguments, owner, grant_key):
     with _lock:
         old = _previews.get(owner)
         if name == STATUS:
-            return {"running": bool(old), "url": old[2] if old else None}
+            if not old:
+                return {"running": False}
+            server, _, url = old
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+            try:
+                conn.request("HEAD", urlsplit(url).path)
+                status = conn.getresponse().status
+                return {"running": True, "ready": status == 200, "http_status": status, "url": url}
+            except OSError as exc:
+                return {"running": False, "ready": False, "error": str(exc)}
+            finally:
+                conn.close()
         if name == START:
             files = snapshot(arguments["files"], grant_key)
             entry = arguments["entry"]
@@ -117,10 +169,13 @@ def preview(name, arguments, owner, grant_key):
         prefix = "/" + secrets.token_urlsafe(24) + "/"
 
         class Handler(BaseHTTPRequestHandler):
+            def do_HEAD(self):
+                self.do_GET()
+
             def do_GET(self):
                 path = unquote(urlsplit(self.path).path)
-                key = path[len(prefix):]
-                if not path.startswith(prefix) or key not in files or local_directory_grant_key() != grant_key:
+                key = path[len(prefix) :]
+                if not path.startswith(prefix) or key not in files or not preview_authorized(owner, grant_key):
                     self.send_error(404)
                     return
                 self.send_response(200)
@@ -128,8 +183,10 @@ def preview(name, arguments, owner, grant_key):
                 self.send_header("Content-Length", str(len(files[key])))
                 self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
-                self.wfile.write(files[key])
+                if self.command != "HEAD":
+                    self.wfile.write(files[key])
 
             def log_message(self, *_):
                 pass
@@ -166,13 +223,18 @@ async def run_script(arguments, grant_key):
     with tempfile.TemporaryDirectory(dir=settings.executor_workdir or None) as temp:
         root = Path(temp)
         for name, data in files.items():
-            dest = root / "output" / "project" / name
+            dest = root / "project" / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
-        run = await ExecutorClient().run(tool_name=RUN, runtime="shell", image=settings.executor_image,
-                                         command=f"cd /workspace/output/project && npm run {script}",
-                                         timeout_seconds=min(60, settings.executor_timeout_seconds),
-                                         workspace_dir=root, require_offline=True)
+        run = await ExecutorClient().run(
+            tool_name=RUN,
+            runtime="shell",
+            image=validate_image(settings.executor_node_image),
+            command=f"cd /workspace/project && npm run {script}",
+            timeout_seconds=min(60, settings.executor_timeout_seconds),
+            workspace_dir=root,
+            require_offline=True,
+        )
         return {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
 
 
@@ -197,9 +259,16 @@ def compare(arguments, store, invocation_id, run_id):
         path = Path(temp) / "difference.png"
         diff.save(path)
         data = path.read_bytes()
-        rows = store.persist(invocation_id=invocation_id, run_id=run_id, tool_name=COMPARE,
-                             artifacts=[CollectedArtifact(source=path, relative_path=path.name,
-                                                          size=len(data), sha256=hashlib.sha256(data).hexdigest())])
+        rows = store.persist(
+            invocation_id=invocation_id,
+            run_id=run_id,
+            tool_name=COMPARE,
+            artifacts=[
+                CollectedArtifact(
+                    source=path, relative_path=path.name, size=len(data), sha256=hashlib.sha256(data).hexdigest()
+                )
+            ],
+        )
         if not rows:
             raise invalid("差异图未能保存")
         return {"artifact_id": rows[0].id, "changed_ratio": 1 - unchanged / (diff.width * diff.height)}

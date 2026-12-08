@@ -666,6 +666,7 @@ class Settings(BaseSettings):
     # 执行器可执行文件；允许带参数（按 POSIX 引号规则拆分），便于指向 cargo 产物。
     executor_command: str = "agent-executor"
     executor_image: str = "python:3.12-slim"
+    executor_node_image: str = "node:22-alpine"
     # 内置 Office 能力镜像（docx/xlsx/pptx + LibreOffice + Poppler + 预览脚本）。
     # **留空 = 不开启**：配了它才会注册内置的 office.exec 工具与 office-documents 技能。
     # 镜像由 docker/executor-office/Dockerfile 构建，见 docs/features/tools/office-documents-skill.md。
