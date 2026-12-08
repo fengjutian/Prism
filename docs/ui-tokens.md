@@ -181,17 +181,13 @@
 
 `src/shared/ui/index.ts` 是 `@ui` 的入口，只汇总 `kit` + `BuiltinAvatar` + `DiceAvatar`；`controls` 与 `shadcn` 因与 `kit` 有同名导出（`Button`/`Dialog`/`Input`）不并入，需要时用 `@ui/controls`、`@ui/shadcn`。
 
-尚待收尾：
+迁移状态（2026-12 已完成）：
 
-- 仓库里还有约 90 处 `../shared/ui/kit` 相对引用，可一次性替换为 `@ui/kit`（在 `frontend/` 下执行）：
-  ```powershell
-  Get-ChildItem src -Recurse -Include *.ts,*.tsx | ForEach-Object {
-    $c = Get-Content $_ -Raw
-    $n = $c -replace 'from "(\.\./)+shared/ui/kit"', 'from "@ui/kit"'
-    if ($n -ne $c) { Set-Content $_ -Value $n -NoNewline }
-  }
-  ```
-- `src/shared/ui/` 下的 `AgentAvatar.tsx`、`UserAvatar.tsx`、`VisibleWatermark.tsx`、`ArtifactImage.tsx`、`monaco.ts` 现在是**兼容转导出 shim**，确认无旧引用后 `git rm` 掉。
-- `ArtifactImage.test.tsx` 仍在 `shared/ui` 且 import 了 `api`/`preferences`，属于测试对应用层的依赖，待随组件一起迁到 `shared/app`。
+- 全库 `../shared/ui/*` 相对引用 **0 处**：`kit` / `shadcn` / `controls` 共 85 个文件、147 条 import 已改为 `@ui/*`。
+- `shared/ui` 下的 5 个兼容 shim（AgentAvatar / UserAvatar / VisibleWatermark / ArtifactImage / monaco）已删除；实现分别落在 `shared/app/*` 与 `shared/editor/monaco.ts`。
+- 两个依赖应用层的测试已随组件迁到 `shared/app/`：`ArtifactImage.test.tsx`、`VisibleWatermark.test.tsx`。现在 `shared/ui` 里不再有任何 `api` / `stores` / `preferences` 依赖。
+
+`tsconfig.json` 的 `paths` 必须写成相对路径（`./src/...`）且**不能带 `baseUrl`** —— TypeScript 7 已移除 `baseUrl`，写成 `"src/..."` 会直接报 TS5102/TS5090。
+
 
 

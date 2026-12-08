@@ -739,7 +739,9 @@ button.artifact-thumb:hover {
 }
 .ws-row:focus-visible {
   outline: none;
-  box-shadow: inset 2px 0 0 var(--accent), 0 0 0 3px var(--focus-ring);
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    0 0 0 3px var(--focus-ring);
 }
 .ws-row.is-selected {
   color: var(--accent);
@@ -924,7 +926,8 @@ button.artifact-thumb:hover {
   justify-content: center;
   padding: 22px;
   overflow: auto;
-  background: repeating-conic-gradient(
+  background:
+    repeating-conic-gradient(
       color-mix(in srgb, var(--subtle) 70%, var(--surface)) 0% 25%,
       var(--surface) 0% 50%
     )
