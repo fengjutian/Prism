@@ -41,7 +41,7 @@
 .terminal-head p {
   margin: 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 .terminal-head-sep {
@@ -68,7 +68,7 @@
   flex-wrap: wrap;
   gap: 4px 8px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 .terminal-host-mode strong {
@@ -95,7 +95,7 @@
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
   transition:
@@ -180,7 +180,7 @@
   overflow: hidden;
   color: var(--muted);
   font-family: var(--terminal-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -212,7 +212,7 @@
   padding: 14px 16px;
   background: color-mix(in srgb, var(--subtle) 55%, var(--surface));
   font-family: var(--terminal-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
   scrollbar-width: thin;
   scrollbar-color: var(--input-line) transparent;
@@ -241,14 +241,14 @@
   margin: 0;
   color: var(--ink);
   font-family: var(--font-interface);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 .terminal-empty-note {
   margin: 0;
   color: var(--muted);
   font-family: var(--font-interface);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .terminal-empty-examples {
   display: flex;
@@ -264,7 +264,7 @@
   background: var(--surface);
   color: var(--ink);
   font-family: var(--terminal-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   transition:
     color 0.15s,
     border-color 0.15s,
@@ -310,7 +310,7 @@
 }
 .terminal-entry-meta .muted {
   font-family: var(--font-interface);
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .terminal-out,
@@ -329,7 +329,7 @@
   margin: 6px 0 0;
   color: var(--muted);
   font-family: var(--font-interface);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .terminal-input {
@@ -348,7 +348,7 @@
 }
 .terminal-input-prompt {
   font-family: var(--terminal-mono);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .terminal-command {
   flex: 1 1 auto;
@@ -408,7 +408,7 @@
 }
 .terminal-catalog-hint {
   margin-inline-start: auto;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .terminal-chips {
   display: flex;

@@ -576,7 +576,7 @@
   background: var(--subtle);
   border: 1px solid var(--line);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
 }
 .ui-space {
@@ -661,7 +661,7 @@
   border: 1px solid var(--line);
   background: var(--subtle);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.55;
 }
 .ui-alert-icon {
@@ -732,7 +732,7 @@
   color: color-mix(in srgb, var(--muted) 55%, var(--line));
 }
 .ui-empty-description {
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .ui-avatar {
   display: inline-flex;
@@ -891,7 +891,7 @@
 }
 .ui-statistic-title {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ui-statistic-value {
   color: var(--ink);
@@ -915,7 +915,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .ui-table thead th {
   padding: 13px 14px;
@@ -1306,7 +1306,7 @@
   box-shadow: var(--shadow-md);
   padding: 6px;
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .ui-dropdown-anchor,
 .ui-popconfirm-anchor,
@@ -1323,7 +1323,7 @@
   background: transparent;
   color: var(--ink);
   text-align: left;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .ui-dropdown-item:hover {
   background: var(--subtle);
@@ -1333,7 +1333,7 @@
   padding: 12px;
 }
 .ui-popconfirm-title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.55;
 }
@@ -1460,7 +1460,7 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-md);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .ui-toast svg {
