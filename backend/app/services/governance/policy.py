@@ -37,6 +37,7 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.dom_tree",
     "browser.screenshot",
     "browser.click",
+    "browser.fill",
 }
 
 

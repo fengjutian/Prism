@@ -19,7 +19,7 @@
 - **不逐次审批**：一次登录要十几次点击，逐次 HITL 等于不可用。放行边界是「哪些 Agent
   能调哪些 browser.*」（策略规则）；真需要人工确认的站点，把 `requires_approval` 或
   策略规则的 `approval_flow_id` 打开即可（工具行支持这两者，本模块不写死）；
-- **目录隔离 Agent**：仅支持显式授权的 navigate / dom_tree / screenshot / click；
+- **目录隔离 Agent**：仅支持显式授权的 navigate / dom_tree / screenshot / click / fill；
 - **profile 由宿主派生**：工具 schema 里没有 `profile` 参数，模型给不了。
 
 ## 跳转守卫

@@ -133,13 +133,13 @@ def test_directory_isolation_defers_supported_browser_tools_to_policy(monkeypatc
     decision = Mock()
     monkeypatch.setattr(engine, "evaluate", decision)
 
-    for name in ("browser.navigate", "browser.dom_tree", "browser.screenshot", "browser.click"):
+    for name in ("browser.navigate", "browser.dom_tree", "browser.screenshot", "browser.click", "browser.fill"):
         tool = SimpleNamespace(name=name, execution_type="builtin")
         assert engine.evaluate_tool(agent_id="agent", tool=tool) is decision.return_value
         decision.assert_called_with(agent_id="agent", tool_name=name)
 
     decision.reset_mock()
-    tool = SimpleNamespace(name="browser.fill", execution_type="builtin")
+    tool = SimpleNamespace(name="browser.eval_js", execution_type="builtin")
     assert not engine.evaluate_tool(agent_id="agent", tool=tool).allowed
     decision.assert_not_called()
 
