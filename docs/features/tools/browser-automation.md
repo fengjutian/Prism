@@ -155,8 +155,8 @@ async def _execute_builtin(tool, arguments, *, directory_grant_key, artifact_sto
 
 1. 新注册的 `browser.*` 不在 `DEFAULT_ALLOWED_TOOLS`（`tool_offload.py:37` 只有 `artifact.read`），
    所以 `policy.py:108` 那条「平台内建只读工具默认放行」**不适用**；
-2. 开启目录隔离的 Agent 可以显式授权 `browser.navigate`、`browser.dom_tree` 和
-   `browser.screenshot`、`browser.click` 和 `browser.fill`。其他浏览器工具仍受目录隔离门控。
+2. 开启目录隔离的 Agent 可以显式授权常规浏览器操作，包括前进、后退、刷新和表单交互。
+   `browser.eval_js` 仍受目录隔离门控。
 
 上述工具仍需要显式的允许策略。`browser.click` 和 `browser.fill` 可以改变网站状态，仍按写操作处理。
 本地项目文件由目录工具按原有授权路径读写。

@@ -38,6 +38,15 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.screenshot",
     "browser.click",
     "browser.fill",
+    "browser.type",
+    "browser.press",
+    "browser.select",
+    "browser.scroll",
+    "browser.hover",
+    "browser.wait",
+    "browser.go_back",
+    "browser.go_forward",
+    "browser.reload",
 }
 
 
