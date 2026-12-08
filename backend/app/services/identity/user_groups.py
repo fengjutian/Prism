@@ -18,6 +18,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
+from app.core import request_cache
 from app.core.security import Principal
 from app.models.entities import Agent, ResourceGrant, User, UserGroup, UserGroupMember
 
@@ -275,6 +276,18 @@ def granted_resource_ids(
     """
     if action not in _IMPLIED or not user_id:
         return frozenset()
+    # 同一个人在一次请求里会被问很多次（每个资源判定一次）：结果只取决于
+    # (user_id, resource_type, action)，按请求缓存。
+    return request_cache.cached(
+        db,
+        ("identity.grants", user_id, resource_type, action),
+        lambda: _granted_resource_ids_uncached(db, user_id, resource_type=resource_type, action=action),
+    )
+
+
+def _granted_resource_ids_uncached(
+    db: Session, user_id: str, *, resource_type: str, action: str
+) -> frozenset[str]:
     rows = db.execute(
         select(ResourceGrant.resource_id)
         .join(UserGroupMember, UserGroupMember.group_id == ResourceGrant.group_id)
