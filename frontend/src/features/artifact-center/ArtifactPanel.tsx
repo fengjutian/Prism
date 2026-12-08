@@ -18,8 +18,8 @@ import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";
 import {fileSize, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {VisibleWatermark} from "../../shared/ui/VisibleWatermark";
-import {ArtifactImage} from "../../shared/ui/ArtifactImage";
+import {VisibleWatermark} from "@shared/app/VisibleWatermark";
+import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {artifactFilename, isImageArtifact} from "../../shared/artifactMedia";
 
 export function ArtifactPanel({

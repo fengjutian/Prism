@@ -1,5 +1,5 @@
 import Editor from "@monaco-editor/react";
-import "../../shared/ui/monaco";
+import "@shared/editor/monaco";
 import "monaco-editor/esm/vs/editor/contrib/format/browser/formatActions.js";
 import "monaco-editor/esm/vs/language/json/monaco.contribution.js";
 import {usePreferences} from "../../preferences/Preferences";

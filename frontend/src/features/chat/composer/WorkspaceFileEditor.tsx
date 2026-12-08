@@ -1,5 +1,5 @@
 import Editor from "@monaco-editor/react";
-import "../../../shared/ui/monaco";
+import "@shared/editor/monaco";
 import "monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js";

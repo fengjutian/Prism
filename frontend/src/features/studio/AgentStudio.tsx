@@ -21,13 +21,13 @@ import {
   Tooltip,
   Typography,
 } from "../../shared/ui/kit";
-import {AgentAvatar} from "../../shared/ui/AgentAvatar";
+import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {
   BUILTIN_AVATAR_CATEGORIES,
   BUILTIN_AVATARS,
   BuiltinAvatar,
   builtinAvatarFile,
-} from "../../shared/ui/BuiltinAvatar";
+} from "@ui/BuiltinAvatar";
 import {api, sendMessageStream} from "../../api";
 import type {
   Agent,

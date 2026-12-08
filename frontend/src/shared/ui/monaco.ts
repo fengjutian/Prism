@@ -1,9 +1,5 @@
-import {loader} from "@monaco-editor/react";
-import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
-import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker.js?worker";
-
-self.MonacoEnvironment = {
-  getWorker: (_id, label) => (label === "json" ? new JsonWorker() : new EditorWorker()),
-};
-loader.config({monaco});
+/**
+ * 兼容转发：实现已迁到 `src/shared/editor/monaco.ts`（编辑器基础设施，不属于设计系统）。
+ * 新代码请 `import "@shared/editor/monaco";`（副作用导入）。
+ */
+import "../editor/monaco";

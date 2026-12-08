@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
 import {Button, Dropdown} from "../shared/ui/kit";
-import {UserAvatar} from "../shared/ui/UserAvatar";
+import {UserAvatar} from "@shared/app/UserAvatar";
 import {BrandMark} from "./BrandMark";
 import {useDesktopUi} from "./ui";
 import {useServerStatus} from "./useServerStatus";

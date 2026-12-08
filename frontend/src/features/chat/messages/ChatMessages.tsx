@@ -9,8 +9,8 @@ import {
 } from "../../../shared/ui/shadcn";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
-import {AgentAvatar} from "../../../shared/ui/AgentAvatar";
-import {UserAvatar} from "../../../shared/ui/UserAvatar";
+import {AgentAvatar} from "@shared/app/AgentAvatar";
+import {UserAvatar} from "@shared/app/UserAvatar";
 import {Tooltip} from "../../../shared/ui/kit";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {Markdown} from "./markdown";
