@@ -1,3 +1,4 @@
+import {FolderTree, Inbox, RefreshCw} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
@@ -123,7 +124,9 @@ export function ChatArtifacts({
       <Drawer
         open={open}
         title={t("产物")}
-        width="min(760px, 100vw)"
+        width="min(1180px, 100vw)"
+        className="artifact-drawer"
+        styles={{body: {padding: 0, overflow: "hidden"}}}
         onClose={() => {
           setOpen(false);
           setPreview(null);
@@ -131,14 +134,21 @@ export function ChatArtifacts({
         }}
       >
         <Tabs
+          className="artifact-drawer-tabs"
           defaultActiveKey="files"
           items={[
-            {key: "files", label: t("文件"), children: <WorkspaceBrowser agentId={agentId} />},
+            {
+              key: "files",
+              icon: <FolderTree size={15} />,
+              label: t("文件"),
+              children: <WorkspaceBrowser agentId={agentId} />,
+            },
             {
               key: "artifacts",
+              icon: <Inbox size={15} />,
               label: `${t("产物")}${total ? ` (${total})` : ""}`,
               children: (
-                <>
+                <div className="artifact-pane">
                   {changes && changes.entries.length > 0 && (
                     <section className="workspace-changes">
                       <h4 className="workspace-changes-title">{t("本地文件（本次运行）")}</h4>
@@ -183,15 +193,35 @@ export function ChatArtifacts({
                       )}
                     </section>
                   )}
-                  <p className="muted artifact-drawer-hint">
-                    {t("这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。")}
-                  </p>
+                  <div className="artifact-pane-head">
+                    <p className="muted artifact-drawer-hint">
+                      {t("这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。")}
+                    </p>
+                    <Button
+                      variant="text"
+                      size="small"
+                      icon={<RefreshCw size={14} />}
+                      onClick={() => setRetry((value) => value + 1)}
+                    >
+                      {t("刷新")}
+                    </Button>
+                  </div>
                   {failed ? (
-                    <Button onClick={() => setRetry((value) => value + 1)}>{t("重试")}</Button>
+                    <div className="artifact-pane-state">
+                      <p className="muted">{t("产物列表加载失败。")}</p>
+                      <Button size="small" onClick={() => setRetry((value) => value + 1)}>
+                        {t("重试")}
+                      </Button>
+                    </div>
                   ) : loading ? (
-                    <Spin />
+                    <div className="artifact-pane-state">
+                      <Spin />
+                    </div>
                   ) : !items.length ? (
-                    <p>{t("还没有产物。")}</p>
+                    <div className="artifact-pane-state">
+                      <Inbox size={22} aria-hidden="true" />
+                      <p>{t("还没有产物。")}</p>
+                    </div>
                   ) : (
                     <>
                       <ul className="artifact-drawer-list">
@@ -260,7 +290,7 @@ export function ChatArtifacts({
                       )}
                     </>
                   )}
-                </>
+                </div>
               ),
             },
           ]}

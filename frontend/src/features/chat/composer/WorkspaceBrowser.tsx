@@ -1,64 +1,190 @@
-import {ArrowUp, Download, Folder, FileText} from "lucide-react";
-import {useEffect, useState} from "react";
+import {
+  ChevronRight,
+  Download,
+  FileText,
+  Folder,
+  FolderOpen,
+  LoaderCircle,
+  RefreshCw,
+  WrapText,
+  X,
+} from "lucide-react";
+import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadWorkspaceFile} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
 import {isImageArtifact} from "../../../shared/artifactMedia";
-import {Button, Modal, Space, Spin} from "../../../shared/ui/kit";
+import {Button} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
-import type {WorkspaceEntry, WorkspaceListing} from "../../../types";
+import type {WorkspaceEntry} from "../../../types";
+import {
+  fileAccent,
+  languageLabel,
+  looksBinary,
+  workspaceFileKind,
+  workspaceLanguage,
+} from "./workspaceFileKind";
+
+const WorkspaceFileEditor = lazy(() => import("./WorkspaceFileEditor"));
+
+/** 超过这个大小就不塞进编辑器：Monaco 会卡，用户多半也只是想下载。 */
+const MAX_TEXT_BYTES = 2 * 1024 * 1024;
+/** 没有扩展名的文件读前 256 KB 猜一下是不是文本。 */
+const MAX_SNIFF_BYTES = 256 * 1024;
+
+type DirState = {
+  status: "loading" | "ready" | "error";
+  entries: WorkspaceEntry[];
+  truncated: boolean;
+};
+
+type OpenFile =
+  | {kind: "text"; text: string; language: string}
+  | {kind: "image"; url: string}
+  | {kind: "binary"}
+  | {kind: "toolarge"};
+
+const emptyDir = (status: DirState["status"]): DirState => ({status, entries: [], truncated: false});
 
 /**
- * 智能体工作目录的文件浏览器。
+ * 智能体工作目录的资源管理器。
  *
- * 数据来自 `GET /agents/{id}/workspace`（只读、按授权目录过滤）。
- * 外观对齐资源管理器：面包屑 + 文件夹/文件列表；图片点开直接看大图。
+ * 左侧是一棵按需展开的树（VS Code 的资源管理器），右侧是只读查看器：
+ * 文本走 Monaco，图片直接铺开，其余格式提示下载。所有数据都来自只读接口
+ * `GET /agents/{id}/workspace` 与 `/workspace/content`。
  */
 export function WorkspaceBrowser({agentId}: {agentId: string}) {
   const {t, language} = usePreferences();
-  const [path, setPath] = useState("");
-  const [listing, setListing] = useState<WorkspaceListing | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const [preview, setPreview] = useState<{name: string; url: string} | null>(null);
+  const [dirs, setDirs] = useState<Record<string, DirState>>({});
+  const [expanded, setExpanded] = useState<string[]>([""]);
+  const [selected, setSelected] = useState<WorkspaceEntry | null>(null);
+  const [root, setRoot] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [file, setFile] = useState<OpenFile | null>(null);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [fileFailed, setFileFailed] = useState(false);
+  const [fileReloadKey, setFileReloadKey] = useState(0);
+  const [wordWrap, setWordWrap] = useState(false);
+  const generation = useRef(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: retry 是重新拉取的信号
+  // 根目录：切换 Agent / 手动刷新时整棵树重来。
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setFailed(false);
+    const current = generation.current + 1;
+    generation.current = current;
+    setDirs({"": emptyDir("loading")});
+    setExpanded([""]);
+    setSelected(null);
+    setRoot("");
     void api
-      .workspaceListing(agentId, path)
-      .then((value) => {
-        if (active) setListing(value);
+      .workspaceListing(agentId, "")
+      .then((listing) => {
+        if (generation.current !== current) return;
+        setRoot(listing.root);
+        setDirs({"": {status: "ready", entries: listing.entries, truncated: listing.truncated}});
       })
       .catch((error) => {
-        if (!active) return;
-        setFailed(true);
+        if (generation.current !== current) return;
+        setDirs({"": emptyDir("error")});
         useUi.getState().handle(error);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [agentId, path, retry]);
+  }, [agentId, reloadKey]);
 
-  async function previewImage(entry: WorkspaceEntry) {
+  async function loadDir(path: string) {
+    const current = generation.current;
+    setDirs((prev) => ({...prev, [path]: emptyDir("loading")}));
     try {
-      const blob = await api.workspaceFile(agentId, entry.path);
-      setPreview({name: entry.name, url: URL.createObjectURL(blob)});
+      const listing = await api.workspaceListing(agentId, path);
+      if (generation.current !== current) return;
+      setDirs((prev) => ({
+        ...prev,
+        [path]: {status: "ready", entries: listing.entries, truncated: listing.truncated},
+      }));
     } catch (error) {
+      if (generation.current !== current) return;
+      setDirs((prev) => ({...prev, [path]: emptyDir("error")}));
       useUi.getState().handle(error);
     }
   }
 
-  function closePreview() {
-    if (preview) URL.revokeObjectURL(preview.url);
-    setPreview(null);
+  function toggleDir(entry: WorkspaceEntry) {
+    const open = expanded.includes(entry.path);
+    setExpanded((prev) =>
+      open ? prev.filter((path) => path !== entry.path) : [...prev, entry.path],
+    );
+    if (!open && (!dirs[entry.path] || dirs[entry.path].status === "error")) {
+      void loadDir(entry.path);
+    }
   }
+
+  // 选中文件后按类型取内容；object URL 在卸载/切换时释放。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fileReloadKey 是「重试」信号
+  useEffect(() => {
+    if (!selected) {
+      setFile(null);
+      setFileFailed(false);
+      setFileLoading(false);
+      return;
+    }
+    let active = true;
+    let objectUrl: string | null = null;
+    const entry = selected;
+    setFile(null);
+    setFileFailed(false);
+    setFileLoading(true);
+    void (async () => {
+      try {
+        const kind = workspaceFileKind(entry.path);
+        if (kind === "image") {
+          const blob = await api.workspaceFile(agentId, entry.path);
+          if (!active) return;
+          objectUrl = URL.createObjectURL(blob);
+          setFile({kind: "image", url: objectUrl});
+          return;
+        }
+        if (kind === "text") {
+          if ((entry.size ?? 0) > MAX_TEXT_BYTES) {
+            if (active) setFile({kind: "toolarge"});
+            return;
+          }
+          const blob = await api.workspaceFile(agentId, entry.path);
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          if (!active) return;
+          if (looksBinary(bytes)) {
+            setFile({kind: "binary"});
+            return;
+          }
+          setFile({
+            kind: "text",
+            text: new TextDecoder("utf-8").decode(bytes),
+            language: workspaceLanguage(entry.path),
+          });
+          return;
+        }
+        if ((entry.size ?? 0) > MAX_SNIFF_BYTES) {
+          if (active) setFile({kind: "binary"});
+          return;
+        }
+        const blob = await api.workspaceFile(agentId, entry.path);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (!active) return;
+        setFile(
+          looksBinary(bytes)
+            ? {kind: "binary"}
+            : {kind: "text", text: new TextDecoder("utf-8").decode(bytes), language: "plaintext"},
+        );
+      } catch (error) {
+        if (!active) return;
+        setFileFailed(true);
+        useUi.getState().handle(error);
+      } finally {
+        if (active) setFileLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [agentId, selected, fileReloadKey]);
 
   async function download(entry: WorkspaceEntry) {
     try {
@@ -68,92 +194,278 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     }
   }
 
-  const segments = listing?.path && listing.path !== "." ? listing.path.split("/") : [];
-  const parent = segments.length ? segments.slice(0, -1).join("/") : "";
+  function renderDir(path: string, depth: number) {
+    const state = dirs[path];
+    if (!state) return null;
+    if (state.status === "loading") {
+      return (
+        <div className="ws-tree-note">
+          <LoaderCircle className="ws-spin" size={13} aria-hidden="true" /> {t("加载中…")}
+        </div>
+      );
+    }
+    if (state.status === "error") {
+      return (
+        <div className="ws-tree-note">
+          <button type="button" className="ws-link" onClick={() => void loadDir(path)}>
+            {t("读取失败，重试")}
+          </button>
+        </div>
+      );
+    }
+    if (!state.entries.length) {
+      return <div className="ws-tree-note">{t("这个文件夹是空的。")}</div>;
+    }
+    return (
+      <>
+        {state.entries.map((entry) => renderNode(entry, depth))}
+        {state.truncated && (
+          <div className="ws-tree-note">{t("条目太多，只显示了一部分。")}</div>
+        )}
+      </>
+    );
+  }
+
+  function renderNode(entry: WorkspaceEntry, depth: number) {
+    const isDir = entry.type === "dir";
+    const open = isDir && expanded.includes(entry.path);
+    const active = selected?.path === entry.path;
+    const activate = () => {
+      if (isDir) toggleDir(entry);
+      else setSelected(entry);
+    };
+    return (
+      <li key={entry.path} role="treeitem" aria-expanded={isDir ? open : undefined} aria-selected={active}>
+        <div
+          className={`ws-row${active ? " is-selected" : ""}`}
+          tabIndex={0}
+          data-path={entry.path}
+          onClick={activate}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              activate();
+            } else if (event.key === "ArrowRight" && isDir && !open) {
+              toggleDir(entry);
+            } else if (event.key === "ArrowLeft" && isDir && open) {
+              toggleDir(entry);
+            }
+          }}
+        >
+          <span className={`ws-twisty${open ? " is-open" : ""}`} aria-hidden="true">
+            {isDir ? <ChevronRight size={14} /> : null}
+          </span>
+          {isDir ? (
+            open ? (
+              <FolderOpen className="ws-file-icon ws-icon-folder" size={15} aria-hidden="true" />
+            ) : (
+              <Folder className="ws-file-icon ws-icon-folder" size={15} aria-hidden="true" />
+            )
+          ) : (
+            <FileText
+              className={`ws-file-icon ${fileAccent(entry.path)}`}
+              size={15}
+              aria-hidden="true"
+            />
+          )}
+          <span className="ws-row-label">{entry.name}</span>
+        </div>
+        {open && (
+          <ul role="group" className="ws-tree-group">
+            {renderDir(entry.path, depth + 1)}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
+  const rootState = dirs[""];
+  const segments = selected ? selected.path.split("/") : [];
+  const languageId = file?.kind === "text" ? file.language : "";
+  const canPreviewText = file?.kind === "text";
+
+  function renderViewer() {
+    if (!selected) {
+      return (
+        <div className="ws-empty">
+          <span className="ws-empty-icon" aria-hidden="true">
+            <FileText size={26} />
+          </span>
+          <h3>{t("选择左侧文件查看内容")}</h3>
+          <p>{t("点开树里的文件就能在这里查看；文本带语法高亮，图片直接预览，其他格式可以下载。")}</p>
+        </div>
+      );
+    }
+    if (fileLoading) {
+      return (
+        <div className="ws-file-state">
+          <LoaderCircle className="ws-spin" size={18} aria-hidden="true" />
+          <p>{t("加载中…")}</p>
+        </div>
+      );
+    }
+    if (fileFailed) {
+      return (
+        <div className="ws-file-state">
+          <p>{t("读取失败")}</p>
+          <Button size="small" onClick={() => setFileReloadKey((value) => value + 1)}>
+            {t("重试")}
+          </Button>
+        </div>
+      );
+    }
+    if (!file) return null;
+    if (file.kind === "image") {
+      return (
+        <div className="ws-image-stage">
+          <img className="artifact-image-large" src={file.url} alt={selected.name} />
+        </div>
+      );
+    }
+    if (file.kind === "toolarge") {
+      return (
+        <div className="ws-file-state">
+          <span className="ws-empty-icon" aria-hidden="true">
+            <FileText size={24} />
+          </span>
+          <h3>{t("文件较大，暂不预览。")}</h3>
+          <p>
+            {fileSize(selected.size ?? 0)} · {t("下载后用本地编辑器打开。")}
+          </p>
+          <Button size="small" icon={<Download size={14} />} onClick={() => void download(selected)}>
+            {t("下载文件")}
+          </Button>
+        </div>
+      );
+    }
+    if (file.kind === "binary") {
+      return (
+        <div className="ws-file-state">
+          <span className="ws-empty-icon" aria-hidden="true">
+            <FileText size={24} />
+          </span>
+          <h3>{t("该文件类型不支持预览。")}</h3>
+          <p>{t("下载后用对应的应用打开，或把路径交给 Agent 处理。")}</p>
+          <Button size="small" icon={<Download size={14} />} onClick={() => void download(selected)}>
+            {t("下载文件")}
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <Suspense
+        fallback={
+          <div className="ws-file-state">
+            <LoaderCircle className="ws-spin" size={18} aria-hidden="true" />
+          </div>
+        }
+      >
+        <WorkspaceFileEditor value={file.text} language={file.language} wordWrap={wordWrap} />
+      </Suspense>
+    );
+  }
 
   return (
-    <div className="workspace-browser">
-      <div className="workspace-breadcrumb">
-        <button type="button" onClick={() => setPath("")} title={listing?.root}>
-          {listing?.root || t("工作目录")}
-        </button>
-        {segments.map((segment, index) => (
-          <span key={`${segment}-${index}`} className="workspace-crumb">
-            <span aria-hidden="true">/</span>
-            <button
-              type="button"
-              onClick={() => setPath(segments.slice(0, index + 1).join("/"))}
-            >
-              {segment}
-            </button>
+    <div className="ws-explorer">
+      <aside className="ws-sidebar">
+        <header className="ws-sidebar-head">
+          <span className="ws-root-name" title={root || t("工作目录")}>
+            {root || t("工作目录")}
           </span>
-        ))}
-      </div>
-
-      {failed ? (
-        <Button onClick={() => setRetry((value) => value + 1)}>{t("重试")}</Button>
-      ) : loading && !listing ? (
-        <Spin />
-      ) : (
-        <ul className="workspace-list">
-          <li className="workspace-row workspace-head" aria-hidden="true">
-            <span className="workspace-meta">{t("名称")}</span>
-            <span className="workspace-meta">{t("大小")}</span>
-            <span className="workspace-meta">{t("修改时间")}</span>
-            <span />
-          </li>
-          {segments.length > 0 && (
-            <li className="workspace-row workspace-row-up">
-              <button type="button" className="workspace-name" onClick={() => setPath(parent)}>
-                <ArrowUp size={15} aria-hidden="true" /> {t("上一级")}
-              </button>
-            </li>
+          <button
+            type="button"
+            className="ws-icon-button"
+            title={t("刷新")}
+            aria-label={t("刷新")}
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            <RefreshCw size={14} />
+          </button>
+        </header>
+        <div className="ws-tree-scroll" role="tree" aria-label={t("工作目录文件")}>
+          {rootState ? (
+            <ul className="ws-tree">{renderDir("", 0)}</ul>
+          ) : (
+            <div className="ws-tree-note">
+              <LoaderCircle className="ws-spin" size={13} aria-hidden="true" /> {t("加载中…")}
+            </div>
           )}
-          {listing?.entries.map((entry) => (
-            <li key={entry.path} className={`workspace-row workspace-${entry.type}`}>
-              {entry.type === "dir" ? (
-                <button type="button" className="workspace-name" onClick={() => setPath(entry.path)}>
-                  <Folder size={15} aria-hidden="true" /> {entry.name}
+        </div>
+      </aside>
+      <section className="ws-main">
+        <header className="ws-editor-head">
+          {selected ? (
+            <>
+              <FileText
+                className={`ws-file-icon ${fileAccent(selected.path)}`}
+                size={15}
+                aria-hidden="true"
+              />
+              <span className="ws-editor-path" title={selected.path}>
+                {segments.slice(0, -1).map((segment, index) => (
+                  <span key={`${segment}-${index}`} className="ws-crumb">
+                    {segment}
+                    <span aria-hidden="true">/</span>
+                  </span>
+                ))}
+                <span className="ws-editor-name">{selected.name}</span>
+              </span>
+              <div className="ws-editor-actions">
+                {canPreviewText && (
+                  <button
+                    type="button"
+                    className={`ws-icon-button${wordWrap ? " is-on" : ""}`}
+                    title={t("自动换行")}
+                    aria-label={t("自动换行")}
+                    aria-pressed={wordWrap}
+                    onClick={() => setWordWrap((value) => !value)}
+                  >
+                    <WrapText size={14} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ws-icon-button"
+                  title={t("下载")}
+                  aria-label={t("下载")}
+                  onClick={() => void download(selected)}
+                >
+                  <Download size={14} />
                 </button>
-              ) : (
-                <span className="workspace-name">
-                  <FileText size={15} aria-hidden="true" /> {entry.name}
-                </span>
-              )}
-              <span className="workspace-meta">
-                {entry.type === "file" ? fileSize(entry.size ?? 0) : t("文件夹")}
+                <button
+                  type="button"
+                  className="ws-icon-button"
+                  title={t("关闭")}
+                  aria-label={t("关闭")}
+                  onClick={() => setSelected(null)}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="ws-editor-path">
+              <span className="ws-editor-name">{t("预览")}</span>
+            </span>
+          )}
+        </header>
+        <div className="ws-editor-body">{renderViewer()}</div>
+        {selected && (
+          <footer className="ws-status">
+            <span>{languageId ? languageLabel(languageId) : t("只读")}</span>
+            {languageId && <span>{t("只读")}</span>}
+            <span className="ws-status-spacer" />
+            {file?.kind === "text" && (
+              <span>
+                {file.text.length.toLocaleString()} {t("字符")}
               </span>
-              <span className="workspace-meta">
-                {entry.modified_at ? time(entry.modified_at, language) : ""}
-              </span>
-              <Space size={4} className="workspace-actions">
-                {entry.type === "file" && isImageArtifact(entry.path) && (
-                  <Button size="small" onClick={() => void previewImage(entry)}>
-                    {t("预览")}
-                  </Button>
-                )}
-                {entry.type === "file" && (
-                  <Button size="small" onClick={() => void download(entry)}>
-                    <Download size={13} aria-hidden="true" /> {t("下载")}
-                  </Button>
-                )}
-              </Space>
-            </li>
-          ))}
-          {listing && !listing.entries.length && <li className="muted">{t("这个文件夹是空的。")}</li>}
-        </ul>
-      )}
-      {!loading && listing?.truncated && <p className="muted">{t("条目太多，只显示了一部分。")}</p>}
-
-      <Modal
-        open={preview !== null}
-        title={preview?.name}
-        footer={null}
-        width={960}
-        onCancel={closePreview}
-      >
-        {preview && <img className="artifact-image-large" src={preview.url} alt={preview.name} />}
-      </Modal>
+            )}
+            {selected.size != null && <span>{fileSize(selected.size)}</span>}
+            {selected.modified_at && <span>{time(selected.modified_at, language)}</span>}
+            <span>UTF-8</span>
+          </footer>
+        )}
+      </section>
     </div>
   );
 }

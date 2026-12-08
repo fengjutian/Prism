@@ -258,7 +258,6 @@ export function workspaceFileKind(path: string): WorkspaceFileKind {
 export function workspaceLanguage(path: string): string {
   const name = artifactFilename(path).toLowerCase();
   if (name === "dockerfile" || name.endsWith(".dockerfile")) return "dockerfile";
-  if (name === "makefile") return "makefile";
   return LANGUAGE_BY_EXT[extensionOf(name)] ?? "plaintext";
 }
 

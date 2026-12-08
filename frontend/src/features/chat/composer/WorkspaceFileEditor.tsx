@@ -33,7 +33,6 @@ import "monaco-editor/esm/vs/basic-languages/graphql/graphql.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/protobuf/protobuf.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/hcl/hcl.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/dockerfile/dockerfile.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/makefile/makefile.contribution.js";
 import "monaco-editor/esm/vs/language/json/monaco.contribution.js";
 import "monaco-editor/esm/vs/editor/contrib/find/browser/findController.js";
 import {usePreferences} from "../../../preferences/Preferences";

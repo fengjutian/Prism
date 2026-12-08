@@ -551,7 +551,7 @@
   color: var(--muted);
 }
 .ui-text-warning {
-  color: #a0721b;
+  color: var(--warn-ink-soft);
 }
 .ui-text-danger {
   color: var(--danger);
@@ -642,19 +642,14 @@
   color: var(--error-ink);
 }
 .ui-tag-warning {
-  background: #fdf6e6;
-  border-color: #efdcb4;
-  color: #8a6418;
+  background: var(--warn-surface);
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
 }
 .ui-tag-blue {
   background: var(--notice-surface);
   border-color: var(--notice-line);
   color: var(--notice-ink);
-}
-[data-scheme="dark"] .ui-tag-warning {
-  background: #3b3220;
-  border-color: #665429;
-  color: #f1d28b;
 }
 
 .ui-alert {
@@ -706,12 +701,12 @@
   color: var(--notice-ink);
 }
 .ui-alert-warning {
-  background: #fdf6e6;
-  border-color: #efdcb4;
-  color: #6c5116;
+  background: var(--warn-surface);
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
 }
 .ui-alert-warning .ui-alert-icon {
-  color: #a0721b;
+  color: var(--warn-ink-soft);
 }
 .ui-alert-error {
   background: var(--error-surface);
@@ -720,11 +715,6 @@
 }
 .ui-alert-error .ui-alert-icon {
   color: var(--danger);
-}
-[data-scheme="dark"] .ui-alert-warning {
-  background: #3b3220;
-  border-color: #665429;
-  color: #f1d28b;
 }
 
 .ui-empty {
@@ -1484,7 +1474,7 @@
   color: var(--danger);
 }
 .ui-toast-warning svg {
-  color: #a0721b;
+  color: var(--warn-ink-soft);
 }
 
 @media (max-width: 640px) {

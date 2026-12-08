@@ -101,6 +101,10 @@
   --notice-surface: #102439;
   --notice-ink: #c0e0ff;
   --notice-line: #2a4866;
+  --warn-surface: #2a2418;
+  --warn-line: #4b4128;
+  --warn-ink: #e8c98a;
+  --warn-ink-soft: #d4b071;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
   --shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.55);
   --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
