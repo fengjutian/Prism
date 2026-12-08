@@ -47,6 +47,7 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.go_back",
     "browser.go_forward",
     "browser.reload",
+    "browser.compare_screenshots",
 }
 
 
@@ -79,7 +80,7 @@ class PolicyEngine:
                 and (not is_write or (agent.local_directory_access == "edit" and not tool.read_only))
             ):
                 decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
-                if decision.rule_id is not None:
+                if decision.rule_id is not None or tool.name == "workspace.run_script":
                     return decision
                 return PolicyDecision(allowed=True, reason="Agent 本地目录权限已授权", effect=ALLOW)
             return PolicyDecision(

@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 # 视觉通道能吃的图片：登记成产物后由运行时回灌给模型，不在这里做格式转换。
 _IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"})
 
+from app.services.tooling import workspace_actions
+
 TOOL_NAME = "local_directory.read"
 WRITE_TOOL_NAME = "local_directory.modify"
 CREATE_TOOL_NAME = "local_directory.create"
@@ -47,7 +49,7 @@ LOCAL_DIRECTORY_WRITE_TOOLS = frozenset(
         DOWNLOAD_TOOL_NAME, EXPORT_ZIP_TOOL_NAME, MOVE_TOOL_NAME,
     }
 )
-LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | {
+LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | workspace_actions.DIRECTORY_ACTIONS | {
     TOOL_NAME,
     STAT_TOOL_NAME,
     DOCUMENT_TOOL_NAME,
@@ -88,6 +90,7 @@ def local_directory_grant_key() -> str | None:
 def ensure_local_directory_tool(db: Session) -> None:
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return
+    workspace_actions.register(db, workspace_actions.DIRECTORY_ACTIONS)
     if os.name == "nt" and not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MOVE_TOOL_NAME)):
         db.add(
             ToolDefinition(

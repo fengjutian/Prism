@@ -42,6 +42,7 @@ from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_n
 from app.services.integrations.plugins import find_plugin, run_plugin
 from app.services.tooling.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.isolated_plugin import run_isolated_plugin
+from app.services.tooling import workspace_actions
 from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import (
     CHECK_LINKS_TOOL_NAME,
@@ -195,6 +196,18 @@ async def _execute_builtin(
     agent_id: str | None = None,
 ) -> dict[str, Any]:
     # 异步实现先查：它要的是当前事件循环，不能进线程池。
+    if tool.name == workspace_actions.COMPARE:
+        if not artifact_store or not invocation_id or not run_id:
+            raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "截图比较需要运行产物上下文", status_code=422)
+        return workspace_actions.compare(arguments, artifact_store, invocation_id, run_id)
+    if tool.name in workspace_actions.DIRECTORY_ACTIONS:
+        if not directory_grant_key or not agent_id:
+            raise AppError(ErrorCode.POLICY_DENIED, "缺少项目目录授权", status_code=403)
+        if tool.name == workspace_actions.RUN:
+            return await workspace_actions.run_script(arguments, directory_grant_key)
+        if tool.name == workspace_actions.READ:
+            return await asyncio.to_thread(workspace_actions.read_many, arguments, directory_grant_key)
+        return await asyncio.to_thread(workspace_actions.preview, tool.name, arguments, agent_id, directory_grant_key)
     async_impl = BUILTIN_ASYNC_IMPLEMENTATIONS.get(tool.name)
     if async_impl is not None:
         try:
