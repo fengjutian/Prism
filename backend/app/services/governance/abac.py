@@ -60,7 +60,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core import request_cache
 from app.core.security import Principal
 from app.models.entities import AbacRule, Conversation, Membership
 from app.services.audit.service import AuditService
@@ -133,14 +132,6 @@ def member_sensitivity_limit(db: Session, principal: Principal) -> str:
     subject = principal.key_id or principal.user_id
     if not subject:
         return sensitivity.default_level()
-    # 一次请求里这段会被调用多次（鉴权一次 + 每次 enforce 一次），
-    # 而结果只取决于 subject，没有理由重复查库。
-    return request_cache.cached(
-        db, ("abac.member_sensitivity", subject), lambda: _read_member_sensitivity(db, subject)
-    )
-
-
-def _read_member_sensitivity(db: Session, subject: str) -> str:
     row = db.scalar(select(Membership).where(Membership.subject == subject))
     if row is None:
         return sensitivity.HIGHEST

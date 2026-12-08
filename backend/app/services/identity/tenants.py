@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core import request_cache
 from app.core.security import ROLES, Principal, principal_for
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Membership, Tenant
@@ -59,18 +58,7 @@ def resolve_membership(db: Session, principal: Principal) -> Principal:
 
     - 有 membership → 以 membership 的角色为准（平台可以覆盖 IdP 的判断）；
     - 没有 membership → 默认沿用凭据里的角色；若开启强制成员制则拒绝。
-
-    结果按 (key_id, 凭据角色) 缓存在请求作用域里：同一个身份在一次请求中只会
-    解析一次，重复调用（例如某些入口先自行鉴权）不会重复查库。
     """
-    return request_cache.cached(
-        db,
-        ("identity.membership", principal.key_id, principal.role),
-        lambda: _resolve_membership_uncached(db, principal),
-    )
-
-
-def _resolve_membership_uncached(db: Session, principal: Principal) -> Principal:
     membership = db.scalar(select(Membership).where(Membership.subject == principal.key_id))
     if membership is not None:
         if membership.role != principal.role:
