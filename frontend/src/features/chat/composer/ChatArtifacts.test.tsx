@@ -78,6 +78,13 @@ describe("产物抽屉", () => {
         offset,
       };
     });
+    // 「文件」页会顺带拉一次工作目录；这里只关心产物分页。
+    vi.spyOn(api, "workspaceListing").mockResolvedValue({
+      root: "prism",
+      path: ".",
+      entries: [],
+      truncated: false,
+    });
 
     const container = await renderDrawer();
     await act(async () => {
@@ -91,7 +98,7 @@ describe("产物抽屉", () => {
     expect(listing).toHaveBeenCalledWith(expect.objectContaining({agent_id: "agent-1", offset: 200}));
     expect(document.querySelectorAll(".artifact-drawer-item")).toHaveLength(205);
     expect(document.body.textContent).toContain("screenshots/octop-204.txt");
-    // 抽屉头部要有总数，避免「只显示了一部分」看不出来。
-    expect(document.querySelector(".artifact-drawer-total")?.textContent).toContain("205");
+    // 标签上要有总数，避免「只显示了一部分」看不出来。
+    expect(document.body.textContent).toContain("205");
   });
 });

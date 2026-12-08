@@ -115,6 +115,27 @@ export function ChatPanel({
   const [distillNote, setDistillNote] = useState("");
   const [selection, setSelection] = useState<{conversationId: string; items: Artifact[]} | null>(null);
   const selected = selection?.conversationId === conversation?.id ? (selection?.items ?? []) : [];
+  // 必须是稳定引用：它会被传给 `ChatMessages` 里按 `memo` 记忆化的气泡行，
+  // 每次渲染新建一个箭头函数会让那层记忆化整体失效（流式时每个 token 都重建）。
+  const renderReplyActions = useCallback(
+    (id: string, content: string) => {
+      const index = messages.findIndex((message) => message.id === id);
+      const prompt = messages
+        .slice(0, index)
+        .reverse()
+        .find((message) => message.role === "user");
+      return (
+        <ReplyActions
+          conversationId={conversation?.id ?? ""}
+          id={id}
+          content={content}
+          prompt={prompt?.content}
+          busy={busy || preparing}
+        />
+      );
+    },
+    [messages, conversation?.id, busy, preparing],
+  );
   const firstPrompt = (
     messages.find((message) => message.role === "user" && message.content.trim())?.content ?? pendingText
   )
@@ -405,22 +426,7 @@ export function ChatPanel({
               runProgress={runProgress}
               streamText={streamText}
               streamLogs={streamLogs}
-              renderActions={(id, content) => {
-                const index = messages.findIndex((message) => message.id === id);
-                const prompt = messages
-                  .slice(0, index)
-                  .reverse()
-                  .find((message) => message.role === "user");
-                return (
-                  <ReplyActions
-                    conversationId={conversation.id}
-                    id={id}
-                    content={content}
-                    prompt={prompt?.content}
-                    busy={busy || preparing}
-                  />
-                );
-              }}
+              renderActions={renderReplyActions}
             >
               {slashResults.map((card) => (
                 <SlashResultCard key={card.id} card={card} onRemove={removeSlashResult} />

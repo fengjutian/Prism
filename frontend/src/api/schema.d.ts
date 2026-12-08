@@ -1003,6 +1003,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agent Workspace
+         * @description 列出工作目录的一层内容（文件夹在前，按名称排序）。
+         */
+        get: operations["list_agent_workspace_api_v1_agents__agent_id__workspace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/workspace/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Agent Workspace File
+         * @description 读取工作目录里的一个文件。
+         *
+         *     图片（png/jpg/jpeg/webp/gif/bmp）默认内联，界面可以直接当缩略图/大图渲染；
+         *     其他格式与 `download=true` 一律 `application/octet-stream` + attachment。
+         */
+        get: operations["read_agent_workspace_file_api_v1_agents__agent_id__workspace_content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/policy-rules": {
         parameters: {
             query?: never;
@@ -13635,6 +13678,56 @@ export interface components {
                 [key: string]: unknown;
             } | string;
         };
+        /**
+         * WorkspaceEntryRead
+         * @description 工作目录里的一项。`path` 是相对授权目录的路径，用 `/` 分隔。
+         */
+        WorkspaceEntryRead: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /**
+             * Type
+             * @description 目录还是文件
+             * @enum {string}
+             */
+            type: "dir" | "file";
+            /**
+             * Size
+             * @description 文件字节数；目录为空
+             */
+            size?: number | null;
+            /**
+             * Modified At
+             * @description 最后修改时间（UTC ISO8601）
+             */
+            modified_at?: string | null;
+        };
+        /**
+         * WorkspaceListingRead
+         * @description 一层目录的内容（不递归）。
+         */
+        WorkspaceListingRead: {
+            /**
+             * Root
+             * @description 授权目录的显示名
+             */
+            root: string;
+            /**
+             * Path
+             * @description 当前目录的相对路径；`.` 表示根目录
+             */
+            path: string;
+            /** Entries */
+            entries: components["schemas"]["WorkspaceEntryRead"][];
+            /**
+             * Truncated
+             * @description 条目数超过上限，只返回了一部分
+             * @default false
+             */
+            truncated: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -16654,6 +16747,133 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_agent_workspace_api_v1_agents__agent_id__workspace_get: {
+        parameters: {
+            query?: {
+                /** @description 相对路径；留空表示根目录 */
+                path?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceListingRead"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_agent_workspace_file_api_v1_agents__agent_id__workspace_content_get: {
+        parameters: {
+            query: {
+                path: string;
+                /** @description true 时强制附件下载 */
+                download?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description 请求参数校验失败 */

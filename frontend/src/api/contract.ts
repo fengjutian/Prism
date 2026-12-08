@@ -129,6 +129,8 @@ import type {
   UserGroupMember,
   WorkflowDefinition,
   WorkflowExecutionDetail,
+  WorkspaceEntry,
+  WorkspaceListing,
 } from "../types";
 
 type S = components["schemas"];
@@ -269,3 +271,5 @@ type _UserGroupMember = Expect<Extends<DeepDefined<S["UserGroupMemberRead"]>, Us
 type _WorkflowDefinition = Expect<Extends<DeepDefined<S["WorkflowDefinitionRead"]>, WorkflowDefinition>>;
 // @ts-expect-error baseline: WorkflowExecutionDetail — output/node_outputs 等是 DSL 透传，object 是刻意的，不建议收窄
 type _WorkflowExecutionDetail = Expect<Extends<DeepDefined<S["WorkflowExecutionDetailRead"]>, WorkflowExecutionDetail>>;
+type _WorkspaceEntry = Expect<Extends<DeepDefined<S["WorkspaceEntryRead"]>, WorkspaceEntry>>;
+type _WorkspaceListing = Expect<Extends<DeepDefined<S["WorkspaceListingRead"]>, WorkspaceListing>>;

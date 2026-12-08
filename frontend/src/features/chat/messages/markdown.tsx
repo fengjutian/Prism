@@ -13,7 +13,7 @@
  * 块级解析结果是纯数据，可以脱离 React 单测。
  */
 import {Download} from "lucide-react";
-import {Fragment} from "react";
+import {Fragment, memo} from "react";
 import type {ReactNode} from "react";
 import {Button} from "../../../shared/ui/kit";
 import {useWordDownload} from "../useWordDownload";
@@ -586,11 +586,15 @@ function renderBlock(block: MarkdownBlock, keyBase: string): ReactNode {
 /**
  * Markdown 正文渲染入口。
  * 空内容不渲染任何东西（免得气泡里出现一个空行）。
+ *
+ * 用 `memo` 包住：解析一次的输出只取决于 `content`。流式输出时父级每收到一个
+ * 增量就会重渲染整列气泡，没有这层比较的话，每条**历史**消息都要重新解析一遍
+ * Markdown——那是 O(消息数 × token 数) 的纯 CPU 开销。
  */
-export function Markdown({content}: {content: string}) {
+export const Markdown = memo(function Markdown({content}: {content: string}) {
   const text = content ?? "";
   if (!text.trim()) return null;
   const blocks = parseMarkdown(text);
   if (!blocks.length) return null;
   return <div className="markdown">{blocks.map((block, index) => renderBlock(block, `m${index}`))}</div>;
-}
+});

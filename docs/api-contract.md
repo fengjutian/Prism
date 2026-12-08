@@ -822,6 +822,14 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
   `X-Content-Type-Options: nosniff`。只放行位图（png/jpg/jpeg/webp/gif/bmp）；
   SVG 这类能执行脚本的格式仍然只能下载（422）。分级与 Word 预览一致：L4 也允许，
   不写下载审计——真正离开平台的是 `/download`。
+- `GET /agents/{agent_id}/workspace?path=`：只读列出该 Agent **工作目录**（桌面端选中的
+  文件夹）的一层内容，返回 `{ "root", "path", "entries", "truncated" }`，条目为
+  `{ "name", "path", "type": "dir"|"file", "size", "modified_at" }`。Agent 未开启本地目录
+  返回 403；桌面端未选择目录、或目录授权快照与 Agent 记录不一致返回 409。
+  路径只接受相对路径，遍历不跟随符号链接。
+- `GET /agents/{agent_id}/workspace/content?path=&download=`：读取工作目录里的一个文件。
+  位图默认 `inline`（真实 `image/*`），其他格式与 `download=true` 一律
+  `application/octet-stream` + attachment。
 - 只收集 `/workspace/output` 下的普通文件；不跟随符号链接，拒绝 `../` 与绝对路径；
   大小与 SHA-256 以宿主机重新读取为准。
 

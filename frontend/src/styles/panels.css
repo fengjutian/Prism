@@ -585,6 +585,97 @@ button.artifact-thumb:hover {
   border-radius: 6px;
 }
 
+/* 工作目录文件浏览器（产物抽屉的「文件」页）：对齐资源管理器的层级与列 */
+.workspace-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.workspace-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.workspace-breadcrumb button {
+  padding: 2px 6px;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+.workspace-breadcrumb button:hover {
+  background: var(--accent-soft);
+}
+.workspace-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.workspace-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.workspace-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 150px auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 4px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-row:hover {
+  background: var(--accent-soft);
+}
+.workspace-row-up {
+  grid-template-columns: 1fr;
+}
+.workspace-head {
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-head:hover {
+  background: none;
+}
+.workspace-name {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+}
+button.workspace-name {
+  cursor: pointer;
+}
+button.workspace-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.workspace-meta {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.workspace-actions {
+  justify-content: flex-end;
+}
+
 /* 知识库：文件上传区（与文本导入表单分开，避免选择器歧义） */
 .upload-box {
   margin: 10px 0 16px;

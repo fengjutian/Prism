@@ -1,12 +1,13 @@
 import {useEffect, useState} from "react";
 import {api, downloadArtifact} from "../../../api";
-import {ArtifactImage, ArtifactThumbnail} from "../../../shared/ui/ArtifactImage";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
+import {ArtifactImage, ArtifactThumbnail} from "../../../shared/ui/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {Button, Drawer, Modal, Space, Spin} from "../../../shared/ui/kit";
+import {Button, Drawer, Modal, Space, Spin, Tabs} from "../../../shared/ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview} from "../../../types";
+import {WorkspaceBrowser} from "./WorkspaceBrowser";
 
 /** 服务端单页上限是 200；这里按页拉完，保证「全部产物」真的全都在列表里。 */
 const pageSize = 200;
@@ -85,87 +86,104 @@ export function ChatArtifacts({
       <Drawer
         open={open}
         title={t("产物")}
-        width="min(620px, 100vw)"
-        extra={
-          total > 0 ? (
-            <span className="muted artifact-drawer-total">
-              {t("共")} {total} {t("个")}
-            </span>
-          ) : null
-        }
+        width="min(760px, 100vw)"
         onClose={() => {
           setOpen(false);
           setPreview(null);
           setImagePreview(null);
         }}
       >
-        <p className="muted artifact-drawer-hint">
-          {t("这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。")}
-        </p>
-        {failed ? (
-          <Button onClick={() => setRetry((value) => value + 1)}>{t("重试")}</Button>
-        ) : loading ? (
-          <Spin />
-        ) : !items.length ? (
-          <p>{t("还没有产物。")}</p>
-        ) : (
-          <>
-            <ul className="artifact-drawer-list">
-              {items.map((item) => {
-                const filename = artifactFilename(item.path);
-                const image = isImageArtifact(item.path);
-                return (
-                  <li key={item.id} className="artifact-drawer-item">
-                    {image && <ArtifactThumbnail artifact={item} onOpen={() => setImagePreview(item)} />}
-                    <div className="artifact-drawer-meta">
-                      <span className="artifact-drawer-path">{item.path}</span>
-                      <small className="muted">
-                        {item.tool_name} · {fileSize(item.size_bytes)} · {time(item.created_at, language)}
-                      </small>
-                      <Space wrap>
-                        {image && (
-                          <Button size="small" onClick={() => setImagePreview(item)}>
-                            {t("预览")}
-                          </Button>
-                        )}
-                        {filename.toLowerCase().endsWith(".docx") && (
-                          <Button size="small" disabled={previewing} onClick={() => void openPreview(item)}>
-                            {t("预览")}
-                          </Button>
-                        )}
-                        <Button
-                          size="small"
-                          onClick={() =>
-                            void downloadArtifact(item.id, filename).catch((error) =>
-                              useUi.getState().handle(error),
-                            )
-                          }
-                        >
-                          {t("下载")}
-                        </Button>
-                        <Button
-                          size="small"
-                          disabled={busy}
-                          onClick={() => {
-                            onReference(item);
-                            setOpen(false);
-                          }}
-                        >
-                          {t("添加为输入")}
-                        </Button>
-                      </Space>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {truncated && (
-              <p className="muted">
-                {t("产物较多，仅显示前")} {items.length}/{total}
-              </p>
-            )}
-          </>
-        )}
+        <Tabs
+          defaultActiveKey="files"
+          items={[
+            {key: "files", label: t("文件"), children: <WorkspaceBrowser agentId={agentId} />},
+            {
+              key: "artifacts",
+              label: `${t("产物")}${total ? ` (${total})` : ""}`,
+              children: (
+                <>
+                  <p className="muted artifact-drawer-hint">
+                    {t("这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。")}
+                  </p>
+                  {failed ? (
+                    <Button onClick={() => setRetry((value) => value + 1)}>{t("重试")}</Button>
+                  ) : loading ? (
+                    <Spin />
+                  ) : !items.length ? (
+                    <p>{t("还没有产物。")}</p>
+                  ) : (
+                    <>
+                      <ul className="artifact-drawer-list">
+                        {items.map((item) => {
+                          const filename = artifactFilename(item.path);
+                          const image = isImageArtifact(item.path);
+                          return (
+                            <li key={item.id} className="artifact-drawer-item">
+                              {image && (
+                                <ArtifactThumbnail
+                                  artifact={item}
+                                  onOpen={() => setImagePreview(item)}
+                                />
+                              )}
+                              <div className="artifact-drawer-meta">
+                                <span className="artifact-drawer-path">{item.path}</span>
+                                <small className="muted">
+                                  {item.tool_name} · {fileSize(item.size_bytes)} ·{" "}
+                                  {time(item.created_at, language)}
+                                </small>
+                                <Space wrap>
+                                  {image && (
+                                    <Button size="small" onClick={() => setImagePreview(item)}>
+                                      {t("预览")}
+                                    </Button>
+                                  )}
+                                  {filename.toLowerCase().endsWith(".docx") && (
+                                    <Button
+                                      size="small"
+                                      disabled={previewing}
+                                      onClick={() => void openPreview(item)}
+                                    >
+                                      {t("预览")}
+                                    </Button>
+                                  )}
+                                  <Button
+                                    size="small"
+                                    onClick={() =>
+                                      void downloadArtifact(item.id, filename).catch((error) =>
+                                        useUi.getState().handle(error),
+                                      )
+                                    }
+                                  >
+                                    {t("下载")}
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      onReference(item);
+                                      setOpen(false);
+                                    }}
+                                  >
+                                    {t("添加为输入")}
+                                  </Button>
+                                </Space>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {truncated && (
+                        <p className="muted">
+                          {t("产物较多，仅显示前")} {items.length}/{total}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </>
+              ),
+            },
+          ]}
+        />
       </Drawer>
       <Modal
         open={open && preview !== null}
@@ -174,7 +192,9 @@ export function ChatArtifacts({
         width={860}
         onCancel={() => setPreview(null)}
       >
-        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
+        <pre
+          style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
+        >
           {preview?.markdown}
         </pre>
       </Modal>

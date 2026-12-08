@@ -1092,6 +1092,27 @@ export interface ArtifactPreview {
   markdown: string;
 }
 
+/**
+ * 智能体工作目录里的一项。
+ * `path` 是相对授权目录的路径（`/` 分隔），目录为 `dir`。
+ */
+export interface WorkspaceEntry {
+  name: string;
+  path: string;
+  type: "dir" | "file";
+  size?: number | null;
+  modified_at?: string | null;
+}
+
+/** 工作目录一层的内容（不递归）。 */
+export interface WorkspaceListing {
+  root: string;
+  /** 当前目录的相对路径；`.` 表示根目录 */
+  path: string;
+  entries: WorkspaceEntry[];
+  truncated: boolean;
+}
+
 export interface Artifact {
   id: string;
   invocation_id: string;

@@ -1,5 +1,5 @@
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
-import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {
@@ -124,6 +124,84 @@ function clockTime(iso: string, locale: string): string {
   return date.toLocaleTimeString(locale, {hour: "2-digit", minute: "2-digit"});
 }
 
+const NO_BUBBLES: Bubble[] = [];
+const NO_LOGS: readonly string[] = [];
+
+/**
+ * 单条气泡。
+ *
+ * 单独抽成 `memo` 组件是为了流式输出：父级每收到一个 token 都会重渲染，
+ * 但历史气泡的 `bubble` 引用与 `position` 值都不变，于是整行直接跳过——
+ * 既不重复解析 Markdown，也不重建 ChatScope 的 DOM 结构。
+ * 只有正在流式的那一条（`live`）会真正重渲染。
+ *
+ * 导出是为了让 `ChatMessages.memo.test.tsx` 能锁住这层记忆化，避免被无意改回普通组件。
+ */
+export const BubbleRow = memo(function BubbleRow({
+  bubble,
+  position,
+  agent,
+  anchorPrefix,
+  renderActions,
+  streamLogs,
+}: {
+  bubble: Bubble;
+  position: BubblePosition;
+  agent: Agent | null;
+  anchorPrefix: string;
+  renderActions?: (id: string, content: string) => ReactNode;
+  streamLogs: readonly string[];
+}) {
+  const {t, language} = usePreferences();
+  const outgoing = bubble.role === "user";
+  const sender = outgoing ? t("你") : (agent?.name ?? t("Agent"));
+  return (
+    <CsMessage
+      id={outgoing ? `${anchorPrefix}-${bubble.id}` : undefined}
+      model={{direction: outgoing ? "outgoing" : "incoming", position}}
+      className={`chat-message chat-message-${bubble.role}${bubble.live ? " is-live" : ""}`}
+    >
+      <Avatar size="sm" className="chat-message-avatar">
+        {outgoing ? <UserAvatar size={26} /> : agent ? <AgentAvatar agent={agent} size={26} /> : null}
+      </Avatar>
+      <CsMessage.Header
+        sender={sender}
+        sentTime={bubble.createdAt ? clockTime(bubble.createdAt, language) : ""}
+      />
+      <CsMessage.CustomContent>
+        {outgoing ? (
+          <p className="chat-message-plain">{bubble.content}</p>
+        ) : (
+          <Markdown content={bubble.content} />
+        )}
+        {!outgoing && !!bubble.citations?.length && (
+          <ul className="chat-tool-events" aria-label={t("引用来源")}>
+            {bubble.citations.map((citation) => (
+              <li key={citation.label}>
+                <Link
+                  to={`/knowledge?${new URLSearchParams({
+                    base: citation.base_id,
+                    doc: citation.document_id,
+                    seq: String(citation.seq),
+                    chunk: citation.chunk_id,
+                  })}`}
+                >
+                  [{citation.label}] {citation.document}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!outgoing && bubble.live && streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
+        {!outgoing && !bubble.live && <ReplySources content={bubble.content} />}
+      </CsMessage.CustomContent>
+      {!outgoing && !bubble.live && renderActions && (
+        <CsMessage.Footer>{renderActions(bubble.id, bubble.content)}</CsMessage.Footer>
+      )}
+    </CsMessage>
+  );
+});
+
 /**
  * 对话消息区。
  *
@@ -148,33 +226,46 @@ export function ChatMessages({
   renderActions,
   children,
 }: ChatMessagesProps) {
-  const {t, language} = usePreferences();
+  const {t} = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
   const restoredConversation = useRef<string | undefined>(undefined);
   const anchorPrefix = useId();
   const jumpSpace = useRef<HTMLDivElement>(null);
   const [activeQuestion, setActiveQuestion] = useState<string>();
 
-  const bubbles = useMemo<Bubble[]>(() => {
-    const list: Bubble[] = messages
-      .filter(
-        (item) =>
-          item.conversation_id === conversationId && (item.role === "user" || item.role === "assistant"),
-      )
-      .map((item) => ({
-        id: item.id,
-        role: item.role === "user" ? "user" : "assistant",
-        content: item.content,
-        createdAt: item.created_at,
-        citations: item.citations,
-      }));
-    if (busy) {
-      if (pendingText) list.push({id: "pending-user", role: "user", content: pendingText, live: true});
-      // 模型还没吐第一个字时用「正在思考」占位，不塞一个空气泡。
-      if (streamText) list.push({id: "streaming", role: "assistant", content: streamText, live: true});
-    }
+  // 历史气泡与运行中的临时气泡分开计算：流式增量只改后者，
+  // 前者对象保持引用稳定，`BubbleRow` 的 memo 才能在每 token 的父级重渲染里跳过。
+  const historyBubbles = useMemo<Bubble[]>(
+    () =>
+      messages
+        .filter(
+          (item) =>
+            item.conversation_id === conversationId && (item.role === "user" || item.role === "assistant"),
+        )
+        .map((item) => ({
+          id: item.id,
+          role: item.role === "user" ? "user" : "assistant",
+          content: item.content,
+          createdAt: item.created_at,
+          citations: item.citations,
+        })),
+    [messages, conversationId],
+  );
+
+  const tailBubbles = useMemo<Bubble[]>(() => {
+    if (!busy) return NO_BUBBLES;
+    const list: Bubble[] = [];
+    if (pendingText) list.push({id: "pending-user", role: "user", content: pendingText, live: true});
+    // 模型还没吐第一个字时用「正在思考」占位，不塞一个空气泡。
+    if (streamText) list.push({id: "streaming", role: "assistant", content: streamText, live: true});
     return list;
-  }, [messages, conversationId, busy, pendingText, streamText]);
+  }, [busy, pendingText, streamText]);
+
+  // 没有临时气泡时直接复用历史数组，`positions` / `questions` 的 memo 也就不会失效。
+  const bubbles = useMemo(
+    () => (tailBubbles.length ? [...historyBubbles, ...tailBubbles] : historyBubbles),
+    [historyBubbles, tailBubbles],
+  );
 
   const positions = useMemo(() => bubblePositions(bubbles), [bubbles]);
   const questions = useMemo(() => bubbles.filter((bubble) => bubble.role === "user"), [bubbles]);
@@ -220,56 +311,17 @@ export function ChatMessages({
           setActiveQuestion(current?.id ?? questions[0]?.id);
         }}
       >
-        {bubbles.map((bubble, index) => {
-          const outgoing = bubble.role === "user";
-          const sender = outgoing ? t("你") : agentName;
-          return (
-            <CsMessage
-              key={bubble.id}
-              id={outgoing ? `${anchorPrefix}-${bubble.id}` : undefined}
-              model={{direction: outgoing ? "outgoing" : "incoming", position: positions[index]}}
-              className={`chat-message chat-message-${bubble.role}${bubble.live ? " is-live" : ""}`}
-            >
-              <Avatar size="sm" className="chat-message-avatar">
-                {outgoing ? <UserAvatar size={26} /> : agent ? <AgentAvatar agent={agent} size={26} /> : null}
-              </Avatar>
-              <CsMessage.Header
-                sender={sender}
-                sentTime={bubble.createdAt ? clockTime(bubble.createdAt, language) : ""}
-              />
-              <CsMessage.CustomContent>
-                {outgoing ? (
-                  <p className="chat-message-plain">{bubble.content}</p>
-                ) : (
-                  <Markdown content={bubble.content} />
-                )}
-                {!outgoing && !!bubble.citations?.length && (
-                  <ul className="chat-tool-events" aria-label={t("引用来源")}>
-                    {bubble.citations.map((citation) => (
-                      <li key={citation.label}>
-                        <Link
-                          to={`/knowledge?${new URLSearchParams({
-                            base: citation.base_id,
-                            doc: citation.document_id,
-                            seq: String(citation.seq),
-                            chunk: citation.chunk_id,
-                          })}`}
-                        >
-                          [{citation.label}] {citation.document}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!outgoing && bubble.live && streamLogs.length > 0 && <StreamLogBlock logs={streamLogs} />}
-                {!outgoing && !bubble.live && <ReplySources content={bubble.content} />}
-              </CsMessage.CustomContent>
-              {!outgoing && !bubble.live && renderActions && (
-                <CsMessage.Footer>{renderActions(bubble.id, bubble.content)}</CsMessage.Footer>
-              )}
-            </CsMessage>
-          );
-        })}
+        {bubbles.map((bubble, index) => (
+          <BubbleRow
+            key={bubble.id}
+            bubble={bubble}
+            position={positions[index] ?? "single"}
+            agent={agent}
+            anchorPrefix={anchorPrefix}
+            renderActions={renderActions}
+            streamLogs={bubble.live ? streamLogs : NO_LOGS}
+          />
+        ))}
         {busy && (!streamText || runProgress?.tool) && (
           <CsMessage
             model={{direction: "incoming", position: "single"}}
