@@ -51,6 +51,7 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "browser.reload",
     "browser.compare_screenshots",
     "browser.capture_layout",
+    "browser.explain_click",
     "browser.capture_state",
     "browser.network_summary",
     "browser.set_viewport",

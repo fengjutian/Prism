@@ -3,6 +3,36 @@
 from app.core.errors import AppError, ErrorCode
 
 
+EXPLAIN_CLICK = """function() {
+    const doc = this.ownerDocument;
+    const rect = this.getBoundingClientRect();
+    const left = Math.max(0, rect.left), right = Math.min(doc.documentElement.clientWidth, rect.right);
+    const top = Math.max(0, rect.top), bottom = Math.min(doc.documentElement.clientHeight, rect.bottom);
+    const point = right > left && bottom > top ? {x:(left+right)/2, y:(top+bottom)/2} : null;
+    let hit = point && doc.elementFromPoint(point.x, point.y);
+    while (hit?.shadowRoot) {
+        const child = hit.shadowRoot.elementFromPoint(point.x, point.y);
+        if (!child || child === hit) break;
+        hit = child;
+    }
+    let matched = false;
+    for (let node = hit; node; node = node.assignedSlot || node.parentElement || node.getRootNode().host) {
+        if (node === this) { matched = true; break; }
+    }
+    const describe = el => el && ({tag:el.localName, id:el.id.slice(0,120),
+        classes:(el.getAttribute('class') || '').slice(0,200)});
+    const disabled = this.matches(':disabled') || !!this.closest('button:disabled');
+    const reason = !rect.width || !rect.height ? 'no_layout_box' : !point ? 'outside_viewport' :
+        disabled ? 'disabled' : this.closest('[inert]') ? 'inert' :
+        getComputedStyle(this).visibility !== 'visible' ? 'hidden' :
+        matched ? 'target_hit' : getComputedStyle(this).pointerEvents === 'none' ? 'pointer_events_none' :
+        hit ? 'other_element_hit' : 'no_hit';
+    return {reason, point, target:describe(this), hit:describe(hit), disabled,
+        aria_disabled:this.closest('[aria-disabled]')?.getAttribute('aria-disabled') === 'true',
+        scope:'document', matches_target:matched};
+}"""
+
+
 async def measure(session, name, arguments):
     target = session._internal
     send = target.client.send
@@ -22,7 +52,7 @@ async def measure(session, name, arguments):
             {
                 "objectId": handle,
                 "returnByValue": True,
-                "functionDeclaration": """function() {
+                "functionDeclaration": EXPLAIN_CLICK if name == "browser.explain_click" else """function() {
               const rect = this.getBoundingClientRect(), css = getComputedStyle(this);
               const styles = {};
               for (const key of ['color','backgroundColor','fontFamily','fontSize','fontWeight',

@@ -776,3 +776,37 @@ def test_wait_for_stable_reports_pending_selector():
             await browser.close()
 
     asyncio.run(run())
+
+
+@pytest.mark.skipif(not os.environ.get("BROWSER_E2E"), reason="需要真实 Chrome")
+def test_explain_click_hit_testing():
+    from types import SimpleNamespace
+    from playwright.async_api import async_playwright
+    from app.services.browser.layout import measure
+
+    async def run():
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch(executable_path=settings.browser_chrome_bin or None)
+            page = await browser.new_page()
+            await page.set_content('<button id="b" onclick="this.remove()"><span>Allow</span></button>'
+                                   '<div id="cover" style="position:fixed;inset:0"></div>')
+            client = await page.context.new_cdp_session(page)
+            root = (await client.send("DOM.getDocument"))["root"]["nodeId"]
+            node = (await client.send("DOM.querySelector", {"nodeId": root, "selector": "#b"}))["nodeId"]
+            cache = SimpleNamespace(lookup_entry=lambda ref: SimpleNamespace(node_id=node, backend_node_id=None))
+            session = SimpleNamespace(_internal=SimpleNamespace(client=client, ref_cache=cache))
+
+            async def inspect():
+                return await measure(session, "browser.explain_click", {"ref": "btn_1"})
+
+            covered = await inspect()
+            assert covered["reason"] == "other_element_hit" and covered["hit"]["id"] == "cover"
+            await page.locator("#cover").evaluate("el => el.remove()")
+            assert (await inspect())["reason"] == "target_hit"
+            await page.locator("#b").evaluate("el => el.disabled = true")
+            assert (await inspect())["reason"] == "disabled"
+            await page.locator("#b").evaluate("el => el.style.transform = 'translateY(200vh)'")
+            assert (await inspect())["reason"] == "outside_viewport"
+            await browser.close()
+
+    asyncio.run(run())
