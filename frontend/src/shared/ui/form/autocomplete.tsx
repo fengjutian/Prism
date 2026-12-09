@@ -17,6 +17,7 @@ import {Dialog as BaseDialog} from "@base-ui/react/dialog";
 import {Combobox} from "@base-ui/react/combobox";
 import {Check, ChevronDown, Eye, EyeOff, Info, LoaderCircle, Search, TriangleAlert, X} from "lucide-react";
 import {cx} from "../internal/cx";
+import {useUiLocale} from "../internal/locale";
 import {Floating} from "../internal/Floating";
 import type {Option, Size} from "../internal/types";
 
@@ -38,6 +39,7 @@ export function AutoComplete({
   className?: string;
   disabled?: boolean;
 } & Omit<ComponentProps<"input">, "value" | "onChange">) {
+  const locale = useUiLocale();
   return (
     <span className={cx("ui-autocomplete", className)}>
       <Combobox.Root
@@ -56,7 +58,7 @@ export function AutoComplete({
       >
         <Combobox.Input {...rest} className="ui-input" placeholder={placeholder} />
         {options.length > 0 && (
-          <Combobox.Trigger className="ui-autocomplete-trigger" aria-label="展开模型列表">
+          <Combobox.Trigger className="ui-autocomplete-trigger" aria-label={locale.expandOptions}>
             ▾
           </Combobox.Trigger>
         )}

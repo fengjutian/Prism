@@ -1,7 +1,7 @@
 import {Button as ShadButton} from "@ui/shadcn";
 import {lazy, Suspense, useEffect, useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
-import {Spin} from "@ui/kit";
+import {enUS, Spin, UiLocaleProvider, zhCN} from "@ui/kit";
 import {usePreferences} from "./preferences/Preferences";
 import {useAuth} from "./stores/auth";
 import {useUi} from "./stores/ui";
@@ -289,15 +289,19 @@ function AppRoutes() {
 export default function App() {
   // Router is hoisted: the title bar lives outside .app-content, so the account
   // menu can navigate to /profile instead of doing a full page reload.
+  const {language} = usePreferences();
+  // 设计系统文案跟随后端语言设置（@ui 不依赖业务 i18n，由这里注入）。
   return (
-    <BrowserRouter>
-      <div className="app-frame">
-        <TitleBar />
-        <div className="app-content">
-          <AppRoutes />
-          <CommandPalette />
+    <UiLocaleProvider locale={language === "en" ? enUS : zhCN}>
+      <BrowserRouter>
+        <div className="app-frame">
+          <TitleBar />
+          <div className="app-content">
+            <AppRoutes />
+            <CommandPalette />
+          </div>
         </div>
-      </div>
-    </BrowserRouter>
+      </BrowserRouter>
+    </UiLocaleProvider>
   );
 }

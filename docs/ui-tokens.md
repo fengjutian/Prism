@@ -222,3 +222,21 @@ if (!(await confirmDialog({title: t(确定删除？), danger: true}))) return;
 - 选项：`title`、`description`、`okText`、`cancelText`、`danger`（危险操作时确认按钮走 `--danger` 色）。
 - 返回：`Promise<boolean>`，点确定 `true`、取消/关闭/点遮罩 `false`。
 - 已有测试：`src/shared/ui/confirmDialog.test.tsx`（确定 / 取消 / 无宿主回退三条用例）。
+
+## 12. 文案与语言（设计系统内建，不依赖业务 i18n）
+
+`@ui` 里没有任何 `usePreferences` / `t()` 依赖。组件内部的可本地化文案来自 `internal/locale.tsx`：
+
+```ts
+const {language} = usePreferences();
+<UiLocaleProvider locale={language === en ? enUS : zhCN}>
+  <BrowserRouter>…</BrowserRouter>
+</UiLocaleProvider>
+```
+
+- 默认值：`zhCN`（不包 Provider 就是中文）。
+- 内置第二语言：`enUS`。
+- 自定义：实现 `UiLocale` 类型传进去即可（`close / confirm / cancel / clear / loading / noData / pageSize / prevPage / nextPage / selectPlaceholder / emptyOptions / search / showPassword / hidePassword / expandOptions` 等 17 项）。
+- 已覆盖的组件：`Modal`、`Popconfirm`、`Drawer`、`Pagination`、`Table` 空态、`Spin`、`Input`（清除/搜索/密码显隐）、`Select`（占位符/空态/移除）、`AutoComplete`、`controls.tsx` 的 `Dialog`。
+- 应用入口 `App.tsx` 已按语言设置注入，英文界面不再出现中文按钮。
+- 测试：`src/shared/ui/locale.test.tsx`（默认中文 / 切英文后确认框与分页跟随）。

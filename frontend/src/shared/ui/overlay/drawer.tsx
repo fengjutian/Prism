@@ -19,6 +19,7 @@ import {Check, ChevronDown, X} from "lucide-react";
 import {Button} from "../form/button";
 import {cx} from "../internal/cx";
 import {Floating} from "../internal/Floating";
+import {useUiLocale} from "../internal/locale";
 
 export function Drawer({
   open,
@@ -45,6 +46,7 @@ export function Drawer({
   destroyOnHidden?: boolean;
   extra?: ReactNode;
 }) {
+  const locale = useUiLocale();
   return (
     <BaseDialog.Root
       open={open}
@@ -58,7 +60,7 @@ export function Drawer({
           <header className="ui-drawer-head">
             <BaseDialog.Title className="ui-drawer-title">{title}</BaseDialog.Title>
             {extra && <div className="ui-drawer-extra">{extra}</div>}
-            <button type="button" className="ui-drawer-close" aria-label="关闭" onClick={onClose}>
+            <button type="button" className="ui-drawer-close" aria-label={locale.close} onClick={onClose}>
               <X size={18} />
             </button>
           </header>

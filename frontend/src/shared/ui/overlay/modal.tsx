@@ -19,14 +19,15 @@ import {Check, ChevronDown, X} from "lucide-react";
 import {Button} from "../form/button";
 import {cx} from "../internal/cx";
 import {Floating} from "../internal/Floating";
+import {useUiLocale} from "../internal/locale";
 
 export function Modal({
   open,
   title,
   onCancel,
   onOk,
-  okText = "确定",
-  cancelText = "取消",
+  okText,
+  cancelText,
   confirmLoading,
   footer,
   width = 520,
@@ -50,6 +51,7 @@ export function Modal({
   destroyOnHidden?: boolean;
   maskClosable?: boolean;
 }) {
+  const locale = useUiLocale();
   return (
     <BaseDialog.Root
       open={open}
@@ -65,7 +67,7 @@ export function Modal({
             <header className="ui-modal-head">
               <BaseDialog.Title className="ui-modal-title">{title}</BaseDialog.Title>
               {closable && (
-                <button type="button" className="ui-modal-close" aria-label="关闭" onClick={onCancel}>
+                <button type="button" className="ui-modal-close" aria-label={locale.close} onClick={onCancel}>
                   <X size={18} />
                 </button>
               )}
@@ -76,9 +78,9 @@ export function Modal({
             <footer className="ui-modal-foot">{footer}</footer>
           ) : (
             <footer className="ui-modal-foot">
-              <Button onClick={onCancel}>{cancelText}</Button>
+              <Button onClick={onCancel}>{cancelText ?? locale.cancel}</Button>
               <Button type="primary" loading={confirmLoading} onClick={onOk}>
-                {okText}
+                {okText ?? locale.confirm}
               </Button>
             </footer>
           )}

@@ -59,6 +59,10 @@ export {Typography} from "./layout/typography";
 export {Alert} from "./feedback/alert";
 export {App, UIApp} from "./feedback/app";
 
+/* ---------------- 文案 ---------------- */
+export {enUS, UiLocaleProvider, zhCN} from "./internal/locale";
+export type {UiLocale} from "./internal/locale";
+
 /* ---------------- 公共类型 ---------------- */
 export type {Option, Size} from "./internal/types";
 export type {CSSProperties, ReactNode};

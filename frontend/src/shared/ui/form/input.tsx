@@ -17,6 +17,7 @@ import {Dialog as BaseDialog} from "@base-ui/react/dialog";
 import {Combobox} from "@base-ui/react/combobox";
 import {Check, ChevronDown, Eye, EyeOff, Info, LoaderCircle, Search, TriangleAlert, X} from "lucide-react";
 import {cx} from "../internal/cx";
+import {useUiLocale} from "../internal/locale";
 import {Floating} from "../internal/Floating";
 import type {Option, Size} from "../internal/types";
 
@@ -41,6 +42,7 @@ function InputBase({
 }: InputProps) {
   const [inner, setInner] = useState(value ?? "");
   const current = value !== undefined ? value : inner;
+  const locale = useUiLocale();
   const clear = () => {
     setInner("");
     onChange?.({target: {value: ""}} as ChangeEvent<HTMLInputElement>);
@@ -62,7 +64,7 @@ function InputBase({
         }}
       />
       {allowClear && String(current).length > 0 && (
-        <button type="button" className="ui-input-clear" aria-label="清除" onClick={clear}>
+        <button type="button" className="ui-input-clear" aria-label={locale.clear} onClick={clear}>
           <X size={14} />
         </button>
       )}
@@ -73,6 +75,7 @@ function InputBase({
 
 function PasswordInput(props: InputProps) {
   const [visible, setVisible] = useState(false);
+  const locale = useUiLocale();
   return (
     <InputBase
       {...props}
@@ -81,7 +84,7 @@ function PasswordInput(props: InputProps) {
         <button
           type="button"
           className="ui-input-icon"
-          aria-label={visible ? "隐藏密码" : "显示密码"}
+          aria-label={visible ? locale.hidePassword : locale.showPassword}
           onClick={() => setVisible((next) => !next)}
         >
           {visible ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -134,6 +137,7 @@ function SearchInput({
   loading,
   ...rest
 }: InputProps & {onSearch?: (value: string) => void; enterButton?: ReactNode; loading?: boolean}) {
+  const locale = useUiLocale();
   return (
     <span className={cx("ui-input-wrap", "ui-input-search", className)}>
       <input
@@ -148,7 +152,7 @@ function SearchInput({
       <button
         type="button"
         className="ui-input-icon"
-        aria-label="搜索"
+        aria-label={locale.search}
         disabled={loading}
         onClick={() => onSearch?.(String(value ?? ""))}
       >

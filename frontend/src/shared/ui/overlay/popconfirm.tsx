@@ -19,13 +19,14 @@ import {Check, ChevronDown, X} from "lucide-react";
 import {Button} from "../form/button";
 import {cx} from "../internal/cx";
 import {Floating} from "../internal/Floating";
+import {useUiLocale} from "../internal/locale";
 
 export function Popconfirm({
   title,
   description,
   onConfirm,
-  okText = "确定",
-  cancelText = "取消",
+  okText,
+  cancelText,
   danger = false,
   children,
   disabled,
@@ -41,6 +42,7 @@ export function Popconfirm({
 }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const locale = useUiLocale();
   return (
     <span
       ref={anchorRef}
@@ -61,7 +63,7 @@ export function Popconfirm({
         {description && <div className="ui-popconfirm-description">{description}</div>}
         <div className="ui-popconfirm-actions">
           <Button size="small" onClick={() => setOpen(false)}>
-            {cancelText}
+            {cancelText ?? locale.cancel}
           </Button>
           <Button
             size="small"
@@ -72,7 +74,7 @@ export function Popconfirm({
               onConfirm?.();
             }}
           >
-            {okText}
+            {okText ?? locale.confirm}
           </Button>
         </div>
       </Floating>

@@ -18,6 +18,7 @@ import {Combobox} from "@base-ui/react/combobox";
 import {Check, ChevronDown, Eye, EyeOff, Info, LoaderCircle, Search, TriangleAlert, X} from "lucide-react";
 import {createPortal} from "react-dom";
 import {cx} from "../internal/cx";
+import {useUiLocale} from "../internal/locale";
 import {Floating} from "../internal/Floating";
 import type {Option, Size} from "../internal/types";
 
@@ -43,7 +44,7 @@ export function Select({
   value,
   onChange,
   options = [],
-  placeholder = "请选择",
+  placeholder,
   disabled,
   allowClear,
   mode,
@@ -55,6 +56,7 @@ export function Select({
   "aria-label": ariaLabel,
   loading,
 }: SelectProps) {
+  const locale = useUiLocale();
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -110,7 +112,7 @@ export function Select({
   const selectedLabels = options.filter((item) => values.includes(item.value));
   const display =
     selectedLabels.length === 0 ? (
-      <span className="ui-select-placeholder">{placeholder}</span>
+      <span className="ui-select-placeholder">{placeholder ?? locale.selectPlaceholder}</span>
     ) : multiple ? (
       <span className="ui-select-tags">
         {selectedLabels.map((item) => (
@@ -119,7 +121,7 @@ export function Select({
             <span
               className="ui-select-tag-x"
               role="button"
-              aria-label={`移除 ${String(item.label)}`}
+              aria-label={locale.removeOption(String(item.label))}
               onClick={(event) => {
                 event.stopPropagation();
                 choose(item.value);
@@ -158,7 +160,7 @@ export function Select({
             <span
               className="ui-select-clear"
               role="button"
-              aria-label="清除"
+              aria-label={locale.clear}
               onClick={(event) => {
                 event.stopPropagation();
                 onChange?.(multiple ? [] : undefined);
@@ -185,7 +187,7 @@ export function Select({
               zIndex: 2200,
             }}
           >
-            {options.length === 0 && <div className="ui-select-empty">没有可选值</div>}
+            {options.length === 0 && <div className="ui-select-empty">{locale.emptyOptions}</div>}
             {options.map((item) => (
               <button
                 type="button"

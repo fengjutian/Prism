@@ -22,10 +22,12 @@ import {Button} from "../form/button";
 import {Modal} from "../overlay/modal";
 import {setConfirmHandler} from "../overlay/confirm";
 import type {ConfirmRequest} from "../overlay/confirm";
+import {useUiLocale} from "../internal/locale";
 import {ToastContext} from "../internal/toast";
 import type {MessageApi, Toast} from "../internal/toast";
 
 export function UIApp({children}: {children: ReactNode}) {
+  const locale = useUiLocale();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   // 把命令式 confirmDialog 接到本组件的 state 上：卸载时解绑，避免指向已卸载的 setState。
@@ -83,9 +85,11 @@ export function UIApp({children}: {children: ReactNode}) {
         onCancel={() => settleConfirm(false)}
         footer={
           <>
-            <Button onClick={() => settleConfirm(false)}>{confirmRequest?.cancelText ?? "取消"}</Button>
+            <Button onClick={() => settleConfirm(false)}>
+              {confirmRequest?.cancelText ?? locale.cancel}
+            </Button>
             <Button type="primary" danger={confirmRequest?.danger} onClick={() => settleConfirm(true)}>
-              {confirmRequest?.okText ?? "确定"}
+              {confirmRequest?.okText ?? locale.confirm}
             </Button>
           </>
         }

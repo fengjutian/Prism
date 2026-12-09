@@ -16,6 +16,7 @@ import type {CSSProperties, ChangeEvent, ComponentProps, ReactElement, ReactNode
 import {Check, ChevronDown, ChevronLeft, ChevronRight, Inbox, TriangleAlert, X} from "lucide-react";
 import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
+import {useUiLocale} from "../internal/locale";
 import {Empty} from "./empty";
 import {Spin} from "./spin";
 
@@ -71,6 +72,7 @@ export function Table<T extends object>({
   className,
   "aria-label": ariaLabel,
 }: TableProps<T>) {
+  const uiLocale = useUiLocale();
   // 先收窄成独立常量，避免在 onChange 回调里丢失 pagination 的类型收窄。
   const pageBar = pagination ? pagination : null;
   const keyOf = (record: T, index: number) =>
@@ -104,7 +106,7 @@ export function Table<T extends object>({
                       <Spin />
                     </div>
                   ) : (
-                    (locale?.emptyText ?? <Empty description="暂无数据" />)
+                    (locale?.emptyText ?? <Empty description={uiLocale.noData} />)
                   )}
                 </td>
               </tr>
@@ -205,6 +207,7 @@ export function Pagination({
   showTotal,
   className,
 }: PaginationProps) {
+  const locale = useUiLocale();
   const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
   const safeCurrent = Math.min(Math.max(1, current), pages);
   const go = (page: number) => onChange(Math.min(Math.max(1, page), pages), pageSize);
@@ -214,12 +217,12 @@ export function Pagination({
       <select
         className="ui-pagination-size"
         value={pageSize}
-        aria-label="每页条数"
+        aria-label={locale.pageSize}
         onChange={(event) => onChange(1, Number(event.target.value))}
       >
         {pageSizeOptions.map((size) => (
           <option key={size} value={size}>
-            {size} 条/页
+            {locale.pageSizeOption(size)}
           </option>
         ))}
       </select>
@@ -228,7 +231,7 @@ export function Pagination({
         className="ui-pagination-step"
         onClick={() => go(safeCurrent - 1)}
         disabled={safeCurrent <= 1}
-        aria-label="上一页"
+        aria-label={locale.prevPage}
       >
         <ChevronLeft size={16} />
       </button>
@@ -254,7 +257,7 @@ export function Pagination({
         className="ui-pagination-step"
         onClick={() => go(safeCurrent + 1)}
         disabled={safeCurrent >= pages}
-        aria-label="下一页"
+        aria-label={locale.nextPage}
       >
         <ChevronRight size={16} />
       </button>

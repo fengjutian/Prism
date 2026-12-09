@@ -3,6 +3,7 @@ import {Select as BaseSelect} from "@base-ui/react/select";
 import {Check, ChevronDown, X} from "lucide-react";
 import type {ComponentProps, ReactNode} from "react";
 import "./controls.css";
+import {useUiLocale} from "./internal/locale";
 
 export function Button({
   variant = "default",
@@ -83,7 +84,7 @@ export function Dialog({
   title,
   children,
   wide = false,
-  closeLabel = "关闭",
+  closeLabel,
   closeDisabled = false,
 }: {
   open: boolean;
@@ -94,6 +95,7 @@ export function Dialog({
   closeLabel?: string;
   closeDisabled?: boolean;
 }) {
+  const locale = useUiLocale();
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
@@ -104,7 +106,7 @@ export function Dialog({
             <BaseDialog.Close
               type="button"
               className="ctl-dialog-close"
-              aria-label={closeLabel}
+              aria-label={closeLabel ?? locale.close}
               disabled={closeDisabled}
             >
               <X size={18} aria-hidden="true" />
