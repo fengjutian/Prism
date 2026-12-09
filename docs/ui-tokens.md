@@ -179,20 +179,22 @@
 
 判定规则：**一个组件只要 import 了 `api` / `stores` / `preferences` / 业务类型，它就不是设计系统的一部分**，放 `@shared/app`。
 
-`src/shared/ui` 已按组拆分（对外仍只有 `@ui` 一个入口，`kit.tsx` 负责汇总再导出）：
+`src/shared/ui` 已按组拆分（对外仍只有 `@ui` / `@ui/kit` 两个入口，`kit.tsx` 只剩 61 行再导出）：
 
 ```text
 shared/ui/
-  index.ts          @ui 入口（kit + BuiltinAvatar + DiceAvatar）
-  kit.tsx           汇总层：再导出各分组，约 1630 行（拆分前 2088）
+  index.ts          @ui 入口：kit + BuiltinAvatar + DiceAvatar
+  kit.tsx           汇总层（61 行，纯再导出）
   internal/         cx · types(Size/Option) · Floating(浮层定位) · toast(Toast 上下文)
-  layout/           space · grid · card · typography
+  form/             button · input · field · select · checkbox · switch · slider · autocomplete · upload
+  data/             table · pagination(同 table) · list · display(Progress/Descriptions/Statistic) · empty(Avatar) · tag · spin
+  overlay/          modal · drawer · dropdown · popconfirm · tooltip · confirm(命令式确认框)
   nav/              tabs · collapse · menu
-  data/             spin（Table / Pagination 等仍在 kit，待拆）
-  form/             待拆：Button Input Field Select Checkbox Switch Slider AutoComplete Upload
-  overlay/          待拆：Modal Drawer Dropdown Popconfirm Tooltip confirmDialog
-  feedback/         待拆：Alert UIApp App
+  layout/           space · grid · card · typography
+  feedback/         alert · app(UIApp / App)
 ```
+
+拆分后 `kit.tsx` 从 2088 行降到 61 行，最大单文件是 `data/table.tsx` 263 行。
 
 内部实现放在 `src/shared/ui/internal/`：`cx`（className 拼接）、`types`（`Size` / `Option`）、`Floating`（浮层定位与关闭）、`toast`（Toast 队列上下文）。这些不对外，`kit.tsx` 通过相对路径引用它们，组件对外 API 不变。
 

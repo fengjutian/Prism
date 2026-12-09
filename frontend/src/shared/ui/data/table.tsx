@@ -1,0 +1,267 @@
+/** 从 kit.tsx 拆出的分组模块：对外仍由 `@ui/kit` 统一导出。 */
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {CSSProperties, ChangeEvent, ComponentProps, ReactElement, ReactNode} from "react";
+import {Check, ChevronDown, ChevronLeft, ChevronRight, Inbox, TriangleAlert, X} from "lucide-react";
+import {cx} from "../internal/cx";
+import type {Size} from "../internal/types";
+import {Empty} from "./empty";
+import {Spin} from "./spin";
+
+export type ColumnType<T> = {
+  title?: ReactNode;
+  dataIndex?: keyof T | string;
+  key?: string;
+  width?: number | string;
+  align?: "left" | "right" | "center";
+  render?: (value: any, record: T, index: number) => ReactNode;
+  ellipsis?: boolean | {tooltip?: boolean};
+};
+export type TableColumnsType<T = any> = ColumnType<T>[];
+
+export type TableProps<T> = {
+  columns: TableColumnsType<T>;
+  dataSource?: T[];
+  rowKey: keyof T | ((record: T) => string);
+  loading?: boolean;
+  /** false 或不传 = 不渲染分页；传对象 = 在表格底部渲染分页条（数据分页由调用方处理）。 */
+  pagination?:
+    | false
+    | {
+        current?: number;
+        pageSize?: number;
+        total?: number;
+        onChange?: (page: number, pageSize: number) => void;
+        pageSizeOptions?: number[];
+        showTotal?: (total: number) => ReactNode;
+      };
+  scroll?: {x?: number | string};
+  locale?: {emptyText?: ReactNode};
+  onRow?: (record: T, index: number) => {onClick?: () => void};
+  rowClassName?: (record: T, index: number) => string;
+  size?: Size;
+  style?: CSSProperties;
+  className?: string;
+  "aria-label"?: string;
+};
+
+export function Table<T extends object>({
+  columns,
+  dataSource = [],
+  rowKey,
+  loading,
+  pagination,
+  scroll,
+  locale,
+  onRow,
+  rowClassName,
+  size = "middle",
+  style,
+  className,
+  "aria-label": ariaLabel,
+}: TableProps<T>) {
+  // 先收窄成独立常量，避免在 onChange 回调里丢失 pagination 的类型收窄。
+  const pageBar = pagination ? pagination : null;
+  const keyOf = (record: T, index: number) =>
+    typeof rowKey === "function" ? rowKey(record) : String((record as any)[rowKey] ?? index);
+  return (
+    <div className={cx("ui-table-wrap", size && `ui-table-${size}`, className)} style={style}>
+      <div className="ui-table-scroll" style={scroll?.x ? {overflowX: "auto"} : undefined}>
+        <table
+          className="ui-table"
+          aria-label={ariaLabel}
+          style={scroll?.x ? {minWidth: scroll.x} : undefined}
+        >
+          <thead>
+            <tr>
+              {columns.map((column, index) => (
+                <th
+                  key={String(column.key ?? column.dataIndex ?? index)}
+                  style={{width: column.width, textAlign: column.align}}
+                >
+                  {column.title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {dataSource.length === 0 ? (
+              <tr className="ui-table-empty-row">
+                <td colSpan={Math.max(1, columns.length)}>
+                  {loading ? (
+                    <div className="ui-card-loading">
+                      <Spin />
+                    </div>
+                  ) : (
+                    (locale?.emptyText ?? <Empty description="暂无数据" />)
+                  )}
+                </td>
+              </tr>
+            ) : (
+              dataSource.map((record, index) => {
+                const row = onRow?.(record, index) ?? {};
+                return (
+                  <tr
+                    key={keyOf(record, index)}
+                    className={rowClassName?.(record, index)}
+                    onClick={row.onClick}
+                    style={row.onClick ? {cursor: "pointer"} : undefined}
+                  >
+                    {columns.map((column, cellIndex) => {
+                      const raw = column.dataIndex == null ? undefined : (record as any)[column.dataIndex];
+                      const content = column.render ? column.render(raw, record, index) : raw;
+                      return (
+                        <td
+                          key={String(column.key ?? column.dataIndex ?? cellIndex)}
+                          style={{textAlign: column.align, width: column.width}}
+                        >
+                          {column.ellipsis ? (
+                            <span
+                              className="ui-cell-ellipsis"
+                              title={typeof raw === "string" ? raw : undefined}
+                            >
+                              {content}
+                            </span>
+                          ) : (
+                            content
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+      {loading && dataSource.length > 0 && (
+        <div className="ui-table-loading">
+          <Spin />
+        </div>
+      )}
+      {pageBar ? (
+        <Pagination
+          current={pageBar.current ?? 1}
+          pageSize={pageBar.pageSize ?? 20}
+          total={pageBar.total ?? dataSource.length}
+          onChange={(page, pageSize) => pageBar.onChange?.(page, pageSize)}
+          pageSizeOptions={pageBar.pageSizeOptions}
+          showTotal={pageBar.showTotal}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Pagination                                                          */
+/* ------------------------------------------------------------------ */
+
+export type PaginationProps = {
+  current: number;
+  pageSize: number;
+  total: number;
+  /** 页码或每页条数变化时回调。改了每页条数时 page 一律回到 1。 */
+  onChange: (page: number, pageSize: number) => void;
+  pageSizeOptions?: number[];
+  showTotal?: (total: number) => ReactNode;
+  className?: string;
+};
+
+/** 页码序列：首尾两页 + 当前页附近，中间折叠成省略号。 */
+function pageWindow(current: number, pages: number): (number | "gap")[] {
+  if (pages <= 7) return Array.from({length: pages}, (_, index) => index + 1);
+  const wanted = new Set([1, pages, current - 1, current, current + 1]);
+  const visible = [...wanted].filter((page) => page >= 1 && page <= pages).sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  visible.forEach((page, index) => {
+    if (index > 0 && page - visible[index - 1] > 1) out.push("gap");
+    out.push(page);
+  });
+  return out;
+}
+
+/**
+ * 分页器。**只管显示当前页**，取数是调用方的事（服务端分页时 total 由后端给）。
+ */
+export function Pagination({
+  current,
+  pageSize,
+  total,
+  onChange,
+  pageSizeOptions = [10, 20, 50],
+  showTotal,
+  className,
+}: PaginationProps) {
+  const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
+  const safeCurrent = Math.min(Math.max(1, current), pages);
+  const go = (page: number) => onChange(Math.min(Math.max(1, page), pages), pageSize);
+  return (
+    <div className={cx("ui-pagination", className)}>
+      {showTotal && <span className="ui-pagination-total">{showTotal(total)}</span>}
+      <select
+        className="ui-pagination-size"
+        value={pageSize}
+        aria-label="每页条数"
+        onChange={(event) => onChange(1, Number(event.target.value))}
+      >
+        {pageSizeOptions.map((size) => (
+          <option key={size} value={size}>
+            {size} 条/页
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        className="ui-pagination-step"
+        onClick={() => go(safeCurrent - 1)}
+        disabled={safeCurrent <= 1}
+        aria-label="上一页"
+      >
+        <ChevronLeft size={16} />
+      </button>
+      {pageWindow(safeCurrent, pages).map((item, index) =>
+        item === "gap" ? (
+          <span key={`gap-${index}`} className="ui-pagination-gap">
+            …
+          </span>
+        ) : (
+          <button
+            key={item}
+            type="button"
+            className={cx("ui-pagination-page", item === safeCurrent && "is-active")}
+            aria-current={item === safeCurrent ? "page" : undefined}
+            onClick={() => go(item)}
+          >
+            {item}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        className="ui-pagination-step"
+        onClick={() => go(safeCurrent + 1)}
+        disabled={safeCurrent >= pages}
+        aria-label="下一页"
+      >
+        <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* List                                                                */
+/* ------------------------------------------------------------------ */
