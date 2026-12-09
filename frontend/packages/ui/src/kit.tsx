@@ -31,6 +31,8 @@ export {Descriptions, Progress, Statistic} from "./data/display";
 export type {DescriptionsItem} from "./data/display";
 export {List} from "./data/list";
 export type {ListItemProps} from "./data/list";
+export {Skeleton, SkeletonText} from "./data/skeleton";
+export type {SkeletonProps} from "./data/skeleton";
 export {Spin} from "./data/spin";
 export {Tag} from "./data/tag";
 export type {TagColor} from "./data/tag";

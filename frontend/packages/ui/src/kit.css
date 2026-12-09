@@ -1803,3 +1803,43 @@
   color: var(--muted);
   line-height: 30px;
 }
+
+.ui-table-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0;
+}
+.ui-table-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ui-table-skeleton-row .ui-skeleton {
+  flex: 0 1 auto;
+  min-width: 48px;
+}
+
+/* ---------------- Skeleton ---------------- */
+.ui-skeleton {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--subtle) 25%, var(--line) 37%, var(--subtle) 63%);
+  background-size: 400% 100%;
+  animation: ui-skeleton-shimmer 1.4s ease infinite;
+  vertical-align: middle;
+}
+.ui-skeleton-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@keyframes ui-skeleton-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton {
+    animation: none;
+    background: var(--subtle);
+  }
+}

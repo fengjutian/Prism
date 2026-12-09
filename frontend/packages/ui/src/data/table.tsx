@@ -4,6 +4,7 @@ import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
 import {useUiLocale} from "../internal/locale";
 import {Empty} from "./empty";
+import {Skeleton} from "./skeleton";
 import {Spin} from "./spin";
 
 export type ColumnType<T> = {
@@ -21,7 +22,8 @@ export type TableProps<T> = {
   columns: TableColumnsType<T>;
   dataSource?: T[];
   rowKey: keyof T | ((record: T) => string);
-  loading?: boolean;
+  /** true = 转圈；skeleton = 用占位行（首屏不跳版）。 */
+  loading?: boolean | "skeleton";
   /** false 或不传 = 不渲染分页；传对象 = 在表格底部渲染分页条（数据分页由调用方处理）。 */
   pagination?:
     | false
@@ -87,7 +89,20 @@ export function Table<T extends object>({
             {dataSource.length === 0 ? (
               <tr className="ui-table-empty-row">
                 <td colSpan={Math.max(1, columns.length)}>
-                  {loading ? (
+                  {loading === "skeleton" ? (
+                    <div className="ui-table-skeleton">
+                      {Array.from({length: 5}, (_, rowIndex) => (
+                        <div key={rowIndex} className="ui-table-skeleton"-row>
+                          {columns.map((column, columnIndex) => (
+                            <Skeleton
+                              key={String(column.key ?? column.dataIndex ?? columnIndex)}
+                              width={columnIndex === 0 ? "40%" : "85%"}
+                            />
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ) : loading ? (
                     <div className="ui-card-loading">
                       <Spin />
                     </div>
@@ -134,7 +149,7 @@ export function Table<T extends object>({
           </tbody>
         </table>
       </div>
-      {loading && dataSource.length > 0 && (
+      {loading === true && dataSource.length > 0 && (
         <div className="ui-table-loading">
           <Spin />
         </div>
