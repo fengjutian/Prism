@@ -291,3 +291,20 @@ const {language} = usePreferences();
 - `List` 的 `loading` 同样支持 `boolean | skeleton`（4 行占位）。
 - 已接入：`ArtifactPanel`、`BackupPanel`（Table）、`ApprovalPanel`（List）。
 - 测试：`packages/ui/src/data/skeleton.test.tsx`（占位块渲染 / `loading="skeleton"` 出 5 行 / `loading` 仍转圈）。
+
+## 16. Table 列排序
+
+给列加 `sorter` 即可点击表头排序，**不传就完全保持原行为**：
+
+```tsx
+const columns: TableColumnsType<Run> = [
+  {title: "耗时", dataIndex: "duration_ms", sorter: true},            // 按该列值比较
+  {title: "开始", dataIndex: "started_at", sorter: (a, b) => …},      // 自定义比较
+];
+```
+
+- 点击循环 **升序 → 降序 → 原始顺序**，同一时刻只有一列参与排序。
+- 表头渲染 `<button class="ui-table-sort">`，激活时加 `is-active` 与 `aria-sort="ascending|descending"`。
+- 排序是**纯前端**的：只对传进来的 `dataSource` 排序，不触发请求；服务端排序仍由调用方在 `onChange` 里处理（尚未实现，需要时再加 `onSortChange`）。
+- 列的 `key` 默认取 `dataIndex`，两列指向同一字段时请显式给 `key`，否则 React 会报重复 key。
+- 测试：`packages/ui/src/data/table.test.tsx`（只有 sorter 列出按钮 / 三态循环 / `aria-sort` 同步）。

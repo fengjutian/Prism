@@ -48,6 +48,11 @@ export type TableProps<T> = {
   "aria-label"?: string;
 };
 
+/** 列的唯一标识：key > dataIndex > 下标；提到模块级是为了让 useMemo 的依赖稳定。 */
+function columnKeyOf<T>(column: ColumnType<T>, index: number) {
+  return String(column.key ?? column.dataIndex ?? index);
+}
+
 export function Table<T extends object>({
   columns,
   dataSource = [],
@@ -69,10 +74,9 @@ export function Table<T extends object>({
   const keyOf = (record: T, index: number) =>
     typeof rowKey === "function" ? rowKey(record) : String((record as any)[rowKey] ?? index);
   const [sort, setSort] = useState<{key: string; order: "asc" | "desc"} | null>(null);
-  const columnKey = (column: ColumnType<T>, index: number) => String(column.key ?? column.dataIndex ?? index);
   const rows = useMemo(() => {
     if (!sort) return dataSource;
-    const index = columns.findIndex((column, i) => columnKey(column, i) === sort.key);
+    const index = columns.findIndex((column, i) => columnKeyOf(column, i) === sort.key);
     const column = index >= 0 ? columns[index] : undefined;
     if (!column?.sorter) return dataSource;
     const compare =
@@ -93,7 +97,7 @@ export function Table<T extends object>({
 
   const toggleSort = (column: ColumnType<T>, index: number) => {
     if (!column.sorter) return;
-    const key = columnKey(column, index);
+    const key = columnKeyOf(column, index);
     setSort((current) => {
       if (current?.key !== key) return {key, order: "asc"};
       if (current.order === "asc") return {key, order: "desc"};
@@ -112,14 +116,12 @@ export function Table<T extends object>({
             <tr>
               {columns.map((column, index) => {
                 const sortable = Boolean(column.sorter);
-                const active = sort?.key === columnKey(column, index);
+                const active = sort?.key === columnKeyOf(column, index);
                 return (
                   <th
-                    key={columnKey(column, index)}
+                    key={columnKeyOf(column, index)}
                     style={{width: column.width, textAlign: column.align}}
-                    aria-sort={
-                      active ? (sort?.order === "asc" ? "ascending" : "descending") : undefined
-                    }
+                    aria-sort={active ? (sort?.order === "asc" ? "ascending" : "descending") : undefined}
                   >
                     {sortable ? (
                       <button

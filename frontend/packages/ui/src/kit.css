@@ -1742,6 +1742,25 @@
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
+.ui-table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ui-table-sort:hover {
+  color: var(--accent);
+}
+.ui-table-sort.is-active {
+  color: var(--accent);
+}
+
 /* ---------------- Pagination ---------------- */
 .ui-pagination {
   display: flex;
