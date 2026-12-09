@@ -30,797 +30,67 @@ import {
   X,
 } from "lucide-react";
 import "./kit.css";
+import {cx} from "./internal/cx";
+import {Floating} from "./internal/Floating";
+import {ToastContext} from "./internal/toast";
+import type {MessageApi, Toast} from "./internal/toast";
+import type {Option, Size} from "./internal/types";
+
+export type {Option, Size} from "./internal/types";
+
+import {AutoComplete} from "./form/autocomplete";
+import {Button} from "./form/button";
+import {Checkbox} from "./form/checkbox";
+import {Field} from "./form/field";
+import {Input} from "./form/input";
+import {Select} from "./form/select";
+import {Slider} from "./form/slider";
+import {Switch} from "./form/switch";
+import {Upload} from "./form/upload";
+import type {ButtonProps} from "./form/button";
+import type {InputProps} from "./form/input";
+import type {SelectProps} from "./form/select";
+import type {UploadProps} from "./form/upload";
+import {Spin} from "./data/spin";
+import {Card} from "./layout/card";
+import {Grid} from "./layout/grid";
+import {Space} from "./layout/space";
+import {Typography} from "./layout/typography";
+import {Collapse} from "./nav/collapse";
+import {Menu} from "./nav/menu";
+import type {MenuItem} from "./nav/menu";
+import {Tabs} from "./nav/tabs";
+import type {TabItem} from "./nav/tabs";
+
+export {
+  AutoComplete,
+  Button,
+  Card,
+  Checkbox,
+  Collapse,
+  Field,
+  Grid,
+  Input,
+  Menu,
+  Select,
+  Slider,
+  Space,
+  Spin,
+  Switch,
+  Tabs,
+  Typography,
+  Upload,
+};
+export type {ButtonProps, InputProps, SelectProps, UploadProps};
+export type {MenuItem, TabItem};
 
 /* ------------------------------------------------------------------ */
 /* 基础工具                                                            */
 /* ------------------------------------------------------------------ */
 
-function cx(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ");
-}
-
-export type Size = "small" | "middle" | "large";
-export type Option = {value: string | number; label: ReactNode; disabled?: boolean};
-
 /* ------------------------------------------------------------------ */
 /* Button                                                              */
 /* ------------------------------------------------------------------ */
-
-type VisualType = "default" | "primary" | "text" | "link" | "dashed";
-
-export type ButtonProps = Omit<ComponentProps<"button">, "type"> & {
-  type?: VisualType | "button" | "submit" | "reset";
-  variant?: VisualType;
-  htmlType?: "button" | "submit" | "reset";
-  danger?: boolean;
-  loading?: boolean;
-  size?: Size;
-  block?: boolean;
-  icon?: ReactNode;
-};
-
-export function Button({
-  type = "button",
-  variant,
-  htmlType,
-  danger,
-  loading,
-  size = "middle",
-  block,
-  icon,
-  className,
-  children,
-  disabled,
-  ...rest
-}: ButtonProps) {
-  const visual: VisualType =
-    variant ?? (["primary", "text", "link", "dashed"].includes(type) ? (type as VisualType) : "default");
-  const nativeType = htmlType ?? (type === "submit" || type === "reset" ? type : "button");
-  return (
-    <button
-      {...rest}
-      type={nativeType}
-      disabled={disabled || loading}
-      className={cx(
-        "ui-button",
-        `ui-button-${visual}`,
-        `ui-button-${size}`,
-        danger && "ui-button-danger",
-        block && "ui-button-block",
-        loading && "is-loading",
-        className,
-      )}
-    >
-      {loading ? <LoaderCircle className="ui-spin-icon" size={16} aria-hidden="true" /> : icon}
-      {children != null && children !== "" ? <span>{children}</span> : null}
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Input / Field                                                       */
-/* ------------------------------------------------------------------ */
-
-export type InputProps = Omit<ComponentProps<"input">, "size" | "prefix"> & {
-  allowClear?: boolean;
-  size?: Size;
-  prefix?: ReactNode;
-  suffix?: ReactNode;
-  onPressEnter?: () => void;
-};
-
-function InputBase({
-  allowClear,
-  size = "middle",
-  prefix,
-  suffix,
-  className,
-  value,
-  onChange,
-  onPressEnter,
-  ...rest
-}: InputProps) {
-  const [inner, setInner] = useState(value ?? "");
-  const current = value !== undefined ? value : inner;
-  const clear = () => {
-    setInner("");
-    onChange?.({target: {value: ""}} as ChangeEvent<HTMLInputElement>);
-  };
-  return (
-    <span className={cx("ui-input-wrap", `ui-input-${size}`, className)}>
-      {prefix && <span className="ui-input-prefix">{prefix}</span>}
-      <input
-        {...rest}
-        className="ui-input"
-        value={current}
-        onKeyDown={(event) => {
-          rest.onKeyDown?.(event);
-          if (event.key === "Enter") onPressEnter?.();
-        }}
-        onChange={(event) => {
-          if (value === undefined) setInner(event.target.value);
-          onChange?.(event);
-        }}
-      />
-      {allowClear && String(current).length > 0 && (
-        <button type="button" className="ui-input-clear" aria-label="清除" onClick={clear}>
-          <X size={14} />
-        </button>
-      )}
-      {suffix && <span className="ui-input-suffix">{suffix}</span>}
-    </span>
-  );
-}
-
-function PasswordInput(props: InputProps) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <InputBase
-      {...props}
-      type={visible ? "text" : "password"}
-      suffix={
-        <button
-          type="button"
-          className="ui-input-icon"
-          aria-label={visible ? "隐藏密码" : "显示密码"}
-          onClick={() => setVisible((next) => !next)}
-        >
-          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-      }
-    />
-  );
-}
-
-function TextAreaInput({
-  className,
-  showCount,
-  maxLength,
-  rows,
-  ...rest
-}: ComponentProps<"textarea"> & {showCount?: boolean}) {
-  const [length, setLength] = useState(String(rest.value ?? "").length);
-  return (
-    <span className={cx("ui-textarea-wrap", className)}>
-      <textarea
-        {...rest}
-        rows={rows}
-        maxLength={maxLength}
-        className="ui-textarea"
-        onChange={(event) => {
-          setLength(event.target.value.length);
-          rest.onChange?.(event);
-        }}
-      />
-      {showCount && (
-        <span className="ui-textarea-count">
-          {length}
-          {maxLength ? ` / ${maxLength}` : ""}
-        </span>
-      )}
-    </span>
-  );
-}
-
-function SearchInput({
-  onSearch,
-  className,
-  value,
-  onChange,
-  size: _size,
-  allowClear: _allowClear,
-  prefix: _prefix,
-  suffix: _suffix,
-  enterButton: _enterButton,
-  loading,
-  ...rest
-}: InputProps & {onSearch?: (value: string) => void; enterButton?: ReactNode; loading?: boolean}) {
-  return (
-    <span className={cx("ui-input-wrap", "ui-input-search", className)}>
-      <input
-        {...rest}
-        className="ui-input"
-        value={value}
-        onChange={onChange}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") onSearch?.(String(value ?? ""));
-        }}
-      />
-      <button
-        type="button"
-        className="ui-input-icon"
-        aria-label="搜索"
-        disabled={loading}
-        onClick={() => onSearch?.(String(value ?? ""))}
-      >
-        {loading ? <LoaderCircle className="ui-spin-icon" size={16} /> : <Search size={16} />}
-      </button>
-    </span>
-  );
-}
-
-export const Input = Object.assign(InputBase, {
-  Password: PasswordInput,
-  TextArea: TextAreaInput,
-  Search: SearchInput,
-});
-
-export function Field({
-  label,
-  extra,
-  error,
-  children,
-  htmlFor,
-  className,
-}: {
-  label?: ReactNode;
-  extra?: ReactNode;
-  error?: ReactNode;
-  children: ReactNode;
-  htmlFor?: string;
-  className?: string;
-}) {
-  const generatedId = useId();
-  const controlId = htmlFor ?? `field-${generatedId}`;
-  const control = isValidElement(children)
-    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
-        id: controlId,
-        "aria-label": typeof label === "string" ? label : undefined,
-      })
-    : children;
-  return (
-    <div className={cx("ui-field", className)}>
-      {label && (
-        <label className="ui-field-label" htmlFor={controlId}>
-          {label}
-        </label>
-      )}
-      {control}
-      {extra && !error && <div className="ui-field-extra">{extra}</div>}
-      {error && (
-        <div className="ui-field-error" role="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Select                                                              */
-/* ------------------------------------------------------------------ */
-
-export type SelectProps = {
-  value?: string | number | (string | number)[];
-  onChange?: (value: any) => void;
-  options?: Option[];
-  placeholder?: string;
-  disabled?: boolean;
-  allowClear?: boolean;
-  mode?: "multiple";
-  style?: CSSProperties;
-  className?: string;
-  size?: Size;
-  loading?: boolean;
-  id?: string;
-  label?: string;
-  "aria-label"?: string;
-  optionFilterProp?: string;
-};
-
-export function Select({
-  value,
-  onChange,
-  options = [],
-  placeholder = "请选择",
-  disabled,
-  allowClear,
-  mode,
-  style,
-  className,
-  size = "middle",
-  id,
-  label,
-  "aria-label": ariaLabel,
-  loading,
-}: SelectProps) {
-  const [open, setOpen] = useState(false);
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const popupRef = useRef<HTMLDivElement | null>(null);
-  const multiple = mode === "multiple";
-  const values: (string | number)[] = multiple
-    ? Array.isArray(value)
-      ? value
-      : []
-    : value === undefined || Array.isArray(value) || value === ""
-      ? []
-      : [value];
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const updateRect = useCallback(() => {
-    if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect());
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    updateRect();
-    const onScroll = () => updateRect();
-    window.addEventListener("resize", onScroll);
-    window.addEventListener("scroll", onScroll, true);
-    return () => {
-      window.removeEventListener("resize", onScroll);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open, updateRect]);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeOnOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || popupRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", closeOnOutside);
-    return () => document.removeEventListener("mousedown", closeOnOutside);
-  }, [open]);
-
-  function choose(next: string | number) {
-    if (multiple) {
-      const set = new Set<string | number>(values);
-      if (set.has(next)) set.delete(next);
-      else set.add(next);
-      onChange?.([...set]);
-    } else {
-      onChange?.(next);
-      setOpen(false);
-    }
-  }
-
-  const selectedLabels = options.filter((item) => values.includes(item.value));
-  const display =
-    selectedLabels.length === 0 ? (
-      <span className="ui-select-placeholder">{placeholder}</span>
-    ) : multiple ? (
-      <span className="ui-select-tags">
-        {selectedLabels.map((item) => (
-          <span className="ui-select-tag" key={item.value}>
-            {item.label}
-            <span
-              className="ui-select-tag-x"
-              role="button"
-              aria-label={`移除 ${String(item.label)}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                choose(item.value);
-              }}
-            >
-              ×
-            </span>
-          </span>
-        ))}
-      </span>
-    ) : (
-      selectedLabels[0].label
-    );
-
-  return (
-    <div
-      ref={rootRef}
-      className={cx("ui-select", `ui-select-${size}`, disabled && "is-disabled", className)}
-      style={style}
-      id={id}
-    >
-      <button
-        ref={triggerRef}
-        type="button"
-        className="ui-select-trigger"
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={ariaLabel ?? label}
-        onClick={() => setOpen((next) => !next)}
-      >
-        <span className="ui-select-value">{display}</span>
-        <span className="ui-select-actions">
-          {loading ? <LoaderCircle className="ui-spin-icon" size={14} /> : null}
-          {allowClear && values.length > 0 && (
-            <span
-              className="ui-select-clear"
-              role="button"
-              aria-label="清除"
-              onClick={(event) => {
-                event.stopPropagation();
-                onChange?.(multiple ? [] : undefined);
-              }}
-            >
-              <X size={14} />
-            </span>
-          )}
-          <ChevronDown size={16} aria-hidden="true" />
-        </span>
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            ref={popupRef}
-            className="ui-select-popup"
-            role="listbox"
-            style={{
-              position: "fixed",
-              left: rect.left,
-              top: rect.bottom + 4,
-              minWidth: rect.width,
-              zIndex: 2200,
-            }}
-          >
-            {options.length === 0 && <div className="ui-select-empty">没有可选值</div>}
-            {options.map((item) => (
-              <button
-                type="button"
-                key={item.value}
-                role="option"
-                aria-selected={values.includes(item.value)}
-                disabled={item.disabled}
-                className={cx("ui-select-option", values.includes(item.value) && "is-selected")}
-                onClick={() => choose(item.value)}
-              >
-                <span>{item.label}</span>
-                {values.includes(item.value) && <Check size={15} aria-hidden="true" />}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Checkbox / Switch / Slider / AutoComplete                           */
-/* ------------------------------------------------------------------ */
-
-export function Checkbox({
-  checked,
-  onChange,
-  disabled,
-  children,
-  className,
-}: {
-  checked?: boolean;
-  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
-  disabled?: boolean;
-  children?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={cx("ui-checkbox", disabled && "is-disabled", className)}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
-      <span>{children}</span>
-    </label>
-  );
-}
-
-export function Switch({
-  checked,
-  onChange,
-  disabled,
-  loading,
-  checkedChildren,
-  unCheckedChildren,
-  size,
-}: {
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-  disabled?: boolean;
-  loading?: boolean;
-  checkedChildren?: ReactNode;
-  unCheckedChildren?: ReactNode;
-  size?: Size;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={!!checked}
-      disabled={disabled || loading}
-      className={cx("ui-switch", checked && "is-checked", `ui-switch-${size ?? "middle"}`)}
-      onClick={() => onChange?.(!checked)}
-    >
-      <span className="ui-switch-track">
-        <span className="ui-switch-thumb" />
-        {checkedChildren && <span className="ui-switch-label is-on">{checkedChildren}</span>}
-        {unCheckedChildren && <span className="ui-switch-label is-off">{unCheckedChildren}</span>}
-      </span>
-    </button>
-  );
-}
-
-export function Slider({
-  min = 0,
-  max = 100,
-  step = 1,
-  value,
-  defaultValue,
-  onChange,
-  onAfterChange,
-  disabled,
-  className,
-  tooltip,
-}: {
-  min?: number;
-  max?: number;
-  step?: number;
-  value?: number;
-  defaultValue?: number;
-  onChange?: (value: number) => void;
-  onAfterChange?: (value: number) => void;
-  disabled?: boolean;
-  className?: string;
-  tooltip?: {formatter?: (value: number) => string};
-}) {
-  const [inner, setInner] = useState(defaultValue ?? min);
-  const current = value ?? inner;
-  const input = (
-    <input
-      type="range"
-      className={cx("ui-slider", className)}
-      min={min}
-      max={max}
-      step={step}
-      value={current}
-      disabled={disabled}
-      onChange={(event) => {
-        const next = Number(event.target.value);
-        setInner(next);
-        onChange?.(next);
-      }}
-      onMouseUp={() => onAfterChange?.(current)}
-      onTouchEnd={() => onAfterChange?.(current)}
-    />
-  );
-  if (!tooltip) return input;
-  // 有 tooltip 时才多包一层，不改变无 tooltip 场景的 DOM 结构。
-  const percent = max > min ? ((current - min) / (max - min)) * 100 : 0;
-  return (
-    <span className="ui-slider-wrap">
-      {input}
-      <span
-        className="ui-slider-tooltip"
-        style={{left: `${Math.max(0, Math.min(100, percent))}%`}}
-        aria-hidden="true"
-      >
-        {tooltip.formatter ? tooltip.formatter(current) : current}
-      </span>
-    </span>
-  );
-}
-
-export function AutoComplete({
-  options = [],
-  value,
-  onChange,
-  onSelect,
-  placeholder,
-  className,
-  disabled,
-  ...rest
-}: {
-  options?: {value: string; label?: ReactNode}[];
-  value?: string;
-  onChange?: (value: string) => void;
-  onSelect?: (value: string) => void;
-  placeholder?: string;
-  className?: string;
-  disabled?: boolean;
-} & Omit<ComponentProps<"input">, "value" | "onChange">) {
-  return (
-    <span className={cx("ui-autocomplete", className)}>
-      <Combobox.Root
-        items={options.map((item) => item.value)}
-        filter={null}
-        value={options.some((item) => item.value === value) ? value : null}
-        inputValue={value ?? ""}
-        disabled={disabled}
-        onInputValueChange={(next) => onChange?.(next)}
-        onValueChange={(next) => {
-          if (next !== null) {
-            onChange?.(next);
-            onSelect?.(next);
-          }
-        }}
-      >
-        <Combobox.Input {...rest} className="ui-input" placeholder={placeholder} />
-        {options.length > 0 && (
-          <Combobox.Trigger className="ui-autocomplete-trigger" aria-label="展开模型列表">
-            ▾
-          </Combobox.Trigger>
-        )}
-        <Combobox.Portal>
-          <Combobox.Positioner className="ui-autocomplete-positioner" sideOffset={4}>
-            <Combobox.Popup className="ui-autocomplete-popup">
-              <Combobox.List>
-                {(item: string) => (
-                  <Combobox.Item key={item} value={item} className="ui-select-option">
-                    {item}
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Upload                                                              */
-/* ------------------------------------------------------------------ */
-
-export type UploadProps = {
-  accept?: string;
-  multiple?: boolean;
-  showUploadList?: boolean;
-  disabled?: boolean;
-  beforeUpload?: (file: File) => unknown;
-  children?: ReactNode;
-  className?: string;
-  "data-testid"?: string;
-};
-
-export function Upload({accept, multiple, disabled, beforeUpload, children, className}: UploadProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  return (
-    <span className={cx("ui-upload", className)}>
-      <input
-        ref={inputRef}
-        type="file"
-        hidden
-        accept={accept}
-        multiple={multiple}
-        disabled={disabled}
-        onChange={(event) => {
-          const files = [...(event.target.files ?? [])];
-          for (const file of files) beforeUpload?.(file);
-          event.target.value = "";
-        }}
-      />
-      <span
-        onClick={() => {
-          if (!disabled) inputRef.current?.click();
-        }}
-      >
-        {children}
-      </span>
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Typography / Space / Tag / Alert / Empty / Avatar / Spin / Progress */
-/* ------------------------------------------------------------------ */
-
-function Title({
-  level = 1,
-  className,
-  children,
-  style,
-}: {
-  level?: 1 | 2 | 3 | 4 | 5;
-  className?: string;
-  children?: ReactNode;
-  style?: CSSProperties;
-}) {
-  return (
-    <div
-      className={cx("ui-title", `ui-title-${level}`, className)}
-      style={style}
-      role="heading"
-      aria-level={level}
-    >
-      {children}
-    </div>
-  );
-}
-function Paragraph({
-  type,
-  className,
-  children,
-  style,
-}: {
-  type?: "secondary";
-  className?: string;
-  children?: ReactNode;
-  style?: CSSProperties;
-}) {
-  return (
-    <p className={cx("ui-paragraph", type && `ui-text-${type}`, className)} style={style}>
-      {children}
-    </p>
-  );
-}
-function Text({
-  type,
-  strong,
-  code,
-  ellipsis,
-  className,
-  children,
-  style,
-  title,
-}: {
-  type?: "secondary" | "warning" | "danger" | "success";
-  strong?: boolean;
-  code?: boolean;
-  ellipsis?: boolean | {tooltip?: ReactNode};
-  className?: string;
-  children?: ReactNode;
-  style?: CSSProperties;
-  title?: string;
-}) {
-  const content = code ? <code className="ui-code">{children}</code> : children;
-  return (
-    <span
-      className={cx(
-        "ui-text",
-        type && `ui-text-${type}`,
-        strong && "ui-text-strong",
-        (ellipsis === true || (typeof ellipsis === "object" && ellipsis)) && "ui-text-ellipsis",
-        className,
-      )}
-      style={style}
-      title={title ?? (typeof ellipsis === "object" ? String(children) : undefined)}
-    >
-      {content}
-    </span>
-  );
-}
-export const Typography = {Title, Paragraph, Text};
-
-export function Space({
-  size = 8,
-  direction = "horizontal",
-  wrap,
-  align = "center",
-  style,
-  className,
-  children,
-}: {
-  size?: number | "small" | "middle" | "large" | [number, number];
-  direction?: "horizontal" | "vertical";
-  wrap?: boolean;
-  align?: CSSProperties["alignItems"];
-  style?: CSSProperties;
-  className?: string;
-  children?: ReactNode;
-}) {
-  const gap = typeof size === "number" ? size : size === "large" ? 24 : size === "small" ? 6 : 12;
-  return (
-    <div
-      className={cx("ui-space", direction === "vertical" && "is-vertical", wrap && "is-wrap", className)}
-      style={{gap: Array.isArray(size) ? `${size[0]}px ${size[1]}px` : gap, alignItems: align, ...style}}
-    >
-      {children}
-    </div>
-  );
-}
-function Compact({
-  style,
-  className,
-  children,
-}: {
-  style?: CSSProperties;
-  className?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className={cx("ui-space-compact", className)} style={style}>
-      {children}
-    </div>
-  );
-}
-Space.Compact = Compact;
 
 export function Tag({
   color,
@@ -950,14 +220,6 @@ export function Avatar({
   );
 }
 
-export function Spin({size = "middle", className}: {size?: Size; className?: string}) {
-  return (
-    <span className={cx("ui-spin", `ui-spin-${size}`, className)} role="status" aria-label="加载中">
-      <LoaderCircle className="ui-spin-icon" aria-hidden="true" />
-    </span>
-  );
-}
-
 export function Progress({
   percent = 0,
   showInfo = true,
@@ -989,44 +251,6 @@ export function Progress({
 /* ------------------------------------------------------------------ */
 /* Card / Descriptions / Statistic                                     */
 /* ------------------------------------------------------------------ */
-
-export function Card({
-  title,
-  extra,
-  size = "middle",
-  loading,
-  className,
-  style,
-  children,
-}: {
-  title?: ReactNode;
-  extra?: ReactNode;
-  size?: Size;
-  loading?: boolean;
-  className?: string;
-  style?: CSSProperties;
-  children?: ReactNode;
-}) {
-  return (
-    <section className={cx("ui-card", `ui-card-${size}`, className)} style={style}>
-      {(title || extra) && (
-        <header className="ui-card-head">
-          <div className="ui-card-head-title">{title}</div>
-          {extra && <div className="ui-card-extra">{extra}</div>}
-        </header>
-      )}
-      <div className="ui-card-body">
-        {loading ? (
-          <div className="ui-card-loading">
-            <Spin />
-          </div>
-        ) : (
-          children
-        )}
-      </div>
-    </section>
-  );
-}
 
 export type DescriptionsItem = {key?: string | number; label?: ReactNode; children?: ReactNode};
 export function Descriptions({
@@ -1433,120 +657,6 @@ export const List = Object.assign(ListRoot, {Item: ListItem});
 /* Tabs                                                                */
 /* ------------------------------------------------------------------ */
 
-export type TabItem = {
-  key: string;
-  label?: ReactNode;
-  icon?: ReactNode;
-  children?: ReactNode;
-  disabled?: boolean;
-};
-export function Tabs({
-  items,
-  activeKey,
-  defaultActiveKey,
-  onChange,
-  className,
-  tabBarExtraContent,
-}: {
-  items: TabItem[];
-  activeKey?: string;
-  defaultActiveKey?: string;
-  onChange?: (key: string) => void;
-  className?: string;
-  tabBarExtraContent?: ReactNode;
-}) {
-  const first = activeKey ?? defaultActiveKey ?? items.find((item) => !item.disabled)?.key ?? items[0]?.key;
-  const [inner, setInner] = useState<string | undefined>(first);
-  const current = activeKey ?? inner;
-  const active = items.find((item) => item.key === current && !item.disabled) ?? items[0];
-  return (
-    <div className={cx("ui-tabs", className)}>
-      <div className="ui-tabs-nav" role="tablist">
-        <div className="ui-tabs-list">
-          {items.map((item) => (
-            <button
-              type="button"
-              key={item.key}
-              role="tab"
-              id={`tab-${item.key}`}
-              aria-selected={item.key === active?.key}
-              aria-controls={`panel-${item.key}`}
-              disabled={item.disabled}
-              className={cx("ui-tabs-tab", item.key === active?.key && "is-active")}
-              onClick={() => {
-                if (activeKey === undefined) setInner(item.key);
-                onChange?.(item.key);
-              }}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
-        {tabBarExtraContent && <div className="ui-tabs-extra">{tabBarExtraContent}</div>}
-      </div>
-      <div className="ui-tabs-content">
-        {items.map((item) => (
-          <div
-            key={item.key}
-            className="ui-tabs-pane"
-            role="tabpanel"
-            id={`panel-${item.key}`}
-            aria-labelledby={`tab-${item.key}`}
-            hidden={item.key !== active?.key}
-          >
-            {item.children}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Collapse                                                            */
-/* ------------------------------------------------------------------ */
-
-export function Collapse({
-  items = [],
-  defaultActiveKey,
-  className,
-}: {
-  items: {key: string; label: ReactNode; children: ReactNode}[];
-  defaultActiveKey?: string | string[];
-  className?: string;
-}) {
-  const initial =
-    defaultActiveKey == null ? [] : Array.isArray(defaultActiveKey) ? defaultActiveKey : [defaultActiveKey];
-  const [open, setOpen] = useState<string[]>(initial);
-  return (
-    <div className={cx("ui-collapse", className)}>
-      {items.map((item) => (
-        <section key={item.key} className="ui-collapse-item">
-          <button
-            type="button"
-            className="ui-collapse-header"
-            aria-expanded={open.includes(item.key)}
-            onClick={() =>
-              setOpen((keys) =>
-                keys.includes(item.key) ? keys.filter((key) => key !== item.key) : [...keys, item.key],
-              )
-            }
-          >
-            {item.label}
-            <ChevronDown size={16} className="ui-collapse-arrow" />
-          </button>
-          {open.includes(item.key) && <div className="ui-collapse-body">{item.children}</div>}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Overlays                                                            */
-/* ------------------------------------------------------------------ */
-
 export function Modal({
   open,
   title,
@@ -1615,6 +725,39 @@ export function Modal({
   );
 }
 
+export type ConfirmOptions = {
+  title: ReactNode;
+  description?: ReactNode;
+  okText?: ReactNode;
+  cancelText?: ReactNode;
+  /** 确认按钮用危险色（删除类操作）。 */
+  danger?: boolean;
+};
+
+type ConfirmRequest = ConfirmOptions & {resolve: (ok: boolean) => void};
+
+let confirmBridge: ((request: ConfirmRequest) => void) | null = null;
+
+/**
+ * 命令式确认框，替代 `window.confirm`：跟随主题、可 i18n、支持危险色。
+ *
+ * 需要外层有 `<App>`（`UIApp`）提供宿主；未挂载时退化为原生 `window.confirm`，
+ * 这样单测或独立渲染的组件也不会炸。
+ *
+ * ```ts
+ * if (!(await confirmDialog({title: t("确定删除？"), danger: true}))) return;
+ * ```
+ */
+export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!confirmBridge) {
+      resolve(window.confirm(typeof options.title === "string" ? options.title : ""));
+      return;
+    }
+    confirmBridge({...options, resolve});
+  });
+}
+
 export function Drawer({
   open,
   title,
@@ -1663,62 +806,6 @@ export function Drawer({
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>
-  );
-}
-
-type FloatingProps = {
-  anchor: HTMLElement | null;
-  open: boolean;
-  onClose: () => void;
-  children: ReactNode;
-  className?: string;
-  width?: number;
-};
-function Floating({anchor, open, onClose, children, className, width}: FloatingProps) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [pos, setPos] = useState({left: 0, top: 0});
-  useLayoutEffect(() => {
-    if (!open || !anchor) return;
-    const rect = anchor.getBoundingClientRect();
-    const height = ref.current?.offsetHeight ?? 0;
-    const width_ = ref.current?.offsetWidth ?? width ?? 220;
-    const left = Math.max(12, Math.min(rect.left, window.innerWidth - width_ - 12));
-    // 底部空间不够就向上展开，避免菜单被视口裁掉。
-    const top =
-      rect.bottom + 6 + height <= window.innerHeight - 8
-        ? rect.bottom + 6
-        : Math.max(8, rect.top - height - 6);
-    setPos({left, top});
-  }, [open, anchor, width]);
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (ref.current?.contains(target) || anchor?.contains(target)) return;
-      onClose();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onClose);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onClose);
-    };
-  }, [open, anchor, onClose]);
-  if (!open) return null;
-  return createPortal(
-    <div
-      ref={ref}
-      className={cx("ui-popup", className)}
-      style={{position: "fixed", left: pos.left, top: pos.top, zIndex: 2300, minWidth: width}}
-    >
-      {children}
-    </div>,
-    document.body,
   );
 }
 
@@ -1853,98 +940,22 @@ export function Tooltip({
 /* Menu                                                                */
 /* ------------------------------------------------------------------ */
 
-export type MenuItem = {key: string; label: ReactNode; icon?: ReactNode; children?: MenuItem[]};
-export function Menu({
-  items,
-  selectedKeys = [],
-  openKeys = [],
-  onOpenChange,
-  onClick,
-  className,
-}: {
-  items: MenuItem[];
-  selectedKeys?: string[];
-  openKeys?: string[];
-  onOpenChange?: (keys: string[]) => void;
-  onClick?: ({key}: {key: string}) => void;
-  className?: string;
-}) {
-  return (
-    <ul className={cx("ui-menu", className)} role="menu">
-      {items.map((item) => {
-        if (item.children) {
-          const open = openKeys.includes(item.key);
-          return (
-            <li key={item.key} className={cx("ui-menu-group", open && "is-open")}>
-              <button
-                type="button"
-                className="ui-menu-group-title"
-                aria-expanded={open}
-                onClick={() =>
-                  onOpenChange?.(open ? openKeys.filter((key) => key !== item.key) : [...openKeys, item.key])
-                }
-              >
-                <span>{item.label}</span>
-                <ChevronDown size={15} className="ui-menu-chevron" />
-              </button>
-              {open && (
-                <ul className="ui-menu-sub">
-                  {item.children.map((child) => (
-                    <li key={child.key}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={cx("ui-menu-item", selectedKeys.includes(child.key) && "is-selected")}
-                        onClick={() => onClick?.({key: child.key})}
-                      >
-                        {child.icon}
-                        <span>{child.label}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        }
-        return (
-          <li key={item.key}>
-            <button
-              type="button"
-              role="menuitem"
-              className={cx("ui-menu-item", selectedKeys.includes(item.key) && "is-selected")}
-              onClick={() => onClick?.({key: item.key})}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* App / message / Grid                                                */
-/* ------------------------------------------------------------------ */
-
-type Toast = {id: number; type: "success" | "info" | "warning" | "error"; content: ReactNode};
-type MessageApi = {
-  success: (content: ReactNode) => void;
-  info: (content: ReactNode) => void;
-  warning: (content: ReactNode) => void;
-  error: (content: ReactNode) => void;
-};
-const ToastContext = createContext<MessageApi>({
-  success: () => {},
-  info: () => {},
-  warning: () => {},
-  error: () => {},
-});
-
 export function UIApp({children}: {children: ReactNode}) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  // 把命令式 confirmDialog 接到本组件的 state 上：卸载时解绑，避免指向已卸载的 setState。
+  useEffect(() => {
+    confirmBridge = (request) => setConfirmRequest(request);
+    return () => {
+      confirmBridge = null;
+    };
+  }, []);
+  const settleConfirm = (ok: boolean) => {
+    setConfirmRequest((current) => {
+      current?.resolve(ok);
+      return null;
+    });
+  };
   const push = useCallback((type: Toast["type"], content: ReactNode) => {
     const id = Date.now() + Math.random();
     setToasts((items) => [...items, {id, type, content}]);
@@ -1981,6 +992,21 @@ export function UIApp({children}: {children: ReactNode}) {
         </div>,
         document.body,
       )}
+      <Modal
+        open={confirmRequest !== null}
+        title={confirmRequest?.title}
+        onCancel={() => settleConfirm(false)}
+        footer={
+          <>
+            <Button onClick={() => settleConfirm(false)}>{confirmRequest?.cancelText ?? "取消"}</Button>
+            <Button type="primary" danger={confirmRequest?.danger} onClick={() => settleConfirm(true)}>
+              {confirmRequest?.okText ?? "确定"}
+            </Button>
+          </>
+        }
+      >
+        {confirmRequest?.description}
+      </Modal>
     </ToastContext.Provider>
   );
 }
@@ -1989,38 +1015,4 @@ function useAppMessage() {
 }
 export const App = Object.assign(UIApp, {useApp: useAppMessage});
 
-function useBreakpoint() {
-  const query = (width: number) =>
-    typeof window !== "undefined" && window.matchMedia(`(min-width:${width}px)`).matches;
-  const [screens, setScreens] = useState(() => ({
-    xs: true,
-    sm: query(576),
-    md: query(768),
-    lg: query(992),
-    xl: query(1200),
-  }));
-  useEffect(() => {
-    const mqls = [576, 768, 992, 1200].map((width) => window.matchMedia(`(min-width:${width}px)`));
-    const update = () =>
-      setScreens({
-        xs: true,
-        sm: mqls[0].matches,
-        md: mqls[1].matches,
-        lg: mqls[2].matches,
-        xl: mqls[3].matches,
-      });
-    mqls.forEach((mql) => {
-      mql.addEventListener("change", update);
-    });
-    return () => {
-      mqls.forEach((mql) => {
-        mql.removeEventListener("change", update);
-      });
-    };
-  }, []);
-  return screens;
-}
-export const Grid = {useBreakpoint};
-
-export {createPortal};
 export type {CSSProperties, ReactNode};

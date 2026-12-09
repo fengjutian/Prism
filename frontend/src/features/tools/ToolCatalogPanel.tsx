@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api, ApiError, type ToolCatalog} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Alert, Button, Card, Field, Input, Select, Space} from "@ui/kit";
+import {confirmDialog, Alert, Button, Card, Field, Input, Select, Space} from "@ui/kit";
 import type {Agent} from "../../types";
 
 export function ToolCatalogPanel({
@@ -86,14 +86,14 @@ export function ToolCatalogPanel({
             </Field>
             <Button
               disabled={!agent || busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   !agent ||
-                  !window.confirm(
-                    selected.tool_names.length
+                  !(await confirmDialog({
+                    title: selected.tool_names.length
                       ? t("将用目录 {0} 覆盖 Agent {1} 的工具绑定。继续？", selected.name, agent.name)
                       : t("将解除 Agent {0} 的工具绑定限制。继续？", agent.name),
-                  )
+                  }))
                 )
                   return;
                 void run(async () => {
@@ -110,8 +110,9 @@ export function ToolCatalogPanel({
           <Button
             danger
             disabled={busy}
-            onClick={() => {
-              if (!window.confirm(t("删除工具目录 {0}？", selected.name))) return;
+            onClick={async () => {
+              if (!(await confirmDialog({title: t("删除工具目录 {0}？", selected.name), danger: true})))
+                return;
               void run(async () => {
                 await api.deleteToolCatalog(selected.id);
                 setItems((current) => current?.filter(({id}) => id !== selected.id) ?? []);

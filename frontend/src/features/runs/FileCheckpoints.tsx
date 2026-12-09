@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button} from "@ui/kit";
+import {confirmDialog, Button} from "@ui/kit";
 
 type Preview = {
   can_rewind: boolean;
@@ -30,7 +30,7 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
     };
   }, [path, status]);
   async function rewind() {
-    if (!window.confirm(t("确认恢复此运行改动的文件？"))) return;
+    if (!(await confirmDialog({title: t("确认恢复此运行改动的文件？")}))) return;
     setBusy(true);
     setError("");
     try {

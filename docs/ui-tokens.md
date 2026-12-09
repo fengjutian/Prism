@@ -179,6 +179,23 @@
 
 判定规则：**一个组件只要 import 了 `api` / `stores` / `preferences` / 业务类型，它就不是设计系统的一部分**，放 `@shared/app`。
 
+`src/shared/ui` 已按组拆分（对外仍只有 `@ui` 一个入口，`kit.tsx` 负责汇总再导出）：
+
+```text
+shared/ui/
+  index.ts          @ui 入口（kit + BuiltinAvatar + DiceAvatar）
+  kit.tsx           汇总层：再导出各分组，约 1630 行（拆分前 2088）
+  internal/         cx · types(Size/Option) · Floating(浮层定位) · toast(Toast 上下文)
+  layout/           space · grid · card · typography
+  nav/              tabs · collapse · menu
+  data/             spin（Table / Pagination 等仍在 kit，待拆）
+  form/             待拆：Button Input Field Select Checkbox Switch Slider AutoComplete Upload
+  overlay/          待拆：Modal Drawer Dropdown Popconfirm Tooltip confirmDialog
+  feedback/         待拆：Alert UIApp App
+```
+
+内部实现放在 `src/shared/ui/internal/`：`cx`（className 拼接）、`types`（`Size` / `Option`）、`Floating`（浮层定位与关闭）、`toast`（Toast 队列上下文）。这些不对外，`kit.tsx` 通过相对路径引用它们，组件对外 API 不变。
+
 `src/shared/ui/index.ts` 是 `@ui` 的入口，只汇总 `kit` + `BuiltinAvatar` + `DiceAvatar`；`controls` 与 `shadcn` 因与 `kit` 有同名导出（`Button`/`Dialog`/`Input`）不并入，需要时用 `@ui/controls`、`@ui/shadcn`。
 
 迁移状态（2026-12 已完成）：
@@ -189,5 +206,17 @@
 
 `tsconfig.json` 的 `paths` 必须写成相对路径（`./src/...`）且**不能带 `baseUrl`** —— TypeScript 7 已移除 `baseUrl`，写成 `"src/..."` 会直接报 TS5102/TS5090。
 
+## 11. 命令式确认框
 
+不要再用 `window.confirm`（原生框不跟主题、不能 i18n、在桌面端与窗口风格割裂）。用 `confirmDialog`：
 
+```ts
+import {confirmDialog} from @ui/kit;
+
+if (!(await confirmDialog({title: t(确定删除？), danger: true}))) return;
+```
+
+- 宿主：必须在 `<App>`（`UIApp`）内使用，由它挂载确认框；没有宿主时退化为 `window.confirm`，所以单测里不会挂起。
+- 选项：`title`、`description`、`okText`、`cancelText`、`danger`（危险操作时确认按钮走 `--danger` 色）。
+- 返回：`Promise<boolean>`，点确定 `true`、取消/关闭/点遮罩 `false`。
+- 已有测试：`src/shared/ui/confirmDialog.test.tsx`（确定 / 取消 / 无宿主回退三条用例）。

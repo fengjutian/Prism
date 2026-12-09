@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "@ui/kit";
+import {confirmDialog, Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "@ui/kit";
 import {Plug} from "lucide-react";
 import {api} from "../../api";
 import type {Connector, ConnectorInstance} from "../../types";
@@ -50,7 +50,8 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
     const removesRestriction =
       (Boolean(access.allowed_tools?.length) && names.length === 0) ||
       (Boolean(access.allowed_agent_ids?.length) && allowedAgents.length === 0);
-    if (removesRestriction && !window.confirm(t("清空白名单会解除该项限制。确定保存？"))) return;
+    if (removesRestriction && !(await confirmDialog({title: t("清空白名单会解除该项限制。确定保存？")})))
+      return;
     setBusy(access.id);
     setAccessError("");
     try {
