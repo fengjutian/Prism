@@ -1,5 +1,6 @@
+import {useMemo, useState} from "react";
 import type {CSSProperties, ReactNode} from "react";
-import {ChevronLeft, ChevronRight} from "lucide-react";
+import {ArrowDown, ArrowUp, ChevronLeft, ChevronRight} from "lucide-react";
 import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
 import {useUiLocale} from "../internal/locale";
@@ -15,6 +16,8 @@ export type ColumnType<T> = {
   align?: "left" | "right" | "center";
   render?: (value: any, record: T, index: number) => ReactNode;
   ellipsis?: boolean | {tooltip?: boolean};
+  /** 传 true 按该列的值排序，或传比较函数；点击表头切换 升序 → 降序 → 取消。 */
+  sorter?: boolean | ((a: T, b: T) => number);
 };
 export type TableColumnsType<T = any> = ColumnType<T>[];
 
@@ -65,6 +68,38 @@ export function Table<T extends object>({
   const pageBar = pagination ? pagination : null;
   const keyOf = (record: T, index: number) =>
     typeof rowKey === "function" ? rowKey(record) : String((record as any)[rowKey] ?? index);
+  const [sort, setSort] = useState<{key: string; order: "asc" | "desc"} | null>(null);
+  const columnKey = (column: ColumnType<T>, index: number) => String(column.key ?? column.dataIndex ?? index);
+  const rows = useMemo(() => {
+    if (!sort) return dataSource;
+    const index = columns.findIndex((column, i) => columnKey(column, i) === sort.key);
+    const column = index >= 0 ? columns[index] : undefined;
+    if (!column?.sorter) return dataSource;
+    const compare =
+      typeof column.sorter === "function"
+        ? column.sorter
+        : (a: T, b: T) => {
+            const field = column.dataIndex;
+            const left = field == null ? undefined : (a as any)[field];
+            const right = field == null ? undefined : (b as any)[field];
+            if (left === right) return 0;
+            if (left == null) return -1;
+            if (right == null) return 1;
+            return left > right ? 1 : -1;
+          };
+    const sorted = [...dataSource].sort(compare);
+    return sort.order === "asc" ? sorted : sorted.reverse();
+  }, [columns, dataSource, sort]);
+
+  const toggleSort = (column: ColumnType<T>, index: number) => {
+    if (!column.sorter) return;
+    const key = columnKey(column, index);
+    setSort((current) => {
+      if (current?.key !== key) return {key, order: "asc"};
+      if (current.order === "asc") return {key, order: "desc"};
+      return null;
+    });
+  };
   return (
     <div className={cx("ui-table-wrap", size && `ui-table-${size}`, className)} style={style}>
       <div className="ui-table-scroll" style={scroll?.x ? {overflowX: "auto"} : undefined}>
@@ -75,14 +110,36 @@ export function Table<T extends object>({
         >
           <thead>
             <tr>
-              {columns.map((column, index) => (
-                <th
-                  key={String(column.key ?? column.dataIndex ?? index)}
-                  style={{width: column.width, textAlign: column.align}}
-                >
-                  {column.title}
-                </th>
-              ))}
+              {columns.map((column, index) => {
+                const sortable = Boolean(column.sorter);
+                const active = sort?.key === columnKey(column, index);
+                return (
+                  <th
+                    key={columnKey(column, index)}
+                    style={{width: column.width, textAlign: column.align}}
+                    aria-sort={
+                      active ? (sort?.order === "asc" ? "ascending" : "descending") : undefined
+                    }
+                  >
+                    {sortable ? (
+                      <button
+                        type="button"
+                        className={cx("ui-table-sort", active && "is-active")}
+                        onClick={() => toggleSort(column, index)}
+                      >
+                        {column.title}
+                        {active && sort?.order === "desc" ? (
+                          <ArrowDown size={12} aria-hidden="true" />
+                        ) : (
+                          <ArrowUp size={12} aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      column.title
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -112,7 +169,7 @@ export function Table<T extends object>({
                 </td>
               </tr>
             ) : (
-              dataSource.map((record, index) => {
+              rows.map((record, index) => {
                 const row = onRow?.(record, index) ?? {};
                 return (
                   <tr

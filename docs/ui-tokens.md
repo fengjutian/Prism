@@ -288,5 +288,6 @@ const {language} = usePreferences();
 
 - `Table` 的 `loading` 现在是 `boolean | "skeleton"`：`true` 仍是转圈（有数据时的遮罩），`"skeleton"` 在首屏渲染 5 行占位行。
 - 动画用 `--subtle` / `--line` 渐变，`prefers-reduced-motion: reduce` 时自动降级为静态色块。
-- 已接入：`ArtifactPanel`、`BackupPanel`。`ApprovalPanel` 用的是 `List`（还没有 skeleton 模式），暂未接入。
+- `List` 的 `loading` 同样支持 `boolean | skeleton`（4 行占位）。
+- 已接入：`ArtifactPanel`、`BackupPanel`（Table）、`ApprovalPanel`（List）。
 - 测试：`packages/ui/src/data/skeleton.test.tsx`（占位块渲染 / `loading="skeleton"` 出 5 行 / `loading` 仍转圈）。
