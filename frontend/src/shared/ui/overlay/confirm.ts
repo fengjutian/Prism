@@ -1,24 +1,4 @@
-/** 从 kit.tsx 拆出的浮层分组：对外仍由 `@ui/kit` 统一导出。 */
-import {
-  Children,
-  cloneElement,
-  isValidElement,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import type {CSSProperties, ChangeEvent, ComponentProps, ReactElement, ReactNode} from "react";
-import {createPortal} from "react-dom";
-import {Dialog as BaseDialog} from "@base-ui/react/dialog";
-import {Check, ChevronDown, X} from "lucide-react";
-import {Button} from "../form/button";
-import {cx} from "../internal/cx";
-import {Floating} from "../internal/Floating";
+import type {ReactNode} from "react";
 
 export type ConfirmOptions = {
   title: ReactNode;

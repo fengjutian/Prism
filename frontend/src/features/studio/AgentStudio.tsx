@@ -1664,7 +1664,7 @@ export function AgentStudio() {
                   {selected?.quick_prompts?.slice(0, 3).map((item, index) => (
                     <ShadButton
                       type="button"
-                      key={`${item.title}-${index}`}
+                      key={`$item.title-$index`}
                       className="studio-quick-prompt"
                       onClick={() => setPreviewInput(item.prompt)}
                     >
@@ -1674,7 +1674,7 @@ export function AgentStudio() {
                 </div>
               )}
               {previewMessages.map((item) => (
-                <div key={item.id} className={`studio-message ${item.role}`}>
+                <div key={item.id} className={`studio-message $item.role`}>
                   <span className="studio-message-author">
                     {item.role === "user" ? t("你") : selected?.name}
                   </span>
@@ -1682,7 +1682,7 @@ export function AgentStudio() {
                   {item.tools?.length ? (
                     <ul className="studio-message-tools">
                       {item.tools.map((tool, index) => (
-                        <li key={`${tool}-${index}`}>
+                        <li key={`$tool-$index`}>
                           <Wrench size={12} aria-hidden="true" />
                           {tool}
                         </li>
@@ -1698,7 +1698,7 @@ export function AgentStudio() {
                   {previewTools.length > 0 && (
                     <ul className="studio-message-tools">
                       {previewTools.map((tool, index) => (
-                        <li key={`${tool}-${index}`}>
+                        <li key={`$tool-$index`}>
                           <Wrench size={12} aria-hidden="true" />
                           {tool}
                         </li>
@@ -1765,7 +1765,7 @@ export function AgentStudio() {
                     <ShadButton
                       type="button"
                       key={run.id}
-                      className={`studio-run${openRunId === run.id ? " is-active" : ""}`}
+                      className={`studio-run$openRunId === run.id ? " is-active" : ""`}
                       onClick={() => void openRun(run.id)}
                     >
                       <span className="studio-run-main">
@@ -1781,7 +1781,7 @@ export function AgentStudio() {
                         {run.error_code && (
                           <small className="studio-run-error">
                             {run.error_code}
-                            {run.error_message ? ` · ${run.error_message}` : ""}
+                            {run.error_message ? ` · $run.error_message` : ""}
                           </small>
                         )}
                       </span>

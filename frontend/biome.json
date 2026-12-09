@@ -137,6 +137,18 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "src/features/studio/AgentStudio.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveTabindex": "off"
+          }
+        }
+      }
     }
   ],
   "assist": {

@@ -49,7 +49,7 @@ export function RunTimings({id}: {id: string}) {
             <ol>
               {r.steps
                 .filter((s) => s.duration_ms != null)
-                .sort((a, b) => b.duration_ms! - a.duration_ms!)
+                .sort((a, b) => (b.duration_ms ?? 0) - (a.duration_ms ?? 0))
                 .slice(0, 5)
                 .map((s) => (
                   <li key={s.step}>

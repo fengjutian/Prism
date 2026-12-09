@@ -451,9 +451,7 @@ export function OrganizationPanel({
                   scroll={{x: 520}}
                   locale={{
                     emptyText:
-                      loadState.members.loading || loadState.members.error ? (
-                        <></>
-                      ) : (
+                      loadState.members.loading || loadState.members.error ? null : (
                         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该租户还没有成员。")} />
                       ),
                   }}
