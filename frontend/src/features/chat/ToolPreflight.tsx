@@ -4,9 +4,10 @@ import {Button, Modal} from "@ui/kit";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 
-type Check = {name: string; stage: string; reason: string};
+const visibilityLabels = {direct: "直接可用", deferred: "需搜索加载", absent: "未提供", unknown: "无可核对的记录"};
+type Check = {name: string; stage: string; reason: string; visibility?: keyof typeof visibilityLabels};
 
-export function ToolPreflight({agentId, mode}: {agentId: string; mode: string}) {
+export function ToolPreflight({agentId, mode, conversationId}: {agentId: string; mode: string; conversationId?: string}) {
   const {t} = usePreferences();
   const [open, setOpen] = useState(false);
   const [checks, setChecks] = useState<Check[]>([]);
@@ -16,7 +17,9 @@ export function ToolPreflight({agentId, mode}: {agentId: string; mode: string}) 
     const controller = new AbortController();
     setChecks([]);
     setStatus("加载中…");
-    request<{checks: Check[]}>(`/agents/${encodeURIComponent(agentId)}/replication-preflight?mode=${mode}`, {
+    const query = new URLSearchParams({mode});
+    if (conversationId) query.set("conversation_id", conversationId);
+    request<{checks: Check[]}>(`/agents/${encodeURIComponent(agentId)}/replication-preflight?${query}`, {
       signal: controller.signal,
     })
       .then((data) => {
@@ -29,7 +32,7 @@ export function ToolPreflight({agentId, mode}: {agentId: string; mode: string}) 
         if (!controller.signal.aborted) setStatus("工具检查失败");
       });
     return () => controller.abort();
-  }, [open, agentId, mode]);
+  }, [open, agentId, mode, conversationId]);
   return (
     <>
       <Button size="small" onClick={() => setOpen(true)}>
@@ -49,6 +52,7 @@ export function ToolPreflight({agentId, mode}: {agentId: string; mode: string}) 
                 </Link>
               </>
             )}
+            {conversationId && <><br/><small>{t("最近运行的模型请求")} · {t(visibilityLabels[row.visibility ?? "unknown"])}</small></>}
           </p>
         ))}
       </Modal>

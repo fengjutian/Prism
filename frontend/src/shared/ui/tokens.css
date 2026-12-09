@@ -1,0 +1,134 @@
+/**
+ * 设计系统 tokens：三套主题（亮色 / 深色 / 深黑蓝）的全部 CSS 变量。
+ *
+ * 随 `@ui` 一起分发，宿主不需要再复制一份；主题切换靠 `:root` 上的
+ * `data-theme` / `data-scheme` / `data-font` 属性。
+ */
+
+:root {
+  --font-interface: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--font-interface);
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--subtle);
+  --ink: #17221f;
+  --muted: #667873;
+  --surface: #fff;
+  --preview-surface: #fff;
+  --subtle: #f3f7f5;
+  --line: #dce5e1;
+  --accent: #087f5b;
+  --accent-soft: #e7f5f0;
+  --accent-hover: #066747;
+  --on-accent: #fff;
+  --input-line: #a9bdb6;
+  --danger: #ad3026;
+  --success: #15803d;
+  --error-surface: #fff0ee;
+  --error-ink: #852c25;
+  --error-line: #e6b9b4;
+  --notice-surface: #eaf4fb;
+  --notice-ink: #183e54;
+  --notice-line: #bad6e7;
+  --warn-surface: #fdf6e6;
+  --warn-line: #efdcb4;
+  --warn-ink: #6c5116;
+  --warn-ink-soft: #a0721b;
+  --purple-surface: #f1ecfb;
+  --purple-line: #d9ccf2;
+  --purple-ink: #5b3f9e;
+  --shadow: 0 1px 2px rgba(22, 52, 43, 0.04), 0 10px 30px rgba(22, 52, 43, 0.06);
+  --shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 16px 40px rgba(24, 52, 44, 0.16);
+  --shadow-lg: 0 24px 64px rgba(11, 31, 25, 0.24);
+  --card-line: #e4e9e8;
+  --card-shadow: 0 1px 2px rgba(20, 37, 53, 0.05);
+  --focus-ring: rgba(8, 127, 91, 0.12);
+}
+
+:root[data-font="inter"] {
+  --font-interface: "Inter Variable", "Noto Sans SC Variable", system-ui, sans-serif;
+}
+
+:root[data-font="noto-sans-sc"] {
+  --font-interface: "Noto Sans SC Variable", system-ui, sans-serif;
+}
+
+/* 深色系共用：原生控件（滚动条、输入框、日期选择器）跟着一起变暗。
+   认 data-scheme 而不是 data-theme，新增深色主题时不用逐个改选择器。 */
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] {
+  --ink: #e1eae8;
+  --muted: #a4b6b2;
+  --surface: #1b2626;
+  --preview-surface: #fff;
+  --subtle: #121b1c;
+  --line: #354645;
+  --accent: #78d3b7;
+  --accent-soft: #233e37;
+  --accent-hover: #a0e5d0;
+  --on-accent: #122a23;
+  --input-line: #597470;
+  --danger: #ffa298;
+  --success: #57c99a;
+  --error-surface: #412725;
+  --error-ink: #ffd0ca;
+  --error-line: #79504a;
+  --notice-surface: #213443;
+  --notice-ink: #bfe6fa;
+  --notice-line: #3c596c;
+  --warn-surface: #3b3220;
+  --warn-line: #665429;
+  --warn-ink: #f1d28b;
+  --warn-ink-soft: #d8b567;
+  --purple-surface: #2d2740;
+  --purple-line: #4d3f73;
+  --purple-ink: #c8b6f0;
+  --shadow: 0 2px 6px #0003;
+  --shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --card-line: rgba(255, 255, 255, 0.06);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --focus-ring: rgba(120, 211, 183, 0.22);
+}
+
+/* 深黑蓝：近黑的藏青底 + 亮蓝强调色。和「深色」同属深色系（同走 data-scheme=dark）。 */
+:root[data-theme="midnight"] {
+  --ink: #dbe6f8;
+  --muted: #93a6c4;
+  --surface: #0d1420;
+  --preview-surface: #fff;
+  --subtle: #060a12;
+  --line: #22304a;
+  --accent: #6fa8ff;
+  --accent-soft: #16233a;
+  --accent-hover: #9dc3ff;
+  --on-accent: #061020;
+  --input-line: #3c5278;
+  --danger: #ff8f86;
+  --success: #6fd3b0;
+  --error-surface: #3a1a21;
+  --error-ink: #ffd3cd;
+  --error-line: #6d333d;
+  --notice-surface: #102439;
+  --notice-ink: #c0e0ff;
+  --notice-line: #2a4866;
+  --warn-surface: #2a2418;
+  --warn-line: #4b4128;
+  --warn-ink: #e8c98a;
+  --warn-ink-soft: #d4b071;
+  --purple-surface: #221d33;
+  --purple-line: #3f3560;
+  --purple-ink: #cbbcf5;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+  --shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --card-line: rgba(255, 255, 255, 0.05);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --focus-ring: rgba(111, 168, 255, 0.24);
+}

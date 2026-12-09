@@ -5,6 +5,7 @@
  * 本文件只做再导出并引入样式，保证调用方的 `@ui/kit` 导入路径不变。
  */
 import type {CSSProperties, ReactNode} from "react";
+import "./tokens.css";
 import "./kit.css";
 
 /* ---------------- form ---------------- */

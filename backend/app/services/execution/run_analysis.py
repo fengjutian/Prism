@@ -51,6 +51,17 @@ def timeline(db, run):
     return summary, steps, repeats, signatures
 
 
+def tool_snapshot(db, run_id):
+    payload = db.scalar(select(RunEvent.payload).where(
+        RunEvent.run_id == run_id, RunEvent.type == "model.request"
+    ).order_by(RunEvent.seq.desc()).limit(1)) or {}
+    if "deferred_tools" not in payload or "tools" not in payload:
+        return {"run_id": run_id, "known": False}
+    deferred = set(payload["deferred_tools"])
+    return {"run_id": run_id, "known": True, "iteration": payload.get("iteration"),
+            "direct": sorted(set(payload["tools"]) - deferred), "deferred": sorted(deferred)}
+
+
 def analyze(db, name, args, current_id, agent_id, conversation_id):
     missing = {"found": False, "reason": "当前会话中未找到对应运行"}
     if not agent_id or not conversation_id:
@@ -74,17 +85,7 @@ def analyze(db, name, args, current_id, agent_id, conversation_id):
     if before is None or after is None:
         return missing
     if name == "run.compare_tools":
-        def snapshot(run):
-            payload = db.scalar(select(RunEvent.payload).where(
-                RunEvent.run_id == run.id, RunEvent.type == "model.request"
-            ).order_by(RunEvent.seq.desc()).limit(1)) or {}
-            if "deferred_tools" not in payload or "tools" not in payload:
-                return {"run_id": run.id, "known": False}
-            deferred = set(payload["deferred_tools"])
-            return {"run_id": run.id, "known": True, "iteration": payload.get("iteration"),
-                    "direct": sorted(set(payload["tools"]) - deferred), "deferred": sorted(deferred)}
-
-        first, second = snapshot(before), snapshot(after)
+        first, second = tool_snapshot(db, before.id), tool_snapshot(db, after.id)
         changes = None
         if first["known"] and second["known"]:
             def states(item):

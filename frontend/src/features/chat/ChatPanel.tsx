@@ -351,7 +351,7 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
-                {activeAgent && <ToolPreflight agentId={activeAgent.id} mode={mode} />}
+                {activeAgent && <ToolPreflight agentId={activeAgent.id} mode={mode} conversationId={conversation.id} />}
                 {activeAgent && (
                   <TextAssist
                     key={`title-${conversation.id}`}

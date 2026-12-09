@@ -1,5 +1,11 @@
 export const english = new Map<string, string>([
   ["检查工具", "Check tools"],
+  ["最近运行的模型请求", "Latest run’s model request"],
+  ["直接可用", "Directly available"],
+  ["需搜索加载", "Available via tool search"],
+  ["未提供", "Not offered"],
+  ["无可核对的记录", "No recorded tool list"],
+  ["调用时需要审批", "Approval required to invoke"],
   ["工具检查失败", "Tool check failed"],
   ["查看策略", "View policy"],
   ["运行检查点", "Run checkpoints"],
