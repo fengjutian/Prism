@@ -333,3 +333,18 @@ const [selected, setSelected] = useState<string[]>([]);
 - 无障碍文案走 `UiLocale.selectAll` / `UiLocale.selectRow`（中英各一套）。
 - 空态 `colSpan` 会自动加 1；不传 `rowSelection` 时 DOM 与之前完全一致。
 - 测试：`packages/ui/src/data/tableSelection.test.tsx`（复选框数量 / 单行回传 / 全选与取消）。
+
+## 18. Field 校验态
+
+`Field` 负责 label、必填标记、错误文案，并把无障碍属性透传给里面的控件：
+
+```tsx
+<Field label="名称" required error={errors.name} extra="最多 64 字符">
+  <Input value={name} onChange={…} />
+</Field>
+```
+
+- `required` → label 后显示红色 `*`，控件拿到 `aria-required`。
+- `error` → 容器加 `is-invalid`（输入框/文本域/选择器的描边转 `--error-line`），控件拿到 `aria-invalid` 与 `aria-describedby`（指向错误节点），错误节点 `role="alert"`。
+- `extra` 是补充说明，**有 error 时不显示**，避免两行文案打架。
+- 测试：`packages/ui/src/form/field.test.tsx`（星号 + `aria-required` / 错误关联 / extra 让位）。
