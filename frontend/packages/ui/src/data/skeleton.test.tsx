@@ -1,6 +1,7 @@
 import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
+import {List} from "./list";
 import {Table} from "./table";
 import {Skeleton} from "./skeleton";
 
@@ -61,5 +62,13 @@ describe("Skeleton", () => {
     const container = await mount(<Table columns={columns} dataSource={[]} rowKey="name" loading />);
     expect(container.querySelector(".ui-spin")).not.toBeNull();
     expect(container.querySelector(".ui-table-skeleton")).toBeNull();
+  });
+
+  it("List loading=skeleton 渲染 4 行占位", async () => {
+    const container = await mount(
+      <List dataSource={[]} renderItem={(item: string) => <span>{item}</span>} loading="skeleton" />,
+    );
+    expect(container.querySelectorAll(".ui-list-skeleton-row").length).toBe(4);
+    expect(container.querySelector(".ui-spin")).toBeNull();
   });
 });

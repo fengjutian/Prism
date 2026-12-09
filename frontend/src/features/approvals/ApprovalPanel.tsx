@@ -310,7 +310,7 @@ export function ApprovalPanel({
                 )}
 
                 <List
-                  loading={loading}
+                  loading={loading ? "skeleton" : false}
                   dataSource={items}
                   locale={{
                     emptyText: (

@@ -246,7 +246,7 @@ export function ArtifactPanel({
             size="small"
             columns={columns}
             dataSource={filtered}
-            loading={loading}
+            loading={loading ? "skeleton" : false}
             pagination={false}
             scroll={{x: 760}}
           />

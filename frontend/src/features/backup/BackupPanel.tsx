@@ -325,7 +325,7 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
         size="small"
         columns={runColumns}
         dataSource={runs}
-        loading={runsLoading}
+        loading={runsLoading ? "skeleton" : false}
         pagination={false}
         scroll={{x: 640}}
         locale={{

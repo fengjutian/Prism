@@ -273,3 +273,20 @@ const {language} = usePreferences();
 - `onCopied` / `onError`：接 toast 或错误上报；不传则静默失败。
 - `feedbackMs`：成功态时长，默认 1500ms。
 - 已迁移：`MemoryMcpAccess`（2 处）、`ArtifactPanel`、`ReplyActions`、`ChannelsPanel`、`InvitationsPanel`。`GitPanel` 的提交哈希按钮内部还有 `<code>`，暂保留自绘 `<button>`。
+
+## 15. Skeleton
+
+加载占位，避免数据到达时整页跳动。
+
+```tsx
+<Skeleton width={120} />                          // 一行文本
+<Skeleton width={40} height={40} radius={999} />  // 头像
+<SkeletonText lines={3} />                        // 多行段落，末行 60% 宽
+
+<Table columns={cols} dataSource={rows} rowKey="id" loading={busy ? "skeleton" : false} />
+```
+
+- `Table` 的 `loading` 现在是 `boolean | "skeleton"`：`true` 仍是转圈（有数据时的遮罩），`"skeleton"` 在首屏渲染 5 行占位行。
+- 动画用 `--subtle` / `--line` 渐变，`prefers-reduced-motion: reduce` 时自动降级为静态色块。
+- 已接入：`ArtifactPanel`、`BackupPanel`。`ApprovalPanel` 用的是 `List`（还没有 skeleton 模式），暂未接入。
+- 测试：`packages/ui/src/data/skeleton.test.tsx`（占位块渲染 / `loading="skeleton"` 出 5 行 / `loading` 仍转圈）。

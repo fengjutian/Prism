@@ -1,5 +1,6 @@
 import type {CSSProperties, ReactNode} from "react";
 import {Spin} from "./spin";
+import {Skeleton} from "./skeleton";
 import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
 
@@ -50,7 +51,8 @@ type ListProps<T> = {
   dataSource?: T[];
   header?: ReactNode;
   renderItem?: (item: T, index: number) => ReactNode;
-  loading?: boolean;
+  /** true = 转圈；skeleton = 用占位行。 */
+  loading?: boolean | "skeleton";
   size?: Size;
   locale?: {emptyText?: ReactNode};
   split?: boolean;
@@ -74,13 +76,22 @@ function ListRoot<T>({
   return (
     <div className={cx("ui-list", `ui-list-${size}`, !split && "no-split", className)} style={style}>
       {header && <div className="ui-list-header">{header}</div>}
-      {loading && dataSource.length > 0 && (
+      {loading === true && dataSource.length > 0 && (
         <div className="ui-list-loading">
           <Spin />
         </div>
       )}
       {dataSource.length === 0 ? (
-        loading ? (
+        loading === "skeleton" ? (
+          <div className="ui-list-skeleton">
+            {Array.from({length: 4}, (_, rowIndex) => (
+              <div key={rowIndex} className="ui-list-skeleton-row">
+                <Skeleton width={36} height={36} radius={999} />
+                <Skeleton width="70%" />
+              </div>
+            ))}
+          </div>
+        ) : loading ? (
           <div className="ui-card-loading">
             <Spin />
           </div>

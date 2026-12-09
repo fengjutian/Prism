@@ -92,7 +92,7 @@ export function Table<T extends object>({
                   {loading === "skeleton" ? (
                     <div className="ui-table-skeleton">
                       {Array.from({length: 5}, (_, rowIndex) => (
-                        <div key={rowIndex} className="ui-table-skeleton"-row>
+                        <div key={rowIndex} className="ui-table-skeleton-row">
                           {columns.map((column, columnIndex) => (
                             <Skeleton
                               key={String(column.key ?? column.dataIndex ?? columnIndex)}

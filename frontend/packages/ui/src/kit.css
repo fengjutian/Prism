@@ -1820,6 +1820,18 @@
   min-width: 48px;
 }
 
+.ui-list-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.ui-list-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* ---------------- Skeleton ---------------- */
 .ui-skeleton {
   display: inline-block;
@@ -1834,8 +1846,12 @@
   gap: 6px;
 }
 @keyframes ui-skeleton-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton {
