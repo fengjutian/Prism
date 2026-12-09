@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Artifact} from "../../types";
 import {artifactFilename, artifactImageUrl} from "../artifactMedia";
-import {Spin} from "../ui/kit";
+import {Spin} from "@ui/kit";
 
 /**
  * 产物图片（缩略图 / 大图）。依赖 `preferences`、业务类型与产物接口，

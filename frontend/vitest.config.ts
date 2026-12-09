@@ -1,7 +1,7 @@
 import {defineConfig} from "vitest/config";
 import {fileURLToPath} from "node:url";
 
-const uiDir = fileURLToPath(new URL("./src/shared/ui", import.meta.url));
+const uiDir = fileURLToPath(new URL("./packages/ui/src", import.meta.url));
 const sharedDir = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 export default defineConfig({
@@ -15,7 +15,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     // 组件也走测试：SettingsPage 这类页面只有渲染一次才知道 provider/路由接错没有。
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "packages/ui/src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
     clearMocks: true,
   },

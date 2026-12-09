@@ -25,6 +25,8 @@ export type UiLocale = {
   showPassword: string;
   hidePassword: string;
   expandOptions: string;
+  copy: string;
+  copied: string;
 };
 
 export const zhCN: UiLocale = {
@@ -45,6 +47,8 @@ export const zhCN: UiLocale = {
   showPassword: "显示密码",
   hidePassword: "隐藏密码",
   expandOptions: "展开选项",
+  copy: "复制",
+  copied: "已复制",
 };
 
 export const enUS: UiLocale = {
@@ -65,6 +69,8 @@ export const enUS: UiLocale = {
   showPassword: "Show password",
   hidePassword: "Hide password",
   expandOptions: "Expand options",
+  copy: "Copy",
+  copied: "Copied",
 };
 
 const LocaleContext = createContext<UiLocale>(zhCN);

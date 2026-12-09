@@ -10,7 +10,7 @@
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import type {Agent} from "../../types";
-import {DiceAvatar} from "../ui/DiceAvatar";
+import {DiceAvatar} from "@ui/DiceAvatar";
 
 export function AgentAvatar({
   agent,

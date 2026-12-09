@@ -1,7 +1,7 @@
 # UI tokens 与组件样式规格
 
 > 新建组件前先读这一页。它回答一个问题：**这个组件该长什么样，颜色/尺寸该从哪来。**
-> 规格的唯一定义处是 `frontend/src/shared/ui/tokens.css`（三套主题的全部 CSS 变量）和 `frontend/src/shared/ui/kit.css`（尺寸与组件样式），本文只做索引与约定。
+> 规格的唯一定义处是 `frontend/packages/ui/src/tokens.css`（三套主题的全部 CSS 变量）和 `frontend/packages/ui/src/kit.css`（尺寸与组件样式），本文只做索引与约定。
 
 ## 1. 主题机制
 
@@ -145,7 +145,7 @@
 | 登录页渐变主视觉 | `desktop.css` `.login-*`（`#052b22 → #07513f → #07785a` 等约 24 行） | 品牌固定观感，深色主题下也是同一张图 |
 | 首页/登录遮罩与强投影 | `desktop.css` `.login-card`（`0 24px 60px rgba(15,55,43,.06)`）、`.command-dialog` 遮罩 | 只在深色底上出现，与 token 化的阴影口径不同 |
 | git 语义调色板 | `git.css` `.git-status` / `.git-diff-*`（绿 `#1a7f4b`、红 `#b4322a`、琥珀 `#d99b1f`、蓝 `#2f6fb5` 四色及其 dark 变体） | 与 git 客户端/GitHub 配色一致；四色各自带 `[data-scheme="dark"]` 变体，已在文件内闭环 |
-| 头像 canvas 绘制 | `shared/ui/BuiltinAvatar.tsx` `fillStyle` | 读不到 CSS 变量 |
+| 头像 canvas 绘制 | `packages/ui/src/BuiltinAvatar.tsx` `fillStyle` | 读不到 CSS 变量 |
 
 ## 7. 已知遗留
 
@@ -163,10 +163,10 @@
 
 ## 9. 组件 API 原则
 
-`shared/ui/kit` 里**不允许出现“接受但忽略”的 prop**——它的形态模仿 antd，调用方会默认属性生效，静默丢弃比不支持更糟。
+`packages/ui/src/kit` 里**不允许出现“接受但忽略”的 prop**——它的形态模仿 antd，调用方会默认属性生效，静默丢弃比不支持更糟。
 
 - 新增 prop 必须同时落三处：类型、实现、必要的 CSS；否则不要加进类型。
-- 旧代码里 `void someProp;` 的写法已在本轮清零，`grep -n 'void [a-z]*;' shared/ui/kit.tsx` 应为 0 命中。
+- 旧代码里 `void someProp;` 的写法已在本轮清零，`grep -n 'void [a-z]*;' packages/ui/src/kit.tsx` 应为 0 命中。
 - 本轮补齐的 prop：`Empty.image`（含 `PRESENTED_IMAGE_SIMPLE` 小插画）、`Table.pagination`（传对象即渲染分页条）、`Tag.bordered`（`false` 去掉描边）、`Drawer.destroyOnHidden`（`false` 时 `Portal keepMounted`）、`Tooltip.trigger`（支持 `click`）、`Slider.tooltip`（拖动气泡）。
 - 本轮删除的无效 prop：`Collapse.size`、`Collapse.ghost`、`Progress.status`（调用方唯一一处 `size="small" ghost` 已在 `ChatPanel.tsx` 清理）。
 
@@ -174,15 +174,15 @@
 
 | 别名 | 指向 | 能放什么 |
 |---|---|---|
-| `@ui`、`@ui/*` | `src/shared/ui` | **设计系统**：`kit`（基础控件）、`controls`、`shadcn`、`BuiltinAvatar`、`DiceAvatar`。不允许 import `api` / `stores` / `preferences` / 业务 `types` |
+| `@ui`、`@ui/*` | `packages/ui/src` | **设计系统**：`kit`（基础控件）、`controls`、`shadcn`、`BuiltinAvatar`、`DiceAvatar`。不允许 import `api` / `stores` / `preferences` / 业务 `types` |
 | `@shared/*` | `src/shared/*` | **应用层共享件**：`app/AgentAvatar`、`app/UserAvatar`、`app/VisibleWatermark`、`app/ArtifactImage`、`editor/monaco` |
 
 判定规则：**一个组件只要 import 了 `api` / `stores` / `preferences` / 业务类型，它就不是设计系统的一部分**，放 `@shared/app`。
 
-`src/shared/ui` 已按组拆分（对外仍只有 `@ui` / `@ui/kit` 两个入口，`kit.tsx` 只剩 61 行再导出）：
+`packages/ui/src` 已按组拆分（对外仍只有 `@ui` / `@ui/kit` 两个入口，`kit.tsx` 只剩 61 行再导出）：
 
 ```text
-shared/ui/
+packages/ui/src/
   index.ts          @ui 入口：kit + BuiltinAvatar + DiceAvatar
   tokens.css        三套主题的全部 CSS 变量（128 行，随 @ui 分发）
   kit.tsx           汇总层（61 行，纯再导出；先 import tokens.css 再 import kit.css）
@@ -197,15 +197,18 @@ shared/ui/
 
 拆分后 `kit.tsx` 从 2088 行降到 61 行，最大单文件是 `data/table.tsx` 263 行。
 
-内部实现放在 `src/shared/ui/internal/`：`cx`（className 拼接）、`types`（`Size` / `Option`）、`Floating`（浮层定位与关闭）、`toast`（Toast 队列上下文）。这些不对外，`kit.tsx` 通过相对路径引用它们，组件对外 API 不变。
+`frontend/packages/ui/package.json` 是**源码包**清单（`name: @prism/ui`，`private: true`，`main` 直接指向 `src/index.ts`）：不产出构建物，靠 vite/vitest/tsconfig 的 `@ui` alias 解析。这样做的收益是边界物理化（`packages/ui/src` 里不可能 import 到 app 代码），并且将来真要发布时，只差一个 `tsup`/`vite build` 和把 alias 换成包名。
 
-`src/shared/ui/index.ts` 是 `@ui` 的入口，只汇总 `kit` + `BuiltinAvatar` + `DiceAvatar`；`controls` 与 `shadcn` 因与 `kit` 有同名导出（`Button`/`Dialog`/`Input`）不并入，需要时用 `@ui/controls`、`@ui/shadcn`。
+
+内部实现放在 `packages/ui/src/internal/`：`cx`（className 拼接）、`types`（`Size` / `Option`）、`Floating`（浮层定位与关闭）、`toast`（Toast 队列上下文）。这些不对外，`kit.tsx` 通过相对路径引用它们，组件对外 API 不变。
+
+`packages/ui/src/index.ts` 是 `@ui` 的入口，只汇总 `kit` + `BuiltinAvatar` + `DiceAvatar`；`controls` 与 `shadcn` 因与 `kit` 有同名导出（`Button`/`Dialog`/`Input`）不并入，需要时用 `@ui/controls`、`@ui/shadcn`。
 
 迁移状态（2026-12 已完成）：
 
-- 全库 `../shared/ui/*` 相对引用 **0 处**：`kit` / `shadcn` / `controls` 共 85 个文件、147 条 import 已改为 `@ui/*`。
-- `shared/ui` 下的 5 个兼容 shim（AgentAvatar / UserAvatar / VisibleWatermark / ArtifactImage / monaco）已删除；实现分别落在 `shared/app/*` 与 `shared/editor/monaco.ts`。
-- 两个依赖应用层的测试已随组件迁到 `shared/app/`：`ArtifactImage.test.tsx`、`VisibleWatermark.test.tsx`。现在 `shared/ui` 里不再有任何 `api` / `stores` / `preferences` 依赖。
+- 全库 `../packages/ui/src/*` 相对引用 **0 处**：`kit` / `shadcn` / `controls` 共 85 个文件、147 条 import 已改为 `@ui/*`。
+- `packages/ui/src` 下的 5 个兼容 shim（AgentAvatar / UserAvatar / VisibleWatermark / ArtifactImage / monaco）已删除；实现分别落在 `shared/app/*` 与 `shared/editor/monaco.ts`。
+- 两个依赖应用层的测试已随组件迁到 `shared/app/`：`ArtifactImage.test.tsx`、`VisibleWatermark.test.tsx`。现在 `packages/ui/src` 里不再有任何 `api` / `stores` / `preferences` 依赖。
 
 `tsconfig.json` 的 `paths` 必须写成相对路径（`./src/...`）且**不能带 `baseUrl`** —— TypeScript 7 已移除 `baseUrl`，写成 `"src/..."` 会直接报 TS5102/TS5090。
 
@@ -222,7 +225,7 @@ if (!(await confirmDialog({title: t(确定删除？), danger: true}))) return;
 - 宿主：必须在 `<App>`（`UIApp`）内使用，由它挂载确认框；没有宿主时退化为 `window.confirm`，所以单测里不会挂起。
 - 选项：`title`、`description`、`okText`、`cancelText`、`danger`（危险操作时确认按钮走 `--danger` 色）。
 - 返回：`Promise<boolean>`，点确定 `true`、取消/关闭/点遮罩 `false`。
-- 已有测试：`src/shared/ui/confirmDialog.test.tsx`（确定 / 取消 / 无宿主回退三条用例）。
+- 已有测试：`packages/ui/src/confirmDialog.test.tsx`（确定 / 取消 / 无宿主回退三条用例）。
 
 ## 12. 文案与语言（设计系统内建，不依赖业务 i18n）
 
@@ -240,7 +243,7 @@ const {language} = usePreferences();
 - 自定义：实现 `UiLocale` 类型传进去即可（`close / confirm / cancel / clear / loading / noData / pageSize / prevPage / nextPage / selectPlaceholder / emptyOptions / search / showPassword / hidePassword / expandOptions` 等 17 项）。
 - 已覆盖的组件：`Modal`、`Popconfirm`、`Drawer`、`Pagination`、`Table` 空态、`Spin`、`Input`（清除/搜索/密码显隐）、`Select`（占位符/空态/移除）、`AutoComplete`、`controls.tsx` 的 `Dialog`。
 - 应用入口 `App.tsx` 已按语言设置注入，英文界面不再出现中文按钮。
-- 测试：`src/shared/ui/locale.test.tsx`（默认中文 / 切英文后确认框与分页跟随）。
+- 测试：`packages/ui/src/locale.test.tsx`（默认中文 / 切英文后确认框与分页跟随）。
 
 ## 13. Tag 色板
 

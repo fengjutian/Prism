@@ -8,6 +8,7 @@
   "files": {
     "includes": [
       "src/**",
+      "packages/ui/src/**",
       "vite.config.ts",
       "vitest.config.ts",
       "tsconfig.json",
@@ -76,10 +77,10 @@
             "patterns": [
               {
                 "group": [
-                  "**/shared/ui/*",
-                  "**/shared/ui"
+                  "**/packages/ui/src/*",
+                  "**/packages/ui/**"
                 ],
-                "message": "设计系统请用 @ui/* 别名引用，不要用相对路径穿透到 shared/ui（见 docs/ui-tokens.md 第 10 节）。"
+                "message": "设计系统请用 @ui/* 别名引用，不要用相对路径穿透到 packages/ui（见 docs/ui-tokens.md 第 10 节）。"
               }
             ]
           }

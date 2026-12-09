@@ -13,6 +13,8 @@ export {AutoComplete} from "./form/autocomplete";
 export {Button} from "./form/button";
 export type {ButtonProps} from "./form/button";
 export {Checkbox} from "./form/checkbox";
+export {CopyButton} from "./form/copyButton";
+export type {CopyButtonProps} from "./form/copyButton";
 export {Field} from "./form/field";
 export {Input} from "./form/input";
 export type {InputProps} from "./form/input";

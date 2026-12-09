@@ -12,7 +12,7 @@
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {useProfile} from "../../stores/profile";
-import {BuiltinAvatar, defaultBuiltinAvatar} from "../ui/BuiltinAvatar";
+import {BuiltinAvatar, defaultBuiltinAvatar} from "@ui/BuiltinAvatar";
 
 export function UserAvatar({
   size = 20,

@@ -1,5 +1,5 @@
 import {useAuth} from "../../stores/auth";
-import "../ui/watermark.css";
+import "@ui/watermark.css";
 
 /**
  * 可见水印 / 文档指纹的展示层。

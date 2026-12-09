@@ -2,7 +2,7 @@ import {defineConfig, loadEnv} from "vite";
 import react from "@vitejs/plugin-react";
 import {fileURLToPath} from "node:url";
 
-const uiDir = fileURLToPath(new URL("./src/shared/ui", import.meta.url));
+const uiDir = fileURLToPath(new URL("./packages/ui/src", import.meta.url));
 const sharedDir = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 export default defineConfig(({mode}) => {
