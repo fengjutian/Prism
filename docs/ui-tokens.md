@@ -241,3 +241,18 @@ const {language} = usePreferences();
 - 已覆盖的组件：`Modal`、`Popconfirm`、`Drawer`、`Pagination`、`Table` 空态、`Spin`、`Input`（清除/搜索/密码显隐）、`Select`（占位符/空态/移除）、`AutoComplete`、`controls.tsx` 的 `Dialog`。
 - 应用入口 `App.tsx` 已按语言设置注入，英文界面不再出现中文按钮。
 - 测试：`src/shared/ui/locale.test.tsx`（默认中文 / 切英文后确认框与分页跟随）。
+
+## 13. Tag 色板
+
+`<Tag color>` 只接受 `TagColor` 联合类型（导出在 `@ui/kit`），传错会在编译期报错：
+
+| 值 | 映射到 |
+|---|---|
+| `success` / `processing` / `green` | `--accent` / `--accent-soft` |
+| `error` / `red` | `--error-surface` / `--error-line` / `--error-ink` |
+| `warning` / `orange` / `gold` | `--warn-surface` / `--warn-line` / `--warn-ink` |
+| `blue` | `--notice-*` |
+| `purple` | `--purple-*`（技能标签） |
+| `default` / 不传 | `--line` + `--subtle` 中性色 |
+
+`green` / `orange` / `red` / `gold` 是 **antd 风格别名**，映射到上面的语义 token，三套主题自动跟随。2026-12 之前这些色名没有对应的 CSS 类，有 16 处 `<Tag color=orange>` 之类的写法在界面里**静默渲染成灰底**——现在补上了类名，并且类型收窄到 `TagColor`，再写错就编不过。
