@@ -138,7 +138,8 @@ export function ToolsPanel({
   const [auditResource, setAuditResource] = useState("");
   const [chain, setChain] = useState<AuditVerifyResult | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
+  const [target] = useState(() => new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search));
+  const [agentId, setAgentId] = useState(target.get("agent") || agents[0]?.id || "");
   const [agentToolsPage, setAgentToolsPage] = useState(1);
   const [agentToolsPageSize, setAgentToolsPageSize] = useState(8);
   const {message} = App.useApp();
@@ -152,7 +153,13 @@ export function ToolsPanel({
   const [needsApproval, setNeedsApproval] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("registered");
+  const [activeTab, setActiveTab] = useState(target.has("tool") ? "policy" : "registered");
+  const [focusedTool, setFocusedTool] = useState(target.get("tool"));
+  useEffect(() => {
+    if (!focusedTool || agentId !== target.get("agent")) return;
+    const index = agentTools.findIndex(row => row.name === focusedTool);
+    if (index >= 0) setAgentToolsPage(Math.floor(index / agentToolsPageSize) + 1);
+  }, [focusedTool, agentId, agentTools, agentToolsPageSize, target]);
   // 端点故障与「确实没有」必须分开：静默降级成空列表，会让 MCP 挂了
   // 看起来像「没配」——用户于是去配一个其实已经配好的东西。
   const [failed, setFailed] = useState({plugins: false, hooks: false, mcp: false});
@@ -1434,6 +1441,7 @@ export function ToolsPanel({
                   onChange={(id) => {
                     setAgentToolsPage(1);
                     setAgentId(id);
+                    setFocusedTool(null);
                   }}
                   disabled={busy}
                   style={{width: "100%", marginBottom: 14}}
@@ -1441,6 +1449,7 @@ export function ToolsPanel({
                   options={agents.map((item) => ({value: item.id, label: item.name}))}
                 />
                 <Table<AgentTool>
+                  rowClassName={row => row.name === focusedTool ? "ant-table-row-selected" : ""}
                   rowKey="name"
                   size="small"
                   columns={agentToolColumns}
@@ -1469,6 +1478,7 @@ export function ToolsPanel({
                     showTotal={(count) => t("共 {0} 个工具", count)}
                     onChange={(page, pageSize) => {
                       setAgentToolsPage(pageSize === agentToolsPageSize ? page : 1);
+                      setFocusedTool(null);
                       setAgentToolsPageSize(pageSize);
                     }}
                   />

@@ -21,6 +21,9 @@ def test_run_is_persisted_with_metrics(client, conversation):
     assert run["conversation_id"] == conversation["id"]
     assert run["iterations"] == 1
     assert run["tool_calls"] == 0
+    report = client.get(f"/api/v1/runs/{run_id}/timeline").json()
+    assert report["run_id"] == run_id and report["steps"] == []
+    assert client.get(f"/api/v1/runs/{run_id}/preview-checks").json() == {"items": []}
     assert run["answer_chars"] > 0
     assert run["prompt_chars"] > 0
     assert run["finished_at"] is not None

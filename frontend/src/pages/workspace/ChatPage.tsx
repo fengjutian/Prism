@@ -106,7 +106,7 @@ export function ChatPage() {
       changeDraftKnowledgeBases={setDraftKnowledgeBases}
       draftKnowledgeFilters={draftKnowledgeFilters}
       changeDraftKnowledgeFilters={setDraftKnowledgeFilters}
-      send={async (files, artifactIds) => {
+      send={async (files, artifactIds, replayText) => {
         if (starting.current || !activeAgent) return false;
         if (!useChat.getState().conversation) {
           starting.current = true;
@@ -129,6 +129,7 @@ export function ChatPage() {
         setApprovals((current) => ({...current, [target.id]: undefined}));
         return await send(files, {
           artifactIds,
+          replayText,
           onApprovalRequired: (_tool, id) => {
             setApprovals((current) => ({...current, [target.id]: id}));
           },

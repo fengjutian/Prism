@@ -125,6 +125,14 @@ def test_policy_creation_is_audited(client, allow_echo):
 # ---------------------------------------------------------------------------
 
 
+def test_replication_preflight_reports_missing_and_policy(client, agent):
+    response = client.get(f"/api/v1/agents/{agent['id']}/replication-preflight?mode=ask")
+    assert response.status_code == 200, response.text
+    rows = {item["name"]: item for item in response.json()["checks"]}
+    assert set(rows) >= {"browser.navigate", "browser.dom_tree", "local_directory.create", "workspace.preview.start"}
+    assert all(row["reason"] and row["stage"] for row in rows.values())
+
+
 def test_agent_tools_default_deny(client, agent, echo_tool):
     page = client.get(f"/api/v1/agents/{agent['id']}/tools").json()
 

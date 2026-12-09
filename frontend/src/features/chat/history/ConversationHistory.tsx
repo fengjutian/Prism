@@ -15,6 +15,8 @@ import {api} from "../../../api";
 import type {Conversation, ConversationVersion} from "../../../types";
 import {usePreferences} from "../../../preferences/Preferences";
 import {time} from "../../../shared/format";
+import {RunTimings} from "./RunTimings";
+import {ResumeWork} from "../ResumeWork";
 
 const SOURCE_LABEL: Record<string, string> = {auto: "自动", manual: "手动", fork: "分叉"};
 
@@ -30,12 +32,16 @@ export function ConversationHistory({
   onOpenChange,
   onRestored,
   onError,
+  resume,
+  sending,
 }: {
   conversationId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRestored: (conversation: Conversation) => void;
   onError: (error: unknown) => void;
+  resume?: (text:string)=>Promise<boolean>;
+  sending?:boolean;
 }) {
   const {t, language} = usePreferences();
   const [versions, setVersions] = useState<ConversationVersion[]>([]);
@@ -97,6 +103,9 @@ export function ConversationHistory({
       }
     >
       <div className="conversation-history">
+        {open && <RunTimings key={conversationId} id={conversationId}/>}
+        {open && resume && <ResumeWork key={conversationId} id={conversationId} disabled={!!sending}
+          send={async text=>{const sent=await resume(text); if(sent) onOpenChange(false); return sent;}}/>}
         <Alert type="info" showIcon message={t("每轮对话后自动存一版；恢复会新建一个会话，原会话不变。")} />
         <div className="conversation-history-save">
           <Input

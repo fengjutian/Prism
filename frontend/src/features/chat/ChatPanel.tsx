@@ -12,6 +12,8 @@ import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent, Artifact, Conversation, KnowledgeDocumentMetadata, Message} from "../../types";
 import {ChatComposer} from "./composer/ChatComposer";
+import {ToolPreflight} from "./ToolPreflight";
+import {ResumeWork} from "./ResumeWork";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages} from "./messages/ChatMessages";
@@ -57,7 +59,7 @@ interface ChatPanelProps {
   draftKnowledgeFilters?: KnowledgeDocumentMetadata;
   changeDraftKnowledgeFilters?: (filters: KnowledgeDocumentMetadata) => void;
   setInput: (value: string) => void;
-  send: (files?: readonly File[], artifactIds?: readonly string[]) => Promise<boolean>;
+  send: (files?: readonly File[], artifactIds?: readonly string[], replayText?: string) => Promise<boolean>;
 }
 
 /** 对话工作区：会话列表 + 消息区 + 输入框。 */
@@ -266,6 +268,7 @@ export function ChatPanel({
                 <Bot size={24} strokeWidth={1.75} />
               </span>
               <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
+              {activeAgent && <ToolPreflight agentId={activeAgent.id} mode={mode} />}
               {/* 专家的欢迎语与快捷提示：新工作区的默认 Agent 就是专家，
                 这两块内容随模板落库（见 expert_meta），这里只负责呈现。 */}
               {activeAgent?.welcome_message && (
@@ -348,6 +351,7 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
+                {activeAgent && <ToolPreflight agentId={activeAgent.id} mode={mode} />}
                 {activeAgent && (
                   <TextAssist
                     key={`title-${conversation.id}`}
@@ -496,6 +500,7 @@ export function ChatPanel({
                       {interruptedReply.actionLabel ?? t("重试")}
                     </Button>
                   )}
+                  <ResumeWork key={conversation.id} id={conversation.id} disabled={busy || preparing} send={text=>send(undefined,undefined,text)}/>
                 </div>
               )}
               {!messages.length &&
@@ -516,6 +521,8 @@ export function ChatPanel({
             <ConversationHistory
               conversationId={conversation.id}
               open={historyOpen}
+              sending={busy || preparing}
+              resume={text=>send(undefined,undefined,text)}
               onOpenChange={setHistoryOpen}
               onRestored={openConversation}
               onError={(error) => useUi.getState().handle(error)}

@@ -36,6 +36,33 @@ from app.services.tooling.tool_offload import ARTIFACT_TOOL_NAMES
 router = APIRouter()
 
 
+@router.get("/agents/{agent_id}/replication-preflight")
+def replication_preflight(agent_id: str, mode: str = "craft",
+                          _principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)):
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
+    engine = PolicyEngine(db)
+    checks = []
+    for name in ("browser.navigate", "browser.dom_tree", "local_directory.create", "local_directory.modify",
+                 "workspace.preview.start", "shell.exec"):
+        tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
+        reason, stage = "工具未注册", "registration"
+        if tool:
+            decision = engine.evaluate_tool(agent_id=agent.id, tool=tool)
+            if not tool.enabled:
+                reason, stage = "工具已停用", "registration"
+            elif not decision.allowed:
+                reason, stage = decision.reason, "policy"
+            elif agent.tool_names and name not in agent.tool_names:
+                reason, stage = "当前 Agent 未绑定该工具", "binding"
+            elif mode in {"ask", "plan"} and not tool.read_only:
+                reason, stage = "当前模式仅允许只读工具", "mode"
+            else:
+                reason, stage = decision.reason, "ready"
+        checks.append({"name": name, "stage": stage, "reason": reason})
+    return {"checks": checks}
+
+
 @router.get(
     "/agents/{agent_id}/tools",
     response_model=Page[AgentToolRead],

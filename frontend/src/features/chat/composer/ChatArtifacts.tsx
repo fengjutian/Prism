@@ -9,6 +9,7 @@ import {Button, Drawer, Modal, Space, Spin, Tabs} from "@ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview, WorkspaceChanges} from "../../../types";
 import {WorkspaceBrowser} from "./WorkspaceBrowser";
+import {CompareScreenshots} from "./CompareScreenshots";
 
 /** 服务端单页上限是 200；这里按页拉完，保证「全部产物」真的全都在列表里。 */
 const pageSize = 200;
@@ -137,6 +138,7 @@ export function ChatArtifacts({
           className="artifact-drawer-tabs"
           defaultActiveKey="files"
           items={[
+            {key:"compare", label:t("并排验收"), children:<CompareScreenshots agentId={agentId} conversationId={conversationId}/>},
             {
               key: "files",
               icon: <FolderTree size={15} />,

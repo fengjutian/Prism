@@ -987,7 +987,16 @@ export const api = {
   }) => request<Tool>("/tools", {method: "POST", body: JSON.stringify(data)}),
   updateTool: (id: string, patch: {enabled?: boolean; description?: string}) =>
     request<Tool>(`/tools/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
-  agentTools: (agentId: string) => request<Page<AgentTool>>(`/agents/${agentId}/tools`),
+  agentTools: async (agentId: string) => {
+    const url = `/agents/${agentId}/tools?limit=200`;
+    const page = await request<Page<AgentTool>>(url);
+    while (page.items.length < page.total) {
+      const next = await request<Page<AgentTool>>(`${url}&offset=${page.items.length}`);
+      if (!next.items.length) break;
+      page.items.push(...next.items);
+    }
+    return page;
+  },
 
   plugins: () => request<Plugin[]>("/tools/plugins"),
   registerPlugin: (name: string) =>
