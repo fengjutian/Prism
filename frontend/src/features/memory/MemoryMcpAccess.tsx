@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Checkbox, Input, Typography} from "@ui/kit";
+import {CopyButton, Button, Checkbox, Input, Typography} from "@ui/kit";
 import {api} from "../../api";
 import type {MemoryToken} from "../../types";
 import {time} from "../../shared/format";
@@ -8,7 +8,6 @@ import {usePreferences} from "../../preferences/Preferences";
 /** 终端接入：地址 + 配置 + 令牌（只读/读写，可吊销）。 */
 export function MemoryMcpAccess() {
   const {t, language} = usePreferences();
-  const [copied, setCopied] = useState(false);
   const [tokens, setTokens] = useState<MemoryToken[]>([]);
   const [label, setLabel] = useState("cursor");
   const [readOnly, setReadOnly] = useState(true);
@@ -36,16 +35,6 @@ export function MemoryMcpAccess() {
   useEffect(() => {
     void reload();
   }, [reload]);
-
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
 
   async function create() {
     if (busy || !label.trim()) return;
@@ -81,9 +70,7 @@ export function MemoryMcpAccess() {
         <Typography.Text code>{endpoint}</Typography.Text>
       </p>
       <pre className="memory-mcp-config">{config}</pre>
-      <Button size="small" onClick={() => void copy(config)}>
-        {copied ? t("已复制") : t("复制配置")}
-      </Button>
+      <CopyButton value={config} label={t("复制配置")} size="small" />
 
       <h4>{t("终端令牌")}</h4>
       {error && <p role="alert">{error}</p>}
@@ -105,9 +92,7 @@ export function MemoryMcpAccess() {
         <div className="memory-token-created">
           <p className="muted">{t("明文只显示这一次，请立即复制。")}</p>
           <Typography.Text code>{created}</Typography.Text>
-          <Button size="small" onClick={() => void copy(created)}>
-            {t("复制令牌")}
-          </Button>
+          <CopyButton value={created} label={t("复制令牌")} size="small" />
         </div>
       )}
       {tokens.map((token) => (

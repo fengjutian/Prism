@@ -259,3 +259,17 @@ const {language} = usePreferences();
 | `default` / 不传 | `--line` + `--subtle` 中性色 |
 
 `green` / `orange` / `red` / `gold` 是 **antd 风格别名**，映射到上面的语义 token，三套主题自动跟随。2026-12 之前这些色名没有对应的 CSS 类，有 16 处 `<Tag color=orange>` 之类的写法在界面里**静默渲染成灰底**——现在补上了类名，并且类型收窄到 `TagColor`，再写错就编不过。
+
+## 14. CopyButton
+
+写剪贴板、成功态、定时复位、失败兜底收在一个组件里，不要再在页面里重复写 `setCopied` / `setTimeout`：
+
+```tsx
+<CopyButton value={item.id} label={t("复制 ID")} size="small" onError={onError} />
+```
+
+- `value`（必填）：要写入的文本。
+- `label`：显示文案；不传则只显示图标，用 `aria-label`（文案取 `UiLocale.copy` / `UiLocale.copied`）兜底无障碍。
+- `onCopied` / `onError`：接 toast 或错误上报；不传则静默失败。
+- `feedbackMs`：成功态时长，默认 1500ms。
+- 已迁移：`MemoryMcpAccess`（2 处）、`ArtifactPanel`、`ReplyActions`、`ChannelsPanel`、`InvitationsPanel`。`GitPanel` 的提交哈希按钮内部还有 `<code>`，暂保留自绘 `<button>`。

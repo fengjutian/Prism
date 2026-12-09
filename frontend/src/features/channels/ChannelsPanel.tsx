@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {
+  CopyButton,
   Alert,
   App,
   Button,
@@ -242,16 +243,6 @@ export function ChannelsPanel({
     }
   }
 
-  async function copyWebhook(channel: Channel) {
-    const url = `${serverOrigin()}${channel.webhook_path}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      message.success(t("回调地址已复制。"));
-    } catch {
-      message.info(url);
-    }
-  }
-
   const columns: TableColumnsType<Channel> = [
     {
       title: t("名称"),
@@ -282,9 +273,13 @@ export function ChannelsPanel({
       render: (value: string, record: Channel) => (
         <Space>
           <Typography.Text code>{value}</Typography.Text>
-          <Button size="small" onClick={() => void copyWebhook(record)}>
-            {t("复制")}
-          </Button>
+          <CopyButton
+            value={`${serverOrigin()}${record.webhook_path}`}
+            label={t("复制")}
+            size="small"
+            onCopied={() => message.success(t("回调地址已复制。"))}
+            onError={() => message.info(`${serverOrigin()}${record.webhook_path}`)}
+          />
         </Space>
       ),
     },

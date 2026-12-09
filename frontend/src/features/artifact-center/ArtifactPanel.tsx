@@ -1,5 +1,18 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography} from "@ui/kit";
+import {
+  CopyButton,
+  Button,
+  Card,
+  Empty,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {Archive, CircleHelp, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
@@ -25,7 +38,6 @@ export function ArtifactPanel({
   const [levelFilter, setLevelFilter] = useState<"" | SensitivityLevel>("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState("");
   const [focused, setFocused] = useState(initialFocus);
   const [preview, setPreview] = useState<{
     filename: string;
@@ -82,17 +94,6 @@ export function ArtifactPanel({
       onError(err);
     } finally {
       setPreviewing(false);
-    }
-  }
-
-  async function copyId(item: Artifact) {
-    try {
-      if (!navigator.clipboard) throw new Error(t("当前环境不支持剪贴板"));
-      await navigator.clipboard.writeText(item.id);
-      setCopied(item.id);
-      setTimeout(() => setCopied((current) => (current === item.id ? "" : current)), 1500);
-    } catch (err) {
-      onError(err);
     }
   }
 
@@ -170,9 +171,7 @@ export function ArtifactPanel({
               {t("预览")}
             </Button>
           )}
-          <Button size="small" onClick={() => void copyId(item)}>
-            {copied === item.id ? t("已复制") : t("复制 ID")}
-          </Button>
+          <CopyButton value={item.id} label={t("复制 ID")} size="small" onError={onError} />
         </Space>
       ),
     },

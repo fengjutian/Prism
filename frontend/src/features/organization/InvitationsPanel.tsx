@@ -1,8 +1,8 @@
 import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@ui/kit";
+import {CopyButton, Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
-import {Copy, MailPlus} from "lucide-react";
+import {MailPlus} from "lucide-react";
 import {api} from "../../api";
 import type {Invitation, InvitationCreated} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -75,15 +75,6 @@ export function InvitationsPanel({onError}: {onError: (error: unknown) => void})
       await reload();
     } catch (error) {
       onError(error);
-    }
-  }
-
-  async function copyToken() {
-    if (!created) return;
-    try {
-      await navigator.clipboard.writeText(created.token);
-    } catch {
-      /* 剪贴板不可用时用户仍能手动选中 */
     }
   }
 
@@ -179,9 +170,7 @@ export function InvitationsPanel({onError}: {onError: (error: unknown) => void})
             <Space direction="vertical" size={6}>
               <Typography.Text code>{created.token}</Typography.Text>
               <Space size="small">
-                <Button size="small" icon={<Copy size={14} />} onClick={() => void copyToken()}>
-                  {t("复制令牌")}
-                </Button>
+                <CopyButton value={created.token} label={t("复制令牌")} size="small" />
                 <span className="muted">{t("收件人：{0}", created.email)}</span>
               </Space>
             </Space>

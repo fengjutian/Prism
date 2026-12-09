@@ -1,9 +1,9 @@
-import {BookPlus, Copy, Download, RotateCcw, Trash2} from "lucide-react";
+import {BookPlus, Download, RotateCcw, Trash2} from "lucide-react";
 import {useState} from "react";
 import {api} from "../../../api";
 import {useWordDownload} from "../useWordDownload";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Button, Popconfirm} from "@ui/kit";
+import {CopyButton, Button, Popconfirm} from "@ui/kit";
 import {Dialog} from "@ui/controls";
 import {useChat} from "../../../stores/chat";
 import {useUi} from "../../../stores/ui";
@@ -54,20 +54,13 @@ export function ReplyActions({
       >
         {t("导出 Word")}
       </Button>
-      <Button
-        type="text"
+      <CopyButton
+        value={content}
+        label={t("复制")}
         size="small"
-        icon={<Copy size={14} />}
         disabled={working}
-        onClick={() =>
-          void perform(async () => {
-            await navigator.clipboard.writeText(content);
-            useUi.getState().setNotice(t("已复制 Markdown"));
-          })
-        }
-      >
-        {t("复制")}
-      </Button>
+        onCopied={() => useUi.getState().setNotice(t("已复制 Markdown"))}
+      />
       <Button
         type="text"
         size="small"
