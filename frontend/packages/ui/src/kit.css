@@ -233,6 +233,16 @@
   gap: 6px;
   min-width: 0;
 }
+.ui-field-required {
+  margin-left: 3px;
+  color: var(--danger);
+}
+.ui-field.is-invalid .ui-input-wrap,
+.ui-field.is-invalid .ui-textarea,
+.ui-field.is-invalid .ui-select-trigger {
+  border-color: var(--error-line);
+}
+
 .ui-field-label {
   font-size: 13px;
   font-weight: 600;
