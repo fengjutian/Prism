@@ -27,6 +27,8 @@ export type UiLocale = {
   expandOptions: string;
   copy: string;
   copied: string;
+  selectAll: string;
+  selectRow: string;
 };
 
 export const zhCN: UiLocale = {
@@ -49,6 +51,8 @@ export const zhCN: UiLocale = {
   expandOptions: "展开选项",
   copy: "复制",
   copied: "已复制",
+  selectAll: "全选",
+  selectRow: "选择此行",
 };
 
 export const enUS: UiLocale = {
@@ -71,6 +75,8 @@ export const enUS: UiLocale = {
   expandOptions: "Expand options",
   copy: "Copy",
   copied: "Copied",
+  selectAll: "Select all",
+  selectRow: "Select row",
 };
 
 const LocaleContext = createContext<UiLocale>(zhCN);

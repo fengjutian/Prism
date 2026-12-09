@@ -308,3 +308,28 @@ const columns: TableColumnsType<Run> = [
 - 排序是**纯前端**的：只对传进来的 `dataSource` 排序，不触发请求；服务端排序仍由调用方在 `onChange` 里处理（尚未实现，需要时再加 `onSortChange`）。
 - 列的 `key` 默认取 `dataIndex`，两列指向同一字段时请显式给 `key`，否则 React 会报重复 key。
 - 测试：`packages/ui/src/data/table.test.tsx`（只有 sorter 列出按钮 / 三态循环 / `aria-sort` 同步）。
+
+## 17. Table 行选择
+
+受控组件：传入当前选中 key 与回调，表头自动出现全选框（半选态由 `indeterminate` 表示）。
+
+```tsx
+const [selected, setSelected] = useState<string[]>([]);
+
+<Table
+  columns={cols}
+  dataSource={rows}
+  rowKey="id"
+  rowSelection={{
+    selectedRowKeys: selected,
+    onChange: (keys, rows) => setSelected(keys),
+    getCheckboxProps: (record) => ({disabled: !record.canDelete}),
+  }}
+/>
+```
+
+- `selectedRowKeys` / `onChange` 必填；`getCheckboxProps` 用来禁用个别行（禁用行不参与全选）。
+- 行的复选框会 `stopPropagation()`，避免触发 `onRow().onClick`。
+- 无障碍文案走 `UiLocale.selectAll` / `UiLocale.selectRow`（中英各一套）。
+- 空态 `colSpan` 会自动加 1；不传 `rowSelection` 时 DOM 与之前完全一致。
+- 测试：`packages/ui/src/data/tableSelection.test.tsx`（复选框数量 / 单行回传 / 全选与取消）。

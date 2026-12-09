@@ -42,6 +42,13 @@ export type TableProps<T> = {
   locale?: {emptyText?: ReactNode};
   onRow?: (record: T, index: number) => {onClick?: () => void};
   rowClassName?: (record: T, index: number) => string;
+  /** 开启行选择：传入选中的 key 与回调，表头会出现全选框。 */
+  rowSelection?: {
+    selectedRowKeys: string[];
+    onChange: (keys: string[], rows: T[]) => void;
+    /** 某些行不允许选中（例如无权限）。 */
+    getCheckboxProps?: (record: T) => {disabled?: boolean};
+  };
   size?: Size;
   style?: CSSProperties;
   className?: string;
@@ -60,6 +67,7 @@ export function Table<T extends object>({
   loading,
   pagination,
   scroll,
+  rowSelection,
   locale,
   onRow,
   rowClassName,
@@ -104,6 +112,35 @@ export function Table<T extends object>({
       return null;
     });
   };
+
+  const selectionEnabled = Boolean(rowSelection);
+  const selectedKeys = rowSelection?.selectedRowKeys ?? [];
+  const selectedSet = new Set(selectedKeys);
+  const selectableRows = rowSelection
+    ? dataSource.filter((record) => !rowSelection.getCheckboxProps?.(record).disabled)
+    : [];
+  const selectableKeys = selectableRows.map((record) => keyOf(record, 0));
+  const allSelected = selectableKeys.length > 0 && selectableKeys.every((key) => selectedSet.has(key));
+  const someSelected = selectableKeys.some((key) => selectedSet.has(key));
+
+  const toggleRow = (record: T) => {
+    if (!rowSelection) return;
+    const key = keyOf(record, 0);
+    const next = selectedSet.has(key) ? selectedKeys.filter((item) => item !== key) : [...selectedKeys, key];
+    rowSelection.onChange(
+      next,
+      dataSource.filter((item) => next.includes(keyOf(item, 0))),
+    );
+  };
+
+  const toggleAll = () => {
+    if (!rowSelection) return;
+    if (allSelected) {
+      rowSelection.onChange([], []);
+      return;
+    }
+    rowSelection.onChange(selectableKeys, selectableRows);
+  };
   return (
     <div className={cx("ui-table-wrap", size && `ui-table-${size}`, className)} style={style}>
       <div className="ui-table-scroll" style={scroll?.x ? {overflowX: "auto"} : undefined}>
@@ -114,6 +151,20 @@ export function Table<T extends object>({
         >
           <thead>
             <tr>
+              {selectionEnabled && (
+                <th className="ui-table-select">
+                  <input
+                    type="checkbox"
+                    className="ui-table-checkbox"
+                    checked={allSelected}
+                    aria-label={uiLocale.selectAll}
+                    ref={(node) => {
+                      if (node) node.indeterminate = someSelected && !allSelected;
+                    }}
+                    onChange={toggleAll}
+                  />
+                </th>
+              )}
               {columns.map((column, index) => {
                 const sortable = Boolean(column.sorter);
                 const active = sort?.key === columnKeyOf(column, index);
@@ -147,7 +198,7 @@ export function Table<T extends object>({
           <tbody>
             {dataSource.length === 0 ? (
               <tr className="ui-table-empty-row">
-                <td colSpan={Math.max(1, columns.length)}>
+                <td colSpan={Math.max(1, columns.length + (selectionEnabled ? 1 : 0))}>
                   {loading === "skeleton" ? (
                     <div className="ui-table-skeleton">
                       {Array.from({length: 5}, (_, rowIndex) => (
@@ -180,6 +231,19 @@ export function Table<T extends object>({
                     onClick={row.onClick}
                     style={row.onClick ? {cursor: "pointer"} : undefined}
                   >
+                    {selectionEnabled && (
+                      <td className="ui-table-select">
+                        <input
+                          type="checkbox"
+                          className="ui-table-checkbox"
+                          checked={selectedSet.has(keyOf(record, index))}
+                          disabled={rowSelection?.getCheckboxProps?.(record).disabled}
+                          aria-label={uiLocale.selectRow}
+                          onChange={() => toggleRow(record)}
+                          onClick={(event) => event.stopPropagation()}
+                        />
+                      </td>
+                    )}
                     {columns.map((column, cellIndex) => {
                       const raw = column.dataIndex == null ? undefined : (record as any)[column.dataIndex];
                       const content = column.render ? column.render(raw, record, index) : raw;

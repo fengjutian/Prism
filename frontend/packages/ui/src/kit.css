@@ -1742,6 +1742,17 @@
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
+.ui-table-select {
+  width: 44px;
+}
+.ui-table-checkbox {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .ui-table-sort {
   display: inline-flex;
   align-items: center;
