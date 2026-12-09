@@ -1,21 +1,11 @@
+import type {TagColor} from "@ui/kit";
 import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
 } from "@ui/shadcn";
 import {useCallback, useEffect, useState} from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Descriptions,
-  Empty,
-  Space,
-  Table,
-  Tag,
-  Typography,
-  Upload,
-} from "@ui/kit";
+import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "@ui/kit";
 import type {TableColumnsType, UploadProps} from "@ui/kit";
 import {Download, HardDriveDownload, RefreshCw, Upload as UploadIcon} from "lucide-react";
 import {backupApi, type BackupImportResult} from "../../api";
@@ -37,7 +27,7 @@ const labels: Readonly<Record<string, string>> = {
   cron_jobs: "定时任务",
 };
 
-const RUN_STATUS: Record<string, {label: string; color: string}> = {
+const RUN_STATUS: Record<string, {label: string; color: TagColor}> = {
   pending: {label: "排队中", color: "default"},
   running: {label: "进行中", color: "processing"},
   succeeded: {label: "成功", color: "success"},

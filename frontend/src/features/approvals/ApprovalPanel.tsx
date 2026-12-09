@@ -40,7 +40,9 @@ export function AskUserForm({
     return (
       <div className="chat-approval-running" role="status">
         <span>{t("已提交回答，Agent 正在继续任务…")}</span>
-        <Button size="small" onClick={() => void onStop()}>{t("停止任务")}</Button>
+        <Button size="small" onClick={() => void onStop()}>
+          {t("停止任务")}
+        </Button>
       </div>
     );
   }
@@ -114,12 +116,14 @@ export function AskUserForm({
                 onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
               />
             </details>
-          ) : <Input
-            value={values[index] ?? ""}
-            aria-label={question.question}
-            placeholder={t("输入回答")}
-            onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
-          />}
+          ) : (
+            <Input
+              value={values[index] ?? ""}
+              aria-label={question.question}
+              placeholder={t("输入回答")}
+              onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
+            />
+          )}
         </fieldset>
       ))}
       <Button type="primary" disabled={busy || sending} onClick={() => void submit()}>

@@ -4,10 +4,23 @@ import {Button, Modal} from "@ui/kit";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 
-const visibilityLabels = {direct: "直接可用", deferred: "需搜索加载", absent: "未提供", unknown: "无可核对的记录"};
+const visibilityLabels = {
+  direct: "直接可用",
+  deferred: "需搜索加载",
+  absent: "未提供",
+  unknown: "无可核对的记录",
+};
 type Check = {name: string; stage: string; reason: string; visibility?: keyof typeof visibilityLabels};
 
-export function ToolPreflight({agentId, mode, conversationId}: {agentId: string; mode: string; conversationId?: string}) {
+export function ToolPreflight({
+  agentId,
+  mode,
+  conversationId,
+}: {
+  agentId: string;
+  mode: string;
+  conversationId?: string;
+}) {
   const {t} = usePreferences();
   const [open, setOpen] = useState(false);
   const [checks, setChecks] = useState<Check[]>([]);
@@ -52,7 +65,14 @@ export function ToolPreflight({agentId, mode, conversationId}: {agentId: string;
                 </Link>
               </>
             )}
-            {conversationId && <><br/><small>{t("最近运行的模型请求")} · {t(visibilityLabels[row.visibility ?? "unknown"])}</small></>}
+            {conversationId && (
+              <>
+                <br />
+                <small>
+                  {t("最近运行的模型请求")} · {t(visibilityLabels[row.visibility ?? "unknown"])}
+                </small>
+              </>
+            )}
           </p>
         ))}
       </Modal>

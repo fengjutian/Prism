@@ -351,7 +351,9 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
-                {activeAgent && <ToolPreflight agentId={activeAgent.id} mode={mode} conversationId={conversation.id} />}
+                {activeAgent && (
+                  <ToolPreflight agentId={activeAgent.id} mode={mode} conversationId={conversation.id} />
+                )}
                 {activeAgent && (
                   <TextAssist
                     key={`title-${conversation.id}`}
@@ -500,7 +502,12 @@ export function ChatPanel({
                       {interruptedReply.actionLabel ?? t("重试")}
                     </Button>
                   )}
-                  <ResumeWork key={conversation.id} id={conversation.id} disabled={busy || preparing} send={text=>send(undefined,undefined,text)}/>
+                  <ResumeWork
+                    key={conversation.id}
+                    id={conversation.id}
+                    disabled={busy || preparing}
+                    send={(text) => send(undefined, undefined, text)}
+                  />
                 </div>
               )}
               {!messages.length &&
@@ -522,7 +529,7 @@ export function ChatPanel({
               conversationId={conversation.id}
               open={historyOpen}
               sending={busy || preparing}
-              resume={text=>send(undefined,undefined,text)}
+              resume={(text) => send(undefined, undefined, text)}
               onOpenChange={setHistoryOpen}
               onRestored={openConversation}
               onError={(error) => useUi.getState().handle(error)}

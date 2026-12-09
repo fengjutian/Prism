@@ -263,7 +263,11 @@ describe("chat store", () => {
     mocks.sendMessageStream
       .mockImplementationOnce(async (_id, _text, handlers) => {
         handlers.onLimitReached?.("iterations", 2000, 2000);
-        handlers.onCompleted?.({run_id: "r1", user_message: userMessage, assistant_message: assistantMessage});
+        handlers.onCompleted?.({
+          run_id: "r1",
+          user_message: userMessage,
+          assistant_message: assistantMessage,
+        });
       })
       .mockResolvedValueOnce(undefined);
 

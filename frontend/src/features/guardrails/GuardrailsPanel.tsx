@@ -1,3 +1,4 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
 import {
   Alert,
@@ -32,7 +33,7 @@ const DIRECTION_LABEL: Record<string, string> = {
   knowledge: "知识片段",
   attachment: "附件",
 };
-function actionColor(action: string): string {
+function actionColor(action: string): TagColor {
   return action === "block" ? "error" : action === "redact" ? "warning" : "default";
 }
 

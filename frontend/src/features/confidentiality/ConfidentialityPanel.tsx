@@ -1,3 +1,4 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
 import {
   Alert,
@@ -30,7 +31,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {RetentionCard} from "./RetentionCard";
 
 /** 级别 → 颜色。L3/L4 用告警色：它们在界面上要一眼能看见。 */
-export function sensitivityColor(level?: SensitivityLevel): string {
+export function sensitivityColor(level?: SensitivityLevel): TagColor {
   return level === "L4" ? "error" : level === "L3" ? "warning" : level === "L2" ? "blue" : "default";
 }
 

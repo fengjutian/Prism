@@ -510,11 +510,23 @@ export function ChatComposer({
               type="button"
               className="primary composer-send"
               title={onStop ? t("停止任务") : t("Enter 发送 · Shift + Enter 换行")}
-              aria-label={onStop ? t(stopping ? "正在停止…" : "停止任务") : busy ? t("处理中…") : creating ? t("正在创建会话…") : t("发送 ↑")}
+              aria-label={
+                onStop
+                  ? t(stopping ? "正在停止…" : "停止任务")
+                  : busy
+                    ? t("处理中…")
+                    : creating
+                      ? t("正在创建会话…")
+                      : t("发送 ↑")
+              }
               disabled={onStop ? stopping : disabled || (!input.trim() && !hasAttachments)}
               onClick={() => void (onStop ? onStop() : submit())}
             >
-              {onStop ? <Square size={16} aria-hidden="true" /> : <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />}
+              {onStop ? (
+                <Square size={16} aria-hidden="true" />
+              ) : (
+                <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
+              )}
             </ShadButton>
           </div>
         </div>

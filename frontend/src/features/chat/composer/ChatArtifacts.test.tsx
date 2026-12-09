@@ -58,12 +58,7 @@ async function renderDrawer() {
   await act(async () => {
     root.render(
       <PreferencesProvider>
-        <ChatArtifacts
-          agentId="agent-1"
-          conversationId="conv-1"
-          busy={false}
-          onReference={() => undefined}
-        />
+        <ChatArtifacts agentId="agent-1" conversationId="conv-1" busy={false} onReference={() => undefined} />
       </PreferencesProvider>,
     );
   });

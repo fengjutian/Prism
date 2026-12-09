@@ -23,7 +23,10 @@ export const english = new Map<string, string>([
   ["本地预览运行的布局记录", "Layout measurements from the preview run"],
   ["暂无已记录的元素对比", "No element comparisons recorded"],
   ["查看 CSS 声明", "View CSS declaration"],
-  ["截图尺寸不同，请核对视口后再比较。", "The screenshot dimensions differ. Check the viewport sizes before comparing."],
+  [
+    "截图尺寸不同，请核对视口后再比较。",
+    "The screenshot dimensions differ. Check the viewport sizes before comparing.",
+  ],
   ["当前后端", "Connected backend"],
   ["启动时间", "Started at"],
   ["目录可用", "Local directory available"],
@@ -33,7 +36,10 @@ export const english = new Map<string, string>([
   ["导出 Word", "Export to Word"],
   ["当前会话没有可导出的回复", "There is no reply to export in this conversation"],
   ["桌面工作区", "Desktop workspace"],
-  ["模型响应超时。请在输入框发送消息，继续任务。", "The model timed out. Send a message to continue the task."],
+  [
+    "模型响应超时。请在输入框发送消息，继续任务。",
+    "The model timed out. Send a message to continue the task.",
+  ],
   ["{0} · 已等待 {1}", "{0} · {1} elapsed"],
   ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
   ["Word 文档已开始下载", "Word document download started"],
@@ -99,7 +105,10 @@ export const english = new Map<string, string>([
   ["两次输入的密码不一致。", "The passwords do not match."],
   ["创建管理员并进入工作区", "Create administrator and open workspace"],
   ["创建管理员失败。", "Could not create the administrator account."],
-  ["管理员已创建，请使用新账号登录。", "The administrator account was created. Sign in with the new account."],
+  [
+    "管理员已创建，请使用新账号登录。",
+    "The administrator account was created. Sign in with the new account.",
+  ],
   ["服务器已完成初始化，请登录。", "The server is already initialized. Sign in to continue."],
   [
     "当前服务器使用 HTTP。远程部署请先切换到 HTTPS，避免口令在网络中明文传输。",

@@ -1,17 +1,6 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
-import {
-  Alert,
-  App,
-  Button,
-  Input,
-  Modal,
-  Popconfirm,
-  Space,
-  Switch,
-  Table,
-  Tag,
-  Typography,
-} from "@ui/kit";
+import {Alert, App, Button, Input, Modal, Popconfirm, Space, Switch, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {ApiError, api} from "../../api";
 import type {RuntimeSettingItem} from "../../types";
@@ -26,7 +15,7 @@ const SOURCE_LABEL: Record<string, string> = {
   default: "默认值",
 };
 
-function sourceColor(source: string): string {
+function sourceColor(source: string): TagColor {
   return source === "env" ? "processing" : source === "tenant" ? "success" : "default";
 }
 

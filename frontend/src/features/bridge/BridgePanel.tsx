@@ -1,18 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {
-  App,
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Field,
-  Input,
-  Modal,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from "@ui/kit";
+import {App, Alert, Button, Card, Empty, Field, Input, Modal, Space, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {api, ApiError} from "../../api";
 import {readQuestions} from "../approvals/questions";

@@ -473,9 +473,12 @@ export const api = {
   agent: (id: string) => request<Agent>(`/agents/${encodeURIComponent(id)}`),
   conversation: (id: string) => request<Conversation>(`/conversations/${encodeURIComponent(id)}`),
   cancelChatRun: (conversationId: string, runId: string) =>
-    request<void>(`/conversations/${encodeURIComponent(conversationId)}/runs/${encodeURIComponent(runId)}/cancel`, {
-      method: "POST",
-    }),
+    request<void>(
+      `/conversations/${encodeURIComponent(conversationId)}/runs/${encodeURIComponent(runId)}/cancel`,
+      {
+        method: "POST",
+      },
+    ),
   importSkill: (markdown: string) =>
     request<Skill>("/skills/import", {
       method: "POST",
@@ -895,9 +898,12 @@ export const api = {
   ) => request<Conversation>(`/conversations/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
   deleteConversation: (id: string) => request<void>(`/conversations/${id}`, {method: "DELETE"}),
   deleteAssistantMessage: (conversationId: string, messageId: string) =>
-    request<void>(`/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`, {
-      method: "DELETE",
-    }),
+    request<void>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: "DELETE",
+      },
+    ),
   sendMessage: (id: string, content: string) =>
     request<SendMessageResponse>(`/conversations/${id}/messages`, {
       method: "POST",
@@ -941,9 +947,13 @@ export const api = {
     request<{models: string[]}>(`/models/providers/${encodeURIComponent(id)}/test`, {method: "POST"}),
   /** 版本信息：含 ws_enabled（部署属性），前端据此决定聊天走 WS 还是 SSE。 */
   checkUpdate: () =>
-    request<{checked: boolean; update_available: boolean | null; current_version: string; latest_version: string | null; message: string}>(
-      "/version/update",
-    ),
+    request<{
+      checked: boolean;
+      update_available: boolean | null;
+      current_version: string;
+      latest_version: string | null;
+      message: string;
+    }>("/version/update"),
   version: () =>
     request<{
       version: string;
@@ -961,23 +971,25 @@ export const api = {
       body: JSON.stringify({model}),
     }),
 
-  toolCatalogs: () =>
-    request<{items: ToolCatalog[]}>("/tool-catalogs").then(({items}) => items),
+  toolCatalogs: () => request<{items: ToolCatalog[]}>("/tool-catalogs").then(({items}) => items),
   createToolCatalog: (data: {name: string; tool_names: string[]}) =>
     request<ToolCatalog>("/tool-catalogs", {method: "POST", body: JSON.stringify(data)}),
   applyToolCatalog: (id: string, agentId: string) =>
     request<{tool_names: string[]}>(`/tool-catalogs/${encodeURIComponent(id)}/apply`, {
-      method: "POST", body: JSON.stringify({agent_id: agentId}),
+      method: "POST",
+      body: JSON.stringify({agent_id: agentId}),
     }),
   deleteToolCatalog: (id: string) =>
     request<void>(`/tool-catalogs/${encodeURIComponent(id)}`, {method: "DELETE"}),
   suggestSensitivity: (name: string, text: string) =>
     request<{level: SensitivityLevel; reasons: string[]; matched: boolean}>("/confidentiality/suggest", {
-      method: "POST", body: JSON.stringify({name, text}),
+      method: "POST",
+      body: JSON.stringify({name, text}),
     }),
-  tools: (offset = 0, limit = 50, category = "") => request<Page<Tool>>(
-    `/tools?offset=${offset}&limit=${limit}${category ? `&category=${encodeURIComponent(category)}` : ""}`,
-  ),
+  tools: (offset = 0, limit = 50, category = "") =>
+    request<Page<Tool>>(
+      `/tools?offset=${offset}&limit=${limit}${category ? `&category=${encodeURIComponent(category)}` : ""}`,
+    ),
   createTool: (data: {
     name: string;
     description?: string;
@@ -1772,11 +1784,7 @@ export function downloadArtifact(id: string, filename: string): Promise<void> {
 }
 
 /** 下载工作目录里的文件；`download=true` 让服务端强制 attachment。 */
-export function downloadWorkspaceFile(
-  agentId: string,
-  path: string,
-  filename: string,
-): Promise<void> {
+export function downloadWorkspaceFile(agentId: string, path: string, filename: string): Promise<void> {
   const query = new URLSearchParams({path, download: "true"});
   return downloadFile(
     `/agents/${encodeURIComponent(agentId)}/workspace/content?${query.toString()}`,
@@ -1901,8 +1909,8 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
     const runId = String(payload.run_id ?? "");
     if (typeof payload.user_message_id === "string") handlers.onStarted?.(runId, payload.user_message_id);
     else handlers.onStarted?.(runId);
-  }
-  else if (event === "model.turn_started" && typeof payload.turn === "number") handlers.onModelTurn?.(payload.turn);
+  } else if (event === "model.turn_started" && typeof payload.turn === "number")
+    handlers.onModelTurn?.(payload.turn);
   else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));
   else if (event === "tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
   else if (event === "tool.result") {
@@ -1932,8 +1940,7 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
   else if (event === "run.waiting_approval") {
     notifyPendingApproval(payload);
     handlers.onApprovalRequired?.(String(payload.approval_id ?? ""), String(payload.tool ?? ""));
-  }
-  else if (event === "error")
+  } else if (event === "error")
     handlers.onError?.(String(payload.code ?? "error"), String(payload.message ?? ""));
 }
 

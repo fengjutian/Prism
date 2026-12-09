@@ -1,7 +1,7 @@
 # UI tokens 与组件样式规格
 
 > 新建组件前先读这一页。它回答一个问题：**这个组件该长什么样，颜色/尺寸该从哪来。**
-> 规格的唯一定义处是 `frontend/src/styles/style.css`（颜色）和 `frontend/src/shared/ui/kit.css`（尺寸），本文只做索引与约定。
+> 规格的唯一定义处是 `frontend/src/shared/ui/tokens.css`（三套主题的全部 CSS 变量）和 `frontend/src/shared/ui/kit.css`（尺寸与组件样式），本文只做索引与约定。
 
 ## 1. 主题机制
 
@@ -184,7 +184,8 @@
 ```text
 shared/ui/
   index.ts          @ui 入口：kit + BuiltinAvatar + DiceAvatar
-  kit.tsx           汇总层（61 行，纯再导出）
+  tokens.css        三套主题的全部 CSS 变量（128 行，随 @ui 分发）
+  kit.tsx           汇总层（61 行，纯再导出；先 import tokens.css 再 import kit.css）
   internal/         cx · types(Size/Option) · Floating(浮层定位) · toast(Toast 上下文)
   form/             button · input · field · select · checkbox · switch · slider · autocomplete · upload
   data/             table · pagination(同 table) · list · display(Progress/Descriptions/Statistic) · empty(Avatar) · tag · spin

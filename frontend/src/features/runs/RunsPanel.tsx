@@ -1,3 +1,4 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
 import {Button, Card, Descriptions, Empty, Input, Select, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
@@ -56,7 +57,7 @@ function asContextBreakdown(value: unknown): ContextBreakdown | null {
   return record as ContextBreakdown;
 }
 
-function statusColor(status: string): string {
+function statusColor(status: string): TagColor {
   if (status === "succeeded") return "success";
   if (status === "failed") return "error";
   return "default";

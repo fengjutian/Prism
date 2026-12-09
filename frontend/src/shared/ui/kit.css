@@ -654,18 +654,23 @@
 .ui-tag-plain {
   border-color: transparent;
 }
+/* 兼容 antd 风格色名：green/orange/red/gold 映射到语义 token，避免调用方传了色名却渲染成灰底。 */
 .ui-tag-success,
+.ui-tag-green,
 .ui-tag-processing {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
   color: var(--accent);
 }
-.ui-tag-error {
+.ui-tag-error,
+.ui-tag-red {
   background: var(--error-surface);
   border-color: var(--error-line);
   color: var(--error-ink);
 }
-.ui-tag-warning {
+.ui-tag-warning,
+.ui-tag-orange,
+.ui-tag-gold {
   background: var(--warn-surface);
   border-color: var(--warn-line);
   color: var(--warn-ink);

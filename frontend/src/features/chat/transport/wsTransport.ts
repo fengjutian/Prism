@@ -45,8 +45,8 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
     const runId = String(event.run_id ?? "");
     if (typeof event.user_message_id === "string") handlers.onStarted?.(runId, event.user_message_id);
     else handlers.onStarted?.(runId);
-  }
-  else if (type === "model.turn_started" && typeof event.turn === "number") handlers.onModelTurn?.(event.turn);
+  } else if (type === "model.turn_started" && typeof event.turn === "number")
+    handlers.onModelTurn?.(event.turn);
   else if (type === "delta") handlers.onDelta?.(String(event.text ?? ""));
   else if (type === "tool.call") handlers.onToolCall?.(String(event.tool ?? ""));
   else if (type === "tool.result") {
@@ -54,11 +54,7 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
     const renderer = typeof event.renderer === "string" ? event.renderer : undefined;
     handlers.onToolResult?.(String(event.tool ?? ""), String(event.status ?? ""), event.result, renderer);
   } else if (type === "run.limit_reached")
-    handlers.onLimitReached?.(
-      String(event.reason ?? ""),
-      Number(event.used ?? 0),
-      Number(event.limit ?? 0),
-    );
+    handlers.onLimitReached?.(String(event.reason ?? ""), Number(event.used ?? 0), Number(event.limit ?? 0));
   else if (type === "tool.log")
     handlers.onToolLog?.(String(event.tool ?? ""), String(event.stream ?? ""), String(event.text ?? ""));
   else if (type === "completed") handlers.onCompleted?.(payloadOf(event) as never);
@@ -67,8 +63,7 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
   else if (type === "run.waiting_approval") {
     notifyPendingApproval(event);
     handlers.onApprovalRequired?.(String(event.approval_id ?? ""), String(event.tool ?? ""));
-  }
-  else if (type === "error") handlers.onError?.(String(event.code ?? "error"), String(event.message ?? ""));
+  } else if (type === "error") handlers.onError?.(String(event.code ?? "error"), String(event.message ?? ""));
 }
 
 export interface WsSendOptions {

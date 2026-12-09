@@ -17,11 +17,18 @@ export function notifyPendingApproval(payload: unknown): void {
   const body = question ? tr("在 Prism 中回答问题，继续当前任务。") : tr("在 Prism 中查看并处理待审批请求。");
   void import("@tauri-apps/api/core")
     .then(({invoke}) => invoke("show_approval_notification", {title, body}))
-    .catch(() => { notified.delete(key); });
+    .catch(() => {
+      notified.delete(key);
+    });
 }
 
 export function notifyApprovalResponse<T>(response: T): T {
-  if (response && typeof response === "object" && "status" in response && response.status === "waiting_approval") {
+  if (
+    response &&
+    typeof response === "object" &&
+    "status" in response &&
+    response.status === "waiting_approval"
+  ) {
     notifyPendingApproval(response);
   }
   return response;

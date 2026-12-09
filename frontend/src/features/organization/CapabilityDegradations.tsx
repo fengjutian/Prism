@@ -1,3 +1,4 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
 import {Alert, Button, Space, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
@@ -12,7 +13,7 @@ const STATUS_LABEL: Record<CapabilityStatus["status"], string> = {
   disabled: "已关闭",
   unknown: "未知",
 };
-const STATUS_COLOR: Record<CapabilityStatus["status"], string> = {
+const STATUS_COLOR: Record<CapabilityStatus["status"], TagColor> = {
   available: "success",
   degraded: "warning",
   disabled: "default",

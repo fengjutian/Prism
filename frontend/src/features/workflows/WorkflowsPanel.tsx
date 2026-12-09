@@ -1,3 +1,4 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {
   Alert,
@@ -96,7 +97,7 @@ export function workflowMentionsAgent(
   return visit(spec);
 }
 
-function statusColor(status: string): string {
+function statusColor(status: string): TagColor {
   if (status === "succeeded") return "success";
   if (status === "failed") return "error";
   if (

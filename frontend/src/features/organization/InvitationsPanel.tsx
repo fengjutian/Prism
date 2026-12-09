@@ -1,3 +1,4 @@
+import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
 import {Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
@@ -10,7 +11,7 @@ import "./invitations.css";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 const PROVIDERS = ["oidc", "local", "ldap"] as const;
-const STATUS: Record<string, {label: string; color: string}> = {
+const STATUS: Record<string, {label: string; color: TagColor}> = {
   pending: {label: "待接受", color: "processing"},
   accepted: {label: "已接受", color: "success"},
   expired: {label: "已过期", color: "error"},

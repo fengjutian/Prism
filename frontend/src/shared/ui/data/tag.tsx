@@ -17,6 +17,19 @@ import {Check, ChevronDown, ChevronLeft, ChevronRight, Inbox, TriangleAlert, X} 
 import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
 
+export type TagColor =
+  | "success"
+  | "error"
+  | "warning"
+  | "blue"
+  | "processing"
+  | "purple"
+  | "default"
+  | "green"
+  | "orange"
+  | "red"
+  | "gold";
+
 export function Tag({
   color,
   children,
@@ -25,7 +38,8 @@ export function Tag({
   onClick,
   bordered,
 }: {
-  color?: "success" | "error" | "warning" | "blue" | "processing" | "default" | string;
+  /** 语义色；green/orange/red/gold 是 antd 风格别名，映射到 success/warning/error。 */
+  color?: TagColor;
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;

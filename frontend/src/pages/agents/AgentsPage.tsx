@@ -1,16 +1,5 @@
 import {useEffect, useState} from "react";
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Empty,
-  Pagination,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from "@ui/kit";
+import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "@ui/kit";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {TableColumnsType} from "@ui/kit";
 import {Plus} from "lucide-react";

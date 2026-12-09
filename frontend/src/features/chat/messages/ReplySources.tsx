@@ -29,7 +29,7 @@ export function ReplySources({content}: {content: string}) {
     .join("\n")
     .replace(/(`+)[^\n]*?\1/g, "");
   for (const match of prose.matchAll(
-    /https?:\/\/(?:\([^\s()]*\)|[^\s()<>"`\[\]，。；、！？（）【】《》“”])+/gi,
+    /https?:\/\/(?:\([^\s()]*\)|[^\s()<>"`[\]，。；、！？（）【】《》“”])+/gi,
   )) {
     try {
       const url = new URL(match[0].replace(/[.,;!?]+$/, ""));

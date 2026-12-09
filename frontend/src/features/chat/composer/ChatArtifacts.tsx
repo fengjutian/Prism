@@ -138,7 +138,11 @@ export function ChatArtifacts({
           className="artifact-drawer-tabs"
           defaultActiveKey="files"
           items={[
-            {key:"compare", label:t("并排验收"), children:<CompareScreenshots agentId={agentId} conversationId={conversationId}/>},
+            {
+              key: "compare",
+              label: t("并排验收"),
+              children: <CompareScreenshots agentId={agentId} conversationId={conversationId} />,
+            },
             {
               key: "files",
               icon: <FolderTree size={15} />,

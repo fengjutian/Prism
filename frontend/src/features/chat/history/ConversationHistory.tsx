@@ -1,15 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {
-  Alert,
-  Button,
-  Drawer,
-  Empty,
-  Input,
-  Popconfirm,
-  Space,
-  Tag,
-  Typography,
-} from "@ui/kit";
+import {Alert, Button, Drawer, Empty, Input, Popconfirm, Space, Tag, Typography} from "@ui/kit";
 import {History, RotateCcw, Save} from "lucide-react";
 import {api} from "../../../api";
 import type {Conversation, ConversationVersion} from "../../../types";
@@ -40,8 +30,8 @@ export function ConversationHistory({
   onOpenChange: (open: boolean) => void;
   onRestored: (conversation: Conversation) => void;
   onError: (error: unknown) => void;
-  resume?: (text:string)=>Promise<boolean>;
-  sending?:boolean;
+  resume?: (text: string) => Promise<boolean>;
+  sending?: boolean;
 }) {
   const {t, language} = usePreferences();
   const [versions, setVersions] = useState<ConversationVersion[]>([]);
@@ -103,9 +93,19 @@ export function ConversationHistory({
       }
     >
       <div className="conversation-history">
-        {open && <RunTimings key={conversationId} id={conversationId}/>}
-        {open && resume && <ResumeWork key={conversationId} id={conversationId} disabled={!!sending}
-          send={async text=>{const sent=await resume(text); if(sent) onOpenChange(false); return sent;}}/>}
+        {open && <RunTimings key={conversationId} id={conversationId} />}
+        {open && resume && (
+          <ResumeWork
+            key={conversationId}
+            id={conversationId}
+            disabled={!!sending}
+            send={async (text) => {
+              const sent = await resume(text);
+              if (sent) onOpenChange(false);
+              return sent;
+            }}
+          />
+        )}
         <Alert type="info" showIcon message={t("每轮对话后自动存一版；恢复会新建一个会话，原会话不变。")} />
         <div className="conversation-history-save">
           <Input

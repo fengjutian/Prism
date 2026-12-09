@@ -55,9 +55,19 @@ const DEFAULT_SCHEMA = `{
 /** 已注册工具每页条数：工具会随插件/内建能力持续增长，列表必须能翻页。 */
 const TOOL_PAGE_SIZE = 10;
 const toolCategories: Record<string, string> = {
-  browser: "浏览器", workspace: "工作区与文件", artifacts: "产物", git: "版本控制",
-  knowledge: "知识与记忆", agents: "Agent 协作", automation: "定时任务", skills: "技能",
-  web: "联网检索", office: "办公", execution: "命令执行", integrations: "扩展集成", general: "通用",
+  browser: "浏览器",
+  workspace: "工作区与文件",
+  artifacts: "产物",
+  git: "版本控制",
+  knowledge: "知识与记忆",
+  agents: "Agent 协作",
+  automation: "定时任务",
+  skills: "技能",
+  web: "联网检索",
+  office: "办公",
+  execution: "命令执行",
+  integrations: "扩展集成",
+  general: "通用",
 };
 
 /** 插件市场每页条数：市场是本地目录，客户端分页即可，翻页不必再请求。 */
@@ -138,7 +148,9 @@ export function ToolsPanel({
   const [auditResource, setAuditResource] = useState("");
   const [chain, setChain] = useState<AuditVerifyResult | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const [target] = useState(() => new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search));
+  const [target] = useState(
+    () => new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search),
+  );
   const [agentId, setAgentId] = useState(target.get("agent") || agents[0]?.id || "");
   const [agentToolsPage, setAgentToolsPage] = useState(1);
   const [agentToolsPageSize, setAgentToolsPageSize] = useState(8);
@@ -157,7 +169,7 @@ export function ToolsPanel({
   const [focusedTool, setFocusedTool] = useState(target.get("tool"));
   useEffect(() => {
     if (!focusedTool || agentId !== target.get("agent")) return;
-    const index = agentTools.findIndex(row => row.name === focusedTool);
+    const index = agentTools.findIndex((row) => row.name === focusedTool);
     if (index >= 0) setAgentToolsPage(Math.floor(index / agentToolsPageSize) + 1);
   }, [focusedTool, agentId, agentTools, agentToolsPageSize, target]);
   // 端点故障与「确实没有」必须分开：静默降级成空列表，会让 MCP 挂了
@@ -683,9 +695,7 @@ export function ToolsPanel({
       }
       await reload();
     } catch {
-      message.error(`${toolName} · ${saved
-        ? t("授权规则已保存，但刷新失败")
-        : t("授权规则保存失败")}`);
+      message.error(`${toolName} · ${saved ? t("授权规则已保存，但刷新失败") : t("授权规则保存失败")}`);
     } finally {
       setBusy(false);
     }
@@ -1449,7 +1459,7 @@ export function ToolsPanel({
                   options={agents.map((item) => ({value: item.id, label: item.name}))}
                 />
                 <Table<AgentTool>
-                  rowClassName={row => row.name === focusedTool ? "ant-table-row-selected" : ""}
+                  rowClassName={(row) => (row.name === focusedTool ? "ant-table-row-selected" : "")}
                   rowKey="name"
                   size="small"
                   columns={agentToolColumns}
