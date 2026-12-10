@@ -22,8 +22,8 @@ from app.services.agents.run_tools import (
     apply_tool_search,
     available_tool_specs,
     conversation_has_offloaded,
-    read_only_tool_names,
     moderated_tool_result_message,
+    read_only_tool_names,
 )
 from app.services.conversations.context import (
     ContextResult,
@@ -76,6 +76,7 @@ def pause_for_approval(db: Session, state: RunState, exc: ApprovalRequired) -> N
         tool=exc.tool_name,
         approval_id=exc.approval_id,
     )
+
 
 def restore_run(db: Session, run: Run) -> RunState:
     """从检查点还原运行状态。"""
@@ -150,6 +151,7 @@ def restore_run(db: Session, run: Run) -> RunState:
         # 否则运行预算会在续跑时被"重置"一次。
         estimated_tokens=estimate_tokens(messages),
     )
+
 
 async def prepare_approval_resume(
     db: Session,

@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
@@ -63,7 +62,7 @@ from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.agents.run_tools import moderated_tool_result_message
 from app.services.conversations.context import context_breakdown
-from app.services.governance import guardrails, sensitivity
+from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
@@ -280,7 +279,9 @@ class _Hooks(Hooks):
 
     def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
-        return moderated_tool_result_message(self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded"))
+        return moderated_tool_result_message(
+            self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded")
+        )
 
     async def after_tools(self, ctx: RunContext, outcomes: list[HarnessOutcome]) -> None:
         raw = [outcome.data["raw"] for outcome in outcomes if "raw" in outcome.data]

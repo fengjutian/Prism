@@ -332,9 +332,8 @@ class AgentRuntime:
     ) -> tuple[Message, Message]:
         """审批结束后续跑同一个 run。
 
-        检查点最后一条是模型的 assistant(tool_calls) 消息；这一批里可能不止一个调用，
-        所以要把**每个**调用都补上工具结果，否则真实模型会拒绝（tool_calls 缺结果）。
-        被批准的那个用传入的 outcome，其余重新走网关（可能再次触发审批）。
+        检查点保留最近的 assistant(tool_calls) 消息及已完成的工具结果。
+        复用已完成的结果，被批准的调用使用传入的 outcome，剩余调用由网关处理。
         """
         state = await prepare_approval_resume(
             db,

@@ -64,9 +64,7 @@ logger = logging.getLogger(__name__)
 
 
 class RunGatewayFactory(Protocol):
-    def __call__(
-        self, db: Session, *, run_id: str, agent_id: str | None, key_id: str | None
-    ) -> Gateway: ...
+    def __call__(self, db: Session, *, run_id: str, agent_id: str | None, key_id: str | None) -> Gateway: ...
 
 
 def _title_from_first_message(content: str, *, limit: int = 60) -> str:
@@ -421,6 +419,7 @@ async def prepare_run(
         context=run_context_breakdown(state).to_dict(),
     )
     return state
+
 
 async def _ensure_summary(
     db: Session,

@@ -68,6 +68,7 @@ def apply_tool_search(
     )
     return head, [spec_name(spec) for spec in head], deferred
 
+
 def conversation_has_offloaded(db: Session, *, conversation_id: str) -> bool:
     """这个会话里是否出现过被旁路的结果。"""
     return bool(
@@ -81,6 +82,7 @@ def conversation_has_offloaded(db: Session, *, conversation_id: str) -> bool:
         )
     )
 
+
 def read_only_tool_names(db: Session, *, agent_id: str) -> set[str]:
     """被显式标记为只读、且策略放行的工具名。"""
     engine = PolicyEngine(db)
@@ -89,6 +91,7 @@ def read_only_tool_names(db: Session, *, agent_id: str) -> set[str]:
         for tool in ToolRegistry(db).list_enabled()
         if tool.read_only and engine.evaluate_tool(agent_id=agent_id, tool=tool).allowed
     }
+
 
 def available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
     """这个 Agent 能看到的工具。
@@ -127,6 +130,7 @@ def available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
         )
     return specs
 
+
 def tool_result_message(
     call: ToolCall,
     outcome: ToolCallOutcome,
@@ -162,9 +166,7 @@ def moderated_tool_result_message(
     message = tool_result_message(call, outcome, offloaded)
     # 数据面审核（FR-5）：工具结果在回灌模型之前过一遍。
     # **落库的 invocation 保持原文**——那是证据；这里改的只是给模型看的那份。
-    guard = guardrails.check_surface(
-        db, message["content"], "tool_result", level=sensitivity.run_level()
-    )
+    guard = guardrails.check_surface(db, message["content"], "tool_result", level=sensitivity.run_level())
     if guard.blocked:
         message["content"] = json.dumps(
             {

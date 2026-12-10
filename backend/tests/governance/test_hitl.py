@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.models.entities import Run, ToolApproval, ToolInvocation
@@ -183,6 +184,10 @@ def test_second_approval_in_same_batch_keeps_first_tool_result(
     assert [message["tool_call_id"] for message in tool_messages] == ["first", "second"]
     assert "first result" in tool_messages[0]["content"]
     assert "second result" in tool_messages[1]["content"]
+    with SessionLocal() as db:
+        invocations = db.scalars(select(ToolInvocation).where(ToolInvocation.run_id == first["run_id"])).all()
+        assert len(invocations) == 2
+        assert all(invocation.status == "succeeded" for invocation in invocations)
 
 
 def test_approval_cannot_be_decided_twice(client, agent, conversation, approval_tool, monkeypatch):
