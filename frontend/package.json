@@ -20,7 +20,8 @@
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
-    "desktop:check": "tauri build --debug --no-bundle"
+    "desktop:check": "tauri build --debug --no-bundle",
+    "build:ui": "vite build --config packages/ui/vite.config.ts && node packages/ui/scripts/build-css.mjs && tsc -p packages/ui/tsconfig.build.json"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

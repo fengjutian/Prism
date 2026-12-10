@@ -370,3 +370,25 @@ const [selected, setSelected] = useState<string[]>([]);
 
 - 内存充足时可以临时 `--maxWorkers=6` 加速。
 - 判断“是不是真回归”的方法：单跑那个测试文件；单独通过而全量失败，通常是并发/内存问题，不是代码问题。
+
+## 21. 发布构建（dist）
+
+应用内开发仍然走 `@ui` alias 指向 `packages/ui/src`；只有在**要发给第二个消费者**时才需要产出 dist：
+
+```bash
+cd frontend && npm run build:ui
+```
+
+产物：
+
+```text
+packages/ui/dist/
+  index.js        48 KB（ESM；react / react-dom / @base-ui / lucide / @dicebear 全部 external）
+  style.css       51 KB（tokens + kit + controls + shadcn + watermark 按顺序拼接）
+  types/**/*.d.ts 类型声明（tsc --emitDeclarationOnly）
+```
+
+- `package.json` 的 `main`/`types`/`exports` 已指向 dist，`files: ["dist"]`，可直接 `npm pack`。
+- **样式必须显式引入**：`import "@prism/ui/style.css"`。打包器不会为“仅被组件 import 的 CSS”产出文件，所以 `scripts/build-css.mjs` 显式拼接；这也意味着包不会偷偷注入 `<style>`。
+- 踩过的坑：`sideEffects` 必须是 `["**/*.css"]`，写成 `["*.css"]` 只匹配根目录，嵌套 CSS 会被当成无副作用摇掉。
+- `packages/ui/package.json` 曾因写入带 BOM 导致 `JSON.parse` 失败，现在已去掉 BOM。
