@@ -1,0 +1,218 @@
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.schemas.common import SensitivityLevel, UtcDatetime
+
+
+class KnowledgeDocumentMetadata(BaseModel):
+    category: str = Field(default="", max_length=120)
+    source: str = Field(default="", max_length=500)
+
+
+class KnowledgeDocumentMetadataUpdate(BaseModel):
+    """文档元数据更新（PATCH 语义）：只改传了的字段。
+
+    单独一个类型而不是复用 `KnowledgeDocumentMetadata`：后者同时被会话的
+    知识库筛选条件使用，往里加 `sensitivity` 会让筛选参数莫名多出一个字段。
+    """
+
+    category: str | None = Field(default=None, max_length=120)
+    source: str | None = Field(default=None, max_length=500)
+    # 文档级数据级别（V0.5）；下调会写 `sensitivity.downgrade` 审计。
+    sensitivity: SensitivityLevel | None = None
+
+
+class KnowledgeBaseCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    # 读取门：为空表示所有 Agent 可读；非空则只有这些 Agent 能通过工具检索
+    allowed_agent_ids: list[str] = Field(default_factory=list, max_length=50)
+    # 资源级授权属性（owner_id 由服务端写入）
+    labels: dict[str, Any] = Field(default_factory=dict)
+    # 库级数据级别（V0.5）：其下未显式打标的文档继承它。
+    sensitivity: SensitivityLevel = "L1"
+
+
+class KnowledgeBaseUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    allowed_agent_ids: list[str] | None = Field(default=None, max_length=50)
+    labels: dict[str, Any] | None = None
+    sensitivity: SensitivityLevel | None = None
+
+
+class KnowledgeDocumentCounts(BaseModel):
+    total: int = 0
+    ready: int = 0
+    pending: int = 0
+    failed: int = 0
+    updating: int = 0
+    update_failed: int = 0
+
+
+class KnowledgeBaseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    description: str
+    embedding_model: str
+    chunk_count: int
+    document_counts: KnowledgeDocumentCounts = Field(default_factory=KnowledgeDocumentCounts)
+    allowed_agent_ids: list[str] = Field(default_factory=list)
+    owner_id: str | None = None
+    labels: dict[str, Any] = Field(default_factory=dict)
+    sensitivity: SensitivityLevel = "L1"
+    created_at: UtcDatetime
+
+
+class KnowledgeDocumentCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    folder_path: str = Field(default="", max_length=1024)
+    # 先只支持纯文本导入；文件解析（PDF/OCR）是后续的事
+    content: str = Field(min_length=1, max_length=500_000)
+    # 不传则继承知识库级别（V0.5）。
+    sensitivity: SensitivityLevel | None = None
+
+
+class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    knowledge_base_id: str
+    name: str
+    folder_path: str = ""
+    editable_text: bool = False
+    chunk_count: int
+    # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败）。
+    # 「已入库」不等于「可检索」——文件上传走后台队列，解析完才能搜。
+    index_status: str = "ready"
+    index_error: str = ""
+    update_status: str = ""
+    update_error: str = ""
+    sensitivity: SensitivityLevel = "L1"
+    sensitivity_source: str = "inherited"
+    # 原件保留（KNOWLEDGE_KEEP_ORIGINALS）：`has_original` 为真才谈得上下载/重解析。
+    has_original: bool = False
+    original_name: str = ""
+    original_size: int = 0
+    created_at: UtcDatetime
+
+
+class KnowledgeDocumentRename(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class KnowledgeDocumentTextRead(BaseModel):
+    content: str
+    revision: str
+    draft_content: str | None = None
+
+
+class KnowledgeDocumentTextUpdate(BaseModel):
+    content: str = Field(min_length=1, max_length=500_000)
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class KnowledgeFolderRead(BaseModel):
+    name: str
+    path: str
+
+
+class KnowledgeFolderPath(BaseModel):
+    folder_path: str = Field(max_length=1024)
+
+
+class KnowledgeFolderSyncEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    sync_relative_path: str
+    sync_digest: str
+    index_status: str
+    update_status: str
+
+
+class KnowledgeFolderSyncResult(BaseModel):
+    document_id: str
+    status: Literal["queued", "unchanged"]
+
+
+class IndexJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    knowledge_base_id: str
+    document_id: str
+    filename: str
+    # pending / running / succeeded / failed
+    status: str
+    error: str = ""
+    chunk_count: int = 0
+    attempts: int = 0
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None = None
+    finished_at: UtcDatetime | None = None
+
+
+class OcrStatusRead(BaseModel):
+    provider: str
+    available: bool
+    detail: str
+
+
+class KnowledgeSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    limit: int = Field(default=4, ge=1, le=20)
+    include_diagnostics: bool = False
+    filters: KnowledgeDocumentMetadata | None = None
+
+
+class KnowledgeSearchHit(BaseModel):
+    # 本次结果内的引用编号（如 "[1]"），回答里用它标注来源
+    citation: str = ""
+    document: str
+    document_id: str
+    seq: int
+    score: float
+    text: str
+
+
+class KnowledgeSearchHitDiagnostics(BaseModel):
+    keyword_rank: int | None = None
+    semantic_rank: int | None = None
+
+
+class KnowledgeSearchDiagnostics(BaseModel):
+    mode: Literal["lexical", "vector", "hybrid"]
+    scanned_chunks: int
+    indexed_candidates: int = 0
+    vector_indexed_candidates: int = 0
+    scan_truncated: bool
+    scan_ms: float
+    embedding_ms: float = 0
+    ranking_ms: float = 0
+    rerank_ms: float = 0
+    rerank_status: Literal["disabled", "skipped", "applied", "fallback"] = "disabled"
+    candidates: int = 0
+    keyword_candidates: int | None = None
+    semantic_candidates: int | None = None
+    hits: list[KnowledgeSearchHitDiagnostics] | None = None
+
+
+class KnowledgeSearchResponse(BaseModel):
+    hits: list[KnowledgeSearchHit]
+    count: int
+    diagnostics: KnowledgeSearchDiagnostics | None = None
+
+
+class KnowledgePassage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    seq: int
+    text: str
+    page_number: int | None = None
+
+
+class KnowledgeChunkRead(KnowledgePassage):
+    id: str
+
+
+class KnowledgeChunkCorrection(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16000)]

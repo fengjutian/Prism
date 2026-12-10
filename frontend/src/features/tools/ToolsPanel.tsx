@@ -26,6 +26,7 @@ import {
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
 import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
+import {usePluginConfig} from "./usePluginConfig";
 import type {
   Agent,
   AgentTool,
@@ -176,12 +177,19 @@ export function ToolsPanel({
   // 端点故障与「确实没有」必须分开：静默降级成空列表，会让 MCP 挂了
   // 看起来像「没配」——用户于是去配一个其实已经配好的东西。
   const [failed, setFailed] = useState({plugins: false, hooks: false, mcp: false});
-  // 每 Agent 配置：字段来自插件清单，值按 Agent 存。
-  const [configOpen, setConfigOpen] = useState(false);
-  const [configPlugin, setConfigPlugin] = useState<Plugin | null>(null);
-  const [configFields, setConfigFields] = useState<PluginConfigField[]>([]);
-  const [configValues, setConfigValues] = useState<Record<string, unknown>>({});
-  const [configLoading, setConfigLoading] = useState(false);
+  const {
+    configOpen,
+    setConfigOpen,
+    configPlugin,
+    configFields,
+    configValues,
+    setConfigValues,
+    configLoading,
+    loadPluginConfig,
+    openPluginConfig,
+    savePluginConfigForm,
+    resetPluginConfigForm,
+  } = usePluginConfig({agentId, onError, setBusy});
 
   const canWriteTools = me?.permissions.includes("write:tools") ?? false;
   const canWritePolicy = me?.permissions.includes("write:policy") ?? false;
@@ -584,58 +592,6 @@ export function ToolsPanel({
    * 读某个 Agent 在某个插件上的配置。
    * 换 Agent 时复用同一个函数——配置本来就是 (Agent, 插件) 的笛卡尔积。
    */
-  const loadPluginConfig = useCallback(
-    async (plugin: Plugin, forAgent: string) => {
-      if (!forAgent) return;
-      setConfigLoading(true);
-      try {
-        const result = await api.pluginConfig(plugin.name, forAgent);
-        setConfigFields(result.fields);
-        setConfigValues(result.config);
-      } catch (err) {
-        onError(err);
-      } finally {
-        setConfigLoading(false);
-      }
-    },
-    [onError],
-  );
-
-  function openPluginConfig(plugin: Plugin) {
-    setConfigPlugin(plugin);
-    setConfigFields(plugin.config_fields ?? []);
-    setConfigValues({});
-    setConfigOpen(true);
-    void loadPluginConfig(plugin, agentId);
-  }
-
-  async function savePluginConfigForm() {
-    if (!configPlugin || !agentId) return;
-    setBusy(true);
-    try {
-      const result = await api.savePluginConfig(configPlugin.name, agentId, configValues);
-      setConfigValues(result.config);
-      setConfigOpen(false);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function resetPluginConfigForm() {
-    if (!configPlugin || !agentId) return;
-    setBusy(true);
-    try {
-      await api.resetPluginConfig(configPlugin.name, agentId);
-      await loadPluginConfig(configPlugin, agentId);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   /** 配置表单的控件按字段类型生成；类型只有四种，不做自由 JSON。 */
   function renderConfigField(field: PluginConfigField) {
     const raw = configValues[field.name];

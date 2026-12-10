@@ -6,7 +6,8 @@ import {PreferencesProvider} from "../../preferences/Preferences";
 import {useWorkspace} from "../../stores/workspace";
 import {api} from "../../api";
 import type {Agent} from "../../types";
-import {AgentStudio, draftDiff, draftFromAgent} from "./AgentStudio";
+import {AgentStudio} from "./AgentStudio";
+import {draftDiff, draftFromAgent} from "./studioDraft";
 import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 
 const agent: Agent = {

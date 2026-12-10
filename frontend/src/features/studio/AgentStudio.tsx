@@ -28,7 +28,7 @@ import {
   BuiltinAvatar,
   builtinAvatarFile,
 } from "@ui/BuiltinAvatar";
-import {api, sendMessageStream} from "../../api";
+import {api} from "../../api";
 import type {
   Agent,
   AgentRelease,
@@ -45,7 +45,8 @@ import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {time} from "../../shared/format";
-import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
+import {draftDiff, draftFromAgent, type StudioDraft} from "./studioDraft";
+import {useStudioPreview} from "./useStudioPreview";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
@@ -107,84 +108,6 @@ export interface ToolsSnapshot {
   loading: boolean;
   /** 最近一次加载失败的原因；空串表示没失败过。 */
   error: string;
-}
-
-export interface StudioDraft {
-  name: string;
-  description: string;
-  model: string;
-  system_prompt: string;
-  skill_names: string[];
-  secret_names: string[];
-  /** 呈现层：聊天空态的欢迎语与快捷提示，不进版本快照。 */
-  welcome_message: string;
-  quick_prompts: QuickPrompt[];
-  /** 语义缓存：按 Agent opt-in，默认关；与版本快照无关。 */
-  semantic_cache_enabled: boolean;
-  directory_guard_enabled: boolean;
-  local_directory_access: NonNullable<Agent["local_directory_access"]>;
-}
-
-/** 把 Agent 转成可编辑草稿；新建/切换 Agent 时都从同一处生成，避免两套默认值。 */
-export function draftFromAgent(agent: Agent | null): StudioDraft {
-  return {
-    name: agent?.name ?? "",
-    description: agent?.description ?? "",
-    model: agent?.model ?? "",
-    system_prompt: agent?.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
-    skill_names: [...(agent?.skill_names ?? [])],
-    secret_names: [...(agent?.secret_names ?? [])],
-    welcome_message: agent?.welcome_message ?? "",
-    quick_prompts: (agent?.quick_prompts ?? []).map((item) => ({
-      title: item.title ?? "",
-      prompt: item.prompt ?? "",
-      ...(item.icon !== undefined ? {icon: item.icon} : {}),
-      ...(item.color !== undefined ? {color: item.color} : {}),
-    })),
-    semantic_cache_enabled: agent?.semantic_cache_enabled ?? false,
-    directory_guard_enabled: agent?.directory_guard_enabled ?? false,
-    local_directory_access: agent?.local_directory_access ?? "deny",
-  };
-}
-
-/** 草稿与已保存配置的差异字段（中文标签），用于「未保存」提示与体积很小的测试。 */
-export function draftDiff(draft: StudioDraft, agent: Agent | null): string[] {
-  if (!agent) return [];
-  const changed: string[] = [];
-  if (draft.name.trim() !== agent.name) changed.push("名称");
-  if (draft.description.trim() !== (agent.description ?? "")) changed.push("描述");
-  if (draft.model.trim() !== agent.model) changed.push("模型");
-  if (draft.system_prompt !== agent.system_prompt) changed.push("系统提示词");
-  if (draft.directory_guard_enabled !== (agent.directory_guard_enabled ?? false)) changed.push("目录隔离");
-  if (draft.local_directory_access !== (agent.local_directory_access ?? "deny")) changed.push("本地目录权限");
-  if (!sameSet(draft.skill_names, agent.skill_names)) changed.push("技能");
-  if (!sameSet(draft.secret_names, agent.secret_names ?? [])) changed.push("凭据");
-  if (draft.welcome_message.trim() !== (agent.welcome_message ?? "")) changed.push("欢迎语");
-  if (promptSignature(draft.quick_prompts) !== promptSignature(agent.quick_prompts ?? [])) {
-    changed.push("快捷提示");
-  }
-  if (draft.semantic_cache_enabled !== (agent.semantic_cache_enabled ?? false)) {
-    changed.push("语义缓存");
-  }
-  return changed;
-}
-
-/** 只比较会落库的四个字段；缺省 icon/color 与空串等价，改不改样式不算内容变化。 */
-function promptSignature(prompts: QuickPrompt[]): string {
-  return JSON.stringify(prompts.map((item) => [item.title, item.prompt, item.icon ?? "", item.color ?? ""]));
-}
-
-function sameSet(left: string[], right: string[]): boolean {
-  if (left.length !== right.length) return false;
-  const set = new Set(right);
-  return left.every((item) => set.has(item));
-}
-
-interface PreviewMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  tools?: string[];
 }
 
 const MAX_SKILLS = 20;
@@ -276,19 +199,27 @@ export function AgentStudio() {
   const [versionLabel, setVersionLabel] = useState("");
   const [busyKey, setBusyKey] = useState("");
 
-  const [previewMessages, setPreviewMessages] = useState<PreviewMessage[]>([]);
-  const [previewInput, setPreviewInput] = useState("");
-  const [previewText, setPreviewText] = useState("");
-  const [previewTools, setPreviewTools] = useState<string[]>([]);
-  const [previewBusy, setPreviewBusy] = useState(false);
-  const [previewError, setPreviewError] = useState("");
   const [previewTab, setPreviewTab] = useState<"preview" | "runs">("preview");
-  const previewConversation = useRef<string | null>(null);
-  const previewToolsRef = useRef<string[]>([]);
-  const previewScroll = useRef<HTMLDivElement | null>(null);
-
   const dirtyFields = useMemo(() => draftDiff(draft, selected), [draft, selected]);
   const dirty = dirtyFields.length > 0;
+  const {
+    previewMessages,
+    previewInput,
+    setPreviewInput,
+    previewText,
+    previewTools,
+    previewBusy,
+    previewError,
+    previewScroll,
+    resetPreview,
+    sendPreview,
+  } = useStudioPreview({
+    agentId: selected?.id,
+    dirty,
+    t,
+    handleError,
+    onCompleted: () => setRunsTick((tick) => tick + 1),
+  });
   const promptLimit = me?.system_prompt_max_chars;
 
   /**
@@ -487,26 +418,13 @@ export function AgentStudio() {
     };
   }, [section, publishAgentId, refreshReleases, handleError]);
 
-  // 切换 Agent 时预览与运行详情都失效：旧对话属于旧 Agent，留着只会误读。
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 切换 Agent 时清空预览，id 本身就是触发信号
+  // 切换 Agent 时运行详情都失效：旧对话属于旧 Agent，留着只会误读。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 切换 Agent 时清空运行详情，id 本身就是触发信号
   useEffect(() => {
-    previewConversation.current = null;
-    previewToolsRef.current = [];
-    setPreviewMessages([]);
-    setPreviewInput("");
-    setPreviewText("");
-    setPreviewTools([]);
-    setPreviewError("");
     setOpenRunId(null);
     setEvents([]);
     setVersionLabel("");
   }, [selected?.id]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 预览消息变化时贴底，效果体内无需读取
-  useEffect(() => {
-    const node = previewScroll.current;
-    if (node) node.scrollTop = node.scrollHeight;
-  }, [previewMessages, previewText]);
 
   function updateDraft(patch: Partial<StudioDraft>) {
     setFormError("");
@@ -659,70 +577,6 @@ export function AgentStudio() {
       }
     } finally {
       setCreating(false);
-    }
-  }
-
-  function resetPreview() {
-    previewConversation.current = null;
-    previewToolsRef.current = [];
-    setPreviewMessages([]);
-    setPreviewText("");
-    setPreviewTools([]);
-    setPreviewError("");
-  }
-
-  async function sendPreview() {
-    const content = previewInput.trim();
-    if (!content || !selected || previewBusy) return;
-    if (dirty) {
-      setPreviewError(t("有未保存改动：预览会使用已保存的配置。"));
-    } else setPreviewError("");
-    const userMessage: PreviewMessage = {id: `local-user-${Date.now()}`, role: "user", content};
-    setPreviewMessages((items) => [...items, userMessage]);
-    setPreviewInput("");
-    setPreviewText("");
-    setPreviewTools([]);
-    previewToolsRef.current = [];
-    setPreviewBusy(true);
-    try {
-      if (!previewConversation.current) {
-        const conversation = await api.createConversation(selected.id, "craft");
-        previewConversation.current = conversation.id;
-      }
-      await sendMessageStream(previewConversation.current, content, {
-        onDelta: (text) => setPreviewText((current) => current + text),
-        onToolCall: (tool) => {
-          previewToolsRef.current = [...previewToolsRef.current, tool];
-          setPreviewTools(previewToolsRef.current);
-        },
-        onToolResult: (tool, status) => {
-          previewToolsRef.current = [...previewToolsRef.current, `${tool}:${status}`];
-          setPreviewTools(previewToolsRef.current);
-        },
-        onCompleted: (payload) => {
-          setPreviewMessages((items) => [
-            ...items,
-            {
-              id: payload.assistant_message.id,
-              role: "assistant",
-              content: payload.assistant_message.content,
-              tools: previewToolsRef.current.length ? [...previewToolsRef.current] : undefined,
-            },
-          ]);
-          setRunsTick((tick) => tick + 1);
-        },
-        onApprovalRequired: (_approvalId, tool) => {
-          setPreviewError(t("工具 {0} 需要人工审批，可在「审批」页处理后继续。", tool));
-        },
-        onError: (code, detail) => {
-          setPreviewError(`${code}: ${detail}`);
-        },
-      });
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setPreviewBusy(false);
-      setPreviewText("");
     }
   }
 

@@ -1,3 +1,8 @@
+import {bridgeApi} from "./client/bridge";
+import {gitApi} from "./client/git";
+import {workspaceApi} from "./client/workspace";
+import {usageApi} from "./client/usage";
+import {workflowsApi} from "./client/workflows";
 import {connectorsApi} from "./client/connectors";
 import {knowledgeApi} from "./client/knowledge";
 import {notifyApprovalResponse} from "./desktop/approvalNotifications";
@@ -28,8 +33,6 @@ import type {
   AgentVersionDetail,
   ApiKeyRow,
   Approval,
-  Artifact,
-  ArtifactPreview,
   AuditLog,
   Channel,
   ChannelKind,
@@ -38,24 +41,14 @@ import type {
   PersonaList,
   PersonaPreview,
   AuditVerifyResult,
-  BridgeAgentGroup,
-  BridgeApprovalGroup,
-  BridgeConnection,
-  BridgeTestResult,
   BrowserSession,
   Conversation,
   ConversationRestoreResult,
   ConversationVersion,
   ConversationVersionDetail,
-  CronJob,
   CrawlFile,
   CrawlJob,
   CrawlJobDetail,
-  GitCommit,
-  GitDiff,
-  GitRepository,
-  GitRoots,
-  GitStatus,
   GuardrailEvent,
   GuardrailPolicy,
   ConfidentialitySettings,
@@ -96,7 +89,6 @@ import type {
   PreferenceRead,
   Profile,
   QuickPrompt,
-  QuotaStatus,
   Run,
   RunEvent,
   Secret,
@@ -114,15 +106,7 @@ import type {
   Tool,
   UserGroup,
   UserGroupDetail,
-  UsageBreakdown,
-  UsageBucket,
-  UsageOverview,
   UserRow,
-  WorkflowDefinition,
-  WorkflowExecutionDetail,
-  WorkflowSpecValidation,
-  WorkspaceListing,
-  WorkspaceChanges,
 } from "./types";
 
 import type {ApprovalFlow, CapabilityBlock} from "./types";
@@ -1186,158 +1170,14 @@ export const api = {
     request<CrawlJob>(`/crawler/jobs/${encodeURIComponent(id)}/cancel`, {method: "POST"}),
   crawlFiles: (id: string) => request<CrawlFile[]>(`/crawler/jobs/${encodeURIComponent(id)}/files`),
 
-  cronJobs: (agentId: string) => request<Page<CronJob>>(`/agents/${agentId}/cron`),
-  createCronJob: (agentId: string, data: {name: string; prompt: string; schedule: string}) =>
-    request<CronJob>(`/agents/${agentId}/cron`, {method: "POST", body: JSON.stringify(data)}),
-  updateCronJob: (id: string, patch: {enabled?: boolean; schedule?: string}) =>
-    request<CronJob>(`/cron/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
-  deleteCronJob: (id: string) => request<void>(`/cron/${id}`, {method: "DELETE"}),
-  runCronJobNow: (id: string) => request<CronJob>(`/cron/${id}/run-now`, {method: "POST"}),
-
-  /** 工作流定义与执行。定义是声明，执行是实例，两个路径刻意分开。 */
-  workflowDefinitions: () => request<Page<WorkflowDefinition>>("/workflow-definitions?limit=100"),
-  createWorkflowDefinition: (data: {
-    name: string;
-    description?: string | null;
-    spec: Record<string, unknown>;
-    enabled?: boolean;
-  }) => request<WorkflowDefinition>("/workflow-definitions", {method: "POST", body: JSON.stringify(data)}),
-  updateWorkflowDefinition: (id: string, patch: Record<string, unknown>) =>
-    request<WorkflowDefinition>(`/workflow-definitions/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    }),
-  deleteWorkflowDefinition: (id: string) => request<void>(`/workflow-definitions/${id}`, {method: "DELETE"}),
-  validateWorkflowSpec: (spec: Record<string, unknown>) =>
-    request<WorkflowSpecValidation>("/workflow-specs/validate", {
-      method: "POST",
-      body: JSON.stringify({spec}),
-    }),
-  workflowDiagram: (id: string) => request<{mermaid: string}>(`/workflow-definitions/${id}/diagram`),
-  runWorkflow: (id: string, input: Record<string, unknown>) =>
-    request<WorkflowExecutionDetail>(`/workflow-definitions/${id}/runs`, {
-      method: "POST",
-      body: JSON.stringify({input}),
-    }),
-  workflowExecutions: (workflowId?: string) =>
-    request<Page<WorkflowExecutionDetail>>(
-      `/workflow-executions?limit=50${workflowId ? `&workflow_id=${encodeURIComponent(workflowId)}` : ""}`,
-    ),
-  workflowExecution: (id: string) => request<WorkflowExecutionDetail>(`/workflow-executions/${id}`),
-  resumeWorkflowExecution: (id: string) =>
-    request<WorkflowExecutionDetail>(`/workflow-executions/${id}/resume`, {method: "POST"}),
-  approveWorkflowExecution: (id: string, data: {approved: boolean; reason?: string; token?: string}) =>
-    request<WorkflowExecutionDetail>(`/workflow-executions/${id}/approve`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  submitWorkflowForm: (id: string, data: {values: Record<string, unknown>; token?: string}) =>
-    request<WorkflowExecutionDetail>(`/workflow-executions/${id}/form`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
+  ...workflowsApi,
   ...knowledgeApi,
 
-  usageOverview: (days = 30) => request<UsageOverview>(`/usage/overview?days=${days}`),
-  usageTimeline: (days = 30, bucket = "day") =>
-    request<UsageBucket[]>(`/usage/timeline?days=${days}&bucket=${bucket}`),
-  usageBreakdown: (days = 30, dimension = "agent") =>
-    request<UsageBreakdown[]>(`/usage/breakdown?days=${days}&dimension=${dimension}`),
-  usageQuota: () => request<QuotaStatus | null>("/usage/quota"),
+  ...usageApi,
 
-  artifact: (id: string) => request<Artifact>(`/artifacts/${encodeURIComponent(id)}`),
-  /** 产物预览：Word 文档会被服务端转成 Markdown。 */
-  artifactPreview: (id: string) => request<ArtifactPreview>(`/artifacts/${encodeURIComponent(id)}/preview`),
-  /**
-   * 图片产物的原始字节：接口带 `Content-Disposition: inline`，
-   * 界面取回来转 object URL 直接渲染，不用先落盘。
-   */
-  artifactContent: async (id: string, signal?: AbortSignal) => {
-    const res = await fetch(
-      `${getApiBase()}/artifacts/${encodeURIComponent(id)}/content`,
-      authedInit({signal}, tokenStore.get()),
-    );
-    if (!res.ok) throw new ApiError(await describeError(res), res.status);
-    return res.blob();
-  },
-  /** 智能体工作目录（桌面端选中的那个文件夹）的只读浏览：列一层目录。 */
-  workspaceListing: (agentId: string, path = "") => {
-    const query = path ? `?path=${encodeURIComponent(path)}` : "";
-    return request<WorkspaceListing>(`/agents/${encodeURIComponent(agentId)}/workspace${query}`);
-  },
-  /** 读取工作目录里的一个文件；图片取回来转 object URL，其余格式走下载。 */
-  workspaceFile: async (agentId: string, path: string, signal?: AbortSignal) => {
-    const query = new URLSearchParams({path});
-    const res = await fetch(
-      `${getApiBase()}/agents/${encodeURIComponent(agentId)}/workspace/content?${query.toString()}`,
-      authedInit({signal}, tokenStore.get()),
-    );
-    if (!res.ok) throw new ApiError(await describeError(res), res.status);
-    return res.blob();
-  },
-  /** 本次运行期间工作区里新增/修改的文件（只展示，不能作为输入挂载）。 */
-  workspaceChanges: (agentId: string, conversationId: string) => {
-    const query = new URLSearchParams({conversation_id: conversationId});
-    return request<WorkspaceChanges>(
-      `/agents/${encodeURIComponent(agentId)}/workspace/changes?${query.toString()}`,
-    );
-  },
-  artifacts: (
-    params: {
-      run_id?: string;
-      conversation_id?: string;
-      /** 该 Agent 名下的全部产物（跨会话）。 */
-      agent_id?: string;
-      tool_name?: string;
-      limit?: number;
-      offset?: number;
-    } = {},
-  ) => {
-    const query = new URLSearchParams();
-    if (params.run_id) query.set("run_id", params.run_id);
-    if (params.conversation_id) query.set("conversation_id", params.conversation_id);
-    if (params.agent_id) query.set("agent_id", params.agent_id);
-    if (params.offset) query.set("offset", String(params.offset));
-    if (params.tool_name) query.set("tool_name", params.tool_name);
-    if (params.limit) query.set("limit", String(params.limit));
-    const suffix = query.toString();
-    return request<Page<Artifact>>(`/artifacts${suffix ? `?${suffix}` : ""}`);
-  },
+  ...workspaceApi,
 
-  /** git：平台划定范围内的仓库操作。没划范围时服务端返回 422。 */
-  gitRepositories: () => request<{repositories: GitRepository[]; total: number}>("/git/repositories"),
-  gitStatus: (repo: string) => request<GitStatus>(`/git/status?repo=${encodeURIComponent(repo)}`),
-  gitDiff: (repo: string, path: string, staged = false) =>
-    request<GitDiff>(
-      `/git/diff?repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}&staged=${staged}`,
-    ),
-  gitLog: (repo: string, limit = 20) =>
-    request<{repo: string; commits: GitCommit[]; total: number}>(
-      `/git/log?repo=${encodeURIComponent(repo)}&limit=${limit}`,
-    ),
-  gitStage: (repo: string, paths: string[]) =>
-    request<{repo: string; paths: string[]}>(`/git/stage`, {
-      method: "POST",
-      body: JSON.stringify({repo, paths}),
-    }),
-  gitUnstage: (repo: string, paths: string[]) =>
-    request<{repo: string; paths: string[]}>(`/git/unstage`, {
-      method: "POST",
-      body: JSON.stringify({repo, paths}),
-    }),
-  gitCommit: (repo: string, message: string, includeUnstaged = false) =>
-    request<{repo: string; commit: string}>(`/git/commit`, {
-      method: "POST",
-      body: JSON.stringify({repo, message, include_unstaged: includeUnstaged}),
-    }),
-  /** git 允许的仓库目录（平台超管）：`.env` 条目 + 界面添加的条目。 */
-  gitRoots: () => request<GitRoots>("/git/roots"),
-  setGitRoots: (paths: string[]) =>
-    request<GitRoots>("/git/roots", {
-      method: "PUT",
-      body: JSON.stringify({paths}),
-    }),
+  ...gitApi,
 
   /** 浏览器会话：只读进程内状态；断开等于关掉那个 Chrome，登录态仍留在 profile 目录。 */
   browserSessions: () => request<BrowserSession[]>("/browser/sessions"),
@@ -1346,35 +1186,7 @@ export const api = {
       method: "DELETE",
     }),
 
-  /**
-   * 实例互联（Bridge）。配对密钥只在建连时提交一次，读接口永远不返回它。
-   * 远程 Agent / 审批都从本机 API 转发，浏览器不会直连对端。
-   */
-  bridgeConnections: () => request<BridgeConnection[]>("/bridge/connections"),
-  createBridgeConnection: (data: {name: string; base_url: string; api_key: string}) =>
-    request<BridgeConnection>("/bridge/connections", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  deleteBridgeConnection: (connectionId: string) =>
-    request<void>(`/bridge/connections/${encodeURIComponent(connectionId)}`, {method: "DELETE"}),
-  testBridgeConnection: (connectionId: string) =>
-    request<BridgeTestResult>(`/bridge/connections/${encodeURIComponent(connectionId)}/test`, {
-      method: "POST",
-    }),
-  bridgeAgents: () => request<BridgeAgentGroup[]>("/bridge/agents"),
-  bridgeApprovals: (status = "pending") =>
-    request<BridgeApprovalGroup[]>(`/bridge/approvals?status=${encodeURIComponent(status)}`),
-  decideBridgeApproval: (
-    connectionId: string,
-    approvalId: string,
-    action: "approve" | "reject" | "answer",
-    payload?: {reason?: string; answers?: {question: string; answer: string}[]},
-  ) =>
-    request<unknown>(
-      `/bridge/connections/${encodeURIComponent(connectionId)}/approvals/${encodeURIComponent(approvalId)}/${action}`,
-      {method: "POST", body: JSON.stringify(payload ?? {})},
-    ),
+  ...bridgeApi,
 };
 
 /**
