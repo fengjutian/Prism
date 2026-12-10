@@ -58,8 +58,10 @@ from app.services.agents.agent_runtime import (
     budget_exhausted_message,
     max_iterations_message,
 )
+from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_state import RunState, accumulate_usage
+from app.services.agents.run_tools import moderated_tool_result_message
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.approvals import ApprovalRequired
@@ -278,26 +280,7 @@ class _Hooks(Hooks):
 
     def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
-        message = AgentRuntime._tool_result_message(app_call, outcome.data["raw"], outcome.data.get("offloaded"))
-        # 数据面审核（FR-5）：工具结果在回灌模型之前过一遍。
-        # **落库的 invocation 保持原文**——那是证据；这里改的只是给模型看的那份。
-        guard = guardrails.check_surface(
-            self._db, message["content"], "tool_result", level=sensitivity.run_level()
-        )
-        if guard.blocked:
-            message["content"] = json.dumps(
-                {
-                    "status": "blocked",
-                    "error": {
-                        "code": "guardrail_blocked",
-                        "message": "工具结果被内容审核拦截，请勿重试同一调用。",
-                    },
-                },
-                ensure_ascii=False,
-            )
-        elif guard.action == "redact":
-            message["content"] = guard.text
-        return message
+        return moderated_tool_result_message(self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded"))
 
     async def after_tools(self, ctx: RunContext, outcomes: list[HarnessOutcome]) -> None:
         raw = [outcome.data["raw"] for outcome in outcomes if "raw" in outcome.data]
@@ -523,7 +506,7 @@ class HarnessRun:
 
     def _pause(self, exc: ToolApprovalInterrupt) -> None:
         approval: ApprovalRequired = exc.payload
-        self._runtime._pause_for_approval(self._db, self._state, approval)
+        pause_for_approval(self._db, self._state, approval)
 
     def _fail(self, exc: Exception) -> None:
         from app.core.errors import AppError, ErrorCode

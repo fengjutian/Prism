@@ -152,6 +152,39 @@ def test_approve_executes_tool_and_resumes_run(client, agent, conversation, appr
     assert logs["total"] == 1
 
 
+def test_second_approval_in_same_batch_keeps_first_tool_result(
+    client, agent, conversation, approval_tool, monkeypatch
+):
+    calls = (
+        ToolCall(id="first", name="echo", arguments={"text": "first result"}),
+        ToolCall(id="second", name="echo", arguments={"text": "second result"}),
+    )
+    provider = ScriptedProvider([ModelReply(text="", tool_calls=calls), ModelReply(text="完成")])
+    _use(monkeypatch, provider)
+    initial = _send(client, conversation["id"])
+    assert initial.status_code == 202, initial.text
+    first = initial.json()
+
+    paused = client.post(f"/api/v1/approvals/{first['approval_id']}/approve", json={})
+    assert paused.status_code == 202, paused.text
+    second = paused.json()
+    assert second["approval_id"] != first["approval_id"]
+    assert second["run_id"] == first["run_id"]
+    with SessionLocal() as db:
+        run = db.get(Run, first["run_id"])
+        assert run.status == "waiting_approval"
+        assert run.checkpoint[-1]["tool_call_id"] == "first"
+
+    completed = client.post(f"/api/v1/approvals/{second['approval_id']}/approve", json={})
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["assistant_message"]["content"] == "完成"
+    assert len(provider.calls) == 2
+    tool_messages = [message for message in provider.calls[-1]["messages"] if message["role"] == "tool"]
+    assert [message["tool_call_id"] for message in tool_messages] == ["first", "second"]
+    assert "first result" in tool_messages[0]["content"]
+    assert "second result" in tool_messages[1]["content"]
+
+
 def test_approval_cannot_be_decided_twice(client, agent, conversation, approval_tool, monkeypatch):
     _use(monkeypatch, ScriptedProvider([_tool_call(), ModelReply(text="完成")]))
     created = _send(client, conversation["id"]).json()
