@@ -302,7 +302,11 @@ def requeue_document(db: Session, document: KnowledgeDocument) -> IndexJob:
         # 没有它就只剩「按现有文本重新切块」，换了解析器/OCR 也验证不了。
         try:
             data = originals.read(document)
-        except Exception:  # noqa: BLE001 - 存储不可用时退回「按文本重切」
+        except Exception as exc:  # noqa: BLE001 - 存储不可用时退回「按文本重切」
+            logger.warning(
+                "Original document unavailable for reindex; using existing text",
+                extra={"fields": {"document_id": document.id, "error_type": type(exc).__name__}},
+            )
             data = None
         if data is not None:
             source_path = stage_source(document.original_name or document.name, data)

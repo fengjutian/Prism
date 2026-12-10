@@ -237,13 +237,21 @@ def test_replace_swaps_the_original(client, keep_originals):
 # ---------------------------------------------------------------------------
 
 
-def test_reindex_restages_the_retained_original(client, keep_originals):
-    """索引成功后暂存文件已被清掉；重新索引必须能从保留的原件重新落一份。"""
+@pytest.mark.parametrize("original_available", [True, False])
+def test_reindex_restages_the_retained_original(client, keep_originals, original_available, monkeypatch, caplog):
+    """重新索引优先读取保留原件，读取失败时记录诊断并用现有文本重切。"""
     base = _create_base(client)
     document_id = _upload(client, base["id"], "a.txt", TEXT.encode("utf-8")).json()["id"]
     _drain()
     with SessionLocal() as db:
         assert latest_job_for_document(db, document_id).source_path == ""
+
+    if not original_available:
+
+        def fail_read(document):
+            raise OSError("storage details")
+
+        monkeypatch.setattr(originals, "read", fail_read)
 
     response = client.post(f"/api/v1/knowledge-bases/{base['id']}/documents/{document_id}/reindex")
 
@@ -251,7 +259,14 @@ def test_reindex_restages_the_retained_original(client, keep_originals):
     job = response.json()
     assert job["status"] == "pending"
     with SessionLocal() as db:
-        assert latest_job_for_document(db, document_id).source_path != ""
+        assert bool(latest_job_for_document(db, document_id).source_path) is original_available
+
+    if not original_available:
+        record = next(
+            record for record in caplog.records if "Original document unavailable for reindex" in record.message
+        )
+        assert record.fields == {"document_id": document_id, "error_type": "OSError"}
+        assert record.exc_info is None
 
     _drain()
     assert _document(document_id).index_status == "ready"

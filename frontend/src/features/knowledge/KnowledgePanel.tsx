@@ -10,7 +10,6 @@ import {Button, Drawer, Empty, Input, Space, Table, Tag, Typography, Upload} fro
 import type {TableColumnsType, UploadProps} from "@ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
 import {
-  ClipboardPaste,
   Database,
   FilePenLine,
   Files,
@@ -33,6 +32,7 @@ import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
 import {useKnowledgeImport, type ImportSource} from "./useKnowledgeImport";
 import {documentPageSize, useKnowledgeDocuments} from "./useKnowledgeDocuments";
 import {KnowledgeAgentAccess} from "./KnowledgeAgentAccess";
+import {acceptedKnowledgeFiles, KnowledgeCreateSources} from "./KnowledgeCreateSources";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory} from "./localDirectory";
@@ -42,9 +42,6 @@ import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
 import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
 import {KnowledgeFolderSync} from "./KnowledgeFolderSync";
-
-const acceptedKnowledgeFiles =
-  ".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -1359,136 +1356,22 @@ export function KnowledgePanel({
               <small className="muted">{t("其下文档默认继承这个级别；级别参与外发与授权判定。")}</small>
             </label>{" "}
             {!editingBase && (
-              <fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
-                <legend>{t("添加资料（可选）")}</legend>
-                <Space wrap className="knowledge-source-actions">
-                  <Upload
-                    accept={acceptedKnowledgeFiles}
-                    multiple
-                    disabled={busy}
-                    showUploadList={false}
-                    beforeUpload={(file) => {
-                      setCreateFiles((items) => [...items, file]);
-                      return false;
-                    }}
-                  >
-                    <Button size="small" icon={<UploadIcon size={15} aria-hidden="true" />}>
-                      {t("选择文件")}
-                    </Button>
-                  </Upload>
-                  {isTauri() && (
-                    <Button
-                      size="small"
-                      icon={<FolderOpen size={15} aria-hidden="true" />}
-                      onClick={() => void selectLocalDirectory()}
-                    >
-                      {t("选择目录")}
-                    </Button>
-                  )}
-                  <Button
-                    size="small"
-                    icon={<ClipboardPaste size={15} aria-hidden="true" />}
-                    onClick={() => setCreateTextOpen(true)}
-                  >
-                    {t("粘贴文本")}
-                  </Button>
-                </Space>
-                {!!importTotal && <small className="muted">{t("待导入 {0} 项", importTotal)}</small>}
-                {(createFiles.length > 0 || !!localDirectory?.files.length) && (
-                  <ul className="knowledge-source-preview" aria-label={t("待导入文件")}>
-                    {createFiles.map((file, index) => (
-                      <li key={`file-${index}`}>
-                        <span>{file.name}</span>
-                        <Button
-                          size="small"
-                          type="text"
-                          onClick={() => setCreateFiles((items) => items.filter((_, i) => i !== index))}
-                        >
-                          {t("移除")}
-                        </Button>
-                      </li>
-                    ))}
-                    {localDirectory?.files.map((file) => (
-                      <li key={file.relativePath}>
-                        <span>{file.relativePath}</span>
-                        <Button
-                          size="small"
-                          type="text"
-                          onClick={() =>
-                            setLocalDirectory(
-                              (current) =>
-                                current && {
-                                  ...current,
-                                  files: current.files.filter(
-                                    (item) => item.relativePath !== file.relativePath,
-                                  ),
-                                },
-                            )
-                          }
-                        >
-                          {t("移除")}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {(localDirectory?.skippedFiles ?? 0) > 0 && (
-                  <details>
-                    <summary>{t("已跳过 {0} 项", localDirectory?.skippedFiles ?? 0)}</summary>
-                    <ul className="knowledge-source-preview">
-                      {localDirectory?.skippedEntries?.map((item) => (
-                        <li key={item.relativePath}>
-                          {item.relativePath} ·{" "}
-                          {t(
-                            {
-                              symlink: "符号链接",
-                              unsupported: "不支持的类型",
-                              too_large: "超过 5 MB",
-                              file_limit: "超过目录导入数量上限",
-                            }[item.reason],
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    {(localDirectory?.skippedEntries?.length ?? 0) < (localDirectory?.skippedFiles ?? 0) && (
-                      <small className="muted">{t("部分跳过项未列出。")}</small>
-                    )}
-                  </details>
-                )}
-                {createTextOpen && (
-                  <div className="stack">
-                    <label>
-                      {t("文档名称")}
-                      <UiInput
-                        value={createTextName}
-                        maxLength={200}
-                        onChange={(event) => setCreateTextName(event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      {t("文本内容")}
-                      <Input.TextArea
-                        value={createText}
-                        rows={3}
-                        maxLength={500000}
-                        onChange={(event) => setCreateText(event.target.value)}
-                      />
-                    </label>
-                    {textIncomplete && <small className="muted">{t("请同时填写文档名称和正文。")}</small>}
-                    <Button
-                      size="small"
-                      type="text"
-                      onClick={() => {
-                        setCreateTextOpen(false);
-                        setCreateTextName("");
-                        setCreateText("");
-                      }}
-                    >
-                      {t("移除文本")}
-                    </Button>
-                  </div>
-                )}
-              </fieldset>
+              <KnowledgeCreateSources
+                busy={busy}
+                createFiles={createFiles}
+                setCreateFiles={setCreateFiles}
+                localDirectory={localDirectory}
+                setLocalDirectory={setLocalDirectory}
+                selectLocalDirectory={selectLocalDirectory}
+                createTextOpen={createTextOpen}
+                setCreateTextOpen={setCreateTextOpen}
+                createTextName={createTextName}
+                setCreateTextName={setCreateTextName}
+                createText={createText}
+                setCreateText={setCreateText}
+                importTotal={importTotal}
+                textIncomplete={textIncomplete}
+              />
             )}
             <KnowledgeAgentAccess
               busy={busy}
