@@ -1,5 +1,5 @@
 import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "@ui/shadcn";
-import {lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 import {
   Alert,
@@ -29,23 +29,14 @@ import {
   builtinAvatarFile,
 } from "@ui/BuiltinAvatar";
 import {api} from "../../api";
-import type {
-  Agent,
-  AgentRelease,
-  AgentTool,
-  AgentVersion,
-  QuickPrompt,
-  Run,
-  RunEvent,
-  Secret,
-  Skill,
-} from "../../types";
+import type {Agent, AgentTool, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {time} from "../../shared/format";
 import {draftDiff, draftFromAgent, type StudioDraft} from "./studioDraft";
+import {useAgentPublishing} from "./useAgentPublishing";
 import {useStudioPreview} from "./useStudioPreview";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
@@ -193,11 +184,26 @@ export function AgentStudio() {
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
 
-  const [versions, setVersions] = useState<AgentVersion[]>([]);
-  const [releases, setReleases] = useState<AgentRelease[]>([]);
-  const [publishLoading, setPublishLoading] = useState(false);
-  const [versionLabel, setVersionLabel] = useState("");
-  const [busyKey, setBusyKey] = useState("");
+  const {
+    versions,
+    releases,
+    publishLoading,
+    versionLabel,
+    setVersionLabel,
+    busyKey,
+    activeStable,
+    snapshot,
+    publish,
+    setTraffic,
+    promote,
+    archive,
+  } = useAgentPublishing({
+    agentId: selected?.id,
+    enabled: section === "publish",
+    t,
+    handleError,
+    notifySuccess: message.success,
+  });
 
   const [previewTab, setPreviewTab] = useState<"preview" | "runs">("preview");
   const dirtyFields = useMemo(() => draftDiff(draft, selected), [draft, selected]);
@@ -391,39 +397,11 @@ export function AgentStudio() {
     };
   }, [previewTab, selected?.id, runsTick, handleError]);
 
-  const refreshReleases = useCallback(async (agentId: string) => {
-    const [versionList, releaseList] = await Promise.all([
-      api.agentVersions(agentId),
-      api.agentReleases(agentId, true),
-    ]);
-    setVersions(versionList);
-    setReleases(releaseList);
-  }, []);
-
-  // 发布信息按 Agent id 取；把 id 先提出来，effect 就不必捕获整个 selected 对象。
-  const publishAgentId = selected?.id;
-  useEffect(() => {
-    if (section !== "publish" || !publishAgentId) return;
-    let stale = false;
-    setPublishLoading(true);
-    refreshReleases(publishAgentId)
-      .catch((error) => {
-        if (!stale) handleError(error);
-      })
-      .finally(() => {
-        if (!stale) setPublishLoading(false);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [section, publishAgentId, refreshReleases, handleError]);
-
   // 切换 Agent 时运行详情都失效：旧对话属于旧 Agent，留着只会误读。
   // biome-ignore lint/correctness/useExhaustiveDependencies: 切换 Agent 时清空运行详情，id 本身就是触发信号
   useEffect(() => {
     setOpenRunId(null);
     setEvents([]);
-    setVersionLabel("");
   }, [selected?.id]);
 
   function updateDraft(patch: Partial<StudioDraft>) {
@@ -593,87 +571,6 @@ export function AgentStudio() {
       setEventsLoading(false);
     }
   }
-
-  async function snapshot() {
-    if (!selected) return;
-    setBusyKey("snapshot");
-    try {
-      const created = await api.createAgentVersion(selected.id, versionLabel.trim() || null);
-      setVersionLabel("");
-      message.success(t("已存为 v{0}。", created.version));
-      await refreshReleases(selected.id);
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  async function publish(version: AgentVersion, channel: "stable" | "canary") {
-    if (!selected) return;
-    setBusyKey(`publish-${channel}-${version.id}`);
-    try {
-      await api.publishAgentRelease(selected.id, {
-        version_id: version.id,
-        channel,
-        traffic_percent: channel === "canary" ? 10 : 0,
-      });
-      message.success(
-        channel === "stable"
-          ? t("已发布 v{0} 为稳定版。", version.version)
-          : t("已创建 v{0} 的灰度（10%）。", version.version),
-      );
-      await refreshReleases(selected.id);
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  async function setTraffic(release: AgentRelease, percent: number) {
-    if (!selected) return;
-    setBusyKey(`traffic-${release.id}`);
-    try {
-      await api.updateAgentReleaseTraffic(selected.id, release.id, percent);
-      message.success(t("灰度比例已调整为 {0}%。", percent));
-      await refreshReleases(selected.id);
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  async function promote(release: AgentRelease) {
-    if (!selected) return;
-    setBusyKey(`promote-${release.id}`);
-    try {
-      await api.promoteAgentRelease(selected.id, release.id);
-      message.success(t("v{0} 已转正，全量生效。", release.version));
-      await refreshReleases(selected.id);
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  async function archive(release: AgentRelease) {
-    if (!selected) return;
-    setBusyKey(`archive-${release.id}`);
-    try {
-      await api.archiveAgentRelease(selected.id, release.id);
-      message.success(t("已撤回 v{0} 的灰度。", release.version));
-      await refreshReleases(selected.id);
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  const activeStable = releases.find((item) => item.channel === "stable" && item.status === "active");
 
   if (!agents.length) {
     return (

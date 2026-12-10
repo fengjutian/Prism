@@ -55,11 +55,11 @@ from app.schemas.dto import MessageRead
 from app.services.agents import semantic_cache
 from app.services.agents.agent_runtime import (
     AgentRuntime,
-    _accumulate_usage,
-    _RunState,
     budget_exhausted_message,
     max_iterations_message,
 )
+from app.services.agents.run_context import context_breakdown, trim_context
+from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.approvals import ApprovalRequired
@@ -97,7 +97,7 @@ class _ModelPort:
         gateway: Gateway,
         runtime: AgentRuntime,
         ctx: RunContext,
-        state: _RunState,
+        state: RunState,
         db: Session,
         *,
         check_output: bool = False,
@@ -131,7 +131,7 @@ class _ModelPort:
             # 与上面的 `context` 是两套口径，不能互相比较。它只为兼容历史
             # 事件而保留——token 口径不挂在它上面（多一个字段就会破坏
             # `backend/tests/execution/test_runs.py` 里「各字段之和 == total_chars」的断言）。
-            context=self._runtime._context_breakdown(state).to_dict(),
+            context=context_breakdown(state).to_dict(),
             context_breakdown=context_breakdown(messages, state.tool_specs),
             streaming=True,
         )
@@ -177,7 +177,7 @@ class _ModelPort:
                             yield ModelDelta(chunk)
                     model_span.set_attribute("reply.text_chars", len(reply.text))
                     model_span.set_attribute("reply.tool_calls", len(reply.tool_calls))
-                    _accumulate_usage(state, reply)
+                    accumulate_usage(state, reply)
                     state.estimated_tokens += estimate_tokens(messages)
                     self._ctx.data["app_reply"] = reply
                     yield ModelDone(_to_harness_reply(reply))
@@ -192,7 +192,7 @@ class _ModelPort:
 class _ToolPort:
     """工具端口：治理链（Schema/Policy/Audit/审批）原样留在 `_run_tool` 里。"""
 
-    def __init__(self, db: Session, runtime: AgentRuntime, state: _RunState) -> None:
+    def __init__(self, db: Session, runtime: AgentRuntime, state: RunState) -> None:
         self._db = db
         self._runtime = runtime
         self._state = state
@@ -214,7 +214,7 @@ class _ToolPort:
 
 
 class _Hooks(Hooks):
-    def __init__(self, db: Session, runtime: AgentRuntime, ctx: RunContext, state: _RunState) -> None:
+    def __init__(self, db: Session, runtime: AgentRuntime, ctx: RunContext, state: RunState) -> None:
         self._db = db
         self._runtime = runtime
         self._ctx = ctx
@@ -222,7 +222,7 @@ class _Hooks(Hooks):
 
     async def prepare_request(self, ctx: RunContext) -> None:
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
-        self._runtime._trim_context(self._state)
+        trim_context(self._state)
 
     def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:
         state = self._state
@@ -346,7 +346,7 @@ class HarnessRun:
     两条入口跑的是同一个 `agent_loop`；差异只在消费方式与错误的表现形式。
     """
 
-    def __init__(self, runtime: AgentRuntime, db: Session, state: _RunState) -> None:
+    def __init__(self, runtime: AgentRuntime, db: Session, state: RunState) -> None:
         self._runtime = runtime
         self._db = db
         self._state = state

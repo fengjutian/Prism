@@ -2,8 +2,8 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable, Iterable
-from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -31,18 +31,15 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.agents import agent_releases, semantic_cache
+from app.services.agents.run_context import context_breakdown
+from app.services.agents.run_state import RunState
 from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
 from app.services.conversations import conversation_history
 from app.services.conversations.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
-    ContextBreakdown,
     ContextResult,
-    build_breakdown,
     build_messages,
-    measure_tool_specs,
-    tokens_for_parts,
-    trim_to_budget,
 )
 from app.services.conversations.conversation_knowledge import build_knowledge_block
 from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
@@ -103,7 +100,7 @@ from app.services.tooling.tool_search import (
 from app.services.tooling.tool_search import (
     search as search_tools,
 )
-from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, estimate_tokens_from_chars
+from app.services.usage_reporting.quota import QuotaScope, estimate_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -185,77 +182,6 @@ def _artifact_ids_of(outcomes: Iterable[ToolCallOutcome]) -> list[str]:
     return artifact_ids
 
 
-@dataclass
-class _RunState:
-    """一次运行的共享状态：流式与非流式走同一套准备与收尾。"""
-
-    # 发布生效时这里装的是发布快照，不是 ORM 对象（见 agent_releases.EffectiveAgent）
-    agent: Agent | agent_releases.EffectiveAgent
-    run: Run
-    recorder: RunRecorder
-    user_message: Message
-    user_created_at: datetime
-    run_id: str
-    fallback: dict[str, Any]
-    context: ContextResult
-    tool_specs: list[dict[str, Any]]
-    tool_names: list[str]
-    messages: list[dict[str, Any]]
-    # 从检查点续跑时的起始轮次（新运行为 1）
-    start_iteration: int = 1
-    # 本次运行收到的执行器日志字符数（增量文本不落库，只留汇总）
-    log_chars: int = 0
-    # 模型上报的 token 合计。None = 模型没上报（**不是** 0）。
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    # 有没有哪一轮模型没上报 token——有一轮缺，这次运行的合计就不可信。
-    tokens_complete: bool = True
-    # system 提示词的构成（agent / skills / mode / memory / summary 的字符数），
-    # 用于回答「system 里的空间被谁吃了」。续跑时拿不到原始拼装过程，
-    # 留空——分解里 system_parts_known 会标 False。
-    context_parts: dict[str, int] = field(default_factory=dict)
-    # 实际服务这次运行的上游（AI 网关写回）。空表示还没调过模型。
-    provider_id: str = ""
-    # token 来源：reported（模型上报）/ reserved（没上报，按预留额记账）。
-    usage_source: str = ""
-    # 预估消耗的 token 合计。模型没上报时用它做运行预算判断——
-    # 宁可早停（保险丝），也不要让一次死循环烧穿账户。
-    estimated_tokens: int = 0
-    # 原始用户输入（可能已被 input guardrail 脱敏）。
-    user_content: str = ""
-    has_images: bool = False
-    memory_chars: int = 0
-    team_chars: int = 0
-    config_hash: str = ""
-    # 渐进式工具加载：只给了「名字 + 一句话」的那批工具的**完整** spec。
-    # 空列表 = 没启用（或没超阈值），一次 tool_search 都不会发生。
-    deferred_specs: list[dict[str, Any]] = field(default_factory=list)
-
-
-def _accumulate_usage(state: _RunState, reply: ModelReply) -> None:
-    """把这一轮模型上报的 token 累加到运行状态。
-
-    没有上报就是**缺数据**，不是 0：写 0 会被报表当成「这次真的没消耗」。
-    任何一轮没上报，这次运行的 token 合计就不可信 → 标成不完整，
-    结束时写 None（而不是一个偏小的数字）。
-
-    `usage_source` 是**粘性**的：只要有一轮是 reserved，整次运行就是 reserved。
-    混着记会让「哪些消耗是估的」这个问题没有答案。
-    """
-    if reply.provider_id:
-        state.provider_id = reply.provider_id
-    if reply.usage_source:
-        if state.usage_source == "reserved" or reply.usage_source == "reserved":
-            state.usage_source = "reserved"
-        else:
-            state.usage_source = reply.usage_source
-    if reply.prompt_tokens is None or reply.completion_tokens is None:
-        state.tokens_complete = False
-        return
-    state.prompt_tokens = (state.prompt_tokens or 0) + reply.prompt_tokens
-    state.completion_tokens = (state.completion_tokens or 0) + reply.completion_tokens
-
-
 def build_run_gateway(
     db: Session,
     *,
@@ -313,7 +239,7 @@ class AgentRuntime:
         )
 
     @staticmethod
-    def _budget_used_tokens(state: _RunState) -> int:
+    def _budget_used_tokens(state: RunState) -> int:
         """这次运行已经消耗了多少 token（能算准就算准，算不准用预估）。
 
         模型上报了就用真实值；没上报就用预估值——预估值偏大，
@@ -323,14 +249,14 @@ class AgentRuntime:
             return (state.prompt_tokens or 0) + (state.completion_tokens or 0)
         return state.estimated_tokens
 
-    def _budget_exhausted(self, state: _RunState) -> bool:
+    def _budget_exhausted(self, state: RunState) -> bool:
         """这次运行是否已经烧穿 token 预算。"""
         limit = runtime_config.get_setting("max_tokens_per_run")
         if limit <= 0:
             return False
         return self._budget_used_tokens(state) >= limit
 
-    def _cache_eligible(self, db: Session, state: _RunState) -> bool:
+    def _cache_eligible(self, db: Session, state: RunState) -> bool:
         """语义缓存是否适用：无工具、无记忆/团队、无图片/附件、Agent 显式开启。"""
         if state.start_iteration != 1 or state.run.knowledge_citations or state.run.knowledge_filters:
             return False
@@ -472,7 +398,7 @@ class AgentRuntime:
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
         parent_run_id: str | None = None,
-    ) -> _RunState:
+    ) -> RunState:
         # 输入审核发生在落库与建 Run 之前：被拦下的请求不该留下一条用户消息。
         # 脱敏则改写 content，后续历史里保留的是脱敏版本。
         guard = guardrails.check(db, user_content, "input")
@@ -739,7 +665,7 @@ class AgentRuntime:
         )
 
         run.knowledge_citations = list(knowledge.citations)
-        state = _RunState(
+        state = RunState(
             agent=effective,
             run=run,
             recorder=recorder,
@@ -771,92 +697,11 @@ class AgentRuntime:
             mode=resolved_mode,
             release_id=effective.release_id,
             team_id=team.id if team is not None else None,
-            context=self._context_breakdown(state).to_dict(),
+            context=context_breakdown(state).to_dict(),
         )
         return state
 
-    def _context_breakdown(self, state: _RunState) -> ContextBreakdown:
-        """算当前这一次请求的上下文占用分解。
-
-        量的是**即将发给模型的消息**（`state.messages`），不是历史装载结果——
-        工具循环会往里追加 assistant 工具调用消息和工具结果消息，
-        这些东西从来不受 `CONTEXT_MAX_CHARS` 约束——不量出来就看不见。
-
-        token 侧（`CONTEXT_TOKEN_BREAKDOWN_ENABLED`，默认关）：把同一份占用
-        换算成 token 估算值。system 内部的 5 项（agent / skills / mode /
-        memory / summary）由 `tokens_for_parts` 从字符分项折算——与消息侧
-        同一个系数（3.2 字符/token），所以两边对得上。
-        """
-        token_enabled = settings.context_token_breakdown_enabled
-        budget_chars = runtime_config.get_setting("context_max_chars")
-        return build_breakdown(
-            budget_chars=budget_chars,
-            messages=state.messages,
-            parts=state.context_parts,
-            tool_spec_chars=measure_tool_specs(state.tool_specs),
-            dropped_messages=state.context.dropped_messages,
-            truncated_newest=state.context.truncated_newest,
-            budget_tokens=(estimate_tokens_from_chars(budget_chars) if token_enabled else 0),
-            parts_tokens=tokens_for_parts(state.context_parts) if token_enabled else None,
-            token_breakdown_enabled=token_enabled,
-        )
-
-    def _trim_context(self, state: _RunState) -> None:
-        """请求前把上下文裁回预算内。
-
-        `CONTEXT_MAX_CHARS` 只管**初始装载**——工具循环里累积的工具结果
-        从来不受它约束（它们不是历史，是本次运行新产生的），
-        一次大结果就能把实际请求撑到模型窗口之外。
-
-        这里补上那道闸：超了就裁，裁完再发。裁剪的合法性由
-        `trim_to_budget` 保证——assistant 的工具调用消息与它的 tool 结果
-        **成对**处理，不会拆散成非法序列。
-
-        裁剪是不可逆的，所以只在真的超预算时才动刀（`trim_to_budget`
-        内部会先判断）。裁掉的整组工具结果模型还能通过 `artifact.read`
-        之类的旁路取回，但**历史消息**是拿不回来的。
-        """
-        if not settings.context_tool_loop_trim_enabled:
-            return
-        outcome = trim_to_budget(state.messages, budget_chars=runtime_config.get_setting("context_max_chars"))
-        if not outcome.changed:
-            return
-        # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
-        # 续跑时拿到的就是裁剪后的合法序列。
-        state.messages[:] = outcome.messages
-        state.recorder.event(
-            "context.trimmed",
-            stage="tool_loop",
-            dropped_tool_groups=outcome.dropped_tool_groups,
-            truncated_tool_results=outcome.truncated_tool_results,
-            dropped_history_messages=outcome.dropped_history_messages,
-            saved_chars=outcome.saved_chars,
-            used_chars=outcome.used_chars,
-            max_chars=runtime_config.get_setting("context_max_chars"),
-            still_over_budget=outcome.still_over_budget,
-        )
-        log_event(
-            logger,
-            "context trimmed in tool loop",
-            run_id=state.run_id,
-            dropped_tool_groups=outcome.dropped_tool_groups,
-            truncated_tool_results=outcome.truncated_tool_results,
-            dropped_history_messages=outcome.dropped_history_messages,
-            saved_chars=outcome.saved_chars,
-            used_chars=outcome.used_chars,
-            max_chars=runtime_config.get_setting("context_max_chars"),
-        )
-        if outcome.still_over_budget:
-            log_event(
-                logger,
-                "context still over budget after trimming",
-                level=logging.WARNING,
-                run_id=state.run_id,
-                used_chars=outcome.used_chars,
-                max_chars=runtime_config.get_setting("context_max_chars"),
-            )
-
-    def _pause_for_approval(self, db: Session, state: _RunState, exc: ApprovalRequired) -> None:
+    def _pause_for_approval(self, db: Session, state: RunState, exc: ApprovalRequired) -> None:
         """保存现场：检查点进数据库，进程重启后审批依然有效。"""
         state.run.status = STATUS_WAITING_APPROVAL
         state.run.checkpoint = [
@@ -883,7 +728,7 @@ class AgentRuntime:
             approval_id=exc.approval_id,
         )
 
-    def _resume_state(self, db: Session, run: Run) -> _RunState:
+    def _resume_state(self, db: Session, run: Run) -> RunState:
         """从检查点还原运行状态。"""
         agent = db.get(Agent, run.agent_id) if run.agent_id else None
         conversation = db.get(Conversation, run.conversation_id) if run.conversation_id else None
@@ -922,7 +767,7 @@ class AgentRuntime:
             specs=tool_specs, bound_names=set(agent.tool_names or [])
         )
 
-        return _RunState(
+        return RunState(
             agent=effective,
             run=run,
             recorder=RunRecorder(db, run),
@@ -1108,7 +953,7 @@ class AgentRuntime:
     def _finish(
         self,
         db: Session,
-        state: _RunState,
+        state: RunState,
         *,
         answer: str,
         iterations: int,
@@ -1217,7 +1062,7 @@ class AgentRuntime:
         return state.user_message, assistant_message
 
     @staticmethod
-    def _fail(db: Session, state: _RunState, code: str, message: str) -> None:
+    def _fail(db: Session, state: RunState, code: str, message: str) -> None:
         finalize_failure(
             db,
             run_id=state.run_id,
@@ -1233,7 +1078,7 @@ class AgentRuntime:
     async def _run_tool(
         self,
         db: Session,
-        state: _RunState,
+        state: RunState,
         call: ToolCall,
         iteration: int,
     ) -> tuple[ToolCallOutcome, str | None]:
@@ -1286,7 +1131,7 @@ class AgentRuntime:
     async def _attach_workspace_images(
         self,
         db: Session,
-        state: _RunState,
+        state: RunState,
         outcomes: list[ToolCallOutcome],
         *,
         iteration: int,
@@ -1353,7 +1198,7 @@ class AgentRuntime:
             paths=[image.path for image in images],
         )
 
-    def _tool_log_sink(self, state: _RunState, call: ToolCall) -> Callable[[ExecutorLogLine], None]:
+    def _tool_log_sink(self, state: RunState, call: ToolCall) -> Callable[[ExecutorLogLine], None]:
         """构造工具日志的接收端。
 
         执行器在容器运行期间逐行吐出输出，这里把它们：
@@ -1382,7 +1227,7 @@ class AgentRuntime:
     def _maybe_offload(
         self,
         db: Session,
-        state: _RunState,
+        state: RunState,
         outcome: ToolCallOutcome,
         *,
         iteration: int,
@@ -1458,7 +1303,7 @@ class AgentRuntime:
         return head, [spec_name(spec) for spec in head], deferred
 
     @staticmethod
-    def _load_deferred(state: _RunState, names: list[str]) -> list[str]:
+    def _load_deferred(state: RunState, names: list[str]) -> list[str]:
         """把命中的工具从「引用」换成完整 spec，本轮后续请求即可调用。"""
         wanted = [name for name in names if name]
         if not wanted or not state.deferred_specs:
@@ -1476,7 +1321,7 @@ class AgentRuntime:
         state.tool_names = [spec_name(spec) for spec in state.tool_specs]
         return [spec_name(spec) for spec in loaded]
 
-    async def _run_tool_search(self, state: _RunState, call: ToolCall, iteration: int) -> ToolCallOutcome:
+    async def _run_tool_search(self, state: RunState, call: ToolCall, iteration: int) -> ToolCallOutcome:
         query = str(call.arguments.get("query") or "")
         try:
             limit = int(call.arguments.get("limit") or settings.tool_search_top_k)
@@ -1506,7 +1351,7 @@ class AgentRuntime:
         )
 
     @staticmethod
-    def _expose_artifact_tools(state: _RunState) -> None:
+    def _expose_artifact_tools(state: RunState) -> None:
         """把 artifact.read / artifact.list 加进本次运行的工具规格（已存在则不动）。
 
         必须**就地**追加：`RunContext` 拿的是 `state.tool_specs` 这个列表的引用，
