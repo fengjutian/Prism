@@ -58,7 +58,7 @@ from app.services.agents.agent_runtime import (
     budget_exhausted_message,
     max_iterations_message,
 )
-from app.services.agents.run_context import context_breakdown, trim_context
+from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails, sensitivity
@@ -131,7 +131,7 @@ class _ModelPort:
             # 与上面的 `context` 是两套口径，不能互相比较。它只为兼容历史
             # 事件而保留——token 口径不挂在它上面（多一个字段就会破坏
             # `backend/tests/execution/test_runs.py` 里「各字段之和 == total_chars」的断言）。
-            context=context_breakdown(state).to_dict(),
+            context=run_context_breakdown(state).to_dict(),
             context_breakdown=context_breakdown(messages, state.tool_specs),
             streaming=True,
         )

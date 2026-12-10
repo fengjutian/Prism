@@ -16,7 +16,7 @@ from app.services.usage_reporting.quota import estimate_tokens_from_chars
 logger = logging.getLogger(__name__)
 
 
-def context_breakdown(state: RunState) -> ContextBreakdown:
+def run_context_breakdown(state: RunState) -> ContextBreakdown:
     """算当前这一次请求的上下文占用分解。
 
     量的是**即将发给模型的消息**（`state.messages`），不是历史装载结果——
@@ -41,6 +41,7 @@ def context_breakdown(state: RunState) -> ContextBreakdown:
         parts_tokens=tokens_for_parts(state.context_parts) if token_enabled else None,
         token_breakdown_enabled=token_enabled,
     )
+
 
 def trim_context(state: RunState) -> None:
     """请求前把上下文裁回预算内。

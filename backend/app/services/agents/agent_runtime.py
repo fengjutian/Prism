@@ -31,7 +31,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.agents import agent_releases, semantic_cache
-from app.services.agents.run_context import context_breakdown
+from app.services.agents.run_context import run_context_breakdown
 from app.services.agents.run_state import RunState
 from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
 from app.services.conversations import conversation_history
@@ -697,7 +697,7 @@ class AgentRuntime:
             mode=resolved_mode,
             release_id=effective.release_id,
             team_id=team.id if team is not None else None,
-            context=context_breakdown(state).to_dict(),
+            context=run_context_breakdown(state).to_dict(),
         )
         return state
 
