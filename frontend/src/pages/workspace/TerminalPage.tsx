@@ -484,13 +484,8 @@ export function TerminalPage() {
         </div>
         <div className="terminal-chips">
           {catalog.map((item) => (
-            <Tooltip title={item.description || item.name}>
-              <button
-                key={item.name}
-                type="button"
-                className="terminal-chip"
-                onClick={() => fill(`${item.name} `)}
-              >
+            <Tooltip key={item.name} title={item.description || item.name}>
+              <button type="button" className="terminal-chip" onClick={() => fill(`${item.name} `)}>
                 {item.name}
               </button>
             </Tooltip>

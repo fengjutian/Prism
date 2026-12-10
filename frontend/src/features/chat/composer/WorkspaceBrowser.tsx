@@ -364,9 +364,12 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
         );
       }
       return (
-        <Tooltip title={`${selected.name} · ${t("预览")}`}>
-          <iframe className="ws-preview-frame" sandbox="allow-scripts allow-popups" srcDoc={preview.html} />
-        </Tooltip>
+        <iframe
+          className="ws-preview-frame"
+          title={`${selected.name} · ${t("预览")}`}
+          sandbox="allow-scripts allow-popups"
+          srcDoc={preview.html}
+        />
       );
     }
     if (file.kind === "image") {

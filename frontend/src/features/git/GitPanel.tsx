@@ -480,10 +480,12 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
             </span>
             {status.upstream && <span className="git-upstream">{status.upstream}</span>}
             {(status.ahead > 0 || status.behind > 0) && (
-              <span className="git-track" title={t("领先 {0} / 落后 {1}", status.ahead, status.behind)}>
-                {status.ahead > 0 && <span className="git-ahead">↑{status.ahead}</span>}
-                {status.behind > 0 && <span className="git-behind">↓{status.behind}</span>}
-              </span>
+              <Tooltip title={t("领先 {0} / 落后 {1}", status.ahead, status.behind)}>
+                <span className="git-track">
+                  {status.ahead > 0 && <span className="git-ahead">↑{status.ahead}</span>}
+                  {status.behind > 0 && <span className="git-behind">↓{status.behind}</span>}
+                </span>
+              </Tooltip>
             )}
             <span className="git-sep" aria-hidden="true">
               ·

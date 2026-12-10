@@ -163,7 +163,7 @@ describe("ChatComposer 的会话工具栏", () => {
       knowledgeFilters: {category: "财务", source: "手册"},
       changeKnowledgeFilters,
     });
-    expect(container.querySelector('[title="已启用文档筛选"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="已启用文档筛选"]')).not.toBeNull();
     const trigger = container.querySelector('button[aria-label="知识库"]') as HTMLElement;
     await act(async () => {
       trigger.click();

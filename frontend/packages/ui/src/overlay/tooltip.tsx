@@ -85,6 +85,11 @@ export function Tooltip({
             else if (ref && typeof ref === "object") (ref as {current?: unknown}).current = node;
           },
           className: cx(props.className, className),
+          // 提示是纯文本且子元素没有可访问名时，把它作为 aria-label，读屏用户不必悬停也能知道含义。
+          "aria-label":
+            typeof title === "string" && !(props as {"aria-label"?: string})["aria-label"]
+              ? title
+              : (props as {"aria-label"?: string})["aria-label"],
           onMouseEnter: byHover ? merge(show, props.onMouseEnter) : props.onMouseEnter,
           onMouseLeave: byHover ? merge(hide, props.onMouseLeave) : props.onMouseLeave,
           onFocus: byFocus ? merge(show, props.onFocus) : props.onFocus,

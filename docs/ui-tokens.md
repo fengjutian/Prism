@@ -360,7 +360,9 @@ const [selected, setSelected] = useState<string[]>([]);
 - `openDelay`：默认 **300ms**，避免鼠标扫过时闪一片提示；传 `0` 立即打开。
 - 位置由 `internal/Floating` 计算，底部空间不足会自动向上翻转，贴边会被夹在视口内。
 - **不再额外包一层 DOM**：单个子元素时，事件与 `ref` 直接 `cloneElement` 挂到子元素上（`className` 会合并），所以用它替换 `title="…"` 不会改变盒模型；只有多子节点/纯文本才退回 `<span class="ui-tooltip-anchor">` 包裹。
-- 全库只剩 **35 处真正的 DOM `title="…"`**（集中在 `WorkspaceBrowser` 8、`GitPanel` 6、`ChatPanel` 3、`TerminalPage` 3）。之前统计的“185 处”把组件的 `title` prop（`Statistic`、`Table` 列、`Card`）也算进去了，那些**不该迁移**。
+- **纯文本 `title` 会自动变成子元素的 `aria-label`**（子元素自己已有 `aria-label` 时保留原值），读屏用户不用悬停也能知道含义。
+- 已迁移：全库真实 DOM `title="…"` 从 35 处降到 **1 处**（`<summary>` 那处故意保留——`<details>` 里 summary 必须是直接子元素，包 Tooltip 会破坏折叠语义）。`<iframe>` 的 `title` 也保留：那是无障碍硬要求，不是提示。
+- 两个迁移坑：① 在 `.map()` 里包 Tooltip 时，`key` 要挪到 `<Tooltip key=…>` 上；② 元素原本的 `title` 若是 `iframe`，改用 Tooltip 会触发 `a11y/useIframeTitle`。
 
 ## 20. 本地测试并发
 

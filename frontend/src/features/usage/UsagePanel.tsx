@@ -316,7 +316,7 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
                       {visible.map((item) => {
                         const label = `${item.key} · ${t("运行次数")} ${item.runs} · ${t("成功")} ${item.succeeded} · ${t("失败")} ${item.failed}`;
                         return (
-                          <li key={item.key} title={label} aria-label={label}>
+                          <li key={item.key} aria-label={label}>
                             <span
                               className="usage-chart-bar"
                               data-empty={item.runs === 0}
