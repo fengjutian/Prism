@@ -1,5 +1,5 @@
 import {Button, Empty, Input, List, Space, Typography} from "@ui/kit";
-import {type RefObject, useEffect, useRef, useState} from "react";
+import {type RefObject, useLayoutEffect, useRef, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {KnowledgePassage, KnowledgeSearchDiagnostics, KnowledgeSearchHit} from "../../types";
@@ -23,7 +23,7 @@ export function KnowledgeSearchPanel({baseId, sectionRef, onError}: {
   const searchRequest = useRef(0);
   const previewRequest = useRef(0);
 
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     searchRequest.current++;
     previewRequest.current++;
   }, []);

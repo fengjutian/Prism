@@ -190,8 +190,9 @@ def test_second_approval_in_same_batch_keeps_first_tool_result(
         assert all(invocation.status == "succeeded" for invocation in invocations)
 
 
+@pytest.mark.parametrize("legacy", [False, True])
 def test_approval_resumes_original_user_message_after_new_message(
-    client, agent, conversation, approval_tool, monkeypatch
+    client, agent, conversation, approval_tool, monkeypatch, legacy
 ):
     provider = ScriptedProvider([_tool_call(), ModelReply(text="完成")])
     _use(monkeypatch, provider)
@@ -201,6 +202,12 @@ def test_approval_resumes_original_user_message_after_new_message(
         original = db.scalar(select(Message).where(Message.conversation_id == conversation["id"]))
         assert original is not None
         original_id = original.id
+        if legacy:
+            run = db.get(Run, initial.json()["run_id"])
+            run.checkpoint = [
+                {key: value for key, value in message.items() if key != "_checkpoint_user_message_id"}
+                for message in run.checkpoint
+            ]
         db.add(Message(conversation_id=conversation["id"], role="user", content="newer"))
         db.commit()
 
@@ -208,6 +215,35 @@ def test_approval_resumes_original_user_message_after_new_message(
     assert approved.status_code == 200, approved.text
     assert approved.json()["user_message"]["id"] == original_id
     assert all("_checkpoint_user_message_id" not in message for message in provider.calls[-1]["messages"])
+
+
+def test_ambiguous_legacy_approval_is_left_pending(client, agent, conversation, approval_tool, monkeypatch):
+    provider = ScriptedProvider([_tool_call()])
+    _use(monkeypatch, provider)
+    response = _send(client, conversation["id"])
+    assert response.status_code == 202, response.text
+    initial = response.json()
+    with SessionLocal() as db:
+        run = db.get(Run, initial["run_id"])
+        run.checkpoint = [
+            {key: value for key, value in message.items() if key != "_checkpoint_user_message_id"}
+            for message in run.checkpoint
+        ]
+        original = db.scalar(select(Message).where(Message.conversation_id == conversation["id"]))
+        db.add(
+            Message(
+                conversation_id=conversation["id"], role="user", content=original.content, created_at=original.created_at
+            )
+        )
+        db.commit()
+
+    approved = client.post(f"/api/v1/approvals/{initial['approval_id']}/approve", json={})
+    assert approved.status_code == 409, approved.text
+    with SessionLocal() as db:
+        approval = db.get(ToolApproval, initial["approval_id"])
+        assert approval.status == "pending"
+        assert db.get(ToolInvocation, approval.invocation_id).status == "pending_approval"
+    assert len(provider.calls) == 1
 
 
 def test_approval_cannot_be_decided_twice(client, agent, conversation, approval_tool, monkeypatch):
