@@ -24,8 +24,9 @@ from app.api.v1.execution.workflow_common import WORKFLOW_ERRORS
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Conversation, WorkflowExecution
-from app.schemas.dto import (
+from app.models.entities import Conversation
+from app.models.workflow import WorkflowExecution
+from app.schemas.workflow import (
     WorkflowAgentRunCreate,
     WorkflowExecutionRead,
 )

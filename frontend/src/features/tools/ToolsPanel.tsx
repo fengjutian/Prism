@@ -26,13 +26,12 @@ import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react"
 import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import {usePluginConfig} from "./usePluginConfig";
+import {ToolAuditPanel} from "./ToolAuditPanel";
 import {ToolRegistrationForm} from "./ToolRegistrationForm";
 import {useToolMarketActions} from "./useToolMarketActions";
 import type {
   Agent,
   AgentTool,
-  AuditLog,
-  AuditVerifyResult,
   MarketPlugin,
   Me,
   McpMarketEntry,
@@ -42,7 +41,6 @@ import type {
   PluginHookList,
   Tool,
 } from "../../types";
-import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import "./tools.css";
 
@@ -101,7 +99,7 @@ export function ToolsPanel({
   me: Me | null;
   onError: (err: unknown) => void;
 }) {
-  const {t, language} = usePreferences();
+  const {t} = usePreferences();
   const [tools, setTools] = useState<Tool[]>([]);
   const [toolsLoading, setToolsLoading] = useState(true);
   // 工具列表走服务端分页：总数由后端给，前端只记当前页与每页条数。
@@ -126,13 +124,6 @@ export function ToolsPanel({
   const [marketPageSize, setMarketPageSize] = useState(MARKET_PAGE_SIZE);
   /** 插件页里的子标签：目录 / 市场。装完后自动切到目录，下一步就是注册。 */
   const [pluginTab, setPluginTab] = useState("catalog");
-  const [audits, setAudits] = useState<AuditLog[]>([]);
-  const [auditActions, setAuditActions] = useState<string[]>([]);
-  const [auditActionsLoaded, setAuditActionsLoaded] = useState(false);
-  const [auditAction, setAuditAction] = useState<string | undefined>(undefined);
-  const [auditResource, setAuditResource] = useState("");
-  const [chain, setChain] = useState<AuditVerifyResult | null>(null);
-  const [verifying, setVerifying] = useState(false);
   const [target] = useState(
     () => new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search),
   );
@@ -292,31 +283,6 @@ export function ToolsPanel({
     }
   }, [onError]);
 
-  /** 审计筛选走服务端：动作/资源都是**前缀**匹配，`%` 不会被当成通配符。 */
-  const reloadAudits = useCallback(
-    async (action?: string, resource?: string) => {
-      try {
-        const page = await api.auditLogs({limit: 50, action, resource: resource?.trim() || undefined});
-        setAudits(page.items);
-      } catch (err) {
-        onError(err);
-      }
-    },
-    [onError],
-  );
-
-  /** 链校验：合规最关心的「记录有没有被改过」，结论要能直接看见。 */
-  async function verifyChain() {
-    setVerifying(true);
-    try {
-      setChain(await api.verifyAudit());
-    } catch (err) {
-      onError(err);
-    } finally {
-      setVerifying(false);
-    }
-  }
-
   const reloadAgentTools = useCallback(
     async (id: string) => {
       if (!id) {
@@ -364,20 +330,6 @@ export function ToolsPanel({
   useEffect(() => {
     void reloadAgentTools(agentId);
   }, [agentId, reloadAgentTools]);
-  useEffect(() => {
-    // 审计是「策略与审计」标签的内容：不进那个页签就不查，首屏少两个慢查询。
-    if (activeTab !== "policy") return;
-    void reloadAudits(auditAction, auditResource);
-  }, [activeTab, auditAction, auditResource, reloadAudits]);
-  useEffect(() => {
-    if (activeTab !== "policy" || auditActionsLoaded) return;
-    setAuditActionsLoaded(true);
-    api
-      .auditActions()
-      .then(setAuditActions)
-      .catch(() => setAuditActions([]));
-  }, [activeTab, auditActionsLoaded]);
-
   async function toggle(tool: Tool) {
     setBusy(true);
     try {
@@ -1207,67 +1159,7 @@ export function ToolsPanel({
                   />
                 )}
 
-                <Typography.Title level={5} style={{marginTop: 20}}>
-                  {t("最近审计")}
-                </Typography.Title>
-                <Space wrap style={{marginBottom: 10}}>
-                  <Select
-                    value={auditAction}
-                    onChange={(value) => setAuditAction(value as string | undefined)}
-                    allowClear
-                    style={{minWidth: 200}}
-                    placeholder={t("按动作前缀筛选")}
-                    options={auditActions.map((action) => ({value: action, label: action}))}
-                  />
-                  <Input
-                    value={auditResource}
-                    onChange={(event) => setAuditResource(event.target.value)}
-                    placeholder={t("按资源前缀筛选，例如 tool:echo")}
-                    style={{width: 240}}
-                    allowClear
-                  />
-                  <Button loading={verifying} onClick={() => void verifyChain()}>
-                    {t("校验审计链")}
-                  </Button>
-                  {chain &&
-                    (chain.valid ? (
-                      <Tag color="success">{t("链完整（已校验 {0} 条）", chain.checked)}</Tag>
-                    ) : (
-                      <Tag color="error">
-                        {t("链在第 {0} 条断裂：{1}", chain.broken_at ?? "?", chain.reason ?? "")}
-                      </Tag>
-                    ))}
-                </Space>
-                <List
-                  size="small"
-                  loading={loading}
-                  dataSource={audits}
-                  locale={{
-                    emptyText: (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无审计记录。")} />
-                    ),
-                  }}
-                  renderItem={(entry) => (
-                    <List.Item>
-                      <List.Item.Meta
-                        title={
-                          <span>
-                            <Typography.Text code>{entry.action}</Typography.Text>{" "}
-                            {entry.decision ? (
-                              <Tag color={entry.decision === "deny" ? "error" : "success"}>
-                                {entry.decision}
-                              </Tag>
-                            ) : (
-                              <Tag>-</Tag>
-                            )}{" "}
-                            {entry.resource}
-                          </span>
-                        }
-                        description={`${entry.actor} · ${time(entry.created_at, language)}`}
-                      />
-                    </List.Item>
-                  )}
-                />
+                <ToolAuditPanel active={activeTab === "policy"} onError={onError} />
               </div>
             ),
           },

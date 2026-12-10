@@ -59,7 +59,9 @@ from app.services.agents.agent_runtime import (
 )
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
+from app.services.agents.run_finalization import fail_run, finish_run
 from app.services.agents.run_state import RunState, accumulate_usage
+from app.services.agents.run_tool_execution import assistant_tool_call_message, attach_workspace_images, run_tool
 from app.services.agents.run_tools import moderated_tool_result_message
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
@@ -201,7 +203,7 @@ class _ToolPort:
     async def invoke(self, call: HarnessToolCall, *, turn: int) -> HarnessOutcome:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
         try:
-            outcome, offloaded = await self._runtime._run_tool(self._db, self._state, app_call, turn)
+            outcome, offloaded = await run_tool(self._db, self._state, app_call, turn)
         except ApprovalRequired as exc:
             # 挂起不是「失败」：转成 harness 的中断信号，由消费者保存检查点。
             raise ToolApprovalInterrupt(turn=turn, tool_name=call.name, payload=exc) from exc
@@ -275,7 +277,7 @@ class _Hooks(Hooks):
         return limit_reached_message(reason, limit)
 
     def build_assistant_message(self, reply: Reply) -> dict[str, Any]:
-        return AgentRuntime._assistant_tool_call_message(self._ctx.data["app_reply"])
+        return assistant_tool_call_message(self._ctx.data["app_reply"])
 
     def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
@@ -288,10 +290,10 @@ class _Hooks(Hooks):
         if not raw:
             return
         # 按「整批结果」做事：工作区产出的图片要在下一轮请求前回灌给模型。
-        await self._runtime._attach_workspace_images(self._db, self._state, raw, iteration=ctx.turn)
+        await attach_workspace_images(self._db, self._state, raw, iteration=ctx.turn)
 
     async def on_finish(self, ctx: RunContext, result: Any) -> None:
-        self._ctx.data["messages"] = self._runtime._finish(
+        self._ctx.data["messages"] = finish_run(
             self._db,
             self._state,
             answer=result.answer,
@@ -385,7 +387,7 @@ class HarnessRun:
             score=round(hit.score, 4),
             answer_chars=len(hit.response),
         )
-        return self._runtime._finish(
+        return finish_run(
             self._db,
             self._state,
             answer=hit.response,
@@ -448,11 +450,11 @@ class HarnessRun:
                 "tool": approval.tool_name,
             }
         except asyncio.CancelledError:
-            self._runtime._fail(self._db, self._state, "run_cancelled", "任务已停止")
+            fail_run(self._db, self._state, "run_cancelled", "任务已停止")
             raise
         except GeneratorExit:
             # 客户端中途断开：把运行标记出来，避免永远停留在 running。
-            self._runtime._fail(self._db, self._state, "client_disconnected", "客户端在流式中断开了连接")
+            fail_run(self._db, self._state, "client_disconnected", "客户端在流式中断开了连接")
             raise
         except Exception as exc:
             self._fail(exc)
@@ -522,7 +524,7 @@ class HarnessRun:
                 and bool(state.fallback)
                 and "app_reply" not in self._ctx.data
             )
-            self._runtime._fail(self._db, state, exc.code, exc.message, discard_user_message=discard)
+            fail_run(self._db, state, exc.code, exc.message, discard_user_message=discard)
             return
         logger.exception("agent run crashed", extra={"fields": {"run_id": state.run_id}})
-        self._runtime._fail(self._db, state, ErrorCode.INTERNAL_ERROR, type(exc).__name__)
+        fail_run(self._db, state, ErrorCode.INTERNAL_ERROR, type(exc).__name__)

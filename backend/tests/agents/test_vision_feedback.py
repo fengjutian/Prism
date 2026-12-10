@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.errors import AppError, ErrorCode
-from app.services.agents import agent_runtime as runtime_module
+from app.services.agents import run_tool_execution as runtime_module
 from app.services.agents.agent_runtime import AgentRuntime
 
 

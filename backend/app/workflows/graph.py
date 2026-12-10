@@ -35,7 +35,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.tenancy import INCLUDE_ALL_TENANTS
-from app.models.entities import Workflow, WorkflowExecution, now_utc
+from app.models.base import now_utc
+from app.models.workflow import Workflow, WorkflowExecution
 from app.workflows import dsl, nodes
 from app.workflows.execution import (
     KIND_AGENT_RUN,

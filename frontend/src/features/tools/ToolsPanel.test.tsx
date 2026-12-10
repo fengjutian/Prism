@@ -289,6 +289,24 @@ describe("工具注册", () => {
   });
 });
 
+describe("工具审计", () => {
+  it("进入策略页才加载审计，并把资源前缀交给服务端", async () => {
+    await render();
+    expect(mocks.auditLogs).not.toHaveBeenCalled();
+    expect(mocks.auditActions).not.toHaveBeenCalled();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    expect(mocks.auditActions).toHaveBeenCalledTimes(1);
+    expect(mocks.auditLogs).toHaveBeenLastCalledWith({limit: 50, action: undefined, resource: undefined});
+    const input = document.querySelector<HTMLInputElement>('input[placeholder*="tool:echo"]');
+    expect(input).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "  tool:echo  ");
+      input?.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    expect(mocks.auditLogs).toHaveBeenLastCalledWith({limit: 50, action: undefined, resource: "tool:echo"});
+  });
+});
+
 describe("端点故障与空列表", () => {
   it("确实没有插件时才显示空态", async () => {
     mocks.plugins.mockImplementationOnce(async () => [] as never);

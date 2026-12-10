@@ -13,9 +13,9 @@ from app.api.v1.execution.workflow_definitions import _definition
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import WorkflowExecution
-from app.schemas.dto import (
-    Page,
+from app.models.workflow import WorkflowExecution
+from app.schemas.dto import Page
+from app.schemas.workflow import (
     WorkflowApprovalCreate,
     WorkflowExecutionDetailRead,
     WorkflowExecutionRead,

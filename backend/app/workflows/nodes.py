@@ -26,7 +26,9 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.request_context import run_id_var
 from app.core.tenancy import set_tenant
-from app.models.entities import Agent, Conversation, Run, WorkflowExecution, now_utc
+from app.models.base import now_utc
+from app.models.entities import Agent, Conversation, Run
+from app.models.workflow import WorkflowExecution
 from app.services.execution.executor_client import ExecutorClient
 from app.workflows import dsl
 

@@ -50,7 +50,9 @@ from app.core.request_context import run_id_var
 from app.core.tenancy import set_tenant
 from app.db.session import SessionLocal
 from app.db.tenancy import INCLUDE_ALL_TENANTS
-from app.models.entities import Conversation, Message, Run, WorkflowExecution, now_utc
+from app.models.base import now_utc
+from app.models.entities import Conversation, Message, Run
+from app.models.workflow import WorkflowExecution
 
 logger = logging.getLogger(__name__)
 

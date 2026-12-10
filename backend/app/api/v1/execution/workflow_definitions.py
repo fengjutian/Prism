@@ -11,9 +11,10 @@ from app.api.helpers import count_rows, get_or_404
 from app.api.v1.execution.workflow_common import WORKFLOW_ERRORS
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Workflow, now_utc
-from app.schemas.dto import (
-    Page,
+from app.models.base import now_utc
+from app.models.workflow import Workflow
+from app.schemas.dto import Page
+from app.schemas.workflow import (
     WorkflowDefinitionCreate,
     WorkflowDefinitionRead,
     WorkflowDefinitionUpdate,
