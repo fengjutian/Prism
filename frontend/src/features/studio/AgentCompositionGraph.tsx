@@ -1,3 +1,4 @@
+import {Tooltip} from "@ui/kit";
 import {useMemo} from "react";
 import {
   Background,
@@ -64,7 +65,11 @@ function CompositionNode({data, selected}: NodeProps) {
       <span className="composition-node-copy">
         <strong>{node.title}</strong>
         <span>{node.value}</span>
-        {node.detail && <small title={node.detail}>{node.detail}</small>}
+        {node.detail && (
+          <Tooltip title={node.detail}>
+            <small>{node.detail}</small>
+          </Tooltip>
+        )}
       </span>
       {node.role === "agent" && (
         <Handle type="source" position={Position.Right} className="composition-handle" />

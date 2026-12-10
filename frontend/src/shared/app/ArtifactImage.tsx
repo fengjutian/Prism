@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Artifact} from "../../types";
 import {artifactFilename, artifactImageUrl} from "../artifactMedia";
-import {Spin} from "@ui/kit";
+import {Tooltip, Spin} from "@ui/kit";
 
 /**
  * 产物图片（缩略图 / 大图）。依赖 `preferences`、业务类型与产物接口，
@@ -46,9 +46,9 @@ export function ArtifactThumbnail({artifact, onOpen}: {artifact: Artifact; onOpe
 
   if (failed) {
     return (
-      <span className="artifact-thumb artifact-thumb-failed" title={filename}>
-        {t("图片加载失败")}
-      </span>
+      <Tooltip title={filename}>
+        <span className="artifact-thumb artifact-thumb-failed">{t("图片加载失败")}</span>
+      </Tooltip>
     );
   }
   if (!url) {
@@ -59,15 +59,16 @@ export function ArtifactThumbnail({artifact, onOpen}: {artifact: Artifact; onOpe
     );
   }
   return (
-    <button
-      type="button"
-      className="artifact-thumb"
-      title={filename}
-      aria-label={`${t("查看大图")}：${filename}`}
-      onClick={onOpen}
-    >
-      <img src={url} alt={filename} loading="lazy" />
-    </button>
+    <Tooltip title={filename}>
+      <button
+        type="button"
+        className="artifact-thumb"
+        aria-label={`${t("查看大图")}：${filename}`}
+        onClick={onOpen}
+      >
+        <img src={url} alt={filename} loading="lazy" />
+      </button>
+    </Tooltip>
   );
 }
 

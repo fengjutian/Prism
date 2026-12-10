@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {Check, Compass} from "lucide-react";
-import {App, Button, Empty, Input, Modal, Space, Tag, Typography} from "@ui/kit";
+import {Tooltip, App, Button, Empty, Input, Modal, Space, Tag, Typography} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, Persona} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -114,9 +114,9 @@ export function PersonaPicker({
                     </strong>
                     <Tag bordered={false}>{item.nickname_zh}</Tag>
                   </span>
-                  <span className="persona-picker-summary" title={item.summary_zh}>
-                    {item.summary_zh}
-                  </span>
+                  <Tooltip title={item.summary_zh}>
+                    <span className="persona-picker-summary">{item.summary_zh}</span>
+                  </Tooltip>
                 </span>
                 <Check className="persona-picker-check" size={16} aria-hidden="true" />
               </button>

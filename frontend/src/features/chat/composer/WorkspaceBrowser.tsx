@@ -15,7 +15,7 @@ import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadWorkspaceFile} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {Button} from "@ui/kit";
+import {Tooltip, Button} from "@ui/kit";
 import {useUi} from "../../../stores/ui";
 import type {WorkspaceEntry} from "../../../types";
 import {buildWorkspaceHtmlPreview} from "./htmlPreview";
@@ -364,12 +364,9 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
         );
       }
       return (
-        <iframe
-          className="ws-preview-frame"
-          title={`${selected.name} · ${t("预览")}`}
-          sandbox="allow-scripts allow-popups"
-          srcDoc={preview.html}
-        />
+        <Tooltip title={`${selected.name} · ${t("预览")}`}>
+          <iframe className="ws-preview-frame" sandbox="allow-scripts allow-popups" srcDoc={preview.html} />
+        </Tooltip>
       );
     }
     if (file.kind === "image") {
@@ -426,18 +423,19 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     <div className="ws-explorer">
       <aside className="ws-sidebar">
         <header className="ws-sidebar-head">
-          <span className="ws-root-name" title={root || t("工作目录")}>
-            {root || t("工作目录")}
-          </span>
-          <button
-            type="button"
-            className="ws-icon-button"
-            title={t("刷新")}
-            aria-label={t("刷新")}
-            onClick={() => setReloadKey((value) => value + 1)}
-          >
-            <RefreshCw size={14} />
-          </button>
+          <Tooltip title={root || t("工作目录")}>
+            <span className="ws-root-name">{root || t("工作目录")}</span>
+          </Tooltip>
+          <Tooltip title={t("刷新")}>
+            <button
+              type="button"
+              className="ws-icon-button"
+              aria-label={t("刷新")}
+              onClick={() => setReloadKey((value) => value + 1)}
+            >
+              <RefreshCw size={14} />
+            </button>
+          </Tooltip>
         </header>
         <div className="ws-tree-scroll" role="tree" aria-label={t("工作目录文件")}>
           {rootState ? (
@@ -458,15 +456,17 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
                 size={15}
                 aria-hidden="true"
               />
-              <span className="ws-editor-path" title={selected.path}>
-                {segments.slice(0, -1).map((segment, index) => (
-                  <span key={`${segment}-${index}`} className="ws-crumb">
-                    {segment}
-                    <span aria-hidden="true">/</span>
-                  </span>
-                ))}
-                <span className="ws-editor-name">{selected.name}</span>
-              </span>
+              <Tooltip title={selected.path}>
+                <span className="ws-editor-path">
+                  {segments.slice(0, -1).map((segment, index) => (
+                    <span key={`${segment}-${index}`} className="ws-crumb">
+                      {segment}
+                      <span aria-hidden="true">/</span>
+                    </span>
+                  ))}
+                  <span className="ws-editor-name">{selected.name}</span>
+                </span>
+              </Tooltip>
               <div className="ws-editor-actions">
                 {htmlFile && file?.kind === "text" && (
                   <div className="ws-view-toggle" role="group" aria-label={t("查看方式")}>
@@ -489,46 +489,50 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
                   </div>
                 )}
                 {htmlFile && viewMode === "preview" && (
+                  <Tooltip title={t("刷新预览")}>
+                    <button
+                      type="button"
+                      className="ws-icon-button"
+                      aria-label={t("刷新预览")}
+                      onClick={() => setPreviewNonce((value) => value + 1)}
+                    >
+                      <RefreshCw size={14} />
+                    </button>
+                  </Tooltip>
+                )}
+                {canPreviewText && viewMode === "code" && (
+                  <Tooltip title={t("自动换行")}>
+                    <button
+                      type="button"
+                      className={`ws-icon-button${wordWrap ? " is-on" : ""}`}
+                      aria-label={t("自动换行")}
+                      aria-pressed={wordWrap}
+                      onClick={() => setWordWrap((value) => !value)}
+                    >
+                      <WrapText size={14} />
+                    </button>
+                  </Tooltip>
+                )}
+                <Tooltip title={t("下载")}>
                   <button
                     type="button"
                     className="ws-icon-button"
-                    title={t("刷新预览")}
-                    aria-label={t("刷新预览")}
-                    onClick={() => setPreviewNonce((value) => value + 1)}
+                    aria-label={t("下载")}
+                    onClick={() => void download(selected)}
                   >
-                    <RefreshCw size={14} />
+                    <Download size={14} />
                   </button>
-                )}
-                {canPreviewText && viewMode === "code" && (
+                </Tooltip>
+                <Tooltip title={t("关闭")}>
                   <button
                     type="button"
-                    className={`ws-icon-button${wordWrap ? " is-on" : ""}`}
-                    title={t("自动换行")}
-                    aria-label={t("自动换行")}
-                    aria-pressed={wordWrap}
-                    onClick={() => setWordWrap((value) => !value)}
+                    className="ws-icon-button"
+                    aria-label={t("关闭")}
+                    onClick={() => setSelected(null)}
                   >
-                    <WrapText size={14} />
+                    <X size={14} />
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="ws-icon-button"
-                  title={t("下载")}
-                  aria-label={t("下载")}
-                  onClick={() => void download(selected)}
-                >
-                  <Download size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="ws-icon-button"
-                  title={t("关闭")}
-                  aria-label={t("关闭")}
-                  onClick={() => setSelected(null)}
-                >
-                  <X size={14} />
-                </button>
+                </Tooltip>
               </div>
             </>
           ) : (

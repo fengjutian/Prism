@@ -175,7 +175,11 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       dataIndex: "seed_urls",
       key: "seed",
       ellipsis: true,
-      render: (_value, job) => <span title={job.seed_urls.join("\n")}>{seedLabel(job)}</span>,
+      render: (_value, job) => (
+        <Tooltip title={job.seed_urls.join("\n")}>
+          <span>{seedLabel(job)}</span>
+        </Tooltip>
+      ),
     },
     {
       title: t("已保存"),
@@ -228,9 +232,9 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       key: "path",
       ellipsis: true,
       render: (value: string) => (
-        <span className="crawler-file-path" title={value}>
-          {value}
-        </span>
+        <Tooltip title={value}>
+          <span className="crawler-file-path">{value}</span>
+        </Tooltip>
       ),
     },
     {

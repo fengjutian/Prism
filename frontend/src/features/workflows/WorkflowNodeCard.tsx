@@ -1,3 +1,4 @@
+import {Tooltip} from "@ui/kit";
 import {Handle, Position, type NodeProps} from "@xyflow/react";
 import {nodeTitle, PORT_FALSE, PORT_TRUE} from "./workflowGraph";
 
@@ -23,9 +24,9 @@ export default function WorkflowNodeCard({data, selected}: NodeProps) {
       <div className="wf-node-head">
         <span className="wf-node-kind">{kind}</span>
       </div>
-      <div className="wf-node-title" title={title}>
-        {title}
-      </div>
+      <Tooltip title={title}>
+        <div className="wf-node-title">{title}</div>
+      </Tooltip>
 
       <Handle type="target" position={Position.Left} id="in" className="wf-handle wf-handle-in" />
 

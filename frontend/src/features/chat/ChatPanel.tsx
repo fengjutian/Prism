@@ -1,5 +1,5 @@
 import {Button as ShadButton} from "@ui/shadcn";
-import {Button, Collapse, Empty, Input, Modal, Popconfirm, Spin, Typography} from "@ui/kit";
+import {Tooltip, Button, Collapse, Empty, Input, Modal, Popconfirm, Spin, Typography} from "@ui/kit";
 import {Bot, History, PanelLeftClose, PanelLeftOpen, Pencil, Sparkles, Trash2, Wrench} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useCallback, useEffect, useRef, useState} from "react";
@@ -335,7 +335,9 @@ export function ChatPanel({
           <>
             <div className="chat-head">
               <div className="chat-title">
-                <b title={currentTitle}>{currentTitle}</b>
+                <Tooltip title={currentTitle}>
+                  <b>{currentTitle}</b>
+                </Tooltip>
                 <Button
                   type="text"
                   size="small"

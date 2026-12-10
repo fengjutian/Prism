@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
+  Tooltip,
   Alert,
   App,
   Button,
@@ -898,10 +899,12 @@ export function ToolsPanel({
                             // 工具名之外最该看见的是「它是干什么的」：描述来自注册时
                             // 的工具定义（内建工具由代码播种），长描述两行封顶，
                             // 全文放 title，悬停可读。
-                            <div title={tool.description?.trim() || undefined}>
-                              <p className="tool-intro">{tool.description?.trim() || t("（无描述）")}</p>
-                              <small className="muted">{tool.execution_type}</small>
-                            </div>
+                            <Tooltip title={tool.description?.trim() || undefined}>
+                              <div>
+                                <p className="tool-intro">{tool.description?.trim() || t("（无描述）")}</p>
+                                <small className="muted">{tool.execution_type}</small>
+                              </div>
+                            </Tooltip>
                           }
                         />
                       </List.Item>

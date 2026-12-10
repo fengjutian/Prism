@@ -310,7 +310,11 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
       dataIndex: "subject",
       key: "subject",
       ellipsis: true,
-      render: (value: string) => <span title={value}>{value}</span>,
+      render: (value: string) => (
+        <Tooltip title={value}>
+          <span>{value}</span>
+        </Tooltip>
+      ),
     },
     {title: t("作者"), dataIndex: "author", key: "author", width: 132, ellipsis: true},
     {
@@ -592,7 +596,9 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                     <span className={`git-status is-${selectedEntry.status}`}>
                       {STATUS_LETTER[selectedEntry.status] ?? "?"}
                     </span>
-                    <code title={selectedEntry.path}>{selectedEntry.path}</code>
+                    <Tooltip title={selectedEntry.path}>
+                      <code>{selectedEntry.path}</code>
+                    </Tooltip>
                     <span className="git-bar-spacer" />
                     {canWrite && (
                       <Button

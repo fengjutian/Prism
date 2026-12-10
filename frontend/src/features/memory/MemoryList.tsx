@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
 import {Button, Dialog, Input, Table} from "@ui/controls";
-import {Descriptions, Drawer} from "@ui/kit";
+import {Tooltip, Descriptions, Drawer} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
 import {time} from "../../shared/format";
@@ -183,22 +183,23 @@ export function MemoryList({
                 </td>
                 <td>
                   {item.agent_id ? (
-                    <button
-                      type="button"
-                      className="memory-scope-chip"
-                      title={t("只看这个 Agent 的记忆")}
-                      onClick={() => onScope(item.agent_id as string)}
-                    >
-                      {agentNames.get(item.agent_id) ?? t("Agent")}
-                    </button>
+                    <Tooltip title={t("只看这个 Agent 的记忆")}>
+                      <button
+                        type="button"
+                        className="memory-scope-chip"
+                        onClick={() => onScope(item.agent_id as string)}
+                      >
+                        {agentNames.get(item.agent_id) ?? t("Agent")}
+                      </button>
+                    </Tooltip>
                   ) : (
                     <span className="memory-scope-chip">{t("租户")}</span>
                   )}
                 </td>
                 <td>
-                  <span className="memory-time" title={time(item.created_at, language)}>
-                    {stamp(item.created_at, language)}
-                  </span>
+                  <Tooltip title={time(item.created_at, language)}>
+                    <span className="memory-time">{stamp(item.created_at, language)}</span>
+                  </Tooltip>
                 </td>
                 <td>
                   <div className="memory-row-actions">

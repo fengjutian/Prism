@@ -1,7 +1,7 @@
 import {Button as ShadButton} from "@ui/shadcn";
 import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Button, Drawer, Grid, Menu, Spin} from "@ui/kit";
+import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@ui/kit";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {MenuItem} from "@ui/kit";
 import {
@@ -145,7 +145,9 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             <small>{agent.model}</small>
           </span>
           {runningAgentIds.includes(agent.id) && (
-            <span className="agent-running-dot" title={t("正在运行")} aria-hidden="true" />
+            <Tooltip title={t("正在运行")}>
+              <span className="agent-running-dot" aria-hidden="true" />
+            </Tooltip>
           )}
         </ShadButton>
       ))}

@@ -1,3 +1,4 @@
+import {Tooltip} from "@ui/kit";
 import {Button as ShadButton} from "@ui/shadcn";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -334,9 +335,11 @@ export function ChatComposer({
                   <span className="composer-kb-count">{selectedBases.length}</span>
                 )}
                 {activeFilters && (
-                  <span className="composer-kb-filter-active" title={t("已启用文档筛选")}>
-                    <Filter size={13} aria-hidden="true" />
-                  </span>
+                  <Tooltip title={t("已启用文档筛选")}>
+                    <span className="composer-kb-filter-active">
+                      <Filter size={13} aria-hidden="true" />
+                    </span>
+                  </Tooltip>
                 )}
               </Popover.Trigger>
               <Popover.Portal>

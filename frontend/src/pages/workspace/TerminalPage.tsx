@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Button, Select, Tag} from "@ui/kit";
+import {Tooltip, Button, Select, Tag} from "@ui/kit";
 import {
   CornerDownLeft,
   Eraser,
@@ -292,16 +292,17 @@ export function TerminalPage() {
           >
             {t("单次执行")}
           </button>
-          <button
-            type="button"
-            className={`terminal-mode-button${mode === "session" ? " is-active" : ""}`}
-            aria-pressed={mode === "session"}
-            disabled={!sessionsEnabled}
-            title={sessionsEnabled ? undefined : t("服务端未开启终端会话")}
-            onClick={() => setMode("session")}
-          >
-            {t("终端会话")}
-          </button>
+          <Tooltip title={sessionsEnabled ? undefined : t("服务端未开启终端会话")}>
+            <button
+              type="button"
+              className={`terminal-mode-button${mode === "session" ? " is-active" : ""}`}
+              aria-pressed={mode === "session"}
+              disabled={!sessionsEnabled}
+              onClick={() => setMode("session")}
+            >
+              {t("终端会话")}
+            </button>
+          </Tooltip>
         </fieldset>
       </header>
 
@@ -374,9 +375,9 @@ export function TerminalPage() {
             <TerminalSquare size={13} aria-hidden="true" />
             {t("受控终端")}
           </span>
-          <span className="terminal-bar-path" title={cwd}>
-            {cwd}
-          </span>
+          <Tooltip title={cwd}>
+            <span className="terminal-bar-path">{cwd}</span>
+          </Tooltip>
           <span className="terminal-bar-actions">
             <span className="terminal-readonly">{t("只读工作区")}</span>
             <Button
@@ -483,15 +484,16 @@ export function TerminalPage() {
         </div>
         <div className="terminal-chips">
           {catalog.map((item) => (
-            <button
-              key={item.name}
-              type="button"
-              className="terminal-chip"
-              title={item.description || item.name}
-              onClick={() => fill(`${item.name} `)}
-            >
-              {item.name}
-            </button>
+            <Tooltip title={item.description || item.name}>
+              <button
+                key={item.name}
+                type="button"
+                className="terminal-chip"
+                onClick={() => fill(`${item.name} `)}
+              >
+                {item.name}
+              </button>
+            </Tooltip>
           ))}
         </div>
       </section>
