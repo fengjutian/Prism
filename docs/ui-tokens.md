@@ -359,7 +359,8 @@ const [selected, setSelected] = useState<string[]>([]);
 - `trigger`：默认 `["hover", "focus"]`，可加 `"click"`。
 - `openDelay`：默认 **300ms**，避免鼠标扫过时闪一片提示；传 `0` 立即打开。
 - 位置由 `internal/Floating` 计算，底部空间不足会自动向上翻转，贴边会被夹在视口内。
-- ⚠️ 迁移注意：Tooltip 会给 children 外包一层 `<span class="ui-tooltip-anchor">`。在 flex/grid 里原本靠兄弟选择器或百分比宽度布局的位置，直接替换 `title=` 可能改变盒子，**先小范围试**。全库还有约 185 处 `title="…"` 待迁移，建议按模块推进而不是一把梭。
+- **不再额外包一层 DOM**：单个子元素时，事件与 `ref` 直接 `cloneElement` 挂到子元素上（`className` 会合并），所以用它替换 `title="…"` 不会改变盒模型；只有多子节点/纯文本才退回 `<span class="ui-tooltip-anchor">` 包裹。
+- 全库只剩 **35 处真正的 DOM `title="…"`**（集中在 `WorkspaceBrowser` 8、`GitPanel` 6、`ChatPanel` 3、`TerminalPage` 3）。之前统计的“185 处”把组件的 `title` prop（`Statistic`、`Table` 列、`Card`）也算进去了，那些**不该迁移**。
 
 ## 20. 本地测试并发
 
