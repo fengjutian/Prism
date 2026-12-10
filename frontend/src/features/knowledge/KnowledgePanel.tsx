@@ -32,7 +32,6 @@ import {api} from "../../api";
 import type {
   KnowledgeBase,
   KnowledgeDocument,
-  KnowledgeFolder,
   KnowledgePassage,
   KnowledgeSearchDiagnostics,
   KnowledgeSearchHit,
@@ -42,9 +41,11 @@ import type {
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
+import {useKnowledgeImport, type ImportSource} from "./useKnowledgeImport";
+import {documentPageSize, useKnowledgeDocuments} from "./useKnowledgeDocuments";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
-import {chooseKnowledgeDirectory, localKnowledgeDestination, readLocalKnowledgeFile} from "./localDirectory";
+import {chooseKnowledgeDirectory} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
 import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
@@ -53,14 +54,6 @@ import {KnowledgeFolderSync} from "./KnowledgeFolderSync";
 
 const acceptedKnowledgeFiles =
   ".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
-const documentPageSize = 50;
-
-type ImportSource =
-  | {kind: "file"; name: string; file: File}
-  | {kind: "directory"; name: string; root: string; relativePath: string; parentFolder?: string}
-  | {kind: "text"; name: string; content: string};
-type ImportFailure = {source: ImportSource; reason: string};
-type ImportSummary = {baseId: string; submitted: number; failed: ImportFailure[]; remaining: number};
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -86,6 +79,21 @@ export function KnowledgePanel({
   const [chatAgentId, setChatAgentId] = useState("");
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [selectedId, setSelectedId] = useState(initialFocus?.base.id ?? "");
+  const {
+    documents,
+    setDocuments,
+    folders,
+    setFolders,
+    folder,
+    setFolder,
+    documentOffset,
+    setDocumentOffset,
+    documentTotal,
+    failedOnly,
+    setFailedOnly,
+    reloadDocuments,
+    selection,
+  } = useKnowledgeDocuments(selectedId, onError);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingBase, setEditingBase] = useState<KnowledgeBase | null>(null);
   const [deletingBase, setDeletingBase] = useState<KnowledgeBase | null>(null);
@@ -93,18 +101,12 @@ export function KnowledgePanel({
   const [chunkDocument, setChunkDocument] = useState<KnowledgeDocument | null>(null);
   const [textDocument, setTextDocument] = useState<KnowledgeDocument | null>(null);
   const [syncTarget, setSyncTarget] = useState<{baseId: string; parent: string} | null>(null);
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
-  const [folders, setFolders] = useState<KnowledgeFolder[]>([]);
-  const [folder, setFolder] = useState<string | null>(null);
-  const [documentOffset, setDocumentOffset] = useState(0);
-  const [documentTotal, setDocumentTotal] = useState(0);
   const [renameDraft, setRenameDraft] = useState<{document: KnowledgeDocument; name: string} | null>(null);
   const [folderDraft, setFolderDraft] = useState<
     | {kind: "create"; baseId: string; parent: string; path: string}
     | {kind: "move"; document: KnowledgeDocument; path: string}
     | null
   >(null);
-  const documentRequest = useRef(0);
   const [hits, setHits] = useState<KnowledgeSearchHit[]>([]);
   const [diagnostics, setDiagnostics] = useState<KnowledgeSearchDiagnostics>();
   const [baseName, setBaseName] = useState("");
@@ -117,7 +119,6 @@ export function KnowledgePanel({
   const [createTextOpen, setCreateTextOpen] = useState(false);
   const [createTextName, setCreateTextName] = useState("");
   const [createText, setCreateText] = useState("");
-  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const agents = useWorkspace((state) => state.agents);
   const agentOptions = [
     ...agents.map(({id, name}) => ({id, name})),
@@ -136,9 +137,6 @@ export function KnowledgePanel({
   } | null>(null);
   const [searched, setSearched] = useState(false);
   const [passage, setPassage] = useState<{hit: KnowledgeSearchHit; items: KnowledgePassage[]} | null>(null);
-  const [failedOnly, setFailedOnly] = useState(false);
-  const documentView = useRef({folder, documentOffset, failedOnly});
-  const selection = useRef(selectedId);
   const searchSection = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -148,7 +146,6 @@ export function KnowledgePanel({
   const shownBases =
     focused && !bases.some((base) => base.id === focused.base.id) ? [focused.base, ...bases] : bases;
   const selected = shownBases.find((item) => item.id === selectedId) ?? null;
-  const summary = importSummary?.baseId === selectedId ? importSummary : null;
   const textIncomplete = Boolean(createTextName.trim()) !== Boolean(createText.trim());
   const importTotal =
     createFiles.length + (localDirectory?.files.length ?? 0) + (createText.trim() && !textIncomplete ? 1 : 0);
@@ -182,36 +179,6 @@ export function KnowledgePanel({
     }
   }, [onError]);
 
-  const reloadDocuments = useCallback(
-    async (baseId: string) => {
-      const requestId = ++documentRequest.current;
-      if (!baseId) {
-        setDocuments([]);
-        setFolders([]);
-        setDocumentTotal(0);
-        return;
-      }
-      const {folder, documentOffset, failedOnly} = documentView.current;
-      try {
-        const [page, children] = await Promise.all([
-          api.knowledgeDocuments(baseId, failedOnly, folder ?? undefined, documentOffset),
-          failedOnly ? [] : api.knowledgeFolders(baseId, folder ?? ""),
-        ]);
-        if (selection.current !== baseId || requestId !== documentRequest.current) return;
-        if (documentOffset > 0 && !page.items.length) {
-          setDocumentOffset(Math.max(0, documentOffset - documentPageSize));
-          return;
-        }
-        setDocuments(page.items);
-        setFolders(children);
-        setDocumentTotal(page.total);
-      } catch (err) {
-        if (requestId === documentRequest.current) onError(err);
-      }
-    },
-    [onError],
-  );
-
   useEffect(() => {
     void reloadBases();
   }, [reloadBases]);
@@ -222,9 +189,9 @@ export function KnowledgePanel({
     setFolder(null);
     setDocumentOffset(0);
     setSelectedId(initialFocus.base.id);
-  }, [initialFocus]);
+  }, [initialFocus, setDocumentOffset, setFailedOnly, setFolder]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset search and edit drafts when the selected base changes.
   useEffect(() => {
-    selection.current = selectedId;
     setQuery("");
     setHits([]);
     setDiagnostics(undefined);
@@ -238,10 +205,11 @@ export function KnowledgePanel({
     setTextDocument(null);
     setSyncTarget(null);
   }, [selectedId]);
-  useEffect(() => {
-    documentView.current = {folder, documentOffset, failedOnly};
-    void reloadDocuments(selectedId);
-  }, [selectedId, folder, documentOffset, failedOnly, reloadDocuments]);
+  const {importSummary, dismissImportSummary, submitSources} = useKnowledgeImport(
+    reloadDocuments,
+    reloadBases,
+  );
+  const summary = importSummary?.baseId === selectedId ? importSummary : null;
 
   function openBaseForm(base: KnowledgeBase | null) {
     setEditingBase(base);
@@ -314,35 +282,6 @@ export function KnowledgePanel({
         parentFolder: folder ?? "",
       })),
     );
-  }
-
-  async function submitSources(baseId: string, sources: ImportSource[], submitted = 0) {
-    const failed: ImportFailure[] = [];
-    let remaining = sources.length;
-    setImportSummary({baseId, submitted, failed: [], remaining});
-    for (const source of sources) {
-      try {
-        if (source.kind === "text") {
-          await api.addKnowledgeDocument(baseId, {name: source.name, content: source.content});
-        } else if (source.kind === "directory") {
-          const target = localKnowledgeDestination(source.relativePath, source.parentFolder);
-          const file = new File(
-            [await readLocalKnowledgeFile(source.root, source.relativePath)],
-            target.filename,
-          );
-          await api.uploadKnowledgeDocument(baseId, file, target.folderPath);
-        } else {
-          await api.uploadKnowledgeDocument(baseId, source.file);
-        }
-        submitted += 1;
-      } catch (err) {
-        failed.push({source, reason: err instanceof Error ? err.message : String(err)});
-      }
-      remaining -= 1;
-      setImportSummary({baseId, submitted, failed: [...failed], remaining});
-    }
-    await reloadDocuments(baseId);
-    await reloadBases();
   }
 
   async function saveBase() {
@@ -1061,7 +1000,7 @@ export function KnowledgePanel({
                       </Button>
                     </>
                   )}
-                  <Button size="small" disabled={busy} onClick={() => setImportSummary(null)}>
+                  <Button size="small" disabled={busy} onClick={dismissImportSummary}>
                     {t("关闭导入结果")}
                   </Button>
                 </div>

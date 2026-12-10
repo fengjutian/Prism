@@ -64,3 +64,9 @@ Pydantic、Rust Serde、TypeScript 生成类型；所有事件带 schema_version
 
 ## 部署演进
 开发 SQLite + 单 FastAPI 进程。生产 PostgreSQL；Redis 做缓存、锁、限流；Temporal 管长任务；S3/MinIO 存文件（当前产物先落本地 `ARTIFACT_DIR`）；Qdrant/pgvector 做向量检索；Rust Executor 运行在能访问 Docker daemon 的受控宿主机/runner 上，当前由后端按次拉起子进程。
+
+### 独立维护进程
+
+默认部署由 Web 进程运行后台维护任务。需要将维护任务独立部署时，先完成数据库迁移和初始化，再为所有 Web 副本设置 `WEB_MAINTENANCE_ENABLED=false`，并从 `backend/` 使用同一套配置启动一个 `python -m app.maintenance_worker` 进程。数据库及涉及文件的任务所用目录必须对维护进程可用。
+
+维护进程目前只支持单副本。调度、索引、备份等任务由该进程运行。终端回收仍由拥有会话的 Web 进程负责，浏览器与终端会话仍受进程边界约束。

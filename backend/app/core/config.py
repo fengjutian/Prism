@@ -586,6 +586,8 @@ class Settings(BaseSettings):
     # 会话模式默认值：ask / plan / craft（见 services/conversations/conversation_modes.py）
     default_conversation_mode: str = "craft"
     # 定时任务：是否启动后台调度循环，以及轮询间隔（秒）
+    # Disable maintenance in web replicas when running app.maintenance_worker separately.
+    web_maintenance_enabled: bool = True
     cron_enabled: bool = True
     cron_tick_seconds: float = 30.0
     # 单次调度最多补跑多少个错过的任务（防止停机很久后一次性刷屏）

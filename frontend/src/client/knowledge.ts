@@ -1,0 +1,183 @@
+import type {
+  IndexJob,
+  KnowledgeBase,
+  KnowledgeDocument,
+  KnowledgeSearchResponse,
+  OcrStatus,
+  Page,
+} from "../types";
+import {getApiBase} from "./config";
+import {ApiError, authedInit, describeError, request, tokenStore} from "./transport";
+
+async function uploadKnowledgeFile<T>(path: string, file: File, fields?: Record<string, string>): Promise<T> {
+  const body = new FormData();
+  body.append("file", file);
+  for (const [key, value] of Object.entries(fields ?? {})) body.append(key, value);
+  const res = await fetch(`${getApiBase()}${path}`, authedInit({method: "POST", body}, tokenStore.get()));
+  if (!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.json() as Promise<T>;
+}
+
+export const knowledgeApi = {
+  knowledgeBases: () => request<Page<KnowledgeBase>>("/knowledge-bases"),
+  knowledgeBase: (id: string) => request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
+  createKnowledgeBase: (data: {name: string; description?: string; allowed_agent_ids?: string[]}) =>
+    request<KnowledgeBase>("/knowledge-bases", {method: "POST", body: JSON.stringify(data)}),
+  updateKnowledgeBase: (
+    id: string,
+    data: {name: string; description: string; allowed_agent_ids?: string[]},
+  ) =>
+    request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteKnowledgeBase: (id: string) => request<void>(`/knowledge-bases/${id}`, {method: "DELETE"}),
+  knowledgeDocuments: (baseId: string, failedOnly = false, folder?: string, offset = 0) => {
+    const params = new URLSearchParams();
+    if (failedOnly) params.set("failed_only", "true");
+    if (folder !== undefined) params.set("folder", folder);
+    if (offset) params.set("offset", String(offset));
+    return request<Page<KnowledgeDocument>>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents${params.size ? `?${params}` : ""}`,
+    );
+  },
+  knowledgeFolders: (baseId: string, folder: string) =>
+    request<import("../types").KnowledgeFolder[]>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/folders?folder=${encodeURIComponent(folder)}`,
+    ),
+  knowledgeFolderSyncEntries: (baseId: string, sourceKey: string, offset: number) =>
+    request<Page<import("../types").KnowledgeFolderSyncEntry>>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}?offset=${offset}`,
+    ),
+  syncKnowledgeFolderFile: (
+    baseId: string,
+    sourceKey: string,
+    relativePath: string,
+    parentFolder: string,
+    file: File,
+  ) =>
+    uploadKnowledgeFile<{document_id: string; status: "queued" | "unchanged"}>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}/files`,
+      file,
+      {relative_path: relativePath, parent_folder: parentFolder},
+    ),
+  removeKnowledgeFolderSyncFile: (
+    baseId: string,
+    sourceKey: string,
+    entry: import("../types").KnowledgeFolderSyncEntry,
+  ) =>
+    request<void>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}/files/${encodeURIComponent(entry.id)}?digest=${encodeURIComponent(entry.sync_digest)}`,
+      {method: "DELETE"},
+    ),
+  createKnowledgeFolder: (baseId: string, folderPath: string) =>
+    request<import("../types").KnowledgeFolder>(`/knowledge-bases/${encodeURIComponent(baseId)}/folders`, {
+      method: "POST",
+      body: JSON.stringify({folder_path: folderPath}),
+    }),
+  moveKnowledgeDocument: (baseId: string, id: string, folderPath: string) =>
+    request<KnowledgeDocument>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/folder`,
+      {method: "PATCH", body: JSON.stringify({folder_path: folderPath})},
+    ),
+  renameKnowledgeDocument: (baseId: string, id: string, name: string) =>
+    request<KnowledgeDocument>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/name`,
+      {method: "PATCH", body: JSON.stringify({name})},
+    ),
+  knowledgeDocumentText: (baseId: string, id: string, signal?: AbortSignal) =>
+    request<import("../types").KnowledgeDocumentText>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/text`,
+      {signal},
+    ),
+  updateKnowledgeDocumentText: (baseId: string, id: string, content: string, revision: string) =>
+    request<IndexJob>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/text`,
+      {method: "PUT", body: JSON.stringify({content, revision})},
+    ),
+  knowledgePassages: (baseId: string, documentId: string, seq: number, chunkId?: string) =>
+    request<import("../types").KnowledgePassage[]>(
+      `/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}${chunkId ? `?chunk_id=${encodeURIComponent(chunkId)}` : ""}`,
+    ),
+  knowledgeDocumentChunks: (
+    baseId: string,
+    documentId: string,
+    offset: number,
+    limit: number,
+    signal?: AbortSignal,
+  ) =>
+    request<Page<import("../types").KnowledgeChunk>>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(documentId)}/chunks?offset=${offset}&limit=${limit}`,
+      {signal},
+    ),
+  correctKnowledgeChunk: (baseId: string, documentId: string, chunkId: string, text: string) =>
+    request<import("../types").KnowledgeChunk>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`,
+      {method: "PATCH", body: JSON.stringify({text})},
+    ),
+  knowledgeDocument: (baseId: string, id: string) =>
+    request<KnowledgeDocument>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
+    ),
+  uploadKnowledgeDocument: (baseId: string, file: File, folderPath?: string) =>
+    uploadKnowledgeFile<KnowledgeDocument>(
+      `/knowledge-bases/${baseId}/documents/upload`,
+      file,
+      folderPath ? {folder_path: folderPath} : undefined,
+    ),
+  replaceKnowledgeDocument: (baseId: string, id: string, file: File) =>
+    uploadKnowledgeFile<IndexJob>(
+      `/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/replace`,
+      file,
+    ),
+
+  addKnowledgeDocument: (baseId: string, data: {name: string; content: string; folder_path?: string}) =>
+    request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  /** 重新排队索引：失败的任务用同一份原件重试，已成功的用现有文本重新切块。 */
+  reindexKnowledgeDocument: (baseId: string, id: string) =>
+    request<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`, {
+      method: "POST",
+    }),
+  reindexKnowledgeBase: (baseId: string) =>
+    request<{embedding_model: string; chunk_count: number}>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/reindex`,
+      {method: "POST"},
+    ),
+  knowledgeOriginal: async (baseId: string, id: string, filename: string, signal: AbortSignal) => {
+    const path = `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/original?preview=true`;
+    const res = await fetch(`${getApiBase()}${path}`, authedInit({signal}, tokenStore.get()));
+    if (res.status === 404) return null;
+    if (!res.ok) throw new ApiError(await describeError(res), res.status);
+    const disposition = res.headers.get("Content-Disposition") ?? "";
+    const encoded = /filename\*=utf-8''([^;]+)/i.exec(disposition)?.[1];
+    const quoted = /filename="([^"]+)"/i.exec(disposition)?.[1];
+    return {blob: await res.blob(), filename: encoded ? decodeURIComponent(encoded) : (quoted ?? filename)};
+  },
+  knowledgeIndexJobs: (baseId: string) => request<Page<IndexJob>>(`/knowledge-bases/${baseId}/index-jobs`),
+  ocrStatus: () => request<OcrStatus>("/knowledge-ocr-status"),
+  deleteKnowledgeDocument: (baseId: string, id: string) =>
+    request<void>(`/knowledge-bases/${baseId}/documents/${id}`, {method: "DELETE"}),
+  updateKnowledgeDocumentMetadata: (
+    baseId: string,
+    id: string,
+    metadata: import("../types").KnowledgeDocumentMetadataUpdate,
+  ) =>
+    request<KnowledgeDocument>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/metadata`,
+      {method: "PATCH", body: JSON.stringify(metadata)},
+    ),
+  searchKnowledge: (
+    baseId: string,
+    query: string,
+    limit = 4,
+    includeDiagnostics = false,
+    filters?: import("../types").KnowledgeDocumentMetadata,
+  ) =>
+    request<KnowledgeSearchResponse>(`/knowledge-bases/${baseId}/search`, {
+      method: "POST",
+      body: JSON.stringify({query, limit, include_diagnostics: includeDiagnostics, filters}),
+    }),
+};

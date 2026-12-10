@@ -1,9 +1,7 @@
-import {notifyApprovalResponse, notifyPendingApproval} from "./desktop/approvalNotifications";
+import {connectorsApi} from "./client/connectors";
+import {knowledgeApi} from "./client/knowledge";
+import {notifyApprovalResponse} from "./desktop/approvalNotifications";
 import type {
-  Connector,
-  ConnectorInstance,
-  ConnectorTestResult,
-  ConnectorSyncResult,
   BackupRun,
   BackupRunPage,
   BackupSchedule,
@@ -65,7 +63,6 @@ import type {
   RetentionPolicies,
   RetentionPolicy,
   SensitivityLevel,
-  IndexJob,
   ExpertInstallResult,
   ExpertPackage,
   ExpertPackageDetail,
@@ -74,9 +71,6 @@ import type {
   ImpersonationGrantCreated,
   Invitation,
   InvitationCreated,
-  KnowledgeBase,
-  KnowledgeDocument,
-  KnowledgeSearchResponse,
   Me,
   MarketPlugin,
   McpMarketEntry,
@@ -93,7 +87,6 @@ import type {
   MemoryReviewItem,
   MemoryToken,
   Message,
-  OcrStatus,
   Page,
   Plugin,
   PluginConfig,
@@ -135,7 +128,12 @@ import type {
 import type {ApprovalFlow, CapabilityBlock} from "./types";
 import {getApiBase} from "./client/config";
 
-const TOKEN_STORAGE = "agentPlatformAccessToken";
+import {ApiError, authedInit, describeError, request, tokenStore} from "./client/transport";
+
+export {ApiError, readCsrfToken, request, tokenStore} from "./client/transport";
+export type {ApiFailure} from "./client/transport";
+export {encodeAttachment, resumeRunStream, sendMessageStream} from "./client/chatStream";
+export type {StreamHandlers} from "./client/chatStream";
 
 export interface BackupImportResult {
   created: Record<string, number>;
@@ -152,13 +150,6 @@ export interface SearchHit {
   excerpt: string;
 }
 
-/**
- * 传输层失败的两种来源：`aborted` 是调用方/页面主动取消，
- * `unreachable` 才是「请求没到达服务端」（连接被拒、DNS、CORS 拦截都会落到这里，
- * 浏览器不把 CORS 失败和连不上区分开）。
- */
-export type ApiFailure = "aborted" | "timeout" | "unreachable";
-
 /** 带 HTTP 状态码的错误，便于区分 401（需要重新输入密钥）与其他失败。 */
 export interface ToolCatalog {
   id: string;
@@ -166,190 +157,6 @@ export interface ToolCatalog {
   description: string;
   is_builtin: boolean;
   tool_names: string[];
-}
-
-export class ApiError extends Error {
-  readonly status: number;
-  /** 仅 status===0（请求没有拿到 HTTP 响应）时有意义。 */
-  readonly failure: ApiFailure | "";
-  readonly code?: string;
-  constructor(message: string, status: number, failure: ApiFailure | "" = "", code?: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.failure = failure;
-    this.code = code;
-  }
-}
-
-/** fetch 被 abort 时抛的是 DOMException(AbortError)，而不是普通 Error。 */
-function isAbortError(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as {name?: unknown}).name === "AbortError";
-}
-
-/**
- * 登录后的 access token（OIDC 签发）只放在当前标签页的 sessionStorage 里，
- * 关掉标签页即失效，避免长期落盘。
- */
-export const tokenStore = {
-  get(): string {
-    return sessionStorage.getItem(TOKEN_STORAGE) ?? "";
-  },
-  set(value: string): void {
-    const trimmed = value.trim();
-    if (trimmed) sessionStorage.setItem(TOKEN_STORAGE, trimmed);
-    else sessionStorage.removeItem(TOKEN_STORAGE);
-  },
-};
-
-/**
- * 双提交 token 的客户端一半：读 `csrf_token` cookie。
- *
- * 后端 `app/core/cookie_session.py` 把这个 cookie **故意设成非 HttpOnly**，
- * 就是为了让前端能读出来放进 `X-CSRF-Token` 头。
- *
- * 没有这个 cookie = 服务端没开 cookie 会话 → 一个头都不加（保持既有行为不变）。
- */
-export function readCsrfToken(): string {
-  if (typeof document === "undefined") return "";
-  const hit = document.cookie
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith("csrf_token="));
-  if (!hit) return "";
-  try {
-    return decodeURIComponent(hit.slice("csrf_token=".length));
-  } catch {
-    return hit.slice("csrf_token=".length);
-  }
-}
-
-/**
- * 安全方法：不改状态，不需要 CSRF 头。
- *
- * **不要给 GET 加这个头**：自定义头会让跨域 GET 变成「非简单请求」，
- * 浏览器先发 OPTIONS 预检——仓库的 `requestHeaders` 注释里写过同一个坑。
- */
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
-
-/** 写方法的 CSRF 头。没有 csrf cookie 就没有这个头（服务端没开 cookie 会话）。 */
-function csrfHeaders(method: string): Record<string, string> {
-  if (SAFE_METHODS.has(method.toUpperCase())) return {};
-  const token = readCsrfToken();
-  return token ? {"X-CSRF-Token": token} : {};
-}
-
-/**
- * 手写 fetch 用的统一初始化：带 cookie、带凭据、带 CSRF 头。
- *
- * `credentials:"include"` 是 cookie 会话的前提——默认的 `same-origin`
- * 在前后端不同源时**不会**带 cookie。
- */
-function authedInit(init: RequestInit | undefined, key: string): RequestInit {
-  return {
-    ...init,
-    credentials: "include",
-    headers: {
-      ...(init?.headers as Record<string, string> | undefined),
-      ...(key ? {Authorization: `Bearer ${key}`} : {}),
-      ...csrfHeaders(init?.method ?? "GET"),
-    },
-  };
-}
-
-/** 把后端的统一错误信封翻译成可展示的文案，附上 request_id 便于排查。 */
-async function readError(res: Response): Promise<{message: string; code?: string}> {
-  const text = await res.text();
-  try {
-    const body = JSON.parse(text);
-    const err = body?.error;
-    if (typeof err?.message === "string") {
-      return {
-        message: err.request_id ? `${err.message}（${err.request_id}）` : err.message,
-        code: typeof err.code === "string" ? err.code : undefined,
-      };
-    }
-  } catch {
-    /* 非 JSON，回退到原文 */
-  }
-  return {message: text || `HTTP ${res.status}`};
-}
-
-async function describeError(res: Response): Promise<string> {
-  return (await readError(res)).message;
-}
-
-/**
- * 只在真有请求体时才带 Content-Type。
- *
- * 无体的 GET/DELETE 一旦带上这个头就不再是「简单请求」，浏览器会先发 OPTIONS 预检。
- * 桌面客户端的 health 探测是简单请求，所以预检被网关/代理挡掉时会出现
- * 「状态显示已连接、所有接口却都报连不上」——正是这条差异最容易误导人。
- */
-function requestHeaders(init: RequestInit | undefined, key: string): Record<string, string> {
-  return {
-    ...(init?.body != null ? {"Content-Type": "application/json"} : {}),
-    ...(key ? {Authorization: `Bearer ${key}`} : {}),
-    ...csrfHeaders(init?.method ?? "GET"),
-    ...(init?.headers as Record<string, string> | undefined),
-  };
-}
-
-/**
- * fetch 抛错时浏览器不区分「连不上」与「被 CORS 拦下」，两者都是 TypeError。
- * 用一次 /health 探测把两种情况分开：健康检查通说明进程活着，
- * 健康检查成功只能说明服务可达，错误响应缺少 CORS 头也会触发同样的异常。
- */
-async function describeTransportFailure(base: string): Promise<string> {
-  if (base.startsWith("/")) return `无法连接服务端（${base}）。请确认后端已启动。`;
-  try {
-    const res = await fetch(`${new URL(base).origin}/health`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(2000),
-    });
-    if (res.ok) {
-      return `服务端健康检查通过，但浏览器无法读取接口响应（${base}）。请检查服务端错误日志和浏览器网络面板。`;
-    }
-  } catch {
-    /* 探测也失败：确实连不上，走下面那句 */
-  }
-  return `无法连接服务端（${base}）。请确认后端已启动，且 CORS_ORIGINS 允许当前页面地址。`;
-}
-
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const key = tokenStore.get();
-  const base = getApiBase();
-  let res: Response;
-  try {
-    res = await fetch(`${base}${path}`, {
-      ...init,
-      credentials: "include",
-      headers: requestHeaders(init, key),
-    });
-  } catch (error) {
-    if (init?.signal?.reason?.name === "TimeoutError") {
-      throw new ApiError("请求超时，请重试。", 0, "timeout");
-    }
-    // 主动取消不是「后端挂了」，两句文案不能共用：
-    // 否则切页/超时也会弹「请确认后端已启动」，把人引到错误的方向。
-    if (isAbortError(error)) {
-      throw new ApiError("请求已取消（页面已切换或连接超时）", 0, "aborted");
-    }
-    throw new ApiError(await describeTransportFailure(base), 0, "unreachable");
-  }
-  try {
-    if (!res.ok) {
-      const {message, code} = await readError(res);
-      throw new ApiError(message, res.status, "", code);
-    }
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
-  } catch (error) {
-    if (init?.signal?.reason?.name === "TimeoutError") {
-      throw new ApiError("请求超时，请重试。", 0, "timeout");
-    }
-    throw error;
-  }
 }
 
 /** 头像 blob 缓存：key = agentId:sha，sha 变了自然换 URL。 */
@@ -383,53 +190,8 @@ async function fetchUserAvatar(sha: string): Promise<string | null> {
   return url;
 }
 
-async function uploadKnowledgeFile<T>(path: string, file: File, fields?: Record<string, string>): Promise<T> {
-  const body = new FormData();
-  body.append("file", file);
-  for (const [key, value] of Object.entries(fields ?? {})) body.append(key, value);
-  const res = await fetch(`${getApiBase()}${path}`, authedInit({method: "POST", body}, tokenStore.get()));
-  if (!res.ok) throw new ApiError(await describeError(res), res.status);
-  return res.json() as Promise<T>;
-}
-
 export const api = {
-  /* ---- 连接器（Connector） ---- */
-  /** 连接器目录：随后端版本发布，前端据此渲染卡片与凭证表单。 */
-  listConnectors: () => request<{connectors: Connector[]}>("/connectors/catalog").then((r) => r.connectors),
-  /** 当前可见的连接：自己的 personal + 本租户的 tenant。 */
-  listConnectorInstances: () =>
-    request<{instances: ConnectorInstance[]}>("/connector-instances").then((r) => r.instances),
-  createConnectorInstance: (data: {
-    kind: string;
-    name: string;
-    scope: string;
-    credentials: Record<string, string>;
-  }) =>
-    request<ConnectorInstance>("/connector-instances", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  updateConnectorAccess: (instanceId: string, data: {allowed_tools: string[]; allowed_agent_ids: string[]}) =>
-    request<ConnectorInstance>(`/connector-instances/${encodeURIComponent(instanceId)}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-  deleteConnectorInstance: (instanceId: string) =>
-    request<void>(`/connector-instances/${instanceId}`, {method: "DELETE"}),
-  testConnectorInstance: (instanceId: string) =>
-    request<ConnectorTestResult>(`/connector-instances/${instanceId}/test`, {method: "POST"}),
-  syncConnectorTools: (instanceId: string) =>
-    request<ConnectorSyncResult>(`/connector-instances/${instanceId}/sync-tools`, {method: "POST"}),
-  /**
-   * OAuth 授权地址。
-   *
-   * 用 `as_json=true` 而不是直接 302：浏览器导航带不了 Authorization 头，
-   * 所以先带凭据取 URL，再由调用方 `window.location.assign`。
-   */
-  startConnectorOAuth: (kind: string, instanceId: string) =>
-    request<{url: string; state: string}>(
-      `/connectors/${kind}/oauth/start?as_json=true&instance_id=${encodeURIComponent(instanceId)}`,
-    ),
+  ...connectorsApi,
 
   /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
   setupStatus: () =>
@@ -1475,167 +1237,7 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  knowledgeBases: () => request<Page<KnowledgeBase>>("/knowledge-bases"),
-  knowledgeBase: (id: string) => request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
-  createKnowledgeBase: (data: {name: string; description?: string; allowed_agent_ids?: string[]}) =>
-    request<KnowledgeBase>("/knowledge-bases", {method: "POST", body: JSON.stringify(data)}),
-  updateKnowledgeBase: (
-    id: string,
-    data: {name: string; description: string; allowed_agent_ids?: string[]},
-  ) =>
-    request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-  deleteKnowledgeBase: (id: string) => request<void>(`/knowledge-bases/${id}`, {method: "DELETE"}),
-  knowledgeDocuments: (baseId: string, failedOnly = false, folder?: string, offset = 0) => {
-    const params = new URLSearchParams();
-    if (failedOnly) params.set("failed_only", "true");
-    if (folder !== undefined) params.set("folder", folder);
-    if (offset) params.set("offset", String(offset));
-    return request<Page<KnowledgeDocument>>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents${params.size ? `?${params}` : ""}`,
-    );
-  },
-  knowledgeFolders: (baseId: string, folder: string) =>
-    request<import("./types").KnowledgeFolder[]>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/folders?folder=${encodeURIComponent(folder)}`,
-    ),
-  knowledgeFolderSyncEntries: (baseId: string, sourceKey: string, offset: number) =>
-    request<Page<import("./types").KnowledgeFolderSyncEntry>>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}?offset=${offset}`,
-    ),
-  syncKnowledgeFolderFile: (
-    baseId: string,
-    sourceKey: string,
-    relativePath: string,
-    parentFolder: string,
-    file: File,
-  ) =>
-    uploadKnowledgeFile<{document_id: string; status: "queued" | "unchanged"}>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}/files`,
-      file,
-      {relative_path: relativePath, parent_folder: parentFolder},
-    ),
-  removeKnowledgeFolderSyncFile: (
-    baseId: string,
-    sourceKey: string,
-    entry: import("./types").KnowledgeFolderSyncEntry,
-  ) =>
-    request<void>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/folder-sync/${encodeURIComponent(sourceKey)}/files/${encodeURIComponent(entry.id)}?digest=${encodeURIComponent(entry.sync_digest)}`,
-      {method: "DELETE"},
-    ),
-  createKnowledgeFolder: (baseId: string, folderPath: string) =>
-    request<import("./types").KnowledgeFolder>(`/knowledge-bases/${encodeURIComponent(baseId)}/folders`, {
-      method: "POST",
-      body: JSON.stringify({folder_path: folderPath}),
-    }),
-  moveKnowledgeDocument: (baseId: string, id: string, folderPath: string) =>
-    request<KnowledgeDocument>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/folder`,
-      {method: "PATCH", body: JSON.stringify({folder_path: folderPath})},
-    ),
-  renameKnowledgeDocument: (baseId: string, id: string, name: string) =>
-    request<KnowledgeDocument>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/name`,
-      {method: "PATCH", body: JSON.stringify({name})},
-    ),
-  knowledgeDocumentText: (baseId: string, id: string, signal?: AbortSignal) =>
-    request<import("./types").KnowledgeDocumentText>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/text`,
-      {signal},
-    ),
-  updateKnowledgeDocumentText: (baseId: string, id: string, content: string, revision: string) =>
-    request<IndexJob>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/text`,
-      {method: "PUT", body: JSON.stringify({content, revision})},
-    ),
-  knowledgePassages: (baseId: string, documentId: string, seq: number, chunkId?: string) =>
-    request<import("./types").KnowledgePassage[]>(
-      `/knowledge-bases/${baseId}/documents/${documentId}/passages/${seq}${chunkId ? `?chunk_id=${encodeURIComponent(chunkId)}` : ""}`,
-    ),
-  knowledgeDocumentChunks: (
-    baseId: string,
-    documentId: string,
-    offset: number,
-    limit: number,
-    signal?: AbortSignal,
-  ) =>
-    request<Page<import("./types").KnowledgeChunk>>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(documentId)}/chunks?offset=${offset}&limit=${limit}`,
-      {signal},
-    ),
-  correctKnowledgeChunk: (baseId: string, documentId: string, chunkId: string, text: string) =>
-    request<import("./types").KnowledgeChunk>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`,
-      {method: "PATCH", body: JSON.stringify({text})},
-    ),
-  knowledgeDocument: (baseId: string, id: string) =>
-    request<KnowledgeDocument>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`,
-    ),
-  uploadKnowledgeDocument: (baseId: string, file: File, folderPath?: string) =>
-    uploadKnowledgeFile<KnowledgeDocument>(
-      `/knowledge-bases/${baseId}/documents/upload`,
-      file,
-      folderPath ? {folder_path: folderPath} : undefined,
-    ),
-  replaceKnowledgeDocument: (baseId: string, id: string, file: File) =>
-    uploadKnowledgeFile<IndexJob>(
-      `/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/replace`,
-      file,
-    ),
-
-  addKnowledgeDocument: (baseId: string, data: {name: string; content: string; folder_path?: string}) =>
-    request<KnowledgeDocument>(`/knowledge-bases/${baseId}/documents`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  /** 重新排队索引：失败的任务用同一份原件重试，已成功的用现有文本重新切块。 */
-  reindexKnowledgeDocument: (baseId: string, id: string) =>
-    request<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`, {
-      method: "POST",
-    }),
-  reindexKnowledgeBase: (baseId: string) =>
-    request<{embedding_model: string; chunk_count: number}>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/reindex`,
-      {method: "POST"},
-    ),
-  knowledgeOriginal: async (baseId: string, id: string, filename: string, signal: AbortSignal) => {
-    const path = `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/original?preview=true`;
-    const res = await fetch(`${getApiBase()}${path}`, authedInit({signal}, tokenStore.get()));
-    if (res.status === 404) return null;
-    if (!res.ok) throw new ApiError(await describeError(res), res.status);
-    const disposition = res.headers.get("Content-Disposition") ?? "";
-    const encoded = /filename\*=utf-8''([^;]+)/i.exec(disposition)?.[1];
-    const quoted = /filename="([^"]+)"/i.exec(disposition)?.[1];
-    return {blob: await res.blob(), filename: encoded ? decodeURIComponent(encoded) : (quoted ?? filename)};
-  },
-  knowledgeIndexJobs: (baseId: string) => request<Page<IndexJob>>(`/knowledge-bases/${baseId}/index-jobs`),
-  ocrStatus: () => request<OcrStatus>("/knowledge-ocr-status"),
-  deleteKnowledgeDocument: (baseId: string, id: string) =>
-    request<void>(`/knowledge-bases/${baseId}/documents/${id}`, {method: "DELETE"}),
-  updateKnowledgeDocumentMetadata: (
-    baseId: string,
-    id: string,
-    metadata: import("./types").KnowledgeDocumentMetadataUpdate,
-  ) =>
-    request<KnowledgeDocument>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/metadata`,
-      {method: "PATCH", body: JSON.stringify(metadata)},
-    ),
-  searchKnowledge: (
-    baseId: string,
-    query: string,
-    limit = 4,
-    includeDiagnostics = false,
-    filters?: import("./types").KnowledgeDocumentMetadata,
-  ) =>
-    request<KnowledgeSearchResponse>(`/knowledge-bases/${baseId}/search`, {
-      method: "POST",
-      body: JSON.stringify({query, limit, include_diagnostics: includeDiagnostics, filters}),
-    }),
+  ...knowledgeApi,
 
   usageOverview: (days = 30) => request<UsageOverview>(`/usage/overview?days=${days}`),
   usageTimeline: (days = 30, bucket = "day") =>
@@ -1874,144 +1476,3 @@ async function downloadFile(path: string, filename: string): Promise<void> {
 }
 
 /** 流式回调：服务端按 SSE 事件推送。 */
-export interface StreamHandlers {
-  onStarted?(runId: string, userMessageId?: string): void;
-  onModelTurn?(turn: number): void;
-  onDelta?(text: string): void;
-  onToolCall?(tool: string): void;
-  /** result 是工具的原始返回值；renderer 是插件声明的渲染器名（空串＝默认渲染器）。 */
-  onToolResult?(tool: string, status: string, result?: unknown, renderer?: string): void;
-  onToolLog?(tool: string, stream: string, text: string): void;
-  onLimitReached?(reason: string, used: number, limit: number): void;
-  onCompleted?(payload: {run_id: string; user_message: Message; assistant_message: Message}): void;
-  onEnd?(status: string, reason?: string): void;
-  onApprovalRequired?(approvalId: string, tool: string): void;
-  onError?(code: string, message: string): void;
-}
-
-function handleSseChunk(chunk: string, handlers: StreamHandlers) {
-  let event = "message";
-  let data = "";
-  for (const line of chunk.split("\n")) {
-    if (line.startsWith("event:")) event = line.slice(6).trim();
-    else if (line.startsWith("data:")) data += line.slice(5).trim();
-  }
-  if (!data) return;
-
-  let payload: Record<string, unknown>;
-  try {
-    payload = JSON.parse(data) as Record<string, unknown>;
-  } catch {
-    return;
-  }
-
-  if (event === "run.started") {
-    const runId = String(payload.run_id ?? "");
-    if (typeof payload.user_message_id === "string") handlers.onStarted?.(runId, payload.user_message_id);
-    else handlers.onStarted?.(runId);
-  } else if (event === "model.turn_started" && typeof payload.turn === "number")
-    handlers.onModelTurn?.(payload.turn);
-  else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));
-  else if (event === "tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
-  else if (event === "tool.result") {
-    // payload 是解析出来的 JSON，字段类型都不确定，先收窄再往外传。
-    const renderer = typeof payload.renderer === "string" ? payload.renderer : undefined;
-    handlers.onToolResult?.(
-      String(payload.tool ?? ""),
-      String(payload.status ?? ""),
-      payload.result,
-      renderer,
-    );
-  } else if (event === "run.limit_reached")
-    handlers.onLimitReached?.(
-      String(payload.reason ?? ""),
-      Number(payload.used ?? 0),
-      Number(payload.limit ?? 0),
-    );
-  else if (event === "tool.log")
-    handlers.onToolLog?.(
-      String(payload.tool ?? ""),
-      String(payload.stream ?? ""),
-      String(payload.text ?? ""),
-    );
-  else if (event === "completed") handlers.onCompleted?.(payload as never);
-  else if (event === "stream.end")
-    handlers.onEnd?.(String(payload.status ?? ""), payload.reason ? String(payload.reason) : undefined);
-  else if (event === "run.waiting_approval") {
-    notifyPendingApproval(payload);
-    handlers.onApprovalRequired?.(String(payload.approval_id ?? ""), String(payload.tool ?? ""));
-  } else if (event === "error")
-    handlers.onError?.(String(payload.code ?? "error"), String(payload.message ?? ""));
-}
-
-async function consumeSse(body: ReadableStream<Uint8Array>, handlers: StreamHandlers): Promise<void> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  while (true) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, {stream: true});
-    let boundary = buffer.indexOf("\n\n");
-    while (boundary >= 0) {
-      handleSseChunk(buffer.slice(0, boundary), handlers);
-      buffer = buffer.slice(boundary + 2);
-      boundary = buffer.indexOf("\n\n");
-    }
-  }
-  if (buffer.trim()) handleSseChunk(buffer, handlers);
-}
-
-/**
- * 以 SSE 流式发送消息。
- * 注意：这里不能用 EventSource（它只支持 GET 且不能带 Authorization 头），
- * 因此用 fetch + ReadableStream 自己解析。
- */
-export function encodeAttachment(file: File): Promise<{filename: string; data_base64: string}> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve({filename: file.name, data_base64: String(reader.result).split(",", 2)[1]});
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
-export async function sendMessageStream(
-  conversationId: string,
-  content: string,
-  handlers: StreamHandlers,
-  files: readonly File[] = [],
-  artifactIds?: readonly string[],
-): Promise<void> {
-  const key = tokenStore.get();
-  const attachments = files.length ? await Promise.all(files.map(encodeAttachment)) : undefined;
-  const res = await fetch(
-    `${getApiBase()}/conversations/${conversationId}/messages/stream`,
-    authedInit(
-      {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({content, attachments, artifact_ids: artifactIds}),
-      },
-      key,
-    ),
-  );
-  if (!res.ok) throw new ApiError(await describeError(res), res.status);
-  if (!res.body) throw new ApiError("当前环境不支持流式响应", 0);
-  await consumeSse(res.body, handlers);
-}
-
-/**
- * 断线续传：按游标回放某次运行的事件。
- * 服务端会一直跟随到运行结束（或超时），因此这里可能等待较久。
- */
-export async function resumeRunStream(runId: string, handlers: StreamHandlers, after = 0): Promise<void> {
-  const key = tokenStore.get();
-  const res = await fetch(
-    `${getApiBase()}/runs/${runId}/events/stream?after=${after}`,
-    authedInit(undefined, key),
-  );
-  if (!res.ok) throw new ApiError(await describeError(res), res.status);
-  if (!res.body) throw new ApiError("当前环境不支持流式响应", 0);
-  await consumeSse(res.body, handlers);
-}

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -19,6 +19,33 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
 from app.core.tenancy import current_tenant
 from app.db.session import Base
+from app.models.base import TenantScoped as TenantScoped
+from app.models.base import now_utc as now_utc
+from app.models.knowledge import (
+    IndexJob as IndexJob,
+)
+from app.models.knowledge import (
+    KnowledgeBase as KnowledgeBase,
+)
+from app.models.knowledge import (
+    KnowledgeChunk as KnowledgeChunk,
+)
+from app.models.knowledge import (
+    KnowledgeChunkTerm as KnowledgeChunkTerm,
+)
+from app.models.knowledge import (
+    KnowledgeChunkVectorBucket as KnowledgeChunkVectorBucket,
+)
+from app.models.knowledge import (
+    KnowledgeDocument as KnowledgeDocument,
+)
+from app.models.knowledge import (
+    KnowledgeFolder as KnowledgeFolder,
+)
+from app.models.memory import Memory as Memory
+from app.models.memory import MemoryAnnotation as MemoryAnnotation
+from app.models.memory import MemoryToken as MemoryToken
+from app.models.scheduling import CronJob as CronJob
 
 # TEXT / JSON 列的 server_default 一律写成 `text("('字面量')")`。
 #
@@ -26,23 +53,6 @@ from app.db.session import Base
 # `DEFAULT ('[]')` 合法，`DEFAULT '[]'` 报 1101（MySQL 8.0.13+ 才支持表达式默认值）。
 # SQLite 与 PostgreSQL 同样接受括号表达式，所以三种后端共用同一种写法；
 # 迁移脚本里的同一批列也保持这个形式（tests/platform/test_mysql_dialect.py 会校验）。
-
-
-def now_utc():
-    return datetime.now(UTC)
-
-
-class TenantScoped(Base):
-    """所有带租户的模型的抽象基类。
-
-    用**抽象映射基类**而不是 mixin，是为了让 `with_loader_criteria` 精确地只作用于
-    「有租户的实体」。如果把 `Base` 传进去，Tenant 这类全局表也会被纳入，而条件函数
-    返回 None 时 SQLAlchemy 生成的是 `WHERE NULL`——那会把表整个滤空。
-    """
-
-    __abstract__ = True
-
-    tenant_id: Mapped[str] = mapped_column(String(36), default=current_tenant, nullable=False, index=True)
 
 
 class Agent(TenantScoped):
@@ -346,159 +356,6 @@ class TeamMember(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
-class KnowledgeBase(TenantScoped):
-    """知识库：一组文档，按各自的分块做检索。"""
-
-    __tablename__ = "knowledge_bases"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str] = mapped_column(Text, default="")
-    # 记录了建库时用的向量实现：换实现必须重建索引，否则维度对不上
-    embedding_model: Mapped[str] = mapped_column(String(60), default="local-hash-v1")
-    # 读取门：为空表示所有 Agent 可读；非空则只有列出的 Agent 能通过工具检索。
-    # 注意它限制的是**模型侧**访问，租户成员在界面上仍能看到全部知识库。
-    allowed_agent_ids: Mapped[list] = mapped_column(JSON, default=list, server_default=text("('[]')"))
-    chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # 同 Agent：资源级授权用的归属人与标签。
-    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    labels: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
-    # 系统库标记：产物内容索引用的那个「每租户一个」的知识库不能出现在
-    # 用户的知识库列表里（它装的是产物，不是用户上传的文档）。
-    # 标了 is_system 的库在列表接口里被过滤掉，但检索照常走。
-    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    # 库级默认级别（V0.5）：其下未显式打标的文档继承它（见 services/governance/sensitivity.py）。
-    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-
-
-class KnowledgeFolder(TenantScoped):
-    __tablename__ = "knowledge_folders"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    knowledge_base_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
-    )
-    path: Mapped[str] = mapped_column(String(1024), nullable=False)
-
-
-class KnowledgeDocument(TenantScoped):
-    __tablename__ = "knowledge_documents"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    knowledge_base_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
-    )
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
-    folder_path: Mapped[str] = mapped_column(String(1024), nullable=False, default="", server_default="")
-    category: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
-    source: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    editable_text: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    sync_source_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    sync_relative_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
-    sync_digest: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
-    # ---- 原件保留（KNOWLEDGE_KEEP_ORIGINALS，默认关）----
-    # 空 key = 没有保留。原件存的是**上传的原始字节**，与 content（解析后的文本）
-    # 分开：原件用来重新解析/下载核对，content 才是给检索用的。
-    original_key: Mapped[str] = mapped_column(String(1024), nullable=False, default="", server_default="")
-    original_name: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
-    original_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    original_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
-    chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # 索引状态：pending（排队中）/ ready（可检索）/ failed（失败，错误见 index_error）。
-    # 文档先建、索引后补，所以「已入库」和「可检索」是两件事。
-    index_status: Mapped[str] = mapped_column(
-        String(20), default="pending", server_default="pending", nullable=False
-    )
-    index_error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
-    update_status: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
-    update_error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
-
-    @property
-    def has_original(self) -> bool:
-        """有没有保留原件（DTO 直接读这个属性）。"""
-        return bool(self.original_key)
-
-    # 文档级数据级别（V0.5）。source 记录它是怎么来的：
-    # manual（人工标注）/ inherited（继承知识库）/ policy（按租户默认）。
-    # 检索与注入按 max(文档级别, 知识库级别) 判定，避免「库里先标 L3、文档后标 L1」漏判。
-    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
-    sensitivity_source: Mapped[str] = mapped_column(
-        String(12), nullable=False, default="inherited", server_default="inherited"
-    )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-
-
-class IndexJob(TenantScoped):
-    """知识库索引任务：解析 → 切块 → 向量化 → 落库，后台执行。
-
-    任务本身持久化在库里：进程重启后没做完的任务还在（pending），
-    下一次轮询会接着做。原件放在暂存目录，处理完即删——
-    库里只留文本，不留原始文件。
-    """
-
-    __tablename__ = "index_jobs"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    knowledge_base_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
-    )
-    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
-    filename: Mapped[str] = mapped_column(String(200), nullable=False)
-    # pending / running / succeeded / failed
-    status: Mapped[str] = mapped_column(
-        String(20), default="pending", server_default="pending", nullable=False, index=True
-    )
-    error: Mapped[str] = mapped_column(Text, default="", server_default=text("('')"))
-    chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # 已经尝试过几次——重试次数与失败原因一起留着，便于判断是不是稳定失败
-    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # 暂存的原始文件路径（相对暂存根目录）；纯文本导入时为空
-    source_path: Mapped[str] = mapped_column(String(500), default="", server_default="")
-    pending_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-
-
-class KnowledgeChunk(TenantScoped):
-    """检索单元。embedding 以 JSON 数组存，维度由建库时的实现决定。"""
-
-    __tablename__ = "knowledge_chunks"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    knowledge_base_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
-    )
-    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
-    seq: Mapped[int] = mapped_column(Integer, nullable=False)
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    embedding: Mapped[list] = mapped_column(JSON, default=list)
-    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-
-
-class KnowledgeChunkTerm(TenantScoped):
-    __tablename__ = "knowledge_chunk_terms"
-    __table_args__ = (Index("ix_knowledge_chunk_terms_lookup", "tenant_id", "knowledge_base_id", "term"),)
-
-    chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True)
-    term: Mapped[str] = mapped_column(String(64), primary_key=True)
-    knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
-
-
-class KnowledgeChunkVectorBucket(TenantScoped):
-    __tablename__ = "knowledge_chunk_vector_buckets"
-    __table_args__ = (
-        Index("ix_knowledge_chunk_vector_buckets_lookup", "tenant_id", "knowledge_base_id", "bucket"),
-    )
-
-    chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True)
-    bucket: Mapped[int] = mapped_column(Integer, primary_key=True)
-    knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
-
-
 class ChannelLink(TenantScoped):
     """外部用户与会话的绑定：同一个人在同一个渠道里始终落在同一个会话。
 
@@ -579,64 +436,6 @@ class ChannelEvent(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
-class Memory(TenantScoped):
-    """长期记忆：跨会话保留的事实、偏好与约定。
-
-    agent_id 为空表示租户级记忆（所有 Agent 可见）；否则只对该 Agent 生效。
-    """
-
-    __tablename__ = "memories"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    agent_id: Mapped[str | None] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True
-    )
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    tags: Mapped[list] = mapped_column(JSON, default=list)
-    # 记忆级别（V0.5）：从来源会话提炼时继承会话级别，人工新增按默认级别。
-    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
-    source_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
-
-
-class MemoryAnnotation(TenantScoped):
-    """记忆的宿主标注：事实本身在 prism_memory 的 AtomCard 里。
-
-    只放本产品才关心的字段（密级 / 标签 / 来源会话 / 归属 Agent）。
-    主键就是 AtomCard.id，所以「一条记忆」在两个库里是同一个 id。
-    """
-
-    __tablename__ = "memory_annotations"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    agent_id: Mapped[str | None] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True
-    )
-    tags: Mapped[list] = mapped_column(JSON, default=list)
-    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
-    source_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
-
-
-class MemoryToken(TenantScoped):
-    """给终端（Claude Code / Cursor / DSH）接入 MCP 用的窄凭据。
-
-    只对 ``/api/v1/mcp/memory`` 生效，权限按 ``read_only`` 收窄；
-    与 API Key 不同，它不代表某个人，只代表「某个终端」。
-    """
-
-    __tablename__ = "memory_tokens"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    label: Mapped[str] = mapped_column(String(120), nullable=False)
-    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
-    token_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
-    read_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-
-
 class ConnectorInstance(TenantScoped):
     """一条具体的连接器连接（用户在控制台点「连接」之后落下的那一行）。
 
@@ -683,34 +482,6 @@ class ConnectorInstance(TenantScoped):
     )
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
-
-
-class CronJob(TenantScoped):
-    """定时任务：按 cron 表达式周期性让某个 Agent 跑一次提示词。
-
-    `next_run_at` 是**预先算好**的下次触发时间：调度器先把命中任务的
-    next_run_at 推进并提交，再去执行，避免同一条任务在一次 tick 里被重复触发。
-    """
-
-    __tablename__ = "cron_jobs"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), index=True)
-    # 为空时每次执行新建会话，避免长期堆在一个会话里
-    conversation_id: Mapped[str | None] = mapped_column(
-        ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True
-    )
-    name: Mapped[str] = mapped_column(String(120), default="scheduled job")
-    prompt: Mapped[str] = mapped_column(Text, nullable=False)
-    # 标准 5 段 cron（分 时 日 月 周），UTC 解释
-    schedule: Mapped[str] = mapped_column(String(120), nullable=False)
-    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
