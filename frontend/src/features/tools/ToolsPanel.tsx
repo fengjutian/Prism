@@ -5,7 +5,6 @@ import {
   App,
   Button,
   Card,
-  Checkbox,
   Descriptions,
   Drawer,
   Empty,
@@ -27,6 +26,8 @@ import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react"
 import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import {usePluginConfig} from "./usePluginConfig";
+import {ToolRegistrationForm} from "./ToolRegistrationForm";
+import {useToolMarketActions} from "./useToolMarketActions";
 import type {
   Agent,
   AgentTool,
@@ -44,15 +45,6 @@ import type {
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import "./tools.css";
-
-const DEFAULT_SCHEMA = `{
-  "type": "object",
-  "properties": {
-    "text": { "type": "string" }
-  },
-  "required": ["text"],
-  "additionalProperties": false
-}`;
 
 /** 已注册工具每页条数：工具会随插件/内建能力持续增长，列表必须能翻页。 */
 const TOOL_PAGE_SIZE = 10;
@@ -74,15 +66,6 @@ const toolCategories: Record<string, string> = {
 
 /** 插件市场每页条数：市场是本地目录，客户端分页即可，翻页不必再请求。 */
 const MARKET_PAGE_SIZE = 10;
-
-const EXECUTOR_SCHEMA = `{
-  "type": "object",
-  "properties": {
-    "command": { "type": "string" }
-  },
-  "required": ["command"],
-  "additionalProperties": false
-}`;
 
 /** 把插件的 input_schema 摊平成详情页要展示的参数行。 */
 function schemaParams(schema: Record<string, unknown> | undefined): {
@@ -158,13 +141,6 @@ export function ToolsPanel({
   const [agentToolsPageSize, setAgentToolsPageSize] = useState(8);
   const {message} = App.useApp();
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [schema, setSchema] = useState(DEFAULT_SCHEMA);
-  const [executionType, setExecutionType] = useState<"builtin" | "executor">("builtin");
-  const [runtime, setRuntime] = useState<"shell" | "python">("shell");
-  const [image, setImage] = useState("");
-  const [needsApproval, setNeedsApproval] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(target.has("tool") ? "policy" : "registered");
@@ -402,51 +378,6 @@ export function ToolsPanel({
       .catch(() => setAuditActions([]));
   }, [activeTab, auditActionsLoaded]);
 
-  function changeType(next: "builtin" | "executor") {
-    setExecutionType(next);
-    setSchema(next === "executor" ? EXECUTOR_SCHEMA : DEFAULT_SCHEMA);
-  }
-
-  async function register() {
-    if (!name.trim()) return;
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(schema) as Record<string, unknown>;
-    } catch {
-      onError(new Error(t("input_schema 不是合法 JSON")));
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const payload: {
-        name: string;
-        description?: string;
-        input_schema: Record<string, unknown>;
-        execution_type: "builtin" | "executor";
-        config?: Record<string, unknown>;
-        requires_approval?: boolean;
-      } = {
-        name: name.trim(),
-        description: description.trim(),
-        input_schema: parsed,
-        execution_type: executionType,
-        requires_approval: needsApproval,
-      };
-      if (executionType === "executor")
-        payload.config = {runtime, ...(image.trim() ? {image: image.trim()} : {})};
-      await api.createTool(payload);
-      setName("");
-      setDescription("");
-      await loadTools(toolPage, toolPageSize);
-      await reloadAgentTools(agentId);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function toggle(tool: Tool) {
     setBusy(true);
     try {
@@ -460,138 +391,29 @@ export function ToolsPanel({
     }
   }
 
-  async function uploadMarketPackage(file: File) {
-    setBusy(true);
-    try {
-      await api.uploadMarketPackage(file);
-      await reloadMarket();
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const {
+    uploadMarketPackage,
+    installMarket,
+    uninstallMarket,
+    uploadMcpPackage,
+    installMcp,
+    uninstallMcp,
+    installPlugin,
+    importedSkills,
+    importSkills,
+    toggleHook,
+    upgradePlugin,
+  } = useToolMarketActions({
+    setBusy,
+    onError,
+    reloadMarket,
+    reloadMcp,
+    reloadPlugins: reload,
+    reloadTools: () => loadTools(toolPage, toolPageSize),
+    reloadAgentTools: () => reloadAgentTools(agentId),
+    showCatalog: () => setPluginTab("catalog"),
+  });
 
-  async function installMarket(item: MarketPlugin) {
-    setBusy(true);
-    try {
-      await api.installMarketPlugin(item.id);
-      await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
-      // 装上只是放进插件目录；下一步是「注册进本租户」，直接切过去省一次找。
-      setPluginTab("catalog");
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function uninstallMarket(item: MarketPlugin) {
-    setBusy(true);
-    try {
-      await api.uninstallMarketPlugin(item.id);
-      await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function uploadMcpPackage(file: File) {
-    setBusy(true);
-    try {
-      await api.uploadMcpPackage(file);
-      await reloadMcp();
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function installMcp(name: string) {
-    setBusy(true);
-    try {
-      await api.installMcpServer(name);
-      await reloadMcp();
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function uninstallMcp(name: string) {
-    setBusy(true);
-    try {
-      await api.uninstallMcpServer(name);
-      await reloadMcp();
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function installPlugin(plugin: Plugin) {
-    setBusy(true);
-    try {
-      await api.registerPlugin(plugin.name);
-      await Promise.all([reload(), loadTools(toolPage, toolPageSize)]);
-      await reloadAgentTools(agentId);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** 已经导入过技能的插件（只用于界面反馈，真实状态在技能库里）。 */
-  const [importedSkills, setImportedSkills] = useState<Record<string, string[]>>({});
-
-  async function importSkills(plugin: Plugin) {
-    setBusy(true);
-    try {
-      const result = await api.importPluginSkills(plugin.name);
-      setImportedSkills((prev) => ({...prev, [plugin.name]: result.imported}));
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** 钩子是租户级开关：启用后它才会在工具调用前后被调用。 */
-  async function toggleHook(plugin: Plugin, enabled: boolean) {
-    setBusy(true);
-    try {
-      if (enabled) await api.bindPluginHook(plugin.name);
-      else await api.unbindPluginHook(plugin.name);
-      await reload();
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function upgradePlugin(item: MarketPlugin) {
-    setBusy(true);
-    try {
-      await api.upgradeMarketPlugin(item.id);
-      await Promise.all([reloadMarket(), reload(), loadTools(toolPage, toolPageSize)]);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /**
-   * 读某个 Agent 在某个插件上的配置。
-   * 换 Agent 时复用同一个函数——配置本来就是 (Agent, 插件) 的笛卡尔积。
-   */
   /** 配置表单的控件按字段类型生成；类型只有四种，不做自由 JSON。 */
   function renderConfigField(field: PluginConfigField) {
     const raw = configValues[field.name];
@@ -714,84 +536,16 @@ export function ToolsPanel({
             icon: <Plus className="workspace-tab-icon" aria-hidden="true" />,
             label: t("注册工具"),
             children: (
-              <div className="workspace-tabs-pane">
-                {canWriteTools ? (
-                  <div className="stack">
-                    <Input
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder={t("工具名，例如 echo")}
-                      aria-label={t("工具名")}
-                    />
-                    <Input
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value)}
-                      placeholder={t("描述")}
-                      aria-label={t("描述")}
-                    />
-                    <label className="muted" htmlFor="tool-type">
-                      {t("类型")}
-                    </label>
-                    <Select
-                      id="tool-type"
-                      value={executionType}
-                      style={{width: "100%"}}
-                      onChange={(value) => changeType(value as "builtin" | "executor")}
-                      options={[
-                        {value: "builtin", label: t("builtin（内建实现）")},
-                        {value: "executor", label: t("executor（Docker 隔离执行）")},
-                      ]}
-                    />
-                    {executionType === "executor" && (
-                      <>
-                        <label className="muted" htmlFor="tool-runtime">
-                          {t("运行时")}
-                        </label>
-                        <Select
-                          id="tool-runtime"
-                          value={runtime}
-                          style={{width: "100%"}}
-                          onChange={(value) => setRuntime(value as "shell" | "python")}
-                          options={[
-                            {value: "shell", label: "shell"},
-                            {value: "python", label: "python"},
-                          ]}
-                        />
-                        <Input
-                          value={image}
-                          onChange={(event) => setImage(event.target.value)}
-                          placeholder={t("镜像（可选，默认 python:3.12-slim）")}
-                        />
-                      </>
-                    )}
-                    <Input.TextArea
-                      rows={9}
-                      spellCheck={false}
-                      value={schema}
-                      className="mono"
-                      onChange={(event) => setSchema(event.target.value)}
-                    />
-                    <small className="muted">
-                      {executionType === "executor"
-                        ? t("命令由模型调用时给出，仍需策略放行；服务端要启用 EXECUTOR_ENABLED。")
-                        : t("内建实现只有 echo 与 current_time；注册其它名字不会获得执行能力。")}
-                    </small>
-                    <Checkbox
-                      checked={needsApproval}
-                      onChange={(event) => setNeedsApproval(event.target.checked)}
-                    >
-                      {t("执行前需要人工审批")}
-                    </Checkbox>
-                    <Button type="primary" disabled={busy || !name.trim()} onClick={() => void register()}>
-                      {t("注册工具")}
-                    </Button>
-                  </div>
-                ) : (
-                  <Typography.Text type="secondary">
-                    {t("当前角色只读，注册工具需要 admin。")}
-                  </Typography.Text>
-                )}
-              </div>
+              <ToolRegistrationForm
+                canWriteTools={canWriteTools}
+                busy={busy}
+                setBusy={setBusy}
+                onError={onError}
+                onRegistered={async () => {
+                  await loadTools(toolPage, toolPageSize);
+                  await reloadAgentTools(agentId);
+                }}
+              />
             ),
           },
           {

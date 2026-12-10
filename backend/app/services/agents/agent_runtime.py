@@ -462,13 +462,16 @@ class AgentRuntime:
         return state.user_message, assistant_message
 
     @staticmethod
-    def _fail(db: Session, state: RunState, code: str, message: str) -> None:
+    def _fail(
+        db: Session, state: RunState, code: str, message: str, *, discard_user_message: bool = False
+    ) -> None:
         finalize_failure(
             db,
             run_id=state.run_id,
             error_code=code,
             error_message=message,
             fallback=state.fallback,
+            discard_message_id=state.user_message.id if discard_user_message else None,
         )
 
     # ------------------------------------------------------------------

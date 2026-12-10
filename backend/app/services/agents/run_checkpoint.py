@@ -48,14 +48,18 @@ from app.services.tooling.tool_offload import (
 from app.services.usage_reporting.quota import estimate_tokens
 
 logger = logging.getLogger(__name__)
+_ORIGINAL_MESSAGE_KEY = "_checkpoint_user_message_id"
 
 
 def pause_for_approval(db: Session, state: RunState, exc: ApprovalRequired) -> None:
     """保存现场：检查点进数据库，进程重启后审批依然有效。"""
     state.run.status = STATUS_WAITING_APPROVAL
-    state.run.checkpoint = [
+    checkpoint = [
         {key: value for key, value in message.items() if key != "image_urls"} for message in state.messages
     ]
+    # Keep the list format for existing readers. Strip this metadata before model I/O.
+    checkpoint[0][_ORIGINAL_MESSAGE_KEY] = state.user_message.id
+    state.run.checkpoint = checkpoint
     state.run.checkpoint_iteration = exc.iteration
     state.run.finished_at = None
     # 暂停前已经跑过的模型调用也是真实计量：先记在 Run 行上，
@@ -90,6 +94,10 @@ def restore_run(db: Session, run: Run) -> RunState:
         )
 
     messages = list(run.checkpoint or [])
+    original_message_id = None
+    if messages:
+        messages[0] = dict(messages[0])
+        original_message_id = messages[0].pop(_ORIGINAL_MESSAGE_KEY, None)
     mode = normalize_mode(conversation.mode)
     tool_specs = filter_tool_specs(
         available_tool_specs(db, agent=agent),
@@ -99,12 +107,13 @@ def restore_run(db: Session, run: Run) -> RunState:
     # 续跑时同样要把 artifact.read / artifact.list 补回来：检查点里可能有被旁路的结果
     if conversation_has_offloaded(db, conversation_id=conversation.id):
         tool_specs = with_artifact_tools(tool_specs)
-    user_message = db.scalars(
-        select(Message)
-        .where(Message.conversation_id == conversation.id, Message.role == "user")
-        .order_by(Message.created_at.desc())
-        .limit(1)
-    ).first()
+    user_query = select(Message).where(Message.conversation_id == conversation.id, Message.role == "user")
+    if original_message_id is not None:
+        user_query = user_query.where(Message.id == original_message_id)
+    else:
+        # Legacy checkpoints did not persist the originating message ID.
+        user_query = user_query.order_by(Message.created_at.desc(), Message.id.desc()).limit(1)
+    user_message = db.scalars(user_query).first()
     if user_message is None:
         raise AppError(ErrorCode.INTERNAL_ERROR, "无法恢复运行：缺少用户消息", status_code=409)
 

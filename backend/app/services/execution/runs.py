@@ -9,10 +9,10 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Run, RunEvent, ToolInvocation, now_utc
+from app.models.entities import Message, Run, RunEvent, ToolInvocation, now_utc
 from app.services.usage_reporting.costing import record_run_cost
 
 STATUS_RUNNING = "running"
@@ -23,8 +23,9 @@ STATUS_CANCELLED = "cancelled"
 STATUS_WAITING_APPROVAL = "waiting_approval"
 
 
-def explain_stop(db: Session, requested_id: str | None, current_id: str,
-                 agent_id: str | None, conversation_id: str | None) -> dict[str, Any]:
+def explain_stop(
+    db: Session, requested_id: str | None, current_id: str, agent_id: str | None, conversation_id: str | None
+) -> dict[str, Any]:
     if not conversation_id or not agent_id:
         return {"found": False, "reason": "缺少会话上下文"}
     query = select(Run).where(Run.agent_id == agent_id, Run.conversation_id == conversation_id)
@@ -42,17 +43,38 @@ def explain_stop(db: Session, requested_id: str | None, current_id: str,
 
     events = select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.seq.desc())
     event = db.scalar(events.limit(1))
-    stop_types = {"failed": "run.failed", "cancelled": "run.cancelled", "waiting_approval": "run.waiting_approval",
-                  "succeeded": "run.completed"}
-    stop = db.scalar(events.where(RunEvent.type == stop_types[run.status]).limit(1)) if run.status in stop_types else None
+    stop_types = {
+        "failed": "run.failed",
+        "cancelled": "run.cancelled",
+        "waiting_approval": "run.waiting_approval",
+        "succeeded": "run.completed",
+    }
+    stop = (
+        db.scalar(events.where(RunEvent.type == stop_types[run.status]).limit(1))
+        if run.status in stop_types
+        else None
+    )
     details = (stop.payload or {}) if stop else {}
     code = run.error_code or details.get("error_code")
-    reasons = {"running": "运行中", "succeeded": "已正常完成", "waiting_approval": "等待审批", "cancelled": "运行已取消"}
-    return {"found": True, "run_id": run.id, "status": run.status, "error_code": code,
-            "reason": str(run.error_message or details.get("error_message") or code or reasons.get(run.status, "停止原因未知"))[:1200],
-            "stop_event": {"type": stop.type, "seq": stop.seq} if stop else None,
-            "last_event": {"type": event.type, "seq": event.seq} if event else None,
-            "last_tool": last_call(), "last_successful_tool": last_call(True)}
+    reasons = {
+        "running": "运行中",
+        "succeeded": "已正常完成",
+        "waiting_approval": "等待审批",
+        "cancelled": "运行已取消",
+    }
+    return {
+        "found": True,
+        "run_id": run.id,
+        "status": run.status,
+        "error_code": code,
+        "reason": str(
+            run.error_message or details.get("error_message") or code or reasons.get(run.status, "停止原因未知")
+        )[:1200],
+        "stop_event": {"type": stop.type, "seq": stop.seq} if stop else None,
+        "last_event": {"type": event.type, "seq": event.seq} if event else None,
+        "last_tool": last_call(),
+        "last_successful_tool": last_call(True),
+    }
 
 
 class RunRecorder:
@@ -107,6 +129,7 @@ def finalize_failure(
     error_code: str,
     error_message: str,
     fallback: dict[str, Any],
+    discard_message_id: str | None = None,
 ) -> None:
     """记录失败。
 
@@ -125,6 +148,14 @@ def finalize_failure(
     run.error_code = error_code
     run.error_message = error_message
     run.finished_at = now_utc()
+    if discard_message_id is not None and run.conversation_id is not None:
+        db.execute(
+            delete(Message).where(
+                Message.id == discard_message_id,
+                Message.conversation_id == run.conversation_id,
+                Message.role == "user",
+            )
+        )
 
     next_seq = (db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0) + 1
     db.add(

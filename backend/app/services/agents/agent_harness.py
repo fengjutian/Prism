@@ -410,7 +410,7 @@ class HarnessRun:
             self._pause(exc)
             raise exc.payload from exc
         except Exception as exc:
-            self._fail(exc)
+            self._fail(exc, discard_unconfigured_input=True)
             raise
         return self._ctx.data["messages"]
 
@@ -509,12 +509,20 @@ class HarnessRun:
         approval: ApprovalRequired = exc.payload
         pause_for_approval(self._db, self._state, approval)
 
-    def _fail(self, exc: Exception) -> None:
+    def _fail(self, exc: Exception, *, discard_unconfigured_input: bool = False) -> None:
         from app.core.errors import AppError, ErrorCode
 
         state = self._state
         if isinstance(exc, AppError):
-            self._runtime._fail(self._db, state, exc.code, exc.message)
+            # The first turn commits before model I/O to release database locks.
+            # Undo the submitted input when the synchronous request cannot start a model.
+            discard = (
+                discard_unconfigured_input
+                and exc.code == ErrorCode.MODEL_NOT_CONFIGURED
+                and bool(state.fallback)
+                and "app_reply" not in self._ctx.data
+            )
+            self._runtime._fail(self._db, state, exc.code, exc.message, discard_user_message=discard)
             return
         logger.exception("agent run crashed", extra={"fields": {"run_id": state.run_id}})
         self._runtime._fail(self._db, state, ErrorCode.INTERNAL_ERROR, type(exc).__name__)

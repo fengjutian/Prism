@@ -38,7 +38,7 @@
 > 2. 敏感操作**先审计后执行**，失败也要留痕；
 > 3. 新能力**默认关闭**（opt-in），关闭时对现有回归零影响；
 > 4. 新表/新列走 Alembic 迁移（`backend/alembic/versions/`），迁移链是**线性单链**；
-> 5. 前端不用 Ant Design，用 `frontend/src/shared/ui/kit.tsx` + Lucide 图标；
+> 5. 前端不用 Ant Design，用 `frontend/packages/ui/src/kit.tsx` + Lucide 图标；
 > 6. 每个功能在 `docs/features/` 下有独立 md，状态行 + 「明确不做」段落。
 
 ---
@@ -537,7 +537,7 @@
   `slashCommands.ts` 改成「服务端目录为准」，`matchSlashCommand` 放宽成「带参数也能匹配 + 按 action 分流」；
   `/mode`/`/agent`/`/skills`/`/audit`/`/usage` 的客户端 handler 要真正实现。
 - **B 结果卡片**：新建 「frontend/src/features/chat/slash/SlashResultCard.tsx」（计划新建）
-  （用 `frontend/src/shared/ui/kit.tsx:426` 的 `Card`），展示 `command` + `title` + `content` +
+  （用 `frontend/packages/ui/src/kit.tsx` 导出的 `Card`），展示 `command` + `title` + `content` +
   可选的 `data` 表格（`/memory` 的 `data.memories` 是结构化数组 `slash.py:199-207`）；
   `stores/chat.ts` 加 `slashResults` + `clearSlashResults()`；
   **卡片不进 `messages` 表**（`docs/features/conversations/slash-commands.md:142-143` 明确要求），切会话时清空。

@@ -304,9 +304,15 @@ class LibraryStore:
         limit: int = 50,
         offset: int = 0,
         shared_only: bool = False,
+        include_shared: bool = False,
     ) -> tuple[list[MemoryItem], int]:
         collected: list[MemoryItem] = []
-        scopes = [None] if shared_only else [agent_id] if agent_id else self._scopes(None)
+        if shared_only:
+            scopes = [None]
+        elif agent_id:
+            scopes = [agent_id, None] if include_shared else [agent_id]
+        else:
+            scopes = self._scopes(None)
         for scope in scopes:
             with open_memory(self.tenant_id, scope) as memory:
                 atoms = memory.search_atoms(query, limit=200) if query else memory.list_atoms(limit=200)

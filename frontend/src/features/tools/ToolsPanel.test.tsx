@@ -246,11 +246,46 @@ describe("插件分区", () => {
     await act(async () => {
       await Promise.resolve();
     });
+    const loadsBeforeUpgrade = [mocks.marketPlugins, mocks.plugins, mocks.tools].map(
+      (load) => load.mock.calls.length,
+    );
     clickByText("升级");
     await act(async () => {
       await Promise.resolve();
     });
     expect(mocks.upgradeMarketPlugin).toHaveBeenCalledWith("weather_card");
+    [mocks.marketPlugins, mocks.plugins, mocks.tools].forEach((load, index) => {
+      expect(load.mock.calls).toHaveLength(loadsBeforeUpgrade[index] + 1);
+    });
+  });
+});
+
+describe("工具注册", () => {
+  it("保留切换标签前的草稿，提交后刷新工具列表", async () => {
+    await render();
+    const tab = (key: string) => document.querySelector<HTMLButtonElement>(`#tab-${key}`);
+    await act(async () => tab("register")?.click());
+    const panel = document.querySelector("#panel-register");
+    const name = panel?.querySelector<HTMLInputElement>('input[aria-label="工具名"]');
+    expect(name).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, "  echo  ");
+      name?.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    await act(async () => tab("registered")?.click());
+    await act(async () => tab("register")?.click());
+    expect(name?.value).toBe("  echo  ");
+    const loadsBefore = mocks.tools.mock.calls.length;
+    const register = [...(panel?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent?.trim() === "注册工具",
+    );
+    expect(register).toBeTruthy();
+    await act(async () => register?.click());
+    expect(mocks.createTool).toHaveBeenCalledWith(
+      expect.objectContaining({name: "echo", execution_type: "builtin"}),
+    );
+    expect(mocks.tools.mock.calls).toHaveLength(loadsBefore + 1);
+    expect(name?.value).toBe("");
   });
 });
 

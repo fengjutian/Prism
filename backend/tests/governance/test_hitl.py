@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.db.session import SessionLocal
-from app.models.entities import Run, ToolApproval, ToolInvocation
+from app.models.entities import Message, Run, ToolApproval, ToolInvocation
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
@@ -188,6 +188,26 @@ def test_second_approval_in_same_batch_keeps_first_tool_result(
         invocations = db.scalars(select(ToolInvocation).where(ToolInvocation.run_id == first["run_id"])).all()
         assert len(invocations) == 2
         assert all(invocation.status == "succeeded" for invocation in invocations)
+
+
+def test_approval_resumes_original_user_message_after_new_message(
+    client, agent, conversation, approval_tool, monkeypatch
+):
+    provider = ScriptedProvider([_tool_call(), ModelReply(text="完成")])
+    _use(monkeypatch, provider)
+    initial = _send(client, conversation["id"], "original")
+    assert initial.status_code == 202, initial.text
+    with SessionLocal() as db:
+        original = db.scalar(select(Message).where(Message.conversation_id == conversation["id"]))
+        assert original is not None
+        original_id = original.id
+        db.add(Message(conversation_id=conversation["id"], role="user", content="newer"))
+        db.commit()
+
+    approved = client.post(f"/api/v1/approvals/{initial.json()['approval_id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["user_message"]["id"] == original_id
+    assert all("_checkpoint_user_message_id" not in message for message in provider.calls[-1]["messages"])
 
 
 def test_approval_cannot_be_decided_twice(client, agent, conversation, approval_tool, monkeypatch):
