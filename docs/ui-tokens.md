@@ -348,3 +348,22 @@ const [selected, setSelected] = useState<string[]>([]);
 - `error` → 容器加 `is-invalid`（输入框/文本域/选择器的描边转 `--error-line`），控件拿到 `aria-invalid` 与 `aria-describedby`（指向错误节点），错误节点 `role="alert"`。
 - `extra` 是补充说明，**有 error 时不显示**，避免两行文案打架。
 - 测试：`packages/ui/src/form/field.test.tsx`（星号 + `aria-required` / 错误关联 / extra 让位）。
+
+## 19. Tooltip 的延迟与触发
+
+```tsx
+<Tooltip title="复制 ID"><button …>…</button></Tooltip>
+<Tooltip title="点开" trigger="click" openDelay={0}>…</Tooltip>
+```
+
+- `trigger`：默认 `["hover", "focus"]`，可加 `"click"`。
+- `openDelay`：默认 **300ms**，避免鼠标扫过时闪一片提示；传 `0` 立即打开。
+- 位置由 `internal/Floating` 计算，底部空间不足会自动向上翻转，贴边会被夹在视口内。
+- ⚠️ 迁移注意：Tooltip 会给 children 外包一层 `<span class="ui-tooltip-anchor">`。在 flex/grid 里原本靠兄弟选择器或百分比宽度布局的位置，直接替换 `title=` 可能改变盒子，**先小范围试**。全库还有约 185 处 `title="…"` 待迁移，建议按模块推进而不是一把梭。
+
+## 20. 本地测试并发
+
+`vitest.config.ts` 里 `maxWorkers: 2` 是**故意的**：这台开发机 22 核，默认会起 22 个 jsdom worker，把内存吃光后大量用例会在 5s 默认超时上随机失败（表现为 `act()` 超时、`Timeout terminating forks worker`）。
+
+- 内存充足时可以临时 `--maxWorkers=6` 加速。
+- 判断“是不是真回归”的方法：单跑那个测试文件；单独通过而全量失败，通常是并发/内存问题，不是代码问题。

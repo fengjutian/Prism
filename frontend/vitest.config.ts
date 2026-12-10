@@ -13,8 +13,8 @@ export default defineConfig({
     ],
   },
   test: {
-    // 22 核默认会起 22 个 jsdom worker，互相拖慢导致随机超时；限制到 4 个。
-    maxWorkers: 4,
+    // 默认按核数起 worker（22 个），jsdom 会吃满内存导致随机超时；限制到 2 个。
+    maxWorkers: 2,
     environment: "jsdom",
     // 组件也走测试：SettingsPage 这类页面只有渲染一次才知道 provider/路由接错没有。
     include: ["src/**/*.test.{ts,tsx}", "packages/ui/src/**/*.test.{ts,tsx}"],
