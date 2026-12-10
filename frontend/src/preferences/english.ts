@@ -1,4 +1,9 @@
 export const english = new Map<string, string>([
+  ["「{0}」已排队，将重新解析原件。", "“{0}” is queued to reprocess the original file."],
+  [
+    "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",
+    "“{0}” is queued to rebuild the index from existing text, without reprocessing the original file or running OCR.",
+  ],
   ["检查工具", "Check tools"],
   ["最近运行的模型请求", "Latest run’s model request"],
   ["直接可用", "Directly available"],

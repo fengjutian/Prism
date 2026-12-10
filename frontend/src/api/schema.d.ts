@@ -4745,9 +4745,7 @@ export interface paths {
          * Reindex Document
          * @description 重新排队索引。
          *
-         *     上次失败的用同一份原件重试（用户可能刚装好 OCR 引擎）；
-         *     已经成功的用现有文本重新切块。返回 202——任务还没跑完，
-         *     状态看 `GET /knowledge-bases/{base_id}/index-jobs`。
+         *     返回 202 和任务预定使用的输入。任务状态可通过索引任务列表查询。
          */
         post: operations["reindex_document_api_v1_knowledge_bases__base_id__documents__document_id__reindex_post"];
         delete?: never;
@@ -8810,6 +8808,48 @@ export interface components {
             };
             /** Capabilities */
             capabilities: components["schemas"]["CapabilityRead"][];
+        };
+        /** DocumentReindexRead */
+        DocumentReindexRead: {
+            /** Id */
+            id: string;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            /** Status */
+            status: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Chunk Count
+             * @default 0
+             */
+            chunk_count: number;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Input Source
+             * @enum {string}
+             */
+            input_source: "original_file" | "existing_text";
         };
         /** DownloadJobInput */
         DownloadJobInput: {
@@ -32197,7 +32237,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IndexJobRead"];
+                    "application/json": components["schemas"]["DocumentReindexRead"];
                 };
             };
             /** @description 未认证 */

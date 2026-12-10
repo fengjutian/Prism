@@ -54,6 +54,83 @@ it("recovers a failed text draft and queues it with the published revision", asy
   }
 });
 
+it("shows when a queued reindex will use existing text instead of the original", async () => {
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const created_at = "2026-01-01T00:00:00Z";
+  const base: KnowledgeBase = {
+    id: "kb",
+    name: "运维",
+    description: "",
+    embedding_model: "local-hash-v1",
+    chunk_count: 1,
+    created_at,
+  };
+  const doc: KnowledgeDocument = {
+    id: "doc",
+    knowledge_base_id: base.id,
+    name: "a.txt",
+    chunk_count: 1,
+    created_at,
+    index_status: "ready",
+  };
+  vi.spyOn(api, "knowledgeBases").mockResolvedValue({items: [base], total: 1, limit: 50, offset: 0});
+  vi.spyOn(api, "knowledgeDocuments").mockResolvedValue({items: [doc], total: 1, limit: 50, offset: 0});
+  vi.spyOn(api, "knowledgeFolders").mockResolvedValue([]);
+  const reindex = vi.spyOn(api, "reindexKnowledgeDocument").mockResolvedValue({
+    id: "job",
+    knowledge_base_id: base.id,
+    document_id: doc.id,
+    filename: doc.name,
+    status: "pending",
+    error: "",
+    chunk_count: 0,
+    attempts: 0,
+    input_source: "existing_text",
+    created_at,
+  });
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <PreferencesProvider>
+            <KnowledgePanel
+              me={{permissions: ["write:agents"]} as Me}
+              initialFocus={{base, document: doc, excerpt: ""}}
+              onError={vi.fn()}
+            />
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    const button = [...document.querySelectorAll("button")].find(
+      (item) => item.textContent?.trim() === "重建索引",
+    );
+    expect(button).toBeDefined();
+    await act(async () => button?.click());
+    expect(reindex).toHaveBeenCalledWith(base.id, doc.id);
+    expect(
+      [...document.querySelectorAll('[role="status"]')].map((item) => item.textContent).join(" "),
+    ).toContain("将用现有文本重建索引");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("previews imports and retries only the files that did not submit", async () => {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   vi.stubGlobal(

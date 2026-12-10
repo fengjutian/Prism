@@ -258,6 +258,7 @@ def test_reindex_restages_the_retained_original(client, keep_originals, original
     assert response.status_code == 202, response.text
     job = response.json()
     assert job["status"] == "pending"
+    assert job["input_source"] == ("original_file" if original_available else "existing_text")
     with SessionLocal() as db:
         assert bool(latest_job_for_document(db, document_id).source_path) is original_available
 

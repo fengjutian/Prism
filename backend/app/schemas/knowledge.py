@@ -152,6 +152,10 @@ class IndexJobRead(BaseModel):
     finished_at: UtcDatetime | None = None
 
 
+class DocumentReindexRead(IndexJobRead):
+    input_source: Literal["original_file", "existing_text"]
+
+
 class OcrStatusRead(BaseModel):
     provider: str
     available: bool

@@ -1,3 +1,4 @@
+import type {components} from "../api/schema";
 import type {
   IndexJob,
   KnowledgeBase,
@@ -136,11 +137,11 @@ export const knowledgeApi = {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  /** 重新排队索引：失败的任务用同一份原件重试，已成功的用现有文本重新切块。 */
   reindexKnowledgeDocument: (baseId: string, id: string) =>
-    request<IndexJob>(`/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`, {
-      method: "POST",
-    }),
+    request<components["schemas"]["DocumentReindexRead"]>(
+      `/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`,
+      {method: "POST"},
+    ),
   reindexKnowledgeBase: (baseId: string) =>
     request<{embedding_model: string; chunk_count: number}>(
       `/knowledge-bases/${encodeURIComponent(baseId)}/reindex`,

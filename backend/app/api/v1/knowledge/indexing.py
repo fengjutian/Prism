@@ -22,6 +22,7 @@ from app.schemas.dto import (
     OcrStatusRead,
     Page,
 )
+from app.schemas.knowledge import DocumentReindexRead
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
@@ -104,7 +105,7 @@ def reindex_base(
 
 @router.post(
     "/knowledge-bases/{base_id}/documents/{document_id}/reindex",
-    response_model=IndexJobRead,
+    response_model=DocumentReindexRead,
     status_code=status.HTTP_202_ACCEPTED,
     responses=_ERRORS,
 )
@@ -116,9 +117,7 @@ def reindex_document(
 ):
     """重新排队索引。
 
-    上次失败的用同一份原件重试（用户可能刚装好 OCR 引擎）；
-    已经成功的用现有文本重新切块。返回 202——任务还没跑完，
-    状态看 `GET /knowledge-bases/{base_id}/index-jobs`。
+    返回 202 和任务预定使用的输入。任务状态可通过索引任务列表查询。
     """
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
@@ -127,17 +126,21 @@ def reindex_document(
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
 
     job = requeue_document(db, document)
+    input_source = "original_file" if job.source_path else "existing_text"
     AuditService(db).record(
         action="knowledge.document.reindex",
         actor=principal_actor(principal),
         resource=f"knowledge_document:{document_id}",
         decision="allow",
         reason="重新排队索引",
-        detail={"knowledge_base_id": base_id, "index_job_id": job.id},
+        detail={"knowledge_base_id": base_id, "index_job_id": job.id, "input_source": input_source},
+    )
+    result = DocumentReindexRead(
+        **IndexJobRead.model_validate(job).model_dump(),
+        input_source=input_source,
     )
     db.commit()
-    db.refresh(job)
-    return job
+    return result
 
 
 @router.post(

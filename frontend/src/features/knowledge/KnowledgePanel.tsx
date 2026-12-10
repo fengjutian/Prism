@@ -119,6 +119,11 @@ export function KnowledgePanel({
   } | null>(null);
   const searchSection = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
+  const [reindexNotice, setReindexNotice] = useState<{
+    baseId: string;
+    documentName: string;
+    source: "original_file" | "existing_text";
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   // 知识库的写权限与 Agent 同一档（后端用 write:agents 校验）
@@ -373,10 +378,13 @@ export function KnowledgePanel({
 
   /** 重新排队索引：失败的任务会用同一份原件重试。 */
   async function reindexDocument(document: KnowledgeDocument) {
-    if (!selectedId) return;
+    if (!selectedId || busy) return;
     setBusy(true);
     try {
-      await api.reindexKnowledgeDocument(selectedId, document.id);
+      const job = await api.reindexKnowledgeDocument(selectedId, document.id);
+      if (job.input_source === "original_file" || job.input_source === "existing_text") {
+        setReindexNotice({baseId: selectedId, documentName: document.name, source: job.input_source});
+      }
       await reloadDocuments(selectedId);
       await reloadBases();
     } catch (err) {
@@ -907,6 +915,21 @@ export function KnowledgePanel({
               <small className="muted">
                 {t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}
               </small>
+              {reindexNotice?.baseId === selected.id && (
+                <div className="knowledge-import-summary">
+                  <span role="status">
+                    {t(
+                      reindexNotice.source === "original_file"
+                        ? "「{0}」已排队，将重新解析原件。"
+                        : "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",
+                      reindexNotice.documentName,
+                    )}
+                  </span>
+                  <Button size="small" onClick={() => setReindexNotice(null)}>
+                    {t("关闭")}
+                  </Button>
+                </div>
+              )}
               {summary && (
                 <div role="status" className="knowledge-import-summary">
                   <strong>
