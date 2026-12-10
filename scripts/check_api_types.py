@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验前端 `src/types.ts` 与后端 OpenAPI 契约没有「反向漂移」。
+"""校验前端手写类型与后端 OpenAPI 契约没有「反向漂移」。
 
 前端的接口类型允许少于后端：UI 不消费的字段不必声明。
 但不允许多：多出来的字段说明界面按一个后端根本不返回的字段写了逻辑，
@@ -28,6 +28,17 @@ TYPES_TS = ROOT / "frontend" / "src" / "types.ts"
 #: 允许存在的「前端独有」字段：{TS 类型名: {字段名, ...}}。
 #: 只应加入纯粹的 UI 状态字段；后端真的该返回却没有的，请先去补后端。
 ALLOWED_FRONTEND_ONLY: dict[str, set[str]] = {}
+
+
+def load_frontend_interfaces() -> dict[str, list[str]]:
+    interfaces: dict[str, list[str]] = {}
+    for path in (TYPES_TS, *sorted(TYPES_TS.with_suffix("").rglob("*.ts"))):
+        parsed = parse_interfaces(path.read_text(encoding="utf-8"))
+        duplicates = interfaces.keys() & parsed.keys()
+        if duplicates:
+            raise ValueError(f"Duplicate frontend interfaces in {path}: {', '.join(sorted(duplicates))}")
+        interfaces.update(parsed)
+    return interfaces
 
 
 def load_schemas() -> dict:
@@ -103,7 +114,7 @@ def schema_properties(schemas: dict, name: str, _seen: set[str] | None = None) -
 
 def main() -> int:
     schemas = load_schemas()
-    ts_types = parse_interfaces(TYPES_TS.read_text(encoding="utf-8"))
+    ts_types = load_frontend_interfaces()
 
     checked = 0
     violations: list[tuple[str, str, list[str]]] = []
@@ -130,7 +141,7 @@ def main() -> int:
     for ts_name, schema_name, extra in violations:
         print(f"  {ts_name} (schema {schema_name}): {', '.join(extra)}")
     print(
-        "\nFix by dropping the field from frontend/src/types.ts, or add it to the backend "
+        "\nFix by dropping the field from the frontend type, or add it to the backend "
         "response model. If it is genuinely UI-only state, add it to ALLOWED_FRONTEND_ONLY."
     )
     return 1

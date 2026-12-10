@@ -1,11 +1,8 @@
 import {
   Button as ShadButton,
-  Checkbox as ShadCheckbox,
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-  RadioGroup,
-  RadioGroupItem,
 } from "@ui/shadcn";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -35,6 +32,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
 import {useKnowledgeImport, type ImportSource} from "./useKnowledgeImport";
 import {documentPageSize, useKnowledgeDocuments} from "./useKnowledgeDocuments";
+import {KnowledgeAgentAccess} from "./KnowledgeAgentAccess";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory} from "./localDirectory";
@@ -1492,50 +1490,14 @@ export function KnowledgePanel({
                 )}
               </fieldset>
             )}
-            <fieldset className="knowledge-access" disabled={busy}>
-              <legend>{t("可检索的 Agent")}</legend>
-              <small className="muted">
-                {t("这里控制哪些 Agent 可检索此库。成员能否查看文档由知识库访问权限决定。")}
-              </small>
-              <RadioGroup
-                aria-label={t("可检索的 Agent")}
-                disabled={busy}
-                value={restrictAgents ? "restricted" : "all"}
-                onValueChange={(value) => setRestrictAgents(value === "restricted")}
-              >
-                <label>
-                  <RadioGroupItem value="all" />
-                  {t("所有 Agent")}
-                </label>
-                <label>
-                  <RadioGroupItem value="restricted" />
-                  {t("仅指定 Agent")}
-                </label>
-              </RadioGroup>
-              {restrictAgents && (
-                <div className="knowledge-agent-options">
-                  {agentOptions.map(({id, name}) => {
-                    const checked = allowedAgentIds.includes(id);
-                    return (
-                      <label key={id}>
-                        <ShadCheckbox
-                          checked={checked}
-                          disabled={busy || (!checked && allowedAgentIds.length >= 50)}
-                          onCheckedChange={(next) =>
-                            setAllowedAgentIds((ids) =>
-                              next ? [...ids, id] : ids.filter((item) => item !== id),
-                            )
-                          }
-                        />
-                        {name}
-                      </label>
-                    );
-                  })}
-                  {!allowedAgentIds.length && <small>{t("请选择至少一个 Agent。")}</small>}
-                  {allowedAgentIds.length >= 50 && <small>{t("最多可选择 50 个 Agent。")}</small>}
-                </div>
-              )}
-            </fieldset>
+            <KnowledgeAgentAccess
+              busy={busy}
+              restrictAgents={restrictAgents}
+              setRestrictAgents={setRestrictAgents}
+              agentOptions={agentOptions}
+              allowedAgentIds={allowedAgentIds}
+              setAllowedAgentIds={setAllowedAgentIds}
+            />
             <div className="ui-dialog-actions">
               <UiButton disabled={busy} onClick={() => setCreateOpen(false)}>
                 {t("取消")}

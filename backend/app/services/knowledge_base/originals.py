@@ -30,11 +30,14 @@ knowledge/<tenant_id>/<knowledge_base_id>/<document_id>/<sha256 前 16 位><扩�
 from __future__ import annotations
 
 import hashlib
+import logging
 from pathlib import Path
 
 from app.core.config import settings
 from app.models.entities import KnowledgeDocument
 from app.services.storage import StorageBackend, get_storage_backend
+
+logger = logging.getLogger(__name__)
 
 # key 的顶层命名空间：与产物的 `<tenant>/<invocation>/...` 区分开。
 _KEY_ROOT = "knowledge"
@@ -116,6 +119,8 @@ def delete(document: KnowledgeDocument, *, backend: StorageBackend | None = None
         return
     try:
         (backend or get_storage_backend()).delete(key)
-    except Exception:  # noqa: BLE001 - 清理失败不阻断调用方
-        # 交给调用方的日志体系：这里不 import logging 也能跑（测试里 monkeypatch 掉后端）。
-        return
+    except Exception as exc:  # noqa: BLE001 - 清理失败不阻断调用方
+        logger.warning(
+            "Original document cleanup failed; stored object may remain",
+            extra={"fields": {"document_id": document.id, "error_type": type(exc).__name__}},
+        )

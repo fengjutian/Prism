@@ -23,8 +23,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from check_api_types import load_frontend_interfaces
+
 ROOT = Path(__file__).resolve().parents[1]
-TYPES_TS = ROOT / "frontend" / "src" / "types.ts"
 CONTRACT_TS = ROOT / "frontend" / "src" / "api" / "contract.ts"
 BASELINE = ROOT / "scripts" / "api-contract-baseline.json"
 FRONTEND = ROOT / "frontend"
@@ -42,16 +43,9 @@ def load_schemas() -> set[str]:
     return set(app.openapi()["components"]["schemas"])
 
 
-def parse_interfaces(text: str) -> list[str]:
-    names: list[str] = []
-    for match in re.finditer(r"^export interface (\w+)\s*\{", text, re.M):
-        names.append(match.group(1))
-    return names
-
-
 def pairs() -> list[tuple[str, str]]:
     schemas = load_schemas()
-    names = parse_interfaces(TYPES_TS.read_text(encoding="utf-8"))
+    names = load_frontend_interfaces()
     out = []
     for name in names:
         target = name if name in schemas else f"{name}Read"

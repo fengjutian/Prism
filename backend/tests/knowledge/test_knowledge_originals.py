@@ -186,6 +186,21 @@ def test_deleting_the_document_removes_the_original(client, keep_originals):
     assert _stored_keys() == []
 
 
+def test_original_cleanup_failure_logs_document_id(caplog):
+    class UnavailableStorage:
+        def delete(self, key):
+            raise OSError("storage details")
+
+    document = KnowledgeDocument(id="doc-test", original_key="knowledge/private-key")
+    originals.delete(document, backend=UnavailableStorage())
+
+    assert document.original_key == ""
+    record = next(record for record in caplog.records if record.name == originals.__name__)
+    assert record.fields == {"document_id": "doc-test", "error_type": "OSError"}
+    assert "private-key" not in record.getMessage()
+    assert record.exc_info is None
+
+
 def test_deleting_the_base_removes_all_originals(client, keep_originals):
     base = _create_base(client)
     _upload(client, base["id"], "a.txt", TEXT.encode("utf-8"))
