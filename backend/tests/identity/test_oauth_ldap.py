@@ -204,6 +204,22 @@ def test_ldap_login_creates_user_and_session(client, monkeypatch):
     assert me.json()["key_id"] == "ldap:alice"
 
 
+def test_ldap_profile_lookup_failure_logs_fallback(monkeypatch, caplog):
+    _fake_ldap(monkeypatch)
+
+    def fail_search(*args, **kwargs):
+        raise TimeoutError("directory response may contain sensitive data")
+
+    monkeypatch.setattr(_FakeConnection, "search", fail_search)
+
+    profile = ldap_auth.authenticate(username="alice", password="ldap-secret")
+
+    assert profile == {"subject": "ldap:alice", "email": "", "display_name": "alice"}
+    record = next(record for record in caplog.records if record.name == ldap_auth.__name__)
+    assert record.fields == {"error_type": "TimeoutError"}
+    assert record.exc_info is None
+
+
 def test_ldap_rejects_wrong_password(client, monkeypatch):
     _fake_ldap(monkeypatch)
     response = client.post(

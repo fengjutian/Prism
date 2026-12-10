@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 from typing import Any
 
 from sqlalchemy import select
@@ -24,6 +25,7 @@ from app.services.identity.password_auth import issue_session
 from app.services.identity.users import UserService
 
 AUTH_SOURCE_LDAP = "ldap"
+logger = logging.getLogger(__name__)
 LDAP_ATTR_MAIL = "mail"
 LDAP_ATTR_CN = "cn"
 
@@ -121,8 +123,11 @@ def authenticate(*, username: str, password: str) -> dict[str, str]:
                 raw_cn = raw_cn[0] if raw_cn else ""
             email = str(raw_mail or "")
             display_name = str(raw_cn or login)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning(
+            "LDAP profile lookup failed; using login as display name",
+            extra={"fields": {"error_type": type(exc).__name__}},
+        )
     finally:
         with contextlib.suppress(Exception):
             connection.unbind()

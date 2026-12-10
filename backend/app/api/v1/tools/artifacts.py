@@ -7,6 +7,7 @@ origin 下渲染。
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from urllib.parse import quote
 
@@ -35,6 +36,7 @@ from app.services.artifacts import doc_edit
 from app.services.artifacts.service import artifact_conversation_filter, stored_path
 from app.services.governance import abac, sensitivity, watermark
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 #: 界面可以直接内联渲染的图片类型。
@@ -281,8 +283,11 @@ def download_artifact(
                     media_type="application/octet-stream",
                     headers=headers,
                 )
-    except OSError:
-        pass
+    except OSError as exc:
+        logger.warning(
+            "Artifact watermark embedding failed; trying file download",
+            extra={"fields": {"artifact_id": artifact.id, "error_type": type(exc).__name__, "errno": exc.errno}},
+        )
     return FileResponse(
         path,
         media_type="application/octet-stream",

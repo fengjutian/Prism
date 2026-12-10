@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 from hashlib import sha256
 from urllib.parse import quote
 
@@ -52,6 +53,7 @@ _ORIGINAL_PREVIEW_TYPES = {
     ".bmp": "image/bmp",
 }
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
 
@@ -287,7 +289,11 @@ def download_original(
     if document.original_key:
         try:
             path = originals.materialize(document)
-        except Exception:  # noqa: BLE001 - 存储不可用时不要挡住暂存区回退
+        except Exception as exc:  # noqa: BLE001 - 存储不可用时不要挡住暂存区回退
+            logger.warning(
+                "Original document storage failed; trying staged copy",
+                extra={"fields": {"document_id": document.id, "error_type": type(exc).__name__}},
+            )
             path = None
         if path is not None and path.is_file():
             return _serve_original(
@@ -335,8 +341,11 @@ def _serve_original(
                         media_type="application/octet-stream",
                         headers=headers,
                     )
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.warning(
+                "Original document watermark embedding failed; trying file download",
+                extra={"fields": {"error_type": type(exc).__name__, "errno": exc.errno}},
+            )
     return FileResponse(
         path,
         filename=filename,
