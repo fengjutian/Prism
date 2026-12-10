@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {Tooltip} from "./tooltip";
 
 /**
- * Tooltip：默认 300ms 延迟打开，传 0 立即打开；移开即关闭。
+ * Tooltip：事件直接挂在子元素上（不额外包裹），默认 300ms 延迟，移开即关闭。
  */
 
 let root: Root | null = null;
@@ -19,10 +19,14 @@ async function mount(ui: React.ReactNode) {
   return container;
 }
 
+function target(container: HTMLElement) {
+  return (container.querySelector("button") ??
+    container.querySelector(".ui-tooltip-anchor")) as HTMLElement | null;
+}
+
 function hover(container: HTMLElement, type: "enter" | "leave") {
-  const anchor = container.querySelector(".ui-tooltip-anchor");
-  const event = new MouseEvent(type === "enter" ? "mouseover" : "mouseout", {bubbles: true});
-  anchor?.dispatchEvent(event);
+  const node = target(container);
+  node?.dispatchEvent(new MouseEvent(type === "enter" ? "mouseover" : "mouseout", {bubbles: true}));
 }
 
 describe("Tooltip", () => {
@@ -76,7 +80,17 @@ describe("Tooltip", () => {
     expect(document.querySelector(".ui-tooltip")).toBeNull();
   });
 
-  it("title 为空时不渲染外层包裹（不影响布局）", async () => {
+  it("单个子元素时不额外包一层", async () => {
+    const container = await mount(
+      <Tooltip title="提示">
+        <button type="button">plain</button>
+      </Tooltip>,
+    );
+    expect(container.querySelector(".ui-tooltip-anchor")).toBeNull();
+    expect(container.firstElementChild?.tagName).toBe("BUTTON");
+  });
+
+  it("title 为空时原样返回 children", async () => {
     const container = await mount(
       <Tooltip title={null}>
         <button type="button">plain</button>

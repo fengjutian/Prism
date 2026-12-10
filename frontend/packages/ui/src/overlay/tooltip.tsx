@@ -1,8 +1,17 @@
-/** 悬浮提示：hover / focus / click 触发，默认 300ms 延迟避免扫过时闪烁。 */
-import {useEffect, useRef, useState} from "react";
-import type {ReactNode} from "react";
+/** 悬浮提示：优先把事件挂到子元素本身（不额外包一层），必要时才退化用 span 包裹。 */
+import {Children, cloneElement, useEffect, useRef, useState} from "react";
+import type {ReactElement, ReactNode} from "react";
 import {cx} from "../internal/cx";
 import {Floating} from "../internal/Floating";
+
+type TriggerProps = {
+  className?: string;
+  onMouseEnter?: (event: unknown) => void;
+  onMouseLeave?: (event: unknown) => void;
+  onFocus?: (event: unknown) => void;
+  onBlur?: (event: unknown) => void;
+  onClick?: (event: unknown) => void;
+};
 
 export function Tooltip({
   title,
@@ -20,7 +29,7 @@ export function Tooltip({
   openDelay?: number;
 }) {
   const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const timer = useRef<number | null>(null);
 
   useEffect(
@@ -51,9 +60,46 @@ export function Tooltip({
     setOpen(false);
   };
 
+  const bubble = (
+    <Floating anchor={anchor} open={open} onClose={hide} className="ui-tooltip">
+      {title}
+    </Floating>
+  );
+
+  // 单个子元素：事件与 ref 直接挂到它身上，DOM 结构不变（迁移 title= 时最安全）。
+  const only = Children.count(children) === 1 ? Children.only(children) : null;
+  if (only && typeof only === "object" && "props" in (only as ReactElement)) {
+    const child = only as ReactElement<Record<string, unknown>>;
+    const props = (child.props ?? {}) as TriggerProps & {ref?: unknown};
+    const merge = (next: () => void, existing?: (event: unknown) => void) => (event: unknown) => {
+      existing?.(event);
+      next();
+    };
+    return (
+      <>
+        {cloneElement(child, {
+          ref: (node: HTMLElement | null) => {
+            setAnchor(node);
+            const ref = props.ref;
+            if (typeof ref === "function") (ref as (instance: HTMLElement | null) => void)(node);
+            else if (ref && typeof ref === "object") (ref as {current?: unknown}).current = node;
+          },
+          className: cx(props.className, className),
+          onMouseEnter: byHover ? merge(show, props.onMouseEnter) : props.onMouseEnter,
+          onMouseLeave: byHover ? merge(hide, props.onMouseLeave) : props.onMouseLeave,
+          onFocus: byFocus ? merge(show, props.onFocus) : props.onFocus,
+          onBlur: byFocus ? merge(hide, props.onBlur) : props.onBlur,
+          onClick: byClick ? merge(open ? hide : show, props.onClick) : props.onClick,
+        } as Record<string, unknown>)}
+        {bubble}
+      </>
+    );
+  }
+
+  // 多个子节点 / 纯文本：退化为包裹一层（旧行为）。
   return (
     <span
-      ref={anchorRef}
+      ref={setAnchor}
       className={cx("ui-tooltip-anchor", className)}
       onMouseEnter={byHover ? show : undefined}
       onMouseLeave={byHover ? hide : undefined}
@@ -62,9 +108,7 @@ export function Tooltip({
       onClick={byClick ? () => (open ? hide() : show()) : undefined}
     >
       {children}
-      <Floating anchor={anchorRef.current} open={open} onClose={hide} className="ui-tooltip">
-        {title}
-      </Floating>
+      {bubble}
     </span>
   );
 }
