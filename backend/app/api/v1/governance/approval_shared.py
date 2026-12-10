@@ -19,6 +19,7 @@ from app.core.errors import AppError, ErrorCode
 from app.models.entities import Run, ToolApproval, now_utc
 from app.schemas.dto import ApprovalPending, ErrorEnvelope
 from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.run_checkpoint import checkpoint_user_message
 from app.services.agents.subagents import SPAWN_TOOL_NAME
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import STATUS_FAILED, STATUS_RUNNING, STATUS_WAITING_APPROVAL, finalize_failure
@@ -75,6 +76,7 @@ def load_pending(db: Session, approval_id: str) -> tuple[ToolApproval, Run]:
     run = db.get(Run, approval.run_id)
     if run is None or run.status != STATUS_WAITING_APPROVAL:
         raise AppError(ErrorCode.CONFLICT, "运行不在等待审批状态", status_code=409)
+    checkpoint_user_message(db, run)
     return approval, run
 
 

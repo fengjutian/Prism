@@ -15,6 +15,7 @@ from app.models.entities import (
     Conversation,
     Message,
     Run,
+    RunEvent,
 )
 from app.services.agents import agent_releases
 from app.services.agents.run_state import RunState
@@ -49,6 +50,39 @@ from app.services.usage_reporting.quota import estimate_tokens
 
 logger = logging.getLogger(__name__)
 _ORIGINAL_MESSAGE_KEY = "_checkpoint_user_message_id"
+
+
+def checkpoint_user_message(db: Session, run: Run) -> Message:
+    """Locate the originating input without including messages added after the run started."""
+    checkpoint = run.checkpoint or []
+    original_id = checkpoint[0].get(_ORIGINAL_MESSAGE_KEY) if checkpoint else None
+    query = select(Message).where(Message.conversation_id == run.conversation_id, Message.role == "user")
+    if original_id is not None:
+        message = db.scalar(query.where(Message.id == original_id))
+        if message is not None:
+            return message
+    else:
+        # The first run.started event is written after the user input and before
+        # model I/O. Fall back to the first pause for older event streams.
+        for event_type in ("run.started", "run.waiting_approval"):
+            bound = db.scalar(
+                select(RunEvent.created_at)
+                .where(RunEvent.run_id == run.id, RunEvent.type == event_type)
+                .order_by(RunEvent.seq)
+                .limit(1)
+            )
+            if bound is not None:
+                break
+        if bound is not None and run.started_at is not None:
+            candidates = db.scalars(
+                query.where(Message.created_at >= run.started_at, Message.created_at <= bound).limit(2)
+            ).all()
+            if len(candidates) == 1:
+                return candidates[0]
+            if candidates:
+                raise AppError(ErrorCode.CONFLICT, "无法恢复旧审批：存在多条可能的原始用户消息", status_code=409)
+
+    raise AppError(ErrorCode.CONFLICT, "无法恢复运行：无法定位原始用户消息", status_code=409)
 
 
 def pause_for_approval(db: Session, state: RunState, exc: ApprovalRequired) -> None:
@@ -94,10 +128,9 @@ def restore_run(db: Session, run: Run) -> RunState:
         )
 
     messages = list(run.checkpoint or [])
-    original_message_id = None
     if messages:
         messages[0] = dict(messages[0])
-        original_message_id = messages[0].pop(_ORIGINAL_MESSAGE_KEY, None)
+        messages[0].pop(_ORIGINAL_MESSAGE_KEY, None)
     mode = normalize_mode(conversation.mode)
     tool_specs = filter_tool_specs(
         available_tool_specs(db, agent=agent),
@@ -107,15 +140,7 @@ def restore_run(db: Session, run: Run) -> RunState:
     # 续跑时同样要把 artifact.read / artifact.list 补回来：检查点里可能有被旁路的结果
     if conversation_has_offloaded(db, conversation_id=conversation.id):
         tool_specs = with_artifact_tools(tool_specs)
-    user_query = select(Message).where(Message.conversation_id == conversation.id, Message.role == "user")
-    if original_message_id is not None:
-        user_query = user_query.where(Message.id == original_message_id)
-    else:
-        # Legacy checkpoints did not persist the originating message ID.
-        user_query = user_query.order_by(Message.created_at.desc(), Message.id.desc()).limit(1)
-    user_message = db.scalars(user_query).first()
-    if user_message is None:
-        raise AppError(ErrorCode.INTERNAL_ERROR, "无法恢复运行：缺少用户消息", status_code=409)
+    user_message = checkpoint_user_message(db, run)
 
     # 续跑必须沿用**当初那条发布**：按当前流量重新分流会让一次审批后的运行
     # 悄悄换到另一版，检查点里的上下文与模型就对不上了。

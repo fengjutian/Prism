@@ -9,7 +9,7 @@ import {
 } from "@ui/shadcn";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Button, Drawer, Empty, Input, List, Space, Table, Tag, Typography, Upload} from "@ui/kit";
+import {Button, Drawer, Empty, Input, Space, Table, Tag, Typography, Upload} from "@ui/kit";
 import type {TableColumnsType, UploadProps} from "@ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
 import {
@@ -33,8 +33,6 @@ import type {
   KnowledgeBase,
   KnowledgeDocument,
   KnowledgePassage,
-  KnowledgeSearchDiagnostics,
-  KnowledgeSearchHit,
   Me,
   SensitivityLevel,
 } from "../../types";
@@ -47,6 +45,7 @@ import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
 import {chooseKnowledgeDirectory} from "./localDirectory";
 import type {LocalKnowledgeDirectory} from "./localDirectory";
+import {KnowledgeSearchPanel} from "./KnowledgeSearchPanel";
 import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
 import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
@@ -92,7 +91,6 @@ export function KnowledgePanel({
     failedOnly,
     setFailedOnly,
     reloadDocuments,
-    selection,
   } = useKnowledgeDocuments(selectedId, onError);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingBase, setEditingBase] = useState<KnowledgeBase | null>(null);
@@ -107,8 +105,6 @@ export function KnowledgePanel({
     | {kind: "move"; document: KnowledgeDocument; path: string}
     | null
   >(null);
-  const [hits, setHits] = useState<KnowledgeSearchHit[]>([]);
-  const [diagnostics, setDiagnostics] = useState<KnowledgeSearchDiagnostics>();
   const [baseName, setBaseName] = useState("");
   const [baseDescription, setBaseDescription] = useState("");
   const [allowedAgentIds, setAllowedAgentIds] = useState<string[]>([]);
@@ -126,17 +122,12 @@ export function KnowledgePanel({
   ];
   const [documentName, setDocumentName] = useState("");
   const [documentContent, setDocumentContent] = useState("");
-  const [query, setQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("");
   const [metadataDraft, setMetadataDraft] = useState<{
     document: KnowledgeDocument;
     category: string;
     source: string;
     sensitivity: SensitivityLevel;
   } | null>(null);
-  const [searched, setSearched] = useState(false);
-  const [passage, setPassage] = useState<{hit: KnowledgeSearchHit; items: KnowledgePassage[]} | null>(null);
   const searchSection = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -190,15 +181,8 @@ export function KnowledgePanel({
     setDocumentOffset(0);
     setSelectedId(initialFocus.base.id);
   }, [initialFocus, setDocumentOffset, setFailedOnly, setFolder]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset search and edit drafts when the selected base changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset edit drafts when the selected base changes.
   useEffect(() => {
-    setQuery("");
-    setHits([]);
-    setDiagnostics(undefined);
-    setSearched(false);
-    setPassage(null);
-    setCategoryFilter("");
-    setSourceFilter("");
     setMetadataDraft(null);
     setRenameDraft(null);
     setFolderDraft(null);
@@ -439,26 +423,6 @@ export function KnowledgePanel({
     }
   }
 
-  async function runSearch() {
-    if (!selectedId || !query.trim()) return;
-    setBusy(true);
-    try {
-      const result = await api.searchKnowledge(selectedId, query.trim(), 4, true, {
-        category: categoryFilter.trim(),
-        source: sourceFilter.trim(),
-      });
-      if (selection.current !== selectedId) return;
-      setHits(result.hits);
-      setDiagnostics(result.diagnostics);
-      setSearched(true);
-      setPassage(null);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveDocumentMetadata() {
     if (!metadataDraft || busy) return;
     const {document, category, source, sensitivity: level} = metadataDraft;
@@ -515,18 +479,6 @@ export function KnowledgePanel({
         await reloadDocuments(document.knowledge_base_id);
       }
       setFolderDraft(null);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function openPassage(hit: KnowledgeSearchHit) {
-    setBusy(true);
-    try {
-      const items = await api.knowledgePassages(selectedId, hit.document_id, hit.seq);
-      if (selection.current === selectedId) setPassage({hit, items});
     } catch (err) {
       onError(err);
     } finally {
@@ -1150,145 +1102,7 @@ export function KnowledgePanel({
                 </small>
               )}
             </section>
-            <section className="knowledge-drawer-section" ref={searchSection}>
-              <h2>{t("检索测试")}</h2>
-              <details>
-                <summary>{t("按文档元数据筛选")}</summary>
-                <Space wrap>
-                  <Input
-                    aria-label={t("分类")}
-                    placeholder={t("分类")}
-                    value={categoryFilter}
-                    maxLength={120}
-                    onChange={(event) => setCategoryFilter(event.target.value)}
-                  />
-                  <Input
-                    aria-label={t("来源")}
-                    placeholder={t("来源")}
-                    value={sourceFilter}
-                    maxLength={500}
-                    onChange={(event) => setSourceFilter(event.target.value)}
-                  />
-                </Space>
-              </details>
-              <Input.Search
-                value={query}
-                allowClear
-                placeholder={t("例如 预算超支怎么办")}
-                enterButton={t("测试")}
-                loading={busy}
-                onChange={(event) => setQuery(event.target.value)}
-                onSearch={() => void runSearch()}
-              />
-
-              {diagnostics && (
-                <details>
-                  <summary>{t("检索诊断")}</summary>
-                  <p>
-                    {t(
-                      "扫描 {0} 个片段，召回 {1} 个候选",
-                      diagnostics.scanned_chunks,
-                      diagnostics.candidates,
-                    )}
-                  </p>
-                  {!!diagnostics.indexed_candidates && (
-                    <p>{t("关键词索引额外召回 {0} 个片段", diagnostics.indexed_candidates)}</p>
-                  )}
-                  {!!diagnostics.vector_indexed_candidates && (
-                    <p>{t("向量索引额外召回 {0} 个片段", diagnostics.vector_indexed_candidates)}</p>
-                  )}
-                  {diagnostics.scan_truncated && (
-                    <p role="status">{t("基础扫描已到上限，仍可能遗漏未召回的片段。")}</p>
-                  )}
-                  {diagnostics.mode === "hybrid" && (
-                    <p>
-                      {t(
-                        "关键词候选 {0}，向量候选 {1}",
-                        diagnostics.keyword_candidates ?? 0,
-                        diagnostics.semantic_candidates ?? 0,
-                      )}
-                    </p>
-                  )}
-                  <p>
-                    {t(
-                      "扫描 {0} ms，向量化 {1} ms，排序 {2} ms",
-                      diagnostics.scan_ms,
-                      diagnostics.embedding_ms,
-                      diagnostics.ranking_ms,
-                    )}
-                  </p>
-                  {diagnostics.rerank_status === "applied" && (
-                    <p>{t("重排 {0} ms", diagnostics.rerank_ms ?? 0)}</p>
-                  )}
-                  {diagnostics.rerank_status === "fallback" && <p>{t("重排不可用，已使用初始排名。")}</p>}
-                </details>
-              )}
-              {hits.length > 0 && (
-                <List
-                  size="small"
-                  className="knowledge-hits"
-                  dataSource={hits}
-                  header={<Typography.Text strong>{t("命中")}</Typography.Text>}
-                  renderItem={(hit, index) => (
-                    <List.Item key={`${hit.document_id}-${hit.seq}`}>
-                      <div>
-                        <Space size={8}>
-                          <Typography.Text strong>
-                            #{index + 1} · {hit.document}
-                          </Typography.Text>
-                          <Typography.Text type="secondary">
-                            {t("相关度")} {hit.score}
-                          </Typography.Text>
-                          {diagnostics?.hits?.[index]?.keyword_rank && (
-                            <Typography.Text type="secondary">
-                              {t("关键词排名 {0}", diagnostics.hits[index].keyword_rank)}
-                            </Typography.Text>
-                          )}
-                          {diagnostics?.hits?.[index]?.semantic_rank && (
-                            <Typography.Text type="secondary">
-                              {t("向量排名 {0}", diagnostics.hits[index].semantic_rank)}
-                            </Typography.Text>
-                          )}
-                          <Button size="small" disabled={busy} onClick={() => void openPassage(hit)}>
-                            {t("查看上下文")}
-                          </Button>
-                        </Space>
-                        <pre className="payload">{hit.text}</pre>
-                        {passage?.hit === hit && (
-                          <section aria-label={t("文档上下文")}>
-                            {passage.items.map((item) => (
-                              <div key={item.seq}>
-                                <Typography.Text strong>
-                                  {t("片段 {0}", item.seq)}
-                                  {item.page_number && ` · ${t("第 {0} 页", item.page_number)}`}
-                                  {item.seq === hit.seq && t(" · 命中")}
-                                </Typography.Text>
-                                <pre className="payload">{item.text}</pre>
-                              </div>
-                            ))}
-                            <Button size="small" onClick={() => setPassage(null)}>
-                              {t("收起上下文")}
-                            </Button>
-                            <KnowledgeOriginal
-                              baseId={selected.id}
-                              id={hit.document_id}
-                              name={hit.document}
-                              pageNumber={passage.items.find((item) => item.seq === hit.seq)?.page_number}
-                            />
-                          </section>
-                        )}
-                      </div>
-                    </List.Item>
-                  )}
-                />
-              )}
-              {searched && !hits.length && (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={t("未找到相关片段。请检查文档是否可检索，或尝试原文关键词。")}
-                />
-              )}
-            </section>
+            <KnowledgeSearchPanel key={selected.id} baseId={selected.id} sectionRef={searchSection} onError={onError} />
           </div>
         )}
       </Drawer>
