@@ -78,6 +78,10 @@ def test_answer_resumes_child_then_parent(client, agent, monkeypatch):
         child_conversation = Conversation(agent_id=agent["id"], title="子会话")
         db.add_all([parent_conversation, child_conversation])
         db.flush()
+        parent_input = Message(conversation_id=parent_conversation.id, role="user", content="parent input")
+        child_input = Message(conversation_id=child_conversation.id, role="user", content="child input")
+        db.add_all([parent_input, child_input])
+        db.flush()
         db.add(
             Run(
                 id="run_parent",
@@ -87,6 +91,7 @@ def test_answer_resumes_child_then_parent(client, agent, monkeypatch):
                 checkpoint=[
                     {
                         "role": "assistant",
+                        "_checkpoint_user_message_id": parent_input.id,
                         "content": None,
                         "tool_calls": [
                             {
@@ -106,6 +111,9 @@ def test_answer_resumes_child_then_parent(client, agent, monkeypatch):
                 conversation_id=child_conversation.id,
                 parent_run_id="run_parent",
                 status="waiting_approval",
+                checkpoint=[
+                    {"role": "user", "content": child_input.content, "_checkpoint_user_message_id": child_input.id}
+                ],
             )
         )
         db.add(

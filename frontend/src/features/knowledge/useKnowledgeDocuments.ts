@@ -64,6 +64,5 @@ export function useKnowledgeDocuments(selectedId: string, onError: (err: unknown
     failedOnly,
     setFailedOnly,
     reloadDocuments,
-    selection,
   };
 }

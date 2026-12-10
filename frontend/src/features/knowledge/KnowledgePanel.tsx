@@ -29,13 +29,7 @@ import {
 import {useWorkspace} from "../../stores/workspace";
 import {useChat} from "../../stores/chat";
 import {api} from "../../api";
-import type {
-  KnowledgeBase,
-  KnowledgeDocument,
-  KnowledgePassage,
-  Me,
-  SensitivityLevel,
-} from "../../types";
+import type {KnowledgeBase, KnowledgeDocument, KnowledgePassage, Me, SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
@@ -1102,7 +1096,12 @@ export function KnowledgePanel({
                 </small>
               )}
             </section>
-            <KnowledgeSearchPanel key={selected.id} baseId={selected.id} sectionRef={searchSection} onError={onError} />
+            <KnowledgeSearchPanel
+              key={selected.id}
+              baseId={selected.id}
+              sectionRef={searchSection}
+              onError={onError}
+            />
           </div>
         )}
       </Drawer>

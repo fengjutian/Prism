@@ -232,7 +232,10 @@ def test_ambiguous_legacy_approval_is_left_pending(client, agent, conversation, 
         original = db.scalar(select(Message).where(Message.conversation_id == conversation["id"]))
         db.add(
             Message(
-                conversation_id=conversation["id"], role="user", content=original.content, created_at=original.created_at
+                conversation_id=conversation["id"],
+                role="user",
+                content=original.content,
+                created_at=original.created_at,
             )
         )
         db.commit()

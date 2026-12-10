@@ -30,13 +30,15 @@
 ## 3. 三个关键设计
 
 **① 检查点在数据库里，不依赖进程存活。**
-暂停时把模型的 `messages` 列表和轮次写进 `runs.checkpoint`，把 run 置为
-`waiting_approval`。**服务重启后审批依然有效**——这是"人能慢慢决定"的前提。
+暂停时保存模型消息、原始用户消息 ID 和工具调用轮次，把 run 置为
+`waiting_approval`。服务重启后可以从检查点恢复。
+旧检查点缺少消息 ID 时，从运行开始到首个启动事件之间查找唯一的用户消息，
+没有启动事件时使用首次暂停作为上界。无法唯一定位时，审批接口返回 409 并保留待审批状态。
 
 **② 同一批 tool_calls 必须全部补齐结果。**
-检查点最后一条是模型的 `assistant(tool_calls)` 消息；真实模型要求每个 `tool_call_id`
-都有对应的 tool 消息。所以续跑时会把这一批里**每个**调用都补上结果：
-被批准的那个用实际执行结果，其余重新走网关（可能再次触发审批）。
+检查点保留模型的 `assistant(tool_calls)` 消息及已完成的工具结果。续跑会为每个
+`tool_call_id` 保留或补齐 tool 消息。已完成的结果直接复用，被批准的调用使用实际执行结果，
+其余尚未完成的调用经过网关，可能再次触发审批。
 
 **③ 一次逻辑调用只留一条调用记录。**
 批准后重放会带上原 `invocation_id`，网关复用那条 `ToolInvocation`，
@@ -93,7 +95,7 @@
 | 关注点 | 位置 |
 |---|---|
 | 审批门（网关层） | `backend/app/services/tooling/tool_gateway.py` |
-| 暂停/续跑/检查点 | `backend/app/services/agents/agent_runtime.py` |
+| 暂停/续跑/检查点 | `backend/app/services/agents/run_checkpoint.py` |
 | 审批链、决策、超时回收 | `backend/app/services/governance/approvals.py` |
 | 审批接口 | `backend/app/api/v1/governance/approval.py` |
 | 审批链配置接口 | `backend/app/api/v1/governance/approval_flow.py` |

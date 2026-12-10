@@ -8,7 +8,9 @@ import {KnowledgeSearchPanel} from "./KnowledgeSearchPanel";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return {promise, resolve};
 }
 
@@ -21,17 +23,21 @@ it("ignores old search and passage results after switching away and back", async
   const oldSearch = deferred<KnowledgeSearchResponse>();
   const oldPassage = deferred<KnowledgePassage[]>();
   const hit = {document: "Policy", document_id: "doc", seq: 4, score: 1, text: "current result"};
-  const search = vi.spyOn(api, "searchKnowledge")
+  const search = vi
+    .spyOn(api, "searchKnowledge")
     .mockResolvedValueOnce({hits: [hit], count: 1})
     .mockReturnValueOnce(oldSearch.promise)
     .mockResolvedValueOnce({hits: [hit], count: 1});
   const preview = vi.spyOn(api, "knowledgePassages").mockReturnValueOnce(oldPassage.promise);
   const onError = vi.fn();
-  const render = (id: string) => act(async () => root.render(
-    <PreferencesProvider>
-      <KnowledgeSearchPanel key={id} baseId={id} sectionRef={sectionRef} onError={onError} />
-    </PreferencesProvider>,
-  ));
+  const render = (id: string) =>
+    act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <KnowledgeSearchPanel key={id} baseId={id} sectionRef={sectionRef} onError={onError} />
+        </PreferencesProvider>,
+      ),
+    );
   async function submit(query: string) {
     const input = container.querySelector<HTMLInputElement>(".ui-input-search input")!;
     await act(async () => {
@@ -43,9 +49,11 @@ it("ignores old search and passage results after switching away and back", async
   try {
     await render("a");
     await submit("initial");
-    await act(async () => [...container.querySelectorAll("button")].find(
-      (button) => button.textContent?.trim() === "查看上下文",
-    )?.click());
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((button) => button.textContent?.trim() === "查看上下文")
+        ?.click(),
+    );
     expect(preview).toHaveBeenCalledWith("a", "doc", 4);
     await submit("stale");
     await render("b");
