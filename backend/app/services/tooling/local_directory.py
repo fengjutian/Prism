@@ -144,7 +144,9 @@ def ensure_local_directory_tool(db: Session) -> None:
         db.add(
             ToolDefinition(
                 name=MKDIR_TOOL_NAME,
-                description="Create one directory inside the authorized local directory. Its parent must already exist.",
+                description=(
+                    "Create one directory inside the authorized local directory. Its parent must already exist."
+                ),
                 execution_type="builtin",
                 input_schema={
                     "type": "object",

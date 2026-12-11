@@ -84,7 +84,12 @@ def test_accessibility_keyboard_and_names(project, monkeypatch):
             url, inspection=check_accessibility, arguments={"opener": "#open", "dialog": "#drawer"}
         )
         assert report["unnamed_button_count"] == 1 and report["tab_order_sample"]
-        assert report["dialog"] == dict(opened=True, tab_inside=True, escape_closed=True, focus_returned=True)
+        assert report["dialog"] == {
+            "opened": True,
+            "tab_inside": True,
+            "escape_closed": True,
+            "focus_returned": True,
+        }
     finally:
         actions.preview(actions.STOP, {}, "a", grant)
 
@@ -254,7 +259,8 @@ def test_compare_interaction_drawer(project, monkeypatch):
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
-        '<button id="open" onclick="drawer.showModal()">Open</button><dialog id="drawer"><input autofocus></dialog>'
+        '<button id="open" onclick="drawer.showModal()">Open</button>'
+        '<dialog id="drawer"><input autofocus></dialog>'
     )
     url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
     steps = [
