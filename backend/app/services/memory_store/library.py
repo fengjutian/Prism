@@ -310,6 +310,7 @@ class LibraryStore:
         include_shared: bool = False,
     ) -> tuple[list[MemoryItem], int]:
         collected: list[MemoryItem] = []
+        scopes: list[str | None]
         if shared_only:
             scopes = [None]
         elif agent_id:

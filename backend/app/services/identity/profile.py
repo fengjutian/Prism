@@ -51,9 +51,6 @@ def me_read(principal: Principal, user: User | None) -> MeRead:
         impersonator=principal.impersonator,
         impersonation_mode=principal.impersonation_mode,
         system_prompt_max_chars=settings.system_prompt_limit,
-        email=(user.email or "") if user else "",
-        auth_source=user.auth_source if user else "",
-        avatar_sha256=user.avatar_sha256 if user else None,
     )
 
 

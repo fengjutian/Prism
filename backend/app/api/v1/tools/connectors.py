@@ -118,7 +118,7 @@ def list_instances(
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    rows = ConnectorService(db).list(principal, scope=scope)
+    rows = ConnectorService(db).list_instances(principal, scope=scope)
     return ConnectorInstanceListRead(instances=[_read(row) for row in rows])
 
 

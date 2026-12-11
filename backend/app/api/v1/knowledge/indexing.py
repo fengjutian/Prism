@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -152,7 +154,7 @@ def search(
 ):
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
-    diagnostics = {} if payload.include_diagnostics else None
+    diagnostics: dict[str, Any] | None = {} if payload.include_diagnostics else None
     hits = search_chunks(
         db,
         knowledge_base_id=base_id,

@@ -8,6 +8,7 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
 from sqlalchemy import select
@@ -274,7 +275,7 @@ def read_many(arguments, grant_key):
 
 
 _lock = threading.RLock()
-_previews = {}
+_previews: dict[str, tuple[Any, ...]] = {}
 
 
 def preview_authorized(owner, grant_key):

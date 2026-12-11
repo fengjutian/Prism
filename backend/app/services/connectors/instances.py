@@ -297,7 +297,7 @@ class ConnectorService:
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def list(self, principal: Principal, *, scope: str | None = None) -> list[ConnectorInstance]:
+    def list_instances(self, principal: Principal, *, scope: str | None = None) -> list[ConnectorInstance]:
         stmt = select(ConnectorInstance).order_by(ConnectorInstance.created_at.desc())
         rows = list(self._db.scalars(stmt).all())
         visible = [row for row in rows if _visible(row, principal)]
