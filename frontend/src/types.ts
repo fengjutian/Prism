@@ -911,6 +911,7 @@ export interface IndexJob {
   created_at: string;
   started_at?: string | null;
   finished_at?: string | null;
+  input_source?: "original_file" | "existing_text" | "submitted_text" | null;
 }
 
 /** OCR 引擎状态：扫描件能不能救，看这个。 */

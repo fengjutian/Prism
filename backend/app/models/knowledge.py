@@ -118,6 +118,7 @@ class IndexJob(TenantScoped):
     # 暂存的原始文件路径（相对暂存根目录）；纯文本导入时为空
     source_path: Mapped[str] = mapped_column(String(500), default="", server_default="")
     pending_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    input_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -271,3 +271,9 @@ def test_reindex_restages_the_retained_original(client, keep_originals, original
 
     _drain()
     assert _document(document_id).index_status == "ready"
+    history = client.get(f"/api/v1/knowledge-bases/{base['id']}/index-jobs", params={"limit": 1})
+    assert history.status_code == 200, history.text
+    recorded = history.json()["items"][0]
+    assert recorded["id"] == job["id"]
+    assert recorded["status"] == "succeeded"
+    assert recorded["input_source"] == job["input_source"]

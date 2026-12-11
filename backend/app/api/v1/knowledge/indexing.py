@@ -23,7 +23,6 @@ from app.schemas.dto import (
     OcrStatusRead,
     Page,
 )
-from app.schemas.knowledge import DocumentReindexRead
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
@@ -73,10 +72,9 @@ def list_index_jobs(
     """知识库下的索引任务，新的在前。"""
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
-    items = list_jobs(db, base_id)
-    total = len(items)
+    items, total = list_jobs(db, base_id, limit=limit, offset=offset)
     return Page[IndexJobRead](
-        items=items[offset : offset + limit],
+        items=items,
         total=total,
         limit=limit,
         offset=offset,
@@ -106,7 +104,7 @@ def reindex_base(
 
 @router.post(
     "/knowledge-bases/{base_id}/documents/{document_id}/reindex",
-    response_model=DocumentReindexRead,
+    response_model=IndexJobRead,
     status_code=status.HTTP_202_ACCEPTED,
     responses=_ERRORS,
 )
@@ -127,19 +125,15 @@ def reindex_document(
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge document not found", status_code=404)
 
     job = requeue_document(db, document)
-    input_source = "original_file" if job.source_path else "existing_text"
     AuditService(db).record(
         action="knowledge.document.reindex",
         actor=principal_actor(principal),
         resource=f"knowledge_document:{document_id}",
         decision="allow",
         reason="重新排队索引",
-        detail={"knowledge_base_id": base_id, "index_job_id": job.id, "input_source": input_source},
+        detail={"knowledge_base_id": base_id, "index_job_id": job.id, "input_source": job.input_source},
     )
-    result = DocumentReindexRead(
-        **IndexJobRead.model_validate(job).model_dump(),
-        input_source=input_source,
-    )
+    result = IndexJobRead.model_validate(job)
     db.commit()
     return result
 

@@ -138,7 +138,7 @@ export const knowledgeApi = {
       body: JSON.stringify(data),
     }),
   reindexKnowledgeDocument: (baseId: string, id: string) =>
-    request<components["schemas"]["DocumentReindexRead"]>(
+    request<components["schemas"]["IndexJobRead"]>(
       `/knowledge-bases/${baseId}/documents/${encodeURIComponent(id)}/reindex`,
       {method: "POST"},
     ),
@@ -157,7 +157,10 @@ export const knowledgeApi = {
     const quoted = /filename="([^"]+)"/i.exec(disposition)?.[1];
     return {blob: await res.blob(), filename: encoded ? decodeURIComponent(encoded) : (quoted ?? filename)};
   },
-  knowledgeIndexJobs: (baseId: string) => request<Page<IndexJob>>(`/knowledge-bases/${baseId}/index-jobs`),
+  knowledgeIndexJobs: (baseId: string, offset = 0, limit = 50) =>
+    request<Page<IndexJob>>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/index-jobs?offset=${offset}&limit=${limit}`,
+    ),
   ocrStatus: () => request<OcrStatus>("/knowledge-ocr-status"),
   deleteKnowledgeDocument: (baseId: string, id: string) =>
     request<void>(`/knowledge-bases/${baseId}/documents/${id}`, {method: "DELETE"}),

@@ -22,9 +22,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -185,6 +186,14 @@ def cleanup_orphan_sources(db: Session) -> int:
     return removed
 
 
+def index_input_source(
+    source_path: str | None, pending_text: str | None
+) -> Literal["original_file", "existing_text", "submitted_text"]:
+    if source_path:
+        return "original_file"
+    return "submitted_text" if pending_text is not None else "existing_text"
+
+
 def enqueue_index_job(
     db: Session,
     *,
@@ -201,21 +210,27 @@ def enqueue_index_job(
         status=JOB_PENDING,
         source_path=source_path,
         pending_text=pending_text,
+        input_source=index_input_source(source_path, pending_text),
     )
     db.add(job)
     db.flush()
     return job
 
 
-def list_jobs(db: Session, knowledge_base_id: str) -> list[IndexJob]:
+def list_jobs(db: Session, knowledge_base_id: str, *, limit: int, offset: int) -> tuple[list[IndexJob], int]:
     """列出知识库下的索引任务，新的在前。"""
-    return list(
+    scope = IndexJob.knowledge_base_id == knowledge_base_id
+    total = db.scalar(select(func.count(IndexJob.id)).where(scope)) or 0
+    items = list(
         db.scalars(
             select(IndexJob)
-            .where(IndexJob.knowledge_base_id == knowledge_base_id)
+            .where(scope)
             .order_by(IndexJob.created_at.desc(), IndexJob.id)
+            .offset(offset)
+            .limit(limit)
         ).all()
     )
+    return items, total
 
 
 def latest_job_for_document(db: Session, document_id: str) -> IndexJob | None:
@@ -240,7 +255,12 @@ def retry_job(db: Session, job: IndexJob) -> IndexJob:
             IndexJob.id == job.id,
             IndexJob.status == JOB_FAILED,
         )
-        .values(status=JOB_PENDING, error="", finished_at=None)
+        .values(
+            status=JOB_PENDING,
+            error="",
+            finished_at=None,
+            input_source=index_input_source(job.source_path, job.pending_text),
+        )
     )
     if result.rowcount != 1:
         raise busy_document()

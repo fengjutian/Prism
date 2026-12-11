@@ -40,6 +40,7 @@ from app.services.knowledge_base.index_jobs import (
     JOB_SUCCEEDED,
     cleanup_orphan_sources,
     discard_source,
+    index_input_source,
     resolve_source,
 )
 from app.services.knowledge_base.knowledge import replace_document_chunks
@@ -111,6 +112,7 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                     status=JOB_RUNNING,
                     started_at=now_utc(),
                     attempts=IndexJob.attempts + 1,
+                    input_source=index_input_source(source_path, job.pending_text),
                 )
             )
             db.commit()

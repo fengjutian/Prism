@@ -1,4 +1,11 @@
 export const english = new Map<string, string>([
+  ["索引任务历史", "Index job history"],
+  ["无法加载索引任务历史。", "Could not load index job history."],
+  ["没有索引任务。", "No index jobs."],
+  ["输入来源未记录", "Input source not recorded"],
+  ["现有文本", "Existing text"],
+  ["提交的文本", "Submitted text"],
+  ["「{0}」已排队，将为提交的文本建立索引。", "“{0}” is queued to index the submitted text."],
   ["「{0}」已排队，将重新解析原件。", "“{0}” is queued to reprocess the original file."],
   [
     "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",

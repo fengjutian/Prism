@@ -42,6 +42,7 @@ import {KnowledgeOriginal} from "./KnowledgeOriginal";
 import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
 import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
 import {KnowledgeFolderSync} from "./KnowledgeFolderSync";
+import {KnowledgeIndexHistory} from "./KnowledgeIndexHistory";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -122,7 +123,7 @@ export function KnowledgePanel({
   const [reindexNotice, setReindexNotice] = useState<{
     baseId: string;
     documentName: string;
-    source: "original_file" | "existing_text";
+    source: "original_file" | "existing_text" | "submitted_text";
   } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -382,7 +383,7 @@ export function KnowledgePanel({
     setBusy(true);
     try {
       const job = await api.reindexKnowledgeDocument(selectedId, document.id);
-      if (job.input_source === "original_file" || job.input_source === "existing_text") {
+      if (job.input_source) {
         setReindexNotice({baseId: selectedId, documentName: document.name, source: job.input_source});
       }
       await reloadDocuments(selectedId);
@@ -915,13 +916,16 @@ export function KnowledgePanel({
               <small className="muted">
                 {t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}
               </small>
+              <KnowledgeIndexHistory key={selected.id} baseId={selected.id} />
               {reindexNotice?.baseId === selected.id && (
                 <div className="knowledge-import-summary">
                   <span role="status">
                     {t(
                       reindexNotice.source === "original_file"
                         ? "「{0}」已排队，将重新解析原件。"
-                        : "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",
+                        : reindexNotice.source === "submitted_text"
+                          ? "「{0}」已排队，将为提交的文本建立索引。"
+                          : "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",
                       reindexNotice.documentName,
                     )}
                   </span>

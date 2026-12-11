@@ -150,10 +150,7 @@ class IndexJobRead(BaseModel):
     created_at: UtcDatetime
     started_at: UtcDatetime | None = None
     finished_at: UtcDatetime | None = None
-
-
-class DocumentReindexRead(IndexJobRead):
-    input_source: Literal["original_file", "existing_text"]
+    input_source: Literal["original_file", "existing_text", "submitted_text"] | None = None
 
 
 class OcrStatusRead(BaseModel):
