@@ -31,6 +31,25 @@ def _grant(client, platform: str, tenant: str = "tenant-b", **overrides):
     return client.post("/api/v1/impersonation/grants", json=payload, headers=H(platform))
 
 
+def test_create_grant_without_user_agent_does_not_crash(client, tenant_key):
+    """没有 User-Agent 也要能建授权。
+
+    服务层曾经写的是 `(user_agent or None)[:300]`：没带 UA 的请求（脚本、
+    反向代理剥头、隐私模式）会走到 `None[:300]`，直接 TypeError → 500。
+    测试客户端默认会发 `testclient` 这个 UA，所以这个分支一直没人踩到。
+    """
+    tenant_key("tenant-b")
+    platform = _platform_key()
+    headers = {**H(platform), "user-agent": ""}
+    response = client.post(
+        "/api/v1/impersonation/grants",
+        json={"tenant_id": "tenant-b", "reason": "排查租户问题", "mode": "read_only", "ttl_minutes": 30},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["token"].startswith("imp_")
+
+
 def test_create_grant_returns_a_one_time_token(client, tenant_key):
     tenant_key("tenant-b")
     platform = _platform_key()
