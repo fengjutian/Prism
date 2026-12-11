@@ -96,6 +96,26 @@ def test_anchor_requires_write_policy(client, make_key):
     assert response.status_code == 403
 
 
+def test_anchor_refuses_chain_head_without_entry_hash(client, monkeypatch):
+    """链头 entry_hash 被改成 NULL 时拒绝锚定。
+
+    查询已经过滤了 `seq IS NOT NULL`，所以「seq 有值、entry_hash 为空」是唯一能
+    走进去的坏数据形态。此时若照常锚定，`compute_anchor_hash` 会拿 None 算出一个
+    「合法但错误」的哈希——链从此悄无声息地断掉，而且事后看不出是哪一次锚定坏的。
+    """
+    monkeypatch.setattr(settings, "audit_anchor_backend", "db")
+    _some_audit(client, 2)
+
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE audit_logs SET entry_hash = NULL WHERE seq = (SELECT MAX(seq) FROM audit_logs)")
+        )
+
+    response = client.post("/api/v1/audit-logs/anchor")
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "internal_error"
+
+
 def test_http_backend_failure_marks_failed_then_flush(client, monkeypatch):
     """外部端点不可达时只标 failed，不阻塞审计写入。"""
     monkeypatch.setattr(settings, "audit_anchor_backend", "http")

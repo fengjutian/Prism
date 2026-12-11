@@ -135,7 +135,7 @@ async def answer_question(
             tool=exc.tool_name,
         )
 
-    return SendMessageResponse(
+    return SendMessageResponse.from_orm_messages(
         run_id=run.id,
         user_message=user_message,
         assistant_message=assistant_message,

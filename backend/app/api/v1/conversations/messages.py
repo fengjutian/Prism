@@ -120,7 +120,7 @@ async def send_message(
     finally:
         run_id_var.reset(token)
 
-    return SendMessageResponse(
+    return SendMessageResponse.from_orm_messages(
         run_id=run_id,
         user_message=user_message,
         assistant_message=assistant_message,

@@ -40,6 +40,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import AuditAnchor, AuditLog, now_utc
 from app.services.audit.chain import VerifyReport, verify_chain
@@ -172,6 +173,11 @@ def anchor_once(db: Session, *, actor: str = "system") -> AuditAnchor | None:
     latest = db.scalar(select(AuditLog).where(AuditLog.seq.is_not(None)).order_by(AuditLog.seq.desc()).limit(1))
     if latest is None:
         return None
+    if latest.seq is None or latest.entry_hash is None:
+        # 上面的查询已经用 `WHERE seq IS NOT NULL` 过滤过，能走到这里说明这一行被改过
+        # 或者迁移写坏了。宁可拒绝锚定，也不要拿 None 算出一个「合法但错误」的哈希——
+        # 那会让审计链悄无声息地断掉，而且事后没人能看出是哪一次锚定出的问题。
+        raise AppError(ErrorCode.INTERNAL_ERROR, "审计链头缺少 seq / entry_hash，拒绝锚定", status_code=500)
 
     existing = db.scalar(
         select(AuditAnchor).where(

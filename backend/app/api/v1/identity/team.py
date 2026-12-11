@@ -256,7 +256,7 @@ async def run_team(
         detail={"run_id": run_id, "conversation_id": conversation.id},
     )
     db.commit()
-    return SendMessageResponse(
+    return SendMessageResponse.from_orm_messages(
         run_id=run_id,
         user_message=user_message,
         assistant_message=assistant_message,

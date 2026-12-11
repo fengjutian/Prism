@@ -319,13 +319,27 @@ class McpTransportConfig(Protocol):
 
     ``McpServerConfig``（环境变量来源）与 ``McpServerSpec``（清单来源）
     字段同名，所以同一个函数都能处理它们。
+
+    这里写成**只读属性**而不是普通属性：``McpServerSpec`` 是 ``frozen=True``
+    的 dataclass，它的字段只可读；协议里声明成可写的话，实现了协议的冻结对象
+    反而不满足协议（调用方被允许赋值，冻结对象做不到）。``build_client``
+    只读这几个字段，所以只读才是真实契约。
     """
 
-    command: str
-    args: list[str]
-    env: dict[str, str]
-    url: str
-    headers: dict[str, str]
+    @property
+    def command(self) -> str: ...
+
+    @property
+    def args(self) -> list[str]: ...
+
+    @property
+    def env(self) -> dict[str, str]: ...
+
+    @property
+    def url(self) -> str: ...
+
+    @property
+    def headers(self) -> dict[str, str]: ...
 
 
 class McpHttpClient:

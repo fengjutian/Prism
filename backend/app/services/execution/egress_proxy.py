@@ -364,8 +364,13 @@ def evaluate_target(
             permitted.append(ip)
             public_ips.append(ip)
             continue
-        # 内部 IP 只有被「端口也匹配」的 CIDR 规则显式覆盖时才可用
-        if any(_ip_in_network(ip, rule.network) and _rule_port_ok(rule, port, ports) for rule in cidr_rules):
+        # 内部 IP 只有被「端口也匹配」的 CIDR 规则显式覆盖时才可用。
+        # `cidr_rules` 建表时已经滤掉 network 为空的规则，这里再判一次是让收窄对
+        # 类型检查可见——顺带把「空网络」挡在比较之外，不给它一次意外放行的机会。
+        if any(
+            rule.network is not None and _ip_in_network(ip, rule.network) and _rule_port_ok(rule, port, ports)
+            for rule in cidr_rules
+        ):
             permitted.append(ip)
     if ips and not permitted:
         return Decision(False, "internal-address")

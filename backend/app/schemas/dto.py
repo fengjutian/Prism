@@ -317,6 +317,21 @@ class SendMessageResponse(BaseModel):
     user_message: MessageRead
     assistant_message: MessageRead
 
+    @classmethod
+    def from_orm_messages(cls, *, run_id: str, user_message: Any, assistant_message: Any) -> "SendMessageResponse":
+        """用 ORM 的 `Message` 行构造响应。
+
+        路由里拿到的是 ORM 对象，而这两个字段声明的是 `MessageRead`。直接塞进去
+        运行时能过（FastAPI 的 `response_model` 会用 `from_attributes` 转），
+        但类型是假的：字段声明等于没有约束力。集中在这里转一次，调用点保持
+        「给什么就是什么」的字面意思，也顺便统一了转换口径。
+        """
+        return cls(
+            run_id=run_id,
+            user_message=MessageRead.model_validate(user_message),
+            assistant_message=MessageRead.model_validate(assistant_message),
+        )
+
 
 # ---------------------------------------------------------------------------
 # V0.2 工具层

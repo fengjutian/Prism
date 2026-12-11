@@ -222,7 +222,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
-截至本文件最后一次更新已降到 **131 条 / 70 个文件**，基线同步收紧。
+截至本文件最后一次更新已降到 **118 条 / 65 个文件**，基线同步收紧。
 
 所以用棘轮而不是一刀切：
 
@@ -246,10 +246,12 @@ Chatscope，JSON 编辑继续使用 Monaco。
       `tuple[object, ...]` 换成带字段名的 `_CircuitSignature`，顺带把「按魔法下标取配置」
       改成按名字取；`is_eval_agent_name` 的 `bool(x) and x.f()` 改成 `x is not None and ...`，
       让 mypy 真正完成收窄）
-- [ ] 131 → 0：剩下 `arg-type` 72、`assignment` 8、`dict-item` 7、`call-arg` 5。
-      最大的一簇是 `SendMessageResponse` 的 10 条（路由把 ORM `Message` 直接塞进声明为
-      `MessageRead` 的字段，运行时靠 FastAPI 的 `response_model` 兜住，类型是假的），
-      其次是 `set_cookie(**kwargs)` 与 `McpServerSpec`/`McpTransportConfig` 的口径不一致
+- [x] 第四轮还债：131 → 118（`SendMessageResponse` 加 `from_orm_messages()` 工厂，路由不再把
+      ORM 行塞进 `MessageRead` 字段；`McpTransportConfig` 协议改成只读属性，`McpServerSpec`
+      这个冻结 dataclass 才满足协议）
+- [ ] 118 → 0：`arg-type` 59、`assignment` 8、`dict-item` 7、`call-arg` / `misc` / `union-attr` / `list-item` 各 5。
+      剩下多是「`X | None` 传进要 `X` 的形参」——其中一部分是真的缺判空，需要逐个看上下文
+      （例如审计锚定取 `seq` / `entry_hash` 的地方），不能统一按 `# type: ignore` 处理
 - [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩
 
 ### 两处「类型检查直接换来的修复」
