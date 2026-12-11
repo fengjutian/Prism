@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, require_permission
 from app.core.security import READ, Principal
 from app.core.version import check_update, current_version
@@ -18,7 +19,7 @@ from app.schemas.dto import ErrorEnvelope
 from app.schemas.version_dto import UpdateCheckRead, VersionRead
 from app.services.tooling.backend_status import backend_status
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
 }

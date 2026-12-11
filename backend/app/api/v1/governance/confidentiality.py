@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core import runtime_config
 from app.core.security import READ, WRITE_POLICY, Principal
@@ -49,7 +50,7 @@ from app.schemas.dto import (
 from app.services.governance import classifier, data_egress, sensitivity
 from app.services.operations.runtime_settings import RuntimeSettingService
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "运行时配置功能未启用"},

@@ -4,12 +4,13 @@
 常量放这里，避免三处各写一份、改一处漏两处。
 """
 
+from app.api.contracts import ResponsesSpec
 from app.schemas.dto import ErrorEnvelope
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

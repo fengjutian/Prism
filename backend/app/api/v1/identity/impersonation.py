@@ -12,6 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import _extract_key, get_db, get_principal, require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
@@ -28,7 +29,7 @@ from app.schemas.impersonation_dto import (
 )
 from app.services.identity import impersonation
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "需要平台超管"},
     404: {"model": ErrorEnvelope, "description": "授权不存在"},

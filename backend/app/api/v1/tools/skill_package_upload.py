@@ -16,6 +16,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_SKILLS, Principal
@@ -24,7 +25,7 @@ from app.schemas.dto import ErrorEnvelope, SkillHubEntryRead
 from app.services.audit.service import AuditService
 from app.services.skills_catalog import skill_package as skill_package_service
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     409: {"model": ErrorEnvelope, "description": "已存在同名技能包"},

@@ -21,6 +21,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db, get_principal, principal_actor, require_permission
 from app.core import runtime_config
 from app.core.security import READ, WRITE_POLICY, Principal
@@ -34,7 +35,7 @@ from app.schemas.runtime_settings_dto import (
 )
 from app.services.operations.runtime_settings import RuntimeSettingService, require_enabled
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "功能未启用或键不存在"},

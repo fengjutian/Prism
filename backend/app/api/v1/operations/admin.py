@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db, principal_actor, require_platform_admin
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
@@ -35,7 +36,7 @@ from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.users import UserService
 from app.services.operations.admin import STATUS_DISABLED, AdminService, TenantSummary
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "不是平台超管"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

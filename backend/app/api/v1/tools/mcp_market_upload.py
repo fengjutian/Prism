@@ -20,6 +20,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db, get_principal, principal_actor, require_platform_admin
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
@@ -27,7 +28,7 @@ from app.schemas.dto import ErrorEnvelope, McpMarketEntryRead
 from app.services.audit.service import AuditService
 from app.services.integrations import mcp_market
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     409: {"model": ErrorEnvelope, "description": "已存在同名服务器"},

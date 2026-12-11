@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -24,7 +25,7 @@ from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
 from app.services.audit.service import AuditService
 from app.services.identity import ldap_auth, oauth_login
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "凭据无效"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "功能未启用"},

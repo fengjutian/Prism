@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, require_permission
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -27,7 +28,7 @@ from app.services.usage_reporting.quota import QuotaScope, current_status
 from app.services.usage_reporting.usage import BUCKETS, DIMENSIONS, MAX_DAYS
 from app.services.usage_reporting.usage_xlsx import XLSX_MEDIA_TYPE, build_usage_xlsx
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
 }

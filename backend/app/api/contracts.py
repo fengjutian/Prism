@@ -9,7 +9,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.schemas.dto import ErrorEnvelope
+
+#: 路由 `responses=` 的类型别名。
+#:
+#: FastAPI 的签名要的是 `dict[int | str, dict[str, Any]]`，而模块里直接写
+#: `_ERRORS = {404: {"model": ..., "description": ...}}` 会被 mypy 推成
+#: `dict[int, dict[str, object]]`——dict 的值类型不协变，于是每一处
+#: `responses=_ERRORS` 都报一条 arg-type。给字面量标上这个别名即可，
+#: 不改变任何运行时行为。新增模块请照此标注。
+ResponsesSpec = dict[int | str, dict[str, Any]]
 
 #: 所有端点都可能返回的通用错误（422 校验失败 / 500 内部错误）。
 COMMON_ERRORS: dict[int | str, dict] = {

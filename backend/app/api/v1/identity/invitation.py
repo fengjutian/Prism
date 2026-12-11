@@ -17,6 +17,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import principal_actor, require_permission
 from app.api.helpers import count_rows
 from app.core.errors import AppError
@@ -45,7 +46,7 @@ from app.services.identity.membership_invitations import (
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "邀请不存在"},

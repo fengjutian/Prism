@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
@@ -17,7 +18,7 @@ from app.services.audit.service import AuditService
 from app.services.channels import handle_inbound
 from app.services.governance.rate_limit import enforce_run_quota
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "Agent 或会话不存在"},

@@ -9,6 +9,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.core.config import settings
@@ -28,7 +29,7 @@ from app.services.backup.store import as_utc, list_backup_keys
 from app.services.scheduling.cron import CronError, next_run_expression
 from app.services.storage import get_storage_backend
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     413: {"model": ErrorEnvelope, "description": "备份文件过大"},
@@ -39,7 +40,7 @@ router = APIRouter(prefix="/api/v1", tags=["backup"], dependencies=[Depends(get_
 
 # 自动备份 / 落盘备份这几个端点的错误契约（与上面手动导出的分开写，
 # 免得改动既有端点在 OpenAPI 上的形状）。
-_RUN_ERRORS = {
+_RUN_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

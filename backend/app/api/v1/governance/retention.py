@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
@@ -21,7 +22,7 @@ from app.schemas.dto import (
 )
 from app.services.governance import retention
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     422: {"model": ErrorEnvelope, "description": "类别或天数不合法"},

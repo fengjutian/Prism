@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor
 from app.core.security import Principal
 from app.db.session import get_db
@@ -28,7 +29,7 @@ from app.services.agents import avatars
 from app.services.audit.service import AuditService
 from app.services.identity import profile
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     404: {"model": ErrorEnvelope, "description": "没有头像或用户不存在"},
     422: {"model": ErrorEnvelope, "description": "参数非法"},

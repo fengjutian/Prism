@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.core.config import settings
@@ -40,7 +41,7 @@ from app.services.usage_reporting.quota import QuotaScope
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

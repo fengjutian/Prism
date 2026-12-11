@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, status
 from prism_gateway import DeliveryError, channel_classes, get_channel_class
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
@@ -30,7 +31,7 @@ from app.services.audit.service import AuditService
 from app.services.channels import config as config_service
 from app.services.channels import service as channel_service
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "Agent 或渠道不存在"},

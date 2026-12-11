@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
@@ -37,7 +38,7 @@ from app.services.governance.rate_limit import enforce_run_quota
 from app.services.identity import teams
 from app.services.model_providers.model_connection import require_vision_model
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

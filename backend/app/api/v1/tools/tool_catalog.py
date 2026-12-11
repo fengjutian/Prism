@@ -11,6 +11,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db, get_principal, principal_actor, require_permission
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -25,7 +26,7 @@ from app.schemas.tool_catalog_dto import (
 )
 from app.services.tooling import tool_catalog
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "功能未启用或目录/Agent 不存在"},

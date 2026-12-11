@@ -16,6 +16,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.v1.tools.plugin_market import _require_platform_admin
 from app.core.errors import AppError, ErrorCode
@@ -25,7 +26,7 @@ from app.schemas.dto import ErrorEnvelope, MarketPluginRead
 from app.services.audit.service import AuditService
 from app.services.integrations import plugin_market
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     409: {"model": ErrorEnvelope, "description": "已存在同名插件"},

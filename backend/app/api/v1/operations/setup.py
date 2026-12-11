@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -48,7 +49,7 @@ from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
 from app.services.audit.service import AuditService
 from app.services.identity.password_auth import PasswordAuthService
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     409: {"model": ErrorEnvelope, "description": "系统已初始化"},
     422: {"model": ErrorEnvelope, "description": "用户名或密码不合法"},
 }

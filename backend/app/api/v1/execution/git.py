@@ -16,6 +16,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission, require_platform_admin
 from app.core.errors import AppError, ErrorCode
 from app.core.security import INVOKE_TOOLS, READ, Principal
@@ -52,7 +53,7 @@ from app.services.git import (
 from app.services.skills_catalog.builtin_skills import ensure_builtin_skills
 from app.services.tooling.git_tools import ensure_git_tools
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

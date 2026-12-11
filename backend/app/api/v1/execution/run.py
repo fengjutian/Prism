@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.sse import sse_event
@@ -34,7 +35,7 @@ from app.services.tooling.local_directory import (
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

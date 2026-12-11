@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.deps import (
     get_db,
     principal_actor,
@@ -52,7 +53,7 @@ from app.services.model_providers.download_jobs import (
 
 router = APIRouter(prefix="/api/v1/model-downloads", tags=["model-downloads"])
 
-_ERRORS = {
+_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "功能未启用或任务不存在"},

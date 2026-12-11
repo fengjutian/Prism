@@ -14,6 +14,7 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
+from app.api.contracts import ResponsesSpec
 from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Run, ToolApproval, now_utc
@@ -26,7 +27,7 @@ from app.services.execution.runs import STATUS_FAILED, STATUS_RUNNING, STATUS_WA
 from app.services.governance.approvals import APPROVAL_PENDING, pending_info
 from app.services.tooling.tool_gateway import ToolCallOutcome
 
-APPROVAL_ERRORS = {
+APPROVAL_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
     403: {"model": ErrorEnvelope, "description": "无权限"},
     404: {"model": ErrorEnvelope, "description": "资源不存在"},

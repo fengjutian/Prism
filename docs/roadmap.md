@@ -213,3 +213,28 @@ Chatscope，JSON 编辑继续使用 Monaco。
       `tsc` 与 vitest，没有人工点过。
 - [ ] **迁移演练**：拿一份真实 `memories` 数据跑 `python -m scripts.migrate_memories
       --apply --drop-old`（先备份），验证中断后可重跑。
+
+## 工程质量
+
+### 类型检查棘轮（mypy）
+
+主后端此前没有任何类型检查关卡：`gateway/` 和 `memory/` 两个独立包都跑 `mypy`，
+反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
+2026-12-11 实测非严格模式（`ignore_missing_imports`）下有 **487 条存量错误、散在 127 个文件**，
+主要是 `arg-type`（360 条）与 `attr-defined`（38 条），集中在 `api/v1/` 的 router 和
+`services/memory_store/library.py`。
+
+所以用棘轮而不是一刀切：
+
+- 基线 `scripts/mypy-ratchet-baseline.json` **按文件**记条数（只记总数的话，
+  「修好 A 3 条、写坏 B 3 条」总数不变，等于没守）；任何文件多一条即 CI 失败。
+- 校验入口 `scripts/mypy_ratchet.py`，已进 CI 的 backend job（`Type check (mypy ratchet)`）。
+- 新增代码必须类型干净；存量逐步还。**变少时**跑 `--write` 收紧基线。
+- 基线随 mypy 版本和平台变化：`backend/pyproject.toml` 里把 `platform` 钉成 `linux`
+  （Windows 上默认会算成 477 条，与 CI 的 Linux 对不上），
+  升级 `requirements-dev.txt` 里的 mypy 时必须重新生成，并在 commit message 里写清条数变化。
+
+- [x] 基线 + 棘轮 + CI 关卡（2026-12-11）
+- [ ] 把 487 条降到 0：优先 `arg-type`（多为 SQLAlchemy / FastAPI 依赖注入的可标注形态），
+      其次 `attr-defined`；再逐个文件把基线条目删掉，让棘轮自然收紧。
+- [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩。
