@@ -1,6 +1,6 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 57,
+  "total": 56,
   "by_code": {
     "arg-type": 30,
     "assignment": 7,
@@ -11,7 +11,6 @@
     "dict-item": 2,
     "call-overload": 1,
     "no-redef": 1,
-    "return": 1,
     "return-value": 1,
     "union-attr": 1
   },
@@ -42,7 +41,6 @@
     "app/services/conversations/context.py": 1,
     "app/services/conversations/slash.py": 4,
     "app/services/execution/executor_client.py": 1,
-    "app/services/governance/abac.py": 1,
     "app/services/governance/file_watermark.py": 2,
     "app/services/model_providers/registry.py": 1,
     "app/services/tooling/workspace/local_directory.py": 1

@@ -53,7 +53,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NoReturn
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -314,7 +314,7 @@ def _record_deny_and_raise(
     action: str,
     resource_type: str,
     resource_id: str,
-) -> None:
+) -> NoReturn:
     """写拒绝审计后抛 403。审计必须在这里自行提交。"""
     AuditService(db).record(
         action="abac.deny",
