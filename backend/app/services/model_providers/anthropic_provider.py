@@ -90,7 +90,8 @@ def _tool_block(tool: dict[str, Any]) -> dict[str, Any]:
     平台里的工具定义是 OpenAI 形状（`{"type":"function","function":{...}}`），
     Anthropic 要的是顶层 `name` + `input_schema`。
     """
-    function = tool.get("function") if isinstance(tool.get("function"), dict) else tool
+    raw_function = tool.get("function")
+    function = raw_function if isinstance(raw_function, dict) else tool
     name = str(function.get("name") or "")
     if not name:
         raise AppError(ErrorCode.VALIDATION_ERROR, "工具定义缺少名称", status_code=422)
@@ -108,7 +109,8 @@ def _tool_block(tool: dict[str, Any]) -> dict[str, Any]:
 
 def _tool_use_block(call: dict[str, Any]) -> dict[str, Any]:
     """历史里的 OpenAI 形状工具调用 → Anthropic 的 `tool_use` block。"""
-    function = call.get("function") or {}
+    function = call.get("function")
+    function = function if isinstance(function, dict) else {}
     name = str(function.get("name") or "")
     raw_arguments = function.get("arguments") or "{}"
     try:

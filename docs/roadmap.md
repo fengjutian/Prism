@@ -222,7 +222,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
-截至本文件最后一次更新已降到 **75 条 / 39 个文件**，基线同步收紧。
+截至本文件最后一次更新已降到 **68 条 / 35 个文件**，基线同步收紧。
 
 所以用棘轮而不是一刀切：
 
@@ -265,11 +265,13 @@ Chatscope，JSON 编辑继续使用 Monaco。
       **顺带修掉第二个真 bug**：`impersonation.create_grant` 里 `(user_agent or None)[:300]`
       在请求不带 User-Agent 时是 `None[:300]` → TypeError → 500，已加回归测试并用
       「先还原成旧代码确认测试会红」的方式验证过）
-- [ ] 75 → 0。剩下按成因：
-      - **ORM 直接进 DTO（约 6 条）**：`XRead(agent=<ORM>)` 这类非 `Page` 的位置，改法同第六轮
-      - **`Row` / 容器形状（约 10 条）**：`dict(rows.all())`、`Sequence[Row[...]]` 之类，
-        要显式解包成元组，不能指望 SQLAlchemy 的 `Row` 满足 `Iterable[tuple]`
-      - **其余推断缺口**：`assignment`（`Image` vs `ImageFile`）、`has-type`、`call-arg` 等
+- [x] 第九轮还债：75 → 68（`Row` 不是 `tuple`：`dict(rows.all())` 与 `_resolve(rows)` 都改成
+      显式取列/转元组；`sections` 的页码允许 `None`；`sb.scalars().all()` 返回 `Sequence`，
+      按声明转回 `list`；`as_read` 的 TypeVar 绑到 `BaseModel`，`type[T]` 才有 `model_validate`；
+      Pillow 的 `metadata` 落成普通 `dict[str, Any]`）
+- [ ] 68 → 0：剩下是零散长尾（`executor.py` 内置实现表的签名、`mcp_gateway` 的 dict/list 形状、
+      `git.py` 的 `**dict[str, object]` 展开、`confidentiality` 的 `Literal` 收窄、
+      `agent_harness` 的 `except` 与类型收窄等），每条都要单独看
 - [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩
 
 ### 三处「类型检查直接换来的修复」

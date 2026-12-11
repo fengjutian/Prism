@@ -729,10 +729,14 @@ def _eval_node(node: ast.AST, scope: dict[str, Any]) -> Any:
     if isinstance(node, ast.Tuple):
         return tuple(_eval_node(item, scope) for item in node.elts)
     if isinstance(node, ast.Dict):
-        return {
-            _eval_node(key, scope): _eval_node(value, scope)
-            for key, value in zip(node.keys, node.values, strict=False)
-        }
+        # `{**x}` 的 key 是 None：不支持字典展开，显式拒绝。
+        # 逐项判断而不是 `any(...)`，否则类型检查无法把 key 收窄成 AST。
+        pairs: dict[Any, Any] = {}
+        for key, value in zip(node.keys, node.values, strict=False):
+            if key is None:
+                raise WorkflowSpecError("表达式里不支持字典展开（**）")
+            pairs[_eval_node(key, scope)] = _eval_node(value, scope)
+        return pairs
     raise WorkflowSpecError(f"表达式里有不支持的写法：{type(node).__name__}")
 
 

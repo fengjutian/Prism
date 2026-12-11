@@ -156,7 +156,7 @@ def build_knowledge_block(
         "下面是按本轮问题从会话绑定的知识库中检索到的片段。回答时优先采用它们，"
         "并使用每个片段前的编号（例如 [K1]）标注来源；没有命中时直接说明，不要编造。",
     ]
-    citations = []
+    citations: list[dict] = []
     for hit in hits:
         base = bases[hit.knowledge_base_id]
         label = f"K{len(citations) + 1}"

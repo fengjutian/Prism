@@ -21,7 +21,7 @@ from app.services.memory_store.llm import GatewayLLMClient
 
 logger = logging.getLogger(__name__)
 
-_QUEUE: queue.Queue[tuple[str, str | None, str, str, str]] = queue.Queue(maxsize=200)
+_QUEUE: queue.Queue[tuple[str, str | None, str, str, str] | None] = queue.Queue(maxsize=200)
 _WORKER: threading.Thread | None = None
 _LOCK = threading.Lock()
 

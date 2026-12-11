@@ -76,7 +76,11 @@ from app.services.tooling.workspace.local_directory import WRITE_TOOL_NAME as LO
 
 logger = logging.getLogger(__name__)
 
-BuiltinImplementation = Callable[[dict[str, Any]], dict[str, Any]]
+#: 内置实现的统一签名：**第一个参数是工具参数，其余是调度器按工具类型追加的关键字参数**
+#: （例如本地目录工具要 `grant_key`）。所以这里只能是 `Callable[..., ...]`——
+#: 把签名写成 `Callable[[dict], dict]` 会谎称「所有实现都只吃一个参数」，
+#: 而调度器在 `LOCAL_DIRECTORY_TOOLS` 分支里确实会多传一个 `grant_key`。
+BuiltinImplementation = Callable[..., dict[str, Any]]
 
 
 def _echo(arguments: dict[str, Any]) -> dict[str, Any]:
