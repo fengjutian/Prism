@@ -1,8 +1,8 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 118,
+  "total": 115,
   "by_code": {
-    "arg-type": 59,
+    "arg-type": 56,
     "assignment": 8,
     "dict-item": 7,
     "call-arg": 5,
@@ -58,7 +58,6 @@
     "app/services/agents/run_preparation.py": 1,
     "app/services/agents/run_tools.py": 1,
     "app/services/artifacts/index.py": 2,
-    "app/services/audit/anchor.py": 2,
     "app/services/backup/service.py": 1,
     "app/services/bridge/manager.py": 1,
     "app/services/browser/tools.py": 1,
@@ -68,7 +67,6 @@
     "app/services/conversations/conversation_history.py": 1,
     "app/services/conversations/conversation_knowledge.py": 1,
     "app/services/conversations/slash.py": 4,
-    "app/services/execution/egress_proxy.py": 1,
     "app/services/execution/executor_client.py": 1,
     "app/services/governance/abac.py": 1,
     "app/services/governance/file_watermark.py": 3,

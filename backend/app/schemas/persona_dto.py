@@ -133,7 +133,9 @@ class PersonaAgentRead(BaseModel):
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
-    @computed_field
+    # pydantic 的 computed_field 必须叠在 property 之上；mypy 不支持这种叠法
+    # （已知限制，pydantic 官方也建议在此处 ignore），故就地收窄一次。
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def supports_image_input(self) -> bool:
         """该模型支不支持图片输入（与 `AgentRead` 同源）。"""

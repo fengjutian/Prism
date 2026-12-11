@@ -222,7 +222,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
-截至本文件最后一次更新已降到 **118 条 / 65 个文件**，基线同步收紧。
+截至本文件最后一次更新已降到 **115 条 / 63 个文件**，基线同步收紧。
 
 所以用棘轮而不是一刀切：
 
@@ -249,9 +249,17 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] 第四轮还债：131 → 118（`SendMessageResponse` 加 `from_orm_messages()` 工厂，路由不再把
       ORM 行塞进 `MessageRead` 字段；`McpTransportConfig` 协议改成只读属性，`McpServerSpec`
       这个冻结 dataclass 才满足协议）
-- [ ] 118 → 0：`arg-type` 59、`assignment` 8、`dict-item` 7、`call-arg` / `misc` / `union-attr` / `list-item` 各 5。
-      剩下多是「`X | None` 传进要 `X` 的形参」——其中一部分是真的缺判空，需要逐个看上下文
-      （例如审计锚定取 `seq` / `entry_hash` 的地方），不能统一按 `# type: ignore` 处理
+- [x] 第五轮还债：118 → 115（审计锚定发现链头 `seq` / `entry_hash` 为空时**拒绝锚定**，
+      不再拿 None 算出一个「合法但错误」的哈希，配了回归测试；出口代理的 CIDR 判断把
+      「网络为空」的规则显式挡在比较之外）
+- [ ] 115 → 0。按成因分三类，改法不同：
+      - **Optional 泄漏（15 条）**：`X | None` 传进要 `X` 的形参。要逐条判断是「真缺判空」
+        还是「上游已过滤但类型看不见」，前者补守卫，后者重构表达式让收窄可见
+      - **ORM 直接进 DTO 容器（42 条）**：`Page(items=[<ORM>])`、`XRead(agent=<ORM>)` 之类，
+        和 `SendMessageResponse` 同一形态——运行时靠 pydantic 的 `from_attributes` 转换，
+        类型声明没有约束力。要么逐点 `model_validate`，要么抽一个泛型转换函数统一收口
+      - **工具链缺口（其余）**：`yaml` 缺类型存根（装 `types-PyYAML` 或按模块 override）、
+        `@field_validator` 叠在 `@property` 上（pydantic 的已知 mypy 限制）
 - [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩
 
 ### 两处「类型检查直接换来的修复」

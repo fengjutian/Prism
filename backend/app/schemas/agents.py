@@ -157,12 +157,14 @@ class AgentRead(BaseModel):
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
-    @computed_field
+    # pydantic 的 computed_field 必须叠在 property 之上；mypy 不支持这种叠法
+    # （已知限制，pydantic 官方也建议在此处 ignore），故就地收窄一次。
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def supports_image_input(self) -> bool:
         return settings.supports_image_input(self.model)
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def is_eval(self) -> bool:
         """是否是评测自动创建的 Agent（名字以 `eval:` 开头）。
