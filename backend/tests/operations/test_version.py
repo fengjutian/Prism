@@ -43,7 +43,7 @@ def test_version_endpoint_returns_version_info(client):
 def test_backend_status_tracks_current_worker_and_directory(client, monkeypatch, tmp_path):
     import os
 
-    from app.services.tooling.tool_executor import BUILTIN_IMPLEMENTATIONS
+    from app.services.tooling.core.executor import BUILTIN_IMPLEMENTATIONS
 
     config = tmp_path / "directory.txt"
     monkeypatch.setattr(version_module.settings, "local_directory_config_file", str(config))

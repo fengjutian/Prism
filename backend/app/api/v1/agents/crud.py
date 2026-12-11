@@ -30,8 +30,8 @@ from app.services.identity import user_groups
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import validate_persona_code
 from app.services.skills_catalog.skills import assert_skills_exist
-from app.services.tooling.local_directory import local_directory_grant_key
-from app.services.tooling.tool_catalog import assert_tools_exist
+from app.services.tooling.core.catalog import assert_tools_exist
+from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 router = APIRouter()
 

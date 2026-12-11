@@ -51,7 +51,7 @@ from app.services.git import (
     unstage_paths,
 )
 from app.services.skills_catalog.builtin_skills import ensure_builtin_skills
-from app.services.tooling.git_tools import ensure_git_tools
+from app.services.tooling.builtin.git import ensure_git_tools
 
 _ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

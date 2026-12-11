@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.tooling import office_charts
+from app.services.tooling.office import charts as office_charts
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "docker" / "executor-office" / "charts" / "render_chart.py"

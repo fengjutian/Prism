@@ -42,7 +42,7 @@ from app.services.storage.binary_guard import (
     image_media_type,
     is_image,
 )
-from app.services.tooling.tool_gateway import ToolCallOutcome
+from app.services.tooling.core.gateway import ToolCallOutcome
 
 # ---- 真二进制夹具：手工构造，不依赖任何外部文件 -----------------------------
 

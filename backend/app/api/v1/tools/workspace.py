@@ -7,7 +7,7 @@
 这些文件既不进产物索引，也没法从界面上看到，于是「产物」看起来是空的。
 
 这一层把授权目录以只读方式暴露给界面：列目录、看图片、下载。
-安全边界完全复用工具通道（`services/tooling/local_directory.py`）：
+安全边界完全复用工具通道（`services/tooling/workspace/local_directory.py`）：
 
 - 只接受相对路径，`..` / 盘符 / 设备名一律拒绝；
 - 不跟随符号链接与目录联接；
@@ -39,12 +39,12 @@ from app.core.security import READ, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Run
 from app.services.governance import abac
-from app.services.tooling.local_directory import (
+from app.services.tooling.workspace.directory_tree import list_local_directory
+from app.services.tooling.workspace.local_directory import (
     _directory_snapshot,
     local_directory_grant_key,
     read_local_bytes,
 )
-from app.services.tooling.local_directory_tree import list_local_directory
 
 router = APIRouter()
 

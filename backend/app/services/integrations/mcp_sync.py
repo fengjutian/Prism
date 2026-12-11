@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.schemas.dto import McpSyncResult, ToolRead
 from app.services.audit.service import AuditService
-from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
+from app.services.tooling.core.registry import ToolRegistry, assert_valid_schema
 
 
 class RemoteTool(Protocol):

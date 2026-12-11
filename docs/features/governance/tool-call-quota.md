@@ -1,7 +1,7 @@
 # 按工具调用次数配额
 
 > 状态：已实现。对标清单里「按工具调用配额」那一项。
-> 相关代码：`services/governance/tool_quota.py`、`services/tooling/tool_gateway.py`、
+> 相关代码：`services/governance/tool_quota.py`、`services/tooling/core/gateway.py`、
 > `api/v1/integrations/gateway.py`。
 
 ## 1. 问题

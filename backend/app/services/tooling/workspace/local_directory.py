@@ -24,7 +24,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
-from app.services.tooling import workspace_actions
+from app.services.tooling.workspace import actions as workspace_actions
 
 logger = logging.getLogger(__name__)
 
@@ -304,7 +304,7 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
     access = os.O_RDWR if write else os.O_RDONLY
     if os.name == "nt":
         if create:
-            from app.services.tooling.windows_relative_create import create_relative_file
+            from app.services.tooling.workspace.windows_relative_create import create_relative_file
 
             return create_relative_file(root.joinpath(*parts[:-1]), parts[-1])
         # Read only after the OS resolves the opened handle. Reject junctions,
@@ -440,7 +440,7 @@ def check_workspace_links(arguments: dict, *, grant_key: str) -> dict:
 def move_local_file(arguments: dict, *, grant_key: str) -> dict:
     if os.name != "nt":
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "此工具当前仅支持 Windows", status_code=422)
-    from app.services.tooling.windows_relative_create import verified_directory
+    from app.services.tooling.workspace.windows_relative_create import verified_directory
 
     source = arguments["path"]
     destination = arguments["destination"]
@@ -806,7 +806,7 @@ def make_local_directory(arguments: dict, *, grant_key: str | None = None) -> di
         relative = arguments["path"]
         parts = _file_parts(relative)
         if os.name == "nt":
-            from app.services.tooling.windows_relative_create import create_relative_file
+            from app.services.tooling.workspace.windows_relative_create import create_relative_file
 
             create_relative_file(root.joinpath(*parts[:-1]), parts[-1], create_directory=True)
         else:
@@ -901,7 +901,7 @@ def remove_checkpoint_file(path: str, *, grant_key: str, expected_text: str) -> 
         return info
 
     if os.name == "nt":
-        from app.services.tooling.windows_relative_create import delete_verified_file
+        from app.services.tooling.workspace.windows_relative_create import delete_verified_file
 
         delete_verified_file(root.joinpath(*parts), verify)
         return

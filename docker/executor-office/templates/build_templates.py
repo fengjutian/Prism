@@ -7,7 +7,7 @@
 - 脚本是代码：字体、字号、页边距、章节骨架都在评审范围内；
 - 平台不持有副本，也就不会有"镜像里的模板和仓库里的模板不一致"。
 
-产物位置与 `backend/app/services/tooling/office_templates.py` 的常量一致，
+产物位置与 `backend/app/services/tooling/office/templates.py` 的常量一致，
 技能正文引用的是同一批路径。三处（本脚本 / 该模块 / SKILL.md）由测试断言一致。
 
 依赖：python-docx、python-pptx（都在执行器 Office 镜像里装好）。

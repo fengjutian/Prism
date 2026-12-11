@@ -102,7 +102,7 @@ SSE 投屏、控制权移交绑在一起——那部分**不是可复制的模�
 | `backend/app/services/browser/profiles.py` | profile 名 `t-<租户>-a-<Agent>` 派生 + 目录（不用 `~/.octop-browser`） | ✅ |
 | `backend/app/services/browser/sessions.py` | 租约表 + CDP 探活 + 后台空闲回收 + 会话上限 + 按 profile 关会话 | ✅ |
 | `backend/app/services/browser/tools.py` | 14 个工具的规格（+ `eval_js` 共 15 个）+ `ensure_browser_tools` + async `run_browser_tool` + 跳转守卫，写法照 `git_tools.py:208` | ✅ |
-| `backend/app/services/tooling/tool_executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS` + `_execute_builtin` 的异步分支（见 §6.1） | ✅ |
+| `backend/app/services/tooling/core/executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS` + `_execute_builtin` 的异步分支（见 §6.1） | ✅ |
 | `backend/app/services/skills_catalog/builtin_skills.py` | 播种链里调 `ensure_browser_tools`，与 git 工具同一处 | ✅ |
 | `backend/app/services/artifacts/service.py` | 截图登记成 `ToolArtifact` | 复用，未改 |
 | `backend/app/api/v1/tools/browser.py` | `GET /browser/sessions`、`DELETE /browser/sessions/{profile}`（跨租户 404、写操作审计） | ✅ |
@@ -286,7 +286,7 @@ M1 之前所有用例都应断言「工具不可见」——`BROWSER_ENABLED=fal
 | 只读工具（9 个） | `backend/app/services/browser/tools.py` | `navigate` / `dom_tree` / `screenshot` / `scroll` / `hover` / `wait` / `go_back` / `go_forward` / `reload`，`execution_type=builtin`，`read_only=True`，超时 120s |
 | 写操作工具（5 个） | 同上 | `click` / `fill` / `type` / `press` / `select`，`read_only=False`（Ask / Plan 模式自动不可见） |
 | `eval_js`（1 个，默认不注册） | 同上 | 需 `BROWSER_ENABLED` + `BROWSER_EVAL_JS_ENABLED` 两个开关；注册时 `requires_approval=True`，每次调用走人工审批；表达式 ≤ 4000 字符 |
-| 异步执行 | `backend/app/services/tooling/tool_executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS`，命中就先走 `await`，不进线程池 |
+| 异步执行 | `backend/app/services/tooling/core/executor.py` | `BUILTIN_ASYNC_IMPLEMENTATIONS`，命中就先走 `await`，不进线程池 |
 | 播种 | `builtin_skills.py` 的 `ensure_builtin_capabilities` | 与 git / office 工具同一处；改开关后**要重启**才补建工具行（与 git 一致） |
 | 状态隔离 | `backend/app/services/browser/sessions.py` | 每个 profile 至多一个 `BrowserSession`；复用前用 `list_tabs` 探活，失败就丢 |
 | 空闲回收 | 同上 | 后台 asyncio 任务每 30s 扫一次，超过 `BROWSER_IDLE_TIMEOUT_MINUTES` 关会话并 `kill=True` |

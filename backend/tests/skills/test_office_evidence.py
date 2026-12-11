@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.tooling import office_evidence
+from app.services.tooling.office import evidence as office_evidence
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "docker" / "executor-office" / "evidence" / "render_evidence.py"

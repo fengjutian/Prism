@@ -9,7 +9,7 @@ import pytest
 
 from app.core.config import settings
 from app.models.entities import ToolInvocation
-from app.services.tooling.tool_offload import (
+from app.services.tooling.core.offload import (
     ARTIFACT_LIST_PREVIEW_CHARS,
     ARTIFACT_LIST_TOOL_NAME,
     ARTIFACT_READ_TOOL_NAME,
@@ -135,7 +135,7 @@ def test_envelope_is_small_and_serializable():
 def test_tool_result_message_keeps_small_results_untouched():
     from app.services.agents.agent_runtime import AgentRuntime
     from app.services.model_providers.model_gateway import ToolCall
-    from app.services.tooling.tool_gateway import ToolCallOutcome
+    from app.services.tooling.core.gateway import ToolCallOutcome
 
     outcome = ToolCallOutcome(
         invocation_id="inv-1",
@@ -154,7 +154,7 @@ def test_tool_result_message_keeps_small_results_untouched():
 def test_tool_result_message_replaces_large_results_with_envelope():
     from app.services.agents.agent_runtime import AgentRuntime
     from app.services.model_providers.model_gateway import ToolCall
-    from app.services.tooling.tool_gateway import ToolCallOutcome
+    from app.services.tooling.core.gateway import ToolCallOutcome
 
     result = {"text": "x" * 20000}
     outcome = ToolCallOutcome(

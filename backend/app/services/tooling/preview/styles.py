@@ -4,7 +4,7 @@ import re
 from secrets import token_hex
 from urllib.parse import unquote, urlsplit
 
-from app.services.tooling.workspace_actions import invalid
+from app.services.tooling.workspace.actions import invalid
 
 
 def trace_style(page, args):

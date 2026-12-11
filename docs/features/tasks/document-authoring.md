@@ -51,7 +51,7 @@
 
 平台其实**已经有**改稿闭环的两半，只是没接上：
 
-- 产物可以挂载进容器改（`services/tooling/office_exec.py:40` 的 `docx_id` / `xlsx_id` / `pptx_id`，
+- 产物可以挂载进容器改（`services/tooling/office/execution.py:40` 的 `docx_id` / `xlsx_id` / `pptx_id`，
   只读挂载到 `/workspace/input/`）；
 - 会话消息可以带 `artifact_ids`（最多 5 个，`schemas/dto.py`），
   可以把上一轮的产物再拉回本轮接着改（`chat_attachments.py:52`）。

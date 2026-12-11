@@ -32,8 +32,8 @@ from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.scheduling.scheduler import scheduler_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
-from app.services.tooling.tool_catalog import ensure_builtin_catalogs
-from app.services.tooling.tool_offload import ensure_artifact_tools
+from app.services.tooling.core.catalog import ensure_builtin_catalogs
+from app.services.tooling.core.offload import ensure_artifact_tools
 from app.services.usage_reporting.quota import reclaim_loop
 from app.workflows.graph import maintenance_loop as workflow_maintenance_loop
 

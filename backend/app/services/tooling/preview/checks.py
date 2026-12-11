@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import CollectedArtifact
-from app.services.tooling.workspace_actions import SMOKE, invalid
+from app.services.tooling.workspace.actions import SMOKE, invalid
 
 
 def inspect_preview(url, steps=None, *, inspection=None, arguments=None):

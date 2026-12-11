@@ -6,12 +6,12 @@
 from __future__ import annotations
 
 from app.db.session import SessionLocal
-from app.services.tooling.agents_tools import (
+from app.services.tooling.builtin.agents import (
     AGENT_LIST_TOOL,
     ensure_agent_list_tool,
     run_agent_list,
 )
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 
 
 def test_timeline_and_comparison(client, agent):
@@ -85,7 +85,7 @@ def test_stop_report_is_scoped_to_conversation(client, agent):
 
 def test_access_diagnostic_distinguishes_registration_policy_and_turn(client, agent):
     from app.models.entities import Agent
-    from app.services.tooling.agents_tools import ACCESS_TOOL, ensure_access_tool, explain_access
+    from app.services.tooling.builtin.agents import ACCESS_TOOL, ensure_access_tool, explain_access
 
     with SessionLocal() as db:
         ensure_access_tool(db)

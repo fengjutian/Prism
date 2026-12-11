@@ -32,7 +32,7 @@ from app.models.entities import ToolDefinition
 from app.services.integrations.mcp_client import McpError, McpHttpClient
 from app.services.integrations.mcp_pool import McpPool
 from app.services.integrations.mcp_servers import list_mcp_servers, resolve_mcp_server
-from app.services.tooling.tool_executor import execute_tool
+from app.services.tooling.core.executor import execute_tool
 
 MCP_TOOL_SCHEMA = {
     "type": "object",
@@ -243,7 +243,7 @@ def local_pool(monkeypatch):
     自己的循环，共用全局池会让后面的接口用例撞上「锁绑在别的循环上」。
     """
     pool = McpPool(idle_seconds=60)
-    monkeypatch.setattr("app.services.tooling.tool_executor.get_mcp_pool", lambda: pool)
+    monkeypatch.setattr("app.services.tooling.core.executor.get_mcp_pool", lambda: pool)
     return pool
 
 
@@ -519,7 +519,7 @@ def test_egress_denial_precedes_connection_pool(http_server_declared, monkeypatc
     def unexpected_pool():
         pytest.fail("Denied MCP request reached the connection pool")
 
-    monkeypatch.setattr("app.services.tooling.tool_executor.get_mcp_pool", unexpected_pool)
+    monkeypatch.setattr("app.services.tooling.core.executor.get_mcp_pool", unexpected_pool)
     with pytest.raises(AppError) as denied:
         asyncio.run(execute_tool(_mcp_tool("remote", "echo"), {"text": "test payload"}))
     assert denied.value.code == ErrorCode.POLICY_DENIED

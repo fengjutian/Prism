@@ -17,7 +17,7 @@ from app.core.security import READ, Principal
 from app.core.version import check_update, current_version
 from app.schemas.dto import ErrorEnvelope
 from app.schemas.version_dto import UpdateCheckRead, VersionRead
-from app.services.tooling.backend_status import backend_status
+from app.services.tooling.builtin.backend_status import backend_status
 
 _ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

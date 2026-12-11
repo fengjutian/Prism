@@ -1,7 +1,7 @@
 """模型网关。
 
 Provider 只负责「输入消息 → 输出回复」，其中回复可能包含工具调用请求。
-注意：模型**只能提出**工具调用请求，是否执行由 app.services.tooling.tool_gateway 决定。
+注意：模型**只能提出**工具调用请求，是否执行由 app.services.tooling.core.gateway 决定。
 
 流式设计：`stream()` 是唯一实现入口，`generate()` 只是把它收集成完整回复。
 这样非流式与流式共享同一套解析逻辑，不会出现两套行为不一致。

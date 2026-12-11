@@ -10,13 +10,13 @@ from __future__ import annotations
 from datetime import datetime
 
 from app.db.session import SessionLocal
-from app.services.tooling.current_time import (
+from app.services.tooling.builtin.current_time import (
     CURRENT_TIME_TOOL,
     ensure_current_time_tool,
     format_now,
     run_current_time,
 )
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 
 
 def test_format_includes_bilingual_weekday():

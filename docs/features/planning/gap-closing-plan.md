@@ -909,7 +909,7 @@
 ### 6.2 工具目录 catalog
 
 **现状（已核实）**
-- `services/tooling/tool_registry.py`：`ToolRegistry`（`:44`）——
+- `services/tooling/core/registry.py`：`ToolRegistry`（`:44`）——
   `get_by_name`（`:48`）、`get_enabled`（`:51`）、`list_enabled`（`:60`）、
   `validate_arguments`（`:70`）；`build_validator`（`:21`）、`assert_valid_schema`（`:30`）。
 - 内建工具 17 个（artifact.read / current_time / echo / knowledge_search / office.exec /
@@ -1003,7 +1003,7 @@ Octop 也没有（它只有 `tool_catalog.py` 的按类分组）。
   `execute`（`:316`）里 **`.stdin(Stdio::null())`**（`:332`）→ **stdin 直接丢弃**；
   `kill_container`（`:552`）也用 `Stdio::null()`（`:558`/`:570`）。
 - 流式日志已有：`build_args` 的 sink 机制（`docker.rs:44/49/59`）、`docs/features/execution/executor-streaming-logs.md`。
-- 执行器服务端 `services/tooling/tool_executor.py` + `services/execution/executor_client.py`。
+- 执行器服务端 `services/tooling/core/executor.py` + `services/execution/executor_client.py`。
 
 **缺口本质**：现在的执行模型是**「提交 → 跑完 → 收集产物 → 销毁容器」**的一次性批处理。
 交互式终端要的是**长驻会话 + stdin/stdout 双向流 + 可写工作区 + 会话状态管理**——

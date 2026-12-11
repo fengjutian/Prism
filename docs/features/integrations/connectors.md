@@ -269,7 +269,7 @@ connector_instances ┘（新增）
 | 工具同步（与 MCP 市场共用） | `backend/app/services/integrations/mcp_sync.py` |
 | HTTP 接口（实例） | `backend/app/api/v1/tools/connectors.py` |
 | HTTP 接口（OAuth） | `backend/app/api/v1/tools/connectors_oauth.py` |
-| 执行期接线（网关解析 → 执行层 `mcp_server`） | `backend/app/services/tooling/tool_gateway.py`、`backend/app/services/tooling/tool_executor.py` |
+| 执行期接线（网关解析 → 执行层 `mcp_server`） | `backend/app/services/tooling/core/gateway.py`、`backend/app/services/tooling/core/executor.py` |
 | 表结构 | `backend/app/models/entities.py` `ConnectorInstance`、`backend/alembic/versions/b3f92a1c7d54_add_connector_instances.py` |
 | 前端 | `frontend/src/features/connectors/ConnectorsPanel.tsx`（设置页「连接器」分区） |
 | CLI | `sdk/python/agent_platform/cli.py` 的 `connectors` 子命令（catalog / list / create / delete / test / sync / authorize） |

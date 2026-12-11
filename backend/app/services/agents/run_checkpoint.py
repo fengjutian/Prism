@@ -40,10 +40,10 @@ from app.services.governance.approvals import ApprovalRequired
 from app.services.model_providers.model_gateway import (
     ToolCall,
 )
-from app.services.tooling.tool_gateway import (
+from app.services.tooling.core.gateway import (
     ToolCallOutcome,
 )
-from app.services.tooling.tool_offload import (
+from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
 from app.services.usage_reporting.quota import estimate_tokens

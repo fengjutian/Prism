@@ -25,7 +25,7 @@
 | 连接器只支持 **remote MCP** | `services/connectors/catalog.py`、`docs/features/integrations/connectors.md` | 目录里 10 条全是公网 SaaS；内部系统没有 URL 可填 |
 | MCP 服务器**没有写入接口** | `services/integrations/mcp_servers.py:1` | 只能运维用 `MCP_SERVERS` 声明，或平台超管从市场装进受管目录 |
 | MCP 客户端在**宿主**起子进程 | `services/integrations/mcp_client.py:1` | 所以「让技能产出一个 stdio MCP 并直接跑」等于在宿主跑任意代码 |
-| 执行器是 Docker 隔离 | `rust-executor/`、`services/tooling/tool_executor.py` | 与上面那条是**两条完全不同的执行面**，不能混 |
+| 执行器是 Docker 隔离 | `rust-executor/`、`services/tooling/core/executor.py` | 与上面那条是**两条完全不同的执行面**，不能混 |
 | 内置技能是 markdown | `services/skills_catalog/builtin_skills.py:1` | 资源文件不复制、由执行器镜像提供；技能正文引用镜像里的路径 |
 | 技能包可带资源 | `services/skills_catalog/skill_package.py` | 市场安装的技能包可以带 `skills/`、`agents/` 等静态文件 |
 

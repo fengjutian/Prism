@@ -244,7 +244,7 @@ def invalid(message):
 
 
 def snapshot(files, grant_key):
-    from app.services.tooling.local_directory import _read_local_bytes
+    from app.services.tooling.workspace.local_directory import _read_local_bytes
 
     result = {}
     total = 0
@@ -258,7 +258,7 @@ def snapshot(files, grant_key):
 
 
 def read_many(arguments, grant_key):
-    from app.services.tooling.local_directory import read_local_file
+    from app.services.tooling.workspace.local_directory import read_local_file
 
     remaining = 24000
     result = []
@@ -278,7 +278,7 @@ _previews = {}
 
 
 def preview_authorized(owner, grant_key):
-    from app.services.tooling.local_directory import local_directory_grant_key
+    from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
     if local_directory_grant_key() != grant_key:
         return False
@@ -293,8 +293,8 @@ def preview_authorized(owner, grant_key):
 
 def preview(name, arguments, owner, grant_key):
     if name == FRESHNESS:
-        from app.services.tooling.local_directory import _read_local_bytes
-        from app.services.tooling.preview_bundle import bundle
+        from app.services.tooling.preview.bundle import bundle
+        from app.services.tooling.workspace.local_directory import _read_local_bytes
 
         with _lock:
             active = _previews.get(owner)
@@ -325,7 +325,7 @@ def preview(name, arguments, owner, grant_key):
     with _lock:
         old = _previews.get(owner)
         if name == REFRESH:
-            from app.services.tooling.preview_bundle import bundle
+            from app.services.tooling.preview.bundle import bundle
 
             if not old or old[3] != grant_key or not preview_authorized(owner, grant_key):
                 raise invalid("请先在当前授权目录启动预览")
@@ -352,7 +352,7 @@ def preview(name, arguments, owner, grant_key):
                 conn.close()
         if name == START:
             entry = arguments["entry"]
-            from app.services.tooling.preview_bundle import bundle
+            from app.services.tooling.preview.bundle import bundle
 
             paths = arguments.get("files") or bundle(entry, grant_key)["files"]
             files = snapshot(paths, grant_key)

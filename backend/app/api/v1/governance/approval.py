@@ -46,7 +46,7 @@ from app.services.governance.approvals import (
     approve_step,
     reject_approval,
 )
-from app.services.tooling.tool_gateway import ToolCallOutcome, ToolGateway
+from app.services.tooling.core.gateway import ToolCallOutcome, ToolGateway
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200

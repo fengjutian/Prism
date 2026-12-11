@@ -93,7 +93,7 @@ EXECUTOR_TIMEOUT_SECONDS=300
 产出 `/opt/oaos/templates/docx/{report,proposal,weekly,minutes}.docx` 与
 `/opt/oaos/templates/pptx/corp-16x9.pptx`。仓库里不存二进制——模板就是代码，
 改字号/页边距/章节骨架都在 PR 里可评审。路径常量在
-`backend/app/services/tooling/office_templates.py`，与技能正文、Dockerfile 三处由测试断言一致。
+`backend/app/services/tooling/office/templates.py`，与技能正文、Dockerfile 三处由测试断言一致。
 
 ## 边界（不做什么）
 

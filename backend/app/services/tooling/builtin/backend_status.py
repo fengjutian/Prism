@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 from app.core.config import settings
 from app.core.version import current_version
-from app.services.tooling.local_directory import local_directory_grant_key
+from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 STARTED_AT = datetime.now(UTC).isoformat()
 BUILD = current_version()

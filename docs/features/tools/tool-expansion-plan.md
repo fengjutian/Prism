@@ -38,7 +38,7 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 
 ## 3. 根目录与权限模型
 
-文件工具全部落在**已有的本地目录沙箱**上（`services/tooling/local_directory.py`）：
+文件工具全部落在**已有的本地目录沙箱**上（`services/tooling/workspace/local_directory.py`）：
 
 - 根目录由 `LOCAL_DIRECTORY_CONFIG_FILE` 指向的授权目录决定，换目录即换根；
 - 门禁在 `PolicyEngine`：`agent.local_directory_access ∈ {read, edit}` 且

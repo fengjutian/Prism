@@ -15,7 +15,7 @@ from app.models.entities import Skill, ToolDefinition
 from app.services.governance.policy import PolicyEngine
 from app.services.skills_catalog import skill_source
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
-from app.services.tooling import skill_tools
+from app.services.tooling.builtin import skills as skill_tools
 
 SKILL_MD = """---
 name: demo-skill

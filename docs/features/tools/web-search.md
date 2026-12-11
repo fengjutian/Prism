@@ -1,6 +1,6 @@
 # 联网检索（web_search / web_fetch）
 
-> 状态：**已实现**（`backend/app/services/tooling/web_tools.py`；默认放行、只读；
+> 状态：**已实现**（`backend/app/services/tooling/builtin/web.py`；默认放行、只读；
 > `web_search` 需配置搜索服务后才注册）
 > 关联：[browser-automation.md](browser-automation.md)（要交互时用 `browser.*`）、
 > [tool-catalog.md](tool-catalog.md)（出厂「联网」目录）

@@ -31,8 +31,8 @@ from app.services.agents.agent_runtime import AgentRuntime
 from app.services.agents.subagents import SPAWN_TOOL_NAME
 from app.services.audit.service import AuditService
 from app.services.governance.approvals import ApprovalRequired, approve_step
-from app.services.tooling.ask_user import ASK_USER_TOOL
-from app.services.tooling.tool_gateway import ToolCallOutcome
+from app.services.tooling.builtin.ask_user import ASK_USER_TOOL
+from app.services.tooling.core.gateway import ToolCallOutcome
 
 router = APIRouter(prefix="/api/v1", tags=["approvals"], dependencies=[Depends(get_principal)])
 

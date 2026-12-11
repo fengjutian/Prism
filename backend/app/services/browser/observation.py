@@ -2,7 +2,7 @@
 
 import json
 
-from app.services.tooling.preview_checks import save_evidence
+from app.services.tooling.preview.checks import save_evidence
 
 NETWORK = """(() => {
   const rows = performance.getEntriesByType('resource');

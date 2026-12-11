@@ -16,8 +16,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.services.memory_store.tools import MEMORY_SEARCH_TOOL, run_memory_tool
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
-from app.services.tooling.web_tools import (
+from app.services.tooling.builtin.web import (
     SEARCH_KEY_SECRET,
     WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL,
@@ -26,6 +25,7 @@ from app.services.tooling.web_tools import (
     run_web_tool,
     web_search_available,
 )
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 
 
 def _run(coro):
@@ -217,7 +217,7 @@ def test_fetch_fingerprint_follows_the_returned_text_not_the_html():
 
 def test_fetch_accepts_no_client_supplied_timestamp_or_hash():
     """模型不能把时间/指纹塞进参数——schema 只有 url 与 max_chars。"""
-    from app.services.tooling.web_tools import _FETCH_SCHEMA
+    from app.services.tooling.builtin.web import _FETCH_SCHEMA
 
     assert set(_FETCH_SCHEMA["properties"]) == {"url", "max_chars"}
     assert _FETCH_SCHEMA.get("additionalProperties") is False
@@ -310,7 +310,7 @@ def search_secret(client, monkeypatch):
 
 
 def test_search_key_prefers_the_tenant_secret(search_secret, monkeypatch):
-    from app.services.tooling.web_tools import search_key
+    from app.services.tooling.builtin.web import search_key
 
     monkeypatch.setattr(settings, "web_search_api_key", "env-key")
     with SessionLocal() as db:

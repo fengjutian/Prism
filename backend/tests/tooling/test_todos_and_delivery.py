@@ -11,19 +11,19 @@ import pytest
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Run, ToolArtifact, ToolInvocation, now_utc
-from app.services.tooling.delivery import (
+from app.services.tooling.builtin.delivery import (
     DELIVER_TOOL,
     FILES_TOOL,
     ensure_deliver_tool,
     run_deliver_tool,
     run_files_tool,
 )
-from app.services.tooling.todos import (
+from app.services.tooling.builtin.todos import (
     TODO_TOOL,
     ensure_todo_tool,
     run_write_todos,
 )
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 
 
 def test_todos_are_normalized_and_counted():

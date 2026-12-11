@@ -7,7 +7,7 @@ import pytest
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition
-from app.services.tooling import tool_executor
+from app.services.tooling.core import executor as tool_executor
 
 
 def _tool(

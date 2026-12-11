@@ -22,7 +22,7 @@ from app.schemas.dto import PluginRead, PluginSkillImportRead, ToolRead
 from app.services.audit.service import AuditService
 from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
-from app.services.tooling.tool_registry import ToolRegistry
+from app.services.tooling.core.registry import ToolRegistry
 
 router = APIRouter()
 

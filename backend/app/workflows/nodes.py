@@ -276,7 +276,7 @@ class NodeExecutor:
     # ------------------------------------------------------------------
 
     async def _run_tool(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
-        from app.services.tooling.tool_gateway import ToolGateway
+        from app.services.tooling.core.gateway import ToolGateway
 
         tool_name = str(node.get("tool"))
         arguments = dsl.resolve(node.get("input") or {}, scope)

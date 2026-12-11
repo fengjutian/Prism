@@ -157,9 +157,9 @@
 | Agent 配置版本 | 保存后自动存版、手动里程碑、回滚（只改快照字段） | `services/agents/agent_versions.py`、`api/v1/agents/agent_version.py`、`frontend/src/features/agents/AgentEditor.tsx` |
 | Agent 发布 / 灰度 | 发布快照、stable/canary 两通道、按会话粘性分流、转正与撤回 | `services/agents/agent_releases.py`、`api/v1/agents/agent_release.py`、`agent_runtime.py` |
 | Secret | AES-256-GCM 存储、Agent 级绑定、`{{secret:NAME}}` 参数替换、只记名称的审计 | `services/governance/secrets.py`、`api/v1/governance/secret.py`、`tooling/tool_gateway.py` |
-| 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tooling/tool_gateway.py`、`tool_executor.py` |
-| 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tooling/tool_offload.py`、`agent_runtime.py` |
-| 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/tool_executor.py`、`services/artifacts/service.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
+| 工具治理 | 注册 → JSON Schema → policy → 审计 → 执行；内建白名单 | `services/tooling/core/gateway.py`、`tool_executor.py` |
+| 大 payload 旁路 | 结果剥离 + `artifact.read` 取回，模型上下文不被撑爆 | `services/tooling/core/offload.py`、`agent_runtime.py` |
+| 隔离执行器 | Docker 沙箱、产物收集、只读输入挂载（仅本租户产物）、产物中心界面 | `services/tooling/core/executor.py`、`services/artifacts/service.py`、`rust-executor/src/docker.rs`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | MCP | stdio 客户端、连接池、串行化、空闲回收 | `services/integrations/mcp_client.py`、`mcp_pool.py` |
 | 运行 | 运行记录、事件流、SSE、断线续传 | `api/v1/execution/run.py`、`services/execution/run_stream.py` |
 | 定时任务 | cron 表达式、进程内调度、执行记录 | `services/scheduling/cron.py`、`cron_scheduler.py`、`api/v1/execution/cron.py` |
@@ -176,15 +176,15 @@
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
 | 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/artifacts/workspace_search.py`、`api/v1/knowledge/search.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
-| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` / `chart-authoring` 四份任务技能，配套模板与图表脚本由构建生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office_exec.py`、`services/tooling/office_templates.py`、`services/tooling/office_charts.py`、`docker/executor-office/` |
-| 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office_charts.py`、`app/builtin_skills/chart-authoring/` |
-| 调研证据表 | `evidence.json` → xlsx（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色；缺来源直接拒绝） | `docker/executor-office/evidence/render_evidence.py`、`services/tooling/office_evidence.py`、`app/builtin_skills/market-research/` |
+| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` / `chart-authoring` 四份任务技能，配套模板与图表脚本由构建生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office/execution.py`、`services/tooling/office/templates.py`、`services/tooling/office/charts.py`、`docker/executor-office/` |
+| 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office/charts.py`、`app/builtin_skills/chart-authoring/` |
+| 调研证据表 | `evidence.json` → xlsx（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色；缺来源直接拒绝） | `docker/executor-office/evidence/render_evidence.py`、`services/tooling/office/evidence.py`、`app/builtin_skills/market-research/` |
 | 版面核对信号 | 回灌图片时把**张数**告诉模型；模型不支持图像时明说"没送到"，并要求交付时标注未核版面 | `services/agents/agent_runtime.py`（`_attach_workspace_images`）、[binary-guard.md](execution/binary-guard.md) |
 | Agent 模板 | 内置角色库（297 个角色，含 4 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
-| 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/skill_tools.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
+| 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/builtin/skills.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/artifacts/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
 | Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona.py`、`frontend/src/features/agents/PersonaPicker.tsx` |
-| 代码仓库 | 状态 / 差异 / 提交记录 + 暂存与提交；范围由 `GIT_REPOSITORY_ROOTS` 划定，留空即不开放 | `services/git/`、`services/tooling/git_tools.py`、`api/v1/execution/git.py`、`frontend/src/features/git/GitPanel.tsx` |
+| 代码仓库 | 状态 / 差异 / 提交记录 + 暂存与提交；范围由 `GIT_REPOSITORY_ROOTS` 划定，留空即不开放 | `services/git/`、`services/tooling/builtin/git.py`、`api/v1/execution/git.py`、`frontend/src/features/git/GitPanel.tsx` |
 | 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/v1/knowledge/knowledge.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/conversations/chat_attachments.py`、`api/routes.py` |
 | 模型能力 | 能力标记、推理力度适配、OpenAI 兼容目录探测 | `core/model_capabilities.py`、`services/model_providers/` |
@@ -200,7 +200,7 @@
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/governance/rate_limit.py` |
 | 审计 | 只追加 + 哈希链 + **外部锚定**（db / file / http，能检出尾部删除） | `services/audit/chain.py`、`services/audit/anchor.py`、`api/tool_routes.py` |
 | 资源级授权 | ABAC 规则（主体/资源属性等值匹配、deny 优先、按资源类型显式开启）、`owner_id` + `labels`、`/abac/check` | `services/governance/abac.py`、`api/v1/governance/abac.py`、`models/entities.py` `AbacRule` |
-| 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/tool_gateway.py`、`api/v1/integrations/gateway.py` |
+| 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/core/gateway.py`、`api/v1/integrations/gateway.py` |
 | 审计视图 | 前缀筛选（通配符转义）、动作清单、哈希链校验 | `services/audit/service.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/conversations/slash.py`、`api/v1/conversations/slash.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |

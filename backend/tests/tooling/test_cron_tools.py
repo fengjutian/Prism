@@ -12,7 +12,7 @@ import pytest
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import CronJob
-from app.services.tooling.cron_tools import (
+from app.services.tooling.builtin.cron import (
     CRON_CREATE_TOOL,
     CRON_DELETE_TOOL,
     CRON_LIST_TOOL,
@@ -20,7 +20,7 @@ from app.services.tooling.cron_tools import (
     ensure_cron_tools,
     run_cron_tool,
 )
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 
 
 def _create(db, agent_id: str, name: str = "每日巡检") -> dict:

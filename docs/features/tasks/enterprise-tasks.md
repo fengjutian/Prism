@@ -111,7 +111,7 @@
 | 模板资产 | 技能包资源落盘 `Skill.package_dir`（[skill-packages.md](../tools/skill-packages.md)） | **内置技能刻意不带宽资源**（资源在镜像里）；模板没有进容器通道 | 模板跟随镜像（首选）或跟随技能包（自定义），两条路都写进子文档 |
 | 执行环境 | `EXECUTOR_OFFICE_IMAGE` 门控的 office 镜像（`config.py:601`） | 图表能力要 `--build-arg CHARTS=on`；无 graphviz / ffmpeg | 扩镜像，不新增镜像种类（见 §3.5） |
 | 产物 | `ToolArtifact`（`models/entities.py:1265`）+ 下载 + docx 预览 | 5 MB / 20 份上限；视频无预览；无「交付规格」记录 | 小产物走现状；大产物单独立项（§5）；预览按扩展名加转换器 |
-| 检索 | `web_search`（tavily/serper/bocha，`services/tooling/web_tools.py:187`）、`web_fetch`、`knowledge_search` | 无来源登记、无抓取时间、无站点限定、无并发 | 证据表产物 + 工作流并发（market-research 子文档） |
+| 检索 | `web_search`（tavily/serper/bocha，`services/tooling/builtin/web.py:187`）、`web_fetch`、`knowledge_search` | 无来源登记、无抓取时间、无站点限定、无并发 | 证据表产物 + 工作流并发（market-research 子文档） |
 | 编排 | 工作流 DSL（11 类节点）+ 子代理 + cron | 缺任务级模板 | 用工作流定义「调研流水线」，不新增引擎 |
 | 治理 | 策略 / 审批 / 配额 / 敏感级 / 审计 | 缺**任务级预算**（搜索次数、出图张数、视频时长） | 用既有工具调用配额近似，专用预算列为 P2 |
 
@@ -306,7 +306,7 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 | 图表技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` + `docker/executor-office/charts/render_chart.py` | ✅（镜像需 `--build-arg CHARTS=on`；示意图未做） |
 | 证据表渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名/状态/超链接） | ✅ |
 | 版面核对信号 | `_attach_workspace_images` 把图片张数与「没送到」都告诉模型 | ✅（`visually_reviewed` 仍是模型声明，平台侧可查事实是事件与注入消息） |
-| 模板身份（单一事实来源） | `backend/app/services/tooling/office_templates.py` | ✅ |
+| 模板身份（单一事实来源） | `backend/app/services/tooling/office/templates.py` | ✅ |
 | 模板生成器 | `docker/executor-office/templates/build_templates.py`（构建镜像时生成 4 套 docx + 1 套 pptx） | ✅ |
 | 镜像接线 | `docker/executor-office/Dockerfile`（COPY + RUN，模板不进 git） | ✅ |
 | 技能门控 | `BUILTIN_REQUIREMENTS`：四份任务技能都依赖 `EXECUTOR_OFFICE_IMAGE` | ✅ |

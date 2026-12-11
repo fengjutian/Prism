@@ -15,7 +15,8 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.services.git import git_available
-from app.services.tooling import git_tools, skill_tools
+from app.services.tooling.builtin import git as git_tools
+from app.services.tooling.builtin import skills as skill_tools
 
 
 def _git(repo: Path, *args: str) -> str:

@@ -37,10 +37,10 @@
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|---|
-| `artifact.read` | 读取被旁路的工具结果切片 | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/tool_offload.py` |
+| `artifact.read` | 读取被旁路的工具结果切片 | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/core/offload.py` |
 | `artifact.list` | 列出本会话被旁路的结果（找回 `invocation_id`） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | 同上 |
-| `current_time` | 当前时间 + 时区 + 中英文星期（移植自 octop-harness） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/current_time.py` |
-| `echo` | 回显文本，调试用 | builtin | ❌ | ❌ | **手工注册** | `services/tooling/tool_executor.py` |
+| `current_time` | 当前时间 + 时区 + 中英文星期（移植自 octop-harness） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/builtin/current_time.py` |
+| `echo` | 回显文本，调试用 | builtin | ❌ | ❌ | **手工注册** | `services/tooling/core/executor.py` |
 
 ### 1.2 记忆
 
@@ -54,7 +54,7 @@
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|---|
-| `knowledge_search` | 检索知识库分块，返回带 `citation` 的命中 | builtin | ✅ | ✅ | 自动（租户有知识库时） | 网关分支 `services/tooling/tool_gateway.py` |
+| `knowledge_search` | 检索知识库分块，返回带 `citation` 的命中 | builtin | ✅ | ✅ | 自动（租户有知识库时） | 网关分支 `services/tooling/core/gateway.py` |
 
 > 会话级知识注入不依赖这个工具（见 `services/conversations/conversation_knowledge.py`）；
 > 工具只在模型想主动多查一轮时用。没有库的租户不注册它——注册了也只会白调一轮。
@@ -64,17 +64,17 @@
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册条件 | 实现 |
 |---|---|---|---|---|---|---|
-| `web_fetch` | 抓公网 URL，抽正文纯文本（拒私网、不跟 302） | builtin | ✅ | ✅ | `WEB_FETCH_ENABLED=true`（默认） | `services/tooling/web_tools.py` |
+| `web_fetch` | 抓公网 URL，抽正文纯文本（拒私网、不跟 302） | builtin | ✅ | ✅ | `WEB_FETCH_ENABLED=true`（默认） | `services/tooling/builtin/web.py` |
 | `web_search` | 检索词 → 标题 / 链接 / 摘要 | builtin | ✅ | ✅ | 需 `WEB_SEARCH_PROVIDER` + `WEB_SEARCH_API_KEY` | 同上 |
 
 ### 1.5 本地文件（桌面授权目录）
 
 | 工具 | 作用 | 执行 | 只读 | 默认放行 | 注册条件 | 实现 |
 |---|---|---|---|---|---|---|
-| `local_directory.list` | 列目录（相对路径、最多 4 层） | builtin | ✅ | ❌ | `LOCAL_DIRECTORY_CONFIG_FILE` 已配置 | `services/tooling/local_directory_tree.py` |
+| `local_directory.list` | 列目录（相对路径、最多 4 层） | builtin | ✅ | ❌ | `LOCAL_DIRECTORY_CONFIG_FILE` 已配置 | `services/tooling/workspace/directory_tree.py` |
 | `local_directory.glob` | 按通配模式找文件（`**/*.tsx`） | builtin | ✅ | ❌ | 同上 | 同上 |
 | `local_directory.grep` | 按正则搜文件内容，返回路径/行号/该行 | builtin | ✅ | ❌ | 同上 | 同上 |
-| `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | 同上 | `services/tooling/local_directory.py` |
+| `local_directory.read` | 读授权目录里的 UTF-8 文本 | builtin | ✅ | ❌ | 同上 | `services/tooling/workspace/local_directory.py` |
 | `local_directory.read_document` | 把一个文件读进对话：PDF / docx / xlsx / HTML 抽文本（分页，单次 ≤ 12000 字符）；**图片登记成产物进视觉通道，并用 OCR 兜底** | builtin | ✅ | ❌ | 同上 | 同上（复用 `knowledge_base/parsing.py` 与 `knowledge_base/ocr.py`） |
 | `local_directory.edit` | 按片段替换（要求唯一命中，或 `all=true`） | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
 | `local_directory.modify` | 覆盖已有文件 | builtin | ❌ | ❌ | 同上 + Agent 有写授权 | 同上 |
@@ -94,7 +94,7 @@
 | `git.unstage` | 取消暂存 | ❌ | 同上 |
 | `git.commit` | 提交 | ❌ | 同上 |
 
-实现：`services/tooling/git_tools.py`（子进程 + 仓库根白名单）。
+实现：`services/tooling/builtin/git.py`（子进程 + 仓库根白名单）。
 
 ### 1.7 浏览器
 
@@ -121,7 +121,7 @@
 | `skill.remove` | 卸载 | ❌ |
 
 注册条件：`SKILL_MANAGER_TOOLS_ENABLED=true`（默认关；同样是租户级运行时设置键，
-界面上打开即注册）。实现：`services/tooling/skill_tools.py`。
+界面上打开即注册）。实现：`services/tooling/builtin/skills.py`。
 
 ### 1.9 办公
 
@@ -129,13 +129,13 @@
 |---|---|---|---|
 | `office.exec` | 在 Office 镜像里执行命令，生成 / 修改 / 校验 docx、xlsx、pptx；成品写进 `/workspace/output/` 自动收集为产物 | ❌ | `EXECUTOR_OFFICE_IMAGE` 已配置 |
 
-实现：`services/tooling/office_exec.py`（Docker 执行器 + 输入产物只读挂载）。
+实现：`services/tooling/office/execution.py`（Docker 执行器 + 输入产物只读挂载）。
 
 ### 1.10 协作
 
 | 工具 | 作用 | 只读 | 注册方式 | 实现 |
 |---|---|---|---|---|
-| `agent_list` | 列出当前租户里的 Agent（id / 名字 / 描述 / 模型），派活前先看清楚 | ✅ | 自动 | `services/tooling/agents_tools.py` |
+| `agent_list` | 列出当前租户里的 Agent（id / 名字 / 描述 / 模型），派活前先看清楚 | ✅ | 自动 | `services/tooling/builtin/agents.py` |
 | `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | 自动（注册）/ 需人工授权 | 网关分支 + `services/agents/subagents.py` |
 
 > `spawn_subagent` 会被自动注册，但**策略仍是 deny-by-default**：派活等于以另一个
@@ -146,8 +146,8 @@
 
 | 工具 | 作用 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|
-| `write_todos` | 维护任务待办清单（完整清单 → 计数与下一步提示；落 `conversations.todos`，每轮注入） | ❌ | ✅ | 自动 | `services/tooling/todos.py` |
-| `send_file_to_user` | 把一份产物交付给用户，返回可下载链接 | ❌ | ✅ | 自动 | `services/tooling/delivery.py` |
+| `write_todos` | 维护任务待办清单（完整清单 → 计数与下一步提示；落 `conversations.todos`，每轮注入） | ❌ | ✅ | 自动 | `services/tooling/builtin/todos.py` |
+| `send_file_to_user` | 把一份产物交付给用户，返回可下载链接 | ❌ | ✅ | 自动 | `services/tooling/builtin/delivery.py` |
 | `artifact.files` | 列出本会话生成过的产物（artifact_id / 文件名 / 大小 / 下载地址） | ✅ | ✅ | 自动 | 同上 |
 
 > `artifact.files` 是交付的**反向查找**：上下文裁掉之后，模型仍能把
@@ -163,7 +163,7 @@
 
 | 工具 | 作用 | 只读 | 默认放行 | 实现 |
 |---|---|---|---|---|
-| `cronjob.list` | 列这个 Agent 的定时任务 | ✅ | ✅ | `services/tooling/cron_tools.py` |
+| `cronjob.list` | 列这个 Agent 的定时任务 | ✅ | ✅ | `services/tooling/builtin/cron.py` |
 | `cronjob.create` | 建任务：按 cron 周期性跑一段提示词 | ❌ | ❌ | 同上 |
 | `cronjob.update` | 改名称 / 提示词 / cron / 启用状态 | ❌ | ❌ | 同上 |
 | `cronjob.delete` | 删除任务 | ❌ | ❌ | 同上 |
@@ -177,7 +177,7 @@
 
 | 工具 | 作用 | 只读 | 默认放行 | 注册方式 | 实现 |
 |---|---|---|---|---|---|
-| `ask_user_question` | 在决策岔路口问用户，运行暂停到用户回答后按答案续跑 | ❌ | ✅ | 自动（`requires_approval=true`） | `services/tooling/ask_user.py` |
+| `ask_user_question` | 在决策岔路口问用户，运行暂停到用户回答后按答案续跑 | ❌ | ✅ | 自动（`requires_approval=true`） | `services/tooling/builtin/ask_user.py` |
 
 > 每次调用都会落一条 `ToolApproval` 并让运行进入 `waiting_approval`；
 > 回答走 `POST /api/v1/approvals/{id}/answer`，**不执行工具本体**，
@@ -240,7 +240,7 @@ deny-by-default——注册与授权是两件事。
 
 ## 5. 出厂工具目录
 
-`services/tooling/tool_catalog.py` 的 `BUILTIN_CATALOGS`（应用目录 = 覆盖
+`services/tooling/core/catalog.py` 的 `BUILTIN_CATALOGS`（应用目录 = 覆盖
 `agents.tool_names`）：
 
 | 目录 | 工具 |

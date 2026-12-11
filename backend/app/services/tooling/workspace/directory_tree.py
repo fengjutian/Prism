@@ -31,7 +31,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
-from app.services.tooling.local_directory import (
+from app.services.tooling.workspace.local_directory import (
     _directory_snapshot,
     _file_parts,
     read_local_file,

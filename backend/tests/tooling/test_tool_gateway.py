@@ -10,7 +10,7 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import engine
-from app.services.tooling import tool_gateway
+from app.services.tooling.core import gateway as tool_gateway
 
 
 def _invoke(client, agent, tool_name, arguments, **extra):

@@ -17,7 +17,7 @@
 | 名字 | 代码位置 | 管什么 | 本文关系 |
 |---|---|---|---|
 | AI 网关 | `backend/app/services/model_providers/gateway.py` | 出站调模型：选路、重试、熔断、token 配额 | 无关 |
-| 工具网关 | `backend/app/services/tooling/tool_gateway.py` | 受控执行链：Schema → 策略 → 审计 → 执行 | 无关 |
+| 工具网关 | `backend/app/services/tooling/core/gateway.py` | 受控执行链：Schema → 策略 → 审计 → 执行 | 无关 |
 | **IM 渠道网关** | **本文，新增 `gateway/` 独立包** | **入站 IM 平台：验签、解析、调度、回复、推送** | 就是它 |
 
 为了避免和 `GATEWAY_*`（AI 网关的熔断/路由开关）撞车，本包的**包名**与**环境变量前缀**都和它分开：

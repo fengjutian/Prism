@@ -52,7 +52,7 @@ RUN chmod 0755 /opt/oaos/evidence/render_evidence.py
 # 模板：**构建时生成**，仓库里不存二进制（模板是代码，改了要能评审）。
 # 产物：/opt/oaos/templates/docx/{report,proposal,weekly,minutes}.docx
 #       /opt/oaos/templates/pptx/corp-16x9.pptx
-# 路径与 backend/app/services/tooling/office_templates.py 的常量一致，测试会断言。
+# 路径与 backend/app/services/tooling/office/templates.py 的常量一致，测试会断言。
 COPY docker/executor-office/templates/build_templates.py /opt/oaos/office-templates/build_templates.py
 RUN python3 /opt/oaos/office-templates/build_templates.py --out /opt/oaos/templates
 

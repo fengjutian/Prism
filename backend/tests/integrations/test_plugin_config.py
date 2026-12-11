@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.models.entities import ToolDefinition
 from app.services.integrations import plugin_config, plugins
-from app.services.tooling import tool_executor
+from app.services.tooling.core import executor as tool_executor
 
 SCHEMA = {
     "type": "object",

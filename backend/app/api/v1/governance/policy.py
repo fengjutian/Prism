@@ -19,7 +19,7 @@ from app.db.session import get_db
 from app.models.entities import Agent, PolicyRule
 from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead
 from app.services.audit.service import AuditService
-from app.services.tooling.tool_validation import assert_approval_flow
+from app.services.tooling.core.validation import assert_approval_flow
 
 router = APIRouter()
 

@@ -25,7 +25,7 @@ from app.services.agents.subagents import SPAWN_TOOL_NAME
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import STATUS_FAILED, STATUS_RUNNING, STATUS_WAITING_APPROVAL, finalize_failure
 from app.services.governance.approvals import APPROVAL_PENDING, pending_info
-from app.services.tooling.tool_gateway import ToolCallOutcome
+from app.services.tooling.core.gateway import ToolCallOutcome
 
 APPROVAL_ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

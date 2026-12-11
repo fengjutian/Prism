@@ -100,7 +100,7 @@
 | `content_sha256` | 内容指纹 | 对**抽取后的正文**取哈希（不是原始 HTML，否则改个 ad 就变） |
 | `requested_url` + `final_url` | 区分「想抓的」与「抓到的」 | 现在不跟随 302，两者会相同；保留字段以便未来放开跳转时仍有据可查 |
 
-落地方式：`services/tooling/web_tools.py` 的 `_fetch()` 直接多返回这四个字段。
+落地方式：`services/tooling/builtin/web.py` 的 `_fetch()` 直接多返回这四个字段。
 既有字段语义**逐字未变**（`url` 仍是最终地址），schema 仍然只有 `url` / `max_chars`，
 所以模型没有任何入口去伪造时间或指纹——测试里有一条专门断言这一点。
 
@@ -143,7 +143,7 @@ render(tool)            office.exec 生成 docx 报告 + xlsx 证据表
 |---|---|---|
 | 搜索次数 | `tool_call_quota`：按 `agent` × `web_search` × 天 | ✅ 已实现（[tool-call-quota.md](../governance/tool-call-quota.md)） |
 | 抓取次数 | 同上，`web_fetch` 单独计数 | ✅ |
-| 单次搜索条数 | 工具 schema `limit ≤ 10`（`services/tooling/web_tools.py:67`） | ✅ |
+| 单次搜索条数 | 工具 schema `limit ≤ 10`（`services/tooling/builtin/web.py:67`） | ✅ |
 | 子问题数 | 工作流定义里写死 ≤6 | ✅（DSL 层） |
 | 金额 | 抓取本身免费，但 token 计入运行成本 | ✅ 已有 |
 
@@ -239,8 +239,8 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 | 交付物 | 位置 | 状态 |
 |---|---|---|
 | 技能正文 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅ 拆问题 / 检索纪律 / 证据表 schema / 交叉验证规则 / 报告结构 / 不可信输入处置 |
-| 证据字段 | `web_fetch` 返回 `fetched_at` / `content_sha256` / `requested_url` / `final_url`（`services/tooling/web_tools.py`） | ✅ 服务端生成，schema 只有 `url` / `max_chars`，模型无法伪造 |
-| 证据渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色）；路径常量 `services/tooling/office_evidence.py` | ✅ |
+| 证据字段 | `web_fetch` 返回 `fetched_at` / `content_sha256` / `requested_url` / `final_url`（`services/tooling/builtin/web.py`） | ✅ 服务端生成，schema 只有 `url` / `max_chars`，模型无法伪造 |
+| 证据渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色）；路径常量 `services/tooling/office/evidence.py` | ✅ |
 | 专家包 | `experts.json` 的 `market-analyst`（含子代理「检索员」「事实核查员」）+ 中英模板 | ✅ |
 | 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能；`tests/tooling/test_web_tools.py`：证据字段可复算、指纹只跟正文；`tests/skills/test_office_evidence.py`：缺来源/重复 id/枚举非法一律拒绝，产物带超链接与着色 | ✅ |
 

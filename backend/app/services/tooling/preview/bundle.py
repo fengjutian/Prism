@@ -7,8 +7,8 @@ from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
 from app.core.errors import AppError
-from app.services.tooling.local_directory import _read_local_bytes
-from app.services.tooling.workspace_actions import invalid
+from app.services.tooling.workspace.actions import invalid
+from app.services.tooling.workspace.local_directory import _read_local_bytes
 
 
 def css_urls(text):

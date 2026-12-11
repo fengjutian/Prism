@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.tooling import office_templates
+from app.services.tooling.office import templates as office_templates
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUILDER = REPO_ROOT / "docker" / "executor-office" / "templates" / "build_templates.py"

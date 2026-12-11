@@ -16,7 +16,7 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.integrations import plugins
-from app.services.tooling import tool_executor
+from app.services.tooling.core import executor as tool_executor
 
 # 一个最小可用的插件实现：回显 text。
 ECHO_PLUGIN = """
@@ -409,7 +409,7 @@ def test_restricted_agent_runs_compatible_plugin_only_in_executor(client, agent,
     from types import SimpleNamespace
 
     from app.services.execution.executor_client import ExecutorClient
-    from app.services.tooling import tool_executor
+    from app.services.tooling.core import executor as tool_executor
 
     _write_plugin(plugin_root, "demo", ECHO_PLUGIN, {"command": ["python", "main.py"]})
     monkeypatch.setattr(settings, "executor_enabled", True)

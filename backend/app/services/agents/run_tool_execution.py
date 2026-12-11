@@ -23,22 +23,22 @@ from app.services.model_providers.model_gateway import (
     ModelReply,
     ToolCall,
 )
-from app.services.tooling.tool_gateway import (
+from app.services.tooling.core.gateway import (
     STATUS_SUCCEEDED,
     ToolCallOutcome,
     ToolGateway,
 )
-from app.services.tooling.tool_offload import (
+from app.services.tooling.core.offload import (
     artifact_tool_specs,
     offload_span,
     serialize_result,
     should_offload,
 )
-from app.services.tooling.tool_search import (
+from app.services.tooling.core.search import (
     TOOL_SEARCH_NAME,
     spec_name,
 )
-from app.services.tooling.tool_search import (
+from app.services.tooling.core.search import (
     search as search_tools,
 )
 

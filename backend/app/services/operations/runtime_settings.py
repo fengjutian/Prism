@@ -43,10 +43,10 @@ ACTION_DELETE = "runtime_settings.delete"
 # 改完要立刻重扫工具注册表的键：否则配好了也要等重启，工具页看不见。
 # 值 = (模块, 函数名)；函数内部自己判定条件（配置不全时就是空操作）。
 TOOL_SYNC_TARGETS: dict[str, tuple[str, str]] = {
-    "web_search_provider": ("app.services.tooling.web_tools", "ensure_web_tools"),
-    "web_search_endpoint": ("app.services.tooling.web_tools", "ensure_web_tools"),
+    "web_search_provider": ("app.services.tooling.builtin.web", "ensure_web_tools"),
+    "web_search_endpoint": ("app.services.tooling.builtin.web", "ensure_web_tools"),
     "browser_enabled": ("app.services.browser.tools", "ensure_browser_tools"),
-    "skill_manager_tools_enabled": ("app.services.tooling.skill_tools", "ensure_skill_tools"),
+    "skill_manager_tools_enabled": ("app.services.tooling.builtin.skills", "ensure_skill_tools"),
 }
 
 

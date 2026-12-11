@@ -12,7 +12,7 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
-from app.services.tooling.local_directory_tree import (
+from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
     GREP_TOOL_NAME,
     LIST_TOOL_NAME,

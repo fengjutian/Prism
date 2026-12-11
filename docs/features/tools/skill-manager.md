@@ -97,8 +97,8 @@ python "{{OCTOP_BUILTIN_SKILLS}}/skill-manager/scripts/manage_skills.py" install
 | 内容 | 位置 |
 | --- | --- |
 | 来源获取与安全解包 | `backend/app/services/skills_catalog/skill_source.py` |
-| 工具定义与执行 | `backend/app/services/tooling/skill_tools.py` |
-| 网关接线 | `backend/app/services/tooling/tool_gateway.py` |
+| 工具定义与执行 | `backend/app/services/tooling/builtin/skills.py` |
+| 网关接线 | `backend/app/services/tooling/core/gateway.py` |
 | 安装链复用 | `backend/app/services/skills_catalog/skill_package.py`（`install_from_directory`） |
 | 工具播种 | `backend/app/services/skills_catalog/builtin_skills.py`（`ensure_skill_tools`） |
 | 内置技能正文 | `backend/app/builtin_skills/skill-manager/SKILL.md` |

@@ -37,7 +37,7 @@
 
 ### 3.1 声明：工具自己声明要哪些输入
 
-`config.inputs` 是唯一的声明入口，注册时校验（`backend/app/services/tooling/tool_validation.py`
+`config.inputs` 是唯一的声明入口，注册时校验（`backend/app/services/tooling/core/validation.py`
 `_assert_executor_inputs`）：
 
 ```json

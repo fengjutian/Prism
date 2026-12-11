@@ -6,7 +6,7 @@
 
 ## 1. 问题
 
-工具的**执行实现**写死在代码里。`backend/app/services/tooling/tool_executor.py:53` 是这样一张表：
+工具的**执行实现**写死在代码里。`backend/app/services/tooling/core/executor.py:53` 是这样一张表：
 
 ```python
 BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
@@ -420,8 +420,8 @@ UI 是单文件 ESM、技能头能解析）。设计取舍见
 | `kind=skill`：把 SKILL.md 导进技能库 | `backend/app/services/integrations/plugin_skills.py` |
 | `kind=hook`：事件循环与失败放行 | `backend/app/services/integrations/plugin_hooks.py` |
 | 插件前端静态资源 | `backend/app/api/v1/tools/plugin_ui.py` |
-| 执行分支 | `backend/app/services/tooling/tool_executor.py`（`execution_type == "plugin"`） |
-| 钩子调用点 | `backend/app/services/tooling/tool_gateway.py` |
+| 执行分支 | `backend/app/services/tooling/core/executor.py`（`execution_type == "plugin"`） |
+| 钩子调用点 | `backend/app/services/tooling/core/gateway.py` |
 | 配置表 | `backend/app/models/entities.py`（`AgentToolConfig`）、`backend/alembic/versions/c4a71f9d3e28_add_agent_tool_configs.py` |
 | 钩子启用表 | `backend/app/models/entities.py`（`PluginHookBinding`）、`backend/alembic/versions/e6b2c7d41f05_add_plugin_hook_bindings.py` |
 | 接口 | `backend/app/api/v1/tools/plugins.py`、`plugin_config.py`、`plugin_hooks.py`、`plugin_ui.py`、`plugin_market.py` |

@@ -24,7 +24,7 @@ from app.schemas.tool_catalog_dto import (
     ToolCatalogRead,
     ToolCatalogWrite,
 )
-from app.services.tooling import tool_catalog
+from app.services.tooling.core import catalog as tool_catalog
 
 _ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},

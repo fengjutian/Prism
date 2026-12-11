@@ -16,15 +16,15 @@ from app.services.governance.policy import PolicyEngine
 from app.services.model_providers.model_gateway import (
     ToolCall,
 )
-from app.services.tooling.tool_gateway import (
+from app.services.tooling.core.gateway import (
     ToolCallOutcome,
 )
-from app.services.tooling.tool_offload import (
+from app.services.tooling.core.offload import (
     ARTIFACT_TOOL_NAMES,
     build_envelope,
 )
-from app.services.tooling.tool_registry import ToolRegistry
-from app.services.tooling.tool_search import (
+from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.core.search import (
     deferred_reference,
     spec_name,
     split_specs,

@@ -154,10 +154,10 @@
 
 | 关注点 | 位置 |
 |---|---|
-| 剥离判定、信封、取回、找回 | `backend/app/services/tooling/tool_offload.py` |
+| 剥离判定、信封、取回、找回 | `backend/app/services/tooling/core/offload.py` |
 | 内建工具注册（按租户懒注册） | `tool_offload.ensure_artifact_tools` |
 | 策略默认放行 | `backend/app/services/governance/policy.py`（无规则命中时） |
-| 网关执行分支 | `backend/app/services/tooling/tool_gateway.py`（`artifact.read` / `artifact.list`） |
+| 网关执行分支 | `backend/app/services/tooling/core/gateway.py`（`artifact.read` / `artifact.list`） |
 | 运行时旁路与规格注入 | `backend/app/services/agents/agent_runtime.py`（`_maybe_offload` / `_expose_artifact_tools`） |
 | 模型 | `tool_invocations.offloaded` / `result_chars` 两列（迁移 `b3d9a1c47e20`） |
 

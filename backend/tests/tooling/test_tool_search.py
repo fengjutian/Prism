@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from app.core.config import settings
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
-from app.services.tooling.tool_search import (
+from app.services.tooling.core.search import (
     DEFERRED_SUFFIX,
     TOOL_SEARCH_NAME,
     deferred_reference,

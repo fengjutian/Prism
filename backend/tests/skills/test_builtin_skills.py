@@ -24,7 +24,7 @@ from app.services.skills_catalog.builtin_skills import (
     ensure_builtin_skills,
 )
 from app.services.skills_catalog.skill_import import parse_skill_markdown
-from app.services.tooling.office_exec import (
+from app.services.tooling.office.execution import (
     OFFICE_EXEC_TOOL_NAME,
     OFFICE_RENDER_SCRIPT,
     ensure_office_exec_tool,
@@ -273,7 +273,7 @@ def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):
 
 def test_task_skill_texts_stay_within_their_layer(monkeypatch):
     """平台契约（模板路径、校验纪律）写进技能正文；工具细节留在 office-documents。"""
-    from app.services.tooling.office_templates import OFFICE_TEMPLATES_ROOT
+    from app.services.tooling.office.templates import OFFICE_TEMPLATES_ROOT
 
     document = (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
     deck = (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")

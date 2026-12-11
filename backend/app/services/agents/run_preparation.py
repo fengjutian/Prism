@@ -56,7 +56,7 @@ from app.services.model_providers.model_connection import require_vision_model
 from app.services.model_providers.registry import get_registry
 from app.services.persona.loader import render_runtime_persona
 from app.services.skills_catalog.skills import compose_system_prompt_parts
-from app.services.tooling.tool_offload import (
+from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
 

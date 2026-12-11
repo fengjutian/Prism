@@ -47,19 +47,32 @@ from app.services.integrations.plugin_config import resolve_config as resolve_pl
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
-from app.services.tooling.agents_tools import (
+from app.services.tooling.builtin.agents import (
     ACCESS_TOOL,
     AGENT_LIST_TOOL,
     ensure_access_tool,
     explain_access,
     run_agent_list,
 )
-from app.services.tooling.ask_user import ASK_USER_TOOL
-from app.services.tooling.cron_tools import CRON_TOOL_NAMES, run_cron_tool
-from app.services.tooling.current_time import CURRENT_TIME_TOOL
-from app.services.tooling.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
-from app.services.tooling.git_tools import GIT_TOOL_NAMES, run_git_tool
-from app.services.tooling.local_directory import (
+from app.services.tooling.builtin.ask_user import ASK_USER_TOOL
+from app.services.tooling.builtin.cron import CRON_TOOL_NAMES, run_cron_tool
+from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
+from app.services.tooling.builtin.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
+from app.services.tooling.builtin.git import GIT_TOOL_NAMES, run_git_tool
+from app.services.tooling.builtin.skills import SKILL_TOOL_NAMES, run_skill_tool
+from app.services.tooling.builtin.todos import TODO_TOOL
+from app.services.tooling.builtin.web import WEB_TOOL_NAMES, run_web_tool
+from app.services.tooling.core.executor import execute_tool
+from app.services.tooling.core.offload import (
+    ARTIFACT_LIST_TOOL_NAME,
+    ARTIFACT_READ_TOOL_NAME,
+    ARTIFACT_TOOL_NAMES,
+    ensure_artifact_tools,
+    list_offloaded,
+    read_slice,
+)
+from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.workspace.local_directory import (
     CREATE_TOOL_NAME,
     DOCUMENT_TOOL_NAME,
     DOWNLOAD_TOOL_NAME,
@@ -75,19 +88,6 @@ from app.services.tooling.local_directory import (
     modify_local_file,
     read_local_document,
 )
-from app.services.tooling.skill_tools import SKILL_TOOL_NAMES, run_skill_tool
-from app.services.tooling.todos import TODO_TOOL
-from app.services.tooling.tool_executor import execute_tool
-from app.services.tooling.tool_offload import (
-    ARTIFACT_LIST_TOOL_NAME,
-    ARTIFACT_READ_TOOL_NAME,
-    ARTIFACT_TOOL_NAMES,
-    ensure_artifact_tools,
-    list_offloaded,
-    read_slice,
-)
-from app.services.tooling.tool_registry import ToolRegistry
-from app.services.tooling.web_tools import WEB_TOOL_NAMES, run_web_tool
 from app.services.usage_reporting.quota import QuotaScope
 
 logger = logging.getLogger(__name__)
@@ -209,35 +209,35 @@ class ToolGateway:
             ensure_memory_tools(self._db)
         # 联网工具同理：按 WEB_* 配置决定注册哪几个（web_search 需要搜索服务）。
         if tool_name in WEB_TOOL_NAMES:
-            from app.services.tooling.web_tools import ensure_web_tools
+            from app.services.tooling.builtin.web import ensure_web_tools
 
             ensure_web_tools(self._db)
         # 时间工具是平台能力：被清理/迁移掉也要能自愈。
         if tool_name == CURRENT_TIME_TOOL:
-            from app.services.tooling.current_time import ensure_current_time_tool
+            from app.services.tooling.builtin.current_time import ensure_current_time_tool
 
             ensure_current_time_tool(self._db)
         # 待办与产物交付同样是平台能力：按需兜底注册。
         if tool_name == TODO_TOOL:
-            from app.services.tooling.todos import ensure_todo_tool
+            from app.services.tooling.builtin.todos import ensure_todo_tool
 
             ensure_todo_tool(self._db)
         if tool_name in {DELIVER_TOOL, FILES_TOOL}:
-            from app.services.tooling.delivery import ensure_deliver_tool
+            from app.services.tooling.builtin.delivery import ensure_deliver_tool
 
             ensure_deliver_tool(self._db)
         if tool_name == ACCESS_TOOL:
             ensure_access_tool(self._db)
         if tool_name == AGENT_LIST_TOOL:
-            from app.services.tooling.agents_tools import ensure_agent_list_tool
+            from app.services.tooling.builtin.agents import ensure_agent_list_tool
 
             ensure_agent_list_tool(self._db)
         if tool_name in CRON_TOOL_NAMES:
-            from app.services.tooling.cron_tools import ensure_cron_tools
+            from app.services.tooling.builtin.cron import ensure_cron_tools
 
             ensure_cron_tools(self._db)
         if tool_name == ASK_USER_TOOL:
-            from app.services.tooling.ask_user import ensure_ask_user_tool
+            from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
 
             ensure_ask_user_tool(self._db)
         # 这两类工具在启动时按租户播种；新租户 / 首次调用时兜底一次。
@@ -448,7 +448,7 @@ class ToolGateway:
                 result = run_agent_list(self._db, arguments, current_agent_id=agent_id)
             elif tool.execution_type == "builtin" and tool.name == TODO_TOOL:
                 # 待办落到会话上（跨运行保留），所以需要 db + conversation_id。
-                from app.services.tooling.todos import run_write_todos
+                from app.services.tooling.builtin.todos import run_write_todos
 
                 result = run_write_todos(arguments, db=self._db, conversation_id=conversation_id)
             elif tool.execution_type == "builtin" and tool.name in CRON_TOOL_NAMES:

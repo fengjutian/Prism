@@ -8,7 +8,7 @@ from playwright.sync_api import Error, expect
 
 
 def check_accessibility(page, args):
-    from app.services.tooling.workspace_actions import invalid
+    from app.services.tooling.workspace.actions import invalid
 
     if bool(args.get("opener")) != bool(args.get("dialog")):
         raise invalid("弹窗检查需要同时指定 opener 和 dialog")

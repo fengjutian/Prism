@@ -177,7 +177,7 @@ def test_before_tool_can_rewrite_arguments(plugin_dir):
 def test_approval_snapshots_hook_rewritten_arguments(client, plugin_dir):
     """审批快照必须在 before_tool 之后：否则钩子能改掉人工批准过的参数。"""
     from app.models.entities import ToolApproval
-    from app.services.tooling.tool_gateway import ToolGateway
+    from app.services.tooling.core.gateway import ToolGateway
 
     agent = client.post("/api/v1/agents", json={"name": "hook-approval-agent"}).json()
     created = client.post(

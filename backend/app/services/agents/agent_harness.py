@@ -73,7 +73,7 @@ from app.services.model_providers.model_gateway import (
     TextDelta,
     ToolCall,
 )
-from app.services.tooling.tool_gateway import ToolCallOutcome
+from app.services.tooling.core.gateway import ToolCallOutcome
 from app.services.usage_reporting.quota import estimate_tokens
 
 logger = logging.getLogger(__name__)

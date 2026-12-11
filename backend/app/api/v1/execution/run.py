@@ -24,7 +24,7 @@ from app.models.entities import Agent, Conversation, Run, RunEvent, ToolInvocati
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
 from app.services.audit.service import AuditService, prefix_condition
 from app.services.governance import abac
-from app.services.tooling.local_directory import (
+from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_WRITE_TOOLS,
     create_local_file,
     modify_local_file,

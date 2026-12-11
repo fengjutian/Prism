@@ -105,11 +105,11 @@
     "app/services/model_providers/registry.py": 1,
     "app/services/skills_catalog/skill_import.py": 2,
     "app/services/skills_catalog/skill_source.py": 1,
-    "app/services/tooling/local_directory.py": 6,
-    "app/services/tooling/tool_catalog.py": 1,
-    "app/services/tooling/tool_executor.py": 5,
-    "app/services/tooling/windows_relative_create.py": 14,
-    "app/services/tooling/workspace_actions.py": 1,
+    "app/services/tooling/core/catalog.py": 1,
+    "app/services/tooling/core/executor.py": 5,
+    "app/services/tooling/workspace/actions.py": 1,
+    "app/services/tooling/workspace/local_directory.py": 6,
+    "app/services/tooling/workspace/windows_relative_create.py": 14,
     "app/services/usage_reporting/quota.py": 1,
     "app/workflows/dsl.py": 2
   }

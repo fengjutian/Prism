@@ -368,7 +368,7 @@ def _probe_browser() -> ProbeResult:
 
 
 def _probe_web() -> ProbeResult:
-    from app.services.tooling.web_tools import web_search_available
+    from app.services.tooling.builtin.web import web_search_available
 
     search = web_search_available()
     fetch = settings.web_fetch_enabled
@@ -486,7 +486,7 @@ CAPABILITIES: tuple[Capability, ...] = (
         id="tools.web",
         area="工具",
         label="联网检索（web_search / web_fetch）",
-        location="backend/app/services/tooling/web_tools.py",
+        location="backend/app/services/tooling/builtin/web.py",
         fix=(
             "web_fetch 默认可用（WEB_FETCH_ENABLED=false 可关）；"
             "web_search 需设置 WEB_SEARCH_PROVIDER（tavily / serper / bocha）"

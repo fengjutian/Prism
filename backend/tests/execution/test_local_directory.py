@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Run, ToolInvocation, now_utc
-from app.services.tooling.local_directory import (
+from app.services.tooling.workspace.local_directory import (
     create_local_file,
     edit_local_file,
     local_directory_grant_key,
@@ -156,7 +156,7 @@ def test_create_new_text_without_overwriting(folder):
 def test_download_saves_binary_without_overwriting(folder, monkeypatch):
     import asyncio
 
-    from app.services.tooling import local_directory
+    from app.services.tooling.workspace import local_directory
 
     async def fetch(**kwargs):
         assert kwargs["binary"]
@@ -176,7 +176,7 @@ def test_download_saves_binary_without_overwriting(folder, monkeypatch):
 def test_workspace_checks_links_and_exports_files(folder):
     from zipfile import ZipFile
 
-    from app.services.tooling.local_directory import (
+    from app.services.tooling.workspace.local_directory import (
         check_workspace_links,
         export_workspace_zip,
         local_directory_grant_key,
@@ -199,7 +199,7 @@ def test_workspace_checks_links_and_exports_files(folder):
 def test_move_keeps_existing_destination(folder):
     import os
 
-    from app.services.tooling.local_directory import local_directory_grant_key, move_local_file
+    from app.services.tooling.workspace.local_directory import local_directory_grant_key, move_local_file
 
     if os.name != "nt":
         pytest.skip("Windows desktop tool")
@@ -216,7 +216,7 @@ def test_move_keeps_existing_destination(folder):
 
 
 def test_mkdir_confines_creation_to_authorized_directory(folder):
-    from app.services.tooling.local_directory import make_local_directory
+    from app.services.tooling.workspace.local_directory import make_local_directory
 
     assert make_local_directory({"path": "assets"})["created"]
     assert make_local_directory({"path": "assets/css"})["created"]
@@ -240,7 +240,7 @@ def test_create_refuses_external_parent(folder):
 
 
 def test_gateway_enforces_directory_access_modes(client, agent, folder):
-    from app.services.tooling.local_directory import TOOL_NAME
+    from app.services.tooling.workspace.local_directory import TOOL_NAME
 
     (folder / "note.txt").write_text("workspace", encoding="utf-8")
     created = client.post(
@@ -267,7 +267,7 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert outcome["status"] == "succeeded", outcome
     assert outcome["result"]["text"] == "workspace"
 
-    from app.services.tooling.local_directory import WRITE_TOOL_NAME
+    from app.services.tooling.workspace.local_directory import WRITE_TOOL_NAME
 
     created = client.post(
         "/api/v1/tools",
@@ -496,7 +496,7 @@ def test_scanned_pdf_falls_back_to_ocr(folder, monkeypatch):
 
 def _ensure_document_tool(client) -> None:
     """注册读文档工具；平台可能已经按租户播种过（重复注册是 409）。"""
-    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
 
     response = client.post(
         "/api/v1/tools",
@@ -517,7 +517,7 @@ def _ensure_document_tool(client) -> None:
 
 def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
     """注册上去还不够，必须过 PolicyEngine 的目录授权门。"""
-    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
 
     (folder / "brief.docx").write_bytes(_docx_bytes(["投标截止 3 月 1 日"]))
     _ensure_document_tool(client)
@@ -537,7 +537,7 @@ def test_image_document_is_registered_as_an_artifact(client, agent, folder):
     """图片不能只给 OCR 文字：必须落成产物，运行时下一轮才看得见它。"""
     from app.db.session import SessionLocal
     from app.models.entities import ToolArtifact
-    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
 
     (folder / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nfake-image-body")
     _ensure_document_tool(client)
@@ -565,7 +565,7 @@ def test_local_image_reaches_the_vision_channel(client, agent, folder):
     """闭环：本地图片 → 产物 → `collect_workspace_images` 能读出图片。"""
     from app.db.session import SessionLocal
     from app.services.artifacts.workspace_image import collect_workspace_images
-    from app.services.tooling.local_directory import DOCUMENT_TOOL_NAME
+    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
 
     # 真的 1x1 PNG（视觉通道按魔数校验，假字节会被拒）
     (folder / "pixel.png").write_bytes(

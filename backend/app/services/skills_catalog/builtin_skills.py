@@ -37,19 +37,19 @@ from app.services.git.repositories import git_enabled
 from app.services.knowledge_base.knowledge import ensure_knowledge_tool
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
-from app.services.tooling import workspace_actions
-from app.services.tooling.agents_tools import ensure_access_tool, ensure_agent_list_tool
-from app.services.tooling.ask_user import ensure_ask_user_tool
-from app.services.tooling.cron_tools import ensure_cron_tools
-from app.services.tooling.current_time import ensure_current_time_tool
-from app.services.tooling.delivery import ensure_deliver_tool
-from app.services.tooling.git_tools import ensure_git_tools
-from app.services.tooling.local_directory import ensure_local_directory_tool
-from app.services.tooling.local_directory_tree import ensure_local_directory_tree_tools
-from app.services.tooling.office_exec import ensure_office_exec_tool, office_exec_enabled
-from app.services.tooling.skill_tools import ensure_skill_tools
-from app.services.tooling.todos import ensure_todo_tool
-from app.services.tooling.web_tools import ensure_web_tools
+from app.services.tooling.builtin.agents import ensure_access_tool, ensure_agent_list_tool
+from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
+from app.services.tooling.builtin.cron import ensure_cron_tools
+from app.services.tooling.builtin.current_time import ensure_current_time_tool
+from app.services.tooling.builtin.delivery import ensure_deliver_tool
+from app.services.tooling.builtin.git import ensure_git_tools
+from app.services.tooling.builtin.skills import ensure_skill_tools
+from app.services.tooling.builtin.todos import ensure_todo_tool
+from app.services.tooling.builtin.web import ensure_web_tools
+from app.services.tooling.office.execution import ensure_office_exec_tool, office_exec_enabled
+from app.services.tooling.workspace import actions as workspace_actions
+from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools
+from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 
 logger = logging.getLogger(__name__)
 

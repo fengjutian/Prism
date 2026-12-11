@@ -37,7 +37,7 @@
 | 被裁数量只记日志 | `agent_runtime.py:684` `hidden_tools=` | 有度量、没有动作 |
 | **运行中加 spec 已有先例** | `agent_runtime.py:1319` `_expose_artifact_read()` | 往 `state.tool_specs` 追加一条 spec、下一轮就能调用——这正是 `tool_search` 需要的机制 |
 | 已有测量函数 | `measure_tool_specs(state.tool_specs)`（`:741`） | 能按字符度量，验收可直接复用 |
-| 执行按名字走网关 | `services/tooling/tool_gateway.py` | 工具是否可调由网关判，**不依赖模型是否看得到 schema** |
+| 执行按名字走网关 | `services/tooling/core/gateway.py` | 工具是否可调由网关判，**不依赖模型是否看得到 schema** |
 
 ## 3. 根因
 
@@ -146,7 +146,7 @@ deferred **不放宽任何权限**：它只是「模型暂时看不到 schema」
 
 | 关注点 | 位置 |
 |---|---|
-| 分词 / 打分 / 分层 / 检索（纯函数） | `backend/app/services/tooling/tool_search.py` |
+| 分词 / 打分 / 分层 / 检索（纯函数） | `backend/app/services/tooling/core/search.py` |
 | 运行前分流与运行内加载 | `backend/app/services/agents/agent_runtime.py`（`_apply_tool_search` / `_load_deferred` / `_run_tool_search`） |
 | 开关与阈值 | `backend/app/core/config.py`（`tool_search_*`） |
 | 测试 | `backend/tests/tooling/test_tool_search.py` |

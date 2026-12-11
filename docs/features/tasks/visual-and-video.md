@@ -29,7 +29,7 @@
    一段 10 秒 720p 视频约 2–5 MB，30 秒就超；把上限整体调大又会影响所有租户与磁盘。
 4. **平台不会「渲染」视频**。下载接口是 `application/octet-stream` + attachment
    （`api/v1/tools/artifacts.py:237`），对话里也没有视频播放器
-   （`services/tooling/delivery.py:11` 明确写了「原生媒体块是后续项」）。
+   （`services/tooling/builtin/delivery.py:11` 明确写了「原生媒体块是后续项」）。
    用户拿到的是一个「下载视频.mp4」链接，不是能拖进度条的播放器。
 
 ## 2. 根因
@@ -273,7 +273,7 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 |---|---|---|
 | 渲染脚本 | `docker/executor-office/charts/render_chart.py`（`--check` / 规格校验 / PNG·SVG） | ✅ |
 | 镜像接线 | `Dockerfile`：`ARG CHARTS=off`，`--build-arg CHARTS=on` 时装 matplotlib；脚本总是 COPY | ✅ |
-| 路径契约 | `backend/app/services/tooling/office_charts.py`（脚本 / spec / 输出三个常量） | ✅ |
+| 路径契约 | `backend/app/services/tooling/office/charts.py`（脚本 / spec / 输出三个常量） | ✅ |
 | 输入挂载 | `office.exec` 增加 `png_id` → `/workspace/input/chart.png` | ✅ |
 | 技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` | ✅ |
 | 专家包 | `experts.json` 的 `visual-designer` + 中英模板 | ✅（只有图表能力，边界里写明不做示意图） |

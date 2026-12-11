@@ -1,7 +1,7 @@
 """工具注册表本体：注册、列表、读取、更新。
 
 配置校验（MCP 服务器是否存在、执行器镜像与参数、插件是否在目录里）都下沉到
-`app/services/tooling/tool_validation.py`——它们与 HTTP 无关，CLI / 导入脚本
+`app/services/tooling/core/validation.py`——它们与 HTTP 无关，CLI / 导入脚本
 注册工具时同样要成立。
 """
 
@@ -21,9 +21,9 @@ from app.db.session import get_db
 from app.models.entities import ToolDefinition
 from app.schemas.dto import Page, ToolCreate, ToolRead, ToolUpdate
 from app.services.audit.service import AuditService
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
-from app.services.tooling.tool_registry import ToolRegistry, assert_valid_schema
-from app.services.tooling.tool_validation import assert_approval_flow, assert_tool_config
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.core.registry import ToolRegistry, assert_valid_schema
+from app.services.tooling.core.validation import assert_approval_flow, assert_tool_config
 
 router = APIRouter()
 

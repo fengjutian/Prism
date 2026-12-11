@@ -123,7 +123,7 @@ def test_executor_tool_rejects_bad_image_before_invoking(monkeypatch):
     import asyncio
 
     from app.models.entities import ToolDefinition
-    from app.services.tooling import tool_executor
+    from app.services.tooling.core import executor as tool_executor
 
     called = {"count": 0}
 

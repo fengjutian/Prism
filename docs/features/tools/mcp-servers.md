@@ -11,7 +11,7 @@ MCP 服务器以前**只能**靠环境变量声明：
 MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 ```
 
-配置在 `backend/app/core/config.py` 的 `McpServerConfig`，消费点只有三处：`api/tool_routes.py`（注册校验与 sync）、`services/tooling/tool_executor.py`（执行时查表）。
+配置在 `backend/app/core/config.py` 的 `McpServerConfig`，消费点只有三处：`api/tool_routes.py`（注册校验与 sync）、`services/tooling/core/executor.py`（执行时查表）。
 
 这带来三个具体麻烦：
 
@@ -154,7 +154,7 @@ MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 
 **会话 id 跟着请求走。** `initialize` 响应头里的 `Mcp-Session-Id` 被存下，之后每个请求都加回 `Mcp-Session-Id` 头。
 
-**治理链一个字没动。** 执行路径（`backend/app/services/tooling/tool_executor.py`）的分派放在**池里**（`url` 非空 ⇒ http，否则 stdio），所以执行器调用点不用改写法；超时 ⇒ 504 `TOOL_TIMEOUT`、`McpError` ⇒ 502 `MCP_ERROR`、远端 `isError` ⇒ 502、审计与 `ToolInvocation` 原样。`POST /mcp/servers/{name}/sync` 与 `POST /mcp/servers/{name}/tools/preview` 也都改成按传输选客户端——**http 传输的服务器同样能同步工具、预览工具**。
+**治理链一个字没动。** 执行路径（`backend/app/services/tooling/core/executor.py`）的分派放在**池里**（`url` 非空 ⇒ http，否则 stdio），所以执行器调用点不用改写法；超时 ⇒ 504 `TOOL_TIMEOUT`、`McpError` ⇒ 502 `MCP_ERROR`、远端 `isError` ⇒ 502、审计与 `ToolInvocation` 原样。`POST /mcp/servers/{name}/sync` 与 `POST /mcp/servers/{name}/tools/preview` 也都改成按传输选客户端——**http 传输的服务器同样能同步工具、预览工具**。
 
 **两种传输各用各的超时上限。** stdio 用 `settings.mcp_timeout_seconds`（一次工具调用的整体预算），http 用 `settings.mcp_http_timeout_seconds`（单次请求的往返预算），再各自与服务器自己声明的 `timeout_seconds` 取小。
 
@@ -186,7 +186,7 @@ MCP_SERVERS='{"echo": {"command": "python", "args": ["-m", "srv"]}}'
 | `backend/app/api/v1/tools/mcp_market_upload.py` | 市场包上传端点（按 `python-multipart` 降级为 501） |
 | `backend/app/services/integrations/mcp_client.py` | 子进程环境隔离 + `McpHttpClient`（JSON / SSE）+ `build_client` |
 | `backend/app/services/integrations/mcp_pool.py` | 配置指纹（含 url / headers）+ 按传输建客户端 |
-| `backend/app/services/tooling/tool_executor.py` | 执行时改走 `resolve_mcp_server` |
+| `backend/app/services/tooling/core/executor.py` | 执行时改走 `resolve_mcp_server` |
 | `backend/app/api/v1/tools/mcp.py` | `sync` 端点按传输选客户端 |
 | `backend/app/core/config.py` | `mcp_server_dir` / `mcp_market_dir` / `mcp_inherit_env` / `mcp_http_timeout_seconds` |
 | `backend/tests/integrations/test_mcp_servers.py` | 清单合并、市场装卸、路径安全、权限、环境隔离、池指纹 |

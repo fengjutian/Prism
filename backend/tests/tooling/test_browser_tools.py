@@ -51,9 +51,9 @@ from app.services.browser.tools import (
     run_browser_tool,
 )
 from app.services.governance.policy import PolicyEngine
-from app.services.tooling import tool_executor
-from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
-from app.services.tooling.tool_registry import assert_valid_schema
+from app.services.tooling.core import executor as tool_executor
+from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
+from app.services.tooling.core.registry import assert_valid_schema
 
 
 def _tool_def(name: str, *, timeout: float = 5.0) -> ToolDefinition:

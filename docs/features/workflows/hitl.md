@@ -94,7 +94,7 @@
 
 | 关注点 | 位置 |
 |---|---|
-| 审批门（网关层） | `backend/app/services/tooling/tool_gateway.py` |
+| 审批门（网关层） | `backend/app/services/tooling/core/gateway.py` |
 | 暂停/续跑/检查点 | `backend/app/services/agents/run_checkpoint.py` |
 | 审批链、决策、超时回收 | `backend/app/services/governance/approvals.py` |
 | 审批接口 | `backend/app/api/v1/governance/approval.py` |

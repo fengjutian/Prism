@@ -25,7 +25,7 @@ from app.services.model_providers.model_gateway import (
     ModelProvider,
     get_model_provider,
 )
-from app.services.tooling.tool_gateway import (
+from app.services.tooling.core.gateway import (
     ToolCallOutcome,
 )
 from app.services.usage_reporting.quota import QuotaScope
