@@ -222,7 +222,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
-截至本文件最后一次更新已降到 **158 条 / 74 个文件**，基线同步收紧。
+截至本文件最后一次更新已降到 **131 条 / 70 个文件**，基线同步收紧。
 
 所以用棘轮而不是一刀切：
 
@@ -241,8 +241,15 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] 第二轮还债：213 → 158（`LibraryStore.list` 改名 `list_memories`，解开方法名遮蔽
       `builtins.list` 导致的 8 条伪错误；`rowcount` 收敛到 `app/db/result.affected_rows`，
       消灭 14 条；Windows ctypes 的 18 条按模块/行就地收窄；`attr-defined` 清零）
-- [ ] 158 → 0：剩下主要是 `arg-type`（94 条，`SendMessageResponse` 传 ORM、`set_cookie(**kwargs)`、
-      熔断器的 `tuple[object, ...]` 下标等）与 `union-attr` / `assignment` 各 8 条
+- [x] 第三轮还债：158 → 131（`**kwargs` 展开的那一类改用 TypedDict / `dict[str, Any]`
+      收口：`_usage_fields` → `UsageFields`、cookie 属性、`root_entries`；熔断器的
+      `tuple[object, ...]` 换成带字段名的 `_CircuitSignature`，顺带把「按魔法下标取配置」
+      改成按名字取；`is_eval_agent_name` 的 `bool(x) and x.f()` 改成 `x is not None and ...`，
+      让 mypy 真正完成收窄）
+- [ ] 131 → 0：剩下 `arg-type` 72、`assignment` 8、`dict-item` 7、`call-arg` 5。
+      最大的一簇是 `SendMessageResponse` 的 10 条（路由把 ORM `Message` 直接塞进声明为
+      `MessageRead` 的字段，运行时靠 FastAPI 的 `response_model` 兜住，类型是假的），
+      其次是 `set_cookie(**kwargs)` 与 `McpServerSpec`/`McpTransportConfig` 的口径不一致
 - [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩
 
 ### 两处「类型检查直接换来的修复」
