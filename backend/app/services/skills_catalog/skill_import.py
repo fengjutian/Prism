@@ -39,7 +39,7 @@ def parse_skill_markdown(markdown: str) -> SkillCreate:
         if not isinstance(metadata, dict):
             raise ValueError("Expected a YAML mapping")
         return SkillCreate(
-            name=metadata.get("name"),
+            name=str(metadata.get("name") or ""),
             description=metadata.get("description", ""),
             instructions=remaining[closing.end() :].strip(),
         )

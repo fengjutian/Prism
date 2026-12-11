@@ -637,6 +637,8 @@ def evaluate_value(expression: str, scope: dict[str, Any]) -> Any:
         tree = ast.parse(literalized, mode="eval")
     except (SyntaxError, ValueError) as exc:
         raise WorkflowSpecError(f"表达式不合法：{expression}") from exc
+    if not isinstance(tree, ast.Expression):
+        raise WorkflowSpecError(f"表达式不合法：{expression}")
     for node in ast.walk(tree):
         if not isinstance(node, _ALLOWED_NODES + _ALLOWED_OPS):
             raise WorkflowSpecError(f"表达式不支持 {type(node).__name__}：{expression}")

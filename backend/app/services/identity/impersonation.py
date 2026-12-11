@@ -117,7 +117,7 @@ def create_grant(
             grant_id=grant.id,
             token_hash=hash_token(raw),
             ip=(ip or None),
-            user_agent=(user_agent or None)[:300],
+            user_agent=(user_agent or "")[:300] or None,
         )
         db.add(session)
         db.flush()

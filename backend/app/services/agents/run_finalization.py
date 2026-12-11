@@ -37,9 +37,10 @@ def finish_run(
         assistant_created_at = state.user_created_at + timedelta(microseconds=1)
 
     message_id = str(uuid4())
+    conversation_id = state.run.conversation_id
     word_link = (
-        word_delivery_link(state.run.conversation_id, message_id)
-        if answer.strip() and requests_word(state.user_content)
+        word_delivery_link(conversation_id, message_id)
+        if conversation_id and answer.strip() and requests_word(state.user_content)
         else ""
     )
     assistant_message = Message(

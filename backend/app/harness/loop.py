@@ -138,11 +138,11 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
 
         ctx.append(hooks.build_assistant_message(reply))
         outcomes = []
-        tool_limit_hit = False
+        hit_limit: int | None = None
         for call in reply.tool_calls:
             if tool_limit is not None and tool_call_count >= tool_limit:
                 # 超出上限：不执行，但要回一条 error 结果，保证 tool_calls 成对。
-                tool_limit_hit = True
+                hit_limit = tool_limit
                 outcome = hooks.tool_budget_outcome(call, limit=int(tool_limit))
                 yield ToolStarted(turn, call)
                 yield ToolFinished(turn, call, outcome)
@@ -162,9 +162,9 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             ctx.append(hooks.build_tool_message(call, outcome))
         await hooks.after_tools(ctx, outcomes)
         yield TurnFinished(turn, reply)
-        if tool_limit_hit:
-            answer = await _limit_stop("tool_calls", tool_call_count, tool_limit, text)
-            yield LimitReached(turn, "tool_calls", tool_call_count, tool_limit)
+        if hit_limit is not None:
+            answer = await _limit_stop("tool_calls", tool_call_count, hit_limit, text)
+            yield LimitReached(turn, "tool_calls", tool_call_count, hit_limit)
             finished = True
             break
 

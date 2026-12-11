@@ -68,7 +68,7 @@ def snapshot_messages(db: Session, conversation_id: str, *, rows: list[Message] 
             "role": row.role,
             "content": row.content,
             **({"citations": row.citations} if row.citations else {}),
-            "created_at": _as_utc(row.created_at).isoformat() if row.created_at else None,
+            "created_at": (utc.isoformat() if (utc := _as_utc(row.created_at)) else None),
         }
         for row in items
     ]
