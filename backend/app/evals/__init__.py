@@ -12,7 +12,7 @@ EVAL_AGENT_PREFIX = "eval:"
 
 def is_eval_agent_name(name: str | None) -> bool:
     """名字是否属于评测自动创建的 Agent。"""
-    return bool(name) and name.startswith(EVAL_AGENT_PREFIX)
+    return name is not None and name.startswith(EVAL_AGENT_PREFIX)
 
 
 def eval_agent_name(suite: str, case: str) -> str:

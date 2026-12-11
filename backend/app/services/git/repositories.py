@@ -20,6 +20,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -83,9 +84,9 @@ def allowed_roots() -> list[Path]:
     return roots
 
 
-def root_entries() -> list[dict[str, object]]:
+def root_entries() -> list[dict[str, Any]]:
     """给管理界面看的完整清单：每条带上来源（env / ui）与是否真是仓库。"""
-    entries: list[dict[str, object]] = []
+    entries: list[dict[str, Any]] = []
     env = {str(path) for path in env_roots()}
     for path in allowed_roots():
         repository = GitRepository(id=path.name or str(path), path=path)

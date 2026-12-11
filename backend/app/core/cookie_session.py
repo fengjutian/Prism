@@ -47,6 +47,7 @@ OIDC 回调是**跨站导航**（302 落地）。`SameSite=Strict` 会让 cookie
 from __future__ import annotations
 
 import secrets
+from typing import Any
 
 from fastapi import Request, Response
 from sqlalchemy.orm import Session
@@ -80,7 +81,7 @@ def new_csrf_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def session_cookie_kwargs() -> dict[str, object]:
+def session_cookie_kwargs() -> dict[str, Any]:
     """会话 cookie 的属性。"""
     return {
         "httponly": True,
@@ -92,7 +93,7 @@ def session_cookie_kwargs() -> dict[str, object]:
     }
 
 
-def csrf_cookie_kwargs() -> dict[str, object]:
+def csrf_cookie_kwargs() -> dict[str, Any]:
     """CSRF token cookie 的属性。
 
     ⚠️ **故意不是 HttpOnly**：前端要读它放进 `X-CSRF-Token` 头。

@@ -25,7 +25,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from app.core.config import settings
 
@@ -278,8 +278,19 @@ class RedisCircuitBreaker:
         return result
 
 
+class _CircuitSignature(NamedTuple):
+    """熔断器构造参数的指纹：改任一配置就重建实例。"""
+
+    backend: str
+    redis_url: str
+    window_seconds: float
+    min_samples: int
+    error_rate: float
+    cooldown_seconds: float
+
+
 _breaker: CircuitBreaker | None = None
-_breaker_signature: tuple[object, ...] | None = None
+_breaker_signature: _CircuitSignature | None = None
 _forced = False
 
 
@@ -291,7 +302,7 @@ def set_circuit_breaker(breaker: CircuitBreaker | None) -> None:
     _forced = breaker is not None
 
 
-def _build_redis_breaker(signature: tuple[object, ...]) -> CircuitBreaker | None:
+def _build_redis_breaker(signature: _CircuitSignature) -> CircuitBreaker | None:
     try:
         import redis  # type: ignore[import-not-found]
     except Exception:  # noqa: BLE001 - 可选依赖
@@ -310,10 +321,10 @@ def _build_redis_breaker(signature: tuple[object, ...]) -> CircuitBreaker | None
         return None
     return RedisCircuitBreaker(
         client,
-        window_seconds=float(signature[2]),
-        min_samples=int(signature[3]),
-        error_rate=float(signature[4]),
-        cooldown_seconds=float(signature[5]),
+        window_seconds=signature.window_seconds,
+        min_samples=signature.min_samples,
+        error_rate=signature.error_rate,
+        cooldown_seconds=signature.cooldown_seconds,
     )
 
 
@@ -322,7 +333,7 @@ def get_circuit_breaker() -> CircuitBreaker:
 
     if _forced and _breaker is not None:
         return _breaker
-    signature: tuple[object, ...] = (
+    signature = _CircuitSignature(
         settings.gateway_circuit_backend,
         settings.redis_url,
         settings.gateway_circuit_window_seconds,
@@ -341,10 +352,10 @@ def get_circuit_breaker() -> CircuitBreaker:
             return _breaker
 
     _breaker = InProcessCircuitBreaker(
-        window_seconds=float(signature[2]),
-        min_samples=int(signature[3]),
-        error_rate=float(signature[4]),
-        cooldown_seconds=float(signature[5]),
+        window_seconds=signature.window_seconds,
+        min_samples=signature.min_samples,
+        error_rate=signature.error_rate,
+        cooldown_seconds=signature.cooldown_seconds,
     )
     _breaker_signature = signature
     return _breaker

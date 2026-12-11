@@ -447,7 +447,8 @@ class ExecutorClient:
     def _to_run(self, body: dict[str, Any], workspace: Path) -> ExecutorRun:
         status = str(body.get("status") or "")
         if status == "rejected":
-            error = body.get("error") if isinstance(body.get("error"), dict) else {}
+            raw_error = body.get("error")
+            error = raw_error if isinstance(raw_error, dict) else {}
             code = str(error.get("code") or "")
             message = str(error.get("message") or "").strip()[:300]
             if code == "executor_unavailable":

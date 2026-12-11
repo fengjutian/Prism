@@ -12,7 +12,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypedDict
 
 import httpx
 
@@ -116,7 +116,19 @@ def _looks_like_context_overflow(body: bytes) -> bool:
     return any(marker in text for marker in _CONTEXT_OVERFLOW_MARKERS)
 
 
-def _usage_fields(usage: dict[str, Any] | None) -> dict[str, int | None]:
+class UsageFields(TypedDict):
+    """`ModelReply` 的 token 统计字段。
+
+    用 TypedDict 而不是 `dict[str, int | None]`：这些字段是拿 `**` 展开进
+    `ModelReply(...)` 的，字典的键名就是构造参数名。写成普通 dict 的话，
+    键名打错 mypy 也看不见（`**dict[str, X]` 不校验键）。
+    """
+
+    prompt_tokens: int | None
+    completion_tokens: int | None
+
+
+def _usage_fields(usage: dict[str, Any] | None) -> UsageFields:
     """把 provider 上报的 usage 规整成 ModelReply 的两个字段。
 
     没有上报就返回 None（缺数据），**不**拿字符数去猜 token 数——
