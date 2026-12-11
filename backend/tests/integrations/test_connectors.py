@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.core.errors import AppError
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var
 from app.core.security import Principal
 from app.core.tenancy import reset_tenant, set_tenant
@@ -149,6 +149,26 @@ def test_tenant_scope_requires_admin(client, enabled, make_key):
         headers={"Authorization": f"Bearer {developer}"},
     )
     assert response.status_code == 403
+
+
+def test_require_writable_rejects_non_owner_with_forbidden():
+    """共享实例只有创建者能改：非创建者拿到的必须是 403 的 AppError。
+
+    直接调服务函数、不经过路由——路由层的权限依赖会先把请求挡在门外，
+    把「错误码根本不存在」这种问题盖住。`ErrorCode.PERMISSION_DENIED` 曾经
+    就是这么写下去的：那条路径一旦真的被执行，抛出来的会是 AttributeError。
+    """
+    principal = _principal("dev-1", user_id="dev-1")
+    instance = ConnectorInstance(scope="tenant", created_by="someone-else", kind="github", name="shared")
+
+    with pytest.raises(AppError) as exc:
+        instances_mod.require_writable(instance, principal)
+    assert exc.value.code == ErrorCode.FORBIDDEN
+    assert exc.value.status_code == 403
+
+    # 创建者本人可以改（同一个函数不该把所有租户实例都锁死）
+    instance.created_by = "dev-1"
+    assert instances_mod.require_writable(instance, principal) is instance
 
 
 def test_tenant_scope_visible_to_others_and_readonly(client, enabled, make_key):

@@ -163,7 +163,7 @@ def require_visible(instance: ConnectorInstance | None, principal: Principal) ->
 def require_writable(instance: ConnectorInstance, principal: Principal) -> ConnectorInstance:
     if not _writable(instance, principal):
         raise AppError(
-            ErrorCode.PERMISSION_DENIED,
+            ErrorCode.FORBIDDEN,
             "共享连接只能由创建者或租户管理员修改",
             status_code=403,
         )
@@ -327,7 +327,7 @@ class ConnectorService:
             raise AppError(ErrorCode.VALIDATION_ERROR, f"scope 只能是 {sorted(SCOPES)}", status_code=422)
         if scope == SCOPE_TENANT and not _is_admin(principal):
             raise AppError(
-                ErrorCode.PERMISSION_DENIED,
+                ErrorCode.FORBIDDEN,
                 "只有租户管理员可以创建共享连接",
                 status_code=403,
             )

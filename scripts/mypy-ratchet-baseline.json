@@ -1,9 +1,9 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 213,
+  "total": 211,
   "by_code": {
     "arg-type": 94,
-    "attr-defined": 49,
+    "attr-defined": 47,
     "valid-type": 10,
     "assignment": 8,
     "union-attr": 8,
@@ -75,7 +75,7 @@
     "app/services/backup/service.py": 1,
     "app/services/bridge/manager.py": 1,
     "app/services/browser/tools.py": 1,
-    "app/services/connectors/instances.py": 6,
+    "app/services/connectors/instances.py": 4,
     "app/services/connectors/oauth.py": 2,
     "app/services/conversations/context.py": 1,
     "app/services/conversations/conversation_history.py": 1,
