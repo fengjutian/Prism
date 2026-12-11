@@ -24,6 +24,7 @@ from app.schemas.dto import (
     KnowledgeDocumentCreate,
     KnowledgeDocumentRead,
     Page,
+    as_read,
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac, sensitivity
@@ -293,4 +294,6 @@ def list_documents(
         .limit(limit)
         .offset(offset)
     ).all()
-    return Page[KnowledgeDocumentRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[KnowledgeDocumentRead](
+        items=as_read(KnowledgeDocumentRead, items), total=total, limit=limit, offset=offset
+    )

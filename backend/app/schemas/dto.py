@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from pydantic import (
@@ -76,6 +77,20 @@ class Page[T](BaseModel):
     total: int
     limit: int
     offset: int
+
+
+def as_read[T](model: type[T], rows: Iterable[Any]) -> list[T]:
+    """把一批 ORM 行转成读取模型，专供 `Page[...]` 的 `items` 用。
+
+    路由里写 `Page[AgentRead](items=rows, ...)` 时，`rows` 是 ORM 对象：运行时
+    pydantic 会按 `from_attributes` 在构造时转过去，所以从不报错；但类型声明说的
+    是 `list[AgentRead]`，等于这层声明没有任何约束力——给 `AgentRead` 加字段、
+    改字段名，这些地方都不会有人被提醒。
+
+    转换集中在这里，调用点保持一行：`items=as_read(AgentRead, rows)`。
+    """
+
+    return [model.model_validate(row) for row in rows]
 
 
 class ErrorDetail(BaseModel):

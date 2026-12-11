@@ -35,6 +35,7 @@ from app.schemas.dto import (
     Page,
     SendMessageResponse,
     ToolApprovalRead,
+    as_read,
 )
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.agents.subagents import SPAWN_TOOL_NAME
@@ -79,7 +80,7 @@ def list_approvals(
     items = db.scalars(
         query.order_by(ToolApproval.created_at.desc(), ToolApproval.id).limit(limit).offset(offset)
     ).all()
-    return Page[ToolApprovalRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[ToolApprovalRead](items=as_read(ToolApprovalRead, items), total=total, limit=limit, offset=offset)
 
 
 @router.get("/approvals/{approval_id}", response_model=ToolApprovalRead, responses=APPROVAL_ERRORS)

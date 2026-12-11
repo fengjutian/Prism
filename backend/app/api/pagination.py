@@ -8,7 +8,7 @@
 ```python
 @router.get("/things", response_model=Page[ThingRead])
 def list_things(page: PageParams = Depends(), ...):
-    return Page[ThingRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[ThingRead](items=as_read(ThingRead, items), total=total, limit=page.limit, offset=page.offset)
 ```
 
 生成的 OpenAPI 参数与手写 `Query` 完全一致（名字、默认值、上下界都不变）。

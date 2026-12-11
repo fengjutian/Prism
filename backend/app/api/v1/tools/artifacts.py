@@ -31,6 +31,7 @@ from app.schemas.dto import (
     Page,
     ToolArtifactRead,
     ToolInvocationRead,
+    as_read,
 )
 from app.services.artifacts import doc_edit
 from app.services.artifacts.service import artifact_conversation_filter, stored_path
@@ -72,7 +73,9 @@ def _artifact_page(db: Session, principal: Principal, page: PageParams, conditio
         )
     total = count_rows(db, ToolArtifact, *conditions)
     items = db.scalars(statement.limit(page.limit).offset(page.offset)).all()
-    return Page[ToolArtifactRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[ToolArtifactRead](
+        items=as_read(ToolArtifactRead, items), total=total, limit=page.limit, offset=page.offset
+    )
 
 
 def _read_artifact(db: Session, principal: Principal, artifact_id: str) -> ToolArtifact:
@@ -144,7 +147,9 @@ def list_tool_invocations(
         .limit(page.limit)
         .offset(page.offset)
     ).all()
-    return Page[ToolInvocationRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[ToolInvocationRead](
+        items=as_read(ToolInvocationRead, items), total=total, limit=page.limit, offset=page.offset
+    )
 
 
 @router.get(

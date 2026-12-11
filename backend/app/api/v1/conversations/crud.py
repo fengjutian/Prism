@@ -24,6 +24,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
     MessageRead,
     Page,
+    as_read,
 )
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_modes import normalize_mode
@@ -193,4 +194,4 @@ def list_messages(
         .limit(page.limit)
         .offset(page.offset)
     ).all()
-    return Page[MessageRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[MessageRead](items=as_read(MessageRead, items), total=total, limit=page.limit, offset=page.offset)

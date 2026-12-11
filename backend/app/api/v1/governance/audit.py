@@ -18,7 +18,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import AuditAnchor, AuditLog
-from app.schemas.dto import AuditAnchorRead, AuditLogRead, AuditVerifyResult, Page
+from app.schemas.dto import AuditAnchorRead, AuditLogRead, AuditVerifyResult, Page, as_read
 from app.services.audit.anchor import anchor_once, verify_with_anchors
 from app.services.audit.service import prefix_condition
 
@@ -130,4 +130,6 @@ def list_audit_logs(
     items = db.scalars(
         statement.order_by(AuditLog.created_at.desc(), AuditLog.id).limit(page.limit).offset(page.offset)
     ).all()
-    return Page[AuditLogRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[AuditLogRead](
+        items=as_read(AuditLogRead, items), total=total, limit=page.limit, offset=page.offset
+    )

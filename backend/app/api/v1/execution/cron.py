@@ -15,7 +15,7 @@ from app.api.helpers import get_or_404
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, CronJob
-from app.schemas.dto import CronJobCreate, CronJobRead, CronJobUpdate, ErrorEnvelope, Page
+from app.schemas.dto import CronJobCreate, CronJobRead, CronJobUpdate, ErrorEnvelope, Page, as_read
 from app.services.audit.service import AuditService
 from app.services.scheduling import jobs as cron_jobs
 from app.services.scheduling.scheduler import run_job
@@ -72,7 +72,7 @@ def list_cron_jobs(
 ):
     get_or_404(db, Agent, agent_id, "Agent")
     items, total = cron_jobs.list_jobs(db, agent_id=agent_id, limit=limit, offset=offset)
-    return Page[CronJobRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[CronJobRead](items=as_read(CronJobRead, items), total=total, limit=limit, offset=offset)
 
 
 @router.get("/cron/{job_id}", response_model=CronJobRead, responses=_ERRORS)

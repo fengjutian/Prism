@@ -13,7 +13,7 @@ from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.base import now_utc
 from app.models.workflow import Workflow
-from app.schemas.dto import Page
+from app.schemas.dto import Page, as_read
 from app.schemas.workflow import (
     WorkflowDefinitionCreate,
     WorkflowDefinitionRead,
@@ -95,7 +95,9 @@ def list_definitions(
     items = db.scalars(
         statement.order_by(Workflow.updated_at.desc(), Workflow.id).limit(limit).offset(offset)
     ).all()
-    return Page[WorkflowDefinitionRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[WorkflowDefinitionRead](
+        items=as_read(WorkflowDefinitionRead, items), total=total, limit=limit, offset=offset
+    )
 
 
 @router.get(

@@ -17,7 +17,7 @@ from app.api.pagination import PageParams
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, PolicyRule
-from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead
+from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead, as_read
 from app.services.audit.service import AuditService
 from app.services.tooling.core.validation import assert_approval_flow
 
@@ -73,4 +73,6 @@ def list_policy_rules(
     items = db.scalars(
         statement.order_by(PolicyRule.priority.desc(), PolicyRule.id).limit(page.limit).offset(page.offset)
     ).all()
-    return Page[PolicyRuleRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[PolicyRuleRead](
+        items=as_read(PolicyRuleRead, items), total=total, limit=page.limit, offset=page.offset
+    )

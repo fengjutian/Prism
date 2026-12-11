@@ -21,7 +21,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
 from app.models.entities import Agent, Conversation, Run, RunEvent, ToolInvocation
-from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead
+from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead, as_read
 from app.services.audit.service import AuditService, prefix_condition
 from app.services.governance import abac
 from app.services.tooling.workspace.local_directory import (
@@ -238,7 +238,7 @@ def list_runs(
     if conditions:
         statement = statement.where(*conditions)
     items = db.scalars(statement.order_by(Run.started_at.desc(), Run.id).limit(limit).offset(offset)).all()
-    return Page[RunRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[RunRead](items=as_read(RunRead, items), total=total, limit=limit, offset=offset)
 
 
 @router.get("/runs/{run_id}/timeline")
@@ -390,4 +390,4 @@ def list_run_events(
     items = db.scalars(
         select(RunEvent).where(RunEvent.run_id == run_id).order_by(RunEvent.seq).limit(limit).offset(offset)
     ).all()
-    return Page[RunEventRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[RunEventRead](items=as_read(RunEventRead, items), total=total, limit=limit, offset=offset)

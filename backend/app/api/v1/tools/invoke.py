@@ -28,6 +28,7 @@ from app.schemas.dto import (
     ToolArtifactRead,
     ToolInvokeRequest,
     ToolInvokeResponse,
+    as_read,
 )
 from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
@@ -146,7 +147,9 @@ def list_agent_tools(
                 reason=decision.reason,
             )
         )
-    return Page[AgentToolRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[AgentToolRead](
+        items=as_read(AgentToolRead, items), total=total, limit=page.limit, offset=page.offset
+    )
 
 
 @router.post(

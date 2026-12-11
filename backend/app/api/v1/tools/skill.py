@@ -22,6 +22,7 @@ from app.schemas.dto import (
     SkillRead,
     SkillReferencesRead,
     SkillUpdate,
+    as_read,
 )
 from app.services.audit.service import AuditService
 from app.services.skills_catalog import skills as skill_service
@@ -97,7 +98,7 @@ def list_skills(
 ):
     total = count_rows(db, Skill)
     items = db.scalars(select(Skill).order_by(Skill.name).limit(limit).offset(offset)).all()
-    return Page[SkillRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[SkillRead](items=as_read(SkillRead, items), total=total, limit=limit, offset=offset)
 
 
 @router.get("/skills/{skill_id}", response_model=SkillRead, responses=_ERRORS)

@@ -21,6 +21,7 @@ from app.schemas.dto import (
     Page,
     TenantCreate,
     TenantRead,
+    as_read,
 )
 from app.services.audit.service import AuditService
 from app.services.identity.tenants import STATUS_ACTIVE, create_membership, get_tenant
@@ -136,7 +137,7 @@ def list_memberships(
     items = db.scalars(
         select(Membership).order_by(Membership.created_at, Membership.id).limit(limit).offset(offset)
     ).all()
-    return Page[MembershipRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[MembershipRead](items=as_read(MembershipRead, items), total=total, limit=limit, offset=offset)
 
 
 @router.post(

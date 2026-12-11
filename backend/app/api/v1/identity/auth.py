@@ -24,6 +24,7 @@ from app.schemas.dto import (
     PasswordSet,
     UserCreate,
     UserRead,
+    as_read,
 )
 from app.services.audit.service import AuditService
 from app.services.identity.api_keys import ApiKeyService
@@ -94,7 +95,7 @@ def list_api_keys(
     db: Session = Depends(get_db),
 ):
     items, total = ApiKeyService(db).list_all(limit=limit, offset=offset)
-    return Page[ApiKeyRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[ApiKeyRead](items=as_read(ApiKeyRead, items), total=total, limit=limit, offset=offset)
 
 
 @router.patch("/api-keys/{key_id}", response_model=ApiKeyRead, responses=_ERRORS)

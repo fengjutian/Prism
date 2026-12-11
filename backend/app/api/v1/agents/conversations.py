@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation
-from app.schemas.dto import ConversationCreate, ConversationRead, Page
+from app.schemas.dto import ConversationCreate, ConversationRead, Page, as_read
 from app.services.conversations.conversation_modes import normalize_mode
 from app.services.conversations.conversation_settings import (
     normalize_conversation_model,
@@ -83,4 +83,6 @@ def list_conversations(
         .limit(page.limit)
         .offset(page.offset)
     ).all()
-    return Page[ConversationRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[ConversationRead](
+        items=as_read(ConversationRead, items), total=total, limit=page.limit, offset=page.offset
+    )

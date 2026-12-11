@@ -14,7 +14,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.workflow import WorkflowExecution
-from app.schemas.dto import Page
+from app.schemas.dto import Page, as_read
 from app.schemas.workflow import (
     WorkflowApprovalCreate,
     WorkflowExecutionDetailRead,
@@ -123,7 +123,9 @@ def list_executions(
     items = db.scalars(
         statement.order_by(WorkflowExecution.created_at.desc(), WorkflowExecution.id).limit(limit).offset(offset)
     ).all()
-    return Page[WorkflowExecutionRead](items=items, total=total, limit=limit, offset=offset)
+    return Page[WorkflowExecutionRead](
+        items=as_read(WorkflowExecutionRead, items), total=total, limit=limit, offset=offset
+    )
 
 
 @router.get(

@@ -19,7 +19,7 @@ from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.evals import EVAL_AGENT_PREFIX
 from app.models.entities import Agent, KnowledgeBase
-from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page
+from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page, as_read
 from app.services.agents import agent_versions
 from app.services.agents.default_agent import ensure_default_agent
 from app.services.audit.service import AuditService
@@ -128,7 +128,7 @@ def list_agents(
         allowed = abac.visible(db, _principal, action="read", resource_type="agent", items=all_items)
         total = len(allowed)
         items = allowed[page.offset : page.offset + page.limit]
-    return Page[AgentRead](items=items, total=total, limit=page.limit, offset=page.offset)
+    return Page[AgentRead](items=as_read(AgentRead, items), total=total, limit=page.limit, offset=page.offset)
 
 
 @router.get("/agents/{agent_id}", response_model=AgentRead, responses=NOT_FOUND_ERRORS)
