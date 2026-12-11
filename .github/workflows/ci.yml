@@ -37,11 +37,15 @@ jobs:
         run: ruff format --check .
       # 主后端的历史存量类型错误有 487 条，直接开「必须 0 错误」的 mypy 会一次红掉
       # 127 个文件、没人会去修。这里用棘轮：基线按文件记录条数，只许变少不许变多，
-      # 新增代码必须类型干净。基线在同目录 mypy-ratchet-baseline.json，
+      # 新增代码必须类型干净。基线在 scripts/mypy-ratchet-baseline*.json，
       # mypy 版本与 requirements-dev.txt 绑定，升级时用 --write 重新生成。
       # 平台已在 backend/pyproject.toml 里钉成 linux，否则 Windows 与 CI 的条数对不上。
-      - name: Type check (mypy ratchet)
+      - name: Type check (mypy ratchet, app)
         run: python ../scripts/mypy_ratchet.py
+      # 测试代码单独一条基线：不这样的话，写测试时可以随便不写类型、
+      # 而产品代码那边「越来越干净」的数字会掩盖它。
+      - name: Type check (mypy ratchet, tests)
+        run: python ../scripts/mypy_ratchet.py --scope tests
       # §0 的规模指标由脚本实测生成（--write），这里比对是否已过期；
       # §15 的 ✅/🟡/❌ 合计与逐节打勾不一致时同样失败——防止文档再次漂移
       - name: Doc inventory consistency

@@ -15,9 +15,14 @@
 重新生成并在 commit message 里说明条数变化。
 
 用法：
-    python scripts/mypy_ratchet.py            # CI / 本地校验
-    python scripts/mypy_ratchet.py --write    # 重新生成基线（只在确实变少时用）
+    python scripts/mypy_ratchet.py                    # 校验 app（默认）
+    python scripts/mypy_ratchet.py --scope tests      # 校验 tests
+    python scripts/mypy_ratchet.py --write            # 重新生成该作用域的基线
     python scripts/mypy_ratchet.py --baseline path/to/baseline.json
+
+两个作用域各自一条基线：`app`（产品代码，优先清零）与 `tests`（测试代码，单独冻结，
+免得写测试时可以随便不写类型）。分开放，是为了让「产品代码干净了」和「测试代码干净了」
+是两件可以分别宣布的事。
 """
 
 from __future__ import annotations
@@ -40,7 +45,15 @@ for stream in (sys.stdout, sys.stderr):
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
-DEFAULT_BASELINE = ROOT / "scripts" / "mypy-ratchet-baseline.json"
+#: 作用域白名单：每个作用域一条独立基线
+SCOPES = ("app", "tests")
+DEFAULT_SCOPE = "app"
+
+
+def baseline_path(scope: str) -> Path:
+    """`app` 沿用原文件名，其余作用域加后缀，避免动到已有基线。"""
+    suffix = "" if scope == DEFAULT_SCOPE else f"-{scope}"
+    return ROOT / "scripts" / f"mypy-ratchet-baseline{suffix}.json"
 
 #: `app/api/v1/agents.py:42: error: ...  [arg-type]`
 #: 注意 mypy 在 Windows 上输出反斜杠路径，比对前统一成正斜杠。
@@ -63,7 +76,7 @@ def find_mypy() -> list[str]:
     return [sys.executable, "-m", "mypy"]
 
 
-def run_mypy() -> tuple[int, str]:
+def run_mypy(scope: str) -> tuple[int, str]:
     env = dict(os.environ)
     # 中文注释 / 报错在不同控制台编码下会炸，且颜色码会污染解析
     env["PYTHONUTF8"] = "1"
@@ -71,7 +84,7 @@ def run_mypy() -> tuple[int, str]:
     env["NO_COLOR"] = "1"
     cmd = [
         *find_mypy(),
-        "app",
+        scope,
         "--ignore-missing-imports",
         "--no-error-summary",
         "--show-error-codes",
@@ -144,10 +157,12 @@ def _mypy_version() -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="mypy 存量错误棘轮")
     parser.add_argument("--write", action="store_true", help="用当前结果重写基线")
-    parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE, help="基线文件路径")
+    parser.add_argument("--scope", choices=SCOPES, default=DEFAULT_SCOPE, help="app（默认）或 tests")
+    parser.add_argument("--baseline", type=Path, default=None, help="基线文件路径（默认按 scope 推导）")
     args = parser.parse_args()
+    target_baseline = args.baseline or baseline_path(args.scope)
 
-    code, output = run_mypy()
+    code, output = run_mypy(args.scope)
     if code == 2 and "error: " not in output:
         # mypy 自身没跑起来（参数错误 / 缺依赖），别把它误报成「类型错误变多了」
         print(output.strip()[:2000], file=sys.stderr)
@@ -158,11 +173,11 @@ def main() -> int:
     total = sum(per_file.values())
 
     if args.write:
-        write_baseline(args.baseline, per_file, per_code)
-        print(f"已写入基线 {args.baseline.relative_to(ROOT)}：{total} 条错误 / {len(per_file)} 个文件")
+        write_baseline(target_baseline, per_file, per_code)
+        print(f"已写入基线 {target_baseline.relative_to(ROOT)}：{total} 条错误 / {len(per_file)} 个文件")
         return 0
 
-    baseline = load_baseline(args.baseline)
+    baseline = load_baseline(target_baseline)
     base_files: dict[str, int] = baseline.get("files", {})
     base_total = int(baseline.get("total", sum(base_files.values())))
 
